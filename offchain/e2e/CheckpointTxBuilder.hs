@@ -190,7 +190,7 @@ import Cardano.KERI.AID.E2E.FoldGuard (
  )
 import Cardano.KERI.AID.E2E.MpfProof (prove)
 import Cardano.KERI.AID.E2E.MpfTrie qualified as Registry
-import Cardano.KERI.AID.E2E.Rejection (ExpiredInterval, consumedInputAlone, expiredAmong, renderExpiry)
+import Cardano.KERI.AID.E2E.Rejection (Verdict (..), classifyRejection, consumedInputAlone, ledgerRejection, refuseExpiry, refuseExpiryBeside, retryExpiredWith)
 import Cardano.KERI.AID.E2E.Script (
     ScriptArtifact (..),
     applyCommitmentParams,
@@ -277,7 +277,7 @@ import Cardano.Ledger.BaseTypes (
     Inject (..),
     Network (Testnet),
     ProtVer (..),
-    StrictMaybe (SJust),
+    StrictMaybe (SJust, SNothing),
     TxIx (..),
  )
 import Cardano.Ledger.Binary (getVersion, serialize)
@@ -365,7 +365,7 @@ import Data.Functor ((<&>))
 import Data.IORef (IORef, atomicModifyIORef', newIORef)
 import Data.List (elemIndex, find, isInfixOf, isPrefixOf, sort, sortOn, stripPrefix)
 import Data.Map.Strict qualified as Map
-import Data.Maybe (fromMaybe, isJust, listToMaybe)
+import Data.Maybe (fromMaybe, isJust, listToMaybe, mapMaybe)
 import Data.Ord (Down (..))
 import Data.Sequence.Strict qualified as StrictSeq
 import Data.Set qualified as Set
@@ -716,83 +716,62 @@ delayedSubmitter inner =
     inner
         { submitTx = \tx -> do
             delay <- injectedSubmitDelayMs
-            every <- injectedSubmitDelayEvery
+            targets <- injectedSubmitDelayAt
             count <- atomicModifyIORef' submissionCounter (\n -> (n + 1, n + 1))
-            relief <- atomicModifyIORef' injectionRelief (\r -> (max 0 (r - 1), r))
-            when (delay > 0 && count `mod` every == 0 && relief <= 0) $ do
+            let stalled = delay > 0 && (null targets || count `elem` targets)
+                ValidityInterval lower upper = tx ^. bodyTxL . vldtTxBodyL
+            when stalled $ do
                 dbg ("injected pre-submit delay: " <> show delay <> " ms before submission " <> show count)
                 threadDelay (delay * 1000)
             result <- submitTx inner tx
-            -- the injected stall is a transient one: after the ledger reports an expiry, the next submissions are not delayed
-            case result of
-                Rejected reason | isJust (expiredAmong (B8.unpack reason)) -> atomicModifyIORef' injectionRelief (const (injectionReliefSubmissions, ()))
-                _ -> pure ()
+            when stalled $
+                dbg
+                    ( "stalled submission "
+                        <> show count
+                        <> ": signed validity bounds "
+                        <> show (strictMaybeSlot lower)
+                        <> ".."
+                        <> show (strictMaybeSlot upper)
+                        <> "; ledger outcome: "
+                        <> case result of
+                            Submitted txId -> "accepted as " <> show txId
+                            Rejected reason -> oneLine (B8.unpack reason)
+                    )
             pure result
         }
 
--- | The submissions left before the injection delays again, after an expiry.
-{-# NOINLINE injectionRelief #-}
-injectionRelief :: IORef Int
-injectionRelief = unsafePerformIO (newIORef 0)
+-- | The slot of a bound of the signed interval, for the receipt of a stalled submission.
+strictMaybeSlot :: StrictMaybe SlotNo -> Maybe Integer
+strictMaybeSlot = \case
+    SJust (SlotNo slot) -> Just (fromIntegral slot)
+    SNothing -> Nothing
 
-injectionReliefSubmissions :: Int
-injectionReliefSubmissions = 6
-
--- | The submissions made so far, for the injection that delays only every K-th one.
+-- | The submissions made so far, for the injection that stalls chosen ones.
 {-# NOINLINE submissionCounter #-}
 submissionCounter :: IORef Int
 submissionCounter = unsafePerformIO (newIORef 0)
 
-{- | @KERI_E2E_PRE_SUBMIT_DELAY_EVERY@: delay every K-th submission only (default 1, every one), so that a
-transient stall can be told from a standing one.
+{- | @KERI_E2E_PRE_SUBMIT_DELAY_AT@: the numbers of the submissions to stall, as a comma-separated list (empty or
+unset, every submission). The schedule is fixed by the list alone, so that the same schedule runs on the
+unrepaired and the repaired harness, whatever the ledger answers.
 -}
-injectedSubmitDelayEvery :: IO Int
-injectedSubmitDelayEvery = maybe 1 (max 1 . fromMaybe 1 . readMaybe) <$> lookupEnv "KERI_E2E_PRE_SUBMIT_DELAY_EVERY"
+injectedSubmitDelayAt :: IO [Int]
+injectedSubmitDelayAt = maybe [] (mapMaybe readMaybe . splitOnComma) <$> lookupEnv "KERI_E2E_PRE_SUBMIT_DELAY_AT"
+  where
+    splitOnComma text = case break (== ',') text of
+        (chunk, ',' : rest) -> chunk : splitOnComma rest
+        (chunk, _) -> [chunk | not (null chunk)]
 
 injectedSubmitDelayMs :: IO Int
 injectedSubmitDelayMs = maybe 0 (fromMaybe 0 . readMaybe) <$> lookupEnv "KERI_E2E_PRE_SUBMIT_DELAY_MS"
 
-{- | The ledger rejected a transaction because its validity interval had ended (#382). It is not a
-rejection about the domain: the transaction was correct when it was built, and the clock moved on.
--}
-data ExpiredValidityInterval = ExpiredValidityInterval String ExpiredInterval
-
-instance Show ExpiredValidityInterval where
-    show (ExpiredValidityInterval label expiry) = label <> ": " <> renderExpiry expiry
-
-instance Exception ExpiredValidityInterval
-
-{- | A rejection of a submitted transaction: the ledger's expiry of its validity interval is told from any
-other rejection, which fails as before.
--}
-ledgerRejection :: String -> B8.ByteString -> IO a
-ledgerRejection label reason = case expiredAmong (B8.unpack reason) of
-    Just expiry -> throwIO (ExpiredValidityInterval label expiry)
-    Nothing -> fail (label <> " rejected: " <> B8.unpack reason)
-
-{- | A negative control is refused for its domain reason: an expired interval is never that refusal, and it
-says so in the output.
--}
-refuseExpiry :: String -> B8.ByteString -> IO ()
-refuseExpiry label reason = case expiredAmong (B8.unpack reason) of
-    Just expiry -> throwIO (ExpiredValidityInterval label expiry)
-    Nothing -> pure ()
-
-{- | Run a step that plans its validity interval, builds, submits and settles. When the ledger rejects it
-for an expired interval, and for that reason alone, run the whole step again: it plans a fresh interval
-from the node's current tip and rebuilds from fresh state. Any other failure passes through at once, and the
-third expiry of one step fails: that is no longer jitter.
+{- | Run a step that plans its validity interval, builds, submits and settles. When it throws the sole
+expiry of its interval (or, for a negative control, an expiry beside other failures), run the whole step
+again: it plans a fresh interval from the node's current tip and rebuilds from fresh state. Any other failure
+passes through at once, and the third expiry of one step fails: that is no longer jitter.
 -}
 retryExpired :: String -> IO a -> IO a
-retryExpired label action = attempt (1 :: Int)
-  where
-    attempt n =
-        action `catch` \failure@(ExpiredValidityInterval _ expiry) ->
-            if n >= expiryAttempts
-                then throwIO failure
-                else do
-                    dbg (label <> ": attempt " <> show n <> " of " <> show expiryAttempts <> ": " <> renderExpiry expiry <> "; planning a fresh interval and rebuilding")
-                    attempt (n + 1)
+retryExpired = retryExpiredWith dbg expiryAttempts
 
 -- | The attempts of a step whose interval expires: the first and two more, each with a fresh interval.
 expiryAttempts :: Int
@@ -5592,7 +5571,7 @@ duplicateRegistrationJourney env (heldIn, heldOut) heldKey fixture = do
         case refused of
             Submitted _ -> fail "the ledger accepted a second fold against a consumed registry state"
             Rejected reason -> do
-                refuseExpiry "the second fold" reason
+                refuseExpiryBeside (consumedInputAlone (show (fst preFold)) (fromIntegral (spendingIndex (fst preFold) (retryTx ^. bodyTxL . inputsTxBodyL)))) "the second fold" reason
                 dbg ("second fold refused: " <> oneLine (B8.unpack reason))
                 unless
                     ( consumedInputAlone
@@ -6281,7 +6260,7 @@ terminationJourney env observe = do
     case raceResult of
         Submitted _ -> fail "the ledger accepted a second booking of a consumed pending output"
         Rejected reason -> do
-            refuseExpiry "the second booking" reason
+            refuseExpiryBeside (consumedInputAlone (show pendingIn) (fromIntegral (spendingIndex pendingIn (raceTx ^. bodyTxL . inputsTxBodyL)))) "the second booking" reason
             dbg ("second booking refused: " <> oneLine (B8.unpack reason))
             unless
                 ( consumedInputAlone

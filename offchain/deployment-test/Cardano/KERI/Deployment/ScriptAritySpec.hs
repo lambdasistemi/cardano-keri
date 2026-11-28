@@ -1578,6 +1578,7 @@ declaredApplications =
     , CensusRow deploymentScriptPath "applyDataArgs" 3
     , CensusRow deploymentScriptPath "applyProgram" 1
     , CensusRow deploymentScriptPath "mkAppliedArtifact" 9
+    , CensusRow (deploymentModule "AdvanceAttestationScripts") "mkAppliedArtifact" 3
     , CensusRow (deploymentModule "Registry") "mkAppliedArtifact" 1
     , CensusRow cageBuilderPath "applyParams" 1
     , CensusRow registryScriptsSpecPath "applyDataArgs" 4
@@ -1594,7 +1595,8 @@ without amending this table fails the control.
 -}
 declaredVersions :: [CensusRow]
 declaredVersions =
-    [ CensusRow (deploymentModule "EndpointBoard") "replyVersion" 2
+    [ CensusRow (deploymentModule "AdvanceAttestationScripts") "v1CheckpointVersion" 3
+    , CensusRow (deploymentModule "EndpointBoard") "replyVersion" 2
     , CensusRow (deploymentModule "EndpointBoard") "validateEventVersion" 4
     , CensusRow (deploymentModule "EndpointBoard") "version" 2
     , CensusRow

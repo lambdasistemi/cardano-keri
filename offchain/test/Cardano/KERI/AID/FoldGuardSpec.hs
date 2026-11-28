@@ -22,6 +22,7 @@ import Data.ByteString (ByteString)
 import Data.ByteString.Char8 qualified as B8
 import Data.IORef (atomicModifyIORef', newIORef, readIORef)
 import Data.List (intercalate)
+import Data.Maybe (fromMaybe)
 import Test.Hspec (Spec, describe, it, shouldBe)
 
 alice, bob, carol, dave :: ByteString
@@ -196,7 +197,7 @@ specExpiryDecisions = describe "the harness retries only a sole confirmed expiry
         retryableExpiry (ExpiryBesideOthers (ExpiredInterval 1 2 3)) `shouldBe` Nothing
         retryableExpiry NoExpiry `shouldBe` Nothing
     it "ledgerRejection throws the sole expiry for a second attempt, and nothing else" $ do
-        thrown <- try (ledgerRejection "step" (B8.pack (renderedRejection (outsideInterval 588 613 635))))
+        thrown <- try @ExpiredValidityInterval (ledgerRejection "step" (B8.pack (renderedRejection (outsideInterval 588 613 635))))
         case thrown of
             Left (ExpiredValidityInterval label expiry alone) -> (label, expiry, alone) `shouldBe` ("step", ExpiredInterval 588 613 635, True)
             Right () -> fail "the sole expiry was not thrown"
@@ -206,30 +207,31 @@ specExpiryDecisions = describe "the harness retries only a sole confirmed expiry
         refused <- try @IOException (ledgerRejection "step" (B8.pack (renderedRejection imbalance)))
         shouldBeFailure refused
     it "refuseExpiry throws the sole expiry of a control, and passes anything else to the control's own check" $ do
-        alone <- try (refuseExpiry "control" sole)
+        alone <- try @ExpiredValidityInterval (refuseExpiry "control" sole)
         either (\(ExpiredValidityInterval _ _ aloneFlag) -> aloneFlag) (const False) alone `shouldBe` True
-        besideOthers <- try (refuseExpiry "control" mixed)
+        besideOthers <- try @ExpiredValidityInterval (refuseExpiry "control" mixed)
         either (const False) (const True) besideOthers `shouldBe` True
-        own <- try (refuseExpiry "control" (B8.pack consumed))
+        own <- try @ExpiredValidityInterval (refuseExpiry "control" (B8.pack consumed))
         either (\(ExpiredValidityInterval{}) -> False) (const True) own `shouldBe` True
     describe "a control that expects the consumed input alone" $ do
         let consumedFailures = [imbalance, translation, redeemer]
             expected = consumedInputAlone "state" 2
             withExpiryAt position = rejection "state" (take position consumedFailures <> [outsideInterval 588 613 635] <> drop position consumedFailures)
             beside extra = rejection "state" (consumedFailures <> [outsideInterval 588 613 635, extra])
+            feeFailure = "ConwayUtxowFailure (UtxoFailure (FeeTooSmallUTxO Mismatch (RelGTEQ) {supplied: 1, expected: 2}))"
         it "takes the expiry out of the failures and finds the consumed input alone left, wherever the expiry sits" $
             mapM_ (\position -> (withoutExpiry (withExpiryAt position) >>= Just . expected) `shouldBe` Just True) [0 .. 3]
         it "runs again for the sole expiry and for the expiry beside exactly the consumed input" $ do
-            sole' <- try (refuseExpiryBeside expected "control" sole)
+            sole' <- try @ExpiredValidityInterval (refuseExpiryBeside expected "control" sole)
             either (\(ExpiredValidityInterval _ _ aloneFlag) -> aloneFlag) (const False) sole' `shouldBe` True
-            mixedConsumed <- try (refuseExpiryBeside expected "control" (B8.pack (withExpiryAt 1)))
+            mixedConsumed <- try @ExpiredValidityInterval (refuseExpiryBeside expected "control" (B8.pack (withExpiryAt 1)))
             either (\(ExpiredValidityInterval _ _ aloneFlag) -> not aloneFlag) (const False) mixedConsumed `shouldBe` True
         it "does not run again for the expiry beside an unrelated failure: the control's own check fails on it and the failure surfaces" $ do
-            unrelated <- try (refuseExpiryBeside expected "control" (B8.pack (beside validityFailure)))
+            unrelated <- try @ExpiredValidityInterval (refuseExpiryBeside expected "control" (B8.pack (beside feeFailure)))
             either (\(ExpiredValidityInterval{}) -> False) (const True) unrelated `shouldBe` True
-            expected (maybe "" id (withoutExpiry (beside validityFailure))) `shouldBe` False
+            expected (fromMaybe "" (withoutExpiry (beside feeFailure))) `shouldBe` False
         it "does not run again for the consumed input alone, its own refusal" $ do
-            own <- try (refuseExpiryBeside expected "control" (B8.pack consumed))
+            own <- try @ExpiredValidityInterval (refuseExpiryBeside expected "control" (B8.pack consumed))
             either (\(ExpiredValidityInterval{}) -> False) (const True) own `shouldBe` True
     it "runs a step again over a fresh interval after a sole expiry, and keeps the attempt that was accepted" $ do
         attempts <- newIORef (0 :: Int)

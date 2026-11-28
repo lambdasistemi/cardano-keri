@@ -28,7 +28,7 @@ import Control.Exception (Exception, catch, throwIO)
 import Data.ByteString.Char8 qualified as B8
 import Data.Char (isDigit)
 import Data.List (intercalate, isPrefixOf, stripPrefix, tails)
-import Data.Maybe (isJust, listToMaybe)
+import Data.Maybe (listToMaybe)
 
 {- | A rejection of the ledger for a validity interval that had already ended when the transaction was
 checked: the lower and upper slot of the interval and the slot it was checked at.

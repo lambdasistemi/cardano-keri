@@ -1,6 +1,11 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+# The tools this check runs: a missing one fails the check, it never skips an assertion.
+for tool in rg grep sed awk realpath mktemp; do
+  command -v "$tool" >/dev/null || { echo "check-ckeri-cli: required tool missing: $tool" >&2; exit 127; }
+done
+
 ckeri="$(realpath -- "${1:?usage: check-ckeri-cli.sh CKERI}")"
 worktree="$(pwd -P)"
 workspace="$(mktemp -d)"
@@ -375,14 +380,24 @@ registry_verdict() {
 
 "$worktree/scripts/check-deploy-register-no-cli.sh"
 
-if rg -n \
+# rg answers 0 for a match, 1 for none and 2 for an error: only 1 passes
+optparse_status=0
+rg -n \
   'Options\.Applicative|optparse-applicative' \
   offchain/cardano-keri.cabal \
   offchain/deployment \
-  offchain/app; then
-  echo "ckeri must use opt-env-conf exclusively" >&2
-  exit 1
-fi
+  offchain/app || optparse_status=$?
+case "$optparse_status" in
+  1) ;;
+  0)
+    echo "ckeri must use opt-env-conf exclusively" >&2
+    exit 1
+    ;;
+  *)
+    echo "check-ckeri-cli: the optparse-applicative search failed (rg exit $optparse_status)" >&2
+    exit 1
+    ;;
+esac
 
 printf '%s\n' \
   'manifest:' \

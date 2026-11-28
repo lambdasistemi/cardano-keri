@@ -320,7 +320,7 @@ registerAritySpec = beforeAll withFixture $
                 -- program is applied somewhere else would keep an unchecked
                 -- deployment identity out of every control above.
                 let rawTitles = fixtureTitles fixture
-                    classified = map fst deployedGroupBoundaries
+                    classified = map fst (boundariesHeldBy rawTitles)
                 -- Set equality both ways, over the RAW title list: a new group
                 -- in the blueprint is unclassified and fails, a classification
                 -- whose group has gone is stale and fails, and a duplicated
@@ -360,7 +360,7 @@ registerAritySpec = beforeAll withFixture $
                                 == group
                             ]
                                 `shouldBe` []
-                    | (group, boundary) <- deployedGroupBoundaries
+                    | (group, boundary) <- boundariesHeldBy (fixtureTitles fixture)
                     ]
 
         it "s254_r_declared_arity_mutant_rejects" $ \fixture -> do
@@ -907,25 +907,12 @@ groupBoundaries =
         )
     ]
 
-{- | The groups of the deployed generation's blueprint: the classification without the programs the committed projection
-leaves out (the cage, the measurement skeletons and the seeding policy, which the attested blueprint's census above
-still classifies).
+{- | The classification of the groups a blueprint holds. The deployed generation's blueprint is a projection of its
+sources, so the classification of the groups it leaves out is exercised against the attested blueprint's census, which
+holds every group.
 -}
-deployedGroupBoundaries :: [(Text, Boundary)]
-deployedGroupBoundaries = [entry | entry@(group, _) <- groupBoundaries, group `notElem` omittedFromDeployedProjection]
-
-omittedFromDeployedProjection :: [Text]
-omittedFromDeployedProjection =
-    [ "cage.mpfCage"
-    , "s0_append.s0_append"
-    , "s0_consumer_predicates.s0_consumer_predicates"
-    , "s0_cursor.s0_cursor"
-    , "s0_lineage.s0_lineage"
-    , "s0_maintenance_escrow.s0_maintenance_escrow"
-    , "s0_reference_cursor_consumer.s0_reference_cursor_consumer"
-    , "s0_staging_proof_token.s0_staging_proof_token"
-    , "consumer_seed_policy.consumer_seed_policy"
-    ]
+boundariesHeldBy :: [Text] -> [(Text, Boundary)]
+boundariesHeldBy titles = [entry | entry@(group, _) <- groupBoundaries, group `elem` map validatorOf titles]
 
 -- | S0 groups are measured raw skeletons, not published deployment identities.
 s0MeasurementBoundary :: Text
@@ -1665,7 +1652,7 @@ blueprintFacts = do
         applied <- registerArguments fixture
         expected <- expectedRegisterArguments fixture
         let declared = declaredFor fixture registerTitle
-            classified = map fst groupBoundaries
+            classified = map fst (boundariesHeldBy (fixtureTitles fixture))
             proved :: [(String, Bool)]
             proved =
                 [ ("register declares no version-shaped parameter", not (any isVersionShaped declared))

@@ -1,9 +1,10 @@
 #!/usr/bin/env node
 // The committed blueprint of the deployed generation (offchain/deployed-generation/plutus.json) is a projection of the
-// full blueprint of the sources the generation was deployed from: only the validators this registry publishes or applies,
-// with their titles, redeemer and parameter schemas, compiled code and hashes, the schema definitions those need, and
-// no description text. Everything else of the full blueprint (the cage, the Singular-facing programs, the endpoint
-// board, the consumer examples) is not read from this file.
+// full blueprint of the sources the generation was deployed from: the validators the keptModules below name (the ones this
+// registry publishes or applies, the commitment program, the endpoint board program the census applies and the example
+// consumer of the local-chain journeys), with their titles, redeemer and parameter schemas, compiled code and hashes, the
+// schema definitions those need, and no description text. The other programs of the full blueprint are not read from
+// this file.
 //
 //   node scripts/deployed-blueprint.mjs --project FULL.json            # print the projection
 //   node scripts/deployed-blueprint.mjs --check FULL.json              # exit 1 unless the committed file is that projection
@@ -25,7 +26,7 @@ export const keptModules = [
   'consumer_identity_example', // the example consumer the local-chain consumer journeys spend
   'checkpoint_observer', // the lifecycle, advance, enforcement and entitlement observers
   'checkpoint_register', // the checkpoint validator
-  'endpoint_board', // the endpoint board program the registry census applies to its frozen predecessor policy
+  'endpoint_board', // the endpoint board program the registry census applies
   'hash_proof', // the hash-proof policy
   'keri_application', // the application
 ];

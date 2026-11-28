@@ -170,6 +170,7 @@ import Cardano.KERI.AID.Checkpoint.Value (
     withValue,
  )
 import Cardano.KERI.AID.Checkpoint.Wire (
+    advanceEvidenceData,
     advanceObserverRedeemerData,
     advanceSpendRedeemerData,
     asPlcData,
@@ -366,7 +367,7 @@ import Data.Char (isDigit)
 import Data.Either (fromRight)
 import Data.Foldable (toList)
 import Data.Functor ((<&>))
-import Data.IORef (IORef, atomicModifyIORef', newIORef)
+import Data.IORef (IORef, atomicModifyIORef', newIORef, readIORef, writeIORef)
 import Data.List (elemIndex, find, isInfixOf, isPrefixOf, sort, sortOn, stripPrefix)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (fromMaybe, isJust, listToMaybe, mapMaybe)
@@ -597,13 +598,23 @@ mkCheckpointEnv = mkCheckpointEnvWith devnetTerms
 
 -- | The environment of a registry with the given terms, derived from the seed.
 mkCheckpointEnvWith :: RegistryTerms -> FilePath -> LSQChannel -> LTxSChannel -> TxIn -> IO CheckpointEnv
-mkCheckpointEnvWith registryTerms blueprintPath lsq ltxs seed = do
+mkCheckpointEnvWith = mkCheckpointEnvVia False
+
+-- | The environment of a registry of the attested generation: the scripts its derivation gives, the checkpoint among them.
+mkCheckpointEnvAttested :: RegistryTerms -> FilePath -> LSQChannel -> LTxSChannel -> TxIn -> IO CheckpointEnv
+mkCheckpointEnvAttested = mkCheckpointEnvVia True
+
+mkCheckpointEnvVia :: Bool -> RegistryTerms -> FilePath -> LSQChannel -> LTxSChannel -> TxIn -> IO CheckpointEnv
+mkCheckpointEnvVia attested registryTerms blueprintPath lsq ltxs seed = do
     blueprint <- loadBlueprint blueprintPath >>= either fail pure
     registry <-
         either
             fail
             pure
-            (deriveRegistryScripts stateTemplate registryTerms (outputReferenceOf seed) blueprint)
+            ( if attested
+                then attestedScripts <$> deriveAttestedRegistryScripts stateTemplate registryTerms (outputReferenceOf seed) blueprint
+                else deriveRegistryScripts stateTemplate registryTerms (outputReferenceOf seed) blueprint
+            )
     let artifacts = observerArtifacts (scriptsObservers registry) <> [scriptsCheckpoint registry]
     hashProof <- requireArtifact "hash-proof" artifacts
     lifecycle <- requireArtifact "observer-lifecycle" artifacts
@@ -6573,7 +6584,7 @@ policy from the seed the identity names, under the hash the record states. The j
 size, and the command's own report.
 -}
 attestedDeployJourney :: Integer -> FilePath -> LSQChannel -> LTxSChannel -> IO ()
-attestedDeployJourney startedAt socket lsq _ = do
+attestedDeployJourney startedAt socket lsq ltxs = do
     blueprintPath <-
         lookupEnv "KERI_ATTESTED_BLUEPRINT" >>= maybe (fail "KERI_ATTESTED_BLUEPRINT not set") pure
     let provider = mkN2CProvider lsq
@@ -6654,14 +6665,106 @@ attestedDeployJourney startedAt socket lsq _ = do
                         <> " program bytes "
                         <> show (SBS.length (artifactProgram artifact))
             dbg ("attested devnet: " <> line)
-            pure line
-    factLine <- held "fact policy" factRef (attestationFact policies)
-    changeLine <- held "change policy" changeRef (attestationChange policies)
-    checkpointLine <- held "checkpoint validator" (Files.recordCheckpoint record) (scriptsCheckpoint scripts)
+            pure (line, (ix, out'))
+    (factLine, factOut) <- held "fact policy" factRef (attestationFact policies)
+    (changeLine, changeOut) <- held "change policy" changeRef (attestationChange policies)
+    (checkpointLine, checkpointRefOut) <- held "checkpoint validator" (Files.recordCheckpoint record) (scriptsCheckpoint scripts)
     unless (Rel.riCheckpointValidator identity == scriptHashBytes (artifactScriptHash (scriptsCheckpoint scripts))) $
         fail "the release identity does not name the attested checkpoint validator"
+    -- the use: book and fold a registration into this registry, then settle the advance of its checkpoint with the fact and
+    -- change references of the deployment
+    env0 <- mkCheckpointEnvAttested terms blueprintPath lsq ltxs (txInOfReference (Rel.riSeed identity))
+    let resolveRef label reference = do
+            let ix = txInOfReference (Files.scriptOutput reference)
+            found <- withinSecs 30 (label <> ": query") (queryUTxOByTxIn provider (Set.singleton ix))
+            out' <- requireJust (label <> ": the output the record names is not on the node") (Map.lookup ix found)
+            pure (ix, out')
+        resolveOutput label reference = do
+            let ix = txInOfReference reference
+            found <- withinSecs 30 (label <> ": query") (queryUTxOByTxIn provider (Set.singleton ix))
+            out' <- requireJust (label <> ": the output the record names is not on the node") (Map.lookup ix found)
+            pure (ix, out')
+    templateOut <- resolveOutput "template" (Files.recordTemplate record)
+    applicationRef <- resolveRef "application" (Files.recordApplication record)
+    stateRef <- resolveRef "state" (Files.recordState record)
+    attestationRef <- resolveRef "booking attestation" (Files.recordAttestation record)
+    hashProofRef <- resolveRef "hash proof" (Files.recordHashProof record)
+    configurationOut <- resolveOutput "configuration" (Files.recordConfiguration record)
+    let env =
+            env0
+                { envTemplateOutput = Just templateOut
+                , envApplicationReference = Just applicationRef
+                , envStateReference = Just stateRef
+                , envAttestationReference = Just attestationRef
+                , envHashProofReference = Just hashProofRef
+                , envConfiguration = Just configurationOut
+                }
+    story <- loadRotateStoryFixture
+    booking <- bookRegistration env (rsRegistration story)
+    (foldTxId, _) <- foldRegistration env folderParty booking
+    delivered <-
+        pollOutput (envProvider env) foldTxId [0] (holdsCheckpointToken env (inceptionDatum (rsRegistration story)))
+            >>= requireJust "the delivered checkpoint did not settle"
+    let registered =
+            CheckpointInput
+                { checkpointUtxo = delivered
+                , checkpointDatum = inceptionDatum (rsRegistration story)
+                , checkpointFacts = registeredFacts env (rsRegistration story) (bookingValidity booking)
+                }
+        evidence =
+            signedRotateEvidence env registered story (rsRotationSigners story) (aeWitReceipts (rsUnsignedEvidence story))
+        created = rsCreated story
+        op = advanceOp evidence
+    (successorFacts, _, _) <- roSettle op registered created
+    params <- withinSecs 30 "query the advance's protocol parameters" (queryProtocolParams provider)
+    wallet <- withinSecs 30 "query the advance's wallet" (queryUTxOs provider (envOwner env))
+    let deployment = Tx.RegistryDeployment Testnet terms scripts (Just policies)
+        references =
+            Tx.AttestedReferences
+                { Tx.attestedCheckpointScript = checkpointRefOut
+                , Tx.attestedFactScript = factOut
+                , Tx.attestedChangeScript = changeOut
+                }
+        payer = Tx.Payer (envOwner env) wallet singularFundingRules
+        move =
+            Tx.CheckpointMove
+                { Tx.moveSpent = delivered
+                , Tx.moveSuccessor = asPlcData (V2 successorFacts)
+                , Tx.movePayload = advanceEvidenceData evidence
+                , Tx.movePayee = envOwner env
+                }
+    lastBuilt <- newIORef Nothing
+    submission <-
+        submitTwoPassReported (ownerParty env) env "attested advance" $ \budgets -> do
+            built <- either (fail . show) pure (Tx.advanceAttested params deployment references payer move Keep budgets)
+            writeIORef lastBuilt (Just (fst built))
+            pure built
+    finalTx <- readIORef lastBuilt >>= requireJust "no advance was built"
+    successor <-
+        pollOutput (envProvider env) (submissionId submission) [0] (holdsCheckpointToken env created)
+            >>= requireJust "the attested advance did not settle"
+    unless (extractDatum (snd successor) == Just (V2 successorFacts)) $
+        fail "the settled successor does not carry the datum the rotation writes"
+    let MultiAsset minted = finalTx ^. bodyTxL . mintTxBodyL
+        factPolicyId = PolicyID (artifactScriptHash (attestationFact policies))
+        changePolicyId = PolicyID (artifactScriptHash (attestationChange policies))
+        mintedUnder policy = maybe 0 (sum . Map.elems) (Map.lookup policy minted)
+        referenceInputs = finalTx ^. bodyTxL . referenceInputsTxBodyL
+    unless (mintedUnder factPolicyId == 1 && mintedUnder changePolicyId == 1) $
+        fail ("the advance does not mint one attestation under each policy: " <> show (mintedUnder factPolicyId, mintedUnder changePolicyId))
+    unless (all (`Set.member` referenceInputs) [fst checkpointRefOut, fst factOut, fst changeOut]) $
+        fail "the advance does not read the published checkpoint, fact and change references"
+    let useReport =
+            [ "attested advance: transaction " <> show (submissionId submission) <> " signed bytes " <> show (submissionBytes submission)
+            , "  spent checkpoint " <> show (fst delivered) <> ", successor " <> show (fst successor)
+            , "  reference inputs " <> show (Set.toList referenceInputs)
+            , "  fact policy " <> hexOf (scriptHashBytes (artifactScriptHash (attestationFact policies))) <> " minted " <> show (mintedUnder factPolicyId)
+            , "  change policy " <> hexOf (scriptHashBytes (artifactScriptHash (attestationChange policies))) <> " minted " <> show (mintedUnder changePolicyId)
+            , "  units " <> show (Map.toList (submissionUnits submission))
+            ]
+    mapM_ (dbg . ("attested devnet: " <>)) useReport
     lookupEnv "KERI_ATTESTED_REPORT_OUT" >>= \case
-        Just path -> writeFile path (unlines [factLine, changeLine, checkpointLine] <> "\nckeri stdout:\n" <> out)
+        Just path -> writeFile path (unlines ([factLine, changeLine, checkpointLine] <> useReport) <> "\nckeri stdout:\n" <> out)
         Nothing -> pure ()
     Dir.removeDirectoryRecursive scratch
 

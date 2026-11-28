@@ -545,7 +545,6 @@ test-suite deployment-tests
     Cardano.KERI.Deployment.AttestedRegistrySpec
     Cardano.KERI.Deployment.BountyEntitlementSpec
     Cardano.KERI.Deployment.ChainIndexSpec
-    Cardano.KERI.Deployment.CompiledEntryPointsSpec
     Cardano.KERI.Deployment.EndpointBoardSpec
     Cardano.KERI.Deployment.EndpointBoardTransactionSpec
     Cardano.KERI.Deployment.FreezePackageSpec

@@ -12,6 +12,7 @@ use cardano_keri/checkpoint/datum.{Live}
 use cardano_keri/checkpoint/observer.{
   FreezeEvidence, ObserverClaim, ObserverEnvelope,
 }
+use cardano_keri/checkpoint/qualified
 use cardano_keri/checkpoint/split.{SignedFact, signed_name}
 
 type Claimed {
@@ -58,9 +59,10 @@ pub fn freeze_fact(envelope: ObserverEnvelope, tx: Transaction) -> SignedFact {
   expect InlineDatum(old_data) = own_input.output.datum
   expect Live { keys: old_keys, .. } = datum.read(old_data)
   let rotated = evidence.rotated_keys
+  expect Some(cur_keys) = qualified.key_payloads(rotated.cur_keys)
   SignedFact {
     event_bytes: evidence.rotation.event_bytes,
-    cur_keys: rotated.cur_keys,
+    cur_keys,
     cur_threshold: rotated.cur_threshold,
     witnesses: rotated.witnesses,
     toad: rotated.toad,
@@ -93,9 +95,10 @@ pub fn advance_fact(
   expect Some(state_output) = list.at(tx.outputs, successor_index)
   expect InlineDatum(new_data) = state_output.datum
   expect Live { keys: new_keys, .. } = datum.read(new_data)
+  expect Some(cur_keys) = qualified.key_payloads(new_keys.cur_keys)
   SignedFact {
     event_bytes: evidence.event_bytes,
-    cur_keys: new_keys.cur_keys,
+    cur_keys,
     cur_threshold: new_keys.cur_threshold,
     witnesses: new_keys.witnesses,
     toad: new_keys.toad,

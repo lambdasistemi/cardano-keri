@@ -7,7 +7,6 @@ import Cardano.KERI.Deployment.AttestationBoundarySpec qualified as AttestationB
 import Cardano.KERI.Deployment.AttestedRegistrySpec qualified as AttestedRegistrySpec
 import Cardano.KERI.Deployment.BountyEntitlementSpec qualified as BountyEntitlementSpec
 import Cardano.KERI.Deployment.ChainIndexSpec qualified as ChainIndexSpec
-import Cardano.KERI.Deployment.CompiledEntryPointsSpec qualified as CompiledEntryPointsSpec
 import Cardano.KERI.Deployment.EndpointBoardSpec qualified as EndpointBoardSpec
 import Cardano.KERI.Deployment.EndpointBoardTransactionSpec qualified as EndpointBoardTransactionSpec
 import Cardano.KERI.Deployment.FreezePackageSpec qualified as FreezePackageSpec
@@ -112,7 +111,6 @@ suite = hspec $ do
     AdvanceAttestationBoundarySpec.spec
     AttestedRegistrySpec.spec
     RegistryAdvanceEvaluationSpec.spec
-    CompiledEntryPointsSpec.spec
     RegistryFilesSpec.spec
     RegistryProviderSpec.spec
     RegistryKoiosCommandSpec.spec

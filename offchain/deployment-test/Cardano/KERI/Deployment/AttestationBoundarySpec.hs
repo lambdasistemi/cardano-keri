@@ -22,19 +22,7 @@ one thing:
 * a booking of the application whose attestation is held by an input of the
   transaction and not minted by it (the application's mint, over the same request).
 -}
-module Cardano.KERI.Deployment.AttestationBoundarySpec (
-    spec,
-    Inception (..),
-    Booking (..),
-    accepted,
-    acceptedWithBudget,
-    booking,
-    issueOf,
-    applicationBooking,
-    derived,
-    mintingContext,
-    terms,
-) where
+module Cardano.KERI.Deployment.AttestationBoundarySpec (spec) where
 
 import Cardano.KERI.AID.Application (
     Action (..),

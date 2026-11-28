@@ -190,7 +190,7 @@ import Cardano.KERI.AID.E2E.FoldGuard (
  )
 import Cardano.KERI.AID.E2E.MpfProof (prove)
 import Cardano.KERI.AID.E2E.MpfTrie qualified as Registry
-import Cardano.KERI.AID.E2E.Rejection (Verdict (..), classifyRejection, consumedInputAlone, ledgerRejection, refuseExpiry, refuseExpiryBeside, retryExpiredWith)
+import Cardano.KERI.AID.E2E.Rejection (consumedInputAlone, ledgerRejection, refuseExpiry, refuseExpiryBeside, retryExpiredWith)
 import Cardano.KERI.AID.E2E.Script (
     ScriptArtifact (..),
     applyCommitmentParams,
@@ -347,7 +347,7 @@ import Codec.Binary.Bech32 qualified as Bech32
 import Control.Applicative ((<|>))
 import Control.Concurrent (threadDelay)
 import Control.Concurrent.Async (async, cancel)
-import Control.Exception (Exception (..), SomeException, catch, finally, throwIO, try)
+import Control.Exception (SomeException, finally, throwIO, try)
 import Control.Monad (forM, forM_, unless, when)
 import Data.Aeson (Value (..), eitherDecodeFileStrict, object, (.=))
 import Data.Aeson.Key qualified as Key

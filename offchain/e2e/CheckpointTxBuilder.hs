@@ -35,6 +35,7 @@ module CheckpointTxBuilder (
     stagedBareDevnetWithin,
     stagedBareDevnetStarted,
     registryDeployJourney,
+    attestedDeployJourney,
     FoldKey (..),
     registryBookingJourney,
     productionRegisterAdvanceScenario,
@@ -208,11 +209,14 @@ import Cardano.KERI.AID.E2E.Script (
  )
 import Cardano.KERI.AID.Migration.Types (OutputRef (..))
 import Cardano.KERI.AID.Release qualified as Rel
+import Cardano.KERI.Deployment.AdvanceAttestationScripts (AdvanceAttestation (..))
 import Cardano.KERI.Deployment.KEL (InceptionExport (..), parseInceptionExport)
 import Cardano.KERI.Deployment.RefusalAt (Verdict (..), evaluationRefusedAt, purposeName, requireRefusedAt, verdictAt)
 import Cardano.KERI.Deployment.Registry (
+    AttestedRegistry (..),
     RegistryScripts (..),
     RegistryTerms (..),
+    deriveAttestedRegistryScripts,
     deriveRegistryScripts,
     registryInitialFloor,
     registryMinimumDeposit,
@@ -6561,6 +6565,105 @@ walletLovelace provider address = do
 
 nowMs :: IO Integer
 nowMs = (\t -> floor (t * 1_000)) <$> getPOSIXTime
+
+{- | The installed @ckeri registry deploy@ on the devnet with the blueprint of the attested generation: the fact policy, the
+change policy and the checkpoint validator are published as reference outputs that the node settles. Each output is read
+back from the node by the output reference the record names, and must hold the script the library derives for that
+policy from the seed the identity names, under the hash the record states. The journey prints each reference, hash and
+size, and the command's own report.
+-}
+attestedDeployJourney :: Integer -> FilePath -> LSQChannel -> LTxSChannel -> IO ()
+attestedDeployJourney startedAt socket lsq _ = do
+    blueprintPath <-
+        lookupEnv "KERI_ATTESTED_BLUEPRINT" >>= maybe (fail "KERI_ATTESTED_BLUEPRINT not set") pure
+    let provider = mkN2CProvider lsq
+        terms = deployJourneyTerms HostedTiming
+        params' = registryParameters terms
+    scratch <- freshScratch "attested-deploy"
+    let workDir = scratch </> "work"
+        keyFile = scratch </> "payment.skey"
+    Dir.createDirectory workDir
+    writeFile keyFile (signingKeyEnvelope genesisSignKey)
+    address <- either fail pure (testAddressText genesisAddr)
+    let magic = fromIntegral (unNetworkMagic devnetMagic) :: Integer
+        term name value = [name, show (value :: Integer)]
+        args =
+            [ "registry"
+            , "deploy"
+            , "--network-magic"
+            , show magic
+            , "--blueprint"
+            , blueprintPath
+            , "--node-socket"
+            , socket
+            , "--funding-address"
+            , address
+            , "--signing-key-file"
+            , keyFile
+            , "--timeout-seconds"
+            , "300"
+            ]
+                <> term "--registration-cost" (registrationCost params')
+                <> term "--minimum-tip" (minimumTip params')
+                <> term "--process-time" (processTime params')
+                <> term "--booking-width" (bookingWidth params')
+                <> term "--deposit" (termsDeposit (registryCheckpointTerms terms))
+                <> term "--freeze-bond" (termsFreezeBond (registryCheckpointTerms terms))
+                <> term "--premium" (termsPremium (registryCheckpointTerms terms))
+                <> term "--minimum-ada" (registryMinimumAda terms)
+                <> term "--termination-carrier" (registryTerminationCarrier terms)
+    -- the network time of the devnet, as the other deployment journeys give it
+    timeDirectory <- journeyTimeSource scratch provider startedAt
+    inherited <- getEnvironment
+    (code, out, err) <-
+        withinSecs 3_000 "ckeri registry deploy (attested)" $
+            Proc.readCreateProcessWithExitCode
+                (Proc.proc "ckeri" (args <> ["--network-time", timeDirectory]))
+                    { Proc.cwd = Just workDir
+                    , Proc.env = Just (("SINGULAR_NETWORK_TIME", "/nonexistent/network-time") : inherited)
+                    }
+                ""
+    dbg ("ckeri registry deploy (attested) stdout:\n" <> out)
+    dbg ("ckeri registry deploy (attested) stderr:\n" <> err)
+    unless (code == ExitSuccess) $
+        fail ("ckeri registry deploy of the attested generation failed: " <> show code)
+    (identity, record) <-
+        Files.readDeploymentFiles (workDir </> "release-identity.json") (workDir </> "reference-outputs.json")
+            >>= either (fail . show) pure
+    blueprint <- loadBlueprint blueprintPath >>= either fail pure
+    attested <-
+        either fail pure (deriveAttestedRegistryScripts stateTemplate terms (Rel.riSeed identity) blueprint)
+    let policies = attestedPolicies attested
+        scripts = attestedScripts attested
+    factRef <- maybe (fail "the record names no fact policy") pure (Files.recordFactPolicy record)
+    changeRef <- maybe (fail "the record names no change policy") pure (Files.recordChangePolicy record)
+    let held label reference artifact = do
+            let ix = txInOfReference (Files.scriptOutput reference)
+            found <- withinSecs 30 (label <> ": query") (queryUTxOByTxIn provider (Set.singleton ix))
+            out' <- requireJust (label <> ": the output the record names is not on the node") (Map.lookup ix found)
+            unless (out' ^. referenceScriptTxOutL == SJust (mkCageScript (artifactProgram artifact))) $
+                fail (label <> ": the output the record names does not hold the script the library derives")
+            unless (Files.scriptHash reference == scriptHashBytes (artifactScriptHash artifact)) $
+                fail (label <> ": the hash the record states is not the hash of the derived script")
+            let line =
+                    label
+                        <> ": output "
+                        <> show ix
+                        <> " policy "
+                        <> hexOf (Files.scriptHash reference)
+                        <> " program bytes "
+                        <> show (SBS.length (artifactProgram artifact))
+            dbg ("attested devnet: " <> line)
+            pure line
+    factLine <- held "fact policy" factRef (attestationFact policies)
+    changeLine <- held "change policy" changeRef (attestationChange policies)
+    checkpointLine <- held "checkpoint validator" (Files.recordCheckpoint record) (scriptsCheckpoint scripts)
+    unless (Rel.riCheckpointValidator identity == scriptHashBytes (artifactScriptHash (scriptsCheckpoint scripts))) $
+        fail "the release identity does not name the attested checkpoint validator"
+    lookupEnv "KERI_ATTESTED_REPORT_OUT" >>= \case
+        Just path -> writeFile path (unlines [factLine, changeLine, checkpointLine] <> "\nckeri stdout:\n" <> out)
+        Nothing -> pure ()
+    Dir.removeDirectoryRecursive scratch
 
 {- | Run the installed @ckeri registry deploy@ on the devnet from an empty directory, then
 read only the two files it wrote: the registry it created is booked into by the

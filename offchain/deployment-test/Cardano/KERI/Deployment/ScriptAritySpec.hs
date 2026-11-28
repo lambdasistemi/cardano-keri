@@ -320,7 +320,7 @@ registerAritySpec = beforeAll withFixture $
                 -- program is applied somewhere else would keep an unchecked
                 -- deployment identity out of every control above.
                 let rawTitles = fixtureTitles fixture
-                    classified = map fst groupBoundaries
+                    classified = map fst deployedGroupBoundaries
                 -- Set equality both ways, over the RAW title list: a new group
                 -- in the blueprint is unclassified and fails, a classification
                 -- whose group has gone is stale and fails, and a duplicated
@@ -360,7 +360,7 @@ registerAritySpec = beforeAll withFixture $
                                 == group
                             ]
                                 `shouldBe` []
-                    | (group, boundary) <- groupBoundaries
+                    | (group, boundary) <- deployedGroupBoundaries
                     ]
 
         it "s254_r_declared_arity_mutant_rejects" $ \fixture -> do
@@ -905,6 +905,26 @@ groupBoundaries =
             \and the termination carrier) are applied by the registry \
             \derivation"
         )
+    ]
+
+{- | The groups of the deployed generation's blueprint: the classification without the programs the committed projection
+leaves out (the cage, the measurement skeletons and the seeding policy, which the attested blueprint's census above
+still classifies).
+-}
+deployedGroupBoundaries :: [(Text, Boundary)]
+deployedGroupBoundaries = [entry | entry@(group, _) <- groupBoundaries, group `notElem` omittedFromDeployedProjection]
+
+omittedFromDeployedProjection :: [Text]
+omittedFromDeployedProjection =
+    [ "cage.mpfCage"
+    , "s0_append.s0_append"
+    , "s0_consumer_predicates.s0_consumer_predicates"
+    , "s0_cursor.s0_cursor"
+    , "s0_lineage.s0_lineage"
+    , "s0_maintenance_escrow.s0_maintenance_escrow"
+    , "s0_reference_cursor_consumer.s0_reference_cursor_consumer"
+    , "s0_staging_proof_token.s0_staging_proof_token"
+    , "consumer_seed_policy.consumer_seed_policy"
     ]
 
 -- | S0 groups are measured raw skeletons, not published deployment identities.

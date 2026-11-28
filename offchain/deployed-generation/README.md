@@ -1,16 +1,24 @@
 # The deployed generation's blueprint
 
-`plutus.json` is the Aiken blueprint of the sources at commit `8fdfcf6c` (the
-last commit before the two-policy advance), built with `nix build .#plutus-blueprint`
-from `offchain/` at that commit, aiken v1.1.23. Its checkpoint validator reads the
-advance observer's withdrawal; it carries neither `event_attestation` nor
+`plutus.json` is a projection of the Aiken blueprint of the sources of the deployed generation: the validators this
+registry publishes or applies (the application, the booking attestation policy, the hash-proof policy, the checkpoint
+validator, the four observers, the commitment program, the endpoint board program the census applies and the example consumer of the local-chain journeys), with their titles, redeemer and parameter schemas, compiled
+code and hashes, and the schema definitions those use; no description text, and none of the other programs of the full
+blueprint (the cage, the Singular-facing programs, the seeding policy). The full blueprint is
+what `nix build .#plutus-blueprint` gives (aiken v1.1.23) for the sources of main at
+`811be82cf0fa3a6d7bce24e2e33ee2aaf2e03eab`: the validators of the deployed generation have not changed since it was
+deployed. Its checkpoint validator reads the advance observer's withdrawal; it carries neither `event_attestation` nor
 `advance_attestation`.
 
-The observer-era derivations (`deriveV1Scripts`, `deriveRegistryScripts`, the
-registry deployment), the builders, the journeys and the identities page are of
-that generation and run against this file (`KERI_CHECKPOINT_BLUEPRINT`). The
-current source build (`KERI_ATTESTED_BLUEPRINT`, the `ckeri` default) is of the
-attested generation, which the observer-era derivations refuse.
+`just check-deployed-blueprint` (the hosted step of the same name) rebuilds the full blueprint of that revision and fails
+unless this file is exactly its projection (`scripts/deployed-blueprint.mjs`). The same command runs controls that must
+make the equality fail: an excluded validator, a description or an unused definition added back, a kept validator
+removed, a compiled program altered.
 
-The file's SHA-256 is pinned in `AdvanceAttestationBoundarySpec`; it changes only by
-a decision to move the deployed generation.
+The observer-era derivations (`deriveV1Scripts`, `deriveRegistryScripts`, the registry deployment), the builders, the
+journeys and the identities page are of that generation and run against this file (`KERI_CHECKPOINT_BLUEPRINT`). The
+current source build (`KERI_ATTESTED_BLUEPRINT`, the `ckeri` default) is of the attested generation, which the
+observer-era derivations refuse.
+
+The file's SHA-256 is pinned in `AdvanceAttestationBoundarySpec`; it changes only by a decision to move the deployed
+generation.

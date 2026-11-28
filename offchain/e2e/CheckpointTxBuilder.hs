@@ -35,6 +35,7 @@ module CheckpointTxBuilder (
     stagedBareDevnetWithin,
     stagedBareDevnetStarted,
     registryDeployJourney,
+    attestedDeployJourney,
     FoldKey (..),
     registryBookingJourney,
     productionRegisterAdvanceScenario,
@@ -169,6 +170,7 @@ import Cardano.KERI.AID.Checkpoint.Value (
     withValue,
  )
 import Cardano.KERI.AID.Checkpoint.Wire (
+    advanceEvidenceData,
     advanceObserverRedeemerData,
     advanceSpendRedeemerData,
     asPlcData,
@@ -208,11 +210,14 @@ import Cardano.KERI.AID.E2E.Script (
  )
 import Cardano.KERI.AID.Migration.Types (OutputRef (..))
 import Cardano.KERI.AID.Release qualified as Rel
+import Cardano.KERI.Deployment.AdvanceAttestationScripts (AdvanceAttestation (..))
 import Cardano.KERI.Deployment.KEL (InceptionExport (..), parseInceptionExport)
 import Cardano.KERI.Deployment.RefusalAt (Verdict (..), evaluationRefusedAt, purposeName, requireRefusedAt, verdictAt)
 import Cardano.KERI.Deployment.Registry (
+    AttestedRegistry (..),
     RegistryScripts (..),
     RegistryTerms (..),
+    deriveAttestedRegistryScripts,
     deriveRegistryScripts,
     registryInitialFloor,
     registryMinimumDeposit,
@@ -362,7 +367,7 @@ import Data.Char (isDigit)
 import Data.Either (fromRight)
 import Data.Foldable (toList)
 import Data.Functor ((<&>))
-import Data.IORef (IORef, atomicModifyIORef', newIORef)
+import Data.IORef (IORef, atomicModifyIORef', newIORef, readIORef, writeIORef)
 import Data.List (elemIndex, find, isInfixOf, isPrefixOf, sort, sortOn, stripPrefix)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (fromMaybe, isJust, listToMaybe, mapMaybe)
@@ -593,13 +598,23 @@ mkCheckpointEnv = mkCheckpointEnvWith devnetTerms
 
 -- | The environment of a registry with the given terms, derived from the seed.
 mkCheckpointEnvWith :: RegistryTerms -> FilePath -> LSQChannel -> LTxSChannel -> TxIn -> IO CheckpointEnv
-mkCheckpointEnvWith registryTerms blueprintPath lsq ltxs seed = do
+mkCheckpointEnvWith = mkCheckpointEnvVia False
+
+-- | The environment of a registry of the attested generation: the scripts its derivation gives, the checkpoint among them.
+mkCheckpointEnvAttested :: RegistryTerms -> FilePath -> LSQChannel -> LTxSChannel -> TxIn -> IO CheckpointEnv
+mkCheckpointEnvAttested = mkCheckpointEnvVia True
+
+mkCheckpointEnvVia :: Bool -> RegistryTerms -> FilePath -> LSQChannel -> LTxSChannel -> TxIn -> IO CheckpointEnv
+mkCheckpointEnvVia attested registryTerms blueprintPath lsq ltxs seed = do
     blueprint <- loadBlueprint blueprintPath >>= either fail pure
     registry <-
         either
             fail
             pure
-            (deriveRegistryScripts stateTemplate registryTerms (outputReferenceOf seed) blueprint)
+            ( if attested
+                then attestedScripts <$> deriveAttestedRegistryScripts stateTemplate registryTerms (outputReferenceOf seed) blueprint
+                else deriveRegistryScripts stateTemplate registryTerms (outputReferenceOf seed) blueprint
+            )
     let artifacts = observerArtifacts (scriptsObservers registry) <> [scriptsCheckpoint registry]
     hashProof <- requireArtifact "hash-proof" artifacts
     lifecycle <- requireArtifact "observer-lifecycle" artifacts
@@ -5072,7 +5087,7 @@ hexOf = B8.unpack . convertToBase Base16
 
 -- | The registry a transaction is built against: this run's devnet, terms and scripts.
 deploymentOf :: CheckpointEnv -> Tx.RegistryDeployment
-deploymentOf env = Tx.RegistryDeployment Testnet (envTerms env) (envRegistry env)
+deploymentOf env = Tx.RegistryDeployment Testnet (envTerms env) (envRegistry env) Nothing
 
 -- | A party's wallet, as the outputs a library builder spends.
 payerOf :: CheckpointEnv -> Party -> IO Tx.Payer
@@ -6561,6 +6576,197 @@ walletLovelace provider address = do
 
 nowMs :: IO Integer
 nowMs = (\t -> floor (t * 1_000)) <$> getPOSIXTime
+
+{- | The installed @ckeri registry deploy@ on the devnet with the blueprint of the attested generation: the fact policy, the
+change policy and the checkpoint validator are published as reference outputs that the node settles. Each output is read
+back from the node by the output reference the record names, and must hold the script the library derives for that
+policy from the seed the identity names, under the hash the record states. The journey prints each reference, hash and
+size, and the command's own report.
+-}
+attestedDeployJourney :: Integer -> FilePath -> LSQChannel -> LTxSChannel -> IO ()
+attestedDeployJourney startedAt socket lsq ltxs = do
+    blueprintPath <-
+        lookupEnv "KERI_ATTESTED_BLUEPRINT" >>= maybe (fail "KERI_ATTESTED_BLUEPRINT not set") pure
+    let provider = mkN2CProvider lsq
+        terms = deployJourneyTerms HostedTiming
+        params' = registryParameters terms
+    scratch <- freshScratch "attested-deploy"
+    let workDir = scratch </> "work"
+        keyFile = scratch </> "payment.skey"
+    Dir.createDirectory workDir
+    writeFile keyFile (signingKeyEnvelope genesisSignKey)
+    address <- either fail pure (testAddressText genesisAddr)
+    let magic = fromIntegral (unNetworkMagic devnetMagic) :: Integer
+        term name value = [name, show (value :: Integer)]
+        args =
+            [ "registry"
+            , "deploy"
+            , "--network-magic"
+            , show magic
+            , "--blueprint"
+            , blueprintPath
+            , "--node-socket"
+            , socket
+            , "--funding-address"
+            , address
+            , "--signing-key-file"
+            , keyFile
+            , "--timeout-seconds"
+            , "300"
+            ]
+                <> term "--registration-cost" (registrationCost params')
+                <> term "--minimum-tip" (minimumTip params')
+                <> term "--process-time" (processTime params')
+                <> term "--booking-width" (bookingWidth params')
+                <> term "--deposit" (termsDeposit (registryCheckpointTerms terms))
+                <> term "--freeze-bond" (termsFreezeBond (registryCheckpointTerms terms))
+                <> term "--premium" (termsPremium (registryCheckpointTerms terms))
+                <> term "--minimum-ada" (registryMinimumAda terms)
+                <> term "--termination-carrier" (registryTerminationCarrier terms)
+    -- the network time of the devnet, as the other deployment journeys give it
+    timeDirectory <- journeyTimeSource scratch provider startedAt
+    inherited <- getEnvironment
+    (code, out, err) <-
+        withinSecs 3_000 "ckeri registry deploy (attested)" $
+            Proc.readCreateProcessWithExitCode
+                (Proc.proc "ckeri" (args <> ["--network-time", timeDirectory]))
+                    { Proc.cwd = Just workDir
+                    , Proc.env = Just (("SINGULAR_NETWORK_TIME", "/nonexistent/network-time") : inherited)
+                    }
+                ""
+    dbg ("ckeri registry deploy (attested) stdout:\n" <> out)
+    dbg ("ckeri registry deploy (attested) stderr:\n" <> err)
+    unless (code == ExitSuccess) $
+        fail ("ckeri registry deploy of the attested generation failed: " <> show code)
+    (identity, record) <-
+        Files.readDeploymentFiles (workDir </> "release-identity.json") (workDir </> "reference-outputs.json")
+            >>= either (fail . show) pure
+    blueprint <- loadBlueprint blueprintPath >>= either fail pure
+    attested <-
+        either fail pure (deriveAttestedRegistryScripts stateTemplate terms (Rel.riSeed identity) blueprint)
+    let policies = attestedPolicies attested
+        scripts = attestedScripts attested
+    factRef <- maybe (fail "the record names no fact policy") pure (Files.recordFactPolicy record)
+    changeRef <- maybe (fail "the record names no change policy") pure (Files.recordChangePolicy record)
+    let held label reference artifact = do
+            let ix = txInOfReference (Files.scriptOutput reference)
+            found <- withinSecs 30 (label <> ": query") (queryUTxOByTxIn provider (Set.singleton ix))
+            out' <- requireJust (label <> ": the output the record names is not on the node") (Map.lookup ix found)
+            unless (out' ^. referenceScriptTxOutL == SJust (mkCageScript (artifactProgram artifact))) $
+                fail (label <> ": the output the record names does not hold the script the library derives")
+            unless (Files.scriptHash reference == scriptHashBytes (artifactScriptHash artifact)) $
+                fail (label <> ": the hash the record states is not the hash of the derived script")
+            let line =
+                    label
+                        <> ": output "
+                        <> show ix
+                        <> " policy "
+                        <> hexOf (Files.scriptHash reference)
+                        <> " program bytes "
+                        <> show (SBS.length (artifactProgram artifact))
+            dbg ("attested devnet: " <> line)
+            pure (line, (ix, out'))
+    (factLine, factOut) <- held "fact policy" factRef (attestationFact policies)
+    (changeLine, changeOut) <- held "change policy" changeRef (attestationChange policies)
+    (checkpointLine, checkpointRefOut) <- held "checkpoint validator" (Files.recordCheckpoint record) (scriptsCheckpoint scripts)
+    unless (Rel.riCheckpointValidator identity == scriptHashBytes (artifactScriptHash (scriptsCheckpoint scripts))) $
+        fail "the release identity does not name the attested checkpoint validator"
+    -- the use: book and fold a registration into this registry, then settle the advance of its checkpoint with the fact and
+    -- change references of the deployment
+    env0 <- mkCheckpointEnvAttested terms blueprintPath lsq ltxs (txInOfReference (Rel.riSeed identity))
+    let resolveRef label reference = do
+            let ix = txInOfReference (Files.scriptOutput reference)
+            found <- withinSecs 30 (label <> ": query") (queryUTxOByTxIn provider (Set.singleton ix))
+            out' <- requireJust (label <> ": the output the record names is not on the node") (Map.lookup ix found)
+            pure (ix, out')
+        resolveOutput label reference = do
+            let ix = txInOfReference reference
+            found <- withinSecs 30 (label <> ": query") (queryUTxOByTxIn provider (Set.singleton ix))
+            out' <- requireJust (label <> ": the output the record names is not on the node") (Map.lookup ix found)
+            pure (ix, out')
+    templateOut <- resolveOutput "template" (Files.recordTemplate record)
+    applicationRef <- resolveRef "application" (Files.recordApplication record)
+    stateRef <- resolveRef "state" (Files.recordState record)
+    attestationRef <- resolveRef "booking attestation" (Files.recordAttestation record)
+    hashProofRef <- resolveRef "hash proof" (Files.recordHashProof record)
+    configurationOut <- resolveOutput "configuration" (Files.recordConfiguration record)
+    let env =
+            env0
+                { envTemplateOutput = Just templateOut
+                , envApplicationReference = Just applicationRef
+                , envStateReference = Just stateRef
+                , envAttestationReference = Just attestationRef
+                , envHashProofReference = Just hashProofRef
+                , envConfiguration = Just configurationOut
+                }
+    story <- loadRotateStoryFixture
+    booking <- bookRegistration env (rsRegistration story)
+    (foldTxId, _) <- foldRegistration env folderParty booking
+    delivered <-
+        pollOutput (envProvider env) foldTxId [0] (holdsCheckpointToken env (inceptionDatum (rsRegistration story)))
+            >>= requireJust "the delivered checkpoint did not settle"
+    let registered =
+            CheckpointInput
+                { checkpointUtxo = delivered
+                , checkpointDatum = inceptionDatum (rsRegistration story)
+                , checkpointFacts = registeredFacts env (rsRegistration story) (bookingValidity booking)
+                }
+        evidence =
+            signedRotateEvidence env registered story (rsRotationSigners story) (aeWitReceipts (rsUnsignedEvidence story))
+        created = rsCreated story
+        op = advanceOp evidence
+    (successorFacts, _, _) <- roSettle op registered created
+    params <- withinSecs 30 "query the advance's protocol parameters" (queryProtocolParams provider)
+    wallet <- withinSecs 30 "query the advance's wallet" (queryUTxOs provider (envOwner env))
+    let deployment = Tx.RegistryDeployment Testnet terms scripts (Just policies)
+        references =
+            Tx.AttestedReferences
+                { Tx.attestedCheckpointScript = checkpointRefOut
+                , Tx.attestedFactScript = factOut
+                , Tx.attestedChangeScript = changeOut
+                }
+        payer = Tx.Payer (envOwner env) wallet singularFundingRules
+        move =
+            Tx.CheckpointMove
+                { Tx.moveSpent = delivered
+                , Tx.moveSuccessor = asPlcData (V2 successorFacts)
+                , Tx.movePayload = advanceEvidenceData evidence
+                , Tx.movePayee = envOwner env
+                }
+    lastBuilt <- newIORef Nothing
+    submission <-
+        submitTwoPassReported (ownerParty env) env "attested advance" $ \budgets -> do
+            built <- either (fail . show) pure (Tx.advanceAttested params deployment references payer move Keep budgets)
+            writeIORef lastBuilt (Just (fst built))
+            pure built
+    finalTx <- readIORef lastBuilt >>= requireJust "no advance was built"
+    successor <-
+        pollOutput (envProvider env) (submissionId submission) [0] (holdsCheckpointToken env created)
+            >>= requireJust "the attested advance did not settle"
+    unless (extractDatum (snd successor) == Just (V2 successorFacts)) $
+        fail "the settled successor does not carry the datum the rotation writes"
+    let MultiAsset minted = finalTx ^. bodyTxL . mintTxBodyL
+        factPolicyId = PolicyID (artifactScriptHash (attestationFact policies))
+        changePolicyId = PolicyID (artifactScriptHash (attestationChange policies))
+        mintedUnder policy = maybe 0 (sum . Map.elems) (Map.lookup policy minted)
+        referenceInputs = finalTx ^. bodyTxL . referenceInputsTxBodyL
+    unless (mintedUnder factPolicyId == 1 && mintedUnder changePolicyId == 1) $
+        fail ("the advance does not mint one attestation under each policy: " <> show (mintedUnder factPolicyId, mintedUnder changePolicyId))
+    unless (all (`Set.member` referenceInputs) [fst checkpointRefOut, fst factOut, fst changeOut]) $
+        fail "the advance does not read the published checkpoint, fact and change references"
+    let useReport =
+            [ "attested advance: transaction " <> show (submissionId submission) <> " signed bytes " <> show (submissionBytes submission)
+            , "  spent checkpoint " <> show (fst delivered) <> ", successor " <> show (fst successor)
+            , "  reference inputs " <> show (Set.toList referenceInputs)
+            , "  fact policy " <> hexOf (scriptHashBytes (artifactScriptHash (attestationFact policies))) <> " minted " <> show (mintedUnder factPolicyId)
+            , "  change policy " <> hexOf (scriptHashBytes (artifactScriptHash (attestationChange policies))) <> " minted " <> show (mintedUnder changePolicyId)
+            , "  units " <> show (Map.toList (submissionUnits submission))
+            ]
+    mapM_ (dbg . ("attested devnet: " <>)) useReport
+    lookupEnv "KERI_ATTESTED_REPORT_OUT" >>= \case
+        Just path -> writeFile path (unlines ([factLine, changeLine, checkpointLine] <> useReport) <> "\nckeri stdout:\n" <> out)
+        Nothing -> pure ()
+    Dir.removeDirectoryRecursive scratch
 
 {- | Run the installed @ckeri registry deploy@ on the devnet from an empty directory, then
 read only the two files it wrote: the registry it created is booked into by the

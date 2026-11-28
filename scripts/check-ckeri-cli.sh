@@ -2,7 +2,7 @@
 set -euo pipefail
 
 # The tools this check runs: a missing one fails the check, it never skips an assertion.
-for tool in rg grep sed awk realpath mktemp; do
+for tool in rg grep sed awk realpath mktemp nix-store; do
   command -v "$tool" >/dev/null || { echo "check-ckeri-cli: required tool missing: $tool" >&2; exit 127; }
 done
 

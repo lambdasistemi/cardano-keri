@@ -18,6 +18,8 @@ use cardano_keri/checkpoint/message.{
 use cardano_keri/checkpoint/observer.{
   FreezeEvidence, ObserverEnvelope, observe_advance, observe_freeze,
 }
+use cardano_keri/checkpoint/qualified
+use cardano_keri/checkpoint/registration.{QualifiedSpelling}
 use cardano_keri/checkpoint/split.{fact_name, transition_ok}
 
 /// An advance (rotation or depositing rotation): the change of the spent checkpoint to the output at `successor_index`.
@@ -43,9 +45,10 @@ pub fn validate_advance_change(
     = datum.read(new_data)
   expect new_aid == aid
   expect Some(digest) = aid_digest(aid)
+  expect Some(new_cur) = qualified.key_payloads(new_keys.cur_keys)
   let new = KeyStateView {
     cesr_aid: digest,
-    cur_keys: new_keys.cur_keys,
+    cur_keys: new_cur,
     cur_threshold: new_keys.cur_threshold,
     next_keys: new_keys.next_keys,
     next_threshold: new_keys.next_threshold,
@@ -63,7 +66,12 @@ pub fn validate_advance_change(
     old_sn,
   )
   and {
-    transition_ok(spent, new, evidence),
+    transition_ok(
+      spent,
+      new,
+      QualifiedSpelling { aid, cur_keys: new_keys.cur_keys },
+      evidence,
+    ),
     quantity_of(
       tx.mint,
       event_policy,
@@ -129,9 +137,10 @@ pub fn validate_freeze_change(
     )
   expect Some(digest) = aid_digest(aid)
   let rotated = evidence.rotated_keys
+  expect Some(new_cur) = qualified.key_payloads(rotated.cur_keys)
   let new = KeyStateView {
     cesr_aid: digest,
-    cur_keys: rotated.cur_keys,
+    cur_keys: new_cur,
     cur_threshold: rotated.cur_threshold,
     next_keys: rotated.next_keys,
     next_threshold: rotated.next_threshold,
@@ -149,7 +158,12 @@ pub fn validate_freeze_change(
     old_sn,
   )
   and {
-    transition_ok(spent, new, evidence.rotation),
+    transition_ok(
+      spent,
+      new,
+      QualifiedSpelling { aid, cur_keys: rotated.cur_keys },
+      evidence.rotation,
+    ),
     quantity_of(
       tx.mint,
       event_policy,

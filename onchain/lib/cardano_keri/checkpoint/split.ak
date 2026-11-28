@@ -16,6 +16,7 @@ use cardano_keri/checkpoint/datum.{
 use cardano_keri/checkpoint/message.{
   SpentCheckpoint, deriveAidAssetName, next_key_digest,
 }
+use cardano_keri/checkpoint/registration.{QualifiedSpelling}
 use cardano_keri/checkpoint/threshold.{Threshold, evaluate}
 
 /// What the first policy attests: the signed and revealed facts of one event.
@@ -134,6 +135,7 @@ fn distinct(xs: List<ByteArray>) -> Bool {
 pub fn transition_ok(
   spent: SpentCheckpoint,
   new: KeyStateView,
+  q: QualifiedSpelling,
   e: AdvanceEvidence,
 ) -> Bool {
   let survivors = list.filter(
@@ -156,6 +158,6 @@ pub fn transition_ok(
       DatumInvalid(_) -> False
       _ -> True
     },
-    event_binding(new, e) == AdvanceEventValid,
+    event_binding(new, q, e) == AdvanceEventValid,
   }
 }

@@ -320,7 +320,7 @@ registerAritySpec = beforeAll withFixture $
                 -- program is applied somewhere else would keep an unchecked
                 -- deployment identity out of every control above.
                 let rawTitles = fixtureTitles fixture
-                    classified = map fst (boundariesHeldBy rawTitles)
+                    classified = projectedInventory
                 -- Set equality both ways, over the RAW title list: a new group
                 -- in the blueprint is unclassified and fails, a classification
                 -- whose group has gone is stale and fails, and a duplicated
@@ -360,7 +360,7 @@ registerAritySpec = beforeAll withFixture $
                                 == group
                             ]
                                 `shouldBe` []
-                    | (group, boundary) <- boundariesHeldBy (fixtureTitles fixture)
+                    | (group, boundary) <- boundariesOf projectedInventory
                     ]
 
         it "s254_r_declared_arity_mutant_rejects" $ \fixture -> do
@@ -907,12 +907,46 @@ groupBoundaries =
         )
     ]
 
-{- | The classification of the groups a blueprint holds. The deployed generation's blueprint is a projection of its
-sources, so the classification of the groups it leaves out is exercised against the attested blueprint's census, which
-holds every group.
+{- | The two inventories of validator groups a blueprint of the deployed generation may hold, each fixed here and none
+derived from the artifact under test: the groups of the projection committed in @offchain/deployed-generation@, and
+the groups of the full blueprint of the same sources (every classified group). A blueprint passes the census when its
+groups are exactly one of the two: a group lost from either, or a group of the other restored to the projection, is a
+disagreement in both directions of 'groupCensus'.
 -}
-boundariesHeldBy :: [Text] -> [(Text, Boundary)]
-boundariesHeldBy titles = [entry | entry@(group, _) <- groupBoundaries, group `elem` map validatorOf titles]
+projectedInventory :: [Text]
+projectedInventory =
+    [ "hash_proof.hash_proof"
+    , "bounty_commitment.bounty_commitment"
+    , "checkpoint_observer.observer_lifecycle"
+    , "checkpoint_observer.observer_advance"
+    , "checkpoint_observer.observer_enforcement"
+    , "checkpoint_observer.observer_entitlement"
+    , "checkpoint_register.checkpoint_register"
+    , "endpoint_board.endpoint_board"
+    , "booking_attestation.booking_attestation"
+    , "keri_application.keri_application"
+    , "consumer_identity_example.consumer_identity_example"
+    ]
+
+-- | The inventory the blueprint's groups are exactly, or why neither.
+inventoryOf :: [Text] -> Either String [Text]
+inventoryOf titles =
+    case groupCensus titles projectedInventory of
+        Right () -> Right projectedInventory
+        Left projectedWhy -> case groupCensus titles (map fst groupBoundaries) of
+            Right () -> Right (map fst groupBoundaries)
+            Left fullWhy ->
+                Left
+                    ( "the blueprint holds neither the projected inventory ("
+                        <> projectedWhy
+                        <> ") nor the full inventory ("
+                        <> fullWhy
+                        <> ")"
+                    )
+
+-- | The classification of the groups of an inventory.
+boundariesOf :: [Text] -> [(Text, Boundary)]
+boundariesOf inventory = [entry | entry@(group, _) <- groupBoundaries, group `elem` inventory]
 
 -- | S0 groups are measured raw skeletons, not published deployment identities.
 s0MeasurementBoundary :: Text
@@ -1652,17 +1686,16 @@ blueprintFacts = do
         applied <- registerArguments fixture
         expected <- expectedRegisterArguments fixture
         let declared = declaredFor fixture registerTitle
-            classified = map fst (boundariesHeldBy (fixtureTitles fixture))
             proved :: [(String, Bool)]
             proved =
                 [ ("register declares no version-shaped parameter", not (any isVersionShaped declared))
                 , ("register applies exactly its declared parameters", length applied == length declared)
                 , ("register applies this derivation's own arguments", applied == expected)
                 ]
-        pure $ case groupCensus (fixtureTitles fixture) classified of
+        pure $ case inventoryOf (fixtureTitles fixture) of
             Left reason -> Left reason
-            Right () -> case [name | (name, held) <- proved, not held] of
-                [] -> Right (length classified, length proved)
+            Right inventory -> case [name | (name, held) <- proved, not held] of
+                [] -> Right (length inventory, length proved)
                 unproved -> Left ("blueprint facts unproved: " <> show unproved)
 
 {- | Compare what this control declares against what the syntax trees say.

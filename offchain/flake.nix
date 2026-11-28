@@ -1207,7 +1207,8 @@
                 pkgs.diffutils
               ];
               text = ''
-                export KERI_CHECKPOINT_BLUEPRINT="${keriDeployedBlueprintPath}"
+                # the blueprint of the deployed generation, unless a control names another to be judged
+                export KERI_CHECKPOINT_BLUEPRINT="''${KERI_CHECKPOINT_BLUEPRINT:-${keriDeployedBlueprintPath}}"
                 export KERI_ATTESTED_BLUEPRINT="${blueprint}"
                 export KERI_BOARD_MANIFEST="${inputs.deployPreprod}/board-manifest.json"
                 export KERI_BOARD_BLUEPRINT="${inputs.deployPreprod}/endpoint-board-blueprint.json"

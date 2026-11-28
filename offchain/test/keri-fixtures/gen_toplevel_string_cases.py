@@ -104,7 +104,7 @@ for path in ("top-value", "top-name", "nested-value", "nested-name"):
                 ROWS[-1]["seq_raw_hex"] = payload.hex()
 
 with open(os.path.join(OUT, "inv_bind_toplevel_strings.json"), "w", encoding="utf-8") as sink:
-    json.dump({"note": "Top-level string validity rows on the grammar base (I02 of the #589 comparison): single defects, declared size fixed up; sha256 of each body for both readers.",
+    json.dump({"note": "Top-level string validity rows on the grammar base (the keripy inception I02 of the comparison corpus): single errors, declared size fixed up; sha256 of each body for both readers.",
                "base": hashlib.sha256(base).hexdigest(), "rows": ROWS}, sink, indent=2, sort_keys=True)
     sink.write("\n")
 print(len(ROWS), "rows")

@@ -9,6 +9,11 @@ has one defect, with the declared version size fixed up so the intended check is
 the one exercised, except OBJ-4. Positive rows record the typed anchor items the
 reader must project. The bytes and their sha256 are for both readers.
 
+The 35 rows are written to inv_bind_grammar_frozen.json. The JavaScript generator
+scripts/inv-bind-grammar-rows.mjs owns inv_bind_grammar.json (13 rows); neither
+generator writes the other's file, and scripts/check-grammar-regeneration.sh
+proves it.
+
 Run:  nix develop . --command python gen_grammar_cases.py
 """
 import hashlib
@@ -96,8 +101,8 @@ ROWS += [
     row("GRAM-STR-OPEN", "refuse", "unterminated string", with_anchor(b'[{"d":"x}]')),
 ]
 
-with open(os.path.join(OUT, "inv_bind_grammar.json"), "w", encoding="utf-8") as sink:
-    json.dump({"note": "Grammar rows of the readers' gate v2 on shared bytes: one genuine keripy 1.3.5 self-addressing inception (I02 of the #589 comparison) with single defects and the declared size fixed up; sha256 of each body for both readers.",
+with open(os.path.join(OUT, "inv_bind_grammar_frozen.json"), "w", encoding="utf-8") as sink:
+    json.dump({"note": "Grammar rows of the two readers on shared bytes: one genuine keripy 1.3.5 self-addressing inception (the keripy inception I02 of the comparison corpus) with single errors and the declared size fixed up; sha256 of each body for both readers.",
                "base": hashlib.sha256(base).hexdigest(), "rows": ROWS}, sink, indent=2, sort_keys=True)
     sink.write("\n")
 print(len(ROWS), "rows;", sum(r["expected"] == "accept" for r in ROWS), "accept")

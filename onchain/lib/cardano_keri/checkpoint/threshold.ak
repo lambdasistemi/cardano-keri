@@ -239,16 +239,24 @@ pub fn spans(threshold: Threshold, n: Int) -> Bool {
 }
 
 /// Evaluate a threshold against `n` (the key count) and the positions whose
-/// signature verified. `Unweighted(m)` is satisfied when at least `m` distinct
-/// in-range positions signed; `Weighted` is the AND over clauses, each clause
-/// satisfied when the exact rational sum of its signed weights is `>= 1`.
-/// Deterministic and order-independent within a clause.
+/// signature verified, as the model's `Threshold.satisfied` does: `Unweighted(m)` is satisfied when `0 < m <= n` and at
+/// least `m` distinct in-range positions signed (a numeric zero never authorizes, with every key signed too);
+/// `Weighted` is satisfied when it has clauses, each non-empty with positive denominators, whose weights number exactly the
+/// `n` keys (a rule over a prefix of the keys authorizes nothing), and the AND over clauses, each clause satisfied when
+/// the exact rational sum of its signed weights is `>= 1`. Deterministic and order-independent within a clause.
 pub fn evaluate(threshold: Threshold, n: Int, signers: List<Int>) -> Bool {
   let valid = list.filter(list.unique(signers), fn(p) { p >= 0 && p < n })
   when threshold is {
-    Unweighted(m) -> list.length(valid) >= m
-    Weighted(clauses) -> all_clauses_satisfied(clauses, 0, valid)
+    Unweighted(m) -> m >= 1 && m <= n && list.length(valid) >= m
+    Weighted(clauses) ->
+      !list.is_empty(clauses) && list.all(clauses, clause_formed) && sum_lengths(
+        clauses,
+      ) == n && all_clauses_satisfied(clauses, 0, valid)
   }
+}
+
+fn clause_formed(clause: List<Weight>) -> Bool {
+  !list.is_empty(clause) && list.all(clause, fn(w) { w.den > 0 })
 }
 
 fn all_clauses_satisfied(

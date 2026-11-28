@@ -14,7 +14,7 @@ use cardano/transaction.{
 }
 use cardano_keri/checkpoint/advance_split_vectors as sv
 use cardano_keri/checkpoint/split.{SignedFact, signed_name}
-use cardano_keri/checkpoint/threshold.{Unweighted}
+use cardano_keri/checkpoint/threshold.{Threshold, Unweighted, Weight, Weighted}
 use checkpoint_register
 use event_attestation
 
@@ -899,4 +899,52 @@ test fact_refuses_a_current_threshold_the_signers_do_not_meet() fail {
     [Case { ..c, fact: altered_data }],
     Transaction { ..t, mint: add(zero, event_policy, signed_name(altered), 1) },
   )
+}
+
+// ---------------------------------------------------------------------------------------------
+// the signing rules of the model at the fact policy: a numeric zero never authorizes and a weighted rule spans exactly
+// the commitments or the keys it signs for (`Duplicity.lean` `Threshold.satisfied`, `signingValid`)
+// ---------------------------------------------------------------------------------------------
+fn with_facts(c: Case, edit: fn(SignedFact) -> SignedFact) -> Case {
+  expect fact: SignedFact = c.fact
+  let changed = edit(fact)
+  Case { ..c, fact: changed, fact_name: signed_name(changed) }
+}
+
+fn fact_policy_accepts(c: Case) -> Bool {
+  let cs = [c]
+  fact_policy(cs, tx_of(cs))
+}
+
+test the_fact_policy_accepts_the_honest_rotation_as_the_control_of_the_signing_rules() {
+  fact_policy_accepts(only(one_rotation()))
+}
+
+test a_numeric_zero_predecessor_threshold_does_not_authorize_the_rotation() {
+  let c = with_facts(
+    only(one_rotation()),
+    fn(f) { SignedFact { ..f, spent_next_threshold: Unweighted(0) } },
+  )
+  !fact_policy_accepts(c)
+}
+
+test a_weighted_predecessor_rule_over_a_prefix_of_the_commitments_does_not_authorize_the_rotation() {
+  let c = with_facts(
+    only(one_rotation()),
+    fn(f) {
+      SignedFact {
+        ..f,
+        spent_next_threshold: Weighted([[Weight { num: 1, den: 1 }]]),
+      }
+    },
+  )
+  !fact_policy_accepts(c)
+}
+
+test a_numeric_zero_current_threshold_does_not_authorize_the_rotation() {
+  let c = with_facts(
+    only(one_rotation()),
+    fn(f) { SignedFact { ..f, cur_threshold: Unweighted(0) } },
+  )
+  !fact_policy_accepts(c)
 }

@@ -352,3 +352,44 @@ test eval_1of1_equivalence() {
     [0],
   )
 }
+
+// ---- the signing rules of the model: a numeric zero never authorizes, and a weighted rule spans exactly the key list
+
+test a_numeric_zero_threshold_is_never_satisfied_with_no_signer() {
+  evaluate(Unweighted(0), 3, []) == False
+}
+
+test a_numeric_zero_threshold_is_never_satisfied_with_every_signer() {
+  evaluate(Unweighted(0), 3, [0, 1, 2]) == False
+}
+
+test a_numeric_threshold_above_the_key_count_is_never_satisfied() {
+  evaluate(Unweighted(4), 3, [0, 1, 2]) == False
+}
+
+test a_numeric_threshold_within_the_key_count_is_satisfied_by_that_many_signers() {
+  evaluate(Unweighted(3), 3, [0, 1, 2]) && evaluate(Unweighted(1), 3, [2])
+}
+
+test a_weighted_rule_over_a_prefix_of_the_keys_is_never_satisfied() {
+  let prefix = Weighted([[Weight { num: 1, den: 1 }]])
+  evaluate(prefix, 3, [0, 1, 2]) == False
+}
+
+test a_weighted_rule_over_exactly_the_keys_is_satisfied() {
+  let exact = Weighted(
+    [
+      [Weight { num: 1, den: 2 }, Weight { num: 1, den: 2 }],
+      [Weight { num: 1, den: 1 }],
+    ],
+  )
+  evaluate(exact, 3, [0, 1, 2]) && !evaluate(exact, 3, [0, 1])
+}
+
+test a_weighted_rule_with_no_clause_or_an_empty_clause_is_never_satisfied() {
+  !evaluate(Weighted([]), 0, []) && !evaluate(
+    Weighted([[], [Weight { num: 1, den: 1 }]]),
+    1,
+    [0],
+  )
+}

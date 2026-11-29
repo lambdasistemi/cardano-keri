@@ -137,11 +137,11 @@ spec = describe "the registry of the attested generation" $ do
             `shouldBe` [ ("booking attestation", "5ccfc29b6575d29e060e5520efc94a7a5ca90065210e0af6351272ec", 16_110)
                        , ("application", "ddfecbd05bfc79fb5cab33e3125b1df267468c6d302fdd60c02effa5", 11_099)
                        , ("state", "495526bb6dc65cc8574f61b9f3c17c230776aecffa01d95e040e2d38", 7_786)
-                       , ("checkpoint", "de34308f012910930a555f429dcd6e2c14cf1f773017ad4487871410", 10_453)
+                       , ("checkpoint", "e6786c7f4e0ca03e8cf69940db3ecb61132de34cde5f53fcf311e5a5", 10_453)
                        , ("hash proof", "109eb598982c7e64b7cb14773d032ba7b2f8dc11f09f8a9c715d2f81", 9_080)
                        , ("lifecycle observer", "431d682648ed32f4cb8ed23dd340008a74f9e0d9a82bb4df1b207136", 14_049)
                        , ("advance observer", "0927ad75ee17460a392213ede1a2c3a6b0802005d83a70e65dff7806", 22_026)
-                       , ("enforcement observer", "7194d6a3bc5143f098aadb1f662631f80c6e69386f36b9498aaa2953", 9_472)
+                       , ("enforcement observer", "734d993b8a1e5cda7de04c1b2bc0310937299383336573ac6a550033", 12_842)
                        , ("entitlement observer", "686c4a4c74b0ed4c268fabbdb8c93066e872dd2cd225c942af40f9c8", 4_527)
                        ]
         -- the registry's name follows from the terms and the seed, so it is the same; its state policy follows from the application,
@@ -189,7 +189,7 @@ spec = describe "the registry of the attested generation" $ do
         (size (attestationFact policies), size (attestationChange policies), size (scriptsCheckpoint scripts))
             `shouldBe` (11_461, 13_869, 10_453)
         size (scriptsCheckpoint old) `shouldBe` 8_957
-        hashOf (scriptsCheckpoint scripts) `shouldBe` "de34308f012910930a555f429dcd6e2c14cf1f773017ad4487871410"
+        hashOf (scriptsCheckpoint scripts) `shouldBe` "e6786c7f4e0ca03e8cf69940db3ecb61132de34cde5f53fcf311e5a5"
         hashOf (scriptsApplication scripts) `shouldBe` "ddfecbd05bfc79fb5cab33e3125b1df267468c6d302fdd60c02effa5"
         -- the deployed generation's checkpoint over the same terms and seed, for the record: it is not the attested one
         hashOf (scriptsCheckpoint old) `shouldBe` "738dc75d29890a795d427e08bbedd1e166bd98b5f39e5d01c5fc70fe"

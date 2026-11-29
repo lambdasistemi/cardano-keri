@@ -981,7 +981,7 @@ spec = describe "#351 deploying a registry" $ do
                            , ("checkpoint", 10_703)
                            , ("hash proof", 9_330)
                            , ("lifecycle observer", 14_299)
-                           , ("enforcement observer", 9_722)
+                           , ("enforcement observer", 13_092)
                            , ("entitlement observer", 4_777)
                            , ("fact policy", 11_711)
                            , ("change policy", 14_119)

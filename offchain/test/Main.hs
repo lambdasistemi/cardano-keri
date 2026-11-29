@@ -26,6 +26,7 @@ import Cardano.KERI.AID.Checkpoint.NineFieldDatumSpec qualified as NineFieldDatu
 import Cardano.KERI.AID.Checkpoint.RegistrationFixturesSpec qualified as RegistrationFixturesSpec
 import Cardano.KERI.AID.Checkpoint.RegistrationSpec qualified as RegistrationSpec
 import Cardano.KERI.AID.Checkpoint.ThresholdSpec qualified as ThresholdSpec
+import Cardano.KERI.AID.Checkpoint.ThresholdSpellingSpec qualified as ThresholdSpellingSpec
 import Cardano.KERI.AID.Checkpoint.TopUpSpec qualified as TopUpSpec
 import Cardano.KERI.AID.Checkpoint.ValueSpec qualified as ValueSpec
 import Cardano.KERI.AID.Checkpoint.WireSpec qualified as WireSpec
@@ -55,6 +56,7 @@ main = hspec $ do
     AdvanceSpec.spec
     InvBindAdversarialSpec.spec
     InvBindGrammarSpec.spec
+    ThresholdSpellingSpec.spec
     DatumSpec.spec
     DatumV2Spec.spec
     DeployedGenerationSpec.spec

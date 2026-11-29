@@ -51,9 +51,8 @@ import Cardano.KERI.AID.Checkpoint.Registration (
     hex6,
     listJson,
     qb64WitnessVerkey,
-    respellHex,
-    thresholdJson,
  )
+import Cardano.KERI.AID.Checkpoint.ThresholdSpelling (counted, hasAt, spelledFrom)
 import Cardano.KERI.AID.Ed25519 (
     verifyEd25519,
  )
@@ -160,13 +159,21 @@ eventBinding ::
     Either AdvanceEventError ()
 eventBinding new q e
     | size < 1 || size > 1024 = notCanonical
-    | n >= size || at + 44 >= size = notCanonical
-    | Nothing <- digestPayload said = notCanonical
-    | Nothing <- digestPayload prior = notCanonical
-    | BS.take n raw /= prefix = notCanonical
-    | otherwise = case anchorAfter raw n of
-        Just (_, end) | end + 1 == size && BS.index raw end == 125 -> Right ()
-        _ -> notCanonical
+    | otherwise = case counted raw 0 lead (cdNativeSn new) of
+        Nothing -> notCanonical
+        Just afterSequence
+            | not (hasAt raw afterSequence priorLabel) || at + 44 >= size -> notCanonical
+            | Nothing <- digestPayload said -> notCanonical
+            | Nothing <- digestPayload prior -> notCanonical
+            | otherwise ->
+                -- the thresholds and the witness threshold are read as signed: any spelling keripy admits that denotes the datum's value
+                case spelledFrom raw (at + 44) "\",\"kt\":" (cdCurThreshold new) middle (cdNextThreshold new) beforeToad (cdToad new) afterToad of
+                    Nothing -> notCanonical
+                    Just n
+                        | n >= size -> notCanonical
+                        | otherwise -> case anchorAfter raw n of
+                            Just (_, end) | end + 1 == size && BS.index raw end == 125 -> Right ()
+                            _ -> notCanonical
   where
     notCanonical = Left AEEventNotCanonical
     raw = aeEventBytes e
@@ -180,33 +187,24 @@ eventBinding new q e
             , said
             , "\",\"i\":\""
             , qsAid q
-            , "\",\"s\":\""
-            , respellHex (cdNativeSn new)
-            , "\",\"p\":\""
+            , "\",\"s\":"
             ]
-    at = BS.length lead
+    priorLabel = ",\"p\":\""
+    -- the sequence number is the first thing read as signed; the prior digest follows it
+    at = case counted raw 0 lead (cdNativeSn new) of
+        Just afterSequence -> afterSequence + BS.length priorLabel
+        Nothing -> size
     prior = BS.take 44 (BS.drop at raw)
-    prefix =
+    middle = BS.concat [",\"k\":", listJson (qsCurKeys q), ",\"nt\":"]
+    beforeToad = BS.concat [",\"n\":", listJson (map qb64Aid (cdNextKeys new)), ",\"bt\":"]
+    afterToad =
         BS.concat
-            [ lead
-            , prior
-            , "\",\"kt\":"
-            , thresholdJson (cdCurThreshold new)
-            , ",\"k\":"
-            , listJson (qsCurKeys q)
-            , ",\"nt\":"
-            , thresholdJson (cdNextThreshold new)
-            , ",\"n\":"
-            , listJson (map qb64Aid (cdNextKeys new))
-            , ",\"bt\":\""
-            , respellHex (cdToad new)
-            , "\",\"br\":"
+            [ ",\"br\":"
             , listJson (map qb64WitnessVerkey (aeWitCut e))
             , ",\"ba\":"
             , listJson (map qb64WitnessVerkey (aeWitAdd e))
             , ",\"a\":"
             ]
-    n = BS.length prefix
 
 -- ---------------------------------------------------------
 -- The advance predicate

@@ -35,6 +35,7 @@ import Cardano.KERI.AID.Checkpoint.Threshold (
     Weight (..),
     evaluate,
  )
+import Cardano.KERI.AID.Checkpoint.ThresholdSpelling (countOfText, fractionOfText)
 import Cardano.KERI.AID.Ed25519 (verifyEd25519)
 import Control.Monad (unless, when)
 import Data.Aeson (
@@ -53,16 +54,16 @@ import Data.ByteArray.Encoding (
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
 import Data.ByteString.Char8 qualified as B8
-import Data.Char (digitToInt, isHexDigit)
+import Data.Char (digitToInt, isAscii, isHexDigit)
 import Data.Foldable (toList)
 import Data.IntSet qualified as IntSet
 import Data.List (nub)
 import Data.Maybe (fromMaybe, isJust)
+import Data.Scientific (floatingOrInteger)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Data.Word (Word8)
-import Text.Read (readMaybe)
 
 {- | Registration material derived from one inception message.
 
@@ -95,12 +96,12 @@ data InceptionEvent = InceptionEvent
     { eventType :: !Text
     , eventDigest :: !Text
     , eventAid :: !Text
-    , eventSequence :: !Text
+    , eventSequence :: !Integer
     , eventCurrentThreshold :: !Threshold
     , eventCurrentKeys :: ![Text]
     , eventNextThreshold :: !Threshold
     , eventNextKeys :: ![Text]
-    , eventToad :: !Text
+    , eventToad :: !Integer
     , eventWitnesses :: ![Text]
     }
 
@@ -109,12 +110,12 @@ instance FromJSON InceptionEvent where
         eventType <- o .: "t"
         eventDigest <- o .: "d"
         eventAid <- o .: "i"
-        eventSequence <- o .: "s"
+        eventSequence <- o .: "s" >>= parseCount
         eventCurrentThreshold <- o .: "kt" >>= parseThreshold
         eventCurrentKeys <- o .: "k"
         eventNextThreshold <- o .: "nt" >>= parseThreshold
         eventNextKeys <- o .: "n"
-        eventToad <- o .: "bt"
+        eventToad <- o .: "bt" >>= parseCount
         eventWitnesses <- o .: "b"
         pure InceptionEvent{..}
 
@@ -122,13 +123,13 @@ data RotationEvent = RotationEvent
     { rotationType :: !Text
     , rotationDigest :: !Text
     , rotationEventAid :: !Text
-    , rotationSequence :: !Text
+    , rotationSequence :: !Integer
     , rotationPrior :: !Text
     , rotationCurrentThreshold :: !Threshold
     , rotationCurrentKeys :: ![Text]
     , rotationNextThreshold :: !Threshold
     , rotationNextKeys :: ![Text]
-    , rotationToad :: !Text
+    , rotationToad :: !Integer
     , rotationWitnessCuts :: ![Text]
     , rotationWitnessAdds :: ![Text]
     }
@@ -138,13 +139,13 @@ instance FromJSON RotationEvent where
         rotationType <- o .: "t"
         rotationDigest <- o .: "d"
         rotationEventAid <- o .: "i"
-        rotationSequence <- o .: "s"
+        rotationSequence <- o .: "s" >>= parseCount
         rotationPrior <- o .: "p"
         rotationCurrentThreshold <- o .: "kt" >>= parseThreshold
         rotationCurrentKeys <- o .: "k"
         rotationNextThreshold <- o .: "nt" >>= parseThreshold
         rotationNextKeys <- o .: "n"
-        rotationToad <- o .: "bt"
+        rotationToad <- o .: "bt" >>= parseCount
         rotationWitnessCuts <- o .: "br"
         rotationWitnessAdds <- o .: "ba"
         pure RotationEvent{..}
@@ -165,8 +166,8 @@ parseInceptionExport stream = do
     unless
         (eventAid event == eventDigest event)
         (Left "inception i and d fields differ")
-    sequenceNumber <- parseHexText "s" (eventSequence event)
-    toad <- parseHexText "bt" (eventToad event)
+    let sequenceNumber = eventSequence event
+        toad = eventToad event
     aid <- decodeSelfAddressing "i" (eventAid event)
     digest <- decodeSelfAddressing "d" (eventDigest event)
     unless (digest == aid) $
@@ -231,10 +232,10 @@ parseRotationExport stream = do
         Left "rotation AID does not match inception"
     unless (rotationPrior event == inceptionAid inception) $
         Left "rotation prior digest does not match inception"
-    sequenceNumber <- parseHexText "s" (rotationSequence event)
+    let sequenceNumber = rotationSequence event
     unless (sequenceNumber == cdNativeSn old + 1) $
         Left "rotation native sequence does not immediately follow inception"
-    toad <- parseHexText "bt" (rotationToad event)
+    let toad = rotationToad event
     aid <- decodeSelfAddressing "i" (rotationEventAid event)
     digest <- decodeSelfAddressing "d" (rotationDigest event)
     currentKeys <-
@@ -515,12 +516,14 @@ decodeSelfAddressing field text =
 
 parseThreshold :: Value -> Parser Threshold
 parseThreshold = \case
-    String value ->
+    String value -> do
+        asciiOnly value
         either fail (pure . Unweighted) $
             parseHexText "threshold" value
+    number@(Number _) -> Unweighted <$> parseCount number
     Array values ->
         Weighted <$> parseClauses (toList values)
-    _ -> fail "KERI threshold must be a hex string or weighted array"
+    _ -> fail "KERI threshold must be a hex string, a number or a weighted array"
   where
     parseClauses values =
         case values of
@@ -532,31 +535,41 @@ parseThreshold = \case
         Array weights -> traverse parseWeightValue (toList weights)
         _ -> fail "KERI weighted threshold clause is not an array"
     parseWeightValue = \case
-        String weight ->
+        String weight -> do
+            asciiOnly weight
             either fail pure (parseWeight $ T.unpack weight)
         _ -> fail "KERI threshold weight is not a string"
 
+{- | The fourth named refusal (operator, 29 November): the text of a threshold, a weight included, holds no character outside
+ASCII. keripy reads such text only because Python's integer and fraction readers skip Unicode spaces and read the digits of any
+script; the KERI specification writes thresholds as hexadecimal and fraction strings.
+-}
+asciiOnly :: Text -> Parser ()
+asciiOnly text =
+    unless (T.all isAscii text) $
+        fail "threshold-text-not-ascii: the text of a threshold holds a character outside ASCII, which the chain refuses"
+
 parseWeight :: String -> Either String Weight
 parseWeight spelling =
-    case break (== '/') spelling of
-        (numerator, "") ->
-            Weight
-                <$> parseDecimal "weight numerator" numerator
-                <*> pure 1
-        (numerator, _ : denominator) ->
-            Weight
-                <$> parseDecimal "weight numerator" numerator
-                <*> parseDecimal "weight denominator" denominator
-
-parseDecimal :: String -> String -> Either String Integer
-parseDecimal label spelling =
     maybe
-        (Left $ label <> " is not a decimal integer")
-        pure
-        (readMaybe spelling)
+        (Left "weight is not a fraction of decimal integers")
+        (pure . uncurry Weight)
+        (fractionOfText spelling)
+
+{- | A count as keripy reads it: a JSON string holding a base 16 integer as Python reads one, or a JSON number that is a whole
+number. The spelling is not kept: the signed bytes carry it, and the binders read it there.
+-}
+parseCount :: Value -> Parser Integer
+parseCount = \case
+    String value -> either fail pure (parseHexText "count" value)
+    Number number -> case floatingOrInteger number :: Either Double Integer of
+        Right whole | whole >= 0 -> pure whole
+        _ -> fail "KERI count is not a whole number"
+    _ -> fail "KERI count must be a hex string or a number"
 
 parseHexText :: String -> Text -> Either String Integer
-parseHexText label = parseHexInteger label . T.unpack
+parseHexText label text =
+    maybe (Left (label <> " is not hexadecimal")) pure (countOfText (T.unpack text))
 
 parseHexBytes :: String -> ByteString -> Either String Int
 parseHexBytes label bytes = do

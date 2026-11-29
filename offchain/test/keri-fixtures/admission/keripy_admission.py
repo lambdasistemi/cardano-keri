@@ -248,6 +248,10 @@ inception("I33", "sequence number written as a JSON number", n=2, sn=0)
 inception("I30", "threshold written with a tab, a JSON escape, before the digit", n=2, kt="\t2")
 inception("I31", "threshold written with a no-break space before the digit", n=2, kt="\u00a02")
 inception("I32", "threshold written with an Arabic-Indic digit", n=2, kt="\u0662")
+inception("I34", "the ASCII twin of I31: threshold written with a space before the digit", n=2, kt=" 2")
+inception("I35", "the ASCII twin of I32: threshold written with the ASCII digit", n=2, kt="2")
+inception("I36", "sequence number written with a no-break space (not a threshold)", n=2, sn="\u00a00")
+inception("I37", "witness threshold written with a no-break space (not a threshold)", n=2, toad="\u00a00")
 
 
 def _duplicate_witnesses():
@@ -313,6 +317,14 @@ lineage_case("R24", "rotation", "rotation", "rotation whose signing threshold is
              lambda L: [full_icp(L), subject("rot", first_rot(L, kt="\u00a02"), sign_new(L))])
 lineage_case("R25", "rotation", "rotation", "rotation whose signing threshold is written with an Arabic-Indic digit",
              lambda L: [full_icp(L), subject("rot", first_rot(L, kt="\u0662"), sign_new(L))])
+lineage_case("R26", "rotation", "rotation", "the ASCII twin of R24: signing threshold written with a space before the digit",
+             lambda L: [full_icp(L), subject("rot", first_rot(L, kt=" 2"), sign_new(L))])
+lineage_case("R27", "rotation", "rotation", "the ASCII twin of R25: signing threshold written with the ASCII digit",
+             lambda L: [full_icp(L), subject("rot", first_rot(L, kt="2"), sign_new(L))])
+lineage_case("R28", "rotation", "rotation", "rotation whose sequence number is written with a no-break space (not a threshold)",
+             lambda L: [full_icp(L), subject("rot", first_rot(L, sn="\u00a01"), sign_new(L))])
+lineage_case("R29", "rotation", "rotation", "rotation whose witness threshold is written with a no-break space (not a threshold)",
+             lambda L: [full_icp(L), subject("rot", first_rot(L, toad="\u00a00"), sign_new(L))])
 lineage_case("R21", "rotation", "rotation", "rotation whose signing weights are written unreduced",
              lambda L: [full_icp(L), subject("rot", first_rot(L, kt=["2/4", "2/4"]), sign_new(L))])
 

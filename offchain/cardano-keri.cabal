@@ -33,6 +33,7 @@ data-files:
   deployment-test/fixtures/register-preflight-board-manifest.json
   deployment-test/fixtures/register-preflight-m1-manifest.json
   deployment-test/fixtures/registry-v1/*.json
+  deployment-test/fixtures/spelling-exports.sha256
   docs/assets/swagger/query-api.json
   indexer-test/fixtures/*.json
   test/keri-fixtures/fixtures/*.json
@@ -89,6 +90,7 @@ library
     Cardano.KERI.AID.Checkpoint.Qualified
     Cardano.KERI.AID.Checkpoint.Registration
     Cardano.KERI.AID.Checkpoint.Threshold
+    Cardano.KERI.AID.Checkpoint.ThresholdSpelling
     Cardano.KERI.AID.Checkpoint.TopUp
     Cardano.KERI.AID.Checkpoint.Value
     Cardano.KERI.AID.Checkpoint.Wire
@@ -596,6 +598,7 @@ test-suite deployment-tests
     Cardano.KERI.Deployment.RegistryTransactionsSpec
     Cardano.KERI.Deployment.RegistryVaultSpec
     Cardano.KERI.Deployment.ScriptAritySpec
+    Cardano.KERI.Deployment.SpellingExportSpec
     Cardano.KERI.Deployment.TestNetworkTime
     Cardano.KERI.Deployment.TopUpPackageSpec
     Cardano.KERI.Deployment.TopUpTransactionSpec
@@ -1163,6 +1166,7 @@ test-suite unit-tests
     Cardano.KERI.AID.Checkpoint.RegistrationFixturesSpec
     Cardano.KERI.AID.Checkpoint.RegistrationSpec
     Cardano.KERI.AID.Checkpoint.ThresholdSpec
+    Cardano.KERI.AID.Checkpoint.ThresholdSpellingSpec
     Cardano.KERI.AID.Checkpoint.TopUpCorpus
     Cardano.KERI.AID.Checkpoint.TopUpSpec
     Cardano.KERI.AID.Checkpoint.ValueSpec

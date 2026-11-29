@@ -51,6 +51,7 @@ import Cardano.KERI.Deployment.RegistryTransactionDumpSpec qualified as Registry
 import Cardano.KERI.Deployment.RegistryTransactionsSpec qualified as RegistryTransactionsSpec
 import Cardano.KERI.Deployment.RegistryVaultSpec qualified as RegistryVaultSpec
 import Cardano.KERI.Deployment.ScriptAritySpec qualified as ScriptAritySpec
+import Cardano.KERI.Deployment.SpellingExportSpec qualified as SpellingExportSpec
 import Cardano.KERI.Deployment.TopUpPackageSpec qualified as TopUpPackageSpec
 import Cardano.KERI.Deployment.TopUpTransactionSpec qualified as TopUpTransactionSpec
 import Cardano.KERI.Deployment.TransactionRuntimeSpec qualified as TransactionRuntimeSpec
@@ -97,6 +98,7 @@ suite = hspec $ do
     EndpointBoardTransactionSpec.spec
     AdvancePackageSpec.spec
     FreezePackageSpec.spec
+    SpellingExportSpec.spec
     TopUpPackageSpec.spec
     TopUpTransactionSpec.spec
     KELSpec.spec

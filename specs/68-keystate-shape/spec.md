@@ -349,7 +349,8 @@ nested, or zero weights — out of v1 scope"): #68 supports multi-clause weighte
 thresholds directly, because every production GLEIF/QVI AID uses them
 (`specs/68-keystate-shape/acdc-zoo.md` §A/B). Nested weights (a weight that is
 itself a weighted list) remain **out of scope** and are rejected (F18 rule 13); no
-current AID requires them and they are a genuine v2 shape.
+current AID requires them and they are a genuine v2 shape. (Rule 13 is superseded for the attested generation: see the note after
+the rule table.)
 
 `toad` (witness threshold) is always `Unweighted`-style integer arithmetic and is
 stored as a bare `Int`; KERI `bt` has no weighted form.
@@ -422,6 +423,20 @@ Let `n = len(keys)`.
 | 12 | every clause: `sum(all weights in clause) >= 1` | impossible threshold (unsatisfiable even if all sign) |
 | 13 | no `Weight` is itself a nested weighted list | nested weighted threshold (v2 shape) |
 | 14 | `toad == 0` iff `witnesses` empty, else `1 <= toad <= len(witnesses)`; no duplicate `Verkey`; the `(next_keys, next_threshold)` pair passes rules 1–13 | malformed witness threshold / set; ill-formed next pair |
+
+!!! note "Rules 10, 11 and 13 are superseded for the attested generation"
+    The attested generation of the registry (the version of the checkpoint validator, the booking attestation and the
+    attestation policies that carry the reader of the signed event) does not apply rules 10, 11 and 13. It admits a weight in
+    any representation (an unreduced weight, `gcd(num, den)` of any size), a denominator above `MAX_WEIGHT_DENOM` within the
+    1,024-byte event size cap, and a weight that is a group of fractions (A-008). Rules 1–9, 12 and 14 and the three named
+    refusals of 25 November (an inception with rotation-only fields, a zero denominator in a declared next threshold, a weight
+    above one) hold in it, and so does the refusal of non-ASCII text in a threshold (operator, 29 November). The grounds are the
+    operator's ruling of 25 November, that the chain admits exactly the events keripy accepts except the named refusals, and the
+    model on main, which admits unreduced weights and large denominators (`Duplicity.lean`, `Weight.wellFormed`; answer A-013).
+    The attested generation is a new wire version: its own evidence fields, its own script identities, and a reference record that
+    names it (`generation`); the earlier generation's registries are abandoned (operator, 29 November) and its scripts keep rules
+    10, 11 and 13 as frozen. The measured cost of the largest denominator the event cap admits is in
+    the largest-denominator receipt of the handoff (261 digits, 868 bits, in a 1,023-byte inception).
 
 `MAX_WEIGHT_DENOM` is a **frozen V1 constant = `4294967296` (`2^32`)**. Rationale:
 real GLEIF/QVI weights use tiny denominators (`/2`, `/3`, `/5`, `/12`); `2^32` is

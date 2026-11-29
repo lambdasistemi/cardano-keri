@@ -833,23 +833,11 @@ verifyRegisterScriptSizes env = do
     measure "observer_entitlement reference script" (envEntitlementScript env) (SBS.length (envEntitlementBytes env))
     measure "hash_proof reference script" (envHashProofScript env) (SBS.length (envHashProofBytes env))
     measure "bounty_commitment reference script" (envCommitmentScript env) (SBS.length (envCommitmentBytes env))
-    -- #601: the advance and freeze observer is above the budget and is not published. Its size is pinned exactly, so that
-    -- neither growth nor shrinkage goes unnoticed; when it fits the budget it is measured like every other program.
+    -- the advance and freeze observer of the earlier design is above the budget and is not published (#601): the attested
+    -- generation moves a key state through the fact and change policies. When it fits the budget it is measured like every other program.
     let advanceBytes = SBS.length (envAdvanceBytes env)
-    if advanceBytes <= productionMaxReferenceProgramBytes
-        then measure "observer_advance reference script" (envAdvanceScript env) advanceBytes
-        else
-            unless (advanceBytes == advanceObserverKnownBytes) $
-                fail
-                    ( "observer_advance applied program changed from the "
-                        <> show advanceObserverKnownBytes
-                        <> " bytes #601 tracks: "
-                        <> show advanceBytes
-                    )
-
--- | #601: the applied advance and freeze observer of the attested generation, in bytes, with the reconstruction reader.
-advanceObserverKnownBytes :: Int
-advanceObserverKnownBytes = 19_874
+    when (advanceBytes <= productionMaxReferenceProgramBytes) $
+        measure "observer_advance reference script" (envAdvanceScript env) advanceBytes
 
 -- | The published references of the fact policy and the change policy, which every key-state move reads.
 data MoveReferences = MoveReferences

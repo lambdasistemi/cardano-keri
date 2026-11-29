@@ -164,6 +164,21 @@ if ADMISSION_OUT="$t" "${THR[@]}" >/dev/null 2>&1; then
   expect_reject "T15 admitted by the model although keripy refuses it: not a named exception (acceptance)" "disagreement is not a named exception: T15 at threshold: model Threshold.satisfied" "$t" -- "${MAT[@]}" "$t" "$t/o"
 else echo "FAIL  the changed model threshold admission was not readable"; fail=1; fi
 
+# the fourth named refusal (non-ASCII threshold text): it is a refusal while the chain refuses and keripy accepts, with the verdict named, and while
+# the ASCII twin of the same value is admitted by both; each of the three is checked by flipping one receipt
+t="$(flip_chain aiken-registration.txt reg_I31 R6EventNotCanonical Valid)"
+if ADMISSION_OUT="$t" "${REG[@]}" "$t/aiken-registration.txt" >/dev/null 2>&1; then
+  expect_reject "I31 admitted by the chain: the named refusal OP4 is stale (acceptance)" "named refusal OP4 non-ASCII threshold text (A-012) is stale" "$t" -- "${MAT[@]}" "$t" "$t/o"
+else echo "FAIL  the flipped registration verdict was not readable"; fail=1; fi
+t="$(flip_chain aiken-registration.txt reg_I31 R6EventNotCanonical R6PrefixMismatch)"
+if ADMISSION_OUT="$t" "${REG[@]}" "$t/aiken-registration.txt" >/dev/null 2>&1; then
+  expect_reject "I31 refused for another reason than the named one (acceptance)" "disagreement differs from its named refusal OP4 non-ASCII threshold text (A-012): I31" "$t" -- "${MAT[@]}" "$t" "$t/o"
+else echo "FAIL  the flipped registration verdict was not readable"; fail=1; fi
+t="$(flip_chain aiken-registration.txt reg_I34 Valid R6EventNotCanonical)"
+if ADMISSION_OUT="$t" "${REG[@]}" "$t/aiken-registration.txt" >/dev/null 2>&1; then
+  expect_reject "the ASCII twin I34 of I31 refused: the named refusal has no admitted twin (acceptance)" "its ASCII twin I34 is not admitted by both" "$t" -- "${MAT[@]}" "$t" "$t/o"
+else echo "FAIL  the flipped registration verdict was not readable"; fail=1; fi
+
 # the lineage inventory: a case whose predecessor receipt is absent is rejected by the model reader and by the acceptance
 t="$(copy)"; json_edit "$t" keripy-results.json "
 c=[c for c in d['cases'] if c['id']=='R01'][0]

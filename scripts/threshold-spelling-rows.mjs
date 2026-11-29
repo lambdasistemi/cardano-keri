@@ -58,6 +58,15 @@ row('SP-94', 'count', '"\\u00202"', d.count.ntCanon, 'refuse', 'a space written 
 row('SP-95', 'count', '"\\u0032"', d.count.ntCanon, 'refuse', 'a digit written as a unicode escape');
 row('SP-96', 'count', '"2\\"', d.count.ntCanon, 'refuse', 'an escaped closing quote');
 row('SP-97', 'count', '"\\\\2"', d.count.ntCanon, 'refuse', 'an escaped backslash');
+// the fourth named refusal: no character outside ASCII in the text of a threshold, whatever Python's readers make of it
+row('SP-100', 'count', '"\u00a02"', d.count.ntCanon, 'refuse', 'a no-break space before the digit');
+row('SP-101', 'count', d.count.ktCanon, '"2\u2003"', 'refuse', 'an em space after the digit');
+row('SP-102', 'count', '"\u0662"', d.count.ntCanon, 'refuse', 'an Arabic-Indic digit');
+row('SP-103', 'count', d.count.ktCanon, '"\uff12"', 'refuse', 'a fullwidth digit');
+row('SP-104', 'count', '" 2"', '"2 "', 'accept', 'the ASCII twins: a space before and after the digit');
+row('SP-105', 'flat', '["\u00a01/2","1/2","1/2"]', '["1/2","1/2","1/2"]', 'refuse', 'a no-break space in a weight');
+row('SP-106', 'flat', '["1/2","\u0661/\u0662","1/2"]', '["1/2","1/2","1/2"]', 'refuse', 'Arabic-Indic digits in a weight');
+row('SP-107', 'flat', '[" 1/2","1/2"," 1/2"]', '["1/2"," 1/2","1/2"]', 'accept', 'the ASCII twins: spaces before the weights');
 // weights
 row('SP-20', 'flat', d.flat.ktCanon, d.flat.ntCanon, 'accept', 'the canonical weights');
 row('SP-21', 'flat', '[["1/2","1/2","1/2"]]', '[["1/2","1/2","1/2"]]', 'accept', 'the clause written as an array of one clause');

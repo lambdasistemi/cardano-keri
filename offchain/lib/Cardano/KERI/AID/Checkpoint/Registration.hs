@@ -68,6 +68,7 @@ import Cardano.KERI.AID.Checkpoint.Threshold (
     Weight (..),
     evaluate,
  )
+import Cardano.KERI.AID.Checkpoint.ThresholdSpelling (counted, spelledFrom)
 import Cardano.KERI.AID.Ed25519 (
     verifyEd25519,
  )
@@ -286,18 +287,21 @@ eventBinding ::
 eventBinding d q e
     | size < 1 || size > 1024 = Left R6EventNotCanonical
     | isNothing (digestPayload said) = Left R6EventNotCanonical
-    | n >= size || BS.take n raw /= prefix = Left R6EventNotCanonical
-    | otherwise = case anchorAfter raw n of
+    | otherwise = case afterSequence >>= \start -> spelledFrom raw start ",\"kt\":" (cdCurThreshold d) middle (cdNextThreshold d) beforeToad (cdToad d) afterToad of
         Nothing -> Left R6EventNotCanonical
-        Just (count, end)
-            | end + 1 /= size || BS.index raw end /= 125 -> Left R6EventNotCanonical
-            | prefixBinding d q said (count == 0) -> Right ()
-            | otherwise -> Left R6PrefixMismatch
+        Just n
+            | n >= size -> Left R6EventNotCanonical
+            | otherwise -> case anchorAfter raw n of
+                Nothing -> Left R6EventNotCanonical
+                Just (count, end)
+                    | end + 1 /= size || BS.index raw end /= 125 -> Left R6EventNotCanonical
+                    | prefixBinding d q said (count == 0) -> Right ()
+                    | otherwise -> Left R6PrefixMismatch
   where
     raw = reEventBytes e
     size = BS.length raw
     said = BS.take 44 (BS.drop 40 raw)
-    prefix =
+    lead =
         BS.concat
             [ "{\"v\":\"KERI10JSON"
             , hex6 size
@@ -305,21 +309,18 @@ eventBinding d q e
             , said
             , "\",\"i\":\""
             , qsAid q
-            , "\",\"s\":\"0\",\"kt\":"
-            , thresholdJson (cdCurThreshold d)
-            , ",\"k\":"
-            , listJson (qsCurKeys q)
-            , ",\"nt\":"
-            , thresholdJson (cdNextThreshold d)
-            , ",\"n\":"
-            , listJson (map qb64Aid (cdNextKeys d))
-            , ",\"bt\":\""
-            , respellHex (cdToad d)
-            , "\",\"b\":"
+            , "\",\"s\":"
+            ]
+    -- the sequence number, the thresholds and the witness threshold are read as signed: any spelling keripy admits that denotes the datum's value
+    afterSequence = counted raw 0 lead 0
+    middle = BS.concat [",\"k\":", listJson (qsCurKeys q), ",\"nt\":"]
+    beforeToad = BS.concat [",\"n\":", listJson (map qb64Aid (cdNextKeys d)), ",\"bt\":"]
+    afterToad =
+        BS.concat
+            [ ",\"b\":"
             , listJson (map qb64WitnessVerkey (cdWitnesses d))
             , ",\"c\":[],\"a\":"
             ]
-    n = BS.length prefix
 
 {- | The identifier fits its derivation code. A digest identifier is the event's own digest. A key identifier is the
 sole current key, signing alone; a non-transferable one also leaves nothing to rotate to, witness or anchor.

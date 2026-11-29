@@ -56,6 +56,9 @@ add('RV-10', 'kt of another value', 'EE6', event({ kt: '"3"' }));
 add('RV-11', 'nt of another value, as a number', 'EE8', event({ nt: '3' }));
 add('RV-12', 'a decimal point in kt', 'EE6', event({ kt: '"2.0"' }));
 add('RV-13', 'a digit written as an escape in nt', 'EE8', event({ nt: '"\\u0032"' }));
+add('RV-16', 'a no-break space before the digit of kt', 'EE6', event({ kt: '"\u00a02"' }));
+add('RV-17', 'an Arabic-Indic digit as nt', 'EE8', event({ nt: '"\u0662"' }));
+add('RV-18', 'the ASCII twin of RV-16: a space before the digit of kt', 'valid', event({ kt: '" 2"' }));
 add('RV-14', 'the sequence number of another value', 'EE3', event({ s: '"2"' }));
 add('RV-15', 'the witness threshold of another value', 'EE9', event({ bt: '"1"' }));
 // offsets that point elsewhere than the field is

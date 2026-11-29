@@ -34,11 +34,23 @@ thresholds = load("thresholds-comparison.json")
 # than the named one, and a listed one that no longer disagrees (the repair landed: delete the entry).
 MODEL, REGISTRATION, ADVANCE = "model (Lean, decoded inputs)", "Aiken registration_predicate", "Aiken advance_predicate"
 THRESHOLD_MODEL, THRESHOLD_CODEC = "threshold: model Threshold.satisfied", "threshold: Aiken codec"
+# The refusals the operator ruled, which keripy does not make: a row the chain refuses and keripy accepts is not a disagreement when it is
+# one of these, each bound to one case, one engine, the exact keripy outcome and the exact verdict, and paired with the case that
+# writes the same value in ASCII, which both must admit. OP4 is the fourth named refusal (operator, 29 November; A-012): the text of a
+# threshold (kt, nt or a weight inside them) holds a character outside ASCII, such as a non-ASCII space or a digit of another script.
+OP4 = "OP4 non-ASCII threshold text (A-012)"
+REFUSALS = {
+    ("I31", REGISTRATION): (OP4, "accepted", "R6EventNotCanonical", "I34"),
+    ("I32", REGISTRATION): (OP4, "accepted", "R6EventNotCanonical", "I35"),
+    ("R24", ADVANCE): (OP4, "accepted", "AEEventNotCanonical", "R26"),
+    ("R25", ADVANCE): (OP4, "accepted", "AEEventNotCanonical", "R27"),
+}
+# The differences that no ruling covers yet, each under its ticket: the same non-ASCII text in a count that is not a threshold.
 EXCEPTIONS = {
-    ("I31", REGISTRATION): ("#614", "accepted", "R6EventNotCanonical"),
-    ("I32", REGISTRATION): ("#614", "accepted", "R6EventNotCanonical"),
-    ("R24", ADVANCE): ("#614", "accepted", "AEEventNotCanonical"),
-    ("R25", ADVANCE): ("#614", "accepted", "AEEventNotCanonical"),
+    ("I36", REGISTRATION): ("#615", "accepted", "R6EventNotCanonical"),
+    ("I37", REGISTRATION): ("#615", "accepted", "R6EventNotCanonical"),
+    ("R28", ADVANCE): ("#615", "accepted", "AEEventNotCanonical"),
+    ("R29", ADVANCE): ("#615", "accepted", "AEEventNotCanonical"),
 }
 problems = []
 
@@ -157,7 +169,15 @@ for r in rows:
     key = (r["case"], r["layer"])
     seen[key] = r
     if r["relation"] == "DISAGREEMENT":
-        if key in EXCEPTIONS:
+        if key in REFUSALS:
+            rule, k_expected, l_expected, twin = REFUSALS[key]
+            if (r["keripy"], r["layer_result"]) == (k_expected, l_expected):
+                r["relation"] = "NAMED REFUSAL"
+                r["tracker"] = rule
+            else:
+                problems.append("disagreement differs from its named refusal %s: %s at %s (expected keripy: %s, layer: %s; observed keripy: %s, layer: %s)" % (
+                    rule, r["case"], r["layer"], k_expected, l_expected, r["keripy"], r["layer_result"]))
+        elif key in EXCEPTIONS:
             issue, k_expected, l_expected = EXCEPTIONS[key]
             if (r["keripy"], r["layer_result"]) == (k_expected, l_expected):
                 r["tracker"] = issue
@@ -166,6 +186,18 @@ for r in rows:
                     issue, r["case"], r["layer"], k_expected, l_expected, r["keripy"], r["layer_result"]))
         else:
             problems.append("disagreement is not a named exception: %s at %s (keripy: %s; layer: %s)" % (r["case"], r["layer"], r["keripy"], r["layer_result"]))
+for key, (rule, _k, _l, twin) in REFUSALS.items():
+    if key not in seen:
+        problems.append("named refusal %s has no row: %s at %s" % (rule, key[0], key[1]))
+    elif seen[key]["relation"] != "NAMED REFUSAL":
+        problems.append("named refusal %s is stale, the row is %s now: %s at %s" % (rule, seen[key]["relation"], key[0], key[1]))
+    # the same value written in ASCII is admitted by both
+    twin_row = seen.get((twin, key[1]))
+    if twin_row is None:
+        problems.append("named refusal %s: its ASCII twin %s has no row at %s" % (rule, twin, key[1]))
+    elif twin_row["relation"] != "same verdict" or twin_row["layer_result"] not in ("Valid",) or twin_row["keripy"] != "accepted":
+        problems.append("named refusal %s: its ASCII twin %s is not admitted by both at %s (keripy: %s; layer: %s)" % (
+            rule, twin, key[1], twin_row["keripy"], twin_row["layer_result"]))
 for key, (issue, _k, _l) in EXCEPTIONS.items():
     if key not in seen:
         problems.append("named exception %s has no row: %s at %s" % (issue, key[0], key[1]))

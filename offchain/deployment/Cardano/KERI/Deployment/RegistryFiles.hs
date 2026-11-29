@@ -61,6 +61,7 @@ import Data.ByteArray.Encoding (Base (Base16), convertFromBase, convertToBase)
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
 import Data.ByteString.Lazy qualified as BL
+import Data.Maybe (fromMaybe, isJust, isNothing)
 import Data.Scientific (base10Exponent, floatingOrInteger, isInteger)
 import Data.Text (Text)
 import Data.Text qualified as T
@@ -149,6 +150,10 @@ data ReferenceRecordError
       RecordUnknownSchemaVersion !Integer
     | -- | the document is a version 1 record: it names the registration observer, not the booking attestation policy
       RecordPredatesAttestation
+    | {- | the generation the record names (empty when it names none) is not the one its policies show: a record that names
+      the attestation policies names the attested generation, and one that names the attested generation names the policies
+      -}
+      RecordGenerationDisagrees !Text
     | -- | the text at this path is not hexadecimal
       RecordNotHex !Text
     | -- | the hash or transaction id at this path has this many bytes where it needs that many
@@ -182,6 +187,7 @@ encodeReferenceRecord record =
         , "registry_state" .= outputValue (recordRegistryState record)
         , "genesis" .= hex (recordGenesis record)
         ]
+            <> ["generation" .= attestedGeneration | isJust (recordFactPolicy record)]
             <> ["fact_policy" .= scriptValue reference | Just reference <- [recordFactPolicy record]]
             <> ["change_policy" .= scriptValue reference | Just reference <- [recordChangePolicy record]]
   where
@@ -230,6 +236,7 @@ decodeStoredRecord bytes = do
                     <*> outputAt [] root "registry_state"
                     <*> hashAt [] root "genesis" 32
                     >>= bothPoliciesOrNeither
+                    >>= generationAgrees root
         else
             fmap LegacyRecord $
                 LegacyReferenceRecord network
@@ -249,6 +256,26 @@ optionalScriptAt :: Fields -> Text -> Either ReferenceRecordError (Maybe ScriptR
 optionalScriptAt fields name = case KeyMap.lookup (Key.fromText name) fields of
     Nothing -> Right Nothing
     Just _ -> Just <$> scriptAt fields name
+
+-- | The generation of a registry whose record names the attestation policies: the wire version of the attested generation.
+attestedGeneration :: Text
+attestedGeneration = "attested"
+
+{- | The generation the record names is the one its policies show. The attested generation is a wire version of its own, with its
+own evidence, its own script identities and its own reader of the signed event, and a record names it: a record that carries the
+attestation policies without naming the generation, or names it without the policies, or names another generation, is refused
+and no reader of the earlier generation can take it for its own. A record of the earlier generation names none.
+-}
+generationAgrees :: Fields -> ReferenceRecord -> Either ReferenceRecordError ReferenceRecord
+generationAgrees root record = do
+    named <- case KeyMap.lookup (Key.fromText "generation") root of
+        Nothing -> Right Nothing
+        Just (String text) -> Right (Just text)
+        Just _ -> Left (RecordWrongType "generation")
+    let attested = isJust (recordFactPolicy record)
+    if (attested && named == Just attestedGeneration) || (not attested && isNothing named)
+        then Right record
+        else Left (RecordGenerationDisagrees (fromMaybe "" named))
 
 -- | The two policies of the attested generation are named together or not at all.
 bothPoliciesOrNeither :: ReferenceRecord -> Either ReferenceRecordError ReferenceRecord

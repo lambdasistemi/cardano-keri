@@ -744,7 +744,7 @@ check-flake-lock-guard:
 # --self-test) exercises the exact code this recipe runs, not a copy of it;
 # the guard's own INV-259-ASSERT caller-presence check requires this exact
 # invocation to remain in this recipe.
-ci: check-flake-lock-guard ci-release-scripts check-singular-lean check-singular-aiken check-consumer-vectors check-consumer-identity-vectors check-reader-corpus-copy check-inv-bind-grammar-rows check-inv-bind-frozen-rows check-inv-bind-nested-weight-rows check-nested-weight-vectors check-link9-exports check-link2-exports check-empty-next-inceptions check-checkpoint-datum-vectors check-checkpoint-writer-vectors check-checkpoint-freeze-vectors check-freeze-mutants check-deposit-mutants check-checkpoint-deposit-vectors check-checkpoint-deposit-corpus check-application-configuration-vectors check-application-vectors check-identities ci-onchain ci-blake3 mpf-proof-check ci-offchain check-offered-interface check-deployed-blueprint check-census-inventories
+ci: check-flake-lock-guard ci-release-scripts check-singular-lean check-singular-aiken check-consumer-vectors check-consumer-identity-vectors check-reader-corpus-copy check-inv-bind-grammar-rows check-inv-bind-frozen-rows check-inv-bind-nested-weight-rows check-nested-weight-vectors check-link9-exports check-link2-exports check-empty-next-inceptions check-checkpoint-datum-vectors check-checkpoint-writer-vectors check-checkpoint-freeze-vectors check-freeze-mutants check-deposit-mutants check-checkpoint-deposit-vectors check-checkpoint-deposit-corpus check-application-configuration-vectors check-application-vectors check-identities ci-onchain ci-blake3 mpf-proof-check ci-offchain check-offered-interface check-deployed-blueprint check-census-inventories check-january-591-vectors
     ./scripts/check-flake-lock-guard.sh --assert-lock-unchanged
 
 # #478: clean exact-compiler build and public proposition controls, identical to CI.
@@ -827,6 +827,10 @@ check-inv-bind-nested-weight-rows:
 
 check-nested-weight-vectors:
     nix shell github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#nodejs --command node scripts/nested-weight-vectors.mjs --check
+
+# #591: the Plutus Data of the January rotation journeys is what the signed fixtures give, signatures verified.
+check-january-591-vectors:
+    nix shell github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#nodejs --command node scripts/january-591-vectors.mjs --check
 
 check-checkpoint-datum-vectors:
     nix shell github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#nodejs --command node scripts/checkpoint-datum-vectors.mjs --check

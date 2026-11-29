@@ -94,8 +94,12 @@ const baseRules = [
     [at(ck('advance'),'if !slice_matches(e.event_bytes, e.off_t'),adv('} else if !(new.seq == spent.seq + 1')], [291,320]),
   row('enforced', 'Each cut removes a previous witness; additions are new and disjoint from cuts.',
     witness, 'Enforced at advance for membership, duplicate entries and overlap', [adv('AdvanceInvalid(EqW1CutInvalid)'),adv('AdvanceInvalid(EqW2AddInvalid)')], [598]),
-  row('enforced', 'Derive the incoming witnesses and require a positive receipt threshold when the resulting set is nonempty.',
+  // This checkout's successor check is the stronger `key_state_after_rotation_well_formed`: it applies the same receipt threshold
+  // rule (`toad_ok`, zero exactly when no witness remains) and admits the abandonment state, so the coverage is unchanged. The
+  // January column keeps the published pin's `key_state_well_formed`.
+  {...row('enforced', 'Derive the incoming witnesses and require a positive receipt threshold when the resulting set is nonempty.',
     witness, 'Enforced at advance; an empty result permits zero', [adv('when key_state_well_formed(new)'),datum('1 <= toad && toad <= wit_count'),at(ck('advance'),'if e.wit_receipts != []')], [598]),
+    main: {sites: [adv('when key_state_after_rotation_well_formed(new) is {'),datum('1 <= toad && toad <= wit_count'),at(ck('advance'),'if e.wit_receipts != []')]}},
   row('missing', 'Weighted threshold arithmetic accepts satisfiable unreduced weights and denominators above 2^32.',
     [dup('Weight.wellFormed')], 'not enforced as the same domain; F18 refuses both representations', [threshold('} else if math.gcd(num, den) != 1'),threshold('} else if den > max_weight_denom')], [597]),
   row('missing', 'Each rival rotation independently meets its next-rule width, weight and signing requirements against the common predecessor.',
@@ -127,8 +131,8 @@ const onMain = {
     sites: [at(ck('own_digest'), 'payload == cesr_aid && blake3.verify('), reg('said == q.aid'), issue('let proof_name = proof_token_name(')]},
   'Match current and next keys': {coverage: 'enforced', status: 'Enforced: all six projections and the witness list are inside the rebuilt event, which is compared whole',
     sites: [reg('pub fn event_binding('), reg('|> bytearray.concat(list_json(q.cur_keys))'), reg('|> bytearray.concat(respell_hex(d.toad))')]},
-  'A future numeric zero permits an empty next list': {coverage: 'partial', status: 'Enforced at inception: the empty next set with threshold zero is a valid declaration, and a checkpoint that declared no next keys cannot be advanced; a rotation to an empty next list stays refused',
-    sites: [datum('if next_keys == [] && next_threshold == Unweighted(0) {'), adv('} else if spent.next_keys == [] ||'), datum('when threshold.well_formed(next_keys')]},
+  'A future numeric zero permits an empty next list': {coverage: 'enforced', status: 'Enforced at inception and at rotation: the empty next set with threshold zero is a valid declaration, and a rotation may create a state that declares no next keys; a checkpoint that declared no next keys cannot be advanced, as in the model\u2019s signing rule',
+    sites: [datum('if next_keys == [] && next_threshold == Unweighted(0) {'), datum('if list.is_empty(d.next_keys) && d.next_threshold == Unweighted(0) {'), adv('} else if spent.next_keys == [] ||')]},
   'Bound the declared next threshold by the available commitments': {coverage: 'enforced', status: 'Enforced for the inception declaration: the weights number at most the commitments, each weight, a group\u2019s outer and member fractions included, lies between zero and one with a positive denominator, each clause totals at least one; later key states keep the F18 partition rule, whose width counts a group\u2019s members',
     sites: [datum('threshold.next_declaration_well_formed(next_keys'), threshold('pub fn next_declaration_well_formed('), threshold('} else if sum_lengths(clauses) > list.length(keys) {')]},
   'Each declared weighted next clause must reach one': {coverage: 'enforced', status: 'Enforced at the inception declaration, including nested groups: the outer weights of each clause total at least one and so do the members of each group; the clauses need not partition the commitments, and a group\u2019s members count toward the width',

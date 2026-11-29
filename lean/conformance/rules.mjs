@@ -113,6 +113,8 @@ const baseRules = [
 
 // Main's assessment where the December validators changed what a row says; January keeps the reviewed binding.
 const onMain = {
+  'A zero signing threshold never authorizes': {coverage: 'enforced', status: 'Enforced twice: the quorum evaluator itself refuses a numeric threshold below one or above the key count, and datum validation refuses it before acceptance',
+    sites: [datum('when threshold.well_formed(cur_keys'), threshold('if 1 <= m && m <= list.length(keys)'), threshold('Unweighted(m) -> m >= 1 && m <= n && list.length(valid) >= m')]},
   'Register only an ordinary inception': {coverage: 'enforced', status: 'Enforced: the canonical inception is rebuilt from the datum and compared whole with the signed bytes; type, sequence and identifier are inside the comparison',
     sites: [reg('pub fn event_binding('), reg('|> bytearray.concat("_\\",\\"t\\":\\"icp\\"'), reg('|> bytearray.concat("\\",\\"s\\":\\"0\\",\\"kt\\":")')]},
   'An ordinary inception has no prior digest': {coverage: 'enforced', status: 'Enforced by the rebuilt event, which has none of these fields',
@@ -127,10 +129,10 @@ const onMain = {
     sites: [reg('pub fn event_binding('), reg('|> bytearray.concat(list_json(q.cur_keys))'), reg('|> bytearray.concat(respell_hex(d.toad))')]},
   'A future numeric zero permits an empty next list': {coverage: 'partial', status: 'Enforced at inception: the empty next set with threshold zero is a valid declaration, and a checkpoint that declared no next keys cannot be advanced; a rotation to an empty next list stays refused',
     sites: [datum('if next_keys == [] && next_threshold == Unweighted(0) {'), adv('} else if spent.next_keys == [] ||'), datum('when threshold.well_formed(next_keys')]},
-  'Bound the declared next threshold by the available commitments': {coverage: 'enforced', status: 'Enforced for the inception declaration: the weights number at most the commitments, each weight lies between zero and one with a positive denominator, each clause totals at least one; later key states keep the flat F18 partition rule',
+  'Bound the declared next threshold by the available commitments': {coverage: 'enforced', status: 'Enforced for the inception declaration: the weights number at most the commitments, each weight, a group\u2019s outer and member fractions included, lies between zero and one with a positive denominator, each clause totals at least one; later key states keep the F18 partition rule, whose width counts a group\u2019s members',
     sites: [datum('threshold.next_declaration_well_formed(next_keys'), threshold('pub fn next_declaration_well_formed('), threshold('} else if sum_lengths(clauses) > list.length(keys) {')]},
-  'Each declared weighted next clause must reach one': {coverage: 'partial', status: 'Partial: enforced for flat clauses at the inception declaration, whose clauses need not partition the commitments. Its weight type has no nested group',
-    sites: [threshold('pub fn next_declaration_well_formed('), threshold('Invalid(DeclarationWidth)'), threshold('pub type Weight {')]},
+  'Each declared weighted next clause must reach one': {coverage: 'enforced', status: 'Enforced at the inception declaration, including nested groups: the outer weights of each clause total at least one and so do the members of each group; the clauses need not partition the commitments, and a group\u2019s members count toward the width',
+    sites: [threshold('pub fn next_declaration_well_formed('), threshold('Invalid(DeclarationWidth)'), threshold('fn clause_sum_ge_one('), threshold('Group { members, .. } -> sum_ge_one(members)'), threshold('pub type Weight {')]},
   'Weighted threshold arithmetic accepts satisfiable unreduced weights': {coverage: 'partial', status: 'Partial: an inception\u2019s next declaration admits unreduced weights; current thresholds and later key states refuse them, and denominators above 2^32 are refused everywhere',
     sites: [threshold('fn check_weights('), threshold('} else if reduced && math.gcd(num, den) != 1'), threshold('} else if den > max_weight_denom')]},
   'A rotation proves its own signing quorum': {coverage: 'enforced', status: 'Enforced on the ordinary advance and freeze paths, including the exact member width of a weighted prior declaration: a declaration of fewer weights than commitments, admitted at an inception, authorizes no rotation',

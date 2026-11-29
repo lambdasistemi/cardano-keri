@@ -21,7 +21,7 @@ use cardano_keri/checkpoint/event_decoder.{AnchorItem, anchor_after}
 use cardano_keri/checkpoint/message.{qb64_aid}
 use cardano_keri/checkpoint/qualified.{code_b, code_d, code_e, digest_payload}
 use cardano_keri/checkpoint/threshold.{
-  Threshold, Unweighted, Weight, Weighted, evaluate,
+  Group, Threshold, Unweighted, Weight, Weighted, evaluate,
 }
 
 // ---------------------------------------------------------
@@ -133,14 +133,34 @@ fn respell_clause(ws: List<Weight>) -> ByteArray {
   )
 }
 
-// A weight as a quoted fraction string.
+// A weight as a quoted fraction string, or a group as the object of its outer weight to the array of its members
+// (`{"1/2":["1/2","1/2"]}`).
 fn quoted_weight(w: Weight) -> ByteArray {
-  bytearray.concat(bytearray.concat("\"", respell_weight(w)), "\"")
+  when w is {
+    Weight { num, den } -> quoted_fraction(num, den)
+    Group { outer, members } ->
+      bytearray.concat(
+        bytearray.concat(
+          bytearray.concat("{", quoted_fraction(outer.num, outer.den)),
+          ":[",
+        ),
+        bytearray.concat(
+          intercalate(
+            ",",
+            list.map(members, fn(f) { quoted_fraction(f.num, f.den) }),
+          ),
+          "]}",
+        ),
+      )
+  }
+}
+
+fn quoted_fraction(num: Int, den: Int) -> ByteArray {
+  bytearray.concat(bytearray.concat("\"", respell_weight(num, den)), "\"")
 }
 
 // `num/den` fraction-string content; `den == 1` spells bare.
-fn respell_weight(w: Weight) -> ByteArray {
-  let Weight { num, den } = w
+fn respell_weight(num: Int, den: Int) -> ByteArray {
   if den == 1 {
     respell_dec(num)
   } else {

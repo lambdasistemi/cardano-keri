@@ -557,6 +557,11 @@
           keriBoardBlueprintPath =
             "${inputs.deployPreprod}/endpoint-board-blueprint.json";
 
+          # The board manifest the packaged runners export (`deploymentTestsRunner`, `derivedControls`): the development shell
+          # must observe the same value, or the endpoint-board example passes under one command and fails under the other.
+          keriBoardManifestPath =
+            "${inputs.deployPreprod}/board-manifest.json";
+
           # #266 MOD-266-COMPILER-SURFACE. The packaged counterpart of the
           # dev-shell bindings above: the compiler environment the public-surface
           # guard runs its GHC session in. `local-write-path-check` executes the
@@ -2130,6 +2135,7 @@
             # permanent runners set, or a fixture would pass under one
             # command and fail under the other.
             KERI_BOARD_BLUEPRINT = keriBoardBlueprintPath;
+            KERI_BOARD_MANIFEST = keriBoardManifestPath;
           });
         };
     };

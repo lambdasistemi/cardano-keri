@@ -140,11 +140,11 @@ spec = describe "the registry of the attested generation" $ do
             scripts = attestedScripts new
         -- the two policies depend on the version and on each other only: the identifiers do not move with the registry
         (hashOf (attestationFact policies), hashOf (attestationChange policies))
-            `shouldBe` ("8820ee6877973be5ee1be2de32af53bdea3fb4afd253965678ecdf29", "c51fb1d0b78e838a68d65b1e1c5ad852e0996b92ec23498b7af1c38a")
+            `shouldBe` ("af4e57a8c1e04310655ecb3129aab7e1b4dd099da5a2793bd312f248", "cf8c5cba75434bd602ab8aaca2be78561bdc9e69359cf3cb7016c055")
         (size (attestationFact policies), size (attestationChange policies), size (scriptsCheckpoint scripts))
-            `shouldBe` (10_661, 12_903, 8_911)
+            `shouldBe` (11_461, 11_708, 10_453)
         size (scriptsCheckpoint old) `shouldBe` 8_957
-        hashOf (scriptsCheckpoint scripts) `shouldBe` "57e04ac646586416b467cd2b72e3a099313000b47393de00a3f0f62a"
-        hashOf (scriptsApplication scripts) `shouldBe` "ef613f113b7d89aaa0fc62b172f1c5569d7bd3d38bf735a36403a941"
+        hashOf (scriptsCheckpoint scripts) `shouldBe` "862fe2e245e5c7dbea0a2b811e30fb6c5d6e0ebcc0314487ec7165c1"
+        hashOf (scriptsApplication scripts) `shouldBe` "d8921aa124e208d58945c1189465c47ee0c807e2252a32b70ea3590d"
         -- the deployed generation's checkpoint over the same terms and seed, for the record: it is not the attested one
         hashOf (scriptsCheckpoint old) `shouldBe` "738dc75d29890a795d427e08bbedd1e166bd98b5f39e5d01c5fc70fe"

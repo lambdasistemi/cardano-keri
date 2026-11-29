@@ -11,7 +11,6 @@ import json, os, re, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 import keripy_admission as K  # noqa: E402
-import gen_fixtures as G  # noqa: E402
 import registration as R  # noqa: E402  (th, raw_of, hexof)
 from receipts import verdicts  # noqa: E402
 from keri.core import serdering  # noqa: E402
@@ -19,8 +18,8 @@ from keri.core import serdering  # noqa: E402
 out = os.environ.get("ADMISSION_OUT") or os.getcwd()
 MSG = ["Eq2AssetOrAidMismatch", "Eq5SequenceMismatch", "EqW1CutInvalid", "EqW2AddInvalid", "Eq6CurrentQuorumUnsatisfied",
        "Eq6PriorNextQuorumUnsatisfied", "Eq7CreatedStateMismatch"]
-EVT = ["AE1EventTypeMismatch", "AE2AidMismatch", "AE3SequenceMismatch", "AE4CurKeysMismatch", "AE5CurThresholdMismatch", "AE6NextKeysMismatch",
-       "AE7NextThresholdMismatch", "AE8WitCutMismatch", "AE9WitAddMismatch", "AE10ToadMismatch"]
+# the one verdict of the event binding on the December wire: the rotation is rebuilt from the successor datum and compared whole
+EVT = ["AEEventNotCanonical"]
 
 
 def rows():
@@ -48,7 +47,8 @@ def gen(dest):
              "use cardano_keri/checkpoint/advance.{AdvanceEvidence, AdvancePredicateInvalid, AdvancePredicateValid, AdvancePredicateVerdict, AdvMessageInvalid, AdvEventBinding, AdvReceiptQuorumUnsatisfied, advance_predicate, " + ", ".join(EVT) + "}",
              "use cardano_keri/checkpoint/datum.{KeyStateView}",
              "use cardano_keri/checkpoint/message.{SpentCheckpoint, deriveAidAssetName, " + ", ".join(MSG) + ", Eq8CreatedIllFormed}",
-             "use cardano_keri/checkpoint/threshold.{Unweighted, Weight, Weighted}", "",
+             "use cardano_keri/checkpoint/registration.{QualifiedSpelling}",
+             "use cardano_keri/checkpoint/threshold.{Fraction, Group, Unweighted, Weight, Weighted}", "",
              "fn name(v: AdvancePredicateVerdict) -> String {\n  when v is {\n    AdvancePredicateValid -> @\"Valid\"\n    AdvReceiptQuorumUnsatisfiedPlaceholder\n  }\n}\n"]
     lines[-1] = ("fn name(v: AdvancePredicateVerdict) -> String {\n  when v is {\n    AdvancePredicateValid -> @\"Valid\"\n    AdvancePredicateInvalid(e) ->\n      when e is {\n"
                  "        AdvReceiptQuorumUnsatisfied -> @\"AdvReceiptQuorumUnsatisfied\"\n        AdvMessageInvalid(m) ->\n          when m is {\n" +
@@ -67,13 +67,12 @@ def gen(dest):
         cur_t, nxt_t = R.th(K.threshold_json(sad["kt"])), R.th(K.threshold_json(sad["nt"]))
         s_nt = R.th(K.threshold_json(icp["nt"]))
         if cur_t is None or nxt_t is None or s_nt is None:
-            notes.append({"id": tag, "reason": "a nested weight group has no representation in the datum's Threshold type"})
+            notes.append({"id": tag, "reason": "a threshold of a shape the datum's Threshold type does not carry"})
             continue
         cut, add = sad.get("br", []), sad.get("ba", [])
         spent_w = icp.get("b", [])
         derived = [w for w in spent_w if w not in cut] + list(add)
         serder = serdering.SerderKERI(raw=st["raw"])
-        off = G._offsets_record(serder, rotation_fields=True)
         sigs = [(t[1], K.sign_with(t, serder.raw).raw) for t in st["sig_by"]]
         wits = [(t[1], K.sign_with(t, serder.raw).raw) for t in st["wit_by"]]
         aid = R.hexof(R.raw_of(icp["i"]))
@@ -86,11 +85,12 @@ def gen(dest):
             % (aid, lst([R.hexof(R.raw_of(k)) for k in sad["k"]]), cur_t, lst([R.hexof(R.raw_of(k)) for k in sad["n"]]), nxt_t,
                lst([R.hexof(R.raw_of(w)) for w in derived]), int(sad["bt"], 16), int(sad["s"], 16)))
         lines.append(
-            "  let e = AdvanceEvidence {\n    event_bytes: %s,\n    off_t: %d,\n    off_i: %d,\n    off_s: %d,\n    off_k: %s,\n    off_kt: %d,\n    off_n: %s,\n    off_nt: %d,\n    off_br: %s,\n    off_ba: %s,\n    off_bt: %d,\n    wit_cut: %s,\n    wit_add: %s,\n    ctrl_sigs: %s,\n    wit_receipts: %s,\n  }\n"
-            % (R.hexof(serder.raw), off["t"], off["i"], off["s"], off["k"], off["kt"], off["n"], off["nt"], off["br"], off["ba"], off["bt"],
-               lst([R.hexof(R.raw_of(w)) for w in cut]), lst([R.hexof(R.raw_of(w)) for w in add]),
+            "  let q = QualifiedSpelling {\n    aid: %s,\n    cur_keys: %s,\n  }\n" % (R.text_of(icp["i"]), lst([R.text_of(k) for k in sad["k"]])))
+        lines.append(
+            "  let e = AdvanceEvidence {\n    event_bytes: %s,\n    wit_cut: %s,\n    wit_add: %s,\n    ctrl_sigs: %s,\n    wit_receipts: %s,\n  }\n"
+            % (R.hexof(serder.raw), lst([R.hexof(R.raw_of(w)) for w in cut]), lst([R.hexof(R.raw_of(w)) for w in add]),
                lst(["(%d, %s)" % (x, R.hexof(s)) for x, s in sigs]), lst(["(%d, %s)" % (x, R.hexof(s)) for x, s in wits])))
-        lines.append("  let v = advance_predicate(spent, new, e)\n  trace name(v)\n  False\n}\n")
+        lines.append("  let v = advance_predicate(spent, new, q, e)\n  trace name(v)\n  False\n}\n")
     open(dest, "w").write("\n".join(lines) + "\n")
     json.dump(notes, open(os.path.join(out, "advance-not-built.json"), "w"), indent=1)
     print("wrote %s: %d tests, %d without evidence" % (dest, sum(1 for l in lines if l.startswith("test ")), len(notes)))

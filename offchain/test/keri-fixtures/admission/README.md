@@ -30,8 +30,8 @@ the comparisons and decides acceptance.
 
 | kind | cases |
 |---|---|
-| inceptions (15) | I01, I02, I03a, I03b, I05, I06, I07, I08, I10, I13, I15, I16, I17, I18, I20 |
-| rotations (13) | R01, R02, R07, R08a, R08b, R09a, R09b, R10a, R10b, R10c, R15, R17, R18 |
+| inceptions (28) | I01, I02, I03a, I03b, I05, I06, I07, I08, I10, I13, I15, I16, I17, I18, I20, I21, I22, I23, I24, I25, I26, I27, I28, I29, I30, I31, I32, I33 |
+| rotations (20) | R01, R02, R07, R08a, R08b, R09a, R09b, R10a, R10b, R10c, R15, R17, R18, R19, R20, R21, R22, R23, R24, R25 |
 | rotations with witnesses (11) | W01 to W09, W12, W13 |
 | thresholds (25) | T01 to T03, T05 to T19, T24 to T30; every signer subset of each |
 
@@ -48,18 +48,21 @@ the run: the repair landed, delete the entry.
 
 | row | engine | keripy | engine verdict | issue |
 |---|---|---|---|---|
-| I20, a threshold written as a JSON number | `registration_predicate` | persisted | `R6EventNotCanonical` | #607 |
-| T15, a weight of 3/2 | model `Threshold.satisfied` | refused | satisfied by 2 of 4 subsets | #573 |
-| T11, unreduced weights | codec `well_formed` | constructs, satisfiable | refuses (rule 10) | #597 |
-| T27, denominator above 2^32 | codec `well_formed` | constructs, satisfiable | refuses (rule 11) | #597 |
+| I31, a no-break space before the digit of `kt` | registration predicate | accepted | `R6EventNotCanonical` | #614 |
+| I32, an Arabic-Indic digit as `kt` | registration predicate | accepted | `R6EventNotCanonical` | #614 |
+| R24, the no-break space, at rotation | advance predicate | accepted | `AEEventNotCanonical` | #614 |
+| R25, the Arabic-Indic digit, at rotation | advance predicate | accepted | `AEEventNotCanonical` | #614 |
+
+The threshold rows have none. The model layer of a threshold row is the model's admission (every weight at most one, every
+denominator positive: `weightsAtMostOne` and `positiveDenominators`, which `rotationValid` checks) and then its evaluation
+(`Threshold.satisfied`), so a weight of 3/2 (T15) is refused by keripy, by the model and by the codec.
 
 ## Controls
 
 `controls.sh` runs on the receipts of the same run, after the matrix: the unmodified receipts pass every reporting path,
 and each mutation of a copy is rejected by the script that reads that receipt, with the stated reason. Among them, an
 ordinary case whose verdict is flipped (I02 on the chain, R01 in the model) fails acceptance as a disagreement that is not
-a named exception, and a named exception whose verdict is flipped (I20) fails it as stale. A second difference under a named ticket (T11 evaluated differently by the model) and another typed
-refusal for I20 fail acceptance as well. A case whose predecessor receipt is absent fails both the model reader and the
+a named exception, and a named exception whose row now agrees (an exception for the unreduced weights of T11, which the codec now admits as keripy does) fails it as stale. A difference that no exception names (T11 evaluated differently by the model) fails acceptance as well. A case whose predecessor receipt is absent fails both the model reader and the
 acceptance: the steps each case must have run come from the corpus definitions, not from the receipts. The others are a missing
 or extra row, a missing model output, an unknown verdict, a second verdict, a missing evaluation receipt or completion
 summary, a missing signer subset, and a context readback that contradicts its status. A coverage exclusion is declared by

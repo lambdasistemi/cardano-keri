@@ -35,13 +35,10 @@ thresholds = load("thresholds-comparison.json")
 MODEL, REGISTRATION, ADVANCE = "model (Lean, decoded inputs)", "Aiken registration_predicate", "Aiken advance_predicate"
 THRESHOLD_MODEL, THRESHOLD_CODEC = "threshold: model Threshold.satisfied", "threshold: Aiken codec"
 EXCEPTIONS = {
-    # the December reader rebuilds the canonical event from the datum and compares it whole: a threshold written as a JSON number
-    # (keripy admits it) is not the canonical keripy spelling (a hex string), so it is refused. A refusal, never an admission.
-    ("I20", REGISTRATION): ("#607", "accepted", "R6EventNotCanonical"),
-    ("T15", THRESHOLD_MODEL): ("#573", "refuses: ValueError: Invalid weight not 0 <= 3/2 <= 1.",
-                               "evaluates a threshold keripy refuses: satisfied by 2 of 4 subsets"),
-    ("T11", THRESHOLD_CODEC): ("#597", "admits (weighted)", "well_formed refuses"),
-    ("T27", THRESHOLD_CODEC): ("#597", "admits (weighted)", "well_formed refuses"),
+    ("I31", REGISTRATION): ("#614", "accepted", "R6EventNotCanonical"),
+    ("I32", REGISTRATION): ("#614", "accepted", "R6EventNotCanonical"),
+    ("R24", ADVANCE): ("#614", "accepted", "AEEventNotCanonical"),
+    ("R25", ADVANCE): ("#614", "accepted", "AEEventNotCanonical"),
 }
 problems = []
 

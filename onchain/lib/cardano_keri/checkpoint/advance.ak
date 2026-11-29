@@ -24,6 +24,7 @@ use cardano_keri/checkpoint/registration.{
   respell_threshold, threshold_json,
 }
 use cardano_keri/checkpoint/threshold.{Unweighted, Weighted}
+use cardano_keri/checkpoint/threshold_spelling.{counted, has_at, spelled_from}
 
 // ---------------------------------------------------------
 // Advance evidence
@@ -81,49 +82,67 @@ fn event_binding_holds(
       |> bytearray.concat(said)
       |> bytearray.concat("\",\"i\":\"")
       |> bytearray.concat(q.aid)
-      |> bytearray.concat("\",\"s\":\"")
-      |> bytearray.concat(respell_hex(new.native_sn))
-      |> bytearray.concat("\",\"p\":\"")
-    let at = bytearray.length(lead)
-    if at + 44 >= size {
-      False
-    } else {
-      let prior = builtin.slice_bytearray(at, 44, raw)
-      when (digest_payload(said), digest_payload(prior)) is {
-        (Some(_), Some(_)) -> {
-          let prefix = lead
-            |> bytearray.concat(prior)
-            |> bytearray.concat("\",\"kt\":")
-            |> bytearray.concat(threshold_json(new.cur_threshold))
-            |> bytearray.concat(",\"k\":")
-            |> bytearray.concat(list_json(q.cur_keys))
-            |> bytearray.concat(",\"nt\":")
-            |> bytearray.concat(threshold_json(new.next_threshold))
-            |> bytearray.concat(",\"n\":")
-            |> bytearray.concat(list_json(list.map(new.next_keys, qb64_aid)))
-            |> bytearray.concat(",\"bt\":\"")
-            |> bytearray.concat(respell_hex(new.toad))
-            |> bytearray.concat("\",\"br\":")
-            |> bytearray.concat(
-                list_json(list.map(e.wit_cut, qb64_witness_verkey)),
-              )
-            |> bytearray.concat(",\"ba\":")
-            |> bytearray.concat(
-                list_json(list.map(e.wit_add, qb64_witness_verkey)),
-              )
-            |> bytearray.concat(",\"a\":")
-          let n = bytearray.length(prefix)
-          if n >= size || builtin.slice_bytearray(0, n, raw) != prefix {
-            False
-          } else {
-            when anchor_after(raw, n) is {
-              None -> False
-              Some((_, end)) ->
-                end + 1 == size && builtin.index_bytearray(raw, end) == 125
+      |> bytearray.concat("\",\"s\":")
+    // the sequence number is read as signed: any spelling keripy admits that denotes the datum's
+    when counted(raw, 0, lead, new.native_sn) is {
+      None -> False
+      Some(after_s) -> {
+        let prior_label = ",\"p\":\""
+        let at = after_s + bytearray.length(prior_label)
+        if !has_at(raw, after_s, prior_label) || at + 44 >= size {
+          False
+        } else {
+          let prior = builtin.slice_bytearray(at, 44, raw)
+          when (digest_payload(said), digest_payload(prior)) is {
+            (Some(_), Some(_)) -> {
+              let middle = ",\"k\":"
+                |> bytearray.concat(list_json(q.cur_keys))
+                |> bytearray.concat(",\"nt\":")
+              let tail = ",\"n\":"
+                |> bytearray.concat(
+                    list_json(list.map(new.next_keys, qb64_aid)),
+                  )
+                |> bytearray.concat(",\"bt\":")
+              let after_toad = ",\"br\":"
+                |> bytearray.concat(
+                    list_json(list.map(e.wit_cut, qb64_witness_verkey)),
+                  )
+                |> bytearray.concat(",\"ba\":")
+                |> bytearray.concat(
+                    list_json(list.map(e.wit_add, qb64_witness_verkey)),
+                  )
+                |> bytearray.concat(",\"a\":")
+              // the thresholds and the witness threshold are read as signed: any spelling keripy admits that denotes the
+              // datum's value
+              when
+                spelled_from(
+                  raw,
+                  at + 44,
+                  "\",\"kt\":",
+                  new.cur_threshold,
+                  middle,
+                  new.next_threshold,
+                  tail,
+                  new.toad,
+                  after_toad,
+                )
+              is {
+                None -> False
+                Some(n) ->
+                  if n >= size {
+                    False
+                  } else {
+                    when anchor_after(raw, n) is {
+                      None -> False
+                      Some((_, end)) ->
+                        end + 1 == size && builtin.index_bytearray(raw, end) == 125
+                    }
+                  }
+              }
             }
+            _ -> False
           }
         }
-        _ -> False
       }
     }
   }

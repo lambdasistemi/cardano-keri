@@ -7,7 +7,6 @@ import Cardano.KERI.AID.Checkpoint.Threshold (
     ThresholdError (..),
     Weight (..),
     evaluate,
-    maxWeightDenom,
     wellFormed,
  )
 import Data.ByteString (
@@ -182,13 +181,6 @@ spec = do
                     ]
 
     -- ------------------------------------------------------
-    -- Frozen V1 constant (pinned to a literal, not the export)
-    -- ------------------------------------------------------
-    describe "frozen V1 constant" $
-        it "maxWeightDenom == 2^32 == 4294967296" $
-            maxWeightDenom `shouldBe` 4294967296
-
-    -- ------------------------------------------------------
     -- toData / fromData roundtrip
     -- ------------------------------------------------------
     describe "toData/fromData roundtrip" $ do
@@ -203,7 +195,7 @@ spec = do
         it "1-of-1 Weighted" $ roundtrips (Weighted [[Weight 1 1]])
 
     -- ------------------------------------------------------
-    -- fromData rejects a non-canonical (unreduced) Weight (F18 rule 10)
+    -- fromData rejects an ill-formed Weight and keeps an unreduced one as declared
     -- ------------------------------------------------------
     describe "fromData canonicality" $ do
         let decode :: Data -> Maybe Threshold
@@ -211,9 +203,9 @@ spec = do
         it "accepts a reduced weight 1/2" $
             decode (Constr 1 [List [List [Constr 0 [I 1, I 2]]]])
                 `shouldBe` Just (Weighted [[Weight 1 2]])
-        it "rejects an unreduced weight 2/4 (rule 10)" $
+        it "keeps an unreduced weight 2/4 as declared" $
             decode (Constr 1 [List [List [Constr 0 [I 2, I 4]]]])
-                `shouldBe` Nothing
+                `shouldBe` Just (Weighted [[Weight 2 4]])
         it "rejects an over-unity weight 3/2" $
             decode (Constr 1 [List [List [Constr 0 [I 3, I 2]]]])
                 `shouldBe` Nothing
@@ -224,9 +216,9 @@ spec = do
                     [List [List [Constr 0 [I 0, I 1], Constr 0 [I 1, I 1]]]]
                 )
                 `shouldBe` Just (Weighted [[Weight 0 1, Weight 1 1]])
-        it "rejects a non-canonical zero weight 0/2 (rule 10)" $
+        it "keeps a zero weight 0/2 as declared" $
             decode (Constr 1 [List [List [Constr 0 [I 0, I 2]]]])
-                `shouldBe` Nothing
+                `shouldBe` Just (Weighted [[Weight 0 2]])
 
     -- ------------------------------------------------------
     -- Positional order sensitivity (security-significant)
@@ -309,11 +301,10 @@ spec = do
         it "rule 9: over-unity weight" $
             wellFormed [k1] (Weighted [[Weight 3 2]])
                 `shouldBe` Left OverUnityWeight
-        it "rule 10: unreduced rational" $
-            wellFormed [k1] (Weighted [[Weight 2 4]])
-                `shouldBe` Left UnreducedWeight
-        -- Literal bounds: these must fail if the frozen constant drifts.
-        it "rule 11: denominator == 4294967296 is accepted (boundary)" $
+        it "an unreduced rational is admitted" $
+            wellFormed [k1, k2] (Weighted [[Weight 2 4, Weight 2 4]])
+                `shouldBe` Right ()
+        it "a denominator of 4294967296 is admitted" $
             wellFormed
                 [k1, k2]
                 ( Weighted
@@ -324,7 +315,7 @@ spec = do
                     ]
                 )
                 `shouldBe` Right ()
-        it "rule 11: denominator == 4294967297 is rejected (boundary)" $
+        it "a denominator above 4294967296 is admitted" $
             wellFormed
                 [k1, k2]
                 ( Weighted
@@ -334,7 +325,7 @@ spec = do
                         ]
                     ]
                 )
-                `shouldBe` Left WeightOutOfBound
+                `shouldBe` Right ()
         it "rule 12: unsatisfiable clause (sum < 1)" $
             wellFormed [k1] (Weighted [[Weight 1 2]])
                 `shouldBe` Left UnsatisfiableClause

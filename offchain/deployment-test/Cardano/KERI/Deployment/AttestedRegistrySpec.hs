@@ -134,14 +134,14 @@ spec = describe "the registry of the attested generation" $ do
                        , ("entitlement observer", "96c6390c733790db2c45e58ce318c4bb310efbc957703feca58057bd", 4_401)
                        ]
         identities (attestedScripts new)
-            `shouldBe` [ ("booking attestation", "7ee5318a6332ffcc9a9a0588a0eb0ad4c0303e1a47ba596227629814", 14_048)
-                       , ("application", "d8921aa124e208d58945c1189465c47ee0c807e2252a32b70ea3590d", 11_099)
-                       , ("state", "412854cb166d56c9f18493c6e17f5b9fb0839a38a6d141985cb67d8e", 7_786)
-                       , ("checkpoint", "dad56cd8f4aa24bfe06c654229b0a44a603bca8b66eaa581b4cf045c", 10_453)
+            `shouldBe` [ ("booking attestation", "5ccfc29b6575d29e060e5520efc94a7a5ca90065210e0af6351272ec", 16_110)
+                       , ("application", "ddfecbd05bfc79fb5cab33e3125b1df267468c6d302fdd60c02effa5", 11_099)
+                       , ("state", "495526bb6dc65cc8574f61b9f3c17c230776aecffa01d95e040e2d38", 7_786)
+                       , ("checkpoint", "de34308f012910930a555f429dcd6e2c14cf1f773017ad4487871410", 10_453)
                        , ("hash proof", "109eb598982c7e64b7cb14773d032ba7b2f8dc11f09f8a9c715d2f81", 9_080)
-                       , ("lifecycle observer", "3190900102b1c8174b785e9bf00b55c3a023a9b3040ceec7bfd80a6b", 12_130)
-                       , ("advance observer", "bb665af349c684d843e6afa90dfe07ae29edf393c19d836d7eec7e30", 19_874)
-                       , ("enforcement observer", "f92a12aeb2b3e94b3cc1ec08feadace2e95aaf61bb8dc944b280ff35", 7_836)
+                       , ("lifecycle observer", "431d682648ed32f4cb8ed23dd340008a74f9e0d9a82bb4df1b207136", 14_049)
+                       , ("advance observer", "0927ad75ee17460a392213ede1a2c3a6b0802005d83a70e65dff7806", 22_026)
+                       , ("enforcement observer", "7194d6a3bc5143f098aadb1f662631f80c6e69386f36b9498aaa2953", 9_472)
                        , ("entitlement observer", "686c4a4c74b0ed4c268fabbdb8c93066e872dd2cd225c942af40f9c8", 4_527)
                        ]
         -- the registry's name follows from the terms and the seed, so it is the same; its state policy follows from the application,
@@ -185,11 +185,11 @@ spec = describe "the registry of the attested generation" $ do
             scripts = attestedScripts new
         -- the two policies depend on the version and on each other only: the identifiers do not move with the registry
         (hashOf (attestationFact policies), hashOf (attestationChange policies))
-            `shouldBe` ("af4e57a8c1e04310655ecb3129aab7e1b4dd099da5a2793bd312f248", "4b9cba807a5fa541c7d1d29ef9dd8bfa3df47208e0cd3bb6d8f81673")
+            `shouldBe` ("af4e57a8c1e04310655ecb3129aab7e1b4dd099da5a2793bd312f248", "cbfd62679358cf6500e82fa2b8694c637d525edeb23338fd226fac55")
         (size (attestationFact policies), size (attestationChange policies), size (scriptsCheckpoint scripts))
-            `shouldBe` (11_461, 11_730, 10_453)
+            `shouldBe` (11_461, 13_869, 10_453)
         size (scriptsCheckpoint old) `shouldBe` 8_957
-        hashOf (scriptsCheckpoint scripts) `shouldBe` "dad56cd8f4aa24bfe06c654229b0a44a603bca8b66eaa581b4cf045c"
-        hashOf (scriptsApplication scripts) `shouldBe` "d8921aa124e208d58945c1189465c47ee0c807e2252a32b70ea3590d"
+        hashOf (scriptsCheckpoint scripts) `shouldBe` "de34308f012910930a555f429dcd6e2c14cf1f773017ad4487871410"
+        hashOf (scriptsApplication scripts) `shouldBe` "ddfecbd05bfc79fb5cab33e3125b1df267468c6d302fdd60c02effa5"
         -- the deployed generation's checkpoint over the same terms and seed, for the record: it is not the attested one
         hashOf (scriptsCheckpoint old) `shouldBe` "738dc75d29890a795d427e08bbedd1e166bd98b5f39e5d01c5fc70fe"

@@ -183,6 +183,8 @@ jobs:
         run: nix shell github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#nodejs --command node scripts/inv-bind-nested-weight-rows.mjs --check
       - name: The nested-weight vectors match their generator
         run: nix shell github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#nodejs --command node scripts/nested-weight-vectors.mjs --check
+      - name: The threshold spelling rows match their generator
+        run: nix shell github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#nodejs --command node scripts/threshold-spelling-rows.mjs --check
       - name: The rotation width cases match their fixture
         run: nix shell github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#nodejs --command node scripts/rotation-width-vectors.mjs --check
       - name: Freeze corpus drift

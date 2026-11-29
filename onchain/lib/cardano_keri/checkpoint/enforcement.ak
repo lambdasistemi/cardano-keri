@@ -14,10 +14,9 @@ use aiken/crypto.{verify_ed25519_signature}
 use aiken/primitive/bytearray
 use cardano_keri/checkpoint/datum.{KeyStateView}
 use cardano_keri/checkpoint/message.{next_key_digest, qb64_aid, qb64_verkey}
-use cardano_keri/checkpoint/registration.{
-  respell_hex, respell_threshold, slice_matches,
-}
-use cardano_keri/checkpoint/threshold.{Threshold, evaluate}
+use cardano_keri/checkpoint/registration.{slice_matches}
+use cardano_keri/checkpoint/threshold.{Threshold, Unweighted, evaluate}
+use cardano_keri/checkpoint/threshold_spelling.{spelled_at_offset}
 
 // ---------------------------------------------------------
 // Signed wire evidence and EE0-EE9 binding
@@ -82,10 +81,10 @@ pub fn bind_enforcement_evidence(
     EnforcementBindingInvalid(EE1EventTypeMismatch)
   } else if !slice_matches(evidence.event_bytes, evidence.off_i, qb64_aid(aid)) {
     EnforcementBindingInvalid(EE2AidMismatch)
-  } else if !slice_matches(
+  } else if !spelled_at_offset(
     evidence.event_bytes,
     evidence.off_s,
-    respell_hex(evidence.native_sn),
+    Unweighted(evidence.native_sn),
   ) {
     EnforcementBindingInvalid(EE3SequenceMismatch)
   } else if bytearray.length(evidence.said) != 32 || !slice_matches(
@@ -100,10 +99,10 @@ pub fn bind_enforcement_evidence(
     list.map(evidence.revealed_keys, qb64_verkey),
   ) {
     EnforcementBindingInvalid(EE5RevealedKeysMismatch)
-  } else if !slice_matches(
+  } else if !spelled_at_offset(
     evidence.event_bytes,
     evidence.off_kt,
-    respell_threshold(evidence.cur_threshold),
+    evidence.cur_threshold,
   ) {
     EnforcementBindingInvalid(EE6CurThresholdMismatch)
   } else if !slices_match(
@@ -112,16 +111,16 @@ pub fn bind_enforcement_evidence(
     list.map(evidence.next_keys, qb64_aid),
   ) {
     EnforcementBindingInvalid(EE7NextKeysMismatch)
-  } else if !slice_matches(
+  } else if !spelled_at_offset(
     evidence.event_bytes,
     evidence.off_nt,
-    respell_threshold(evidence.next_threshold),
+    evidence.next_threshold,
   ) {
     EnforcementBindingInvalid(EE8NextThresholdMismatch)
-  } else if !slice_matches(
+  } else if !spelled_at_offset(
     evidence.event_bytes,
     evidence.off_bt,
-    respell_hex(evidence.toad),
+    Unweighted(evidence.toad),
   ) {
     EnforcementBindingInvalid(EE9ToadMismatch)
   } else {

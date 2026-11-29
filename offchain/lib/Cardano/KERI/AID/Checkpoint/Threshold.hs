@@ -22,7 +22,8 @@ Weight = Weight Integer Integer --   Constr 0, fields [I num, I den]
 tags, 'I', definite lists). Order is positional and security-significant:
 reordering weights within a clause or reordering clauses changes the bytes,
 hence the commitment and the authority. 'fromData' rejects a non-canonical
-(e.g. unreduced) 'Weight' rather than normalizing it (F18 rule 10).
+'Weight' (a negative or over-unity numerator, a non-positive denominator) rather than normalizing it; an unreduced
+weight and a denominator of any size are admitted, as the model admits them.
 -}
 module Cardano.KERI.AID.Checkpoint.Threshold (
     -- * Types
@@ -31,7 +32,6 @@ module Cardano.KERI.AID.Checkpoint.Threshold (
     ThresholdError (..),
 
     -- * Frozen V1 constant
-    maxWeightDenom,
 
     -- * F18 well-formedness and evaluation
     wellFormed,
@@ -84,10 +84,9 @@ data Threshold
       Weighted ![[Weight]]
     deriving stock (Show, Eq)
 
-{- | An exact rational weight @num\/den@ in reduced canonical form
-(@den > 0@, @num >= 0@, @num <= den@, @gcd num den == 1@). Zero weights are
-legal KERI (the reserve\/custodial-rotation pattern); the gcd rule makes
-@0\/1@ the unique canonical zero spelling.
+{- | An exact rational weight @num\/den@ (@den > 0@, @num >= 0@, @num <= den@), as the event declares it: an unreduced
+weight and a denominator of any size are admitted. Zero weights are legal KERI (the reserve\/custodial-rotation
+pattern).
 -}
 data Weight = Weight !Integer !Integer
     deriving stock (Show, Eq)
@@ -112,21 +111,11 @@ data ThresholdError
       NegativeNum
     | -- | Rule 9: a weight has @num > den@ (over unity).
       OverUnityWeight
-    | -- | Rule 10: a weight is unreduced (@gcd num den /= 1@).
-      UnreducedWeight
-    | -- | Rule 11: a weight's denominator exceeds 'maxWeightDenom'.
-      WeightOutOfBound
     | -- | Rule 12: a clause's weights sum to @< 1@ (unsatisfiable).
       UnsatisfiableClause
     | -- | A declaration of next commitments has more weights than commitments.
       DeclarationWidth
     deriving stock (Show, Eq)
-
-{- | Frozen V1 upper bound on a 'Weight' denominator: @2^32 = 4294967296@
-(F18 rule 11). Changing it requires a new version tag.
--}
-maxWeightDenom :: Integer
-maxWeightDenom = 4294967296
 
 -- ---------------------------------------------------------
 -- PlutusData codec
@@ -137,7 +126,7 @@ instance ToData Weight where
     toBuiltinData (Weight num den) =
         BuiltinData (Constr 0 [I num, I den])
 
--- | Rejects a non-canonical (e.g. unreduced) weight (F18 rules 7-10).
+-- | Rejects an ill-formed weight (F18 rules 7-9).
 instance FromData Weight where
     fromBuiltinData (BuiltinData (Constr 0 [I num, I den]))
         | canonicalWeight num den = Just (Weight num den)
@@ -163,10 +152,10 @@ instance FromData Threshold where
             traverse (fromBuiltinData . BuiltinData) ws
         clauseFromData _ = Nothing
 
--- | Is @num\/den@ a reduced weight in @[0, 1]@ (F18 rules 7-10)?
+-- | Is @num\/den@ a weight in @[0, 1]@ (F18 rules 7-9)?
 canonicalWeight :: Integer -> Integer -> Bool
 canonicalWeight num den =
-    den > 0 && num >= 0 && num <= den && gcd num den == 1
+    den > 0 && num >= 0 && num <= den
 
 unBuiltin :: BuiltinData -> Data
 unBuiltin (BuiltinData d) = d
@@ -199,24 +188,20 @@ wellFormed keys th = do
             unless
                 (sum (map length clauses) == length keys)
                 (Left PartitionMismatch)
-            -- Rules 7-11: each weight is canonical and bounded.
-            mapM_ (checkWeight True) (concat clauses)
+            -- Rules 7-9: each weight lies in [0, 1] with a positive denominator.
+            mapM_ checkWeight (concat clauses)
             -- Rule 12: each clause is satisfiable (sum of weights >= 1).
             mapM_ checkClauseSum clauses
   where
     n = fromIntegral (length keys) :: Integer
 
-    checkWeight = checkWeightIn
-
     checkClauseSum = checkClauseSumIn
 
-checkWeightIn :: Bool -> Weight -> Either ThresholdError ()
-checkWeightIn reduced (Weight num den) = do
+checkWeight :: Weight -> Either ThresholdError ()
+checkWeight (Weight num den) = do
     when (den <= 0) (Left NonPositiveDen)
     when (num < 0) (Left NegativeNum)
     when (num > den) (Left OverUnityWeight)
-    when (reduced && gcd num den /= 1) (Left UnreducedWeight)
-    unless (den <= maxWeightDenom) (Left WeightOutOfBound)
 
 checkClauseSumIn :: [Weight] -> Either ThresholdError ()
 checkClauseSumIn c =
@@ -227,7 +212,7 @@ checkClauseSumIn c =
 {- | The declaration of next commitments an inception makes: the commitments are non-empty, 32 bytes each and distinct,
 and the threshold is a numeric one within them or weighted clauses that are each non-empty, whose weights number at
 most the commitments (the clauses need not partition them), whose individual weights have a positive denominator
-within the bound and lie between zero and one, in any spelling, and whose every clause totals at least one. Every
+and lie between zero and one, in any spelling, and whose every clause totals at least one. Every
 other key state is checked by 'wellFormed'.
 -}
 nextDeclarationWellFormed :: [ByteString] -> Threshold -> Either ThresholdError ()
@@ -236,7 +221,7 @@ nextDeclarationWellFormed keys th = case th of
         wellFormed keys (Unweighted 1)
         when (null clauses || any null clauses) (Left EmptyClause)
         when (sum (map length clauses) > length keys) (Left DeclarationWidth)
-        mapM_ (checkWeightIn False) (concat clauses)
+        mapM_ checkWeight (concat clauses)
         mapM_ checkClauseSumIn clauses
     _ -> wellFormed keys th
 

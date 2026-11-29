@@ -92,7 +92,9 @@ def rows (args : List String) : IO UInt32 := do
       IO.println (Json.mkObj [("case", r.getObjValD "case"), ("role", r.getObjValD "role"), ("notComparable", r.getObjValD "reason")]).compress
   return 0
 
-/-- `Admission.lean thresholds <thresholds.json>`: `Threshold.satisfied` on every signer subset of every case. -/
+/-- `Admission.lean thresholds <thresholds.json>`: `Threshold.satisfied` on every signer subset of every case, and whether the model admits the
+threshold at all: every weight at most one (`weightsAtMostOne`) and every denominator positive (`positiveDenominators`), the two admission
+conditions of keripy 1.3.5 that `rotationValid` checks. -/
 def thresholds (path : String) : IO UInt32 := do
   let json ← IO.ofExcept (Json.parse (← IO.FS.readFile path))
   for c in ← IO.ofExcept (← IO.ofExcept (json.getObjVal? "cases")).getArr? do
@@ -109,7 +111,8 @@ def thresholds (path : String) : IO UInt32 := do
         let label := String.join (signers.map toString)
         out := out ++ [(label, toJson (th.satisfied keys signers))]
         mask := mask + 1
-      IO.println (Json.mkObj [("id", id), ("satisfied", Json.mkObj out)]).compress
+      IO.println (Json.mkObj [("id", id), ("satisfied", Json.mkObj out),
+        ("admitted", toJson (th.weightsAtMostOne && th.positiveDenominators))]).compress
   return 0
 
 def main (args : List String) : IO UInt32 :=

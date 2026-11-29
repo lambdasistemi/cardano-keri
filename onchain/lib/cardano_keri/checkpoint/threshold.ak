@@ -12,17 +12,15 @@
 //// using exact rational (cross-multiplied) arithmetic — no floats, no rounding.
 
 use aiken/collection/list
-use aiken/math
 use aiken/primitive/bytearray
 
 // ---------------------------------------------------------
 // Types (constructor order frozen — confirmed against vectors.ak)
 // ---------------------------------------------------------
 
-/// An exact rational weight `num/den` in reduced canonical form
-/// (`den > 0`, `num >= 0`, `num <= den`, `gcd(num, den) == 1`). Zero weights
-/// are legal KERI (the reserve/custodial-rotation pattern); the gcd rule
-/// makes `0/1` the unique canonical zero spelling.
+/// An exact rational weight `num/den` (`den > 0`, `num >= 0`, `num <= den`), as the event declares it: an unreduced
+/// weight and a denominator of any size are admitted, as the model admits them. Zero weights are legal KERI (the
+/// reserve/custodial-rotation pattern).
 /// Encodes as `Constr 0 [I num, I den]`.
 ///
 /// A weight is a single key's (constructor 0, as it has always been encoded) or a group's (constructor 1): a group
@@ -70,10 +68,6 @@ pub type ThresholdError {
   NegativeNum
   /// Rule 9: a weight has `num > den` (over unity).
   OverUnityWeight
-  /// Rule 10: a weight is unreduced (`gcd(num, den) != 1`).
-  UnreducedWeight
-  /// Rule 11: a weight's denominator exceeds `max_weight_denom`.
-  WeightOutOfBound
   /// Rule 12: a clause's weights sum to `< 1` (unsatisfiable).
   UnsatisfiableClause
   /// A declaration of next commitments has more weights than commitments.
@@ -87,10 +81,6 @@ pub type Verdict {
   Valid
   Invalid(ThresholdError)
 }
-
-/// Frozen V1 upper bound on a `Weight` denominator: `2^32 = 4294967296`
-/// (F18 rule 11). Changing it requires a new version tag.
-pub const max_weight_denom: Int = 4294967296
 
 // ---------------------------------------------------------
 // F18 well-formedness (rules 1-13)
@@ -128,7 +118,7 @@ pub fn well_formed(keys: List<ByteArray>, threshold: Threshold) -> Verdict {
 /// The declaration of next commitments an inception makes: the commitments are non-empty, 32 bytes each and distinct,
 /// and the threshold is a numeric one within them or weighted clauses that are each non-empty, whose weights number at
 /// most the commitments (the clauses need not partition them), whose individual weights have a positive denominator
-/// within the bound and lie between zero and one, in any spelling (an unreduced weight is admitted), and whose every
+/// and lie between zero and one, in any spelling (an unreduced weight is admitted), and whose every
 /// clause totals at least one. Nothing here says which later rotation satisfies it. The declaration of an inception and the one of a rotation (the
 /// model's `rotationValid`) are judged alike; the current rule of a key state is checked by `well_formed`.
 pub fn next_declaration_well_formed(
@@ -146,7 +136,7 @@ pub fn next_declaration_well_formed(
           } else if sum_lengths(clauses) > list.length(keys) {
             Invalid(DeclarationWidth)
           } else {
-            when check_weights(list.flat_map(clauses, fn(c) { c }), False) is {
+            when check_weights(list.flat_map(clauses, fn(c) { c })) is {
               Invalid(e) -> Invalid(e)
               Valid -> check_clause_sums(clauses)
             }
@@ -168,7 +158,7 @@ fn well_formed_weighted(
     Invalid(PartitionMismatch)
   } else {
     // Rules 7-11 (each weight), then rule 12 (each clause sum).
-    when check_weights(list.flat_map(clauses, fn(c) { c }), True) is {
+    when check_weights(list.flat_map(clauses, fn(c) { c })) is {
       Invalid(e) -> Invalid(e)
       Valid -> check_clause_sums(clauses)
     }
@@ -206,38 +196,38 @@ fn weight_outer(w: Weight) -> Fraction {
   }
 }
 
-/// Each weight; `reduced` also requires lowest terms.
-fn check_weights(ws: List<Weight>, reduced: Bool) -> Verdict {
+/// Each weight, in any representation: an unreduced weight, and a denominator of any size, are admitted.
+fn check_weights(ws: List<Weight>) -> Verdict {
   when ws is {
     [] -> Valid
     [w, ..rest] ->
-      when check_weight(w, reduced) is {
+      when check_weight(w) is {
         Invalid(e) -> Invalid(e)
-        Valid -> check_weights(rest, reduced)
+        Valid -> check_weights(rest)
       }
   }
 }
 
 // A group has members; each fraction of the weight is checked.
-fn check_weight(w: Weight, reduced: Bool) -> Verdict {
+fn check_weight(w: Weight) -> Verdict {
   when w is {
     Group { members: [], .. } -> Invalid(EmptyClause)
-    _ -> check_fractions(weight_fractions(w), reduced)
+    _ -> check_fractions(weight_fractions(w))
   }
 }
 
-fn check_fractions(fs: List<Fraction>, reduced: Bool) -> Verdict {
+fn check_fractions(fs: List<Fraction>) -> Verdict {
   when fs is {
     [] -> Valid
     [f, ..rest] ->
-      when check_fraction(f, reduced) is {
+      when check_fraction(f) is {
         Invalid(e) -> Invalid(e)
-        Valid -> check_fractions(rest, reduced)
+        Valid -> check_fractions(rest)
       }
   }
 }
 
-fn check_fraction(f: Fraction, reduced: Bool) -> Verdict {
+fn check_fraction(f: Fraction) -> Verdict {
   let Fraction { num, den } = f
   if den <= 0 {
     Invalid(NonPositiveDen)
@@ -245,10 +235,6 @@ fn check_fraction(f: Fraction, reduced: Bool) -> Verdict {
     Invalid(NegativeNum)
   } else if num > den {
     Invalid(OverUnityWeight)
-  } else if reduced && math.gcd(num, den) != 1 {
-    Invalid(UnreducedWeight)
-  } else if den > max_weight_denom {
-    Invalid(WeightOutOfBound)
   } else {
     Valid
   }

@@ -69,9 +69,10 @@ import Cardano.KERI.Deployment.LedgerContext (
     value,
  )
 import Cardano.KERI.Deployment.Registry (
+    AttestedRegistry (..),
     RegistryScripts (..),
     RegistryTerms (..),
-    deriveRegistryScripts,
+    deriveAttestedRegistryScripts,
  )
 import Cardano.KERI.Deployment.Script (
     CheckpointTerms (..),
@@ -227,14 +228,17 @@ terms =
         , registryTerminationCarrier = 1_000_000
         }
 
+{- | The scripts of the registry of the attested generation: the booking scripts hold the reader, and the booking of an
+inception is built with the library's present encoders.
+-}
 derived :: IO RegistryScripts
 derived = do
-    path <- getEnv "KERI_CHECKPOINT_BLUEPRINT"
+    path <- getEnv "KERI_ATTESTED_BLUEPRINT"
     blueprint <- loadBlueprint path >>= either fail pure
     either
         fail
-        pure
-        ( deriveRegistryScripts
+        (pure . attestedScripts)
+        ( deriveAttestedRegistryScripts
             stateTemplate
             terms
             (OutputReference (BS.replicate 32 0x77) 0)

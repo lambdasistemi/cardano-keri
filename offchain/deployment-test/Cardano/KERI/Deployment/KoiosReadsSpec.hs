@@ -35,7 +35,7 @@ import Cardano.KERI.Deployment.KoiosSettlementSpec (jsonBytes, okJson)
 import Cardano.KERI.Deployment.RegistryBookingChain (
     World (..),
     loadExport,
-    newWorld,
+    newAttestedWorld,
     registerRequestOf,
     runtimeOf,
  )
@@ -549,7 +549,7 @@ so the evaluation converts slots to times with the network's era history.
 -}
 bookingTransaction :: IO (ConwayTx, Map TxIn (TxOut ConwayEra), EvaluateTxResult ConwayEra)
 bookingTransaction = do
-    world <- newWorld 1_000
+    world <- newAttestedWorld 1_000
     export <- loadExport "kli-export-single.cesr"
     let observed =
             Observation

@@ -1353,6 +1353,7 @@
                 export E2E_GENESIS_DIR="${timingGenesis}"
                 export KERI_CAGE_BLUEPRINT="${blueprint}"
                 export KERI_CHECKPOINT_BLUEPRINT="${keriDeployedBlueprintPath}"
+                export KERI_ATTESTED_BLUEPRINT="${blueprint}"
                 cd "${inputs.cardano-node-clients}"
                 exec e2e-tests --match "#351 measurement" "$@"
               '';
@@ -1380,6 +1381,7 @@
               text = ''
                 export E2E_GENESIS_DIR="${inputs.cardano-node-clients}/e2e-test/genesis"
                 export KERI_CHECKPOINT_BLUEPRINT="${keriDeployedBlueprintPath}"
+                export KERI_ATTESTED_BLUEPRINT="${blueprint}"
                 cd "${inputs.cardano-node-clients}"
                 exec e2e-tests --match "#175 follower live leg" "$@"
               '';

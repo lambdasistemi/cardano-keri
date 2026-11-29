@@ -51,7 +51,7 @@ module CheckpointTxBuilder (
     consumerParty,
     registrySeed,
     awaitChainTime,
-    resolveBlueprintPath,
+    resolveAttestedBlueprintPath,
     buildAdvanceTx,
 ) where
 
@@ -502,7 +502,7 @@ stagedCheckpointDevnet :: (CheckpointEnv -> IO ()) -> IO ()
 stagedCheckpointDevnet action = do
     hSetBuffering stdout LineBuffering
     hSetBuffering stderr LineBuffering
-    blueprintPath <- resolveBlueprintPath
+    blueprintPath <- resolveAttestedBlueprintPath
     assertPinnedPv11Fixture
     withinSecs 300 "checkpoint withDevnet"
         $ withDevnetConfig
@@ -523,7 +523,7 @@ stagedCheckpointDevnetSocket ::
 stagedCheckpointDevnetSocket action = do
     hSetBuffering stdout LineBuffering
     hSetBuffering stderr LineBuffering
-    blueprintPath <- resolveBlueprintPath
+    blueprintPath <- resolveAttestedBlueprintPath
     assertPinnedPv11Fixture
     gDir <- genesisDir
     withinSecs 300 "follower withDevnet+socket" $
@@ -538,16 +538,13 @@ stagedCheckpointDevnetSocket action = do
                     )
                     `finally` cancel client
 
-resolveBlueprintPath :: IO FilePath
-resolveBlueprintPath =
-    lookupEnv "KERI_CHECKPOINT_BLUEPRINT"
-        >>= maybe
-            ( lookupEnv "KERI_CAGE_BLUEPRINT"
-                >>= maybe
-                    (fail "KERI_CHECKPOINT_BLUEPRINT not set")
-                    pure
-            )
-            pure
+{- | The blueprint of the attested generation, the registry the journeys run on: the policies carry the reader the
+builders write for, and the earlier generation's scripts reject what the builders write (NOTE-136: that registry is
+abandoned).
+-}
+resolveAttestedBlueprintPath :: IO FilePath
+resolveAttestedBlueprintPath =
+    lookupEnv "KERI_ATTESTED_BLUEPRINT" >>= maybe (fail "KERI_ATTESTED_BLUEPRINT not set") pure
 
 setupCheckpointEnv ::
     FilePath -> LSQChannel -> LTxSChannel -> (CheckpointEnv -> IO a) -> IO a
@@ -560,7 +557,7 @@ setupCheckpointEnv blueprintPath lsq ltxs action = do
         withinSecs 30 "query the registry seed" $
             queryUTxOs provider (seedAddress genesisAddr)
     seed <- requireJust "the registry seed output is absent" (listToMaybe seedUtxos)
-    env <- mkCheckpointEnv blueprintPath lsq ltxs (fst seed)
+    env <- mkCheckpointEnvAttested devnetTerms blueprintPath lsq ltxs (fst seed)
     advanceRefusal <- verifyRegisterScriptSizes env
     _ <- registerLifecycleStakeCredential env
     -- #601: the advance and freeze observer is above the reference script budget and is published only when it fits;
@@ -600,13 +597,6 @@ setupCheckpointEnv blueprintPath lsq ltxs action = do
             , envCommitmentReference = Just commitmentRef
             }
         >>= action
-
-mkCheckpointEnv :: FilePath -> LSQChannel -> LTxSChannel -> TxIn -> IO CheckpointEnv
-mkCheckpointEnv = mkCheckpointEnvWith devnetTerms
-
--- | The environment of a registry with the given terms, derived from the seed.
-mkCheckpointEnvWith :: RegistryTerms -> FilePath -> LSQChannel -> LTxSChannel -> TxIn -> IO CheckpointEnv
-mkCheckpointEnvWith = mkCheckpointEnvVia False
 
 -- | The environment of a registry of the attested generation: the scripts its derivation gives, the checkpoint among them.
 mkCheckpointEnvAttested :: RegistryTerms -> FilePath -> LSQChannel -> LTxSChannel -> TxIn -> IO CheckpointEnv
@@ -871,9 +861,9 @@ verifyRegisterScriptSizes env = do
                     )
                 )
 
--- | #601: the applied advance and freeze observer, in bytes, with the structural reader.
+-- | #601: the applied advance and freeze observer of the attested generation, in bytes, with the reconstruction reader.
 advanceObserverKnownBytes :: Int
-advanceObserverKnownBytes = 18_181
+advanceObserverKnownBytes = 19_874
 
 -- | The published reference of the advance and freeze observer, or the refusal #601 records.
 requireAdvanceReference :: CheckpointEnv -> IO (TxIn, TxOut ConwayEra)
@@ -6729,7 +6719,7 @@ library's builders with one wallet and folded by another, and the checkpoint is 
 -}
 registryDeployJourney :: DeployTiming -> Maybe Integer -> FilePath -> LSQChannel -> LTxSChannel -> IO ()
 registryDeployJourney timing startedAt socket lsq ltxs = do
-    blueprintPath <- resolveBlueprintPath
+    blueprintPath <- resolveAttestedBlueprintPath
     let provider = mkN2CProvider lsq
         terms = deployJourneyTerms timing
         params' = registryParameters terms
@@ -6796,8 +6786,8 @@ registryDeployJourney timing startedAt socket lsq ltxs = do
     -- every transaction the command made carries a finite end, as the command reports it from the signed bodies
     forM_ timeDirectory $ \_ -> do
         let ends = [takeWhile (/= ' ') rest | line <- lines out, Just rest <- [afterMarker " valid-until-slot=" line]]
-        unless (length ends == 7 && all (\e -> not (null e) && all isDigit e) ends) $
-            fail ("the first deployment's report names no finite end for each of its seven transactions: " <> show ends)
+        unless (length ends == 9 && all (\e -> not (null e) && all isDigit e) ends) $
+            fail ("the first deployment's report names no finite end for each of its nine transactions: " <> show ends)
     listing <- sort <$> Dir.listDirectory workDir
     decoysAfter <- directoryTree (workDir </> "deploy")
     unless (decoysAfter == decoysBefore) $
@@ -6824,7 +6814,7 @@ registryDeployJourney timing startedAt socket lsq ltxs = do
     unless (identityTerms == terms) $
         fail ("the identity's terms are not the terms given: " <> show identityTerms)
     -- the library derives the registry again from the seed the identity names
-    env0 <- mkCheckpointEnvWith terms blueprintPath lsq ltxs (txInOfReference (Rel.riSeed identity))
+    env0 <- mkCheckpointEnvAttested terms blueprintPath lsq ltxs (txInOfReference (Rel.riSeed identity))
     let scripts = envRegistry env0
         release = Rel.riRelease identity
     unless
@@ -7048,7 +7038,7 @@ data FoldKey = FoldWithKeyFile | FoldWithVault
 
 registryBookingJourney :: FoldKey -> Integer -> FilePath -> LSQChannel -> LTxSChannel -> IO ()
 registryBookingJourney foldKey startMs socket lsq ltxs = do
-    blueprintPath <- resolveBlueprintPath
+    blueprintPath <- resolveAttestedBlueprintPath
     exportPath <- getDataFileName "deployment-test/fixtures/kli-export-single.cesr"
     exportBytes <- BS.readFile exportPath
     export <- either fail pure (parseInceptionExport exportBytes)
@@ -7163,7 +7153,7 @@ registryBookingJourney foldKey startMs socket lsq ltxs = do
     _ <- succeeds "ckeri registry deploy" deployArgs
     (identity, _) <-
         Files.readDeploymentFiles identityFile recordFile >>= either (fail . show) pure
-    env0 <- mkCheckpointEnvWith terms blueprintPath lsq ltxs (txInOfReference (Rel.riSeed identity))
+    env0 <- mkCheckpointEnvAttested terms blueprintPath lsq ltxs (txInOfReference (Rel.riSeed identity))
     -- the registry the installed commands deployed is the one the library derives: the application the bookings run
     -- is the application of these deployed terms
     unless (Consumer.rlApplicationPolicy (Rel.riRelease identity) == scriptHashBytes (envApplicationHash env0)) $

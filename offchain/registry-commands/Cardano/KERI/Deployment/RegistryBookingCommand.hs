@@ -137,8 +137,8 @@ import Data.Maybe (fromMaybe, isJust)
 import Data.Text (Text)
 import Data.Text qualified as T
 import OptEnvConf qualified as Opt
-import System.Environment (lookupEnv)
 import System.Directory (doesPathExist)
+import System.Environment (lookupEnv)
 import System.Exit (exitFailure)
 import System.IO (Handle, hFlush, hPutStrLn, stderr, stdout)
 import System.IO.Error (isDoesNotExistError)

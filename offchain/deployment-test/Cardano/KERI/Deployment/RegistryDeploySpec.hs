@@ -915,7 +915,7 @@ spec = describe "#351 deploying a registry" $ do
                     tx <- either (fail . show) pure (publishReferenceScript Nothing pricedParameters payer (Coin 40_000_000) (mkCageScript program))
                     signed <- either (fail . show) pure (signWithPaymentKey paymentKeyEnvelope tx)
                     pure (signed ^. sizeTxF)
-                measured scripts = traverse (\(name, program) -> (,) name <$> publicationOf program) scripts
+                measured = traverse (\(name, program) -> (,) name <$> publicationOf program)
                 common :: RegistryScripts -> [(String, SBS.ShortByteString)]
                 common scripts =
                     [ ("booking attestation", artifactProgram (scriptsAttestation scripts))
@@ -950,29 +950,29 @@ spec = describe "#351 deploying a registry" $ do
             deployedSizes <- measured deployedReach
             attestedSizes <- measured attestedReach
             forM_ (deployedSizes <> attestedSizes) $ \(name, size) -> (name, toInteger size <= limit) `shouldBe` (name, True)
-            deployedSizes `shouldBe` 
-                [ ("booking attestation", 9_511)
-                , ("application", 11_106)
-                , ("state", 8_036)
-                , ("checkpoint", 9_207)
-                , ("hash proof", 8_982)
-                , ("lifecycle observer", 7_939)
-                , ("advance observer", 15_960)
-                , ("enforcement observer", 6_821)
-                , ("entitlement observer", 4_651)
-                ]
-            attestedSizes `shouldBe` 
-                [ ("booking attestation", 14_298)
-                , ("application", 11_349)
-                , ("state", 8_036)
-                , ("checkpoint", 10_703)
-                , ("hash proof", 9_330)
-                , ("lifecycle observer", 12_380)
-                , ("enforcement observer", 8_086)
-                , ("entitlement observer", 4_777)
-                , ("fact policy", 11_711)
-                , ("change policy", 11_980)
-                ]
+            deployedSizes
+                `shouldBe` [ ("booking attestation", 9_511)
+                           , ("application", 11_106)
+                           , ("state", 8_036)
+                           , ("checkpoint", 9_207)
+                           , ("hash proof", 8_982)
+                           , ("lifecycle observer", 7_939)
+                           , ("advance observer", 15_960)
+                           , ("enforcement observer", 6_821)
+                           , ("entitlement observer", 4_651)
+                           ]
+            attestedSizes
+                `shouldBe` [ ("booking attestation", 14_298)
+                           , ("application", 11_349)
+                           , ("state", 8_036)
+                           , ("checkpoint", 10_703)
+                           , ("hash proof", 9_330)
+                           , ("lifecycle observer", 12_380)
+                           , ("enforcement observer", 8_086)
+                           , ("entitlement observer", 4_777)
+                           , ("fact policy", 11_711)
+                           , ("change policy", 11_980)
+                           ]
             -- the advance observer of the attested derivation is unreachable: no script of the generation carries its hash, as
             -- the deployed checkpoint carries the one of its own (the control that the search can find a hash)
             let carries hash program = hash `BS.isInfixOf` SBS.fromShort program

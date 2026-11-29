@@ -122,28 +122,28 @@ spec :: Spec
 spec = describe "the registry of the attested generation" $ do
     it "derives, for each generation, the identities recorded for it: nothing is asked to equal the other generation's" $ do
         (old, new) <- derive 0
-        identities old `shouldBe` 
-            [ ("booking attestation", "58854d37463e29fedf5990994f5e5e988770948d9cd1ca0e53e971ea", 9_261)
-            , ("application", "ef613f113b7d89aaa0fc62b172f1c5569d7bd3d38bf735a36403a941", 10_856)
-            , ("state", "8a3f009a2f710f3a8335f46038f4f7ded286c7ea4ec1a8582eed500f", 7_786)
-            , ("checkpoint", "738dc75d29890a795d427e08bbedd1e166bd98b5f39e5d01c5fc70fe", 8_957)
-            , ("hash proof", "2f4f20ad4e4362ce8e18848c7a69515a0de5a5efe561cc4ebcdd5221", 8_732)
-            , ("lifecycle observer", "ae83b475c9644bac95cb41445635a3e9350ac6e25cf42d7127a01369", 7_689)
-            , ("advance observer", "dfc594bd657b02450e5be5fb35216fffaa93d187fed89d5fed9ca68e", 15_710)
-            , ("enforcement observer", "6e1bc4ed70db78bc93104c3f59b019d9da0d251c73c70cce38f80388", 6_571)
-            , ("entitlement observer", "96c6390c733790db2c45e58ce318c4bb310efbc957703feca58057bd", 4_401)
-            ]
-        identities (attestedScripts new) `shouldBe` 
-            [ ("booking attestation", "7ee5318a6332ffcc9a9a0588a0eb0ad4c0303e1a47ba596227629814", 14_048)
-            , ("application", "d8921aa124e208d58945c1189465c47ee0c807e2252a32b70ea3590d", 11_099)
-            , ("state", "412854cb166d56c9f18493c6e17f5b9fb0839a38a6d141985cb67d8e", 7_786)
-            , ("checkpoint", "dad56cd8f4aa24bfe06c654229b0a44a603bca8b66eaa581b4cf045c", 10_453)
-            , ("hash proof", "109eb598982c7e64b7cb14773d032ba7b2f8dc11f09f8a9c715d2f81", 9_080)
-            , ("lifecycle observer", "3190900102b1c8174b785e9bf00b55c3a023a9b3040ceec7bfd80a6b", 12_130)
-            , ("advance observer", "bb665af349c684d843e6afa90dfe07ae29edf393c19d836d7eec7e30", 19_874)
-            , ("enforcement observer", "f92a12aeb2b3e94b3cc1ec08feadace2e95aaf61bb8dc944b280ff35", 7_836)
-            , ("entitlement observer", "686c4a4c74b0ed4c268fabbdb8c93066e872dd2cd225c942af40f9c8", 4_527)
-            ]
+        identities old
+            `shouldBe` [ ("booking attestation", "58854d37463e29fedf5990994f5e5e988770948d9cd1ca0e53e971ea", 9_261)
+                       , ("application", "ef613f113b7d89aaa0fc62b172f1c5569d7bd3d38bf735a36403a941", 10_856)
+                       , ("state", "8a3f009a2f710f3a8335f46038f4f7ded286c7ea4ec1a8582eed500f", 7_786)
+                       , ("checkpoint", "738dc75d29890a795d427e08bbedd1e166bd98b5f39e5d01c5fc70fe", 8_957)
+                       , ("hash proof", "2f4f20ad4e4362ce8e18848c7a69515a0de5a5efe561cc4ebcdd5221", 8_732)
+                       , ("lifecycle observer", "ae83b475c9644bac95cb41445635a3e9350ac6e25cf42d7127a01369", 7_689)
+                       , ("advance observer", "dfc594bd657b02450e5be5fb35216fffaa93d187fed89d5fed9ca68e", 15_710)
+                       , ("enforcement observer", "6e1bc4ed70db78bc93104c3f59b019d9da0d251c73c70cce38f80388", 6_571)
+                       , ("entitlement observer", "96c6390c733790db2c45e58ce318c4bb310efbc957703feca58057bd", 4_401)
+                       ]
+        identities (attestedScripts new)
+            `shouldBe` [ ("booking attestation", "7ee5318a6332ffcc9a9a0588a0eb0ad4c0303e1a47ba596227629814", 14_048)
+                       , ("application", "d8921aa124e208d58945c1189465c47ee0c807e2252a32b70ea3590d", 11_099)
+                       , ("state", "412854cb166d56c9f18493c6e17f5b9fb0839a38a6d141985cb67d8e", 7_786)
+                       , ("checkpoint", "dad56cd8f4aa24bfe06c654229b0a44a603bca8b66eaa581b4cf045c", 10_453)
+                       , ("hash proof", "109eb598982c7e64b7cb14773d032ba7b2f8dc11f09f8a9c715d2f81", 9_080)
+                       , ("lifecycle observer", "3190900102b1c8174b785e9bf00b55c3a023a9b3040ceec7bfd80a6b", 12_130)
+                       , ("advance observer", "bb665af349c684d843e6afa90dfe07ae29edf393c19d836d7eec7e30", 19_874)
+                       , ("enforcement observer", "f92a12aeb2b3e94b3cc1ec08feadace2e95aaf61bb8dc944b280ff35", 7_836)
+                       , ("entitlement observer", "686c4a4c74b0ed4c268fabbdb8c93066e872dd2cd225c942af40f9c8", 4_527)
+                       ]
         -- the registry's name follows from the terms and the seed, so it is the same; its state policy follows from the application,
         -- so it is each generation's own
         (hexOf (registryName (scriptsRegistry old)), hexOf (registryName (scriptsRegistry (attestedScripts new)))) `shouldBe` ("0fdc979b0ee8d588a1f66290f9fa8a75fb783b35f176f061f2c6fea5a79f1753", "0fdc979b0ee8d588a1f66290f9fa8a75fb783b35f176f061f2c6fea5a79f1753")

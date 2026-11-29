@@ -140,8 +140,8 @@ const mutants = [
     name: 'signers-are-the-new-keys',
     premise: 'the signers are the current keys of the rotation, not those of the spent state',
     edits: [
-      { file: REGISTER, from: 'expect Live { aid, frozen, born_at, refund_to, .. } = old', to: 'expect Live { aid, frozen, born_at, refund_to, keys: old_keys, .. } = old' },
-      { file: REGISTER, from: '          new_keys.cur_keys,\n', to: '          old_keys.cur_keys,\n' },
+      { file: REGISTER, from: 'expect Live { aid, frozen, born_at, refund_to, .. } = old', to: 'expect Live { aid, frozen, born_at, refund_to, keys: old_keys, .. } = old\n  expect Some(old_cur_raw) = qualified.key_payloads(old_keys.cur_keys)' },
+      { file: REGISTER, from: '        !new_frozen && deposit_authorized(\n          new_cur_raw,\n', to: '        !new_frozen && deposit_authorized(\n          old_cur_raw,\n' },
     ],
     killers: [...accepts, ...t(CONNECTED, 'deposit_signed_by_the_keys_of_the_spent_state_is_refused')],
   },

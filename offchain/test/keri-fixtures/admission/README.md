@@ -48,8 +48,7 @@ the run: the repair landed, delete the entry.
 
 | row | engine | keripy | engine verdict | issue |
 |---|---|---|---|---|
-| I01, basic-prefix inception | `registration_predicate` | persisted | `E2AidMismatch` | #590 |
-| R17, rotation to an empty next commitment | `advance_predicate` | persisted | `Eq8CreatedIllFormed` | #591 |
+| I20, a threshold written as a JSON number | `registration_predicate` | persisted | `R6EventNotCanonical` | #607 |
 | T15, a weight of 3/2 | model `Threshold.satisfied` | refused | satisfied by 2 of 4 subsets | #573 |
 | T11, unreduced weights | codec `well_formed` | constructs, satisfiable | refuses (rule 10) | #597 |
 | T27, denominator above 2^32 | codec `well_formed` | constructs, satisfiable | refuses (rule 11) | #597 |
@@ -59,8 +58,8 @@ the run: the repair landed, delete the entry.
 `controls.sh` runs on the receipts of the same run, after the matrix: the unmodified receipts pass every reporting path,
 and each mutation of a copy is rejected by the script that reads that receipt, with the stated reason. Among them, an
 ordinary case whose verdict is flipped (I02 on the chain, R01 in the model) fails acceptance as a disagreement that is not
-a named exception, and a named exception whose verdict is flipped (I01) fails it as stale. A second difference under a named ticket (T11 evaluated differently by the model) and another typed
-refusal for I01 fail acceptance as well. A case whose predecessor receipt is absent fails both the model reader and the
+a named exception, and a named exception whose verdict is flipped (I20) fails it as stale. A second difference under a named ticket (T11 evaluated differently by the model) and another typed
+refusal for I20 fail acceptance as well. A case whose predecessor receipt is absent fails both the model reader and the
 acceptance: the steps each case must have run come from the corpus definitions, not from the receipts. The others are a missing
 or extra row, a missing model output, an unknown verdict, a second verdict, a missing evaluation receipt or completion
 summary, a missing signer subset, and a context readback that contradicts its status. A coverage exclusion is declared by

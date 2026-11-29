@@ -1220,7 +1220,11 @@
                 # current source build is of the attested generation, which the
                 # observer-era derivations refuse until a deployment path
                 # publishes it. `--blueprint` and CKERI_BLUEPRINT override.
+                # The generation of a registry is the reference record's: a record that names attestation policies is of
+                # the attested generation, and its blueprint is the current source build (
+                # CKERI_ATTESTED_BLUEPRINT override).
                 export CKERI_BLUEPRINT="''${CKERI_BLUEPRINT:-${keriDeployedBlueprintPath}}"
+                export CKERI_ATTESTED_BLUEPRINT="''${CKERI_ATTESTED_BLUEPRINT:-${blueprint}}"
                 export SSL_CERT_FILE="''${SSL_CERT_FILE:-${pkgs.cacert}/etc/ssl/certs/ca-bundle.crt}"
                 exec ${ckeriExe}/bin/ckeri "$@"
               '';
@@ -1349,6 +1353,7 @@
                 export E2E_GENESIS_DIR="${timingGenesis}"
                 export KERI_CAGE_BLUEPRINT="${blueprint}"
                 export KERI_CHECKPOINT_BLUEPRINT="${keriDeployedBlueprintPath}"
+                export KERI_ATTESTED_BLUEPRINT="${blueprint}"
                 cd "${inputs.cardano-node-clients}"
                 exec e2e-tests --match "#351 measurement" "$@"
               '';
@@ -1376,6 +1381,7 @@
               text = ''
                 export E2E_GENESIS_DIR="${inputs.cardano-node-clients}/e2e-test/genesis"
                 export KERI_CHECKPOINT_BLUEPRINT="${keriDeployedBlueprintPath}"
+                export KERI_ATTESTED_BLUEPRINT="${blueprint}"
                 cd "${inputs.cardano-node-clients}"
                 exec e2e-tests --match "#175 follower live leg" "$@"
               '';

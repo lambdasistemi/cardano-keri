@@ -19,6 +19,8 @@ the previous one.
 module Cardano.KERI.Deployment.RegistryBookingChain (
     World (..),
     newWorld,
+    newWorldOver,
+    newAttestedWorld,
     runtimeOf,
     runtimeOfUnder,
     folderAddress,
@@ -111,7 +113,7 @@ import Cardano.KERI.Deployment.RegistryFiles (ReferenceRecord (..), ScriptRefere
 import Cardano.KERI.Deployment.RegistryRegister (RegisterRequest (..))
 import Cardano.KERI.Deployment.RegistryTransactions (registryRootOf)
 import Cardano.KERI.Deployment.RegistryTransactions qualified as Tx
-import Cardano.KERI.Deployment.Script (Blueprint)
+import Cardano.KERI.Deployment.Script (Blueprint, loadBlueprint)
 import Cardano.KERI.Deployment.SingularFunding (singularFundingRules)
 import Cardano.KERI.Deployment.TransactionRuntime (TransactionRuntime (..), renderTransactionId, transactionId)
 import Cardano.Ledger.Address (Addr (..))
@@ -156,6 +158,7 @@ import Ouroboros.Network.Protocol.LocalStateQuery.Client (
     LocalStateQueryClient (..),
  )
 import Paths_cardano_keri (getDataFileName)
+import System.Environment (getEnv)
 import System.Timeout (timeout)
 import Test.Hspec (expectationFailure)
 
@@ -205,8 +208,15 @@ slotStart slotMs slot = originMs + slot * slotMs
 
 -- | A registry deployed on a fresh chain whose slots last the given span.
 newWorld :: Integer -> IO World
-newWorld slotMs = do
-    blueprint <- loadTestBlueprint
+newWorld slotMs = loadTestBlueprint >>= \blueprint -> newWorldOver blueprint slotMs
+
+-- | A world over the registry of the attested generation (the current source build), whose booking scripts hold the reader.
+newAttestedWorld :: Integer -> IO World
+newAttestedWorld slotMs = getEnv "KERI_ATTESTED_BLUEPRINT" >>= loadBlueprint >>= either fail pure >>= \blueprint -> newWorldOver blueprint slotMs
+
+-- | A world over the registry the blueprint's generation deploys.
+newWorldOver :: Blueprint -> Integer -> IO World
+newWorldOver blueprint slotMs = do
     chainRef <- newIORef (newChain (walletOutputs <> folderOutputs))
     outcome <-
         deployOn

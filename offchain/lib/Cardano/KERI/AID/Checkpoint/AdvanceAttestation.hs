@@ -29,6 +29,7 @@ module Cardano.KERI.AID.Checkpoint.AdvanceAttestation (
 ) where
 
 import Cardano.KERI.AID.Checkpoint.Datum (blake2b_256, canonicalCbor)
+import Cardano.KERI.AID.Checkpoint.Qualified (keyPayload)
 import Data.ByteString (ByteString)
 import PlutusCore.Data (Data (..))
 import PlutusTx.Builtins.Internal (BuiltinData (..))
@@ -181,7 +182,8 @@ policy attests.
 signedFactForAdvance :: Data -> Data -> Data -> Maybe Data
 signedFactForAdvance spent successor evidence = do
     (_, _, spentNextKeys, spentNextThreshold, _, _) <- keyMaterial spent
-    (curKeys, curThreshold, _, _, witnesses, toad) <- keyMaterial successor
+    (curKeys', curThreshold, _, _, witnesses, toad) <- keyMaterial successor
+    curKeys <- rawKeys curKeys'
     (eventBytes, signatures, receipts) <- evidenceParts evidence
     shapely (Constr 0 [eventBytes, curKeys, curThreshold, witnesses, toad, spentNextKeys, spentNextThreshold, signatures, receipts])
 
@@ -192,7 +194,8 @@ signedFactForFreeze :: Data -> Data -> Maybe Data
 signedFactForFreeze spent payload = do
     (_, _, spentNextKeys, spentNextThreshold, _, _) <- keyMaterial spent
     case payload of
-        Constr 0 [Constr 0 [curKeys, curThreshold, _, _, witnesses, toad], _, rotation] -> do
+        Constr 0 [Constr 0 [curKeys', curThreshold, _, _, witnesses, toad], _, rotation] -> do
+            curKeys <- rawKeys curKeys'
             (eventBytes, signatures, receipts) <- evidenceParts rotation
             shapely (Constr 0 [eventBytes, curKeys, curThreshold, witnesses, toad, spentNextKeys, spentNextThreshold, signatures, receipts])
         _ -> Nothing
@@ -204,12 +207,19 @@ the policy's.
 shapely :: Data -> Maybe Data
 shapely fact = fact <$ signedFactName fact
 
--- | The event bytes, signatures and receipts of an @AdvanceEvidence@ (fifteen fields).
+{- | The current keys of a datum, which keeps each as the qualified text it was signed in, as the raw payloads the signed
+fact names; nothing when one is not a qualified key.
+-}
+rawKeys :: Data -> Maybe Data
+rawKeys = \case
+    List keys -> List <$> traverse (\case B text -> B <$> keyPayload text; _ -> Nothing) keys
+    _ -> Nothing
+
+{- | The event bytes, signatures and receipts of an @AdvanceEvidence@ (five fields: the event bytes, the witness cuts and
+additions, the controller signatures and the witness receipts). The evidence of another field count is no evidence of
+this wire.
+-}
 evidenceParts :: Data -> Maybe (Data, Data, Data)
 evidenceParts evidence = case evidence of
-    Constr 0 fields
-        | length fields == 15
-        , eventBytes : _ <- fields
-        , [signatures, receipts] <- drop 13 fields ->
-            Just (eventBytes, signatures, receipts)
+    Constr 0 [eventBytes, _witnessCuts, _witnessAdds, signatures, receipts] -> Just (eventBytes, signatures, receipts)
     _ -> Nothing

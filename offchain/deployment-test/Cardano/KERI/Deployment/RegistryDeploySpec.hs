@@ -56,12 +56,14 @@ import Cardano.KERI.Deployment.Registry (
     deriveAttestedRegistryScripts,
     deriveRegistryScripts,
  )
-import Cardano.KERI.Deployment.RegistryChain (Loaded (..), Refusal (..), RegistryRuntime (..), ValidityEnd (..), loadDeployment)
+import Cardano.KERI.Deployment.RegistryChain (Loaded (..), Refusal (..), RegistryRuntime (..), ValidityEnd (..), generationBlueprint, loadDeployment)
 import Cardano.KERI.Deployment.RegistryDeploy
 import Cardano.KERI.Deployment.RegistryFiles (ReferenceRecord (..), ScriptReference (..))
 import Cardano.KERI.Deployment.RegistryTransactions (
+    Payer (..),
     RegistryDeployment (..),
     outputReferenceOf,
+    publishReferenceScript,
  )
 import Cardano.KERI.Deployment.Script (
     Blueprint (..),
@@ -148,7 +150,7 @@ import Data.Set qualified as Set
 import Data.Word (Word8)
 import Lens.Micro ((&), (.~), (^.))
 import PlutusCore.Data qualified as PLC
-import System.Environment (getEnv)
+import System.Environment (getEnv, lookupEnv)
 import Test.Hspec (Spec, beforeAll, describe, expectationFailure, it, shouldBe, shouldSatisfy)
 
 -- ---------------------------------------------------------------------
@@ -898,10 +900,98 @@ spec = describe "#351 deploying a registry" $ do
             deployedSizes <- sizesOn deployedBlueprint
             -- one size per step, in order: the template, the booking attestation, the application, the state script, the
             -- hash proof, the fact policy, the change policy, the checkpoint validator, the genesis
-            attestedSizes `shouldBe` [8_245, 9_511, 11_106, 8_036, 8_982, 10_879, 8_605, 9_161, 1_123]
+            attestedSizes `shouldBe` [8_245, 14_298, 11_349, 8_036, 9_330, 11_711, 11_980, 10_703, 1_123]
             deployedSizes `shouldBe` [8_245, 9_511, 11_106, 8_036, 8_982, 9_207, 1_123]
             -- the transaction size limit of the networks (16,384 bytes), which the in-memory chain does not enforce
             all (<= 16_384) (attestedSizes <> deployedSizes) `shouldBe` True
+        it "publishes every script a registry of either generation can reach within the transaction size limit, those the deployment publishes and those it does not" $ do
+            attested <- loadAttestedBlueprint
+            deployedBlueprint <- loadTestBlueprint
+            let reference = OutputReference (BS.replicate 32 0x77) 0
+                payer = Payer walletAddress (walletOutputs <> moreFunds) singularFundingRules
+                production = fromIntegral (pricedParameters ^. ppMaxTxSizeL) :: Integer
+                -- the publication of one script as a reference script, signed as a deployment signs, as it is serialised
+                publicationOf program = do
+                    tx <- either (fail . show) pure (publishReferenceScript Nothing pricedParameters payer (Coin 40_000_000) (mkCageScript program))
+                    signed <- either (fail . show) pure (signWithPaymentKey paymentKeyEnvelope tx)
+                    pure (signed ^. sizeTxF)
+                measured = traverse (\(name, program) -> (,) name <$> publicationOf program)
+                common :: RegistryScripts -> [(String, SBS.ShortByteString)]
+                common scripts =
+                    [ ("booking attestation", artifactProgram (scriptsAttestation scripts))
+                    , ("application", artifactProgram (scriptsApplication scripts))
+                    , ("state", scriptsStateProgram scripts)
+                    , ("checkpoint", artifactProgram (scriptsCheckpoint scripts))
+                    ]
+                observersOf :: RegistryScripts -> [String] -> [(String, SBS.ShortByteString)]
+                observersOf scripts names =
+                    [ (name, artifactProgram (pick (scriptsObservers scripts)))
+                    | (name, pick) <-
+                        [ ("hash proof", observerHashProof)
+                        , ("lifecycle observer", observerLifecycle)
+                        , ("advance observer", observerAdvance)
+                        , ("enforcement observer", observerEnforcement)
+                        , ("entitlement observer", observerEntitlement)
+                        ]
+                    , name `elem` names
+                    ]
+            old <- either fail pure (deriveRegistryScripts stateTemplate testTerms reference deployedBlueprint)
+            new <- either fail pure (deriveAttestedRegistryScripts stateTemplate testTerms reference attested)
+            let scripts = attestedScripts new
+                policies = attestedPolicies new
+                -- the deployed generation's checkpoint reads the advance observer's withdrawal: it reaches all five observers
+                deployedReach = common old <> observersOf old ["hash proof", "lifecycle observer", "advance observer", "enforcement observer", "entitlement observer"]
+                -- the attested generation's checkpoint applies the change policy and the enforcement and entitlement observers:
+                -- the advance observer is applied by no script of it
+                attestedReach =
+                    common scripts
+                        <> observersOf scripts ["hash proof", "lifecycle observer", "enforcement observer", "entitlement observer"]
+                        <> [("fact policy", artifactProgram (attestationFact policies)), ("change policy", artifactProgram (attestationChange policies))]
+            -- the ceiling is the production one (the parameters' own, 16,384) and nothing can raise it: a control may name a lower limit,
+            -- to show which script the assertion below stops at, and a higher one is of no effect
+            override <- fmap read <$> lookupEnv "KERI_PUBLICATION_LIMIT"
+            let limit = maybe production (min production) override
+            -- a control may add to the attested inventory the one script of the generation that is not reachable and does not fit
+            -- (the advance observer of its blueprint), to show that the assertion stops at it
+            extra <- lookupEnv "KERI_PUBLICATION_EXTRA"
+            let oversized = [("advance observer, unreachable", artifactProgram (observerAdvance (scriptsObservers scripts))) | extra == Just "attested-advance-observer"]
+            deployedSizes <- measured deployedReach
+            attestedSizes <- measured (attestedReach <> oversized)
+            [ (generation, name, size)
+              | (generation, sizes) <- [("historical" :: String, deployedSizes), ("attested", attestedSizes)]
+              , (name, size) <- sizes
+              , toInteger size > limit
+              ]
+                `shouldBe` []
+            deployedSizes
+                `shouldBe` [ ("booking attestation", 9_511)
+                           , ("application", 11_106)
+                           , ("state", 8_036)
+                           , ("checkpoint", 9_207)
+                           , ("hash proof", 8_982)
+                           , ("lifecycle observer", 7_939)
+                           , ("advance observer", 15_960)
+                           , ("enforcement observer", 6_821)
+                           , ("entitlement observer", 4_651)
+                           ]
+            attestedSizes
+                `shouldBe` [ ("booking attestation", 14_298)
+                           , ("application", 11_349)
+                           , ("state", 8_036)
+                           , ("checkpoint", 10_703)
+                           , ("hash proof", 9_330)
+                           , ("lifecycle observer", 12_380)
+                           , ("enforcement observer", 8_086)
+                           , ("entitlement observer", 4_777)
+                           , ("fact policy", 11_711)
+                           , ("change policy", 11_980)
+                           ]
+            -- the advance observer of the attested derivation is unreachable: no script of the generation carries its hash, as
+            -- the deployed checkpoint carries the one of its own (the control that the search can find a hash)
+            let carries hash program = hash `BS.isInfixOf` SBS.fromShort program
+                advanceHash registry = scriptHashBytes (artifactScriptHash (observerAdvance (scriptsObservers registry)))
+            map (carries (advanceHash scripts) . snd) attestedReach `shouldBe` map (const False) attestedReach
+            carries (advanceHash old) (artifactProgram (scriptsCheckpoint old)) `shouldBe` True
         it "is the deployed generation's seven steps with the two policies published before the checkpoint" $
             attestedSteps
                 `shouldBe` takeWhile (/= PublishCheckpoint) allSteps
@@ -922,6 +1012,9 @@ spec = describe "#351 deploying a registry" $ do
                     isJust (loadedPolicyReferences found) `shouldBe` True
                     isJust (deploymentPolicies (loadedDeployment found)) `shouldBe` True
                 Left refused -> fail ("the loader refused the attested deployment: " <> show refused)
+            -- the generation is the record's: it names the attestation policies, so the attested blueprint is the one chosen
+            generationBlueprint record [deployedBlueprint, attested] `shouldBe` Just attested
+            generationBlueprint record [deployedBlueprint] `shouldBe` Nothing
             -- the other generation's blueprint derives another checkpoint validator: refused, with the way out named
             crossed <- loadDeployment runtime deployedBlueprint identity record
             case crossed of
@@ -949,6 +1042,34 @@ spec = describe "#351 deploying a registry" $ do
             other <- loadDeployment runtime attested identity record{recordFactPolicy = fmap (\r -> r{scriptHash = BS.replicate 28 0}) (recordFactPolicy record)}
             fromLeft (DeploymentDisagrees "loaded") other
                 `shouldBe` DeploymentDisagrees "the record names other attestation policies than the blueprint derives"
+        it "reads the deployed generation back over its own blueprint, and refuses it over the attested generation's, as the attested one is refused over the deployed" $ do
+            attested <- loadAttestedBlueprint
+            deployedBlueprint <- loadTestBlueprint
+            chainRef <- newIORef (newChain (walletOutputs <> moreFunds))
+            outcome <- deployOn noFaults chainRef (requestFor deployedBlueprint testTerms)
+            outcomeOf <- expectDeployed outcome
+            let identity = deployedIdentity outcomeOf
+                record = deployedRecord outcomeOf
+                runtime = chainRuntime noFaults chainRef
+            -- the positive check of this generation: its own blueprint loads it, with no policies
+            loaded <- loadDeployment runtime deployedBlueprint identity record
+            case loaded of
+                Right found -> do
+                    isJust (loadedPolicyReferences found) `shouldBe` False
+                    isJust (deploymentPolicies (loadedDeployment found)) `shouldBe` False
+                Left refused -> fail ("the loader refused the deployed deployment: " <> show refused)
+            -- the other generation's blueprint derives another checkpoint validator and another application: refused, with the way out named
+            crossed <- loadDeployment runtime attested identity record
+            case crossed of
+                Left (DeploymentDisagrees reason) -> do
+                    reason `shouldSatisfy` ("checkpoint-validator" `isInfixOf`)
+                    reason `shouldSatisfy` ("application" `isInfixOf`)
+                    reason `shouldSatisfy` ("--blueprint" `isInfixOf`)
+                other -> fail ("expected a refusal naming the scripts that differ, got " <> show (either show (const "loaded") other))
+            -- the generation is the record's: a record that names no policies is not loaded over the attested blueprint, and the
+            -- blueprint of the record's generation is the one chosen from the two
+            generationBlueprint record [attested, deployedBlueprint] `shouldBe` Just deployedBlueprint
+            generationBlueprint record [attested] `shouldBe` Nothing
     describe "a deployment that stops" $ do
         it "names what landed and what did not, when the node refuses the n-th transaction, for every n" $ do
             blueprint <- loadTestBlueprint

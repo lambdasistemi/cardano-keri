@@ -591,11 +591,34 @@ spec = describe "the two-policy advance, as the ledger evaluates it" $ do
             bytes <- BS.readFile path
             show (hash bytes :: Digest SHA256)
                 `shouldBe` "3f3203b1338ef778ed4418f78d30f59c39618dd3de631c57cd507873518a6436"
-        it "differ in the checkpoint and the two policies only: every other validator's program is the same" $ do
+        it "each is the set of programs its own sources compile to: the programs the reader changes are those recorded, and none is asked to equal the other generation's" $ do
             deployed <- getEnv "KERI_CHECKPOINT_BLUEPRINT" >>= validatorCodes
             attested <- getEnv "KERI_ATTESTED_BLUEPRINT" >>= validatorCodes
-            [title | (title, code) <- attested, Just code' <- [lookup title deployed], code /= code']
-                `shouldSatisfy` (\differing -> not (null differing) && all (T.isPrefixOf "checkpoint_register.") differing)
+            -- the booking attestation, the application, the hash proof and the four observers read the datum with the reader, and
+            -- the checkpoint is the attested one
+            sort [title | (title, code) <- attested, Just code' <- [lookup title deployed], code /= code']
+                `shouldBe` [ "booking_attestation.booking_attestation.else"
+                           , "booking_attestation.booking_attestation.mint"
+                           , "checkpoint_observer.observer_advance.else"
+                           , "checkpoint_observer.observer_advance.publish"
+                           , "checkpoint_observer.observer_advance.withdraw"
+                           , "checkpoint_observer.observer_enforcement.else"
+                           , "checkpoint_observer.observer_enforcement.publish"
+                           , "checkpoint_observer.observer_enforcement.withdraw"
+                           , "checkpoint_observer.observer_entitlement.else"
+                           , "checkpoint_observer.observer_entitlement.publish"
+                           , "checkpoint_observer.observer_entitlement.withdraw"
+                           , "checkpoint_observer.observer_lifecycle.else"
+                           , "checkpoint_observer.observer_lifecycle.publish"
+                           , "checkpoint_observer.observer_lifecycle.withdraw"
+                           , "checkpoint_register.checkpoint_register.else"
+                           , "checkpoint_register.checkpoint_register.spend"
+                           , "hash_proof.hash_proof.else"
+                           , "hash_proof.hash_proof.mint"
+                           , "keri_application.keri_application.else"
+                           , "keri_application.keri_application.mint"
+                           , "keri_application.keri_application.spend"
+                           ]
             -- the deployed blueprint holds a projection of its sources: the programs of whole modules it leaves out are
             -- neither compared nor counted; every other program the attested blueprint adds is one of the two policies
             let moduleOf = T.takeWhile (/= '.')
@@ -611,7 +634,7 @@ spec = describe "the two-policy advance, as the ledger evaluates it" $ do
         it "applies to programs of the measured sizes" $ do
             w <- world
             let size = SBS.length . artifactProgram
-            (size (worldFact w), size (worldChange w), size (worldCheckpoint w)) `shouldBe` (10_629, 8_355, 8_911)
+            (size (worldFact w), size (worldChange w), size (worldCheckpoint w)) `shouldBe` (11_461, 11_730, 10_453)
     describe "the names and the redeemers" $ do
         it "name a signed fact of exactly the nine-field record and no other shape" $ do
             v <- loadVector

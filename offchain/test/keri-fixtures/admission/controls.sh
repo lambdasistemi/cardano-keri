@@ -78,7 +78,7 @@ expect_reject "context readback of R01's inception contradicts its status (matri
 t="$(copy)"; text_edit "$t" aiken-registration.txt "
 i=[k for k,l in enumerate(lines) if 'reg_I02' in l][0]
 j=[k for k in range(i,len(lines)) if lines[k].strip().startswith('│ |')][0]
-lines.insert(j+1,'    │ | E2AidMismatch')"
+lines.insert(j+1,'    │ | R6EventNotCanonical')"
 expect_reject "two verdicts under I02 (registration comparison)" "reg_I02 has 2 verdict traces" "$t" -- "${REG[@]}" "$t/aiken-registration.txt"
 expect_reject "two verdicts under I02 (matrix)" "reg_I02 has 2 verdict traces" "$t" -- "${MAT[@]}" "$t" "$t/o"
 
@@ -117,13 +117,13 @@ assert lines[j].strip().endswith('$old'), lines[j]
 lines[j]='    │ | $new'"
   echo "$t"
 }
-t="$(flip_chain aiken-registration.txt reg_I02 Valid E2AidMismatch)"
+t="$(flip_chain aiken-registration.txt reg_I02 Valid R6EventNotCanonical)"
 if ADMISSION_OUT="$t" "${REG[@]}" "$t/aiken-registration.txt" >/dev/null 2>&1; then
-  expect_reject "I02 answered E2AidMismatch instead of Valid: not a named exception (acceptance)" "disagreement is not a named exception: I02 at Aiken registration_predicate" "$t" -- "${MAT[@]}" "$t" "$t/o"
+  expect_reject "I02 answered R6EventNotCanonical instead of Valid: not a named exception (acceptance)" "disagreement is not a named exception: I02 at Aiken registration_predicate" "$t" -- "${MAT[@]}" "$t" "$t/o"
 else echo "FAIL  the flipped registration verdict was not readable"; fail=1; fi
-t="$(flip_chain aiken-registration.txt reg_I01 E2AidMismatch Valid)"
+t="$(flip_chain aiken-registration.txt reg_I20 R6EventNotCanonical Valid)"
 if ADMISSION_OUT="$t" "${REG[@]}" "$t/aiken-registration.txt" >/dev/null 2>&1; then
-  expect_reject "I01 answered Valid, the named exception #590 is stale (acceptance)" "named exception #590 is stale" "$t" -- "${MAT[@]}" "$t" "$t/o"
+  expect_reject "I20 answered Valid, the named exception #607 is stale (acceptance)" "named exception #607 is stale" "$t" -- "${MAT[@]}" "$t" "$t/o"
 else echo "FAIL  the flipped registration verdict was not readable"; fail=1; fi
 t="$(copy)"; jsonl_edit "$t" lean-output.jsonl "lines=[l.replace('\"rotationValid\":true','\"rotationValid\":false') if '\"case\":\"R01\"' in l else l for l in lines]"
 if ADMISSION_OUT="$t" "${CMP[@]}" >/dev/null 2>&1; then
@@ -144,9 +144,9 @@ for k,l in enumerate(lines):
 if ADMISSION_OUT="$t" "${THR[@]}" >/dev/null 2>&1; then
   expect_reject "T11 evaluated differently by the model besides its named codec refusal (acceptance)" "disagreement is not a named exception: T11 at threshold: model Threshold.satisfied" "$t" -- "${MAT[@]}" "$t" "$t/o"
 else echo "FAIL  the changed model threshold result was not readable"; fail=1; fi
-t="$(flip_chain aiken-registration.txt reg_I01 E2AidMismatch R4InceptionInvalid)"
+t="$(flip_chain aiken-registration.txt reg_I20 R6EventNotCanonical R4InceptionInvalid)"
 if ADMISSION_OUT="$t" "${REG[@]}" "$t/aiken-registration.txt" >/dev/null 2>&1; then
-  expect_reject "I01 answered another typed refusal than its named exception #590 (acceptance)" "disagreement differs from its named exception #590" "$t" -- "${MAT[@]}" "$t" "$t/o"
+  expect_reject "I20 answered another typed refusal than its named exception #607 (acceptance)" "disagreement differs from its named exception #607" "$t" -- "${MAT[@]}" "$t" "$t/o"
 else echo "FAIL  the changed registration verdict was not readable"; fail=1; fi
 
 # the lineage inventory: a case whose predecessor receipt is absent is rejected by the model reader and by the acceptance

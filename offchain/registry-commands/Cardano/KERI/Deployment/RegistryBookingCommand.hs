@@ -36,6 +36,7 @@ module Cardano.KERI.Deployment.RegistryBookingCommand (
     runRegistryReturn,
     runRegistryReturnWith,
     runRegistryReturnReporting,
+    resolveGenerationFrom,
     printReturnEvent,
     renderReturnStopped,
     printFoldEvent,
@@ -65,6 +66,7 @@ import Cardano.KERI.Deployment.RegistryChain (
     Refusal (..),
     SubmitError (..),
     feeOf,
+    generationBlueprint,
     renderBoundary,
     submitBoundary,
  )
@@ -114,7 +116,7 @@ import Cardano.KERI.Deployment.RegistryReturn (
  )
 import Cardano.KERI.Deployment.RegistrySnapshot (Snapshot (..), decodeSnapshot, encodeSnapshot)
 import Cardano.KERI.Deployment.RegistryTransactions (ValidityPlan (..))
-import Cardano.KERI.Deployment.Script (loadBlueprint)
+import Cardano.KERI.Deployment.Script (Blueprint, loadBlueprint)
 import Cardano.KERI.Deployment.SigningKeyCheck (checkSigningEnvelope, checkSigningKey)
 import Cardano.KERI.Deployment.SingularFunding (singularFundingRules)
 import Cardano.KERI.Deployment.TransactionRuntime (renderTransactionId, transactionId)
@@ -132,11 +134,12 @@ import Data.ByteString qualified as BS
 import Data.ByteString.Char8 qualified as B8
 import Data.Char (toUpper)
 import Data.IORef (newIORef, readIORef, writeIORef)
-import Data.Maybe (isJust)
+import Data.Maybe (fromMaybe, isJust)
 import Data.Text (Text)
 import Data.Text qualified as T
 import OptEnvConf qualified as Opt
 import System.Directory (doesPathExist)
+import System.Environment (lookupEnv)
 import System.Exit (exitFailure)
 import System.IO (Handle, hFlush, hPutStrLn, stderr, stdout)
 import System.IO.Error (isDoesNotExistError)
@@ -219,6 +222,36 @@ registryFoldSettingsParser = do
     rfPending <- map T.pack <$> Opt.many pendingSetting
     pure RegistryFoldSettings{..}
 
+{- | The blueprint of the generation the reference record names: the record names the attestation policies of the
+attested generation and none for the deployed one. `--blueprint` is used when it is of that generation, and then nothing
+else is read: a file named by @CKERI_ATTESTED_BLUEPRINT@ that is unreadable or invalid does not touch a registry that
+has no use for it. When `--blueprint` is of the other generation, the blueprint named by @CKERI_ATTESTED_BLUEPRINT@ is
+read, and it alone is tried: the record decides, nothing else is guessed. When there is none, or it is not of the
+record's generation either, the first is kept and the load refuses it, naming the generation. The one path of the four
+entry points (register, fold on supplied state, fold from history, return).
+-}
+resolveGeneration :: Blueprint -> ReferenceRecord -> IO Blueprint
+resolveGeneration primary record = do
+    named <- lookupEnv "CKERI_ATTESTED_BLUEPRINT"
+    resolveGenerationFrom named primary record >>= either dieZero pure
+
+{- | The choice, given the path the environment names, if any: the refusal is the text of the failure to read the
+blueprint the record requires.
+-}
+resolveGenerationFrom :: Maybe FilePath -> Blueprint -> ReferenceRecord -> IO (Either String Blueprint)
+resolveGenerationFrom named primary record
+    | Just chosen <- generationBlueprint record [primary] = pure (Right chosen)
+    | otherwise = case named of
+        Nothing -> pure (Right primary)
+        Just path -> do
+            read' <- try @IOException (loadBlueprint path)
+            pure $ case read' of
+                Left failure -> Left (unusable path (show failure))
+                Right (Left invalid) -> Left (unusable path invalid)
+                Right (Right other) -> Right (fromMaybe primary (generationBlueprint record [primary, other]))
+  where
+    unusable path why = "blueprint-invalid: CKERI_ATTESTED_BLUEPRINT: " <> path <> ": " <> why
+
 stringSetting :: String -> String -> Opt.Parser String
 stringSetting name description =
     Opt.setting
@@ -289,8 +322,9 @@ runRegistryRegisterOver errLine openers settings = do
     let counterpart = counterpartOf provider
     key <- openKey "register" (rgNetworkMagic settings) (rgSigningKeyFile settings) (rgVault settings) (rgPassphraseFd settings)
     when (rgTimeoutSeconds settings <= 0) $ dieZero "timeout-seconds must be positive"
-    blueprint <- loadBlueprint (rgBlueprint settings) >>= either (dieZero . ("blueprint-invalid: " <>)) pure
+    primary <- loadBlueprint (rgBlueprint settings) >>= either (dieZero . ("blueprint-invalid: " <>)) pure
     (identity, record) <- readFiles "register" (rgReleaseIdentity settings) (rgReferenceRecord settings)
+    blueprint <- resolveGeneration primary record
     export <- readExport (rgKliExport settings)
     putStrLn
         "ckeri: this checks the registry's checkpoint address only: it cannot see a terminal key or another pending booking of this identity; the fold is where a duplicate is stopped"
@@ -442,8 +476,9 @@ runFoldOnSuppliedState errLine openers settings socket = do
         dieZero "pending-needs-a-provider: --pending names requests for a provider that serves public history (--koios-url); on a node socket give --request and --snapshot"
     key <- openKey "fold" (rfNetworkMagic settings) (rfSigningKeyFile settings) (rfVault settings) (rfPassphraseFd settings)
     when (rfTimeoutSeconds settings <= 0) $ dieZero "timeout-seconds must be positive"
-    blueprint <- loadBlueprint (rfBlueprint settings) >>= either (dieZero . ("blueprint-invalid: " <>)) pure
+    primary <- loadBlueprint (rfBlueprint settings) >>= either (dieZero . ("blueprint-invalid: " <>)) pure
     (identity, record) <- readFiles "fold" (rfReleaseIdentity settings) (rfReferenceRecord settings)
+    blueprint <- resolveGeneration primary record
     request <- either dieZero pure (parseRequestReference (T.unpack (rfRequest settings)))
     snapshotBytes <-
         try @IOException (BS.readFile (rfSnapshot settings))
@@ -836,8 +871,9 @@ runRegistryReturnOver errLine openers settings = do
     let counterpart = counterpartOf provider
     key <- openKey "return" (rnNetworkMagic settings) (rnSigningKeyFile settings) (rnVault settings) (rnPassphraseFd settings)
     when (rnTimeoutSeconds settings <= 0) $ dieZero "timeout-seconds must be positive"
-    blueprint <- loadBlueprint (rnBlueprint settings) >>= either (dieZero . ("blueprint-invalid: " <>)) pure
+    primary <- loadBlueprint (rnBlueprint settings) >>= either (dieZero . ("blueprint-invalid: " <>)) pure
     (identity, record) <- readFiles "return" (rnReleaseIdentity settings) (rnReferenceRecord settings)
+    blueprint <- resolveGeneration primary record
     request <- either dieZero pure (parseRequestReference (T.unpack (rnRequest settings)))
     withProvider openers provider (chosenNetworkTime (rnProvider settings)) (rnNetworkMagic settings) (rnFundingAddress settings) key (rnTimeoutSeconds settings) $ \(runtime, payer) -> do
         outcome <-
@@ -999,8 +1035,9 @@ runFoldFromHistory errLine openers settings url token = do
     pendings <- either dieZero pure (traverse (parseRequestReference . T.unpack) (rfPending settings))
     key <- openKey "fold" (rfNetworkMagic settings) (rfSigningKeyFile settings) (rfVault settings) (rfPassphraseFd settings)
     when (rfTimeoutSeconds settings <= 0) $ dieZero "timeout-seconds must be positive"
-    blueprint <- loadBlueprint (rfBlueprint settings) >>= either (dieZero . ("blueprint-invalid: " <>)) pure
+    primary <- loadBlueprint (rfBlueprint settings) >>= either (dieZero . ("blueprint-invalid: " <>)) pure
     (identity, record) <- readFiles "fold" (rfReleaseIdentity settings) (rfReferenceRecord settings)
+    blueprint <- resolveGeneration primary record
     let access =
             KoiosAccess
                 { koiosUrl = url

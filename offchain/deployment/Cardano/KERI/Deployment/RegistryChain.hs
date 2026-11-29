@@ -26,6 +26,7 @@ module Cardano.KERI.Deployment.RegistryChain (
     Loaded (..),
     deriveDeployment,
     loadDeployment,
+    generationBlueprint,
     findStateOutput,
     termsOfIdentity,
     feeOf,
@@ -130,7 +131,7 @@ import Data.Functor ((<&>))
 import Data.List (find)
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
-import Data.Maybe (fromMaybe, listToMaybe)
+import Data.Maybe (fromMaybe, isJust, listToMaybe)
 import Data.Maybe.Strict (StrictMaybe (SJust))
 import Data.Set (Set)
 import Data.Set qualified as Set
@@ -357,6 +358,17 @@ deriveDeployment blueprint identity = do
     pure (RegistryDeployment (if riNetwork identity == 0 then Testnet else Mainnet) terms scripts policies)
   where
     terms = termsOfIdentity identity
+
+{- | The blueprint of the generation a reference record names, among the blueprints given: the record names the
+attestation policies of the attested generation, and none for the deployed one, and the blueprint is of the same
+generation when it carries or lacks the change policy accordingly. The record decides; nothing is tried. Nothing
+when none of the blueprints is of the record's generation: the deployment is then loaded over the first one and
+refused there, naming the generation.
+-}
+generationBlueprint :: ReferenceRecord -> [Blueprint] -> Maybe Blueprint
+generationBlueprint record = find (\blueprint -> blueprintIsAttested blueprint == recordIsAttested)
+  where
+    recordIsAttested = isJust (recordFactPolicy record) || isJust (recordChangePolicy record)
 
 loadDeployment ::
     RegistryRuntime ->

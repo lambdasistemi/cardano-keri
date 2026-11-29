@@ -41,6 +41,7 @@ import Cardano.KERI.AID.Checkpoint.Advance (
     eventBinding,
     reconstructAdvanceMessage,
  )
+import Cardano.KERI.AID.Checkpoint.AdvanceAttestation (signedFactForAdvance, signedFactName)
 import Cardano.KERI.AID.Checkpoint.Datum (
     DatumError (..),
     KeyStateView (..),
@@ -69,6 +70,7 @@ import Cardano.KERI.AID.Checkpoint.Threshold (
     Threshold (..),
     Weight (..),
  )
+import Cardano.KERI.AID.Checkpoint.Wire (advanceEvidenceData)
 import Data.Aeson (Value (..))
 import Data.Bifunctor (second)
 import Data.ByteString (ByteString)
@@ -77,6 +79,7 @@ import Data.Char (isDigit)
 import Data.Foldable (toList)
 import Data.Text (Text)
 import Data.Text qualified as T
+import PlutusCore.Data qualified as PLC
 import Test.Hspec (
     Expectation,
     Spec,
@@ -352,6 +355,7 @@ spec =
             permissionlessHoldsAndAntiReplay
             deltaMalformations
             receiptQuorumNegatives
+            signedFactEvidence
 
 -- ---------------------------------------------------------------
 -- Positives
@@ -669,3 +673,51 @@ receiptQuorumNegatives =
                         { aeWitReceipts = [(0, BS.replicate 64 0)]
                         }
                     `shouldBe` Left AdvReceiptQuorumUnsatisfied
+
+-- ---------------------------------------------------------------
+-- The signed fact of an advance, read from the evidence the attested generation writes: the five field AdvanceEvidence
+-- ---------------------------------------------------------------
+
+signedFactEvidence :: SpecWith Value
+signedFactEvidence =
+    describe "the signed fact of an advance reads the five field evidence of the attested generation" $ do
+        let curKeys = PLC.List [PLC.B (BS.replicate 32 0x01), PLC.B (BS.replicate 32 0x02)]
+            nextKeys = PLC.List [PLC.B (BS.replicate 32 0x03), PLC.B (BS.replicate 32 0x04)]
+            threshold n = PLC.Constr 0 [PLC.I n]
+            live keys nextCommitments =
+                PLC.Constr
+                    1
+                    [ PLC.Constr
+                        0
+                        [ PLC.B (BS.replicate 32 0xaa)
+                        , PLC.I 0
+                        , PLC.I 0
+                        , PLC.I 0
+                        , PLC.Constr 0 []
+                        , PLC.I 0
+                        , PLC.I 0
+                        , PLC.I 0
+                        , PLC.Constr 0 [keys, threshold 2, nextCommitments, threshold 2, PLC.List [], PLC.I 0]
+                        ]
+                    ]
+            spent = live curKeys nextKeys
+            successor = live (PLC.List [PLC.B (BS.replicate 32 0x05), PLC.B (BS.replicate 32 0x06)]) (PLC.List [PLC.B (BS.replicate 32 0x07)])
+            evidence = advanceEvidenceData (AdvanceEvidence "the signed event" [] [] [(0, BS.replicate 64 1), (1, BS.replicate 64 2)] [])
+            fieldsOf = \case
+                PLC.Constr 0 fields -> fields
+                other -> error ("not a record: " <> show other)
+        it "builds the fact the fact policy decodes: the event, the successor's key material, the spent next rule, the signatures and the receipts" $ \_ -> do
+            let fact = signedFactForAdvance spent successor evidence
+            fmap (take 1 . fieldsOf) fact `shouldBe` Just [PLC.B "the signed event"]
+            fmap (length . fieldsOf) fact `shouldBe` Just 9
+            (fact >>= signedFactName) `shouldSatisfy` (/= Nothing)
+        it "reads the spent next commitments and threshold, not the successor's" $ \_ -> do
+            let fact = signedFactForAdvance spent successor evidence
+            fmap (take 2 . drop 5 . fieldsOf) fact `shouldBe` Just [nextKeys, threshold 2]
+        it "refuses evidence of another field count: the fifteen fields of the older wire are not read" $ \_ -> do
+            let fifteen = PLC.Constr 0 (replicate 15 (PLC.B ""))
+                four = PLC.Constr 0 (take 4 (fieldsOf evidence))
+            signedFactForAdvance spent successor fifteen `shouldBe` Nothing
+            signedFactForAdvance spent successor four `shouldBe` Nothing
+        it "refuses a datum that is no live checkpoint" $ \_ ->
+            signedFactForAdvance (PLC.Constr 0 []) successor evidence `shouldBe` Nothing

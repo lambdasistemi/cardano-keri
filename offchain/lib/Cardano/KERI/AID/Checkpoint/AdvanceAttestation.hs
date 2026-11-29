@@ -204,12 +204,11 @@ the policy's.
 shapely :: Data -> Maybe Data
 shapely fact = fact <$ signedFactName fact
 
--- | The event bytes, signatures and receipts of an @AdvanceEvidence@ (fifteen fields).
+{- | The event bytes, signatures and receipts of an @AdvanceEvidence@ (five fields: the event bytes, the witness cuts and
+additions, the controller signatures and the witness receipts). The evidence of another field count is no evidence of
+this wire.
+-}
 evidenceParts :: Data -> Maybe (Data, Data, Data)
 evidenceParts evidence = case evidence of
-    Constr 0 fields
-        | length fields == 15
-        , eventBytes : _ <- fields
-        , [signatures, receipts] <- drop 13 fields ->
-            Just (eventBytes, signatures, receipts)
+    Constr 0 [eventBytes, _witnessCuts, _witnessAdds, signatures, receipts] -> Just (eventBytes, signatures, receipts)
     _ -> Nothing

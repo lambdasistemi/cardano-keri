@@ -16,9 +16,13 @@ make the equality fail: an excluded validator, a description or an unused defini
 removed, a compiled program altered.
 
 The observer-era derivations (`deriveV1Scripts`, `deriveRegistryScripts`, the registry deployment), the builders, the
-journeys and the identities page are of that generation and run against this file (`KERI_CHECKPOINT_BLUEPRINT`); `ckeri`
+journeys and the identities page's deployed rows are of that generation and run against this file (`KERI_CHECKPOINT_BLUEPRINT`); `ckeri`
 takes it by default, and `--blueprint` or `CKERI_BLUEPRINT` select another. The current source build
-(`KERI_ATTESTED_BLUEPRINT`) is of the attested generation, which the observer-era derivations refuse.
+(`KERI_ATTESTED_BLUEPRINT`) is of the attested generation, which the observer-era derivations refuse; it has identities of its own (the
+page lists them in rows of their own). The registry commands take the generation from the reference record, which names
+attestation policies for the attested generation and none for this one: they use the blueprint of that generation
+(`--blueprint`, or the attested generation's, named by `CKERI_ATTESTED_BLUEPRINT`, which `ckeri` defaults to the current source build), and
+refuse a deployment whose blueprint is of the other.
 
 The file's SHA-256 is pinned in `AdvanceAttestationBoundarySpec`; it changes only by a decision to move the deployed
 generation.

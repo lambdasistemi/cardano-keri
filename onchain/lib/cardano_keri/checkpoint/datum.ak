@@ -157,8 +157,8 @@ pub fn key_state_well_formed(d: KeyStateView) -> DatumVerdict {
 }
 
 /// Well-formedness of the key state an inception declares: the same rules, and a next declaration that is either a
-/// non-empty set with a well-formed threshold or the empty set with threshold zero. Only an inception may declare
-/// no next keys; every later key state keeps `key_state_well_formed`.
+/// non-empty set with a well-formed threshold or the empty set with threshold zero. An inception and a rotation
+/// declare alike (`key_state_after_rotation_well_formed`); the general write-time rule is `key_state_well_formed`.
 pub fn key_state_inception_well_formed(d: KeyStateView) -> DatumVerdict {
   if bytearray.length(d.cesr_aid) != 32 {
     DatumInvalid(CesrAidWidth)
@@ -174,36 +174,14 @@ pub fn key_state_inception_well_formed(d: KeyStateView) -> DatumVerdict {
   }
 }
 
-/// Well-formedness of the key state a rotation creates. A rotation may publish
-/// no next keys when its next threshold is the integer zero (`n: []`, `nt: "0"`:
-/// the abandonment rotation keripy persists and Lean's `rotationValid` admits);
-/// the created state then has no commitment a later rotation could reveal. Every
-/// other state is judged by `key_state_well_formed`, so registration, which
-/// keeps requiring next keys, is untouched.
+/// Well-formedness of the key state a rotation creates: the declaration rule of an inception, as the model's
+/// `rotationValid` gives the next declaration of a rotation the same rule (`Threshold.fitsNextKeys`): a threshold
+/// covering at most as many positions as the commitments, each clause and each group reaching one; or no next keys
+/// with threshold zero, the abandonment keripy persists. A rotation declaring fewer weights than commitments creates a
+/// state that can authorize no later rotation (the signing rule needs the weights to number exactly the keys); keripy
+/// persists it and refuses more weights than commitments. The current rule keeps the exact width it is signed at.
 pub fn key_state_after_rotation_well_formed(d: KeyStateView) -> DatumVerdict {
-  if list.is_empty(d.next_keys) && d.next_threshold == Unweighted(0) {
-    if bytearray.length(d.cesr_aid) != 32 {
-      DatumInvalid(CesrAidWidth)
-    } else {
-      when threshold.well_formed(d.cur_keys, d.cur_threshold) is {
-        Invalid(e) -> DatumInvalid(ThresholdIllFormed(e))
-        _ ->
-          if !list.all(d.witnesses, fn(w) { bytearray.length(w) == 32 }) {
-            DatumInvalid(WitnessWidth)
-          } else if list.length(list.unique(d.witnesses)) != list.length(
-            d.witnesses,
-          ) {
-            DatumInvalid(DuplicateWitness)
-          } else if !toad_ok(d.toad, list.length(d.witnesses)) {
-            DatumInvalid(ToadRange)
-          } else {
-            DatumValid
-          }
-      }
-    }
-  } else {
-    key_state_well_formed(d)
-  }
+  key_state_inception_well_formed(d)
 }
 
 /// Write-time validity of a version 2 datum (the Lean leaves it to the

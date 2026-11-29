@@ -129,8 +129,8 @@ pub fn well_formed(keys: List<ByteArray>, threshold: Threshold) -> Verdict {
 /// and the threshold is a numeric one within them or weighted clauses that are each non-empty, whose weights number at
 /// most the commitments (the clauses need not partition them), whose individual weights have a positive denominator
 /// within the bound and lie between zero and one, in any spelling (an unreduced weight is admitted), and whose every
-/// clause totals at least one. Nothing here says which later rotation satisfies it. Every other key state is checked by
-/// `well_formed`.
+/// clause totals at least one. Nothing here says which later rotation satisfies it. The declaration of an inception and the one of a rotation (the
+/// model's `rotationValid`) are judged alike; the current rule of a key state is checked by `well_formed`.
 pub fn next_declaration_well_formed(
   keys: List<ByteArray>,
   threshold: Threshold,

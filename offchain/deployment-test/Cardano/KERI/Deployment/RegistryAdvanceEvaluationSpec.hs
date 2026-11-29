@@ -423,12 +423,13 @@ spec = describe "#576 the checkpoint's moves of the attested generation, evaluat
         -- the honest evidence builds, as the controls
         advanceWith (vectorEvidence v) `shouldSatisfy` isRightResult
         freezeWith (vectorFreezePayload v) `shouldSatisfy` isRightResult
-        -- the event bytes of the rotation that are no bytes, and the signatures that are no list of pairs
+        -- the event bytes of the rotation that are no bytes, and the signatures (field 3) and the receipts (field 4) of the five field
+        -- evidence that are no list of pairs
         advanceWith (replaceAt 0 (PLC.I 0) (vectorEvidence v)) `shouldSatisfy` refused
-        advanceWith (replaceAt 13 (PLC.B "") (vectorEvidence v)) `shouldSatisfy` refused
+        advanceWith (replaceAt 3 (PLC.B "") (vectorEvidence v)) `shouldSatisfy` refused
         advanceWith (PLC.I 0) `shouldSatisfy` refused
         freezeWith (replaceAt 2 (replaceAt 0 (PLC.I 0) (vectorEvidence v)) (vectorFreezePayload v)) `shouldSatisfy` refused
-        freezeWith (replaceAt 2 (replaceAt 14 (PLC.B "") (vectorEvidence v)) (vectorFreezePayload v)) `shouldSatisfy` refused
+        freezeWith (replaceAt 2 (replaceAt 4 (PLC.B "") (vectorEvidence v)) (vectorFreezePayload v)) `shouldSatisfy` refused
     it "pays the recipient exactly the premium, debits the checkpoint that amount and the payer nothing but the fee, at the least premium a deployment admits" $ do
         probe <- world
         let least = premiumOutputMinimum (worldParameters probe)

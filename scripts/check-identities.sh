@@ -119,10 +119,13 @@ stale_row() {
   return 0
 }
 for label in \
+  "Attested booking attestation policy hash" "Attested booking attestation program bytes" \
+  "Attested application script hash" "Attested application program bytes" \
+  "Attested state script hash" "Attested state script program bytes" \
+  "Attested reference registry name" \
   "Attested fact policy hash" "Attested fact policy program bytes" \
   "Attested change policy hash" "Attested change policy program bytes" \
-  "Attested checkpoint validator script hash" "Attested checkpoint validator program bytes" \
-  "Attested registry application, state script and name"; do
+  "Attested checkpoint validator script hash" "Attested checkpoint validator program bytes"; do
   stale_row "$label" "$work/c-stale.md"
   refused "a stale '$label'" "$work/c-stale.md" "$derived"
 done

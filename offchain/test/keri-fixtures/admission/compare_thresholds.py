@@ -59,25 +59,23 @@ for c in data["cases"]:
         adesc = "well_formed refuses"
     else:
         adesc = "well formed; " + ("evaluate as keripy on all subsets" if kadmits and not diffs_aiken else ("evaluate differs on " + "; ".join(diffs_aiken[:3]) if kadmits else "evaluate answers"))
+    # each engine is judged on its own: a difference of one engine is never covered by a difference of the other
     if kadmits:
-        direction = []
-        if diffs_lean:
-            direction.append("model differs")
+        lean_direction = "model differs" if diffs_lean else "agree"
         if not rep:
-            direction.append("chain cannot hold what keripy admits")
+            aiken_direction = "chain cannot hold what keripy admits"
         elif not wf:
-            direction.append("WE-REFUSE (codec refuses what keripy admits)")
+            aiken_direction = "WE-REFUSE (codec refuses what keripy admits)"
         elif diffs_aiken:
-            direction.append("codec differs")
-        direction = "; ".join(direction) or "agree"
+            aiken_direction = "codec differs"
+        else:
+            aiken_direction = "agree"
     else:
-        direction = []
-        if L is not None and any(L.values()):
-            direction.append("WE-ACCEPT in the model (satisfiable on %d subsets)" % sum(L.values()))
-        if rep and wf:
-            direction.append("WE-ACCEPT in the codec (well formed)")
-        direction = "; ".join(direction) or "agree"
-    rows.append({"id": c["id"], "sith": c["sith"], "n": c["n"], "keripy": kdesc, "lean": ldesc, "aiken": adesc, "direction": direction})
+        lean_direction = "WE-ACCEPT in the model (satisfiable on %d subsets)" % sum(L.values()) if L is not None and any(L.values()) else "agree"
+        aiken_direction = "WE-ACCEPT in the codec (well formed)" if rep and wf else "agree"
+    direction = "; ".join(d for d in (lean_direction, aiken_direction) if d != "agree") or "agree"
+    rows.append({"id": c["id"], "sith": c["sith"], "n": c["n"], "keripy": kdesc, "lean": ldesc, "aiken": adesc, "direction": direction,
+                 "leanDirection": lean_direction, "aikenDirection": aiken_direction})
     md.append("| %s | `%s` | %d | %s | %s | %s | %s |" % (c["id"], json.dumps(c["sith"]), c["n"], kdesc, ldesc, adesc, direction))
 json.dump(rows, open(os.path.join(out, "thresholds-comparison.json"), "w"), indent=1)
 open(os.path.join(out, "THRESHOLDS.md"), "w").write("\n".join(md) + "\n")

@@ -130,5 +130,31 @@ if ADMISSION_OUT="$t" "${CMP[@]}" >/dev/null 2>&1; then
   expect_reject "R01 refused by the model: not a named exception (acceptance)" "disagreement is not a named exception: R01 at model" "$t" -- "${MAT[@]}" "$t" "$t/o"
 else echo "FAIL  the flipped model verdict was not readable"; fail=1; fi
 
+# the exact boundary of a named exception: another difference under the same ticket, or another verdict of the same engine, is not covered
+t="$(copy)"; jsonl_edit "$t" lean-thresholds.jsonl "
+import json
+for k,l in enumerate(lines):
+    if not l.strip():
+        continue
+    r=json.loads(l)
+    if r['id']=='T11':
+        assert r['satisfied']['01'] is True
+        r['satisfied']['01']=False
+        lines[k]=json.dumps(r)"
+if ADMISSION_OUT="$t" "${THR[@]}" >/dev/null 2>&1; then
+  expect_reject "T11 evaluated differently by the model besides its named codec refusal (acceptance)" "disagreement is not a named exception: T11 at threshold: model Threshold.satisfied" "$t" -- "${MAT[@]}" "$t" "$t/o"
+else echo "FAIL  the changed model threshold result was not readable"; fail=1; fi
+t="$(flip_chain aiken-registration.txt reg_I01 E2AidMismatch R4InceptionInvalid)"
+if ADMISSION_OUT="$t" "${REG[@]}" "$t/aiken-registration.txt" >/dev/null 2>&1; then
+  expect_reject "I01 answered another typed refusal than its named exception #590 (acceptance)" "disagreement differs from its named exception #590" "$t" -- "${MAT[@]}" "$t" "$t/o"
+else echo "FAIL  the changed registration verdict was not readable"; fail=1; fi
+
+# the lineage inventory: a case whose predecessor receipt is absent is rejected by the model reader and by the acceptance
+t="$(copy)"; json_edit "$t" keripy-results.json "
+c=[c for c in d['cases'] if c['id']=='R01'][0]
+c['steps']=[s for s in c['steps'] if s['role']!='context']"
+expect_reject "R01 without its predecessor receipt (model comparison)" "R01: step inventory differs from the corpus definition: missing ['icp']" "$t" -- "${CMP[@]}"
+expect_reject "R01 without its predecessor receipt (acceptance)" "R01: step inventory differs from the corpus definition: missing ['icp']" "$t" -- "${MAT[@]}" "$t" "$t/o"
+
 echo "$n controls, $([ $fail = 0 ] && echo all passed || echo FAILURES)"
 exit $fail

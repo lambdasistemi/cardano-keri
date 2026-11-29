@@ -9,13 +9,22 @@ listed as not comparable with the reason. Direction vocabulary:
   WE-REFUSE                   the model refuses what keripy admits
   not comparable              no like stage on the model side
 """
-import json, os
+import json, os, sys
+
+HERE_DIR = os.path.dirname(os.path.abspath(__file__))
 
 HERE = os.environ.get("ADMISSION_OUT") or os.getcwd()
 res = json.load(open(os.path.join(HERE, "keripy-results.json")))
 
 def die(msg):
     raise SystemExit("compare: " + msg)
+
+
+sys.path.insert(0, HERE_DIR)
+import keripy_admission as K  # noqa: E402  (the corpus definitions: the steps every case must have run)
+bad = K.inventory_problems(res["cases"])
+if bad:
+    die("; ".join(bad))
 
 
 subjects = [(c["id"], st["role"]) for c in res["cases"] for st in c["steps"] if st["role"] == "subject"]

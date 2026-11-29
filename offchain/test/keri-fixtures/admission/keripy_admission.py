@@ -330,6 +330,33 @@ lineage_case("W13", "rotation", "rotation", "cut every witness and add none, thr
              lambda L: wrot(L, [0, 1], [], 0, rcpt([0, 1], [], [])), wits=2, toad=2)
 
 
+def expected_inventory():
+    """{case id: [(label, role, ilk, said, prefix)]}: the steps each case must have run, from the corpus definitions
+    alone (no receipt is read), so that a receipt that lacks a predecessor step is told from one that has it."""
+    out = {}
+    for c in CASES:
+        out[c["id"]] = [(st["label"], st.get("role", "context"), sad_of(st["raw"])["t"], sad_of(st["raw"])["d"], sad_of(st["raw"])["i"])
+                        for st in c["build"]()]
+    return out
+
+
+def inventory_problems(received_cases):
+    """What differs between the steps the receipts report for each case and the steps the case must have run."""
+    expected = expected_inventory()
+    found = {c["id"]: [(s["label"], s["role"], s["ilk"], s["said"], s["pre"]) for s in c["steps"]] for c in received_cases}
+    problems = []
+    for cid, want in expected.items():
+        have = found.get(cid)
+        if have is None:
+            continue  # a missing case is reported by the caller as a missing case
+        if have != want:
+            missing = [w[0] for w in want if w not in have]
+            extra = [h[0] for h in have if h not in want]
+            problems.append("%s: step inventory differs from the corpus definition: missing %s, unexpected %s%s" % (
+                cid, missing, extra, "" if missing or extra else ", same steps in another order"))
+    return problems
+
+
 # ------------------------------------------------------------------ translation for the model driver
 _ids = {}
 

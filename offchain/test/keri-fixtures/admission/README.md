@@ -26,7 +26,7 @@ the comparisons and decides acceptance.
 
 ## Kept cases
 
-39 event cases and 25 threshold cases, 103 comparison rows.
+39 event cases and 25 threshold cases, 128 comparison rows: a threshold is compared once per engine (the model, the codec), so each engine's verdict is a row of its own.
 
 | kind | cases |
 |---|---|
@@ -41,23 +41,27 @@ short). A rotation runs against its inception as predecessor.
 
 ## Named exceptions
 
-A disagreement fails the run unless `EXCEPTIONS` in `matrix.py` names it with its issue. A named exception whose row now
-agrees also fails the run: the repair landed, delete the entry.
+A disagreement fails the run unless `EXCEPTIONS` in `matrix.py` names it. An exception is bound to one engine, one case,
+the exact keripy outcome and the exact verdict of that engine; a difference of another engine, another verdict of the same
+engine, or another keripy outcome is not covered and fails the run. A named exception whose row now agrees also fails
+the run: the repair landed, delete the entry.
 
-| row | keripy | repository | issue |
-|---|---|---|---|
-| I01, basic-prefix inception | persisted | `registration_predicate`: `E2AidMismatch` | #590 |
-| R17, rotation to an empty next commitment | persisted | `advance_predicate`: `Eq8CreatedIllFormed` | #591 |
-| T15, a weight of 3/2 | refused | `Threshold.satisfied` satisfiable by 2 of 4 subsets | #573 |
-| T11, unreduced weights | constructs, satisfiable | `well_formed` refuses (rule 10) | #597 |
-| T27, denominator above 2^32 | constructs, satisfiable | `well_formed` refuses (rule 11) | #597 |
+| row | engine | keripy | engine verdict | issue |
+|---|---|---|---|---|
+| I01, basic-prefix inception | `registration_predicate` | persisted | `E2AidMismatch` | #590 |
+| R17, rotation to an empty next commitment | `advance_predicate` | persisted | `Eq8CreatedIllFormed` | #591 |
+| T15, a weight of 3/2 | model `Threshold.satisfied` | refused | satisfied by 2 of 4 subsets | #573 |
+| T11, unreduced weights | codec `well_formed` | constructs, satisfiable | refuses (rule 10) | #597 |
+| T27, denominator above 2^32 | codec `well_formed` | constructs, satisfiable | refuses (rule 11) | #597 |
 
 ## Controls
 
 `controls.sh` runs on the receipts of the same run, after the matrix: the unmodified receipts pass every reporting path,
 and each mutation of a copy is rejected by the script that reads that receipt, with the stated reason. Among them, an
 ordinary case whose verdict is flipped (I02 on the chain, R01 in the model) fails acceptance as a disagreement that is not
-a named exception, and a named exception whose verdict is flipped (I01) fails it as stale. The others are a missing
+a named exception, and a named exception whose verdict is flipped (I01) fails it as stale. A second difference under a named ticket (T11 evaluated differently by the model) and another typed
+refusal for I01 fail acceptance as well. A case whose predecessor receipt is absent fails both the model reader and the
+acceptance: the steps each case must have run come from the corpus definitions, not from the receipts. The others are a missing
 or extra row, a missing model output, an unknown verdict, a second verdict, a missing evaluation receipt or completion
 summary, a missing signer subset, and a context readback that contradicts its status. A coverage exclusion is declared by
 the producer and never inferred from an absent line.

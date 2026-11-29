@@ -28,15 +28,19 @@ registration_list = load("registration-comparison.json")
 advance = {r["case"]: r for r in advance_list}
 registration = {r["case"]: r for r in registration_list}
 thresholds = load("thresholds-comparison.json")
-# The disagreements the repository knows and tracks: (case, layer) -> the issue that owns the repair. A disagreement not
-# listed here fails the run; so does a listed one that no longer disagrees (the repair landed: delete the entry).
-MODEL, REGISTRATION, ADVANCE, THRESHOLD = ("model (Lean, decoded inputs)", "Aiken registration_predicate",
-                                          "Aiken advance_predicate", "threshold (model and codec)")
+# The disagreements the repository knows and tracks. An exception is bound to one engine (the layer), one case, the exact
+# keripy outcome and the exact verdict of that engine, which together are the comparison boundary of the ticket. A
+# disagreement not listed fails the run; so does a listed one whose keripy outcome or engine verdict is anything other
+# than the named one, and a listed one that no longer disagrees (the repair landed: delete the entry).
+MODEL, REGISTRATION, ADVANCE = "model (Lean, decoded inputs)", "Aiken registration_predicate", "Aiken advance_predicate"
+THRESHOLD_MODEL, THRESHOLD_CODEC = "threshold: model Threshold.satisfied", "threshold: Aiken codec"
 EXCEPTIONS = {
-    ("I01", REGISTRATION): "#590",
-    ("R17", ADVANCE): "#591",
-    ("T15", THRESHOLD): "#573",
-    ("T11", THRESHOLD): "#597", ("T27", THRESHOLD): "#597",
+    ("I01", REGISTRATION): ("#590", "accepted", "E2AidMismatch"),
+    ("R17", ADVANCE): ("#591", "accepted", "Eq8CreatedIllFormed"),
+    ("T15", THRESHOLD_MODEL): ("#573", "refuses: ValueError: Invalid weight not 0 <= 3/2 <= 1.",
+                               "evaluates a threshold keripy refuses: satisfied by 2 of 4 subsets"),
+    ("T11", THRESHOLD_CODEC): ("#597", "admits (weighted)", "well_formed refuses"),
+    ("T27", THRESHOLD_CODEC): ("#597", "admits (weighted)", "well_formed refuses"),
 }
 problems = []
 
@@ -76,6 +80,7 @@ def relation(direction):
 rows = []
 # 1. the keripy receipts hold exactly the corpus; every step it persisted has an exact log readback (context steps included)
 exact("keripy results", [c["id"] for c in keripy], EXPECTED_EVENTS)
+problems.extend(K.inventory_problems(keripy))
 for c in keripy:
     for st in c["steps"]:
         if st["outcome"] == "accepted":
@@ -100,6 +105,10 @@ exact("model rows", [(m["case"], m["role"]) for m in model], EXPECTED_MODEL)
 for m in model:
     rows.append({"case": m["case"], "layer": MODEL, "input": "%s sn %s %s" % (m["ilk"], m["sn"], (m["said"] or "")[:12]),
                  "what": m["title"], "keripy": kdesc(m), "layer_result": m["model"], "relation": relation(m["direction"]), "tracker": ""})
+
+for m in model:  # the model asks for rotations only: a rotation without a model verdict, or an inception with one, is a defect of the run
+    if m["case"] in by_case and (relation(m["direction"]) == "no like surface") != (by_case[m["case"]]["family"] == "inception"):
+        problems.append("%s: the model row is %s" % (m["case"], m["direction"][:60]))
 
 # 3. the chain layers: every inception and every first rotation has a typed verdict
 exact("registration rows", [r["case"] for r in registration_list], EXPECTED_REGISTRATION)
@@ -139,9 +148,10 @@ for t in thresholds:
         problems.append("%s: no model result" % t["id"])
     if not t["aiken"] or "not representable" in t["aiken"]:
         problems.append("%s: not held by the codec" % t["id"])
-    rows.append({"case": t["id"], "layer": THRESHOLD, "input": json.dumps(t["sith"]) + " over %d keys" % t["n"], "what": "",
-                 "keripy": t["keripy"], "layer_result": "model: " + t["lean"] + "; codec: " + t["aiken"],
-                 "relation": "same verdict" if t["direction"] == "agree" else "DISAGREEMENT", "tracker": ""})
+    for layer, result, direction in ((THRESHOLD_MODEL, t["lean"], t["leanDirection"]), (THRESHOLD_CODEC, t["aiken"], t["aikenDirection"])):
+        rows.append({"case": t["id"], "layer": layer, "input": json.dumps(t["sith"]) + " over %d keys" % t["n"], "what": "",
+                     "keripy": t["keripy"], "layer_result": result,
+                     "relation": "same verdict" if direction == "agree" else "DISAGREEMENT", "tracker": ""})
 
 # 5. acceptance: every disagreement is a named exception, and every named exception still disagrees
 seen = {}
@@ -150,10 +160,15 @@ for r in rows:
     seen[key] = r
     if r["relation"] == "DISAGREEMENT":
         if key in EXCEPTIONS:
-            r["tracker"] = EXCEPTIONS[key]
+            issue, k_expected, l_expected = EXCEPTIONS[key]
+            if (r["keripy"], r["layer_result"]) == (k_expected, l_expected):
+                r["tracker"] = issue
+            else:
+                problems.append("disagreement differs from its named exception %s: %s at %s (expected keripy: %s, layer: %s; observed keripy: %s, layer: %s)" % (
+                    issue, r["case"], r["layer"], k_expected, l_expected, r["keripy"], r["layer_result"]))
         else:
             problems.append("disagreement is not a named exception: %s at %s (keripy: %s; layer: %s)" % (r["case"], r["layer"], r["keripy"], r["layer_result"]))
-for key, issue in EXCEPTIONS.items():
+for key, (issue, _k, _l) in EXCEPTIONS.items():
     if key not in seen:
         problems.append("named exception %s has no row: %s at %s" % (issue, key[0], key[1]))
     elif seen[key]["relation"] != "DISAGREEMENT":

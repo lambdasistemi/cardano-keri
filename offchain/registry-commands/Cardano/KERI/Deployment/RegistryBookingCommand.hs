@@ -36,6 +36,7 @@ module Cardano.KERI.Deployment.RegistryBookingCommand (
     runRegistryReturn,
     runRegistryReturnWith,
     runRegistryReturnReporting,
+    resolveGenerationFrom,
     printReturnEvent,
     renderReturnStopped,
     printFoldEvent,
@@ -222,18 +223,34 @@ registryFoldSettingsParser = do
     pure RegistryFoldSettings{..}
 
 {- | The blueprint of the generation the reference record names: the record names the attestation policies of the
-attested generation and none for the deployed one. `--blueprint` is used when it is of that generation; when it is not,
-the blueprint named by @CKERI_ATTESTED_BLUEPRINT@ (the attested generation's) is tried, and it alone: the record decides,
-nothing else is guessed. When neither is of the record's generation the first is kept and the load refuses it, naming
-the generation.
+attested generation and none for the deployed one. `--blueprint` is used when it is of that generation, and then nothing
+else is read: a file named by @CKERI_ATTESTED_BLUEPRINT@ that is unreadable or invalid does not touch a registry that
+has no use for it. When `--blueprint` is of the other generation, the blueprint named by @CKERI_ATTESTED_BLUEPRINT@ is
+read, and it alone is tried: the record decides, nothing else is guessed. When there is none, or it is not of the
+record's generation either, the first is kept and the load refuses it, naming the generation. The one path of the four
+entry points (register, fold on supplied state, fold from history, return).
 -}
 resolveGeneration :: Blueprint -> ReferenceRecord -> IO Blueprint
 resolveGeneration primary record = do
     named <- lookupEnv "CKERI_ATTESTED_BLUEPRINT"
-    others <- case named of
-        Nothing -> pure []
-        Just path -> loadBlueprint path >>= either (dieZero . ("blueprint-invalid: CKERI_ATTESTED_BLUEPRINT: " <>)) (pure . pure)
-    pure (fromMaybe primary (generationBlueprint record (primary : others)))
+    resolveGenerationFrom named primary record >>= either dieZero pure
+
+{- | The choice, given the path the environment names, if any: the refusal is the text of the failure to read the
+blueprint the record requires.
+-}
+resolveGenerationFrom :: Maybe FilePath -> Blueprint -> ReferenceRecord -> IO (Either String Blueprint)
+resolveGenerationFrom named primary record
+    | Just chosen <- generationBlueprint record [primary] = pure (Right chosen)
+    | otherwise = case named of
+        Nothing -> pure (Right primary)
+        Just path -> do
+            read' <- try @IOException (loadBlueprint path)
+            pure $ case read' of
+                Left failure -> Left (unusable path (show failure))
+                Right (Left invalid) -> Left (unusable path invalid)
+                Right (Right other) -> Right (fromMaybe primary (generationBlueprint record [primary, other]))
+  where
+    unusable path why = "blueprint-invalid: CKERI_ATTESTED_BLUEPRINT: " <> path <> ": " <> why
 
 stringSetting :: String -> String -> Opt.Parser String
 stringSetting name description =

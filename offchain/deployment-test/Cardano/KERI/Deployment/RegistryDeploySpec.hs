@@ -150,7 +150,7 @@ import Data.Set qualified as Set
 import Data.Word (Word8)
 import Lens.Micro ((&), (.~), (^.))
 import PlutusCore.Data qualified as PLC
-import System.Environment (getEnv)
+import System.Environment (getEnv, lookupEnv)
 import Test.Hspec (Spec, beforeAll, describe, expectationFailure, it, shouldBe, shouldSatisfy)
 
 -- ---------------------------------------------------------------------
@@ -909,7 +909,7 @@ spec = describe "#351 deploying a registry" $ do
             deployedBlueprint <- loadTestBlueprint
             let reference = OutputReference (BS.replicate 32 0x77) 0
                 payer = Payer walletAddress (walletOutputs <> moreFunds) singularFundingRules
-                limit = fromIntegral (pricedParameters ^. ppMaxTxSizeL) :: Integer
+                production = fromIntegral (pricedParameters ^. ppMaxTxSizeL) :: Integer
                 -- the publication of one script as a reference script, signed as a deployment signs, as it is serialised
                 publicationOf program = do
                     tx <- either (fail . show) pure (publishReferenceScript Nothing pricedParameters payer (Coin 40_000_000) (mkCageScript program))
@@ -947,9 +947,17 @@ spec = describe "#351 deploying a registry" $ do
                     common scripts
                         <> observersOf scripts ["hash proof", "lifecycle observer", "enforcement observer", "entitlement observer"]
                         <> [("fact policy", artifactProgram (attestationFact policies)), ("change policy", artifactProgram (attestationChange policies))]
+            -- the limit is the production one (the parameters' own, 16,384); a control may name a lower one, to show which script the
+            -- assertion below stops at
+            limit <- maybe production read <$> lookupEnv "KERI_PUBLICATION_LIMIT"
             deployedSizes <- measured deployedReach
             attestedSizes <- measured attestedReach
-            forM_ (deployedSizes <> attestedSizes) $ \(name, size) -> (name, toInteger size <= limit) `shouldBe` (name, True)
+            [ (generation, name, size)
+              | (generation, sizes) <- [("historical" :: String, deployedSizes), ("attested", attestedSizes)]
+              , (name, size) <- sizes
+              , toInteger size > limit
+              ]
+                `shouldBe` []
             deployedSizes
                 `shouldBe` [ ("booking attestation", 9_511)
                            , ("application", 11_106)

@@ -19,6 +19,7 @@ the previous one.
 module Cardano.KERI.Deployment.RegistryBookingChain (
     World (..),
     newWorld,
+    newWorldOver,
     runtimeOf,
     runtimeOfUnder,
     folderAddress,
@@ -205,8 +206,11 @@ slotStart slotMs slot = originMs + slot * slotMs
 
 -- | A registry deployed on a fresh chain whose slots last the given span.
 newWorld :: Integer -> IO World
-newWorld slotMs = do
-    blueprint <- loadTestBlueprint
+newWorld slotMs = loadTestBlueprint >>= \blueprint -> newWorldOver blueprint slotMs
+
+-- | A world over the registry the blueprint's generation deploys.
+newWorldOver :: Blueprint -> Integer -> IO World
+newWorldOver blueprint slotMs = do
     chainRef <- newIORef (newChain (walletOutputs <> folderOutputs))
     outcome <-
         deployOn

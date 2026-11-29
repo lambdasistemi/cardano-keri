@@ -15,20 +15,27 @@ that read a record (register, fold on supplied state, fold from history, return)
 module Cardano.KERI.Deployment.RegistryGenerationRoutingSpec (spec) where
 
 import Cardano.KERI.AID.Application (OutputReference (..))
+import Cardano.KERI.Deployment.KoiosRegistryRuntime (KoiosOpened (..))
 import Cardano.KERI.Deployment.RegistryBookingChain
 import Cardano.KERI.Deployment.RegistryBookingCommand
 import Cardano.KERI.Deployment.RegistryBookingCommandSpec (openerOver, runCaptured)
+import Cardano.KERI.Deployment.RegistryChain (RegistryRuntime (..))
 import Cardano.KERI.Deployment.RegistryDeploy (Deployed (..))
 import Cardano.KERI.Deployment.RegistryDeploySpec (noFaults, walletAddress)
 import Cardano.KERI.Deployment.RegistryFiles (ReferenceRecord (..), ScriptReference (..), writeDeploymentFiles)
 import Cardano.KERI.Deployment.RegistryKoiosCommandSpec (Wired (..), wire)
-import Cardano.KERI.Deployment.RegistryProvider (ProviderChoice (..))
+import Cardano.KERI.Deployment.RegistryProvider (Openers (..), ProviderChoice (..))
+import Cardano.KERI.Deployment.RegistrySnapshot (Snapshot (..), encodeSnapshot)
 import Cardano.KERI.Deployment.Script (Blueprint, loadBlueprint)
+import Cardano.Ledger.TxIn (TxIn)
 import Control.Exception (IOException, bracket, try)
 import Control.Monad (forM_)
 import Data.ByteString qualified as BS
 import Data.Either (fromLeft, isLeft)
+import Data.IORef (modifyIORef', newIORef, readIORef)
 import Data.List (isInfixOf)
+import Data.Set qualified as Set
+import Data.Text (Text)
 import Paths_cardano_keri (getDataFileName)
 import System.Directory (createDirectory, withCurrentDirectory)
 import System.Environment (getEnv, lookupEnv, setEnv, unsetEnv)
@@ -111,6 +118,18 @@ spec = describe "the generation of a registry is its reference record's" $ do
             it "an attested registry over a historical blueprint and a fallback of the deployed generation is refused by the load, which names the generation" $ do
                 (_, err) <- run AttestedOverHistorical ValidDeployed
                 (name, variable `isInfixOf` err) `shouldBe` (name, False)
+
+    describe "when the record requires the other generation, the four entry points are distinguished by what they do with it" $ do
+        forM_ (zip [0 :: Int ..] observedEntryPoints) $ \(_, (name, run)) -> describe name $ do
+            it "the attested blueprint named by the variable reaches the loader of the registry: its reference outputs, the policies' among them, are read" $ do
+                (_, err, queried) <- run CorrectAlternate
+                (name, "checkpoint-validator" `isInfixOf` err) `shouldBe` (name, False)
+                (name, length queried >= 7) `shouldBe` (name, True)
+            it "a readable alternate of the wrong generation is refused by the generation check, before any reference output is read" $ do
+                (code, err, queried) <- run WrongAlternate
+                (name, code) `shouldBe` (name, ExitFailure 1)
+                (name, "checkpoint-validator" `isInfixOf` err, "--blueprint" `isInfixOf` err) `shouldBe` (name, True, True)
+                (name, queried) `shouldBe` (name, [])
 
 -- | Which registry is read over which blueprint.
 data Scenario = Historical | AttestedOverAttested | AttestedOverHistorical
@@ -244,3 +263,100 @@ viaFoldHistory scenario fallback = withScenario scenario fallback $ \world work 
     pure $ case reached of
         Left opener -> (ExitSuccess, "the fold opener was reached: " <> show opener)
         Right (code, _, err) -> (code, err)
+
+-- | What the fallback file is, when the record is of the attested generation and `--blueprint` is of the deployed one.
+data Alternate = CorrectAlternate | WrongAlternate
+    deriving stock (Show, Eq)
+
+{- | One entry point over a registry of the attested generation: its exit, what it printed as an error, and the reference
+outputs the loader asked the chain for (none when the generation check refused before the read).
+-}
+type ObservedEntryPoint = Alternate -> IO (ExitCode, String, [TxIn])
+
+observedEntryPoints :: [(String, ObservedEntryPoint)]
+observedEntryPoints =
+    [ ("register", observedRegister)
+    , ("fold on supplied state", observedFoldSupplied)
+    , ("return", observedReturn)
+    , ("fold from history", observedFoldHistory)
+    ]
+
+-- | The runtime of a world with the reference outputs it is asked for noted.
+noting :: RegistryRuntime -> IO (RegistryRuntime, IO [TxIn])
+noting base = do
+    asked <- newIORef []
+    pure (base{rtOutputs = \refs -> modifyIORef' asked (<> Set.toList refs) >> rtOutputs base refs}, readIORef asked)
+
+{- | The files of a registry of the attested generation really deployed, the deployed blueprint as `--blueprint`, and the
+alternate the variable names.
+-}
+withAttestedRegistry :: Alternate -> (World -> FilePath -> FilePath -> FilePath -> FilePath -> IO a) -> IO a
+withAttestedRegistry alternate action = withSystemTempDirectory "generation-routing-attested" $ \scratch -> do
+    (_, attested, deployedPath, attestedPath) <- blueprints
+    world <- newWorldOver attested 1_000
+    let work = scratch </> "work"
+        identityFile = scratch </> "release-identity.json"
+        recordFile = scratch </> "reference-outputs.json"
+    createDirectory work
+    written <- writeDeploymentFiles identityFile recordFile (deployedIdentity (worldDeployed world)) (deployedRecord (worldDeployed world))
+    either (fail . show) pure written
+    withFallback (Just (case alternate of CorrectAlternate -> attestedPath; WrongAlternate -> deployedPath)) $
+        action world work identityFile recordFile deployedPath
+
+observedRegister :: ObservedEntryPoint
+observedRegister alternate = withAttestedRegistry alternate $ \world work identityFile recordFile primary -> do
+    settings <- registerSettings identityFile recordFile primary work
+    (runtime, queried) <- noting (runtimeOf noFaults world)
+    (code, _, err) <- withCurrentDirectory work (runCaptured (runRegistryRegisterWith (\_ use -> use (runtime, walletAddress)) settings))
+    (,,) code err <$> queried
+
+observedFoldSupplied :: ObservedEntryPoint
+observedFoldSupplied alternate = withAttestedRegistry alternate $ \world work identityFile recordFile primary -> do
+    (runtime, queried) <- noting (runtimeOf noFaults world)
+    let snapshot = work </> "snapshot.json"
+        settings =
+            (foldSettings identityFile recordFile primary work (ProviderChoice (Just "no-node.socket") Nothing Nothing Nothing))
+                { rfRequest = aRequest
+                , rfSnapshot = snapshot
+                }
+    BS.writeFile snapshot (encodeSnapshot (Snapshot "the deployer" [] []))
+    (code, _, err) <- withCurrentDirectory work (runCaptured (runRegistryFoldWith (\_ use -> use (runtime, walletAddress)) settings))
+    (,,) code err <$> queried
+
+observedReturn :: ObservedEntryPoint
+observedReturn alternate = withAttestedRegistry alternate $ \world work identityFile recordFile primary -> do
+    (runtime, queried) <- noting (runtimeOf noFaults world)
+    let settings =
+            RegistryReturnSettings
+                { rnNetworkMagic = 42
+                , rnBlueprint = primary
+                , rnProvider = ProviderChoice (Just "no-node.socket") Nothing Nothing Nothing
+                , rnFundingAddress = "addr_test1unused"
+                , rnSigningKeyFile = Just "no-key.skey"
+                , rnVault = Nothing
+                , rnPassphraseFd = Nothing
+                , rnTimeoutSeconds = 5
+                , rnReleaseIdentity = identityFile
+                , rnReferenceRecord = recordFile
+                , rnRequest = aRequest
+                }
+    (code, _, err) <- withCurrentDirectory work (runCaptured (runRegistryReturnWith (\_ use -> use (runtime, walletAddress)) settings))
+    (,,) code err <$> queried
+
+observedFoldHistory :: ObservedEntryPoint
+observedFoldHistory alternate = withAttestedRegistry alternate $ \world work identityFile recordFile primary -> do
+    (runtime, queried) <- noting (runtimeOf noFaults world)
+    let koios = ProviderChoice{chosenNodeSocket = Nothing, chosenKoiosUrl = Just "http://koios.invalid/api/v1", chosenKoiosTokenFile = Nothing, chosenNetworkTime = Nothing}
+        settings = (foldSettings identityFile recordFile primary work koios){rfSnapshot = "", rfPending = [aRequest]}
+        openers =
+            Openers
+                { openersNode = \_ _ -> fail "the node was reached"
+                , openersKoios = \_ _ -> fail "the Koios opener was reached"
+                , openersKoiosFold = \_ use -> use (KoiosOpened runtime (\_ -> fail "a session of the chain was acquired")) walletAddress
+                }
+    (code, _, err) <- withCurrentDirectory work (runCaptured (runRegistryFoldOver (hPutStrLn stderr) openers settings))
+    (,,) code err <$> queried
+
+-- | A request named in the form the commands read: a transaction id and an index.
+aRequest :: Text
+aRequest = "00000000000000000000000000000000000000000000000000000000000000aa#0"

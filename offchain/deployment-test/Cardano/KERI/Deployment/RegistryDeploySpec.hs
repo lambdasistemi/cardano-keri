@@ -947,11 +947,16 @@ spec = describe "#351 deploying a registry" $ do
                     common scripts
                         <> observersOf scripts ["hash proof", "lifecycle observer", "enforcement observer", "entitlement observer"]
                         <> [("fact policy", artifactProgram (attestationFact policies)), ("change policy", artifactProgram (attestationChange policies))]
-            -- the limit is the production one (the parameters' own, 16,384); a control may name a lower one, to show which script the
-            -- assertion below stops at
-            limit <- maybe production read <$> lookupEnv "KERI_PUBLICATION_LIMIT"
+            -- the ceiling is the production one (the parameters' own, 16,384) and nothing can raise it: a control may name a lower limit,
+            -- to show which script the assertion below stops at, and a higher one is of no effect
+            override <- fmap read <$> lookupEnv "KERI_PUBLICATION_LIMIT"
+            let limit = maybe production (min production) override
+            -- a control may add to the attested inventory the one script of the generation that is not reachable and does not fit
+            -- (the advance observer of its blueprint), to show that the assertion stops at it
+            extra <- lookupEnv "KERI_PUBLICATION_EXTRA"
+            let oversized = [("advance observer, unreachable", artifactProgram (observerAdvance (scriptsObservers scripts))) | extra == Just "attested-advance-observer"]
             deployedSizes <- measured deployedReach
-            attestedSizes <- measured attestedReach
+            attestedSizes <- measured (attestedReach <> oversized)
             [ (generation, name, size)
               | (generation, sizes) <- [("historical" :: String, deployedSizes), ("attested", attestedSizes)]
               , (name, size) <- sizes

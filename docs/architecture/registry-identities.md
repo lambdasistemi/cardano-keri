@@ -70,7 +70,7 @@ blueprint of the other generation is refused when they are read back.
 <!-- identities:begin -->
 | What | Value |
 |---|---|
-| Lean model revision | `1be977c3331bfe90a27db940182a8601baf90af2` |
+| Lean model revision | `fea14ddb7fc67c84f163f439889e6f3e6eabc0f0` |
 | Public Singular commit | `d69ab005c3b710aeebf033d3c5cd08c56feb5643` |
 | Aiken compiler | `1.1.23` |
 | Network discriminator | `0` |
@@ -105,7 +105,7 @@ blueprint of the other generation is refused when they are read back.
 | Attested fact policy program bytes | `11461` |
 | Attested change policy hash | `cbfd62679358cf6500e82fa2b8694c637d525edeb23338fd226fac55` |
 | Attested change policy program bytes | `13869` |
-| Attested checkpoint validator script hash | `38c78d7c25b21c512fab485f47cc328d1603d37eb0aa5b74da31326d` |
+| Attested checkpoint validator script hash | `0548b0f7e16e0e7ab472ba000fbb08be08b5b03dc8c130ee15a5842e` |
 | Attested checkpoint validator program bytes | `10453` |
 <!-- identities:end -->
 

@@ -590,13 +590,18 @@ spec = describe "the two-policy advance, as the ledger evaluates it" $ do
             path <- getEnv "KERI_CHECKPOINT_BLUEPRINT"
             bytes <- BS.readFile path
             show (hash bytes :: Digest SHA256)
-                `shouldBe` "523fd1b732ec53bdb2c2be2b13794d0f74721bca43043e5426b0eaf0400ace75"
+                `shouldBe` "3f3203b1338ef778ed4418f78d30f59c39618dd3de631c57cd507873518a6436"
         it "differ in the checkpoint and the two policies only: every other validator's program is the same" $ do
             deployed <- getEnv "KERI_CHECKPOINT_BLUEPRINT" >>= validatorCodes
             attested <- getEnv "KERI_ATTESTED_BLUEPRINT" >>= validatorCodes
             [title | (title, code) <- attested, Just code' <- [lookup title deployed], code /= code']
                 `shouldSatisfy` (\differing -> not (null differing) && all (T.isPrefixOf "checkpoint_register.") differing)
-            sort [title | (title, _) <- attested, isNothing (lookup title deployed)]
+            -- the deployed blueprint holds a projection of its sources: the programs of whole modules it leaves out are
+            -- neither compared nor counted; every other program the attested blueprint adds is one of the two policies
+            let moduleOf = T.takeWhile (/= '.')
+                deployedModules = map (moduleOf . fst) deployed
+                added = [title | (title, _) <- attested, isNothing (lookup title deployed), moduleOf title `elem` deployedModules || "_attestation." `T.isInfixOf` title]
+            sort added
                 `shouldBe` [ "advance_attestation.advance_attestation.else"
                            , "advance_attestation.advance_attestation.mint"
                            , "event_attestation.event_attestation.else"

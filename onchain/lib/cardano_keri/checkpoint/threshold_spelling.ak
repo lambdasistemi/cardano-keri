@@ -399,20 +399,12 @@ pub fn spelled_from(
   }
 }
 
-/// Whether the threshold spelled where rival evidence points denotes `expected`. The offset names the first byte of the
-/// content of a string, or of a number or an array; a string's opening quote is the byte before.
-pub fn spelled_at_offset(
-  raw: ByteArray,
-  offset: Int,
-  expected: Threshold,
-) -> Bool {
-  let start = if offset > 0 && at(raw, offset - 1) == 34 {
-    offset - 1
+/// Where the content of the token that starts at `pos` starts: the byte after the opening quote of a string, `pos` itself for a
+/// number or an array.
+pub fn token_offset(raw: ByteArray, pos: Int) -> Int {
+  if pos >= 0 && at(raw, pos) == 34 {
+    pos + 1
   } else {
-    offset
-  }
-  offset >= 0 && when spelled(raw, start, expected) is {
-    Some(_) -> True
-    None -> False
+    pos
   }
 }

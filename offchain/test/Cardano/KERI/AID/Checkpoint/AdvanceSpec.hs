@@ -66,6 +66,7 @@ import Cardano.KERI.AID.Checkpoint.Message (
     SpentCheckpoint (..),
     deriveAidAssetName,
  )
+import Cardano.KERI.AID.Checkpoint.Qualified (codeD, qualify)
 import Cardano.KERI.AID.Checkpoint.Threshold (
     Threshold (..),
     Weight (..),
@@ -701,7 +702,10 @@ signedFactEvidence =
                         ]
                     ]
             spent = live curKeys nextKeys
-            successor = live (PLC.List [PLC.B (BS.replicate 32 0x05), PLC.B (BS.replicate 32 0x06)]) (PLC.List [PLC.B (BS.replicate 32 0x07)])
+            -- the datum keeps the current keys as the qualified text they were signed in; the fact names their raw payloads
+            qualifiedKey byte = PLC.B (qualify codeD (BS.replicate 32 byte))
+            successor = live (PLC.List [qualifiedKey 0x05, qualifiedKey 0x06]) (PLC.List [PLC.B (BS.replicate 32 0x07)])
+            unqualified = live (PLC.List [PLC.B (BS.replicate 32 0x05)]) (PLC.List [PLC.B (BS.replicate 32 0x07)])
             evidence = advanceEvidenceData (AdvanceEvidence "the signed event" [] [] [(0, BS.replicate 64 1), (1, BS.replicate 64 2)] [])
             fieldsOf = \case
                 PLC.Constr 0 fields -> fields
@@ -711,6 +715,11 @@ signedFactEvidence =
             fmap (take 1 . fieldsOf) fact `shouldBe` Just [PLC.B "the signed event"]
             fmap (length . fieldsOf) fact `shouldBe` Just 9
             (fact >>= signedFactName) `shouldSatisfy` (/= Nothing)
+        it "names the successor's current keys by their raw payloads, not by the qualified text the datum keeps" $ \_ -> do
+            let fact = signedFactForAdvance spent successor evidence
+            fmap (take 1 . drop 1 . fieldsOf) fact `shouldBe` Just [PLC.List [PLC.B (BS.replicate 32 0x05), PLC.B (BS.replicate 32 0x06)]]
+        it "refuses a successor whose current keys are not qualified keys" $ \_ ->
+            signedFactForAdvance spent unqualified evidence `shouldBe` Nothing
         it "reads the spent next commitments and threshold, not the successor's" $ \_ -> do
             let fact = signedFactForAdvance spent successor evidence
             fmap (take 2 . drop 5 . fieldsOf) fact `shouldBe` Just [nextKeys, threshold 2]

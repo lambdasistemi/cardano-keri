@@ -90,6 +90,13 @@
           '';
         };
 
+        # The keripy environment and its libsodium, for the flake check that runs the
+        # admission acceptance (offchain/flake.nix, input keriFixtures).
+        packages = {
+          inherit venv;
+          libsodium = pkgs.libsodium;
+        };
+
         apps.gen = {
           type = "app";
           program = "${genScript}/bin/gen-fixtures";

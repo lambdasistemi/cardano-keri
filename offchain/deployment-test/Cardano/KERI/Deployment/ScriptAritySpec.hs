@@ -40,6 +40,11 @@ module Cardano.KERI.Deployment.ScriptAritySpec (
     derivedControlMain,
 ) where
 
+import Cardano.KERI.Deployment.AdvanceAttestationScripts (
+    AdvanceAttestation (..),
+    deriveAdvanceAttestation,
+    deriveAttestedCheckpoint,
+ )
 import Cardano.KERI.Deployment.EndpointBoardManifest (
     frozenEndpointBoardPolicyId,
  )
@@ -50,16 +55,20 @@ import Cardano.KERI.Deployment.Manifest (
 import Cardano.KERI.Deployment.RegistryFixture (fixtureApplicationPolicy, fixtureRegistry)
 import Cardano.KERI.Deployment.Script (
     Blueprint (..),
+    Observers (..),
     RegistryIdentity (..),
     ScriptArtifact (..),
     Validator (..),
     applyCommitmentParams,
     applyParams,
+    deployedCheckpointTerms,
     deriveBoardScript,
+    deriveObserverScripts,
     deriveV1Scripts,
     extractCompiledCodeExact,
     loadBlueprint,
     mkAppliedArtifact,
+    scriptHashBytes,
     scriptHashText,
     v1CheckpointVersion,
     v1CommitmentParameters,
@@ -201,6 +210,80 @@ spec :: Spec
 spec = do
     boardTargetApplicationSpec
     registerAritySpec
+    attestedGenerationSpec
+
+{- | The attested generation of the current source build
+(@KERI_ATTESTED_BLUEPRINT@), beside the deployed generation's historical
+inventory above, which is unchanged. The census over the current build holds the
+historical classification and the two policies of the two-policy advance, each
+bound by the production derivation: what the derivation applied is recovered from
+the artifact and compared with the arity the blueprint declares and with the
+arguments the derivation is specified to apply. The checkpoint of this generation
+is bound the same way, to the change policy's hash.
+-}
+attestedGenerationSpec :: Spec
+attestedGenerationSpec =
+    describe "S576 attested generation arity" $ do
+        it "s576_every_attested_group_is_classified_and_bound" $ do
+            path <- getEnv "KERI_ATTESTED_BLUEPRINT"
+            bytes <- BS.readFile path
+            value <- either fail pure (Aeson.eitherDecodeStrict' bytes)
+            titles <- either fail pure (validatorTitles value)
+            declared <- either fail pure (declaredParameters value)
+            programs <- either fail pure (compiledPrograms value)
+            blueprint <- loadBlueprint path >>= either fail pure
+            let classified = map fst groupBoundaries <> map fst attestedGroups
+                declaredFor' group =
+                    case [length ps | (title, ps) <- Map.toList declared, validatorOf title == group] of
+                        (n : _) -> n
+                        [] -> -1
+                programOfGroup group =
+                    case [program | (title, program) <- Map.toList programs, validatorOf title == group] of
+                        (program : _) -> pure program
+                        [] -> fail (T.unpack group <> " carries no compiled code")
+            -- the census of the attested blueprint: every group classified, none stale
+            groupCensus titles classified `shouldBe` Right ()
+            -- shown able to fail: a group the classification does not know
+            groupCensus (titles <> ["s576_new.s576_new.mint"]) classified `shouldSatisfy` isLeft
+            -- the two policies and the checkpoint, bound by the production derivation
+            attestation <- either fail pure (deriveAdvanceAttestation blueprint)
+            observers <- either fail pure (deriveObserverScripts deployedCheckpointTerms blueprint)
+            checkpoint <-
+                either
+                    fail
+                    pure
+                    ( deriveAttestedCheckpoint
+                        deployedCheckpointTerms
+                        fixtureRegistry
+                        fixtureApplicationPolicy
+                        attestation
+                        observers
+                        blueprint
+                    )
+            let factHash = scriptHashBytes (artifactScriptHash (attestationFact attestation))
+                changeHash = scriptHashBytes (artifactScriptHash (attestationChange attestation))
+                recovered group artifact = do
+                    raw <- programOfGroup group
+                    either fail pure (appliedArguments raw (artifactProgram artifact))
+            factArguments <- recovered "event_attestation.event_attestation" (attestationFact attestation)
+            changeArguments <- recovered "advance_attestation.advance_attestation" (attestationChange attestation)
+            checkpointArguments <- recovered "checkpoint_register.checkpoint_register" checkpoint
+            factArguments `shouldBe` [I v1CheckpointVersion]
+            changeArguments `shouldBe` [I v1CheckpointVersion, B factHash]
+            length factArguments `shouldBe` declaredFor' "event_attestation.event_attestation"
+            length changeArguments `shouldBe` declaredFor' "advance_attestation.advance_attestation"
+            length checkpointArguments `shouldBe` declaredFor' "checkpoint_register.checkpoint_register"
+            -- the third argument of the checkpoint is the change policy, not the advance observer
+            take 1 (drop 2 checkpointArguments) `shouldBe` [B changeHash]
+            take 1 (drop 2 checkpointArguments)
+                `shouldNotBe` [B (scriptHashBytes (artifactScriptHash (observerAdvance observers)))]
+
+-- | The groups of the attested generation that the historical inventory does not hold.
+attestedGroups :: [(Text, ())]
+attestedGroups =
+    [ ("event_attestation.event_attestation", ())
+    , ("advance_attestation.advance_attestation", ())
+    ]
 
 registerAritySpec :: Spec
 registerAritySpec = beforeAll withFixture $
@@ -237,7 +320,7 @@ registerAritySpec = beforeAll withFixture $
                 -- program is applied somewhere else would keep an unchecked
                 -- deployment identity out of every control above.
                 let rawTitles = fixtureTitles fixture
-                    classified = map fst groupBoundaries
+                    classified = projectedInventory
                 -- Set equality both ways, over the RAW title list: a new group
                 -- in the blueprint is unclassified and fails, a classification
                 -- whose group has gone is stale and fails, and a duplicated
@@ -277,7 +360,7 @@ registerAritySpec = beforeAll withFixture $
                                 == group
                             ]
                                 `shouldBe` []
-                    | (group, boundary) <- groupBoundaries
+                    | (group, boundary) <- boundariesOf projectedInventory
                     ]
 
         it "s254_r_declared_arity_mutant_rejects" $ \fixture -> do
@@ -824,6 +907,47 @@ groupBoundaries =
         )
     ]
 
+{- | The two inventories of validator groups a blueprint of the deployed generation may hold, each fixed here and none
+derived from the artifact under test: the groups of the projection committed in @offchain/deployed-generation@, and
+the groups of the full blueprint of the same sources (every classified group). A blueprint passes the census when its
+groups are exactly one of the two: a group lost from either, or a group of the other restored to the projection, is a
+disagreement in both directions of 'groupCensus'.
+-}
+projectedInventory :: [Text]
+projectedInventory =
+    [ "hash_proof.hash_proof"
+    , "bounty_commitment.bounty_commitment"
+    , "checkpoint_observer.observer_lifecycle"
+    , "checkpoint_observer.observer_advance"
+    , "checkpoint_observer.observer_enforcement"
+    , "checkpoint_observer.observer_entitlement"
+    , "checkpoint_register.checkpoint_register"
+    , "endpoint_board.endpoint_board"
+    , "booking_attestation.booking_attestation"
+    , "keri_application.keri_application"
+    , "consumer_identity_example.consumer_identity_example"
+    ]
+
+-- | The inventory the blueprint's groups are exactly, or why neither.
+inventoryOf :: [Text] -> Either String [Text]
+inventoryOf titles =
+    case groupCensus titles projectedInventory of
+        Right () -> Right projectedInventory
+        Left projectedWhy -> case groupCensus titles (map fst groupBoundaries) of
+            Right () -> Right (map fst groupBoundaries)
+            Left fullWhy ->
+                Left
+                    ( "the blueprint holds neither the projected inventory ("
+                        <> projectedWhy
+                        <> ") nor the full inventory ("
+                        <> fullWhy
+                        <> ")"
+                    )
+
+-- | The classification of the groups of an inventory.
+boundariesOf :: [Text] -> [(Text, Boundary)]
+boundariesOf inventory = [entry | entry@(group, _) <- groupBoundaries, group `elem` inventory]
+
 -- | S0 groups are measured raw skeletons, not published deployment identities.
 s0MeasurementBoundary :: Text
 s0MeasurementBoundary =
@@ -1118,6 +1242,14 @@ entitlementSpecPath :: FilePath
 entitlementSpecPath =
     "offchain/deployment-test/Cardano/KERI/Deployment/BountyEntitlementSpec.hs"
 
+{- | The registry derivation specification, which applies parameters to the compiled programs on its own, apart from the
+production derivation, to compare the artifacts the derivation produces. It is a test that applies, so it is counted
+beside the production appliers and its applications are declared.
+-}
+registryScriptsSpecPath :: FilePath
+registryScriptsSpecPath =
+    "offchain/deployment-test/Cardano/KERI/Deployment/RegistryScriptsSpec.hs"
+
 {- | The checkpoint E2E driver, which applies the #271 commitment parameters to
 deploy that program on a throwaway devnet (#280).
 
@@ -1186,7 +1318,7 @@ defaultScanConfig root =
     ScanConfig
         { scanRoot = root
         , scanHorizonRoot = "offchain/deployment"
-        , scanHorizonExtras = [cageBuilderPath]
+        , scanHorizonExtras = [cageBuilderPath, registryScriptsSpecPath]
         , scanExclusions =
             [ "offchain/deployment-test/Cardano/KERI/Deployment/ScriptAritySpec.hs"
             , entitlementSpecPath
@@ -1484,24 +1616,28 @@ disappearing are equally a catch.
 declaredApplications :: [CensusRow]
 declaredApplications =
     [ CensusRow deploymentScriptPath "applyCommitmentParams" 1
-    , CensusRow deploymentScriptPath "applyDataArgs" 4
+    , CensusRow deploymentScriptPath "applyDataArgs" 3
     , CensusRow deploymentScriptPath "applyProgram" 1
     , CensusRow deploymentScriptPath "mkAppliedArtifact" 9
+    , CensusRow (deploymentModule "AdvanceAttestationScripts") "mkAppliedArtifact" 3
+    , CensusRow (deploymentModule "Registry") "mkAppliedArtifact" 1
     , CensusRow cageBuilderPath "applyParams" 1
+    , CensusRow registryScriptsSpecPath "applyDataArgs" 4
     ]
 
 {- | The version-shaped name occurrences this candidate declares.
 
 Every row is a name the corrected tree still uses, and each is a use rather
-than a residue: the manifest and endpoint-board schema versions are published
-fields, @v1CheckpointVersion@ is the surviving checkpoint-family constant the
+than a residue: the manifest, endpoint-board, registry record and snapshot
+schema versions are published fields, @v1CheckpointVersion@ is the surviving checkpoint-family constant the
 register no longer applies, and @cageVersion@ belongs to the cage harness.  A
 row disappearing is as much a catch as a row appearing, so cutting one of these
 without amending this table fails the control.
 -}
 declaredVersions :: [CensusRow]
 declaredVersions =
-    [ CensusRow (deploymentModule "EndpointBoard") "replyVersion" 2
+    [ CensusRow (deploymentModule "AdvanceAttestationScripts") "v1CheckpointVersion" 3
+    , CensusRow (deploymentModule "EndpointBoard") "replyVersion" 2
     , CensusRow (deploymentModule "EndpointBoard") "validateEventVersion" 4
     , CensusRow (deploymentModule "EndpointBoard") "version" 2
     , CensusRow
@@ -1512,11 +1648,18 @@ declaredVersions =
         (deploymentModule "EndpointBoardTransaction")
         "endpointBoardManifestSchemaVersion"
         1
+    , CensusRow (deploymentModule "RegistryFiles") "RecordUnknownSchemaVersion" 2
+    , CensusRow (deploymentModule "RegistryFiles") "legacySchemaVersion" 4
+    , CensusRow (deploymentModule "RegistryFiles") "recordSchemaVersion" 6
+    , CensusRow (deploymentModule "RegistryFiles") "version" 4
+    , CensusRow (deploymentModule "RegistrySnapshot") "SnapshotUnknownSchemaVersion" 2
+    , CensusRow (deploymentModule "RegistrySnapshot") "schemaVersion" 5
+    , CensusRow (deploymentModule "RegistrySnapshot") "version" 3
     , CensusRow (deploymentModule "Manifest") "manifestSchemaVersion" 4
     , CensusRow (deploymentModule "Manifest") "parameterCheckpointVersion" 3
     , CensusRow (deploymentModule "Manifest") "v1CheckpointVersion" 2
     , CensusRow deploymentScriptPath "v1CheckpointVersion" 7
-    , CensusRow deploymentScriptPath "version" 10
+    , CensusRow deploymentScriptPath "version" 8
     , CensusRow deploymentScriptPath "versionTag" 2
     , CensusRow cageBuilderPath "cageVersion" 4
     ]
@@ -1543,17 +1686,16 @@ blueprintFacts = do
         applied <- registerArguments fixture
         expected <- expectedRegisterArguments fixture
         let declared = declaredFor fixture registerTitle
-            classified = map fst groupBoundaries
             proved :: [(String, Bool)]
             proved =
                 [ ("register declares no version-shaped parameter", not (any isVersionShaped declared))
                 , ("register applies exactly its declared parameters", length applied == length declared)
                 , ("register applies this derivation's own arguments", applied == expected)
                 ]
-        pure $ case groupCensus (fixtureTitles fixture) classified of
+        pure $ case inventoryOf (fixtureTitles fixture) of
             Left reason -> Left reason
-            Right () -> case [name | (name, held) <- proved, not held] of
-                [] -> Right (length classified, length proved)
+            Right inventory -> case [name | (name, held) <- proved, not held] of
+                [] -> Right (length inventory, length proved)
                 unproved -> Left ("blueprint facts unproved: " <> show unproved)
 
 {- | Compare what this control declares against what the syntax trees say.
@@ -1816,6 +1958,16 @@ selfTestLegs =
                 config
                     { scanExclusions =
                         scanExclusions config <> ["offchain/deployment/Absent.hs"]
+                    }
+            )
+    , SelfTestLeg "registry-scripts-spec-extra-removed" $ \_ config ->
+        pure
+            ( Right
+                config
+                    { scanHorizonExtras =
+                        filter
+                            (/= registryScriptsSpecPath)
+                            (scanHorizonExtras config)
                     }
             )
     , SelfTestLeg "declared-extra-absent" $ \_ config ->

@@ -2,7 +2,9 @@
 //// (`key_state_inception_well_formed`). The declaration rule: a numeric threshold within the commitments, or weighted
 //// clauses that are each non-empty, whose weights number at most the commitments, whose individual weights are at most
 //// one with positive denominators, and whose every clause totals at least one, in any spelling of the weights. Clause
-//// boundaries and the order of the commitments are the declaration's own. Every later key state keeps the strict rule.
+//// boundaries and the order of the commitments are the declaration's own. The general key-state rule
+//// (`key_state_well_formed`, the write-time rule of a stored datum) keeps the strict partition; the state a rotation creates
+//// follows the declaration rule (rotation_width_tests.ak).
 
 use cardano_keri/checkpoint/datum.{
   DatumInvalid, DatumValid, KeyStateView, NextIllFormed,
@@ -133,7 +135,7 @@ test duplicate_commitments_are_refused() {
   refused([digest_a, digest_a], Weighted([[w(1, 2), w(1, 2)]]))
 }
 
-// ---- later key states keep the strict rule -------------------------------------------------------------------------
+// ---- the general key-state rule keeps the strict rule -------------------------------------------------------------------------
 
 test a_later_key_state_still_refuses_unreduced_weights() {
   key_state_well_formed(

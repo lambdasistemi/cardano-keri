@@ -1,11 +1,12 @@
 module Main (main) where
 
+import Cardano.KERI.Deployment.AdvanceAttestationBoundarySpec qualified as AdvanceAttestationBoundarySpec
 import Cardano.KERI.Deployment.AdvancePackageSpec qualified as AdvancePackageSpec
 import Cardano.KERI.Deployment.AdvanceSpec qualified as AdvanceSpec
 import Cardano.KERI.Deployment.AttestationBoundarySpec qualified as AttestationBoundarySpec
+import Cardano.KERI.Deployment.AttestedRegistrySpec qualified as AttestedRegistrySpec
 import Cardano.KERI.Deployment.BountyEntitlementSpec qualified as BountyEntitlementSpec
 import Cardano.KERI.Deployment.ChainIndexSpec qualified as ChainIndexSpec
-import Cardano.KERI.Deployment.CompiledEntryPointsSpec qualified as CompiledEntryPointsSpec
 import Cardano.KERI.Deployment.EndpointBoardSpec qualified as EndpointBoardSpec
 import Cardano.KERI.Deployment.EndpointBoardTransactionSpec qualified as EndpointBoardTransactionSpec
 import Cardano.KERI.Deployment.FreezePackageSpec qualified as FreezePackageSpec
@@ -16,6 +17,7 @@ import Cardano.KERI.Deployment.KoiosSettlementSpec qualified as KoiosSettlementS
 import Cardano.KERI.Deployment.KoiosSubmissionSpec qualified as KoiosSubmissionSpec
 import Cardano.KERI.Deployment.ManifestSpec qualified as ManifestSpec
 import Cardano.KERI.Deployment.RegistrationSpec qualified as RegistrationSpec
+import Cardano.KERI.Deployment.RegistryAdvanceEvaluationSpec qualified as RegistryAdvanceEvaluationSpec
 import Cardano.KERI.Deployment.RegistryApplicationSpec qualified as RegistryApplicationSpec
 import Cardano.KERI.Deployment.RegistryAttemptSpec qualified as RegistryAttemptSpec
 import Cardano.KERI.Deployment.RegistryBookingCommandSpec qualified as RegistryBookingCommandSpec
@@ -29,6 +31,7 @@ import Cardano.KERI.Deployment.RegistryFilesSpec qualified as RegistryFilesSpec
 import Cardano.KERI.Deployment.RegistryFoldHandoffSpec qualified as RegistryFoldHandoffSpec
 import Cardano.KERI.Deployment.RegistryFoldSpec qualified as RegistryFoldSpec
 import Cardano.KERI.Deployment.RegistryFoldV3Spec qualified as RegistryFoldV3Spec
+import Cardano.KERI.Deployment.RegistryGenerationRoutingSpec qualified as RegistryGenerationRoutingSpec
 import Cardano.KERI.Deployment.RegistryKoiosCommandSpec qualified as RegistryKoiosCommandSpec
 import Cardano.KERI.Deployment.RegistryKoiosRecordedSpec qualified as RegistryKoiosRecordedSpec
 import Cardano.KERI.Deployment.RegistryKoiosValidityEndSpec qualified as RegistryKoiosValidityEndSpec
@@ -106,7 +109,9 @@ suite = hspec $ do
     RegistrationSpec.spec
     RegistryScriptsSpec.spec
     AttestationBoundarySpec.spec
-    CompiledEntryPointsSpec.spec
+    AdvanceAttestationBoundarySpec.spec
+    AttestedRegistrySpec.spec
+    RegistryAdvanceEvaluationSpec.spec
     RegistryFilesSpec.spec
     RegistryProviderSpec.spec
     RegistryKoiosCommandSpec.spec
@@ -132,6 +137,7 @@ suite = hspec $ do
     RegistryFoldHandoffSpec.spec
     RegistryAttemptSpec.spec
     RegistryBookingCommandSpec.spec
+    RegistryGenerationRoutingSpec.spec
     RegistryCommandSpec.spec
     RegistryTransactionsSpec.spec
     RegistryBookingShapeSpec.spec

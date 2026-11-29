@@ -187,7 +187,7 @@ import CheckpointTxBuilder (
     freezeThenDepositJourney,
     productionRegisterScenario,
     registrySeed,
-    resolveBlueprintPath,
+    resolveAttestedBlueprintPath,
     stagedCheckpointDevnet,
     terminationJourney,
  )
@@ -893,7 +893,7 @@ data Reader = Reader
 
 reader :: CheckpointEnv -> IO Reader
 reader env = do
-    bp <- resolveBlueprintPath >>= loadBlueprint >>= either fail pure
+    bp <- resolveAttestedBlueprintPath >>= loadBlueprint >>= either fail pure
     code <-
         maybe (fail (T.unpack consumerValidator <> " not in the blueprint")) pure $
             extractCompiledCodeExact consumerValidator bp

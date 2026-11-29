@@ -34,7 +34,7 @@ use aiken/primitive/bytearray
 use cardano_keri/base64url
 use cardano_keri/blake3
 use cardano_keri/checkpoint/datum.{
-  DatumError, DatumInvalid, KeyStateView, key_state_well_formed,
+  DatumError, DatumInvalid, KeyStateView, key_state_after_rotation_well_formed,
 }
 use cardano_keri/checkpoint/qualified
 use cardano_keri/checkpoint/threshold.{Threshold, evaluate}
@@ -258,7 +258,7 @@ pub fn advance_equalities(
     AdvanceInvalid(Eq7CreatedStateMismatch)
   } else {
     // eq8: nothing ill-formed can be written (F18 + rule 14 on the successor).
-    when key_state_well_formed(new) is {
+    when key_state_after_rotation_well_formed(new) is {
       DatumInvalid(e) -> AdvanceInvalid(Eq8CreatedIllFormed(e))
       _ -> AdvanceValid
     }

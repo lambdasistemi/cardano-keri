@@ -90,6 +90,12 @@
     # to carry.
     aikenNixpkgs.url =
       "github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46";
+    # The keripy admission acceptance check (#589): the hermetic keripy 1.3.5
+    # environment (its own locked flake) and the Lean model, each as the flake
+    # that already owns it, so the check runs the verdicts of the repository
+    # as they are on this tree and a change to either is a change to the check.
+    keriFixtures.url = "path:./test/keri-fixtures";
+    leanModel.url = "path:../lean";
   };
 
   outputs = inputs@{ self, nixpkgs, flake-parts, haskellNix, iohkNix, CHaP
@@ -528,6 +534,21 @@
           keriBlueprintPath =
             if (e2eWiring ? blueprint) then "${e2eWiring.blueprint}" else "";
 
+          # #576 R2: the blueprint above is the CURRENT source build, whose
+          # checkpoint is of the attested generation (it requires the change
+          # attestation in the mint field). The observer-era derivations
+          # (deriveV1Scripts, deriveRegistryScripts, the registry deployment),
+          # the builders and their journeys are of the DEPLOYED generation, and
+          # run against the blueprint of that generation: the committed build
+          # of the sources at 8fdfcf6c (the last commit before the two-policy
+          # advance), whose checkpoint reads the advance observer's withdrawal.
+          # `KERI_CHECKPOINT_BLUEPRINT` is that one; `KERI_ATTESTED_BLUEPRINT`
+          # is the current source build. The observer-era derivation refuses
+          # the attested blueprint (`attestedBlueprintRefusal`), so the CLI,
+          # whose default is the current build, cannot publish the wrong
+          # generation.
+          keriDeployedBlueprintPath = "${./deployed-generation/plutus.json}";
+
           # #263 (DAT-263-BOARD-BINDING / EDGE-263-04): the RECOVERED deployed
           # endpoint-board artifact, bound separately from
           # `KERI_CHECKPOINT_BLUEPRINT` and never aliased to it. That blueprint
@@ -541,6 +562,11 @@
           # closed on an empty or missing value rather than falling back.
           keriBoardBlueprintPath =
             "${inputs.deployPreprod}/endpoint-board-blueprint.json";
+
+          # The board manifest the packaged runners export (`deploymentTestsRunner`, `derivedControls`): the development shell
+          # must observe the same value, or the endpoint-board example passes under one command and fails under the other.
+          keriBoardManifestPath =
+            "${inputs.deployPreprod}/board-manifest.json";
 
           # #266 MOD-266-COMPILER-SURFACE. The packaged counterpart of the
           # dev-shell bindings above: the compiler environment the public-surface
@@ -604,7 +630,8 @@
               export KERI_PUBLIC_SURFACE_GHC_LIBDIR="${surfaceGhcLibdir}"
               export KERI_PUBLIC_SURFACE_PACKAGE_DBS="${surfacePackageDb}"
 
-              export KERI_CHECKPOINT_BLUEPRINT="${keriBlueprintPath}"
+              export KERI_CHECKPOINT_BLUEPRINT="${keriDeployedBlueprintPath}"
+              export KERI_ATTESTED_BLUEPRINT="${keriBlueprintPath}"
               if [ ! -s "$KERI_CHECKPOINT_BLUEPRINT" ]; then
                 echo "FAIL: KERI_CHECKPOINT_BLUEPRINT is unset or empty; runDeployWith's complete entrypoint property cannot run" >&2
                 exit 1
@@ -1130,6 +1157,55 @@
                 cp plutus.json "$out"
               '';
             };
+            # #589: the onchain project with its four packages staged exactly as the
+            # blueprint derivation stages them, for the generated admission tests
+            # (`aiken check`, no network).
+            onchainStaged = pkgs.runCommand "keri-onchain-staged" { } ''
+              mkdir -p "$out"
+              cp -rL ${onchainSrc}/. "$out"
+              chmod -R +w "$out"
+              mkdir -p "$out/build/packages"
+              cp ${aikenPackagesToml} "$out/build/packages/packages.toml"
+              cp -rL ${aikenStdlib} "$out/build/packages/aiken-lang-stdlib"
+              cp -rL ${aikenMpfsOnchain} \
+                "$out/build/packages/cardano-foundation-cardano-mpfs-onchain"
+              cp -rL ${aikenMerklePatriciaForestry} \
+                "$out/build/packages/aiken-lang-merkle-patricia-forestry"
+              cp -rL ${aikenSingularRegistry}/onchain \
+                "$out/build/packages/singular-registry"
+              chmod -R +w "$out/build"
+            '';
+            # #589: the keripy admission acceptance. Every kept case of
+            # test/keri-fixtures/admission is evaluated by keripy 1.3.5 (the
+            # keriFixtures input) and by this tree's own verdicts: the Lean
+            # model (the leanModel input), the Aiken predicates and the Aiken
+            # threshold codec. It fails on any disagreement that is not a named,
+            # ticketed exception, and its controls (a flipped verdict, a missing
+            # receipt, a stale exception) must each turn the acceptance red.
+            keripyAdmissionCheck = let
+              fixtures = inputs.keriFixtures.packages.${system};
+            in pkgs.runCommand "keripy-admission" {
+              nativeBuildInputs = [
+                aikenPkgs.aiken
+                inputs.leanModel.packages.${system}.lean
+                pkgs.bash
+                pkgs.coreutils
+                pkgs.gawk
+                pkgs.glibcLocales
+                pkgs.gnused
+                pkgs.util-linux
+              ];
+              LANG = "C.UTF-8";
+              LC_ALL = "C.UTF-8";
+              PYTHON = "${fixtures.venv}/bin/python";
+              SODIUM_LIB = "${fixtures.libsodium}/lib/libsodium.so";
+              LEAN_MODEL = "${inputs.leanModel}";
+              ONCHAIN_STAGED = "${onchainStaged}";
+            } ''
+              export HOME="$TMPDIR"
+              bash ${inputs.keriFixtures}/admission/live.sh "$TMPDIR/run"
+              cp -r "$TMPDIR/run" "$out"
+            '';
             cardanoNode = inputs.cardano-node.packages.${system}.cardano-node;
             e2eExe = project.hsPkgs.cardano-keri.components.tests.e2e-tests;
             ckeriExe = project.hsPkgs.cardano-keri.components.exes.ckeri;
@@ -1139,7 +1215,16 @@
               name = "ckeri";
               runtimeInputs = [ ckeriExe pkgs.cacert pkgs.git ];
               text = ''
-                export CKERI_BLUEPRINT="''${CKERI_BLUEPRINT:-${blueprint}}"
+                # #576 R2: the default is the blueprint of the DEPLOYED generation,
+                # which the registry commands and their identities are of; the
+                # current source build is of the attested generation, which the
+                # observer-era derivations refuse until a deployment path
+                # publishes it. `--blueprint` and CKERI_BLUEPRINT override.
+                # The generation of a registry is the reference record's: a record that names attestation policies is of
+                # the attested generation, and its blueprint is the current source build (
+                # CKERI_ATTESTED_BLUEPRINT override).
+                export CKERI_BLUEPRINT="''${CKERI_BLUEPRINT:-${keriDeployedBlueprintPath}}"
+                export CKERI_ATTESTED_BLUEPRINT="''${CKERI_ATTESTED_BLUEPRINT:-${blueprint}}"
                 export SSL_CERT_FILE="''${SSL_CERT_FILE:-${pkgs.cacert}/etc/ssl/certs/ca-bundle.crt}"
                 exec ${ckeriExe}/bin/ckeri "$@"
               '';
@@ -1148,7 +1233,8 @@
               name = "deployment-tests";
               runtimeInputs = [ deploymentTestsExe ];
               text = ''
-                export KERI_CHECKPOINT_BLUEPRINT="${blueprint}"
+                export KERI_CHECKPOINT_BLUEPRINT="${keriDeployedBlueprintPath}"
+                export KERI_ATTESTED_BLUEPRINT="${blueprint}"
                 export KERI_BOARD_MANIFEST="${inputs.deployPreprod}/board-manifest.json"
                 # #263: the recovered deployed board artifact, distinct from
                 # the source-built checkpoint blueprint above.
@@ -1185,7 +1271,9 @@
                 pkgs.diffutils
               ];
               text = ''
-                export KERI_CHECKPOINT_BLUEPRINT="${blueprint}"
+                # the blueprint of the deployed generation, unless a control names another to be judged
+                export KERI_CHECKPOINT_BLUEPRINT="''${KERI_CHECKPOINT_BLUEPRINT:-${keriDeployedBlueprintPath}}"
+                export KERI_ATTESTED_BLUEPRINT="${blueprint}"
                 export KERI_BOARD_MANIFEST="${inputs.deployPreprod}/board-manifest.json"
                 export KERI_BOARD_BLUEPRINT="${inputs.deployPreprod}/endpoint-board-blueprint.json"
                 exec ${deploymentTestsExe}/bin/deployment-tests "$@"
@@ -1227,7 +1315,8 @@
               text = ''
                 export E2E_GENESIS_DIR="${inputs.cardano-node-clients}/e2e-test/genesis"
                 export KERI_CAGE_BLUEPRINT="${blueprint}"
-                export KERI_CHECKPOINT_BLUEPRINT="${blueprint}"
+                export KERI_CHECKPOINT_BLUEPRINT="${keriDeployedBlueprintPath}"
+                export KERI_ATTESTED_BLUEPRINT="${blueprint}"
                 cd "${inputs.cardano-node-clients}"
                 e2e-tests --match "#136 register a small identity end to end" --match "#343 consumer predicate on the local chain" --match "#351 ckeri registry deploy creates" "$@"
                 # The registry journey runs on its own, and the runner fails when its selection matches no
@@ -1263,7 +1352,8 @@
               text = ''
                 export E2E_GENESIS_DIR="${timingGenesis}"
                 export KERI_CAGE_BLUEPRINT="${blueprint}"
-                export KERI_CHECKPOINT_BLUEPRINT="${blueprint}"
+                export KERI_CHECKPOINT_BLUEPRINT="${keriDeployedBlueprintPath}"
+                export KERI_ATTESTED_BLUEPRINT="${blueprint}"
                 cd "${inputs.cardano-node-clients}"
                 exec e2e-tests --match "#351 measurement" "$@"
               '';
@@ -1274,7 +1364,7 @@
               text = ''
                 export E2E_GENESIS_DIR="${cageGenesis}"
                 export KERI_CAGE_BLUEPRINT="${blueprint}"
-                export KERI_CHECKPOINT_BLUEPRINT="${blueprint}"
+                export KERI_CHECKPOINT_BLUEPRINT="${keriDeployedBlueprintPath}"
                 cd "${inputs.cardano-node-clients}"
                 exec e2e-tests --match "#99 cage withDevnet Phase-2 smoke" "$@"
               '';
@@ -1290,7 +1380,8 @@
               runtimeInputs = [ e2eExe cardanoNode pkgs.coreutils pkgs.which ];
               text = ''
                 export E2E_GENESIS_DIR="${inputs.cardano-node-clients}/e2e-test/genesis"
-                export KERI_CHECKPOINT_BLUEPRINT="${blueprint}"
+                export KERI_CHECKPOINT_BLUEPRINT="${keriDeployedBlueprintPath}"
+                export KERI_ATTESTED_BLUEPRINT="${blueprint}"
                 cd "${inputs.cardano-node-clients}"
                 exec e2e-tests --match "#175 follower live leg" "$@"
               '';
@@ -1316,7 +1407,7 @@
                 # cage boundary sweep; only the checkpoint runner is widened.
                 export E2E_GENESIS_DIR="${cageGenesis}"
                 export KERI_CAGE_BLUEPRINT="${blueprint}"
-                export KERI_CHECKPOINT_BLUEPRINT="${blueprint}"
+                export KERI_CHECKPOINT_BLUEPRINT="${keriDeployedBlueprintPath}"
                 export KERI_CAGE_SWEEP=1
                 export KERI_CAGE_SWEEP_OUT="''${KERI_CAGE_SWEEP_OUT:-$PWD/e2e/sweep-boundary.md}"
                 exec e2e-tests --match "sweeps batch size" "$@"
@@ -1352,7 +1443,7 @@
           in {
             inherit blueprint onchainSrc ckeriRunner deploymentTestsCheck
               deploymentTestsRunner derivedControls runner followerRunner check
-              sweepRunner sweepConsistency timingRunner;
+              sweepRunner sweepConsistency timingRunner keripyAdmissionCheck;
           });
 
           # S1 exact-artifact and complete pinned-toolchain surface. This is
@@ -1989,6 +2080,7 @@
               local-write-path-check = local-write-path-check-check;
             } // pkgs.lib.optionalAttrs (e2eWiring ? check) {
               deployment-tests = e2eWiring.deploymentTestsCheck;
+              keripy-admission = e2eWiring.keripyAdmissionCheck;
               e2e = e2eWiring.check;
               sweep-consistency = e2eWiring.sweepConsistency;
             } // pkgs.lib.optionalAttrs (blasterWiring ? check) {
@@ -2097,13 +2189,15 @@
           # command and fail under the other. It is therefore a real derivation
           # environment attribute, which `-c` does honour.
           devShells.default = project.shell.overrideAttrs (_previous: {
-            KERI_CHECKPOINT_BLUEPRINT = keriBlueprintPath;
+            KERI_CHECKPOINT_BLUEPRINT = keriDeployedBlueprintPath;
+            KERI_ATTESTED_BLUEPRINT = keriBlueprintPath;
             # #263: same reasoning as the line above -- the focused commands
             # `nix develop -c cabal run local-write-path-tests` and
             # `... deployment-tests` must observe the SAME board binding the
             # permanent runners set, or a fixture would pass under one
             # command and fail under the other.
             KERI_BOARD_BLUEPRINT = keriBoardBlueprintPath;
+            KERI_BOARD_MANIFEST = keriBoardManifestPath;
           });
         };
     };

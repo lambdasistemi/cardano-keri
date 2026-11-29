@@ -90,6 +90,12 @@
     # to carry.
     aikenNixpkgs.url =
       "github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46";
+    # The keripy admission acceptance check (#589): the hermetic keripy 1.3.5
+    # environment (its own locked flake) and the Lean model, each as the flake
+    # that already owns it, so the check runs the verdicts of the repository
+    # as they are on this tree and a change to either is a change to the check.
+    keriFixtures.url = "path:./test/keri-fixtures";
+    leanModel.url = "path:../lean";
   };
 
   outputs = inputs@{ self, nixpkgs, flake-parts, haskellNix, iohkNix, CHaP
@@ -1151,6 +1157,55 @@
                 cp plutus.json "$out"
               '';
             };
+            # #589: the onchain project with its four packages staged exactly as the
+            # blueprint derivation stages them, for the generated admission tests
+            # (`aiken check`, no network).
+            onchainStaged = pkgs.runCommand "keri-onchain-staged" { } ''
+              mkdir -p "$out"
+              cp -rL ${onchainSrc}/. "$out"
+              chmod -R +w "$out"
+              mkdir -p "$out/build/packages"
+              cp ${aikenPackagesToml} "$out/build/packages/packages.toml"
+              cp -rL ${aikenStdlib} "$out/build/packages/aiken-lang-stdlib"
+              cp -rL ${aikenMpfsOnchain} \
+                "$out/build/packages/cardano-foundation-cardano-mpfs-onchain"
+              cp -rL ${aikenMerklePatriciaForestry} \
+                "$out/build/packages/aiken-lang-merkle-patricia-forestry"
+              cp -rL ${aikenSingularRegistry}/onchain \
+                "$out/build/packages/singular-registry"
+              chmod -R +w "$out/build"
+            '';
+            # #589: the keripy admission acceptance. Every kept case of
+            # test/keri-fixtures/admission is evaluated by keripy 1.3.5 (the
+            # keriFixtures input) and by this tree's own verdicts: the Lean
+            # model (the leanModel input), the Aiken predicates and the Aiken
+            # threshold codec. It fails on any disagreement that is not a named,
+            # ticketed exception, and its controls (a flipped verdict, a missing
+            # receipt, a stale exception) must each turn the acceptance red.
+            keripyAdmissionCheck = let
+              fixtures = inputs.keriFixtures.packages.${system};
+            in pkgs.runCommand "keripy-admission" {
+              nativeBuildInputs = [
+                aikenPkgs.aiken
+                inputs.leanModel.packages.${system}.lean
+                pkgs.bash
+                pkgs.coreutils
+                pkgs.gawk
+                pkgs.glibcLocales
+                pkgs.gnused
+                pkgs.util-linux
+              ];
+              LANG = "C.UTF-8";
+              LC_ALL = "C.UTF-8";
+              PYTHON = "${fixtures.venv}/bin/python";
+              SODIUM_LIB = "${fixtures.libsodium}/lib/libsodium.so";
+              LEAN_MODEL = "${inputs.leanModel}";
+              ONCHAIN_STAGED = "${onchainStaged}";
+            } ''
+              export HOME="$TMPDIR"
+              bash ${inputs.keriFixtures}/admission/live.sh "$TMPDIR/run"
+              cp -r "$TMPDIR/run" "$out"
+            '';
             cardanoNode = inputs.cardano-node.packages.${system}.cardano-node;
             e2eExe = project.hsPkgs.cardano-keri.components.tests.e2e-tests;
             ckeriExe = project.hsPkgs.cardano-keri.components.exes.ckeri;
@@ -1382,7 +1437,7 @@
           in {
             inherit blueprint onchainSrc ckeriRunner deploymentTestsCheck
               deploymentTestsRunner derivedControls runner followerRunner check
-              sweepRunner sweepConsistency timingRunner;
+              sweepRunner sweepConsistency timingRunner keripyAdmissionCheck;
           });
 
           # S1 exact-artifact and complete pinned-toolchain surface. This is
@@ -2019,6 +2074,7 @@
               local-write-path-check = local-write-path-check-check;
             } // pkgs.lib.optionalAttrs (e2eWiring ? check) {
               deployment-tests = e2eWiring.deploymentTestsCheck;
+              keripy-admission = e2eWiring.keripyAdmissionCheck;
               e2e = e2eWiring.check;
               sweep-consistency = e2eWiring.sweepConsistency;
             } // pkgs.lib.optionalAttrs (blasterWiring ? check) {

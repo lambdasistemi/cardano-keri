@@ -265,6 +265,12 @@ check-ckeri-cli:
     cd offchain && nix build --quiet --no-write-lock-file .#ckeri
     ./scripts/check-ckeri-cli.sh ./offchain/result/bin/ckeri
 
+# Run the keripy admission acceptance (#589): every kept case through keripy 1.3.5 and through the
+# repository's own verdicts (Lean model, Aiken predicates, Aiken threshold codec); red on any
+# disagreement that is not a named, ticketed exception. The receipts land in ./result.
+check-keripy-admission:
+    cd offchain && nix build --quiet --no-write-lock-file -L .#checks.x86_64-linux.keripy-admission
+
 # Check the raw M1 registration transcript and its settled transaction facts.
 check-register-acceptance:
     ./scripts/check-register-acceptance-transcript.sh
@@ -727,7 +733,7 @@ ci-onchain: format-check-onchain check-onchain measure-enforcement measure-hash-
 ci-blake3: compiler-check-blake3 format-check-blake3 check-blake3
 
 # Offchain CI gate (mirrors the Offchain + Dev shell jobs)
-ci-offchain: build-offchain unit deployment-unit indexer-unit query-algebra-check local-write-path-check backend-check backend-transcript-check query-endpoint-check query-endpoint-cache-guard check-ckeri-cli check-register-acceptance check-advance-acceptance check-close-acceptance check-board-acceptance hlint format-check-offchain devshell-offchain check-checkpoint-vectors check-enforcement-vectors check-registration-vectors check-advance-vectors check-freeze-bond-vectors check-freeze-vectors check-deposit-vectors check-migration-types-vectors check-bounty-commitment-vectors check-bounty-entitlement-vectors check-lean-traceability check-blaster-identity-consistency check-version-remnant-sweep
+ci-offchain: build-offchain unit deployment-unit indexer-unit query-algebra-check local-write-path-check backend-check backend-transcript-check query-endpoint-check query-endpoint-cache-guard check-keripy-admission check-ckeri-cli check-register-acceptance check-advance-acceptance check-close-acceptance check-board-acceptance hlint format-check-offchain devshell-offchain check-checkpoint-vectors check-enforcement-vectors check-registration-vectors check-advance-vectors check-freeze-bond-vectors check-freeze-vectors check-deposit-vectors check-migration-types-vectors check-bounty-commitment-vectors check-bounty-entitlement-vectors check-lean-traceability check-blaster-identity-consistency check-version-remnant-sweep
 
 # #259: shared flake-lock guard — declared/locked reconciliation, justfile +
 # workflow invocation guarding, and caller parity (INV-259-PARITY: required

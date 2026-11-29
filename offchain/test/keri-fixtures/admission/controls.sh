@@ -1,12 +1,13 @@
 #!/usr/bin/env bash
-# Controls of the instruments. Each mutation of a copy of the recorded evidence must make the normal reporting
-# path (the comparison script that reads the receipt, and the matrix) exit non-zero with the stated reason, and the
-# unmodified evidence must pass. Needs nix (the keripy shell supplies the Python interpreter).
-#   bash controls.sh [evidence directory]        (default: ./evidence)
+# Controls of the acceptance. Each mutation of a copy of the receipts of this very run must make the normal reporting
+# path (the comparison script that reads the receipt, and the matrix that decides acceptance) exit non-zero with
+# the stated reason, and the unmodified receipts must pass. Called by live.sh after the matrix, with the interpreter
+# of the keripy environment in PYTHON.
+#   bash controls.sh <receipt directory of a run>
 set -uo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-EV="$(cd "${1:-$HERE/evidence}" && pwd)"
-PY=(nix develop --no-write-lock-file "$HERE/.." --command python)
+EV="$(cd "${1:?receipt directory of a run}" && pwd)"
+PY=("${PYTHON:-python}")
 fail=0
 n=0
 
@@ -97,13 +98,63 @@ t="$(copy)"; jsonl_edit "$t" lean-thresholds.jsonl "
 import json
 r=json.loads(lines[0]); r['satisfied'].pop('0'); lines[0]=json.dumps(r)"
 expect_reject "model threshold result misses a signer subset (threshold comparison)" "does not hold exactly its" "$t" -- "${THR[@]}"
-t="$(copy)"; json_edit "$t" keripy-results.json "d['cases']=[c for c in d['cases'] if c['id']!='X07']"
-expect_reject "a corpus case missing from the keripy receipt (matrix)" "keripy results: missing ['X07']" "$t" -- "${MAT[@]}" "$t" "$t/o"
+t="$(copy)"; json_edit "$t" keripy-results.json "d['cases']=[c for c in d['cases'] if c['id']!='W13']"
+expect_reject "a corpus case missing from the keripy receipt (matrix)" "keripy results: missing ['W13']" "$t" -- "${MAT[@]}" "$t" "$t/o"
 
 # the comparison itself: flip the model's verdict for R01 and require a disagreement to be reported
 t="$(copy)"; text_edit "$t" lean-output.jsonl "lines=[l.replace('\"rotationValid\":true','\"rotationValid\":false') if '\"case\":\"R01\"' in l else l for l in lines]"
 n=$((n + 1))
 if ADMISSION_OUT="$t" "${CMP[@]}" 2>/dev/null | grep -q "^R01 subject WE-REFUSE"; then echo "ok    a flipped model verdict for R01 is reported as a disagreement"; else echo "FAIL  flipped verdict not reported"; fail=1; fi
+
+# the acceptance itself: a flipped verdict of an ordinary case is a disagreement that is not a named exception,
+# and flipping a named exception's verdict makes the exception stale
+flip_chain() { # <aiken transcript> <test> <old verdict> <new verdict>: a copy of the receipts with that verdict replaced; prints its directory
+  local t file="$1" test="$2" old="$3" new="$4"
+  t="$(copy)"; text_edit "$t" "$file" "
+i=[k for k,l in enumerate(lines) if '$test' in l][0]
+j=[k for k in range(i,len(lines)) if lines[k].strip().startswith('│ |')][0]
+assert lines[j].strip().endswith('$old'), lines[j]
+lines[j]='    │ | $new'"
+  echo "$t"
+}
+t="$(flip_chain aiken-registration.txt reg_I02 Valid E2AidMismatch)"
+if ADMISSION_OUT="$t" "${REG[@]}" "$t/aiken-registration.txt" >/dev/null 2>&1; then
+  expect_reject "I02 answered E2AidMismatch instead of Valid: not a named exception (acceptance)" "disagreement is not a named exception: I02 at Aiken registration_predicate" "$t" -- "${MAT[@]}" "$t" "$t/o"
+else echo "FAIL  the flipped registration verdict was not readable"; fail=1; fi
+t="$(flip_chain aiken-registration.txt reg_I01 E2AidMismatch Valid)"
+if ADMISSION_OUT="$t" "${REG[@]}" "$t/aiken-registration.txt" >/dev/null 2>&1; then
+  expect_reject "I01 answered Valid, the named exception #590 is stale (acceptance)" "named exception #590 is stale" "$t" -- "${MAT[@]}" "$t" "$t/o"
+else echo "FAIL  the flipped registration verdict was not readable"; fail=1; fi
+t="$(copy)"; jsonl_edit "$t" lean-output.jsonl "lines=[l.replace('\"rotationValid\":true','\"rotationValid\":false') if '\"case\":\"R01\"' in l else l for l in lines]"
+if ADMISSION_OUT="$t" "${CMP[@]}" >/dev/null 2>&1; then
+  expect_reject "R01 refused by the model: not a named exception (acceptance)" "disagreement is not a named exception: R01 at model" "$t" -- "${MAT[@]}" "$t" "$t/o"
+else echo "FAIL  the flipped model verdict was not readable"; fail=1; fi
+
+# the exact boundary of a named exception: another difference under the same ticket, or another verdict of the same engine, is not covered
+t="$(copy)"; jsonl_edit "$t" lean-thresholds.jsonl "
+import json
+for k,l in enumerate(lines):
+    if not l.strip():
+        continue
+    r=json.loads(l)
+    if r['id']=='T11':
+        assert r['satisfied']['01'] is True
+        r['satisfied']['01']=False
+        lines[k]=json.dumps(r)"
+if ADMISSION_OUT="$t" "${THR[@]}" >/dev/null 2>&1; then
+  expect_reject "T11 evaluated differently by the model besides its named codec refusal (acceptance)" "disagreement is not a named exception: T11 at threshold: model Threshold.satisfied" "$t" -- "${MAT[@]}" "$t" "$t/o"
+else echo "FAIL  the changed model threshold result was not readable"; fail=1; fi
+t="$(flip_chain aiken-registration.txt reg_I01 E2AidMismatch R4InceptionInvalid)"
+if ADMISSION_OUT="$t" "${REG[@]}" "$t/aiken-registration.txt" >/dev/null 2>&1; then
+  expect_reject "I01 answered another typed refusal than its named exception #590 (acceptance)" "disagreement differs from its named exception #590" "$t" -- "${MAT[@]}" "$t" "$t/o"
+else echo "FAIL  the changed registration verdict was not readable"; fail=1; fi
+
+# the lineage inventory: a case whose predecessor receipt is absent is rejected by the model reader and by the acceptance
+t="$(copy)"; json_edit "$t" keripy-results.json "
+c=[c for c in d['cases'] if c['id']=='R01'][0]
+c['steps']=[s for s in c['steps'] if s['role']!='context']"
+expect_reject "R01 without its predecessor receipt (model comparison)" "R01: step inventory differs from the corpus definition: missing ['icp']" "$t" -- "${CMP[@]}"
+expect_reject "R01 without its predecessor receipt (acceptance)" "R01: step inventory differs from the corpus definition: missing ['icp']" "$t" -- "${MAT[@]}" "$t" "$t/o"
 
 echo "$n controls, $([ $fail = 0 ] && echo all passed || echo FAILURES)"
 exit $fail

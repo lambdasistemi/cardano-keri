@@ -14,8 +14,8 @@ module Cardano.KERI.Deployment.SpellingExportSpec (spec) where
 import Cardano.KERI.AID.Checkpoint.Advance qualified as Advance
 import Cardano.KERI.AID.Checkpoint.Datum (
     KeyStateView (..),
-    liveOfKeyState,
     identitySpelling,
+    liveOfKeyState,
     spellingOfView,
  )
 import Cardano.KERI.AID.Checkpoint.Message (deriveAidAssetName)

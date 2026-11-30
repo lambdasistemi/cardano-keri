@@ -16,6 +16,7 @@ import Cardano.KERI.AID.Checkpoint.DeployedGenerationSpec qualified as DeployedG
 import Cardano.KERI.AID.Checkpoint.DepositSpec qualified as DepositSpec
 import Cardano.KERI.AID.Checkpoint.EnforcementSpec qualified as EnforcementSpec
 import Cardano.KERI.AID.Checkpoint.EntitlementSpec qualified as EntitlementSpec
+import Cardano.KERI.AID.Checkpoint.EventDecoderCountsSpec qualified as EventDecoderCountsSpec
 import Cardano.KERI.AID.Checkpoint.FreezeBondSpec qualified as FreezeBondSpec
 import Cardano.KERI.AID.Checkpoint.FreezeSpec qualified as FreezeSpec
 import Cardano.KERI.AID.Checkpoint.FutureDeclarationSpec qualified as FutureDeclarationSpec
@@ -25,7 +26,6 @@ import Cardano.KERI.AID.Checkpoint.InvBindFrozenGrammarSpec qualified as InvBind
 import Cardano.KERI.AID.Checkpoint.InvBindGrammarSpec qualified as InvBindGrammarSpec
 import Cardano.KERI.AID.Checkpoint.InvBindPrefixSpec qualified as InvBindPrefixSpec
 import Cardano.KERI.AID.Checkpoint.InvBindSpec qualified as InvBindSpec
-import Cardano.KERI.AID.Checkpoint.EventDecoderCountsSpec qualified as EventDecoderCountsSpec
 import Cardano.KERI.AID.Checkpoint.InvBindTopStringsSpec qualified as InvBindTopStringsSpec
 import Cardano.KERI.AID.Checkpoint.Keri68OracleSpec qualified as Keri68OracleSpec
 import Cardano.KERI.AID.Checkpoint.MessageSpec qualified as MessageSpec

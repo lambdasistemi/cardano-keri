@@ -18,6 +18,7 @@ import Cardano.KERI.AID.Checkpoint.Registration (hex6)
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
 import Data.ByteString.Char8 qualified as B8
+import Data.Maybe (fromMaybe)
 import Test.Hspec (Spec, describe, it, shouldBe)
 
 -- | An inception whose fields are the ones given: the member names in the order of the schema, each with its value text as written.
@@ -41,7 +42,7 @@ inceptionWith overrides = BS.take 16 sized <> hex6 (BS.length sized) <> BS.drop 
         , ("c", "[]")
         , ("a", "[]")
         ]
-    fields = [(name, maybe value id (lookup name overrides)) | (name, value) <- defaults]
+    fields = [(name, fromMaybe value (lookup name overrides)) | (name, value) <- defaults]
     sized = "{" <> BS.intercalate "," ["\"" <> name <> "\":" <> value | (name, value) <- fields] <> "}"
 
 spec :: Spec

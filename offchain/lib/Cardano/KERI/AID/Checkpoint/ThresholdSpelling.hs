@@ -343,7 +343,7 @@ countOfSpelling number spelling
                     if code < 128 then (toEnum code :) <$> unescape rest' else Left nonAscii
             _ -> Left "count holds a malformed escape"
         _ -> Left "count holds an unknown escape"
-    unescape (92 : []) = Left "count ends in a backslash"
+    unescape [92] = Left "count ends in a backslash"
     unescape (b : rest)
         | b < 128 = (toEnum (fromIntegral b) :) <$> unescape rest
         | otherwise = Left nonAscii

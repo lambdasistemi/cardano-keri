@@ -56,10 +56,10 @@ import Data.ByteString (
     ByteString,
  )
 import Data.ByteString qualified as BS
+import Data.Either (isRight)
 import Data.IntSet (
     IntSet,
  )
-import Data.Either (isRight)
 import Data.IntSet qualified as IntSet
 import Data.List (
     nub,

@@ -8,6 +8,7 @@ import Cardano.KERI.AID.Checkpoint.Threshold (
     Threshold (..),
     ThresholdError (..),
     Weight (..),
+    admitted,
     evaluate,
     fitsNextKeys,
     futureWellFormed,
@@ -603,6 +604,16 @@ spec = do
                 let unearnable = Weighted [[GroupWeight (1, 1) [(1, 2)], Weight 1 1]]
                 satisfied unearnable 2 (IntSet.fromList [1]) `shouldBe` False
                 satisfied (Weighted [[GroupWeight (1, 1) [(1, 2), (1, 2)], Weight 1 1]]) 3 (IntSet.fromList [2]) `shouldBe` True
+            it "admission is asked without signers, and authorization is a separate step over an admitted rule" $ do
+                let unearnable = Weighted [[GroupWeight (1, 1) [(1, 2)], Weight 1 1]]
+                    outerUnderOne = Weighted [[GroupWeight (1, 4) [(1, 1)]]]
+                    admittedRule = Weighted [[GroupWeight (1, 2) [(1, 2), (1, 2)], Weight 1 2]]
+                admitted unearnable `shouldBe` False
+                admitted outerUnderOne `shouldBe` False
+                satisfied outerUnderOne 1 (IntSet.fromList [0]) `shouldBe` False
+                admitted admittedRule `shouldBe` True
+                satisfied admittedRule 3 (IntSet.fromList [2]) `shouldBe` False
+                satisfied admittedRule 3 (IntSet.fromList [0, 1, 2]) `shouldBe` True
             it "the members of every group are totalled before the clause: a clause under one beside a group under one names the group" $ do
                 let both = Weighted [[GroupWeight (1, 4) [(1, 4)], Weight 1 4]]
                 fitsNextKeys 2 both `shouldBe` Left UnsatisfiableGroup

@@ -44,6 +44,7 @@ module Cardano.KERI.AID.Checkpoint.Threshold (
     groupsCanEarn,
     spans,
     satisfied,
+    admitted,
     evaluate,
 ) where
 
@@ -412,14 +413,26 @@ commitments exactly, before the signed positions are evaluated. A rule can be ad
 satisfied :: Threshold -> Int -> IntSet.IntSet -> Bool
 satisfied th n signers = case th of
     Unweighted m -> 0 < m && m <= toInteger n && evaluate th n signers
-    Weighted clauses ->
-        not (null clauses)
-            && not (any null clauses)
-            && spans th n
-            && all (all weightUsable) clauses
-            && all (all (isRight . groupCanEarn)) clauses
+    Weighted _ ->
+        spans th n
+            && admitted th
             && evaluate th n signers
+
+{- | The admission of a rule, before any signer (the model's @Threshold.admitted@, A-017): at least one clause, each clause
+non-empty, every weight with a positive denominator and every group with a member, then, in keripy's order, the members of
+each nested group total at least one and the outer weights of the clause, a group counted by its outer weight, total at
+least one. A numeric threshold is admitted here; its range is tested against the keys at satisfaction.
+-}
+admitted :: Threshold -> Bool
+admitted = \case
+    Unweighted _ -> True
+    Weighted clauses -> not (null clauses) && all clauseAdmitted clauses
   where
+    clauseAdmitted clause =
+        not (null clause)
+            && all weightUsable clause
+            && all (isRight . groupCanEarn) clause
+            && sum (map weightFullValue clause) >= 1
     weightUsable weight =
         all ((> 0) . snd) (weightFractions weight)
             && (case weight of GroupWeight _ [] -> False; _ -> True)

@@ -205,11 +205,11 @@ library deployment
     Cardano.KERI.Deployment.RefusalAt
     Cardano.KERI.Deployment.Registration
     Cardano.KERI.Deployment.Registry
+    Cardano.KERI.Deployment.RegistryAdvance
     Cardano.KERI.Deployment.RegistryChain
     Cardano.KERI.Deployment.RegistryDeploy
     Cardano.KERI.Deployment.RegistryFiles
     Cardano.KERI.Deployment.RegistryFold
-    Cardano.KERI.Deployment.RegistryAdvance
     Cardano.KERI.Deployment.RegistryRegister
     Cardano.KERI.Deployment.RegistryRequest
     Cardano.KERI.Deployment.RegistryReturn
@@ -553,6 +553,7 @@ test-suite deployment-tests
     Cardano.KERI.Deployment.EndpointBoardSpec
     Cardano.KERI.Deployment.EndpointBoardTransactionSpec
     Cardano.KERI.Deployment.FreezePackageSpec
+    Cardano.KERI.Deployment.KelFixtures
     Cardano.KERI.Deployment.KELSpec
     Cardano.KERI.Deployment.KoiosReadsSpec
     Cardano.KERI.Deployment.KoiosRegistryRuntimeSpec
@@ -568,11 +569,8 @@ test-suite deployment-tests
     Cardano.KERI.Deployment.RegistrationEvidenceSpec
     Cardano.KERI.Deployment.RegistrationSpec
     Cardano.KERI.Deployment.RegistryAdvanceEvaluationSpec
-    Cardano.KERI.Deployment.KelFixtures
     Cardano.KERI.Deployment.RegistryAdvanceSelectionSpec
     Cardano.KERI.Deployment.RegistryAdvanceSpec
-    Cardano.KERI.Deployment.RegistryWriterEvidenceSpec
-    Cardano.KERI.Deployment.WrongCommitmentRotation
     Cardano.KERI.Deployment.RegistryApplicationSpec
     Cardano.KERI.Deployment.RegistryAttemptSpec
     Cardano.KERI.Deployment.RegistryBookingChain
@@ -610,6 +608,7 @@ test-suite deployment-tests
     Cardano.KERI.Deployment.RegistryTransactionDumpSpec
     Cardano.KERI.Deployment.RegistryTransactionsSpec
     Cardano.KERI.Deployment.RegistryVaultSpec
+    Cardano.KERI.Deployment.RegistryWriterEvidenceSpec
     Cardano.KERI.Deployment.ScriptAritySpec
     Cardano.KERI.Deployment.TestNetworkTime
     Cardano.KERI.Deployment.TopUpPackageSpec
@@ -617,6 +616,7 @@ test-suite deployment-tests
     Cardano.KERI.Deployment.TransactionRuntime.Fixtures
     Cardano.KERI.Deployment.TransactionRuntimeSpec
     Cardano.KERI.Deployment.WalletHoldingSpec
+    Cardano.KERI.Deployment.WrongCommitmentRotation
     Paths_cardano_keri
 
   build-depends:

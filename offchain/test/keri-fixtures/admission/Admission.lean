@@ -11,6 +11,7 @@ open Lean CardanoKeri.Duplicity
 abbrev P := Except String
 
 def nat (j : Json) (k : String) : P Nat := do (← j.getObjVal? k).getNat?
+def str (j : Json) (k : String) : P String := do (← j.getObjVal? k).getStr?
 def flag (j : Json) (k : String) : P Bool := do (← j.getObjVal? k).getBool?
 def arr (j : Json) (k : String) : P (Array Json) := do (← j.getObjVal? k).getArr?
 def nats (j : Json) (k : String) : P (List Nat) := do
@@ -53,7 +54,7 @@ def content (j : Json) : P Content := do
          priorDigest := ← nat j "priorDigest", keys := ← nats j "keys", threshold := ← threshold (← j.getObjVal? "threshold"),
          nextKeys := ← nats j "nextKeys", nextThreshold := ← threshold (← j.getObjVal? "nextThreshold"),
          cuts := ← nats j "cuts", adds := ← nats j "adds", witnessThreshold := ← nat j "witnessThreshold",
-         extension := ← nats j "extension" }
+         extension := ← nats j "extension", eventDigest := ← str j "eventDigest" }
 
 def signature (e : Content) (j : Json) : P Signature := do
   pure ⟨← nat j "signer", e, ← flag j "verified"⟩

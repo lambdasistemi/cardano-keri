@@ -13,12 +13,19 @@ module Cardano.KERI.Deployment.KEL (
     parseInceptionExport,
     parseIndexedSignatureLines,
     parseRotationExport,
+    RotationRefusal (..),
+    renderRotationRefusal,
+    rotationOverWriter,
+    thresholdFromSpelling,
+    StreamEvent (..),
+    streamEvents,
 ) where
 
 import Cardano.KERI.AID.Blake3.Checkpoint (blake3Hash)
 import Cardano.KERI.AID.CESR (
     Primitive (..),
     parsePrimitive,
+    qb64Aid,
     qb64Verkey,
  )
 import Cardano.KERI.AID.Checkpoint.Advance (
@@ -45,9 +52,10 @@ import Cardano.KERI.AID.Checkpoint.Threshold (
     Threshold (..),
     Weight (..),
     evaluate,
+    satisfied,
  )
 import Cardano.KERI.AID.Ed25519 (verifyEd25519)
-import Control.Monad (unless, when)
+import Control.Monad (foldM, forM, forM_, unless, when)
 import Data.Aeson (
     FromJSON (..),
     Value (..),
@@ -55,6 +63,8 @@ import Data.Aeson (
     withObject,
     (.:),
  )
+import Data.Aeson.Key qualified as Key
+import Data.Aeson.KeyMap qualified as KeyMap
 import Data.Aeson.Types (Parser, parseEither)
 import Data.Bifunctor (first)
 import Data.Bits (shiftL, shiftR, (.&.))
@@ -68,7 +78,7 @@ import Data.ByteString.Char8 qualified as B8
 import Data.Char (digitToInt, isHexDigit)
 import Data.Foldable (toList)
 import Data.IntSet qualified as IntSet
-import Data.List (nub)
+import Data.List (find, nub)
 import Data.Maybe (fromMaybe, isJust)
 import Data.Text (Text)
 import Data.Text qualified as T
@@ -307,8 +317,9 @@ parseRotationExport stream = do
             controllerPositions
         )
         (Left "KEL rotation controller signatures are below threshold")
+    -- the prior next rule authorises as the model's Threshold.satisfied does: a declared rule may be admissible and sign nothing
     unless
-        ( evaluate
+        ( signingSatisfied
             (cdNextThreshold old)
             (length $ cdNextKeys old)
             controllerPositions
@@ -559,6 +570,7 @@ parseThreshold = \case
     parseClauses values =
         case values of
             String{} : _ -> (: []) <$> traverse parseWeightValue values
+            Object{} : _ -> (: []) <$> traverse parseWeightValue values
             Array{} : _ -> traverse parseClause values
             [] -> fail "KERI weighted threshold is empty"
             _ -> fail "KERI weighted threshold mixes array shapes"
@@ -568,7 +580,20 @@ parseThreshold = \case
     parseWeightValue = \case
         String weight ->
             either fail pure (parseWeight $ T.unpack weight)
-        _ -> fail "KERI threshold weight is not a string"
+        -- a group of keys (keripy's nested weight): an object naming its outer fraction and holding its members' fractions
+        Object group -> case KeyMap.toList group of
+            [(outer, Array members)] -> do
+                outerFraction <- either fail fractionOf (parseWeight (T.unpack (Key.toText outer)))
+                memberFractions <- traverse memberValue (toList members)
+                pure (GroupWeight outerFraction memberFractions)
+            _ -> fail "KERI threshold group is not one outer fraction naming an array of member fractions"
+        _ -> fail "KERI threshold weight is not a string or a group"
+    memberValue = \case
+        String weight -> either fail fractionOf (parseWeight (T.unpack weight))
+        _ -> fail "KERI threshold group member is not a fraction string"
+    fractionOf = \case
+        Weight num den -> pure (num, den)
+        GroupWeight{} -> fail "KERI threshold group fraction is not a fraction"
 
 parseWeight :: String -> Either String Weight
 parseWeight spelling =
@@ -632,3 +657,252 @@ blankDigest raw digestOffset =
     BS.take digestOffset raw
         <> B8.replicate 44 '#'
         <> BS.drop (digestOffset + 44) raw
+
+-- ---------------------------------------------------------------------
+-- The rotation that follows a live checkpoint
+-- ---------------------------------------------------------------------
+
+-- | Why the export does not carry the next rotation of a live checkpoint.
+data RotationRefusal
+    = -- | the export is not a stream of events this reader reads
+      ExportUnreadable !String
+    | -- | an event of the export is another identifier's
+      RotationOfAnotherIdentifier
+    | -- | the events that wrote the checkpoint are not events this reader reads
+      WriterUnreadable !String
+    | -- | a rotation of the events that wrote the checkpoint names another identifier than the checkpoint's
+      WriterOfAnotherIdentifier
+    | -- | the rotation offered is an event already installed: its own digest, recomputed, is that of the live writer or of an earlier one
+      AlreadyInstalled !ByteString !Integer
+    | -- | the key state the writer events project to, at this native sequence, is not the live checkpoint's
+      WriterDoesNotProject !Integer
+    | -- | the export holds no rotation later than the live checkpoint's
+      NoLaterRotation !Integer
+    | -- | the rotation's native sequence is not later than the live checkpoint's
+      RotationNotLater !Integer !Integer
+    | -- | the verified signers do not satisfy the live checkpoint's next threshold over its commitments
+      PriorQuorumUnsatisfied
+    | -- | the verified signers do not satisfy the rotation's own current threshold
+      CurrentQuorumUnsatisfied
+    | -- | the witnesses' receipts verified are fewer than the rotation's threshold
+      ReceiptQuorumUnsatisfied
+    | -- | the rotation's own fields are not a rotation the model admits
+      RotationMalformed !String
+    deriving stock (Eq, Show)
+
+renderRotationRefusal :: RotationRefusal -> String
+renderRotationRefusal = \case
+    ExportUnreadable why -> "export-unreadable: " <> why
+    RotationOfAnotherIdentifier -> "rotation-of-other-identity: an event of the export is of another identifier than the live checkpoint's"
+    WriterUnreadable why -> "writer-unreadable: the signed bytes that wrote the live checkpoint are not events this reader reads: " <> why
+    WriterOfAnotherIdentifier -> "writer-of-other-identity: a rotation of the events that wrote the live checkpoint names another identifier than the checkpoint's"
+    AlreadyInstalled digest sn ->
+        "already-installed: the rotation offered is the event of native sequence "
+            <> show sn
+            <> ", digest "
+            <> B8.unpack (qb64Aid digest)
+            <> ", which the chain already carries as a writer of the checkpoint"
+    WriterDoesNotProject sn ->
+        "writer-does-not-project: the signed events that wrote the live checkpoint do not project to its epoch, native sequence "
+            <> show sn
+            <> " and key state"
+    NoLaterRotation sn -> "no-later-rotation: the export holds no rotation later than the live checkpoint's native sequence " <> show sn
+    RotationNotLater live signed -> "rotation-not-later: the rotation is of native sequence " <> show signed <> ", the live checkpoint's is " <> show live
+    PriorQuorumUnsatisfied ->
+        "next-key-commitment: the keys that signed do not satisfy the live checkpoint's next-key threshold over its commitments"
+    CurrentQuorumUnsatisfied -> "current-threshold: the keys that signed do not satisfy the rotation's own current threshold"
+    ReceiptQuorumUnsatisfied -> "receipt-quorum: the witnesses' receipts verified are fewer than the rotation's threshold"
+    RotationMalformed why -> "rotation-malformed: " <> why
+
+-- | The fields every event of an export names.
+data EventHeader = EventHeader
+    { headerType :: !Text
+    , headerDigest :: !Text
+    , headerAid :: !Text
+    , headerSequence :: !Text
+    }
+
+instance FromJSON EventHeader where
+    parseJSON = withObject "KERI event" $ \o ->
+        EventHeader <$> o .: "t" <*> o .: "d" <*> o .: "i" <*> o .: "s"
+
+-- | One message of an export: its exact bytes and its attachments.
+data StreamEvent = StreamEvent
+    { streamRaw :: !ByteString
+    , streamHeader :: !EventHeader
+    , streamSignatures :: ![(Int, ByteString)]
+    , streamReceipts :: ![(Int, ByteString)]
+    }
+
+streamEvents :: ByteString -> Either String [StreamEvent]
+streamEvents stream
+    | BS.all isAsciiWhitespace stream = Right []
+    | otherwise = do
+        (raw, attachments, rest) <- splitMessage stream
+        (signatures, receipts) <- parseAttachments attachments
+        header <- eitherDecodeStrict' raw
+        (StreamEvent raw header signatures receipts :) <$> streamEvents rest
+
+{- | The key state the signed events that wrote a checkpoint project to: the inception, then each rotation in
+order, as the chain's own evidence carries them (the inception of the booking, the rotation of each advance). Every
+event's own digest must bind its exact bytes. Nothing is asked of the prior-event field of any event: the chain
+checks none (the model's "immediate prior link" premise), so none is read here.
+-}
+writerState :: [ByteString] -> Either RotationRefusal KeyStateView
+writerState = \case
+    [] -> Left (WriterUnreadable "no event")
+    opening : rotations -> do
+        inception <- first (WriterUnreadable . ("inception: " <>)) (inceptionFromEvent opening [] [])
+        foldM
+            ( \state raw -> do
+                header <- first (WriterUnreadable . ("rotation: " <>)) (eitherDecodeStrict' raw)
+                unless (headerType header == "rot") $ Left (WriterUnreadable "an event after the inception is not a rotation")
+                bindsOwnDigest raw header
+                writerAid <- first (WriterUnreadable . ("rotation: " <>)) (decodeSelfAddressing "i" (headerAid header))
+                unless (writerAid == cdCesrAid state) $ Left WriterOfAnotherIdentifier
+                fst <$> rotationState state raw
+            )
+            (inceptionDatum inception)
+            rotations
+  where
+    bindsOwnDigest raw header = first WriterUnreadable $ do
+        carried <- decodeSelfAddressing "d" (headerDigest header)
+        offset <- scalarOffset raw "d" (headerDigest header)
+        unless (blake3Hash (blankDigest raw offset) == carried) $
+            Left "an event's digest does not bind its exact bytes"
+
+{- | The rotation of an export that follows a live checkpoint, checked against the checkpoint and the events that
+wrote it, and nothing else.
+
+The writer events are the signed bytes the chain carries for the checkpoint (see "Cardano.KERI.Deployment.RegistryAdvance"):
+they must project to the live checkpoint exactly, its epoch included. The rotation selected is the first of the
+export of a later native sequence than the checkpoint's, whatever events stand between: no prior-event field is
+compared and no intervening event is authenticated, as the chain compares and authenticates none. It is admitted
+as the model's @Duplicity.rotationValid@ admits it: the prior next threshold is evaluated over the live checkpoint's
+own commitments by the verified signers whose keys those commitments name (a partial reveal is a subset of them),
+and the rotation's current threshold over its own keys.
+-}
+rotationOverWriter :: KeyStateView -> [ByteString] -> ByteString -> Either RotationRefusal RotationExport
+rotationOverWriter live writer stream = do
+    projected <- writerState writer
+    unless (projected == live) $ Left (WriterDoesNotProject (cdNativeSn live))
+    installed <- installedDigests writer
+    events <- first ExportUnreadable (streamEvents stream)
+    forM_ events $ \event -> do
+        aid <- first (RotationMalformed . ("i: " <>)) (decodeSelfAddressing "i" (headerAid (streamHeader event)))
+        unless (aid == cdCesrAid live) $ Left RotationOfAnotherIdentifier
+    let later event =
+            headerType (streamHeader event) == "rot"
+                && either (const False) (> cdNativeSn live) (parseHexText "s" (headerSequence (streamHeader event)))
+    event <- maybe (Left (replayed installed events)) Right (find later events)
+    -- every event is identified by the digest of its own signed bytes: an offered event that is one installed is refused as such
+    offered <- first (RotationMalformed . ("the offered rotation's own digest does not compute: " <>)) (offeredDigestOf event)
+    forM_ (lookup offered installed) $ \sn -> Left (AlreadyInstalled offered sn)
+    (next, evidence) <- rotationStepState live event
+    pure
+        RotationExport
+            { rotationAid = headerAid (streamHeader event)
+            , rotationDatum = next
+            , rotationEvidence = evidence
+            , rotationEventSignatures = streamSignatures event
+            }
+  where
+    -- no rotation later than the checkpoint: the export may end at an event the chain already carries
+    -- the terminal rotation the export offers: if the chain already carries it, it is named, whichever installed event it is
+    replayed installed events =
+        case [(digest, sn) | Just terminal <- [lastRotation events], Right digest <- [offeredDigestOf terminal], Just sn <- [lookup digest installed]] of
+            (digest, sn) : _ -> AlreadyInstalled digest sn
+            [] -> NoLaterRotation (cdNativeSn live)
+    lastRotation events = case [event | event <- events, headerType (streamHeader event) == "rot"] of
+        [] -> Nothing
+        rotations -> Just (last rotations)
+
+-- | The key state a rotation makes of the state before it: its fields, the witnesses it cuts and adds, one more epoch.
+rotationState :: KeyStateView -> ByteString -> Either RotationRefusal (KeyStateView, RotationEvent)
+rotationState old raw = do
+    let malformed = first RotationMalformed
+    rotation <- malformed (eitherDecodeStrict' raw)
+    sequenceNumber <- malformed (parseHexText "s" (rotationSequence rotation))
+    unless (cdNativeSn old < sequenceNumber) $ Left (RotationNotLater (cdNativeSn old) sequenceNumber)
+    toad <- malformed (parseHexText "bt" (rotationToad rotation))
+    currentKeys <- malformed (traverse (decodePublicKey "k") (rotationCurrentKeys rotation))
+    nextKeys <- malformed (traverse (decodeSelfAddressing "n") (rotationNextKeys rotation))
+    cuts <- malformed (traverse (decodePublicKey "br") (rotationWitnessCuts rotation))
+    adds <- malformed (traverse (decodePublicKey "ba") (rotationWitnessAdds rotation))
+    unless (not (null currentKeys) && distinct currentKeys && not (null (cdNextKeys old)) && distinct (cdNextKeys old)) $
+        Left (RotationMalformed "the keys of the rotation or the commitments of the checkpoint are empty or repeat")
+    unless (distinct cuts && all (`elem` cdWitnesses old) cuts) $
+        Left (RotationMalformed "the witness cuts are not a distinct subset of the checkpoint's witnesses")
+    unless (distinct adds && all (`notElem` cdWitnesses old) adds) $
+        Left (RotationMalformed "the witness additions are not distinct and new")
+    let datum =
+            KeyStateView
+                { cdCesrAid = cdCesrAid old
+                , cdCurKeys = currentKeys
+                , cdCurThreshold = rotationCurrentThreshold rotation
+                , cdNextKeys = nextKeys
+                , cdNextThreshold = rotationNextThreshold rotation
+                , cdWitnesses = filter (`notElem` cuts) (cdWitnesses old) <> adds
+                , cdToad = toad
+                , cdSeq = cdSeq old + 1
+                , cdNativeSn = sequenceNumber
+                }
+    either (Left . RotationMalformed . ("successor datum: " <>) . show) Right (keyStateWellFormed datum)
+    pure (datum, rotation)
+
+-- | The key state a signed rotation makes of the state before it, and its evidence, when the model admits it.
+rotationStepState :: KeyStateView -> StreamEvent -> Either RotationRefusal (KeyStateView, AdvanceEvidence)
+rotationStepState old event = do
+    let raw = streamRaw event
+    (datum, rotation) <- rotationState old raw
+    currentKeys <- first RotationMalformed (traverse (decodePublicKey "k") (rotationCurrentKeys rotation))
+    cuts <- first RotationMalformed (traverse (decodePublicKey "br") (rotationWitnessCuts rotation))
+    adds <- first RotationMalformed (traverse (decodePublicKey "ba") (rotationWitnessAdds rotation))
+    -- the signers: the positions of the rotation's keys whose signatures verify over the exact bytes
+    let verified = verifiedPositions currentKeys raw (streamSignatures event)
+        signerCommitments = [blake3Hash (qb64Verkey key) | (position, key) <- zip [0 ..] currentKeys, position `IntSet.member` verified]
+        committedSigned = IntSet.fromList [position | (position, commitment) <- zip [0 ..] (cdNextKeys old), commitment `elem` signerCommitments]
+        incoming = cdWitnesses datum
+        toad = cdToad datum
+        receipted = verifiedPositions incoming raw (streamReceipts event)
+    unless (signingSatisfied (cdNextThreshold old) (length (cdNextKeys old)) committedSigned) $ Left PriorQuorumUnsatisfied
+    unless (signingSatisfied (rotationCurrentThreshold rotation) (length currentKeys) verified) $ Left CurrentQuorumUnsatisfied
+    unless (null incoming || toad > 0) $ Left (RotationMalformed "a rotation with witnesses names a receipt threshold of zero")
+    unless (fromIntegral (length incoming) >= toad) $ Left (RotationMalformed "the receipt threshold exceeds the witnesses")
+    unless (fromIntegral (IntSet.size receipted) >= toad) $ Left ReceiptQuorumUnsatisfied
+    unless (toad > 0 || null (streamReceipts event)) $ Left (RotationMalformed "a witnessless rotation carries receipts")
+    pure (datum, AdvanceEvidence raw cuts adds [] (streamReceipts event))
+
+{- | Whether the verified positions satisfy a signing rule over @n@ keys as the model's @Threshold.satisfied@ does: a
+count is positive and no more than the keys, and a weighted rule spans exactly the keys in its clauses (the
+evaluation alone would take a zero count, or a rule over only some of the keys, as met).
+-}
+signingSatisfied :: Threshold -> Int -> IntSet.IntSet -> Bool
+signingSatisfied = satisfied
+
+-- | The digest of an event's own signed bytes, recomputed: the event is identified by it.
+recomputedDigest :: ByteString -> EventHeader -> Either String ByteString
+recomputedDigest raw header = do
+    offset <- scalarOffset raw "d" (headerDigest header)
+    pure (blake3Hash (blankDigest raw offset))
+
+-- | The digest of an offered event, recomputed from its bytes; none for an inception, which the chain's own opening identifies.
+offeredDigestOf :: StreamEvent -> Either String ByteString
+offeredDigestOf event = do
+    recomputed <- recomputedDigest (streamRaw event) (streamHeader event)
+    carried <- decodeSelfAddressing "d" (headerDigest (streamHeader event))
+    unless (recomputed == carried) $ Left "the digest the event carries is not the digest of its exact bytes"
+    pure recomputed
+
+-- | The events that wrote a checkpoint, each by the digest of its own signed bytes recomputed, with its native sequence.
+installedDigests :: [ByteString] -> Either RotationRefusal [(ByteString, Integer)]
+installedDigests = \case
+    [] -> Right []
+    opening : rotations -> do
+        inception <- first (WriterUnreadable . ("inception: " <>)) (inceptionFromEvent opening [] [])
+        later <- forM rotations $ \raw -> do
+            header <- first (WriterUnreadable . ("rotation: " <>)) (eitherDecodeStrict' raw)
+            digest <- first WriterUnreadable (recomputedDigest raw header)
+            sn <- first WriterUnreadable (parseHexText "s" (headerSequence header))
+            pure (digest, sn)
+        pure ((inceptionDigest inception, 0) : later)

@@ -23,6 +23,7 @@ use cardano_keri/checkpoint/registration.{
   QualifiedSpelling, hex6, list_json, qb64_witness_verkey, respell_hex,
   respell_threshold, threshold_json,
 }
+use cardano_keri/checkpoint/threshold.{Unweighted, Weighted}
 
 // ---------------------------------------------------------
 // Advance evidence

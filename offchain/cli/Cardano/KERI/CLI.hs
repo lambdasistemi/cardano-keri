@@ -78,17 +78,20 @@ import Cardano.KERI.Deployment.EndpointBoardManifest (
 import Cardano.KERI.Deployment.Manifest (Manifest, readManifest)
 import Cardano.KERI.Deployment.RegistryBookingCommand (
     KoiosReadOpener,
+    RegistryAdvanceSettings,
     RegistryFoldSettings,
     RegistryReadFlags,
     RegistryReadMode (..),
     RegistryRegisterSettings,
     RegistryReturnSettings,
     openRegistryKoiosRead,
+    registryAdvanceSettingsParser,
     registryFoldSettingsParser,
     registryReadFlagsParser,
     registryReadMode,
     registryRegisterSettingsParser,
     registryReturnSettingsParser,
+    runRegistryAdvance,
     runRegistryFold,
     runRegistryReadbackOver,
     runRegistryRegister,
@@ -127,6 +130,7 @@ data Instructions
     | Board !BoardCommand
     | RegistryDeploy !RegistryDeploySettings
     | RegistryRegister !RegistryRegisterSettings
+    | RegistryAdvance !RegistryAdvanceSettings
     | RegistryFold !RegistryFoldSettings
     | RegistryReturn !RegistryReturnSettings
 
@@ -269,6 +273,12 @@ instance Opt.HasParser Instructions where
                                     <$> Opt.subConfig "fold" registryFoldSettingsParser
                                 )
                             , Opt.command
+                                "advance"
+                                "Advance a live checkpoint by the controller's signed rotation"
+                                ( RegistryAdvance
+                                    <$> Opt.subConfig "advance" registryAdvanceSettingsParser
+                                )
+                            , Opt.command
                                 "return"
                                 "Return a booked request after its deadline: the refund address it names is paid, the returner keeps the tip"
                                 ( RegistryReturn
@@ -298,6 +308,7 @@ runInstructionsWith opener = \case
     Board command -> runBoardCommand command
     RegistryDeploy settings -> runRegistryDeploy settings
     RegistryRegister settings -> runRegistryRegister settings
+    RegistryAdvance settings -> runRegistryAdvance settings
     RegistryFold settings -> runRegistryFold settings
     RegistryReturn settings -> runRegistryReturn settings
 

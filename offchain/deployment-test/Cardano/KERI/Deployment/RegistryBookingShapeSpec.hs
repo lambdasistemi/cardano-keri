@@ -43,7 +43,9 @@ import Cardano.KERI.AID.Application (
     actionData,
     activeTokenName,
  )
-import Cardano.KERI.AID.Checkpoint.Datum (KeyStateView (..), checkpointDatumFromData)
+import Cardano.KERI.AID.Checkpoint.Datum (CheckpointDatum (..), CheckpointDatumV2 (..), KeyMaterial (..), KeyStateView (..), checkpointDatumFromData)
+import Cardano.KERI.AID.Checkpoint.Registration (RegistrationEvidence (..))
+import Cardano.KERI.AID.Checkpoint.Threshold (Threshold (..), Weight (..))
 import Cardano.KERI.AID.Checkpoint.Wire (
     bookingAttestationBurnData,
     bookingAttestationIssueData,
@@ -56,9 +58,9 @@ import Cardano.KERI.Deployment.RegistryTransactions
 import Cardano.KERI.Deployment.RegistryTransactionsSpec (
     ada,
     afterTx,
+    attestedDeployment,
     built,
     datumOf,
-    deployment,
     deposit,
     interval,
     load,
@@ -181,7 +183,7 @@ publish registry owner = do
 
 scenarioWith :: Setup -> [(FilePath, Integer)] -> IO Scenario
 scenarioWith setup shapes = do
-    registry <- deployment
+    registry <- attestedDeployment
     exports <- traverse (load . fst) shapes
     let owner0 = walletOf 0x10
         refund = payerAddress owner0
@@ -258,6 +260,70 @@ spec = describe "#559 the booking transaction of interface v3" $ do
                     other -> fail ("the initial datum is not a version 2 checkpoint: " <> show other)
             )
             ["future:D next unreduced", "future:D next partial coverage"]
+    describe "a grouped inception assembled by the production builders" $ do
+        let grouped = [("future:D next nested exact one", deposit)]
+            halfFraction = PLC.Constr 0 [PLC.I 1, PLC.I 2]
+            -- the Data for the signed ["1/2",{"1/2":["1/2","1/2"]}]: the flat weight, then the group
+            expectedNext =
+                PLC.Constr 1 [PLC.List [PLC.List [halfFraction, PLC.Constr 1 [halfFraction, PLC.List [halfFraction, halfFraction]]]]]
+            signedNext = "\"nt\":[\"1/2\",{\"1/2\":[\"1/2\",\"1/2\"]}]"
+            contains needle tree
+                | tree == needle = True
+                | otherwise = case tree of
+                    PLC.Constr _ xs -> any (contains needle) xs
+                    PLC.List xs -> any (contains needle) xs
+                    PLC.Map kvs -> any (\(k, v) -> contains needle k || contains needle v) kvs
+                    _ -> False
+            carriesBytes needle = \case
+                PLC.B bytes -> needle `BS.isInfixOf` bytes
+                PLC.Constr _ xs -> any (carriesBytes needle) xs
+                PLC.List xs -> any (carriesBytes needle) xs
+                PLC.Map kvs -> any (\(k, v) -> carriesBytes needle k || carriesBytes needle v) kvs
+                PLC.I _ -> False
+        shapeTests grouped
+        it "premints the hash proof with the literal signed event in the mint redeemer, which opens its name" $ do
+            registry <- attestedDeployment
+            export <- load "future:D next nested exact one"
+            tx <- built (mintHashProof pricedParameters registry (walletOf 0x10) export interval)
+            let hashProofPolicy = PolicyID (artifactScriptHash (observerHashProof (scriptsObservers (deploymentScripts registry))))
+            case redeemerOf tx hashProofPolicy of
+                Just (PLC.Constr 0 [PLC.B event, PLC.B raw]) -> do
+                    event `shouldBe` reEventBytes (inceptionEvidence export)
+                    signedNext `BS.isInfixOf` event `shouldBe` True
+                    raw `shouldBe` cdCesrAid (inceptionDatum export)
+                other -> fail ("the premint redeemer is not the two-field opening: " <> show other)
+        it "carries the literal signed event in the booking's Issue redeemer, at the output position of the request" $ do
+            s <- scenarioOf grouped
+            let registry = scRegistry s
+            case redeemerOf (scBooking s) (attestationPolicyId registry) of
+                Just redeemer -> do
+                    carriesBytes signedNext redeemer `shouldBe` True
+                    redeemer
+                        `shouldBe` bookingAttestationIssueData
+                            (applicationBytes registry)
+                            [(position, inceptionEvidence export) | ((position, _, _), export) <- zip (claimsOf registry (scBooking s) (scRecords s)) (scExports s)]
+                Nothing -> fail "the booking has no attestation redeemer"
+        it "holds the grouped datum in the request's output: the expected Data inside, read back with the group in its signed place" $ do
+            s <- scenarioOf grouped
+            case claimsOf (scRegistry s) (scBooking s) (scRecords s) of
+                [(0, initial, _)] -> do
+                    contains expectedNext initial `shouldBe` True
+                    case checkpointDatumFromData initial of
+                        Just (V2 Live{lvKeys}) ->
+                            kmNextThreshold lvKeys `shouldBe` Weighted [[Weight 1 2, GroupWeight (1, 2) [(1, 2), (1, 2)]]]
+                        other -> fail ("the initial datum is not a live checkpoint: " <> show other)
+                other -> fail ("one claim at output 0 was expected: " <> show (length other))
+        it "refuses a proof output that holds another inception's proof (the control builds), the grouped request in either place" $ do
+            s <- scenarioOf (grouped <> [("kli-export-single.cesr", deposit + 7_000_000)])
+            case scRequests s of
+                [first', second'] -> do
+                    void (bookRegistrations pricedParameters (scRegistry s) (scReferences s) (scPayer s) [first', second'] interval 0 Map.empty)
+                        `shouldBe` Right ()
+                    void (bookRegistrations pricedParameters (scRegistry s) (scReferences s) (scPayer s) [first'{bookedProof = bookedProof second'}] interval 0 Map.empty)
+                        `shouldBe` Left (ProofIsNotTheInceptions (fst (bookedProof second')))
+                    void (bookRegistrations pricedParameters (scRegistry s) (scReferences s) (scPayer s) [second'{bookedProof = bookedProof first'}] interval 0 Map.empty)
+                        `shouldBe` Left (ProofIsNotTheInceptions (fst (bookedProof first')))
+                _ -> fail "two requests were built"
     describe "a key-derived inception is booked under its signed qualified identifier" $ do
         it "keys the request, the initial datum and the stored current keys by the exact signed spelling" $ do
             s <- scenarioOf keyDerived

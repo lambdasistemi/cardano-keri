@@ -46,7 +46,7 @@ spec = describe "the future declaration of an inception" $ do
         row "a zero denominator" 1 (Weighted [[Weight 1 0]]) (Left NonPositiveDen)
         row "a weighted clause over every commitment" 2 (Weighted [[Weight 1 2, Weight 1 2]]) (Right ())
         row "a weighted threshold of whole weights" 2 (Weighted [[Weight 1 1], [Weight 1 1]]) (Right ())
-    describe "the four rows of Q-069 and their neighbours, by rational value" $ do
+    describe "the four weighted rows and their neighbours, by rational value" $ do
         row "a clause of 1/3 + 1/3 does not reach one" 2 (Weighted [[Weight 1 3, Weight 1 3]]) (Left UnsatisfiableClause)
         row "an unreduced clause of 2/4 + 2/4 reaches one" 2 (Weighted [[Weight 2 4, Weight 2 4]]) (Right ())
         row "two whole-weight clauses over three commitments" 3 (Weighted [[Weight 1 1], [Weight 1 1]]) (Right ())

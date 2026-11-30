@@ -5,7 +5,7 @@
 Module      : Cardano.KERI.Deployment.RegistryFutureDatumSpec
 Description : The datum the builder creates for a weighted future declaration, against the signed bytes
 
-For the three keripy inceptions of Q-069's flat weighted rows the booking record is built by the
+For the three keripy inceptions of the flat weighted rows the booking record is built by the
 production constructors and its initial datum decoded: the ordered commitments, and the literal
 numerator and denominator of every weight, set beside the pairs of the signed event.
 
@@ -14,7 +14,7 @@ The governing statement is the model's booking: in draft #600 at `ce10e471`
 datum's key state is the key state of the signed evidence, and the weights of that row are the
 pair (2,4) in both; the application compares the six datum fields with the signed event "in the
 same decoded domain" (the December acceptance map), and the validator's reconstruction rebuilds the
-signed spelling from the datum's pairs (the NOTE-119 candidate handoff: the builder must "preserve
+signed spelling from the datum's pairs (the builder must "preserve
 the signed pairs through construction and codec readback"). A signed 2/4 is therefore a datum pair
 (2,4): not (1,2), and not a datum the codec cannot read.
 -}
@@ -43,12 +43,12 @@ import Test.Hspec (Spec, describe, it, shouldBe)
 
 pairs :: Threshold -> [[(Integer, Integer)]]
 pairs = \case
-    Weighted clauses -> map (map (\(Weight n d) -> (n, d))) clauses
+    Weighted clauses -> map (map (\case Weight n d -> (n, d); GroupWeight{} -> error "these rows hold no group weight")) clauses
     Unweighted m -> [[(m, 1)]]
 
 spec :: Spec
 spec =
-    describe "the builder-created datum of a weighted future declaration, against the signed bytes (Q-069)" $
+    describe "the builder-created datum of a weighted future declaration, against the signed bytes" $
         mapM_
             (\r -> row r >> codecReads r)
             [ ("future:D next unreduced", [[(2, 4), (2, 4)]], 2)

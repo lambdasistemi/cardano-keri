@@ -269,6 +269,12 @@ check-ckeri-cli:
 check-grammar-regeneration:
     nix shell github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#nodejs github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#python3 github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#git github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#gnutar github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#gnused github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#coreutils github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#diffutils --command bash scripts/check-grammar-regeneration.sh
 
+# Run the keripy admission acceptance (#589): every kept case through keripy 1.3.5 and through the
+# repository's own verdicts (Lean model, Aiken predicates, Aiken threshold codec); red on any
+# disagreement that is not a named, ticketed exception. The receipts land in ./result.
+check-keripy-admission:
+    cd offchain && nix build --quiet --no-write-lock-file -L .#checks.x86_64-linux.keripy-admission
+
 # Check the raw M1 registration transcript and its settled transaction facts.
 check-register-acceptance:
     ./scripts/check-register-acceptance-transcript.sh
@@ -731,7 +737,7 @@ ci-onchain: format-check-onchain check-onchain measure-enforcement measure-hash-
 ci-blake3: compiler-check-blake3 format-check-blake3 check-blake3
 
 # Offchain CI gate (mirrors the Offchain + Dev shell jobs)
-ci-offchain: build-offchain unit deployment-unit indexer-unit query-algebra-check local-write-path-check backend-check backend-transcript-check query-endpoint-check query-endpoint-cache-guard check-ckeri-cli check-register-acceptance check-advance-acceptance check-close-acceptance check-board-acceptance hlint format-check-offchain devshell-offchain check-checkpoint-vectors check-enforcement-vectors check-registration-vectors check-advance-vectors check-freeze-bond-vectors check-freeze-vectors check-deposit-vectors check-migration-types-vectors check-bounty-commitment-vectors check-bounty-entitlement-vectors check-grammar-regeneration check-lean-traceability check-blaster-identity-consistency check-version-remnant-sweep
+ci-offchain: build-offchain unit deployment-unit indexer-unit query-algebra-check local-write-path-check backend-check backend-transcript-check query-endpoint-check query-endpoint-cache-guard check-keripy-admission check-ckeri-cli check-register-acceptance check-advance-acceptance check-close-acceptance check-board-acceptance hlint format-check-offchain devshell-offchain check-checkpoint-vectors check-enforcement-vectors check-registration-vectors check-advance-vectors check-freeze-bond-vectors check-freeze-vectors check-deposit-vectors check-migration-types-vectors check-bounty-commitment-vectors check-bounty-entitlement-vectors check-grammar-regeneration check-lean-traceability check-blaster-identity-consistency check-version-remnant-sweep
 
 # #259: shared flake-lock guard — declared/locked reconciliation, justfile +
 # workflow invocation guarding, and caller parity (INV-259-PARITY: required
@@ -748,7 +754,7 @@ check-flake-lock-guard:
 # --self-test) exercises the exact code this recipe runs, not a copy of it;
 # the guard's own INV-259-ASSERT caller-presence check requires this exact
 # invocation to remain in this recipe.
-ci: check-flake-lock-guard ci-release-scripts check-singular-lean check-singular-aiken check-consumer-vectors check-consumer-identity-vectors check-reader-corpus-copy check-inv-bind-grammar-rows check-inv-bind-frozen-rows check-link9-exports check-link2-exports check-empty-next-inceptions check-checkpoint-datum-vectors check-checkpoint-writer-vectors check-checkpoint-freeze-vectors check-freeze-mutants check-deposit-mutants check-checkpoint-deposit-vectors check-checkpoint-deposit-corpus check-application-configuration-vectors check-application-vectors check-identities ci-onchain ci-blake3 mpf-proof-check ci-offchain check-offered-interface
+ci: check-flake-lock-guard ci-release-scripts check-singular-lean check-singular-aiken check-consumer-vectors check-consumer-identity-vectors check-reader-corpus-copy check-inv-bind-grammar-rows check-inv-bind-frozen-rows check-inv-bind-nested-weight-rows check-nested-weight-vectors check-rotation-width-vectors check-link9-exports check-link2-exports check-empty-next-inceptions check-checkpoint-datum-vectors check-checkpoint-writer-vectors check-checkpoint-freeze-vectors check-freeze-mutants check-deposit-mutants check-checkpoint-deposit-vectors check-checkpoint-deposit-corpus check-application-configuration-vectors check-application-vectors check-identities ci-onchain ci-blake3 mpf-proof-check ci-offchain check-offered-interface check-deployed-blueprint check-census-inventories check-january-591-vectors
     ./scripts/check-flake-lock-guard.sh --assert-lock-unchanged
 
 # #478: clean exact-compiler build and public proposition controls, identical to CI.
@@ -826,6 +832,19 @@ check-inv-bind-frozen-rows:
 check-inv-bind-grammar-rows:
     nix shell github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#nodejs --command node scripts/inv-bind-grammar-rows.mjs --check
 
+check-inv-bind-nested-weight-rows:
+    nix shell github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#nodejs --command node scripts/inv-bind-nested-weight-rows.mjs --check
+
+check-rotation-width-vectors:
+    nix shell github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#nodejs --command node scripts/rotation-width-vectors.mjs --check
+
+check-nested-weight-vectors:
+    nix shell github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#nodejs --command node scripts/nested-weight-vectors.mjs --check
+
+# #591: the Plutus Data of the January rotation journeys is what the signed fixtures give, signatures verified.
+check-january-591-vectors:
+    nix shell github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#nodejs --command node scripts/january-591-vectors.mjs --check
+
 check-checkpoint-datum-vectors:
     nix shell github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#nodejs --command node scripts/checkpoint-datum-vectors.mjs --check
 
@@ -851,3 +870,27 @@ check-consumer-design:
 # The identities page states the revisions, script hashes and sizes of this generation; every value is recomputed and a difference fails; the same command as the hosted step.
 check-identities:
     nix shell github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#bash github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#coreutils github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#diffutils github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#gnugrep github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#gnused github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#gawk github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#git --command bash scripts/check-identities.sh
+
+# The committed blueprint of the deployed generation is the projection of the blueprint of the sources it was deployed from; the same command as the hosted step.
+check-deployed-blueprint:
+    ./scripts/check-deployed-blueprint.sh
+
+# The standalone census judges a blueprint against inventories fixed in its specification: the projection and the full blueprint pass, a lost or a restored group fails.
+check-census-inventories:
+    ./scripts/check-census-inventories.sh
+
+# The documented explicit invocation of `ckeri registry advance`, through the installed packaged ckeri of this revision, over
+# the attested blueprint of the same revision (the flake output plutus-blueprint, a file) and a local provider: matching
+# inputs reach the provider, every mismatched blueprint or record is refused by name before it.
+# Accepted residue: an interruption between the check making its temporary workspace (mktemp -d) and installing its cleanup can
+# leave one empty temporary directory behind; the workspace is otherwise removed on success, failure and interruption.
+check-advance-blueprint:
+    cd offchain && ckeri="$(nix build --no-link --print-out-paths --no-write-lock-file .#ckeri)" \
+        && blueprint="$(nix build --no-link --print-out-paths --no-write-lock-file .#plutus-blueprint)" \
+        && tests="$(nix build --no-link --print-out-paths --no-write-lock-file .#deployment-tests)" \
+        && cd .. && ./scripts/check-ckeri-advance-blueprint.sh "$ckeri/bin/ckeri" "$blueprint" "$tests/bin/deployment-tests" offchain/deployment-test/fixtures/registry-v1
+
+# The cleanup of the packaged check: its own trap is run against stand-ins, after a failure of the producer and after an
+# interruption (INT, TERM, HUP) at the producer and at the installed command; no workspace and no provider is left.
+check-advance-blueprint-trap:
+    nix shell github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#perl --command ./scripts/test-check-ckeri-advance-blueprint-trap.sh

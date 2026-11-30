@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Ordinary event corpus for the admission comparison, keripy side.
+"""Event corpus of the keripy admission acceptance check, keripy side.
 
 Every event is built from deterministic test signers (fixed Salter seed), serialised to its wire bytes,
 parsed with keripy's `SerderKERI(raw=...)` and processed by keripy's `Kevery.processEvent` against a
@@ -8,8 +8,9 @@ key event log: the event is persisted when the log holds the exact SAID at its s
 stored bytes. An event that is not persisted is reported as it is (an escrow index, an exception class, or
 unknown); nothing is inferred.
 
-The corpus holds ordinary, well-formed events only: inceptions, rotations and interactions that follow the
-rules of KERI, with ordinary signing and witness thresholds. Nothing here touches a network.
+The corpus holds ordinary inputs only: well-formed inceptions and rotations, and the plain conformance inputs
+around them (a threshold that does not fit its keys, a witness list that repeats a member, a signature
+set that falls short). Nothing here touches a network.
 
 Output: keripy-results.json (one row per step) and lean-input.json (the same steps translated for the model
 driver; the translation is documented in README.md).
@@ -65,20 +66,16 @@ def sad_of(raw):
     return json.loads(raw)
 
 
-def icp(keys, kt="1", ndigs=(), nt="1", wits=(), toad=0, basic=False):
-    sad = {"v": "", "t": "icp", "d": "", "i": keys[0] if keys else "", "s": "0", "kt": kt, "k": list(keys),
+def icp(keys, kt="1", ndigs=(), nt="1", wits=(), toad=0, sn="0", basic=False):
+    sad = {"v": "", "t": "icp", "d": "", "i": keys[0] if keys else "", "s": sn, "kt": kt, "k": list(keys),
            "nt": nt, "n": list(ndigs), "bt": str(toad), "b": list(wits), "c": [], "a": []}
     return finish(sad, self_addressing_prefix=not basic)
 
 
-def rot(pre, prior, sn, keys, kt="1", ndigs=(), nt="1", wits_cut=(), wits_add=(), toad=0):
+def rot(pre, prior, sn, keys, kt="1", ndigs=(), nt="1", wits_cut=(), wits_add=(), toad=0, data=()):
     sad = {"v": "", "t": "rot", "d": "", "i": pre, "s": str(sn), "p": prior, "kt": kt, "k": list(keys),
-           "nt": nt, "n": list(ndigs), "bt": str(toad), "br": list(wits_cut), "ba": list(wits_add), "a": []}
+           "nt": nt, "n": list(ndigs), "bt": str(toad), "br": list(wits_cut), "ba": list(wits_add), "a": list(data)}
     return finish(sad)
-
-
-def ixn(pre, prior, sn):
-    return finish({"v": "", "t": "ixn", "d": "", "i": pre, "s": str(sn), "p": prior, "a": []})
 
 
 # ------------------------------------------------------------------ the keripy run
@@ -207,19 +204,45 @@ def inception(cid, title, **kw):
     n = kw.pop("n", 2)
     sig = kw.pop("sig", None)
     basic = kw.pop("basic", False)
+    wits = kw.pop("wits", 0)
+    toad = kw.pop("toad", 0)
 
     def build():
         cur = signers(cid + "-cur", n)
         nxt = signers(cid + "-nxt", n)
-        raw = icp([s.verfer.qb64 for s in cur], kt=kw.get("kt", str(n)), ndigs=[digest(s) for s in nxt], nt=kw.get("nt", str(n)), basic=basic)
+        ws = signers(cid + "-wit", max(wits, 1), transferable=False)[:wits]
+        raw = icp([s.verfer.qb64 for s in cur], kt=kw.get("kt", str(n)), ndigs=[digest(s) for s in nxt], nt=kw.get("nt", str(n)),
+                  wits=[w.verfer.qb64 for w in ws], toad=toad, sn=kw.get("sn", "0"), basic=basic)
         which = list(range(n)) if sig is None else sig
-        return [subject("icp", raw, idx(cur, which))]
+        return [subject("icp", raw, idx(cur, which), [(w, i) for i, w in enumerate(ws)])]
     case(cid, "inception", "inception", title, build)
 
 
 inception("I01", "1-of-1 inception, basic prefix", n=1, basic=True)
 inception("I02", "2-of-3 integer threshold, all three sign", n=3, kt="2", nt="2")
 inception("I03a", "weighted 1/2,1/2,1/2: keys 0 and 1 sign", n=3, kt=["1/2", "1/2", "1/2"], nt=["1/2", "1/2", "1/2"], sig=[0, 1])
+inception("I03b", "weighted 1/2,1/2,1/2: key 0 only signs", n=3, kt=["1/2", "1/2", "1/2"], nt=["1/2", "1/2", "1/2"], sig=[0])
+inception("I05", "individual weight above one (3/2)", n=2, kt=["3/2", "1/2"], nt=["1/2", "1/2"])
+inception("I06", "zero denominator (1/0)", n=2, kt=["1/0", "1/1"], nt=["1/2", "1/2"])
+inception("I07", "a zero weight beside two halves", n=3, kt=["1/2", "1/2", "0"], nt=["1/2", "1/2", "1"], sig=[0, 1])
+inception("I08", "unsatisfiable clause (1/3,1/3)", n=2, kt=["1/3", "1/3"], nt=["1/2", "1/2"])
+inception("I10", "integer threshold above the key count", n=2, kt="3", nt="1")
+inception("I13", "inception with sequence number 1", n=2, sn="1")
+inception("I15", "ill-formed next threshold (3/2) in an inception", n=2, nt=["3/2", "1/2"])
+inception("I16", "next threshold above the next-key count (3 of 2 digests)", n=2, nt="3")
+inception("I17", "witness threshold above the witness count (toad 2, one witness)", n=2, wits=1, toad=2)
+inception("I20", "integer threshold written as a JSON number", n=2, kt=2)
+
+
+def _duplicate_witnesses():
+    cur = signers("I18-cur", 2)
+    nxt = signers("I18-nxt", 2)
+    w = signers("I18-wit", 1, transferable=False)[0]
+    raw = icp([s.verfer.qb64 for s in cur], kt="2", ndigs=[digest(s) for s in nxt], nt="2", wits=[w.verfer.qb64, w.verfer.qb64], toad=1)
+    return [subject("icp", raw, idx(cur, [0, 1]), [(w, 0), (w, 1)])]
+
+
+case("I18", "inception", "inception", "duplicate witnesses", _duplicate_witnesses)
 
 
 # ---- rotations (against the inception as predecessor)
@@ -235,26 +258,43 @@ def sign_new(L, which=None):
 
 lineage_case("R01", "rotation", "rotation", "2-of-2 rotation signed by both revealed keys",
              lambda L: [full_icp(L), subject("rot", first_rot(L), sign_new(L))])
+lineage_case("R02", "rotation", "rotation", "2-of-2 rotation signed by one of two keys (pending)",
+             lambda L: [full_icp(L), subject("rot", first_rot(L), sign_new(L, [0]))])
 lineage_case("R07", "rotation", "rotation", "prior next threshold 1 of 2: one revealed key rotates",
              lambda L: [full_icp(L), subject("rot", first_rot(L, keys=[L.nxt[0].verfer.qb64], kt="1"), idx(L.nxt, [0]))],
              nt="1")
 lineage_case("R08a", "rotation", "rotation", "prior next threshold [1/2,1/2]: both revealed keys sign",
              lambda L: [full_icp(L), subject("rot", first_rot(L), sign_new(L))], nt=["1/2", "1/2"])
+lineage_case("R08b", "rotation", "rotation", "prior next threshold [1/2,1/2]: one revealed key only (1/2 < 1)",
+             lambda L: [full_icp(L), subject("rot", first_rot(L, keys=[L.nxt[0].verfer.qb64], kt="1"), idx(L.nxt, [0]))],
+             nt=["1/2", "1/2"])
+lineage_case("R09a", "rotation", "rotation", "ill-formed next threshold in the rotation (3/2)",
+             lambda L: [full_icp(L), subject("rot", first_rot(L, nt=["3/2", "1/2"]), sign_new(L))])
+lineage_case("R09b", "rotation", "rotation", "next threshold above the next-key count in the rotation",
+             lambda L: [full_icp(L), subject("rot", first_rot(L, nt="3"), sign_new(L))])
+lineage_case("R10a", "rotation", "rotation", "rotation signing threshold with a zero denominator",
+             lambda L: [full_icp(L), subject("rot", first_rot(L, kt=["1/0", "1/1"]), sign_new(L))])
+lineage_case("R10b", "rotation", "rotation", "rotation signing threshold above the key count",
+             lambda L: [full_icp(L), subject("rot", first_rot(L, kt="3"), sign_new(L))])
 lineage_case("R10c", "rotation", "rotation", "rotation weighted threshold, both keys sign, weights [1/2,1/2]",
              lambda L: [full_icp(L), subject("rot", first_rot(L, kt=["1/2", "1/2"]), sign_new(L))])
+lineage_case("R15", "rotation", "rotation", "rotation carrying an anchored seal (a) that the model keeps in its extension",
+             lambda L: [full_icp(L), subject("rot", first_rot(L, data=[{"i": "E" + "A" * 43, "s": "0", "d": "E" + "B" * 43}]), sign_new(L))])
 lineage_case("R17", "rotation", "rotation", "rotation to an empty next commitment (abandonment), next threshold 0",
              lambda L: [full_icp(L), subject("rot", first_rot(L, ndigs=[], nt="0"), sign_new(L))])
 lineage_case("R18", "rotation", "rotation", "prior next threshold 1 of 2; revealed keys are one committed key and one new key, both sign",
              lambda L: [full_icp(L), subject("rot", first_rot(L, keys=[L.nxt[0].verfer.qb64, L.nn[0].verfer.qb64], kt="2"),
                                              [(L.nxt[0], 0), (L.nn[0], 1)])], nt="1")
 
-# ---- rotations with witnesses
+# ---- rotations with witnesses: the derived witness list is (old list minus cuts) plus adds, receipts index into it
 _extra_witnesses = lambda: signers("W-extra", 2, transferable=False)
 
 
-def wrot(L, cuts, adds, toad, receipts):
+def wrot(L, cuts, adds, toad, receipts, cut_raw=None, add_raw=None):
     X = _extra_witnesses()
-    raw = first_rot(L, wits_cut=[L.w[i].verfer.qb64 for i in cuts], wits_add=[X[i].verfer.qb64 for i in adds], toad=toad)
+    cut = [L.w[i].verfer.qb64 for i in cuts] if cut_raw is None else cut_raw
+    add = [X[i].verfer.qb64 for i in adds] if add_raw is None else add_raw
+    raw = first_rot(L, wits_cut=cut, wits_add=add, toad=toad)
     return [full_icp(L), subject("rot", raw, sign_new(L), receipts(L, X))]
 
 
@@ -267,16 +307,54 @@ def rcpt(cuts, adds, which):
 
 lineage_case("W01", "rotation", "rotation", "cut one, add one, toad 2, receipts from both of the derived witnesses",
              lambda L: wrot(L, [0], [0], 2, rcpt([0], [0], [0, 1])), wits=2, toad=2)
+lineage_case("W02", "rotation", "rotation", "same rotation, receipt from one derived witness only (toad 2: pending)",
+             lambda L: wrot(L, [0], [0], 2, rcpt([0], [0], [0])), wits=2, toad=2)
+lineage_case("W03", "rotation", "rotation", "witness threshold above the derived witness count",
+             lambda L: wrot(L, [0], [0], 3, rcpt([0], [0], [0, 1])), wits=2, toad=2)
+lineage_case("W04", "rotation", "rotation", "cut of a witness that is not a member",
+             lambda L: wrot(L, [], [], 2, rcpt([], [], [0, 1]), cut_raw=[_extra_witnesses()[1].verfer.qb64]), wits=2, toad=2)
+lineage_case("W05", "rotation", "rotation", "add of a witness that is already a member",
+             lambda L: wrot(L, [], [], 2, rcpt([], [], [0, 1]), add_raw=[L.w[0].verfer.qb64]), wits=2, toad=2)
+lineage_case("W06", "rotation", "rotation", "cut and add of the same witness",
+             lambda L: [full_icp(L), subject("rot", first_rot(L, wits_cut=[L.w[0].verfer.qb64], wits_add=[L.w[0].verfer.qb64], toad=2),
+                                             sign_new(L), [(L.w[1], 0), (L.w[0], 1)])], wits=2, toad=2)
+lineage_case("W07", "rotation", "rotation", "duplicate witnesses in the add list",
+             lambda L: wrot(L, [], [], 2, rcpt([], [], [0, 1]), add_raw=[_extra_witnesses()[0].verfer.qb64] * 2), wits=2, toad=2)
+lineage_case("W08", "rotation", "rotation", "duplicate witnesses in the cut list",
+             lambda L: wrot(L, [], [], 1, rcpt([0], [], [0]), cut_raw=[L.w[0].verfer.qb64] * 2), wits=2, toad=2)
 lineage_case("W09", "rotation", "rotation", "no witness change, toad kept, receipts from both",
              lambda L: wrot(L, [], [], 2, rcpt([], [], [0, 1])), wits=2, toad=2)
+lineage_case("W12", "rotation", "rotation", "no witnesses, witness threshold 1",
+             lambda L: [full_icp(L), subject("rot", first_rot(L, toad=1), sign_new(L))])
+lineage_case("W13", "rotation", "rotation", "cut every witness and add none, threshold 0",
+             lambda L: wrot(L, [0, 1], [], 0, rcpt([0, 1], [], [])), wits=2, toad=2)
 
 
-# ---- interactions
-lineage_case("X01", "interaction", "interaction", "interaction signed by the current keys",
-             lambda L: [full_icp(L), subject("ixn", ixn(L.pre, L.last, 1), idx(L.cur, [0, 1]))])
-lineage_case("X07", "interaction", "interaction", "interaction after a rotation, signed by the rotated keys",
-             lambda L: (lambda r: [full_icp(L), {"label": "rot", "role": "context", "raw": r, "sig_by": sign_new(L), "wit_by": []},
-                                   subject("ixn", ixn(L.pre, sad_of(r)["d"], 2), sign_new(L))])(first_rot(L)))
+def expected_inventory():
+    """{case id: [(label, role, ilk, said, prefix)]}: the steps each case must have run, from the corpus definitions
+    alone (no receipt is read), so that a receipt that lacks a predecessor step is told from one that has it."""
+    out = {}
+    for c in CASES:
+        out[c["id"]] = [(st["label"], st.get("role", "context"), sad_of(st["raw"])["t"], sad_of(st["raw"])["d"], sad_of(st["raw"])["i"])
+                        for st in c["build"]()]
+    return out
+
+
+def inventory_problems(received_cases):
+    """What differs between the steps the receipts report for each case and the steps the case must have run."""
+    expected = expected_inventory()
+    found = {c["id"]: [(s["label"], s["role"], s["ilk"], s["said"], s["pre"]) for s in c["steps"]] for c in received_cases}
+    problems = []
+    for cid, want in expected.items():
+        have = found.get(cid)
+        if have is None:
+            continue  # a missing case is reported by the caller as a missing case
+        if have != want:
+            missing = [w[0] for w in want if w not in have]
+            extra = [h[0] for h in have if h not in want]
+            problems.append("%s: step inventory differs from the corpus definition: missing %s, unexpected %s%s" % (
+                cid, missing, extra, "" if missing or extra else ", same steps in another order"))
+    return problems
 
 
 # ------------------------------------------------------------------ translation for the model driver
@@ -332,12 +410,12 @@ def content_json(sad, universe):
     seals = [json.dumps(x, sort_keys=True, separators=(",", ":")) for x in sad.get("a", [])] + \
             [json.dumps(x, sort_keys=True, separators=(",", ":")) for x in sad.get("c", [])]
     return {
-        "aid": kid(sad["i"]), "sn": int(sad["s"], 16), "kind": {"icp": "inception", "rot": "rotation", "ixn": "interaction"}[sad["t"]],
+        "aid": kid(sad["i"]), "sn": int(sad["s"], 16), "kind": {"icp": "inception", "rot": "rotation"}[sad["t"]],
         "priorDigest": kid("said:" + sad.get("p", "")), "keys": [kid(k) for k in sad.get("k", [])],
         "threshold": threshold_json(sad.get("kt", "1")), "nextKeys": opened(sad.get("n", []), universe),
         "nextThreshold": threshold_json(sad.get("nt", "1")), "cuts": [kid(w) for w in sad.get("br", [])],
         "adds": [kid(w) for w in sad.get("ba", [])], "witnessThreshold": int(sad.get("bt", "0"), 16),
-        "extension": [kid("seal:" + s) for s in seals]}
+        "extension": [kid("seal:" + s) for s in seals], "eventDigest": sad["d"]}
 
 
 def lean_rows(case, steps, results):
@@ -364,7 +442,7 @@ def lean_rows(case, steps, results):
             psad = prior["sad"]
             if sad["t"] != "rot":
                 rows.append({"case": case["id"], "step": st["label"], "role": st["role"], "comparable": False,
-                             "reason": "the model's admission surface is the rotation (rotationValid); interactions and inceptions have none"})
+                             "reason": "the model's admission surface is the rotation (rotationValid); inceptions have none"})
                 continue
             signatures = []
             for t in st["sig_by"]:

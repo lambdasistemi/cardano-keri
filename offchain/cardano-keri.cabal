@@ -76,6 +76,7 @@ library
     Cardano.KERI.AID.Cage.Types
     Cardano.KERI.AID.CESR
     Cardano.KERI.AID.Checkpoint.Advance
+    Cardano.KERI.AID.Checkpoint.AdvanceAttestation
     Cardano.KERI.AID.Checkpoint.BountyCommitment
     Cardano.KERI.AID.Checkpoint.Datum
     Cardano.KERI.AID.Checkpoint.Deposit
@@ -190,6 +191,7 @@ library deployment
   exposed-modules:
     Cardano.KERI.AID.E2E.Datum
     Cardano.KERI.Deployment.Advance
+    Cardano.KERI.Deployment.AdvanceAttestationScripts
     Cardano.KERI.Deployment.AdvanceTransaction
     Cardano.KERI.Deployment.EndpointBoard
     Cardano.KERI.Deployment.EndpointBoardManifest
@@ -207,6 +209,7 @@ library deployment
     Cardano.KERI.Deployment.RegistryDeploy
     Cardano.KERI.Deployment.RegistryFiles
     Cardano.KERI.Deployment.RegistryFold
+    Cardano.KERI.Deployment.RegistryAdvance
     Cardano.KERI.Deployment.RegistryRegister
     Cardano.KERI.Deployment.RegistryRequest
     Cardano.KERI.Deployment.RegistryReturn
@@ -539,12 +542,14 @@ test-suite deployment-tests
   hs-source-dirs:   deployment-test
   main-is:          Main.hs
   other-modules:
+    Cardano.KERI.Deployment.AdvanceAttestationBoundarySpec
     Cardano.KERI.Deployment.AdvancePackageSpec
     Cardano.KERI.Deployment.AdvanceSpec
+    Cardano.KERI.Deployment.AdvanceVectors
     Cardano.KERI.Deployment.AttestationBoundarySpec
+    Cardano.KERI.Deployment.AttestedRegistrySpec
     Cardano.KERI.Deployment.BountyEntitlementSpec
     Cardano.KERI.Deployment.ChainIndexSpec
-    Cardano.KERI.Deployment.CompiledEntryPointsSpec
     Cardano.KERI.Deployment.EndpointBoardSpec
     Cardano.KERI.Deployment.EndpointBoardTransactionSpec
     Cardano.KERI.Deployment.FreezePackageSpec
@@ -554,12 +559,20 @@ test-suite deployment-tests
     Cardano.KERI.Deployment.KoiosSettlementSpec
     Cardano.KERI.Deployment.KoiosStandIn
     Cardano.KERI.Deployment.KoiosSubmissionSpec
+    Cardano.KERI.Deployment.LedgerContext
+    Cardano.KERI.Deployment.LedgerEvaluation
     Cardano.KERI.Deployment.ManifestSpec
     Cardano.KERI.Deployment.ParityOracle.Capture
     Cardano.KERI.Deployment.RecordedHistory
     Cardano.KERI.Deployment.ReferenceInception
     Cardano.KERI.Deployment.RegistrationEvidenceSpec
     Cardano.KERI.Deployment.RegistrationSpec
+    Cardano.KERI.Deployment.RegistryAdvanceEvaluationSpec
+    Cardano.KERI.Deployment.KelFixtures
+    Cardano.KERI.Deployment.RegistryAdvanceSelectionSpec
+    Cardano.KERI.Deployment.RegistryAdvanceSpec
+    Cardano.KERI.Deployment.RegistryWriterEvidenceSpec
+    Cardano.KERI.Deployment.WrongCommitmentRotation
     Cardano.KERI.Deployment.RegistryApplicationSpec
     Cardano.KERI.Deployment.RegistryAttemptSpec
     Cardano.KERI.Deployment.RegistryBookingChain
@@ -576,6 +589,7 @@ test-suite deployment-tests
     Cardano.KERI.Deployment.RegistryFoldSpec
     Cardano.KERI.Deployment.RegistryFoldV3Spec
     Cardano.KERI.Deployment.RegistryFutureDatumSpec
+    Cardano.KERI.Deployment.RegistryGenerationRoutingSpec
     Cardano.KERI.Deployment.RegistryKoiosCommandSpec
     Cardano.KERI.Deployment.RegistryKoiosRecordedSpec
     Cardano.KERI.Deployment.RegistryKoiosValidityEndSpec

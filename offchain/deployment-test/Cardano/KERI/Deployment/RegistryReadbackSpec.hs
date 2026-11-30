@@ -1,5 +1,6 @@
 {-# LANGUAGE LambdaCase #-}
 {-# LANGUAGE OverloadedStrings #-}
+{-# OPTIONS_GHC -Wno-incomplete-record-updates #-}
 
 {- |
 Module      : Cardano.KERI.Deployment.RegistryReadbackSpec
@@ -19,6 +20,19 @@ module Cardano.KERI.Deployment.RegistryReadbackSpec (
     spec,
     World (..),
     worldOf,
+    movedWorld,
+    attestedOf,
+    historical,
+    movedTx,
+    advanceTo,
+    Form (..),
+    freezes,
+    topsUp,
+    Move (..),
+    Leaves (..),
+    advanceAction,
+    freezeAction,
+    topUpAction,
     worldAt,
     honest,
     providerOf,
@@ -26,10 +40,17 @@ module Cardano.KERI.Deployment.RegistryReadbackSpec (
     rows,
 ) where
 
-import Cardano.KERI.AID.Application (RegistrationData (..), activeTokenName)
+import Cardano.KERI.AID.Application (OutputReference (..), RegistrationData (..), activeTokenName)
+import Cardano.KERI.AID.Application.StateTemplate (stateTemplate)
 import Cardano.KERI.AID.CESR (qb64Aid)
+import Cardano.KERI.AID.Checkpoint.Datum (CheckpointDatum (..), CheckpointDatumV2 (..), KeyMaterial (..), checkpointDatumFromData, checkpointDatumToData)
+import Cardano.KERI.AID.Checkpoint.Deposit (BondOption (..))
+import Cardano.KERI.AID.Checkpoint.Wire (advanceAttestedSpendRedeemerData, advanceSpendRedeemerData, freezeAttestedSpendRedeemerData, freezeSpendRedeemerData, topUpSpendRedeemerData)
+import Cardano.KERI.AID.E2E.Datum (mkInlineDatum, rawInlineData)
+import Cardano.KERI.Deployment.KEL (InceptionExport (..), inceptionFromEvent)
 import Cardano.KERI.Deployment.ReferenceInception (Reference (..), loadReferences, pick, respell)
-import Cardano.KERI.Deployment.Registry (RegistryScripts (..))
+import Cardano.KERI.Deployment.Registry (AttestedRegistry (..), RegistryScripts (..), deriveAttestedRegistryScripts)
+import Cardano.KERI.Deployment.RegistryAdvance (WriterMissing (..))
 import Cardano.KERI.Deployment.RegistryBookingShapeSpec (
     Scenario (..),
     foldAt,
@@ -41,34 +62,47 @@ import Cardano.KERI.Deployment.RegistryReadback (
     LinkFailure (..),
     Linked (..),
     Readback (..),
+    Transition (..),
+    TransitionEvidence (..),
+    TransitionKind (..),
     readCheckpoint,
     signedDigest,
+    writerOf,
  )
 import Cardano.KERI.Deployment.RegistryTransactions (
+    RegistryDeployment (..),
     applicationPolicyId,
     approval,
     deploymentScripts,
     statePolicyId,
  )
 import Cardano.KERI.Deployment.RegistryTransactionsSpec (deposit, load, outputAt, producedBy)
+import Cardano.KERI.Deployment.Script (loadBlueprint)
+import Cardano.Ledger.Alonzo.Scripts (AsIx (..), ExUnits (..))
 import Cardano.Ledger.Alonzo.TxWits (Redeemers (..))
 import Cardano.Ledger.Api.Scripts.Data (Data (..))
-import Cardano.Ledger.Api.Tx (txIdTx, witsTxL)
-import Cardano.Ledger.Api.Tx.Out (TxOut)
+import Cardano.Ledger.Api.Tx (mkBasicTx, txIdTx, witsTxL)
+import Cardano.Ledger.Api.Tx.Body (inputsTxBodyL, mkBasicTxBody, outputsTxBodyL)
+import Cardano.Ledger.Api.Tx.Out (TxOut, datumTxOutL)
 import Cardano.Ledger.Api.Tx.Wits (rdmrsTxWitsL)
 import Cardano.Ledger.BaseTypes (TxIx (..))
 import Cardano.Ledger.Conway (ConwayEra)
+import Cardano.Ledger.Conway.Scripts (ConwayPlutusPurpose (..))
 import Cardano.Ledger.Mary.Value (AssetName (..), PolicyID)
+import Cardano.Ledger.Plutus.Data (Datum (NoDatum))
 import Cardano.Ledger.TxIn (TxIn (..))
 import Cardano.Node.Client.Ledger (ConwayTx)
 import Control.Tracer (nullTracer)
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
 import Data.ByteString.Short qualified as SBS
+import Data.List (isInfixOf)
 import Data.List.NonEmpty (NonEmpty (..))
 import Data.Map.Strict qualified as Map
+import Data.Sequence.Strict qualified as StrictSeq
+import Data.Set qualified as Set
 import Data.Text.Encoding qualified as TE
-import Lens.Micro ((%~), (&))
+import Lens.Micro ((%~), (&), (.~))
 import PlutusCore.Data qualified as PLC
 import Singular.Registry.Evidence (Evidenced (..), NoWitness, SessionBinding (..), SessionId (..))
 import Singular.Registry.LedgerProvider (
@@ -81,7 +115,8 @@ import Singular.Registry.LedgerProvider (
     ReadFailure (..),
     Session (..),
  )
-import Test.Hspec (Spec, describe, it, shouldBe)
+import System.Environment (getEnv)
+import Test.Hspec (Spec, describe, it, shouldBe, shouldReturn, shouldSatisfy)
 
 -- | One booked and folded identifier, with the transactions the builders wrote for it.
 data World = World
@@ -226,7 +261,7 @@ spec = describe "the checkpoint of a booked identifier, read through a ledger pr
                     other -> fail ("a checkpoint was expected: " <> show (fmap (fmap readbackIdentifier) other))
             )
             rows
-    describe "a weighted future declaration of draft #600 is booked, folded and read back (Q-069)" $
+    describe "a weighted future declaration of draft #600 is booked, folded and read back" $
         mapM_
             ( \name -> it name $ do
                 w <- worldOf name
@@ -258,6 +293,141 @@ spec = describe "the checkpoint of a booked identifier, read through a ledger pr
             result <- readOf w (honest w) "DKx2eNz1Wnq8AkCuLVA5IaAWze0OncYRfoF3LQG5H-PZ"
             fmap (fmap (fmap (qb64Aid . linkedDigest) . readbackLinks)) result
                 `shouldBe` Right (Just (Right "EFdfRKDdnvl3KoYGilKKR8p_ukC4sKLuf8YMJDPT9_8c"))
+    describe "a checkpoint moved after its fold, each move classified by its complete action and its datums, against the model" $ do
+        let aid = "BKCapfR6Z1mAL_lV-NwtKhSlyZ0jvpf4ZBJ_-Tg0VaTw"
+            readUnder pickDeployment moves = do
+                (w, shown, latest) <- movedWorld moves
+                deployment <- pickDeployment w
+                readCheckpoint deployment (providerOf [latest] (shownBy w (wFold w : shown) [wBooking w, wFold w])) aid
+            kinds moves = transitionsOf <$> readUnder attestedOf moves
+            unclassifiedAs reason = \case
+                Right [(UnclassifiedMove why, _)] -> reason `isInfixOf` why
+                _ -> False
+            invalidEvidence = \case
+                Right [(UnclassifiedMove _, InvalidEvidence)] -> True
+                _ -> False
+            allInvalidEvidence = \case
+                Right found -> not (null found) && all (\(kind, basis) -> basis == InvalidEvidence && case kind of UnclassifiedMove _ -> True; _ -> False) found
+                _ -> False
+            allUnclassifiedAs reasons = \case
+                Right found ->
+                    length found == length reasons
+                        && and [reason `isInfixOf` why | ((UnclassifiedMove why, _), reason) <- zip found reasons]
+                        && all (\(kind, _) -> case kind of UnclassifiedMove _ -> True; _ -> False) found
+                _ -> False
+        it "links two Advances, oldest first, to the fold, the booking and the inception" $ do
+            (w, shown, latest) <- movedWorld [advanceTo Attested 1, advanceTo Attested 2]
+            deployment <- attestedOf w
+            result <- readCheckpoint deployment (providerOf [latest] (shownBy w (wFold w : shown) [wBooking w, wFold w])) aid
+            transitionsOf result `shouldBe` Right [(AdvanceMove, RedeemerAndDatums), (AdvanceMove, RedeemerAndDatums)]
+            fmap (fmap readbackCheckpoint) result `shouldBe` Right (Just (fst latest))
+            fmap (fmap (fmap (\l -> (linkedFold l, linkedBooking l)) . readbackLinks)) result
+                `shouldBe` Right (Just (Right (historicalId (wFold w), historicalId (wBooking w))))
+        it "reads an Advance under Deposit that unfreezes a frozen checkpoint as an Advance" $
+            kinds [freezes Attested, advanceDepositing Attested 1] `shouldReturn` Right [(FreezeMove, RedeemerAndDatums), (AdvanceMove, RedeemerAndDatums)]
+        it "reads a Freeze that keeps the sequence and the active asset as a Freeze, beside the Advance, and never as an Advance" $
+            kinds [advanceTo Attested 1, freezes Attested] `shouldReturn` Right [(AdvanceMove, RedeemerAndDatums), (FreezeMove, RedeemerAndDatums)]
+        it "reads a Freeze straight after the fold as a Freeze" $
+            kinds [freezes Attested] `shouldReturn` Right [(FreezeMove, RedeemerAndDatums)]
+        it "reads a valid TopUp as a TopUp: the mark is set and nothing else changes" $
+            kinds [topsUp] `shouldReturn` Right [(TopUpMove, RedeemerAndDatums)]
+        it "leaves a TopUp unclassified when the datum it leaves changed the sequence, the epoch, or left the mark clear" $ do
+            kinds [Move (Just (topUpAction 5)) (Edit (\l -> l{lvSn = lvSn l + 1, lvToppedUp = True}))] >>= (`shouldSatisfy` unclassifiedAs "changes more than the top-up mark")
+            kinds [Move (Just (topUpAction 5)) (Edit (\l -> l{lvEpoch = lvEpoch l + 1, lvToppedUp = True}))] >>= (`shouldSatisfy` unclassifiedAs "changes more than the top-up mark")
+            kinds [Move (Just (topUpAction 5)) (Edit id)] >>= (`shouldSatisfy` unclassifiedAs "changes more than the top-up mark")
+        it "leaves a TopUp of an already marked checkpoint unclassified" $
+            kinds [topsUp, topsUp] >>= (`shouldSatisfy` either (const False) (\ts -> map fst ts == [TopUpMove, UnclassifiedMove "the TopUp is of a checkpoint already marked"]))
+        it "leaves a Freeze unclassified when it changed the epoch or the keys, left the checkpoint unfrozen, or froze a frozen one" $ do
+            kinds [Move (Just (freezeAction Attested 0)) (Edit (\l -> l{lvFrozen = True, lvEpoch = lvEpoch l + 1}))] >>= (`shouldSatisfy` unclassifiedAs "changes more than the frozen flag")
+            kinds [Move (Just (freezeAction Attested 0)) (Edit (\l -> l{lvFrozen = True, lvKeys = (lvKeys l){kmCurKeys = []}}))] >>= (`shouldSatisfy` unclassifiedAs "changes more than the frozen flag")
+            kinds [Move (Just (freezeAction Attested 0)) (Edit id)] >>= (`shouldSatisfy` unclassifiedAs "changes more than the frozen flag")
+            kinds [freezes Attested, freezes Attested] >>= (`shouldSatisfy` either (const False) (\ts -> map fst ts == [FreezeMove, UnclassifiedMove "the Freeze is of a checkpoint already frozen"]))
+        it "leaves an Advance unclassified when the sequence is not later, the epoch is not the next, a mark stays set, or the bond rule is broken" $ do
+            kinds [Move (Just (advanceAction Attested 0)) (Edit (\l -> l{lvEpoch = lvEpoch l + 1}))] >>= (`shouldSatisfy` unclassifiedAs "later native sequence")
+            kinds [Move (Just (advanceAction Attested 0)) (Edit (\l -> l{lvSn = lvSn l + 1}))] >>= (`shouldSatisfy` unclassifiedAs "next epoch")
+            kinds [Move (Just (advanceAction Attested 0)) (Edit (\l -> l{lvSn = lvSn l + 1, lvEpoch = lvEpoch l + 1, lvToppedUp = True}))] >>= (`shouldSatisfy` unclassifiedAs "poison or the top-up mark")
+            kinds [Move (Just (advanceAction Attested 0)) (Edit (\l -> l{lvSn = lvSn l + 1, lvEpoch = lvEpoch l + 1, lvFrozen = True}))] >>= (`shouldSatisfy` unclassifiedAs "under Keep changes the frozen flag")
+            kinds [freezes Attested, Move (Just (advanceAction Attested 0)) (Edit (\l -> l{lvSn = lvSn l + 1, lvEpoch = lvEpoch l + 1}))] >>= (`shouldSatisfy` either (const False) (\ts -> map fst ts == [FreezeMove, AdvanceMove]))
+            kinds [freezes Attested, Move (Just (advanceDepositAction Attested 0)) (Edit (\l -> l{lvSn = lvSn l + 1, lvEpoch = lvEpoch l + 1}))] >>= (`shouldSatisfy` either (const False) (\ts -> map fst ts == [FreezeMove, UnclassifiedMove "the Advance under Deposit leaves the checkpoint frozen"]))
+        it "leaves a move unclassified when its spend redeemer is not shown" $
+            kinds [Move Nothing (Edit id)] `shouldReturn` Right [(UnclassifiedMove "the spend redeemer of the checkpoint is not shown by the provider", NoRedeemer)]
+        it "leaves a move unclassified when its action is malformed: wrong fields, a bond option that is neither, a constructor that is no action" $ do
+            kinds [Move (Just (PLC.Constr 0 [PLC.I 1])) (Edit id)] >>= (`shouldSatisfy` unclassifiedAs "does not have the fields of that action")
+            kinds [Move (Just (PLC.Constr 3 [PLC.B "x", PLC.I 0])) (Edit id)] >>= (`shouldSatisfy` unclassifiedAs "does not have the fields of that action")
+            kinds [Move (Just (PLC.Constr 0 [PLC.I 1, PLC.Constr 7 [], PLC.I 0])) (Edit id)] >>= (`shouldSatisfy` unclassifiedAs "bond option")
+            kinds [Move (Just (PLC.I 3)) (Edit id)] >>= (`shouldSatisfy` unclassifiedAs "not a constructor")
+        it "leaves a move unclassified when the action names another output than the one the checkpoint continues at" $
+            kinds [Move (Just (freezeAttestedSpendRedeemerData 0 1)) (Edit (\l -> l{lvFrozen = True}))] >>= (`shouldSatisfy` unclassifiedAs "names output 1 as the successor")
+        it "leaves the moves on both sides of a datum that is supplied and is no live checkpoint datum unclassified, not as an absent one" $ do
+            kinds [Move (Just (advanceAction Attested 0)) Garbage, advanceTo Attested 2]
+                >>= (`shouldSatisfy` allUnclassifiedAs ["the datum after the move", "the datum before the move"])
+            kinds [Move (Just (advanceAction Attested 0)) Terminated, advanceTo Attested 2]
+                >>= (`shouldSatisfy` allUnclassifiedAs ["pending-termination", "pending-termination"])
+        it "reads the action alone, and says so, only for valid actions whose datum is not shown at all" $ do
+            kinds [Move (Just (advanceAction Attested 0)) Absent, advanceTo Attested 2] `shouldReturn` Right [(AdvanceMove, RedeemerOnly), (AdvanceMove, RedeemerOnly)]
+            kinds [Move (Just (freezeAction Attested 0)) Absent, topsUp] `shouldReturn` Right [(FreezeMove, RedeemerOnly), (TopUpMove, RedeemerOnly)]
+        it "refuses a Deposit whose payload does not decode: an element that is no (position, signature) pair is never corroborated" $ do
+            let deposit' payload = Move (Just (PLC.Constr 0 [PLC.I 1, PLC.Constr 1 [payload], PLC.I 0])) (Edit (\l -> l{lvSn = lvSn l + 1, lvEpoch = lvEpoch l + 1, lvFrozen = False}))
+            kinds [deposit' (PLC.List [PLC.I 7])] >>= (`shouldSatisfy` unclassifiedAs "Deposit")
+            kinds [deposit' (PLC.List [PLC.List [PLC.I 0]])] >>= (`shouldSatisfy` unclassifiedAs "Deposit")
+            kinds [deposit' (PLC.List [PLC.List [PLC.B "x", PLC.B "y"]])] >>= (`shouldSatisfy` unclassifiedAs "Deposit")
+            kinds [deposit' (PLC.I 3)] >>= (`shouldSatisfy` unclassifiedAs "Deposit")
+        it "refuses, on an attested registry, an Advance and a Freeze that carry no successor index: the form of the abandoned generation is no action of this one" $ do
+            kinds [Move (Just (advanceAction Deployed 0)) (Edit (\l -> l{lvSn = lvSn l + 1, lvEpoch = lvEpoch l + 1}))] >>= (`shouldSatisfy` unclassifiedAs "generation")
+            kinds [Move (Just (freezeAction Deployed 0)) (Edit (\l -> l{lvFrozen = True}))] >>= (`shouldSatisfy` unclassifiedAs "generation")
+        it "never reports a Freeze of a poisoned checkpoint as frozen" $
+            kinds [Move (Just (topUpAction 5)) (Edit (\l -> l{lvPoisoned = True, lvToppedUp = True})), freezes Attested]
+                >>= (`shouldSatisfy` either (const False) (\ts -> case map fst ts of [_, UnclassifiedMove why] -> "poisoned" `isInfixOf` why; _ -> False))
+        it "never labels a Freeze of a supplied poisoned predecessor as a Freeze, whether or not its successor datum is available" $ do
+            let poisoned = Move (Just (topUpAction 5)) (Edit (\l -> l{lvPoisoned = True, lvToppedUp = True}))
+                closing = advanceTo Attested 9
+            kinds [poisoned, Move (Just (freezeAction Attested 0)) Absent, closing]
+                >>= (`shouldSatisfy` either (const False) (\ts -> case drop 1 ts of ((UnclassifiedMove why, InvalidEvidence) : _) -> "poisoned" `isInfixOf` why; _ -> False))
+            -- the same predecessor with its successor datum shown is still a contradiction, and still not a Freeze
+            kinds [poisoned, freezes Attested]
+                >>= (`shouldSatisfy` either (const False) (\ts -> case drop 1 ts of [(UnclassifiedMove why, _)] -> "poisoned" `isInfixOf` why; _ -> False))
+            -- a clean predecessor with an unavailable successor is the action alone, said so
+            kinds [Move (Just (freezeAction Attested 0)) Absent, closing]
+                >>= (`shouldSatisfy` either (const False) (\ts -> take 1 ts == [(FreezeMove, RedeemerOnly)]))
+        it "reports evidence that was supplied and is invalid as invalid, never as absent: no evidence of absence is claimed" $ do
+            kinds [Move (Just (PLC.Constr 3 [PLC.B "x", PLC.I 0])) (Edit id)] >>= (`shouldSatisfy` invalidEvidence)
+            kinds [Move (Just (freezeAttestedSpendRedeemerData 0 1)) (Edit (\l -> l{lvFrozen = True}))] >>= (`shouldSatisfy` invalidEvidence)
+            kinds [Move (Just (advanceAction Attested 0)) Garbage, advanceTo Attested 2] >>= (`shouldSatisfy` allInvalidEvidence)
+            kinds [Move (Just (advanceAction Attested 0)) Terminated, advanceTo Attested 2] >>= (`shouldSatisfy` allInvalidEvidence)
+        it "is not linked when the move the provider shows does not spend a checkpoint of the identifier" $ do
+            w <- worldOf "case:B empty"
+            let stray = mkBasicTx (mkBasicTxBody & outputsTxBodyL .~ StrictSeq.fromList [snd (wHolding w)])
+                latest = outputAt stray 0
+                session = providerOf [latest] (shownBy w [wFold w, historical stray []] [wBooking w, wFold w])
+            result <- readOf w session aid
+            fmap (fmap (either fst (const AtSignedIdentifier) . readbackLinks)) result `shouldBe` Right (Just AtPendingOutput)
+    describe "the signed events that wrote a checkpoint, from the chain" $ do
+        it "is the inception of the booking the fold consumed, for a checkpoint the fold made" $ do
+            w <- worldOf "case:B empty"
+            deployment <- attestedOf w
+            written <- writerOf deployment (honest w) "BKCapfR6Z1mAL_lV-NwtKhSlyZ0jvpf4ZBJ_-Tg0VaTw" (fst (wHolding w))
+            fmap (map (fmap (qb64Aid . inceptionDigest) . (\bytes -> inceptionFromEvent bytes [] []))) written
+                `shouldBe` Right [Right "EIgvoqHwq-DpO8FStujY-u5MDe1JjChiQssTtgBG208B"]
+        it "names the missing evidence when the provider shows no producing transaction" $ do
+            w <- worldOf "case:B empty"
+            deployment <- attestedOf w
+            written <- writerOf deployment (providerOf [wHolding w] (shownBy w [] [wBooking w, wFold w])) "BKCapfR6Z1mAL_lV-NwtKhSlyZ0jvpf4ZBJ_-Tg0VaTw" (fst (wHolding w))
+            written `shouldSatisfy` either (\case NoProducingTransaction _ -> True; _ -> False) (const False)
+        it "names the missing evidence when an advance does not carry the signed bytes of its rotation" $ do
+            (w, shown, latest) <- movedWorld [advanceTo Attested 1]
+            deployment <- attestedOf w
+            written <- writerOf deployment (providerOf [latest] (shownBy w (wFold w : shown) [wBooking w, wFold w])) "BKCapfR6Z1mAL_lV-NwtKhSlyZ0jvpf4ZBJ_-Tg0VaTw" (fst latest)
+            written `shouldSatisfy` either (\case WriterEvidenceAbsent _ -> True; _ -> False) (const False)
+        it "walks through a Freeze, which keeps the key state and carries no event" $ do
+            (w, shown, latest) <- movedWorld [freezes Attested]
+            deployment <- attestedOf w
+            written <- writerOf deployment (providerOf [latest] (shownBy w (wFold w : shown) [wBooking w, wFold w])) "BKCapfR6Z1mAL_lV-NwtKhSlyZ0jvpf4ZBJ_-Tg0VaTw" (fst latest)
+            fmap length written `shouldBe` Right 1
+        it "stops at a move it cannot classify, which cannot be said to carry no event" $ do
+            (w, shown, latest) <- movedWorld [Move Nothing (Edit id)]
+            deployment <- attestedOf w
+            written <- writerOf deployment (providerOf [latest] (shownBy w (wFold w : shown) [wBooking w, wFold w])) "BKCapfR6Z1mAL_lV-NwtKhSlyZ0jvpf4ZBJ_-Tg0VaTw" (fst latest)
+            written `shouldSatisfy` either (\case WriterEvidenceAbsent _ -> True; _ -> False) (const False)
     describe "a transaction in a later block of the history is found" $
         it "links the booking when the provider streams it after other transactions of the approval" $ do
             w <- worldOf "reference:I01"
@@ -374,3 +544,89 @@ garble tx = tx & witsTxL . rdmrsTxWitsL %~ (\(Redeemers m) -> Redeemers (Map.map
     entry = \case
         PLC.Constr 0 [index, PLC.Constr 0 (PLC.B _ : rest)] -> PLC.Constr 0 [index, PLC.Constr 0 (PLC.B "not an event" : rest)]
         other -> other
+
+-- | A move of the checkpoint: the spend redeemer it carries (none: no redeemer) and the datum it leaves.
+data Move = Move (Maybe PLC.Data) Leaves
+
+-- | The datum a move leaves: the spent datum edited, none shown, not a checkpoint datum, a pending termination.
+data Leaves = Edit (CheckpointDatumV2 -> CheckpointDatumV2) | Absent | Garbage | Terminated
+
+{- | The actions as the validator's wire carries them.
+| The generation of the deployment an action is written for: the attested one carries the successor index, the deployed one does not.
+-}
+data Form = Attested | Deployed
+
+-- | The actions as the validator's wire of each generation carries them.
+advanceAction, advanceDepositAction, freezeAction :: Form -> Integer -> PLC.Data
+advanceAction Attested = advanceAttestedSpendRedeemerData 1 Keep
+advanceAction Deployed = \_ -> advanceSpendRedeemerData 1 Keep
+advanceDepositAction Attested = advanceAttestedSpendRedeemerData 1 (Deposit [(0, BS.replicate 64 7)])
+advanceDepositAction Deployed = \_ -> advanceSpendRedeemerData 1 (Deposit [(0, BS.replicate 64 7)])
+freezeAction Attested = freezeAttestedSpendRedeemerData 1
+freezeAction Deployed = \_ -> freezeSpendRedeemerData 1
+
+topUpAction :: Integer -> PLC.Data
+topUpAction = topUpSpendRedeemerData
+
+-- | An Advance to a native sequence: one more epoch, nothing marked.
+advanceTo :: Form -> Integer -> Move
+advanceTo form sn =
+    Move (Just (advanceAction form 0)) (Edit (\l -> l{lvSn = sn, lvEpoch = lvEpoch l + 1, lvPoisoned = False, lvToppedUp = False}))
+
+-- | An Advance under Deposit: the checkpoint is unfrozen.
+advanceDepositing :: Form -> Integer -> Move
+advanceDepositing form sn =
+    Move (Just (advanceDepositAction form 0)) (Edit (\l -> l{lvSn = sn, lvEpoch = lvEpoch l + 1, lvFrozen = False, lvToppedUp = False}))
+
+-- | A Freeze: the frozen flag, nothing else.
+freezes :: Form -> Move
+freezes form = Move (Just (freezeAction form 0)) (Edit (\l -> l{lvFrozen = True}))
+
+-- | A TopUp: the mark, nothing else.
+topsUp :: Move
+topsUp = Move (Just (topUpAction 5)) (Edit (\l -> l{lvToppedUp = True}))
+
+-- | The world of a folded identifier, and the transactions of the moves made of its checkpoint, one after the other.
+movedWorld :: [Move] -> IO (World, [HistoricalTransaction], (TxIn, TxOut ConwayEra))
+movedWorld moves = do
+    w <- worldOf "case:B empty"
+    let baseLive = case rawInlineData (snd (wHolding w)) >>= checkpointDatumFromData of
+            Just (V2 live@Live{}) -> live
+            _ -> error "the fold leaves a live datum"
+        step (acc, spent) move =
+            let tx = movedTx baseLive move spent
+             in (acc <> [historical tx [spent]], outputAt tx 0)
+        (shown, latest) = foldl step ([], wHolding w) moves
+    pure (w, shown, latest)
+
+{- | The transaction of a move: it spends the checkpoint output and leaves the datum the move gives, at its first
+output, under the redeemer of the action.
+-}
+movedTx :: CheckpointDatumV2 -> Move -> (TxIn, TxOut ConwayEra) -> ConwayTx
+movedTx base (Move action leaves) (ref, out) =
+    mkBasicTx (mkBasicTxBody & inputsTxBodyL .~ Set.singleton ref & outputsTxBodyL .~ StrictSeq.fromList [moved])
+        & witsTxL . rdmrsTxWitsL .~ Redeemers (maybe Map.empty (\a -> Map.singleton (ConwaySpending (AsIx 0)) (Data a, ExUnits 0 0)) action)
+  where
+    moved = case (leaves, rawInlineData out >>= checkpointDatumFromData) of
+        (Edit change, Just (V2 live@Live{})) -> out & datumTxOutL .~ mkInlineDatum (checkpointDatumToData (V2 (change live)))
+        (Edit change, _) -> out & datumTxOutL .~ mkInlineDatum (checkpointDatumToData (V2 (change base)))
+        (Absent, _) -> out & datumTxOutL .~ NoDatum
+        (Garbage, _) -> out & datumTxOutL .~ mkInlineDatum (PLC.I 5)
+        (Terminated, _) -> out & datumTxOutL .~ mkInlineDatum (checkpointDatumToData (V2 (TerminationPending "x" 0 0)))
+
+transitionsOf :: Either ReadFailure (Maybe Readback) -> Either String [(TransitionKind, TransitionEvidence)]
+transitionsOf = \case
+    Right (Just rb) -> case readbackLinks rb of
+        Right linked -> Right [(transitionKind t, transitionEvidence t) | t <- linkedTransitions linked]
+        Left failure -> Left (show failure)
+    other -> Left (show (fmap (fmap readbackIdentifier) other))
+
+{- | The deployment of the world's registry as the attested generation has it: with the fact and change policies, so the
+spend actions of its checkpoints are the attested forms.
+-}
+attestedOf :: World -> IO RegistryDeployment
+attestedOf w = do
+    blueprint <- getEnv "KERI_ATTESTED_BLUEPRINT" >>= loadBlueprint >>= either fail pure
+    let registry = scRegistry (wScenario w)
+    attested <- either fail pure (deriveAttestedRegistryScripts stateTemplate (deploymentTerms registry) (OutputReference (BS.replicate 32 0x77) 3) blueprint)
+    pure registry{deploymentPolicies = Just (attestedPolicies attested)}

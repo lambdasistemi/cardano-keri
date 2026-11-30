@@ -404,14 +404,16 @@ data DatumError
       NegativeBornAt
     deriving stock (Show, Eq)
 
-{- | Full datum well-formedness. Delegates the current and next key-set +
-threshold F18 checks (empty\/duplicate keys, key width, threshold rules 1–13)
-to Slice-2 'wellFormed', and additionally pins the fixed-width primitive
-domains (@cesr_aid@, witness verkeys all exactly 32 bytes) and the rule-14
-witness\/@toad@ constraints. Nothing malformed can serialize past it.
+{- | Full datum well-formedness. The current key set and threshold are Slice-2 'wellFormed' (empty\/duplicate keys, key
+width, threshold rules 1–13: a signing rule spans its keys exactly). The next pair is the model's declaration
+('futureWellFormed', Duplicity.Threshold.fitsNextKeys), the rule every inception and rotation obeys: distinct 32 byte
+commitments and a rule that covers at most as many positions as there are commitments, so that a declaration of fewer
+weights than commitments is written (keripy 1.3.5 admits it) and signs nothing later. Also pins the fixed-width
+primitive domains (@cesr_aid@, witness verkeys all exactly 32 bytes) and the rule-14 witness\/@toad@ constraints.
+Nothing malformed can serialize past it.
 -}
 keyStateWellFormed :: KeyStateView -> Either DatumError ()
-keyStateWellFormed = keyStateWith wellFormed
+keyStateWellFormed = keyStateWith futureWellFormed
 
 keyStateWith ::
     ([Verkey] -> Threshold -> Either ThresholdError ()) ->

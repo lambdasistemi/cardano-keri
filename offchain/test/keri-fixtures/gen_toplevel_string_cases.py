@@ -7,7 +7,7 @@ string of the event, the top-level members included: a raw control character,
 ill-formed UTF-8 and a malformed escape are refused; a well-formed escape is
 valid JSON, kept in the raw spelling, and is then refused by the schema or the
 spelling it no longer matches. A lone surrogate escape is valid JSON syntax; the
-row records the verdict the reader gives so the desk can rule on it.
+row records the verdict the reader gives, for review.
 
 Run:  nix develop . --command python gen_toplevel_string_cases.py
 """
@@ -55,7 +55,7 @@ row("TS-NAME-ESC", "refuse", "ErrFieldOrder", "a well-formed escape in a member 
 row("TS-ANCH-SURROGATE-LONE", "accept", None, "a lone surrogate escape in a nested string: valid JSON syntax, recorded", swap(b'"a":[]', b'"a":[{"d":"\\ud800"}]'))
 row("TS-ANCH-SURROGATE-PAIR", "accept", None, "a surrogate pair escape in a nested string", swap(b'"a":[]', b'"a":[{"d":"\\ud83d\\ude00"}]'))
 
-# --- both lexical paths, same payloads (NOTE-105): the one compact string syntax at
+# --- both lexical paths, same payloads: the one compact string syntax at
 # the top level (member name and value) and in the anchors (member name and value).
 PAYLOADS_BAD = [
     ("ctrl-00", b"a\x00b", "raw U+0000"),

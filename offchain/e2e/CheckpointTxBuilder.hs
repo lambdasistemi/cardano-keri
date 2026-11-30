@@ -35,6 +35,7 @@ module CheckpointTxBuilder (
     stagedBareDevnetWithin,
     stagedBareDevnetStarted,
     registryDeployJourney,
+    attestedDeployJourney,
     FoldKey (..),
     registryBookingJourney,
     productionRegisterAdvanceScenario,
@@ -50,7 +51,7 @@ module CheckpointTxBuilder (
     consumerParty,
     registrySeed,
     awaitChainTime,
-    resolveBlueprintPath,
+    resolveAttestedBlueprintPath,
     buildAdvanceTx,
 ) where
 
@@ -168,13 +169,12 @@ import Cardano.KERI.AID.Checkpoint.Value (
     withValue,
  )
 import Cardano.KERI.AID.Checkpoint.Wire (
-    advanceObserverRedeemerData,
+    advanceEvidenceData,
     advanceSpendRedeemerData,
     asPlcData,
     convictObserverRedeemerData,
     convictSpendRedeemerData,
-    freezeObserverRedeemerData,
-    freezeSpendRedeemerData,
+    freezeEvidenceData,
     releaseSpendRedeemerData,
     topUpSpendRedeemerData,
  )
@@ -207,12 +207,15 @@ import Cardano.KERI.AID.E2E.Script (
  )
 import Cardano.KERI.AID.Migration.Types (OutputRef (..))
 import Cardano.KERI.AID.Release qualified as Rel
+import Cardano.KERI.Deployment.AdvanceAttestationScripts (AdvanceAttestation (..))
+
 import Cardano.KERI.Deployment.KEL (InceptionExport (..), inceptionFromEvent, parseInceptionExport)
 import Cardano.KERI.Deployment.RefusalAt (Verdict (..), evaluationRefusedAt, purposeName, requireRefusedAt, verdictAt)
 import Cardano.KERI.Deployment.Registry (
+    AttestedRegistry (..),
     RegistryScripts (..),
     RegistryTerms (..),
-    deriveRegistryScripts,
+    deriveAttestedRegistryScripts,
     registryInitialFloor,
     registryMinimumDeposit,
  )
@@ -361,7 +364,7 @@ import Data.Char (isDigit)
 import Data.Either (fromRight)
 import Data.Foldable (toList)
 import Data.Functor ((<&>))
-import Data.IORef (IORef, atomicModifyIORef', newIORef)
+import Data.IORef (IORef, atomicModifyIORef', newIORef, readIORef, writeIORef)
 import Data.List (elemIndex, find, isInfixOf, isPrefixOf, sort, sortOn, stripPrefix)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (fromMaybe, isJust, listToMaybe, mapMaybe)
@@ -394,7 +397,6 @@ import System.IO (
 import System.IO.Unsafe (unsafePerformIO)
 import System.Process qualified as Proc
 import System.Timeout (timeout)
-import Test.Hspec (pendingWith)
 import Text.Read (readMaybe)
 
 data CheckpointEnv = CheckpointEnv
@@ -408,9 +410,10 @@ data CheckpointEnv = CheckpointEnv
     , envAdvanceScript :: !(Script ConwayEra)
     , envAdvanceBytes :: !SBS.ShortByteString
     , envAdvanceHash :: !ScriptHash
-    , envAdvanceReference :: !(Maybe (TxIn, TxOut ConwayEra))
-    , envAdvanceRefusal :: !(Maybe String)
-    -- ^ why the advance and freeze observer was not published, when its program is above the reference script budget
+    , envPolicies :: !AdvanceAttestation
+    -- ^ the fact policy and the change policy the registry's key-state moves mint under
+    , envFactReference :: !(Maybe (TxIn, TxOut ConwayEra))
+    , envChangeReference :: !(Maybe (TxIn, TxOut ConwayEra))
     , envEnforcementScript :: !(Script ConwayEra)
     , envEnforcementBytes :: !SBS.ShortByteString
     , envEnforcementHash :: !ScriptHash
@@ -495,7 +498,7 @@ stagedCheckpointDevnet :: (CheckpointEnv -> IO ()) -> IO ()
 stagedCheckpointDevnet action = do
     hSetBuffering stdout LineBuffering
     hSetBuffering stderr LineBuffering
-    blueprintPath <- resolveBlueprintPath
+    blueprintPath <- resolveAttestedBlueprintPath
     assertPinnedPv11Fixture
     withinSecs 300 "checkpoint withDevnet"
         $ withDevnetConfig
@@ -516,7 +519,7 @@ stagedCheckpointDevnetSocket ::
 stagedCheckpointDevnetSocket action = do
     hSetBuffering stdout LineBuffering
     hSetBuffering stderr LineBuffering
-    blueprintPath <- resolveBlueprintPath
+    blueprintPath <- resolveAttestedBlueprintPath
     assertPinnedPv11Fixture
     gDir <- genesisDir
     withinSecs 300 "follower withDevnet+socket" $
@@ -531,16 +534,13 @@ stagedCheckpointDevnetSocket action = do
                     )
                     `finally` cancel client
 
-resolveBlueprintPath :: IO FilePath
-resolveBlueprintPath =
-    lookupEnv "KERI_CHECKPOINT_BLUEPRINT"
-        >>= maybe
-            ( lookupEnv "KERI_CAGE_BLUEPRINT"
-                >>= maybe
-                    (fail "KERI_CHECKPOINT_BLUEPRINT not set")
-                    pure
-            )
-            pure
+{- | The blueprint of the attested generation, the registry the journeys run on: the policies carry the reader the
+builders write for, and the earlier generation's scripts reject what the builders write (NOTE-136: that registry is
+abandoned).
+-}
+resolveAttestedBlueprintPath :: IO FilePath
+resolveAttestedBlueprintPath =
+    lookupEnv "KERI_ATTESTED_BLUEPRINT" >>= maybe (fail "KERI_ATTESTED_BLUEPRINT not set") pure
 
 setupCheckpointEnv ::
     FilePath -> LSQChannel -> LTxSChannel -> (CheckpointEnv -> IO a) -> IO a
@@ -553,18 +553,21 @@ setupCheckpointEnv blueprintPath lsq ltxs action = do
         withinSecs 30 "query the registry seed" $
             queryUTxOs provider (seedAddress genesisAddr)
     seed <- requireJust "the registry seed output is absent" (listToMaybe seedUtxos)
-    env <- mkCheckpointEnv blueprintPath lsq ltxs (fst seed)
-    advanceRefusal <- verifyRegisterScriptSizes env
+    env <- mkCheckpointEnvAttested devnetTerms blueprintPath lsq ltxs (fst seed)
+    verifyRegisterScriptSizes env
     _ <- registerLifecycleStakeCredential env
-    -- #601: the advance and freeze observer is above the reference script budget and is published only when it fits;
-    -- the operations that need it report the refusal where they need it, and every other operation settles
-    advanceRef <-
-        case advanceRefusal of
-            Just _ -> pure Nothing
-            Nothing -> do
-                ref <- deployReferenceScript env "observer_advance reference deployment" (envAdvanceScript env)
-                _ <- registerAdvanceStakeCredential env ref
-                pure (Just ref)
+    -- the attested generation moves a key state through the fact policy and the change policy, published here; the
+    -- advance and freeze observer of the earlier design is above the reference script budget and is not published (#601)
+    factRef <-
+        deployReferenceScript
+            env
+            "fact policy reference deployment"
+            (mkCageScript (artifactProgram (attestationFact (envPolicies env))))
+    changeRef <-
+        deployReferenceScript
+            env
+            "change policy reference deployment"
+            (mkCageScript (artifactProgram (attestationChange (envPolicies env))))
     enforcementRef <-
         deployReferenceScript
             env
@@ -586,27 +589,22 @@ setupCheckpointEnv blueprintPath lsq ltxs action = do
             (envCommitmentScript env)
     genesisRegistry
         env
-            { envAdvanceReference = advanceRef
-            , envAdvanceRefusal = advanceRefusal
+            { envFactReference = Just factRef
+            , envChangeReference = Just changeRef
             , envEnforcementReference = Just enforcementRef
             , envEntitlementReference = Just entitlementRef
             , envCommitmentReference = Just commitmentRef
             }
         >>= action
 
-mkCheckpointEnv :: FilePath -> LSQChannel -> LTxSChannel -> TxIn -> IO CheckpointEnv
-mkCheckpointEnv = mkCheckpointEnvWith devnetTerms
-
--- | The environment of a registry with the given terms, derived from the seed.
-mkCheckpointEnvWith :: RegistryTerms -> FilePath -> LSQChannel -> LTxSChannel -> TxIn -> IO CheckpointEnv
-mkCheckpointEnvWith registryTerms blueprintPath lsq ltxs seed = do
+-- | The environment of a registry of the attested generation: the scripts its derivation gives, the checkpoint among them.
+mkCheckpointEnvAttested :: RegistryTerms -> FilePath -> LSQChannel -> LTxSChannel -> TxIn -> IO CheckpointEnv
+mkCheckpointEnvAttested registryTerms blueprintPath lsq ltxs seed = do
     blueprint <- loadBlueprint blueprintPath >>= either fail pure
-    registry <-
-        either
-            fail
-            pure
-            (deriveRegistryScripts stateTemplate registryTerms (outputReferenceOf seed) blueprint)
-    let artifacts = observerArtifacts (scriptsObservers registry) <> [scriptsCheckpoint registry]
+    attested <-
+        either fail pure (deriveAttestedRegistryScripts stateTemplate registryTerms (outputReferenceOf seed) blueprint)
+    let registry = attestedScripts attested
+        artifacts = observerArtifacts (scriptsObservers registry) <> [scriptsCheckpoint registry]
     hashProof <- requireArtifact "hash-proof" artifacts
     lifecycle <- requireArtifact "observer-lifecycle" artifacts
     advance <- requireArtifact "observer-advance" artifacts
@@ -676,8 +674,9 @@ mkCheckpointEnvWith registryTerms blueprintPath lsq ltxs seed = do
             , envAdvanceScript = advanceScript
             , envAdvanceBytes = appliedAdvance
             , envAdvanceHash = advanceHash
-            , envAdvanceReference = Nothing
-            , envAdvanceRefusal = Nothing
+            , envPolicies = attestedPolicies attested
+            , envFactReference = Nothing
+            , envChangeReference = Nothing
             , envEnforcementScript = enforcementScript
             , envEnforcementBytes = appliedEnforcement
             , envEnforcementHash = enforcementHash
@@ -793,7 +792,7 @@ requireArtifact name artifacts =
 {- | Prove the Register programs and the Advance observer fit both the applied
 program budget and signed reference-script creation transactions.
 -}
-verifyRegisterScriptSizes :: CheckpointEnv -> IO (Maybe String)
+verifyRegisterScriptSizes :: CheckpointEnv -> IO ()
 verifyRegisterScriptSizes env = do
     params <-
         withinSecs 30 "query Register script-size parameters" $
@@ -833,12 +832,12 @@ verifyRegisterScriptSizes env = do
     measure "observer_entitlement reference script" (envEntitlementScript env) (SBS.length (envEntitlementBytes env))
     measure "hash_proof reference script" (envHashProofScript env) (SBS.length (envHashProofBytes env))
     measure "bounty_commitment reference script" (envCommitmentScript env) (SBS.length (envCommitmentBytes env))
-    -- #601: the advance and freeze observer is above the budget. Its size is pinned exactly, so that neither growth nor
-    -- shrinkage goes unnoticed; when it fits the budget it is measured like every other program.
+    -- #601: the advance and freeze observer is above the budget and is not published. Its size is pinned exactly, so that
+    -- neither growth nor shrinkage goes unnoticed; when it fits the budget it is measured like every other program.
     let advanceBytes = SBS.length (envAdvanceBytes env)
     if advanceBytes <= productionMaxReferenceProgramBytes
-        then measure "observer_advance reference script" (envAdvanceScript env) advanceBytes >> pure Nothing
-        else do
+        then measure "observer_advance reference script" (envAdvanceScript env) advanceBytes
+        else
             unless (advanceBytes == advanceObserverKnownBytes) $
                 fail
                     ( "observer_advance applied program changed from the "
@@ -846,25 +845,22 @@ verifyRegisterScriptSizes env = do
                         <> " bytes #601 tracks: "
                         <> show advanceBytes
                     )
-            pure
-                ( Just
-                    ( "#601: the advance and freeze observer program exceeds applied 16,133-byte budget: "
-                        <> show advanceBytes
-                        <> "; it cannot be published as a reference script"
-                    )
-                )
 
--- | #601: the applied advance and freeze observer, in bytes, with the structural reader.
+-- | #601: the applied advance and freeze observer of the attested generation, in bytes, with the reconstruction reader.
 advanceObserverKnownBytes :: Int
-advanceObserverKnownBytes = 18_181
+advanceObserverKnownBytes = 19_874
 
--- | The published reference of the advance and freeze observer, or the refusal #601 records.
-requireAdvanceReference :: CheckpointEnv -> IO (TxIn, TxOut ConwayEra)
-requireAdvanceReference env =
-    case (envAdvanceReference env, envAdvanceRefusal env) of
-        (Just reference, _) -> pure reference
-        (Nothing, Just refusal) -> pendingWith refusal >> fail refusal
-        (Nothing, Nothing) -> fail "observer_advance reference was not deployed during setup"
+-- | The published references of the fact policy and the change policy, which every key-state move reads.
+data MoveReferences = MoveReferences
+    { mrFact :: !(TxIn, TxOut ConwayEra)
+    , mrChange :: !(TxIn, TxOut ConwayEra)
+    }
+
+requireMoveReferences :: CheckpointEnv -> IO MoveReferences
+requireMoveReferences env =
+    case (envFactReference env, envChangeReference env) of
+        (Just fact, Just change) -> pure (MoveReferences fact change)
+        _ -> fail "the fact and change policy references were not deployed during setup"
 
 productionMaxReferenceProgramBytes :: Int
 productionMaxReferenceProgramBytes = 16_133
@@ -931,18 +927,6 @@ registerLifecycleStakeCredential env =
         (envLifecycleScript env)
         Nothing
         "observer_lifecycle"
-
-registerAdvanceStakeCredential ::
-    CheckpointEnv ->
-    (TxIn, TxOut ConwayEra) ->
-    IO TxId
-registerAdvanceStakeCredential env advanceRef =
-    registerObserverStakeCredential
-        env
-        (envAdvanceHash env)
-        (envAdvanceScript env)
-        (Just advanceRef)
-        "observer_advance"
 
 registerEnforcementStakeCredential ::
     CheckpointEnv ->
@@ -1102,7 +1086,7 @@ productionRegisterAdvanceScenario env = do
     fixture <- loadRotateStoryFixture
     (registered, checkpointRef) <-
         productionRegisterScenarioWithReference env (rsRegistration fixture)
-    advanceRef <- requireAdvanceReference env
+    advanceRef <- requireMoveReferences env
     let honest =
             signedRotateEvidence
                 env
@@ -1248,7 +1232,6 @@ productionRegisterFreezeScenario env = do
             advanceRef
             advanced
             created
-            Nothing
     frozenUtxo <-
         pollOutput
             (envProvider env)
@@ -1274,12 +1257,12 @@ the settled advanced checkpoint.
 advanceOnceForRotationStory ::
     CheckpointEnv ->
     ConvictStoryFixture ->
-    IO ((TxIn, TxOut ConwayEra), (TxIn, TxOut ConwayEra), CheckpointInput)
+    IO ((TxIn, TxOut ConwayEra), MoveReferences, CheckpointInput)
 advanceOnceForRotationStory env fixture = do
     let firstRotation = fsFirstRotation fixture
     (registered, checkpointRef) <-
         productionRegisterScenarioWithReference env (rsRegistration firstRotation)
-    advanceRef <- requireAdvanceReference env
+    advanceRef <- requireMoveReferences env
     let firstEvidence =
             signedRotateEvidence
                 env
@@ -1362,7 +1345,7 @@ productionRegisterConvictScenario env = do
     references <- deployRegisterReferences env
     checkpointRef <-
         requireJust "Convict checkpoint reference is absent" (listToMaybe references)
-    advanceRef <- requireAdvanceReference env
+    advanceRef <- requireMoveReferences env
     enforcementRef <-
         requireJust
             "observer_enforcement reference was not deployed during setup"
@@ -1433,7 +1416,7 @@ prepareConvictActive ::
     CheckpointEnv ->
     [(TxIn, TxOut ConwayEra)] ->
     (TxIn, TxOut ConwayEra) ->
-    (TxIn, TxOut ConwayEra) ->
+    MoveReferences ->
     String ->
     ConvictStoryFixture ->
     IO CheckpointInput
@@ -2165,10 +2148,14 @@ data RotationOp = RotationOp
     {- ^ the successor datum, the lovelace it holds, and the lovelace the
     second output receives (none when zero)
     -}
-    , roSpendRedeemer :: PLC.Data
-    , roObserverRedeemer :: ByteString -> ByteString -> Integer -> PLC.Data
-    -- ^ from the checkpoint policy and the spent output
+    , roMove :: RotationMove
+    -- ^ which move of the attested generation the operation is
+    , roPayload :: PLC.Data
+    -- ^ the evidence the move carries
     }
+
+-- | The two moves of a key state: an advance with its bond option, or a freeze.
+data RotationMove = MoveAdvance BondOption | MoveFreeze
 
 -- | The Advance of a checkpoint on this rotation evidence.
 advanceOp :: AdvanceEvidence -> RotationOp
@@ -2200,9 +2187,8 @@ advanceOp evidence =
                     (settlementPoolAfter settlement)
                 , settlementPaid settlement
                 )
-        , roSpendRedeemer = advanceSpendRedeemerData premiumOutputIndex Keep
-        , roObserverRedeemer = \policy txid index ->
-            advanceObserverRedeemerData policy txid index evidence
+        , roMove = MoveAdvance Keep
+        , roPayload = advanceEvidenceData evidence
         }
 
 -- | The Freeze of a checkpoint on this rotated key state and its evidence.
@@ -2226,12 +2212,9 @@ freezeOp rotated evidence =
                 , fsSuccessorLovelace settlement
                 , fsHunterPaid settlement
                 )
-        , roSpendRedeemer = freezeSpendRedeemerData premiumOutputIndex
-        , roObserverRedeemer = \policy txid index ->
-            freezeObserverRedeemerData
-                policy
-                txid
-                index
+        , roMove = MoveFreeze
+        , roPayload =
+            freezeEvidenceData
                 FreezeEvidence
                     { feRotatedKeys = keyMaterialOf rotated
                     , feRotatedSn = cdNativeSn rotated
@@ -2276,9 +2259,8 @@ depositOp evidence signatures =
                     (settlementPoolAfter settlement)
                 , settlementPaid settlement
                 )
-        , roSpendRedeemer = advanceSpendRedeemerData premiumOutputIndex (Deposit signatures)
-        , roObserverRedeemer = \policy txid index ->
-            advanceObserverRedeemerData policy txid index evidence
+        , roMove = MoveAdvance (Deposit signatures)
+        , roPayload = advanceEvidenceData evidence
         }
 
 freezeParams :: FreezeParams
@@ -2290,139 +2272,43 @@ freezeParams =
         , fpPremium = premium
         }
 
+{- | A move of the attested generation: the checkpoint spent, its successor written, and the change and fact
+attestations minted under the two policies the move reads by reference.
+-}
 buildRotationTxWith ::
     RotationOp ->
     Map.Map (ConwayPlutusPurpose AsIx ConwayEra) ExUnits ->
     CheckpointEnv ->
     (TxIn, TxOut ConwayEra) ->
-    (TxIn, TxOut ConwayEra) ->
+    MoveReferences ->
     CheckpointInput ->
     KeyStateView ->
-    Maybe ValidityPlan ->
     IO
         ( ConwayTx
         , Set.Set (ConwayPlutusPurpose AsIx ConwayEra)
         )
-buildRotationTxWith op budgets env checkpointRef advanceRef input successor validity = do
+buildRotationTxWith op budgets env checkpointRef references input successor = do
     params <-
-        withinSecs 30 "query Advance protocol parameters" $
+        withinSecs 30 "query the move's protocol parameters" $
             queryProtocolParams (envProvider env)
-    wallet <-
-        withinSecs 30 "query Advance wallet" $
-            queryUTxOs (envProvider env) (envOwner env)
-    (feeUtxo, collateralUtxo) <-
-        pickDisjoint wallet [stateIn, fst checkpointRef, fst advanceRef]
-    (successorFacts, successorLovelace, payeeLovelace) <-
-        roSettle op input successor
-    let (feeIn, feeOut) = feeUtxo
-        collateralIn = fst collateralUtxo
-        allInputs = Set.fromList [stateIn, feeIn]
-        stateIndex = spendingIndex stateIn allInputs
-        spendPurpose = ConwaySpending (AsIx stateIndex)
-        rewardPurpose = ConwayRewarding (AsIx 0)
-        expected = Set.fromList [spendPurpose, rewardPurpose]
-        observerRedeemerData =
-            roObserverRedeemer
-                op
-                (policyBytes (envCheckpointPolicy env))
-                spentTxIdBytes
-                spentIndex
-        stateOut =
-            mkStateOutput
-                env
-                Active
-                ( withLovelace
-                    successorLovelace
-                    (snd (checkpointUtxo input) ^. valueTxOutL)
-                )
-                (asPlcData (V2 successorFacts))
-        -- The premium or bond payee is the second output.
-        premiumOuts =
-            [ mkBasicTxOut (envOwner env) (inject (Coin payeeLovelace))
-            | payeeLovelace > 0
-            ]
-        -- What the successor and the payee hold beyond the spent output comes
-        -- from the fee input: nothing for an Advance or a Freeze, the freeze
-        -- bond for a deposit on a frozen checkpoint.
-        inflow =
-            successorLovelace
-                + payeeLovelace
-                - unCoin (snd (checkpointUtxo input) ^. coinTxOutL)
-        changeOut =
-            mkBasicTxOut
-                (envOwner env)
-                (addLovelace (-(scriptFee + inflow)) (feeOut ^. valueTxOutL))
-        redeemers =
-            Redeemers $
-                Map.fromList
-                    [
-                        ( spendPurpose
-                        ,
-                            ( ledgerData (roSpendRedeemer op)
-                            , Map.findWithDefault
-                                advanceSpendExUnits
-                                spendPurpose
-                                budgets
-                            )
-                        )
-                    ,
-                        ( rewardPurpose
-                        ,
-                            ( ledgerData observerRedeemerData
-                            , Map.findWithDefault
-                                scriptExUnits
-                                rewardPurpose
-                                budgets
-                            )
-                        )
-                    ]
-        baseBody =
-            mkBasicTxBody
-                & inputsTxBodyL .~ allInputs
-                & outputsTxBodyL .~ StrictSeq.fromList ([stateOut] <> premiumOuts <> [changeOut])
-                & feeTxBodyL .~ Coin scriptFee
-                & withdrawalsTxBodyL
-                    .~ Withdrawals
-                        ( Map.singleton
-                            ( AccountAddress
-                                Testnet
-                                (AccountId (ScriptHashObj (envAdvanceHash env)))
-                            )
-                            (Coin 0)
-                        )
-                & collateralInputsTxBodyL .~ Set.singleton collateralIn
-                & referenceInputsTxBodyL
-                    .~ Set.fromList [fst checkpointRef, fst advanceRef]
-                & scriptIntegrityHashTxBodyL
-                    .~ computeScriptIntegrity
-                        (Set.singleton PlutusV3)
-                        params
-                        redeemers
-                        (TxDats mempty)
-        body =
-            maybe
-                baseBody
-                ( \plan ->
-                    baseBody
-                        & vldtTxBodyL
-                            .~ ValidityInterval
-                                (SJust (lowerSlot plan))
-                                (SJust (upperSlot plan))
-                )
-                validity
-    pure
-        ( mkBasicTx body
-            & witsTxL . rdmrsTxWitsL .~ redeemers
-        , expected
-        )
-  where
-    stateIn = fst (checkpointUtxo input)
-    (spentTxIdBytes, spentIndex) =
-        case stateIn of
-            TxIn (TxId safeHash) (TxIx outputIndex) ->
-                ( hashToBytes (extractHash safeHash)
-                , fromIntegral outputIndex
-                )
+    payer <- payerOf env (ownerParty env)
+    (successorFacts, _, _) <- roSettle op input successor
+    let referencesOf =
+            Tx.AttestedReferences
+                { Tx.attestedCheckpointScript = checkpointRef
+                , Tx.attestedFactScript = mrFact references
+                , Tx.attestedChangeScript = mrChange references
+                }
+        move =
+            Tx.CheckpointMove
+                { Tx.moveSpent = checkpointUtxo input
+                , Tx.moveSuccessor = asPlcData (V2 successorFacts)
+                , Tx.movePayload = roPayload op
+                , Tx.movePayee = envOwner env
+                }
+    either (fail . show) pure $ case roMove op of
+        MoveAdvance bond -> Tx.advanceAttested params (deploymentOf env) referencesOf payer move bond budgets
+        MoveFreeze -> Tx.freezeAttested params (deploymentOf env) referencesOf payer move budgets
 
 advanceSpendExUnits :: ExUnits
 advanceSpendExUnits = ExUnits 2_000_000 1_000_000_000
@@ -2844,7 +2730,7 @@ submitTwoPassConvictOnce env label checkpointRef enforcementRef input convictor 
 rejectRotateEvidence ::
     CheckpointEnv ->
     (TxIn, TxOut ConwayEra) ->
-    (TxIn, TxOut ConwayEra) ->
+    MoveReferences ->
     CheckpointInput ->
     KeyStateView ->
     String ->
@@ -2857,13 +2743,13 @@ rejectRotation ::
     RotationOp ->
     CheckpointEnv ->
     (TxIn, TxOut ConwayEra) ->
-    (TxIn, TxOut ConwayEra) ->
+    MoveReferences ->
     CheckpointInput ->
     KeyStateView ->
     String ->
     IO ()
 rejectRotation op env checkpointRef advanceRef input successor label = do
-    (candidate, _) <-
+    (candidate, expected) <-
         withinSecs 90 (label <> ": build applied candidate") $
             buildRotationTxWith
                 op
@@ -2873,15 +2759,24 @@ rejectRotation op env checkpointRef advanceRef input successor label = do
                 advanceRef
                 input
                 successor
-                Nothing
-    _ <- expectProductionScriptRejection env label candidate
-    pure ()
+    observed <-
+        withinSecs 120 (label <> ": evaluate without submission") $
+            evaluateTx (envProvider env) (addKeyWitness genesisSignKey candidate)
+    unless (Map.keysSet observed == expected) $
+        fail (label <> ": unexpected evaluator purpose set: " <> show (Map.keysSet observed))
+    -- a script that ran refused the evidence; a purpose the ledger failed without running its script is no refusal
+    let verdicts = [(purposeName purpose, verdictAt observed purpose) | purpose <- Set.toList expected]
+    unless (any ((== ExecutedFailure) . snd) verdicts) $
+        fail (label <> ": no script ran and refused the evidence: " <> show verdicts)
+    when (NotExecuted `elem` map snd verdicts) $
+        fail (label <> ": a purpose failed without its script running: " <> show verdicts)
+    dbg (label <> " refused by evaluation without submission; tx id=" <> show (txIdTx candidate) <> "; verdicts=" <> show verdicts)
 
 submitTwoPassAdvance ::
     CheckpointEnv ->
     String ->
     (TxIn, TxOut ConwayEra) ->
-    (TxIn, TxOut ConwayEra) ->
+    MoveReferences ->
     CheckpointInput ->
     KeyStateView ->
     AdvanceEvidence ->
@@ -2895,19 +2790,17 @@ submitTwoPassAdvance env label checkpointRef advanceRef input successor evidence
         advanceRef
         input
         successor
-        Nothing
 
 submitTwoPassRotation ::
     RotationOp ->
     CheckpointEnv ->
     String ->
     (TxIn, TxOut ConwayEra) ->
-    (TxIn, TxOut ConwayEra) ->
+    MoveReferences ->
     CheckpointInput ->
     KeyStateView ->
-    Maybe ValidityPlan ->
     IO TxId
-submitTwoPassRotation op env label checkpointRef advanceRef input successor validity =
+submitTwoPassRotation op env label checkpointRef advanceRef input successor =
     submitTwoPassWith env label $ \budgets ->
         buildRotationTxWith
             op
@@ -2917,7 +2810,6 @@ submitTwoPassRotation op env label checkpointRef advanceRef input successor vali
             advanceRef
             input
             successor
-            validity
 
 {- | Build a transaction twice: once with no execution budget to discover the
 units each script needs, once with those units and a margin declared; submit
@@ -4180,7 +4072,6 @@ freezeThenDepositJourney env observe = do
             advanceRef
             advanced
             created
-            Nothing
     frozenUtxo <-
         pollOutput
             (envProvider env)
@@ -4256,7 +4147,6 @@ freezeThenDepositJourney env observe = do
             advanceRef
             frozen
             created
-            Nothing
     depositUtxo <-
         pollOutput
             (envProvider env)
@@ -4682,7 +4572,6 @@ productionFrozenTopUpScenario env = do
             advanceRef
             advanced
             created
-            Nothing
     frozenUtxo <-
         pollOutput
             (envProvider env)
@@ -4732,7 +4621,6 @@ productionFrozenTopUpScenario env = do
             advanceRef
             topped
             created
-            Nothing
     rotatedUtxo <-
         pollOutput
             (envProvider env)
@@ -4996,7 +4884,7 @@ hexOf = B8.unpack . convertToBase Base16
 
 -- | The registry a transaction is built against: this run's devnet, terms and scripts.
 deploymentOf :: CheckpointEnv -> Tx.RegistryDeployment
-deploymentOf env = Tx.RegistryDeployment Testnet (envTerms env) (envRegistry env)
+deploymentOf env = Tx.RegistryDeployment Testnet (envTerms env) (envRegistry env) (Just (envPolicies env))
 
 -- | A party's wallet, as the outputs a library builder spends.
 payerOf :: CheckpointEnv -> Party -> IO Tx.Payer
@@ -6051,7 +5939,7 @@ terminationJourney env observe = do
     fixture <- loadConvictStoryFixture
     references <- deployRegisterReferences env
     checkpointRef <- requireJust "checkpoint reference is absent" (listToMaybe references)
-    advanceRef <- requireAdvanceReference env
+    advanceRef <- requireMoveReferences env
     enforcementRef <-
         requireJust
             "observer_enforcement reference was not deployed during setup"
@@ -6483,13 +6371,204 @@ walletLovelace provider address = do
 nowMs :: IO Integer
 nowMs = (\t -> floor (t * 1_000)) <$> getPOSIXTime
 
+{- | The installed @ckeri registry deploy@ on the devnet with the blueprint of the attested generation: the fact policy, the
+change policy and the checkpoint validator are published as reference outputs that the node settles. Each output is read
+back from the node by the output reference the record names, and must hold the script the library derives for that
+policy from the seed the identity names, under the hash the record states. The journey prints each reference, hash and
+size, and the command's own report.
+-}
+attestedDeployJourney :: Integer -> FilePath -> LSQChannel -> LTxSChannel -> IO ()
+attestedDeployJourney startedAt socket lsq ltxs = do
+    blueprintPath <-
+        lookupEnv "KERI_ATTESTED_BLUEPRINT" >>= maybe (fail "KERI_ATTESTED_BLUEPRINT not set") pure
+    let provider = mkN2CProvider lsq
+        terms = deployJourneyTerms HostedTiming
+        params' = registryParameters terms
+    scratch <- freshScratch "attested-deploy"
+    let workDir = scratch </> "work"
+        keyFile = scratch </> "payment.skey"
+    Dir.createDirectory workDir
+    writeFile keyFile (signingKeyEnvelope genesisSignKey)
+    address <- either fail pure (testAddressText genesisAddr)
+    let magic = fromIntegral (unNetworkMagic devnetMagic) :: Integer
+        term name value = [name, show (value :: Integer)]
+        args =
+            [ "registry"
+            , "deploy"
+            , "--network-magic"
+            , show magic
+            , "--blueprint"
+            , blueprintPath
+            , "--node-socket"
+            , socket
+            , "--funding-address"
+            , address
+            , "--signing-key-file"
+            , keyFile
+            , "--timeout-seconds"
+            , "300"
+            ]
+                <> term "--registration-cost" (registrationCost params')
+                <> term "--minimum-tip" (minimumTip params')
+                <> term "--process-time" (processTime params')
+                <> term "--booking-width" (bookingWidth params')
+                <> term "--deposit" (termsDeposit (registryCheckpointTerms terms))
+                <> term "--freeze-bond" (termsFreezeBond (registryCheckpointTerms terms))
+                <> term "--premium" (termsPremium (registryCheckpointTerms terms))
+                <> term "--minimum-ada" (registryMinimumAda terms)
+                <> term "--termination-carrier" (registryTerminationCarrier terms)
+    -- the network time of the devnet, as the other deployment journeys give it
+    timeDirectory <- journeyTimeSource scratch provider startedAt
+    inherited <- getEnvironment
+    (code, out, err) <-
+        withinSecs 3_000 "ckeri registry deploy (attested)" $
+            Proc.readCreateProcessWithExitCode
+                (Proc.proc "ckeri" (args <> ["--network-time", timeDirectory]))
+                    { Proc.cwd = Just workDir
+                    , Proc.env = Just (("SINGULAR_NETWORK_TIME", "/nonexistent/network-time") : inherited)
+                    }
+                ""
+    dbg ("ckeri registry deploy (attested) stdout:\n" <> out)
+    dbg ("ckeri registry deploy (attested) stderr:\n" <> err)
+    unless (code == ExitSuccess) $
+        fail ("ckeri registry deploy of the attested generation failed: " <> show code)
+    (identity, record) <-
+        Files.readDeploymentFiles (workDir </> "release-identity.json") (workDir </> "reference-outputs.json")
+            >>= either (fail . show) pure
+    blueprint <- loadBlueprint blueprintPath >>= either fail pure
+    attested <-
+        either fail pure (deriveAttestedRegistryScripts stateTemplate terms (Rel.riSeed identity) blueprint)
+    let policies = attestedPolicies attested
+        scripts = attestedScripts attested
+    factRef <- maybe (fail "the record names no fact policy") pure (Files.recordFactPolicy record)
+    changeRef <- maybe (fail "the record names no change policy") pure (Files.recordChangePolicy record)
+    let held label reference artifact = do
+            let ix = txInOfReference (Files.scriptOutput reference)
+            found <- withinSecs 30 (label <> ": query") (queryUTxOByTxIn provider (Set.singleton ix))
+            out' <- requireJust (label <> ": the output the record names is not on the node") (Map.lookup ix found)
+            unless (out' ^. referenceScriptTxOutL == SJust (mkCageScript (artifactProgram artifact))) $
+                fail (label <> ": the output the record names does not hold the script the library derives")
+            unless (Files.scriptHash reference == scriptHashBytes (artifactScriptHash artifact)) $
+                fail (label <> ": the hash the record states is not the hash of the derived script")
+            let line =
+                    label
+                        <> ": output "
+                        <> show ix
+                        <> " policy "
+                        <> hexOf (Files.scriptHash reference)
+                        <> " program bytes "
+                        <> show (SBS.length (artifactProgram artifact))
+            dbg ("attested devnet: " <> line)
+            pure (line, (ix, out'))
+    (factLine, factOut) <- held "fact policy" factRef (attestationFact policies)
+    (changeLine, changeOut) <- held "change policy" changeRef (attestationChange policies)
+    (checkpointLine, checkpointRefOut) <- held "checkpoint validator" (Files.recordCheckpoint record) (scriptsCheckpoint scripts)
+    unless (Rel.riCheckpointValidator identity == scriptHashBytes (artifactScriptHash (scriptsCheckpoint scripts))) $
+        fail "the release identity does not name the attested checkpoint validator"
+    -- the use: book and fold a registration into this registry, then settle the advance of its checkpoint with the fact and
+    -- change references of the deployment
+    env0 <- mkCheckpointEnvAttested terms blueprintPath lsq ltxs (txInOfReference (Rel.riSeed identity))
+    let resolveRef label reference = do
+            let ix = txInOfReference (Files.scriptOutput reference)
+            found <- withinSecs 30 (label <> ": query") (queryUTxOByTxIn provider (Set.singleton ix))
+            out' <- requireJust (label <> ": the output the record names is not on the node") (Map.lookup ix found)
+            pure (ix, out')
+        resolveOutput label reference = do
+            let ix = txInOfReference reference
+            found <- withinSecs 30 (label <> ": query") (queryUTxOByTxIn provider (Set.singleton ix))
+            out' <- requireJust (label <> ": the output the record names is not on the node") (Map.lookup ix found)
+            pure (ix, out')
+    templateOut <- resolveOutput "template" (Files.recordTemplate record)
+    applicationRef <- resolveRef "application" (Files.recordApplication record)
+    stateRef <- resolveRef "state" (Files.recordState record)
+    attestationRef <- resolveRef "booking attestation" (Files.recordAttestation record)
+    hashProofRef <- resolveRef "hash proof" (Files.recordHashProof record)
+    configurationOut <- resolveOutput "configuration" (Files.recordConfiguration record)
+    let env =
+            env0
+                { envTemplateOutput = Just templateOut
+                , envApplicationReference = Just applicationRef
+                , envStateReference = Just stateRef
+                , envAttestationReference = Just attestationRef
+                , envHashProofReference = Just hashProofRef
+                , envConfiguration = Just configurationOut
+                }
+    story <- loadRotateStoryFixture
+    booking <- bookRegistration env (rsRegistration story)
+    (foldTxId, _) <- foldRegistration env folderParty booking
+    delivered <-
+        pollOutput (envProvider env) foldTxId [0] (holdsCheckpointToken env (inceptionDatum (rsRegistration story)))
+            >>= requireJust "the delivered checkpoint did not settle"
+    let registered =
+            CheckpointInput
+                { checkpointUtxo = delivered
+                , checkpointDatum = inceptionDatum (rsRegistration story)
+                , checkpointFacts = registeredFacts env (rsRegistration story) (bookingValidity booking)
+                }
+        evidence =
+            signedRotateEvidence env registered story (rsRotationSigners story) (aeWitReceipts (rsUnsignedEvidence story))
+        created = rsCreated story
+        op = advanceOp evidence
+    (successorFacts, _, _) <- roSettle op registered created
+    params <- withinSecs 30 "query the advance's protocol parameters" (queryProtocolParams provider)
+    wallet <- withinSecs 30 "query the advance's wallet" (queryUTxOs provider (envOwner env))
+    let deployment = Tx.RegistryDeployment Testnet terms scripts (Just policies)
+        references =
+            Tx.AttestedReferences
+                { Tx.attestedCheckpointScript = checkpointRefOut
+                , Tx.attestedFactScript = factOut
+                , Tx.attestedChangeScript = changeOut
+                }
+        payer = Tx.Payer (envOwner env) wallet singularFundingRules
+        move =
+            Tx.CheckpointMove
+                { Tx.moveSpent = delivered
+                , Tx.moveSuccessor = asPlcData (V2 successorFacts)
+                , Tx.movePayload = advanceEvidenceData evidence
+                , Tx.movePayee = envOwner env
+                }
+    lastBuilt <- newIORef Nothing
+    submission <-
+        submitTwoPassReported (ownerParty env) env "attested advance" $ \budgets -> do
+            built <- either (fail . show) pure (Tx.advanceAttested params deployment references payer move Keep budgets)
+            writeIORef lastBuilt (Just (fst built))
+            pure built
+    finalTx <- readIORef lastBuilt >>= requireJust "no advance was built"
+    successor <-
+        pollOutput (envProvider env) (submissionId submission) [0] (holdsCheckpointToken env created)
+            >>= requireJust "the attested advance did not settle"
+    unless (extractDatum (snd successor) == Just (V2 successorFacts)) $
+        fail "the settled successor does not carry the datum the rotation writes"
+    let MultiAsset minted = finalTx ^. bodyTxL . mintTxBodyL
+        factPolicyId = PolicyID (artifactScriptHash (attestationFact policies))
+        changePolicyId = PolicyID (artifactScriptHash (attestationChange policies))
+        mintedUnder policy = maybe 0 (sum . Map.elems) (Map.lookup policy minted)
+        referenceInputs = finalTx ^. bodyTxL . referenceInputsTxBodyL
+    unless (mintedUnder factPolicyId == 1 && mintedUnder changePolicyId == 1) $
+        fail ("the advance does not mint one attestation under each policy: " <> show (mintedUnder factPolicyId, mintedUnder changePolicyId))
+    unless (all (`Set.member` referenceInputs) [fst checkpointRefOut, fst factOut, fst changeOut]) $
+        fail "the advance does not read the published checkpoint, fact and change references"
+    let useReport =
+            [ "attested advance: transaction " <> show (submissionId submission) <> " signed bytes " <> show (submissionBytes submission)
+            , "  spent checkpoint " <> show (fst delivered) <> ", successor " <> show (fst successor)
+            , "  reference inputs " <> show (Set.toList referenceInputs)
+            , "  fact policy " <> hexOf (scriptHashBytes (artifactScriptHash (attestationFact policies))) <> " minted " <> show (mintedUnder factPolicyId)
+            , "  change policy " <> hexOf (scriptHashBytes (artifactScriptHash (attestationChange policies))) <> " minted " <> show (mintedUnder changePolicyId)
+            , "  units " <> show (Map.toList (submissionUnits submission))
+            ]
+    mapM_ (dbg . ("attested devnet: " <>)) useReport
+    lookupEnv "KERI_ATTESTED_REPORT_OUT" >>= \case
+        Just path -> writeFile path (unlines ([factLine, changeLine, checkpointLine] <> useReport) <> "\nckeri stdout:\n" <> out)
+        Nothing -> pure ()
+    Dir.removeDirectoryRecursive scratch
+
 {- | Run the installed @ckeri registry deploy@ on the devnet from an empty directory, then
 read only the two files it wrote: the registry it created is booked into by the
 library's builders with one wallet and folded by another, and the checkpoint is delivered.
 -}
 registryDeployJourney :: DeployTiming -> Maybe Integer -> FilePath -> LSQChannel -> LTxSChannel -> IO ()
 registryDeployJourney timing startedAt socket lsq ltxs = do
-    blueprintPath <- resolveBlueprintPath
+    blueprintPath <- resolveAttestedBlueprintPath
     let provider = mkN2CProvider lsq
         terms = deployJourneyTerms timing
         params' = registryParameters terms
@@ -6556,8 +6635,8 @@ registryDeployJourney timing startedAt socket lsq ltxs = do
     -- every transaction the command made carries a finite end, as the command reports it from the signed bodies
     forM_ timeDirectory $ \_ -> do
         let ends = [takeWhile (/= ' ') rest | line <- lines out, Just rest <- [afterMarker " valid-until-slot=" line]]
-        unless (length ends == 7 && all (\e -> not (null e) && all isDigit e) ends) $
-            fail ("the first deployment's report names no finite end for each of its seven transactions: " <> show ends)
+        unless (length ends == 9 && all (\e -> not (null e) && all isDigit e) ends) $
+            fail ("the first deployment's report names no finite end for each of its nine transactions: " <> show ends)
     listing <- sort <$> Dir.listDirectory workDir
     decoysAfter <- directoryTree (workDir </> "deploy")
     unless (decoysAfter == decoysBefore) $
@@ -6584,7 +6663,7 @@ registryDeployJourney timing startedAt socket lsq ltxs = do
     unless (identityTerms == terms) $
         fail ("the identity's terms are not the terms given: " <> show identityTerms)
     -- the library derives the registry again from the seed the identity names
-    env0 <- mkCheckpointEnvWith terms blueprintPath lsq ltxs (txInOfReference (Rel.riSeed identity))
+    env0 <- mkCheckpointEnvAttested terms blueprintPath lsq ltxs (txInOfReference (Rel.riSeed identity))
     let scripts = envRegistry env0
         release = Rel.riRelease identity
     unless
@@ -6808,7 +6887,7 @@ data FoldKey = FoldWithKeyFile | FoldWithVault
 
 registryBookingJourney :: FoldKey -> Integer -> FilePath -> LSQChannel -> LTxSChannel -> IO ()
 registryBookingJourney foldKey startMs socket lsq ltxs = do
-    blueprintPath <- resolveBlueprintPath
+    blueprintPath <- resolveAttestedBlueprintPath
     exportPath <- getDataFileName "deployment-test/fixtures/kli-export-single.cesr"
     exportBytes <- BS.readFile exportPath
     export <- either fail pure (parseInceptionExport exportBytes)
@@ -6923,7 +7002,7 @@ registryBookingJourney foldKey startMs socket lsq ltxs = do
     _ <- succeeds "ckeri registry deploy" deployArgs
     (identity, _) <-
         Files.readDeploymentFiles identityFile recordFile >>= either (fail . show) pure
-    env0 <- mkCheckpointEnvWith terms blueprintPath lsq ltxs (txInOfReference (Rel.riSeed identity))
+    env0 <- mkCheckpointEnvAttested terms blueprintPath lsq ltxs (txInOfReference (Rel.riSeed identity))
     -- the registry the installed commands deployed is the one the library derives: the application the bookings run
     -- is the application of these deployed terms
     unless (Consumer.rlApplicationPolicy (Rel.riRelease identity) == scriptHashBytes (envApplicationHash env0)) $

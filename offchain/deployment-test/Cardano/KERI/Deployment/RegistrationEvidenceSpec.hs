@@ -14,11 +14,14 @@ module Cardano.KERI.Deployment.RegistrationEvidenceSpec (spec) where
 
 import Cardano.KERI.AID.CESR (qb64Aid)
 import Cardano.KERI.AID.Checkpoint.Datum (
+    CheckpointDatum (..),
     CheckpointDatumV2 (..),
     DatumError (..),
     KeyMaterial (..),
     KeyStateView (..),
     QualifiedIdentity (..),
+    checkpointDatumFromData,
+    checkpointDatumToData,
     identitySpelling,
     liveOfInception,
  )
@@ -31,7 +34,7 @@ import Cardano.KERI.AID.Checkpoint.Registration (
     proofTokenName,
     registrationPredicate,
  )
-import Cardano.KERI.AID.Checkpoint.Threshold (Threshold (..), Weight (..))
+import Cardano.KERI.AID.Checkpoint.Threshold (Threshold (..), ThresholdError (..), Weight (..))
 import Cardano.KERI.AID.Checkpoint.Wire (
     hashProofBurnData,
     hashProofMintData,
@@ -50,10 +53,11 @@ import Cardano.KERI.Deployment.ReferenceInception (
 import Cardano.KERI.Deployment.RegistryChain (exportKey)
 import Control.Monad ((>=>))
 import Data.ByteString qualified as BS
+import Data.Either (isLeft)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import PlutusCore.Data (Data (..))
-import Test.Hspec (Spec, describe, it, shouldBe)
+import Test.Hspec (Spec, describe, it, shouldBe, shouldSatisfy)
 
 spec :: Spec
 spec = describe "offset-free registration evidence" $ do
@@ -107,7 +111,7 @@ spec = describe "offset-free registration evidence" $ do
                 accepted export
             )
             ["B empty", "D empty", "D next", "D seal", "E digest", "D zero next with digest"]
-    describe "the weighted future declarations of draft #600, on keripy's signed inceptions (Q-069)" $ do
+    describe "the weighted future declarations of draft #600, on keripy's signed inceptions " $ do
         let signed label = do
                 export <- futureCaseExport label
                 pure (export, reEventBytes (inceptionEvidence export))
@@ -158,6 +162,65 @@ spec = describe "offset-free registration evidence" $ do
                     Left (R4InceptionInvalid (InceptionIllFormed (NextIllFormed _))) -> pure ()
                     result -> fail ("a refusal of the next declaration was expected: " <> show result)
         mapM_ refusedAtR4 ["D next below one", "D weighted next without commitments", "D next second clause below one"]
+    describe "the nested weights on keripy's signed inceptions, through the booking builder and the datum round trip" $ do
+        let nestedLabel = "D next nested exact one"
+            halfFraction = Constr 0 [I 1, I 2]
+            -- the interface's Data for the signed ["1/2",{"1/2":["1/2","1/2"]}]: the flat weight, then the group
+            expectedNext =
+                Constr 1 [List [List [halfFraction, Constr 1 [halfFraction, List [halfFraction, halfFraction]]]]]
+            nextWith next export =
+                registrationPredicateOver
+                    context
+                    (inceptionQualified export)
+                    ((inceptionDatum export){cdNextThreshold = Weighted next})
+                    1_007_000_000
+                    (inceptionEvidence export)
+            contains needle tree
+                | tree == needle = True
+                | otherwise = case tree of
+                    Constr _ xs -> any (contains needle) xs
+                    List xs -> any (contains needle) xs
+                    Map kvs -> any (\(k, v) -> contains needle k || contains needle v) kvs
+                    _ -> False
+        it "carries the literal signed bytes, the group in its signed place, and the commitments in their order" $ do
+            export <- futureCaseExport nestedLabel
+            let bytes = reEventBytes (inceptionEvidence export)
+            ("\"nt\":[\"1/2\",{\"1/2\":[\"1/2\",\"1/2\"]}]" `BS.isInfixOf` bytes) `shouldBe` True
+            cdNextThreshold (inceptionDatum export)
+                `shouldBe` Weighted [[Weight 1 2, GroupWeight (1, 2) [(1, 2), (1, 2)]]]
+            length (cdNextKeys (inceptionDatum export)) `shouldBe` 3
+            -- the commitments are the signed n, in order: each appears in the signed bytes after the one before it
+            let positions = [BS.length (fst (BS.breakSubstring (qb64Aid c) bytes)) | c <- cdNextKeys (inceptionDatum export)]
+            zipWith (<) positions (drop 1 positions) `shouldBe` [True, True]
+        it "is admitted by the registration predicate, which rebuilds the signed event from the datum's spellings" $
+            futureCaseExport nestedLabel >>= accepted
+        it "keeps that Data through the live datum's round trip" $ do
+            export <- futureCaseExport nestedLabel
+            case liveOfInception "refund" 7 (inceptionDatum export) (inceptionQualified export) of
+                live@Live{lvKeys} -> do
+                    kmNextThreshold lvKeys `shouldBe` cdNextThreshold (inceptionDatum export)
+                    let encoded = checkpointDatumToData (V2 live)
+                    contains expectedNext encoded `shouldBe` True
+                    checkpointDatumFromData encoded `shouldBe` Just (V2 live)
+                _ -> fail "a live datum was expected"
+        it "refuses a datum whose group is not where the event signed it, whose outer fraction is another, or whose members are fewer" $ do
+            export <- futureCaseExport nestedLabel
+            nextWith [[GroupWeight (1, 2) [(1, 2), (1, 2)], Weight 1 2]] export `shouldBe` Left R6EventNotCanonical
+            nextWith [[Weight 1 2, GroupWeight (1, 1) [(1, 2), (1, 2)]]] export `shouldBe` Left R6EventNotCanonical
+            nextWith [[Weight 1 2, GroupWeight (1, 2) [(1, 2)]]] export `shouldSatisfy` isLeft
+            nextWith [[Weight 1 2, Weight 1 2, Weight 1 2]] export `shouldBe` Left R6EventNotCanonical
+        it "keeps admitting the datum that carries the signed group literally (the control of the refusals)" $
+            futureCaseExport nestedLabel >>= \export -> nextWith [[Weight 1 2, GroupWeight (1, 2) [(1, 2), (1, 2)]]] export `shouldBe` Right ()
+        it "refuses keripy's D next inner below one at the inception rule, by the group that cannot earn its outer weight" $ do
+            export <- futureCaseExport "D next inner below one"
+            ("\"nt\":[\"1\",{\"1/2\":[\"1/3\",\"1/3\"]}]" `BS.isInfixOf` reEventBytes (inceptionEvidence export)) `shouldBe` True
+            registrationPredicateOver
+                context
+                (inceptionQualified export)
+                (inceptionDatum export)
+                1_007_000_000
+                (inceptionEvidence export)
+                `shouldBe` Left (R4InceptionInvalid (InceptionIllFormed (NextIllFormed UnsatisfiableGroup)))
     describe "a datum that disagrees with the signed bytes in one field is refused by name" $ do
         let refused name what mutate expected =
                 it (name <> ": " <> what) $ do

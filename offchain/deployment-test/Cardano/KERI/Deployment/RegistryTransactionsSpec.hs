@@ -21,8 +21,10 @@ module Cardano.KERI.Deployment.RegistryTransactionsSpec (
     -- * What the specs of the booking share
     terms,
     deployment,
+    attestedDeployment,
     deposit,
     walletOf,
+    walletAddress,
     afterTx,
     outputAt,
     outputsOf,
@@ -84,8 +86,10 @@ import Cardano.KERI.Deployment.KEL (
  )
 import Cardano.KERI.Deployment.ReferenceInception (futureCaseExport, prefixCaseExport, referenceExport)
 import Cardano.KERI.Deployment.Registry (
+    AttestedRegistry (..),
     RegistryScripts (..),
     RegistryTerms (..),
+    deriveAttestedRegistryScripts,
     deriveRegistryScripts,
     registryInitialFloor,
  )
@@ -216,7 +220,17 @@ deployment = do
     blueprint <- loadBlueprint path >>= either fail pure
     scripts <-
         either fail pure (deriveRegistryScripts stateTemplate terms seed blueprint)
-    pure (RegistryDeployment Mainnet terms scripts)
+    pure (RegistryDeployment Mainnet terms scripts Nothing)
+
+{- | The registry of the attested generation over the same terms and seed, derived from the current source build: the
+scripts the reader sits inside, with the two attestation policies of its checkpoint.
+-}
+attestedDeployment :: IO RegistryDeployment
+attestedDeployment = do
+    path <- getEnv "KERI_ATTESTED_BLUEPRINT"
+    blueprint <- loadBlueprint path >>= either fail pure
+    attested <- either fail pure (deriveAttestedRegistryScripts stateTemplate terms seed blueprint)
+    pure (RegistryDeployment Mainnet terms (attestedScripts attested) (Just (attestedPolicies attested)))
 
 -- | The deposit the request commits: the registry's floor and a pool beyond it.
 deposit :: Integer

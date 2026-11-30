@@ -2,7 +2,7 @@
 """The weighted next declarations of an inception, as keripy 1.3.5 constructs and signs them.
 
 Draft #600 (lean/check-inception-prefix.py, repaired model 23650e65, published head ce10e471) compares
-nine weighted next declarations with keripy. This script builds the four rows of Q-069 and the neighbours
+nine weighted next declarations with keripy. This script builds the four weighted rows and the neighbours
 that decide them, with fixed seeds: each admitted inception is serialized with its original signed bytes
 (a literal spelling such as 2/4 is kept, not normalized) and signed by the one current key.
 

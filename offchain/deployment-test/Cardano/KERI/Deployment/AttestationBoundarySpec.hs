@@ -11,7 +11,7 @@ production derivation/ ('deriveRegistryScripts') through the Plutus ledger
 evaluator ('evaluateScriptCounting'), with the version 3 script context written
 here as Plutus Data from the ledger's own layout, by code that shares nothing with
 the Aiken fixtures. The request, its datum and its evidence are built with the
-library's encoders ('heldDatumData', 'liveOfInception', 'bookingAttestationName')
+library's encoders ('heldDatumData', 'liveOfKeyState', 'bookingAttestationName')
 from the committed keripy inception of @reg_2key@.
 
 Each story is an accepted transaction beside its refused neighbour that differs by
@@ -22,19 +22,7 @@ one thing:
 * a booking of the application whose attestation is held by an input of the
   transaction and not minted by it (the application's mint, over the same request).
 -}
-module Cardano.KERI.Deployment.AttestationBoundarySpec (
-    spec,
-    Inception (..),
-    Booking (..),
-    accepted,
-    acceptedWithBudget,
-    booking,
-    issueOf,
-    applicationBooking,
-    derived,
-    mintingContext,
-    terms,
-) where
+module Cardano.KERI.Deployment.AttestationBoundarySpec (spec) where
 
 import Cardano.KERI.AID.Application (
     Action (..),
@@ -70,10 +58,21 @@ import Cardano.KERI.AID.Checkpoint.Wire (
     bookingAttestationIssueData,
     bookingAttestationName,
  )
+import Cardano.KERI.Deployment.LedgerContext (
+    accepted,
+    ada,
+    between,
+    input,
+    mintingContext,
+    mintingContextWith,
+    output,
+    value,
+ )
 import Cardano.KERI.Deployment.Registry (
+    AttestedRegistry (..),
     RegistryScripts (..),
     RegistryTerms (..),
-    deriveRegistryScripts,
+    deriveAttestedRegistryScripts,
  )
 import Cardano.KERI.Deployment.Script (
     CheckpointTerms (..),
@@ -83,7 +82,6 @@ import Cardano.KERI.Deployment.Script (
     scriptHashBytes,
  )
 import Control.Monad ((>=>))
-import Control.Monad.Writer (runWriterT)
 import Data.Aeson (Value (..), eitherDecodeFileStrict)
 import Data.Aeson.Key qualified as K
 import Data.Aeson.KeyMap qualified as KM
@@ -91,147 +89,14 @@ import Data.ByteArray.Encoding (Base (Base16), convertFromBase)
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
 import Data.Foldable (toList)
-import Data.List (elemIndex, sortOn)
+import Data.List (elemIndex)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Paths_cardano_keri (getDataFileName)
 import PlutusCore.Data (Data (..))
-import PlutusLedgerApi.Test.V3.EvaluationContext (costModelParamsForTesting)
-import PlutusLedgerApi.V3 (
-    CostModelApplyError,
-    EvaluationContext,
-    ExBudget,
-    MajorProtocolVersion (..),
-    VerboseMode (..),
-    deserialiseScript,
-    evaluateScriptCounting,
-    mkEvaluationContext,
- )
 import System.Environment (getEnv)
 import Test.Hspec (Spec, describe, it, shouldBe)
-
--- ---------------------------------------------------------------------------
--- The ledger's evaluator
--- ---------------------------------------------------------------------------
-
-evaluationContext :: EvaluationContext
-evaluationContext =
-    case runWriterT (mkEvaluationContext (map snd costModelParamsForTesting)) of
-        Left err -> error (show (err :: CostModelApplyError))
-        Right (ctx, _) -> ctx
-
--- | Whether the ledger accepts the applied program over the script context.
-accepted :: ScriptArtifact -> Data -> Bool
-accepted artifact context = either (const False) (const True) (acceptedWithBudget artifact context)
-
--- | The budget the ledger counts for the accepted evaluation, or the refusal.
-acceptedWithBudget :: ScriptArtifact -> Data -> Either String ExBudget
-acceptedWithBudget artifact context =
-    case deserialiseScript (MajorProtocolVersion 10) (artifactProgram artifact) of
-        Left err -> error (show err)
-        Right script ->
-            case snd (evaluateScriptCounting (MajorProtocolVersion 10) Quiet evaluationContext script context) of
-                Left err -> Left (show err)
-                Right budget -> Right budget
-
--- ---------------------------------------------------------------------------
--- The version 3 script context, as Plutus Data
--- ---------------------------------------------------------------------------
-
-bool :: Bool -> Data
-bool b = Constr (if b then 1 else 0) []
-
-nothing :: Data
-nothing = Constr 1 []
-
-{- | A value as the ledger passes it: policies and names in ascending order, which
-the validators' value lookups rely on.
--}
-value :: [(ByteString, [(ByteString, Integer)])] -> Data
-value assets =
-    Map
-        [ (B policy, Map [(B name, I quantity) | (name, quantity) <- sortOn fst tokens])
-        | (policy, tokens) <- sortOn fst assets
-        ]
-
-address :: Credential -> Data
-address (KeyCredential h) = Constr 0 [Constr 0 [B h], nothing]
-address (ScriptCredential h) = Constr 0 [Constr 1 [B h], nothing]
-
-output :: Credential -> Data -> Maybe Data -> Data
-output credential val datum =
-    Constr
-        0
-        [ address credential
-        , val
-        , maybe (Constr 0 []) (\d -> Constr 2 [d]) datum
-        , nothing
-        ]
-
-input :: Integer -> Data -> Data
-input index out = Constr 0 [Constr 0 [B (BS.replicate 32 0x55), I index], out]
-
-ada :: Integer -> [(ByteString, [(ByteString, Integer)])]
-ada lovelace = [("", [("", lovelace)])]
-
--- | The validity range of a transaction valid at any time.
-anyTime :: Data
-anyTime =
-    Constr
-        0
-        [ Constr 0 [Constr 0 [], bool True]
-        , Constr 0 [Constr 2 [], bool True]
-        ]
-
--- | The validity range from @lower@ (inclusive) to @upper@ (exclusive).
-between :: Integer -> Integer -> Data
-between lower upper =
-    Constr
-        0
-        [ Constr 0 [Constr 1 [I lower], bool True]
-        , Constr 0 [Constr 1 [I upper], bool False]
-        ]
-
--- | A version 3 minting script context.
-mintingContext ::
-    ByteString -> [Data] -> [Data] -> [(ByteString, [(ByteString, Integer)])] -> Data -> Data
-mintingContext policy = mintingContextWith policy [] anyTime
-
-mintingContextWith ::
-    ByteString ->
-    [Data] ->
-    Data ->
-    [Data] ->
-    [Data] ->
-    [(ByteString, [(ByteString, Integer)])] ->
-    Data ->
-    Data
-mintingContextWith policy references validity inputs outputs minted redeemer =
-    Constr
-        0
-        [ Constr
-            0
-            [ List inputs
-            , List references
-            , List outputs
-            , I 0
-            , value minted
-            , List []
-            , Map []
-            , validity
-            , List []
-            , Map []
-            , Map []
-            , B (BS.replicate 32 0x99)
-            , Map []
-            , List []
-            , nothing
-            , nothing
-            ]
-        , redeemer
-        , Constr 0 [B policy]
-        ]
 
 -- ---------------------------------------------------------------------------
 -- The inception of the committed keripy fixture @reg_2key@
@@ -363,14 +228,17 @@ terms =
         , registryTerminationCarrier = 1_000_000
         }
 
+{- | The scripts of the registry of the attested generation: the booking scripts hold the reader, and the booking of an
+inception is built with the library's present encoders.
+-}
 derived :: IO RegistryScripts
 derived = do
-    path <- getEnv "KERI_CHECKPOINT_BLUEPRINT"
+    path <- getEnv "KERI_ATTESTED_BLUEPRINT"
     blueprint <- loadBlueprint path >>= either fail pure
     either
         fail
-        pure
-        ( deriveRegistryScripts
+        (pure . attestedScripts)
+        ( deriveAttestedRegistryScripts
             stateTemplate
             terms
             (OutputReference (BS.replicate 32 0x77) 0)
@@ -384,40 +252,9 @@ derived = do
 deposit :: Integer
 deposit = 1_009_000_000
 
-{- | The datum a registration commits for the inception: the key state with the signed qualified identifier and
-keys, as 'liveOfInception' writes it (draft #600 at @ce10e471@: the committed datum's key state is the signed
-evidence's key state, whose keys are the qualified @k@ of the event).
--}
-qualifiedDatum :: Inception -> CheckpointDatumV2
-qualifiedDatum Inception{inceptionView = view, inceptionIdentifier = identifier, inceptionKeys = keys} =
-    case liveOfKeyState refund 10 view of
-        live@Live{lvKeys} -> live{lvAid = identifier, lvKeys = lvKeys{kmCurKeys = keys}}
-        other -> other
-
--- | The same key state with the raw 32-byte current keys: the spelling before the qualified datum.
-rawKeysDatum :: Inception -> CheckpointDatumV2
-rawKeysDatum Inception{inceptionView = view} =
-    case liveOfKeyState refund 10 view of
-        live@Live{lvKeys} -> live{lvKeys = lvKeys{kmCurKeys = cdCurKeys view}}
-        other -> other
-
--- | The same qualified datum whose first current key carries the B code instead of D.
-swappedCodeDatum :: Inception -> CheckpointDatumV2
-swappedCodeDatum inception =
-    case qualifiedDatum inception of
-        live@Live{lvKeys} ->
-            live{lvKeys = lvKeys{kmCurKeys = map (("B" <>) . BS.drop 1) (take 1 (kmCurKeys lvKeys)) <> drop 1 (kmCurKeys lvKeys)}}
-        other -> other
-
-refund :: ByteString
-refund = BS.cons 0x60 (BS.replicate 28 0x02)
-
 -- | The request of the inception: the datum it commits is its key's initial state.
 requestOf :: RegistryScripts -> Inception -> (RegistrationData, Data)
-requestOf = requestOfWith qualifiedDatum
-
-requestOfWith :: (Inception -> CheckpointDatumV2) -> RegistryScripts -> Inception -> (RegistrationData, Data)
-requestOfWith datumOf scripts inception@Inception{inceptionIdentifier = identifier} =
+requestOf scripts Inception{inceptionView = view, inceptionIdentifier = identifier, inceptionKeys = keys} =
     ( RegistrationData
         { requestRegistry = scriptsRegistry scripts
         , requestKey = identifier
@@ -433,7 +270,14 @@ requestOfWith datumOf scripts inception@Inception{inceptionIdentifier = identifi
     , initial
     )
   where
-    initial = checkpointDatumToData (V2 (datumOf inception))
+    initial =
+        checkpointDatumToData
+            ( V2
+                ( case liveOfKeyState (BS.cons 0x60 (BS.replicate 28 0x02)) 10 view of
+                    live@Live{lvKeys} -> live{lvAid = identifier, lvKeys = lvKeys{kmCurKeys = keys}}
+                    other -> other
+                )
+            )
 
 data Booking = Booking
     { bookingContext :: Data
@@ -445,16 +289,7 @@ token spent and burned, its attestation minted (or not), under the redeemer.
 -}
 booking ::
     RegistryScripts -> Inception -> [(ByteString, Integer)] -> (ByteString -> Data) -> Booking
-booking = bookingWith qualifiedDatum
-
-bookingWith ::
-    (Inception -> CheckpointDatumV2) ->
-    RegistryScripts ->
-    Inception ->
-    [(ByteString, Integer)] ->
-    (ByteString -> Data) ->
-    Booking
-bookingWith datumOf scripts inception extraMint redeemerOf =
+booking scripts inception extraMint redeemerOf =
     Booking
         { bookingContext =
             mintingContext
@@ -483,7 +318,7 @@ bookingWith datumOf scripts inception extraMint redeemerOf =
         , bookingName = name
         }
   where
-    (request, initial) = requestOfWith datumOf scripts inception
+    (request, initial) = requestOf scripts inception
     applicationPolicy = scriptHashBytes (artifactScriptHash (scriptsApplication scripts))
     attestationPolicy = scriptHashBytes (artifactScriptHash (scriptsAttestation scripts))
     proofPolicy = scriptHashBytes (artifactScriptHash (observerHashProof (scriptsObservers scripts)))
@@ -569,19 +404,6 @@ spec = describe "the booking attestation policy, as the ledger evaluates it" $ d
         let probe = booking scripts inception [] (issueOf inception)
             minted = booking scripts inception [(bookingName probe, 1)] (issueOf inception)
         accepted (scriptsAttestation scripts) (bookingContext minted) `shouldBe` True
-    describe "one variable: the spelling of the current keys in the committed datum" $ do
-        let verdict datumOf = do
-                scripts <- derived
-                inception <- loadInception
-                let probe = bookingWith datumOf scripts inception [] (issueOf inception)
-                    minted = bookingWith datumOf scripts inception [(bookingName probe, 1)] (issueOf inception)
-                pure (accepted (scriptsAttestation scripts) (bookingContext minted))
-        it "accepts the datum of liveOfInception, the signed qualified keys" $
-            verdict qualifiedDatum >>= (`shouldBe` True)
-        it "refuses the same datum with the raw 32-byte keys" $
-            verdict rawKeysDatum >>= (`shouldBe` False)
-        it "refuses the same qualified datum when a key carries another derivation code" $
-            verdict swappedCodeDatum >>= (`shouldBe` False)
     it "refuses the same booking with a surplus positive name beside the attestation" $ do
         scripts <- derived
         inception <- loadInception

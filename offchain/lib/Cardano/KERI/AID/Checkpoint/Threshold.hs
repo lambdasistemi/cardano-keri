@@ -59,6 +59,7 @@ import Data.ByteString qualified as BS
 import Data.IntSet (
     IntSet,
  )
+import Data.Either (isRight)
 import Data.IntSet qualified as IntSet
 import Data.List (
     nub,
@@ -221,8 +222,7 @@ fitsNextKeys count = \case
         when (null clauses || any null clauses) (Left EmptyClause)
         mapM_ weightInUnit (concat clauses)
         unless (sum (map clauseWidth clauses) <= count) (Left PartitionMismatch)
-        mapM_ clauseTotal clauses
-        mapM_ groupCanEarn (concat clauses)
+        mapM_ (\clause -> mapM_ groupCanEarn clause >> clauseTotal clause) clauses
   where
     weightInUnit = weightShape
     clauseTotal clause =
@@ -362,12 +362,13 @@ wellFormed keys th = do
                 (Left PartitionMismatch)
             -- Rules 7-9: each weight has a positive denominator and lies between zero and one.
             mapM_ checkWeight (concat clauses)
-            -- Rule 12: each clause is satisfiable (sum of weights >= 1).
-            mapM_ checkClauseSum clauses
+            -- Rule 12, in keripy's order (A-017): in each clause every nested group's members total at least one, then
+            -- the weights of the clause, a group counted by its outer weight, total at least one.
+            mapM_ checkClause clauses
   where
     n = fromIntegral (length keys) :: Integer
 
-    checkClauseSum = checkClauseSumIn
+    checkClause clause = mapM_ groupCanEarn clause >> checkClauseSumIn clause
 
 -- | A weight's fractions have a positive denominator and lie between zero and one; any spelling and any denominator.
 checkWeight :: Weight -> Either ThresholdError ()
@@ -392,8 +393,7 @@ nextDeclarationWellFormed keys th = case th of
         when (null clauses || any null clauses) (Left EmptyClause)
         when (sum (map clauseWidth clauses) > length keys) (Left DeclarationWidth)
         mapM_ checkWeight (concat clauses)
-        mapM_ checkClauseSumIn clauses
-        groupsCanEarn th
+        mapM_ (\clause -> mapM_ groupCanEarn clause >> checkClauseSumIn clause) clauses
     _ -> wellFormed keys th
 
 {- | Whether a declared threshold can authorize over @n@ commitments: a numeric threshold always can, a weighted one
@@ -417,6 +417,7 @@ satisfied th n signers = case th of
             && not (any null clauses)
             && spans th n
             && all (all weightUsable) clauses
+            && all (all (isRight . groupCanEarn)) clauses
             && evaluate th n signers
   where
     weightUsable weight =

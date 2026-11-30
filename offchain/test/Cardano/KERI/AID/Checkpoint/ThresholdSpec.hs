@@ -596,8 +596,17 @@ spec = do
                 keyStateInceptionWellFormed (keyStateOf three admitted) `shouldBe` Right ()
                 validateInceptionDatum Icp (keyStateOf two modelValid) `shouldBe` Right ()
         describe "what stays as it was" $ do
-            it "a current rule with a group below one, met by a flat weight, is as well formed as before: the model asks the declaration only" $
-                wellFormed three innerBelowOne `shouldBe` Right ()
+            it "a current rule with a group below one, met by a flat weight, is refused as the declared next rule is (A-017: keripy asks both)" $ do
+                wellFormed three innerBelowOne `refusedBecause` "UnsatisfiableGroup"
+                nextDeclarationWellFormed three innerBelowOne `refusedBecause` "UnsatisfiableGroup"
+            it "no signing set satisfies a rule whose group cannot earn its outer weight, beside an independently sufficient key" $ do
+                let unearnable = Weighted [[GroupWeight (1, 1) [(1, 2)], Weight 1 1]]
+                satisfied unearnable 2 (IntSet.fromList [1]) `shouldBe` False
+                satisfied (Weighted [[GroupWeight (1, 1) [(1, 2), (1, 2)], Weight 1 1]]) 3 (IntSet.fromList [2]) `shouldBe` True
+            it "the members of every group are totalled before the clause: a clause under one beside a group under one names the group" $ do
+                let both = Weighted [[GroupWeight (1, 4) [(1, 4)], Weight 1 4]]
+                fitsNextKeys 2 both `shouldBe` Left UnsatisfiableGroup
+                wellFormed [k1, k2] both `shouldBe` Left UnsatisfiableGroup
             it "a current rule with an empty group has no position to sign and is refused" $
                 wellFormed [k1] (Weighted [[Weight 1 1, GroupWeight (1, 2) []]]) `refusedBecause` "EmptyGroup"
             it "the flat declarations keep their verdicts" $ do

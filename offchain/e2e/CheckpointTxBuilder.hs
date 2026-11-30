@@ -7786,7 +7786,7 @@ spellingExportJourney startMs socket lsq ltxs = do
                 fail (name <> ": the successor is not the key state the rotation signs")
             dbg (name <> ": rotated; signed bytes " <> show (submissionBytes submission) <> " units " <> show (Map.toList (submissionUnits submission)))
             pure snapshotOut
-    afterRotations <- foldM (\snapshotIn (index, name) -> rotated (index, snapshotIn) name) (snapshotAfter (length bookings)) (zip [length bookings + 1 ..] ["r19", "r30"])
+    afterRotations <- foldM (\snapshotIn (index, name) -> rotated (index, snapshotIn) name) (snapshotAfter (length bookings)) (zip [length bookings + 1 ..] ["r19", "r30", "r33", "r34"])
     _ <- pure afterRotations
     -- a refusal before the premint: the identity of i20 is registered and folded, a second booking of it is refused by the command
     -- with nothing submitted and nothing spent, and no premint is made

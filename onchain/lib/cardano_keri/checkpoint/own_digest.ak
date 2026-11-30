@@ -3,7 +3,8 @@
 //// identifier.
 ////
 //// It reads the two places the keripy layout fixes, `d` at byte 40 and `i` at byte 91, after comparing the bytes around
-//// them with the canonical text: the version string, the type and the separators. It proves exactly the statement the
+//// them with the canonical text: the version string, the type and the separators up to the value of `s`, which is a
+//// string or a JSON number (keripy admits both; A-011), so the first byte of the value is not fixed. It proves exactly the statement the
 //// proof token carries; the registration binder, which requires the same bytes to be the canonical inception of the
 //// datum, is what ties every other field.
 
@@ -22,9 +23,9 @@ pub fn proven(input_bytes: ByteArray, cesr_aid: ByteArray) -> Bool {
     "_\",\"t\":\"icp\",\"d\":\"",
   ) && builtin.slice_bytearray(84, 7, input_bytes) == "\",\"i\":\"" && builtin.slice_bytearray(
     135,
-    7,
+    6,
     input_bytes,
-  ) == "\",\"s\":\"" && {
+  ) == "\",\"s\":" && {
     let said = builtin.slice_bytearray(40, 44, input_bytes)
     let aid = builtin.slice_bytearray(91, 44, input_bytes)
     when (digest_payload(said), identifier_payload(aid)) is {

@@ -26,12 +26,12 @@ the comparisons and decides acceptance.
 
 ## Kept cases
 
-39 event cases and 25 threshold cases, 128 comparison rows: a threshold is compared once per engine (the model, the codec), so each engine's verdict is a row of its own.
+49 event cases and 25 threshold cases, 148 comparison rows: a threshold is compared once per engine (the model, the codec), so each engine's verdict is a row of its own.
 
 | kind | cases |
 |---|---|
-| inceptions (15) | I01, I02, I03a, I03b, I05, I06, I07, I08, I10, I13, I15, I16, I17, I18, I20 |
-| rotations (13) | R01, R02, R07, R08a, R08b, R09a, R09b, R10a, R10b, R10c, R15, R17, R18 |
+| inceptions (40) | I01, I02, I03a, I03b, I05, I06, I07, I08, I10, I13, I15, I16, I17, I18, I20, I21, I22, I23, I24, I25, I26, I27, I28, I29, I30, I31, I32, I33, I34, I35, I36, I37, I38, I39, I40, I41, I42, I43, I44, I45 |
+| rotations (29) | R01, R02, R07, R08a, R08b, R09a, R09b, R10a, R10b, R10c, R15, R17, R18, R19, R20, R21, R22, R23, R24, R25, R26, R27, R28, R29, R30, R31, R32, R33, R34 |
 | rotations with witnesses (11) | W01 to W09, W12, W13 |
 | thresholds (25) | T01 to T03, T05 to T19, T24 to T30; every signer subset of each |
 
@@ -41,25 +41,40 @@ short). A rotation runs against its inception as predecessor.
 
 ## Named exceptions
 
-A disagreement fails the run unless `EXCEPTIONS` in `matrix.py` names it. An exception is bound to one engine, one case,
-the exact keripy outcome and the exact verdict of that engine; a difference of another engine, another verdict of the same
-engine, or another keripy outcome is not covered and fails the run. A named exception whose row now agrees also fails
-the run: the repair landed, delete the entry.
+A disagreement fails the run unless it is a named refusal (`REFUSALS` in `matrix.py`) or a named exception (`EXCEPTIONS`). Each is
+bound to one engine, one case, the exact keripy outcome and the exact verdict of that engine; a difference of another engine, another
+verdict of the same engine, or another keripy outcome is not covered and fails the run. An entry whose row now agrees also fails the run.
+No exception stands: the rows of #615 became named refusals (A-014).
 
-| row | engine | keripy | engine verdict | issue |
-|---|---|---|---|---|
-| I20, a threshold written as a JSON number | `registration_predicate` | persisted | `R6EventNotCanonical` | #607 |
-| T15, a weight of 3/2 | model `Threshold.satisfied` | refused | satisfied by 2 of 4 subsets | #573 |
-| T11, unreduced weights | codec `well_formed` | constructs, satisfiable | refuses (rule 10) | #597 |
-| T27, denominator above 2^32 | codec `well_formed` | constructs, satisfiable | refuses (rule 11) | #597 |
+| row | engine | keripy | engine verdict | ASCII twin (admitted by both) | rule |
+|---|---|---|---|---|---|
+| I31, a no-break space before the digit of `kt` | registration predicate | accepted | `R6EventNotCanonical` | I34, a space | OP4 |
+| I32, an Arabic-Indic digit as `kt` | registration predicate | accepted | `R6EventNotCanonical` | I35, the ASCII digit | OP4 |
+| R24, the no-break space, at rotation | advance predicate | accepted | `AEEventNotCanonical` | R26 | OP4 |
+| R25, the Arabic-Indic digit, at rotation | advance predicate | accepted | `AEEventNotCanonical` | R27 | OP4 |
+| I36, a no-break space in `s` | registration predicate | accepted | `R6EventNotCanonical` | I44, a space | OP4 |
+| I37, a no-break space in `bt` | registration predicate | accepted | `R6EventNotCanonical` | I45, a space | OP4 |
+| R28, a no-break space in `s`, at rotation | advance predicate | accepted | `AEEventNotCanonical` | R31, a space | OP4 |
+| R29, a no-break space in `bt`, at rotation | advance predicate | accepted | `AEEventNotCanonical` | R32, a space | OP4 |
+
+OP4 is the fourth named refusal (operator, 29 November, A-012; widened on 30 November, A-014): the text of a numeric field holds a
+character outside ASCII. The fields are every one keripy reads with Python's `int()` or `Fraction()`: `s`, `bt`, `kt`, `nt` and the weights
+inside them. A row of this table is not a disagreement and is shown as a named refusal; it fails the run when it is stale (the row
+agrees or is something else), when the verdict differs, or when its ASCII twin is not admitted by both keripy and the chain. The other
+numeric reads of keripy are not of an event the chain reads: the `s` of a seal inside the anchor array `a` (read by keripy as
+`int(seal.s, 16)`), and the sequence numbers of key-state and query messages. The chain keeps the anchor array as bytes and reads no
+value in it, so no refusal applies there.
+
+The threshold rows have none. The model layer of a threshold row is the model's admission (every weight at most one, every
+denominator positive: `weightsAtMostOne` and `positiveDenominators`, which `rotationValid` checks) and then its evaluation
+(`Threshold.satisfied`), so a weight of 3/2 (T15) is refused by keripy, by the model and by the codec.
 
 ## Controls
 
 `controls.sh` runs on the receipts of the same run, after the matrix: the unmodified receipts pass every reporting path,
 and each mutation of a copy is rejected by the script that reads that receipt, with the stated reason. Among them, an
 ordinary case whose verdict is flipped (I02 on the chain, R01 in the model) fails acceptance as a disagreement that is not
-a named exception, and a named exception whose verdict is flipped (I20) fails it as stale. A second difference under a named ticket (T11 evaluated differently by the model) and another typed
-refusal for I20 fail acceptance as well. A case whose predecessor receipt is absent fails both the model reader and the
+a named exception, and a named exception whose row now agrees (an exception for the unreduced weights of T11, which the codec now admits as keripy does) fails it as stale. A difference that no exception names (T11 evaluated differently by the model) fails acceptance as well. A case whose predecessor receipt is absent fails both the model reader and the
 acceptance: the steps each case must have run come from the corpus definitions, not from the receipts. The others are a missing
 or extra row, a missing model output, an unknown verdict, a second verdict, a missing evaluation receipt or completion
 summary, a missing signer subset, and a context readback that contradicts its status. A coverage exclusion is declared by

@@ -38,6 +38,8 @@ module CheckpointTxBuilder (
     attestedDeployJourney,
     FoldKey (..),
     registryBookingJourney,
+    largeDenominatorJourney,
+    spellingExportJourney,
     productionRegisterAdvanceScenario,
     productionRegisterConvictScenario,
     productionRegisterFreezeScenario,
@@ -57,9 +59,11 @@ module CheckpointTxBuilder (
 
 import Cardano.Crypto.DSIGN (
     SignKeyDSIGN,
+    deriveVerKeyDSIGN,
     genKeyDSIGN,
     rawSerialiseSigDSIGN,
     rawSerialiseSignKeyDSIGN,
+    rawSerialiseVerKeyDSIGN,
     signDSIGN,
  )
 import Cardano.Crypto.DSIGN.Ed25519 (Ed25519DSIGN)
@@ -88,7 +92,7 @@ import Cardano.KERI.AID.Application (
  )
 import Cardano.KERI.AID.Application.StateTemplate (stateTemplate)
 import Cardano.KERI.AID.Blake3.Checkpoint (blake3Hash)
-import Cardano.KERI.AID.CESR (Primitive (..), parsePrimitive)
+import Cardano.KERI.AID.CESR (Primitive (..), parsePrimitive, qb64Aid, qb64Verkey)
 import Cardano.KERI.AID.Checkpoint.Advance (
     AdvanceEvidence (..),
     advancePredicate,
@@ -115,6 +119,7 @@ import Cardano.KERI.AID.Checkpoint.Datum (
     KeyStateView (..),
     checkpointDatumToData,
     convictedOf,
+    datumKeyState,
     keyMaterialOf,
     liveOfInception,
     liveOfKeyState,
@@ -154,7 +159,12 @@ import Cardano.KERI.AID.Checkpoint.Message (
     SpentCheckpoint (..),
     deriveAidAssetName,
  )
-import Cardano.KERI.AID.Checkpoint.Threshold (Threshold (..))
+import Cardano.KERI.AID.Checkpoint.Registration (
+    RegistrationEvidence (..),
+    hex6,
+    listJson,
+ )
+import Cardano.KERI.AID.Checkpoint.Threshold (Threshold (..), Weight (..))
 import Cardano.KERI.AID.Checkpoint.TopUp (
     TopUpParams (..),
     TopUpSettlement (..),
@@ -208,8 +218,7 @@ import Cardano.KERI.AID.E2E.Script (
 import Cardano.KERI.AID.Migration.Types (OutputRef (..))
 import Cardano.KERI.AID.Release qualified as Rel
 import Cardano.KERI.Deployment.AdvanceAttestationScripts (AdvanceAttestation (..))
-
-import Cardano.KERI.Deployment.KEL (InceptionExport (..), inceptionFromEvent, parseInceptionExport)
+import Cardano.KERI.Deployment.KEL (InceptionExport (..), RotationExport (..), inceptionFromEvent, parseInceptionExport, parseRotationExport)
 import Cardano.KERI.Deployment.RefusalAt (Verdict (..), evaluationRefusedAt, purposeName, requireRefusedAt, verdictAt)
 import Cardano.KERI.Deployment.Registry (
     AttestedRegistry (..),
@@ -219,6 +228,7 @@ import Cardano.KERI.Deployment.Registry (
     registryInitialFloor,
     registryMinimumDeposit,
  )
+import Cardano.KERI.Deployment.RegistryChain (bookingDenominatorLimit, rotationDenominatorLimit)
 import Cardano.KERI.Deployment.RegistryFiles qualified as Files
 import Cardano.KERI.Deployment.RegistryRequest (registrationOfOutput)
 import Cardano.KERI.Deployment.RegistryTransactions (
@@ -349,8 +359,8 @@ import Codec.Binary.Bech32 qualified as Bech32
 import Control.Applicative ((<|>))
 import Control.Concurrent (threadDelay)
 import Control.Concurrent.Async (async, cancel)
-import Control.Exception (SomeException, finally, throwIO, try)
-import Control.Monad (forM, forM_, unless, when)
+import Control.Exception (IOException, SomeException, finally, throwIO, try)
+import Control.Monad (foldM, foldM_, forM, forM_, unless, when)
 import Data.Aeson (Value (..), eitherDecodeFileStrict, object, (.=))
 import Data.Aeson.Key qualified as Key
 import Data.Aeson.KeyMap qualified as KeyMap
@@ -361,7 +371,7 @@ import Data.ByteString.Char8 qualified as B8
 import Data.ByteString.Lazy qualified as BSL
 import Data.ByteString.Short qualified as SBS
 import Data.Char (isDigit)
-import Data.Either (fromRight)
+import Data.Either (fromRight, rights)
 import Data.Foldable (toList)
 import Data.Functor ((<&>))
 import Data.IORef (IORef, atomicModifyIORef', newIORef, readIORef, writeIORef)
@@ -832,23 +842,11 @@ verifyRegisterScriptSizes env = do
     measure "observer_entitlement reference script" (envEntitlementScript env) (SBS.length (envEntitlementBytes env))
     measure "hash_proof reference script" (envHashProofScript env) (SBS.length (envHashProofBytes env))
     measure "bounty_commitment reference script" (envCommitmentScript env) (SBS.length (envCommitmentBytes env))
-    -- #601: the advance and freeze observer is above the budget and is not published. Its size is pinned exactly, so that
-    -- neither growth nor shrinkage goes unnoticed; when it fits the budget it is measured like every other program.
+    -- the advance and freeze observer of the earlier design is above the budget and is not published (#601): the attested
+    -- generation moves a key state through the fact and change policies. When it fits the budget it is measured like every other program.
     let advanceBytes = SBS.length (envAdvanceBytes env)
-    if advanceBytes <= productionMaxReferenceProgramBytes
-        then measure "observer_advance reference script" (envAdvanceScript env) advanceBytes
-        else
-            unless (advanceBytes == advanceObserverKnownBytes) $
-                fail
-                    ( "observer_advance applied program changed from the "
-                        <> show advanceObserverKnownBytes
-                        <> " bytes #601 tracks: "
-                        <> show advanceBytes
-                    )
-
--- | #601: the applied advance and freeze observer of the attested generation, in bytes, with the reconstruction reader.
-advanceObserverKnownBytes :: Int
-advanceObserverKnownBytes = 19_874
+    when (advanceBytes <= productionMaxReferenceProgramBytes) $
+        measure "observer_advance reference script" (envAdvanceScript env) advanceBytes
 
 -- | The published references of the fact policy and the change policy, which every key-state move reads.
 data MoveReferences = MoveReferences
@@ -2707,6 +2705,10 @@ submitTwoPassConvictOnce env label checkpointRef enforcementRef input convictor 
             ( label
                 <> ": aggregate declared exunits exceed ppMaxTxExUnits: "
                 <> show aggregate
+                <> "; observed by purpose "
+                <> show (Map.toList finalUnits)
+                <> ", in total "
+                <> show (foldr addExUnits (ExUnits 0 0) (Map.elems finalUnits))
             )
     dbg
         ( label
@@ -2897,6 +2899,10 @@ submitTwoPassReported party env label build = do
             ( label
                 <> ": aggregate declared exunits exceed ppMaxTxExUnits: "
                 <> show aggregate
+                <> "; observed by purpose "
+                <> show (Map.toList finalUnits)
+                <> ", in total "
+                <> show (foldr addExUnits (ExUnits 0 0) (Map.elems finalUnits))
             )
     dbg
         ( label
@@ -7631,3 +7637,395 @@ under, in the order of their identifiers.
 -}
 bookingMintIndex :: CheckpointEnv -> PolicyID -> Word32
 bookingMintIndex env policy = fromIntegral (length (filter (< policy) (bookingPolicies env)))
+
+{- | The signed exports of the spellings keripy admits, through the entry points a controller uses on the devnet: the installed
+@ckeri registry register@ books each inception from its export file, the installed @ckeri registry fold@ folds it, the node
+holds the checkpoint the fold delivers with the datum the export signs, and the rotation of an export (numeric @kt@, a group)
+is submitted with the controller signatures of the export attached, and its successor read back from the node. The exports
+were not changed for the journey (@spelling-exports.sha256@).
+-}
+spellingExportJourney :: Integer -> FilePath -> LSQChannel -> LTxSChannel -> IO ()
+spellingExportJourney startMs socket lsq ltxs = do
+    blueprintPath <- resolveAttestedBlueprintPath
+    let provider = mkN2CProvider lsq
+        terms = bookingJourneyTerms
+        params' = registryParameters terms
+        timeoutSeconds = 300 :: Int
+    scratch <- freshScratch "spelling-exports"
+    let workDir = scratch </> "work"
+        payerKeyFile = scratch </> "payer.skey"
+        folderKeyFile = scratch </> "folder.skey"
+        identityFile = workDir </> "release-identity.json"
+        recordFile = workDir </> "reference-outputs.json"
+        emptySnapshot = scratch </> "empty-snapshot.json"
+        snapshotAfter n = scratch </> ("snapshot-" <> show (n :: Int) <> ".json")
+    Dir.createDirectory workDir
+    writeFile payerKeyFile (signingKeyEnvelope genesisSignKey)
+    writeFile folderKeyFile (signingKeyEnvelope folderKey)
+    BS.writeFile emptySnapshot "{\"schema_version\":1,\"supplied_by\":\"the deployer\",\"active\":[],\"terminal\":[]}\n"
+    timeDirectory <- journeyTimeSource scratch provider startMs
+    inherited <- getEnvironment
+    payerText <- either fail pure (testAddressText genesisAddr)
+    folderText <- either fail pure (testAddressText folderAddress)
+    let magic = fromIntegral (unNetworkMagic devnetMagic) :: Integer
+        node = ["--network-magic", show magic, "--blueprint", blueprintPath, "--node-socket", socket, "--timeout-seconds", show timeoutSeconds]
+        term name value = [name, show (value :: Integer)]
+        deployArgs =
+            ["registry", "deploy"]
+                <> node
+                <> ["--funding-address", payerText, "--signing-key-file", payerKeyFile]
+                <> term "--registration-cost" (registrationCost params')
+                <> term "--minimum-tip" (minimumTip params')
+                <> term "--process-time" (processTime params')
+                <> term "--booking-width" (bookingWidth params')
+                <> term "--deposit" (termsDeposit (registryCheckpointTerms terms))
+                <> term "--freeze-bond" (termsFreezeBond (registryCheckpointTerms terms))
+                <> term "--premium" (termsPremium (registryCheckpointTerms terms))
+                <> term "--minimum-ada" (registryMinimumAda terms)
+                <> term "--termination-carrier" (registryTerminationCarrier terms)
+        files = ["--release-identity", identityFile, "--reference-record", recordFile]
+        registerArgsFor export_ = ["registry", "register"] <> node <> ["--funding-address", payerText, "--signing-key-file", payerKeyFile] <> files <> ["--kli-export", export_]
+        foldArgs snapshot request out =
+            ["registry", "fold"]
+                <> node
+                <> ["--funding-address", folderText, "--signing-key-file", folderKeyFile]
+                <> files
+                <> ["--request", request, "--snapshot", snapshot, "--snapshot-out", out]
+        attempt label args = do
+            (code, out, err) <-
+                withinSecs (timeoutSeconds * 10) label $
+                    Proc.readCreateProcessWithExitCode
+                        (Proc.proc "ckeri" args){Proc.cwd = Just workDir, Proc.env = Just (("SINGULAR_NETWORK_TIME", timeDirectory) : inherited)}
+                        ""
+            dbg (label <> " exit " <> show code <> "\nstdout:\n" <> out <> "\nstderr:\n" <> err)
+            pure (code, out, err)
+        succeeds label args = do
+            (code, out, err) <- attempt label args
+            unless (code == ExitSuccess) $ fail (label <> " failed: " <> show code <> ": " <> err)
+            pure out
+        read' ref = do
+            found <- withinSecs 30 "query output" (queryUTxOByTxIn provider (Set.singleton ref))
+            requireJust "the node holds no such output" (Map.lookup ref found)
+    _ <- succeeds "ckeri registry deploy" deployArgs
+    (identity, record) <-
+        Files.readDeploymentFiles identityFile recordFile >>= either (fail . show) pure
+    env0 <- mkCheckpointEnvAttested terms blueprintPath lsq ltxs (txInOfReference (Rel.riSeed identity))
+    let resolveRef label reference = do
+            let ix = txInOfReference (Files.scriptOutput reference)
+            found <- withinSecs 30 (label <> ": query") (queryUTxOByTxIn provider (Set.singleton ix))
+            out' <- requireJust (label <> ": the output the record names is not on the node") (Map.lookup ix found)
+            pure (ix, out')
+    factOut <- requireJust "the record names no fact policy" (Files.recordFactPolicy record) >>= resolveRef "fact policy"
+    changeOut <- requireJust "the record names no change policy" (Files.recordChangePolicy record) >>= resolveRef "change policy"
+    checkpointRefOut <- resolveRef "checkpoint validator" (Files.recordCheckpoint record)
+    let book (index, snapshotIn) name = do
+            exportPath <- getDataFileName ("deployment-test/fixtures/spelling-export-" <> name <> ".cesr")
+            exportBytes <- BS.readFile exportPath
+            export <- either fail pure (parseInceptionExport exportBytes)
+            out <- succeeds ("booking of " <> name) (registerArgsFor exportPath)
+            ref <- lineValue "booking-output" out & requireJust (name <> ": no booking output printed") >>= outputReferenceText
+            booking <- read' ref >>= \output -> requireJust (name <> ": the output is not a booked request") (registrationOfOutput output)
+            unless (requestKey booking == checkpointKey env0 export) $ fail (name <> ": the booked request is not the export's identity")
+            foldOut <- succeeds ("fold of " <> name) (foldArgs snapshotIn (requestText ref) (snapshotAfter index))
+            holding <- requireJust (name <> ": no checkpoint output printed") (lineValue "checkpoint-output" foldOut) >>= outputReferenceText
+            delivered <- read' holding
+            unless (rawInlineData delivered == Just (requestInitialDatum booking)) $ fail (name <> ": the delivered checkpoint does not carry the committed datum")
+            unless (holdsCheckpointToken env0 (inceptionDatum export) delivered) $ fail (name <> ": the delivered checkpoint does not hold the active token")
+            -- the datum the node holds names the thresholds the export signs
+            case extractDatum delivered of
+                Just (V2 facts) ->
+                    unless (datumKeyState (V2 facts) == Just (inceptionDatum export)) $
+                        fail (name <> ": the checkpoint the node holds is not the key state the export signs")
+                _ -> fail (name <> ": the delivered checkpoint carries no version 2 datum")
+            dbg (name <> ": booked and folded; thresholds " <> show (cdCurThreshold (inceptionDatum export), cdNextThreshold (inceptionDatum export)))
+            pure (holding, delivered, export, exportBytes, snapshotAfter index)
+        bookings = ["i20", "i21", "i23", "i30", "i38", "i39"]
+    -- six inceptions: numeric kt, numeric nt, a hexadecimal prefix and a plus sign, an escaped tab, a group, a group in a clause
+    foldM_
+        ( \(snapshotIn, index) name -> do
+            (_, _, _, _, snapshotOut) <- book (index, snapshotIn) name
+            pure (snapshotOut, index + 1)
+        )
+        (emptySnapshot, 1)
+        bookings
+    -- two rotations: numeric kt, a group of both keys; each export holds its inception, booked and folded, then the rotation
+    let rotated (index, snapshotIn) name = do
+            (holding, delivered, inception, exportBytes, snapshotOut) <- book (index, snapshotIn) name
+            rotation <- either fail pure (parseRotationExport exportBytes)
+            let evidence = (rotationEvidence rotation){aeCtrlSigs = rotationEventSignatures rotation}
+                before = inceptionDatum inception
+                facts = case extractDatum delivered of
+                    Just (V2 f) -> f
+                    _ -> error "the delivered checkpoint carries no version 2 datum"
+                input = CheckpointInput{checkpointUtxo = (holding, delivered), checkpointDatum = before, checkpointFacts = facts}
+            successorFacts <- requireJust (name <> ": the checkpoint cannot be advanced") (rotatedLive facts (rotationDatum rotation))
+            params <- withinSecs 30 "query the advance's protocol parameters" (queryProtocolParams provider)
+            payer <- payerOf env0 (ownerParty env0)
+            let references =
+                    Tx.AttestedReferences
+                        { Tx.attestedCheckpointScript = checkpointRefOut
+                        , Tx.attestedFactScript = factOut
+                        , Tx.attestedChangeScript = changeOut
+                        }
+                move =
+                    Tx.CheckpointMove
+                        { Tx.moveSpent = checkpointUtxo input
+                        , Tx.moveSuccessor = asPlcData (V2 successorFacts)
+                        , Tx.movePayload = advanceEvidenceData evidence
+                        , Tx.movePayee = envOwner env0
+                        }
+            submission <-
+                submitTwoPassReported (ownerParty env0) env0 ("attested advance of " <> name) $ \budgets ->
+                    either (fail . show) pure (Tx.advanceAttested params (deploymentOf env0) references payer move Keep budgets)
+            successor <-
+                pollOutput provider (submissionId submission) [0] (holdsCheckpointToken env0 (rotationDatum rotation))
+                    >>= requireJust (name <> ": the attested advance did not settle")
+            unless (extractDatum (snd successor) == Just (V2 successorFacts)) $
+                fail (name <> ": the successor the node holds is not the datum the rotation writes")
+            unless (datumKeyState (V2 successorFacts) == Just (rotationDatum rotation)) $
+                fail (name <> ": the successor is not the key state the rotation signs")
+            dbg (name <> ": rotated; signed bytes " <> show (submissionBytes submission) <> " units " <> show (Map.toList (submissionUnits submission)))
+            pure snapshotOut
+    afterRotations <- foldM (\snapshotIn (index, name) -> rotated (index, snapshotIn) name) (snapshotAfter (length bookings)) (zip [length bookings + 1 ..] ["r19", "r30", "r33", "r34"])
+    _ <- pure afterRotations
+    -- a refusal before the premint: the identity of i20 is registered and folded, a second booking of it is refused by the command
+    -- with nothing submitted and nothing spent, and no premint is made
+    funds <- fmap (Set.fromList . map fst) (withinSecs 30 "payer funds" (queryUTxOs provider genesisAddr))
+    i20Path <- getDataFileName "deployment-test/fixtures/spelling-export-i20.cesr"
+    (againCode, againOut, againErr) <- attempt "ckeri registry register of i20 again" (registerArgsFor i20Path)
+    unless (againCode /= ExitSuccess) $ fail "the second booking of a registered identity was not refused"
+    unless (null (lineValue "premint-transaction" againOut)) $ fail ("a premint was made for a refused booking: " <> againOut)
+    unless ("already registered in this registry" `isInfixOf` againErr && "nothing was submitted; nothing was spent" `isInfixOf` againErr) $
+        fail ("the refusal before the premint does not say what it is: " <> againErr)
+    fundsAfterRefusal <- fmap (Set.fromList . map fst) (withinSecs 30 "payer funds" (queryUTxOs provider genesisAddr))
+    unless (fundsAfterRefusal == funds) $ fail "the payer's outputs changed on a refusal before the premint"
+    -- the booking refused after the premint: the threshold spells a denominator of 700 digits, the booking declares more memory than a
+    -- transaction may hold, the premint has settled and its fee is spent, the proof output is retained, the booking was not submitted
+    longPath <- getDataFileName "deployment-test/fixtures/long-denominator-inception.cesr"
+    (longCode, longOut, longErr) <- attempt "ckeri registry register of the long denominator" (registerArgsFor longPath)
+    unless (longCode /= ExitSuccess) $ fail "the booking of a denominator of 700 digits was not refused"
+    premintText <- requireJust "no premint transaction printed" (lineValue "premint-transaction" longOut)
+    proofText <- requireJust "no proof output printed" (lineValue "proof-output" longOut)
+    _ <- requireJust "no premint fee printed" (lineValue "premint-fee" longOut)
+    unless (null (lineValue "booking-output" longOut)) $ fail "a booking output was printed for a refused booking"
+    let said needle = unless (needle `isInfixOf` longErr) $ fail ("the refusal does not say " <> show needle <> ": " <> longErr)
+    said "budget-exceeded: the declared units are"
+    said "over in memory"
+    when ("over in memory and steps" `isInfixOf` longErr) $ fail "the refusal names steps, which are within the limit"
+    said "700 decimal digits as an integer"
+    said "702 bytes"
+    said "above 673 denominator digits is stated as not fitting"
+    said "the booking was not submitted"
+    said ("the premint of the hash proof settled: " <> premintText)
+    said "its fee is spent"
+    said ("the proof output " <> proofText <> " stays with the controller")
+    when ("nothing was spent" `isInfixOf` longErr) $ fail "the refusal after the premint says nothing was spent"
+    proofRef <- outputReferenceText proofText
+    _ <- read' proofRef
+    Dir.removeDirectoryRecursive scratch
+
+-- ---------------------------------------------------------------------
+-- The largest denominators the 1,024-byte event cap admits, in whole transactions
+-- ---------------------------------------------------------------------
+
+-- | The two current signers and the two next signers of the synthetic identity.
+syntheticSigners :: Word8 -> ([SignKeyDSIGN Ed25519DSIGN], [SignKeyDSIGN Ed25519DSIGN])
+syntheticSigners identity =
+    ( [mkSignKey (BS.replicate 32 (0x71 + 4 * identity)), mkSignKey (BS.replicate 32 (0x72 + 4 * identity))]
+    , [mkSignKey (BS.replicate 32 (0x73 + 4 * identity)), mkSignKey (BS.replicate 32 (0x74 + 4 * identity))]
+    )
+
+publicKeyOf :: SignKeyDSIGN Ed25519DSIGN -> ByteString
+publicKeyOf = rawSerialiseVerKeyDSIGN . deriveVerKeyDSIGN
+
+-- | The threshold text of the shape the bound is argued for: the weight 1 and the zero weight over a denominator of this many nines.
+syntheticThresholdText :: Int -> ByteString
+syntheticThresholdText digits = "[\"1\",\"0/" <> B8.replicate digits '9' <> "\"]"
+
+syntheticThreshold :: Int -> Threshold
+syntheticThreshold digits = Weighted [[Weight 1 1, Weight 0 (10 ^ digits - 1)]]
+
+{- | A signed inception of the synthetic identity: two current keys under the threshold of this many digits, and either
+two next keys under a count of two or none (the shape of the largest event). The said is the digest of the event with its
+two digests blank, as a controller's software computes it.
+-}
+syntheticInception :: Word8 -> Int -> Bool -> InceptionExport
+syntheticInception identity digits withNext =
+    either (error . ("the synthetic inception is refused by the importer: " <>)) id (inceptionFromEvent raw (indexedSignaturesOver raw current) [])
+  where
+    (current, next) = syntheticSigners identity
+    nextDigests = [blake3Hash (qb64Verkey (publicKeyOf signer)) | withNext, signer <- next]
+    body said eventSize =
+        BS.concat
+            [ "{\"v\":\"KERI10JSON"
+            , hex6 eventSize
+            , "_\",\"t\":\"icp\",\"d\":\""
+            , said
+            , "\",\"i\":\""
+            , said
+            , "\",\"s\":\"0\",\"kt\":"
+            , syntheticThresholdText digits
+            , ",\"k\":"
+            , listJson (map (qb64Verkey . publicKeyOf) current)
+            , ",\"nt\":\""
+            , if withNext then "2" else "0"
+            , "\",\"n\":"
+            , listJson (map qb64Aid nextDigests)
+            , ",\"bt\":\"0\",\"b\":[],\"c\":[],\"a\":[]}"
+            ]
+    blankSaid = B8.replicate 44 '#'
+    size = BS.length (body blankSaid 0)
+    aidRaw = blake3Hash (body blankSaid size)
+    aidText = qb64Aid aidRaw
+    raw = body aidText size
+
+{- | The signed rotation of the synthetic identity: it reveals the two next keys under a threshold of this many digits, declares
+no next keys, signed by both (the count of two the inception declared). Its successor key state, and the signatures.
+-}
+syntheticRotation :: Word8 -> Int -> InceptionExport -> (AdvanceEvidence, KeyStateView)
+syntheticRotation identity digits inception =
+    ( AdvanceEvidence raw [] [] (indexedSignaturesOver raw next) []
+    , (inceptionDatum inception)
+        { cdCurKeys = map publicKeyOf next
+        , cdCurThreshold = syntheticThreshold digits
+        , cdNextKeys = []
+        , cdNextThreshold = Unweighted 0
+        , cdSeq = 1
+        , cdNativeSn = 1
+        }
+    )
+  where
+    (_, next) = syntheticSigners identity
+    aidText = Text.encodeUtf8 (inceptionAid inception)
+    body said eventSize =
+        BS.concat
+            [ "{\"v\":\"KERI10JSON"
+            , hex6 eventSize
+            , "_\",\"t\":\"rot\",\"d\":\""
+            , said
+            , "\",\"i\":\""
+            , aidText
+            , "\",\"s\":\"1\",\"p\":\""
+            , aidText
+            , "\",\"kt\":"
+            , syntheticThresholdText digits
+            , ",\"k\":"
+            , listJson (map (qb64Verkey . publicKeyOf) next)
+            , ",\"nt\":\"0\",\"n\":[],\"bt\":\"0\",\"br\":[],\"ba\":[],\"a\":[]}"
+            ]
+    blankSaid = B8.replicate 44 '#'
+    size = BS.length (body blankSaid 0)
+    raw = body (qb64Aid (blake3Hash (body blankSaid size))) size
+
+-- | The most digits a synthetic event of this shape holds at the 1,024-byte event cap, from the event with one digit (each digit is a byte).
+largestSyntheticDigits :: ByteString -> Int
+largestSyntheticDigits eventOfOneDigit = 1_024 - BS.length eventOfOneDigit + 1
+
+{- | The largest denominators in whole transactions on the local chain (A-013, A-015): the booking and the fold of the largest
+inception, and the attested advance of rotations of growing denominators, each evaluated as a whole transaction against the
+transaction limits, the largest one that fits submitted and its successor read back. Every line is a measurement of a whole
+transaction (its units by script, the sum of them with the margin the submission declares, the limits); none is an estimate.
+-}
+largeDenominatorJourney :: CheckpointEnv -> IO ()
+largeDenominatorJourney env = do
+    params <- withinSecs 30 "query the transaction limits" (queryProtocolParams (envProvider env))
+    rotationIdentity <- maybe 0 read <$> lookupEnv "KERI_SYNTH_IDENTITY"
+    let ExUnits limitMemory limitSteps = params ^. ppMaxTxExUnitsL
+        provider = envProvider env
+        bookingDigits = largestSyntheticDigits (reEventBytes (inceptionEvidence (syntheticInception 1 1 False)))
+        rotationBase = syntheticInception rotationIdentity 1 True
+        rotationDigits = largestSyntheticDigits (aeEventBytes (fst (syntheticRotation rotationIdentity 1 rotationBase)))
+    dbg ("large denominators: limits " <> show (limitMemory, limitSteps) <> "; largest inception " <> show bookingDigits <> " digits, largest rotation " <> show rotationDigits <> " digits")
+    (registered, checkpointRef) <- productionRegisterScenarioWithReference env rotationBase
+    references <- requireMoveReferences env
+    let evaluateAt = evaluateOn rotationIdentity rotationBase checkpointRef registered
+        evaluateOn identity base ref booked digits = do
+            let (evidence, successor) = syntheticRotation identity digits base
+            (tx, expected) <- buildRotationTxWith (advanceOp evidence) Map.empty env ref references booked successor
+            let txBytes = BSL.length (serialize (eraProtVerLow @ConwayEra) (addKeyWitness genesisSignKey tx))
+            observed <- withinSecs 120 ("evaluate the rotation of " <> show digits <> " digits") (evaluateTx provider (addKeyWitness genesisSignKey tx))
+            let units = rights (Map.elems observed)
+                failures = [purposeName p | (p, Left _) <- Map.toList observed]
+                total@(ExUnits totalMemory totalSteps) = foldr addExUnits (ExUnits 0 0) units
+                ExUnits marginMemory marginSteps = foldr (addExUnits . deterministicMargin) (ExUnits 0 0) units
+                complete = null failures && Map.keysSet observed == expected
+                fitsObserved = complete && totalMemory <= limitMemory && totalSteps <= limitSteps
+                fitsMargin = complete && marginMemory <= limitMemory && marginSteps <= limitSteps
+            dbg
+                ( "large denominators: rotation of "
+                    <> show digits
+                    <> " digits (identity "
+                    <> show identity
+                    <> ", unsigned-evaluated transaction "
+                    <> show txBytes
+                    <> " bytes, fee "
+                    <> show (tx ^. bodyTxL . feeTxBodyL)
+                    <> "): units "
+                    <> show [(purposeName p, u) | (p, Right u) <- Map.toList observed]
+                    <> "; total "
+                    <> show total
+                    <> "; with the submission's margin "
+                    <> show (marginMemory, marginSteps)
+                    <> "; limits "
+                    <> show (limitMemory, limitSteps)
+                    <> (if null failures then "" else "; failed " <> show failures)
+                    <> "; at the observed units: "
+                    <> (if fitsObserved then "fits" else "does not fit")
+                    <> "; at the submission's margin: "
+                    <> (if fitsMargin then "fits" else "does not fit")
+                )
+            pure (fitsObserved, fitsMargin)
+        -- the largest digit count of a monotone predicate, between one that holds and one that does not
+        largestWhere holds low high
+            | high - low <= 1 = pure low
+            | otherwise = do
+                let middle = (low + high) `div` 2
+                ok <- holds middle
+                if ok then largestWhere holds middle high else largestWhere holds low middle
+        scan = filter (<= rotationDigits) [100, 300, 500, 550, 600, 650, rotationDigits]
+    scanned <- traverse (\d -> (,) d <$> evaluateAt d) scan
+    unless (all (fst . snd) (take 1 scanned)) $ fail "the smallest rotation of the scan does not fit a transaction"
+    let lastWith pick = maximum [d | (d, r) <- scanned, pick r]
+        firstWithout pick = minimum ([d | (d, r) <- scanned, not (pick r)] <> [rotationDigits + 1])
+        cutoffOf pick = if firstWithout pick > rotationDigits then pure rotationDigits else largestWhere (fmap pick . evaluateAt) (lastWith pick) (firstWithout pick)
+    cutoffObserved <- cutoffOf fst
+    cutoffMargin <- cutoffOf snd
+    dbg ("large denominators: the largest rotation that fits at its observed units has " <> show cutoffObserved <> " digits; at the submission's margin, " <> show cutoffMargin <> " digits; the largest admitted rotation has " <> show rotationDigits)
+    -- every digit count from 540 up, evaluated one by one: the cost depends on the digits of the event as well as on their count,
+    -- so no monotonicity is assumed; the verdicts at the observed units and at the margin are all reported
+    let exhaustive = filter (<= rotationDigits) [540 .. 664]
+    swept <- traverse (\d -> (,) d <$> evaluateAt d) exhaustive
+    dbg ("large denominators: at the observed units, fits " <> show [d | (d, (True, _)) <- swept] <> "; does not fit " <> show [d | (d, (False, _)) <- swept])
+    dbg ("large denominators: at the submission's margin, fits " <> show [d | (d, (_, True)) <- swept] <> "; does not fit " <> show [d | (d, (_, False)) <- swept])
+    -- the largest that fits with the margin the submission declares, submitted
+    let (evidence, successor) = syntheticRotation rotationIdentity cutoffMargin rotationBase
+    txId <- submitTwoPassRotation (advanceOp evidence) env ("attested advance of " <> show cutoffMargin <> " digits") checkpointRef references registered successor
+    settled <-
+        pollOutput provider txId [0, 1] (holdsCheckpointToken env successor)
+            >>= requireJust "the largest rotation that fits did not settle"
+    successorFacts <- requireJust "the rotation is not an advance of the live checkpoint" (rotatedLive (checkpointFacts registered) successor)
+    unless (extractDatum (snd settled) == Just (V2 successorFacts)) $ fail "the successor the node holds is not the datum the largest rotation writes"
+    dbg ("large denominators: the rotation of " <> show cutoffMargin <> " digits settled, tx " <> show txId)
+    -- the bookings: each of a growing denominator is a whole transaction (the library's booking, two-pass, submitted, with the margin);
+    -- the first that does not fit is the whole transaction over the limit
+    let bookAt digits = do
+            let inception = syntheticInception (fromIntegral (digits `mod` 40) + 2) digits False
+            outcome <- try @IOException (bookRegistration env inception)
+            case outcome of
+                Right _ -> dbg ("large denominators: booking of " <> show digits <> " digits: submitted and settled") >> pure True
+                Left failure -> dbg ("large denominators: booking of " <> show digits <> " digits: " <> show failure) >> pure False
+    bookingFits <- traverse (\d -> (,) d <$> bookAt d) (filter (<= bookingDigits) [500, 600, 650, 680, 700, bookingDigits])
+    let bookedOk = [d | (d, True) <- bookingFits]
+        bookedOver = [d | (d, False) <- bookingFits]
+    cutoffBooking <-
+        if null bookedOver
+            then pure bookingDigits
+            else largestWhere bookAt (if null bookedOk then 1 else maximum bookedOk) (minimum bookedOver)
+    dbg ("large denominators: the largest booking that fits at the submission's margin has " <> show cutoffBooking <> " digits; the largest admitted inception has " <> show bookingDigits)
+    -- the limits the builder states (A-016) are measurements: the journey holds the measurement to them
+    when (cutoffBooking < bookingDigits) $
+        dbg ("large denominators: BLOCKED (reported, not a failure of the journey): the booking of the largest admitted inception (" <> show bookingDigits <> " digits) does not fit a transaction at the submission's margin; the largest that fits has " <> show cutoffBooking <> " digits")
+    unless (cutoffBooking >= bookingDenominatorLimit) $
+        fail ("the largest booking that fits (" <> show cutoffBooking <> " digits) is below the limit the builder states (" <> show bookingDenominatorLimit <> ")")
+    unless (cutoffMargin >= rotationDenominatorLimit) $
+        fail ("the largest rotation that fits (" <> show cutoffMargin <> " digits) is below the limit the builder states (" <> show rotationDenominatorLimit <> ")")

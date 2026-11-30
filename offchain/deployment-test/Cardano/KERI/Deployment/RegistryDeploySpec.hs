@@ -900,7 +900,7 @@ spec = describe "#351 deploying a registry" $ do
             deployedSizes <- sizesOn deployedBlueprint
             -- one size per step, in order: the template, the booking attestation, the application, the state script, the
             -- hash proof, the fact policy, the change policy, the checkpoint validator, the genesis
-            attestedSizes `shouldBe` [8_245, 14_298, 11_349, 8_036, 9_330, 11_711, 11_980, 10_703, 1_123]
+            attestedSizes `shouldBe` [8_245, 16_360, 11_349, 8_036, 9_329, 11_711, 14_119, 10_703, 1_123]
             deployedSizes `shouldBe` [8_245, 9_511, 11_106, 8_036, 8_982, 9_207, 1_123]
             -- the transaction size limit of the networks (16,384 bytes), which the in-memory chain does not enforce
             all (<= 16_384) (attestedSizes <> deployedSizes) `shouldBe` True
@@ -975,16 +975,16 @@ spec = describe "#351 deploying a registry" $ do
                            , ("entitlement observer", 4_651)
                            ]
             attestedSizes
-                `shouldBe` [ ("booking attestation", 14_298)
+                `shouldBe` [ ("booking attestation", 16_360)
                            , ("application", 11_349)
                            , ("state", 8_036)
                            , ("checkpoint", 10_703)
-                           , ("hash proof", 9_330)
-                           , ("lifecycle observer", 12_380)
-                           , ("enforcement observer", 8_086)
+                           , ("hash proof", 9_329)
+                           , ("lifecycle observer", 14_299)
+                           , ("enforcement observer", 13_092)
                            , ("entitlement observer", 4_777)
                            , ("fact policy", 11_711)
-                           , ("change policy", 11_980)
+                           , ("change policy", 14_119)
                            ]
             -- the advance observer of the attested derivation is unreachable: no script of the generation carries its hash, as
             -- the deployed checkpoint carries the one of its own (the control that the search can find a hash)

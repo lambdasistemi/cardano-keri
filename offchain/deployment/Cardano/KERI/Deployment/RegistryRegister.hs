@@ -17,8 +17,12 @@ module Cardano.KERI.Deployment.RegistryRegister (
 ) where
 
 import Cardano.KERI.AID.Application (ApplicationParameters (..), RegistrationData (..), activeTokenName)
+import Cardano.KERI.AID.Checkpoint.Datum (KeyStateView (..))
+import Cardano.KERI.AID.Checkpoint.Registration (RegistrationEvidence (..))
+import Cardano.KERI.AID.Checkpoint.Threshold (largestDenominatorDigits)
+import Cardano.KERI.AID.Checkpoint.ThresholdSpelling (longestThresholdText)
 import Cardano.KERI.AID.Release (ReleaseIdentity)
-import Cardano.KERI.Deployment.KEL (InceptionExport)
+import Cardano.KERI.Deployment.KEL (InceptionExport (..))
 import Cardano.KERI.Deployment.Registry (RegistryScripts (..), RegistryTerms (..), registryInitialFloor)
 import Cardano.KERI.Deployment.RegistryChain (
     Attempt (..),
@@ -28,7 +32,9 @@ import Cardano.KERI.Deployment.RegistryChain (
     Refusal (..),
     RegistryRuntime (..),
     SubmitError (..),
+    bookingDenominatorLimit,
     bookingWindow,
+    explainBudget,
     exportKey,
     failureOfAttempt,
     feeOf,
@@ -223,7 +229,7 @@ booking attemptRef premintRef rt report request = runExceptT $ do
     let deadline = requestProcessDeadline record
     liftIO . report $ BookingWindow{eventPlan = plan, eventDeadline = deadline}
     booked <-
-        withExceptT RegisterTransaction . ExceptT $
+        withExceptT (RegisterTransaction . explainBudget bookingDenominatorLimit (denominatorDigitsOf export) (signedThresholdBytes export)) . ExceptT $
             transactBudgeted rt refund (recordAttempt (followed deadline)) $ \params payer budgets ->
                 bookRegistrations params deployment (loadedReferences loaded) payer [BookedRequest record export proofIn] plan 0 budgets
     let txId = transactionId booked
@@ -243,6 +249,11 @@ booking attemptRef premintRef rt report request = runExceptT $ do
             , registeredPlan = plan
             }
   where
+    -- the digits of the longest denominator the export's thresholds spell
+    denominatorDigitsOf exported =
+        max (largestDenominatorDigits (cdCurThreshold (inceptionDatum exported))) (largestDenominatorDigits (cdNextThreshold (inceptionDatum exported)))
+    -- the bytes of the longest threshold text of the signed event
+    signedThresholdBytes exported = longestThresholdText (reEventBytes (inceptionEvidence exported))
     -- a read of the node that fails is a failure of the run, not an escape; a cancellation passes
     reading action = withExceptT (RegisterTransaction . NodeFailed . show) (ExceptT (tryNode action))
     -- an interval from the tip, no wider than the booking width: the refusals are the command's

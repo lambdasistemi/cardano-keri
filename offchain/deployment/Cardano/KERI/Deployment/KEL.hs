@@ -54,6 +54,7 @@ import Cardano.KERI.AID.Checkpoint.Threshold (
     evaluate,
     satisfied,
  )
+import Cardano.KERI.AID.Checkpoint.ThresholdSpelling (countOfSpelling, countOfText, fractionOfText)
 import Cardano.KERI.AID.Ed25519 (verifyEd25519)
 import Control.Monad (foldM, forM, forM_, unless, when)
 import Data.Aeson (
@@ -75,16 +76,16 @@ import Data.ByteArray.Encoding (
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
 import Data.ByteString.Char8 qualified as B8
-import Data.Char (digitToInt, isHexDigit)
+import Data.Char (digitToInt, isAscii, isHexDigit)
 import Data.Foldable (toList)
 import Data.IntSet qualified as IntSet
 import Data.List (find, nub)
 import Data.Maybe (fromMaybe, isJust)
+import Data.Scientific (floatingOrInteger)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Data.Word (Word8)
-import Text.Read (readMaybe)
 
 {- | Registration material derived from one inception message.
 
@@ -123,13 +124,13 @@ data RotationEvent = RotationEvent
     { rotationType :: !Text
     , rotationDigest :: !Text
     , rotationEventAid :: !Text
-    , rotationSequence :: !Text
+    , rotationSequence :: !Integer
     , rotationPrior :: !Text
     , rotationCurrentThreshold :: !Threshold
     , rotationCurrentKeys :: ![Text]
     , rotationNextThreshold :: !Threshold
     , rotationNextKeys :: ![Text]
-    , rotationToad :: !Text
+    , rotationToad :: !Integer
     , rotationWitnessCuts :: ![Text]
     , rotationWitnessAdds :: ![Text]
     }
@@ -139,13 +140,13 @@ instance FromJSON RotationEvent where
         rotationType <- o .: "t"
         rotationDigest <- o .: "d"
         rotationEventAid <- o .: "i"
-        rotationSequence <- o .: "s"
+        rotationSequence <- o .: "s" >>= parseCount
         rotationPrior <- o .: "p"
         rotationCurrentThreshold <- o .: "kt" >>= parseThreshold
         rotationCurrentKeys <- o .: "k"
         rotationNextThreshold <- o .: "nt" >>= parseThreshold
         rotationNextKeys <- o .: "n"
-        rotationToad <- o .: "bt"
+        rotationToad <- o .: "bt" >>= parseCount
         rotationWitnessCuts <- o .: "br"
         rotationWitnessAdds <- o .: "ba"
         pure RotationEvent{..}
@@ -191,15 +192,15 @@ inceptionFromEvent raw controllerSignatures witnessReceipts = do
         first (("KEL inception prefix binding refused: " <>) . show) $
             verifyPrefixBinding event
     let text = TE.decodeUtf8
-    sequenceNumber <- parseHexText "s" (text (deeSeq event))
-    toad <- parseHexText "bt" (text (deeBt event))
+    sequenceNumber <- countOfEventField event "s" (deeSeq event)
+    toad <- countOfEventField event "bt" (deeBt event)
     aid <- decodeIdentifier "i" (text (deeAid event))
     digest <- decodeSelfAddressing "d" (text (deeSaid event))
     unless (blake3Hash (deeSaidPreimage event) == digest) $
         Left "KEL inception SAID does not bind the exact event bytes"
-    currentThreshold <- thresholdFromSpelling (deeKt event)
+    currentThreshold <- thresholdOfField event "kt" (deeKt event)
     -- the datum carries the weights as signed: a signed 2/4 is the pair (2,4)
-    nextThreshold <- thresholdFromSpelling (deeNt event)
+    nextThreshold <- thresholdOfField event "nt" (deeNt event)
     currentKeys <- traverse (decodePublicKey "k" . text) (deeK event)
     nextKeys <- traverse (decodeSelfAddressing "n" . text) (deeN event)
     witnesses <- traverse (decodePublicKey "b" . text) (deeB event)
@@ -258,10 +259,10 @@ parseRotationExport stream = do
         Left "rotation AID does not match inception"
     unless (rotationPrior event == inceptionAid inception) $
         Left "rotation prior digest does not match inception"
-    sequenceNumber <- parseHexText "s" (rotationSequence event)
+    let sequenceNumber = rotationSequence event
     unless (sequenceNumber == cdNativeSn old + 1) $
         Left "rotation native sequence does not immediately follow inception"
-    toad <- parseHexText "bt" (rotationToad event)
+    let toad = rotationToad event
     aid <- decodeSelfAddressing "i" (rotationEventAid event)
     digest <- decodeSelfAddressing "d" (rotationDigest event)
     currentKeys <-
@@ -544,12 +545,36 @@ decodeIdentifier field text =
         Right (SelfAddressing raw, rest) | BS.null rest -> pure raw
         _ -> Left (field <> " is not one complete B, D or E qb64 identifier")
 
--- | A threshold from its signed spelling: a hexadecimal string or a weighted array.
+{- | A threshold from its signed spelling: a count (a JSON string holding a base 16 integer as Python reads one, or a JSON number)
+or a weighted array. The text of a threshold holds no character outside ASCII (the fourth named refusal, with its own code).
+-}
 thresholdFromSpelling :: ByteString -> Either String Threshold
 thresholdFromSpelling spelling
     | "[" `BS.isPrefixOf` spelling =
         eitherDecodeStrict' spelling >>= parseEither parseThreshold
-    | otherwise = Unweighted <$> parseHexText "threshold" (TE.decodeUtf8 spelling)
+    | otherwise = Unweighted <$> countOfText' False spelling
+
+-- | The threshold an event spells in a field, which it may write as a JSON number.
+thresholdOfField :: DecodedEstablishmentEvent -> ByteString -> ByteString -> Either String Threshold
+thresholdOfField event name spelling
+    | isNumber event name = Unweighted <$> countOfText' True spelling
+    | otherwise = thresholdFromSpelling spelling
+
+-- | The value of a count written as the event writes it (see 'countOfSpelling').
+countOfText' :: Bool -> ByteString -> Either String Integer
+countOfText' = countOfSpelling
+
+asciiRefusal :: String
+asciiRefusal = "numeric-text-not-ascii: the text of a numeric field of the event (a sequence number, a signing or next threshold, a weight, a witness threshold) holds a character outside ASCII, which the chain refuses"
+
+-- | Whether the decoder read a field as a JSON number.
+isNumber :: DecodedEstablishmentEvent -> ByteString -> Bool
+isNumber event name = name `elem` deeNumbers event
+
+-- | A count of the event: its sequence number or witness threshold, as the event spells it.
+countOfEventField :: DecodedEstablishmentEvent -> ByteString -> ByteString -> Either String Integer
+countOfEventField event name spelling =
+    either (Left . ((T.unpack (TE.decodeUtf8 name) <> ": ") <>)) Right (countOfText' (isNumber event name) spelling)
 
 decodeSelfAddressing :: String -> Text -> Either String ByteString
 decodeSelfAddressing field text =
@@ -560,12 +585,14 @@ decodeSelfAddressing field text =
 
 parseThreshold :: Value -> Parser Threshold
 parseThreshold = \case
-    String value ->
+    String value -> do
+        asciiOnly value
         either fail (pure . Unweighted) $
             parseHexText "threshold" value
+    number@(Number _) -> Unweighted <$> parseCount number
     Array values ->
         Weighted <$> parseClauses (toList values)
-    _ -> fail "KERI threshold must be a hex string or weighted array"
+    _ -> fail "KERI threshold must be a hex string, a number or a weighted array"
   where
     parseClauses values =
         case values of
@@ -578,44 +605,57 @@ parseThreshold = \case
         Array weights -> traverse parseWeightValue (toList weights)
         _ -> fail "KERI weighted threshold clause is not an array"
     parseWeightValue = \case
-        String weight ->
+        String weight -> do
+            asciiOnly weight
             either fail pure (parseWeight $ T.unpack weight)
         -- a group of keys (keripy's nested weight): an object naming its outer fraction and holding its members' fractions
         Object group -> case KeyMap.toList group of
             [(outer, Array members)] -> do
-                outerFraction <- either fail fractionOf (parseWeight (T.unpack (Key.toText outer)))
-                memberFractions <- traverse memberValue (toList members)
+                let text = Key.toText outer
+                asciiOnly text
+                outerFraction <- either fail pure (fractionOfTextE text)
+                memberFractions <- traverse member (toList members)
                 pure (GroupWeight outerFraction memberFractions)
             _ -> fail "KERI threshold group is not one outer fraction naming an array of member fractions"
         _ -> fail "KERI threshold weight is not a string or a group"
-    memberValue = \case
-        String weight -> either fail fractionOf (parseWeight (T.unpack weight))
+    member = \case
+        String weight -> do
+            asciiOnly weight
+            either fail pure (fractionOfTextE weight)
         _ -> fail "KERI threshold group member is not a fraction string"
-    fractionOf = \case
-        Weight num den -> pure (num, den)
-        GroupWeight{} -> fail "KERI threshold group fraction is not a fraction"
+    fractionOfTextE text =
+        maybe (Left "weight is not a fraction of decimal integers") Right (fractionOfText (T.unpack text))
+
+{- | The fourth named refusal (operator, 29 November): the text of a threshold, a weight included, holds no character outside
+ASCII. keripy reads such text only because Python's integer and fraction readers skip Unicode spaces and read the digits of any
+script; the KERI specification writes thresholds as hexadecimal and fraction strings.
+-}
+asciiOnly :: Text -> Parser ()
+asciiOnly text = unless (T.all isAscii text) (fail asciiRefusal)
 
 parseWeight :: String -> Either String Weight
 parseWeight spelling =
-    case break (== '/') spelling of
-        (numerator, "") ->
-            Weight
-                <$> parseDecimal "weight numerator" numerator
-                <*> pure 1
-        (numerator, _ : denominator) ->
-            Weight
-                <$> parseDecimal "weight numerator" numerator
-                <*> parseDecimal "weight denominator" denominator
-
-parseDecimal :: String -> String -> Either String Integer
-parseDecimal label spelling =
     maybe
-        (Left $ label <> " is not a decimal integer")
-        pure
-        (readMaybe spelling)
+        (Left "weight is not a fraction of decimal integers")
+        (pure . uncurry Weight)
+        (fractionOfText spelling)
+
+{- | A count as keripy reads it: a JSON string holding a base 16 integer as Python reads one, or a JSON number that is a whole
+number. The spelling is not kept: the signed bytes carry it, and the binders read it there.
+-}
+parseCount :: Value -> Parser Integer
+parseCount = \case
+    String value -> do
+        asciiOnly value
+        either fail pure (parseHexText "count" value)
+    Number number -> case floatingOrInteger number :: Either Double Integer of
+        Right whole | whole >= 0 -> pure whole
+        _ -> fail "KERI count is not a whole number"
+    _ -> fail "KERI count must be a hex string or a number"
 
 parseHexText :: String -> Text -> Either String Integer
-parseHexText label = parseHexInteger label . T.unpack
+parseHexText label text =
+    maybe (Left (label <> " is not hexadecimal")) pure (countOfText (T.unpack text))
 
 parseHexBytes :: String -> ByteString -> Either String Int
 parseHexBytes label bytes = do
@@ -719,12 +759,13 @@ data EventHeader = EventHeader
     { headerType :: !Text
     , headerDigest :: !Text
     , headerAid :: !Text
-    , headerSequence :: !Text
+    , headerSequence :: !Integer
+    -- ^ the native sequence number as the event spells it: a base 16 string as Python reads one, or a JSON number
     }
 
 instance FromJSON EventHeader where
     parseJSON = withObject "KERI event" $ \o ->
-        EventHeader <$> o .: "t" <*> o .: "d" <*> o .: "i" <*> o .: "s"
+        EventHeader <$> o .: "t" <*> o .: "d" <*> o .: "i" <*> (o .: "s" >>= parseCount)
 
 -- | One message of an export: its exact bytes and its attachments.
 data StreamEvent = StreamEvent
@@ -793,7 +834,7 @@ rotationOverWriter live writer stream = do
         unless (aid == cdCesrAid live) $ Left RotationOfAnotherIdentifier
     let later event =
             headerType (streamHeader event) == "rot"
-                && either (const False) (> cdNativeSn live) (parseHexText "s" (headerSequence (streamHeader event)))
+                && headerSequence (streamHeader event) > cdNativeSn live
     event <- maybe (Left (replayed installed events)) Right (find later events)
     -- every event is identified by the digest of its own signed bytes: an offered event that is one installed is refused as such
     offered <- first (RotationMalformed . ("the offered rotation's own digest does not compute: " <>)) (offeredDigestOf event)
@@ -822,9 +863,9 @@ rotationState :: KeyStateView -> ByteString -> Either RotationRefusal (KeyStateV
 rotationState old raw = do
     let malformed = first RotationMalformed
     rotation <- malformed (eitherDecodeStrict' raw)
-    sequenceNumber <- malformed (parseHexText "s" (rotationSequence rotation))
+    let sequenceNumber = rotationSequence rotation
     unless (cdNativeSn old < sequenceNumber) $ Left (RotationNotLater (cdNativeSn old) sequenceNumber)
-    toad <- malformed (parseHexText "bt" (rotationToad rotation))
+    let toad = rotationToad rotation
     currentKeys <- malformed (traverse (decodePublicKey "k") (rotationCurrentKeys rotation))
     nextKeys <- malformed (traverse (decodeSelfAddressing "n") (rotationNextKeys rotation))
     cuts <- malformed (traverse (decodePublicKey "br") (rotationWitnessCuts rotation))
@@ -903,6 +944,6 @@ installedDigests = \case
         later <- forM rotations $ \raw -> do
             header <- first (WriterUnreadable . ("rotation: " <>)) (eitherDecodeStrict' raw)
             digest <- first WriterUnreadable (recomputedDigest raw header)
-            sn <- first WriterUnreadable (parseHexText "s" (headerSequence header))
+            let sn = headerSequence header
             pure (digest, sn)
         pure ((inceptionDigest inception, 0) : later)

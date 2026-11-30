@@ -168,11 +168,11 @@ else echo "FAIL  the changed model threshold admission was not readable"; fail=1
 # the ASCII twin of the same value is admitted by both; each of the three is checked by flipping one receipt
 t="$(flip_chain aiken-registration.txt reg_I31 R6EventNotCanonical Valid)"
 if ADMISSION_OUT="$t" "${REG[@]}" "$t/aiken-registration.txt" >/dev/null 2>&1; then
-  expect_reject "I31 admitted by the chain: the named refusal OP4 is stale (acceptance)" "named refusal OP4 non-ASCII threshold text (A-012) is stale" "$t" -- "${MAT[@]}" "$t" "$t/o"
+  expect_reject "I31 admitted by the chain: the named refusal OP4 is stale (acceptance)" "named refusal OP4 non-ASCII numeric text (A-012, A-014) is stale" "$t" -- "${MAT[@]}" "$t" "$t/o"
 else echo "FAIL  the flipped registration verdict was not readable"; fail=1; fi
 t="$(flip_chain aiken-registration.txt reg_I31 R6EventNotCanonical R6PrefixMismatch)"
 if ADMISSION_OUT="$t" "${REG[@]}" "$t/aiken-registration.txt" >/dev/null 2>&1; then
-  expect_reject "I31 refused for another reason than the named one (acceptance)" "disagreement differs from its named refusal OP4 non-ASCII threshold text (A-012): I31" "$t" -- "${MAT[@]}" "$t" "$t/o"
+  expect_reject "I31 refused for another reason than the named one (acceptance)" "disagreement differs from its named refusal OP4 non-ASCII numeric text (A-012, A-014): I31" "$t" -- "${MAT[@]}" "$t" "$t/o"
 else echo "FAIL  the flipped registration verdict was not readable"; fail=1; fi
 t="$(flip_chain aiken-registration.txt reg_I34 Valid R6EventNotCanonical)"
 if ADMISSION_OUT="$t" "${REG[@]}" "$t/aiken-registration.txt" >/dev/null 2>&1; then

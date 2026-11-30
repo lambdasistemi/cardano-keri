@@ -565,7 +565,7 @@ countOfText' :: Bool -> ByteString -> Either String Integer
 countOfText' = countOfSpelling
 
 asciiRefusal :: String
-asciiRefusal = "threshold-text-not-ascii: the text of a threshold holds a character outside ASCII, which the chain refuses"
+asciiRefusal = "numeric-text-not-ascii: the text of a numeric field of the event (a sequence number, a signing or next threshold, a weight, a witness threshold) holds a character outside ASCII, which the chain refuses"
 
 -- | Whether the decoder read a field as a JSON number.
 isNumber :: DecodedEstablishmentEvent -> ByteString -> Bool
@@ -573,11 +573,8 @@ isNumber event name = name `elem` deeNumbers event
 
 -- | A count of the event: its sequence number or witness threshold, as the event spells it.
 countOfEventField :: DecodedEstablishmentEvent -> ByteString -> ByteString -> Either String Integer
-countOfEventField event name spelling = case countOfText' (isNumber event name) spelling of
-    Left message | "threshold-text-not-ascii" `T.isPrefixOf` T.pack message -> Left (T.unpack name' <> " is not a count: not ASCII")
-    other -> other
-  where
-    name' = TE.decodeUtf8 name
+countOfEventField event name spelling =
+    either (Left . ((T.unpack (TE.decodeUtf8 name) <> ": ") <>)) Right (countOfText' (isNumber event name) spelling)
 
 decodeSelfAddressing :: String -> Text -> Either String ByteString
 decodeSelfAddressing field text =
@@ -648,7 +645,9 @@ number. The spelling is not kept: the signed bytes carry it, and the binders rea
 -}
 parseCount :: Value -> Parser Integer
 parseCount = \case
-    String value -> either fail pure (parseHexText "count" value)
+    String value -> do
+        asciiOnly value
+        either fail pure (parseHexText "count" value)
     Number number -> case floatingOrInteger number :: Either Double Integer of
         Right whole | whole >= 0 -> pure whole
         _ -> fail "KERI count is not a whole number"

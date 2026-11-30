@@ -252,12 +252,14 @@ inception("I34", "the ASCII twin of I31: threshold written with a space before t
 inception("I35", "the ASCII twin of I32: threshold written with the ASCII digit", n=2, kt="2")
 inception("I38", "a weight that is a group, beside a key weight, in the current and the next threshold", n=3, kt=[{"1/2": ["1/2", "1/2"]}, "1/2"], nt=[{"1/2": ["1/2", "1/2"]}, "1/2"])
 inception("I39", "a group in a clause and a second clause of its own", n=4, kt=[[{"1/2": ["1/2", "1/2"]}, "1/2"], ["1"]], nt=[[{"1/2": ["1/2", "1/2"]}, "1/2"], ["1"]])
+inception("I44", "the ASCII twin of I36: sequence number written with a space before the digit", n=2, sn=" 0")
+inception("I45", "the ASCII twin of I37: witness threshold written with a space before the digit", n=2, toad=" 0")
 inception("I40", "a group whose members total one half, beside a key of weight one that signs alone, in the current threshold", n=2, kt=[{"1": ["1/2"]}, "1"], nt="1", sig=[1])
 inception("I41", "the control of I40: the group's members total one", n=3, kt=[{"1": ["1/2", "1/2"]}, "1"], nt="1", sig=[2])
 inception("I42", "a group whose members total one half, beside a key of weight one, in the next threshold", n=2, kt="1", nt=[{"1": ["1/2"]}, "1"])
 inception("I43", "the control of I42: the group's members total one", n=3, kt="1", nt=[{"1": ["1/2", "1/2"]}, "1"])
-inception("I36", "sequence number written with a no-break space (not a threshold)", n=2, sn="\u00a00")
-inception("I37", "witness threshold written with a no-break space (not a threshold)", n=2, toad="\u00a00")
+inception("I36", "sequence number written with a no-break space", n=2, sn="\u00a00")
+inception("I37", "witness threshold written with a no-break space", n=2, toad="\u00a00")
 
 
 def _duplicate_witnesses():
@@ -329,10 +331,14 @@ lineage_case("R26", "rotation", "rotation", "the ASCII twin of R24: signing thre
              lambda L: [full_icp(L), subject("rot", first_rot(L, kt=" 2"), sign_new(L))])
 lineage_case("R27", "rotation", "rotation", "the ASCII twin of R25: signing threshold written with the ASCII digit",
              lambda L: [full_icp(L), subject("rot", first_rot(L, kt="2"), sign_new(L))])
-lineage_case("R28", "rotation", "rotation", "rotation whose sequence number is written with a no-break space (not a threshold)",
+lineage_case("R28", "rotation", "rotation", "rotation whose sequence number is written with a no-break space",
              lambda L: [full_icp(L), subject("rot", first_rot(L, sn="\u00a01"), sign_new(L))])
-lineage_case("R29", "rotation", "rotation", "rotation whose witness threshold is written with a no-break space (not a threshold)",
+lineage_case("R29", "rotation", "rotation", "rotation whose witness threshold is written with a no-break space",
              lambda L: [full_icp(L), subject("rot", first_rot(L, toad="\u00a00"), sign_new(L))])
+lineage_case("R31", "rotation", "rotation", "the ASCII twin of R28: sequence number written with a space before the digit",
+             lambda L: [full_icp(L), subject("rot", first_rot(L, sn=" 1"), sign_new(L))])
+lineage_case("R32", "rotation", "rotation", "the ASCII twin of R29: witness threshold written with a space before the digit",
+             lambda L: [full_icp(L), subject("rot", first_rot(L, toad=" 0"), sign_new(L))])
 lineage_case("R21", "rotation", "rotation", "rotation whose signing weights are written unreduced",
              lambda L: [full_icp(L), subject("rot", first_rot(L, kt=["2/4", "2/4"]), sign_new(L))])
 

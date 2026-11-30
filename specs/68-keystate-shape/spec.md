@@ -430,7 +430,7 @@ Let `n = len(keys)`.
     any representation (an unreduced weight, `gcd(num, den)` of any size), a denominator above `MAX_WEIGHT_DENOM` within the
     1,024-byte event size cap, and a weight that is a group of fractions (A-008). Rules 1–9, 12 and 14 and the three named
     refusals of 25 November (an inception with rotation-only fields, a zero denominator in a declared next threshold, a weight
-    above one) hold in it, and so does the refusal of non-ASCII text in a threshold (operator, 29 November). The grounds are the
+    above one) hold in it, and so does the refusal of non-ASCII text in a numeric field, a sequence number, a witness threshold, a threshold or a weight in one (operator, 29 and 30 November; A-012, A-014). A weighted rule with a nested group whose members total less than one is refused in the current and the next rule alike, whatever another key could do on its own (A-017). The grounds are the
     operator's ruling of 25 November, that the chain admits exactly the events keripy accepts except the named refusals, and the
     model on main, which admits unreduced weights and large denominators (`Duplicity.lean`, `Weight.wellFormed`; answer A-013).
     The attested generation is a new wire version: its own evidence fields, its own script identities, and a reference record that

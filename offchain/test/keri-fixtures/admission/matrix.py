@@ -36,21 +36,22 @@ MODEL, REGISTRATION, ADVANCE = "model (Lean, decoded inputs)", "Aiken registrati
 THRESHOLD_MODEL, THRESHOLD_CODEC = "threshold: model Threshold.satisfied", "threshold: Aiken codec"
 # The refusals the operator ruled, which keripy does not make: a row the chain refuses and keripy accepts is not a disagreement when it is
 # one of these, each bound to one case, one engine, the exact keripy outcome and the exact verdict, and paired with the case that
-# writes the same value in ASCII, which both must admit. OP4 is the fourth named refusal (operator, 29 November; A-012): the text of a
-# threshold (kt, nt or a weight inside them) holds a character outside ASCII, such as a non-ASCII space or a digit of another script.
-OP4 = "OP4 non-ASCII threshold text (A-012)"
+# writes the same value in ASCII, which both must admit. OP4 is the fourth named refusal (operator, 29 November; A-012, widened by A-014 on
+# 30 November): the text of a numeric field (s, bt, kt, nt or a weight inside them: every field keripy reads with int() or Fraction())
+# holds a character outside ASCII, such as a non-ASCII space or a digit of another script.
+OP4 = "OP4 non-ASCII numeric text (A-012, A-014)"
 REFUSALS = {
     ("I31", REGISTRATION): (OP4, "accepted", "R6EventNotCanonical", "I34"),
     ("I32", REGISTRATION): (OP4, "accepted", "R6EventNotCanonical", "I35"),
     ("R24", ADVANCE): (OP4, "accepted", "AEEventNotCanonical", "R26"),
     ("R25", ADVANCE): (OP4, "accepted", "AEEventNotCanonical", "R27"),
+    ("I36", REGISTRATION): (OP4, "accepted", "R6EventNotCanonical", "I44"),
+    ("I37", REGISTRATION): (OP4, "accepted", "R6EventNotCanonical", "I45"),
+    ("R28", ADVANCE): (OP4, "accepted", "AEEventNotCanonical", "R31"),
+    ("R29", ADVANCE): (OP4, "accepted", "AEEventNotCanonical", "R32"),
 }
-# The differences that no ruling covers yet, each under its ticket: the same non-ASCII text in a count that is not a threshold.
+# The differences that no ruling covers yet, each under its ticket. None stands: the rows of #615 became named refusals (A-014).
 EXCEPTIONS = {
-    ("I36", REGISTRATION): ("#615", "accepted", "R6EventNotCanonical"),
-    ("I37", REGISTRATION): ("#615", "accepted", "R6EventNotCanonical"),
-    ("R28", ADVANCE): ("#615", "accepted", "AEEventNotCanonical"),
-    ("R29", ADVANCE): ("#615", "accepted", "AEEventNotCanonical"),
 }
 problems = []
 

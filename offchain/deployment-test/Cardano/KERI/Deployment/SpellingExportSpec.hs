@@ -74,6 +74,8 @@ inceptions =
     , ("i33", count 2, count 2, 0) -- s as a JSON number
     , ("i34", count 2, count 2, 0) -- a space before the digit: the ASCII twin of i31
     , ("i35", count 2, count 2, 0) -- the ASCII digit: the twin of i32
+    , ("i44", count 2, count 2, 0) -- a space before the zero of s: the ASCII twin of i36
+    , ("i45", count 2, count 2, 0) -- a space before the zero of bt: the ASCII twin of i37
     , ("i38", grouped, grouped, 0) -- a group beside a key weight
     , ("i39", Weighted [[GroupWeight (1, 2) [(1, 2), (1, 2)], Weight 1 2], [Weight 1 1]], Weighted [[GroupWeight (1, 2) [(1, 2), (1, 2)], Weight 1 2], [Weight 1 1]], 0) -- a group in a clause and a clause of its own
     ]
@@ -88,6 +90,8 @@ rotations =
     , ("r23", count 2, count 2, 0)
     , ("r26", count 2, count 2, 0) -- a space before the digit: the ASCII twin of r24
     , ("r27", count 2, count 2, 0) -- the ASCII digit: the twin of r25
+    , ("r31", count 2, count 2, 0) -- a space before the digit of s: the ASCII twin of r28
+    , ("r32", count 2, count 2, 0) -- a space before the zero of bt: the ASCII twin of r29
     , ("r30", Weighted [[GroupWeight (1, 1) [(1, 2), (1, 2)]]], count 2, 0) -- a group of both revealed keys
     ]
 
@@ -101,13 +105,13 @@ spec = describe "signed exports of the spellings keripy admits" $ do
                     name = B8.unpack (B8.dropWhile (== ' ') rest)
                 bytes <- load name
                 sha256Text bytes `shouldBe` TE.decodeUtf8 digest
-    describe "the fourth named refusal: non-ASCII text in a threshold is refused at import, with its own code" $
-        forM_ [("i31", False), ("i32", False), ("r24", True), ("r25", True)] $ \(name, rotation) ->
-            it (name <> " is refused as threshold-text-not-ascii, and its ASCII twin is imported") $ do
+    describe "the fourth named refusal: non-ASCII text in a numeric field (s, bt, kt, nt, a weight) is refused at import, with its own code" $
+        forM_ [("i31", False), ("i32", False), ("r24", True), ("r25", True), ("i36", False), ("i37", False), ("r28", True), ("r29", True)] $ \(name, rotation) ->
+            it (name <> " is refused as numeric-text-not-ascii, and its ASCII twin is imported") $ do
                 bytes <- load ("spelling-export-" <> name <> ".cesr")
                 let refused = if rotation then void (parseRotationExport bytes) else void (parseInceptionExport bytes)
                 case refused of
-                    Left message -> message `shouldContain` "threshold-text-not-ascii"
+                    Left message -> message `shouldContain` "numeric-text-not-ascii"
                     Right () -> fail (name <> " was imported")
     describe "the booking path: the inception importer and the registration binder" $
         forM_ inceptions $ \(name, kt, nt, toad) ->

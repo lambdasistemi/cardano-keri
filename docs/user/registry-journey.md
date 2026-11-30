@@ -26,7 +26,7 @@ ckeri="$(nix build --no-link --print-out-paths ./offchain#ckeri)/bin/ckeri"
 blueprint="$(nix build --no-link --print-out-paths ./offchain#plutus-blueprint)"
 ```
 
-If you are bringing up the private fixture, install [Singular's devnet and wallet commands](https://lambdasistemi.github.io/singular/docs/install/). Create the wallets with `singular wallet create --vault PATH --network-magic 42` and obtain each address with `singular wallet address`. In the node environment, the following starts the fixture in its own terminal. Keep it running and wait for both funding receipts.
+If you are bringing up the private fixture, install [Singular's devnet and wallet commands](https://lambdasistemi.github.io/singular/docs/install/). Create the wallets with `singular wallet create --vault PATH --network-magic 42` and obtain each address with `singular wallet address --vault PATH --network-magic 42`. In the node environment, the following starts the fixture in its own terminal. Keep it running and wait for both funding receipts.
 
 ```bash
 devnet --evidence-dir "$PWD/evidence" \
@@ -34,7 +34,7 @@ devnet --evidence-dir "$PWD/evidence" \
   --fund-address "$BOB_ADDRESS:4:500000000" > fixture.json
 ```
 
-Read `providerUrl`, `networkTimeDirectory` and `privateProbeSocket` from `fixture.json`. If the fixture starts on an earlier protocol, run `scripts/local-chain/enact-pv11.sh` from this checkout in the node environment with that private socket as its argument. Wait for `time-manifest.json` in the network-time directory to report `protocolMajor` 11. The [private-chain fixture procedure](https://github.com/lambdasistemi/cardano-keri/blob/39fd523ce0bd83ec1330f90c7131d1459e4c26f1/scripts/local-chain/link-dec9.sh) gives the funding and protocol checks.
+Read `providerUrl`, `networkTimeDirectory` and `privateProbeSocket` from `fixture.json`. If the fixture starts on an earlier protocol, run `scripts/local-chain/enact-pv11.sh` from this checkout in the node environment with that private socket as its argument. Wait for `time-manifest.json` in the network-time directory to report `protocolMajor` 11. The [private-chain fixture procedure](https://github.com/lambdasistemi/cardano-keri/blob/main/scripts/local-chain/link-dec9.sh) gives the funding and protocol checks.
 
 Set `KOIOS_URL` and `NETWORK_TIME` to the private chain's provider URL and network-time directory. Set `ALICE_ADDRESS`, `ALICE_VAULT`, `BOB_ADDRESS` and `BOB_VAULT` to the funded addresses and absolute vault paths. Each signer supplies their own passphrase. The commands below use a fresh descriptor 3 for each write, opened from the corresponding passphrase file. Set `ALICE_PASSPHRASE_FILE` and `BOB_PASSPHRASE_FILE` to protected local paths on the respective signers' machines. Use a clean shell without competing provider or signing settings.
 

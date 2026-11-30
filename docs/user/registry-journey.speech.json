@@ -19,7 +19,7 @@
       "pause": 400
     },
     {
-      "text": "If you are bringing up the private fixture, install Singular's devnet and wallet commands. Create the wallets with singular wallet create --vault PATH --network-magic 42 and obtain each address with singular wallet address. In the node environment, the following starts the fixture in its own terminal. Keep it running and wait for both funding receipts.",
+      "text": "If you are bringing up the private fixture, install Singular's devnet and wallet commands. Create the wallets with singular wallet create --vault PATH --network-magic 42 and obtain each address with singular wallet address --vault PATH --network-magic 42. In the node environment, the following starts the fixture in its own terminal. Keep it running and wait for both funding receipts.",
       "pause": 400
     },
     {
@@ -89,6 +89,6 @@
   ],
   "_source": {
     "file": "registry-journey.md",
-    "sha256": "ee14687ed0d3b4177953d3a16803de0c8e3c6ace8455b8916882d355c7d2c23e"
+    "sha256": "5ef8fd766770fa831d0e7722d8f1d0dd955a4a60810f22fd22d9608093f13091"
   }
 }

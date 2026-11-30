@@ -93,11 +93,11 @@ blueprint of the other generation is refused when they are read back.
 | Checkpoint validator script hash | `f7cb75d0a4d43cf00cf452acc91cb07e4e0f370efc19ace725694da2` |
 | Checkpoint validator program bytes | `8957` |
 | Reference registry name | `a060e76604c811bc4f47264e86a593a4539d57e251709f83af18ad5789d6c0b3` |
-| Attested booking attestation policy hash | `46d496fd869099aeabd152ff96a80abc92d7dd6e58f71b49e5dfd6c8` |
+| Attested booking attestation policy hash | `48c774eb99ff22839f1412252cb5a8ef972e7167f4d27f4d9964361b` |
 | Attested booking attestation program bytes | `16110` |
-| Attested application script hash | `fe72dc68cdf5ee561dcdadec581ec9d939f30f7904f9557f4a66516a` |
+| Attested application script hash | `d3b3687b54d740db31b17e90aa554c8adbfee36acdb338917c9668c3` |
 | Attested application program bytes | `11099` |
-| Attested state script hash | `b2c7308ebbb37089f4c600b6207518ca32a9973e74b3b99cc48055c0` |
+| Attested state script hash | `37b3dd80876847e496c3a05b9ca5a2b64d546ee693cd3002bef18a93` |
 | Attested state script program bytes | `7786` |
 | Attested application and state script across two seeds | `the same` |
 | Attested reference registry name | `a060e76604c811bc4f47264e86a593a4539d57e251709f83af18ad5789d6c0b3` |
@@ -105,7 +105,7 @@ blueprint of the other generation is refused when they are read back.
 | Attested fact policy program bytes | `11461` |
 | Attested change policy hash | `ae83620fe6249918d8d8b6ea3e1f23d048bd403dc2ef7e3da4e6bf57` |
 | Attested change policy program bytes | `13869` |
-| Attested checkpoint validator script hash | `0ee86c45d28b0b39453189b02c277124762cf3bed2bb38ad52f5a473` |
+| Attested checkpoint validator script hash | `858f6d04fabf3a3958f79d38bf14773ace74505b98a028fb6b2c7826` |
 | Attested checkpoint validator program bytes | `10453` |
 <!-- identities:end -->
 

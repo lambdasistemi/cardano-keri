@@ -152,6 +152,21 @@ theorem unearnable_group_refused_beside_a_sufficient_key :
     Threshold.satisfied (.weighted [[.group ⟨1,1⟩ [⟨1,2⟩], .key ⟨1,1⟩]]) [1,2] [2] = false ∧
     Threshold.satisfied (.weighted [[.group ⟨1,1⟩ [⟨1,2⟩,⟨1,2⟩], .key ⟨1,1⟩]]) [1,2,3] [3] = true := by decide
 
+/-- Given a rule, when admission is asked, then it does not consult the signers: a group that cannot earn its outer
+weight is not admitted, a group that can earn it beside outer weights that total less than one is not admitted, and an
+admitted rule is satisfied only by signatures that carry it. -/
+theorem admission_is_separate_from_authorization :
+    -- an unearnable group beside a sufficient key: refused at admission, with any signers
+    Threshold.admitted (.weighted [[.group ⟨1,1⟩ [⟨1,2⟩], .key ⟨1,1⟩]]) = false ∧
+    Threshold.satisfied (.weighted [[.group ⟨1,1⟩ [⟨1,2⟩], .key ⟨1,1⟩]]) [1,2] [1,2] = false ∧
+    -- an earnable group whose outer weight alone totals a quarter: refused at admission, with every key signing
+    Threshold.admitted (.weighted [[.group ⟨1,4⟩ [⟨1,1⟩]]]) = false ∧
+    Threshold.satisfied (.weighted [[.group ⟨1,4⟩ [⟨1,1⟩]]]) [1] [1] = false ∧
+    -- an admitted clause: satisfied by the signatures that carry it, not by the ones that do not
+    Threshold.admitted (.weighted [[.group ⟨1,2⟩ [⟨1,2⟩,⟨1,2⟩], .key ⟨1,2⟩]]) = true ∧
+    Threshold.satisfied (.weighted [[.group ⟨1,2⟩ [⟨1,2⟩,⟨1,2⟩], .key ⟨1,2⟩]]) [1,2,3] [3] = false ∧
+    Threshold.satisfied (.weighted [[.group ⟨1,2⟩ [⟨1,2⟩,⟨1,2⟩], .key ⟨1,2⟩]]) [1,2,3] [1,2,3] = true := by decide
+
 /-- Given the same unearnable group in the declared next rule, when the declaration is checked, then it does not fit. -/
 theorem unearnable_group_refused_in_the_next_rule :
     Threshold.fitsNextKeys (.weighted [[.group ⟨1,1⟩ [⟨1,2⟩], .key ⟨1,1⟩]]) 2 = false ∧

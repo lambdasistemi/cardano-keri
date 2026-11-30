@@ -65,7 +65,8 @@ def clauseSum : List Weight → List Bool → Fraction
 
 def clauseWidth (ws : List Weight) : Nat := (ws.map Weight.width).sum
 
-private def sumAtLeastOne (weights : List Fraction) : Bool :=
+/-- The fractions total at least one. -/
+def sumAtLeastOne (weights : List Fraction) : Bool :=
   (weights.foldl Fraction.add ⟨0, 1⟩).atLeastOne
 
 /-- A group can earn its outer weight only when its members' fractions total at least one. keripy 1.3.5
@@ -76,12 +77,34 @@ def Weight.earnable : Weight → Bool
   | .key _ => true
   | .group _ members => sumAtLeastOne members
 
-def clausesSatisfied : List (List Weight) → List Bool → Bool
+/-- The weight a clause counts at the top level: a key's own weight, a group's outer weight. -/
+def Weight.outer : Weight → Fraction
+  | .key w => w
+  | .group w _ => w
+
+/-- The admission of one clause, which does not depend on any signer. keripy 1.3.5 (`Tholder._processWeighted`,
+coring.py:4035-4049) checks in this order: the members of each nested group total at least one, then the top-level
+weights of the clause, each group counted by its outer weight, total at least one. A clause with no weight, a
+non-positive denominator or a group with no member is refused before either check. -/
+def clauseAdmitted (c : List Weight) : Bool :=
+  !c.isEmpty && c.all Weight.wellFormed && c.all Weight.earnable && sumAtLeastOne (c.map Weight.outer)
+
+/-- The admission of a weighted rule: at least one clause, each admitted. The current and the declared next rule alike
+(A-017); no signer is consulted. -/
+def clausesAdmitted (clauses : List (List Weight)) : Bool :=
+  !clauses.isEmpty && clauses.all clauseAdmitted
+
+/-- What the signers in a clause carry: each clause's signed contributions total at least one, and no signer is left
+over. This is authorization over an admitted rule; it is separate from admission. -/
+def clausesAuthorized : List (List Weight) → List Bool → Bool
   | [], signed => signed.isEmpty
   | c :: cs, signed =>
-    !c.isEmpty && c.all Weight.wellFormed && c.all Weight.earnable &&
     (clauseSum c (signed.take (clauseWidth c))).atLeastOne &&
-    clausesSatisfied cs (signed.drop (clauseWidth c))
+    clausesAuthorized cs (signed.drop (clauseWidth c))
+
+/-- A rule is satisfied by a signer list when it is admitted and the signers authorize it. -/
+def clausesSatisfied (clauses : List (List Weight)) (signed : List Bool) : Bool :=
+  clausesAdmitted clauses && clausesAuthorized clauses signed
 
 inductive Threshold where
   | count (required : Nat)
@@ -126,12 +149,30 @@ when an independent key would satisfy the clause on its own. -/
 theorem clausesSatisfied_unearnable (clauses : List (List Weight)) (signed : List Bool)
     (clause : List Weight) (member : clause ∈ clauses) (unearnable : clause.all Weight.earnable = false) :
     clausesSatisfied clauses signed = false := by
-  induction clauses generalizing signed with
-  | nil => simp at member
-  | cons c cs ih =>
-    rcases List.mem_cons.mp member with rfl | rest
-    · simp [clausesSatisfied, unearnable]
-    · simp [clausesSatisfied, ih _ rest]
+  have notAdmitted : clausesAdmitted clauses = false := by
+    simp only [clausesAdmitted, Bool.and_eq_false_iff]
+    right
+    simp only [Bool.eq_false_iff, ne_eq, List.all_eq_true]
+    intro everyAdmitted
+    have admitted := everyAdmitted clause member
+    simp [clauseAdmitted, unearnable] at admitted
+  simp [clausesSatisfied, notAdmitted]
+
+/-- Given a clause whose top-level weights, a group counted by its outer weight, total less than one, even though every
+group of it can earn its outer weight, when the rule is evaluated for any signers, then it is not satisfied: the second
+admission check, independent of the signer list. -/
+theorem clausesSatisfied_insufficient_outer (clauses : List (List Weight)) (signed : List Bool)
+    (clause : List Weight) (member : clause ∈ clauses)
+    (insufficient : sumAtLeastOne (clause.map Weight.outer) = false) :
+    clausesSatisfied clauses signed = false := by
+  have notAdmitted : clausesAdmitted clauses = false := by
+    simp only [clausesAdmitted, Bool.and_eq_false_iff]
+    right
+    simp only [Bool.eq_false_iff, ne_eq, List.all_eq_true]
+    intro everyAdmitted
+    have admitted := everyAdmitted clause member
+    simp [clauseAdmitted, insufficient] at admitted
+  simp [clausesSatisfied, notAdmitted]
 
 /-- Each key contributes once, in that list's order; clauses are conjunctive. -/
 def Threshold.satisfied (threshold : Threshold) (keys signers : List Nat) : Bool :=
@@ -141,6 +182,24 @@ def Threshold.satisfied (threshold : Threshold) (keys signers : List Nat) : Bool
   | .weighted clauses =>
     !clauses.isEmpty && (clauses.map clauseWidth).sum == keys.length &&
     clausesSatisfied clauses signed
+
+/-- The rule as admission sees it, before any signer: a count is admitted here (its range is tested against the keys
+at satisfaction), a weighted rule when every clause is. -/
+def Threshold.admitted : Threshold → Bool
+  | .count _ => true
+  | .weighted clauses => clausesAdmitted clauses
+
+/-- Given a rule that is satisfied by some signers, then it is admitted: authorization is over an admitted rule only. -/
+theorem Threshold.satisfied_requires_admitted (threshold : Threshold) (keys signers : List Nat)
+    (satisfied : threshold.satisfied keys signers = true) : threshold.admitted = true := by
+  cases threshold with
+  | count n => simp [Threshold.admitted]
+  | weighted clauses =>
+    simp only [Threshold.satisfied, Bool.and_eq_true] at satisfied
+    simp only [Threshold.admitted]
+    have both := satisfied.2
+    simp only [clausesSatisfied, Bool.and_eq_true] at both
+    exact both.1
 
 /-- Given a weighted rule with a clause holding a group whose members total less than one, when it is evaluated for
 any keys and signers, then it is not satisfied: the unearnable group beside an independently sufficient key is refused. -/

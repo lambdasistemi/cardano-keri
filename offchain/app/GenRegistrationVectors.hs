@@ -943,6 +943,9 @@ renderThreshold (Weighted clauses) =
     clause ws = "[" <> intercalate ", " (map weight ws) <> "]"
     weight (Weight num den) =
         "Weight { num: " <> show num <> ", den: " <> show den <> " }"
+    weight (Group (outerNum, outerDen) members) =
+        "Group { outer: " <> fraction outerNum outerDen <> ", members: [" <> intercalate ", " [fraction num den | (num, den) <- members] <> "] }"
+    fraction num den = "Fraction { num: " <> show num <> ", den: " <> show den <> " }"
 
 byteList :: [ByteString] -> String
 byteList xs = "[" <> intercalate ", " (map hexLit xs) <> "]"

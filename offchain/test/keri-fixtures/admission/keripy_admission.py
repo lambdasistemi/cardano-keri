@@ -252,6 +252,10 @@ inception("I34", "the ASCII twin of I31: threshold written with a space before t
 inception("I35", "the ASCII twin of I32: threshold written with the ASCII digit", n=2, kt="2")
 inception("I38", "a weight that is a group, beside a key weight, in the current and the next threshold", n=3, kt=[{"1/2": ["1/2", "1/2"]}, "1/2"], nt=[{"1/2": ["1/2", "1/2"]}, "1/2"])
 inception("I39", "a group in a clause and a second clause of its own", n=4, kt=[[{"1/2": ["1/2", "1/2"]}, "1/2"], ["1"]], nt=[[{"1/2": ["1/2", "1/2"]}, "1/2"], ["1"]])
+inception("I40", "a group whose members total one half, beside a key of weight one that signs alone, in the current threshold", n=2, kt=[{"1": ["1/2"]}, "1"], nt="1", sig=[1])
+inception("I41", "the control of I40: the group's members total one", n=3, kt=[{"1": ["1/2", "1/2"]}, "1"], nt="1", sig=[2])
+inception("I42", "a group whose members total one half, beside a key of weight one, in the next threshold", n=2, kt="1", nt=[{"1": ["1/2"]}, "1"])
+inception("I43", "the control of I42: the group's members total one", n=3, kt="1", nt=[{"1": ["1/2", "1/2"]}, "1"])
 inception("I36", "sequence number written with a no-break space (not a threshold)", n=2, sn="\u00a00")
 inception("I37", "witness threshold written with a no-break space (not a threshold)", n=2, toad="\u00a00")
 

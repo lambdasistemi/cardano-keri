@@ -144,7 +144,7 @@ spec = describe "#136 Register observer wire" $ do
                 , List [List [I 1, B (BS.replicate 64 0xb1)]]
                 ]
 
-    it "nests the exact claim and 3-field evidence shape consumed live" $
+    it "nests the exact claim and three-field evidence shape the validators read" $
         registerObserverRedeemerData (BS.replicate 28 0xc0) evidence
             `shouldBe` Constr
                 0
@@ -175,7 +175,7 @@ spec = describe "#136 Register observer wire" $ do
     it "encodes Burn as constructor one with no field" $
         bookingAttestationBurnData `shouldBe` Constr 1 []
 
-    it "writes, for two booked requests with distinct evidence, the bytes the validators' own types write for the same redeemer" $
+    it "writes, for two booked requests with distinct evidence, the three-field bytes (the nine offsets of the earlier layout removed from both records, every other byte unchanged)" $
         let BuiltinByteString bytes =
                 serialiseData
                     ( BuiltinData

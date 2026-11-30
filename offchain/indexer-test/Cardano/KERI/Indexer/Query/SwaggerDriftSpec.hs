@@ -16,7 +16,7 @@ run against the encoder side).
 module Cardano.KERI.Indexer.Query.SwaggerDriftSpec (spec) where
 
 import Cardano.KERI.AID.Checkpoint.Datum (KeyMaterial (..))
-import Cardano.KERI.AID.Checkpoint.Threshold (Threshold (..))
+import Cardano.KERI.AID.Checkpoint.Threshold (Threshold (..), Weight (..))
 import Cardano.KERI.Indexer.Query.Types (
     BoardData (..),
     BoardListEntry (..),
@@ -37,10 +37,12 @@ import Cardano.KERI.Indexer.Query.Types (
     WatchabilityData (..),
     WatchabilityResponse (..),
  )
-import Data.Aeson (ToJSON, Value (..), decodeFileStrict', toJSON)
+import Control.Monad ((>=>))
+import Data.Aeson (ToJSON, Value (..), decodeFileStrict', object, toJSON, (.=))
 import Data.Aeson.Key qualified as Key
 import Data.Aeson.KeyMap qualified as KeyMap
 import Data.ByteString (ByteString)
+import Data.Foldable (toList)
 import Data.Set (Set)
 import Data.Set qualified as Set
 import Data.Text (Text)
@@ -55,7 +57,12 @@ import Test.Hspec (
  )
 
 spec :: Spec
-spec = describe "docs/assets/swagger/query-api.json field-set drift (#176 PROVE-LIST 8)" $ do
+spec = do
+    groupedSpec
+    driftSpec
+
+driftSpec :: Spec
+driftSpec = describe "docs/assets/swagger/query-api.json field-set drift (#176 PROVE-LIST 8)" $ do
     it "ReadyResponse of the registry mode matches components.schemas.ReadyResponse" $
         checkTopLevel "ReadyResponse" sampleReadyResponse{readyMaxTipLagSlots = Just 17}
 
@@ -305,3 +312,73 @@ sampleIdentityUnavailableResponse = IdentityUnavailableResponse "sample" sampleF
 
 sampleBytes :: ByteString
 sampleBytes = "\NUL"
+
+-- ---------------------------------------------------------------------------
+-- The weight of a group of keys: the offered schema against the production encoder
+
+-- | The part of the offered schema that describes one weight of a weighted threshold, found by name.
+weightSchema :: Value -> IO (KeyMap.KeyMap Value)
+weightSchema swagger = case descend ["components", "schemas", "Threshold"] swagger of
+    Just (Object threshold)
+        | Just (Array branches) <- KeyMap.lookup "oneOf" threshold
+        , [_, weighted] <- toList branches ->
+            case descend ["properties", "clauses", "items", "items"] weighted of
+                Just (Object weight) -> pure weight
+                other -> expectationFailure ("no weight schema in the weighted branch: " <> show other) >> fail "missing"
+    other -> expectationFailure ("no Threshold schema with two branches: " <> show other) >> fail "missing"
+  where
+    descend path value = foldl (\acc key -> acc >>= field key) (Just value) path
+    field key = \case
+        Object obj -> KeyMap.lookup (Key.fromText key) obj
+        _ -> Nothing
+
+groupedSpec :: Spec
+groupedSpec = describe "the weight of a group of keys in the offered schema" $ do
+    let grouped = Weighted [[GroupWeight (1, 2) [(1, 3), (2, 3)], Weight 1 2]]
+        flat = Weighted [[Weight 1 2, Weight 1 2]]
+        -- the production encoding of a checkpoint, whose current threshold is the one given
+        weightsOf threshold = case toJSON sampleCheckpointData{chkCurrentThreshold = threshold} of
+            Object checkpoint
+                | Just (Object encoded) <- KeyMap.lookup "current_threshold" checkpoint
+                , Just (Array clauses) <- KeyMap.lookup "clauses" encoded
+                , [Array clause] <- toList clauses ->
+                    pure (toList clause)
+            other -> expectationFailure ("no single clause in " <> show other) >> fail "shape"
+        keysOf = \case
+            Object obj -> pure (keySet obj)
+            other -> expectationFailure ("a weight is not an object: " <> show other) >> fail "shape"
+        propertiesOf schema = case KeyMap.lookup "properties" schema of
+            Just (Object props) -> pure props
+            _ -> expectationFailure "no properties" >> fail "missing"
+    it "declares the members field of a group, and its encoded keys are exactly the declared ones" $ do
+        swagger <- loadSwagger
+        weight <- weightSchema swagger
+        declared <- keySet <$> propertiesOf weight
+        declared `shouldBe` Set.fromList ["numerator", "denominator", "members"]
+        [group, key] <- weightsOf grouped
+        keysOf group >>= (`shouldBe` declared)
+        keysOf key >>= (`shouldBe` Set.fromList ["numerator", "denominator"])
+    it "keeps members optional: only the numerator and the denominator are required" $ do
+        weight <- loadSwagger >>= weightSchema
+        KeyMap.lookup "required" weight `shouldBe` Just (toJSON ["numerator" :: Text, "denominator"])
+    it "describes the members as a list of fractions, in key order, with a description of the group" $ do
+        weight <- loadSwagger >>= weightSchema
+        props <- propertiesOf weight
+        case KeyMap.lookup "members" props of
+            Just (Object members) -> do
+                KeyMap.lookup "type" members `shouldBe` Just "array"
+                [() | Just (String text) <- [KeyMap.lookup "description" members], "key order" `T.isInfixOf` text] `shouldBe` [()]
+                case KeyMap.lookup "items" members of
+                    Just (Object item) -> do
+                        declared <- propertiesOf item
+                        keySet declared `shouldBe` Set.fromList ["numerator", "denominator"]
+                    other -> expectationFailure ("members have no item schema: " <> show other)
+            other -> expectationFailure ("no members property: " <> show other)
+    it "encodes the members in the order given, as the fractions of the schema" $ do
+        [group, _] <- weightsOf grouped
+        case group of
+            Object obj -> KeyMap.lookup "members" obj `shouldBe` Just (toJSON [object ["numerator" .= (1 :: Integer), "denominator" .= (3 :: Integer)], object ["numerator" .= (2 :: Integer), "denominator" .= (3 :: Integer)]])
+            other -> expectationFailure ("not an object: " <> show other)
+    it "encodes a flat weight as before: the numerator and the denominator, and no members" $ do
+        weights <- weightsOf flat
+        mapM_ (keysOf >=> (`shouldBe` Set.fromList ["numerator", "denominator"])) weights

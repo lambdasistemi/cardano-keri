@@ -487,6 +487,7 @@ renderThreshold (Weighted clauses) =
     clause ws = "[" <> intercalate ", " (map weight ws) <> "]"
     weight (Weight num den) =
         "Weight { num: " <> show num <> ", den: " <> show den <> " }"
+    weight GroupWeight{} = error "a group weight has no Aiken vector of this generator: nested weights are the policy line's vectors"
 
 byteList :: [ByteString] -> String
 byteList xs = "[" <> intercalate ", " (map hexLit xs) <> "]"

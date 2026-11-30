@@ -19,7 +19,7 @@ import Cardano.Crypto.Hash.Class (hashFromBytes)
 import Cardano.KERI.AID.CESR (qb64Aid, qb64Verkey)
 import Cardano.KERI.AID.Checkpoint.Datum (CheckpointDatum (V2), KeyStateView (..), liveOfKeyState)
 import Cardano.KERI.AID.Checkpoint.Message (deriveAidAssetName)
-import Cardano.KERI.AID.Checkpoint.Threshold (Threshold (Unweighted))
+import Cardano.KERI.AID.Checkpoint.Threshold (Threshold (Unweighted, Weighted), Weight (..))
 import Cardano.KERI.CLI.Backend (
     BackendError (..),
     CheckpointFields (..),
@@ -107,6 +107,31 @@ goldenSpec = describe "golden path against the real mkQueryApplication" $ do
                 Right (freshness, checkpoint) <- runBackendCheckpointByAid (mkEndpointBackend baseUrl) (renderAid aidY)
                 freshness `shouldBe` Freshness (Just 100) (Just 0)
                 checkpoint `shouldBe` Just expectedFields
+
+    describe "a grouped current threshold over the real HTTP encoder and the shipped decoder" $ do
+        let grouped = Weighted [[GroupWeight (1, 2) [(1, 3), (2, 3)], Weight 1 2]]
+            -- the same fractions with the members the other way round: told apart only by their order
+            reversed = Weighted [[GroupWeight (1, 2) [(2, 3), (1, 3)], Weight 1 2]]
+            flat = Weighted [[Weight 1 2, Weight 1 2]]
+            keysOf n = [BS.replicate 32 (0x11 + fromIntegral k) | k <- [0 .. n - 1 :: Int]]
+            datumWith threshold n = datumY{cdCurKeys = keysOf n, cdCurThreshold = threshold}
+            decodedThreshold datum slotByte =
+                withInMemoryIndexerRunner $ \handle runner -> do
+                    applyBatch handle 100 slotByte [checkpointCreate (sampleTxIn 0x30) aidY datum]
+                    withRealServer runner $ \baseUrl -> do
+                        Right view <- runBackendStatus (mkEndpointBackend baseUrl) (renderAid aidY)
+                        pure (cfCurrentThreshold <$> svCheckpoint view)
+        it "decodes the group with its own fraction and its members in key order" $ do
+            decoded <- decodedThreshold (datumWith grouped 3) 0x41
+            decoded `shouldBe` Just grouped
+        it "tells the members' order: the reversed group does not decode as the group" $ do
+            decoded <- decodedThreshold (datumWith reversed 3) 0x42
+            decoded `shouldBe` Just reversed
+            decoded `shouldSatisfy` (/= Just grouped)
+        it "decodes the existing flat response as before (the control)" $ do
+            decoded <- decodedThreshold (datumWith flat 2) 0x43
+            decoded `shouldBe` Just flat
+            decodedThreshold datumY 0x44 >>= (`shouldBe` Just (Unweighted 1))
 
 expectedFields :: CheckpointFields
 expectedFields =

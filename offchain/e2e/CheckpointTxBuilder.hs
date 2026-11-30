@@ -116,6 +116,7 @@ import Cardano.KERI.AID.Checkpoint.Datum (
     checkpointDatumToData,
     convictedOf,
     keyMaterialOf,
+    liveOfInception,
     liveOfKeyState,
     rotatedLive,
     spellingOfView,
@@ -152,9 +153,6 @@ import Cardano.KERI.AID.Checkpoint.FreezeBond (
 import Cardano.KERI.AID.Checkpoint.Message (
     SpentCheckpoint (..),
     deriveAidAssetName,
- )
-import Cardano.KERI.AID.Checkpoint.Registration (
-    RegistrationEvidence (..),
  )
 import Cardano.KERI.AID.Checkpoint.Threshold (Threshold (..))
 import Cardano.KERI.AID.Checkpoint.TopUp (
@@ -210,7 +208,8 @@ import Cardano.KERI.AID.E2E.Script (
 import Cardano.KERI.AID.Migration.Types (OutputRef (..))
 import Cardano.KERI.AID.Release qualified as Rel
 import Cardano.KERI.Deployment.AdvanceAttestationScripts (AdvanceAttestation (..))
-import Cardano.KERI.Deployment.KEL (InceptionExport (..), parseInceptionExport)
+
+import Cardano.KERI.Deployment.KEL (InceptionExport (..), inceptionFromEvent, parseInceptionExport)
 import Cardano.KERI.Deployment.RefusalAt (Verdict (..), evaluationRefusedAt, purposeName, requireRefusedAt, verdictAt)
 import Cardano.KERI.Deployment.Registry (
     AttestedRegistry (..),
@@ -2028,42 +2027,8 @@ signedRotateEvidence _env _input fixture signers receipts =
 registrationFixtureFrom ::
     Value -> [(Int, ByteString)] -> [(Int, ByteString)] -> Either String InceptionExport
 registrationFixtureFrom event signatures receipts = do
-    ked <- atKey "ked" event
     raw <- textAt "raw_hex" event >>= decodeHex
-    pre <- textAt "pre" event
-    aid <- digestRaw pre
-    currentKeys <- textArrayAt "k" ked >>= traverse verkeyRaw
-    nextKeys <- textArrayAt "n" ked >>= traverse digestRaw
-    witnesses <- textArrayAt "b" ked >>= traverse verkeyRaw
-    currentThreshold <- thresholdAt "kt" ked
-    nextThreshold <- thresholdAt "nt" ked
-    toad <- hexIntegerAt "bt" ked
-    offD <- eventSaidOffset event
-    let datum =
-            KeyStateView
-                { cdCesrAid = aid
-                , cdCurKeys = currentKeys
-                , cdCurThreshold = currentThreshold
-                , cdNextKeys = nextKeys
-                , cdNextThreshold = nextThreshold
-                , cdWitnesses = witnesses
-                , cdToad = toad
-                , cdSeq = 0
-                , cdNativeSn = 0
-                }
-        evidence =
-            RegistrationEvidence
-                { reEventBytes = raw
-                , reCtrlSigs = signatures
-                , reWitReceipts = receipts
-                }
-    pure
-        InceptionExport
-            { inceptionAid = pre
-            , inceptionDatum = datum
-            , inceptionEvidence = evidence
-            , inceptionDigestOffset = fromInteger offD
-            }
+    inceptionFromEvent raw signatures receipts
 
 enforcementEvidenceFrom :: Value -> [(Int, ByteString)] -> Either String EnforcementEvidence
 enforcementEvidenceFrom event signatures = do
@@ -2095,16 +2060,6 @@ enforcementEvidenceFrom event signatures = do
         <*> pure toad
         <*> pure signatures
         <*> pure []
-
-eventSaidOffset :: Value -> Either String Integer
-eventSaidOffset event = do
-    raw <- textAt "raw_hex" event >>= decodeHex
-    said <- textAt "said" event
-    let needle = Text.encodeUtf8 said
-    maybe
-        (Left "event SAID not found in raw serialization")
-        (Right . fromIntegral)
-        (findSubsequence needle raw)
 
 {- | The long-lived #116 enforcement fixtures intentionally preserve their
 original raw KERI events without an offsets envelope.  Re-derive the exact
@@ -2175,7 +2130,11 @@ the validity interval, refunding the registering wallet.
 -}
 registeredFacts :: CheckpointEnv -> InceptionExport -> ValidityPlan -> CheckpointDatumV2
 registeredFacts env fixture validity =
-    liveOfKeyState (serialiseAddr (envOwner env)) (upperPosixMs validity) (inceptionDatum fixture)
+    liveOfInception
+        (serialiseAddr (envOwner env))
+        (upperPosixMs validity)
+        (inceptionDatum fixture)
+        (inceptionQualified fixture)
 
 {- | What differs between the transactions that present a rotation to the
 rotation observer: an Advance writes the rotated datum and pays the premium, a
@@ -4802,7 +4761,15 @@ registrySeed = scriptsSeed . envRegistry
 holdsRegistryToken :: CheckpointEnv -> ByteString -> TxOut ConwayEra -> Bool
 holdsRegistryToken env = hasAsset (statePolicyId env)
 
--- | Whether the output holds the checkpoint of the AID: its active token.
+-- | Whether the output holds the active token of a registration's identifier, as signed (B, D or E).
+holdsRegistrationToken :: CheckpointEnv -> InceptionExport -> TxOut ConwayEra -> Bool
+holdsRegistrationToken env fixture =
+    holdsRegistryToken env (activeTokenName (registryIdentity env) (checkpointKey env fixture))
+
+{- | Whether the output holds the checkpoint of the AID: its active token. The name is the E-code
+spelling of the key state's digest: it is the signed identifier only of a self-addressing
+fixture; a registration is checked with 'holdsRegistrationToken'.
+-}
 holdsCheckpointToken :: CheckpointEnv -> KeyStateView -> TxOut ConwayEra -> Bool
 holdsCheckpointToken env view =
     holdsRegistryToken env (checkpointToken env view)
@@ -5381,7 +5348,7 @@ duplicateRegistrationJourney env (heldIn, heldOut) heldKey fixture = do
                 (buildFoldTx env (planFor firstBooking folderParty [heldKey] Nothing validity))
         pure (txId, validity)
     (deliveredIn, deliveredOut) <-
-        pollOutput (envProvider env) firstTxId [0] (holdsCheckpointToken env (inceptionDatum fixture))
+        pollOutput (envProvider env) firstTxId [0] (holdsRegistrationToken env fixture)
             >>= requireJust "the delivered checkpoint of the first fold did not settle"
     dbg ("registration fold transaction " <> show firstTxId <> " (new key)")
     unless (extractDatum deliveredOut == Just (V2 (registeredFacts env fixture (bookingValidity firstBooking)))) $
@@ -5482,7 +5449,7 @@ productionRegisterScenarioUsingReferences env references fixture = do
             (envProvider env)
             foldTxId
             [0]
-            (holdsCheckpointToken env (inceptionDatum fixture))
+            (holdsRegistrationToken env fixture)
             >>= requireJust "the delivered checkpoint did not settle"
     dbg ("registration fold transaction " <> show foldTxId)
     dbg ("fold validity " <> show validity)
@@ -6812,7 +6779,7 @@ registryDeployJourney timing startedAt socket lsq ltxs = do
     foldId <- submitTwoPassBy folderParty env "registration fold" (buildFoldTx env plan)
     foldSubmitted <- nowMs
     (checkpointIn, checkpointOut) <-
-        pollOutput (envProvider env) foldId [0] (holdsCheckpointToken env (inceptionDatum fixture))
+        pollOutput (envProvider env) foldId [0] (holdsRegistrationToken env fixture)
             >>= requireJust "the fold did not settle"
     foldSettled <- nowMs
     snapshot <- withinSecs 30 "tip after the fold" (queryLedgerSnapshot (envProvider env))
@@ -6823,7 +6790,7 @@ registryDeployJourney timing startedAt socket lsq ltxs = do
         fail "the delivered checkpoint does not hold the committed deposit"
     unless (extractDatum checkpointOut == Just (V2 (registeredFacts env fixture bookValidity))) $
         fail "the delivered checkpoint does not carry the initial datum of the request"
-    unless (holdsCheckpointToken env (inceptionDatum fixture) checkpointOut) $
+    unless (holdsRegistrationToken env fixture checkpointOut) $
         fail "the delivered checkpoint does not hold the active token of its AID"
     (_, stateAfter) <- currentState env
     unless (rawInlineData stateAfter == Just (stateDatumData (snd (registryProof [] [] key)))) $
@@ -7082,7 +7049,7 @@ registryBookingJourney foldKey startMs socket lsq ltxs = do
     unless (delivered ^. addrTxOutL == roleAddress env0 Active) $ fail "the delivered checkpoint is not at the checkpoint validator's address"
     unless (unCoin (delivered ^. coinTxOutL) == requestDeposit firstBooking) $ fail "the delivered checkpoint does not hold the committed deposit"
     unless (rawInlineData delivered == Just (requestInitialDatum firstBooking)) $ fail "the delivered checkpoint does not carry the committed datum"
-    unless (holdsCheckpointToken env0 (inceptionDatum export) delivered) $ fail "the delivered checkpoint does not hold the active token"
+    unless (holdsRegistrationToken env0 export delivered) $ fail "the delivered checkpoint does not hold the active token"
     stateOutputs <- withinSecs 30 "query the registry state" (queryUTxOs provider (Tx.stateAddress (deploymentOf env0)))
     unless (any (\(_, out) -> rawInlineData out == Just (stateDatumData (registryRoot [key]))) stateOutputs) $
         fail "the registry's root is not the root of the one registered key"

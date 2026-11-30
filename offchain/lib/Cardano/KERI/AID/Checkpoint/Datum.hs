@@ -62,6 +62,7 @@ module Cardano.KERI.AID.Checkpoint.Datum (
     -- * Datum-level well-formedness (rule 14)
     DatumError (..),
     keyStateWellFormed,
+    inceptionKeyStateWellFormed,
     keyStateInceptionWellFormed,
     datumV2WellFormed,
     datumV2InceptionWellFormed,
@@ -70,6 +71,8 @@ module Cardano.KERI.AID.Checkpoint.Datum (
     keyStateView,
     QualifiedSpelling (..),
     qualifiedSpellingOf,
+    qualifiedOfView,
+    identitySpelling,
     spellingOfView,
     datumKeyState,
     datumFacts,
@@ -78,6 +81,8 @@ module Cardano.KERI.AID.Checkpoint.Datum (
     rotatedLive,
     convictedOf,
     liveOfKeyState,
+    QualifiedIdentity (..),
+    liveOfInception,
 ) where
 
 import Cardano.Crypto.Hash.Blake2b (
@@ -89,11 +94,14 @@ import Cardano.Crypto.Hash.Class (
 import Cardano.KERI.AID.CESR (
     aidDigest,
     qb64Aid,
+    qb64Verkey,
  )
 import Cardano.KERI.AID.Checkpoint.Qualified (codeD, keyPayloads, qualify)
 import Cardano.KERI.AID.Checkpoint.Threshold (
     Threshold (..),
     ThresholdError,
+    futureThresholdFromData,
+    futureWellFormed,
     nextDeclarationWellFormed,
     wellFormed,
  )
@@ -291,7 +299,7 @@ instance FromData KeyMaterial where
             kmNextKeys <- traverse unB nkeys
             kmWitnesses <- traverse unB wits
             kmCurThreshold <- fromBuiltinData (BuiltinData thr)
-            kmNextThreshold <- fromBuiltinData (BuiltinData nthr)
+            kmNextThreshold <- futureThresholdFromData (BuiltinData nthr)
             pure KeyMaterial{kmToad = toad, ..}
     fromBuiltinData _ = Nothing
 
@@ -396,19 +404,27 @@ data DatumError
       NegativeBornAt
     deriving stock (Show, Eq)
 
-{- | Full datum well-formedness. Delegates the current and next key-set +
-threshold F18 checks (empty\/duplicate keys, key width, threshold rules 1–13)
-to Slice-2 'wellFormed', and additionally pins the fixed-width primitive
-domains (@cesr_aid@, witness verkeys all exactly 32 bytes) and the rule-14
-witness\/@toad@ constraints. Nothing malformed can serialize past it.
+{- | Full datum well-formedness. The current key set and threshold are Slice-2 'wellFormed' (empty\/duplicate keys, key
+width, threshold rules 1–13: a signing rule spans its keys exactly). The next pair is the model's declaration
+('futureWellFormed', Duplicity.Threshold.fitsNextKeys), the rule every inception and rotation obeys: distinct 32 byte
+commitments and a rule that covers at most as many positions as there are commitments, so that a declaration of fewer
+weights than commitments is written (keripy 1.3.5 admits it) and signs nothing later. Also pins the fixed-width
+primitive domains (@cesr_aid@, witness verkeys all exactly 32 bytes) and the rule-14 witness\/@toad@ constraints.
+Nothing malformed can serialize past it.
 -}
 keyStateWellFormed :: KeyStateView -> Either DatumError ()
-keyStateWellFormed KeyStateView{..} = do
+keyStateWellFormed = keyStateWith futureWellFormed
+
+keyStateWith ::
+    ([Verkey] -> Threshold -> Either ThresholdError ()) ->
+    KeyStateView ->
+    Either DatumError ()
+keyStateWith nextRule KeyStateView{..} = do
     unless (BS.length cdCesrAid == 32) (Left CesrAidWidth)
     -- Delegate cur_keys + cur_threshold to the reused Slice-2 F18 predicate.
     first ThresholdIllFormed (wellFormed cdCurKeys cdCurThreshold)
-    -- The committed next pair obeys the same F18 predicate (KERI n + nt).
-    first NextIllFormed (wellFormed cdNextKeys cdNextThreshold)
+    -- The committed next pair obeys the rule given (KERI n + nt).
+    first NextIllFormed (nextRule cdNextKeys cdNextThreshold)
     unless (all ((== 32) . BS.length) cdWitnesses) (Left WitnessWidth)
     when (length (nub cdWitnesses) /= length cdWitnesses) (Left DuplicateWitness)
     unless toadOk (Left ToadRange)
@@ -417,6 +433,13 @@ keyStateWellFormed KeyStateView{..} = do
     toadOk
         | null cdWitnesses = cdToad == 0
         | otherwise = 1 <= cdToad && cdToad <= fromIntegral (length cdWitnesses)
+
+{- | The key-state rules of an inception: the current pair obeys F18 (a positive
+signing quorum); the future pair obeys the inception rule, under which a
+numeric zero threshold with no commitments, or with commitments, is valid.
+-}
+inceptionKeyStateWellFormed :: KeyStateView -> Either DatumError ()
+inceptionKeyStateWellFormed = keyStateWith futureWellFormed
 
 {- | Well-formedness of the key state an inception declares: the same rules, and a next declaration that is either a
 non-empty set with a well-formed threshold ('nextDeclarationWellFormed') or the empty set with threshold zero.
@@ -430,7 +453,8 @@ keyMaterialDeclaration ::
     [ByteString] -> Threshold -> [ByteString] -> Threshold -> [ByteString] -> Integer -> Either DatumError ()
 keyMaterialDeclaration cur curT next nextT wits toad = do
     first ThresholdIllFormed (wellFormed cur curT)
-    unless (null next && nextT == Unweighted 0) $
+    -- a numeric zero is a valid declared future with or without commitments (draft #600, draft model's inception rule)
+    unless (nextT == Unweighted 0) $
         first NextIllFormed (nextDeclarationWellFormed next nextT)
     unless (all ((== 32) . BS.length) wits) (Left WitnessWidth)
     when (length (nub wits) /= length wits) (Left DuplicateWitness)
@@ -605,6 +629,29 @@ liveOfKeyState refund bornAt view@KeyStateView{..} =
         , lvKeys = keyMaterialOf view
         }
 
+{- | The exact qualified spelling of an inception's identifier and current keys, as
+signed (@i@ and @k@): the request key, the checkpoint's identity and its stored
+current keys, with their derivation codes. The raw bytes stay in the
+'KeyStateView' for signatures and the proof name.
+-}
+data QualifiedIdentity = QualifiedIdentity
+    { qiAid :: !ByteString
+    , qiCurKeys :: ![ByteString]
+    }
+    deriving stock (Show, Eq)
+
+{- | The live datum of a registration: the key state of 'liveOfKeyState' with the
+signed qualified identifier as its identity and the signed qualified keys, in
+signed order, as its current keys.
+-}
+liveOfInception ::
+    ByteString -> Integer -> KeyStateView -> QualifiedIdentity -> CheckpointDatumV2
+liveOfInception refund bornAt view QualifiedIdentity{..} =
+    case liveOfKeyState refund bornAt view of
+        live@Live{lvKeys} ->
+            live{lvAid = qiAid, lvKeys = lvKeys{kmCurKeys = qiCurKeys}}
+        pending -> pending
+
 -- | The qualified spellings the datum keeps: the identifier and each current key, exactly as the event signed them.
 data QualifiedSpelling = QualifiedSpelling
     { qsAid :: !ByteString
@@ -615,6 +662,20 @@ data QualifiedSpelling = QualifiedSpelling
 -- | The qualified spellings of an identifier text and a datum's key material.
 qualifiedSpellingOf :: ByteString -> KeyMaterial -> QualifiedSpelling
 qualifiedSpellingOf aid KeyMaterial{kmCurKeys} = QualifiedSpelling aid kmCurKeys
+
+{- | The qualified identity of a datum whose identifier carries the E code and whose current keys carry the D code, in
+the spelling of 'liveOfInception'.
+-}
+qualifiedOfView :: KeyStateView -> QualifiedIdentity
+qualifiedOfView d =
+    QualifiedIdentity
+        { qiAid = qb64Aid (cdCesrAid d)
+        , qiCurKeys = map qb64Verkey (cdCurKeys d)
+        }
+
+-- | The reconstruction's spelling of a qualified identity.
+identitySpelling :: QualifiedIdentity -> QualifiedSpelling
+identitySpelling QualifiedIdentity{..} = QualifiedSpelling qiAid qiCurKeys
 
 {- | The qualified spellings of a view whose identifier is an @E@ digest and whose current keys are @D@ keys, the way
 keripy spells an inception or a rotation.

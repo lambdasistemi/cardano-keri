@@ -774,8 +774,11 @@ thresholdJson (Weighted clauses) =
         , "clauses"
             .= map
                 ( map
-                    ( \(Weight num den) ->
-                        object ["numerator" .= num, "denominator" .= den]
+                    ( \weight ->
+                        let (num, den) = case weight of
+                                Weight n d -> (n, d)
+                                Group outer _ -> outer
+                         in object ["numerator" .= num, "denominator" .= den]
                     )
                 )
                 clauses

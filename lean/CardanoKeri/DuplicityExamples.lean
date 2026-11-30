@@ -145,6 +145,18 @@ theorem nested_weight_requires_inner_threshold :
     Threshold.satisfied (.weighted [[.group ⟨1,2⟩ [⟨1,2⟩,⟨1,2⟩,⟨1,2⟩], .key ⟨1,2⟩]])
       [1,2,3,4] [1,4] = false := by decide
 
+/-- Given a group whose members total one half beside a key of weight one, when the key signs alone, then the rule is refused:
+keripy refuses the unearnable group at admission, whatever another key could do on its own (A-017). The control with
+members totalling one is satisfied by the same key. -/
+theorem unearnable_group_refused_beside_a_sufficient_key :
+    Threshold.satisfied (.weighted [[.group ⟨1,1⟩ [⟨1,2⟩], .key ⟨1,1⟩]]) [1,2] [2] = false ∧
+    Threshold.satisfied (.weighted [[.group ⟨1,1⟩ [⟨1,2⟩,⟨1,2⟩], .key ⟨1,1⟩]]) [1,2,3] [3] = true := by decide
+
+/-- Given the same unearnable group in the declared next rule, when the declaration is checked, then it does not fit. -/
+theorem unearnable_group_refused_in_the_next_rule :
+    Threshold.fitsNextKeys (.weighted [[.group ⟨1,1⟩ [⟨1,2⟩], .key ⟨1,1⟩]]) 2 = false ∧
+    Threshold.fitsNextKeys (.weighted [[.group ⟨1,1⟩ [⟨1,2⟩,⟨1,2⟩], .key ⟨1,1⟩]]) 3 = true := by decide
+
 structure Scenario where
   name : String
   epoch : Nat

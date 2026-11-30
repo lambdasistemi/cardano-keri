@@ -65,10 +65,21 @@ def clauseSum : List Weight → List Bool → Fraction
 
 def clauseWidth (ws : List Weight) : Nat := (ws.map Weight.width).sum
 
+private def sumAtLeastOne (weights : List Fraction) : Bool :=
+  (weights.foldl Fraction.add ⟨0, 1⟩).atLeastOne
+
+/-- A group can earn its outer weight only when its members' fractions total at least one. keripy 1.3.5
+(`Tholder._processWeighted`) refuses a weighted rule at admission, in any clause, when a nested group's members
+total less than one ("All nested clause weight sums must be >= 1"), before it totals the clause. The refusal does not
+consider whether another key could satisfy the clause on its own (A-017). -/
+def Weight.earnable : Weight → Bool
+  | .key _ => true
+  | .group _ members => sumAtLeastOne members
+
 def clausesSatisfied : List (List Weight) → List Bool → Bool
   | [], signed => signed.isEmpty
   | c :: cs, signed =>
-    !c.isEmpty && c.all Weight.wellFormed &&
+    !c.isEmpty && c.all Weight.wellFormed && c.all Weight.earnable &&
     (clauseSum c (signed.take (clauseWidth c))).atLeastOne &&
     clausesSatisfied cs (signed.drop (clauseWidth c))
 
@@ -99,9 +110,6 @@ def Threshold.width : Threshold → Nat
   | .count n => n
   | .weighted clauses => (clauses.map clauseWidth).sum
 
-private def sumAtLeastOne (weights : List Fraction) : Bool :=
-  (weights.foldl Fraction.add ⟨0, 1⟩).atLeastOne
-
 /-- A declared weighted rule can be constructed only if every clause and
 every nested member list totals at least one. The width counts the members
 of a nested group. Numeric zero remains a valid declaration for the future. -/
@@ -109,8 +117,21 @@ def Threshold.fitsNextKeys (threshold : Threshold) (keyCount : Nat) : Bool :=
   decide (threshold.width ≤ keyCount) && match threshold with
     | .count _ => true
     | .weighted clauses => !clauses.isEmpty && clauses.all fun clause =>
-      sumAtLeastOne (clause.map fun | .key w | .group w _ => w) &&
-      clause.all fun | .key _ => true | .group _ members => sumAtLeastOne members
+      clause.all Weight.earnable &&
+      sumAtLeastOne (clause.map fun | .key w | .group w _ => w)
+
+/-- Every nested group of a clause totals at least one before the clause is totalled, for the current and the next rule
+alike: the admission check of keripy, in keripy's order. A group that cannot earn its outer weight refuses the rule even
+when an independent key would satisfy the clause on its own. -/
+theorem clausesSatisfied_unearnable (clauses : List (List Weight)) (signed : List Bool)
+    (clause : List Weight) (member : clause ∈ clauses) (unearnable : clause.all Weight.earnable = false) :
+    clausesSatisfied clauses signed = false := by
+  induction clauses generalizing signed with
+  | nil => simp at member
+  | cons c cs ih =>
+    rcases List.mem_cons.mp member with rfl | rest
+    · simp [clausesSatisfied, unearnable]
+    · simp [clausesSatisfied, ih _ rest]
 
 /-- Each key contributes once, in that list's order; clauses are conjunctive. -/
 def Threshold.satisfied (threshold : Threshold) (keys signers : List Nat) : Bool :=
@@ -120,6 +141,13 @@ def Threshold.satisfied (threshold : Threshold) (keys signers : List Nat) : Bool
   | .weighted clauses =>
     !clauses.isEmpty && (clauses.map clauseWidth).sum == keys.length &&
     clausesSatisfied clauses signed
+
+/-- Given a weighted rule with a clause holding a group whose members total less than one, when it is evaluated for
+any keys and signers, then it is not satisfied: the unearnable group beside an independently sufficient key is refused. -/
+theorem Threshold.satisfied_refuses_unearnable (clauses : List (List Weight)) (keys signers : List Nat)
+    (clause : List Weight) (member : clause ∈ clauses) (unearnable : clause.all Weight.earnable = false) :
+    (Threshold.weighted clauses).satisfied keys signers = false := by
+  simp [Threshold.satisfied, clausesSatisfied_unearnable clauses _ clause member unearnable]
 
 inductive EventKind where
   | inception | rotation | interaction | delegatedInception | delegatedRotation

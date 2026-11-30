@@ -8,7 +8,6 @@ import Cardano.KERI.AID.Checkpoint.Threshold (
     Threshold (..),
     ThresholdError (..),
     Weight (..),
-    admitted,
     evaluate,
     fitsNextKeys,
     futureWellFormed,
@@ -17,6 +16,7 @@ import Cardano.KERI.AID.Checkpoint.Threshold (
     satisfied,
     wellFormed,
  )
+import Cardano.KERI.AID.Checkpoint.Threshold qualified as Th
 import Data.ByteString (
     ByteString,
  )
@@ -608,10 +608,10 @@ spec = do
                 let unearnable = Weighted [[GroupWeight (1, 1) [(1, 2)], Weight 1 1]]
                     outerUnderOne = Weighted [[GroupWeight (1, 4) [(1, 1)]]]
                     admittedRule = Weighted [[GroupWeight (1, 2) [(1, 2), (1, 2)], Weight 1 2]]
-                admitted unearnable `shouldBe` False
-                admitted outerUnderOne `shouldBe` False
+                Th.admitted unearnable `shouldBe` False
+                Th.admitted outerUnderOne `shouldBe` False
                 satisfied outerUnderOne 1 (IntSet.fromList [0]) `shouldBe` False
-                admitted admittedRule `shouldBe` True
+                Th.admitted admittedRule `shouldBe` True
                 satisfied admittedRule 3 (IntSet.fromList [2]) `shouldBe` False
                 satisfied admittedRule 3 (IntSet.fromList [0, 1, 2]) `shouldBe` True
             it "the members of every group are totalled before the clause: a clause under one beside a group under one names the group" $ do

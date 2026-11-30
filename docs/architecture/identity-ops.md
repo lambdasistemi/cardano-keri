@@ -141,26 +141,38 @@ afterwards.
 
 !!! note "A stated limit: the size of a denominator in a threshold"
     The attested generation admits a weight of any denominator within the 1,024-byte event cap (answer A-013), and the chain
-    refuses none for its size. Reading a long denominator costs memory and steps that grow with its digits, so a very long one
-    does not fit a transaction. The builder checks this before it submits and refuses, saying why, with nothing submitted or
-    spent. Measured on the local chain, whole transactions, for the largest eligible event shapes (two keys, the weight 1
-    beside a zero weight over the denominator, no next keys, no witnesses), against the 16.5 million units of memory and 10
-    billion steps a transaction may spend. The builder declares 10% above the units a transaction used, and the sum of those
-    declarations must fit; the limits of the builder are those measured with that margin:
+    refuses none for its size. Reading a long denominator costs memory and steps, so a very long one does not fit a transaction.
+    The builder checks the units a transaction would declare against the limits of a transaction before it submits, and
+    refuses when they are over. The limits are measured on the local chain, in whole transactions, for the largest eligible event
+    shapes (two keys, the weight 1 beside a zero weight over the denominator, no next keys, no witnesses), against 16.5 million
+    units of memory and 10 billion steps. The builder declares 10% above the units a transaction used, and the sum of those
+    declarations must fit.
 
-    | transaction | limit the builder states | measured at that margin | at the units the transaction used | largest admitted |
+    Three different figures are given, and they are not the same thing:
+
+    | operation | limit the builder states (conservative) | largest settlement observed | fits at the units it used | largest admitted |
     |---|---|---|---|---|
-    | the attested advance of a rotation | 556 digits | 556 to 564 digits fit, by keys and run | 658 to 664 digits fit | 664 digits |
-    | the booking of an inception | 673 digits | 673 to 674 digits fit | all 717 (15.6 million of 16.5 million) | 717 digits |
+    | the booking of an inception | 673 denominator digits | 674 digits | all 717 digits (15.6 million of 16.5 million memory) | 717 digits |
+    | the attested advance of a rotation | 556 denominator digits | 564 digits | 658 to 664 digits, by keys and run | 664 digits |
 
-    The cost depends on the bytes of the event and not only on their count, so the cutoff is a range: across the keys and runs
-    measured, the cost of one digit count moved by about 12 thousand units of memory (0.07% of the limit), and between two
-    neighbouring digit counts the cost is not always increasing (for example 631 digits cost less than 630 with one set of
-    keys). Every digit count from 540 to 664 was evaluated one by one with two sets of keys; the verdicts within each run were
-    contiguous. The estimated figure of about 650 digits given earlier for a rotation was an estimate from the cost of the
-    reader alone; the measured whole transactions above replace it. The conviction of a rival rotation reads the same
-    denominator with the same reader; it has not been run whole at these sizes, so no limit is stated for it, and a controller
-    whose threshold text holds a longer denominator than the limits above blocks its own transactions, no other.
+    The stated limit is the lowest count measured to settle with the margin, in any run; it is a summary, not a rule, and the
+    builder gates by the units a transaction would declare and not by a digit count. The observed settlements are the largest that
+    settled in some run. The raw range is the count of digits that fit before the margin is added: the cost depends on the bytes of the event
+    and not only on their count (the same digit count cost about 12 thousand units of memory less in a second run with the same keys,
+    and 631 digits cost less than 630 with one set of keys), so the cutoff is a range across keys and runs. Every digit count from 540
+    to 664 was evaluated one by one with two sets of keys; the verdicts within each run were contiguous. The memory dimension is the
+    one that was over in every measured refusal; the steps stayed within their limit.
+
+    The digits counted are those of the denominator as an integer. The text of a weight in the signed event may be longer, because
+    leading zeros, spaces and signs are part of the signed text: the refusal states both the decimal digits of the integer and the bytes
+    of the longest threshold text as signed.
+
+    A booking refused for the units it would declare stops before it is submitted, but after the hash-proof premint it needs has
+    settled: the premint's fee is spent and its proof output stays with the controller, and the refusal says so. A refusal of the
+    command before the premint (for example, an identity already registered) spends nothing. The conviction of a rival rotation reads
+    the same denominator with the same reader; it has not been run whole at these sizes, so no limit is stated for it (an estimate
+    from the cost of its reader alone puts it near 15 million of the 16.5 million units of memory at the largest size). Rotation has
+    no command of its own yet, so its stated limit is not yet reported by a command.
 
 ### Under the accepted design
 
@@ -218,24 +230,6 @@ afterwards.
     oracle that settles it. The two rules disagree exactly on rotations that
     cut or add witnesses — that is, on witness replacement after a compromise.
 
-!!! note "A stated limit: the size of a denominator in a threshold"
-    The attested generation admits a weight of any denominator within the 1,024-byte event cap (answer A-013), and refuses none
-    for its size. Reading a long denominator costs memory and steps in proportion to the square of its digits, so a very long
-    one does not fit a transaction. Measured on the local chain, for the largest eligible event shapes (two keys, the weight 1
-    beside a zero weight over the denominator, no next keys, no witnesses), against the 16.5 million units of memory and 10
-    billion steps a transaction may spend:
-
-    | transaction | largest denominator that fits a transaction | largest admitted | fits when it declares the units it used |
-    |---|---|---|---|
-    | the attested advance of a rotation | 558 digits (the submission declares 10% above the units used; one of 558 digits settled) | 664 digits | up to 658 digits |
-    | the booking of an inception | 673 digits (the same margin; bookings of 665, 672 and 673 digits settled) | 717 digits | all 717 (15.6 million of 16.5 million) |
-
-    Above the first column a transaction built by the library is refused before submission, by the library's own check of the
-    units it would declare. The cutoffs are measurements of whole transactions. The conviction of a rival rotation reads the same
-    denominator with the same reader; its whole transaction has not been run at these sizes, and the cost of its reader at the
-    largest size (11.8 million of memory, against 1.8 million for a one-digit denominator) puts it, by estimate, near 15 million
-    of the 16.5 million. The next threshold of a checkpoint is read from its datum and stays cheap. A controller whose threshold
-    text holds a denominator longer than these blocks its own transaction, no other.
 
 ### Under the accepted design
 

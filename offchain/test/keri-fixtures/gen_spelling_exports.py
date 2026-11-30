@@ -17,6 +17,7 @@ import keripy_admission as ka  # noqa: E402
 from keri.core import eventing  # noqa: E402
 
 INCEPTIONS = ["I20", "I21", "I22", "I23", "I25", "I26", "I27", "I28", "I29", "I30", "I31", "I32", "I33", "I34", "I35", "I38", "I39"]
+LONG_DENOMINATOR_DIGITS = 700
 ROTATIONS = ["R19", "R20", "R21", "R22", "R23", "R24", "R25", "R26", "R27", "R30"]
 
 
@@ -32,6 +33,18 @@ def export(case_id):
     return b"".join(message(step) for step in steps)
 
 
+def long_denominator(digits):
+    """An inception of two keys whose current threshold is the weight 1 beside a zero weight over a denominator of `digits` nines.
+
+    The event is the longest shape the 1,024-byte event cap admits for a denominator (no next keys, no witnesses), signed by the first
+    key, which alone satisfies the threshold. It is not part of the admission corpus: it is the input of the booking journey that
+    refuses a booking whose threshold spells more denominator digits than the stated limit of a booking.
+    """
+    cur = ka.signers("long-denominator-cur", 2)
+    raw = ka.icp([s.verfer.qb64 for s in cur], kt=["1", "0/" + "9" * digits], ndigs=[], nt="0", wits=[], toad=0)
+    return message({"raw": raw, "sig_by": ka.idx(cur, [0])}), len(raw)
+
+
 def main(out):
     os.makedirs(out, exist_ok=True)
     lines = []
@@ -41,6 +54,12 @@ def main(out):
         with open(os.path.join(out, name), "wb") as handle:
             handle.write(stream)
         lines.append("%s  %s" % (hashlib.sha256(stream).hexdigest(), name))
+    stream, size = long_denominator(LONG_DENOMINATOR_DIGITS)
+    name = "long-denominator-inception.cesr"
+    with open(os.path.join(out, name), "wb") as handle:
+        handle.write(stream)
+    lines.append("%s  %s" % (hashlib.sha256(stream).hexdigest(), name))
+    print("%s: event of %d bytes, denominator of %d digits" % (name, size, LONG_DENOMINATOR_DIGITS))
     with open(os.path.join(out, "spelling-exports.sha256"), "w") as handle:
         handle.write("\n".join(lines) + "\n")
 

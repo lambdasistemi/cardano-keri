@@ -63,11 +63,13 @@ import Cardano.KERI.Deployment.RegistryChain (
     Attempt (..),
     AttemptStatus (..),
     Boundary (..),
+    DenominatorNote (..),
     Refusal (..),
     SubmitError (..),
     feeOf,
     generationBlueprint,
     renderBoundary,
+    renderBudgetOver,
     submitBoundary,
  )
 import Cardano.KERI.Deployment.RegistryFiles (FilesError (..), ReferenceRecord, StoredRecord (..), readStoredDeploymentFiles, writeFileNew)
@@ -423,7 +425,7 @@ renderRegisterFailureFor counterpart =
     premintLanded premintId proofIn custody =
         [ "the premint of the hash proof settled: "
             <> T.unpack (renderTransactionId premintId)
-            <> "; the proof output "
+            <> " (its fee is spent, as the premint-fee line above says); the proof output "
             <> renderTxIn proofIn
             <> case custody of
                 StaysWithController -> " stays with the controller"
@@ -435,8 +437,7 @@ renderRegisterFailureFor counterpart =
         BuildRefused _ -> True
         EvaluationFailed _ -> True
         PurposesDiffer _ -> True
-        BudgetExceeded _ -> True
-        BudgetExceededByDenominator{} -> True
+        BudgetExceeded _ _ -> True
         SigningRefused _ -> True
         NodeFailed _ -> True
         NotHandedOver _ _ -> True
@@ -654,16 +655,13 @@ renderSubmitFailure command kind premintSettled failure =
         BuildRefused refusal -> "build-refused: " <> evidence (show refusal)
         EvaluationFailed message -> "evaluation-failed: " <> evidence message
         PurposesDiffer message -> "purposes-differ: " <> evidence message
-        BudgetExceeded message -> "budget-exceeded: " <> evidence message
-        BudgetExceededByDenominator digits limit message ->
-            "budget-exceeded: the transaction would exceed the transaction memory limit because of the length of a denominator in the threshold ("
-                <> show digits
-                <> " digits; the longest measured to fit this operation is "
-                <> show limit
-                <> " digits); the "
+        BudgetExceeded over note ->
+            "budget-exceeded: "
+                <> renderBudgetOver over
+                <> maybe "" (("; " <>) . renderDenominatorNote kind) note
+                <> "; the "
                 <> kind
-                <> " was not submitted. "
-                <> evidence message
+                <> " was not submitted"
         SigningRefused message -> "signing-refused: " <> evidence message
         SubmissionRefused _ reason -> "submission-refused: " <> evidence (reasonText reason)
         NotHandedOver _ message -> "not-handed-over: " <> evidence message
@@ -671,6 +669,22 @@ renderSubmitFailure command kind premintSettled failure =
         NotObserved _ message -> "not-observed: " <> evidence message
         SettledReportInterrupted _ message -> "settled-report-interrupted: " <> evidence message
         NodeFailed message -> "node-failed: " <> evidence message
+
+{- | What the threshold spells against the limit stated for the operation. The decimal digits are those of the integer; the signed text is
+longer when it is written with leading zeros. The limit is stated conservatively, and no cause beyond the memory dimension being over is
+claimed.
+-}
+renderDenominatorNote :: String -> DenominatorNote -> String
+renderDenominatorNote kind (DenominatorNote digits signedBytes stated) =
+    "the threshold's longest denominator has "
+        <> show digits
+        <> " decimal digits as an integer and its longest signed threshold text is "
+        <> show signedBytes
+        <> " bytes; a "
+        <> kind
+        <> " above "
+        <> show stated
+        <> " denominator digits is stated as not fitting at the margin the builder declares (measured on the local chain; larger ones settled in some runs)"
 
 renderRefusal :: Refusal -> String
 renderRefusal = \case

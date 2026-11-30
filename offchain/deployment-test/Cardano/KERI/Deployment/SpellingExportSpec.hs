@@ -19,7 +19,8 @@ import Cardano.KERI.AID.Checkpoint.Datum (
  )
 import Cardano.KERI.AID.Checkpoint.Message (deriveAidAssetName)
 import Cardano.KERI.AID.Checkpoint.Registration qualified as Registration
-import Cardano.KERI.AID.Checkpoint.Threshold (Threshold (..), Weight (..))
+import Cardano.KERI.AID.Checkpoint.Threshold (Threshold (..), Weight (..), largestDenominatorDigits)
+import Cardano.KERI.AID.Checkpoint.ThresholdSpelling (longestThresholdText)
 import Cardano.KERI.ChainQuery (ActiveCheckpoint (..))
 import Cardano.KERI.Deployment.Advance (mkAdvancePackage, sha256Text)
 import Cardano.KERI.Deployment.KEL (
@@ -116,6 +117,14 @@ spec = describe "signed exports of the spellings keripy admits" $ do
                 cdToad datum `shouldBe` toad
                 cdNativeSn datum `shouldBe` 0
                 Registration.eventBinding datum (spellingOfView datum) (inceptionEvidence export) `shouldBe` Right ()
+    describe "the long denominator export: the input of the booking refused for the length of its denominator" $
+        it "is imported, its bytes bind, and its threshold spells 700 digits in 702 bytes of text" $ do
+            bytes <- load "long-denominator-inception.cesr"
+            export <- either fail pure (parseInceptionExport bytes)
+            let datum = inceptionDatum export
+            largestDenominatorDigits (cdCurThreshold datum) `shouldBe` 700
+            longestThresholdText (Registration.reEventBytes (inceptionEvidence export)) `shouldBe` 702
+            Registration.eventBinding datum (spellingOfView datum) (inceptionEvidence export) `shouldBe` Right ()
     describe "the advance path: the rotation importer, the advance binder and the advance package" $
         forM_ rotations $ \(name, kt, nt, toad) ->
             it (name <> " is imported with the thresholds it signs, its bytes bind and its package is made") $ do

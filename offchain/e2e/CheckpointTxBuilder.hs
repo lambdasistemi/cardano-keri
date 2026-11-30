@@ -7722,13 +7722,16 @@ spellingExportJourney startMs socket lsq ltxs = do
                 <> ["--funding-address", folderText, "--signing-key-file", folderKeyFile]
                 <> files
                 <> ["--request", request, "--snapshot", snapshot, "--snapshot-out", out]
-        succeeds label args = do
+        attempt label args = do
             (code, out, err) <-
                 withinSecs (timeoutSeconds * 10) label $
                     Proc.readCreateProcessWithExitCode
                         (Proc.proc "ckeri" args){Proc.cwd = Just workDir, Proc.env = Just (("SINGULAR_NETWORK_TIME", timeDirectory) : inherited)}
                         ""
             dbg (label <> " exit " <> show code <> "\nstdout:\n" <> out <> "\nstderr:\n" <> err)
+            pure (code, out, err)
+        succeeds label args = do
+            (code, out, err) <- attempt label args
             unless (code == ExitSuccess) $ fail (label <> " failed: " <> show code <> ": " <> err)
             pure out
         read' ref = do
@@ -7816,6 +7819,40 @@ spellingExportJourney startMs socket lsq ltxs = do
             pure snapshotOut
     afterRotations <- foldM (\snapshotIn (index, name) -> rotated (index, snapshotIn) name) (snapshotAfter (length bookings)) (zip [length bookings + 1 ..] ["r19", "r30"])
     _ <- pure afterRotations
+    -- a refusal before the premint: the identity of i20 is registered and folded, a second booking of it is refused by the command
+    -- with nothing submitted and nothing spent, and no premint is made
+    funds <- fmap (Set.fromList . map fst) (withinSecs 30 "payer funds" (queryUTxOs provider genesisAddr))
+    i20Path <- getDataFileName "deployment-test/fixtures/spelling-export-i20.cesr"
+    (againCode, againOut, againErr) <- attempt "ckeri registry register of i20 again" (registerArgsFor i20Path)
+    unless (againCode /= ExitSuccess) $ fail "the second booking of a registered identity was not refused"
+    unless (null (lineValue "premint-transaction" againOut)) $ fail ("a premint was made for a refused booking: " <> againOut)
+    unless ("already registered in this registry" `isInfixOf` againErr && "nothing was submitted; nothing was spent" `isInfixOf` againErr) $
+        fail ("the refusal before the premint does not say what it is: " <> againErr)
+    fundsAfterRefusal <- fmap (Set.fromList . map fst) (withinSecs 30 "payer funds" (queryUTxOs provider genesisAddr))
+    unless (fundsAfterRefusal == funds) $ fail "the payer's outputs changed on a refusal before the premint"
+    -- the booking refused after the premint: the threshold spells a denominator of 700 digits, the booking declares more memory than a
+    -- transaction may hold, the premint has settled and its fee is spent, the proof output is retained, the booking was not submitted
+    longPath <- getDataFileName "deployment-test/fixtures/long-denominator-inception.cesr"
+    (longCode, longOut, longErr) <- attempt "ckeri registry register of the long denominator" (registerArgsFor longPath)
+    unless (longCode /= ExitSuccess) $ fail "the booking of a denominator of 700 digits was not refused"
+    premintText <- requireJust "no premint transaction printed" (lineValue "premint-transaction" longOut)
+    proofText <- requireJust "no proof output printed" (lineValue "proof-output" longOut)
+    _ <- requireJust "no premint fee printed" (lineValue "premint-fee" longOut)
+    unless (null (lineValue "booking-output" longOut)) $ fail "a booking output was printed for a refused booking"
+    let said needle = unless (needle `isInfixOf` longErr) $ fail ("the refusal does not say " <> show needle <> ": " <> longErr)
+    said "budget-exceeded: the declared units are"
+    said "over in memory"
+    when ("over in memory and steps" `isInfixOf` longErr) $ fail "the refusal names steps, which are within the limit"
+    said "700 decimal digits as an integer"
+    said "702 bytes"
+    said "above 673 denominator digits is stated as not fitting"
+    said "the booking was not submitted"
+    said ("the premint of the hash proof settled: " <> premintText)
+    said "its fee is spent"
+    said ("the proof output " <> proofText <> " stays with the controller")
+    when ("nothing was spent" `isInfixOf` longErr) $ fail "the refusal after the premint says nothing was spent"
+    proofRef <- outputReferenceText proofText
+    _ <- read' proofRef
     Dir.removeDirectoryRecursive scratch
 
 -- ---------------------------------------------------------------------

@@ -20,6 +20,7 @@ module Cardano.KERI.AID.Checkpoint.ThresholdSpelling (
     tokenOffset,
     countOfText,
     fractionOfText,
+    longestThresholdText,
 ) where
 
 import Data.ByteString (ByteString)
@@ -279,3 +280,33 @@ digitsWithUnderscores base s
         | otherwise = Nothing
     hasDoubleUnderscore (x : y : r) = (x == '_' && y == '_') || hasDoubleUnderscore (y : r)
     hasDoubleUnderscore _ = False
+
+{- | The length in bytes of the longest text a signed event spells inside its current and its next threshold (@kt@ and @nt@): a
+weight's text, a count's text, a JSON number's digits, as the bytes stand, with every leading zero, space and sign. A threshold
+spelled with leading zeros is longer here than the integer it reads as is long in digits.
+-}
+longestThresholdText :: ByteString -> Int
+longestThresholdText raw = maximum (0 : [valueLongest (afterKey key) | key <- ["\"kt\":", "\"nt\":"]])
+  where
+    afterKey key = BS.drop (BS.length key) (snd (BS.breakSubstring key raw))
+    -- the longest text inside the one JSON value that starts the bytes: a string, a number, or an array of values
+    valueLongest bytes = go bytes (0 :: Int) 0
+    go bytes depth best = case BS.uncons bytes of
+        Nothing -> best
+        Just (b, rest)
+            | b == 34 ->
+                let (len, after) = stringLength rest 0
+                 in if depth == 0 then max best len else go after depth (max best len)
+            | b == 91 -> go rest (depth + 1) best
+            | b == 93 -> if depth <= 1 then best else go rest (depth - 1) best
+            | (b == 44 || b == 125) && depth == 0 -> best
+            | b >= 48 && b <= 57 ->
+                let digits = BS.length (BS.takeWhile (\c -> c >= 48 && c <= 57) bytes)
+                 in if depth == 0 then max best digits else go (BS.drop digits bytes) depth (max best digits)
+            | otherwise -> go rest depth best
+    -- the bytes of a string up to its closing quote, an escape counted as written
+    stringLength bytes acc = case BS.uncons bytes of
+        Nothing -> (acc, BS.empty)
+        Just (92, rest) -> stringLength (BS.drop 1 rest) (acc + 2)
+        Just (34, rest) -> (acc, rest)
+        Just (_, rest) -> stringLength rest (acc + 1)

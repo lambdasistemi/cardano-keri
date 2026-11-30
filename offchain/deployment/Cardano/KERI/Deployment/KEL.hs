@@ -76,7 +76,7 @@ import Data.ByteArray.Encoding (
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
 import Data.ByteString.Char8 qualified as B8
-import Data.Char (digitToInt, isAscii, isHexDigit)
+import Data.Char (digitToInt, isAscii, isDigit, isHexDigit)
 import Data.Foldable (toList)
 import Data.IntSet qualified as IntSet
 import Data.List (find, nub)
@@ -569,10 +569,10 @@ countOfText' number spelling
     | otherwise = do
         text <- decodedString spelling
         unless (T.all isAscii text) $ Left asciiRefusal
-        either Left pure (parseHexText "count" text)
+        parseHexText "count" text
   where
     readDecimal digits
-        | not (null digits) && all (\c -> c >= '0' && c <= '9') digits = Just (read digits)
+        | not (null digits) && all isDigit digits = Just (read digits)
         | otherwise = Nothing
 
 -- | The text of a JSON string from its raw spelling, escapes decoded.

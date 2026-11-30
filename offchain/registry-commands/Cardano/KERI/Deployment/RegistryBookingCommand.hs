@@ -719,10 +719,13 @@ renderDenominatorNote kind (DenominatorNote digits signedBytes stated) =
         <> " decimal digits as an integer and its longest signed threshold text is "
         <> show signedBytes
         <> " bytes; a "
-        <> kind
+        <> operation
         <> " above "
         <> show stated
         <> " denominator digits is stated as not fitting at the margin the builder declares (measured on the local chain; larger ones settled in some runs)"
+  where
+    -- the advance settles a rotation: the limit is stated for the rotation
+    operation = if kind == "advance" then "rotation" else kind
 
 renderRefusal :: Refusal -> String
 renderRefusal = \case

@@ -11,12 +11,12 @@ import Cardano.KERI.AID.Checkpoint.Threshold (
     evaluate,
     fitsNextKeys,
     futureWellFormed,
-    maxWeightDenom,
     nextDeclarationWellFormed,
     parseThresholdSpelling,
     satisfied,
     wellFormed,
  )
+import Cardano.KERI.AID.Checkpoint.Threshold qualified as Th
 import Data.ByteString (
     ByteString,
  )
@@ -190,11 +190,30 @@ spec = do
                     ]
 
     -- ------------------------------------------------------
-    -- Frozen V1 constant (pinned to a literal, not the export)
+    -- Groups (A-008): a group takes one key position per member and counts its outer weight once
     -- ------------------------------------------------------
-    describe "frozen V1 constant" $
-        it "maxWeightDenom == 2^32 == 4294967296" $
-            maxWeightDenom `shouldBe` 4294967296
+    describe "grouped weights" $ do
+        let keys3 = [k1, k2, k3]
+            groupThenKey = Weighted [[GroupWeight (1, 2) [(1, 2), (1, 2)], Weight 1 2]]
+        it "is well formed over the keys its members and weights take" $
+            wellFormed keys3 groupThenKey `shouldBe` Right ()
+        it "is refused over fewer keys than its width" $
+            wellFormed [k1, k2] groupThenKey `shouldBe` Left PartitionMismatch
+        it "is refused as a declaration when its members do not reach one" $
+            nextDeclarationWellFormed keys3 (Weighted [[GroupWeight (1, 2) [(1, 4), (1, 4)], Weight 1 2]])
+                `shouldBe` Left UnsatisfiableGroup
+        it "is refused when it has no members" $
+            wellFormed [k1] (Weighted [[GroupWeight (1, 1) [], Weight 1 1]]) `shouldBe` Left EmptyGroup
+        it "counts the outer weight once when the signed members reach one" $ do
+            evaluate groupThenKey 3 (IntSet.fromList [0, 1, 2]) `shouldBe` True
+            evaluate groupThenKey 3 (IntSet.fromList [0, 2]) `shouldBe` False
+            evaluate groupThenKey 3 (IntSet.fromList [2]) `shouldBe` False
+        it "is written and read back as the Aiken group, constructor one" $ do
+            let encoded = toBuiltinData groupThenKey
+            fromBuiltinData encoded `shouldBe` Just groupThenKey
+        it "is written as constructor one of the outer fraction and the member list" $
+            toBuiltinData (GroupWeight (1, 2) [(1, 2), (3, 4)])
+                `shouldBe` BuiltinData (Constr 1 [Constr 0 [I 1, I 2], List [Constr 0 [I 1, I 2], Constr 0 [I 3, I 4]]])
 
     -- ------------------------------------------------------
     -- toData / fromData roundtrip
@@ -211,7 +230,7 @@ spec = do
         it "1-of-1 Weighted" $ roundtrips (Weighted [[Weight 1 1]])
 
     -- ------------------------------------------------------
-    -- fromData rejects a non-canonical (unreduced) Weight (F18 rule 10)
+    -- fromData rejects an ill-formed Weight and keeps an unreduced one as declared
     -- ------------------------------------------------------
     describe "fromData canonicality" $ do
         let decode :: Data -> Maybe Threshold
@@ -219,9 +238,9 @@ spec = do
         it "accepts a reduced weight 1/2" $
             decode (Constr 1 [List [List [Constr 0 [I 1, I 2]]]])
                 `shouldBe` Just (Weighted [[Weight 1 2]])
-        it "rejects an unreduced weight 2/4 (rule 10)" $
+        it "keeps an unreduced weight 2/4 as declared" $
             decode (Constr 1 [List [List [Constr 0 [I 2, I 4]]]])
-                `shouldBe` Nothing
+                `shouldBe` Just (Weighted [[Weight 2 4]])
         it "rejects an over-unity weight 3/2" $
             decode (Constr 1 [List [List [Constr 0 [I 3, I 2]]]])
                 `shouldBe` Nothing
@@ -232,9 +251,9 @@ spec = do
                     [List [List [Constr 0 [I 0, I 1], Constr 0 [I 1, I 1]]]]
                 )
                 `shouldBe` Just (Weighted [[Weight 0 1, Weight 1 1]])
-        it "rejects a non-canonical zero weight 0/2 (rule 10)" $
+        it "keeps a zero weight 0/2 as declared" $
             decode (Constr 1 [List [List [Constr 0 [I 0, I 2]]]])
-                `shouldBe` Nothing
+                `shouldBe` Just (Weighted [[Weight 0 2]])
 
     -- ------------------------------------------------------
     -- Positional order sensitivity (security-significant)
@@ -317,11 +336,10 @@ spec = do
         it "rule 9: over-unity weight" $
             wellFormed [k1] (Weighted [[Weight 3 2]])
                 `shouldBe` Left OverUnityWeight
-        it "rule 10: unreduced rational" $
-            wellFormed [k1] (Weighted [[Weight 2 4]])
-                `shouldBe` Left UnreducedWeight
-        -- Literal bounds: these must fail if the frozen constant drifts.
-        it "rule 11: denominator == 4294967296 is accepted (boundary)" $
+        it "an unreduced rational is admitted" $
+            wellFormed [k1, k2] (Weighted [[Weight 2 4, Weight 2 4]])
+                `shouldBe` Right ()
+        it "a denominator of 4294967296 is admitted" $
             wellFormed
                 [k1, k2]
                 ( Weighted
@@ -332,7 +350,7 @@ spec = do
                     ]
                 )
                 `shouldBe` Right ()
-        it "rule 11: denominator == 4294967297 is rejected (boundary)" $
+        it "a denominator above 4294967296 is admitted" $
             wellFormed
                 [k1, k2]
                 ( Weighted
@@ -342,7 +360,7 @@ spec = do
                         ]
                     ]
                 )
-                `shouldBe` Left WeightOutOfBound
+                `shouldBe` Right ()
         it "rule 12: unsatisfiable clause (sum < 1)" $
             wellFormed [k1] (Weighted [[Weight 1 2]])
                 `shouldBe` Left UnsatisfiableClause
@@ -457,9 +475,9 @@ spec = do
                     `shouldBe` Constr 1 [List [List [Constr 1 [half, List [half, half]], half]]]
             it "decodes the interface's nested example back to the same threshold" $
                 fromBuiltinData (toBuiltinData nested) `shouldBe` Just nested
-            it "refuses a member fraction that is not reduced" $
+            it "admits a member fraction that is not reduced (A-013: the weight is kept as signed)" $
                 fromBuiltinData (BuiltinData (Constr 1 [List [List [Constr 1 [half, List [Constr 0 [I 2, I 4], half]]]]]))
-                    `shouldBe` (Nothing :: Maybe Threshold)
+                    `shouldBe` Just (Weighted [[GroupWeight (1, 2) [(2, 4), (1, 2)]]])
             it "refuses a group nested inside a group: nesting ends at the members' fractions" $
                 fromBuiltinData (BuiltinData (Constr 1 [List [List [Constr 1 [half, List [Constr 1 [half, List [half]], half]]]]]))
                     `shouldBe` (Nothing :: Maybe Threshold)
@@ -579,8 +597,27 @@ spec = do
                 keyStateInceptionWellFormed (keyStateOf three admitted) `shouldBe` Right ()
                 validateInceptionDatum Icp (keyStateOf two modelValid) `shouldBe` Right ()
         describe "what stays as it was" $ do
-            it "a current rule with a group below one, met by a flat weight, is as well formed as before: the model asks the declaration only" $
-                wellFormed three innerBelowOne `shouldBe` Right ()
+            it "a current rule with a group below one, met by a flat weight, is refused as the declared next rule is (A-017: keripy asks both)" $ do
+                wellFormed three innerBelowOne `refusedBecause` "UnsatisfiableGroup"
+                nextDeclarationWellFormed three innerBelowOne `refusedBecause` "UnsatisfiableGroup"
+            it "no signing set satisfies a rule whose group cannot earn its outer weight, beside an independently sufficient key" $ do
+                let unearnable = Weighted [[GroupWeight (1, 1) [(1, 2)], Weight 1 1]]
+                satisfied unearnable 2 (IntSet.fromList [1]) `shouldBe` False
+                satisfied (Weighted [[GroupWeight (1, 1) [(1, 2), (1, 2)], Weight 1 1]]) 3 (IntSet.fromList [2]) `shouldBe` True
+            it "admission is asked without signers, and authorization is a separate step over an admitted rule" $ do
+                let unearnable = Weighted [[GroupWeight (1, 1) [(1, 2)], Weight 1 1]]
+                    outerUnderOne = Weighted [[GroupWeight (1, 4) [(1, 1)]]]
+                    admittedRule = Weighted [[GroupWeight (1, 2) [(1, 2), (1, 2)], Weight 1 2]]
+                Th.admitted unearnable `shouldBe` False
+                Th.admitted outerUnderOne `shouldBe` False
+                satisfied outerUnderOne 1 (IntSet.fromList [0]) `shouldBe` False
+                Th.admitted admittedRule `shouldBe` True
+                satisfied admittedRule 3 (IntSet.fromList [2]) `shouldBe` False
+                satisfied admittedRule 3 (IntSet.fromList [0, 1, 2]) `shouldBe` True
+            it "the members of every group are totalled before the clause: a clause under one beside a group under one names the group" $ do
+                let both = Weighted [[GroupWeight (1, 4) [(1, 4)], Weight 1 4]]
+                fitsNextKeys 2 both `shouldBe` Left UnsatisfiableGroup
+                wellFormed [k1, k2] both `shouldBe` Left UnsatisfiableGroup
             it "a current rule with an empty group has no position to sign and is refused" $
                 wellFormed [k1] (Weighted [[Weight 1 1, GroupWeight (1, 2) []]]) `refusedBecause` "EmptyGroup"
             it "the flat declarations keep their verdicts" $ do

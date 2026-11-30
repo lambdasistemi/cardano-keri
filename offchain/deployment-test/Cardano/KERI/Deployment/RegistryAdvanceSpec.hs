@@ -307,6 +307,24 @@ rotatesOf identifier previous sn keys signers threshold =
 
 spec :: Spec
 spec = describe "#602 the live checkpoint is advanced by the rotation of its signed export, over the events that wrote it" $ do
+    describe "an export whose opening spells its sequence number as a JSON number (A-011): the planning of the command reads the headers" $
+        mapM_
+            ( \(name, what) ->
+                it (name <> ": " <> what <> ", planned over the opening that wrote the checkpoint") $ do
+                    exported <- getDataFileName ("deployment-test/fixtures/spelling-export-" <> name <> ".cesr") >>= BS.readFile
+                    world <- attestedWorld
+                    live <- liveOfStream exported
+                    events <- either fail pure (streamEvents exported)
+                    opening <- case events of
+                        first : _ -> pure (streamRaw first)
+                        [] -> fail "the export holds no event"
+                    case planOver world live [opening] exported of
+                        Right (_, planned) -> cdNativeSn (rotationDatum planned) `shouldBe` 1
+                        Left refusal -> expectationFailure ("the rotation was refused: " <> show refusal)
+            )
+            [ ("r33", "a numeric opening and a rotation that spells its sequence as a string")
+            , ("r34", "a numeric opening and a rotation that spells its sequence as a number too")
+            ]
     describe "the export of the wrong commitment (the matched keripy export, other keys revealed)" $ do
         it "is the committed fixture exactly as the generator makes it from the matched export" $ do
             stream' <- matched

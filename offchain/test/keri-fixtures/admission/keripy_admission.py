@@ -53,13 +53,15 @@ def finish(sad, self_addressing_prefix=False):
     if self_addressing_prefix:
         sad["i"] = "#" * 44
     sad["v"] = "KERI10JSON000000_"
-    size = len(json.dumps(sad, separators=(",", ":")).encode())
+    # keripy's own serialisation: non-ASCII text stays UTF-8, only control characters are escaped
+    dump = lambda: json.dumps(sad, separators=(",", ":"), ensure_ascii=False).encode()
+    size = len(dump())
     sad["v"] = "KERI10JSON%06x_" % size
-    said = coring.Diger(ser=json.dumps(sad, separators=(",", ":")).encode(), code=coring.MtrDex.Blake3_256).qb64
+    said = coring.Diger(ser=dump(), code=coring.MtrDex.Blake3_256).qb64
     sad["d"] = said
     if self_addressing_prefix:
         sad["i"] = said
-    return json.dumps(sad, separators=(",", ":")).encode()
+    return dump()
 
 
 def sad_of(raw):
@@ -72,8 +74,8 @@ def icp(keys, kt="1", ndigs=(), nt="1", wits=(), toad=0, sn="0", basic=False):
     return finish(sad, self_addressing_prefix=not basic)
 
 
-def rot(pre, prior, sn, keys, kt="1", ndigs=(), nt="1", wits_cut=(), wits_add=(), toad=0, data=()):
-    sad = {"v": "", "t": "rot", "d": "", "i": pre, "s": str(sn), "p": prior, "kt": kt, "k": list(keys),
+def rot(pre, prior, sn, keys, kt="1", ndigs=(), nt="1", wits_cut=(), wits_add=(), toad=0, data=(), sn_json=None):
+    sad = {"v": "", "t": "rot", "d": "", "i": pre, "s": str(sn) if sn_json is None else sn_json, "p": prior, "kt": kt, "k": list(keys),
            "nt": nt, "n": list(ndigs), "bt": str(toad), "br": list(wits_cut), "ba": list(wits_add), "a": list(data)}
     return finish(sad)
 
@@ -153,7 +155,7 @@ def run_steps(steps):
 class Line:
     """One identifier's events as the cases build them; keeps the SAID chain."""
 
-    def __init__(self, name, n=2, kt=None, nt=None, wits=0, toad=0):
+    def __init__(self, name, n=2, kt=None, nt=None, wits=0, toad=0, sn="0"):
         self.name = name
         self.cur = signers(name + "-cur", n)
         self.nxt = signers(name + "-nxt", n)
@@ -163,7 +165,7 @@ class Line:
         self.nt = nt if nt is not None else str(n)
         self.toad = toad
         self.raw_icp = icp([s.verfer.qb64 for s in self.cur], kt=self.kt, ndigs=[digest(s) for s in self.nxt], nt=self.nt,
-                           wits=[w.verfer.qb64 for w in self.w], toad=toad)
+                           wits=[w.verfer.qb64 for w in self.w], toad=toad, sn=sn)
         sad = sad_of(self.raw_icp)
         self.pre, self.last = sad["i"], sad["d"]
 
@@ -188,11 +190,12 @@ def full_icp(L):
 
 
 def first_rot(L, **kw):
+    sn = kw.pop("sn", 1)
     kw.setdefault("keys", [s.verfer.qb64 for s in L.nxt])
     kw.setdefault("kt", L.kt)
     kw.setdefault("ndigs", [digest(s) for s in L.nn])
     kw.setdefault("nt", L.nt)
-    return rot(L.pre, L.last, 1, **kw)
+    return rot(L.pre, L.last, sn, **kw)
 
 
 def subject(label, raw, sig_by, wit_by=(), role="subject"):
@@ -232,6 +235,31 @@ inception("I15", "ill-formed next threshold (3/2) in an inception", n=2, nt=["3/
 inception("I16", "next threshold above the next-key count (3 of 2 digests)", n=2, nt="3")
 inception("I17", "witness threshold above the witness count (toad 2, one witness)", n=2, wits=1, toad=2)
 inception("I20", "integer threshold written as a JSON number", n=2, kt=2)
+inception("I21", "integer next threshold written as a JSON number", n=2, nt=2)
+inception("I22", "integer thresholds written with leading zeros", n=2, kt="02", nt="0002")
+inception("I23", "integer thresholds written as Python reads hexadecimal (a prefix, a plus sign, a space)", n=2, kt="0x2", nt=" +2")
+inception("I24", "weights written padded and signed, the next weights unreduced", n=3, kt=["1/2", " 1/2", "+1/2"], nt=["2/4", "1/2", "+1/2"], sig=[0, 1])
+inception("I25", "current weights written unreduced (2/4, 2/4)", n=2, kt=["2/4", "2/4"], nt=["1/2", "1/2"])
+inception("I26", "satisfiable weights with denominators above 2^32", n=2, kt=["4294967297/4294967297", "1/2"], nt=["8589934591/8589934592", "1/8589934592"])
+inception("I27", "witness threshold written with a plus sign and a hexadecimal prefix", n=2, toad="+0x0")
+inception("I28", "sequence number written with a minus sign (zero)", n=2, sn="-0")
+inception("I29", "thresholds written with an underscore after the hexadecimal prefix", n=2, kt="0x_2", nt="0x_2")
+inception("I33", "sequence number written as a JSON number", n=2, sn=0)
+inception("I30", "threshold written with a tab, a JSON escape, before the digit", n=2, kt="\t2")
+inception("I31", "threshold written with a no-break space before the digit", n=2, kt="\u00a02")
+inception("I32", "threshold written with an Arabic-Indic digit", n=2, kt="\u0662")
+inception("I34", "the ASCII twin of I31: threshold written with a space before the digit", n=2, kt=" 2")
+inception("I35", "the ASCII twin of I32: threshold written with the ASCII digit", n=2, kt="2")
+inception("I38", "a weight that is a group, beside a key weight, in the current and the next threshold", n=3, kt=[{"1/2": ["1/2", "1/2"]}, "1/2"], nt=[{"1/2": ["1/2", "1/2"]}, "1/2"])
+inception("I39", "a group in a clause and a second clause of its own", n=4, kt=[[{"1/2": ["1/2", "1/2"]}, "1/2"], ["1"]], nt=[[{"1/2": ["1/2", "1/2"]}, "1/2"], ["1"]])
+inception("I44", "the ASCII twin of I36: sequence number written with a space before the digit", n=2, sn=" 0")
+inception("I45", "the ASCII twin of I37: witness threshold written with a space before the digit", n=2, toad=" 0")
+inception("I40", "a group whose members total one half, beside a key of weight one that signs alone, in the current threshold", n=2, kt=[{"1": ["1/2"]}, "1"], nt="1", sig=[1])
+inception("I41", "the control of I40: the group's members total one", n=3, kt=[{"1": ["1/2", "1/2"]}, "1"], nt="1", sig=[2])
+inception("I42", "a group whose members total one half, beside a key of weight one, in the next threshold", n=2, kt="1", nt=[{"1": ["1/2"]}, "1"])
+inception("I43", "the control of I42: the group's members total one", n=3, kt="1", nt=[{"1": ["1/2", "1/2"]}, "1"])
+inception("I36", "sequence number written with a no-break space", n=2, sn="\u00a00")
+inception("I37", "witness threshold written with a no-break space", n=2, toad="\u00a00")
 
 
 def _duplicate_witnesses():
@@ -285,6 +313,38 @@ lineage_case("R17", "rotation", "rotation", "rotation to an empty next commitmen
 lineage_case("R18", "rotation", "rotation", "prior next threshold 1 of 2; revealed keys are one committed key and one new key, both sign",
              lambda L: [full_icp(L), subject("rot", first_rot(L, keys=[L.nxt[0].verfer.qb64, L.nn[0].verfer.qb64], kt="2"),
                                              [(L.nxt[0], 0), (L.nn[0], 1)])], nt="1")
+lineage_case("R19", "rotation", "rotation", "rotation whose signing threshold is written as a JSON number",
+             lambda L: [full_icp(L), subject("rot", first_rot(L, kt=2), sign_new(L))])
+lineage_case("R20", "rotation", "rotation", "rotation whose next threshold is written as a JSON number",
+             lambda L: [full_icp(L), subject("rot", first_rot(L, nt=2), sign_new(L))])
+lineage_case("R22", "rotation", "rotation", "rotation whose sequence number is written with a hexadecimal prefix",
+             lambda L: [full_icp(L), subject("rot", first_rot(L, sn="0x1"), sign_new(L))])
+lineage_case("R23", "rotation", "rotation", "rotation whose witness threshold is written with an underscore after the hexadecimal prefix",
+             lambda L: [full_icp(L), subject("rot", first_rot(L, toad="0x_0"), sign_new(L))])
+lineage_case("R24", "rotation", "rotation", "rotation whose signing threshold is written with a no-break space before the digit",
+             lambda L: [full_icp(L), subject("rot", first_rot(L, kt="\u00a02"), sign_new(L))])
+lineage_case("R25", "rotation", "rotation", "rotation whose signing threshold is written with an Arabic-Indic digit",
+             lambda L: [full_icp(L), subject("rot", first_rot(L, kt="\u0662"), sign_new(L))])
+lineage_case("R30", "rotation", "rotation", "rotation whose signing threshold is one group of both revealed keys",
+             lambda L: [full_icp(L), subject("rot", first_rot(L, kt=[{"1": ["1/2", "1/2"]}]), sign_new(L))])
+lineage_case("R26", "rotation", "rotation", "the ASCII twin of R24: signing threshold written with a space before the digit",
+             lambda L: [full_icp(L), subject("rot", first_rot(L, kt=" 2"), sign_new(L))])
+lineage_case("R27", "rotation", "rotation", "the ASCII twin of R25: signing threshold written with the ASCII digit",
+             lambda L: [full_icp(L), subject("rot", first_rot(L, kt="2"), sign_new(L))])
+lineage_case("R28", "rotation", "rotation", "rotation whose sequence number is written with a no-break space",
+             lambda L: [full_icp(L), subject("rot", first_rot(L, sn="\u00a01"), sign_new(L))])
+lineage_case("R29", "rotation", "rotation", "rotation whose witness threshold is written with a no-break space",
+             lambda L: [full_icp(L), subject("rot", first_rot(L, toad="\u00a00"), sign_new(L))])
+lineage_case("R31", "rotation", "rotation", "the ASCII twin of R28: sequence number written with a space before the digit",
+             lambda L: [full_icp(L), subject("rot", first_rot(L, sn=" 1"), sign_new(L))])
+lineage_case("R32", "rotation", "rotation", "the ASCII twin of R29: witness threshold written with a space before the digit",
+             lambda L: [full_icp(L), subject("rot", first_rot(L, toad=" 0"), sign_new(L))])
+lineage_case("R33", "rotation", "rotation", "rotation after an inception whose sequence number is a JSON number",
+             lambda L: [full_icp(L), subject("rot", first_rot(L), sign_new(L))], sn=0)
+lineage_case("R34", "rotation", "rotation", "rotation whose own sequence number is a JSON number, after an inception whose is too",
+             lambda L: [full_icp(L), subject("rot", first_rot(L, sn_json=1), sign_new(L))], sn=0)
+lineage_case("R21", "rotation", "rotation", "rotation whose signing weights are written unreduced",
+             lambda L: [full_icp(L), subject("rot", first_rot(L, kt=["2/4", "2/4"]), sign_new(L))])
 
 # ---- rotations with witnesses: the derived witness list is (old list minus cuts) plus adds, receipts index into it
 _extra_witnesses = lambda: signers("W-extra", 2, transferable=False)
@@ -375,6 +435,11 @@ def frac(text):
     return [int(t), 1]
 
 
+def count(value):
+    """A sequence number or a witness threshold as the model reads it: a JSON number is a decimal integer, a string is base 16."""
+    return value if isinstance(value, int) else int(value, 16)
+
+
 def threshold_json(sith):
     """The model's `Threshold` from the wire's kt/nt (a string count or a weight list)."""
     if isinstance(sith, int) or (isinstance(sith, str) and not sith.startswith("[")):
@@ -384,15 +449,18 @@ def threshold_json(sith):
             return {"unparsed": str(sith)}
     clauses = sith if sith and isinstance(sith[0], list) else [sith]
     out = []
-    for clause in clauses:
-        row = []
-        for w in clause:
-            if isinstance(w, dict):
-                (outer, inner), = w.items()
-                row.append({"group": [frac(outer), [frac(x) for x in inner]]})
-            else:
-                row.append({"key": frac(w)})
-        out.append(row)
+    try:
+        for clause in clauses:
+            row = []
+            for w in clause:
+                if isinstance(w, dict):
+                    (outer, inner), = w.items()
+                    row.append({"group": [frac(outer), [frac(x) for x in inner]]})
+                else:
+                    row.append({"key": frac(w)})
+            out.append(row)
+    except (ValueError, TypeError):
+        return {"unparsed": str(sith)}  # a weight no fraction reads: keripy refuses it, and no datum can denote it
     return {"weighted": out}
 
 
@@ -410,11 +478,11 @@ def content_json(sad, universe):
     seals = [json.dumps(x, sort_keys=True, separators=(",", ":")) for x in sad.get("a", [])] + \
             [json.dumps(x, sort_keys=True, separators=(",", ":")) for x in sad.get("c", [])]
     return {
-        "aid": kid(sad["i"]), "sn": int(sad["s"], 16), "kind": {"icp": "inception", "rot": "rotation"}[sad["t"]],
+        "aid": kid(sad["i"]), "sn": count(sad["s"]), "kind": {"icp": "inception", "rot": "rotation"}[sad["t"]],
         "priorDigest": kid("said:" + sad.get("p", "")), "keys": [kid(k) for k in sad.get("k", [])],
         "threshold": threshold_json(sad.get("kt", "1")), "nextKeys": opened(sad.get("n", []), universe),
         "nextThreshold": threshold_json(sad.get("nt", "1")), "cuts": [kid(w) for w in sad.get("br", [])],
-        "adds": [kid(w) for w in sad.get("ba", [])], "witnessThreshold": int(sad.get("bt", "0"), 16),
+        "adds": [kid(w) for w in sad.get("ba", [])], "witnessThreshold": count(sad.get("bt", "0")),
         "extension": [kid("seal:" + s) for s in seals], "eventDigest": sad["d"]}
 
 
@@ -458,7 +526,7 @@ def lean_rows(case, steps, results):
                 w = derived_after[t[1]] if t[1] < len(derived_after) else "out-of-range"
                 receipts.append({"signer": kid(w), "verified": w == t[0].verfer.qb64})
             content = content_json(sad, universe | set(sad.get("k", [])))
-            prior_json = {"aid": kid(psad["i"]), "sn": int(psad["s"], 16), "delegated": False,
+            prior_json = {"aid": kid(psad["i"]), "sn": count(psad["s"]), "delegated": False,
                           "nextKeys": opened(psad.get("n", []), universe), "nextThreshold": threshold_json(psad.get("nt", "1")),
                           "witnesses": [kid(w) for w in derived]}
             structure = (sad["p"] == last_said and sad["i"] == psad["i"])

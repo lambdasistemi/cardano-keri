@@ -8,9 +8,9 @@
 use aiken/cbor
 use cardano_keri/checkpoint/threshold.{
   DuplicateKey, EmptyClause, EmptyKeys, Invalid, KeyWidth, NegativeNum,
-  NonPositiveDen, OverUnityWeight, PartitionMismatch, Threshold, UnreducedWeight,
-  UnsatisfiableClause, Unweighted, UnweightedRange, Valid, Weight,
-  WeightOutOfBound, Weighted, evaluate, max_weight_denom, well_formed,
+  NonPositiveDen, OverUnityWeight, PartitionMismatch, Threshold,
+  UnsatisfiableClause, Unweighted, UnweightedRange, Valid, Weight, Weighted,
+  evaluate, well_formed,
 }
 use cardano_keri/checkpoint/vectors
 
@@ -70,14 +70,6 @@ test cbor_zero_weight() {
   cbor.serialise(
     Weighted([[Weight { num: 0, den: 1 }, Weight { num: 1, den: 1 }]]),
   ) == vectors.golden_threshold_zero_weight
-}
-
-// ---------------------------------------------------------
-// Frozen V1 constant (pinned to a literal, not the export)
-// ---------------------------------------------------------
-
-test frozen_max_weight_denom() {
-  max_weight_denom == 4294967296
 }
 
 // ---------------------------------------------------------
@@ -199,10 +191,11 @@ test wf_rule9_over_unity() {
   )
 }
 
-test wf_rule10_unreduced() {
-  well_formed([k1], Weighted([[Weight { num: 2, den: 4 }]])) == Invalid(
-    UnreducedWeight,
-  )
+test wf_unreduced_weights_are_admitted() {
+  well_formed(
+    [k1, k2],
+    Weighted([[Weight { num: 2, den: 4 }, Weight { num: 2, den: 4 }]]),
+  ) == Valid
 }
 
 // Literal bounds: these must fail if the frozen constant drifts.
@@ -220,7 +213,7 @@ test wf_rule11_denom_at_bound_accepted() {
   ) == Valid
 }
 
-test wf_rule11_denom_over_bound_rejected() {
+test wf_denominators_above_two_to_the_thirty_two_are_admitted() {
   well_formed(
     [k1, k2],
     Weighted(
@@ -231,7 +224,7 @@ test wf_rule11_denom_over_bound_rejected() {
         ],
       ],
     ),
-  ) == Invalid(WeightOutOfBound)
+  ) == Valid
 }
 
 test wf_rule12_unsatisfiable_clause() {

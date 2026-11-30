@@ -50,9 +50,19 @@ for c in data["cases"]:
                 diffs_lean.append("%s: keripy %s, Lean %s" % (s or "none", k["satisfied"][s], L[s]))
             if rep and wf and aiken.get("ev_%s_%s" % (c["id"], s or "none")) != k["satisfied"][s]:
                 diffs_aiken.append("%s: keripy %s, Aiken %s" % (s or "none", k["satisfied"][s], aiken.get("ev_%s_%s" % (c["id"], s or "none"))))
-    ldesc = "no row" if L is None else ("evaluates; all %d subsets as keripy" % len(L) if kadmits and not diffs_lean else
-                                        ("differs on " + "; ".join(diffs_lean[:3]) if kadmits else
-                                         "evaluates a threshold keripy refuses: satisfied by %d of %d subsets" % (sum(L.values()), len(L))))
+    admitted = lean[c["id"]].get("admitted")
+    if admitted is None:
+        die("the model driver gave no admission for " + c["id"])
+    if L is None:
+        ldesc = "no row"
+    elif not admitted:
+        ldesc = "refuses: a weight above one or a denominator that is not positive"
+    elif kadmits and not diffs_lean:
+        ldesc = "evaluates; all %d subsets as keripy" % len(L)
+    elif kadmits:
+        ldesc = "differs on " + "; ".join(diffs_lean[:3])
+    else:
+        ldesc = "evaluates a threshold keripy refuses: satisfied by %d of %d subsets" % (sum(L.values()), len(L))
     if not rep:
         adesc = "not representable in the codec's types"
     elif not wf:
@@ -61,7 +71,7 @@ for c in data["cases"]:
         adesc = "well formed; " + ("evaluate as keripy on all subsets" if kadmits and not diffs_aiken else ("evaluate differs on " + "; ".join(diffs_aiken[:3]) if kadmits else "evaluate answers"))
     # each engine is judged on its own: a difference of one engine is never covered by a difference of the other
     if kadmits:
-        lean_direction = "model differs" if diffs_lean else "agree"
+        lean_direction = "WE-REFUSE in the model (admission)" if not admitted else ("model differs" if diffs_lean else "agree")
         if not rep:
             aiken_direction = "chain cannot hold what keripy admits"
         elif not wf:
@@ -71,7 +81,7 @@ for c in data["cases"]:
         else:
             aiken_direction = "agree"
     else:
-        lean_direction = "WE-ACCEPT in the model (satisfiable on %d subsets)" % sum(L.values()) if L is not None and any(L.values()) else "agree"
+        lean_direction = "WE-ACCEPT in the model (satisfiable on %d subsets)" % sum(L.values()) if admitted and L is not None and any(L.values()) else "agree"
         aiken_direction = "WE-ACCEPT in the codec (well formed)" if rep and wf else "agree"
     direction = "; ".join(d for d in (lean_direction, aiken_direction) if d != "agree") or "agree"
     rows.append({"id": c["id"], "sith": c["sith"], "n": c["n"], "keripy": kdesc, "lean": ldesc, "aiken": adesc, "direction": direction,

@@ -17,6 +17,7 @@ import Test.Hspec
 import CheckpointTxBuilder (
     bookingRefusedWithoutAttestationJourney,
     bookingSettlementsJourney,
+    largeDenominatorJourney,
     productionFrozenTopUpScenario,
     productionRegisterAdvanceScenario,
     productionRegisterConvictScenario,
@@ -42,6 +43,11 @@ spec = describe "#136 register a small identity end to end" $ do
         it
             "#559 refuses a booking without its inception attestation at the application's mint on the local node, books nothing, and settles the same booking with its attestation"
             bookingRefusedWithoutAttestationJourney
+
+    around stagedCheckpointDevnet $ do
+        it
+            "#607 the largest denominators the 1,024-byte cap admits, in whole transactions: a booking and a fold, and rotations up to the largest that fits a transaction"
+            largeDenominatorJourney
 
     around stagedCheckpointDevnet $ do
         it

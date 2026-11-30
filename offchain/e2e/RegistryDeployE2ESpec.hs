@@ -23,6 +23,7 @@ import CheckpointTxBuilder (
     attestedDeployJourney,
     registryBookingJourney,
     registryDeployJourney,
+    spellingExportJourney,
     stagedBareDevnetStarted,
  )
 
@@ -44,6 +45,10 @@ spec = do
         it
             "runs the registry journey with the folds signed from a vault made by the code of singular, the passphrase on descriptor 0, and refuses a vault the passphrase does not open with nothing spent"
             (stagedBareDevnetStarted 1_200 (registryBookingJourney FoldWithVault))
+    describe "#607 the signed exports of the spellings keripy admits, through the entry points of a controller" $
+        it
+            "books and folds six inceptions with the installed commands, reads each checkpoint from the node, submits the rotation of four exports with their signatures attached and reads the successor, refuses a second booking before the premint with nothing spent, and refuses a booking whose threshold spells 700 denominator digits after the premint with the premint's fee spent and its proof output retained"
+            (stagedBareDevnetStarted 1_800 spellingExportJourney)
     describe "#351 measurement: the registry deploy journey at preprod's timing" $
         it
             "records the submit and settle times of the booking, the hash-proof premint and the fold"

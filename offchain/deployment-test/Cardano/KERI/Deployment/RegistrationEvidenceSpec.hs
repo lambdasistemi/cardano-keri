@@ -255,10 +255,10 @@ spec = describe "offset-free registration evidence" $ do
                 1_007_000_000
                 (inceptionEvidence export)
                 `shouldBe` Left R6EventNotCanonical
-    describe "the sequence number is the canonical spelling" $ do
+    describe "the sequence number is read as signed (A-011): any spelling of the datum's value, no other value" $ do
         -- a key-derived prefix is not a digest of the body, so the spelling is the only difference
-        let spelledAs replacement =
-                it ("s = " <> show replacement <> " is refused as a sequence mismatch") $ do
+        let spelledAs expected replacement =
+                it ("s = " <> show replacement <> (if expected == Left R6EventNotCanonical then " is refused as a sequence mismatch" else " is a spelling of the value: it binds, and the signatures do not cover the respelled bytes")) $ do
                     refs <- loadReferences
                     let r = pick "I01" refs
                     export <- exportOf r
@@ -272,9 +272,10 @@ spec = describe "offset-free registration evidence" $ do
                         (inceptionDatum export)
                         1_007_000_000
                         evidence
-                        `shouldBe` Left R6EventNotCanonical
-        mapM_ spelledAs ["00", "0x0", "", "1", "A", "\\u0030", "\\u0030\\u0030"]
-        it "a respelled body of a self-addressing prefix is refused earlier, as not derived" $ do
+                        `shouldBe` expected
+        mapM_ (spelledAs (Left R6EventNotCanonical)) ["", "1", "A", "\\u0030", "\\u0030\\u0030"]
+        mapM_ (spelledAs (Left R7QuorumUnsatisfied)) ["00", "0x0"]
+        it "a respelled body of a self-addressing prefix binds as a spelling and is refused at the quorum" $ do
             refs <- loadReferences
             let r = pick "pos_2key" refs
             export <- exportOf r
@@ -284,7 +285,7 @@ spec = describe "offset-free registration evidence" $ do
                 (inceptionDatum export)
                 1_007_000_000
                 (inceptionEvidence export){reEventBytes = respell (refEvent r) "\"s\":\"0\"" "\"s\":\"00\""}
-                `shouldBe` Left R6EventNotCanonical
+                `shouldBe` Left R7QuorumUnsatisfied
     describe "the controller signatures bind the exact signed bytes" $
         it "a grammar-valid body with another own SAID is refused at the quorum, after every binding check" $ do
             refs <- loadReferences

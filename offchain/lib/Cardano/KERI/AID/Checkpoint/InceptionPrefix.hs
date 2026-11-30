@@ -19,6 +19,7 @@ import Cardano.KERI.AID.Checkpoint.EventDecoder (
     DecodedEstablishmentEvent (..),
     EventVariant (..),
  )
+import Cardano.KERI.AID.Checkpoint.ThresholdSpelling (countOfSpelling)
 import Control.Monad (unless)
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
@@ -83,7 +84,7 @@ verifyPrefixBinding event
         Nothing -> Left UnknownDerivationCode
         Just kind@(BasicPrefix transferable) -> do
             unless (deeK event == [deeAid event]) (Left KeyIsNotTheIdentifier)
-            unless (deeKt event == "1") (Left SigningThresholdIsNotOne)
+            unless (thresholdIsOne event) (Left SigningThresholdIsNotOne)
             unless (transferable || null (deeN event)) (Left NonTransferableHasNextKeys)
             unless (transferable || null (deeB event)) (Left NonTransferableHasWitnesses)
             unless (transferable || deeAnchors event == "[]") (Left NonTransferableHasSeals)
@@ -93,3 +94,11 @@ verifyPrefixBinding event
             | qb64Aid (blake3Hash (deeSaidPreimage event)) == deeAid event ->
                 Right SelfAddressingPrefix
             | otherwise -> Left IdentifierIsNotDerived
+
+{- | The signing threshold of a basic prefix is the number one: the value the event signs, as the registration reads it, not one spelling of it
+(a zero-padded or hexadecimal prefix or a JSON number of one is the same threshold). A weighted array is not numeric.
+-}
+thresholdIsOne :: DecodedEstablishmentEvent -> Bool
+thresholdIsOne event =
+    not ("[" `BS.isPrefixOf` deeKt event)
+        && countOfSpelling ("kt" `elem` deeNumbers event) (deeKt event) == Right 1

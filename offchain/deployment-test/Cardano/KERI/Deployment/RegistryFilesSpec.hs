@@ -177,6 +177,20 @@ spec = describe "#351 the reference-output record and the deployment's two files
             -- the deployed generation's document is as it was: neither key
             valueAt ["fact_policy"] (documentOf (recordOf 1)) `shouldBe` Nothing
             valueAt ["change_policy"] (documentOf (recordOf 1)) `shouldBe` Nothing
+        it "names the attested generation beside the two policies, and no generation without them" $ do
+            valueAt ["generation"] (documentOf (attestedRecordOf 1)) `shouldBe` Just (String "attested")
+            valueAt ["generation"] (documentOf (recordOf 1)) `shouldBe` Nothing
+        it "is refused when the generation it names is not the one its policies show" $ do
+            let attested = documentOf (attestedRecordOf 2)
+                deployed = documentOf (recordOf 2)
+            -- policies without the generation: no reader of the earlier generation can take the record for its own
+            decodeReferenceRecord (reencode (alter ["generation"] (const Nothing) attested)) `shouldBe` Left (RecordGenerationDisagrees "")
+            -- the attested generation without the policies
+            decodeReferenceRecord (reencode (alter ["generation"] (const (Just (String "attested"))) deployed)) `shouldBe` Left (RecordGenerationDisagrees "attested")
+            -- another generation beside the policies
+            decodeReferenceRecord (reencode (alter ["generation"] (const (Just (String "deployed"))) attested)) `shouldBe` Left (RecordGenerationDisagrees "deployed")
+            -- a generation that is not text
+            decodeReferenceRecord (reencode (alter ["generation"] (const (Just (Number 2))) attested)) `shouldBe` Left (RecordWrongType "generation")
         it "names the two policies together: a document with one is refused, naming the other" $ do
             let without key = reencode (alter [key] (const Nothing) (documentOf (attestedRecordOf 2)))
             decodeReferenceRecord (without "change_policy") `shouldBe` Left (RecordMissingField "change_policy")

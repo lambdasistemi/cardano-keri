@@ -33,6 +33,7 @@ data-files:
   deployment-test/fixtures/register-preflight-board-manifest.json
   deployment-test/fixtures/register-preflight-m1-manifest.json
   deployment-test/fixtures/registry-v1/*.json
+  deployment-test/fixtures/spelling-exports.sha256
   docs/assets/swagger/query-api.json
   indexer-test/fixtures/*.json
   test/keri-fixtures/fixtures/*.json
@@ -91,6 +92,7 @@ library
     Cardano.KERI.AID.Checkpoint.Qualified
     Cardano.KERI.AID.Checkpoint.Registration
     Cardano.KERI.AID.Checkpoint.Threshold
+    Cardano.KERI.AID.Checkpoint.ThresholdSpelling
     Cardano.KERI.AID.Checkpoint.TopUp
     Cardano.KERI.AID.Checkpoint.Value
     Cardano.KERI.AID.Checkpoint.Wire
@@ -577,6 +579,7 @@ test-suite deployment-tests
     Cardano.KERI.Deployment.RegistryBookingCommandSpec
     Cardano.KERI.Deployment.RegistryBookingEvaluationSpec
     Cardano.KERI.Deployment.RegistryBookingShapeSpec
+    Cardano.KERI.Deployment.RegistryBudgetSpec
     Cardano.KERI.Deployment.RegistryCollateralSpec
     Cardano.KERI.Deployment.RegistryCommandDumpSpec
     Cardano.KERI.Deployment.RegistryCommandSpec
@@ -610,6 +613,7 @@ test-suite deployment-tests
     Cardano.KERI.Deployment.RegistryVaultSpec
     Cardano.KERI.Deployment.RegistryWriterEvidenceSpec
     Cardano.KERI.Deployment.ScriptAritySpec
+    Cardano.KERI.Deployment.SpellingExportSpec
     Cardano.KERI.Deployment.TestNetworkTime
     Cardano.KERI.Deployment.TopUpPackageSpec
     Cardano.KERI.Deployment.TopUpTransactionSpec
@@ -1168,6 +1172,7 @@ test-suite unit-tests
     Cardano.KERI.AID.Checkpoint.DepositVectors
     Cardano.KERI.AID.Checkpoint.EnforcementSpec
     Cardano.KERI.AID.Checkpoint.EntitlementSpec
+    Cardano.KERI.AID.Checkpoint.EventDecoderCountsSpec
     Cardano.KERI.AID.Checkpoint.FixtureLoader
     Cardano.KERI.AID.Checkpoint.FreezeBondSpec
     Cardano.KERI.AID.Checkpoint.FreezeCorpus
@@ -1186,6 +1191,7 @@ test-suite unit-tests
     Cardano.KERI.AID.Checkpoint.RegistrationFixturesSpec
     Cardano.KERI.AID.Checkpoint.RegistrationSpec
     Cardano.KERI.AID.Checkpoint.ThresholdSpec
+    Cardano.KERI.AID.Checkpoint.ThresholdSpellingSpec
     Cardano.KERI.AID.Checkpoint.TopUpCorpus
     Cardano.KERI.AID.Checkpoint.TopUpSpec
     Cardano.KERI.AID.Checkpoint.ValueSpec

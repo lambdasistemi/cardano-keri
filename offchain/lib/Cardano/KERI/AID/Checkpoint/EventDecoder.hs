@@ -94,6 +94,8 @@ data DecodedEstablishmentEvent = DecodedEstablishmentEvent
     -- ^ @a@: the anchors, as the full JSON array text
     , deeAnchorItems :: ![AnchorItem]
     -- ^ @a@: each element, typed, with its exact bytes
+    , deeNumbers :: ![ByteString]
+    -- ^ the count fields (@s@, @kt@, @nt@, @bt@) the event writes as a JSON number of decimal digits: their spelling is the digits
     , deeSaidPreimage :: !ByteString
     }
     deriving stock (Show, Eq)
@@ -168,6 +170,8 @@ parseMembers ::
 parseMembers raw i acc = do
     (name, i1) <- parseString raw i
     require (at raw i1 == 0x3a) ErrFraming
+    -- a JSON number is a spelling of a count and of nothing else: the four count fields only
+    require (not (isDigit (at raw (i1 + 1))) || name `elem` countFields) ErrValueShape
     (val, start, i2) <- parseValue raw (i1 + 1)
     let acc' = (name, val, start) : acc
     case at raw i2 of
@@ -198,6 +202,9 @@ parseValue raw i
         Right (content, i + 1, j)
     | at raw i == 0x5b = do
         j <- jsonValue raw i
+        Right (BS.take (j - i) (BS.drop i raw), i, j)
+    | isDigit (at raw i) = do
+        j <- jsonNumber raw i
         Right (BS.take (j - i) (BS.drop i raw), i, j)
     | otherwise = Left ErrValueShape
 
@@ -366,6 +373,7 @@ assemble rest raw = do
             , deeDi = di
             , deeAnchors = anchors
             , deeAnchorItems = items
+            , deeNumbers = [name | (name, v, start) <- rest, name `elem` countFields, isNumberValue raw v start]
             , deeSaidPreimage = preimage
             }
 
@@ -486,3 +494,11 @@ at raw i
 require :: Bool -> EventDecodeError -> Either EventDecodeError ()
 require True _ = Right ()
 require False e = Left e
+
+-- | The count fields an event may write as a JSON number.
+countFields :: [ByteString]
+countFields = ["s", "kt", "nt", "bt"]
+
+-- | Whether a top-level value was written as a JSON number: it is not a string or an array.
+isNumberValue :: ByteString -> ByteString -> Int -> Bool
+isNumberValue raw value start = at raw (start - 1) == 0x3a && BS.take 1 value /= "[" && not (BS.null value)

@@ -11,7 +11,7 @@ use cardano_keri/checkpoint/datum.{
   key_state_inception_well_formed, key_state_well_formed,
 }
 use cardano_keri/checkpoint/threshold.{
-  EmptyKeys, UnreducedWeight, UnsatisfiableClause, Unweighted, Weight, Weighted,
+  EmptyKeys, UnsatisfiableClause, Unweighted, Weight, Weighted,
 }
 
 const digest_a: ByteArray =
@@ -116,8 +116,8 @@ test a_weight_with_a_negative_numerator_is_refused() {
   refused([digest_a, digest_b], Weighted([[w(-1, 2), w(3, 2)]]))
 }
 
-test a_denominator_above_the_bound_is_refused() {
-  refused(
+test a_denominator_above_two_to_the_thirty_two_is_admitted() {
+  admitted(
     [digest_a, digest_b],
     Weighted([[w(4294967297, 4294967297), w(1, 2)]]),
   )
@@ -135,12 +135,12 @@ test duplicate_commitments_are_refused() {
   refused([digest_a, digest_a], Weighted([[w(1, 2), w(1, 2)]]))
 }
 
-// ---- the general key-state rule keeps the strict rule -------------------------------------------------------------------------
+// ---- the general key-state rule admits what the declaration admits ------------------------------------------------------------
 
-test a_later_key_state_still_refuses_unreduced_weights() {
+test a_later_key_state_admits_unreduced_weights() {
   key_state_well_formed(
     declaring([digest_a, digest_b], Weighted([[w(2, 4), w(2, 4)]])),
-  ) == DatumInvalid(NextIllFormed(UnreducedWeight))
+  ) == DatumValid
 }
 
 test a_later_key_state_still_refuses_clauses_that_do_not_partition() {

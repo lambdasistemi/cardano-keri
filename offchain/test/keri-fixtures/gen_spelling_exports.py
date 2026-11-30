@@ -18,7 +18,7 @@ from keri.core import eventing  # noqa: E402
 
 INCEPTIONS = ["I20", "I21", "I22", "I23", "I25", "I26", "I27", "I28", "I29", "I30", "I31", "I32", "I33", "I34", "I35", "I36", "I37", "I38", "I39", "I44", "I45"]
 LONG_DENOMINATOR_DIGITS = 700
-ROTATIONS = ["R19", "R20", "R21", "R22", "R23", "R24", "R25", "R26", "R27", "R28", "R29", "R30", "R31", "R32"]
+ROTATIONS = ["R19", "R20", "R21", "R22", "R23", "R24", "R25", "R26", "R27", "R28", "R29", "R30", "R31", "R32", "R33", "R34"]
 
 
 def message(step):

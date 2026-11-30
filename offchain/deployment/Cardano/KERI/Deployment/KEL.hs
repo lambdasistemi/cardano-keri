@@ -759,12 +759,13 @@ data EventHeader = EventHeader
     { headerType :: !Text
     , headerDigest :: !Text
     , headerAid :: !Text
-    , headerSequence :: !Text
+    , headerSequence :: !Integer
+    -- ^ the native sequence number as the event spells it: a base 16 string as Python reads one, or a JSON number
     }
 
 instance FromJSON EventHeader where
     parseJSON = withObject "KERI event" $ \o ->
-        EventHeader <$> o .: "t" <*> o .: "d" <*> o .: "i" <*> o .: "s"
+        EventHeader <$> o .: "t" <*> o .: "d" <*> o .: "i" <*> (o .: "s" >>= parseCount)
 
 -- | One message of an export: its exact bytes and its attachments.
 data StreamEvent = StreamEvent
@@ -833,7 +834,7 @@ rotationOverWriter live writer stream = do
         unless (aid == cdCesrAid live) $ Left RotationOfAnotherIdentifier
     let later event =
             headerType (streamHeader event) == "rot"
-                && either (const False) (> cdNativeSn live) (parseHexText "s" (headerSequence (streamHeader event)))
+                && headerSequence (streamHeader event) > cdNativeSn live
     event <- maybe (Left (replayed installed events)) Right (find later events)
     -- every event is identified by the digest of its own signed bytes: an offered event that is one installed is refused as such
     offered <- first (RotationMalformed . ("the offered rotation's own digest does not compute: " <>)) (offeredDigestOf event)
@@ -943,6 +944,6 @@ installedDigests = \case
         later <- forM rotations $ \raw -> do
             header <- first (WriterUnreadable . ("rotation: " <>)) (eitherDecodeStrict' raw)
             digest <- first WriterUnreadable (recomputedDigest raw header)
-            sn <- first WriterUnreadable (parseHexText "s" (headerSequence header))
+            let sn = headerSequence header
             pure (digest, sn)
         pure ((inceptionDigest inception, 0) : later)

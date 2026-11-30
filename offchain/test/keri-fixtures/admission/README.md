@@ -26,12 +26,12 @@ the comparisons and decides acceptance.
 
 ## Kept cases
 
-47 event cases and 25 threshold cases, 144 comparison rows: a threshold is compared once per engine (the model, the codec), so each engine's verdict is a row of its own.
+49 event cases and 25 threshold cases, 148 comparison rows: a threshold is compared once per engine (the model, the codec), so each engine's verdict is a row of its own.
 
 | kind | cases |
 |---|---|
 | inceptions (40) | I01, I02, I03a, I03b, I05, I06, I07, I08, I10, I13, I15, I16, I17, I18, I20, I21, I22, I23, I24, I25, I26, I27, I28, I29, I30, I31, I32, I33, I34, I35, I36, I37, I38, I39, I40, I41, I42, I43, I44, I45 |
-| rotations (27) | R01, R02, R07, R08a, R08b, R09a, R09b, R10a, R10b, R10c, R15, R17, R18, R19, R20, R21, R22, R23, R24, R25, R26, R27, R28, R29, R30, R31, R32 |
+| rotations (29) | R01, R02, R07, R08a, R08b, R09a, R09b, R10a, R10b, R10c, R15, R17, R18, R19, R20, R21, R22, R23, R24, R25, R26, R27, R28, R29, R30, R31, R32, R33, R34 |
 | rotations with witnesses (11) | W01 to W09, W12, W13 |
 | thresholds (25) | T01 to T03, T05 to T19, T24 to T30; every signer subset of each |
 

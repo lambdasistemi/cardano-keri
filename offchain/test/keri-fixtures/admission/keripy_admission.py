@@ -74,8 +74,8 @@ def icp(keys, kt="1", ndigs=(), nt="1", wits=(), toad=0, sn="0", basic=False):
     return finish(sad, self_addressing_prefix=not basic)
 
 
-def rot(pre, prior, sn, keys, kt="1", ndigs=(), nt="1", wits_cut=(), wits_add=(), toad=0, data=()):
-    sad = {"v": "", "t": "rot", "d": "", "i": pre, "s": str(sn), "p": prior, "kt": kt, "k": list(keys),
+def rot(pre, prior, sn, keys, kt="1", ndigs=(), nt="1", wits_cut=(), wits_add=(), toad=0, data=(), sn_json=None):
+    sad = {"v": "", "t": "rot", "d": "", "i": pre, "s": str(sn) if sn_json is None else sn_json, "p": prior, "kt": kt, "k": list(keys),
            "nt": nt, "n": list(ndigs), "bt": str(toad), "br": list(wits_cut), "ba": list(wits_add), "a": list(data)}
     return finish(sad)
 
@@ -155,7 +155,7 @@ def run_steps(steps):
 class Line:
     """One identifier's events as the cases build them; keeps the SAID chain."""
 
-    def __init__(self, name, n=2, kt=None, nt=None, wits=0, toad=0):
+    def __init__(self, name, n=2, kt=None, nt=None, wits=0, toad=0, sn="0"):
         self.name = name
         self.cur = signers(name + "-cur", n)
         self.nxt = signers(name + "-nxt", n)
@@ -165,7 +165,7 @@ class Line:
         self.nt = nt if nt is not None else str(n)
         self.toad = toad
         self.raw_icp = icp([s.verfer.qb64 for s in self.cur], kt=self.kt, ndigs=[digest(s) for s in self.nxt], nt=self.nt,
-                           wits=[w.verfer.qb64 for w in self.w], toad=toad)
+                           wits=[w.verfer.qb64 for w in self.w], toad=toad, sn=sn)
         sad = sad_of(self.raw_icp)
         self.pre, self.last = sad["i"], sad["d"]
 
@@ -339,6 +339,10 @@ lineage_case("R31", "rotation", "rotation", "the ASCII twin of R28: sequence num
              lambda L: [full_icp(L), subject("rot", first_rot(L, sn=" 1"), sign_new(L))])
 lineage_case("R32", "rotation", "rotation", "the ASCII twin of R29: witness threshold written with a space before the digit",
              lambda L: [full_icp(L), subject("rot", first_rot(L, toad=" 0"), sign_new(L))])
+lineage_case("R33", "rotation", "rotation", "rotation after an inception whose sequence number is a JSON number",
+             lambda L: [full_icp(L), subject("rot", first_rot(L), sign_new(L))], sn=0)
+lineage_case("R34", "rotation", "rotation", "rotation whose own sequence number is a JSON number, after an inception whose is too",
+             lambda L: [full_icp(L), subject("rot", first_rot(L, sn_json=1), sign_new(L))], sn=0)
 lineage_case("R21", "rotation", "rotation", "rotation whose signing weights are written unreduced",
              lambda L: [full_icp(L), subject("rot", first_rot(L, kt=["2/4", "2/4"]), sign_new(L))])
 
@@ -431,6 +435,11 @@ def frac(text):
     return [int(t), 1]
 
 
+def count(value):
+    """A sequence number or a witness threshold as the model reads it: a JSON number is a decimal integer, a string is base 16."""
+    return value if isinstance(value, int) else int(value, 16)
+
+
 def threshold_json(sith):
     """The model's `Threshold` from the wire's kt/nt (a string count or a weight list)."""
     if isinstance(sith, int) or (isinstance(sith, str) and not sith.startswith("[")):
@@ -469,11 +478,11 @@ def content_json(sad, universe):
     seals = [json.dumps(x, sort_keys=True, separators=(",", ":")) for x in sad.get("a", [])] + \
             [json.dumps(x, sort_keys=True, separators=(",", ":")) for x in sad.get("c", [])]
     return {
-        "aid": kid(sad["i"]), "sn": int(sad["s"], 16), "kind": {"icp": "inception", "rot": "rotation"}[sad["t"]],
+        "aid": kid(sad["i"]), "sn": count(sad["s"]), "kind": {"icp": "inception", "rot": "rotation"}[sad["t"]],
         "priorDigest": kid("said:" + sad.get("p", "")), "keys": [kid(k) for k in sad.get("k", [])],
         "threshold": threshold_json(sad.get("kt", "1")), "nextKeys": opened(sad.get("n", []), universe),
         "nextThreshold": threshold_json(sad.get("nt", "1")), "cuts": [kid(w) for w in sad.get("br", [])],
-        "adds": [kid(w) for w in sad.get("ba", [])], "witnessThreshold": int(sad.get("bt", "0"), 16),
+        "adds": [kid(w) for w in sad.get("ba", [])], "witnessThreshold": count(sad.get("bt", "0")),
         "extension": [kid("seal:" + s) for s in seals], "eventDigest": sad["d"]}
 
 
@@ -517,7 +526,7 @@ def lean_rows(case, steps, results):
                 w = derived_after[t[1]] if t[1] < len(derived_after) else "out-of-range"
                 receipts.append({"signer": kid(w), "verified": w == t[0].verfer.qb64})
             content = content_json(sad, universe | set(sad.get("k", [])))
-            prior_json = {"aid": kid(psad["i"]), "sn": int(psad["s"], 16), "delegated": False,
+            prior_json = {"aid": kid(psad["i"]), "sn": count(psad["s"]), "delegated": False,
                           "nextKeys": opened(psad.get("n", []), universe), "nextThreshold": threshold_json(psad.get("nt", "1")),
                           "witnesses": [kid(w) for w in derived]}
             structure = (sad["p"] == last_said and sad["i"] == psad["i"])

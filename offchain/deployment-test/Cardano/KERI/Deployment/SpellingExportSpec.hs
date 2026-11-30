@@ -27,9 +27,13 @@ import Cardano.KERI.Deployment.Advance (mkAdvancePackage, sha256Text)
 import Cardano.KERI.Deployment.KEL (
     InceptionExport (..),
     RotationExport (..),
+    RotationRefusal (..),
+    StreamEvent (..),
     inceptionFromEvent,
     parseInceptionExport,
     parseRotationExport,
+    rotationOverWriter,
+    streamEvents,
  )
 import Cardano.KERI.Deployment.Manifest (CheckpointInfo (..), DeploymentParameters (..), Manifest (..), readManifest)
 import Control.Monad (forM_, void)
@@ -93,6 +97,8 @@ rotations =
     , ("r31", count 2, count 2, 0) -- a space before the digit of s: the ASCII twin of r28
     , ("r32", count 2, count 2, 0) -- a space before the zero of bt: the ASCII twin of r29
     , ("r30", Weighted [[GroupWeight (1, 1) [(1, 2), (1, 2)]]], count 2, 0) -- a group of both revealed keys
+    , ("r33", count 2, count 2, 0) -- a numeric opening sequence, a string rotation sequence
+    , ("r34", count 2, count 2, 0) -- a numeric opening sequence and a numeric rotation sequence
     ]
 
 spec :: Spec
@@ -148,6 +154,23 @@ spec = describe "signed exports of the spellings keripy admits" $ do
                 case inceptionFromEvent raw [(0, BS.replicate 64 0)] [] of
                     Left message -> message `shouldContain` "SigningThresholdIsNotOne"
                     Right _ -> fail ("a basic prefix whose signing threshold is " <> what <> " was imported")
+    describe "the writer history of the installed advance path reads a numeric sequence number: the opening and a later rotation" $
+        forM_ ["r33", "r34"] $ \name ->
+            it (name <> ": the rotation is selected over the opening, then recognised as installed over the history that holds it") $ do
+                bytes <- load ("spelling-export-" <> name <> ".cesr")
+                events <- either fail pure (streamEvents bytes)
+                (opening, rotationRaw) <- case events of
+                    first : second : _ -> pure (streamRaw first, streamRaw second)
+                    _ -> fail "the export holds fewer than two events"
+                inception <- either fail pure (parseInceptionExport bytes)
+                case rotationOverWriter (inceptionDatum inception) [opening] bytes of
+                    Left refusal -> fail ("the rotation over its opening was refused: " <> show refusal)
+                    Right planned -> do
+                        cdNativeSn (rotationDatum planned) `shouldBe` 1
+                        -- the history now holds both events: the same export offers nothing later and the rotation is installed
+                        case rotationOverWriter (rotationDatum planned) [opening, rotationRaw] bytes of
+                            Left (AlreadyInstalled _ sn) -> sn `shouldBe` 1
+                            other -> fail ("the installed rotation was not recognised: " <> either show (const "accepted") other)
     describe "the long denominator export: the input of the booking refused for the length of its denominator" $
         it "is imported, its bytes bind, and its threshold spells 700 digits in 702 bytes of text" $ do
             bytes <- load "long-denominator-inception.cesr"

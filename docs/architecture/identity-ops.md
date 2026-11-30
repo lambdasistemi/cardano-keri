@@ -171,8 +171,14 @@ afterwards.
     settled: the premint's fee is spent and its proof output stays with the controller, and the refusal says so. A refusal of the
     command before the premint (for example, an identity already registered) spends nothing. The conviction of a rival rotation reads
     the same denominator with the same reader; it has not been run whole at these sizes, so no limit is stated for it (an estimate
-    from the cost of its reader alone puts it near 15 million of the 16.5 million units of memory at the largest size). Rotation has
-    no command of its own yet, so its stated limit is not yet reported by a command.
+    from the cost of its reader alone puts it near 15 million of the 16.5 million units of memory at the largest size).
+
+    The installed `ckeri registry advance` command reports the same refusal for a rotation, with the rotation limit (a refusal for the
+    units the advance would declare, naming the dimension, the integer digits and the signed text bytes of the longest denominator, and
+    that the advance was not submitted and nothing was spent). What has been tested is the wording, by unit examples, and the budget check
+    around the library's attested advance on a devnet. The installed command itself has not been run past its writer-evidence step on a
+    devnet: it reads the events that wrote the live checkpoint from a Koios provider, and a node socket shows no transaction history, so a
+    devnet run stops at `writer-evidence-missing` before the budget check.
 
 ### Under the accepted design
 

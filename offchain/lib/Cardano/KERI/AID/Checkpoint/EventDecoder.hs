@@ -170,6 +170,8 @@ parseMembers ::
 parseMembers raw i acc = do
     (name, i1) <- parseString raw i
     require (at raw i1 == 0x3a) ErrFraming
+    -- a JSON number is a spelling of a count and of nothing else: the four count fields only
+    require (not (isDigit (at raw (i1 + 1))) || name `elem` countFields) ErrValueShape
     (val, start, i2) <- parseValue raw (i1 + 1)
     let acc' = (name, val, start) : acc
     case at raw i2 of

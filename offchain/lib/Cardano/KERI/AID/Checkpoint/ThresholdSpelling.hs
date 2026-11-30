@@ -19,6 +19,7 @@ module Cardano.KERI.AID.Checkpoint.ThresholdSpelling (
     hasAt,
     tokenOffset,
     countOfText,
+    countOfSpelling,
     fractionOfText,
     longestThresholdText,
 ) where
@@ -310,3 +311,46 @@ longestThresholdText raw = maximum (0 : [valueLongest (afterKey key) | key <- ["
         Just (92, rest) -> stringLength (BS.drop 1 rest) (acc + 2)
         Just (34, rest) -> (acc, rest)
         Just (_, rest) -> stringLength rest (acc + 1)
+
+{- | The value of a count as an event spells it in its signed bytes: a JSON number is a decimal integer of digits, and a JSON string (given
+as its raw content, escapes undecoded) is read as Python reads a base 16 integer once its escapes are decoded. The text of a count holds no
+character outside ASCII (the fourth named refusal, code @threshold-text-not-ascii@); an escape the reader does not know is no spelling.
+-}
+countOfSpelling :: Bool -> ByteString -> Either String Integer
+countOfSpelling number spelling
+    | number =
+        if not (BS.null spelling) && BS.all (\c -> c >= 48 && c <= 57) spelling
+            then Right (BS.foldl' (\acc c -> acc * 10 + toInteger (c - 48)) 0 spelling)
+            else Left "count is not a whole number"
+    | otherwise = do
+        text <- unescape (BS.unpack spelling)
+        maybe (Left "count is not a base 16 integer") Right (countOfText text)
+  where
+    unescape [] = Right []
+    unescape (92 : e : rest) = case e of
+        110 -> ('\n' :) <$> unescape rest
+        116 -> ('\t' :) <$> unescape rest
+        114 -> ('\r' :) <$> unescape rest
+        102 -> ('\f' :) <$> unescape rest
+        98 -> ('\b' :) <$> unescape rest
+        34 -> ('"' :) <$> unescape rest
+        92 -> ('\\' :) <$> unescape rest
+        47 -> ('/' :) <$> unescape rest
+        117 -> case splitAt 4 rest of
+            (hexDigits, rest')
+                | length hexDigits == 4
+                , Just code <- hexCode hexDigits ->
+                    if code < 128 then (toEnum code :) <$> unescape rest' else Left nonAscii
+            _ -> Left "count holds a malformed escape"
+        _ -> Left "count holds an unknown escape"
+    unescape (92 : []) = Left "count ends in a backslash"
+    unescape (b : rest)
+        | b < 128 = (toEnum (fromIntegral b) :) <$> unescape rest
+        | otherwise = Left nonAscii
+    hexCode = foldl (\acc d -> (\a v -> a * 16 + v) <$> acc <*> hexValue d) (Just 0)
+    hexValue d
+        | d >= 48 && d <= 57 = Just (fromIntegral d - 48)
+        | d >= 97 && d <= 102 = Just (fromIntegral d - 87)
+        | d >= 65 && d <= 70 = Just (fromIntegral d - 55)
+        | otherwise = Nothing
+    nonAscii = "threshold-text-not-ascii: the text of a threshold holds a character outside ASCII, which the chain refuses"

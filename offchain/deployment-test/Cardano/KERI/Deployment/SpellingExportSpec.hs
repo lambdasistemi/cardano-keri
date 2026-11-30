@@ -15,6 +15,7 @@ import Cardano.KERI.AID.Checkpoint.Advance qualified as Advance
 import Cardano.KERI.AID.Checkpoint.Datum (
     KeyStateView (..),
     liveOfKeyState,
+    identitySpelling,
     spellingOfView,
  )
 import Cardano.KERI.AID.Checkpoint.Message (deriveAidAssetName)
@@ -26,6 +27,7 @@ import Cardano.KERI.Deployment.Advance (mkAdvancePackage, sha256Text)
 import Cardano.KERI.Deployment.KEL (
     InceptionExport (..),
     RotationExport (..),
+    inceptionFromEvent,
     parseInceptionExport,
     parseRotationExport,
  )
@@ -35,6 +37,7 @@ import Data.ByteArray.Encoding (Base (Base16), convertToBase)
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
 import Data.ByteString.Char8 qualified as B8
+import Data.Char (digitToInt)
 import Data.Maybe (fromMaybe)
 import Data.Text (Text)
 import Data.Text.Encoding qualified as TE
@@ -117,6 +120,30 @@ spec = describe "signed exports of the spellings keripy admits" $ do
                 cdToad datum `shouldBe` toad
                 cdNativeSn datum `shouldBe` 0
                 Registration.eventBinding datum (spellingOfView datum) (inceptionEvidence export) `shouldBe` Right ()
+    describe "the basic prefix path: the signing threshold is the number one as the event signs it, not one spelling of it" $ do
+        forM_ ["bp01", "bpnum", "bphex", "bpsp"] $ \name ->
+            it (name <> " (a signed alternate spelling of one) is imported with the unweighted threshold one and its bytes bind") $ do
+                bytes <- load ("spelling-export-" <> name <> ".cesr")
+                export <- either fail pure (parseInceptionExport bytes)
+                let datum = inceptionDatum export
+                cdCurThreshold datum `shouldBe` Unweighted 1
+                Registration.eventBinding datum (identitySpelling (inceptionQualified export)) (inceptionEvidence export) `shouldBe` Right ()
+        -- keripy refuses other values for a basic prefix on its own, so the event is the signed one with another spelling of kt
+        let withKt replacement = do
+                bytes <- load "spelling-export-bp01.cesr"
+                let sizeAt = BS.take 6 (BS.drop 16 bytes)
+                    size = foldl (\acc c -> acc * 16 + digitToInt c) 0 (B8.unpack sizeAt)
+                    event = BS.take size bytes
+                    (before, after) = BS.breakSubstring "\"kt\":\"01\"" event
+                    changed = before <> "\"kt\":" <> replacement <> BS.drop 9 after
+                    resized = BS.take 16 changed <> Registration.hex6 (BS.length changed) <> BS.drop 22 changed
+                pure resized
+        forM_ [("\"2\"", "the number two"), ("\"0\"", "zero"), ("[\"1\"]", "a weighted array"), ("\"\\u00a01\"", "a no-break space before the one (the fourth named refusal)"), ("\"x\"", "no number")] $ \(replacement, what) ->
+            it ("a signing threshold of " <> what <> " is refused by the real import, not as the number one") $ do
+                raw <- withKt replacement
+                case inceptionFromEvent raw [(0, BS.replicate 64 0)] [] of
+                    Left message -> message `shouldContain` "SigningThresholdIsNotOne"
+                    Right _ -> fail ("a basic prefix whose signing threshold is " <> what <> " was imported")
     describe "the long denominator export: the input of the booking refused for the length of its denominator" $
         it "is imported, its bytes bind, and its threshold spells 700 digits in 702 bytes of text" $ do
             bytes <- load "long-denominator-inception.cesr"

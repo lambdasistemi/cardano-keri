@@ -25,6 +25,7 @@ import Cardano.KERI.AID.Checkpoint.InvBindFrozenGrammarSpec qualified as InvBind
 import Cardano.KERI.AID.Checkpoint.InvBindGrammarSpec qualified as InvBindGrammarSpec
 import Cardano.KERI.AID.Checkpoint.InvBindPrefixSpec qualified as InvBindPrefixSpec
 import Cardano.KERI.AID.Checkpoint.InvBindSpec qualified as InvBindSpec
+import Cardano.KERI.AID.Checkpoint.EventDecoderCountsSpec qualified as EventDecoderCountsSpec
 import Cardano.KERI.AID.Checkpoint.InvBindTopStringsSpec qualified as InvBindTopStringsSpec
 import Cardano.KERI.AID.Checkpoint.Keri68OracleSpec qualified as Keri68OracleSpec
 import Cardano.KERI.AID.Checkpoint.MessageSpec qualified as MessageSpec
@@ -75,6 +76,7 @@ main = hspec $ do
     InvBindFrozenGrammarSpec.spec
     InvBindPrefixSpec.spec
     InvBindSpec.spec
+    EventDecoderCountsSpec.spec
     InvBindTopStringsSpec.spec
     FreezeBondSpec.spec
     FreezeSpec.spec

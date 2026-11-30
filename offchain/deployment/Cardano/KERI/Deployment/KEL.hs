@@ -54,7 +54,7 @@ import Cardano.KERI.AID.Checkpoint.Threshold (
     evaluate,
     satisfied,
  )
-import Cardano.KERI.AID.Checkpoint.ThresholdSpelling (countOfText, fractionOfText)
+import Cardano.KERI.AID.Checkpoint.ThresholdSpelling (countOfSpelling, countOfText, fractionOfText)
 import Cardano.KERI.AID.Ed25519 (verifyEd25519)
 import Control.Monad (foldM, forM, forM_, unless, when)
 import Data.Aeson (
@@ -76,7 +76,7 @@ import Data.ByteArray.Encoding (
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
 import Data.ByteString.Char8 qualified as B8
-import Data.Char (digitToInt, isAscii, isDigit, isHexDigit)
+import Data.Char (digitToInt, isAscii, isHexDigit)
 import Data.Foldable (toList)
 import Data.IntSet qualified as IntSet
 import Data.List (find, nub)
@@ -192,8 +192,8 @@ inceptionFromEvent raw controllerSignatures witnessReceipts = do
         first (("KEL inception prefix binding refused: " <>) . show) $
             verifyPrefixBinding event
     let text = TE.decodeUtf8
-    sequenceNumber <- countOfSpelling event "s" (deeSeq event)
-    toad <- countOfSpelling event "bt" (deeBt event)
+    sequenceNumber <- countOfEventField event "s" (deeSeq event)
+    toad <- countOfEventField event "bt" (deeBt event)
     aid <- decodeIdentifier "i" (text (deeAid event))
     digest <- decodeSelfAddressing "d" (text (deeSaid event))
     unless (blake3Hash (deeSaidPreimage event) == digest) $
@@ -560,28 +560,9 @@ thresholdOfField event name spelling
     | isNumber event name = Unweighted <$> countOfText' True spelling
     | otherwise = thresholdFromSpelling spelling
 
-{- | The value of a count written as the event writes it: a JSON number is a decimal integer, a JSON string is read as Python
-reads a base 16 integer (its escapes decoded first), and either holds no character outside ASCII when it is a threshold.
--}
+-- | The value of a count written as the event writes it (see 'countOfSpelling').
 countOfText' :: Bool -> ByteString -> Either String Integer
-countOfText' number spelling
-    | number = maybe (Left "count is not a whole number") Right (readDecimal (B8.unpack spelling))
-    | otherwise = do
-        text <- decodedString spelling
-        unless (T.all isAscii text) $ Left asciiRefusal
-        parseHexText "count" text
-  where
-    readDecimal digits
-        | not (null digits) && all isDigit digits = Just (read digits)
-        | otherwise = Nothing
-
--- | The text of a JSON string from its raw spelling, escapes decoded.
-decodedString :: ByteString -> Either String Text
-decodedString spelling = do
-    value <- eitherDecodeStrict' ("\"" <> spelling <> "\"")
-    case value of
-        String text -> pure text
-        _ -> Left "count is not a string"
+countOfText' = countOfSpelling
 
 asciiRefusal :: String
 asciiRefusal = "threshold-text-not-ascii: the text of a threshold holds a character outside ASCII, which the chain refuses"
@@ -591,8 +572,8 @@ isNumber :: DecodedEstablishmentEvent -> ByteString -> Bool
 isNumber event name = name `elem` deeNumbers event
 
 -- | A count of the event: its sequence number or witness threshold, as the event spells it.
-countOfSpelling :: DecodedEstablishmentEvent -> ByteString -> ByteString -> Either String Integer
-countOfSpelling event name spelling = case countOfText' (isNumber event name) spelling of
+countOfEventField :: DecodedEstablishmentEvent -> ByteString -> ByteString -> Either String Integer
+countOfEventField event name spelling = case countOfText' (isNumber event name) spelling of
     Left message | "threshold-text-not-ascii" `T.isPrefixOf` T.pack message -> Left (T.unpack name' <> " is not a count: not ASCII")
     other -> other
   where

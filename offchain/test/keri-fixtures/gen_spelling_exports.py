@@ -33,6 +33,17 @@ def export(case_id):
     return b"".join(message(step) for step in steps)
 
 
+# an inception of a basic prefix (the identifier is its one key) whose signing threshold spells the number one in a way keripy admits
+# (keripy refuses any other value for a basic prefix, so the other values are made from these in the tests)
+BASIC_PREFIX_THRESHOLDS = [("bp01", "01"), ("bpnum", 1), ("bphex", "0x1"), ("bpsp", " 1")]
+
+
+def basic_prefix(kt):
+    key = ka.signers("basic-prefix", 1)
+    raw = ka.icp([s.verfer.qb64 for s in key], kt=kt, ndigs=[], nt="0", wits=[], toad=0, basic=True)
+    return message({"raw": raw, "sig_by": ka.idx(key, [0])})
+
+
 def long_denominator(digits):
     """An inception of two keys whose current threshold is the weight 1 beside a zero weight over a denominator of `digits` nines.
 
@@ -54,6 +65,11 @@ def main(out):
         with open(os.path.join(out, name), "wb") as handle:
             handle.write(stream)
         lines.append("%s  %s" % (hashlib.sha256(stream).hexdigest(), name))
+    for name, kt in BASIC_PREFIX_THRESHOLDS:
+        stream = basic_prefix(kt)
+        with open(os.path.join(out, "spelling-export-%s.cesr" % name), "wb") as handle:
+            handle.write(stream)
+        lines.append("%s  spelling-export-%s.cesr" % (hashlib.sha256(stream).hexdigest(), name))
     stream, size = long_denominator(LONG_DENOMINATOR_DIGITS)
     name = "long-denominator-inception.cesr"
     with open(os.path.join(out, name), "wb") as handle:

@@ -18,7 +18,8 @@ import Test.Hspec (Spec, describe, it, shouldBe, shouldSatisfy)
 import Cardano.Crypto.Hash (hashFromBytes)
 import Cardano.KERI.AID.Checkpoint.Threshold (Threshold (..), Weight (..), largestDenominatorDigits)
 import Cardano.KERI.AID.Checkpoint.ThresholdSpelling (longestThresholdText)
-import Cardano.KERI.Deployment.RegistryBookingCommand (renderRegisterFailure)
+import Cardano.KERI.Deployment.RegistryAdvance (AdvanceFailure (..))
+import Cardano.KERI.Deployment.RegistryBookingCommand (renderAdvanceFailure, renderRegisterFailure)
 import Cardano.KERI.Deployment.RegistryChain (
     BudgetOver (..),
     DenominatorNote (..),
@@ -26,6 +27,7 @@ import Cardano.KERI.Deployment.RegistryChain (
     bookingDenominatorLimit,
     budgetDimensions,
     explainBudget,
+    rotationDenominatorLimit,
  )
 import Cardano.KERI.Deployment.RegistryRegister (RegisterFailure (..))
 import Cardano.Ledger.BaseTypes (TxIx (..))
@@ -104,3 +106,16 @@ spec = describe "the budget refusal of a booking" $ do
             let out = said (RegisterTransaction (BudgetExceeded overMemory Nothing))
             out `shouldSatisfy` ("nothing was submitted; nothing was spent" `isInfixOf`)
             out `shouldSatisfy` (not . ("the premint of the hash proof settled" `isInfixOf`))
+    describe "what the advance command says of a rotation refused for the units it would declare" $ do
+        let advanceSaid = unlines . renderAdvanceFailure
+        it "gives the dimension, what the threshold spells with the stated limit of a rotation, and that nothing was submitted or spent" $ do
+            let out = advanceSaid (AdvanceTransaction (BudgetExceeded overMemory (Just (DenominatorNote 600 600 rotationDenominatorLimit))))
+            out `shouldSatisfy` ("over in memory" `isInfixOf`)
+            out `shouldSatisfy` ("600 decimal digits as an integer" `isInfixOf`)
+            out `shouldSatisfy` ("a rotation above 556 denominator digits is stated as not fitting" `isInfixOf`)
+            out `shouldSatisfy` ("the advance was not submitted" `isInfixOf`)
+            out `shouldSatisfy` ("nothing was submitted; nothing was spent" `isInfixOf`)
+        it "makes no claim about the denominator for a refusal over in steps only" $ do
+            let out = advanceSaid (AdvanceTransaction (BudgetExceeded overSteps Nothing))
+            out `shouldSatisfy` ("over in steps" `isInfixOf`)
+            out `shouldSatisfy` (not . ("denominator" `isInfixOf`))

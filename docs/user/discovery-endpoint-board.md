@@ -1,4 +1,4 @@
-# Discovery — the endpoint board
+# Find a witness endpoint
 
 !!! note "What ships, and the accepted design"
     Unless a paragraph below is marked as preprod or `main` today, it

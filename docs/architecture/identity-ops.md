@@ -1,5 +1,16 @@
 # Identity operations
 
+```mermaid
+sequenceDiagram
+    participant A as Controller
+    participant R as Current registry
+    participant F as Folder
+    A->>R: Book signed inception and initial datum
+    F->>R: Fold approved request and deliver checkpoint
+    A->>R: Advance checkpoint with signed rotation
+```
+
+
 Every operation, one by one: what the earlier deployed validators (version 1) did, and what the M1 return replaces it with.
 
 !!! abstract "Where this page stands"

@@ -37,7 +37,7 @@
       "pause": 500
     },
     {
-      "text": "Use keripy kli incept and kli export to create a fresh AID and CESR stream. Use a released ckeri register --network preprod --kel inception.cesr --store /path/to/follower-store with its matching manifest, then ckeri status --aid AID --backend local --store /path/to/follower-store to read the settled checkpoint. The recorded V1 baseline shows that smaller deployed journey. It has no Singular registry or on-chain duplicate-incarnation rule, so its transaction cannot satisfy this D-04 story. The D-04 cast will be recorded only after a preprod release couples the registry fold and checkpoint mint and the duplicate attempt reaches the intended script boundary.",
+      "text": "Book the signed inception with ckeri registry register --kli-export, have a second wallet run ckeri registry fold and read the resulting checkpoint. For this planned preprod recording, capture the original booking, fold and refusal of the duplicate. The worked private-chain journey supplies the full commands and deployment inputs.",
       "pause": 400
     }
   ],
@@ -67,6 +67,6 @@
   ],
   "_source": {
     "file": "d04-registration.md",
-    "sha256": "6064ba1face577d2e1c6ef94b3bd4a42926f91e3d471f1dd2de4cd1a1d9123f3"
+    "sha256": "66fc9753d7bc5bd32817be1941bf5f4038c3734fb5f5b6c12ba12b49eaecde04"
   }
 }

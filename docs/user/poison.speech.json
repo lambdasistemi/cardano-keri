@@ -1,7 +1,7 @@
 {
-  "poison": [
+  "lock-a-checkpoint-in-the-model": [
     {
-      "text": "Poison.",
+      "text": "Lock a checkpoint in the model.",
       "pause": 500
     },
     {
@@ -25,7 +25,7 @@
       "pause": 400
     },
     {
-      "text": "The one case this does not cover: if the thief also holds the next keys, her rotation is control by KERI's own rule (security properties of pre-rotation). The poison lasts until that rotation and no longer. The stolen-current-keys case it does cover is KERI's establishment live attack. Close answers to the next keys, so that thief can reap (close by a rotation of the next keys).",
+      "text": "The one case this does not cover: if the thief also holds the next keys, her rotation is control by KERI's own rule (security properties of pre-rotation). The poison lasts until that rotation and no longer. The stolen-current-keys case it does cover is KERI's establishment live attack. There is no close for that thief to take: a checkpoint is alive until it is convicted.",
       "pause": 400
     },
     {
@@ -33,12 +33,12 @@
       "pause": 400
     },
     {
-      "text": "See also Hunters and Close, reopen, revival.",
+      "text": "See also Hunters and No owner exit.",
       "pause": 400
     }
   ],
   "_source": {
     "file": "poison.md",
-    "sha256": "1e7622f4d0e6857a1adbb0c77b801366ebb73f01e315dd9df4288aa717e76ba8"
+    "sha256": "7fd982fd88c477d0d5b303c069e76f9352f2f478e51a58a65b19f9803435e7af"
   }
 }

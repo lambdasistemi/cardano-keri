@@ -5,6 +5,10 @@
       "pause": 500
     },
     {
+      "text": "For the ordinary funded rotation, see Rotate and read again.",
+      "pause": 400
+    },
+    {
       "text": "What ships, and the accepted design",
       "pause": 400
     },
@@ -25,7 +29,7 @@
       "pause": 400
     },
     {
-      "text": "Anyone may top up the pool by at least one premium, once between two rotations; nobody signs anything. The top-up sets a mark in the datum and changes nothing else. Every rotation clears the mark and a freeze keeps it. A freeze is refused while the pool covers the premium. ckeri top-up, with the identifier and the amount, builds and submits the top-up; it plans for preprod only and needs a manifest with a premium, which no committed manifest has until the redeployment (#356). It refuses an amount below the premium and a checkpoint already topped up since its last rotation before it builds anything.",
+      "text": "Anyone may top up the pool by at least one premium, once between two rotations; nobody signs anything. The top-up sets a mark in the datum and changes nothing else. Every rotation clears the mark and a freeze keeps it. A freeze is refused while the pool covers the premium. ckeri top-up --aid … --amount … builds and submits the top-up; it plans for preprod only and needs a manifest with a premium, which no committed manifest has until the redeployment (#356). It refuses an amount below the premium and a checkpoint already topped up since its last rotation before it builds anything.",
       "pause": 400
     },
     {
@@ -43,6 +47,6 @@
   ],
   "_source": {
     "file": "hunters.md",
-    "sha256": "8fb133be9fde840faa2b58a4ae111b371a9f8a0aced395bb8d512d35e96e1da3"
+    "sha256": "9d8e3844df55093e4b4d69fe95fa8167807bd43857264ebe46a5f47ae1212cfd"
   }
 }

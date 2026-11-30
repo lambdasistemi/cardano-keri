@@ -1,7 +1,7 @@
 {
-  "the-preprod-witness-pool": [
+  "witnesses-for-the-v1-preprod-deployment": [
     {
-      "text": "The preprod witness pool.",
+      "text": "Witnesses for the V1 preprod deployment.",
       "pause": 500
     },
     {
@@ -9,7 +9,7 @@
       "pause": 400
     },
     {
-      "text": "Unless a paragraph below is marked as preprod or main today, it describes the accepted design (D-036 to D-040). In that design an identity is active or parked (a retained output holds its token, minimum ADA and last key state; the registry key stays active). A duplicity proof enters pending custody; its associated Registry fold makes it convicted (terminal); there is no withdraw; the only close is the reap, a rotation by the next keys; a deposit rotation is the unfreeze; and the poison, the owner's own lock on the checkpoint, lasts one epoch and is cleared by rotation. Play the checkpoint simulation. What ships today is the V1 checkpoint with role addresses.",
+      "text": "Unless a paragraph below is marked as preprod or main today, it describes the accepted design (D-036 to D-040). In that design an identity is active until it is convicted: there is no owner exit, no parking and no revival. A duplicity proof enters pending custody; its associated Registry fold makes it convicted (terminal); there is no withdraw; a deposit rotation is the unfreeze; and the poison, the owner's own lock on the checkpoint, lasts one epoch and is cleared by rotation. Play the checkpoint simulation. What ships today is the V1 checkpoint with role addresses.",
       "pause": 400
     },
     {
@@ -141,6 +141,6 @@
   ],
   "_source": {
     "file": "preprod-witness-pool.md",
-    "sha256": "f81132c01e15aab5ad701f314ce7a39011c646a93427776b04e78e40ea69c1ea"
+    "sha256": "4e27d33604c69e9fa22e9ad3755062d1f73f501896f5d2e98e8217b4eae3faf1"
   }
 }

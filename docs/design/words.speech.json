@@ -5,7 +5,11 @@
       "pause": 500
     },
     {
-      "text": "You are reading these pages for the first time, and every page uses the same dozen words: poison, hunter, pool, premium, the reap, parked. This page is where each of them is decided: what it means, why it was kept when readers objected to it, and what it was kept over. Every other page repeats the meaning in one clause the first time it uses the word, so you never need to come back here; this page exists so that the clause is the same everywhere.",
+      "text": "For a worked example of booking, folding and advancing a checkpoint, see the registry journey.",
+      "pause": 400
+    },
+    {
+      "text": "You are reading these pages for the first time, and every page uses the same dozen words: poison, hunter, pool, premium, juvenility, convicted. This page is where each of them is decided: what it means, why it was kept when readers objected to it, and what it was kept over. Every other page repeats the meaning in one clause the first time it uses the word, so you never need to come back here; this page exists so that the clause is the same everywhere.",
       "pause": 400
     },
     {
@@ -23,7 +27,7 @@
       "pause": 400
     },
     {
-      "text": "The owner’s close pays the addressed D/B/pool flows defined by Checkpoint. Samaritan.Reap instead describes termination booking after conviction. Its booker avoids a loss only when the booking premium covers the external booking fee. Addressed self-fold recovery has additional accepted-fold and output-destination premises.",
+      "text": "A conviction pays the addressed D/B/pool flows defined by Checkpoint. Samaritan.Reap describes termination booking after conviction. Its booker avoids a loss only when the booking premium covers the external booking fee. Addressed self-fold recovery has additional accepted-fold and output-destination premises.",
       "pause": 400
     }
   ],
@@ -63,6 +67,6 @@
   ],
   "_source": {
     "file": "words.md",
-    "sha256": "b6b26aa61f1684ea21c73e87ec587458edb66ef209a3d013d7c001d19a07f0d9"
+    "sha256": "329fa31c529b7ecdd1e52e7ce3b4a00c57db180bc7dff550df94b2046cf5418a"
   }
 }

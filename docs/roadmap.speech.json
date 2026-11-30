@@ -31,11 +31,11 @@
       "pause": 400
     },
     {
-      "text": "Done means, on preprod: an identity registered once through the registry; rotations landed by hunters (anyone paid to land an owner's rotation) for a premium (the fee the pool pays for landing one); a freeze when the pool (the owner's advance funds) is short; poison (the owner's own lock on the checkpoint) by the current quorum, cleared by rotation; close by the next keys and reopen by a later rotation; conviction on a duplicity proof, terminal; a consumer contract reading the checkpoint with the fail-closed verdict; ckeri and a hunter daemon doing all of it; the fifteen stories replayed on preprod as the acceptance suite; release 0.5.0.",
+      "text": "Done means, on preprod: an identity registered once through the registry; rotations landed by hunters (anyone paid to land an owner's rotation) for a premium (the fee the pool pays for landing one); a freeze when the pool (the owner's advance funds) is short; poison (the owner's own lock on the checkpoint) by the current quorum, cleared by rotation; no owner exit (no close, no parking, no revival); conviction on a duplicity proof, terminal; a consumer contract reading the checkpoint with the fail-closed verdict; ckeri and a hunter daemon doing all of it; the fifteen stories replayed on preprod as the acceptance suite; release 0.5.0.",
       "pause": 400
     },
     {
-      "text": "The design itself is settled — 87 theorems in lean/CardanoKeri/CheckpointGoals.lean over the checkpoint machine, 105 in RegistryGoals.lean over the registry, no sorry — and two simulations the design is reviewed by playing. What follows is engineering, plus the measurements that size the numbers still open.",
+      "text": "The checkpoint model and registry stories identify the propositions and simulator actions for each transition. Deployment measurements and preprod receipts establish which transitions have run against a ledger.",
       "pause": 400
     }
   ],
@@ -201,6 +201,6 @@
   ],
   "_source": {
     "file": "roadmap.md",
-    "sha256": "be913ccc1bb0ebd2bf400e864476b4978932d4075e4a5a5423f38a126a4950fb"
+    "sha256": "dba805c40dde11abadc6f8f706b8852296dd8bd991b162e97d2d78cf416d3b1e"
   }
 }

@@ -5,7 +5,11 @@
       "pause": 500
     },
     {
-      "text": "A treasury wants to pay Alice using the key state from its chosen registry. It must reject a convincing checkpoint from another registry, another AID or another network, as well as a checkpoint that is frozen, poisoned, too young, parked or awaiting termination.",
+      "text": "Read a registry checkpoint to locate the output those checks apply to.",
+      "pause": 400
+    },
+    {
+      "text": "A treasury wants to pay Alice using the key state from its chosen registry. It must reject a convincing checkpoint from another registry, another AID or another network, as well as a checkpoint that is frozen, poisoned, too young or awaiting termination.",
       "pause": 400
     },
     {
@@ -23,7 +27,7 @@
       "pause": 500
     },
     {
-      "text": "The treasury fixes its network, published KERI release, registry creation seed and intended AID independently of the output it is checking. A trusted integration supplies the actual network and resolves the complete release. An unknown release or a network mismatch is an error or refusal, never permission to adopt the candidate's values.",
+      "text": "The treasury fixes its network, published KERI release, the credential of the checkpoint validator where that release keeps its checkpoints, registry creation seed and intended AID independently of the output it is checking. A trusted integration supplies the actual network and resolves the complete release and the checkpoint credential. An unknown release or checkpoint credential, or a network mismatch, is an error or refusal, never permission to adopt the candidate's values.",
       "pause": 400
     },
     {
@@ -41,11 +45,11 @@
       "pause": 400
     },
     {
-      "text": "The observed network equals the intended network, and the resolved release equals the complete intended descriptor: application policy, application credential, state program and state policy.",
+      "text": "The observed network equals the intended network, and the resolved release equals the complete intended descriptor: application policy, application credential, state program and state policy; and the resolved checkpoint credential equals the intended one.",
       "pause": 300
     },
     {
-      "text": "The output uses the release's application credential.",
+      "text": "The output sits at that checkpoint credential, never at the release's application credential, where only configuration records and requests live.",
       "pause": 300
     },
     {
@@ -75,15 +79,15 @@
       "pause": 500
     },
     {
-      "text": "Registration does not grant immediate consumption: juvenility still applies. Authorized rotations retain the same representative asset. Parking retains the output, token and key state but makes it ineligible. Revival is a local transition with fresh bonds and a new juvenility window. Conviction retains ineligible pending custody until the matching recorded request is consumed by the actual terminal fold. Only that completion establishes retirement.",
+      "text": "Registration does not grant immediate consumption: juvenility still applies. Authorized rotations retain the same representative asset. There is no owner exit: no parking and no revival. Conviction retains ineligible pending custody until the matching recorded request is consumed by the actual terminal fold. Only that completion establishes retirement.",
       "pause": 400
     },
     {
-      "text": "After retirement, the same key cannot register or revive in that registry. Another registry can legitimately register the same AID; its token still fails this treasury's original context. This is not global AID uniqueness.",
+      "text": "After retirement, the same key cannot register again in that registry. Another registry can legitimately register the same AID; its token still fails this treasury's original context. This is not global AID uniqueness.",
       "pause": 400
     },
     {
-      "text": "Play the treasury story: inspect the exact holding, change an identity field, then follow creation, registration, rotations, parking, revival and the matching terminal completion. The simulator labels its finite naming and datum interpretations.",
+      "text": "Play the treasury story: inspect the exact holding, change an identity field, then follow creation, registration, rotations, conviction and the matching terminal completion. The simulator labels its finite naming and datum interpretations.",
       "pause": 400
     }
   ],
@@ -101,12 +105,12 @@
       "pause": 400
     },
     {
-      "text": "Production acceptance remains held until both implementation layers execute: properties over the real decoder, value map, scripts and trusted context; and a connected boundary journey through genuine creation, registration, updates, parking, revival and terminal burn. Lean proofs and JavaScript replay are model evidence, not either production layer. See the trust boundaries.",
+      "text": "Production acceptance remains held until both implementation layers execute: properties over the real decoder, value map, scripts and trusted context; and a connected boundary journey through genuine creation, registration, updates, conviction and terminal burn. Lean proofs and JavaScript replay are model evidence, not either production layer. See the trust boundaries.",
       "pause": 400
     }
   ],
   "_source": {
     "file": "consumer-checklist.md",
-    "sha256": "5f50b066c4b0f5ebbabdd1ed1d71f8da29dd9e5633cdb06360488f52215f1492"
+    "sha256": "3acccdc1d2c255965a774807fff459f413ef6c1b8e18a843f46a1cab8ca5a1bb"
   }
 }

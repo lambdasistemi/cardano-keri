@@ -1,0 +1,94 @@
+{
+  "register-read-and-rotate-one-identity": [
+    {
+      "text": "Register, read and rotate one identity.",
+      "pause": 500
+    },
+    {
+      "text": "Alice wants a reader to recognize the same KERI identifier after she changes her keys. She books her signed inception, Bob folds the public request, and a reader checks the resulting checkpoint. After Alice rotates, the reader can find the successor and see the new keys under the same identifier.",
+      "pause": 400
+    }
+  ],
+  "prepare-a-test-chain-and-identity": [
+    {
+      "text": "Prepare a test chain and identity.",
+      "pause": 500
+    },
+    {
+      "text": "Use Bash from the root of this checkout. Build the command and its attested blueprint from the same revision. This procedure uses a running private protocol-11 test chain with network magic 42, its Koios-compatible provider with full transaction history, and that chain's network-time directory. Use two funded test wallets with addresses and Singular vaults of their own. Allow for script publication, the checkpoint deposit, fees and collateral. The deployed V1 preprod manifest belongs to a different procedure. Historical V1 recording",
+      "pause": 400
+    },
+    {
+      "text": "If you are bringing up the private fixture, install Singular's devnet and wallet commands. Create the wallets with singular wallet create --vault PATH --network-magic 42 and obtain each address with singular wallet address. In the node environment, the following starts the fixture in its own terminal. Keep it running and wait for both funding receipts.",
+      "pause": 400
+    },
+    {
+      "text": "Read providerUrl, networkTimeDirectory and privateProbeSocket from fixture.json. If the fixture starts on an earlier protocol, run scripts/local-chain/enact-pv11.sh from this checkout in the node environment with that private socket as its argument. Wait for time-manifest.json in the network-time directory to report protocolMajor 11. The private-chain fixture procedure gives the funding and protocol checks.",
+      "pause": 400
+    },
+    {
+      "text": "Set KOIOS_URL and NETWORK_TIME to the private chain's provider URL and network-time directory. Set ALICE_ADDRESS, ALICE_VAULT, BOB_ADDRESS and BOB_VAULT to the funded addresses and absolute vault paths. Each signer supplies their own passphrase. The commands below use a fresh descriptor 3 for each write, opened from the corresponding passphrase file. Set ALICE_PASSPHRASE_FILE and BOB_PASSPHRASE_FILE to protected local paths on the respective signers' machines. Use a clean shell without competing provider or signing settings.",
+      "pause": 400
+    },
+    {
+      "text": "Alice starts with a transferable KLI identity, here named and aliased alice, with precommitted next keys. Obtain its witness receipts if it has witnesses. Set AID to the qualified identifier printed by kli status. Run in a fresh working directory so this deployment's records are easy to identify.",
+      "pause": 400
+    }
+  ],
+  "deploy": [
+    {
+      "text": "Deploy.",
+      "pause": 500
+    },
+    {
+      "text": "Alice chooses the registry terms once. The process window and booking width below are milliseconds. The monetary amounts are lovelace. The two new JSON files identify the deployment and the outputs carrying its reference scripts. Keep them with the matching blueprint.",
+      "pause": 400
+    }
+  ],
+  "book-the-registration-and-fold-the-public-request": [
+    {
+      "text": "Book the registration and fold the public request.",
+      "pause": 500
+    },
+    {
+      "text": "Alice's booking verifies the inception and commits the initial checkpoint. The example supplies 1,011 ADA for the checkpoint, including the 1,007 ADA floor and 4 ADA for the rotation pool. A settled booking prints the transaction and output reference. At this point Alice has a pending request.",
+      "pause": 400
+    },
+    {
+      "text": "Bob uses his own wallet and the public request reference before its deadline. The example takes the reference from the receipt so you can follow this particular booking. Bob can obtain the same reference from the chain. The provider rebuilds the registry state from its public history. A successful fold prints fold-transaction. A repeated --pending names another request in the same batch. An incomplete history stops the fold. How Singular folds requests",
+      "pause": 400
+    }
+  ],
+  "read-the-checkpoint": [
+    {
+      "text": "Read the checkpoint.",
+      "pause": 500
+    },
+    {
+      "text": "A reader needs the provider, identifier, blueprint and both public deployment records. No signing credential is involved. Check the current-key lines and the checkpoint-output. With links: complete, compare fold-transaction and pending-output with the preceding steps. A response of links: not linked identifies the failed link and leaves the inception digest unestablished.",
+      "pause": 400
+    }
+  ],
+  "rotate-and-read-again": [
+    {
+      "text": "Rotate and read again.",
+      "pause": 500
+    },
+    {
+      "text": "Alice rotates her KLI identity with the thresholds and next-key configuration for her identity. Once its required receipts are available, export the full inception and rotation together. The provider must serve the transaction that produced the live checkpoint. The signed KERI rotation authorizes the change. The funded Cardano wallet pays for submission.",
+      "pause": 400
+    },
+    {
+      "text": "To check both output references directly, run:",
+      "pause": 400
+    },
+    {
+      "text": "Compare the checkpoint-spent in the advance with the output in before.txt. The checkpoint-output in advance.txt should match the successor in after.txt. The identifier stays the same while the sequence and current keys advance. A node socket alone cannot provide the writer history this advance requires. For a walkthrough of the model's accepted and refused transitions, see Follow one identity.",
+      "pause": 400
+    }
+  ],
+  "_source": {
+    "file": "registry-journey.md",
+    "sha256": "ee14687ed0d3b4177953d3a16803de0c8e3c6ace8455b8916882d355c7d2c23e"
+  }
+}

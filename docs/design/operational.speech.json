@@ -267,7 +267,7 @@
       "pause": 500
     },
     {
-      "text": "The settled stories run on an ephemeral private development network. A production deployment still needs:",
+      "text": "Private development-network runs measure the local validator generation. The September V1 preprod recording captures a public test-network registration and close under older scripts. A mainnet deployment still needs the following work.",
       "pause": 400
     },
     {
@@ -305,6 +305,6 @@
   ],
   "_source": {
     "file": "operational.md",
-    "sha256": "92ae16e229cc37fe2f145360d8427b22937231021a9df78f4fbd8dd1231947cd"
+    "sha256": "26a83f2605df5a066addd5ef4e996ec4c92ab8b7d4364a886cda06577ff696d7"
   }
 }

@@ -37,7 +37,7 @@
       "pause": 500
     },
     {
-      "text": "Start from the same AID registered through D-04's connected preprod transaction. Rotate it with keripy kli rotate, export the new CESR stream, submit ckeri advance --network preprod --aid ... --kel rotation.cesr --store /path/to/follower-store, and read the next key state with ckeri status --aid AID --backend local --store /path/to/follower-store. Submit stale and unauthorized evidence as named negative controls. The deployed V1 advance guide shows an earlier, narrower preprod journey; that release predates the registry coupling required here. No D-05 cast is attached until the connected D-04 prerequisite and refusal receipts exist.",
+      "text": "Export the signed rotation and run ckeri registry advance --rotation-export against the deployment that supplied the checkpoint. For the planned preprod recording, capture the predecessor, confirmed successor and refusal of a stale event. The worked private-chain journey supplies the full commands and deployment inputs.",
       "pause": 400
     }
   ],
@@ -67,6 +67,6 @@
   ],
   "_source": {
     "file": "d05-advance.md",
-    "sha256": "8c3bf946866420690d2b48dd331eaeb24a5c0b2978e49d3b98899f2defca1699"
+    "sha256": "e5d51b4c1adc0f62dff86a40d27d6775327b4a8a9afdf149919916c28e18c2d1"
   }
 }

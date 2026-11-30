@@ -19,7 +19,7 @@
       "pause": 500
     },
     {
-      "text": "The planned operator stack is the Cardano KERI follower and its indexed RocksDB store. The current ckeri write commands require --store PATH (or CKERI_STORE); readbacks must select --backend local --store PATH explicitly, or the indexer-backed query endpoint where that route is supported. Record the follower's chain point and freshness beside every transaction ID. A missing or stale store blocks the connected claim. The status backend guide gives the exact query syntax; its implicit default is still Koios, so a bare ckeri status is insufficient evidence for this plan.",
+      "text": "The planned recordings use a synced follower and record its chain point and freshness. This is a recording requirement. Current registry commands take a provider and the public deployment records. A Koios fold uses named requests and their history. Current registry journey",
       "pause": 400
     },
     {
@@ -33,11 +33,7 @@
       "pause": 500
     },
     {
-      "text": "These are planned identities, not existing git tags or releases. Intermediate plays use named candidates and exact artifact hashes; the milestone tag is cut only at its release gate. The current public tags are still below v1.0.0, and the Cardano KERI release planner requires a deliberate Cabal major-version change before the first major tag.",
-      "pause": 400
-    },
-    {
-      "text": "The existing M1 release epic #328 and release child #357 still say 0.5.0. #450 tracks the reviewed version-policy reconciliation before any major tag is cut.",
+      "text": "The table records the original scheduling targets. Singular has published v1.0.0 and v1.1.0. Consult the Cardano KERI release record separately for its binaries.",
       "pause": 400
     },
     {
@@ -125,6 +121,6 @@
   ],
   "_source": {
     "file": "index.md",
-    "sha256": "44fc3a6dcc671e251a0a65807796545e3b976401d5f8fd025f535eecd3e664e6"
+    "sha256": "199934cdb1a18ce4dea3cabd13555ab2d4a9d60baab5eb9699cbeee8b8dafd37"
   }
 }

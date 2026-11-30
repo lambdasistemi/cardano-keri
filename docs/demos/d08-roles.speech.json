@@ -5,7 +5,7 @@
       "pause": 500
     },
     {
-      "text": "D-08 story. As an owner, hunter or consumer, I want commands and readbacks for the accepted identity edges, so that I can perform and inspect the demonstrated journey without constructing transaction data by hand.",
+      "text": "As an owner, hunter or consumer, I want commands and readbacks for the accepted identity edges, so that I can perform and inspect the demonstrated journey without constructing transaction data by hand.",
       "pause": 400
     },
     {
@@ -23,7 +23,7 @@
       "pause": 500
     },
     {
-      "text": "Given the connected registry, owner and hunter operations from earlier reviews; when a person uses the installed ckeri commands for registration, advance, poison (the owner's own lock on the checkpoint), close, reopen, top-up, freeze, conviction and status as applicable to the role; then each named command constructs the intended transaction or refusal, reports its result honestly and a fresh status read agrees with the ledger.",
+      "text": "Given the connected registry, owner and hunter operations from earlier reviews; when a person uses the installed ckeri commands for registration, advance, poison (the owner's own lock on the checkpoint), top-up, freeze, conviction and status as applicable to the role; then each named command constructs the intended transaction or refusal, reports its result honestly and a fresh status read agrees with the ledger.",
       "pause": 400
     },
     {
@@ -67,6 +67,6 @@
   ],
   "_source": {
     "file": "d08-roles.md",
-    "sha256": "5524babec0a8af86f45e5abac31fb2e1c4052cf0d046d84cb98b6ebbde1a83ab"
+    "sha256": "84f23c663545d00ec6965b8c8e80a4badba030936014a37553dc3efbc2f35442"
   }
 }

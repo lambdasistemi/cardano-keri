@@ -1,7 +1,7 @@
 {
-  "design-note-001-recordcursor-data-model-and-projection-fidelity": [
+  "historical-record-and-cursor-proposal": [
     {
-      "text": "DESIGN NOTE 001 — record/cursor data model and projection fidelity.",
+      "text": "Historical record and cursor proposal.",
       "pause": 500
     },
     {
@@ -13,7 +13,7 @@
       "pause": 400
     },
     {
-      "text": "Source: operator design session for the parked M1.2 milestone, 2026-08-19. Status: CAPTURED EVIDENCE, NOT A RULING. Nothing here is decided. This note has no product authority; the next maintainer of this repository may accept, amend or discard it. Where the session reached a conclusion it is marked [settled in discussion]; where it did not, [OPEN].",
+      "text": "The August 2026 discussion left several questions open. The labels below distinguish tentative conclusions from unresolved questions.",
       "pause": 400
     }
   ],
@@ -363,6 +363,6 @@
   ],
   "_source": {
     "file": "record-cursor-projection-fidelity.md",
-    "sha256": "1d1760fc1c4f0a8804bed0a21fc18477f95c41373688fb4be081378890e40ebb"
+    "sha256": "2e113c244d5b6bdf1df7c131fb40d4c3d81083b2edc9009f5df7d48662f5e37b"
   }
 }

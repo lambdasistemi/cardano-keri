@@ -1,4 +1,4 @@
-# Poison
+# Lock a checkpoint in the model
 
 !!! note "What ships, and the accepted design"
     Poison is **accepted design**, not shipped. Play

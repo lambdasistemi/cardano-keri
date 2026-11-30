@@ -1,15 +1,11 @@
 {
-  "rotate-your-preprod-identity": [
+  "historical-v1-rotation-on-preprod": [
     {
-      "text": "Rotate your preprod identity.",
+      "text": "Historical V1 rotation on preprod.",
       "pause": 500
     },
     {
-      "text": "What ships, and the accepted design",
-      "pause": 400
-    },
-    {
-      "text": "This page is the V1 ckeri advance that ships on preprod. The accepted design pays a hunter (anyone paid to land rotations) the premium P, the fee for landing one, from the owner's pool of advance funds, and a rotation carries keep or deposit (the unfreeze), signed by the next keys. The deposit option is on a local test chain only: see Restore the freeze bond. Play Alice rotates, Hal lands it, Hal is paid. There is no withdraw.",
+      "text": "The August 2026 acceptance transcript identifies its binary as ckeri 0.4.0. Later flat advance builds require a follower store (--store PATH or CKERI_STORE) and compatible scripts. For a current rotation use registry advance.",
       "pause": 400
     },
     {
@@ -83,11 +79,11 @@
       "pause": 400
     },
     {
-      "text": "Set KOIOS_TOKEN for authenticated Koios requests. It is optional, has an anonymous fallback, and is never printed.",
+      "text": "On 6 August the V1 compatibility run spent a 1-of-1 checkpoint with zero witnesses. The read at slot 130349143 returned the following transaction and state.",
       "pause": 400
     },
     {
-      "text": "The --validator-test-under-signed spelling is acceptance-only. In this exact 1-of-1 M1 compatibility journey it bypasses the newer local native-event rule; the immutable on-chain observer still evaluates and accepts the legacy signature. Do not generalize this escape hatch to a newer deployment.",
+      "text": "The captured invocation and result belong to that frozen validator.",
       "pause": 400
     },
     {
@@ -187,6 +183,6 @@
   ],
   "_source": {
     "file": "rotate-preprod-identity.md",
-    "sha256": "83f052d9daddb4ff6bfb591d70af3eda71b35f3533e1e9044ee95f670024371a"
+    "sha256": "23d643989be55e87b26b3142a957582a105ec9245581cf147f2e7356b799268b"
   }
 }

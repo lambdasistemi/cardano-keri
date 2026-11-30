@@ -73,13 +73,16 @@ Each event references the hash of the previous event. The log is tamper-evident:
 
 Specification: [self-certifying identifier](https://trustoverip.github.io/kswg-keri-specification/#self-certifying-identifier-scid), [autonomic identifier](https://trustoverip.github.io/kswg-keri-specification/#autonomic-identifier-aid).
 
-The AID (Autonomic Identifier) is derived as:
+A qualified Autonomic Identifier carries its derivation code. B and D identifiers encode an Ed25519 public key. For an E identifier, replace the self-referential fields of the serialized inception with their fixed-width placeholders, hash those dressed bytes with BLAKE3-256, then qualify the digest in CESR. The verifier can reproduce that identifier from the inception. [AID model](design/aid-model.md)
 
+```mermaid
+sequenceDiagram
+    participant A as Controller
+    participant V as Verifier
+    A->>V: Inception with current key and next key commitment
+    A->>V: Signed rotation revealing the committed key
+    V->>V: Check commitment, event sequence and signatures
 ```
-AID = blake3(inception_event)
-```
-
-It is self-certifying: the identifier itself encodes the cryptographic proof of who controls it. No third party issued it. No registry assigned it. You present the inception event and anyone can verify the AID is correct.
 
 !!! note "Digest agility"
     KERI supports digest agility; Blake3 (`E` prefix) is Veridian's chosen algorithm. Other KERI implementations may use different hash functions.
@@ -177,7 +180,7 @@ The `cardano-keri` bridge reuses the same Ed25519 keys Veridian already manages.
 
 ## Blake3: the Cardano path is native
 
-cardano-keri is **E-native**: standard Blake3 (`E`-prefix) AIDs — the Veridian and vLEI production default — are supported as-is. Genesis hashing runs in-script through a dedicated hash-proof mint (one blake3 chunk covers every real inception shape); rotations pay one single-block blake3 per revealing key; plain authorizations verify raw keys with no hashing at all. The earlier F-prefix requirement is retired — see [Blake2b-256 AID Requirement](design/blake2b256-requirement.md) for the archived rationale.
+The attested registry supports E-prefix inception proofs up to 1,024 dressed bytes. A valid larger inception, such as the 1,083-byte-class example in the [AID model](design/aid-model.md), exceeds that proof. The [archived Blake2b proposal](design/blake2b256-requirement.md) records an earlier design.
 
 ---
 

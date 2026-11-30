@@ -5,6 +5,10 @@
       "pause": 500
     },
     {
+      "text": "Singular defines the public registry wire types. The checks below bind a KERI identifier and its checkpoint to one particular registry.",
+      "pause": 400
+    },
+    {
       "text": "A relying contract wants Alice's eligible checkpoint in one chosen registry. A valid checkpoint elsewhere must not authorize its payment. The reviewed model makes that choice explicit before it examines a candidate holding.",
       "pause": 400
     }
@@ -415,6 +419,6 @@
   ],
   "_source": {
     "file": "consumer-identity.md",
-    "sha256": "cd9890453f7addf371206d5299e04ee5d7aa946422ecc56008e6f74b753ff6c9"
+    "sha256": "0c0061c47771b21df3599187f93e1f9294f68d40b580c498d2daa60fed523e86"
   }
 }

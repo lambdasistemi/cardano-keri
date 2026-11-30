@@ -1,23 +1,11 @@
 {
-  "register-your-identity-on-preprod": [
+  "historical-v1-registration-on-preprod": [
     {
-      "text": "Register your identity on preprod.",
+      "text": "Historical V1 registration on preprod.",
       "pause": 500
     },
     {
-      "text": "The current ckeri and this manifest",
-      "pause": 400
-    },
-    {
-      "text": "The committed preprod manifest describes the earlier deployed generation of the checkpoint program. The current ckeri cannot register against it until the redeployment (#356).",
-      "pause": 400
-    },
-    {
-      "text": "What ships, and the accepted design",
-      "pause": 400
-    },
-    {
-      "text": "This page is the V1 ckeri register that ships on preprod: no uniqueness rule, no registry. The accepted design registers once through the registry (absence proof, insert, mint). Play Alice's identity appears on Cardano and the registry simulation. An identity may be active, parked with its token and key state retained, in pending conviction custody, or permanently convicted after its associated Registry fold. Parking and revival leave the registry key active. There is no withdraw.",
+      "text": "The September recording used ckeri 0.4.0 at 7984b62 with the V1 manifest. Later flat register builds require a follower store (--store PATH or CKERI_STORE) and a compatible deployment. For the current attested blueprint, use the registry journey.",
       "pause": 400
     },
     {
@@ -85,7 +73,7 @@
       "pause": 400
     },
     {
-      "text": "register first mints a one-shot hash proof, waits for that exact asset and transaction, then burns it while minting the AID checkpoint token. status queries that exact token and fails closed unless the address, singleton quantity, inline V1 datum, AID, and 1,007 tADA escrow all agree.",
+      "text": "register builds the registration of the deployed preprod generation until the preprod deployment of the registry generation (#356); registration in a registry is described in book, fold and return. It first mints a one-shot hash proof, waits for that exact asset and transaction, then burns it while minting the AID checkpoint token. status queries that exact token and fails closed unless the address, singleton quantity, inline V1 datum, AID, and 1,007 tADA escrow all agree.",
       "pause": 400
     },
     {
@@ -117,6 +105,6 @@
   ],
   "_source": {
     "file": "register-preprod-identity.md",
-    "sha256": "0e6c6fde1a0eec51c8ef0c77e89591cf99730eda4e06898a401ed22dcdd4484d"
+    "sha256": "79635c808897f2be34b98163a775a98208b271d1f7a7a97142d0b48172945ae7"
   }
 }

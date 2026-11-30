@@ -1,8 +1,16 @@
 {
-  "query-identity-status-through-three-backends": [
+  "read-a-registry-checkpoint": [
     {
-      "text": "Query identity status through three backends.",
+      "text": "Read a registry checkpoint.",
       "pause": 500
+    },
+    {
+      "text": "Use status or checkpoint with the blueprint and both deployment records. Omitting all three selects the older deployment path. A partial set is refused.",
+      "pause": 400
+    },
+    {
+      "text": "A complete result names the current output, keys and linked booking. An unlinked result identifies the missing link. Follow the registry journey for a before-and-after read on the same deployment.",
+      "pause": 400
     },
     {
       "text": "What ships, and the accepted design",
@@ -27,7 +35,7 @@
       "pause": 500
     },
     {
-      "text": "Production ckeri keeps status, list, checkpoint, and payer. They all use the same backend selection and freshness rules:",
+      "text": "Production ckeri keeps status, list, checkpoint, and payer. The following examples select a backend for a V1 read.",
       "pause": 400
     },
     {
@@ -131,6 +139,6 @@
   ],
   "_source": {
     "file": "status-backends.md",
-    "sha256": "34685df4629dffab4bb663e6b999cb2574596c2ef90dd6087f73ed3792d12d81"
+    "sha256": "0ab7dd825b1da8ee0359a03588fa2a8414f371d1818606a9f6befb658c47aa3f"
   }
 }

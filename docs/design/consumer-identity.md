@@ -1,5 +1,7 @@
 # Exact consumer identity
 
+Singular defines the [public registry wire types](https://lambdasistemi.github.io/singular/docs/offchain-wire-types/). The checks below bind a KERI identifier and its checkpoint to one particular registry.
+
 A relying contract wants Alice's eligible checkpoint in one chosen registry.
 A valid checkpoint elsewhere must not authorize its payment. The reviewed
 model makes that choice explicit before it examines a candidate holding.

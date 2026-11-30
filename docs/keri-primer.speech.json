@@ -93,11 +93,7 @@
       "pause": 400
     },
     {
-      "text": "The AID (Autonomic Identifier) is derived as:",
-      "pause": 400
-    },
-    {
-      "text": "It is self-certifying: the identifier itself encodes the cryptographic proof of who controls it. No third party issued it. No registry assigned it. You present the inception event and anyone can verify the AID is correct.",
+      "text": "A qualified Autonomic Identifier carries its derivation code. B and D identifiers encode an Ed25519 public key. For an E identifier, replace the self-referential fields of the serialized inception with their fixed-width placeholders, hash those dressed bytes with BLAKE3-256, then qualify the digest in CESR. The verifier can reproduce that identifier from the inception. AID model",
       "pause": 400
     },
     {
@@ -233,7 +229,7 @@
       "pause": 500
     },
     {
-      "text": "cardano-keri is E-native: standard Blake3 (E-prefix) AIDs — the Veridian and vLEI production default — are supported as-is. Genesis hashing runs in-script through a dedicated hash-proof mint (one blake3 chunk covers every real inception shape); rotations pay one single-block blake3 per revealing key; plain authorizations verify raw keys with no hashing at all. The earlier F-prefix requirement is retired — see Blake2b-256 AID Requirement for the archived rationale.",
+      "text": "The attested registry supports E-prefix inception proofs up to 1,024 dressed bytes. A valid larger inception, such as the 1,083-byte-class example in the AID model, exceeds that proof. The archived Blake2b proposal records an earlier design.",
       "pause": 400
     },
     {
@@ -243,6 +239,6 @@
   ],
   "_source": {
     "file": "keri-primer.md",
-    "sha256": "0e222a1c306f9c8f5e26462ce5e69bf451bd345587c0d14534f80006570d7791"
+    "sha256": "0d2aba2e8df32a6deac305e9ede26a504da4303bfba7b45f8642b790ab8af2ff"
   }
 }

@@ -1,4 +1,4 @@
-# The preprod witness pool
+# Witnesses for the V1 preprod deployment
 
 !!! note "What ships, and the accepted design"
     Unless a paragraph below is marked as preprod or `main` today, it

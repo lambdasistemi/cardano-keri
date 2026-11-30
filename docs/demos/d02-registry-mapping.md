@@ -1,5 +1,7 @@
 # Map the Singular registry to Cardano KERI
 
+Compare the [upstream conformance inventory](https://lambdasistemi.github.io/singular/docs/consumer-conformance/) with the [KERI integration and dependency revision](../design/registry-as-mpfs.md).
+
 As a KERI integrator, I need to see which layer admits an identity, keeps its
 live carrier until conviction and completes permanent retirement. As a relying party, I must
 not mistake an active registry key for a consumable checkpoint.

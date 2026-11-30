@@ -1,6 +1,18 @@
 {
   "plan-bring-the-watcher-and-incentive-design-into-lean": [
     {
+      "text": "Plan: bring the watcher and incentive design into Lean.",
+      "pause": 500
+    },
+    {
+      "text": "For current model behavior and its premises, see Follow one identity.",
+      "pause": 400
+    },
+    {
+      "text": "Superseded lifecycle",
+      "pause": 400
+    },
+    {
       "text": "This dated record describes parking, revival and the owner's close as they stood when it was written. The accepted design has since removed them: there is no owner exit, and a checkpoint is alive until it is convicted (#493). The",
       "pause": 400
     },
@@ -225,6 +237,6 @@
   ],
   "_source": {
     "file": "lean-invariants-plan.md",
-    "sha256": "ecd663732bdff7b89432b2014ab629189cbe2b0bb3917ba551e3d42cdf8db65f"
+    "sha256": "7d7ff0cd73a5712e9421994f4ce4ff7423d1b690b4cf213e2e2522e1f52dfa04"
   }
 }

@@ -5,6 +5,10 @@
       "pause": 500
     },
     {
+      "text": "To read a registry through its provider using the matching release records, see registry reads.",
+      "pause": 400
+    },
+    {
       "text": "What ships, and the accepted design",
       "pause": 400
     },
@@ -59,7 +63,7 @@
       "pause": 400
     },
     {
-      "text": "tx_id and owner_key_hash (board only) render as lowercase hex; every other CESR value renders in canonical qualified-base64 form. A threshold preserves its actual weighted or unweighted shape: an unweighted threshold is {\"type\":\"unweighted\",\"value\":N}; a weighted threshold is {\"type\":\"weighted\",\"clauses\":[[{\"numerator\":1,\"denominator\":2}, ...]]}.",
+      "text": "tx_id and owner_key_hash (board only) render as lowercase hex; every other CESR value renders in canonical qualified-base64 form. A threshold preserves its actual weighted or unweighted shape: an unweighted threshold is {\"type\":\"unweighted\",\"value\":N}; a weighted threshold is {\"type\":\"weighted\",\"clauses\":[[{\"numerator\":1,\"denominator\":2}, ...]]}. A weight that is a group of keys carries one more field, members: the fractions of its members in key order, one key position each, while numerator and denominator are the group's own fraction, which counts once when the signed members' fractions total at least one: {\"numerator\":1,\"denominator\":2,\"members\":[{\"numerator\":1,\"denominator\":3},{\"numerator\":2,\"denominator\":3}]}. A flat weight has no members field; a client that does not read it takes a group for a flat weight of its own fraction.",
       "pause": 400
     }
   ],
@@ -229,6 +233,6 @@
   ],
   "_source": {
     "file": "query-endpoint.md",
-    "sha256": "7aabe135f97a1c454f7c5921490637f71a64252eb73f934e1735002ad6273945"
+    "sha256": "69ba24086e0c95bc4305f22b3a41237fbe7ae3ea7b06739f0f0f8849d9c194b8"
   }
 }

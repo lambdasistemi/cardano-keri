@@ -5,7 +5,7 @@
       "pause": 500
     },
     {
-      "text": "D-07 story. As an identity controller, I want a valid closing rotation to end my checkpoint and record where the registry stopped, so that a later return must prove the right continuation.",
+      "text": "As an identity controller, I want a valid closing rotation to end my checkpoint and record where the registry stopped, so that a later return must prove the right continuation.",
       "pause": 400
     },
     {
@@ -27,7 +27,7 @@
       "pause": 400
     },
     {
-      "text": "The V1 close guide documents a narrower deployed preprod transaction. It supplies a useful kli and ckeri baseline, but it does not prove registry close, reopened custody or conviction. No full D-07 preprod cast is attached yet.",
+      "text": "The V1 close guide documents a narrower deployed preprod transaction. It supplies a useful kli and ckeri baseline, but it does not prove conviction (the accepted design has no registry close and no reopening). No full D-07 preprod cast is attached yet.",
       "pause": 400
     }
   ],
@@ -49,6 +49,6 @@
   ],
   "_source": {
     "file": "d07-close-convict.md",
-    "sha256": "b8491e6ecc1fcfa3df6779e0cf0a21d8dd388b63537466b1f43d27012a65bb55"
+    "sha256": "d1d7e8c1f8bc9442b232e361a424902dc994a149d363bd78a9c7543814e06322"
   }
 }

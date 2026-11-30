@@ -1,4 +1,4 @@
-# Close your preprod identity checkpoint
+# Historical V1 close on preprod
 
 !!! note "What ships, and the accepted design"
     This page describes the M1 code as deployed on preprod. The accepted design of 2026-09-02/03 (decisions D-036 to D-040, modelled in `lean/CardanoKeri/Checkpoint.lean` and playable in the [checkpoint simulation](../simulator/index.html)) changes the lifecycle it describes: an identity is **active** (one checkpoint UTxO: live, poisoned or frozen), in **pending conviction** custody, or **convicted** (terminal after the associated Registry fold). There is no pause, no withdraw and no unbonded checkpoint on chain. There is no owner exit: no close, no parking and no revival; a checkpoint is alive until it is convicted ([#493](https://github.com/lambdasistemi/cardano-keri/issues/493)). The `ckeri` built from this repository no longer offers `close`: this page records the close of the M1 V1 release (`ckeri` 0.4.0) on preprod, authorized by the current keys alone, which the accepted design does not keep.

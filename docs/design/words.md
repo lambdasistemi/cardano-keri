@@ -1,5 +1,7 @@
 # The project's words
 
+For a worked example of booking, folding and advancing a checkpoint, see [the registry journey](../user/registry-journey.md).
+
 You are reading these pages for the first time, and every page uses the same
 dozen words: poison, hunter, pool, premium, juvenility, convicted. This page is
 where each of them is decided: what it means, why it was kept when readers

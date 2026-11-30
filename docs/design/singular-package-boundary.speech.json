@@ -5,6 +5,10 @@
       "pause": 500
     },
     {
+      "text": "For the upstream interfaces, see registry types and the Aiken reference. This page identifies the dependency and the KERI adapter.",
+      "pause": 400
+    },
+    {
       "text": "A contributor preparing the KERI integration with the redesigned Singular registry runs one command and learns whether the reusable KERI Aiken libraries still compile and test next to the published Singular registry package. When Singular's interface moves underneath them, the same command fails and names what moved: a value that is no longer exported, a module that no longer exists, or an approval that no longer commits to a field KERI relies on.",
       "pause": 400
     },
@@ -115,6 +119,6 @@
   ],
   "_source": {
     "file": "singular-package-boundary.md",
-    "sha256": "325bef0f079b0216bb7dec7464d64ade218458a9f1b7a820a31cabeff39d8cc6"
+    "sha256": "a09cd5c06e2a695de600d717fee9fa62be7730c4c446fca643dca7bdc329feae"
   }
 }

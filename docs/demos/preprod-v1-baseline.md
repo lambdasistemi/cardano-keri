@@ -1,5 +1,7 @@
 # Preprod V1 baseline: keripy and ckeri
 
+For a registry-backed registration with the current CLI, use the [private-chain guide](../user/registry-journey.md).
+
 As an identity controller, I want my keripy inception to create a Cardano checkpoint and my signed close to end it, so that I can inspect the identity event, confirmed transactions and fresh state readbacks together.
 
 This is a **completed preprod V1 baseline recorded on 23 September 2026**. It exercises the deployed checkpoint V1. It does not include a Singular registry fold, the later checkpoint model's conviction behavior, or an ACDC gate. Those are separate [dated targets](index.md).

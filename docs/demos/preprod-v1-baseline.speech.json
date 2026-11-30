@@ -5,11 +5,15 @@
       "pause": 500
     },
     {
+      "text": "For a registry-backed registration with the current CLI, use the private-chain guide.",
+      "pause": 400
+    },
+    {
       "text": "As an identity controller, I want my keripy inception to create a Cardano checkpoint and my signed close to end it, so that I can inspect the identity event, confirmed transactions and fresh state readbacks together.",
       "pause": 400
     },
     {
-      "text": "This is a completed preprod V1 baseline recorded on 23 September 2026. It exercises the deployed checkpoint V1. It does not include a Singular registry fold, the later checkpoint model's conviction and parking behavior, or an ACDC gate. Those are separate dated targets.",
+      "text": "This is a completed preprod V1 baseline recorded on 23 September 2026. It exercises the deployed checkpoint V1. It does not include a Singular registry fold, the later checkpoint model's conviction behavior, or an ACDC gate. Those are separate dated targets.",
       "pause": 400
     },
     {
@@ -55,6 +59,6 @@
   ],
   "_source": {
     "file": "preprod-v1-baseline.md",
-    "sha256": "d15f69e515c183b809a0c4e27cc37e4157949e9b3476d89c9ce8de3497d5ffe6"
+    "sha256": "2a60744664667020f552f68fbca2effecf1dc56af5647477b7c9f0ed42dbd90f"
   }
 }

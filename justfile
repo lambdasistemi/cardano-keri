@@ -885,10 +885,10 @@ check-census-inventories:
 # Accepted residue: an interruption between the check making its temporary workspace (mktemp -d) and installing its cleanup can
 # leave one empty temporary directory behind; the workspace is otherwise removed on success, failure and interruption.
 check-advance-blueprint:
-    cd offchain && ckeri="$(nix build --no-link --print-out-paths --no-write-lock-file .#ckeri)" \
-        && blueprint="$(nix build --no-link --print-out-paths --no-write-lock-file .#plutus-blueprint)" \
-        && tests="$(nix build --no-link --print-out-paths --no-write-lock-file .#deployment-tests)" \
-        && cd .. && ./scripts/check-ckeri-advance-blueprint.sh "$ckeri/bin/ckeri" "$blueprint" "$tests/bin/deployment-tests" offchain/deployment-test/fixtures/registry-v1
+    ckeri="$(nix build --quiet --no-link --no-write-lock-file --print-out-paths ./offchain#ckeri)" \
+        && blueprint="$(nix build --quiet --no-link --no-write-lock-file --print-out-paths ./offchain#plutus-blueprint)" \
+        && tests="$(nix build --quiet --no-link --no-write-lock-file --print-out-paths ./offchain#deployment-tests)" \
+        && ./scripts/check-ckeri-advance-blueprint.sh "$ckeri/bin/ckeri" "$blueprint" "$tests/bin/deployment-tests" offchain/deployment-test/fixtures/registry-v1
 
 # The cleanup of the packaged check: its own trap is run against stand-ins, after a failure of the producer and after an
 # interruption (INT, TERM, HUP) at the producer and at the installed command; no workspace and no provider is left.

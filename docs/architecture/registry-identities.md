@@ -70,7 +70,7 @@ blueprint of the other generation is refused when they are read back.
 <!-- identities:begin -->
 | What | Value |
 |---|---|
-| Lean model revision | `b5142611a3c500dec6f389924132fd9cd166fabe` |
+| Lean model revision | `fa9c2827de1c4db9682c66d0f0ec23847ecf23d4` |
 | Public Singular commit | `d69ab005c3b710aeebf033d3c5cd08c56feb5643` |
 | Aiken compiler | `1.1.23` |
 | Network discriminator | `0` |
@@ -93,19 +93,19 @@ blueprint of the other generation is refused when they are read back.
 | Checkpoint validator script hash | `f7cb75d0a4d43cf00cf452acc91cb07e4e0f370efc19ace725694da2` |
 | Checkpoint validator program bytes | `8957` |
 | Reference registry name | `a060e76604c811bc4f47264e86a593a4539d57e251709f83af18ad5789d6c0b3` |
-| Attested booking attestation policy hash | `5ccfc29b6575d29e060e5520efc94a7a5ca90065210e0af6351272ec` |
+| Attested booking attestation policy hash | `46d496fd869099aeabd152ff96a80abc92d7dd6e58f71b49e5dfd6c8` |
 | Attested booking attestation program bytes | `16110` |
-| Attested application script hash | `8fd5086f9e25e69d288ef9be11586785e0f00f111c462039e2886af8` |
+| Attested application script hash | `fe72dc68cdf5ee561dcdadec581ec9d939f30f7904f9557f4a66516a` |
 | Attested application program bytes | `11099` |
-| Attested state script hash | `97cccd141848d71099e358ade1f3b41d8c705abf683c73b91ac07949` |
+| Attested state script hash | `b2c7308ebbb37089f4c600b6207518ca32a9973e74b3b99cc48055c0` |
 | Attested state script program bytes | `7786` |
 | Attested application and state script across two seeds | `the same` |
 | Attested reference registry name | `a060e76604c811bc4f47264e86a593a4539d57e251709f83af18ad5789d6c0b3` |
 | Attested fact policy hash | `af4e57a8c1e04310655ecb3129aab7e1b4dd099da5a2793bd312f248` |
 | Attested fact policy program bytes | `11461` |
-| Attested change policy hash | `cbfd62679358cf6500e82fa2b8694c637d525edeb23338fd226fac55` |
+| Attested change policy hash | `ae83620fe6249918d8d8b6ea3e1f23d048bd403dc2ef7e3da4e6bf57` |
 | Attested change policy program bytes | `13869` |
-| Attested checkpoint validator script hash | `0548b0f7e16e0e7ab472ba000fbb08be08b5b03dc8c130ee15a5842e` |
+| Attested checkpoint validator script hash | `0ee86c45d28b0b39453189b02c277124762cf3bed2bb38ad52f5a473` |
 | Attested checkpoint validator program bytes | `10453` |
 <!-- identities:end -->
 

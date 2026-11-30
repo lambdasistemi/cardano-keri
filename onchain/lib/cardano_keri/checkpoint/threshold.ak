@@ -252,10 +252,10 @@ fn check_clause_sums(clauses: List<List<Weight>>) -> Verdict {
   }
 }
 
-// sum(the outer weights of the clause) >= 1 and the weights of every group's members sum to >= 1, exact rational via
-// cross-multiplication (the model's `fitsNextKeys`).
+// In keripy's order (A-017, the model's `clauseAdmitted`): the weights of every group's members sum to >= 1, then the outer
+// weights of the clause (a group counted by its outer weight) sum to >= 1; exact rational via cross-multiplication.
 fn clause_sum_ge_one(ws: List<Weight>) -> Bool {
-  sum_ge_one(list.map(ws, weight_outer)) && list.all(
+  list.all(
     ws,
     fn(w) {
       when w is {
@@ -263,7 +263,7 @@ fn clause_sum_ge_one(ws: List<Weight>) -> Bool {
         Group { members, .. } -> sum_ge_one(members)
       }
     },
-  )
+  ) && sum_ge_one(list.map(ws, weight_outer))
 }
 
 fn sum_ge_one(fs: List<Fraction>) -> Bool {

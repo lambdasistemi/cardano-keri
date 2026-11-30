@@ -49,7 +49,8 @@ hex = TE.decodeUtf8 . convertToBase Base16
 count :: Integer -> Threshold
 count = Unweighted
 
-halves, unreducedHalves :: Threshold
+halves, unreducedHalves, grouped :: Threshold
+grouped = Weighted [[Group (1, 2) [(1, 2), (1, 2)], Weight 1 2]]
 halves = Weighted [[Weight 1 2, Weight 1 2]]
 unreducedHalves = Weighted [[Weight 2 4, Weight 2 4]]
 
@@ -69,6 +70,8 @@ inceptions =
     , ("i33", count 2, count 2, 0) -- s as a JSON number
     , ("i34", count 2, count 2, 0) -- a space before the digit: the ASCII twin of i31
     , ("i35", count 2, count 2, 0) -- the ASCII digit: the twin of i32
+    , ("i38", grouped, grouped, 0) -- a group beside a key weight
+    , ("i39", Weighted [[Group (1, 2) [(1, 2), (1, 2)], Weight 1 2], [Weight 1 1]], Weighted [[Group (1, 2) [(1, 2), (1, 2)], Weight 1 2], [Weight 1 1]], 0) -- a group in a clause and a clause of its own
     ]
 
 -- | The rotations: the case, the current threshold, the next threshold, the witness threshold.
@@ -81,6 +84,7 @@ rotations =
     , ("r23", count 2, count 2, 0)
     , ("r26", count 2, count 2, 0) -- a space before the digit: the ASCII twin of r24
     , ("r27", count 2, count 2, 0) -- the ASCII digit: the twin of r25
+    , ("r30", Weighted [[Group (1, 1) [(1, 2), (1, 2)]]], count 2, 0) -- a group of both revealed keys
     ]
 
 spec :: Spec

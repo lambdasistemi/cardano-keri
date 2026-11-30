@@ -436,6 +436,7 @@ renderRegisterFailureFor counterpart =
         EvaluationFailed _ -> True
         PurposesDiffer _ -> True
         BudgetExceeded _ -> True
+        BudgetExceededByDenominator{} -> True
         SigningRefused _ -> True
         NodeFailed _ -> True
         NotHandedOver _ _ -> True
@@ -654,6 +655,15 @@ renderSubmitFailure command kind premintSettled failure =
         EvaluationFailed message -> "evaluation-failed: " <> evidence message
         PurposesDiffer message -> "purposes-differ: " <> evidence message
         BudgetExceeded message -> "budget-exceeded: " <> evidence message
+        BudgetExceededByDenominator digits limit message ->
+            "budget-exceeded: the transaction would exceed the transaction memory limit because of the length of a denominator in the threshold ("
+                <> show digits
+                <> " digits; the longest measured to fit this operation is "
+                <> show limit
+                <> " digits); the "
+                <> kind
+                <> " was not submitted. "
+                <> evidence message
         SigningRefused message -> "signing-refused: " <> evidence message
         SubmissionRefused _ reason -> "submission-refused: " <> evidence (reasonText reason)
         NotHandedOver _ message -> "not-handed-over: " <> evidence message

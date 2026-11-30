@@ -139,6 +139,104 @@ afterwards.
     oracle that settles it. The two rules disagree exactly on rotations that
     cut or add witnesses — that is, on witness replacement after a compromise.
 
+!!! note "A stated limit: the size of a denominator in a threshold"
+    The attested generation admits a weight of any denominator within the 1,024-byte event cap (answer A-013), and the chain
+    refuses none for its size. Reading a long denominator costs memory and steps that grow with its digits, so a very long one
+    does not fit a transaction. The builder checks this before it submits and refuses, saying why, with nothing submitted or
+    spent. Measured on the local chain, whole transactions, for the largest eligible event shapes (two keys, the weight 1
+    beside a zero weight over the denominator, no next keys, no witnesses), against the 16.5 million units of memory and 10
+    billion steps a transaction may spend. The builder declares 10% above the units a transaction used, and the sum of those
+    declarations must fit; the limits of the builder are those measured with that margin:
+
+    | transaction | limit the builder states | measured at that margin | at the units the transaction used | largest admitted |
+    |---|---|---|---|---|
+    | the attested advance of a rotation | 556 digits | 556 to 564 digits fit, by keys and run | 658 to 664 digits fit | 664 digits |
+    | the booking of an inception | 673 digits | 673 to 674 digits fit | all 717 (15.6 million of 16.5 million) | 717 digits |
+
+    The cost depends on the bytes of the event and not only on their count, so the cutoff is a range: across the keys and runs
+    measured, the cost of one digit count moved by about 12 thousand units of memory (0.07% of the limit), and between two
+    neighbouring digit counts the cost is not always increasing (for example 631 digits cost less than 630 with one set of
+    keys). Every digit count from 540 to 664 was evaluated one by one with two sets of keys; the verdicts within each run were
+    contiguous. The estimated figure of about 650 digits given earlier for a rotation was an estimate from the cost of the
+    reader alone; the measured whole transactions above replace it. The conviction of a rival rotation reads the same
+    denominator with the same reader; it has not been run whole at these sizes, so no limit is stated for it, and a controller
+    whose threshold text holds a longer denominator than the limits above blocks its own transactions, no other.
+
+### Under the accepted design
+
+Registration becomes a **request** against the registry: it identifies the AID and carries the bonds and a refund address chosen by whoever pays. The constitution requires the controller's booking to validate the inception evidence, and the application mint now does: it verifies the inception at the booking, through an attestation minted in the same transaction. The registry's folder applies the request in a batch, needs nothing from the controller and reads no inception evidence. This does not require the
+raw inception to be stored in the request: the
+[attestation](follow-one-identity.md#the-booking-shows-the-inception-the-fold-shows-nothing)
+authenticates the inception's validity and its initial key state. An identifier may be booked more than once; registry admission supplies checkpoint
+uniqueness. The evidence is local: no deployed registry runs it yet.
+The registry's fold checks that the AID has **no leaf**, inserts one, and delivers the checkpoint holding the booking committed. The persistent
+leaf prevents a second first-registration of the AID, and there is no revival:
+a registered identity stays live until it is convicted. See
+[the registration guarantee](follow-one-identity.md#what-registration-guarantees)
+for the atomic mint/insertion obligation and the model's evidence limits.
+
+The new checkpoint's juvenile window starts at `born_at`, the booking's validity upper bound, which can precede the fold: it is unconsumable until `born_at + W`, and a fold that lands after that has no juvenile period left. That window is
+what bounds the stale-key registration above — anyone can advance the
+checkpoint onward with the controller's later public rotations, and the moment
+that happens the checkpoint's operative key state is the controller's; the refund address chosen at registration does not change, and a conviction pays the bond still held and the remaining pool to it.
+
+## Advance
+
+### Shipped today
+
+Advance moves one KERI rotation into the checkpoint. Anyone may relay it
+because the public event and its receipts determine the only valid successor.
+
+The transaction consumes exactly one current checkpoint and creates exactly
+one successor with the same quantity-one token, the same complete value, the
+Cardano sequence increased by one, and the event's keys, thresholds, next
+commitments, witnesses and `toad`.
+
+The heavy checks run in `observer_advance`. They require:
+
+1. the event to continue from the stored prior event;
+2. revealed keys to match the stored next-key commitments;
+3. both KERI controller thresholds to pass — the event's own and the
+   previously committed next threshold;
+4. signatures to cover the exact rotation bytes;
+5. witness receipts to cover the exact event bytes; and
+6. witness-set changes to satisfy the **incoming** witness threshold.
+
+When incoming `toad` is greater than zero, elapsed time and controller
+signatures never replace the required receipts. This prevents a controller from
+activating an unpublished Cardano-first branch and repairing the KERI history
+afterwards.
+
+`ixn`, `dip` and `drt` are rejected: advance requires the type span to read
+`rot`.
+
+!!! warning "An unsettled parity question"
+    The validator tallies receipts against the **new** witness set and the
+    **new** `toad`. Whether `keripy` does the same, or tallies against the
+    parent's set, is not established. Epic
+    [#320](https://github.com/lambdasistemi/cardano-keri/issues/320) builds the
+    oracle that settles it. The two rules disagree exactly on rotations that
+    cut or add witnesses — that is, on witness replacement after a compromise.
+
+!!! note "A stated limit: the size of a denominator in a threshold"
+    The attested generation admits a weight of any denominator within the 1,024-byte event cap (answer A-013), and refuses none
+    for its size. Reading a long denominator costs memory and steps in proportion to the square of its digits, so a very long
+    one does not fit a transaction. Measured on the local chain, for the largest eligible event shapes (two keys, the weight 1
+    beside a zero weight over the denominator, no next keys, no witnesses), against the 16.5 million units of memory and 10
+    billion steps a transaction may spend:
+
+    | transaction | largest denominator that fits a transaction | largest admitted | fits when it declares the units it used |
+    |---|---|---|---|
+    | the attested advance of a rotation | 558 digits (the submission declares 10% above the units used; one of 558 digits settled) | 664 digits | up to 658 digits |
+    | the booking of an inception | 673 digits (the same margin; bookings of 665, 672 and 673 digits settled) | 717 digits | all 717 (15.6 million of 16.5 million) |
+
+    Above the first column a transaction built by the library is refused before submission, by the library's own check of the
+    units it would declare. The cutoffs are measurements of whole transactions. The conviction of a rival rotation reads the same
+    denominator with the same reader; its whole transaction has not been run at these sizes, and the cost of its reader at the
+    largest size (11.8 million of memory, against 1.8 million for a one-digit denominator) puts it, by estimate, near 15 million
+    of the 16.5 million. The next threshold of a checkpoint is read from its datum and stays cheap. A controller whose threshold
+    text holds a denominator longer than these blocks its own transaction, no other.
+
 ### Under the accepted design
 
 The predicate is unchanged. What is added is everything around it:

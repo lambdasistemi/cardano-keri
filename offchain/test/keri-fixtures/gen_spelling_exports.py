@@ -16,8 +16,8 @@ sys.path.insert(0, os.path.join(HERE, "admission"))
 import keripy_admission as ka  # noqa: E402
 from keri.core import eventing  # noqa: E402
 
-INCEPTIONS = ["I20", "I21", "I22", "I23", "I25", "I26", "I27", "I28", "I29", "I30", "I31", "I32", "I33", "I34", "I35"]
-ROTATIONS = ["R19", "R20", "R21", "R22", "R23", "R24", "R25", "R26", "R27"]
+INCEPTIONS = ["I20", "I21", "I22", "I23", "I25", "I26", "I27", "I28", "I29", "I30", "I31", "I32", "I33", "I34", "I35", "I38", "I39"]
+ROTATIONS = ["R19", "R20", "R21", "R22", "R23", "R24", "R25", "R26", "R27", "R30"]
 
 
 def message(step):

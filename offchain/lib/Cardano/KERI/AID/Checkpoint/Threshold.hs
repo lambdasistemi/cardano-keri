@@ -37,6 +37,7 @@ module Cardano.KERI.AID.Checkpoint.Threshold (
     wellFormed,
     nextDeclarationWellFormed,
     spans,
+    largestDenominatorDigits,
     evaluate,
 ) where
 
@@ -88,7 +89,12 @@ data Threshold
 weight and a denominator of any size are admitted. Zero weights are legal KERI (the reserve\/custodial-rotation
 pattern).
 -}
-data Weight = Weight !Integer !Integer
+data Weight
+    = Weight !Integer !Integer
+    | {- | A group (A-008): the outer weight, and the member fractions in key order. A group occupies one key position per member and
+      contributes its outer weight once, when the weights of its signed members total at least one.
+      -}
+      Group !(Integer, Integer) ![(Integer, Integer)]
     deriving stock (Show, Eq)
 
 -- | A specific F18 well-formedness rejection reason.
@@ -125,11 +131,22 @@ data ThresholdError
 instance ToData Weight where
     toBuiltinData (Weight num den) =
         BuiltinData (Constr 0 [I num, I den])
+    toBuiltinData (Group outer members) =
+        BuiltinData (Constr 1 [fractionData outer, List (map fractionData members)])
+      where
+        fractionData (num, den) = Constr 0 [I num, I den]
 
 -- | Rejects an ill-formed weight (F18 rules 7-9).
 instance FromData Weight where
     fromBuiltinData (BuiltinData (Constr 0 [I num, I den]))
         | canonicalWeight num den = Just (Weight num den)
+    fromBuiltinData (BuiltinData (Constr 1 [Constr 0 [I on, I od], List members]))
+        | canonicalWeight on od
+        , Just ms <- traverse member members =
+            Just (Group (on, od) ms)
+      where
+        member (Constr 0 [I num, I den]) | canonicalWeight num den = Just (num, den)
+        member _ = Nothing
     fromBuiltinData _ = Nothing
 
 -- | @Unweighted m@ -> @Constr 0 [I m]@; @Weighted@ -> @Constr 1 [List ...]@.
@@ -184,9 +201,9 @@ wellFormed keys th = do
         Weighted clauses -> do
             -- Rule 5: clauses non-empty; each clause non-empty.
             when (null clauses || any null clauses) (Left EmptyClause)
-            -- Rule 6: clause lengths partition the keys exactly once.
+            -- Rule 6: clause widths partition the keys exactly once (a group is as wide as its members).
             unless
-                (sum (map length clauses) == length keys)
+                (sum (map clauseWidth clauses) == length keys)
                 (Left PartitionMismatch)
             -- Rules 7-9: each weight lies in [0, 1] with a positive denominator.
             mapM_ checkWeight (concat clauses)
@@ -198,15 +215,37 @@ wellFormed keys th = do
     checkClauseSum = checkClauseSumIn
 
 checkWeight :: Weight -> Either ThresholdError ()
-checkWeight (Weight num den) = do
+checkWeight (Weight num den) = checkFraction (num, den)
+checkWeight (Group outer members) = do
+    when (null members) (Left EmptyClause)
+    mapM_ checkFraction (outer : members)
+
+checkFraction :: (Integer, Integer) -> Either ThresholdError ()
+checkFraction (num, den) = do
     when (den <= 0) (Left NonPositiveDen)
     when (num < 0) (Left NegativeNum)
     when (num > den) (Left OverUnityWeight)
 
+-- | The key positions a weight takes: one, or one for each member of a group.
+weightWidth :: Weight -> Int
+weightWidth Weight{} = 1
+weightWidth (Group _ members) = length members
+
+clauseWidth :: [Weight] -> Int
+clauseWidth = sum . map weightWidth
+
+-- | The weight a clause counts on its own, and for a group the members' total it needs.
+outerOf :: Weight -> (Integer, Integer)
+outerOf (Weight num den) = (num, den)
+outerOf (Group outer _) = outer
+
+totalAtLeastOne :: [(Integer, Integer)] -> Bool
+totalAtLeastOne fractions = sum [num % den | (num, den) <- fractions] >= 1
+
 checkClauseSumIn :: [Weight] -> Either ThresholdError ()
 checkClauseSumIn c =
     unless
-        (sum [num % den | Weight num den <- c] >= 1)
+        (totalAtLeastOne (map outerOf c) && and [totalAtLeastOne members | Group _ members <- c])
         (Left UnsatisfiableClause)
 
 {- | The declaration of next commitments an inception makes: the commitments are non-empty, 32 bytes each and distinct,
@@ -220,10 +259,19 @@ nextDeclarationWellFormed keys th = case th of
     Weighted clauses -> do
         wellFormed keys (Unweighted 1)
         when (null clauses || any null clauses) (Left EmptyClause)
-        when (sum (map length clauses) > length keys) (Left DeclarationWidth)
+        when (sum (map clauseWidth clauses) > length keys) (Left DeclarationWidth)
         mapM_ checkWeight (concat clauses)
         mapM_ checkClauseSumIn clauses
     _ -> wellFormed keys th
+
+-- | The decimal digits of the longest denominator a threshold spells: a count has none.
+largestDenominatorDigits :: Threshold -> Int
+largestDenominatorDigits (Unweighted _) = 0
+largestDenominatorDigits (Weighted clauses) = maximum (0 : concatMap (map weightDigits) clauses)
+  where
+    weightDigits (Weight _ den) = digits den
+    weightDigits (Group outer members) = maximum (map (digits . snd) (outer : members))
+    digits = length . show
 
 {- | Whether a declared threshold can authorize over @n@ commitments: a numeric threshold always can, a weighted one
 only when its weights number exactly @n@ (the model's member width).
@@ -231,7 +279,7 @@ only when its weights number exactly @n@ (the model's member width).
 spans :: Threshold -> Int -> Bool
 spans th n = case th of
     Unweighted _ -> True
-    Weighted clauses -> sum (map length clauses) == n
+    Weighted clauses -> sum (map clauseWidth clauses) == n
 
 -- ---------------------------------------------------------
 -- Evaluation
@@ -255,11 +303,15 @@ evaluate th n signers0 =
 
     go _ [] = True
     go off (c : cs) =
-        clauseTotal >= 1 && go (off + length c) cs
+        clauseTotal >= 1 && go (off + clauseWidth c) cs
       where
-        clauseTotal =
-            sum
-                [ num % den
-                | (p, Weight num den) <- zip [off ..] c
-                , p `IntSet.member` signers
-                ]
+        -- each weight counts at the positions it takes: a group's members decide whether its outer weight counts
+        clauseTotal = sum (weightsFrom off c)
+        weightsFrom _ [] = []
+        weightsFrom p (Weight num den : ws) =
+            [num % den | p `IntSet.member` signers] <> weightsFrom (p + 1) ws
+        weightsFrom p (Group (on, od) members : ws) =
+            [ on % od
+            | sum [num % den | (q, (num, den)) <- zip [p ..] members, q `IntSet.member` signers] >= 1
+            ]
+                <> weightsFrom (p + length members) ws

@@ -97,7 +97,11 @@ signedFactName fact = case fact of
     clause (List weights) = all weight weights
     clause _ = False
     weight (Constr 0 [I _, I _]) = True
+    -- a group (A-008): its outer fraction and the fractions of its members
+    weight (Constr 1 [fraction, List members]) = isFraction fraction && all isFraction members
     weight _ = False
+    isFraction (Constr 0 [I _, I _]) = True
+    isFraction _ = False
     pairsList (List xs) = all isPair xs
     pairsList _ = False
     isPair (List [I _, B _]) = True

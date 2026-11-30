@@ -123,11 +123,33 @@ fractionIs raw pos num den
   where
     close = closeOf raw (pos + 1)
 
+-- | The member fractions of a group, one by one, from after its @[@: the position after its @]@.
+membersAre :: ByteString -> Int -> [(Integer, Integer)] -> Maybe Int
+membersAre _ _ [] = Nothing
+membersAre raw pos ((num, den) : rest) = do
+    next <- fractionIs raw pos num den
+    if null rest
+        then if at raw next == 93 then Just (next + 1) else Nothing
+        else if at raw next == 44 then membersAre raw (next + 1) rest else Nothing
+
+-- | The weight at @pos@: a fraction string, or a group object of its outer fraction to the array of its members.
+weightIs :: ByteString -> Int -> Weight -> Maybe Int
+weightIs raw pos (Weight num den) = fractionIs raw pos num den
+weightIs raw pos (Group (on, od) members)
+    | at raw pos /= 123 = Nothing
+    | otherwise = do
+        next <- fractionIs raw (pos + 1) on od
+        if at raw next == 58 && at raw (next + 1) == 91
+            then do
+                after <- membersAre raw (next + 2) members
+                if at raw after == 125 then Just (after + 1) else Nothing
+            else Nothing
+
 -- | The weights of a clause, one by one, from after its @[@: the position after its @]@.
 clauseIs :: ByteString -> Int -> [Weight] -> Maybe Int
 clauseIs _ _ [] = Nothing
-clauseIs raw pos (Weight num den : rest) = do
-    next <- fractionIs raw pos num den
+clauseIs raw pos (w : rest) = do
+    next <- weightIs raw pos w
     if null rest
         then if at raw next == 93 then Just (next + 1) else Nothing
         else if at raw next == 44 then clauseIs raw (next + 1) rest else Nothing

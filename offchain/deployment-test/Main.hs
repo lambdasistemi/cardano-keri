@@ -23,6 +23,7 @@ import Cardano.KERI.Deployment.RegistryAttemptSpec qualified as RegistryAttemptS
 import Cardano.KERI.Deployment.RegistryBookingCommandSpec qualified as RegistryBookingCommandSpec
 import Cardano.KERI.Deployment.RegistryBookingEvaluationSpec qualified as RegistryBookingEvaluationSpec
 import Cardano.KERI.Deployment.RegistryBookingShapeSpec qualified as RegistryBookingShapeSpec
+import Cardano.KERI.Deployment.RegistryBudgetSpec qualified as RegistryBudgetSpec
 import Cardano.KERI.Deployment.RegistryCollateralSpec qualified as RegistryCollateralSpec
 import Cardano.KERI.Deployment.RegistryCommandDumpSpec qualified as RegistryCommandDumpSpec
 import Cardano.KERI.Deployment.RegistryCommandSpec qualified as RegistryCommandSpec
@@ -99,6 +100,7 @@ suite = hspec $ do
     AdvancePackageSpec.spec
     FreezePackageSpec.spec
     SpellingExportSpec.spec
+    RegistryBudgetSpec.spec
     TopUpPackageSpec.spec
     TopUpTransactionSpec.spec
     KELSpec.spec

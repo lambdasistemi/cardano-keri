@@ -45,6 +45,8 @@ import Data.Aeson (
     withObject,
     (.:),
  )
+import Data.Aeson.Key qualified as Key
+import Data.Aeson.KeyMap qualified as KeyMap
 import Data.Aeson.Types (Parser)
 import Data.Bits (shiftL, shiftR, (.&.))
 import Data.ByteArray.Encoding (
@@ -528,6 +530,7 @@ parseThreshold = \case
     parseClauses values =
         case values of
             String{} : _ -> (: []) <$> traverse parseWeightValue values
+            Object{} : _ -> (: []) <$> traverse parseWeightValue values
             Array{} : _ -> traverse parseClause values
             [] -> fail "KERI weighted threshold is empty"
             _ -> fail "KERI weighted threshold mixes array shapes"
@@ -538,7 +541,22 @@ parseThreshold = \case
         String weight -> do
             asciiOnly weight
             either fail pure (parseWeight $ T.unpack weight)
-        _ -> fail "KERI threshold weight is not a string"
+        Object group -> case KeyMap.toList group of
+            [(outer, Array members)] -> do
+                let text = Key.toText outer
+                asciiOnly text
+                (on, od) <- either fail pure (fractionOfTextE text)
+                ms <- traverse member (toList members)
+                if null ms then fail "KERI threshold group has no members" else pure (Group (on, od) ms)
+            _ -> fail "KERI threshold group is not an object of its outer weight to an array of members"
+        _ -> fail "KERI threshold weight is not a string or a group"
+    member = \case
+        String weight -> do
+            asciiOnly weight
+            either fail pure (fractionOfTextE weight)
+        _ -> fail "KERI threshold group member is not a string"
+    fractionOfTextE text =
+        maybe (Left "weight is not a fraction of decimal integers") Right (fractionOfText (T.unpack text))
 
 {- | The fourth named refusal (operator, 29 November): the text of a threshold, a weight included, holds no character outside
 ASCII. keripy reads such text only because Python's integer and fraction readers skip Unicode spaces and read the digits of any

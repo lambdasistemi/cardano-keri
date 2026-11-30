@@ -45,6 +45,9 @@ module Cardano.KERI.Deployment.RegistryChain (
     Refusal (..),
     SubmitError (..),
     submitBoundary,
+    bookingDenominatorLimit,
+    rotationDenominatorLimit,
+    explainBudget,
     Attempt (..),
     AttemptStatus (..),
     failureOfAttempt,
@@ -243,6 +246,10 @@ data SubmitError
     | EvaluationFailed !String
     | PurposesDiffer !String
     | BudgetExceeded !String
+    | {- | the same, for a transaction that reads a denominator longer than the measured limit of its operation: the digits the
+      threshold spells, the digits the operation measured to fit, the units the transaction would declare
+      -}
+      BudgetExceededByDenominator !Int !Int !String
     | SigningRefused !String
     | -- | the node refused the handoff, with its reason; it is not on chain
       SubmissionRefused !TxId !ByteString
@@ -299,6 +306,7 @@ submitBoundary = \case
     EvaluationFailed _ -> NodeEvaluation
     PurposesDiffer _ -> NodeEvaluation
     BudgetExceeded _ -> NodeEvaluation
+    BudgetExceededByDenominator{} -> NodeEvaluation
     SubmissionRefused _ _ -> Ledger
     NotHandedOver _ _ -> Unsettled
     HandoffUnconfirmed _ _ -> Unsettled
@@ -675,6 +683,23 @@ transactPlain rt payerAddress onAttempt build = runExceptT $ do
     funds <- node (rtUtxosAt rt payerAddress)
     tx <- either (throwE . BuildRefused) pure (build params (Payer payerAddress funds (rtFunding rt)))
     settle rt onAttempt tx
+
+{- | The denominator digits a booking was measured to fit a transaction with, at the margin it declares (a booking of an
+inception of two keys and the weight 1 beside a zero weight: 673 settled in every run, 674 in two of three, 675 refused), and a
+rotation (556 to 564 settled depending on the keys; the least is stated). They are measurements of whole transactions on the local chain, not rules: the chain refuses nothing here.
+-}
+bookingDenominatorLimit, rotationDenominatorLimit :: Int
+bookingDenominatorLimit = 673
+rotationDenominatorLimit = 556
+
+{- | The refusal of a transaction by the memory budget, said in the terms of what made it too large when that is the length of a
+denominator: a budget refusal of a transaction whose threshold spells more digits than its operation measured to fit is that
+denominator's, any other budget refusal stays as it was.
+-}
+explainBudget :: Int -> Int -> SubmitError -> SubmitError
+explainBudget limit digits = \case
+    BudgetExceeded message | digits > limit -> BudgetExceededByDenominator digits limit message
+    other -> other
 
 -- | A measured budget with the margin a transaction declares above it.
 withMargin :: ExUnits -> ExUnits

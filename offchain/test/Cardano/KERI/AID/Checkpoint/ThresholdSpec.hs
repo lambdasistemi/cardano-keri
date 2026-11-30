@@ -181,6 +181,32 @@ spec = do
                     ]
 
     -- ------------------------------------------------------
+    -- Groups (A-008): a group takes one key position per member and counts its outer weight once
+    -- ------------------------------------------------------
+    describe "grouped weights" $ do
+        let keys3 = [k1, k2, k3]
+            groupThenKey = Weighted [[Group (1, 2) [(1, 2), (1, 2)], Weight 1 2]]
+        it "is well formed over the keys its members and weights take" $
+            wellFormed keys3 groupThenKey `shouldBe` Right ()
+        it "is refused over fewer keys than its width" $
+            wellFormed [k1, k2] groupThenKey `shouldBe` Left PartitionMismatch
+        it "is refused when its members do not reach one" $
+            wellFormed keys3 (Weighted [[Group (1, 2) [(1, 4), (1, 4)], Weight 1 2]])
+                `shouldBe` Left UnsatisfiableClause
+        it "is refused when it has no members" $
+            wellFormed [k1] (Weighted [[Group (1, 1) [], Weight 1 1]]) `shouldBe` Left EmptyClause
+        it "counts the outer weight once when the signed members reach one" $ do
+            evaluate groupThenKey 3 (IntSet.fromList [0, 1, 2]) `shouldBe` True
+            evaluate groupThenKey 3 (IntSet.fromList [0, 2]) `shouldBe` False
+            evaluate groupThenKey 3 (IntSet.fromList [2]) `shouldBe` False
+        it "is written and read back as the Aiken group, constructor one" $ do
+            let encoded = toBuiltinData groupThenKey
+            fromBuiltinData encoded `shouldBe` Just groupThenKey
+        it "is written as constructor one of the outer fraction and the member list" $
+            toBuiltinData (Group (1, 2) [(1, 2), (3, 4)])
+                `shouldBe` BuiltinData (Constr 1 [Constr 0 [I 1, I 2], List [Constr 0 [I 1, I 2], Constr 0 [I 3, I 4]]])
+
+    -- ------------------------------------------------------
     -- toData / fromData roundtrip
     -- ------------------------------------------------------
     describe "toData/fromData roundtrip" $ do

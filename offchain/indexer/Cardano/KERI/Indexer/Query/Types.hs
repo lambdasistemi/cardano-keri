@@ -147,6 +147,8 @@ thresholdToJson (Weighted clauses) =
     WeightedJson (map (map weightPair) clauses)
   where
     weightPair (Weight num den) = (num, den)
+    -- the indexer's codec reads no group (see its datum decoder); a group shows as its outer weight
+    weightPair (Group outer _) = outer
 
 {- | The nullable @checkpoint@ payload's fields. Field names are prefixed
 @chk@, distinct from 'Cardano.KERI.AID.Checkpoint.Datum.KeyStateView's

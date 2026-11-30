@@ -185,17 +185,20 @@ respellThreshold (Weighted [clause]) = respellClause clause
 respellThreshold (Weighted clauses) =
     "[" <> BS.intercalate "," (map respellClause clauses) <> "]"
 
--- | One clause as a compact-JSON array of quoted fraction strings.
+-- | One clause as a compact-JSON array of quoted fraction strings, a group as the object of its outer fraction to its members.
 respellClause :: [Weight] -> ByteString
 respellClause ws =
-    "[" <> BS.intercalate "," (map quoted ws) <> "]"
+    "[" <> BS.intercalate "," (map spelledWeight ws) <> "]"
   where
-    quoted w = "\"" <> respellWeight w <> "\""
+    spelledWeight (Group outer members) =
+        "{" <> quoted outer <> ":[" <> BS.intercalate "," (map quoted members) <> "]}"
+    spelledWeight (Weight num den) = quoted (num, den)
+    quoted fraction = "\"" <> respellFraction fraction <> "\""
 
 -- | @num\/den@ fraction-string content; @den == 1@ spells bare.
-respellWeight :: Weight -> ByteString
-respellWeight (Weight num 1) = BS8.pack (show num)
-respellWeight (Weight num den) =
+respellFraction :: (Integer, Integer) -> ByteString
+respellFraction (num, 1) = BS8.pack (show num)
+respellFraction (num, den) =
     BS8.pack (show num) <> "/" <> BS8.pack (show den)
 
 -- ---------------------------------------------------------

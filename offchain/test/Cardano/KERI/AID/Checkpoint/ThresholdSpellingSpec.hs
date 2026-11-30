@@ -5,7 +5,7 @@ Description : the Haskell mirrors read the same spellings the Aiken binders read
 The rows of @threshold_spelling_rows.json@ (registration and rotation) and @rival_binder_rows.json@ (rival rotations),
 written by @scripts/threshold-spelling-rows.mjs@ and @scripts/rival-binder-rows.mjs@ and run by the Aiken tests, observed
 against 'Registration.eventBinding', 'Advance.eventBinding' and 'bindEnforcementEvidence': an accepted row binds, a refused
-row is refused with the verdict the Aiken binder gives. Groups are not in the Haskell threshold type; those rows are the Aiken tests' own.
+row is refused with the verdict the Aiken binder gives.
 -}
 module Cardano.KERI.AID.Checkpoint.ThresholdSpellingSpec (spec) where
 
@@ -69,6 +69,7 @@ datumThreshold :: Text -> Maybe Threshold
 datumThreshold = \case
     "count" -> Just (Unweighted 2)
     "flat" -> Just (Weighted [[Weight 1 2, Weight 1 2, Weight 1 2]])
+    "group" -> Just (Weighted [[Group (1, 2) [(1, 2), (1, 2)], Weight 1 2]])
     _ -> Nothing
 
 spec :: Spec

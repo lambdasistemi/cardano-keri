@@ -90,6 +90,7 @@ import Test.Hspec (
     expectationFailure,
     it,
     shouldBe,
+    shouldNotBe,
     shouldSatisfy,
  )
 
@@ -356,6 +357,7 @@ spec =
             permissionlessHoldsAndAntiReplay
             deltaMalformations
             receiptQuorumNegatives
+            priorSigning
             signedFactEvidence
 
 -- ---------------------------------------------------------------
@@ -676,6 +678,32 @@ receiptQuorumNegatives =
                     `shouldBe` Left AdvReceiptQuorumUnsatisfied
 
 -- ---------------------------------------------------------------
+-- The prior next rule authorises signing as the model's Threshold.satisfied does (a declared rule may be admissible and
+-- still authorise nothing)
+-- ---------------------------------------------------------------
+
+priorSigning :: SpecWith Value
+priorSigning =
+    describe "the prior next rule authorises signing as the model does" $ do
+        let against c spent =
+                advancePredicate
+                    spent
+                    (acCreated c)
+                    (spellingOfView (acCreated c))
+                    (acEvidence c)
+        it "adv_wit_2key: the committed rule accepts the honest evidence (the control)" $ \fx ->
+            withCase fx "adv_wit_2key" $ \c ->
+                against c (acSpent c) `shouldBe` Right ()
+        it "adv_wit_2key: a prior numeric zero over two commitments authorises nothing -> Eq6PriorNextQuorumUnsatisfied" $ \fx ->
+            withCase fx "adv_wit_2key" $ \c ->
+                against c (acSpent c){scNextThreshold = Unweighted 0}
+                    `shouldBe` Left (AdvMessageInvalid Eq6PriorNextQuorumUnsatisfied)
+        it "adv_wit_2key: a prior weighted rule over fewer positions than commitments authorises nothing" $ \fx ->
+            withCase fx "adv_wit_2key" $ \c ->
+                against c (acSpent c){scNextThreshold = Weighted [[Weight 1 1]]}
+                    `shouldBe` Left (AdvMessageInvalid Eq6PriorNextQuorumUnsatisfied)
+
+-- ---------------------------------------------------------------
 -- The signed fact of an advance, read from the evidence the attested generation writes: the five field AdvanceEvidence
 -- ---------------------------------------------------------------
 
@@ -730,3 +758,44 @@ signedFactEvidence =
             signedFactForAdvance spent successor four `shouldBe` Nothing
         it "refuses a datum that is no live checkpoint" $ \_ ->
             signedFactForAdvance (PLC.Constr 0 []) successor evidence `shouldBe` Nothing
+        describe "a threshold with a group of keys: constructor one, the outer fraction and the list of member fractions" $ do
+            let fraction n d = PLC.Constr 0 [PLC.I n, PLC.I d]
+                flat = fraction
+                group outer members = PLC.Constr 1 [outer, PLC.List members]
+                weighted clauses = PLC.Constr 1 [PLC.List [PLC.List clause | clause <- clauses]]
+                grouped = weighted [[group (fraction 1 2) [fraction 1 2, fraction 1 2], flat 1 2]]
+                liveWith curThreshold nextThreshold =
+                    PLC.Constr
+                        1
+                        [ PLC.Constr
+                            0
+                            [ PLC.B (BS.replicate 32 0xaa)
+                            , PLC.I 0
+                            , PLC.I 0
+                            , PLC.I 0
+                            , PLC.Constr 0 []
+                            , PLC.I 0
+                            , PLC.I 0
+                            , PLC.I 0
+                            , PLC.Constr 0 [PLC.List [qualifiedKey 0x05, qualifiedKey 0x06], curThreshold, PLC.List [PLC.B (BS.replicate 32 0x07), PLC.B (BS.replicate 32 0x08), PLC.B (BS.replicate 32 0x09)], nextThreshold, PLC.List [], PLC.I 0]
+                            ]
+                        ]
+                factOf spentRule successorRule = signedFactForAdvance (liveWith (threshold 2) spentRule) (liveWith successorRule (threshold 1)) evidence
+            it "builds the fact of a rotation whose spent next rule has a group, and names it" $ \_ -> do
+                let fact = factOf grouped (threshold 1)
+                fmap (take 1 . drop 6 . fieldsOf) fact `shouldBe` Just [grouped]
+                (fact >>= signedFactName) `shouldSatisfy` (/= Nothing)
+            it "builds the fact of a rotation whose successor's current rule has a group, and names it" $ \_ -> do
+                let fact = factOf (threshold 1) grouped
+                fmap (take 1 . drop 2 . fieldsOf) fact `shouldBe` Just [grouped]
+                (fact >>= signedFactName) `shouldSatisfy` (/= Nothing)
+            it "names the grouped and the flat spelling of the same weights differently" $ \_ -> do
+                let flatRule = weighted [[flat 1 2, flat 1 2, flat 1 2]]
+                (factOf grouped (threshold 1) >>= signedFactName) `shouldNotBe` (factOf flatRule (threshold 1) >>= signedFactName)
+            it "refuses a group whose outer weight is not a fraction, whose member is not a fraction, or that holds a group" $ \_ -> do
+                (factOf (weighted [[PLC.Constr 1 [PLC.I 1, PLC.List []]]]) (threshold 1) >>= signedFactName) `shouldBe` Nothing
+                (factOf (weighted [[group (fraction 1 2) [PLC.B "x"]]]) (threshold 1) >>= signedFactName) `shouldBe` Nothing
+                (factOf (weighted [[group (fraction 1 2) [group (fraction 1 2) []]]]) (threshold 1) >>= signedFactName) `shouldBe` Nothing
+            it "refuses a weight of another constructor, and a group of the wrong arity" $ \_ -> do
+                (factOf (weighted [[PLC.Constr 2 [PLC.I 1, PLC.I 2]]]) (threshold 1) >>= signedFactName) `shouldBe` Nothing
+                (factOf (weighted [[PLC.Constr 1 [fraction 1 2]]]) (threshold 1) >>= signedFactName) `shouldBe` Nothing

@@ -136,7 +136,7 @@ membersAre raw pos ((num, den) : rest) = do
 -- | The weight at @pos@: a fraction string, or a group object of its outer fraction to the array of its members.
 weightIs :: ByteString -> Int -> Weight -> Maybe Int
 weightIs raw pos (Weight num den) = fractionIs raw pos num den
-weightIs raw pos (Group (on, od) members)
+weightIs raw pos (GroupWeight (on, od) members)
     | at raw pos /= 123 = Nothing
     | otherwise = do
         next <- fractionIs raw (pos + 1) on od

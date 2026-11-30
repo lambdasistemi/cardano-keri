@@ -9,15 +9,23 @@ material required by the frozen checkpoint validators.
 module Cardano.KERI.Deployment.KEL (
     InceptionExport (..),
     RotationExport (..),
+    inceptionFromEvent,
     parseInceptionExport,
     parseIndexedSignatureLines,
     parseRotationExport,
+    RotationRefusal (..),
+    renderRotationRefusal,
+    rotationOverWriter,
+    thresholdFromSpelling,
+    StreamEvent (..),
+    streamEvents,
 ) where
 
 import Cardano.KERI.AID.Blake3.Checkpoint (blake3Hash)
 import Cardano.KERI.AID.CESR (
     Primitive (..),
     parsePrimitive,
+    qb64Aid,
     qb64Verkey,
  )
 import Cardano.KERI.AID.Checkpoint.Advance (
@@ -25,7 +33,17 @@ import Cardano.KERI.AID.Checkpoint.Advance (
  )
 import Cardano.KERI.AID.Checkpoint.Datum (
     KeyStateView (..),
+    QualifiedIdentity (..),
     keyStateWellFormed,
+ )
+import Cardano.KERI.AID.Checkpoint.EventDecoder (
+    DecodedEstablishmentEvent (..),
+    EventVariant (..),
+    decodeEstablishmentEvent,
+ )
+import Cardano.KERI.AID.Checkpoint.InceptionPrefix (
+    PrefixKind,
+    verifyPrefixBinding,
  )
 import Cardano.KERI.AID.Checkpoint.Registration (
     RegistrationEvidence (..),
@@ -34,10 +52,11 @@ import Cardano.KERI.AID.Checkpoint.Threshold (
     Threshold (..),
     Weight (..),
     evaluate,
+    satisfied,
  )
 import Cardano.KERI.AID.Checkpoint.ThresholdSpelling (countOfText, fractionOfText)
 import Cardano.KERI.AID.Ed25519 (verifyEd25519)
-import Control.Monad (unless, when)
+import Control.Monad (foldM, forM, forM_, unless, when)
 import Data.Aeson (
     FromJSON (..),
     Value (..),
@@ -47,7 +66,8 @@ import Data.Aeson (
  )
 import Data.Aeson.Key qualified as Key
 import Data.Aeson.KeyMap qualified as KeyMap
-import Data.Aeson.Types (Parser)
+import Data.Aeson.Types (Parser, parseEither)
+import Data.Bifunctor (first)
 import Data.Bits (shiftL, shiftR, (.&.))
 import Data.ByteArray.Encoding (
     Base (Base64URLUnpadded),
@@ -59,7 +79,7 @@ import Data.ByteString.Char8 qualified as B8
 import Data.Char (digitToInt, isAscii, isHexDigit)
 import Data.Foldable (toList)
 import Data.IntSet qualified as IntSet
-import Data.List (nub)
+import Data.List (find, nub)
 import Data.Maybe (fromMaybe, isJust)
 import Data.Scientific (floatingOrInteger)
 import Data.Text (Text)
@@ -69,14 +89,20 @@ import Data.Word (Word8)
 
 {- | Registration material derived from one inception message.
 
-The AID remains available in qb64 form for CLI output while the datum stores
-the decoded 32-byte self-addressing digest expected on-chain.
+The identifier remains available in qb64 form for CLI output while the datum
+stores its decoded 32 bytes: the digest of a self-addressing identifier, the
+public key of a key-derived one. The event's own digest ('inceptionDigest') is a
+separate value: it is the identifier only for a self-addressing prefix.
 -}
 data InceptionExport = InceptionExport
     { inceptionAid :: !Text
+    , inceptionKind :: !PrefixKind
+    , inceptionDigest :: !ByteString
+    -- ^ the event's own SAID, 32 raw bytes
     , inceptionDatum :: !KeyStateView
+    , inceptionQualified :: !QualifiedIdentity
+    -- ^ the signed @i@ and @k@ exactly as spelled, with their derivation codes
     , inceptionEvidence :: !RegistrationEvidence
-    , inceptionDigestOffset :: !Int
     }
     deriving stock (Show, Eq)
 
@@ -93,33 +119,6 @@ data RotationExport = RotationExport
     , rotationEventSignatures :: ![(Int, ByteString)]
     }
     deriving stock (Show, Eq)
-
-data InceptionEvent = InceptionEvent
-    { eventType :: !Text
-    , eventDigest :: !Text
-    , eventAid :: !Text
-    , eventSequence :: !Integer
-    , eventCurrentThreshold :: !Threshold
-    , eventCurrentKeys :: ![Text]
-    , eventNextThreshold :: !Threshold
-    , eventNextKeys :: ![Text]
-    , eventToad :: !Integer
-    , eventWitnesses :: ![Text]
-    }
-
-instance FromJSON InceptionEvent where
-    parseJSON = withObject "KERI inception event" $ \o -> do
-        eventType <- o .: "t"
-        eventDigest <- o .: "d"
-        eventAid <- o .: "i"
-        eventSequence <- o .: "s" >>= parseCount
-        eventCurrentThreshold <- o .: "kt" >>= parseThreshold
-        eventCurrentKeys <- o .: "k"
-        eventNextThreshold <- o .: "nt" >>= parseThreshold
-        eventNextKeys <- o .: "n"
-        eventToad <- o .: "bt" >>= parseCount
-        eventWitnesses <- o .: "b"
-        pure InceptionEvent{..}
 
 data RotationEvent = RotationEvent
     { rotationType :: !Text
@@ -154,50 +153,70 @@ instance FromJSON RotationEvent where
 
 {- | Parse the first complete inception message in a @kli export@ stream.
 
-The function rejects non-inception events, malformed version framing,
-unsupported indexed-signature encodings, missing signature groups, invalid
-qb64 material, and a self-addressing digest that does not bind the exact raw
-event bytes.
+The event is read from its exact bytes by the structural decoder; no position
+is searched for and none is kept. The function rejects non-inception events,
+any event the decoder refuses (framing, field order, grammar), an identifier
+that is not bound to its prefix kind (a basic prefix is the sole signing key
+with numeric threshold one and a non-transferable one carries no next keys,
+witnesses or seals; a self-addressing prefix is the digest of the signed body),
+unsupported indexed-signature encodings, missing signature groups, invalid qb64
+material, and an own SAID that does not bind the exact event bytes.
 -}
 parseInceptionExport :: ByteString -> Either String InceptionExport
 parseInceptionExport stream = do
     (raw, attachments, _) <- splitMessage stream
-    event <- eitherDecodeStrict' raw
-    unless (eventType event == "icp") $
-        Left "KEL first event is not an icp inception"
-    unless
-        (eventAid event == eventDigest event)
-        (Left "inception i and d fields differ")
-    let sequenceNumber = eventSequence event
-        toad = eventToad event
-    aid <- decodeSelfAddressing "i" (eventAid event)
-    digest <- decodeSelfAddressing "d" (eventDigest event)
-    unless (digest == aid) $
-        Left "inception i and d digests differ"
-    currentKeys <-
-        traverse (decodePublicKey "k") (eventCurrentKeys event)
-    nextKeys <-
-        traverse (decodeSelfAddressing "n") (eventNextKeys event)
-    witnesses <-
-        traverse (decodePublicKey "b") (eventWitnesses event)
     (controllerSignatures, witnessReceipts) <-
         parseAttachments attachments
     when (null controllerSignatures) $
         Left "KEL inception has no controller indexed signatures"
-    let offD = scalarOffset raw "d" (eventDigest event)
-        offI = scalarOffset raw "i" (eventAid event)
-    digestOffset <- offD
-    aidOffset <- offI
-    unless (blake3Hash (blankSaid raw digestOffset aidOffset) == aid) $
+    inceptionFromEvent raw controllerSignatures witnessReceipts
+
+{- | The registration material of one inception from its exact signed bytes and its
+indexed attachments. This is the one construction of an 'InceptionExport': the
+stream reader above and every fixture or test that already holds the attachments
+come through it, so the decoder, the prefix binding and the own-SAID check apply
+to each. The attachments are not judged here; the registration predicate does.
+-}
+inceptionFromEvent ::
+    ByteString ->
+    [(Int, ByteString)] ->
+    [(Int, ByteString)] ->
+    Either String InceptionExport
+inceptionFromEvent raw controllerSignatures witnessReceipts = do
+    event <-
+        first (("KEL inception failed total parse: " <>) . show) $
+            decodeEstablishmentEvent raw
+    unless (deeVariant event == VariantIcp) $
+        Left "KEL first event is not an icp inception"
+    kind <-
+        first (("KEL inception prefix binding refused: " <>) . show) $
+            verifyPrefixBinding event
+    let text = TE.decodeUtf8
+    sequenceNumber <- countOfSpelling event "s" (deeSeq event)
+    toad <- countOfSpelling event "bt" (deeBt event)
+    aid <- decodeIdentifier "i" (text (deeAid event))
+    digest <- decodeSelfAddressing "d" (text (deeSaid event))
+    unless (blake3Hash (deeSaidPreimage event) == digest) $
         Left "KEL inception SAID does not bind the exact event bytes"
-    let evidence = RegistrationEvidence raw controllerSignatures witnessReceipts
-    let datum =
+    currentThreshold <- thresholdOfField event "kt" (deeKt event)
+    -- the datum carries the weights as signed: a signed 2/4 is the pair (2,4)
+    nextThreshold <- thresholdOfField event "nt" (deeNt event)
+    currentKeys <- traverse (decodePublicKey "k" . text) (deeK event)
+    nextKeys <- traverse (decodeSelfAddressing "n" . text) (deeN event)
+    witnesses <- traverse (decodePublicKey "b" . text) (deeB event)
+    let evidence =
+            RegistrationEvidence
+                { reEventBytes = raw
+                , reCtrlSigs = controllerSignatures
+                , reWitReceipts = witnessReceipts
+                }
+        datum =
             KeyStateView
                 { cdCesrAid = aid
                 , cdCurKeys = currentKeys
-                , cdCurThreshold = eventCurrentThreshold event
+                , cdCurThreshold = currentThreshold
                 , cdNextKeys = nextKeys
-                , cdNextThreshold = eventNextThreshold event
+                , cdNextThreshold = nextThreshold
                 , cdWitnesses = witnesses
                 , cdToad = toad
                 , cdSeq = 0
@@ -205,10 +224,16 @@ parseInceptionExport stream = do
                 }
     pure
         InceptionExport
-            { inceptionAid = eventAid event
+            { inceptionAid = text (deeAid event)
+            , inceptionKind = kind
+            , inceptionDigest = digest
             , inceptionDatum = datum
+            , inceptionQualified =
+                QualifiedIdentity
+                    { qiAid = deeAid event
+                    , qiCurKeys = deeK event
+                    }
             , inceptionEvidence = evidence
-            , inceptionDigestOffset = digestOffset
             }
 
 {- | Parse the first rotation in a complete inception-to-rotation export.
@@ -293,8 +318,9 @@ parseRotationExport stream = do
             controllerPositions
         )
         (Left "KEL rotation controller signatures are below threshold")
+    -- the prior next rule authorises as the model's Threshold.satisfied does: a declared rule may be admissible and sign nothing
     unless
-        ( evaluate
+        ( signingSatisfied
             (cdNextThreshold old)
             (length $ cdNextKeys old)
             controllerPositions
@@ -509,6 +535,69 @@ decodePublicKey field text =
             | BS.null rest -> pure raw
         _ -> Left (field <> " is not one complete Ed25519 qb64 key")
 
+{- | The 32 raw bytes of a qualified identifier: the key of a basic prefix (codes
+B and D) or the digest of a self-addressing one (code E).
+-}
+decodeIdentifier :: String -> Text -> Either String ByteString
+decodeIdentifier field text =
+    case parsePrimitive (TE.encodeUtf8 text) of
+        Right (Ed25519PublicKey raw, rest) | BS.null rest -> pure raw
+        Right (SelfAddressing raw, rest) | BS.null rest -> pure raw
+        _ -> Left (field <> " is not one complete B, D or E qb64 identifier")
+
+{- | A threshold from its signed spelling: a count (a JSON string holding a base 16 integer as Python reads one, or a JSON number)
+or a weighted array. The text of a threshold holds no character outside ASCII (the fourth named refusal, with its own code).
+-}
+thresholdFromSpelling :: ByteString -> Either String Threshold
+thresholdFromSpelling spelling
+    | "[" `BS.isPrefixOf` spelling =
+        eitherDecodeStrict' spelling >>= parseEither parseThreshold
+    | otherwise = Unweighted <$> countOfText' False spelling
+
+-- | The threshold an event spells in a field, which it may write as a JSON number.
+thresholdOfField :: DecodedEstablishmentEvent -> ByteString -> ByteString -> Either String Threshold
+thresholdOfField event name spelling
+    | isNumber event name = Unweighted <$> countOfText' True spelling
+    | otherwise = thresholdFromSpelling spelling
+
+{- | The value of a count written as the event writes it: a JSON number is a decimal integer, a JSON string is read as Python
+reads a base 16 integer (its escapes decoded first), and either holds no character outside ASCII when it is a threshold.
+-}
+countOfText' :: Bool -> ByteString -> Either String Integer
+countOfText' number spelling
+    | number = maybe (Left "count is not a whole number") Right (readDecimal (B8.unpack spelling))
+    | otherwise = do
+        text <- decodedString spelling
+        unless (T.all isAscii text) $ Left asciiRefusal
+        either Left pure (parseHexText "count" text)
+  where
+    readDecimal digits
+        | not (null digits) && all (\c -> c >= '0' && c <= '9') digits = Just (read digits)
+        | otherwise = Nothing
+
+-- | The text of a JSON string from its raw spelling, escapes decoded.
+decodedString :: ByteString -> Either String Text
+decodedString spelling = do
+    value <- eitherDecodeStrict' ("\"" <> spelling <> "\"")
+    case value of
+        String text -> pure text
+        _ -> Left "count is not a string"
+
+asciiRefusal :: String
+asciiRefusal = "threshold-text-not-ascii: the text of a threshold holds a character outside ASCII, which the chain refuses"
+
+-- | Whether the decoder read a field as a JSON number.
+isNumber :: DecodedEstablishmentEvent -> ByteString -> Bool
+isNumber event name = name `elem` deeNumbers event
+
+-- | A count of the event: its sequence number or witness threshold, as the event spells it.
+countOfSpelling :: DecodedEstablishmentEvent -> ByteString -> ByteString -> Either String Integer
+countOfSpelling event name spelling = case countOfText' (isNumber event name) spelling of
+    Left message | "threshold-text-not-ascii" `T.isPrefixOf` T.pack message -> Left (T.unpack name' <> " is not a count: not ASCII")
+    other -> other
+  where
+    name' = TE.decodeUtf8 name
+
 decodeSelfAddressing :: String -> Text -> Either String ByteString
 decodeSelfAddressing field text =
     case parsePrimitive (TE.encodeUtf8 text) of
@@ -541,20 +630,21 @@ parseThreshold = \case
         String weight -> do
             asciiOnly weight
             either fail pure (parseWeight $ T.unpack weight)
+        -- a group of keys (keripy's nested weight): an object naming its outer fraction and holding its members' fractions
         Object group -> case KeyMap.toList group of
             [(outer, Array members)] -> do
                 let text = Key.toText outer
                 asciiOnly text
-                (on, od) <- either fail pure (fractionOfTextE text)
-                ms <- traverse member (toList members)
-                if null ms then fail "KERI threshold group has no members" else pure (Group (on, od) ms)
-            _ -> fail "KERI threshold group is not an object of its outer weight to an array of members"
+                outerFraction <- either fail pure (fractionOfTextE text)
+                memberFractions <- traverse member (toList members)
+                pure (GroupWeight outerFraction memberFractions)
+            _ -> fail "KERI threshold group is not one outer fraction naming an array of member fractions"
         _ -> fail "KERI threshold weight is not a string or a group"
     member = \case
         String weight -> do
             asciiOnly weight
             either fail pure (fractionOfTextE weight)
-        _ -> fail "KERI threshold group member is not a string"
+        _ -> fail "KERI threshold group member is not a fraction string"
     fractionOfTextE text =
         maybe (Left "weight is not a fraction of decimal integers") Right (fractionOfText (T.unpack text))
 
@@ -563,9 +653,7 @@ ASCII. keripy reads such text only because Python's integer and fraction readers
 script; the KERI specification writes thresholds as hexadecimal and fraction strings.
 -}
 asciiOnly :: Text -> Parser ()
-asciiOnly text =
-    unless (T.all isAscii text) $
-        fail "threshold-text-not-ascii: the text of a threshold holds a character outside ASCII, which the chain refuses"
+asciiOnly text = unless (T.all isAscii text) (fail asciiRefusal)
 
 parseWeight :: String -> Either String Weight
 parseWeight spelling =
@@ -624,18 +712,257 @@ findBytes label needle haystack =
             then Left (label <> " not found")
             else pure (BS.length before)
 
-blankSaid :: ByteString -> Int -> Int -> ByteString
-blankSaid raw digestOffset aidOffset =
-    BS.take digestOffset raw
-        <> B8.replicate 44 '#'
-        <> BS.take
-            (aidOffset - digestOffset - 44)
-            (BS.drop (digestOffset + 44) raw)
-        <> B8.replicate 44 '#'
-        <> BS.drop (aidOffset + 44) raw
-
 blankDigest :: ByteString -> Int -> ByteString
 blankDigest raw digestOffset =
     BS.take digestOffset raw
         <> B8.replicate 44 '#'
         <> BS.drop (digestOffset + 44) raw
+
+-- ---------------------------------------------------------------------
+-- The rotation that follows a live checkpoint
+-- ---------------------------------------------------------------------
+
+-- | Why the export does not carry the next rotation of a live checkpoint.
+data RotationRefusal
+    = -- | the export is not a stream of events this reader reads
+      ExportUnreadable !String
+    | -- | an event of the export is another identifier's
+      RotationOfAnotherIdentifier
+    | -- | the events that wrote the checkpoint are not events this reader reads
+      WriterUnreadable !String
+    | -- | a rotation of the events that wrote the checkpoint names another identifier than the checkpoint's
+      WriterOfAnotherIdentifier
+    | -- | the rotation offered is an event already installed: its own digest, recomputed, is that of the live writer or of an earlier one
+      AlreadyInstalled !ByteString !Integer
+    | -- | the key state the writer events project to, at this native sequence, is not the live checkpoint's
+      WriterDoesNotProject !Integer
+    | -- | the export holds no rotation later than the live checkpoint's
+      NoLaterRotation !Integer
+    | -- | the rotation's native sequence is not later than the live checkpoint's
+      RotationNotLater !Integer !Integer
+    | -- | the verified signers do not satisfy the live checkpoint's next threshold over its commitments
+      PriorQuorumUnsatisfied
+    | -- | the verified signers do not satisfy the rotation's own current threshold
+      CurrentQuorumUnsatisfied
+    | -- | the witnesses' receipts verified are fewer than the rotation's threshold
+      ReceiptQuorumUnsatisfied
+    | -- | the rotation's own fields are not a rotation the model admits
+      RotationMalformed !String
+    deriving stock (Eq, Show)
+
+renderRotationRefusal :: RotationRefusal -> String
+renderRotationRefusal = \case
+    ExportUnreadable why -> "export-unreadable: " <> why
+    RotationOfAnotherIdentifier -> "rotation-of-other-identity: an event of the export is of another identifier than the live checkpoint's"
+    WriterUnreadable why -> "writer-unreadable: the signed bytes that wrote the live checkpoint are not events this reader reads: " <> why
+    WriterOfAnotherIdentifier -> "writer-of-other-identity: a rotation of the events that wrote the live checkpoint names another identifier than the checkpoint's"
+    AlreadyInstalled digest sn ->
+        "already-installed: the rotation offered is the event of native sequence "
+            <> show sn
+            <> ", digest "
+            <> B8.unpack (qb64Aid digest)
+            <> ", which the chain already carries as a writer of the checkpoint"
+    WriterDoesNotProject sn ->
+        "writer-does-not-project: the signed events that wrote the live checkpoint do not project to its epoch, native sequence "
+            <> show sn
+            <> " and key state"
+    NoLaterRotation sn -> "no-later-rotation: the export holds no rotation later than the live checkpoint's native sequence " <> show sn
+    RotationNotLater live signed -> "rotation-not-later: the rotation is of native sequence " <> show signed <> ", the live checkpoint's is " <> show live
+    PriorQuorumUnsatisfied ->
+        "next-key-commitment: the keys that signed do not satisfy the live checkpoint's next-key threshold over its commitments"
+    CurrentQuorumUnsatisfied -> "current-threshold: the keys that signed do not satisfy the rotation's own current threshold"
+    ReceiptQuorumUnsatisfied -> "receipt-quorum: the witnesses' receipts verified are fewer than the rotation's threshold"
+    RotationMalformed why -> "rotation-malformed: " <> why
+
+-- | The fields every event of an export names.
+data EventHeader = EventHeader
+    { headerType :: !Text
+    , headerDigest :: !Text
+    , headerAid :: !Text
+    , headerSequence :: !Text
+    }
+
+instance FromJSON EventHeader where
+    parseJSON = withObject "KERI event" $ \o ->
+        EventHeader <$> o .: "t" <*> o .: "d" <*> o .: "i" <*> o .: "s"
+
+-- | One message of an export: its exact bytes and its attachments.
+data StreamEvent = StreamEvent
+    { streamRaw :: !ByteString
+    , streamHeader :: !EventHeader
+    , streamSignatures :: ![(Int, ByteString)]
+    , streamReceipts :: ![(Int, ByteString)]
+    }
+
+streamEvents :: ByteString -> Either String [StreamEvent]
+streamEvents stream
+    | BS.all isAsciiWhitespace stream = Right []
+    | otherwise = do
+        (raw, attachments, rest) <- splitMessage stream
+        (signatures, receipts) <- parseAttachments attachments
+        header <- eitherDecodeStrict' raw
+        (StreamEvent raw header signatures receipts :) <$> streamEvents rest
+
+{- | The key state the signed events that wrote a checkpoint project to: the inception, then each rotation in
+order, as the chain's own evidence carries them (the inception of the booking, the rotation of each advance). Every
+event's own digest must bind its exact bytes. Nothing is asked of the prior-event field of any event: the chain
+checks none (the model's "immediate prior link" premise), so none is read here.
+-}
+writerState :: [ByteString] -> Either RotationRefusal KeyStateView
+writerState = \case
+    [] -> Left (WriterUnreadable "no event")
+    opening : rotations -> do
+        inception <- first (WriterUnreadable . ("inception: " <>)) (inceptionFromEvent opening [] [])
+        foldM
+            ( \state raw -> do
+                header <- first (WriterUnreadable . ("rotation: " <>)) (eitherDecodeStrict' raw)
+                unless (headerType header == "rot") $ Left (WriterUnreadable "an event after the inception is not a rotation")
+                bindsOwnDigest raw header
+                writerAid <- first (WriterUnreadable . ("rotation: " <>)) (decodeSelfAddressing "i" (headerAid header))
+                unless (writerAid == cdCesrAid state) $ Left WriterOfAnotherIdentifier
+                fst <$> rotationState state raw
+            )
+            (inceptionDatum inception)
+            rotations
+  where
+    bindsOwnDigest raw header = first WriterUnreadable $ do
+        carried <- decodeSelfAddressing "d" (headerDigest header)
+        offset <- scalarOffset raw "d" (headerDigest header)
+        unless (blake3Hash (blankDigest raw offset) == carried) $
+            Left "an event's digest does not bind its exact bytes"
+
+{- | The rotation of an export that follows a live checkpoint, checked against the checkpoint and the events that
+wrote it, and nothing else.
+
+The writer events are the signed bytes the chain carries for the checkpoint (see "Cardano.KERI.Deployment.RegistryAdvance"):
+they must project to the live checkpoint exactly, its epoch included. The rotation selected is the first of the
+export of a later native sequence than the checkpoint's, whatever events stand between: no prior-event field is
+compared and no intervening event is authenticated, as the chain compares and authenticates none. It is admitted
+as the model's @Duplicity.rotationValid@ admits it: the prior next threshold is evaluated over the live checkpoint's
+own commitments by the verified signers whose keys those commitments name (a partial reveal is a subset of them),
+and the rotation's current threshold over its own keys.
+-}
+rotationOverWriter :: KeyStateView -> [ByteString] -> ByteString -> Either RotationRefusal RotationExport
+rotationOverWriter live writer stream = do
+    projected <- writerState writer
+    unless (projected == live) $ Left (WriterDoesNotProject (cdNativeSn live))
+    installed <- installedDigests writer
+    events <- first ExportUnreadable (streamEvents stream)
+    forM_ events $ \event -> do
+        aid <- first (RotationMalformed . ("i: " <>)) (decodeSelfAddressing "i" (headerAid (streamHeader event)))
+        unless (aid == cdCesrAid live) $ Left RotationOfAnotherIdentifier
+    let later event =
+            headerType (streamHeader event) == "rot"
+                && either (const False) (> cdNativeSn live) (parseHexText "s" (headerSequence (streamHeader event)))
+    event <- maybe (Left (replayed installed events)) Right (find later events)
+    -- every event is identified by the digest of its own signed bytes: an offered event that is one installed is refused as such
+    offered <- first (RotationMalformed . ("the offered rotation's own digest does not compute: " <>)) (offeredDigestOf event)
+    forM_ (lookup offered installed) $ \sn -> Left (AlreadyInstalled offered sn)
+    (next, evidence) <- rotationStepState live event
+    pure
+        RotationExport
+            { rotationAid = headerAid (streamHeader event)
+            , rotationDatum = next
+            , rotationEvidence = evidence
+            , rotationEventSignatures = streamSignatures event
+            }
+  where
+    -- no rotation later than the checkpoint: the export may end at an event the chain already carries
+    -- the terminal rotation the export offers: if the chain already carries it, it is named, whichever installed event it is
+    replayed installed events =
+        case [(digest, sn) | Just terminal <- [lastRotation events], Right digest <- [offeredDigestOf terminal], Just sn <- [lookup digest installed]] of
+            (digest, sn) : _ -> AlreadyInstalled digest sn
+            [] -> NoLaterRotation (cdNativeSn live)
+    lastRotation events = case [event | event <- events, headerType (streamHeader event) == "rot"] of
+        [] -> Nothing
+        rotations -> Just (last rotations)
+
+-- | The key state a rotation makes of the state before it: its fields, the witnesses it cuts and adds, one more epoch.
+rotationState :: KeyStateView -> ByteString -> Either RotationRefusal (KeyStateView, RotationEvent)
+rotationState old raw = do
+    let malformed = first RotationMalformed
+    rotation <- malformed (eitherDecodeStrict' raw)
+    let sequenceNumber = rotationSequence rotation
+    unless (cdNativeSn old < sequenceNumber) $ Left (RotationNotLater (cdNativeSn old) sequenceNumber)
+    let toad = rotationToad rotation
+    currentKeys <- malformed (traverse (decodePublicKey "k") (rotationCurrentKeys rotation))
+    nextKeys <- malformed (traverse (decodeSelfAddressing "n") (rotationNextKeys rotation))
+    cuts <- malformed (traverse (decodePublicKey "br") (rotationWitnessCuts rotation))
+    adds <- malformed (traverse (decodePublicKey "ba") (rotationWitnessAdds rotation))
+    unless (not (null currentKeys) && distinct currentKeys && not (null (cdNextKeys old)) && distinct (cdNextKeys old)) $
+        Left (RotationMalformed "the keys of the rotation or the commitments of the checkpoint are empty or repeat")
+    unless (distinct cuts && all (`elem` cdWitnesses old) cuts) $
+        Left (RotationMalformed "the witness cuts are not a distinct subset of the checkpoint's witnesses")
+    unless (distinct adds && all (`notElem` cdWitnesses old) adds) $
+        Left (RotationMalformed "the witness additions are not distinct and new")
+    let datum =
+            KeyStateView
+                { cdCesrAid = cdCesrAid old
+                , cdCurKeys = currentKeys
+                , cdCurThreshold = rotationCurrentThreshold rotation
+                , cdNextKeys = nextKeys
+                , cdNextThreshold = rotationNextThreshold rotation
+                , cdWitnesses = filter (`notElem` cuts) (cdWitnesses old) <> adds
+                , cdToad = toad
+                , cdSeq = cdSeq old + 1
+                , cdNativeSn = sequenceNumber
+                }
+    either (Left . RotationMalformed . ("successor datum: " <>) . show) Right (keyStateWellFormed datum)
+    pure (datum, rotation)
+
+-- | The key state a signed rotation makes of the state before it, and its evidence, when the model admits it.
+rotationStepState :: KeyStateView -> StreamEvent -> Either RotationRefusal (KeyStateView, AdvanceEvidence)
+rotationStepState old event = do
+    let raw = streamRaw event
+    (datum, rotation) <- rotationState old raw
+    currentKeys <- first RotationMalformed (traverse (decodePublicKey "k") (rotationCurrentKeys rotation))
+    cuts <- first RotationMalformed (traverse (decodePublicKey "br") (rotationWitnessCuts rotation))
+    adds <- first RotationMalformed (traverse (decodePublicKey "ba") (rotationWitnessAdds rotation))
+    -- the signers: the positions of the rotation's keys whose signatures verify over the exact bytes
+    let verified = verifiedPositions currentKeys raw (streamSignatures event)
+        signerCommitments = [blake3Hash (qb64Verkey key) | (position, key) <- zip [0 ..] currentKeys, position `IntSet.member` verified]
+        committedSigned = IntSet.fromList [position | (position, commitment) <- zip [0 ..] (cdNextKeys old), commitment `elem` signerCommitments]
+        incoming = cdWitnesses datum
+        toad = cdToad datum
+        receipted = verifiedPositions incoming raw (streamReceipts event)
+    unless (signingSatisfied (cdNextThreshold old) (length (cdNextKeys old)) committedSigned) $ Left PriorQuorumUnsatisfied
+    unless (signingSatisfied (rotationCurrentThreshold rotation) (length currentKeys) verified) $ Left CurrentQuorumUnsatisfied
+    unless (null incoming || toad > 0) $ Left (RotationMalformed "a rotation with witnesses names a receipt threshold of zero")
+    unless (fromIntegral (length incoming) >= toad) $ Left (RotationMalformed "the receipt threshold exceeds the witnesses")
+    unless (fromIntegral (IntSet.size receipted) >= toad) $ Left ReceiptQuorumUnsatisfied
+    unless (toad > 0 || null (streamReceipts event)) $ Left (RotationMalformed "a witnessless rotation carries receipts")
+    pure (datum, AdvanceEvidence raw cuts adds [] (streamReceipts event))
+
+{- | Whether the verified positions satisfy a signing rule over @n@ keys as the model's @Threshold.satisfied@ does: a
+count is positive and no more than the keys, and a weighted rule spans exactly the keys in its clauses (the
+evaluation alone would take a zero count, or a rule over only some of the keys, as met).
+-}
+signingSatisfied :: Threshold -> Int -> IntSet.IntSet -> Bool
+signingSatisfied = satisfied
+
+-- | The digest of an event's own signed bytes, recomputed: the event is identified by it.
+recomputedDigest :: ByteString -> EventHeader -> Either String ByteString
+recomputedDigest raw header = do
+    offset <- scalarOffset raw "d" (headerDigest header)
+    pure (blake3Hash (blankDigest raw offset))
+
+-- | The digest of an offered event, recomputed from its bytes; none for an inception, which the chain's own opening identifies.
+offeredDigestOf :: StreamEvent -> Either String ByteString
+offeredDigestOf event = do
+    recomputed <- recomputedDigest (streamRaw event) (streamHeader event)
+    carried <- decodeSelfAddressing "d" (headerDigest (streamHeader event))
+    unless (recomputed == carried) $ Left "the digest the event carries is not the digest of its exact bytes"
+    pure recomputed
+
+-- | The events that wrote a checkpoint, each by the digest of its own signed bytes recomputed, with its native sequence.
+installedDigests :: [ByteString] -> Either RotationRefusal [(ByteString, Integer)]
+installedDigests = \case
+    [] -> Right []
+    opening : rotations -> do
+        inception <- first (WriterUnreadable . ("inception: " <>)) (inceptionFromEvent opening [] [])
+        later <- forM rotations $ \raw -> do
+            header <- first (WriterUnreadable . ("rotation: " <>)) (eitherDecodeStrict' raw)
+            digest <- first WriterUnreadable (recomputedDigest raw header)
+            sn <- first WriterUnreadable (parseHexText "s" (headerSequence header))
+            pure (digest, sn)
+        pure ((inceptionDigest inception, 0) : later)

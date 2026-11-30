@@ -57,7 +57,7 @@ spec = describe "the budget refusal of a booking" $ do
         it "counts the decimal digits of the longest denominator, in a weight and in a group" $ do
             largestDenominatorDigits (Unweighted 2) `shouldBe` 0
             largestDenominatorDigits (Weighted [[Weight 1 2, Weight 1 (10 ^ (700 :: Int))]]) `shouldBe` 701
-            largestDenominatorDigits (Weighted [[Group (1, 2) [(1, 2), (3, 10 ^ (30 :: Int))]]]) `shouldBe` 31
+            largestDenominatorDigits (Weighted [[GroupWeight (1, 2) [(1, 2), (3, 10 ^ (30 :: Int))]]]) `shouldBe` 31
         it "counts the bytes of the longest threshold text of a signed event, leading zeros and spaces included" $ do
             let event kt nt = BC.pack ("{\"v\":\"KERI10JSON000000_\",\"t\":\"icp\",\"kt\":" <> kt <> ",\"k\":[\"a\"],\"nt\":" <> nt <> ",\"n\":[]}")
                 zeros = replicate 600 '0'

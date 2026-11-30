@@ -114,7 +114,12 @@ base64) returns HTTP 400:
 other CESR value renders in canonical qualified-base64 form. A threshold
 preserves its actual weighted or unweighted shape: an unweighted threshold is
 `{"type":"unweighted","value":N}`; a weighted threshold is
-`{"type":"weighted","clauses":[[{"numerator":1,"denominator":2}, ...]]}`.
+`{"type":"weighted","clauses":[[{"numerator":1,"denominator":2}, ...]]}`. A weight that is a group of
+keys carries one more field, `members`: the fractions of its members in key order, one key position each, while
+`numerator` and `denominator` are the group's own fraction, which counts once when the signed members' fractions total at
+least one: `{"numerator":1,"denominator":2,"members":[{"numerator":1,"denominator":3},{"numerator":2,"denominator":3}]}`.
+A flat weight has no `members` field; a client that does not read it takes a group for a flat weight of its own
+fraction.
 
 ## `GET /board/{witness_key}`
 

@@ -181,10 +181,16 @@ parseThresholdJson = Aeson.withObject "ThresholdJson" $ \obj -> do
         other -> fail ("unknown threshold type " <> T.unpack other)
 
 parseWeight :: Value -> Parser Weight
-parseWeight = Aeson.withObject "Weight" $ \obj ->
-    Weight
-        <$> obj Aeson..: "numerator"
-        <*> obj Aeson..: "denominator"
+parseWeight = Aeson.withObject "Weight" $ \obj -> do
+    num <- obj Aeson..: "numerator"
+    den <- obj Aeson..: "denominator"
+    members <- obj Aeson..:? "members"
+    case members of
+        Nothing -> pure (Weight num den)
+        Just memberObjects -> GroupWeight (num, den) <$> traverse fraction memberObjects
+  where
+    fraction = Aeson.withObject "Fraction" $ \member ->
+        (,) <$> member Aeson..: "numerator" <*> member Aeson..: "denominator"
 
 parseWatchabilityData :: Value -> Parser WatchabilityFields
 parseWatchabilityData = Aeson.withObject "WatchabilityData" $ \obj ->

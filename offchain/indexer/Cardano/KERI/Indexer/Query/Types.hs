@@ -126,7 +126,7 @@ instance ToJSON UnavailableResponse where
 -- | A KERI @kt@\/@nt@ threshold rendered exactly as spec.md's two shapes.
 data ThresholdJson
     = UnweightedJson !Integer
-    | WeightedJson ![[(Integer, Integer)]]
+    | WeightedJson ![[Weight]]
     deriving stock (Eq, Show)
 
 instance ToJSON ThresholdJson where
@@ -138,17 +138,20 @@ instance ToJSON ThresholdJson where
             , "clauses" .= map (map weightJson) clauses
             ]
       where
-        weightJson (num, den) =
+        weightJson (Weight num den) =
             object ["numerator" .= num, "denominator" .= den]
+        -- a group of keys: its outer fraction and its members' fractions, in key order
+        weightJson (GroupWeight (num, den) members) =
+            object
+                [ "numerator" .= num
+                , "denominator" .= den
+                , "members" .= [object ["numerator" .= m, "denominator" .= d] | (m, d) <- members]
+                ]
 
 thresholdToJson :: Threshold -> ThresholdJson
 thresholdToJson (Unweighted n) = UnweightedJson n
 thresholdToJson (Weighted clauses) =
-    WeightedJson (map (map weightPair) clauses)
-  where
-    weightPair (Weight num den) = (num, den)
-    -- the indexer's codec reads no group (see its datum decoder); a group shows as its outer weight
-    weightPair (Group outer _) = outer
+    WeightedJson clauses
 
 {- | The nullable @checkpoint@ payload's fields. Field names are prefixed
 @chk@, distinct from 'Cardano.KERI.AID.Checkpoint.Datum.KeyStateView's

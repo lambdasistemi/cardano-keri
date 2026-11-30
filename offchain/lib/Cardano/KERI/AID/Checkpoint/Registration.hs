@@ -185,20 +185,22 @@ respellThreshold (Weighted [clause]) = respellClause clause
 respellThreshold (Weighted clauses) =
     "[" <> BS.intercalate "," (map respellClause clauses) <> "]"
 
--- | One clause as a compact-JSON array of quoted fraction strings, a group as the object of its outer fraction to its members.
+{- | One clause as a compact-JSON array of its weights: quoted fraction strings, and for a group of keys an object
+naming its outer fraction and holding its members' fractions (keripy's nested weight).
+-}
 respellClause :: [Weight] -> ByteString
 respellClause ws =
-    "[" <> BS.intercalate "," (map spelledWeight ws) <> "]"
+    "[" <> BS.intercalate "," (map element ws) <> "]"
   where
-    spelledWeight (Group outer members) =
-        "{" <> quoted outer <> ":[" <> BS.intercalate "," (map quoted members) <> "]}"
-    spelledWeight (Weight num den) = quoted (num, den)
-    quoted fraction = "\"" <> respellFraction fraction <> "\""
+    quoted num den = "\"" <> respellFraction num den <> "\""
+    element (Weight num den) = quoted num den
+    element (GroupWeight (num, den) members) =
+        "{" <> quoted num den <> ":[" <> BS.intercalate "," [quoted m d | (m, d) <- members] <> "]}"
 
 -- | @num\/den@ fraction-string content; @den == 1@ spells bare.
-respellFraction :: (Integer, Integer) -> ByteString
-respellFraction (num, 1) = BS8.pack (show num)
-respellFraction (num, den) =
+respellFraction :: Integer -> Integer -> ByteString
+respellFraction num 1 = BS8.pack (show num)
+respellFraction num den =
     BS8.pack (show num) <> "/" <> BS8.pack (show den)
 
 -- ---------------------------------------------------------

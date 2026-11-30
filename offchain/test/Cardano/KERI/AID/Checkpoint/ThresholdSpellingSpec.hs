@@ -69,7 +69,7 @@ datumThreshold :: Text -> Maybe Threshold
 datumThreshold = \case
     "count" -> Just (Unweighted 2)
     "flat" -> Just (Weighted [[Weight 1 2, Weight 1 2, Weight 1 2]])
-    "group" -> Just (Weighted [[Group (1, 2) [(1, 2), (1, 2)], Weight 1 2]])
+    "group" -> Just (Weighted [[GroupWeight (1, 2) [(1, 2), (1, 2)], Weight 1 2]])
     _ -> Nothing
 
 spec :: Spec

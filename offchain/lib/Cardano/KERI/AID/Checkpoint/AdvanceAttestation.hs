@@ -51,8 +51,10 @@ argument is the @SignedFact@ record of the Aiken policy, as Plutus Data: constru
 zero of exactly nine fields, the event bytes, the current keys, their threshold, the
 witnesses, the receipt threshold, the next keys, their threshold, the signatures and
 the receipts, each of its type: a threshold is @Unweighted@ of an integer, or
-@Weighted@ of a list of clauses, each a list of weights, each weight the pair of two
-integers (the numerator and the denominator); a signature and a receipt are the pair
+@Weighted@ of a list of clauses, each a list of weights, each weight either the pair of
+two integers (the numerator and the denominator, constructor zero) or a group of keys
+(constructor one: the outer fraction and the list of its member fractions, each a pair
+of integers); a signature and a receipt are the pair
 of a position and bytes. Any other shape has no name. This is the structure of the
 wire only: whether a weight is in reduced canonical form, whether a threshold is
 satisfiable by the keys and whether the signatures verify are the policy's to
@@ -97,11 +99,10 @@ signedFactName fact = case fact of
     clause (List weights) = all weight weights
     clause _ = False
     weight (Constr 0 [I _, I _]) = True
-    -- a group (A-008): its outer fraction and the fractions of its members
-    weight (Constr 1 [fraction, List members]) = isFraction fraction && all isFraction members
+    weight (Constr 1 [outer, List members]) = fraction outer && all fraction members
     weight _ = False
-    isFraction (Constr 0 [I _, I _]) = True
-    isFraction _ = False
+    fraction (Constr 0 [I _, I _]) = True
+    fraction _ = False
     pairsList (List xs) = all isPair xs
     pairsList _ = False
     isPair (List [I _, B _]) = True

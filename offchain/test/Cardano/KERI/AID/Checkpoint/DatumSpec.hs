@@ -132,10 +132,13 @@ spec = do
                 (keyState cesrDatum [k1] (Weighted [[Weight 1 2]]) [nk1] (Unweighted 1) [] 0 0 0)
                 `shouldBe` Left (ThresholdIllFormed UnsatisfiableClause)
 
-    describe "keyStateWellFormed delegates next-pair checks to Slice-2 wellFormed" $ do
-        it "empty next keys -> NextIllFormed EmptyKeys" $
+    describe "keyStateWellFormed asks the next pair the model's declaration rule (futureWellFormed)" $ do
+        it "empty next keys under a threshold of one -> NextIllFormed UnweightedRange (the rule asks more than there are commitments)" $
             keyStateWellFormed (keyState cesrDatum [k1] (Unweighted 1) [] (Unweighted 1) [] 0 0 0)
-                `shouldBe` Left (NextIllFormed EmptyKeys)
+                `shouldBe` Left (NextIllFormed UnweightedRange)
+        it "empty next keys under a numeric zero is the abandonment the model admits" $
+            keyStateWellFormed (keyState cesrDatum [k1] (Unweighted 1) [] (Unweighted 0) [] 0 0 0)
+                `shouldBe` Right ()
         it "next key not 32 bytes -> NextIllFormed KeyWidth" $
             keyStateWellFormed
                 (keyState cesrDatum [k1] (Unweighted 1) [BS.replicate 31 0x0a] (Unweighted 1) [] 0 0 0)

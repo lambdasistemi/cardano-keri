@@ -330,6 +330,12 @@ genesisAndSchema =
                     (rcEvidence c)
                     `shouldBe` Left
                         (R4InceptionInvalid InceptionNativeSnNonZero)
+        it "duplicated current keys -> R6EventNotCanonical" $ \fx ->
+            withCase fx "reg_witnessed" $ \c -> do
+                let k0raw = first1 (cdCurKeys (rcDatum c))
+                    d = (rcDatum c){cdCurKeys = [k0raw, k0raw]}
+                regPred ctx0 d funded (rcEvidence c)
+                    `shouldBe` Left R6EventNotCanonical
 
 -- ---------------------------------------------------------------
 -- R6: per-slice E1-E9 negatives

@@ -112,7 +112,7 @@ function countLine(tree, label) {
 const registrationOnMain = read('main','lean/CardanoKeri/InceptionPrefix.lean') !== null ||
   read('main','lean/CardanoKeri/ApplicationInceptionPrefix.lean') !== null
   ? 'Main’s application model includes the indexed signed inception opening.'
-  : 'Main’s application model retains the economic inception premise.';
+  : 'Main’s application model requires, in the booking transaction, exactly +1 of the booking asset for the selected output, derived from the application policy, the output index, the initial datum and the deposit. The attestation issuer, not the application, checks the signed opening; the standalone #590 draft supplies that opening in the model.';
 const differences = [];
 const mainRotation = read('main','lean/CardanoKeri/Duplicity.lean');
 if (!mainRotation.includes('0 < n && n <=')) differences.push('zero signing threshold (#596)');

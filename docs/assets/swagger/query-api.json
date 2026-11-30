@@ -247,12 +247,25 @@
                 "type": "array",
                 "items": {
                   "type": "array",
+                  "description": "One clause: its weights in key order. A weight is one key's fraction, or a group of keys (members present): the group takes one key position for each member, in the order listed, and its own fraction counts once, when the fractions of its signed members total at least one.",
                   "items": {
                     "type": "object",
                     "required": ["numerator", "denominator"],
                     "properties": {
                       "numerator": { "type": "integer" },
-                      "denominator": { "type": "integer" }
+                      "denominator": { "type": "integer" },
+                      "members": {
+                        "type": "array",
+                        "description": "Present only for a group of keys: the fractions of its members, in key order, one key position each. numerator and denominator are then the group's own fraction. A flat weight has no members, and a client that does not read this field takes a group for a flat weight of its own fraction.",
+                        "items": {
+                          "type": "object",
+                          "required": ["numerator", "denominator"],
+                          "properties": {
+                            "numerator": { "type": "integer" },
+                            "denominator": { "type": "integer" }
+                          }
+                        }
+                      }
                     }
                   }
                 }

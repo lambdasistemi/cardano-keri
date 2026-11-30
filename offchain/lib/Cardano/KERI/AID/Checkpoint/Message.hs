@@ -69,7 +69,7 @@ import Cardano.KERI.AID.Checkpoint.Datum (
 import Cardano.KERI.AID.Checkpoint.Threshold (
     Threshold,
     evaluate,
-    spans,
+    satisfied,
  )
 import Control.Monad (
     unless,
@@ -399,8 +399,7 @@ advanceEqualities sc new witCut witAdd (RevealedSuccessorSigners controlled) = d
         revealedDigests = map (blake3Hash . qb64Verkey) revealed
     unless
         ( not (null (scNextKeys sc))
-            && spans (scNextThreshold sc) (length (scNextKeys sc))
-            && evaluate
+            && satisfied
                 (scNextThreshold sc)
                 (length (scNextKeys sc))
                 (positionsIn (scNextKeys sc) revealedDigests)

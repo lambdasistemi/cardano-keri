@@ -263,7 +263,11 @@ blaster:
 # Check the opt-env-conf CLI surface and option/environment/YAML precedence.
 check-ckeri-cli:
     cd offchain && nix build --quiet --no-write-lock-file .#ckeri
-    ./scripts/check-ckeri-cli.sh ./offchain/result/bin/ckeri
+    nix shell github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#ripgrep github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#gnugrep github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#gnused github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#gawk github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#coreutils github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#nix --command ./scripts/check-ckeri-cli.sh ./offchain/result/bin/ckeri
+
+# The grammar generators own separate corpora: regenerating in either order leaves them byte for byte.
+check-grammar-regeneration:
+    nix shell github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#nodejs github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#python3 github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#git github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#gnutar github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#gnused github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#coreutils github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#diffutils --command bash scripts/check-grammar-regeneration.sh
 
 # Run the keripy admission acceptance (#589): every kept case through keripy 1.3.5 and through the
 # repository's own verdicts (Lean model, Aiken predicates, Aiken threshold codec); red on any
@@ -733,7 +737,7 @@ ci-onchain: format-check-onchain check-onchain measure-enforcement measure-hash-
 ci-blake3: compiler-check-blake3 format-check-blake3 check-blake3
 
 # Offchain CI gate (mirrors the Offchain + Dev shell jobs)
-ci-offchain: build-offchain unit deployment-unit indexer-unit query-algebra-check local-write-path-check backend-check backend-transcript-check query-endpoint-check query-endpoint-cache-guard check-keripy-admission check-ckeri-cli check-register-acceptance check-advance-acceptance check-close-acceptance check-board-acceptance hlint format-check-offchain devshell-offchain check-checkpoint-vectors check-enforcement-vectors check-registration-vectors check-advance-vectors check-freeze-bond-vectors check-freeze-vectors check-deposit-vectors check-migration-types-vectors check-bounty-commitment-vectors check-bounty-entitlement-vectors check-lean-traceability check-blaster-identity-consistency check-version-remnant-sweep
+ci-offchain: build-offchain unit deployment-unit indexer-unit query-algebra-check local-write-path-check backend-check backend-transcript-check query-endpoint-check query-endpoint-cache-guard check-keripy-admission check-ckeri-cli check-register-acceptance check-advance-acceptance check-close-acceptance check-board-acceptance hlint format-check-offchain devshell-offchain check-checkpoint-vectors check-enforcement-vectors check-registration-vectors check-advance-vectors check-freeze-bond-vectors check-freeze-vectors check-deposit-vectors check-migration-types-vectors check-bounty-commitment-vectors check-bounty-entitlement-vectors check-grammar-regeneration check-lean-traceability check-blaster-identity-consistency check-version-remnant-sweep
 
 # #259: shared flake-lock guard — declared/locked reconciliation, justfile +
 # workflow invocation guarding, and caller parity (INV-259-PARITY: required
@@ -883,3 +887,19 @@ check-deployed-blueprint:
 # The standalone census judges a blueprint against inventories fixed in its specification: the projection and the full blueprint pass, a lost or a restored group fails.
 check-census-inventories:
     ./scripts/check-census-inventories.sh
+
+# The documented explicit invocation of `ckeri registry advance`, through the installed packaged ckeri of this revision, over
+# the attested blueprint of the same revision (the flake output plutus-blueprint, a file) and a local provider: matching
+# inputs reach the provider, every mismatched blueprint or record is refused by name before it.
+# Accepted residue: an interruption between the check making its temporary workspace (mktemp -d) and installing its cleanup can
+# leave one empty temporary directory behind; the workspace is otherwise removed on success, failure and interruption.
+check-advance-blueprint:
+    ckeri="$(nix build --quiet --no-link --no-write-lock-file --print-out-paths ./offchain#ckeri)" \
+        && blueprint="$(nix build --quiet --no-link --no-write-lock-file --print-out-paths ./offchain#plutus-blueprint)" \
+        && tests="$(nix build --quiet --no-link --no-write-lock-file --print-out-paths ./offchain#deployment-tests)" \
+        && ./scripts/check-ckeri-advance-blueprint.sh "$ckeri/bin/ckeri" "$blueprint" "$tests/bin/deployment-tests" offchain/deployment-test/fixtures/registry-v1
+
+# The cleanup of the packaged check: its own trap is run against stand-ins, after a failure of the producer and after an
+# interruption (INT, TERM, HUP) at the producer and at the installed command; no workspace and no provider is left.
+check-advance-blueprint-trap:
+    nix shell github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#perl --command ./scripts/test-check-ckeri-advance-blueprint-trap.sh

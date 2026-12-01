@@ -1,5 +1,17 @@
 # Query identity status through three backends
 
+## Read a registry checkpoint
+
+Use `status` or `checkpoint` with the blueprint and **both** deployment records. Omitting all three selects the older deployment path. A partial set is refused.
+
+```bash
+ckeri checkpoint --aid "$AID" --koios-url "$KOIOS_URL" --network-time "$NETWORK_TIME" --network-magic 42 \
+  --blueprint "$BLUEPRINT" --release-identity release.json --reference-record references.json
+```
+
+A complete result names the current output, keys and linked booking. An unlinked result identifies the missing link. Follow [the registry journey](registry-journey.md#read-the-checkpoint) for a before-and-after read on the same deployment.
+
+
 !!! note "What ships, and the accepted design"
     Unless a paragraph below is marked as preprod or `main` today, it
     describes the accepted design (D-036 to D-040). In that design an
@@ -25,8 +37,7 @@ reads a `ckeri-query` that the reader runs themselves; see
 
 ## Retained query commands
 
-Production `ckeri` keeps `status`, `list`, `checkpoint`, and `payer`. They all
-use the same backend selection and freshness rules:
+Production `ckeri` keeps `status`, `list`, `checkpoint`, and `payer`. The following examples select a backend for a V1 read.
 
 ```console
 ckeri status --aid E... --backend local --store /path/to/follower-store

@@ -1,4 +1,4 @@
-# Releases
+# Install and verify a released CLI
 
 !!! note "What ships, and the accepted design"
     Unless a paragraph below is marked as preprod or `main` today, it

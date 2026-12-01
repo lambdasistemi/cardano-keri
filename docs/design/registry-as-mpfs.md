@@ -19,16 +19,7 @@ remains historical; its replaced lifecycle and economic claims are not current g
 The model imports the public Singular commit
 `d69ab005c3b710aeebf033d3c5cd08c56feb5643`, tree
 `2979dcfc58b092313b0ce7fa0493722539b9ea65`, under Lean 4.27.0.
-The pinned sources define the imported generic booking, economic fold and
-rejection judgments. KERI owns its request lifecycle: until a request's
-deadline only a fold spends it; from the deadline anyone returns it through
-`Registry.returnRequests`, which refines the imported rejection with the
-deadline, registration-only and balance guards. The KERI application accepts only a registry configured with `retractTime = 0` (`configuration_refuses_retraction`), so no retraction window exists. Public upstream requirements include
-[registration](https://github.com/lambdasistemi/singular/issues/742),
-[termination](https://github.com/lambdasistemi/singular/issues/743),
-[reading](https://github.com/lambdasistemi/singular/issues/744) and
-[integration](https://github.com/lambdasistemi/singular/issues/747).
-The executable model pin and those product requirements are distinct evidence.
+Singular defines the [shared fold](https://lambdasistemi.github.io/singular/docs/folding-requests/) and [permanent termination](https://lambdasistemi.github.io/singular/docs/retirement/). KERI requires `retractTime = 0`. Until the booking deadline a fold can consume the approved registration. From the deadline, `Registry.returnRequests` checks the registration and refund balance. Termination has its own custody and payment rules.
 
 `Registry.Sys.toWorld` projects KERI carriers and pending entries to the
 imported `Singular.World`. Registration booking and termination booking invoke

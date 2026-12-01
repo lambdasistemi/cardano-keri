@@ -6,7 +6,7 @@ Every dated play targets **Cardano preprod**. Keripy owns the identity and expor
 
 ## Indexer contract for the dated plays
 
-The planned operator stack is the Cardano KERI follower and its indexed RocksDB store. The current `ckeri` write commands require `--store PATH` (or `CKERI_STORE`); readbacks must select `--backend local --store PATH` explicitly, or the indexer-backed query endpoint where that route is supported. Record the follower's chain point and freshness beside every transaction ID. A missing or stale store blocks the connected claim. The [status backend guide](../user/status-backends.md) gives the exact query syntax; its implicit default is still Koios, so a bare `ckeri status` is insufficient evidence for this plan.
+The planned recordings use a synced follower and record its chain point and freshness. This is a recording requirement. Current registry commands take a provider and the public deployment records. A Koios fold uses named requests and their history. [Current registry journey](../user/registry-journey.md)
 
 The [V1 baseline cast](preprod-v1-baseline.md) used the older `ckeri` 0.4.0 Koios path and remains an accurate historical recording. Its Koios-backed manifest verification does not certify an indexer-only future play. The current `ckeri manifest verify` still uses Koios for live references; [#449](https://github.com/lambdasistemi/cardano-keri/issues/449) tracks the indexed verification and board read path. Singular's persistent registry follower is [Singular #107](https://github.com/lambdasistemi/singular/issues/107).
 
@@ -19,9 +19,7 @@ The [V1 baseline cast](preprod-v1-baseline.md) used the older `ckeri` 0.4.0 Koio
 | Cardano KERI identity core M1 | D-02 mapping, D-04–D-11 | Cardano KERI `v1.0.0` | D-11 cutover, story suite and release artifact. |
 | Cardano KERI credential gate M2 | D-12–D-19 | Cardano KERI `v2.0.0` | D-19 valid and revoked preprod transactions. |
 
-These are **planned identities**, not existing git tags or releases. Intermediate plays use named candidates and exact artifact hashes; the milestone tag is cut only at its release gate. The current public tags are still below `v1.0.0`, and the Cardano KERI release planner requires a deliberate Cabal major-version change before the first major tag.
-
-The existing [M1 release epic #328](https://github.com/lambdasistemi/cardano-keri/issues/328) and [release child #357](https://github.com/lambdasistemi/cardano-keri/issues/357) still say `0.5.0`. [#450](https://github.com/lambdasistemi/cardano-keri/issues/450) tracks the reviewed version-policy reconciliation before any major tag is cut.
+The table records the original scheduling targets. Singular has published [v1.0.0](https://github.com/lambdasistemi/singular/releases/tag/v1.0.0) and [v1.1.0](https://github.com/lambdasistemi/singular/releases/tag/v1.1.0). Consult the [Cardano KERI release record](https://github.com/lambdasistemi/cardano-keri/releases) separately for its binaries.
 
 The [deployed M1 V1 checkpoint](../user/m1-preprod-deployment.md) supports a smaller preprod lifecycle. The [recorded keripy and ckeri baseline](preprod-v1-baseline.md) shows a confirmed registration and signed close. It has no Singular registry mapping or ACDC gate. A V1 transaction therefore cannot close a later card whose story requires those features.
 

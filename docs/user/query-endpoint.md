@@ -1,5 +1,7 @@
 # The query endpoint — checkpoint answers without a node
 
+To read a registry through its provider using the matching release records, see [registry reads](status-backends.md#read-a-registry-checkpoint).
+
 !!! note "What ships, and the accepted design"
     Unless a paragraph below is marked as preprod or `main` today, it
     describes the accepted design (D-036 to D-040). In that design an

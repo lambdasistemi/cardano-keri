@@ -1,4 +1,4 @@
-# The M1 preprod deployment
+# Historical V1 deployment on preprod
 
 !!! note "What ships, and the accepted design"
     Unless a paragraph below is marked as preprod or `main` today, it

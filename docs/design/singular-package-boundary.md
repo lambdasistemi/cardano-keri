@@ -1,5 +1,7 @@
 # Building the KERI Libraries Against the Singular Package
 
+For the upstream interfaces, see [registry types](https://lambdasistemi.github.io/singular/docs/offchain-wire-types/) and the [Aiken reference](https://lambdasistemi.github.io/singular/docs/onchain-api-reference/). This page identifies the dependency and the KERI adapter.
+
 A contributor preparing the KERI integration with the redesigned
 [Singular](https://github.com/lambdasistemi/singular) registry runs one
 command and learns whether the reusable KERI Aiken libraries still compile and

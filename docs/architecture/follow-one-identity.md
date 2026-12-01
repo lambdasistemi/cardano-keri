@@ -1,5 +1,7 @@
 # Follow one identity
 
+To run the registration and rotation on a private test chain, use the [registry command walkthrough](../user/registry-journey.md).
+
 Alice wants a treasury to recognize her identity after she replaces her keys.
 Her KERI **AID** (Autonomic Identifier) stays the same; her signed **key event
 log** records which keys may act for it. Cardano holds a **checkpoint** of that

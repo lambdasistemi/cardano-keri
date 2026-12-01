@@ -1,5 +1,7 @@
 # Hunters
 
+For the ordinary funded rotation, see [Rotate and read again](registry-journey.md#rotate-and-read-again).
+
 !!! note "What ships, and the accepted design"
     The hunter's freeze and the controller's deposit rotation, which unfreezes,
     are one transaction each in this generation of the checkpoint program;

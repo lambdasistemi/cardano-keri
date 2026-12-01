@@ -1,14 +1,6 @@
-# Rotate your preprod identity
+# Historical V1 rotation on preprod
 
-!!! note "What ships, and the accepted design"
-    This page is the V1 `ckeri advance` that ships on preprod. The
-    accepted design pays a hunter (anyone paid to land rotations) the premium
-    `P`, the fee for landing one, from the owner's pool of advance funds, and
-    a rotation carries `keep` or `deposit` (the unfreeze), signed by
-    the next keys. The deposit option is on a local test chain only: see
-    [Restore the freeze bond](#restore-the-freeze-bond). Play
-    [Alice rotates, Hal lands it, Hal is paid](../simulator/index.html).
-    There is no withdraw.
+The August 2026 acceptance transcript identifies its binary as `ckeri` 0.4.0. Later flat advance builds require a follower store (`--store PATH` or `CKERI_STORE`) and compatible scripts. For a current rotation use [registry advance](registry-journey.md#rotate-and-read-again).
 
 `ckeri advance` projects a witnessed KLI rotation into an existing V1
 checkpoint. It consumes the ACTIVE output, preserves its complete
@@ -87,7 +79,7 @@ $ scripts/kli-sign-advance.py \
     --package advance-package \
     --out controller-signatures.cesr
 controller signatures: controller-signatures.cesr
-signature count: 5
+signature count: <number of controller signatures>
 preimage sha256: <same-sha256>
 ```
 
@@ -109,32 +101,14 @@ The CLI requires `--controller-signatures FILE` for submission (or
 the file is produced by `scripts/kli-sign-advance.py` over
 `advance-message.cbor`.
 
-```console
-$ export CKERI_PAYER=/home/operator/.secrets/cardano-keri-preprod/payment.skey
-$ export CKERI_NODE_SOCKET=/code/cardano-preprod/ipc/node.socket
-$ export CKERI_FUNDING_ADDRESS=addr_test1...
-$ ckeri advance \
-    --network preprod \
-    --network-magic 1 \
-    --aid E... \
-    --kel rotation.cesr \
-    --manifest deploy/preprod/m1-manifest.json \
-    --controller-signatures controller-signatures.cesr \
-    --validator-test-under-signed
-advance txid: <settled-txid>
-$ ckeri status --aid E... --backend koios \
-    --manifest deploy/preprod/m1-manifest.json \
-    --board-manifest deploy/preprod/board-manifest.json
-state ACTIVE seq 1 native 1 keys 2-of-5 witnesses 3 (toad 2) bond intact tx <settled-txid>#0
+On 6 August the V1 compatibility run spent a 1-of-1 checkpoint with zero witnesses. The read at slot 130349143 returned the following transaction and state.
+
+```text
+advance txid: f0f3a18ff994f5865b638dab33e166b8baa9996eb58d1691f0d26c8b218bfe4a
+state ACTIVE seq 1 native 1 keys 1-of-1 witnesses 0 (toad 0) tx f0f3a18ff994f5865b638dab33e166b8baa9996eb58d1691f0d26c8b218bfe4a#0 watchable 0/0
 ```
 
-Set `KOIOS_TOKEN` for authenticated Koios requests. It is optional, has an
-anonymous fallback, and is never printed.
-
-The `--validator-test-under-signed` spelling is acceptance-only. In this exact
-1-of-1 M1 compatibility journey it bypasses the newer local native-event rule;
-the immutable on-chain observer still evaluates and accepts the legacy
-signature. Do not generalize this escape hatch to a newer deployment.
+The [captured invocation and result](https://github.com/lambdasistemi/cardano-keri/blob/39fd523ce0bd83ec1330f90c7131d1459e4c26f1/deploy/preprod/m1-advance-acceptance.txt) belong to that frozen validator.
 
 The first advance through a deployment also checks whether the
 `observer-advance` reward credential is registered. If absent, `ckeri`

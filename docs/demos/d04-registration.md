@@ -25,7 +25,7 @@ The intended positive observation is: A registry fold and checkpoint mint share 
 
 ## Preprod operator play
 
-Use keripy `kli incept` and `kli export` to create a fresh AID and CESR stream. Use a released `ckeri register --network preprod --kel inception.cesr --store /path/to/follower-store` with its matching manifest, then `ckeri status --aid AID --backend local --store /path/to/follower-store` to read the settled checkpoint. The [recorded V1 baseline](preprod-v1-baseline.md) shows that smaller deployed journey. It has no Singular registry or on-chain duplicate-incarnation rule, so its transaction cannot satisfy this D-04 story. The D-04 cast will be recorded only after a preprod release couples the registry fold and checkpoint mint and the duplicate attempt reaches the intended script boundary.
+Book the signed inception with `ckeri registry register --kli-export`, have a second wallet run `ckeri registry fold` and read the resulting checkpoint. For this planned preprod recording, capture the original booking, fold and refusal of the duplicate. The [worked private-chain journey](../user/registry-journey.md) supplies the full commands and deployment inputs.
 
 ## Presenter path: 10–15 minutes when runnable
 

@@ -1,19 +1,6 @@
-# Register your identity on preprod
+# Historical V1 registration on preprod
 
-!!! warning "The current `ckeri` and this manifest"
-    The committed preprod manifest describes the earlier deployed generation of
-    the checkpoint program. The current `ckeri` cannot register against it until
-    the redeployment (#356).
-
-!!! note "What ships, and the accepted design"
-    This page is the V1 `ckeri register` that ships on preprod: no
-    uniqueness rule, no registry. The accepted design registers once
-    through the registry (absence proof, insert, mint). Play
-    [Alice's identity appears on Cardano](../simulator/index.html) and
-    the [registry simulation](../simulator/registry/index.html). An
-    identity is active, in pending conviction custody, or permanently
-    convicted after its associated Registry fold; there is no owner exit,
-    no parking and no revival. There is no withdraw.
+The [September recording](../demos/preprod-v1-baseline.md) used `ckeri` 0.4.0 at `7984b62` with the V1 manifest. Later flat register builds require a follower store (`--store PATH` or `CKERI_STORE`) and a compatible deployment. For the current attested blueprint, use the [registry journey](registry-journey.md).
 
 `ckeri register` turns a standard keripy inception export into a funded V1
 checkpoint on Cardano preprod. It does not create, rotate, or store KERI keys:

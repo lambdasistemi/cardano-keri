@@ -1,5 +1,7 @@
 # The identities of this generation
 
+To deploy these scripts and use both resulting records, follow the [worked registry journey](../user/registry-journey.md).
+
 An integrator who wants to run or review a registry on a local test chain asks
 which code that registry runs: which model it follows, which public registry
 package it builds on, which compiler produced the scripts, which terms the

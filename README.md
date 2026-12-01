@@ -1,64 +1,21 @@
 # cardano-keri
 
-KERI-style self-certifying identifiers (AIDs) on Cardano.
+A KERI controller can register an existing identifier on Cardano, rotate its keys and let another party find the resulting checkpoint. [Register, read and rotate one identity](docs/user/registry-journey.md) walks through the current registry on a private test chain.
 
-An AID is a 32-byte key that is self-certifying: its value is
-`blake2b_256(inception_event)`, where the inception event commits to
-the initial public key and the hash of the next key (pre-rotation).
+The qualified KERI identifier identifies the controller across rotations. B and D identifiers encode public keys. An E identifier encodes a BLAKE3 digest over the dressed inception event. On Cardano the registry's representative asset locates the holding for that identifier. [How a consumer identifies the checkpoint](docs/design/consumer-identity.md)
 
-This repository builds a minimal on-chain identity registry that:
+## Build from the repository root
 
-- lets anyone register an AID by publishing a self-certifying inception proof
-- lets the key holder rotate to a pre-committed key without oracle permission
-- lets other on-chain contracts (e.g. MPFS value cages) reference key-state
-  via CIP-31 reference inputs — no oracle permission required
-- extends to full vLEI ACDC credential verification on-chain
+```sh
+just build-offchain
+nix build ./offchain#ckeri
+```
 
-## Documentation
+The Haskell CLI and builders live in `offchain/`, the Aiken validators in `onchain/` and the executable model in `lean/`. For release binaries and verification instructions, see [Releases](docs/user/releases.md).
 
-The rendered documentation site:
+## Explore the evidence
 
-<https://lambdasistemi.github.io/cardano-keri/>
-
-The same content lives in the repository as an MkDocs site rooted at
-[`docs/index.md`](docs/index.md). Start there, or go straight to:
-
-- [`docs/roadmap.md`](docs/roadmap.md) — milestone layout and overall plan
-- [`docs/keri-primer.md`](docs/keri-primer.md) — KERI, pre-rotation, Veridian
-- [`docs/architecture/overview.md`](docs/architecture/overview.md) — the
-  on-chain model
-- [`docs/design/business-cases/index.md`](docs/design/business-cases/index.md)
-  — the four business cases and the factored core
-
-## Layout
-
-- `onchain/` — Aiken validators (dual-root cage, identity registry)
-- `offchain/` — Haskell library and test-vector generator
-- `specs/` — per-issue specifications
-- `docs/` — MkDocs documentation site
-- `vetting/`, `claude/`, `codex/` — adversarial cross-model design analyses
-- `discussion.md`, `system-discussion.md` — running design discussions
-
-## Building
-
-- `onchain/`: `aiken build` and `aiken check`
-- `offchain/`: `nix build .#checks.x86_64-linux.unit-tests` (or enter
-  `nix develop` for a GHC shell); `cabal run gen-vectors` (from `offchain/`) prints the
-  owner-auth Aiken test vectors and regenerates the booking attestation corpus for both
-  its Aiken and Haskell consumers
-
-## Releases
-
-Tagged releases publish self-contained Linux binaries (AppImage, DEB, RPM)
-to the [GitHub releases page](https://github.com/lambdasistemi/cardano-keri/releases).
-See [docs/user/releases.md](docs/user/releases.md) for install instructions,
-artifact verification, and the release process.
-
-## Status
-
-Work is planned in five GitHub
-[milestones](https://github.com/lambdasistemi/cardano-keri/milestones):
-identity core, verification + authorization core, KERI-wallet ↔ Cardano
-signing bridge, preprod pilots, and case adapters. The identity foundation
-is in progress (dual-root cage landed); every milestone closes with a
-runnable end-to-end demo — see the [roadmap](docs/roadmap.md).
+- [Follow one identity](docs/architecture/follow-one-identity.md) through booking, rotation and conviction in the design.
+- [Watch the historical V1 preprod recording](docs/demos/preprod-v1-baseline.md) to inspect a settled registration and close against the earlier scripts.
+- [Read the roadmap](docs/roadmap.md) for planned credential and vLEI verification.
+- [Open the documentation site](https://lambdasistemi.github.io/cardano-keri/) for the simulator and model reference.

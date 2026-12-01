@@ -35,6 +35,8 @@ import Cardano.KERI.AID.Checkpoint.Datum (
     rotatedLive,
  )
 import Cardano.KERI.AID.Checkpoint.Deposit (BondOption (..))
+import Cardano.KERI.AID.Checkpoint.Threshold (largestDenominatorDigits)
+import Cardano.KERI.AID.Checkpoint.ThresholdSpelling (longestThresholdText)
 import Cardano.KERI.AID.Checkpoint.Wire (advanceEvidenceData, asPlcData)
 import Cardano.KERI.AID.E2E.Datum (rawInlineData)
 import Cardano.KERI.AID.Release (ReleaseIdentity)
@@ -48,9 +50,11 @@ import Cardano.KERI.Deployment.RegistryChain (
     RegistryRuntime (..),
     SubmitError (..),
     ValidityEnd (..),
+    explainBudget,
     failureOfAttempt,
     feeOf,
     loadDeployment,
+    rotationDenominatorLimit,
     transactBudgeted,
     tryNode,
     txInOfReference,
@@ -249,7 +253,7 @@ advancing attemptRef rt report request = runExceptT $ do
             NoUsableWindow -> refuse (NoValidityWindow (fst spent))
     let references = AttestedReferences checkpointScript fact change
     advanced <-
-        withExceptT AdvanceTransaction . ExceptT $
+        withExceptT (AdvanceTransaction . explainBudget rotationDenominatorLimit (denominatorDigitsOf rotation) (signedThresholdBytes rotation)) . ExceptT $
             transactBudgeted rt (advancePayer request) (recordAttempt (followed report)) $ \params payer budgets ->
                 advanceAttestedUntil end params deployment references payer move Keep budgets
     let txId = transactionId advanced
@@ -257,6 +261,10 @@ advancing attemptRef rt report request = runExceptT $ do
     liftIO . report $ AdvanceSettled{eventTransaction = txId, eventSuccessor = successor, eventFee = feeOf advanced}
     pure Advanced{advancedSpent = fst spent, advancedTransaction = txId, advancedSuccessor = successor}
   where
+    -- the digits of the longest denominator of the rotation's thresholds, and the bytes of the longest threshold text as signed
+    denominatorDigitsOf rotation =
+        max (largestDenominatorDigits (cdCurThreshold (rotationDatum rotation))) (largestDenominatorDigits (cdNextThreshold (rotationDatum rotation)))
+    signedThresholdBytes rotation = longestThresholdText (aeEventBytes (rotationEvidence rotation))
     reading action = withExceptT (AdvanceTransaction . NodeFailed . show) (ExceptT (tryNode action))
     recordAttempt next attempt = writeIORef attemptRef (Just attempt) >> next attempt
     followed reporting attempt = case attempt of

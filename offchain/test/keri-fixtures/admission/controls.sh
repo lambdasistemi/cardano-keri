@@ -121,10 +121,14 @@ t="$(flip_chain aiken-registration.txt reg_I02 Valid R6EventNotCanonical)"
 if ADMISSION_OUT="$t" "${REG[@]}" "$t/aiken-registration.txt" >/dev/null 2>&1; then
   expect_reject "I02 answered R6EventNotCanonical instead of Valid: not a named exception (acceptance)" "disagreement is not a named exception: I02 at Aiken registration_predicate" "$t" -- "${MAT[@]}" "$t" "$t/o"
 else echo "FAIL  the flipped registration verdict was not readable"; fail=1; fi
-t="$(flip_chain aiken-registration.txt reg_I20 R6EventNotCanonical Valid)"
-if ADMISSION_OUT="$t" "${REG[@]}" "$t/aiken-registration.txt" >/dev/null 2>&1; then
-  expect_reject "I20 answered Valid, the named exception #607 is stale (acceptance)" "named exception #607 is stale" "$t" -- "${MAT[@]}" "$t" "$t/o"
-else echo "FAIL  the flipped registration verdict was not readable"; fail=1; fi
+# a named exception whose row now agrees is stale: the codec admits the unreduced weights of T11 as keripy does, so an
+# exception naming that refusal (the repaired #597) is stale
+t="$(copy)"; "${PY[@]}" -c "
+s=open('$HERE/matrix.py').read()
+a='EXCEPTIONS = {\n'
+assert a in s
+open('$t/matrix_stale.py','w').write(s.replace(a, a+'    (\"T11\", THRESHOLD_CODEC): (\"#597\", \"admits (weighted)\", \"well_formed refuses\"),\n'))"
+expect_reject "T11 admitted by the codec as by keripy: an exception for it is stale (acceptance)" "named exception #597 is stale" "$t" -- env PYTHONPATH="$HERE" "${PY[@]}" "$t/matrix_stale.py" "$t" "$t/o"
 t="$(copy)"; jsonl_edit "$t" lean-output.jsonl "lines=[l.replace('\"rotationValid\":true','\"rotationValid\":false') if '\"case\":\"R01\"' in l else l for l in lines]"
 if ADMISSION_OUT="$t" "${CMP[@]}" >/dev/null 2>&1; then
   expect_reject "R01 refused by the model: not a named exception (acceptance)" "disagreement is not a named exception: R01 at model" "$t" -- "${MAT[@]}" "$t" "$t/o"
@@ -142,12 +146,38 @@ for k,l in enumerate(lines):
         r['satisfied']['01']=False
         lines[k]=json.dumps(r)"
 if ADMISSION_OUT="$t" "${THR[@]}" >/dev/null 2>&1; then
-  expect_reject "T11 evaluated differently by the model besides its named codec refusal (acceptance)" "disagreement is not a named exception: T11 at threshold: model Threshold.satisfied" "$t" -- "${MAT[@]}" "$t" "$t/o"
+  expect_reject "T11 evaluated differently by the model: not a named exception (acceptance)" "disagreement is not a named exception: T11 at threshold: model Threshold.satisfied" "$t" -- "${MAT[@]}" "$t" "$t/o"
 else echo "FAIL  the changed model threshold result was not readable"; fail=1; fi
-t="$(flip_chain aiken-registration.txt reg_I20 R6EventNotCanonical R4InceptionInvalid)"
+
+# the weight of 3/2 (T15) is refused by keripy and by the model's admission: a model that admitted it would disagree, and no exception names that
+t="$(copy)"; jsonl_edit "$t" lean-thresholds.jsonl "
+import json
+for k,l in enumerate(lines):
+    if not l.strip():
+        continue
+    r=json.loads(l)
+    if r['id']=='T15':
+        assert r['admitted'] is False
+        r['admitted']=True
+        lines[k]=json.dumps(r)"
+if ADMISSION_OUT="$t" "${THR[@]}" >/dev/null 2>&1; then
+  expect_reject "T15 admitted by the model although keripy refuses it: not a named exception (acceptance)" "disagreement is not a named exception: T15 at threshold: model Threshold.satisfied" "$t" -- "${MAT[@]}" "$t" "$t/o"
+else echo "FAIL  the changed model threshold admission was not readable"; fail=1; fi
+
+# the fourth named refusal (non-ASCII threshold text): it is a refusal while the chain refuses and keripy accepts, with the verdict named, and while
+# the ASCII twin of the same value is admitted by both; each of the three is checked by flipping one receipt
+t="$(flip_chain aiken-registration.txt reg_I31 R6EventNotCanonical Valid)"
 if ADMISSION_OUT="$t" "${REG[@]}" "$t/aiken-registration.txt" >/dev/null 2>&1; then
-  expect_reject "I20 answered another typed refusal than its named exception #607 (acceptance)" "disagreement differs from its named exception #607" "$t" -- "${MAT[@]}" "$t" "$t/o"
-else echo "FAIL  the changed registration verdict was not readable"; fail=1; fi
+  expect_reject "I31 admitted by the chain: the named refusal OP4 is stale (acceptance)" "named refusal OP4 non-ASCII numeric text (A-012, A-014) is stale" "$t" -- "${MAT[@]}" "$t" "$t/o"
+else echo "FAIL  the flipped registration verdict was not readable"; fail=1; fi
+t="$(flip_chain aiken-registration.txt reg_I31 R6EventNotCanonical R6PrefixMismatch)"
+if ADMISSION_OUT="$t" "${REG[@]}" "$t/aiken-registration.txt" >/dev/null 2>&1; then
+  expect_reject "I31 refused for another reason than the named one (acceptance)" "disagreement differs from its named refusal OP4 non-ASCII numeric text (A-012, A-014): I31" "$t" -- "${MAT[@]}" "$t" "$t/o"
+else echo "FAIL  the flipped registration verdict was not readable"; fail=1; fi
+t="$(flip_chain aiken-registration.txt reg_I34 Valid R6EventNotCanonical)"
+if ADMISSION_OUT="$t" "${REG[@]}" "$t/aiken-registration.txt" >/dev/null 2>&1; then
+  expect_reject "the ASCII twin I34 of I31 refused: the named refusal has no admitted twin (acceptance)" "its ASCII twin I34 is not admitted by both" "$t" -- "${MAT[@]}" "$t" "$t/o"
+else echo "FAIL  the flipped registration verdict was not readable"; fail=1; fi
 
 # the lineage inventory: a case whose predecessor receipt is absent is rejected by the model reader and by the acceptance
 t="$(copy)"; json_edit "$t" keripy-results.json "

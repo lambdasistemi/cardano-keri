@@ -83,7 +83,7 @@ def gen(dest):
         lines.append(
             "  let new = KeyStateView {\n    cesr_aid: %s,\n    cur_keys: %s,\n    cur_threshold: %s,\n    next_keys: %s,\n    next_threshold: %s,\n    witnesses: %s,\n    toad: %d,\n    seq: 1,\n    native_sn: %d,\n  }\n"
             % (aid, lst([R.hexof(R.raw_of(k)) for k in sad["k"]]), cur_t, lst([R.hexof(R.raw_of(k)) for k in sad["n"]]), nxt_t,
-               lst([R.hexof(R.raw_of(w)) for w in derived]), int(sad["bt"], 16), int(sad["s"], 16)))
+               lst([R.hexof(R.raw_of(w)) for w in derived]), K.count(sad["bt"]), K.count(sad["s"])))
         lines.append(
             "  let q = QualifiedSpelling {\n    aid: %s,\n    cur_keys: %s,\n  }\n" % (R.text_of(icp["i"]), lst([R.text_of(k) for k in sad["k"]])))
         lines.append(

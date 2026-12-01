@@ -22,7 +22,8 @@ Weight = Weight Integer Integer --   Constr 0, fields [I num, I den]
 tags, 'I', definite lists). Order is positional and security-significant:
 reordering weights within a clause or reordering clauses changes the bytes,
 hence the commitment and the authority. 'fromData' rejects a non-canonical
-(e.g. unreduced) 'Weight' rather than normalizing it (F18 rule 10).
+'Weight' (a negative or over-unity numerator, a non-positive denominator) rather than normalizing it; an unreduced
+weight and a denominator of any size are admitted, as the model admits them.
 -}
 module Cardano.KERI.AID.Checkpoint.Threshold (
     -- * Types
@@ -31,7 +32,7 @@ module Cardano.KERI.AID.Checkpoint.Threshold (
     ThresholdError (..),
 
     -- * Frozen V1 constant
-    maxWeightDenom,
+    largestDenominatorDigits,
 
     -- * F18 well-formedness and evaluation
     wellFormed,
@@ -43,6 +44,7 @@ module Cardano.KERI.AID.Checkpoint.Threshold (
     groupsCanEarn,
     spans,
     satisfied,
+    admitted,
     evaluate,
 ) where
 
@@ -55,6 +57,7 @@ import Data.ByteString (
     ByteString,
  )
 import Data.ByteString qualified as BS
+import Data.Either (isRight)
 import Data.IntSet (
     IntSet,
  )
@@ -126,10 +129,6 @@ data ThresholdError
       NegativeNum
     | -- | Rule 9: a weight has @num > den@ (over unity).
       OverUnityWeight
-    | -- | Rule 10: a weight is unreduced (@gcd num den /= 1@).
-      UnreducedWeight
-    | -- | Rule 11: a weight's denominator exceeds 'maxWeightDenom'.
-      WeightOutOfBound
     | -- | Rule 12: a clause's weights sum to @< 1@ (unsatisfiable).
       UnsatisfiableClause
     | -- | A declaration of next commitments has more weights than commitments.
@@ -139,12 +138,6 @@ data ThresholdError
     | -- | A group's members total less than one: the group can never earn its outer weight (the model's fitsNextKeys).
       UnsatisfiableGroup
     deriving stock (Show, Eq)
-
-{- | Frozen V1 upper bound on a 'Weight' denominator: @2^32 = 4294967296@
-(F18 rule 11). Changing it requires a new version tag.
--}
-maxWeightDenom :: Integer
-maxWeightDenom = 4294967296
 
 -- ---------------------------------------------------------
 -- PlutusData codec
@@ -159,7 +152,7 @@ instance ToData Weight where
       where
         fraction (num, den) = Constr 0 [I num, I den]
 
--- | Rejects a non-canonical (e.g. unreduced) weight (F18 rules 7-10).
+-- | Rejects a weight outside @[0, 1]@ or with a non-positive denominator (F18 rules 7-9); an unreduced weight is read as signed.
 instance FromData Weight where
     fromBuiltinData (BuiltinData (Constr 0 [I num, I den]))
         | canonicalWeight num den = Just (Weight num den)
@@ -192,10 +185,10 @@ instance FromData Threshold where
             traverse (fromBuiltinData . BuiltinData) ws
         clauseFromData _ = Nothing
 
--- | Is @num\/den@ a reduced weight in @[0, 1]@ (F18 rules 7-10)?
+-- | Is @num\/den@ a weight in @[0, 1]@ (F18 rules 7-9)?
 canonicalWeight :: Integer -> Integer -> Bool
 canonicalWeight num den =
-    den > 0 && num >= 0 && num <= den && gcd num den == 1
+    den > 0 && num >= 0 && num <= den
 
 unBuiltin :: BuiltinData -> Data
 unBuiltin (BuiltinData d) = d
@@ -230,8 +223,7 @@ fitsNextKeys count = \case
         when (null clauses || any null clauses) (Left EmptyClause)
         mapM_ weightInUnit (concat clauses)
         unless (sum (map clauseWidth clauses) <= count) (Left PartitionMismatch)
-        mapM_ clauseTotal clauses
-        mapM_ groupCanEarn (concat clauses)
+        mapM_ (\clause -> mapM_ groupCanEarn clause >> clauseTotal clause) clauses
   where
     weightInUnit = weightShape
     clauseTotal clause =
@@ -369,23 +361,19 @@ wellFormed keys th = do
             unless
                 (sum (map clauseWidth clauses) == length keys)
                 (Left PartitionMismatch)
-            -- Rules 7-11: each weight is canonical and bounded.
-            mapM_ (checkWeight True) (concat clauses)
-            -- Rule 12: each clause is satisfiable (sum of weights >= 1).
-            mapM_ checkClauseSum clauses
+            -- Rules 7-9: each weight has a positive denominator and lies between zero and one.
+            mapM_ checkWeight (concat clauses)
+            -- Rule 12, in keripy's order (A-017): in each clause every nested group's members total at least one, then
+            -- the weights of the clause, a group counted by its outer weight, total at least one.
+            mapM_ checkClause clauses
   where
     n = fromIntegral (length keys) :: Integer
 
-    checkWeight = checkWeightIn
+    checkClause clause = mapM_ groupCanEarn clause >> checkClauseSumIn clause
 
-    checkClauseSum = checkClauseSumIn
-
-checkWeightIn :: Bool -> Weight -> Either ThresholdError ()
-checkWeightIn reduced weight = do
-    weightShape weight
-    forM_ (weightFractions weight) $ \(num, den) -> do
-        when (reduced && gcd num den /= 1) (Left UnreducedWeight)
-        unless (den <= maxWeightDenom) (Left WeightOutOfBound)
+-- | A weight's fractions have a positive denominator and lie between zero and one; any spelling and any denominator.
+checkWeight :: Weight -> Either ThresholdError ()
+checkWeight = weightShape
 
 checkClauseSumIn :: [Weight] -> Either ThresholdError ()
 checkClauseSumIn c =
@@ -405,9 +393,8 @@ nextDeclarationWellFormed keys th = case th of
         wellFormed keys (Unweighted 1)
         when (null clauses || any null clauses) (Left EmptyClause)
         when (sum (map clauseWidth clauses) > length keys) (Left DeclarationWidth)
-        mapM_ (checkWeightIn False) (concat clauses)
-        mapM_ checkClauseSumIn clauses
-        groupsCanEarn th
+        mapM_ checkWeight (concat clauses)
+        mapM_ (\clause -> mapM_ groupCanEarn clause >> checkClauseSumIn clause) clauses
     _ -> wellFormed keys th
 
 {- | Whether a declared threshold can authorize over @n@ commitments: a numeric threshold always can, a weighted one
@@ -426,13 +413,26 @@ commitments exactly, before the signed positions are evaluated. A rule can be ad
 satisfied :: Threshold -> Int -> IntSet.IntSet -> Bool
 satisfied th n signers = case th of
     Unweighted m -> 0 < m && m <= toInteger n && evaluate th n signers
-    Weighted clauses ->
-        not (null clauses)
-            && not (any null clauses)
-            && spans th n
-            && all (all weightUsable) clauses
+    Weighted _ ->
+        spans th n
+            && admitted th
             && evaluate th n signers
+
+{- | The admission of a rule, before any signer (the model's @Threshold.admitted@, A-017): at least one clause, each clause
+non-empty, every weight with a positive denominator and every group with a member, then, in keripy's order, the members of
+each nested group total at least one and the outer weights of the clause, a group counted by its outer weight, total at
+least one. A numeric threshold is admitted here; its range is tested against the keys at satisfaction.
+-}
+admitted :: Threshold -> Bool
+admitted = \case
+    Unweighted _ -> True
+    Weighted clauses -> not (null clauses) && all clauseAdmitted clauses
   where
+    clauseAdmitted clause =
+        not (null clause)
+            && all weightUsable clause
+            && all (isRight . groupCanEarn) clause
+            && sum (map weightFullValue clause) >= 1
     weightUsable weight =
         all ((> 0) . snd) (weightFractions weight)
             && (case weight of GroupWeight _ [] -> False; _ -> True)
@@ -525,3 +525,13 @@ weightFullValue :: Weight -> Rational
 weightFullValue = \case
     Weight num den -> num % den
     GroupWeight (num, den) _ -> num % den
+
+-- | The decimal digits of the longest denominator a threshold spells: a count has none.
+largestDenominatorDigits :: Threshold -> Int
+largestDenominatorDigits (Unweighted _) = 0
+largestDenominatorDigits (Weighted clauses) = maximum (0 : concatMap (map weightDigits) clauses)
+  where
+    weightDigits = \case
+        Weight _ den -> digits den
+        GroupWeight outer members -> maximum (map (digits . snd) (outer : members))
+    digits = length . show

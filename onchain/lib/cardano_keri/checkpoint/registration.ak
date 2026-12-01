@@ -23,6 +23,7 @@ use cardano_keri/checkpoint/qualified.{code_b, code_d, code_e, digest_payload}
 use cardano_keri/checkpoint/threshold.{
   Group, Threshold, Unweighted, Weight, Weighted, evaluate,
 }
+use cardano_keri/checkpoint/threshold_spelling.{counted, spelled_from}
 
 // ---------------------------------------------------------
 // Deployment context (mirrors the S2 `DeploymentContext`)
@@ -305,42 +306,60 @@ pub fn event_binding(
     when digest_payload(said) is {
       None -> RegistrationInvalid(R6EventNotCanonical)
       Some(_) -> {
-        let prefix = "{\"v\":\"KERI10JSON"
+        let lead = "{\"v\":\"KERI10JSON"
           |> bytearray.concat(hex6(size))
           |> bytearray.concat("_\",\"t\":\"icp\",\"d\":\"")
           |> bytearray.concat(said)
           |> bytearray.concat("\",\"i\":\"")
           |> bytearray.concat(q.aid)
-          |> bytearray.concat("\",\"s\":\"0\",\"kt\":")
-          |> bytearray.concat(threshold_json(d.cur_threshold))
-          |> bytearray.concat(",\"k\":")
+          |> bytearray.concat("\",\"s\":")
+        let middle = ",\"k\":"
           |> bytearray.concat(list_json(q.cur_keys))
           |> bytearray.concat(",\"nt\":")
-          |> bytearray.concat(threshold_json(d.next_threshold))
-          |> bytearray.concat(",\"n\":")
+        let tail = ",\"n\":"
           |> bytearray.concat(list_json(list.map(d.next_keys, qb64_aid)))
-          |> bytearray.concat(",\"bt\":\"")
-          |> bytearray.concat(respell_hex(d.toad))
-          |> bytearray.concat("\",\"b\":")
+          |> bytearray.concat(",\"bt\":")
+        let after_toad = ",\"b\":"
           |> bytearray.concat(
               list_json(list.map(d.witnesses, qb64_witness_verkey)),
             )
           |> bytearray.concat(",\"c\":[],\"a\":")
-        let n = bytearray.length(prefix)
-        if n >= size || builtin.slice_bytearray(0, n, raw) != prefix {
-          RegistrationInvalid(R6EventNotCanonical)
-        } else {
-          when anchor_after(raw, n) is {
-            None -> RegistrationInvalid(R6EventNotCanonical)
-            Some((anchor, end)) ->
-              if end + 1 != size || builtin.index_bytearray(raw, end) != 125 {
-                RegistrationInvalid(R6EventNotCanonical)
-              } else if prefix_binding(d, q, said, anchor) {
-                RegistrationValid
-              } else {
-                RegistrationInvalid(R6PrefixMismatch)
-              }
-          }
+        // the sequence number, the thresholds and the witness threshold are read as signed: any spelling keripy admits
+        // that denotes the datum's value
+        when counted(raw, 0, lead, 0) is {
+          None -> RegistrationInvalid(R6EventNotCanonical)
+          Some(after_s) ->
+            when
+              spelled_from(
+                raw,
+                after_s,
+                ",\"kt\":",
+                d.cur_threshold,
+                middle,
+                d.next_threshold,
+                tail,
+                d.toad,
+                after_toad,
+              )
+            is {
+              None -> RegistrationInvalid(R6EventNotCanonical)
+              Some(n) ->
+                if n >= size {
+                  RegistrationInvalid(R6EventNotCanonical)
+                } else {
+                  when anchor_after(raw, n) is {
+                    None -> RegistrationInvalid(R6EventNotCanonical)
+                    Some((anchor, end)) ->
+                      if end + 1 != size || builtin.index_bytearray(raw, end) != 125 {
+                        RegistrationInvalid(R6EventNotCanonical)
+                      } else if prefix_binding(d, q, said, anchor) {
+                        RegistrationValid
+                      } else {
+                        RegistrationInvalid(R6PrefixMismatch)
+                      }
+                  }
+                }
+            }
         }
       }
     }

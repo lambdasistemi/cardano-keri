@@ -10,8 +10,7 @@ defines each project word at its first mention on the page, in the wording a
 decision record under `docs/design/` fixes. "The M1 return" and "the return"
 are replaced by "the accepted design" in reader-facing prose, headings and
 admonition titles, with one explanatory sentence on the home page and one in
-the roadmap. The simulator story glossary and the speech companions of edited
-pages are aligned. The two retired state nouns named by #384 are replaced.
+the roadmap. The simulator story glossary is aligned. The two retired state nouns named by #384 are replaced.
 
 ## Acceptance
 

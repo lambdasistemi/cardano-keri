@@ -41,7 +41,6 @@ markdown_extensions:
 
 extra_javascript:
   - javascripts/mermaid-init.js
-  - javascripts/narration.js
 extra_css:
   - stylesheets/terminal.css
 

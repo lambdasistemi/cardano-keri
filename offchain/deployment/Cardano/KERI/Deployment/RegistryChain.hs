@@ -45,7 +45,14 @@ module Cardano.KERI.Deployment.RegistryChain (
     renderBoundary,
     Refusal (..),
     SubmitError (..),
+    BudgetOver (..),
+    DenominatorNote (..),
+    budgetDimensions,
+    renderBudgetOver,
     submitBoundary,
+    bookingDenominatorLimit,
+    rotationDenominatorLimit,
+    explainBudget,
     Attempt (..),
     AttemptStatus (..),
     failureOfAttempt,
@@ -129,7 +136,7 @@ import Data.Bifunctor (first)
 import Data.ByteString (ByteString)
 import Data.ByteString.Short qualified as SBS
 import Data.Functor ((<&>))
-import Data.List (find)
+import Data.List (find, intercalate)
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (fromMaybe, isJust, listToMaybe)
@@ -243,7 +250,10 @@ data SubmitError
     = BuildRefused !RegistryTransactionError
     | EvaluationFailed !String
     | PurposesDiffer !String
-    | BudgetExceeded !String
+    | {- | the units the transaction would declare are over a limit of the transaction, in which dimension, and when its threshold spells a
+      denominator longer than the limit stated for its operation, what the threshold spells
+      -}
+      BudgetExceeded !BudgetOver !(Maybe DenominatorNote)
     | SigningRefused !String
     | -- | the node refused the handoff, with its reason; it is not on chain
       SubmissionRefused !TxId !ByteString
@@ -299,7 +309,7 @@ submitBoundary = \case
     SigningRefused _ -> Command
     EvaluationFailed _ -> NodeEvaluation
     PurposesDiffer _ -> NodeEvaluation
-    BudgetExceeded _ -> NodeEvaluation
+    BudgetExceeded _ _ -> NodeEvaluation
     SubmissionRefused _ _ -> Ledger
     NotHandedOver _ _ -> Unsettled
     HandoffUnconfirmed _ _ -> Unsettled
@@ -666,7 +676,7 @@ transactBudgeted rt payerAddress onAttempt build = runExceptT $ do
     let budgets = Map.map withMargin measured
         total = foldr addUnits (ExUnits 0 0) (Map.elems budgets)
     unless (withinUnits total (params ^. ppMaxTxExUnitsL)) $
-        throwE (BudgetExceeded (show total))
+        throwE (BudgetExceeded (BudgetOver total (params ^. ppMaxTxExUnitsL)) Nothing)
     (final, finalExpected) <- built budgets
     when (finalExpected /= expected) $
         throwE (PurposesDiffer "the purposes changed under the measured budgets")
@@ -683,6 +693,63 @@ transactPlain rt payerAddress onAttempt build = runExceptT $ do
     funds <- node (rtUtxosAt rt payerAddress)
     tx <- either (throwE . BuildRefused) pure (build params (Payer payerAddress funds (rtFunding rt)))
     settle rt onAttempt tx
+
+{- | The denominator digits stated as the limit of a booking and of a rotation. They are the lowest digit counts measured to settle with the
+margin a transaction declares, on the local chain: conservative, not rules and not the greatest that ever settled (a booking of 674 digits
+and a rotation of 564 digits settled in some runs). The cost depends on the bytes of the event and not only on their count, and the chain
+refuses nothing for the size of a denominator.
+-}
+bookingDenominatorLimit, rotationDenominatorLimit :: Int
+bookingDenominatorLimit = 673
+rotationDenominatorLimit = 556
+
+-- | The units a transaction would declare against the limit of a transaction.
+data BudgetOver = BudgetOver
+    { budgetDeclared :: !ExUnits
+    , budgetLimit :: !ExUnits
+    }
+    deriving stock (Eq, Show)
+
+{- | What the threshold of a transaction spells, against the limit stated for its operation: the decimal digits of its longest
+denominator as the integer reads, the bytes of its longest threshold text as signed (a leading zero lengthens the text and not the
+integer), and the digits stated as the limit.
+-}
+data DenominatorNote = DenominatorNote
+    { noteDigits :: !Int
+    , noteSignedBytes :: !Int
+    , noteStatedLimit :: !Int
+    }
+    deriving stock (Eq, Show)
+
+-- | The dimensions in which the declared units are over the limit: memory, steps, or both.
+budgetDimensions :: BudgetOver -> [String]
+budgetDimensions (BudgetOver (ExUnits memory steps) (ExUnits limitMemory limitSteps)) =
+    ["memory" | memory > limitMemory] <> ["steps" | steps > limitSteps]
+
+-- | The declared units and the limits, in words, with the dimensions that are over.
+renderBudgetOver :: BudgetOver -> String
+renderBudgetOver over@(BudgetOver (ExUnits memory steps) (ExUnits limitMemory limitSteps)) =
+    "the declared units are "
+        <> show memory
+        <> " memory and "
+        <> show steps
+        <> " steps against limits of "
+        <> show limitMemory
+        <> " and "
+        <> show limitSteps
+        <> "; over in "
+        <> intercalate " and " (budgetDimensions over)
+
+{- | A budget refusal of a transaction whose threshold spells a denominator longer than the limit stated for its operation carries what
+the threshold spells, when the memory dimension is over: the measured limits rest on memory. A refusal only in steps, any other refusal
+and a threshold within the limit are left as they were: no cause is claimed for them.
+-}
+explainBudget :: Int -> Int -> Int -> SubmitError -> SubmitError
+explainBudget stated digits signedBytes = \case
+    BudgetExceeded over Nothing
+        | digits > stated && "memory" `elem` budgetDimensions over ->
+            BudgetExceeded over (Just (DenominatorNote digits signedBytes stated))
+    other -> other
 
 -- | A measured budget with the margin a transaction declares above it.
 withMargin :: ExUnits -> ExUnits

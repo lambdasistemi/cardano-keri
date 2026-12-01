@@ -9,23 +9,25 @@
 //// `enforcement_tests.ak` asserts these verdicts match the Haskell over the
 //// committed keripy fixtures (`enforcement_vectors.ak`).
 
+use aiken/builtin
 use aiken/collection/list
 use aiken/crypto.{verify_ed25519_signature}
 use aiken/primitive/bytearray
 use cardano_keri/checkpoint/datum.{KeyStateView}
+use cardano_keri/checkpoint/event_decoder.{anchor_after}
 use cardano_keri/checkpoint/message.{next_key_digest, qb64_aid, qb64_verkey}
-use cardano_keri/checkpoint/registration.{
-  respell_hex, respell_threshold, slice_matches,
-}
-use cardano_keri/checkpoint/threshold.{Threshold, evaluate}
+use cardano_keri/checkpoint/qualified.{digest_payload}
+use cardano_keri/checkpoint/registration.{hex6, list_json}
+use cardano_keri/checkpoint/threshold.{Threshold, Unweighted, evaluate}
+use cardano_keri/checkpoint/threshold_spelling.{has_at, spelled, token_offset}
 
 // ---------------------------------------------------------
 // Signed wire evidence and EE0-EE9 binding
 // ---------------------------------------------------------
 
-/// Ratified V1 enforcement wire evidence. Offsets locate exact field spellings
-/// in `event_bytes`; they never define the decoded content. There is no
-/// `said_blank` and no SAID recomputation.
+/// Ratified V1 enforcement wire evidence. Offsets name where each field's content starts in `event_bytes`; the binder derives
+/// every position from the event itself and requires the offsets to be those positions, so they never define the decoded
+/// content. There is no `said_blank` and no SAID recomputation.
 pub type EnforcementEvidence {
   event_bytes: ByteArray,
   off_t: Int,
@@ -60,6 +62,9 @@ pub type EnforcementBindingError {
   EE7NextKeysMismatch
   EE8NextThresholdMismatch
   EE9ToadMismatch
+  /// The event is not the complete rotation: the rest of it after the witness threshold is not the two witness lists and
+  /// the anchor, then the closing brace at the end of the bytes.
+  EE10EventNotComplete
 }
 
 /// The binder either returns the decoded event or the exact failed EE axis.
@@ -68,95 +73,235 @@ pub type EnforcementBindingVerdict {
   EnforcementBindingInvalid(EnforcementBindingError)
 }
 
-/// Bind EE0 through EE9 in order, constructing decoded rotation evidence only
-/// after all signed slices match. `event_bytes` and both signature-pair lists
-/// are carried unchanged; V1 rotations do not restate the witness set.
+/// Where a literal segment stands at `pos`: the position after it, or -1 when it does not or `pos` is -1.
+fn lit_end(raw: ByteArray, pos: Int, segment: ByteArray) -> Int {
+  if pos >= 0 && has_at(raw, pos, segment) {
+    pos + bytearray.length(segment)
+  } else {
+    -1
+  }
+}
+
+/// Where the spelling of `expected` stands at `pos` ends, or -1.
+fn spelled_end(raw: ByteArray, pos: Int, expected: Threshold) -> Int {
+  if pos < 0 {
+    -1
+  } else {
+    when spelled(raw, pos, expected) is {
+      Some(end) -> end
+      None -> -1
+    }
+  }
+}
+
+/// The start of the content of each item of a list of qb64 strings that stands at `pos`, each of width `width`: the quote and
+/// the comma between two items are three bytes.
+fn item_offsets(pos: Int, count: Int, width: Int) -> List<Int> {
+  if count <= 0 {
+    []
+  } else {
+    [pos + 2, ..item_offsets(pos + width + 3, count - 1, width)]
+  }
+}
+
+/// The complete rotation, bound in the order of the event: each literal segment, each qb64 string and each count or
+/// threshold, in the spelling it was signed in, is read where the previous one ends. The evidence's offsets must be the
+/// positions the walk derives, the decoded values must be the evidence's, and the witness lists and the anchor must be
+/// complete arrays followed by the closing brace at the end of the bytes. The first field that fails, in the order of the
+/// event, is the verdict.
 pub fn bind_enforcement_evidence(
   aid: ByteArray,
   evidence: EnforcementEvidence,
 ) -> EnforcementBindingVerdict {
-  let event_len = bytearray.length(evidence.event_bytes)
-  if event_len < 1 || event_len > 1024 {
+  let raw = evidence.event_bytes
+  let size = bytearray.length(raw)
+  if size < 1 || size > 1024 {
     EnforcementBindingInvalid(EE0EventBytesLength)
-  } else if !slice_matches(evidence.event_bytes, evidence.off_t, "rot") {
-    EnforcementBindingInvalid(EE1EventTypeMismatch)
-  } else if !slice_matches(evidence.event_bytes, evidence.off_i, qb64_aid(aid)) {
-    EnforcementBindingInvalid(EE2AidMismatch)
-  } else if !slice_matches(
-    evidence.event_bytes,
-    evidence.off_s,
-    respell_hex(evidence.native_sn),
-  ) {
-    EnforcementBindingInvalid(EE3SequenceMismatch)
-  } else if bytearray.length(evidence.said) != 32 || !slice_matches(
-    evidence.event_bytes,
-    evidence.off_d,
-    qb64_aid(evidence.said),
-  ) {
-    EnforcementBindingInvalid(EE4SaidMismatch)
-  } else if !slices_match(
-    evidence.event_bytes,
-    evidence.off_k,
-    list.map(evidence.revealed_keys, qb64_verkey),
-  ) {
-    EnforcementBindingInvalid(EE5RevealedKeysMismatch)
-  } else if !slice_matches(
-    evidence.event_bytes,
-    evidence.off_kt,
-    respell_threshold(evidence.cur_threshold),
-  ) {
-    EnforcementBindingInvalid(EE6CurThresholdMismatch)
-  } else if !slices_match(
-    evidence.event_bytes,
-    evidence.off_n,
-    list.map(evidence.next_keys, qb64_aid),
-  ) {
-    EnforcementBindingInvalid(EE7NextKeysMismatch)
-  } else if !slice_matches(
-    evidence.event_bytes,
-    evidence.off_nt,
-    respell_threshold(evidence.next_threshold),
-  ) {
-    EnforcementBindingInvalid(EE8NextThresholdMismatch)
-  } else if !slice_matches(
-    evidence.event_bytes,
-    evidence.off_bt,
-    respell_hex(evidence.toad),
-  ) {
-    EnforcementBindingInvalid(EE9ToadMismatch)
   } else {
-    EnforcementBindingValid(
-      EventEvidence {
-        event_bytes: evidence.event_bytes,
-        t: "rot",
-        native_sn: evidence.native_sn,
-        cesr_aid: aid,
-        said: evidence.said,
-        revealed_keys: evidence.revealed_keys,
-        next_keys: evidence.next_keys,
-        cur_threshold: evidence.cur_threshold,
-        next_threshold: evidence.next_threshold,
-        witnesses: [],
-        toad: evidence.toad,
-        ctrl_sigs: evidence.ctrl_sigs,
-        wit_sigs: evidence.wit_sigs,
-      },
+    let at_t = lit_end(
+      raw,
+      0,
+      bytearray.concat(
+        bytearray.concat("{\"v\":\"KERI10JSON", hex6(size)),
+        "_\",\"t\":\"",
+      ),
     )
+    let t_ok = at_t >= 0 && evidence.off_t == at_t && has_at(raw, at_t, "rot")
+    let at_d = lit_end(
+      raw,
+      if t_ok {
+        at_t + 3
+      } else {
+        -1
+      },
+      "\",\"d\":\"",
+    )
+    let said_qb64 = qb64_aid(evidence.said)
+    let d_ok = at_d >= 0 && bytearray.length(evidence.said) == 32 && evidence.off_d == at_d && has_at(
+      raw,
+      at_d,
+      said_qb64,
+    )
+    let aid_qb64 = qb64_aid(aid)
+    let at_i = lit_end(
+      raw,
+      if at_d >= 0 {
+        at_d + 44
+      } else {
+        -1
+      },
+      "\",\"i\":\"",
+    )
+    let i_ok = at_i >= 0 && evidence.off_i == at_i && has_at(
+      raw,
+      at_i,
+      aid_qb64,
+    )
+    let at_s = lit_end(
+      raw,
+      if at_i >= 0 {
+        at_i + 44
+      } else {
+        -1
+      },
+      "\",\"s\":",
+    )
+    let after_s = spelled_end(raw, at_s, Unweighted(evidence.native_sn))
+    let s_ok = after_s >= 0 && evidence.off_s == token_offset(raw, at_s)
+    let at_p = lit_end(raw, after_s, ",\"p\":\"")
+    let p_ok = at_p >= 0 && digest_payload(
+      builtin.slice_bytearray(at_p, 44, raw),
+    ) != None
+    let at_kt = lit_end(
+      raw,
+      if p_ok {
+        at_p + 44
+      } else {
+        -1
+      },
+      "\",\"kt\":",
+    )
+    let after_kt = spelled_end(raw, at_kt, evidence.cur_threshold)
+    let kt_ok = after_kt >= 0 && evidence.off_kt == token_offset(raw, at_kt)
+    let keys_json = list_json(list.map(evidence.revealed_keys, qb64_verkey))
+    let at_k = lit_end(raw, after_kt, ",\"k\":")
+    let k_ok = at_k >= 0 && has_at(raw, at_k, keys_json) && evidence.off_k == item_offsets(
+      at_k,
+      list.length(evidence.revealed_keys),
+      44,
+    )
+    let at_nt = lit_end(
+      raw,
+      if k_ok {
+        at_k + bytearray.length(keys_json)
+      } else {
+        -1
+      },
+      ",\"nt\":",
+    )
+    let after_nt = spelled_end(raw, at_nt, evidence.next_threshold)
+    let nt_ok = after_nt >= 0 && evidence.off_nt == token_offset(raw, at_nt)
+    let next_json = list_json(list.map(evidence.next_keys, qb64_aid))
+    let at_n = lit_end(raw, after_nt, ",\"n\":")
+    let n_ok = at_n >= 0 && has_at(raw, at_n, next_json) && evidence.off_n == item_offsets(
+      at_n,
+      list.length(evidence.next_keys),
+      44,
+    )
+    let at_bt = lit_end(
+      raw,
+      if n_ok {
+        at_n + bytearray.length(next_json)
+      } else {
+        -1
+      },
+      ",\"bt\":",
+    )
+    let after_bt = spelled_end(raw, at_bt, Unweighted(evidence.toad))
+    let bt_ok = after_bt >= 0 && evidence.off_bt == token_offset(raw, at_bt)
+    if !t_ok {
+      EnforcementBindingInvalid(EE1EventTypeMismatch)
+    } else if !d_ok {
+      EnforcementBindingInvalid(EE4SaidMismatch)
+    } else if !i_ok {
+      EnforcementBindingInvalid(EE2AidMismatch)
+    } else if !s_ok {
+      EnforcementBindingInvalid(EE3SequenceMismatch)
+    } else if !p_ok {
+      EnforcementBindingInvalid(EE10EventNotComplete)
+    } else if !kt_ok {
+      EnforcementBindingInvalid(EE6CurThresholdMismatch)
+    } else if !k_ok {
+      EnforcementBindingInvalid(EE5RevealedKeysMismatch)
+    } else if !nt_ok {
+      EnforcementBindingInvalid(EE8NextThresholdMismatch)
+    } else if !n_ok {
+      EnforcementBindingInvalid(EE7NextKeysMismatch)
+    } else if !bt_ok {
+      EnforcementBindingInvalid(EE9ToadMismatch)
+    } else if !complete_after_toad(raw, size, after_bt) {
+      EnforcementBindingInvalid(EE10EventNotComplete)
+    } else {
+      EnforcementBindingValid(
+        EventEvidence {
+          event_bytes: evidence.event_bytes,
+          t: "rot",
+          native_sn: evidence.native_sn,
+          cesr_aid: aid,
+          said: evidence.said,
+          revealed_keys: evidence.revealed_keys,
+          next_keys: evidence.next_keys,
+          cur_threshold: evidence.cur_threshold,
+          next_threshold: evidence.next_threshold,
+          witnesses: [],
+          toad: evidence.toad,
+          ctrl_sigs: evidence.ctrl_sigs,
+          wit_sigs: evidence.wit_sigs,
+        },
+      )
+    }
   }
 }
 
-fn slices_match(
-  raw: ByteArray,
-  offsets: List<Int>,
-  expected: List<ByteArray>,
-) -> Bool {
-  list.length(offsets) == list.length(expected) && list.all(
-    list.zip(offsets, expected),
-    fn(pair) {
-      let (offset, bytes) = pair
-      slice_matches(raw, offset, bytes)
-    },
-  )
+/// After the witness threshold: the lists of witnesses to cut and to add, the anchor, and the closing brace that ends the
+/// bytes. The witness set is not restated by a V1 rotation, so the two lists are read only as complete arrays.
+fn complete_after_toad(raw: ByteArray, size: Int, pos: Int) -> Bool {
+  let at_br = lit_end(raw, pos, ",\"br\":")
+  when
+    if at_br >= 0 {
+      anchor_after(raw, at_br)
+    } else {
+      None
+    }
+  is {
+    None -> False
+    Some((_, after_br)) -> {
+      let at_ba = lit_end(raw, after_br, ",\"ba\":")
+      when
+        if at_ba >= 0 {
+          anchor_after(raw, at_ba)
+        } else {
+          None
+        }
+      is {
+        None -> False
+        Some((_, after_ba)) -> {
+          let at_a = lit_end(raw, after_ba, ",\"a\":")
+          when
+            if at_a >= 0 {
+              anchor_after(raw, at_a)
+            } else {
+              None
+            }
+          is {
+            None -> False
+            Some((_, end)) ->
+              end + 1 == size && builtin.index_bytearray(raw, end) == 125
+          }
+        }
+      }
+    }
+  }
 }
 
 // ---------------------------------------------------------

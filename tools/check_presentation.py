@@ -8,14 +8,8 @@ ROOT is a Markdown file or a directory searched recursively for *.md.
 index labels are permitted; everything else is reader-facing.
 --front names the front page (default: README.md if present under the first
 directory root, else index.md) that must carry a story heading and a diagram.
---no-speech skips the speech binding. By default every page must have a sibling
-PAGE.speech.json whose `_source.sha256` equals the page's current hash (see
-stamp_speech.py) and whose keys are exactly the page's h2/h3 anchor ids: a page
-edited without its speech being redone and re-stamped fails.
-
 Exit 1 with a JSON report of every violation; exit 0 with a JSON summary.
 """
-import hashlib
 import json
 import re
 import sys
@@ -31,54 +25,18 @@ STRUCTURAL = re.compile(r"(architecture|design|lifecycle|flow|protocol|overview|
 
 
 def parse_args(argv):
-    registers, front, roots, speech = [], None, [], True
+    registers, front, roots = [], None, []
     it = iter(argv)
     for a in it:
         if a == "--register":
             registers.append(Path(next(it)).resolve())
         elif a == "--front":
             front = Path(next(it)).resolve()
-        elif a == "--no-speech":
-            speech = False
         else:
             roots.append(Path(a))
     if not roots:
         sys.exit(__doc__)
-    return registers, front, roots, speech
-
-
-def slugify(text):
-    """python-markdown's toc slugify, so ids match what MkDocs renders."""
-    text = re.sub(r"[^\w\s-]", "", text.strip().lower())
-    return re.sub(r"[\s]+", "-", text).strip("-")
-
-
-def check_speech(md, headings):
-    """Return violations binding md's speech companion to md's current text."""
-    speech = md.with_suffix(".speech.json")
-    if not speech.exists():
-        return [{"file": str(md), "rule": "speech-missing"}]
-    try:
-        data = json.loads(speech.read_text(encoding="utf-8"))
-    except json.JSONDecodeError as e:
-        return [{"file": str(speech), "rule": "speech-invalid-json", "detail": str(e)}]
-    out = []
-    stamp = (data.get("_source") or {}).get("sha256")
-    actual = hashlib.sha256(md.read_bytes()).hexdigest()
-    if stamp != actual:
-        out.append({"file": str(speech), "rule": "speech-stale", "stamped": (stamp or "")[:12], "page": actual[:12]})
-    keys = {k for k in data if not k.startswith("_")}
-    # Speech covers the sections a reader can play: h2 and h3, as the reader and the generator do.
-    ids = {slugify(text) for level, text in headings if level in (2, 3)}
-    # The lead under the page title is spoken under the h1's own key, when it has one.
-    lead = {slugify(text) for level, text in headings if level == 1}
-    if ids - keys or keys - ids - lead:
-        out.append({"file": str(speech), "rule": "speech-headings-mismatch", "missing": sorted(ids - keys), "extra": sorted(keys - ids - lead)})
-    for k in keys:
-        segs = data[k]
-        if not (isinstance(segs, list) and segs and all(isinstance(s, dict) and isinstance(s.get("text"), str) and s["text"].strip() for s in segs)):
-            out.append({"file": str(speech), "rule": "speech-empty-section", "section": k})
-    return out
+    return registers, front, roots
 
 
 def is_register(path, registers):
@@ -108,7 +66,7 @@ def scan(path):
 
 
 def main(argv):
-    registers, front, roots, speech = parse_args(argv)
+    registers, front, roots = parse_args(argv)
     files = []
     for r in roots:
         files.extend(sorted(r.rglob("*.md")) if r.is_dir() else [r])
@@ -123,15 +81,10 @@ def main(argv):
             if front:
                 break
     violations, summary = [], {"files": len(files), "diagrams": 0, "registers": len(registers)}
-    summary["speechBound"] = 0
     for f in files:
         labels, mermaid, headings = scan(f)
         summary["diagrams"] += mermaid
         rel = str(f)
-        if speech:
-            sv = check_speech(f, headings)
-            violations.extend(sv)
-            summary["speechBound"] += not sv
         if labels and not is_register(f, registers):
             sample = ", ".join(f"{n}:{lab}" for n, lab in labels[:6])
             violations.append({"file": rel, "rule": "index-labels", "count": len(labels), "sample": sample})

@@ -68,6 +68,10 @@
     # journeys run against. The revision is the one of the cabal pin; the check `singular-pin-agreement` fails when the two differ.
     singularDevnet.url =
       "github:lambdasistemi/singular/141da2d1721a39b5d864458c849f756524291ee1?dir=offchain";
+    # The deployment blueprint (plutus.json) Singular ships for its registry commands, built from the same revision: what Singular's own
+    # `registry create` is given when a journey needs a bundle Singular wrote. Same revision as the input above, checked by `singular-pin-agreement`.
+    singularBlueprint.url =
+      "github:lambdasistemi/singular/141da2d1721a39b5d864458c849f756524291ee1?dir=applications/open-datum/onchain";
     # NixOS/bundlers provides toAppImage, toDEB, toRPM for Linux release
     # artifacts. Follows our nixpkgs so the bundlers share the same store.
     bundlers = {
@@ -1034,6 +1038,7 @@
             in
             pkgs.runCommand "singular-pin-agreement" { } ''
               ${checker}/bin/check-singular-pin ${inputs.singularDevnet.rev} ${./cabal.project} ${./cabal.project.devshell}
+              ${checker}/bin/check-singular-pin ${inputs.singularBlueprint.rev} ${./cabal.project} ${./cabal.project.devshell}
               if ${checker}/bin/check-singular-pin 0000000000000000000000000000000000000000 ${./cabal.project} 2> /dev/null; then
                 echo "control: a drifted revision was accepted" >&2
                 exit 1
@@ -1474,7 +1479,7 @@
             # The registry deployment on Singular's development chain through each way of signing it that the command offers; see the script.
             deployRoutesRunner = pkgs.writeShellApplication {
               name = "journey-deploy-routes";
-              runtimeInputs = [ pkgs.coreutils pkgs.curl pkgs.jq ];
+              runtimeInputs = [ pkgs.coreutils pkgs.curl pkgs.jq inputs.cardano-node.packages.${system}.cardano-cli ];
               text = ''
                 # Singular's own development genesis, from the pinned source the package comes from, supplied here by name
                 export E2E_GENESIS_DIR="${inputs.singularDevnet}/e2e-test/genesis"
@@ -1482,7 +1487,8 @@
                   ${inputs.singularDevnet.packages.${system}.devnet}/bin/devnet \
                   ${inputs.singularDevnet.packages.${system}.singular}/bin/singular \
                   ${ckeriExe}/bin/ckeri \
-                  ${blueprint}
+                  ${blueprint} \
+                  ${inputs.singularBlueprint.packages.${system}.open-datum-blueprint}
               '';
             };
             cageRunner = pkgs.writeShellApplication {

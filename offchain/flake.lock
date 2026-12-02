@@ -1922,6 +1922,18 @@
       },
       "parent": []
     },
+    "onchainTestRelease": {
+      "flake": false,
+      "locked": {
+        "path": "../onchain-test-release",
+        "type": "path"
+      },
+      "original": {
+        "path": "../onchain-test-release",
+        "type": "path"
+      },
+      "parent": []
+    },
     "plutusCoreBlaster": {
       "flake": false,
       "locked": {
@@ -2018,6 +2030,7 @@
           "nixpkgs-unstable"
         ],
         "onchain": "onchain",
+        "onchainTestRelease": "onchainTestRelease",
         "plutusCoreBlaster": "plutusCoreBlaster"
       }
     },

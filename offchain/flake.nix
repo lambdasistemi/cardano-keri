@@ -26,6 +26,13 @@
       url = "path:../onchain";
       flake = false;
     };
+    # The test release of the example consumer (a project of its own, outside the
+    # shipped blueprint): the local-chain specifications apply it with a short
+    # waiting time. Only the e2e wiring below reads it.
+    onchainTestRelease = {
+      url = "path:../onchain-test-release";
+      flake = false;
+    };
     # #176 Slice 1: the canonical OpenAPI contract lives at the repo-root
     # docs/assets/swagger/ (read by mkdocs and this flake's SwaggerDriftSpec
     # alike) but this flake's own `src` is necessarily scoped to offchain/,
@@ -1175,6 +1182,72 @@
                 "$out/build/packages/singular-registry"
               chmod -R +w "$out/build"
             '';
+            # The test release of the example consumer: the project beside onchain/ staged
+            # with the onchain library as its own `lib` and the same four packages, so
+            # its validators compile in one graph with the KERI libraries exactly as the
+            # shipped blueprint does. It is built and checked on its own and read only by
+            # the e2e runner below: nothing of the shipped binary, its validators or the
+            # shipped blueprint selects it.
+            testReleaseStaged =
+              pkgs.runCommand "keri-test-release-staged" { } ''
+                mkdir -p "$out"
+                cp -rL ${inputs.onchainTestRelease}/. "$out"
+                chmod -R +w "$out"
+                cp -rL ${onchainSrc}/lib "$out/lib"
+                cp ${onchainSrc}/aiken.lock "$out/aiken.lock"
+                mkdir -p "$out/build/packages"
+                cp ${aikenPackagesToml} "$out/build/packages/packages.toml"
+                cp -rL ${aikenStdlib} "$out/build/packages/aiken-lang-stdlib"
+                cp -rL ${aikenMpfsOnchain} \
+                  "$out/build/packages/cardano-foundation-cardano-mpfs-onchain"
+                cp -rL ${aikenMerklePatriciaForestry} \
+                  "$out/build/packages/aiken-lang-merkle-patricia-forestry"
+                cp -rL ${aikenSingularRegistry}/onchain \
+                  "$out/build/packages/singular-registry"
+                chmod -R +w "$out"
+              '';
+            testReleaseBlueprint = pkgs.stdenvNoCC.mkDerivation {
+              name = "keri-test-release-blueprint-silent";
+              dontUnpack = true;
+              nativeBuildInputs = [ aikenPkgs.aiken ];
+              buildPhase = ''
+                export HOME="$TMPDIR"
+                cp -rL ${testReleaseStaged}/. ./work
+                chmod -R +w ./work
+                cd ./work
+                aiken build -t silent
+              '';
+              installPhase = ''
+                cp plutus.json "$out"
+              '';
+            };
+            # Every test of the project is run by name under a pseudo-terminal (the nixpkgs
+            # aiken prints nothing without one), and each must report a pass: a name that
+            # matches no test would otherwise pass an empty run. The count is pinned.
+            testReleaseCheck = pkgs.runCommand "keri-test-release-aiken" {
+              nativeBuildInputs = [
+                aikenPkgs.aiken
+                pkgs.util-linux
+                pkgs.gnugrep
+                pkgs.gawk
+                pkgs.coreutils
+              ];
+            } ''
+              export HOME="$TMPDIR"
+              cp -rL ${testReleaseStaged}/. ./work
+              chmod -R +w ./work
+              cd ./work
+              count=0
+              for name in $(grep -oE '^test [a-z_0-9]+' validators/consumer_identity_example_test_release_tests.ak | awk '{print $2}'); do
+                script -qec "aiken check -m $name" /dev/null > "$TMPDIR/out.$name" 2>&1 \
+                  || { cat "$TMPDIR/out.$name"; echo "test $name failed"; exit 1; }
+                grep -q PASS "$TMPDIR/out.$name" \
+                  || { cat "$TMPDIR/out.$name"; echo "no passing test named $name"; exit 1; }
+                count=$((count + 1))
+              done
+              test "$count" = 10 || { echo "expected 10 tests, ran $count"; exit 1; }
+              touch "$out"
+            '';
             # #589: the keripy admission acceptance. Every kept case of
             # test/keri-fixtures/admission is evaluated by keripy 1.3.5 (the
             # keriFixtures input) and by this tree's own verdicts: the Lean
@@ -1316,6 +1389,7 @@
                 export E2E_GENESIS_DIR="${inputs.cardano-node-clients}/e2e-test/genesis"
                 export KERI_CAGE_BLUEPRINT="${blueprint}"
                 export KERI_CHECKPOINT_BLUEPRINT="${keriDeployedBlueprintPath}"
+                export KERI_TEST_RELEASE_BLUEPRINT="${testReleaseBlueprint}"
                 export KERI_ATTESTED_BLUEPRINT="${blueprint}"
                 cd "${inputs.cardano-node-clients}"
                 e2e-tests --match "#136 register a small identity end to end" --match "#343 consumer predicate on the local chain" --match "#351 ckeri registry deploy creates" "$@"
@@ -1443,7 +1517,8 @@
           in {
             inherit blueprint onchainSrc ckeriRunner deploymentTestsCheck
               deploymentTestsRunner derivedControls runner followerRunner check
-              sweepRunner sweepConsistency timingRunner keripyAdmissionCheck;
+              sweepRunner sweepConsistency timingRunner keripyAdmissionCheck
+              testReleaseBlueprint testReleaseCheck;
           });
 
           # S1 exact-artifact and complete pinned-toolchain surface. This is
@@ -2082,6 +2157,7 @@
               deployment-tests = e2eWiring.deploymentTestsCheck;
               keripy-admission = e2eWiring.keripyAdmissionCheck;
               e2e = e2eWiring.check;
+              test-release-aiken = e2eWiring.testReleaseCheck;
               sweep-consistency = e2eWiring.sweepConsistency;
             } // pkgs.lib.optionalAttrs (blasterWiring ? check) {
               blaster = blasterWiring.check;

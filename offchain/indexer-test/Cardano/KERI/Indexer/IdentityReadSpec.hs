@@ -544,6 +544,54 @@ identitySpec = describe "GET /identity/{aid} in the registry service" $ do
                     at ["consumer", "consumable"] body `shouldBe` Nothing
                 )
                 ["", "?window_ms=60000", "?now_ms=1700000000000"]
+        describe "the waiting time: the release's floor, and a client's own stricter age" $ do
+            let birth = 1_700_000_000_000 :: Integer
+                ops = [createAt 1 3 testRelease (liveOutput testRelease rawA False 0)]
+                ask suffix = do
+                    [(code, body)] <- releaseAnswers chainOne testRelease (connectedAt chainOne 0) ops [identityPath rawA <> suffix]
+                    pure (code, body)
+                failed body = at ["consumer", "failed_clauses"] body
+                consumable body = at ["consumer", "consumable"] body
+            it "takes the release's 300,000 ms when window_ms is absent: refused at 299,999 ms of age, accepted at 300,000" $ do
+                (youngCode, young) <- ask ("?now_ms=" <> show (birth + 299_999))
+                youngCode `shouldBe` 200
+                at ["consumer", "evaluated"] young `shouldBe` Just (Bool True)
+                failed young `shouldBe` Just (toJSON ["CheckpointJuvenile" :: Text])
+                (oldCode, old) <- ask ("?now_ms=" <> show (birth + 300_000))
+                oldCode `shouldBe` 200
+                consumable old `shouldBe` Just (Bool True)
+            it "refuses a window below the release's, by name, with or without a time" $
+                mapM_
+                    ( \suffix -> do
+                        (code, body) <- ask suffix
+                        (suffix, code) `shouldBe` (suffix, 400)
+                        (suffix, at ["error"] body) `shouldBe` (suffix, Just (String "window_below_release_waiting_time"))
+                    )
+                    ["?window_ms=299999&now_ms=" <> show (birth + 300_000), "?window_ms=299999", "?window_ms=0&now_ms=" <> show birth, "?window_ms=1&now_ms=" <> show (birth + 300_000)]
+            it "accepts a window at the release's floor as the client's own age, and the answer is the release's" $ do
+                (code, body) <- ask ("?window_ms=300000&now_ms=" <> show (birth + 300_000))
+                code `shouldBe` 200
+                consumable body `shouldBe` Just (Bool True)
+                (_, juvenile) <- ask ("?window_ms=300000&now_ms=" <> show (birth + 299_999))
+                failed juvenile `shouldBe` Just (toJSON ["CheckpointJuvenile" :: Text])
+            it "accepts a longer window as a stricter age that refuses what the release alone accepts" $ do
+                (_, release) <- ask ("?now_ms=" <> show (birth + 300_000))
+                consumable release `shouldBe` Just (Bool True)
+                (code, stricter) <- ask ("?window_ms=600000&now_ms=" <> show (birth + 300_000))
+                code `shouldBe` 200
+                failed stricter `shouldBe` Just (toJSON ["CheckpointJuvenile" :: Text])
+                (_, matured) <- ask ("?window_ms=600000&now_ms=" <> show (birth + 600_000))
+                consumable matured `shouldBe` Just (Bool True)
+            it "is not evaluated, with a reason, unless a time is given, and a window alone does not evaluate it" $
+                mapM_
+                    ( \suffix -> do
+                        (code, body) <- ask suffix
+                        code `shouldBe` 200
+                        at ["consumer", "evaluated"] body `shouldBe` Just (Bool False)
+                        at ["consumer", "reason"] body `shouldSatisfy` (/= Nothing)
+                        consumable body `shouldBe` Nothing
+                    )
+                    ["", "?window_ms=300000", "?window_ms=600000"]
         it "is a 400 for a window or a time that is not a non-negative integer" $
             mapM_
                 ( \suffix -> do
@@ -551,7 +599,7 @@ identitySpec = describe "GET /identity/{aid} in the registry service" $ do
                     [(code, _)] <- releaseAnswers chainOne testRelease (connectedAt chainOne 0) ops [identityPath rawA <> suffix]
                     code `shouldBe` 400
                 )
-                ["?window_ms=abc&now_ms=1", "?window_ms=1&now_ms=-1", "?window_ms=1.5&now_ms=1"]
+                ["?window_ms=abc&now_ms=1", "?window_ms=300000&now_ms=-1", "?window_ms=300000.5&now_ms=1"]
     describe "the manifest mode" $
         it "does not serve the identity route and says it is the manifest mode" $ do
             [(code, body)] <- answers ManifestMode farCeiling chainOne testRelease (connectedAt chainOne 0) [] [identityPath rawA]

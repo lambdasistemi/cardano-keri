@@ -100,8 +100,9 @@ import Cardano.KERI.Deployment.RegistryCommand (
     runRegistryDeploy,
  )
 import Cardano.KERI.Deployment.RegistryCommandLine (
+    RegistryLine,
     RegistrySettings (..),
-    readRegistryLine,
+    readRegistryLineIn,
     refusalLines,
     registrySettingsOf,
  )
@@ -123,6 +124,7 @@ import OptEnvConf.Capability (allCapabilities)
 import OptEnvConf.EnvMap qualified as EnvMap
 import OptEnvConf.Error (ParseError (..), ParseErrorMessage (..))
 import OptEnvConf.Run (runParserOn)
+import Singular.CLI.Command (CLIError)
 import System.Environment (getEnvironment)
 import System.Exit (exitFailure)
 import System.IO (hPutStrLn, stderr)
@@ -259,6 +261,10 @@ instance Opt.HasParser Instructions where
                     "board"
                     "Operate the current on-chain endpoint catalog"
                     (Board <$> Opt.subConfig "board" boardCommandParser)
+                , Opt.command
+                    "registry"
+                    "Operate a registry: deploy, register, advance, fold, return; each is read by Singular's reader, see ckeri registry <command>"
+                    (Opt.checkMapIO (\() -> pure (Left "ckeri registry <command> is read by Singular's reader before opt-env-conf; this entry only lists it")) (pure ()))
                 ]
 
 runInstructions :: Instructions -> IO ()
@@ -432,7 +438,10 @@ name, with the usage and the hint. Every other line is read by opt-env-conf as i
 -}
 parseInstructionsFor :: [String] -> IO (Either (NonEmpty ParseError) Instructions)
 parseInstructionsFor args = case args of
-    "registry" : _ -> pure (registryInstructions args)
+    "registry" : _ -> do
+        environment <- getEnvironment
+        line <- readRegistryLineIn environment args
+        pure (registryInstructions args line)
     _ -> do
         environment <- getEnvironment
         runParserOn
@@ -444,8 +453,8 @@ parseInstructionsFor args = case args of
             Nothing
 
 -- | A registry command line, read by the shared reader: the command's settings, or the refusal as the reader prints it.
-registryInstructions :: [String] -> Either (NonEmpty ParseError) Instructions
-registryInstructions args = case readRegistryLine args >>= registrySettingsOf of
+registryInstructions :: [String] -> Either CLIError RegistryLine -> Either (NonEmpty ParseError) Instructions
+registryInstructions args line = case line >>= registrySettingsOf of
     Left err -> Left (ParseError Nothing (ParseErrorCheckFailed False (intercalate "\n" (refusalLines args err))) :| [])
     Right settings -> Right $ case settings of
         DeploySettingsOf s -> RegistryDeploy s

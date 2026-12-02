@@ -17,6 +17,10 @@ module Cardano.KERI.Deployment.RegistryCommandLine (
     verbName,
     RegistryLine (..),
     readRegistryLine,
+    readRegistryLineFrom,
+    readRegistryLineIn,
+    ckeriBinary,
+    retiredSources,
     refusalLines,
     refusalOutcome,
     RegistrySettings (..),
@@ -30,12 +34,12 @@ import Cardano.KERI.Deployment.RegistryCommand (RegistryDeploySettings (..))
 import Cardano.Ledger.Address (Addr (..))
 import Cardano.Ledger.BaseTypes (Network (..))
 import Control.Monad (forM_, unless)
-import Data.Bifunctor (first)
 import Data.List ((\\))
 import Data.Maybe (fromMaybe, mapMaybe)
 import Data.Text qualified as T
 import Data.Version (makeVersion)
-import Singular.CLI.Command (CLIError (..), refusalHint, renderCLIError)
+import Singular.CLI.Command (CLIError (..), InvocationBinary (..), loadInvocationSourcesFor, readInvocationFrom, refusalHint, renderCLIError)
+import Singular.CLI.Declared (blueprint, nodeShape, signerShape)
 import Singular.CLI.FlagGroup (
     Signer (..),
     commonFlagGroup,
@@ -43,22 +47,18 @@ import Singular.CLI.FlagGroup (
     parseFlagGroup,
     signerAddress,
     traceFlags,
-    traceRequestFrom,
  )
 import Singular.CLI.Options (
-    Accepted (..),
-    Flag,
     Leaf (..),
     Node (..),
     Program (..),
     Raw (..),
     Shape (..),
     hintLines,
-    readLine,
-    refusalAs,
     valued,
  )
-import Singular.CLI.Trace (TraceRequest)
+import Singular.CLI.Sources (Sources, noSources)
+import Singular.CLI.Trace (TraceRequest, noTraceRequest)
 import Singular.Registry.ProviderSettings (ProviderSettings (..))
 import System.Exit (ExitCode (..))
 import Text.Read (readMaybe)
@@ -125,7 +125,6 @@ commonTaken verb =
     , "--koios-token-file"
     , "--network-time"
     , "--network-magic"
-    , "--confirm-timeout"
     , "--blueprint"
     ]
         <> case verb of
@@ -134,43 +133,75 @@ commonTaken verb =
             Return -> ["--request"]
             _ -> []
 
-{- | Read the arguments after @registry <verb>@ through Singular's reading, or say why not. The words are the command path; the flags are read over the
-common group and the flags the five commands own.
+{- | What ckeri tells the shared invocation reader about itself: its program (the standing settings its commands declare, which the environment and the
+configuration file may give as Singular's own commands' do), the valued flags and the switches it reads, and the sources it has retired, each refused by
+name as a removed setting.
+-}
+ckeriBinary :: InvocationBinary
+ckeriBinary =
+    InvocationBinary
+        { binaryProgram = ckeriProgram
+        , binaryValued = commonFlagGroup <> allOwn <> traceFlags <> ["--config"]
+        , binarySwitches = commonSwitches
+        , binaryRetiredEnvironment = retiredSources
+        }
+
+{- | The environment variables the registry commands used to read, and the one Singular retired: the five commands read Singular's sources and
+names, so these are refused by name rather than ignored.
+-}
+retiredSources :: [String]
+retiredSources =
+    [ "CKERI_NODE_SOCKET"
+    , "CKERI_KOIOS_URL"
+    , "CKERI_KOIOS_TOKEN_FILE"
+    , "CKERI_SIGNING_KEY_FILE"
+    , "CKERI_VAULT"
+    , "CKERI_FUNDING_ADDRESS"
+    , "SINGULAR_NODE_SOCKET"
+    ]
+
+{- | Read the arguments of a registry command line in Singular's packaged order, over the sources given: the line is read, the sources are
+checked against it and applied, the tracing values are judged, a retired variable is refused by name, then the command is read.
+-}
+readRegistryLineFrom :: Sources -> [String] -> Either CLIError RegistryLine
+readRegistryLineFrom sources args = do
+    (line, tracing) <- readInvocationFrom ckeriBinary decide (const False) sources args
+    pure line{lineTrace = tracing}
+  where
+    decide (Raw ws flags) = do
+        verb <- case ws of
+            ["registry", "deploy"] -> Right Deploy
+            ["registry", "register"] -> Right Register
+            ["registry", "advance"] -> Right Advance
+            ["registry", "fold"] -> Right Fold
+            ["registry", "return"] -> Right Return
+            _ -> Left (UnknownCommand ws)
+        let accepted = commonTaken verb <> ownFlags verb <> commonSwitches <> ["--config"]
+        forM_ flags $ \(flag, _) ->
+            unless (flag `elem` accepted) $
+                Left (BadValue flag ("is not accepted by registry " <> verbName verb))
+        line <-
+            parseFlagGroup
+                MissingFlag
+                BadValue
+                UnsafeSettings
+                (\provider signer confirm -> RegistryLine verb provider signer confirm noTraceRequest flags)
+                flags
+        refuseMainNetworkExternal line
+
+{- | A line read with no environment and no configuration file: what the line itself says. The shipped command reads its sources through
+'readRegistryLineIn'; the examples that name only the line use this.
 -}
 readRegistryLine :: [String] -> Either CLIError RegistryLine
-readRegistryLine args = do
-    -- Singular's packaged order (Command.parseInvocationFrom): the raw reading first (an unknown flag is refused before a tracing value is judged), then
-    -- the tracing values, then the command. The order for an unknown flag beside an invalid tracing value is the packaged Singular's.
-    Raw ws flags <-
-        first (refusalAs RemovedSetting BadValue "ckeri") $
-            readLine
-                Accepted
-                    { acceptedValued = commonFlagGroup <> allOwn <> traceFlags
-                    , acceptedEarly = []
-                    , acceptedSwitches = commonSwitches
-                    }
-                args
-    tracing <- traceRequestFrom BadValue [(name, v) | (name, Just v) <- flags, name `elem` traceFlags]
-    verb <- case ws of
-        ["registry", "deploy"] -> Right Deploy
-        ["registry", "register"] -> Right Register
-        ["registry", "advance"] -> Right Advance
-        ["registry", "fold"] -> Right Fold
-        ["registry", "return"] -> Right Return
-        _ -> Left (UnknownCommand ws)
-    let handed = [(name, v) | (name, v) <- flags, name `notElem` traceFlags]
-    let accepted = commonTaken verb <> ownFlags verb <> commonSwitches
-    forM_ handed $ \(flag, _) ->
-        unless (flag `elem` accepted) $
-            Left (BadValue flag ("is not accepted by registry " <> verbName verb))
-    line <-
-        parseFlagGroup
-            MissingFlag
-            BadValue
-            UnsafeSettings
-            (\provider signer confirm -> RegistryLine verb provider signer confirm tracing handed)
-            handed
-    refuseMainNetworkExternal line
+readRegistryLine = readRegistryLineFrom (noSources [])
+
+{- | A line read with the environment and the configuration file it names, as Singular's own commands read theirs: a setting the line leaves out
+is given by the environment, then by the file, and a retired variable is refused by name.
+-}
+readRegistryLineIn :: [(String, String)] -> [String] -> IO (Either CLIError RegistryLine)
+readRegistryLineIn environment args = do
+    sources <- loadInvocationSourcesFor ckeriBinary environment args
+    pure (readRegistryLineFrom sources args)
 
 -- | What a refused line ends with: the exit status of the class Singular gives a refused command line, and the lines printed.
 refusalOutcome :: [String] -> CLIError -> (ExitCode, [String])
@@ -181,8 +212,9 @@ refusalLines :: [String] -> CLIError -> [String]
 refusalLines args err =
     ("ckeri: " <> renderCLIError err) : refusalHint err <> hintLines ckeriProgram args
 
-{- | ckeri's registry commands, declared for Singular's renderers: the name, the group and the five commands with the settings they take, so a
-refused command line shows the usage of its command and where its help is.
+{- | ckeri's registry commands, declared for Singular's renderers and its sources: the name, the group and the five commands with the settings they
+take, built from Singular's own declarations of the shared settings so that a flag reads the same, and has the same environment variable and
+configuration key, as in Singular's commands.
 -}
 ckeriProgram :: Program
 ckeriProgram =
@@ -200,7 +232,7 @@ ckeriProgram =
                 { leafName = verbName verb
                 , leafSummary = summary verb
                 , leafDescription = []
-                , leafShape = Each (signerShape : providerShape <> map (Needs . own) (take 1 (ownFlags verb)))
+                , leafShape = Each ([signerShape, nodeShape, Needs blueprint] <> map own (ownShapes verb))
                 , leafWord = Nothing
                 , leafEnvironment = []
                 , leafExamples = []
@@ -212,18 +244,20 @@ ckeriProgram =
         Advance -> "Advance a live checkpoint"
         Fold -> "Fold booked registrations, from public history"
         Return -> "Return a booked request after its deadline"
-    own :: String -> Flag
-    own name = valued name "VALUE" ""
-    signerShape =
-        OneOf
-            [ Needs (valued "--wallet-skey" "FILE" "The payment signing key")
-            , Needs (valued "--vault" "FILE" "The wallet vault that signs")
-            , Each [Needs (valued "--wallet-address" "ADDRESS" "The external signer's address"), Needs (valued "--bundle" "FILE" "Where the unsigned bundle is written")]
-            ]
-    providerShape =
-        [ Needs (valued "--koios-url" "URL" "The Koios-compatible provider")
-        , Needs (valued "--network-magic" "N" "The network magic")
-        ]
+    own = \case
+        (True, name) -> Needs (valued name "VALUE" "")
+        (False, name) -> Takes (valued name "VALUE" "")
+
+-- | The flags a command owns, each with whether the command needs it.
+ownShapes :: Verb -> [(Bool, String)]
+ownShapes = \case
+    Deploy ->
+        [(True, "--registration-cost"), (True, "--minimum-tip"), (True, "--process-time"), (True, "--booking-width"), (True, "--minimum-ada")]
+            <> [(False, "--release-identity-out"), (False, "--reference-record-out"), (False, "--reference-lovelace")]
+    Register -> [(True, "--release-identity"), (True, "--reference-record"), (True, "--kli-export"), (False, "--deposit")]
+    Advance -> [(True, "--release-identity"), (True, "--reference-record"), (True, "--aid"), (True, "--rotation-export")]
+    Fold -> [(True, "--release-identity"), (True, "--reference-record"), (True, "--pending")]
+    Return -> [(True, "--release-identity"), (True, "--reference-record"), (True, "--request")]
 
 {- | An external signer's address must belong to a test network, as the mainnet magic is refused by the shared reader: the refusal comes right after
 the reader returns the external signer, before any provider read, build or write, in the reader's class and words. Key-file and vault routes derive

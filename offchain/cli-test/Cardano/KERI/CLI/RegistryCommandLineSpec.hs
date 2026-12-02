@@ -18,9 +18,12 @@ import Data.Maybe (listToMaybe)
 import Data.String qualified
 import Paths_cardano_keri (getDataFileName)
 import Singular.CLI.FlagGroup (Signer (..))
+import Singular.CLI.Sources (noSources)
 import Singular.CLI.Trace (TraceFormat (..), TraceLevel (..), TraceRequest (..), TraceSink (..), noTraceRequest)
 import Singular.Registry.ProviderSettings (ProviderSettings (..))
 import System.Exit (ExitCode (..))
+import System.FilePath ((</>))
+import System.IO.Temp (withSystemTempDirectory)
 import Test.Hspec
 
 -- | Each verb's own required flags, on a line with no signer and no provider.
@@ -107,6 +110,45 @@ spec = describe "the registry command line is read by Singular's reader" $ do
             it (flag <> " is refused, the fold line without it being accepted") $ do
                 firstLine (line Fold ["--wallet-skey", "k"] <> provider) `shouldBe` Nothing
                 firstLine (line Fold ["--wallet-skey", flag `seq` "k"] <> provider <> [flag, "x"]) `shouldBe` Just text
+    describe "Singular's sources, and the retired variables refused by name" $ do
+        let base = line Fold ["--wallet-skey", "k"] <> provider
+            withEnv environment args = readRegistryLineFrom (noSources environment) args
+            retired = ["CKERI_NODE_SOCKET", "CKERI_KOIOS_URL", "CKERI_KOIOS_TOKEN_FILE", "CKERI_SIGNING_KEY_FILE", "CKERI_VAULT", "CKERI_FUNDING_ADDRESS", "SINGULAR_NODE_SOCKET"]
+            firstOf result args = either (listToMaybe . refusalLines args) (const Nothing) result
+            removed name = Just ("ckeri: " <> name <> " was removed: singular uses Koios through --koios-url and optional --koios-token-file")
+        it "refuses each retired variable alone, by name, beside a control that parses" $ do
+            firstOf (withEnv [] base) base `shouldBe` Nothing
+            forM_ retired $ \name ->
+                firstOf (withEnv [(name, "x")] base) base `shouldBe` removed name
+        it "refuses it even when its value is empty" $
+            forM_ retired $ \name ->
+                firstOf (withEnv [(name, "")] base) base `shouldBe` removed name
+        it "judges the tracing value, and an unknown flag, before a retired variable (Singular's packaged order)" $ do
+            firstOf (withEnv [("CKERI_VAULT", "x")] (base <> ["--trace=bogus"])) (base <> ["--trace=bogus"]) `shouldBe` Just "ckeri: --trace is off, what or how"
+            firstOf (withEnv [("CKERI_VAULT", "x")] (base <> ["--bogus", "1"])) (base <> ["--bogus", "1"]) `shouldBe` Just "ckeri: --bogus is not a flag ckeri reads"
+            firstOf (withEnv [("CKERI_VAULT", "x")] (base <> ["--bogus", "1", "--trace=bogus"])) (base <> ["--bogus", "1", "--trace=bogus"])
+                `shouldBe` Just "ckeri: --bogus is not a flag ckeri reads"
+        it "fills a setting the line leaves out from the environment, and the line wins over it" $ do
+            let noUrl = line Fold ["--wallet-skey", "k", "--network-magic", "42"]
+            fmap (providerUrl . lineProvider) (withEnv [("SINGULAR_KOIOS_URL", "http://env.invalid")] noUrl) `shouldBe` Right "http://env.invalid"
+            fmap (providerUrl . lineProvider) (withEnv [] noUrl) `shouldSatisfy` isLeft
+            fmap (providerUrl . lineProvider) (withEnv [("SINGULAR_KOIOS_URL", "http://env.invalid")] base) `shouldBe` Right "http://koios.invalid"
+        it "fills a setting from the configuration file the line names, below the environment, and refuses a file that cannot be used" $
+            withSystemTempDirectory "ckeri-config" $ \dir -> do
+                let file = dir </> "ckeri.json"
+                    noUrl = line Fold ["--wallet-skey", "k", "--network-magic", "42", "--config", file]
+                writeFile file "{\"koios-url\": \"http://file.invalid\"}"
+                fromFile <- readRegistryLineIn [] noUrl
+                fmap (providerUrl . lineProvider) fromFile `shouldBe` Right "http://file.invalid"
+                fromBoth <- readRegistryLineIn [("SINGULAR_KOIOS_URL", "http://env.invalid")] noUrl
+                fmap (providerUrl . lineProvider) fromBoth `shouldBe` Right "http://env.invalid"
+                writeFile file "not json"
+                broken <- readRegistryLineIn [] noUrl
+                broken `shouldSatisfy` either (const True) (const False)
+        it "refuses --confirm-timeout by name on each command: the transaction is waited for until its validity ends" $
+            forM_ [minBound .. maxBound :: Verb] $ \verb ->
+                firstLine (line verb ["--wallet-skey", "k", "--confirm-timeout", "5"] <> provider)
+                    `shouldBe` Just ("ckeri: --confirm-timeout is not accepted by registry " <> verbName verb)
     describe "the release fixes the deposit, the freeze bond, the premium and the termination carrier" $ do
         let deployLine extra = line Deploy (["--wallet-skey", "k"] <> extra <> provider)
         it "reads a deploy line without the four" $

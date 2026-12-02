@@ -503,6 +503,7 @@ library cli
     , http-conduit
     , opt-env-conf                             >=0.13 && <0.16
     , rocksdb-kv-transactions:kv-transactions
+    , singular-registry:registry-cli
     , stm
     , text
 

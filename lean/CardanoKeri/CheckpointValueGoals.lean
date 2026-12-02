@@ -82,7 +82,7 @@ theorem short_carrier_registration_refused (rp : CardanoKeri.Registry.Params)
     (env : CardanoKeri.Registry.Env) (s : CardanoKeri.Registry.Sys) (b : Singular.RegistrationBooking)
     (short : b.request.carrierAda + 1 = rp.Mc + rp.D) :
     CardanoKeri.Registry.bookRegistration rp env s b = .error "keri-registration-value-mismatch" := by
-  have refused : ¬ CardanoKeri.Registry.registrationShape rp b := by
+  have refused : ¬ CardanoKeri.Registry.registrationShape rp s.config b := by
     rintro ⟨carrier, _⟩; omega
   simp [CardanoKeri.Registry.bookRegistration, refused, bind, Except.bind]
 

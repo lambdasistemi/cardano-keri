@@ -158,13 +158,12 @@ def faithfulRegistryMap (abstractRegistry : Singular.TokenId → Nat)
   ∀ r ∈ domain, ∀ s ∈ domain, abstractRegistry r = abstractRegistry s → r = s
 
 /-- Creation bridge preserves the two models' different root representations.
-The observed minimum tip must agree with the registry terms of the release. -/
+The configuration identifies the registry and its policies. -/
 def configBinding (i : Interpretation) (c : Context)
     (abstractRegistry : Singular.TokenId → Nat) (cfg : Singular.Config) : Bool :=
   cfg.registryId == abstractRegistry (registryAsset i c) &&
   cfg.applicationPolicy == c.release.applicationPolicy &&
-  cfg.activePolicy == c.release.statePolicy &&
-  cfg.minimumTip == (c.economics i).registry.tip
+  cfg.activePolicy == c.release.statePolicy
 
 structure CreatedRegistry where
   full : SingularApplicationHeld.PublicRegistry

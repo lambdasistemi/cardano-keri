@@ -6,6 +6,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { checkScenario, stepFn, checkCell, init, attempt, newSession, setEvidence, equal } from './registry-simulator-core.mjs';
+import { registrationAction } from './registry-fixtures.mjs';
 import { parseScenarioDsl, scenarioToDsl } from './scenario-dsl.mjs';
 import { playStory, selectPath, projectJson, submit, replaceEvidence } from './registry-simulator-backend.mjs';
 import { runSimulatorCli } from './registry-simulator-cli.mjs';
@@ -40,6 +41,12 @@ const sc = JSON.parse(readFileSync(join(here, 'registry-simulator-scenarios', fi
 const tree = playStory(sc.id), live = tree.nodes.find(n => n.session.state.carriers[0]?.pendingSpend === null);
 assert(live, 'reachable live input');
 const session = live.session;
+const legacy = newSession({...sc.params, tip: 99}, sc.config, sc.env);
+assert.deepEqual(legacy.params, sc.params, 'legacy tip discarded on read');
+const other = init({...sc.config, maxFee: 2});
+const repriced = registrationAction(sc.params, other, 11, 100);
+assert.equal(repriced.bookRegistration.booking.request.declaredTip, 2);
+assert(stepFn(sc.params, sc.env, repriced, other).ok, 'repriced registration accepts the configured tip');
 const valid = { convictCkpt: { aid: 11 } };
 const before = JSON.stringify(session);
 const success = attempt(session, valid);
@@ -100,7 +107,7 @@ assert.equal(replaceEvidence(tree, withoutEvidence.env, live.id).nodes.at(-1).ki
 const invalid = [
   ['negative state Nat', x => { x.state.gen = -1; }],
   ['unsafe state Number', x => { x.state.nextToken = 9007199254740992; }],
-  ['fractional unused parameter', x => { x.params.tip = 0.5; }],
+  ['fractional unused parameter', x => { x.params.Mr = 0.5; }],
   ['negative unused evidence', x => { x.env.bookings.push({identity:-1,assets:{mint:[],invoked:[],spent:[],outputs:[]}}); }],
   ['unsafe evidence Number', x => { x.env.convictions[0].comparison.tip.epoch = 9007199254740992; }],
   ['unknown state field', x => { x.state.stranger = 1; }],

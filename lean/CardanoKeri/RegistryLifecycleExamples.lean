@@ -8,8 +8,8 @@ namespace CardanoKeri.Registry.Examples
 set_option maxRecDepth 10000
 set_option maxHeartbeats 2000000
 def p : Params := {
-  D := 5, tip := 1, Mc := 4, Mr := 2,
-  hD := by decide, hFund := by decide }
+  D := 5, Mc := 4, Mr := 2,
+  hD := by decide }
 def cfg : Singular.Config := {
   root := Singular.rootOf [], minimumTip := 1,
   processTime := 5, retractTime := 5, applicationPolicy := 7, activePolicy := 8,

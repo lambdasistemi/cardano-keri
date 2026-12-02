@@ -120,6 +120,13 @@ def terminalControls (j : Journey) : Except String (List (String × Bool)) := do
     ("pending-rotation-refused", (advance j.booked (.local context.aid 38 (.rotate 11 .keep 7))).toOption.isNone)]
 
 
+-- A second registry can select another tip under the same release.
+#guard configBinding interpretation context abstractRegistry
+  { S.cfg with
+    applicationPolicy := context.release.applicationPolicy
+    activePolicy := context.release.statePolicy
+    minimumTip := 2 }
+
 def genesisControls (j : Journey) : List (String × Bool) :=
   let q := j.input
   let refuses := fun cfg tx outputs =>

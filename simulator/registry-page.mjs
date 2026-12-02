@@ -298,7 +298,7 @@ function renderHeader() {
   const sess=cur(), p=sess.params, c=sess.state.config;
   $('slot-now').textContent=fmt(sess.now??0);$('slot-input').value=fmt(sess.now??0);
   $('slot-plusw').textContent='+process ('+c.processTime+')';
-  $('pf-params').textContent='Bond '+p.D+'; retained carrier min-ADA '+p.Mc+'; request min-ADA '+p.Mr+'; tip '+p.tip+'. Processing window '+c.processTime+'; after it anyone may return an unfolded request. The proposal clock chooses transaction intervals; it does not change registry state.';
+  $('pf-params').textContent='Bond '+p.D+'; retained carrier min-ADA '+p.Mc+'; request min-ADA '+p.Mr+'; tip '+c.maxFee+'. Processing window '+c.processTime+'; after it anyone may return an unfolded request. The proposal clock chooses transaction intervals; it does not change registry state.';
 }
 function renderStoryBar() {
   const sel = $('story-picker');
@@ -387,7 +387,7 @@ function renderPots() {
   for(const [term,body] of [
     ['Bond D ('+p.D+')','Locks on registration. There is no owner exit: a carrier is live until it is convicted.'],
     ['Retained min-ADA ('+p.Mc+')','Stays with the carrier until a termination booking moves it into the request.'],
-    ['Request min-ADA ('+p.Mr+') and tip ('+p.tip+')','Termination booking retains both in its request; the premium is carrier min-ADA minus these two values. Booking fees use external funding.'],
+    ['Request min-ADA ('+p.Mr+') and tip ('+c.maxFee+')','Termination booking retains both in its request; the premium is carrier min-ADA minus these two values. Booking fees use external funding.'],
     ['Active registry key','Covers live and termination-pending custody. Only a consuming termination fold retires it.'],
     ['Pending termination','Conviction retains the token and key. Booking moves whole custody to a request; another request cannot complete it.'],
     ['Retired registry key','Permanent. Its representative token was burned by the consuming fold.'],

@@ -6,14 +6,13 @@
 Module      : Cardano.KERI.Deployment.RegistrySingularSignerSpec
 Description : The five registry commands take Singular's signer and provider flags and hand Singular's typed Signer to the Koios opener
 
-The five commands take Singular's own spellings
+The supplied-state fold is retired: no `--request`, `--snapshot` or `--snapshot-out` on fold, only `--pending`. The five commands take Singular's own spellings
 (@--wallet-skey@, @--wallet-address@ with @--bundle@, @--vault@ with @--passphrase-fd@, @--koios-url@,
 @--network-magic@) directly, on the Koios provider only, and no alias of the old spellings.
 
 Every example goes through production parsing: the arguments are parsed by the production
 'Instructions' parser and the parsed command is run at its own @Over@ entry over scripted Koios
-openers, for each of the six call sites (deploy, register, advance, fold from history, fold from
-supplied state, return). The openers record what they are handed. The load-bearing observation is
+openers, for each of the five call sites (deploy, register, advance, fold from public history, return). The openers record what they are handed. The load-bearing observation is
 typed: the type of the signer the opener receives is checked by its type constructor's module and
 name ('Singular.CLI.FlagGroup.Signer', so a local type that merely renders alike is refused) and
 its value by the exact rendering of the expected 'Signer'. The one production field read for it is
@@ -41,7 +40,6 @@ import Cardano.KERI.Deployment.RegistryCommand
 import Cardano.KERI.Deployment.RegistryDeploy (Deployed (..))
 import Cardano.KERI.Deployment.RegistryFiles (writeDeploymentFiles)
 import Cardano.KERI.Deployment.RegistryProvider (Openers (..))
-import Cardano.KERI.Deployment.RegistrySnapshot (Snapshot (..), encodeSnapshot)
 import Cardano.KERI.Deployment.KoiosRegistryRuntime (KoiosAccess (..))
 import Cardano.KERI.Deployment.RegistryVaultSpec (
     descriptorHolding,
@@ -96,7 +94,6 @@ data Fixture = Fixture
     , fxIdentity :: FilePath
     , fxRecord :: FilePath
     , fxKliExport :: FilePath
-    , fxSnapshot :: FilePath
     , fxRotation :: FilePath
     , fxKeyFile :: FilePath
     , fxVault :: FilePath
@@ -125,7 +122,6 @@ withFixture action = do
                     , fxIdentity = scratch </> "release-identity.json"
                     , fxRecord = scratch </> "reference-outputs.json"
                     , fxKliExport = scratch </> "export.cesr"
-                    , fxSnapshot = scratch </> "snapshot.json"
                     , fxRotation = scratch </> "rotation.cesr"
                     , fxKeyFile = scratch </> "payment.skey"
                     , fxVault = scratch </> "wallet.vault"
@@ -135,7 +131,6 @@ withFixture action = do
         either (fail . show) pure written
         kli <- BS.readFile =<< dataFile "deployment-test/fixtures/kli-export-single.cesr"
         BS.writeFile (fxKliExport fixture) kli
-        BS.writeFile (fxSnapshot fixture) (encodeSnapshot (Snapshot "the bundle entry spec" [] []))
         rotation <- BS.readFile =<< dataFile "deployment-test/fixtures/kli-export-2-of-5-rotation.cesr"
         BS.writeFile (fxRotation fixture) rotation
         BL.writeFile (fxKeyFile fixture) (encode (envelopeOf keyA))
@@ -187,11 +182,8 @@ entries =
     , Entry "registry advance" $ \fx ->
         ["registry", "advance", "--blueprint", fxBlueprint fx, "--release-identity", fxIdentity fx, "--reference-record", fxRecord fx]
             <> ["--aid", "Dexample", "--rotation-export", fxRotation fx]
-    , Entry "registry fold, from public history" $ \fx ->
+    , Entry "registry fold (public history only)" $ \fx ->
         ["registry", "fold", "--blueprint", fxBlueprint fx, "--release-identity", fxIdentity fx, "--reference-record", fxRecord fx, "--pending", T.unpack requestText]
-    , Entry "registry fold, from a supplied state" $ \fx ->
-        ["registry", "fold", "--blueprint", fxBlueprint fx, "--release-identity", fxIdentity fx, "--reference-record", fxRecord fx]
-            <> ["--request", T.unpack requestText, "--snapshot", fxSnapshot fx]
     , Entry "registry return" $ \fx ->
         ["registry", "return", "--blueprint", fxBlueprint fx, "--release-identity", fxIdentity fx, "--reference-record", fxRecord fx, "--request", T.unpack requestText]
     ]
@@ -311,6 +303,7 @@ spec = describe "the five commands take Singular's flags and hand Singular's Sig
             seenShown imitation `shouldBe` seenShown right
             (seenTypeModule imitation, seenTypeName imitation) `shouldNotBe` (seenTypeModule right, seenTypeName right)
             (seenTypeModule right, seenTypeName right) `shouldBe` ("Singular.CLI.FlagGroup", "Signer")
+    retiredFoldOptions
     forM_ entries $ \entry -> describe (entryName entry) $ do
         let run fx route = runScripted (entryArgs entry fx <> signerArgs route <> providerArgs)
             external address path = expectedSigner (SignerExternal address path)
@@ -408,3 +401,21 @@ instance Show Signer2 where
 -- | A fresh bundle path, never created by the fixture.
 freshBundle :: Fixture -> FilePath
 freshBundle fixture = fxOut fixture </> "fresh.bundle"
+
+-- ---------------------------------------------------------------------
+-- the supplied-state fold is retired with the node socket
+-- ---------------------------------------------------------------------
+
+retiredFoldOptions :: Spec
+retiredFoldOptions = describe "registry fold: the supplied-state options no longer exist" $
+    forM_ [("--request", T.unpack requestText), ("--snapshot", "snapshot.json"), ("--snapshot-out", "snapshot-out.json")] $ \(option, value) ->
+        it ("RED: " <> option <> " is refused by the shared parser's unknown-option diagnostic, while the public-history line without it parses") $
+            withFixture $ \fx -> do
+                let valid =
+                        ["registry", "fold", "--blueprint", fxBlueprint fx, "--release-identity", fxIdentity fx, "--reference-record", fxRecord fx, "--pending", T.unpack requestText]
+                            <> signerArgs (ByKeyFile (fxKeyFile fx))
+                            <> providerArgs
+                control <- parseInstructions valid
+                either (\errors -> "refused: " <> show errors) (const "accepted") control `shouldBe` "accepted"
+                parsed <- parseInstructions (valid <> [option, value])
+                either (const "refused") (const "accepted") parsed `shouldBe` ("refused" :: String)

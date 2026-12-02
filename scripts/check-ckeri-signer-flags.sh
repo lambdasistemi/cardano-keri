@@ -44,4 +44,16 @@ for command in register return; do
         "singular: --node-socket was removed" -- \
         "$ckeri" registry "$command" "${common[@]}" --wallet-skey "$scratch/k.skey" --node-socket node.socket
 done
+
+# the supplied-state fold is retired with the node socket; the fold replays public history only (--pending).
+foldcommon=(--koios-url http://koios.invalid --network-magic 42 --blueprint "$scratch/plutus.json" \
+            --release-identity "$scratch/identity.json" --reference-record "$scratch/references.json" --pending aabbccddeeff00112233445566778899aabbccddeeff00112233445566778899#3 --wallet-skey "$scratch/k.skey")
+for option in --snapshot --snapshot-out; do
+    expect "fold: $option is retired (the shared parser's unknown-option refusal)" 2 \
+        "singular: $option is not a flag singular reads" -- \
+        "$ckeri" registry fold "${foldcommon[@]}" "$option" "$scratch/snapshot.json"
+done
+expect "fold: --request is retired (the fold takes --pending)" 2 \
+    "singular: --request" -- \
+    "$ckeri" registry fold "${foldcommon[@]}" --request aabbccddeeff00112233445566778899aabbccddeeff00112233445566778899#3
 exit $failed

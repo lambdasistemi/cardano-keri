@@ -49,6 +49,7 @@ import Singular.CLI.Options (
     valued,
  )
 import Singular.Registry.ProviderSettings (ProviderSettings)
+import Singular.CLI.Trace (TraceRequest, noTraceRequest)
 
 -- | The five commands this slice reads.
 data Verb = Deploy | Register | Advance | Fold | Return
@@ -68,6 +69,8 @@ data RegistryLine = RegistryLine
     , lineProvider :: ProviderSettings
     , lineSigner :: Signer
     , lineConfirmTimeout :: Maybe Int
+    , lineTrace :: TraceRequest
+    -- ^ the tracing the line asked for, validated
     , lineFlags :: [(String, Maybe String)]
     -- ^ every flag the command line carried, tracing flags removed
     }
@@ -151,7 +154,7 @@ readRegistryLine args = do
         MissingFlag
         BadValue
         UnsafeSettings
-        (\provider signer confirm -> RegistryLine verb provider signer confirm flags)
+        (\provider signer confirm -> RegistryLine verb provider signer confirm noTraceRequest flags)
         [(name, v) | (name, v) <- flags, name `notElem` traceFlags]
 
 -- | A refusal as Singular's binary prints it: the text behind the program name, then the hints the command line earns.

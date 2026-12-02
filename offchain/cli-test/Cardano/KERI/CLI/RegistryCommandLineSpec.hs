@@ -18,6 +18,7 @@ import Data.Maybe (listToMaybe)
 import Data.String qualified
 import Singular.CLI.FlagGroup (Signer (..))
 import Singular.Registry.ProviderSettings (ProviderSettings (..))
+import Singular.CLI.Trace (TraceFormat (..), TraceLevel (..), TraceRequest (..), TraceSink (..), noTraceRequest)
 import Test.Hspec
 
 -- | Each verb's own required flags, on a line with no signer and no provider.
@@ -123,6 +124,11 @@ spec = describe "the registry command line is read by Singular's reader" $ do
             firstLine (base <> ["--trace=bogus"]) `shouldBe` Just "ckeri: --trace is off, what or how"
         it "a valid tracing value is accepted" $
             readRegistryLine (base <> ["--trace=what"]) `shouldSatisfy` (not . isLeft)
+        it "binds the validated tracing request to the line and takes the tracing flags out of the flags handed to the command" $ do
+            let traced = base <> ["--trace=what", "--trace-to", "stderr", "--trace-format", "json"]
+            fmap lineTrace (readRegistryLine traced) `shouldBe` Right (TraceRequest (Just TraceWhat) [ToStderr] (Just JsonFormat))
+            fmap (map fst . lineFlags) (readRegistryLine traced) `shouldSatisfy` either (const False) (all (`notElem` ["--trace", "--trace-to", "--trace-format"]))
+            fmap lineTrace (readRegistryLine base) `shouldBe` Right noTraceRequest
   where
     needs = "a write needs --koios-url, --network-magic and a signer: --vault FILE (recommended), or --wallet-address ADDR with --bundle FILE, or --wallet-skey FILE (a supported signer)"
     fromString' = Data.String.fromString

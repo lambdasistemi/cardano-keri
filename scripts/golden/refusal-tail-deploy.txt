@@ -1,0 +1,4 @@
+Usage: ckeri registry deploy [--config FILE] [--wallet-skey FILE | --vault
+       FILE | --wallet-address ADDRESS --bundle FILE] --koios-url URL
+       --network-magic N --release-identity-out VALUE
+Try 'ckeri registry deploy --help'.

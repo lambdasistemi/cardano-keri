@@ -397,9 +397,9 @@ library registry-commands
   default-language: GHC2021
   hs-source-dirs:   registry-commands
   build-depends:
-    , base                           >=4.18 && <5
+    , base                              >=4.18 && <5
     , bech32
-    , bytestring                     >=0.11 && <0.13
+    , bytestring                        >=0.11 && <0.13
     , cardano-crypto-class
     , cardano-keri
     , cardano-keri:deployment
@@ -408,13 +408,16 @@ library registry-commands
     , cardano-ledger-core
     , cardano-node-clients
     , directory
-    , memory                         >=0.18 && <0.19
-    , opt-env-conf                   >=0.13 && <0.16
+    , memory                            >=0.18 && <0.19
+    , opt-env-conf                      >=0.13 && <0.16
+    , singular-registry:local-services
+    , singular-registry:registry-cli
     , text
 
   exposed-modules:
     Cardano.KERI.Deployment.RegistryBookingCommand
     Cardano.KERI.Deployment.RegistryCommand
+    Cardano.KERI.Deployment.RegistryCommandLine
     Cardano.KERI.Deployment.RegistryProvider
 
 -- The wallet-vault key source of the registry commands. It alone holds the
@@ -607,10 +610,10 @@ test-suite deployment-tests
     Cardano.KERI.Deployment.RegistryReturnSpec
     Cardano.KERI.Deployment.RegistryScriptsSpec
     Cardano.KERI.Deployment.RegistryShortDepositSpec
+    Cardano.KERI.Deployment.RegistrySingularSignerSpec
     Cardano.KERI.Deployment.RegistrySnapshotSpec
     Cardano.KERI.Deployment.RegistryTransactionDumpSpec
     Cardano.KERI.Deployment.RegistryTransactionsSpec
-    Cardano.KERI.Deployment.RegistrySingularSignerSpec
     Cardano.KERI.Deployment.RegistryVaultSpec
     Cardano.KERI.Deployment.RegistryWriterEvidenceSpec
     Cardano.KERI.Deployment.ScriptAritySpec
@@ -991,6 +994,7 @@ test-suite cli-tests
     Cardano.KERI.CLI.RegistryAwareDeploymentSpec
     Cardano.KERI.CLI.RegistryBookingGroupSpec
     Cardano.KERI.CLI.RegistryBundleGroupSpec
+    Cardano.KERI.CLI.RegistryCommandLineSpec
     Cardano.KERI.CLI.RegistryGroupSpec
     Cardano.KERI.CLI.RegistryVaultGroupSpec
     Cardano.KERI.CLI.WriteCompositionBoundarySpec
@@ -1026,6 +1030,8 @@ test-suite cli-tests
     , plutus-core
     , plutus-tx
     , rocksdb-kv-transactions:kv-transactions
+    , singular-registry:local-services
+    , singular-registry:registry-cli
     , stm
     , temporary
     , text

@@ -12,6 +12,7 @@ import Cardano.KERI.CLI.ProductionSpec qualified as ProductionSpec
 import Cardano.KERI.CLI.RegistryAwareDeploymentSpec qualified as RegistryAwareDeploymentSpec
 import Cardano.KERI.CLI.RegistryBookingGroupSpec qualified as RegistryBookingGroupSpec
 import Cardano.KERI.CLI.RegistryBundleGroupSpec qualified as RegistryBundleGroupSpec
+import Cardano.KERI.CLI.RegistryCommandLineSpec qualified as RegistryCommandLineSpec
 import Cardano.KERI.CLI.RegistryGroupSpec qualified as RegistryGroupSpec
 import Cardano.KERI.CLI.RegistryVaultGroupSpec qualified as RegistryVaultGroupSpec
 import Cardano.KERI.CLI.WriteCompositionBoundarySpec qualified as WriteCompositionBoundarySpec
@@ -30,6 +31,7 @@ main = hspec $ do
     ProductionSpec.spec
     RegistryGroupSpec.spec
     RegistryBookingGroupSpec.spec
+    RegistryCommandLineSpec.spec
     RegistryBundleGroupSpec.spec
     RegistryVaultGroupSpec.spec
     RegistryAwareDeploymentSpec.spec

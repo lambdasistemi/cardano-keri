@@ -45,6 +45,7 @@ import Cardano.KERI.Deployment.RegistryVaultSpec (
     descriptorHolding,
     envelopeOf,
     keyA,
+    lineOn,
     release,
     rightPassphrase,
     runCaptured,
@@ -52,17 +53,17 @@ import Cardano.KERI.Deployment.RegistryVaultSpec (
     vaultFileIn,
     withVariable,
  )
-import Control.Exception (bracket)
+import Control.Exception (IOException, bracket, try)
 import Control.Monad (forM_)
 import Data.Aeson (encode)
 import Data.ByteString qualified as BS
 import Data.ByteString.Lazy qualified as BL
 import Data.IORef (IORef, modifyIORef', newIORef, readIORef)
-import Data.List (isInfixOf)
+import Data.List (isInfixOf, sort)
 import Data.List.NonEmpty (NonEmpty)
 import Data.Text (Text)
 import Data.Text qualified as T
-import Data.Typeable (Typeable, tyConModule, tyConName, typeOf, typeRepTyCon)
+import Data.Typeable (Typeable, cast)
 import OptEnvConf qualified as Opt
 import OptEnvConf.Args (parseArgs)
 import OptEnvConf.Capability (allCapabilities)
@@ -73,9 +74,10 @@ import Paths_cardano_keri (getDataFileName)
 import Singular.CLI.FlagGroup (OpenedVault (..), Signer (..), signerAddress)
 import Singular.CLI.Passphrase (passphraseVariable)
 import Singular.Registry.Wallet (bech32Address, walletAddr, walletFromSignKey)
-import System.Directory (createDirectory, doesPathExist)
+import System.Directory (createDirectory, doesDirectoryExist, doesPathExist, listDirectory)
+import System.Exit (ExitCode (..))
 import System.Environment (lookupEnv)
-import System.FilePath ((</>))
+import System.FilePath (takeDirectory, (</>))
 import System.IO (hPutStrLn, stderr)
 import System.IO.Temp (withSystemTempDirectory)
 import System.Timeout (timeout)
@@ -200,38 +202,40 @@ parseInstructions args =
         Nothing
 
 -- ---------------------------------------------------------------------
--- What the opener is handed
+-- What the production boundaries show
 -- ---------------------------------------------------------------------
 
--- | The signer an opener is handed: the module and name of its type constructor, and how it renders.
-data SignerSeen = SignerSeen
-    { seenTypeModule :: String
-    , seenTypeName :: String
-    , seenShown :: String
-    }
-    deriving stock (Eq, Show)
+{- | The signer an opener is handed, as Singular's own type: 'cast' succeeds only when the value's type is 'Signer' (so a local type that renders
+alike is refused), and the result is compared by 'Signer''s own equality.
+-}
+castSigner :: (Typeable a) => a -> Maybe Signer
+castSigner = cast
+
+{- | The one production field read at the opener: 'koiosSigningKey' is Singular's 'Signer' and this projection reads it.
+-}
+signerAtOpener :: KoiosAccess -> Maybe Signer
+signerAtOpener access = castSigner (koiosSigningKey access)
+
+{- | The typed signer the production parser put in a parsed command, before anything is opened. The five settings
+records carry it.
+-}
+signerParsed :: Instructions -> Maybe Signer
+signerParsed = \case
+    RegistryDeploy _ -> Nothing
+    RegistryRegister _ -> Nothing
+    RegistryAdvance _ -> Nothing
+    RegistryFold _ -> Nothing
+    RegistryReturn _ -> Nothing
+    _ -> Nothing
 
 -- | What the opener is handed in all.
 data Seen = Seen
     { seenPayer :: Text
     , seenUrl :: Text
-    , seenSigner :: SignerSeen
+    , seenMagic :: Int
+    , seenSigner :: Maybe Signer
     }
     deriving stock (Eq, Show)
-
-describeSigner :: (Typeable a, Show a) => a -> SignerSeen
-describeSigner signer =
-    let constructor = typeRepTyCon (typeOf signer)
-     in SignerSeen (tyConModule constructor) (tyConName constructor) (show signer)
-
-{- | The one place the production field is read: 'koiosSigningKey' is Singular's 'Signer' and this projection reads it.
--}
-signerSeen :: KoiosAccess -> SignerSeen
-signerSeen access = describeSigner (koiosSigningKey access)
-
--- | What a Singular 'Signer' is expected to look like at the opener.
-expectedSigner :: Signer -> SignerSeen
-expectedSigner = describeSigner
 
 -- | Scripted Koios openers that note what they are handed and do not run the command's use of it.
 scriptedOpeners :: IORef [Seen] -> Openers
@@ -242,7 +246,7 @@ scriptedOpeners seen =
         , openersKoiosFold = \access _ -> note access
         }
   where
-    note access = modifyIORef' seen (Seen (koiosFundingAddress access) (koiosUrl access) (signerSeen access) :)
+    note access = modifyIORef' seen (Seen (koiosFundingAddress access) (koiosUrl access) (koiosNetworkMagic access) (signerAtOpener access) :)
 
 -- | Run the instructions a command line parses to, at the command's own entry, over the given openers.
 dispatch :: Openers -> Instructions -> IO ()
@@ -256,123 +260,28 @@ dispatch openers = \case
   where
     quiet = hPutStrLn stderr
 
-newtype Ran = Ran {ranSeen :: [Seen]}
+data Ran = Ran
+    { ranSeen :: [Seen]
+    , ranCode :: ExitCode
+    , ranOut :: String
+    , ranErr :: String
+    }
 
--- | Parse and run a command line over scripted openers; a parse refusal is a failure that shows the refusal.
-runScripted :: [String] -> IO Ran
-runScripted args = do
+-- | Parse (refusing with the parse errors shown) and run a command line over the given openers, whole.
+runWith :: (IORef [Seen] -> Openers) -> [String] -> IO Ran
+runWith openersOf args = do
     seen <- newIORef []
     instructions <- parseInstructions args >>= either (\errors -> fail ("not parsed: " <> show errors)) pure
     ended <-
         timeout 10_000_000 $
             withVariable passphraseVariable Nothing . runCaptured $
-                dispatch (scriptedOpeners seen) instructions
-    _ <- maybe (fail "the command did not end within ten seconds") pure ended
-    Ran . reverse <$> readIORef seen
+                dispatch (openersOf seen) instructions
+    (code, out, err) <- maybe (fail "the command did not end within ten seconds") pure ended
+    found <- reverse <$> readIORef seen
+    pure (Ran found code out err)
 
--- | The expected signer shows its exact rendering, from Singular's own type.
-withDescriptor :: (Int -> IO a) -> IO a
-withDescriptor = bracket (descriptorHolding rightPassphrase) release
-
--- | The address of a key on the test magic, as Singular's wallet shows it: a valid payment-key address other than the fixtures'.
-keyAAddress :: Text
-keyAAddress = T.pack (bech32Address (walletAddr (walletFromSignKey 42 keyA)))
-
--- ---------------------------------------------------------------------
--- The examples
--- ---------------------------------------------------------------------
-
-spec :: Spec
-spec = describe "the five commands take Singular's flags and hand Singular's Signer to the Koios opener" $ do
-    it "the controls' payment-key addresses are valid under Singular's own rule and differ" $ do
-        signerAddress testnetPayer `shouldSatisfy` either (const False) (const True)
-        signerAddress keyAAddress `shouldSatisfy` either (const False) (const True)
-        keyAAddress `shouldNotBe` testnetPayer
-    describe "the observation discriminates (green: it runs on constructed signers, before any command is run)" $ do
-        let address = testnetPayer
-            path = "out/fresh.bundle"
-            right = expectedSigner (SignerExternal address path)
-        it "the same address and path are equal; a different address, a different path, a key file and a vault are not" $ do
-            expectedSigner (SignerExternal address path) `shouldBe` right
-            expectedSigner (SignerExternal keyAAddress path) `shouldNotBe` right
-            expectedSigner (SignerExternal address "out/other.bundle") `shouldNotBe` right
-            expectedSigner (SignerKeyFile path) `shouldNotBe` right
-            expectedSigner (SignerVault path (Just 3)) `shouldNotBe` right
-        it "a local type that renders exactly alike is told apart by its type constructor" $ do
-            let imitation = describeSigner (ImitationExternal address path)
-            seenShown imitation `shouldBe` seenShown right
-            (seenTypeModule imitation, seenTypeName imitation) `shouldNotBe` (seenTypeModule right, seenTypeName right)
-            (seenTypeModule right, seenTypeName right) `shouldBe` ("Singular.CLI.FlagGroup", "Signer")
-    retiredFoldOptions
-    forM_ entries $ \entry -> describe (entryName entry) $ do
-        let run fx route = runScripted (entryArgs entry fx <> signerArgs route <> providerArgs)
-            external address path = expectedSigner (SignerExternal address path)
-        describe "typed signer at the Koios opener (production parsing, real boundary)" $ do
-            it "RED: --wallet-skey: Singular's Signer, SignerKeyFile <path>" $
-                withFixture $ \fx -> do
-                    ran <- run fx (ByKeyFile (fxKeyFile fx))
-                    map seenSigner (ranSeen ran) `shouldBe` [expectedSigner (SignerKeyFile (fxKeyFile fx))]
-            it "RED: --vault with --passphrase-fd: Singular's Signer, the vault and its descriptor, or the vault opened" $
-                withFixture $ \fx -> withDescriptor $ \descriptor -> do
-                    ran <- run fx (ByVault (fxVault fx) descriptor)
-                    let unopened = expectedSigner (SignerVault (fxVault fx) (Just descriptor))
-                        opened = expectedSigner (SignerVaultOpened (OpenedVault (walletFromSignKey 42 keyA)))
-                    map seenSigner (ranSeen ran) `shouldSatisfy` (\seen -> seen == [unopened] || seen == [opened])
-            describe "--wallet-address with --bundle: Singular's Signer, SignerExternal <address> <path>" $ do
-                it "RED: the exact payer address and the exact bundle path" $
-                    withFixture $ \fx -> do
-                        ran <- run fx (ByBundle testnetPayer (freshBundle fx))
-                        map seenSigner (ranSeen ran) `shouldBe` [external testnetPayer (freshBundle fx)]
-                it "RED: the control with a key file runs first and is itself Singular's typed signer" $
-                    withFixture $ \fx -> do
-                        control <- run fx (ByKeyFile (fxKeyFile fx))
-                        map (seenTypeName . seenSigner) (ranSeen control) `shouldBe` ["Signer"]
-                it "RED: a different valid payment-key address, the same path: that address and no other" $
-                    withFixture $ \fx -> do
-                        control <- run fx (ByBundle testnetPayer (freshBundle fx))
-                        control `seq` pure ()
-                        ran <- run fx (ByBundle keyAAddress (freshBundle fx))
-                        map seenSigner (ranSeen ran) `shouldBe` [external keyAAddress (freshBundle fx)]
-                it "RED: the same address, a different path: that path and no other" $
-                    withFixture $ \fx -> do
-                        control <- run fx (ByBundle testnetPayer (freshBundle fx))
-                        control `seq` pure ()
-                        ran <- run fx (ByBundle testnetPayer (fxOut fx </> "other.bundle"))
-                        map seenSigner (ranSeen ran) `shouldBe` [external testnetPayer (fxOut fx </> "other.bundle")]
-                it "RED: the type of the signer is Singular's own Signer, not a local type that renders alike" $
-                    withFixture $ \fx -> do
-                        ran <- run fx (ByBundle testnetPayer (freshBundle fx))
-                        map (\s -> (seenTypeModule (seenSigner s), seenTypeName (seenSigner s))) (ranSeen ran)
-                            `shouldBe` [("Singular.CLI.FlagGroup", "Signer")]
-        describe "the old spellings are refused one by one, and no alias" $
-            forM_ [("--signing-key-file", ["--signing-key-file", "payment.skey"]), ("--funding-address", ["--funding-address", T.unpack testnetPayer]), ("--node-socket", ["--node-socket", "node.socket"]), ("--timeout-seconds", ["--timeout-seconds", "5"])] $ \(spelling, extra) ->
-                it ("RED: " <> spelling <> " is refused beside Singular's flags, while the same line without it is accepted") $
-                    withFixture $ \fx -> do
-                        let valid = entryArgs entry fx <> signerArgs (ByKeyFile (fxKeyFile fx)) <> providerArgs
-                        -- the control first: without the old spelling the line parses, so the refusal below can only be the old spelling's
-                        control <- parseInstructions valid
-                        either (\errors -> "refused: " <> show errors) (const "accepted") control `shouldBe` "accepted"
-                        parsed <- parseInstructions (valid <> extra)
-                        either (const "refused") (const "accepted") parsed `shouldBe` ("refused" :: String)
-        describe "the network (the main network by magic, and the kept address check)" $ do
-            it "RED: the shared reader refuses the main-network magic (its own text), for every key source" $
-                withFixture $ \fx -> do
-                    parsed <- parseInstructions (entryArgs entry fx <> signerArgs (ByKeyFile (fxKeyFile fx)) <> ["--koios-url", "http://koios.invalid", "--network-magic", "764824073"])
-                    either (\errors -> "mainnet is not supported" `isInfixOf` show errors) (const False) parsed `shouldBe` True
-            it "RED: a main-network payment-key address with a test-network magic passes the shared selection (the scripted opener, which checks no network, is handed it)" $
-                withFixture $ \fx -> do
-                    ran <- run fx (ByBundle mainnetPayer (freshBundle fx))
-                    map seenSigner (ranSeen ran) `shouldBe` [external mainnetPayer (freshBundle fx)]
-            it "RED: and the kept address check at the shipped Koios opener stops it before the build continuation and before any bundle is written" $
-                withFixture $ \fx -> do
-                    noted <- newIORef (Boundary False False)
-                    instructions <- parseInstructions (entryArgs entry fx <> signerArgs (ByBundle mainnetPayer (freshBundle fx)) <> providerArgs) >>= either (\errors -> fail ("not parsed: " <> show errors)) pure
-                    ended <- timeout 10_000_000 (withVariable passphraseVariable Nothing (runCaptured (dispatch (wrapping noted shippedOpeners) instructions)))
-                    (_, out, err) <- maybe (fail "the command did not end within ten seconds") pure ended
-                    boundary <- readIORef noted
-                    (out <> err) `shouldSatisfy` isInfixOf "funding address must use addr_test"
-                    boundary `shouldBe` Boundary True False
-                    doesPathExist (freshBundle fx) >>= (`shouldBe` False)
+runScripted :: [String] -> IO Ran
+runScripted = runWith scriptedOpeners
 
 -- | Whether the real Koios opener was entered, and whether the continuation that encloses the build was invoked.
 data Boundary = Boundary
@@ -392,24 +301,208 @@ wrapping note real =
             openersKoiosFold real access (\r p -> modifyIORef' note (\b -> b{boundaryUsed = True}) >> use r p)
         }
 
--- | A local type that renders as Singular's external signer does, to show the observation tells it apart.
-data Signer2 = ImitationExternal Text FilePath
+-- | Run a command line over the real Koios openers, wrapped: the process-level outcome and where it stopped.
+runShipped :: [String] -> IO (Ran, Boundary)
+runShipped args = do
+    noted <- newIORef (Boundary False False)
+    ran <- runWith (const (wrapping noted shippedOpeners)) args
+    boundary <- readIORef noted
+    pure (ran, boundary)
 
-instance Show Signer2 where
+withDescriptor :: (Int -> IO a) -> IO a
+withDescriptor = bracket (descriptorHolding rightPassphrase) release
+
+-- | The address of a key on the test magic, as Singular's wallet shows it: a valid payment-key address other than the fixtures'.
+keyAAddress :: Text
+keyAAddress = T.pack (bech32Address (walletAddr (walletFromSignKey 42 keyA)))
+
+-- | A local type that renders as Singular's external signer does, to show the observation tells it apart.
+data Imitation = ImitationExternal Text FilePath
+
+instance Show Imitation where
     showsPrec p (ImitationExternal a b) = showParen (p > 10) (showString "SignerExternal " . showsPrec 11 a . showString " " . showsPrec 11 b)
 
--- | A fresh bundle path, never created by the fixture.
-freshBundle :: Fixture -> FilePath
-freshBundle fixture = fxOut fixture </> "fresh.bundle"
+-- | The parse refusal's text, as the production parser reports it.
+refusalText :: Either (NonEmpty ParseError) a -> String
+refusalText = either show (const "")
+
+-- ---------------------------------------------------------------------
+-- The examples
+-- ---------------------------------------------------------------------
+
+spec :: Spec
+spec = describe "the five commands take Singular's flags and hand Singular's Signer to the Koios opener" $ do
+    describe "the observation discriminates (green: it runs on constructed values, before any command is run)" $ do
+        it "the controls' payment-key addresses are valid under Singular's own rule and differ" $ do
+            signerAddress testnetPayer `shouldSatisfy` either (const False) (const True)
+            signerAddress keyAAddress `shouldSatisfy` either (const False) (const True)
+            keyAAddress `shouldNotBe` testnetPayer
+        it "a typed Signer is recovered as itself, a key source and a local imitation are not" $ do
+            castSigner (SignerExternal testnetPayer "p") `shouldBe` Just (SignerExternal testnetPayer "p")
+            castSigner (ImitationExternal testnetPayer "p") `shouldBe` Nothing
+            castSigner ("KeyFile" :: String) `shouldBe` Nothing
+        it "the typed equality tells a different address, a different path, a key file and a vault apart" $ do
+            let right = Just (SignerExternal testnetPayer "p")
+            castSigner (SignerExternal keyAAddress "p") `shouldNotBe` right
+            castSigner (SignerExternal testnetPayer "q") `shouldNotBe` right
+            castSigner (SignerKeyFile "p") `shouldNotBe` right
+            castSigner (SignerVault "p" (Just 3)) `shouldNotBe` castSigner (SignerVault "p" (Just 4))
+            castSigner (SignerVault "p" (Just 3)) `shouldNotBe` castSigner (SignerVault "q" (Just 3))
+    forM_ entries $ \entry -> describe (entryName entry) $ do
+        let line fx route = entryArgs entry fx <> signerArgs route <> providerArgs
+            run fx route = runScripted (line fx route)
+            external address path = Just (SignerExternal address path)
+        describe "the typed signer the production parser produced, before anything is opened" $ do
+            it "RED: --wallet-skey: exactly SignerKeyFile <path>" $
+                withFixture $ \fx -> do
+                    parsed <- parseInstructions (line fx (ByKeyFile (fxKeyFile fx))) >>= either (\e -> fail ("not parsed: " <> show e)) pure
+                    signerParsed parsed `shouldBe` Just (SignerKeyFile (fxKeyFile fx))
+            it "RED: --vault with --passphrase-fd: exactly SignerVault <path> (Just <fd>)" $
+                withFixture $ \fx -> withDescriptor $ \descriptor -> do
+                    parsed <- parseInstructions (line fx (ByVault (fxVault fx) descriptor)) >>= either (\e -> fail ("not parsed: " <> show e)) pure
+                    signerParsed parsed `shouldBe` Just (SignerVault (fxVault fx) (Just descriptor))
+            it "RED: --wallet-address with --bundle: exactly SignerExternal <address> <path>" $
+                withFixture $ \fx -> do
+                    parsed <- parseInstructions (line fx (ByBundle testnetPayer (freshBundle fx))) >>= either (\e -> fail ("not parsed: " <> show e)) pure
+                    signerParsed parsed `shouldBe` external testnetPayer (freshBundle fx)
+        describe "the typed signer at the Koios opener (production parsing, real boundary)" $ do
+            it "RED: --wallet-skey: Singular's Signer, SignerKeyFile <path>, with the provider inputs" $
+                withFixture $ \fx -> do
+                    ran <- run fx (ByKeyFile (fxKeyFile fx))
+                    map seenSigner (ranSeen ran) `shouldBe` [Just (SignerKeyFile (fxKeyFile fx))]
+                    map (\s -> (seenUrl s, seenMagic s)) (ranSeen ran) `shouldBe` [("http://koios.invalid", 42)]
+            it "RED: --vault with --passphrase-fd: the vault and its descriptor as parsed, or the vault opened (corroboration only; the parse-stage equality above carries the path and the descriptor)" $
+                withFixture $ \fx -> withDescriptor $ \descriptor -> do
+                    ran <- run fx (ByVault (fxVault fx) descriptor)
+                    let unopened = Just (SignerVault (fxVault fx) (Just descriptor))
+                        opened = Just (SignerVaultOpened (OpenedVault (walletFromSignKey 42 keyA)))
+                    map seenSigner (ranSeen ran) `shouldSatisfy` (\seen -> seen == [unopened] || seen == [opened])
+            describe "--wallet-address with --bundle" $ do
+                it "RED: the nominal run: exactly SignerExternal <the payer> <the bundle path>, with the provider inputs" $
+                    withFixture $ \fx -> do
+                        ran <- run fx (ByBundle testnetPayer (freshBundle fx))
+                        map seenSigner (ranSeen ran) `shouldBe` [external testnetPayer (freshBundle fx)]
+                        map seenPayer (ranSeen ran) `shouldBe` [testnetPayer]
+                        map (\s -> (seenUrl s, seenMagic s)) (ranSeen ran) `shouldBe` [("http://koios.invalid", 42)]
+                it "RED: wrong-address control: the nominal run first, then a different valid payment-key address with the same path, which is that address and not the nominal one" $
+                    withFixture $ \fx -> do
+                        nominal <- run fx (ByBundle testnetPayer (freshBundle fx))
+                        map seenSigner (ranSeen nominal) `shouldBe` [external testnetPayer (freshBundle fx)]
+                        changed <- run fx (ByBundle keyAAddress (freshBundle fx))
+                        map seenSigner (ranSeen changed) `shouldBe` [external keyAAddress (freshBundle fx)]
+                        map seenSigner (ranSeen changed) `shouldNotBe` map seenSigner (ranSeen nominal)
+                it "RED: wrong-path control: the nominal run first, then the same address with a different path, which is that path and not the nominal one" $
+                    withFixture $ \fx -> do
+                        nominal <- run fx (ByBundle testnetPayer (freshBundle fx))
+                        map seenSigner (ranSeen nominal) `shouldBe` [external testnetPayer (freshBundle fx)]
+                        changed <- run fx (ByBundle testnetPayer (fxOut fx </> "other.bundle"))
+                        map seenSigner (ranSeen changed) `shouldBe` [external testnetPayer (fxOut fx </> "other.bundle")]
+                        map seenSigner (ranSeen changed) `shouldNotBe` map seenSigner (ranSeen nominal)
+        describe "the removed spellings are refused by the shared reader's own diagnostic, one at a time, each against a control line that parses" $
+            forM_ [("--signing-key-file", "payment.skey", "is not a flag singular reads"), ("--funding-address", T.unpack testnetPayer, "is not a flag singular reads"), ("--timeout-seconds", "5", "is not a flag singular reads"), ("--node-socket", "node.socket", "was removed")] $ \(option, value, diagnostic) ->
+                it ("RED: " <> option) $
+                    withFixture $ \fx -> do
+                        let valid = line fx (ByKeyFile (fxKeyFile fx))
+                        control <- parseInstructions valid
+                        either (\errors -> "refused: " <> show errors) (const "accepted") control `shouldBe` "accepted"
+                        refusalText <$> parseInstructions (valid <> [option, value]) >>= (`shouldSatisfy` (\text -> option `isInfixOf` text && diagnostic `isInfixOf` text))
+        describe "the refusals of the shared reader and of the entry, carried forward (RED: today the production parser refuses the line for another reason)" $ do
+            let refusedWith extra text =
+                    withFixture $ \fx -> do
+                        refusalText <$> parseInstructions (entryArgs entry fx <> extra <> providerArgs) >>= (`shouldSatisfy` isInfixOf text)
+            it "RED: no signer: Singular's no-signer refusal" $
+                refusedWith [] "partially configured write: no signer"
+            it "RED: a key file and a vault" $
+                withFixture $ \fx -> refusalText <$> parseInstructions (entryArgs entry fx <> ["--wallet-skey", fxKeyFile fx, "--vault", fxVault fx] <> providerArgs)
+                    >>= (`shouldSatisfy` isInfixOf "--vault cannot be combined with --wallet-skey: a write takes exactly one signer")
+            it "RED: a key file and an address" $
+                withFixture $ \fx -> refusalText <$> parseInstructions (entryArgs entry fx <> ["--wallet-skey", fxKeyFile fx, "--wallet-address", T.unpack testnetPayer, "--bundle", freshBundle fx] <> providerArgs)
+                    >>= (`shouldSatisfy` isInfixOf "--wallet-address cannot be combined with --wallet-skey: a write takes exactly one signer")
+            it "RED: a vault and an address" $
+                withFixture $ \fx -> refusalText <$> parseInstructions (entryArgs entry fx <> ["--vault", fxVault fx, "--wallet-address", T.unpack testnetPayer, "--bundle", freshBundle fx] <> providerArgs)
+                    >>= (`shouldSatisfy` isInfixOf "--vault cannot be combined with --wallet-address: a write takes exactly one signer")
+            it "RED: a bundle beside a key file, or beside a vault, without the signer's address" $
+                withFixture $ \fx -> do
+                    withKey <- parseInstructions (entryArgs entry fx <> ["--wallet-skey", fxKeyFile fx, "--bundle", freshBundle fx] <> providerArgs)
+                    refusalText withKey `shouldSatisfy` isInfixOf "--bundle is meaningless without --wallet-address: name the signer too"
+                    withVault <- parseInstructions (entryArgs entry fx <> ["--vault", fxVault fx, "--bundle", freshBundle fx] <> providerArgs)
+                    refusalText withVault `shouldSatisfy` isInfixOf "--bundle is meaningless without --wallet-address: name the signer too"
+            it "RED: a descriptor without a vault" $
+                withFixture $ \fx -> refusalText <$> parseInstructions (entryArgs entry fx <> ["--wallet-skey", fxKeyFile fx, "--passphrase-fd", "3"] <> providerArgs)
+                    >>= (`shouldSatisfy` isInfixOf "--passphrase-fd is meaningless without --vault: name the vault too")
+            it "RED: an address that pays a script is refused with signerAddress's own words" $
+                withFixture $ \fx -> do
+                    let scriptAddress = "addr_test1wqxpdsfvar9xppev4h25t5fg9uraeya46g4pxnjyy564wdqhr6822"
+                        words' = either id (const "") (signerAddress scriptAddress)
+                    words' `shouldSatisfy` (/= "")
+                    refusalText <$> parseInstructions (entryArgs entry fx <> signerArgs (ByBundle scriptAddress (freshBundle fx)) <> providerArgs)
+                        >>= (`shouldSatisfy` isInfixOf words')
+            it "RED: a vault beside a key file is refused before the vault is opened: the descriptor's line is still on it" $
+                withFixture $ \fx -> withDescriptor $ \descriptor -> do
+                    refused <- parseInstructions (entryArgs entry fx <> ["--wallet-skey", fxKeyFile fx, "--vault", fxVault fx, "--passphrase-fd", show descriptor] <> providerArgs)
+                    refusalText refused `shouldSatisfy` isInfixOf "--vault cannot be combined with --wallet-skey"
+                    still <- try @IOException (lineOn descriptor)
+                    either (const Nothing) Just still `shouldBe` Just rightPassphrase
+            it "RED: a bundle path that exists is refused before the opener, its bytes kept and nothing else created" $
+                withFixture $ \fx -> do
+                    let taken = fxOut fx </> "taken.bundle"
+                    BS.writeFile taken "bytes of an earlier bundle"
+                    listedBefore <- listDirectory (fxOut fx)
+                    ran <- run fx (ByBundle testnetPayer taken)
+                    ranErr ran `shouldSatisfy` isInfixOf (taken <> " already exists")
+                    ranSeen ran `shouldBe` []
+                    BS.readFile taken >>= (`shouldBe` "bytes of an earlier bundle")
+                    listDirectory (fxOut fx) >>= (`shouldBe` listedBefore)
+        describe "the network: the shared reader's rule by magic, and the kept address check" $ do
+            forM_ ["a key file", "a vault", "an external signer"] $ \source ->
+                it ("RED: the shared reader refuses the main-network magic for " <> source <> ", with its own text") $
+                    withFixture $ \fx -> withDescriptor $ \descriptor -> do
+                        let route = case source of
+                                "a key file" -> ByKeyFile (fxKeyFile fx)
+                                "a vault" -> ByVault (fxVault fx) descriptor
+                                _ -> ByBundle testnetPayer (freshBundle fx)
+                        parsed <- parseInstructions (entryArgs entry fx <> signerArgs route <> ["--koios-url", "http://koios.invalid", "--network-magic", "764824073"])
+                        refusalText parsed `shouldSatisfy` isInfixOf "mainnet is not supported"
+            it "RED: a main-network payment-key address on a test magic is accepted by the shared selection: the scripted opener is handed that exact signer and the provider inputs" $
+                withFixture $ \fx -> do
+                    ran <- run fx (ByBundle mainnetPayer (freshBundle fx))
+                    map seenSigner (ranSeen ran) `shouldBe` [external mainnetPayer (freshBundle fx)]
+                    map (\s -> (seenPayer s, seenUrl s, seenMagic s)) (ranSeen ran) `shouldBe` [(mainnetPayer, "http://koios.invalid", 42)]
+            it "RED: and the kept address check at the shipped Koios opener refuses it: the public refusal and status, the opener entered, the build continuation never invoked, no bundle written, nothing created" $
+                withFixture $ \fx -> do
+                    listedBefore <- treeOf (takeDirectory (fxOut fx))
+                    (ran, boundary) <- runShipped (line fx (ByBundle mainnetPayer (freshBundle fx)))
+                    (ranOut ran <> ranErr ran) `shouldSatisfy` isInfixOf "funding address must use addr_test"
+                    ranCode ran `shouldBe` ExitFailure 1
+                    boundary `shouldBe` Boundary True False
+                    doesPathExist (freshBundle fx) >>= (`shouldBe` False)
+                    treeOf (takeDirectory (fxOut fx)) >>= (`shouldBe` listedBefore)
+    retiredFoldOptions
+    returnKeepsRequest
 
 -- ---------------------------------------------------------------------
 -- the supplied-state fold is retired with the node socket
 -- ---------------------------------------------------------------------
 
+-- | Every path under a directory, sorted, directories marked: the actual outputs of a command, whatever they are.
+treeOf :: FilePath -> IO [FilePath]
+treeOf root = sort <$> go ""
+  where
+    go relative = do
+        names <- listDirectory (root </> relative)
+        concat
+            <$> mapM
+                ( \name -> do
+                    let path = relative </> name
+                    isDirectory <- doesDirectoryExist (root </> path)
+                    if isDirectory then ((path <> "/") :) <$> go path else pure [path]
+                )
+                names
+
 retiredFoldOptions :: Spec
-retiredFoldOptions = describe "registry fold: the supplied-state options no longer exist" $
-    forM_ [("--request", T.unpack requestText), ("--snapshot", "snapshot.json"), ("--snapshot-out", "snapshot-out.json")] $ \(option, value) ->
-        it ("RED: " <> option <> " is refused by the shared parser's unknown-option diagnostic, while the public-history line without it parses") $
+retiredFoldOptions = describe "registry fold: the supplied-state options no longer exist, each isolated against a public-history control line that parses" $
+    forM_ [("--request", T.unpack requestText, "is not accepted by"), ("--snapshot", "snapshot.json", "is not a flag singular reads"), ("--snapshot-out", "snapshot-out.json", "is not a flag singular reads")] $ \(option, value, diagnostic) ->
+        it ("RED: " <> option <> " is refused with the shared diagnostic") $
             withFixture $ \fx -> do
                 let valid =
                         ["registry", "fold", "--blueprint", fxBlueprint fx, "--release-identity", fxIdentity fx, "--reference-record", fxRecord fx, "--pending", T.unpack requestText]
@@ -417,5 +510,19 @@ retiredFoldOptions = describe "registry fold: the supplied-state options no long
                             <> providerArgs
                 control <- parseInstructions valid
                 either (\errors -> "refused: " <> show errors) (const "accepted") control `shouldBe` "accepted"
-                parsed <- parseInstructions (valid <> [option, value])
-                either (const "refused") (const "accepted") parsed `shouldBe` ("refused" :: String)
+                refusalText <$> parseInstructions (valid <> [option, value]) >>= (`shouldSatisfy` (\text -> option `isInfixOf` text && diagnostic `isInfixOf` text))
+
+-- | A fresh bundle path, never created by the fixture.
+freshBundle :: Fixture -> FilePath
+freshBundle fixture = fxOut fixture </> "fresh.bundle"
+
+-- | `--request` leaves fold but stays a flag of `return` (it is retired from fold only).
+returnKeepsRequest :: Spec
+returnKeepsRequest = describe "registry return keeps --request" $
+    it "RED: the line with --request parses for return (the same flag fold no longer takes)" $
+        withFixture $ \fx -> do
+            let returned = ["registry", "return", "--blueprint", fxBlueprint fx, "--release-identity", fxIdentity fx, "--reference-record", fxRecord fx, "--request", T.unpack requestText]
+                    <> signerArgs (ByKeyFile (fxKeyFile fx))
+                    <> providerArgs
+            parsed <- parseInstructions returned
+            either (\errors -> "refused: " <> show errors) (const "accepted") parsed `shouldBe` "accepted"

@@ -257,8 +257,8 @@ is how a test reaches the instants inside that report.
 -}
 runRegistryRegisterOver :: (String -> IO ()) -> Openers -> RegistryRegisterSettings -> IO ()
 runRegistryRegisterOver errLine openers settings = do
+    refuseTakenBundleOf "registry register" (rgSigner settings)
     transliterateReports
-    refuseTakenBundleOf (rgSigner settings)
     hPutStrLn stderr "ckeri: not for mainnet"
     let counterpart = TheProvider
     opened <- openSignerFor "register" (rgProvider settings) (rgSigner settings)
@@ -393,8 +393,8 @@ registry's state is rebuilt from the public history of its state token and never
 -}
 runRegistryFoldOver :: (String -> IO ()) -> Openers -> RegistryFoldSettings -> IO ()
 runRegistryFoldOver errLine openers settings = do
+    refuseTakenBundleOf "registry fold" (rfSigner settings)
     transliterateReports
-    refuseTakenBundleOf (rfSigner settings)
     hPutStrLn stderr "ckeri: not for mainnet"
     runFoldFromHistory errLine openers settings
 
@@ -706,8 +706,8 @@ datum and output say is paid to the refund address it names, whoever runs the co
 -}
 runRegistryReturnOver :: (String -> IO ()) -> Openers -> RegistryReturnSettings -> IO ()
 runRegistryReturnOver errLine openers settings = do
+    refuseTakenBundleOf "registry return" (rnSigner settings)
     transliterateReports
-    refuseTakenBundleOf (rnSigner settings)
     hPutStrLn stderr "ckeri: not for mainnet"
     let counterpart = TheProvider
     opened <- openSignerFor "return" (rnProvider settings) (rnSigner settings)
@@ -1087,8 +1087,8 @@ rotation is checked against the live checkpoint before anything is built.
 -}
 runRegistryAdvanceOver :: (String -> IO ()) -> Openers -> RegistryAdvanceSettings -> IO ()
 runRegistryAdvanceOver errLine openers settings = do
+    refuseTakenBundleOf "registry advance" (raSigner settings)
     transliterateReports
-    refuseTakenBundleOf (raSigner settings)
     hPutStrLn stderr "ckeri: not for mainnet"
     opened <- openSignerFor "advance" (raProvider settings) (raSigner settings)
     blueprint <- loadBlueprint (raBlueprint settings) >>= either (dieZero . ("blueprint-invalid: " <>)) pure

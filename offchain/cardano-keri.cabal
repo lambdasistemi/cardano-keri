@@ -434,6 +434,7 @@ library key-source
   hs-source-dirs:   registry-commands/key-source
   build-depends:
     , base                              >=4.18 && <5
+    , contra-tracer
     , singular-registry:local-services
     , singular-registry:registry-cli
     , text

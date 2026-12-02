@@ -399,7 +399,7 @@ spec = describe "the five commands take Singular's flags and hand Singular's Sig
                         map seenSigner (ranSeen changed) `shouldBe` [external testnetPayer (fxOut fx </> "other.bundle")]
                         map seenSigner (ranSeen changed) `shouldNotBe` map seenSigner (ranSeen nominal)
         describe "the removed spellings are refused by the shared reader's own diagnostic, one at a time, each against a control line that parses" $
-            forM_ [("--signing-key-file", "payment.skey", "is not a flag singular reads"), ("--funding-address", T.unpack testnetPayer, "is not a flag singular reads"), ("--timeout-seconds", "5", "is not a flag singular reads"), ("--node-socket", "node.socket", "was removed")] $ \(option, value, diagnostic) ->
+            forM_ [("--signing-key-file", "payment.skey", "is not a flag ckeri reads"), ("--funding-address", T.unpack testnetPayer, "is not a flag ckeri reads"), ("--timeout-seconds", "5", "is not a flag ckeri reads"), ("--node-socket", "node.socket", "was removed")] $ \(option, value, diagnostic) ->
                 it ("RED: " <> option) $
                     withFixture $ \fx -> do
                         let valid = line fx (ByKeyFile (fxKeyFile fx))
@@ -505,7 +505,7 @@ treeOf root = sort <$> go ""
 
 retiredFoldOptions :: Spec
 retiredFoldOptions = describe "registry fold: the supplied-state options no longer exist, each isolated against a public-history control line that parses" $
-    forM_ [("--request", T.unpack requestText, "is not accepted by"), ("--snapshot", "snapshot.json", "is not a flag singular reads"), ("--snapshot-out", "snapshot-out.json", "is not a flag singular reads")] $ \(option, value, diagnostic) ->
+    forM_ [("--request", T.unpack requestText, "is not accepted by"), ("--snapshot", "snapshot.json", "is not a flag ckeri reads"), ("--snapshot-out", "snapshot-out.json", "is not a flag ckeri reads")] $ \(option, value, diagnostic) ->
         it ("RED: " <> option <> " is refused with the shared diagnostic") $
             withFixture $ \fx -> do
                 let valid =

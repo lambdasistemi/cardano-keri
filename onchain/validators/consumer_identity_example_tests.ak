@@ -134,3 +134,49 @@ test refuses_a_holding_for_another_aid() {
   let other = vector_other_aid_same_registry()
   spends(v, v.asset, 1) && !spends_with(v, v.asset, 1, live_datum(other.aid, 0))
 }
+
+fn release_params() -> Params {
+  Params { d: 3, b: 2, p: 1, w: 100_000 }
+}
+
+/// The same, with the contract's own `params` and the time the transaction is valid from.
+fn spends_under(v: IdentityVector, params: Params, lower: Int) -> Bool {
+  let context: Context = context_of(v)
+  consumer_identity_example.consumer_identity_example.spend(
+    context,
+    params,
+    None,
+    Void,
+    OutputReference {
+      transaction_id: #"0202020202020202020202020202020202020202020202020202020202020202",
+      output_index: 0,
+    },
+    Transaction {
+      ..placeholder,
+      reference_inputs: [reference(holding(v.asset, 1, live_datum(v.aid, 0)))],
+      validity_range: from(lower),
+    },
+  )
+}
+
+/// Lean `consumableForReleaseB`: the waiting time is the release's, 100 slots, which is
+/// 100,000 milliseconds of a datum's `born_at` on a network with one-second slots. A holding
+/// that matured by a waiting time that is not the release's is refused.
+test refuses_a_waiting_time_that_is_not_the_releases() {
+  let v = vector_transferable_aid()
+  spends_under(v, release_params(), 100_000) && !spends_under(
+    v,
+    Params { ..release_params(), w: 1 },
+    100_000,
+  )
+}
+
+/// A live holding is consumable only once the release's waiting time has passed.
+test waits_the_release_window() {
+  let v = vector_transferable_aid()
+  !spends_under(v, release_params(), 99_999) && spends_under(
+    v,
+    release_params(),
+    100_000,
+  )
+}

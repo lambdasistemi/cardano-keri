@@ -36,7 +36,7 @@ gate() {
         case $1 in
             deploy) printf '%s\0' registry deploy --blueprint "$work/plutus.json" --release-identity-out "$work/o1.json" --reference-record-out "$work/o2.json" \
                         --registration-cost 1000000 --minimum-tip 500000 --process-time 90000 --booking-width 5000 \
-                        --deposit 1000000000 --freeze-bond 5000000 --premium 2000000 --minimum-ada 2000000 --termination-carrier 1500000 ;;
+                        --minimum-ada 2000000 ;;
             register) printf '%s\0' registry register "${common[@]}" --kli-export "$work/export.cesr" ;;
             advance) printf '%s\0' registry advance "${common[@]}" --aid Dexample --rotation-export "$work/rotation.cesr" ;;
             fold) printf '%s\0' registry fold "${common[@]}" --pending "$ref" ;;
@@ -52,7 +52,7 @@ gate() {
         local verb=$1 line
         mapfile -d '' line < <(native "$verb")
         run "$ckeri" "${line[@]}" --wallet-skey payment.skey "${provider[@]}"
-        if [[ $run_code -eq 2 || $run_code -eq 127 ]] || grep -qE "Missing option|Invalid option|is not a flag singular reads" "$cap/err" || ! grep -q -- "$work/plutus.json" "$cap/err"; then
+        if [[ $run_code -eq 2 || $run_code -eq 127 ]] || grep -qE "Missing option|Invalid option|is not a flag ckeri reads" "$cap/err" || ! grep -q -- "$work/plutus.json" "$cap/err"; then
             fail "$verb: the valid native line does not get past the reader to the blueprint read (exit $run_code): ${err_lines[0]:-}"
             return 1
         fi
@@ -64,7 +64,7 @@ gate() {
         local verb=$1 name=$2 text=$3 line n last i ok=1
         shift 3
         mapfile -d '' line < <(native "$verb")
-        run "$ckeri" "${line[@]}" "$@"
+        run env ${refused_env:-} "$ckeri" "${line[@]}" "$@"
         n=${#err_lines[@]}
         last=${err_lines[$((n - 1))]:-}
         [[ ! -s $cap/out ]] || { fail "$verb $name: standard output is not empty ($(wc -c <"$cap/out") bytes)"; ok=0; }
@@ -99,7 +99,7 @@ gate() {
         after_net=$(tree_digest)
         [[ $before_net == "$after_net" && ! -e $work/net.bundle ]] || fail "$verb: the address-network refusal changed the working directory or wrote the bundle"
         for spelling in --signing-key-file --funding-address --timeout-seconds; do
-            refused "$verb" "$spelling is not a flag singular reads" "$spelling is not a flag singular reads" \
+            refused "$verb" "$spelling is not a flag ckeri reads" "$spelling is not a flag ckeri reads" \
                 --wallet-skey payment.skey "${provider[@]}" "$spelling" value
         done
         refused "$verb" "--node-socket was removed" "--node-socket was removed: singular uses Koios through --koios-url and optional --koios-token-file" \
@@ -120,10 +120,24 @@ gate() {
         rm -f "$work/taken.bundle"
     done
 
+    # --confirm-timeout is refused by name until the submit core carries it; the refusal is the reader class, standard output empty
+    for verb in deploy register advance fold return; do
+        refused "$verb" "--confirm-timeout is refused by name" "--confirm-timeout is not accepted by registry $verb" \
+            --wallet-skey payment.skey "${provider[@]}" --confirm-timeout 5
+    done
+    # each retired variable alone is refused by name, before the command, in the reader class
+    local variable
+    for variable in CKERI_NODE_SOCKET CKERI_KOIOS_URL CKERI_KOIOS_TOKEN_FILE CKERI_SIGNING_KEY_FILE CKERI_VAULT CKERI_FUNDING_ADDRESS SINGULAR_NODE_SOCKET; do
+        refused_env="$variable=x" refused return "$variable is refused by name" "$variable was removed: singular uses Koios through --koios-url and optional --koios-token-file" \
+            --wallet-skey payment.skey "${provider[@]}"
+    done
+    # the registry entry is listed in the top-level help
+    run "$ckeri" --help
+    grep -q "^  registry " "$cap/out" || fail "the top-level help does not list the registry command"
     # the supplied-state fold is retired. Each retired option is isolated against the nominal fold line, and only after its control passed.
     if [[ $fold_ok -eq 1 ]]; then
         for option in --snapshot --snapshot-out; do
-            refused fold "$option is retired" "$option is not a flag singular reads" --wallet-skey payment.skey "${provider[@]}" "$option" "$work/snapshot.json"
+            refused fold "$option is retired" "$option is not a flag ckeri reads" --wallet-skey payment.skey "${provider[@]}" "$option" "$work/snapshot.json"
         done
         refused fold "--request is retired (fold takes --pending)" "--request is not accepted by registry fold" --wallet-skey payment.skey "${provider[@]}" --request "$ref"
     else
@@ -153,11 +167,23 @@ if [[ -n $bundle && -e $bundle ]]; then
     echo "ckeri: the bundle file $bundle already exists: name a new file, the bundle is created exclusively" >&2
     exit 10
 fi
-for s in --signing-key-file --funding-address --timeout-seconds; do [[ $all == *" $s "* ]] && refuse "$s is not a flag singular reads"; done
+for s in --signing-key-file --funding-address --timeout-seconds; do [[ $all == *" $s "* ]] && refuse "$s is not a flag ckeri reads"; done
+if [[ $all == *" --confirm-timeout "* ]]; then
+    [[ $mode == confirm-timeout-taken ]] || refuse "--confirm-timeout is not accepted by registry $verb"
+fi
+for v in CKERI_NODE_SOCKET CKERI_KOIOS_URL CKERI_KOIOS_TOKEN_FILE CKERI_SIGNING_KEY_FILE CKERI_VAULT CKERI_FUNDING_ADDRESS SINGULAR_NODE_SOCKET; do
+    if [[ -n ${!v:-} ]]; then
+        [[ $mode == retired-variable-ignored ]] || refuse "$v was removed: singular uses Koios through --koios-url and optional --koios-token-file"
+    fi
+done
+if [[ ${1:-} == --help ]]; then
+    [[ $mode == help-without-registry ]] || echo "  registry     Operate a registry"
+    exit 0
+fi
 [[ $all == *" --node-socket "* ]] && refuse "--node-socket was removed: singular uses Koios through --koios-url and optional --koios-token-file"
 if [[ $verb == fold ]]; then
-    [[ $all == *" --snapshot-out "* ]] && refuse "--snapshot-out is not a flag singular reads"
-    [[ $all == *" --snapshot "* ]] && refuse "--snapshot is not a flag singular reads"
+    [[ $all == *" --snapshot-out "* ]] && refuse "--snapshot-out is not a flag ckeri reads"
+    [[ $all == *" --snapshot "* ]] && refuse "--snapshot is not a flag ckeri reads"
     if [[ $all == *" --request "* ]]; then
         [[ $mode == request-names-return ]] && refuse "--request is not accepted by registry return"
         refuse "--request is not accepted by registry fold"
@@ -190,7 +216,7 @@ self_test() {
     else
         echo "FAIL the gate fails a conforming command:" >&2; cat "$dir/good.log" >&2; bad=1
     fi
-    for mode in stdout-noise fabricated-usage request-names-return startup-fails bundle-edited bundle-extra-file address-old-text address-exit-10; do
+    for mode in stdout-noise fabricated-usage request-names-return startup-fails bundle-edited bundle-extra-file address-old-text address-exit-10 confirm-timeout-taken retired-variable-ignored help-without-registry; do
         if FAKE_MODE=$mode gate "$dir/ckeri" >"$dir/$mode.log" 2>&1; then
             echo "FAIL the gate passes a wrong command ($mode)" >&2; bad=1
         else

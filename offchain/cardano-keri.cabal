@@ -989,6 +989,7 @@ test-suite cli-tests
     Cardano.KERI.CLI.ProductionSpec
     Cardano.KERI.CLI.RegistryAwareDeploymentSpec
     Cardano.KERI.CLI.RegistryBookingGroupSpec
+    Cardano.KERI.CLI.RegistryBundleGroupSpec
     Cardano.KERI.CLI.RegistryGroupSpec
     Cardano.KERI.CLI.RegistryVaultGroupSpec
     Cardano.KERI.CLI.WriteCompositionBoundarySpec

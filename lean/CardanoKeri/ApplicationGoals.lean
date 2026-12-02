@@ -1401,14 +1401,14 @@ theorem request_matches_economic (p : ApplicationParameters) (data : Registratio
 
 /-- **The KERI carrier floor is the economic one.**
 Given an economic registration booking whose carrier is the committed deposit
-and whose declared tip is the economic tip.
+and whose declared tip equals the configured minimum.
 When the economic registration shape is read.
 Then it holds exactly when the deposit is at least the registry's minimum ADA
 plus its deposit. -/
 theorem carrier_floor_matches_economic (rp : CardanoKeri.Registry.Params)
-    (b : Singular.RegistrationBooking) (data : RegistrationData)
-    (carrier : b.request.carrierAda = data.deposit) (tip : b.request.declaredTip = rp.tip) :
-    CardanoKeri.Registry.registrationShape rp b ↔ rp.Mc + rp.D ≤ data.deposit := by
+    (cfg : Singular.Config) (b : Singular.RegistrationBooking) (data : RegistrationData)
+    (carrier : b.request.carrierAda = data.deposit) (tip : b.request.declaredTip = cfg.minimumTip) :
+    CardanoKeri.Registry.registrationShape rp cfg b ↔ rp.Mc + rp.D ≤ data.deposit := by
   simp [CardanoKeri.Registry.registrationShape, carrier, tip]
 
 
@@ -1503,7 +1503,7 @@ theorem termination_booking_inversion (i : Interpretation) (env : Env)
     split at aok
     · rename_i c hc
       simp only [Bool.and_eq_true, beq_iff_eq] at aok
-      obtain ⟨⟨⟨⟨⟨_, policy⟩, pending⟩, shape⟩, lovelace⟩, minted⟩ := aok
+      obtain ⟨⟨⟨⟨policy, pending⟩, shape⟩, lovelace⟩, minted⟩ := aok
       exact ⟨c, input, output, hc, named, hout, policy, pending, shape, lovelace, minted⟩
     · contradiction
   · contradiction
@@ -1676,18 +1676,22 @@ theorem pending_released_only_into_booking (i : Interpretation) (env : Env)
 /-! ## The money of a termination -/
 
 /-- **The booking splits the minimum ADA as the economic booking does.**
-Given the registry's economic parameters, whose tip is the configuration
-record's minimum tip, and any external booking fee.
+Given release amounts, a configuration whose minimum tip and termination carrier
+fit in the pending checkpoint, and any external booking fee. The registry creator
+discharges this premise when building the creation transaction through RegistryDeploy
+and Registry. Any booker can check it against the authenticated reference input and
+the applied release amounts. No validator enforces the bound today; the configuration
+mint does not receive the carrier amounts.
 When a termination booking spends the pending output's minimum ADA `Mc` and
 places a request of `terminationLovelace`.
 Then the request holds what the economic booking puts into the request
 (`Samaritan.reap`), and what the booker keeps, `Mc` less the request, is the
 economic premium `Mc - Mr - tip`. -/
 theorem termination_booking_matches_reap (rp : CardanoKeri.Registry.Params)
-    (p : ApplicationParameters) (tip : rp.tip = p.minimumTip) (fee : Nat) :
-    terminationLovelace rp p = (CardanoKeri.Samaritan.reap ⟨rp.Mc, rp.Mr, rp.tip, fee, rp.hFund⟩).intoRequest ∧
+    (p : ApplicationParameters) (funded : rp.Mr + p.minimumTip ≤ rp.Mc) (fee : Nat) :
+    terminationLovelace rp p = (CardanoKeri.Samaritan.reap ⟨rp.Mc, rp.Mr, p.minimumTip, fee, funded⟩).intoRequest ∧
       rp.Mc - terminationLovelace rp p =
-        (CardanoKeri.Samaritan.reap ⟨rp.Mc, rp.Mr, rp.tip, fee, rp.hFund⟩).premium := by
+        (CardanoKeri.Samaritan.reap ⟨rp.Mc, rp.Mr, p.minimumTip, fee, funded⟩).premium := by
   refine ⟨?_, ?_⟩ <;> simp only [terminationLovelace, CardanoKeri.Samaritan.reap] <;> omega
 
 /-- **The terminating fold donates what the economic fold donates.**
@@ -2043,7 +2047,7 @@ theorem booking_shape {i : Interpretation} {env : Env} {rp : CardanoKeri.Registr
   simp only at ok
   split at ok
   · simp only [Bool.and_eq_true] at ok
-    exact ok.1.1.1.1.1.1.1.1.1.2
+    exact ok.1.1.1.1.1.1.1.1.1
   · contradiction
 
 /-- **A spend that does not read the registry's configuration record is refused.**

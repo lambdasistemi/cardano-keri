@@ -624,9 +624,8 @@ def checkReleaseEconomics : Except String Unit := do
   let published := economicsOf release
   let altered : List (String × CardanoKeri.ReleaseEconomics) := [
     ("registry deposit", { published with registry.D := 11, registry.hD := by decide }),
-    ("minimum tip", { published with registry.tip := 2, registry.hFund := by decide }),
-    ("checkpoint carrier", { published with registry.Mc := 5, registry.hFund := by decide }),
-    ("termination carrier", { published with registry.Mr := 1, registry.hFund := by decide }),
+    ("checkpoint carrier", { published with registry.Mc := 5 }),
+    ("termination carrier", { published with registry.Mr := 1 }),
     ("checkpoint deposit", { published with checkpoint.D := 5, checkpoint.hD := by decide }),
     ("freeze bond", { published with checkpoint.B := 3, checkpoint.hB := by decide }),
     ("premium", { published with checkpoint.P := 0 }),
@@ -636,16 +635,15 @@ def checkReleaseEconomics : Except String Unit := do
     for (field, terms) in altered do
       if accepted i env terms.registry terms.checkpoint release observation then
         throw (label ++ " accepted substituted " ++ field)
-  let otherTip := { rp with tip := 2, hFund := by decide }
   let reg := booking 9001 19 (record := 8005)
   let term := { terminationBooking (request := pending 4) with
     referenceOutputs := [configuration registry 8005, configuration foreignRegistry] }
-  unless bookRegistration i env otherTip cp release reg (request 9001 19) &&
-      bookTermination i otherTip release term convicted (pending 4) registry (aidOfCesr aidE) do
+  unless bookRegistration i env rp cp release reg (request 9001 19) &&
+      bookTermination i rp release term convicted (pending 4) registry (aidOfCesr aidE) do
     throw "matching configuration tip refused"
-  if bookRegistration i env rp cp release reg (request 9001 19) then throw "registration accepted other configuration tip"
-  if bookTermination i rp release term convicted (pending 4) registry (aidOfCesr aidE) then
-    throw "termination accepted other configuration tip"
+  if bookRegistration i env rp cp release reg (request 9001 18) then throw "registration accepted stale tip"
+  if bookTermination i rp release term convicted (pending 3) registry (aidOfCesr aidE) then
+    throw "termination accepted stale tip"
   let terms := economicsOf lowerFloorRelease
   let atFloor := booking 9021 17 (record := 8004) (published := lowerFloorRelease)
   unless accepted i env terms.registry terms.checkpoint lowerFloorRelease atFloor do

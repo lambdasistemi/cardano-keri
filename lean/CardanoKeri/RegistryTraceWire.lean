@@ -28,18 +28,16 @@ deriving instance ToJson, FromJson for CardanoKeri.Registry.Action
 namespace CardanoKeri.Registry.TraceWire
 
 instance : ToJson Params where
-  toJson p := Json.mkObj [("D", toJson p.D), ("tip", toJson p.tip),
+  toJson p := Json.mkObj [("D", toJson p.D),
     ("Mc", toJson p.Mc), ("Mr", toJson p.Mr)]
 
 instance : FromJson Params where
   fromJson? j := do
     let D ← j.getObjValAs? Nat "D"
-    let tip ← j.getObjValAs? Nat "tip"
     let Mc ← j.getObjValAs? Nat "Mc"
     let Mr ← j.getObjValAs? Nat "Mr"
     if hD : 0 < D then
-      if hFund : Mr + tip ≤ Mc then pure { D, tip, Mc, Mr, hD, hFund }
-      else throw "Mr + tip must not exceed Mc"
+      pure { D, Mc, Mr, hD }
     else throw "D must be positive"
 
 structure EnvTable where

@@ -34,9 +34,10 @@ export function properties(record) {
   check('booking-custody', kind === 'bookTermination' && !!before?.pendingSpend, () => {
     const e = entry(n, a.booking.request.reference);
     const {pendingReference, position, ...booking} = a.booking;
+    const requestAmount = p.Mr + s.config.maxFee;
     const spend = {reference: pendingReference, aid: a.aid, position};
     return equal(spend, before.pendingSpend) && !after && !!e && equal(e, { booking, payload: { spend, aid: a.aid, token: before.token, original: before.original, booker: a.booker, bookingFee: a.fee } }) &&
-      equal(f.premium, [a.booker, p.Mc - p.Mr - p.tip]) && f.intoRequest === p.Mr + p.tip && f.bookingFee === a.fee && getLeaf(n, a.aid) === 'active';
+      equal(f.premium, [a.booker, p.Mc > requestAmount ? p.Mc - requestAmount : 0n]) && f.intoRequest === requestAmount && f.bookingFee === a.fee && getLeaf(n, a.aid) === 'active';
   });
   const consumed = kind === 'fold' ? a.transaction.transaction.inputs.map(i => i.ref) : [];
   const untouched = s.terminations.filter(e => !member(consumed, e.booking.request.reference));

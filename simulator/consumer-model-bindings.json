@@ -7,10 +7,10 @@
     "lean/CardanoKeri/ConsumerBytes.lean": "aada35948da9b281a26757824e3a3d29a21a35ed3c9e66bfff082ef82df23a2b",
     "lean/CardanoKeri/ConsumerBytesGoals.lean": "4822023b95c0a3ed0f99b5ee09784e5beb3700582611a80f867defc35cbcdae4",
     "lean/CardanoKeri/ConsumerBytesVectors.lean": "1141795ec4d9a48bcddb92d452ab9aebda17ba6921cb67b62613f9222619916d",
-    "lean/CardanoKeri/ConsumerControls.lean": "e2f6f619bd85240f886c2729ddba5230f5523f99196764077499039d7b8b2b37",
+    "lean/CardanoKeri/ConsumerControls.lean": "d158ddaf64f5f844dbb63cbf2765c6b767c08db62eb730b6767054d3af8e77a9",
     "lean/CardanoKeri/ConsumerFixtures.lean": "9dce5ea79d611f6744235622af939cc477cf071628043e5207a566d328b83d27",
     "lean/CardanoKeri/ConsumerGoals.lean": "9b32f02c7c5e51f7984c56fd82e0cbb8d6fd662519e5237498d1f0177723429a",
-    "lean/CardanoKeri/ConsumerIdentity.lean": "dae6aad7f823cdf7bf80d2b6e976abaa865bd001af1dc3be23a7a6844c285766",
+    "lean/CardanoKeri/ConsumerIdentity.lean": "3f79ff3090960bfb353832e928368067ead93cdf321cb691e7548a15dc1b7987",
     "lean/CardanoKeri/ConsumerJourney.lean": "70547565dcd6fa11b1d3b003d6693c3e30a138ac6609c63c880ff31ca218d888",
     "lean/CardanoKeri/ConsumerWire.lean": "ea007542dd908c821e79925fdaa925bbc08427777f6aa34cf85b2c1baba90046",
     "lean/ConsumerTraceDriver.lean": "63ee6ed8c353a28f6f5c59ca28b7bc97fd85f7171fd075bfecb898f8e385f4bf",
@@ -18,7 +18,7 @@
     "lean/lakefile.lean": "554ac681b2b23be1a781753b370caed924d9a8936be527b3c1fc0712fb1f753a",
     "simulator/consumer-cli.mjs": "d679c03ad4cdba6eb7ba798831c65a0b7874e35a95d578eafbf895e1fe25fb36",
     "simulator/consumer-core.mjs": "70cad7ddec66181c2a00d6365700b02cec4bb172fffa07a64a792e6a42055186",
-    "simulator/consumer-corpus.json": "9ed9bef30bca9f0f5491ec8e692858a13a5c2c88faa8dff3bade17e5aad3d842",
+    "simulator/consumer-corpus.json": "9333282d6941c03126dbcb948c214cd7ba51df2ee40a9d4418fd754aa8a7b895",
     "simulator/consumer-properties.mjs": "2e74b39206dba2784b6660cc1b816ad8ac0695d5f872b40b71bdf8d16fa96d7b"
   },
   "properties": [

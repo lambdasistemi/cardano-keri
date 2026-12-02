@@ -286,7 +286,6 @@ def bookRegistration (i : Interpretation) (env : Env) (rp : CardanoKeri.Registry
   | some (.registration data) =>
     match configurationOf i release data.registry o with
     | some c =>
-      c.parameters.minimumTip == rp.tip &&
       registrationShape .none i.hash i.code release output data &&
       data.registry.policy == release.statePolicy &&
       data.holdingAddress == c.checkpointCredential &&
@@ -424,7 +423,6 @@ def bookTermination (i : Interpretation) (rp : CardanoKeri.Registry.Params)
     (registry : TokenId) (key : Key) : Bool :=
   match configurationOf i release registry o with
   | some c =>
-    c.parameters.minimumTip == rp.tip &&
     registry.policy == release.statePolicy &&
     convictedPending i rp c registry key input &&
     terminationShape .none i.hash i.code release output registry key &&

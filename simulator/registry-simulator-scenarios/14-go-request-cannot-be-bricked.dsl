@@ -20,7 +20,6 @@ params:
   D: 10
   Mc: 4
   Mr: 2
-  tip: 1
 plugin: 7
 actors:
   6: "authorized bond recipient"

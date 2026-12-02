@@ -27,7 +27,7 @@ function execute(p, env, s, action) {
   let after = s, moved = flow({});
   if (kind === 'bookRegistration') {
     const b = a.booking;
-    require(b.request.carrierAda >= p.Mc + p.D && b.request.declaredTip === p.tip, 'keri-registration-value-mismatch');
+    require(b.request.carrierAda >= p.Mc + p.D && b.request.declaredTip === s.config.maxFee, 'keri-registration-value-mismatch');
     require(A.bookingAttested(env.bookings, s.config.applicationPolicy, b.request), 'keri-inception-refused');
     const next = E.bookRegistration(world, b);
     after = { ...s, registrations: [b, ...s.registrations] };
@@ -45,11 +45,12 @@ function execute(p, env, s, action) {
       const { pendingReference, position, ...publicBooking } = b;
       const spend = { reference: pendingReference, aid: r.key, position };
       require(E.equal(c.pendingSpend, spend), 'keri-conviction-required');
-      require(r.key === a.aid && r.destination === c.original.output && E.equal(b.custodyInputs, [c.original]) && c.minAda === p.Mc && r.carrierAda === p.Mr && r.declaredTip === p.tip && r.contents.lovelace === p.Mr + p.tip, 'keri-termination-binding-mismatch');
+      require(r.key === a.aid && r.destination === c.original.output && E.equal(b.custodyInputs, [c.original]) && c.minAda === p.Mc && r.carrierAda === p.Mr && r.declaredTip === s.config.maxFee && r.contents.lovelace === p.Mr + s.config.maxFee, 'keri-termination-binding-mismatch');
       const next = E.bookTermination(world, publicBooking);
       after = { ...s, carriers: s.carriers.filter(old => old.aid !== a.aid), terminations: [{ booking: publicBooking, payload: { spend, aid: a.aid, token: c.token, original: c.original, booker: a.booker, bookingFee: a.fee } }, ...s.terminations] };
       require(E.equal(toWorld(after), next), 'keri-termination-reconstruction-mismatch');
-      moved = flow({ premium: [a.booker, p.Mc - p.Mr - p.tip], bookingFee: a.fee, intoRequest: p.Mr + p.tip });
+      const intoRequest = p.Mr + s.config.maxFee;
+      moved = flow({ premium: [a.booker, p.Mc > intoRequest ? p.Mc - intoRequest : 0n], bookingFee: a.fee, intoRequest });
     }
   } else if (kind === 'fold') {
     require(a.expectedGen === s.gen, 'keri-generation-mismatch');
@@ -132,7 +133,7 @@ export function checkCorpus(doc) {
       if (!trace.cells.length) throw Error(`empty trace ${trace.name}`);
       chain(trace.cells, init(trace.cells[0].input.config), trace.name);
     }
-    if (doc.grid.length !== 12 || doc.boundaries.length !== 144) throw Error('boundary census');
+    if (doc.grid.length !== 12 || doc.boundaries.length !== 150) throw Error('boundary census');
     doc.grid.forEach((c, i) => inspect(c, `local[${i}]`));
     doc.boundaries.forEach((c, i) => inspect(c, `economic[${i}]`));
     if (!doc.stories.length || doc.stories.some((s, i) => !Number.isSafeInteger(s.id) || s.id < 1 || s.id > 15 || (i > 0 && s.id <= doc.stories[i - 1].id))) throw Error('story roster');
@@ -209,8 +210,8 @@ export function checkScenario(scenario, name = scenario.slug) {
 
 export function newSession(params, config, env) {
   const state = init(config);
-  decodeInput(params, env, state, { convictCkpt: { aid: 0 } });
-  return { params: structuredClone(params), env: validateEnv(env), state };
+  const [release] = decodeInput(params, env, state, { convictCkpt: { aid: 0 } });
+  return { params: E.toWire(release), env: validateEnv(env), state };
 }
 export function attempt(session, action) {
   const result = stepFn(session.params, session.env, action, session.state);

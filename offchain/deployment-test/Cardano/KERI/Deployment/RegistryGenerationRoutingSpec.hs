@@ -25,6 +25,7 @@ import Cardano.KERI.Deployment.RegistryDeploySpec (noFaults, walletAddress)
 import Cardano.KERI.Deployment.RegistryFiles (ReferenceRecord (..), ScriptReference (..), writeDeploymentFiles)
 import Cardano.KERI.Deployment.RegistryKoiosCommandSpec (Wired (..), wire)
 import Cardano.KERI.Deployment.RegistryProvider (Openers (..))
+import Cardano.KERI.Deployment.RegistryTestSupport (koiosStyle, testKeyFile, testProvider)
 import Cardano.KERI.Deployment.Script (Blueprint, loadBlueprint)
 import Cardano.Ledger.TxIn (TxIn)
 import Control.Exception (IOException, bracket, try)
@@ -36,14 +37,13 @@ import Data.List (isInfixOf)
 import Data.Set qualified as Set
 import Data.Text (Text)
 import Paths_cardano_keri (getDataFileName)
+import Singular.CLI.FlagGroup (Signer (..))
 import System.Directory (createDirectory, withCurrentDirectory)
 import System.Environment (getEnv, lookupEnv, setEnv, unsetEnv)
 import System.Exit (ExitCode (..))
 import System.FilePath ((</>))
 import System.IO (hPutStrLn, stderr)
 import System.IO.Temp (withSystemTempDirectory)
-import Cardano.KERI.Deployment.RegistryTestSupport (koiosStyle, testKeyFile, testProvider)
-import Singular.CLI.FlagGroup (Signer (..))
 import Test.Hspec
 
 variable :: String

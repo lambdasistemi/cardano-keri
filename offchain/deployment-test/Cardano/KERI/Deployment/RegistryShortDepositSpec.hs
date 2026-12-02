@@ -28,6 +28,7 @@ import Cardano.KERI.Deployment.RegistryDeploySpec (Faults (..), noFaults, testTe
 import Cardano.KERI.Deployment.RegistryFiles (writeDeploymentFiles)
 import Cardano.KERI.Deployment.RegistryRegister
 import Cardano.KERI.Deployment.RegistryRequest (registrationOfOutput)
+import Cardano.KERI.Deployment.RegistryTestSupport (koiosStyle, testKeyFile, testProvider)
 import Cardano.KERI.Deployment.TransactionRuntime (TransactionRuntime (..))
 import Cardano.Ledger.Alonzo.Plutus.Evaluate (TransactionScriptFailure (UnknownTxIn))
 import Cardano.Ledger.Api.Tx (bodyTxL)
@@ -49,14 +50,13 @@ import Data.Map.Strict qualified as Map
 import Data.Maybe (fromJust)
 import Lens.Micro ((^.))
 import Paths_cardano_keri (getDataFileName)
+import Singular.CLI.FlagGroup (Signer (..))
 import System.Directory (createDirectory, withCurrentDirectory)
 import System.Environment (getEnv)
 import System.Exit (ExitCode (..))
 import System.FilePath ((</>))
 import System.IO (hPutStrLn, stderr, stdout)
 import System.IO.Temp (withSystemTempDirectory)
-import Cardano.KERI.Deployment.RegistryTestSupport (koiosStyle, testKeyFile, testProvider)
-import Singular.CLI.FlagGroup (Signer (..))
 import Test.Hspec
 
 {- | The registry's minimum deposit (its minimum ADA, checkpoint deposit and freeze bond), read from the terms of the

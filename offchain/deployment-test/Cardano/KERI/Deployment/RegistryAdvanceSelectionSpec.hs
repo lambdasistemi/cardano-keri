@@ -17,6 +17,7 @@ policy only) it refuses by name before any reference output is read.
 -}
 module Cardano.KERI.Deployment.RegistryAdvanceSelectionSpec (spec) where
 
+import Cardano.KERI.Deployment.KoiosRegistryRuntime (KoiosOpened (..))
 import Cardano.KERI.Deployment.RegistryBookingChain
 import Cardano.KERI.Deployment.RegistryBookingCommand
 import Cardano.KERI.Deployment.RegistryBookingCommandSpec (keyAddressText, keyEnvelope, runCaptured)
@@ -24,7 +25,6 @@ import Cardano.KERI.Deployment.RegistryChain (RegistryRuntime (..))
 import Cardano.KERI.Deployment.RegistryDeploy (Deployed (..))
 import Cardano.KERI.Deployment.RegistryDeploySpec (noFaults, walletAddress)
 import Cardano.KERI.Deployment.RegistryFiles (ReferenceRecord (..), ScriptReference (..), writeDeploymentFiles)
-import Cardano.KERI.Deployment.KoiosRegistryRuntime (KoiosOpened (..))
 import Cardano.KERI.Deployment.RegistryProvider (Openers (..))
 import Cardano.Ledger.TxIn (TxIn)
 import Control.Exception (Exception, IOException, bracket, catch, throwIO, try)
@@ -55,9 +55,9 @@ import System.Posix.Types (Fd)
 
 import System.IO.Temp (withSystemTempDirectory)
 
-import System.Posix.Files (fileMode, getSymbolicLinkStatus, setFdMode)
 import Cardano.KERI.Deployment.RegistryTestSupport (testKeyFile, testProvider)
 import Singular.CLI.FlagGroup (Signer (..))
+import System.Posix.Files (fileMode, getSymbolicLinkStatus, setFdMode)
 import Test.Hspec
 
 -- | The registry the command is run over, and the blueprint it is given.

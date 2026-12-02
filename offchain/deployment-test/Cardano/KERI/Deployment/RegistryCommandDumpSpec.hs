@@ -21,6 +21,7 @@ import Cardano.KERI.Deployment.RegistryBookingCommandSpec (Setup (..), openerOve
 import Cardano.KERI.Deployment.RegistryCommand (runRegistryDeployOver)
 import Cardano.KERI.Deployment.RegistryCommandSpec (settingsIn)
 import Cardano.KERI.Deployment.RegistryDeploySpec (Chain (..), chainRuntime, chargedParameters, newChain, noFaults, pricedParameters, walletAddress, walletOutputs)
+import Cardano.KERI.Deployment.RegistryTestSupport (koiosStyle)
 import Cardano.KERI.Deployment.TransactionRuntime (renderTransactionId, transactionId)
 import Cardano.Ledger.Api.Tx (bodyTxL)
 import Cardano.Ledger.Api.Tx.Body (feeTxBodyL, inputsTxBodyL, outputsTxBodyL)
@@ -45,7 +46,6 @@ import System.Environment (getEnv, lookupEnv)
 import System.Exit (ExitCode (..))
 import System.IO (hPutStrLn, stderr)
 import System.IO.Temp (withSystemTempDirectory)
-import Cardano.KERI.Deployment.RegistryTestSupport (koiosStyle)
 import Test.Hspec
 
 line :: String -> Int -> ConwayTx -> String

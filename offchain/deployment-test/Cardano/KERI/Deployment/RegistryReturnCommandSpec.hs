@@ -26,6 +26,7 @@ import Cardano.KERI.Deployment.RegistryCommandSpec (capturing, capturingLive)
 import Cardano.KERI.Deployment.RegistryDeploy (Deployed (..))
 import Cardano.KERI.Deployment.RegistryDeploySpec (Faults (..), noFaults, walletAddress)
 import Cardano.KERI.Deployment.RegistryFiles (writeDeploymentFiles)
+import Cardano.KERI.Deployment.RegistryTestSupport (koiosStyle, testKeyFile, testPayer, testProvider)
 import Cardano.KERI.Deployment.RegistryTransactions (plutusAddressOf)
 import Cardano.KERI.Deployment.TransactionRuntime (TransactionRuntime (..), renderTransactionId, transactionId)
 import Cardano.Ledger.Address (Addr (..), serialiseAddr)
@@ -48,14 +49,13 @@ import Data.List (isInfixOf, stripPrefix)
 import Data.Maybe (fromJust)
 import Data.Text qualified as T
 import Lens.Micro ((.~), (^.))
+import Singular.CLI.FlagGroup (Signer (..))
 import System.Directory (createDirectory, listDirectory, withCurrentDirectory)
 import System.Environment (getEnv)
 import System.Exit (ExitCode (..))
 import System.FilePath ((</>))
 import System.IO (hPutStrLn, stderr, stdout)
 import System.IO.Temp (withSystemTempDirectory)
-import Cardano.KERI.Deployment.RegistryTestSupport (koiosStyle, testKeyFile, testPayer, testProvider)
-import Singular.CLI.FlagGroup (Signer (..))
 import Test.Hspec
 
 -- | A registry with a request booked for the single export, the tip at the first slot the chain shows at the deadline.

@@ -16,19 +16,19 @@ module Cardano.KERI.Deployment.RegistryTestSupport (
     koiosStyle,
 ) where
 
+import Cardano.Crypto.DSIGN (Ed25519DSIGN, SignKeyDSIGN)
+import Cardano.Crypto.DSIGN.Class (rawDeserialiseSignKeyDSIGN, rawSerialiseSignKeyDSIGN)
 import Cardano.KERI.Deployment.KoiosRegistryRuntime (KoiosAccess (..))
 import Cardano.KERI.Deployment.NodeSocketRuntime (KeySource (..), NodeAccess (..), RegistryOpener)
 import Cardano.KERI.Deployment.RegistryProvider (Openers (..))
-import Cardano.Crypto.DSIGN (Ed25519DSIGN, SignKeyDSIGN)
-import Cardano.Crypto.DSIGN.Class (rawDeserialiseSignKeyDSIGN, rawSerialiseSignKeyDSIGN)
 import Data.Aeson (Value, encode, object, (.=))
 import Data.ByteArray.Encoding (Base (Base16), convertToBase)
 import Data.ByteString qualified as BS
 import Data.ByteString.Char8 qualified as B8
+import Data.ByteString.Lazy qualified as BL
 import Data.Maybe (fromJust)
 import Data.Text (Text)
 import Data.Text qualified as T
-import Data.ByteString.Lazy qualified as BL
 import Singular.CLI.FlagGroup (OpenedVault (..), Signer (..))
 import Singular.Registry.ProviderSettings (ProviderSettings (..))
 import Singular.Registry.Wallet (Wallet (..), bech32Address, walletFromSignKey, walletSignKey)
@@ -46,7 +46,7 @@ testProvider magic =
         , providerTimeDirectory = Nothing
         }
 
-{- | The key of the spec payer: a key no other example uses as a wrong one. -}
+-- | The key of the spec payer: a key no other example uses as a wrong one.
 payerKey :: SignKeyDSIGN Ed25519DSIGN
 payerKey = fromJust (rawDeserialiseSignKeyDSIGN (BS.replicate 32 0x77))
 

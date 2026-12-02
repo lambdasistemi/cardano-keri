@@ -28,7 +28,7 @@ import Cardano.KERI.Deployment.RegistryKoiosCommandSpec (
     handedOver,
     idText,
     koiosAt,
-        wireWith,
+    wireWith,
     withDeploy,
  )
 import Cardano.KERI.Deployment.RegistryWindow (installNodeWindow, koiosValidityEnd, resolveTimeSource)
@@ -378,6 +378,7 @@ runKoios setup = withDeploy $ \c -> do
 {- | The deployment on the node socket: the chain's runtime with the observation the node would give, the production
 installation of the window over the node's own tip, and a tip that moves as each transaction is submitted.
 -}
+
 -- | The tip each build saw: the start, and a step further for each transaction handed over before it.
 tipOfBuild :: Setup -> Int -> Integer
 tipOfBuild setup n = setStartSlot setup + setStep setup * toInteger n

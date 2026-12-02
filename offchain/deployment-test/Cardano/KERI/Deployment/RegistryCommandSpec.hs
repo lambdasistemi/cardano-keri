@@ -18,9 +18,6 @@ import Cardano.KERI.ChainQuery.ReleaseIdentity (decodeReleaseIdentity)
 import Cardano.KERI.Deployment.Registry (RegistryTerms (..))
 import Cardano.KERI.Deployment.RegistryChain (RegistryRuntime (..))
 import Cardano.KERI.Deployment.RegistryCommand
-import Cardano.KERI.Deployment.RegistryTestSupport (koiosStyle, testKeyFile, testProvider)
-import Cardano.KERI.Deployment.ReleaseTerms (releaseDeposit, releaseFreezeBond, releasePremium, releaseTerminationCarrier)
-import Singular.CLI.FlagGroup (Signer (..))
 import Cardano.KERI.Deployment.RegistryDeploy
 import Cardano.KERI.Deployment.RegistryDeploySpec (
     Chain (..),
@@ -37,6 +34,8 @@ import Cardano.KERI.Deployment.RegistryDeploySpec (
     walletOutputs,
  )
 import Cardano.KERI.Deployment.RegistryFiles (decodeReferenceRecord, readDeploymentFiles)
+import Cardano.KERI.Deployment.RegistryTestSupport (koiosStyle, testKeyFile, testProvider)
+import Cardano.KERI.Deployment.ReleaseTerms (releaseDeposit, releaseFreezeBond, releasePremium, releaseTerminationCarrier)
 import Cardano.KERI.Deployment.Script (CheckpointTerms (..))
 import Cardano.KERI.Deployment.TransactionRuntime (TransactionRuntime (..), renderTransactionId, transactionId)
 import Cardano.Ledger.Hashes (unsafeMakeSafeHash)
@@ -52,6 +51,7 @@ import Data.Maybe (fromJust)
 import Data.Set qualified as Set
 import Data.Text qualified as T
 import GHC.IO.Handle (hDuplicate, hDuplicateTo)
+import Singular.CLI.FlagGroup (Signer (..))
 import System.Directory (createDirectory, createDirectoryIfMissing, doesDirectoryExist, listDirectory, withCurrentDirectory)
 import System.Environment (getEnv)
 import System.Exit (ExitCode (..))

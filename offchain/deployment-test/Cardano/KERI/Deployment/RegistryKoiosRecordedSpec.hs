@@ -22,6 +22,7 @@ import Cardano.KERI.Deployment.RegistryChain (ValidityEnd (..))
 import Cardano.KERI.Deployment.RegistryCommand
 import Cardano.KERI.Deployment.RegistryCommandSpec (capturing)
 import Cardano.KERI.Deployment.RegistryProvider
+import Cardano.KERI.Deployment.RegistryTestSupport (testKeyFile, testProvider)
 import Cardano.KERI.Deployment.TransactionRuntime (transactionId)
 import Cardano.Ledger.Address (AccountAddress)
 import Cardano.Ledger.Api.Tx (bodyTxL)
@@ -39,14 +40,13 @@ import Data.Foldable (toList)
 import Data.IORef (modifyIORef', newIORef, readIORef)
 import Data.Set qualified as Set
 import Lens.Micro ((&), (.~), (^.))
+import Singular.CLI.FlagGroup (Signer (..))
 import Singular.Registry.Signing (signedTx)
 import System.Environment (getEnv)
 import System.Exit (ExitCode (..))
 import System.FilePath ((</>))
 import System.IO (stderr, stdout)
 import System.IO.Temp (withSystemTempDirectory)
-import Cardano.KERI.Deployment.RegistryTestSupport (testKeyFile, testProvider)
-import Singular.CLI.FlagGroup (Signer (..))
 import Test.Hspec
 
 type Funds = [(TxIn, TxOut ConwayEra)]

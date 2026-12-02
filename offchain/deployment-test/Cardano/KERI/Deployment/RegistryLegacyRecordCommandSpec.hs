@@ -21,6 +21,8 @@ import Cardano.KERI.Deployment.RegistryBookingCommand
 import Cardano.KERI.Deployment.RegistryCommandSpec (capturing)
 import Cardano.KERI.Deployment.RegistryDeploy (Deployed (..))
 import Cardano.KERI.Deployment.RegistryFiles (writeDeploymentFiles)
+import Cardano.KERI.Deployment.RegistryProvider (Openers (..))
+import Cardano.KERI.Deployment.RegistryTestSupport (koiosStyle, testKeyFile, testProvider)
 import Control.Exception (SomeException, fromException, try)
 import Control.Monad (forM_)
 import Data.IORef (modifyIORef', newIORef, readIORef)
@@ -29,15 +31,13 @@ import Data.Maybe (fromMaybe)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Paths_cardano_keri (getDataFileName)
+import Singular.CLI.FlagGroup (Signer (..))
 import System.Directory (copyFile, createDirectory, withCurrentDirectory)
 import System.Environment (getEnv)
 import System.Exit (ExitCode (..))
 import System.FilePath ((</>))
 import System.IO (hPutStrLn, stderr, stdout)
 import System.IO.Temp (withSystemTempDirectory)
-import Cardano.KERI.Deployment.RegistryTestSupport (koiosStyle, testKeyFile, testProvider)
-import Cardano.KERI.Deployment.RegistryProvider (Openers (..))
-import Singular.CLI.FlagGroup (Signer (..))
 import Test.Hspec
 
 -- | The files of the genuine version 1 deployment, copied where a command reads them.

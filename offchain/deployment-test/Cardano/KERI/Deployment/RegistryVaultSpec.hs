@@ -48,11 +48,10 @@ import Cardano.KERI.Deployment.RegistryCommandSpec (capturing)
 import Cardano.KERI.Deployment.RegistryDeploy (Deployed (..))
 import Cardano.KERI.Deployment.RegistryDeploySpec (noFaults, walletAddress)
 import Cardano.KERI.Deployment.RegistryFiles (writeDeploymentFiles)
+import Cardano.KERI.Deployment.RegistryTestSupport (koiosStyle, testKeyFile, testProvider)
 import Cardano.KERI.Deployment.TransactionRuntime (TransactionRuntime (..), signWithPaymentKey)
 import Cardano.Ledger.Address (Addr)
 import Control.Concurrent (threadDelay)
-import Cardano.KERI.Deployment.RegistryTestSupport (koiosStyle, testProvider, testKeyFile)
-import Singular.CLI.FlagGroup (Signer (..))
 import Control.Exception (IOException, bracket, finally, try)
 import Control.Monad (forM_, unless, void, when)
 import Crypto.Random (getRandomBytes)
@@ -67,6 +66,7 @@ import Data.IORef (modifyIORef', newIORef, readIORef)
 import Data.List (isInfixOf)
 import Data.Maybe (fromJust)
 import Paths_cardano_keri (getDataFileName)
+import Singular.CLI.FlagGroup (Signer (..))
 import Singular.CLI.Passphrase (
     PassphraseRefusal (..),
     mkPassphrase,
@@ -267,7 +267,8 @@ runners =
                     }
     register directory given =
         runIn directory $ \opener ->
-            runRegistryRegisterOver (hPutStrLn stderr)
+            runRegistryRegisterOver
+                (hPutStrLn stderr)
                 (koiosStyle opener)
                 RegistryRegisterSettings
                     { rgProvider = testProvider (givenMagic given)
@@ -281,7 +282,8 @@ runners =
                     }
     fold directory given =
         runIn directory $ \opener ->
-            runRegistryFoldOver (hPutStrLn stderr)
+            runRegistryFoldOver
+                (hPutStrLn stderr)
                 (koiosStyle opener)
                 RegistryFoldSettings
                     { rfProvider = testProvider (givenMagic given)
@@ -294,7 +296,8 @@ runners =
                     }
     returned directory given =
         runIn directory $ \opener ->
-            runRegistryReturnOver (hPutStrLn stderr)
+            runRegistryReturnOver
+                (hPutStrLn stderr)
                 (koiosStyle opener)
                 RegistryReturnSettings
                     { rnProvider = testProvider (givenMagic given)
@@ -675,8 +678,9 @@ spec = describe "#553 the registry commands sign with a wallet vault" $ beforeAl
                 reachedBy >>= (\reached -> length reached `shouldBe` 1)
                 err `shouldSatisfy` (not . ("marker-variable-passphrase-00" `isInfixOf`))
 
--- | The typed signer a given key choice names: a key file, or a vault with the descriptor its passphrase is read from. A choice of both, or of
--- neither, is the reader's to refuse and is covered where the reader is tested.
+{- | The typed signer a given key choice names: a key file, or a vault with the descriptor its passphrase is read from. A choice of both, or of
+neither, is the reader's to refuse and is covered where the reader is tested.
+-}
 signerOf :: Given -> Signer
 signerOf given = case (givenFile given, givenVault given) of
     (Just path, _) -> SignerKeyFile path

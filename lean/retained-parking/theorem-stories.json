@@ -4,11 +4,11 @@
   "singular": "d69ab005c3b710aeebf033d3c5cd08c56feb5643",
   "sources": {
     "lean/CardanoKeri/AbandonmentExamples.lean": "72eab457ec9bd5c40829bc7c95d29ad20acdd528204e3903f8d406b7553f954d",
-    "lean/CardanoKeri/Application.lean": "4bed3d1b50fa584c3cb0a9c98d2ca00377a753bcbdc28fc6f697a2dff10c3859",
+    "lean/CardanoKeri/Application.lean": "655a643859479df57db82500f33226d58b64789e98704b83c28d5290579bf1af",
     "lean/CardanoKeri/ApplicationCustodyExample.lean": "44d65426ee912989deb9083d9bc9e1b944eb3013f39546f791c70fbbf384052b",
     "lean/CardanoKeri/ApplicationCustodyHistory.lean": "e76a75285f359a8b35b6468bae0e07a8442ac867aae59ff9641ed37ca5dac380",
-    "lean/CardanoKeri/ApplicationGoals.lean": "83e2f478179a246d6ed822c779da12816be2853347dce74d698c542f4e1f7a8a",
-    "lean/CardanoKeri/ApplicationVectors.lean": "3c1874fcbef33aa6108153f75f978bfad8184757e79b0adbd85749b63cafb695",
+    "lean/CardanoKeri/ApplicationGoals.lean": "f7bf7220dc7f905a010541ae0192101fa04871c6cfcf57a642f5bfa5df06cb6d",
+    "lean/CardanoKeri/ApplicationVectors.lean": "b5788151ca0e29d01f45d7b2fd5e3fea5961660288c2ef918c77a89c099e9ca0",
     "lean/CardanoKeri/Attestation.lean": "1433e93bd2f2cdf7517b2fb72379bc4d30004e5a5173da34384642ceb46485db",
     "lean/CardanoKeri/AttestationFixtures.lean": "e0b60e59b19892ea2dff87d8f8f502e9b203ae217db197f980d6fe89db07f3fc",
     "lean/CardanoKeri/AttestationGoals.lean": "e3fb6f8dcf1655ac431a6e70b04203205c4439defe2b768e7fda0e29232a986e",
@@ -34,16 +34,16 @@
     "lean/CardanoKeri/CheckpointSystemWire.lean": "24ea2d534f5dd0e95695bee209a1b7e62313fecbbb1f022f1167b926904f34f9",
     "lean/CardanoKeri/CheckpointTraceWire.lean": "06230f0aaf7ac8a69d20478004456e30a26cdc9ff70e8de4db18abfac8d8821d",
     "lean/CardanoKeri/CheckpointValue.lean": "8add3b57d8996e6363bf5c2b174927d4be9f2949c21c151c6a32742e9121dc29",
-    "lean/CardanoKeri/CheckpointValueGoals.lean": "e0aaa89467ff8c649782c41f71cc650e24f4c8a951a34a8684f74364d5793e18",
+    "lean/CardanoKeri/CheckpointValueGoals.lean": "cd970695f5786e53afad11b47859de39fb678126f5173bec3234914696d0777c",
     "lean/CardanoKeri/CheckpointValueVectors.lean": "28a7c0639e77f93f47d3ce5aa0a131f0c5df466efca253260d08f6b6c64e630f",
     "lean/CardanoKeri/ConcreteConvictionGoals.lean": "3cdd76ac850576d27bf7e7ace3e38e3dee34f2a3cc089af062a61c5b96ae6738",
     "lean/CardanoKeri/ConsumerBytes.lean": "aada35948da9b281a26757824e3a3d29a21a35ed3c9e66bfff082ef82df23a2b",
     "lean/CardanoKeri/ConsumerBytesGoals.lean": "4822023b95c0a3ed0f99b5ee09784e5beb3700582611a80f867defc35cbcdae4",
     "lean/CardanoKeri/ConsumerBytesVectors.lean": "1141795ec4d9a48bcddb92d452ab9aebda17ba6921cb67b62613f9222619916d",
-    "lean/CardanoKeri/ConsumerControls.lean": "e2f6f619bd85240f886c2729ddba5230f5523f99196764077499039d7b8b2b37",
+    "lean/CardanoKeri/ConsumerControls.lean": "d158ddaf64f5f844dbb63cbf2765c6b767c08db62eb730b6767054d3af8e77a9",
     "lean/CardanoKeri/ConsumerFixtures.lean": "9dce5ea79d611f6744235622af939cc477cf071628043e5207a566d328b83d27",
     "lean/CardanoKeri/ConsumerGoals.lean": "9b32f02c7c5e51f7984c56fd82e0cbb8d6fd662519e5237498d1f0177723429a",
-    "lean/CardanoKeri/ConsumerIdentity.lean": "dae6aad7f823cdf7bf80d2b6e976abaa865bd001af1dc3be23a7a6844c285766",
+    "lean/CardanoKeri/ConsumerIdentity.lean": "3f79ff3090960bfb353832e928368067ead93cdf321cb691e7548a15dc1b7987",
     "lean/CardanoKeri/ConsumerJourney.lean": "70547565dcd6fa11b1d3b003d6693c3e30a138ac6609c63c880ff31ca218d888",
     "lean/CardanoKeri/ConsumerWire.lean": "ea007542dd908c821e79925fdaa925bbc08427777f6aa34cf85b2c1baba90046",
     "lean/CardanoKeri/InceptionPrefix.lean": "0015ba995de1bc35cc4debc961c2149d3faf0052bcdc41eab22111f584d0156a",
@@ -51,7 +51,7 @@
     "lean/CardanoKeri/ReaderStatus.lean": "9683c557a871ce83399b742bfdb44085a08456418d89dc36f64c5634f20c36b3",
     "lean/CardanoKeri/ReaderStatusGoals.lean": "363e7ef8b77f55de5f88bb83681b656c9ce621543da7d8bd14ed9f59145b85db",
     "lean/CardanoKeri/ReaderStatusVectors.lean": "d094d26fa54db2442feeb558d54e591a141607945d1522d666356704902e5697",
-    "lean/CardanoKeri/Registry.lean": "6e6a7de479208bc1159371542f7cd668410468d3ec5453ee4fcc4e85ce807266",
+    "lean/CardanoKeri/Registry.lean": "03247ad0fa62dbe7da3fa5191a039943e7adb5197ab675809ba6d1f35fc0d9e4",
     "lean/CardanoKeri/RegistryAdapterFacts.lean": "212cb4a5a5710404e3b5c52733feb127720f9141f5deb379e4e50ce6345ea425",
     "lean/CardanoKeri/RegistryAgreement.lean": "a36f748cac760c93a3c5b122713181527886cee34c3555fc9f7daa7ee2a6fdba",
     "lean/CardanoKeri/RegistryAuthorization.lean": "d4cdb3fc36c032e04ac4a79fb876498ffc2527167a22947a9e596cb6fe5e706d",
@@ -59,19 +59,19 @@
     "lean/CardanoKeri/RegistryCompleteness.lean": "629d11eeffda1af3d367c9333e3c7ef4e15f4f9fdb5b5cab9a8994a1b105dc52",
     "lean/CardanoKeri/RegistryCustody.lean": "a63eaeb3edd3ce55c25913f52f90530a1c888699848cf7bc1f80d33882ab23a5",
     "lean/CardanoKeri/RegistryFold.lean": "4f4e2a055c0011277868ed48e224807edb0fc66b49dfe501b02a455445b33b2a",
-    "lean/CardanoKeri/RegistryGoals.lean": "b3282467a31da19cfde560bcc59c85474fd1bdce40634b4c327bb92a27a26b83",
+    "lean/CardanoKeri/RegistryGoals.lean": "d11a74cd8c7c1cb216f27a123782dff128ea41173fb003db2ad31fae69cb6fa1",
     "lean/CardanoKeri/RegistryInception.lean": "114f72402ada0edea25ff051a21b12798b8d00f17f76361920bdba18ffdbafcd",
     "lean/CardanoKeri/RegistryInvariant.lean": "6046b2b3bddceb4a471aa5105db03d4419779082b235952ff5b5f0ac673a8fd2",
-    "lean/CardanoKeri/RegistryLifecycleExamples.lean": "0b3dd0aab97938be687b1a19f8556899c0caf90e5143cc91af0e659de8eb7f56",
-    "lean/CardanoKeri/RegistryMetadata.lean": "59db598868b8a06372b93ede1bfc48009b4558cd10e196d323c35b3826213973",
+    "lean/CardanoKeri/RegistryLifecycleExamples.lean": "c54d52a2f35a36db538ba9f768d65fb881e715b67d3b30ee05d2e9b0f052ccf1",
+    "lean/CardanoKeri/RegistryMetadata.lean": "f5727e2328bed1df06308c80ae8b9d2c61e9ea69038e317b4c725fa23a69f56b",
     "lean/CardanoKeri/RegistryReach.lean": "c855e68aa2965b3aa8cab39025f28affeb20099a7d59d60b86624ebd6983a1ed",
     "lean/CardanoKeri/RegistryReplay.lean": "9b3bfde641498235e5945b9e4475b3d5e436533af2a3cc9827474cb14c904d6a",
     "lean/CardanoKeri/RegistryRequestLifecycle.lean": "d0771f3b92614b6834a949bacc0ad6abcc22d8d6f59cefd4f58e2703f7001d95",
-    "lean/CardanoKeri/RegistryScenarioFixtures.lean": "cc77d7a8bb2895d813d7260ae18b90c97536f0654860a7b17deb10005d04bdfa",
+    "lean/CardanoKeri/RegistryScenarioFixtures.lean": "77bc82d83b2b326e891f2ad87ada1c3f9094d7cad10d02d0cfedff0cae6b1d52",
     "lean/CardanoKeri/RegistryTermination.lean": "5c9b9fd0f221d194be42ff5d3236fd3d48c8a3fd35f045aa39d0605a7d4d4660",
-    "lean/CardanoKeri/RegistryTraceWire.lean": "74fc38bca5740adbe11a54a26ba7797494f738740002aab8e1700348d5c09e32",
+    "lean/CardanoKeri/RegistryTraceWire.lean": "85300b3caa8f3913c5ff13469322bc08620b23674b956f6647c27248dd3b7746",
     "lean/CardanoKeri/ReleaseEconomics.lean": "c627ba5b4300e63902e58b240aeaa33315e5e961fe7d2975c956ef96bf6f1615",
-    "lean/CardanoKeri/ReleaseEconomicsGoals.lean": "a6ff10beb3c8938262c4f857e86713bfe7e6d5524baf5ec9fe55130066f6c75f",
+    "lean/CardanoKeri/ReleaseEconomicsGoals.lean": "0f82c6c6022b24a8f9434a31bd27a8c532da6fccc71b7c3bfc62e3d16526aed5",
     "lean/CardanoKeri/Samaritan.lean": "6a1bfd7b2b83d7497f68ef50480a47b155a1c7cf4ee1837a5a72c231570cedbb"
   },
   "rows": [
@@ -1409,15 +1409,15 @@
       "declaration": "CardanoKeri.Application.carrier_floor_matches_economic",
       "path": "lean/CardanoKeri/ApplicationGoals.lean",
       "line": 1408,
-      "statement": "theorem carrier_floor_matches_economic (rp : CardanoKeri.Registry.Params)\n    (b : Singular.RegistrationBooking) (data : RegistrationData)\n    (carrier : b.request.carrierAda = data.deposit) (tip : b.request.declaredTip = rp.tip) :\n    CardanoKeri.Registry.registrationShape rp b ↔ rp.Mc + rp.D ≤ data.deposit",
-      "statementSha256": "6a1702fa0422573e370a13cbb451522faaf9cb34460b01dd6060e1dfffd104af",
-      "sourceStory": "**The KERI carrier floor is the economic one.**\nGiven an economic registration booking whose carrier is the committed deposit\nand whose declared tip is the economic tip.\nWhen the economic registration shape is read.\nThen it holds exactly when the deposit is at least the registry's minimum ADA\nplus its deposit.",
+      "statement": "theorem carrier_floor_matches_economic (rp : CardanoKeri.Registry.Params)\n    (cfg : Singular.Config) (b : Singular.RegistrationBooking) (data : RegistrationData)\n    (carrier : b.request.carrierAda = data.deposit) (tip : b.request.declaredTip = cfg.minimumTip) :\n    CardanoKeri.Registry.registrationShape rp cfg b ↔ rp.Mc + rp.D ≤ data.deposit",
+      "statementSha256": "62af3e9ebacd21081761657a06f41dcc0f1283bfaff41de803c7853d94661a24",
+      "sourceStory": "**The KERI carrier floor is the economic one.**\nGiven an economic registration booking whose carrier is the committed deposit\nand whose declared tip equals the configured minimum.\nWhen the economic registration shape is read.\nThen it holds exactly when the deposit is at least the registry's minimum ADA\nplus its deposit.",
       "story": {
-        "given": "(rp : CardanoKeri.Registry.Params)\n    (b : Singular.RegistrationBooking) (data : RegistrationData)\n    (carrier : b.request.carrierAda = data.deposit) (tip : b.request.declaredTip = rp.tip)",
+        "given": "(rp : CardanoKeri.Registry.Params)\n    (cfg : Singular.Config) (b : Singular.RegistrationBooking) (data : RegistrationData)\n    (carrier : b.request.carrierAda = data.deposit) (tip : b.request.declaredTip = cfg.minimumTip)",
         "when": "Evaluate the KERI application judgement on the application-held observation, booking, spend or approval named by this theorem.",
-        "then": "CardanoKeri.Registry.registrationShape rp b ↔ rp.Mc + rp.D ≤ data.deposit"
+        "then": "CardanoKeri.Registry.registrationShape rp cfg b ↔ rp.Mc + rp.D ≤ data.deposit"
       },
-      "storySha256": "41358e03b6df6d9498543d394942e27251092d4bcca55c04406af80568ae8205"
+      "storySha256": "658591ae565b37e7001c24489863f89b76a2156e4c431e29a11151cc0a8591d7"
     },
     {
       "declaration": "CardanoKeri.Application.namedInput_mem",
@@ -1562,21 +1562,21 @@
     {
       "declaration": "CardanoKeri.Application.termination_booking_matches_reap",
       "path": "lean/CardanoKeri/ApplicationGoals.lean",
-      "line": 1686,
-      "statement": "theorem termination_booking_matches_reap (rp : CardanoKeri.Registry.Params)\n    (p : ApplicationParameters) (tip : rp.tip = p.minimumTip) (fee : Nat) :\n    terminationLovelace rp p = (CardanoKeri.Samaritan.reap ⟨rp.Mc, rp.Mr, rp.tip, fee, rp.hFund⟩).intoRequest ∧\n      rp.Mc - terminationLovelace rp p =\n        (CardanoKeri.Samaritan.reap ⟨rp.Mc, rp.Mr, rp.tip, fee, rp.hFund⟩).premium",
-      "statementSha256": "d946f33bdfcf3ccdc318e2ab64a09d1f7093d2368b882d33974705921662e0d9",
-      "sourceStory": "**The booking splits the minimum ADA as the economic booking does.**\nGiven the registry's economic parameters, whose tip is the configuration\nrecord's minimum tip, and any external booking fee.\nWhen a termination booking spends the pending output's minimum ADA `Mc` and\nplaces a request of `terminationLovelace`.\nThen the request holds what the economic booking puts into the request\n(`Samaritan.reap`), and what the booker keeps, `Mc` less the request, is the\neconomic premium `Mc - Mr - tip`.",
+      "line": 1690,
+      "statement": "theorem termination_booking_matches_reap (rp : CardanoKeri.Registry.Params)\n    (p : ApplicationParameters) (funded : rp.Mr + p.minimumTip ≤ rp.Mc) (fee : Nat) :\n    terminationLovelace rp p = (CardanoKeri.Samaritan.reap ⟨rp.Mc, rp.Mr, p.minimumTip, fee, funded⟩).intoRequest ∧\n      rp.Mc - terminationLovelace rp p =\n        (CardanoKeri.Samaritan.reap ⟨rp.Mc, rp.Mr, p.minimumTip, fee, funded⟩).premium",
+      "statementSha256": "bdfae924290bd0f288bf3a61f8314c08479b804ee8c5a6f64247efc50bb00854",
+      "sourceStory": "**The booking splits the minimum ADA as the economic booking does.**\nGiven release amounts, a configuration whose minimum tip and termination carrier\nfit in the pending checkpoint, and any external booking fee. The registry creator\ndischarges this premise when building the creation transaction through RegistryDeploy\nand Registry. Any booker can check it against the authenticated reference input and\nthe applied release amounts. No validator enforces the bound today; the configuration\nmint does not receive the carrier amounts.\nWhen a termination booking spends the pending output's minimum ADA `Mc` and\nplaces a request of `terminationLovelace`.\nThen the request holds what the economic booking puts into the request\n(`Samaritan.reap`), and what the booker keeps, `Mc` less the request, is the\neconomic premium `Mc - Mr - tip`.",
       "story": {
-        "given": "(rp : CardanoKeri.Registry.Params)\n    (p : ApplicationParameters) (tip : rp.tip = p.minimumTip) (fee : Nat)",
+        "given": "(rp : CardanoKeri.Registry.Params)\n    (p : ApplicationParameters) (funded : rp.Mr + p.minimumTip ≤ rp.Mc) (fee : Nat)",
         "when": "Evaluate the KERI application judgement on the application-held observation, booking, spend or approval named by this theorem.",
-        "then": "terminationLovelace rp p = (CardanoKeri.Samaritan.reap ⟨rp.Mc, rp.Mr, rp.tip, fee, rp.hFund⟩).intoRequest ∧\n      rp.Mc - terminationLovelace rp p =\n        (CardanoKeri.Samaritan.reap ⟨rp.Mc, rp.Mr, rp.tip, fee, rp.hFund⟩).premium"
+        "then": "terminationLovelace rp p = (CardanoKeri.Samaritan.reap ⟨rp.Mc, rp.Mr, p.minimumTip, fee, funded⟩).intoRequest ∧\n      rp.Mc - terminationLovelace rp p =\n        (CardanoKeri.Samaritan.reap ⟨rp.Mc, rp.Mr, p.minimumTip, fee, funded⟩).premium"
       },
-      "storySha256": "64ba260c752a4c98eab72134ae5671013c94e8548cfe94a5ddee56977350b067"
+      "storySha256": "65957460b6f1eaf06af8a2edb0c74c12656782670a8df7ed8efad6015b387b01"
     },
     {
       "declaration": "CardanoKeri.Application.termination_donation_matches_economic",
       "path": "lean/CardanoKeri/ApplicationGoals.lean",
-      "line": 1699,
+      "line": 1703,
       "statement": "theorem termination_donation_matches_economic (rp : CardanoKeri.Registry.Params)\n    (p : ApplicationParameters) (b : Singular.TerminationBooking)\n    (contents : b.request.contents.lovelace = terminationLovelace rp p)\n    (tip : b.request.declaredTip = p.minimumTip) :\n    terminationLovelace rp p - p.minimumTip = (Singular.FoldMember.termination b).donation ∧\n      terminationLovelace rp p - p.minimumTip = rp.Mr",
       "statementSha256": "d1b4cb14021087b0cb9cde0ba592843dece1b00c741e7b87e6c145650e7fabcc",
       "sourceStory": "**The terminating fold donates what the economic fold donates.**\nGiven an economic termination booking whose request holds a booked request's\nlovelace and declares the configuration record's minimum tip.\nWhen the terminating fold's donation is computed.\nThen it is the economic termination donation (`FoldMember.donation`), which is\nthe termination carrier `Mr`.",
@@ -1590,7 +1590,7 @@
     {
       "declaration": "CardanoKeri.Application.termination_fold_retires_key",
       "path": "lean/CardanoKeri/ApplicationGoals.lean",
-      "line": 1719,
+      "line": 1723,
       "statement": "theorem termination_fold_retires_key (i : Interpretation) (env : Env)\n    (rp : CardanoKeri.Registry.Params) (cp : CardanoKeri.Checkpoint.Params)\n    (release : PublishedRelease) (o : Observation)\n    (ok : accepted i env rp cp release o = true) (commit : TrieCommit)\n    (before after : CandidateWorld) (fo : FoldObservation) (world : PublicRegistry) {ref : OutRef}\n    {key : Key} (folded : Action.foldTermination ref world.identity key ∈ o.actions)\n    (history : HistoryTransaction i.hash i.code commit release before after o.assets (some fo))\n    (premises : HistoryPremises i.hash i.code commit release before world key)\n    (encoding : FiniteEncoding i.code (after.domain ++ [.active world.identity key]))\n    (collision : FiniteCollisionFree i.hash i.code (after.domain ++ [.active world.identity key])) :\n    world.identity = fo.before.identity ∧ (∃ reference, Change.terminate reference key ∈ fo.changes) ∧\n      trieGet fo.after.trie key = .known .terminal",
       "statementSha256": "f6c6e3728db709bee18b1f78a42b2392d2dc51838f421009c5148eab7e083c87",
       "sourceStory": "**The KERI terminating fold makes the key terminal.**\nGiven a transaction the KERI application accepts with a terminating fold of\n`key` under the registry `world`, which is also an accepted step of the\npublic registry's history (`HistoryTransaction`) from a reachable world, with\nthe history's encoding and collision-freedom premises for the key's active role.\nWhen the registry's leaf of the key is read after the fold.\nThen the registry's fold has a termination change of the key and leaves the\nkey's leaf terminal.",
@@ -1604,7 +1604,7 @@
     {
       "declaration": "CardanoKeri.Application.terminal_key_permanent",
       "path": "lean/CardanoKeri/ApplicationGoals.lean",
-      "line": 1755,
+      "line": 1759,
       "statement": "theorem terminal_key_permanent (h : Hash) (c : Codec) (t : TrieCommit)\n    (release : PublishedRelease) (before after : CandidateWorld)\n    (view : SingularApplicationHeld.Assets.TxView) (folded : Option FoldObservation)\n    (world : PublicRegistry) (key : Key)\n    (transaction : HistoryTransaction h c t release before after view folded)\n    (premises : HistoryPremises h c t release before world key)\n    (encoding : FiniteEncoding c (after.domain ++ [.active world.identity key]))\n    (collision : FiniteCollisionFree h c (after.domain ++ [.active world.identity key]))\n    (terminal : trieGet world.trie key = .known .terminal) :\n    (∀ successor ∈ after.registries, successor.identity = world.identity →\n      trieGet successor.trie key = .known .terminal) ∧\n    SingularApplicationHeld.Assets.mintQty view (activeAsset h c world.identity key) ≤ 0",
       "statementSha256": "83d3ced7b295150301a7dd0222e5116a447a3ca0bc8d5acb54573f2130ebdd7f",
       "sourceStory": "**A terminal key stays terminal.**\nGiven a reachable public registry history in which `key` is terminal in\n`world`, and the next transaction of the history, whatever it is (a fold, the\ngenesis of another registry, or a transaction that does not touch the\nregistries), with the history's encoding and collision-freedom premises for\nthe key's active role.\nWhen the registries after it are read.\nThen every registry with `world`'s identity still has the key terminal, and\nthe transaction mints no active token of the key.",
@@ -1618,7 +1618,7 @@
     {
       "declaration": "CardanoKeri.Application.termination_booking_refused_for_terminal_key",
       "path": "lean/CardanoKeri/ApplicationGoals.lean",
-      "line": 1814,
+      "line": 1818,
       "statement": "theorem termination_booking_refused_for_terminal_key (i : Interpretation) (env : Env)\n    (rp : CardanoKeri.Registry.Params) (cp : CardanoKeri.Checkpoint.Params)\n    (release : PublishedRelease) (o : Observation) (commit : TrieCommit)\n    (history : CandidateWorld) (world : PublicRegistry) (key : Key)\n    (premises : HistoryPremises i.hash i.code commit release history world key)\n    (terminal : trieGet world.trie key = .known .terminal)\n    (present : ∀ input ∈ o.inputs, input ∈ history.unspent)\n    {ref : OutRef} {index : Nat} (booked : Action.bookTermination ref index world.identity key ∈ o.actions) :\n    accepted i env rp cp release o = false",
       "statementSha256": "e673e52f8d153f07f10bb00229cfb703d53ecb653e2b8eca2993c1023202ac9e",
       "sourceStory": "**No booking of a terminal key.**\nGiven a reachable public registry history in which `key` is terminal in\n`world`, with the history's encoding and collision-freedom premises for the\nkey's active role, and a transaction whose inputs are unspent outputs of that\nhistory.\nWhen the KERI application judges a termination booking of the key.\nThen it is refused: no unspent output holds the key's active token, which the\nbooking's pending output must hold.",
@@ -1632,7 +1632,7 @@
     {
       "declaration": "CardanoKeri.Application.registration_fold_refused_for_terminal_key",
       "path": "lean/CardanoKeri/ApplicationGoals.lean",
-      "line": 1848,
+      "line": 1852,
       "statement": "theorem registration_fold_refused_for_terminal_key (i : Interpretation) (env : Env)\n    (rp : CardanoKeri.Registry.Params) (cp : CardanoKeri.Checkpoint.Params)\n    (release : PublishedRelease) (o : Observation) (commit : TrieCommit)\n    (before after : CandidateWorld) (fo : FoldObservation) (world : PublicRegistry) (key : Key)\n    (step : HistoryFoldPremises i.hash i.code commit release before after fo)\n    (premises : HistoryPremises i.hash i.code commit release before world key)\n    (encoding : FiniteEncoding i.code (after.domain ++ [.active world.identity key]))\n    (collision : FiniteCollisionFree i.hash i.code (after.domain ++ [.active world.identity key]))\n    (terminal : trieGet world.trie key = .known .terminal)\n    (sameMint : fo.assets = o.assets)\n    {ref : OutRef} {index : Nat} {input : ObservedOutput} {data : RegistrationData}\n    (folded : Action.foldRegistration ref index ∈ o.actions)\n    (named : namedInput o ref = some input)\n    (hd : decoded i.decode input = some (.registration data))\n    (registry : data.registry = world.identity) (sameKey : data.key = key) :\n    accepted i env rp cp release o = false",
       "statementSha256": "a6afdc1ba84775490c9e9c8b88bb9f7cb8b9b6faa561142f408ae67b24259a9f",
       "sourceStory": "**No re-registration of a terminal key.**\nGiven a reachable public registry history in which `key` is terminal in\n`world`, an accepted registry fold that is the next step of that history, with\nthe history's encoding and collision-freedom premises for the key's active\nrole, and a transaction the KERI application judges with the same mint.\nWhen the KERI application judges a fold of a registration request of the key\nunder that registry.\nThen it is refused: the fold must mint the key's active token, and the\nregistry mints none for a terminal key (`no_remint_after_terminal`); the\nregistry's insertion requires an unknown key.",
@@ -1646,7 +1646,7 @@
     {
       "declaration": "CardanoKeri.Application.accepted_booking_has_inception",
       "path": "lean/CardanoKeri/ApplicationGoals.lean",
-      "line": 1891,
+      "line": 1895,
       "statement": "theorem accepted_booking_has_inception (i : Interpretation) (env : Env)\n    (rp : CardanoKeri.Registry.Params) (cp : CardanoKeri.Checkpoint.Params)\n    (release : PublishedRelease) (o : Observation)\n    (ok : accepted i env rp cp release o = true) {index : Nat} {output : ObservedOutput}\n    {data : RegistrationData} (booked : Action.bookRegistration index ∈ o.actions)\n    (ho : o.outputs[index]? = some output)\n    (hd : decoded i.decode output = some (.registration data)) :\n    SingularApplicationHeld.Assets.mintQty o.assets (env.bookingAsset release index data) = 1",
       "statementSha256": "fdde0b2ec4071a61067eae2c82f3996055ddcafd2bc69f323bcd8bbb6813b697",
       "sourceStory": "**Each accepted booking requires its indexed attestation.**\nGiven a transaction the KERI application accepts, one of whose actions books\nthe registration held by an output.\nWhen that output's registration data is read.\nThen the transaction mints +1 for that indexed output's booking claim.",
@@ -1660,7 +1660,7 @@
     {
       "declaration": "CardanoKeri.Application.two_bookings_need_two_attestations",
       "path": "lean/CardanoKeri/ApplicationGoals.lean",
-      "line": 1912,
+      "line": 1916,
       "statement": "theorem two_bookings_need_two_attestations {i env rp cp release o}\n    (ok : accepted i env rp cp release o = true) {a b : Nat} (distinct : a ≠ b)\n    {x y : ObservedOutput} {dx dy : RegistrationData}\n    (ax : Action.bookRegistration a ∈ o.actions) (by' : Action.bookRegistration b ∈ o.actions)\n    (hx : o.outputs[a]? = some x) (hy : o.outputs[b]? = some y)\n    (rx : decoded i.decode x = some (.registration dx)) (ry : decoded i.decode y = some (.registration dy))\n    (names : Attestation.FaithfulNames env.bookingPolicy\n      (.book release.applicationPolicy a dx.initialDatum dx.deposit)\n      (.book release.applicationPolicy b dy.initialDatum dy.deposit)) :\n    Assets.mintQty o.assets (env.bookingAsset release a dx) = 1 ∧\n    Assets.mintQty o.assets (env.bookingAsset release b dy) = 1 ∧\n    env.bookingAsset release a dx ≠ env.bookingAsset release b dy",
       "statementSha256": "5acb2a82072e374ccc07e4a8ed5f8b1d713a96e7be00f37c3c436f9db87ed82c",
       "sourceStory": "Given one accepted transaction booking two distinct output positions,\nwhen both requests are decoded, then both precisely named attestations occur\nat +1 in its mint field. Under collision freedom for these two preimages the\nassets are distinct even when the requests have identical contents.",
@@ -1674,7 +1674,7 @@
     {
       "declaration": "CardanoKeri.Application.registration_approval_requires_inception",
       "path": "lean/CardanoKeri/ApplicationGoals.lean",
-      "line": 1939,
+      "line": 1943,
       "statement": "theorem registration_approval_requires_inception (i : Interpretation) (env : Env)\n    (rp : CardanoKeri.Registry.Params) (cp : CardanoKeri.Checkpoint.Params)\n    (release : PublishedRelease) (o : Observation)\n    (ok : accepted i env rp cp release o = true) {data : RegistrationData}\n    (unique : ∀ p, i.hash (i.code p) = i.hash (i.code (.registrationApproval data.registry\n        data.key data.holdingAddress data.initialDatum data.deposit)) →\n      p = .registrationApproval data.registry data.key data.holdingAddress data.initialDatum\n        data.deposit)\n    (minted : 0 < SingularApplicationHeld.Assets.mintQty o.assets\n      (registrationAsset i.hash i.code release data)) :\n    ∃ index output booked, Action.bookRegistration index ∈ o.actions ∧\n      o.outputs[index]? = some output ∧\n      decoded i.decode output = some (.registration booked) ∧\n      booked.registry = data.registry ∧ booked.key = data.key ∧\n      booked.holdingAddress = data.holdingAddress ∧ booked.initialDatum = data.initialDatum ∧\n      booked.deposit = data.deposit ∧ SingularApplicationHeld.Assets.mintQty o.assets (env.bookingAsset release index booked) = 1",
       "statementSha256": "b128ee512028c2ada3bde70aeb9ef652d45c2c27202eab093eea2e30b2403c36",
       "sourceStory": "**No registration approval without inception evidence.**\nGiven a transaction the KERI application accepts that mints a positive\nquantity of the registration approval of a payload (registry, key, holding\naddress, initial-datum hash, deposit), and that no other preimage hashes to\nthat approval's name.\nWhen the application's mint is read.\nThen one of its actions books an output whose registration data has exactly\nthat payload. The transaction mints one attestation for that booking's\napplication, output index, initial datum and deposit.",
@@ -1688,7 +1688,7 @@
     {
       "declaration": "CardanoKeri.Application.only_booking_reads_inception",
       "path": "lean/CardanoKeri/ApplicationGoals.lean",
-      "line": 2012,
+      "line": 2016,
       "statement": "theorem only_booking_reads_inception (i : Interpretation) (env env' : Env)\n    (rp : CardanoKeri.Registry.Params) (cp : CardanoKeri.Checkpoint.Params)\n    (release : PublishedRelease) (o : Observation)\n    (noBooking : ∀ index, Action.bookRegistration index ∉ o.actions) :\n    accepted i env rp cp release o = accepted i env' rp cp release o",
       "statementSha256": "04d71c8195e2dd936250bc221c508222557bd90ee9619b0debe681f0a5603264",
       "sourceStory": "**Only a booking reads the inception evidence.**\nGiven two environments, and a transaction none of whose actions books a\nregistration: folds, returns, terminating folds, termination bookings,\nconfiguration creations.\nWhen the KERI application judges it under each environment.\nThen the two verdicts are the same: a fold or a return of a booked request is\naccepted or refused whatever inception evidence exists.",
@@ -1702,7 +1702,7 @@
     {
       "declaration": "CardanoKeri.Application.booking_shape",
       "path": "lean/CardanoKeri/ApplicationGoals.lean",
-      "line": 2035,
+      "line": 2039,
       "statement": "theorem booking_shape {i : Interpretation} {env : Env} {rp : CardanoKeri.Registry.Params}\n    {cp : CardanoKeri.Checkpoint.Params} {release : PublishedRelease} {o : Observation}\n    {output : ObservedOutput} {data : RegistrationData}\n    (ok : bookRegistration i env rp cp release o output = true)\n    (hd : decoded i.decode output = some (.registration data)) :\n    registrationShape .none i.hash i.code release output data = true",
       "statementSha256": "24ecabd5c9133a0316ba86b0b8498c137b6946553fa9d9ccc5d5a337ac70efaa",
       "sourceStory": "An accepted booking's request has the registration shape.",
@@ -1716,7 +1716,7 @@
     {
       "declaration": "CardanoKeri.Application.fold_refuses_unread_record",
       "path": "lean/CardanoKeri/ApplicationGoals.lean",
-      "line": 2056,
+      "line": 2060,
       "statement": "theorem fold_refuses_unread_record (i : Interpretation) (release : PublishedRelease)\n    (o : Observation) (a : Action) (input : ObservedOutput) {data : RegistrationData}\n    (unread : configurationOf i release data.registry o = none) :\n    spendRegistration i release o a input data = false",
       "statementSha256": "c73c9f207de971d61fbcddb923cd99c251aa824f291e34df08bf6aa1a861c1ff",
       "sourceStory": "**A spend that does not read the registry's configuration record is refused.**\nGiven a transaction that does not read by reference the configuration record\nof the registry a request names.\nWhen the request is spent, by a fold or by a return.\nThen the spend is refused. This is one of the two things a KERI fold asks of a\nfolder beyond the request itself; the other is the treasury donation\n(`treasury_covers_registration_costs`).",
@@ -1730,7 +1730,7 @@
     {
       "declaration": "CardanoKeri.Application.token_beq_of_policy_ne",
       "path": "lean/CardanoKeri/ApplicationGoals.lean",
-      "line": 2065,
+      "line": 2069,
       "statement": "theorem token_beq_of_policy_ne {a b : TokenId} (h : a.policy ≠ b.policy) : (a == b) = false",
       "statementSha256": "62769c958e62c169ba281b7b104cb5fcec3f45faea71a2e7d9289efae447ce17",
       "sourceStory": "Tokens of different policies are different tokens.",
@@ -1744,7 +1744,7 @@
     {
       "declaration": "CardanoKeri.Application.processing_is_fold_window",
       "path": "lean/CardanoKeri/ApplicationGoals.lean",
-      "line": 2071,
+      "line": 2075,
       "statement": "theorem processing_is_fold_window {data : RegistrationData} {interval : Interval}\n    (h : classifyPhase data interval = .processing) : foldWindow data interval = true",
       "statementSha256": "32a57b2621475145c260035970fc0f1b667563afbfa46e8f8af59183ed261d26",
       "sourceStory": "A validity interval in the upstream processing phase is inside KERI's fold window.",
@@ -1758,7 +1758,7 @@
     {
       "declaration": "CardanoKeri.Application.single_fold_accepted",
       "path": "lean/CardanoKeri/ApplicationGoals.lean",
-      "line": 2089,
+      "line": 2093,
       "statement": "theorem single_fold_accepted {i : Interpretation} {env : Env} {rp : CardanoKeri.Registry.Params}\n    {cp : CardanoKeri.Checkpoint.Params} {release : PublishedRelease} {o : Observation}\n    {state request ordinary record holding : ObservedOutput} {data : RegistrationData}\n    {c : Configuration}\n    (inputs : o.inputs = [state, request, ordinary])\n    (spent : o.assets.spent = [state.reference, request.reference, ordinary.reference])\n    (mint : o.assets.mint = [(activeAsset i.hash i.code data.registry data.key, 1),\n      (registrationAsset i.hash i.code release data, -1)])\n    (actions : o.actions = [.foldRegistration request.reference 1])\n    (placed : o.outputs[1]? = some holding)\n    (atAddress : holding.credential = data.holdingAddress)\n    (datum : holding.datum = .application data.initialDatum)\n    (lovelace : holding.lovelace = data.deposit)\n    (token : holding.assets = [(activeAsset i.hash i.code data.registry data.key, 1)])\n    (referenced : o.referenceInputs = [record.reference]) (records : o.referenceOutputs = [record])\n    (distinct : [state.reference, request.reference, ordinary.reference].Nodup)\n    (stateElsewhere : state.credential ≠ release.applicationCredential)\n    (ordinaryElsewhere : ordinary.credential ≠ release.applicationCredential)\n    (policies : release.applicationPolicy ≠ data.registry.policy)\n    (hd : decoded i.decode request = some (.registration data))\n    (shape : registrationShape .none i.hash i.code release request data = true)\n    (window : foldWindow data o.interval = true)\n    (recordShape : configurationShape i release data.registry record = true)\n    (recordDatum : configurationDatum i record = some c)\n    (valid : parametersValid c.parameters = true)\n    (donated : c.parameters.registrationCost ≤ o.donation) :\n    accepted i env rp cp release o = true ∧ delivered i data holding o = true",
       "statementSha256": "0957f467c1045963113e98f6ab5a1345135f2636ddfa5193a8329d21a5b82a23",
       "sourceStory": "A transaction that folds one registration request, delivering its committed\nholding at output 1 and reading the registry's configuration record, is\naccepted by KERI's application. The shape is the one the upstream client\nbuilds for one request (`public_fold_accepted`).",
@@ -1772,7 +1772,7 @@
     {
       "declaration": "CardanoKeri.Application.public_fold_accepted",
       "path": "lean/CardanoKeri/ApplicationGoals.lean",
-      "line": 2176,
+      "line": 2180,
       "statement": "theorem public_fold_accepted (i : Interpretation) (env : Env) (rp : CardanoKeri.Registry.Params)\n    (cp : CardanoKeri.Checkpoint.Params) (release : PublishedRelease) (commit : TrieCommit)\n    {booking : Observation} {request record : ObservedOutput} {data : RegistrationData}\n    {c : Configuration} (registry : PublicRegistry) (funding : FoldFunding) (donation : Nat)\n    (booked : bookRegistration i env rp cp release booking request = true)\n    (hb : decoded i.decode request = some (.registration data))\n    (premises : PublicFoldPremises i.hash i.code commit i.decode release registry\n      [.registration request data] funding)\n    (policies : release.applicationPolicy ≠ release.statePolicy)\n    (stateElsewhere : registry.state.credential ≠ release.applicationCredential)\n    (recordShape : configurationShape i release data.registry record = true)\n    (recordDatum : configurationDatum i record = some c)\n    (valid : parametersValid c.parameters = true)\n    (donated : c.parameters.registrationCost ≤ donation) :\n    accepted i env rp cp release (adapted\n      (buildFold i.hash i.code commit release registry [.registration request data] funding)\n      record donation) = true ∧\n    ∃ holding, (adapted\n        (buildFold i.hash i.code commit release registry [.registration request data] funding)\n        record donation).outputs[1]? = some holding ∧\n      holding.credential = data.holdingAddress ∧\n      holding.datum = .application data.initialDatum ∧\n      holding.lovelace = data.deposit ∧\n      quantity holding (activeAsset i.hash i.code data.registry data.key) = 1 ∧\n      writesInitialState i rp cp data holding = true",
       "statementSha256": "9b9f7e70328cef205fca0bcbe9d6be7107ed0692b02bb6632b08a0b765a8b678",
       "sourceStory": "**KERI's application accepts the fold the Singular client builds.**\nGiven a request booked by an accepted booking; the public registry and an\nordinary funding input under the upstream client's own premises for a fold of\nthat one request (`PublicFoldPremises`: the registry's state is genuine, the\nkey is not yet registered, the references are distinct, the validity interval\nis in the request's processing phase); the application and the state policy\ndistinct and the registry's state not at the application address; and what\nKERI's adapter adds: the registry's configuration record with valid\nparameters, read by reference, and a treasury donation of at least its\nregistration cost.\nWhen the upstream client builds the fold from the registry and the request\n(`SingularApplicationHeld.buildFold`) and the adapter adds those to it\n(`adapted`).\nThen KERI's application accepts the transaction, and the holding the client\nplaced at output 1 is the approved one: at the committed address, carrying the\nrequest's initial datum, holding exactly the deposit and the one new active\ntoken, and it writes the initial checkpoint state of the request's key. The\nfolder supplies no inception evidence, no datum and no file: every field of\nthe holding is the request's data.",
@@ -9178,7 +9178,7 @@
     {
       "declaration": "CardanoKeri.Registry.Env.pendingSpend_iff",
       "path": "lean/CardanoKeri/Registry.lean",
-      "line": 64,
+      "line": 60,
       "statement": "theorem Env.pendingSpend_iff (env : Env) (aid : Nat) (spend : Application.PendingSpend) :\n    env.pendingSpend aid = some spend ↔\n      ∃ observed, env.conviction aid = some observed ∧ observed.comparison.tip.aid = aid ∧\n        CheckpointConviction.accepts observed.comparison.tip observed.comparison.rival = true ∧\n        spend = ⟨observed.output, aid, ⟨observed.comparison.tip.epoch, observed.comparison.tip.sn⟩⟩",
       "statementSha256": "9a9a5f50fbda1be6c73431d90c08be36b6bd0eff79e72960a8d8735e432073f6",
       "sourceStory": "Given an economic observation, when the checkpoint spend produces a\npending receipt, then the observed output reference and the accepted tip\ndetermine every field of that receipt.",
@@ -10593,29 +10593,29 @@
       "declaration": "CardanoKeri.Registry.bookRegistration_sound",
       "path": "lean/CardanoKeri/RegistryGoals.lean",
       "line": 607,
-      "statement": "theorem bookRegistration_sound (p : Params) {env : Env} {s s' : Sys}\n    {b : Singular.RegistrationBooking} {f : Flow}\n    (hs : bookRegistration p env s b = .ok (f, s')) :\n    registrationShape p b ∧ Singular.book s.toWorld b = .ok s'.toWorld ∧\n    s' = { s with registrations := b :: s.registrations } ∧\n    f = { deposited := b.request.contents.lovelace } ∧\n    env.inception s.config.applicationPolicy b = true",
-      "statementSha256": "7c2124b38cf97f152aaa6b52f1de930e1ecab75ebea0f4cc23f85702aa18ccd8",
+      "statement": "theorem bookRegistration_sound (p : Params) {env : Env} {s s' : Sys}\n    {b : Singular.RegistrationBooking} {f : Flow}\n    (hs : bookRegistration p env s b = .ok (f, s')) :\n    registrationShape p s.config b ∧ Singular.book s.toWorld b = .ok s'.toWorld ∧\n    s' = { s with registrations := b :: s.registrations } ∧\n    f = { deposited := b.request.contents.lovelace } ∧\n    env.inception s.config.applicationPolicy b = true",
+      "statementSha256": "cc4ae5a7f9f11616283899bd8d125d18ae67750cfef7b25a8eaabd2c293e0b98",
       "sourceStory": "Given an accepted application registration booking, its entire imported\nWorld, value guard, flow and successor registration pool are determined, and\nits key has its inception evidence: the booking is the one step that reads it.",
       "story": {
         "given": "(p : Params) {env : Env} {s s' : Sys}\n    {b : Singular.RegistrationBooking} {f : Flow}\n    (hs : bookRegistration p env s b = .ok (f, s'))",
         "when": "Observe the Registry transition, projection or custody relation named by this theorem.",
-        "then": "registrationShape p b ∧ Singular.book s.toWorld b = .ok s'.toWorld ∧\n    s' = { s with registrations := b :: s.registrations } ∧\n    f = { deposited := b.request.contents.lovelace } ∧\n    env.inception s.config.applicationPolicy b = true"
+        "then": "registrationShape p s.config b ∧ Singular.book s.toWorld b = .ok s'.toWorld ∧\n    s' = { s with registrations := b :: s.registrations } ∧\n    f = { deposited := b.request.contents.lovelace } ∧\n    env.inception s.config.applicationPolicy b = true"
       },
-      "storySha256": "0223a4456473a499c88d1930f5f907f6cc25238a5dc0cc844d2ef2f33f102be4"
+      "storySha256": "10844f8bea67566fa49d41f02d953f950cb59fecbec4b148b37a733d2f2beef9"
     },
     {
       "declaration": "CardanoKeri.Registry.bookTermination_iff",
       "path": "lean/CardanoKeri/RegistryGoals.lean",
       "line": 645,
-      "statement": "theorem bookTermination_iff (p : Params) (s s' : Sys) (aid booker fee : Nat)\n    (b : CardanoKeri.Registry.TerminationBooking) (f : Flow) :\n    bookTermination p s aid booker fee b = .ok (f, s') ↔\n      ∃ c world, carrierAt s aid = some c ∧ (c.st = .terminationPending ∧ c.pendingSpend = some b.spend) ∧\n        b.request.key = aid ∧ b.request.destination = c.original.output ∧\n        b.custodyInputs = [c.original] ∧ c.minAda = p.Mc ∧\n        b.request.carrierAda = p.Mr ∧ b.request.declaredTip = p.tip ∧\n        b.request.contents.lovelace = p.Mr + p.tip ∧\n        Singular.bookTermination s.toWorld b = .ok world ∧\n        s' = { s with\n          carriers := s.carriers.filter (fun old => old.aid != aid),\n          terminations := { booking := b, payload := {\n            spend := b.spend, aid := aid, token := c.token, original := c.original,\n            booker := booker, bookingFee := fee } } :: s.terminations } ∧\n        s'.toWorld = world ∧\n        f = {\n          premium := some (booker, p.Mc - p.Mr - p.tip),\n          bookingFee := fee, intoRequest := p.Mr + p.tip }",
-      "statementSha256": "f7cabfa9fbb033661020a3bbc949180c59d1b42ca270b3d29ad94a555a639d78",
+      "statement": "theorem bookTermination_iff (p : Params) (s s' : Sys) (aid booker fee : Nat)\n    (b : CardanoKeri.Registry.TerminationBooking) (f : Flow) :\n    bookTermination p s aid booker fee b = .ok (f, s') ↔\n      ∃ c world, carrierAt s aid = some c ∧ (c.st = .terminationPending ∧ c.pendingSpend = some b.spend) ∧\n        b.request.key = aid ∧ b.request.destination = c.original.output ∧\n        b.custodyInputs = [c.original] ∧ c.minAda = p.Mc ∧\n        b.request.carrierAda = p.Mr ∧ b.request.declaredTip = s.config.minimumTip ∧\n        b.request.contents.lovelace = p.Mr + s.config.minimumTip ∧\n        Singular.bookTermination s.toWorld b = .ok world ∧\n        s' = { s with\n          carriers := s.carriers.filter (fun old => old.aid != aid),\n          terminations := { booking := b, payload := {\n            spend := b.spend, aid := aid, token := c.token, original := c.original,\n            booker := booker, bookingFee := fee } } :: s.terminations } ∧\n        s'.toWorld = world ∧\n        f = {\n          premium := some (booker, p.Mc - p.Mr - s.config.minimumTip),\n          bookingFee := fee, intoRequest := p.Mr + s.config.minimumTip }",
+      "statementSha256": "dadf74a27e00a86425f82ead4ab8ab7a69b31c2b17df21fedcbbce7ff70e8a56",
       "sourceStory": "Given the exact inputs and actual success, plus actual Reach history where\nstated; when booking the convicted carrier or inspecting a reachable pending\nrecord; then the iff includes every application field constraint, actual\nimported admission and complete successor, premium, request and external fee\nobservation. Each reachable booked payload has a real prior reachable KERI\nconviction at its retained key, using the existing opaque premise. This is\nnot a proof that the opaque predicate equals concrete Checkpoint duplicity.\nAll earlier pending records survive wholly; actual supply remains one and\ncustody moves exactly once. Required refusals: live without prior\nconviction, invalid coarse proof, wrong holding/key/token, duplicate reference\nin either store, second booking of the same carrier, and a tail-drop mutant\nthat otherwise still admits both bookings. Full concrete Checkpoint evidence\ncontrols are exercised separately from the whole-record preservation claim.",
       "story": {
         "given": "(p : Params) (s s' : Sys) (aid booker fee : Nat)\n    (b : CardanoKeri.Registry.TerminationBooking) (f : Flow)",
         "when": "Observe the Registry transition, projection or custody relation named by this theorem.",
-        "then": "bookTermination p s aid booker fee b = .ok (f, s') ↔\n      ∃ c world, carrierAt s aid = some c ∧ (c.st = .terminationPending ∧ c.pendingSpend = some b.spend) ∧\n        b.request.key = aid ∧ b.request.destination = c.original.output ∧\n        b.custodyInputs = [c.original] ∧ c.minAda = p.Mc ∧\n        b.request.carrierAda = p.Mr ∧ b.request.declaredTip = p.tip ∧\n        b.request.contents.lovelace = p.Mr + p.tip ∧\n        Singular.bookTermination s.toWorld b = .ok world ∧\n        s' = { s with\n          carriers := s.carriers.filter (fun old => old.aid != aid),\n          terminations := { booking := b, payload := {\n            spend := b.spend, aid := aid, token := c.token, original := c.original,\n            booker := booker, bookingFee := fee } } :: s.terminations } ∧\n        s'.toWorld = world ∧\n        f = {\n          premium := some (booker, p.Mc - p.Mr - p.tip),\n          bookingFee := fee, intoRequest := p.Mr + p.tip }"
+        "then": "bookTermination p s aid booker fee b = .ok (f, s') ↔\n      ∃ c world, carrierAt s aid = some c ∧ (c.st = .terminationPending ∧ c.pendingSpend = some b.spend) ∧\n        b.request.key = aid ∧ b.request.destination = c.original.output ∧\n        b.custodyInputs = [c.original] ∧ c.minAda = p.Mc ∧\n        b.request.carrierAda = p.Mr ∧ b.request.declaredTip = s.config.minimumTip ∧\n        b.request.contents.lovelace = p.Mr + s.config.minimumTip ∧\n        Singular.bookTermination s.toWorld b = .ok world ∧\n        s' = { s with\n          carriers := s.carriers.filter (fun old => old.aid != aid),\n          terminations := { booking := b, payload := {\n            spend := b.spend, aid := aid, token := c.token, original := c.original,\n            booker := booker, bookingFee := fee } } :: s.terminations } ∧\n        s'.toWorld = world ∧\n        f = {\n          premium := some (booker, p.Mc - p.Mr - s.config.minimumTip),\n          bookingFee := fee, intoRequest := p.Mr + s.config.minimumTip }"
       },
-      "storySha256": "250cb7c97f43540544ef7de2ee24527fdf46b84f8f1600b9c035f348e9beea87"
+      "storySha256": "077902506854eee4f0c5a377fda8ec60e7b793b84dd4b9fa0976f6b5710cad95"
     },
     {
       "declaration": "CardanoKeri.Registry.booking_stores_spend",
@@ -10803,15 +10803,15 @@
       "declaration": "CardanoKeri.Registry.registration_posted_value",
       "path": "lean/CardanoKeri/RegistryGoals.lean",
       "line": 924,
-      "statement": "theorem registration_posted_value (p : Params) {env : Env} {s s' : Sys}\n    {b : Singular.RegistrationBooking} {f : Flow}\n    (hs : bookRegistration p env s b = .ok (f, s')) :\n    p.Mc + p.D ≤ b.request.carrierAda ∧ b.request.declaredTip = p.tip ∧\n    b.request.contents.lovelace = b.request.registrationCost + p.tip + b.request.carrierAda ∧\n    f = { deposited := b.request.contents.lovelace }",
-      "statementSha256": "93501467166f9d711a299e2612c4d3265f2263423f2226028e884190632bac70",
+      "statement": "theorem registration_posted_value (p : Params) {env : Env} {s s' : Sys}\n    {b : Singular.RegistrationBooking} {f : Flow}\n    (hs : bookRegistration p env s b = .ok (f, s')) :\n    p.Mc + p.D ≤ b.request.carrierAda ∧ b.request.declaredTip = s.config.minimumTip ∧\n    b.request.contents.lovelace = b.request.registrationCost + s.config.minimumTip + b.request.carrierAda ∧\n    f = { deposited := b.request.contents.lovelace }",
+      "statementSha256": "d891694f95029011038d66620c03c640e54400cb66a5097572232f9b0c7e698a",
       "sourceStory": "Given actual imported registration booking success, or an actual selected\nregistration in a successful adapter fold; when observing the request and\nreal economic output; then the entire declared carrier budget and exact\nunique tagged destination output follow, with unchanged opaque datum and no\nhidden tags/assets. This proves neither a Cardano minimum nor the full changing\nserialized Checkpoint datum. `Examples.registration_folded` supplies the connected registration witness. `RegistryBoundaryDriver` executes complete delivery controls.",
       "story": {
         "given": "(p : Params) {env : Env} {s s' : Sys}\n    {b : Singular.RegistrationBooking} {f : Flow}\n    (hs : bookRegistration p env s b = .ok (f, s'))",
         "when": "Observe the Registry transition, projection or custody relation named by this theorem.",
-        "then": "p.Mc + p.D ≤ b.request.carrierAda ∧ b.request.declaredTip = p.tip ∧\n    b.request.contents.lovelace = b.request.registrationCost + p.tip + b.request.carrierAda ∧\n    f = { deposited := b.request.contents.lovelace }"
+        "then": "p.Mc + p.D ≤ b.request.carrierAda ∧ b.request.declaredTip = s.config.minimumTip ∧\n    b.request.contents.lovelace = b.request.registrationCost + s.config.minimumTip + b.request.carrierAda ∧\n    f = { deposited := b.request.contents.lovelace }"
       },
-      "storySha256": "245af75c52f61ed4576dc40bad2d2b6201de546073e0e908a2e4f2aca2708878"
+      "storySha256": "1c95bf98ec8f4843f592bd08e73a23d31aa8c07db5eacae42c2f9cfea2f4db55"
     },
     {
       "declaration": "CardanoKeri.Registry.registration_delivery",
@@ -11376,7 +11376,7 @@
     {
       "declaration": "CardanoKeri.Registry.Metadata.carrier_active",
       "path": "lean/CardanoKeri/RegistryMetadata.lean",
-      "line": 154,
+      "line": 157,
       "statement": "theorem Metadata.carrier_active {p : Params} {s : Sys} (hm : Metadata p s)\n    (world : Singular.WorldReachable s.toWorld) (c : Carrier) (member : c ∈ s.carriers) :\n    Singular.trieGet s.trie c.aid = .known .active",
       "statementSha256": "be9c4b4f8b8a6e37983d1a2e63248de26b04e06bee115009f361bb1fda176da3",
       "sourceStory": "A well-shaped actual carrier contributes positive generic supply, so its\nleaf is active in every reachable projected World.",
@@ -11390,7 +11390,7 @@
     {
       "declaration": "CardanoKeri.Registry.Metadata.wellFormed",
       "path": "lean/CardanoKeri/RegistryMetadata.lean",
-      "line": 170,
+      "line": 173,
       "statement": "theorem Metadata.wellFormed {p : Params} {s : Sys} (hm : Metadata p s)\n    (world : Singular.WorldReachable s.toWorld) (trie : (s.trie.map Prod.fst).Nodup)\n    (domain : ∀ aid, (∃ token, bindingAt s aid = some token) ↔\n      (Singular.trieGet s.trie aid = .known .active ∨\n        Singular.trieGet s.trie aid = .known .terminal)) : WellFormed p s",
       "statementSha256": "bbc0f107832b744f51490c2a28110213c22e1535839b2c4f1a3bc1629d05ab09",
       "sourceStory": "The complete invariant follows once metadata, actual generic history,\ntrie uniqueness and the exact alias/leaf domain have all been established.",
@@ -11808,23 +11808,9 @@
       "storySha256": "9fe15484e521a6a36e441a6722cb3b4fc1e066ee06e5fa736dfca87b0015090b"
     },
     {
-      "declaration": "CardanoKeri.ConsumerIdentity.configBinding_release_tip",
-      "path": "lean/CardanoKeri/ReleaseEconomicsGoals.lean",
-      "line": 17,
-      "statement": "theorem configBinding_release_tip {i : Interpretation} {c : Context}\n    {abstractRegistry : Singular.TokenId → Nat} {cfg : Singular.Config}\n    (ok : configBinding i c abstractRegistry cfg = true) :\n    cfg.minimumTip = (c.economics i).registry.tip",
-      "statementSha256": "50d95ba0b1ae94e90e42fd44c7281c5843f73812761b4e52b20e5f84259c73fa",
-      "sourceStory": "Given a selected release, when the configuration matches, then its observed\nminimum tip is exactly the registry tip of the release.",
-      "story": {
-        "given": "{i : Interpretation} {c : Context}\n    {abstractRegistry : Singular.TokenId → Nat} {cfg : Singular.Config}\n    (ok : configBinding i c abstractRegistry cfg = true)",
-        "when": "Observe the local Checkpoint or associated system relation named by this theorem.",
-        "then": "cfg.minimumTip = (c.economics i).registry.tip"
-      },
-      "storySha256": "ab98ff88b7b70faa6aac55e22384a86ecc8d250d0364c2aea8f27fc6ecbede42"
-    },
-    {
       "declaration": "CardanoKeri.ConsumerIdentity.joint_registration_uses_release_economics",
       "path": "lean/CardanoKeri/ReleaseEconomicsGoals.lean",
-      "line": 25,
+      "line": 17,
       "statement": "theorem joint_registration_uses_release_economics {i : Interpretation} {c : Context}\n    {abstractRegistry : Singular.TokenId → Nat} {commit : SingularApplicationHeld.TrieCommit}\n    {q : RegistrationInput} {r : Registered}\n    (ok : registerJoint i c abstractRegistry commit q = .ok r) :\n    c.economics i = ⟨q.registryParams, q.checkpointParams⟩ ∧\n      realizesForRelease i c r.checkpoint r.holding",
       "statementSha256": "a8b28f949c40ac1fc01ce327534021b96286c7616759ac9d886ecd89b58ea569",
       "sourceStory": "Given a joint registration, when it succeeds, then the booking used the selected\nrelease's registry and checkpoint terms and the holding realizes its state at those terms.",
@@ -11838,7 +11824,7 @@
     {
       "declaration": "CardanoKeri.Application.accepted_booking_uses_release_economics",
       "path": "lean/CardanoKeri/ReleaseEconomicsGoals.lean",
-      "line": 45,
+      "line": 37,
       "statement": "theorem accepted_booking_uses_release_economics\n    {i : Interpretation} {env : Env} {rp : Registry.Params} {cp : Checkpoint.Params}\n    {release : PublishedRelease} {o : Observation}\n    (ok : accepted i env rp cp release o = true)\n    (booking : ∃ a ∈ o.actions, a.booking?.isSome = true) :\n    i.economicsOf release = ⟨rp, cp⟩",
       "statementSha256": "62858326cbb7ef5946c73371a0a6f83440945914637975386307b660add2206a",
       "sourceStory": "Given an accepted transaction, when it books at least one request, then the registry\nand checkpoint parameters used for the booking are exactly the release's.",
@@ -11852,7 +11838,7 @@
     {
       "declaration": "CardanoKeri.Application.booking_and_consumer_agree_on_economics",
       "path": "lean/CardanoKeri/ReleaseEconomicsGoals.lean",
-      "line": 62,
+      "line": 54,
       "statement": "theorem booking_and_consumer_agree_on_economics\n    {i : Interpretation} {j : ConsumerIdentity.Interpretation} {env : Env}\n    {rp : Registry.Params} {cp : Checkpoint.Params} {d : Deployment}\n    {c : ConsumerIdentity.Context} {o : Observation}\n    (sameInterpretation : i.economicsOf = j.economicsOf)\n    (sameRegistry : Deployment.ofContext c = d)\n    (ok : accepted i env rp cp d.release o = true)\n    (booking : ∃ a ∈ o.actions, a.booking?.isSome = true) :\n    c.economics j = ⟨rp, cp⟩",
       "statementSha256": "7064e18f9b6e6a3252a6b2243e9e75c92fa207cf049c859ee8bb6dd3312cee78",
       "sourceStory": "Given a booker and consumer running the same release for the same registry, when\nthe application accepts a booking, then both obtain the full registry and checkpoint terms.",

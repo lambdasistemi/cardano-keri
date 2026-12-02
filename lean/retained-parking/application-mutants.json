@@ -480,18 +480,18 @@
     "test": "ApplicationChecks"
   },
   {
-    "id": "registration-release-tip",
-    "before": "      c.parameters.minimumTip == rp.tip &&\n      registrationShape",
-    "after": "      true &&\n      registrationShape",
-    "failure": "registration accepted other configuration tip",
+    "id": "registration-first-registry-tip",
+    "before": "data.deposit + p.registrationCost + p.minimumTip",
+    "after": "data.deposit + p.registrationCost + 1",
+    "failure": "matching configuration tip refused",
     "owner": "CardanoKeri.Application.bookRegistration",
     "test": "ApplicationChecks"
   },
   {
-    "id": "termination-release-tip",
-    "before": "    c.parameters.minimumTip == rp.tip &&\n    registry.policy",
-    "after": "    true &&\n    registry.policy",
-    "failure": "termination accepted other configuration tip",
+    "id": "termination-first-registry-tip",
+    "before": "rp.Mr + p.minimumTip",
+    "after": "rp.Mr + 1",
+    "failure": "matching configuration tip refused",
     "owner": "CardanoKeri.Application.bookTermination",
     "test": "ApplicationChecks"
   }

@@ -607,7 +607,7 @@ its key has its inception evidence: the booking is the one step that reads it. -
 theorem bookRegistration_sound (p : Params) {env : Env} {s s' : Sys}
     {b : Singular.RegistrationBooking} {f : Flow}
     (hs : bookRegistration p env s b = .ok (f, s')) :
-    registrationShape p b ∧ Singular.book s.toWorld b = .ok s'.toWorld ∧
+    registrationShape p s.config b ∧ Singular.book s.toWorld b = .ok s'.toWorld ∧
     s' = { s with registrations := b :: s.registrations } ∧
     f = { deposited := b.request.contents.lovelace } ∧
     env.inception s.config.applicationPolicy b = true := by
@@ -648,8 +648,8 @@ theorem bookTermination_iff (p : Params) (s s' : Sys) (aid booker fee : Nat)
       ∃ c world, carrierAt s aid = some c ∧ (c.st = .terminationPending ∧ c.pendingSpend = some b.spend) ∧
         b.request.key = aid ∧ b.request.destination = c.original.output ∧
         b.custodyInputs = [c.original] ∧ c.minAda = p.Mc ∧
-        b.request.carrierAda = p.Mr ∧ b.request.declaredTip = p.tip ∧
-        b.request.contents.lovelace = p.Mr + p.tip ∧
+        b.request.carrierAda = p.Mr ∧ b.request.declaredTip = s.config.minimumTip ∧
+        b.request.contents.lovelace = p.Mr + s.config.minimumTip ∧
         Singular.bookTermination s.toWorld b = .ok world ∧
         s' = { s with
           carriers := s.carriers.filter (fun old => old.aid != aid),
@@ -658,8 +658,8 @@ theorem bookTermination_iff (p : Params) (s s' : Sys) (aid booker fee : Nat)
             booker := booker, bookingFee := fee } } :: s.terminations } ∧
         s'.toWorld = world ∧
         f = {
-          premium := some (booker, p.Mc - p.Mr - p.tip),
-          bookingFee := fee, intoRequest := p.Mr + p.tip } := by
+          premium := some (booker, p.Mc - p.Mr - s.config.minimumTip),
+          bookingFee := fee, intoRequest := p.Mr + s.config.minimumTip } := by
   constructor
   · intro hs
     cases hc : carrierAt s aid with
@@ -683,8 +683,8 @@ theorem bookTermination_iff (p : Params) (s s' : Sys) (aid booker fee : Nat)
               have state' : c.st = .terminationPending ∧ c.pendingSpend = some b.spend := by simpa using state
               have shape' : b.request.key = aid ∧ b.request.destination = c.original.output ∧
                   b.custodyInputs = [c.original] ∧ c.minAda = p.Mc ∧
-                  b.request.carrierAda = p.Mr ∧ b.request.declaredTip = p.tip ∧
-                  b.request.contents.lovelace = p.Mr + p.tip := by simpa using shape
+                  b.request.carrierAda = p.Mr ∧ b.request.declaredTip = s.config.minimumTip ∧
+                  b.request.contents.lovelace = p.Mr + s.config.minimumTip := by simpa using shape
               exact ⟨c, world, rfl, state', shape'.1, shape'.2.1, shape'.2.2.1,
                 shape'.2.2.2.1, shape'.2.2.2.2.1, shape'.2.2.2.2.2.1,
                 shape'.2.2.2.2.2.2, booked, rfl, by simpa using projected, rfl⟩
@@ -924,8 +924,8 @@ serialized Checkpoint datum. `Examples.registration_folded` supplies the connect
 theorem registration_posted_value (p : Params) {env : Env} {s s' : Sys}
     {b : Singular.RegistrationBooking} {f : Flow}
     (hs : bookRegistration p env s b = .ok (f, s')) :
-    p.Mc + p.D ≤ b.request.carrierAda ∧ b.request.declaredTip = p.tip ∧
-    b.request.contents.lovelace = b.request.registrationCost + p.tip + b.request.carrierAda ∧
+    p.Mc + p.D ≤ b.request.carrierAda ∧ b.request.declaredTip = s.config.minimumTip ∧
+    b.request.contents.lovelace = b.request.registrationCost + s.config.minimumTip + b.request.carrierAda ∧
     f = { deposited := b.request.contents.lovelace } := by
   obtain ⟨⟨carrier, tip⟩, booked, _, flow, _⟩ := bookRegistration_sound p hs
   have admitted : Singular.registrationBookingRefusal s.config b = none := by

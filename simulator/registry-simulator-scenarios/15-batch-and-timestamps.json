@@ -7,8 +7,7 @@
   "params": {
     "D": 10,
     "Mc": 4,
-    "Mr": 2,
-    "tip": 1
+    "Mr": 2
   },
   "config": {
     "activePolicy": 8,

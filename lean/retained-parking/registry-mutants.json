@@ -65,8 +65,8 @@
   },
   {
     "id": "booking-fee",
-    "before": "bookingFee := fee, intoRequest := p.Mr + p.tip",
-    "after": "bookingFee := 0, intoRequest := p.Mr + p.tip",
+    "before": "bookingFee := fee, intoRequest := p.Mr + s.config.minimumTip",
+    "after": "bookingFee := 0, intoRequest := p.Mr + s.config.minimumTip",
     "failure": "booking-flow",
     "owner": "CardanoKeri.Registry.bookTermination_iff",
     "test": "RegistryJourneyChecks"

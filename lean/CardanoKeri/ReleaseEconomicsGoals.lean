@@ -12,14 +12,6 @@ theorem consumableForReleaseB_iff (i : Interpretation) (c : Context)
       consumableHolding i c e (c.economics i).checkpoint now o :=
   consumableHoldingB_iff i c e (c.economics i).checkpoint now o
 
-/-- Given a selected release, when the configuration matches, then its observed
-minimum tip is exactly the registry tip of the release. -/
-theorem configBinding_release_tip {i : Interpretation} {c : Context}
-    {abstractRegistry : Singular.TokenId → Nat} {cfg : Singular.Config}
-    (ok : configBinding i c abstractRegistry cfg = true) :
-    cfg.minimumTip = (c.economics i).registry.tip :=
-  beq_iff_eq.mp (Bool.and_eq_true_iff.mp ok).2
-
 /-- Given a joint registration, when it succeeds, then the booking used the selected
 release's registry and checkpoint terms and the holding realizes its state at those terms. -/
 theorem joint_registration_uses_release_economics {i : Interpretation} {c : Context}

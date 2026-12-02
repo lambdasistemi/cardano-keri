@@ -10,8 +10,8 @@ No fixture represents a wallet transaction or production implementation. -/
 namespace CardanoKeri.Registry.Scenarios
 
 def p : Params := {
-  D := 10, tip := 1, Mc := 4, Mr := 2,
-  hD := by decide, hFund := by decide }
+  D := 10, Mc := 4, Mr := 2,
+  hD := by decide }
 def cfg : Singular.Config := {
   root := Singular.rootOf [], minimumTip := 1,
   processTime := 5, retractTime := 0, applicationPolicy := 7, activePolicy := 8,
@@ -48,10 +48,10 @@ def registrationAt (s : Sys) (aid reference pool0 destination : Nat) : Singular.
   let bare : Singular.RegistrationRequest := {
     reference := ⟨reference, 0⟩, registryId := s.config.registryId, key := aid,
     refundAddress := 42, destination := destination, submittedAt := 1,
-    registrationCost := s.config.registrationCost, declaredTip := p.tip,
+    registrationCost := s.config.registrationCost, declaredTip := s.config.minimumTip,
     carrierAda := p.Mc + p.D + pool0, datum := some (aid + 700),
     contents := {
-      lovelace := p.Mc + p.D + pool0 + p.tip + s.config.registrationCost,
+      lovelace := p.Mc + p.D + pool0 + s.config.minimumTip + s.config.registrationCost,
       applicationTags := [tag], trieReadyTags := [] } }
   let request := { bare with contents.trieReadyTags := [bare.trieReadyTag s.config] }
   { request, interval := ⟨0, 1⟩,
@@ -66,9 +66,9 @@ def termination (s : Sys) (aid reference : Nat) : Except String CardanoKeri.Regi
   let spend := carrier.pendingSpend.getD ⟨⟨105, 0⟩, aid, ⟨1, 1⟩⟩
   let bare : Singular.TerminationRequest := {
     reference := ⟨reference, 0⟩, registryId := s.config.registryId, key := aid,
-    destination := carrier.original.output, declaredTip := p.tip,
+    destination := carrier.original.output, declaredTip := s.config.minimumTip,
     carrierAda := p.Mr, singularTags := [s.config.singularTag aid],
-    contents := { lovelace := p.Mr + p.tip, trieReadyTags := [], applicationTags := [] } }
+    contents := { lovelace := p.Mr + s.config.minimumTip, trieReadyTags := [], applicationTags := [] } }
   let request := { bare with contents.trieReadyTags := [bare.trieReadyTag s.config] }
   pure {
     pendingReference := spend.reference, position := spend.position, request, custodyInputs := [carrier.original],

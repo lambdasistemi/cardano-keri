@@ -25,7 +25,13 @@ deadline, and the two numbers of a termination: the minimum ADA a checkpoint
 output holds, which a convicted checkpoint's pending output holds exactly, and
 the carrier a termination request holds beside the tip. The first four and the
 last two enter the scripts; the four between are the registry's request
-parameters, which the configuration record holds. The checkpoint validator is
+parameters, which the configuration record holds. Both booking paths read the
+minimum tip from that record. Before submitting genesis, the registry creator
+checks that the termination carrier plus the configured tip fits in the pending
+checkpoint. A later booker can check those public amounts independently. The
+configuration mint receives neither carrier amount and enforces no funding bound.
+
+The checkpoint validator is
 also applied to the application's policy, which is how it knows the termination
 approvals that release a pending output.
 

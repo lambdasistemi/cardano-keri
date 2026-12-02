@@ -6,7 +6,9 @@
 //// one, is an interpretation failure (`fail`), never a verdict: the Lean's
 //// `Interpretation` is total, so an incomplete table is not an interpretation.
 
+use aiken/builtin
 use aiken/collection/list
+use cardano/address.{Script}
 use cardano/assets.{AssetName}
 use cardano/transaction.{Output}
 use cardano_keri/consumer.{
@@ -71,8 +73,42 @@ pub fn table_decode(
   }
 }
 
-/// The predicate over the query's own tables.
+/// The two published releases used by the finite-table interpretation.
+fn release_with(
+  app: Int,
+  credential: Int,
+  program: Int,
+  policy: Int,
+) -> PublishedRelease {
+  let hash = fn(n) { builtin.integer_to_bytearray(True, 28, n) }
+  PublishedRelease {
+    application_policy: hash(app),
+    application_credential: Script(hash(credential)),
+    state_program: hash(program),
+    state_policy: hash(policy),
+  }
+}
+
+fn published_terms(release: PublishedRelease) -> Option<Params> {
+  if release == release_with(7, 110, 88, 8) {
+    Some(Params { d: 8, b: 2, p: 1, w: 5 })
+  } else if release == release_with(17, 120, 98, 18) {
+    Some(Params { d: 8, b: 2, p: 1, w: 0 })
+  } else {
+    None
+  }
+}
+
+/// A read runs the release identified by the context.
 pub fn verdict(q: Query) -> Bool {
+  when published_terms(q.context.release) is {
+    Some(terms) -> q.params == terms && eligible(q, terms)
+    None -> False
+  }
+}
+
+/// Generic eligibility under explicit checkpoint parameters.
+pub fn eligible(q: Query, terms: Params) -> Bool {
   consumable_holding(
     table_hash(q.tables),
     table_code(q.tables),
@@ -80,7 +116,7 @@ pub fn verdict(q: Query) -> Bool {
     table_decode(q.tables),
     q.context,
     q.environment,
-    q.params,
+    terms,
     q.now,
     q.output,
   )

@@ -214,6 +214,28 @@ pub fn datums_read_back() -> Bool {
   ) == datum_e2
 }
 
+pub const lower_application =
+  #"0c11161b20252a2f34393e43484d52575c61666b70757a7f84898e93"
+
+pub const lower_checkpoint =
+  #"31363b40454a4f54595e63686d72777c81868b90959a9fa4a9aeb3b8"
+
+pub const lower_state_standin =
+  #"565b60656a6f74797e83888d92979ca1a6abb0b5babfc4c9ced3d8dd"
+
+pub const lower_config_ref = 51
+
+pub const lower_checkpoint_floor = 13
+
+pub const lower_registry_floor = 14
+
+pub fn lower_registry() -> RegistryIdentity {
+  RegistryIdentity {
+    policy: #"645a97b37334d562ef7c45e6ed0b9813ba5bc1b8eec202e4cbf01c10",
+    name: #"f89522d53ec5d471859825a00c59836263130e8cc4a59015a944371049139daf",
+  }
+}
+
 pub fn keri_registry() -> RegistryIdentity {
   RegistryIdentity { policy: cfg.state_policy, name: cfg.registry_name }
 }
@@ -234,6 +256,32 @@ pub fn request_data(raw: Int) -> RegistrationData {
         holding_address: held.address_of(cfg.checkpoint_credential),
         initial_datum: initial_datum(0),
         deposit: 15,
+        booked_at: 10,
+        process_deadline: 15,
+        reclaim_end: 15,
+      }
+    9020 ->
+      RegistrationData {
+        registry: lower_registry(),
+        key: key_e,
+        controller: #"00000000000000000000000000000000000000000000000000000000",
+        refund_address,
+        holding_address: held.address_of(Script(lower_checkpoint)),
+        initial_datum: initial_datum(0),
+        deposit: 13,
+        booked_at: 10,
+        process_deadline: 15,
+        reclaim_end: 15,
+      }
+    9021 ->
+      RegistrationData {
+        registry: lower_registry(),
+        key: key_e,
+        controller: #"00000000000000000000000000000000000000000000000000000000",
+        refund_address,
+        holding_address: held.address_of(Script(lower_checkpoint)),
+        initial_datum: initial_datum(0),
+        deposit: 14,
         booked_at: 10,
         process_deadline: 15,
         reclaim_end: 15,
@@ -454,6 +502,8 @@ pub fn request_data(raw: Int) -> RegistrationData {
 pub const approval_names: List<(Int, ByteArray)> =
   [
     (9001, #"e66796310f9a3d8acf561fa61b760f2b97e58e22f25b65bb53182e806f682166"),
+    (9020, #"3a07af27664d3e6ab779236f80cb75c2578c8b5c126dc7b8978710df5082113d"),
+    (9021, #"1533d0e758bb3a0228c9f869d2ae268ed3cfefbef4b00fc75996736532a89123"),
     (9002, #"2160dcbb7b156fdd12db26edab85fb4cff14989059211478563159959fa9fd3d"),
     (9003, #"db6f05efac0843fadbd54eade3dd0292bd26e2098a18cf827df53dd6f702c347"),
     (9004, #"cd2a2e0ce88e5a7446e4195cfd3a985096197a98e33d7ed7bf30ba3cca23f492"),

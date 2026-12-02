@@ -429,6 +429,131 @@ pub fn row_zero_w_birth() -> Query {
         (
           ActivePreimage {
             registry: Token {
+              policy: #"00000000000000000000000000000000000000000000000000000012",
+              name: #"000000000000000000000000000000000000000000000000000000e8da7c6d9e",
+            },
+            key: #"000000000000000b",
+          },
+          #"00000000000000010000000000000012000000e8da7c6d9e000000000000000b",
+        ),
+      ],
+      hashes: [
+        (
+          #"0000000000000000000000000000005b0000000000000000",
+          #"000000000000000000000000000000000000000000000000000000e8da7c6d9e",
+        ),
+        (
+          #"00000000000000010000000000000012000000e8da7c6d9e000000000000000b",
+          #"00000000000000000000000000000000000000000000000029a2a19dc3cb798a",
+        ),
+      ],
+      datums: [
+        (
+          PublishedRelease {
+            application_policy: #"00000000000000000000000000000000000000000000000000000011",
+            application_credential: Script(
+              #"00000000000000000000000000000000000000000000000000000078",
+            ),
+            state_program: #"00000000000000000000000000000000000000000000000000000062",
+            state_policy: #"00000000000000000000000000000000000000000000000000000012",
+          },
+          builtin.i_data(711),
+          DecodedDatum {
+            aid: 11,
+            state: Present(
+              Live {
+                sn: 0,
+                epoch: 0,
+                poisoned: False,
+                frozen: False,
+                born_at: 1,
+                refund_to: 42,
+                pool: 3,
+                topped_up: False,
+              },
+            ),
+          },
+        ),
+      ],
+    },
+    context: Context {
+      network: 0,
+      release: PublishedRelease {
+        application_policy: #"00000000000000000000000000000000000000000000000000000011",
+        application_credential: Script(
+          #"00000000000000000000000000000000000000000000000000000078",
+        ),
+        state_program: #"00000000000000000000000000000000000000000000000000000062",
+        state_policy: #"00000000000000000000000000000000000000000000000000000012",
+      },
+      seed: OutputReference {
+        transaction_id: #"000000000000000000000000000000000000000000000000000000000000005b",
+        output_index: 0,
+      },
+      aid: 11,
+      checkpoint_credential: Script(
+        #"00000000000000000000000000000000000000000000000000000079",
+      ),
+    },
+    environment: Environment {
+      network: 0,
+      release: Some(
+        PublishedRelease {
+          application_policy: #"00000000000000000000000000000000000000000000000000000011",
+          application_credential: Script(
+            #"00000000000000000000000000000000000000000000000000000078",
+          ),
+          state_program: #"00000000000000000000000000000000000000000000000000000062",
+          state_policy: #"00000000000000000000000000000000000000000000000000000012",
+        },
+      ),
+      checkpoint_credential: Some(
+        Script(#"00000000000000000000000000000000000000000000000000000079"),
+      ),
+    },
+    params: Params { d: 8, b: 2, p: 1, w: 0 },
+    now: 1,
+    output: Output {
+      address: Address {
+        payment_credential: Script(
+          #"00000000000000000000000000000000000000000000000000000079",
+        ),
+        stake_credential: None,
+      },
+      value: assets.add(
+        assets.from_lovelace(17),
+        #"00000000000000000000000000000000000000000000000000000012",
+        #"00000000000000000000000000000000000000000000000029a2a19dc3cb798a",
+        1,
+      ),
+      datum: InlineDatum(builtin.i_data(711)),
+      reference_script: None,
+    },
+  }
+}
+
+test zero_w_birth() {
+  verdict(row_zero_w_birth())
+}
+
+/// Corpus row `same-release-w-substitution`.
+pub fn row_same_release_w_substitution() -> Query {
+  Query {
+    tables: Tables {
+      keys: [(11, #"000000000000000b")],
+      codes: [
+        (
+          StatePreimage {
+            seed: OutputReference {
+              transaction_id: #"000000000000000000000000000000000000000000000000000000000000005b",
+              output_index: 0,
+            },
+          },
+          #"0000000000000000000000000000005b0000000000000000",
+        ),
+        (
+          ActivePreimage {
+            registry: Token {
               policy: #"00000000000000000000000000000000000000000000000000000008",
               name: #"000000000000000000000000000000000000000000000000000000e8da7c6d9e",
             },
@@ -532,8 +657,8 @@ pub fn row_zero_w_birth() -> Query {
   }
 }
 
-test zero_w_birth() {
-  verdict(row_zero_w_birth())
+test same_release_w_substitution() {
+  !verdict(row_same_release_w_substitution())
 }
 
 /// Corpus row `wrong-policy`.
@@ -4347,9 +4472,9 @@ test genuine_rival_registry() {
   !verdict(row_genuine_rival_registry())
 }
 
-/// Rows by expected result: 3 accepted, 28 refused, 4 interpretation failures.
+/// Rows by expected result: 3 accepted, 29 refused, 4 interpretation failures.
 pub const accepted_rows: Int = 3
 
-pub const refused_rows: Int = 28
+pub const refused_rows: Int = 29
 
 pub const failure_rows: Int = 4

@@ -6,6 +6,7 @@ Lean and require every changed field to fail. -/
 open CardanoKeri.Application.Vectors
 
 def main (args : List String) : IO Unit := do
+  IO.ofExcept checkReleaseEconomics
   match args with
   | [] => IO.println table.pretty
   | ["--check", path] =>

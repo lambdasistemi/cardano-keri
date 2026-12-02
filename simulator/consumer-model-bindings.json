@@ -2,125 +2,125 @@
   "version": 1,
   "singular": "d69ab005c3b710aeebf033d3c5cd08c56feb5643",
   "sources": {
-    "lean/CardanoKeri/Checkpoint.lean": "1d951ed3908771e52c65758f254e1a8edd74d1e103cdb64aa8a4b33f5ddf53a1",
+    "lean/CardanoKeri/Checkpoint.lean": "e99cce60c6ef157126781edf869dfe27d48de99c9ea5947b9b49385132c67314",
     "lean/CardanoKeri/CheckpointSystemEvidence.lean": "537d2183603c1f5ffab2178d743b03652647a3ca22cae5cb4e38c8780bccf7da",
-    "lean/CardanoKeri/ConsumerBytes.lean": "9d7f752d59e32acb6c77bda9e5f6e9a146f09e9de7983ea10456c7225739d712",
+    "lean/CardanoKeri/ConsumerBytes.lean": "aada35948da9b281a26757824e3a3d29a21a35ed3c9e66bfff082ef82df23a2b",
     "lean/CardanoKeri/ConsumerBytesGoals.lean": "4822023b95c0a3ed0f99b5ee09784e5beb3700582611a80f867defc35cbcdae4",
-    "lean/CardanoKeri/ConsumerBytesVectors.lean": "843c264cb8e6c3ca1cbde6644654a4750a7f008bc73300b56ad1dd5d4a0af5b1",
-    "lean/CardanoKeri/ConsumerControls.lean": "e879fbf8bc912b2e7d61c82ebc189edc67279418f96fb0983e473307362c1284",
-    "lean/CardanoKeri/ConsumerFixtures.lean": "1a9935ee702e8384f24ab3a715799710d8e9b476b98fefadd383b3e3be80781b",
-    "lean/CardanoKeri/ConsumerGoals.lean": "6ce115569b597c55056671633aad903151a8349479c47a4d08f9fd0b82227788",
-    "lean/CardanoKeri/ConsumerIdentity.lean": "2c1fe9311f7a3c460dfcbd90d915ea17a9aae83199ab842247e6ef991a7e9f26",
-    "lean/CardanoKeri/ConsumerJourney.lean": "6f7e38fc91b3292e2fada5091c1ca3ec686977918b84bf7b5b283f8ffde9be15",
-    "lean/CardanoKeri/ConsumerWire.lean": "82b7088d8ada127c6ecee9ca50ef483fcf240cf31e981489006e08ec51ede4d4",
-    "lean/ConsumerTraceDriver.lean": "6724a86a83d665b3a53338e9c88b51f33996a0967382e7a71063cbd6f6800846",
+    "lean/CardanoKeri/ConsumerBytesVectors.lean": "1141795ec4d9a48bcddb92d452ab9aebda17ba6921cb67b62613f9222619916d",
+    "lean/CardanoKeri/ConsumerControls.lean": "e2f6f619bd85240f886c2729ddba5230f5523f99196764077499039d7b8b2b37",
+    "lean/CardanoKeri/ConsumerFixtures.lean": "9dce5ea79d611f6744235622af939cc477cf071628043e5207a566d328b83d27",
+    "lean/CardanoKeri/ConsumerGoals.lean": "9b32f02c7c5e51f7984c56fd82e0cbb8d6fd662519e5237498d1f0177723429a",
+    "lean/CardanoKeri/ConsumerIdentity.lean": "dae6aad7f823cdf7bf80d2b6e976abaa865bd001af1dc3be23a7a6844c285766",
+    "lean/CardanoKeri/ConsumerJourney.lean": "70547565dcd6fa11b1d3b003d6693c3e30a138ac6609c63c880ff31ca218d888",
+    "lean/CardanoKeri/ConsumerWire.lean": "ea007542dd908c821e79925fdaa925bbc08427777f6aa34cf85b2c1baba90046",
+    "lean/ConsumerTraceDriver.lean": "63ee6ed8c353a28f6f5c59ca28b7bc97fd85f7171fd075bfecb898f8e385f4bf",
     "lean/lake-manifest.json": "ef13f1c22115496b001a180312413f19cb8324750104a49fe249d7e470a10590",
     "lean/lakefile.lean": "554ac681b2b23be1a781753b370caed924d9a8936be527b3c1fc0712fb1f753a",
     "simulator/consumer-cli.mjs": "d679c03ad4cdba6eb7ba798831c65a0b7874e35a95d578eafbf895e1fe25fb36",
-    "simulator/consumer-core.mjs": "bccce2d993e2ff81237773ab82184eeb17858946c386b8104bcb00ef6277b21b",
-    "simulator/consumer-corpus.json": "ba0f2346f8d802a9abcd3e72a2cc70c7ce8b780a47cc4a06fd2a508e17e63825",
+    "simulator/consumer-core.mjs": "70cad7ddec66181c2a00d6365700b02cec4bb172fffa07a64a792e6a42055186",
+    "simulator/consumer-corpus.json": "9ed9bef30bca9f0f5491ec8e692858a13a5c2c88faa8dff3bade17e5aad3d842",
     "simulator/consumer-properties.mjs": "2e74b39206dba2784b6660cc1b816ad8ac0695d5f872b40b71bdf8d16fa96d7b"
   },
   "properties": [
     {
       "id": "CI01",
       "declaration": "CardanoKeri.ConsumerIdentity.consumableHoldingB_iff",
-      "statementSha256": "e44bbf5f3cbfd9f8515d18e9a5192a0409ceca8a60a67e52170b9dd82167c0d3"
+      "statementSha256": "2cf2471c313649ac2f372c2fedd8afae4cb1d4009e0aafade6040468cab98996"
     },
     {
       "id": "CI02",
       "declaration": "CardanoKeri.ConsumerIdentity.consumableHolding_exact",
-      "statementSha256": "102ec6c1b782c549733f67231f8d1e53d9cbd51038adad4b5e7259d7368bbad0"
+      "statementSha256": "87aa1b04932c72d178ef9ec89282b14010105851a93fd7afd75d5e9822e91abd"
     },
     {
       "id": "CI03",
       "declaration": "CardanoKeri.ConsumerIdentity.existing_eligibility_preserved",
-      "statementSha256": "301d2bd1bf08b320ac80f69e7eb339d547aefe94b014a2f1e9a1b8c7f6e5b1f9"
+      "statementSha256": "7585cc1af83a4bab03f0c869964a32332ce5ec85537200ad2dda1489143c0bcc"
     },
     {
       "id": "CI04",
       "declaration": "CardanoKeri.ConsumerIdentity.wrong_network_refused",
-      "statementSha256": "1c5fe09b16fac6766c822b9ed2cc7a9dc196fbfe7b6a64711d0b42da290b09ec"
+      "statementSha256": "73bbaa9e7ff4f13b8c53e03a4d63ef6f62325870eaec12a4ebe7a0889e5e8ad4"
     },
     {
       "id": "CI05",
       "declaration": "CardanoKeri.ConsumerIdentity.wrong_or_unknown_release_refused",
-      "statementSha256": "d3ab4f7e30bd6a2b8ba9a2548715cc006f5b3cfb4dc6b1f7a8d2cc1f56fed1ce"
+      "statementSha256": "3f9bc82fc9446dcd26ae9094cab238277ed198fb33118ceb747422df775cd8aa"
     },
     {
       "id": "CI06",
       "declaration": "CardanoKeri.ConsumerIdentity.wrong_credential_refused",
-      "statementSha256": "67b2f6a5dc02bdeb8853ef820a44a52b3f2bc3f2c7d8b910bd6dc06cabcdee82"
+      "statementSha256": "62a0277898451d153bb05c008a7f9d3340563ff05a6860e4c00cd42b5ff5fc77"
     },
     {
       "id": "CI07",
       "declaration": "CardanoKeri.ConsumerIdentity.wrong_quantity_refused",
-      "statementSha256": "0e8afae3d81fc22df746606ddfd7558e90f120b866d9df06d2b2452556a79d63"
+      "statementSha256": "f737d3361201ca007adaf0c584bf67f4bd96375c051d64576f13ae183a858f17"
     },
     {
       "id": "CI08",
       "declaration": "CardanoKeri.ConsumerIdentity.wrong_asset_refused",
-      "statementSha256": "8b9f367f23043d697ae3bac2032843ee372ae58d72e04cc62f6c514499cdf1be"
+      "statementSha256": "2574609c5fe3c7620c215cf355056ecf2b6f0a3f45fdb668f9d2c4d7b1b3e662"
     },
     {
       "id": "CI09",
       "declaration": "CardanoKeri.ConsumerIdentity.malformed_datum_refused",
-      "statementSha256": "80d7a87cf53a5fc5079022a4c3abcaf4366587afca7f9632ea19846e23c2dfed"
+      "statementSha256": "ff0ae7c48d89235765ad9600eafbb008a525d7d746507ac5b263d0411c1488ed"
     },
     {
       "id": "CI10",
       "declaration": "CardanoKeri.ConsumerIdentity.wrong_datum_aid_refused",
-      "statementSha256": "7ece5e5bffd98debf409cbd5016d498908d017b8901f2bacfad87dd8476219d2"
+      "statementSha256": "64eaed1a369ae6bb866485c46d529cd4513e24b25a0fe717575d777cb1797934"
     },
     {
       "id": "CI11",
       "declaration": "CardanoKeri.ConsumerIdentity.ineligible_state_refused",
-      "statementSha256": "637b9359d49a94277230884eddb0ad0fc678f47f4524f72027b29713548512d9"
+      "statementSha256": "c5e8e0198e8c0fc24da8735842881c9c737f5fe1187a5c15402bae3e5d414637"
     },
     {
       "id": "CI12",
       "declaration": "CardanoKeri.ConsumerIdentity.retained_custody_refused",
-      "statementSha256": "4b351724f95b6b6d4fed40242512ee8ef01786ab73c3f1e60f742c9555957dde"
+      "statementSha256": "ad6ade57c67b8cb6cb67cff2261fde25565f48490415b83336e4265272d796cd"
     },
     {
       "id": "CI13",
       "declaration": "CardanoKeri.ConsumerIdentity.different_encoded_keys_distinct",
-      "statementSha256": "52ffba2dbe8bc0f83bd2f2185d2011dae44a9b16511009165cd73a284ff04dd9"
+      "statementSha256": "9a22d501a0fdfb606ef4f39151ff38a4d5c2f19654a9714bb75eb5f404972434"
     },
     {
       "id": "CI14",
       "declaration": "CardanoKeri.ConsumerIdentity.different_registries_distinct",
-      "statementSha256": "3be03eff755fe09a680cd1c66211c34e9041aabec573ad570e786dbf331e8401"
+      "statementSha256": "c63a8bf926090c7937a16593a4e734c8f87af47f35103003ef11126fe81c96fa"
     },
     {
       "id": "CI15",
       "declaration": "CardanoKeri.ConsumerIdentity.different_seeds_distinct",
-      "statementSha256": "4cbf711b51b9cc91a6e6fb5f91506c967da3a6cb334ccd1bdbf31f8ef4677475"
+      "statementSha256": "7cf30123c458d0e965b5555771e4dc26f0b8ed124d6de63223083ea283a1db5a"
     },
     {
       "id": "CI16",
       "declaration": "CardanoKeri.ConsumerIdentity.rival_seed_refused",
-      "statementSha256": "ff90298c8ff5ce3b96e2f19d8217846383d65c0321b52ed2fb8d00eacbb73e17"
+      "statementSha256": "13a677bbf1d9f13b3d9139b0d7e7c678d702197eb4c7095f5ea7757dc6db3542"
     },
     {
       "id": "CI17",
       "declaration": "CardanoKeri.ConsumerIdentity.local_step_retains_exact_asset",
-      "statementSha256": "b12e6eb5060794a6834a113619dd37c2efc8ea8c7abd5484d3c7fcff27bd7728"
+      "statementSha256": "f6b449d7787817f8e0c6eebb556c3b3cfb78da8846ed00be8716da56d7fb9024"
     },
     {
       "id": "CI18",
       "declaration": "CardanoKeri.ConsumerIdentity.completion_refuses_consumer",
-      "statementSha256": "783a9ead839ec98f2745b21aa0efec67589d898b097b8829ccd5b24d85d2ef0f"
+      "statementSha256": "c728a200371c97c945ebf5db4fd125a8f15a95a81f374ece735bde37df643942"
     },
     {
       "id": "CI19",
       "declaration": "CardanoKeri.ConsumerIdentity.system_preserves_identity_binding",
-      "statementSha256": "b0925bc277e22e7feade152a0fe9a006d0f967e7616622b580114ef8fe9174e4"
+      "statementSha256": "b9cbd67f4d345cd5b9a6efe21b76a16128b668a24c56d1de2072677f1a65b790"
     },
     {
       "id": "CI20",
       "declaration": "CardanoKeri.ConsumerIdentity.faithful_origin_registry_separation",
-      "statementSha256": "2731b875ae34cebb19d73d04fbf402aa278d2240182766bc48abb717ccf58651"
+      "statementSha256": "e83f1d8591506001597419e13e2ddfe17e6fd2a79de51644893428b1aca39d6a"
     },
     {
       "id": "CI21",
@@ -159,6 +159,7 @@
       "maturity-minus-one",
       "maturity-plus-one",
       "zero-w-birth",
+      "same-release-w-substitution",
       "wrong-policy",
       "wrong-name",
       "missing-token",

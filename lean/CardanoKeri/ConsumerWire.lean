@@ -21,7 +21,7 @@ structure Tables where
   datums : List (AH.PublishedRelease × Nat × DecodedDatum)
   deriving ToJson, FromJson
 
-def Tables.interpretation (t : Tables) : Interpretation := {
+def Tables.interpretation (t : Tables) : IdentityInterpretation := {
   keyOf := fun aid => ((t.keys.find? fun entry => entry.1 == aid).map (·.2)).getD 0
   code := fun p => ((t.codes.find? fun entry => entry.1 == p).map (·.2)).getD []
   hash := fun bytes => ((t.hashes.find? fun entry => entry.1 == bytes).map (·.2)).getD 0
@@ -79,14 +79,17 @@ instance : FromJson Query where
       ← TraceWire.paramsOfJson (← j.getObjVal? "params"),
       ← j.getObjValAs? Nat "now", ← j.getObjValAs? AH.ObservedOutput "holding"⟩
 
-def execute (q : Query) : Except String Bool := do
+def execute (resolve : AH.PublishedRelease → Option CardanoKeri.ReleaseEconomics) (q : Query) : Except String Bool := do
   unless q.tables.covers q.context do throw "incomplete-or-ambiguous-interpretation"
-  pure (consumableHoldingB q.tables.interpretation q.context q.environment q.params q.now q.holding)
+  let some terms := resolve q.context.release | return false
+  let i : Interpretation := ⟨q.tables.interpretation, fun _ => terms⟩
+  pure (decide (q.params = (q.context.economics i).checkpoint) &&
+    consumableForReleaseB i q.context q.environment q.now q.holding)
 
-def cell (name : String) (q : Query) : Json :=
+def cell (resolve : AH.PublishedRelease → Option CardanoKeri.ReleaseEconomics) (name : String) (q : Query) : Json :=
   CardanoKeri.Registry.TraceWire.exactJson (Json.mkObj [
     ("name", toJson name), ("query", toJson q),
-    ("result", match execute q with
+    ("result", match execute resolve q with
       | .ok accepted => Json.mkObj [("ok", toJson accepted)]
       | .error reason => Json.mkObj [("error", toJson reason)])])
 

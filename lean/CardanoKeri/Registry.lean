@@ -8,10 +8,10 @@ import CardanoKeri.CheckpointConviction
 pending output for booking. Generic booking and fold economics execute the
 pinned Singular model. -/
 namespace CardanoKeri.Registry
-/-- The deployer publishes the combined checkpoint bonds, minimum tip and the
+/-- The release fixes the combined checkpoint bonds, minimum tip and the
 two minimum ADA amounts. A booking checks its carrier and tip. The termination
 booker uses the published amounts to fund the request and collect the balance.
-The positivity and funding bounds are conditions on the deployment parameters. -/
+The positivity and funding bounds are conditions on the release terms. -/
 structure Params where
   D : Nat
   tip : Nat
@@ -19,6 +19,7 @@ structure Params where
   Mr : Nat
   hD : 0 < D
   hFund : Mr + tip ≤ Mc
+  deriving DecidableEq
 /-- The economic projection of the checkpoint spend. The ledger identifies
 the pending output by transaction and index. Its datum retains the spent
 position. The conviction mint checks the one rival against the preceding commitments. -/

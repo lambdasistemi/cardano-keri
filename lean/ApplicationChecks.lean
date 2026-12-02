@@ -28,5 +28,6 @@ def main (args : List String) : IO UInt32 := do
       IO.println s!"release-changed {id}"
       failed := true
   if failed then return 1
+  IO.ofExcept checkReleaseEconomics
   IO.println s!"PASS application rows={committed.size} approvals={committedApprovals.size} releases={committedReleases.size}"
   return 0

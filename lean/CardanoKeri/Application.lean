@@ -106,6 +106,9 @@ structure Interpretation where
   decodeConfiguration : Nat → Option Configuration
   decodeCheckpoint : Nat → Option CardanoKeri.ConsumerIdentity.DecodedDatum
   refundTo : Nat → Option CardanoKeri.Checkpoint.Addr
+  /-- At registration and termination booking, the application mint checks the terms
+  used in the transaction against the economics of the release it runs. -/
+  economicsOf : CardanoKeri.ReleaseEconomicsOf
 
 /-- The booking application is configured with the inception policy and the
 claim digest. Signature and receipt verification belong to that policy in the
@@ -123,6 +126,10 @@ structure Deployment where
   release : PublishedRelease
   seed : OutRef
   deriving Repr, DecidableEq
+
+/-- The deployment a consumer's relying context names. -/
+def Deployment.ofContext (c : CardanoKeri.ConsumerIdentity.Context) : Deployment :=
+  ⟨c.release, c.seed⟩
 
 /-- The registry this deployment names: the state asset of its seed. -/
 def Deployment.registry (i : Interpretation) (d : Deployment) : TokenId :=
@@ -279,6 +286,7 @@ def bookRegistration (i : Interpretation) (env : Env) (rp : CardanoKeri.Registry
   | some (.registration data) =>
     match configurationOf i release data.registry o with
     | some c =>
+      c.parameters.minimumTip == rp.tip &&
       registrationShape .none i.hash i.code release output data &&
       data.registry.policy == release.statePolicy &&
       data.holdingAddress == c.checkpointCredential &&
@@ -416,6 +424,7 @@ def bookTermination (i : Interpretation) (rp : CardanoKeri.Registry.Params)
     (registry : TokenId) (key : Key) : Bool :=
   match configurationOf i release registry o with
   | some c =>
+    c.parameters.minimumTip == rp.tip &&
     registry.policy == release.statePolicy &&
     convictedPending i rp c registry key input &&
     terminationShape .none i.hash i.code release output registry key &&
@@ -446,13 +455,15 @@ def action (i : Interpretation) (env : Env) (rp : CardanoKeri.Registry.Params)
     | some output => createConfiguration i release registry seed output o
     | none => false
   | .bookRegistration index => match o.outputs[index]? with
-    | some output => output.reference.index == index && bookRegistration i env rp cp release o output
+    | some output => decide (i.economicsOf release = ⟨rp, cp⟩) &&
+      output.reference.index == index && bookRegistration i env rp cp release o output
     | none => false
   | .foldTermination ref registry key => match namedInput o ref with
     | some input => spendTermination i release o input registry key
     | none => false
   | .bookTermination ref index registry key => match namedInput o ref, o.outputs[index]? with
-    | some input, some output => bookTermination i rp release o input output registry key
+    | some input, some output => decide (i.economicsOf release = ⟨rp, cp⟩) &&
+      bookTermination i rp release o input output registry key
     | _, _ => false
   | a@(.foldRegistration ref _) | a@(.returnRegistration ref) => match namedInput o ref with
     | some input => match decoded i.decode input with

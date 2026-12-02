@@ -15,7 +15,7 @@
 use aiken/collection/list
 use cardano/address.{Script}
 use cardano/assets.{Value}
-use cardano/transaction.{InlineDatum, OutputReference, Transaction}
+use cardano/transaction.{InlineDatum, Mint, OutputReference, Transaction}
 use cardano_keri/application/action.{
   Action, BookRegistration, BookTermination, FoldRegistration,
   ReturnRegistration, SpendAction,
@@ -40,7 +40,15 @@ fn row_mint(
   data: RegistrationData,
   items: List<(ByteArray, ByteArray, Int)>,
 ) -> Value {
-  let policy = if data.registry == requests.foreign_registry() {
+  let lower = data.registry == rows.lower_registry()
+  let application = if lower {
+    rows.lower_application
+  } else {
+    requests.application()
+  }
+  let policy = if lower {
+    rows.lower_state_standin
+  } else if data.registry == requests.foreign_registry() {
     #"50555a5f64696e73787d82878c91969ba0a5aaafb4b9bec3c8cdd2d7"
   } else {
     rows.lean_state_policy
@@ -51,9 +59,7 @@ fn row_mint(
     list.map(
       items,
       fn((p, name, q)) {
-        if p == requests.application() && name == requests.approval_of(
-          lean_data,
-        ) {
+        if p == application && name == requests.approval_of(lean_data) {
           (p, requests.approval_of(data), q)
         } else if p == policy && name == requests.active_of(lean_data) {
           (data.registry.policy, requests.active_of(data), q)
@@ -80,16 +86,32 @@ fn accepts_at(initial_floor: Int, tx: Transaction) -> Bool {
 }
 
 fn run_mint(initial_floor: Int, actions: List<Action>, tx: Transaction) -> Bool {
+  run_mint_for(
+    requests.application(),
+    rows.minimum_deposit,
+    initial_floor,
+    actions,
+    tx,
+  )
+}
+
+fn run_mint_for(
+  policy: ByteArray,
+  minimum_deposit: Int,
+  initial_floor: Int,
+  actions: List<Action>,
+  tx: Transaction,
+) -> Bool {
   keri_application.keri_application.mint(
     cfg.state_template_hash,
     rows.attestation_hash,
-    rows.minimum_deposit,
+    minimum_deposit,
     initial_floor,
     rows.network_id,
     rows.checkpoint_minimum_ada,
     rows.termination_carrier,
     actions,
-    requests.application(),
+    policy,
     tx,
   )
 }
@@ -735,26 +757,84 @@ test row_booking_unrecorded_refund() {
 test row_booking_below_registry_floor() {
   let fixture = Booking {
     ..requests.booking(),
-    data: rows.request_data(9003),
+    data: rows.request_data(9020),
     lovelace: 16,
+    checkpoint: Script(rows.lower_checkpoint),
   }
-  let tx = requests.booking_tx(fixture)
-  let mint = row_mint(
-    fixture.data,
-    [
-      (
-        #"282d32373c41464b50555a5f64696e73787d82878c91969ba0a5aaaf",
-        #"625103c5e72491e845679c9ffe6ecfbed980bd1aef463a208b44303de574324e",
-        1,
-      ),
-      (
-        #"e7ecf1f6fb00050a0f14191e23282d32373c41464b50555a5f64696e",
-        #"0300ab50abdf1619b7794ab5de0fcab6377335b9330714dd1245163b92dcc072",
-        1,
-      ),
-    ],
+  let tx = requests.booking_tx_for(
+    fixture,
+    rows.lower_application,
+    rows.lower_registry(),
+    rows.lower_config_ref,
   )
-  accepts_at(rows.initial_floor - 2, Transaction { ..tx, mint }) == False
+  expect
+    tx.mint == row_mint(
+      fixture.data,
+      [
+        (
+          #"0c11161b20252a2f34393e43484d52575c61666b70757a7f84898e93",
+          #"e4bf439be0fba5f28d233c21707f117fd901cd9022afc8a427fd3b62708d2f62",
+          1,
+        ),
+        (
+          #"e7ecf1f6fb00050a0f14191e23282d32373c41464b50555a5f64696e",
+          #"daf126df25a5b88897517090a0ce36938f43b731e7b403670cb67f0dec7e0b6e",
+          1,
+        ),
+      ],
+    )
+  expect [Pair(Mint(policy), raw)] = tx.redeemers
+  expect policy == rows.lower_application
+  expect actions: List<Action> = raw
+  run_mint_for(
+    policy,
+    rows.lower_registry_floor,
+    rows.lower_checkpoint_floor,
+    actions,
+    tx,
+  ) == False
+}
+
+/// Lean row `booking-at-lower-release-registry-floor`: the same release accepts a deposit of 14 at the registry minimum.
+test row_booking_at_lower_release_registry_floor() {
+  let fixture = Booking {
+    ..requests.booking(),
+    data: rows.request_data(9021),
+    lovelace: 17,
+    checkpoint: Script(rows.lower_checkpoint),
+  }
+  let tx = requests.booking_tx_for(
+    fixture,
+    rows.lower_application,
+    rows.lower_registry(),
+    rows.lower_config_ref,
+  )
+  expect
+    tx.mint == row_mint(
+      fixture.data,
+      [
+        (
+          #"0c11161b20252a2f34393e43484d52575c61666b70757a7f84898e93",
+          #"e4da4dabcd62378091db2e1a86b2720c376b054cf109246a339763242766a76b",
+          1,
+        ),
+        (
+          #"e7ecf1f6fb00050a0f14191e23282d32373c41464b50555a5f64696e",
+          #"1f79f378980801ae39e510087cf29a343e9ade33daa7b47a03a590fef915b696",
+          1,
+        ),
+      ],
+    )
+  expect [Pair(Mint(policy), raw)] = tx.redeemers
+  expect policy == rows.lower_application
+  expect actions: List<Action> = raw
+  run_mint_for(
+    policy,
+    rows.lower_registry_floor,
+    rows.lower_checkpoint_floor,
+    actions,
+    tx,
+  ) == True
 }
 
 /// Lean row `fold-at-deadline`: a fold ending at the deadline, delivering exactly the deposit 15 in the initial state, a pool of one premium, donating the registration cost: accepted.

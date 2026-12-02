@@ -165,21 +165,42 @@
    "outputs":
    [{"lovelace": 16,
      "address":
-     "d8799fd87a9f581c282d32373c41464b50555a5f64696e73787d82878c91969ba0a5aaafffd87a80ff"}],
+     "d8799fd87a9f581c0c11161b20252a2f34393e43484d52575c61666b70757a7f84898e93ffd87a80ff"}],
    "note":
    "the same deposit of 13 under checkpoint parameters whose own floor it covers (deposit 4, freeze bond 4, one premium): one below the registry's minimum ADA 4 plus deposit 10, refused",
    "mint":
    [{"quantity": 1,
-     "policy": "282d32373c41464b50555a5f64696e73787d82878c91969ba0a5aaaf",
+     "policy": "0c11161b20252a2f34393e43484d52575c61666b70757a7f84898e93",
      "name":
-     "625103c5e72491e845679c9ffe6ecfbed980bd1aef463a208b44303de574324e"},
+     "e4bf439be0fba5f28d233c21707f117fd901cd9022afc8a427fd3b62708d2f62"},
     {"quantity": 1,
      "policy": "e7ecf1f6fb00050a0f14191e23282d32373c41464b50555a5f64696e",
      "name":
-     "0300ab50abdf1619b7794ab5de0fcab6377335b9330714dd1245163b92dcc072"}],
+     "daf126df25a5b88897517090a0ce36938f43b731e7b403670cb67f0dec7e0b6e"}],
    "kind": "booking",
    "inputs": [],
    "id": "booking-below-registry-floor",
+   "donation": 0},
+  {"verdict": "accepted",
+   "validity": {"upper": 10, "lower": 9},
+   "referenced": 1,
+   "outputs":
+   [{"lovelace": 17,
+     "address":
+     "d8799fd87a9f581c0c11161b20252a2f34393e43484d52575c61666b70757a7f84898e93ffd87a80ff"}],
+   "note": "the same release accepts a deposit of 14 at the registry minimum",
+   "mint":
+   [{"quantity": 1,
+     "policy": "0c11161b20252a2f34393e43484d52575c61666b70757a7f84898e93",
+     "name":
+     "e4da4dabcd62378091db2e1a86b2720c376b054cf109246a339763242766a76b"},
+    {"quantity": 1,
+     "policy": "e7ecf1f6fb00050a0f14191e23282d32373c41464b50555a5f64696e",
+     "name":
+     "1f79f378980801ae39e510087cf29a343e9ade33daa7b47a03a590fef915b696"}],
+   "kind": "booking",
+   "inputs": [],
+   "id": "booking-at-lower-release-registry-floor",
    "donation": 0},
   {"verdict": "refused",
    "validity": {"upper": 10, "lower": 9},
@@ -1810,6 +1831,19 @@
  "model": "lean/CardanoKeri/Application.lean",
  "mint":
  "the mint under the application policy is exactly what the actions justify: configuration +1 per created record, approval +1 per booked output, termination approval +1 per termination booking, approval -1 per fold or return, termination approval -1 per terminating fold; each booked output is booked once and each key's termination once",
+ "lowerFloorRelease":
+ {"statePolicy": "565b60656a6f74797e83888d92979ca1a6abb0b5babfc4c9ced3d8dd",
+  "registryName":
+  "f89522d53ec5d471859825a00c59836263130e8cc4a59015a944371049139daf",
+  "registryFloor": 14,
+  "configurationReference": {"tx": 51, "index": 0},
+  "checkpointFloor": 13,
+  "checkpointCredential":
+  "d8799fd87a9f581c31363b40454a4f54595e63686d72777c81868b90959a9fa4a9aeb3b8ffd87a80ff",
+  "applicationPolicy":
+  "0c11161b20252a2f34393e43484d52575c61666b70757a7f84898e93",
+  "applicationCredential":
+  "d8799fd87a9f581c0c11161b20252a2f34393e43484d52575c61666b70757a7f84898e93ffd87a80ff"},
  "intervals":
  "lower bound included, upper bound excluded, as the ledger hands them to scripts",
  "initialState":

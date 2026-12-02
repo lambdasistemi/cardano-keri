@@ -24,7 +24,7 @@ use cardano_keri/consumer.{
 }
 use cardano_keri/consumer_corpus_vectors as vec
 use cardano_keri/consumer_table_interpretation.{
-  Query, Tables, table_code, table_hash, table_key_of, verdict,
+  Query, Tables, eligible, table_code, table_hash, table_key_of, verdict,
 }
 use cardano_keri/consumer_test_interpretation as test_interpretation
 
@@ -77,10 +77,6 @@ fn with_state(q: Query, s: State) -> Query {
 
 fn with_now(q: Query, now: Int) -> Query {
   Query { ..q, now }
-}
-
-fn with_w(q: Query, w: Int) -> Query {
-  Query { ..q, params: Params { ..q.params, w } }
 }
 
 /// The representative token the anchor row's own output holds (read from the
@@ -513,10 +509,12 @@ test ci11_ineligible_state_refused() {
       with_now(q, 5),
       with_state(q, live_with(False, False, 2)),
     ],
-  ) && verdict(with_now(q, 7)) && verdict(with_now(q, 6)) && verdict(
-    with_w(with_now(with_state(q, live_with(False, False, 6)), 6), 0),
-  ) && !verdict(
-    with_w(with_now(with_state(q, live_with(False, False, 6)), 5), 0),
+  ) && verdict(with_now(q, 7)) && verdict(with_now(q, 6)) && eligible(
+    with_now(with_state(q, live_with(False, False, 6)), 6),
+    Params { ..q.params, w: 0 },
+  ) && !eligible(
+    with_now(with_state(q, live_with(False, False, 6)), 5),
+    Params { ..q.params, w: 0 },
   )
 }
 
@@ -530,12 +528,8 @@ test ci12_retained_custody_refused() {
   verdict(q) && list.all(
     [0, 1, 7, 100, 1000000],
     fn(now) {
-      refuses_all(
-        [
-          with_now(with_state(q, TerminationPending(h)), now),
-          with_w(with_now(with_state(q, TerminationPending(h)), now), 0),
-        ],
-      )
+      let pending = with_now(with_state(q, TerminationPending(h)), now)
+      !verdict(pending) && !eligible(pending, Params { ..q.params, w: 0 })
     },
   )
 }

@@ -15,6 +15,14 @@ const refValid = r => record(r, ['tx', 'index']) && nat(r.tx) && nat(r.index);
 const assetValid = a => record(a, ['policy', 'name']) && nat(a.policy) && nat(a.name);
 const pairs = (xs, f, g) => Array.isArray(xs) && xs.every(p => Array.isArray(p) && p.length === 2 && f(p[0]) && g(p[1]));
 const bytesValid = xs => Array.isArray(xs) && xs.every(nat); // model naturals, not bytes
+// Applied releases used by the connected registration fixtures.
+const fixtureReleases = [
+  [{applicationPolicy: 7n, applicationCredential: 110n, stateProgram: 88n, statePolicy: 8n},
+    {D: 8n, B: 2n, P: 1n, W: 5n}],
+  [{applicationPolicy: 17n, applicationCredential: 120n, stateProgram: 98n, statePolicy: 18n},
+    {D: 8n, B: 2n, P: 1n, W: 0n}],
+];
+
 function preimageValid(p) {
   if (!p || typeof p !== 'object' || Object.keys(p).length !== 1) return false;
   if (p.state) return record(p.state, ['seed']) && refValid(p.state.seed);
@@ -60,9 +68,10 @@ export function consumerVerdict(input) {
     const expectedAsset={policy:registry.policy,name};
     const quantity=o.assets.filter(([a])=>equal(a,expectedAsset)).reduce((n,[,v])=>n+v,0n);
     const decoded=o.datum?.application?t.datums.find(([r,[raw]])=>equal(r,c.release)&&raw===o.datum.application.data)?.[1][1]:undefined;
-    const clauses={network:e.network===c.network,release:equal(e.release,c.release),checkpointCredential:e.checkpointCredential===c.checkpointCredential,credential:o.credential===c.checkpointCredential,
+    const params = lookup(fixtureReleases, c.release);
+    const clauses={economics:params !== undefined && equal(params, q.params),network:e.network===c.network,release:equal(e.release,c.release),checkpointCredential:e.checkpointCredential===c.checkpointCredential,credential:o.credential===c.checkpointCredential,
       quantity:quantity===1n,datum:decoded!==undefined,aid:decoded?.aid===c.aid};
-    const lifecycle=decoded?consumable(toWire(q.params),toWire(q.now),toWire(decoded.state)):null;
+    const lifecycle=decoded && params ? consumable(toWire(params),toWire(q.now),toWire(decoded.state)):null;
     const failure=Object.entries(clauses).find(([,ok])=>!ok)?.[0];
     const ok=!failure&&lifecycle.ok;
     return {ok,verdict:failure??lifecycle?.verdict??'datum',clauses,expectedAsset:toWire(expectedAsset),quantity:toWire(quantity),lifecycle};
@@ -73,7 +82,7 @@ export function executeConsumer(query) {const r=consumerVerdict(query);return r.
 export function checkConsumerCorpus(corpus) {
   if(corpus.schema!=='cardano-keri.consumer.identity'||corpus.version!==2||!corpus.fields?.length||!corpus.journey?.length||!corpus.checks?.length)throw Error('consumer-corpus-schema');
   // Fixed approved fixture census: reject truncation even when all remaining cells pass.
-  if(corpus.fields.length!==35||corpus.journey.length!==17||corpus.checks.length!==46||corpus.events?.length!==19)throw Error('consumer-corpus-roster');
+  if(corpus.fields.length!==36||corpus.journey.length!==17||corpus.checks.length!==46||corpus.events?.length!==19)throw Error('consumer-corpus-roster');
   if(!unique(corpus.checks.map(c=>c[0]))||!unique(corpus.events.map(c=>c.name)))throw Error('consumer-duplicate-control');
   const cells=[...corpus.fields,...corpus.journey.map(frame=>frame.consumer)];
   if(!unique(corpus.fields.map(c=>c.name))||!unique(corpus.journey.map(c=>c.name)))throw Error('consumer-duplicate-case');

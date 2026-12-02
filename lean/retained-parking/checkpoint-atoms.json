@@ -1,8 +1,8 @@
 [
   {
     "id": "CP-01",
-    "before": "      if env.rotationTo l.epoch l.sn sn' = true ∧ l.sn < sn' ∧ l.pool < p.P ∧ l.frozen = false ∧",
-    "after": "      if env.rotationTo l.epoch l.sn sn' = true ∧ l.sn < sn' ∧ l.frozen = false ∧",
+    "before": "      if env.freezeTo l.epoch l.sn sn' = true ∧ l.sn < sn' ∧ l.pool < p.P ∧ l.frozen = false ∧",
+    "after": "      if env.freezeTo l.epoch l.sn sn' = true ∧ l.sn < sn' ∧ l.frozen = false ∧",
     "failure": "ATOM:CP-01",
     "owner": "CardanoKeri.Checkpoint.T15_b_leaves_only_by_freeze, CardanoKeri.Checkpoint.T5_freeze_enabled",
     "test": "CheckpointAtomChecks",
@@ -14,8 +14,8 @@
   },
   {
     "id": "CP-02",
-    "before": "      if env.rotationTo l.epoch l.sn sn' = true ∧ l.sn < sn' ∧ l.pool < p.P ∧ l.frozen = false ∧",
-    "after": "      if env.rotationTo l.epoch l.sn sn' = true ∧ l.sn < sn' ∧ l.pool < p.P ∧",
+    "before": "      if env.freezeTo l.epoch l.sn sn' = true ∧ l.sn < sn' ∧ l.pool < p.P ∧ l.frozen = false ∧",
+    "after": "      if env.freezeTo l.epoch l.sn sn' = true ∧ l.sn < sn' ∧ l.pool < p.P ∧",
     "failure": "ATOM:CP-02",
     "owner": "CardanoKeri.Checkpoint.T5_freeze_enabled, CardanoKeri.Checkpoint.T6_component_conservation",
     "test": "CheckpointAtomChecks",

@@ -462,5 +462,37 @@
     "failure": "pending-receipt-changed",
     "owner": "CardanoKeri.Application.Custody.booking_receipt_provenance",
     "test": "ApplicationPendingReadChecks"
+  },
+  {
+    "id": "registration-release-terms",
+    "before": "| some output => decide (i.economicsOf release = ⟨rp, cp⟩) &&",
+    "after": "| some output => true &&",
+    "failure": "registration accepted substituted registry deposit",
+    "owner": "CardanoKeri.Application.accepted_booking_uses_release_economics",
+    "test": "ApplicationChecks"
+  },
+  {
+    "id": "termination-release-terms",
+    "before": "| some input, some output => decide (i.economicsOf release = ⟨rp, cp⟩) &&",
+    "after": "| some input, some output => true &&",
+    "failure": "termination accepted substituted registry deposit",
+    "owner": "CardanoKeri.Application.accepted_booking_uses_release_economics",
+    "test": "ApplicationChecks"
+  },
+  {
+    "id": "registration-release-tip",
+    "before": "      c.parameters.minimumTip == rp.tip &&\n      registrationShape",
+    "after": "      true &&\n      registrationShape",
+    "failure": "registration accepted other configuration tip",
+    "owner": "CardanoKeri.Application.bookRegistration",
+    "test": "ApplicationChecks"
+  },
+  {
+    "id": "termination-release-tip",
+    "before": "    c.parameters.minimumTip == rp.tip &&\n    registry.policy",
+    "after": "    true &&\n    registry.policy",
+    "failure": "termination accepted other configuration tip",
+    "owner": "CardanoKeri.Application.bookTermination",
+    "test": "ApplicationChecks"
   }
 ]

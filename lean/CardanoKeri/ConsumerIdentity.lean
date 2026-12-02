@@ -1,5 +1,5 @@
 import CardanoKeri.CheckpointValue
-import SingularApplicationHeld.Core
+import CardanoKeri.ReleaseEconomics
 
 /-! Consumer identity and a bounded joint registration bridge.
 The two upstream identity domains are deliberately not equated. The hash,
@@ -26,11 +26,19 @@ registry and identifier. Its validator derives the asset using the release's
 codec, hash and key encoding and decodes the referenced holding. The genesis
 transaction of the deployer fixes the registry identity. For a public read the
 same observations are checked by the reader. -/
-structure Interpretation where
+structure IdentityInterpretation where
   hash : AH.Hash
   code : AH.Codec
   keyOf : AID → Singular.Key
   decode : AH.PublishedRelease → Nat → Option DecodedDatum
+
+/-- The identity observations and the economics of the release that a role runs. -/
+structure Interpretation extends IdentityInterpretation where
+  /-- In a consuming transaction the relying contract runs its intended release and
+  authenticates the release and the checkpoint credential against the registry on chain. -/
+  economicsOf : CardanoKeri.ReleaseEconomicsOf
+
+instance : Coe Interpretation IdentityInterpretation := ⟨Interpretation.toIdentityInterpretation⟩
 
 /-- Established by the relying contract, independently of the output. The
 checkpoint credential is the payment credential of the checkpoint validator,
@@ -44,6 +52,10 @@ structure Context where
   checkpointCredential : Nat
   deriving Repr, DecidableEq
 
+/-- The terms the consumer obtains from its selected release. -/
+def Context.economics (c : Context) (i : Interpretation) : CardanoKeri.ReleaseEconomics :=
+  i.economicsOf c.release
+
 /-- The actual network, the release and the checkpoint credential resolved by
 the trusted integration. None is a field read from an unauthenticated
 candidate datum. `none` means unresolved and fails closed. This type is an
@@ -54,13 +66,13 @@ structure Environment where
   checkpointCredential : Option Nat
   deriving Repr, DecidableEq
 
-def registryAsset (i : Interpretation) (c : Context) : Singular.TokenId :=
+def registryAsset (i : IdentityInterpretation) (c : Context) : Singular.TokenId :=
   AH.stateAsset i.hash i.code c.release c.seed
 
-def representativeAsset (i : Interpretation) (c : Context) : Singular.TokenId :=
+def representativeAsset (i : IdentityInterpretation) (c : Context) : Singular.TokenId :=
   AH.activeAsset i.hash i.code (registryAsset i c) (i.keyOf c.aid)
 
-def decoded (i : Interpretation) (c : Context) (o : AH.ObservedOutput) : Option DecodedDatum :=
+def decoded (i : IdentityInterpretation) (c : Context) (o : AH.ObservedOutput) : Option DecodedDatum :=
   match o.datum with
   | .application raw => i.decode c.release raw
   | _ => none
@@ -75,7 +87,7 @@ def authenticatedContextB (c : Context) (e : Environment) : Bool :=
 
 /-- All previous lifecycle clauses survive in the unchanged predicate. The
 holding sits at the checkpoint validator's credential. -/
-def consumableHolding (i : Interpretation) (c : Context) (e : Environment)
+def consumableHolding (i : IdentityInterpretation) (c : Context) (e : Environment)
     (p : Params) (now : Slot) (o : AH.ObservedOutput) : Prop :=
   authenticatedContext c e ∧
   o.credential = c.checkpointCredential ∧
@@ -84,7 +96,7 @@ def consumableHolding (i : Interpretation) (c : Context) (e : Environment)
   | none => False
   | some d => d.aid = c.aid ∧ consumableState p now d.state
 
-def consumableHoldingB (i : Interpretation) (c : Context) (e : Environment)
+def consumableHoldingB (i : IdentityInterpretation) (c : Context) (e : Environment)
     (p : Params) (now : Slot) (o : AH.ObservedOutput) : Bool :=
   authenticatedContextB c e &&
   o.credential == c.checkpointCredential &&
@@ -93,9 +105,14 @@ def consumableHoldingB (i : Interpretation) (c : Context) (e : Environment)
   | none => false
   | some d => d.aid == c.aid && consumableStateB p now d.state
 
+/-- A relying contract checks eligibility using the waiting time of its release. -/
+def consumableForReleaseB (i : Interpretation) (c : Context) (e : Environment)
+    (now : Slot) (o : AH.ObservedOutput) : Bool :=
+  consumableHoldingB i c e (c.economics i).checkpoint now o
+
 /-- Logical asset custody observation only: it does not manufacture a ledger
 UTxO or turn an Origin's registration reference into a current reference. -/
-def heldRepresentative (i : Interpretation) (c : Context) (s : State) :
+def heldRepresentative (i : IdentityInterpretation) (c : Context) (s : State) :
     Option Singular.TokenId :=
   if s.hasOutput then some (representativeAsset i c) else none
 
@@ -103,7 +120,7 @@ def heldRepresentative (i : Interpretation) (c : Context) (s : State) :
 Neither the allocated alias origin.token nor Config.stateToken.name is used
 as the full Active asset name. This relation establishes no full machine
 correspondence between the imported economic and application-held models. -/
-def originBinding (i : Interpretation) (c : Context)
+def originBinding (i : IdentityInterpretation) (c : Context)
     (abstractRegistry : Singular.TokenId → Nat) (origin : Origin) : Prop :=
   origin.configuration.registryId = abstractRegistry (registryAsset i c) ∧
   origin.configuration.applicationPolicy = c.release.applicationPolicy ∧
@@ -111,7 +128,7 @@ def originBinding (i : Interpretation) (c : Context)
 
 /-- Finitely scoped premises for separating two registries' active names.
 The domain is in the type, including both State and both Active preimages. -/
-def identityDomain (i : Interpretation) (c d : Context) : List AH.Preimage :=
+def identityDomain (i : IdentityInterpretation) (c d : Context) : List AH.Preimage :=
   [.state c.seed, .state d.seed,
    .active (registryAsset i c) (i.keyOf c.aid),
    .active (registryAsset i d) (i.keyOf d.aid)]
@@ -121,13 +138,18 @@ from a complete actual observation and the selected decoder, not old Origin
 metadata. The datum carries the state's facts only (`State.datumFacts`); the
 deposit, the freeze bond and the premium pool are held in the output's value,
 which must be exactly what the state holds (`State.heldValue`), with the
-registry's minimum ADA. The economic parameters are trusted inputs. -/
-def realizesState (i : Interpretation) (c : Context) (p : Params)
+registry's minimum ADA. The release selects these parameters in `realizesForRelease`. -/
+def realizesState (i : IdentityInterpretation) (c : Context) (p : Params)
     (rp : CardanoKeri.Registry.Params) (s : State) (o : AH.ObservedOutput) : Prop :=
   o.credential = c.checkpointCredential ∧
   AH.quantity o (representativeAsset i c) = s.representativeHeld ∧
   (decoded i c o).map DecodedDatum.facts = some ⟨c.aid, s.datumFacts⟩ ∧
   o.lovelace = s.heldValue p rp
+
+/-- The holding realizes the observed state at the terms of the selected release. -/
+def realizesForRelease (i : Interpretation) (c : Context) (s : State)
+    (o : AH.ObservedOutput) : Prop :=
+  realizesState i c (c.economics i).checkpoint (c.economics i).registry s o
 
 /-- Faithfulness is a separate finite premise; originBinding alone does not
 prove that a consumer-allocated abstract registry id distinguishes registries. -/
@@ -136,12 +158,13 @@ def faithfulRegistryMap (abstractRegistry : Singular.TokenId → Nat)
   ∀ r ∈ domain, ∀ s ∈ domain, abstractRegistry r = abstractRegistry s → r = s
 
 /-- Creation bridge preserves the two models' different root representations.
-The economic parameters are a trusted input, not read from a candidate holding. -/
+The observed minimum tip must agree with the registry terms of the release. -/
 def configBinding (i : Interpretation) (c : Context)
     (abstractRegistry : Singular.TokenId → Nat) (cfg : Singular.Config) : Bool :=
   cfg.registryId == abstractRegistry (registryAsset i c) &&
   cfg.applicationPolicy == c.release.applicationPolicy &&
-  cfg.activePolicy == c.release.statePolicy
+  cfg.activePolicy == c.release.statePolicy &&
+  cfg.minimumTip == (c.economics i).registry.tip
 
 structure CreatedRegistry where
   full : SingularApplicationHeld.PublicRegistry
@@ -232,6 +255,7 @@ def registrationAgreementB (i : Interpretation) (c : Context) (q : RegistrationI
     | _, _ => false) &&
   AH.quantity o (representativeAsset i c) == 1 &&
   decide ((decoded i c o).map DecodedDatum.facts = some ⟨c.aid, st.datumFacts⟩) &&
+  decide (c.economics i = ⟨q.registryParams, q.checkpointParams⟩) &&
   moneyAgreementB q
 
 structure Registered where

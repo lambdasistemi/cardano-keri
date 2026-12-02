@@ -1039,10 +1039,6 @@ theorem approval_binds (i : Interpretation) (d₁ d₂ : Deployment)
   simp only [Preimage.state.injEq] at seed
   exact ⟨policy, statePolicy, seed, keys _ _ key, address, datum, deposit⟩
 
-/-- The deployment a consumer's relying context names. -/
-def Deployment.ofContext (c : CardanoKeri.ConsumerIdentity.Context) : Deployment :=
-  ⟨c.release, c.seed⟩
-
 /-- **The network is outside the approval.**
 Given two relying contexts with the same release and registry seed and any
 two networks.
@@ -1502,11 +1498,12 @@ theorem termination_booking_inversion (i : Interpretation) (env : Env)
   simp only [action] at aok
   split at aok
   · rename_i input output named hout
+    replace aok := (Bool.and_eq_true_iff.mp aok).2
     unfold bookTermination at aok
     split at aok
     · rename_i c hc
       simp only [Bool.and_eq_true, beq_iff_eq] at aok
-      obtain ⟨⟨⟨⟨policy, pending⟩, shape⟩, lovelace⟩, minted⟩ := aok
+      obtain ⟨⟨⟨⟨⟨_, policy⟩, pending⟩, shape⟩, lovelace⟩, minted⟩ := aok
       exact ⟨c, input, output, hc, named, hout, policy, pending, shape, lovelace, minted⟩
     · contradiction
   · contradiction
@@ -1906,7 +1903,7 @@ theorem accepted_booking_has_inception (i : Interpretation) (env : Env)
     booking_inversion i env rp cp release o aok.2
   rw [hd] at hd'
   cases hd'
-  simpa [aok.1] using evidence
+  simpa [aok.1.2] using evidence
 
 /-- Given one accepted transaction booking two distinct output positions,
 when both requests are decoded, then both precisely named attestations occur
@@ -2046,7 +2043,7 @@ theorem booking_shape {i : Interpretation} {env : Env} {rp : CardanoKeri.Registr
   simp only at ok
   split at ok
   · simp only [Bool.and_eq_true] at ok
-    exact ok.1.1.1.1.1.1.1.1.1
+    exact ok.1.1.1.1.1.1.1.1.1.2
   · contradiction
 
 /-- **A spend that does not read the registry's configuration record is refused.**

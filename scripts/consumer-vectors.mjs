@@ -183,7 +183,7 @@ const render = (n, indent, col, tail) => {
 // --- module ------------------------------------------------------------
 const corpus = JSON.parse(readFileSync(corpusPath, 'utf8'));
 if (corpus.schema !== 'cardano-keri.consumer.identity' || corpus.version !== 2) throw new Error('corpus schema');
-if (corpus.fields.length !== 35) throw new Error(`expected 35 fields queries, found ${corpus.fields.length}`);
+if (corpus.fields.length !== 36) throw new Error(`expected 36 fields queries, found ${corpus.fields.length}`);
 
 const ident = (rowName) => {
   const id = rowName.replace(/-/g, '_');

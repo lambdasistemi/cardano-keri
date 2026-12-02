@@ -27,7 +27,7 @@ two states.
 When the two states are compared.
 Then they are the same state, pool included: the datum's facts and the holding's
 lovelace determine the full state. -/
-theorem realizes_determines_state (i : Interpretation) (c : Context) (p : Params)
+theorem realizes_determines_state (i : IdentityInterpretation) (c : Context) (p : Params)
     (rp : CardanoKeri.Registry.Params) {s s' : State} {o : AH.ObservedOutput}
     (h : realizesState i c p rp s o) (h' : realizesState i c p rp s' o) : s = s' := by
   obtain ⟨_, _, datum, value⟩ := h
@@ -55,7 +55,7 @@ bond a live state's datum says is held, or the minimum ADA of a pending one.
 When it is checked against that state.
 Then it does not realize it, whatever its pool: a holding missing part of a bond
 is refused. -/
-theorem short_holding_refused (i : Interpretation) (c : Context) (p : Params)
+theorem short_holding_refused (i : IdentityInterpretation) (c : Context) (p : Params)
     (rp : CardanoKeri.Registry.Params) (s : State) (o : AH.ObservedOutput)
     (short : o.lovelace < s.valueFloor p rp) : ¬ realizesState i c p rp s o := by
   rintro ⟨_, _, _, value⟩
@@ -66,7 +66,7 @@ theorem short_holding_refused (i : Interpretation) (c : Context) (p : Params)
 holds with an empty pool.
 When the holding is checked against every live state with the same datum facts.
 Then none is realized: the freeze bond, or the deposit, is short by one. -/
-theorem missing_bond_lovelace_refused (i : Interpretation) (c : Context) (p : Params)
+theorem missing_bond_lovelace_refused (i : IdentityInterpretation) (c : Context) (p : Params)
     (rp : CardanoKeri.Registry.Params) (l : Live) (o : AH.ObservedOutput)
     (unfrozen : l.frozen = false) (short : o.lovelace + 1 = rp.Mc + p.D + p.B) (pool : Value) :
     ¬ realizesState i c p rp (.present { l with pool := pool }) o := by

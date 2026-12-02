@@ -199,9 +199,17 @@ pub fn termination_approval_of(
 /// A request output: at the application address, carrying the request and its
 /// approval.
 pub fn request_output(data: RegistrationData, lovelace: Int) -> Output {
+  request_output_for(application(), data, lovelace)
+}
+
+fn request_output_for(
+  policy: PolicyId,
+  data: RegistrationData,
+  lovelace: Int,
+) -> Output {
   Output {
-    address: app_address(),
-    value: with_lovelace(lovelace, token(application(), approval_of(data), 1)),
+    address: from_script(policy),
+    value: with_lovelace(lovelace, token(policy, approval_of(data), 1)),
     datum: InlineDatum(Registration { registration: data }),
     reference_script: None,
   }
@@ -224,11 +232,19 @@ pub fn config_output(
   registry: RegistryIdentity,
   checkpoint: Credential,
 ) -> Output {
+  config_output_for(application(), registry, checkpoint)
+}
+
+fn config_output_for(
+  policy: PolicyId,
+  registry: RegistryIdentity,
+  checkpoint: Credential,
+) -> Output {
   Output {
-    address: app_address(),
+    address: from_script(policy),
     value: with_lovelace(
       cfg.record_lovelace,
-      token(application(), configuration_token_name(registry), 1),
+      token(policy, configuration_token_name(registry), 1),
     ),
     datum: InlineDatum(
       Configuration {
@@ -356,12 +372,24 @@ pub fn booking() -> Booking {
 }
 
 pub fn booking_tx(b: Booking) -> Transaction {
+  booking_tx_for(b, application(), registry(), 50)
+}
+
+pub fn booking_tx_for(
+  b: Booking,
+  policy: PolicyId,
+  registry: RegistryIdentity,
+  config_ref: Int,
+) -> Transaction {
   Transaction {
     ..placeholder,
-    outputs: list.repeat(request_output(b.data, b.lovelace), b.copies),
+    outputs: list.repeat(
+      request_output_for(policy, b.data, b.lovelace),
+      b.copies,
+    ),
     mint: mint_of(
       list.concat(
-        [(application(), approval_of(b.data), b.mint)],
+        [(policy, approval_of(b.data), b.mint)],
         if b.attested {
           list.filter_map(
             b.actions,
@@ -369,7 +397,16 @@ pub fn booking_tx(b: Booking) -> Transaction {
               when action is {
                 BookRegistration { output_index } ->
                   Some(
-                    (attestation_policy(), name_for(b.data, output_index), 1),
+                    (
+                      attestation_policy(),
+                      attestation_of(
+                        policy,
+                        output_index,
+                        b.data.initial_datum,
+                        b.data.deposit,
+                      ),
+                      1,
+                    ),
                   )
                 _ -> None
               }
@@ -383,12 +420,17 @@ pub fn booking_tx(b: Booking) -> Transaction {
     // No record of another registry exists under this application: a record is
     // created only for a registry whose state policy was checked at its genesis.
     reference_inputs: if b.references {
-      [config_input(50, registry(), b.checkpoint)]
+      [
+        Input {
+          output_reference: reference(config_ref),
+          output: config_output_for(policy, registry, b.checkpoint),
+        },
+      ]
     } else {
       []
     },
     validity_range: range(b.lower, b.upper),
-    redeemers: [Pair(Mint(application()), as_data(b.actions))],
+    redeemers: [Pair(Mint(policy), as_data(b.actions))],
   }
 }
 

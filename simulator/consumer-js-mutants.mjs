@@ -6,6 +6,7 @@ const source=fs.readFileSync(new URL('./consumer-core.mjs',import.meta.url),'utf
 const corpus=JSON.parse(fs.readFileSync(new URL('./consumer-corpus.json',import.meta.url)));
 const cells=[...corpus.fields,...corpus.journey.map(f=>f.consumer)],sha=s=>createHash('sha256').update(s).digest('hex');
 const mutations=[
+ ['release-economics','lookup(fixtureReleases, c.release)','q.params','same-release-w-substitution'],
  ['network','network:e.network===c.network','network:true','wrong-network'],
  ['release','release:equal(e.release,c.release)','release:true','unknown-release'],
  ...['applicationPolicy','applicationCredential','stateProgram','statePolicy'].map(f=>['release-'+f,'release:equal(e.release,c.release)',`release:e.release!==null&&equal({...e.release,${f}:c.release.${f}},c.release)`,'release-'+({applicationPolicy:'application-policy',applicationCredential:'credential',stateProgram:'state-program',statePolicy:'state-policy'}[f])]),
@@ -18,9 +19,9 @@ const mutations=[
  ['first-entry',"o.assets.filter(([a])=>equal(a,expectedAsset)).reduce((n,[,v])=>n+v,0n)","o.assets.find(([a])=>equal(a,expectedAsset))?.[1]??0n",'duplicate-entries'],
  ['aid','aid:decoded?.aid===c.aid','aid:true','datum-other-aid'],
  ['datum-category','const decoded=o.datum?.application?','const decoded=true?','datum-root'],
- ['frozen','consumable(toWire(q.params),toWire(q.now),toWire(decoded.state))',"consumable(toWire(q.params),toWire(q.now),toWire(decoded.state?.present?{present:{l:{...decoded.state.present.l,frozen:false}}}:decoded.state))",'frozen'],
- ['poisoned','consumable(toWire(q.params),toWire(q.now),toWire(decoded.state))',"consumable(toWire(q.params),toWire(q.now),toWire(decoded.state?.present?{present:{l:{...decoded.state.present.l,poisoned:false}}}:decoded.state))",'poisoned'],
- ['age','consumable(toWire(q.params),toWire(q.now),toWire(decoded.state))',"consumable({...toWire(q.params),W:0},toWire(q.now),toWire(decoded.state))",'maturity-minus-one'],
+ ['frozen','consumable(toWire(params),toWire(q.now),toWire(decoded.state))',"consumable(toWire(params),toWire(q.now),toWire(decoded.state?.present?{present:{l:{...decoded.state.present.l,frozen:false}}}:decoded.state))",'frozen'],
+ ['poisoned','consumable(toWire(params),toWire(q.now),toWire(decoded.state))',"consumable(toWire(params),toWire(q.now),toWire(decoded.state?.present?{present:{l:{...decoded.state.present.l,poisoned:false}}}:decoded.state))",'poisoned'],
+ ['age','consumable(toWire(params),toWire(q.now),toWire(decoded.state))',"consumable({...toWire(params),W:0},toWire(q.now),toWire(decoded.state))",'maturity-minus-one'],
  ['pending','const ok=!failure&&lifecycle.ok','const ok=!failure','termination-pending'],
  ['terminal','const ok=!failure&&lifecycle.ok','const ok=!failure','terminal-datum'],
  ['seed-transaction','statePreimage={state:{seed:c.seed}}','statePreimage={state:{seed:{...c.seed,tx:0n}}}','positive-anchor'],

@@ -22,8 +22,10 @@ private def original : TxView := ⟨[observed.spentRef], [⟨[(token, 1)]⟩], [
 private def withMint (a : Authorization) (tx : TxView) : Env :=
   {a.env with advanceReads := ⟨observed.checkpointPolicy, Fixtures.advancePolicy,
     fun _ _ _ _ => some ⟨observed.spentRef, tx⟩⟩}
+private def depositRelease : SingularApplicationHeld.PublishedRelease := ⟨7, 71, 8, 8⟩
+private def depositEconomics : ReleaseEconomicsOf := fun _ => ⟨Registry.Examples.p, params⟩
 private def moves (a : Authorization) (op : BondOp) (tx : TxView) :=
-  (stepFn params (withMint a tx) (.rotate frozenCase.newSn op 0) 200 (.present frozenState)).isSome
+  (stepForRelease depositEconomics depositRelease (withMint a tx) (.rotate frozenCase.newSn op 0) 200 (.present frozenState)).isSome
 
 -- Both operations read the same single +1. The spending script alone checks the
 -- deposit signatures, including when the signers are from the wrong key set.
@@ -110,6 +112,7 @@ private def liveFor (ref : OutRef) := {frozenState with refundTo := ref.index}
 private def aidFor (ref : OutRef) := 20 + ref.index
 private def registryId : TokenId := ⟨8, 9⟩
 private def reading : Interpretation where
+  economicsOf := fun _ => ⟨Registry.Examples.p, params⟩
   hash := fun xs => xs.headD 0
   code := fun | .active _ key => [key] | _ => []
   keyOf := id

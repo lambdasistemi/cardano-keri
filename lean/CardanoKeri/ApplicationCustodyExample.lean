@@ -28,6 +28,7 @@ private def code (preimage : Preimage) : List Nat :=
 private def data : RegistrationData :=
   ⟨rid, 11, 42, 42, 111, 777, 14, 1, 6, 6⟩
 private def i : Interpretation where
+  economicsOf := fun _ => ⟨Registry.Examples.p, Checkpoint.Examples.p⟩
   hash := fun bytes => bytes.headD 0
   code := code
   keyOf := id

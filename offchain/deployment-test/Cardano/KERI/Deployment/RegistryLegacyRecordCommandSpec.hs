@@ -21,11 +21,8 @@ import Cardano.KERI.Deployment.RegistryBookingCommand
 import Cardano.KERI.Deployment.RegistryCommandSpec (capturing)
 import Cardano.KERI.Deployment.RegistryDeploy (Deployed (..))
 import Cardano.KERI.Deployment.RegistryFiles (writeDeploymentFiles)
-import Cardano.KERI.Deployment.RegistryProvider (ProviderChoice (..))
-import Cardano.KERI.Deployment.RegistrySnapshot (Snapshot (..), encodeSnapshot)
 import Control.Exception (SomeException, fromException, try)
 import Control.Monad (forM_)
-import Data.ByteString qualified as BS
 import Data.IORef (modifyIORef', newIORef, readIORef)
 import Data.List (isInfixOf)
 import Data.Maybe (fromMaybe)
@@ -36,8 +33,11 @@ import System.Directory (copyFile, createDirectory, withCurrentDirectory)
 import System.Environment (getEnv)
 import System.Exit (ExitCode (..))
 import System.FilePath ((</>))
-import System.IO (stderr, stdout)
+import System.IO (hPutStrLn, stderr, stdout)
 import System.IO.Temp (withSystemTempDirectory)
+import Cardano.KERI.Deployment.RegistryTestSupport (koiosStyle, testKeyFile, testProvider)
+import Cardano.KERI.Deployment.RegistryProvider (Openers (..))
+import Singular.CLI.FlagGroup (Signer (..))
 import Test.Hspec
 
 -- | The files of the genuine version 1 deployment, copied where a command reads them.
@@ -63,20 +63,18 @@ data Ran = Ran
 {- | Run a command over files with an opener that only counts, and refuses to give a provider: a command
 that asks for one has got past the files.
 -}
-counting :: (RegistryOpener -> IO ()) -> FilePath -> IO Ran
+counting :: (Openers -> IO ()) -> FilePath -> IO Ran
 counting command work = do
     opened <- newIORef (0 :: Int)
     let opener :: RegistryOpener
         opener _ _ = modifyIORef' opened (+ 1) >> fail "the provider was opened"
+        openers = (koiosStyle opener){openersKoiosFold = \_ _ -> modifyIORef' opened (+ 1) >> fail "the provider was opened"}
     ((outcome, out), err) <-
-        capturing stderr (capturing stdout (withCurrentDirectory work (try @SomeException (command opener))))
+        capturing stderr (capturing stdout (withCurrentDirectory work (try @SomeException (command openers))))
     count <- readIORef opened
     pure Ran{ranCode = either exitOf (const ExitSuccess) outcome, ranOut = out, ranErr = err, ranOpened = count}
   where
     exitOf failure = fromMaybe (ExitFailure 1) (fromException failure)
-
-provider :: ProviderChoice
-provider = ProviderChoice (Just "no-node.socket") Nothing Nothing Nothing
 
 requestOf :: Text
 requestOf = T.replicate 32 "ab" <> "#0"
@@ -86,18 +84,13 @@ registerOver work identity record = do
     blueprint <- getEnv "KERI_CHECKPOINT_BLUEPRINT"
     export <- getDataFileName "deployment-test/fixtures/kli-export-single.cesr"
     counting
-        ( \opener ->
-            runRegistryRegisterWith opener $
+        ( \openers ->
+            runRegistryRegisterOver (hPutStrLn stderr) openers $
                 RegistryRegisterSettings
-                    { rgNetworkMagic = 42
+                    { rgProvider = testProvider 42
                     , rgBlueprint = blueprint
-                    , rgProvider = provider
-                    , rgFundingAddress = "addr_test1unused"
-                    , rgSigningKeyFile = Just "no-key.skey"
-                    , rgVault = Nothing
-                    , rgPassphraseFd = Nothing
-                    , rgBundle = Nothing
-                    , rgTimeoutSeconds = 5
+                    , rgSigner = SignerKeyFile testKeyFile
+                    , rgConfirmTimeout = Nothing
                     , rgReleaseIdentity = identity
                     , rgReferenceRecord = record
                     , rgKliExport = export
@@ -110,18 +103,13 @@ returnOver :: FilePath -> FilePath -> FilePath -> IO Ran
 returnOver work identity record = do
     blueprint <- getEnv "KERI_CHECKPOINT_BLUEPRINT"
     counting
-        ( \opener ->
-            runRegistryReturnWith opener $
+        ( \openers ->
+            runRegistryReturnOver (hPutStrLn stderr) openers $
                 RegistryReturnSettings
-                    { rnNetworkMagic = 42
+                    { rnProvider = testProvider 42
                     , rnBlueprint = blueprint
-                    , rnProvider = provider
-                    , rnFundingAddress = "addr_test1unused"
-                    , rnSigningKeyFile = Just "no-key.skey"
-                    , rnVault = Nothing
-                    , rnPassphraseFd = Nothing
-                    , rnBundle = Nothing
-                    , rnTimeoutSeconds = 5
+                    , rnSigner = SignerKeyFile testKeyFile
+                    , rnConfirmTimeout = Nothing
                     , rnReleaseIdentity = identity
                     , rnReferenceRecord = record
                     , rnRequest = requestOf
@@ -132,27 +120,17 @@ returnOver work identity record = do
 foldOver :: FilePath -> FilePath -> FilePath -> IO Ran
 foldOver work identity record = do
     blueprint <- getEnv "KERI_CHECKPOINT_BLUEPRINT"
-    let snapshot = work </> "snapshot.json"
-    BS.writeFile snapshot (encodeSnapshot (Snapshot "the legacy spec" [] []))
     counting
-        ( \opener ->
-            runRegistryFoldWith opener $
+        ( \openers ->
+            runRegistryFoldOver (hPutStrLn stderr) openers $
                 RegistryFoldSettings
-                    { rfNetworkMagic = 42
+                    { rfProvider = testProvider 42
                     , rfBlueprint = blueprint
-                    , rfProvider = provider
-                    , rfFundingAddress = "addr_test1unused"
-                    , rfSigningKeyFile = Just "no-key.skey"
-                    , rfVault = Nothing
-                    , rfPassphraseFd = Nothing
-                    , rfBundle = Nothing
-                    , rfTimeoutSeconds = 5
+                    , rfSigner = SignerKeyFile testKeyFile
+                    , rfConfirmTimeout = Nothing
                     , rfReleaseIdentity = identity
                     , rfReferenceRecord = record
-                    , rfRequest = requestOf
-                    , rfSnapshot = snapshot
-                    , rfSnapshotOut = Nothing
-                    , rfPending = []
+                    , rfPending = [requestOf]
                     }
         )
         work

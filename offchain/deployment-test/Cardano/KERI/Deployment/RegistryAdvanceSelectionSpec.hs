@@ -24,7 +24,8 @@ import Cardano.KERI.Deployment.RegistryChain (RegistryRuntime (..))
 import Cardano.KERI.Deployment.RegistryDeploy (Deployed (..))
 import Cardano.KERI.Deployment.RegistryDeploySpec (noFaults, walletAddress)
 import Cardano.KERI.Deployment.RegistryFiles (ReferenceRecord (..), ScriptReference (..), writeDeploymentFiles)
-import Cardano.KERI.Deployment.RegistryProvider (Openers (..), ProviderChoice (..))
+import Cardano.KERI.Deployment.KoiosRegistryRuntime (KoiosOpened (..))
+import Cardano.KERI.Deployment.RegistryProvider (Openers (..))
 import Cardano.Ledger.TxIn (TxIn)
 import Control.Exception (Exception, IOException, bracket, catch, throwIO, try)
 import Control.Monad (forM_, when)
@@ -55,6 +56,8 @@ import System.Posix.Types (Fd)
 import System.IO.Temp (withSystemTempDirectory)
 
 import System.Posix.Files (fileMode, getSymbolicLinkStatus, setFdMode)
+import Cardano.KERI.Deployment.RegistryTestSupport (testKeyFile, testProvider)
+import Singular.CLI.FlagGroup (Signer (..))
 import Test.Hspec
 
 -- | The registry the command is run over, and the blueprint it is given.
@@ -92,21 +95,16 @@ run pairing = withSystemTempDirectory "advance-selection" $ \scratch -> do
         runtime = base{rtOutputs = \refs -> modifyIORef' asked (<> Set.toList refs) >> rtOutputs base refs}
         openers =
             Openers
-                { openersNode = \_ use -> use (runtime, walletAddress)
+                { openersNode = \_ _ -> fail "the node was reached"
                 , openersKoios = \_ _ -> fail "the Koios opener was reached"
-                , openersKoiosFold = \_ _ -> fail "the Koios fold opener was reached"
+                , openersKoiosFold = \_ use -> use (KoiosOpened runtime (\_ -> fail "a session of the chain was acquired")) walletAddress
                 }
         settings =
             RegistryAdvanceSettings
-                { raNetworkMagic = 42
+                { raProvider = testProvider 42
                 , raBlueprint = blueprint
-                , raProvider = ProviderChoice (Just "no-node.socket") Nothing Nothing Nothing
-                , raFundingAddress = "addr_test1unused"
-                , raSigningKeyFile = Just "no-key.skey"
-                , raVault = Nothing
-                , raPassphraseFd = Nothing
-                , raBundle = Nothing
-                , raTimeoutSeconds = 5
+                , raSigner = SignerKeyFile testKeyFile
+                , raConfirmTimeout = Nothing
                 , raReleaseIdentity = identityFile
                 , raReferenceRecord = recordFile
                 , raAid = "EEnwnQUz696trMrSNOKKH9b2CKz5xTF-fgCquWHuiLgA"

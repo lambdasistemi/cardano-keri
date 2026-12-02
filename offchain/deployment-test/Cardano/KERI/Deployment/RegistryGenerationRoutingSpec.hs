@@ -24,8 +24,7 @@ import Cardano.KERI.Deployment.RegistryDeploy (Deployed (..))
 import Cardano.KERI.Deployment.RegistryDeploySpec (noFaults, walletAddress)
 import Cardano.KERI.Deployment.RegistryFiles (ReferenceRecord (..), ScriptReference (..), writeDeploymentFiles)
 import Cardano.KERI.Deployment.RegistryKoiosCommandSpec (Wired (..), wire)
-import Cardano.KERI.Deployment.RegistryProvider (Openers (..), ProviderChoice (..))
-import Cardano.KERI.Deployment.RegistrySnapshot (Snapshot (..), encodeSnapshot)
+import Cardano.KERI.Deployment.RegistryProvider (Openers (..))
 import Cardano.KERI.Deployment.Script (Blueprint, loadBlueprint)
 import Cardano.Ledger.TxIn (TxIn)
 import Control.Exception (IOException, bracket, try)
@@ -43,6 +42,8 @@ import System.Exit (ExitCode (..))
 import System.FilePath ((</>))
 import System.IO (hPutStrLn, stderr)
 import System.IO.Temp (withSystemTempDirectory)
+import Cardano.KERI.Deployment.RegistryTestSupport (koiosStyle, testKeyFile, testProvider)
+import Singular.CLI.FlagGroup (Signer (..))
 import Test.Hspec
 
 variable :: String
@@ -149,7 +150,6 @@ type EntryPoint = Scenario -> Fallback -> IO (ExitCode, String)
 entryPoints :: [(String, EntryPoint)]
 entryPoints =
     [ ("register", viaRegister)
-    , ("fold on supplied state", viaFoldSupplied)
     , ("return", viaReturn)
     , ("fold from history", viaFoldHistory)
     ]
@@ -185,38 +185,25 @@ registerSettings identityFile recordFile primary _ = do
     export <- getDataFileName "deployment-test/fixtures/kli-export-single.cesr"
     pure
         RegistryRegisterSettings
-            { rgNetworkMagic = 42
+            { rgProvider = testProvider 42
             , rgBlueprint = primary
-            , rgProvider = ProviderChoice (Just "no-node.socket") Nothing Nothing Nothing
-            , rgFundingAddress = "addr_test1unused"
-            , rgSigningKeyFile = Just "no-key.skey"
-            , rgVault = Nothing
-            , rgPassphraseFd = Nothing
-            , rgBundle = Nothing
-            , rgTimeoutSeconds = 5
+            , rgSigner = SignerKeyFile testKeyFile
+            , rgConfirmTimeout = Nothing
             , rgReleaseIdentity = identityFile
             , rgReferenceRecord = recordFile
             , rgKliExport = export
             , rgDeposit = Nothing
             }
 
-foldSettings :: FilePath -> FilePath -> FilePath -> FilePath -> ProviderChoice -> RegistryFoldSettings
-foldSettings identityFile recordFile primary work provider =
+foldSettings :: FilePath -> FilePath -> FilePath -> RegistryFoldSettings
+foldSettings identityFile recordFile primary =
     RegistryFoldSettings
-        { rfNetworkMagic = 42
+        { rfProvider = testProvider 42
         , rfBlueprint = primary
-        , rfProvider = provider
-        , rfFundingAddress = "addr_test1unused"
-        , rfSigningKeyFile = Just "no-key.skey"
-        , rfVault = Nothing
-        , rfPassphraseFd = Nothing
-        , rfBundle = Nothing
-        , rfTimeoutSeconds = 5
+        , rfSigner = SignerKeyFile testKeyFile
+        , rfConfirmTimeout = Nothing
         , rfReleaseIdentity = identityFile
         , rfReferenceRecord = recordFile
-        , rfRequest = ""
-        , rfSnapshot = work </> "snapshot.json"
-        , rfSnapshotOut = Nothing
         , rfPending = []
         }
 
@@ -224,14 +211,7 @@ viaRegister :: EntryPoint
 viaRegister scenario fallback = withScenario scenario fallback $ \world work identityFile recordFile primary -> do
     settings <- registerSettings identityFile recordFile primary work
     (opener, _) <- openerOver noFaults world walletAddress
-    (code, _, err) <- withCurrentDirectory work (runCaptured (runRegistryRegisterWith opener settings))
-    pure (code, err)
-
-viaFoldSupplied :: EntryPoint
-viaFoldSupplied scenario fallback = withScenario scenario fallback $ \world work identityFile recordFile primary -> do
-    (opener, _) <- openerOver noFaults world walletAddress
-    let settings = foldSettings identityFile recordFile primary work (ProviderChoice (Just "no-node.socket") Nothing Nothing Nothing)
-    (code, _, err) <- withCurrentDirectory work (runCaptured (runRegistryFoldWith opener settings))
+    (code, _, err) <- withCurrentDirectory work (runCaptured (runRegistryRegisterOver (hPutStrLn stderr) (koiosStyle opener) settings))
     pure (code, err)
 
 viaReturn :: EntryPoint
@@ -239,27 +219,21 @@ viaReturn scenario fallback = withScenario scenario fallback $ \world work ident
     (opener, _) <- openerOver noFaults world walletAddress
     let settings =
             RegistryReturnSettings
-                { rnNetworkMagic = 42
+                { rnProvider = testProvider 42
                 , rnBlueprint = primary
-                , rnProvider = ProviderChoice (Just "no-node.socket") Nothing Nothing Nothing
-                , rnFundingAddress = "addr_test1unused"
-                , rnSigningKeyFile = Just "no-key.skey"
-                , rnVault = Nothing
-                , rnPassphraseFd = Nothing
-                , rnBundle = Nothing
-                , rnTimeoutSeconds = 5
+                , rnSigner = SignerKeyFile testKeyFile
+                , rnConfirmTimeout = Nothing
                 , rnReleaseIdentity = identityFile
                 , rnReferenceRecord = recordFile
                 , rnRequest = "00000000000000000000000000000000000000000000000000000000000000aa#0"
                 }
-    (code, _, err) <- withCurrentDirectory work (runCaptured (runRegistryReturnWith opener settings))
+    (code, _, err) <- withCurrentDirectory work (runCaptured (runRegistryReturnOver (hPutStrLn stderr) (koiosStyle opener) settings))
     pure (code, err)
 
 viaFoldHistory :: EntryPoint
 viaFoldHistory scenario fallback = withScenario scenario fallback $ \world work identityFile recordFile primary -> do
     wired <- wire 3 (\_ -> fail "no settlement is wanted") (runtimeOf noFaults world) walletAddress
-    let koios = ProviderChoice{chosenNodeSocket = Nothing, chosenKoiosUrl = Just "http://koios.invalid/api/v1", chosenKoiosTokenFile = Nothing, chosenNetworkTime = Nothing}
-        settings = (foldSettings identityFile recordFile primary work koios){rfSnapshot = "", rfPending = ["00000000000000000000000000000000000000000000000000000000000000aa#0"]}
+    let settings = (foldSettings identityFile recordFile primary){rfPending = ["00000000000000000000000000000000000000000000000000000000000000aa#0"]}
     -- the wired opener of a fold from history is the one thing the command reaches after it has chosen its blueprint: reaching
     -- it is the evidence that the choice was made and not refused
     reached <- try @IOException (withCurrentDirectory work (runCaptured (runRegistryFoldOver (hPutStrLn stderr) (wiredOpeners wired) settings)))
@@ -279,7 +253,6 @@ type ObservedEntryPoint = Alternate -> IO (ExitCode, String, [TxIn])
 observedEntryPoints :: [(String, ObservedEntryPoint)]
 observedEntryPoints =
     [ ("register", observedRegister)
-    , ("fold on supplied state", observedFoldSupplied)
     , ("return", observedReturn)
     , ("fold from history", observedFoldHistory)
     ]
@@ -310,20 +283,7 @@ observedRegister :: ObservedEntryPoint
 observedRegister alternate = withAttestedRegistry alternate $ \world work identityFile recordFile primary -> do
     settings <- registerSettings identityFile recordFile primary work
     (runtime, queried) <- noting (runtimeOf noFaults world)
-    (code, _, err) <- withCurrentDirectory work (runCaptured (runRegistryRegisterWith (\_ use -> use (runtime, walletAddress)) settings))
-    (,,) code err <$> queried
-
-observedFoldSupplied :: ObservedEntryPoint
-observedFoldSupplied alternate = withAttestedRegistry alternate $ \world work identityFile recordFile primary -> do
-    (runtime, queried) <- noting (runtimeOf noFaults world)
-    let snapshot = work </> "snapshot.json"
-        settings =
-            (foldSettings identityFile recordFile primary work (ProviderChoice (Just "no-node.socket") Nothing Nothing Nothing))
-                { rfRequest = aRequest
-                , rfSnapshot = snapshot
-                }
-    BS.writeFile snapshot (encodeSnapshot (Snapshot "the deployer" [] []))
-    (code, _, err) <- withCurrentDirectory work (runCaptured (runRegistryFoldWith (\_ use -> use (runtime, walletAddress)) settings))
+    (code, _, err) <- withCurrentDirectory work (runCaptured (runRegistryRegisterOver (hPutStrLn stderr) (koiosStyle (\_ use -> use (runtime, walletAddress))) settings))
     (,,) code err <$> queried
 
 observedReturn :: ObservedEntryPoint
@@ -331,27 +291,21 @@ observedReturn alternate = withAttestedRegistry alternate $ \world work identity
     (runtime, queried) <- noting (runtimeOf noFaults world)
     let settings =
             RegistryReturnSettings
-                { rnNetworkMagic = 42
+                { rnProvider = testProvider 42
                 , rnBlueprint = primary
-                , rnProvider = ProviderChoice (Just "no-node.socket") Nothing Nothing Nothing
-                , rnFundingAddress = "addr_test1unused"
-                , rnSigningKeyFile = Just "no-key.skey"
-                , rnVault = Nothing
-                , rnPassphraseFd = Nothing
-                , rnBundle = Nothing
-                , rnTimeoutSeconds = 5
+                , rnSigner = SignerKeyFile testKeyFile
+                , rnConfirmTimeout = Nothing
                 , rnReleaseIdentity = identityFile
                 , rnReferenceRecord = recordFile
                 , rnRequest = aRequest
                 }
-    (code, _, err) <- withCurrentDirectory work (runCaptured (runRegistryReturnWith (\_ use -> use (runtime, walletAddress)) settings))
+    (code, _, err) <- withCurrentDirectory work (runCaptured (runRegistryReturnOver (hPutStrLn stderr) (koiosStyle (\_ use -> use (runtime, walletAddress))) settings))
     (,,) code err <$> queried
 
 observedFoldHistory :: ObservedEntryPoint
 observedFoldHistory alternate = withAttestedRegistry alternate $ \world work identityFile recordFile primary -> do
     (runtime, queried) <- noting (runtimeOf noFaults world)
-    let koios = ProviderChoice{chosenNodeSocket = Nothing, chosenKoiosUrl = Just "http://koios.invalid/api/v1", chosenKoiosTokenFile = Nothing, chosenNetworkTime = Nothing}
-        settings = (foldSettings identityFile recordFile primary work koios){rfSnapshot = "", rfPending = [aRequest]}
+    let settings = (foldSettings identityFile recordFile primary){rfPending = [aRequest]}
         openers =
             Openers
                 { openersNode = \_ _ -> fail "the node was reached"

@@ -595,7 +595,7 @@ spec = describe "the two-policy advance, as the ledger evaluates it" $ do
             deployed <- getEnv "KERI_CHECKPOINT_BLUEPRINT" >>= validatorCodes
             attested <- getEnv "KERI_ATTESTED_BLUEPRINT" >>= validatorCodes
             -- the booking attestation, the application, the hash proof and the four observers read the datum with the reader, and
-            -- the checkpoint is the attested one
+            -- the checkpoint is the attested one; the consumer example carries the release waiting time and the release verdict
             sort [title | (title, code) <- attested, Just code' <- [lookup title deployed], code /= code']
                 `shouldBe` [ "booking_attestation.booking_attestation.else"
                            , "booking_attestation.booking_attestation.mint"
@@ -613,6 +613,8 @@ spec = describe "the two-policy advance, as the ledger evaluates it" $ do
                            , "checkpoint_observer.observer_lifecycle.withdraw"
                            , "checkpoint_register.checkpoint_register.else"
                            , "checkpoint_register.checkpoint_register.spend"
+                           , "consumer_identity_example.consumer_identity_example.else"
+                           , "consumer_identity_example.consumer_identity_example.spend"
                            , "hash_proof.hash_proof.else"
                            , "hash_proof.hash_proof.mint"
                            , "keri_application.keri_application.else"

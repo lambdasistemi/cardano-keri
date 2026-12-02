@@ -45,6 +45,8 @@ import System.Exit (ExitCode (..))
 import System.FilePath ((</>))
 import System.IO (stderr, stdout)
 import System.IO.Temp (withSystemTempDirectory)
+import Cardano.KERI.Deployment.RegistryTestSupport (testKeyFile, testProvider)
+import Singular.CLI.FlagGroup (Signer (..))
 import Test.Hspec
 
 type Funds = [(TxIn, TxOut ConwayEra)]
@@ -143,15 +145,10 @@ deployOver reads' = do
                         runRegistryDeployOver
                             openers
                             RegistryDeploySettings
-                                { rdNetworkMagic = 1
+                                { rdProvider = testProvider 1
                                 , rdBlueprint = blueprint
-                                , rdProvider = ProviderChoice Nothing (Just "http://recorded.invalid/api/v1") Nothing Nothing
-                                , rdFundingAddress = "addr_test1unused"
-                                , rdSigningKeyFile = Just "no-key.skey"
-                                , rdVault = Nothing
-                                , rdPassphraseFd = Nothing
-                                , rdBundle = Nothing
-                                , rdTimeoutSeconds = 5
+                                , rdSigner = SignerKeyFile testKeyFile
+                                , rdConfirmTimeout = Nothing
                                 , rdReferenceLovelace = Nothing
                                 , rdReleaseIdentityOut = directory </> "release-identity.json"
                                 , rdReferenceRecordOut = directory </> "reference-outputs.json"
@@ -159,11 +156,7 @@ deployOver reads' = do
                                 , rdMinimumTip = 500_000
                                 , rdProcessTime = 90_000
                                 , rdBookingWidth = 5_000
-                                , rdDeposit = 1_000_000_000
-                                , rdFreezeBond = 5_000_000
-                                , rdPremium = 2_000_000
                                 , rdMinimumAda = 2_000_000
-                                , rdTerminationCarrier = 1_500_000
                                 }
         txs <- readIORef handed
         pure Ran{ranCode = fromLeft ExitSuccess outcome, ranOut = out, ranErr = err, ranHanded = txs}

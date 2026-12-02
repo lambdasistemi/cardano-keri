@@ -28,14 +28,11 @@ import Cardano.KERI.Deployment.RegistryKoiosCommandSpec (
     handedOver,
     idText,
     koiosAt,
-    nodeChoice,
-    wire,
-    wireWith,
+        wireWith,
     withDeploy,
  )
-import Cardano.KERI.Deployment.RegistryWindow (installNodeWindow, installNodeWindowWith, koiosValidityEnd, resolveTimeSource)
+import Cardano.KERI.Deployment.RegistryWindow (installNodeWindow, koiosValidityEnd, resolveTimeSource)
 import Cardano.KERI.Deployment.TestNetworkTime (TestNetwork (..), testNetworkTime, testTimeSource, writeTimeSource)
-import Cardano.KERI.Deployment.TransactionRuntime (TransactionRuntime (..))
 import Cardano.Ledger.Allegra.Scripts (ValidityInterval (..))
 import Cardano.Ledger.Api.Tx (bodyTxL, txIdTx)
 import Cardano.Ledger.Api.Tx.Body (feeTxBodyL, outputsTxBodyL, vldtTxBodyL)
@@ -240,7 +237,7 @@ confirmation env = do
 -- A run
 -- ---------------------------------------------------------------------
 
-data Provider = OnNode | OnKoios
+data Provider = OnKoios
     deriving stock (Eq, Show)
 
 data Setup = Setup
@@ -323,7 +320,6 @@ firstOf ran = case ranHanded ran of
 
 run :: Provider -> Setup -> IO Ran
 run OnKoios = runKoios
-run OnNode = runNode
 
 -- | The count of the calls so far, then one more.
 counted :: IORef Int -> IO Int
@@ -382,35 +378,6 @@ runKoios setup = withDeploy $ \c -> do
 {- | The deployment on the node socket: the chain's runtime with the observation the node would give, the production
 installation of the window over the node's own tip, and a tip that moves as each transaction is submitted.
 -}
-runNode :: Setup -> IO Ran
-runNode setup = withDeploy $ \c -> do
-    tip <- newIORef (setStartSlot setup)
-    builds <- newIORef (0 :: Int)
-    let zero = zeroMs (setNetwork setup)
-        observe = do
-            slot <- readIORef tip
-            pure
-                Observation
-                    { obsTipSlot = SlotNo (fromInteger slot)
-                    , obsTipStartMs = zero + slot * 1_000
-                    , obsSlotLengthMs = 1_000
-                    , obsClockMs = zero + slot * 1_000
-                    , obsHorizonSlot = SlotNo (fromInteger slot + 1)
-                    }
-        transactions = rtTransactions (caseRuntime c)
-        lookedAt =
-            (caseRuntime c)
-                { rtObserve = observe
-                , rtTransactions = transactions{trSubmit = \tx -> modifyIORef' tip (+ setStep setup) >> trSubmit transactions tx}
-                }
-        installed = installNodeWindowWith (pure (Right (testTimeSource (setNetwork setup)))) (Network 42) lookedAt
-        base = installed{rtValidityEnd = limited setup builds (rtValidityEnd installed)}
-    wired <- wire 3 (\_ -> pure (Left (error "no settlement on the node"))) base (casePayer c)
-    (code, out, err) <- caseRun c (wiredOpeners wired) nodeChoice
-    accepted <- caseLanded c
-    files <- filesOf c
-    pure Ran{ranCode = code, ranOut = out, ranErr = err, ranHanded = accepted, ranAccepted = accepted, ranFiles = files}
-
 -- | The tip each build saw: the start, and a step further for each transaction handed over before it.
 tipOfBuild :: Setup -> Int -> Integer
 tipOfBuild setup n = setStartSlot setup + setStep setup * toInteger n
@@ -430,7 +397,7 @@ reportedEnds out = mapMaybe (fmap (takeWhile (/= ' ')) . endOf) (lines out)
 
 spec :: Spec
 spec = describe "#546 registry deploy: every transaction carries public Singular's finite validity end, and what is not seen is unconfirmed" $ do
-    forM_ [("the node socket", OnNode), ("Koios, under the production settlement", OnKoios)] $ \(name, provider) ->
+    forM_ [("Koios, under the production settlement", OnKoios)] $ \(name, provider) ->
         describe name (endsSpec provider)
     timeSourceSpec
     unconfirmedSpec

@@ -34,7 +34,7 @@ import Cardano.KERI.Deployment.KoiosRuntime (KoiosFailure (..), KoiosReads (..))
 import Cardano.KERI.Deployment.KoiosSettlement (Refusal (..), Settlement (..), Unsettlement (..), renderUnsettlement)
 import Cardano.KERI.Deployment.KoiosStandIn (Reply (..), Seen (..), answering, withStandIn)
 import Cardano.KERI.Deployment.KoiosSubmission (Handoff (..), HandoffFailure (..), HandoffResult (..), renderHandoff)
-import Cardano.KERI.Deployment.NodeSocketRuntime (KeySource (..))
+import Singular.CLI.FlagGroup (Signer (..))
 import Cardano.KERI.Deployment.RegistryChain (Observation (..), RegistryRuntime (..), ValidityEnd (..))
 import Cardano.KERI.Deployment.RegistryDeploySpec (walletAddress)
 import Cardano.KERI.Deployment.TransactionRuntime (TransactionRuntime (..), renderTransactionId, transactionId)
@@ -347,7 +347,7 @@ accessAt url token =
         , koiosTokenFile = token
         , koiosNetworkMagic = 1
         , koiosFundingAddress = "addr_test1unused"
-        , koiosSigningKey = KeyFile "no-key.skey"
+        , koiosSigningKey = SignerKeyFile "no-key.skey"
         , koiosNetworkTime = Nothing
         }
 

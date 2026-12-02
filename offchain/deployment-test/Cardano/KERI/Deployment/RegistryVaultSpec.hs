@@ -48,10 +48,11 @@ import Cardano.KERI.Deployment.RegistryCommandSpec (capturing)
 import Cardano.KERI.Deployment.RegistryDeploy (Deployed (..))
 import Cardano.KERI.Deployment.RegistryDeploySpec (noFaults, walletAddress)
 import Cardano.KERI.Deployment.RegistryFiles (writeDeploymentFiles)
-import Cardano.KERI.Deployment.RegistryProvider (ProviderChoice (..))
 import Cardano.KERI.Deployment.TransactionRuntime (TransactionRuntime (..), signWithPaymentKey)
 import Cardano.Ledger.Address (Addr)
 import Control.Concurrent (threadDelay)
+import Cardano.KERI.Deployment.RegistryTestSupport (koiosStyle, testProvider)
+import Singular.CLI.FlagGroup (Signer (..))
 import Control.Exception (IOException, bracket, finally, try)
 import Control.Monad (forM_, unless, void, when)
 import Crypto.Random (getRandomBytes)
@@ -252,18 +253,13 @@ runners =
     unreadable = lockedPath
     deploy directory given =
         runIn directory $ \opener ->
-            runRegistryDeployWith
-                opener
+            runRegistryDeployOver
+                (koiosStyle opener)
                 RegistryDeploySettings
-                    { rdNetworkMagic = givenMagic given
+                    { rdProvider = testProvider (givenMagic given)
                     , rdBlueprint = unreadable directory "blueprint"
-                    , rdProvider = ProviderChoice (Just "no-node.socket") Nothing Nothing Nothing
-                    , rdFundingAddress = "addr_test1unused"
-                    , rdSigningKeyFile = givenFile given
-                    , rdVault = givenVault given
-                    , rdPassphraseFd = givenDescriptor given
-                    , rdBundle = Nothing
-                    , rdTimeoutSeconds = 5
+                    , rdSigner = signerOf given
+                    , rdConfirmTimeout = Nothing
                     , rdReferenceLovelace = Nothing
                     , rdReleaseIdentityOut = unreadable directory "identity"
                     , rdReferenceRecordOut = unreadable directory "record"
@@ -271,26 +267,17 @@ runners =
                     , rdMinimumTip = 500_000
                     , rdProcessTime = 90_000
                     , rdBookingWidth = 5_000
-                    , rdDeposit = 1_000_000_000
-                    , rdFreezeBond = 5_000_000
-                    , rdPremium = 2_000_000
                     , rdMinimumAda = 2_000_000
-                    , rdTerminationCarrier = 1_500_000
                     }
     register directory given =
         runIn directory $ \opener ->
-            runRegistryRegisterWith
-                opener
+            runRegistryRegisterOver (hPutStrLn stderr)
+                (koiosStyle opener)
                 RegistryRegisterSettings
-                    { rgNetworkMagic = givenMagic given
+                    { rgProvider = testProvider (givenMagic given)
                     , rgBlueprint = unreadable directory "blueprint"
-                    , rgProvider = ProviderChoice (Just "no-node.socket") Nothing Nothing Nothing
-                    , rgFundingAddress = "addr_test1unused"
-                    , rgSigningKeyFile = givenFile given
-                    , rgVault = givenVault given
-                    , rgPassphraseFd = givenDescriptor given
-                    , rgBundle = Nothing
-                    , rgTimeoutSeconds = 5
+                    , rgSigner = signerOf given
+                    , rgConfirmTimeout = Nothing
                     , rgReleaseIdentity = unreadable directory "identity"
                     , rgReferenceRecord = unreadable directory "record"
                     , rgKliExport = unreadable directory "export"
@@ -298,39 +285,26 @@ runners =
                     }
     fold directory given =
         runIn directory $ \opener ->
-            runRegistryFoldWith
-                opener
+            runRegistryFoldOver (hPutStrLn stderr)
+                (koiosStyle opener)
                 RegistryFoldSettings
-                    { rfNetworkMagic = givenMagic given
+                    { rfProvider = testProvider (givenMagic given)
                     , rfBlueprint = unreadable directory "blueprint"
-                    , rfProvider = ProviderChoice (Just "no-node.socket") Nothing Nothing Nothing
-                    , rfFundingAddress = "addr_test1unused"
-                    , rfSigningKeyFile = givenFile given
-                    , rfVault = givenVault given
-                    , rfPassphraseFd = givenDescriptor given
-                    , rfBundle = Nothing
-                    , rfTimeoutSeconds = 5
+                    , rfSigner = signerOf given
+                    , rfConfirmTimeout = Nothing
                     , rfReleaseIdentity = unreadable directory "identity"
                     , rfReferenceRecord = unreadable directory "record"
-                    , rfRequest = ""
-                    , rfSnapshot = unreadable directory "snapshot"
-                    , rfSnapshotOut = Nothing
                     , rfPending = []
                     }
     returned directory given =
         runIn directory $ \opener ->
-            runRegistryReturnWith
-                opener
+            runRegistryReturnOver (hPutStrLn stderr)
+                (koiosStyle opener)
                 RegistryReturnSettings
-                    { rnNetworkMagic = givenMagic given
+                    { rnProvider = testProvider (givenMagic given)
                     , rnBlueprint = unreadable directory "blueprint"
-                    , rnProvider = ProviderChoice (Just "no-node.socket") Nothing Nothing Nothing
-                    , rnFundingAddress = "addr_test1unused"
-                    , rnSigningKeyFile = givenFile given
-                    , rnVault = givenVault given
-                    , rnPassphraseFd = givenDescriptor given
-                    , rnBundle = Nothing
-                    , rnTimeoutSeconds = 5
+                    , rnSigner = signerOf given
+                    , rnConfirmTimeout = Nothing
                     , rnReleaseIdentity = unreadable directory "identity"
                     , rnReferenceRecord = unreadable directory "record"
                     , rnRequest = ""
@@ -401,15 +375,10 @@ withBooking world action = withSystemTempDirectory "registry-vault" $ \scratch -
     action
         work
         RegistryRegisterSettings
-            { rgNetworkMagic = developmentMagic
+            { rgProvider = testProvider developmentMagic
             , rgBlueprint = blueprint
-            , rgProvider = ProviderChoice (Just "no-node.socket") Nothing Nothing Nothing
-            , rgFundingAddress = "addr_test1unused"
-            , rgSigningKeyFile = Nothing
-            , rgVault = Nothing
-            , rgPassphraseFd = Nothing
-            , rgBundle = Nothing
-            , rgTimeoutSeconds = 5
+            , rgSigner = SignerKeyFile ""
+            , rgConfirmTimeout = Nothing
             , rgReleaseIdentity = identityFile
             , rgReferenceRecord = recordFile
             , rgKliExport = export
@@ -478,7 +447,7 @@ signedReadOnly vaultBytes leak = do
         vault <- vaultFileIn work vaultBytes
         descriptor <- descriptorHolding rightPassphrase
         (opener, producedBy, _) <- signingOpener world walletAddress keyFile (leak work >> leak temporary)
-        let command = runRegistryRegisterWith opener settings{rgVault = Just vault, rgPassphraseFd = Just descriptor}
+        let command = runRegistryRegisterOver (hPutStrLn stderr) (koiosStyle opener) settings{rgSigner = SignerVault vault (Just descriptor)}
         outcome <-
             ( do
                 setFileMode temporary 0o555
@@ -512,7 +481,7 @@ signedWatched vaultBytes leak = do
             vault <- vaultFileIn work vaultBytes
             descriptor <- descriptorHolding rightPassphrase
             (opener, producedBy, _) <- signingOpener world walletAddress keyFile (leak barrierName work >> leak barrierName temporary)
-            let command = runRegistryRegisterWith opener settings{rgVault = Just vault, rgPassphraseFd = Just descriptor}
+            let command = runRegistryRegisterOver (hPutStrLn stderr) (koiosStyle opener) settings{rgSigner = SignerVault vault (Just descriptor)}
             notify <- initINotify
             seen <- newIORef []
             let record directory = \case
@@ -558,7 +527,7 @@ spec = describe "#553 the registry commands sign with a wallet vault" $ beforeAl
                     (opener, producedBy, _) <- signingOpener world walletAddress keyFile printing
                     (code, out, err) <-
                         withCurrentDirectory work $
-                            runCaptured (runRegistryRegisterWith opener settings{rgVault = Just vault, rgPassphraseFd = Just descriptor})
+                            runCaptured (runRegistryRegisterOver (hPutStrLn stderr) (koiosStyle opener) settings{rgSigner = SignerVault vault (Just descriptor)})
                     (code, err) `shouldBe` (ExitSuccess, err)
                     produced <- producedBy
                     not (null produced) `shouldBe` True
@@ -596,7 +565,7 @@ spec = describe "#553 the registry commands sign with a wallet vault" $ beforeAl
                 (opener, _, reachedBy) <- signingOpener world walletAddress keyFile (pure ())
                 _ <-
                     withCurrentDirectory work $
-                        runCaptured (runRegistryRegisterWith opener settings{rgVault = Just vault, rgPassphraseFd = Just descriptor})
+                        runCaptured (runRegistryRegisterOver (hPutStrLn stderr) (koiosStyle opener) settings{rgSigner = SignerVault vault (Just descriptor)})
                 reached <- reachedBy
                 length reached `shouldBe` 1
                 forM_ reached $ \access -> do
@@ -646,7 +615,7 @@ spec = describe "#553 the registry commands sign with a wallet vault" $ beforeAl
                 let keyFile = work </> "payment.skey"
                 BL.writeFile keyFile (encode (envelopeOf keyA))
                 (opener, _, reachedBy) <- signingOpener world walletAddress keyFile (pure ())
-                _ <- withCurrentDirectory work $ runCaptured (runRegistryRegisterWith opener settings{rgSigningKeyFile = Just keyFile})
+                _ <- withCurrentDirectory work $ runCaptured (runRegistryRegisterOver (hPutStrLn stderr) (koiosStyle opener) settings{rgSigner = SignerKeyFile keyFile})
                 reached <- reachedBy
                 map naSigningKey reached `shouldBe` [KeyFile keyFile]
     describe "exactly one key source" $ do
@@ -719,7 +688,7 @@ spec = describe "#553 the registry commands sign with a wallet vault" $ beforeAl
                 (code, _, err) <-
                     withVariable passphraseVariable (Just (B8.unpack rightPassphrase)) $
                         withCurrentDirectory work $
-                            runCaptured (runRegistryRegisterWith opener settings{rgVault = Just vault})
+                            runCaptured (runRegistryRegisterOver (hPutStrLn stderr) (koiosStyle opener) settings{rgSigner = SignerVault vault Nothing})
                 (code, err) `shouldBe` (ExitSuccess, err)
                 reached <- reachedBy
                 length reached `shouldBe` 1
@@ -735,7 +704,15 @@ spec = describe "#553 the registry commands sign with a wallet vault" $ beforeAl
                 (code, _, err) <-
                     withVariable passphraseVariable (Just "marker-variable-passphrase-00") $
                         withCurrentDirectory work $
-                            runCaptured (runRegistryRegisterWith opener settings{rgNetworkMagic = 1, rgVault = Just vault, rgPassphraseFd = Just descriptor})
+                            runCaptured (runRegistryRegisterOver (hPutStrLn stderr) (koiosStyle opener) settings{rgProvider = testProvider 1, rgSigner = SignerVault vault (Just descriptor)})
                 (code, err) `shouldBe` (ExitSuccess, err)
                 reachedBy >>= (\reached -> length reached `shouldBe` 1)
                 err `shouldSatisfy` (not . ("marker-variable-passphrase-00" `isInfixOf`))
+
+-- | The typed signer a given key choice names: a key file, or a vault with the descriptor its passphrase is read from. A choice of both, or of
+-- neither, is the reader's to refuse and is covered where the reader is tested.
+signerOf :: Given -> Signer
+signerOf given = case (givenFile given, givenVault given) of
+    (Just path, _) -> SignerKeyFile path
+    (Nothing, Just vault) -> SignerVault vault (givenDescriptor given)
+    (Nothing, Nothing) -> SignerKeyFile ""

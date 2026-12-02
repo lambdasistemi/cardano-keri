@@ -1,0 +1,41 @@
+{-# LANGUAGE NumericUnderscores #-}
+
+{- |
+Module      : Cardano.KERI.Deployment.ReleaseTermsSpec
+Description : the release's terms are the shipped values, and they clear the floors
+
+Given the release a ckeri build ships, when its terms are read, then they are the
+published ones: a deposit of 50,000,000 lovelace, a freeze bond of 5,000,000, a
+premium of 2,000,000, a termination carrier of 1,500,000 and a minimum ADA of
+2,000,000. Each clears the floor the checkpoint validator applies, and the
+carrier with the registry's tip fits in the minimum ADA.
+-}
+module Cardano.KERI.Deployment.ReleaseTermsSpec (spec) where
+
+import Cardano.KERI.AID.Checkpoint.FreezeBond (freezeBondValid)
+import Cardano.KERI.AID.Checkpoint.Registration (validRegistrationDeposit)
+import Cardano.KERI.Deployment.ReleaseTerms
+import Cardano.KERI.AID.Checkpoint.Value (checkpointMinAda)
+import Cardano.KERI.Deployment.Script (CheckpointTerms (..))
+import Test.Hspec
+
+spec :: Spec
+spec = describe "the terms the release fixes" $ do
+    it "are the published values" $ do
+        releaseDeposit `shouldBe` 50_000_000
+        releaseFreezeBond `shouldBe` 5_000_000
+        releasePremium `shouldBe` 2_000_000
+        releaseTerminationCarrier `shouldBe` 1_500_000
+        releaseMinimumAda `shouldBe` 2_000_000
+    it "clear the floors the checkpoint validator applies" $ do
+        validRegistrationDeposit releaseDeposit `shouldBe` True
+        freezeBondValid releaseFreezeBond `shouldBe` True
+        (releasePremium >= 0) `shouldBe` True
+    it "leave the registry's minimum tip room beside the carrier, in the minimum ADA" $
+        (releaseTerminationCarrier + 500_000 <= releaseMinimumAda) `shouldBe` True
+    it "name the minimum ADA of a checkpoint output" $
+        releaseMinimumAda `shouldBe` checkpointMinAda
+    it "give the same checkpoint terms on a network as the constants" $ do
+        let terms = releaseCheckpointTerms 0
+        (termsNetwork terms, termsDeposit terms, termsFreezeBond terms, termsPremium terms)
+            `shouldBe` (0, releaseDeposit, releaseFreezeBond, releasePremium)

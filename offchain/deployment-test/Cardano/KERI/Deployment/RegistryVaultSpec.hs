@@ -15,7 +15,20 @@ The words of a refusal that belongs to the vault or to the passphrase are those 
 @singular@ modules render, obtained here by calling them; the words of a refusal that belongs
 to the choice of a key source are spelled here.
 -}
-module Cardano.KERI.Deployment.RegistryVaultSpec (spec) where
+module Cardano.KERI.Deployment.RegistryVaultSpec (
+    spec,
+    Outcome (..),
+    inTwoDirectories,
+    lockedPath,
+    runIn,
+    descriptorHolding,
+    lineOn,
+    release,
+    withVariable,
+    developmentMagic,
+    zeroLine,
+    commandBoundary,
+) where
 
 import Cardano.Crypto.DSIGN (Ed25519DSIGN, SignKeyDSIGN)
 import Cardano.Crypto.DSIGN.Class (rawDeserialiseSignKeyDSIGN, rawSerialiseSignKeyDSIGN)

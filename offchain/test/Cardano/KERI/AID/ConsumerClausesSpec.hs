@@ -24,8 +24,12 @@ import Cardano.KERI.AID.Consumer (
     ObservedOutput (..),
     OutputDatum (..),
     Release (..),
+    WindowNotTheReleases (..),
+    consumableForRelease,
+    consumableForReleaseWith,
     consumableHolding,
     consumableHoldingB,
+    releaseWaitingTimeMilliseconds,
     representativeQuantity,
  )
 import Cardano.KERI.AID.ConsumerVectorsSpec (
@@ -148,6 +152,23 @@ spec = describe "Consumer predicate clauses" $ do
         let at now = refusalsOf now (environmentOf cx) cx genuine
         at (birth + maturityWindow) `shouldBe` []
         at (birth + maturityWindow - 1) `shouldBe` [CheckpointJuvenile]
+    describe "the release's own reading: the shipped waiting time of 300 seconds" $ do
+        let env = environmentOf cx
+            ageOf age = consumableForRelease (birth + age) env cx genuine
+        it "is a duration of 300,000 milliseconds" $
+            releaseWaitingTimeMilliseconds `shouldBe` 300_000
+        it "refuses a holding one millisecond before the release's window and accepts it at the window" $ do
+            ageOf 299_999 `shouldBe` [CheckpointJuvenile]
+            ageOf 300_000 `shouldBe` []
+        it "reads the release's window, not the model's: a holding aged by the model's window is refused" $
+            ageOf maturityWindow `shouldBe` [CheckpointJuvenile]
+        it "refuses a caller's window that is not the release's, though the holding matured by it" $ do
+            consumableForReleaseWith maturityWindow (birth + 300_000) env cx genuine
+                `shouldBe` Left (WindowNotTheReleases maturityWindow)
+            consumableForReleaseWith 1 (birth + 300_000) env cx genuine `shouldBe` Left (WindowNotTheReleases 1)
+        it "reads a caller's window that is the release's as the release does, with its own boundary" $ do
+            consumableForReleaseWith 300_000 (birth + 300_000) env cx genuine `shouldBe` Right []
+            consumableForReleaseWith 300_000 (birth + 299_999) env cx genuine `shouldBe` Right [CheckpointJuvenile]
     describe "the context is authenticated" $ do
         let env = environmentOf cx
             rel = cxRelease cx

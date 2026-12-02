@@ -46,6 +46,12 @@ module Cardano.KERI.AID.Consumer (
     Clause (..),
     consumableHolding,
     consumableHoldingB,
+
+    -- * The release's own reading
+    releaseWaitingTimeMilliseconds,
+    consumableForRelease,
+    WindowNotTheReleases (..),
+    consumableForReleaseWith,
 ) where
 
 import Cardano.KERI.AID.Application (
@@ -304,3 +310,26 @@ consumableHoldingB ::
     Integer -> Integer -> Environment -> Context -> ObservedOutput -> Bool
 consumableHoldingB window now env cx out =
     null (consumableHolding window now env cx out)
+
+{- | The waiting time W of the shipped release, a duration in milliseconds of the POSIX time of a checkpoint datum's @born_at@ and of a consumer's transaction
+validity bound. Stub of 0 for the RED.
+-}
+releaseWaitingTimeMilliseconds :: Integer
+releaseWaitingTimeMilliseconds = 0
+
+{- | The release-facing read, the Lean @consumableForReleaseB@: the clauses a holding fails at the release's own waiting time. The window is the release's; the
+caller supplies none.
+-}
+consumableForRelease :: Integer -> Environment -> Context -> ObservedOutput -> [Clause]
+consumableForRelease = consumableHolding releaseWaitingTimeMilliseconds
+
+-- | A caller's window that is not the release's.
+newtype WindowNotTheReleases = WindowNotTheReleases Integer
+    deriving stock (Eq, Show)
+
+{- | The release-facing read of a caller that supplies its own window, as the contract of the Aiken @consumable_for_release@ does: a window that is not the
+release's is refused, whatever the age of the holding. Stub: the window is taken as given.
+-}
+consumableForReleaseWith ::
+    Integer -> Integer -> Environment -> Context -> ObservedOutput -> Either WindowNotTheReleases [Clause]
+consumableForReleaseWith window now env cx out = Right (consumableHolding window now env cx out)

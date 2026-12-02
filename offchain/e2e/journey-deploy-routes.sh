@@ -89,14 +89,51 @@ if [[ $code -eq 0 ]]; then check "the key file route" "$work/key"; else fail "th
 code=$?
 if [[ $code -eq 0 ]]; then check "the vault route" "$work/vault"; else fail "the vault route: exit $code: $(tail -c 300 "$work/vault.err")"; fi
 
-# the external route: an address and a bundle file; until the bundle is written the command refuses it by name and creates nothing
-( cd "$work/bundle" && "$ckeri" registry deploy --blueprint "$blueprint" --wallet-address "$vault_address" --bundle "$work/bundle/deploy.bundle" "${provider[@]}" "${terms[@]}" >"$work/bundle.out" 2>"$work/bundle.err" )
+# the external route, acceptance: an address and a new bundle file. The command must end with exit 0 and Singular's staged receipt on standard
+# output (outcome waiting-for-signatures, the nine bodies of the deployment), write the bundle file, SUBMIT NOTHING (the wallet holds the
+# outputs it held, none of the bodies is on the chain) and leave no record files, which are written only after the chain shows the deployment.
+# A refusal, however well named, does not satisfy any of it.
+utxo_refs() {
+  curl -s -m 20 -X POST -H 'content-type: application/json' -d "{\"_addresses\":[\"$1\"]}" "$url/address_utxos" |
+    jq -r '[.[] | "\(.tx_hash)#\(.tx_index)"] | sort | .[]'
+}
+before=$(utxo_refs "$vault_address")
+bundle=$work/deploy.bundle
+( cd "$work/bundle" && "$ckeri" registry deploy --blueprint "$blueprint" --wallet-address "$vault_address" --bundle "$bundle" "${provider[@]}" "${terms[@]}" >"$work/bundle.out" 2>"$work/bundle.err" )
 code=$?
-if [[ -e $work/bundle/deploy.bundle ]]; then
-  ok "the external route wrote its bundle, $(wc -c <"$work/bundle/deploy.bundle") bytes"
-elif [[ $code -ne 0 ]] && grep -q "external" "$work/bundle.err"; then
-  ok "the external route is refused by name until its bundle is written (exit $code): $(grep -m1 external "$work/bundle.err" | head -c 160)"
-else
-  fail "the external route: exit $code and no bundle: $(tail -c 300 "$work/bundle.err")"
-fi
+external=0
+[[ $code -eq 0 ]] || {
+  fail "the external route: exit $code, want 0: $(grep -m1 . "$work/bundle.err" | head -c 200)"
+  external=1
+}
+outcome=$(jq -r '.outcome // empty' "$work/bundle.out" 2>/dev/null)
+[[ $outcome == "waiting-for-signatures" ]] || {
+  fail "the external route: the receipt on standard output says outcome '$outcome', want waiting-for-signatures"
+  external=1
+}
+bodies=$(jq -r '.bundle.transactions | length' "$work/bundle.out" 2>/dev/null)
+[[ $bodies == 9 ]] || {
+  fail "the external route: the receipt names $bodies bodies, want the 9 of the deployment"
+  external=1
+}
+[[ -s $bundle ]] || {
+  fail "the external route: no bundle file at $bundle"
+  external=1
+}
+[[ $before == "$(utxo_refs "$vault_address")" ]] || {
+  fail "the external route: the wallet's outputs changed: something was submitted"
+  external=1
+}
+for id in $(jq -r '.bundle.transactions[]?.identity' "$work/bundle.out" 2>/dev/null); do
+  found=$(curl -s -m 20 -X POST -H 'content-type: application/json' -d "{\"_tx_hashes\":[\"$id\"]}" "$url/tx_info" | jq -r 'length')
+  [[ $found == 0 ]] || {
+    fail "the external route: body $id is on the chain"
+    external=1
+  }
+done
+[[ -z $(ls "$work/bundle") ]] || {
+  fail "the external route left files before the deployment is on the chain: $(ls "$work/bundle" | tr '\n' ' ')"
+  external=1
+}
+[[ $external -eq 0 ]] && ok "the external route: the bundle of $bodies bodies is written, waiting for signatures, nothing submitted, no record files"
 exit "$failed"

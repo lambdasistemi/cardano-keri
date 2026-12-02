@@ -13,8 +13,8 @@ use cardano_keri/consumer.{Context, Environment, Params, consumable_holding}
 use cardano_keri/consumer_checkpoint_datum as decoder
 use cardano_keri/consumer_identity_bytes as concrete
 
-/// The test release's waiting time W: 0 ms, a stub for the RED.
-const test_release_waiting_time: Int = 0
+/// The test release's waiting time W: 3 seconds, 3,000 milliseconds, thirty of the local chain's 100 ms slots, past the time the next reading takes to build.
+const test_release_waiting_time: Int = 3_000
 
 /// The earliest time the transaction can be valid at; the chain is at or past it.
 fn now_of(tx: Transaction) -> Int {
@@ -36,12 +36,11 @@ validator consumer_identity_example_test_release(
     _self: OutputReference,
     tx: Transaction,
   ) {
-    let environment =
-      Environment {
-        network: context.network,
-        release: Some(context.release),
-        checkpoint_credential: Some(context.checkpoint_credential),
-      }
+    let environment = Environment {
+      network: context.network,
+      release: Some(context.release),
+      checkpoint_credential: Some(context.checkpoint_credential),
+    }
     let now = now_of(tx)
     params.w == test_release_waiting_time && list.any(
       tx.reference_inputs,

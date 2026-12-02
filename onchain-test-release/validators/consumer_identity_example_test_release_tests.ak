@@ -181,5 +181,9 @@ test waits_the_release_window() {
 /// The shipped release's waiting time is not this test release's: a holding matured by it is refused.
 test refuses_the_shipped_releases_waiting_time() {
   let v = vector_transferable_aid()
-  spends_under(v, release_params(), 300_000) == False
+  spends_under(v, release_params(), 300_000) && !spends_under(
+    v,
+    Params { ..release_params(), w: 300_000 },
+    300_000,
+  )
 }

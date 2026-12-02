@@ -19,6 +19,7 @@ gate() {
     local ckeri
     ckeri=$(realpath -- "$1")
     local failed=0
+    local golden=${CKERI_GATE_GOLDEN:-$(dirname "$(realpath -- "$0")")/../offchain/cli-test/golden}
     local work cap
     work=$(mktemp -d) cap=$(mktemp -d)
     cd "$work" || return 2
@@ -78,6 +79,36 @@ gate() {
         [[ $ok -eq 1 ]] && printf 'ok   %s: %s\n' "$verb" "$name"
     }
 
+
+    # A main-network address under a test magic is refused by the reader before any provider read, build or write. Each command is run with a fresh and with
+    # an existing bundle path: the process exits 2, standard output is empty, standard error is byte for byte the diagnostic followed by the usage and the hint
+    # of the command (the per-command golden of the shared renderer), and the working directory is as it was; an existing bundle keeps its bytes.
+    mainnet_probe() {
+        local verb=$1 state=$2 bundle line before after expected ok=1
+        bundle=$work/net-$state.bundle
+        [[ $state == existing ]] && printf 'bytes of an earlier bundle' >"$bundle"
+        mapfile -d '' line < <(native "$verb")
+        before=$(tree_digest)
+        run "$ckeri" "${line[@]}" --wallet-address "$mainnet_address" --bundle "$bundle" "${provider[@]}"
+        after=$(tree_digest)
+        expected=$cap/expected
+        {
+            printf 'ckeri: --wallet-address %s is a main-network address, but --network-magic 42 names a test network\n' "$mainnet_address"
+            cat "$golden/refusal-tail-$verb.txt"
+        } >"$expected"
+        [[ $run_code -eq 2 ]] || { fail "$verb main-network address ($state bundle): exit $run_code, want 2"; ok=0; }
+        [[ ! -s $cap/out ]] || { fail "$verb main-network address ($state bundle): standard output is not empty"; ok=0; }
+        cmp -s "$cap/err" "$expected" || { fail "$verb main-network address ($state bundle): standard error is not the diagnostic, usage and hint expected"; ok=0; }
+        [[ $before == "$after" ]] || { fail "$verb main-network address ($state bundle): the working directory changed"; ok=0; }
+        if [[ $state == fresh ]]; then
+            [[ ! -e $bundle ]] || { fail "$verb main-network address (fresh bundle): the bundle was written"; ok=0; }
+        else
+            [[ $(<"$bundle") == 'bytes of an earlier bundle' ]] || { fail "$verb main-network address (existing bundle): the bundle was edited"; ok=0; }
+            rm -f "$bundle"
+        fi
+        [[ $ok -eq 1 ]] && printf 'ok   %s: a main-network address on a test magic, %s bundle: exit 2, exact standard error, nothing written\n' "$verb" "$state"
+        return 0
+    }
     local verb spelling option
     for verb in deploy register advance fold return; do
         control "$verb" || continue
@@ -92,12 +123,8 @@ gate() {
             --wallet-address "$script_address" --bundle "$work/new.bundle" "${provider[@]}"
         # the retained address-network refusal is the reader's class (2) and style, run right after the reader returns the external signer,
         # before any provider read, build or write: a main-network address on a test magic. The provider is not reachable (koios.invalid) and nothing is created.
-        local before_net after_net
-        before_net=$(tree_digest)
-        refused "$verb" "a main-network address on a test magic" "--wallet-address $mainnet_address is a main-network address, but --network-magic 42 names a test network" \
-            --wallet-address "$mainnet_address" --bundle "$work/net.bundle" "${provider[@]}"
-        after_net=$(tree_digest)
-        [[ $before_net == "$after_net" && ! -e $work/net.bundle ]] || fail "$verb: the address-network refusal changed the working directory or wrote the bundle"
+        mainnet_probe "$verb" fresh
+        mainnet_probe "$verb" existing
         for spelling in --signing-key-file --funding-address --timeout-seconds; do
             refused "$verb" "$spelling is not a flag ckeri reads" "$spelling is not a flag ckeri reads" \
                 --wallet-skey payment.skey "${provider[@]}" "$spelling" value
@@ -161,7 +188,7 @@ usage_block() {
 refuse() { echo "ckeri: $1" >&2; usage_block; [[ $mode == stdout-noise ]] && printf '\n'; exit 2; }
 blueprint=; prev=; for a in "$@"; do [[ $prev == --blueprint ]] && blueprint=$a; prev=$a; done
 bundle=; prev=; for a in "$@"; do [[ $prev == --bundle ]] && bundle=$a; prev=$a; done
-if [[ -n $bundle && -e $bundle ]]; then
+if [[ -n $bundle && -e $bundle && $all != *" addr1vx2fxv2umyhttkxyxp8x0dlpdt3k6cwng5pxj3jhsydzers66hrl8 "* ]]; then
     [[ $mode == bundle-edited ]] && printf 'x' >>"$bundle"
     [[ $mode == bundle-extra-file ]] && : >"$(dirname "$bundle")/left-behind"
     echo "ckeri: the bundle file $bundle already exists: name a new file, the bundle is created exclusively" >&2
@@ -210,6 +237,11 @@ FAKE
 self_test() {
     local dir bad=0 mode
     dir=$(mktemp -d)
+    mkdir "$dir/golden"
+    for mode in deploy register advance fold return; do
+        printf "Usage: ckeri registry %s [OPTIONS]\nTry 'ckeri registry %s --help'.\n" "$mode" "$mode" >"$dir/golden/refusal-tail-$mode.txt"
+    done
+    export CKERI_GATE_GOLDEN=$dir/golden
     fake_ckeri >"$dir/ckeri"; chmod +x "$dir/ckeri"
     if FAKE_MODE=good gate "$dir/ckeri" >"$dir/good.log" 2>&1; then
         echo "ok   the gate passes a conforming command"

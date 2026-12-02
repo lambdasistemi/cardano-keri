@@ -29,9 +29,9 @@ import Data.Maybe (fromJust)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.ByteString.Lazy qualified as BL
-import Singular.CLI.FlagGroup (Signer (..))
+import Singular.CLI.FlagGroup (OpenedVault (..), Signer (..))
 import Singular.Registry.ProviderSettings (ProviderSettings (..))
-import Singular.Registry.Wallet (Wallet (..), bech32Address, walletFromSignKey)
+import Singular.Registry.Wallet (Wallet (..), bech32Address, walletFromSignKey, walletSignKey)
 import System.Directory (getTemporaryDirectory)
 import System.FilePath ((</>))
 import System.IO.Unsafe (unsafePerformIO)
@@ -52,11 +52,15 @@ payerKey = fromJust (rawDeserialiseSignKeyDSIGN (BS.replicate 32 0x77))
 
 -- | The payer's key in the shape of a key file.
 envelope :: Value
-envelope =
+envelope = envelopeOfKey payerKey
+
+-- | A key in the shape of a key file.
+envelopeOfKey :: SignKeyDSIGN Ed25519DSIGN -> Value
+envelopeOfKey key =
     object
         [ "type" .= ("PaymentSigningKeyShelley_ed25519" :: String)
         , "description" .= ("Payment Signing Key" :: String)
-        , "cborHex" .= ("5820" <> B8.unpack (convertToBase Base16 (rawSerialiseSignKeyDSIGN payerKey)))
+        , "cborHex" .= ("5820" <> B8.unpack (convertToBase Base16 (rawSerialiseSignKeyDSIGN key)))
         ]
 
 {- | A payment signing-key file the command can load, written once for the run of the suite: a key of its own that no
@@ -90,6 +94,7 @@ nodeAccessOf access =
         , naFundingAddress = koiosFundingAddress access
         , naSigningKey = case koiosSigningKey access of
             SignerKeyFile path -> KeyFile path
+            SignerVaultOpened (OpenedVault wallet) -> KeyEnvelope (envelopeOfKey (walletSignKey wallet))
             _ -> KeyFile ""
         , naTimeoutSeconds = 600
         , naNetworkTime = koiosNetworkTime access

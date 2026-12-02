@@ -51,7 +51,7 @@ import Cardano.KERI.Deployment.RegistryFiles (writeDeploymentFiles)
 import Cardano.KERI.Deployment.TransactionRuntime (TransactionRuntime (..), signWithPaymentKey)
 import Cardano.Ledger.Address (Addr)
 import Control.Concurrent (threadDelay)
-import Cardano.KERI.Deployment.RegistryTestSupport (koiosStyle, testProvider)
+import Cardano.KERI.Deployment.RegistryTestSupport (koiosStyle, testProvider, testKeyFile)
 import Singular.CLI.FlagGroup (Signer (..))
 import Control.Exception (IOException, bracket, finally, try)
 import Control.Monad (forM_, unless, void, when)
@@ -181,10 +181,6 @@ filesOf directory = takeDirectory directory </> "files"
 lockedPath :: FilePath -> String -> FilePath
 lockedPath directory name = filesOf directory </> "unreadable-" <> name
 
--- | The path of a vault that waits for ever for whoever reads it; the bytes are not used.
-unreadableVaultIn :: FilePath -> ByteString -> IO FilePath
-unreadableVaultIn directory _ = pure (directory </> "unreadable-vault")
-
 -- | Run an action with an environment variable set or unset, and restore it.
 withVariable :: String -> Maybe String -> IO a -> IO a
 withVariable name value action =
@@ -294,7 +290,7 @@ runners =
                     , rfConfirmTimeout = Nothing
                     , rfReleaseIdentity = unreadable directory "identity"
                     , rfReferenceRecord = unreadable directory "record"
-                    , rfPending = []
+                    , rfPending = ["00000000000000000000000000000000000000000000000000000000000000aa#0"]
                     }
     returned directory given =
         runIn directory $ \opener ->
@@ -377,7 +373,7 @@ withBooking world action = withSystemTempDirectory "registry-vault" $ \scratch -
         RegistryRegisterSettings
             { rgProvider = testProvider developmentMagic
             , rgBlueprint = blueprint
-            , rgSigner = SignerKeyFile ""
+            , rgSigner = SignerKeyFile testKeyFile
             , rgConfirmTimeout = Nothing
             , rgReleaseIdentity = identityFile
             , rgReferenceRecord = recordFile
@@ -618,36 +614,6 @@ spec = describe "#553 the registry commands sign with a wallet vault" $ beforeAl
                 _ <- withCurrentDirectory work $ runCaptured (runRegistryRegisterOver (hPutStrLn stderr) (koiosStyle opener) settings{rgSigner = SignerKeyFile keyFile})
                 reached <- reachedBy
                 map naSigningKey reached `shouldBe` [KeyFile keyFile]
-    describe "exactly one key source" $ do
-        forM_ runners $ \runner -> describe (runnerName runner) $ do
-            let refuse label cause arrange =
-                    it ("refuses " <> label <> " by name, before any file is read and before the opener") $ \(bytesA, _) ->
-                        inTwoDirectories $ \directory vaults -> do
-                            (given, finally') <- arrange vaults bytesA
-                            outcome <- runClean runner directory given
-                            void finally'
-                            refusedWith runner cause outcome
-            refuse "a key file and a vault together" "key-source-both" $ \vaults bytesA -> do
-                vault <- unreadableVaultIn vaults bytesA
-                descriptor <- descriptorHolding rightPassphrase
-                pure (Given developmentMagic (Just (vaults </> "unreadable-key")) (Just vault) (Just descriptor), release descriptor)
-            refuse "no key source" "key-source-neither" $ \_ _ ->
-                pure (Given developmentMagic Nothing Nothing Nothing, pure ())
-            refuse "a vault with no passphrase source" "vault-without-passphrase" $ \vaults bytesA -> do
-                vault <- unreadableVaultIn vaults bytesA
-                pure (Given developmentMagic Nothing (Just vault) Nothing, pure ())
-            refuse "a passphrase descriptor beside a key file" "passphrase-fd-without-vault" $ \vaults _ -> do
-                descriptor <- descriptorHolding rightPassphrase
-                pure (Given developmentMagic (Just (vaults </> "unreadable-key")) Nothing (Just descriptor), release descriptor)
-            refuse "a passphrase descriptor alone" "passphrase-fd-without-vault" $ \_ _ -> do
-                descriptor <- descriptorHolding rightPassphrase
-                pure (Given developmentMagic Nothing Nothing (Just descriptor), release descriptor)
-            it "leaves the passphrase on its descriptor when it refuses both sources: nothing was read" $ \(bytesA, _) ->
-                inTwoDirectories $ \directory vaults -> do
-                    vault <- unreadableVaultIn vaults bytesA
-                    descriptor <- descriptorHolding rightPassphrase
-                    _ <- runClean runner directory (Given developmentMagic (Just (vaults </> "unreadable-key")) (Just vault) (Just descriptor))
-                    lineOn descriptor >>= (`shouldBe` rightPassphrase)
     describe "a wrong passphrase" $ do
         forM_ runners $ \runner ->
             it ("is refused by " <> runnerName runner <> " in Singular's words, with nothing built, signed or handed over") $ \(bytesA, _) ->

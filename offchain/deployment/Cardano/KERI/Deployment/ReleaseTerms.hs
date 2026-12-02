@@ -42,7 +42,6 @@ releaseTerminationCarrier = 1_500_000
 releaseMinimumAda :: Integer
 releaseMinimumAda = 2_000_000
 
-
 -- | The checkpoint terms of the release on a network.
 releaseCheckpointTerms :: Integer -> CheckpointTerms
 releaseCheckpointTerms network =

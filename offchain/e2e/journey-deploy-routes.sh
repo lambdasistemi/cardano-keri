@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # The registry deployment on Singular's development chain, through each way of signing it that the command offers:
-#   journey-deploy-routes.sh DEVNET SINGULAR CKERI BLUEPRINT
-# DEVNET is Singular's `devnet` launcher, SINGULAR its command, CKERI the packaged command, BLUEPRINT the compiled validators.
+#   journey-deploy-routes.sh DEVNET SINGULAR CKERI BLUEPRINT SINGULAR_BLUEPRINT
+# DEVNET is Singular's `devnet` launcher, SINGULAR its command, CKERI the packaged command, BLUEPRINT the compiled validators, SINGULAR_BLUEPRINT the one Singular ships (to have Singular write a native bundle for the controls).
 # The chain is started once and funds two wallets from their public addresses: one signs with a key file, the other with a vault made by
 # Singular's own `wallet create`.
 #   key file and vault: exit 0, exactly the two files, exactly ten distinct references named by the record, and for each of them the provider
@@ -13,10 +13,11 @@
 # Controls, run first on the same chain: the checks refuse an empty bundle with exit 17, corrupt bytes with exit 0, unrelated text with exit 42
 # and an extra artifact, and the row check refuses a truncated set, an error object, a spent row and a row of another reference.
 set -uo pipefail
-devnet=${1:?usage: journey-deploy-routes.sh DEVNET SINGULAR CKERI BLUEPRINT}
+devnet=${1:?usage: journey-deploy-routes.sh DEVNET SINGULAR CKERI BLUEPRINT SINGULAR_BLUEPRINT}
 singular=${2:?}
 ckeri=${3:?}
 blueprint=${4:?}
+singular_blueprint=${5:?usage: journey-deploy-routes.sh DEVNET SINGULAR CKERI BLUEPRINT SINGULAR_BLUEPRINT}
 failed=0
 fail() {
   printf 'FAIL %s\n' "$*" >&2
@@ -95,9 +96,28 @@ sends() {
   }
   jq -s '[.[] | select(.kind == "actual-node-submission" or (.kind == "http-ledger-exchange" and (.path | endswith("/submittx"))))] | length' "$exchange_log" 2>/dev/null || echo "unreadable"
 }
-utxo_refs() {
-  curl -s -m 20 -X POST -H 'content-type: application/json' -d "{\"_addresses\":[\"$1\"]}" "$url/address_utxos" |
-    jq -r 'if type == "array" then [.[] | "\(.tx_hash)#\(.tx_index)"] | sort | .[] else "ERROR" end'
+# wallet_lookup ADDRESS [BASE_URL]: the address's output references, sorted, one per line; succeeds only when the provider answered 200 with a
+# non-empty array of rows (a failed answer, an error object or an empty set fails closed, so equality of two lookups is never two failures)
+wallet_lookup() {
+  local out code
+  out=$(curl -s -m 20 -w '\n%{http_code}' -X POST -H 'content-type: application/json' -d "{\"_addresses\":[\"$1\"]}" "${2:-$url}/address_utxos") || return 1
+  code=${out##*$'\n'}
+  [[ $code == 200 ]] || return 1
+  printf '%s' "${out%$'\n'*}" | jq -er 'if type == "array" and length > 0 and all(.[]; has("tx_hash") and has("tx_index")) then [.[] | "\(.tx_hash)#\(.tx_index)"] | sort | .[] else error("not a non-empty array of rows") end'
+}
+
+# unsigned_envelopes BUNDLE: every envelope of the bundle, decoded by cardano-cli, carries no key witness (it is unsigned before test signing);
+# fails closed when the tool is absent or cannot decode an envelope
+unsigned_envelopes() {
+  local bundle=$1 count i file view
+  command -v cardano-cli >/dev/null 2>&1 || return 1
+  count=$(jq -er '.transactions | length' "$bundle" 2>/dev/null) && [[ $count -gt 0 ]] || return 1
+  for ((i = 0; i < count; i++)); do
+    file=$(mktemp "$work/envelope.XXXXXX")
+    jq -ec ".transactions[$i].envelope" "$bundle" >"$file" 2>/dev/null || return 1
+    view=$(cardano-cli debug transaction view --output-json --tx-file "$file" 2>/dev/null) || return 1
+    printf '%s' "$view" | jq -e '.witnesses | type == "array" and length == 0' >/dev/null 2>&1 || return 1
+  done
 }
 http_row() {
   local ref=$1 out
@@ -130,14 +150,21 @@ control_rows() {
 rows_before=$failed
 control_rows && ok "the row check refuses an empty answer, an error object, a failed answer, a spent row, another transaction's or index's row, two rows and a truncated set"
 
+# native_envelopes BUNDLE COUNT: the bundle holds exactly COUNT transactions and each envelope is Singular's native text envelope, a JSON object:
+# an accepted transaction type, a description string and a non-empty hexadecimal cborHex (a string in place of the object, a missing or
+# non-hexadecimal cborHex, another type are refused)
+native_envelopes() {
+  jq -e --argjson n "$2" '(.transactions | type == "array" and length == $n) and all(.transactions[]; .envelope | type == "object" and (.type | IN("Unwitnessed Tx ConwayEra", "Tx ConwayEra")) and (.description | type == "string") and (.cborHex | type == "string" and test("^([0-9a-f][0-9a-f])+$")))' "$1" >/dev/null 2>&1
+}
+
 # external_acceptance CKERI_COMMAND DIRECTORY: runs the external deployment in DIRECTORY and prints one FAIL line to standard error for each unmet
 # requirement; the result is the number of unmet requirements (0 only when all hold)
 external_acceptance() {
   local command=$1 dir=$2
-  local bundle=$dir.bundle code unmet=0 before_sends before_utxos identities bundle_ids witness_dir witnessed
+  local bundle=$dir.bundle code unmet=0 before_sends before_utxos after_utxos identities bundle_ids witness_dir witnessed receipt lookups=0
   mkdir -p "$dir"
   before_sends=$(sends)
-  before_utxos=$(utxo_refs "$vault_address")
+  before_utxos=$(wallet_lookup "$vault_address") || lookups=1
   ( cd "$dir" && "$command" registry deploy --blueprint "$blueprint" --wallet-address "$vault_address" --bundle "$bundle" "${provider[@]}" "${terms[@]}" >"$dir.out" 2>"$dir.err" )
   code=$?
   req() { # req DESCRIPTION CONDITION-EXIT-STATUS
@@ -147,9 +174,13 @@ external_acceptance() {
     fi
   }
   req "the native staged exit 19, not $code" $((code == 19 ? 0 : 1))
-  jq -e '.outcome == "waiting-for-signatures" and .command == "registry deploy"' "$dir.out" >/dev/null 2>&1
+  [[ $(jq -s 'length' "$dir.out" 2>/dev/null) == 1 ]]
+  req "standard output holds exactly one JSON document, the receipt" $?
+  receipt=$dir.receipt
+  jq -s '.[0]' "$dir.out" >"$receipt" 2>/dev/null
+  jq -e '.outcome == "waiting-for-signatures" and .command == "registry deploy"' "$receipt" >/dev/null 2>&1
   req "the receipt on standard output is Singular's staged receipt of registry deploy" $?
-  identities=$(jq -r '.bundle.transactions[]?.identity' "$dir.out" 2>/dev/null)
+  identities=$(jq -r '.bundle.transactions[]?.identity' "$receipt" 2>/dev/null)
   [[ $(printf '%s\n' "$identities" | grep -cE '^[0-9a-f]{64}$') == 9 && $(printf '%s\n' "$identities" | sort -u | grep -c .) == 9 ]]
   req "the receipt names nine distinct 64-hex body identities" $?
   [[ -s $bundle ]] && jq -e . "$bundle" >/dev/null 2>&1
@@ -157,8 +188,10 @@ external_acceptance() {
   bundle_ids=$(jq -r '.transactions[]?.identity // empty' "$bundle" 2>/dev/null)
   [[ -n $identities && $identities == "$bundle_ids" ]]
   req "the bundle's nine identities are the receipt's, in the same order" $?
-  jq -e '[.transactions[]? | (.envelope | type == "string" and length > 0)] | length == 9 and all' "$bundle" >/dev/null 2>&1
-  req "the bundle holds nine envelopes" $?
+  native_envelopes "$bundle" 9
+  req "the bundle holds nine native envelopes (objects of type, description and hexadecimal cborHex)" $?
+  unsigned_envelopes "$bundle"
+  req "every envelope is unsigned before test signing: decoded, it carries no key witness" $?
   # Singular's own signing decodes every body and refuses a bundle whose identities are not those of its bodies: one witness file per body
   witness_dir=$dir.witnesses
   printf 'journey-passphrase\n' | "$singular" wallet sign --vault "$work/wallet.vault" --passphrase-fd 0 --out "$witness_dir" "$bundle" >"$dir.sign.out" 2>"$dir.sign.err"
@@ -169,8 +202,12 @@ external_acceptance() {
   # nothing was sent: the provider's own log holds no submission, and the wallet's outputs and the nine bodies are as before
   [[ $before_sends =~ ^[0-9]+$ && $(sends) == "$before_sends" ]]
   req "the provider's exchange log holds no submission since the command started" $?
-  [[ $before_utxos != ERROR && $before_utxos == "$(utxo_refs "$vault_address")" ]]
-  req "the wallet's outputs are as before" $?
+  after_utxos=$(wallet_lookup "$vault_address" "${after_lookup_base:-$url}") || lookups=1
+  req "the wallet lookups before and after the command succeeded (200, a non-empty array of rows)" $lookups
+  if [[ $lookups -eq 0 ]]; then
+    [[ $before_utxos == "$after_utxos" ]]
+    req "the wallet's outputs are as before" $?
+  fi
   for id in $identities; do
     [[ $(curl -s -m 20 -X POST -H 'content-type: application/json' -d "{\"_tx_hashes\":[\"$id\"]}" "$url/tx_info" | jq -r 'if type == "array" then length else -1 end') == 0 ]]
     req "body $id is not on the chain" $?
@@ -200,6 +237,106 @@ control_fakes() {
   n=$(external_acceptance "$fk" "$work/control-marker" 2>/dev/null; echo $?); [[ ${n##*$'\n'} -gt 0 ]] || { fail "control: unrelated text with exit 42 and an extra artifact was accepted"; c=1; }
   return $c
 }
+
+# the native envelope check against a bundle Singular itself wrote (its own registry creation, staged for the vault's address) and against
+# malformed variants of it
+control_envelopes() {
+  local c=0 real=$work/native-bundle.json n variant code
+  ( cd "$work" && "$singular" registry create --state-dir "$work/native-state" --blueprint "$singular_blueprint" --application-policy "$(printf 'ab%.0s' {1..28})" \
+    --wallet-address "$vault_address" --bundle "$real" --koios-url "$url" --network-magic 42 --network-time "$timedir" >"$work/native.out" 2>"$work/native.err" )
+  code=$?
+  [[ $code -eq 19 && -s $real ]] || {
+    fail "control: Singular did not stage a native bundle (exit $code): $(head -c 300 "$work/native.err")"
+    return 1
+  }
+  n=$(jq '.transactions | length' "$real")
+  native_envelopes "$real" "$n" || {
+    fail "control: a bundle Singular wrote was refused"
+    c=1
+  }
+  native_envelopes "$real" $((n + 1)) && {
+    fail "control: a wrong transaction count was accepted"
+    c=1
+  }
+  printf 'journey-passphrase\n' | "$singular" wallet sign --vault "$work/wallet.vault" --passphrase-fd 0 --out "$work/native-witnesses" "$real" >/dev/null 2>&1 || {
+    fail "control: Singular's own signing refused the native bundle"
+    c=1
+  }
+  for variant in \
+    '.transactions[0].envelope |= .cborHex' \
+    '.transactions[0].envelope |= del(.cborHex)' \
+    '.transactions[0].envelope.cborHex |= "zz" + .' \
+    '.transactions[0].envelope.cborHex = ""' \
+    '.transactions[0].envelope.cborHex |= (. + "0")' \
+    '.transactions[0].envelope.type = "TxWitness ConwayEra"' \
+    '.transactions[0].envelope.description = 7' \
+    '.transactions[0].envelope = null'; do
+    jq "$variant" "$real" >"$work/variant.json"
+    native_envelopes "$work/variant.json" "$n" && {
+      fail "control: the malformed envelope '$variant' was accepted"
+      c=1
+    }
+  done
+  return $c
+}
+control_envelopes && ok "the envelope check accepts the bundle Singular wrote and refuses string, keyless, non-hexadecimal, empty, odd-length, wrongly typed and null envelopes and a wrong count"
+
+# The valid case and one control for each requirement the first three controls cannot reach. A fixture command stages nine unsigned bodies built
+# by cardano-cli in Singular's native bundle shape, with the receipt that names them in order; the acceptance must accept it unchanged, and each
+# variant must be refused for its own reason and no other: a second JSON document on standard output, a failed wallet lookup after the command,
+# a key witness already on one envelope.
+control_fixture() {
+  local c=0 fix=$work/fixture i id key mode expected got messages
+  command -v cardano-cli >/dev/null 2>&1 || {
+    fail "control: cardano-cli is not available to build the fixture bodies"
+    return 1
+  }
+  mkdir -p "$fix"
+  cardano-cli address key-gen --signing-key-file "$fix/key.skey" --verification-key-file "$fix/key.vkey" >/dev/null 2>&1 || {
+    fail "control: no fixture key"
+    return 1
+  }
+  : >"$fix/transactions.jsonl"
+  for i in 0 1 2 3 4 5 6 7 8; do
+    cardano-cli conway transaction build-raw --tx-in "$(printf 'a%.0s' {1..64})#$i" --tx-out "$vault_address+5000000" --fee 200000 --out-file "$fix/$i.txbody" >/dev/null 2>&1 &&
+      id=$(cardano-cli conway transaction txid --tx-body-file "$fix/$i.txbody" --output-text) || {
+      fail "control: fixture body $i was not built"
+      return 1
+    }
+    jq -nc --arg id "$id" --slurpfile env "$fix/$i.txbody" '{identity: $id, envelope: $env[0], deadline: null, effects: []}' >>"$fix/transactions.jsonl"
+  done
+  jq -s --arg signer "$vault_address" '{version: 1, command: "registry deploy", networkMagic: 42, stateToken: null, signers: [$signer], transactions: .}' "$fix/transactions.jsonl" >"$fix/valid.bundle"
+  cardano-cli conway transaction sign --tx-body-file "$fix/0.txbody" --signing-key-file "$fix/key.skey" --testnet-magic 42 --out-file "$fix/0.signed" >/dev/null 2>&1 || {
+    fail "control: the fixture body was not signed"
+    return 1
+  }
+  jq --slurpfile signed "$fix/0.signed" '.transactions[0].envelope = $signed[0]' "$fix/valid.bundle" >"$fix/witnessed.bundle"
+  jq --arg signer "$vault_address" --arg hash "$(sha256sum "$fix/valid.bundle" | cut -d' ' -f1)" \
+    '{command: "registry deploy", outcome: "waiting-for-signatures", bundle: {hash: $hash, saved: "bundle", written: "bundle", signers: [$signer], transactions: [.transactions[] | {step: "fixture", identity: .identity}]}}' \
+    "$fix/valid.bundle" >"$fix/receipt.json"
+  key=$(fake fixture 'cp "$FIX_BUNDLE" "$bundle"; cat "$FIX_RECEIPT"; [[ -n ${FIX_EXTRA:-} ]] && echo "{\"extra\":true}"; exit 19')
+  for mode in valid extra-stdout failed-lookup preexisting-key-witness; do
+    case $mode in
+      valid) expected="" ;;
+      extra-stdout) expected="FAIL external: standard output holds exactly one JSON document, the receipt" ;;
+      failed-lookup) expected="FAIL external: the wallet lookups before and after the command succeeded (200, a non-empty array of rows)" ;;
+      preexisting-key-witness) expected="FAIL external: every envelope is unsigned before test signing: decoded, it carries no key witness" ;;
+    esac
+    got=$(
+      export FIX_BUNDLE=$fix/valid.bundle FIX_RECEIPT=$fix/receipt.json
+      [[ $mode == extra-stdout ]] && export FIX_EXTRA=1
+      [[ $mode == failed-lookup ]] && after_lookup_base=http://127.0.0.1:1
+      [[ $mode == preexisting-key-witness ]] && export FIX_BUNDLE=$fix/witnessed.bundle
+      external_acceptance "$key" "$work/fixture-$mode" 2>&1 >/dev/null
+    )
+    if [[ $got != "$expected" ]]; then
+      fail "control: fixture case $mode: expected [${expected:-no unmet requirement}], got [${got:-no unmet requirement}]"
+      c=1
+    fi
+  done
+  return $c
+}
+control_fixture && ok "the acceptance passes a valid native fixture and refuses, each for its own single reason, a second JSON document on standard output, a failed wallet lookup and a preexisting key witness"
 control_fakes && ok "the external acceptance refuses an empty bundle with exit 17, corrupt bytes with exit 0, and unrelated text with exit 42 and an extra artifact"
 
 # ---------------------------------------------------------------------------------------------------------------------------------------

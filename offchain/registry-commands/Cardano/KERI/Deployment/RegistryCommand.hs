@@ -97,8 +97,8 @@ runRegistryDeploy = runRegistryDeployOver shippedOpeners
 -- | Deploy a registry over the openers given: the Koios one is the one used. Write the two files and print what landed.
 runRegistryDeployOver :: Openers -> RegistryDeploySettings -> IO ()
 runRegistryDeployOver openers settings = do
-    refuseTakenBundleOf (rdSigner settings)
     transliterateReports
+    refuseTakenBundleOf (rdSigner settings)
     hPutStrLn stderr "ckeri: not for mainnet"
     let counterpart = TheProvider
     opened <- openSignerFor "deploy" (rdProvider settings) (rdSigner settings)

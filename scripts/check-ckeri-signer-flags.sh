@@ -109,6 +109,31 @@ gate() {
         [[ $ok -eq 1 ]] && printf 'ok   %s: a main-network address on a test magic, %s bundle: exit 2, exact standard error, nothing written\n' "$verb" "$state"
         return 0
     }
+
+    # An existing bundle path is refused whatever the terminal's encoding: with a path of non-ASCII characters under the C locale (which cannot show them)
+    # the refusal is still complete, ends 10 and leaves every file as it was; the ASCII path under C and the non-ASCII path under C.UTF-8 are the controls.
+    taken_locale_probe() {
+        local verb=$1 locale=$2 name=$3 bundle line before after ok=1 first
+        bundle=$work/$name
+        printf 'bytes of an earlier bundle' >"$bundle"
+        mapfile -d '' line < <(native "$verb")
+        before=$(tree_digest)
+        run env LC_ALL="$locale" "$ckeri" "${line[@]}" --wallet-address "$payer" --bundle "$bundle" "${provider[@]}"
+        after=$(tree_digest)
+        first=${err_lines[0]:-}
+        [[ $run_code -eq 10 ]] || { fail "$verb taken bundle under $locale ($name): exit $run_code, want 10"; ok=0; }
+        [[ ! -s $cap/out ]] || { fail "$verb taken bundle under $locale ($name): standard output is not empty"; ok=0; }
+        [[ $first == "ckeri: the bundle file "* && $first == *" already exists: name a new file, the bundle is created exclusively" ]] \
+            || { fail "$verb taken bundle under $locale ($name): the diagnostic is not complete: '$first'"; ok=0; }
+        if [[ $locale == C.UTF-8 || $name == taken.bundle ]]; then
+            [[ $first == "ckeri: the bundle file $bundle already exists: name a new file, the bundle is created exclusively" ]] \
+                || { fail "$verb taken bundle under $locale ($name): the path is not shown as given: '$first'"; ok=0; }
+        fi
+        [[ $before == "$after" && $(<"$bundle") == 'bytes of an earlier bundle' ]] || { fail "$verb taken bundle under $locale ($name): a file changed"; ok=0; }
+        rm -f "$bundle"
+        [[ $ok -eq 1 ]] && printf 'ok   %s: a taken bundle under %s (%s): exit 10, the complete diagnostic, every file as it was\n' "$verb" "$locale" "$name"
+        return 0
+    }
     local verb spelling option
     for verb in deploy register advance fold return; do
         control "$verb" || continue
@@ -145,6 +170,9 @@ gate() {
             fail "$verb: a taken bundle: exit $run_code (want 10), first line '${err_lines[0]:-}', directory unchanged: $([[ $before == "$after" ]] && echo yes || echo no), bytes kept: $([[ $kept == 'bytes of an earlier bundle' ]] && echo yes || echo no)"
         fi
         rm -f "$work/taken.bundle"
+        taken_locale_probe "$verb" C taken.bundle
+        taken_locale_probe "$verb" C $'b\xc3\xbc\xc3\xb1dle.bundle'
+        taken_locale_probe "$verb" C.UTF-8 $'b\xc3\xbc\xc3\xb1dle.bundle'
     done
 
     # --confirm-timeout is refused by name until the submit core carries it; the refusal is the reader class, standard output empty
@@ -191,6 +219,7 @@ bundle=; prev=; for a in "$@"; do [[ $prev == --bundle ]] && bundle=$a; prev=$a;
 if [[ -n $bundle && -e $bundle && $all != *" addr1vx2fxv2umyhttkxyxp8x0dlpdt3k6cwng5pxj3jhsydzers66hrl8 "* ]]; then
     [[ $mode == bundle-edited ]] && printf 'x' >>"$bundle"
     [[ $mode == bundle-extra-file ]] && : >"$(dirname "$bundle")/left-behind"
+    if [[ $mode == locale-crash && ${LC_ALL:-} == C && $bundle != "$(printf %s "$bundle" | tr -cd '\000-\177')" ]]; then printf "ckeri: the bundle file " >&2; exit 1; fi
     echo "ckeri: the bundle file $bundle already exists: name a new file, the bundle is created exclusively" >&2
     exit 10
 fi
@@ -248,7 +277,7 @@ self_test() {
     else
         echo "FAIL the gate fails a conforming command:" >&2; cat "$dir/good.log" >&2; bad=1
     fi
-    for mode in stdout-noise fabricated-usage request-names-return startup-fails bundle-edited bundle-extra-file address-old-text address-exit-10 confirm-timeout-taken retired-variable-ignored help-without-registry; do
+    for mode in stdout-noise fabricated-usage request-names-return startup-fails bundle-edited bundle-extra-file address-old-text address-exit-10 locale-crash confirm-timeout-taken retired-variable-ignored help-without-registry; do
         if FAKE_MODE=$mode gate "$dir/ckeri" >"$dir/$mode.log" 2>&1; then
             echo "FAIL the gate passes a wrong command ($mode)" >&2; bad=1
         else

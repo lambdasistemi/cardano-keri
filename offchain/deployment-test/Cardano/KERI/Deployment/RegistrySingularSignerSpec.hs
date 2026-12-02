@@ -34,13 +34,13 @@ module Cardano.KERI.Deployment.RegistrySingularSignerSpec (spec) where
 
 import Cardano.KERI.CLI (Instructions (..))
 
+import Cardano.KERI.Deployment.KoiosRegistryRuntime (KoiosAccess (..))
 import Cardano.KERI.Deployment.RegistryBookingChain (World (..), newWorld)
 import Cardano.KERI.Deployment.RegistryBookingCommand
 import Cardano.KERI.Deployment.RegistryCommand
 import Cardano.KERI.Deployment.RegistryDeploy (Deployed (..))
 import Cardano.KERI.Deployment.RegistryFiles (writeDeploymentFiles)
 import Cardano.KERI.Deployment.RegistryProvider (Openers (..))
-import Cardano.KERI.Deployment.KoiosRegistryRuntime (KoiosAccess (..))
 import Cardano.KERI.Deployment.RegistryVaultSpec (
     descriptorHolding,
     envelopeOf,
@@ -75,8 +75,8 @@ import Singular.CLI.FlagGroup (OpenedVault (..), Signer (..), signerAddress)
 import Singular.CLI.Passphrase (passphraseVariable)
 import Singular.Registry.Wallet (bech32Address, walletAddr, walletFromSignKey)
 import System.Directory (createDirectory, doesDirectoryExist, doesPathExist, listDirectory)
-import System.Exit (ExitCode (..))
 import System.Environment (lookupEnv)
+import System.Exit (ExitCode (..))
 import System.FilePath (takeDirectory, (</>))
 import System.IO (hPutStrLn, stderr)
 import System.IO.Temp (withSystemTempDirectory)
@@ -413,14 +413,17 @@ spec = describe "the five commands take Singular's flags and hand Singular's Sig
             it "RED: no signer: Singular's no-signer refusal" $
                 refusedWith [] "partially configured write: no signer"
             it "RED: a key file and a vault" $
-                withFixture $ \fx -> refusalText <$> parseInstructions (entryArgs entry fx <> ["--wallet-skey", fxKeyFile fx, "--vault", fxVault fx] <> providerArgs)
-                    >>= (`shouldSatisfy` isInfixOf "--vault cannot be combined with --wallet-skey: a write takes exactly one signer")
+                withFixture $ \fx ->
+                    refusalText <$> parseInstructions (entryArgs entry fx <> ["--wallet-skey", fxKeyFile fx, "--vault", fxVault fx] <> providerArgs)
+                        >>= (`shouldSatisfy` isInfixOf "--vault cannot be combined with --wallet-skey: a write takes exactly one signer")
             it "RED: a key file and an address" $
-                withFixture $ \fx -> refusalText <$> parseInstructions (entryArgs entry fx <> ["--wallet-skey", fxKeyFile fx, "--wallet-address", T.unpack testnetPayer, "--bundle", freshBundle fx] <> providerArgs)
-                    >>= (`shouldSatisfy` isInfixOf "--wallet-address cannot be combined with --wallet-skey: a write takes exactly one signer")
+                withFixture $ \fx ->
+                    refusalText <$> parseInstructions (entryArgs entry fx <> ["--wallet-skey", fxKeyFile fx, "--wallet-address", T.unpack testnetPayer, "--bundle", freshBundle fx] <> providerArgs)
+                        >>= (`shouldSatisfy` isInfixOf "--wallet-address cannot be combined with --wallet-skey: a write takes exactly one signer")
             it "RED: a vault and an address" $
-                withFixture $ \fx -> refusalText <$> parseInstructions (entryArgs entry fx <> ["--vault", fxVault fx, "--wallet-address", T.unpack testnetPayer, "--bundle", freshBundle fx] <> providerArgs)
-                    >>= (`shouldSatisfy` isInfixOf "--vault cannot be combined with --wallet-address: a write takes exactly one signer")
+                withFixture $ \fx ->
+                    refusalText <$> parseInstructions (entryArgs entry fx <> ["--vault", fxVault fx, "--wallet-address", T.unpack testnetPayer, "--bundle", freshBundle fx] <> providerArgs)
+                        >>= (`shouldSatisfy` isInfixOf "--vault cannot be combined with --wallet-address: a write takes exactly one signer")
             it "RED: a bundle beside a key file, or beside a vault, without the signer's address" $
                 withFixture $ \fx -> do
                     withKey <- parseInstructions (entryArgs entry fx <> ["--wallet-skey", fxKeyFile fx, "--bundle", freshBundle fx] <> providerArgs)
@@ -428,8 +431,9 @@ spec = describe "the five commands take Singular's flags and hand Singular's Sig
                     withVault <- parseInstructions (entryArgs entry fx <> ["--vault", fxVault fx, "--bundle", freshBundle fx] <> providerArgs)
                     refusalText withVault `shouldSatisfy` isInfixOf "--bundle is meaningless without --wallet-address: name the signer too"
             it "RED: a descriptor without a vault" $
-                withFixture $ \fx -> refusalText <$> parseInstructions (entryArgs entry fx <> ["--wallet-skey", fxKeyFile fx, "--passphrase-fd", "3"] <> providerArgs)
-                    >>= (`shouldSatisfy` isInfixOf "--passphrase-fd is meaningless without --vault: name the vault too")
+                withFixture $ \fx ->
+                    refusalText <$> parseInstructions (entryArgs entry fx <> ["--wallet-skey", fxKeyFile fx, "--passphrase-fd", "3"] <> providerArgs)
+                        >>= (`shouldSatisfy` isInfixOf "--passphrase-fd is meaningless without --vault: name the vault too")
             it "RED: an address that pays a script is refused with signerAddress's own words" $
                 withFixture $ \fx -> do
                     let scriptAddress = "addr_test1wqxpdsfvar9xppev4h25t5fg9uraeya46g4pxnjyy564wdqhr6822"
@@ -521,8 +525,9 @@ returnKeepsRequest :: Spec
 returnKeepsRequest = describe "registry return keeps --request" $
     it "RED: the line with --request parses for return (the same flag fold no longer takes)" $
         withFixture $ \fx -> do
-            let returned = ["registry", "return", "--blueprint", fxBlueprint fx, "--release-identity", fxIdentity fx, "--reference-record", fxRecord fx, "--request", T.unpack requestText]
-                    <> signerArgs (ByKeyFile (fxKeyFile fx))
-                    <> providerArgs
+            let returned =
+                    ["registry", "return", "--blueprint", fxBlueprint fx, "--release-identity", fxIdentity fx, "--reference-record", fxRecord fx, "--request", T.unpack requestText]
+                        <> signerArgs (ByKeyFile (fxKeyFile fx))
+                        <> providerArgs
             parsed <- parseInstructions returned
             either (\errors -> "refused: " <> show errors) (const "accepted") parsed `shouldBe` "accepted"

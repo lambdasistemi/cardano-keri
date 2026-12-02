@@ -40,6 +40,7 @@ import Cardano.KERI.Deployment.RegistryDeploy (
     deployRegistry,
  )
 import Cardano.KERI.Deployment.RegistryFiles (FilesError (..), checkFilesWritable, writeDeploymentFiles)
+import Cardano.KERI.Deployment.RegistryKeySource (refuseTakenBundleOf)
 import Cardano.KERI.Deployment.RegistryProvider (Counterpart (..), Openers (..), evidence, forCounterpart, reasonText, transliterateReports, withKoios)
 import Cardano.KERI.Deployment.ReleaseTerms (releaseCheckpointTerms, releaseTerminationCarrier)
 import Cardano.KERI.Deployment.Script (loadBlueprint)
@@ -96,6 +97,7 @@ runRegistryDeploy = runRegistryDeployOver shippedOpeners
 -- | Deploy a registry over the openers given: the Koios one is the one used. Write the two files and print what landed.
 runRegistryDeployOver :: Openers -> RegistryDeploySettings -> IO ()
 runRegistryDeployOver openers settings = do
+    refuseTakenBundleOf (rdSigner settings)
     transliterateReports
     hPutStrLn stderr "ckeri: not for mainnet"
     let counterpart = TheProvider

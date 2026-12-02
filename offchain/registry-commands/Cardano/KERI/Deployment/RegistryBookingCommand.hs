@@ -88,7 +88,7 @@ import Cardano.KERI.Deployment.RegistryFold (
     FoldStopped (..),
  )
 import Cardano.KERI.Deployment.RegistryFoldNamed (FoldedRequest (..), NamedFoldDone (..), NamedFoldInput (..), NamedFoldStop (..), foldNamed)
-import Cardano.KERI.Deployment.RegistryKeySource (OpenedSigner, openSigner, renderSignerRefusal)
+import Cardano.KERI.Deployment.RegistryKeySource (OpenedSigner, openSigner, refuseTakenBundleOf, renderSignerRefusal)
 import Cardano.KERI.Deployment.RegistryProvider (
     Counterpart (..),
     KoiosFoldOpener,
@@ -257,6 +257,7 @@ is how a test reaches the instants inside that report.
 -}
 runRegistryRegisterOver :: (String -> IO ()) -> Openers -> RegistryRegisterSettings -> IO ()
 runRegistryRegisterOver errLine openers settings = do
+    refuseTakenBundleOf (rgSigner settings)
     transliterateReports
     hPutStrLn stderr "ckeri: not for mainnet"
     let counterpart = TheProvider
@@ -392,6 +393,7 @@ registry's state is rebuilt from the public history of its state token and never
 -}
 runRegistryFoldOver :: (String -> IO ()) -> Openers -> RegistryFoldSettings -> IO ()
 runRegistryFoldOver errLine openers settings = do
+    refuseTakenBundleOf (rfSigner settings)
     hPutStrLn stderr "ckeri: not for mainnet"
     runFoldFromHistory errLine openers settings
 
@@ -703,6 +705,7 @@ datum and output say is paid to the refund address it names, whoever runs the co
 -}
 runRegistryReturnOver :: (String -> IO ()) -> Openers -> RegistryReturnSettings -> IO ()
 runRegistryReturnOver errLine openers settings = do
+    refuseTakenBundleOf (rnSigner settings)
     transliterateReports
     hPutStrLn stderr "ckeri: not for mainnet"
     let counterpart = TheProvider
@@ -1083,6 +1086,7 @@ rotation is checked against the live checkpoint before anything is built.
 -}
 runRegistryAdvanceOver :: (String -> IO ()) -> Openers -> RegistryAdvanceSettings -> IO ()
 runRegistryAdvanceOver errLine openers settings = do
+    refuseTakenBundleOf (raSigner settings)
     transliterateReports
     hPutStrLn stderr "ckeri: not for mainnet"
     opened <- openSignerFor "advance" (raProvider settings) (raSigner settings)

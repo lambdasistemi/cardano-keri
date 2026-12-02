@@ -21,12 +21,14 @@ module Cardano.KERI.Deployment.RegistryKeySource (
     SignerRefusal (..),
     renderSignerRefusal,
     openSigner,
+    refuseTakenBundleOf,
 ) where
 
 import Control.Exception (SomeException, try)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Word (Word32)
+import Singular.CLI.Failure (CommandFailure (..))
 import Singular.CLI.FlagGroup (OpenedVault (..), Signer (..), signerAddress)
 import Singular.CLI.Passphrase (
     Confirmation (AskOnce),
@@ -36,6 +38,8 @@ import Singular.CLI.Passphrase (
     renderPassphraseRefusal,
     sourceFor,
  )
+import Singular.CLI.Receipt (exitCodeOf)
+import Singular.CLI.Session (refuseTakenBundle)
 import Singular.CLI.Vault (
     VaultRefusal (..),
     openVault,
@@ -43,6 +47,20 @@ import Singular.CLI.Vault (
     renderVaultRefusal,
  )
 import Singular.Registry.Wallet (Wallet (..), bech32Address, loadWallet, walletFromSignKey)
+import System.Exit (exitWith)
+import System.IO (hPutStrLn, stderr)
+
+{- | An external signer's bundle path that exists is refused before anything of the run is read, opened or written: Singular's own refusal
+('refuseTakenBundle'), printed behind the program name, and the run ends with the status of its class (10, a refusal by the client). The
+file is not touched. A key file and a vault have no bundle path.
+-}
+refuseTakenBundleOf :: Signer -> IO ()
+refuseTakenBundleOf = \case
+    SignerExternal _ bundle ->
+        try @CommandFailure (refuseTakenBundle bundle) >>= \case
+            Left (CommandFailure outcome why _) -> hPutStrLn stderr ("ckeri: " <> why) >> exitWith (exitCodeOf outcome)
+            Right () -> pure ()
+    _ -> pure ()
 
 -- | The signer a run signs with, opened, and the address of the payer.
 data OpenedSigner = OpenedSigner

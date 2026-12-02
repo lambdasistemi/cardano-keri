@@ -49,7 +49,7 @@ import Singular.CLI.Options (
     valued,
  )
 import Singular.Registry.ProviderSettings (ProviderSettings)
-import Singular.CLI.Trace (TraceRequest, noTraceRequest)
+import Singular.CLI.Trace (TraceRequest)
 
 -- | The five commands this slice reads.
 data Verb = Deploy | Register | Advance | Fold | Return
@@ -138,7 +138,7 @@ readRegistryLine args = do
                     , acceptedSwitches = commonSwitches
                     }
                 args
-    _tracing <- traceRequestFrom BadValue [(name, v) | (name, Just v) <- flags, name `elem` traceFlags]
+    tracing <- traceRequestFrom BadValue [(name, v) | (name, Just v) <- flags, name `elem` traceFlags]
     verb <- case ws of
         ["registry", "deploy"] -> Right Deploy
         ["registry", "register"] -> Right Register
@@ -146,16 +146,17 @@ readRegistryLine args = do
         ["registry", "fold"] -> Right Fold
         ["registry", "return"] -> Right Return
         _ -> Left (UnknownCommand ws)
+    let handed = [(name, v) | (name, v) <- flags, name `notElem` traceFlags]
     let accepted = commonTaken verb <> ownFlags verb <> commonSwitches
-    forM_ flags $ \(flag, _) ->
-        unless (flag `elem` accepted || flag `elem` traceFlags) $
+    forM_ handed $ \(flag, _) ->
+        unless (flag `elem` accepted) $
             Left (BadValue flag ("is not accepted by registry " <> verbName verb))
     parseFlagGroup
         MissingFlag
         BadValue
         UnsafeSettings
-        (\provider signer confirm -> RegistryLine verb provider signer confirm noTraceRequest flags)
-        [(name, v) | (name, v) <- flags, name `notElem` traceFlags]
+        (\provider signer confirm -> RegistryLine verb provider signer confirm tracing handed)
+        handed
 
 -- | A refusal as Singular's binary prints it: the text behind the program name, then the hints the command line earns.
 refusalLines :: [String] -> CLIError -> [String]

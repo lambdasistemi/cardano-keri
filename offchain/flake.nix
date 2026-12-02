@@ -1463,6 +1463,20 @@
                 exec e2e-tests --match "#351 measurement" "$@"
               '';
             };
+            # The registry deployment on Singular's development chain through each way of signing it that the command offers; see the script.
+            deployRoutesRunner = pkgs.writeShellApplication {
+              name = "journey-deploy-routes";
+              runtimeInputs = [ pkgs.coreutils pkgs.curl pkgs.jq ];
+              text = ''
+                # Singular's own development genesis, from the pinned source the package comes from, supplied here by name
+                export E2E_GENESIS_DIR="${inputs.singularDevnet}/e2e-test/genesis"
+                exec bash ${./e2e/journey-deploy-routes.sh} \
+                  ${inputs.singularDevnet.packages.${system}.devnet}/bin/devnet \
+                  ${inputs.singularDevnet.packages.${system}.singular}/bin/singular \
+                  ${ckeriExe}/bin/ckeri \
+                  ${blueprint}
+              '';
+            };
             cageRunner = pkgs.writeShellApplication {
               name = "e2e-cage";
               runtimeInputs = [ e2eExe cardanoNode pkgs.coreutils pkgs.which ];
@@ -1548,7 +1562,7 @@
           in {
             inherit blueprint onchainSrc ckeriRunner deploymentTestsCheck
               deploymentTestsRunner derivedControls runner followerRunner check
-              sweepRunner sweepConsistency timingRunner keripyAdmissionCheck
+              sweepRunner sweepConsistency timingRunner deployRoutesRunner keripyAdmissionCheck
               testReleaseBlueprint testReleaseCheck;
           });
 
@@ -2271,6 +2285,10 @@
             e2e-registry-timing = {
               type = "app";
               program = "${e2eWiring.timingRunner}/bin/e2e-registry-timing";
+            };
+            journey-deploy-routes = {
+              type = "app";
+              program = "${e2eWiring.deployRoutesRunner}/bin/journey-deploy-routes";
             };
           } // pkgs.lib.optionalAttrs (blasterWiring ? runner) {
             blaster = {

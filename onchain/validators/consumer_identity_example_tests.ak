@@ -23,7 +23,7 @@ use cardano_keri/consumer_identity_vectors.{
 use consumer_identity_example
 
 fn params() -> Params {
-  Params { d: 3, b: 2, p: 1, w: 1 }
+  Params { d: 3, b: 2, p: 1, w: 100_000 }
 }
 
 fn holding(t: Token, quantity: Int, datum: Data) -> Output {
@@ -82,7 +82,7 @@ fn spends_with(
     Transaction {
       ..placeholder,
       reference_inputs: [reference(holding(asset, quantity, datum))],
-      validity_range: from(1000),
+      validity_range: from(100_000),
     },
   )
 }
@@ -159,8 +159,8 @@ fn spends_under(v: IdentityVector, params: Params, lower: Int) -> Bool {
   )
 }
 
-/// Lean `consumableForReleaseB`: the waiting time is the release's, 100 slots, which is
-/// 100,000 milliseconds of a datum's `born_at` on a network with one-second slots. A holding
+/// Lean `consumableForReleaseB`: the waiting time is the release's, a duration of 100 seconds, which is
+/// 100,000 milliseconds of a datum's `born_at`, on every network. A holding
 /// that matured by a waiting time that is not the release's is refused.
 test refuses_a_waiting_time_that_is_not_the_releases() {
   let v = vector_transferable_aid()

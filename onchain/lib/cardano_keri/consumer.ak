@@ -177,6 +177,11 @@ pub fn representative_quantity(
   quantity_of(o.value, asset.policy, asset.name)
 }
 
+/// The release's waiting time W: a duration of 100 seconds, 100,000 milliseconds in the POSIX
+/// time of a datum's `born_at` and of a transaction's validity bound. The same on every network; the
+/// Lean's abstract `Slot` time corresponds to it.
+pub const release_waiting_time: Int = 100_000
+
 /// Lean `consumableHoldingB`. Clauses, in the Lean order: authenticated
 /// context; the whole address of the checkpoint credential; total quantity of the representative
 /// asset is one; a decoded datum for the intended AID in a consumable state.
@@ -203,4 +208,31 @@ pub fn consumable_holding(
       Some(d) -> d.aid == c.aid && consumable_state(p, now, d.state)
     },
   }
+}
+
+/// Lean `consumableForReleaseB`: the holding is consumable at the release's checkpoint terms.
+/// The contract passes its terms as `p`; the predicate reads only the waiting time, and a
+/// waiting time that is not the release's is refused.
+pub fn consumable_for_release(
+  hash: HashFn,
+  code: CodeFn,
+  key_of: KeyFn,
+  decode: DecodeFn,
+  c: Context,
+  e: Environment,
+  p: Params,
+  now: Int,
+  o: Output,
+) -> Bool {
+  p.w == release_waiting_time && consumable_holding(
+    hash,
+    code,
+    key_of,
+    decode,
+    c,
+    e,
+    p,
+    now,
+    o,
+  )
 }

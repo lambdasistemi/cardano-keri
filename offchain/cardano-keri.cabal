@@ -207,7 +207,6 @@ library deployment
     Cardano.KERI.Deployment.Publisher
     Cardano.KERI.Deployment.RefusalAt
     Cardano.KERI.Deployment.Registration
-    Cardano.KERI.Deployment.ReleaseTerms
     Cardano.KERI.Deployment.Registry
     Cardano.KERI.Deployment.RegistryAdvance
     Cardano.KERI.Deployment.RegistryChain
@@ -219,6 +218,7 @@ library deployment
     Cardano.KERI.Deployment.RegistryReturn
     Cardano.KERI.Deployment.RegistrySnapshot
     Cardano.KERI.Deployment.RegistryTransactions
+    Cardano.KERI.Deployment.ReleaseTerms
     Cardano.KERI.Deployment.Script
     Cardano.KERI.Deployment.SigningKeyCheck
     Cardano.KERI.Deployment.TopUp
@@ -613,12 +613,12 @@ test-suite deployment-tests
     Cardano.KERI.Deployment.RegistryScriptsSpec
     Cardano.KERI.Deployment.RegistryShortDepositSpec
     Cardano.KERI.Deployment.RegistrySingularSignerSpec
-    Cardano.KERI.Deployment.ReleaseTermsSpec
     Cardano.KERI.Deployment.RegistrySnapshotSpec
     Cardano.KERI.Deployment.RegistryTransactionDumpSpec
     Cardano.KERI.Deployment.RegistryTransactionsSpec
     Cardano.KERI.Deployment.RegistryVaultSpec
     Cardano.KERI.Deployment.RegistryWriterEvidenceSpec
+    Cardano.KERI.Deployment.ReleaseTermsSpec
     Cardano.KERI.Deployment.ScriptAritySpec
     Cardano.KERI.Deployment.SpellingExportSpec
     Cardano.KERI.Deployment.TestNetworkTime

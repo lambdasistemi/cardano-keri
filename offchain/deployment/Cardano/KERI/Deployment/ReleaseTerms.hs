@@ -22,23 +22,23 @@ import Cardano.KERI.Deployment.Script (CheckpointTerms (..))
 
 -- | The checkpoint deposit, in lovelace.
 releaseDeposit :: Integer
-releaseDeposit = 0
+releaseDeposit = 50_000_000
 
 -- | The freeze bond, in lovelace.
 releaseFreezeBond :: Integer
-releaseFreezeBond = 0
+releaseFreezeBond = 5_000_000
 
 -- | The premium paid out of a pool at each rotation, in lovelace.
 releasePremium :: Integer
-releasePremium = 0
+releasePremium = 2_000_000
 
 -- | What a termination request holds besides the tip, in lovelace.
 releaseTerminationCarrier :: Integer
-releaseTerminationCarrier = 0
+releaseTerminationCarrier = 1_500_000
 
 -- | The minimum ADA of a checkpoint output, in lovelace.
 releaseMinimumAda :: Integer
-releaseMinimumAda = 0
+releaseMinimumAda = 2_000_000
 
 -- | The checkpoint terms of the release on a network.
 releaseCheckpointTerms :: Integer -> CheckpointTerms

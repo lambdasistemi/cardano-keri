@@ -14,8 +14,8 @@ module Cardano.KERI.Deployment.ReleaseTermsSpec (spec) where
 
 import Cardano.KERI.AID.Checkpoint.FreezeBond (freezeBondValid)
 import Cardano.KERI.AID.Checkpoint.Registration (validRegistrationDeposit)
-import Cardano.KERI.Deployment.ReleaseTerms
 import Cardano.KERI.AID.Checkpoint.Value (checkpointMinAda)
+import Cardano.KERI.Deployment.ReleaseTerms
 import Cardano.KERI.Deployment.Script (CheckpointTerms (..))
 import Test.Hspec
 

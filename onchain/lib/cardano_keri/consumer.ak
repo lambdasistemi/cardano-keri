@@ -177,10 +177,10 @@ pub fn representative_quantity(
   quantity_of(o.value, asset.policy, asset.name)
 }
 
-/// The release's waiting time W: a duration of 100 seconds, 100,000 milliseconds in the POSIX
+/// The release's waiting time W: a duration of 300 seconds, 300,000 milliseconds in the POSIX
 /// time of a datum's `born_at` and of a transaction's validity bound. The same on every network; the
 /// Lean's abstract `Slot` time corresponds to it.
-pub const release_waiting_time: Int = 100_000
+pub const release_waiting_time: Int = 300_000
 
 /// Lean `consumableHoldingB`. Clauses, in the Lean order: authenticated
 /// context; the whole address of the checkpoint credential; total quantity of the representative

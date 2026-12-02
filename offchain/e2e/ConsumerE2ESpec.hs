@@ -246,9 +246,11 @@ paramsDataFor w = PLC.Constr 0 [PLC.I 3, PLC.I 2, PLC.I 1, PLC.I w]
 -- Seeded fixture: declared test values
 -- ---------------------------------------------------------------------------
 
--- | The window of the seeded consumer: one millisecond over a birth of 0.
+{- | The window of the seeded consumer: the release's, over a birth of 0, long past at the devnet's present, so the genuine seeded holding is consumable and the
+consumer is the one the release names. A consumer applied with another window is refused by the example contract.
+-}
 seededWindowMs :: Integer
-seededWindowMs = 1
+seededWindowMs = releaseWaitingTimeMilliseconds
 
 -- | The seeded consumer's context over the test-only policy's hash.
 seededContext :: ByteString -> Context
@@ -866,11 +868,11 @@ refusedInScript sub key consumerHash label tx = do
 -- The genuine readings
 -- ---------------------------------------------------------------------------
 
-{- | The maturity window of the consumer: the release's waiting time W, a duration of 100 seconds in POSIX milliseconds, the same on every network. The
-local chain's slots last a tenth of a second, so no slot count is derived from it and the test waits the real 100 seconds, not 100 of its slots.
+{- | The maturity window of the consumer: the release's waiting time W, a duration of 300 seconds in POSIX milliseconds, the same on every network. The
+local chain's slots last a tenth of a second, so no slot count is derived from it and the test waits the real 300 seconds, not 300 of its slots.
 
 The delivered datum's birth is the upper bound of the booking's validity, and the consumer's present is the lower bound of its own transaction's validity:
-both are slot starts. 100 seconds is a multiple of the slot length, so the boundary @born_at + W@ is a slot start and one slot before it is exactly 100 ms
+both are slot starts. 300 seconds is a multiple of the slot length, so the boundary @born_at + W@ is a slot start and one slot before it is exactly 100 ms
 younger. No reading depends on how long a fold takes: each is placed relative to the boundary, and the chain is awaited past it before the transaction is built.
 -}
 maturityWindowMs :: Integer

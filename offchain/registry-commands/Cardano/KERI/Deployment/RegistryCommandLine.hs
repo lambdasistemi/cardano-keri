@@ -23,6 +23,7 @@ module Cardano.KERI.Deployment.RegistryCommandLine (
     retiredSources,
     refusalLines,
     refusalOutcome,
+    refusalExit,
     RegistrySettings (..),
     registrySettingsOf,
     ckeriProgram,
@@ -205,7 +206,11 @@ readRegistryLineIn environment args = do
 
 -- | What a refused line ends with: the exit status of the class Singular gives a refused command line, and the lines printed.
 refusalOutcome :: [String] -> CLIError -> (ExitCode, [String])
-refusalOutcome args err = (ExitFailure 2, refusalLines args err)
+refusalOutcome args err = (refusalExit, refusalLines args err)
+
+-- | The exit status of a refused registry command line: the class Singular gives a command line it refuses.
+refusalExit :: ExitCode
+refusalExit = ExitFailure 2
 
 -- | A refusal as Singular's binary prints it: the text behind the program name, then the hints the command line earns.
 refusalLines :: [String] -> CLIError -> [String]

@@ -17,6 +17,7 @@ module Cardano.KERI.CLI (
     runInstructionsWith,
     parseInstructionsFor,
     registryRefusalLines,
+    registryRefusalOutcome,
 ) where
 
 import Cardano.KERI.CLI.Backend (
@@ -103,6 +104,7 @@ import Cardano.KERI.Deployment.RegistryCommandLine (
     RegistryLine,
     RegistrySettings (..),
     readRegistryLineIn,
+    refusalExit,
     refusalLines,
     registrySettingsOf,
  )
@@ -126,7 +128,7 @@ import OptEnvConf.Error (ParseError (..), ParseErrorMessage (..))
 import OptEnvConf.Run (runParserOn)
 import Singular.CLI.Command (CLIError)
 import System.Environment (getEnvironment)
-import System.Exit (exitFailure)
+import System.Exit (ExitCode, exitFailure)
 import System.IO (hPutStrLn, stderr)
 
 data Instructions
@@ -463,7 +465,11 @@ registryInstructions args line = case line >>= registrySettingsOf of
         FoldSettingsOf s -> RegistryFold s
         ReturnSettingsOf s -> RegistryReturn s
 
--- | The lines a refused registry command line prints, as 'registryInstructions' carried them.
+-- | What a refused registry command line ends with: the exit status of a refused line and the lines it prints, as 'registryInstructions' carried them.
+registryRefusalOutcome :: NonEmpty ParseError -> (ExitCode, [String])
+registryRefusalOutcome errors =
+    (refusalExit, concat [lines text | ParseError _ (ParseErrorCheckFailed _ text) <- foldr (:) [] errors])
+
+-- | The lines a refused registry command line prints.
 registryRefusalLines :: NonEmpty ParseError -> [String]
-registryRefusalLines errors =
-    concat [lines text | ParseError _ (ParseErrorCheckFailed _ text) <- foldr (:) [] errors]
+registryRefusalLines = snd . registryRefusalOutcome

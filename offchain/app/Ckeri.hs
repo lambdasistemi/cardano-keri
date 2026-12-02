@@ -1,10 +1,10 @@
 module Main (main) where
 
-import Cardano.KERI.CLI (Instructions, parseInstructionsFor, registryRefusalLines, runInstructions)
+import Cardano.KERI.CLI (Instructions, parseInstructionsFor, registryRefusalOutcome, runInstructions)
 import OptEnvConf (runSettingsParser)
 import Paths_cardano_keri (version)
 import System.Environment (getArgs)
-import System.Exit (ExitCode (..), exitWith)
+import System.Exit (exitWith)
 import System.IO (hPutStrLn, stderr)
 
 {- | The five registry commands (@ckeri registry deploy|register|advance|fold|return@) are read by Singular's
@@ -24,5 +24,6 @@ main = do
             runInstructions (instructions :: Instructions)
   where
     refuse errors = do
-        mapM_ (hPutStrLn stderr) (registryRefusalLines errors)
-        exitWith (ExitFailure 2)
+        let (status, printed) = registryRefusalOutcome errors
+        mapM_ (hPutStrLn stderr) printed
+        exitWith status

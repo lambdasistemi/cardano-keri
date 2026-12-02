@@ -32,7 +32,8 @@ writing (the staged component).
 -}
 module Cardano.KERI.Deployment.RegistrySingularSignerSpec (spec) where
 
-import Cardano.KERI.CLI (Instructions (..), parseInstructionsFor, registryRefusalLines)
+import Cardano.KERI.CLI (Instructions (..), parseInstructionsFor, registryRefusalOutcome)
+import Cardano.KERI.Deployment.RegistryCommandLine (readRegistryLine, refusalLines)
 
 import Cardano.KERI.Deployment.KoiosRegistryRuntime (KoiosAccess (..))
 import Cardano.KERI.Deployment.RegistryBookingChain (World (..), newWorld)
@@ -66,11 +67,13 @@ import Data.Text qualified as T
 import Data.Typeable (Typeable, cast)
 import OptEnvConf.Error (ParseError)
 import Paths_cardano_keri (getDataFileName)
+import Singular.CLI.Command (CLIError (..), renderCLIError)
 import Singular.CLI.FlagGroup (OpenedVault (..), Signer (..), signerAddress)
 import Singular.CLI.Passphrase (passphraseVariable)
 import Singular.Registry.Wallet (bech32Address, walletAddr, walletFromSignKey)
 import System.Directory (createDirectory, doesDirectoryExist, doesPathExist, listDirectory)
 import System.Environment (lookupEnv)
+import System.Exit (ExitCode (..))
 import System.FilePath (takeDirectory, (</>))
 import System.IO (hPutStrLn, stderr)
 import System.IO.Temp (withSystemTempDirectory)
@@ -307,17 +310,21 @@ instance Show Imitation where
 refusalText :: Either (NonEmpty ParseError) a -> String
 refusalText = either show (const "")
 
-{- | A refusal read whole, as the shipped command prints it before it ends with status 2: the diagnostic first, behind the program name,
-the usage of the command given, every continuation line of the usage indented, and the hint last.
+{- | The refusal of a main-network address under the test magic, read exactly: the reader's own error value for the line, the exit class the program maps
+the refusal to (the function the executable calls, called here), and the lines as the shared renderer prints them: the diagnostic behind the program
+name, the usage of the command, every continuation indented, the hint last.
 -}
-refusalIsWhole :: [String] -> String -> Either (NonEmpty ParseError) a -> Expectation
-refusalIsWhole args diagnostic parsed = case parsed of
+refusalIsExact :: [String] -> Either (NonEmpty ParseError) a -> Expectation
+refusalIsExact args parsed = case parsed of
     Right _ -> expectationFailure "the line was accepted"
     Left errors -> do
-        let printed = registryRefusalLines errors
+        let expected = BadValue "--wallet-address" (drop (length ("--wallet-address " :: String)) mainnetRefusal)
+            (status, printed) = registryRefusalOutcome errors
             verb = args !! 1
-        length printed `shouldSatisfy` (>= 3)
-        take 1 printed `shouldBe` ["ckeri: " <> diagnostic]
+        either Just (const Nothing) (readRegistryLine args) `shouldBe` Just expected
+        status `shouldBe` ExitFailure 2
+        printed `shouldBe` refusalLines args expected
+        take 1 printed `shouldBe` ["ckeri: " <> renderCLIError expected]
         (printed !! 1) `shouldSatisfy` isPrefixOf ("Usage: ckeri registry " <> verb)
         forM_ (take (length printed - 3) (drop 2 printed)) $ \continuation -> continuation `shouldSatisfy` isPrefixOf "       "
         last printed `shouldBe` "Try 'ckeri registry " <> verb <> " --help'."
@@ -466,13 +473,14 @@ spec = describe "the five commands take Singular's flags and hand Singular's Sig
             it "RED: a main-network payment-key address on a test magic is refused by the shared reader, in its words naming --wallet-address and --network-magic" $
                 withFixture $ \fx -> do
                     parsed <- parseInstructions (line fx (ByBundle mainnetPayer (freshBundle fx)))
-                    refusalIsWhole (entryArgs entry fx) mainnetRefusal parsed
+                    refusalIsExact (line fx (ByBundle mainnetPayer (freshBundle fx))) parsed
             it "RED: and the shipped route ends there: the command is not run, no bundle written, nothing created" $
                 withFixture $ \fx -> do
                     listedBefore <- treeOf (takeDirectory (fxOut fx))
                     entered <- newIORef (Boundary False False)
                     refused <- try @IOException (runWith (const (wrapping entered shippedOpeners)) (line fx (ByBundle mainnetPayer (freshBundle fx))))
                     either show (const "the command went on") refused `shouldSatisfy` isInfixOf "not parsed"
+                    parseInstructions (line fx (ByBundle mainnetPayer (freshBundle fx))) >>= refusalIsExact (line fx (ByBundle mainnetPayer (freshBundle fx)))
                     readIORef entered >>= (`shouldBe` Boundary False False)
                     doesPathExist (freshBundle fx) >>= (`shouldBe` False)
                     treeOf (takeDirectory (fxOut fx)) >>= (`shouldBe` listedBefore)

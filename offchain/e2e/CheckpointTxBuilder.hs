@@ -192,7 +192,7 @@ import Cardano.KERI.AID.Checkpoint.Wire (
 import Cardano.KERI.AID.Consumer qualified as Consumer
 import Cardano.KERI.AID.E2E.Datum (extractDatum, mkInlineDatum, rawInlineData)
 import Cardano.KERI.AID.E2E.DevnetTerms (devnetTerms)
-import Cardano.KERI.AID.E2E.EvaluationParity (evaluationsOf, writeDevnetTimeSource)
+import Cardano.KERI.AID.E2E.EvaluationParity (evaluationsOf)
 import Cardano.KERI.AID.E2E.FoldGuard (
     BookingRefusal (..),
     FoldRefusal (..),
@@ -290,7 +290,7 @@ import Cardano.Ledger.BaseTypes (
     StrictMaybe (SJust, SNothing),
     TxIx (..),
  )
-import Cardano.Ledger.Binary (getVersion, serialize)
+import Cardano.Ledger.Binary (serialize)
 import Cardano.Ledger.Coin (Coin (..), unCoin)
 import Cardano.Ledger.Conway (ConwayEra)
 import Cardano.Ledger.Conway.Scripts (ConwayPlutusPurpose (..))
@@ -358,7 +358,7 @@ import Control.Applicative ((<|>))
 import Control.Concurrent (threadDelay)
 import Control.Concurrent.Async (async, cancel)
 import Control.Exception (IOException, SomeException, finally, throwIO, try)
-import Control.Monad (foldM, foldM_, forM, forM_, unless, when)
+import Control.Monad (forM, forM_, unless, when)
 import Data.Aeson (Value (..), eitherDecodeFileStrict, eitherDecodeStrict', object, (.=))
 import Data.Aeson.Key qualified as Key
 import Data.Aeson.KeyMap qualified as KeyMap
@@ -385,7 +385,6 @@ import Data.Text.Encoding qualified as Text
 import Data.Time.Clock.POSIX (getPOSIXTime)
 import Data.Word (Word32, Word8)
 import Lens.Micro ((%~), (&), (.~), (^.))
-import Ouroboros.Network.Magic (NetworkMagic (..))
 import Paths_cardano_keri (getDataFileName)
 import PlutusCore.Data (Data (..))
 import PlutusCore.Data qualified as PLC
@@ -6324,7 +6323,6 @@ stagedBareDevnetStarted seconds action = do
                     )
                     `finally` cancel client
 
-
 {- | Singular's development chain, behind the Koios-shaped provider the registry commands read, in place of the node-clients devnet: its launcher is
 the executable the variable @KERI_SINGULAR_DEVNET@ names, started at protocol 11 or at its default, and the journeys' own node channels attach to
 its private probe socket, which is what they are given as their socket. The provider's settings are written beside that socket, so that
@@ -6342,7 +6340,7 @@ stagedFacadeDevnetStarted protocolEleven seconds action = do
     scratch <- freshScratch "facade-devnet"
     let overridden = ["TMPDIR"] <> ["E2E_GENESIS_DIR" | Just _ <- [singularGenesis]]
         process =
-            (Proc.proc launcher (["--protocol-version", "11" | protocolEleven]))
+            (Proc.proc launcher (if protocolEleven then ["--protocol-version", "11"] else []))
                 { Proc.std_out = Proc.CreatePipe
                 , Proc.env =
                     Just
@@ -6385,6 +6383,7 @@ providerArgsFor sock = do
             , Just (String time) <- KeyMap.lookup "networkTimeDirectory" o ->
                 pure ["--koios-url", Text.unpack url, "--network-magic", "42", "--network-time", Text.unpack time]
         _ -> fail "the facade devnet's settings name no provider"
+
 -- | Every path under a directory, relative to it.
 directoryTree :: FilePath -> IO [FilePath]
 directoryTree root = do
@@ -6635,45 +6634,24 @@ registryDeployJourney timing startedAt socket lsq ltxs = do
     mapM_ (Dir.createDirectoryIfMissing True) decoys
     decoysBefore <- directoryTree (workDir </> "deploy")
     writeFile keyFile (signingKeyEnvelope genesisSignKey)
-    address <- either fail pure (testAddressText genesisAddr)
     deployerBefore <- walletLovelace provider genesisAddr
     folderBefore <- walletLovelace provider folderAddress
-    let magic = fromIntegral (unNetworkMagic devnetMagic) :: Integer
-        term name value = [name, show (value :: Integer)]
+    -- the provider of the chain the journey was given; the deposit, the bond, the premium and the carrier are the release's and no longer flags
+    providerFlags <- providerArgsFor socket
+    inherited <- getEnvironment
+    let term name value = [name, show (value :: Integer)]
         args =
-            [ "registry"
-            , "deploy"
-            , "--network-magic"
-            , show magic
-            , "--blueprint"
-            , blueprintPath
-            , "--node-socket"
-            , socket
-            , "--funding-address"
-            , address
-            , "--signing-key-file"
-            , keyFile
-            , "--timeout-seconds"
-            , show timeoutSeconds
-            ]
+            ["registry", "deploy", "--blueprint", blueprintPath, "--wallet-skey", keyFile]
+                <> providerFlags
                 <> term "--registration-cost" (registrationCost params')
                 <> term "--minimum-tip" (minimumTip params')
                 <> term "--process-time" (processTime params')
                 <> term "--booking-width" (bookingWidth params')
-                <> term "--deposit" (termsDeposit (registryCheckpointTerms terms))
-                <> term "--freeze-bond" (termsFreezeBond (registryCheckpointTerms terms))
-                <> term "--premium" (termsPremium (registryCheckpointTerms terms))
                 <> term "--minimum-ada" (registryMinimumAda terms)
-                <> term "--termination-carrier" (registryTerminationCarrier terms)
-    -- the network time of the devnet, as public Singular reads it from the directory its option names: the node path
-    -- converts the instant an hour after the tip to a slot through it. The variable names a directory that is not
-    -- there, so that only the option, which comes before the variable, can make the command work.
-    timeDirectory <- traverse (journeyTimeSource scratch provider) startedAt
-    inherited <- getEnvironment
-    let runCkeri dir =
+        runCkeri dir =
             withinSecs (timeoutSeconds * 10) "ckeri registry deploy" $
                 Proc.readCreateProcessWithExitCode
-                    (Proc.proc "ckeri" (args <> maybe [] (\d -> ["--network-time", d]) timeDirectory)){Proc.cwd = Just dir, Proc.env = Just (maybe id (const (("SINGULAR_NETWORK_TIME", "/nonexistent/network-time") :)) timeDirectory inherited)}
+                    (Proc.proc "ckeri" args){Proc.cwd = Just dir, Proc.env = Just inherited}
                     ""
     deployStarted <- nowMs
     (code, out, err) <- runCkeri workDir
@@ -6683,7 +6661,7 @@ registryDeployJourney timing startedAt socket lsq ltxs = do
     unless (code == ExitSuccess) $
         fail ("ckeri registry deploy failed: " <> show code)
     -- every transaction the command made carries a finite end, as the command reports it from the signed bodies
-    forM_ timeDirectory $ \_ -> do
+    do
         let ends = [takeWhile (/= ' ') rest | line <- lines out, Just rest <- [afterMarker " valid-until-slot=" line]]
         unless (length ends == 9 && all (\e -> not (null e) && all isDigit e) ends) $
             fail ("the first deployment's report names no finite end for each of its nine transactions: " <> show ends)
@@ -6936,7 +6914,7 @@ data FoldKey = FoldWithKeyFile | FoldWithVault
     deriving stock (Eq, Show)
 
 registryBookingJourney :: FoldKey -> Integer -> FilePath -> LSQChannel -> LTxSChannel -> IO ()
-registryBookingJourney foldKey startMs socket lsq ltxs = do
+registryBookingJourney foldKey _startMs socket lsq ltxs = do
     blueprintPath <- resolveAttestedBlueprintPath
     exportPath <- getDataFileName "deployment-test/fixtures/kli-export-single.cesr"
     exportBytes <- BS.readFile exportPath
@@ -6954,11 +6932,9 @@ registryBookingJourney foldKey startMs socket lsq ltxs = do
         returnerKeyFile = scratch </> "returner.skey"
         identityFile = workDir </> "release-identity.json"
         recordFile = workDir </> "reference-outputs.json"
-        emptySnapshot = scratch </> "empty-snapshot.json"
-        afterFirst = scratch </> "after-first-fold.json"
     Dir.createDirectory workDir
     writeFile payerKeyFile (signingKeyEnvelope genesisSignKey)
-    timeDirectory <- journeyTimeSource scratch provider startMs
+    providerFlags <- providerArgsFor socket
     inherited <- getEnvironment
     -- the vault variant seals the folder's key from memory: no plaintext file of it is ever written
     when (foldKey == FoldWithKeyFile) $ writeFile folderKeyFile (signingKeyEnvelope folderKey)
@@ -6970,57 +6946,38 @@ registryBookingJourney foldKey startMs socket lsq ltxs = do
         sealFolderVault otherVaultFile otherPassphrase
     writeFile returnerKeyFile (signingKeyEnvelope terminationFolderKey)
     multiExportPath <- getDataFileName "deployment-test/fixtures/kli-export-2-of-5.cesr"
-    BS.writeFile emptySnapshot "{\"schema_version\":1,\"supplied_by\":\"the deployer\",\"active\":[],\"terminal\":[]}\n"
-    payerText <- either fail pure (testAddressText genesisAddr)
-    folderText <- either fail pure (testAddressText folderAddress)
-    returnerText <- either fail pure (testAddressText terminationFolderAddress)
-    let magic = fromIntegral (unNetworkMagic devnetMagic) :: Integer
-        node =
-            [ "--network-magic"
-            , show magic
-            , "--blueprint"
-            , blueprintPath
-            , "--node-socket"
-            , socket
-            , "--timeout-seconds"
-            , show timeoutSeconds
-            ]
+    let node = providerFlags <> ["--blueprint", blueprintPath]
         term name value = [name, show (value :: Integer)]
         deployArgs =
             ["registry", "deploy"]
                 <> node
-                <> ["--funding-address", payerText, "--signing-key-file", payerKeyFile]
+                <> ["--wallet-skey", payerKeyFile]
                 <> term "--registration-cost" (registrationCost params')
                 <> term "--minimum-tip" (minimumTip params')
                 <> term "--process-time" (processTime params')
                 <> term "--booking-width" (bookingWidth params')
-                <> term "--deposit" (termsDeposit (registryCheckpointTerms terms))
-                <> term "--freeze-bond" (termsFreezeBond (registryCheckpointTerms terms))
-                <> term "--premium" (termsPremium (registryCheckpointTerms terms))
                 <> term "--minimum-ada" (registryMinimumAda terms)
-                <> term "--termination-carrier" (registryTerminationCarrier terms)
         files = ["--release-identity", identityFile, "--reference-record", recordFile]
-        registerArgsFor export_ = ["registry", "register"] <> node <> ["--funding-address", payerText, "--signing-key-file", payerKeyFile, "--release-identity", identityFile, "--reference-record", recordFile, "--kli-export", export_]
+        registerArgsFor export_ = ["registry", "register"] <> node <> ["--wallet-skey", payerKeyFile, "--release-identity", identityFile, "--reference-record", recordFile, "--kli-export", export_]
         registerArgs = registerArgsFor exportPath
         returnArgs request =
             ["registry", "return"]
                 <> node
-                <> ["--funding-address", returnerText, "--signing-key-file", returnerKeyFile, "--release-identity", identityFile, "--reference-record", recordFile, "--request", requestText request]
+                <> ["--wallet-skey", returnerKeyFile, "--release-identity", identityFile, "--reference-record", recordFile, "--request", requestText request]
         foldKeyArguments = case foldKey of
-            FoldWithKeyFile -> ["--signing-key-file", folderKeyFile]
+            FoldWithKeyFile -> ["--wallet-skey", folderKeyFile]
             FoldWithVault -> ["--vault", folderVaultFile, "--passphrase-fd", "0"]
-        foldArgs snapshot request out =
+        -- the fold replays the registry's public history: it is told the booked request, and nothing else of the registry's state
+        foldArgs request =
             ["registry", "fold"]
                 <> node
-                <> ["--funding-address", folderText]
                 <> foldKeyArguments
                 <> files
-                <> ["--request", request, "--snapshot", snapshot]
-                <> maybe [] (\path -> ["--snapshot-out", path]) out
+                <> ["--pending", request]
         runCkeri label args =
             withinSecs (timeoutSeconds * 10) label $ do
                 result@(code, out, err) <-
-                    Proc.readCreateProcessWithExitCode (Proc.proc "ckeri" args){Proc.cwd = Just workDir, Proc.env = Just (("SINGULAR_NETWORK_TIME", timeDirectory) : inherited)} (if "--passphrase-fd" `elem` args then folderPassphrase <> "\n" else "")
+                    Proc.readCreateProcessWithExitCode (Proc.proc "ckeri" args){Proc.cwd = Just workDir, Proc.env = Just inherited} (if "--passphrase-fd" `elem` args then folderPassphrase <> "\n" else "")
                 dbg (label <> " exit " <> show code <> "\nstdout:\n" <> out <> "\nstderr:\n" <> err)
                 when (printsAPassphrase (out <> err)) $ fail (label <> ": the output of the command holds a passphrase")
                 pure result
@@ -7089,10 +7046,10 @@ registryBookingJourney foldKey startMs socket lsq ltxs = do
     (firstRef, firstBooking) <- booked "first booking"
     (secondRef, _) <- booked "second booking of the same identity"
     unless (firstRef /= secondRef) $ fail "the two bookings are one output"
-    -- the first booking is folded by the other wallet, on the empty snapshot
-    foldOut <-
-        succeeds "fold of the first booking" (foldArgs emptySnapshot (requestText firstRef) (Just afterFirst))
-    unless ("snapshot-supplied-by: the deployer" `isInfixOf` foldOut) $ fail "the fold does not name the supplier"
+    -- the first booking is folded by the other wallet, from the registry's public history
+    foldOut <- succeeds "fold of the first booking" (foldArgs (requestText firstRef))
+    unless ("fold-transaction: " `isInfixOf` foldOut) $ fail "the fold does not report its transaction"
+    unless (not ("snapshot" `isInfixOf` foldOut)) $ fail "the fold speaks of a snapshot, which it no longer takes"
     holding <- requireJust "no checkpoint output printed" (lineValue "checkpoint-output" foldOut) >>= outputReferenceText
     delivered <- read' holding
     -- a direct node read of what the fold delivered
@@ -7107,17 +7064,13 @@ registryBookingJourney foldKey startMs socket lsq ltxs = do
     when (foldKey == FoldWithVault) $
         refused
             "fold with a vault that the given passphrase does not open"
-            (map (\argument -> if argument == folderVaultFile then otherVaultFile else argument) (foldArgs emptySnapshot (requestText secondRef) Nothing))
+            (map (\argument -> if argument == folderVaultFile then otherVaultFile else argument) (foldArgs (requestText secondRef)))
             [renderVaultRefusal VaultNotOpened, "refused by the command, before any transaction", "nothing was submitted; nothing was spent"]
     -- a dedicated sentence per refusal, and nothing spent by any of them
     refused
-        "fold of the second booking on the updated snapshot"
-        (foldArgs afterFirst (requestText secondRef) Nothing)
+        "fold of the second booking of a key the registry already holds"
+        (foldArgs (requestText secondRef))
         ["the registry already holds this key", "refused by the command, before any transaction"]
-    refused
-        "fold of the second booking on the snapshot from before the first fold"
-        (foldArgs emptySnapshot (requestText secondRef) Nothing)
-        ["stale or unavailable registry state", "refused by the command, before any transaction"]
     refused
         "third registration of the identity"
         registerArgs
@@ -7140,12 +7093,12 @@ registryBookingJourney foldKey startMs socket lsq ltxs = do
         $ \(what, deposit) ->
             refusedAfterPremint
                 ("booking with a deposit " <> what)
-                (registerArgsFor multiExportPath <> ["--request-deposit", show deposit])
+                (registerArgsFor multiExportPath <> ["--deposit", show deposit])
                 applicationPurpose
                 ["the node's evaluation refused the booking", "the premint of the hash proof settled", "the booking was not submitted"]
     -- the control: the same booking at the initial floor is accepted by the node
     controlOut <-
-        succeeds "booking at the initial floor, the control of the short deposit" (registerArgsFor multiExportPath <> ["--request-deposit", show (registryInitialFloor terms)])
+        succeeds "booking at the initial floor, the control of the short deposit" (registerArgsFor multiExportPath <> ["--deposit", show (registryInitialFloor terms)])
     controlRef <- lineValue "booking-output" controlOut & requireJust "the control booking printed no output" >>= outputReferenceText
     controlOutput <- read' controlRef
     controlBooking <- requireJust "the control booking is not a request" (registrationOfOutput controlOutput)
@@ -7223,19 +7176,6 @@ afterMarker marker = go
   where
     go [] = Nothing
     go line@(_ : more) = stripPrefix marker line <|> go more
-
-{- | The network time of the devnet, as public Singular reads it from the directory its variable names: the files,
-built from the genesis the node runs on and the instant it started, in a directory of the scratch. The node path of
-@ckeri registry deploy@ converts the instant an hour after the tip to a slot through it.
--}
-journeyTimeSource :: FilePath -> Provider IO -> Integer -> IO FilePath
-journeyTimeSource scratch provider startMs = do
-    let directory = scratch </> "network-time"
-    Dir.createDirectory directory
-    gDir <- genesisDir
-    parameters <- queryProtocolParams provider
-    writeDevnetTimeSource gDir startMs (getVersion (pvMajor (parameters ^. ppProtocolVersionL))) directory
-    pure directory
 
 {- | The index of the application's minting purpose in a booking of a request: the
 application, the attestation and the hash-proof policies all mint, in the order of
@@ -7689,7 +7629,7 @@ is submitted with the controller signatures of the export attached, and its succ
 were not changed for the journey (@spelling-exports.sha256@).
 -}
 spellingExportJourney :: Integer -> FilePath -> LSQChannel -> LTxSChannel -> IO ()
-spellingExportJourney startMs socket lsq ltxs = do
+spellingExportJourney _startMs socket lsq ltxs = do
     blueprintPath <- resolveAttestedBlueprintPath
     let provider = mkN2CProvider lsq
         terms = bookingJourneyTerms
@@ -7701,45 +7641,36 @@ spellingExportJourney startMs socket lsq ltxs = do
         folderKeyFile = scratch </> "folder.skey"
         identityFile = workDir </> "release-identity.json"
         recordFile = workDir </> "reference-outputs.json"
-        emptySnapshot = scratch </> "empty-snapshot.json"
-        snapshotAfter n = scratch </> ("snapshot-" <> show (n :: Int) <> ".json")
     Dir.createDirectory workDir
     writeFile payerKeyFile (signingKeyEnvelope genesisSignKey)
     writeFile folderKeyFile (signingKeyEnvelope folderKey)
-    BS.writeFile emptySnapshot "{\"schema_version\":1,\"supplied_by\":\"the deployer\",\"active\":[],\"terminal\":[]}\n"
-    timeDirectory <- journeyTimeSource scratch provider startMs
+    providerFlags <- providerArgsFor socket
     inherited <- getEnvironment
-    payerText <- either fail pure (testAddressText genesisAddr)
-    folderText <- either fail pure (testAddressText folderAddress)
-    let magic = fromIntegral (unNetworkMagic devnetMagic) :: Integer
-        node = ["--network-magic", show magic, "--blueprint", blueprintPath, "--node-socket", socket, "--timeout-seconds", show timeoutSeconds]
+    let node = providerFlags <> ["--blueprint", blueprintPath]
         term name value = [name, show (value :: Integer)]
         deployArgs =
             ["registry", "deploy"]
                 <> node
-                <> ["--funding-address", payerText, "--signing-key-file", payerKeyFile]
+                <> ["--wallet-skey", payerKeyFile]
                 <> term "--registration-cost" (registrationCost params')
                 <> term "--minimum-tip" (minimumTip params')
                 <> term "--process-time" (processTime params')
                 <> term "--booking-width" (bookingWidth params')
-                <> term "--deposit" (termsDeposit (registryCheckpointTerms terms))
-                <> term "--freeze-bond" (termsFreezeBond (registryCheckpointTerms terms))
-                <> term "--premium" (termsPremium (registryCheckpointTerms terms))
                 <> term "--minimum-ada" (registryMinimumAda terms)
-                <> term "--termination-carrier" (registryTerminationCarrier terms)
         files = ["--release-identity", identityFile, "--reference-record", recordFile]
-        registerArgsFor export_ = ["registry", "register"] <> node <> ["--funding-address", payerText, "--signing-key-file", payerKeyFile] <> files <> ["--kli-export", export_]
-        foldArgs snapshot request out =
+        registerArgsFor export_ = ["registry", "register"] <> node <> ["--wallet-skey", payerKeyFile] <> files <> ["--kli-export", export_]
+        -- the fold replays the registry's public history and is told the booked request
+        foldArgs request =
             ["registry", "fold"]
                 <> node
-                <> ["--funding-address", folderText, "--signing-key-file", folderKeyFile]
+                <> ["--wallet-skey", folderKeyFile]
                 <> files
-                <> ["--request", request, "--snapshot", snapshot, "--snapshot-out", out]
+                <> ["--pending", request]
         attempt label args = do
             (code, out, err) <-
                 withinSecs (timeoutSeconds * 10) label $
                     Proc.readCreateProcessWithExitCode
-                        (Proc.proc "ckeri" args){Proc.cwd = Just workDir, Proc.env = Just (("SINGULAR_NETWORK_TIME", timeDirectory) : inherited)}
+                        (Proc.proc "ckeri" args){Proc.cwd = Just workDir, Proc.env = Just inherited}
                         ""
             dbg (label <> " exit " <> show code <> "\nstdout:\n" <> out <> "\nstderr:\n" <> err)
             pure (code, out, err)
@@ -7762,7 +7693,7 @@ spellingExportJourney startMs socket lsq ltxs = do
     factOut <- requireJust "the record names no fact policy" (Files.recordFactPolicy record) >>= resolveRef "fact policy"
     changeOut <- requireJust "the record names no change policy" (Files.recordChangePolicy record) >>= resolveRef "change policy"
     checkpointRefOut <- resolveRef "checkpoint validator" (Files.recordCheckpoint record)
-    let book (index, snapshotIn) name = do
+    let book name = do
             exportPath <- getDataFileName ("deployment-test/fixtures/spelling-export-" <> name <> ".cesr")
             exportBytes <- BS.readFile exportPath
             export <- either fail pure (parseInceptionExport exportBytes)
@@ -7770,7 +7701,7 @@ spellingExportJourney startMs socket lsq ltxs = do
             ref <- lineValue "booking-output" out & requireJust (name <> ": no booking output printed") >>= outputReferenceText
             booking <- read' ref >>= \output -> requireJust (name <> ": the output is not a booked request") (registrationOfOutput output)
             unless (requestKey booking == checkpointKey env0 export) $ fail (name <> ": the booked request is not the export's identity")
-            foldOut <- succeeds ("fold of " <> name) (foldArgs snapshotIn (requestText ref) (snapshotAfter index))
+            foldOut <- succeeds ("fold of " <> name) (foldArgs (requestText ref))
             holding <- requireJust (name <> ": no checkpoint output printed") (lineValue "checkpoint-output" foldOut) >>= outputReferenceText
             delivered <- read' holding
             unless (rawInlineData delivered == Just (requestInitialDatum booking)) $ fail (name <> ": the delivered checkpoint does not carry the committed datum")
@@ -7782,19 +7713,13 @@ spellingExportJourney startMs socket lsq ltxs = do
                         fail (name <> ": the checkpoint the node holds is not the key state the export signs")
                 _ -> fail (name <> ": the delivered checkpoint carries no version 2 datum")
             dbg (name <> ": booked and folded; thresholds " <> show (cdCurThreshold (inceptionDatum export), cdNextThreshold (inceptionDatum export)))
-            pure (holding, delivered, export, exportBytes, snapshotAfter index)
+            pure (holding, delivered, export, exportBytes)
         bookings = ["i20", "i21", "i23", "i30", "i38", "i39"]
     -- six inceptions: numeric kt, numeric nt, a hexadecimal prefix and a plus sign, an escaped tab, a group, a group in a clause
-    foldM_
-        ( \(snapshotIn, index) name -> do
-            (_, _, _, _, snapshotOut) <- book (index, snapshotIn) name
-            pure (snapshotOut, index + 1)
-        )
-        (emptySnapshot, 1)
-        bookings
+    forM_ bookings book
     -- two rotations: numeric kt, a group of both keys; each export holds its inception, booked and folded, then the rotation
-    let rotated (index, snapshotIn) name = do
-            (holding, delivered, inception, exportBytes, snapshotOut) <- book (index, snapshotIn) name
+    let rotated name = do
+            (holding, delivered, inception, exportBytes) <- book name
             rotation <- either fail pure (parseRotationExport exportBytes)
             let evidence = (rotationEvidence rotation){aeCtrlSigs = rotationEventSignatures rotation}
                 before = inceptionDatum inception
@@ -7829,9 +7754,8 @@ spellingExportJourney startMs socket lsq ltxs = do
             unless (datumKeyState (V2 successorFacts) == Just (rotationDatum rotation)) $
                 fail (name <> ": the successor is not the key state the rotation signs")
             dbg (name <> ": rotated; signed bytes " <> show (submissionBytes submission) <> " units " <> show (Map.toList (submissionUnits submission)))
-            pure snapshotOut
-    afterRotations <- foldM (\snapshotIn (index, name) -> rotated (index, snapshotIn) name) (snapshotAfter (length bookings)) (zip [length bookings + 1 ..] ["r19", "r30", "r33", "r34"])
-    _ <- pure afterRotations
+            pure ()
+    forM_ ["r19", "r30", "r33", "r34"] rotated
     -- a refusal before the premint: the identity of i20 is registered and folded, a second booking of it is refused by the command
     -- with nothing submitted and nothing spent, and no premint is made
     funds <- fmap (Set.fromList . map fst) (withinSecs 30 "payer funds" (queryUTxOs provider genesisAddr))

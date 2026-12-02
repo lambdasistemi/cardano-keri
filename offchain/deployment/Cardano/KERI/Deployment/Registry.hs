@@ -17,6 +17,7 @@ module Cardano.KERI.Deployment.Registry (
     registryMinimumDeposit,
     registryInitialFloor,
     deriveRegistryScripts,
+    registryCreationPolicy,
     AttestedRegistry (..),
     deriveAttestedRegistryScripts,
 ) where
@@ -110,6 +111,13 @@ registryInitialFloor :: RegistryTerms -> Integer
 registryInitialFloor terms =
     registryMinimumDeposit terms
         + termsPremium (registryCheckpointTerms terms)
+
+{- | The state policy of the registry a deployment will create, from the release alone: the state template, the terms and the blueprint. It is the
+policy under which the creation is journalled before any seed is chosen, the same policy every seed of the release gives. It is derived without any
+wallet read and without a seed.
+-}
+registryCreationPolicy :: ByteString -> RegistryTerms -> Blueprint -> Either String ByteString
+registryCreationPolicy template terms blueprint = baseStateHash <$> deriveFoundationBase template terms blueprint
 
 {- | Derive the scripts of the registry created by spending @seed@, from the
 state template, the terms and the blueprint.
@@ -210,6 +218,17 @@ checked, then the observers, the booking attestation, the application, the state
 script and the registry's name are derived. They are the same programs in both
 generations.
 -}
+
+-- | What the foundation holds that no seed reaches: the observers, the booking attestation, the application and the state script with its hash.
+data FoundationBase = FoundationBase
+    { baseObservers :: !Observers
+    , baseAttestation :: !ScriptArtifact
+    , baseApplication :: !ScriptArtifact
+    , baseStateProgram :: !SBS.ShortByteString
+    , baseStateHash :: !ByteString
+    }
+
+-- | The foundation of a registry created by spending @seed@: the seed names the registry, and nothing else of it.
 deriveFoundation ::
     ByteString ->
     RegistryTerms ->
@@ -217,6 +236,31 @@ deriveFoundation ::
     Blueprint ->
     Either String Foundation
 deriveFoundation template terms seed blueprint = do
+    base <- deriveFoundationBase template terms blueprint
+    let registry =
+            RegistryIdentity
+                { registryStatePolicy = baseStateHash base
+                , registryName = stateTokenName seed
+                }
+    pure
+        Foundation
+            { foundationObservers = baseObservers base
+            , foundationAttestation = baseAttestation base
+            , foundationApplication = baseApplication base
+            , foundationTemplate = template
+            , foundationStateProgram = baseStateProgram base
+            , foundationStateHash = baseStateHash base
+            , foundationSeed = seed
+            , foundationRegistry = registry
+            }
+
+-- | The part of the foundation derived from the state template, the terms and the blueprint alone; the terms are checked here.
+deriveFoundationBase ::
+    ByteString ->
+    RegistryTerms ->
+    Blueprint ->
+    Either String FoundationBase
+deriveFoundationBase template terms blueprint = do
     let checkpointTerms = registryCheckpointTerms terms
     unless (validRegistrationDeposit (termsDeposit checkpointTerms)) $
         Left "the registration deposit is below its floor: the observer refuses every registration"
@@ -254,22 +298,14 @@ deriveFoundation template terms seed blueprint = do
     let applicationPolicy = scriptHashBytes (artifactScriptHash application)
         program = SBS.toShort (stateProgram template applicationPolicy)
         stateHash = scriptHashBytes (computeScriptHash program)
-        registry =
-            RegistryIdentity
-                { registryStatePolicy = stateHash
-                , registryName = stateTokenName seed
-                }
     if stateHash == statePolicy template applicationPolicy
         then pure ()
         else Left "the state script's hash is not the state policy of the application"
     pure
-        Foundation
-            { foundationObservers = observers
-            , foundationAttestation = attestation
-            , foundationApplication = application
-            , foundationTemplate = template
-            , foundationStateProgram = program
-            , foundationStateHash = stateHash
-            , foundationSeed = seed
-            , foundationRegistry = registry
+        FoundationBase
+            { baseObservers = observers
+            , baseAttestation = attestation
+            , baseApplication = application
+            , baseStateProgram = program
+            , baseStateHash = stateHash
             }

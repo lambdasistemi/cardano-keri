@@ -25,6 +25,7 @@ import Cardano.KERI.Deployment.Registry (
     RegistryScripts (..),
     RegistryTerms (..),
     deriveRegistryScripts,
+    registryCreationPolicy,
     registryInitialFloor,
     registryMinimumDeposit,
  )
@@ -275,3 +276,13 @@ spec = describe "a registry's scripts" $ do
         let applicationPolicy = scriptHashBytes (artifactScriptHash (scriptsApplication scripts))
         registryStatePolicy (scriptsRegistry scripts)
             `shouldBe` statePolicy stateTemplate applicationPolicy
+    it "the creation policy is derived from the release alone: the state policy of every seed, and another release's is another" $ do
+        path <- getEnv "KERI_CHECKPOINT_BLUEPRINT"
+        blueprint <- loadBlueprint path >>= either fail pure
+        first <- derivedWith connectedTerms (seedOf 0)
+        second <- derivedWith connectedTerms (seedOf 1)
+        let created terms = registryCreationPolicy stateTemplate terms blueprint
+        created connectedTerms `shouldBe` Right (registryStatePolicy (scriptsRegistry first))
+        created connectedTerms `shouldBe` Right (registryStatePolicy (scriptsRegistry second))
+        created (withBond 6_000_000 connectedTerms) `shouldNotBe` created connectedTerms
+        either (const True) (const False) (created (withDeposit 4_999_999 connectedTerms)) `shouldBe` True

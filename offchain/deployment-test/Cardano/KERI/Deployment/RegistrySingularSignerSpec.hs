@@ -32,7 +32,7 @@ writing (the staged component).
 -}
 module Cardano.KERI.Deployment.RegistrySingularSignerSpec (spec) where
 
-import Cardano.KERI.CLI (Instructions (..), parseInstructionsFor)
+import Cardano.KERI.CLI (Instructions (..), parseInstructionsFor, registryRefusalLines)
 
 import Cardano.KERI.Deployment.KoiosRegistryRuntime (KoiosAccess (..))
 import Cardano.KERI.Deployment.RegistryBookingChain (World (..), newWorld)
@@ -59,7 +59,7 @@ import Data.Aeson (encode)
 import Data.ByteString qualified as BS
 import Data.ByteString.Lazy qualified as BL
 import Data.IORef (IORef, modifyIORef', newIORef, readIORef)
-import Data.List (isInfixOf, sort)
+import Data.List (isInfixOf, isPrefixOf, sort)
 import Data.List.NonEmpty (NonEmpty)
 import Data.Text (Text)
 import Data.Text qualified as T
@@ -71,7 +71,6 @@ import Singular.CLI.Passphrase (passphraseVariable)
 import Singular.Registry.Wallet (bech32Address, walletAddr, walletFromSignKey)
 import System.Directory (createDirectory, doesDirectoryExist, doesPathExist, listDirectory)
 import System.Environment (lookupEnv)
-import System.Exit (ExitCode (..))
 import System.FilePath (takeDirectory, (</>))
 import System.IO (hPutStrLn, stderr)
 import System.IO.Temp (withSystemTempDirectory)
@@ -103,6 +102,10 @@ requestText = "aabbccddeeff00112233445566778899aabbccddeeff00112233445566778899#
 testnetPayer, mainnetPayer :: Text
 testnetPayer = "addr_test1vzyg8ndhzscnk7krsfrvrhvddlplsp8320qlr3x28ptphgqlxnx9d"
 mainnetPayer = "addr1vx2fxv2umyhttkxyxp8x0dlpdt3k6cwng5pxj3jhsydzers66hrl8"
+
+-- | The reader's refusal of a main-network address under the test magic of the fixtures.
+mainnetRefusal :: String
+mainnetRefusal = "--wallet-address " <> T.unpack mainnetPayer <> " is a main-network address, but --network-magic 42 names a test network"
 
 withFixture :: (Fixture -> IO a) -> IO a
 withFixture action = do
@@ -250,8 +253,6 @@ dispatch openers = \case
 
 data Ran = Ran
     { ranSeen :: [Seen]
-    , ranCode :: ExitCode
-    , ranOut :: String
     , ranErr :: String
     }
 
@@ -264,9 +265,9 @@ runWith openersOf args = do
         timeout 10_000_000 $
             withVariable passphraseVariable Nothing . runCaptured $
                 dispatch (openersOf seen) instructions
-    (code, out, err) <- maybe (fail "the command did not end within ten seconds") pure ended
+    (_, _, err) <- maybe (fail "the command did not end within ten seconds") pure ended
     found <- reverse <$> readIORef seen
-    pure (Ran found code out err)
+    pure (Ran found err)
 
 runScripted :: [String] -> IO Ran
 runScripted = runWith scriptedOpeners
@@ -289,14 +290,6 @@ wrapping note real =
             openersKoiosFold real access (\r p -> modifyIORef' note (\b -> b{boundaryUsed = True}) >> use r p)
         }
 
--- | Run a command line over the real Koios openers, wrapped: the process-level outcome and where it stopped.
-runShipped :: [String] -> IO (Ran, Boundary)
-runShipped args = do
-    noted <- newIORef (Boundary False False)
-    ran <- runWith (const (wrapping noted shippedOpeners)) args
-    boundary <- readIORef noted
-    pure (ran, boundary)
-
 withDescriptor :: (Int -> IO a) -> IO a
 withDescriptor = bracket (descriptorHolding rightPassphrase) release
 
@@ -313,6 +306,21 @@ instance Show Imitation where
 -- | The parse refusal's text, as the production parser reports it.
 refusalText :: Either (NonEmpty ParseError) a -> String
 refusalText = either show (const "")
+
+{- | A refusal read whole, as the shipped command prints it before it ends with status 2: the diagnostic first, behind the program name,
+the usage of the command given, every continuation line of the usage indented, and the hint last.
+-}
+refusalIsWhole :: [String] -> String -> Either (NonEmpty ParseError) a -> Expectation
+refusalIsWhole args diagnostic parsed = case parsed of
+    Right _ -> expectationFailure "the line was accepted"
+    Left errors -> do
+        let printed = registryRefusalLines errors
+            verb = args !! 1
+        length printed `shouldSatisfy` (>= 3)
+        take 1 printed `shouldBe` ["ckeri: " <> diagnostic]
+        (printed !! 1) `shouldSatisfy` isPrefixOf ("Usage: ckeri registry " <> verb)
+        forM_ (take (length printed - 3) (drop 2 printed)) $ \continuation -> continuation `shouldSatisfy` isPrefixOf "       "
+        last printed `shouldBe` "Try 'ckeri registry " <> verb <> " --help'."
 
 -- ---------------------------------------------------------------------
 -- The examples
@@ -455,18 +463,17 @@ spec = describe "the five commands take Singular's flags and hand Singular's Sig
                                 _ -> ByBundle testnetPayer (freshBundle fx)
                         parsed <- parseInstructions (entryArgs entry fx <> signerArgs route <> ["--koios-url", "http://koios.invalid", "--network-magic", "764824073"])
                         refusalText parsed `shouldSatisfy` isInfixOf "mainnet is not supported"
-            it "RED: a main-network payment-key address on a test magic is accepted by the shared selection: the scripted opener is handed that exact signer and the provider inputs" $
+            it "RED: a main-network payment-key address on a test magic is refused by the shared reader, in its words naming --wallet-address and --network-magic" $
                 withFixture $ \fx -> do
-                    ran <- run fx (ByBundle mainnetPayer (freshBundle fx))
-                    map seenSigner (ranSeen ran) `shouldBe` [external mainnetPayer (freshBundle fx)]
-                    map (\s -> (seenPayer s, seenUrl s, seenMagic s)) (ranSeen ran) `shouldBe` [(mainnetPayer, "http://koios.invalid", 42)]
-            it "RED: and the kept address check at the shipped Koios opener refuses it: the public refusal and status, the opener entered, the build continuation never invoked, no bundle written, nothing created" $
+                    parsed <- parseInstructions (line fx (ByBundle mainnetPayer (freshBundle fx)))
+                    refusalIsWhole (entryArgs entry fx) mainnetRefusal parsed
+            it "RED: and the shipped route ends there: the command is not run, no bundle written, nothing created" $
                 withFixture $ \fx -> do
                     listedBefore <- treeOf (takeDirectory (fxOut fx))
-                    (ran, boundary) <- runShipped (line fx (ByBundle mainnetPayer (freshBundle fx)))
-                    (ranOut ran <> ranErr ran) `shouldSatisfy` isInfixOf "funding address must use addr_test"
-                    ranCode ran `shouldBe` ExitFailure 1
-                    boundary `shouldBe` Boundary True False
+                    entered <- newIORef (Boundary False False)
+                    refused <- try @IOException (runWith (const (wrapping entered shippedOpeners)) (line fx (ByBundle mainnetPayer (freshBundle fx))))
+                    either show (const "the command went on") refused `shouldSatisfy` isInfixOf "not parsed"
+                    readIORef entered >>= (`shouldBe` Boundary False False)
                     doesPathExist (freshBundle fx) >>= (`shouldBe` False)
                     treeOf (takeDirectory (fxOut fx)) >>= (`shouldBe` listedBefore)
     retiredFoldOptions

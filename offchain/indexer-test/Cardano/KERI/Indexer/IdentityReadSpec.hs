@@ -26,15 +26,17 @@ import Cardano.KERI.AID.Checkpoint.Datum (CheckpointDatumV2 (..), KeyMaterial (.
 import Cardano.KERI.AID.Checkpoint.Threshold (Threshold (..), Weight (..))
 import Cardano.KERI.AID.Checkpoint.Value (heldValue)
 import Cardano.KERI.AID.Consumer (
-    Clause,
+    Clause (..),
     ObservedOutput (..),
     OutputDatum (..),
     Release (..),
+    consumableForRelease,
     consumableHolding,
  )
 import Cardano.KERI.AID.Release (ReleaseIdentity (..), registryIdentityOf, releaseContext, releaseEnvironment)
 import Cardano.KERI.Indexer.App (decodePolicyId)
 import Cardano.KERI.Indexer.Codecs (checkpointAddressOf)
+import Cardano.KERI.Indexer.Identity (Consumer (..), consumerOfOutput)
 import Cardano.KERI.Indexer.Query.Server (
     ReleaseQueryHandle (..),
     mkQueryApplication,
@@ -540,6 +542,39 @@ identitySpec = describe "GET /identity/{aid} in the registry service" $ do
                     pure (code, body)
                 failed body = at ["consumer", "failed_clauses"] body
                 consumable body = at ["consumer", "consumable"] body
+            describe "the shared release verdict is applied on every evaluation, and the client's age is layered on it" $ do
+                let observedOf facts =
+                        ObservedOutput
+                            { ooCredential = ScriptCredential (riCheckpointValidator testRelease)
+                            , ooAssets = [asset testRelease rawA]
+                            , ooDatum = DatumInline (BSL.toStrict (serialise (datumOf facts)))
+                            }
+                    live = liveWith (False, False, False) rawA
+                    evaluated verdict window now facts =
+                        consumerOfOutput verdict testRelease rawA (Just (window, now)) (observedOf facts)
+                    -- a verdict of its own, which no age can produce: only a reading that applies the release verdict carries it
+                    marked _ _ _ _ = [ContextNotAuthenticated]
+                    already _ _ _ _ = [CheckpointJuvenile]
+                it "carries the release verdict into a longer window's answer, which a bypass of it would drop" $ do
+                    evaluated marked (Just 600_000) (birth + 300_000) live
+                        `shouldBe` Evaluated [ContextNotAuthenticated, CheckpointJuvenile]
+                    evaluated marked Nothing (birth + 300_000) live `shouldBe` Evaluated [ContextNotAuthenticated]
+                    evaluated marked (Just 300_000) (birth + 300_000) live `shouldBe` Evaluated [ContextNotAuthenticated]
+                it "supplements the release verdict with the client's age only, and names a clause once" $ do
+                    evaluated already (Just 600_000) (birth + 299_999) live `shouldBe` Evaluated [CheckpointJuvenile]
+                    evaluated already (Just 600_000) (birth + 300_000) live `shouldBe` Evaluated [CheckpointJuvenile]
+                    evaluated already Nothing (birth + 600_000) live `shouldBe` Evaluated [CheckpointJuvenile]
+                it "keeps every release refusal under a longer window, once, in the Lean order" $ do
+                    let frozen = liveWith (True, False, False) rawA
+                        both = liveWith (True, True, False) rawA
+                    evaluated consumableForRelease (Just 600_000) (birth + 299_999) frozen
+                        `shouldBe` Evaluated [CheckpointFrozen, CheckpointJuvenile]
+                    evaluated consumableForRelease (Just 600_000) (birth + 300_000) frozen
+                        `shouldBe` Evaluated [CheckpointFrozen, CheckpointJuvenile]
+                    evaluated consumableForRelease (Just 600_000) (birth + 600_000) both
+                        `shouldBe` Evaluated [CheckpointFrozen, CheckpointPoisoned]
+                    evaluated consumableForRelease Nothing (birth + 600_000) both
+                        `shouldBe` Evaluated [CheckpointFrozen, CheckpointPoisoned]
             it "takes the release's 300,000 ms when window_ms is absent: refused at 299,999 ms of age, accepted at 300,000" $ do
                 (youngCode, young) <- ask ("?now_ms=" <> show (birth + 299_999))
                 youngCode `shouldBe` 200

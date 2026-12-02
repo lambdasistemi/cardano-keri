@@ -23,13 +23,15 @@ module Cardano.KERI.Indexer.Identity (
     IdentityAnswer (..),
     answerIdentity,
     Consumer (..),
+    ReleaseVerdict,
     consumerOf,
+    consumerOfOutput,
     notEvaluatedReason,
 ) where
 
 import Cardano.KERI.AID.CESR (qb64Aid)
 import Cardano.KERI.AID.Checkpoint.Datum (KeyMaterial)
-import Cardano.KERI.AID.Consumer (Clause, ObservedOutput, consumableForRelease, consumableHolding, releaseWaitingTimeMilliseconds)
+import Cardano.KERI.AID.Consumer (Clause, Context, Environment, ObservedOutput, consumableForRelease, consumableHolding, releaseWaitingTimeMilliseconds)
 import Cardano.KERI.AID.Release (ReleaseIdentity, releaseContext, releaseEnvironment)
 import Cardano.KERI.Indexer.Codecs (
     Holding (..),
@@ -158,12 +160,23 @@ include every clause the release's alone fails. A window shorter than the
 release's never reaches here: the endpoint refuses it by name.
 -}
 consumerOf :: ReleaseIdentity -> ByteString -> Maybe (Maybe Integer, Integer) -> LiveHolding -> Consumer
-consumerOf release raw parameters live = case parameters of
+consumerOf release raw parameters live =
+    consumerOfOutput consumableForRelease release raw parameters (lhObserved live)
+
+-- | The shared release verdict: the clauses a holding fails at the release's own waiting time.
+type ReleaseVerdict = Integer -> Environment -> Context -> ObservedOutput -> [Clause]
+
+{- | 'consumerOf' over an observed output, with the release verdict given: the
+production verdict is 'consumableForRelease'. The seam lets a test put a verdict
+of its own where the release's is, to tell a reading that applies it from one that
+bypasses it. (RED: the verdict is not applied yet.)
+-}
+consumerOfOutput :: ReleaseVerdict -> ReleaseIdentity -> ByteString -> Maybe (Maybe Integer, Integer) -> ObservedOutput -> Consumer
+consumerOfOutput _verdict release raw parameters output = case parameters of
     Nothing -> NotEvaluated notEvaluatedReason
     Just (window, now) ->
         let environment = releaseEnvironment release
             context = releaseContext release (qb64Aid raw)
-            output = lhObserved live
          in Evaluated $ case window of
                 Just stricter
                     | stricter > releaseWaitingTimeMilliseconds ->

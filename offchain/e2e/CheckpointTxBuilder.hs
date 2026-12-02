@@ -34,6 +34,7 @@ module CheckpointTxBuilder (
     stagedBareDevnet,
     stagedBareDevnetWithin,
     stagedBareDevnetStarted,
+    stagedFacadeDevnetStarted,
     registryDeployJourney,
     attestedDeployJourney,
     FoldKey (..),
@@ -358,7 +359,7 @@ import Control.Concurrent (threadDelay)
 import Control.Concurrent.Async (async, cancel)
 import Control.Exception (IOException, SomeException, finally, throwIO, try)
 import Control.Monad (foldM, foldM_, forM, forM_, unless, when)
-import Data.Aeson (Value (..), eitherDecodeFileStrict, object, (.=))
+import Data.Aeson (Value (..), eitherDecodeFileStrict, eitherDecodeStrict', object, (.=))
 import Data.Aeson.Key qualified as Key
 import Data.Aeson.KeyMap qualified as KeyMap
 import Data.ByteArray.Encoding (Base (Base16), convertFromBase, convertToBase)
@@ -396,6 +397,7 @@ import System.Exit (ExitCode (..))
 import System.FilePath (takeDirectory, (</>))
 import System.IO (
     BufferMode (LineBuffering),
+    hGetLine,
     hPutStrLn,
     hSetBuffering,
     stderr,
@@ -6322,6 +6324,67 @@ stagedBareDevnetStarted seconds action = do
                     )
                     `finally` cancel client
 
+
+{- | Singular's development chain, behind the Koios-shaped provider the registry commands read, in place of the node-clients devnet: its launcher is
+the executable the variable @KERI_SINGULAR_DEVNET@ names, started at protocol 11 or at its default, and the journeys' own node channels attach to
+its private probe socket, which is what they are given as their socket. The provider's settings are written beside that socket, so that
+'providerArgsFor' names them for any command of the journey. The chain's genesis wallet is split as the journeys expect.
+-}
+stagedFacadeDevnetStarted :: Bool -> Int -> (Integer -> FilePath -> LSQChannel -> LTxSChannel -> IO a) -> IO a
+stagedFacadeDevnetStarted protocolEleven seconds action = do
+    hSetBuffering stdout LineBuffering
+    hSetBuffering stderr LineBuffering
+    launcher <-
+        lookupEnv "KERI_SINGULAR_DEVNET" >>= maybe (fail "KERI_SINGULAR_DEVNET is not set: the launcher of Singular's development chain") pure
+    inherited <- getEnvironment
+    -- Singular's chain reads its genesis by the same variable the node client library's does: the one of the journeys is replaced for it
+    singularGenesis <- lookupEnv "KERI_SINGULAR_GENESIS_DIR"
+    scratch <- freshScratch "facade-devnet"
+    let overridden = ["TMPDIR"] <> ["E2E_GENESIS_DIR" | Just _ <- [singularGenesis]]
+        process =
+            (Proc.proc launcher (["--protocol-version", "11" | protocolEleven]))
+                { Proc.std_out = Proc.CreatePipe
+                , Proc.env =
+                    Just
+                        ( [("TMPDIR", scratch)]
+                            <> [("E2E_GENESIS_DIR", dir) | Just dir <- [singularGenesis]]
+                            <> filter ((`notElem` overridden) . fst) inherited
+                        )
+                , Proc.cwd = Just scratch
+                }
+    withinSecs seconds "facade devnet" $
+        Proc.withCreateProcess process $ \_ mout _ handle -> do
+            out <- maybe (fail "facade devnet: no standard output") pure mout
+            first <- withinSecs 600 "facade devnet settings" (hGetLine out)
+            settings <- either fail pure (eitherDecodeStrict' (B8.pack first)) :: IO Value
+            sock <- case settings of
+                Object o | Just (String s) <- KeyMap.lookup "privateProbeSocket" o -> pure (Text.unpack s)
+                _ -> fail ("facade devnet: no probe socket in its settings: " <> first)
+            writeFile (takeDirectory sock </> "facade-settings.json") first
+            lsq <- newLSQChannel 16
+            ltxs <- newLTxSChannel 16
+            client <- async $ runNodeClient devnetMagic sock lsq ltxs
+            ( do
+                    let provider = mkN2CProvider lsq
+                    when protocolEleven (assertPV11Enacted provider)
+                    prepareWallet provider (mkN2CSubmitter ltxs) genesisAddr
+                    started <- nowMs
+                    action started sock lsq ltxs
+                )
+                `finally` (cancel client >> Proc.terminateProcess handle)
+
+{- | The provider flags of a command of a journey on that chain: its URL, its network, and the directory of its network time, as the chain
+printed them. The socket is the one the journey was given.
+-}
+providerArgsFor :: FilePath -> IO [String]
+providerArgsFor sock = do
+    settings <- eitherDecodeFileStrict (takeDirectory sock </> "facade-settings.json") >>= either fail pure :: IO Value
+    case settings of
+        Object o
+            | Just (String url) <- KeyMap.lookup "providerUrl" o
+            , Just (String time) <- KeyMap.lookup "networkTimeDirectory" o ->
+                pure ["--koios-url", Text.unpack url, "--network-magic", "42", "--network-time", Text.unpack time]
+        _ -> fail "the facade devnet's settings name no provider"
 -- | Every path under a directory, relative to it.
 directoryTree :: FilePath -> IO [FilePath]
 directoryTree root = do
@@ -6384,7 +6447,7 @@ policy from the seed the identity names, under the hash the record states. The j
 size, and the command's own report.
 -}
 attestedDeployJourney :: Integer -> FilePath -> LSQChannel -> LTxSChannel -> IO ()
-attestedDeployJourney startedAt socket lsq ltxs = do
+attestedDeployJourney _startedAt socket lsq ltxs = do
     blueprintPath <-
         lookupEnv "KERI_ATTESTED_BLUEPRINT" >>= maybe (fail "KERI_ATTESTED_BLUEPRINT not set") pure
     let provider = mkN2CProvider lsq
@@ -6395,43 +6458,24 @@ attestedDeployJourney startedAt socket lsq ltxs = do
         keyFile = scratch </> "payment.skey"
     Dir.createDirectory workDir
     writeFile keyFile (signingKeyEnvelope genesisSignKey)
-    address <- either fail pure (testAddressText genesisAddr)
-    let magic = fromIntegral (unNetworkMagic devnetMagic) :: Integer
-        term name value = [name, show (value :: Integer)]
+    -- the provider of the chain the journey was given, and the terms the command still takes: the deposit, the bond, the premium and the carrier are the release's
+    providerFlags <- providerArgsFor socket
+    inherited <- getEnvironment
+    let term name value = [name, show (value :: Integer)]
         args =
-            [ "registry"
-            , "deploy"
-            , "--network-magic"
-            , show magic
-            , "--blueprint"
-            , blueprintPath
-            , "--node-socket"
-            , socket
-            , "--funding-address"
-            , address
-            , "--signing-key-file"
-            , keyFile
-            , "--timeout-seconds"
-            , "300"
-            ]
+            ["registry", "deploy", "--blueprint", blueprintPath, "--wallet-skey", keyFile]
+                <> providerFlags
                 <> term "--registration-cost" (registrationCost params')
                 <> term "--minimum-tip" (minimumTip params')
                 <> term "--process-time" (processTime params')
                 <> term "--booking-width" (bookingWidth params')
-                <> term "--deposit" (termsDeposit (registryCheckpointTerms terms))
-                <> term "--freeze-bond" (termsFreezeBond (registryCheckpointTerms terms))
-                <> term "--premium" (termsPremium (registryCheckpointTerms terms))
                 <> term "--minimum-ada" (registryMinimumAda terms)
-                <> term "--termination-carrier" (registryTerminationCarrier terms)
-    -- the network time of the devnet, as the other deployment journeys give it
-    timeDirectory <- journeyTimeSource scratch provider startedAt
-    inherited <- getEnvironment
     (code, out, err) <-
         withinSecs 3_000 "ckeri registry deploy (attested)" $
             Proc.readCreateProcessWithExitCode
-                (Proc.proc "ckeri" (args <> ["--network-time", timeDirectory]))
+                (Proc.proc "ckeri" args)
                     { Proc.cwd = Just workDir
-                    , Proc.env = Just (("SINGULAR_NETWORK_TIME", "/nonexistent/network-time") : inherited)
+                    , Proc.env = Just inherited
                     }
                 ""
     dbg ("ckeri registry deploy (attested) stdout:\n" <> out)

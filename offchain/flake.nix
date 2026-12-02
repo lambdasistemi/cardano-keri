@@ -1339,6 +1339,8 @@
               text = ''
                 export KERI_CHECKPOINT_BLUEPRINT="${keriDeployedBlueprintPath}"
                 export KERI_ATTESTED_BLUEPRINT="${blueprint}"
+                export KERI_SINGULAR_DEVNET="${inputs.singularDevnet.packages.${system}.devnet}/bin/devnet"
+                export KERI_SINGULAR_GENESIS_DIR="${inputs.singularDevnet}/e2e-test/genesis"
                 export KERI_BOARD_MANIFEST="${inputs.deployPreprod}/board-manifest.json"
                 # #263: the recovered deployed board artifact, distinct from
                 # the source-built checkpoint blueprint above.
@@ -1378,6 +1380,8 @@
                 # the blueprint of the deployed generation, unless a control names another to be judged
                 export KERI_CHECKPOINT_BLUEPRINT="''${KERI_CHECKPOINT_BLUEPRINT:-${keriDeployedBlueprintPath}}"
                 export KERI_ATTESTED_BLUEPRINT="${blueprint}"
+                export KERI_SINGULAR_DEVNET="${inputs.singularDevnet.packages.${system}.devnet}/bin/devnet"
+                export KERI_SINGULAR_GENESIS_DIR="${inputs.singularDevnet}/e2e-test/genesis"
                 export KERI_BOARD_MANIFEST="${inputs.deployPreprod}/board-manifest.json"
                 export KERI_BOARD_BLUEPRINT="${inputs.deployPreprod}/endpoint-board-blueprint.json"
                 exec ${deploymentTestsExe}/bin/deployment-tests "$@"
@@ -1422,6 +1426,8 @@
                 export KERI_CHECKPOINT_BLUEPRINT="${keriDeployedBlueprintPath}"
                 export KERI_TEST_RELEASE_BLUEPRINT="${testReleaseBlueprint}"
                 export KERI_ATTESTED_BLUEPRINT="${blueprint}"
+                export KERI_SINGULAR_DEVNET="${inputs.singularDevnet.packages.${system}.devnet}/bin/devnet"
+                export KERI_SINGULAR_GENESIS_DIR="${inputs.singularDevnet}/e2e-test/genesis"
                 cd "${inputs.cardano-node-clients}"
                 e2e-tests --match "#136 register a small identity end to end" --match "#343 consumer predicate on the local chain" --match "#351 ckeri registry deploy creates" "$@"
                 # The registry journey runs on its own, and the runner fails when its selection matches no
@@ -1459,6 +1465,8 @@
                 export KERI_CAGE_BLUEPRINT="${blueprint}"
                 export KERI_CHECKPOINT_BLUEPRINT="${keriDeployedBlueprintPath}"
                 export KERI_ATTESTED_BLUEPRINT="${blueprint}"
+                export KERI_SINGULAR_DEVNET="${inputs.singularDevnet.packages.${system}.devnet}/bin/devnet"
+                export KERI_SINGULAR_GENESIS_DIR="${inputs.singularDevnet}/e2e-test/genesis"
                 cd "${inputs.cardano-node-clients}"
                 exec e2e-tests --match "#351 measurement" "$@"
               '';
@@ -1501,6 +1509,8 @@
                 export E2E_GENESIS_DIR="${inputs.cardano-node-clients}/e2e-test/genesis"
                 export KERI_CHECKPOINT_BLUEPRINT="${keriDeployedBlueprintPath}"
                 export KERI_ATTESTED_BLUEPRINT="${blueprint}"
+                export KERI_SINGULAR_DEVNET="${inputs.singularDevnet.packages.${system}.devnet}/bin/devnet"
+                export KERI_SINGULAR_GENESIS_DIR="${inputs.singularDevnet}/e2e-test/genesis"
                 cd "${inputs.cardano-node-clients}"
                 exec e2e-tests --match "#175 follower live leg" "$@"
               '';

@@ -3,9 +3,15 @@
 #   journey-deploy-routes.sh DEVNET SINGULAR CKERI BLUEPRINT
 # DEVNET is Singular's `devnet` launcher, SINGULAR its command, CKERI the packaged command, BLUEPRINT the compiled validators.
 # The chain is started once and funds two wallets from their public addresses: one signs with a key file, the other with a vault made by
-# Singular's own `wallet create`. Each deployment must end with exit 0, its two files, and the outputs they name on the chain, read over
-# the provider's HTTP interface. A wallet that signs elsewhere (an address and a bundle file) is run last: until the bundle is
-# written, the command must refuse it by name, nothing created.
+# Singular's own `wallet create`.
+#   key file and vault: exit 0, exactly the two files, exactly ten distinct references named by the record, and for each of them the provider
+#     answers 200 with one row of exactly that transaction id and index that is not spent.
+#   external signer (an address and a new bundle file): Singular's native staged exit (19) and receipt (waiting for signatures, the nine bodies
+#     of the deployment in order), a bundle file whose nine identities are the receipt's in the same order and which Singular's own signing
+#     decodes (it refuses identities that are not those of the bodies), nothing sent (the provider's own exchange log holds no submission), no
+#     transaction of the bundle on the chain, no record files. The command's present refusal is baseline evidence only and satisfies none of it.
+# Controls, run first on the same chain: the checks refuse an empty bundle with exit 17, corrupt bytes with exit 0, unrelated text with exit 42
+# and an extra artifact, and the row check refuses a truncated set, an error object, a spent row and a row of another reference.
 set -uo pipefail
 devnet=${1:?usage: journey-deploy-routes.sh DEVNET SINGULAR CKERI BLUEPRINT}
 singular=${2:?}
@@ -26,9 +32,29 @@ cleanup() {
 }
 trap cleanup EXIT
 
-# the key-file wallet: a key of the journey's own, in the shape of a key file
+# ---------------------------------------------------------------------------------------------------------------------------------------
+# The row check: a reference is proved unspent by a successful answer holding exactly one row of that transaction id and index, not spent.
+# ---------------------------------------------------------------------------------------------------------------------------------------
+# proves_unspent REF HTTP_CODE BODY: 0 when proved, 1 when not (every other case fails closed)
+proves_unspent() {
+  local ref=$1 code=$2 body=$3 txid=${1%%#*} ix=${1##*#}
+  [[ $code == 200 ]] || return 1
+  printf '%s' "$body" | jq -e --arg txid "$txid" --argjson ix "$ix" \
+    'type == "array" and length == 1 and (.[0] | type == "object" and .tx_hash == $txid and .tx_index == $ix and .is_spent == false)' >/dev/null 2>&1
+}
+
+# the references a record names: exactly ten distinct ones, or the empty set
+record_refs() {
+  local refs
+  refs=$(jq -r '[.. | objects | select(has("transaction_id") and has("index")) | "\(.transaction_id)#\(.index)"] | unique | .[]' "$1" 2>/dev/null) || return 1
+  [[ $(printf '%s\n' "$refs" | grep -c .) == 10 ]] || return 1
+  printf '%s\n' "$refs"
+}
+
+# ---------------------------------------------------------------------------------------------------------------------------------------
+# The chain and the wallets
+# ---------------------------------------------------------------------------------------------------------------------------------------
 printf '{"type":"PaymentSigningKeyShelley_ed25519","description":"","cborHex":"5820%s"}\n' "$(printf '5a%.0s' {1..32})" >"$work/payment.skey"
-# the vault wallet: made by Singular's code, its address read from what it prints
 printf 'journey-passphrase\njourney-passphrase\n' | "$singular" wallet create --vault "$work/wallet.vault" --network-magic 42 --passphrase-fd 0 >"$work/vault.out" 2>"$work/vault.err" ||
   {
     fail "singular wallet create: $(head -c 200 "$work/vault.err")"
@@ -39,8 +65,8 @@ vault_address=$(grep -o 'addr_test[0-9a-z]*' "$work/vault.out" | head -1)
   fail "no address from the vault: $(head -c 200 "$work/vault.out")"
   exit 1
 }
-# the key-file wallet's address: the chain is asked to fund the key's own address, which `devnet` reads from the key file
-( cd "$work" && TMPDIR=$home exec "$devnet" --fund-skey "$work/payment.skey" --fund-outputs 6 --fund-lovelace 2000000000 \
+mkdir "$work/evidence"
+( cd "$work" && TMPDIR=$home exec "$devnet" --evidence-dir "$work/evidence" --fund-skey "$work/payment.skey" --fund-outputs 6 --fund-lovelace 2000000000 \
   --fund-address "$vault_address:6:2000000000" ) >"$work/devnet.out" 2>"$work/devnet.err" &
 devpid=$!
 for _ in $(seq 1 120); do
@@ -56,31 +82,152 @@ timedir=$(printf '%s' "$settings" | jq -r '.networkTimeDirectory // empty')
   exit 1
 }
 ok "the chain is up at $url"
+exchange_log=$work/evidence/independent-facade-sources.jsonl
 
 provider=(--koios-url "$url" --network-magic 42 --network-time "$timedir")
 terms=(--registration-cost 1000000 --minimum-tip 500000 --process-time 90000 --booking-width 60000 --minimum-ada 2000000)
 
-# check <label> <directory>: the two files are there and name outputs the chain holds
+# the provider's own record of what was sent to the node: the submissions it forwarded, and the requests to its submission endpoint
+sends() {
+  [[ -f $exchange_log ]] || {
+    echo "unreadable"
+    return
+  }
+  jq -s '[.[] | select(.kind == "actual-node-submission" or (.kind == "http-ledger-exchange" and (.path | endswith("/submittx"))))] | length' "$exchange_log" 2>/dev/null || echo "unreadable"
+}
+utxo_refs() {
+  curl -s -m 20 -X POST -H 'content-type: application/json' -d "{\"_addresses\":[\"$1\"]}" "$url/address_utxos" |
+    jq -r 'if type == "array" then [.[] | "\(.tx_hash)#\(.tx_index)"] | sort | .[] else "ERROR" end'
+}
+http_row() {
+  local ref=$1 out
+  out=$(curl -s -m 20 -w '\n%{http_code}' -X POST -H 'content-type: application/json' -d "{\"_utxo_refs\":[\"$ref\"]}" "$url/utxo_info") || return 1
+  printf '%s' "$out"
+}
+
+# ---------------------------------------------------------------------------------------------------------------------------------------
+# Controls of the row check (offline) and of the external acceptance (on this chain, against commands that are wrong on purpose)
+# ---------------------------------------------------------------------------------------------------------------------------------------
+good_ref=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa#3
+good_body='[{"tx_hash":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","tx_index":3,"is_spent":false}]'
+control_rows() {
+  local c=0
+  proves_unspent "$good_ref" 200 "$good_body" || {
+    fail "control: a good row was refused"
+    c=1
+  }
+  proves_unspent "$good_ref" 200 '[]' && { fail "control: an empty answer was accepted"; c=1; }
+  proves_unspent "$good_ref" 200 '{"sourceFailure":"user error"}' && { fail "control: an error object was accepted"; c=1; }
+  proves_unspent "$good_ref" 400 "$good_body" && { fail "control: a failed answer was accepted"; c=1; }
+  proves_unspent "$good_ref" 200 '[{"tx_hash":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","tx_index":3,"is_spent":true}]' && { fail "control: a spent row was accepted"; c=1; }
+  proves_unspent "$good_ref" 200 '[{"tx_hash":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","tx_index":3,"is_spent":false}]' && { fail "control: a row of another transaction was accepted"; c=1; }
+  proves_unspent "$good_ref" 200 '[{"tx_hash":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","tx_index":4,"is_spent":false}]' && { fail "control: a row of another index was accepted"; c=1; }
+  proves_unspent "$good_ref" 200 "[${good_body:1:-1},${good_body:1:-1}]" && { fail "control: two rows were accepted"; c=1; }
+  printf '%s' '{"a":{"transaction_id":"x","index":0}}' >"$work/short.json"
+  record_refs "$work/short.json" >/dev/null && { fail "control: a truncated set of references was accepted"; c=1; }
+  return $c
+}
+rows_before=$failed
+control_rows && ok "the row check refuses an empty answer, an error object, a failed answer, a spent row, another transaction's or index's row, two rows and a truncated set"
+
+# external_acceptance CKERI_COMMAND DIRECTORY: runs the external deployment in DIRECTORY and prints one FAIL line to standard error for each unmet
+# requirement; the result is the number of unmet requirements (0 only when all hold)
+external_acceptance() {
+  local command=$1 dir=$2
+  local bundle=$dir.bundle code unmet=0 before_sends before_utxos identities bundle_ids witness_dir witnessed
+  mkdir -p "$dir"
+  before_sends=$(sends)
+  before_utxos=$(utxo_refs "$vault_address")
+  ( cd "$dir" && "$command" registry deploy --blueprint "$blueprint" --wallet-address "$vault_address" --bundle "$bundle" "${provider[@]}" "${terms[@]}" >"$dir.out" 2>"$dir.err" )
+  code=$?
+  req() { # req DESCRIPTION CONDITION-EXIT-STATUS
+    if [[ $2 -ne 0 ]]; then
+      printf 'FAIL external: %s\n' "$1" >&2
+      unmet=$((unmet + 1))
+    fi
+  }
+  req "the native staged exit 19, not $code" $((code == 19 ? 0 : 1))
+  jq -e '.outcome == "waiting-for-signatures" and .command == "registry deploy"' "$dir.out" >/dev/null 2>&1
+  req "the receipt on standard output is Singular's staged receipt of registry deploy" $?
+  identities=$(jq -r '.bundle.transactions[]?.identity' "$dir.out" 2>/dev/null)
+  [[ $(printf '%s\n' "$identities" | grep -cE '^[0-9a-f]{64}$') == 9 && $(printf '%s\n' "$identities" | sort -u | grep -c .) == 9 ]]
+  req "the receipt names nine distinct 64-hex body identities" $?
+  [[ -s $bundle ]] && jq -e . "$bundle" >/dev/null 2>&1
+  req "the bundle file exists and is a document" $?
+  bundle_ids=$(jq -r '.transactions[]?.identity // empty' "$bundle" 2>/dev/null)
+  [[ -n $identities && $identities == "$bundle_ids" ]]
+  req "the bundle's nine identities are the receipt's, in the same order" $?
+  jq -e '[.transactions[]? | (.envelope | type == "string" and length > 0)] | length == 9 and all' "$bundle" >/dev/null 2>&1
+  req "the bundle holds nine envelopes" $?
+  # Singular's own signing decodes every body and refuses a bundle whose identities are not those of its bodies: one witness file per body
+  witness_dir=$dir.witnesses
+  printf 'journey-passphrase\n' | "$singular" wallet sign --vault "$work/wallet.vault" --passphrase-fd 0 --out "$witness_dir" "$bundle" >"$dir.sign.out" 2>"$dir.sign.err"
+  req "Singular's signing decodes the bundle and its bodies carry the identities it names" $?
+  witnessed=$(ls "$witness_dir" 2>/dev/null | sed 's/\.witness$//' | sort | tr '\n' ' ')
+  [[ -n $identities && $witnessed == "$(printf '%s\n' "$identities" | sort | tr '\n' ' ')" ]]
+  req "the witness files are named by exactly the nine identities" $?
+  # nothing was sent: the provider's own log holds no submission, and the wallet's outputs and the nine bodies are as before
+  [[ $before_sends =~ ^[0-9]+$ && $(sends) == "$before_sends" ]]
+  req "the provider's exchange log holds no submission since the command started" $?
+  [[ $before_utxos != ERROR && $before_utxos == "$(utxo_refs "$vault_address")" ]]
+  req "the wallet's outputs are as before" $?
+  for id in $identities; do
+    [[ $(curl -s -m 20 -X POST -H 'content-type: application/json' -d "{\"_tx_hashes\":[\"$id\"]}" "$url/tx_info" | jq -r 'if type == "array" then length else -1 end') == 0 ]]
+    req "body $id is not on the chain" $?
+  done
+  [[ -z $(ls -A "$dir") ]]
+  req "no artifact besides the bundle: the working directory is empty, found '$(ls -A "$dir" | tr '\n' ' ')'" $?
+  return $unmet
+}
+
+# fakes: commands that are wrong on purpose. Each must be refused by the acceptance (at least one unmet requirement).
+fake() { # fake NAME BODY
+  local path=$work/fake-$1
+  {
+    printf '#!/usr/bin/env bash\nbundle=\nwhile [[ $# -gt 0 ]]; do [[ $1 == --bundle ]] && bundle=$2; shift; done\n'
+    printf '%s\n' "$2"
+  } >"$path"
+  chmod +x "$path"
+  printf '%s' "$path"
+}
+control_fakes() {
+  local c=0 fk n
+  fk=$(fake empty-17 ': >"$bundle"; exit 17')
+  n=$(external_acceptance "$fk" "$work/control-empty" 2>/dev/null; echo $?); [[ ${n##*$'\n'} -gt 0 ]] || { fail "control: an empty bundle with exit 17 was accepted"; c=1; }
+  fk=$(fake corrupt-0 'printf "\377\000corrupt" >"$bundle"; exit 0')
+  n=$(external_acceptance "$fk" "$work/control-corrupt" 2>/dev/null; echo $?); [[ ${n##*$'\n'} -gt 0 ]] || { fail "control: corrupt bytes with exit 0 were accepted"; c=1; }
+  fk=$(fake marker-42 'printf "waiting-for-signatures registry deploy\n" >"$bundle"; : >extra-artifact; echo "{\"outcome\":\"waiting-for-signatures\"}"; exit 42')
+  n=$(external_acceptance "$fk" "$work/control-marker" 2>/dev/null; echo $?); [[ ${n##*$'\n'} -gt 0 ]] || { fail "control: unrelated text with exit 42 and an extra artifact was accepted"; c=1; }
+  return $c
+}
+control_fakes && ok "the external acceptance refuses an empty bundle with exit 17, corrupt bytes with exit 0, and unrelated text with exit 42 and an extra artifact"
+
+# ---------------------------------------------------------------------------------------------------------------------------------------
+# The deployments
+# ---------------------------------------------------------------------------------------------------------------------------------------
+# check LABEL DIRECTORY: exactly the two files, ten distinct references, each proved unspent by a successful answer of the provider
 check() {
-  local label=$1 dir=$2 listing refs ref found
+  local label=$1 dir=$2 listing refs ref answer proved=0
   listing=$(ls "$dir" | tr '\n' ' ')
   [[ $listing == "reference-outputs.json release-identity.json " ]] || {
     fail "$label: the directory holds '$listing'"
     return
   }
-  refs=$(jq -r '[.. | objects | select(has("transaction_id") and has("index")) | "\(.transaction_id)#\(.index)"] | unique | .[]' "$dir/reference-outputs.json" 2>/dev/null)
-  [[ -n $refs ]] || {
-    fail "$label: no output reference in reference-outputs.json"
+  refs=$(record_refs "$dir/reference-outputs.json") || {
+    fail "$label: reference-outputs.json does not name exactly ten distinct references"
     return
   }
   for ref in $refs; do
-    found=$(curl -s -m 20 -X POST -H 'content-type: application/json' -d "{\"_utxo_refs\":[\"$ref\"]}" "$url/utxo_info" | jq -r 'length')
-    [[ $found == 1 ]] || fail "$label: the chain does not hold $ref"
+    answer=$(http_row "$ref") || {
+      fail "$label: no answer for $ref"
+      continue
+    }
+    if proves_unspent "$ref" "${answer##*$'\n'}" "${answer%$'\n'*}"; then proved=$((proved + 1)); else fail "$label: $ref is not proved unspent by the provider: ${answer:0:200}"; fi
   done
-  ok "$label: both files written, and the chain holds the $(printf '%s\n' "$refs" | wc -l) outputs they name"
+  [[ $proved == 10 ]] && ok "$label: both files written, and the provider proves each of the ten distinct references unspent"
 }
 
-mkdir "$work/key" "$work/vault" "$work/bundle"
+mkdir "$work/key" "$work/vault"
 ( cd "$work/key" && "$ckeri" registry deploy --blueprint "$blueprint" --wallet-skey "$work/payment.skey" "${provider[@]}" "${terms[@]}" >"$work/key.out" 2>"$work/key.err" )
 code=$?
 if [[ $code -eq 0 ]]; then check "the key file route" "$work/key"; else fail "the key file route: exit $code: $(tail -c 300 "$work/key.err")"; fi
@@ -89,51 +236,7 @@ if [[ $code -eq 0 ]]; then check "the key file route" "$work/key"; else fail "th
 code=$?
 if [[ $code -eq 0 ]]; then check "the vault route" "$work/vault"; else fail "the vault route: exit $code: $(tail -c 300 "$work/vault.err")"; fi
 
-# the external route, acceptance: an address and a new bundle file. The command must end with exit 0 and Singular's staged receipt on standard
-# output (outcome waiting-for-signatures, the nine bodies of the deployment), write the bundle file, SUBMIT NOTHING (the wallet holds the
-# outputs it held, none of the bodies is on the chain) and leave no record files, which are written only after the chain shows the deployment.
-# A refusal, however well named, does not satisfy any of it.
-utxo_refs() {
-  curl -s -m 20 -X POST -H 'content-type: application/json' -d "{\"_addresses\":[\"$1\"]}" "$url/address_utxos" |
-    jq -r '[.[] | "\(.tx_hash)#\(.tx_index)"] | sort | .[]'
-}
-before=$(utxo_refs "$vault_address")
-bundle=$work/deploy.bundle
-( cd "$work/bundle" && "$ckeri" registry deploy --blueprint "$blueprint" --wallet-address "$vault_address" --bundle "$bundle" "${provider[@]}" "${terms[@]}" >"$work/bundle.out" 2>"$work/bundle.err" )
-code=$?
-external=0
-[[ $code -eq 0 ]] || {
-  fail "the external route: exit $code, want 0: $(grep -m1 . "$work/bundle.err" | head -c 200)"
-  external=1
-}
-outcome=$(jq -r '.outcome // empty' "$work/bundle.out" 2>/dev/null)
-[[ $outcome == "waiting-for-signatures" ]] || {
-  fail "the external route: the receipt on standard output says outcome '$outcome', want waiting-for-signatures"
-  external=1
-}
-bodies=$(jq -r '.bundle.transactions | length' "$work/bundle.out" 2>/dev/null)
-[[ $bodies == 9 ]] || {
-  fail "the external route: the receipt names $bodies bodies, want the 9 of the deployment"
-  external=1
-}
-[[ -s $bundle ]] || {
-  fail "the external route: no bundle file at $bundle"
-  external=1
-}
-[[ $before == "$(utxo_refs "$vault_address")" ]] || {
-  fail "the external route: the wallet's outputs changed: something was submitted"
-  external=1
-}
-for id in $(jq -r '.bundle.transactions[]?.identity' "$work/bundle.out" 2>/dev/null); do
-  found=$(curl -s -m 20 -X POST -H 'content-type: application/json' -d "{\"_tx_hashes\":[\"$id\"]}" "$url/tx_info" | jq -r 'length')
-  [[ $found == 0 ]] || {
-    fail "the external route: body $id is on the chain"
-    external=1
-  }
-done
-[[ -z $(ls "$work/bundle") ]] || {
-  fail "the external route left files before the deployment is on the chain: $(ls "$work/bundle" | tr '\n' ' ')"
-  external=1
-}
-[[ $external -eq 0 ]] && ok "the external route: the bundle of $bodies bodies is written, waiting for signatures, nothing submitted, no record files"
+external_acceptance "$ckeri" "$work/external"
+unmet=$?
+if [[ $unmet -eq 0 ]]; then ok "the external route: the staged exit and receipt, nine ordered bodies decoded by Singular, nothing sent, nothing else written"; else failed=$((failed + unmet)); fi
 exit "$failed"

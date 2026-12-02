@@ -1,31 +1,33 @@
 {-# LANGUAGE LambdaCase #-}
+{-# LANGUAGE TypeApplications #-}
 
 {- |
 Module      : Cardano.KERI.Deployment.RegistryKeySource
-Description : Where the registry commands take their signing key from
+Description : Opening the signer the registry commands sign with
 
-@ckeri registry deploy|register|fold|return@ sign with one key: the payment
-signing-key envelope of a file, or the key of a wallet vault opened with a
-passphrase. Exactly one source is given. The vault and the passphrase rules are
-those of the @singular@ command line; they are read from its modules, not
-restated here.
+@ckeri registry deploy|register|advance|fold|return@ read their signer through
+Singular's flag group: a payment signing-key file, a wallet vault with the
+descriptor its passphrase is read from, or an external address with the bundle
+file the unsigned transactions go to. This module opens the signer the command
+line named, once, before anything is read or built, and says the payer's address:
+a key file's wallet and a vault's opened wallet give theirs, an external signer
+gives the address it was given. The vault and passphrase rules are those of the
+@singular@ command line, read from its modules and not restated here.
 
-The key a vault holds is handed on as an envelope and never as a path: nothing is
-written, and the envelope shows as a marker wherever it is shown.
+A vault's key is held in memory for the run only and shows as its address alone.
 -}
 module Cardano.KERI.Deployment.RegistryKeySource (
-    signingKeyFileSetting,
-    vaultSetting,
-    passphraseFdSetting,
-    bundleSetting,
-    KeySourceRefusal,
-    renderKeySourceRefusal,
-    resolveKeySource,
+    OpenedSigner (..),
+    SignerRefusal (..),
+    renderSignerRefusal,
+    openSigner,
 ) where
 
-import Cardano.KERI.Deployment.NodeSocketRuntime (KeySource (..))
-import Data.Aeson qualified as Aeson
-import OptEnvConf qualified as Opt
+import Control.Exception (SomeException, try)
+import Data.Text (Text)
+import Data.Text qualified as T
+import Data.Word (Word32)
+import Singular.CLI.FlagGroup (OpenedVault (..), Signer (..), signerAddress)
 import Singular.CLI.Passphrase (
     Confirmation (AskOnce),
     PassphraseRefusal,
@@ -39,71 +41,25 @@ import Singular.CLI.Vault (
     openVault,
     readVaultFile,
     renderVaultRefusal,
-    signKeyEnvelope,
  )
+import Singular.Registry.Wallet (Wallet (..), bech32Address, loadWallet, walletFromSignKey)
 
--- | @--signing-key-file@: a Cardano payment signing-key envelope, accepted beside the vault.
-signingKeyFileSetting :: Opt.Parser (Maybe FilePath)
-signingKeyFileSetting =
-    Opt.optional $
-        Opt.setting
-            [ Opt.reader Opt.str
-            , Opt.option
-            , Opt.long "signing-key-file"
-            , Opt.env "CKERI_SIGNING_KEY_FILE"
-            , Opt.conf "signing-key-file"
-            , Opt.metavar "VALUE"
-            , Opt.help "Cardano payment signing-key envelope, accepted; give --vault instead, which is the supported way"
-            ]
+-- | The signer a run signs with, opened, and the address of the payer.
+data OpenedSigner = OpenedSigner
+    { openedSigner :: !Signer
+    -- ^ what the opener is handed: a vault is replaced by the wallet it opened
+    , openedPayer :: !Text
+    -- ^ the payer's address
+    }
 
--- | @--vault@: the wallet vault that signs, made by @singular wallet create@.
-vaultSetting :: Opt.Parser (Maybe FilePath)
-vaultSetting =
-    Opt.optional $
-        Opt.setting
-            [ Opt.reader Opt.str
-            , Opt.option
-            , Opt.long "vault"
-            , Opt.env "CKERI_VAULT"
-            , Opt.conf "vault"
-            , Opt.metavar "VALUE"
-            , Opt.help "The wallet vault that signs, made by `singular wallet create`: the supported way; its passphrase is read from --passphrase-fd"
-            ]
-
--- | @--passphrase-fd@: the descriptor the vault's passphrase is read from, given on the command line alone.
-passphraseFdSetting :: Opt.Parser (Maybe Int)
-passphraseFdSetting =
-    Opt.optional $
-        Opt.setting
-            [ Opt.reader Opt.auto
-            , Opt.option
-            , Opt.long "passphrase-fd"
-            , Opt.metavar "N"
-            , Opt.help "The inherited file descriptor the vault's passphrase is read from, one line; on a development network SINGULAR_PASSPHRASE is read when this is not given"
-            ]
-
--- | @--bundle@: the file the unsigned bundle is written to, for @singular wallet sign@ and @singular submit@; given on the command line alone.
-bundleSetting :: Opt.Parser (Maybe FilePath)
-bundleSetting =
-    Opt.optional $
-        Opt.setting
-            [ Opt.reader Opt.str
-            , Opt.option
-            , Opt.long "bundle"
-            , Opt.metavar "FILE"
-            , Opt.help "The file an unsigned bundle of the transactions is written to, in Singular's bundle format, for `singular wallet sign` and `singular submit`"
-            ]
-
--- | Why the commands refuse to take a key, before a transaction exists.
-data KeySourceRefusal
-    = -- | a key file and a vault were both given
-      KeySourceBoth
-    | -- | neither was
-      KeySourceNeither
+-- | Why the signer could not be opened, before a transaction exists.
+data SignerRefusal
+    = -- | the signing-key file could not be read as a payment key
+      KeyFileUnusable FilePath String
+    | -- | the external address is not a payment-key address
+      ExternalAddressRefused String
     | -- | a vault, and nothing to read its passphrase from
       VaultWithoutPassphrase
-    | -- | a passphrase descriptor, and no vault to open
-      PassphraseWithoutVault
     | -- | the passphrase could not be taken: Singular's refusal
       PassphraseRefused PassphraseRefusal
     | -- | the vault could not be read or opened: Singular's refusal
@@ -113,46 +69,49 @@ data KeySourceRefusal
 {- | The refusal as one line, carrying no secret. What belongs to the vault and to the
 passphrase is said as the @singular@ modules say it.
 -}
-renderKeySourceRefusal :: KeySourceRefusal -> String
-renderKeySourceRefusal = \case
-    KeySourceBoth ->
-        "key-source-both: give --signing-key-file or --vault with --passphrase-fd, not both"
-    KeySourceNeither ->
-        "key-source-neither: give --vault with --passphrase-fd (the supported way) or --signing-key-file"
+renderSignerRefusal :: SignerRefusal -> String
+renderSignerRefusal = \case
+    KeyFileUnusable path why -> "key-file-unusable: " <> path <> ": " <> why
+    ExternalAddressRefused why -> why
     VaultWithoutPassphrase ->
         "vault-without-passphrase: --vault needs --passphrase-fd, or SINGULAR_PASSPHRASE on a development network"
-    PassphraseWithoutVault ->
-        "passphrase-fd-without-vault: --passphrase-fd opens the vault named by --vault, and none was given"
     PassphraseRefused refusal -> renderPassphraseRefusal refusal
     VaultRefused refusal -> renderVaultRefusal refusal
 
-{- | The key the settings name, or the refusal: given the network magic, the
-@--signing-key-file@, the @--vault@ and the @--passphrase-fd@. Nothing is read until the
-choice of source is known to be exactly one, and a key file is only named here, never read.
+{- | Open the signer for a network magic. A key file is loaded as a wallet (its
+address is the payer's) and stays the key-file signer; a vault is opened into the
+wallet its key derives; an external address is checked to be a payment-key address and
+stays as given. Nothing is written.
 -}
-resolveKeySource ::
-    Int -> Maybe FilePath -> Maybe FilePath -> Maybe Int -> IO (Either KeySourceRefusal KeySource)
-resolveKeySource magic file vault descriptor = case (file, vault, descriptor) of
-    (Just _, Just _, _) -> refuse KeySourceBoth
-    (Nothing, Nothing, Nothing) -> refuse KeySourceNeither
-    (Nothing, Nothing, Just _) -> refuse PassphraseWithoutVault
-    (Just _, Nothing, Just _) -> refuse PassphraseWithoutVault
-    (Just path, Nothing, Nothing) -> pure (Right (KeyFile path))
-    (Nothing, Just vaultPath, _) ->
-        sourceFor (fromIntegral magic) descriptor >>= \case
+openSigner :: Word32 -> Signer -> IO (Either SignerRefusal OpenedSigner)
+openSigner magic = \case
+    signer@(SignerKeyFile path) ->
+        try @SomeException (loadWallet magic path) >>= \case
+            Left why -> refuse (KeyFileUnusable path (firstLine (show why)))
+            Right wallet -> pure (Right (OpenedSigner signer (payerOf wallet)))
+    signer@(SignerExternal address _) ->
+        pure $ case signerAddress address of
+            Left why -> Left (ExternalAddressRefused why)
+            Right _ -> Right (OpenedSigner signer address)
+    SignerVault vault descriptor ->
+        sourceFor magic descriptor >>= \case
             Left refusal -> refuse (PassphraseRefused refusal)
             Right PassphraseTerminal -> refuse VaultWithoutPassphrase
-            Right source -> openVaultWith source vaultPath
+            Right source -> openVaultWith source vault
+    signer@(SignerVaultOpened (OpenedVault wallet)) ->
+        pure (Right (OpenedSigner signer (payerOf wallet)))
   where
     refuse = pure . Left
-    openVaultWith source vaultPath =
-        readVaultFile vaultPath >>= \case
+    payerOf wallet = T.pack (bech32Address (walletAddr wallet))
+    firstLine = takeWhile (/= '\n')
+    openVaultWith source vault =
+        readVaultFile vault >>= \case
             Left refusal -> refuse (VaultRefused refusal)
             Right bytes ->
                 readPassphrase AskOnce source >>= \case
                     Left refusal -> refuse (PassphraseRefused refusal)
                     Right passphrase -> pure $ case openVault passphrase bytes of
                         Left refusal -> Left (VaultRefused refusal)
-                        Right key -> case Aeson.eitherDecodeStrict' (signKeyEnvelope key) of
-                            Right envelope -> Right (KeyEnvelope envelope)
-                            Left _ -> Left (VaultRefused VaultNotOpened)
+                        Right key ->
+                            let wallet = walletFromSignKey magic key
+                             in Right (OpenedSigner (SignerVaultOpened (OpenedVault wallet)) (payerOf wallet))

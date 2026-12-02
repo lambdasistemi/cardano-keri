@@ -19,15 +19,20 @@ module Cardano.KERI.Deployment.RegistryCommandLine (
     readRegistryLine,
     refusalLines,
     refusalOutcome,
+    RegistrySettings (..),
+    registrySettingsOf,
     ckeriProgram,
     ownFlags,
 ) where
 
+import Cardano.KERI.Deployment.RegistryBookingCommand (RegistryAdvanceSettings (..), RegistryFoldSettings (..), RegistryRegisterSettings (..), RegistryReturnSettings (..))
+import Cardano.KERI.Deployment.RegistryCommand (RegistryDeploySettings (..))
 import Cardano.Ledger.Address (Addr (..))
 import Cardano.Ledger.BaseTypes (Network (..))
 import Control.Monad (forM_, unless)
 import Data.Bifunctor (first)
 import Data.List ((\\))
+import Data.Maybe (fromMaybe, mapMaybe)
 import Data.Text qualified as T
 import Data.Version (makeVersion)
 import Singular.CLI.Command (CLIError (..), refusalHint, renderCLIError)
@@ -56,6 +61,7 @@ import Singular.CLI.Options (
 import Singular.CLI.Trace (TraceRequest)
 import Singular.Registry.ProviderSettings (ProviderSettings (..))
 import System.Exit (ExitCode (..))
+import Text.Read (readMaybe)
 
 -- | The five commands this slice reads.
 data Verb = Deploy | Register | Advance | Fold | Return
@@ -238,3 +244,86 @@ refuseMainNetworkExternal line = case lineSigner line of
                 )
         _ -> Right line
     _ -> Right line
+
+-- | The settings of the command a line names: the five commands' own records, each with the signer and provider the reader gave.
+data RegistrySettings
+    = DeploySettingsOf !RegistryDeploySettings
+    | RegisterSettingsOf !RegistryRegisterSettings
+    | AdvanceSettingsOf !RegistryAdvanceSettings
+    | FoldSettingsOf !RegistryFoldSettings
+    | ReturnSettingsOf !RegistryReturnSettings
+    deriving stock (Show, Eq)
+
+{- | The command's settings from the line the shared reader read: its own flags are looked up by name, a required one that is
+missing is refused as the reader refuses a missing flag, and a number that is not one is refused naming the flag.
+-}
+registrySettingsOf :: RegistryLine -> Either CLIError RegistrySettings
+registrySettingsOf line = case lineVerb line of
+    Deploy ->
+        fmap DeploySettingsOf $
+            RegistryDeploySettings
+                <$> required "--blueprint"
+                <*> pure (lineProvider line)
+                <*> pure (lineSigner line)
+                <*> pure (lineConfirmTimeout line)
+                <*> optionalInteger "--reference-lovelace"
+                <*> pure (withDefault "release-identity.json" (value "--release-identity-out"))
+                <*> pure (withDefault "reference-outputs.json" (value "--reference-record-out"))
+                <*> requiredInteger "--registration-cost"
+                <*> requiredInteger "--minimum-tip"
+                <*> requiredInteger "--process-time"
+                <*> requiredInteger "--booking-width"
+                <*> requiredInteger "--minimum-ada"
+    Register ->
+        fmap RegisterSettingsOf $
+            RegistryRegisterSettings
+                <$> required "--blueprint"
+                <*> pure (lineProvider line)
+                <*> pure (lineSigner line)
+                <*> pure (lineConfirmTimeout line)
+                <*> required "--release-identity"
+                <*> required "--reference-record"
+                <*> required "--kli-export"
+                <*> optionalInteger "--deposit"
+    Advance ->
+        fmap AdvanceSettingsOf $
+            RegistryAdvanceSettings
+                <$> required "--blueprint"
+                <*> pure (lineProvider line)
+                <*> pure (lineSigner line)
+                <*> pure (lineConfirmTimeout line)
+                <*> required "--release-identity"
+                <*> required "--reference-record"
+                <*> fmap T.pack (required "--aid")
+                <*> required "--rotation-export"
+    Fold ->
+        fmap FoldSettingsOf $
+            RegistryFoldSettings
+                <$> required "--blueprint"
+                <*> pure (lineProvider line)
+                <*> pure (lineSigner line)
+                <*> pure (lineConfirmTimeout line)
+                <*> required "--release-identity"
+                <*> required "--reference-record"
+                <*> pure (map T.pack (mapMaybe (\(name, v) -> if name == "--pending" then v else Nothing) (lineFlags line)))
+    Return ->
+        fmap ReturnSettingsOf $
+            RegistryReturnSettings
+                <$> required "--blueprint"
+                <*> pure (lineProvider line)
+                <*> pure (lineSigner line)
+                <*> pure (lineConfirmTimeout line)
+                <*> required "--release-identity"
+                <*> required "--reference-record"
+                <*> fmap T.pack (required "--request")
+  where
+    value name = lookup name (lineFlags line) >>= id
+    required name = maybe (Left (MissingFlag name)) Right (value name)
+    withDefault fallback = fromMaybe fallback
+    optionalInteger name = case value name of
+        Nothing -> Right Nothing
+        Just text -> maybe (Left (BadValue name "is not a non-negative integer")) (Right . Just) (nonNegative text)
+    requiredInteger name = required name >>= maybe (Left (BadValue name "is not a non-negative integer")) Right . nonNegative
+    nonNegative text = case readMaybe text :: Maybe Integer of
+        Just n | n >= 0 -> Just n
+        _ -> Nothing

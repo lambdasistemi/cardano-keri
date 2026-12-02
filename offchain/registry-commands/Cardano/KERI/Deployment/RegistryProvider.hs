@@ -27,16 +27,17 @@ module Cardano.KERI.Deployment.RegistryProvider (
     KoiosOpener,
     KoiosFoldOpener,
     Openers (..),
-    nodeOnly,
-    withProvider,
+    withKoios,
+    koiosAccessOf,
     printHandoffReport,
     transliterateReports,
 ) where
 
 import Cardano.KERI.Deployment.KoiosRegistryRuntime (KoiosAccess (..), KoiosOpened)
 import Cardano.KERI.Deployment.KoiosSubmission (Handoff, renderHandoff)
-import Cardano.KERI.Deployment.NodeSocketRuntime (KeySource, NodeAccess (..), RegistryOpener)
+import Cardano.KERI.Deployment.NodeSocketRuntime (RegistryOpener)
 import Cardano.KERI.Deployment.RegistryChain (RegistryRuntime)
+import Cardano.KERI.Deployment.RegistryKeySource (OpenedSigner (..))
 import Cardano.Ledger.Address (Addr)
 import Control.Monad (forM_)
 import Data.ByteString (ByteString)
@@ -46,6 +47,7 @@ import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Data.Text.Encoding.Error (lenientDecode)
 import OptEnvConf qualified as Opt
+import Singular.Registry.ProviderSettings (ProviderSettings (..))
 import System.IO (hFlush, hGetEncoding, hSetEncoding, mkTextEncoding, stderr, stdout)
 
 -- | What the settings name, as given: a node socket, a Koios URL, a token file.
@@ -227,35 +229,24 @@ data Openers = Openers
     , openersKoiosFold :: KoiosFoldOpener
     }
 
--- | Openers of which only the node's is meant to be reached.
-nodeOnly :: RegistryOpener -> Openers
-nodeOnly open = Openers{openersNode = open, openersKoios = \_ _ -> fail "no Koios opener was given", openersKoiosFold = \_ _ -> fail "no Koios opener was given"}
+{- | Open the Koios provider the reader named, with the signer already opened: the five registry commands reach no other. The
+provider the access names is the one the reader gave (its URL, token file, network magic and time directory), the payer is the
+signer's own address, and the key is the signer the opener is handed.
+-}
+withKoios :: Openers -> ProviderSettings -> OpenedSigner -> ((RegistryRuntime, Addr) -> IO ()) -> IO ()
+withKoios openers settings opened = openersKoios openers (koiosAccessOf settings opened)
 
--- | Open the provider chosen, with what every command is given besides it.
-withProvider ::
-    Openers ->
-    Provider ->
-    Maybe FilePath ->
-    Int ->
-    Text ->
-    KeySource ->
-    Int ->
-    ((RegistryRuntime, Addr) -> IO ()) ->
-    IO ()
-withProvider openers provider time magic funding key timeout use = case provider of
-    OnNode socket -> openersNode openers (NodeAccess magic socket funding key timeout time) use
-    OnKoios url token ->
-        openersKoios
-            openers
-            KoiosAccess
-                { koiosUrl = url
-                , koiosTokenFile = token
-                , koiosNetworkMagic = magic
-                , koiosFundingAddress = funding
-                , koiosSigningKey = key
-                , koiosNetworkTime = time
-                }
-            use
+-- | The access a Koios opener is handed: the provider the reader named, the signer's own address as the payer, and the signer.
+koiosAccessOf :: ProviderSettings -> OpenedSigner -> KoiosAccess
+koiosAccessOf settings opened =
+    KoiosAccess
+        { koiosUrl = T.pack (providerUrl settings)
+        , koiosTokenFile = providerTokenFile settings
+        , koiosNetworkMagic = fromIntegral (providerMagic settings)
+        , koiosFundingAddress = openedPayer opened
+        , koiosSigningKey = openedSigner opened
+        , koiosNetworkTime = providerTimeDirectory settings
+        }
 
 {- | What a handoff came to, and what its attempt count is: printed, flushed,
 as the handoff ends, whatever it came to.

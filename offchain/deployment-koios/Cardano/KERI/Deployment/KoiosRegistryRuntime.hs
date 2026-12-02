@@ -30,6 +30,8 @@ module Cardano.KERI.Deployment.KoiosRegistryRuntime (
     ObservationFailed (..),
 ) where
 
+import Cardano.Crypto.DSIGN.Class (SignKeyDSIGN)
+import Cardano.Crypto.DSIGN.Ed25519 (Ed25519DSIGN)
 import Cardano.KERI.Deployment.KoiosRuntime (KoiosReads (..), koiosReads, wholeAnswers)
 import Cardano.KERI.Deployment.KoiosSettlement (
     Refusal,
@@ -38,7 +40,6 @@ import Cardano.KERI.Deployment.KoiosSettlement (
     renderUnsettlement,
  )
 import Cardano.KERI.Deployment.KoiosSubmission (Handoff (..), HandoffResult (..), renderHandoff, submitHandoff)
-import Cardano.KERI.Deployment.NodeSocketRuntime (KeySource, keySourceEnvelope)
 import Cardano.KERI.Deployment.RegistryChain (RegistryRuntime (..), TransactionUnconfirmed (..), ValidityEnd (..), tryNode)
 import Cardano.KERI.Deployment.RegistryWindow (koiosValidityEnd, resolveTimeSource)
 import Cardano.KERI.Deployment.SingularFunding (singularFundingRules)
@@ -46,7 +47,7 @@ import Cardano.KERI.Deployment.TransactionRuntime (
     TransactionRuntime (..),
     TransactionSigningError,
     renderTransactionId,
-    signWithPaymentKey,
+    signWithSignKey,
     transactionId,
  )
 import Cardano.Ledger.Api.Tx (addrTxWitsL, witsTxL)
@@ -62,7 +63,9 @@ import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Data.Time.Clock.POSIX (getPOSIXTime)
+import Data.Word (Word32)
 import Lens.Micro ((^.))
+import Singular.CLI.FlagGroup (OpenedVault (..), Signer (..))
 import Singular.Provider.Koios.Client (FailureReason (..), Koios (..), defaultClientConfig)
 import Singular.Provider.Koios.Http (HttpConfig (..), defaultHttpConfig, newHttpTransport)
 import Singular.Provider.Koios.Provider (koiosProvider)
@@ -73,6 +76,7 @@ import Singular.Registry.LedgerProvider (AcquireFailure, Acquisition (..), Ledge
 import Singular.Registry.NetworkTime (NetworkTimeFailure (..), validateNetworkTime)
 import Singular.Registry.Signing (SignedTx, assembleSigned)
 import Singular.Registry.TimeSource (TimeSource (..))
+import Singular.Registry.Wallet (Wallet (..), loadWallet)
 
 -- | How a command reaches Koios and who pays.
 data KoiosAccess = KoiosAccess
@@ -80,7 +84,7 @@ data KoiosAccess = KoiosAccess
     , koiosTokenFile :: !(Maybe FilePath)
     , koiosNetworkMagic :: !Int
     , koiosFundingAddress :: !Text
-    , koiosSigningKey :: !KeySource
+    , koiosSigningKey :: !Signer
     , koiosNetworkTime :: !(Maybe FilePath)
     }
     deriving stock (Show, Eq)
@@ -238,8 +242,8 @@ openKoios report access = do
                                     KoiosParts
                                         { partReads = koiosReads client time clock
                                         , partSign = \tx ->
-                                            keySourceEnvelope (koiosSigningKey access)
-                                                >>= either (ioError . userError) (\envelope -> pure (signWithPaymentKey envelope tx))
+                                            signerKey (fromIntegral (koiosNetworkMagic access)) (koiosSigningKey access)
+                                                >>= \key -> pure (Right (signWithSignKey key tx))
                                         , partHandoff = submitHandoff client
                                         , partSettle = koiosSettlement client time (pure (Right source)) (Network magic) confirmation
                                         , partReport = report
@@ -250,3 +254,14 @@ openKoios report access = do
                                 (Right KoiosOpened{openedRuntime = runtime, openedAcquire = acquire provider (Latest (Network magic))})
   where
     clock = (\t -> floor (t * 1_000)) <$> getPOSIXTime
+
+{- | The key a signer signs with: a key file's wallet, or the wallet an opened vault holds. An unopened
+vault never reaches the runtime, and an external signer signs elsewhere: the run writes the bundle for
+it, which this runtime does not.
+-}
+signerKey :: Word32 -> Signer -> IO (SignKeyDSIGN Ed25519DSIGN)
+signerKey magic = \case
+    SignerKeyFile path -> walletSignKey <$> loadWallet magic path
+    SignerVaultOpened (OpenedVault wallet) -> pure (walletSignKey wallet)
+    SignerVault _ _ -> ioError (userError "the vault was not opened before the run signed")
+    SignerExternal{} -> ioError (userError "an external signer signs elsewhere: the bundle it signs is written by the staged run, which this runtime does not carry")

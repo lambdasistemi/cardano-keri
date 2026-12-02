@@ -15,6 +15,8 @@ module Cardano.KERI.CLI (
     Instructions (..),
     runInstructions,
     runInstructionsWith,
+    parseInstructionsFor,
+    registryRefusalLines,
 ) where
 
 import Cardano.KERI.CLI.Backend (
@@ -85,12 +87,8 @@ import Cardano.KERI.Deployment.RegistryBookingCommand (
     RegistryRegisterSettings,
     RegistryReturnSettings,
     openRegistryKoiosRead,
-    registryAdvanceSettingsParser,
-    registryFoldSettingsParser,
     registryReadFlagsParser,
     registryReadMode,
-    registryRegisterSettingsParser,
-    registryReturnSettingsParser,
     runRegistryAdvance,
     runRegistryFold,
     runRegistryReadbackOver,
@@ -99,8 +97,13 @@ import Cardano.KERI.Deployment.RegistryBookingCommand (
  )
 import Cardano.KERI.Deployment.RegistryCommand (
     RegistryDeploySettings,
-    registryDeploySettingsParser,
     runRegistryDeploy,
+ )
+import Cardano.KERI.Deployment.RegistryCommandLine (
+    RegistrySettings (..),
+    readRegistryLine,
+    refusalLines,
+    registrySettingsOf,
  )
 import Cardano.KERI.Deployment.Verify (
     BoardListSettings,
@@ -111,8 +114,16 @@ import Cardano.KERI.Deployment.Verify (
     verifySettingsParser,
  )
 import Control.Exception (IOException, try)
+import Data.List (intercalate)
+import Data.List.NonEmpty (NonEmpty (..))
 import Data.Text qualified as T
 import OptEnvConf qualified as Opt
+import OptEnvConf.Args (parseArgs)
+import OptEnvConf.Capability (allCapabilities)
+import OptEnvConf.EnvMap qualified as EnvMap
+import OptEnvConf.Error (ParseError (..), ParseErrorMessage (..))
+import OptEnvConf.Run (runParserOn)
+import System.Environment (getEnvironment)
 import System.Exit (exitFailure)
 import System.IO (hPutStrLn, stderr)
 
@@ -248,45 +259,6 @@ instance Opt.HasParser Instructions where
                     "board"
                     "Operate the current on-chain endpoint catalog"
                     (Board <$> Opt.subConfig "board" boardCommandParser)
-                , Opt.command
-                    "registry"
-                    "Operate a registry of the current design"
-                    ( Opt.subConfig
-                        "registry"
-                        ( Opt.commands
-                            [ Opt.command
-                                "deploy"
-                                "Create a fresh registry: publish its scripts and create it from a seed"
-                                ( RegistryDeploy
-                                    <$> Opt.subConfig "deploy" registryDeploySettingsParser
-                                )
-                            , Opt.command
-                                "register"
-                                "Book a registration in a registry created by registry deploy"
-                                ( RegistryRegister
-                                    <$> Opt.subConfig "register" registryRegisterSettingsParser
-                                )
-                            , Opt.command
-                                "fold"
-                                "Fold a booked registration into the registry, on a snapshot of its keys"
-                                ( RegistryFold
-                                    <$> Opt.subConfig "fold" registryFoldSettingsParser
-                                )
-                            , Opt.command
-                                "advance"
-                                "Advance a live checkpoint by the controller's signed rotation"
-                                ( RegistryAdvance
-                                    <$> Opt.subConfig "advance" registryAdvanceSettingsParser
-                                )
-                            , Opt.command
-                                "return"
-                                "Return a booked request after its deadline: the refund address it names is paid, the returner keeps the tip"
-                                ( RegistryReturn
-                                    <$> Opt.subConfig "return" registryReturnSettingsParser
-                                )
-                            ]
-                        )
-                    )
                 ]
 
 runInstructions :: Instructions -> IO ()
@@ -452,3 +424,37 @@ dieConcisely :: String -> IO a
 dieConcisely message = do
     hPutStrLn stderr ("ckeri: " <> message)
     exitFailure
+
+{- | The one entry that reads a command line into 'Instructions', shared by the shipped command and the tests. A line of
+the five registry commands (@registry deploy|register|advance|fold|return@) is read by Singular's reader with ckeri's
+declaration, outside opt-env-conf: its refusal comes back as one error carrying the text the reader prints, behind the program
+name, with the usage and the hint. Every other line is read by opt-env-conf as it always was.
+-}
+parseInstructionsFor :: [String] -> IO (Either (NonEmpty ParseError) Instructions)
+parseInstructionsFor args = case args of
+    "registry" : _ -> pure (registryInstructions args)
+    _ -> do
+        environment <- getEnvironment
+        runParserOn
+            allCapabilities
+            Nothing
+            (Opt.settingsParser :: Opt.Parser Instructions)
+            (parseArgs args)
+            (EnvMap.parse environment)
+            Nothing
+
+-- | A registry command line, read by the shared reader: the command's settings, or the refusal as the reader prints it.
+registryInstructions :: [String] -> Either (NonEmpty ParseError) Instructions
+registryInstructions args = case readRegistryLine args >>= registrySettingsOf of
+    Left err -> Left (ParseError Nothing (ParseErrorCheckFailed False (intercalate "\n" (refusalLines args err))) :| [])
+    Right settings -> Right $ case settings of
+        DeploySettingsOf s -> RegistryDeploy s
+        RegisterSettingsOf s -> RegistryRegister s
+        AdvanceSettingsOf s -> RegistryAdvance s
+        FoldSettingsOf s -> RegistryFold s
+        ReturnSettingsOf s -> RegistryReturn s
+
+-- | The lines a refused registry command line prints, as 'registryInstructions' carried them.
+registryRefusalLines :: NonEmpty ParseError -> [String]
+registryRefusalLines errors =
+    concat [lines text | ParseError _ (ParseErrorCheckFailed _ text) <- foldr (:) [] errors]

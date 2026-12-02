@@ -239,6 +239,7 @@ library deployment-koios
     , aeson
     , base                              >=4.18 && <5
     , bytestring
+    , cardano-crypto-class
     , cardano-keri
     , cardano-keri:deployment
     , cardano-ledger-allegra
@@ -257,6 +258,7 @@ library deployment-koios
     , singular-registry
     , singular-registry:koios-http
     , singular-registry:local-services
+    , singular-registry:registry-cli
     , text
     , time
 
@@ -409,7 +411,6 @@ library registry-commands
     , cardano-keri:key-source
     , cardano-ledger-core
     , cardano-node-clients
-    , directory
     , memory                            >=0.18 && <0.19
     , opt-env-conf                      >=0.13 && <0.16
     , singular-registry:local-services
@@ -432,11 +433,10 @@ library key-source
   default-language: GHC2021
   hs-source-dirs:   registry-commands/key-source
   build-depends:
-    , aeson
-    , base                            >=4.18 && <5
-    , cardano-keri:deployment
-    , opt-env-conf                    >=0.13 && <0.16
+    , base                              >=4.18 && <5
+    , singular-registry:local-services
     , singular-registry:registry-cli
+    , text
 
   exposed-modules:  Cardano.KERI.Deployment.RegistryKeySource
 
@@ -995,11 +995,8 @@ test-suite cli-tests
     Cardano.KERI.CLI.CommandSurfaceSpec
     Cardano.KERI.CLI.ProductionSpec
     Cardano.KERI.CLI.RegistryAwareDeploymentSpec
-    Cardano.KERI.CLI.RegistryBookingGroupSpec
-    Cardano.KERI.CLI.RegistryBundleGroupSpec
     Cardano.KERI.CLI.RegistryCommandLineSpec
-    Cardano.KERI.CLI.RegistryGroupSpec
-    Cardano.KERI.CLI.RegistryVaultGroupSpec
+    Cardano.KERI.CLI.RegistrySettingsSpec
     Cardano.KERI.CLI.WriteCompositionBoundarySpec
     Paths_cardano_keri
 

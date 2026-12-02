@@ -31,7 +31,7 @@ module Cardano.KERI.Indexer.Identity (
 
 import Cardano.KERI.AID.CESR (qb64Aid)
 import Cardano.KERI.AID.Checkpoint.Datum (KeyMaterial)
-import Cardano.KERI.AID.Consumer (Clause, Context, Environment, ObservedOutput, consumableForRelease, consumableHolding, releaseWaitingTimeMilliseconds)
+import Cardano.KERI.AID.Consumer (Clause (..), Context, Environment, ObservedOutput, consumableForRelease, consumableHolding, releaseWaitingTimeMilliseconds)
 import Cardano.KERI.AID.Release (ReleaseIdentity, releaseContext, releaseEnvironment)
 import Cardano.KERI.Indexer.Codecs (
     Holding (..),
@@ -45,6 +45,7 @@ import Cardano.KERI.Indexer.Query.Tx (scanAddressTx, watermarkPointTx)
 import Cardano.Node.Client.UTxOIndexer.Columns (Cols)
 import Cardano.Node.Client.UTxOIndexer.Types (BlockHash, SlotNo, TxIn)
 import Data.ByteString (ByteString)
+import Data.List (nub, sortOn)
 import Data.Text (Text)
 import Database.KV.Transaction (Transaction)
 
@@ -153,11 +154,11 @@ notEvaluatedReason =
 the AID and its environment, at the time given (in milliseconds, the unit of the
 datum's @born_at@), when one is given.
 
-The release-facing read always applies the release's own waiting time. A client's
-@window_ms@ longer than it is the client's own stricter age requirement, applied
-in addition: the verdict is then the clauses that stricter window fails, which
-include every clause the release's alone fails. A window shorter than the
-release's never reaches here: the endpoint refuses it by name.
+The shared release verdict is applied on every evaluation. A client's @window_ms@
+longer than the release's waiting time is the client's own stricter age
+requirement, layered on that verdict: the answer is the release verdict with the
+clause the stricter age adds, each clause named once, in the Lean order. A window
+shorter than the release's never reaches here: the endpoint refuses it by name.
 -}
 consumerOf :: ReleaseIdentity -> ByteString -> Maybe (Maybe Integer, Integer) -> LiveHolding -> Consumer
 consumerOf release raw parameters live =
@@ -169,16 +170,29 @@ type ReleaseVerdict = Integer -> Environment -> Context -> ObservedOutput -> [Cl
 {- | 'consumerOf' over an observed output, with the release verdict given: the
 production verdict is 'consumableForRelease'. The seam lets a test put a verdict
 of its own where the release's is, to tell a reading that applies it from one that
-bypasses it. (RED: the verdict is not applied yet.)
+bypasses it.
 -}
 consumerOfOutput :: ReleaseVerdict -> ReleaseIdentity -> ByteString -> Maybe (Maybe Integer, Integer) -> ObservedOutput -> Consumer
-consumerOfOutput _verdict release raw parameters output = case parameters of
+consumerOfOutput verdict release raw parameters output = case parameters of
     Nothing -> NotEvaluated notEvaluatedReason
     Just (window, now) ->
         let environment = releaseEnvironment release
             context = releaseContext release (qb64Aid raw)
-         in Evaluated $ case window of
+            byRelease = verdict now environment context output
+            -- the supplement is the client's age alone: the one clause a stricter age adds
+            clientAge = case window of
                 Just stricter
                     | stricter > releaseWaitingTimeMilliseconds ->
-                        consumableHolding stricter now environment context output
-                _ -> consumableForRelease now environment context output
+                        [ clause
+                        | clause <- consumableHolding stricter now environment context output
+                        , clause == CheckpointJuvenile
+                        ]
+                _ -> []
+         in Evaluated (layerClientAge byRelease clientAge)
+
+{- | The release verdict with the client's supplementary clauses layered on it: every
+release clause is kept, a clause the client's age adds is added, each is named once,
+in the Lean order of the clauses.
+-}
+layerClientAge :: [Clause] -> [Clause] -> [Clause]
+layerClientAge byRelease clientAge = sortOn fromEnum (nub (byRelease <> clientAge))

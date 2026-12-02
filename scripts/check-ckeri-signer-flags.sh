@@ -1,118 +1,192 @@
 #!/usr/bin/env bash
-# the five registry commands take Singular's signer and provider spellings and end as Singular's command line ends.
-# usage: scripts/check-ckeri-signer-flags.sh <ckeri>
+# the five registry commands take Singular's signer and provider spellings and end as
+# Singular's command line ends.
+#   scripts/check-ckeri-signer-flags.sh <ckeri>      the gate, on the packaged command
+#   scripts/check-ckeri-signer-flags.sh --self-test   the gate's own admission control: it must pass a conforming command and fail each
+#                                                     of six wrong ones (wrong output on standard output, a fabricated usage line, a fold
+#                                                     refusal naming another command, a nominal start that fails, a taken bundle that is
+#                                                     edited, a taken bundle that leaves a file behind)
 #
-# For each command: a valid native line is run first and must not be refused by the reader (so a refusal below can only be the
-# varied option's); then each refusal is checked in full: nothing on standard output, the exit status, the first standard error line
-# in full, a usage block, and the last line `Try 'ckeri registry <verb> --help'.` Taken bundle: status 10, bytes kept, nothing created.
-# Not here (they need the staged run): a completed external bundle, status 19.
+# Per command: a valid native line is run first; the gate asks that it get past the reader to the command's first read (it names the
+# blueprint path given), not merely that the reader did not refuse it. Then each refusal is checked whole: standard output empty (a file
+# of size 0, not a command substitution), exit 2, the first standard error line in full, `Usage: ckeri registry <verb>` as the second,
+# continuation lines non-empty, `Try 'ckeri registry <verb> --help'.` as the last, and nothing else. A taken bundle ends 10 with its
+# bytes kept and the working directory unchanged (captures live outside it). The fold retirement probes run only after the fold control
+# passed. A completed external bundle (status 19) belongs to the staged-success gate.
 set -uo pipefail
-ckeri=${1:?usage: check-ckeri-signer-flags.sh <ckeri>}
-ckeri=$(realpath -- "$ckeri")
-failed=0
-scratch=$(mktemp -d)
-trap 'rm -rf "$scratch"' EXIT
-cd "$scratch" || exit 2
-: >payment.skey
 
-ref=aabbccddeeff00112233445566778899aabbccddeeff00112233445566778899#3
-script_address=addr_test1wqxpdsfvar9xppev4h25t5fg9uraeya46g4pxnjyy564wdqhr6822
-payer=addr_test1vzyg8ndhzscnk7krsfrvrhvddlplsp8320qlr3x28ptphgqlxnx9d
-common=(--blueprint "$scratch/plutus.json" --release-identity "$scratch/identity.json" --reference-record "$scratch/references.json")
-provider=(--koios-url http://koios.invalid --network-magic 42)
+gate() {
+    local ckeri
+    ckeri=$(realpath -- "$1")
+    local failed=0
+    local work cap
+    work=$(mktemp -d) cap=$(mktemp -d)
+    cd "$work" || return 2
+    # a valid key file envelope (32 bytes), so the command can get past the signer to its first read
+    printf '{"type":"PaymentSigningKeyShelley_ed25519","description":"","cborHex":"5820%s"}\n' "$(printf '41%.0s' {1..32})" >payment.skey
+    local ref=aabbccddeeff00112233445566778899aabbccddeeff00112233445566778899#3
+    local script_address=addr_test1wqxpdsfvar9xppev4h25t5fg9uraeya46g4pxnjyy564wdqhr6822
+    local payer=addr_test1vzyg8ndhzscnk7krsfrvrhvddlplsp8320qlr3x28ptphgqlxnx9d
+    local common=(--blueprint "$work/plutus.json" --release-identity "$work/identity.json" --reference-record "$work/references.json")
+    local provider=(--koios-url http://koios.invalid --network-magic 42)
+    local fold_ok=0
 
-# the valid native line of each command, without a signer and without the provider
-native() {
-    case $1 in
-        deploy) printf '%s\0' registry deploy --blueprint "$scratch/plutus.json" --release-identity-out "$scratch/o1.json" --reference-record-out "$scratch/o2.json" \
-                    --registration-cost 1000000 --minimum-tip 500000 --process-time 90000 --booking-width 5000 \
-                    --deposit 1000000000 --freeze-bond 5000000 --premium 2000000 --minimum-ada 2000000 --termination-carrier 1500000 ;;
-        register) printf '%s\0' registry register "${common[@]}" --kli-export "$scratch/export.cesr" ;;
-        advance) printf '%s\0' registry advance "${common[@]}" --aid Dexample --rotation-export "$scratch/rotation.cesr" ;;
-        fold) printf '%s\0' registry fold "${common[@]}" --pending "$ref" ;;
-        return) printf '%s\0' registry return "${common[@]}" --request "$ref" ;;
-    esac
-}
+    native() {
+        case $1 in
+            deploy) printf '%s\0' registry deploy --blueprint "$work/plutus.json" --release-identity-out "$work/o1.json" --reference-record-out "$work/o2.json" \
+                        --registration-cost 1000000 --minimum-tip 500000 --process-time 90000 --booking-width 5000 \
+                        --deposit 1000000000 --freeze-bond 5000000 --premium 2000000 --minimum-ada 2000000 --termination-carrier 1500000 ;;
+            register) printf '%s\0' registry register "${common[@]}" --kli-export "$work/export.cesr" ;;
+            advance) printf '%s\0' registry advance "${common[@]}" --aid Dexample --rotation-export "$work/rotation.cesr" ;;
+            fold) printf '%s\0' registry fold "${common[@]}" --pending "$ref" ;;
+            return) printf '%s\0' registry return "${common[@]}" --request "$ref" ;;
+        esac
+    }
+    fail() { printf 'FAIL %s\n' "$*" >&2; failed=$((failed + 1)); }
+    # run <command...>: the captures live in $cap, outside the tree the checks watch
+    run() { "$@" >"$cap/out" 2>"$cap/err"; run_code=$?; mapfile -t err_lines <"$cap/err"; }
+    tree_digest() { (cd "$work" && find . -type f | LC_ALL=C sort | while read -r f; do printf '%s %s\n' "$f" "$(sha256sum <"$f")"; done; find . | LC_ALL=C sort) | sha256sum; }
 
-# run <outvar-prefix> <command...>: sets run_out, run_err, run_code
-run() {
-    run_out=$("$@" 2>"$scratch/err"); run_code=$?
-    run_err=$(<"$scratch/err")
-}
+    control() {
+        local verb=$1 line
+        mapfile -d '' line < <(native "$verb")
+        run "$ckeri" "${line[@]}" --wallet-skey payment.skey "${provider[@]}"
+        if [[ $run_code -eq 2 || $run_code -eq 127 ]] || grep -qE "Missing option|Invalid option|is not a flag singular reads" "$cap/err" || ! grep -q -- "$work/plutus.json" "$cap/err"; then
+            fail "$verb: the valid native line does not get past the reader to the blueprint read (exit $run_code): ${err_lines[0]:-}"
+            return 1
+        fi
+        printf 'ok   %s: the valid native line gets past the reader to its first read\n' "$verb"
+    }
 
-fail() { printf 'FAIL %s\n' "$*" >&2; failed=1; }
+    # refused <verb> <name> <first-line-text> <extra...>
+    refused() {
+        local verb=$1 name=$2 text=$3 line n last i ok=1
+        shift 3
+        mapfile -d '' line < <(native "$verb")
+        run "$ckeri" "${line[@]}" "$@"
+        n=${#err_lines[@]}
+        last=${err_lines[$((n - 1))]:-}
+        [[ ! -s $cap/out ]] || { fail "$verb $name: standard output is not empty ($(wc -c <"$cap/out") bytes)"; ok=0; }
+        [[ $run_code -eq 2 ]] || { fail "$verb $name: exit $run_code, want 2"; ok=0; }
+        [[ ${err_lines[0]:-} == "ckeri: $text" ]] || { fail "$verb $name: first line is '${err_lines[0]:-}', want 'ckeri: $text'"; ok=0; }
+        [[ ${err_lines[1]:-} == "Usage: ckeri registry $verb"* ]] || { fail "$verb $name: second line is '${err_lines[1]:-}', want the usage of 'ckeri registry $verb'"; ok=0; }
+        for ((i = 2; i < n - 1; i++)); do
+            [[ -n ${err_lines[$i]} && ${err_lines[$i]} == " "* ]] || { fail "$verb $name: line $((i + 1)) is not a usage continuation: '${err_lines[$i]}'"; ok=0; }
+        done
+        [[ $last == "Try 'ckeri registry $verb --help'." ]] || { fail "$verb $name: last line is '$last', want the --help hint"; ok=0; }
+        [[ $ok -eq 1 ]] && printf 'ok   %s: %s\n' "$verb" "$name"
+    }
 
-# control <verb>: the native line with a native signer and the provider is not refused by the reader
-control() {
-    local verb=$1 line
-    mapfile -d '' line < <(native "$verb")
-    run "$ckeri" "${line[@]}" --wallet-skey payment.skey "${provider[@]}"
-    if [[ $run_code -eq 2 || $run_err == *"Missing option"* || $run_err == *"is not a flag singular reads"* ]]; then
-        fail "$verb: the valid native line is refused by the reader (exit $run_code): $(head -n 1 <<<"$run_err")"
-        return 1
-    fi
-    printf 'ok   %s: the valid native line passes the reader\n' "$verb"
-}
-
-# refused <verb> <name> <first-line-text> <extra args...>: the whole public output of one refusal
-refused() {
-    local verb=$1 name=$2 text=$3 line lines last
-    shift 3
-    mapfile -d '' line < <(native "$verb")
-    run "$ckeri" "${line[@]}" "$@"
-    mapfile -t lines <<<"$run_err"
-    last=${lines[${#lines[@]}-1]}
-    local ok=1
-    [[ -z $run_out ]] || { fail "$verb $name: standard output is not empty: $run_out"; ok=0; }
-    [[ $run_code -eq 2 ]] || { fail "$verb $name: exit $run_code, want 2"; ok=0; }
-    [[ ${lines[0]} == "ckeri: $text" || ${lines[0]} == "singular: $text" ]] || { fail "$verb $name: first line is '${lines[0]}', want '$text' behind the program name"; ok=0; }
-    [[ ${#lines[@]} -ge 3 ]] || { fail "$verb $name: no usage block between the diagnostic and the hint (${#lines[@]} lines)"; ok=0; }
-    [[ $last == "Try 'ckeri registry $verb --help'." ]] || { fail "$verb $name: last line is '$last', want the --help hint"; ok=0; }
-    [[ $ok -eq 1 ]] && printf 'ok   %s: %s\n' "$verb" "$name"
-}
-
-for verb in deploy register advance fold return; do
-    control "$verb" || continue
-    refused "$verb" "a key file and a vault" "--vault cannot be combined with --wallet-skey: a write takes exactly one signer" \
-        --wallet-skey payment.skey --vault w.vault "${provider[@]}"
-    refused "$verb" "a descriptor without a vault" "--passphrase-fd is meaningless without --vault: name the vault too" \
-        --wallet-skey payment.skey --passphrase-fd 3 "${provider[@]}"
-    refused "$verb" "the main network by magic" "mainnet is not supported" \
-        --wallet-skey payment.skey --koios-url http://koios.invalid --network-magic 764824073
-    refused "$verb" "a payer that pays a script" "--wallet-address $script_address pays a script, not a payment key: the bundle's signer must be a payment key" \
-        --wallet-address "$script_address" --bundle "$scratch/new.bundle" "${provider[@]}"
-    for spelling in --signing-key-file --funding-address --timeout-seconds; do
-        refused "$verb" "$spelling is not a flag singular reads" "$spelling is not a flag singular reads" \
-            --wallet-skey payment.skey "${provider[@]}" "$spelling" value
+    local verb spelling option
+    for verb in deploy register advance fold return; do
+        control "$verb" || continue
+        [[ $verb == fold ]] && fold_ok=1
+        refused "$verb" "a key file and a vault" "--vault cannot be combined with --wallet-skey: a write takes exactly one signer" \
+            --wallet-skey payment.skey --vault w.vault "${provider[@]}"
+        refused "$verb" "a descriptor without a vault" "--passphrase-fd is meaningless without --vault: name the vault too" \
+            --wallet-skey payment.skey --passphrase-fd 3 "${provider[@]}"
+        refused "$verb" "the main network by magic" "mainnet is not supported" \
+            --wallet-skey payment.skey --koios-url http://koios.invalid --network-magic 764824073
+        refused "$verb" "a payer that pays a script" "--wallet-address $script_address pays a script, not a payment key: the bundle's signer must be a payment key" \
+            --wallet-address "$script_address" --bundle "$work/new.bundle" "${provider[@]}"
+        for spelling in --signing-key-file --funding-address --timeout-seconds; do
+            refused "$verb" "$spelling is not a flag singular reads" "$spelling is not a flag singular reads" \
+                --wallet-skey payment.skey "${provider[@]}" "$spelling" value
+        done
+        refused "$verb" "--node-socket was removed" "--node-socket was removed: singular uses Koios through --koios-url and optional --koios-token-file" \
+            --wallet-skey payment.skey "${provider[@]}" --node-socket node.socket
+        # a taken bundle: status 10, the bytes kept, nothing created, nothing else touched; the refusal precedes any staging
+        printf 'bytes of an earlier bundle' >"$work/taken.bundle"
+        local before after kept mapped
+        before=$(tree_digest)
+        mapfile -d '' line < <(native "$verb")
+        run "$ckeri" "${line[@]}" --wallet-address "$payer" --bundle "$work/taken.bundle" "${provider[@]}"
+        after=$(tree_digest)
+        kept=$(<"$work/taken.bundle")
+        if [[ $run_code -eq 10 && ${err_lines[0]:-} == "ckeri: the bundle file $work/taken.bundle already exists: name a new file, the bundle is created exclusively" && $before == "$after" && $kept == "bytes of an earlier bundle" ]]; then
+            printf 'ok   %s: a taken bundle ends 10; its bytes and the working directory are as they were\n' "$verb"
+        else
+            fail "$verb: a taken bundle: exit $run_code (want 10), first line '${err_lines[0]:-}', directory unchanged: $([[ $before == "$after" ]] && echo yes || echo no), bytes kept: $([[ $kept == 'bytes of an earlier bundle' ]] && echo yes || echo no)"
+        fi
+        rm -f "$work/taken.bundle"
     done
-    refused "$verb" "--node-socket was removed" "--node-socket was removed: singular uses Koios through --koios-url and optional --koios-token-file" \
-        --wallet-skey payment.skey "${provider[@]}" --node-socket node.socket
-    # a taken bundle: status 10, the bytes kept, nothing created; the refusal comes before any staging
-    printf 'bytes of an earlier bundle' >"$scratch/taken.bundle"
-    before=$(find "$scratch" | sort | xargs sha256sum 2>/dev/null | sha256sum)
-    mapfile -d '' line < <(native "$verb")
-    run "$ckeri" "${line[@]}" --wallet-address "$payer" --bundle "$scratch/taken.bundle" "${provider[@]}"
-    after=$(find "$scratch" | sort | xargs sha256sum 2>/dev/null | sha256sum)
-    if [[ $run_code -eq 10 && $run_err == *"the bundle file $scratch/taken.bundle already exists: name a new file, the bundle is created exclusively"* && $before == "$after" ]]; then
-        printf 'ok   %s: a taken bundle ends 10, the bytes and the directory are as they were\n' "$verb"
-    else
-        fail "$verb: a taken bundle: exit $run_code (want 10), directory unchanged: $([[ $before == "$after" ]] && echo yes || echo no), stderr: $(head -n 1 <<<"$run_err")"
-    fi
-    rm -f "$scratch/taken.bundle"
-done
 
-# the supplied-state fold is retired; fold takes --pending only. Each retired option is isolated against the nominal fold line.
-for option in --snapshot --snapshot-out; do
-    refused fold "$option is retired" "$option is not a flag singular reads" --wallet-skey payment.skey "${provider[@]}" "$option" "$scratch/snapshot.json"
-done
-mapfile -d '' line < <(native fold)
-run "$ckeri" "${line[@]}" --wallet-skey payment.skey "${provider[@]}" --request "$ref"
-mapfile -t lines <<<"$run_err"
-if [[ $run_code -eq 2 && -z $run_out && ( ${lines[0]} == "ckeri: --request is not accepted by "* || ${lines[0]} == "singular: --request is not accepted by "* ) \
-      && ${lines[0]} != *invalid* && ${lines[0]} != *recogni* && ${lines[${#lines[@]}-1]} == "Try 'ckeri registry fold --help'." ]]; then
-    printf 'ok   fold: --request is retired (not accepted by fold)\n'
-else
-    fail "fold: --request: exit $run_code (want 2), first line '${lines[0]}' (want it to say the option is not accepted by fold, not that its value is invalid)"
+    # the supplied-state fold is retired. Each retired option is isolated against the nominal fold line, and only after its control passed.
+    if [[ $fold_ok -eq 1 ]]; then
+        for option in --snapshot --snapshot-out; do
+            refused fold "$option is retired" "$option is not a flag singular reads" --wallet-skey payment.skey "${provider[@]}" "$option" "$work/snapshot.json"
+        done
+        refused fold "--request is retired (fold takes --pending)" "--request is not accepted by registry fold" --wallet-skey payment.skey "${provider[@]}" --request "$ref"
+    else
+        fail "fold: the retirement probes are not run: the nominal fold control did not pass"
+    fi
+    cd / && rm -rf "$work" "$cap"
+    return "$failed"
+}
+
+# the gate's own admission control: a conforming fake and six wrong ones
+fake_ckeri() {
+    cat <<'FAKE'
+#!/usr/bin/env bash
+mode=${FAKE_MODE:-good}
+verb=$2
+all=" $* "
+usage_block() {
+    [[ $mode == fabricated-usage ]] && echo "a middle line made up by the fake" >&2 || echo "Usage: ckeri registry $verb [OPTIONS]" >&2
+    echo "Try 'ckeri registry $verb --help'." >&2
+}
+refuse() { echo "ckeri: $1" >&2; usage_block; [[ $mode == stdout-noise ]] && printf '\n'; exit 2; }
+blueprint=; prev=; for a in "$@"; do [[ $prev == --blueprint ]] && blueprint=$a; prev=$a; done
+bundle=; prev=; for a in "$@"; do [[ $prev == --bundle ]] && bundle=$a; prev=$a; done
+if [[ -n $bundle && -e $bundle ]]; then
+    [[ $mode == bundle-edited ]] && printf 'x' >>"$bundle"
+    [[ $mode == bundle-extra-file ]] && : >"$(dirname "$bundle")/left-behind"
+    echo "ckeri: the bundle file $bundle already exists: name a new file, the bundle is created exclusively" >&2
+    exit 10
 fi
-# return keeps --request: the nominal return line carries it and passes the reader (checked by its control above)
-exit $failed
+for s in --signing-key-file --funding-address --timeout-seconds; do [[ $all == *" $s "* ]] && refuse "$s is not a flag singular reads"; done
+[[ $all == *" --node-socket "* ]] && refuse "--node-socket was removed: singular uses Koios through --koios-url and optional --koios-token-file"
+if [[ $verb == fold ]]; then
+    [[ $all == *" --snapshot-out "* ]] && refuse "--snapshot-out is not a flag singular reads"
+    [[ $all == *" --snapshot "* ]] && refuse "--snapshot is not a flag singular reads"
+    if [[ $all == *" --request "* ]]; then
+        [[ $mode == request-names-return ]] && refuse "--request is not accepted by registry return"
+        refuse "--request is not accepted by registry fold"
+    fi
+fi
+[[ $all == *" --wallet-skey "* && $all == *" --vault "* ]] && refuse "--vault cannot be combined with --wallet-skey: a write takes exactly one signer"
+[[ $all == *" --passphrase-fd "* && $all != *" --vault "* ]] && refuse "--passphrase-fd is meaningless without --vault: name the vault too"
+[[ $all == *" 764824073 "* ]] && refuse "mainnet is not supported"
+for a in "$@"; do [[ $a == addr_test1wqxpdsfvar9xppev4h25t5fg9uraeya46g4pxnjyy564wdqhr6822 ]] && refuse "--wallet-address $a pays a script, not a payment key: the bundle's signer must be a payment key"; done
+if [[ $mode == startup-fails ]]; then echo "startup error" >&2; exit 127; fi
+echo "ckeri: not for mainnet" >&2
+echo "ckeri: cannot read $blueprint" >&2
+exit 1
+FAKE
+}
+
+self_test() {
+    local dir bad=0 mode
+    dir=$(mktemp -d)
+    fake_ckeri >"$dir/ckeri"; chmod +x "$dir/ckeri"
+    if FAKE_MODE=good gate "$dir/ckeri" >"$dir/good.log" 2>&1; then
+        echo "ok   the gate passes a conforming command"
+    else
+        echo "FAIL the gate fails a conforming command:" >&2; cat "$dir/good.log" >&2; bad=1
+    fi
+    for mode in stdout-noise fabricated-usage request-names-return startup-fails bundle-edited bundle-extra-file; do
+        if FAKE_MODE=$mode gate "$dir/ckeri" >"$dir/$mode.log" 2>&1; then
+            echo "FAIL the gate passes a wrong command ($mode)" >&2; bad=1
+        else
+            echo "ok   the gate fails the wrong command: $mode ($(grep -c '^FAIL' "$dir/$mode.log") failures)"
+        fi
+    done
+    rm -rf "$dir"
+    return $bad
+}
+
+case ${1:?usage: check-ckeri-signer-flags.sh <ckeri> | --self-test} in
+    --self-test) self_test ;;
+    *) gate "$1" ;;
+esac
+exit $?

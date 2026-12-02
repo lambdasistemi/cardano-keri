@@ -32,7 +32,7 @@ writing (the staged component).
 -}
 module Cardano.KERI.Deployment.RegistrySingularSignerSpec (spec) where
 
-import Cardano.KERI.CLI (Instructions (..))
+import Cardano.KERI.CLI (Instructions (..), parseInstructionsFor)
 
 import Cardano.KERI.Deployment.KoiosRegistryRuntime (KoiosAccess (..))
 import Cardano.KERI.Deployment.RegistryBookingChain (World (..), newWorld)
@@ -64,12 +64,7 @@ import Data.List.NonEmpty (NonEmpty)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Typeable (Typeable, cast)
-import OptEnvConf qualified as Opt
-import OptEnvConf.Args (parseArgs)
-import OptEnvConf.Capability (allCapabilities)
-import OptEnvConf.EnvMap qualified as EnvMap
 import OptEnvConf.Error (ParseError)
-import OptEnvConf.Run (runParserOn)
 import Paths_cardano_keri (getDataFileName)
 import Singular.CLI.FlagGroup (OpenedVault (..), Signer (..), signerAddress)
 import Singular.CLI.Passphrase (passphraseVariable)
@@ -190,16 +185,9 @@ entries =
         ["registry", "return", "--blueprint", fxBlueprint fx, "--release-identity", fxIdentity fx, "--reference-record", fxRecord fx, "--request", T.unpack requestText]
     ]
 
--- | The production parser, with no environment and no configuration file.
+-- | The production entry point: the five registry commands through the shared reader, every other line through opt-env-conf.
 parseInstructions :: [String] -> IO (Either (NonEmpty ParseError) Instructions)
-parseInstructions args =
-    runParserOn
-        allCapabilities
-        Nothing
-        (Opt.settingsParser :: Opt.Parser Instructions)
-        (parseArgs args)
-        (EnvMap.parse [])
-        Nothing
+parseInstructions = parseInstructionsFor
 
 -- ---------------------------------------------------------------------
 -- What the production boundaries show

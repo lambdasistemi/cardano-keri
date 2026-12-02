@@ -64,6 +64,10 @@
         "github:lambdasistemi/cardano-node-clients/a10cdb73317a2b6d5375b216f72f40b71736e648";
       flake = false;
     };
+    # Singular's own development chain, with the Koios-shaped provider in front of it (its `devnet` package): what the registry commands' write
+    # journeys run against. The revision is the one of the cabal pin; the check `singular-pin-agreement` fails when the two differ.
+    singularDevnet.url =
+      "github:lambdasistemi/singular/141da2d1721a39b5d864458c849f756524291ee1?dir=offchain";
     # NixOS/bundlers provides toAppImage, toDEB, toRPM for Linux release
     # artifacts. Follows our nixpkgs so the bundlers share the same store.
     bundlers = {
@@ -1009,6 +1013,33 @@
               chain-query-tests
             '';
           };
+          # The flake input that supplies Singular's development chain and the cabal pin of Singular's library are one revision: the two
+          # records cannot drift. The check reads the revision of the input and the tag of every cabal project of this directory, and it
+          # has a control that refuses a different revision.
+          singular-pin-agreement-check =
+            let
+              checker = pkgs.writeShellApplication {
+                name = "check-singular-pin";
+                runtimeInputs = [ pkgs.gawk ];
+                text = ''
+                  rev=$1
+                  shift
+                  for project in "$@"; do
+                    tag=$(awk '/location: https:\/\/github.com\/lambdasistemi\/singular$/ { found = 1 } found && /tag:/ { print $2; exit }' "$project")
+                    [ -n "$tag" ] || { echo "no Singular tag in $project" >&2; exit 2; }
+                    [ "$tag" = "$rev" ] || { echo "the flake input of Singular is at $rev and $project pins $tag" >&2; exit 1; }
+                  done
+                '';
+              };
+            in
+            pkgs.runCommand "singular-pin-agreement" { } ''
+              ${checker}/bin/check-singular-pin ${inputs.singularDevnet.rev} ${./cabal.project} ${./cabal.project.devshell}
+              if ${checker}/bin/check-singular-pin 0000000000000000000000000000000000000000 ${./cabal.project} 2> /dev/null; then
+                echo "control: a drifted revision was accepted" >&2
+                exit 1
+              fi
+              touch $out
+            '';
           query-algebra-check = pkgs.runCommand "query-algebra-check" {
             nativeBuildInputs = [ pkgs.glibcLocales ];
             LANG = "C.UTF-8";
@@ -2141,6 +2172,7 @@
             backend-transcript-check = backend-transcript-check-check;
             query-endpoint = query-endpoint-check;
             query-algebra = query-algebra-check;
+            singular-pin-agreement = singular-pin-agreement-check;
           }
           # A-002 ruling 2: this check now requires the real compiled
           # blueprint (see `keriBlueprintPath`), which is Linux-only for the

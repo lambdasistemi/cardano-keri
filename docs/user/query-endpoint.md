@@ -319,11 +319,10 @@ Without `now_ms` the answer says it was not evaluated and why (`window_ms` alone
 
 ### A longer wait of your own
 
-The release's waiting time is a floor that every answer applies, whatever the
-request. An application that needs protection against an outage of the KEL, for
-the reasons given in the [trust model](../design/trust-model.md#discovery-lag),
-asks for a longer wait with `window_ms`, sized to the outage it is willing to
-tolerate. A value of 300,000 or more is accepted; a shorter one is refused with
+An application that needs more than that floor, because it needs protection
+against an outage of the KEL (the reasons are in the
+[trust model](../design/trust-model.md#discovery-lag)), asks for a longer wait with
+`window_ms`, sized to the outage it is willing to tolerate. A value of 300,000 or more is accepted; a shorter one is refused with
 the error `window_below_release_waiting_time`.
 
 ```console

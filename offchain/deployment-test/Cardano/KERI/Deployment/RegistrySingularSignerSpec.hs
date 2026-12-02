@@ -205,8 +205,7 @@ alike is refused), and the result is compared by 'Signer''s own equality.
 castSigner :: (Typeable a) => a -> Maybe Signer
 castSigner = cast
 
-{- | The one production field read at the opener: 'koiosSigningKey' is Singular's 'Signer' and this projection reads it.
--}
+-- | The one production field read at the opener: 'koiosSigningKey' is Singular's 'Signer' and this projection reads it.
 signerAtOpener :: KoiosAccess -> Maybe Signer
 signerAtOpener access = castSigner (koiosSigningKey access)
 

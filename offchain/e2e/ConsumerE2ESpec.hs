@@ -26,10 +26,11 @@ rotation, and the same identity convicted, its pending termination left at the
 checkpoint validator's address. The consumer's context (network, application
 policy and credential, state program and policy, seed, the AID as its qualified
 CESR text, the checkpoint credential) is taken from the devnet's registry
-environment, never declared here. The maturity window @W@ is the relying
-contract's choice (Lean @T9_juvenility_is_consumer_only@): no transition of the
-registry reads it, and 'maturityWindowMs' is a parameter of the consumer's
-program only.
+environment, never declared here. The maturity window @W@ is a term of the release:
+a duration of 300 seconds, 300,000 milliseconds, the same on every network. No
+transition of the registry reads it and no deployed script is applied with it;
+the consumer reads it from the release, its example contract refuses a window that
+is not the release's, and 'maturityWindowMs' is the release's value.
 
 Each reading differs from the accepting one in one aspect. A refusal is a
 Phase-2 failure of the consumer script: its transaction passes every ledger
@@ -236,8 +237,8 @@ packBytes :: ByteString -> Integer
 packBytes = BS.foldr (\b acc -> toInteger b + 1 + 256 * acc) 0
 
 {- | Checkpoint parameters of a consumer: only @w@ is read, the maturity window
-in the unit of the delivered datum's birth, POSIX milliseconds. The release's
-terms carry none (Lean @T9_juvenility_is_consumer_only@).
+in the unit of the delivered datum's birth, POSIX milliseconds. It is the release's
+waiting time, and the example contract refuses any other (@consumable_for_release@).
 -}
 paramsDataFor :: Integer -> PLC.Data
 paramsDataFor w = PLC.Constr 0 [PLC.I 3, PLC.I 2, PLC.I 1, PLC.I w]

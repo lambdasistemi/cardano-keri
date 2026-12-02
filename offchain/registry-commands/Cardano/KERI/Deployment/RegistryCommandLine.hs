@@ -18,6 +18,7 @@ module Cardano.KERI.Deployment.RegistryCommandLine (
     RegistryLine (..),
     readRegistryLine,
     refusalLines,
+    refusalOutcome,
     ckeriProgram,
     ownFlags,
 ) where
@@ -50,6 +51,7 @@ import Singular.CLI.Options (
  )
 import Singular.CLI.Trace (TraceRequest)
 import Singular.Registry.ProviderSettings (ProviderSettings)
+import System.Exit (ExitCode (..))
 
 -- | The five commands this slice reads.
 data Verb = Deploy | Register | Advance | Fold | Return
@@ -157,6 +159,10 @@ readRegistryLine args = do
         UnsafeSettings
         (\provider signer confirm -> RegistryLine verb provider signer confirm tracing handed)
         handed
+
+-- | What a refused line ends with: the exit status of the class Singular gives a refused command line, and the lines printed.
+refusalOutcome :: [String] -> CLIError -> (ExitCode, [String])
+refusalOutcome args err = (ExitFailure 2, refusalLines args err)
 
 -- | A refusal as Singular's binary prints it: the text behind the program name, then the hints the command line earns.
 refusalLines :: [String] -> CLIError -> [String]

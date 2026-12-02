@@ -20,6 +20,7 @@ import Paths_cardano_keri (getDataFileName)
 import Singular.CLI.FlagGroup (Signer (..))
 import Singular.CLI.Trace (TraceFormat (..), TraceLevel (..), TraceRequest (..), TraceSink (..), noTraceRequest)
 import Singular.Registry.ProviderSettings (ProviderSettings (..))
+import System.Exit (ExitCode (..))
 import Test.Hspec
 
 -- | Each verb's own required flags, on a line with no signer and no provider.
@@ -113,6 +114,23 @@ spec = describe "the registry command line is read by Singular's reader" $ do
                 firstLine (deployLine [flag, "1"]) `shouldBe` Nothing
         it "keeps --deposit on registry register, where it is the registration's own deposit" $
             firstLine (line Register ["--wallet-skey", "k", "--deposit", "1"] <> provider) `shouldBe` Nothing
+    describe "exact output of a refused line, with the program that refuses" $ do
+        let base = line Fold ["--wallet-skey", "k"] <> provider
+            tailOf verb = lines <$> (readFile =<< getDataFileName ("cli-test/golden/refusal-tail-" <> verbName verb <> ".txt"))
+            outcome args = either (Just . refusalOutcome args) (const Nothing) (readRegistryLine args)
+            retiredText = "ckeri: --signing-key-file is not a flag ckeri reads"
+            unknownText = "ckeri: --bogus is not a flag ckeri reads"
+            traceText = "ckeri: --bogus is not a flag ckeri reads"
+        it "a retired spelling: the full text, the usage and the hint of its command, exit 2" $ do
+            expected <- tailOf Fold
+            outcome (base <> ["--signing-key-file", "x"]) `shouldBe` Just (ExitFailure 2, retiredText : expected)
+        it "an unknown flag: the full text, the usage and the hint of its command, exit 2" $ do
+            expected <- tailOf Fold
+            outcome (base <> ["--bogus", "x"]) `shouldBe` Just (ExitFailure 2, unknownText : expected)
+        it "an unknown flag beside an invalid tracing value, in both orders: the unknown flag, with the same usage and hint, exit 2" $ do
+            expected <- tailOf Fold
+            outcome (base <> ["--bogus", "x", "--trace=bogus"]) `shouldBe` Just (ExitFailure 2, traceText : expected)
+            outcome (base <> ["--trace=bogus", "--bogus", "x"]) `shouldBe` Just (ExitFailure 2, traceText : expected)
     describe "retired spellings of return keep --request" $
         it "registry return accepts --request" $
             firstLine (line Return ["--wallet-skey", "k"] <> provider) `shouldBe` Nothing

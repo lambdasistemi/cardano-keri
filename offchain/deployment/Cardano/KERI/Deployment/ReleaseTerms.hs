@@ -15,6 +15,8 @@ module Cardano.KERI.Deployment.ReleaseTerms (
     releasePremium,
     releaseTerminationCarrier,
     releaseMinimumAda,
+    releaseWaitingTime,
+    releaseWaitingTimeMilliseconds,
     releaseCheckpointTerms,
 ) where
 
@@ -39,6 +41,18 @@ releaseTerminationCarrier = 1_500_000
 -- | The minimum ADA of a checkpoint output, in lovelace.
 releaseMinimumAda :: Integer
 releaseMinimumAda = 2_000_000
+
+{- | The waiting time W of the release, in slots: a live checkpoint is consumable only once born_at + W has passed. It is a term of the release, read by
+consumers and readers; no deployed script is applied with it.
+-}
+releaseWaitingTime :: Integer
+releaseWaitingTime = 0
+
+{- | W in the unit of a checkpoint datum's born_at, which is POSIX milliseconds. Premise (declared): the release names networks with
+one-second slots, preprod and mainnet, so a slot is 1,000 milliseconds.
+-}
+releaseWaitingTimeMilliseconds :: Integer
+releaseWaitingTimeMilliseconds = 0
 
 -- | The checkpoint terms of the release on a network.
 releaseCheckpointTerms :: Integer -> CheckpointTerms

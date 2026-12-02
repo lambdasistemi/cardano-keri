@@ -26,6 +26,7 @@ gate() {
     printf '{"type":"PaymentSigningKeyShelley_ed25519","description":"","cborHex":"5820%s"}\n' "$(printf '41%.0s' {1..32})" >payment.skey
     local ref=aabbccddeeff00112233445566778899aabbccddeeff00112233445566778899#3
     local script_address=addr_test1wqxpdsfvar9xppev4h25t5fg9uraeya46g4pxnjyy564wdqhr6822
+    local mainnet_address=addr1vx2fxv2umyhttkxyxp8x0dlpdt3k6cwng5pxj3jhsydzers66hrl8
     local payer=addr_test1vzyg8ndhzscnk7krsfrvrhvddlplsp8320qlr3x28ptphgqlxnx9d
     local common=(--blueprint "$work/plutus.json" --release-identity "$work/identity.json" --reference-record "$work/references.json")
     local provider=(--koios-url http://koios.invalid --network-magic 42)
@@ -89,6 +90,14 @@ gate() {
             --wallet-skey payment.skey --koios-url http://koios.invalid --network-magic 764824073
         refused "$verb" "a payer that pays a script" "--wallet-address $script_address pays a script, not a payment key: the bundle's signer must be a payment key" \
             --wallet-address "$script_address" --bundle "$work/new.bundle" "${provider[@]}"
+        # the retained address-network refusal is the reader's class (2) and style, run right after the reader returns the external signer,
+        # before any provider read, build or write: a main-network address on a test magic. The provider is not reachable (koios.invalid) and nothing is created.
+        local before_net after_net
+        before_net=$(tree_digest)
+        refused "$verb" "a main-network address on a test magic" "--wallet-address $mainnet_address is a main-network address, but --network-magic 42 names a test network" \
+            --wallet-address "$mainnet_address" --bundle "$work/net.bundle" "${provider[@]}"
+        after_net=$(tree_digest)
+        [[ $before_net == "$after_net" && ! -e $work/net.bundle ]] || fail "$verb: the address-network refusal changed the working directory or wrote the bundle"
         for spelling in --signing-key-file --funding-address --timeout-seconds; do
             refused "$verb" "$spelling is not a flag singular reads" "$spelling is not a flag singular reads" \
                 --wallet-skey payment.skey "${provider[@]}" "$spelling" value
@@ -158,6 +167,13 @@ fi
 [[ $all == *" --passphrase-fd "* && $all != *" --vault "* ]] && refuse "--passphrase-fd is meaningless without --vault: name the vault too"
 [[ $all == *" 764824073 "* ]] && refuse "mainnet is not supported"
 for a in "$@"; do [[ $a == addr_test1wqxpdsfvar9xppev4h25t5fg9uraeya46g4pxnjyy564wdqhr6822 ]] && refuse "--wallet-address $a pays a script, not a payment key: the bundle's signer must be a payment key"; done
+for a in "$@"; do
+    if [[ $a == addr1vx2fxv2umyhttkxyxp8x0dlpdt3k6cwng5pxj3jhsydzers66hrl8 ]]; then
+        [[ $mode == address-old-text ]] && refuse "funding address must use addr_test"
+        if [[ $mode == address-exit-10 ]]; then echo "ckeri: --wallet-address $a is a main-network address, but --network-magic 42 names a test network" >&2; usage_block; exit 10; fi
+        refuse "--wallet-address $a is a main-network address, but --network-magic 42 names a test network"
+    fi
+done
 if [[ $mode == startup-fails ]]; then echo "startup error" >&2; exit 127; fi
 echo "ckeri: not for mainnet" >&2
 echo "ckeri: cannot read $blueprint" >&2
@@ -174,7 +190,7 @@ self_test() {
     else
         echo "FAIL the gate fails a conforming command:" >&2; cat "$dir/good.log" >&2; bad=1
     fi
-    for mode in stdout-noise fabricated-usage request-names-return startup-fails bundle-edited bundle-extra-file; do
+    for mode in stdout-noise fabricated-usage request-names-return startup-fails bundle-edited bundle-extra-file address-old-text address-exit-10; do
         if FAKE_MODE=$mode gate "$dir/ckeri" >"$dir/$mode.log" 2>&1; then
             echo "FAIL the gate passes a wrong command ($mode)" >&2; bad=1
         else

@@ -309,6 +309,8 @@ client's own age, and a holding the release alone accepts can fail it with
 and `failed_clauses` names each clause it fails, such as `CheckpointFrozen`,
 `CheckpointPoisoned` or `CheckpointJuvenile`. A holding that is frozen still
 has `status: "live"`; whether to consume it is the consumer result's answer.
+Every evaluated consumer result applies the release's waiting time as a floor, with or
+without a `window_ms`; a `window_ms` only adds to it.
 Without `now_ms` the answer says it was not evaluated and why (`window_ms` alone does not evaluate it):
 
 ```json

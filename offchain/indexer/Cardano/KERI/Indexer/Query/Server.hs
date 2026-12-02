@@ -637,9 +637,12 @@ handleReleaseIdentity (ReleaseQueryHandle release query limit) aidText request =
                                     }
                 _ -> identityNotReadyResponse release limit status
 
-{- | The two optional parameters of the consumer result: both, or neither, or a
-refusal when one of them is present and no non-negative integer. A lone one
-leaves the result not evaluated.
+{- | The two optional parameters of the consumer result. @now_ms@ alone triggers the
+evaluation, with the release's own waiting time. @window_ms@ is an optional, stricter
+age of the client, layered on that evaluation, and is refused when it is below the
+release's waiting time. Leaving @now_ms@ out leaves the result unevaluated, whatever
+@window_ms@ says. A parameter that is present and no non-negative integer is a
+refusal.
 -}
 consumerParameters :: Request -> Either ParameterRefusal (Maybe (Maybe Integer, Integer))
 consumerParameters request = do

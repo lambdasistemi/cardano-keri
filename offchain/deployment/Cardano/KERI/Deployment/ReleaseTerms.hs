@@ -46,13 +46,13 @@ releaseMinimumAda = 2_000_000
 consumers and readers; no deployed script is applied with it.
 -}
 releaseWaitingTime :: Integer
-releaseWaitingTime = 0
+releaseWaitingTime = 100
 
 {- | W in the unit of a checkpoint datum's born_at, which is POSIX milliseconds. Premise (declared): the release names networks with
 one-second slots, preprod and mainnet, so a slot is 1,000 milliseconds.
 -}
 releaseWaitingTimeMilliseconds :: Integer
-releaseWaitingTimeMilliseconds = 0
+releaseWaitingTimeMilliseconds = releaseWaitingTime * 1_000
 
 -- | The checkpoint terms of the release on a network.
 releaseCheckpointTerms :: Integer -> CheckpointTerms

@@ -23,16 +23,20 @@ module Cardano.KERI.Deployment.RegistryCommandLine (
     ownFlags,
 ) where
 
+import Cardano.Ledger.Address (Addr (..))
+import Cardano.Ledger.BaseTypes (Network (..))
 import Control.Monad (forM_, unless)
 import Data.Bifunctor (first)
 import Data.List ((\\))
+import Data.Text qualified as T
 import Data.Version (makeVersion)
 import Singular.CLI.Command (CLIError (..), refusalHint, renderCLIError)
 import Singular.CLI.FlagGroup (
-    Signer,
+    Signer (..),
     commonFlagGroup,
     commonSwitches,
     parseFlagGroup,
+    signerAddress,
     traceFlags,
     traceRequestFrom,
  )
@@ -50,7 +54,7 @@ import Singular.CLI.Options (
     valued,
  )
 import Singular.CLI.Trace (TraceRequest)
-import Singular.Registry.ProviderSettings (ProviderSettings)
+import Singular.Registry.ProviderSettings (ProviderSettings (..))
 import System.Exit (ExitCode (..))
 
 -- | The five commands this slice reads.
@@ -153,12 +157,14 @@ readRegistryLine args = do
     forM_ handed $ \(flag, _) ->
         unless (flag `elem` accepted) $
             Left (BadValue flag ("is not accepted by registry " <> verbName verb))
-    parseFlagGroup
-        MissingFlag
-        BadValue
-        UnsafeSettings
-        (\provider signer confirm -> RegistryLine verb provider signer confirm tracing handed)
-        handed
+    line <-
+        parseFlagGroup
+            MissingFlag
+            BadValue
+            UnsafeSettings
+            (\provider signer confirm -> RegistryLine verb provider signer confirm tracing handed)
+            handed
+    refuseMainNetworkExternal line
 
 -- | What a refused line ends with: the exit status of the class Singular gives a refused command line, and the lines printed.
 refusalOutcome :: [String] -> CLIError -> (ExitCode, [String])
@@ -212,3 +218,23 @@ ckeriProgram =
         [ Needs (valued "--koios-url" "URL" "The Koios-compatible provider")
         , Needs (valued "--network-magic" "N" "The network magic")
         ]
+
+{- | An external signer's address must belong to a test network, as the mainnet magic is refused by the shared reader: the refusal comes right after
+the reader returns the external signer, before any provider read, build or write, in the reader's class and words. Key-file and vault routes derive
+their address from the wallet and have nothing to check.
+-}
+refuseMainNetworkExternal :: RegistryLine -> Either CLIError RegistryLine
+refuseMainNetworkExternal line = case lineSigner line of
+    SignerExternal address _ -> case signerAddress address of
+        Right (Addr Mainnet _ _) ->
+            Left
+                ( BadValue
+                    "--wallet-address"
+                    ( T.unpack address
+                        <> " is a main-network address, but --network-magic "
+                        <> show (providerMagic (lineProvider line))
+                        <> " names a test network"
+                    )
+                )
+        _ -> Right line
+    _ -> Right line

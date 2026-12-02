@@ -48,6 +48,10 @@ firstLine args = case readRegistryLine args of
     Right _ -> Nothing
     Left err -> listToMaybe (refusalLines args err)
 
+-- | The exit status and lines of a refused line, or Nothing if the line is accepted.
+outcomeOf :: [String] -> Maybe (ExitCode, [String])
+outcomeOf args = either (Just . refusalOutcome args) (const Nothing) (readRegistryLine args)
+
 signerOf :: [String] -> Maybe Signer
 signerOf args = either (const Nothing) (Just . lineSigner) (readRegistryLine args)
 
@@ -58,6 +62,13 @@ spec = describe "the registry command line is read by Singular's reader" $ do
         it "reads --wallet-skey to exactly SignerKeyFile <path>, with the provider" $ do
             signerOf (args ["--wallet-skey", "payment.skey"]) `shouldBe` Just (SignerKeyFile "payment.skey")
             fmap (providerMagic . lineProvider) (readRegistryLine (args ["--wallet-skey", "k"])) `shouldBe` Right 42
+        it "refuses a main-network external address under a test magic, in the reader's words, and accepts a test-network one" $ do
+            let external address = args ["--wallet-address", address, "--bundle", "out.bundle"]
+                mainnetAddress = "addr1vx2fxv2umyhttkxyxp8x0dlpdt3k6cwng5pxj3jhsydzers66hrl8"
+            firstLine (external addressA) `shouldBe` Nothing
+            firstLine (external mainnetAddress)
+                `shouldBe` Just ("ckeri: --wallet-address " <> mainnetAddress <> " is a main-network address, but --network-magic 42 names a test network")
+            fmap fst (outcomeOf (external mainnetAddress)) `shouldBe` Just (ExitFailure 2)
         it "reads --vault with --passphrase-fd to exactly SignerVault <path> (Just <fd>), and without it to Nothing" $ do
             signerOf (args ["--vault", "w.vault", "--passphrase-fd", "3"]) `shouldBe` Just (SignerVault "w.vault" (Just 3))
             signerOf (args ["--vault", "w.vault"]) `shouldBe` Just (SignerVault "w.vault" Nothing)

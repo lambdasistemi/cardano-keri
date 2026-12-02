@@ -211,9 +211,6 @@ import Cardano.KERI.AID.E2E.Script (
     observerArtifacts,
     scriptHashBytes,
     v1CommitmentParameters,
-    v1FreezeBond,
-    v1Premium,
-    v1RegistrationBond,
  )
 import Cardano.KERI.AID.Migration.Types (OutputRef (..))
 import Cardano.KERI.AID.Release qualified as Rel
@@ -483,14 +480,17 @@ data RejectionEvidence = RejectionEvidence
     }
     deriving stock (Show)
 
+{- | The amounts of the registry the devnet journeys create: the release's terms ('devnetTerms'), not those of the deployed M1 generation, so the floors the
+journeys expect a checkpoint to hold are the ones its registry was created with.
+-}
 registrationBond :: Integer
-registrationBond = v1RegistrationBond
+registrationBond = termsDeposit (registryCheckpointTerms devnetTerms)
 
 freezeBond :: Integer
-freezeBond = v1FreezeBond
+freezeBond = termsFreezeBond (registryCheckpointTerms devnetTerms)
 
 premium :: Integer
-premium = v1Premium
+premium = termsPremium (registryCheckpointTerms devnetTerms)
 
 {- | The pool a registration funds beyond its deposit and bond: enough for
 the premium of one rotation and a remainder the conviction refunds.

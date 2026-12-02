@@ -84,10 +84,7 @@ ownFlags = \case
         , "--registration-cost"
         , "--minimum-tip"
         , "--booking-width"
-        , "--freeze-bond"
-        , "--premium"
         , "--minimum-ada"
-        , "--termination-carrier"
         , "--reference-lovelace"
         ]
     Register -> ["--release-identity", "--reference-record", "--kli-export"]
@@ -117,7 +114,7 @@ commonTaken verb =
     , "--blueprint"
     ]
         <> case verb of
-            Deploy -> ["--process-time", "--deposit"]
+            Deploy -> ["--process-time"]
             Register -> ["--deposit"]
             Return -> ["--request"]
             _ -> []

@@ -48,8 +48,8 @@ import Singular.CLI.Options (
     refusalAs,
     valued,
  )
-import Singular.Registry.ProviderSettings (ProviderSettings)
 import Singular.CLI.Trace (TraceRequest)
+import Singular.Registry.ProviderSettings (ProviderSettings)
 
 -- | The five commands this slice reads.
 data Verb = Deploy | Register | Advance | Fold | Return

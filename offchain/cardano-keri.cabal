@@ -24,6 +24,7 @@ build-type:    Simple
 -- deploy/ directory). Named explicitly, not folded into an unrelated
 -- wildcard.
 data-files:
+  cli-test/golden/*.txt
   deployment-test/fixtures/*.cesr
   deployment-test/fixtures/compiled/*.cesr
   deployment-test/fixtures/compiled/SHA256SUMS

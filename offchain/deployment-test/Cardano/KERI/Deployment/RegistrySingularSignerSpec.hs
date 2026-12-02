@@ -255,6 +255,8 @@ dispatch openers = \case
 
 data Ran = Ran
     { ranSeen :: [Seen]
+    , ranCode :: ExitCode
+    , ranOut :: String
     , ranErr :: String
     }
 
@@ -267,9 +269,9 @@ runWith openersOf args = do
         timeout 10_000_000 $
             withVariable passphraseVariable Nothing . runCaptured $
                 dispatch (openersOf seen) instructions
-    (_, _, err) <- maybe (fail "the command did not end within ten seconds") pure ended
+    (code, out, err) <- maybe (fail "the command did not end within ten seconds") pure ended
     found <- reverse <$> readIORef seen
-    pure (Ran found err)
+    pure (Ran found code out err)
 
 runScripted :: [String] -> IO Ran
 runScripted = runWith scriptedOpeners
@@ -455,7 +457,9 @@ spec = describe "the five commands take Singular's flags and hand Singular's Sig
                     BS.writeFile taken "bytes of an earlier bundle"
                     listedBefore <- listDirectory (fxOut fx)
                     ran <- run fx (ByBundle testnetPayer taken)
-                    ranErr ran `shouldSatisfy` isInfixOf (taken <> " already exists")
+                    ranCode ran `shouldBe` ExitFailure 10
+                    ranOut ran `shouldSatisfy` isInfixOf (taken <> " already exists")
+                    ranErr ran `shouldBe` ""
                     ranSeen ran `shouldBe` []
                     BS.readFile taken >>= (`shouldBe` "bytes of an earlier bundle")
                     listDirectory (fxOut fx) >>= (`shouldBe` listedBefore)

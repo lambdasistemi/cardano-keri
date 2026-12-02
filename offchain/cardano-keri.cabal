@@ -612,6 +612,7 @@ test-suite deployment-tests
     Cardano.KERI.Deployment.RegistryTransactionsSpec
     Cardano.KERI.Deployment.RegistryBundleSourceSpec
     Cardano.KERI.Deployment.RegistryBundleEntrySpec
+    Cardano.KERI.Deployment.RegistrySharedSignerSpec
     Cardano.KERI.Deployment.RegistryBundleNetworkSpec
     Cardano.KERI.Deployment.RegistryVaultSpec
     Cardano.KERI.Deployment.RegistryWriterEvidenceSpec

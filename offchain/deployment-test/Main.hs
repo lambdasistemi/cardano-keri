@@ -58,6 +58,7 @@ import Cardano.KERI.Deployment.RegistryTransactionDumpSpec qualified as Registry
 import Cardano.KERI.Deployment.RegistryTransactionsSpec qualified as RegistryTransactionsSpec
 import Cardano.KERI.Deployment.RegistryBundleSourceSpec qualified as RegistryBundleSourceSpec
 import Cardano.KERI.Deployment.RegistryBundleEntrySpec qualified as RegistryBundleEntrySpec
+import Cardano.KERI.Deployment.RegistrySharedSignerSpec qualified as RegistrySharedSignerSpec
 import Cardano.KERI.Deployment.RegistryBundleNetworkSpec qualified as RegistryBundleNetworkSpec
 import Cardano.KERI.Deployment.RegistryVaultSpec qualified as RegistryVaultSpec
 import Cardano.KERI.Deployment.RegistryWriterEvidenceSpec qualified as RegistryWriterEvidenceSpec
@@ -166,6 +167,7 @@ suite = hspec $ do
     RegistryBookingEvaluationSpec.spec
     RegistryBundleSourceSpec.spec
     RegistryBundleEntrySpec.spec
+    RegistrySharedSignerSpec.spec
     RegistryBundleNetworkSpec.spec
     RegistryVaultSpec.spec
     ScriptAritySpec.spec

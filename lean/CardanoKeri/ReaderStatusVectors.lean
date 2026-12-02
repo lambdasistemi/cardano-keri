@@ -44,7 +44,7 @@ def contextFor (aid : String) : Except String Context := do
 
 def params : Params := { D := 3, B := 2, P := 1, W := 10, hD := by decide, hB := by decide }
 
-def i : Interpretation := CheckpointDatum.interpretation
+def i : IdentityInterpretation := CheckpointDatum.interpretation
 
 /-! ## Outputs and observations -/
 

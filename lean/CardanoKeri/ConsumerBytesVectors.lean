@@ -1,4 +1,5 @@
 import CardanoKeri.ConsumerBytesGoals
+import CardanoKeri.RegistryScenarioFixtures
 
 /-! Byte vectors of the concrete consumer identity (#489).
 
@@ -66,7 +67,8 @@ def now : Slot := 8
 def decoderFor (aid : AID) : AH.PublishedRelease → Nat → Option DecodedDatum :=
   fun _ raw => if raw == 711 then some ⟨aid, live⟩ else none
 
-def concrete (c : Context) : Interpretation := interpretation (decoderFor c.aid)
+def concrete (c : Context) : Interpretation :=
+  ⟨interpretation (decoderFor c.aid), fun _ => ⟨CardanoKeri.Registry.Scenarios.p, params⟩⟩
 
 def environment (c : Context) : Environment :=
   { network := c.network, release := some c.release, checkpointCredential := some c.checkpointCredential }
@@ -77,7 +79,7 @@ def holding (c : Context) (asset : Singular.TokenId) : AH.ObservedOutput :=
 
 /-- The consumer predicate on a holding carrying `asset`, under `c`. -/
 def accepts (c : Context) (asset : Singular.TokenId) : Bool :=
-  consumableHoldingB (concrete c) c (environment c) params now (holding c asset)
+  consumableForReleaseB (concrete c) c (environment c) now (holding c asset)
 
 structure Derived where
   key : List Nat

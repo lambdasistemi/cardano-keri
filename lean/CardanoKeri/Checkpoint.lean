@@ -18,8 +18,8 @@ abbrev Value := Nat
 
 abbrev AID := Nat
 
-/-- The deployer fixes the two positive bonds, relay premium and waiting time
-when publishing the checkpoint validator. Booking checks the locked bonds and
+/-- The release fixes the two positive bonds, relay premium and waiting time
+of its checkpoint validator. Booking checks the locked bonds and
 pool, checkpoint spends account for them, and the consuming party checks age
 with the validity time of its consuming transaction. -/
 structure Params where
@@ -33,6 +33,7 @@ structure Params where
   W : Nat
   hD : 0 < D
   hB : 0 < B
+  deriving DecidableEq
 
 inductive BondOp where
   | keep

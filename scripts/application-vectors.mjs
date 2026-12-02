@@ -84,6 +84,12 @@ const generate = () => {
   const scriptRe = /^d8799fd87a9f581c([0-9a-f]{56})ffd87a80ff$/;
   const appAddr = `d8799fd87a9f581c${appPolicy}ffd87a80ff`;
   const checkpointAddr = cfg.checkpointCredential;
+  const lower = data.lowerFloorRelease;
+  const lowerCheckpoint = scriptRe.exec(lower.checkpointCredential)?.[1];
+  if (!lowerCheckpoint || scriptRe.exec(lower.applicationCredential)?.[1] !== lower.applicationPolicy ||
+      new Set([lower.applicationCredential, lower.checkpointCredential, appAddr, checkpointAddr]).size !== 4 ||
+      lower.configurationReference.tx === 50 || lower.configurationReference.index !== 0 ||
+      lower.registryFloor !== lower.checkpointFloor + 1) throw new Error('lower-floor release fixture');
   if (!scriptRe.test(checkpointAddr)) throw new Error('the checkpoint credential is not a script address without a stake credential');
   // The registry's state input and output of the client fold: the first input and the first output of the Lean row,
   // at the registry's state script (the Lean writes its credential bare).
@@ -134,7 +140,7 @@ const generate = () => {
 
   // --- the real registry names ---------------------------------------------------
   const seed = a0.input.seed;
-  const applications = [unhex(appPolicy), scriptHash(9), scriptHash(2)];
+  const applications = [unhex(appPolicy), scriptHash(9), scriptHash(2), unhex(lower.applicationPolicy)];
   const { applied } = compileState(applications);
   const states = applied.map((a, k) => {
     const script = concat(Uint8Array.of(3), a.code);
@@ -145,6 +151,7 @@ const generate = () => {
   const registryName = unhex(cfg.registryName);
   const keri = { policy: states[0], name: registryName };
   const foreign = { policy: states[1], name: registryName };
+  const lowerRegistry = { policy: states[3], name: unhex(lower.registryName) };
   const keyE = unhex(a0.key);
   const keyE2 = unhex(a2.key);
   const datumE = a0.input.initialDatum;
@@ -191,6 +198,8 @@ const generate = () => {
   // datum: 'e' the AID's initial datum; a number n the n-th variant of it (see `variant` in the module); 'e2' the other AID's.
   const requests = [
     { raw: 9001, registry: keri, holding: checkpointAddr, deposit, deadline },
+    { raw: 9020, registry: lowerRegistry, holding: lower.checkpointCredential, deposit: lower.registryFloor - 1, deadline },
+    { raw: 9021, registry: lowerRegistry, holding: lower.checkpointCredential, deposit: lower.registryFloor, deadline },
     { raw: 9002, registry: foreign, holding: checkpointAddr, deposit, deadline },
     { raw: 9003, registry: keri, holding: checkpointAddr, deposit: shortDeposit, deadline },
     { raw: 9004, registry: keri, holding: otherAddr, deposit, deadline },
@@ -249,7 +258,12 @@ const generate = () => {
   add('booking-unrecorded-refund', 'booking', `${B}data: rows.request_data(9008) }`, bookShape(18));
   // The deposit 13 covers an initial floor of 13 (Mc + D + B + P of another checkpoint's parameters) and is one
   // below the registry's minimum deposit: refused by the registry's floor alone.
-  add('booking-below-registry-floor', 'booking-floor', `${B}data: rows.request_data(9003), lovelace: 16 }`, bookShape(16));
+  for (const [id, raw, lovelace] of [
+    ['booking-below-registry-floor', 9020, 16],
+    ['booking-at-lower-release-registry-floor', 9021, 17],
+  ]) {
+    add(id, 'booking-floor', `${B}data: rows.request_data(${raw}), lovelace: ${lovelace}, checkpoint: Script(rows.lower_checkpoint) }`, bookShape(lovelace));
+  }
   const foldShape = (out, extra = {}) => ({ validity: [12, 15], referenced: 1, donation: 2, inputs: [[18, 'app']], outputs: [out], ...extra });
   add('fold-at-deadline', 'fold', 'requests.fold()', foldShape([15, 'checkpoint']));
   add('fold-donating-more', 'fold', `${F}donation: 3 }`, foldShape([15, 'checkpoint'], { donation: 3 }));
@@ -342,7 +356,8 @@ const generate = () => {
     const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
     if (!same([r.validity.lower, r.validity.upper], s.shape.validity)) throw new Error(`row ${s.id}: validity`);
     if (r.referenced !== s.shape.referenced || r.donation !== s.shape.donation) throw new Error(`row ${s.id}: references or donation`);
-    const shapeOf = (list) => list.map((x) => [x.lovelace, Object.keys(roles).find((k) => roles[k] === x.address) ?? x.address]);
+    const addressRoles = s.kind === 'booking-floor' ? { ...roles, app: lower.applicationCredential, checkpoint: lower.checkpointCredential } : roles;
+    const shapeOf = (list) => list.map((x) => [x.lovelace, Object.keys(addressRoles).find((k) => addressRoles[k] === x.address) ?? x.address]);
     if (!same(shapeOf(r.inputs), s.shape.inputs)) throw new Error(`row ${s.id}: inputs ${JSON.stringify(shapeOf(r.inputs))}`);
     if (!same(shapeOf(r.outputs), s.shape.outputs)) throw new Error(`row ${s.id}: outputs ${JSON.stringify(shapeOf(r.outputs))}`);
     if (r.verdict !== 'accepted' && r.verdict !== 'refused') throw new Error(`row ${s.id}: verdict`);
@@ -352,8 +367,9 @@ const generate = () => {
   const flag = (b) => (b ? 'True' : 'False');
   const keyAddr = (a) => `Address { payment_credential: VerificationKey(#"${addressRe.exec(a)[1]}"), stake_credential: None }`;
   const reqCase = (r) => {
-    const registry = r.registry === keri ? 'keri_registry()' : 'foreign_registry()';
+    const registry = r.registry === keri ? 'keri_registry()' : r.registry === lowerRegistry ? 'lower_registry()' : 'foreign_registry()';
     const holding = r.holding === checkpointAddr ? 'held.address_of(cfg.checkpoint_credential)'
+      : r.holding === lower.checkpointCredential ? 'held.address_of(Script(lower_checkpoint))'
       : r.holding === otherAddr ? 'other_address'
         : `held.address_of(Script(cfg.application_policy))`;
     return `    ${r.raw} ->
@@ -515,6 +531,17 @@ pub fn datums_read_back() -> Bool {
   cbor.serialise(initial_datum(0)) == datum_e && cbor.serialise(initial_datum(1)) == datum_e2
 }
 
+pub const lower_application = #"${lower.applicationPolicy}"
+pub const lower_checkpoint = #"${lowerCheckpoint}"
+pub const lower_state_standin = #"${lower.statePolicy}"
+pub const lower_config_ref = ${lower.configurationReference.tx}
+pub const lower_checkpoint_floor = ${lower.checkpointFloor}
+pub const lower_registry_floor = ${lower.registryFloor}
+
+pub fn lower_registry() -> RegistryIdentity {
+  RegistryIdentity { policy: #"${hex(lowerRegistry.policy)}", name: #"${lower.registryName}" }
+}
+
 pub fn keri_registry() -> RegistryIdentity {
   RegistryIdentity { policy: cfg.state_policy, name: cfg.registry_name }
 }
@@ -627,9 +654,18 @@ pub const lean_registry_name: ByteArray = #"${a0.registryName}"
       const setup = `let fixture = ${s.call}
   let tx = requests.${txKind}_tx(fixture)
   let mint = row_mint(fixture.data, [${items.join(', ')}])`;
-      const floor = s.kind === 'booking-floor' ? 'rows.initial_floor - 2' : 'rows.initial_floor';
-      body = `${setup}
-  accepts_at(${floor}, Transaction { ..tx, mint }) == ${flag(r.verdict === 'accepted')}`;
+      if (s.kind === 'booking-floor') {
+        body = `let fixture = ${s.call}
+  let tx = requests.booking_tx_for(fixture, rows.lower_application, rows.lower_registry(), rows.lower_config_ref)
+  expect tx.mint == row_mint(fixture.data, [${items.join(', ')}])
+  expect [Pair(Mint(policy), raw)] = tx.redeemers
+  expect policy == rows.lower_application
+  expect actions: List<Action> = raw
+  run_mint_for(policy, rows.lower_registry_floor, rows.lower_checkpoint_floor, actions, tx) == ${flag(r.verdict === 'accepted')}`;
+      } else {
+        body = `${setup}
+  accepts_at(rows.initial_floor, Transaction { ..tx, mint }) == ${flag(r.verdict === 'accepted')}`;
+      }
     } else {
       body = `${runner[s.kind](s.call)} == ${flag(r.verdict === 'accepted')}`;
     }
@@ -791,7 +827,7 @@ test release_${r.id.replace(/-/g, '_').replace(/^release_/, '')}() {
 use aiken/collection/list
 use cardano/address.{Script}
 use cardano/assets.{Value}
-use cardano/transaction.{InlineDatum, OutputReference, Transaction}
+use cardano/transaction.{InlineDatum, Mint, OutputReference, Transaction}
 use cardano_keri/application/action.{
   Action, BookRegistration, BookTermination, FoldRegistration,
   ReturnRegistration, SpendAction,
@@ -813,7 +849,11 @@ use singular_state/preimage.{
 /// Translate the abstract registry policy in registry-derived asset names.
 /// Attestation claims have identical bytes in both fixtures.
 fn row_mint(data: RegistrationData, items: List<(ByteArray, ByteArray, Int)>) -> Value {
-  let policy = if data.registry == requests.foreign_registry() {
+  let lower = data.registry == rows.lower_registry()
+  let application = if lower { rows.lower_application } else { requests.application() }
+  let policy = if lower {
+    rows.lower_state_standin
+  } else if data.registry == requests.foreign_registry() {
     #"${hex(scriptHash(9))}"
   } else {
     rows.lean_state_policy
@@ -821,7 +861,7 @@ fn row_mint(data: RegistrationData, items: List<(ByteArray, ByteArray, Int)>) ->
   let registry = RegistryIdentity { ..data.registry, policy }
   let lean_data = RegistrationData { ..data, registry }
   requests.mint_of(list.map(items, fn((p, name, q)) {
-    if p == requests.application() && name == requests.approval_of(lean_data) {
+    if p == application && name == requests.approval_of(lean_data) {
       (p, requests.approval_of(data), q)
     } else if p == policy && name == requests.active_of(lean_data) {
       (data.registry.policy, requests.active_of(data), q)
@@ -842,16 +882,20 @@ fn accepts_at(initial_floor: Int, tx: Transaction) -> Bool {
 }
 
 fn run_mint(initial_floor: Int, actions: List<Action>, tx: Transaction) -> Bool {
+  run_mint_for(requests.application(), rows.minimum_deposit, initial_floor, actions, tx)
+}
+
+fn run_mint_for(policy: ByteArray, minimum_deposit: Int, initial_floor: Int, actions: List<Action>, tx: Transaction) -> Bool {
   keri_application.keri_application.mint(
     cfg.state_template_hash,
     rows.attestation_hash,
-    rows.minimum_deposit,
+    minimum_deposit,
     initial_floor,
     rows.network_id,
     rows.checkpoint_minimum_ada,
     rows.termination_carrier,
     actions,
-    requests.application(),
+    policy,
     tx,
   )
 }

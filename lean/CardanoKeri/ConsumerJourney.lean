@@ -11,13 +11,15 @@ open Lean (Json toJson)
 open CardanoKeri.Checkpoint SystemWire
 
 /-- Every naming lookup needed by the fixed consumer is recorded explicitly. -/
-def tables (st : State) (raw : Nat := 711) : Wire.Tables :=
+def tablesFor (context : Context) (st : State) (raw : Nat) : Wire.Tables :=
   let domain : List AH.Preimage := [.state context.seed,
     .active (registryAsset interpretation context) (interpretation.keyOf context.aid)]
   { keys := [(context.aid, interpretation.keyOf context.aid)]
     codes := domain.map fun p => (p, interpretation.code p)
     hashes := domain.map fun p => (interpretation.code p, interpretation.hash (interpretation.code p))
     datums := [(context.release, raw, ⟨context.aid, st⟩)] }
+
+def tables (st : State) (raw : Nat := 711) : Wire.Tables := tablesFor context st raw
 
 /-- The termination request a booking places: at the application's
 credential, with an empty datum, holding the representative asset and the
@@ -58,7 +60,7 @@ def snapshot (name : String) (initial : AH.ObservedOutput) (machine : Machine)
   Json.mkObj [("name", toJson name), ("now", toJson now),
     ("system", stateJson machine), ("holding", toJson (observe initial st pending serial)),
     ("logicalAsset", toJson (heldRepresentative interpretation context st)),
-    ("consumer", Wire.cell name (query initial st pending serial now))]
+    ("consumer", Wire.cell resolveEconomics name (query initial st pending serial now))]
 
 /-- What a reader answers from the holders alone at one frame. -/
 def readerAnswer (holders : List AH.ObservedOutput) : ReaderStatus.Status :=

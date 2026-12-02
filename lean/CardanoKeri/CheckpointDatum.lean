@@ -303,6 +303,6 @@ def decode (_ : AH.PublishedRelease) (r : Nat) : Option DecodedDatum :=
   (ofBytes? (unpack r)).bind decodeData
 
 /-- The concrete interpretation: the #489 identity bytes and this decoder. -/
-def interpretation : Interpretation := Bytes.interpretation decode
+def interpretation : IdentityInterpretation := Bytes.interpretation decode
 
 end CardanoKeri.CheckpointDatum

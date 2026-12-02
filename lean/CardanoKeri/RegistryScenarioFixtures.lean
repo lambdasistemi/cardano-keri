@@ -40,14 +40,14 @@ def execute (before : Reached) (action : Action) : Except String (Flow × Reache
   | .error reason => .error reason
   | .ok (flow, after) => .ok (flow, ⟨after, .next before.proof h⟩)
 
-def registration (s : Sys) (aid reference : Nat) (pool0 : Nat := 0) : Singular.RegistrationBooking :=
+def registrationAt (s : Sys) (aid reference pool0 destination : Nat) : Singular.RegistrationBooking :=
   let tag : Singular.Approval := {
     policy := s.config.applicationPolicy, edge := .insertActive, key := aid,
-    owner := 42, destination := aid + 100,
-    assetName := Singular.applicationTagAssetName aid 42 (aid + 100) 0 }
+    owner := 42, destination := destination,
+    assetName := Singular.applicationTagAssetName aid 42 destination 0 }
   let bare : Singular.RegistrationRequest := {
     reference := ⟨reference, 0⟩, registryId := s.config.registryId, key := aid,
-    refundAddress := 42, destination := aid + 100, submittedAt := 1,
+    refundAddress := 42, destination := destination, submittedAt := 1,
     registrationCost := s.config.registrationCost, declaredTip := p.tip,
     carrierAda := p.Mc + p.D + pool0, datum := some (aid + 700),
     contents := {
@@ -57,6 +57,9 @@ def registration (s : Sys) (aid reference : Nat) (pool0 : Nat := 0) : Singular.R
   { request, interval := ⟨0, 1⟩,
     trieReadyTagsMinted := request.contents.trieReadyTags,
     applicationTagsMinted := [tag] }
+
+def registration (s : Sys) (aid reference : Nat) (pool0 : Nat := 0) : Singular.RegistrationBooking :=
+  registrationAt s aid reference pool0 (aid + 100)
 
 def termination (s : Sys) (aid reference : Nat) : Except String CardanoKeri.Registry.TerminationBooking := do
   let some carrier := carrierAt s aid | throw "fixture-carrier-missing"

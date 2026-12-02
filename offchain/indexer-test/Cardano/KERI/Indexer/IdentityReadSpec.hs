@@ -530,20 +530,8 @@ identitySpec = describe "GET /identity/{aid} in the registry service" $ do
                 )
                 [ (flags, window, now)
                 | flags <- [(f, p, t) | f <- [False, True], p <- [False, True], t <- [False, True]]
-                , (window, now) <- [(60_000, 1_700_000_000_000 + 59_999), (60_000, 1_700_000_000_000 + 60_000), (0, 1_700_000_000_000)]
+                , (window, now) <- [(300_000, 1_700_000_000_000 + 299_999), (300_000, 1_700_000_000_000 + 300_000), (600_000, 1_700_000_000_000 + 300_000)]
                 ]
-        it "is reported as not evaluated, with a reason, unless both window_ms and now_ms are given" $
-            mapM_
-                ( \suffix -> do
-                    let ops = [createAt 1 3 testRelease (liveOutput testRelease rawA False 0)]
-                    [(code, body)] <- releaseAnswers chainOne testRelease (connectedAt chainOne 0) ops [identityPath rawA <> suffix]
-                    code `shouldBe` 200
-                    at ["status"] body `shouldBe` Just (String "live")
-                    at ["consumer", "evaluated"] body `shouldBe` Just (Bool False)
-                    at ["consumer", "reason"] body `shouldSatisfy` (/= Nothing)
-                    at ["consumer", "consumable"] body `shouldBe` Nothing
-                )
-                ["", "?window_ms=60000", "?now_ms=1700000000000"]
         describe "the waiting time: the release's floor, and a client's own stricter age" $ do
             let birth = 1_700_000_000_000 :: Integer
                 ops = [createAt 1 3 testRelease (liveOutput testRelease rawA False 0)]

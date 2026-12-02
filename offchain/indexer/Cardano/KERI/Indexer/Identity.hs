@@ -29,7 +29,7 @@ module Cardano.KERI.Indexer.Identity (
 
 import Cardano.KERI.AID.CESR (qb64Aid)
 import Cardano.KERI.AID.Checkpoint.Datum (KeyMaterial)
-import Cardano.KERI.AID.Consumer (Clause, ObservedOutput, consumableHolding)
+import Cardano.KERI.AID.Consumer (Clause, ObservedOutput, consumableForRelease, consumableHolding, releaseWaitingTimeMilliseconds)
 import Cardano.KERI.AID.Release (ReleaseIdentity, releaseContext, releaseEnvironment)
 import Cardano.KERI.Indexer.Codecs (
     Holding (..),
@@ -142,24 +142,30 @@ data Consumer
     | Evaluated ![Clause]
     deriving stock (Eq, Show)
 
--- | The reason given when the maturity window and the time are not both supplied.
+-- | The reason given when no time is supplied.
 notEvaluatedReason :: Text
 notEvaluatedReason =
-    "the consumer result is evaluated only when both window_ms and now_ms are given"
+    "the consumer result is evaluated only when now_ms is given"
 
 {- | The library's verdict over the live holding, for the release's context for
-the AID and its environment, at this maturity window and time (both in
-milliseconds, the unit of the datum's @born_at@), when both are given.
+the AID and its environment, at the time given (in milliseconds, the unit of the
+datum's @born_at@), when one is given.
+
+The release-facing read always applies the release's own waiting time. A client's
+@window_ms@ longer than it is the client's own stricter age requirement, applied
+in addition: the verdict is then the clauses that stricter window fails, which
+include every clause the release's alone fails. A window shorter than the
+release's never reaches here: the endpoint refuses it by name.
 -}
-consumerOf :: ReleaseIdentity -> ByteString -> Maybe (Integer, Integer) -> LiveHolding -> Consumer
+consumerOf :: ReleaseIdentity -> ByteString -> Maybe (Maybe Integer, Integer) -> LiveHolding -> Consumer
 consumerOf release raw parameters live = case parameters of
     Nothing -> NotEvaluated notEvaluatedReason
     Just (window, now) ->
-        Evaluated
-            ( consumableHolding
-                window
-                now
-                (releaseEnvironment release)
-                (releaseContext release (qb64Aid raw))
-                (lhObserved live)
-            )
+        let environment = releaseEnvironment release
+            context = releaseContext release (qb64Aid raw)
+            output = lhObserved live
+         in Evaluated $ case window of
+                Just stricter
+                    | stricter > releaseWaitingTimeMilliseconds ->
+                        consumableHolding stricter now environment context output
+                _ -> consumableForRelease now environment context output

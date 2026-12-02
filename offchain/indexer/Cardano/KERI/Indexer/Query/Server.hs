@@ -34,7 +34,7 @@ import Cardano.KERI.AID.CESR (
     qb64Aid,
  )
 import Cardano.KERI.AID.Checkpoint.Datum (KeyMaterial (..), KeyStateView (..))
-import Cardano.KERI.AID.Consumer (Release (..))
+import Cardano.KERI.AID.Consumer (Release (..), releaseWaitingTimeMilliseconds)
 import Cardano.KERI.AID.Release (ReleaseIdentity (..), registryIdentityOf)
 import Cardano.KERI.Deployment.EndpointBoard (
     BoardEntry (..),
@@ -614,7 +614,7 @@ handleReleaseIdentity :: ReleaseQueryHandle cf op -> Text -> Request -> IO Respo
 handleReleaseIdentity (ReleaseQueryHandle release query limit) aidText request =
     case (decodeAidParam aidText, consumerParameters request) of
         (Left _, _) -> pure badRequestResponse
-        (_, Left ()) -> pure malformedParameterResponse
+        (_, Left refusal) -> pure (parameterRefusalResponse refusal)
         (Right aid, Right parameters) -> do
             reading <- runTransaction (qhRunner query) (identityTx release aid)
             status <- sampleReadinessAgainst limit query (fst <$> irPoint reading)
@@ -641,21 +641,33 @@ handleReleaseIdentity (ReleaseQueryHandle release query limit) aidText request =
 refusal when one of them is present and no non-negative integer. A lone one
 leaves the result not evaluated.
 -}
-consumerParameters :: Request -> Either () (Maybe (Integer, Integer))
+consumerParameters :: Request -> Either ParameterRefusal (Maybe (Maybe Integer, Integer))
 consumerParameters request = do
     window <- parameter "window_ms"
     now <- parameter "now_ms"
-    pure ((,) <$> window <*> now)
+    -- the release's waiting time is the floor for every client: a shorter window is refused whether or not a time came with it
+    case window of
+        Just w | w < releaseWaitingTimeMilliseconds -> Left WindowBelowRelease
+        _ -> Right ()
+    pure ((,) window <$> now)
   where
     parameter name = case lookup name (queryString request) of
         Nothing -> Right Nothing
-        Just Nothing -> Left ()
+        Just Nothing -> Left MalformedParameter
         Just (Just value) -> case BC.readInteger value of
             Just (n, rest) | BS.null rest, n >= 0 -> Right (Just n)
-            _ -> Left ()
+            _ -> Left MalformedParameter
 
-malformedParameterResponse :: Response
-malformedParameterResponse = errorResponse status400 "malformed_parameter"
+-- | Why the optional parameters of the consumer result are refused.
+data ParameterRefusal
+    = -- | not a non-negative integer
+      MalformedParameter
+    | -- | a @window_ms@ below the release's waiting time
+      WindowBelowRelease
+
+parameterRefusalResponse :: ParameterRefusal -> Response
+parameterRefusalResponse MalformedParameter = errorResponse status400 "malformed_parameter"
+parameterRefusalResponse WindowBelowRelease = errorResponse status400 "window_below_release_waiting_time"
 
 identityLiveResponse ::
     ReleaseIdentity ->
@@ -663,7 +675,7 @@ identityLiveResponse ::
     ByteString ->
     Freshness ->
     ByteString ->
-    Maybe (Integer, Integer) ->
+    Maybe (Maybe Integer, Integer) ->
     LiveHolding ->
     IdentityLiveResponse
 identityLiveResponse release limit aid freshness blockHash parameters live =

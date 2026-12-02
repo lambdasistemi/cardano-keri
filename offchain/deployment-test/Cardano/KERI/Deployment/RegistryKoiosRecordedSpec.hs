@@ -150,6 +150,7 @@ deployOver reads' = do
                                 , rdSigningKeyFile = Just "no-key.skey"
                                 , rdVault = Nothing
                                 , rdPassphraseFd = Nothing
+                                , rdBundle = Nothing
                                 , rdTimeoutSeconds = 5
                                 , rdReferenceLovelace = Nothing
                                 , rdReleaseIdentityOut = directory </> "release-identity.json"

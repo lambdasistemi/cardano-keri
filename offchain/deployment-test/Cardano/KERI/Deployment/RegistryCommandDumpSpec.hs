@@ -133,6 +133,7 @@ commandsUnder label parameters = do
                         , rnSigningKeyFile = rfSigningKeyFile fold
                         , rnVault = rfVault fold
                         , rnPassphraseFd = rfPassphraseFd fold
+                        , rnBundle = rfBundle fold
                         , rnTimeoutSeconds = rfTimeoutSeconds fold
                         , rnReleaseIdentity = rfReleaseIdentity fold
                         , rnReferenceRecord = rfReferenceRecord fold

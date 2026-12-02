@@ -23,7 +23,6 @@ import Cardano.KERI.Deployment.RegistryBookingCommand (
  )
 import Cardano.KERI.Deployment.RegistryCommand (RegistryDeploySettings (..))
 import Control.Monad (forM_)
-import Data.List (isInfixOf)
 import Data.List.NonEmpty (NonEmpty)
 import OptEnvConf qualified as Opt
 import OptEnvConf.Args (parseArgs)
@@ -31,7 +30,7 @@ import OptEnvConf.Capability (allCapabilities)
 import OptEnvConf.EnvMap qualified as EnvMap
 import OptEnvConf.Error (ParseError)
 import OptEnvConf.Run (runParserOn)
-import Test.Hspec (Spec, describe, expectationFailure, it, shouldBe)
+import Test.Hspec (Spec, describe, it, shouldBe)
 
 -- | What a command's settings hold of its key: the key file, the vault and the descriptor.
 type KeyFields = (Maybe FilePath, Maybe FilePath, Maybe Int)
@@ -40,30 +39,24 @@ data Command = Command
     { commandVerb :: String
     , commandOptions :: [(String, String)]
     -- ^ every option the command needs, none of them a key option
-    , commandKey :: Instructions -> Maybe KeyFields
-    , commandShown :: Instructions -> Maybe String
-    -- ^ the settings as they show, to find a value in them
+    , commandFields :: Instructions -> Maybe (Maybe FilePath, KeyFields)
+    -- ^ the bundle file and the key fields the settings hold, read through the settings' own fields
     }
 
 commands :: [Command]
 commands =
-    [ Command "deploy" (common <> terms) deployKey deployShown
-    , Command "register" (common <> files <> [("--kli-export", "export.cesr")]) registerKey registerShown
-    , Command "advance" (common <> files <> [("--aid", "Dexample"), ("--rotation-export", "rotation.cesr")]) advanceKey advanceShown
-    , Command "fold" (common <> files <> [("--request", request), ("--snapshot", "snapshot.json")]) foldKey foldShown
-    , Command "return" (common <> files <> [("--request", request)]) returnKey returnShown
+    [ Command "deploy" (common <> terms) deployFields
+    , Command "register" (common <> files <> [("--kli-export", "export.cesr")]) registerFields
+    , Command "advance" (common <> files <> [("--aid", "Dexample"), ("--rotation-export", "rotation.cesr")]) advanceFields
+    , Command "fold" (common <> files <> [("--request", request), ("--snapshot", "snapshot.json")]) foldFields
+    , Command "return" (common <> files <> [("--request", request)]) returnFields
     ]
   where
-    deployKey = \case RegistryDeploy s -> Just (rdSigningKeyFile s, rdVault s, rdPassphraseFd s); _ -> Nothing
-    deployShown = \case RegistryDeploy s -> Just (show s); _ -> Nothing
-    registerKey = \case RegistryRegister s -> Just (rgSigningKeyFile s, rgVault s, rgPassphraseFd s); _ -> Nothing
-    registerShown = \case RegistryRegister s -> Just (show s); _ -> Nothing
-    advanceKey = \case RegistryAdvance s -> Just (raSigningKeyFile s, raVault s, raPassphraseFd s); _ -> Nothing
-    advanceShown = \case RegistryAdvance s -> Just (show s); _ -> Nothing
-    foldKey = \case RegistryFold s -> Just (rfSigningKeyFile s, rfVault s, rfPassphraseFd s); _ -> Nothing
-    foldShown = \case RegistryFold s -> Just (show s); _ -> Nothing
-    returnKey = \case RegistryReturn s -> Just (rnSigningKeyFile s, rnVault s, rnPassphraseFd s); _ -> Nothing
-    returnShown = \case RegistryReturn s -> Just (show s); _ -> Nothing
+    deployFields = \case RegistryDeploy s -> Just (rdBundle s, (rdSigningKeyFile s, rdVault s, rdPassphraseFd s)); _ -> Nothing
+    registerFields = \case RegistryRegister s -> Just (rgBundle s, (rgSigningKeyFile s, rgVault s, rgPassphraseFd s)); _ -> Nothing
+    advanceFields = \case RegistryAdvance s -> Just (raBundle s, (raSigningKeyFile s, raVault s, raPassphraseFd s)); _ -> Nothing
+    foldFields = \case RegistryFold s -> Just (rfBundle s, (rfSigningKeyFile s, rfVault s, rfPassphraseFd s)); _ -> Nothing
+    returnFields = \case RegistryReturn s -> Just (rnBundle s, (rnSigningKeyFile s, rnVault s, rnPassphraseFd s)); _ -> Nothing
     request = "aabbccddeeff00112233445566778899aabbccddeeff00112233445566778899#3"
     common =
         [ ("--network-magic", "42")
@@ -89,13 +82,16 @@ argumentsOf :: [(String, String)] -> [String]
 argumentsOf options = concat [[name, value] | (name, value) <- options]
 
 parseWith :: [String] -> IO (Either (NonEmpty ParseError) Instructions)
-parseWith args =
+parseWith = parseWithEnvironment []
+
+parseWithEnvironment :: [(String, String)] -> [String] -> IO (Either (NonEmpty ParseError) Instructions)
+parseWithEnvironment environment args =
     runParserOn
         allCapabilities
         Nothing
         (Opt.settingsParser :: Opt.Parser Instructions)
         (parseArgs args)
-        (EnvMap.parse [])
+        (EnvMap.parse environment)
         Nothing
 
 -- | The instructions a command line gives, or the reason it is not parsed.
@@ -105,20 +101,38 @@ instructionsOf command extra =
         Right instructions -> pure instructions
         Left errors -> fail ("not parsed: " <> show errors)
 
+-- | The bundle file a command line names: one per command, so that no command can pass by another's.
+bundleOf :: Command -> FilePath
+bundleOf command = commandVerb command <> ".bundle"
+
+-- | The bundle file and the key fields the settings of a command line hold, or the reason it is not parsed.
+fieldsOf :: Command -> [(String, String)] -> IO (Maybe (Maybe FilePath, KeyFields))
+fieldsOf command extra = commandFields command <$> instructionsOf command extra
+
 spec :: Spec
 spec = describe "#621 the registry commands write an unsigned bundle" $
     forM_ commands $ \command -> describe ("registry " <> commandVerb command) $ do
-        it "takes --bundle FILE beside no key at all, and holds the file in its settings" $ do
-            instructions <- instructionsOf command [("--bundle", "deploy.bundle")]
-            commandKey command instructions `shouldBe` Just (Nothing, Nothing, Nothing)
-            case commandShown command instructions of
-                Just shown
-                    | "deploy.bundle" `isInfixOf` shown -> pure ()
-                    | otherwise -> expectationFailure ("the settings do not hold the bundle file: " <> shown)
-                Nothing -> expectationFailure "the arguments were taken for another command"
-        it "does not decide the key source at parse time: a vault given beside the bundle is a setting the command refuses by name" $ do
-            instructions <- instructionsOf command [("--bundle", "deploy.bundle"), ("--vault", "wallet.vault"), ("--passphrase-fd", "3")]
-            commandKey command instructions `shouldBe` Just (Nothing, Just "wallet.vault", Just 3)
-        it "does not decide it with a key file beside the bundle either" $ do
-            instructions <- instructionsOf command [("--bundle", "deploy.bundle"), ("--signing-key-file", "payment.skey")]
-            commandKey command instructions `shouldBe` Just (Just "payment.skey", Nothing, Nothing)
+        let bundle = ("--bundle", bundleOf command)
+        it "takes --bundle FILE beside no key at all, and holds exactly that file and no key" $
+            fieldsOf command [bundle]
+                >>= (`shouldBe` Just (Just (bundleOf command), (Nothing, Nothing, Nothing)))
+        it "holds no bundle when none is given, as before" $
+            fieldsOf command [("--vault", "wallet.vault"), ("--passphrase-fd", "3")]
+                >>= (`shouldBe` Just (Nothing, (Nothing, Just "wallet.vault", Just 3)))
+        it "does not decide the key source at parse time: a vault beside the bundle keeps both" $
+            fieldsOf command [bundle, ("--vault", "wallet.vault"), ("--passphrase-fd", "3")]
+                >>= (`shouldBe` Just (Just (bundleOf command), (Nothing, Just "wallet.vault", Just 3)))
+        it "does not decide it with a key file beside the bundle either: both are kept" $
+            fieldsOf command [bundle, ("--signing-key-file", "payment.skey")]
+                >>= (`shouldBe` Just (Just (bundleOf command), (Just "payment.skey", Nothing, Nothing)))
+        it "keeps a passphrase descriptor beside the bundle alone, for the command to refuse by name" $
+            fieldsOf command [bundle, ("--passphrase-fd", "3")]
+                >>= (`shouldBe` Just (Just (bundleOf command), (Nothing, Nothing, Just 3)))
+        it "takes the bundle from no environment variable" $ do
+            result <-
+                parseWithEnvironment
+                    [("CKERI_BUNDLE", "from-environment.bundle")]
+                    (["registry", commandVerb command] <> argumentsOf (commandOptions command))
+            case result of
+                Right instructions -> commandFields command instructions `shouldBe` Just (Nothing, (Nothing, Nothing, Nothing))
+                Left errors -> fail ("not parsed: " <> show errors)

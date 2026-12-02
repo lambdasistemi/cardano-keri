@@ -43,7 +43,7 @@ import Cardano.KERI.Deployment.RegistryDeploy (
     deployRegistry,
  )
 import Cardano.KERI.Deployment.RegistryFiles (FilesError (..), checkFilesWritable, writeDeploymentFiles)
-import Cardano.KERI.Deployment.RegistryKeySource (passphraseFdSetting, signingKeyFileSetting, vaultSetting)
+import Cardano.KERI.Deployment.RegistryKeySource (bundleSetting, passphraseFdSetting, signingKeyFileSetting, vaultSetting)
 import Cardano.KERI.Deployment.RegistryProvider (Counterpart (..), Openers (..), ProviderChoice (..), counterpartOf, evidence, forCounterpart, nodeOnly, providerChoiceParser, reasonText, renderProviderRefusal, resolveProvider, transliterateReports, withProvider)
 import Cardano.KERI.Deployment.RegistryWindow (installNodeWindow)
 import Cardano.KERI.Deployment.Script (CheckpointTerms (..), loadBlueprint)
@@ -69,6 +69,7 @@ data RegistryDeploySettings = RegistryDeploySettings
     , rdSigningKeyFile :: !(Maybe FilePath)
     , rdVault :: !(Maybe FilePath)
     , rdPassphraseFd :: !(Maybe Int)
+    , rdBundle :: !(Maybe FilePath)
     , rdTimeoutSeconds :: !Int
     , rdReferenceLovelace :: !(Maybe Integer)
     , rdReleaseIdentityOut :: !FilePath
@@ -127,6 +128,7 @@ registryDeploySettingsParser = do
     rdSigningKeyFile <- signingKeyFileSetting
     rdVault <- vaultSetting
     rdPassphraseFd <- passphraseFdSetting
+    rdBundle <- bundleSetting
     rdTimeoutSeconds <-
         intSetting
             "timeout-seconds"

@@ -62,6 +62,7 @@ expectedSettings =
         , rdSigningKeyFile = Just "payment.skey"
         , rdVault = Nothing
         , rdPassphraseFd = Nothing
+        , rdBundle = Nothing
         , rdTimeoutSeconds = 77
         , rdReferenceLovelace = Just 66_000_000
         , rdReleaseIdentityOut = "identity.json"

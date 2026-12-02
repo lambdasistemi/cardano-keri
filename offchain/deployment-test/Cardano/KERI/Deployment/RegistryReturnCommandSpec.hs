@@ -91,6 +91,7 @@ withSetup world request action = withSystemTempDirectory "registry-return-comman
             , rnSigningKeyFile = Just "no-key.skey"
             , rnVault = Nothing
             , rnPassphraseFd = Nothing
+            , rnBundle = Nothing
             , rnTimeoutSeconds = 5
             , rnReleaseIdentity = identityFile
             , rnReferenceRecord = recordFile

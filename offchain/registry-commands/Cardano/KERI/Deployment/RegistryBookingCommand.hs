@@ -105,7 +105,7 @@ import Cardano.KERI.Deployment.RegistryFold (
     foldBookedRequest,
  )
 import Cardano.KERI.Deployment.RegistryFoldNamed (FoldedRequest (..), NamedFoldDone (..), NamedFoldInput (..), NamedFoldStop (..), foldNamed)
-import Cardano.KERI.Deployment.RegistryKeySource (passphraseFdSetting, renderKeySourceRefusal, resolveKeySource, signingKeyFileSetting, vaultSetting)
+import Cardano.KERI.Deployment.RegistryKeySource (bundleSetting, passphraseFdSetting, renderKeySourceRefusal, resolveKeySource, signingKeyFileSetting, vaultSetting)
 import Cardano.KERI.Deployment.RegistryProvider (
     Counterpart (..),
     KoiosFoldOpener,
@@ -184,6 +184,7 @@ data RegistryRegisterSettings = RegistryRegisterSettings
     , rgSigningKeyFile :: !(Maybe FilePath)
     , rgVault :: !(Maybe FilePath)
     , rgPassphraseFd :: !(Maybe Int)
+    , rgBundle :: !(Maybe FilePath)
     , rgTimeoutSeconds :: !Int
     , rgReleaseIdentity :: !FilePath
     , rgReferenceRecord :: !FilePath
@@ -201,6 +202,7 @@ data RegistryFoldSettings = RegistryFoldSettings
     , rfSigningKeyFile :: !(Maybe FilePath)
     , rfVault :: !(Maybe FilePath)
     , rfPassphraseFd :: !(Maybe Int)
+    , rfBundle :: !(Maybe FilePath)
     , rfTimeoutSeconds :: !Int
     , rfReleaseIdentity :: !FilePath
     , rfReferenceRecord :: !FilePath
@@ -220,6 +222,7 @@ registryRegisterSettingsParser = do
     rgSigningKeyFile <- signingKeyFileSetting
     rgVault <- vaultSetting
     rgPassphraseFd <- passphraseFdSetting
+    rgBundle <- bundleSetting
     rgTimeoutSeconds <- intSetting "timeout-seconds" (Just 600) "Settlement timeout per transaction on the node (on Koios a transaction is waited for until two minutes after its validity end)"
     rgReleaseIdentity <- stringSetting "release-identity" "The release identity file registry deploy wrote"
     rgReferenceRecord <- stringSetting "reference-record" "The reference-output record registry deploy wrote"
@@ -238,6 +241,7 @@ registryFoldSettingsParser = do
     rfSigningKeyFile <- signingKeyFileSetting
     rfVault <- vaultSetting
     rfPassphraseFd <- passphraseFdSetting
+    rfBundle <- bundleSetting
     rfTimeoutSeconds <- intSetting "timeout-seconds" (Just 600) "Settlement timeout per transaction on the node (on Koios a transaction is waited for until two minutes after its validity end)"
     rfReleaseIdentity <- stringSetting "release-identity" "The release identity file registry deploy wrote"
     rfReferenceRecord <- stringSetting "reference-record" "The reference-output record registry deploy wrote"
@@ -892,6 +896,7 @@ data RegistryReturnSettings = RegistryReturnSettings
     , rnSigningKeyFile :: !(Maybe FilePath)
     , rnVault :: !(Maybe FilePath)
     , rnPassphraseFd :: !(Maybe Int)
+    , rnBundle :: !(Maybe FilePath)
     , rnTimeoutSeconds :: !Int
     , rnReleaseIdentity :: !FilePath
     , rnReferenceRecord :: !FilePath
@@ -908,6 +913,7 @@ registryReturnSettingsParser = do
     rnSigningKeyFile <- signingKeyFileSetting
     rnVault <- vaultSetting
     rnPassphraseFd <- passphraseFdSetting
+    rnBundle <- bundleSetting
     rnTimeoutSeconds <- intSetting "timeout-seconds" (Just 600) "Settlement timeout per transaction on the node (on Koios a transaction is waited for until two minutes after its validity end)"
     rnReleaseIdentity <- stringSetting "release-identity" "The release identity file registry deploy wrote"
     rnReferenceRecord <- stringSetting "reference-record" "The reference-output record registry deploy wrote"
@@ -1329,6 +1335,7 @@ data RegistryAdvanceSettings = RegistryAdvanceSettings
     , raSigningKeyFile :: !(Maybe FilePath)
     , raVault :: !(Maybe FilePath)
     , raPassphraseFd :: !(Maybe Int)
+    , raBundle :: !(Maybe FilePath)
     , raTimeoutSeconds :: !Int
     , raReleaseIdentity :: !FilePath
     , raReferenceRecord :: !FilePath
@@ -1346,6 +1353,7 @@ registryAdvanceSettingsParser = do
     raSigningKeyFile <- signingKeyFileSetting
     raVault <- vaultSetting
     raPassphraseFd <- passphraseFdSetting
+    raBundle <- bundleSetting
     raTimeoutSeconds <- intSetting "timeout-seconds" (Just 600) "Settlement timeout of the transaction on the node"
     raReleaseIdentity <- stringSetting "release-identity" "The release identity file registry deploy wrote"
     raReferenceRecord <- stringSetting "reference-record" "The reference-output record registry deploy wrote"

@@ -153,6 +153,7 @@ spec = describe "#351 the command's report of a booking the node's evaluation re
                                 , rgSigningKeyFile = Just "no-key.skey"
                                 , rgVault = Nothing
                                 , rgPassphraseFd = Nothing
+                                , rgBundle = Nothing
                                 , rgTimeoutSeconds = 5
                                 , rgReleaseIdentity = identityFile
                                 , rgReferenceRecord = recordFile

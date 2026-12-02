@@ -17,6 +17,7 @@ module Cardano.KERI.Deployment.RegistryKeySource (
     signingKeyFileSetting,
     vaultSetting,
     passphraseFdSetting,
+    bundleSetting,
     KeySourceRefusal,
     renderKeySourceRefusal,
     resolveKeySource,
@@ -79,6 +80,18 @@ passphraseFdSetting =
             , Opt.long "passphrase-fd"
             , Opt.metavar "N"
             , Opt.help "The inherited file descriptor the vault's passphrase is read from, one line; on a development network SINGULAR_PASSPHRASE is read when this is not given"
+            ]
+
+-- | @--bundle@: the file the unsigned bundle is written to, for @singular wallet sign@ and @singular submit@; given on the command line alone.
+bundleSetting :: Opt.Parser (Maybe FilePath)
+bundleSetting =
+    Opt.optional $
+        Opt.setting
+            [ Opt.reader Opt.str
+            , Opt.option
+            , Opt.long "bundle"
+            , Opt.metavar "FILE"
+            , Opt.help "The file an unsigned bundle of the transactions is written to, in Singular's bundle format, for `singular wallet sign` and `singular submit`"
             ]
 
 -- | Why the commands refuse to take a key, before a transaction exists.

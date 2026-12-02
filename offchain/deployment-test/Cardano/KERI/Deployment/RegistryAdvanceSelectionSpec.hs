@@ -105,6 +105,7 @@ run pairing = withSystemTempDirectory "advance-selection" $ \scratch -> do
                 , raSigningKeyFile = Just "no-key.skey"
                 , raVault = Nothing
                 , raPassphraseFd = Nothing
+                , raBundle = Nothing
                 , raTimeoutSeconds = 5
                 , raReleaseIdentity = identityFile
                 , raReferenceRecord = recordFile

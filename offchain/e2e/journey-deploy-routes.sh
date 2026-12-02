@@ -96,14 +96,25 @@ sends() {
   }
   jq -s '[.[] | select(.kind == "actual-node-submission" or (.kind == "http-ledger-exchange" and (.path | endswith("/submittx"))))] | length' "$exchange_log" 2>/dev/null || echo "unreadable"
 }
-# wallet_lookup ADDRESS [BASE_URL]: the address's output references, sorted, one per line; succeeds only when the provider answered 200 with a
-# non-empty array of rows (a failed answer, an error object or an empty set fails closed, so equality of two lookups is never two failures)
+# lookup_transport ADDRESS BASE_URL: the provider's answer to the wallet's output query, the body and then the HTTP code on a last line
+lookup_transport() {
+  curl -s -m 20 -w '\n%{http_code}' -X POST -H 'content-type: application/json' -d "{\"_addresses\":[\"$1\"]}" "$2/address_utxos"
+}
+
+# wallet_rows BODY: the references of the rows of an answer, sorted, one per line. Every row is validated before any reference is formed: a
+# transaction id of 64 lowercase hexadecimal characters (a string) and an output index that is a nonnegative integer (a number), the provider's
+# native representation; an empty set, a non-array, a non-object row or any invalid row fails the whole answer
+wallet_rows() {
+  printf '%s' "$1" | jq -er 'if type == "array" and length > 0 and all(.[]; type == "object" and (.tx_hash | type == "string" and test("^[0-9a-f]{64}$")) and (.tx_index | type == "number" and . >= 0 and . == floor)) then [.[] | "\(.tx_hash)#\(.tx_index)"] | sort | .[] else error("an invalid row") end' 2>/dev/null
+}
+
+# wallet_lookup ADDRESS [BASE_URL]: the address's output references; succeeds only when the provider answered 200 and every row is valid
 wallet_lookup() {
   local out code
-  out=$(curl -s -m 20 -w '\n%{http_code}' -X POST -H 'content-type: application/json' -d "{\"_addresses\":[\"$1\"]}" "${2:-$url}/address_utxos") || return 1
+  out=$(lookup_transport "$1" "${2:-$url}") || return 1
   code=${out##*$'\n'}
   [[ $code == 200 ]] || return 1
-  printf '%s' "${out%$'\n'*}" | jq -er 'if type == "array" and length > 0 and all(.[]; has("tx_hash") and has("tx_index")) then [.[] | "\(.tx_hash)#\(.tx_index)"] | sort | .[] else error("not a non-empty array of rows") end'
+  wallet_rows "${out%$'\n'*}"
 }
 
 # unsigned_envelopes BUNDLE: every envelope of the bundle, decoded by cardano-cli, carries no key witness (it is unsigned before test signing);
@@ -281,6 +292,41 @@ control_envelopes() {
 }
 control_envelopes && ok "the envelope check accepts the bundle Singular wrote and refuses string, keyless, non-hexadecimal, empty, odd-length, wrongly typed and null envelopes and a wrong count"
 
+# the wallet row validation: the provider's native rows are accepted and every kind of invalid row is refused on its own
+control_wallet_rows() {
+  local c=0 good bad hash=$(printf 'c%.0s' {1..64})
+  good="[{\"tx_hash\":\"$hash\",\"tx_index\":0},{\"tx_hash\":\"$hash\",\"tx_index\":12}]"
+  [[ $(wallet_rows "$good") == "$hash#0"$'\n'"$hash#12" ]] || {
+    fail "control: native rows were refused or misread"
+    c=1
+  }
+  for bad in \
+    '[{"tx_hash":null,"tx_index":null}]' \
+    "[{\"tx_hash\":null,\"tx_index\":0}]" \
+    "[{\"tx_hash\":\"$hash\",\"tx_index\":null}]" \
+    "[{\"tx_hash\":\"$hash\",\"tx_index\":-1}]" \
+    "[{\"tx_hash\":\"$hash\",\"tx_index\":1.5}]" \
+    "[{\"tx_hash\":\"$hash\",\"tx_index\":\"1\"}]" \
+    "[{\"tx_hash\":\"${hash:1}\",\"tx_index\":0}]" \
+    "[{\"tx_hash\":\"${hash^^}\",\"tx_index\":0}]" \
+    "[{\"tx_hash\":\"zz${hash:2}\",\"tx_index\":0}]" \
+    "[{\"tx_index\":0}]" \
+    "[{\"tx_hash\":\"$hash\"}]" \
+    "[$(printf '%s' "$good" | jq -c '.[0]'),{\"tx_hash\":null,\"tx_index\":null}]" \
+    '[null]' \
+    '[1]' \
+    '[]' \
+    '{"sourceFailure":"user error"}' \
+    'not json'; do
+    wallet_rows "$bad" >/dev/null && {
+      fail "control: the malformed answer '$bad' was accepted"
+      c=1
+    }
+  done
+  return $c
+}
+control_wallet_rows && ok "the wallet row validation accepts the provider's native rows and refuses null, negative, fractional, string, short, uppercase, non-hex, missing and non-object rows, one invalid row among valid ones, an empty set and a non-array"
+
 # The valid case and one control for each requirement the first three controls cannot reach. A fixture command stages nine unsigned bodies built
 # by cardano-cli in Singular's native bundle shape, with the receipt that names them in order; the acceptance must accept it unchanged, and each
 # variant must be refused for its own reason and no other: a second JSON document on standard output, a failed wallet lookup after the command,
@@ -315,10 +361,11 @@ control_fixture() {
     '{command: "registry deploy", outcome: "waiting-for-signatures", bundle: {hash: $hash, saved: "bundle", written: "bundle", signers: [$signer], transactions: [.transactions[] | {step: "fixture", identity: .identity}]}}' \
     "$fix/valid.bundle" >"$fix/receipt.json"
   key=$(fake fixture 'cp "$FIX_BUNDLE" "$bundle"; cat "$FIX_RECEIPT"; [[ -n ${FIX_EXTRA:-} ]] && echo "{\"extra\":true}"; exit 19')
-  for mode in valid extra-stdout failed-lookup preexisting-key-witness; do
+  for mode in valid extra-stdout failed-lookup malformed-rows-both malformed-rows-before malformed-rows-after preexisting-key-witness; do
     case $mode in
       valid) expected="" ;;
       extra-stdout) expected="FAIL external: standard output holds exactly one JSON document, the receipt" ;;
+      malformed-rows-*) expected="FAIL external: the wallet lookups before and after the command succeeded (200, a non-empty array of rows)" ;;
       failed-lookup) expected="FAIL external: the wallet lookups before and after the command succeeded (200, a non-empty array of rows)" ;;
       preexisting-key-witness) expected="FAIL external: every envelope is unsigned before test signing: decoded, it carries no key witness" ;;
     esac
@@ -326,6 +373,19 @@ control_fixture() {
       export FIX_BUNDLE=$fix/valid.bundle FIX_RECEIPT=$fix/receipt.json
       [[ $mode == extra-stdout ]] && export FIX_EXTRA=1
       [[ $mode == failed-lookup ]] && after_lookup_base=http://127.0.0.1:1
+      if [[ $mode == malformed-rows-* ]]; then
+        # the provider answers 200 with a row of nulls, on both reads or on one of them: the first read is the one before the command
+        : >"$work/lookups-$mode"
+        lookup_transport() {
+          local reads
+          printf 'x' >>"$work/lookups-$mode"
+          reads=$(wc -c <"$work/lookups-$mode")
+          case $mode:$reads in
+            malformed-rows-both:* | malformed-rows-before:1 | malformed-rows-after:2) printf '[{"tx_hash":null,"tx_index":null}]\n200' ;;
+            *) curl -s -m 20 -w '\n%{http_code}' -X POST -H 'content-type: application/json' -d "{\"_addresses\":[\"$1\"]}" "$2/address_utxos" ;;
+          esac
+        }
+      fi
       [[ $mode == preexisting-key-witness ]] && export FIX_BUNDLE=$fix/witnessed.bundle
       external_acceptance "$key" "$work/fixture-$mode" 2>&1 >/dev/null
     )
@@ -336,7 +396,7 @@ control_fixture() {
   done
   return $c
 }
-control_fixture && ok "the acceptance passes a valid native fixture and refuses, each for its own single reason, a second JSON document on standard output, a failed wallet lookup and a preexisting key witness"
+control_fixture && ok "the acceptance passes a valid native fixture and refuses, each for its own single reason, a second JSON document on standard output, a failed wallet lookup, 200 answers of null rows on both reads or on either one alone, and a preexisting key witness"
 control_fakes && ok "the external acceptance refuses an empty bundle with exit 17, corrupt bytes with exit 0, and unrelated text with exit 42 and an extra artifact"
 
 # ---------------------------------------------------------------------------------------------------------------------------------------

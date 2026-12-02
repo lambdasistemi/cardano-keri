@@ -35,8 +35,7 @@ spec = describe "the terms the release fixes" $ do
         (releaseTerminationCarrier + 500_000 <= releaseMinimumAda) `shouldBe` True
     it "name the minimum ADA of a checkpoint output" $
         releaseMinimumAda `shouldBe` checkpointMinAda
-    it "fix the waiting time at 100 slots, which is 100,000 milliseconds of a datum's born_at on one-second slots" $ do
-        releaseWaitingTime `shouldBe` 100
+    it "fix the waiting time as a duration of 100 seconds, 100,000 milliseconds, whatever a network's slot length" $
         releaseWaitingTimeMilliseconds `shouldBe` 100_000
     it "give the same checkpoint terms on a network as the constants" $ do
         let terms = releaseCheckpointTerms 0

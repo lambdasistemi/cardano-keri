@@ -175,6 +175,7 @@ import Cardano.KERI.AID.E2E.Script (
     mkCageScript,
  )
 import Cardano.KERI.AID.Migration.Types (canonicalCborData)
+import Cardano.KERI.Deployment.ReleaseTerms (releaseWaitingTimeMilliseconds)
 
 import CheckpointTxBuilder (
     CheckpointEnv (..),
@@ -865,18 +866,15 @@ refusedInScript sub key consumerHash label tx = do
 -- The genuine readings
 -- ---------------------------------------------------------------------------
 
-{- | The maturity window the relying contract chooses, in POSIX milliseconds.
+{- | The maturity window of the consumer: the release's waiting time W, a duration of 100 seconds in POSIX milliseconds, the same on every network. The
+local chain's slots last a tenth of a second, so no slot count is derived from it and the test waits the real 100 seconds, not 100 of its slots.
 
-The delivered datum's birth is the upper bound of the booking's validity, and
-the consumer's present is the lower bound of its own transaction's validity:
-both are slot starts, and the node's slots last a tenth of a second. 30 seconds
-is a multiple of the slot length, so the boundary @born_at + W@ is a slot
-start and one slot before it is exactly 100 ms younger. No reading depends on
-how long a fold takes: each is placed relative to the boundary, and the chain
-is awaited past it before the transaction is built.
+The delivered datum's birth is the upper bound of the booking's validity, and the consumer's present is the lower bound of its own transaction's validity:
+both are slot starts. 100 seconds is a multiple of the slot length, so the boundary @born_at + W@ is a slot start and one slot before it is exactly 100 ms
+younger. No reading depends on how long a fold takes: each is placed relative to the boundary, and the chain is awaited past it before the transaction is built.
 -}
 maturityWindowMs :: Integer
-maturityWindowMs = 30_000
+maturityWindowMs = releaseWaitingTimeMilliseconds
 
 -- | A consumer: a context and the example contract applied to it.
 data Consumer = Consumer

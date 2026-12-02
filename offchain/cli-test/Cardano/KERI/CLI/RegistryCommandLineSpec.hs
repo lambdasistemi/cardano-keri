@@ -93,6 +93,24 @@ spec = describe "the registry command line is read by Singular's reader" $ do
             it (flag <> " is refused, the fold line without it being accepted") $ do
                 firstLine (line Fold ["--wallet-skey", "k"] <> provider) `shouldBe` Nothing
                 firstLine (line Fold ["--wallet-skey", flag `seq` "k"] <> provider <> [flag, "x"]) `shouldBe` Just text
+    describe "the release fixes the deposit, the freeze bond, the premium and the termination carrier" $ do
+        let deployLine extra = line Deploy (["--wallet-skey", "k"] <> extra <> provider)
+        it "reads a deploy line without the four" $
+            firstLine (deployLine []) `shouldBe` Nothing
+        forM_
+            [ ("--deposit", "ckeri: --deposit is not accepted by registry deploy")
+            , ("--freeze-bond", "ckeri: --freeze-bond is not a flag ckeri reads")
+            , ("--premium", "ckeri: --premium is not a flag ckeri reads")
+            , ("--termination-carrier", "ckeri: --termination-carrier is not a flag ckeri reads")
+            ]
+            $ \(flag, text) ->
+                it (flag <> " is refused on registry deploy, naming the option") $
+                    firstLine (deployLine [flag, "1"]) `shouldBe` Just text
+        it "keeps the deploy options that are not release-fixed" $
+            forM_ ["--registration-cost", "--minimum-tip", "--booking-width", "--minimum-ada", "--reference-lovelace", "--process-time"] $ \flag ->
+                firstLine (deployLine [flag, "1"]) `shouldBe` Nothing
+        it "keeps --deposit on registry register, where it is the registration's own deposit" $
+            firstLine (line Register ["--wallet-skey", "k", "--deposit", "1"] <> provider) `shouldBe` Nothing
     describe "retired spellings of return keep --request" $
         it "registry return accepts --request" $
             firstLine (line Return ["--wallet-skey", "k"] <> provider) `shouldBe` Nothing

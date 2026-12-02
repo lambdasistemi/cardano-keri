@@ -315,6 +315,26 @@ Without `now_ms` the answer says it was not evaluated and why (`window_ms` alone
 { "evaluated": false, "reason": "the consumer result is evaluated only when now_ms is given" }
 ```
 
+### A longer wait of your own
+
+The release's waiting time is a floor that every answer applies, whatever the
+request. An application that needs protection against an outage of the KEL, for
+the reasons given in the [trust model](../design/trust-model.md#discovery-lag),
+asks for a longer wait with `window_ms`, sized to the outage it is willing to
+tolerate. A value of 300,000 or more is accepted; a shorter one is refused with
+the error `window_below_release_waiting_time`.
+
+```console
+$ curl -s 'https://registry.example/identity/E...?window_ms=900000&now_ms=1700000300000' | jq
+```
+
+The answer is the release's own verdict with the client's age added: a holding
+that the release alone accepts at 300,000 milliseconds of age is refused with
+`CheckpointJuvenile` until it is 900,000 milliseconds old, and every clause the
+release refuses is still reported, once. The longer wait adds to the release's and
+never replaces it. The service does not monitor KERI for the application, which
+should do so itself.
+
 Every other case of a ready service answers HTTP 200 with `status:
 "unavailable"` and a reason, never a 404 and never an empty success. The
 service holds either no live checkpoint of the registry for the AID, or more
@@ -360,9 +380,10 @@ Readiness and the identity answer are two separate questions. The limit is the
 is connected, whose tip and store point are known and whose tip lag is at most its
 ceiling is ready, and one more slot makes it not ready, and it answers HTTP 503. A ready service answers `live` only when exactly one classified live
 checkpoint of the registry is held for the AID; with none, or with two, it answers
-HTTP 200 with `status: "unavailable"`. A malformed AID, or a `window_ms` or `now_ms`
-that is not a non-negative integer, is HTTP 400 (`malformed_parameter`), and so is a
-`window_ms` below the release's waiting time (`window_below_release_waiting_time`).
+HTTP 200 with `status: "unavailable"`. A malformed AID is HTTP 400 with the error `malformed_identifier`. A `window_ms` or
+`now_ms` that is not a non-negative integer is HTTP 400 with the error
+`malformed_parameter`, a different error for a different mistake. A `window_ms` below
+the release's waiting time is HTTP 400 with `window_below_release_waiting_time`.
 
 ## The registry service's ceiling
 

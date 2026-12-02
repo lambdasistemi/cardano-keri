@@ -209,11 +209,11 @@ records carry it.
 -}
 signerParsed :: Instructions -> Maybe Signer
 signerParsed = \case
-    RegistryDeploy _ -> Nothing
-    RegistryRegister _ -> Nothing
-    RegistryAdvance _ -> Nothing
-    RegistryFold _ -> Nothing
-    RegistryReturn _ -> Nothing
+    RegistryDeploy settings -> Just (rdSigner settings)
+    RegistryRegister settings -> Just (rgSigner settings)
+    RegistryAdvance settings -> Just (raSigner settings)
+    RegistryFold settings -> Just (rfSigner settings)
+    RegistryReturn settings -> Just (rnSigner settings)
     _ -> Nothing
 
 -- | What the opener is handed in all.

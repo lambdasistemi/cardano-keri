@@ -339,6 +339,7 @@ differingFields a b =
         , ("premium", riPremium a /= riPremium b)
         , ("minimum ada", riMinimumAda a /= riMinimumAda b)
         , ("termination carrier", riTerminationCarrier a /= riTerminationCarrier b)
+        , ("maximum equivocators", riMaxEquivocators a /= riMaxEquivocators b)
         , ("application parameters", riApplicationParameters a /= riApplicationParameters b)
         ]
     , differs

@@ -26,6 +26,8 @@ fail() {
 ok() { printf 'ok   %s\n' "$*"; }
 
 work=$(mktemp -d)
+# Singular keeps each run's journal under the per-user state directory: this run keeps its own, so a chain that is gone is never reconciled against the journal of another
+export XDG_STATE_HOME=$work/state
 home=$(mktemp -d)
 cleanup() {
   [[ -n ${devpid:-} ]] && kill "$devpid" 2>/dev/null && wait "$devpid" 2>/dev/null
@@ -441,11 +443,11 @@ check() {
 mkdir "$work/key" "$work/vault"
 ( cd "$work/key" && "$ckeri" registry deploy --blueprint "$blueprint" --wallet-skey "$work/payment.skey" "${provider[@]}" "${terms[@]}" >"$work/key.out" 2>"$work/key.err" )
 code=$?
-if [[ $code -eq 0 ]]; then check "the key file route" "$work/key"; else fail "the key file route: exit $code: $(tail -c 300 "$work/key.err")"; fi
+if [[ $code -eq 0 ]]; then check "the key file route" "$work/key"; else fail "the key file route: exit $code: $(tail -c 300 "$work/key.err") $(jq -c "{outcome, reason}" "$work/key.out" 2>/dev/null | head -c 600)"; fi
 
 ( cd "$work/vault" && "$ckeri" registry deploy --blueprint "$blueprint" --vault "$work/wallet.vault" --passphrase-fd 3 "${provider[@]}" "${terms[@]}" >"$work/vault.out" 2>"$work/vault.err" 3<<<'journey-passphrase' )
 code=$?
-if [[ $code -eq 0 ]]; then check "the vault route" "$work/vault"; else fail "the vault route: exit $code: $(tail -c 300 "$work/vault.err")"; fi
+if [[ $code -eq 0 ]]; then check "the vault route" "$work/vault"; else fail "the vault route: exit $code: $(tail -c 300 "$work/vault.err") $(jq -c "{outcome, reason}" "$work/vault.out" 2>/dev/null | head -c 600)"; fi
 
 external_acceptance "$ckeri" "$work/external"
 unmet=$?

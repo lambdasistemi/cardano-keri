@@ -13,14 +13,17 @@ module Cardano.KERI.Deployment.KoiosRuntime (
     KoiosReads (..),
     KoiosFailure (..),
     koiosReads,
+    overlayReads,
     evaluateLocally,
     wholeAnswers,
 ) where
 
 import Cardano.KERI.Deployment.RegistryChain (Observation (..))
 import Cardano.Ledger.Address (AccountAddress, Addr)
+import Cardano.Ledger.Api.Tx (bodyTxL, txIdTx)
+import Cardano.Ledger.Api.Tx.Body (inputsTxBodyL, outputsTxBodyL)
 import Cardano.Ledger.Api.Tx.Out (TxOut, addrTxOutL)
-import Cardano.Ledger.BaseTypes (ProtVer (..), getVersion)
+import Cardano.Ledger.BaseTypes (ProtVer (..), TxIx (..), getVersion)
 import Cardano.Ledger.Conway (ConwayEra)
 import Cardano.Ledger.Core (PParams, ppProtocolVersionL)
 import Cardano.Ledger.TxIn (TxId, TxIn (..))
@@ -30,6 +33,8 @@ import Control.Exception (Exception, throwIO)
 import Control.Monad (forM_, unless, when)
 import Data.Aeson (Value (..), decodeStrict')
 import Data.Containers.ListUtils (nubOrd)
+import Data.Foldable (toList)
+import Data.IORef (IORef, readIORef)
 import Data.List.NonEmpty qualified as NE
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
@@ -109,6 +114,40 @@ koiosReads given time clock = reads'
             , readEvaluation = evaluateLocally time (readProtocolParameters reads') (readOutputs reads')
             , readRewardRegistered = answered . Client.accountRegistered client
             }
+
+{- | The reads of a staged run: what the provider holds, with the transactions the run has staged and not sent laid over it. A staged
+transaction's outputs are readable (by address and by reference) and the outputs its inputs spend are not; its scripts are evaluated against
+the same overlay. With nothing staged the reads are the provider's.
+-}
+overlayReads :: IORef [ConwayTx] -> NetworkTime -> KoiosReads -> KoiosReads
+overlayReads staged time base = overlaid
+  where
+    overlaid =
+        base
+            { readUtxosAt = \address -> do
+                txs <- readIORef staged
+                chain <- readUtxosAt base address
+                let (made, spent) = laid txs
+                    visible = [(ref, out) | (ref, out) <- chain, ref `Set.notMember` spent]
+                    seen = Set.fromList (map fst visible)
+                pure (visible <> [(ref, out) | (ref, out) <- Map.toList made, out ^. addrTxOutL == address, ref `Set.notMember` spent, ref `Set.notMember` seen])
+            , readOutputs = \references -> do
+                txs <- readIORef staged
+                let (made, spent) = laid txs
+                    fromRun = Map.restrictKeys made references `Map.withoutKeys` spent
+                chain <- readOutputs base (references `Set.difference` Map.keysSet made)
+                pure (Map.union fromRun (chain `Map.withoutKeys` spent))
+            , readEvaluation = evaluateLocally time (readProtocolParameters base) (readOutputs overlaid)
+            }
+    -- the outputs the staged transactions make and the references their inputs spend
+    laid txs =
+        ( Map.fromList
+            [ (TxIn (txIdTx tx) (TxIx index), out)
+            | tx <- txs
+            , (index, out) <- zip [0 ..] (toList (tx ^. bodyTxL . outputsTxBodyL))
+            ]
+        , Set.fromList [ref | tx <- txs, ref <- toList (tx ^. bodyTxL . inputsTxBodyL)]
+        )
 
 answered :: IO (Either ClientFailure a) -> IO a
 answered call = call >>= either (throwIO . KoiosCallFailed) pure

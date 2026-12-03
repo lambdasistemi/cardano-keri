@@ -401,6 +401,7 @@ library registry-commands
   default-language: GHC2021
   hs-source-dirs:   registry-commands
   build-depends:
+    , aeson
     , base                              >=4.18 && <5
     , bech32
     , bytestring                        >=0.11 && <0.13
@@ -409,9 +410,12 @@ library registry-commands
     , cardano-keri:deployment
     , cardano-keri:deployment-koios
     , cardano-keri:key-source
+    , cardano-ledger-api
     , cardano-ledger-core
     , cardano-node-clients
+    , contra-tracer
     , memory                            >=0.18 && <0.19
+    , microlens
     , opt-env-conf                      >=0.13 && <0.16
     , singular-registry:local-services
     , singular-registry:registry-cli

@@ -176,6 +176,11 @@ data RegistryRuntime = RegistryRuntime
     -- ^ the upper slot a transaction built now carries, read once for each build
     , rtFunding :: !FundingRules
     -- ^ how the seed, the funding and the collateral are chosen: Singular's, handed in by the caller that depends on it
+    , rtSettle :: !(Maybe (Text -> ConwayTx -> IO ConwayTx))
+    {- ^ when given, the way a built transaction leaves a deployment: the journal step it is named for and the transaction, answered with the transaction as it
+    left (signed, or unsigned when a staged run keeps it for an external signer). Singular's write path: it signs, journals, hands over and confirms (or stages),
+    and a failure it names is its own, not a step's. Absent, a transaction is signed, handed over and observed through 'rtTransactions'.
+    -}
     }
 
 {- | The validity end of a transaction about to be built.

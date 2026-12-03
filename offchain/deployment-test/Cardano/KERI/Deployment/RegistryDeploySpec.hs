@@ -326,6 +326,7 @@ chainRuntimeWith parameters faults chainRef =
         , rtNowMs = fail "a deployment reads no time"
         , rtValidityEnd = pure EndNotSet
         , rtFunding = singularFundingRules
+        , rtSettle = Nothing
         }
   where
     touch = modifyIORef' chainRef (\c -> c{chainCalls = chainCalls c + 1})

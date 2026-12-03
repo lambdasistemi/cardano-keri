@@ -32,7 +32,7 @@ module Cardano.KERI.Deployment.KoiosRegistryRuntime (
 
 import Cardano.Crypto.DSIGN.Class (SignKeyDSIGN)
 import Cardano.Crypto.DSIGN.Ed25519 (Ed25519DSIGN)
-import Cardano.KERI.Deployment.KoiosRuntime (KoiosReads (..), koiosReads, wholeAnswers)
+import Cardano.KERI.Deployment.KoiosRuntime (KoiosReads (..), koiosReads, overlayReads, wholeAnswers)
 import Cardano.KERI.Deployment.KoiosSettlement (
     Refusal,
     Settlement (..),
@@ -195,6 +195,7 @@ koiosRegistryRuntime parts = do
             , rtNowMs = partClock parts
             , rtValidityEnd = partWindow parts
             , rtFunding = singularFundingRules
+            , rtSettle = Nothing
             }
 
 {- | The instance over the live transport of an access: its token read by the
@@ -210,6 +211,10 @@ command that builds with Singular's fold needs beside the runtime that signs, ha
 -}
 data KoiosOpened = KoiosOpened
     { openedRuntime :: !RegistryRuntime
+    , openedStage :: ConwayTx -> IO ()
+    {- ^ lays a transaction a staged run has kept and not sent over every later read of this instance: its outputs are there to build on and the
+    outputs it spends are gone, as Singular's chained view of the run has them
+    -}
     , openedAcquire :: forall a. (Session NoWitness IO -> IO a) -> IO (Either AcquireFailure a)
     -- ^ a session of the latest chain state, for the length of the action
     }
@@ -235,15 +240,17 @@ openKoios report access = do
                         Right live -> do
                             let client = Koios defaultClientConfig live
                             confirmation <- newIOConfirmationRuntime
+                            staged <- newIORef []
                             providerRuntime <- newIORuntime mempty (\_ -> pure ())
                             let provider = koiosProvider providerRuntime (Network magic) (pure (Right source)) client{koiosTransport = wholeAnswers (koiosTransport client)}
                             runtime <-
                                 koiosRegistryRuntime
                                     KoiosParts
-                                        { partReads = koiosReads client time clock
+                                        { partReads = overlayReads staged time (koiosReads client time clock)
                                         , partSign = \tx ->
-                                            signerKey (fromIntegral (koiosNetworkMagic access)) (koiosSigningKey access)
-                                                >>= \key -> pure (Right (signWithSignKey key tx))
+                                            case koiosSigningKey access of
+                                                SignerExternal{} -> pure (Right tx)
+                                                signer -> signerKey (fromIntegral (koiosNetworkMagic access)) signer >>= \key -> pure (Right (signWithSignKey key tx))
                                         , partHandoff = submitHandoff client
                                         , partSettle = koiosSettlement client time (pure (Right source)) (Network magic) confirmation
                                         , partReport = report
@@ -251,7 +258,7 @@ openKoios report access = do
                                         , partWindow = koiosValidityEnd client (pure (Right source)) (Network magic)
                                         }
                             pure
-                                (Right KoiosOpened{openedRuntime = runtime, openedAcquire = acquire provider (Latest (Network magic))})
+                                (Right KoiosOpened{openedRuntime = runtime, openedStage = \tx -> modifyIORef' staged (<> [tx]), openedAcquire = acquire provider (Latest (Network magic))})
   where
     clock = (\t -> floor (t * 1_000)) <$> getPOSIXTime
 

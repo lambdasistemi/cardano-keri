@@ -846,6 +846,34 @@ spec = describe "#351 deploying a registry" $ do
                 Right _ -> fail "scripts were derived from an empty blueprint"
             chainSubmissions chain `shouldBe` 0
 
+    describe "joint-witness genesis" $ do
+        let deployProtected = do
+                blueprint <- loadAttestedBlueprint
+                chain <- newIORef (newChain (walletOutputs <> moreFunds))
+                result <- deployOn noFaults chain (requestFor blueprint testTerms{registryMaxEquivocators = Just 1}) >>= expectDeployed
+                pure (blueprint, chain, result)
+        it "commits the chosen bound to the inline datum at genesis" $ do
+            (_, chainRef, result) <- deployProtected
+            chain <- readIORef chainRef
+            let reference = txInOfOutputReference (recordConfiguration (deployedRecord result))
+                config = Map.lookup reference (chainOutputs chain) >>= datumOf
+            case config of
+                Just (PLC.Constr 2 [_, PLC.Constr 1 [PLC.B checkpoint], PLC.I bound]) -> do
+                    checkpoint `shouldBe` riCheckpointValidator (deployedIdentity result)
+                    bound `shouldBe` 1
+                other -> fail ("expected a protected configuration, received " <> show other)
+        it "authenticates the recorded bound when loading a deployment" $ do
+            (blueprint, chainRef, result) <- deployProtected
+            let load candidate = loadDeployment (chainRuntime noFaults chainRef) blueprint candidate (deployedRecord result)
+                identity = deployedIdentity result
+            load identity >>= (\result' -> isRight result' `shouldBe` True)
+            load identity{riMaxEquivocators = Just 0} >>= (\result' -> isRight result' `shouldBe` False)
+        it "fits every signed publication and the genesis in a transaction" $ do
+            (_, chainRef, _) <- deployProtected
+            chain <- readIORef chainRef
+            signed <- traverse (either (fail . show) pure . signWithPaymentKey paymentKeyEnvelope) (chainAccepted chain)
+            [tx ^. sizeTxF | tx <- signed, tx ^. sizeTxF > 16_384] `shouldBe` []
+
     describe "a deployment of the attested generation" $ do
         it "publishes the two policies before the checkpoint's reference script, creates the registry, and registers no stake credential" $ do
             attested <- loadAttestedBlueprint

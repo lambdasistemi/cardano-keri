@@ -100,13 +100,14 @@ writeRegistry command opened provider confirmTimeout identity body = do
     code <- finish nullTracer command Nothing $ do
         token <- either (failWith ClientRefusal) pure (registryToken identity)
         let writeSettings = WriteSettings provider (openedSigner opened) confirmTimeout
-        stateWrite (koiosEnv mempty) Nothing token command writeSettings $ \wc _reconciled -> do
+        stateWrite (koiosEnv mempty) Nothing token command writeSettings $ \wc reconciled -> do
             started <- openKoios (\_ -> pure ()) (koiosAccessOf provider opened)
             koios <- either (failWith ClientRefusal . renderKoiosStartFailure) pure started
             counter <- newIORef 1
             payer <- either (failWith ClientRefusal) pure (decodePaymentAddress (openedPayer opened))
             fields <- body wc koios ((openedRuntime koios){rtSettle = Just (leaveThrough wc koios counter)}) payer
-            pure (receipt command Success fields)
+            -- the reconciliation of the earlier run, as Singular's own write reports it, stays in the receipt
+            pure (receipt command Success (("reconciled", reconciled) : fields))
     exitWith code
 
 {- | The fields of a receipt from the lines of a report: each @label: value@ line is the field of that label, as text; a line that is not of that

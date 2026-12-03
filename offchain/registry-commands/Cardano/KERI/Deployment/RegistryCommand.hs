@@ -48,7 +48,7 @@ import Cardano.KERI.Deployment.RegistryDeploy (
 import Cardano.KERI.Deployment.RegistryFiles (FilesError (..), checkFilesWritable, writeDeploymentFiles)
 import Cardano.KERI.Deployment.RegistryKeySource (OpenedSigner (..), refuseTakenBundleOf)
 import Cardano.KERI.Deployment.RegistryProvider (Counterpart (..), Openers (..), evidence, forCounterpart, koiosAccessOf, reasonText, transliterateReports, withKoios)
-import Cardano.KERI.Deployment.RegistryWrite (leaveThrough)
+import Cardano.KERI.Deployment.RegistryWrite (leaveThrough, registryToken)
 import Cardano.KERI.Deployment.ReleaseTerms (releaseCheckpointTerms, releaseTerminationCarrier)
 import Cardano.KERI.Deployment.Script (loadBlueprint)
 import Cardano.KERI.Deployment.TransactionRuntime (renderTransactionId)
@@ -70,7 +70,9 @@ import Singular.CLI.Live (receipt)
 import Singular.CLI.Receipt (OutcomeClass (..))
 import Singular.CLI.Session (WriteContext (..), koiosEnv)
 import Singular.CLI.Steps (creationToken, stateWrite)
+import Singular.Registry.Address (renderRegistryAddress)
 import Singular.Registry.ProviderSettings (ProviderSettings (..))
+import Singular.Registry.StateToken (renderStateToken)
 import System.Exit (exitFailure, exitWith)
 import System.IO (hFlush, hPutStrLn, stderr, stdout)
 
@@ -161,6 +163,14 @@ writeDeployment opened settings = do
             , ("steps", toJSON [stepName (landedStep landed) | landed <- deployedLanded deployed])
             , ("transactions", toJSON [renderTransactionId (landedTransaction landed) | landed <- deployedLanded deployed])
             ]
+                -- the registry as Singular's create prints it: its state token, and its address (which holds the token and the network)
+                <> [ ("stateToken", toJSON (renderStateToken token))
+                   | Right token <- [registryToken (deployedIdentity deployed)]
+                   ]
+                <> [ ("registry", toJSON address)
+                   | Right token <- [registryToken (deployedIdentity deployed)]
+                   , Just address <- [renderRegistryAddress (fromIntegral (providerMagic (rdProvider settings))) token]
+                   ]
                 <> [("releaseIdentity", toJSON (rdReleaseIdentityOut settings)) | writesFiles]
                 <> [("referenceRecord", toJSON (rdReferenceRecordOut settings)) | writesFiles]
     case openedSigner opened of

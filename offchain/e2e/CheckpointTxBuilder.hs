@@ -7047,6 +7047,14 @@ lineValue label output = case eitherDecodeStrict' (B8.pack output) of
         _ -> Nothing
     _ -> listToMaybe [drop (length label + 2) l | l <- lines output, (label <> ": ") `isPrefixOf` l]
 
+{- | A command that ends as Singular's write ends keeps, in its success receipt, the reconciliation of the earlier run that the write reports (the
+value is an object; its content is Singular's).
+-}
+requireReconciled :: String -> String -> IO ()
+requireReconciled label out = case eitherDecodeStrict' (B8.pack out) of
+    Right (Object receipt) | Just (Object _) <- KeyMap.lookup "reconciled" receipt -> pure ()
+    _ -> fail (label <> ": the success receipt does not keep the reconciliation of the earlier run: " <> take 300 out)
+
 {- | What a command says of a refusal: its standard error, and the reason of the receipt it printed when it ended as Singular's write ends. The
 needles of the journeys are looked for in both.
 -}
@@ -7151,6 +7159,7 @@ registryBookingJourney foldKey _startMs socket lsq ltxs = do
         succeeds label args = do
             (code, out, _) <- runCkeri label args
             unless (code == ExitSuccess) $ fail (label <> " failed: " <> show code)
+            requireReconciled label out
             pure out
         refused label args needles = do
             before <- (,,) <$> walletLovelace provider genesisAddr <*> walletLovelace provider folderAddress <*> walletLovelace provider terminationFolderAddress
@@ -7837,6 +7846,7 @@ spellingExportJourney _startMs socket lsq ltxs = do
         succeeds label args = do
             (code, out, err) <- attempt label args
             unless (code == ExitSuccess) $ fail (label <> " failed: " <> show code <> ": " <> err)
+            requireReconciled label out
             pure out
         read' ref = do
             found <- withinSecs 30 "query output" (queryUTxOByTxIn provider (Set.singleton ref))

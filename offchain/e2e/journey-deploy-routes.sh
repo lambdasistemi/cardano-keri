@@ -120,9 +120,9 @@ wallet_lookup() {
   wallet_rows "${out%$'\n'*}"
 }
 
-# reconciled_landed RECEIPT HASH: the receipt's reconciled value names, among its bundles, this very bundle and its state is landed
+# reconciled_landed RECEIPT HASH: the receipt's reconciled value names this very bundle exactly once among its bundles (every row with the hash is counted), and its state is landed
 reconciled_landed() {
-  jq -e --arg hash "$2" '.reconciled.bundles | type == "array" and ([.[] | select(.hash == $hash and .state == "landed")] | length == 1)' "$1" >/dev/null 2>&1
+  jq -e --arg hash "$2" '.reconciled.bundles | type == "array" and ([.[] | select(.hash == $hash)] | length == 1) and ([.[] | select(.hash == $hash)][0].state == "landed")' "$1" >/dev/null 2>&1
 }
 
 # validity_ends RECEIPT ROOT: the receipt (exactly one JSON document, a success) names nine distinct 64-hex transaction identities; for each there is
@@ -447,7 +447,11 @@ control_reconciled() {
   with "[{\"hash\":\"$want\",\"state\":\"rolled-back\"}]"
   reconciled_landed "$file" "$want" && { fail "control: the expected bundle in another state was accepted"; c=1; }
   with "[{\"hash\":\"$want\",\"state\":\"landed\"},{\"hash\":\"$want\",\"state\":\"landed\"}]"
-  reconciled_landed "$file" "$want" && { fail "control: the expected bundle named twice was accepted"; c=1; }
+  reconciled_landed "$file" "$want" && { fail "control: the expected bundle named twice, landed both times, was accepted"; c=1; }
+  with "[{\"hash\":\"$want\",\"state\":\"landed\"},{\"hash\":\"$want\",\"state\":\"pending\"}]"
+  reconciled_landed "$file" "$want" && { fail "control: the expected bundle named twice, once landed and once pending, was accepted"; c=1; }
+  with "[{\"hash\":\"$want\",\"state\":\"pending\"},{\"hash\":\"$want\",\"state\":\"landed\"}]"
+  reconciled_landed "$file" "$want" && { fail "control: the expected bundle named twice, once pending and once landed, was accepted"; c=1; }
   printf '{"outcome":"waiting-for-signatures"}\n' >"$file"
   reconciled_landed "$file" "$want" && { fail "control: a receipt with no reconciled value was accepted"; c=1; }
   return $c

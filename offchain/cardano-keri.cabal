@@ -418,6 +418,7 @@ library registry-commands
     , memory                            >=0.18 && <0.19
     , microlens
     , opt-env-conf                      >=0.13 && <0.16
+    , singular-registry
     , singular-registry:local-services
     , singular-registry:registry-cli
     , text

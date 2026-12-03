@@ -29,7 +29,8 @@ Stay consistent with the Singular command line and build on its code
 for time and settlement. What Singular lacks is built in Singular.
 
 Registry rotations require joint witness confirmation under principle XIV. Apply
-the registry-configured outgoing quorum on historical replay and live advance.
+the creation-time fault bound on every rotation from a witnessed inception.
+Only new registries provide this protection. Old registries are abandoned.
 
 Open escalations are kept in the
 [Lean correspondence register](https://github.com/lambdasistemi/cardano-keri/issues/435).

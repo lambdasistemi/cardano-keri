@@ -2,7 +2,7 @@
 Sync impact report, 2026-12-03: 2.1.0 -> 2.2.0. Operator ruling in #627.
 Added principle XIV for registry eligibility under historical key compromise.
 Updated AGENTS.md and the PR template. Spec Kit templates defer to the constitution.
-Open alignment and profile decisions are recorded in #627 and #435.
+The ruling and implementation correspondence are tracked in #627 and #435.
 -->
 <!--
 Sync impact report
@@ -287,18 +287,26 @@ determines the outgoing requirement independently of the candidate rotation.
 This applies when the roster stays the same or only its threshold changes. A
 complete handover can qualify when both quorums receipt it.
 
-The registry policy MUST specify its historical witness-fault assumption and
-ensure that any two outgoing quorums for the same predecessor overlap in an
-honest witness under that assumption. For a count quorum of M from N with at
-most F equivocators, this requires 2M > N + F. A later controller-key leak
-alone then cannot replace a rotation that obtained its quorum. Loss or refusal
-of enough outgoing witnesses can permanently prevent a genuine handover from
-qualifying. Missing receipts make the rotation ineligible for this registry.
-Conviction requires separate evidence under principle VI.
+The creator fixes the historical witness fault bound F once at registry creation.
+For N distinct witnesses in the authenticated predecessor roster, the outgoing
+minimum is floor((N + F) / 2) + 1. This is the least M satisfying 2M > N + F.
+The previous tally adds no further requirement. If at most F historical witness
+keys can sign both branches, two qualifying quorums for that predecessor share
+an honest witness. The assumption covers the lifetime of those keys. Progress
+requires M available signers. A genuine handover may remain ineligible forever.
 
+Enrollment requires a nonempty inception witness roster. Every rotation from
+inception through the claimed tip must qualify. Later evidence may complete a
+missing quorum. Later witness additions cannot cure a witnessless inception.
+A missing receipt leaves the proposed successor ineligible. Conviction requires
+separate evidence under principle VI. Admission of a prefix establishes only
+the history through its tip.
+
+This protection starts in newly created registries. Old registries are abandoned.
+There is no migration, inherited admission, or policy epoch. A consumer seeking
+this assurance must identify the new registry whose policy qualified the tip.
 [Issue #627](https://github.com/lambdasistemi/cardano-keri/issues/627) tracks
-the Lean-first alignment, including inception eligibility, parameter semantics
-and migration. Affected historical authorization claims remain held under VIII.
+implementation correspondence. Affected authorization claims remain held under VIII.
 See [Joint Confirmed Witness Rotation, §11.5.2](https://raw.githubusercontent.com/SmithSamuelM/Papers/master/whitepapers/KERI_WP_2.x.web.pdf#page=101).
 
 ## Constraints

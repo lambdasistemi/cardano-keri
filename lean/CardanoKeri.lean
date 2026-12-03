@@ -49,3 +49,4 @@ import CardanoKeri.ApplicationVectors
 import CardanoKeri.ReaderStatus
 import CardanoKeri.ReaderStatusGoals
 import CardanoKeri.ReaderStatusVectors
+import CardanoKeri.JointWitnessRotation

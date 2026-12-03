@@ -1,4 +1,10 @@
 <!--
+Sync impact report, 2026-12-03: 2.1.0 -> 2.2.0. Operator ruling in #627.
+Added principle XIV for registry eligibility under historical key compromise.
+Updated AGENTS.md and the PR template. Spec Kit templates defer to the constitution.
+Open alignment and profile decisions are recorded in #627 and #435.
+-->
+<!--
 Sync impact report
 Version: 2.0.0 -> 2.1.0
 Amended: 2026-11-24
@@ -270,6 +276,31 @@ KERI user needs and Singular lacks is built in Singular. A difference from
 Singular is a decision recorded in the register with its reason, never a
 default.
 
+### XIV. Joint witness confirmation for registry rotations
+
+A registry MUST enforce its configured outgoing witness quorum on every ordinary
+rotation, both during historical replay from inception and on live advance. The
+transaction must supply receipts over the same signed rotation from enough
+distinct witnesses in the authenticated predecessor roster and enough witnesses
+in the resulting roster to satisfy the ordinary KERI receipt rule. The registry
+determines the outgoing requirement independently of the candidate rotation.
+This applies when the roster stays the same or only its threshold changes. A
+complete handover can qualify when both quorums receipt it.
+
+The registry policy MUST specify its historical witness-fault assumption and
+ensure that any two outgoing quorums for the same predecessor overlap in an
+honest witness under that assumption. For a count quorum of M from N with at
+most F equivocators, this requires 2M > N + F. A later controller-key leak
+alone then cannot replace a rotation that obtained its quorum. Loss or refusal
+of enough outgoing witnesses can permanently prevent a genuine handover from
+qualifying. Missing receipts make the rotation ineligible for this registry.
+Conviction requires separate evidence under principle VI.
+
+[Issue #627](https://github.com/lambdasistemi/cardano-keri/issues/627) tracks
+the Lean-first alignment, including inception eligibility, parameter semantics
+and migration. Affected historical authorization claims remain held under VIII.
+See [Joint Confirmed Witness Rotation, §11.5.2](https://raw.githubusercontent.com/SmithSamuelM/Papers/master/whitepapers/KERI_WP_2.x.web.pdf#page=101).
+
 ## Constraints
 
 - On-chain: Aiken, Plutus v3; state anchored in MPFS tries
@@ -311,4 +342,4 @@ expanded principle, a patch for a clarification. Per-issue specs defer to
 this document on conflict. The open escalations live in the
 [Lean correspondence register](https://github.com/lambdasistemi/cardano-keri/issues/435).
 
-**Version**: 2.1.0 | **Ratified**: 2026-07-07 | **Last Amended**: 2026-11-24
+**Version**: 2.2.0 | **Ratified**: 2026-07-07 | **Last Amended**: 2026-12-03

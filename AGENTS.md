@@ -28,6 +28,9 @@ Stay consistent with the Singular command line and build on its code
 (principle XIII): the same wallet, ledger-provider interface, fold, and rules
 for time and settlement. What Singular lacks is built in Singular.
 
+Registry rotations require joint witness confirmation under principle XIV. Apply
+the registry-configured outgoing quorum on historical replay and live advance.
+
 Open escalations are kept in the
 [Lean correspondence register](https://github.com/lambdasistemi/cardano-keri/issues/435).
 

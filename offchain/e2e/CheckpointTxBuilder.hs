@@ -363,6 +363,7 @@ import Control.Monad (forM, forM_, unless, when)
 import Data.Aeson (Value (..), eitherDecodeFileStrict, eitherDecodeStrict', object, (.=))
 import Data.Aeson.Key qualified as Key
 import Data.Aeson.KeyMap qualified as KeyMap
+import Data.Bifunctor qualified as Bifunctor
 import Data.ByteArray.Encoding (Base (Base16), convertFromBase, convertToBase)
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
@@ -373,7 +374,6 @@ import Data.Either (fromRight, rights)
 import Data.Foldable (toList)
 import Data.Functor ((<&>))
 import Data.IORef (IORef, atomicModifyIORef', newIORef, readIORef, writeIORef)
-import Data.Bifunctor qualified as Bifunctor
 import Data.List (elemIndex, find, isInfixOf, isPrefixOf, isSuffixOf, nub, sort, sortOn)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (fromMaybe, isJust, listToMaybe, mapMaybe)
@@ -383,7 +383,8 @@ import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text qualified as Text
 import Data.Text.Encoding qualified as Text
-import Data.Time.Clock.POSIX (getPOSIXTime)
+import Data.Time.Clock.POSIX (getPOSIXTime, utcTimeToPOSIXSeconds)
+import Data.Time.Format.ISO8601 (iso8601ParseM)
 import Data.Word (Word32, Word8)
 import Lens.Micro ((%~), (&), (.~), (^.))
 import Paths_cardano_keri (getDataFileName)
@@ -392,7 +393,7 @@ import PlutusCore.Data qualified as PLC
 import Singular.CLI.Passphrase (mkPassphrase)
 import Singular.CLI.Vault (VaultRefusal (..), createVaultFile, renderVaultRefusal, sealVault, vaultWorkFactor)
 import System.Directory qualified as Dir
-import System.Environment (getEnvironment, lookupEnv)
+import System.Environment (getEnvironment, lookupEnv, setEnv, unsetEnv)
 import System.Exit (ExitCode (..))
 import System.FilePath (takeDirectory, (</>))
 import System.IO (
@@ -6368,10 +6369,13 @@ stagedFacadeDevnetStarted protocolEleven seconds action = do
                     when protocolEleven (assertPV11Enacted provider)
                     assertChainTiming provider (singularGenesis <|> lookup "E2E_GENESIS_DIR" inherited)
                     prepareWallet provider (mkN2CSubmitter ltxs) genesisAddr
-                    started <- nowMs
+                    -- the genesis the chain runs on is the copy the launcher made and started: the journeys that evaluate locally read it, and the
+                    -- instant it starts is the chain's own
+                    setEnv "E2E_GENESIS_DIR" (scratch </> "cardano-e2e")
+                    started <- chainStartMs (scratch </> "cardano-e2e")
                     action started sock lsq ltxs
                 )
-                `finally` (cancel client >> Proc.terminateProcess handle)
+                `finally` (cancel client >> Proc.terminateProcess handle >> maybe (unsetEnv "E2E_GENESIS_DIR") (setEnv "E2E_GENESIS_DIR") (lookup "E2E_GENESIS_DIR" inherited))
 
 {- | A journey that measures time asks the chain it runs on to be the one it names (the variable is slot length in seconds and active-slot
 coefficient, as @1:0.05@): the genesis the chain was given states both, and the chain forges: its tip slot advances
@@ -6414,6 +6418,16 @@ assertChainTiming provider genesisDirectory = do
             fail ("the chain forged " <> show (length seen - 1) <> " blocks of a later slot in " <> show seconds <> " seconds: it does not forge at slot length " <> show slotLength <> " and coefficient " <> show coefficient)
         unless (maximum seen * slotLength <= seconds + 30) $
             fail ("the chain's tip slot " <> show (maximum seen) <> " is later than " <> show seconds <> " seconds allow at a slot length of " <> show slotLength)
+
+-- | The instant the chain started, in POSIX milliseconds, as the genesis the launcher gave the node states it.
+chainStartMs :: FilePath -> IO Integer
+chainStartMs directory = do
+    genesis <- eitherDecodeFileStrict (directory </> "shelley-genesis.json") >>= either fail pure :: IO Value
+    text <- case genesis of
+        Object o | Just (String s) <- KeyMap.lookup "systemStart" o -> pure (Text.unpack s)
+        _ -> fail "the chain's genesis states no systemStart"
+    start <- iso8601ParseM text
+    pure (floor (utcTimeToPOSIXSeconds start * 1_000))
 
 {- | The provider flags of a command of a journey on that chain: its URL, its network, and the directory of its network time, as the chain
 printed them. The socket is the one the journey was given.
@@ -6518,7 +6532,7 @@ attestedDeployJourney _startedAt socket lsq ltxs = do
             Proc.readCreateProcessWithExitCode
                 (Proc.proc "ckeri" args)
                     { Proc.cwd = Just workDir
-                    , Proc.env = Just inherited
+                    , Proc.env = Just (("XDG_STATE_HOME", scratch </> "state") : filter ((/= "XDG_STATE_HOME") . fst) inherited)
                     }
                 ""
     dbg ("ckeri registry deploy (attested) stdout:\n" <> out)
@@ -7010,10 +7024,37 @@ validityControls = do
         Right tx | identityOf tx == identityOf (bounded 1) -> pure ()
         other -> fail ("a saved body does not decode back to its transaction: " <> either id (const "another transaction") other)
 
+{- | The checkpoint a fold delivered: the output of the fold's transaction, named in the receipt it printed, that sits at the checkpoint validator's
+address.
+-}
+checkpointOutputOf :: CheckpointEnv -> Provider IO -> String -> IO TxIn
+checkpointOutputOf env provider foldOut = do
+    references <- case eitherDecodeStrict' (B8.pack foldOut) of
+        Right (Object receipt) | Just (Array outputs) <- KeyMap.lookup "fold-outputs" receipt -> pure [Text.unpack text | String text <- toList outputs]
+        _ -> fail ("the fold's receipt names no outputs of its transaction: " <> foldOut)
+    refs <- traverse outputReferenceText references
+    found <- withinSecs 30 "fold outputs" (queryUTxOByTxIn provider (Set.fromList refs))
+    case [ref | (ref, out) <- Map.toList found, out ^. addrTxOutL == roleAddress env Active] of
+        [one] -> pure one
+        delivered -> fail ("the fold's transaction delivered " <> show (length delivered) <> " outputs at the checkpoint validator's address, not one")
+
 -- | The value of the first line of a command's output that starts with a label.
 lineValue :: String -> String -> Maybe String
-lineValue label output =
-    listToMaybe [drop (length label + 2) l | l <- lines output, (label <> ": ") `isPrefixOf` l]
+lineValue label output = case eitherDecodeStrict' (B8.pack output) of
+    -- a command that ends as Singular's write ends prints one receipt: the report's labels are its fields
+    Right (Object receipt) -> case KeyMap.lookup (Key.fromString label) receipt of
+        Just (String text) -> Just (Text.unpack text)
+        _ -> Nothing
+    _ -> listToMaybe [drop (length label + 2) l | l <- lines output, (label <> ": ") `isPrefixOf` l]
+
+{- | What a command says of a refusal: its standard error, and the reason of the receipt it printed when it ended as Singular's write ends. The
+needles of the journeys are looked for in both.
+-}
+withReceiptReason :: String -> String -> String
+withReceiptReason out err =
+    err <> case eitherDecodeStrict' (B8.pack out) of
+        Right (Object receipt) | Just (String reason) <- KeyMap.lookup "reason" receipt -> "\n" <> Text.unpack reason
+        _ -> ""
 
 -- | An output reference printed as @<transaction id>#<index>@.
 outputReferenceText :: String -> IO TxIn
@@ -7102,11 +7143,11 @@ registryBookingJourney foldKey _startMs socket lsq ltxs = do
                 <> ["--pending", request]
         runCkeri label args =
             withinSecs (timeoutSeconds * 10) label $ do
-                result@(code, out, err) <-
-                    Proc.readCreateProcessWithExitCode (Proc.proc "ckeri" args){Proc.cwd = Just workDir, Proc.env = Just inherited} (if "--passphrase-fd" `elem` args then folderPassphrase <> "\n" else "")
+                (code, out, err) <-
+                    Proc.readCreateProcessWithExitCode (Proc.proc "ckeri" args){Proc.cwd = Just workDir, Proc.env = Just (("XDG_STATE_HOME", scratch </> "state") : filter ((/= "XDG_STATE_HOME") . fst) inherited)} (if "--passphrase-fd" `elem` args then folderPassphrase <> "\n" else "")
                 dbg (label <> " exit " <> show code <> "\nstdout:\n" <> out <> "\nstderr:\n" <> err)
                 when (printsAPassphrase (out <> err)) $ fail (label <> ": the output of the command holds a passphrase")
-                pure result
+                pure (code, out, withReceiptReason out err)
         succeeds label args = do
             (code, out, _) <- runCkeri label args
             unless (code == ExitSuccess) $ fail (label <> " failed: " <> show code)
@@ -7114,7 +7155,7 @@ registryBookingJourney foldKey _startMs socket lsq ltxs = do
         refused label args needles = do
             before <- (,,) <$> walletLovelace provider genesisAddr <*> walletLovelace provider folderAddress <*> walletLovelace provider terminationFolderAddress
             (code, _, err) <- runCkeri label args
-            unless (code == ExitFailure 1) $ fail (label <> " did not refuse: " <> show code)
+            unless (code `elem` [ExitFailure 1, ExitFailure 10]) $ fail (label <> " did not refuse: " <> show code)
             forM_ needles $ \needle ->
                 unless (needle `isInfixOf` err) $ fail (label <> ": the refusal does not say " <> show needle <> ": " <> err)
             after <- (,,) <$> walletLovelace provider genesisAddr <*> walletLovelace provider folderAddress <*> walletLovelace provider terminationFolderAddress
@@ -7123,7 +7164,7 @@ registryBookingJourney foldKey _startMs socket lsq ltxs = do
         refusedAfterPremint label args purpose needles = do
             before <- walletLovelace provider genesisAddr
             (code, out, err) <- runCkeri label args
-            unless (code == ExitFailure 1) $ fail (label <> " did not refuse: " <> show code)
+            unless (code `elem` [ExitFailure 1, ExitFailure 15]) $ fail (label <> " did not refuse: " <> show code)
             forM_ needles $ \needle ->
                 unless (needle `isInfixOf` err) $ fail (label <> ": the refusal does not say " <> show needle <> ": " <> err)
             -- the executed script's typed failure, at the purpose of the booking application of these deployed terms
@@ -7174,9 +7215,9 @@ registryBookingJourney foldKey _startMs socket lsq ltxs = do
     unless (firstRef /= secondRef) $ fail "the two bookings are one output"
     -- the first booking is folded by the other wallet, from the registry's public history
     foldOut <- succeeds "fold of the first booking" (foldArgs (requestText firstRef))
-    unless ("fold-transaction: " `isInfixOf` foldOut) $ fail "the fold does not report its transaction"
+    unless (isJust (lineValue "fold-transaction" foldOut)) $ fail "the fold does not report its transaction"
     unless (not ("snapshot" `isInfixOf` foldOut)) $ fail "the fold speaks of a snapshot, which it no longer takes"
-    holding <- requireJust "no checkpoint output printed" (lineValue "checkpoint-output" foldOut) >>= outputReferenceText
+    holding <- checkpointOutputOf env0 provider foldOut
     delivered <- read' holding
     -- a direct node read of what the fold delivered
     unless (delivered ^. addrTxOutL == roleAddress env0 Active) $ fail "the delivered checkpoint is not at the checkpoint validator's address"
@@ -7196,7 +7237,7 @@ registryBookingJourney foldKey _startMs socket lsq ltxs = do
     refused
         "fold of the second booking of a key the registry already holds"
         (foldArgs (requestText secondRef))
-        ["the registry already holds this key", "refused by the command, before any transaction"]
+        ["KeyAlreadyRegistered", "registry fold refused before anything was submitted"]
     refused
         "third registration of the identity"
         registerArgs
@@ -7221,7 +7262,7 @@ registryBookingJourney foldKey _startMs socket lsq ltxs = do
                 ("booking with a deposit " <> what)
                 (registerArgsFor multiExportPath <> ["--deposit", show deposit])
                 applicationPurpose
-                ["the node's evaluation refused the booking", "the premint of the hash proof settled", "the booking was not submitted"]
+                ["the local evaluation refused the booking", "the premint of the hash proof settled", "the booking was not submitted"]
     -- the control: the same booking at the initial floor is accepted by the node
     controlOut <-
         succeeds "booking at the initial floor, the control of the short deposit" (registerArgsFor multiExportPath <> ["--deposit", show (registryInitialFloor terms)])
@@ -7252,11 +7293,11 @@ registryBookingJourney foldKey _startMs socket lsq ltxs = do
     returnerAfter <- walletLovelace provider terminationFolderAddress
     refundText <- either fail pure (testAddressText genesisAddr)
     forM_
-        [ "refund-address: " <> refundText
-        , "refund-lovelace: " <> show refundExpected
-        , "tip-lovelace: " <> show (minimumTip params')
+        [ ("refund-address", refundText)
+        , ("refund-lovelace", show refundExpected)
+        , ("tip-lovelace", show (minimumTip params'))
         ]
-        $ \wanted -> unless (wanted `elem` lines returnOut) $ fail ("the return does not print " <> show wanted)
+        $ \(label, wanted) -> unless (lineValue label returnOut == Just wanted) $ fail ("the return does not report " <> label <> " " <> show wanted)
     fee <- lineValue "return-fee" returnOut & requireJust "the return printed no fee"
     refundRef <- lineValue "refund-output" returnOut & requireJust "the return printed no refund output" >>= outputReferenceText
     refundOutput <- read' refundRef
@@ -7789,10 +7830,10 @@ spellingExportJourney _startMs socket lsq ltxs = do
             (code, out, err) <-
                 withinSecs (timeoutSeconds * 10) label $
                     Proc.readCreateProcessWithExitCode
-                        (Proc.proc "ckeri" args){Proc.cwd = Just workDir, Proc.env = Just inherited}
+                        (Proc.proc "ckeri" args){Proc.cwd = Just workDir, Proc.env = Just (("XDG_STATE_HOME", scratch </> "state") : filter ((/= "XDG_STATE_HOME") . fst) inherited)}
                         ""
             dbg (label <> " exit " <> show code <> "\nstdout:\n" <> out <> "\nstderr:\n" <> err)
-            pure (code, out, err)
+            pure (code, out, withReceiptReason out err)
         succeeds label args = do
             (code, out, err) <- attempt label args
             unless (code == ExitSuccess) $ fail (label <> " failed: " <> show code <> ": " <> err)
@@ -7821,7 +7862,7 @@ spellingExportJourney _startMs socket lsq ltxs = do
             booking <- read' ref >>= \output -> requireJust (name <> ": the output is not a booked request") (registrationOfOutput output)
             unless (requestKey booking == checkpointKey env0 export) $ fail (name <> ": the booked request is not the export's identity")
             foldOut <- succeeds ("fold of " <> name) (foldArgs (requestText ref))
-            holding <- requireJust (name <> ": no checkpoint output printed") (lineValue "checkpoint-output" foldOut) >>= outputReferenceText
+            holding <- checkpointOutputOf env0 provider foldOut
             delivered <- read' holding
             unless (rawInlineData delivered == Just (requestInitialDatum booking)) $ fail (name <> ": the delivered checkpoint does not carry the committed datum")
             unless (holdsCheckpointToken env0 (inceptionDatum export) delivered) $ fail (name <> ": the delivered checkpoint does not hold the active token")

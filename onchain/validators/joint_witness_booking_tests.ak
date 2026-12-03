@@ -1,0 +1,33 @@
+//// A protected registry enrolls only from a witnessed inception.
+
+use booking_attestation
+use booking_attestation_fixture.{Inception, attestation_redeemer, booking_of}
+use cardano_keri/checkpoint/registration_vectors as vec
+use keri_application_connected.{d_reg, hash_proof_policy}
+use keri_application_requests.{attestation_policy}
+
+fn enroll(inception: Inception) -> Bool {
+  let tx = booking_of([inception], [(0, inception)])
+  booking_attestation.booking_attestation.mint(
+    hash_proof_policy,
+    d_reg,
+    attestation_redeemer(tx),
+    attestation_policy(),
+    tx,
+  )
+}
+
+test witnessed_inception_enrolls() {
+  enroll(
+    Inception {
+      state: vec.pos_witnessed_datum,
+      evidence: vec.pos_witnessed_evidence,
+    },
+  )
+}
+
+test witnessless_inception_is_ineligible() fail {
+  enroll(
+    Inception { state: vec.pos_2key_datum, evidence: vec.pos_2key_evidence },
+  )
+}

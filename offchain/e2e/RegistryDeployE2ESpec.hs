@@ -61,5 +61,5 @@ spec = do
                 forges <- lookupEnv "KERI_LAUNCHER_FORGES_AT_TIMING"
                 if protocol11 == Just "1" && forges == Just "1"
                     then stagedFacadeDevnetStarted True 1_800 (registryDeployJourney PreprodTiming . Just)
-                    else pendingWith "waits on two conditions: the merge of singular#827 with the synchronized move of the Singular flake inputs and the cabal pin (the measurement runs on protocol 11), and a launcher that forges blocks at one-second slots and active-slot coefficient 0.05 (the launcher shared by node-clients and Singular forges none at that timing, a defect that predates #621; cause not established); #621 acceptance is held while it is pending"
+                    else pendingWith "the measurement runs only when two environment variables are both 1: KERI_SINGULAR_PROTOCOL_11 (the measurement runs on protocol 11 of Singular's chain) and KERI_LAUNCHER_FORGES_AT_TIMING (set only on evidence that the launcher shared by node-clients and Singular forges blocks at one-second slots and active-slot coefficient 0.05; it forged none at that timing in the recorded runs, a defect that predates #621 with its cause not established); the runner e2e-registry-timing sets both to 0 today; the measurement is not part of the acceptance of #621"
             )

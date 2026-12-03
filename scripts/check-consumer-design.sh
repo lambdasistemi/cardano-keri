@@ -8,6 +8,12 @@ node simulator/checkpoint-simulator-build.mjs --check
 consumer_mutation_receipts=$(mktemp -d)
 trap 'rm -rf -- "$consumer_mutation_receipts"' EXIT
 node simulator/consumer-js-mutants.mjs "$consumer_mutation_receipts"
+# The protected replay and advance rows come directly from the accepted Lean predicates.
+(
+  cd lean
+  lake build CardanoKeri.JointWitnessRotation
+  lake env lean --run JointWitnessVectors.lean | cmp - joint-witness-vectors.json
+)
 # Concrete consumer identity bytes (#489): the committed vectors are the Lean's
 # output, every committed row and field is checked against the consumer
 # predicate, and Singular's independent preimage table at the pinned revision

@@ -30,7 +30,8 @@ use cardano_keri/application/action.{
 }
 use cardano_keri/application/configuration_vectors as cfg
 use cardano_keri/application/held.{
-  ApplicationParameters, Configuration, Registration, RegistrationData,
+  ApplicationParameters, Configuration, JointConfiguration, Registration,
+  RegistrationData,
 }
 use cardano_keri/application/row_vectors as rows
 use cardano_keri/checkpoint/datum as checkpoint_datum
@@ -264,6 +265,23 @@ pub fn config_input(
   Input {
     output_reference: reference(index),
     output: config_output(registry, checkpoint),
+  }
+}
+
+pub fn joint_config_input(
+  registry: RegistryIdentity,
+  checkpoint: Credential,
+  faults: Int,
+) -> Input {
+  let input = config_input(50, registry, checkpoint)
+  let config = JointConfiguration {
+    parameters: parameters(),
+    checkpoint_credential: checkpoint,
+    max_equivocators: faults,
+  }
+  Input {
+    ..input,
+    output: Output { ..input.output, datum: InlineDatum(config) },
   }
 }
 

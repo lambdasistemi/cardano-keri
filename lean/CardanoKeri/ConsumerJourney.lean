@@ -121,7 +121,7 @@ def deployment : CardanoKeri.Checkpoint.Deployment := 21
 
 def journey : Except String Journey := do
   let (q, r) ← run
-  let registered ← advance (Machine.init deployment) (registrationCommand q)
+  let registered ← advance (Machine.initAbandoned deployment) (registrationCommand q)
   unless decide (registered.certified.state.states context.aid = r.checkpoint) do throw "registration-state-disagreement"
   let some origin := registered.certified.state.origins context.aid | throw "registration-origin-missing"
   unless decide (origin.registered = r.after) && origin.token == r.origin.token &&
@@ -129,7 +129,7 @@ def journey : Except String Journey := do
     throw "registration-origin-disagreement"
   let start := [snapshot "registered-juvenile" r.holding registered 0 5,
     snapshot "registered-mature" r.holding registered 0 6]
-  let firstEvent := (SystemWire.cell "register" cp [(context.aid, evidence)] (Machine.init deployment) (registrationCommand q)).1
+  let firstEvent := (SystemWire.cell "register" cp [(context.aid, evidence)] (Machine.initAbandoned deployment) (registrationCommand q)).1
   let (frames, live, serial, events) ← localSteps.foldlM (fun (frames, machine, serial, events) (name, now, action) => do
     let next ← advance machine (.local context.aid now action)
     unless heldRepresentative interpretation context (next.certified.state.states context.aid) ==

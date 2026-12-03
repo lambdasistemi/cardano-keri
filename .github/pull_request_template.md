@@ -45,6 +45,9 @@ this repository. Every claim must be checkable by that reader.
 - [ ] No step of one role depends on anything another role hands over off
       chain, and a folder needs nothing of this application (principle XII).
 
+- [ ] For registry rotation changes, historical replay and live advance both
+      require the outgoing and incoming receipts specified by principle XIV.
+
 ## Limits
 
 <!-- What this deliberately does not do, and anything left unfixed. Say it

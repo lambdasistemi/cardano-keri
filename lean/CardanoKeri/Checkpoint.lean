@@ -1,3 +1,4 @@
+import CardanoKeri.WitnessPolicy
 import CardanoKeri.InceptionPrefixOpening
 import CardanoKeri.Registry
 
@@ -540,6 +541,8 @@ structure PendingAssociation where
 -- These associations are model state, not data chosen at completion. A system
 -- is one deployment, named by `deployment`.
 structure Sys where
+  /- Creation fixes this field. Abandoned fixtures retain their original semantics. -/
+  witnessProfile : WitnessProfile := .abandoned
   deployment : Deployment
   leaves : AID → Leaf
   states : AID → State
@@ -552,8 +555,8 @@ structure Sys where
   -- Historical observation of the producing spend while the carrier is pending.
   convictions : AID → Option Registry.Conviction := fun _ => none
 
-def Sys.init (d : Deployment) : Sys :=
-  { deployment := d, leaves := fun _ => .absent, states := fun _ => .absent,
+def Sys.init (d : Deployment) (profile : WitnessProfile := .abandoned) : Sys :=
+  { witnessProfile := profile, deployment := d, leaves := fun _ => .absent, states := fun _ => .absent,
     origins := fun _ => none, pending := fun _ => none, commitments := fun _ => none, writers := fun _ => none }
 
 /-- Only a live checkpoint exposes establishment data. The retained writer
@@ -627,6 +630,14 @@ instance (p : Params) (rp : CardanoKeri.Registry.Params) (b : Singular.Registrat
     (now : Slot) (refund : Addr) (pool : Value) : Decidable (BookedFacts p rp b now refund pool) :=
   inferInstanceAs (Decidable (_ ∧ _ ∧ _ ∧ _))
 
+def Sys.initialHistory (s : Sys) (env : Env) (aid : AID) (datum : Option Nat) : Option EventHistory :=
+  (env.initialHistory aid datum).filter (s.witnessProfile.inception aid)
+
+/-- Given an installed inception, the booking datum also passed the ordinary opening. -/
+theorem Sys.initialHistory_opened {s : Sys} {env aid datum h}
+    (ok : s.initialHistory env aid datum = some h) : env.initialHistory aid datum = some h :=
+  (Option.filter_eq_some_iff.mp ok).1
+
 -- Registration is the only event that creates an origin. Existing ordinary
 -- local operations preserve the already stored origin/pending map.
 def RegistrationEvent (p : Params) (env : SystemEnv) (s s' : Sys) : Prop :=
@@ -636,7 +647,7 @@ def RegistrationEvent (p : Params) (env : SystemEnv) (s s' : Sys) : Prop :=
     s.leaves aid = .absent ∧ s.origins aid = none ∧
     Step p (env aid) (.register refund pool0) now (s.states aid) f st ∧
     DeliveredOrigin receipt b aid origin ∧ (BookedFacts p rp b now refund pool0 ∧
-      (env aid).initialHistory aid b.request.datum = some origin.inception) ∧
+      s.initialHistory (env aid) aid b.request.datum = some origin.inception) ∧
     s' = s.installOrigin aid st origin
 
 /-- Given a system registration, when its delivered holding is installed, then
@@ -667,7 +678,7 @@ theorem registration_basic_sole_key {p env s s'} (event : RegistrationEvent p en
         some (.basic transferable) → origin.inception.writer.event.keys = [aid] ∧
           origin.inception.writer.event.threshold = .count 1 := by
   obtain ⟨aid, _, _, _, _, st, _, _, _, _, _, origin, _, fresh, _, _, facts, rfl⟩ := event
-  obtain ⟨_, _, e, k, _, _, _, kind, _, bound, history⟩ := Env.initialHistory_opening facts.2
+  obtain ⟨_, _, e, k, _, _, _, kind, _, bound, history⟩ := Env.initialHistory_opening (Sys.initialHistory_opened facts.2)
   refine ⟨aid, origin, fresh, by simp [Sys.installOrigin], ?_⟩
   intro transferable basic
   rw [basic] at kind
@@ -728,7 +739,7 @@ def Sys.rotationHistory (s : Sys) (env : Env) (aid : AID) (sn : Seq) : Option Ev
     match env.rotationWriter aid live.epoch live.sn sn with
     | some event =>
       if previous.epoch == live.epoch && previous.writer.event.sn == live.sn &&
-          event.event.sn == sn && Duplicity.rotationValid previous.datum.commitments event then
+          event.event.sn == sn && s.witnessProfile.rotation previous.datum.commitments event then
         some (.rotation previous event)
       else none
     | none => none
@@ -878,8 +889,24 @@ inductive SysStep (p : Params) (env : SystemEnv) : Sys → Sys → Prop where
   | reveal {s s' : Sys} : RevealEvent s s' → SysStep p env s s'
   | sweep {s s' : Sys} : SweepEvent s s' → SysStep p env s s'
 
+/-- Given any certificate edge, the next state keeps the deployment and its
+creation-time witness profile, including when a commitment is revealed. -/
+theorem SysStep.registry_preserved {p env s t} (step : SysStep p env s t) :
+    t.deployment = s.deployment ∧ t.witnessProfile = s.witnessProfile := by
+  cases step with
+  | register ev => obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, rfl⟩ := ev; exact ⟨rfl, rfl⟩
+  | «local» ev =>
+    obtain ⟨_, action, _, _, _, _, _, _, rfl⟩ := ev
+    unfold Sys.retireRevealed
+    cases action.revealed <;> exact ⟨rfl, rfl⟩
+  | book ev => obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, rfl⟩ := ev; exact ⟨rfl, rfl⟩
+  | complete ev => obtain ⟨_, _, _, _, rfl⟩ := ev; exact ⟨rfl, rfl⟩
+  | openCommitment ev => obtain ⟨_, _, _, rfl⟩ := ev; exact ⟨rfl, rfl⟩
+  | reveal ev => obtain ⟨_, _, _, _, _, rfl⟩ := ev; exact ⟨rfl, rfl⟩
+  | sweep ev => obtain ⟨_, _, _, _, rfl⟩ := ev; exact ⟨rfl, rfl⟩
+
 inductive SysReach (p : Params) (env : SystemEnv) : Sys → Prop where
-  | init (d : Deployment) : SysReach p env (Sys.init d)
+  | init (d : Deployment) (profile : WitnessProfile := .abandoned) : SysReach p env (Sys.init d profile)
   | step {s s' : Sys} : SysReach p env s → SysStep p env s s' → SysReach p env s'
 
 end CardanoKeri.Checkpoint

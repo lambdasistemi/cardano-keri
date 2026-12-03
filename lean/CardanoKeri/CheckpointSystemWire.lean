@@ -42,7 +42,10 @@ structure Machine where
   -- The markers ever opened, for serialization of the open commitments by marker.
   commitments : List Marker := []
 
-def Machine.init (d : Deployment) : Machine := ⟨CertifiedSys.init d, [], []⟩
+def Machine.init (d : Deployment) (policy : JointWitnessRotation.Policy) : Machine :=
+  ⟨CertifiedSys.init d (.joint policy), [], []⟩
+
+def Machine.initAbandoned (d : Deployment) : Machine := ⟨CertifiedSys.init d, [], []⟩
 
 def execute (machine : Machine) (p : Params) (env : SystemEnv) (command : Command) :
     Except String (Machine × Option Flow × Option CardanoKeri.Registry.Flow) := do

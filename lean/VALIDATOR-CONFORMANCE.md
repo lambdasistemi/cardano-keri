@@ -43,6 +43,6 @@ Booking and observer entry points on main: [keri_application.ak L54](../onchain/
 
 Booking and observer entry points in January: [keri_application.ak L54](https://github.com/lambdasistemi/cardano-keri/blob/0d6730f005b0fc08a97f6967375167c8f0a1d57e/onchain/validators/keri_application.ak#L54), [attestation.ak L118](https://github.com/lambdasistemi/cardano-keri/blob/0d6730f005b0fc08a97f6967375167c8f0a1d57e/onchain/lib/cardano_keri/application/attestation.ak#L118), [attestation.ak L150](https://github.com/lambdasistemi/cardano-keri/blob/0d6730f005b0fc08a97f6967375167c8f0a1d57e/onchain/lib/cardano_keri/application/attestation.ak#L150), [observer.ak L157](https://github.com/lambdasistemi/cardano-keri/blob/0d6730f005b0fc08a97f6967375167c8f0a1d57e/onchain/lib/cardano_keri/checkpoint/observer.ak#L157), [enforcement_observer.ak L94](https://github.com/lambdasistemi/cardano-keri/blob/0d6730f005b0fc08a97f6967375167c8f0a1d57e/onchain/lib/cardano_keri/checkpoint/enforcement_observer.ak#L94).
 
-Source fingerprints: main `536deb1b87701b05`, January `81052cdca5452339`.
+Source fingerprints: main `723832f829b5a12f`, January `81052cdca5452339`.
 
 To refresh after a merge, run `node scripts/validator-conformance.mjs --write --published`. Review changed decisions in `lean/conformance/rules.mjs` and commit the regenerated table. The Lean traceability check regenerates and compares the report on every PR and main push. For offline verification with the recorded January Git object, run `node scripts/validator-conformance.mjs --check`.

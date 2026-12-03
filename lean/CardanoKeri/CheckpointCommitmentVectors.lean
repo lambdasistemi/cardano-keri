@@ -154,7 +154,7 @@ open SystemWire SystemFixtures in
 /-- The journey's checkpoint in deployment `d`: registered and rotated once, and
 the same rotated a second time. -/
 def rotatedIn (d : Deployment) : Except String (Machine × Machine) := do
-  let registered ← advance (Machine.init d) (← registrationCommand)
+  let registered ← advance (Machine.initAbandoned d) (← registrationCommand)
   let rotated ← advance registered rotatedCommand
   pure (rotated, ← advance rotated rotatedAgainCommand)
 

@@ -232,7 +232,7 @@ def registerCertificate (current : CertifiedSys) (p : Params) (env : SystemEnv)
                 output.output.address = some booking.request.destination ∧
                 output.output.datumValue = booking.request.datum ∧
                 output.output.lovelace = booking.request.carrierAda then
-              match initial : (env aid).initialHistory aid booking.request.datum with
+              match initial : current.state.initialHistory (env aid) aid booking.request.datum with
               | none => throw "checkpoint-inception-writer-mismatch"
               | some inception => do
                 let origin : Origin := {

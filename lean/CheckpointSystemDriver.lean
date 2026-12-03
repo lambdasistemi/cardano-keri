@@ -8,7 +8,7 @@ open CardanoKeri.Checkpoint SystemFixtures SystemWire in
 #guard (do
   let command ← registrationCommand
   let changed := { p with B := 3, hB := by decide }
-  match execute (Machine.init deployment) changed (evidenceFor byIdentifier) command with
+  match execute (Machine.initAbandoned deployment) changed (evidenceFor byIdentifier) command with
   | .error why => pure (why == "checkpoint-registration-facts-mismatch")
   | .ok _ => pure false : Except String Bool) matches .ok true
 

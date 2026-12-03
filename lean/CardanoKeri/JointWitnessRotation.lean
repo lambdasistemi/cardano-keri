@@ -105,39 +105,6 @@ theorem rotation_iff_advance (r : Registry) (s : Sys) (env : Env) (aid : AID)
   simp [Sys.rotationHistory, writer, state, epoch, sn, opened, policy, EventHistory.datum_commitments,
     WitnessProfile.rotation, advance]
 
-/-- Each row supplies the non-witness reads for the actual checkpoint writer
-at the corresponding position. Funding, time, and ledger availability are
-independent of this witness eligibility decision. -/
-inductive WriterReads (r : Registry) (aid : AID) : EventHistory → Type where
-  | inception (e ws) (s : Sys) (env : Env) (raw : Option Nat)
-      (deployment : s.deployment = r.deployment) (policy : s.witnessProfile = .joint r.policy)
-      (opened : env.initialHistory aid raw = some (.inception e ws)) :
-      WriterReads r aid (.inception e ws)
-  | rotation {prev} (previous : WriterReads r aid prev) (e : SignedEvent) (s : Sys) (env : Env)
-      (live : Live) (deployment : s.deployment = r.deployment) (policy : s.witnessProfile = .joint r.policy)
-      (writer : s.writers aid = some prev) (state : s.states aid = .present live)
-      (epoch : prev.epoch = live.epoch) (sn : prev.writer.event.sn = live.sn)
-      (opened : env.rotationWriter aid live.epoch live.sn e.event.sn = some e) :
-      WriterReads r aid (.rotation prev e)
-
-def WriterReads.installs {r aid h} : WriterReads r aid h → Prop
-  | .inception e ws s env raw .. => s.initialHistory env aid raw = some (.inception e ws)
-  | .rotation (prev := prev) previous e s env .. => previous.installs ∧
-      s.rotationHistory env aid e.event.sn = some (.rotation prev e)
-
-/-- Given matching ledger reads at every position, the checkpoint can install
-the entire writer sequence iff replay from inception qualifies its tip. -/
-theorem installs_iff_replay {r aid h} (reads : WriterReads r aid h) :
-    reads.installs ↔ (replay r aid h).isSome := by
-  induction reads with
-  | inception e ws s env raw _ policy opened =>
-    exact registration_iff_enroll r s env aid raw e ws policy opened
-  | @rotation prev previous e s env live _ policy writer state epoch sn opened ih =>
-    have step := rotation_iff_advance r s env aid ⟨prev⟩ live e policy writer state epoch sn opened
-    change previous.installs ∧ _ ↔ _
-    rw [ih, step, replay_rotation, replay_exact]
-    cases (WitnessProfile.joint r.policy).qualified aid prev <;> simp
-
 /-- Given a reachable checkpoint in a protected deployment, its stored writer
 always replays to that exact tip. Other transaction gates still apply. -/
 theorem stored_writer_replays {p env s aid h} (reach : SysReach p env s)

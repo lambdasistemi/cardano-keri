@@ -48,8 +48,9 @@
     "lean/CardanoKeri/ConsumerWire.lean": "ea007542dd908c821e79925fdaa925bbc08427777f6aa34cf85b2c1baba90046",
     "lean/CardanoKeri/InceptionPrefix.lean": "5cee75063af756b7b7ae45344e9730212950e746e7093f9da759b7d4c5704483",
     "lean/CardanoKeri/InceptionPrefixOpening.lean": "5d88e3dda8148a030f14a11f82a2ede6ef972a4258a4038e4ef834fb87856d15",
-    "lean/CardanoKeri/JointWitnessRotation.lean": "77d337a09be7e7a0635284572475578db91448ebfff6151b5c75c1ea917c5afe",
-    "lean/CardanoKeri/JointWitnessSystemStories.lean": "b95bcf588537d755368473508d4fe6fcbfc2c1d23bcea5817e9b4a7f7acc802b",
+    "lean/CardanoKeri/JointWitnessInstallation.lean": "bc43c3348c84155fe85f3c1a854e40b17a0dbe75bbd60ba655ddc11b72f1130a",
+    "lean/CardanoKeri/JointWitnessRotation.lean": "cc4a648cc2f2ce41fb371985b4b5fb022920180a4298d49b5e563e9cef86ee4d",
+    "lean/CardanoKeri/JointWitnessSystemStories.lean": "2502ada299b65889decfda7a95e1cf5ea7256c05647980bcdf8da02655edddd9",
     "lean/CardanoKeri/ReaderStatus.lean": "9683c557a871ce83399b742bfdb44085a08456418d89dc36f64c5634f20c36b3",
     "lean/CardanoKeri/ReaderStatusGoals.lean": "363e7ef8b77f55de5f88bb83681b656c9ce621543da7d8bd14ed9f59145b85db",
     "lean/CardanoKeri/ReaderStatusVectors.lean": "d094d26fa54db2442feeb558d54e591a141607945d1522d666356704902e5697",
@@ -7793,6 +7794,20 @@
       "storySha256": "3c02eb83cfd310f55b96f08f5eff65e94454c2dc1d2f6b6f0398f96ff995d075"
     },
     {
+      "declaration": "connected_installation_iff",
+      "path": "lean/CardanoKeri/JointWitnessInstallation.lean",
+      "line": 42,
+      "statement": "theorem connected_installation_iff {r p env aid h edges s} (inputs : LedgerInputs r p env aid h edges s) :\n    (replay r aid h).isSome ↔\n      SystemHistory p env r.deployment edges s ∧ SysReach p env s ∧\n      s.deployment = r.deployment ∧ s.witnessProfile = .joint r.policy ∧\n      s.writers aid = some h",
+      "statementSha256": "97bd6eeab5471ca49a6b1f48244681d11a225ec31824dbc30d49d49ace706d59",
+      "sourceStory": "Given matching, funded ledger inputs for every establishment event, when\nthe history qualifies on replay, then the actual protected genesis, registration\nand local system edges install that exact writer. Conversely, an execution\nending with that writer in that protected deployment qualifies on replay.",
+      "story": {
+        "given": "{r p env aid h edges s} (inputs : LedgerInputs r p env aid h edges s)",
+        "when": "Observe the local Checkpoint or associated system relation named by this theorem.",
+        "then": "(replay r aid h).isSome ↔\n      SystemHistory p env r.deployment edges s ∧ SysReach p env s ∧\n      s.deployment = r.deployment ∧ s.witnessProfile = .joint r.policy ∧\n      s.writers aid = some h"
+      },
+      "storySha256": "6dbf379a0978cc696981fb0b81514daf4d0b150096808c5d6c951e1835f5fe5c"
+    },
+    {
       "declaration": "CardanoKeri.JointWitnessRotation.replay_rotation",
       "path": "lean/CardanoKeri/JointWitnessRotation.lean",
       "line": 39,
@@ -7877,23 +7892,9 @@
       "storySha256": "be1ac3b2797d26254b8664b93d60f596f90854fff817a821b9c3058f8245ab30"
     },
     {
-      "declaration": "CardanoKeri.JointWitnessRotation.installs_iff_replay",
-      "path": "lean/CardanoKeri/JointWitnessRotation.lean",
-      "line": 130,
-      "statement": "theorem installs_iff_replay {r aid h} (reads : WriterReads r aid h) :\n    reads.installs ↔ (replay r aid h).isSome",
-      "statementSha256": "3c3467963741da451233f66da9ff3637c09ecf5486767bc0b08244e34af93c2d",
-      "sourceStory": "Given matching ledger reads at every position, the checkpoint can install\nthe entire writer sequence iff replay from inception qualifies its tip.",
-      "story": {
-        "given": "{r aid h} (reads : WriterReads r aid h)",
-        "when": "Observe the local Checkpoint or associated system relation named by this theorem.",
-        "then": "reads.installs ↔ (replay r aid h).isSome"
-      },
-      "storySha256": "28e6dddbc3a99ceeea4c6383a77157f55e11e075c71b2cb4eaf21309ead169e8"
-    },
-    {
       "declaration": "CardanoKeri.JointWitnessRotation.stored_writer_replays",
       "path": "lean/CardanoKeri/JointWitnessRotation.lean",
-      "line": 143,
+      "line": 110,
       "statement": "theorem stored_writer_replays {p env s aid h} (reach : SysReach p env s)\n    (stored : s.writers aid = some h) (r : Registry)\n    (_deployment : s.deployment = r.deployment) (policy : s.witnessProfile = .joint r.policy) :\n    (replay r aid h).map Tip.history = some h",
       "statementSha256": "f7b6d71f80d5e8531c55a6a79abc3c4b53d2dd7f80f71b75102ccae7d1378095",
       "sourceStory": "Given a reachable checkpoint in a protected deployment, its stored writer\nalways replays to that exact tip. Other transaction gates still apply.",
@@ -7907,7 +7908,7 @@
     {
       "declaration": "CardanoKeri.JointWitnessRotation.full_replacement",
       "path": "lean/CardanoKeri/JointWitnessRotation.lean",
-      "line": 167,
+      "line": 134,
       "statement": "theorem full_replacement : admitted handover [10, 11, 12, 13, 20] = true",
       "statementSha256": "80789b65ebbed05cda309b913f3eecaab070f9612a28793347365000367df35f",
       "sourceStory": "Given five old witnesses with tally five, four old receipts and one new\nreceipt on a complete handover qualify under F=1.",
@@ -7921,7 +7922,7 @@
     {
       "declaration": "CardanoKeri.JointWitnessRotation.incoming_only_refused",
       "path": "lean/CardanoKeri/JointWitnessRotation.lean",
-      "line": 169,
+      "line": 136,
       "statement": "theorem incoming_only_refused : rotationValid start.predecessor (signedEvent handover [20]) = true ∧\n    admitted handover [20] = false",
       "statementSha256": "7307d18c4e3a1385582d0c42495334ffd0ee2cf97cca7fe0e032dde86736f350",
       "sourceStory": "Incoming-only evidence meets ordinary validity but fails protected replay.",
@@ -7935,7 +7936,7 @@
     {
       "declaration": "CardanoKeri.JointWitnessRotation.threshold_only_rotation",
       "path": "lean/CardanoKeri/JointWitnessRotation.lean",
-      "line": 174,
+      "line": 141,
       "statement": "theorem threshold_only_rotation : admitted downgrade [10] = false ∧ admitted downgrade [10, 11, 12, 13] = true",
       "statementSha256": "32d3f2a63f3cd9cb95c12756f6fe02b6f599c4e8632f07c69fa700110c770c3a",
       "sourceStory": "On the same roster, a threshold downgrade still needs four distinct receipts.",
@@ -7949,7 +7950,7 @@
     {
       "declaration": "CardanoKeri.JointWitnessRotation.competing_successors",
       "path": "lean/CardanoKeri/JointWitnessRotation.lean",
-      "line": 177,
+      "line": 144,
       "statement": "theorem competing_successors : handover.sn = downgrade.sn ∧ handover.eventDigest ≠ downgrade.eventDigest ∧\n    rotationValid start.predecessor (signedEvent downgrade [10]) = true ∧\n    admitted handover [10, 11, 12, 13, 20] = true ∧ admitted downgrade [10] = false",
       "statementSha256": "83b42c2a683f14c3d8c0ee3156125269ad282b3b65362ec62453151a136651ba",
       "sourceStory": "Two ordinary-valid conflicting successors at sequence one: a genuine quorum\nsigns the first; one shared signer and incoming confirmations cannot admit the rival.",
@@ -7963,7 +7964,7 @@
     {
       "declaration": "CardanoKeri.JointWitnessRotation.creation_bound_controls_advance",
       "path": "lean/CardanoKeri/JointWitnessRotation.lean",
-      "line": 198,
+      "line": 165,
       "statement": "theorem creation_bound_controls_advance :\n    let extend := fun (r : Registry) =>\n      ((replay r 1 start).bind (advance · (signedEvent first [10, 11, 12, 20]))).isSome\n    extend ⟨8, ⟨0⟩⟩ = true ∧ extend registry = false",
       "statementSha256": "061601b3ba1cceac4319e230671a376f28cbd3a5d57d9ea503bf2a76049d5a88",
       "sourceStory": "Given one three-of-five outgoing handover, advancing accepts at F=0 and refuses at F=1.",
@@ -7977,7 +7978,7 @@
     {
       "declaration": "CardanoKeri.JointWitnessRotation.second_rotation_uses_installed_roster",
       "path": "lean/CardanoKeri/JointWitnessRotation.lean",
-      "line": 205,
+      "line": 172,
       "statement": "theorem second_rotation_uses_installed_roster :\n    let handedOver := EventHistory.rotation start (signedEvent first [10, 11, 12, 13, 20])\n    let gap := EventHistory.rotation start (signedEvent first [20])\n    ((replay registry 1 handedOver).bind (advance · (later [20, 21, 22]))).isSome ∧\n    (replay registry 1 (.rotation handedOver (later [20, 21, 22]))).isSome ∧\n    (replay registry 1 (.rotation handedOver (later [20, 21]))).isNone ∧\n    (replay registry 1 (.rotation gap (later [20, 21, 22]))).isNone",
       "statementSha256": "a8dab06a2dea1af17ef931796918b49ac899a9de48a06dbd335e10034daabe78",
       "sourceStory": "Given a qualified handover from five to three, live and historical advance\nrequire three from the resulting pool. An earlier gap blocks a valid later step.",
@@ -8001,6 +8002,20 @@
         "then": "let r : Registry := ⟨Examples.deployment, ⟨1⟩⟩\n    let s := Sys.init r.deployment (.joint r.policy)\n    s.initialHistory (Examples.env 11) 11 (some 777) = none ∧\n      (replay r 11 (.rotation Examples.origin.inception (writerFixture 11 1 .rotation))).isNone"
       },
       "storySha256": "0b1b0e6020ce33ceb2610f79689ab54a4f28c16385ad3abae7f6f218d682fb51"
+    },
+    {
+      "declaration": "CardanoKeri.JointWitnessRotation.funded_handover_installs_second_writer",
+      "path": "lean/CardanoKeri/JointWitnessSystemStories.lean",
+      "line": 86,
+      "statement": "theorem funded_handover_installs_second_writer :\n    let h := EventHistory.rotation (.rotation (.inception icp pool) handover) second\n    ∃ edges s, SystemHistory Examples.p ledger reg.deployment edges s ∧ edges.length = 3 ∧\n      SysReach Examples.p ledger s ∧ s.witnessProfile = .joint reg.policy ∧ s.writers 11 = some h",
+      "statementSha256": "6feb5b722fcbe908d98cc494ff95c6fbce25efa54c06b3ddd922987004dc879b",
+      "sourceStory": "Given an executed funded fold and two paid rotations, applying the general\nconverse constructs all three actual edges and installs the complete history.",
+      "story": {
+        "given": "No additional local parameters; use the definitions in this module.",
+        "when": "Observe the local Checkpoint or associated system relation named by this theorem.",
+        "then": "let h := EventHistory.rotation (.rotation (.inception icp pool) handover) second\n    ∃ edges s, SystemHistory Examples.p ledger reg.deployment edges s ∧ edges.length = 3 ∧\n      SysReach Examples.p ledger s ∧ s.witnessProfile = .joint reg.policy ∧ s.writers 11 = some h"
+      },
+      "storySha256": "561726f1bc1c61b89e510ca9417e2d05e2ce6571501e0bb2d70ca7f2f81b533c"
     },
     {
       "declaration": "CardanoKeri.ReaderStatus.applyChange_exact",

@@ -10,7 +10,7 @@ use aiken/crypto.{blake2b_256}
 use cardano/address.{Credential, Script}
 use cardano/assets.{PolicyId, quantity_of, tokens}
 use cardano/transaction.{InlineDatum, OutputReference, Transaction, find_input}
-use cardano_keri/application/configuration.{configuration_of}
+use cardano_keri/application/configuration.{joint_policy}
 use cardano_keri/checkpoint/advance.{AdvanceEvidence, verified_indices}
 use cardano_keri/checkpoint/attest.{
   validate_advance_change, validate_freeze_change,
@@ -167,16 +167,15 @@ validator joint_advance(
     expect joint: JointRedeemer = redeemer
     let action = when joint is {
       Confirm { claims } -> {
-        expect Some(record) = configuration_of(
+        let (checkpoint, fault_bound) = joint_policy(
           application_policy,
           registry,
           tx.reference_inputs,
         )
-        expect Some(fault_bound) = record.max_equivocators
         Issue {
           claims: list.map(
             claims,
-            fn(c) { confirm(fault_bound, record.checkpoint_credential, c, tx) },
+            fn(c) { confirm(fault_bound, checkpoint, c, tx) },
           ),
         }
       }

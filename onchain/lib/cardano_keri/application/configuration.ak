@@ -33,12 +33,15 @@ use aiken/builtin
 use aiken/collection/list
 use aiken/crypto.{blake2b_256}
 use cardano/address.{Credential, Script}
-use cardano/assets.{PolicyId, flatten, quantity_of, without_lovelace}
+use cardano/assets.{
+  AssetName, PolicyId, from_asset, quantity_of, without_lovelace,
+}
 use cardano/transaction.{
   InlineDatum, Input, Output, OutputReference, Transaction,
 }
 use cardano_keri/application/held.{
-  ApplicationParameters, Configuration, JointConfiguration, held_datum,
+  ApplicationParameters, Configuration, HeldDatum, JointConfiguration,
+  held_datum,
 }
 use cardano_keri/application/state_policy.{state_policy}
 use singular_state/preimage.{
@@ -65,6 +68,16 @@ pub fn parameters_valid(parameters: ApplicationParameters) -> Bool {
   }
 }
 
+fn holds_configuration(
+  application_policy: PolicyId,
+  name: AssetName,
+  output: Output,
+) -> Bool {
+  output.address.payment_credential == Script(application_policy) && without_lovelace(
+    output.value,
+  ) == from_asset(application_policy, name, 1)
+}
+
 /// Model `configurationShape`: the record of the configuration of `registry`
 /// that `output` is, when it is one: it sits at the application address,
 /// carries a configuration record inline, and holds exactly the one token of
@@ -74,13 +87,11 @@ pub fn configuration_record(
   registry: RegistryIdentity,
   output: Output,
 ) -> Option<Record> {
-  let at_application_address = output.address.payment_credential == Script(
+  if holds_configuration(
     application_policy,
-  )
-  let holds_only_the_token = flatten(without_lovelace(output.value)) == [
-    (application_policy, configuration_token_name(registry), 1),
-  ]
-  if at_application_address && holds_only_the_token {
+    configuration_token_name(registry),
+    output,
+  ) {
     when held_datum(output) is {
       Some(Configuration { parameters, checkpoint_credential }) ->
         Some(
@@ -127,6 +138,24 @@ pub fn configuration_of(
     [record, ..] -> Some(record)
     [] -> None
   }
+}
+
+/// Genesis minted this unique token into the validated, permanently held
+/// record. A protected mint reads only its own registry's token carrier.
+pub fn joint_policy(
+  application_policy: PolicyId,
+  registry: RegistryIdentity,
+  refs: List<Input>,
+) -> (Credential, Int) {
+  let name = configuration_token_name(registry)
+  expect Some(input) = list.find(
+    refs,
+    fn(i) { holds_configuration(application_policy, name, i.output) },
+  )
+  expect InlineDatum(raw) = input.output.datum
+  expect JointConfiguration(_, checkpoint, bound): HeldDatum = raw
+  expect bound >= 0
+  (checkpoint, bound)
 }
 
 /// The bytes an inline datum carries, when it is a byte string; any other datum

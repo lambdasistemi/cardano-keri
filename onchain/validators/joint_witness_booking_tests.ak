@@ -8,7 +8,7 @@ use keri_application_requests.{attestation_policy}
 
 fn enroll(inception: Inception) -> Bool {
   let tx = booking_of([inception], [(0, inception)])
-  booking_attestation.booking_attestation.mint(
+  booking_attestation.witnessed_booking.mint(
     hash_proof_policy,
     d_reg,
     attestation_redeemer(tx),

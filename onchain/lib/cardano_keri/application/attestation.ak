@@ -117,6 +117,7 @@ pub fn attested(
 /// its own here so that the observer, whose applied hash is published and
 /// recorded, is not touched.
 fn inception_proof(
+  require_witnessed: Bool,
   hash_proof_policy: PolicyId,
   d_reg: Int,
   datum_data: Data,
@@ -127,6 +128,10 @@ fn inception_proof(
   let registered = datum.read(datum_data)
   expect datum_v2_inception_well_formed(registered) == DatumValid
   expect Live { aid, keys, .. } = registered
+  expect
+    !require_witnessed || keys.toad >= 1 && keys.toad <= list.length(
+      keys.witnesses,
+    )
   expect Some(digest) = aid_digest(aid)
   expect Some(d_cur) = qualified.key_payloads(keys.cur_keys)
   let d = KeyStateView {
@@ -201,6 +206,7 @@ pub type AttestationRedeemer {
 
 /// The mint of `tx` under the policy `policy_id`, as its own redeemer allows.
 pub fn validate_attestation(
+  require_witnessed: Bool,
   hash_proof_policy: PolicyId,
   d_reg: Int,
   policy_id: PolicyId,
@@ -227,6 +233,7 @@ pub fn validate_attestation(
               registration.deposit,
             ),
             inception_proof(
+              require_witnessed,
               hash_proof_policy,
               d_reg,
               registration.initial_datum,

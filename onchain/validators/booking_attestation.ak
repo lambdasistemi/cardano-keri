@@ -29,7 +29,32 @@ use cardano_keri/application/attestation.{validate_attestation}
 
 validator booking_attestation(hash_proof_policy: PolicyId, d_reg: Int) {
   mint(redeemer: Data, policy_id: PolicyId, tx: Transaction) {
-    validate_attestation(hash_proof_policy, d_reg, policy_id, redeemer, tx)
+    validate_attestation(
+      False,
+      hash_proof_policy,
+      d_reg,
+      policy_id,
+      redeemer,
+      tx,
+    )
+  }
+
+  else(_) {
+    fail
+  }
+}
+
+/// The booking policy for registries enforcing joint witness confirmation.
+validator witnessed_booking(hash_proof_policy: PolicyId, d_reg: Int) {
+  mint(redeemer: Data, policy_id: PolicyId, tx: Transaction) {
+    validate_attestation(
+      True,
+      hash_proof_policy,
+      d_reg,
+      policy_id,
+      redeemer,
+      tx,
+    )
   }
 
   else(_) {

@@ -6370,9 +6370,11 @@ stagedFacadeDevnetStarted protocolEleven seconds action = do
                     assertChainTiming provider (singularGenesis <|> lookup "E2E_GENESIS_DIR" inherited)
                     prepareWallet provider (mkN2CSubmitter ltxs) genesisAddr
                     -- the genesis the chain runs on is the copy the launcher made and started: the journeys that evaluate locally read it, and the
-                    -- instant it starts is the chain's own
-                    setEnv "E2E_GENESIS_DIR" (scratch </> "cardano-e2e")
-                    started <- chainStartMs (scratch </> "cardano-e2e")
+                    -- instant it starts is the chain's own; the launcher names its run directory itself (a fresh name for each run), and the probe
+                    -- socket it published lives in that directory
+                    let runDirectory = takeDirectory sock
+                    setEnv "E2E_GENESIS_DIR" runDirectory
+                    started <- chainStartMs runDirectory
                     action started sock lsq ltxs
                 )
                 `finally` (cancel client >> Proc.terminateProcess handle >> maybe (unsetEnv "E2E_GENESIS_DIR") (setEnv "E2E_GENESIS_DIR") (lookup "E2E_GENESIS_DIR" inherited))

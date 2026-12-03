@@ -34,7 +34,8 @@ use aiken/crypto.{blake2b_256}
 use cardano/address.{Script}
 use cardano/assets.{AssetName, PolicyId, quantity_of, tokens}
 use cardano/transaction.{Transaction}
-use cardano_keri/application/held.{Registration, held_datum}
+use cardano_keri/application/configuration.{configuration_of}
+use cardano_keri/application/held.{Registration, address_of, held_datum}
 use cardano_keri/checkpoint/datum.{
   DatumValid, KeyStateView, Live, datum_v2_inception_well_formed,
 }
@@ -225,6 +226,19 @@ pub fn validate_attestation(
           expect Some(output) = list.at(tx.outputs, entry.request_index)
           expect output.address.payment_credential == Script(application_policy)
           expect Some(Registration { registration }) = held_datum(output)
+          expect
+            if require_witnessed {
+              expect Some(record) = configuration_of(
+                application_policy,
+                registration.registry,
+                tx.reference_inputs,
+              )
+              record.max_equivocators != None && registration.holding_address == address_of(
+                record.checkpoint_credential,
+              )
+            } else {
+              True
+            }
           (
             attestation_name(
               application_policy,

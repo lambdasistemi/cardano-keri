@@ -21,7 +21,7 @@ use cardano_keri/checkpoint/split.{SignedFact, signed_name}
 use cardano_keri/checkpoint/threshold.{Threshold, Unweighted, Weight, Weighted}
 use checkpoint_register
 use event_attestation
-use keri_application_requests.{joint_config_input}
+use keri_application_requests.{application, joint_config_input}
 use singular_state/preimage.{RegistryIdentity, active_token_name}
 
 const event_policy: PolicyId =
@@ -956,7 +956,6 @@ test a_numeric_zero_current_threshold_does_not_authorize_the_rotation() {
 }
 
 fn joint_change(
-  bound: Int,
   cases: List<Case>,
   outgoing: List<(Int, ByteArray)>,
   tx: Transaction,
@@ -974,7 +973,8 @@ fn joint_change(
   )
   let redeemer = builtin.constr_data(0, [builtin.list_data(entries)])
   advance_attestation.joint_advance.mint(
-    bound,
+    application(),
+    joint_registry(),
     event_policy,
     redeemer,
     change_policy,
@@ -997,7 +997,7 @@ fn joint_tx(cases: List<Case>, faults: Int) -> Transaction {
 
 test joint_rotation_requires_the_creation_record() fail {
   let cs = one_rotation()
-  joint_change(0, cs, handover_receipts(), tx_of(cs))
+  joint_change(cs, handover_receipts(), tx_of(cs))
 }
 
 fn handover_receipts() -> List<(Int, ByteArray)> {
@@ -1007,17 +1007,16 @@ fn handover_receipts() -> List<(Int, ByteArray)> {
 }
 
 test joint_rotation_requires_outgoing_receipts() fail {
-  joint_change(0, one_rotation(), [], joint_tx(one_rotation(), 0))
+  joint_change(one_rotation(), [], joint_tx(one_rotation(), 0))
 }
 
 test joint_freeze_requires_outgoing_receipts() fail {
-  joint_change(0, one_freeze(), [], joint_tx(one_freeze(), 0))
+  joint_change(one_freeze(), [], joint_tx(one_freeze(), 0))
 }
 
 test joint_rotation_accepts_removed_and_retained_signers() {
   let cs = one_rotation()
   fact_policy(cs, joint_tx(cs, 0)) && joint_change(
-    0,
     cs,
     handover_receipts(),
     joint_tx(cs, 0),
@@ -1027,20 +1026,14 @@ test joint_rotation_accepts_removed_and_retained_signers() {
 test joint_freeze_accepts_removed_and_retained_signers() {
   let cs = one_freeze()
   fact_policy(cs, joint_tx(cs, 0)) && joint_change(
-    0,
     cs,
     handover_receipts(),
     joint_tx(cs, 0),
   ) && spend_of(only(cs), joint_tx(cs, 0))
 }
 
-test joint_rotation_enforces_the_applied_fault_bound() fail {
-  joint_change(
-    1,
-    one_rotation(),
-    handover_receipts(),
-    joint_tx(one_rotation(), 1),
-  )
+test joint_rotation_enforces_the_creation_fault_bound() fail {
+  joint_change(one_rotation(), handover_receipts(), joint_tx(one_rotation(), 1))
 }
 
 /// Concrete openings of the signed histories exported by JointWitnessVectors.
@@ -1118,7 +1111,7 @@ fn witness_step(bound: Int, prior: WitnessEvent, event: WitnessEvent) -> Bool {
   }
   let c = case_of(scenario, 1, 0, 1)
   let tx = joint_tx([c], bound)
-  fact_policy([c], tx) && joint_change(bound, [c], event.outgoing, tx) && spend_of(
+  fact_policy([c], tx) && joint_change([c], event.outgoing, tx) && spend_of(
     c,
     tx,
   )

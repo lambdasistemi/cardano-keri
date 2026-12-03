@@ -7,8 +7,10 @@ use aiken/builtin
 use aiken/collection/dict
 use aiken/collection/list
 use aiken/crypto.{blake2b_256}
+use cardano/address.{Credential, Script}
 use cardano/assets.{PolicyId, quantity_of, tokens}
 use cardano/transaction.{InlineDatum, OutputReference, Transaction, find_input}
+use cardano_keri/application/configuration.{configuration_of}
 use cardano_keri/checkpoint/advance.{AdvanceEvidence, verified_indices}
 use cardano_keri/checkpoint/attest.{
   validate_advance_change, validate_freeze_change,
@@ -17,6 +19,7 @@ use cardano_keri/checkpoint/datum.{Live}
 use cardano_keri/checkpoint/observer.{
   FreezeEvidence, ObserverEnvelope, observe_advance, observe_freeze,
 }
+use singular_state/preimage.{RegistryIdentity}
 
 type Claimed {
   tag: ByteArray,
@@ -123,8 +126,14 @@ type JointRedeemer {
 
 /// Outgoing receipts use positions in the spent roster. A receipt by a
 /// retained witness can be presented with its position in each roster.
-fn confirm(fault_bound: Int, entry: JointClaim, tx: Transaction) -> Claim {
+fn confirm(
+  fault_bound: Int,
+  checkpoint: Credential,
+  entry: JointClaim,
+  tx: Transaction,
+) -> Claim {
   let envelope = entry.claim.envelope
+  expect checkpoint == Script(envelope.claim.checkpoint_policy)
   expect Some(ref) = envelope.claim.own_ref
   expect Some(input) = find_input(tx.inputs, ref)
   expect InlineDatum(raw) = input.output.datum
@@ -149,15 +158,28 @@ fn confirm(fault_bound: Int, entry: JointClaim, tx: Transaction) -> Claim {
 
 /// The installed checkpoint commits to this applied policy via advance_hash.
 /// Registry genesis fixes that checkpoint credential in its authenticated record.
-validator joint_advance(fault_bound: Int, event_policy: PolicyId) {
+validator joint_advance(
+  application_policy: PolicyId,
+  registry: RegistryIdentity,
+  event_policy: PolicyId,
+) {
   mint(redeemer: Data, policy_id: PolicyId, tx: Transaction) {
-    expect fault_bound >= 0
     expect joint: JointRedeemer = redeemer
     let action = when joint is {
-      Confirm { claims } ->
+      Confirm { claims } -> {
+        expect Some(record) = configuration_of(
+          application_policy,
+          registry,
+          tx.reference_inputs,
+        )
+        expect Some(fault_bound) = record.max_equivocators
         Issue {
-          claims: list.map(claims, fn(c) { confirm(fault_bound, c, tx) }),
+          claims: list.map(
+            claims,
+            fn(c) { confirm(fault_bound, record.checkpoint_credential, c, tx) },
+          ),
         }
+      }
       BurnConfirmed -> Burn
     }
     change_mint(action, event_policy, policy_id, tx)

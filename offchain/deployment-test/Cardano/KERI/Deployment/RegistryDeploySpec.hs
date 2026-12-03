@@ -429,6 +429,7 @@ testTerms =
                 , bookingWidth = 5_000
                 }
         , registryMinimumAda = 2_000_000
+        , registryMaxEquivocators = Nothing
         , registryTerminationCarrier = 1_500_000
         }
 

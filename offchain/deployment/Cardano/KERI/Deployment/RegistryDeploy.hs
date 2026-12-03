@@ -377,7 +377,7 @@ releaseIdentityOf terms scripts =
         , riPremium = termsPremium checkpoint
         , riMinimumAda = registryMinimumAda terms
         , riTerminationCarrier = registryTerminationCarrier terms
-        , riMaxEquivocators = Nothing
+        , riMaxEquivocators = registryMaxEquivocators terms
         , riApplicationParameters = registryParameters terms
         }
   where

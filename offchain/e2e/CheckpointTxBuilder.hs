@@ -6664,6 +6664,7 @@ registryDeployJourney timing startedAt socket lsq ltxs = do
                         }
                 , registryParameters = Rel.riApplicationParameters identity
                 , registryMinimumAda = Rel.riMinimumAda identity
+                , registryMaxEquivocators = Rel.riMaxEquivocators identity
                 , registryTerminationCarrier = Rel.riTerminationCarrier identity
                 }
     unless (identityTerms == terms) $
@@ -6859,6 +6860,7 @@ bookingJourneyTerms =
                 , bookingWidth = 100_000
                 }
         , registryMinimumAda = 2_000_000
+        , registryMaxEquivocators = Nothing
         , registryTerminationCarrier = 1_500_000
         }
 

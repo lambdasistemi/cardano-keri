@@ -12,9 +12,11 @@ generation.
 module Cardano.KERI.Deployment.AdvanceAttestationScripts (
     AdvanceAttestation (..),
     deriveAdvanceAttestation,
+    deriveJointAdvanceAttestation,
     deriveAttestedCheckpoint,
 ) where
 
+import Cardano.KERI.AID.Application (registryIdentityData)
 import Cardano.KERI.Deployment.Script (
     Blueprint,
     CheckpointTerms (..),
@@ -28,6 +30,7 @@ import Cardano.KERI.Deployment.Script (
     v1CheckpointVersion,
  )
 import Data.ByteString (ByteString)
+import Data.Text (Text)
 import PlutusCore.Data (Data (..))
 
 -- | The two attestation policies, the second applied to the first.
@@ -39,7 +42,15 @@ data AdvanceAttestation = AdvanceAttestation
 
 -- | The fact policy and the change policy of a blueprint.
 deriveAdvanceAttestation :: Blueprint -> Either String AdvanceAttestation
-deriveAdvanceAttestation blueprint = do
+deriveAdvanceAttestation = derivePolicies "advance_attestation.advance_attestation.mint" (\fact -> [I v1CheckpointVersion, B fact])
+
+-- | The protected change policy reads the configuration of this registry at the application.
+deriveJointAdvanceAttestation :: ByteString -> RegistryIdentity -> Blueprint -> Either String AdvanceAttestation
+deriveJointAdvanceAttestation application registry =
+    derivePolicies "advance_attestation.joint_advance.mint" (\fact -> [B application, registryIdentityData registry, B fact])
+
+derivePolicies :: Text -> (ByteString -> [Data]) -> Blueprint -> Either String AdvanceAttestation
+derivePolicies changeTitle changeParameters blueprint = do
     (factValidator, factProgram) <-
         requireValidator
             blueprint
@@ -55,14 +66,14 @@ deriveAdvanceAttestation blueprint = do
     (changeValidator, changeProgram) <-
         requireValidator
             blueprint
-            "advance_attestation.advance_attestation.mint"
+            changeTitle
             "advance-attestation"
     change <-
         mkAppliedArtifact
             "advance-attestation"
             "minting-policy"
             changeValidator
-            [I v1CheckpointVersion, B (scriptHashBytes (artifactScriptHash fact))]
+            (changeParameters (scriptHashBytes (artifactScriptHash fact)))
             changeProgram
     pure (AdvanceAttestation fact change)
 

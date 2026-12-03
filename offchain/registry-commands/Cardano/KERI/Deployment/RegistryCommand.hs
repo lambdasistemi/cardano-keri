@@ -106,6 +106,7 @@ registryTermsOf settings =
                 , bookingWidth = rdBookingWidth settings
                 }
         , registryMinimumAda = rdMinimumAda settings
+        , registryMaxEquivocators = Nothing
         , registryTerminationCarrier = rdTerminationCarrier settings
         }
 

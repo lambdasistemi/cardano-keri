@@ -330,6 +330,7 @@ termsOfIdentity identity =
                 }
         , registryParameters = riApplicationParameters identity
         , registryMinimumAda = riMinimumAda identity
+        , registryMaxEquivocators = riMaxEquivocators identity
         , registryTerminationCarrier = riTerminationCarrier identity
         }
 

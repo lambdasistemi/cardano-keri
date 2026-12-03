@@ -120,23 +120,54 @@ wallet_lookup() {
   wallet_rows "${out%$'\n'*}"
 }
 
+# reconciled_landed RECEIPT HASH: the receipt's reconciled value names, among its bundles, this very bundle and its state is landed
+reconciled_landed() {
+  jq -e --arg hash "$2" '.reconciled.bundles | type == "array" and ([.[] | select(.hash == $hash and .state == "landed")] | length == 1)' "$1" >/dev/null 2>&1
+}
+
 # validity_ends RECEIPT ROOT: the receipt (exactly one JSON document, a success) names nine distinct 64-hex transaction identities; for each there is
 # exactly one body saved under ROOT (Singular's journal keeps it as <identity>.cbor.hex), cardano-cli decodes it, its transaction id is the identity, and it
 # states a finite validity upper bound (a positive slot). Anything else fails closed.
 validity_ends() {
   local receipt=$1 root=$2 ids id files envelope view
-  command -v cardano-cli >/dev/null 2>&1 || return 1
-  [[ $(jq -s 'length' "$receipt" 2>/dev/null) == 1 ]] || return 1
-  ids=$(jq -er 'select(.outcome == "success") | .transactions | if length == 9 and (unique | length) == 9 and all(.[]; type == "string" and test("\\A[0-9a-f]{64}\\z")) then .[] else error("nine distinct identities") end' "$receipt" 2>/dev/null) || return 1
+  validity_failure=
+  command -v cardano-cli >/dev/null 2>&1 || { validity_failure=tool; return 1; }
+  [[ $(jq -s 'length' "$receipt" 2>/dev/null) == 1 ]] || { validity_failure=receipt-documents; return 1; }
+  ids=$(jq -er 'select(.outcome == "success") | .transactions | if length == 9 and (unique | length) == 9 and all(.[]; type == "string" and test("\\A[0-9a-f]{64}\\z")) then .[] else error("nine distinct identities") end' "$receipt" 2>/dev/null) || { validity_failure=receipt-identities; return 1; }
   for id in $ids; do
     files=$(find "$root" -type f -path "*/submissions/$id.cbor.hex" 2>/dev/null)
-    [[ $(printf '%s\n' "$files" | grep -c .) == 1 ]] || return 1
+    [[ $(printf '%s\n' "$files" | grep -c .) == 1 ]] || { validity_failure=body-saved; return 1; }
     envelope=$(mktemp "$work/body.XXXXXX")
-    jq -n --arg hex "$(tr -d '[:space:]' <"$files")" '{type: "Tx ConwayEra", description: "", cborHex: $hex}' >"$envelope"
-    view=$(cardano-cli debug transaction view --output-json --tx-file "$envelope" 2>/dev/null) || return 1
-    [[ $(cardano-cli conway transaction txid --tx-file "$envelope" --output-text 2>/dev/null) == "$id" ]] || return 1
-    printf '%s' "$view" | jq -e '(.["validity range"]["upper bound"]) | type == "number" and . > 0' >/dev/null 2>&1 || return 1
+    jq -n --arg hex "$(tr -d '[:space:]' <"$files")" '{type: "Tx ConwayEra", description: "", cborHex: $hex}' >"$envelope" || { validity_failure=body-saved; return 1; }
+    view=$(cardano-cli debug transaction view --output-json --tx-file "$envelope" 2>/dev/null) || { validity_failure=body-decodes; return 1; }
+    [[ $(cardano-cli conway transaction txid --tx-file "$envelope" --output-text 2>/dev/null) == "$id" ]] || { validity_failure=body-identity; return 1; }
+    printf '%s' "$view" | jq -e '(.["validity range"]["upper bound"]) | type == "number" and . > 0' >/dev/null 2>&1 || { validity_failure=validity-bound; return 1; }
   done
+}
+
+# fresh_role_discovery LABEL DIRECTORY: a role that deployed nothing and holds none of the deployment's files finds each published script by the hash of
+# the script it carries, from the provider alone (Singular's CarryingReferenceScript query, the facade's reference_script_utxos): every role of the record
+# is answered by exactly the output the record names. Reports what each role found, and fails closed on any other answer.
+fresh_role_discovery() {
+  local label=$1 dir=$2 role hash txid ix answer found missing=0
+  for role in template application booking_attestation hash_proof checkpoint_validator fact_policy change_policy state; do
+    hash=$(jq -r --arg r "$role" '.[$r] | if type == "object" then (.script_hash // empty) else empty end' "$dir/reference-outputs.json")
+    txid=$(jq -r --arg r "$role" '.[$r] | if type == "object" then (.output.transaction_id // .transaction_id // empty) else empty end' "$dir/reference-outputs.json")
+    ix=$(jq -r --arg r "$role" '.[$r] | if type == "object" then (.output.index // .index // empty) else empty end' "$dir/reference-outputs.json")
+    if [[ -z $hash ]]; then
+      printf 'note %s: the record names no script hash for %s (a role of the record without a published script, or of the other generation)\n' "$label" "$role"
+      continue
+    fi
+    answer=$(curl -s -m 20 -w '\n%{http_code}' -X POST -H 'content-type: application/json' -d "{\"_script_hashes\":[\"$hash\"]}" "$url/reference_script_utxos")
+    found=$(printf '%s' "${answer%$'\n'*}" | jq -r --arg txid "$txid" --argjson ix "$ix" 'if type == "array" then [.[] | select(.tx_hash == $txid and .tx_index == $ix)] | length else -1 end' 2>/dev/null)
+    if [[ ${answer##*$'\n'} == 200 && $found == 1 ]]; then
+      printf 'ok   %s: a fresh role finds %s by its script hash %s: %s#%s\n' "$label" "$role" "$hash" "$txid" "$ix"
+    else
+      printf 'FAIL %s: a fresh role does not find %s by its script hash %s (HTTP %s, matching rows %s): %s\n' "$label" "$role" "$hash" "${answer##*$'\n'}" "$found" "$(printf '%s' "${answer%$'\n'*}" | head -c 200)" >&2
+      missing=$((missing + 1))
+    fi
+  done
+  failed=$((failed + missing))
 }
 
 # unsigned_envelopes BUNDLE: every envelope of the bundle, decoded by cardano-cli, carries no key witness (it is unsigned before test signing);
@@ -316,46 +347,112 @@ control_envelopes && ok "the envelope check accepts the bundle Singular wrote an
 
 # the validity check against bodies built here, with and without an upper bound, and with each way the real evidence can be wrong
 control_validity() {
-  local c=0 fix=$work/validity i body id bound
-  local good=$fix/good bad=$fix/unbounded
-  command -v cardano-cli >/dev/null 2>&1 || { fail "control: cardano-cli is not available"; return 1; }
-  mkdir -p "$good/j/submissions" "$bad/j/submissions"
-  : >"$fix/ids-good"
-  : >"$fix/ids-bad"
+  local c=0 fix=$work/validity i body id kind dir
+  local good=$fix/good unbounded=$fix/unbounded
+  command -v cardano-cli >/dev/null 2>&1 || {
+    fail "control: cardano-cli is not available"
+    return 1
+  }
+  mkdir -p "$good/j/submissions" "$unbounded/j/submissions" || {
+    fail "control: the fixture directories were not made"
+    return 1
+  }
+  : >"$fix/ids-good" && : >"$fix/ids-unbounded" || {
+    fail "control: the fixture identity lists were not made"
+    return 1
+  }
   for i in 0 1 2 3 4 5 6 7 8; do
-    for bound in good bad; do
-      body=$fix/$bound-$i.txbody
-      if [[ $bound == good ]]; then
+    for kind in good unbounded; do
+      dir=$fix/$kind
+      body=$fix/$kind-$i.txbody
+      if [[ $kind == good ]]; then
         cardano-cli conway transaction build-raw --tx-in "$(printf 'a%.0s' {1..64})#$i" --tx-out "$vault_address+5000000" --fee 200000 --invalid-hereafter 1000 --out-file "$body" >/dev/null 2>&1
       else
         cardano-cli conway transaction build-raw --tx-in "$(printf 'a%.0s' {1..64})#$i" --tx-out "$vault_address+5000000" --fee 200000 --out-file "$body" >/dev/null 2>&1
-      fi
+      fi || {
+        fail "control: the $kind body $i was not built"
+        return 1
+      }
       id=$(cardano-cli conway transaction txid --tx-body-file "$body" --output-text 2>/dev/null)
-      jq -r .cborHex "$body" >"$fix/$bound/j/submissions/$id.cbor.hex"
-      printf '%s\n' "$id" >>"$fix/ids-$bound"
+      [[ $id =~ ^[0-9a-f]{64}$ ]] || {
+        fail "control: the $kind body $i has no identity"
+        return 1
+      }
+      jq -er .cborHex "$body" >"$dir/j/submissions/$id.cbor.hex" && printf '%s\n' "$id" >>"$fix/ids-$kind" || {
+        fail "control: the $kind body $i was not saved"
+        return 1
+      }
     done
   done
   receipt_of() { jq -n --slurpfile ids <(jq -R . "$1" | jq -s .) --arg outcome "${2:-success}" '{outcome: $outcome, transactions: $ids[0]}' >"$3"; }
-  receipt_of "$fix/ids-good" success "$fix/receipt-good.json"
-  validity_ends "$fix/receipt-good.json" "$good" || { fail "control: nine bounded bodies were refused"; c=1; }
-  receipt_of "$fix/ids-bad" success "$fix/receipt-bad.json"
-  validity_ends "$fix/receipt-bad.json" "$bad" && { fail "control: nine bodies without an upper bound were accepted"; c=1; }
+  # refuses_at REASON LABEL RECEIPT ROOT: the check refuses, and at the stated check and no earlier one
+  refuses_at() {
+    if validity_ends "$3" "$4"; then
+      fail "control: $2 was accepted"
+      c=1
+    elif [[ $validity_failure != "$1" ]]; then
+      fail "control: $2 was refused at '$validity_failure', not at '$1'"
+      c=1
+    fi
+  }
+  receipt_of "$fix/ids-good" success "$fix/receipt-good.json" || return 1
+  validity_ends "$fix/receipt-good.json" "$good" || {
+    fail "control: nine bounded bodies were refused at '$validity_failure'"
+    c=1
+  }
+  # bodies that decode and are the transactions they are named for, with no upper bound: refused at the bound and at no earlier check
+  receipt_of "$fix/ids-unbounded" success "$fix/receipt-unbounded.json" || return 1
+  refuses_at validity-bound "nine bodies that decode and have no upper bound" "$fix/receipt-unbounded.json" "$unbounded"
   head -8 "$fix/ids-good" >"$fix/ids-eight"
-  receipt_of "$fix/ids-eight" success "$fix/receipt-eight.json"
-  validity_ends "$fix/receipt-eight.json" "$good" && { fail "control: a receipt of eight identities was accepted"; c=1; }
-  receipt_of "$fix/ids-good" partial "$fix/receipt-partial.json"
-  validity_ends "$fix/receipt-partial.json" "$good" && { fail "control: a receipt of a failure was accepted"; c=1; }
-  cat "$fix/receipt-good.json" "$fix/receipt-good.json" >"$fix/receipt-two.json"
-  validity_ends "$fix/receipt-two.json" "$good" && { fail "control: two JSON documents were accepted"; c=1; }
-  rm "$good/j/submissions/$(head -1 "$fix/ids-good").cbor.hex"
-  validity_ends "$fix/receipt-good.json" "$good" && { fail "control: a missing saved body was accepted"; c=1; }
-  printf 'zz' >"$good/j/submissions/$(head -1 "$fix/ids-good").cbor.hex"
-  validity_ends "$fix/receipt-good.json" "$good" && { fail "control: a body that is not hexadecimal was accepted"; c=1; }
-  cp "$bad/j/submissions/$(head -1 "$fix/ids-bad").cbor.hex" "$good/j/submissions/$(head -1 "$fix/ids-good").cbor.hex"
-  validity_ends "$fix/receipt-good.json" "$good" && { fail "control: a body saved under another identity was accepted"; c=1; }
+  receipt_of "$fix/ids-eight" success "$fix/receipt-eight.json" || return 1
+  refuses_at receipt-identities "a receipt of eight identities" "$fix/receipt-eight.json" "$good"
+  receipt_of "$fix/ids-good" partial "$fix/receipt-partial.json" || return 1
+  refuses_at receipt-identities "a receipt of a failure" "$fix/receipt-partial.json" "$good"
+  cat "$fix/receipt-good.json" "$fix/receipt-good.json" >"$fix/receipt-two.json" || return 1
+  refuses_at receipt-documents "two JSON documents" "$fix/receipt-two.json" "$good"
+  # a body of the unbounded kind saved under a good identity: it decodes, it is another transaction
+  local first_good first_unbounded
+  first_good=$(head -1 "$fix/ids-good") first_unbounded=$(head -1 "$fix/ids-unbounded")
+  cp "$good/j/submissions/$first_good.cbor.hex" "$fix/kept-good.hex" || return 1
+  cp "$unbounded/j/submissions/$first_unbounded.cbor.hex" "$good/j/submissions/$first_good.cbor.hex" || {
+    fail "control: the body of another identity was not put in place"
+    return 1
+  }
+  refuses_at body-identity "a body that decodes but is another transaction" "$fix/receipt-good.json" "$good"
+  printf 'zz' >"$good/j/submissions/$first_good.cbor.hex" || return 1
+  refuses_at body-decodes "a body that is not hexadecimal" "$fix/receipt-good.json" "$good"
+  rm "$good/j/submissions/$first_good.cbor.hex" || return 1
+  refuses_at body-saved "a missing saved body" "$fix/receipt-good.json" "$good"
+  cp "$fix/kept-good.hex" "$good/j/submissions/$first_good.cbor.hex" || return 1
+  validity_ends "$fix/receipt-good.json" "$good" || {
+    fail "control: the restored good bodies were refused at '$validity_failure'"
+    c=1
+  }
   return $c
 }
-control_validity && ok "the validity check accepts nine bounded bodies and refuses nine unbounded ones, eight identities, a failure receipt, two documents, a missing body, a body that is not hexadecimal and a body under another identity"
+control_validity && ok "the validity check accepts nine bounded bodies and refuses, each at its own check: nine decodable bodies with no upper bound, eight identities, a failure receipt, two documents, a decodable body that is another transaction, a body that is not hexadecimal and a missing body; the restored bodies are accepted again"
+
+# the reconciliation check: the expected bundle landed, and nothing less
+control_reconciled() {
+  local c=0 want=$(printf 'e%.0s' {1..64}) other=$(printf 'f%.0s' {1..64}) file=$work/reconciled-control.json
+  with() { printf '{"reconciled":{"bundles":%s,"excluded":[],"observed":[],"recovery":[],"rolledBack":[]}}\n' "$1" >"$file"; }
+  with "[{\"hash\":\"$want\",\"state\":\"landed\"}]"
+  reconciled_landed "$file" "$want" || { fail "control: the expected bundle, landed, was refused"; c=1; }
+  with "[{\"hash\":\"$other\",\"state\":\"landed\"},{\"hash\":\"$want\",\"state\":\"landed\"}]"
+  reconciled_landed "$file" "$want" || { fail "control: the expected bundle, landed beside another, was refused"; c=1; }
+  with "[]"
+  reconciled_landed "$file" "$want" && { fail "control: an empty reconciliation was accepted"; c=1; }
+  with "[{\"hash\":\"$other\",\"state\":\"landed\"}]"
+  reconciled_landed "$file" "$want" && { fail "control: another landed bundle alone was accepted"; c=1; }
+  with "[{\"hash\":\"$want\",\"state\":\"rolled-back\"}]"
+  reconciled_landed "$file" "$want" && { fail "control: the expected bundle in another state was accepted"; c=1; }
+  with "[{\"hash\":\"$want\",\"state\":\"landed\"},{\"hash\":\"$want\",\"state\":\"landed\"}]"
+  reconciled_landed "$file" "$want" && { fail "control: the expected bundle named twice was accepted"; c=1; }
+  printf '{"outcome":"waiting-for-signatures"}\n' >"$file"
+  reconciled_landed "$file" "$want" && { fail "control: a receipt with no reconciled value was accepted"; c=1; }
+  return $c
+}
+control_reconciled && ok "the reconciliation check accepts the expected bundle landed (alone or beside another) and refuses an empty reconciliation, another landed bundle alone, the expected bundle in another state or twice, and no reconciled value"
 
 # the wallet row validation: the provider's native rows are accepted and every kind of invalid row is refused on its own
 control_wallet_rows() {
@@ -509,7 +606,7 @@ check() {
 mkdir "$work/key" "$work/vault"
 ( cd "$work/key" && "$ckeri" registry deploy --blueprint "$blueprint" --wallet-skey "$work/payment.skey" "${provider[@]}" "${terms[@]}" >"$work/key.out" 2>"$work/key.err" )
 code=$?
-if [[ $code -eq 0 ]]; then check "the key file route" "$work/key" "$work/key.out"; else fail "the key file route: exit $code: $(tail -c 300 "$work/key.err") $(jq -c "{outcome, reason}" "$work/key.out" 2>/dev/null | head -c 600)"; fi
+if [[ $code -eq 0 ]]; then check "the key file route" "$work/key" "$work/key.out"; fresh_role_discovery "the key file route" "$work/key"; else fail "the key file route: exit $code: $(tail -c 300 "$work/key.err") $(jq -c "{outcome, reason}" "$work/key.out" 2>/dev/null | head -c 600)"; fi
 
 ( cd "$work/vault" && "$ckeri" registry deploy --blueprint "$blueprint" --vault "$work/wallet.vault" --passphrase-fd 3 "${provider[@]}" "${terms[@]}" >"$work/vault.out" 2>"$work/vault.err" 3<<<'journey-passphrase' )
 code=$?
@@ -537,10 +634,12 @@ if [[ $unmet -eq 0 ]]; then
   submitted=$?
   if [[ $submitted -eq 0 ]]; then ok "Singular's own submit sent the staged bundle"; else fail "Singular's submit: exit $submitted: $(head -c 300 "$work/submit.err")"; fi
   mkdir -p "$work/next"
+  sends_before_next=$(sends)
   ( cd "$work/next" && "$ckeri" registry deploy --blueprint "$blueprint" --wallet-address "$vault_address" --bundle "$work/next.bundle" "${provider[@]}" "${terms[@]}" >"$work/next.out" 2>"$work/next.err" )
   next=$?
-  if [[ $next -eq 19 && -s $work/next.bundle ]] && jq -e '.outcome == "waiting-for-signatures" and has("reconciled") and (.reconciled != null)' "$work/next.out" >/dev/null 2>&1; then
-    ok "next command after the bundle was sent: reconciles it (reconciled: $(jq -c .reconciled "$work/next.out" | head -c 300)) and stages its own deployment, exit 19"
+  if [[ $next -eq 19 && -s $work/next.bundle ]] && jq -e '.outcome == "waiting-for-signatures"' "$work/next.out" >/dev/null 2>&1 &&
+    reconciled_landed "$work/next.out" "$(jq -r .bundle.hash "$work/external.out")" && [[ $sends_before_next =~ ^[0-9]+$ && $(sends) == "$sends_before_next" ]]; then
+    ok "next command after the bundle was sent: reconciles exactly the earlier bundle $(jq -r .bundle.hash "$work/external.out" | head -c 16)... as landed, the provider's log holds no submission of its own (reconciled: $(jq -c .reconciled "$work/next.out" | head -c 300)) and stages its own deployment, exit 19"
   else
     fail "next command after the bundle was sent: exit $next, $(head -c 600 "$work/next.out" | tr '\n' ' ') $(head -c 200 "$work/next.err")"
   fi

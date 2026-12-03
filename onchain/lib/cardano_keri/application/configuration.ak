@@ -38,7 +38,7 @@ use cardano/transaction.{
   InlineDatum, Input, Output, OutputReference, Transaction,
 }
 use cardano_keri/application/held.{
-  ApplicationParameters, Configuration, held_datum,
+  ApplicationParameters, Configuration, JointConfiguration, held_datum,
 }
 use cardano_keri/application/state_policy.{state_policy}
 use singular_state/preimage.{
@@ -50,6 +50,7 @@ use singular_state/preimage.{
 pub type Record {
   parameters: ApplicationParameters,
   checkpoint_credential: Credential,
+  max_equivocators: Option<Int>,
 }
 
 /// Model `parametersValid`: a KERI registry has no retraction window. The Lean
@@ -82,7 +83,25 @@ pub fn configuration_record(
   if at_application_address && holds_only_the_token {
     when held_datum(output) is {
       Some(Configuration { parameters, checkpoint_credential }) ->
-        Some(Record { parameters, checkpoint_credential })
+        Some(
+          Record { parameters, checkpoint_credential, max_equivocators: None },
+        )
+      Some(JointConfiguration {
+        parameters,
+        checkpoint_credential,
+        max_equivocators,
+      }) ->
+        if max_equivocators >= 0 {
+          Some(
+            Record {
+              parameters,
+              checkpoint_credential,
+              max_equivocators: Some(max_equivocators),
+            },
+          )
+        } else {
+          None
+        }
       _ -> None
     }
   } else {

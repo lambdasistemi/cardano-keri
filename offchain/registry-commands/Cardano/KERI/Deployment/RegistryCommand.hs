@@ -47,12 +47,11 @@ import Cardano.KERI.Deployment.RegistryDeploy (
  )
 import Cardano.KERI.Deployment.RegistryFiles (FilesError (..), checkFilesWritable, writeDeploymentFiles)
 import Cardano.KERI.Deployment.RegistryKeySource (OpenedSigner (..), refuseTakenBundleOf)
+import Cardano.KERI.Deployment.RegistryWrite (leaveThrough)
 import Cardano.KERI.Deployment.RegistryProvider (Counterpart (..), Openers (..), evidence, forCounterpart, koiosAccessOf, reasonText, transliterateReports, withKoios)
 import Cardano.KERI.Deployment.ReleaseTerms (releaseCheckpointTerms, releaseTerminationCarrier)
 import Cardano.KERI.Deployment.Script (loadBlueprint)
 import Cardano.KERI.Deployment.TransactionRuntime (renderTransactionId)
-import Cardano.Ledger.Api.Tx (bodyTxL)
-import Cardano.Ledger.Api.Tx.Body (outputsTxBodyL)
 import Cardano.Ledger.BaseTypes (TxIx (..))
 import Cardano.Ledger.Hashes (ScriptHash (..))
 import Cardano.Ledger.TxIn (TxIn (..))
@@ -61,19 +60,16 @@ import Control.Tracer (nullTracer)
 import Data.Aeson (Value, toJSON)
 import Data.ByteArray.Encoding (Base (Base16), convertToBase)
 import Data.ByteString.Char8 qualified as B8
-import Data.Foldable (toList)
 import Data.IORef (newIORef, readIORef, writeIORef)
 import Data.Text qualified as T
-import Lens.Micro ((^.))
 import Singular.CLI.Command (WriteSettings (..))
 import Singular.CLI.Failure (failWith)
 import Singular.CLI.Finish (finish)
 import Singular.CLI.FlagGroup (Signer (..))
 import Singular.CLI.Live (receipt)
-import Singular.CLI.Promise (matchesOutput, renderPromise)
 import Singular.CLI.Receipt (OutcomeClass (..))
-import Singular.CLI.Session (WriteContext (..), confirmedTx, expecting, koiosEnv, submitBuilt)
-import Singular.CLI.Steps (creationToken, observeOutput, stateWrite)
+import Singular.CLI.Session (WriteContext (..), koiosEnv)
+import Singular.CLI.Steps (creationToken, stateWrite)
 import Singular.Registry.ProviderSettings (ProviderSettings (..))
 import System.Exit (exitFailure, exitWith)
 import System.IO (hFlush, hPutStrLn, stderr, stdout)
@@ -137,19 +133,11 @@ writeDeployment opened settings = do
     hash <- maybe (failWith ClientRefusal "scripts-refused: the registry's state policy is not a script hash") pure (ScriptHash <$> hashFromBytes policy)
     let writeSettings = WriteSettings (rdProvider settings) (openedSigner opened) (rdConfirmTimeout settings)
     outcomeRef <- newIORef Nothing
-    receiptValue <- stateWrite (koiosEnv mempty) Nothing (creationToken hash) "registry deploy" writeSettings $ \wc _reconciled -> do
+    receiptValue <- stateWrite (koiosEnv mempty) Nothing (creationToken hash) "registry deploy" writeSettings $ \wc reconciled -> do
         started <- openKoios (\_ -> pure ()) (koiosAccessOf (rdProvider settings) opened)
         koios <- either (failWith ClientRefusal . renderKoiosStartFailure) pure started
-        let leave name tx = do
-                promise <- case toList (tx ^. bodyTxL . outputsTxBodyL) of
-                    first : _ -> pure (matchesOutput first)
-                    [] -> failWith ClientRefusal ("the step " <> T.unpack name <> " built a transaction with no output")
-                (confirmed, ()) <- submitBuilt wc name (const (expecting (renderPromise promise))) (\_ -> pure (tx, ()))
-                _ <- observeOutput wc name confirmed 0 promise
-                -- a staged run keeps the body: the later steps build on its outputs
-                forM_ (wcStaged wc) (\_ -> openedStage koios (confirmedTx confirmed))
-                pure (confirmedTx confirmed)
-            runtime = (openedRuntime koios){rtSettle = Just leave}
+        counter <- newIORef 1
+        let runtime = (openedRuntime koios){rtSettle = Just (leaveThrough wc koios counter)}
         payer <- either (failWith ClientRefusal) pure (decodePaymentAddress (openedPayer opened))
         outcome <-
             deployRegistry
@@ -169,7 +157,8 @@ writeDeployment opened settings = do
             Nothing -> writeFiles deployed
             Just _ -> pure ()
         pure . receipt "registry deploy" Success $
-            [ ("steps", toJSON [stepName (landedStep landed) | landed <- deployedLanded deployed])
+            [ ("reconciled", reconciled)
+            , ("steps", toJSON [stepName (landedStep landed) | landed <- deployedLanded deployed])
             , ("transactions", toJSON [renderTransactionId (landedTransaction landed) | landed <- deployedLanded deployed])
             ]
                 <> [("releaseIdentity", toJSON (rdReleaseIdentityOut settings)) | writesFiles]

@@ -1,0 +1,109 @@
+{-# LANGUAGE LambdaCase #-}
+{-# LANGUAGE OverloadedStrings #-}
+
+{- |
+Module      : Cardano.KERI.Deployment.RegistryWrite
+Description : The registry commands as Singular writes
+
+A registry command that sends transactions is one of Singular's writes: its journal is the registry's, its transactions are built here with
+this program's builders and handed one by one to Singular's submit core, which signs them (the key file, or the vault at the end of its
+staged run), journals, sends and confirms them, or stages them for an external signer; its one output is Singular's receipt, with its
+exit status.
+-}
+module Cardano.KERI.Deployment.RegistryWrite (
+    leaveThrough,
+    writeRegistry,
+    registryToken,
+) where
+
+import Cardano.Crypto.Hash (hashFromBytes)
+import Cardano.KERI.AID.Application (stateTokenName)
+import Cardano.KERI.AID.Consumer (Release (..))
+import Cardano.KERI.AID.Release (ReleaseIdentity (..))
+import Cardano.KERI.Deployment.KoiosRegistryRuntime (KoiosOpened (..), openKoios, renderKoiosStartFailure)
+import Cardano.KERI.Deployment.LiveRuntime (decodePaymentAddress)
+import Cardano.KERI.Deployment.RegistryChain (RegistryRuntime (..))
+import Cardano.KERI.Deployment.RegistryKeySource (OpenedSigner (..))
+import Cardano.KERI.Deployment.RegistryProvider (koiosAccessOf)
+import Cardano.Ledger.Address (Addr)
+import Cardano.Ledger.Api.Tx (bodyTxL)
+import Cardano.Ledger.Api.Tx.Body (outputsTxBodyL)
+import Cardano.Ledger.Hashes (ScriptHash (..))
+import Cardano.Ledger.Mary.Value (AssetName (..), PolicyID (..))
+import Cardano.Node.Client.Ledger (ConwayTx)
+import Control.Monad (forM_)
+import Control.Tracer (nullTracer)
+import Data.Aeson (Value)
+import Data.ByteString.Short qualified as SBS
+import Data.Foldable (toList)
+import Data.IORef (IORef, atomicModifyIORef', newIORef)
+import Data.Text (Text)
+import Data.Text qualified as T
+import Lens.Micro ((^.))
+import Singular.CLI.Command (WriteSettings (..))
+import Singular.CLI.Failure (failWith)
+import Singular.CLI.Finish (finish)
+import Singular.CLI.Live (receipt)
+import Singular.CLI.Promise (matchesOutput, renderPromise)
+import Singular.CLI.Receipt (OutcomeClass (..))
+import Singular.CLI.Session (WriteContext (..), confirmedTx, expecting, koiosEnv, submitBuilt)
+import Singular.CLI.Steps (observeOutput, stateWrite)
+import Singular.Registry.LedgerProvider (Asset)
+import Singular.Registry.ProviderSettings (ProviderSettings)
+import System.Exit (exitWith)
+
+{- | The token of a registry the release identity names: the state policy of the release and the name its seed gives, the asset the registry's
+journal is kept under.
+-}
+registryToken :: ReleaseIdentity -> Either String Asset
+registryToken identity = do
+    hash <-
+        maybe
+            (Left "the release's state policy is not a script hash")
+            Right
+            (ScriptHash <$> hashFromBytes (rlStatePolicy (riRelease identity)))
+    Right (PolicyID hash, AssetName (SBS.toShort (stateTokenName (riSeed identity))))
+
+{- | Hand a built transaction to Singular's submit core under a journal step, and read its first output back against what it must hold: the
+transaction as it left (signed, or unsigned when a staged run keeps it), laid over the later reads of this run when the run is staged. An
+empty name is the command's to give: it is numbered in the order its transactions leave.
+-}
+leaveThrough :: WriteContext -> KoiosOpened -> IORef Int -> Text -> ConwayTx -> IO ConwayTx
+leaveThrough wc koios counter given tx = do
+    name <-
+        if T.null given
+            then atomicModifyIORef' counter (\n -> (n + 1, wcCommand wc <> "-" <> T.pack (show n)))
+            else pure given
+    promise <- case toList (tx ^. bodyTxL . outputsTxBodyL) of
+        first : _ -> pure (matchesOutput first)
+        [] -> failWith ClientRefusal ("the step " <> T.unpack name <> " built a transaction with no output")
+    (confirmed, ()) <- submitBuilt wc name (const (expecting (renderPromise promise))) (\_ -> pure (tx, ()))
+    _ <- observeOutput wc name confirmed 0 promise
+    -- a staged run keeps the body: the later steps build on its outputs
+    forM_ (wcStaged wc) (\_ -> openedStage koios (confirmedTx confirmed))
+    pure (confirmedTx confirmed)
+
+{- | Run a registry command as a write of the registry its release identity names: the journal under its token, the earlier run reconciled,
+the runtime over the provider with its transactions leaving through Singular's submit core, and Singular's receipt of the fields the body
+gives, printed with the exit status of its class.
+-}
+writeRegistry ::
+    Text ->
+    OpenedSigner ->
+    ProviderSettings ->
+    Maybe Int ->
+    ReleaseIdentity ->
+    (WriteContext -> RegistryRuntime -> Addr -> IO [(Text, Value)]) ->
+    IO ()
+writeRegistry command opened provider confirmTimeout identity body = do
+    code <- finish nullTracer command Nothing $ do
+        token <- either (failWith ClientRefusal) pure (registryToken identity)
+        let writeSettings = WriteSettings provider (openedSigner opened) confirmTimeout
+        stateWrite (koiosEnv mempty) Nothing token command writeSettings $ \wc _reconciled -> do
+            started <- openKoios (\_ -> pure ()) (koiosAccessOf provider opened)
+            koios <- either (failWith ClientRefusal . renderKoiosStartFailure) pure started
+            counter <- newIORef 1
+            payer <- either (failWith ClientRefusal) pure (decodePaymentAddress (openedPayer opened))
+            fields <- body wc ((openedRuntime koios){rtSettle = Just (leaveThrough wc koios counter)}) payer
+            pure (receipt command Success fields)
+    exitWith code

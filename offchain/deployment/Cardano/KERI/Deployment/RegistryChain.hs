@@ -20,6 +20,7 @@ module Cardano.KERI.Deployment.RegistryChain (
     -- * The chain
     RegistryRuntime (..),
     TransactionUnconfirmed (..),
+    WriteStopped (..),
     ValidityEnd (..),
 
     -- * The registry
@@ -608,7 +609,18 @@ tryNode action =
     try action >>= \case
         Left failure
             | Just (cancellation :: SomeAsyncException) <- fromException failure -> throwIO cancellation
+            | Just (WriteStopped stopped) <- fromException failure -> throwIO stopped
         outcome -> pure outcome
+
+{- | A stop that belongs to the write path of the command and not to a call of the node: whatever ends the run there, with its own outcome
+class and its own report, passes every handler here untouched and surfaces as itself.
+-}
+newtype WriteStopped = WriteStopped SomeException
+
+instance Show WriteStopped where
+    show (WriteStopped stopped) = show stopped
+
+instance Exception WriteStopped
 
 {- | A call of the node over a connection that ended. It says whether the call was made at
 all: a call refused because the connection had ended before it began never reached the node.
@@ -625,7 +637,16 @@ instance Exception NodeConnectionEnded
 
 -- | Sign, submit and observe a transaction: it is not submitted twice.
 settle :: RegistryRuntime -> (Attempt -> IO ()) -> ConwayTx -> Step ConwayTx
-settle rt onAttempt tx = do
+settle rt onAttempt tx = case rtSettle rt of
+    Just leave -> do
+        -- the write path of the command signs, journals, hands over and confirms, or stages; its own stops are not this run's
+        signed <- liftIO (try (leave "" tx) >>= either (throwIO . WriteStopped) pure)
+        liftIO (onAttempt (Attempt (transactionId signed) (SettledOnChain signed)))
+        pure signed
+    Nothing -> settleThroughRuntime rt onAttempt tx
+
+settleThroughRuntime :: RegistryRuntime -> (Attempt -> IO ()) -> ConwayTx -> Step ConwayTx
+settleThroughRuntime rt onAttempt tx = do
     let transactions = rtTransactions rt
     signed <- node (trSign transactions tx) >>= either (throwE . SigningRefused . show) pure
     let txId = transactionId signed

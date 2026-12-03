@@ -412,6 +412,7 @@ library registry-commands
     , cardano-keri:key-source
     , cardano-ledger-api
     , cardano-ledger-core
+    , cardano-ledger-mary
     , cardano-node-clients
     , contra-tracer
     , memory                            >=0.18 && <0.19
@@ -426,6 +427,7 @@ library registry-commands
     Cardano.KERI.Deployment.RegistryCommand
     Cardano.KERI.Deployment.RegistryCommandLine
     Cardano.KERI.Deployment.RegistryProvider
+    Cardano.KERI.Deployment.RegistryWrite
 
 -- The wallet-vault key source of the registry commands. It alone holds the
 -- dependency on Singular's command-line library: it exports the key-opening

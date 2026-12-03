@@ -22,10 +22,10 @@ import Cardano.KERI.Deployment.KEL (
     InceptionExport (..),
     RotationExport (..),
     StreamEvent (..),
-    streamEvents,
     parseInceptionExport,
     parseIndexedSignatureLines,
     parseRotationExport,
+    streamEvents,
  )
 import Data.ByteString qualified as BS
 import Data.Either (isLeft)
@@ -89,6 +89,7 @@ spec =
             path <- getDataFileName "deployment-test/fixtures/keripy-joint-handover.cesr"
             stream <- BS.readFile path
             fmap (map (length . streamReceipts)) (streamEvents stream) `shouldBe` Right [5, 1, 3]
+            fmap (map (length . streamReceiptCouples)) (streamEvents stream) `shouldBe` Right [0, 4, 0]
 
         describe "witnessed rotation" $ do
             it "consumes the second message from a genuine keripy 1.3.5 export" $ do

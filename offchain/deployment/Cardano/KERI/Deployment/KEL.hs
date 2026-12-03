@@ -165,7 +165,7 @@ material, and an own SAID that does not bind the exact event bytes.
 parseInceptionExport :: ByteString -> Either String InceptionExport
 parseInceptionExport stream = do
     (raw, attachments, _) <- splitMessage stream
-    (controllerSignatures, witnessReceipts) <-
+    (controllerSignatures, witnessReceipts, _) <-
         parseAttachments attachments
     when (null controllerSignatures) $
         Left "KEL inception has no controller indexed signatures"
@@ -306,7 +306,7 @@ parseRotationExport stream = do
         (Left . ("rotation successor datum is malformed: " <>) . show)
         Right
         (keyStateWellFormed datum)
-    (eventSignatures, witnessReceipts) <- parseAttachments attachments
+    (eventSignatures, witnessReceipts, _) <- parseAttachments attachments
     when (null eventSignatures) $
         Left "KEL rotation has no controller indexed signatures"
     let controllerPositions =
@@ -376,36 +376,39 @@ splitMessage stream = do
 
 parseAttachments ::
     ByteString ->
-    Either String ([(Int, ByteString)], [(Int, ByteString)])
-parseAttachments = go Nothing Nothing
+    Either String ([(Int, ByteString)], [(Int, ByteString)], [(ByteString, ByteString)])
+parseAttachments = go Nothing Nothing Nothing
   where
-    go controller witness rest
-        | BS.null rest =
-            pure
-                ( fromMaybe [] controller
-                , fromMaybe [] witness
-                )
+    go controller witness couples rest
+        | BS.null rest || "-E" `BS.isPrefixOf` rest =
+            Right (fromMaybe [] controller, fromMaybe [] witness, fromMaybe [] couples)
         | "-A" `BS.isPrefixOf` rest = do
-            when (isJust controller) $
-                Left "duplicate controller signature group"
-            (count, sigMaterial) <- parseCounter "-A" rest
-            (sigs, remaining) <- parseIndexedSignatures count sigMaterial
-            go (Just sigs) witness remaining
+            when (isJust controller) $ Left "duplicate controller signature group"
+            (count, material) <- parseCounter "-A" rest
+            (signatures, remaining) <- parseIndexedSignatures count material
+            go (Just signatures) witness couples remaining
         | "-B" `BS.isPrefixOf` rest = do
-            when (isJust witness) $
-                Left "duplicate witness signature group"
-            (count, sigMaterial) <- parseCounter "-B" rest
-            (sigs, remaining) <- parseIndexedSignatures count sigMaterial
-            go controller (Just sigs) remaining
-        | "-E" `BS.isPrefixOf` rest =
-            pure
-                ( fromMaybe [] controller
-                , fromMaybe [] witness
-                )
-        | otherwise =
-            Left $
-                "unsupported CESR inception attachment: "
-                    <> B8.unpack (BS.take 4 rest)
+            when (isJust witness) $ Left "duplicate witness signature group"
+            (count, material) <- parseCounter "-B" rest
+            (signatures, remaining) <- parseIndexedSignatures count material
+            go controller (Just signatures) couples remaining
+        | "-C" `BS.isPrefixOf` rest = do
+            when (isJust couples) $ Left "duplicate non-transferable receipt group"
+            (count, material) <- parseCounter "-C" rest
+            (receipts, remaining) <- receiptCouples count material
+            go controller witness (Just receipts) remaining
+        | otherwise = Left ("unsupported CESR inception attachment: " <> B8.unpack (BS.take 4 rest))
+
+    receiptCouples 0 rest = Right ([], rest)
+    receiptCouples n rest = do
+        unless ("B" `BS.isPrefixOf` rest) $ Left "receipt couple requires a non-transferable Ed25519 signer"
+        (key, material) <- parsePrimitive rest
+        (signature, remaining) <- parsePrimitive material
+        case (key, signature) of
+            (Ed25519PublicKey signer, Ed25519Signature raw) -> do
+                (more, trailing) <- receiptCouples (n - 1) remaining
+                Right ((signer, raw) : more, trailing)
+            _ -> Left "receipt couple requires an Ed25519 signature"
 
 verifiedPositions ::
     [ByteString] ->
@@ -773,6 +776,7 @@ data StreamEvent = StreamEvent
     , streamHeader :: !EventHeader
     , streamSignatures :: ![(Int, ByteString)]
     , streamReceipts :: ![(Int, ByteString)]
+    , streamReceiptCouples :: ![(ByteString, ByteString)]
     }
 
 streamEvents :: ByteString -> Either String [StreamEvent]
@@ -780,9 +784,9 @@ streamEvents stream
     | BS.all isAsciiWhitespace stream = Right []
     | otherwise = do
         (raw, attachments, rest) <- splitMessage stream
-        (signatures, receipts) <- parseAttachments attachments
+        (signatures, receipts, couples) <- parseAttachments attachments
         header <- eitherDecodeStrict' raw
-        (StreamEvent raw header signatures receipts :) <$> streamEvents rest
+        (StreamEvent raw header signatures receipts couples :) <$> streamEvents rest
 
 {- | The key state the signed events that wrote a checkpoint project to: the inception, then each rotation in
 order, as the chain's own evidence carries them (the inception of the booking, the rotation of each advance). Every

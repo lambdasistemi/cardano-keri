@@ -518,4 +518,31 @@ if [[ $code -eq 0 ]]; then check "the vault route" "$work/vault" "$work/vault.ou
 external_acceptance "$ckeri" "$work/external"
 unmet=$?
 if [[ $unmet -eq 0 ]]; then ok "the external route: the staged exit and receipt, nine ordered bodies decoded by Singular, nothing sent, nothing else written"; else failed=$((failed + unmet)); fi
+
+# The next command of the controller reconciles the deployment from the chain, whoever sent it (Singular's lifecycle: the command that follows a staged
+# write reads the journal against the chain and builds nothing until it is resolved). Before the bundle is sent, a following deployment names the pending
+# bundle and stages nothing; after Singular's own submit sent it, the same command line reconciles it, says so in its receipt (the reconciled value of the write), and stages
+# its own deployment.
+if [[ $unmet -eq 0 ]]; then
+  ( cd "$work" && "$ckeri" registry deploy --blueprint "$blueprint" --wallet-address "$vault_address" --bundle "$work/next-early.bundle" "${provider[@]}" "${terms[@]}" >"$work/next-early.out" 2>"$work/next-early.err" )
+  early=$?
+  if [[ $early -eq 19 ]] && [[ $(jq -s 'length' "$work/next-early.out" 2>/dev/null) == 1 ]] &&
+    [[ $(jq -r '.pendingBundle.awaited[]?.identity' "$work/next-early.out" 2>/dev/null) == "$(jq -r '.bundle.transactions[].identity' "$work/external.out")" ]] &&
+    [[ $(jq '.pendingBundle.awaited | length' "$work/next-early.out" 2>/dev/null) == 9 && ! -e $work/next-early.bundle ]]; then
+    ok "next command before the bundle is sent: names the pending bundle, the same nine identities in the same order, and builds and stages nothing (exit 19)"
+  else
+    fail "next command before the bundle is sent: exit $early, $(head -c 300 "$work/next-early.out" | tr '\n' ' ')"
+  fi
+  "$singular" submit --witnesses "$work/external.witnesses" --koios-url "$url" --network-magic 42 --network-time "$timedir" "$work/external.bundle" >"$work/submit.out" 2>"$work/submit.err"
+  submitted=$?
+  if [[ $submitted -eq 0 ]]; then ok "Singular's own submit sent the staged bundle"; else fail "Singular's submit: exit $submitted: $(head -c 300 "$work/submit.err")"; fi
+  mkdir -p "$work/next"
+  ( cd "$work/next" && "$ckeri" registry deploy --blueprint "$blueprint" --wallet-address "$vault_address" --bundle "$work/next.bundle" "${provider[@]}" "${terms[@]}" >"$work/next.out" 2>"$work/next.err" )
+  next=$?
+  if [[ $next -eq 19 && -s $work/next.bundle ]] && jq -e '.outcome == "waiting-for-signatures" and has("reconciled") and (.reconciled != null)' "$work/next.out" >/dev/null 2>&1; then
+    ok "next command after the bundle was sent: reconciles it (reconciled: $(jq -c .reconciled "$work/next.out" | head -c 300)) and stages its own deployment, exit 19"
+  else
+    fail "next command after the bundle was sent: exit $next, $(head -c 600 "$work/next.out" | tr '\n' ' ') $(head -c 200 "$work/next.err")"
+  fi
+fi
 exit "$failed"

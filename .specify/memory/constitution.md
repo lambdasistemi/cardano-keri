@@ -295,7 +295,8 @@ keys can sign both branches, two qualifying quorums for that predecessor share
 an honest witness. The assumption covers the lifetime of those keys. Progress
 requires M available signers. A genuine handover may remain ineligible forever.
 
-Enrollment requires a nonempty inception witness roster. Every rotation from
+Enrollment requires a nonempty inception witness roster and an inception tally
+between one and the roster size, supported by distinct witness receipts. Every rotation from
 inception through the claimed tip must qualify. Later evidence may complete a
 missing quorum. Later witness additions cannot cure a witnessless inception.
 A missing receipt leaves the proposed successor ineligible. Conviction requires

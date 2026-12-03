@@ -114,7 +114,7 @@ private def readsFor (code : String) (e : InceptionPrefix.Evidence)
   keys := KeyReads.symbolic
 
 private def prefixBooking (reads : InceptionPrefix.Reads) (tx := regObs) : Bool :=
-  admitted i aenv rp p release reads 0 tx
+  admittedWithEvidence i aenv rp p release reads 0 tx
 
 private def evidence (e : Content) (witnesses : List Nat := []) : InceptionPrefix.Evidence :=
   ⟨signedByKeys e, witnesses⟩
@@ -133,6 +133,10 @@ private def basic := evidence (prefixEvent [])
 private def witnessed : InceptionPrefix.Evidence :=
   let e := { prefixEvent [] with witnessThreshold := 1 }
   ⟨{ signedByKeys e with receipts := [⟨17, e, true⟩] }, [17]⟩
+-- At the same funded request, the protected booking mint checks the witnessed
+-- inception on the booked output. The legacy witnessless fixture is refused.
+#guard admitted ⟨1⟩ i aenv rp p release (readsFor "D" witnessed) 0 regObs
+#guard !admitted ⟨1⟩ i aenv rp p release (readsFor "D" basic) 0 regObs
 #guard prefixBooking (readsFor "D" witnessed)
 #guard !prefixBooking (readsFor "B" witnessed)
 #guard !prefixBooking (readsFor "D" {witnessed with signed.receipts := []})

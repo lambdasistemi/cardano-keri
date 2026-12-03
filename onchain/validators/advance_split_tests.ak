@@ -948,3 +948,15 @@ test a_numeric_zero_current_threshold_does_not_authorize_the_rotation() {
   )
   !fact_policy_accepts(c)
 }
+
+/// Only one of the ordinary resulting-roster receipts in this transaction is
+/// from the three-member predecessor. Even F=0 requires two.
+test joint_rotation_requires_outgoing_receipts() fail {
+  let cases = one_rotation()
+  change_policy_runs(cases, tx_of(cases))
+}
+
+test joint_freeze_requires_outgoing_receipts() fail {
+  let cases = one_freeze()
+  change_policy_runs(cases, tx_of(cases))
+}

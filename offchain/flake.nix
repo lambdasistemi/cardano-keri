@@ -67,11 +67,11 @@
     # Singular's own development chain, with the Koios-shaped provider in front of it (its `devnet` package): what the registry commands' write
     # journeys run against. The revision is the one of the cabal pin; the check `singular-pin-agreement` fails when the two differ.
     singularDevnet.url =
-      "github:lambdasistemi/singular/141da2d1721a39b5d864458c849f756524291ee1?dir=offchain";
+      "github:lambdasistemi/singular/3e9290eb16bd64cd2ed73bc15dda580c4fdce67a?dir=offchain";
     # The deployment blueprint (plutus.json) Singular ships for its registry commands, built from the same revision: what Singular's own
     # `registry create` is given when a journey needs a bundle Singular wrote. Same revision as the input above, checked by `singular-pin-agreement`.
     singularBlueprint.url =
-      "github:lambdasistemi/singular/141da2d1721a39b5d864458c849f756524291ee1?dir=applications/open-datum/onchain";
+      "github:lambdasistemi/singular/3e9290eb16bd64cd2ed73bc15dda580c4fdce67a?dir=applications/open-datum/onchain";
     # NixOS/bundlers provides toAppImage, toDEB, toRPM for Linux release
     # artifacts. Follows our nixpkgs so the bundlers share the same store.
     bundlers = {

@@ -21,6 +21,8 @@ import Cardano.KERI.Deployment.CLI (registerPreflight)
 import Cardano.KERI.Deployment.KEL (
     InceptionExport (..),
     RotationExport (..),
+    StreamEvent (..),
+    streamEvents,
     parseInceptionExport,
     parseIndexedSignatureLines,
     parseRotationExport,
@@ -82,6 +84,11 @@ spec =
                 `shouldBe` Right ()
             registerPreflight "preview" 2 False False 0 [] parsed
                 `shouldSatisfy` isLeft
+
+        it "reads the controlled handover exported with removed-witness receipt couples" $ do
+            path <- getDataFileName "deployment-test/fixtures/keripy-joint-handover.cesr"
+            stream <- BS.readFile path
+            fmap (map (length . streamReceipts)) (streamEvents stream) `shouldBe` Right [5, 1, 3]
 
         describe "witnessed rotation" $ do
             it "consumes the second message from a genuine keripy 1.3.5 export" $ do

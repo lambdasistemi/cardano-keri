@@ -20,6 +20,7 @@ import Cardano.KERI.AID.Application (
     RegistryIdentity (..),
  )
 import Cardano.KERI.AID.Application.StateTemplate (stateTemplate)
+import Cardano.KERI.AID.Release (ReleaseIdentity (..))
 import Cardano.KERI.Deployment.AdvanceAttestationScripts (
     AdvanceAttestation (..),
     deriveAdvanceAttestation,
@@ -32,6 +33,8 @@ import Cardano.KERI.Deployment.Registry (
     deriveAttestedRegistryScripts,
     deriveRegistryScripts,
  )
+import Cardano.KERI.Deployment.RegistryChain (termsOfIdentity)
+import Cardano.KERI.Deployment.RegistryDeploy (releaseIdentityOf)
 import Cardano.KERI.Deployment.Script (
     Blueprint,
     CheckpointTerms (..),
@@ -120,6 +123,18 @@ size = SBS.length . artifactProgram
 
 spec :: Spec
 spec = describe "the registry of the attested generation" $ do
+    it "derives both protected mint policies for a joint-witness release identity" $ do
+        (historical, current) <- blueprints
+        (_, ordinary) <- derive 0
+        let identity = (releaseIdentityOf terms (attestedScripts ordinary)){riMaxEquivocators = Just 1}
+            protectedTerms = termsOfIdentity identity
+        protected <- either fail pure (deriveAttestedRegistryScripts stateTemplate protectedTerms (seed 0) current)
+        artifactBlueprintTitle (scriptsAttestation (attestedScripts protected))
+            `shouldBe` "booking_attestation.witnessed_booking.mint"
+        artifactBlueprintTitle (attestationChange (attestedPolicies protected))
+            `shouldBe` "advance_attestation.joint_advance.mint"
+        riMaxEquivocators (releaseIdentityOf protectedTerms (attestedScripts protected)) `shouldBe` Just 1
+        deriveRegistryScripts stateTemplate protectedTerms (seed 0) historical `shouldSatisfy` isLeft
     it "derives, for each generation, the identities recorded for it: nothing is asked to equal the other generation's" $ do
         (old, new) <- derive 0
         identities old

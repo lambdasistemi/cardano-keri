@@ -13,6 +13,7 @@ use cardano/transaction.{
   InlineDatum, Input, NoDatum, Output, OutputReference, Transaction, placeholder,
 }
 use cardano_keri/checkpoint/advance_split_vectors as sv
+use cardano_keri/checkpoint/advance_vectors as receipts
 use cardano_keri/checkpoint/split.{SignedFact, signed_name}
 use cardano_keri/checkpoint/threshold.{Threshold, Unweighted, Weight, Weighted}
 use checkpoint_register
@@ -949,14 +950,62 @@ test a_numeric_zero_current_threshold_does_not_authorize_the_rotation() {
   !fact_policy_accepts(c)
 }
 
-/// Only one of the ordinary resulting-roster receipts in this transaction is
-/// from the three-member predecessor. Even F=0 requires two.
+fn joint_change(
+  bound: Int,
+  cases: List<Case>,
+  outgoing: List<(Int, ByteArray)>,
+) -> Bool {
+  let entries = list.map(
+    cases,
+    fn(c) {
+      let claim = builtin.constr_data(
+        0,
+        [c.envelope, builtin.i_data(c.successor_index)],
+      )
+      let proof: Data = outgoing
+      builtin.constr_data(0, [claim, proof])
+    },
+  )
+  let redeemer = builtin.constr_data(0, [builtin.list_data(entries)])
+  advance_attestation.joint_advance.mint(
+    bound,
+    event_policy,
+    redeemer,
+    change_policy,
+    tx_of(cases),
+  )
+}
+
+fn handover_receipts() -> List<(Int, ByteArray)> {
+  expect [(_, removed), ..] = receipts.v7_cut_witness_receipt_evidence.wit_receipts
+  expect [(_, retained), ..] = receipts.pos_adv_wit_2key_evidence.wit_receipts
+  [(0, removed), (1, retained)]
+}
+
 test joint_rotation_requires_outgoing_receipts() fail {
-  let cases = one_rotation()
-  change_policy_runs(cases, tx_of(cases))
+  joint_change(0, one_rotation(), [])
 }
 
 test joint_freeze_requires_outgoing_receipts() fail {
-  let cases = one_freeze()
-  change_policy_runs(cases, tx_of(cases))
+  joint_change(0, one_freeze(), [])
+}
+
+test joint_rotation_accepts_removed_and_retained_signers() {
+  let cs = one_rotation()
+  fact_policy(cs, tx_of(cs)) && joint_change(0, cs, handover_receipts()) && spend_of(
+    only(cs),
+    tx_of(cs),
+  )
+}
+
+test joint_freeze_accepts_removed_and_retained_signers() {
+  let cs = one_freeze()
+  fact_policy(cs, tx_of(cs)) && joint_change(0, cs, handover_receipts()) && spend_of(
+    only(cs),
+    tx_of(cs),
+  )
+}
+
+test joint_rotation_enforces_the_applied_fault_bound() fail {
+  joint_change(1, one_rotation(), handover_receipts())
 }

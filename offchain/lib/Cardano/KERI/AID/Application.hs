@@ -32,6 +32,7 @@ module Cardano.KERI.AID.Application (
     ApplicationParameters (..),
     RegistrationData (..),
     HeldDatum (..),
+    configurationParameters,
     heldDatumData,
 
     -- * The operations of the application
@@ -369,3 +370,11 @@ activeLeaf = "\x01"
 -- | The leaf the registry binds to a terminated key.
 terminalLeaf :: ByteString
 terminalLeaf = "\x02"
+
+{- | The parameters a registry's configuration record carries, read back from its datum: the inverse of the datum 'heldDatumData' writes for a
+configuration. Anything else is not a configuration.
+-}
+configurationParameters :: Data -> Maybe ApplicationParameters
+configurationParameters = \case
+    Constr 0 [Constr 0 [I cost, I tip, I process, I 0, I width], _] -> Just (ApplicationParameters cost tip process width)
+    _ -> Nothing

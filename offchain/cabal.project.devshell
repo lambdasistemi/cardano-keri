@@ -100,8 +100,8 @@ source-repository-package
 source-repository-package
   type: git
   location: https://github.com/lambdasistemi/singular
-  tag: 3e9290eb16bd64cd2ed73bc15dda580c4fdce67a
-  --sha256: 12ahxlh1z1n33n5pjyhg6fx5y2zqpjrr3y51p37mprlmcwsb3rf8
+  tag: e460fb4dc4801e8b4f3740a505dcd7a829b50d54
+  --sha256: 0ybpqdk5v1g73wx4bllimjl7vflqwxlr563i7r1f5x69sbly207q
   subdir: offchain
 
 source-repository-package

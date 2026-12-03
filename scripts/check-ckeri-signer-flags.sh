@@ -49,10 +49,30 @@ gate() {
     run() { "$@" >"$cap/out" 2>"$cap/err"; run_code=$?; mapfile -t err_lines <"$cap/err"; }
     tree_digest() { (cd "$work" && find . -type f | LC_ALL=C sort | while read -r f; do printf '%s %s\n' "$f" "$(sha256sum <"$f")"; done; find . | LC_ALL=C sort) | sha256sum; }
 
+    # deploy ends as Singular's write ends: one JSON receipt on standard output, the class's exit status (10, a client refusal), nothing but the
+    # banner on standard error. The valid line names a blueprint that is not there, and the receipt says so: the command, the outcome and the
+    # path given, at the output boundary, in a file of its own (the captures are files, not substitutions).
+    deploy_receipt_is_the_refusal() {
+        [[ $run_code -eq 10 ]] || return 1
+        [[ $(grep -c '^{$' "$cap/out") == 1 && $(grep -c '^}$' "$cap/out") == 1 && $(grep -c . "$cap/out") == 5 ]] || return 1
+        grep -qx '    "command": "registry deploy",' "$cap/out" || return 1
+        grep -qx '    "outcome": "client-refusal",' "$cap/out" || return 1
+        grep -qF -- "    \"reason\": \"$work/plutus.json: " "$cap/out" || return 1
+        [[ ${#err_lines[@]} -eq 1 && ${err_lines[0]} == "ckeri: not for mainnet" ]]
+    }
+
     control() {
         local verb=$1 line
         mapfile -d '' line < <(native "$verb")
         run "$ckeri" "${line[@]}" --wallet-skey payment.skey "${provider[@]}"
+        if [[ $verb == deploy ]]; then
+            if deploy_receipt_is_the_refusal; then
+                printf 'ok   deploy: the valid native line gets past the reader to the blueprint read and ends as a client refusal receipt, exit 10\n'
+                return 0
+            fi
+            fail "deploy: the valid native line does not end as the client-refusal receipt naming the blueprint (exit $run_code): $(head -c 300 "$cap/out" | tr '\n' ' ') | ${err_lines[*]:-}"
+            return 1
+        fi
         if [[ $run_code -eq 2 || $run_code -eq 127 ]] || grep -qE "Missing option|Invalid option|is not a flag ckeri reads" "$cap/err" || ! grep -q -- "$work/plutus.json" "$cap/err"; then
             fail "$verb: the valid native line does not get past the reader to the blueprint read (exit $run_code): ${err_lines[0]:-}"
             return 1
@@ -247,6 +267,17 @@ for a in "$@"; do
 done
 if [[ $mode == startup-fails ]]; then echo "startup error" >&2; exit 127; fi
 echo "ckeri: not for mainnet" >&2
+if [[ $verb == deploy ]]; then
+    command="registry deploy"; outcome=client-refusal; path=$blueprint
+    [[ $mode == deploy-wrong-command ]] && command="registry register"
+    [[ $mode == deploy-wrong-outcome ]] && outcome=success
+    [[ $mode == deploy-wrong-path ]] && path=/elsewhere/plutus.json
+    receipt=$(printf '{\n    "command": "%s",\n    "outcome": "%s",\n    "reason": "%s: withBinaryFile: does not exist (No such file or directory)"\n}' "$command" "$outcome" "$path")
+    if [[ $mode == deploy-receipt-on-stderr ]]; then echo "$receipt" >&2; else echo "$receipt"; fi
+    [[ $mode == deploy-two-documents ]] && echo "$receipt"
+    [[ $mode == deploy-wrong-exit ]] && exit 1
+    exit 10
+fi
 echo "ckeri: cannot read $blueprint" >&2
 exit 1
 FAKE
@@ -266,7 +297,7 @@ self_test() {
     else
         echo "FAIL the gate fails a conforming command:" >&2; cat "$dir/good.log" >&2; bad=1
     fi
-    for mode in stdout-noise fabricated-usage request-names-return startup-fails bundle-edited bundle-extra-file address-old-text address-exit-10 locale-crash receipt-on-stderr taken-status-one confirm-timeout-taken retired-variable-ignored help-without-registry; do
+    for mode in deploy-wrong-command deploy-wrong-outcome deploy-wrong-path deploy-wrong-exit deploy-receipt-on-stderr deploy-two-documents stdout-noise fabricated-usage request-names-return startup-fails bundle-edited bundle-extra-file address-old-text address-exit-10 locale-crash receipt-on-stderr taken-status-one confirm-timeout-taken retired-variable-ignored help-without-registry; do
         if FAKE_MODE=$mode gate "$dir/ckeri" >"$dir/$mode.log" 2>&1; then
             echo "FAIL the gate passes a wrong command ($mode)" >&2; bad=1
         else

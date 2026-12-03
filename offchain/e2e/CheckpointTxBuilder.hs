@@ -360,7 +360,7 @@ import Control.Concurrent (threadDelay)
 import Control.Concurrent.Async (async, cancel)
 import Control.Exception (IOException, SomeException, finally, throwIO, try)
 import Control.Monad (forM, forM_, unless, when)
-import Data.Aeson (Value (..), eitherDecodeFileStrict, eitherDecodeStrict', object, (.=))
+import Data.Aeson (Value (..), eitherDecodeFileStrict, eitherDecodeStrict', encode, object, (.=))
 import Data.Aeson.Key qualified as Key
 import Data.Aeson.KeyMap qualified as KeyMap
 import Data.Bifunctor qualified as Bifunctor
@@ -7289,7 +7289,7 @@ registryBookingJourney foldKey _startMs socket lsq ltxs = do
             (code, out, err) <- runCkeri "return of the second booking" (returnArgs secondRef)
             now <- nowMs
             case code of
-                ExitSuccess -> pure out
+                ExitSuccess -> requireReconciled "return of the second booking" out >> pure out
                 _
                     | any (`isInfixOf` err) ["deadline-not-reached", "time-evidence-conflicts"]
                     , now < secondDeadline + 180_000 ->
@@ -7298,6 +7298,13 @@ registryBookingJourney foldKey _startMs socket lsq ltxs = do
     refundBefore <- walletLovelace provider genesisAddr
     returnerBefore <- walletLovelace provider terminationFolderAddress
     returnOut <- returnWhenReached
+    -- the check that the receipt keeps the reconciliation fails when the field is taken out of the very receipt the return printed
+    withoutReconciled <- case eitherDecodeStrict' (B8.pack returnOut) of
+        Right (Object receipt) -> pure (B8.unpack (BSL.toStrict (encode (Object (KeyMap.delete "reconciled" receipt)))))
+        _ -> fail "the return printed no receipt object"
+    try @IOException (requireReconciled "return without its reconciliation" withoutReconciled) >>= \case
+        Left _ -> pure ()
+        Right () -> fail "the reconciliation check accepted the return's receipt with the reconciliation taken out"
     refundAfter <- walletLovelace provider genesisAddr
     returnerAfter <- walletLovelace provider terminationFolderAddress
     refundText <- either fail pure (testAddressText genesisAddr)

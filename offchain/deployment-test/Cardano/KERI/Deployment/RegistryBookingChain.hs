@@ -21,6 +21,7 @@ module Cardano.KERI.Deployment.RegistryBookingChain (
     newWorld,
     newWorldOver,
     newAttestedWorld,
+    newJointWorld,
     runtimeOf,
     runtimeOfUnder,
     folderAddress,
@@ -93,7 +94,7 @@ import Cardano.KERI.AID.Consumer (Release (..))
 import Cardano.KERI.AID.E2E.Datum (mkInlineDatum)
 import Cardano.KERI.AID.Release (ReleaseIdentity (..))
 import Cardano.KERI.Deployment.KEL (InceptionExport (..), parseInceptionExport)
-import Cardano.KERI.Deployment.Registry (deriveRegistryScripts, registryInitialFloor)
+import Cardano.KERI.Deployment.Registry (RegistryTerms (..), deriveRegistryScripts, registryInitialFloor)
 import Cardano.KERI.Deployment.RegistryChain (Observation (..), RegistryRuntime (..), ValidityEnd (..), feeOf, txInOfReference, whileConnected)
 import Cardano.KERI.Deployment.RegistryDeploy (DeployRequest (..), Deployed (..))
 import Cardano.KERI.Deployment.RegistryDeploySpec (
@@ -151,6 +152,7 @@ import Data.Text qualified as T
 import GHC.Clock (getMonotonicTime)
 import GHC.Conc (STM, TVar, atomically, newTVarIO, readTVar, retry, writeTVar)
 import Lens.Micro ((&), (.~), (^.))
+import Numeric.Natural (Natural)
 import Ouroboros.Network.Protocol.LocalStateQuery.Client (
     ClientStAcquired (..),
     ClientStAcquiring (..),
@@ -216,14 +218,22 @@ newAttestedWorld slotMs = getEnv "KERI_ATTESTED_BLUEPRINT" >>= loadBlueprint >>=
 
 -- | A world over the registry the blueprint's generation deploys.
 newWorldOver :: Blueprint -> Integer -> IO World
-newWorldOver blueprint slotMs = do
+newWorldOver = newWorldWith testTerms
+
+newJointWorld :: Natural -> Integer -> IO World
+newJointWorld bound slotMs = do
+    blueprint <- getEnv "KERI_ATTESTED_BLUEPRINT" >>= loadBlueprint >>= either fail pure
+    newWorldWith testTerms{registryMaxEquivocators = Just bound} blueprint slotMs
+
+newWorldWith :: RegistryTerms -> Blueprint -> Integer -> IO World
+newWorldWith terms blueprint slotMs = do
     chainRef <- newIORef (newChain (walletOutputs <> folderOutputs))
     outcome <-
         deployOn
             noFaults
             chainRef
             DeployRequest
-                { requestTerms = testTerms
+                { requestTerms = terms
                 , requestBlueprint = blueprint
                 , requestPayer = walletAddress
                 , requestReferenceLovelace = Nothing

@@ -479,6 +479,16 @@ spec = describe "#602 the live checkpoint is advanced by the rotation of its sig
             outcome <- advanceRegistration runtime (\_ -> pure ()) (requestOf world (Right (writtenBy [base])) (stream [base, partial]))
             outcome `shouldBe` Left (AdvanceRefused (NoValidityWindow planted))
             submissionsMade world `shouldReturn` submitted
+        it "refuses a live rotation when the predecessor quorum exceeds its roster" $ do
+            world <- newJointWorld 3 1_000
+            live <- liveOfStream (stream [base])
+            planted <- plantLive world live
+            submitted <- submissionsMade world
+            outcome <- advanceRegistration (runtimeOf noFaults world) (const (pure ())) (requestOf world (Right (writtenBy [base])) (stream [base, partial]))
+            case outcome of
+                Left (AdvanceRefused (RotationRefused ref _)) -> ref `shouldBe` planted
+                other -> expectationFailure ("expected refusal by the joint rotation verifier, received " <> show other)
+            submissionsMade world `shouldReturn` submitted
         it "refuses a rotation of the writer events that names another identifier than the checkpoint's" $ do
             world <- attestedWorld
             let stranger =

@@ -1400,9 +1400,9 @@
             cageGenesis = pkgs.runCommand "keri-cage-genesis-legacy-horizon" {
               nativeBuildInputs = [ pkgs.coreutils pkgs.jq ];
             } ''
-              cp -rL ${inputs.singularDevnet}/e2e-test/genesis "$out"
+              cp -rL ${inputs.cardano-node-clients}/e2e-test/genesis "$out"
               chmod -R u+w "$out"
-              source=${inputs.singularDevnet}/e2e-test/genesis/shelley-genesis.json
+              source=${inputs.cardano-node-clients}/e2e-test/genesis/shelley-genesis.json
               target="$out/shelley-genesis.json"
 
               test "$(${pkgs.jq}/bin/jq -r '.epochLength' "$source")" = 100
@@ -1449,9 +1449,9 @@
             timingGenesis = pkgs.runCommand "keri-timing-genesis" {
               nativeBuildInputs = [ pkgs.coreutils pkgs.jq ];
             } ''
-              cp -rL ${inputs.cardano-node-clients}/e2e-test/genesis "$out"
+              cp -rL ${inputs.singularDevnet}/e2e-test/genesis "$out"
               chmod -R u+w "$out"
-              source=${inputs.cardano-node-clients}/e2e-test/genesis/shelley-genesis.json
+              source=${inputs.singularDevnet}/e2e-test/genesis/shelley-genesis.json
               target="$out/shelley-genesis.json"
               ${pkgs.jq}/bin/jq '.slotLength = 1 | .activeSlotsCoeff = 0.05' "$source" > "$target.new"
               mv "$target.new" "$target"

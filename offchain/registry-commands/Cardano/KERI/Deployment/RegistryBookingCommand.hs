@@ -117,9 +117,12 @@ import Cardano.KERI.Deployment.RegistryReturn (
     returnBookedRequest,
  )
 import Cardano.KERI.Deployment.RegistryTransactions (ValidityPlan (..))
+import Cardano.KERI.Deployment.RegistryWrite (fieldsOfLines, writeRegistry)
 import Cardano.KERI.Deployment.Script (Blueprint, loadBlueprint)
 import Cardano.KERI.Deployment.TransactionRuntime (renderTransactionId, transactionId)
 import Cardano.Ledger.Address (Addr, getNetwork, serialiseAddr)
+import Cardano.Ledger.Api.Tx (bodyTxL)
+import Cardano.Ledger.Api.Tx.Body (outputsTxBodyL)
 import Cardano.Ledger.BaseTypes (Network (..), TxIx (..))
 import Cardano.Ledger.Hashes (unsafeMakeSafeHash)
 import Cardano.Ledger.TxIn (TxId (..), TxIn (..))
@@ -127,18 +130,23 @@ import Cardano.Node.Client.Provider (SlotNo (..))
 import Codec.Binary.Bech32 qualified as Bech32
 import Control.Exception (IOException, try)
 import Control.Monad (forM_, when)
+import Data.Aeson (Value, object, toJSON, (.=))
 import Data.ByteArray.Encoding (Base (Base16), convertFromBase, convertToBase)
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
 import Data.ByteString.Char8 qualified as B8
 import Data.Char (toUpper)
-import Data.IORef (newIORef, readIORef, writeIORef)
+import Data.Foldable (toList)
+import Data.IORef (modifyIORef', newIORef, readIORef, writeIORef)
 import Data.Maybe (fromMaybe, isJust)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
+import Lens.Micro ((^.))
 import OptEnvConf qualified as Opt
+import Singular.CLI.Failure (failWithFields)
 import Singular.CLI.FlagGroup (Signer (..))
+import Singular.CLI.Receipt (OutcomeClass (..))
 import Singular.Registry.ProviderSettings (ProviderSettings (..))
 import System.Environment (lookupEnv)
 import System.Exit (exitFailure)
@@ -248,8 +256,37 @@ environmentOf name = "CKERI_" <> map (\c -> if c == '-' then '_' else toUpper c)
 -- register
 -- ---------------------------------------------------------------------
 
+{- | Book a registration through Singular's write path, whichever way it is signed: the premint and the booking leave through its submit core, a
+staged run keeps them for the external signer, and the one output is Singular's receipt, with the fields the booking reports.
+-}
 runRegistryRegister :: RegistryRegisterSettings -> IO ()
-runRegistryRegister = runRegistryRegisterOver (hPutStrLn stderr) shippedOpeners
+runRegistryRegister settings = do
+    refuseTakenBundleOf "registry register" (rgSigner settings)
+    hPutStrLn stderr "ckeri: not for mainnet"
+    opened <- openSignerFor "register" (rgProvider settings) (rgSigner settings)
+    primary <- loadBlueprint (rgBlueprint settings) >>= either (dieZero . ("blueprint-invalid: " <>)) pure
+    (identity, record) <- readFiles "register" (rgReleaseIdentity settings) (rgReferenceRecord settings)
+    blueprint <- resolveGeneration primary record
+    export <- readExport (rgKliExport settings)
+    writeRegistry "registry register" opened (rgProvider settings) (rgConfirmTimeout settings) identity $ \_ _ runtime payer -> do
+        reported <- newIORef []
+        let note = ["note: this checks the registry's checkpoint address only: it cannot see a terminal key or another pending booking of this identity; the fold is where a duplicate is stopped"]
+        outcome <-
+            registerRegistration
+                runtime
+                (\event -> modifyIORef' reported (<> registerEventLines TheProvider (bookingWidth (riApplicationParameters identity)) event))
+                RegisterRequest
+                    { registerBlueprint = blueprint
+                    , registerIdentity = identity
+                    , registerRecord = record
+                    , registerExport = export
+                    , registerPayer = payer
+                    , registerDeposit = rgDeposit settings
+                    }
+        fields <- fieldsOfLines . (note <>) <$> readIORef reported
+        case outcome of
+            Right _ -> pure fields
+            Left failure -> failWithFields ClientRefusal (unlines (renderRegisterFailureFor TheProvider failure)) fields
 
 {- | Book a registration over the openers given: the Koios one is the one used, and the reports name the
 provider. The writer of the final failure report is given: each line of it goes through the writer, which
@@ -289,29 +326,33 @@ runRegistryRegisterOver errLine openers settings = do
                 exitFailure
 
 printRegisterEvent :: Counterpart -> Integer -> RegisterEvent -> IO ()
-printRegisterEvent counterpart intended = \case
-    PremintSettledForBooking{eventTransaction = txId, eventProof = proof, eventFee = fee} -> do
-        putStrLn ("premint-transaction: " <> T.unpack (renderTransactionId txId))
-        putStrLn ("proof-output: " <> renderTxIn proof)
-        putStrLn ("premint-fee: " <> show fee)
-        hFlush stdout
-    BookingWindow{eventPlan = plan, eventDeadline = deadline} -> do
+printRegisterEvent counterpart intended event = mapM_ putStrLn (registerEventLines counterpart intended event) >> hFlush stdout
+
+-- | What a booking reports as it happens, line by line: the lines of the old report and, as a receipt's fields, the same labels.
+registerEventLines :: Counterpart -> Integer -> RegisterEvent -> [String]
+registerEventLines counterpart intended = \case
+    PremintSettledForBooking{eventTransaction = txId, eventProof = proof, eventFee = fee} ->
+        [ "premint-transaction: " <> T.unpack (renderTransactionId txId)
+        , "proof-output: " <> renderTxIn proof
+        , "premint-fee: " <> show fee
+        ]
+    BookingWindow{eventPlan = plan, eventDeadline = deadline} ->
         let slots (SlotNo n) = show n
-        putStrLn ("validity-interval-slots: " <> slots (lowerSlot plan) <> ".." <> slots (upperSlot plan))
-        putStrLn ("validity-interval-ms: " <> show (lowerPosixMs plan) <> ".." <> show (upperPosixMs plan))
-        putStrLn ("intended-width-ms: " <> show intended)
-        putStrLn ("actual-width-ms: " <> show (upperPosixMs plan - lowerPosixMs plan))
-        putStrLn ("deadline-ms: " <> show deadline)
-        hFlush stdout
-    BookingSubmitting{eventTransaction = txId, eventTimeLeftMs = left} -> do
-        putStrLn (forCounterpart counterpart ("handing booking " <> T.unpack (renderTransactionId txId) <> " to the node"))
-        putStrLn ("time-left-ms: " <> show left)
-        hFlush stdout
-    BookingSettled{eventTransaction = txId, eventOutput = output, eventFee = fee} -> do
-        putStrLn ("booking-transaction: " <> T.unpack (renderTransactionId txId))
-        putStrLn ("booking-output: " <> renderTxIn output)
-        putStrLn ("booking-fee: " <> show fee)
-        hFlush stdout
+         in [ "validity-interval-slots: " <> slots (lowerSlot plan) <> ".." <> slots (upperSlot plan)
+            , "validity-interval-ms: " <> show (lowerPosixMs plan) <> ".." <> show (upperPosixMs plan)
+            , "intended-width-ms: " <> show intended
+            , "actual-width-ms: " <> show (upperPosixMs plan - lowerPosixMs plan)
+            , "deadline-ms: " <> show deadline
+            ]
+    BookingSubmitting{eventTransaction = txId, eventTimeLeftMs = left} ->
+        [ forCounterpart counterpart ("handing booking " <> T.unpack (renderTransactionId txId) <> " to the node")
+        , "time-left-ms: " <> show left
+        ]
+    BookingSettled{eventTransaction = txId, eventOutput = output, eventFee = fee} ->
+        [ "booking-transaction: " <> T.unpack (renderTransactionId txId)
+        , "booking-output: " <> renderTxIn output
+        , "booking-fee: " <> show fee
+        ]
 
 renderRegisterFailure :: RegisterFailure -> [String]
 renderRegisterFailure = renderRegisterFailureFor TheNode
@@ -385,8 +426,50 @@ renderRegisterFailureFor counterpart =
 -- fold
 -- ---------------------------------------------------------------------
 
+{- | Fold the booked requests named with @--pending@ through Singular's write path; the registry's state is rebuilt from the public history of
+its state token and never supplied. The one output is Singular's receipt: the fold's transaction, its fee, the checkpoint outputs it delivered and
+what it left.
+-}
 runRegistryFold :: RegistryFoldSettings -> IO ()
-runRegistryFold = runRegistryFoldOver (hPutStrLn stderr) shippedOpeners
+runRegistryFold settings = do
+    refuseTakenBundleOf "registry fold" (rfSigner settings)
+    hPutStrLn stderr "ckeri: not for mainnet"
+    when (null (rfPending settings)) $
+        dieZero "pending-missing: name at least one booked request with --pending <transaction id>#<index>"
+    pendings <- either dieZero pure (traverse (parseRequestReference . T.unpack) (rfPending settings))
+    opened <- openSignerFor "fold" (rfProvider settings) (rfSigner settings)
+    primary <- loadBlueprint (rfBlueprint settings) >>= either (dieZero . ("blueprint-invalid: " <>)) pure
+    (identity, record) <- readFiles "fold" (rfReleaseIdentity settings) (rfReferenceRecord settings)
+    blueprint <- resolveGeneration primary record
+    writeRegistry "registry fold" opened (rfProvider settings) (rfConfirmTimeout settings) identity $ \_ koios runtime payer -> do
+        outcome <-
+            foldNamed
+                koios{openedRuntime = runtime}
+                (\_ -> pure ())
+                NamedFoldInput
+                    { namedBlueprint = blueprint
+                    , namedIdentity = identity
+                    , namedRecord = record
+                    , namedPending = pendings
+                    , namedPayer = payer
+                    }
+        case outcome of
+            Left stop -> failWithFields ClientRefusal (unlines (renderNamedStop stop)) []
+            Right done -> pure (namedDoneFields done)
+
+-- | What a settled fold says as a receipt's fields: the transaction, what it paid, what it folded (the outputs of the fold are named, the checkpoint among them), what it skipped and what it left.
+namedDoneFields :: NamedFoldDone -> [(Text, Value)]
+namedDoneFields done =
+    [ ("registry-state", toJSON ("rebuilt from the public history of its state token" :: String))
+    , ("fold-transaction", toJSON (T.unpack (renderTransactionId (transactionId tx))))
+    , ("fold-fee", toJSON (show (feeOf tx)))
+    , ("left", toJSON (show (doneLeft done)))
+    , ("folded", toJSON [object ["output" .= renderTxIn (foldedRef folded), "kind" .= foldedKind folded, "key" .= hex (foldedKeyBytes folded)] | folded <- doneFolded done])
+    , ("skipped", toJSON [object ["output" .= renderTxIn ref, "reason" .= reason] | (ref, reason) <- doneSkipped done])
+    ]
+        <> [("fold-outputs", toJSON [renderTxIn (TxIn (transactionId tx) (TxIx index)) | (index, _) <- zip [0 ..] (toList (tx ^. bodyTxL . outputsTxBodyL))])]
+  where
+    tx = doneTransaction done
 
 {- | Fold the booked requests named with @--pending@, over the openers given: the Koios one is the one used. The
 registry's state is rebuilt from the public history of its state token and never supplied.
@@ -698,8 +781,35 @@ data RegistryReturnSettings = RegistryReturnSettings
     }
     deriving stock (Show, Eq)
 
+{- | Return a booked request through Singular's write path: what the request's own datum and output say is paid to the refund address it names,
+whoever runs the command; the one output is Singular's receipt.
+-}
 runRegistryReturn :: RegistryReturnSettings -> IO ()
-runRegistryReturn = runRegistryReturnOver (hPutStrLn stderr) shippedOpeners
+runRegistryReturn settings = do
+    refuseTakenBundleOf "registry return" (rnSigner settings)
+    hPutStrLn stderr "ckeri: not for mainnet"
+    opened <- openSignerFor "return" (rnProvider settings) (rnSigner settings)
+    primary <- loadBlueprint (rnBlueprint settings) >>= either (dieZero . ("blueprint-invalid: " <>)) pure
+    (identity, record) <- readFiles "return" (rnReleaseIdentity settings) (rnReferenceRecord settings)
+    blueprint <- resolveGeneration primary record
+    request <- either dieZero pure (parseRequestReference (T.unpack (rnRequest settings)))
+    writeRegistry "registry return" opened (rnProvider settings) (rnConfirmTimeout settings) identity $ \_ _ runtime payer -> do
+        reported <- newIORef []
+        outcome <-
+            returnBookedRequest
+                runtime
+                (\event -> modifyIORef' reported (<> returnEventLines TheProvider event))
+                ReturnInput
+                    { returnBlueprint = blueprint
+                    , returnIdentity = identity
+                    , returnRecord = record
+                    , returnRequestOutput = request
+                    , returnPayerAddress = payer
+                    }
+        fields <- fieldsOfLines <$> readIORef reported
+        case outcome of
+            Right _ -> pure fields
+            Left stopped -> failWithFields ClientRefusal (unlines (renderReturnStoppedFor TheProvider stopped)) fields
 
 {- | Return a booked request over the openers given: the Koios one is the one used. What the request's own
 datum and output say is paid to the refund address it names, whoever runs the command.
@@ -739,25 +849,28 @@ printReturnEvent = printReturnEventFor TheNode
 
 -- | The same, as it reads for the other end of the chain.
 printReturnEventFor :: Counterpart -> Handle -> ReturnEvent -> IO ()
-printReturnEventFor counterpart out = \case
-    ReturnPlanned{plannedRequest = request, plannedRefundAddress = refundTo, plannedRefundLovelace = refund, plannedTipLovelace = tip, plannedPlan = plan, plannedDeadline = deadline} -> do
+printReturnEventFor counterpart out event = mapM_ (hPutStrLn out) (returnEventLines counterpart event) >> hFlush out
+
+-- | What a return reports as it happens, line by line.
+returnEventLines :: Counterpart -> ReturnEvent -> [String]
+returnEventLines counterpart = \case
+    ReturnPlanned{plannedRequest = request, plannedRefundAddress = refundTo, plannedRefundLovelace = refund, plannedTipLovelace = tip, plannedPlan = plan, plannedDeadline = deadline} ->
         let slots (SlotNo n) = show n
-        hPutStrLn out ("return-request: " <> renderTxIn request)
-        hPutStrLn out ("refund-address: " <> renderAddress refundTo)
-        hPutStrLn out ("refund-lovelace: " <> show refund)
-        hPutStrLn out ("tip-lovelace: " <> show tip)
-        hPutStrLn out ("validity-interval-slots: " <> slots (lowerSlot plan) <> ".." <> slots (upperSlot plan))
-        hPutStrLn out ("validity-interval-ms: " <> show (lowerPosixMs plan) <> ".." <> show (upperPosixMs plan))
-        hPutStrLn out ("deadline-ms: " <> show deadline)
-        hFlush out
-    ReturnHandingOff{handingOffTransaction = txId} -> do
-        hPutStrLn out (forCounterpart counterpart ("handing return " <> T.unpack (renderTransactionId txId) <> " to the node"))
-        hFlush out
-    ReturnSettled{settledTransaction = txId, settledRefundOutput = refundOutput, settledFee = fee} -> do
-        hPutStrLn out ("return-transaction: " <> T.unpack (renderTransactionId txId))
-        hPutStrLn out ("refund-output: " <> renderTxIn refundOutput)
-        hPutStrLn out ("return-fee: " <> show fee)
-        hFlush out
+         in [ "return-request: " <> renderTxIn request
+            , "refund-address: " <> renderAddress refundTo
+            , "refund-lovelace: " <> show refund
+            , "tip-lovelace: " <> show tip
+            , "validity-interval-slots: " <> slots (lowerSlot plan) <> ".." <> slots (upperSlot plan)
+            , "validity-interval-ms: " <> show (lowerPosixMs plan) <> ".." <> show (upperPosixMs plan)
+            , "deadline-ms: " <> show deadline
+            ]
+    ReturnHandingOff{handingOffTransaction = txId} ->
+        [forCounterpart counterpart ("handing return " <> T.unpack (renderTransactionId txId) <> " to the node")]
+    ReturnSettled{settledTransaction = txId, settledRefundOutput = refundOutput, settledFee = fee} ->
+        [ "return-transaction: " <> T.unpack (renderTransactionId txId)
+        , "refund-output: " <> renderTxIn refundOutput
+        , "return-fee: " <> show fee
+        ]
 
 -- | An address as the bech32 text of its bytes, with the human-readable part of its network.
 renderAddress :: Addr -> String
@@ -1079,8 +1192,45 @@ data RegistryAdvanceSettings = RegistryAdvanceSettings
     }
     deriving stock (Show, Eq)
 
+{- | Advance a registered key through Singular's write path; the writer of the producing transaction is read from the provider's public history
+through the session of the same instance. The one output is Singular's receipt.
+-}
 runRegistryAdvance :: RegistryAdvanceSettings -> IO ()
-runRegistryAdvance = runRegistryAdvanceOver (hPutStrLn stderr) shippedOpeners
+runRegistryAdvance settings = do
+    refuseTakenBundleOf "registry advance" (raSigner settings)
+    hPutStrLn stderr "ckeri: not for mainnet"
+    opened <- openSignerFor "advance" (raProvider settings) (raSigner settings)
+    blueprint <- loadBlueprint (raBlueprint settings) >>= either (dieZero . ("blueprint-invalid: " <>)) pure
+    (identity, record) <- readFiles "advance" (raReleaseIdentity settings) (raReferenceRecord settings)
+    export <-
+        try @IOException (BS.readFile (raRotationExport settings)) >>= \case
+            Left failure -> dieZero ("rotation-export-invalid: " <> raRotationExport settings <> ": " <> show failure)
+            Right stream -> pure stream
+    deployment <- either (dieZero . ("deployment-refused: " <>) . renderRefusal) pure (deriveRecordedDeployment blueprint identity record)
+    let identifier = TE.encodeUtf8 (raAid settings)
+    writeRegistry "registry advance" opened (raProvider settings) (raConfirmTimeout settings) identity $ \_ koios runtime payer -> do
+        reported <- newIORef []
+        outcome <-
+            advanceRegistration
+                runtime
+                (\event -> modifyIORef' reported (<> advanceEventLines event))
+                AdvanceRequest
+                    { advanceBlueprint = blueprint
+                    , advanceIdentity = identity
+                    , advanceRecord = record
+                    , advanceAid = raAid settings
+                    , advanceExport = export
+                    , advanceWriter = \ref ->
+                        openedAcquire koios (\acquired -> writerOf deployment acquired identifier ref) >>= \case
+                            Left failure -> pure (Left (NoProducingTransaction ("the provider could not be read: " <> show failure)))
+                            Right found -> pure found
+                    , advancePayer = payer
+                    , advancePayee = Nothing
+                    }
+        fields <- fieldsOfLines <$> readIORef reported
+        case outcome of
+            Right _ -> pure fields
+            Left failure -> failWithFields ClientRefusal (unlines (renderAdvanceFailure failure)) fields
 
 {- | Advance the live checkpoint of an identifier by its signed rotation, over the Koios opener given. The
 rotation is checked against the live checkpoint before anything is built.
@@ -1130,19 +1280,22 @@ runRegistryAdvanceOver errLine openers settings = do
             )
 
 printAdvanceEvent :: AdvanceEvent -> IO ()
-printAdvanceEvent = \case
-    AdvanceSpending{eventSpent = spent, eventSequence = live, eventNextSequence = next} -> do
-        putStrLn ("checkpoint-spent: " <> renderTxIn spent)
-        putStrLn ("sequence: " <> show live <> " -> " <> show next)
-        hFlush stdout
-    AdvanceSubmitting{eventTransaction = txId} -> do
-        putStrLn ("handing advance " <> T.unpack (renderTransactionId txId) <> " to the node")
-        hFlush stdout
-    AdvanceSettled{eventTransaction = txId, eventSuccessor = successor, eventFee = fee} -> do
-        putStrLn ("advance-transaction: " <> T.unpack (renderTransactionId txId))
-        putStrLn ("checkpoint-output: " <> renderTxIn successor)
-        putStrLn ("advance-fee: " <> show fee)
-        hFlush stdout
+printAdvanceEvent event = mapM_ putStrLn (advanceEventLines event) >> hFlush stdout
+
+-- | What an advance reports as it happens, line by line.
+advanceEventLines :: AdvanceEvent -> [String]
+advanceEventLines = \case
+    AdvanceSpending{eventSpent = spent, eventSequence = live, eventNextSequence = next} ->
+        [ "checkpoint-spent: " <> renderTxIn spent
+        , "sequence: " <> show live <> " -> " <> show next
+        ]
+    AdvanceSubmitting{eventTransaction = txId} ->
+        ["handing advance " <> T.unpack (renderTransactionId txId) <> " to the node"]
+    AdvanceSettled{eventTransaction = txId, eventSuccessor = successor, eventFee = fee} ->
+        [ "advance-transaction: " <> T.unpack (renderTransactionId txId)
+        , "checkpoint-output: " <> renderTxIn successor
+        , "advance-fee: " <> show fee
+        ]
 
 renderAdvanceFailure :: AdvanceFailure -> [String]
 renderAdvanceFailure = \case

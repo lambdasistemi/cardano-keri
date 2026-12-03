@@ -14,6 +14,7 @@ module Cardano.KERI.Deployment.RegistryWrite (
     leaveThrough,
     writeRegistry,
     registryToken,
+    fieldsOfLines,
 ) where
 
 import Cardano.Crypto.Hash (hashFromBytes)
@@ -33,7 +34,7 @@ import Cardano.Ledger.Mary.Value (AssetName (..), PolicyID (..))
 import Cardano.Node.Client.Ledger (ConwayTx)
 import Control.Monad (forM_)
 import Control.Tracer (nullTracer)
-import Data.Aeson (Value)
+import Data.Aeson (Value, toJSON)
 import Data.ByteString.Short qualified as SBS
 import Data.Foldable (toList)
 import Data.IORef (IORef, atomicModifyIORef', newIORef)
@@ -93,7 +94,7 @@ writeRegistry ::
     ProviderSettings ->
     Maybe Int ->
     ReleaseIdentity ->
-    (WriteContext -> RegistryRuntime -> Addr -> IO [(Text, Value)]) ->
+    (WriteContext -> KoiosOpened -> RegistryRuntime -> Addr -> IO [(Text, Value)]) ->
     IO ()
 writeRegistry command opened provider confirmTimeout identity body = do
     code <- finish nullTracer command Nothing $ do
@@ -104,6 +105,18 @@ writeRegistry command opened provider confirmTimeout identity body = do
             koios <- either (failWith ClientRefusal . renderKoiosStartFailure) pure started
             counter <- newIORef 1
             payer <- either (failWith ClientRefusal) pure (decodePaymentAddress (openedPayer opened))
-            fields <- body wc ((openedRuntime koios){rtSettle = Just (leaveThrough wc koios counter)}) payer
+            fields <- body wc koios ((openedRuntime koios){rtSettle = Just (leaveThrough wc koios counter)}) payer
             pure (receipt command Success fields)
     exitWith code
+
+{- | The fields of a receipt from the lines of a report: each @label: value@ line is the field of that label, as text; a line that is not of that
+shape (a narration) is not a field.
+-}
+fieldsOfLines :: [String] -> [(Text, Value)]
+fieldsOfLines ls = [(T.pack label, toJSON (drop 2 rest)) | l <- ls, let (label, rest) = breakOnColon l, not (null rest), take 2 rest == ": "]
+  where
+    breakOnColon = go []
+      where
+        go acc (':' : ' ' : more) = (reverse acc, ": " <> more)
+        go acc (c : more) = go (c : acc) more
+        go acc [] = (reverse acc, "")

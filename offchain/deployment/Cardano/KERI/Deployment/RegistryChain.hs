@@ -640,6 +640,7 @@ settle :: RegistryRuntime -> (Attempt -> IO ()) -> ConwayTx -> Step ConwayTx
 settle rt onAttempt tx = case rtSettle rt of
     Just leave -> do
         -- the write path of the command signs, journals, hands over and confirms, or stages; its own stops are not this run's
+        liftIO (onAttempt (Attempt (transactionId tx) NotHandedToNode))
         signed <- liftIO (try (leave "" tx) >>= either (throwIO . WriteStopped) pure)
         liftIO (onAttempt (Attempt (transactionId signed) (SettledOnChain signed)))
         pure signed

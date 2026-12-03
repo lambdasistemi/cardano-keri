@@ -33,9 +33,9 @@ def gap := EventHistory.rotation start (signed first [20])
 def second := rotate full [] [] "second"
 
 def row (label : String) (f : Nat) (prior : EventHistory) (event : Content)
-    (signers : List Nat) : Json :=
+    (signers : List Nat) (otherReceipts : List Signature := []) : Json :=
   let registry : Registry := ⟨7, ⟨f⟩⟩
-  let candidate := signed event signers
+  let candidate := { signed event signers with receipts := (signed event signers).receipts ++ otherReceipts }
   Json.mkObj [("name", toJson label), ("faultBound", toJson f),
     ("prior", toJson prior), ("event", toJson candidate),
     ("ordinary", toJson (rotationValid prior.predecessor candidate)),
@@ -44,6 +44,7 @@ def row (label : String) (f : Nat) (prior : EventHistory) (event : Content)
 
 def rows := [
   row "complete-replacement" 1 start first [10,11,12,13,20],
+  row "other-event-outgoing" 1 start first [20] (signed lower [10,11,12,13]).receipts,
   row "incoming-only" 1 start first [20],
   row "outgoing-only" 1 start first [10,11,12,13],
   row "duplicate-outgoing" 1 start first [10,10,11,12,20],
@@ -55,6 +56,17 @@ def rows := [
   row "second-with-two" 1 full second [20,21],
   row "missing-prefix" 1 gap second [20,21,22]]
 
+def inceptionRow (name : String) (roster : List Nat) (tally : Nat) (signers : List Nat) : Json :=
+  let event := signed { inception with witnessThreshold := tally } signers
+  Json.mkObj [("name", toJson name), ("roster", toJson roster), ("event", toJson event),
+    ("enroll", toJson (witnessedInception 1 event roster))]
+
+def inceptions := [
+  inceptionRow "tally-one" old 1 [10], inceptionRow "tally-size" old 5 old,
+  inceptionRow "zero-roster" [] 0 [], inceptionRow "zero-tally" old 0 [],
+  inceptionRow "oversized-tally" old 6 old, inceptionRow "missing-receipts" old 5 [10]]
+
 end JointWitnessVectors
 
-def main : IO Unit := IO.println (toJson JointWitnessVectors.rows).compress
+def main : IO Unit := IO.println (Json.mkObj [("rotations", toJson JointWitnessVectors.rows),
+  ("inceptions", toJson JointWitnessVectors.inceptions)]).compress

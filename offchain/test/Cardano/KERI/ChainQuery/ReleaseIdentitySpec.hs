@@ -187,6 +187,12 @@ spec = describe "Cardano.KERI.ChainQuery.ReleaseIdentity" $ do
                             ]
         it "reads a document written by hand" $
             decodeReleaseIdentity handwritten `shouldBe` Right exampleIdentity
+        it "preserves the creator's fault bound in a protected release identity" $ do
+            let protected bound =
+                    modifyAt ["max_equivocators"] (const (Just (Number bound))) $
+                        modifyAt ["schema_version"] (const (Just (Number 2))) (encodedValue exampleIdentity)
+            map (fmap encodedValue . decodeReleaseIdentity . render . protected) [0, 1]
+                `shouldBe` map (Right . protected) [0, 1]
     describe "refusals" $ do
         it "names every field of the encoding it deletes: one MissingField each" $
             property $

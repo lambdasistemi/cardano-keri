@@ -103,9 +103,10 @@ lookup_transport() {
 
 # wallet_rows BODY: the references of the rows of an answer, sorted, one per line. Every row is validated before any reference is formed: a
 # transaction id of 64 lowercase hexadecimal characters (a string) and an output index that is a nonnegative integer (a number), the provider's
-# native representation; an empty set, a non-array, a non-object row or any invalid row fails the whole answer
+# native representation (the whole string: a trailing newline is not a hash); the answer is exactly one JSON array; an empty set, a non-array, a non-object
+# row, any invalid row or a second JSON document fails the whole answer
 wallet_rows() {
-  printf '%s' "$1" | jq -er 'if type == "array" and length > 0 and all(.[]; type == "object" and (.tx_hash | type == "string" and test("^[0-9a-f]{64}$")) and (.tx_index | type == "number" and . >= 0 and . == floor)) then [.[] | "\(.tx_hash)#\(.tx_index)"] | sort | .[] else error("an invalid row") end' 2>/dev/null
+  printf '%s' "$1" | jq -ers 'if length == 1 and (.[0] | type == "array" and length > 0 and all(.[]; type == "object" and (.tx_hash | type == "string" and test("\\A[0-9a-f]{64}\\z")) and (.tx_index | type == "number" and . >= 0 and . == floor))) then .[0] | [.[] | "\(.tx_hash)#\(.tx_index)"] | sort | .[] else error("an invalid answer") end' 2>/dev/null
 }
 
 # wallet_lookup ADDRESS [BASE_URL]: the address's output references; succeeds only when the provider answered 200 and every row is valid
@@ -313,6 +314,12 @@ control_wallet_rows() {
     "[{\"tx_index\":0}]" \
     "[{\"tx_hash\":\"$hash\"}]" \
     "[$(printf '%s' "$good" | jq -c '.[0]'),{\"tx_hash\":null,\"tx_index\":null}]" \
+    "[{\"tx_hash\":\"$hash\n\",\"tx_index\":0}]" \
+    "[{\"tx_hash\":\"\n$hash\",\"tx_index\":0}]" \
+    "$good $good" \
+    "$good"$'\n'"$good" \
+    "$good[]" \
+    "$good {}" \
     '[null]' \
     '[1]' \
     '[]' \
@@ -361,11 +368,11 @@ control_fixture() {
     '{command: "registry deploy", outcome: "waiting-for-signatures", bundle: {hash: $hash, saved: "bundle", written: "bundle", signers: [$signer], transactions: [.transactions[] | {step: "fixture", identity: .identity}]}}' \
     "$fix/valid.bundle" >"$fix/receipt.json"
   key=$(fake fixture 'cp "$FIX_BUNDLE" "$bundle"; cat "$FIX_RECEIPT"; [[ -n ${FIX_EXTRA:-} ]] && echo "{\"extra\":true}"; exit 19')
-  for mode in valid extra-stdout failed-lookup malformed-rows-both malformed-rows-before malformed-rows-after preexisting-key-witness; do
+  for mode in valid extra-stdout failed-lookup malformed-rows-both malformed-rows-before malformed-rows-after newline-hash-both newline-hash-before newline-hash-after two-arrays-both two-arrays-before two-arrays-after preexisting-key-witness; do
     case $mode in
       valid) expected="" ;;
       extra-stdout) expected="FAIL external: standard output holds exactly one JSON document, the receipt" ;;
-      malformed-rows-*) expected="FAIL external: the wallet lookups before and after the command succeeded (200, a non-empty array of rows)" ;;
+      malformed-rows-* | newline-hash-* | two-arrays-*) expected="FAIL external: the wallet lookups before and after the command succeeded (200, a non-empty array of rows)" ;;
       failed-lookup) expected="FAIL external: the wallet lookups before and after the command succeeded (200, a non-empty array of rows)" ;;
       preexisting-key-witness) expected="FAIL external: every envelope is unsigned before test signing: decoded, it carries no key witness" ;;
     esac
@@ -373,7 +380,14 @@ control_fixture() {
       export FIX_BUNDLE=$fix/valid.bundle FIX_RECEIPT=$fix/receipt.json
       [[ $mode == extra-stdout ]] && export FIX_EXTRA=1
       [[ $mode == failed-lookup ]] && after_lookup_base=http://127.0.0.1:1
-      if [[ $mode == malformed-rows-* ]]; then
+      if [[ $mode == malformed-rows-* || $mode == newline-hash-* || $mode == two-arrays-* ]]; then
+        # the provider's native row, then the malformed answer this case puts in its place
+        native_rows="[{\"tx_hash\":\"$(printf 'd%.0s' {1..64})\",\"tx_index\":0}]"
+        case $mode in
+          malformed-rows-*) stub_body='[{"tx_hash":null,"tx_index":null}]' ;;
+          newline-hash-*) stub_body="[{\"tx_hash\":\"$(printf 'd%.0s' {1..64})\n\",\"tx_index\":0}]" ;;
+          two-arrays-*) stub_body="$native_rows$native_rows" ;;
+        esac
         # the provider answers 200 with a row of nulls, on both reads or on one of them: the first read is the one before the command
         : >"$work/lookups-$mode"
         lookup_transport() {
@@ -381,7 +395,7 @@ control_fixture() {
           printf 'x' >>"$work/lookups-$mode"
           reads=$(wc -c <"$work/lookups-$mode")
           case $mode:$reads in
-            malformed-rows-both:* | malformed-rows-before:1 | malformed-rows-after:2) printf '[{"tx_hash":null,"tx_index":null}]\n200' ;;
+            *-both:* | *-before:1 | *-after:2) printf '%s\n200' "$stub_body" ;;
             *) curl -s -m 20 -w '\n%{http_code}' -X POST -H 'content-type: application/json' -d "{\"_addresses\":[\"$1\"]}" "$2/address_utxos" ;;
           esac
         }

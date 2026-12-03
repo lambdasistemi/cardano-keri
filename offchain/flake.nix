@@ -1400,9 +1400,9 @@
             cageGenesis = pkgs.runCommand "keri-cage-genesis-legacy-horizon" {
               nativeBuildInputs = [ pkgs.coreutils pkgs.jq ];
             } ''
-              cp -rL ${inputs.cardano-node-clients}/e2e-test/genesis "$out"
+              cp -rL ${inputs.singularDevnet}/e2e-test/genesis "$out"
               chmod -R u+w "$out"
-              source=${inputs.cardano-node-clients}/e2e-test/genesis/shelley-genesis.json
+              source=${inputs.singularDevnet}/e2e-test/genesis/shelley-genesis.json
               target="$out/shelley-genesis.json"
 
               test "$(${pkgs.jq}/bin/jq -r '.epochLength' "$source")" = 100
@@ -1444,7 +1444,8 @@
             };
             # Preprod's timing for the registry deploy measurement: slots of one
             # second and a block on average every twenty (a twentieth of the slots
-            # carry one), in a copy of the stock devnet genesis.
+            # carry one), in a copy of the genesis of Singular's development chain, the one
+            # the chain that runs the measurement executes.
             timingGenesis = pkgs.runCommand "keri-timing-genesis" {
               nativeBuildInputs = [ pkgs.coreutils pkgs.jq ];
             } ''
@@ -1466,14 +1467,22 @@
               name = "e2e-registry-timing";
               runtimeInputs = [ e2eExe cardanoNode ckeriRunner pkgs.coreutils pkgs.which ];
               text = ''
+                # one genesis for the journey and for Singular's chain: the timing copy, never the stock one
                 export E2E_GENESIS_DIR="${timingGenesis}"
+                export KERI_SINGULAR_GENESIS_DIR="${timingGenesis}"
+                # the harness verifies the executing chain: slot length in seconds and active-slot coefficient
+                export KERI_EXPECT_CHAIN_TIMING="1:0.05"
+                # two conditions before the measurement runs: protocol 11 on Singular's chain (the merge of singular#827 and the synchronized move of the Singular inputs and the
+                # cabal pin), and a launcher that forges blocks at this timing (it forges none today, see handoffs/singular-devnet-timing-report.md); pending until both
+                export KERI_SINGULAR_PROTOCOL_11="0"
+                # the second condition: set to 1 only on evidence that the shared launcher forges blocks at this timing (it forges none today: handoffs/singular-devnet-timing-report.md)
+                export KERI_LAUNCHER_FORGES_AT_TIMING="0"
                 export KERI_CAGE_BLUEPRINT="${blueprint}"
                 export KERI_CHECKPOINT_BLUEPRINT="${keriDeployedBlueprintPath}"
                 export KERI_ATTESTED_BLUEPRINT="${blueprint}"
                 export KERI_SINGULAR_DEVNET="${inputs.singularDevnet.packages.${system}.devnet}/bin/devnet"
-                export KERI_SINGULAR_GENESIS_DIR="${inputs.singularDevnet}/e2e-test/genesis"
                 cd "${inputs.cardano-node-clients}"
-                exec e2e-tests --match "#351 measurement" "$@"
+                exec e2e-tests --fail-on=empty --match "#351 measurement" "$@"
               '';
             };
             # The registry deployment on Singular's development chain through each way of signing it that the command offers; see the script.

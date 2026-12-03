@@ -15,6 +15,7 @@ of the hosted run.
 -}
 module RegistryDeployE2ESpec (spec) where
 
+import System.Environment (lookupEnv)
 import Test.Hspec
 
 import CheckpointTxBuilder (
@@ -52,4 +53,13 @@ spec = do
     describe "#351 measurement: the registry deploy journey at preprod's timing" $
         it
             "records the submit and settle times of the booking, the hash-proof premint and the fold"
-            (pendingWith "the measurement needs a chain with preprod's slot length and block spacing, which Singular's development chain does not offer; the node client library's devnet no longer carries the commands, which read Koios only")
+            ( do
+                -- the measurement runs when both conditions hold: protocol 11 on Singular's chain (the hash-proof premint, the booking and the fold; the merge of
+                -- singular#827 and the synchronized move of the Singular inputs and the cabal pin set the first variable) and a shared launcher shown to forge
+                -- blocks at one-second slots and coefficient 0.05 (the second variable, set only on that evidence)
+                protocol11 <- lookupEnv "KERI_SINGULAR_PROTOCOL_11"
+                forges <- lookupEnv "KERI_LAUNCHER_FORGES_AT_TIMING"
+                if protocol11 == Just "1" && forges == Just "1"
+                    then stagedFacadeDevnetStarted True 1_800 (registryDeployJourney PreprodTiming . Just)
+                    else pendingWith "waits on two conditions: the merge of singular#827 with the synchronized move of the Singular flake inputs and the cabal pin (the measurement runs on protocol 11), and a launcher that forges blocks at one-second slots and active-slot coefficient 0.05 (the launcher shared by node-clients and Singular forges none at that timing, a defect that predates #621; cause not established); #621 acceptance is held while it is pending"
+            )

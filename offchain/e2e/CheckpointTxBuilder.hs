@@ -6365,11 +6365,54 @@ stagedFacadeDevnetStarted protocolEleven seconds action = do
             ( do
                     let provider = mkN2CProvider lsq
                     when protocolEleven (assertPV11Enacted provider)
+                    assertChainTiming provider (singularGenesis <|> lookup "E2E_GENESIS_DIR" inherited)
                     prepareWallet provider (mkN2CSubmitter ltxs) genesisAddr
                     started <- nowMs
                     action started sock lsq ltxs
                 )
                 `finally` (cancel client >> Proc.terminateProcess handle)
+
+{- | A journey that measures time asks the chain it runs on to be the one it names (the variable is slot length in seconds and active-slot
+coefficient, as @1:0.05@): the genesis the chain was given states both, and the chain forges: its tip slot advances
+within a window, and no tip is later than the wall clock allows. A chain that was given another genesis, or forges nothing, stops the journey before anything is measured.
+-}
+assertChainTiming :: Provider IO -> Maybe FilePath -> IO ()
+assertChainTiming provider genesisDirectory = do
+    wanted <- lookupEnv "KERI_EXPECT_CHAIN_TIMING"
+    forM_ wanted $ \spec -> do
+        (slotLength, coefficient) <- case break (== ':') spec of
+            (l, ':' : c) | [(l', "")] <- reads l, [(c', "")] <- reads c -> pure (l' :: Double, c' :: Double)
+            _ -> fail ("KERI_EXPECT_CHAIN_TIMING is not <slot length>:<coefficient>: " <> spec)
+        directory <- maybe (fail "the chain's genesis directory is not named") pure genesisDirectory
+        genesis <- eitherDecodeFileStrict (directory </> "shelley-genesis.json") >>= either fail pure :: IO Value
+        let stated key = case genesis of
+                Object o | Just (Number n) <- KeyMap.lookup key o -> pure (realToFrac n :: Double)
+                _ -> fail ("the genesis states no " <> show key)
+        statedLength <- stated "slotLength"
+        statedCoefficient <- stated "activeSlotsCoeff"
+        unless (statedLength == slotLength && statedCoefficient == coefficient) $
+            fail ("the chain's genesis states slot length " <> show statedLength <> " and active-slot coefficient " <> show statedCoefficient <> ", not " <> spec)
+        -- the executing chain forges: its tip slot advances (a block of a later slot) twice within the window, and no tip slot is later than the
+        -- wall clock allows at the slot length stated; a chain that forges nothing (the shared launcher does not, at this timing) stops here
+        let tipSlot = do
+                snapshot <- withinSecs 30 "chain tip" (queryLedgerSnapshot provider)
+                let SlotNo n = ledgerTipSlot snapshot in pure (fromIntegral n :: Double)
+            advances seen limit
+                | limit <= (0 :: Int) = pure seen
+                | otherwise = do
+                    now' <- tipSlot
+                    case seen of
+                        (latest : _) | now' <= latest -> threadDelay 2_000_000 >> advances seen (limit - 1)
+                        _ -> advances (now' : seen) (limit - 1) <* threadDelay 2_000_000
+        startedMs <- nowMs
+        first <- tipSlot
+        seen <- advances [first] 150
+        endedMs <- nowMs
+        let seconds = fromIntegral (endedMs - startedMs) / 1_000 :: Double
+        unless (length seen >= 3) $
+            fail ("the chain forged " <> show (length seen - 1) <> " blocks of a later slot in " <> show seconds <> " seconds: it does not forge at slot length " <> show slotLength <> " and coefficient " <> show coefficient)
+        unless (maximum seen * slotLength <= seconds + 30) $
+            fail ("the chain's tip slot " <> show (maximum seen) <> " is later than " <> show seconds <> " seconds allow at a slot length of " <> show slotLength)
 
 {- | The provider flags of a command of a journey on that chain: its URL, its network, and the directory of its network time, as the chain
 printed them. The socket is the one the journey was given.

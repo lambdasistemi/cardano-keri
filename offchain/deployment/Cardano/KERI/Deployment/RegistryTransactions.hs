@@ -48,6 +48,7 @@ module Cardano.KERI.Deployment.RegistryTransactions (
     publishReferenceScript,
     endOnly,
     createConfiguration,
+    matchesJointConfiguration,
     balanced,
     Funding (..),
     BookedRequest (..),
@@ -192,6 +193,7 @@ import Cardano.Ledger.Api.Tx.Body (
  )
 import Cardano.Ledger.Api.Tx.Out (
     TxOut,
+    addrTxOutL,
     coinTxOutL,
     datumTxOutL,
     getMinCoinTxOut,
@@ -621,6 +623,26 @@ publishOutputs end parameters payer outputs =
                 & vldtTxBodyL .~ endOnly end
             )
 
+configurationDatum :: RegistryDeployment -> ApplicationParameters -> PLC.Data
+configurationDatum deployment parameters =
+    let checkpoint = ScriptCredential (scriptHashBytes (checkpointHash deployment))
+     in heldDatumData $ case registryMaxEquivocators (deploymentTerms deployment) of
+            Nothing -> Configuration parameters checkpoint
+            Just bound -> JointConfiguration parameters checkpoint bound
+
+-- | Resolve the profile against the unique, permanently held genesis record.
+matchesJointConfiguration :: RegistryDeployment -> TxOut ConwayEra -> Bool
+matchesJointConfiguration deployment output =
+    case output ^. addrTxOutL of
+        Addr network (ScriptHashObj application) _ ->
+            network == deploymentNetwork deployment
+                && application == applicationHash deployment
+                && assets == tokenValue (applicationPolicyId deployment) (configurationTokenName (registryOf deployment)) 1
+                && rawInlineData output == Just (configurationDatum deployment (parametersOf deployment))
+        _ -> False
+  where
+    MaryValue _ assets = output ^. valueTxOutL
+
 {- | The genesis of the registry: spend the seed, mint the state token into an
 empty state and the configuration token into the configuration record, with the
 template and the two scripts by reference. The seed is the output the
@@ -662,12 +684,7 @@ createConfiguration end parameters deployment references payer seedUtxo configur
             (MaryValue (Coin recordLovelace) configMinted)
             & datumTxOutL
                 .~ mkInlineDatum
-                    ( heldDatumData
-                        ( Configuration
-                            configured
-                            (ScriptCredential (scriptHashBytes (checkpointHash deployment)))
-                        )
-                    )
+                    (configurationDatum deployment configured)
     stateIx = fromIntegral (mintingIndex (statePolicyId deployment) minted)
     appIx = fromIntegral (mintingIndex (applicationPolicyId deployment) minted)
     purposes =

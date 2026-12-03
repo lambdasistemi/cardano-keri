@@ -120,6 +120,25 @@ wallet_lookup() {
   wallet_rows "${out%$'\n'*}"
 }
 
+# validity_ends RECEIPT ROOT: the receipt (exactly one JSON document, a success) names nine distinct 64-hex transaction identities; for each there is
+# exactly one body saved under ROOT (Singular's journal keeps it as <identity>.cbor.hex), cardano-cli decodes it, its transaction id is the identity, and it
+# states a finite validity upper bound (a positive slot). Anything else fails closed.
+validity_ends() {
+  local receipt=$1 root=$2 ids id files envelope view
+  command -v cardano-cli >/dev/null 2>&1 || return 1
+  [[ $(jq -s 'length' "$receipt" 2>/dev/null) == 1 ]] || return 1
+  ids=$(jq -er 'select(.outcome == "success") | .transactions | if length == 9 and (unique | length) == 9 and all(.[]; type == "string" and test("\\A[0-9a-f]{64}\\z")) then .[] else error("nine distinct identities") end' "$receipt" 2>/dev/null) || return 1
+  for id in $ids; do
+    files=$(find "$root" -type f -path "*/submissions/$id.cbor.hex" 2>/dev/null)
+    [[ $(printf '%s\n' "$files" | grep -c .) == 1 ]] || return 1
+    envelope=$(mktemp "$work/body.XXXXXX")
+    jq -n --arg hex "$(tr -d '[:space:]' <"$files")" '{type: "Tx ConwayEra", description: "", cborHex: $hex}' >"$envelope"
+    view=$(cardano-cli debug transaction view --output-json --tx-file "$envelope" 2>/dev/null) || return 1
+    [[ $(cardano-cli conway transaction txid --tx-file "$envelope" --output-text 2>/dev/null) == "$id" ]] || return 1
+    printf '%s' "$view" | jq -e '(.["validity range"]["upper bound"]) | type == "number" and . > 0' >/dev/null 2>&1 || return 1
+  done
+}
+
 # unsigned_envelopes BUNDLE: every envelope of the bundle, decoded by cardano-cli, carries no key witness (it is unsigned before test signing);
 # fails closed when the tool is absent or cannot decode an envelope
 unsigned_envelopes() {
@@ -295,6 +314,49 @@ control_envelopes() {
 }
 control_envelopes && ok "the envelope check accepts the bundle Singular wrote and refuses string, keyless, non-hexadecimal, empty, odd-length, wrongly typed and null envelopes and a wrong count"
 
+# the validity check against bodies built here, with and without an upper bound, and with each way the real evidence can be wrong
+control_validity() {
+  local c=0 fix=$work/validity i body id bound
+  local good=$fix/good bad=$fix/unbounded
+  command -v cardano-cli >/dev/null 2>&1 || { fail "control: cardano-cli is not available"; return 1; }
+  mkdir -p "$good/j/submissions" "$bad/j/submissions"
+  : >"$fix/ids-good"
+  : >"$fix/ids-bad"
+  for i in 0 1 2 3 4 5 6 7 8; do
+    for bound in good bad; do
+      body=$fix/$bound-$i.txbody
+      if [[ $bound == good ]]; then
+        cardano-cli conway transaction build-raw --tx-in "$(printf 'a%.0s' {1..64})#$i" --tx-out "$vault_address+5000000" --fee 200000 --invalid-hereafter 1000 --out-file "$body" >/dev/null 2>&1
+      else
+        cardano-cli conway transaction build-raw --tx-in "$(printf 'a%.0s' {1..64})#$i" --tx-out "$vault_address+5000000" --fee 200000 --out-file "$body" >/dev/null 2>&1
+      fi
+      id=$(cardano-cli conway transaction txid --tx-body-file "$body" --output-text 2>/dev/null)
+      jq -r .cborHex "$body" >"$fix/$bound/j/submissions/$id.cbor.hex"
+      printf '%s\n' "$id" >>"$fix/ids-$bound"
+    done
+  done
+  receipt_of() { jq -n --slurpfile ids <(jq -R . "$1" | jq -s .) --arg outcome "${2:-success}" '{outcome: $outcome, transactions: $ids[0]}' >"$3"; }
+  receipt_of "$fix/ids-good" success "$fix/receipt-good.json"
+  validity_ends "$fix/receipt-good.json" "$good" || { fail "control: nine bounded bodies were refused"; c=1; }
+  receipt_of "$fix/ids-bad" success "$fix/receipt-bad.json"
+  validity_ends "$fix/receipt-bad.json" "$bad" && { fail "control: nine bodies without an upper bound were accepted"; c=1; }
+  head -8 "$fix/ids-good" >"$fix/ids-eight"
+  receipt_of "$fix/ids-eight" success "$fix/receipt-eight.json"
+  validity_ends "$fix/receipt-eight.json" "$good" && { fail "control: a receipt of eight identities was accepted"; c=1; }
+  receipt_of "$fix/ids-good" partial "$fix/receipt-partial.json"
+  validity_ends "$fix/receipt-partial.json" "$good" && { fail "control: a receipt of a failure was accepted"; c=1; }
+  cat "$fix/receipt-good.json" "$fix/receipt-good.json" >"$fix/receipt-two.json"
+  validity_ends "$fix/receipt-two.json" "$good" && { fail "control: two JSON documents were accepted"; c=1; }
+  rm "$good/j/submissions/$(head -1 "$fix/ids-good").cbor.hex"
+  validity_ends "$fix/receipt-good.json" "$good" && { fail "control: a missing saved body was accepted"; c=1; }
+  printf 'zz' >"$good/j/submissions/$(head -1 "$fix/ids-good").cbor.hex"
+  validity_ends "$fix/receipt-good.json" "$good" && { fail "control: a body that is not hexadecimal was accepted"; c=1; }
+  cp "$bad/j/submissions/$(head -1 "$fix/ids-bad").cbor.hex" "$good/j/submissions/$(head -1 "$fix/ids-good").cbor.hex"
+  validity_ends "$fix/receipt-good.json" "$good" && { fail "control: a body saved under another identity was accepted"; c=1; }
+  return $c
+}
+control_validity && ok "the validity check accepts nine bounded bodies and refuses nine unbounded ones, eight identities, a failure receipt, two documents, a missing body, a body that is not hexadecimal and a body under another identity"
+
 # the wallet row validation: the provider's native rows are accepted and every kind of invalid row is refused on its own
 control_wallet_rows() {
   local c=0 good bad hash=$(printf 'c%.0s' {1..64})
@@ -420,7 +482,7 @@ control_fakes && ok "the external acceptance refuses an empty bundle with exit 1
 # ---------------------------------------------------------------------------------------------------------------------------------------
 # check LABEL DIRECTORY: exactly the two files, ten distinct references, each proved unspent by a successful answer of the provider
 check() {
-  local label=$1 dir=$2 listing refs ref answer proved=0
+  local label=$1 dir=$2 receipt=$3 listing refs ref answer proved=0
   listing=$(ls "$dir" | tr '\n' ' ')
   [[ $listing == "reference-outputs.json release-identity.json " ]] || {
     fail "$label: the directory holds '$listing'"
@@ -438,16 +500,20 @@ check() {
     if proves_unspent "$ref" "${answer##*$'\n'}" "${answer%$'\n'*}"; then proved=$((proved + 1)); else fail "$label: $ref is not proved unspent by the provider: ${answer:0:200}"; fi
   done
   [[ $proved == 10 ]] && ok "$label: both files written, and the provider proves each of the ten distinct references unspent"
+  jq -e '(.reconciled | type == "object") and has("steps") and has("transactions")' "$receipt" >/dev/null 2>&1 && ok "$label: the success receipt carries the reconciliation of the earlier run, the steps and the transactions" ||
+    fail "$label: the success receipt drops the reconciliation Singular's create carries"
+  validity_ends "$receipt" "$XDG_STATE_HOME" && ok "$label: the receipt's nine identities each have a saved body that is that transaction and states a finite validity upper bound" ||
+    fail "$label: the receipt's nine transactions do not each have a saved body with a finite validity upper bound"
 }
 
 mkdir "$work/key" "$work/vault"
 ( cd "$work/key" && "$ckeri" registry deploy --blueprint "$blueprint" --wallet-skey "$work/payment.skey" "${provider[@]}" "${terms[@]}" >"$work/key.out" 2>"$work/key.err" )
 code=$?
-if [[ $code -eq 0 ]]; then check "the key file route" "$work/key"; else fail "the key file route: exit $code: $(tail -c 300 "$work/key.err") $(jq -c "{outcome, reason}" "$work/key.out" 2>/dev/null | head -c 600)"; fi
+if [[ $code -eq 0 ]]; then check "the key file route" "$work/key" "$work/key.out"; else fail "the key file route: exit $code: $(tail -c 300 "$work/key.err") $(jq -c "{outcome, reason}" "$work/key.out" 2>/dev/null | head -c 600)"; fi
 
 ( cd "$work/vault" && "$ckeri" registry deploy --blueprint "$blueprint" --vault "$work/wallet.vault" --passphrase-fd 3 "${provider[@]}" "${terms[@]}" >"$work/vault.out" 2>"$work/vault.err" 3<<<'journey-passphrase' )
 code=$?
-if [[ $code -eq 0 ]]; then check "the vault route" "$work/vault"; else fail "the vault route: exit $code: $(tail -c 300 "$work/vault.err") $(jq -c "{outcome, reason}" "$work/vault.out" 2>/dev/null | head -c 600)"; fi
+if [[ $code -eq 0 ]]; then check "the vault route" "$work/vault" "$work/vault.out"; else fail "the vault route: exit $code: $(tail -c 300 "$work/vault.err") $(jq -c "{outcome, reason}" "$work/vault.out" 2>/dev/null | head -c 600)"; fi
 
 external_acceptance "$ckeri" "$work/external"
 unmet=$?

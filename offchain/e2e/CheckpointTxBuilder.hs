@@ -290,7 +290,7 @@ import Cardano.Ledger.BaseTypes (
     StrictMaybe (SJust, SNothing),
     TxIx (..),
  )
-import Cardano.Ledger.Binary (serialize)
+import Cardano.Ledger.Binary (decCBOR, decodeFullAnnotator, serialize)
 import Cardano.Ledger.Coin (Coin (..), unCoin)
 import Cardano.Ledger.Conway (ConwayEra)
 import Cardano.Ledger.Conway.Scripts (ConwayPlutusPurpose (..))
@@ -298,6 +298,7 @@ import Cardano.Ledger.Conway.TxCert (ConwayDelegCert (..), ConwayTxCert (..))
 import Cardano.Ledger.Core (
     Script,
     bodyTxL,
+    eraProtVerHigh,
     eraProtVerLow,
     hashScript,
     ppKeyDepositL,
@@ -368,12 +369,12 @@ import Data.ByteString qualified as BS
 import Data.ByteString.Char8 qualified as B8
 import Data.ByteString.Lazy qualified as BSL
 import Data.ByteString.Short qualified as SBS
-import Data.Char (isDigit)
 import Data.Either (fromRight, rights)
 import Data.Foldable (toList)
 import Data.Functor ((<&>))
 import Data.IORef (IORef, atomicModifyIORef', newIORef, readIORef, writeIORef)
-import Data.List (elemIndex, find, isInfixOf, isPrefixOf, sort, sortOn, stripPrefix)
+import Data.Bifunctor qualified as Bifunctor
+import Data.List (elemIndex, find, isInfixOf, isPrefixOf, isSuffixOf, nub, sort, sortOn)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (fromMaybe, isJust, listToMaybe, mapMaybe)
 import Data.Ord (Down (..))
@@ -6694,8 +6695,9 @@ registryDeployJourney timing startedAt socket lsq ltxs = do
         runCkeri dir =
             withinSecs (timeoutSeconds * 10) "ckeri registry deploy" $
                 Proc.readCreateProcessWithExitCode
-                    (Proc.proc "ckeri" args){Proc.cwd = Just dir, Proc.env = Just inherited}
+                    (Proc.proc "ckeri" args){Proc.cwd = Just dir, Proc.env = Just (("XDG_STATE_HOME", scratch </> "state") : filter ((/= "XDG_STATE_HOME") . fst) inherited)}
                     ""
+    validityControls
     deployStarted <- nowMs
     (code, out, err) <- runCkeri workDir
     deployFinished <- nowMs
@@ -6703,11 +6705,10 @@ registryDeployJourney timing startedAt socket lsq ltxs = do
     dbg ("ckeri registry deploy stderr:\n" <> err)
     unless (code == ExitSuccess) $
         fail ("ckeri registry deploy failed: " <> show code)
-    -- every transaction the command made carries a finite end, as the command reports it from the signed bodies
-    do
-        let ends = [takeWhile (/= ' ') rest | line <- lines out, Just rest <- [afterMarker " valid-until-slot=" line]]
-        unless (length ends == 9 && all (\e -> not (null e) && all isDigit e) ends) $
-            fail ("the first deployment's report names no finite end for each of its nine transactions: " <> show ends)
+    -- every transaction the command made carries a finite end: the nine identities of Singular's receipt, the bodies Singular saved under them, and
+    -- the validity upper bound each body states (the check refuses a missing, mismatched or unbounded one: see 'validityControls')
+    ends <- deploymentValidityEnds (scratch </> "state") out
+    dbg ("the nine validity ends: " <> show ends)
     listing <- sort <$> Dir.listDirectory workDir
     decoysAfter <- directoryTree (workDir </> "deploy")
     unless (decoysAfter == decoysBefore) $
@@ -6926,6 +6927,88 @@ bookingJourneyTerms =
         , registryMinimumAda = 2_000_000
         , registryTerminationCarrier = 1_500_000
         }
+
+{- | The finite validity ends of the nine transactions of a deployment, from the receipt the command printed (one JSON document, the identities
+of its transactions) and the bodies Singular saved under those identities in the journal below the state root: each body must decode, be
+the transaction its identity names, and state a validity upper bound.
+-}
+deploymentValidityEnds :: FilePath -> String -> IO [Integer]
+deploymentValidityEnds stateRoot out = do
+    ids <- either fail pure (receiptTransactionIds out)
+    files <- directoryTree stateRoot
+    bodies <- forM ids $ \identity -> do
+        path <- case [file | file <- files, ("submissions" </> identity <> ".cbor.hex") `isSuffixOf` file] of
+            [one] -> pure (stateRoot </> one)
+            found -> fail ("the saved body of " <> identity <> ": found in " <> show (length found) <> " files")
+        saved <- B8.unpack . B8.strip <$> BS.readFile path
+        tx <- either fail pure (decodeSavedBody identity saved)
+        pure (identity, tx)
+    either fail pure (validityEnds bodies)
+
+-- | The nine distinct identities the receipt of a successful deployment names.
+receiptTransactionIds :: String -> Either String [String]
+receiptTransactionIds out = do
+    value <- Bifunctor.first (("the deployment's output is not one JSON document: " <>)) (eitherDecodeStrict' (B8.pack out))
+    receipt <- case value of
+        Object o -> Right o
+        _ -> Left "the deployment's output is not a receipt object"
+    unless (KeyMap.lookup "outcome" receipt == Just (String "success")) $
+        Left "the receipt does not name a success"
+    ids <- case KeyMap.lookup "transactions" receipt of
+        Just (Array xs) -> traverse (\case String s -> Right (Text.unpack s); _ -> Left "a transaction identity is not text") (toList xs)
+        _ -> Left "the receipt names no transactions"
+    unless (length ids == 9 && nub ids == ids && all (\i -> length i == 64 && all (`elem` ("0123456789abcdef" :: String)) i) ids) $
+        Left ("the receipt does not name nine distinct 64-hex identities: " <> show ids)
+    Right ids
+
+-- | A saved body: hexadecimal text of a complete transaction.
+decodeSavedBody :: String -> String -> Either String ConwayTx
+decodeSavedBody identity saved = do
+    bytes <- Bifunctor.first (\failure -> "the saved body of " <> identity <> " is not hexadecimal: " <> failure) (convertFromBase Base16 (B8.pack saved) :: Either String BS.ByteString)
+    Bifunctor.first (\failure -> "the saved body of " <> identity <> " does not decode: " <> show failure) (decodeFullAnnotator (eraProtVerHigh @ConwayEra) "Tx" decCBOR (BSL.fromStrict bytes))
+
+{- | Each body is the transaction its identity names and states a validity upper bound: the slot, which must be positive. The ends in the order
+of the identities.
+-}
+validityEnds :: [(String, ConwayTx)] -> Either String [Integer]
+validityEnds = traverse one
+  where
+    one (identity, tx)
+        | identityOf tx /= identity = Left ("the body saved under " <> identity <> " is the transaction " <> identityOf tx)
+        | otherwise = case invalidHereafter (tx ^. bodyTxL . vldtTxBodyL) of
+            SJust (SlotNo slot) | slot > 0 -> Right (toInteger slot)
+            bound -> Left ("the body of " <> identity <> " states no finite validity upper bound: " <> show bound)
+    identityOf tx = takeWhile (/= '#') (requestText (TxIn (txIdTx tx) (TxIx 0)))
+
+{- | The check of the validity ends, shown to refuse what it must: with the bodies of the real deployment it accepts them and refuses a receipt
+of eight identities or of repeated ones, a body under another identity, a body without an upper bound, a bound of slot zero, an undecodable body
+and a body that is not hexadecimal. Run before the deployment, on a transaction built here.
+-}
+validityControls :: IO ()
+validityControls = do
+    let identityOf tx = takeWhile (/= '#') (requestText (TxIn (txIdTx tx) (TxIx 0)))
+        bounded slot = (mkBasicTx mkBasicTxBody :: ConwayTx) & bodyTxL . vldtTxBodyL .~ ValidityInterval SNothing (SJust (SlotNo slot))
+        good = [bounded n | n <- [1 .. 9]]
+        named = [(identityOf tx, tx) | tx <- good]
+        refuses label result = either (const (pure ())) (\_ -> fail ("the validity check accepted " <> label)) result
+        receiptOf ids = "{\"outcome\":\"success\",\"transactions\":" <> show ids <> "}"
+        sameIds = map fst named
+    unless (validityEnds named == Right [1 .. 9]) $ fail "the validity check refused nine bounded bodies"
+    unless (receiptTransactionIds (receiptOf sameIds) == Right sameIds) $ fail "the receipt check refused nine distinct identities"
+    refuses "a receipt of eight identities" (receiptTransactionIds (receiptOf (take 8 sameIds)))
+    refuses "a receipt of repeated identities" (receiptTransactionIds (receiptOf (take 8 sameIds <> [sameIds !! 7])))
+    refuses "a receipt of a failure" (receiptTransactionIds ("{\"outcome\":\"partial\",\"transactions\":" <> show sameIds <> "}"))
+    refuses "two JSON documents" (receiptTransactionIds (receiptOf sameIds <> receiptOf sameIds))
+    refuses "a body under another identity" (validityEnds ((fst (named !! 1), bounded 1) : drop 1 named))
+    let unbounded = (mkBasicTx mkBasicTxBody :: ConwayTx) & bodyTxL . vldtTxBodyL .~ ValidityInterval SNothing SNothing
+    refuses "a body without a validity upper bound" (validityEnds ((identityOf unbounded, unbounded) : drop 1 named))
+    let atZero = bounded 0
+    refuses "a bound of slot zero" (validityEnds ((identityOf atZero, atZero) : drop 1 named))
+    refuses "a body that is not hexadecimal" (decodeSavedBody "x" "not hex")
+    refuses "an undecodable body" (decodeSavedBody "x" "00ff")
+    case decodeSavedBody (identityOf (bounded 1)) (B8.unpack (convertToBase Base16 (BSL.toStrict (serialize (eraProtVerHigh @ConwayEra) (bounded 1))))) of
+        Right tx | identityOf tx == identityOf (bounded 1) -> pure ()
+        other -> fail ("a saved body does not decode back to its transaction: " <> either id (const "another transaction") other)
 
 -- | The value of the first line of a command's output that starts with a label.
 lineValue :: String -> String -> Maybe String
@@ -7212,13 +7295,6 @@ sealFolderVault path passphrase = do
 requestText :: TxIn -> String
 requestText (TxIn (TxId safeHash) (TxIx index)) =
     B8.unpack (convertToBase Base16 (hashToBytes (extractHash safeHash))) <> "#" <> show index
-
--- | What follows the first place a line holds the marker, if it holds it.
-afterMarker :: String -> String -> Maybe String
-afterMarker marker = go
-  where
-    go [] = Nothing
-    go line@(_ : more) = stripPrefix marker line <|> go more
 
 {- | The index of the application's minting purpose in a booking of a request: the
 application, the attestation and the hash-proof policies all mint, in the order of

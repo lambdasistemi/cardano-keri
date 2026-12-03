@@ -1006,6 +1006,63 @@ test joint_rotation_requires_the_creation_record() fail {
   joint_change(cs, handover_receipts(), tx_of(cs))
 }
 
+fn change_with_record(record: Input) -> Bool {
+  let cases = one_rotation()
+  let tx = tx_of(cases)
+  joint_change(
+    cases,
+    handover_receipts(),
+    Transaction { ..tx, reference_inputs: [record] },
+  )
+}
+
+test joint_rotation_rejects_a_foreign_registry_record() fail {
+  change_with_record(
+    joint_config_input(
+      requests.foreign_registry(),
+      Script(sv.checkpoint_policy),
+      0,
+    ),
+  )
+}
+
+test joint_rotation_rejects_a_foreign_checkpoint_credential() fail {
+  change_with_record(
+    joint_config_input(joint_registry(), Script(event_policy), 0),
+  )
+}
+
+test joint_rotation_rejects_a_record_at_another_address() fail {
+  let record = joint_config_input(
+    joint_registry(),
+    Script(sv.checkpoint_policy),
+    0,
+  )
+  change_with_record(
+    Input {
+      ..record,
+      output: Output { ..record.output, address: from_script(event_policy) },
+    },
+  )
+}
+
+test joint_rotation_rejects_an_extra_asset_in_the_record() fail {
+  let record = joint_config_input(
+    joint_registry(),
+    Script(sv.checkpoint_policy),
+    0,
+  )
+  change_with_record(
+    Input {
+      ..record,
+      output: Output {
+        ..record.output,
+        value: add(record.output.value, event_policy, #"01", 1),
+      },
+    },
+  )
+}
+
 fn handover_receipts() -> List<(Int, ByteArray)> {
   expect [(_, removed), ..] = receipts.v7_cut_witness_receipt_evidence.wit_receipts
   expect [(_, retained), ..] = receipts.pos_adv_wit_2key_evidence.wit_receipts

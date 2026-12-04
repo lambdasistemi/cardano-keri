@@ -852,6 +852,21 @@ spec = describe "#351 deploying a registry" $ do
                 chain <- newIORef (newChain (walletOutputs <> moreFunds))
                 result <- deployOn noFaults chain (requestFor blueprint testTerms{registryMaxEquivocators = Just 1}) >>= expectDeployed
                 pure (blueprint, chain, result)
+        it "publishes the protected change policy for the seed created from one fundable output" $ do
+            blueprint <- loadAttestedBlueprint
+            let funding = txInOf 0xa5 2
+                terms = testTerms{registryMaxEquivocators = Just 1}
+            chainRef <- newIORef (newChain [(funding, mkBasicTxOut walletAddress (inject (ada 5_000)))])
+            result <- deployOn noFaults chainRef (requestFor blueprint terms) >>= expectDeployed
+            chain <- readIORef chainRef
+            let identity = deployedIdentity result
+                record = deployedRecord result
+                OutputReference templateTx _ = recordTemplate record
+            riSeed identity `shouldBe` OutputReference templateTx 1
+            map landedStep (deployedLanded result) `shouldBe` attestedSteps
+            protected <- either fail pure (deriveAttestedRegistryScripts stateTemplate terms (riSeed identity) blueprint)
+            reference <- maybe (fail "missing change policy reference") pure (recordChangePolicy record)
+            carriesProgram (chainOutputs chain) reference (attestationChange (attestedPolicies protected)) `shouldBe` True
         it "commits the chosen bound to the inline datum at genesis" $ do
             (_, chainRef, result) <- deployProtected
             chain <- readIORef chainRef

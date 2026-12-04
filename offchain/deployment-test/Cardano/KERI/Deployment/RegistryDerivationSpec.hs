@@ -80,7 +80,7 @@ counting command work = do
     ((outcome, _), err) <-
         capturing stderr (capturing stdout (withCurrentDirectory work (try @SomeException (command openers))))
     count <- readIORef opened
-    pure Ran{ranCode = either (\failure -> fromMaybe (ExitFailure 1) (fromException failure)) (const ExitSuccess) outcome, ranErr = err, ranOpened = count}
+    pure Ran{ranCode = either (fromMaybe (ExitFailure 1) . fromException) (const ExitSuccess) outcome, ranErr = err, ranOpened = count}
 
 requestOf :: Text
 requestOf = T.replicate 32 "ab" <> "#0"
@@ -230,7 +230,7 @@ spec = describe "#621 the deployment a registry's state token names is derived f
             access <- worldDerivationAccess world
             derived <- deriveDeployment access blueprint (worldToken world)
             derived `shouldSatisfy` \case
-                Left (RegistryPredatesAttestation _ _ _) -> True
+                Left (RegistryPredatesAttestation{}) -> True
                 _ -> False
         it "the deployed registry over the attested blueprint is refused by name (R2)" $ do
             world <- releaseWorld Nothing "KERI_CHECKPOINT_BLUEPRINT"
@@ -239,7 +239,7 @@ spec = describe "#621 the deployment a registry's state token names is derived f
             access <- worldDerivationAccess world
             derived <- deriveDeployment access blueprint (worldToken world)
             derived `shouldSatisfy` \case
-                Left (RegistryPredatesAttestation _ _ _) -> True
+                Left (RegistryPredatesAttestation{}) -> True
                 _ -> False
         it "a protected registry (F = 1) over the deployed generation's blueprint is refused by name as another generation, not as unresolved (R2)" $ do
             world <- releaseWorld (Just 1) "KERI_ATTESTED_BLUEPRINT"
@@ -248,7 +248,7 @@ spec = describe "#621 the deployment a registry's state token names is derived f
             access <- worldDerivationAccess world
             derived <- deriveDeployment access blueprint (worldToken world)
             derived `shouldSatisfy` \case
-                Left (RegistryPredatesAttestation _ _ _) -> True
+                Left (RegistryPredatesAttestation{}) -> True
                 _ -> False
         it "a protected registry (F = 1) over the pinned historical attested blueprint, which lacks the joint-witness validators, is refused by name as another generation, with the reason the blueprint gives" $ do
             world <- releaseWorld (Just 1) "KERI_ATTESTED_BLUEPRINT"
@@ -257,7 +257,7 @@ spec = describe "#621 the deployment a registry's state token names is derived f
             access <- worldDerivationAccess world
             derived <- deriveDeployment access blueprint (worldToken world)
             derived `shouldSatisfy` \case
-                Left (RegistryPredatesAttestation _ _ _) -> True
+                Left (RegistryPredatesAttestation{}) -> True
                 _ -> False
         it "the control: a registry deployed with the historical attested blueprint derives over that blueprint" $ do
             world <- releaseWorld Nothing "KERI_HISTORICAL_ATTESTED_BLUEPRINT"

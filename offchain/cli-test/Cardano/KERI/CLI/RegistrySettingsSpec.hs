@@ -14,6 +14,7 @@ module Cardano.KERI.CLI.RegistrySettingsSpec (spec) where
 import Cardano.KERI.CLI (Instructions (..), parseInstructionsFor, registryRefusalLines)
 import Cardano.KERI.Deployment.RegistryBookingCommand (RegistryAdvanceSettings (..), RegistryFoldSettings (..), RegistryRegisterSettings (..), RegistryReturnSettings (..))
 import Cardano.KERI.Deployment.RegistryCommand (RegistryDeploySettings (..))
+import Data.Either (fromLeft)
 import Data.Maybe (isJust)
 import Singular.CLI.FlagGroup (Signer (..))
 import Singular.Registry.ProviderSettings (ProviderSettings (..))
@@ -60,7 +61,7 @@ spec = describe "#621 the settings of each registry command, from the line the s
                             , rdMaxEquivocators = 1
                             , rdMinimumAda = 2_000_000
                             }
-                other -> expectationFailure ("not a deploy: " <> either id (const "another command") other)
+                other -> expectationFailure ("not a deploy: " <> fromLeft "another command" other)
         it "reads the output paths and the reference lovelace it is given" $
             parsed (["registry", "deploy"] <> signedBy <> deployFlags <> ["--release-identity-out", "a.json", "--reference-record-out", "b.json", "--reference-lovelace", "7000000"]) >>= \case
                 Right (RegistryDeploy s) -> (rdReleaseIdentityOut s, rdReferenceRecordOut s, rdReferenceLovelace s) `shouldBe` ("a.json", "b.json", Just 7_000_000)

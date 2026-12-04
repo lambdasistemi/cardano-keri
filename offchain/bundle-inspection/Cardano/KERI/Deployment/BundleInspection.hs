@@ -92,9 +92,9 @@ import Cardano.Ledger.TxIn (TxId (..), TxIn (..))
 import Cardano.Tx.Ledger (ConwayTx)
 import Cardano.Tx.Scripts (computeScriptIntegrity, languagesUsedInTx, refScriptsSize)
 import Cardano.Tx.Witnesses (estimatedKeyWitnessCount)
-import Data.ByteString qualified as BS
 import Data.Aeson (Result (..), Value (..), fromJSON)
 import Data.Aeson.KeyMap qualified as KeyMap
+import Data.ByteString qualified as BS
 import Data.Foldable (toList)
 import Data.List (sort)
 import Data.List.NonEmpty (NonEmpty (..))
@@ -533,7 +533,7 @@ windowRefusals bundleBodies receiptBodies tip needed =
     ["the bundle holds no body" | null bundleBodies]
         <> ["the receipt states " <> shown (length receiptBodies) <> " bodies for a bundle of " <> shown (length bundleBodies) | length receiptBodies /= length bundleBodies]
         <> concat
-            [ ["body " <> shown position <> ": the receipt names " <> maybe "no identity" id receiptIdentity <> ", the bundle " <> identity | receiptIdentity /= Just identity]
+            [ ["body " <> shown position <> ": the receipt names " <> fromMaybe "no identity" receiptIdentity <> ", the bundle " <> identity | receiptIdentity /= Just identity]
                 <> ["body " <> shown position <> ": the receipt states no finite integral upper bound" | Nothing <- [stated]]
                 <> ["body " <> shown position <> ": the bundle records no deadline" | Nothing <- [recorded]]
                 <> ["body " <> shown position <> ": the receipt's bound " <> shown s <> " is not the bundle's deadline " <> shown (toInteger r) | Just s <- [stated], Just r <- [recorded], s /= toInteger r]

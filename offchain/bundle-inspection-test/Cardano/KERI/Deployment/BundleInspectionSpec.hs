@@ -40,15 +40,15 @@ import Cardano.Ledger.Slot (SlotNo (..))
 import Cardano.Ledger.TxIn (TxId (..), TxIn (..))
 import Cardano.Tx.Ledger (ConwayTx)
 import Data.Aeson (Value (..))
-import Data.ByteString qualified as BS
 import Data.Aeson.KeyMap qualified as KeyMap
-import Data.Vector (fromList)
+import Data.ByteString qualified as BS
 import Data.Map.Strict qualified as Map
 import Data.Maybe (fromMaybe)
 import Data.Sequence.Strict qualified as StrictSeq
 import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text qualified as Text
+import Data.Vector (fromList)
 import Data.Word (Word64, Word8)
 import Lens.Micro ((&), (.~), (^.))
 import Test.Hspec (Spec, describe, it, shouldBe, shouldSatisfy)
@@ -261,8 +261,8 @@ spec = do
             boundAt 1994 `shouldBe` 2499
             (long 1970, boundAt 1970) `shouldBe` (False, 1999)
         it "turns the long window on at exactly one phase for every epoch length and horizon, the first past the equality case" $
-            and [ [p | p <- [0 .. e - 1], stagesLongBound e h p] == [e - h + 1 .. e - 1] | e <- [100, 500, 432000], h <- [30, 60], h < e ]
-            `shouldBe` True
+            and [[p | p <- [0 .. e - 1], stagesLongBound e h p] == [e - h + 1 .. e - 1] | e <- [100, 500, 432000], h <- [30, 60], h < e]
+                `shouldBe` True
     describe "the balance counts the treasury donation a body states" $ do
         let donated = donating c1 chainValue 1_000_000 spendC1
         it "accepts a body whose inputs pay its outputs, its fee and its treasury donation (the shape of a fold)" $ do

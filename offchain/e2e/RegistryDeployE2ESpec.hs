@@ -23,9 +23,9 @@ import CheckpointTxBuilder (
     FoldKey (..),
     attestedDeployJourney,
     registryBookingJourney,
-    registryExternalJourney,
-    registryExternalAdvanceJourney,
     registryDeployJourney,
+    registryExternalAdvanceJourney,
+    registryExternalJourney,
     spellingExportJourney,
     stagedFacadeDevnetStarted,
  )

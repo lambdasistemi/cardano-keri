@@ -139,4 +139,3 @@ spec = describe "#621 the registry of register, advance, fold and return, named 
                     refusedWith (fold ["--state-token", tokenText, "--network-magic", "42", flag, "x"]) >>= (`shouldSatisfy` isInfixOf (flag <> " is not a flag ckeri reads"))
             )
             ["--release-identity", "--reference-record"]
-  where

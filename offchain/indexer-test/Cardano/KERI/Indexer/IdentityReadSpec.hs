@@ -540,8 +540,8 @@ identitySpec = describe "GET /identity/{aid} in the registry service" $ do
                 ask suffix = do
                     [(code, body)] <- releaseAnswers chainOne testRelease (connectedAt chainOne 0) ops [identityPath rawA <> suffix]
                     pure (code, body)
-                failed body = at ["consumer", "failed_clauses"] body
-                consumable body = at ["consumer", "consumable"] body
+                failed = at ["consumer", "failed_clauses"]
+                consumable = at ["consumer", "consumable"]
             describe "the shared release verdict is applied on every evaluation, and the client's age is layered on it" $ do
                 let observedOf facts =
                         ObservedOutput

@@ -35,8 +35,9 @@ import Cardano.KERI.Deployment.RegistryCommand (RegistryDeploySettings (..))
 import Cardano.KERI.Deployment.RegistryProvider (networkTimeNeedsValue, nonEmptyDirectory)
 import Cardano.Ledger.Address (Addr (..))
 import Cardano.Ledger.BaseTypes (Network (..))
-import Control.Monad (forM_, unless, when)
+import Control.Monad (forM_, join, unless, when)
 import Data.Bifunctor (first)
+import Data.Either (fromRight)
 import Data.List ((\\))
 import Data.Maybe (fromMaybe, mapMaybe)
 import Data.Text qualified as T
@@ -182,7 +183,7 @@ readRegistryLineFrom sources args = do
     forM_ (lookup "SINGULAR_NETWORK_TIME" (sourceEnvironment sources)) $ \directory ->
         either (const (Left (BadValue "SINGULAR_NETWORK_TIME" networkTimeNeedsValue))) (const (Right ())) (nonEmptyDirectory directory)
     -- and so is an empty key of the configuration file
-    forM_ (either (const []) id (sourceConfig sources)) $ \(key, directory) ->
+    forM_ (fromRight [] (sourceConfig sources)) $ \(key, directory) ->
         when (key == "network-time") $
             either (const (Left (BadValue "network-time" networkTimeNeedsValue))) (const (Right ())) (nonEmptyDirectory directory)
     (line, tracing) <- readInvocationFrom ckeriBinary decide (const False) sources args
@@ -398,9 +399,9 @@ registrySettingsOf line = case lineVerb line of
                 <*> lineRegistry line
                 <*> fmap T.pack (required "--request")
   where
-    value name = lookup name (lineFlags line) >>= id
+    value name = join (lookup name (lineFlags line))
     required name = maybe (Left (MissingFlag name)) Right (value name)
-    withDefault fallback = fromMaybe fallback
+    withDefault = fromMaybe
     optionalInteger name = case value name of
         Nothing -> Right Nothing
         Just text -> maybe (Left (BadValue name "is not a non-negative integer")) (Right . Just) (nonNegative text)

@@ -135,7 +135,7 @@ writeDeployment opened settings = do
     either (failWith ClientRefusal . renderFilesError) pure writable
     let terms = registryTermsOf settings
     policy <- either (failWith ClientRefusal . ("scripts-refused: " <>)) pure (registryCreationPolicy stateTemplate terms blueprint)
-    hash <- maybe (failWith ClientRefusal "scripts-refused: the registry's state policy is not a script hash") pure (ScriptHash <$> hashFromBytes policy)
+    hash <- maybe (failWith ClientRefusal "scripts-refused: the registry's state policy is not a script hash") (pure . ScriptHash) (hashFromBytes policy)
     let writeSettings = WriteSettings (rdProvider settings) (openedSigner opened) (rdConfirmTimeout settings)
     outcomeRef <- newIORef Nothing
     receiptValue <- stateWrite (koiosEnv mempty) Nothing (creationToken hash) "registry deploy" writeSettings $ \wc reconciled -> do

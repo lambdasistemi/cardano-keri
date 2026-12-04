@@ -28,7 +28,7 @@ import Cardano.KERI.Deployment.ReleaseTerms (releaseCheckpointTerms, releaseMini
 import Cardano.KERI.Deployment.Script (loadBlueprint)
 import Cardano.Ledger.Binary (serialize')
 import Cardano.Ledger.Conway (ConwayEra)
-import Cardano.Ledger.TxIn (TxId (..))
+import Cardano.Ledger.TxIn (TxId (..), TxIn (..))
 import Data.Aeson (Value, object, (.=))
 import Data.ByteArray.Encoding (Base (Base16), convertToBase)
 import Data.Text (Text)
@@ -49,7 +49,6 @@ import Cardano.Ledger.BaseTypes (StrictMaybe (..), TxIx (..))
 import Cardano.Ledger.Core (eraProtVerHigh, hashScript)
 import Cardano.Ledger.Hashes (ScriptHash (..), extractHash)
 import Cardano.Ledger.Mary.Value (AssetName (..), MultiAsset (..), PolicyID (..))
-import Cardano.Ledger.TxIn (TxIn (..))
 import Data.ByteString qualified as BS
 import Data.ByteString.Short qualified as SBS
 import Data.Foldable (toList)
@@ -110,7 +109,7 @@ worldDerivationAccess world = do
             { daMintRecord = \asset ->
                 pure (listToMaybe [MintRecord (txIdTx tx) (inputsOf tx) quantity | tx <- transactions, Just quantity <- [mintedBy asset tx]])
             , daTransaction = \txId -> pure (listToMaybe [tx | tx <- transactions, txIdTx tx == txId])
-            , daOutputs = \references -> pure (Map.restrictKeys live (Set.fromList references))
+            , daOutputs = pure . Map.restrictKeys live . Set.fromList
             , daCarrying = \hash ->
                 pure [(reference, out) | (reference, out) <- Map.toList live, SJust script <- [out ^. referenceScriptTxOutL], hashScript script == hash]
             }

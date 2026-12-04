@@ -1,4 +1,3 @@
-{-# LANGUAGE LambdaCase #-}
 {-# LANGUAGE OverloadedStrings #-}
 
 {- |
@@ -61,8 +60,8 @@ registryToken identity = do
     hash <-
         maybe
             (Left "the release's state policy is not a script hash")
-            Right
-            (ScriptHash <$> hashFromBytes (rlStatePolicy (riRelease identity)))
+            (Right . ScriptHash)
+            (hashFromBytes (rlStatePolicy (riRelease identity)))
     Right (PolicyID hash, AssetName (SBS.toShort (stateTokenName (riSeed identity))))
 
 {- | Hand a built transaction to Singular's submit core under a journal step, and read its first output back against what it must hold: the

@@ -55,10 +55,11 @@ import Cardano.KERI.Deployment.RegistryVaultSpec (
  )
 import Cardano.KERI.Deployment.RegistryWrite (registryToken)
 import Control.Exception (IOException, bracket, try)
-import Control.Monad (forM_, when)
+import Control.Monad (forM_, void, when)
 import Data.Aeson (encode)
 import Data.ByteString qualified as BS
 import Data.ByteString.Lazy qualified as BL
+import Data.Either (fromLeft)
 import Data.IORef (IORef, modifyIORef', newIORef, readIORef)
 import Data.List (isInfixOf, isPrefixOf, sort)
 import Data.List.NonEmpty (NonEmpty)
@@ -135,7 +136,7 @@ withFixture action = do
         rotation <- BS.readFile =<< dataFile "deployment-test/fixtures/kli-export-2-of-5-rotation.cesr"
         BS.writeFile (fxRotation fixture) rotation
         BL.writeFile (fxKeyFile fixture) (encode (envelopeOf keyA))
-        sealed rightPassphrase keyA >>= \bytes -> () <$ vaultFileIn scratch bytes
+        sealed rightPassphrase keyA >>= \bytes -> void (vaultFileIn scratch bytes)
         action fixture
 
 getEnvOrFail :: String -> IO String
@@ -440,25 +441,25 @@ spec = describe "the five commands take Singular's flags and hand Singular's Sig
                         let valid = line fx (ByKeyFile (fxKeyFile fx))
                         control <- parseInstructions valid
                         either (\errors -> "refused: " <> show errors) (const "accepted") control `shouldBe` "accepted"
-                        refusalText <$> parseInstructions (valid <> [option, value]) >>= (`shouldSatisfy` (\text -> option `isInfixOf` text && diagnostic `isInfixOf` text))
+                        parseInstructions (valid <> [option, value]) >>= (`shouldSatisfy` (\text -> option `isInfixOf` text && diagnostic `isInfixOf` text)) . refusalText
         describe "the refusals of the shared reader and of the entry, carried forward (RED: today the production parser refuses the line for another reason)" $ do
             let refusedWith extra text =
                     withFixture $ \fx -> do
-                        refusalText <$> parseInstructions (entryArgs entry fx <> extra <> providerArgs) >>= (`shouldSatisfy` isInfixOf text)
+                        parseInstructions (entryArgs entry fx <> extra <> providerArgs) >>= (`shouldSatisfy` isInfixOf text) . refusalText
             it "RED: no signer: Singular's no-signer refusal" $
                 refusedWith [] "partially configured write: no signer"
             it "RED: a key file and a vault" $
                 withFixture $ \fx ->
-                    refusalText <$> parseInstructions (entryArgs entry fx <> ["--wallet-skey", fxKeyFile fx, "--vault", fxVault fx] <> providerArgs)
-                        >>= (`shouldSatisfy` isInfixOf "--vault cannot be combined with --wallet-skey: a write takes exactly one signer")
+                    parseInstructions (entryArgs entry fx <> ["--wallet-skey", fxKeyFile fx, "--vault", fxVault fx] <> providerArgs)
+                        >>= (`shouldSatisfy` isInfixOf "--vault cannot be combined with --wallet-skey: a write takes exactly one signer") . refusalText
             it "RED: a key file and an address" $
                 withFixture $ \fx ->
-                    refusalText <$> parseInstructions (entryArgs entry fx <> ["--wallet-skey", fxKeyFile fx, "--wallet-address", T.unpack testnetPayer, "--bundle", freshBundle fx] <> providerArgs)
-                        >>= (`shouldSatisfy` isInfixOf "--wallet-address cannot be combined with --wallet-skey: a write takes exactly one signer")
+                    parseInstructions (entryArgs entry fx <> ["--wallet-skey", fxKeyFile fx, "--wallet-address", T.unpack testnetPayer, "--bundle", freshBundle fx] <> providerArgs)
+                        >>= (`shouldSatisfy` isInfixOf "--wallet-address cannot be combined with --wallet-skey: a write takes exactly one signer") . refusalText
             it "RED: a vault and an address" $
                 withFixture $ \fx ->
-                    refusalText <$> parseInstructions (entryArgs entry fx <> ["--vault", fxVault fx, "--wallet-address", T.unpack testnetPayer, "--bundle", freshBundle fx] <> providerArgs)
-                        >>= (`shouldSatisfy` isInfixOf "--vault cannot be combined with --wallet-address: a write takes exactly one signer")
+                    parseInstructions (entryArgs entry fx <> ["--vault", fxVault fx, "--wallet-address", T.unpack testnetPayer, "--bundle", freshBundle fx] <> providerArgs)
+                        >>= (`shouldSatisfy` isInfixOf "--vault cannot be combined with --wallet-address: a write takes exactly one signer") . refusalText
             it "RED: a bundle beside a key file, or beside a vault, without the signer's address" $
                 withFixture $ \fx -> do
                     withKey <- parseInstructions (entryArgs entry fx <> ["--wallet-skey", fxKeyFile fx, "--bundle", freshBundle fx] <> providerArgs)
@@ -467,15 +468,15 @@ spec = describe "the five commands take Singular's flags and hand Singular's Sig
                     refusalText withVault `shouldSatisfy` isInfixOf "--bundle is meaningless without --wallet-address: name the signer too"
             it "RED: a descriptor without a vault" $
                 withFixture $ \fx ->
-                    refusalText <$> parseInstructions (entryArgs entry fx <> ["--wallet-skey", fxKeyFile fx, "--passphrase-fd", "3"] <> providerArgs)
-                        >>= (`shouldSatisfy` isInfixOf "--passphrase-fd is meaningless without --vault: name the vault too")
+                    parseInstructions (entryArgs entry fx <> ["--wallet-skey", fxKeyFile fx, "--passphrase-fd", "3"] <> providerArgs)
+                        >>= (`shouldSatisfy` isInfixOf "--passphrase-fd is meaningless without --vault: name the vault too") . refusalText
             it "RED: an address that pays a script is refused with signerAddress's own words" $
                 withFixture $ \fx -> do
                     let scriptAddress = "addr_test1wqxpdsfvar9xppev4h25t5fg9uraeya46g4pxnjyy564wdqhr6822"
-                        words' = either id (const "") (signerAddress scriptAddress)
+                        words' = fromLeft "" (signerAddress scriptAddress)
                     words' `shouldSatisfy` (/= "")
-                    refusalText <$> parseInstructions (entryArgs entry fx <> signerArgs (ByBundle scriptAddress (freshBundle fx)) <> providerArgs)
-                        >>= (`shouldSatisfy` isInfixOf words')
+                    parseInstructions (entryArgs entry fx <> signerArgs (ByBundle scriptAddress (freshBundle fx)) <> providerArgs)
+                        >>= (`shouldSatisfy` isInfixOf words') . refusalText
             it "RED: a vault beside a key file is refused before the vault is opened: the descriptor's line is still on it" $
                 withFixture $ \fx -> withDescriptor $ \descriptor -> do
                     refused <- parseInstructions (entryArgs entry fx <> ["--wallet-skey", fxKeyFile fx, "--vault", fxVault fx, "--passphrase-fd", show descriptor] <> providerArgs)
@@ -553,7 +554,7 @@ retiredFoldOptions = describe "registry fold: the supplied-state options no long
                             <> providerArgs
                 control <- parseInstructions valid
                 either (\errors -> "refused: " <> show errors) (const "accepted") control `shouldBe` "accepted"
-                refusalText <$> parseInstructions (valid <> [option, value]) >>= (`shouldSatisfy` (\text -> option `isInfixOf` text && diagnostic `isInfixOf` text))
+                parseInstructions (valid <> [option, value]) >>= (`shouldSatisfy` (\text -> option `isInfixOf` text && diagnostic `isInfixOf` text)) . refusalText
 
 -- | A fresh bundle path, never created by the fixture.
 freshBundle :: Fixture -> FilePath

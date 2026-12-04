@@ -56,6 +56,7 @@ import Cardano.Ledger.TxIn (TxId)
 import Cardano.Node.Client.Ledger (ConwayTx)
 import Cardano.Node.Client.Submitter (SubmitResult (..))
 import Control.Exception (Exception, throwIO)
+import Control.Monad ((>=>))
 import Data.IORef (modifyIORef', newIORef, readIORef)
 import Data.Map.Strict qualified as Map
 import Data.Set qualified as Set
@@ -262,7 +263,7 @@ openKoios report access = do
                                         , partWindow = koiosValidityEnd client (pure (Right source)) (Network magic)
                                         }
                             pure
-                                (Right KoiosOpened{openedRuntime = runtime, openedTransactions = \ids -> Client.txCbor client ids >>= either (throwIO . userError . show) (pure . map (\t -> (Wire.txCborId t, Wire.txCborTx t))), openedStage = \tx -> modifyIORef' staged (<> [tx]), openedAcquire = acquire provider (Latest (Network magic))})
+                                (Right KoiosOpened{openedRuntime = runtime, openedTransactions = Client.txCbor client >=> either (throwIO . userError . show) (pure . map (\t -> (Wire.txCborId t, Wire.txCborTx t))), openedStage = \tx -> modifyIORef' staged (<> [tx]), openedAcquire = acquire provider (Latest (Network magic))})
   where
     clock = (\t -> floor (t * 1_000)) <$> getPOSIXTime
 

@@ -284,8 +284,8 @@ library bundle-inspection
   default-language: GHC2021
   hs-source-dirs:   bundle-inspection
   build-depends:
-    , base                              >=4.18 && <5
     , aeson
+    , base                              >=4.18 && <5
     , bytestring
     , cardano-crypto-class
     , cardano-ledger-allegra
@@ -335,8 +335,8 @@ test-suite bundle-inspection-tests
   main-is:          Main.hs
   other-modules:    Cardano.KERI.Deployment.BundleInspectionSpec
   build-depends:
-    , base
     , aeson
+    , base
     , bytestring
     , cardano-crypto-class
     , cardano-keri:bundle-inspection

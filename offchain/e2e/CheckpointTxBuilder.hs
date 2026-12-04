@@ -217,11 +217,10 @@ import Cardano.KERI.AID.E2E.Script (
  )
 import Cardano.KERI.AID.Migration.Types (OutputRef (..))
 import Cardano.KERI.AID.Release qualified as Rel
-import Cardano.KERI.Deployment.BundleInspection (postSubmitCountRefusals, preSigningCountRefusals, receiptStatedBodies, stagesLongBound, windowRefusals)
 import Cardano.KERI.Deployment.AdvanceAttestationScripts (AdvanceAttestation (..))
+import Cardano.KERI.Deployment.BundleInspection (postSubmitCountRefusals, preSigningCountRefusals, receiptStatedBodies, stagesLongBound, windowRefusals)
 import Cardano.KERI.Deployment.KEL (InceptionExport (..), RotationExport (..), inceptionFromEvent, parseInceptionExport, parseRotationExport)
 import Cardano.KERI.Deployment.KoiosRegistryRuntime (KoiosAccess (..), KoiosOpened (..), openKoios, renderKoiosStartFailure)
-import Singular.CLI.FlagGroup (Signer (..))
 import Cardano.KERI.Deployment.RefusalAt (Verdict (..), evaluationRefusedAt, purposeName, requireRefusedAt, verdictAt)
 import Cardano.KERI.Deployment.Registry (
     AttestedRegistry (..),
@@ -234,6 +233,7 @@ import Cardano.KERI.Deployment.Registry (
 import Cardano.KERI.Deployment.RegistryAdvance (planAdvanceFor)
 import Cardano.KERI.Deployment.RegistryChain (bookingDenominatorLimit, rotationDenominatorLimit)
 import Cardano.KERI.Deployment.RegistryDeploy qualified as Deploy
+import Cardano.KERI.Deployment.RegistryDerivation (deriveDeployment, koiosDerivationAccess, renderDerivationRefusal)
 import Cardano.KERI.Deployment.RegistryFiles qualified as Files
 import Cardano.KERI.Deployment.RegistryRequest (registrationOfOutput)
 import Cardano.KERI.Deployment.RegistryTransactions (
@@ -248,6 +248,7 @@ import Cardano.KERI.Deployment.RegistryTransactions (
     tokenValue,
  )
 import Cardano.KERI.Deployment.RegistryTransactions qualified as Tx
+import Cardano.KERI.Deployment.RegistryWrite (registryToken)
 import Cardano.KERI.Deployment.Script (CheckpointTerms (..))
 import Cardano.KERI.Deployment.SingularFunding (singularFundingRules)
 import Cardano.KERI.Deployment.WalletHolding (requireNoneHeld)
@@ -377,7 +378,7 @@ import Data.ByteString qualified as BS
 import Data.ByteString.Char8 qualified as B8
 import Data.ByteString.Lazy qualified as BSL
 import Data.ByteString.Short qualified as SBS
-import Data.Either (fromRight, rights)
+import Data.Either (fromLeft, fromRight, rights)
 import Data.Foldable (toList)
 import Data.Functor ((<&>))
 import Data.IORef (IORef, atomicModifyIORef', newIORef, readIORef, writeIORef)
@@ -397,13 +398,12 @@ import Lens.Micro ((%~), (&), (.~), (^.))
 import Paths_cardano_keri (getDataFileName)
 import PlutusCore.Data (Data (..))
 import PlutusCore.Data qualified as PLC
+import Singular.CLI.FlagGroup (Signer (..))
 import Singular.CLI.Passphrase (mkPassphrase)
+import Singular.CLI.Vault (VaultRefusal (..), createVaultFile, renderVaultRefusal, sealVault, vaultWorkFactor)
+import Singular.Registry.Bundle (Bundle (..), BundleTransaction (..), checkBundle, decodeBundle, decodeTransactionEnvelope)
 import Singular.Registry.LedgerProvider (Asset)
 import Singular.Registry.StateToken (parseStateToken, renderStateToken)
-import Cardano.KERI.Deployment.RegistryWrite (registryToken)
-import Cardano.KERI.Deployment.RegistryDerivation (deriveDeployment, koiosDerivationAccess, renderDerivationRefusal)
-import Singular.Registry.Bundle (Bundle (..), BundleTransaction (..), checkBundle, decodeBundle, decodeTransactionEnvelope)
-import Singular.CLI.Vault (VaultRefusal (..), createVaultFile, renderVaultRefusal, sealVault, vaultWorkFactor)
 import System.Directory qualified as Dir
 import System.Environment (getEnvironment, lookupEnv, setEnv, unsetEnv)
 import System.Exit (ExitCode (..))
@@ -7005,7 +7005,7 @@ deploymentValidityEnds stateRoot out = do
 -- | The nine distinct identities the receipt of a successful deployment names.
 receiptTransactionIds :: String -> Either String [String]
 receiptTransactionIds out = do
-    value <- Bifunctor.first (("the deployment's output is not one JSON document: " <>)) (eitherDecodeStrict' (B8.pack out))
+    value <- Bifunctor.first ("the deployment's output is not one JSON document: " <>) (eitherDecodeStrict' (B8.pack out))
     receipt <- case value of
         Object o -> Right o
         _ -> Left "the deployment's output is not a receipt object"
@@ -7047,7 +7047,7 @@ validityControls = do
         bounded slot = (mkBasicTx mkBasicTxBody :: ConwayTx) & bodyTxL . vldtTxBodyL .~ ValidityInterval SNothing (SJust (SlotNo slot))
         good = [bounded n | n <- [1 .. 9]]
         named = [(identityOf tx, tx) | tx <- good]
-        refuses label result = either (const (pure ())) (\_ -> fail ("the validity check accepted " <> label)) result
+        refuses label = either (const (pure ())) (\_ -> fail ("the validity check accepted " <> label))
         receiptOf ids = "{\"outcome\":\"success\",\"transactions\":" <> show ids <> "}"
         sameIds = map fst named
     unless (validityEnds named == Right [1 .. 9]) $ fail "the validity check refused nine bounded bodies"
@@ -7065,7 +7065,7 @@ validityControls = do
     refuses "an undecodable body" (decodeSavedBody "x" "00ff")
     case decodeSavedBody (identityOf (bounded 1)) (B8.unpack (convertToBase Base16 (BSL.toStrict (serialize (eraProtVerHigh @ConwayEra) (bounded 1))))) of
         Right tx | identityOf tx == identityOf (bounded 1) -> pure ()
-        other -> fail ("a saved body does not decode back to its transaction: " <> either id (const "another transaction") other)
+        other -> fail ("a saved body does not decode back to its transaction: " <> fromLeft "another transaction" other)
 
 {- | The checkpoint a fold delivered: the output of the fold's transaction, named in the receipt it printed, that sits at the checkpoint validator's
 address.
@@ -7217,7 +7217,9 @@ registryBookingJourney foldKey _startMs socket lsq ltxs = do
         returnArgsTok tok request =
             ["registry", "return"]
                 <> node
-                <> ["--wallet-skey", returnerKeyFile] <> tokenFlags tok <> ["--request", requestText request]
+                <> ["--wallet-skey", returnerKeyFile]
+                <> tokenFlags tok
+                <> ["--request", requestText request]
         foldKeyArguments = case foldKey of
             FoldWithKeyFile -> ["--wallet-skey", folderKeyFile]
             FoldWithVault -> ["--vault", folderVaultFile, "--passphrase-fd", "0"]
@@ -7310,7 +7312,7 @@ registryBookingJourney foldKey _startMs socket lsq ltxs = do
     -- the first booking is folded by the other wallet, from the registry's public history
     foldOut <- succeeds "fold of the first booking" (foldArgs (requestText firstRef))
     unless (isJust (lineValue "fold-transaction" foldOut)) $ fail "the fold does not report its transaction"
-    unless (not ("snapshot" `isInfixOf` foldOut)) $ fail "the fold speaks of a snapshot, which it no longer takes"
+    when ("snapshot" `isInfixOf` foldOut) $ fail "the fold speaks of a snapshot, which it no longer takes"
     holding <- checkpointOutputOf env0 provider foldOut
     delivered <- read' holding
     -- a direct node read of what the fold delivered
@@ -7558,7 +7560,7 @@ assertWindow world label moment receipt bundle needs = do
         needed = sum (map snd needs)
         named = intercalate " + " [name <> " " <> show n | (name, n) <- needs]
         refusals = windowRefusals bodies stated tip needed
-        said = label <> " (" <> moment <> "): tip slot " <> show tip <> ", validity upper bounds " <> show (map snd stated) <> ", the nearest leaves " <> (case [b | (_, Just b) <- stated] of { [] -> "no slot (no bound)"; bounds -> show (minimum bounds - tip) <> " slots" }) <> "; needed " <> show needed <> " (" <> named <> ")"
+        said = label <> " (" <> moment <> "): tip slot " <> show tip <> ", validity upper bounds " <> show (map snd stated) <> ", the nearest leaves " <> (case [b | (_, Just b) <- stated] of [] -> "no slot (no bound)"; bounds -> show (minimum bounds - tip) <> " slots") <> "; needed " <> show needed <> " (" <> named <> ")"
     dbg said
     unless (null refusals) $
         fail (said <> "; at " <> show (round now :: Integer) <> " (epoch seconds): " <> Text.unpack (Text.intercalate "; " refusals) <> "; nothing is signed")
@@ -7652,7 +7654,7 @@ externalStep run world lovelaceOf label args signer = do
             fail (label <> ": the staged body " <> show position <> " carries a signing witness before anything was signed")
     -- the owner's check, before signing: every body against the live parameters, the tip and the outputs it names
     (inspected, report, inspectionErr) <- Proc.readProcessWithExitCode (worldInspector world) ["--bundle", bundlePath, "--koios-url", koios] ""
-    unless (inspected == ExitSuccess) $ fail (label <> ": the pre-signing inspection refused the bundle: " <> take 30000 report <> inspectionErr)
+    unless (inspected == ExitSuccess) $ fail (label <> ": the pre-signing inspection refused the bundle: " <> take 30_000 report <> inspectionErr)
     -- nothing has left for the provider's node: the submissions it forwarded are as many as before the command ran, after the staging and the inspection
     sentStaged <- worldSubmissions world
     -- the inspection can fail: violated copies are refused at the check they name, for the reason they name

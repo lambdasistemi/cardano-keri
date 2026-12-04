@@ -128,7 +128,7 @@ deriveDeployment access blueprint token@(PolicyID statePolicyHash, AssetName tok
 
     derived genesis genesisId seed configurationIx parameters = do
         let terms = termsOf parameters
-            scripts = if blueprintIsAttested blueprint then fmap attestedFor (attestedOf terms seed) else fmap (\s -> (s, Nothing)) (plain terms seed)
+            scripts = if blueprintIsAttested blueprint then fmap attestedFor (attestedOf terms seed) else fmap (,Nothing) (plain terms seed)
         case scripts of
             -- a blueprint that cannot build the registry the chain shows (its configuration record names a witness fault bound): the deployed generation has no joint-witness
             -- registry to build, and the pinned historical attested generation lacks the validators of one. That is the same fact as a state policy that differs, not an
@@ -191,8 +191,8 @@ deriveDeployment access blueprint token@(PolicyID statePolicyHash, AssetName tok
             , recordAttestation = published "booking attestation" (artifactScriptHash (scriptsAttestation scripts))
             , recordHashProof = published "hash proof" (artifactScriptHash (observerHashProof (scriptsObservers scripts)))
             , recordCheckpoint = published "checkpoint validator" (artifactScriptHash (scriptsCheckpoint scripts))
-            , recordFactPolicy = (\attested -> published "fact policy" (artifactScriptHash (attestationFact attested))) <$> policies
-            , recordChangePolicy = (\attested -> published "change policy" (artifactScriptHash (attestationChange attested))) <$> policies
+            , recordFactPolicy = published "fact policy" . artifactScriptHash . attestationFact <$> policies
+            , recordChangePolicy = published "change policy" . artifactScriptHash . attestationChange <$> policies
             , recordConfiguration = outputReferenceOf (TxIn genesisId (TxIx (fromInteger configurationIx)))
             , recordRegistryState = outputReferenceOf (TxIn genesisId (TxIx 0))
             , recordGenesis = hashToBytes (extractHash (unTxId genesisId))
@@ -208,9 +208,9 @@ failed read is a failure of the run, not an answer of the chain.
 koiosDerivationAccess :: KoiosOpened -> DerivationAccess
 koiosDerivationAccess opened =
     DerivationAccess
-        { daMintRecord = \asset -> inSession (\session -> mintRecord session asset)
+        { daMintRecord = \asset -> inSession (`mintRecord` asset)
         , daTransaction = \txId -> lookup txId <$> openedTransactions opened [txId]
-        , daOutputs = \references -> rtOutputs (openedRuntime opened) (Set.fromList references)
+        , daOutputs = rtOutputs (openedRuntime opened) . Set.fromList
         , daCarrying = \hash -> inSession (\session -> outputs session (CarryingReferenceScript hash))
         }
   where

@@ -112,7 +112,7 @@ spec = describe "the registry command line is read by Singular's reader" $ do
                 firstLine (line Fold ["--wallet-skey", flag `seq` "k"] <> provider <> [flag, "x"]) `shouldBe` Just text
     describe "Singular's sources, and the retired variables refused by name" $ do
         let base = line Fold ["--wallet-skey", "k"] <> provider
-            withEnv environment args = readRegistryLineFrom (noSources environment) args
+            withEnv environment = readRegistryLineFrom (noSources environment)
             retired = ["CKERI_NODE_SOCKET", "CKERI_KOIOS_URL", "CKERI_KOIOS_TOKEN_FILE", "CKERI_SIGNING_KEY_FILE", "CKERI_VAULT", "CKERI_FUNDING_ADDRESS", "SINGULAR_NODE_SOCKET"]
             firstOf result args = either (listToMaybe . refusalLines args) (const Nothing) result
             removed name = Just ("ckeri: " <> name <> " was removed: singular uses Koios through --koios-url and optional --koios-token-file")

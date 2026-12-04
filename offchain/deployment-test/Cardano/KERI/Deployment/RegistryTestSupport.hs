@@ -82,7 +82,7 @@ koiosStyle :: RegistryOpener -> Openers
 koiosStyle open =
     Openers
         { openersNode = \_ _ -> fail "a node-socket opener was reached: the registry commands run on Koios"
-        , openersKoios = \access use -> open (nodeAccessOf access) use
+        , openersKoios = open . nodeAccessOf
         , openersKoiosFold = \_ _ -> fail "the fold opener was not scripted by this spec"
         }
 

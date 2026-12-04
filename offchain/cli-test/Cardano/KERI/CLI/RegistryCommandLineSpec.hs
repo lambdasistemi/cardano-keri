@@ -14,6 +14,7 @@ module Cardano.KERI.CLI.RegistryCommandLineSpec (spec) where
 import Cardano.KERI.Deployment.RegistryCommandLine
 import Control.Monad (forM_)
 import Data.Either (isLeft)
+import Data.List (isInfixOf)
 import Data.Maybe (listToMaybe)
 import Data.String qualified
 import Paths_cardano_keri (getDataFileName)
@@ -105,6 +106,20 @@ spec = describe "the registry command line is read by Singular's reader" $ do
                 Right _ -> expectationFailure "the line was accepted"
                 Left err ->
                     unlines (drop 1 (refusalLines (args ["--wallet-skey", "k", "--vault", "v"]) err)) `shouldBe` golden
+    describe "registry fold finds the booked request on the chain when no --pending is given (#631)" $ do
+        let stateToken = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+            withoutPending = ["registry", "fold", "--blueprint", "b", "--state-token", stateToken, "--wallet-skey", "k"] <> provider
+        it "accepts the fold line without --pending, beside the control line that names one" $ do
+            firstLine (line Fold ["--wallet-skey", "k"] <> provider) `shouldBe` Nothing
+            firstLine withoutPending `shouldBe` Nothing
+        it "keeps --pending repeatable when it is given" $
+            firstLine (withoutPending <> ["--pending", "aa#0", "--pending", "bb#1"]) `shouldBe` Nothing
+        it "does not ask for --pending in the usage it prints with a refusal" $ do
+            let refused = withoutPending <> ["--bogus", "x"]
+            case readRegistryLine refused of
+                Right _ -> expectationFailure "the line was accepted"
+                Left err ->
+                    unlines (refusalLines refused err) `shouldSatisfy` (\text -> "[--pending VALUE]" `isInfixOf` text && not ("missing --pending" `isInfixOf` text))
     describe "retired fold options" $
         forM_ [("--snapshot", "ckeri: --snapshot is not a flag ckeri reads"), ("--snapshot-out", "ckeri: --snapshot-out is not a flag ckeri reads"), ("--request", "ckeri: --request is not accepted by registry fold")] $ \(flag, text) ->
             it (flag <> " is refused, the fold line without it being accepted") $ do

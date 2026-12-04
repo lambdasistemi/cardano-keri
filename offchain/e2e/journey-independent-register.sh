@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Independent discovery of the DEPLOYMENT by the state token, and the first public register, after a registry was deployed through the external route. Declared scope limit: the BOOKED REQUEST is not
-# discovered from the chain: the folder is given its reference from the registrant's receipt, because `ckeri registry fold` requires `--pending` and no supported command finds it (cardano-keri issue 631
-# https://github.com/lambdasistemi/cardano-keri/issues/631); this journey does NOT demonstrate chain-only discovery of the booked request or a fold without an off-chain hand-over:
+# Independent discovery of the DEPLOYMENT and of the BOOKED REQUEST by the state token, and the first public register and fold, after a registry was deployed through the external route. The folder is given the
+# registry's state token, the provider and its own wallet and nothing else: `ckeri registry fold` without `--pending` finds the booking on the chain through Singular's discovery (cardano-keri issue 631
+# https://github.com/lambdasistemi/cardano-keri/issues/631; premise: docs/design/registry-as-mpfs.md, "Technical premise: discovery of booked requests"):
 #   journey-independent-register.sh DEVNET SINGULAR CKERI BLUEPRINT WITNESSED_EXPORT INSPECTOR
 # DEVNET is Singular's `devnet` launcher (started at protocol version 11, the version the register commands run at), SINGULAR its command, CKERI the packaged
 # command, BLUEPRINT the compiled validators, WITNESSED_EXPORT the controller's signed export of a witnessed inception.
@@ -10,8 +10,8 @@
 #   2. a second role, which holds no file of the deployment (an empty directory, a state home of its own, an empty environment), names the registry by that state
 #      token alone and registers a first identity into it with its own wallet: exit 0, the provider received its submission, and what the role ran in holds only
 #      its own state
-#   3. a third such role, with its own funded wallet, folds the booking (the pending request reference is the one input the supported fold command requires and is passed from the registrant's
-#      receipt: discovery of it from the chain is NOT demonstrated, issue 631) and a fourth reads the registry back by the token alone: the answer must show the identity registered on the chain (a
+#   3. a third such role, with its own funded wallet, folds the booking with no `--pending`: the command finds it on the chain from the state token (its command line holds neither the booking reference nor the
+#      registrant's receipt), a second fold by the same role finds nothing and refuses without a submission (the control), and a fourth reads the registry back by the token alone: the answer must show the identity registered on the chain (a
 #      checkpoint output the provider holds unspent, complete links, the booking transaction the registration made), which a status echoing the asked identifier cannot satisfy;
 #      the same read before the fold (the absent state, "checkpoint: none") is the negative control and is refused by the same predicate
 #   Before the external deployment is signed the owner inspects its bodies against the live chain (INSPECTOR, the test helper ckeri-inspect-bundle) and the window is judged again
@@ -158,7 +158,7 @@ provider_utxo_rows() {
 # the roles that hold no file of the deployment, by the state token alone (LABEL TOKEN): a first register, then a read
 aid=$(grep -ao '"i":"[^"]*"' "$witnessed_export" | head -1 | cut -d'"' -f4)
 independent_roles() {
-  local label=$1 token=$2 indep sends_before registered read_code booking_tx booking_out fold_dir folded
+  local label=$1 token=$2 indep sends_before registered read_code booking_tx booking_out fold_dir folded folded_outputs again nothing
   indep=$work/independent-register-$label
   mkdir -p "$indep"
   sends_before=$(sends)
@@ -200,12 +200,13 @@ independent_roles() {
     fail "$label: the status before the fold is not the absent state the predicate refuses: exit $read_code: $(head -c 300 "$work/independent-read-$label-before-fold.err") $(head -c 300 "$work/independent-read-$label-before-fold.out")"
   fi
   fold_dir=$work/independent-fold-$label
-  # the folder: a role with an empty directory, state and environment, the state token, the provider and its OWN funded wallet (folder.skey, which the registrant does not hold). Its --pending is the
-  # one input the supported fold command requires; it is passed from the registrant's receipt, so this step does NOT show discovery of the request from public chain data (issue 631, https://github.com/lambdasistemi/cardano-keri/issues/631: a declared input of this journey, not a pass)
-  printf 'note the folder is given the booking output %s from the registrant receipt: the supported fold command does not look the pending request up (issue 631): discovery of the booked request from the chain is NOT demonstrated\n' "$booking_out"
+  # the folder: a role with an empty directory, state and environment, the state token, the provider and its OWN funded wallet (folder.skey, which the registrant does not hold). It is given no reference:
+  # `registry fold` without `--pending` finds the booking on the chain (issue 631). The command line is kept and must name nothing of the registrant's.
   mkdir -p "$fold_dir"
-  ( cd "$fold_dir" && env -i PATH="$PATH" HOME="$fold_dir" XDG_STATE_HOME="$fold_dir/state" "$ckeri" registry fold --blueprint "$blueprint" --state-token "$token" "${provider[@]}" \
-      --wallet-skey "$work/folder.skey" --pending "$booking_out" >"$fold_dir.out" 2>"$fold_dir.err" )
+  fold_args=(registry fold --blueprint "$blueprint" --state-token "$token" "${provider[@]}" --wallet-skey "$work/folder.skey")
+  printf '%s\n' "${fold_args[@]}" >"$fold_dir.args"
+  sends_before=$(sends)
+  ( cd "$fold_dir" && env -i PATH="$PATH" HOME="$fold_dir" XDG_STATE_HOME="$fold_dir/state" "$ckeri" "${fold_args[@]}" >"$fold_dir.out" 2>"$fold_dir.err" )
   folded=$?
   # public receipts (no key, no passphrase), kept when asked, as the real ones the user guide's parser is exercised on (check-registry-journey-guide.sh)
   if [[ -n ${JOURNEY_KEEP_RECEIPTS:-} ]]; then
@@ -214,10 +215,30 @@ independent_roles() {
     cp "$work/independent-read-$label-before-fold.out" "$JOURNEY_KEEP_RECEIPTS/checkpoint-before-fold-${label// /-}.txt" 2>/dev/null
   fi
   if [[ $folded -ne 0 ]]; then
-    fail "$label: fold of the booking named by the given reference (the registry named by its state token): exit $folded: $(head -c 300 "$fold_dir.err") $(jq -c '{outcome, cause, reason}' "$fold_dir.out" 2>/dev/null | head -c 500)"
+    fail "$label: fold by the state token alone, no --pending: exit $folded: $(head -c 300 "$fold_dir.err") $(jq -c '{outcome, cause, reason}' "$fold_dir.out" 2>/dev/null | head -c 500)"
     return
   fi
-  ok "$label: the folder (own wallet folder.skey, own directory and state, the state token and the provider) folded the booking whose reference it was GIVEN from the registrant's receipt; discovery of the booked request from the chain is not demonstrated (issue 631)"
+  # what the folder held, asked, and was given: no reference, nothing of the registrant's, the booking found by the command itself and named by its own receipt
+  folded_outputs=$(jq -r '[.folded[]?.output] | join(" ")' "$fold_dir.out" 2>/dev/null)
+  if [[ ! -s $fold_dir.args ]] || grep -q -e '--pending' -e "$booking_out" -e "$booking_tx" -e payment.skey -e "independent-register-$label" "$fold_dir.args" \
+    || [[ $(ls -A "$fold_dir" | tr '\n' ' ') != "state " ]]; then
+    fail "$label: the folder held more than the state token, the provider and its own wallet: arguments '$(tr '\n' ' ' <"$fold_dir.args")', directory '$(ls -A "$fold_dir" | tr '\n' ' ')'"
+  elif [[ $folded_outputs == "$booking_out" ]] && [[ $(sends) =~ ^[0-9]+$ && $(sends) -gt $sends_before ]]; then
+    ok "$label: the folder (own wallet folder.skey, own directory and state, the state token and the provider, no --pending, no reference, nothing of the registrant's) found the booking $booking_out on the chain and folded exactly it; the provider received its submission"
+  else
+    fail "$label: the fold without --pending did not fold the booking: folded '$folded_outputs', expected '$booking_out', sends $sends_before -> $(sends)"
+  fi
+  # the control: the same folder again. The booking is spent, nothing on the chain is left to fold: Singular's own refusal, a failing exit and no submission
+  again=$work/independent-fold-again-$label
+  mkdir -p "$again"
+  sends_before=$(sends)
+  ( cd "$again" && env -i PATH="$PATH" HOME="$again" XDG_STATE_HOME="$again/state" "$ckeri" "${fold_args[@]}" >"$again.out" 2>"$again.err" )
+  nothing=$?
+  if [[ $nothing -ne 0 ]] && grep -q 'there is nothing to fold yet' "$again.err" && grep -q 'nothing was submitted; nothing was spent' "$again.err" && [[ $(sends) == "$sends_before" ]]; then
+    ok "$label: CONTROL: the same folder, with the booking already folded, finds nothing: exit $nothing, Singular's 'there is nothing to fold yet', nothing submitted"
+  else
+    fail "$label: the control fold, with nothing left on the chain, did not refuse as nothing to fold: exit $nothing, sends $sends_before -> $(sends): $(head -c 400 "$again.err")"
+  fi
   read_status after-fold
   read_code=$?
   [[ -z ${JOURNEY_KEEP_RECEIPTS:-} ]] || cp "$work/independent-read-$label-after-fold.out" "$JOURNEY_KEEP_RECEIPTS/checkpoint-after-fold-${label// /-}.txt" 2>/dev/null

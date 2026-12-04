@@ -916,7 +916,7 @@ check-journey-guards:
     nix shell github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#jq github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#perl --command bash -c './offchain/e2e/test-journey-guards.sh && ./offchain/e2e/test-journey-guards-mutants.sh'
 
 # The user guide's deploy / register / fold workflow against the packaged command: the guide's commands are accepted by its reader, and the reference extracted from a real registration
-# receipt reaches Bob's fold as --pending (the old guide is the control, and mutants of the guide must fail the check). The folder's reference stays a declared input (#631).
+# receipt is not handed to Bob's fold: the fold is given no reference and finds the booked request on the chain (#631); the old guide is the control, and mutants of the guide must fail the check.
 check-registry-journey-guide:
     ckeri="$(nix build --quiet --no-link --no-write-lock-file --print-out-paths ./offchain#ckeri)/bin/ckeri" \
         && old="$(mktemp)" && git show 622fd76a6794e8060820dcdd79e1a32058169233:docs/user/registry-journey.md >"$old" \

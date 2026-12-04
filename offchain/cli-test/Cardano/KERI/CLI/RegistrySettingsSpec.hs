@@ -90,7 +90,7 @@ spec = describe "#621 the settings of each registry command, from the line the s
             refused (line ["--rotation-export", "rotation.cesr"]) >>= (`shouldSatisfy` startingWith "ckeri: missing --aid")
             refused (line ["--aid", "Dexample"]) >>= (`shouldSatisfy` startingWith "ckeri: missing --rotation-export")
     describe "registry fold" $
-        it "collects every --pending in the order given, and none is an empty list the command itself refuses" $ do
+        it "collects every --pending in the order given, and none is an empty list: the fold then discovers the booked requests" $ do
             let line extra = ["registry", "fold"] <> signedBy <> files <> extra
             parsed (line ["--pending", "aa#1", "--pending", "bb#2"]) >>= \case
                 Right (RegistryFold s) -> rfPending s `shouldBe` ["aa#1", "bb#2"]

@@ -535,6 +535,16 @@ expect_failure_path \
   "registry-option-marker" \
   env SINGULAR_BLUEPRINT=registry-environment-marker/plutus.json \
   "$ckeri" "${precedence_line[@]}" --config "$workspace/registry.json" --blueprint registry-option-marker/plutus.json
+# a fold that names no request is a line the reader accepts (#631): the booked request is found on the chain, so the line reaches the blueprint it is given, as the line that names one does
+no_pending_line=(
+  registry fold --network-magic 42 --state-token "$state_token"
+  --koios-url http://koios.invalid/api/v1 --wallet-skey "$workspace/none.skey"
+)
+expect_failure_path \
+  "registry-config-marker" \
+  "$ckeri" "${no_pending_line[@]}" --config "$workspace/registry.json"
+no_pending_output="$("$ckeri" "${no_pending_line[@]}" --config "$workspace/registry.json" 2>&1)" || true
+reject_contains no-pending-fold "pending" "$no_pending_output"
 printf '{"release-identity-out":"registry-config-marker/identity.json"}\n' >"$workspace/own-key.json"
 own_refused="$("$ckeri" registry deploy --config "$workspace/own-key.json" --koios-url http://koios.invalid/api/v1 --network-magic 42 \
   --wallet-skey "$workspace/none.skey" --blueprint "$workspace/none.skey" --registration-cost 1 --minimum-tip 1 --process-time 1 --booking-width 1 \

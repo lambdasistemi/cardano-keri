@@ -8,7 +8,7 @@ Each generation of the registry has the identities its own compiled scripts give
 deployed generation's from its committed blueprint (@KERI_CHECKPOINT_BLUEPRINT@), the
 attested generation's, with the reader inside its booking attestation and application and
 the two policies that mint the change attestation the checkpoint requires, from the current
-source build (@KERI_ATTESTED_BLUEPRINT@). These examples derive both over the same terms and
+source build (@KERI_HISTORICAL_ATTESTED_BLUEPRINT@). These examples derive both over the same terms and
 seed and pin what each generation's identities are: the hash and the applied program size of
 every script, and the policy identifiers. A blueprint of the other generation is refused.
 -}
@@ -83,7 +83,7 @@ seed n = OutputReference (BS.replicate 32 0x77) (fromIntegral n)
 blueprints :: IO (Blueprint, Blueprint)
 blueprints = do
     deployed <- getEnv "KERI_CHECKPOINT_BLUEPRINT" >>= loadBlueprint >>= either fail pure
-    attested <- getEnv "KERI_ATTESTED_BLUEPRINT" >>= loadBlueprint >>= either fail pure
+    attested <- getEnv "KERI_HISTORICAL_ATTESTED_BLUEPRINT" >>= loadBlueprint >>= either fail pure
     pure (deployed, attested)
 
 derive :: Word -> IO (RegistryScripts, AttestedRegistry)

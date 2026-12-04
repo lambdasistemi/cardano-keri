@@ -891,7 +891,7 @@ spec = describe "#351 deploying a registry" $ do
 
     describe "a deployment of the attested generation" $ do
         it "publishes the two policies before the checkpoint's reference script, creates the registry, and registers no stake credential" $ do
-            attested <- loadAttestedBlueprint
+            attested <- getEnv "KERI_HISTORICAL_ATTESTED_BLUEPRINT" >>= loadBlueprint >>= either fail pure
             chainRef <- newIORef (newChain (walletOutputs <> moreFunds))
             outcome <- deployOn noFaults chainRef (requestFor attested testTerms)
             outcomeOf <- expectDeployed outcome
@@ -924,7 +924,7 @@ spec = describe "#351 deploying a registry" $ do
                     fmap (^. referenceScriptTxOutL) (Map.lookup ref (chainOutputs chain))
                         `shouldBe` Just (SJust (mkCageScript (artifactProgram artifact)))
         it "records the signed sizes of its publications, each under the transaction size limit and each paying the fee its signed size costs, beside the deployed generation's" $ do
-            attested <- loadAttestedBlueprint
+            attested <- getEnv "KERI_HISTORICAL_ATTESTED_BLUEPRINT" >>= loadBlueprint >>= either fail pure
             deployedBlueprint <- loadTestBlueprint
             let sizesOn blueprint = do
                     chainRef <- newIORef (newChain (walletOutputs <> moreFunds))
@@ -949,7 +949,7 @@ spec = describe "#351 deploying a registry" $ do
             -- the transaction size limit of the networks (16,384 bytes), which the in-memory chain does not enforce
             all (<= 16_384) (attestedSizes <> deployedSizes) `shouldBe` True
         it "publishes every script a registry of either generation can reach within the transaction size limit, those the deployment publishes and those it does not" $ do
-            attested <- loadAttestedBlueprint
+            attested <- getEnv "KERI_HISTORICAL_ATTESTED_BLUEPRINT" >>= loadBlueprint >>= either fail pure
             deployedBlueprint <- loadTestBlueprint
             let reference = OutputReference (BS.replicate 32 0x77) 0
                 payer = Payer walletAddress (walletOutputs <> moreFunds) singularFundingRules
@@ -1042,7 +1042,7 @@ spec = describe "#351 deploying a registry" $ do
                     <> [PublishFactPolicy, PublishChangePolicy]
                     <> dropWhile (/= PublishCheckpoint) allSteps
         it "is read back by the registry commands' loader from the files it wrote, and not over the other generation's blueprint" $ do
-            attested <- loadAttestedBlueprint
+            attested <- getEnv "KERI_HISTORICAL_ATTESTED_BLUEPRINT" >>= loadBlueprint >>= either fail pure
             deployedBlueprint <- loadTestBlueprint
             chainRef <- newIORef (newChain (walletOutputs <> moreFunds))
             outcome <- deployOn noFaults chainRef (requestFor attested testTerms)
@@ -1087,7 +1087,7 @@ spec = describe "#351 deploying a registry" $ do
             fromLeft (DeploymentDisagrees "loaded") other
                 `shouldBe` DeploymentDisagrees "the record names other attestation policies than the blueprint derives"
         it "reads the deployed generation back over its own blueprint, and refuses it over the attested generation's, as the attested one is refused over the deployed" $ do
-            attested <- loadAttestedBlueprint
+            attested <- getEnv "KERI_HISTORICAL_ATTESTED_BLUEPRINT" >>= loadBlueprint >>= either fail pure
             deployedBlueprint <- loadTestBlueprint
             chainRef <- newIORef (newChain (walletOutputs <> moreFunds))
             outcome <- deployOn noFaults chainRef (requestFor deployedBlueprint testTerms)

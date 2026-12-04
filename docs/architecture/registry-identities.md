@@ -62,8 +62,7 @@ deployed registry runs it yet.
 The two generations are listed in rows of their own. The rows without a heading are the deployed generation's,
 whose blueprint is committed as `offchain/deployed-generation/plutus.json`: its identities are the ones recorded when it
 was deployed, so registries deployed with it stay readable by their own codecs. The rows headed Attested are the
-registry of the attested generation over the same terms and the same reference seed, derived from the current source
-build: its booking attestation, application, state script, fact policy, change policy and checkpoint validator are the
+registry of the attested generation over the same terms and the same reference seed, derived from the build pinned in `offchain/attested-generation/plutus.json`: its booking attestation, application, state script, fact policy, change policy and checkpoint validator are the
 programs its own sources compile to, with the reader inside the booking attestation and the application, and none of
 their identities is asked to equal the deployed generation's. The registry's name follows from the terms and the seed, and
 is the same. The checkpoint validator requires the attestation of the change policy in the transaction's mint field,
@@ -125,7 +124,7 @@ blueprint of the other generation is refused when they are read back.
 | Public Singular commit | the `revision=` line of `onchain/stage-dependencies.sh` |
 | Aiken compiler | the compiler the blueprint records, which the pinned compiler wrote when it built the blueprint from the sources |
 | Terms, script hashes and program bytes of the deployed generation | `bash scripts/registry-identities.sh`, over the blueprint committed as `offchain/deployed-generation/plutus.json` |
-| The rows headed Attested: the booking attestation, the application, the state script, the fact policy, the change policy and the checkpoint validator of the attested generation | the same command, over the current source build, with the same devnet terms and the all-zero reference seed |
+| The rows headed Attested: the booking attestation, the application, the state script, the fact policy, the change policy and the checkpoint validator of the attested generation | the same command, over the pinned pre-joint-witness build, with the same devnet terms and the all-zero reference seed |
 | The whole table against the page | `bash scripts/check-identities.sh` |
 
 `scripts/registry-identities.sh` compiles the scripts from the tracked sources

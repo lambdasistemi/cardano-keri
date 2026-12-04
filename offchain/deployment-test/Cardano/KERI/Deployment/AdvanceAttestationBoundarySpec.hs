@@ -147,14 +147,14 @@ data World = World
 
 {- | The registry, its application and the observers come from the deployed
 generation's blueprint (@KERI_CHECKPOINT_BLUEPRINT@); the two policies and the
-checkpoint that requires their attestation from the current source build
-(@KERI_ATTESTED_BLUEPRINT@). The programs the registry's identity depends on are
+checkpoint that requires their attestation from the pinned pre-joint-witness build
+(@KERI_HISTORICAL_ATTESTED_BLUEPRINT@). The programs the registry's identity depends on are
 the same in both builds (see the examples of the two generations).
 -}
 world :: IO World
 world = do
     deployed <- getEnv "KERI_CHECKPOINT_BLUEPRINT" >>= loadBlueprint >>= either fail pure
-    blueprint <- getEnv "KERI_ATTESTED_BLUEPRINT" >>= loadBlueprint >>= either fail pure
+    blueprint <- getEnv "KERI_HISTORICAL_ATTESTED_BLUEPRINT" >>= loadBlueprint >>= either fail pure
     scripts <-
         either
             fail
@@ -575,7 +575,7 @@ spec = describe "the two-policy advance, as the ledger evaluates it" $ do
     describe "the two generations" $ do
         it "tells the attested blueprint from the deployed generation's, and the observer-era derivations refuse the attested one" $ do
             deployed <- getEnv "KERI_CHECKPOINT_BLUEPRINT" >>= loadBlueprint >>= either fail pure
-            attested <- getEnv "KERI_ATTESTED_BLUEPRINT" >>= loadBlueprint >>= either fail pure
+            attested <- getEnv "KERI_HISTORICAL_ATTESTED_BLUEPRINT" >>= loadBlueprint >>= either fail pure
             blueprintIsAttested deployed `shouldBe` False
             blueprintIsAttested attested `shouldBe` True
             let registry = deriveRegistryScripts stateTemplate terms (OutputReference (BS.replicate 32 0x77) 0)
@@ -594,7 +594,7 @@ spec = describe "the two-policy advance, as the ledger evaluates it" $ do
                 `shouldBe` "3f3203b1338ef778ed4418f78d30f59c39618dd3de631c57cd507873518a6436"
         it "each is the set of programs its own sources compile to: the programs the reader changes are those recorded, and none is asked to equal the other generation's" $ do
             deployed <- getEnv "KERI_CHECKPOINT_BLUEPRINT" >>= validatorCodes
-            attested <- getEnv "KERI_ATTESTED_BLUEPRINT" >>= validatorCodes
+            attested <- getEnv "KERI_HISTORICAL_ATTESTED_BLUEPRINT" >>= validatorCodes
             -- the booking attestation, the application, the hash proof and the four observers read the datum with the reader, and
             -- the checkpoint is the attested one
             sort [title | (title, code) <- attested, Just code' <- [lookup title deployed], code /= code']

@@ -632,6 +632,7 @@
 
               export KERI_CHECKPOINT_BLUEPRINT="${keriDeployedBlueprintPath}"
               export KERI_ATTESTED_BLUEPRINT="${keriBlueprintPath}"
+              export KERI_HISTORICAL_ATTESTED_BLUEPRINT="${./attested-generation/plutus.json}"
               if [ ! -s "$KERI_CHECKPOINT_BLUEPRINT" ]; then
                 echo "FAIL: KERI_CHECKPOINT_BLUEPRINT is unset or empty; runDeployWith's complete entrypoint property cannot run" >&2
                 exit 1
@@ -1225,6 +1226,7 @@
                 # CKERI_ATTESTED_BLUEPRINT override).
                 export CKERI_BLUEPRINT="''${CKERI_BLUEPRINT:-${keriDeployedBlueprintPath}}"
                 export CKERI_ATTESTED_BLUEPRINT="''${CKERI_ATTESTED_BLUEPRINT:-${blueprint}}"
+                export KERI_HISTORICAL_ATTESTED_BLUEPRINT="${./attested-generation/plutus.json}"
                 export SSL_CERT_FILE="''${SSL_CERT_FILE:-${pkgs.cacert}/etc/ssl/certs/ca-bundle.crt}"
                 exec ${ckeriExe}/bin/ckeri "$@"
               '';
@@ -1235,6 +1237,7 @@
               text = ''
                 export KERI_CHECKPOINT_BLUEPRINT="${keriDeployedBlueprintPath}"
                 export KERI_ATTESTED_BLUEPRINT="${blueprint}"
+                export KERI_HISTORICAL_ATTESTED_BLUEPRINT="${./attested-generation/plutus.json}"
                 export KERI_BOARD_MANIFEST="${inputs.deployPreprod}/board-manifest.json"
                 # #263: the recovered deployed board artifact, distinct from
                 # the source-built checkpoint blueprint above.
@@ -1274,6 +1277,7 @@
                 # the blueprint of the deployed generation, unless a control names another to be judged
                 export KERI_CHECKPOINT_BLUEPRINT="''${KERI_CHECKPOINT_BLUEPRINT:-${keriDeployedBlueprintPath}}"
                 export KERI_ATTESTED_BLUEPRINT="${blueprint}"
+                export KERI_HISTORICAL_ATTESTED_BLUEPRINT="${./attested-generation/plutus.json}"
                 export KERI_BOARD_MANIFEST="${inputs.deployPreprod}/board-manifest.json"
                 export KERI_BOARD_BLUEPRINT="${inputs.deployPreprod}/endpoint-board-blueprint.json"
                 exec ${deploymentTestsExe}/bin/deployment-tests "$@"
@@ -1317,6 +1321,7 @@
                 export KERI_CAGE_BLUEPRINT="${blueprint}"
                 export KERI_CHECKPOINT_BLUEPRINT="${keriDeployedBlueprintPath}"
                 export KERI_ATTESTED_BLUEPRINT="${blueprint}"
+                export KERI_HISTORICAL_ATTESTED_BLUEPRINT="${./attested-generation/plutus.json}"
                 cd "${inputs.cardano-node-clients}"
                 e2e-tests --fail-on=empty --match "through a full handover"
                 if [[ "''${1:-}" == "--joint-witness-only" ]]; then exit 0; fi
@@ -1356,6 +1361,7 @@
                 export KERI_CAGE_BLUEPRINT="${blueprint}"
                 export KERI_CHECKPOINT_BLUEPRINT="${keriDeployedBlueprintPath}"
                 export KERI_ATTESTED_BLUEPRINT="${blueprint}"
+                export KERI_HISTORICAL_ATTESTED_BLUEPRINT="${./attested-generation/plutus.json}"
                 cd "${inputs.cardano-node-clients}"
                 exec e2e-tests --match "#351 measurement" "$@"
               '';
@@ -1384,6 +1390,7 @@
                 export E2E_GENESIS_DIR="${inputs.cardano-node-clients}/e2e-test/genesis"
                 export KERI_CHECKPOINT_BLUEPRINT="${keriDeployedBlueprintPath}"
                 export KERI_ATTESTED_BLUEPRINT="${blueprint}"
+                export KERI_HISTORICAL_ATTESTED_BLUEPRINT="${./attested-generation/plutus.json}"
                 cd "${inputs.cardano-node-clients}"
                 exec e2e-tests --match "#175 follower live leg" "$@"
               '';
@@ -2193,6 +2200,7 @@
           devShells.default = project.shell.overrideAttrs (_previous: {
             KERI_CHECKPOINT_BLUEPRINT = keriDeployedBlueprintPath;
             KERI_ATTESTED_BLUEPRINT = keriBlueprintPath;
+            KERI_HISTORICAL_ATTESTED_BLUEPRINT = "${./attested-generation/plutus.json}";
             # #263: same reasoning as the line above -- the focused commands
             # `nix develop -c cabal run local-write-path-tests` and
             # `... deployment-tests` must observe the SAME board binding the

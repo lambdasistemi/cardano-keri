@@ -1,0 +1,434 @@
+{-# LANGUAGE OverloadedStrings #-}
+
+{- |
+Module      : Cardano.KERI.Deployment.BundleInspection
+Description : What a wallet owner checks in an unsigned bundle before signing it.
+
+The transactions of a Singular bundle are unsigned. Before they are signed, each one is read against the chain it will leave for: the
+live protocol parameters, the tip, and the outputs its inputs, reference inputs and collateral name. A transaction of the bundle may spend
+what an earlier one of the same bundle creates, so those outputs are laid over what the chain holds, in the bundle's order.
+
+Every check names one thing the owner would otherwise take on trust:
+
+* @inputs-resolved@: every input, reference input and collateral input is an output the chain holds or an earlier transaction of the bundle creates;
+* @inputs-unspent@: none of the chain's outputs it names is already spent;
+* @minimum-fee@: the fee is at least the minimum recomputed from the size the signed transaction will have (dummy witnesses of the expected key
+  count), the execution prices and the bytes of the reference scripts it reads;
+* @script-integrity@: the integrity hash the body states is the one recomputed from the live cost models of the languages it uses, its redeemers and its datums;
+* @signed-size@: the signed size is within the transaction size limit;
+* @execution-budget@: the redeemers' budgets are evaluated (none is the placeholder) and their total is within the transaction limits;
+* @collateral@: a transaction with scripts names collateral within the limit at key addresses of the payer, whose net lovelace covers the
+  percentage of the fee, carries no assets, and agrees with the total collateral the body states;
+* @balance@: inputs and minted value equal outputs and fee, exactly;
+* @payer@: the fee is paid from the payer's outputs and the collateral return goes back to the payer;
+* @validity@: the validity upper bound is finite, is the deadline the bundle records, and is after the tip.
+
+A check that cannot be computed because an input is not resolved fails; it is never skipped.
+-}
+module Cardano.KERI.Deployment.BundleInspection (
+    Reads (..),
+    Verdict (..),
+    Finding (..),
+    TransactionReport (..),
+    Control (..),
+    controls,
+    inspectBundle,
+    inspectDecoded,
+    inspectTransaction,
+    reportPasses,
+    findingNames,
+) where
+
+import Cardano.Crypto.DSIGN.Class (rawDeserialiseSigDSIGN, rawDeserialiseVerKeyDSIGN)
+import Cardano.Crypto.Hash.Class (hashToTextAsHex)
+import Cardano.Ledger.Address (Addr (..))
+import Cardano.Ledger.Allegra.Scripts (ValidityInterval (..))
+import Cardano.Ledger.Alonzo.PParams (ppCollateralPercentageL, ppMaxCollateralInputsL, ppMaxTxExUnitsL)
+import Cardano.Ledger.Alonzo.Scripts (ExUnits (..))
+import Cardano.Ledger.Alonzo.TxWits (Redeemers (..))
+import Cardano.Ledger.Api (
+    PParams,
+    addrTxWitsL,
+    bodyTxL,
+    collateralInputsTxBodyL,
+    collateralReturnTxBodyL,
+    datsTxWitsL,
+    feeTxBodyL,
+    inputsTxBodyL,
+    mintTxBodyL,
+    outputsTxBodyL,
+    ppMaxTxSizeL,
+    rdmrsTxWitsL,
+    referenceInputsTxBodyL,
+    scriptIntegrityHashTxBodyL,
+    totalCollateralTxBodyL,
+    valueTxOutL,
+    vldtTxBodyL,
+    witsTxL,
+ )
+import Cardano.Ledger.Api.Tx (estimateMinFeeTx, sizeTxF, txIdTx)
+import Cardano.Ledger.Api.Tx.Out (TxOut, addrTxOutL)
+import Cardano.Ledger.BaseTypes (StrictMaybe (..), mkTxIxPartial)
+import Cardano.Ledger.Coin (Coin (..))
+import Cardano.Ledger.Conway (ConwayEra)
+import Cardano.Ledger.Conway.PParams ()
+import Cardano.Ledger.Credential (Credential (..))
+import Cardano.Ledger.Hashes (extractHash)
+import Cardano.Ledger.Keys (VKey (..))
+import Cardano.Ledger.Keys.WitVKey (WitVKey (..))
+import Cardano.Ledger.Mary.Value (MaryValue (..), MultiAsset, filterMultiAsset, mapMaybeMultiAsset)
+import Cardano.Ledger.Slot (SlotNo (..))
+import Cardano.Ledger.TxIn (TxId (..), TxIn (..))
+import Cardano.Tx.Ledger (ConwayTx)
+import Cardano.Tx.Scripts (computeScriptIntegrity, languagesUsedInTx, refScriptsSize)
+import Cardano.Tx.Witnesses (estimatedKeyWitnessCount)
+import Data.ByteString qualified as BS
+import Data.Foldable (toList)
+import Data.List.NonEmpty (NonEmpty (..))
+import Data.Map.Strict (Map)
+import Data.Map.Strict qualified as Map
+import Data.Maybe (fromMaybe)
+import Data.Set (Set)
+import Data.Set qualified as Set
+import Data.Text (Text)
+import Data.Text qualified as Text
+import Data.Word (Word64, Word8)
+import Lens.Micro ((%~), (&), (.~), (^.))
+import Singular.Registry.Bundle (BundleTransaction (..), decodeTransactionEnvelope)
+
+import Cardano.Crypto.DSIGN (SignedDSIGN (..))
+
+-- | What the chain tells, read before the inspection: the live parameters, the tip, the outputs the bundle names that the chain holds, and which of them are spent.
+data Reads = Reads
+    { readParams :: PParams ConwayEra
+    , readTipSlot :: SlotNo
+    , readOutputs :: Map TxIn (TxOut ConwayEra)
+    , readSpent :: Set TxIn
+    , readPayer :: [Addr]
+    -- ^ the addresses that must sign, as the bundle names them
+    }
+
+data Verdict = Passed | Failed
+    deriving stock (Eq, Show)
+
+-- | One check of one transaction: its name, its verdict and the numbers behind it.
+data Finding = Finding
+    { findingName :: Text
+    , findingVerdict :: Verdict
+    , findingDetail :: Text
+    }
+    deriving stock (Eq, Show)
+
+data TransactionReport = TransactionReport
+    { reportPosition :: Int
+    -- ^ the place in the bundle, from 1
+    , reportIdentity :: Text
+    , reportFindings :: [Finding]
+    }
+    deriving stock (Eq, Show)
+
+-- | The names of the checks, in the order they are reported for each transaction.
+findingNames :: [Text]
+findingNames =
+    [ "inputs-resolved"
+    , "inputs-unspent"
+    , "minimum-fee"
+    , "script-integrity"
+    , "signed-size"
+    , "execution-budget"
+    , "collateral"
+    , "balance"
+    , "payer"
+    , "validity"
+    ]
+
+reportPasses :: [TransactionReport] -> Bool
+reportPasses reports =
+    not (null reports)
+        && all (\r -> map findingName (reportFindings r) == findingNames && all ((== Passed) . findingVerdict) (reportFindings r)) reports
+
+{- | Every transaction of the bundle, in its order, against the chain reads, with the outputs of the earlier transactions of the bundle laid over
+them. A transaction whose envelope does not decode is one failed finding for each check.
+-}
+inspectBundle :: Reads -> NonEmpty BundleTransaction -> [TransactionReport]
+inspectBundle chain transactions =
+    inspectDecoded chain [(bundleTxDeadline entry, decodeTransactionEnvelope (bundleTxEnvelope entry)) | entry <- toList transactions]
+
+-- | The same, for transactions already decoded (or not decodable), each with the deadline its bundle records.
+inspectDecoded :: Reads -> [(Maybe Word64, Either String ConwayTx)] -> [TransactionReport]
+inspectDecoded chain decoded = go Map.empty (zip [1 ..] decoded)
+  where
+    go _ [] = []
+    go created ((position, (deadlineOf, parsed)) : rest) = case parsed of
+        Left refusal ->
+            TransactionReport position "undecodable" [Finding name Failed (Text.pack refusal) | name <- findingNames] : go created rest
+        Right tx ->
+            let known = Map.union created (readOutputs chain)
+                report = TransactionReport position (txIdHex tx) (inspectTransaction chain known deadlineOf tx)
+                made = Map.fromList [(TxIn (txIdTx tx) (mkTxIxPartial (toInteger ix)), out) | (ix, out) <- zip [0 :: Int ..] (toList (tx ^. bodyTxL . outputsTxBodyL))]
+             in report : go (Map.union made created) rest
+
+-- | The checks for one transaction, given the outputs it can resolve and the deadline its bundle records for it.
+inspectTransaction :: Reads -> Map TxIn (TxOut ConwayEra) -> Maybe Word64 -> ConwayTx -> [Finding]
+inspectTransaction chain known deadline tx =
+    [ resolved
+    , unspent
+    , whenResolved minimumFee
+    , whenResolved scriptIntegrity
+    , whenResolved signedSize
+    , executionBudget
+    , whenResolved collateral
+    , whenResolved balance
+    , whenResolved payer
+    , validity
+    ]
+  where
+    pp = readParams chain
+    body = tx ^. bodyTxL
+    spent = body ^. inputsTxBodyL
+    refs = body ^. referenceInputsTxBodyL
+    colls = body ^. collateralInputsTxBodyL
+    needed = Set.unions [spent, refs, colls]
+    missing = Set.filter (`Map.notMember` known) needed
+    utxoList = [(i, o) | i <- Set.toList needed, Just o <- [Map.lookup i known]]
+    spentList = [(i, o) | (i, o) <- utxoList, Set.member i spent]
+    fee = body ^. feeTxBodyL
+    Redeemers redeemerMap = tx ^. witsTxL . rdmrsTxWitsL
+    hasScripts = not (Map.null redeemerMap)
+
+    whenResolved check
+        | Set.null missing = check
+        | otherwise = Finding (findingNameOf check) Failed ("not computed: " <> Text.pack (show (Set.size missing)) <> " named output(s) unresolved")
+    findingNameOf = findingName
+
+    resolved
+        | Set.null missing = Finding "inputs-resolved" Passed (Text.pack (show (Set.size needed)) <> " outputs named, all resolved")
+        | otherwise = Finding "inputs-resolved" Failed ("unresolved: " <> Text.intercalate ", " (map renderIn (Set.toList missing)))
+    unspent =
+        let spentOnChain = Set.filter (`Set.member` readSpent chain) needed
+         in if Set.null spentOnChain
+                then Finding "inputs-unspent" Passed "no named chain output is spent"
+                else Finding "inputs-unspent" Failed ("spent: " <> Text.intercalate ", " (map renderIn (Set.toList spentOnChain)))
+
+    keyWitnessCount = estimatedKeyWitnessCount body (Set.union spent colls) utxoList
+    referenceBytes = refScriptsSize (Set.union spent refs) utxoList
+    signed = tx & witsTxL . addrTxWitsL .~ Set.fromList (map dummyWitness [1 .. keyWitnessCount])
+
+    minimumFee =
+        let minimum' = estimateMinFeeTx pp tx keyWitnessCount 0 referenceBytes
+         in verdict
+                "minimum-fee"
+                (fee >= minimum')
+                ("fee " <> coin fee <> ", minimum " <> coin minimum' <> " (" <> int keyWitnessCount <> " key witnesses, " <> int referenceBytes <> " reference script bytes)")
+
+    scriptIntegrity =
+        let languages = languagesUsedInTx tx utxoList
+            expected = computeScriptIntegrity languages pp (tx ^. witsTxL . rdmrsTxWitsL) (tx ^. witsTxL . datsTxWitsL)
+            stated = body ^. scriptIntegrityHashTxBodyL
+         in verdict
+                "script-integrity"
+                (stated == expected)
+                ("stated " <> renderHash stated <> ", recomputed " <> renderHash expected <> " from " <> int (Set.size languages) <> " language view(s)")
+
+    signedSize =
+        let size = toInteger (signed ^. sizeTxF)
+            limit = toInteger (pp ^. ppMaxTxSizeL)
+         in verdict "signed-size" (size <= limit) ("signed size " <> Text.pack (show size) <> " bytes, limit " <> Text.pack (show limit))
+
+    executionBudget =
+        let units = [u | (_, u) <- Map.elems redeemerMap]
+            ExUnits memory steps = foldr (\(ExUnits m s) (ExUnits m' s') -> ExUnits (m + m') (s + s')) (ExUnits 0 0) units
+            ExUnits limitMemory limitSteps = pp ^. ppMaxTxExUnitsL
+            placeholders = length [() | ExUnits 0 0 <- units]
+         in verdict
+                "execution-budget"
+                (placeholders == 0 && memory <= limitMemory && steps <= limitSteps)
+                ( int (length units)
+                    <> " redeemer(s), "
+                    <> int placeholders
+                    <> " with the placeholder budget; total memory "
+                    <> Text.pack (show memory)
+                    <> " of "
+                    <> Text.pack (show limitMemory)
+                    <> ", steps "
+                    <> Text.pack (show steps)
+                    <> " of "
+                    <> Text.pack (show limitSteps)
+                )
+
+    collateral
+        | not hasScripts = Finding "collateral" Passed "no redeemer: no collateral is required"
+        | otherwise =
+            let inputs = [o | (i, o) <- utxoList, Set.member i colls]
+                returned = case body ^. collateralReturnTxBodyL of
+                    SJust o -> Just o
+                    SNothing -> Nothing
+                inputValue = foldMap (^. valueTxOutL) inputs
+                MaryValue (Coin inputCoin) _ = inputValue
+                MaryValue (Coin returnedCoin) returnedAssets = maybe mempty (^. valueTxOutL) returned
+                MaryValue _ inputAssets = inputValue
+                netAssets = netMulti inputAssets returnedAssets
+                netCoin = inputCoin - returnedCoin
+                Coin feeCoin = fee
+                percent = toInteger (pp ^. ppCollateralPercentageL)
+                required = (feeCoin * percent + 99) `div` 100
+                limit = fromIntegral (pp ^. ppMaxCollateralInputsL) :: Int
+                atKeys = all (isKeyPayment . (^. addrTxOutL)) inputs
+                stated = case body ^. totalCollateralTxBodyL of
+                    SJust (Coin c) -> Just c
+                    SNothing -> Nothing
+                statedOk = maybe True (== netCoin) stated
+                ok =
+                    not (Set.null colls)
+                        && Set.size colls <= limit
+                        && atKeys
+                        && netAssets == mempty
+                        && netCoin >= required
+                        && statedOk
+             in verdict
+                    "collateral"
+                    ok
+                    ( int (Set.size colls)
+                        <> " collateral input(s) of "
+                        <> int limit
+                        <> " allowed, at key addresses "
+                        <> Text.pack (show atKeys)
+                        <> "; net "
+                        <> Text.pack (show netCoin)
+                        <> " lovelace against "
+                        <> Text.pack (show required)
+                        <> " required ("
+                        <> Text.pack (show percent)
+                        <> "% of the fee), net assets "
+                        <> (if netAssets == mempty then "none" else "present")
+                        <> ", total collateral stated "
+                        <> maybe "none" (Text.pack . show) stated
+                    )
+
+    balance =
+        let inputValue = foldMap ((^. valueTxOutL) . snd) spentList
+            outputValue = foldMap (^. valueTxOutL) (body ^. outputsTxBodyL)
+            MaryValue (Coin inCoin) inAssets = inputValue
+            MaryValue (Coin outCoin) outAssets = outputValue
+            Coin feeCoin = fee
+            minted = body ^. mintTxBodyL
+            producedAssets = outAssets <> negateMulti minted
+            coinOk = inCoin == outCoin + feeCoin
+            assetsOk = netMulti inAssets producedAssets == mempty
+         in verdict
+                "balance"
+                (coinOk && assetsOk)
+                ( "inputs "
+                    <> Text.pack (show inCoin)
+                    <> " lovelace; outputs "
+                    <> Text.pack (show outCoin)
+                    <> " and fee "
+                    <> Text.pack (show feeCoin)
+                    <> "; assets balance with the mint: "
+                    <> Text.pack (show assetsOk)
+                )
+
+    payer =
+        let payers = readPayer chain
+            collateralInputs = [o | (i, o) <- utxoList, Set.member i colls]
+            collateralAtPayer = all (\o -> (o ^. addrTxOutL) `elem` payers) collateralInputs
+            returnAtPayer = case body ^. collateralReturnTxBodyL of
+                SJust o -> (o ^. addrTxOutL) `elem` payers
+                SNothing -> True
+            paidFromPayer = any (\(_, o) -> (o ^. addrTxOutL) `elem` payers) spentList
+         in verdict
+                "payer"
+                (paidFromPayer && collateralAtPayer && returnAtPayer)
+                ( "a spent input is the payer's: "
+                    <> Text.pack (show paidFromPayer)
+                    <> "; collateral inputs at the payer: "
+                    <> Text.pack (show collateralAtPayer)
+                    <> "; collateral return at the payer: "
+                    <> Text.pack (show returnAtPayer)
+                )
+
+    validity =
+        let ValidityInterval lower upper = body ^. vldtTxBodyL
+            SlotNo tip = readTipSlot chain
+         in case upper of
+                SNothing -> Finding "validity" Failed "no upper bound"
+                SJust (SlotNo end) ->
+                    verdict
+                        "validity"
+                        (deadline == Just end && end > tip && maybe True (\(SlotNo l) -> l <= end) (strictToMaybe lower))
+                        ("upper bound slot " <> Text.pack (show end) <> ", bundle's deadline " <> maybe "none" (Text.pack . show) deadline <> ", tip slot " <> Text.pack (show tip))
+
+    verdict name ok = Finding name (if ok then Passed else Failed)
+    strictToMaybe (SJust x) = Just x
+    strictToMaybe SNothing = Nothing
+
+-- | The body's identity as the bundle and Singular's receipts spell it: 64 hexadecimal digits.
+txIdHex :: ConwayTx -> Text
+txIdHex tx = let TxId h = txIdTx tx in hashToTextAsHex (extractHash h)
+
+renderIn :: TxIn -> Text
+renderIn (TxIn txId ix) = Text.pack (show txId) <> "#" <> Text.pack (show ix)
+
+coin :: Coin -> Text
+coin (Coin c) = Text.pack (show c) <> " lovelace"
+
+int :: Int -> Text
+int = Text.pack . show
+
+renderHash :: (Show a) => StrictMaybe a -> Text
+renderHash (SJust h) = Text.pack (show h)
+renderHash SNothing = "none"
+
+isKeyPayment :: Addr -> Bool
+isKeyPayment (Addr _ (KeyHashObj _) _) = True
+isKeyPayment _ = False
+
+-- | A key witness of no signature at all, distinct by its index: what the signed transaction will carry, for its size.
+dummyWitness :: Int -> WitVKey kr
+dummyWitness n =
+    let vk = fromMaybe (error "dummy verification key") (rawDeserialiseVerKeyDSIGN (BS.pack (replicate 31 0 <> [fromIntegral n :: Word8])))
+        sig = fromMaybe (error "dummy signature") (rawDeserialiseSigDSIGN (BS.replicate 64 0))
+     in WitVKey (VKey vk) (SignedDSIGN sig)
+
+-- | What is left of the first assets after the second are taken from them, the zero entries dropped.
+netMulti :: MultiAsset -> MultiAsset -> MultiAsset
+netMulti a b = filterMultiAsset (\_ _ q -> q /= 0) (a <> negateMulti b)
+
+negateMulti :: MultiAsset -> MultiAsset
+negateMulti = mapMaybeMultiAsset (\_ _ q -> Just (negate q))
+
+{- | A deliberate violation of one thing the inspection claims to check, applied in memory to the decoded transactions or to the reads, and the
+check that must refuse it. A refusal control passes only when the inspection fails exactly there: a check that cannot fail is not a check.
+-}
+data Control = Control
+    { controlName :: Text
+    , controlFails :: Text
+    -- ^ the check that must fail
+    , controlReads :: Reads -> Reads
+    , controlTx :: Reads -> ConwayTx -> ConwayTx
+    }
+
+controls :: [Control]
+controls =
+    [ transaction "fee-zero" "minimum-fee" (\_ tx -> tx & bodyTxL . feeTxBodyL .~ Coin 0)
+    , transaction "integrity-dropped" "script-integrity" (\_ tx -> tx & bodyTxL . scriptIntegrityHashTxBodyL .~ SNothing)
+    , transaction "placeholder-budget" "execution-budget" (\_ tx -> tx & witsTxL . rdmrsTxWitsL %~ \(Redeemers m) -> Redeemers (Map.map (\(d, _) -> (d, ExUnits 0 0)) m))
+    , transaction "budget-over-limit" "execution-budget" $ \chain tx ->
+        let ExUnits limitMemory _ = readParams chain ^. ppMaxTxExUnitsL
+         in tx & witsTxL . rdmrsTxWitsL %~ \(Redeemers m) -> Redeemers (Map.map (\(d, _) -> (d, ExUnits (limitMemory + 1) 1)) m)
+    , transaction "collateral-dropped" "collateral" (\_ tx -> tx & bodyTxL . collateralInputsTxBodyL .~ Set.empty)
+    , transaction "fee-plus-one" "balance" (\_ tx -> tx & bodyTxL . feeTxBodyL %~ \(Coin c) -> Coin (c + 1))
+    , transaction "input-invented" "inputs-resolved" $ \_ tx ->
+        tx
+            & bodyTxL . inputsTxBodyL %~ \ins -> case Set.toList ins of
+                TxIn producer _ : _ -> Set.insert (TxIn producer (mkTxIxPartial 65000)) ins
+                [] -> ins
+    , transaction "validity-expired" "validity" $ \chain tx ->
+        tx & bodyTxL . vldtTxBodyL %~ \(ValidityInterval lower _) -> ValidityInterval lower (SJust (readTipSlot chain))
+    , transaction "no-upper-bound" "validity" (\_ tx -> tx & bodyTxL . vldtTxBodyL %~ \(ValidityInterval lower _) -> ValidityInterval lower SNothing)
+    , Control "size-limit-lowered" "signed-size" (\chain -> chain{readParams = readParams chain & ppMaxTxSizeL .~ 1000}) (\_ tx -> tx)
+    , Control "payer-unknown" "payer" (\chain -> chain{readPayer = []}) (\_ tx -> tx)
+    , Control "outputs-all-spent" "inputs-unspent" (\chain -> chain{readSpent = Map.keysSet (readOutputs chain)}) (\_ tx -> tx)
+    ]
+  where
+    transaction name check = Control name check id

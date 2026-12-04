@@ -1318,6 +1318,8 @@
             cardanoNode = inputs.cardano-node.packages.${system}.cardano-node;
             e2eExe = project.hsPkgs.cardano-keri.components.tests.e2e-tests;
             ckeriExe = project.hsPkgs.cardano-keri.components.exes.ckeri;
+            # the test helper that inspects an unsigned bundle against the chain before it is signed (not a product command)
+            inspectorExe = project.hsPkgs.cardano-keri.components.exes.ckeri-inspect-bundle;
             deploymentTestsExe =
               project.hsPkgs.cardano-keri.components.tests.deployment-tests;
             ckeriRunner = pkgs.writeShellApplication {
@@ -1497,7 +1499,8 @@
                   ${inputs.singularDevnet.packages.${system}.singular}/bin/singular \
                   ${ckeriExe}/bin/ckeri \
                   ${blueprint} \
-                  ${inputs.singularBlueprint.packages.${system}.open-datum-blueprint}
+                  ${inputs.singularBlueprint.packages.${system}.open-datum-blueprint} \
+                  ${inspectorExe}/bin/ckeri-inspect-bundle
               '';
             };
             cageRunner = pkgs.writeShellApplication {

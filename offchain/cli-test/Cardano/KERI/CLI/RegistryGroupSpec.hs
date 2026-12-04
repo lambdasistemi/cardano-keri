@@ -14,7 +14,8 @@ the command it was.
 module Cardano.KERI.CLI.RegistryGroupSpec (spec) where
 
 import Cardano.KERI.CLI (Instructions (..))
-import Cardano.KERI.Deployment.RegistryCommand (RegistryDeploySettings (..))
+import Cardano.KERI.Deployment.Registry (RegistryTerms (registryMaxEquivocators))
+import Cardano.KERI.Deployment.RegistryCommand (RegistryDeploySettings (..), registryTermsOf)
 import Cardano.KERI.Deployment.RegistryProvider (ProviderChoice (..))
 import Data.Char (toUpper)
 import Data.List (isInfixOf)
@@ -96,6 +97,24 @@ argumentsOf options = concat [[name, value] | (name, value) <- options]
 
 spec :: Spec
 spec = describe "#351 ckeri registry deploy: the command surface" $ do
+    describe "the creator's maximum equivocators" $ do
+        let deploy bound = parseWith [] (["registry", "deploy"] <> argumentsOf (filter ((/= "--max-equivocators") . fst) deployOptions) <> bound)
+        mapM_
+            ( \bound -> it ("binds " <> show bound <> " to the deployment terms") $ do
+                result <- deploy ["--max-equivocators", show bound]
+                case result of
+                    Right (RegistryDeploy settings) -> registryMaxEquivocators (registryTermsOf settings) `shouldBe` Just bound
+                    other -> expectationFailure (showResult other)
+            )
+            [0, 3]
+        mapM_
+            ( \(label, arguments) -> it ("refuses " <> label) $ do
+                result <- deploy arguments
+                case result of
+                    Left _ -> pure ()
+                    Right _ -> expectationFailure "deployment accepted an absent or negative bound"
+            )
+            [("a missing bound", []), ("a negative bound", ["--max-equivocators", "-1"])]
     it "parses every option to its own setting" $ do
         result <- parseWith [] (["registry", "deploy"] <> argumentsOf deployOptions)
         case result of

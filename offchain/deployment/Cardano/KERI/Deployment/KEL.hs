@@ -896,8 +896,9 @@ replayJointWriter bound writer stream = do
             unless (replayed == projected) $ Left (WriterDoesNotProject (cdNativeSn projected))
             pure replayed
 
--- | Validate every establishment in the offered ordinary KEL. The returned
--- writer can be compared byte for byte with the events that produced an output.
+{- | Validate every establishment in the offered ordinary KEL. The returned
+writer can be compared byte for byte with the events that produced an output.
+-}
 replayJointExport :: Natural -> ByteString -> Either String (InceptionExport, [ByteString], KeyStateView)
 replayJointExport bound bytes = do
     opening <- parseInceptionExport bytes
@@ -930,9 +931,10 @@ witnessedInception inception = do
     unless (signingSatisfied (cdCurThreshold initial) (length (cdCurKeys initial)) controllers) $
         Left CurrentQuorumUnsatisfied
 
--- | For a reachable protected checkpoint, the authenticated spent writer supplies
--- the predecessor. Only the offered successor needs fresh receipt evidence
--- (JointWitnessRotation.rotation_iff_advance).
+{- | For a reachable protected checkpoint, the authenticated spent writer supplies
+the predecessor. Only the offered successor needs fresh receipt evidence
+(JointWitnessRotation.rotation_iff_advance).
+-}
 jointRotationOverWriter :: Natural -> KeyStateView -> [ByteString] -> ByteString -> Either RotationRefusal RotationExport
 jointRotationOverWriter bound live writer bytes = do
     stream <- first ExportUnreadable (streamEvents bytes)

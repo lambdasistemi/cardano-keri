@@ -1434,12 +1434,17 @@
                 export KERI_TEST_RELEASE_BLUEPRINT="${testReleaseBlueprint}"
                 export KERI_ATTESTED_BLUEPRINT="${blueprint}"
                 export KERI_SINGULAR_DEVNET="${inputs.singularDevnet.packages.${system}.devnet}/bin/devnet"
+                # the external route of the registry journey: Singular's own offline signing and submission, and the helper that inspects a bundle before it is signed
+                export KERI_SINGULAR="${inputs.singularDevnet.packages.${system}.singular}/bin/singular"
+                export KERI_INSPECT_BUNDLE="${inspectorExe}/bin/ckeri-inspect-bundle"
                 export KERI_SINGULAR_GENESIS_DIR="${inputs.singularDevnet}/e2e-test/genesis"
                 cd "${inputs.cardano-node-clients}"
                 e2e-tests --match "#136 register a small identity end to end" --match "#343 consumer predicate on the local chain" --match "#351 ckeri registry deploy creates" "$@"
                 # The registry journey runs on its own, and the runner fails when its selection matches no
                 # example: a renamed journey cannot be skipped without this job going red.
                 e2e-tests --fail-on=empty --match "#351 ckeri registry register and fold" "$@"
+                # The same journey through the external route: staged bundles, inspected, signed offline, sent by Singular.
+                e2e-tests --fail-on=empty --match "#621 ckeri registry booking, fold and return through the external route" "$@"
                 # The same journey with the folds signed from a wallet vault: it also fails when it runs no example.
                 exec e2e-tests --fail-on=empty --match "#553 ckeri registry fold signed with a wallet vault" "$@"
               '';

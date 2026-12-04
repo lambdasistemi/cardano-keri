@@ -1,4 +1,7 @@
 #!/usr/bin/env node
+import {protectedTrace, rotationTrace} from './joint-witness-traces.mjs';
+import {execFileSync} from 'node:child_process';
+import {fileURLToPath} from 'node:url';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {newSystem,attemptSystem,checkSystemCorpus,validateCommand,replaySystem} from './checkpoint-system-core.mjs';
@@ -7,6 +10,8 @@ import {SYSTEM_THEOREMS,systemProperties} from './checkpoint-system-properties.m
 const corpus=JSON.parse(readFileSync(new URL('./checkpoint-system-corpus.json',import.meta.url)));
 const report=checkSystemCorpus(corpus);assert.deepEqual(report,{cells:79,accepted:55,refused:24});
 const first=corpus.traces[0].cells[0],initial=newSystem(first.params,first.env,corpus.traces[0].deployment);
+const protectedRegistry = newSystem(first.params, first.env, corpus.traces[0].deployment, 1);
+assert.deepEqual(attemptSystem(protectedRegistry, first.command).record.result, {error: 'checkpoint-inception-writer-mismatch'}, 'a protected deployment cannot enroll the witnessless historical inception');
 const registered=attemptSystem(initial,first.command).session;
 assert.equal(initial.state.aids.length,0,'mutated initial state');
 assert.throws(()=>{registered.state.aids[0].origin.environment.convictions.push({});},TypeError);
@@ -15,7 +20,7 @@ for(const trace of corpus.traces)assert(equal(replaySystem(trace.cells[0].params
 const malformed=[
   x=>{x.register.context.extra=0;},
   x=>{x.register.context.environment.convictions[0].output.index=-1;},
-  x=>{x.register.context.parameters.Mr=5;},
+  x=>{x.register.context.parameters.Mr=-1;},
   x=>{x.register.certificate.transaction.extra=true;},
   x=>{x.register.certificate.history[0].bookRegistration.booking.request.contents.lovelace=0.5;},
   x=>{x.register.now=Number.MAX_SAFE_INTEGER+1;},
@@ -153,3 +158,31 @@ for (const [field, change] of Object.entries(writerChanges)) {
   assert.equal(replay.records.at(-1).result.error, 'checkpoint-rotation-writer-mismatch', field);
 }
 console.log(JSON.stringify({...report,schemaControls:malformed.length+1,immutableOrigin:true,initOnlySessions:true,systemProperties:shown.size,fabricatedCheckerControls:29}));
+
+// Use the existing funded booking and rotation inputs with the signed histories
+// exported by Lean. Rename the two identities bijectively to fit the booking.
+const vectors = JSON.parse(readFileSync(new URL('../lean/joint-witness-vectors.json', import.meta.url)));
+function runTrace(trace) {
+  let current = newSystem(first.params, trace.cells[0].env, trace.deployment, trace.maxEquivocators);
+  for (const cell of trace.cells) {
+    const attempt = attemptSystem(current, cell.command);
+    if (!attempt.record.result.ok) return false;
+    current = attempt.session;
+  }
+  return true;
+}
+for (const row of vectors.inceptions) {
+  assert.equal(runTrace(protectedTrace(corpus.traces[0], row.name, row.event, row.roster, [], 1)), row.enroll, row.name);
+}
+for (const row of vectors.rotations) {
+  assert.equal(runTrace(rotationTrace(corpus.traces[0], row)), row.replay, row.name);
+}
+console.log(`Joint-witness registry replay passed ${vectors.inceptions.length} inception and ${vectors.rotations.length} rotation histories.`);
+
+const cli = fileURLToPath(new URL('./checkpoint-system-cli.mjs', import.meta.url));
+for (const [name, bound, accepted] of [['second-with-three', '1', true], ['incoming-only', '1', false], ['complete-replacement', '9007199254740992', false]]) {
+  const result = JSON.parse(execFileSync(process.execPath, [cli, '--trace', name, '--max-equivocators', bound]));
+  assert.equal(String(result.state.maxEquivocators), bound);
+  assert.equal(Boolean(result.records[1].result.ok), accepted);
+  if (accepted) assert.equal(result.state.aids[0].state.present.l.sn, 2);
+}

@@ -39,6 +39,7 @@ import Cardano.KERI.AID.Consumer (
     Release (..),
  )
 import Data.ByteString (ByteString)
+import Numeric.Natural (Natural)
 
 {- | One release of the registry. The hashes are of the lengths of the chain's
 script hashes (28 bytes) and the seed's transaction id (32 bytes); the file
@@ -63,6 +64,8 @@ data ReleaseIdentity = ReleaseIdentity
     -- ^ the minimum ADA of a checkpoint output (Lean @Mc@)
     , riTerminationCarrier :: !Integer
     -- ^ what a termination request holds besides the tip
+    , riMaxEquivocators :: !(Maybe Natural)
+    -- ^ the immutable fault bound of a joint-witness registry
     , riApplicationParameters :: !ApplicationParameters
     -- ^ the application's registration cost, minimum tip, process time and booking width
     }

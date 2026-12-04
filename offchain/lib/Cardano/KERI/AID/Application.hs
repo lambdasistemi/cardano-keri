@@ -63,6 +63,7 @@ import Cardano.KERI.AID.Checkpoint.Datum (blake2b_256)
 import Cardano.KERI.AID.Migration.Types (canonicalCborData)
 import Data.ByteString (ByteString)
 import Data.Proxy (Proxy (..))
+import Numeric.Natural (Natural)
 import PlutusCore.Data (Data (..))
 
 {- | The identity of a registry: the policy of its state script and the name of
@@ -215,23 +216,15 @@ data HeldDatum
       Configuration !ApplicationParameters !Credential
     | -- | A booked request.
       Registration !RegistrationData
+    | JointConfiguration !ApplicationParameters !Credential !Natural
     deriving stock (Eq, Show)
 
 heldDatumData :: HeldDatum -> Data
 heldDatumData = \case
     Configuration parameters checkpoint ->
-        Constr
-            0
-            [ Constr
-                0
-                [ I (registrationCost parameters)
-                , I (minimumTip parameters)
-                , I (processTime parameters)
-                , I 0
-                , I (bookingWidth parameters)
-                ]
-            , credentialData checkpoint
-            ]
+        Constr 0 [parametersData parameters, credentialData checkpoint]
+    JointConfiguration parameters checkpoint bound ->
+        Constr 2 [parametersData parameters, credentialData checkpoint, I (toInteger bound)]
     Registration request ->
         Constr
             1
@@ -249,6 +242,10 @@ heldDatumData = \case
                 , I (requestReclaimEnd request)
                 ]
             ]
+
+parametersData :: ApplicationParameters -> Data
+parametersData parameters =
+    Constr 0 [I (registrationCost parameters), I (minimumTip parameters), I (processTime parameters), I 0, I (bookingWidth parameters)]
 
 -- ---------------------------------------------------------
 -- The operations of the application

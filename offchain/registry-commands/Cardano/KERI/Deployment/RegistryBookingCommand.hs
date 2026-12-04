@@ -69,7 +69,7 @@ import Cardano.Crypto.Hash (hashFromBytes)
 import Cardano.KERI.AID.Application (ApplicationParameters (..))
 import Cardano.KERI.AID.CESR (Primitive (..), parsePrimitive, qb64Aid)
 import Cardano.KERI.AID.Release (ReleaseIdentity (..))
-import Cardano.KERI.Deployment.KEL (InceptionExport (..), parseInceptionExport)
+import Cardano.KERI.Deployment.KEL (InceptionExport (..), parseInceptionExport, replayJointExport)
 import Cardano.KERI.Deployment.KoiosRegistryRuntime (KoiosAccess (..), KoiosOpened (..), openKoios, openKoiosRuntime, renderKoiosStartFailure)
 import Cardano.KERI.Deployment.LiveRuntime (decodePaymentAddress)
 import Cardano.KERI.Deployment.NodeSocketRuntime (Connection (..), KeySource (..), NodeAccess (..), RegistryOpener, withNodeRuntime)
@@ -94,8 +94,9 @@ import Cardano.KERI.Deployment.RegistryChain (
     renderBoundary,
     renderBudgetOver,
     submitBoundary,
+    txInOfReference,
  )
-import Cardano.KERI.Deployment.RegistryFiles (FilesError (..), ReferenceRecord, StoredRecord (..), readStoredDeploymentFiles, writeFileNew)
+import Cardano.KERI.Deployment.RegistryFiles (FilesError (..), ReferenceRecord (recordChangePolicy, recordConfiguration), StoredRecord (..), readStoredDeploymentFiles, writeFileNew)
 import Cardano.KERI.Deployment.RegistryFold (
     FoldCause (..),
     FoldDone (..),
@@ -126,7 +127,7 @@ import Cardano.KERI.Deployment.RegistryProvider (
     transliterateReports,
     withProvider,
  )
-import Cardano.KERI.Deployment.RegistryReadback (Acquirer (..), Link (..), LinkFailure (..), Linked (..), Readback (..), Transition (..), TransitionEvidence (..), TransitionKind (..), readCheckpoint, writerOf)
+import Cardano.KERI.Deployment.RegistryReadback (Acquirer (..), Link (..), LinkFailure (..), Linked (..), Readback (..), Transition (..), TransitionEvidence (..), TransitionKind (..), readCheckpoint, verifyInstalledWriter, writerOf)
 import Cardano.KERI.Deployment.RegistryRegister (
     RegisterEvent (..),
     RegisterFailure (..),
@@ -257,10 +258,30 @@ read, and it alone is tried: the record decides, nothing else is guessed. When t
 record's generation either, the first is kept and the load refuses it, naming the generation. The one path of the four
 entry points (register, fold on supplied state, fold from history, return).
 -}
-resolveGeneration :: Blueprint -> ReferenceRecord -> IO Blueprint
-resolveGeneration primary record = do
+resolveGeneration :: Blueprint -> ReleaseIdentity -> ReferenceRecord -> IO Blueprint
+resolveGeneration primary identity record = do
     named <- lookupEnv "CKERI_ATTESTED_BLUEPRINT"
-    resolveGenerationFrom named primary record >>= either dieZero pure
+    selected <- resolveGenerationFrom named primary record >>= either dieZero pure
+    historicalBlueprint selected identity record
+
+{- | Reconstruct an older attested release only if its pinned programs derive
+both its release identity and its policy record. The ordinary loader reports
+its original disagreement if the archived artifact cannot account for it.
+-}
+historicalBlueprint :: Blueprint -> ReleaseIdentity -> ReferenceRecord -> IO Blueprint
+historicalBlueprint primary identity record
+    | Nothing <- riMaxEquivocators identity
+    , Just _ <- recordChangePolicy record
+    , Left _ <- deriveRecordedDeployment primary identity record = do
+        named <- lookupEnv "KERI_HISTORICAL_ATTESTED_BLUEPRINT"
+        case named of
+            Nothing -> pure primary
+            Just path -> do
+                loaded <- try @IOException (loadBlueprint path)
+                case loaded of
+                    Right (Right archived) | Right _ <- deriveRecordedDeployment archived identity record -> pure archived
+                    _ -> pure primary
+    | otherwise = pure primary
 
 {- | The choice, given the path the environment names, if any: the refusal is the text of the failure to read the
 blueprint the record requires.
@@ -364,8 +385,8 @@ runRegistryRegisterOver errLine openers settings = do
     when (rgTimeoutSeconds settings <= 0) $ dieZero "timeout-seconds must be positive"
     primary <- loadBlueprint (rgBlueprint settings) >>= either (dieZero . ("blueprint-invalid: " <>)) pure
     (identity, record) <- readFiles "register" (rgReleaseIdentity settings) (rgReferenceRecord settings)
-    blueprint <- resolveGeneration primary record
-    export <- readExport (rgKliExport settings)
+    blueprint <- resolveGeneration primary identity record
+    export <- readExport identity (rgKliExport settings)
     putStrLn
         "ckeri: this checks the registry's checkpoint address only: it cannot see a terminal key or another pending booking of this identity; the fold is where a duplicate is stopped"
     hFlush stdout
@@ -518,7 +539,7 @@ runFoldOnSuppliedState errLine openers settings socket = do
     when (rfTimeoutSeconds settings <= 0) $ dieZero "timeout-seconds must be positive"
     primary <- loadBlueprint (rfBlueprint settings) >>= either (dieZero . ("blueprint-invalid: " <>)) pure
     (identity, record) <- readFiles "fold" (rfReleaseIdentity settings) (rfReferenceRecord settings)
-    blueprint <- resolveGeneration primary record
+    blueprint <- resolveGeneration primary identity record
     request <- either dieZero pure (parseRequestReference (T.unpack (rfRequest settings)))
     snapshotBytes <-
         try @IOException (BS.readFile (rfSnapshot settings))
@@ -731,6 +752,7 @@ renderRefusal :: Refusal -> String
 renderRefusal = \case
     DeploymentDisagrees message -> "deployment-disagrees: " <> message
     ReferenceOutputsMissing refs -> "reference-outputs-missing: " <> unwords (map renderTxIn refs)
+    IneligibleInception reason -> "ineligible inception: " <> reason
     AlreadyRegistered key -> "already registered in this registry: the active token of " <> hex key <> " stands at the checkpoint validator's address"
     BookingWidthBelowSlotLength width slot ->
         "booking-width-below-slot-length: the registry's booking width " <> show width <> " ms is shorter than a slot of " <> show slot <> " ms"
@@ -800,12 +822,15 @@ readFiles operation identityPath recordPath =
                     <> " stops here. The registry must be deployed again with this version."
                 )
 
-readExport :: FilePath -> IO InceptionExport
-readExport path = do
+readExport :: ReleaseIdentity -> FilePath -> IO InceptionExport
+readExport identity path = do
     bytes <- try @IOException (BS.readFile path)
     case bytes of
         Left failure -> dieZero ("kli-export-invalid: " <> path <> ": " <> show failure)
-        Right stream -> either (dieZero . (("kli-export-invalid: " <> path <> ": ") <>)) pure (parseInceptionExport stream)
+        Right stream -> either (dieZero . (("kli-export-invalid: " <> path <> ": ") <>)) pure $
+            case riMaxEquivocators identity of
+                Nothing -> parseInceptionExport stream
+                Just bound -> (\(opening, _, _) -> opening) <$> replayJointExport bound stream
 
 -- | A booking output as @<transaction id>#<index>@.
 parseRequestReference :: String -> Either String TxIn
@@ -938,7 +963,7 @@ runRegistryReturnOver errLine openers settings = do
     when (rnTimeoutSeconds settings <= 0) $ dieZero "timeout-seconds must be positive"
     primary <- loadBlueprint (rnBlueprint settings) >>= either (dieZero . ("blueprint-invalid: " <>)) pure
     (identity, record) <- readFiles "return" (rnReleaseIdentity settings) (rnReferenceRecord settings)
-    blueprint <- resolveGeneration primary record
+    blueprint <- resolveGeneration primary identity record
     request <- either dieZero pure (parseRequestReference (T.unpack (rnRequest settings)))
     withProvider openers provider (chosenNetworkTime (rnProvider settings)) (rnNetworkMagic settings) (rnFundingAddress settings) key (rnTimeoutSeconds settings) $ \(runtime, payer) -> do
         outcome <-
@@ -1102,7 +1127,7 @@ runFoldFromHistory errLine openers settings url token = do
     when (rfTimeoutSeconds settings <= 0) $ dieZero "timeout-seconds must be positive"
     primary <- loadBlueprint (rfBlueprint settings) >>= either (dieZero . ("blueprint-invalid: " <>)) pure
     (identity, record) <- readFiles "fold" (rfReleaseIdentity settings) (rfReferenceRecord settings)
-    blueprint <- resolveGeneration primary record
+    blueprint <- resolveGeneration primary identity record
     let access =
             KoiosAccess
                 { koiosUrl = url
@@ -1195,6 +1220,7 @@ data RegistryReadFlags = RegistryReadFlags
     , rrBlueprint :: !(Maybe FilePath)
     , rrNetworkMagic :: !Int
     , rrKoiosTokenFile :: !(Maybe FilePath)
+    , rrQualifiedExport :: !(Maybe FilePath)
     , rrNetworkTime :: !(Maybe FilePath)
     }
     deriving stock (Show, Eq)
@@ -1219,6 +1245,7 @@ registryReadFlagsParser = do
     rrNetworkTime <-
         Opt.optional $
             stringSetting "network-time" "Directory of the network time, as public Singular reads it (rebuilt registry)"
+    rrQualifiedExport <- Opt.optional (flagSetting "qualified-export" "Verify this signed historical export against the protected registry and its installed writer")
     pure RegistryReadFlags{..}
 
 -- | The design the flags choose: all three files, or none and no other registry flag.
@@ -1226,6 +1253,7 @@ registryReadMode :: RegistryReadFlags -> Either String RegistryReadMode
 registryReadMode flags = case (rrReleaseIdentity flags, rrReferenceRecord flags, rrBlueprint flags) of
     (Just identity, Just record, Just blueprint) -> Right (ReadRegistry identity record blueprint)
     (Nothing, Nothing, Nothing)
+        | isJust (rrQualifiedExport flags) -> Left "qualified verification needs the protected release identity, reference record and blueprint"
         | isJust (rrKoiosTokenFile flags) || isJust (rrNetworkTime flags) ->
             Left "registry-flags-without-files: --koios-token-file and --network-time are for the rebuilt registry, which is chosen with --release-identity, --reference-record and --blueprint"
         | otherwise -> Right ReadFirstDeployment
@@ -1251,11 +1279,21 @@ runRegistryReadbackOver open flags identityPath recordPath blueprintPath url aid
         Right (Ed25519PublicKey _, rest) | B8.null rest -> pure (TE.encodeUtf8 aid)
         Right (SelfAddressing _, rest) | B8.null rest -> pure (TE.encodeUtf8 aid)
         _ -> dieZero "aid-invalid: the identifier must be one complete qualified B, D or E identifier, as it was signed"
-    blueprint <-
+    primary <-
         try @IOException (loadBlueprint blueprintPath)
             >>= either (\failure -> dieZero ("blueprint-invalid: " <> blueprintPath <> ": " <> show failure)) (either (dieZero . ("blueprint-invalid: " <>)) pure)
     (identity, record) <- readFiles "status" identityPath recordPath
+    blueprint <- historicalBlueprint primary identity record
     deployment <- either (dieZero . ("deployment-refused: " <>) . renderRefusal) pure (deriveRecordedDeployment blueprint identity record)
+    proof <-
+        traverse
+            ( \path -> do
+                bound <- maybe (dieZero "a historical registry cannot qualify a prefix") pure (riMaxEquivocators identity)
+                bytes <- try @IOException (BS.readFile path) >>= either (dieZero . show) pure
+                (_, writer, tip) <- either (dieZero . ("qualified-export-invalid: " <>)) pure (replayJointExport bound bytes)
+                pure (writer, tip)
+            )
+            (rrQualifiedExport flags)
     let access =
             KoiosAccess
                 { koiosUrl = url
@@ -1266,10 +1304,27 @@ runRegistryReadbackOver open flags identityPath recordPath blueprintPath url aid
                 , koiosNetworkTime = rrNetworkTime flags
                 }
     open access $ \(Acquirer acquire) ->
-        acquire (\session -> readCheckpoint deployment session identifier) >>= \case
-            Left failure -> dieZero ("provider-not-acquired: " <> show failure)
-            Right (Left failure) -> dieZero ("provider-read-failed: " <> show failure)
-            Right (Right readback) -> mapM_ putStrLn (renderReadback url aid readback) >> hFlush stdout
+        acquire
+            ( \session -> do
+                observed <- readCheckpoint deployment session identifier
+                case (proof, observed) of
+                    (_, Left failure) -> pure (Left (show failure))
+                    (Nothing, Right result) -> pure (Right result)
+                    (Just _, Right Nothing) -> pure (Left "the registry has no installed checkpoint for this identifier")
+                    (Just (writer, tip), Right (Just result)) -> do
+                        verified <- verifyInstalledWriter deployment session (txInOfReference (recordConfiguration record)) result writer tip
+                        pure (Just result <$ verified)
+            )
+            >>= \case
+                Left failure -> dieZero ("provider-not-acquired: " <> show failure)
+                Right (Left failure) -> dieZero ("provider-read-failed: " <> failure)
+                Right (Right readback) -> do
+                    mapM_ putStrLn (renderReadback url aid readback)
+                    when (isJust proof) $ do
+                        putStrLn "qualified-prefix: verified through the installed checkpoint"
+                        putStrLn "off-chain freshness: unresolved"
+                        putStrLn "credential spending: separate authorization required"
+                    hFlush stdout
 
 -- | What the readback prints: the stored state, then the links, or the link that could not be followed.
 renderReadback :: Text -> Text -> Maybe Readback -> [String]
@@ -1366,8 +1421,9 @@ runRegistryAdvanceOver errLine openers settings = do
     provider <- either dieChoice pure (resolveProvider (raProvider settings))
     key <- openKey "advance" (raNetworkMagic settings) (raSigningKeyFile settings) (raVault settings) (raPassphraseFd settings)
     when (raTimeoutSeconds settings <= 0) $ dieZero "timeout-seconds must be positive"
-    blueprint <- loadBlueprint (raBlueprint settings) >>= either (dieZero . ("blueprint-invalid: " <>)) pure
+    primary <- loadBlueprint (raBlueprint settings) >>= either (dieZero . ("blueprint-invalid: " <>)) pure
     (identity, record) <- readFiles "advance" (raReleaseIdentity settings) (raReferenceRecord settings)
+    blueprint <- historicalBlueprint primary identity record
     export <-
         try @IOException (BS.readFile (raRotationExport settings)) >>= \case
             Left failure -> dieZero ("rotation-export-invalid: " <> raRotationExport settings <> ": " <> show failure)

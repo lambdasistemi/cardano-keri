@@ -72,6 +72,16 @@ booked world request = do
 
 spec :: Spec
 spec = describe "#351 booking a registration" $ around_ withinOneMinute $ do
+    it "refuses a witnessless protected booking before preminting its proof" $ do
+        world <- newJointWorld 1 1_000
+        opening <- loadExport "kli-export-single.cesr"
+        beforeCount <- submissionsMade world
+        outcome <- registerRegistration (runtimeOf noFaults world) (const (pure ())) (registerRequestOf world opening)
+        case outcome of
+            Left (RegisterRefused _) -> pure ()
+            other -> expectationFailure ("expected refusal before premint, received " <> show other)
+        submissionsMade world `shouldReturn` beforeCount
+
     describe "a booking that settles" $ do
         it "books one request at the application's address: the export's key, the payer as refund and controller, the registry's floor as deposit" $ do
             world <- newWorld 1_000

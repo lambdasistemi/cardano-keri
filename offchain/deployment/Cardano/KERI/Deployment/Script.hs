@@ -46,6 +46,7 @@ module Cardano.KERI.Deployment.Script (
     Observers (..),
     deriveObserverScripts,
     deriveAttestationScript,
+    deriveBookingAttestation,
     deriveCheckpointScript,
     blueprintIsAttested,
     attestedBlueprintRefusal,
@@ -528,11 +529,15 @@ blueprint compiled before the policy existed still derives.
 -}
 deriveAttestationScript ::
     CheckpointTerms -> Observers -> Blueprint -> Either String ScriptArtifact
-deriveAttestationScript terms observers blueprint = do
+deriveAttestationScript = deriveBookingAttestation False
+
+-- | The booking validator selected by the deployment profile.
+deriveBookingAttestation :: Bool -> CheckpointTerms -> Observers -> Blueprint -> Either String ScriptArtifact
+deriveBookingAttestation protected terms observers blueprint = do
     (attestationValidator, attestationProgram) <-
         requireValidator
             blueprint
-            "booking_attestation.booking_attestation.mint"
+            (if protected then "booking_attestation.witnessed_booking.mint" else "booking_attestation.booking_attestation.mint")
             "booking-attestation"
     mkAppliedArtifact
         "booking-attestation"

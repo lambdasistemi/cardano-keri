@@ -156,6 +156,7 @@ worldWith vector registryTerms = do
                     (carrying 0x91 (artifactProgram (scriptsCheckpoint scripts)))
                     (carrying 0x92 (artifactProgram (attestationFact policies)))
                     (carrying 0x93 (artifactProgram (attestationChange policies)))
+                    Nothing
             , worldVector = vector
             , worldSeeds = seeds
             , worldParameters = params
@@ -241,6 +242,7 @@ rotationMove w =
         { moveSpent = checkpointOutput w (txIn 0xa1) False 3_000_000 (vectorOld v)
         , moveSuccessor = vectorNew v
         , movePayload = vectorEvidence v
+        , moveOutgoingReceipts = []
         , movePayee = payeeAddress
         }
   where
@@ -257,6 +259,7 @@ freezeMove w =
         { moveSpent = checkpointOutput w (txIn 0xa3) False 1_000_000 (vectorOld v)
         , moveSuccessor = vectorFrozen v
         , movePayload = vectorFreezePayload v
+        , moveOutgoingReceipts = []
         , movePayee = payeeAddress
         }
   where

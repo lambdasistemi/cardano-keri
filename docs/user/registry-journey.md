@@ -38,7 +38,7 @@ Read `providerUrl`, `networkTimeDirectory` and `privateProbeSocket` from `fixtur
 
 Set `KOIOS_URL` and `NETWORK_TIME` to the private chain's provider URL and network-time directory. Set `ALICE_ADDRESS`, `ALICE_VAULT`, `BOB_ADDRESS` and `BOB_VAULT` to the funded addresses and absolute vault paths. Each signer supplies their own passphrase. The commands below use a fresh descriptor 3 for each write, opened from the corresponding passphrase file. Set `ALICE_PASSPHRASE_FILE` and `BOB_PASSPHRASE_FILE` to protected local paths on the respective signers' machines. Use a clean shell without competing provider or signing settings.
 
-Alice starts with a transferable KLI identity, here named and aliased `alice`, with precommitted next keys. Obtain its witness receipts if it has witnesses. Set `AID` to the qualified identifier printed by `kli status`. Run in a fresh working directory so this deployment's records are easy to identify.
+Alice starts with a transferable KLI identity, here named and aliased `alice`, with precommitted next keys. Use a witnessed inception and collect at least its declared witness tally in distinct receipts. Set `AID` to the qualified identifier printed by `kli status`. Run in a fresh working directory so this deployment's records are easy to identify.
 
 ```bash
 work="$(mktemp -d)"
@@ -53,13 +53,13 @@ bob=(--funding-address "$BOB_ADDRESS" --vault "$BOB_VAULT" --passphrase-fd 3)
 
 ## Deploy
 
-Alice chooses the registry terms once. The process window and booking width below are milliseconds. The monetary amounts are lovelace. The two new JSON files identify the deployment and the outputs carrying its reference scripts. Keep them with the matching blueprint.
+Alice chooses the registry terms once. Set `MAX_EQUIVOCATORS` to her chosen nonnegative bound on the number of historical witnesses that may sign conflicting rotations. The registry records this bound at genesis. Use the protected blueprint for the deployment. The process window and booking width below are milliseconds. The monetary amounts are lovelace. The two new JSON files identify the deployment and the outputs carrying its reference scripts. Keep them with the matching blueprint.
 
 ```bash
 "$ckeri" registry deploy "${chain[@]}" "${alice[@]}" --blueprint "$blueprint" \
   --registration-cost 1000000 --minimum-tip 500000 --process-time 90000 --booking-width 5000 \
   --deposit 1000000000 --freeze-bond 5000000 --premium 2000000 \
-  --minimum-ada 2000000 --termination-carrier 1500000 \
+  --minimum-ada 2000000 --termination-carrier 1500000 --max-equivocators "${MAX_EQUIVOCATORS:?}" \
   --release-identity-out "$work/release.json" --reference-record-out "$work/references.json" \
   3<"$ALICE_PASSPHRASE_FILE"
 ```
@@ -116,3 +116,13 @@ grep -Fx 'links: complete' after.txt
 ```
 
 Compare the `checkpoint-spent` in the advance with the output in `before.txt`. The `checkpoint-output` in `advance.txt` should match the successor in `after.txt`. The identifier stays the same while the sequence and current keys advance. A node socket alone cannot provide the writer history this advance requires. For a walkthrough of the model's accepted and refused transitions, see [Follow one identity](../architecture/follow-one-identity.md).
+
+## Verify the installed historical prefix
+
+Keep the complete signed export through the checkpoint you intend to verify, including the former witnesses' receipts for any handover. Use the records from the registry you trust.
+
+```bash
+"$ckeri" checkpoint "${chain[@]}" "${records[@]}" --aid "$AID" --qualified-export rotation.cesr
+```
+
+A successful read prints the checkpoint output and confirms qualification through that output. An export that includes a later uninstalled rotation cannot establish the claimed tip. A relying party still needs current credential status and a separate authorization for a spend. The collection procedure and signed handover fixture are described in [Checking an old AID in a new registry](../design/joint-witness-confirmation.md).

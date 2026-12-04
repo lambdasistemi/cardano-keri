@@ -254,6 +254,7 @@ runners =
                     , rdFreezeBond = 5_000_000
                     , rdPremium = 2_000_000
                     , rdMinimumAda = 2_000_000
+                    , rdMaxEquivocators = 1
                     , rdTerminationCarrier = 1_500_000
                     }
     register directory given =

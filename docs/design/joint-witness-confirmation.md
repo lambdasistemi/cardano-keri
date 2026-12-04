@@ -30,3 +30,23 @@ The Lean checkpoint machine fixes the profile at creation. Its booking and regis
 The converse starts with the empty protected checkpoint for one deployment, fault bound, AID, and ledger interpretation. At registration it requires the funded booking terms (slot, refund address, bonds, carrier value and pool), the ordinary registration step, an executed fold receipt delivering the tagged output, and a datum opening that binds the same signed inception and witness roster to that origin. Each rotation spends the state produced by the previous step. Its inputs supply the live state, the ordinary local step at the specified slot (including attestation, payout and any deposit authorization), and the signed rotation opened at the spent epoch and sequence. Given these transaction inputs, successful replay constructs a connected registration and rotation history ending at the exact stored writer. The proof derives the spent writer, epoch and sequence from reachability. It supplies every protected system edge; none is a premise. A funded example constructs the three edges for registration, a full handover, and a second paid rotation.
 
 The design applies to the ordinary checkpoint event history in Lean. Decoding, byte-level receipt verification, deployment identity binding, simulator and validator conformance, and client and consumer integration remain implementation obligations. [Validator correspondence](https://github.com/lambdasistemi/cardano-keri/blob/061c9c2ca8ee3b7528d631c515c11269a49a88be/lean/VALIDATOR-CONFORMANCE.md), [design issue](https://github.com/lambdasistemi/cardano-keri/issues/627)
+
+## Reproducing a witness replacement
+
+The controlled keripy 1.3.5 export contains a witnessed inception and two ordinary rotations. On the first rotation all five old witnesses leave. Four of them provide nontransferable receipt couples over the exact rotation bytes. One replacement witness supplies the incoming indexed receipt. On the next rotation three members of the replacement roster sign. With the fixture registry's F of one, the outgoing minimum is four for the first rotation and three for the second.
+
+From the repository root, reproduce the export and compare it with the distributed fixture.
+
+```bash
+(cd offchain/test/keri-fixtures && nix develop -c python gen_joint_handover.py)
+git diff --exit-code -- offchain/deployment-test/fixtures/keripy-joint-handover.cesr
+just deployment-unit 'qualifies a full keripy handover'
+```
+
+The generator obtains signed event bodies, controller signatures and receipts from the signed Lean-derived fixture. It verifies each removed signer's signature with its verification key, passes the receipt to keripy, checks the receipt couples in keripy's event database and exports each stored event with its attachments. The observed counts of indexed receipts are 5, 1 and 3. The second message also carries four removed-signer couples. A public exporter needs access to those former signers' receipts. Automatic collection during a public handover remains unverified.
+
+## Public registry verification
+
+A creator supplies `--max-equivocators` at deployment. The release identity records the bound. A relying party selects the registry it trusts and obtains its release identity, reference record and matching blueprint. For `ckeri checkpoint` and `ckeri status`, supplying `--qualified-export FILE` requests verification of the signed establishment history against the active checkpoint. The provider must expose the configuration, checkpoint and producing transactions. The reader checks the configured bound on chain, replays the inception and rotations, and compares the writer bytes and projected datum with the installed checkpoint. A missing receipt, a historical deployment, an uninstalled successor or an unavailable producing transaction leaves the requested prefix unverified.
+
+For a new registration, `ckeri registry register --kli-export FILE` checks the supplied protected history before submitting a booking. The booked output commits the inception. Singular's fold delivers that inception. Each subsequent ordinary rotation needs its own successful advance. A live advance takes its predecessor from the authenticated spent output and checks the successor's receipts. A relying party can use a verified installed prefix as one input to an AID-bound credential check. Evidence for the credential, freshness beyond the installed tip and authorization to spend must come from their respective protocols.

@@ -29,6 +29,7 @@ module Cardano.KERI.AID.Checkpoint.Wire (
     registrationEvidenceData,
     hashProofMintData,
     hashProofBurnData,
+    signatureListData,
     asPlcData,
 ) where
 

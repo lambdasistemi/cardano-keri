@@ -39,6 +39,7 @@ release =
         , riPremium = 500_000
         , riMinimumAda = 2_000_000
         , riTerminationCarrier = 1_500_000
+        , riMaxEquivocators = Nothing
         , riApplicationParameters = ApplicationParameters 1_000_000 500_000 90_000 5_000
         }
 

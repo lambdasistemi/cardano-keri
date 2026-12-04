@@ -133,6 +133,7 @@ labelled =
     , ("premium", testRelease{riPremium = riPremium testRelease + 1})
     , ("minimum ada", testRelease{riMinimumAda = riMinimumAda testRelease + 1})
     , ("termination carrier", testRelease{riTerminationCarrier = riTerminationCarrier testRelease + 1})
+    , ("maximum equivocators", testRelease{riMaxEquivocators = Just 0})
     , ("application parameters", testRelease{riApplicationParameters = (riApplicationParameters testRelease){processTime = 1}})
     ]
 

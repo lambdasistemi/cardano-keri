@@ -21,6 +21,7 @@ module Cardano.KERI.Deployment.RegistryAdvance (
     Advanced (..),
     advanceRegistration,
     planAdvance,
+    planAdvanceFor,
     renderAdvanceRefusal,
 ) where
 
@@ -39,8 +40,8 @@ import Cardano.KERI.AID.Checkpoint.Threshold (largestDenominatorDigits)
 import Cardano.KERI.AID.Checkpoint.ThresholdSpelling (longestThresholdText)
 import Cardano.KERI.AID.Checkpoint.Wire (advanceEvidenceData, asPlcData)
 import Cardano.KERI.AID.E2E.Datum (rawInlineData)
-import Cardano.KERI.AID.Release (ReleaseIdentity)
-import Cardano.KERI.Deployment.KEL (RotationExport (..), RotationRefusal, renderRotationRefusal, rotationOverWriter)
+import Cardano.KERI.AID.Release (ReleaseIdentity, riMaxEquivocators)
+import Cardano.KERI.Deployment.KEL (RotationExport (..), RotationRefusal, jointRotationOverWriter, renderRotationRefusal, rotationOverWriter)
 import Cardano.KERI.Deployment.Registry (RegistryScripts (..))
 import Cardano.KERI.Deployment.RegistryChain (
     Attempt (..),
@@ -64,6 +65,7 @@ import Cardano.KERI.Deployment.RegistryTransactions (
     AttestedReferences (..),
     CheckpointMove (..),
     RegistryDeployment (..),
+    RegistryReferences (..),
     advanceAttestedUntil,
     checkpointAddress,
     statePolicyId,
@@ -90,6 +92,7 @@ import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Lens.Micro ((^.))
+import Numeric.Natural (Natural)
 
 -- | What an advance is given.
 data AdvanceRequest = AdvanceRequest
@@ -184,14 +187,18 @@ planAdvance ::
     Addr ->
     (TxIn, TxOut ConwayEra) ->
     Either AdvanceRefusal (CheckpointMove, RotationExport)
-planAdvance export writer payee spent@(spentIn, spentOut) = do
+planAdvance = planAdvanceFor Nothing
+
+planAdvanceFor ::
+    Maybe Natural -> ByteString -> [ByteString] -> Addr -> (TxIn, TxOut ConwayEra) -> Either AdvanceRefusal (CheckpointMove, RotationExport)
+planAdvanceFor bound export writer payee spent@(spentIn, spentOut) = do
     spentDatum <- maybe (Left (CheckpointNotLive spentIn)) Right (rawInlineData spentOut)
     datum <- maybe (Left (CheckpointNotLive spentIn)) Right (checkpointDatumFromData spentDatum)
     facts <- case datum of
         V2 live@Live{} -> Right live
         _ -> Left (CheckpointNotLive spentIn)
     old <- maybe (Left (CheckpointNotLive spentIn)) Right (datumKeyState datum)
-    rotation <- first (RotationRefused spentIn) (rotationOverWriter old writer export)
+    rotation <- first (RotationRefused spentIn) (maybe rotationOverWriter jointRotationOverWriter bound old writer export)
     successor <- maybe (Left (MoveRefused "the checkpoint is not live")) Right (rotatedLive facts (rotationDatum rotation))
     let evidence = (rotationEvidence rotation){aeCtrlSigs = rotationEventSignatures rotation}
     pure
@@ -199,6 +206,7 @@ planAdvance export writer payee spent@(spentIn, spentOut) = do
             { moveSpent = spent
             , moveSuccessor = asPlcData (V2 successor)
             , movePayload = advanceEvidenceData evidence
+            , moveOutgoingReceipts = rotationOutgoingReceipts rotation
             , movePayee = payee
             }
         , rotation
@@ -239,7 +247,7 @@ advancing attemptRef rt report request = runExceptT $ do
     spent <- maybe (refuse (NoLiveCheckpoint (advanceAid request))) pure (find (holdsActive deployment key . snd) held)
     let payee = fromMaybe (advancePayer request) (advancePayee request)
     writer <- reading (advanceWriter request (fst spent)) >>= either (refuse . WriterEvidenceMissing (fst spent)) pure
-    (move, rotation) <- either refuse pure (planAdvance (advanceExport request) writer payee spent)
+    (move, rotation) <- either refuse pure (planAdvanceFor (riMaxEquivocators (advanceIdentity request)) (advanceExport request) writer payee spent)
     liftIO . report $
         AdvanceSpending
             { eventSpent = fst spent
@@ -251,7 +259,7 @@ advancing attemptRef rt report request = runExceptT $ do
             EndNotSet -> pure Nothing
             EndAt slot -> pure (Just slot)
             NoUsableWindow -> refuse (NoValidityWindow (fst spent))
-    let references = AttestedReferences checkpointScript fact change
+    let references = AttestedReferences checkpointScript fact change (Just (referenceConfiguration (loadedReferences loaded)))
     advanced <-
         withExceptT (AdvanceTransaction . explainBudget rotationDenominatorLimit (denominatorDigitsOf rotation) (signedThresholdBytes rotation)) . ExceptT $
             transactBudgeted rt (advancePayer request) (recordAttempt (followed report)) $ \params payer budgets ->

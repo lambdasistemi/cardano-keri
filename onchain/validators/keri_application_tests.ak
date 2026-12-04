@@ -16,6 +16,7 @@
 //// The state policy computed on chain is checked in
 //// `cardano_keri/application/state_policy_tests`.
 
+use aiken/builtin
 use aiken/collection/list
 use aiken/crypto.{blake2b_256}
 use aiken/primitive/bytearray
@@ -676,4 +677,35 @@ test refuses_a_template_published_by_a_datum_hash() {
 
 test the_template_hash_parameter_is_the_hash_of_the_template() {
   vectors.state_template_hash == blake2b_256(template)
+}
+
+fn joint_genesis(fault_bound: Int) -> Bool {
+  let deployment = keri()
+  let tx = genesis(deployment)
+  expect [output] = tx.outputs
+  let terms: Data = parameters()
+  let checkpoint: Data = vectors.checkpoint_credential
+  let raw = builtin.constr_data(
+    2,
+    [terms, checkpoint, builtin.i_data(fault_bound)],
+  )
+  let configured = Output { ..output, datum: InlineDatum(raw) }
+  mint(
+    template,
+    deployment,
+    creation(deployment, 0),
+    Transaction { ..tx, outputs: [configured] },
+  )
+}
+
+test joint_genesis_records_zero_faults() {
+  joint_genesis(0)
+}
+
+test joint_genesis_records_one_fault() {
+  joint_genesis(1)
+}
+
+test joint_genesis_refuses_negative_faults() {
+  !joint_genesis(-1)
 }

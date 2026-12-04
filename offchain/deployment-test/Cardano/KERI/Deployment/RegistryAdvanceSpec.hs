@@ -55,6 +55,9 @@ import Cardano.KERI.Deployment.RegistryBookingCommand (renderAdvanceFailure)
 import Cardano.KERI.Deployment.RegistryChain (RegistryRuntime (..), ValidityEnd (..), deriveRecordedDeployment)
 import Cardano.KERI.Deployment.RegistryDeploy (Deployed (..))
 import Cardano.KERI.Deployment.RegistryDeploySpec (Chain (..), noFaults, walletAddress)
+import Cardano.KERI.Deployment.RegistryFold (FoldInput (..), foldBookedRequest)
+import Cardano.KERI.Deployment.RegistryRegister (Registered (..), registerRegistration)
+import Cardano.KERI.Deployment.RegistrySnapshot (Snapshot (..))
 import Cardano.KERI.Deployment.RegistryTransactions (AttestedReferences (..), CheckpointMove (..), Payer (..), RegistryDeployment (..), advanceAttested)
 import Cardano.KERI.Deployment.RegistryTransactionsSpec (built, txIn, walletOf)
 import Cardano.KERI.Deployment.Script (ScriptArtifact (..), mkCageScript)
@@ -70,7 +73,7 @@ import Cardano.Ledger.Hashes (ScriptHash (..), unsafeMakeSafeHash)
 import Cardano.Ledger.Mary.Value (AssetName (..), MaryValue (..), MultiAsset (..), PolicyID (..))
 import Cardano.Ledger.TxIn (TxId (..), TxIn (..))
 import Cardano.Node.Client.Ledger (ConwayTx)
-import Control.Monad (void)
+import Control.Monad (forM_, void)
 import Data.Aeson qualified as Aeson
 import Data.Aeson.KeyMap qualified as KM
 import Data.ByteArray.Encoding (Base (Base16, Base64URLUnpadded), convertFromBase, convertToBase)
@@ -479,6 +482,59 @@ spec = describe "#602 the live checkpoint is advanced by the rotation of its sig
             outcome <- advanceRegistration runtime (\_ -> pure ()) (requestOf world (Right (writtenBy [base])) (stream [base, partial]))
             outcome `shouldBe` Left (AdvanceRefused (NoValidityWindow planted))
             submissionsMade world `shouldReturn` submitted
+        it "advances a reachable protected successor with only current receipts" $ do
+            world <- newJointWorld 1 1_000
+            let runtime = runtimeOf noFaults world
+                deployed = worldDeployed world
+                current keys receivers =
+                    rotation
+                        Rotation
+                            { rotAid = madeAid base
+                            , rotSn = 2
+                            , rotPrior = madeDigest partial
+                            , rotKeys = [0x30, 0x31]
+                            , rotSigners = keys
+                            , rotNext = [0x40, 0x41]
+                            , rotThreshold = Count 2
+                            , rotNextThreshold = Count 2
+                            , rotCuts = []
+                            , rotAdds = []
+                            , rotToad = 2
+                            , rotWitnesses = receivers
+                            }
+                submit writer bytes = advanceRegistration runtime (const (pure ())) (requestOf world (Right (writtenBy writer)) bytes)
+            opening <- either fail pure (parseInceptionExport (stream [base]))
+            booked <- registerRegistration runtime (const (pure ())) (registerRequestOf world opening) >>= either (fail . show) pure
+            let foldInput =
+                    FoldInput
+                        (worldBlueprint world)
+                        (deployedIdentity deployed)
+                        (deployedRecord deployed)
+                        (registeredOutput booked)
+                        (Snapshot "joint-witness test" [] [])
+                        folderAddress
+            _ <- foldBookedRequest runtime (const (pure ())) foldInput >>= either (fail . show) pure
+            firstAdvance <- submit [base] (stream [base, partial]) >>= either (fail . show) pure
+            beforeCount <- submissionsMade world
+            let attempt keys receipts = submit [base, partial] (stream [current keys receipts])
+            forM_ [([0x30], witnesses), ([0x30, 0x31], take 2 witnesses), ([0x30, 0x31], take 1 witnesses)] $ \(keys, receipts) -> do
+                refused <- attempt keys receipts
+                case refused of
+                    Left (AdvanceRefused (RotationRefused ref _)) -> ref `shouldBe` advancedSuccessor firstAdvance
+                    other -> expectationFailure (show other)
+            submissionsMade world `shouldReturn` beforeCount
+            next <- attempt [0x30, 0x31] witnesses >>= either (fail . show) pure
+            advancedSpent next `shouldBe` advancedSuccessor firstAdvance
+        it "refuses a live rotation when the predecessor quorum exceeds its roster" $ do
+            world <- newJointWorld 3 1_000
+            live <- liveOfStream (stream [base])
+            planted <- plantLive world live
+            submitted <- submissionsMade world
+            outcome <- advanceRegistration (runtimeOf noFaults world) (const (pure ())) (requestOf world (Right (writtenBy [base])) (stream [base, partial]))
+            case outcome of
+                Left (AdvanceRefused (RotationRefused ref _)) -> ref `shouldBe` planted
+                other -> expectationFailure ("expected refusal by the joint rotation verifier, received " <> show other)
+            submissionsMade world `shouldReturn` submitted
         it "refuses a rotation of the writer events that names another identifier than the checkpoint's" $ do
             world <- attestedWorld
             let stranger =
@@ -777,6 +833,12 @@ spec = describe "#602 the live checkpoint is advanced by the rotation of its sig
                     params <- Evaluation.parameters
                     pure (Evaluation.evaluated params utxo tx)
                 everyPurposeAccepted tx answers = all (acceptedAt tx answers)
+            it "evaluates the protected spend and both mints of a joint-witness advance" $ do
+                world <- newJointWorld 1 1_000
+                sub <- advanceSubmittingOver world
+                answers <- evaluatedUnder (subUtxo sub) (subTx sub)
+                length answers `shouldBe` 3
+                accepts answers `shouldBe` True
             it "advances the live checkpoint by the partial reveal: the ledger accepts the checkpoint spend and both mints of the transaction submitted, and its output at index zero is the successor" $ do
                 sub <- advanceSubmitting
                 purposes <- requiredPurposes sub
@@ -854,6 +916,7 @@ judgedMove world move = do
                 (carrying 0x91 (scriptsCheckpoint (deploymentScripts deployment)))
                 (carrying 0x92 (attestationFact policies))
                 (carrying 0x93 (attestationChange policies))
+                Nothing
         chain = Map.fromList ([attestedCheckpointScript references, attestedFactScript references, attestedChangeScript references, moveSpent move] <> payerFunds payer)
     (tx, _) <- built (advanceAttested params deployment references payer move Keep Map.empty)
     pure
@@ -889,8 +952,10 @@ data Submitted = Submitted
 transaction and the outputs the chain held at that moment.
 -}
 advanceSubmitting :: IO Submitted
-advanceSubmitting = do
-    world <- attestedWorld
+advanceSubmitting = attestedWorld >>= advanceSubmittingOver
+
+advanceSubmittingOver :: World -> IO Submitted
+advanceSubmittingOver world = do
     live <- liveOfStream (stream [base])
     planted <- plantLive world live
     move <- either (fail . show) (pure . fst) (planOver world live (writtenBy [base]) (stream [base, partial]))

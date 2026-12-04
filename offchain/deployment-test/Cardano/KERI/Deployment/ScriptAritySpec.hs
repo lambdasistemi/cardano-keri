@@ -212,8 +212,8 @@ spec = do
     registerAritySpec
     attestedGenerationSpec
 
-{- | The attested generation of the current source build
-(@KERI_ATTESTED_BLUEPRINT@), beside the deployed generation's historical
+{- | The attested generation of the pinned pre-joint-witness build
+(@KERI_HISTORICAL_ATTESTED_BLUEPRINT@), beside the deployed generation's historical
 inventory above, which is unchanged. The census over the current build holds the
 historical classification and the two policies of the two-policy advance, each
 bound by the production derivation: what the derivation applied is recovered from
@@ -225,7 +225,7 @@ attestedGenerationSpec :: Spec
 attestedGenerationSpec =
     describe "S576 attested generation arity" $ do
         it "s576_every_attested_group_is_classified_and_bound" $ do
-            path <- getEnv "KERI_ATTESTED_BLUEPRINT"
+            path <- getEnv "KERI_HISTORICAL_ATTESTED_BLUEPRINT"
             bytes <- BS.readFile path
             value <- either fail pure (Aeson.eitherDecodeStrict' bytes)
             titles <- either fail pure (validatorTitles value)

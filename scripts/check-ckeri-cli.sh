@@ -169,7 +169,7 @@ for option in \
   network-magic blueprint node-socket funding-address signing-key-file \
   timeout-seconds reference-lovelace release-identity-out reference-record-out \
   registration-cost minimum-tip process-time booking-width deposit freeze-bond \
-  premium minimum-ada termination-carrier; do
+  premium minimum-ada termination-carrier max-equivocators; do
   grep -q -- "--$option" <<<"$registry_deploy_help"
   grep -q "CKERI_$(tr 'a-z-' 'A-Z_' <<<"$option")" <<<"$registry_deploy_help"
 done
@@ -572,7 +572,7 @@ registry_terms=(
   --node-socket none.socket --funding-address addr_test1none
   --signing-key-file none.skey
   --registration-cost 1 --minimum-tip 1 --process-time 1 --booking-width 1
-  --deposit 1 --freeze-bond 1 --premium 1 --minimum-ada 1 --termination-carrier 1
+  --deposit 1 --freeze-bond 1 --premium 1 --minimum-ada 1 --termination-carrier 1 --max-equivocators 0
 )
 printf '%s\n' \
   'registry:' \

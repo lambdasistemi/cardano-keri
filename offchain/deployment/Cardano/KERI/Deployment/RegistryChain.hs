@@ -99,6 +99,7 @@ import Cardano.KERI.Deployment.RegistryTransactions (
     RegistryReferences (..),
     RegistryTransactionError,
     ValidityPlan (..),
+    matchesJointConfiguration,
     stateAddress,
     statePolicyId,
  )
@@ -219,6 +220,7 @@ renderBoundary = \case
 data Refusal
     = DeploymentDisagrees !String
     | ReferenceOutputsMissing ![TxIn]
+    | IneligibleInception !String
     | AlreadyRegistered !ByteString
     | BookingWidthBelowSlotLength !Integer !Integer
     | StaleOrUnavailableRegistryState !(Maybe ByteString)
@@ -330,6 +332,7 @@ termsOfIdentity identity =
                 }
         , registryParameters = riApplicationParameters identity
         , registryMinimumAda = riMinimumAda identity
+        , registryMaxEquivocators = riMaxEquivocators identity
         , registryTerminationCarrier = riTerminationCarrier identity
         }
 
@@ -412,6 +415,9 @@ loadDeployment rt blueprint identity record =
                 pick ref = (,) ref <$> Map.lookup ref found
             pure $ case traverse pick named of
                 Just (application : state : configuration : attestation : hashProof : published)
+                    | Just _ <- riMaxEquivocators identity
+                    , not (matchesJointConfiguration deployment (snd configuration)) ->
+                        Left (DeploymentDisagrees "the authenticated genesis configuration differs from the joint-witness release identity")
                     | null missing
                     , Just reason <- unusablePolicyReference deployment published ->
                         Left (DeploymentDisagrees reason)

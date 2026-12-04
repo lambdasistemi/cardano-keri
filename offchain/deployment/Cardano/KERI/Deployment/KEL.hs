@@ -16,6 +16,10 @@ module Cardano.KERI.Deployment.KEL (
     RotationRefusal (..),
     renderRotationRefusal,
     rotationOverWriter,
+    jointRotationOverWriter,
+    replayJointWriter,
+    replayJointExport,
+    witnessedInception,
     thresholdFromSpelling,
     StreamEvent (..),
     streamEvents,
@@ -34,6 +38,7 @@ import Cardano.KERI.AID.Checkpoint.Advance (
 import Cardano.KERI.AID.Checkpoint.Datum (
     KeyStateView (..),
     QualifiedIdentity (..),
+    identitySpelling,
     keyStateWellFormed,
  )
 import Cardano.KERI.AID.Checkpoint.EventDecoder (
@@ -46,7 +51,10 @@ import Cardano.KERI.AID.Checkpoint.InceptionPrefix (
     verifyPrefixBinding,
  )
 import Cardano.KERI.AID.Checkpoint.Registration (
+    EventType (Icp),
     RegistrationEvidence (..),
+    eventBinding,
+    validateInceptionDatum,
  )
 import Cardano.KERI.AID.Checkpoint.Threshold (
     Threshold (..),
@@ -56,7 +64,7 @@ import Cardano.KERI.AID.Checkpoint.Threshold (
  )
 import Cardano.KERI.AID.Checkpoint.ThresholdSpelling (countOfSpelling, countOfText, fractionOfText)
 import Cardano.KERI.AID.Ed25519 (verifyEd25519)
-import Control.Monad (foldM, forM, forM_, unless, when)
+import Control.Monad (foldM, forM, forM_, guard, unless, when)
 import Data.Aeson (
     FromJSON (..),
     Value (..),
@@ -78,14 +86,16 @@ import Data.ByteString qualified as BS
 import Data.ByteString.Char8 qualified as B8
 import Data.Char (digitToInt, isAscii, isHexDigit)
 import Data.Foldable (toList)
+import Data.IntMap.Strict qualified as IntMap
 import Data.IntSet qualified as IntSet
-import Data.List (find, nub)
-import Data.Maybe (fromMaybe, isJust)
+import Data.List (elemIndex, find, nub)
+import Data.Maybe (fromMaybe, isJust, mapMaybe)
 import Data.Scientific (floatingOrInteger)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Data.Word (Word8)
+import Numeric.Natural (Natural)
 
 {- | Registration material derived from one inception message.
 
@@ -116,6 +126,7 @@ data RotationExport = RotationExport
     { rotationAid :: !Text
     , rotationDatum :: !KeyStateView
     , rotationEvidence :: !AdvanceEvidence
+    , rotationOutgoingReceipts :: ![(Int, ByteString)]
     , rotationEventSignatures :: ![(Int, ByteString)]
     }
     deriving stock (Show, Eq)
@@ -165,7 +176,7 @@ material, and an own SAID that does not bind the exact event bytes.
 parseInceptionExport :: ByteString -> Either String InceptionExport
 parseInceptionExport stream = do
     (raw, attachments, _) <- splitMessage stream
-    (controllerSignatures, witnessReceipts) <-
+    (controllerSignatures, witnessReceipts, _) <-
         parseAttachments attachments
     when (null controllerSignatures) $
         Left "KEL inception has no controller indexed signatures"
@@ -306,7 +317,7 @@ parseRotationExport stream = do
         (Left . ("rotation successor datum is malformed: " <>) . show)
         Right
         (keyStateWellFormed datum)
-    (eventSignatures, witnessReceipts) <- parseAttachments attachments
+    (eventSignatures, witnessReceipts, _) <- parseAttachments attachments
     when (null eventSignatures) $
         Left "KEL rotation has no controller indexed signatures"
     let controllerPositions =
@@ -348,6 +359,7 @@ parseRotationExport stream = do
             { rotationAid = rotationEventAid event
             , rotationDatum = datum
             , rotationEvidence = evidence
+            , rotationOutgoingReceipts = []
             , rotationEventSignatures = eventSignatures
             }
 
@@ -376,36 +388,39 @@ splitMessage stream = do
 
 parseAttachments ::
     ByteString ->
-    Either String ([(Int, ByteString)], [(Int, ByteString)])
-parseAttachments = go Nothing Nothing
+    Either String ([(Int, ByteString)], [(Int, ByteString)], [(ByteString, ByteString)])
+parseAttachments = go Nothing Nothing Nothing
   where
-    go controller witness rest
-        | BS.null rest =
-            pure
-                ( fromMaybe [] controller
-                , fromMaybe [] witness
-                )
+    go controller witness couples rest
+        | BS.null rest || "-E" `BS.isPrefixOf` rest =
+            Right (fromMaybe [] controller, fromMaybe [] witness, fromMaybe [] couples)
         | "-A" `BS.isPrefixOf` rest = do
-            when (isJust controller) $
-                Left "duplicate controller signature group"
-            (count, sigMaterial) <- parseCounter "-A" rest
-            (sigs, remaining) <- parseIndexedSignatures count sigMaterial
-            go (Just sigs) witness remaining
+            when (isJust controller) $ Left "duplicate controller signature group"
+            (count, material) <- parseCounter "-A" rest
+            (signatures, remaining) <- parseIndexedSignatures count material
+            go (Just signatures) witness couples remaining
         | "-B" `BS.isPrefixOf` rest = do
-            when (isJust witness) $
-                Left "duplicate witness signature group"
-            (count, sigMaterial) <- parseCounter "-B" rest
-            (sigs, remaining) <- parseIndexedSignatures count sigMaterial
-            go controller (Just sigs) remaining
-        | "-E" `BS.isPrefixOf` rest =
-            pure
-                ( fromMaybe [] controller
-                , fromMaybe [] witness
-                )
-        | otherwise =
-            Left $
-                "unsupported CESR inception attachment: "
-                    <> B8.unpack (BS.take 4 rest)
+            when (isJust witness) $ Left "duplicate witness signature group"
+            (count, material) <- parseCounter "-B" rest
+            (signatures, remaining) <- parseIndexedSignatures count material
+            go controller (Just signatures) couples remaining
+        | "-C" `BS.isPrefixOf` rest = do
+            when (isJust couples) $ Left "duplicate non-transferable receipt group"
+            (count, material) <- parseCounter "-C" rest
+            (receipts, remaining) <- receiptCouples count material
+            go controller witness (Just receipts) remaining
+        | otherwise = Left ("unsupported CESR inception attachment: " <> B8.unpack (BS.take 4 rest))
+
+    receiptCouples 0 rest = Right ([], rest)
+    receiptCouples n rest = do
+        unless ("B" `BS.isPrefixOf` rest) $ Left "receipt couple requires a non-transferable Ed25519 signer"
+        (key, material) <- parsePrimitive rest
+        (signature, remaining) <- parsePrimitive material
+        case (key, signature) of
+            (Ed25519PublicKey signer, Ed25519Signature raw) -> do
+                (more, trailing) <- receiptCouples (n - 1) remaining
+                Right ((signer, raw) : more, trailing)
+            _ -> Left "receipt couple requires an Ed25519 signature"
 
 verifiedPositions ::
     [ByteString] ->
@@ -726,6 +741,7 @@ data RotationRefusal
       CurrentQuorumUnsatisfied
     | -- | the witnesses' receipts verified are fewer than the rotation's threshold
       ReceiptQuorumUnsatisfied
+    | JointWitnessRefused !String
     | -- | the rotation's own fields are not a rotation the model admits
       RotationMalformed !String
     deriving stock (Eq, Show)
@@ -751,6 +767,7 @@ renderRotationRefusal = \case
     PriorQuorumUnsatisfied ->
         "next-key-commitment: the keys that signed do not satisfy the live checkpoint's next-key threshold over its commitments"
     CurrentQuorumUnsatisfied -> "current-threshold: the keys that signed do not satisfy the rotation's own current threshold"
+    JointWitnessRefused reason -> "joint-witness: " <> reason
     ReceiptQuorumUnsatisfied -> "receipt-quorum: the witnesses' receipts verified are fewer than the rotation's threshold"
     RotationMalformed why -> "rotation-malformed: " <> why
 
@@ -773,6 +790,7 @@ data StreamEvent = StreamEvent
     , streamHeader :: !EventHeader
     , streamSignatures :: ![(Int, ByteString)]
     , streamReceipts :: ![(Int, ByteString)]
+    , streamReceiptCouples :: ![(ByteString, ByteString)]
     }
 
 streamEvents :: ByteString -> Either String [StreamEvent]
@@ -780,9 +798,9 @@ streamEvents stream
     | BS.all isAsciiWhitespace stream = Right []
     | otherwise = do
         (raw, attachments, rest) <- splitMessage stream
-        (signatures, receipts) <- parseAttachments attachments
+        (signatures, receipts, couples) <- parseAttachments attachments
         header <- eitherDecodeStrict' raw
-        (StreamEvent raw header signatures receipts :) <$> streamEvents rest
+        (StreamEvent raw header signatures receipts couples :) <$> streamEvents rest
 
 {- | The key state the signed events that wrote a checkpoint project to: the inception, then each rotation in
 order, as the chain's own evidence carries them (the inception of the booking, the rotation of each advance). Every
@@ -845,6 +863,7 @@ rotationOverWriter live writer stream = do
             { rotationAid = headerAid (streamHeader event)
             , rotationDatum = next
             , rotationEvidence = evidence
+            , rotationOutgoingReceipts = []
             , rotationEventSignatures = streamSignatures event
             }
   where
@@ -857,6 +876,89 @@ rotationOverWriter live writer stream = do
     lastRotation events = case [event | event <- events, headerType (streamHeader event) == "rot"] of
         [] -> Nothing
         rotations -> Just (last rotations)
+
+{- | Replay the authenticated writer from its signed inception. Each supplied
+establishment event must open the corresponding stored bytes, in order.
+-}
+replayJointWriter :: Natural -> [ByteString] -> [StreamEvent] -> Either RotationRefusal KeyStateView
+replayJointWriter bound writer stream = do
+    projected <- writerState writer
+    let establishments = filter (\e -> headerType (streamHeader e) `elem` ["icp", "rot"]) stream
+        opening = take (length writer) establishments
+    unless (map streamRaw opening == writer) $ Left (JointWitnessRefused "the export does not open the complete installed writer")
+    case opening of
+        [] -> Left (JointWitnessRefused "the inception is missing")
+        firstEvent : rotations -> do
+            inception <- first WriterUnreadable (inceptionFromEvent (streamRaw firstEvent) (streamSignatures firstEvent) (streamReceipts firstEvent))
+            let initial = inceptionDatum inception
+            witnessedInception inception
+            replayed <- foldM (\old e -> fst <$> jointStep bound old e) initial rotations
+            unless (replayed == projected) $ Left (WriterDoesNotProject (cdNativeSn projected))
+            pure replayed
+
+{- | Validate every establishment in the offered ordinary KEL. The returned
+writer can be compared byte for byte with the events that produced an output.
+-}
+replayJointExport :: Natural -> ByteString -> Either String (InceptionExport, [ByteString], KeyStateView)
+replayJointExport bound bytes = do
+    opening <- parseInceptionExport bytes
+    stream <- streamEvents bytes
+    case stream of
+        [] -> Left "the inception is missing"
+        initial : later -> do
+            let belongs event = headerAid (streamHeader event) == headerAid (streamHeader initial)
+                kind = headerType . streamHeader
+            unless (all (\event -> belongs event && kind event `elem` ["rot", "ixn"]) later) $
+                Left "the export must contain one ordinary identifier's inception, rotations and interactions"
+            let writer = streamRaw initial : map streamRaw (filter ((== "rot") . kind) later)
+            tip <- first renderRotationRefusal (replayJointWriter bound writer stream)
+            pure (opening, writer, tip)
+
+-- | The signed opening admitted by the protected booking and replay paths.
+witnessedInception :: InceptionExport -> Either RotationRefusal ()
+witnessedInception inception = do
+    let initial = inceptionDatum inception
+        evidence = inceptionEvidence inception
+        raw = reEventBytes evidence
+        roster = cdWitnesses initial
+        tally = cdToad initial
+        controllers = verifiedPositions (cdCurKeys initial) raw (reCtrlSigs evidence)
+        receipts = verifiedPositions roster raw (reWitReceipts evidence)
+    first (WriterUnreadable . show) (eventBinding initial (identitySpelling (inceptionQualified inception)) evidence)
+    first (WriterUnreadable . show) (validateInceptionDatum Icp initial)
+    unless (distinct roster && tally >= 1 && tally <= toInteger (length roster) && toInteger (IntSet.size receipts) >= tally) $
+        Left (JointWitnessRefused "inception requires a witnessed tally and enough verified receipts")
+    unless (signingSatisfied (cdCurThreshold initial) (length (cdCurKeys initial)) controllers) $
+        Left CurrentQuorumUnsatisfied
+
+{- | For a reachable protected checkpoint, the authenticated spent writer supplies
+the predecessor. Only the offered successor needs fresh receipt evidence
+(JointWitnessRotation.rotation_iff_advance).
+-}
+jointRotationOverWriter :: Natural -> KeyStateView -> [ByteString] -> ByteString -> Either RotationRefusal RotationExport
+jointRotationOverWriter bound live writer bytes = do
+    stream <- first ExportUnreadable (streamEvents bytes)
+    result <- rotationOverWriter live writer bytes
+    event <-
+        maybe (Left (NoLaterRotation (cdNativeSn live))) Right $
+            find ((== aeEventBytes (rotationEvidence result)) . streamRaw) stream
+    (_, receipts) <- jointStep bound live event
+    pure result{rotationOutgoingReceipts = receipts}
+
+jointStep :: Natural -> KeyStateView -> StreamEvent -> Either RotationRefusal (KeyStateView, [(Int, ByteString)])
+jointStep bound old event = do
+    (next, _) <- rotationStepState old event
+    let roster = cdWitnesses old
+        retained = [(key, signature) | (i, signature) <- streamReceipts event, Just key <- [atMay (cdWitnesses next) i]]
+        verified (key, sig) = do
+            i <- elemIndex key roster
+            guard (verifyEd25519 key (streamRaw event) sig)
+            pure (i, sig)
+        outgoing = IntMap.fromList (mapMaybe verified (retained <> streamReceiptCouples event))
+        minimumOutgoing = (toInteger (length roster) + toInteger bound) `div` 2 + 1
+    unless (distinct roster && toInteger (IntMap.size outgoing) >= minimumOutgoing) $
+        Left (JointWitnessRefused ("rotation " <> show (cdNativeSn next) <> " requires " <> show minimumOutgoing <> " distinct predecessor receipts; verified " <> show (IntMap.size outgoing)))
+    pure (next, IntMap.toAscList outgoing)
 
 -- | The key state a rotation makes of the state before it: its fields, the witnesses it cuts and adds, one more epoch.
 rotationState :: KeyStateView -> ByteString -> Either RotationRefusal (KeyStateView, RotationEvent)

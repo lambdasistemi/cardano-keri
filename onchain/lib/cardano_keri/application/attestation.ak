@@ -33,8 +33,9 @@ use aiken/collection/list
 use aiken/crypto.{blake2b_256}
 use cardano/address.{Script}
 use cardano/assets.{AssetName, PolicyId, quantity_of, tokens}
-use cardano/transaction.{Transaction}
-use cardano_keri/application/held.{Registration, held_datum}
+use cardano/transaction.{InlineDatum, Transaction}
+use cardano_keri/application/configuration.{joint_policy}
+use cardano_keri/application/held.{HeldDatum, Registration, address_of}
 use cardano_keri/checkpoint/datum.{
   DatumValid, KeyStateView, Live, datum_v2_inception_well_formed,
 }
@@ -117,6 +118,7 @@ pub fn attested(
 /// its own here so that the observer, whose applied hash is published and
 /// recorded, is not touched.
 fn inception_proof(
+  require_witnessed: Bool,
   hash_proof_policy: PolicyId,
   d_reg: Int,
   datum_data: Data,
@@ -127,6 +129,10 @@ fn inception_proof(
   let registered = datum.read(datum_data)
   expect datum_v2_inception_well_formed(registered) == DatumValid
   expect Live { aid, keys, .. } = registered
+  expect
+    !require_witnessed || keys.toad >= 1 && keys.toad <= list.length(
+      keys.witnesses,
+    )
   expect Some(digest) = aid_digest(aid)
   expect Some(d_cur) = qualified.key_payloads(keys.cur_keys)
   let d = KeyStateView {
@@ -201,6 +207,7 @@ pub type AttestationRedeemer {
 
 /// The mint of `tx` under the policy `policy_id`, as its own redeemer allows.
 pub fn validate_attestation(
+  require_witnessed: Bool,
   hash_proof_policy: PolicyId,
   d_reg: Int,
   policy_id: PolicyId,
@@ -218,7 +225,19 @@ pub fn validate_attestation(
         fn(entry) {
           expect Some(output) = list.at(tx.outputs, entry.request_index)
           expect output.address.payment_credential == Script(application_policy)
-          expect Some(Registration { registration }) = held_datum(output)
+          expect InlineDatum(raw) = output.datum
+          expect Registration { registration }: HeldDatum = raw
+          expect
+            if require_witnessed {
+              let (checkpoint, _) = joint_policy(
+                application_policy,
+                registration.registry,
+                tx.reference_inputs,
+              )
+              registration.holding_address == address_of(checkpoint)
+            } else {
+              True
+            }
           (
             attestation_name(
               application_policy,
@@ -227,6 +246,7 @@ pub fn validate_attestation(
               registration.deposit,
             ),
             inception_proof(
+              require_witnessed,
               hash_proof_policy,
               d_reg,
               registration.initial_datum,

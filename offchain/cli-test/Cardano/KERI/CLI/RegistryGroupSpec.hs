@@ -14,7 +14,8 @@ the command it was.
 module Cardano.KERI.CLI.RegistryGroupSpec (spec) where
 
 import Cardano.KERI.CLI (Instructions (..))
-import Cardano.KERI.Deployment.RegistryCommand (RegistryDeploySettings (..))
+import Cardano.KERI.Deployment.Registry (RegistryTerms (registryMaxEquivocators))
+import Cardano.KERI.Deployment.RegistryCommand (RegistryDeploySettings (..), registryTermsOf)
 import Cardano.KERI.Deployment.RegistryProvider (ProviderChoice (..))
 import Data.Char (toUpper)
 import Data.List (isInfixOf)
@@ -48,6 +49,7 @@ deployOptions =
     , ("--freeze-bond", "5000006")
     , ("--premium", "2000007")
     , ("--minimum-ada", "2000008")
+    , ("--max-equivocators", "1")
     , ("--termination-carrier", "1500009")
     ]
 
@@ -74,10 +76,11 @@ expectedSettings =
         , rdFreezeBond = 5_000_006
         , rdPremium = 2_000_007
         , rdMinimumAda = 2_000_008
+        , rdMaxEquivocators = 1
         , rdTerminationCarrier = 1_500_009
         }
 
--- | The nine terms of a registry, by option.
+-- | The terms of a registry, by option.
 termOptions :: [String]
 termOptions =
     [ "--registration-cost"
@@ -88,6 +91,7 @@ termOptions =
     , "--freeze-bond"
     , "--premium"
     , "--minimum-ada"
+    , "--max-equivocators"
     , "--termination-carrier"
     ]
 
@@ -96,6 +100,24 @@ argumentsOf options = concat [[name, value] | (name, value) <- options]
 
 spec :: Spec
 spec = describe "#351 ckeri registry deploy: the command surface" $ do
+    describe "the creator's maximum equivocators" $ do
+        let deploy bound = parseWith [] (["registry", "deploy"] <> argumentsOf (filter ((/= "--max-equivocators") . fst) deployOptions) <> bound)
+        mapM_
+            ( \bound -> it ("binds " <> show bound <> " to the deployment terms") $ do
+                result <- deploy ["--max-equivocators", show bound]
+                case result of
+                    Right (RegistryDeploy settings) -> registryMaxEquivocators (registryTermsOf settings) `shouldBe` Just bound
+                    other -> expectationFailure (showResult other)
+            )
+            [0, 3]
+        mapM_
+            ( \(label, arguments) -> it ("refuses " <> label) $ do
+                result <- deploy arguments
+                case result of
+                    Left _ -> pure ()
+                    Right _ -> expectationFailure "deployment accepted an absent or negative bound"
+            )
+            [("a missing bound", []), ("a negative bound", ["--max-equivocators", "-1"])]
     it "parses every option to its own setting" $ do
         result <- parseWith [] (["registry", "deploy"] <> argumentsOf deployOptions)
         case result of
@@ -158,6 +180,7 @@ spec = describe "#351 ckeri registry deploy: the command surface" $ do
                 , ("CKERI_FREEZE_BOND", "5000006")
                 , ("CKERI_PREMIUM", "2000007")
                 , ("CKERI_MINIMUM_ADA", "2000008")
+                , ("CKERI_MAX_EQUIVOCATORS", "1")
                 , ("CKERI_TERMINATION_CARRIER", "1500009")
                 ]
             others = [o | o@(name, _) <- deployOptions, name `notElem` termOptions]

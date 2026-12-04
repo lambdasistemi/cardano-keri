@@ -56,6 +56,7 @@ import Data.ByteArray.Encoding (Base (Base16), convertToBase)
 import Data.ByteString.Char8 qualified as B8
 import Data.Text (Text)
 import Data.Text qualified as T
+import Numeric.Natural (Natural)
 import OptEnvConf qualified as Opt
 import System.Exit (exitFailure)
 import System.IO (hFlush, hPutStrLn, stderr, stdout)
@@ -80,6 +81,7 @@ data RegistryDeploySettings = RegistryDeploySettings
     , rdDeposit :: !Integer
     , rdFreezeBond :: !Integer
     , rdPremium :: !Integer
+    , rdMaxEquivocators :: !Natural
     , rdMinimumAda :: !Integer
     , rdTerminationCarrier :: !Integer
     }
@@ -106,7 +108,7 @@ registryTermsOf settings =
                 , bookingWidth = rdBookingWidth settings
                 }
         , registryMinimumAda = rdMinimumAda settings
-        , registryMaxEquivocators = Nothing
+        , registryMaxEquivocators = Just (rdMaxEquivocators settings)
         , registryTerminationCarrier = rdTerminationCarrier settings
         }
 
@@ -171,6 +173,16 @@ registryDeploySettingsParser = do
         termSetting "freeze-bond" "FREEZE_BOND" "The freeze bond, in lovelace"
     rdPremium <-
         termSetting "premium" "PREMIUM" "The premium paid out of a pool at each rotation, in lovelace"
+    rdMaxEquivocators <-
+        Opt.setting
+            [ Opt.reader Opt.auto
+            , Opt.option
+            , Opt.long "max-equivocators"
+            , Opt.env "CKERI_MAX_EQUIVOCATORS"
+            , Opt.conf "max-equivocators"
+            , Opt.metavar "NATURAL"
+            , Opt.help "Maximum historical witnesses that may sign conflicting rotations"
+            ]
     rdMinimumAda <-
         termSetting "minimum-ada" "MINIMUM_ADA" "The minimum ADA of a checkpoint output, in lovelace"
     rdTerminationCarrier <-

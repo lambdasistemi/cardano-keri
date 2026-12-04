@@ -74,6 +74,7 @@ commands =
         , ("--freeze-bond", "5000006")
         , ("--premium", "2000007")
         , ("--minimum-ada", "2000008")
+        , ("--max-equivocators", "1")
         , ("--termination-carrier", "1500009")
         ]
 

@@ -116,7 +116,7 @@ data Ran = Ran
 -- | The command run whole on the Koios instance over these reads, every handoff refused.
 deployOver :: KoiosReads -> IO Ran
 deployOver reads' = do
-    blueprint <- getEnv "KERI_CHECKPOINT_BLUEPRINT"
+    blueprint <- getEnv "KERI_ATTESTED_BLUEPRINT"
     let payer = snd walletAddress
     handed <- newIORef []
     let koiosOpener _ use = do
@@ -162,6 +162,7 @@ deployOver reads' = do
                                 , rdFreezeBond = 5_000_000
                                 , rdPremium = 2_000_000
                                 , rdMinimumAda = 2_000_000
+                                , rdMaxEquivocators = 1
                                 , rdTerminationCarrier = 1_500_000
                                 }
         txs <- readIORef handed

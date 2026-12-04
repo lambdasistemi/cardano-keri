@@ -64,7 +64,7 @@ import Cardano.KERI.AID.Checkpoint.Threshold (
  )
 import Cardano.KERI.AID.Checkpoint.ThresholdSpelling (countOfSpelling, countOfText, fractionOfText)
 import Cardano.KERI.AID.Ed25519 (verifyEd25519)
-import Control.Monad (foldM, forM, forM_, unless, when)
+import Control.Monad (foldM, forM, forM_, guard, unless, when)
 import Data.Aeson (
     FromJSON (..),
     Value (..),
@@ -89,7 +89,7 @@ import Data.Foldable (toList)
 import Data.IntMap.Strict qualified as IntMap
 import Data.IntSet qualified as IntSet
 import Data.List (elemIndex, find, nub)
-import Data.Maybe (fromMaybe, isJust)
+import Data.Maybe (fromMaybe, isJust, mapMaybe)
 import Data.Scientific (floatingOrInteger)
 import Data.Text (Text)
 import Data.Text qualified as T
@@ -950,9 +950,11 @@ jointStep bound old event = do
     (next, _) <- rotationStepState old event
     let roster = cdWitnesses old
         retained = [(key, signature) | (i, signature) <- streamReceipts event, Just key <- [atMay (cdWitnesses next) i]]
-        outgoing =
-            IntMap.fromList
-                [(i, sig) | (key, sig) <- retained <> streamReceiptCouples event, Just i <- [elemIndex key roster], verifyEd25519 key (streamRaw event) sig]
+        verified (key, sig) = do
+            i <- elemIndex key roster
+            guard (verifyEd25519 key (streamRaw event) sig)
+            pure (i, sig)
+        outgoing = IntMap.fromList (mapMaybe verified (retained <> streamReceiptCouples event))
         minimumOutgoing = (toInteger (length roster) + toInteger bound) `div` 2 + 1
     unless (distinct roster && toInteger (IntMap.size outgoing) >= minimumOutgoing) $
         Left (JointWitnessRefused ("rotation " <> show (cdNativeSn next) <> " requires " <> show minimumOutgoing <> " distinct predecessor receipts; verified " <> show (IntMap.size outgoing)))

@@ -57,7 +57,7 @@ import Cardano.KERI.Deployment.Script (
 import Control.Monad (unless)
 import Data.ByteString (ByteString)
 import Data.ByteString.Short qualified as SBS
-import Data.Maybe (isJust)
+import Data.Maybe (isJust, isNothing)
 import Data.Proxy (Proxy (..))
 import Numeric.Natural (Natural)
 import PlutusCore.Data (Data (..))
@@ -132,7 +132,7 @@ deriveRegistryScripts ::
     Blueprint ->
     Either String RegistryScripts
 deriveRegistryScripts template terms seed blueprint = do
-    unless (registryMaxEquivocators terms == Nothing) $
+    unless (isNothing (registryMaxEquivocators terms)) $
         Left "a joint-witness registry requires the protected attestation policies"
     foundation <- deriveFoundation template terms seed blueprint
     checkpoint <-

@@ -142,7 +142,7 @@ spec = describe "ckeri checkpoint and ckeri status over the rebuilt registry" $ 
                             session =
                                 base
                                     { outputs = \query -> case query of
-                                        AtTxIn ix -> Right . (\found -> Evidenced found Nothing) . Map.toList <$> rtOutputs runtime (Set.singleton ix)
+                                        AtTxIn ix -> Right . (`Evidenced` Nothing) . Map.toList <$> rtOutputs runtime (Set.singleton ix)
                                         _ -> outputs base query
                                     }
                         pure session

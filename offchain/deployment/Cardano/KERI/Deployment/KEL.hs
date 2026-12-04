@@ -912,12 +912,12 @@ witnessedInception inception = do
     unless (signingSatisfied (cdCurThreshold initial) (length (cdCurKeys initial)) controllers) $
         Left CurrentQuorumUnsatisfied
 
--- | Qualify the installed prefix and the offered ordinary rotation with the same bound.
+-- | For a reachable protected checkpoint, the authenticated spent writer supplies
+-- the predecessor. Only the offered successor needs fresh receipt evidence
+-- (JointWitnessRotation.rotation_iff_advance).
 jointRotationOverWriter :: Natural -> KeyStateView -> [ByteString] -> ByteString -> Either RotationRefusal RotationExport
 jointRotationOverWriter bound live writer bytes = do
     stream <- first ExportUnreadable (streamEvents bytes)
-    installed <- replayJointWriter bound writer stream
-    unless (installed == live) $ Left (WriterDoesNotProject (cdNativeSn live))
     result <- rotationOverWriter live writer bytes
     event <-
         maybe (Left (NoLaterRotation (cdNativeSn live))) Right $

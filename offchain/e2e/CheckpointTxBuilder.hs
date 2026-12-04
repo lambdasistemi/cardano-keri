@@ -218,8 +218,8 @@ import Cardano.KERI.AID.E2E.Script (
 import Cardano.KERI.AID.Migration.Types (OutputRef (..))
 import Cardano.KERI.AID.Release qualified as Rel
 import Cardano.KERI.Deployment.AdvanceAttestationScripts (AdvanceAttestation (..))
-import Cardano.KERI.Deployment.RegistryAdvance (planAdvanceFor)
 import Cardano.KERI.Deployment.KEL (InceptionExport (..), RotationExport (..), inceptionFromEvent, parseInceptionExport, parseRotationExport)
+import Cardano.KERI.Deployment.NodeSocketRuntime qualified as Node
 import Cardano.KERI.Deployment.RefusalAt (Verdict (..), evaluationRefusedAt, purposeName, requireRefusedAt, verdictAt)
 import Cardano.KERI.Deployment.Registry (
     AttestedRegistry (..),
@@ -229,7 +229,9 @@ import Cardano.KERI.Deployment.Registry (
     registryInitialFloor,
     registryMinimumDeposit,
  )
+import Cardano.KERI.Deployment.RegistryAdvance (planAdvanceFor)
 import Cardano.KERI.Deployment.RegistryChain (bookingDenominatorLimit, rotationDenominatorLimit)
+import Cardano.KERI.Deployment.RegistryDeploy qualified as Deploy
 import Cardano.KERI.Deployment.RegistryFiles qualified as Files
 import Cardano.KERI.Deployment.RegistryRequest (registrationOfOutput)
 import Cardano.KERI.Deployment.RegistryTransactions (
@@ -6573,7 +6575,7 @@ registryDeployJourney :: DeployTiming -> Maybe Integer -> FilePath -> LSQChannel
 registryDeployJourney timing startedAt socket lsq ltxs = do
     blueprintPath <- resolveAttestedBlueprintPath
     let provider = mkN2CProvider lsq
-        terms = deployJourneyTerms timing
+        terms = (deployJourneyTerms timing){registryMaxEquivocators = Just 1}
         params' = registryParameters terms
         slots = deploySlots timing
         timeoutSeconds = if timing == PreprodTiming then 1_200 else 300 :: Int
@@ -6609,6 +6611,7 @@ registryDeployJourney timing startedAt socket lsq ltxs = do
             , "--timeout-seconds"
             , show timeoutSeconds
             ]
+                <> term "--max-equivocators" 1
                 <> term "--registration-cost" (registrationCost params')
                 <> term "--minimum-tip" (minimumTip params')
                 <> term "--process-time" (processTime params')
@@ -6734,7 +6737,7 @@ registryDeployJourney timing startedAt socket lsq ltxs = do
     unless (Rel.riSeed secondIdentity /= Rel.riSeed identity) $
         fail "the second registry was created from the first one's seed"
     -- the payer wallet books, a distinct wallet folds
-    (fixture, _) <- loadLifecycleFixture
+    fixture <- getDataFileName "deployment-test/fixtures/kli-export-2-of-5.cesr" >>= BS.readFile >>= either fail pure . parseInceptionExport
     -- the premint of the hash proof comes first: the booking spends it
     proofStarted <- nowMs
     proofTx <- withinSecs 90 "build hash-proof mint" (buildHashProofMintTx env (ownerParty env) fixture)
@@ -6893,11 +6896,12 @@ data FoldKey = FoldWithKeyFile | FoldWithVault
 registryBookingJourney :: FoldKey -> Integer -> FilePath -> LSQChannel -> LTxSChannel -> IO ()
 registryBookingJourney foldKey startMs socket lsq ltxs = do
     blueprintPath <- resolveAttestedBlueprintPath
-    exportPath <- getDataFileName "deployment-test/fixtures/kli-export-single.cesr"
+    witnessless <- getDataFileName "deployment-test/fixtures/kli-export-single.cesr"
+    exportPath <- getDataFileName "deployment-test/fixtures/keripy-joint-handover.cesr"
     exportBytes <- BS.readFile exportPath
     export <- either fail pure (parseInceptionExport exportBytes)
     let provider = mkN2CProvider lsq
-        terms = bookingJourneyTerms
+        terms = bookingJourneyTerms{registryMaxEquivocators = Just 1}
         params' = registryParameters terms
         timeoutSeconds = 300 :: Int
     scratch <- freshScratch "registry-booking"
@@ -6945,6 +6949,7 @@ registryBookingJourney foldKey startMs socket lsq ltxs = do
             ["registry", "deploy"]
                 <> node
                 <> ["--funding-address", payerText, "--signing-key-file", payerKeyFile]
+                <> term "--max-equivocators" 1
                 <> term "--registration-cost" (registrationCost params')
                 <> term "--minimum-tip" (minimumTip params')
                 <> term "--process-time" (processTime params')
@@ -7005,6 +7010,7 @@ registryBookingJourney foldKey startMs socket lsq ltxs = do
             after <- walletLovelace provider genesisAddr
             unless (before - after == read premintFee) $ fail (label <> " spent more than the premint fee although the booking was refused")
     _ <- succeeds "ckeri registry deploy" deployArgs
+    refused "witnessless protected inception" (registerArgsFor witnessless) ["witnessed tally"]
     (identity, _) <-
         Files.readDeploymentFiles identityFile recordFile >>= either (fail . show) pure
     env0 <- mkCheckpointEnvAttested terms blueprintPath lsq ltxs (txInOfReference (Rel.riSeed identity))
@@ -7410,7 +7416,7 @@ purpose it does not have each fail.
 -}
 bookingRefusedWithoutAttestationJourney :: CheckpointEnv -> IO ()
 bookingRefusedWithoutAttestationJourney env = do
-    (fixture, _) <- loadLifecycleFixture
+    fixture <- getDataFileName "deployment-test/fixtures/kli-export-2-of-5.cesr" >>= BS.readFile >>= either fail pure . parseInceptionExport
     proof <- mintHashProof env (ownerParty env) fixture
     -- the interval is planned inside the retried step: the controls below take as long as the node lets them
     retryExpired "refusal journey" $ do
@@ -7645,10 +7651,9 @@ were not changed for the journey (@spelling-exports.sha256@).
 -}
 spellingExportJourney :: Integer -> FilePath -> LSQChannel -> LTxSChannel -> IO ()
 spellingExportJourney startMs socket lsq ltxs = do
-    blueprintPath <- resolveAttestedBlueprintPath
+    blueprintPath <- lookupEnv "KERI_HISTORICAL_ATTESTED_BLUEPRINT" >>= maybe (fail "historical attested blueprint missing") pure
     let provider = mkN2CProvider lsq
         terms = bookingJourneyTerms
-        params' = registryParameters terms
         timeoutSeconds = 300 :: Int
     scratch <- freshScratch "spelling-exports"
     let workDir = scratch </> "work"
@@ -7668,20 +7673,6 @@ spellingExportJourney startMs socket lsq ltxs = do
     folderText <- either fail pure (testAddressText folderAddress)
     let magic = fromIntegral (unNetworkMagic devnetMagic) :: Integer
         node = ["--network-magic", show magic, "--blueprint", blueprintPath, "--node-socket", socket, "--timeout-seconds", show timeoutSeconds]
-        term name value = [name, show (value :: Integer)]
-        deployArgs =
-            ["registry", "deploy"]
-                <> node
-                <> ["--funding-address", payerText, "--signing-key-file", payerKeyFile]
-                <> term "--registration-cost" (registrationCost params')
-                <> term "--minimum-tip" (minimumTip params')
-                <> term "--process-time" (processTime params')
-                <> term "--booking-width" (bookingWidth params')
-                <> term "--deposit" (termsDeposit (registryCheckpointTerms terms))
-                <> term "--freeze-bond" (termsFreezeBond (registryCheckpointTerms terms))
-                <> term "--premium" (termsPremium (registryCheckpointTerms terms))
-                <> term "--minimum-ada" (registryMinimumAda terms)
-                <> term "--termination-carrier" (registryTerminationCarrier terms)
         files = ["--release-identity", identityFile, "--reference-record", recordFile]
         registerArgsFor export_ = ["registry", "register"] <> node <> ["--funding-address", payerText, "--signing-key-file", payerKeyFile] <> files <> ["--kli-export", export_]
         foldArgs snapshot request out =
@@ -7705,7 +7696,13 @@ spellingExportJourney startMs socket lsq ltxs = do
         read' ref = do
             found <- withinSecs 30 "query output" (queryUTxOByTxIn provider (Set.singleton ref))
             requireJust "the node holds no such output" (Map.lookup ref found)
-    _ <- succeeds "ckeri registry deploy" deployArgs
+    -- These spelling cases include witnessless historical inceptions. Create
+    -- their original generation through the builder, then run each public
+    -- register/fold/read operation on that historical identity.
+    historicalBlueprint <- loadBlueprint blueprintPath >>= either fail pure
+    Node.withNodeRuntime singularFundingRules Node.Linked (Node.NodeAccess (fromInteger magic) socket (Text.pack payerText) (Node.KeyFile payerKeyFile) timeoutSeconds (Just timeDirectory)) $ \(runtime, payer) -> do
+        deployed <- Deploy.deployRegistry runtime (const (pure ())) (Deploy.DeployRequest terms historicalBlueprint payer Nothing) >>= either (fail . show) pure
+        Files.writeDeploymentFiles identityFile recordFile (Deploy.deployedIdentity deployed) (Deploy.deployedRecord deployed) >>= either (fail . show) pure
     (identity, record) <-
         Files.readDeploymentFiles identityFile recordFile >>= either (fail . show) pure
     env0 <- mkCheckpointEnvAttested terms blueprintPath lsq ltxs (txInOfReference (Rel.riSeed identity))

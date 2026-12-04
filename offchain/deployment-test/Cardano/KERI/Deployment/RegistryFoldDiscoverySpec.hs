@@ -142,8 +142,15 @@ spec = describe "#631 ckeri registry fold: the booked request is found on the ch
         (ran, booked) <- foldWith id
         [ref | AtTxIn ref <- runQueries ran] `shouldBe` booked
         filter (isPolicyRead (runPolicy ran)) (runQueries ran) `shouldBe` []
-    it "the provider serves the policy read and no more: the command stops after that read, by name, before anything is signed, with the zero-spend line" $ do
+    it "the provider serves the policy read and then fails the next read: the command stops with that typed read failure named as a provider read that could not be made, before anything is signed, with the zero-spend line" $ do
         (ran, _) <- foldWith (const [])
         filter (isPolicyRead (runPolicy ran)) (runQueries ran) `shouldSatisfy` (not . null)
         runExit ran `shouldBe` ExitFailure 1
+        -- the failure is the provider's own typed read failure of the follow-up read (the protocol parameters the recorded session does not serve), named as a node read that could not be made
+        runError ran `shouldSatisfy` ("the provider could not be read" `isInfixOf`)
+        runError ran `shouldSatisfy` ("BackendReadFailure" `isInfixOf`)
+        runError ran `shouldSatisfy` ("protocol parameters" `isInfixOf`)
         runError ran `shouldSatisfy` ("nothing was submitted; nothing was spent" `isInfixOf`)
+        -- and it is neither the refusal of a missing --pending nor Singular's diagnostic of a completed, empty discovery, which is the devnet journey's own evidence
+        runError ran `shouldSatisfy` (not . ("pending-missing" `isInfixOf`))
+        runError ran `shouldSatisfy` (not . ("there is nothing to fold yet" `isInfixOf`))

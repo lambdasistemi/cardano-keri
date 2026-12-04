@@ -10,7 +10,7 @@
 #   2. a second role, which holds no file of the deployment (an empty directory, a state home of its own, an empty environment), names the registry by that state
 #      token alone and registers a first identity into it with its own wallet: exit 0, the provider received its submission, and what the role ran in holds only
 #      its own state
-#   3. a third such role, with its own funded wallet, folds the booking with no `--pending`: the command finds it on the chain from the state token (its command line holds neither the booking reference nor the
+#   3. a third such role, with its own funded vault, run from the state token, the provider and that vault alone whatever the controller's receipt held, folds the booking with no `--pending`: the command finds it on the chain from the state token (its command line holds neither the booking reference nor the
 #      registrant's receipt), a second fold by the same role finds nothing and refuses without a submission (the control), and a fourth reads the registry back by the token alone: the answer must show the identity registered on the chain (a
 #      checkpoint output the provider holds unspent, complete links, the booking transaction the registration made), which a status echoing the asked identifier cannot satisfy;
 #      the same read before the fold (the absent state, "checkpoint: none") is the negative control and is refused by the same predicate
@@ -42,16 +42,20 @@ trap cleanup EXIT
 
 # the registrant's wallet (a key file) and the deployer's (a vault made by Singular's own `wallet create`), both funded from their public addresses
 printf '{"type":"PaymentSigningKeyShelley_ed25519","description":"","cborHex":"5820%s"}\n' "$(printf '5a%.0s' {1..32})" >"$work/payment.skey"
-# the folder's own wallet: a key the registrant does not hold, funded from its public address when the chain starts
-printf '{"type":"PaymentSigningKeyShelley_ed25519","description":"","cborHex":"5820%s"}\n' "$(printf '6b%.0s' {1..32})" >"$work/folder.skey"
 printf 'journey-passphrase\njourney-passphrase\n' | "$singular" wallet create --vault "$work/wallet.vault" --network-magic 42 --passphrase-fd 0 >"$work/vault.out" 2>"$work/vault.err" ||
   { fail "singular wallet create: $(head -c 200 "$work/vault.err")"; exit 1; }
 vault_address=$(grep -o 'addr_test[0-9a-z]*' "$work/vault.out" | head -1)
 [[ -n $vault_address ]] || { fail "no address from the vault: $(head -c 200 "$work/vault.out")"; exit 1; }
+# the folder's own wallet: a vault made by Singular's own `wallet create` under a passphrase of its own, which the registrant does not hold, funded from its public address when the chain starts
+printf 'folder-passphrase\n' >"$work/folder.pass"
+printf 'folder-passphrase\nfolder-passphrase\n' | "$singular" wallet create --vault "$work/folder.vault" --network-magic 42 --passphrase-fd 0 >"$work/folder-vault.out" 2>"$work/folder-vault.err" ||
+  { fail "singular wallet create (the folder): $(head -c 200 "$work/folder-vault.err")"; exit 1; }
+folder_address=$(grep -o 'addr_test[0-9a-z]*' "$work/folder-vault.out" | head -1)
+[[ -n $folder_address && $folder_address != "$vault_address" ]] || { fail "no address of its own from the folder's vault: $(head -c 200 "$work/folder-vault.out")"; exit 1; }
 mkdir "$work/evidence"
 chain_started=$(date +%s)
-( cd "$work" && TMPDIR=$home exec "$devnet" --protocol-version 11 --evidence-dir "$work/evidence" --fund-skey "$work/payment.skey" --fund-skey "$work/folder.skey" --fund-outputs 6 --fund-lovelace 2000000000 \
-  --fund-address "$vault_address:6:2000000000" ) >"$work/devnet.out" 2>"$work/devnet.err" &
+( cd "$work" && TMPDIR=$home exec "$devnet" --protocol-version 11 --evidence-dir "$work/evidence" --fund-skey "$work/payment.skey" --fund-outputs 6 --fund-lovelace 2000000000 \
+  --fund-address "$vault_address:6:2000000000" --fund-address "$folder_address:6:2000000000" ) >"$work/devnet.out" 2>"$work/devnet.err" &
 devpid=$!
 for _ in $(seq 1 120); do
   [[ -s $work/devnet.out ]] && break
@@ -158,7 +162,7 @@ provider_utxo_rows() {
 # the roles that hold no file of the deployment, by the state token alone (LABEL TOKEN): a first register, then a read
 aid=$(grep -ao '"i":"[^"]*"' "$witnessed_export" | head -1 | cut -d'"' -f4)
 independent_roles() {
-  local label=$1 token=$2 indep sends_before registered read_code booking_tx booking_out fold_dir folded folded_outputs again nothing
+  local label=$1 token=$2 indep sends_before registered read_code booking_tx booking_out fold_dir folded folded_outputs again nothing sends_after receipt_ok registrant_marks
   indep=$work/independent-register-$label
   mkdir -p "$indep"
   sends_before=$(sends)
@@ -176,9 +180,11 @@ independent_roles() {
   booking_out=$(jq -r '.["booking-output"] // empty' "$work/independent-register-$label.out" 2>/dev/null | head -1)
   [[ -n $booking_tx ]] || booking_tx=$(sed -n 's/^booking-transaction: \([0-9a-f]\{64\}\)$/\1/p' "$work/independent-register-$label.out" | head -1)
   [[ -n $booking_out ]] || booking_out=$(sed -n 's/^booking-output: \([0-9a-f]\{64\}#[0-9]*\)$/\1/p' "$work/independent-register-$label.out" | head -1)
+  # the controller's receipt is read for the assertions only: the folder below is run from public inputs and its own vault whether or not the receipt could be read
+  receipt_ok=1
   if [[ -z $booking_tx || -z $booking_out || ${booking_out%#*} != "$booking_tx" ]]; then
+    receipt_ok=0
     fail "$label: the register command names no booking transaction and output that agree (transaction '$booking_tx', output '$booking_out')"
-    return
   fi
   # a third role reads the registry by the token alone. Before the booking is folded the identity is not registered on the chain: the answer is the absent state, which the predicate
   # must refuse although the command exits 0 and echoes the asked identifier (the negative control); after a fold, by a role that also holds no file of the deployment, the answer must
@@ -200,14 +206,15 @@ independent_roles() {
     fail "$label: the status before the fold is not the absent state the predicate refuses: exit $read_code: $(head -c 300 "$work/independent-read-$label-before-fold.err") $(head -c 300 "$work/independent-read-$label-before-fold.out")"
   fi
   fold_dir=$work/independent-fold-$label
-  # the folder: a role with an empty directory, state and environment, the state token, the provider and its OWN funded wallet (folder.skey, which the registrant does not hold). It is given no reference:
-  # `registry fold` without `--pending` finds the booking on the chain (issue 631). The command line is kept and must name nothing of the registrant's.
+  # the folder: a role with an empty directory, state and environment, the state token, the provider and its OWN funded vault (folder.vault under its own passphrase, which the registrant does not hold). It is given no
+  # reference: `registry fold` without `--pending` finds the booking on the chain (issue 631). It runs from those public inputs alone, whatever the controller's receipt held; the receipt is used on the assertion side.
   mkdir -p "$fold_dir"
-  fold_args=(registry fold --blueprint "$blueprint" --state-token "$token" "${provider[@]}" --wallet-skey "$work/folder.skey")
+  fold_args=(registry fold --blueprint "$blueprint" --state-token "$token" "${provider[@]}" --vault "$work/folder.vault" --passphrase-fd 3)
   printf '%s\n' "${fold_args[@]}" >"$fold_dir.args"
   sends_before=$(sends)
-  ( cd "$fold_dir" && env -i PATH="$PATH" HOME="$fold_dir" XDG_STATE_HOME="$fold_dir/state" "$ckeri" "${fold_args[@]}" >"$fold_dir.out" 2>"$fold_dir.err" )
+  ( cd "$fold_dir" && env -i PATH="$PATH" HOME="$fold_dir" XDG_STATE_HOME="$fold_dir/state" "$ckeri" "${fold_args[@]}" 3<"$work/folder.pass" >"$fold_dir.out" 2>"$fold_dir.err" )
   folded=$?
+  sends_after=$(sends)
   # public receipts (no key, no passphrase), kept when asked, as the real ones the user guide's parser is exercised on (check-registry-journey-guide.sh)
   if [[ -n ${JOURNEY_KEEP_RECEIPTS:-} ]]; then
     cp "$work/independent-register-$label.out" "$JOURNEY_KEEP_RECEIPTS/register-receipt-${label// /-}.json" 2>/dev/null
@@ -215,29 +222,35 @@ independent_roles() {
     cp "$work/independent-read-$label-before-fold.out" "$JOURNEY_KEEP_RECEIPTS/checkpoint-before-fold-${label// /-}.txt" 2>/dev/null
   fi
   if [[ $folded -ne 0 ]]; then
-    fail "$label: fold by the state token alone, no --pending: exit $folded: $(head -c 300 "$fold_dir.err") $(jq -c '{outcome, cause, reason}' "$fold_dir.out" 2>/dev/null | head -c 500)"
+    fail "$label: fold by the state token alone, own vault, no --pending: exit $folded, expected 0: $(head -c 300 "$fold_dir.err") $(jq -c '{outcome, cause, reason}' "$fold_dir.out" 2>/dev/null | head -c 500)"
     return
   fi
   # what the folder held, asked, and was given: no reference, nothing of the registrant's, the booking found by the command itself and named by its own receipt
   folded_outputs=$(jq -r '[.folded[]?.output] | join(" ")' "$fold_dir.out" 2>/dev/null)
-  if [[ ! -s $fold_dir.args ]] || grep -q -e '--pending' -e "$booking_out" -e "$booking_tx" -e payment.skey -e "independent-register-$label" "$fold_dir.args" \
+  # the registrant's receipt on the assertion side: its reference is looked for in the folder's arguments only when it could be read (an empty pattern would match every line)
+  registrant_marks=(-e '--pending' -e payment.skey -e "independent-register-$label")
+  [[ $receipt_ok -ne 1 ]] || registrant_marks+=(-e "$booking_out" -e "$booking_tx")
+  if [[ ! -s $fold_dir.args ]] || grep -q "${registrant_marks[@]}" "$fold_dir.args" \
     || [[ $(ls -A "$fold_dir" | tr '\n' ' ') != "state " ]]; then
-    fail "$label: the folder held more than the state token, the provider and its own wallet: arguments '$(tr '\n' ' ' <"$fold_dir.args")', directory '$(ls -A "$fold_dir" | tr '\n' ' ')'"
-  elif [[ $folded_outputs == "$booking_out" ]] && [[ $(sends) =~ ^[0-9]+$ && $(sends) -gt $sends_before ]]; then
-    ok "$label: the folder (own wallet folder.skey, own directory and state, the state token and the provider, no --pending, no reference, nothing of the registrant's) found the booking $booking_out on the chain and folded exactly it; the provider received its submission"
+    fail "$label: the folder held more than the state token, the provider and its own vault: arguments '$(tr '\n' ' ' <"$fold_dir.args")', directory '$(ls -A "$fold_dir" | tr '\n' ' ')'"
+  elif [[ $receipt_ok -eq 1 && $folded_outputs == "$booking_out" && $sends_before =~ ^[0-9]+$ && $sends_after =~ ^[0-9]+$ && $sends_after -eq $((sends_before + 1)) ]]; then
+    ok "$label: the folder (own vault folder.vault, own directory and state, the state token and the provider, no --pending, no reference, nothing of the registrant's) found the booking $booking_out on the chain and folded exactly it; the provider received one submission ($sends_before -> $sends_after)"
   else
-    fail "$label: the fold without --pending did not fold the booking: folded '$folded_outputs', expected '$booking_out', sends $sends_before -> $(sends)"
+    fail "$label: the fold without --pending did not fold the booking with one submission: folded '$folded_outputs', expected '${booking_out:-unreadable}', provider submissions '$sends_before' -> '$sends_after'"
   fi
-  # the control: the same folder again. The booking is spent, nothing on the chain is left to fold: Singular's own refusal, a failing exit and no submission
+  # the control: the same folder again, on the same chain. The booking is spent and nothing is left to fold: Singular's own diagnostic, the client refusal exit of the packaged command (10) and
+  # no submission, by two readable numeric counts of the provider's own record that are equal
   again=$work/independent-fold-again-$label
   mkdir -p "$again"
   sends_before=$(sends)
-  ( cd "$again" && env -i PATH="$PATH" HOME="$again" XDG_STATE_HOME="$again/state" "$ckeri" "${fold_args[@]}" >"$again.out" 2>"$again.err" )
+  ( cd "$again" && env -i PATH="$PATH" HOME="$again" XDG_STATE_HOME="$again/state" "$ckeri" "${fold_args[@]}" 3<"$work/folder.pass" >"$again.out" 2>"$again.err" )
   nothing=$?
-  if [[ $nothing -ne 0 ]] && grep -q 'there is nothing to fold yet' "$again.err" && grep -q 'nothing was submitted; nothing was spent' "$again.err" && [[ $(sends) == "$sends_before" ]]; then
-    ok "$label: CONTROL: the same folder, with the booking already folded, finds nothing: exit $nothing, Singular's 'there is nothing to fold yet', nothing submitted"
+  sends_after=$(sends)
+  if [[ $nothing -eq 10 ]] && cat "$again.out" "$again.err" | grep -q 'there is nothing to fold yet' && cat "$again.out" "$again.err" | grep -q 'nothing was submitted; nothing was spent' \
+    && [[ $sends_before =~ ^[0-9]+$ && $sends_after =~ ^[0-9]+$ && $sends_after -eq $sends_before ]]; then
+    ok "$label: CONTROL: the same folder, with the booking already folded, finds nothing: exit $nothing (the client refusal), Singular's 'there is nothing to fold yet', provider submissions $sends_before -> $sends_after"
   else
-    fail "$label: the control fold, with nothing left on the chain, did not refuse as nothing to fold: exit $nothing, sends $sends_before -> $(sends): $(head -c 400 "$again.err")"
+    fail "$label: the control fold, with nothing left on the chain, did not refuse as nothing to fold with exit 10 and no submission: exit $nothing, provider submissions '$sends_before' -> '$sends_after': $(head -c 400 "$again.err") $(head -c 300 "$again.out")"
   fi
   read_status after-fold
   read_code=$?

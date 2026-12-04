@@ -41,6 +41,12 @@ export function systemBundle() {
     script += moduleScript(file, sources);
   }
   const corpus=read('checkpoint-system-corpus.json');sources['checkpoint-system-corpus.json']=hash(corpus);
+  const traceModule = read('joint-witness-traces.mjs');
+  const vectors = read('../lean/joint-witness-vectors.json');
+  sources['joint-witness-traces.mjs'] = hash(traceModule);
+  sources['../lean/joint-witness-vectors.json'] = hash(vectors);
+  script += traceModule.replace(/^export /gm, '') + '\n';
+  script += `const JOINT_ROWS=${JSON.stringify(['second-with-three','incoming-only'].map(name => JSON.parse(vectors).rotations.find(row => row.name === name)))};\n`;
   const page=read('checkpoint-system-page.mjs');sources['checkpoint-system-page.mjs']=hash(page);
   const consumer=read('consumer-corpus.json'),consumerPage=read('consumer-page.mjs');
   sources['consumer-corpus.json']=hash(consumer);sources['consumer-page.mjs']=hash(consumerPage);

@@ -1,4 +1,7 @@
 #!/usr/bin/env node
+import {protectedTrace, rotationTrace} from './joint-witness-traces.mjs';
+import {execFileSync} from 'node:child_process';
+import {fileURLToPath} from 'node:url';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {newSystem,attemptSystem,checkSystemCorpus,validateCommand,replaySystem} from './checkpoint-system-core.mjs';
@@ -159,23 +162,9 @@ console.log(JSON.stringify({...report,schemaControls:malformed.length+1,immutabl
 // Use the existing funded booking and rotation inputs with the signed histories
 // exported by Lean. Rename the two identities bijectively to fit the booking.
 const vectors = JSON.parse(readFileSync(new URL('../lean/joint-witness-vectors.json', import.meta.url)));
-const swap = id => id === 1 ? 11 : id === 11 ? 1 : id;
-function bodyForBooking(body) {
-  return {...body, aid: swap(body.aid), keys: body.keys.map(swap), nextKeys: body.nextKeys.map(swap),
-    adds: body.adds.map(swap), cuts: body.cuts.map(swap)};
-}
-function signedForBooking(signed) {
-  const signatures = items => items.map(item => ({...item, signer: swap(item.signer), event: bodyForBooking(item.event)}));
-  return {...signed, event: bodyForBooking(signed.event), receipts: signatures(signed.receipts), signatures: signatures(signed.signatures)};
-}
-function runHistory(opening, roster, rotations, bound) {
-  const env = structuredClone(first.env);
-  const table = env.find(([aid]) => aid === first.command.register.aid)[1].writers;
-  table.inceptions[0].signed = signedForBooking(opening);
-  table.inceptions[0].witnesses = roster.map(swap);
-  table.rotations = rotations.map((event, index) => ({...table.rotations[index], signed: signedForBooking(event)}));
-  let current = newSystem(first.params, env, corpus.traces[0].deployment, bound);
-  for (const cell of corpus.traces[0].cells.slice(0, rotations.length + 1)) {
+function runTrace(trace) {
+  let current = newSystem(first.params, trace.cells[0].env, trace.deployment, trace.maxEquivocators);
+  for (const cell of trace.cells) {
     const attempt = attemptSystem(current, cell.command);
     if (!attempt.record.result.ok) return false;
     current = attempt.session;
@@ -183,15 +172,17 @@ function runHistory(opening, roster, rotations, bound) {
   return true;
 }
 for (const row of vectors.inceptions) {
-  assert.equal(runHistory(row.event, row.roster, [], 1), row.enroll, row.name);
+  assert.equal(runTrace(protectedTrace(corpus.traces[0], row.name, row.event, row.roster, [], 1)), row.enroll, row.name);
 }
 for (const row of vectors.rotations) {
-  let prior = row.prior;
-  const steps = [row.event];
-  while (prior.rotation) {
-    steps.unshift(prior.rotation.event);
-    prior = prior.rotation.previous;
-  }
-  assert.equal(runHistory(prior.inception.event, prior.inception.witnesses, steps, row.faultBound), row.replay, row.name);
+  assert.equal(runTrace(rotationTrace(corpus.traces[0], row)), row.replay, row.name);
 }
 console.log(`Joint-witness registry replay passed ${vectors.inceptions.length} inception and ${vectors.rotations.length} rotation histories.`);
+
+const cli = fileURLToPath(new URL('./checkpoint-system-cli.mjs', import.meta.url));
+for (const [name, bound, accepted] of [['second-with-three', '1', true], ['incoming-only', '1', false], ['complete-replacement', '9007199254740992', false]]) {
+  const result = JSON.parse(execFileSync(process.execPath, [cli, '--trace', name, '--max-equivocators', bound]));
+  assert.equal(String(result.state.maxEquivocators), bound);
+  assert.equal(Boolean(result.records[1].result.ok), accepted);
+  if (accepted) assert.equal(result.state.aids[0].state.present.l.sn, 2);
+}

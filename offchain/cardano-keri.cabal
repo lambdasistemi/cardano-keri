@@ -257,6 +257,7 @@ library deployment-koios
     , singular-registry:local-services
     , text
     , time
+    , transformers
 
   exposed-modules:
     Cardano.KERI.Deployment.KoiosRegistryRuntime

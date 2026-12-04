@@ -18,6 +18,7 @@ module Cardano.KERI.Deployment.KEL (
     rotationOverWriter,
     jointRotationOverWriter,
     replayJointWriter,
+    replayJointExport,
     witnessedInception,
     thresholdFromSpelling,
     StreamEvent (..),
@@ -894,6 +895,23 @@ replayJointWriter bound writer stream = do
             replayed <- foldM (\old e -> fst <$> jointStep bound old e) initial rotations
             unless (replayed == projected) $ Left (WriterDoesNotProject (cdNativeSn projected))
             pure replayed
+
+-- | Validate every establishment in the offered ordinary KEL. The returned
+-- writer can be compared byte for byte with the events that produced an output.
+replayJointExport :: Natural -> ByteString -> Either String (InceptionExport, [ByteString], KeyStateView)
+replayJointExport bound bytes = do
+    opening <- parseInceptionExport bytes
+    stream <- streamEvents bytes
+    case stream of
+        [] -> Left "the inception is missing"
+        initial : later -> do
+            let belongs event = headerAid (streamHeader event) == headerAid (streamHeader initial)
+                kind = headerType . streamHeader
+            unless (all (\event -> belongs event && kind event `elem` ["rot", "ixn"]) later) $
+                Left "the export must contain one ordinary identifier's inception, rotations and interactions"
+            let writer = streamRaw initial : map streamRaw (filter ((== "rot") . kind) later)
+            tip <- first renderRotationRefusal (replayJointWriter bound writer stream)
+            pure (opening, writer, tip)
 
 -- | The signed opening admitted by the protected booking and replay paths.
 witnessedInception :: InceptionExport -> Either RotationRefusal ()

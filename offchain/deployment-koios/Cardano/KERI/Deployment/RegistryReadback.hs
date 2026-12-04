@@ -28,6 +28,7 @@ module Cardano.KERI.Deployment.RegistryReadback (
     TransitionEvidence (..),
     readCheckpoint,
     writerOf,
+    verifyInstalledWriter,
     signedDigest,
 ) where
 
@@ -38,7 +39,9 @@ import Cardano.KERI.AID.Checkpoint.Datum (
     CheckpointDatum (..),
     CheckpointDatumV2 (..),
     KeyMaterial (..),
+    KeyStateView,
     checkpointDatumFromData,
+    datumKeyState,
  )
 import Cardano.KERI.AID.Checkpoint.EventDecoder (
     DecodedEstablishmentEvent (..),
@@ -55,7 +58,9 @@ import Cardano.KERI.Deployment.RegistryTransactions (
     applicationPolicyId,
     approval,
     attestationPolicyId,
+    checkpointAddress,
     deploymentScripts,
+    matchesJointConfiguration,
     outputReferenceOf,
     statePolicyId,
  )
@@ -65,7 +70,7 @@ import Cardano.Ledger.Alonzo.TxWits (Redeemers (..))
 import Cardano.Ledger.Api.Scripts.Data (Data (..))
 import Cardano.Ledger.Api.Tx (bodyTxL, witsTxL)
 import Cardano.Ledger.Api.Tx.Body (inputsTxBodyL, mintTxBodyL)
-import Cardano.Ledger.Api.Tx.Out (TxOut, valueTxOutL)
+import Cardano.Ledger.Api.Tx.Out (TxOut, addrTxOutL, valueTxOutL)
 import Cardano.Ledger.Api.Tx.Wits (rdmrsTxWitsL)
 import Cardano.Ledger.BaseTypes (txIxToInt)
 import Cardano.Ledger.Conway (ConwayEra)
@@ -73,6 +78,9 @@ import Cardano.Ledger.Conway.Scripts (ConwayPlutusPurpose (..))
 import Cardano.Ledger.Mary.Value (AssetName (..), MaryValue (..), MultiAsset (..), PolicyID (..))
 import Cardano.Ledger.TxIn (TxId, TxIn (..))
 import Cardano.Node.Client.Ledger (ConwayTx)
+import Control.Monad (unless)
+import Control.Monad.Trans.Class (lift)
+import Control.Monad.Trans.Except (ExceptT (..), runExceptT, throwE)
 import Data.Bifunctor (first)
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
@@ -463,6 +471,23 @@ history of the proof's own token and must bind its name. A Freeze or a TopUp kee
 walked through; a move that is not classified stops the walk, since it cannot be said to carry no event. When the
 provider shows no producing transaction, or a transaction does not carry the bytes, the answer names which.
 -}
+verifyInstalledWriter :: RegistryDeployment -> Session w IO -> TxIn -> Readback -> [ByteString] -> KeyStateView -> IO (Either String ())
+verifyInstalledWriter deployment session configuration readback claimed tip = runExceptT $ do
+    let ref = readbackCheckpoint readback
+        at input = do
+            found <- ExceptT (fmap (first show) (outputs session (AtTxIn input)))
+            case value found of
+                [(actual, out)] | actual == input -> pure out
+                _ -> throwE "the provider did not return the named live output"
+    configured <- at configuration
+    unless (matchesJointConfiguration deployment configured) $
+        throwE "the on-chain configuration does not bind the supplied protected identity"
+    checkpoint <- at ref
+    unless (checkpoint ^. addrTxOutL == checkpointAddress deployment && (rawInlineData checkpoint >>= checkpointDatumFromData >>= datumKeyState) == Just tip) $
+        throwE "the replayed writer differs from the installed checkpoint datum"
+    installed <- lift (writerOf deployment session (readbackIdentifier readback) ref) >>= either (throwE . show) pure
+    unless (installed == claimed) (throwE "the claimed event bytes differ from the installed writer")
+
 writerOf :: RegistryDeployment -> Session w IO -> ByteString -> TxIn -> IO (Either WriterMissing [ByteString])
 writerOf deployment session identifier checkpoint@(TxIn creating _) =
     transactionsOf session AtFoldTransaction activeAsset >>= \case

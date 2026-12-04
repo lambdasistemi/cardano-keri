@@ -69,7 +69,7 @@ import Cardano.Crypto.Hash (hashFromBytes)
 import Cardano.KERI.AID.Application (ApplicationParameters (..))
 import Cardano.KERI.AID.CESR (Primitive (..), parsePrimitive, qb64Aid)
 import Cardano.KERI.AID.Release (ReleaseIdentity (..))
-import Cardano.KERI.Deployment.KEL (InceptionExport (..), parseInceptionExport)
+import Cardano.KERI.Deployment.KEL (InceptionExport (..), parseInceptionExport, replayJointExport)
 import Cardano.KERI.Deployment.KoiosRegistryRuntime (KoiosAccess (..), KoiosOpened (..), openKoios, openKoiosRuntime, renderKoiosStartFailure)
 import Cardano.KERI.Deployment.LiveRuntime (decodePaymentAddress)
 import Cardano.KERI.Deployment.NodeSocketRuntime (Connection (..), KeySource (..), NodeAccess (..), RegistryOpener, withNodeRuntime)
@@ -94,8 +94,9 @@ import Cardano.KERI.Deployment.RegistryChain (
     renderBoundary,
     renderBudgetOver,
     submitBoundary,
+    txInOfReference,
  )
-import Cardano.KERI.Deployment.RegistryFiles (FilesError (..), ReferenceRecord, StoredRecord (..), readStoredDeploymentFiles, writeFileNew)
+import Cardano.KERI.Deployment.RegistryFiles (FilesError (..), ReferenceRecord (recordConfiguration), StoredRecord (..), readStoredDeploymentFiles, writeFileNew)
 import Cardano.KERI.Deployment.RegistryFold (
     FoldCause (..),
     FoldDone (..),
@@ -126,7 +127,7 @@ import Cardano.KERI.Deployment.RegistryProvider (
     transliterateReports,
     withProvider,
  )
-import Cardano.KERI.Deployment.RegistryReadback (Acquirer (..), Link (..), LinkFailure (..), Linked (..), Readback (..), Transition (..), TransitionEvidence (..), TransitionKind (..), readCheckpoint, writerOf)
+import Cardano.KERI.Deployment.RegistryReadback (Acquirer (..), Link (..), LinkFailure (..), Linked (..), Readback (..), Transition (..), TransitionEvidence (..), TransitionKind (..), readCheckpoint, verifyInstalledWriter, writerOf)
 import Cardano.KERI.Deployment.RegistryRegister (
     RegisterEvent (..),
     RegisterFailure (..),
@@ -365,7 +366,7 @@ runRegistryRegisterOver errLine openers settings = do
     primary <- loadBlueprint (rgBlueprint settings) >>= either (dieZero . ("blueprint-invalid: " <>)) pure
     (identity, record) <- readFiles "register" (rgReleaseIdentity settings) (rgReferenceRecord settings)
     blueprint <- resolveGeneration primary record
-    export <- readExport (rgKliExport settings)
+    export <- readExport identity (rgKliExport settings)
     putStrLn
         "ckeri: this checks the registry's checkpoint address only: it cannot see a terminal key or another pending booking of this identity; the fold is where a duplicate is stopped"
     hFlush stdout
@@ -801,12 +802,15 @@ readFiles operation identityPath recordPath =
                     <> " stops here. The registry must be deployed again with this version."
                 )
 
-readExport :: FilePath -> IO InceptionExport
-readExport path = do
+readExport :: ReleaseIdentity -> FilePath -> IO InceptionExport
+readExport identity path = do
     bytes <- try @IOException (BS.readFile path)
     case bytes of
         Left failure -> dieZero ("kli-export-invalid: " <> path <> ": " <> show failure)
-        Right stream -> either (dieZero . (("kli-export-invalid: " <> path <> ": ") <>)) pure (parseInceptionExport stream)
+        Right stream -> either (dieZero . (("kli-export-invalid: " <> path <> ": ") <>)) pure $
+            case riMaxEquivocators identity of
+                Nothing -> parseInceptionExport stream
+                Just bound -> (\(opening, _, _) -> opening) <$> replayJointExport bound stream
 
 -- | A booking output as @<transaction id>#<index>@.
 parseRequestReference :: String -> Either String TxIn
@@ -1196,6 +1200,7 @@ data RegistryReadFlags = RegistryReadFlags
     , rrBlueprint :: !(Maybe FilePath)
     , rrNetworkMagic :: !Int
     , rrKoiosTokenFile :: !(Maybe FilePath)
+    , rrQualifiedExport :: !(Maybe FilePath)
     , rrNetworkTime :: !(Maybe FilePath)
     }
     deriving stock (Show, Eq)
@@ -1220,6 +1225,7 @@ registryReadFlagsParser = do
     rrNetworkTime <-
         Opt.optional $
             stringSetting "network-time" "Directory of the network time, as public Singular reads it (rebuilt registry)"
+    rrQualifiedExport <- Opt.optional (flagSetting "qualified-export" "Verify this signed historical export against the protected registry and its installed writer")
     pure RegistryReadFlags{..}
 
 -- | The design the flags choose: all three files, or none and no other registry flag.
@@ -1227,6 +1233,7 @@ registryReadMode :: RegistryReadFlags -> Either String RegistryReadMode
 registryReadMode flags = case (rrReleaseIdentity flags, rrReferenceRecord flags, rrBlueprint flags) of
     (Just identity, Just record, Just blueprint) -> Right (ReadRegistry identity record blueprint)
     (Nothing, Nothing, Nothing)
+        | isJust (rrQualifiedExport flags) -> Left "qualified verification needs the protected release identity, reference record and blueprint"
         | isJust (rrKoiosTokenFile flags) || isJust (rrNetworkTime flags) ->
             Left "registry-flags-without-files: --koios-token-file and --network-time are for the rebuilt registry, which is chosen with --release-identity, --reference-record and --blueprint"
         | otherwise -> Right ReadFirstDeployment
@@ -1257,6 +1264,14 @@ runRegistryReadbackOver open flags identityPath recordPath blueprintPath url aid
             >>= either (\failure -> dieZero ("blueprint-invalid: " <> blueprintPath <> ": " <> show failure)) (either (dieZero . ("blueprint-invalid: " <>)) pure)
     (identity, record) <- readFiles "status" identityPath recordPath
     deployment <- either (dieZero . ("deployment-refused: " <>) . renderRefusal) pure (deriveRecordedDeployment blueprint identity record)
+    proof <- traverse
+        ( \path -> do
+            bound <- maybe (dieZero "a historical registry cannot qualify a prefix") pure (riMaxEquivocators identity)
+            bytes <- try @IOException (BS.readFile path) >>= either (dieZero . show) pure
+            (_, writer, tip) <- either (dieZero . ("qualified-export-invalid: " <>)) pure (replayJointExport bound bytes)
+            pure (writer, tip)
+        )
+        (rrQualifiedExport flags)
     let access =
             KoiosAccess
                 { koiosUrl = url
@@ -1267,10 +1282,27 @@ runRegistryReadbackOver open flags identityPath recordPath blueprintPath url aid
                 , koiosNetworkTime = rrNetworkTime flags
                 }
     open access $ \(Acquirer acquire) ->
-        acquire (\session -> readCheckpoint deployment session identifier) >>= \case
-            Left failure -> dieZero ("provider-not-acquired: " <> show failure)
-            Right (Left failure) -> dieZero ("provider-read-failed: " <> show failure)
-            Right (Right readback) -> mapM_ putStrLn (renderReadback url aid readback) >> hFlush stdout
+        acquire
+            ( \session -> do
+                observed <- readCheckpoint deployment session identifier
+                case (proof, observed) of
+                    (_, Left failure) -> pure (Left (show failure))
+                    (Nothing, Right result) -> pure (Right result)
+                    (Just _, Right Nothing) -> pure (Left "the registry has no installed checkpoint for this identifier")
+                    (Just (writer, tip), Right (Just result)) -> do
+                        verified <- verifyInstalledWriter deployment session (txInOfReference (recordConfiguration record)) result writer tip
+                        pure (Just result <$ verified)
+            )
+            >>= \case
+                Left failure -> dieZero ("provider-not-acquired: " <> show failure)
+                Right (Left failure) -> dieZero ("provider-read-failed: " <> failure)
+                Right (Right readback) -> do
+                    mapM_ putStrLn (renderReadback url aid readback)
+                    when (isJust proof) $ do
+                        putStrLn "qualified-prefix: verified through the installed checkpoint"
+                        putStrLn "off-chain freshness: unresolved"
+                        putStrLn "credential spending: separate authorization required"
+                    hFlush stdout
 
 -- | What the readback prints: the stored state, then the links, or the link that could not be followed.
 renderReadback :: Text -> Text -> Maybe Readback -> [String]

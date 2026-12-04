@@ -33,9 +33,9 @@ spec = do
         it
             "deploys from an empty directory with two files, books with the payer's wallet, folds with another wallet and delivers the checkpoint"
             (stagedBareDevnetStarted 300 (registryDeployJourney HostedTiming . Just))
-    describe "#351 ckeri registry deploy creates an attested registry whose policies the node settles" $
+    describe "#629 protected registry installation and handover" $
         it
-            "publishes the fact policy, the change policy and the checkpoint validator as reference outputs the node settles, each holding the script the library derives"
+            "deploys a joint-witness registry, books and folds a witnessed inception and advances its checkpoint through a full handover"
             (stagedBareDevnetStarted 600 attestedDeployJourney)
     describe "#351 ckeri registry register and fold, then return a request after its deadline, through the installed command" $
         it

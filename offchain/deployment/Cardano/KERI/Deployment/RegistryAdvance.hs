@@ -21,6 +21,7 @@ module Cardano.KERI.Deployment.RegistryAdvance (
     Advanced (..),
     advanceRegistration,
     planAdvance,
+    planAdvanceFor,
     renderAdvanceRefusal,
 ) where
 

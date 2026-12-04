@@ -1318,6 +1318,8 @@
                 export KERI_CHECKPOINT_BLUEPRINT="${keriDeployedBlueprintPath}"
                 export KERI_ATTESTED_BLUEPRINT="${blueprint}"
                 cd "${inputs.cardano-node-clients}"
+                e2e-tests --fail-on=empty --match "through a full handover"
+                if [[ "''${1:-}" == "--joint-witness-only" ]]; then exit 0; fi
                 e2e-tests --match "#136 register a small identity end to end" --match "#343 consumer predicate on the local chain" --match "#351 ckeri registry deploy creates" "$@"
                 # The registry journey runs on its own, and the runner fails when its selection matches no
                 # example: a renamed journey cannot be skipped without this job going red.

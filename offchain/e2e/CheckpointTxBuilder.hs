@@ -218,6 +218,7 @@ import Cardano.KERI.AID.E2E.Script (
 import Cardano.KERI.AID.Migration.Types (OutputRef (..))
 import Cardano.KERI.AID.Release qualified as Rel
 import Cardano.KERI.Deployment.AdvanceAttestationScripts (AdvanceAttestation (..))
+import Cardano.KERI.Deployment.RegistryAdvance (planAdvanceFor)
 import Cardano.KERI.Deployment.KEL (InceptionExport (..), RotationExport (..), inceptionFromEvent, parseInceptionExport, parseRotationExport)
 import Cardano.KERI.Deployment.RefusalAt (Verdict (..), evaluationRefusedAt, purposeName, requireRefusedAt, verdictAt)
 import Cardano.KERI.Deployment.Registry (
@@ -6390,7 +6391,7 @@ attestedDeployJourney startedAt socket lsq ltxs = do
     blueprintPath <-
         lookupEnv "KERI_ATTESTED_BLUEPRINT" >>= maybe (fail "KERI_ATTESTED_BLUEPRINT not set") pure
     let provider = mkN2CProvider lsq
-        terms = deployJourneyTerms HostedTiming
+        terms = (deployJourneyTerms HostedTiming){registryMaxEquivocators = Just 1}
         params' = registryParameters terms
     scratch <- freshScratch "attested-deploy"
     let workDir = scratch </> "work"
@@ -6416,6 +6417,7 @@ attestedDeployJourney startedAt socket lsq ltxs = do
             , "--timeout-seconds"
             , "300"
             ]
+                <> term "--max-equivocators" 1
                 <> term "--registration-cost" (registrationCost params')
                 <> term "--minimum-tip" (minimumTip params')
                 <> term "--process-time" (processTime params')
@@ -6501,23 +6503,22 @@ attestedDeployJourney startedAt socket lsq ltxs = do
                 , envHashProofReference = Just hashProofRef
                 , envConfiguration = Just configurationOut
                 }
-    story <- loadRotateStoryFixture
-    booking <- bookRegistration env (rsRegistration story)
+    fixture <- getDataFileName "deployment-test/fixtures/keripy-joint-handover.cesr"
+    bytes <- BS.readFile fixture
+    opening <- either fail pure (parseInceptionExport bytes)
+    unless (Rel.riMaxEquivocators identity == Just 1 && Tx.matchesJointConfiguration (deploymentOf env) (snd configurationOut)) $
+        fail "the release identity and the deployed genesis must both bind F=1"
+    booking <- bookRegistration env opening
     (foldTxId, _) <- foldRegistration env folderParty booking
     delivered <-
-        pollOutput (envProvider env) foldTxId [0] (holdsCheckpointToken env (inceptionDatum (rsRegistration story)))
+        pollOutput (envProvider env) foldTxId [0] (holdsCheckpointToken env (inceptionDatum opening))
             >>= requireJust "the delivered checkpoint did not settle"
-    let registered =
-            CheckpointInput
-                { checkpointUtxo = delivered
-                , checkpointDatum = inceptionDatum (rsRegistration story)
-                , checkpointFacts = registeredFacts env (rsRegistration story) (bookingValidity booking)
-                }
-        evidence =
-            signedRotateEvidence env registered story (rsRotationSigners story) (aeWitReceipts (rsUnsignedEvidence story))
-        created = rsCreated story
-        op = advanceOp evidence
-    (successorFacts, _, _) <- roSettle op registered created
+    (move, rotation) <-
+        either (fail . show) pure $
+            planAdvanceFor (Rel.riMaxEquivocators identity) bytes [reEventBytes (inceptionEvidence opening)] (envOwner env) delivered
+    let created = rotationDatum rotation
+    successorFacts <- requireJust "cannot rotate the folded inception" (rotatedLive (registeredFacts env opening (bookingValidity booking)) created)
+    dbg ("protected registry F=1; genesis configuration " <> show (fst configurationOut) <> "; booking " <> show (fst (bookingOutput booking)) <> "; fold " <> show foldTxId)
     params <- withinSecs 30 "query the advance's protocol parameters" (queryProtocolParams provider)
     wallet <- withinSecs 30 "query the advance's wallet" (queryUTxOs provider (envOwner env))
     let deployment = Tx.RegistryDeployment Testnet terms scripts (Just policies)
@@ -6525,18 +6526,10 @@ attestedDeployJourney startedAt socket lsq ltxs = do
             Tx.AttestedReferences
                 { Tx.attestedCheckpointScript = checkpointRefOut
                 , Tx.attestedFactScript = factOut
-                , Tx.attestedConfiguration = Nothing
+                , Tx.attestedConfiguration = Just configurationOut
                 , Tx.attestedChangeScript = changeOut
                 }
         payer = Tx.Payer (envOwner env) wallet singularFundingRules
-        move =
-            Tx.CheckpointMove
-                { Tx.moveSpent = delivered
-                , Tx.moveSuccessor = asPlcData (V2 successorFacts)
-                , Tx.movePayload = advanceEvidenceData evidence
-                , Tx.moveOutgoingReceipts = []
-                , Tx.movePayee = envOwner env
-                }
     lastBuilt <- newIORef Nothing
     submission <-
         submitTwoPassReported (ownerParty env) env "attested advance" $ \budgets -> do
@@ -6556,7 +6549,7 @@ attestedDeployJourney startedAt socket lsq ltxs = do
         referenceInputs = finalTx ^. bodyTxL . referenceInputsTxBodyL
     unless (mintedUnder factPolicyId == 1 && mintedUnder changePolicyId == 1) $
         fail ("the advance does not mint one attestation under each policy: " <> show (mintedUnder factPolicyId, mintedUnder changePolicyId))
-    unless (all (`Set.member` referenceInputs) [fst checkpointRefOut, fst factOut, fst changeOut]) $
+    unless (all (`Set.member` referenceInputs) [fst checkpointRefOut, fst factOut, fst changeOut, fst configurationOut]) $
         fail "the advance does not read the published checkpoint, fact and change references"
     let useReport =
             [ "attested advance: transaction " <> show (submissionId submission) <> " signed bytes " <> show (submissionBytes submission)

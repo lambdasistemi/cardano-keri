@@ -35,6 +35,8 @@ module Cardano.KERI.Deployment.BundleInspection (
     inspectBundle,
     inspectDecoded,
     inspectTransaction,
+    preSigningCountRefusals,
+    postSubmitCountRefusals,
     reportPasses,
     findingNames,
 ) where
@@ -477,3 +479,16 @@ controls =
   where
     onTransaction name check reason change = Control name check reason id change (\_ deadline -> deadline)
     onReads name check reason change = Control name check reason change (\_ tx -> tx) (\_ deadline -> deadline)
+
+{- | What the provider's own count of forwarded submissions must show before anything is signed: as many as before the command ran, both after the staging
+and the inspection and again after every refusal probe, immediately before the wallet signs. The reasons it does not.
+-}
+preSigningCountRefusals :: Int -> Int -> Int -> [Text]
+preSigningCountRefusals before staged signing =
+    ["a submission was forwarded between the start of the command and the end of its staging and inspection" | staged /= before]
+        <> ["a submission was forwarded between the start of the command and the moment before signing, after the refusal probes" | signing /= before]
+
+-- | What the count must show after Singular's submit: the count before signing plus exactly the number of bodies of the bundle. The reasons it does not.
+postSubmitCountRefusals :: Int -> Int -> Int -> [Text]
+postSubmitCountRefusals signing after bodies =
+    ["the submissions forwarded since signing are not exactly the number of bodies of the bundle" | after /= signing + bodies]

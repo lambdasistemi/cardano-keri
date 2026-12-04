@@ -184,6 +184,19 @@ spec = do
                 third = transaction [outFirst] [] (chainValue - fee) (endsLater + 2)
                 reports = inspectDecoded (chain [c1, c2]) [entry first, entry second, entry third]
             map failedChecks reports `shouldBe` [[], [], []]
+    describe "the provider's submission counts around one external step" $ do
+        it "accepts a count that stays put until signing and rises by exactly the bodies after the submit (the companion)" $ do
+            preSigningCountRefusals 9 9 9 `shouldBe` []
+            postSubmitCountRefusals 9 11 2 `shouldBe` []
+        it "refuses a submission forwarded during staging and inspection, for that reason" $ do
+            preSigningCountRefusals 9 10 10 `shouldSatisfy` any (Text.isInfixOf "end of its staging and inspection")
+        it "refuses a submission forwarded during the refusal probes, after the first sample, for that reason" $ do
+            let refusals = preSigningCountRefusals 9 9 10
+            refusals `shouldSatisfy` any (Text.isInfixOf "after the refusal probes")
+            refusals `shouldSatisfy` (not . any (Text.isInfixOf "end of its staging and inspection"))
+        it "refuses a submit that forwarded more or fewer submissions than the bundle has bodies, for that reason" $ do
+            postSubmitCountRefusals 9 12 2 `shouldSatisfy` any (Text.isInfixOf "not exactly the number of bodies")
+            postSubmitCountRefusals 9 10 2 `shouldSatisfy` any (Text.isInfixOf "not exactly the number of bodies")
     describe "the balance counts the treasury donation a body states" $ do
         let donated = donating c1 chainValue 1_000_000 spendC1
         it "accepts a body whose inputs pay its outputs, its fee and its treasury donation (the shape of a fold)" $ do

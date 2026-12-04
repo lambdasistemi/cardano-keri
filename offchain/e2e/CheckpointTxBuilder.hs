@@ -217,6 +217,7 @@ import Cardano.KERI.AID.E2E.Script (
  )
 import Cardano.KERI.AID.Migration.Types (OutputRef (..))
 import Cardano.KERI.AID.Release qualified as Rel
+import Cardano.KERI.Deployment.BundleInspection (postSubmitCountRefusals, preSigningCountRefusals)
 import Cardano.KERI.Deployment.AdvanceAttestationScripts (AdvanceAttestation (..))
 import Cardano.KERI.Deployment.KEL (InceptionExport (..), RotationExport (..), inceptionFromEvent, parseInceptionExport, parseRotationExport)
 import Cardano.KERI.Deployment.RefusalAt (Verdict (..), evaluationRefusedAt, purposeName, requireRefusedAt, verdictAt)
@@ -7420,11 +7421,14 @@ externalStep run world lovelaceOf label args signer = do
     unless (inspected == ExitSuccess) $ fail (label <> ": the pre-signing inspection refused the bundle: " <> take 30000 report <> inspectionErr)
     -- nothing has left for the provider's node: the submissions it forwarded are as many as before the command ran, after the staging and the inspection
     sentStaged <- worldSubmissions world
-    unless (sentStaged == sentBefore) $ fail (label <> ": the provider forwarded " <> show (sentStaged - sentBefore) <> " submission(s) before anything was signed")
     -- the inspection can fail: violated copies are refused at the check they name, for the reason they name
     forM_ ["fee-zero", "validity-expired", "outputs-unproved", "payer-unknown"] $ \control -> do
         (refusedCode, refusedOut, _) <- Proc.readProcessWithExitCode (worldInspector world) ["--bundle", bundlePath, "--koios-url", koios, "--control", control] ""
         unless (refusedCode == ExitSuccess) $ fail (label <> ": the control " <> control <> " was not refused as named: " <> take 600 refusedOut)
+    -- the count again, after every probe and immediately before signing: still the count before the command ran
+    sentSigning <- worldSubmissions world
+    unless (null (preSigningCountRefusals sentBefore sentStaged sentSigning)) $
+        fail (label <> ": " <> Text.unpack (Text.intercalate "; " (preSigningCountRefusals sentBefore sentStaged sentSigning)) <> " (counts " <> show (sentBefore, sentStaged, sentSigning) <> ")")
     (signed, _, signErr) <-
         Proc.readProcessWithExitCode
             (worldSingular world)
@@ -7434,17 +7438,17 @@ externalStep run world lovelaceOf label args signer = do
     (submitted, submitOut, submitErr) <- Proc.readProcessWithExitCode (worldSingular world) (["submit", "--witnesses", witnessDir] <> worldProvider world <> [bundlePath]) ""
     unless (submitted == ExitSuccess) $ fail (label <> ": Singular's submit failed: " <> take 600 submitErr <> take 600 submitOut)
     sentAfter <- worldSubmissions world
-    unless (sentAfter >= sentStaged + length transactions) $
-        fail (label <> ": the provider forwarded " <> show (sentAfter - sentStaged) <> " submission(s) for " <> show (length transactions) <> " transaction(s)")
+    unless (null (postSubmitCountRefusals sentSigning sentAfter (length transactions))) $
+        fail (label <> ": " <> Text.unpack (Text.intercalate "; " (postSubmitCountRefusals sentSigning sentAfter (length transactions))) <> " (counts " <> show (sentSigning, sentAfter, length transactions) <> ")")
     -- the public evidence of the step, kept before the journey cleans up: no key, no vault, no passphrase
     forM_ (worldEvidence world) $ \directory -> do
         Dir.createDirectoryIfMissing True directory
-        let counts = BSL.toStrict (encode (object ["before-command" .= sentBefore, "after-staging-and-inspection" .= sentStaged, "after-submit" .= sentAfter, "transactions" .= length transactions]))
+        let counts = BSL.toStrict (encode (object ["before-command" .= sentBefore, "after-staging-and-inspection" .= sentStaged, "before-wallet-sign" .= sentSigning, "after-submit" .= sentAfter, "transactions" .= length transactions]))
             kept = [("receipt.json", B8.pack out), ("bundle.json", bytes), ("inspection.json", B8.pack report), ("submission-counts.json", counts)]
         forM_ kept $ \(name, content) -> do
             when (B8.pack externalPassphrase `BS.isInfixOf` content) $ fail (label <> ": the evidence " <> name <> " holds a passphrase")
             BS.writeFile (directory <> "/" <> stem <> "." <> name) content
-    dbg (label <> ": signed offline and submitted by Singular; " <> show (length transactions) <> " transaction(s); provider submissions " <> show sentBefore <> " -> " <> show sentStaged <> " -> " <> show sentAfter)
+    dbg (label <> ": signed offline and submitted by Singular; " <> show (length transactions) <> " transaction(s); provider submissions " <> show sentBefore <> " -> " <> show sentStaged <> " -> " <> show sentSigning <> " -> " <> show sentAfter)
     pure transactions
 
 {- | How many submissions the provider has forwarded to the node, from the provider's own exchange record (the actual submissions to the node and the

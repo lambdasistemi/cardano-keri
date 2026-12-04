@@ -1495,6 +1495,7 @@ test-suite e2e-tests
     , bytestring
     , cardano-crypto-class
     , cardano-keri
+    , cardano-keri:bundle-inspection
     , cardano-keri:deployment
     , cardano-keri:deployment-koios
     , cardano-keri:indexer

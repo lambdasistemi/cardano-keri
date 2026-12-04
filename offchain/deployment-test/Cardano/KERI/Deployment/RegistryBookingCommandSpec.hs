@@ -161,6 +161,13 @@ spec = describe "#351 ckeri registry register and ckeri registry fold" $ around_
                 (code, _, _) <- runCaptured (runRegistryRegisterWith opener settings)
                 code `shouldBe` ExitFailure 1
                 submissionsMade world `shouldReturn` initialSubmissions
+                receipts <- either fail pure (incompleteHandovers bytes)
+                forM_ receipts $ \offered -> do
+                    BS.writeFile path offered
+                    (refused, _, reason) <- runCaptured (runRegistryRegisterWith opener settings)
+                    refused `shouldBe` ExitFailure 1
+                    reason `shouldSatisfy` (\message -> "joint-witness" `isInfixOf` message || "receipt-quorum" `isInfixOf` message)
+                    submissionsMade world `shouldReturn` initialSubmissions
                 BS.writeFile path bytes
                 (ok, out, err) <- runCaptured (runRegistryRegisterWith opener settings)
                 (ok, err) `shouldSatisfy` ((== ExitSuccess) . fst)

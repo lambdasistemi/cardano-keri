@@ -22,6 +22,7 @@ module Cardano.KERI.Deployment.RegistryBookingChain (
     newWorldOver,
     newAttestedWorld,
     newJointWorld,
+    incompleteHandovers,
     runtimeOf,
     runtimeOfUnder,
     folderAddress,
@@ -224,6 +225,33 @@ newJointWorld :: Natural -> Integer -> IO World
 newJointWorld bound slotMs = do
     blueprint <- getEnv "KERI_ATTESTED_BLUEPRINT" >>= loadBlueprint >>= either fail pure
     newWorldWith testTerms{registryMaxEquivocators = Just bound} blueprint slotMs
+
+{- | Frame-preserving controls for the controlled keripy full-replacement
+export. Its first rotation has one incoming receipt and four removed-witness
+couples. CESR attachment counters count quadlets, including group headers.
+-}
+incompleteHandovers :: ByteString -> Either String [ByteString]
+incompleteHandovers bytes = do
+    (opening, frame) <- split "-VDD" bytes
+    (controller, rest) <- split "-BAB" frame
+    (incoming, afterIncoming) <- split "-CAE" rest
+    (couples, afterCouples) <- split "-EAB" afterIncoming
+    (_, inceptionReceipts) <- split "-BAF" opening
+    let receiptFromInception = BS.take 86 (BS.drop 2 inceptionReceipts)
+        mixedCouples = BS.concat [BS.take 46 (BS.drop (132 * i) couples) <> receiptFromInception | i <- [0 .. 3]]
+        rebuild header groups = opening <> header <> controller <> groups <> "-EAB" <> afterCouples
+    if BS.length incoming /= 88 || BS.length couples /= 528 || BS.length receiptFromInception /= 86
+        then Left "unexpected keripy fixture receipt lengths"
+        else
+            pure
+                [ rebuild "-VCs" ("-CAE" <> couples)
+                , rebuild "-VA-" ("-BAB" <> incoming)
+                , rebuild "-VDD" ("-BAB" <> incoming <> "-CAE" <> mixedCouples)
+                ]
+  where
+    split delimiter input = case BS.breakSubstring delimiter input of
+        (before, suffix) | not (BS.null suffix) -> Right (before, BS.drop (BS.length delimiter) suffix)
+        _ -> Left "controlled export is missing a receipt frame"
 
 newWorldWith :: RegistryTerms -> Blueprint -> Integer -> IO World
 newWorldWith terms blueprint slotMs = do

@@ -62,7 +62,7 @@ import Cardano.KERI.Deployment.RegistryRegister (Registered (..), registerRegist
 import Cardano.KERI.Deployment.RegistrySnapshot (Snapshot (..))
 import Cardano.KERI.Deployment.RegistryTransactions (RegistryDeployment (..))
 import Cardano.KERI.Deployment.RegistryTransactionsSpec (producedBy)
-import Cardano.KERI.Deployment.Script (ScriptArtifact (..), scriptHashBytes)
+import Cardano.KERI.Deployment.Script (ScriptArtifact (..), loadBlueprint, scriptHashBytes)
 import Cardano.KERI.Deployment.TransactionRuntime (renderTransactionId)
 import Cardano.Ledger.Api.Tx (bodyTxL)
 import Cardano.Ledger.Api.Tx.Body (inputsTxBodyL)
@@ -170,7 +170,37 @@ spec = describe "ckeri checkpoint and ckeri status over the rebuilt registry" $ 
                         writerOf registry session (B8.pack (T.unpack (inceptionAid opening))) ref
                 final <- advanceRegistration runtime (const (pure ())) (AdvanceRequest blueprint identity record (inceptionAid opening) bytes recover walletAddress Nothing) >>= either (fail . show) pure
                 verifies (advancedSuccessor final) bytes
+                controls <- either fail pure (Chain.incompleteHandovers bytes)
+                forM_ controls (refuses (advancedSuccessor final))
             _ -> expectationFailure "expected the controlled inception and two rotations"
+    forM_ ["KERI_CHECKPOINT_BLUEPRINT", "KERI_HISTORICAL_ATTESTED_BLUEPRINT"] $ \generation ->
+        it ("reads " <> generation <> " and refuses protected qualification of its state") $ do
+            artifact <- getEnv generation
+            archived <- loadBlueprint artifact >>= either fail pure
+            world <- Chain.newWorldOver archived 1_000
+            let deployed = Chain.worldDeployed world
+                identity = deployedIdentity deployed
+                record = deployedRecord deployed
+                aid = "DKx2eNz1Wnq8AkCuLVA5IaAWze0OncYRfoF3LQG5H-PZ"
+            -- Give the attested reader the current source build, as a caller
+            -- upgrading the package would. The observer retains its own artifact.
+            primary <- if generation == "KERI_CHECKPOINT_BLUEPRINT" then pure artifact else getEnv "KERI_ATTESTED_BLUEPRINT"
+            withSystemTempDirectory "historical-reader" $ \dir -> do
+                let identityFile = dir </> "identity.json"
+                    recordFile = dir </> "record.json"
+                    args = ["--aid", aid, "--koios-url", "http://provider.invalid", "--blueprint", primary, "--release-identity", identityFile, "--reference-record", recordFile]
+                writeDeploymentFiles identityFile recordFile identity record >>= either (fail . show) pure
+                forM_ ["checkpoint", "status"] $ \command -> do
+                    (code, out, err) <- runWith (stub (providerOf [] (const (Right [])))) (command : args)
+                    (code, err) `shouldBe` (ExitSuccess, "")
+                    out `shouldSatisfy` ("checkpoint: none" `isInfixOf`)
+                    (refused, _, why) <- runWith unreached (command : args <> ["--qualified-export", "supplied.cesr"])
+                    refused `shouldBe` ExitFailure 1
+                    why `shouldSatisfy` ("historical registry cannot qualify a prefix" `isInfixOf`)
+                BS.writeFile identityFile (encodeReleaseIdentity identity{riCheckpointValidator = BS.replicate 28 0xff})
+                (failed, _, reason) <- runWith unreached ("checkpoint" : args)
+                failed `shouldBe` ExitFailure 1
+                reason `shouldSatisfy` ("checkpoint-validator" `isInfixOf`)
     forM_ ["checkpoint", "status"] $ \command ->
         it (command <> " refuses a historical registry for qualified verification") $ do
             w <- worldOf "reference:I01"

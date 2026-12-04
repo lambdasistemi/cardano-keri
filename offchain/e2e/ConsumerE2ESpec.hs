@@ -26,10 +26,13 @@ rotation, and the same identity convicted, its pending termination left at the
 checkpoint validator's address. The consumer's context (network, application
 policy and credential, state program and policy, seed, the AID as its qualified
 CESR text, the checkpoint credential) is taken from the devnet's registry
-environment, never declared here. The maturity window @W@ is the relying
-contract's choice (Lean @T9_juvenility_is_consumer_only@): no transition of the
-registry reads it, and 'maturityWindowMs' is a parameter of the consumer's
-program only.
+environment, never declared here. The maturity window @W@ is a term of the release: the shipped
+release's is 300 seconds, 300,000 milliseconds, the same on every network, and its
+unit tests assert it. No transition of the registry reads it and no deployed script
+is applied with it. The local chain runs a test release of the example consumer, a
+project of its own (@onchain-test-release@) outside the shipped blueprint, whose W
+is 3 seconds ('testReleaseWaitingTimeMilliseconds'): the registry and the
+checkpoints are the shipped ones, and only the consumer's own release differs.
 
 Each reading differs from the accepting one in one aspect. A refusal is a
 Phase-2 failure of the consumer script: its transaction passes every ledger
@@ -175,6 +178,7 @@ import Cardano.KERI.AID.E2E.Script (
     mkCageScript,
  )
 import Cardano.KERI.AID.Migration.Types (canonicalCborData)
+import Cardano.KERI.Deployment.Script (Blueprint)
 
 import CheckpointTxBuilder (
     CheckpointEnv (..),
@@ -187,7 +191,6 @@ import CheckpointTxBuilder (
     freezeThenDepositJourney,
     productionRegisterScenario,
     registrySeed,
-    resolveAttestedBlueprintPath,
     stagedCheckpointDevnet,
     terminationJourney,
  )
@@ -235,8 +238,8 @@ packBytes :: ByteString -> Integer
 packBytes = BS.foldr (\b acc -> toInteger b + 1 + 256 * acc) 0
 
 {- | Checkpoint parameters of a consumer: only @w@ is read, the maturity window
-in the unit of the delivered datum's birth, POSIX milliseconds. The release's
-terms carry none (Lean @T9_juvenility_is_consumer_only@).
+in the unit of the delivered datum's birth, POSIX milliseconds. It is the release's
+waiting time, and the example contract refuses any other (@consumable_for_release@).
 -}
 paramsDataFor :: Integer -> PLC.Data
 paramsDataFor w = PLC.Constr 0 [PLC.I 3, PLC.I 2, PLC.I 1, PLC.I w]
@@ -245,9 +248,11 @@ paramsDataFor w = PLC.Constr 0 [PLC.I 3, PLC.I 2, PLC.I 1, PLC.I w]
 -- Seeded fixture: declared test values
 -- ---------------------------------------------------------------------------
 
--- | The window of the seeded consumer: one millisecond over a birth of 0.
+{- | The window of the seeded consumer: the release's, over a birth of 0, long past at the devnet's present, so the genuine seeded holding is consumable and the
+consumer is the one the release names. A consumer applied with another window is refused by the example contract.
+-}
 seededWindowMs :: Integer
-seededWindowMs = 1
+seededWindowMs = testReleaseWaitingTimeMilliseconds
 
 -- | The seeded consumer's context over the test-only policy's hash.
 seededContext :: ByteString -> Context
@@ -361,10 +366,28 @@ datumData LiveDatum = liveDatumWith False
 datumData PoisonedDatum = liveDatumWith True
 datumData VersionOneDatum = versionOneDatum
 
--- | Blueprint title of the consumer validator.
+-- | Blueprint title of the consumer validator of the test release (a project of its own, outside the shipped blueprint).
 consumerValidator :: Text
 consumerValidator =
-    "consumer_identity_example.consumer_identity_example.spend"
+    "consumer_identity_example_test_release.consumer_identity_example_test_release.spend"
+
+{- | The waiting time W of the test release the local-chain consumers run against: 3 seconds, 3,000 milliseconds, thirty of the local chain's 100 ms slots, so
+the reading one slot before the boundary (2,900 ms of age) is refused and the one at it (3,000 ms) accepted, and the boundary is past within seconds of a
+datum's birth. It is the test release's own value, named here and compiled into its validator (@onchain-test-release@); the shipped release keeps 300,000 ms
+and its tests assert it. Nothing of the shipped binary or its validators selects this release.
+-}
+testReleaseWaitingTimeMilliseconds :: Integer
+testReleaseWaitingTimeMilliseconds = 3_000
+
+{- | The blueprint of the test release, built by its own derivation and named by the runner.
+It holds the consumer validator both paths apply and nothing of the shipped registry.
+-}
+loadTestReleaseBlueprint :: IO Blueprint
+loadTestReleaseBlueprint = do
+    path <-
+        lookupEnv "KERI_TEST_RELEASE_BLUEPRINT"
+            >>= maybe (fail "KERI_TEST_RELEASE_BLUEPRINT not set") pure
+    loadBlueprint path >>= either fail pure
 
 -- | The qualified CESR text of the seeded fixture's AID (vector @transferable-aid@).
 concreteAidText :: ByteString
@@ -456,9 +479,10 @@ withSeededWorld action = do
             extractCompiledCodeExact
                 "consumer_seed_policy.consumer_seed_policy.mint"
                 bp
+    testBlueprint <- loadTestReleaseBlueprint
     consumerCode <-
-        maybe (fail (T.unpack consumerValidator <> " not in the blueprint")) pure $
-            extractCompiledCodeExact consumerValidator bp
+        maybe (fail (T.unpack consumerValidator <> " not in the test release blueprint")) pure $
+            extractCompiledCodeExact consumerValidator testBlueprint
     let seedHash = computeScriptHash seedProgram
         statePolicyBytes = scriptHashBytes seedHash
         consumerProgram =
@@ -865,18 +889,15 @@ refusedInScript sub key consumerHash label tx = do
 -- The genuine readings
 -- ---------------------------------------------------------------------------
 
-{- | The maturity window the relying contract chooses, in POSIX milliseconds.
+{- | The maturity window of the consumer: the test release's waiting time W, 3 seconds in POSIX milliseconds ('testReleaseWaitingTimeMilliseconds').
 
-The delivered datum's birth is the upper bound of the booking's validity, and
-the consumer's present is the lower bound of its own transaction's validity:
-both are slot starts, and the node's slots last a tenth of a second. 30 seconds
-is a multiple of the slot length, so the boundary @born_at + W@ is a slot
-start and one slot before it is exactly 100 ms younger. No reading depends on
-how long a fold takes: each is placed relative to the boundary, and the chain
-is awaited past it before the transaction is built.
+The delivered datum's birth is the upper bound of the booking's validity, and the consumer's present is the lower bound of its own transaction's validity:
+both are slot starts. 3 seconds is a multiple of the 100 ms slot length, so the boundary @born_at + W@ is a slot start and one slot before it is exactly 100 ms
+younger (2,900 ms of age). No reading depends on how long a fold takes: each is placed relative to the boundary, and the chain is awaited past it before the
+transaction is built.
 -}
 maturityWindowMs :: Integer
-maturityWindowMs = 30_000
+maturityWindowMs = testReleaseWaitingTimeMilliseconds
 
 -- | A consumer: a context and the example contract applied to it.
 data Consumer = Consumer
@@ -893,9 +914,9 @@ data Reader = Reader
 
 reader :: CheckpointEnv -> IO Reader
 reader env = do
-    bp <- resolveAttestedBlueprintPath >>= loadBlueprint >>= either fail pure
+    bp <- loadTestReleaseBlueprint
     code <-
-        maybe (fail (T.unpack consumerValidator <> " not in the blueprint")) pure $
+        maybe (fail (T.unpack consumerValidator <> " not in the test release blueprint")) pure $
             extractCompiledCodeExact consumerValidator bp
     pure (Reader env code)
 

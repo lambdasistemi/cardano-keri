@@ -26,7 +26,8 @@ import Cardano.KERI.Deployment.RegistryCommandSpec (capturing, capturingLive)
 import Cardano.KERI.Deployment.RegistryDeploy (Deployed (..))
 import Cardano.KERI.Deployment.RegistryDeploySpec (Faults (..), noFaults, walletAddress)
 import Cardano.KERI.Deployment.RegistryFiles (writeDeploymentFiles)
-import Cardano.KERI.Deployment.RegistryProvider (ProviderChoice (..))
+import Cardano.KERI.Deployment.RegistryTestSupport (koiosStyle, testKeyFile, testPayer, testProvider)
+import Cardano.KERI.Deployment.RegistryTokenFixture (worldResolver, worldToken)
 import Cardano.KERI.Deployment.RegistryTransactions (plutusAddressOf)
 import Cardano.KERI.Deployment.TransactionRuntime (TransactionRuntime (..), renderTransactionId, transactionId)
 import Cardano.Ledger.Address (Addr (..), serialiseAddr)
@@ -49,11 +50,12 @@ import Data.List (isInfixOf, stripPrefix)
 import Data.Maybe (fromJust)
 import Data.Text qualified as T
 import Lens.Micro ((.~), (^.))
+import Singular.CLI.FlagGroup (Signer (..))
 import System.Directory (createDirectory, listDirectory, withCurrentDirectory)
 import System.Environment (getEnv)
 import System.Exit (ExitCode (..))
 import System.FilePath ((</>))
-import System.IO (stderr, stdout)
+import System.IO (hPutStrLn, stderr, stdout)
 import System.IO.Temp (withSystemTempDirectory)
 import Test.Hspec
 
@@ -84,16 +86,11 @@ withSetup world request action = withSystemTempDirectory "registry-return-comman
     action
         work
         RegistryReturnSettings
-            { rnNetworkMagic = 42
+            { rnProvider = testProvider 42
             , rnBlueprint = blueprint
-            , rnProvider = ProviderChoice (Just "no-node.socket") Nothing Nothing Nothing
-            , rnFundingAddress = "addr_test1unused"
-            , rnSigningKeyFile = Just "no-key.skey"
-            , rnVault = Nothing
-            , rnPassphraseFd = Nothing
-            , rnTimeoutSeconds = 5
-            , rnReleaseIdentity = identityFile
-            , rnReferenceRecord = recordFile
+            , rnSigner = SignerKeyFile testKeyFile
+            , rnConfirmTimeout = Nothing
+            , rnRegistry = worldToken world
             , rnRequest = T.pack (requestText request)
             }
 
@@ -132,7 +129,7 @@ spec = describe "#351 ckeri registry return" $ around_ withinOneMinute $ do
             (world, request, record) <- returnable True
             withSetup world request $ \directory settings -> do
                 (opener, reachedBy) <- openerOver noFaults world folderAddress
-                (code, out, err) <- withCurrentDirectory directory (runCaptured (runRegistryReturnWith opener settings))
+                (code, out, err) <- withCurrentDirectory directory (runCaptured (runRegistryReturnOver (hPutStrLn stderr) (worldResolver world) (koiosStyle opener) settings))
                 code `shouldBe` ExitSuccess
                 transactions <- accepted world
                 let returnTx = last transactions
@@ -162,7 +159,7 @@ spec = describe "#351 ckeri registry return" $ around_ withinOneMinute $ do
                 (position "handing return " < position "return-transaction") `shouldBe` True
                 (position "return-transaction" < position "refund-output") `shouldBe` True
                 err `shouldSatisfy` ("ckeri: not for mainnet" `isInfixOf`)
-                reachedBy >>= (`shouldBe` [NodeAccess 42 "no-node.socket" "addr_test1unused" (KeyFile "no-key.skey") 5 Nothing])
+                reachedBy >>= (`shouldBe` [NodeAccess 42 "" testPayer (KeyFile testKeyFile) 600 Nothing])
                 listDirectory directory >>= (`shouldBe` [])
         it "flushes what it will pay before the return is submitted, so whoever pipes it has it first" $ do
             (world, request, _) <- returnable True
@@ -184,7 +181,7 @@ spec = describe "#351 ckeri registry return" $ around_ withinOneMinute $ do
                                             }
                                         , payer
                                         )
-                        _ <- withCurrentDirectory directory (try @ExitCode (runRegistryReturnWith probed settings))
+                        _ <- withCurrentDirectory directory (try @ExitCode (runRegistryReturnOver (hPutStrLn stderr) (worldResolver world) (koiosStyle probed) settings))
                         readIORef seen
                 liveAtSubmission `shouldSatisfy` (("refund-address: " <> bech32Of walletAddress) `isInfixOf`)
                 liveAtSubmission `shouldSatisfy` ("refund-lovelace: 1010000000" `isInfixOf`)
@@ -201,7 +198,7 @@ spec = describe "#351 ckeri registry return" $ around_ withinOneMinute $ do
                     datumTxOutL .~ mkInlineDatum (heldDatumData (Registration record{requestRefundAddress = plutusAddressOf named}))
                 withSetup world request $ \directory settings -> do
                     (opener, _) <- openerOver noFaults world folderAddress
-                    (code, out, _) <- withCurrentDirectory directory (runCaptured (runRegistryReturnWith opener settings))
+                    (code, out, _) <- withCurrentDirectory directory (runCaptured (runRegistryReturnOver (hPutStrLn stderr) (worldResolver world) (koiosStyle opener) settings))
                     code `shouldBe` ExitSuccess
                     -- the address printed is the whole address: it decodes back to the one the request names
                     [text | line <- lines out, Just text <- [stripPrefix "refund-address: " line]] `shouldSatisfy` \printed ->
@@ -219,7 +216,7 @@ spec = describe "#351 ckeri registry return" $ around_ withinOneMinute $ do
                 sent0 <- submissionsMade world
                 withSetup world target $ \directory settings -> do
                     (opener, _) <- openerOver noFaults world folderAddress
-                    (code, out, err) <- withCurrentDirectory directory (runCaptured (runRegistryReturnWith opener settings))
+                    (code, out, err) <- withCurrentDirectory directory (runCaptured (runRegistryReturnOver (hPutStrLn stderr) (worldResolver world) (koiosStyle opener) settings))
                     code `shouldBe` ExitFailure 1
                     err `shouldSatisfy` ("refused by the command, before any transaction" `isInfixOf`)
                     err `shouldSatisfy` (zeroLine `isInfixOf`)
@@ -257,7 +254,7 @@ spec = describe "#351 ckeri registry return" $ around_ withinOneMinute $ do
             (world, request, _) <- returnable True
             withSetup world request $ \directory settings -> do
                 (opener, reachedBy) <- openerOver noFaults world folderAddress
-                (code, _, err) <- withCurrentDirectory directory (runCaptured (runRegistryReturnWith opener settings{rnRequest = "not-a-reference"}))
+                (code, _, err) <- withCurrentDirectory directory (runCaptured (runRegistryReturnOver (hPutStrLn stderr) (worldResolver world) (koiosStyle opener) settings{rnRequest = "not-a-reference"}))
                 code `shouldBe` ExitFailure 1
                 err `shouldSatisfy` ("request-reference-invalid" `isInfixOf`)
                 err `shouldSatisfy` (zeroLine `isInfixOf`)
@@ -270,9 +267,9 @@ spec = describe "#351 ckeri registry return" $ around_ withinOneMinute $ do
             withSetup world request $ \directory settings -> do
                 (opener0, _) <- openerOver noFaults{rejectSubmissionAt = Just sent0} world folderAddress
                 let opener access use = opener0 access (\(runtime, payer) -> use (countHandoffsInto calls runtime, payer))
-                (code, _, err) <- withCurrentDirectory directory (runCaptured (runRegistryReturnWith opener settings))
+                (code, _, err) <- withCurrentDirectory directory (runCaptured (runRegistryReturnOver (hPutStrLn stderr) (worldResolver world) (koiosStyle opener) settings))
                 code `shouldBe` ExitFailure 1
-                err `shouldSatisfy` ("was refused by the node: the node refuses this transaction; it is not on chain" `isInfixOf`)
+                err `shouldSatisfy` ("was refused by the provider: the node refuses this transaction; it is not on chain" `isInfixOf`)
                 err `shouldSatisfy` ("not retried" `isInfixOf`)
                 err `shouldSatisfy` (not . (zeroLine `isInfixOf`))
                 -- the command called for one handoff, and not for a second

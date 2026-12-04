@@ -81,7 +81,7 @@ blueprint of the other generation is refused when they are read back.
 | Public Singular commit | `d69ab005c3b710aeebf033d3c5cd08c56feb5643` |
 | Aiken compiler | `1.1.23` |
 | Network discriminator | `0` |
-| Registration deposit (lovelace) | `1000000000` |
+| Registration deposit (lovelace) | `50000000` |
 | Freeze bond (lovelace) | `5000000` |
 | Premium (lovelace) | `2000000` |
 | Registration cost (lovelace) | `1000000` |
@@ -90,21 +90,21 @@ blueprint of the other generation is refused when they are read back.
 | Booking width (milliseconds) | `5000` |
 | Checkpoint minimum ADA (lovelace) | `2000000` |
 | Termination request carrier (lovelace) | `1500000` |
-| Booking attestation policy hash | `58854d37463e29fedf5990994f5e5e988770948d9cd1ca0e53e971ea` |
+| Booking attestation policy hash | `5c0a8ab691d1248b501774ea9180598c4f23dc3e1581539771644ba8` |
 | Booking attestation program bytes | `9261` |
-| Application script hash | `ea1b254f1cae4aa9ddaf09bdbb64aac646b8282adec55c822b2e4329` |
+| Application script hash | `12ba63193f014633b561db575e6a612afce926a9d124fb6a5e81e022` |
 | Application program bytes | `10856` |
-| State script hash | `66cf7ec25e703c46d3f884cf089f70702bcfba0e8685945cce108cf8` |
+| State script hash | `9cfbf578f94f27e59ac0320cdb03ab07bc024e037c487159e26d6081` |
 | State script program bytes | `7786` |
 | Application and state script across two seeds | `the same` |
-| Checkpoint validator script hash | `f7cb75d0a4d43cf00cf452acc91cb07e4e0f370efc19ace725694da2` |
+| Checkpoint validator script hash | `5a4ee6c88daa3edab48c41fe62c8f6f31c1ba48903606634acc91e5d` |
 | Checkpoint validator program bytes | `8957` |
 | Reference registry name | `a060e76604c811bc4f47264e86a593a4539d57e251709f83af18ad5789d6c0b3` |
-| Attested booking attestation policy hash | `48c774eb99ff22839f1412252cb5a8ef972e7167f4d27f4d9964361b` |
+| Attested booking attestation policy hash | `e96b5466979d1923c1c614ee21f2f7abb673324e9cba2e03b5648c2b` |
 | Attested booking attestation program bytes | `16110` |
-| Attested application script hash | `d3b3687b54d740db31b17e90aa554c8adbfee36acdb338917c9668c3` |
+| Attested application script hash | `1c41db346200d62d63fd48cc1e87f6fa599cb6c4aeaf9c66ad8c7691` |
 | Attested application program bytes | `11099` |
-| Attested state script hash | `37b3dd80876847e496c3a05b9ca5a2b64d546ee693cd3002bef18a93` |
+| Attested state script hash | `5caba9e9159687ea10322e3cb827dd1bf7f52226c4572c089ee96111` |
 | Attested state script program bytes | `7786` |
 | Attested application and state script across two seeds | `the same` |
 | Attested reference registry name | `a060e76604c811bc4f47264e86a593a4539d57e251709f83af18ad5789d6c0b3` |
@@ -112,7 +112,7 @@ blueprint of the other generation is refused when they are read back.
 | Attested fact policy program bytes | `11461` |
 | Attested change policy hash | `ae83620fe6249918d8d8b6ea3e1f23d048bd403dc2ef7e3da4e6bf57` |
 | Attested change policy program bytes | `13869` |
-| Attested checkpoint validator script hash | `858f6d04fabf3a3958f79d38bf14773ace74505b98a028fb6b2c7826` |
+| Attested checkpoint validator script hash | `60c85ff8d4800e857ed97d441a3649ee3869b7b5830260a8843b4f79` |
 | Attested checkpoint validator program bytes | `10453` |
 <!-- identities:end -->
 

@@ -17,14 +17,14 @@ policy only) it refuses by name before any reference output is read.
 -}
 module Cardano.KERI.Deployment.RegistryAdvanceSelectionSpec (spec) where
 
+import Cardano.KERI.Deployment.KoiosRegistryRuntime (KoiosOpened (..))
 import Cardano.KERI.Deployment.RegistryBookingChain
 import Cardano.KERI.Deployment.RegistryBookingCommand
 import Cardano.KERI.Deployment.RegistryBookingCommandSpec (keyAddressText, keyEnvelope, runCaptured)
 import Cardano.KERI.Deployment.RegistryChain (RegistryRuntime (..))
-import Cardano.KERI.Deployment.RegistryDeploy (Deployed (..))
 import Cardano.KERI.Deployment.RegistryDeploySpec (noFaults, walletAddress)
-import Cardano.KERI.Deployment.RegistryFiles (ReferenceRecord (..), ScriptReference (..), writeDeploymentFiles)
-import Cardano.KERI.Deployment.RegistryProvider (Openers (..), ProviderChoice (..))
+import Cardano.KERI.Deployment.RegistryFiles (ReferenceRecord (..), ScriptReference (..))
+import Cardano.KERI.Deployment.RegistryProvider (Openers (..))
 import Cardano.Ledger.TxIn (TxIn)
 import Control.Exception (Exception, IOException, bracket, catch, throwIO, try)
 import Control.Monad (forM_, when)
@@ -54,6 +54,10 @@ import System.Posix.Types (Fd)
 
 import System.IO.Temp (withSystemTempDirectory)
 
+import Cardano.KERI.Deployment.RegistryTestSupport (testKeyFile, testProvider)
+import Cardano.KERI.Deployment.RegistryTokenFixture (recordedAnswers, releaseWorld, worldResolverWith, worldToken)
+import Singular.CLI.FlagGroup (Signer (..))
+import Singular.Registry.StateToken (renderStateToken)
 import System.Posix.Files (fileMode, getSymbolicLinkStatus, setFdMode)
 import Test.Hspec
 
@@ -77,41 +81,32 @@ run pairing = withSystemTempDirectory "advance-selection" $ \scratch -> do
         Attested -> newAttestedWorld 1_000
         Deployed' -> newWorld 1_000
     let work = scratch </> "work"
-        identityFile = scratch </> "release-identity.json"
-        recordFile = scratch </> "reference-outputs.json"
         exportFile = scratch </> "rotation.cesr"
         blueprint = case pairingBlueprint pairing of
             AttestedBlueprint -> attestedPath
             DeployedBlueprint -> deployedPath
     createDirectory work
     BS.writeFile exportFile "the export is read only after the deployment is loaded"
-    written <- writeDeploymentFiles identityFile recordFile (deployedIdentity (worldDeployed world)) (pairingRecord pairing (deployedRecord (worldDeployed world)))
-    either (fail . show) pure written
     asked <- newIORef []
     let base = runtimeOf noFaults world
         runtime = base{rtOutputs = \refs -> modifyIORef' asked (<> Set.toList refs) >> rtOutputs base refs}
         openers =
             Openers
-                { openersNode = \_ use -> use (runtime, walletAddress)
+                { openersNode = \_ _ -> fail "the node was reached"
                 , openersKoios = \_ _ -> fail "the Koios opener was reached"
-                , openersKoiosFold = \_ _ -> fail "the Koios fold opener was reached"
+                , openersKoiosFold = \_ use -> use (KoiosOpened runtime (\_ -> pure ()) (\_ -> fail "a transaction was read") (\_ -> fail "a session of the chain was acquired")) walletAddress
                 }
         settings =
             RegistryAdvanceSettings
-                { raNetworkMagic = 42
+                { raProvider = testProvider 42
                 , raBlueprint = blueprint
-                , raProvider = ProviderChoice (Just "no-node.socket") Nothing Nothing Nothing
-                , raFundingAddress = "addr_test1unused"
-                , raSigningKeyFile = Just "no-key.skey"
-                , raVault = Nothing
-                , raPassphraseFd = Nothing
-                , raTimeoutSeconds = 5
-                , raReleaseIdentity = identityFile
-                , raReferenceRecord = recordFile
+                , raSigner = SignerKeyFile testKeyFile
+                , raConfirmTimeout = Nothing
+                , raRegistry = worldToken world
                 , raAid = "EEnwnQUz696trMrSNOKKH9b2CKz5xTF-fgCquWHuiLgA"
                 , raRotationExport = exportFile
                 }
-    (code, _, err) <- withCurrentDirectory work (runCaptured (runRegistryAdvanceOver (hPutStrLn stderr) openers settings))
+    (code, _, err) <- withCurrentDirectory work (runCaptured (runRegistryAdvanceOver (hPutStrLn stderr) (worldResolverWith (pairingRecord pairing) world) openers settings))
     (,,) code err <$> readIORef asked
 
 -- | A policy reference of the record with another script hash.
@@ -140,18 +135,19 @@ spec = describe "the registry advance command over a blueprint and a reference r
             refusedWith "the record names other attestation policies than the blueprint derives" (Pairing Attested AttestedBlueprint (\r -> r{recordFactPolicy = other <$> recordFactPolicy r}))
         it "the attested blueprint beside a record whose change policy is another" $
             refusedWith "the record names other attestation policies than the blueprint derives" (Pairing Attested AttestedBlueprint (\r -> r{recordChangePolicy = other <$> recordChangePolicy r}))
-    describe "the reference files of the attested registry the packaged check runs the installed command over" $ do
-        it "are written from the registry this test deploys, into the new directory KERI_ATTESTED_REGISTRY_DUMP names when it is set, with a signing key and its own address" $ do
-            target <- lookupEnv "KERI_ATTESTED_REGISTRY_DUMP"
-            world <- newAttestedWorld 1_000
-            withSystemTempDirectory "attested-registry" $ \scratch -> do
-                files <- attestedRegistryFiles world scratch
-                written <- writeFreshDirectory (const (pure ())) (fromMaybe (scratch </> "fresh") target) files
-                either fail pure written
-                let record = fromMaybe BS.empty (lookup recordName files)
-                (BS.null (fromMaybe BS.empty (lookup identityName files)), BS.null record) `shouldBe` (False, False)
-                -- the record names the two attestation policies, as a registry of the attested generation does
-                forM_ ["fact_policy", "change_policy"] $ \field -> (field, B8.pack field `BS.isInfixOf` record) `shouldBe` (field, True)
+    describe "the recorded answers of the registries the packaged check runs the installed command over" $ do
+        forM_ [("attested", "KERI_ATTESTED_REGISTRY_DUMP", releaseWorld Nothing "KERI_ATTESTED_BLUEPRINT"), ("deployed", "KERI_DEPLOYED_REGISTRY_DUMP", releaseWorld Nothing "KERI_CHECKPOINT_BLUEPRINT")] $ \(generation, variable, newWorld') ->
+            it ("are written from the " <> generation <> " registry this test deploys, into the new directory " <> variable <> " names when it is set, with a signing key and its own address") $ do
+                target <- lookupEnv variable
+                world <- newWorld'
+                withSystemTempDirectory "registry-answers" $ \scratch -> do
+                    files <- registryAnswerFiles world
+                    written <- writeFreshDirectory (const (pure ())) (fromMaybe (scratch </> "fresh") target) files
+                    either fail pure written
+                    -- the answers hold the token's asset, the transaction that minted it and its bytes
+                    let answers = fromMaybe BS.empty (lookup answersName files)
+                    forM_ ["asset_info", "tx_info", "tx_cbor", "minting_tx_hash", "cbor"] $ \field -> (field, B8.pack field `BS.isInfixOf` answers) `shouldBe` (field, True)
+                    BS.null (fromMaybe BS.empty (lookup tokenName files)) `shouldBe` False
         describe "are written into a directory this call creates, with files it never replaces, and nothing is removed" $ do
             let filesOf = [(name, "content of " <> B8.pack name) | name <- outputNames]
                 none _ = pure ()
@@ -222,7 +218,7 @@ spec = describe "the registry advance command over a blueprint and a reference r
                     written <- writeFreshDirectory (injected ("write " <> keyName)) directory filesOf
                     written `shouldSatisfy` either (\message -> (directory </> keyName) `isInfixOf` message && "injected failure" `isInfixOf` message && "removes nothing" `isInfixOf` message) (const False)
                     -- the producer keeps no cleanup: what it had written is still there, for the caller that owns the directory to remove
-                    entriesOf directory `shouldReturn` sort [identityName, recordName, keyName]
+                    entriesOf directory `shouldReturn` sort [tokenName, answersName, keyName]
             it "holds each descriptor only for the operation that needs it: after a failure injected at each point of a successful run, none is open" $
                 withSystemTempDirectory "fresh" $ \root -> do
                     seen <- newIORef []
@@ -239,30 +235,25 @@ spec = describe "the registry advance command over a blueprint and a reference r
                             (point, "failed at" `isInfixOf` fromLeft "" written && "injected failure" `isInfixOf` fromLeft "" written) `shouldBe` (point, True)
                             (,) point <$> openDescriptors `shouldReturn` (point, held)
 
-identityName, recordName, keyName, addressName :: FilePath
-identityName = "release-identity.json"
-recordName = "reference-outputs.json"
+tokenName, answersName, keyName, addressName :: FilePath
+tokenName = "state-token.txt"
+answersName = "answers.json"
 keyName = "payment.skey"
 addressName = "funding-address.txt"
 
--- | The four files of the attested registry the packaged check is given.
+-- | The four files of a registry the packaged check is given.
 outputNames :: [FilePath]
-outputNames = [identityName, recordName, keyName, addressName]
+outputNames = [tokenName, answersName, keyName, addressName]
 
-{- | The content of each: the identity and the record the world's deployment writes (through the writer that refuses
-to overwrite, into a directory of its own), the signing key, and the address that is that key's own.
+{- | The content of each: the state token of the registry the world deployed, the answers the chain gives to the three reads that decide which
+generation a registry is of (Koios's asset_info, tx_info and tx_cbor of the transaction that created it), the signing key, and the address that is that key's own.
 -}
-attestedRegistryFiles :: World -> FilePath -> IO [(FilePath, BS.ByteString)]
-attestedRegistryFiles world scratch = do
-    let own = scratch </> "written"
-    createDirectory own
-    written <- writeDeploymentFiles (own </> identityName) (own </> recordName) (deployedIdentity (worldDeployed world)) (deployedRecord (worldDeployed world))
-    either (fail . show) pure written
-    identity <- BS.readFile (own </> identityName)
-    record <- BS.readFile (own </> recordName)
+registryAnswerFiles :: World -> IO [(FilePath, BS.ByteString)]
+registryAnswerFiles world = do
+    answers <- recordedAnswers world keyAddressText
     pure
-        [ (identityName, identity)
-        , (recordName, record)
+        [ (tokenName, TE.encodeUtf8 (renderStateToken (worldToken world)))
+        , (answersName, BL.toStrict (encode answers))
         , (keyName, BL.toStrict (encode keyEnvelope))
         , (addressName, TE.encodeUtf8 keyAddressText)
         ]

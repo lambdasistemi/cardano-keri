@@ -14,16 +14,20 @@ module Cardano.KERI.AID.E2E.DevnetTerms (
 
 import Cardano.KERI.AID.Application (ApplicationParameters (..))
 import Cardano.KERI.Deployment.Registry (RegistryTerms (..))
-import Cardano.KERI.Deployment.Script (deployedCheckpointTerms)
+import Cardano.KERI.Deployment.ReleaseTerms (
+    releaseCheckpointTerms,
+    releaseMinimumAda,
+    releaseTerminationCarrier,
+ )
 
-{- | The terms of the devnet's registry: the deployed amounts and a short processing
+{- | The terms of the devnet's registry: the release's amounts and a short processing
 window. A termination request holds its carrier and the tip, the minimum ADA of a
 checkpoint output.
 -}
 devnetTerms :: RegistryTerms
 devnetTerms =
     RegistryTerms
-        { registryCheckpointTerms = deployedCheckpointTerms
+        { registryCheckpointTerms = releaseCheckpointTerms 0
         , registryParameters =
             ApplicationParameters
                 { registrationCost = 1_000_000
@@ -31,7 +35,7 @@ devnetTerms =
                 , processTime = 90_000
                 , bookingWidth = 5_000
                 }
-        , registryMinimumAda = 2_000_000
+        , registryMinimumAda = releaseMinimumAda
         , registryMaxEquivocators = Nothing
-        , registryTerminationCarrier = 1_500_000
+        , registryTerminationCarrier = releaseTerminationCarrier
         }

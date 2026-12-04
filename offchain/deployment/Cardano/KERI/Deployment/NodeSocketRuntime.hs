@@ -134,6 +134,7 @@ withNodeRuntime rules connection access use = case naSigningKey access of
                 , rtNowMs = clockMs
                 , rtValidityEnd = pure EndNotSet
                 , rtFunding = rules
+                , rtSettle = Nothing
                 }
 
 -- | A transaction has settled when the node reports its first output unspent.

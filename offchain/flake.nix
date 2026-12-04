@@ -26,6 +26,13 @@
       url = "path:../onchain";
       flake = false;
     };
+    # The test release of the example consumer (a project of its own, outside the
+    # shipped blueprint): the local-chain specifications apply it with a short
+    # waiting time. Only the e2e wiring below reads it.
+    onchainTestRelease = {
+      url = "path:../onchain-test-release";
+      flake = false;
+    };
     # #176 Slice 1: the canonical OpenAPI contract lives at the repo-root
     # docs/assets/swagger/ (read by mkdocs and this flake's SwaggerDriftSpec
     # alike) but this flake's own `src` is necessarily scoped to offchain/,
@@ -57,6 +64,14 @@
         "github:lambdasistemi/cardano-node-clients/a10cdb73317a2b6d5375b216f72f40b71736e648";
       flake = false;
     };
+    # Singular's own development chain, with the Koios-shaped provider in front of it (its `devnet` package): what the registry commands' write
+    # journeys run against. The revision is the one of the cabal pin; the check `singular-pin-agreement` fails when the two differ.
+    singularDevnet.url =
+      "github:lambdasistemi/singular/e460fb4dc4801e8b4f3740a505dcd7a829b50d54?dir=offchain";
+    # The deployment blueprint (plutus.json) Singular ships for its registry commands, built from the same revision: what Singular's own
+    # `registry create` is given when a journey needs a bundle Singular wrote. Same revision as the input above, checked by `singular-pin-agreement`.
+    singularBlueprint.url =
+      "github:lambdasistemi/singular/e460fb4dc4801e8b4f3740a505dcd7a829b50d54?dir=applications/open-datum/onchain";
     # NixOS/bundlers provides toAppImage, toDEB, toRPM for Linux release
     # artifacts. Follows our nixpkgs so the bundlers share the same store.
     bundlers = {
@@ -1003,6 +1018,34 @@
               chain-query-tests
             '';
           };
+          # The flake input that supplies Singular's development chain and the cabal pin of Singular's library are one revision: the two
+          # records cannot drift. The check reads the revision of the input and the tag of every cabal project of this directory, and it
+          # has a control that refuses a different revision.
+          singular-pin-agreement-check =
+            let
+              checker = pkgs.writeShellApplication {
+                name = "check-singular-pin";
+                runtimeInputs = [ pkgs.gawk ];
+                text = ''
+                  rev=$1
+                  shift
+                  for project in "$@"; do
+                    tag=$(awk '/location: https:\/\/github.com\/lambdasistemi\/singular$/ { found = 1 } found && /tag:/ { print $2; exit }' "$project")
+                    [ -n "$tag" ] || { echo "no Singular tag in $project" >&2; exit 2; }
+                    [ "$tag" = "$rev" ] || { echo "the flake input of Singular is at $rev and $project pins $tag" >&2; exit 1; }
+                  done
+                '';
+              };
+            in
+            pkgs.runCommand "singular-pin-agreement" { } ''
+              ${checker}/bin/check-singular-pin ${inputs.singularDevnet.rev} ${./cabal.project} ${./cabal.project.devshell}
+              ${checker}/bin/check-singular-pin ${inputs.singularBlueprint.rev} ${./cabal.project} ${./cabal.project.devshell}
+              if ${checker}/bin/check-singular-pin 0000000000000000000000000000000000000000 ${./cabal.project} 2> /dev/null; then
+                echo "control: a drifted revision was accepted" >&2
+                exit 1
+              fi
+              touch $out
+            '';
           query-algebra-check = pkgs.runCommand "query-algebra-check" {
             nativeBuildInputs = [ pkgs.glibcLocales ];
             LANG = "C.UTF-8";
@@ -1176,6 +1219,72 @@
                 "$out/build/packages/singular-registry"
               chmod -R +w "$out/build"
             '';
+            # The test release of the example consumer: the project beside onchain/ staged
+            # with the onchain library as its own `lib` and the same four packages, so
+            # its validators compile in one graph with the KERI libraries exactly as the
+            # shipped blueprint does. It is built and checked on its own and read only by
+            # the e2e runner below: nothing of the shipped binary, its validators or the
+            # shipped blueprint selects it.
+            testReleaseStaged =
+              pkgs.runCommand "keri-test-release-staged" { } ''
+                mkdir -p "$out"
+                cp -rL ${inputs.onchainTestRelease}/. "$out"
+                chmod -R +w "$out"
+                cp -rL ${onchainSrc}/lib "$out/lib"
+                cp ${onchainSrc}/aiken.lock "$out/aiken.lock"
+                mkdir -p "$out/build/packages"
+                cp ${aikenPackagesToml} "$out/build/packages/packages.toml"
+                cp -rL ${aikenStdlib} "$out/build/packages/aiken-lang-stdlib"
+                cp -rL ${aikenMpfsOnchain} \
+                  "$out/build/packages/cardano-foundation-cardano-mpfs-onchain"
+                cp -rL ${aikenMerklePatriciaForestry} \
+                  "$out/build/packages/aiken-lang-merkle-patricia-forestry"
+                cp -rL ${aikenSingularRegistry}/onchain \
+                  "$out/build/packages/singular-registry"
+                chmod -R +w "$out"
+              '';
+            testReleaseBlueprint = pkgs.stdenvNoCC.mkDerivation {
+              name = "keri-test-release-blueprint-silent";
+              dontUnpack = true;
+              nativeBuildInputs = [ aikenPkgs.aiken ];
+              buildPhase = ''
+                export HOME="$TMPDIR"
+                cp -rL ${testReleaseStaged}/. ./work
+                chmod -R +w ./work
+                cd ./work
+                aiken build -t silent
+              '';
+              installPhase = ''
+                cp plutus.json "$out"
+              '';
+            };
+            # Every test of the project is run by name under a pseudo-terminal (the nixpkgs
+            # aiken prints nothing without one), and each must report a pass: a name that
+            # matches no test would otherwise pass an empty run. The count is pinned.
+            testReleaseCheck = pkgs.runCommand "keri-test-release-aiken" {
+              nativeBuildInputs = [
+                aikenPkgs.aiken
+                pkgs.util-linux
+                pkgs.gnugrep
+                pkgs.gawk
+                pkgs.coreutils
+              ];
+            } ''
+              export HOME="$TMPDIR"
+              cp -rL ${testReleaseStaged}/. ./work
+              chmod -R +w ./work
+              cd ./work
+              count=0
+              for name in $(grep -oE '^test [a-z_0-9]+' validators/consumer_identity_example_test_release_tests.ak | awk '{print $2}'); do
+                script -qec "aiken check -m $name" /dev/null > "$TMPDIR/out.$name" 2>&1 \
+                  || { cat "$TMPDIR/out.$name"; echo "test $name failed"; exit 1; }
+                grep -q PASS "$TMPDIR/out.$name" \
+                  || { cat "$TMPDIR/out.$name"; echo "no passing test named $name"; exit 1; }
+                count=$((count + 1))
+              done
+              test "$count" = 10 || { echo "expected 10 tests, ran $count"; exit 1; }
+              touch "$out"
+            '';
             # #589: the keripy admission acceptance. Every kept case of
             # test/keri-fixtures/admission is evaluated by keripy 1.3.5 (the
             # keriFixtures input) and by this tree's own verdicts: the Lean
@@ -1210,6 +1319,8 @@
             cardanoNode = inputs.cardano-node.packages.${system}.cardano-node;
             e2eExe = project.hsPkgs.cardano-keri.components.tests.e2e-tests;
             ckeriExe = project.hsPkgs.cardano-keri.components.exes.ckeri;
+            # the test helper that inspects an unsigned bundle against the chain before it is signed (not a product command)
+            inspectorExe = project.hsPkgs.cardano-keri.components.exes.ckeri-inspect-bundle;
             deploymentTestsExe =
               project.hsPkgs.cardano-keri.components.tests.deployment-tests;
             ckeriRunner = pkgs.writeShellApplication {
@@ -1221,11 +1332,7 @@
                 # current source build is of the attested generation, which the
                 # observer-era derivations refuse until a deployment path
                 # publishes it. `--blueprint` and CKERI_BLUEPRINT override.
-                # The generation of a registry is the reference record's: a record that names attestation policies is of
-                # the attested generation, and its blueprint is the current source build (
-                # CKERI_ATTESTED_BLUEPRINT override).
                 export CKERI_BLUEPRINT="''${CKERI_BLUEPRINT:-${keriDeployedBlueprintPath}}"
-                export CKERI_ATTESTED_BLUEPRINT="''${CKERI_ATTESTED_BLUEPRINT:-${blueprint}}"
                 export KERI_HISTORICAL_ATTESTED_BLUEPRINT="${./attested-generation/plutus.json}"
                 export SSL_CERT_FILE="''${SSL_CERT_FILE:-${pkgs.cacert}/etc/ssl/certs/ca-bundle.crt}"
                 exec ${ckeriExe}/bin/ckeri "$@"
@@ -1237,6 +1344,8 @@
               text = ''
                 export KERI_CHECKPOINT_BLUEPRINT="${keriDeployedBlueprintPath}"
                 export KERI_ATTESTED_BLUEPRINT="${blueprint}"
+                export KERI_SINGULAR_DEVNET="${inputs.singularDevnet.packages.${system}.devnet}/bin/devnet"
+                export KERI_SINGULAR_GENESIS_DIR="${inputs.singularDevnet}/e2e-test/genesis"
                 export KERI_HISTORICAL_ATTESTED_BLUEPRINT="${./attested-generation/plutus.json}"
                 export KERI_BOARD_MANIFEST="${inputs.deployPreprod}/board-manifest.json"
                 # #263: the recovered deployed board artifact, distinct from
@@ -1277,6 +1386,8 @@
                 # the blueprint of the deployed generation, unless a control names another to be judged
                 export KERI_CHECKPOINT_BLUEPRINT="''${KERI_CHECKPOINT_BLUEPRINT:-${keriDeployedBlueprintPath}}"
                 export KERI_ATTESTED_BLUEPRINT="${blueprint}"
+                export KERI_SINGULAR_DEVNET="${inputs.singularDevnet.packages.${system}.devnet}/bin/devnet"
+                export KERI_SINGULAR_GENESIS_DIR="${inputs.singularDevnet}/e2e-test/genesis"
                 export KERI_HISTORICAL_ATTESTED_BLUEPRINT="${./attested-generation/plutus.json}"
                 export KERI_BOARD_MANIFEST="${inputs.deployPreprod}/board-manifest.json"
                 export KERI_BOARD_BLUEPRINT="${inputs.deployPreprod}/endpoint-board-blueprint.json"
@@ -1305,6 +1416,32 @@
               ${pkgs.jq}/bin/jq -S 'del(.epochLength)' "$target" > target.rest
               cmp source.rest target.rest
             '';
+            # The chain of the journeys that sign outside the run runs on Singular's protocol-11 genesis with its epochs lengthened from 100 slots to 500 and nothing else changed
+            # (epochs of 100 slots end the window of a staged body before a nine-body stage is complete: the bound of a body is the end of the epoch that holds its build tip plus
+            # 3k/f, Singular's Assemble.hs:239-245 and NetworkTime.hs:352-412). Singular's devnet takes its protocol-11 genesis from E2E_GENESIS_DIR_PROTOCOL_11 and its wrapper only
+            # sets a default (Singular offchain/flake.nix:316-321), so the journeys name this copy and every other journey keeps Singular's. The build breaks if a pinned
+            # genesis differs from the copy in anything but that one field.
+            pv11LongEpochGenesis = pkgs.runCommand "keri-pv11-long-epoch-genesis" {
+              nativeBuildInputs = [ pkgs.coreutils pkgs.jq ];
+            } ''
+              cp -rL ${inputs.singularDevnet}/e2e-test/genesis-protocol-11 "$out"
+              chmod -R u+w "$out"
+              source=${inputs.singularDevnet}/e2e-test/genesis-protocol-11/shelley-genesis.json
+              target="$out/shelley-genesis.json"
+
+              test "$(${pkgs.jq}/bin/jq -r '.epochLength' "$source")" = 100
+              ${pkgs.jq}/bin/jq '.epochLength = 500' "$source" > "$target.new"
+              mv "$target.new" "$target"
+              test "$(${pkgs.jq}/bin/jq -r '.epochLength' "$target")" = 500
+
+              ${pkgs.jq}/bin/jq -S 'del(.epochLength)' "$source" > source.rest
+              ${pkgs.jq}/bin/jq -S 'del(.epochLength)' "$target" > target.rest
+              cmp source.rest target.rest
+              # nothing else of the directory differs either
+              for f in $(cd ${inputs.singularDevnet}/e2e-test/genesis-protocol-11 && find . -type f ! -name shelley-genesis.json); do
+                cmp "${inputs.singularDevnet}/e2e-test/genesis-protocol-11/$f" "$out/$f"
+              done
+            '';
             # One strict-PATH app exposed twice (apps.e2e via nix run +
             # checks.e2e via a runCommand that invokes it), modeled on
             # cardano-tx-tools/nix/checks.nix. E2E_GENESIS_DIR is the stock
@@ -1320,7 +1457,13 @@
                 export E2E_GENESIS_DIR="${inputs.cardano-node-clients}/e2e-test/genesis"
                 export KERI_CAGE_BLUEPRINT="${blueprint}"
                 export KERI_CHECKPOINT_BLUEPRINT="${keriDeployedBlueprintPath}"
+                export KERI_TEST_RELEASE_BLUEPRINT="${testReleaseBlueprint}"
                 export KERI_ATTESTED_BLUEPRINT="${blueprint}"
+                export KERI_SINGULAR_DEVNET="${inputs.singularDevnet.packages.${system}.devnet}/bin/devnet"
+                # the external route of the registry journey: Singular's own offline signing and submission, and the helper that inspects a bundle before it is signed
+                export KERI_SINGULAR="${inputs.singularDevnet.packages.${system}.singular}/bin/singular"
+                export KERI_INSPECT_BUNDLE="${inspectorExe}/bin/ckeri-inspect-bundle"
+                export KERI_SINGULAR_GENESIS_DIR="${inputs.singularDevnet}/e2e-test/genesis"
                 export KERI_HISTORICAL_ATTESTED_BLUEPRINT="${./attested-generation/plutus.json}"
                 cd "${inputs.cardano-node-clients}"
                 e2e-tests --fail-on=empty --match "through a full handover"
@@ -1329,19 +1472,27 @@
                 # The registry journey runs on its own, and the runner fails when its selection matches no
                 # example: a renamed journey cannot be skipped without this job going red.
                 e2e-tests --fail-on=empty --match "#351 ckeri registry register and fold" "$@"
+                # The same journey through the external route: staged bundles, inspected, signed offline, sent by Singular.
+                # Its chain keeps Singular's protocol-11 genesis except for the length of its epochs (500 slots, not 100): a staged bundle of nine bodies takes longer than a 100-slot epoch
+                # allows its first body to live (pv11LongEpochGenesis, Singular Assemble.hs:239-245, NetworkTime.hs:352-412); on preprod the window is an hour.
+                E2E_GENESIS_DIR_PROTOCOL_11="${pv11LongEpochGenesis}" e2e-tests --fail-on=empty --match "#621 ckeri registry booking, fold and return through the external route" "$@"
+                # The advance of a registered key through the same route.
+                # It signs outside the run as well, so it runs on the same chain (the shared wait and guard are in externalStep).
+                E2E_GENESIS_DIR_PROTOCOL_11="${pv11LongEpochGenesis}" e2e-tests --fail-on=empty --match "#621 ckeri registry advance through the external route" "$@"
                 # The same journey with the folds signed from a wallet vault: it also fails when it runs no example.
                 exec e2e-tests --fail-on=empty --match "#553 ckeri registry fold signed with a wallet vault" "$@"
               '';
             };
             # Preprod's timing for the registry deploy measurement: slots of one
             # second and a block on average every twenty (a twentieth of the slots
-            # carry one), in a copy of the stock devnet genesis.
+            # carry one), in a copy of the genesis of Singular's development chain, the one
+            # the chain that runs the measurement executes.
             timingGenesis = pkgs.runCommand "keri-timing-genesis" {
               nativeBuildInputs = [ pkgs.coreutils pkgs.jq ];
             } ''
-              cp -rL ${inputs.cardano-node-clients}/e2e-test/genesis "$out"
+              cp -rL ${inputs.singularDevnet}/e2e-test/genesis "$out"
               chmod -R u+w "$out"
-              source=${inputs.cardano-node-clients}/e2e-test/genesis/shelley-genesis.json
+              source=${inputs.singularDevnet}/e2e-test/genesis/shelley-genesis.json
               target="$out/shelley-genesis.json"
               ${pkgs.jq}/bin/jq '.slotLength = 1 | .activeSlotsCoeff = 0.05' "$source" > "$target.new"
               mv "$target.new" "$target"
@@ -1357,13 +1508,60 @@
               name = "e2e-registry-timing";
               runtimeInputs = [ e2eExe cardanoNode ckeriRunner pkgs.coreutils pkgs.which ];
               text = ''
+                # one genesis for the journey and for Singular's chain: the timing copy, never the stock one
                 export E2E_GENESIS_DIR="${timingGenesis}"
+                export KERI_SINGULAR_GENESIS_DIR="${timingGenesis}"
+                # the harness verifies the executing chain: slot length in seconds and active-slot coefficient
+                export KERI_EXPECT_CHAIN_TIMING="1:0.05"
+                # two conditions before the measurement runs: protocol 11 on Singular's chain (the merge of singular#827 and the synchronized move of the Singular inputs and the
+                # cabal pin), and a launcher that forges blocks at this timing (it forges none today, see handoffs/singular-devnet-timing-report.md); pending until both
+                export KERI_SINGULAR_PROTOCOL_11="0"
+                # the second condition: set to 1 only on evidence that the shared launcher forges blocks at this timing (it forges none today: handoffs/singular-devnet-timing-report.md)
+                export KERI_LAUNCHER_FORGES_AT_TIMING="0"
                 export KERI_CAGE_BLUEPRINT="${blueprint}"
                 export KERI_CHECKPOINT_BLUEPRINT="${keriDeployedBlueprintPath}"
                 export KERI_ATTESTED_BLUEPRINT="${blueprint}"
+                export KERI_SINGULAR_DEVNET="${inputs.singularDevnet.packages.${system}.devnet}/bin/devnet"
                 export KERI_HISTORICAL_ATTESTED_BLUEPRINT="${./attested-generation/plutus.json}"
                 cd "${inputs.cardano-node-clients}"
-                exec e2e-tests --match "#351 measurement" "$@"
+                exec e2e-tests --fail-on=empty --match "#351 measurement" "$@"
+              '';
+            };
+            # The registry deployment on Singular's development chain through each way of signing it that the command offers; see the script.
+            deployRoutesRunner = pkgs.writeShellApplication {
+              name = "journey-deploy-routes";
+              runtimeInputs = [ pkgs.coreutils pkgs.curl pkgs.jq inputs.cardano-node.packages.${system}.cardano-cli ];
+              text = ''
+                # Singular's own development genesis, from the pinned source the package comes from, supplied here by name
+                export E2E_GENESIS_DIR="${inputs.singularDevnet}/e2e-test/genesis"
+                # the window checks the journeys that sign outside the run share (tested on their own by test-journey-guards.sh)
+                export JOURNEY_GUARDS="${./e2e/journey-guards.sh}"
+                exec bash ${./e2e/journey-deploy-routes.sh} \
+                  ${inputs.singularDevnet.packages.${system}.devnet}/bin/devnet \
+                  ${inputs.singularDevnet.packages.${system}.singular}/bin/singular \
+                  ${ckeriExe}/bin/ckeri \
+                  ${blueprint} \
+                  ${inputs.singularBlueprint.packages.${system}.open-datum-blueprint} \
+                  ${inspectorExe}/bin/ckeri-inspect-bundle
+              '';
+            };
+            # Independent discovery and the first public register after a registry was deployed through the external route; see the script.
+            independentRegisterRunner = pkgs.writeShellApplication {
+              name = "journey-independent-register";
+              runtimeInputs = [ pkgs.coreutils pkgs.curl pkgs.jq ];
+              text = ''
+                # Singular's own development genesis, from the pinned source the package comes from, supplied here by name
+                export E2E_GENESIS_DIR="${inputs.singularDevnet}/e2e-test/genesis"
+                # and, for the protocol-11 chain this journey runs, the copy of Singular's protocol-11 genesis with epochs of 500 slots (see pv11LongEpochGenesis)
+                export E2E_GENESIS_DIR_PROTOCOL_11="${pv11LongEpochGenesis}"
+                export JOURNEY_GUARDS="${./e2e/journey-guards.sh}"
+                exec bash ${./e2e/journey-independent-register.sh} \
+                  ${inputs.singularDevnet.packages.${system}.devnet}/bin/devnet \
+                  ${inputs.singularDevnet.packages.${system}.singular}/bin/singular \
+                  ${ckeriExe}/bin/ckeri \
+                  ${blueprint} \
+                  ${./deployment-test/fixtures/keripy-joint-handover.cesr} \
+                  ${inspectorExe}/bin/ckeri-inspect-bundle
               '';
             };
             cageRunner = pkgs.writeShellApplication {
@@ -1390,6 +1588,8 @@
                 export E2E_GENESIS_DIR="${inputs.cardano-node-clients}/e2e-test/genesis"
                 export KERI_CHECKPOINT_BLUEPRINT="${keriDeployedBlueprintPath}"
                 export KERI_ATTESTED_BLUEPRINT="${blueprint}"
+                export KERI_SINGULAR_DEVNET="${inputs.singularDevnet.packages.${system}.devnet}/bin/devnet"
+                export KERI_SINGULAR_GENESIS_DIR="${inputs.singularDevnet}/e2e-test/genesis"
                 export KERI_HISTORICAL_ATTESTED_BLUEPRINT="${./attested-generation/plutus.json}"
                 cd "${inputs.cardano-node-clients}"
                 exec e2e-tests --match "#175 follower live leg" "$@"
@@ -1452,7 +1652,8 @@
           in {
             inherit blueprint onchainSrc ckeriRunner deploymentTestsCheck
               deploymentTestsRunner derivedControls runner followerRunner check
-              sweepRunner sweepConsistency timingRunner keripyAdmissionCheck;
+              sweepRunner sweepConsistency timingRunner deployRoutesRunner independentRegisterRunner keripyAdmissionCheck
+              testReleaseBlueprint testReleaseCheck;
           });
 
           # S1 exact-artifact and complete pinned-toolchain surface. This is
@@ -2075,6 +2276,7 @@
             backend-transcript-check = backend-transcript-check-check;
             query-endpoint = query-endpoint-check;
             query-algebra = query-algebra-check;
+            singular-pin-agreement = singular-pin-agreement-check;
           }
           # A-002 ruling 2: this check now requires the real compiled
           # blueprint (see `keriBlueprintPath`), which is Linux-only for the
@@ -2091,6 +2293,7 @@
               deployment-tests = e2eWiring.deploymentTestsCheck;
               keripy-admission = e2eWiring.keripyAdmissionCheck;
               e2e = e2eWiring.check;
+              test-release-aiken = e2eWiring.testReleaseCheck;
               sweep-consistency = e2eWiring.sweepConsistency;
             } // pkgs.lib.optionalAttrs (blasterWiring ? check) {
               blaster = blasterWiring.check;
@@ -2172,6 +2375,14 @@
             e2e-registry-timing = {
               type = "app";
               program = "${e2eWiring.timingRunner}/bin/e2e-registry-timing";
+            };
+            journey-deploy-routes = {
+              type = "app";
+              program = "${e2eWiring.deployRoutesRunner}/bin/journey-deploy-routes";
+            };
+            journey-independent-register = {
+              type = "app";
+              program = "${e2eWiring.independentRegisterRunner}/bin/journey-independent-register";
             };
           } // pkgs.lib.optionalAttrs (blasterWiring ? runner) {
             blaster = {

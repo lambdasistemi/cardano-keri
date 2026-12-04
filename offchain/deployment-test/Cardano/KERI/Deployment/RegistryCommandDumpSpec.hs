@@ -7,8 +7,7 @@ Module      : Cardano.KERI.Deployment.RegistryCommandDumpSpec
 Description : the transactions the installed registry commands make from fixed inputs, written down so that two builds can be compared
 
 The commands of the installed command line, each run whole over an in-memory chain with fixed terms, keys,
-parameters, tip and clock: the deployment, three registrations, two folds on supplied state and the return of
-the third request. The command makes its own choices (the payer's outputs, the window, the references); only
+parameters, tip and clock: the deployment, three registrations and the return of the third request. The command makes its own choices (the payer's outputs, the window, the references); only
 the opener it reaches its node through is the test's. Every accepted transaction is written, in order, with the
 command that made it, to the file the variable KERI_COMMAND_DUMP names when it is set. The same inputs under
 two revisions of a dependency must give the same lines: a difference is what the dependency changed in what a
@@ -19,10 +18,11 @@ module Cardano.KERI.Deployment.RegistryCommandDumpSpec (spec) where
 import Cardano.KERI.Deployment.RegistryBookingChain
 import Cardano.KERI.Deployment.RegistryBookingCommand
 import Cardano.KERI.Deployment.RegistryBookingCommandSpec (Setup (..), openerOver, runCaptured, withSetup)
-import Cardano.KERI.Deployment.RegistryCommand (runRegistryDeployWith)
+import Cardano.KERI.Deployment.RegistryCommand (runRegistryDeployOver)
 import Cardano.KERI.Deployment.RegistryCommandSpec (settingsIn)
 import Cardano.KERI.Deployment.RegistryDeploySpec (Chain (..), chainRuntime, chargedParameters, newChain, noFaults, pricedParameters, walletAddress, walletOutputs)
-import Cardano.KERI.Deployment.RegistrySnapshot (Snapshot (..), encodeSnapshot)
+import Cardano.KERI.Deployment.RegistryTestSupport (koiosStyle)
+import Cardano.KERI.Deployment.RegistryTokenFixture (worldResolver)
 import Cardano.KERI.Deployment.TransactionRuntime (renderTransactionId, transactionId)
 import Cardano.Ledger.Api.Tx (bodyTxL)
 import Cardano.Ledger.Api.Tx.Body (feeTxBodyL, inputsTxBodyL, outputsTxBodyL)
@@ -32,7 +32,7 @@ import Cardano.Ledger.Coin (Coin (..))
 import Cardano.Ledger.Conway (ConwayEra)
 import Cardano.Ledger.Core (PParams, eraProtVerHigh)
 import Cardano.Node.Client.Ledger (ConwayTx)
-import Control.Monad (forM, forM_, void)
+import Control.Monad (forM, forM_)
 import Data.ByteString qualified as BS
 import Data.Foldable (toList)
 import Data.IORef (modifyIORef', newIORef, readIORef)
@@ -45,7 +45,7 @@ import Paths_cardano_keri (getDataFileName)
 import System.Directory (withCurrentDirectory)
 import System.Environment (getEnv, lookupEnv)
 import System.Exit (ExitCode (..))
-import System.FilePath ((</>))
+import System.IO (hPutStrLn, stderr)
 import System.IO.Temp (withSystemTempDirectory)
 import Test.Hspec
 
@@ -85,10 +85,10 @@ commandsUnder label parameters = do
     deployLines <- withSystemTempDirectory "registry-command-dump" $ \directory -> do
         chainRef <- newIORef ((newChain walletOutputs){chainParameters = parameters})
         let opener _ use = use (chainRuntime noFaults chainRef, walletAddress)
-        _ <- succeeds "deploy" (runRegistryDeployWith opener (settingsIn blueprintPath directory))
+        _ <- succeeds "deploy" (runRegistryDeployOver (koiosStyle opener) (settingsIn blueprintPath directory))
         chain <- readIORef chainRef
         pure (zipWith (line (label <> "-deploy")) [0 ..] (reverse (chainAccepted chain)))
-    -- the registrations, the folds on supplied state and the return, over a registry already deployed
+    -- the registrations and the return, over a registry already deployed
     world <- newWorld 1_000
     modifyIORef' (worldChain world) (\chain -> chain{chainParameters = parameters})
     commandLines <- withSetup world $ \setup -> do
@@ -98,21 +98,8 @@ commandsUnder label parameters = do
         booked <- forM [single, multi, single] $ \export -> do
             out <-
                 withCurrentDirectory (setupDirectory setup) $
-                    succeeds "register" (runRegistryRegisterWith registerOpener (setupRegister setup){rgKliExport = export})
+                    succeeds "register" (runRegistryRegisterOver (hPutStrLn stderr) (worldResolver world) (koiosStyle registerOpener) (setupRegister setup){rgKliExport = export})
             (,) <$> printed "booking-output" out <*> printed "deadline-ms" out
-        let snapshot index = setupDirectory setup </> ("snapshot-" <> show (index :: Int) <> ".json")
-        BS.writeFile (snapshot 0) (encodeSnapshot (Snapshot "the empty registry" [] []))
-        forM_ (zip [0 ..] (take 2 booked)) $ \(index, (request, _)) -> do
-            (foldOpener, _) <- openerOver noFaults world folderAddress
-            void $
-                succeeds "fold" $
-                    runRegistryFoldWith
-                        foldOpener
-                        (setupFold setup)
-                            { rfRequest = T.pack request
-                            , rfSnapshot = snapshot index
-                            , rfSnapshotOut = Just (snapshot (index + 1))
-                            }
         -- the third request is returned once its deadline has passed
         (thirdRequest, thirdDeadline) <- case drop 2 booked of
             third : _ -> pure third
@@ -123,25 +110,22 @@ commandsUnder label parameters = do
         let fold = setupFold setup
         _ <-
             succeeds "return" $
-                runRegistryReturnWith
-                    returnOpener
+                runRegistryReturnOver
+                    (hPutStrLn stderr)
+                    (worldResolver world)
+                    (koiosStyle returnOpener)
                     RegistryReturnSettings
-                        { rnNetworkMagic = rfNetworkMagic fold
-                        , rnBlueprint = rfBlueprint fold
+                        { rnBlueprint = rfBlueprint fold
                         , rnProvider = rfProvider fold
-                        , rnFundingAddress = rfFundingAddress fold
-                        , rnSigningKeyFile = rfSigningKeyFile fold
-                        , rnVault = rfVault fold
-                        , rnPassphraseFd = rfPassphraseFd fold
-                        , rnTimeoutSeconds = rfTimeoutSeconds fold
-                        , rnReleaseIdentity = rfReleaseIdentity fold
-                        , rnReferenceRecord = rfReferenceRecord fold
+                        , rnSigner = rfSigner fold
+                        , rnConfirmTimeout = rfConfirmTimeout fold
+                        , rnRegistry = rfRegistry fold
                         , rnRequest = T.pack thirdRequest
                         }
         transactions <- accepted world
         pure (zipWith (line (label <> "-commands")) [0 ..] transactions)
     length deployLines `shouldSatisfy` (>= 7)
-    length commandLines `shouldSatisfy` (> 12)
+    length commandLines `shouldSatisfy` (> 6)
     pure (deployLines <> commandLines)
 
 spec :: Spec
@@ -155,7 +139,7 @@ spec = describe "#558 the transactions the installed registry commands make from
                 [] -> 0
             commandRows = zip (drop 7 (filter ((== "free-commands") . (!! 1) . words) free)) (drop 7 (filter ((== "charged-commands") . (!! 1) . words) charged))
         forM_ commandRows $ \(uncharged, paying) -> feeOf paying `shouldSatisfy` (>= feeOf uncharged)
-        -- the three bookings, the two folds and the return read scripts by reference; the premints carry theirs
-        length [() | (uncharged, paying) <- commandRows, feeOf paying > feeOf uncharged] `shouldSatisfy` (>= 6)
+        -- the three bookings and the return read scripts by reference; the premints carry theirs
+        length [() | (uncharged, paying) <- commandRows, feeOf paying > feeOf uncharged] `shouldSatisfy` (>= 4)
         lookupEnv "KERI_COMMAND_DUMP" >>= \target ->
             mapM_ (\path -> writeFile path (unlines (free <> charged))) target

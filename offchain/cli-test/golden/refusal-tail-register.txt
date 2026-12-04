@@ -1,0 +1,6 @@
+Usage: ckeri registry register [--config FILE] [--vault FILE [--passphrase-fd
+       N] | --wallet-address ADDR --bundle FILE | --wallet-skey FILE]
+       --koios-url URL --network-magic N [--koios-token-file FILE]
+       [--network-time DIR] --blueprint FILE [--registry ADDRESS]
+       [--state-token POLICY.NAME] --kli-export VALUE [--deposit VALUE]
+Try 'ckeri registry register --help'.

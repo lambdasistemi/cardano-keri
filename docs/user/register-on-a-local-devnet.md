@@ -126,6 +126,7 @@ on the page [the identities of this generation](../architecture/registry-identit
 
 ## Limits
 
+- The fold takes the booked request as an input: `ckeri registry fold` requires `--pending <transaction id>#<index>` and authenticates it on the chain, but no supported command finds the pending request from the registry state token ([#631](https://github.com/lambdasistemi/cardano-keri/issues/631)). The journeys that fold with a role of its own pass the reference from the registrant's receipt and do not demonstrate discovery of the booked request from the chain.
 - The snapshot-based local journey folds one change at a time. On Koios, repeat `--pending` for each public request in the batch. The adapter reconstructs the state from public history. See [Singular's folding guide](https://lambdasistemi.github.io/singular/docs/folding-requests/) for the shared rules.
 - Booking does not check the premium.
 - A registration of a terminal key is booked and returned after its deadline; the booking reads no registry, so it cannot be refused there. The builder refuses the fold of such a request from a list of terminated keys its caller supplies; the registry's insertion is what refuses it on the ledger.

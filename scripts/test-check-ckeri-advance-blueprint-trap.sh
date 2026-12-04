@@ -2,7 +2,8 @@
 # Runs the real scripts/check-ckeri-advance-blueprint.sh against stand-in programs and shows that its trap leaves no
 # workspace and no provider behind after a failure of the producer and after an interruption (INT, TERM, HUP, each sent to
 # the whole process group, as a terminal or a CI cancellation does), at the producer and, later, while the installed
-# command runs.
+# command runs; and that its assertions can fail: it passes against a faithful stand-in of the installed command and fails, naming the case, against
+# one that submits after a refusal, refuses without saying why, refuses the matching invocation, or reads the provider before the reader refuses.
 #
 # usage: test-check-ckeri-advance-blueprint-trap.sh        (from the root of the checkout; needs nix, perl and bash)
 set -uo pipefail
@@ -17,28 +18,65 @@ trap '[[ -n "${KEEP:-}" ]] || rm -rf "$stand"' EXIT
 failures=0
 fail() { echo "FAIL: $*"; failures=$((failures + 1)); }
 
-# the stand-ins: the producer in the mode STUB_MODE says, and an installed command that waits
+# the stand-ins: the producer in the mode STUB_MODE says, and an installed command that waits (or, in the behaviour scenarios, behaves as the mode file beside it says)
 cat >"$stand/deployment-tests" <<'EOF'
 #!/usr/bin/env bash
 touch "${STUB_PRODUCER_MARK:-/dev/null}"
-# the producer: STUB_MODE=fail writes part of its output and fails; hang writes part and waits; ok writes the four files
-dest="$KERI_ATTESTED_REGISTRY_DUMP"
-if [[ -e "$dest" ]]; then echo "refused: $dest already exists; nothing was written" >&2; exit 1; fi
-mkdir -m 700 "$dest"
+# the producer: STUB_MODE=fail writes part of its output and fails; hang writes part and waits; ok writes the files of both registries
+if [[ -e "$KERI_ATTESTED_REGISTRY_DUMP" ]]; then echo "refused: $KERI_ATTESTED_REGISTRY_DUMP already exists; nothing was written" >&2; exit 1; fi
+mkdir -m 700 "$KERI_ATTESTED_REGISTRY_DUMP"
 case "$STUB_MODE" in
-  fail) echo partial >"$dest/release-identity.json"; echo "failed at write (injected)" >&2; exit 1 ;;
-  hang) echo partial >"$dest/release-identity.json"; touch "$STUB_MARK"; exec sleep 300 ;;
+  fail) echo partial >"$KERI_ATTESTED_REGISTRY_DUMP/state-token.txt"; echo "failed at write (injected)" >&2; exit 1 ;;
+  hang) echo partial >"$KERI_ATTESTED_REGISTRY_DUMP/state-token.txt"; touch "$STUB_MARK"; exec sleep 300 ;;
   ok)
-    echo '{"fact_policy":{"script_hash":"0a"},"change_policy":{"script_hash":"0b"}}' >"$dest/reference-outputs.json"
-    echo '{}' >"$dest/release-identity.json"; echo '{}' >"$dest/payment.skey"; echo addr_test1stand >"$dest/funding-address.txt" ;;
+    mkdir -m 700 "$KERI_DEPLOYED_REGISTRY_DUMP"
+    for pair in "$KERI_ATTESTED_REGISTRY_DUMP aa.bb" "$KERI_DEPLOYED_REGISTRY_DUMP cc.dd"; do
+      set -- $pair
+      echo '{"asset_info":[{"x":1}],"tx_info":[{}],"tx_cbor":[{}]}' >"$1/answers.json"
+      echo "$2" >"$1/state-token.txt"; echo '{}' >"$1/payment.skey"; echo addr_test1stand >"$1/funding-address.txt"
+    done ;;
 esac
 EOF
 cat >"$stand/ckeri" <<'EOF'
 #!/usr/bin/env bash
-touch "$(dirname "$0")/ckeri-started"; exec sleep 300
+# no mode file: the command waits (the interruption scenarios). With one: it behaves as an installed command does, or as a broken one (a mutant).
+mode="$(cat "$(dirname "$0")/mode" 2>/dev/null || true)"
+if [[ -z "$mode" ]]; then touch "$(dirname "$0")/ckeri-started"; exec sleep 300; fi
+blueprint= url= token=
+while [[ $# -gt 0 ]]; do
+  case "$1" in --blueprint) blueprint="$2"; shift ;; --koios-url) url="$2"; shift ;; --state-token) token="$2"; shift ;; esac
+  shift
+done
+say() { echo "ckeri: $*" >&2; }
+nothing() { echo "nothing was submitted; nothing was spent" >&2; }
+post() { curl -s -X POST "$url/$1" -d '{}'; }
+refuse() { # exit-status words
+  local status="$1"; shift
+  if [[ "$mode" == silent ]]; then say "advance: something went wrong"; exit "$status"; fi
+  say "$*"; nothing
+  if [[ "$mode" == submits ]]; then post submittx >/dev/null; fi
+  exit "$status"
+}
+[[ "$mode" != reads-first ]] || post asset_info >/dev/null
+[[ -n "$blueprint" ]] || { say "missing --blueprint"; exit 2; }
+[[ "$token" =~ ^[0-9a-f]+\.[0-9a-f]+$ ]] || { say "--state-token a state token is POLICY.NAME"; exit 2; }
+[[ -r "$blueprint" ]] || refuse 1 "blueprint-unreadable: $blueprint"
+body="$(cat "$blueprint")"
+[[ "$body" == blueprint || "$body" == "{}" ]] || refuse 1 "blueprint-invalid: not a blueprint"
+minted="$(post asset_info)"
+[[ "$minted" != "[]" ]] || refuse 1 "advance: registry-unresolved: the chain holds no mint record of the state token"
+post tx_info >/dev/null; post tx_cbor >/dev/null
+registry=deployed; [[ "$token" == aa.bb ]] && registry=attested
+generation=deployed; [[ "$body" == blueprint ]] && generation=attested
+if [[ "$mode" == accepts-mismatch ]]; then :
+elif [[ "$registry" != "$generation" || "$mode" == refuses-matching ]]; then
+  refuse 1 "advance: registry-predates-attestation: the blueprint given with --blueprint derives state policy aa while the token's state policy is bb"
+fi
+post utxo_info >/dev/null
+say "the provider could not be read"; exit 1
 EOF
 chmod +x "$stand/deployment-tests" "$stand/ckeri"
-echo blueprint >"$stand/blueprint.json"; mkdir "$stand/deployed"; echo '{}' >"$stand/deployed/release-identity.json"; echo '{}' >"$stand/deployed/reference-outputs.json"
+echo blueprint >"$stand/blueprint.json"
 mkdir -p "$stand/work/offchain/deployment-test/fixtures" "$stand/work/offchain/deployed-generation" "$stand/work/scripts"
 cp "$worktree/offchain/deployment-test/fixtures/kli-export-2-of-5-rotation.cesr" "$stand/work/offchain/deployment-test/fixtures/"
 echo '{}' >"$stand/work/offchain/deployed-generation/plutus.json"
@@ -53,7 +91,7 @@ scenario() { # name mode signal
   cd "$stand/work" || return
   STUB_MODE="$mode" STUB_MARK="$mark" \
     perl -e '$SIG{INT}="DEFAULT"; $SIG{QUIT}="DEFAULT"; setpgrp(0, 0); exec @ARGV' \
-    bash "$script" "$stand/ckeri" "$stand/blueprint.json" "$stand/deployment-tests" "$stand/deployed" >"$out" 2>&1 &
+    bash "$script" "$stand/ckeri" "$stand/blueprint.json" "$stand/deployment-tests" >"$out" 2>&1 &
   pid=$!
   cd "$worktree" || return
   if [[ "$signal" != none ]]; then
@@ -89,7 +127,7 @@ startup_fails() {
   local out="$stand/acquire.out" code=0 producer="$stand/acquire.producer" before after
   rm -f "$producer"; before="$(ls -A "$stand/work" | sort | tr '\n' ' ')"
   ( cd "$stand/work" && TMPDIR="$stand/absent" STUB_PRODUCER_MARK="$producer" STUB_MODE=ok STUB_MARK="$stand/acquire.mark" \
-      bash "$script" "$stand/ckeri" "$stand/blueprint.json" "$stand/deployment-tests" "$stand/deployed" >"$out" 2>&1 ) || code=$?
+      bash "$script" "$stand/ckeri" "$stand/blueprint.json" "$stand/deployment-tests" >"$out" 2>&1 ) || code=$?
   after="$(ls -A "$stand/work" | sort | tr '\n' ' ')"
   echo "scenario workspace-acquisition-fails: exit $code"
   [[ "$code" -eq 1 ]] || fail "workspace-acquisition-fails: exit $code, expected 1"
@@ -108,7 +146,7 @@ preserved() { # name mode signal
   cd "$stand/work" || return
   TMPDIR="$base" STUB_MODE="$mode" STUB_MARK="$mark" \
     perl -e '$SIG{INT}="DEFAULT"; setpgrp(0, 0); exec @ARGV' \
-    bash "$script" "$stand/ckeri" "$stand/blueprint.json" "$stand/deployment-tests" "$stand/deployed" >"$out" 2>&1 &
+    bash "$script" "$stand/ckeri" "$stand/blueprint.json" "$stand/deployment-tests" >"$out" 2>&1 &
   pid=$!
   cd "$worktree" || return
   if [[ "$signal" != none ]]; then
@@ -125,5 +163,24 @@ preserved() { # name mode signal
 }
 preserved preserved-after-failure fail none
 preserved preserved-after-interruption hang TERM
+# the behaviour of the check itself: it passes against a command that behaves as the installed one does (the control), and it FAILS, naming the case, against a command
+# that submits after a refusal, that refuses without saying by name why, that refuses the matching invocation, or that reads the provider before the reader has refused
+behaviour() { # name mode expected-exit expected-output
+  local name="$1" mode="$2" want="$3" text="$4" out="$stand/$1.out" code=0
+  echo "$mode" >"$stand/mode"
+  ( cd "$stand/work" && STUB_MODE=ok bash "$script" "$stand/ckeri" "$stand/blueprint.json" "$stand/deployment-tests" >"$out" 2>&1 ) || code=$?
+  rm -f "$stand/mode"
+  echo "scenario $name: exit $code"
+  [[ "$code" -eq "$want" ]] || fail "$name: exit $code, expected $want"
+  grep -q -- "$text" "$out" || { fail "$name: the output does not say '$text'"; sed 's/^/    output: /' "$out" | tail -12; }
+}
+behaviour control-faithful-command faithful 0 "check-ckeri-advance-blueprint: ok"
+behaviour mutant-submits-after-refusal submits 1 "request(s) to the submission endpoint"
+behaviour mutant-refuses-without-saying-why silent 1 "the diagnostic does not say"
+behaviour mutant-refuses-the-matching-invocation refuses-matching 1 "refused as a deployment mismatch though the inputs match"
+behaviour mutant-reads-before-the-reader-refuses reads-first 1 "the provider was reached"
+# the refusal removed: the command accepts a registry of another generation and goes on to read its references, submitting nothing; the check must name both mismatch cases
+behaviour mutant-accepts-a-mismatched-generation accepts-mismatch 1 "FAIL: deployed-blueprint-flag"
+behaviour mutant-accepts-a-mismatched-generation-other-registry accepts-mismatch 1 "FAIL: other-generation-registry"
 if [[ "$failures" -ne 0 ]]; then echo "test-check-ckeri-advance-blueprint-trap: $failures failure(s)"; exit 1; fi
 echo "test-check-ckeri-advance-blueprint-trap: ok"

@@ -368,7 +368,8 @@ resolved, and an unresolved one refuses.
 The Aiken predicate receives the four functions of the byte interpretation
 and checks eligibility at the checkpoint parameters supplied to it. In Lean,
 `consumableForReleaseB` obtains those parameters from the selected release.
-That release fixes the waiting time `W` for every reader.
+That release fixes the waiting time `W` for every reader: 5 minutes, 300,000
+milliseconds, the same on every network. Every reader applies it as a floor.
 
 | Lean | Aiken |
 |---|---|
@@ -388,6 +389,24 @@ with incomplete or ambiguous interpretation tables require a lookup failure. Pro
 variations and name the theorem they mirror (CI01 to CI16). The vectors are
 regenerated and compared by `node scripts/consumer-vectors.mjs --check`.
 
+### Asking for a longer wait
+
+The release's `W` of 5 minutes is a floor that every reader applies, and it is the
+only waiting time the shared readers know. An application that needs protection
+against an outage of the KEL, as the [trust model](trust-model.md#discovery-lag)
+describes, asks for a longer wait of its own on top of it:
+
+- Through the registry service, with `window_ms` at 300,000 or more on the identity
+  route: the answer is the release's verdict with the client's age added, and a
+  shorter value is refused. See the [query endpoint](../user/query-endpoint.md).
+- In Haskell, `consumableForRelease` reads the release's waiting time and takes none
+  from the caller; `consumableForReleaseWith` refuses a window that is not the
+  release's.
+- In an Aiken contract, `consumable_for_release` refuses a contract parameterised
+  with a window that is not the release's, and the shipped example applies nothing
+  longer. A contract that needs a longer wait states that age as its own condition
+  beside the release's check; the library offers no such condition.
+
 ### The connected example
 
 `consumer_identity_example` is a spending validator for a relying contract. It
@@ -399,8 +418,11 @@ datum decoder of the Lean model. The end-to-end specification
 production validators delivered. The consumer's context (network, application
 policy and credential, state program and policy, seed, the AID as its qualified
 CESR text, the checkpoint credential) is taken from the registry environment of
-the devnet. This example supplies a 30-second window to the generic predicate.
-In the release-bound model the reader obtains the window from its release.
+the devnet. The example applies the release's window of 300,000 milliseconds and refuses a
+contract parameterised with any other. Its end-to-end specification runs a separate
+test release of the example, a project of its own whose window is 3 seconds, so
+that the specification need not wait five minutes: the registry and the checkpoints
+are the shipped ones, and only the consumer's own release differs.
 The following spends exercise the example on the local chain.
 
 | Holding the consumer references | Verdict |
@@ -443,7 +465,7 @@ Declared limits of the example. A script cannot observe the network or resolve
 a release, so the example's environment is the context it is parameterised with
 (the trusted integration's observation). `now` is the lower bound of the
 transaction's validity interval, in the same unit as the datum's birth time and
-the maturity parameter; a transaction with no finite lower bound is refused.
+the release's waiting time; a transaction with no finite lower bound is refused.
 A datum the decoder does not accept makes the consumer refuse the holding; it
 never makes the script fail. The pool and the bond amounts are held in the
 output's value and are not read from it (the datum decodes with a pool of 0). The

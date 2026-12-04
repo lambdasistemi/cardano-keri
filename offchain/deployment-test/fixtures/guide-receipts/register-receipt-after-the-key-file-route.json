@@ -1,0 +1,38 @@
+{
+    "actual-width-ms": "23300",
+    "booking-fee": "2484286",
+    "booking-output": "9912fedef002c99e691f192bcaa0b0b14c09f79d8d9c1fa1c517cb937d59ddb9#0",
+    "booking-transaction": "9912fedef002c99e691f192bcaa0b0b14c09f79d8d9c1fa1c517cb937d59ddb9",
+    "command": "registry register",
+    "deadline-ms": "1796391788900",
+    "intended-width-ms": "60000",
+    "note": "this checks the registry's checkpoint address only: it cannot see a terminal key or another pending booking of this identity; the fold is where a duplicate is stopped",
+    "outcome": "success",
+    "premint-fee": "2132761",
+    "premint-transaction": "2617544d27b61b220eddd989a2b8bdd99467aa85d5c253ce64fcedb2b57382d8",
+    "proof-output": "2617544d27b61b220eddd989a2b8bdd99467aa85d5c253ce64fcedb2b57382d8#0",
+    "reconciled": {
+        "bundles": [],
+        "excluded": [],
+        "observed": [],
+        "recovery": [],
+        "rolledBack": []
+    },
+    "submissions": [
+        {
+            "case": "included",
+            "observed": true,
+            "step": "registry register-1",
+            "tx": "2617544d27b61b220eddd989a2b8bdd99467aa85d5c253ce64fcedb2b57382d8"
+        },
+        {
+            "case": "included",
+            "observed": true,
+            "step": "registry register-2",
+            "tx": "9912fedef002c99e691f192bcaa0b0b14c09f79d8d9c1fa1c517cb937d59ddb9"
+        }
+    ],
+    "time-left-ms": "112590",
+    "validity-interval-ms": "1796391675600..1796391698900",
+    "validity-interval-slots": "1766..1999"
+}

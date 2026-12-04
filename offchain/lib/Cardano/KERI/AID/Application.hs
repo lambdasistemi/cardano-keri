@@ -32,6 +32,8 @@ module Cardano.KERI.AID.Application (
     ApplicationParameters (..),
     RegistrationData (..),
     HeldDatum (..),
+    configurationParameters,
+    configurationRecord,
     heldDatumData,
 
     -- * The operations of the application
@@ -366,3 +368,18 @@ activeLeaf = "\x01"
 -- | The leaf the registry binds to a terminated key.
 terminalLeaf :: ByteString
 terminalLeaf = "\x02"
+
+{- | The parameters a registry's configuration record carries, read back from its datum: the inverse of the datum 'heldDatumData' writes for a
+configuration. Anything else is not a configuration.
+-}
+configurationParameters :: Data -> Maybe ApplicationParameters
+configurationParameters = fmap fst . configurationRecord
+
+{- | The whole of a configuration record read back: its parameters and, for a protected registry, the bound on the historical witnesses that may sign
+conflicting rotations (the third field of the joint configuration). A record of the earlier form carries no bound.
+-}
+configurationRecord :: Data -> Maybe (ApplicationParameters, Maybe Natural)
+configurationRecord = \case
+    Constr 0 [Constr 0 [I cost, I tip, I process, I 0, I width], _] -> Just (ApplicationParameters cost tip process width, Nothing)
+    Constr 2 [Constr 0 [I cost, I tip, I process, I 0, I width], _, I bound] | bound >= 0 -> Just (ApplicationParameters cost tip process width, Just (fromInteger bound))
+    _ -> Nothing

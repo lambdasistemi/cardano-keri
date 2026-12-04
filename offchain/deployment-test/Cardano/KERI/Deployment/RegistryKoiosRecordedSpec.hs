@@ -22,6 +22,7 @@ import Cardano.KERI.Deployment.RegistryChain (ValidityEnd (..))
 import Cardano.KERI.Deployment.RegistryCommand
 import Cardano.KERI.Deployment.RegistryCommandSpec (capturing)
 import Cardano.KERI.Deployment.RegistryProvider
+import Cardano.KERI.Deployment.RegistryTestSupport (testKeyFile, testProvider)
 import Cardano.KERI.Deployment.TransactionRuntime (transactionId)
 import Cardano.Ledger.Address (AccountAddress)
 import Cardano.Ledger.Api.Tx (bodyTxL)
@@ -39,6 +40,7 @@ import Data.Foldable (toList)
 import Data.IORef (modifyIORef', newIORef, readIORef)
 import Data.Set qualified as Set
 import Lens.Micro ((&), (.~), (^.))
+import Singular.CLI.FlagGroup (Signer (..))
 import Singular.Registry.Signing (signedTx)
 import System.Environment (getEnv)
 import System.Exit (ExitCode (..))
@@ -143,14 +145,10 @@ deployOver reads' = do
                         runRegistryDeployOver
                             openers
                             RegistryDeploySettings
-                                { rdNetworkMagic = 1
+                                { rdProvider = testProvider 1
                                 , rdBlueprint = blueprint
-                                , rdProvider = ProviderChoice Nothing (Just "http://recorded.invalid/api/v1") Nothing Nothing
-                                , rdFundingAddress = "addr_test1unused"
-                                , rdSigningKeyFile = Just "no-key.skey"
-                                , rdVault = Nothing
-                                , rdPassphraseFd = Nothing
-                                , rdTimeoutSeconds = 5
+                                , rdSigner = SignerKeyFile testKeyFile
+                                , rdConfirmTimeout = Nothing
                                 , rdReferenceLovelace = Nothing
                                 , rdReleaseIdentityOut = directory </> "release-identity.json"
                                 , rdReferenceRecordOut = directory </> "reference-outputs.json"
@@ -158,12 +156,8 @@ deployOver reads' = do
                                 , rdMinimumTip = 500_000
                                 , rdProcessTime = 90_000
                                 , rdBookingWidth = 5_000
-                                , rdDeposit = 1_000_000_000
-                                , rdFreezeBond = 5_000_000
-                                , rdPremium = 2_000_000
                                 , rdMinimumAda = 2_000_000
                                 , rdMaxEquivocators = 1
-                                , rdTerminationCarrier = 1_500_000
                                 }
         txs <- readIORef handed
         pure Ran{ranCode = fromLeft ExitSuccess outcome, ranOut = out, ranErr = err, ranHanded = txs}

@@ -64,8 +64,11 @@ module Cardano.KERI.Deployment.TransactionRuntime (
     TransactionSigningError (..),
     PureSignError (..),
     signWithPaymentKey,
+    signWithSignKey,
 ) where
 
+import Cardano.Crypto.DSIGN.Class (SignKeyDSIGN)
+import Cardano.Crypto.DSIGN.Ed25519 (Ed25519DSIGN)
 import Cardano.Crypto.Hash (hashToBytes)
 import Cardano.Ledger.Address (Addr)
 import Cardano.Ledger.Alonzo.PParams (ppMaxTxExUnitsL)
@@ -364,6 +367,13 @@ signWithPaymentKey keyEnvelope tx =
             let signature = signConwayTxBodyHash signKey tx
                 witness = mkPaymentWitness signKey signature
              in Right (attachPaymentWitness witness tx)
+
+{- | Sign a Conway transaction with a signing key already in hand, attaching one detached
+vkey witness: the same four operations as 'signWithPaymentKey', without the envelope.
+-}
+signWithSignKey :: SignKeyDSIGN Ed25519DSIGN -> ConwayTx -> ConwayTx
+signWithSignKey signKey tx =
+    attachPaymentWitness (mkPaymentWitness signKey (signConwayTxBodyHash signKey tx)) tx
 
 -- ---------------------------------------------------------------------------
 -- Runtime capability

@@ -158,6 +158,21 @@ mechanisms: the pool of advance funds that pays the payee a hunter names (a hunt
 juvenility window (the age a checkpoint must reach before a consumer trusts it)
 `W` that a consumer enforces.
 
+The release fixes `W` at 5 minutes, 300,000 milliseconds, the same on every
+network, and every consumer applies it as a floor. The exposure it covers is a
+fact of the design. Advance accepts receipts from the rotation's own, incoming,
+witness set. If the chain lags behind a rotation whose revealed keys later leak,
+an attacker holding those keys can fork the identity with witnesses they
+control. `W` is the window in which anyone watching can present the genuine
+rotation. If the KEL's witnesses are unreachable during that window, no hunter
+can present it, and the fork is convicted only once the KEL is available again.
+
+An application that needs protection against KEL outages sets a longer wait of
+its own, on top of the release's `W` and sized to the outage it is willing to
+tolerate, and monitors KERI itself. The longer wait only adds to the release's: a
+consumer cannot ask for less than `W`. How to ask for one is in the [consumer
+guide](consumer-identity.md) and the [query endpoint](../user/query-endpoint.md).
+
 ### Scale
 
 The two-key fixture fits production protocol limits. The real three-of-seven
@@ -289,9 +304,11 @@ public truth. It does not guarantee inclusion against block-level censorship.
 
 A retired AID cannot register again in the same registry. A live checkpoint
 can still show an older key state if a later KERI rotation has yet to land.
-The juvenility check opens at the birth slot plus `W`. Eligibility has no
-upper age limit, so age alone cannot tell a relying party whether a newer
-rotation exists. On conviction the remaining freeze bond and pool go to the
+The juvenility check opens at the birth slot plus `W`, which the release fixes
+at 5 minutes for every consumer. Eligibility has no upper age limit, so age alone
+cannot tell a relying party whether a newer rotation exists. An application that
+needs more protection than `W` gives against an outage of the KEL sets a longer
+wait of its own (see Discovery lag). On conviction the remaining freeze bond and pool go to the
 address recorded at registration; the conviction bond `D_reg` goes to the
 payee of the eligible commitment.
 

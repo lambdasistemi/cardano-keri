@@ -1,0 +1,8 @@
+Usage: ckeri registry deploy [--config FILE] [--vault FILE [--passphrase-fd N]
+       | --wallet-address ADDR --bundle FILE | --wallet-skey FILE] --koios-url
+       URL --network-magic N [--koios-token-file FILE] [--network-time DIR]
+       --blueprint FILE --registration-cost VALUE --minimum-tip VALUE
+       --process-time VALUE --booking-width VALUE --max-equivocators VALUE
+       --minimum-ada VALUE [--release-identity-out VALUE]
+       [--reference-record-out VALUE] [--reference-lovelace VALUE]
+Try 'ckeri registry deploy --help'.

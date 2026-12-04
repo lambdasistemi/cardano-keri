@@ -246,7 +246,7 @@ it, as for the other data routes:
 The numbers in the examples below show the shape of an answer, not a real holding.
 
 ```console
-$ curl -s 'https://registry.example/identity/E...?window_ms=300000&now_ms=1700000300000' | jq
+$ curl -s 'https://registry.example/identity/E...?now_ms=1700000300000' | jq
 ```
 
 ```json
@@ -297,17 +297,44 @@ $ curl -s 'https://registry.example/identity/E...?window_ms=300000&now_ms=170000
 
 The consumer result is reported beside the holding and never changes
 `status`. It is the verdict of the published consumer predicate over the same
-holding, for the release's context and the AID, at the maturity window and the
-time the caller supplies in `window_ms` and `now_ms`, both in milliseconds, the
-unit of `born_at`. `consumable` is true when the holding passes every clause,
+holding, for the release's context and the AID, at the time the caller supplies in
+`now_ms`, in milliseconds, the unit of `born_at`, and at the release's own waiting
+time of 300,000 ms (300 seconds, the same on every network). `window_ms` is an
+optional, stricter age requirement of the calling application, in the same unit,
+applied in addition to the release's: absent, the release's alone applies; a value
+below 300,000 is refused with HTTP 400 and the error `window_below_release_waiting_time`,
+since a client cannot weaken the release's floor; a value at or above it is the
+client's own age, and a holding the release alone accepts can fail it with
+`CheckpointJuvenile`. `consumable` is true when the holding passes every clause,
 and `failed_clauses` names each clause it fails, such as `CheckpointFrozen`,
 `CheckpointPoisoned` or `CheckpointJuvenile`. A holding that is frozen still
 has `status: "live"`; whether to consume it is the consumer result's answer.
-Without both parameters the answer says it was not evaluated and why:
+Every evaluated consumer result applies the release's waiting time as a floor, with or
+without a `window_ms`; a `window_ms` only adds to it.
+Without `now_ms` the answer says it was not evaluated and why (`window_ms` alone does not evaluate it):
 
 ```json
-{ "evaluated": false, "reason": "the consumer result is evaluated only when both window_ms and now_ms are given" }
+{ "evaluated": false, "reason": "the consumer result is evaluated only when now_ms is given" }
 ```
+
+### A longer wait of your own
+
+An application that needs more than that floor, because it needs protection
+against an outage of the KEL (the reasons are in the
+[trust model](../design/trust-model.md#discovery-lag)), asks for a longer wait with
+`window_ms`, sized to the outage it is willing to tolerate. A value of 300,000 or more is accepted; a shorter one is refused with
+the error `window_below_release_waiting_time`.
+
+```console
+$ curl -s 'https://registry.example/identity/E...?window_ms=900000&now_ms=1700000300000' | jq
+```
+
+The answer is the release's own verdict with the client's age added: a holding
+that the release alone accepts at 300,000 milliseconds of age is refused with
+`CheckpointJuvenile` until it is 900,000 milliseconds old, and every clause the
+release refuses is still reported, once. The longer wait adds to the release's and
+never replaces it. The service does not monitor KERI for the application, which
+should do so itself.
 
 Every other case of a ready service answers HTTP 200 with `status:
 "unavailable"` and a reason, never a 404 and never an empty success. The
@@ -354,8 +381,10 @@ Readiness and the identity answer are two separate questions. The limit is the
 is connected, whose tip and store point are known and whose tip lag is at most its
 ceiling is ready, and one more slot makes it not ready, and it answers HTTP 503. A ready service answers `live` only when exactly one classified live
 checkpoint of the registry is held for the AID; with none, or with two, it answers
-HTTP 200 with `status: "unavailable"`. A malformed AID, or a `window_ms` or `now_ms`
-that is not a non-negative integer, is HTTP 400.
+HTTP 200 with `status: "unavailable"`. A malformed AID is HTTP 400 with the error `malformed_identifier`. A `window_ms` or
+`now_ms` that is not a non-negative integer is HTTP 400 with the error
+`malformed_parameter`, a different error for a different mistake. A `window_ms` below
+the release's waiting time is HTTP 400 with `window_below_release_waiting_time`.
 
 ## The registry service's ceiling
 

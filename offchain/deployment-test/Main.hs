@@ -31,6 +31,7 @@ import Cardano.KERI.Deployment.RegistryCollateralSpec qualified as RegistryColla
 import Cardano.KERI.Deployment.RegistryCommandDumpSpec qualified as RegistryCommandDumpSpec
 import Cardano.KERI.Deployment.RegistryCommandSpec qualified as RegistryCommandSpec
 import Cardano.KERI.Deployment.RegistryDeploySpec qualified as RegistryDeploySpec
+import Cardano.KERI.Deployment.RegistryDerivationSpec qualified as RegistryDerivationSpec
 import Cardano.KERI.Deployment.RegistryFilesSpec qualified as RegistryFilesSpec
 import Cardano.KERI.Deployment.RegistryFoldHandoffSpec qualified as RegistryFoldHandoffSpec
 import Cardano.KERI.Deployment.RegistryFoldSpec qualified as RegistryFoldSpec
@@ -53,11 +54,13 @@ import Cardano.KERI.Deployment.RegistryReturnCommandSpec qualified as RegistryRe
 import Cardano.KERI.Deployment.RegistryReturnSpec qualified as RegistryReturnSpec
 import Cardano.KERI.Deployment.RegistryScriptsSpec qualified as RegistryScriptsSpec
 import Cardano.KERI.Deployment.RegistryShortDepositSpec qualified as RegistryShortDepositSpec
+import Cardano.KERI.Deployment.RegistrySingularSignerSpec qualified as RegistrySingularSignerSpec
 import Cardano.KERI.Deployment.RegistrySnapshotSpec qualified as RegistrySnapshotSpec
 import Cardano.KERI.Deployment.RegistryTransactionDumpSpec qualified as RegistryTransactionDumpSpec
 import Cardano.KERI.Deployment.RegistryTransactionsSpec qualified as RegistryTransactionsSpec
 import Cardano.KERI.Deployment.RegistryVaultSpec qualified as RegistryVaultSpec
 import Cardano.KERI.Deployment.RegistryWriterEvidenceSpec qualified as RegistryWriterEvidenceSpec
+import Cardano.KERI.Deployment.ReleaseTermsSpec qualified as ReleaseTermsSpec
 import Cardano.KERI.Deployment.ScriptAritySpec qualified as ScriptAritySpec
 import Cardano.KERI.Deployment.SpellingExportSpec qualified as SpellingExportSpec
 import Cardano.KERI.Deployment.TopUpPackageSpec qualified as TopUpPackageSpec
@@ -159,8 +162,11 @@ suite = hspec $ do
     RegistryCommandSpec.spec
     RegistryTransactionsSpec.spec
     RegistryBookingShapeSpec.spec
+    RegistryDerivationSpec.spec
     RegistryLegacyRecordCommandSpec.spec
     RegistryBookingEvaluationSpec.spec
+    RegistrySingularSignerSpec.spec
+    ReleaseTermsSpec.spec
     RegistryVaultSpec.spec
     ScriptAritySpec.spec
     TransactionRuntimeSpec.spec

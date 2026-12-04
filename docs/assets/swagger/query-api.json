@@ -149,7 +149,7 @@
     "/identity/{aid}": {
       "get": {
         "summary": "The checked live holding of an AID in the registry, or why none is given (registry service only)",
-        "description": "Served by the registry service, which follows one release of the registry. The service started from a deployment manifest answers 404 and names its mode. A live answer is given exactly when the store holds exactly one live checkpoint of the registry for the AID; every other case of a ready service answers unavailable with a reason, never a not-found answer and never an empty success. The consumer result is the published predicate over the same holding, reported beside it and never changing the status; it is evaluated only when both window_ms and now_ms are given. The service answers from the holding only while its tip lag is at most the ceiling it was started with, a setting of the deployment; every body, and the not-ready answer, carries that ceiling beside the lag.",
+        "description": "Served by the registry service, which follows one release of the registry. The service started from a deployment manifest answers 404 and names its mode. A live answer is given exactly when the store holds exactly one live checkpoint of the registry for the AID; every other case of a ready service answers unavailable with a reason, never a not-found answer and never an empty success. The consumer result is the published predicate over the same holding, reported beside it and never changing the status; it is evaluated only when now_ms is given, at the release's own waiting time; window_ms is an optional, stricter age requirement of the relying client, layered on the release's verdict. The service answers from the holding only while its tip lag is at most the ceiling it was started with, a setting of the deployment; every body, and the not-ready answer, carries that ceiling beside the lag.",
         "parameters": [
           {
             "name": "aid",
@@ -162,14 +162,14 @@
             "name": "window_ms",
             "in": "query",
             "required": false,
-            "description": "Maturity window in milliseconds, the unit of born_at; a non-negative integer",
-            "schema": { "type": "integer", "minimum": 0 }
+            "description": "Optional. A stricter age requirement of the relying client, in milliseconds, the unit of born_at, applied in addition to the release's own waiting time, which the consumer result always applies. Absent: the release's alone. Below the release's waiting time: refused with the error window_below_release_waiting_time. At or above it: the client's own age",
+            "schema": { "type": "integer", "minimum": 300000 }
           },
           {
             "name": "now_ms",
             "in": "query",
             "required": false,
-            "description": "The relying party's time in milliseconds, the unit of born_at; a non-negative integer",
+            "description": "The relying party's time in milliseconds, the unit of born_at; a non-negative integer. The consumer result is evaluated only when it is given",
             "schema": { "type": "integer", "minimum": 0 }
           }
         ],
@@ -187,7 +187,7 @@
               }
             }
           },
-          "400": { "description": "Malformed CESR AID, or a window_ms or now_ms that is not a non-negative integer" },
+          "400": { "description": "Malformed CESR AID (malformed_identifier); a window_ms or now_ms that is not a non-negative integer (malformed_parameter); or a window_ms below the release's waiting time (window_below_release_waiting_time)" },
           "404": { "description": "The service runs in manifest mode and does not serve the identity route" },
           "503": {
             "description": "Not ready: disconnected, cold, impossible tip, or a tip lag above the ceiling the service was started with",

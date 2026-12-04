@@ -33,7 +33,6 @@ module Cardano.KERI.Deployment.RegistryKoiosCommandSpec (
     handedOver,
     idText,
     koiosAt,
-    nodeChoice,
 ) where
 
 import Cardano.Crypto.Hash (hashFromBytes)
@@ -42,7 +41,7 @@ import Cardano.KERI.Deployment.KoiosRuntime (KoiosReads (..))
 import Cardano.KERI.Deployment.KoiosSettlement (Refusal, Settlement (..), Unsettlement (..))
 import Cardano.KERI.Deployment.KoiosStandIn (Script, Seen (..), answering, silent, withStandIn)
 import Cardano.KERI.Deployment.KoiosSubmission (Handoff (..), HandoffResult (..), renderHandoff, submitHandoff)
-import Cardano.KERI.Deployment.NodeSocketRuntime (KeySource (..), NodeAccess (..))
+import Cardano.KERI.Deployment.NodeSocketRuntime (NodeAccess (..))
 import Cardano.KERI.Deployment.RegistryBookingChain (
     World (..),
     accepted,
@@ -62,6 +61,8 @@ import Cardano.KERI.Deployment.RegistryDeploy (Deployed (..))
 import Cardano.KERI.Deployment.RegistryDeploySpec (Chain (..), Faults (..), chainRuntime, newChain, noFaults, walletAddress, walletOutputs)
 import Cardano.KERI.Deployment.RegistryFiles (writeDeploymentFiles)
 import Cardano.KERI.Deployment.RegistryProvider
+import Cardano.KERI.Deployment.RegistryTestSupport (testKeyFile, testPayer, testProvider)
+import Cardano.KERI.Deployment.RegistryTokenFixture (worldResolver, worldToken)
 import Cardano.KERI.Deployment.TransactionRuntime (TransactionRuntime (..), renderTransactionId, transactionId)
 import Cardano.Ledger.Address (Addr)
 import Cardano.Ledger.Alonzo.Plutus.Evaluate (TransactionScriptFailure (UnknownTxIn))
@@ -74,15 +75,14 @@ import Cardano.Ledger.Core (eraProtVerHigh)
 import Cardano.Ledger.Hashes (unsafeMakeSafeHash)
 import Cardano.Ledger.TxIn (TxId (..), TxIn (..))
 import Cardano.Node.Client.Ledger (ConwayTx)
-import Control.Exception (IOException, finally, try)
+import Control.Exception (finally, try)
 import Control.Monad (forM_, void, when)
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
 import Data.ByteString.Lazy qualified as BSL
-import Data.Char (isHexDigit)
 import Data.Either (fromLeft)
 import Data.IORef (modifyIORef', newIORef, readIORef)
-import Data.List (isInfixOf, isPrefixOf, isSuffixOf, stripPrefix)
+import Data.List (isInfixOf, isPrefixOf)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (fromJust)
 import Data.Set qualified as Set
@@ -92,9 +92,11 @@ import Data.Text.Encoding qualified as TE
 import GHC.IO.Encoding (getLocaleEncoding, setLocaleEncoding, utf8)
 import Lens.Micro ((^.))
 import Paths_cardano_keri (getDataFileName)
+import Singular.CLI.FlagGroup (Signer (..))
 import Singular.Provider.Koios.Client (Koios (..), defaultClientConfig)
 import Singular.Provider.Koios.Http (HttpConfig (..), defaultHttpConfig, newHttpTransport)
 import Singular.Registry.Confirmation (ConfirmationFailure (..))
+import Singular.Registry.ProviderSettings (ProviderSettings (..))
 import Singular.Registry.Signing (signedTx)
 import System.Directory (createDirectory, listDirectory, withCurrentDirectory)
 import System.Environment (getEnv)
@@ -255,11 +257,11 @@ idText = T.unpack . renderTransactionId . transactionId
 data Case = Case
     { caseRuntime :: RegistryRuntime
     , casePayer :: Addr
-    , caseRun :: Openers -> ProviderChoice -> IO (ExitCode, String, String)
+    , caseRun :: Openers -> ProviderSettings -> IO (ExitCode, String, String)
     -- ^ the command, run whole in a directory of its own, with its exit, output and error output
-    , caseRunAscii :: Openers -> ProviderChoice -> IO (ExitCode, String, String)
+    , caseRunAscii :: Openers -> ProviderSettings -> IO (ExitCode, String, String)
     -- ^ the same with both streams able to write ASCII only, as under @LC_ALL=C@, from the moment the command starts
-    , caseRunUnreadable :: Openers -> ProviderChoice -> IO (ExitCode, String, String)
+    , caseRunUnreadable :: Openers -> ProviderSettings -> IO (ExitCode, String, String)
     -- ^ the same with a blueprint that cannot be read: whatever reads it first fails by its own name
     , caseLanded :: IO [ConwayTx]
     -- ^ the transactions the chain accepted since the command's world was made
@@ -276,21 +278,16 @@ runCaptured action = do
 withRegister :: (Case -> IO a) -> IO a
 withRegister use = do
     world <- newWorld 1_000
-    withFiles world $ \work blueprint identityFile recordFile -> do
+    withFiles world $ \work blueprint _identityFile _recordFile -> do
         export <- getDataFileName "deployment-test/fixtures/kli-export-single.cesr"
         landedBefore <- length <$> accepted world
         let settings provider =
                 RegistryRegisterSettings
-                    { rgNetworkMagic = 42
+                    { rgProvider = provider
                     , rgBlueprint = blueprint
-                    , rgProvider = provider
-                    , rgFundingAddress = "addr_test1unused"
-                    , rgSigningKeyFile = Just "no-key.skey"
-                    , rgVault = Nothing
-                    , rgPassphraseFd = Nothing
-                    , rgTimeoutSeconds = 5
-                    , rgReleaseIdentity = identityFile
-                    , rgReferenceRecord = recordFile
+                    , rgSigner = SignerKeyFile testKeyFile
+                    , rgConfirmTimeout = Nothing
+                    , rgRegistry = worldToken world
                     , rgKliExport = export
                     , rgDeposit = Nothing
                     }
@@ -299,11 +296,11 @@ withRegister use = do
                 { caseRuntime = runtimeOf noFaults world
                 , casePayer = walletAddress
                 , caseRun = \openers provider ->
-                    withCurrentDirectory work (runCaptured (runRegistryRegisterOver (hPutStrLn stderr) openers (settings provider)))
+                    withCurrentDirectory work (runCaptured (runRegistryRegisterOver (hPutStrLn stderr) (worldResolver world) openers (settings provider)))
                 , caseRunAscii = \openers provider ->
-                    withCurrentDirectory work (runCapturedAscii (runRegistryRegisterOver (hPutStrLn stderr) openers (settings provider)))
+                    withCurrentDirectory work (runCapturedAscii (runRegistryRegisterOver (hPutStrLn stderr) (worldResolver world) openers (settings provider)))
                 , caseRunUnreadable = \openers provider ->
-                    withCurrentDirectory work (runCaptured (runRegistryRegisterOver (hPutStrLn stderr) openers (settings provider){rgBlueprint = "/nonexistent/blueprint"}))
+                    withCurrentDirectory work (runCaptured (runRegistryRegisterOver (hPutStrLn stderr) (worldResolver world) openers (settings provider){rgBlueprint = "/nonexistent/blueprint"}))
                 , caseLanded = drop landedBefore <$> accepted world
                 , caseDirectory = work
                 }
@@ -315,20 +312,15 @@ withReturn atDeadline use = do
     export <- loadExport "kli-export-single.cesr"
     (request, _) <- bookDirectly world export
     setTip world (if atDeadline then 10_095 else 10_094)
-    withFiles world $ \work blueprint identityFile recordFile -> do
+    withFiles world $ \work blueprint _identityFile _recordFile -> do
         landedBefore <- length <$> accepted world
         let settings provider =
                 RegistryReturnSettings
-                    { rnNetworkMagic = 42
+                    { rnProvider = provider
                     , rnBlueprint = blueprint
-                    , rnProvider = provider
-                    , rnFundingAddress = "addr_test1unused"
-                    , rnSigningKeyFile = Just "no-key.skey"
-                    , rnVault = Nothing
-                    , rnPassphraseFd = Nothing
-                    , rnTimeoutSeconds = 5
-                    , rnReleaseIdentity = identityFile
-                    , rnReferenceRecord = recordFile
+                    , rnSigner = SignerKeyFile testKeyFile
+                    , rnConfirmTimeout = Nothing
+                    , rnRegistry = worldToken world
                     , rnRequest = T.pack (requestText request)
                     }
         use world $
@@ -336,11 +328,11 @@ withReturn atDeadline use = do
                 { caseRuntime = runtimeOf noFaults world
                 , casePayer = walletAddress
                 , caseRun = \openers provider ->
-                    withCurrentDirectory work (runCaptured (runRegistryReturnOver (hPutStrLn stderr) openers (settings provider)))
+                    withCurrentDirectory work (runCaptured (runRegistryReturnOver (hPutStrLn stderr) (worldResolver world) openers (settings provider)))
                 , caseRunAscii = \openers provider ->
-                    withCurrentDirectory work (runCapturedAscii (runRegistryReturnOver (hPutStrLn stderr) openers (settings provider)))
+                    withCurrentDirectory work (runCapturedAscii (runRegistryReturnOver (hPutStrLn stderr) (worldResolver world) openers (settings provider)))
                 , caseRunUnreadable = \openers provider ->
-                    withCurrentDirectory work (runCaptured (runRegistryReturnOver (hPutStrLn stderr) openers (settings provider){rnBlueprint = "/nonexistent/blueprint"}))
+                    withCurrentDirectory work (runCaptured (runRegistryReturnOver (hPutStrLn stderr) (worldResolver world) openers (settings provider){rnBlueprint = "/nonexistent/blueprint"}))
                 , caseLanded = drop landedBefore <$> accepted world
                 , caseDirectory = work
                 }
@@ -361,14 +353,10 @@ withDeployUnder faults use = do
         chainRef <- newIORef (newChain walletOutputs)
         let settings provider =
                 RegistryDeploySettings
-                    { rdNetworkMagic = 42
+                    { rdProvider = provider
                     , rdBlueprint = blueprint
-                    , rdProvider = provider
-                    , rdFundingAddress = "addr_test1unused"
-                    , rdSigningKeyFile = Just "no-key.skey"
-                    , rdVault = Nothing
-                    , rdPassphraseFd = Nothing
-                    , rdTimeoutSeconds = 5
+                    , rdSigner = SignerKeyFile testKeyFile
+                    , rdConfirmTimeout = Nothing
                     , rdReferenceLovelace = Nothing
                     , rdReleaseIdentityOut = out </> "release-identity.json"
                     , rdReferenceRecordOut = out </> "reference-outputs.json"
@@ -376,12 +364,8 @@ withDeployUnder faults use = do
                     , rdMinimumTip = 500_000
                     , rdProcessTime = 90_000
                     , rdBookingWidth = 5_000
-                    , rdDeposit = 1_000_000_000
-                    , rdFreezeBond = 5_000_000
-                    , rdPremium = 2_000_000
                     , rdMinimumAda = 2_000_000
                     , rdMaxEquivocators = 1
-                    , rdTerminationCarrier = 1_500_000
                     }
         use
             Case
@@ -421,11 +405,8 @@ requestText (TxIn txId (TxIx ix)) = T.unpack (renderTransactionId txId) <> "#" <
 -- Choices
 -- ---------------------------------------------------------------------
 
-koiosAt :: Text -> ProviderChoice
-koiosAt url = ProviderChoice{chosenNodeSocket = Nothing, chosenKoiosUrl = Just url, chosenKoiosTokenFile = Nothing, chosenNetworkTime = Nothing}
-
-nodeChoice :: ProviderChoice
-nodeChoice = ProviderChoice{chosenNodeSocket = Just "no-node.socket", chosenKoiosUrl = Nothing, chosenKoiosTokenFile = Nothing, chosenNetworkTime = Nothing}
+koiosAt :: Text -> ProviderSettings
+koiosAt url = (testProvider 42){providerUrl = T.unpack url}
 
 -- | The same, with the streams made ASCII-only once capture has begun (capture takes the encoding of its file).
 runCapturedAscii :: IO () -> IO (ExitCode, String, String)
@@ -454,7 +435,6 @@ onKoiosRun script bound settlement c =
 spec :: Spec
 spec = describe "#546 the three commands through Koios" $ around_ withinOneMinute $ do
     choiceSpec
-    refusalSpec
     reportSpec
     handoffSpec
     settlementSpec
@@ -475,36 +455,23 @@ choiceSpec = describe "the one provider a command is given" $
                 wiredNode wired >>= (`shouldBe` [])
                 reached <- wiredKoios wired
                 map koiosNetworkMagic reached `shouldBe` [42]
-                map koiosFundingAddress reached `shouldBe` ["addr_test1unused"]
-                map koiosSigningKey reached `shouldBe` [KeyFile "no-key.skey"]
+                map koiosFundingAddress reached `shouldBe` [testPayer]
+                map koiosSigningKey reached `shouldBe` [SignerKeyFile testKeyFile]
                 map koiosTokenFile reached `shouldBe` [Nothing]
-        it (name <> " on the node socket reaches the node opener once, as told, and never the Koios opener") $
-            withScenario scenario $ \c -> do
-                wired <- wire 3 settles (caseRuntime c) (casePayer c)
-                (code, _, _) <- caseRun c (wiredOpeners wired) nodeChoice
-                code `shouldBe` ExitSuccess
-                wiredKoios wired >>= (`shouldBe` [])
-                wiredNode wired >>= (`shouldBe` [NodeAccess 42 "no-node.socket" "addr_test1unused" (KeyFile "no-key.skey") 5 Nothing])
         it (name <> " passes the token file the choice names to the Koios opener, unread") $
             withScenario scenario $ \c ->
                 withStandIn accepting $ \url _ -> do
                     wired <- wire 3 settles (caseRuntime c) (casePayer c)
-                    _ <- caseRun c (wiredOpeners wired) (koiosAt url){chosenKoiosTokenFile = Just "a-token-file"}
+                    _ <- caseRun c (wiredOpeners wired) (koiosAt url){providerTokenFile = Just "a-token-file"}
                     reached <- wiredKoios wired
                     map koiosTokenFile reached `shouldBe` [Just "a-token-file"]
         it (name <> " passes the network time directory the choice names to the Koios opener, unread") $
             withScenario scenario $ \c ->
                 withStandIn accepting $ \url _ -> do
                     wired <- wire 3 settles (caseRuntime c) (casePayer c)
-                    _ <- caseRun c (wiredOpeners wired) (koiosAt url){chosenNetworkTime = Just "a-time-directory"}
+                    _ <- caseRun c (wiredOpeners wired) (koiosAt url){providerTimeDirectory = Just "a-time-directory"}
                     reached <- wiredKoios wired
                     map koiosNetworkTime reached `shouldBe` [Just "a-time-directory"]
-        it (name <> " passes the network time directory the choice names to the node opener, unread") $
-            withScenario scenario $ \c -> do
-                wired <- wire 3 settles (caseRuntime c) (casePayer c)
-                _ <- caseRun c (wiredOpeners wired) nodeChoice{chosenNetworkTime = Just "a-time-directory"}
-                reached <- wiredNode wired
-                map naNetworkTime reached `shouldBe` [Just "a-time-directory"]
         it (name <> " never falls back to the node when Koios cannot be read") $
             withScenario scenario $ \c ->
                 withStandIn accepting $ \url _ -> do
@@ -516,84 +483,6 @@ choiceSpec = describe "the one provider a command is given" $
                     err `shouldSatisfy` ("provider unreachable" `isInfixOf`)
                     err `shouldSatisfy` (not . ("the node" `isInfixOf`))
                     caseLanded c >>= (`shouldBe` []) . map idText
-
--- ---------------------------------------------------------------------
--- What is refused before anything is read
--- ---------------------------------------------------------------------
-
-refusalSpec :: Spec
-refusalSpec = describe "a provider choice that is not exactly one" $ do
-    forM_ commands $ \(name, scenario) ->
-        forM_
-            [ ("both a Koios URL and a node socket", both, "provider-both-given")
-            , ("neither", ProviderChoice Nothing Nothing Nothing Nothing, "provider-none-given")
-            , ("a token file with no Koios URL", ProviderChoice (Just "no-node.socket") Nothing (Just "t") Nothing, "koios-token-file-without-koios-url")
-            , ("a token file with a node socket and a Koios URL", both{chosenKoiosTokenFile = Just "t"}, "provider-both-given")
-            ]
-            $ \(label, choice, refusal) ->
-                it (name <> " given " <> label <> " is refused as " <> refusal <> " before anything is read or opened") $
-                    withScenario scenario $ \c -> do
-                        wired <- wire 3 settles (caseRuntime c) (casePayer c)
-                        (code, _, err) <- caseRunUnreadable c (wiredOpeners wired) choice
-                        code `shouldBe` ExitFailure 1
-                        err `shouldSatisfy` (("ckeri: " <> refusal <> ":") `isInfixOf`)
-                        err `shouldSatisfy` (not . ("nonexistent" `isInfixOf`))
-                        wiredNode wired >>= (`shouldBe` [])
-                        wiredKoios wired >>= (`shouldBe` [])
-                        caseLanded c >>= (`shouldBe` []) . map idText
-    forM_ commands $ \(name, scenario) ->
-        it (name <> " given one provider and a blueprint that cannot be read stops at the blueprint, so the refusals above are made before it is read") $
-            withScenario scenario $ \c -> do
-                wired <- wire 3 settles (caseRuntime c) (casePayer c)
-                outcome <- try @IOException (caseRunUnreadable c (wiredOpeners wired) nodeChoice)
-                either show (const "the command went on") outcome `shouldSatisfy` ("nonexistent" `isInfixOf`)
-    forM_ [("a Koios URL", koiosAt "http://koios.invalid/api/v1"), ("a Koios URL and a token file", (koiosAt "http://koios.invalid/api/v1"){chosenKoiosTokenFile = Just "t"})] $ \(label, choice) -> do
-        it ("fold given " <> label <> " and a supplied registry state is refused as supplied-state-not-used, before it reads a file or opens a provider") $ do
-            wired <- wire 3 settles (error "no runtime is wanted") walletAddress
-            (code, _, err) <- runCaptured (runRegistryFoldOver (hPutStrLn stderr) (wiredOpeners wired) (foldSettings choice){rfPending = ["aa#0"]})
-            code `shouldBe` ExitFailure 1
-            err `shouldSatisfy` ("ckeri: supplied-state-not-used:" `isInfixOf`)
-            err `shouldSatisfy` (not . ("invalid" `isInfixOf`))
-            wiredNode wired >>= (`shouldBe` [])
-            wiredKoios wired >>= (`shouldBe` [])
-        it ("fold given " <> label <> " and no request named is refused as pending-missing, before it reads a file or opens a provider") $ do
-            wired <- wire 3 settles (error "no runtime is wanted") walletAddress
-            (code, _, err) <- runCaptured (runRegistryFoldOver (hPutStrLn stderr) (wiredOpeners wired) (foldSettings choice){rfSnapshot = ""})
-            code `shouldBe` ExitFailure 1
-            err `shouldSatisfy` ("ckeri: pending-missing:" `isInfixOf`)
-            wiredNode wired >>= (`shouldBe` [])
-            wiredKoios wired >>= (`shouldBe` [])
-    it "fold given a node socket and a named request is refused as pending-needs-a-provider, before it reads a file or opens a provider" $ do
-        wired <- wire 3 settles (error "no runtime is wanted") walletAddress
-        (code, _, err) <- runCaptured (runRegistryFoldOver (hPutStrLn stderr) (wiredOpeners wired) (foldSettings nodeChoice){rfPending = ["aa#0"]})
-        code `shouldBe` ExitFailure 1
-        err `shouldSatisfy` ("ckeri: pending-needs-a-provider:" `isInfixOf`)
-        wiredNode wired >>= (`shouldBe` [])
-        wiredKoios wired >>= (`shouldBe` [])
-    it "fold given neither is refused as provider-none-given" $ do
-        wired <- wire 3 settles (error "no runtime is wanted") walletAddress
-        (code, _, err) <- runCaptured (runRegistryFoldOver (hPutStrLn stderr) (wiredOpeners wired) (foldSettings (ProviderChoice Nothing Nothing Nothing Nothing)))
-        code `shouldBe` ExitFailure 1
-        err `shouldSatisfy` ("ckeri: provider-none-given:" `isInfixOf`)
-  where
-    both = ProviderChoice{chosenNodeSocket = Just "no-node.socket", chosenKoiosUrl = Just "http://koios.invalid/api/v1", chosenKoiosTokenFile = Nothing, chosenNetworkTime = Nothing}
-    foldSettings choice =
-        RegistryFoldSettings
-            { rfNetworkMagic = 42
-            , rfBlueprint = "/nonexistent/blueprint"
-            , rfProvider = choice
-            , rfFundingAddress = "addr_test1unused"
-            , rfSigningKeyFile = Just "no-key.skey"
-            , rfVault = Nothing
-            , rfPassphraseFd = Nothing
-            , rfTimeoutSeconds = 5
-            , rfReleaseIdentity = "/nonexistent/release-identity.json"
-            , rfReferenceRecord = "/nonexistent/reference-outputs.json"
-            , rfRequest = ""
-            , rfSnapshot = "/nonexistent/snapshot.json"
-            , rfSnapshotOut = Nothing
-            , rfPending = []
-            }
 
 -- ---------------------------------------------------------------------
 -- Reports: the node's lines with the one noun changed
@@ -618,35 +507,18 @@ refusalLineNames tx out =
 isHandoffReport :: String -> Bool
 isHandoffReport line = any (`isPrefixOf` line) ["provider-handoff: ", "provider-handoff-limits: ", "provider-handoff-transaction: "]
 
-{- | What a line of the node's output becomes on Koios: where it says it hands a
-transaction to the node, it says the provider.
--}
-onTheProvider :: String -> String
-onTheProvider line
-    | " to the node" `isSuffixOf` line = take (length line - length (" to the node" :: String)) line <> " to the provider"
-    | otherwise = line
-
 reportSpec :: Spec
 reportSpec = describe "what a command prints on Koios" $
     forM_ commands $ \(name, scenario) -> do
-        it (name <> " prints the lines of the same run on the node, with the provider named where the node was, and one handoff report for each transaction it hands over") $ do
-            nodeOut <- withScenario scenario $ \c -> do
-                wired <- wire 3 settles (caseRuntime c) (casePayer c)
-                (code, out, _) <- caseRun c (wiredOpeners wired) nodeChoice
-                code `shouldBe` ExitSuccess
-                nodeIds <- map idText <$> caseLanded c
-                pure (map (scrubbed (caseDirectory c)) (lines out), nodeIds)
+        it (name <> " prints one handoff report for each transaction it hands over, and names the provider, never the node") $
             withScenario scenario $ \c -> do
                 (_, requests, (code, out, err)) <- onKoiosRun accepting 3 settles c
                 code `shouldBe` ExitSuccess
                 koiosLanded <- caseLanded c
                 let koiosIds = map idText koiosLanded
-                -- the same transactions: the ledger's ids, not typed in
-                koiosIds `shouldBe` snd nodeOut
                 map idText (handedOver requests) `shouldBe` koiosIds
                 let outLines = map (scrubbed (caseDirectory c)) (lines out)
                     reports = filter isHandoffReport outLines
-                filter (not . isHandoffReport) outLines `shouldBe` map onTheProvider (fst nodeOut)
                 [line | line <- reports, "provider-handoff: " `isPrefixOf` line]
                     `shouldBe` ["provider-handoff: " <> T.unpack (renderHandoff (Handoff (transactionId tx) 1 Accepted)) | tx <- koiosLanded]
                 forM_ [line | line <- reports, "provider-handoff-limits: " `isPrefixOf` line] $ \line -> do
@@ -806,17 +678,6 @@ handoffSpec = describe "the handoff of a transaction a command signed" $ do
             out `shouldSatisfy` refusalLineNames signed
             out `shouldSatisfy` (("transaction " <> idText signed <> ": d") `isInfixOf`)
             out `shouldSatisfy` ("second line" `isInfixOf`)
-    it "binds it on the node as well, in the node's words" $
-        withDeployUnder noFaults{rejectSubmissionAt = Just 0} $ \c -> do
-            wired <- wire 3 settles (caseRuntime c) (casePayer c)
-            (code, _, err) <- caseRun c (wiredOpeners wired) nodeChoice
-            code `shouldBe` ExitFailure 1
-            let rows = [rest | line <- lines err, Just rest <- [stripPrefix "publish-state-template " line]]
-            case rows of
-                [row] -> do
-                    length (takeWhile isHexDigit row) `shouldBe` 64
-                    drop 64 row `shouldBe` " was refused by the node: the node refuses this transaction; it is not on chain"
-                other -> expectationFailure ("one row was wanted: " <> show other)
     it "does not say a refusal is not on chain when an earlier attempt got no answer: the transaction may have been delivered" $
         withRegister $ \c -> do
             (_, requests, (code, _, err)) <- onKoiosRun (forBooking (silentFor 1 (refusing "BadInputsUTxO"))) 3 settles c

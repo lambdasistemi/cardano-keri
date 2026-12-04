@@ -15,6 +15,9 @@ module Cardano.KERI.CLI (
     Instructions (..),
     runInstructions,
     runInstructionsWith,
+    parseInstructionsFor,
+    registryRefusalLines,
+    registryRefusalOutcome,
 ) where
 
 import Cardano.KERI.CLI.Backend (
@@ -80,17 +83,15 @@ import Cardano.KERI.Deployment.RegistryBookingCommand (
     KoiosReadOpener,
     RegistryAdvanceSettings,
     RegistryFoldSettings,
-    RegistryReadFlags,
+    RegistryReadFlags (..),
     RegistryReadMode (..),
     RegistryRegisterSettings,
+    RegistryResolver,
     RegistryReturnSettings,
     openRegistryKoiosRead,
-    registryAdvanceSettingsParser,
-    registryFoldSettingsParser,
+    productionResolver,
     registryReadFlagsParser,
     registryReadMode,
-    registryRegisterSettingsParser,
-    registryReturnSettingsParser,
     runRegistryAdvance,
     runRegistryFold,
     runRegistryReadbackOver,
@@ -99,8 +100,15 @@ import Cardano.KERI.Deployment.RegistryBookingCommand (
  )
 import Cardano.KERI.Deployment.RegistryCommand (
     RegistryDeploySettings,
-    registryDeploySettingsParser,
     runRegistryDeploy,
+ )
+import Cardano.KERI.Deployment.RegistryCommandLine (
+    RegistryLine,
+    RegistrySettings (..),
+    readRegistryLineIn,
+    refusalExit,
+    refusalLines,
+    registrySettingsOf,
  )
 import Cardano.KERI.Deployment.Verify (
     BoardListSettings,
@@ -111,9 +119,18 @@ import Cardano.KERI.Deployment.Verify (
     verifySettingsParser,
  )
 import Control.Exception (IOException, try)
+import Data.List (intercalate)
+import Data.List.NonEmpty (NonEmpty (..))
 import Data.Text qualified as T
 import OptEnvConf qualified as Opt
-import System.Exit (exitFailure)
+import OptEnvConf.Args (parseArgs)
+import OptEnvConf.Capability (allCapabilities)
+import OptEnvConf.EnvMap qualified as EnvMap
+import OptEnvConf.Error (ParseError (..), ParseErrorMessage (..))
+import OptEnvConf.Run (runParserOn)
+import Singular.CLI.Command (CLIError)
+import System.Environment (getEnvironment)
+import System.Exit (ExitCode, exitFailure)
 import System.IO (hPutStrLn, stderr)
 
 data Instructions
@@ -250,60 +267,25 @@ instance Opt.HasParser Instructions where
                     (Board <$> Opt.subConfig "board" boardCommandParser)
                 , Opt.command
                     "registry"
-                    "Operate a registry of the current design"
-                    ( Opt.subConfig
-                        "registry"
-                        ( Opt.commands
-                            [ Opt.command
-                                "deploy"
-                                "Create a fresh registry: publish its scripts and create it from a seed"
-                                ( RegistryDeploy
-                                    <$> Opt.subConfig "deploy" registryDeploySettingsParser
-                                )
-                            , Opt.command
-                                "register"
-                                "Book a registration in a registry created by registry deploy"
-                                ( RegistryRegister
-                                    <$> Opt.subConfig "register" registryRegisterSettingsParser
-                                )
-                            , Opt.command
-                                "fold"
-                                "Fold a booked registration into the registry, on a snapshot of its keys"
-                                ( RegistryFold
-                                    <$> Opt.subConfig "fold" registryFoldSettingsParser
-                                )
-                            , Opt.command
-                                "advance"
-                                "Advance a live checkpoint by the controller's signed rotation"
-                                ( RegistryAdvance
-                                    <$> Opt.subConfig "advance" registryAdvanceSettingsParser
-                                )
-                            , Opt.command
-                                "return"
-                                "Return a booked request after its deadline: the refund address it names is paid, the returner keeps the tip"
-                                ( RegistryReturn
-                                    <$> Opt.subConfig "return" registryReturnSettingsParser
-                                )
-                            ]
-                        )
-                    )
+                    "Operate a registry: deploy, register, advance, fold, return; each is read by Singular's reader, see ckeri registry <command>"
+                    (Opt.checkMapIO (\() -> pure (Left "ckeri registry <command> is read by Singular's reader before opt-env-conf; this entry only lists it")) (pure ()))
                 ]
 
 runInstructions :: Instructions -> IO ()
-runInstructions = runInstructionsWith openRegistryKoiosRead
+runInstructions = runInstructionsWith openRegistryKoiosRead productionResolver
 
--- | The commands, with the way the rebuilt registry's provider is opened given.
-runInstructionsWith :: KoiosReadOpener -> Instructions -> IO ()
-runInstructionsWith opener = \case
+-- | The commands, with the way the rebuilt registry's provider is opened and the way its deployment is derived from the chain given.
+runInstructionsWith :: KoiosReadOpener -> RegistryResolver -> Instructions -> IO ()
+runInstructionsWith opener resolver = \case
     Deploy settings -> runDeploy settings
     ManifestVerify settings -> runVerify settings
     Register settings -> runRegister settings
     Advance settings -> runAdvance settings
     Freeze settings -> runFreeze settings
     TopUp settings -> runTopUp settings
-    Status settings flags -> withRegistryMode opener flags (backendCommonSettings settings) (backendAid settings) (runBackendStatusCLI settings)
+    Status settings flags -> withRegistryMode opener resolver flags (backendCommonSettings settings) (backendAid settings) (runBackendStatusCLI settings)
     List settings -> runBackendListCLI settings
-    Checkpoint settings flags -> withRegistryMode opener flags (checkpointBackendSettings settings) (checkpointAid settings) (runBackendCheckpointCLI settings)
+    Checkpoint settings flags -> withRegistryMode opener resolver flags (checkpointBackendSettings settings) (checkpointAid settings) (runBackendCheckpointCLI settings)
     Payer settings -> runBackendPayerCLI settings
     Board command -> runBoardCommand command
     RegistryDeploy settings -> runRegistryDeploy settings
@@ -319,15 +301,15 @@ design has no local store, no hosted endpoint and no manifest of the first
 deployment, so a flag for any of them is refused rather than ignored.
 -}
 withRegistryMode ::
-    KoiosReadOpener -> RegistryReadFlags -> BackendCommonSettings -> T.Text -> IO () -> IO ()
-withRegistryMode opener flags common aid firstDeployment =
+    KoiosReadOpener -> RegistryResolver -> RegistryReadFlags -> BackendCommonSettings -> T.Text -> IO () -> IO ()
+withRegistryMode opener resolver flags common aid firstDeployment =
     case registryReadMode flags of
         Left refusal -> dieConcisely refusal
         Right ReadFirstDeployment -> firstDeployment
-        Right (ReadRegistry identity record blueprint) ->
+        Right (ReadRegistry token blueprint magic) ->
             case selectCommonBackend common of
                 Right (SelectedKoios url Nothing) ->
-                    runRegistryReadbackOver opener flags identity record blueprint url aid
+                    runRegistryReadbackOver resolver opener flags{rrNetworkMagic = Just magic} token blueprint url aid
                 _ -> refused
   where
     refused =
@@ -452,3 +434,44 @@ dieConcisely :: String -> IO a
 dieConcisely message = do
     hPutStrLn stderr ("ckeri: " <> message)
     exitFailure
+
+{- | The one entry that reads a command line into 'Instructions', shared by the shipped command and the tests. A line of
+the five registry commands (@registry deploy|register|advance|fold|return@) is read by Singular's reader with ckeri's
+declaration, outside opt-env-conf: its refusal comes back as one error carrying the text the reader prints, behind the program
+name, with the usage and the hint. Every other line is read by opt-env-conf as it always was.
+-}
+parseInstructionsFor :: [String] -> IO (Either (NonEmpty ParseError) Instructions)
+parseInstructionsFor args = case args of
+    "registry" : _ -> do
+        environment <- getEnvironment
+        line <- readRegistryLineIn environment args
+        pure (registryInstructions args line)
+    _ -> do
+        environment <- getEnvironment
+        runParserOn
+            allCapabilities
+            Nothing
+            (Opt.settingsParser :: Opt.Parser Instructions)
+            (parseArgs args)
+            (EnvMap.parse environment)
+            Nothing
+
+-- | A registry command line, read by the shared reader: the command's settings, or the refusal as the reader prints it.
+registryInstructions :: [String] -> Either CLIError RegistryLine -> Either (NonEmpty ParseError) Instructions
+registryInstructions args line = case line >>= registrySettingsOf of
+    Left err -> Left (ParseError Nothing (ParseErrorCheckFailed False (intercalate "\n" (refusalLines args err))) :| [])
+    Right settings -> Right $ case settings of
+        DeploySettingsOf s -> RegistryDeploy s
+        RegisterSettingsOf s -> RegistryRegister s
+        AdvanceSettingsOf s -> RegistryAdvance s
+        FoldSettingsOf s -> RegistryFold s
+        ReturnSettingsOf s -> RegistryReturn s
+
+-- | What a refused registry command line ends with: the exit status of a refused line and the lines it prints, as 'registryInstructions' carried them.
+registryRefusalOutcome :: NonEmpty ParseError -> (ExitCode, [String])
+registryRefusalOutcome errors =
+    (refusalExit, concat [lines text | ParseError _ (ParseErrorCheckFailed _ text) <- foldr (:) [] errors])
+
+-- | The lines a refused registry command line prints.
+registryRefusalLines :: NonEmpty ParseError -> [String]
+registryRefusalLines = snd . registryRefusalOutcome

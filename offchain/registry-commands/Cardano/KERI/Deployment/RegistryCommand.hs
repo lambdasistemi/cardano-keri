@@ -1,14 +1,15 @@
-{-# LANGUAGE ApplicativeDo #-}
+{-# LANGUAGE LambdaCase #-}
 {-# LANGUAGE OverloadedStrings #-}
 
 {- |
 Module      : Cardano.KERI.Deployment.RegistryCommand
 Description : @ckeri registry deploy@: create a fresh registry
 
-The command reads chain state only through the one provider the settings choose, a node socket or Koios: the wallet's outputs, the
+The command reads chain state only through the Koios provider its command line names: the wallet's outputs, the
 protocol parameters, the outputs a transaction created. It opens no follower
-store and reads no manifest of the first deployment. Every term of the registry
-is an input; none is a constant of the command.
+store and reads no manifest of the first deployment. The registry's amounts are the
+release's ("Cardano.KERI.Deployment.ReleaseTerms"); the command line gives the
+registry's own configuration and where its two files go.
 
 A deployment that completes leaves two files: the release identity and the
 reference-output record ("Cardano.KERI.Deployment.RegistryFiles"). Neither is
@@ -17,21 +18,22 @@ anything.
 -}
 module Cardano.KERI.Deployment.RegistryCommand (
     RegistryDeploySettings (..),
-    registryDeploySettingsParser,
     registryTermsOf,
     runRegistryDeploy,
-    runRegistryDeployWith,
     runRegistryDeployOver,
     renderFailureFor,
     renderStep,
     renderFailure,
 ) where
 
+import Cardano.Crypto.Hash (hashFromBytes)
 import Cardano.KERI.AID.Application (ApplicationParameters (..), OutputReference (..))
+import Cardano.KERI.AID.Application.StateTemplate (stateTemplate)
+import Cardano.KERI.Deployment.KoiosRegistryRuntime (KoiosOpened (..), openKoios, renderKoiosStartFailure)
 import Cardano.KERI.Deployment.LiveRuntime (decodePaymentAddress)
-import Cardano.KERI.Deployment.NodeSocketRuntime (Connection (..), NodeAccess (..), RegistryOpener, withNodeRuntime)
-import Cardano.KERI.Deployment.Registry (RegistryTerms (..))
-import Cardano.KERI.Deployment.RegistryBookingCommand (openKey, openRegistryKoios, openRegistryKoiosFold)
+import Cardano.KERI.Deployment.Registry (RegistryTerms (..), registryCreationPolicy)
+import Cardano.KERI.Deployment.RegistryBookingCommand (openSignerFor)
+import Cardano.KERI.Deployment.RegistryChain (RegistryRuntime (..))
 import Cardano.KERI.Deployment.RegistryDeploy (
     DeployError (..),
     DeployFailure (..),
@@ -41,36 +43,46 @@ import Cardano.KERI.Deployment.RegistryDeploy (
     Step (..),
     TermRefusal (..),
     deployRegistry,
+    stepName,
  )
 import Cardano.KERI.Deployment.RegistryFiles (FilesError (..), checkFilesWritable, writeDeploymentFiles)
-import Cardano.KERI.Deployment.RegistryKeySource (passphraseFdSetting, signingKeyFileSetting, vaultSetting)
-import Cardano.KERI.Deployment.RegistryProvider (Counterpart (..), Openers (..), ProviderChoice (..), counterpartOf, evidence, forCounterpart, nodeOnly, providerChoiceParser, reasonText, renderProviderRefusal, resolveProvider, transliterateReports, withProvider)
-import Cardano.KERI.Deployment.RegistryWindow (installNodeWindow)
-import Cardano.KERI.Deployment.Script (CheckpointTerms (..), loadBlueprint)
-import Cardano.KERI.Deployment.SingularFunding (singularFundingRules)
+import Cardano.KERI.Deployment.RegistryKeySource (OpenedSigner (..), refuseTakenBundleOf)
+import Cardano.KERI.Deployment.RegistryProvider (Counterpart (..), Openers (..), evidence, forCounterpart, koiosAccessOf, reasonText, transliterateReports, withKoios)
+import Cardano.KERI.Deployment.RegistryWrite (leaveThrough, registryToken)
+import Cardano.KERI.Deployment.ReleaseTerms (releaseCheckpointTerms, releaseTerminationCarrier)
+import Cardano.KERI.Deployment.Script (loadBlueprint)
 import Cardano.KERI.Deployment.TransactionRuntime (renderTransactionId)
 import Cardano.Ledger.BaseTypes (TxIx (..))
+import Cardano.Ledger.Hashes (ScriptHash (..))
 import Cardano.Ledger.TxIn (TxIn (..))
-import Control.Monad (forM_, when)
+import Control.Monad (forM_)
+import Control.Tracer (nullTracer)
+import Data.Aeson (Value, toJSON)
 import Data.ByteArray.Encoding (Base (Base16), convertToBase)
 import Data.ByteString.Char8 qualified as B8
-import Data.Text (Text)
+import Data.IORef (newIORef, readIORef, writeIORef)
 import Data.Text qualified as T
 import Numeric.Natural (Natural)
-import OptEnvConf qualified as Opt
-import System.Exit (exitFailure)
+import Singular.CLI.Command (WriteSettings (..))
+import Singular.CLI.Failure (failWith)
+import Singular.CLI.Finish (finish)
+import Singular.CLI.FlagGroup (Signer (..))
+import Singular.CLI.Live (receipt)
+import Singular.CLI.Receipt (OutcomeClass (..))
+import Singular.CLI.Session (WriteContext (..), koiosEnv)
+import Singular.CLI.Steps (creationToken, stateWrite)
+import Singular.Registry.Address (renderRegistryAddress)
+import Singular.Registry.ProviderSettings (ProviderSettings (..))
+import Singular.Registry.StateToken (renderStateToken)
+import System.Exit (exitFailure, exitWith)
 import System.IO (hFlush, hPutStrLn, stderr, stdout)
 
 -- | Everything @ckeri registry deploy@ is given.
 data RegistryDeploySettings = RegistryDeploySettings
-    { rdNetworkMagic :: !Int
-    , rdBlueprint :: !FilePath
-    , rdProvider :: !ProviderChoice
-    , rdFundingAddress :: !Text
-    , rdSigningKeyFile :: !(Maybe FilePath)
-    , rdVault :: !(Maybe FilePath)
-    , rdPassphraseFd :: !(Maybe Int)
-    , rdTimeoutSeconds :: !Int
+    { rdBlueprint :: !FilePath
+    , rdProvider :: !ProviderSettings
+    , rdSigner :: !Signer
+    , rdConfirmTimeout :: !(Maybe Int)
     , rdReferenceLovelace :: !(Maybe Integer)
     , rdReleaseIdentityOut :: !FilePath
     , rdReferenceRecordOut :: !FilePath
@@ -78,28 +90,18 @@ data RegistryDeploySettings = RegistryDeploySettings
     , rdMinimumTip :: !Integer
     , rdProcessTime :: !Integer
     , rdBookingWidth :: !Integer
-    , rdDeposit :: !Integer
-    , rdFreezeBond :: !Integer
-    , rdPremium :: !Integer
     , rdMaxEquivocators :: !Natural
     , rdMinimumAda :: !Integer
-    , rdTerminationCarrier :: !Integer
     }
     deriving stock (Show, Eq)
 
-{- | The terms the settings name. The chain is a test network: the funding
-address is an @addr_test@ one, so the network discriminator is 0.
+{- | The terms the settings name. The checkpoint amounts and the termination carrier are the
+release's; the chain is a test network, so the network discriminator is 0.
 -}
 registryTermsOf :: RegistryDeploySettings -> RegistryTerms
 registryTermsOf settings =
     RegistryTerms
-        { registryCheckpointTerms =
-            CheckpointTerms
-                { termsNetwork = 0
-                , termsDeposit = rdDeposit settings
-                , termsFreezeBond = rdFreezeBond settings
-                , termsPremium = rdPremium settings
-                }
+        { registryCheckpointTerms = releaseCheckpointTerms 0
         , registryParameters =
             ApplicationParameters
                 { registrationCost = rdRegistrationCost settings
@@ -109,163 +111,103 @@ registryTermsOf settings =
                 }
         , registryMinimumAda = rdMinimumAda settings
         , registryMaxEquivocators = Just (rdMaxEquivocators settings)
-        , registryTerminationCarrier = rdTerminationCarrier settings
+        , registryTerminationCarrier = releaseTerminationCarrier
         }
 
-registryDeploySettingsParser :: Opt.Parser RegistryDeploySettings
-registryDeploySettingsParser = do
-    rdNetworkMagic <-
-        intSetting "network-magic" "CKERI_NETWORK_MAGIC" "network-magic" "Cardano testnet network magic" (Just 1)
-    rdBlueprint <-
-        stringSetting "blueprint" "CKERI_BLUEPRINT" "blueprint" "Immutable Aiken plutus.json" Nothing
-    rdProvider <- providerChoiceParser
-    rdFundingAddress <-
-        T.pack
-            <$> stringSetting
-                "funding-address"
-                "CKERI_FUNDING_ADDRESS"
-                "funding-address"
-                "Bech32 payment address that pays the deployment"
-                Nothing
-    rdSigningKeyFile <- signingKeyFileSetting
-    rdVault <- vaultSetting
-    rdPassphraseFd <- passphraseFdSetting
-    rdTimeoutSeconds <-
-        intSetting
-            "timeout-seconds"
-            "CKERI_TIMEOUT_SECONDS"
-            "timeout-seconds"
-            "Settlement timeout per transaction on the node (on Koios a transaction is waited for until two minutes after its validity end)"
-            (Just 600)
-    rdReferenceLovelace <-
-        Opt.optional $
-            integerSetting
-                "reference-lovelace"
-                "CKERI_REFERENCE_LOVELACE"
-                "reference-lovelace"
-                "Lovelace held in each published output (default: the ledger's minimum for it)"
-                Nothing
-    rdReleaseIdentityOut <-
-        stringSetting
-            "release-identity-out"
-            "CKERI_RELEASE_IDENTITY_OUT"
-            "release-identity-out"
-            "Where the release identity is written (must not exist)"
-            (Just "release-identity.json")
-    rdReferenceRecordOut <-
-        stringSetting
-            "reference-record-out"
-            "CKERI_REFERENCE_RECORD_OUT"
-            "reference-record-out"
-            "Where the reference-output record is written (must not exist)"
-            (Just "reference-outputs.json")
-    rdRegistrationCost <-
-        termSetting "registration-cost" "REGISTRATION_COST" "Lovelace a registration pays the treasury"
-    rdMinimumTip <-
-        termSetting "minimum-tip" "MINIMUM_TIP" "Least lovelace a booking holds for whoever folds or returns it"
-    rdProcessTime <-
-        termSetting "process-time" "PROCESS_TIME" "Milliseconds a booked request may wait for its fold"
-    rdBookingWidth <-
-        termSetting "booking-width" "BOOKING_WIDTH" "Widest validity interval of a booking, in milliseconds"
-    rdDeposit <-
-        termSetting "deposit" "DEPOSIT" "The checkpoint deposit, in lovelace"
-    rdFreezeBond <-
-        termSetting "freeze-bond" "FREEZE_BOND" "The freeze bond, in lovelace"
-    rdPremium <-
-        termSetting "premium" "PREMIUM" "The premium paid out of a pool at each rotation, in lovelace"
-    rdMaxEquivocators <-
-        Opt.setting
-            [ Opt.reader Opt.auto
-            , Opt.option
-            , Opt.long "max-equivocators"
-            , Opt.env "CKERI_MAX_EQUIVOCATORS"
-            , Opt.conf "max-equivocators"
-            , Opt.metavar "NATURAL"
-            , Opt.help "Maximum historical witnesses that may sign conflicting rotations"
-            ]
-    rdMinimumAda <-
-        termSetting "minimum-ada" "MINIMUM_ADA" "The minimum ADA of a checkpoint output, in lovelace"
-    rdTerminationCarrier <-
-        termSetting
-            "termination-carrier"
-            "TERMINATION_CARRIER"
-            "What a termination request holds besides the tip, in lovelace"
-    pure RegistryDeploySettings{..}
-
--- | A registry term: given by option, environment variable or configuration, never defaulted.
-termSetting :: String -> String -> String -> Opt.Parser Integer
-termSetting name suffix description =
-    integerSetting name ("CKERI_" <> suffix) name description Nothing
-
-stringSetting :: String -> String -> String -> String -> Maybe String -> Opt.Parser String
-stringSetting optionName environmentName configName description defaultValue =
-    maybe id Opt.withDefault defaultValue $
-        Opt.setting
-            [ Opt.reader Opt.str
-            , Opt.option
-            , Opt.long optionName
-            , Opt.env environmentName
-            , Opt.conf configName
-            , Opt.metavar "VALUE"
-            , Opt.help description
-            ]
-
-intSetting :: String -> String -> String -> String -> Maybe Int -> Opt.Parser Int
-intSetting optionName environmentName configName description defaultValue =
-    maybe id Opt.withDefault defaultValue $
-        Opt.setting
-            [ Opt.reader Opt.auto
-            , Opt.option
-            , Opt.long optionName
-            , Opt.env environmentName
-            , Opt.conf configName
-            , Opt.metavar "VALUE"
-            , Opt.help description
-            ]
-
-integerSetting :: String -> String -> String -> String -> Maybe Integer -> Opt.Parser Integer
-integerSetting optionName environmentName configName description defaultValue =
-    maybe id Opt.withDefault defaultValue $
-        Opt.setting
-            [ Opt.reader Opt.auto
-            , Opt.option
-            , Opt.long optionName
-            , Opt.env environmentName
-            , Opt.conf configName
-            , Opt.metavar "VALUE"
-            , Opt.help description
-            ]
-
--- ---------------------------------------------------------------------
--- Running
--- ---------------------------------------------------------------------
-
-runRegistryDeploy :: RegistryDeploySettings -> IO ()
-runRegistryDeploy = runRegistryDeployOver Openers{openersNode = openNode, openersKoios = openRegistryKoios, openersKoiosFold = openRegistryKoiosFold}
-
-{- | Deploy a registry through the node the opener reaches, write the two files
-and print what landed.
+{- | Deploy a registry through Singular's write path, whichever way it is signed: the key file and the vault sign and send each
+transaction and wait for it, the external signer's run stages the nine bodies and ends waiting for signatures. The journal is under
+the state policy of the release with no asset name (the registry's own token does not exist before its seed is chosen), the run
+reconciles an earlier one first, and the command's one output is Singular's receipt with its exit status.
 -}
-runRegistryDeployWith :: RegistryOpener -> RegistryDeploySettings -> IO ()
-runRegistryDeployWith = runRegistryDeployOver . nodeOnly
+runRegistryDeploy :: RegistryDeploySettings -> IO ()
+runRegistryDeploy settings = do
+    refuseTakenBundleOf "registry deploy" (rdSigner settings)
+    hPutStrLn stderr "ckeri: not for mainnet"
+    opened <- openSignerFor "deploy" (rdProvider settings) (rdSigner settings)
+    code <- finish nullTracer "registry deploy" Nothing (writeDeployment opened settings)
+    exitWith code
 
--- | The same over the openers of both providers: the one the settings choose is the one used.
+-- | The deployment as a write: the journal's token, the nine steps through the write context, and the receipt.
+writeDeployment :: OpenedSigner -> RegistryDeploySettings -> IO Value
+writeDeployment opened settings = do
+    blueprint <- loadBlueprint (rdBlueprint settings) >>= either (failWith ClientRefusal . ("blueprint-invalid: " <>)) pure
+    writable <- checkFilesWritable (rdReleaseIdentityOut settings) (rdReferenceRecordOut settings)
+    either (failWith ClientRefusal . renderFilesError) pure writable
+    let terms = registryTermsOf settings
+    policy <- either (failWith ClientRefusal . ("scripts-refused: " <>)) pure (registryCreationPolicy stateTemplate terms blueprint)
+    hash <- maybe (failWith ClientRefusal "scripts-refused: the registry's state policy is not a script hash") (pure . ScriptHash) (hashFromBytes policy)
+    let writeSettings = WriteSettings (rdProvider settings) (openedSigner opened) (rdConfirmTimeout settings)
+    outcomeRef <- newIORef Nothing
+    receiptValue <- stateWrite (koiosEnv mempty) Nothing (creationToken hash) "registry deploy" writeSettings $ \wc reconciled -> do
+        started <- openKoios (\_ -> pure ()) (koiosAccessOf (rdProvider settings) opened)
+        koios <- either (failWith ClientRefusal . renderKoiosStartFailure) pure started
+        counter <- newIORef 1
+        let runtime = (openedRuntime koios){rtSettle = Just (leaveThrough wc koios counter)}
+        payer <- either (failWith ClientRefusal) pure (decodePaymentAddress (openedPayer opened))
+        outcome <-
+            deployRegistry
+                runtime
+                (\_ -> pure ())
+                DeployRequest
+                    { requestTerms = terms
+                    , requestBlueprint = blueprint
+                    , requestPayer = payer
+                    , requestReferenceLovelace = rdReferenceLovelace settings
+                    }
+        deployed <- either (failWith ClientRefusal . unlines . renderFailureFor TheProvider) pure outcome
+        -- the two files are written when the whole deployment settled: here for the key file, whose steps settled one by one; after
+        -- the run for the vault, which signs and sends the staged bodies at its end; never for the external signer, whose run only stages
+        writeIORef outcomeRef (Just deployed)
+        case wcStaged wc of
+            Nothing -> writeFiles deployed
+            Just _ -> pure ()
+        pure . receipt "registry deploy" Success $
+            [ ("reconciled", reconciled)
+            , ("steps", toJSON [stepName (landedStep landed) | landed <- deployedLanded deployed])
+            , ("transactions", toJSON [renderTransactionId (landedTransaction landed) | landed <- deployedLanded deployed])
+            ]
+                -- the registry as Singular's create prints it: its state token, and its address (which holds the token and the network)
+                <> [ ("stateToken", toJSON (renderStateToken token))
+                   | Right token <- [registryToken (deployedIdentity deployed)]
+                   ]
+                <> [ ("registry", toJSON address)
+                   | Right token <- [registryToken (deployedIdentity deployed)]
+                   , Just address <- [renderRegistryAddress (fromIntegral (providerMagic (rdProvider settings))) token]
+                   ]
+                <> [("releaseIdentity", toJSON (rdReleaseIdentityOut settings)) | writesFiles]
+                <> [("referenceRecord", toJSON (rdReferenceRecordOut settings)) | writesFiles]
+    case openedSigner opened of
+        SignerVaultOpened{} -> readIORef outcomeRef >>= mapM_ writeFiles
+        _ -> pure ()
+    pure receiptValue
+  where
+    writesFiles = case openedSigner opened of
+        SignerExternal{} -> False
+        _ -> True
+    writeFiles deployed = do
+        written <-
+            writeDeploymentFiles
+                (rdReleaseIdentityOut settings)
+                (rdReferenceRecordOut settings)
+                (deployedIdentity deployed)
+                (deployedRecord deployed)
+        either (failWith ClientRefusal . renderFilesError) pure written
+
+-- | Deploy a registry over the openers given: the Koios one is the one used. Write the two files and print what landed.
 runRegistryDeployOver :: Openers -> RegistryDeploySettings -> IO ()
 runRegistryDeployOver openers settings = do
+    refuseTakenBundleOf "registry deploy" (rdSigner settings)
     transliterateReports
     hPutStrLn stderr "ckeri: not for mainnet"
-    provider <- either (die' . renderProviderRefusal) pure (resolveProvider (rdProvider settings))
-    let counterpart = counterpartOf provider
-    key <- openKey "deploy" (rdNetworkMagic settings) (rdSigningKeyFile settings) (rdVault settings) (rdPassphraseFd settings)
-    when (rdTimeoutSeconds settings <= 0) $
-        die' "timeout-seconds must be positive"
+    let counterpart = TheProvider
+    opened <- openSignerFor "deploy" (rdProvider settings) (rdSigner settings)
     blueprint <- loadBlueprint (rdBlueprint settings) >>= either die' pure
     writable <-
         checkFilesWritable
             (rdReleaseIdentityOut settings)
             (rdReferenceRecordOut settings)
     either (die' . renderFilesError) pure writable
-    withProvider openers provider (chosenNetworkTime (rdProvider settings)) (rdNetworkMagic settings) (rdFundingAddress settings) key (rdTimeoutSeconds settings) $ \(runtime, payer) -> do
+    withKoios openers (rdProvider settings) opened $ \(runtime, payer) -> do
         let request =
                 DeployRequest
                     { requestTerms = registryTermsOf settings
@@ -312,16 +254,7 @@ die' message = hPutStrLn stderr ("ckeri: " <> message) >> exitFailure
 
 -- | The name of a step in what the command prints.
 renderStep :: Step -> String
-renderStep = \case
-    PublishTemplate -> "publish-state-template"
-    PublishAttestation -> "publish-booking-attestation"
-    PublishApplication -> "publish-application"
-    PublishState -> "publish-state-script"
-    PublishHashProof -> "publish-hash-proof"
-    PublishFactPolicy -> "publish-fact-policy"
-    PublishChangePolicy -> "publish-change-policy"
-    PublishCheckpoint -> "publish-checkpoint-validator"
-    CreateRegistry -> "create-registry"
+renderStep = T.unpack . stepName
 
 {- | What a failed deployment tells the person running the command: what landed, where it stopped
 and why, and what did not land. Nothing is retried and a transaction that may
@@ -404,12 +337,3 @@ renderFilesError = \case
     DirectoryNotWritable path -> "directory-not-writable: " <> path
     FileIo path message -> "file-error: " <> path <> ": " <> message
     other -> "files: " <> show other
-
--- ---------------------------------------------------------------------
--- The node
--- ---------------------------------------------------------------------
-
-openNode :: RegistryOpener
-openNode access use = do
-    payer <- either die' pure (decodePaymentAddress (naFundingAddress access))
-    withNodeRuntime singularFundingRules Linked access (\(runtime, _) -> use (installNodeWindow (naNetworkMagic access) (naNetworkTime access) runtime, payer))

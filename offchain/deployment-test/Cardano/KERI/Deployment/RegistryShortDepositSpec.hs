@@ -26,9 +26,10 @@ import Cardano.KERI.Deployment.RegistryCommandSpec (capturing)
 import Cardano.KERI.Deployment.RegistryDeploy (Deployed (..))
 import Cardano.KERI.Deployment.RegistryDeploySpec (Faults (..), noFaults, testTerms, walletAddress)
 import Cardano.KERI.Deployment.RegistryFiles (writeDeploymentFiles)
-import Cardano.KERI.Deployment.RegistryProvider (ProviderChoice (..))
 import Cardano.KERI.Deployment.RegistryRegister
 import Cardano.KERI.Deployment.RegistryRequest (registrationOfOutput)
+import Cardano.KERI.Deployment.RegistryTestSupport (koiosStyle, testKeyFile, testProvider)
+import Cardano.KERI.Deployment.RegistryTokenFixture (worldResolver, worldToken)
 import Cardano.KERI.Deployment.TransactionRuntime (TransactionRuntime (..))
 import Cardano.Ledger.Alonzo.Plutus.Evaluate (TransactionScriptFailure (UnknownTxIn))
 import Cardano.Ledger.Api.Tx (bodyTxL)
@@ -50,11 +51,12 @@ import Data.Map.Strict qualified as Map
 import Data.Maybe (fromJust)
 import Lens.Micro ((^.))
 import Paths_cardano_keri (getDataFileName)
+import Singular.CLI.FlagGroup (Signer (..))
 import System.Directory (createDirectory, withCurrentDirectory)
 import System.Environment (getEnv)
 import System.Exit (ExitCode (..))
 import System.FilePath ((</>))
-import System.IO (stderr, stdout)
+import System.IO (hPutStrLn, stderr, stdout)
 import System.IO.Temp (withSystemTempDirectory)
 import Test.Hspec
 
@@ -146,16 +148,11 @@ spec = describe "#351 the command's report of a booking the node's evaluation re
                     either (fail . show) pure written
                     let settings =
                             RegistryRegisterSettings
-                                { rgNetworkMagic = 42
+                                { rgProvider = testProvider 42
                                 , rgBlueprint = blueprint
-                                , rgProvider = ProviderChoice (Just "no-node.socket") Nothing Nothing Nothing
-                                , rgFundingAddress = "addr_test1unused"
-                                , rgSigningKeyFile = Just "no-key.skey"
-                                , rgVault = Nothing
-                                , rgPassphraseFd = Nothing
-                                , rgTimeoutSeconds = 5
-                                , rgReleaseIdentity = identityFile
-                                , rgReferenceRecord = recordFile
+                                , rgSigner = SignerKeyFile testKeyFile
+                                , rgConfirmTimeout = Nothing
+                                , rgRegistry = worldToken world
                                 , rgKliExport = export
                                 , rgDeposit = Just deposit
                                 }
@@ -163,7 +160,7 @@ spec = describe "#351 the command's report of a booking the node's evaluation re
                         opener _ use = use (runtimeOf faults world, walletAddress)
                     sent0 <- submissionsMade world
                     ((outcome, out), err) <-
-                        capturing stderr (capturing stdout (withCurrentDirectory work (try @ExitCode (runRegistryRegisterWith opener settings))))
+                        capturing stderr (capturing stdout (withCurrentDirectory work (try @ExitCode (runRegistryRegisterOver (hPutStrLn stderr) (worldResolver world) (koiosStyle opener) settings))))
                     sentAfter <- submissionsMade world
                     pure (fromLeft ExitSuccess outcome, out, err, sentAfter - sent0)
         forM_ [("one lovelace below the registry's minimum", shortDeposit), ("one lovelace short of a pool of one premium", shortPool)] $ \(what, amount) ->
@@ -176,11 +173,11 @@ spec = describe "#351 the command's report of a booking the node's evaluation re
                 out `shouldSatisfy` ("proof-output: " `isInfixOf`)
                 err `shouldSatisfy` (bookingNotSubmitted `isInfixOf`)
                 err `shouldSatisfy` (not . (zeroLine `isInfixOf`))
-                err `shouldSatisfy` ("the node's evaluation refused the booking: " `isInfixOf`)
+                err `shouldSatisfy` ("the local evaluation refused the booking: " `isInfixOf`)
                 -- the purpose the evaluator named, attributed to no policy the command cannot know it to be
                 err `shouldSatisfy` ("minting purpose" `isInfixOf`)
                 err `shouldSatisfy` (not . ("the application's" `isInfixOf`))
-                err `shouldSatisfy` ("refused by the node's evaluation of the transaction" `isInfixOf`)
+                err `shouldSatisfy` ("refused by the local evaluation of the transaction" `isInfixOf`)
                 -- not the command's own pre-emption, and not the ledger's refusal
                 err `shouldSatisfy` (not . ("deposit-below-floor" `isInfixOf`))
                 err `shouldSatisfy` (not . ("refused by the command" `isInfixOf`))

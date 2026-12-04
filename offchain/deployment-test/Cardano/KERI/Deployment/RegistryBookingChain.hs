@@ -20,6 +20,7 @@ module Cardano.KERI.Deployment.RegistryBookingChain (
     World (..),
     newWorld,
     newWorldOver,
+    newWorldWith,
     newAttestedWorld,
     newJointWorld,
     incompleteHandovers,
@@ -315,6 +316,7 @@ runtimeOfUnder faults world readRef =
         , rtNowMs = clockNow world
         , rtValidityEnd = pure EndNotSet
         , rtFunding = singularFundingRules
+        , rtSettle = Nothing
         }
 
 transactionsOf :: Faults -> World -> TransactionRuntime IO

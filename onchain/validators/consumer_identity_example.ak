@@ -18,7 +18,7 @@
 use aiken/collection/list
 use aiken/interval.{Finite}
 use cardano/transaction.{OutputReference, Transaction}
-use cardano_keri/consumer.{Context, Environment, Params, consumable_holding}
+use cardano_keri/consumer.{Context, Environment, Params, consumable_for_release}
 use cardano_keri/consumer_checkpoint_datum as decoder
 use cardano_keri/consumer_identity_bytes as concrete
 
@@ -48,7 +48,7 @@ validator consumer_identity_example(context: Context, params: Params) {
     list.any(
       tx.reference_inputs,
       fn(input) {
-        consumable_holding(
+        consumable_for_release(
           concrete.hash,
           concrete.code,
           concrete.key_of,

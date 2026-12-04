@@ -26,15 +26,17 @@ import Cardano.KERI.AID.Checkpoint.Datum (CheckpointDatumV2 (..), KeyMaterial (.
 import Cardano.KERI.AID.Checkpoint.Threshold (Threshold (..), Weight (..))
 import Cardano.KERI.AID.Checkpoint.Value (heldValue)
 import Cardano.KERI.AID.Consumer (
-    Clause,
+    Clause (..),
     ObservedOutput (..),
     OutputDatum (..),
     Release (..),
+    consumableForRelease,
     consumableHolding,
  )
 import Cardano.KERI.AID.Release (ReleaseIdentity (..), registryIdentityOf, releaseContext, releaseEnvironment)
 import Cardano.KERI.Indexer.App (decodePolicyId)
 import Cardano.KERI.Indexer.Codecs (checkpointAddressOf)
+import Cardano.KERI.Indexer.Identity (Consumer (..), consumerOfOutput)
 import Cardano.KERI.Indexer.Query.Server (
     ReleaseQueryHandle (..),
     mkQueryApplication,
@@ -530,20 +532,89 @@ identitySpec = describe "GET /identity/{aid} in the registry service" $ do
                 )
                 [ (flags, window, now)
                 | flags <- [(f, p, t) | f <- [False, True], p <- [False, True], t <- [False, True]]
-                , (window, now) <- [(60_000, 1_700_000_000_000 + 59_999), (60_000, 1_700_000_000_000 + 60_000), (0, 1_700_000_000_000)]
+                , (window, now) <- [(300_000, 1_700_000_000_000 + 299_999), (300_000, 1_700_000_000_000 + 300_000), (600_000, 1_700_000_000_000 + 300_000)]
                 ]
-        it "is reported as not evaluated, with a reason, unless both window_ms and now_ms are given" $
-            mapM_
-                ( \suffix -> do
-                    let ops = [createAt 1 3 testRelease (liveOutput testRelease rawA False 0)]
+        describe "the waiting time: the release's floor, and a client's own stricter age" $ do
+            let birth = 1_700_000_000_000 :: Integer
+                ops = [createAt 1 3 testRelease (liveOutput testRelease rawA False 0)]
+                ask suffix = do
                     [(code, body)] <- releaseAnswers chainOne testRelease (connectedAt chainOne 0) ops [identityPath rawA <> suffix]
-                    code `shouldBe` 200
-                    at ["status"] body `shouldBe` Just (String "live")
-                    at ["consumer", "evaluated"] body `shouldBe` Just (Bool False)
-                    at ["consumer", "reason"] body `shouldSatisfy` (/= Nothing)
-                    at ["consumer", "consumable"] body `shouldBe` Nothing
-                )
-                ["", "?window_ms=60000", "?now_ms=1700000000000"]
+                    pure (code, body)
+                failed = at ["consumer", "failed_clauses"]
+                consumable = at ["consumer", "consumable"]
+            describe "the shared release verdict is applied on every evaluation, and the client's age is layered on it" $ do
+                let observedOf facts =
+                        ObservedOutput
+                            { ooCredential = ScriptCredential (riCheckpointValidator testRelease)
+                            , ooAssets = [asset testRelease rawA]
+                            , ooDatum = DatumInline (BSL.toStrict (serialise (datumOf facts)))
+                            }
+                    live = liveWith (False, False, False) rawA
+                    evaluated verdict window now facts =
+                        consumerOfOutput verdict testRelease rawA (Just (window, now)) (observedOf facts)
+                    -- a verdict of its own, which no age can produce: only a reading that applies the release verdict carries it
+                    marked _ _ _ _ = [ContextNotAuthenticated]
+                    already _ _ _ _ = [CheckpointJuvenile]
+                it "carries the release verdict into a longer window's answer, which a bypass of it would drop" $ do
+                    evaluated marked (Just 600_000) (birth + 300_000) live
+                        `shouldBe` Evaluated [ContextNotAuthenticated, CheckpointJuvenile]
+                    evaluated marked Nothing (birth + 300_000) live `shouldBe` Evaluated [ContextNotAuthenticated]
+                    evaluated marked (Just 300_000) (birth + 300_000) live `shouldBe` Evaluated [ContextNotAuthenticated]
+                it "supplements the release verdict with the client's age only, and names a clause once" $ do
+                    evaluated already (Just 600_000) (birth + 299_999) live `shouldBe` Evaluated [CheckpointJuvenile]
+                    evaluated already (Just 600_000) (birth + 300_000) live `shouldBe` Evaluated [CheckpointJuvenile]
+                    evaluated already Nothing (birth + 600_000) live `shouldBe` Evaluated [CheckpointJuvenile]
+                it "keeps every release refusal under a longer window, once, in the Lean order" $ do
+                    let frozen = liveWith (True, False, False) rawA
+                        both = liveWith (True, True, False) rawA
+                    evaluated consumableForRelease (Just 600_000) (birth + 299_999) frozen
+                        `shouldBe` Evaluated [CheckpointFrozen, CheckpointJuvenile]
+                    evaluated consumableForRelease (Just 600_000) (birth + 300_000) frozen
+                        `shouldBe` Evaluated [CheckpointFrozen, CheckpointJuvenile]
+                    evaluated consumableForRelease (Just 600_000) (birth + 600_000) both
+                        `shouldBe` Evaluated [CheckpointFrozen, CheckpointPoisoned]
+                    evaluated consumableForRelease Nothing (birth + 600_000) both
+                        `shouldBe` Evaluated [CheckpointFrozen, CheckpointPoisoned]
+            it "takes the release's 300,000 ms when window_ms is absent: refused at 299,999 ms of age, accepted at 300,000" $ do
+                (youngCode, young) <- ask ("?now_ms=" <> show (birth + 299_999))
+                youngCode `shouldBe` 200
+                at ["consumer", "evaluated"] young `shouldBe` Just (Bool True)
+                failed young `shouldBe` Just (toJSON ["CheckpointJuvenile" :: Text])
+                (oldCode, old) <- ask ("?now_ms=" <> show (birth + 300_000))
+                oldCode `shouldBe` 200
+                consumable old `shouldBe` Just (Bool True)
+            it "refuses a window below the release's, by name, with or without a time" $
+                mapM_
+                    ( \suffix -> do
+                        (code, body) <- ask suffix
+                        (suffix, code) `shouldBe` (suffix, 400)
+                        (suffix, at ["error"] body) `shouldBe` (suffix, Just (String "window_below_release_waiting_time"))
+                    )
+                    ["?window_ms=299999&now_ms=" <> show (birth + 300_000), "?window_ms=299999", "?window_ms=0&now_ms=" <> show birth, "?window_ms=1&now_ms=" <> show (birth + 300_000)]
+            it "accepts a window at the release's floor as the client's own age, and the answer is the release's" $ do
+                (code, body) <- ask ("?window_ms=300000&now_ms=" <> show (birth + 300_000))
+                code `shouldBe` 200
+                consumable body `shouldBe` Just (Bool True)
+                (_, juvenile) <- ask ("?window_ms=300000&now_ms=" <> show (birth + 299_999))
+                failed juvenile `shouldBe` Just (toJSON ["CheckpointJuvenile" :: Text])
+            it "accepts a longer window as a stricter age that refuses what the release alone accepts" $ do
+                (_, release) <- ask ("?now_ms=" <> show (birth + 300_000))
+                consumable release `shouldBe` Just (Bool True)
+                (code, stricter) <- ask ("?window_ms=600000&now_ms=" <> show (birth + 300_000))
+                code `shouldBe` 200
+                failed stricter `shouldBe` Just (toJSON ["CheckpointJuvenile" :: Text])
+                (_, matured) <- ask ("?window_ms=600000&now_ms=" <> show (birth + 600_000))
+                consumable matured `shouldBe` Just (Bool True)
+            it "is not evaluated, with a reason, unless a time is given, and a window alone does not evaluate it" $
+                mapM_
+                    ( \suffix -> do
+                        (code, body) <- ask suffix
+                        code `shouldBe` 200
+                        at ["consumer", "evaluated"] body `shouldBe` Just (Bool False)
+                        at ["consumer", "reason"] body `shouldSatisfy` (/= Nothing)
+                        consumable body `shouldBe` Nothing
+                    )
+                    ["", "?window_ms=300000", "?window_ms=600000"]
         it "is a 400 for a window or a time that is not a non-negative integer" $
             mapM_
                 ( \suffix -> do
@@ -551,7 +622,7 @@ identitySpec = describe "GET /identity/{aid} in the registry service" $ do
                     [(code, _)] <- releaseAnswers chainOne testRelease (connectedAt chainOne 0) ops [identityPath rawA <> suffix]
                     code `shouldBe` 400
                 )
-                ["?window_ms=abc&now_ms=1", "?window_ms=1&now_ms=-1", "?window_ms=1.5&now_ms=1"]
+                ["?window_ms=abc&now_ms=1", "?window_ms=300000&now_ms=-1", "?window_ms=300000.5&now_ms=1"]
     describe "the manifest mode" $
         it "does not serve the identity route and says it is the manifest mode" $ do
             [(code, body)] <- answers ManifestMode farCeiling chainOne testRelease (connectedAt chainOne 0) [] [identityPath rawA]

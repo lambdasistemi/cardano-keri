@@ -29,6 +29,7 @@ module Cardano.KERI.Deployment.RegistryDeploy (
 
     -- * What it does and what it reports
     Step (..),
+    stepName,
     allSteps,
     attestedSteps,
     Landed (..),
@@ -165,6 +166,19 @@ import Data.Set qualified as Set
 import Data.Text (Text)
 import Lens.Micro ((&), (.~), (^.))
 import PlutusCore.Data (Data (..))
+
+-- | The journal step a transaction of the deployment is named for: what the command prints and Singular's journal records.
+stepName :: Step -> Text
+stepName = \case
+    PublishTemplate -> "publish-state-template"
+    PublishAttestation -> "publish-booking-attestation"
+    PublishApplication -> "publish-application"
+    PublishState -> "publish-state-script"
+    PublishHashProof -> "publish-hash-proof"
+    PublishFactPolicy -> "publish-fact-policy"
+    PublishChangePolicy -> "publish-change-policy"
+    PublishCheckpoint -> "publish-checkpoint-validator"
+    CreateRegistry -> "create-registry"
 
 -- | What a deployment is asked to create.
 data DeployRequest = DeployRequest
@@ -471,8 +485,18 @@ deployRegistry runtime onLanded request = do
         Just (TransactionUnconfirmed _ _) -> Unconfirmed txId (show failure)
         Nothing -> NotObserved txId (show failure)
 
-    -- sign, submit and observe one transaction, then report it
-    settle landedRef step known tx = do
+    -- sign, submit and observe one transaction, then report it; through Singular's write path when the runtime has one
+    settle landedRef step known tx = case rtSettle runtime of
+        Just leave -> do
+            -- a failure the write path names is its own and ends the run as it names it
+            signed <- leave (stepName step) tx
+            let landed = Landed step (transactionId signed) (feeOf signed) (lockedBy signed) (collateralOf known signed) (validUntilOf signed)
+            modifyIORef' landedRef (landed :)
+            onLanded landed
+            pure signed
+        Nothing -> settleThroughRuntime landedRef step known tx
+
+    settleThroughRuntime landedRef step known tx = do
         signedResult <- onNode (Just step) (trSign transactions tx)
         signed <- either (stop (Just step) . SigningRefused . show) pure signedResult
         let txId = transactionId signed

@@ -264,6 +264,8 @@ blaster:
 check-ckeri-cli:
     cd offchain && nix build --quiet --no-write-lock-file .#ckeri
     nix shell github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#ripgrep github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#gnugrep github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#gnused github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#gawk github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#coreutils github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#nix --command ./scripts/check-ckeri-cli.sh ./offchain/result/bin/ckeri
+    ./scripts/check-ckeri-signer-flags.sh --self-test
+    ./scripts/check-ckeri-signer-flags.sh ./offchain/result/bin/ckeri
 
 # The grammar generators own separate corpora: regenerating in either order leaves them byte for byte.
 check-grammar-regeneration:
@@ -892,17 +894,30 @@ check-census-inventories:
     ./scripts/check-census-inventories.sh
 
 # The documented explicit invocation of `ckeri registry advance`, through the installed packaged ckeri of this revision, over
-# the attested blueprint of the same revision (the flake output plutus-blueprint, a file) and a local provider: matching
-# inputs reach the provider, every mismatched blueprint or record is refused by name before it.
+# the attested blueprint of the same revision (the flake output plutus-blueprint, a file) and a local replay of recorded chain
+# answers of a registry of each generation: matching inputs get past the decision of the registry's generation, every mismatch is
+# refused by name with nothing submitted, and what the reader can refuse it refuses before any request.
 # Accepted residue: an interruption between the check making its temporary workspace (mktemp -d) and installing its cleanup can
 # leave one empty temporary directory behind; the workspace is otherwise removed on success, failure and interruption.
 check-advance-blueprint:
     ckeri="$(nix build --quiet --no-link --no-write-lock-file --print-out-paths ./offchain#ckeri)" \
         && blueprint="$(nix build --quiet --no-link --no-write-lock-file --print-out-paths ./offchain#plutus-blueprint)" \
         && tests="$(nix build --quiet --no-link --no-write-lock-file --print-out-paths ./offchain#deployment-tests)" \
-        && ./scripts/check-ckeri-advance-blueprint.sh "$ckeri/bin/ckeri" "$blueprint" "$tests/bin/deployment-tests" offchain/deployment-test/fixtures/registry-v1
+        && ./scripts/check-ckeri-advance-blueprint.sh "$ckeri/bin/ckeri" "$blueprint" "$tests/bin/deployment-tests"
 
 # The cleanup of the packaged check: its own trap is run against stand-ins, after a failure of the producer and after an
 # interruption (INT, TERM, HUP) at the producer and at the installed command; no workspace and no provider is left.
 check-advance-blueprint-trap:
     nix shell github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#perl --command ./scripts/test-check-ckeri-advance-blueprint-trap.sh
+
+# The shared checks of the journeys that sign outside the run (the window of a staged bundle, the strict staging phase, the chain-derived readback), with no
+# chain: every refusal beside its companion, the signer a stand-in that records whether it was invoked, and the same test run against mutants of the library.
+check-journey-guards:
+    nix shell github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#jq github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#perl --command bash -c './offchain/e2e/test-journey-guards.sh && ./offchain/e2e/test-journey-guards-mutants.sh'
+
+# The user guide's deploy / register / fold workflow against the packaged command: the guide's commands are accepted by its reader, and the reference extracted from a real registration
+# receipt reaches Bob's fold as --pending (the old guide is the control, and mutants of the guide must fail the check). The folder's reference stays a declared input (#631).
+check-registry-journey-guide:
+    ckeri="$(nix build --quiet --no-link --no-write-lock-file --print-out-paths ./offchain#ckeri)/bin/ckeri" \
+        && old="$(mktemp)" && git show 622fd76a6794e8060820dcdd79e1a32058169233:docs/user/registry-journey.md >"$old" \
+        && nix shell nixpkgs#jq nixpkgs#perl --command bash -c './scripts/check-registry-journey-guide.sh "$0" docs/user/registry-journey.md offchain/deployment-test/fixtures/guide-receipts "$1" && ./scripts/test-check-registry-journey-guide-mutants.sh "$0" "$1"' "$ckeri" "$old"

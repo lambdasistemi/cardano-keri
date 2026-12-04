@@ -50,7 +50,7 @@ import Cardano.KERI.AID.Checkpoint.EventDecoder (
 import Cardano.KERI.AID.Checkpoint.Registration (proofTokenName)
 import Cardano.KERI.AID.E2E.Datum (rawInlineData)
 import Cardano.KERI.Deployment.AdvanceAttestationScripts (AdvanceAttestation (..))
-import Cardano.KERI.Deployment.Registry (RegistryScripts (..))
+import Cardano.KERI.Deployment.Registry (RegistryScripts (..), RegistryTerms (registryMaxEquivocators))
 import Cardano.KERI.Deployment.RegistryAdvance (WriterMissing (..))
 import Cardano.KERI.Deployment.RegistryRequest (registrationOfOutput)
 import Cardano.KERI.Deployment.RegistryTransactions (
@@ -89,7 +89,7 @@ import Data.Either (lefts, rights)
 import Data.Foldable (toList)
 import Data.List (find)
 import Data.Map.Strict qualified as Map
-import Data.Maybe (fromMaybe, isJust)
+import Data.Maybe (fromMaybe, isJust, mapMaybe)
 import Data.Set qualified as Set
 import Lens.Micro ((^.))
 import PlutusCore.Data qualified as PLC
@@ -460,17 +460,7 @@ classify generation holds tx (spentIn, spentOut) successorRef = case spendRedeem
             | otherwise -> Nothing
         ActionOther _ -> Nothing
 
-{- | The signed events that wrote a checkpoint output, oldest first, as the chain carries them: the walk of the
-readback, back from the producing transaction to the fold, the successor output carried at every step. The
-inception is the evidence of the Issue entry at the output index of the booking the fold consumed, and each rotation
-is the evidence of the claim of the advance that made the output: the claim must be an Advance of the checkpoint
-validator, naming the output the advance spent, and continue at the output the walk reached; two claims of
-different bytes for it are contradictory and refused. Evidence that is not inline, the bytes empty because the event
-did not fit, is the opening of the earlier hash proof the transaction spends, which is found through the provider's
-history of the proof's own token and must bind its name. A Freeze or a TopUp keeps the key state, so its output is
-walked through; a move that is not classified stops the walk, since it cannot be said to carry no event. When the
-provider shows no producing transaction, or a transaction does not carry the bytes, the answer names which.
--}
+-- | Bind replay evidence to the live genesis configuration, checkpoint datum and the transactions that wrote it.
 verifyInstalledWriter :: RegistryDeployment -> Session w IO -> TxIn -> Readback -> [ByteString] -> KeyStateView -> IO (Either String ())
 verifyInstalledWriter deployment session configuration readback claimed tip = runExceptT $ do
     let ref = readbackCheckpoint readback
@@ -488,6 +478,17 @@ verifyInstalledWriter deployment session configuration readback claimed tip = ru
     installed <- lift (writerOf deployment session (readbackIdentifier readback) ref) >>= either (throwE . show) pure
     unless (installed == claimed) (throwE "the claimed event bytes differ from the installed writer")
 
+{- | The signed events that wrote a checkpoint output, oldest first, as the chain carries them: the walk of the
+readback, back from the producing transaction to the fold, the successor output carried at every step. The
+inception is the evidence of the Issue entry at the output index of the booking the fold consumed, and each rotation
+is the evidence of the claim of the advance that made the output: the claim must be an Advance of the checkpoint
+validator, naming the output the advance spent, and continue at the output the walk reached; two claims of
+different bytes for it are contradictory and refused. Evidence that is not inline, the bytes empty because the event
+did not fit, is the opening of the earlier hash proof the transaction spends, which is found through the provider's
+history of the proof's own token and must bind its name. A Freeze or a TopUp keeps the key state, so its output is
+walked through; a move that is not classified stops the walk, since it cannot be said to carry no event. When the
+provider shows no producing transaction, or a transaction does not carry the bytes, the answer names which.
+-}
 writerOf :: RegistryDeployment -> Session w IO -> ByteString -> TxIn -> IO (Either WriterMissing [ByteString])
 writerOf deployment session identifier checkpoint@(TxIn creating _) =
     transactionsOf session AtFoldTransaction activeAsset >>= \case
@@ -543,7 +544,7 @@ writerOf deployment session identifier checkpoint@(TxIn creating _) =
                 checkpointPolicy = scriptHashBytes (artifactScriptHash (scriptsCheckpoint (deploymentScripts deployment)))
                 named =
                     [ evidence
-                    | PLC.Constr 0 [PLC.Constr 0 [PLC.Constr 0 [PLC.I action, PLC.B policy, PLC.Constr 0 [PLC.Constr 0 [PLC.B txid, PLC.I index]]], PLC.Constr 0 (PLC.B raw : _)], PLC.I continues] <- claims
+                    | PLC.Constr 0 [PLC.Constr 0 [PLC.Constr 0 [PLC.I action, PLC.B policy, PLC.Constr 0 [PLC.Constr 0 [PLC.B txid, PLC.I index]]], PLC.Constr 0 (PLC.B raw : _)], PLC.I continues] <- mapMaybe entryOf claims
                     , action == 1
                     , policy == checkpointPolicy
                     , txid == spentId
@@ -556,6 +557,15 @@ writerOf deployment session identifier checkpoint@(TxIn creating _) =
                 [bytes] | not (BS.null bytes) -> pure (Right bytes)
                 [_] -> either (Left . WriterEvidenceAbsent) Right <$> proofOpeningOf tx
                 _ -> pure (Left (WriterEvidenceAbsent "the advance carries contradictory claims for the checkpoint's output"))
+    -- The protected issuance wraps each continued claim with its outgoing
+    -- receipts. Only the format of this authenticated deployment is eligible.
+    entryOf raw = case (registryMaxEquivocators (deploymentTerms deployment), raw) of
+        (Nothing, entry@(PLC.Constr 0 [_, PLC.I _])) -> Just entry
+        (Just _, PLC.Constr 0 [entry@(PLC.Constr 0 [_, PLC.I _]), PLC.List receipts])
+            | all indexedSignature receipts -> Just entry
+        _ -> Nothing
+    indexedSignature (PLC.List [PLC.I index, PLC.B sig]) = index >= 0 && BS.length sig == 64
+    indexedSignature _ = False
     claimsOf tx = do
         policies <- deploymentPolicies deployment
         let Redeemers redeemers = historicalTx tx ^. witsTxL . rdmrsTxWitsL

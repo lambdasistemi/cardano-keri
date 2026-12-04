@@ -25,29 +25,20 @@ import Cardano.KERI.Deployment.AdvanceAttestationScripts (AdvanceAttestation (..
 import Cardano.KERI.Deployment.KEL (InceptionExport (..), StreamEvent (..), parseInceptionExport, streamEvents)
 import Cardano.KERI.Deployment.RegistryAdvance (AdvanceRequest (..), Advanced (..), advanceRegistration)
 import Cardano.KERI.Deployment.RegistryBookingChain qualified as Chain
-import Cardano.KERI.Deployment.RegistryChain (RegistryRuntime (..))
-import Cardano.KERI.Deployment.RegistryDeploySpec (noFaults, walletAddress)
-import Cardano.KERI.Deployment.RegistryFold (FoldDone (..), FoldInput (..), foldBookedRequest)
-import Cardano.KERI.Deployment.RegistryRegister (Registered (..), registerRegistration)
-import Cardano.KERI.Deployment.RegistrySnapshot (Snapshot (..))
-import Cardano.KERI.Deployment.RegistryTransactionsSpec (producedBy)
-import Cardano.Ledger.Api.Tx (bodyTxL)
-import Cardano.Ledger.Api.Tx.Body (inputsTxBodyL)
-import Cardano.Ledger.BaseTypes (TxIx (..))
-import Cardano.Ledger.TxIn (TxIn (..))
-import Lens.Micro ((^.))
-import Paths_cardano_keri (getDataFileName)
 import Cardano.KERI.Deployment.RegistryBookingCommand (KoiosReadOpener, RegistryReadMode (..), registryReadMode)
 import Cardano.KERI.Deployment.RegistryBookingShapeSpec (Scenario (..))
+import Cardano.KERI.Deployment.RegistryChain (RegistryRuntime (..), deriveRecordedDeployment)
 import Cardano.KERI.Deployment.RegistryCommandSpec (capturing)
 import Cardano.KERI.Deployment.RegistryDeploy (Deployed (..), releaseIdentityOf)
+import Cardano.KERI.Deployment.RegistryDeploySpec (noFaults, walletAddress)
 import Cardano.KERI.Deployment.RegistryFiles (
     ReferenceRecord (..),
     ScriptReference (..),
     encodeReferenceRecord,
     writeDeploymentFiles,
  )
-import Cardano.KERI.Deployment.RegistryReadback (Acquirer (..))
+import Cardano.KERI.Deployment.RegistryFold (FoldDone (..), FoldInput (..), foldBookedRequest)
+import Cardano.KERI.Deployment.RegistryReadback (Acquirer (..), writerOf)
 import Cardano.KERI.Deployment.RegistryReadbackSpec (
     Form (..),
     Leaves (..),
@@ -57,8 +48,8 @@ import Cardano.KERI.Deployment.RegistryReadbackSpec (
     advanceTo,
     freezeAction,
     freezes,
-    honest,
     historical,
+    honest,
     movedWorld,
     providerOf,
     rows,
@@ -67,24 +58,41 @@ import Cardano.KERI.Deployment.RegistryReadbackSpec (
     topsUp,
     worldOf,
  )
+import Cardano.KERI.Deployment.RegistryRegister (Registered (..), registerRegistration)
+import Cardano.KERI.Deployment.RegistrySnapshot (Snapshot (..))
 import Cardano.KERI.Deployment.RegistryTransactions (RegistryDeployment (..))
+import Cardano.KERI.Deployment.RegistryTransactionsSpec (producedBy)
 import Cardano.KERI.Deployment.Script (ScriptArtifact (..), scriptHashBytes)
 import Cardano.KERI.Deployment.TransactionRuntime (renderTransactionId)
+import Cardano.Ledger.Api.Tx (bodyTxL)
+import Cardano.Ledger.Api.Tx.Body (inputsTxBodyL)
+import Cardano.Ledger.BaseTypes (TxIx (..))
+import Cardano.Ledger.Binary (serialize')
+import Cardano.Ledger.Conway (ConwayEra)
+import Cardano.Ledger.Core (eraProtVerHigh)
+import Cardano.Ledger.TxIn (TxIn (..))
 import Control.Exception (try)
 import Control.Monad (forM_)
+import Data.Aeson (object, toJSON, (.=))
 import Data.ByteString qualified as BS
+import Data.ByteString.Builder (byteStringHex, toLazyByteString)
 import Data.ByteString.Char8 qualified as B8
+import Data.ByteString.Lazy qualified as BSL
 import Data.Either (fromLeft)
+import Data.List (isInfixOf, isPrefixOf)
 import Data.Map.Strict qualified as Map
 import Data.Set qualified as Set
-import Data.List (isInfixOf, isPrefixOf)
 import Data.Text qualified as T
+import Data.Text.Encoding qualified as TE
+import Lens.Micro ((^.))
 import OptEnvConf qualified as Opt
 import OptEnvConf.Args (parseArgs)
 import OptEnvConf.Capability (allCapabilities)
 import OptEnvConf.EnvMap qualified as EnvMap
 import OptEnvConf.Run (runParserOn)
+import Paths_cardano_keri (getDataFileName)
 import PlutusCore.Data qualified as PLC
+import Singular.Provider.Koios.Wire qualified as Wire
 import Singular.Registry.Evidence (Evidenced (..), NoWitness)
 import Singular.Registry.LedgerProvider (HistoricalTransaction (..), OutputQuery (..), Session (..))
 import System.Environment (getEnv)
@@ -116,23 +124,38 @@ spec = describe "ckeri checkpoint and ckeri status over the rebuilt registry" $ 
                 writeDeploymentFiles identityFile recordFile identity record >>= either (fail . show) pure
                 booked <- registerRegistration runtime (const (pure ())) (Chain.registerRequestOf world opening) >>= either (fail . show) pure
                 folded <- foldBookedRequest runtime (const (pure ())) (FoldInput blueprint identity record (registeredOutput booked) (Snapshot "empty" [] []) Chain.folderAddress) >>= either (fail . show) pure
-                let probe ref offered = do
-                        BS.writeFile path offered
+                registry <- either (fail . show) pure (deriveRecordedDeployment blueprint identity record)
+                let sessionAt ref = do
                         txs <- Chain.accepted world
                         let made = Map.fromList (concatMap producedBy txs)
-                            history = [historical tx (Map.toList (Map.restrictKeys made (tx ^. bodyTxL . inputsTxBodyL))) | tx <- txs]
+                            decode tx = do
+                                let original = historical tx (Map.toList (Map.restrictKeys made (tx ^. bodyTxL . inputsTxBodyL)))
+                                    wire = serialize' (eraProtVerHigh @ConwayEra) tx
+                                    encoded = TE.decodeUtf8 (BSL.toStrict (toLazyByteString (byteStringHex wire)))
+                                    response = toJSON [object ["tx_hash" .= Wire.txIdHex (historicalId original), "cbor" .= encoded]]
+                                case Wire.decodeTxCbors response of
+                                    Right [row] -> pure original{historicalCbor = Wire.txCborBytes row, historicalTx = Wire.txCborTx row}
+                                    other -> fail ("Koios tx_cbor decoding failed: " <> show other)
+                        history <- traverse decode txs
                         held <- Map.toList <$> rtOutputs runtime (Set.singleton ref)
                         let base = providerOf held (const (Right history))
-                            session = base{outputs = \query -> case query of
-                                AtTxIn ix -> Right . (\found -> Evidenced found Nothing) . Map.toList <$> rtOutputs runtime (Set.singleton ix)
-                                _ -> outputs base query}
-                        runWith (stub session) ["checkpoint", "--aid", T.unpack (inceptionAid opening), "--koios-url", "http://provider.invalid", "--blueprint", blueprintFile, "--release-identity", identityFile, "--reference-record", recordFile, "--qualified-export", path]
-                    verifies ref offered = do
-                        (code, out, err) <- probe ref offered
+                            session =
+                                base
+                                    { outputs = \query -> case query of
+                                        AtTxIn ix -> Right . (\found -> Evidenced found Nothing) . Map.toList <$> rtOutputs runtime (Set.singleton ix)
+                                        _ -> outputs base query
+                                    }
+                        pure session
+                    probe command ref offered = do
+                        BS.writeFile path offered
+                        session <- sessionAt ref
+                        runWith (stub session) [command, "--aid", T.unpack (inceptionAid opening), "--koios-url", "http://provider.invalid", "--blueprint", blueprintFile, "--release-identity", identityFile, "--reference-record", recordFile, "--qualified-export", path]
+                    verifies ref offered = forM_ ["checkpoint", "status"] $ \command -> do
+                        (code, out, err) <- probe command ref offered
                         (code, err) `shouldBe` (ExitSuccess, "")
                         out `shouldSatisfy` ("qualified-prefix: verified" `isInfixOf`)
                     refuses ref offered = do
-                        (code, out, _) <- probe ref offered
+                        (code, out, _) <- probe "checkpoint" ref offered
                         code `shouldBe` ExitFailure 1
                         out `shouldSatisfy` (not . ("qualified-prefix: verified" `isInfixOf`))
                     foldedRef = TxIn (doneFold folded) (TxIx 0)
@@ -142,6 +165,11 @@ spec = describe "ckeri checkpoint and ckeri status over the rebuilt registry" $ 
                 verifies (advancedSuccessor advanced) (beforeEvent second)
                 refuses (advancedSuccessor advanced) (beforeEvent handover)
                 refuses (advancedSuccessor advanced) bytes
+                let recover ref = do
+                        session <- sessionAt ref
+                        writerOf registry session (B8.pack (T.unpack (inceptionAid opening))) ref
+                final <- advanceRegistration runtime (const (pure ())) (AdvanceRequest blueprint identity record (inceptionAid opening) bytes recover walletAddress Nothing) >>= either (fail . show) pure
+                verifies (advancedSuccessor final) bytes
             _ -> expectationFailure "expected the controlled inception and two rotations"
     forM_ ["checkpoint", "status"] $ \command ->
         it (command <> " refuses a historical registry for qualified verification") $ do

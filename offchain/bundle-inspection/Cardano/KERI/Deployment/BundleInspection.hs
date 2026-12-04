@@ -104,6 +104,8 @@ data Reads = Reads
     , readTipSlot :: SlotNo
     , readOutputs :: Map TxIn (TxOut ConwayEra)
     , readSpent :: Set TxIn
+    , readUnspent :: Set TxIn
+    -- ^ the chain outputs the provider's own row states unspent: the only ones the inspection takes for unspent
     , readPayer :: [Addr]
     -- ^ the addresses that must sign, as the bundle names them
     }
@@ -156,21 +158,23 @@ inspectBundle chain transactions =
 
 -- | The same, for transactions already decoded (or not decodable), each with the deadline its bundle records.
 inspectDecoded :: Reads -> [(Maybe Word64, Either String ConwayTx)] -> [TransactionReport]
-inspectDecoded chain decoded = go Map.empty (zip [1 ..] decoded)
+inspectDecoded chain decoded = go Map.empty Map.empty (zip [1 ..] decoded)
   where
-    go _ [] = []
-    go created ((position, (deadlineOf, parsed)) : rest) = case parsed of
+    go _ _ [] = []
+    go created consumed ((position, (deadlineOf, parsed)) : rest) = case parsed of
         Left refusal ->
-            TransactionReport position "undecodable" [Finding name Failed (Text.pack refusal) | name <- findingNames] : go created rest
+            TransactionReport position "undecodable" [Finding name Failed (Text.pack refusal) | name <- findingNames] : go created consumed rest
         Right tx ->
             let known = Map.union created (readOutputs chain)
-                report = TransactionReport position (txIdHex tx) (inspectTransaction chain known deadlineOf tx)
+                report = TransactionReport position (txIdHex tx) (inspectTransaction chain known consumed deadlineOf tx)
+                -- what this body spends is gone for the later ones; a reference input and a collateral input are not spent by a valid transaction
                 made = Map.fromList [(TxIn (txIdTx tx) (mkTxIxPartial (toInteger ix)), out) | (ix, out) <- zip [0 :: Int ..] (toList (tx ^. bodyTxL . outputsTxBodyL))]
-             in report : go (Map.union made created) rest
+                spentNow = Map.fromSet (const position) (tx ^. bodyTxL . inputsTxBodyL)
+             in report : go (Map.union made created) (Map.union spentNow consumed) rest
 
 -- | The checks for one transaction, given the outputs it can resolve and the deadline its bundle records for it.
-inspectTransaction :: Reads -> Map TxIn (TxOut ConwayEra) -> Maybe Word64 -> ConwayTx -> [Finding]
-inspectTransaction chain known deadline tx =
+inspectTransaction :: Reads -> Map TxIn (TxOut ConwayEra) -> Map TxIn Int -> Maybe Word64 -> ConwayTx -> [Finding]
+inspectTransaction chain known consumed deadline tx =
     [ resolved
     , unspent
     , whenResolved minimumFee
@@ -205,10 +209,17 @@ inspectTransaction chain known deadline tx =
         | Set.null missing = Finding "inputs-resolved" Passed (Text.pack (show (Set.size needed)) <> " outputs named, all resolved")
         | otherwise = Finding "inputs-resolved" Failed ("unresolved: " <> Text.intercalate ", " (map renderIn (Set.toList missing)))
     unspent =
-        let spentOnChain = Set.filter (`Set.member` readSpent chain) needed
-         in if Set.null spentOnChain
-                then Finding "inputs-unspent" Passed "no named chain output is spent"
-                else Finding "inputs-unspent" Failed ("spent: " <> Text.intercalate ", " (map renderIn (Set.toList spentOnChain)))
+        let held = Set.filter (`Map.member` readOutputs chain) needed
+            reportedSpent = Set.filter (`Set.member` readSpent chain) held
+            unproved = Set.filter (\i -> i `Set.notMember` readSpent chain && i `Set.notMember` readUnspent chain) held
+            earlier = [(i, k) | i <- Set.toList needed, Just k <- [Map.lookup i consumed]]
+         in reasoned
+                "inputs-unspent"
+                [ (Set.null reportedSpent, "the provider reports it spent: " <> refsText reportedSpent)
+                , (Set.null unproved, "no proof that a chain output is unspent (the provider's answer has no row saying so): " <> refsText unproved)
+                , (null earlier, "already spent by transaction " <> Text.intercalate ", already spent by transaction " [int k <> ": " <> renderIn i | (i, k) <- earlier])
+                ]
+                (int (Set.size held) <> " chain output(s) and " <> int (Set.size needed - Set.size held) <> " of earlier bodies named; " <> int (Set.size (Set.intersection held (readUnspent chain))) <> " proved unspent by the provider")
 
     keyWitnessCount = estimatedKeyWitnessCount body (Set.union spent colls) utxoList
     referenceBytes = refScriptsSize (Set.union spent refs) utxoList
@@ -216,33 +227,35 @@ inspectTransaction chain known deadline tx =
 
     minimumFee =
         let minimum' = estimateMinFeeTx pp tx keyWitnessCount 0 referenceBytes
-         in verdict
+         in reasoned
                 "minimum-fee"
-                (fee >= minimum')
+                [(fee >= minimum', "fee below the minimum")]
                 ("fee " <> coin fee <> ", minimum " <> coin minimum' <> " (" <> int keyWitnessCount <> " key witnesses, " <> int referenceBytes <> " reference script bytes)")
 
     scriptIntegrity =
         let languages = languagesUsedInTx tx utxoList
             expected = computeScriptIntegrity languages pp (tx ^. witsTxL . rdmrsTxWitsL) (tx ^. witsTxL . datsTxWitsL)
             stated = body ^. scriptIntegrityHashTxBodyL
-         in verdict
+         in reasoned
                 "script-integrity"
-                (stated == expected)
+                [(stated == expected, "the stated hash is not the recomputed one")]
                 ("stated " <> renderHash stated <> ", recomputed " <> renderHash expected <> " from " <> int (Set.size languages) <> " language view(s)")
 
     signedSize =
         let size = toInteger (signed ^. sizeTxF)
             limit = toInteger (pp ^. ppMaxTxSizeL)
-         in verdict "signed-size" (size <= limit) ("signed size " <> Text.pack (show size) <> " bytes, limit " <> Text.pack (show limit))
+         in reasoned "signed-size" [(size <= limit, "signed size over the limit")] ("signed size " <> Text.pack (show size) <> " bytes, limit " <> Text.pack (show limit))
 
     executionBudget =
         let units = [u | (_, u) <- Map.elems redeemerMap]
             ExUnits memory steps = foldr (\(ExUnits m s) (ExUnits m' s') -> ExUnits (m + m') (s + s')) (ExUnits 0 0) units
             ExUnits limitMemory limitSteps = pp ^. ppMaxTxExUnitsL
             placeholders = length [() | ExUnits 0 0 <- units]
-         in verdict
+         in reasoned
                 "execution-budget"
-                (placeholders == 0 && memory <= limitMemory && steps <= limitSteps)
+                [ (placeholders == 0, "a redeemer carries the placeholder budget")
+                , (memory <= limitMemory && steps <= limitSteps, "total budget over the transaction limit")
+                ]
                 ( int (length units)
                     <> " redeemer(s), "
                     <> int placeholders
@@ -278,16 +291,15 @@ inspectTransaction chain known deadline tx =
                     SJust (Coin c) -> Just c
                     SNothing -> Nothing
                 statedOk = maybe True (== netCoin) stated
-                ok =
-                    not (Set.null colls)
-                        && Set.size colls <= limit
-                        && atKeys
-                        && netAssets == mempty
-                        && netCoin >= required
-                        && statedOk
-             in verdict
+             in reasoned
                     "collateral"
-                    ok
+                    [ (not (Set.null colls), "no collateral input")
+                    , (Set.size colls <= limit, "more collateral inputs than allowed")
+                    , (atKeys, "a collateral input is not at a key address")
+                    , (netAssets == mempty, "collateral carries assets")
+                    , (netCoin >= required, "collateral below the required percentage of the fee")
+                    , (statedOk, "the total collateral stated is not the collateral net of its return")
+                    ]
                     ( int (Set.size colls)
                         <> " collateral input(s) of "
                         <> int limit
@@ -315,9 +327,9 @@ inspectTransaction chain known deadline tx =
             producedAssets = outAssets <> negateMulti minted
             coinOk = inCoin == outCoin + feeCoin
             assetsOk = netMulti inAssets producedAssets == mempty
-         in verdict
+         in reasoned
                 "balance"
-                (coinOk && assetsOk)
+                [(coinOk, "inputs differ from outputs plus fee in lovelace"), (assetsOk, "assets do not balance with the mint")]
                 ( "inputs "
                     <> Text.pack (show inCoin)
                     <> " lovelace; outputs "
@@ -336,9 +348,12 @@ inspectTransaction chain known deadline tx =
                 SJust o -> (o ^. addrTxOutL) `elem` payers
                 SNothing -> True
             paidFromPayer = any (\(_, o) -> (o ^. addrTxOutL) `elem` payers) spentList
-         in verdict
+         in reasoned
                 "payer"
-                (paidFromPayer && collateralAtPayer && returnAtPayer)
+                [ (paidFromPayer, "no spent input is the payer's")
+                , (collateralAtPayer, "a collateral input is not the payer's")
+                , (returnAtPayer, "the collateral return is not the payer's")
+                ]
                 ( "a spent input is the payer's: "
                     <> Text.pack (show paidFromPayer)
                     <> "; collateral inputs at the payer: "
@@ -351,14 +366,21 @@ inspectTransaction chain known deadline tx =
         let ValidityInterval lower upper = body ^. vldtTxBodyL
             SlotNo tip = readTipSlot chain
          in case upper of
-                SNothing -> Finding "validity" Failed "no upper bound"
+                SNothing -> Finding "validity" Failed "refused: no upper bound"
                 SJust (SlotNo end) ->
-                    verdict
+                    reasoned
                         "validity"
-                        (deadline == Just end && end > tip && maybe True (\(SlotNo l) -> l <= end) (strictToMaybe lower))
+                        [ (deadline == Just end, "upper bound is not the bundle's deadline")
+                        , (end > tip, "upper bound is not after the tip")
+                        , (maybe True (\(SlotNo l) -> l <= end) (strictToMaybe lower), "lower bound is after the upper bound")
+                        ]
                         ("upper bound slot " <> Text.pack (show end) <> ", bundle's deadline " <> maybe "none" (Text.pack . show) deadline <> ", tip slot " <> Text.pack (show tip))
 
-    verdict name ok = Finding name (if ok then Passed else Failed)
+    refsText = Text.intercalate ", " . map renderIn . Set.toList
+    -- a check with its reasons: it fails when any reason does not hold, and says each one that fails before the numbers
+    reasoned name reasons numbers =
+        let broken = [why | (ok, why) <- reasons, not ok]
+         in if null broken then Finding name Passed numbers else Finding name Failed ("refused: " <> Text.intercalate "; " broken <> " | " <> numbers)
     strictToMaybe (SJust x) = Just x
     strictToMaybe SNothing = Nothing
 
@@ -404,31 +426,43 @@ data Control = Control
     { controlName :: Text
     , controlFails :: Text
     -- ^ the check that must fail
+    , controlReason :: Text
+    -- ^ what the refusal must say
     , controlReads :: Reads -> Reads
     , controlTx :: Reads -> ConwayTx -> ConwayTx
+    , controlDeadline :: Reads -> Maybe Word64 -> Maybe Word64
+    -- ^ the deadline the bundle records for the violated transaction
     }
 
 controls :: [Control]
 controls =
-    [ transaction "fee-zero" "minimum-fee" (\_ tx -> tx & bodyTxL . feeTxBodyL .~ Coin 0)
-    , transaction "integrity-dropped" "script-integrity" (\_ tx -> tx & bodyTxL . scriptIntegrityHashTxBodyL .~ SNothing)
-    , transaction "placeholder-budget" "execution-budget" (\_ tx -> tx & witsTxL . rdmrsTxWitsL %~ \(Redeemers m) -> Redeemers (Map.map (\(d, _) -> (d, ExUnits 0 0)) m))
-    , transaction "budget-over-limit" "execution-budget" $ \chain tx ->
+    [ onTransaction "fee-zero" "minimum-fee" "fee below the minimum" (\_ tx -> tx & bodyTxL . feeTxBodyL .~ Coin 0)
+    , onTransaction "integrity-dropped" "script-integrity" "the stated hash is not the recomputed one" (\_ tx -> tx & bodyTxL . scriptIntegrityHashTxBodyL .~ SNothing)
+    , onTransaction "placeholder-budget" "execution-budget" "a redeemer carries the placeholder budget" (\_ tx -> tx & witsTxL . rdmrsTxWitsL %~ \(Redeemers m) -> Redeemers (Map.map (\(d, _) -> (d, ExUnits 0 0)) m))
+    , onTransaction "budget-over-limit" "execution-budget" "total budget over the transaction limit" $ \chain tx ->
         let ExUnits limitMemory _ = readParams chain ^. ppMaxTxExUnitsL
          in tx & witsTxL . rdmrsTxWitsL %~ \(Redeemers m) -> Redeemers (Map.map (\(d, _) -> (d, ExUnits (limitMemory + 1) 1)) m)
-    , transaction "collateral-dropped" "collateral" (\_ tx -> tx & bodyTxL . collateralInputsTxBodyL .~ Set.empty)
-    , transaction "fee-plus-one" "balance" (\_ tx -> tx & bodyTxL . feeTxBodyL %~ \(Coin c) -> Coin (c + 1))
-    , transaction "input-invented" "inputs-resolved" $ \_ tx ->
+    , onTransaction "collateral-dropped" "collateral" "no collateral input" (\_ tx -> tx & bodyTxL . collateralInputsTxBodyL .~ Set.empty)
+    , onTransaction "fee-plus-one" "balance" "inputs differ from outputs plus fee in lovelace" (\_ tx -> tx & bodyTxL . feeTxBodyL %~ \(Coin c) -> Coin (c + 1))
+    , onTransaction "input-invented" "inputs-resolved" "unresolved:" $ \_ tx ->
         tx
             & bodyTxL . inputsTxBodyL %~ \ins -> case Set.toList ins of
                 TxIn producer _ : _ -> Set.insert (TxIn producer (mkTxIxPartial 65000)) ins
                 [] -> ins
-    , transaction "validity-expired" "validity" $ \chain tx ->
-        tx & bodyTxL . vldtTxBodyL %~ \(ValidityInterval lower _) -> ValidityInterval lower (SJust (readTipSlot chain))
-    , transaction "no-upper-bound" "validity" (\_ tx -> tx & bodyTxL . vldtTxBodyL %~ \(ValidityInterval lower _) -> ValidityInterval lower SNothing)
-    , Control "size-limit-lowered" "signed-size" (\chain -> chain{readParams = readParams chain & ppMaxTxSizeL .~ 1000}) (\_ tx -> tx)
-    , Control "payer-unknown" "payer" (\chain -> chain{readPayer = []}) (\_ tx -> tx)
-    , Control "outputs-all-spent" "inputs-unspent" (\chain -> chain{readSpent = Map.keysSet (readOutputs chain)}) (\_ tx -> tx)
+    , -- the bound and the recorded deadline agree and the bound is the tip: only the comparison with the tip is violated
+      (onTransaction "validity-expired" "validity" "upper bound is not after the tip" $ \chain tx -> tx & bodyTxL . vldtTxBodyL %~ \(ValidityInterval lower _) -> ValidityInterval lower (SJust (readTipSlot chain)))
+        { controlDeadline = \chain _ -> let SlotNo tip = readTipSlot chain in Just tip
+        }
+    , -- the body is untouched and the bundle records another deadline: only the agreement is violated
+      (onTransaction "deadline-disagrees" "validity" "upper bound is not the bundle's deadline" (\_ tx -> tx))
+        { controlDeadline = \_ deadline -> fmap (+ 1) deadline
+        }
+    , onTransaction "no-upper-bound" "validity" "no upper bound" (\_ tx -> tx & bodyTxL . vldtTxBodyL %~ \(ValidityInterval lower _) -> ValidityInterval lower SNothing)
+    , onReads "size-limit-lowered" "signed-size" "signed size over the limit" (\chain -> chain{readParams = readParams chain & ppMaxTxSizeL .~ 1000})
+    , onReads "payer-unknown" "payer" "no spent input is the payer's" (\chain -> chain{readPayer = []})
+    , onReads "outputs-unproved" "inputs-unspent" "no proof that a chain output is unspent" (\chain -> chain{readUnspent = Set.empty})
+    , onReads "outputs-reported-spent" "inputs-unspent" "the provider reports it spent" (\chain -> chain{readSpent = Map.keysSet (readOutputs chain), readUnspent = Set.empty})
     ]
   where
-    transaction name check = Control name check id
+    onTransaction name check reason change = Control name check reason id change (\_ deadline -> deadline)
+    onReads name check reason change = Control name check reason change (\_ tx -> tx) (\_ deadline -> deadline)

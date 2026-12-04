@@ -324,6 +324,32 @@ executable ckeri-inspect-bundle
 
   ghc-options:      -threaded
 
+-- The refusals of the inspection, one at a time, each beside a passing companion (#621).
+test-suite bundle-inspection-tests
+  import:           warnings
+  type:             exitcode-stdio-1.0
+  default-language: GHC2021
+  hs-source-dirs:   bundle-inspection-test
+  main-is:          Main.hs
+  other-modules:    Cardano.KERI.Deployment.BundleInspectionSpec
+  build-depends:
+    , base
+    , bytestring
+    , cardano-crypto-class
+    , cardano-keri:bundle-inspection
+    , cardano-ledger-allegra
+    , cardano-ledger-alonzo
+    , cardano-ledger-api
+    , cardano-ledger-conway
+    , cardano-ledger-core
+    , cardano-ledger-mary
+    , cardano-strict-containers
+    , cardano-tx-tools:tx-build
+    , containers
+    , hspec                           >=2.11 && <2.12
+    , microlens
+    , text
+
 library indexer
   import:           warnings
   visibility:       public

@@ -82,18 +82,22 @@ main = do
             Client.txInfo client (toList ids) >>= answered "tx_info"
     let created = Map.fromList [(i, o) | info <- infos, (i, o) <- Wire.txInfoOutputs info]
         outputs = Map.restrictKeys created onChain
-    spent <- case nonEmpty (Set.toList onChain) of
-        Nothing -> pure Set.empty
+    (spent, unspent) <- case nonEmpty (Set.toList onChain) of
+        Nothing -> pure (Set.empty, Set.empty)
         Just refs -> do
             record ("utxo_info: " <> Text.pack (show (Set.size onChain)) <> " output reference(s)")
             rows <- Client.utxoInfo client refs >>= answered "utxo_info"
-            pure (Set.fromList [Wire.utxoInfoReference row | row <- rows, Wire.utxoInfoSpent row])
+            pure
+                ( Set.fromList [Wire.utxoInfoReference row | row <- rows, Wire.utxoInfoSpent row]
+                , Set.fromList [Wire.utxoInfoReference row | row <- rows, not (Wire.utxoInfoSpent row)]
+                )
     let reads' =
             Reads
                 { readParams = params
                 , readTipSlot = Wire.tipSlot tip
                 , readOutputs = outputs
                 , readSpent = spent
+                , readUnspent = unspent
                 , readPayer = payers
                 }
         reports = inspectBundle reads' (bundleTransactions bundle)
@@ -106,9 +110,10 @@ main = do
             -- spends is untouched, and what a later one spends of it is the cost of the violation, so the control is judged at the violated transaction
             let changed = controlReads control reads'
                 entries = [(bundleTxDeadline entry, decodeTransactionEnvelope (bundleTxEnvelope entry)) | entry <- toList (bundleTransactions bundle)]
-                violatedAt k = inspectDecoded changed [(d, if i == k then fmap (controlTx control changed) t else t) | (i, (d, t)) <- zip [1 :: Int ..] entries]
+                violatedAt k = inspectDecoded changed [if i == k then (controlDeadline control changed d, fmap (controlTx control changed) t) else (d, t) | (i, (d, t)) <- zip [1 :: Int ..] entries]
                 failedAt report = [findingName f | f <- reportFindings report, findingVerdict f == Failed]
-                judged = [(k, failedAt (reports' !! (k - 1)), all (null . failedAt) (take (k - 1) reports')) | k <- [1 .. length entries], let reports' = violatedAt k]
+                reasonGiven report = or [controlReason control `Text.isInfixOf` findingDetail f | f <- reportFindings report, findingName f == controlFails control, findingVerdict f == Failed]
+                judged = [(k, failedAt (reports' !! (k - 1)), all (null . failedAt) (take (k - 1) reports') && reasonGiven (reports' !! (k - 1))) | k <- [1 .. length entries], let reports' = violatedAt k]
                 refusals = [k | (k, failed, clean) <- judged, controlFails control `elem` failed, clean]
                 held = not (null refusals)
                 together = [failed | (k, failed, _) <- judged, Just k == listToMaybe refusals]

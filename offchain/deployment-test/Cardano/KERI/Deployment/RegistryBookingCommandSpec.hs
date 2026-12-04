@@ -146,6 +146,25 @@ requestText (TxIn txId (TxIx ix)) = T.unpack (renderTransactionId txId) <> "#" <
 spec :: Spec
 spec = describe "#351 ckeri registry register and ckeri registry fold" $ around_ withinOneMinute $ do
     describe "register" $ do
+        it "checks the entire claimed protected history before submitting the inception booking" $ do
+            world <- newJointWorld 1 1_000
+            withSetup world $ \setup -> do
+                blueprint <- getEnv "KERI_ATTESTED_BLUEPRINT"
+                fixture <- getDataFileName "deployment-test/fixtures/keripy-joint-handover.cesr"
+                bytes <- BS.readFile fixture
+                let path = setupDirectory setup </> "history.cesr"
+                    settings = (setupRegister setup){rgBlueprint = blueprint, rgKliExport = path}
+                (opener, _) <- openerOver noFaults world walletAddress
+                initialSubmissions <- submissionsMade world
+                -- A partial final attachment cannot certify the claimed tip.
+                BS.writeFile path (BS.init bytes)
+                (code, _, _) <- runCaptured (runRegistryRegisterWith opener settings)
+                code `shouldBe` ExitFailure 1
+                submissionsMade world `shouldReturn` initialSubmissions
+                BS.writeFile path bytes
+                (ok, out, err) <- runCaptured (runRegistryRegisterWith opener settings)
+                (ok, err) `shouldSatisfy` ((== ExitSuccess) . fst)
+                out `shouldSatisfy` ("booking-output:" `isInfixOf`)
         it "prints the window, the deadline and the time left before it submits, then the booking and its output as it settles" $ do
             world <- newWorld 1_000
             withSetup world $ \setup -> do

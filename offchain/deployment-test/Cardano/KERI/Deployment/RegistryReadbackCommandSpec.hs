@@ -197,7 +197,10 @@ spec = describe "ckeri checkpoint and ckeri status over the rebuilt registry" $ 
                     (refused, _, why) <- runWith unreached (command : args <> ["--qualified-export", "supplied.cesr"])
                     refused `shouldBe` ExitFailure 1
                     why `shouldSatisfy` ("historical registry cannot qualify a prefix" `isInfixOf`)
-                BS.writeFile identityFile (encodeReleaseIdentity identity{riCheckpointValidator = BS.replicate 28 0xff})
+                let unknown = BS.replicate 28 0xff
+                    unknownRecord = record{recordCheckpoint = (recordCheckpoint record){scriptHash = unknown}}
+                BS.writeFile identityFile (encodeReleaseIdentity identity{riCheckpointValidator = unknown})
+                BS.writeFile recordFile (encodeReferenceRecord unknownRecord)
                 (failed, _, reason) <- runWith unreached ("checkpoint" : args)
                 failed `shouldBe` ExitFailure 1
                 reason `shouldSatisfy` ("checkpoint-validator" `isInfixOf`)

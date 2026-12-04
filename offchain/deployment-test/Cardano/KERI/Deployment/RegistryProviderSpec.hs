@@ -2,12 +2,10 @@
 
 {- |
 Module      : Cardano.KERI.Deployment.RegistryProviderSpec
-Description : a registry command runs on exactly one provider, and its reports name the other end as it is
+Description : the reports of a registry command name the other end as it is
 
-The choice is a node socket, or a Koios URL with an optional token file;
-anything else is refused by name. The reports of a run on Koios are the node's
-reports with the one noun changed, and the handoff report counts the attempts
-and says what the count is.
+The reports of a run on Koios are the node's reports with the one noun changed, and the handoff report counts the attempts and says what the count is.
+The choice between a node socket and Koios is retired with the node-socket flags (the family that made it is deleted, #621).
 -}
 module Cardano.KERI.Deployment.RegistryProviderSpec (spec) where
 
@@ -27,51 +25,12 @@ import System.IO (stdout)
 import Test.Hspec
 
 spec :: Spec
-spec = describe "#546 the provider a registry command runs on" $ do
-    resolveSpec
-    namesSpec
+spec = describe "#546 what a registry command reports about the provider it runs on" $ do
     wordingSpec
     handoffReportSpec
 
-socket, koios :: ProviderChoice
-socket = ProviderChoice (Just "node.socket") Nothing Nothing Nothing
-koios = ProviderChoice Nothing (Just "https://koios.example/api/v1") Nothing Nothing
-
-resolveSpec :: Spec
-resolveSpec = describe "the choice of a command that can run on either" $ do
-    it "is the node socket when only that is given" $
-        resolveProvider socket `shouldBe` Right (OnNode "node.socket")
-    it "is the Koios service, without a token file, when only its URL is given" $
-        resolveProvider koios `shouldBe` Right (OnKoios "https://koios.example/api/v1" Nothing)
-    it "is the Koios service with its token file when both are given" $
-        resolveProvider koios{chosenKoiosTokenFile = Just "token"}
-            `shouldBe` Right (OnKoios "https://koios.example/api/v1" (Just "token"))
-    it "is refused when both a node socket and a Koios URL are given, with or without a token file" $ do
-        resolveProvider socket{chosenKoiosUrl = Just "https://koios.example/api/v1"} `shouldBe` Left BothProviders
-        resolveProvider socket{chosenKoiosUrl = Just "u", chosenKoiosTokenFile = Just "t"} `shouldBe` Left BothProviders
-    it "is refused when neither is given" $ do
-        resolveProvider (ProviderChoice Nothing Nothing Nothing Nothing) `shouldBe` Left NoProvider
-        resolveProvider (ProviderChoice Nothing Nothing (Just "token") Nothing) `shouldBe` Left NoProvider
-    it "is refused when a token file goes with a node socket and no Koios URL" $
-        resolveProvider socket{chosenKoiosTokenFile = Just "token"} `shouldBe` Left TokenFileWithoutKoios
-
-namesSpec :: Spec
-namesSpec = describe "each refusal" $
-    it "begins with its name, then says what to give" $ do
-        let named =
-                [ (BothProviders, "provider-both-given: ")
-                , (NoProvider, "provider-none-given: ")
-                , (TokenFileWithoutKoios, "koios-token-file-without-koios-url: ")
-                ]
-        mapM_ (\(refusal, prefix) -> renderProviderRefusal refusal `shouldSatisfy` (prefix `isPrefixOf`)) named
-        renderProviderRefusal NoProvider `shouldSatisfy` ("--koios-url" `isInfixOf`)
-        renderProviderRefusal NoProvider `shouldSatisfy` ("--node-socket" `isInfixOf`)
-
 wordingSpec :: Spec
 wordingSpec = describe "the noun for the other end" $ do
-    it "is the node on the node socket and the provider on Koios" $ do
-        counterpartOf (OnNode "s") `shouldBe` TheNode
-        counterpartOf (OnKoios "u" Nothing) `shouldBe` TheProvider
     it "leaves a node report as it is" $
         forCounterpart TheNode "booking x was refused by the node: y; it is not on chain"
             `shouldBe` "booking x was refused by the node: y; it is not on chain"

@@ -1,26 +1,17 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE LambdaCase #-}
-{-# LANGUAGE RecordWildCards #-}
 
 {- |
 Module      : Cardano.KERI.Deployment.RegistryProvider
-Description : The one provider a registry command runs on
+Description : What a registry command runs over on Koios, and the one rule for the directory of the network time
 
-A registry command runs on exactly one provider: a node's socket, or a Koios
-service (a URL and an optional token file). Both, or neither, is refused by
-name before anything is read. This module holds the choice as given, the choice
-as resolved, the two openers a command may be run over, and the noun the
-reports use for the other end of the chain.
+A registry command runs on Koios (a URL and an optional token file); the node-socket provider it once could run on is retired, and its flags are
+refused by the shared reader. This module holds the openers a command may be run over, the rule for the directory of the network time that every
+provider command of ckeri shares, and the noun the reports use for the other end of the chain.
 -}
 module Cardano.KERI.Deployment.RegistryProvider (
-    ProviderChoice (..),
-    Provider (..),
-    ProviderRefusal (..),
-    resolveProvider,
-    renderProviderRefusal,
-    providerChoiceParser,
+    nonEmptyDirectory,
+    networkTimeNeedsValue,
     Counterpart (..),
-    counterpartOf,
     forCounterpart,
     evidence,
     reasonText,
@@ -42,125 +33,24 @@ import Cardano.Ledger.Address (Addr)
 import Control.Monad (forM_)
 import Data.ByteString (ByteString)
 import Data.List (isInfixOf, stripPrefix)
-import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Data.Text.Encoding.Error (lenientDecode)
-import OptEnvConf qualified as Opt
 import Singular.Registry.ProviderSettings (ProviderSettings (..))
 import System.IO (hFlush, hGetEncoding, hSetEncoding, mkTextEncoding, stderr, stdout)
 
--- | What the settings name, as given: a node socket, a Koios URL, a token file.
-data ProviderChoice = ProviderChoice
-    { chosenNodeSocket :: !(Maybe FilePath)
-    , chosenKoiosUrl :: !(Maybe Text)
-    , chosenKoiosTokenFile :: !(Maybe FilePath)
-    , chosenNetworkTime :: !(Maybe FilePath)
-    }
-    deriving stock (Show, Eq)
+-- | What a refusal of an empty directory of the network time says after the name of the flag.
+networkTimeNeedsValue :: String
+networkTimeNeedsValue = "needs a nonempty value"
 
--- | The provider a choice resolves to.
-data Provider
-    = OnNode !FilePath
-    | OnKoios !Text !(Maybe FilePath)
-    deriving stock (Show, Eq)
-
--- | Why a choice is not exactly one provider.
-data ProviderRefusal
-    = BothProviders
-    | NoProvider
-    | TokenFileWithoutKoios
-    deriving stock (Show, Eq)
-
-{- | Exactly one provider: a node socket alone, or a Koios URL with an optional
-token file. A token file needs the URL.
--}
-resolveProvider :: ProviderChoice -> Either ProviderRefusal Provider
-resolveProvider ProviderChoice{..} = case (chosenNodeSocket, chosenKoiosUrl) of
-    (Just _, Just _) -> Left BothProviders
-    (Nothing, Nothing) -> Left NoProvider
-    (Just socket, Nothing) -> maybe (Right (OnNode socket)) (const (Left TokenFileWithoutKoios)) chosenKoiosTokenFile
-    (Nothing, Just url) -> Right (OnKoios url chosenKoiosTokenFile)
-
--- | The refusal, beginning with its name.
-renderProviderRefusal :: ProviderRefusal -> String
-renderProviderRefusal = \case
-    BothProviders -> "provider-both-given: give --koios-url (with an optional --koios-token-file) or --node-socket, not both"
-    NoProvider -> "provider-none-given: give --koios-url (with an optional --koios-token-file) or --node-socket"
-    TokenFileWithoutKoios -> "koios-token-file-without-koios-url: --koios-token-file goes with --koios-url"
-
--- | A directory that is named: an empty value is refused, as public Singular refuses it.
+-- | A directory that is named: an empty value is refused, as public Singular refuses it. The one rule: the registry commands, status and checkpoint apply it.
 nonEmptyDirectory :: String -> Either String FilePath
-nonEmptyDirectory "" = Left "--network-time needs a nonempty value"
+nonEmptyDirectory "" = Left ("--network-time " <> networkTimeNeedsValue)
 nonEmptyDirectory directory = Right directory
-
-{- | The node socket, or a Koios URL with its token file: the options every provider command shares, before the
-directory of the network time.
--}
-providerChoiceWithoutTimeParser :: Opt.Parser ProviderChoice
-providerChoiceWithoutTimeParser = do
-    chosenNodeSocket <-
-        Opt.optional $
-            Opt.setting
-                [ Opt.reader Opt.str
-                , Opt.option
-                , Opt.long "node-socket"
-                , Opt.env "CKERI_NODE_SOCKET"
-                , Opt.conf "node-socket"
-                , Opt.metavar "VALUE"
-                , Opt.help "Cardano node socket (give this or --koios-url, not both)"
-                ]
-    chosenKoiosUrl <-
-        Opt.optional $
-            Opt.setting
-                [ Opt.reader (T.pack <$> Opt.str)
-                , Opt.option
-                , Opt.long "koios-url"
-                , Opt.env "CKERI_KOIOS_URL"
-                , Opt.conf "koios-url"
-                , Opt.metavar "URL"
-                , Opt.help "Koios API base URL (give this or --node-socket, not both)"
-                ]
-    chosenKoiosTokenFile <-
-        Opt.optional $
-            Opt.setting
-                [ Opt.reader Opt.str
-                , Opt.option
-                , Opt.long "koios-token-file"
-                , Opt.env "CKERI_KOIOS_TOKEN_FILE"
-                , Opt.conf "koios-token-file"
-                , Opt.metavar "FILE"
-                , Opt.help "File holding the Koios bearer token, read by the transport (with --koios-url)"
-                ]
-    let chosenNetworkTime = Nothing
-    pure ProviderChoice{..}
-
-{- | The provider options of a command that reads a network time: those of 'providerChoiceWithoutTimeParser' and the directory
-of the network time, as public Singular selects it.
--}
-providerChoiceParser :: Opt.Parser ProviderChoice
-providerChoiceParser = do
-    choice <- providerChoiceWithoutTimeParser
-    chosenNetworkTime <-
-        Opt.optional $
-            Opt.setting
-                [ Opt.reader (Opt.eitherReader nonEmptyDirectory)
-                , Opt.option
-                , Opt.long "network-time"
-                , Opt.env "SINGULAR_NETWORK_TIME"
-                , Opt.metavar "DIR"
-                , Opt.help "Directory of the network time, as public Singular reads it (the option first, then the variable; preprod's pinned package without either); read by registry deploy and by the commands on Koios"
-                ]
-    pure choice{chosenNetworkTime}
 
 -- | What a report calls the other end of the chain.
 data Counterpart = TheNode | TheProvider
     deriving stock (Show, Eq)
-
-counterpartOf :: Provider -> Counterpart
-counterpartOf = \case
-    OnNode _ -> TheNode
-    OnKoios _ _ -> TheProvider
 
 {- | A report line as it reads for the other end: the node's words, with the provider named
 where the node was, the local evaluation where the node's evaluation was, and the provider

@@ -40,6 +40,7 @@ module CheckpointTxBuilder (
     FoldKey (..),
     registryBookingJourney,
     registryExternalJourney,
+    registryExternalAdvanceJourney,
     largeDenominatorJourney,
     spellingExportJourney,
     productionRegisterAdvanceScenario,
@@ -283,7 +284,7 @@ import Cardano.Ledger.Api.Tx.Out (
     referenceScriptTxOutL,
     valueTxOutL,
  )
-import Cardano.Ledger.Api.Tx.Wits (rdmrsTxWitsL, scriptTxWitsL)
+import Cardano.Ledger.Api.Tx.Wits (addrTxWitsL, bootAddrTxWitsL, rdmrsTxWitsL, scriptTxWitsL)
 import Cardano.Ledger.BaseTypes (
     Inject (..),
     Network (Testnet),
@@ -7370,6 +7371,10 @@ data ExternalWorld = ExternalWorld
     -- ^ the @singular@ command of the pinned Singular: offline signing and submission
     , worldInspector :: FilePath
     -- ^ the test helper that inspects an unsigned bundle against the chain before it is signed
+    , worldSubmissions :: IO Int
+    -- ^ how many submissions the provider has forwarded to the node so far, from the provider's own record
+    , worldEvidence :: Maybe FilePath
+    -- ^ where the public evidence of each step is kept before the journey cleans up: receipts, bundles, inspection reports and counts, never a key or a vault
     }
 
 {- | One write command through the external route, as a wallet owner takes it: the command stages its transactions in a bundle for a signer's address and
@@ -7393,6 +7398,7 @@ externalStep run world lovelaceOf label args signer = do
             _ -> ""
     addressText <- either fail pure (testAddressText (offlineAddress signer))
     before <- lovelaceOf (offlineAddress signer)
+    sentBefore <- worldSubmissions world
     (code, out, err) <- run (label <> ", staged for " <> addressText) (args <> ["--wallet-address", addressText, "--bundle", bundlePath])
     unless (code == ExitFailure 19) $ fail (label <> ": the staged command did not exit 19: " <> show code <> "\n" <> err <> take 400 out)
     case eitherDecodeStrict' (B8.pack out) of
@@ -7405,9 +7411,16 @@ externalStep run world lovelaceOf label args signer = do
             traverse (decodeTransactionEnvelope . bundleTxEnvelope) (toList (bundleTransactions bundle))
     after <- lovelaceOf (offlineAddress signer)
     unless (before == after) $ fail (label <> ": the wallet moved before anything was signed")
+    -- the staged bodies are unsigned: not one of them carries a key witness, ordinary or bootstrap
+    forM_ (zip [1 :: Int ..] transactions) $ \(position, tx) ->
+        unless (null (tx ^. witsTxL . addrTxWitsL) && null (tx ^. witsTxL . bootAddrTxWitsL)) $
+            fail (label <> ": the staged body " <> show position <> " carries a signing witness before anything was signed")
     -- the owner's check, before signing: every body against the live parameters, the tip and the outputs it names
     (inspected, report, inspectionErr) <- Proc.readProcessWithExitCode (worldInspector world) ["--bundle", bundlePath, "--koios-url", koios] ""
     unless (inspected == ExitSuccess) $ fail (label <> ": the pre-signing inspection refused the bundle: " <> take 30000 report <> inspectionErr)
+    -- nothing has left for the provider's node: the submissions it forwarded are as many as before the command ran, after the staging and the inspection
+    sentStaged <- worldSubmissions world
+    unless (sentStaged == sentBefore) $ fail (label <> ": the provider forwarded " <> show (sentStaged - sentBefore) <> " submission(s) before anything was signed")
     -- the inspection can fail: violated copies are refused at the check they name, for the reason they name
     forM_ ["fee-zero", "validity-expired", "outputs-unproved", "payer-unknown"] $ \control -> do
         (refusedCode, refusedOut, _) <- Proc.readProcessWithExitCode (worldInspector world) ["--bundle", bundlePath, "--koios-url", koios, "--control", control] ""
@@ -7420,25 +7433,72 @@ externalStep run world lovelaceOf label args signer = do
     unless (signed == ExitSuccess) $ fail (label <> ": Singular's offline signing failed: " <> signErr)
     (submitted, submitOut, submitErr) <- Proc.readProcessWithExitCode (worldSingular world) (["submit", "--witnesses", witnessDir] <> worldProvider world <> [bundlePath]) ""
     unless (submitted == ExitSuccess) $ fail (label <> ": Singular's submit failed: " <> take 600 submitErr <> take 600 submitOut)
-    dbg (label <> ": signed offline and submitted by Singular; " <> show (length transactions) <> " transaction(s)")
+    sentAfter <- worldSubmissions world
+    unless (sentAfter >= sentStaged + length transactions) $
+        fail (label <> ": the provider forwarded " <> show (sentAfter - sentStaged) <> " submission(s) for " <> show (length transactions) <> " transaction(s)")
+    -- the public evidence of the step, kept before the journey cleans up: no key, no vault, no passphrase
+    forM_ (worldEvidence world) $ \directory -> do
+        Dir.createDirectoryIfMissing True directory
+        let counts = BSL.toStrict (encode (object ["before-command" .= sentBefore, "after-staging-and-inspection" .= sentStaged, "after-submit" .= sentAfter, "transactions" .= length transactions]))
+            kept = [("receipt.json", B8.pack out), ("bundle.json", bytes), ("inspection.json", B8.pack report), ("submission-counts.json", counts)]
+        forM_ kept $ \(name, content) -> do
+            when (B8.pack externalPassphrase `BS.isInfixOf` content) $ fail (label <> ": the evidence " <> name <> " holds a passphrase")
+            BS.writeFile (directory <> "/" <> stem <> "." <> name) content
+    dbg (label <> ": signed offline and submitted by Singular; " <> show (length transactions) <> " transaction(s); provider submissions " <> show sentBefore <> " -> " <> show sentStaged <> " -> " <> show sentAfter)
     pure transactions
+
+{- | How many submissions the provider has forwarded to the node, from the provider's own exchange record (the actual submissions to the node and the
+requests to its submission endpoint): the record must be there and every line of it must read.
+-}
+submissionCount :: FilePath -> IO Int
+submissionCount socket = do
+    settings <- eitherDecodeFileStrict (takeDirectory socket <> "/facade-settings.json") >>= either fail pure :: IO Value
+    directory <- case settings of
+        Object o | Just (String d) <- KeyMap.lookup "independentSourceDirectory" o -> pure (Text.unpack d)
+        _ -> fail "the facade devnet's settings name no exchange record"
+    let recordFile = directory <> "/independent-facade-sources.jsonl"
+    present <- Dir.doesFileExist recordFile
+    unless present $ fail ("the provider's exchange record is not at " <> recordFile)
+    contents <- BS.readFile recordFile
+    rows <- forM (filter (not . BS.null) (B8.lines contents)) $ \line ->
+        either (\e -> fail ("an unreadable line in the provider's exchange record: " <> e)) pure (eitherDecodeStrict' line :: Either String Value)
+    let text key o = case KeyMap.lookup key o of
+            Just (String s) -> Just s
+            _ -> Nothing
+        isSubmission (Object o) =
+            text "kind" o == Just "actual-node-submission"
+                || (text "kind" o == Just "http-ledger-exchange" && maybe False (Text.isSuffixOf "/submittx") (text "path" o))
+        isSubmission _ = False
+    pure (length (filter isSubmission rows))
 
 -- | The environment variable a journey needs, or a refusal that names it.
 requiredEnvironment :: String -> IO String
 requiredEnvironment name = lookupEnv name >>= maybe (fail (name <> " is not set")) pure
 
-{- | The booking, the fold and the return of the registry journey, each through the external route: the commands stage, the owner inspects, the vault of each
-party signs offline and Singular sends. What the in-run commands print (the booking's output, the delivered checkpoint, the refund) is read from the
-bundle's own bodies and from the chain.
+{- | What every journey of the external route starts from: the registry deployed (by key file, in run) on a chain, the three parties that sign offline
+with their vaults, and the one step that takes a command through staging, inspection, offline signing and Singular's submit.
 -}
-registryExternalJourney :: Integer -> FilePath -> LSQChannel -> LTxSChannel -> IO ()
-registryExternalJourney _startMs socket lsq ltxs = do
+data ExternalSetup = ExternalSetup
+    { setupScratch :: FilePath
+    , setupProvider :: Provider IO
+    , setupBlueprint :: FilePath
+    , setupNode :: [String]
+    , setupFiles :: [String]
+    , setupParameters :: ApplicationParameters
+    , setupEnv :: CheckpointEnv
+    , setupStep :: String -> [String] -> OfflineSigner -> IO [ConwayTx]
+    , setupPayer :: OfflineSigner
+    , setupFolder :: OfflineSigner
+    , setupReturner :: OfflineSigner
+    }
+
+-- | Deploy the registry in run by key file and make the parties that will sign offline.
+externalSetup :: FilePath -> LSQChannel -> LTxSChannel -> IO ExternalSetup
+externalSetup socket lsq ltxs = do
     blueprintPath <- resolveAttestedBlueprintPath
-    exportPath <- getDataFileName "deployment-test/fixtures/kli-export-single.cesr"
-    exportBytes <- BS.readFile exportPath
-    export <- either fail pure (parseInceptionExport exportBytes)
     singularBinary <- requiredEnvironment "KERI_SINGULAR"
     inspectorBinary <- requiredEnvironment "KERI_INSPECT_BUNDLE"
+    keptEvidence <- lookupEnv "KERI_EXTERNAL_EVIDENCE"
     let provider = mkN2CProvider lsq
         terms = bookingJourneyTerms
         params' = registryParameters terms
@@ -7458,10 +7518,7 @@ registryExternalJourney _startMs socket lsq ltxs = do
     sealVaultOf terminationFolderKey returnerVaultFile externalPassphrase
     providerFlags <- providerArgsFor socket
     inherited <- getEnvironment
-    let payer = OfflineSigner genesisAddr payerVaultFile
-        folder = OfflineSigner folderAddress folderVaultFile
-        returner = OfflineSigner terminationFolderAddress returnerVaultFile
-        world = ExternalWorld workDir providerFlags singularBinary inspectorBinary
+    let world = ExternalWorld workDir providerFlags singularBinary inspectorBinary (submissionCount socket) keptEvidence
         node = providerFlags <> ["--blueprint", blueprintPath]
         term name value = [name, show (value :: Integer)]
         deployArgs =
@@ -7473,10 +7530,6 @@ registryExternalJourney _startMs socket lsq ltxs = do
                 <> term "--process-time" (processTime params')
                 <> term "--booking-width" (bookingWidth params')
                 <> term "--minimum-ada" (registryMinimumAda terms)
-        files = ["--release-identity", identityFile, "--reference-record", recordFile]
-        registerArgs = ["registry", "register"] <> node <> files <> ["--kli-export", exportPath]
-        foldArgs request = ["registry", "fold"] <> node <> files <> ["--pending", requestText request]
-        returnArgs request = ["registry", "return"] <> node <> files <> ["--request", requestText request]
         runCkeri label args =
             withinSecs (timeoutSeconds * 10) label $ do
                 (code, out, err) <-
@@ -7485,27 +7538,61 @@ registryExternalJourney _startMs socket lsq ltxs = do
                         ""
                 dbg (label <> " exit " <> show code <> "\nstdout:\n" <> out <> "\nstderr:\n" <> err)
                 pure (code, out, withReceiptReason out err)
-        lovelaceOf = walletLovelace provider
-        step = externalStep runCkeri world lovelaceOf
     (deployCode, _, _) <- runCkeri "ckeri registry deploy" deployArgs
     unless (deployCode == ExitSuccess) $ fail ("ckeri registry deploy failed: " <> show deployCode)
     (identity, _) <- Files.readDeploymentFiles identityFile recordFile >>= either (fail . show) pure
     env0 <- mkCheckpointEnvAttested terms blueprintPath lsq ltxs (txInOfReference (Rel.riSeed identity))
-    let key = checkpointKey env0 export
+    pure
+        ExternalSetup
+            { setupScratch = scratch
+            , setupProvider = provider
+            , setupBlueprint = blueprintPath
+            , setupNode = node
+            , setupFiles = ["--release-identity", identityFile, "--reference-record", recordFile]
+            , setupParameters = params'
+            , setupEnv = env0
+            , setupStep = externalStep runCkeri world (walletLovelace provider)
+            , setupPayer = OfflineSigner genesisAddr payerVaultFile
+            , setupFolder = OfflineSigner folderAddress folderVaultFile
+            , setupReturner = OfflineSigner terminationFolderAddress returnerVaultFile
+            }
+
+-- | The one booked request among the outputs of a bundle's bodies, with the reference it has on the chain.
+bookedIn :: String -> [ConwayTx] -> IO (TxIn, RegistrationData)
+bookedIn label transactions =
+    case [ (TxIn (txIdTx tx) (TxIx (fromIntegral ix)), booking)
+         | tx <- transactions
+         , (ix, out) <- zip [0 :: Int ..] (toList (tx ^. bodyTxL . outputsTxBodyL))
+         , Just booking <- [registrationOfOutput out]
+         ] of
+        [one] -> pure one
+        found -> fail (label <> ": the bundle's bodies create " <> show (length found) <> " booked requests, not one")
+
+{- | The booking, the fold and the return of the registry journey, each through the external route: the commands stage, the owner inspects, the vault of each
+party signs offline and Singular sends. What the in-run commands print (the booking's output, the delivered checkpoint, the refund) is read from the
+bundle's own bodies and from the chain.
+-}
+registryExternalJourney :: Integer -> FilePath -> LSQChannel -> LTxSChannel -> IO ()
+registryExternalJourney _startMs socket lsq ltxs = do
+    setup <- externalSetup socket lsq ltxs
+    exportPath <- getDataFileName "deployment-test/fixtures/kli-export-single.cesr"
+    exportBytes <- BS.readFile exportPath
+    export <- either fail pure (parseInceptionExport exportBytes)
+    let provider = setupProvider setup
+        env0 = setupEnv setup
+        params' = setupParameters setup
+        step = setupStep setup
+        node = setupNode setup
+        files = setupFiles setup
+        key = checkpointKey env0 export
+        registerArgs = ["registry", "register"] <> node <> files <> ["--kli-export", exportPath]
+        foldArgs request = ["registry", "fold"] <> node <> files <> ["--pending", requestText request]
+        returnArgs request = ["registry", "return"] <> node <> files <> ["--request", requestText request]
         read' ref = do
             found <- withinSecs 30 "query output" (queryUTxOByTxIn provider (Set.singleton ref))
             requireJust "the node holds no such output" (Map.lookup ref found)
-        -- the one booked request among the outputs of a bundle's bodies, with the reference it has on the chain
-        bookedIn label transactions =
-            case [ (TxIn (txIdTx tx) (TxIx (fromIntegral ix)), booking)
-                 | tx <- transactions
-                 , (ix, out) <- zip [0 :: Int ..] (toList (tx ^. bodyTxL . outputsTxBodyL))
-                 , Just booking <- [registrationOfOutput out]
-                 ] of
-                [one] -> pure one
-                found -> fail (label <> ": the bundle's bodies create " <> show (length found) <> " booked requests, not one")
         booked label = do
-            transactions <- step label registerArgs payer
+            transactions <- step label registerArgs (setupPayer setup)
             (ref, booking) <- bookedIn label transactions
             onChain <- read' ref
             unless (registrationOfOutput onChain == Just booking) $ fail (label <> ": the chain holds another output than the bundle's booking")
@@ -7516,7 +7603,7 @@ registryExternalJourney _startMs socket lsq ltxs = do
     (secondRef, _) <- booked "second booking of the same identity, external"
     unless (firstRef /= secondRef) $ fail "the two bookings are one output"
     -- the first booking is folded by the other wallet from the registry's public history, signed offline from its vault
-    _ <- step "fold of the first booking, external" (foldArgs firstRef) folder
+    _ <- step "fold of the first booking, external" (foldArgs firstRef) (setupFolder setup)
     activeOutputs <- withinSecs 30 "query the checkpoint address" (queryUTxOs provider (roleAddress env0 Active))
     delivered <- case [out | (_, out) <- activeOutputs, holdsRegistrationToken env0 export out] of
         [one] -> pure one
@@ -7533,7 +7620,7 @@ registryExternalJourney _startMs socket lsq ltxs = do
         refundExpected = unCoin (secondOutput ^. coinTxOutL) - minimumTip params'
         returnWhenReached = do
             now <- nowMs
-            attempt <- try @SomeException (step "return of the second booking, external" (returnArgs secondRef) returner)
+            attempt <- try @SomeException (step "return of the second booking, external" (returnArgs secondRef) (setupReturner setup))
             case attempt of
                 Right transactions -> pure transactions
                 Left failure
@@ -7552,7 +7639,48 @@ registryExternalJourney _startMs socket lsq ltxs = do
     unless (returnerAfter - returnerBefore == minimumTip params' - returnFee) $ fail "the returner did not gain exactly the tip less the fee"
     spentRequest <- withinSecs 30 "query the returned request" (queryUTxOByTxIn provider (Set.singleton secondRef))
     unless (Map.null spentRequest) $ fail "the returned request is still unspent"
-    Dir.removeDirectoryRecursive scratch
+    Dir.removeDirectoryRecursive (setupScratch setup)
+
+{- | The advance of a registered key through the external route: an identity whose export holds its inception and its rotation is booked and folded
+(both external), then @ckeri registry advance@ stages the rotation for the payer's address, the owner inspects it, the vault signs it offline and Singular
+sends it; the checkpoint the node then holds is the successor the rotation writes, at the active token of the rotated key state.
+-}
+registryExternalAdvanceJourney :: Integer -> FilePath -> LSQChannel -> LTxSChannel -> IO ()
+registryExternalAdvanceJourney _startMs socket lsq ltxs = do
+    setup <- externalSetup socket lsq ltxs
+    exportPath <- getDataFileName "deployment-test/fixtures/spelling-export-r19.cesr"
+    exportBytes <- BS.readFile exportPath
+    inception <- either fail pure (parseInceptionExport exportBytes)
+    rotation <- either fail pure (parseRotationExport exportBytes)
+    let provider = setupProvider setup
+        env0 = setupEnv setup
+        step = setupStep setup
+        node = setupNode setup
+        files = setupFiles setup
+        registerArgs = ["registry", "register"] <> node <> files <> ["--kli-export", exportPath]
+        foldArgs request = ["registry", "fold"] <> node <> files <> ["--pending", requestText request]
+        advanceArgs = ["registry", "advance"] <> node <> files <> ["--aid", Text.unpack (inceptionAid inception), "--rotation-export", exportPath]
+        activeToken datum = do
+            outputs <- withinSecs 30 "query the checkpoint address" (queryUTxOs provider (roleAddress env0 Active))
+            case [out | (_, out) <- outputs, holdsCheckpointToken env0 datum out] of
+                [one] -> pure one
+                found -> fail ("the checkpoint address holds " <> show (length found) <> " outputs with the active token of that key state, not one")
+    registered <- step "booking of r19, external" registerArgs (setupPayer setup)
+    (ref, booking) <- bookedIn "booking of r19" registered
+    unless (requestKey booking == checkpointKey env0 inception) $ fail "the booked request is not the export's identity"
+    _ <- step "fold of r19, external" (foldArgs ref) (setupFolder setup)
+    delivered <- activeToken (inceptionDatum inception)
+    unless (rawInlineData delivered == Just (requestInitialDatum booking)) $ fail "the delivered checkpoint does not carry the committed datum"
+    facts <- case extractDatum delivered of
+        Just (V2 f) -> pure f
+        _ -> fail "the delivered checkpoint carries no version 2 datum"
+    successorFacts <- requireJust "the checkpoint cannot be advanced by the export's rotation" (rotatedLive facts (rotationDatum rotation))
+    advanced <- step "advance of r19 by its rotation, external" advanceArgs (setupPayer setup)
+    unless (length advanced == 1) $ fail ("the advance stages " <> show (length advanced) <> " transactions, not one")
+    successor <- activeToken (rotationDatum rotation)
+    unless (extractDatum successor == Just (V2 successorFacts)) $ fail "the successor the node holds is not the datum the rotation writes"
+    unless (datumKeyState (V2 successorFacts) == Just (rotationDatum rotation)) $ fail "the successor is not the key state the rotation signs"
+    Dir.removeDirectoryRecursive (setupScratch setup)
 
 -- | A vault of a devnet key under a passphrase, made by the code of the @singular@ command line.
 sealVaultOf :: SignKeyDSIGN Ed25519DSIGN -> FilePath -> String -> IO ()

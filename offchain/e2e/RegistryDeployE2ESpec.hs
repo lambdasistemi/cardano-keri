@@ -24,6 +24,7 @@ import CheckpointTxBuilder (
     attestedDeployJourney,
     registryBookingJourney,
     registryExternalJourney,
+    registryExternalAdvanceJourney,
     registryDeployJourney,
     spellingExportJourney,
     stagedFacadeDevnetStarted,
@@ -47,6 +48,10 @@ spec = do
         it
             "stages each command's bundle for the party's address with nothing sent, passes the pre-signing inspection and refuses its violated copies, signs from the party's vault offline, has Singular send it, and then finds the booking on the chain, the checkpoint delivered by the fold and the refund and tip of the return"
             (stagedFacadeDevnetStarted True 1_800 registryExternalJourney)
+    describe "#621 ckeri registry advance through the external route: booked and folded, then the rotation staged, inspected, signed offline, sent by Singular" $
+        it
+            "stages the advance of a registered key for the payer's address with nothing sent, passes the pre-signing inspection, signs offline, has Singular send it, and finds the successor the rotation writes at the active token of the rotated key state"
+            (stagedFacadeDevnetStarted True 1_800 registryExternalAdvanceJourney)
     describe "#553 ckeri registry fold signed with a wallet vault, through the installed command" $
         it
             "runs the registry journey with the folds signed from a vault made by the code of singular, the passphrase on descriptor 0, and refuses a vault the passphrase does not open with nothing spent"

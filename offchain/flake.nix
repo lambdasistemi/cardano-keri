@@ -1445,6 +1445,8 @@
                 e2e-tests --fail-on=empty --match "#351 ckeri registry register and fold" "$@"
                 # The same journey through the external route: staged bundles, inspected, signed offline, sent by Singular.
                 e2e-tests --fail-on=empty --match "#621 ckeri registry booking, fold and return through the external route" "$@"
+                # The advance of a registered key through the same route.
+                e2e-tests --fail-on=empty --match "#621 ckeri registry advance through the external route" "$@"
                 # The same journey with the folds signed from a wallet vault: it also fails when it runs no example.
                 exec e2e-tests --fail-on=empty --match "#553 ckeri registry fold signed with a wallet vault" "$@"
               '';

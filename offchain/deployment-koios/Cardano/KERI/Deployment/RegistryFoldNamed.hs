@@ -45,7 +45,6 @@ import Data.Bifunctor (first)
 import Data.ByteString (ByteString)
 import Data.IORef (newIORef, readIORef, writeIORef)
 import Singular.CLI.Steps (renderRefusal)
-import Singular.State.Refusal qualified as Singular (Refusal (NothingToFold))
 import Singular.Registry.TxBuilder.Internal (scriptFromBytes)
 import Singular.State.Fold (
     FoldFailure (..),
@@ -56,6 +55,7 @@ import Singular.State.Fold (
     attemptFold,
     requestKey,
  )
+import Singular.State.Refusal qualified as Singular (Refusal (NothingToFold))
 import Singular.State.Script (ScriptSource (..), StateScript (..))
 
 -- | What the fold is given: the registry's files, the requests it is told to fold and the paying address.

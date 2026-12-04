@@ -7681,7 +7681,6 @@ registryExternalAdvanceJourney _startMs socket lsq ltxs = do
     exportPath <- getDataFileName "deployment-test/fixtures/keripy-joint-handover.cesr"
     exportBytes <- BS.readFile exportPath
     inception <- either fail pure (parseInceptionExport exportBytes)
-    rotation <- either fail pure (parseRotationExport exportBytes)
     let provider = setupProvider setup
         env0 = setupEnv setup
         step = setupStep setup
@@ -7692,22 +7691,27 @@ registryExternalAdvanceJourney _startMs socket lsq ltxs = do
         advanceArgs = ["registry", "advance"] <> node <> files <> ["--aid", Text.unpack (inceptionAid inception), "--rotation-export", exportPath]
         activeToken datum = do
             outputs <- withinSecs 30 "query the checkpoint address" (queryUTxOs provider (roleAddress env0 Active))
-            case [out | (_, out) <- outputs, holdsCheckpointToken env0 datum out] of
+            case [held | held@(_, out) <- outputs, holdsCheckpointToken env0 datum out] of
                 [one] -> pure one
                 found -> fail ("the checkpoint address holds " <> show (length found) <> " outputs with the active token of that key state, not one")
     registered <- step "booking of the joint handover identity, external" registerArgs (setupPayer setup)
     (ref, booking) <- bookedIn "booking of the joint handover identity" registered
     unless (requestKey booking == checkpointKey env0 inception) $ fail "the booked request is not the export's identity"
     _ <- step "fold of the joint handover identity, external" (foldArgs ref) (setupFolder setup)
-    delivered <- activeToken (inceptionDatum inception)
+    deliveredAt <- activeToken (inceptionDatum inception)
+    let delivered = snd deliveredAt
     unless (rawInlineData delivered == Just (requestInitialDatum booking)) $ fail "the delivered checkpoint does not carry the committed datum"
     facts <- case extractDatum delivered of
         Just (V2 f) -> pure f
         _ -> fail "the delivered checkpoint carries no version 2 datum"
+    -- the protected registry's rotation is planned from the whole export, as the command plans it: the key state it writes is the joint handover's
+    (_, rotation) <-
+        either (fail . show) pure $
+            planAdvanceFor (Just 1) exportBytes [reEventBytes (inceptionEvidence inception)] (envOwner env0) deliveredAt
     successorFacts <- requireJust "the checkpoint cannot be advanced by the export's rotation" (rotatedLive facts (rotationDatum rotation))
     advanced <- step "advance of the joint handover identity by its rotation, external" advanceArgs (setupPayer setup)
     unless (length advanced == 1) $ fail ("the advance stages " <> show (length advanced) <> " transactions, not one")
-    successor <- activeToken (rotationDatum rotation)
+    successor <- snd <$> activeToken (rotationDatum rotation)
     unless (extractDatum successor == Just (V2 successorFacts)) $ fail "the successor the node holds is not the datum the rotation writes"
     unless (datumKeyState (V2 successorFacts) == Just (rotationDatum rotation)) $ fail "the successor is not the key state the rotation signs"
     Dir.removeDirectoryRecursive (setupScratch setup)

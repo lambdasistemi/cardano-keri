@@ -2,9 +2,9 @@
 
 {- |
 Module      : Cardano.KERI.Deployment.RegistryFoldNamed
-Description : Fold named booked registrations with public Singular's fold
+Description : Fold the named, or the discovered, booked registrations with public Singular's fold
 
-The folder names the booked requests; everything else is public. The registry's state is
+The folder names the booked requests or, naming none, leaves Singular's discovery to find them on the chain from the registry's state token (the provider returns the unspent outputs that carry the application's approval policy; docs/design/registry-as-mpfs.md, "Technical premise: discovery of booked requests"); everything else is public. The registry's state is
 rebuilt from the public history of its state token, the requests are read and authenticated
 from their public outputs, the batch, its validity window from the provider's tip and its
 balance are public Singular's, and the application is "Cardano.KERI.Deployment.RegistryApplication".
@@ -17,6 +17,7 @@ module Cardano.KERI.Deployment.RegistryFoldNamed (
     NamedFoldDone (..),
     NamedFoldStop (..),
     foldNamed,
+    refusedStop,
 ) where
 
 import Cardano.KERI.AID.Release (ReleaseIdentity)
@@ -43,6 +44,7 @@ import Cardano.Node.Client.Ledger (ConwayTx)
 import Data.Bifunctor (first)
 import Data.ByteString (ByteString)
 import Data.IORef (newIORef, readIORef, writeIORef)
+import Singular.CLI.Steps (renderRefusal)
 import Singular.Registry.TxBuilder.Internal (scriptFromBytes)
 import Singular.State.Fold (
     FoldFailure (..),
@@ -61,7 +63,7 @@ data NamedFoldInput = NamedFoldInput
     , namedIdentity :: !ReleaseIdentity
     , namedRecord :: !ReferenceRecord
     , namedPending :: ![TxIn]
-    -- ^ the booked requests to fold, each named by the output that holds it
+    -- ^ the booked requests to fold, each named by the output that holds it: Singular folds exactly these. None named: Singular discovers the requests on the chain and folds the greatest batch that fits
     , namedPayer :: !Addr
     }
 
@@ -135,7 +137,7 @@ foldNamed opened onAttempt input =
             Left failure -> pure (Left (NamedReadFailed (show failure)))
             Right (Left failure) -> pure (Left (NamedNotAcquired (show failure)))
             Right (Right (Left refusal)) ->
-                pure (Left (NamedFoldRefused (show (foldFailureReason refusal)) (fmap (first (map (\h -> (skippedRef h, show (skippedReason h))))) (foldFailureObserved refusal))))
+                pure (Left (refusedStop refusal))
             Right (Right (Right result)) -> do
                 last' <- newIORef Nothing
                 settled <- transactBuilt runtime (\attempt -> writeIORef last' (Just attempt) >> onAttempt attempt) (foldTransaction result)
@@ -160,3 +162,14 @@ folded pending =
             RegistrationRequest{} -> "registration"
             TerminationRequest{} -> "termination"
         }
+
+{- | What Singular's refusal of a fold is as the command's stop: Singular's own sentence for its reason, and every holder it left unspent
+with its reason and the foldable requests it counted, when it had observed them. Nothing is added to Singular's wording: a fold of nothing
+(a discovery that completed and found no request to fold) is Singular's 'NothingToFold' sentence, and is not a failed read of the provider,
+which is 'NamedReadFailed'.
+-}
+refusedStop :: FoldFailure -> NamedFoldStop
+refusedStop failure =
+    NamedFoldRefused
+        (renderRefusal (foldFailureReason failure))
+        (fmap (first (map (\h -> (skippedRef h, show (skippedReason h))))) (foldFailureObserved failure))

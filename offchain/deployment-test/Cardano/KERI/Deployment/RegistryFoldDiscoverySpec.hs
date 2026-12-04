@@ -33,9 +33,10 @@ import Cardano.KERI.Deployment.RegistryBookingChain (
     worldDeployment,
     worldReferences,
  )
-import Cardano.KERI.Deployment.RegistryBookingCommand (RegistryFoldSettings (..), runRegistryFoldOver)
+import Cardano.KERI.Deployment.RegistryBookingCommand (RegistryFoldSettings (..), renderNamedStop, runRegistryFoldOver)
 import Cardano.KERI.Deployment.RegistryBookingCommandSpec (runCaptured)
 import Cardano.KERI.Deployment.RegistryDeploySpec (Chain (..), noFaults, walletAddress, walletOutputs)
+import Cardano.KERI.Deployment.RegistryFoldNamed (NamedFoldStop (..), refusedStop)
 import Cardano.KERI.Deployment.RegistryProvider (Openers (..))
 import Cardano.KERI.Deployment.RegistryTestSupport (testKeyFile, testProvider)
 import Cardano.KERI.Deployment.RegistryTokenFixture (worldResolver, worldToken)
@@ -50,7 +51,8 @@ import Data.Text qualified as T
 import Singular.CLI.FlagGroup (Signer (..))
 import Singular.Registry.LedgerProvider (OutputQuery (..), Session (..))
 
-import Singular.State.Fold (Application (..))
+import Singular.State.Fold (Application (..), FoldFailure (..), SkipReason (..), SkippedHolder (..))
+import Singular.State.Refusal (Refusal (..))
 import System.Directory (createDirectory, withCurrentDirectory)
 import System.Environment (getEnv)
 import System.Exit (ExitCode (..))
@@ -154,3 +156,21 @@ spec = describe "#631 ckeri registry fold: the booked request is found on the ch
         -- and it is neither the refusal of a missing --pending nor Singular's diagnostic of a completed, empty discovery, which is the devnet journey's own evidence
         runError ran `shouldSatisfy` (not . ("pending-missing" `isInfixOf`))
         runError ran `shouldSatisfy` (not . ("there is nothing to fold yet" `isInfixOf`))
+    describe "a fold of nothing is Singular's own refusal, and a failed provider read is another stop" $ do
+        it "a completed discovery that found nothing to fold: Singular's sentence, the holders it left and the foldable requests it counted, then the zero-spend line; not a failed read" $
+            case walletOutputs of
+                [] -> expectationFailure "the fixture holds no output"
+                ((ref, _) : _) -> do
+                    let observed = Just ([SkippedHolder ref HeldAtKeyAddress], 0)
+                        lined = renderNamedStop (refusedStop (FoldFailure NothingToFold observed))
+                    lined `shouldSatisfy` any ("there is nothing to fold yet" `isInfixOf`)
+                    lined `shouldSatisfy` any ("skipped: " `isInfixOf`)
+                    lined `shouldSatisfy` any ("left: 0" `isInfixOf`)
+                    last lined `shouldBe` "nothing was submitted; nothing was spent"
+                    lined `shouldSatisfy` all (not . ("could not be read" `isInfixOf`))
+                    lined `shouldSatisfy` all (not . ("NothingToFold" `isInfixOf`))
+        it "a failed provider read: the typed failure named as a read that could not be made, never Singular's sentence for an empty discovery" $ do
+            let lined = renderNamedStop (NamedReadFailed "BackendReadFailure \"the provider served no protocol parameters\"")
+            lined `shouldSatisfy` any ("the provider could not be read" `isInfixOf`)
+            lined `shouldSatisfy` any ("BackendReadFailure" `isInfixOf`)
+            lined `shouldSatisfy` all (not . ("there is nothing to fold yet" `isInfixOf`))

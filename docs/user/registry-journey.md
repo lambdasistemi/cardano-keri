@@ -76,11 +76,12 @@ pending="$(jq -r '.["booking-output"] // empty' booking.json)"
 [[ $pending =~ ^[0-9a-f]{64}#[0-9]+$ ]]
 ```
 
-Bob uses his own wallet and the public request reference before its deadline. The example takes the reference from the receipt so you can follow this particular booking. The command does not look the reference up: it requires `--pending`, authenticates the output on the chain, and no supported command lists a registry's pending requests, so Bob must be given the reference; finding it from the registry state token alone is not available ([#631](https://github.com/lambdasistemi/cardano-keri/issues/631)). The provider rebuilds the registry state from its public history. A successful fold prints `fold-transaction`. A repeated `--pending` names another request in the same batch. An incomplete history stops the fold. [How Singular folds requests](https://lambdasistemi.github.io/singular/docs/folding-requests/)
+Bob uses his own wallet and nothing of Alice's: the registry's state token, the provider and his vault. The command finds Alice's booked request on the chain: the provider returns the unspent outputs that carry the registry application's approval policy, and Singular's discovery selects the requests it can fold, takes the registry's state from its public history, and folds the greatest batch that fits. Bob folds before the request's deadline. A successful fold prints `fold-transaction`, and its `folded` list names each request it folded, so Bob and Alice can compare it with the `booking-output` of Alice's receipt, as the second command below does. `--pending <transaction id>#<index>`, repeated, names the requests to fold instead; Singular then folds exactly those. When nothing is left to fold the command refuses and submits nothing, and a provider that cannot return the whole answer or the whole history stops the fold. [How Singular folds requests](https://lambdasistemi.github.io/singular/docs/folding-requests/)
 
 ```bash
 "$ckeri" registry fold "${chain[@]}" "${release[@]}" --state-token "$STATE_TOKEN" "${bob[@]}" \
-  --pending "$pending" 3<"$BOB_PASSPHRASE_FILE"
+  3<"$BOB_PASSPHRASE_FILE" | tee fold.json
+jq -e --arg booked "$pending" 'any(.folded[]; .output == $booked)' fold.json
 ```
 
 ## Read the checkpoint

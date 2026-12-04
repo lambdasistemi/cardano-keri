@@ -295,7 +295,7 @@ ownShapes = \case
             <> [(False, "--release-identity-out"), (False, "--reference-record-out"), (False, "--reference-lovelace")]
     Register -> [(True, "--kli-export"), (False, "--deposit")]
     Advance -> [(True, "--aid"), (True, "--rotation-export")]
-    Fold -> [(True, "--pending")]
+    Fold -> [(False, "--pending")]
     Return -> [(True, "--request")]
 
 {- | An external signer's address must belong to a test network, as the mainnet magic is refused by the shared reader: the refusal comes right after

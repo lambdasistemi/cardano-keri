@@ -12,7 +12,12 @@ node simulator/consumer-js-mutants.mjs "$consumer_mutation_receipts"
 (
   cd lean
   lake build CardanoKeri.JointWitnessRotation
-  lake env lean --run JointWitnessVectors.lean | cmp - joint-witness-vectors.json
+  lake env lean --run JointWitnessVectors.lean | node -e '
+    const {readFileSync} = require("node:fs");
+    if (!readFileSync(0).equals(readFileSync("joint-witness-vectors.json"))) {
+      console.error("joint-witness-vectors.json differs from the Lean output");
+      process.exit(1);
+    }'
 )
 node simulator/checkpoint-system-checks.mjs
 # Concrete consumer identity bytes (#489): the committed vectors are the Lean's

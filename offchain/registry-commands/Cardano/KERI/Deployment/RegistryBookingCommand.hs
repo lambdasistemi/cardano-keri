@@ -731,6 +731,7 @@ renderRefusal :: Refusal -> String
 renderRefusal = \case
     DeploymentDisagrees message -> "deployment-disagrees: " <> message
     ReferenceOutputsMissing refs -> "reference-outputs-missing: " <> unwords (map renderTxIn refs)
+    IneligibleInception reason -> "ineligible inception: " <> reason
     AlreadyRegistered key -> "already registered in this registry: the active token of " <> hex key <> " stands at the checkpoint validator's address"
     BookingWidthBelowSlotLength width slot ->
         "booking-width-below-slot-length: the registry's booking width " <> show width <> " ms is shorter than a slot of " <> show slot <> " ms"

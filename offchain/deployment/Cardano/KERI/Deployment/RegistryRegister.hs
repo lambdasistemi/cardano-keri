@@ -50,6 +50,7 @@ import Cardano.KERI.Deployment.RegistryTransactions (
     RegistryDeployment (..),
     ValidityPlan,
     bookRegistrations,
+    eligibleOpening,
     checkpointAddress,
     mintHashProof,
     registrationRecord,
@@ -204,6 +205,7 @@ booking attemptRef premintRef rt report request = runExceptT $ do
         deposit = fromMaybe floorDeposit (registerDeposit request)
         width = bookingWidth (registryParameters terms)
     -- what the chain alone shows: the key's active token at the checkpoint validator's address
+    either (throwE . RegisterRefused . IneligibleInception) pure (eligibleOpening deployment export)
     held <- reading (rtUtxosAt rt (checkpointAddress deployment))
     when (any (holdsActive deployment key . snd) held) $
         throwE (RegisterRefused (AlreadyRegistered key))

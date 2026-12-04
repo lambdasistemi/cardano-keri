@@ -220,6 +220,7 @@ renderBoundary = \case
 data Refusal
     = DeploymentDisagrees !String
     | ReferenceOutputsMissing ![TxIn]
+    | IneligibleInception !String
     | AlreadyRegistered !ByteString
     | BookingWidthBelowSlotLength !Integer !Integer
     | StaleOrUnavailableRegistryState !(Maybe ByteString)

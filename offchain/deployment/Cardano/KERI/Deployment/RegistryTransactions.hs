@@ -53,6 +53,7 @@ module Cardano.KERI.Deployment.RegistryTransactions (
     Funding (..),
     BookedRequest (..),
     bookRegistrations,
+    eligibleOpening,
     burnAttestations,
     returnRequestsBurning,
     mintHashProof,
@@ -159,7 +160,7 @@ import Cardano.KERI.AID.E2E.FoldGuard (FoldRefusal (..), foldRefusal)
 import Cardano.KERI.AID.E2E.MpfProof (prove)
 import Cardano.KERI.AID.E2E.MpfTrie qualified as Trie
 import Cardano.KERI.Deployment.AdvanceAttestationScripts (AdvanceAttestation (..))
-import Cardano.KERI.Deployment.KEL (InceptionExport (..))
+import Cardano.KERI.Deployment.KEL (InceptionExport (..), witnessedInception, renderRotationRefusal)
 import Cardano.KERI.Deployment.Registry (
     RegistryScripts (..),
     RegistryTerms (..),
@@ -339,6 +340,7 @@ data RegistryTransactionError
       TransactionTooLarge !Integer !Integer
     | -- | a booking of no request
       NothingToBook
+    | InceptionCannotBeBooked !String
     | -- | the output given as the hash proof of a request does not hold the one token the request's inception names
       ProofIsNotTheInceptions !TxIn
     | -- | two requests of one transaction name the exact same output as their hash proof: one output is spent once
@@ -624,6 +626,12 @@ publishOutputs end parameters payer outputs =
                 & vldtTxBodyL .~ endOnly end
             )
 
+-- | The signed opening the selected registry can enroll.
+eligibleOpening :: RegistryDeployment -> InceptionExport -> Either String ()
+eligibleOpening deployment opening = case registryMaxEquivocators (deploymentTerms deployment) of
+    Nothing -> Right ()
+    Just _ -> first renderRotationRefusal (witnessedInception opening)
+
 configurationDatum :: RegistryDeployment -> ApplicationParameters -> PLC.Data
 configurationDatum deployment parameters =
     let checkpoint = ScriptCredential (scriptHashBytes (checkpointHash deployment))
@@ -737,6 +745,7 @@ bookRegistrations ::
     Budgets ->
     Either RegistryTransactionError BuiltTransaction
 bookRegistrations parameters deployment references payer requests validity difference budgets = do
+    forM_ requests $ first InceptionCannotBeBooked . eligibleOpening deployment . bookedInception
     when (null requests) $ Left NothingToBook
     case [ref | (ref : later) <- tails (map (fst . bookedProof) requests), ref `elem` later] of
         reused : _ -> Left (ProofOutputReused reused)

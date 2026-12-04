@@ -125,10 +125,12 @@ size = SBS.length . artifactProgram
 spec :: Spec
 spec = describe "the registry of the attested generation" $ do
     it "derives both protected mint policies for a joint-witness release identity" $ do
-        (historical, current) <- blueprints
+        (historical, archived) <- blueprints
+        current <- getEnv "KERI_ATTESTED_BLUEPRINT" >>= loadBlueprint >>= either fail pure
         (_, ordinary) <- derive 0
         let identity = (releaseIdentityOf terms (attestedScripts ordinary)){riMaxEquivocators = Just 1}
             protectedTerms = termsOfIdentity identity
+        deriveAttestedRegistryScripts stateTemplate protectedTerms (seed 0) archived `shouldSatisfy` isLeft
         protected <- either fail pure (deriveAttestedRegistryScripts stateTemplate protectedTerms (seed 0) current)
         artifactBlueprintTitle (scriptsAttestation (attestedScripts protected))
             `shouldBe` "booking_attestation.witnessed_booking.mint"

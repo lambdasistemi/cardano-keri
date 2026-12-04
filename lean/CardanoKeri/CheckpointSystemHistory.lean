@@ -8,7 +8,7 @@ namespace CardanoKeri.Checkpoint
 first. The initial state fixes the deployment and every edge is a SysStep. -/
 inductive SystemHistory (p : Params) (env : SystemEnv) (deployment : Deployment) :
     List (Sys × Sys) → Sys → Prop where
-  | init : SystemHistory p env deployment [] (Sys.init deployment)
+  | init (profile : WitnessProfile := .abandoned) : SystemHistory p env deployment [] (Sys.init deployment profile)
   | step {edges before after} : SystemHistory p env deployment edges before →
       SysStep p env before after → SystemHistory p env deployment ((before, after) :: edges) after
 
@@ -17,7 +17,7 @@ history from initialization containing precisely accepted system steps. -/
 theorem reachable_has_system_history {p : Params} {env : SystemEnv} {s : Sys}
     (reachable : SysReach p env s) : ∃ deployment edges, SystemHistory p env deployment edges s := by
   induction reachable with
-  | init d => exact ⟨d, [], .init⟩
+  | init d profile => exact ⟨d, [], .init profile⟩
   | step _ next ih =>
     obtain ⟨d, edges, previous⟩ := ih
     exact ⟨d, _, .step previous next⟩
@@ -107,7 +107,7 @@ theorem pending_conviction_in_system_history {p env d edges s aid key}
 private theorem history_snapshots {p env d edges s} (history : SystemHistory p env d edges s) :
     OriginsReachable s ∧ PendingReachable s := by
   induction history with
-  | init => exact ⟨(CertifiedSys.init _).origins, (CertifiedSys.init _).pending⟩
+  | init => exact ⟨(CertifiedSys.init _ _).origins, (CertifiedSys.init _ _).pending⟩
   | step _ step ih => exact sysstep_snapshot_reachability p env ih.1 ih.2 step
 
 /-- Given the actual system path to a booking, when the economic entry is
@@ -248,7 +248,7 @@ theorem newly_retired_leaf_has_recorded_fold {p env d edges s next aid}
   have reach : SysReach p env s := by
     clear step wasLive retired
     induction history with
-    | init => exact .init _
+    | init profile => exact .init _ profile
     | step _ event ih => exact .step ih event
   have prior : s.states aid ≠ .convicted := by
     intro convicted
@@ -281,53 +281,56 @@ theorem newly_retired_leaf_has_recorded_fold {p env d edges s next aid}
   | reveal e => obtain ⟨_, _, _, _, _, rfl⟩ := e; exact False.elim (prior terminal)
   | sweep e => obtain ⟨_, _, _, _, rfl⟩ := e; exact False.elim (prior terminal)
 
-private def WritersAuthenticated (s : Sys) : Prop :=
-  ∀ aid history, s.writers aid = some history → history.authenticated aid = true
+private def WritersQualified (s : Sys) : Prop :=
+  ∀ aid history, s.writers aid = some history → s.witnessProfile.qualified aid history = true
 
-private theorem initial_writer_authenticated {env : Env} {aid datum history}
-    (installed : env.initialHistory aid datum = some history) : history.authenticated aid = true := by
-  obtain ⟨_, _, _, _, _, _, _, _, valid, _, rfl⟩ := Env.initialHistory_opening installed
-  exact valid
+private theorem initial_writer_qualified {s : Sys} {env : Env} {aid datum history}
+    (installed : s.initialHistory env aid datum = some history) :
+    s.witnessProfile.qualified aid history = true := by
+  have guard := (Option.filter_eq_some_iff.mp installed).2
+  cases history with
+  | inception => exact guard
+  | rotation => cases guard
 
-private theorem rotation_writer_authenticated {s : Sys} {env : Env} {aid sn history}
-    (prior : WritersAuthenticated s) (accepted : s.rotationHistory env aid sn = some history) :
-    history.authenticated aid = true := by
+private theorem rotation_writer_qualified {s : Sys} {env : Env} {aid sn history}
+    (prior : WritersQualified s) (accepted : s.rotationHistory env aid sn = some history) :
+    s.witnessProfile.qualified aid history = true := by
   unfold Sys.rotationHistory at accepted
   split at accepted <;> try contradiction
   split at accepted <;> try contradiction
   split at accepted <;> simp_all
   subst history
-  simp_all [EventHistory.authenticated, EventHistory.datum_commitments, WritersAuthenticated]
+  simp_all [WitnessProfile.qualified, EventHistory.datum_commitments, WritersQualified]
 
-private theorem local_writer_authenticated {s : Sys} {env : Env} {aid action history}
-    (prior : WritersAuthenticated s) (stored : (s.localWriter env aid action).join = some history) :
-    history.authenticated aid = true := by
+private theorem local_writer_qualified {s : Sys} {env : Env} {aid action history}
+    (prior : WritersQualified s) (stored : (s.localWriter env aid action).join = some history) :
+    s.witnessProfile.qualified aid history = true := by
   cases action <;> simp [Sys.localWriter] at stored
   case convict => split at stored <;> contradiction
   case rotate sn op payee =>
     cases found : s.rotationHistory env aid sn <;> simp [found] at stored
     subst history
-    exact rotation_writer_authenticated prior found
+    exact rotation_writer_qualified prior found
   case freeze sn payee =>
     cases found : s.rotationHistory env aid sn <;> simp [found] at stored
 
-private theorem set_writers_authenticated {s : Sys} {aid st writer}
-    (prior : WritersAuthenticated s)
-    (valid : ∀ h : EventHistory, writer = some h → h.authenticated aid = true) :
-    WritersAuthenticated (s.set aid st writer) := by
+private theorem set_writers_qualified {s : Sys} {aid st writer}
+    (prior : WritersQualified s)
+    (valid : ∀ h : EventHistory, writer = some h → s.witnessProfile.qualified aid h = true) :
+    WritersQualified (s.set aid st writer) := by
   intro a h stored
   by_cases same : a = aid
   · subst a
-    cases writer <;> simp_all [Sys.set, WritersAuthenticated]
+    cases writer <;> simp_all [Sys.set, WritersQualified]
   · exact prior a h (by simpa [Sys.set, same] using stored)
 
 /-- Given a system reachable from its deployment, when the stored writer of
 an identifier is read, then every event back to its registration authenticates
 under that identifier and the predecessor installed by the preceding event. -/
-theorem reachable_writer_authenticated {p : Params} {env : SystemEnv} {s : Sys}
+theorem reachable_writer_qualified {p : Params} {env : SystemEnv} {s : Sys}
     (reachable : SysReach p env s) {aid history} (stored : s.writers aid = some history) :
-    history.authenticated aid = true := by
-  suffices all : WritersAuthenticated s from all aid history stored
+    s.witnessProfile.qualified aid history = true := by
+  suffices all : WritersQualified s from all aid history stored
   clear stored history aid
   induction reachable with
   | init => intro a h absent; cases absent
@@ -336,14 +339,14 @@ theorem reachable_writer_authenticated {p : Params} {env : SystemEnv} {s : Sys}
     | register registration =>
       obtain ⟨a, now, refund, pool, flow, st, rp, re, cfg, receipt, b, origin,
         _, _, _, _, facts, rfl⟩ := registration
-      apply set_writers_authenticated (st := st) prior
+      apply set_writers_qualified (st := st) prior
       intro h installed
       cases installed
-      exact initial_writer_authenticated facts.2
+      exact initial_writer_qualified facts.2
     | «local» transition =>
       obtain ⟨a, action, now, flow, st, _, _, _, rfl⟩ := transition
-      have valid := set_writers_authenticated (aid := a) (st := st) prior
-        (fun _ stored => local_writer_authenticated (action := action) (env := env a) prior stored)
+      have valid := set_writers_qualified (aid := a) (st := st) prior
+        (fun _ stored => local_writer_qualified (action := action) (env := env a) prior stored)
       unfold Sys.retireRevealed
       cases action.revealed <;> exact valid
     | book booking =>
@@ -351,10 +354,16 @@ theorem reachable_writer_authenticated {p : Params} {env : SystemEnv} {s : Sys}
       exact prior
     | complete completion =>
       obtain ⟨_, _, _, _, rfl⟩ := completion
-      exact set_writers_authenticated (st := .convicted) prior (by simp)
+      exact set_writers_qualified (st := .convicted) prior (by simp)
     | openCommitment event => obtain ⟨_, _, _, rfl⟩ := event; exact prior
     | reveal event => obtain ⟨_, _, _, _, _, rfl⟩ := event; exact prior
     | sweep event => obtain ⟨_, _, _, _, rfl⟩ := event; exact prior
+
+/-- Given an installed writer, the profile-specific history check implies ordinary authentication. -/
+theorem reachable_writer_authenticated {p : Params} {env : SystemEnv} {s : Sys}
+    (reachable : SysReach p env s) {aid history} (stored : s.writers aid = some history) :
+    history.authenticated aid = true :=
+  WitnessProfile.authenticated (reachable_writer_qualified reachable stored)
 
 /-- Given a reachable rotated writer and the datum bound to it, when one rival
 is presented, then the conviction comparison accepts exactly KERI duplicity
@@ -467,7 +476,7 @@ private theorem reachable_live_writers {p env s} (reach : SysReach p env s) : Li
       generalize src : before.states aid = prior at executed
       cases executed
       cases target
-      exact inception_position facts.2
+      exact inception_position (Sys.initialHistory_opened facts.2)
     | «local» event =>
       obtain ⟨aid, action, now, flow, st, ordinary, executed, checked, rfl⟩ := event
       have valid := set_live_writers old (local_position old ordinary executed checked.2)
@@ -547,7 +556,7 @@ theorem reachable_writer_datum {p env s} (reach : SysReach p env s) (aid : AID) 
     cases step with
     | register event =>
       obtain ⟨a, _, _, _, _, st, _, _, _, _, _, _, _, _, _, _, facts, rfl⟩ := event
-      exact set_data_matches (st := st) (spend := none) prior (registration_extends facts.2 _)
+      exact set_data_matches (st := st) (spend := none) prior (registration_extends (Sys.initialHistory_opened facts.2) _)
     | «local» event =>
       obtain ⟨a, act, _, _, st, _, _, _, rfl⟩ := event
       have next := set_data_matches (st := st) (spend := st.producingSpend (env a)) prior

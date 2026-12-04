@@ -28,6 +28,7 @@ module Cardano.KERI.Deployment.RegistryReadback (
     TransitionEvidence (..),
     readCheckpoint,
     writerOf,
+    verifyInstalledWriter,
     signedDigest,
 ) where
 
@@ -38,7 +39,9 @@ import Cardano.KERI.AID.Checkpoint.Datum (
     CheckpointDatum (..),
     CheckpointDatumV2 (..),
     KeyMaterial (..),
+    KeyStateView,
     checkpointDatumFromData,
+    datumKeyState,
  )
 import Cardano.KERI.AID.Checkpoint.EventDecoder (
     DecodedEstablishmentEvent (..),
@@ -47,7 +50,7 @@ import Cardano.KERI.AID.Checkpoint.EventDecoder (
 import Cardano.KERI.AID.Checkpoint.Registration (proofTokenName)
 import Cardano.KERI.AID.E2E.Datum (rawInlineData)
 import Cardano.KERI.Deployment.AdvanceAttestationScripts (AdvanceAttestation (..))
-import Cardano.KERI.Deployment.Registry (RegistryScripts (..))
+import Cardano.KERI.Deployment.Registry (RegistryScripts (..), RegistryTerms (registryMaxEquivocators))
 import Cardano.KERI.Deployment.RegistryAdvance (WriterMissing (..))
 import Cardano.KERI.Deployment.RegistryRequest (registrationOfOutput)
 import Cardano.KERI.Deployment.RegistryTransactions (
@@ -55,7 +58,9 @@ import Cardano.KERI.Deployment.RegistryTransactions (
     applicationPolicyId,
     approval,
     attestationPolicyId,
+    checkpointAddress,
     deploymentScripts,
+    matchesJointConfiguration,
     outputReferenceOf,
     statePolicyId,
  )
@@ -65,7 +70,7 @@ import Cardano.Ledger.Alonzo.TxWits (Redeemers (..))
 import Cardano.Ledger.Api.Scripts.Data (Data (..))
 import Cardano.Ledger.Api.Tx (bodyTxL, witsTxL)
 import Cardano.Ledger.Api.Tx.Body (inputsTxBodyL, mintTxBodyL)
-import Cardano.Ledger.Api.Tx.Out (TxOut, valueTxOutL)
+import Cardano.Ledger.Api.Tx.Out (TxOut, addrTxOutL, valueTxOutL)
 import Cardano.Ledger.Api.Tx.Wits (rdmrsTxWitsL)
 import Cardano.Ledger.BaseTypes (txIxToInt)
 import Cardano.Ledger.Conway (ConwayEra)
@@ -73,6 +78,9 @@ import Cardano.Ledger.Conway.Scripts (ConwayPlutusPurpose (..))
 import Cardano.Ledger.Mary.Value (AssetName (..), MaryValue (..), MultiAsset (..), PolicyID (..))
 import Cardano.Ledger.TxIn (TxId, TxIn (..))
 import Cardano.Node.Client.Ledger (ConwayTx)
+import Control.Monad (unless)
+import Control.Monad.Trans.Class (lift)
+import Control.Monad.Trans.Except (ExceptT (..), runExceptT, throwE)
 import Data.Bifunctor (first)
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
@@ -81,7 +89,7 @@ import Data.Either (lefts, rights)
 import Data.Foldable (toList)
 import Data.List (find)
 import Data.Map.Strict qualified as Map
-import Data.Maybe (fromMaybe, isJust)
+import Data.Maybe (fromMaybe, isJust, mapMaybe)
 import Data.Set qualified as Set
 import Lens.Micro ((^.))
 import PlutusCore.Data qualified as PLC
@@ -452,6 +460,24 @@ classify generation holds tx (spentIn, spentOut) successorRef = case spendRedeem
             | otherwise -> Nothing
         ActionOther _ -> Nothing
 
+-- | Bind replay evidence to the live genesis configuration, checkpoint datum and the transactions that wrote it.
+verifyInstalledWriter :: RegistryDeployment -> Session w IO -> TxIn -> Readback -> [ByteString] -> KeyStateView -> IO (Either String ())
+verifyInstalledWriter deployment session configuration readback claimed tip = runExceptT $ do
+    let ref = readbackCheckpoint readback
+        at input = do
+            found <- ExceptT (fmap (first show) (outputs session (AtTxIn input)))
+            case value found of
+                [(actual, out)] | actual == input -> pure out
+                _ -> throwE "the provider did not return the named live output"
+    configured <- at configuration
+    unless (matchesJointConfiguration deployment configured) $
+        throwE "the on-chain configuration does not bind the supplied protected identity"
+    checkpoint <- at ref
+    unless (checkpoint ^. addrTxOutL == checkpointAddress deployment && (rawInlineData checkpoint >>= checkpointDatumFromData >>= datumKeyState) == Just tip) $
+        throwE "the replayed writer differs from the installed checkpoint datum"
+    installed <- lift (writerOf deployment session (readbackIdentifier readback) ref) >>= either (throwE . show) pure
+    unless (installed == claimed) (throwE "the claimed event bytes differ from the installed writer")
+
 {- | The signed events that wrote a checkpoint output, oldest first, as the chain carries them: the walk of the
 readback, back from the producing transaction to the fold, the successor output carried at every step. The
 inception is the evidence of the Issue entry at the output index of the booking the fold consumed, and each rotation
@@ -518,7 +544,7 @@ writerOf deployment session identifier checkpoint@(TxIn creating _) =
                 checkpointPolicy = scriptHashBytes (artifactScriptHash (scriptsCheckpoint (deploymentScripts deployment)))
                 named =
                     [ evidence
-                    | PLC.Constr 0 [PLC.Constr 0 [PLC.Constr 0 [PLC.I action, PLC.B policy, PLC.Constr 0 [PLC.Constr 0 [PLC.B txid, PLC.I index]]], PLC.Constr 0 (PLC.B raw : _)], PLC.I continues] <- claims
+                    | PLC.Constr 0 [PLC.Constr 0 [PLC.Constr 0 [PLC.I action, PLC.B policy, PLC.Constr 0 [PLC.Constr 0 [PLC.B txid, PLC.I index]]], PLC.Constr 0 (PLC.B raw : _)], PLC.I continues] <- mapMaybe entryOf claims
                     , action == 1
                     , policy == checkpointPolicy
                     , txid == spentId
@@ -531,6 +557,15 @@ writerOf deployment session identifier checkpoint@(TxIn creating _) =
                 [bytes] | not (BS.null bytes) -> pure (Right bytes)
                 [_] -> either (Left . WriterEvidenceAbsent) Right <$> proofOpeningOf tx
                 _ -> pure (Left (WriterEvidenceAbsent "the advance carries contradictory claims for the checkpoint's output"))
+    -- The protected issuance wraps each continued claim with its outgoing
+    -- receipts. Only the format of this authenticated deployment is eligible.
+    entryOf raw = case (registryMaxEquivocators (deploymentTerms deployment), raw) of
+        (Nothing, entry@(PLC.Constr 0 [_, PLC.I _])) -> Just entry
+        (Just _, PLC.Constr 0 [entry@(PLC.Constr 0 [_, PLC.I _]), PLC.List receipts])
+            | all indexedSignature receipts -> Just entry
+        _ -> Nothing
+    indexedSignature (PLC.List [PLC.I index, PLC.B sig]) = index >= 0 && BS.length sig == 64
+    indexedSignature _ = False
     claimsOf tx = do
         policies <- deploymentPolicies deployment
         let Redeemers redeemers = historicalTx tx ^. witsTxL . rdmrsTxWitsL

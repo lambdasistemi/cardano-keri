@@ -21,6 +21,7 @@ module Cardano.KERI.AID.Checkpoint.AdvanceAttestation (
     factIssueData,
     factBurnData,
     changeIssueData,
+    jointChangeIssueData,
     changeBurnData,
     advanceEnvelopeData,
     datumFrozen,
@@ -30,6 +31,7 @@ module Cardano.KERI.AID.Checkpoint.AdvanceAttestation (
 
 import Cardano.KERI.AID.Checkpoint.Datum (blake2b_256, canonicalCbor)
 import Cardano.KERI.AID.Checkpoint.Qualified (keyPayload)
+import Cardano.KERI.AID.Checkpoint.Wire (signatureListData)
 import Data.ByteString (ByteString)
 import PlutusCore.Data (Data (..))
 import PlutusTx.Builtins.Internal (BuiltinData (..))
@@ -143,6 +145,11 @@ observer envelope (claim and evidence) and the index of its successor output.
 -}
 changeIssueData :: [(Data, Integer)] -> Data
 changeIssueData claims = Constr 0 [List [Constr 0 [envelope, I index] | (envelope, index) <- claims]]
+
+-- | Each protected change carries the old-roster receipts for its own envelope.
+jointChangeIssueData :: [(Data, Integer, [(Int, ByteString)])] -> Data
+jointChangeIssueData claims =
+    Constr 0 [List [Constr 0 [Constr 0 [envelope, I index], signatureListData outgoing] | (envelope, index, outgoing) <- claims]]
 
 -- | The change policy's Burn redeemer: nothing is minted.
 changeBurnData :: Data

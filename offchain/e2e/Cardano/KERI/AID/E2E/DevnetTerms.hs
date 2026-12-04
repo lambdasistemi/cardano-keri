@@ -36,5 +36,6 @@ devnetTerms =
                 , bookingWidth = 5_000
                 }
         , registryMinimumAda = releaseMinimumAda
+        , registryMaxEquivocators = Nothing
         , registryTerminationCarrier = releaseTerminationCarrier
         }

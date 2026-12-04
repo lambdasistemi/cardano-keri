@@ -63,20 +63,20 @@ def issue (i : Interpretation) (env : Env) (release : PublishedRelease) (reads :
     | .spend .. => false) (o.actions.filterMap (claimAt i release o))
 
 /-- Joint booking verdict for the relying application and its evidence issuer. -/
-def admitted (i : Interpretation) (env : Env) (rp : Registry.Params) (cp : Checkpoint.Params)
+def admittedWithEvidence (i : Interpretation) (env : Env) (rp : Registry.Params) (cp : Checkpoint.Params)
     (release : PublishedRelease) (reads : Reads) (emptyName : Nat) (o : Observation) : Bool :=
   Application.accepted i env rp cp release o && issue i env release reads emptyName o
 
 /-- Given an admitted booking, when its indexed registration is opened, then
 the existing application gate required +1 and the issuer verified this datum. -/
 theorem admitted_evidence {i env rp cp release reads emptyName o index output data}
-    (ok : admitted i env rp cp release reads emptyName o = true)
+    (ok : admittedWithEvidence i env rp cp release reads emptyName o = true)
     (booked : Application.Action.bookRegistration index ∈ o.actions)
     (found : o.outputs[index]? = some output)
     (registered : decoded i.decode output = some (.registration data)) :
     Assets.mintQty o.assets (env.bookingAsset release index data) = 1 ∧
       verify i reads o index data.initialDatum = true := by
-  simp only [admitted, issue, Attestation.Policy.authorizes, Bool.and_eq_true, List.all_eq_true] at ok
+  simp only [admittedWithEvidence, issue, Attestation.Policy.authorizes, Bool.and_eq_true, List.all_eq_true] at ok
   obtain ⟨app, checks, _⟩ := ok
   refine ⟨accepted_booking_has_inception i env rp cp release o app booked found registered, ?_⟩
   have member : Attestation.Claim.book release.applicationPolicy index data.initialDatum data.deposit ∈
@@ -88,7 +88,7 @@ theorem admitted_evidence {i env rp cp release reads emptyName o index output da
 the holding, then its public identifier yields the same kind that passed the
 booking check. The reader needs only the datum and prefix decoders. -/
 theorem delivered_kind {i env rp cp release reads emptyName o index output data holding fold}
-    (ok : admitted i env rp cp release reads emptyName o = true)
+    (ok : admittedWithEvidence i env rp cp release reads emptyName o = true)
     (booked : Application.Action.bookRegistration index ∈ o.actions)
     (found : o.outputs[index]? = some output)
     (registered : decoded i.decode output = some (.registration data))
@@ -109,7 +109,7 @@ theorem delivered_kind {i env rp cp release reads emptyName o index output data 
 the controller's signed inception is opened, then its only inception key is
 the datum's qualified identifier and its numeric signing threshold is one. -/
 theorem admitted_basic_sole_key {i env rp cp release reads emptyName o index output data d transferable}
-    (ok : admitted i env rp cp release reads emptyName o = true)
+    (ok : admittedWithEvidence i env rp cp release reads emptyName o = true)
     (booked : Application.Action.bookRegistration index ∈ o.actions)
     (found : o.outputs[index]? = some output)
     (registered : decoded i.decode output = some (.registration data))
@@ -132,7 +132,7 @@ theorem admitted_basic_sole_key {i env rp cp release reads emptyName o index out
 the identifier binds that same body, its next threshold fits its commitments,
 and the controller signature threshold is satisfied. -/
 theorem admitted_opening_fields {i env rp cp release reads emptyName o index output data d bytes e k}
-    (ok : admitted i env rp cp release reads emptyName o = true)
+    (ok : admittedWithEvidence i env rp cp release reads emptyName o = true)
     (booked : Application.Action.bookRegistration index ∈ o.actions)
     (found : o.outputs[index]? = some output)
     (registered : decoded i.decode output = some (.registration data))
@@ -152,7 +152,7 @@ theorem admitted_opening_fields {i env rp cp release reads emptyName o index out
 indexed evidence and uses the same public decoders, it installs that booking's
 signed writer and witnesses as the initial history. -/
 theorem admitted_initial_history {i env rp cp release reads emptyName o index output data d}
-    (ok : admitted i env rp cp release reads emptyName o = true)
+    (ok : admittedWithEvidence i env rp cp release reads emptyName o = true)
     (booked : Application.Action.bookRegistration index ∈ o.actions)
     (found : o.outputs[index]? = some output)
     (registered : decoded i.decode output = some (.registration data))
@@ -174,7 +174,7 @@ theorem admitted_initial_history {i env rp cp release reads emptyName o index ou
 /-- Given an admitted self-addressing booking, when its indexed evidence is
 read, deriving the qualified digest from those very bytes returns the AID. -/
 theorem admitted_self_addressing_digest {i env rp cp release reads emptyName o index output data d}
-    (ok : admitted i env rp cp release reads emptyName o = true)
+    (ok : admittedWithEvidence i env rp cp release reads emptyName o = true)
     (booked : Application.Action.bookRegistration index ∈ o.actions)
     (found : o.outputs[index]? = some output)
     (registered : decoded i.decode output = some (.registration data))
@@ -206,8 +206,8 @@ theorem inconsistent_booking_refused {i env rp cp release reads emptyName o inde
       | .basic transferable => e.signed.event.keys ≠ [d.aid] ∨ e.signed.event.threshold ≠ .count 1 ∨
         (transferable = false ∧ (e.signed.event.nextKeys ≠ [] ∨ e.witnesses ≠ [] ∨ e.signed.event.extension ≠ []))
       | .selfAddressing => reads.deriveIdentifier bytes ≠ some d.aid)) :
-    admitted i env rp cp release reads emptyName o = false := by
-  cases ok : admitted i env rp cp release reads emptyName o with
+    admittedWithEvidence i env rp cp release reads emptyName o = false := by
+  cases ok : admittedWithEvidence i env rp cp release reads emptyName o with
   | false => rfl
   | true =>
     obtain ⟨bound, fits, signed⟩ := admitted_opening_fields ok booked found registered opened kind source decodedBody
@@ -217,5 +217,16 @@ theorem inconsistent_booking_refused {i env rp cp release reads emptyName o inde
     · cases k with
       | selfAddressing => simp_all [binding, OpeningReads.binding]
       | basic t => cases t <;> simp_all [binding, OpeningReads.binding, Evidence.seals]
+
+/-- The protected booking mint verifies the decoded witness evidence at the
+indexed registration output under the profile in the creating registry. The
+ordinary prefix binding, datum and mint checks are shared by both profiles. -/
+def admitted (profile : JointWitnessRotation.Policy) (i : Interpretation) (env : Env)
+    (rp : Registry.Params) (cp : Checkpoint.Params) (release : PublishedRelease)
+    (reads : Reads) (emptyName : Nat) (o : Observation) : Bool :=
+  let protectedReads := { reads with decodeEvidence := fun bytes =>
+    (reads.decodeEvidence bytes).filter fun e =>
+      (WitnessProfile.joint profile).inception e.signed.event.aid (.inception e.signed e.witnesses) }
+  admittedWithEvidence i env rp cp release protectedReads emptyName o
 
 end CardanoKeri.Application.InceptionPrefix

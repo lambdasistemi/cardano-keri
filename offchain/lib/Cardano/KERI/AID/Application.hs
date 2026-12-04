@@ -33,6 +33,7 @@ module Cardano.KERI.AID.Application (
     RegistrationData (..),
     HeldDatum (..),
     configurationParameters,
+    configurationRecord,
     heldDatumData,
 
     -- * The operations of the application
@@ -64,6 +65,7 @@ import Cardano.KERI.AID.Checkpoint.Datum (blake2b_256)
 import Cardano.KERI.AID.Migration.Types (canonicalCborData)
 import Data.ByteString (ByteString)
 import Data.Proxy (Proxy (..))
+import Numeric.Natural (Natural)
 import PlutusCore.Data (Data (..))
 
 {- | The identity of a registry: the policy of its state script and the name of
@@ -216,23 +218,15 @@ data HeldDatum
       Configuration !ApplicationParameters !Credential
     | -- | A booked request.
       Registration !RegistrationData
+    | JointConfiguration !ApplicationParameters !Credential !Natural
     deriving stock (Eq, Show)
 
 heldDatumData :: HeldDatum -> Data
 heldDatumData = \case
     Configuration parameters checkpoint ->
-        Constr
-            0
-            [ Constr
-                0
-                [ I (registrationCost parameters)
-                , I (minimumTip parameters)
-                , I (processTime parameters)
-                , I 0
-                , I (bookingWidth parameters)
-                ]
-            , credentialData checkpoint
-            ]
+        Constr 0 [parametersData parameters, credentialData checkpoint]
+    JointConfiguration parameters checkpoint bound ->
+        Constr 2 [parametersData parameters, credentialData checkpoint, I (toInteger bound)]
     Registration request ->
         Constr
             1
@@ -250,6 +244,10 @@ heldDatumData = \case
                 , I (requestReclaimEnd request)
                 ]
             ]
+
+parametersData :: ApplicationParameters -> Data
+parametersData parameters =
+    Constr 0 [I (registrationCost parameters), I (minimumTip parameters), I (processTime parameters), I 0, I (bookingWidth parameters)]
 
 -- ---------------------------------------------------------
 -- The operations of the application
@@ -375,6 +373,13 @@ terminalLeaf = "\x02"
 configuration. Anything else is not a configuration.
 -}
 configurationParameters :: Data -> Maybe ApplicationParameters
-configurationParameters = \case
-    Constr 0 [Constr 0 [I cost, I tip, I process, I 0, I width], _] -> Just (ApplicationParameters cost tip process width)
+configurationParameters = fmap fst . configurationRecord
+
+{- | The whole of a configuration record read back: its parameters and, for a protected registry, the bound on the historical witnesses that may sign
+conflicting rotations (the third field of the joint configuration). A record of the earlier form carries no bound.
+-}
+configurationRecord :: Data -> Maybe (ApplicationParameters, Maybe Natural)
+configurationRecord = \case
+    Constr 0 [Constr 0 [I cost, I tip, I process, I 0, I width], _] -> Just (ApplicationParameters cost tip process width, Nothing)
+    Constr 2 [Constr 0 [I cost, I tip, I process, I 0, I width], _, I bound] | bound >= 0 -> Just (ApplicationParameters cost tip process width, Just (fromInteger bound))
     _ -> Nothing

@@ -22,16 +22,23 @@ import Cardano.KERI.AID.Release (ReleaseIdentity (..))
 import Cardano.KERI.CLI (Instructions (..), runInstructionsWith)
 import Cardano.KERI.ChainQuery.ReleaseIdentity (encodeReleaseIdentity)
 import Cardano.KERI.Deployment.AdvanceAttestationScripts (AdvanceAttestation (..))
+import Cardano.KERI.Deployment.KEL (InceptionExport (..), StreamEvent (..), parseInceptionExport, streamEvents)
+import Cardano.KERI.Deployment.RegistryAdvance (AdvanceRequest (..), Advanced (..), advanceRegistration)
+import Cardano.KERI.Deployment.RegistryBookingChain qualified as Chain
 import Cardano.KERI.Deployment.RegistryBookingCommand (KoiosReadOpener, RegistryReadMode (..), registryReadMode)
 import Cardano.KERI.Deployment.RegistryBookingShapeSpec (Scenario (..))
+import Cardano.KERI.Deployment.RegistryChain (RegistryRuntime (..), deriveRecordedDeployment)
 import Cardano.KERI.Deployment.RegistryCommandSpec (capturing)
-import Cardano.KERI.Deployment.RegistryDeploy (releaseIdentityOf)
+import Cardano.KERI.Deployment.RegistryDeploy (Deployed (..), releaseIdentityOf)
+import Cardano.KERI.Deployment.RegistryDeploySpec (noFaults, walletAddress)
 import Cardano.KERI.Deployment.RegistryFiles (
     ReferenceRecord (..),
     ScriptReference (..),
     encodeReferenceRecord,
+    writeDeploymentFiles,
  )
-import Cardano.KERI.Deployment.RegistryReadback (Acquirer (..))
+import Cardano.KERI.Deployment.RegistryFold (FoldDone (..), FoldInput (..), foldBookedRequest)
+import Cardano.KERI.Deployment.RegistryReadback (Acquirer (..), writerOf)
 import Cardano.KERI.Deployment.RegistryReadbackSpec (
     Form (..),
     Leaves (..),
@@ -41,6 +48,7 @@ import Cardano.KERI.Deployment.RegistryReadbackSpec (
     advanceTo,
     freezeAction,
     freezes,
+    historical,
     honest,
     movedWorld,
     providerOf,
@@ -50,24 +58,43 @@ import Cardano.KERI.Deployment.RegistryReadbackSpec (
     topsUp,
     worldOf,
  )
+import Cardano.KERI.Deployment.RegistryRegister (Registered (..), registerRegistration)
+import Cardano.KERI.Deployment.RegistrySnapshot (Snapshot (..))
 import Cardano.KERI.Deployment.RegistryTransactions (RegistryDeployment (..))
-import Cardano.KERI.Deployment.Script (ScriptArtifact (..), scriptHashBytes)
+import Cardano.KERI.Deployment.RegistryTransactionsSpec (producedBy)
+import Cardano.KERI.Deployment.Script (ScriptArtifact (..), loadBlueprint, scriptHashBytes)
 import Cardano.KERI.Deployment.TransactionRuntime (renderTransactionId)
+import Cardano.Ledger.Api.Tx (bodyTxL)
+import Cardano.Ledger.Api.Tx.Body (inputsTxBodyL)
+import Cardano.Ledger.BaseTypes (TxIx (..))
+import Cardano.Ledger.Binary (serialize')
+import Cardano.Ledger.Conway (ConwayEra)
+import Cardano.Ledger.Core (eraProtVerHigh)
+import Cardano.Ledger.TxIn (TxIn (..))
 import Control.Exception (try)
 import Control.Monad (forM_)
+import Data.Aeson (object, toJSON, (.=))
 import Data.ByteString qualified as BS
+import Data.ByteString.Builder (byteStringHex, toLazyByteString)
 import Data.ByteString.Char8 qualified as B8
+import Data.ByteString.Lazy qualified as BSL
 import Data.Either (fromLeft)
 import Data.List (isInfixOf, isPrefixOf)
+import Data.Map.Strict qualified as Map
+import Data.Set qualified as Set
 import Data.Text qualified as T
+import Data.Text.Encoding qualified as TE
+import Lens.Micro ((^.))
 import OptEnvConf qualified as Opt
 import OptEnvConf.Args (parseArgs)
 import OptEnvConf.Capability (allCapabilities)
 import OptEnvConf.EnvMap qualified as EnvMap
 import OptEnvConf.Run (runParserOn)
+import Paths_cardano_keri (getDataFileName)
 import PlutusCore.Data qualified as PLC
-import Singular.Registry.Evidence (NoWitness)
-import Singular.Registry.LedgerProvider (HistoricalTransaction (..), Session)
+import Singular.Provider.Koios.Wire qualified as Wire
+import Singular.Registry.Evidence (Evidenced (..), NoWitness)
+import Singular.Registry.LedgerProvider (HistoricalTransaction (..), OutputQuery (..), Session (..))
 import System.Environment (getEnv)
 import System.Exit (ExitCode (..))
 import System.FilePath ((</>))
@@ -77,6 +104,114 @@ import Test.Hspec (Spec, describe, expectationFailure, it, shouldBe, shouldSatis
 
 spec :: Spec
 spec = describe "ckeri checkpoint and ckeri status over the rebuilt registry" $ do
+    it "qualifies only the exact protected writer installed by booking, fold and advance" $ do
+        world <- Chain.newJointWorld 1 1_000
+        bytes <- getDataFileName "deployment-test/fixtures/keripy-joint-handover.cesr" >>= BS.readFile
+        opening <- either fail pure (parseInceptionExport bytes)
+        events <- either fail pure (streamEvents bytes)
+        case events of
+            [initial, handover, second] -> withSystemTempDirectory "qualified-writer" $ \dir -> do
+                let runtime = Chain.runtimeOf noFaults world
+                    deployed = Chain.worldDeployed world
+                    identity = deployedIdentity deployed
+                    record = deployedRecord deployed
+                    blueprint = Chain.worldBlueprint world
+                    identityFile = dir </> "identity.json"
+                    recordFile = dir </> "record.json"
+                    path = dir </> "offered.cesr"
+                    beforeEvent event = fst (BS.breakSubstring (streamRaw event) bytes)
+                blueprintFile <- getEnv "KERI_ATTESTED_BLUEPRINT"
+                writeDeploymentFiles identityFile recordFile identity record >>= either (fail . show) pure
+                booked <- registerRegistration runtime (const (pure ())) (Chain.registerRequestOf world opening) >>= either (fail . show) pure
+                folded <- foldBookedRequest runtime (const (pure ())) (FoldInput blueprint identity record (registeredOutput booked) (Snapshot "empty" [] []) Chain.folderAddress) >>= either (fail . show) pure
+                registry <- either (fail . show) pure (deriveRecordedDeployment blueprint identity record)
+                let sessionAt ref = do
+                        txs <- Chain.accepted world
+                        let made = Map.fromList (concatMap producedBy txs)
+                            decode tx = do
+                                let original = historical tx (Map.toList (Map.restrictKeys made (tx ^. bodyTxL . inputsTxBodyL)))
+                                    wire = serialize' (eraProtVerHigh @ConwayEra) tx
+                                    encoded = TE.decodeUtf8 (BSL.toStrict (toLazyByteString (byteStringHex wire)))
+                                    response = toJSON [object ["tx_hash" .= Wire.txIdHex (historicalId original), "cbor" .= encoded]]
+                                case Wire.decodeTxCbors response of
+                                    Right [row] -> pure original{historicalCbor = Wire.txCborBytes row, historicalTx = Wire.txCborTx row}
+                                    other -> fail ("Koios tx_cbor decoding failed: " <> show other)
+                        history <- traverse decode txs
+                        held <- Map.toList <$> rtOutputs runtime (Set.singleton ref)
+                        let base = providerOf held (const (Right history))
+                            session =
+                                base
+                                    { outputs = \query -> case query of
+                                        AtTxIn ix -> Right . (`Evidenced` Nothing) . Map.toList <$> rtOutputs runtime (Set.singleton ix)
+                                        _ -> outputs base query
+                                    }
+                        pure session
+                    probe command ref offered = do
+                        BS.writeFile path offered
+                        session <- sessionAt ref
+                        runWith (stub session) [command, "--aid", T.unpack (inceptionAid opening), "--koios-url", "http://provider.invalid", "--blueprint", blueprintFile, "--release-identity", identityFile, "--reference-record", recordFile, "--qualified-export", path]
+                    verifies ref offered = forM_ ["checkpoint", "status"] $ \command -> do
+                        (code, out, err) <- probe command ref offered
+                        (code, err) `shouldBe` (ExitSuccess, "")
+                        out `shouldSatisfy` ("qualified-prefix: verified" `isInfixOf`)
+                    refuses ref offered = do
+                        (code, out, _) <- probe "checkpoint" ref offered
+                        code `shouldBe` ExitFailure 1
+                        out `shouldSatisfy` (not . ("qualified-prefix: verified" `isInfixOf`))
+                    foldedRef = TxIn (doneFold folded) (TxIx 0)
+                verifies foldedRef (beforeEvent handover)
+                refuses foldedRef bytes
+                advanced <- advanceRegistration runtime (const (pure ())) (AdvanceRequest blueprint identity record (inceptionAid opening) bytes (const (pure (Right [streamRaw initial]))) walletAddress Nothing) >>= either (fail . show) pure
+                verifies (advancedSuccessor advanced) (beforeEvent second)
+                refuses (advancedSuccessor advanced) (beforeEvent handover)
+                refuses (advancedSuccessor advanced) bytes
+                let recover ref = do
+                        session <- sessionAt ref
+                        writerOf registry session (B8.pack (T.unpack (inceptionAid opening))) ref
+                final <- advanceRegistration runtime (const (pure ())) (AdvanceRequest blueprint identity record (inceptionAid opening) bytes recover walletAddress Nothing) >>= either (fail . show) pure
+                verifies (advancedSuccessor final) bytes
+                controls <- either fail pure (Chain.incompleteHandovers bytes)
+                forM_ controls (refuses (advancedSuccessor final))
+            _ -> expectationFailure "expected the controlled inception and two rotations"
+    forM_ ["KERI_CHECKPOINT_BLUEPRINT", "KERI_HISTORICAL_ATTESTED_BLUEPRINT"] $ \generation ->
+        it ("reads " <> generation <> " and refuses protected qualification of its state") $ do
+            artifact <- getEnv generation
+            archived <- loadBlueprint artifact >>= either fail pure
+            world <- Chain.newWorldOver archived 1_000
+            let deployed = Chain.worldDeployed world
+                identity = deployedIdentity deployed
+                record = deployedRecord deployed
+                aid = "DKx2eNz1Wnq8AkCuLVA5IaAWze0OncYRfoF3LQG5H-PZ"
+            -- Give the attested reader the current source build, as a caller
+            -- upgrading the package would. The observer retains its own artifact.
+            primary <- if generation == "KERI_CHECKPOINT_BLUEPRINT" then pure artifact else getEnv "KERI_ATTESTED_BLUEPRINT"
+            withSystemTempDirectory "historical-reader" $ \dir -> do
+                let identityFile = dir </> "identity.json"
+                    recordFile = dir </> "record.json"
+                    args = ["--aid", aid, "--koios-url", "http://provider.invalid", "--blueprint", primary, "--release-identity", identityFile, "--reference-record", recordFile]
+                writeDeploymentFiles identityFile recordFile identity record >>= either (fail . show) pure
+                forM_ ["checkpoint", "status"] $ \command -> do
+                    (code, out, err) <- runWith (stub (providerOf [] (const (Right [])))) (command : args)
+                    (code, err) `shouldBe` (ExitSuccess, "")
+                    out `shouldSatisfy` ("checkpoint: none" `isInfixOf`)
+                    (refused, _, why) <- runWith unreached (command : args <> ["--qualified-export", "supplied.cesr"])
+                    refused `shouldBe` ExitFailure 1
+                    why `shouldSatisfy` ("historical registry cannot qualify a prefix" `isInfixOf`)
+                let unknown = BS.replicate 28 0xff
+                    unknownRecord = record{recordCheckpoint = (recordCheckpoint record){scriptHash = unknown}}
+                BS.writeFile identityFile (encodeReleaseIdentity identity{riCheckpointValidator = unknown})
+                BS.writeFile recordFile (encodeReferenceRecord unknownRecord)
+                (failed, _, reason) <- runWith unreached ("checkpoint" : args)
+                failed `shouldBe` ExitFailure 1
+                reason `shouldSatisfy` ("checkpoint-validator" `isInfixOf`)
+    forM_ ["checkpoint", "status"] $ \command ->
+        it (command <> " refuses a historical registry for qualified verification") $ do
+            w <- worldOf "reference:I01"
+            let aid = "DKx2eNz1Wnq8AkCuLVA5IaAWze0OncYRfoF3LQG5H-PZ"
+            (outcome, _, err) <- withFiles w $ \arguments ->
+                runWith unreached ([command, "--aid", aid, "--qualified-export", "supplied.cesr"] <> arguments)
+            outcome `shouldBe` ExitFailure 1
+            err `shouldSatisfy` ("historical registry cannot qualify a prefix" `isInfixOf`)
     describe "the command as it was: the first deployment, on its pinned codecs" $
         mapM_
             ( \aid -> it ("refuses " <> aid <> " as not an E-code identifier") $ do

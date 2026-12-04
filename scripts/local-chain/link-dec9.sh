@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# Historical spelling experiment. Run this script with the attested ckeri at
+# 328f9c311ab362c7a3ff6084e2398433994f9a32 and its matching blueprint.
+# For the current binary, spellingExportJourney provisions that historical registry in test setup.
 # PROVISIONAL local link of the December builder with a validator candidate, on a local chain.
 #
 # Pairs one builder binary with one validator blueprint, deploys a registry on Singular's local fixture (a node and the

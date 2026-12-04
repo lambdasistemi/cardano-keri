@@ -79,6 +79,7 @@ settingsIn blueprint directory =
         , rdProcessTime = 90_000
         , rdBookingWidth = 5_000
         , rdMinimumAda = 2_000_000
+        , rdMaxEquivocators = 1
         }
 
 -- | Run an action with what it prints on a handle, and give both.
@@ -110,6 +111,7 @@ spec = describe "#351 ckeri registry deploy" $ do
                         , rdProcessTime = 13
                         , rdBookingWidth = 14
                         , rdMinimumAda = 18
+                        , rdMaxEquivocators = 1
                         }
                 terms = registryTermsOf distinct
             registrationCost (registryParameters terms) `shouldBe` 11
@@ -123,11 +125,11 @@ spec = describe "#351 ckeri registry deploy" $ do
             registryTerminationCarrier terms `shouldBe` releaseTerminationCarrier
             -- the settings leave the rest as the fixture has it; the deposit is the release's, whatever the fixture says
             registryTermsOf (settingsIn "b" "d")
-                `shouldBe` testTerms{registryCheckpointTerms = (registryCheckpointTerms testTerms){termsDeposit = releaseDeposit}}
+                `shouldBe` testTerms{registryCheckpointTerms = (registryCheckpointTerms testTerms){termsDeposit = releaseDeposit}, registryMaxEquivocators = Just 1}
 
     describe "a deployment that completes" $ do
         it "prints each transaction before the next is submitted, and leaves exactly the two files, which agree" $ do
-            blueprintPath <- getEnv "KERI_CHECKPOINT_BLUEPRINT"
+            blueprintPath <- getEnv "KERI_ATTESTED_BLUEPRINT"
             withSystemTempDirectory "registry-command" $ \scratch -> do
                 let directory = scratch </> "out"
                     workDirectory = scratch </> "cwd"
@@ -165,12 +167,12 @@ spec = describe "#351 ckeri registry deploy" $ do
                 -- each landed id is printed, with its step, in the order it landed
                 sequence_
                     [ line `shouldSatisfy` ((renderStep step <> ": " <> txid) `isInfixOf`)
-                    | (step, txid, line) <- zip3 allSteps landedIds printed
+                    | (step, txid, line) <- zip3 attestedSteps landedIds printed
                     ]
                 -- and before the next transaction is submitted: at the n-th submission n are already printed
                 submissionsSeen <- readIORef printedAtSubmission
-                reverse submissionsSeen `shouldBe` [0 .. 6]
-                length (filter (": " `isInfixOf`) printed) `shouldSatisfy` (>= 7)
+                reverse submissionsSeen `shouldBe` [0 .. length attestedSteps - 1]
+                length (filter (": " `isInfixOf`) printed) `shouldSatisfy` (>= length attestedSteps)
                 out `shouldSatisfy` (not . ("credential" `isInfixOf`))
                 out `shouldSatisfy` ("not deployed by this command" `isInfixOf`)
                 err `shouldSatisfy` ("not for mainnet" `isInfixOf`)
@@ -187,7 +189,7 @@ spec = describe "#351 ckeri registry deploy" $ do
 
     describe "what a deployment says about stake credentials" $ do
         it "makes no claim about one, whether or not the chain holds the credential of the historical observer" $ do
-            blueprintPath <- getEnv "KERI_CHECKPOINT_BLUEPRINT"
+            blueprintPath <- getEnv "KERI_ATTESTED_BLUEPRINT"
             blueprint <- loadTestBlueprint
             account <- lifecycleAccount blueprint
             forM_ [True, False] $ \preRegistered ->
@@ -205,7 +207,7 @@ spec = describe "#351 ckeri registry deploy" $ do
 
     describe "a deployment that cannot begin" $ do
         it "stops before it asks the node anything when a file it would write is already there" $ do
-            blueprintPath <- getEnv "KERI_CHECKPOINT_BLUEPRINT"
+            blueprintPath <- getEnv "KERI_ATTESTED_BLUEPRINT"
             withSystemTempDirectory "registry-command" $ \directory -> do
                 chainRef <- newIORef (newChain walletOutputs)
                 let settings = settingsIn blueprintPath directory
@@ -218,7 +220,7 @@ spec = describe "#351 ckeri registry deploy" $ do
                 chainCalls chain `shouldBe` 0
                 BS.readFile (rdReleaseIdentityOut settings) >>= (`shouldBe` "another deployment's")
         it "stops before it asks the node anything when the directory of a file is missing" $ do
-            blueprintPath <- getEnv "KERI_CHECKPOINT_BLUEPRINT"
+            blueprintPath <- getEnv "KERI_ATTESTED_BLUEPRINT"
             withSystemTempDirectory "registry-command" $ \directory -> do
                 chainRef <- newIORef (newChain walletOutputs)
                 let settings =
@@ -231,7 +233,7 @@ spec = describe "#351 ckeri registry deploy" $ do
                 chain <- readIORef chainRef
                 chainCalls chain `shouldBe` 0
         it "stops before it asks the node anything when both files are given one destination, or a directory" $ do
-            blueprintPath <- getEnv "KERI_CHECKPOINT_BLUEPRINT"
+            blueprintPath <- getEnv "KERI_ATTESTED_BLUEPRINT"
             withSystemTempDirectory "registry-command" $ \directory -> do
                 let one = directory </> "both.json"
                     cases =
@@ -246,7 +248,7 @@ spec = describe "#351 ckeri registry deploy" $ do
                     chain <- readIORef chainRef
                     chainCalls chain `shouldBe` 0
         it "stops before it asks the node anything when two names reach one destination" $ do
-            blueprintPath <- getEnv "KERI_CHECKPOINT_BLUEPRINT"
+            blueprintPath <- getEnv "KERI_ATTESTED_BLUEPRINT"
             withSystemTempDirectory "registry-command" $ \directory -> do
                 let out = directory </> "out"
                     alias = directory </> "alias"
@@ -265,7 +267,7 @@ spec = describe "#351 ckeri registry deploy" $ do
                 chainCalls chain `shouldBe` 0
                 listDirectory out `shouldReturn` []
         it "stops before it asks the node anything when the directory of a file cannot be written in" $ do
-            blueprintPath <- getEnv "KERI_CHECKPOINT_BLUEPRINT"
+            blueprintPath <- getEnv "KERI_ATTESTED_BLUEPRINT"
             root <- (== 0) <$> getEffectiveUserID
             if root
                 then pendingWith "a superuser can create files in a read-only directory"
@@ -285,7 +287,7 @@ spec = describe "#351 ckeri registry deploy" $ do
                     chainCalls chain `shouldBe` 0
     describe "a deployment that stops" $ do
         it "tells what landed and what did not, writes no file and exits with a failure" $ do
-            blueprintPath <- getEnv "KERI_CHECKPOINT_BLUEPRINT"
+            blueprintPath <- getEnv "KERI_ATTESTED_BLUEPRINT"
             withSystemTempDirectory "registry-command" $ \directory -> do
                 chainRef <- newIORef (newChain walletOutputs)
                 let settings = settingsIn blueprintPath directory
@@ -299,17 +301,17 @@ spec = describe "#351 ckeri registry deploy" $ do
                 length landedIds `shouldBe` 3
                 sequence_
                     [ err `shouldSatisfy` (("landed: " <> renderStep step <> " " <> txid) `isInfixOf`)
-                    | (step, txid) <- zip allSteps landedIds
+                    | (step, txid) <- zip attestedSteps landedIds
                     ]
                 err `shouldSatisfy` ("stopped at: publish-state-script" `isInfixOf`)
                 sequence_
                     [ err `shouldSatisfy` (("not landed: " <> renderStep step) `isInfixOf`)
-                    | step <- drop 3 allSteps
+                    | step <- drop 3 attestedSteps
                     ]
                 -- what landed was printed as it landed, and stays on the output of a failed deployment
                 sequence_
                     [ out `shouldSatisfy` ((renderStep step <> ": " <> txid) `isInfixOf`)
-                    | (step, txid) <- zip allSteps landedIds
+                    | (step, txid) <- zip attestedSteps landedIds
                     ]
                 err `shouldSatisfy` ("submission-refused" `isInfixOf`)
                 listDirectory directory `shouldBe'` []
@@ -330,7 +332,7 @@ spec = describe "#351 ckeri registry deploy" $ do
             text `shouldSatisfy` ("not landed: create-registry" `isInfixOf`)
             text `shouldSatisfy` (("seed-spent: the registry's seed " <> concat (replicate 32 "a3") <> "#4 was spent") `isInfixOf`)
         it "tells, when the command runs, which seed was spent and what landed before" $ do
-            blueprintPath <- getEnv "KERI_CHECKPOINT_BLUEPRINT"
+            blueprintPath <- getEnv "KERI_ATTESTED_BLUEPRINT"
             withSystemTempDirectory "registry-command" $ \directory -> do
                 chainRef <- newIORef (newChain walletOutputs)
                 let spendSeed accepted chain
@@ -342,11 +344,11 @@ spec = describe "#351 ckeri registry deploy" $ do
                 outcome `shouldBe` (Left (ExitFailure 1) :: Either ExitCode ())
                 chain <- readIORef chainRef
                 let landedIds = reverse (map (T.unpack . renderTransactionId . transactionId) (chainAccepted chain))
-                length landedIds `shouldBe` 6
+                length landedIds `shouldBe` (length attestedSteps - 1)
                 err `shouldSatisfy` (("seed-spent: the registry's seed " <> concat (replicate 32 "a3") <> "#4 was spent before the genesis") `isInfixOf`)
                 sequence_
                     [ err `shouldSatisfy` (("landed: " <> renderStep step <> " " <> txid) `isInfixOf`)
-                    | (step, txid) <- zip allSteps landedIds
+                    | (step, txid) <- zip attestedSteps landedIds
                     ]
                 err `shouldSatisfy` ("not landed: create-registry" `isInfixOf`)
                 listDirectory directory `shouldBe'` []

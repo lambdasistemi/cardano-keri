@@ -179,7 +179,7 @@ entries =
         ["registry", "deploy", "--blueprint", fxBlueprint fx]
             <> ["--release-identity-out", fxOut fx </> "release-identity-out.json", "--reference-record-out", fxOut fx </> "reference-record-out.json"]
             <> ["--registration-cost", "1000000", "--minimum-tip", "500000", "--process-time", "90000", "--booking-width", "5000"]
-            <> ["--minimum-ada", "2000000"]
+            <> ["--minimum-ada", "2000000", "--max-equivocators", "1"]
     , Entry "registry register" $ \fx ->
         ["registry", "register", "--blueprint", fxBlueprint fx, "--release-identity", fxIdentity fx, "--reference-record", fxRecord fx, "--kli-export", fxKliExport fx]
     , Entry "registry advance" $ \fx ->

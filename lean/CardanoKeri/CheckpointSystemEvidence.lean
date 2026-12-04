@@ -144,8 +144,8 @@ structure CertifiedSys where
   pending : PendingReachable state
   bound : PendingOrigins state
 
-def CertifiedSys.init (d : Deployment) : CertifiedSys := {
-  state := Sys.init d
+def CertifiedSys.init (d : Deployment) (profile : WitnessProfile := .abandoned) : CertifiedSys := {
+  state := Sys.init d profile
   origins := by intro aid origin found; cases found
   pending := by intro aid association found; cases found
   bound := by intro aid association found; cases found }

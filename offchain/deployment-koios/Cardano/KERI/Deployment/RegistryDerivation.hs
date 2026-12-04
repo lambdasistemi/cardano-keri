@@ -22,7 +22,7 @@ module Cardano.KERI.Deployment.RegistryDerivation (
 ) where
 
 import Cardano.Crypto.Hash (hashToBytes)
-import Cardano.KERI.AID.Application (configurationParameters, stateTokenName)
+import Cardano.KERI.AID.Application (configurationRecord, stateTokenName)
 import Cardano.KERI.AID.Application.StateTemplate (stateTemplate)
 import Cardano.KERI.AID.E2E.Datum (rawInlineData)
 import Cardano.KERI.AID.Release (ReleaseIdentity)
@@ -101,7 +101,7 @@ deriveDeployment access blueprint token@(PolicyID statePolicyHash, AssetName tok
                     Just genesis -> from genesis (mintTransaction record) seedInput
   where
     from genesis genesisId seedInput =
-        case listToMaybe [(index, parameters) | (index, out) <- zip [0 :: Integer ..] (toList (genesis ^. bodyTxL . outputsTxBodyL)), Just datum <- [rawInlineData out], Just parameters <- [configurationParameters datum]] of
+        case listToMaybe [(index, parameters) | (index, out) <- zip [0 :: Integer ..] (toList (genesis ^. bodyTxL . outputsTxBodyL)), Just datum <- [rawInlineData out], Just parameters <- [configurationRecord datum]] of
             Nothing -> pure (Left (RegistryUnresolved "the creating transaction holds no configuration record"))
             Just (configurationIx, parameters) ->
                 derived genesis genesisId (outputReferenceOf seedInput) configurationIx parameters
@@ -119,10 +119,11 @@ deriveDeployment access blueprint token@(PolicyID statePolicyHash, AssetName tok
                     found <- discover registryScripts policies refs
                     pure $ fmap (build terms registryScripts policies genesisId configurationIx) found
 
-    termsOf parameters =
+    termsOf (parameters, bound) =
         RegistryTerms
             { registryCheckpointTerms = releaseCheckpointTerms 0
             , registryParameters = parameters
+            , registryMaxEquivocators = bound
             , registryMinimumAda = releaseMinimumAda
             , registryTerminationCarrier = releaseTerminationCarrier
             }

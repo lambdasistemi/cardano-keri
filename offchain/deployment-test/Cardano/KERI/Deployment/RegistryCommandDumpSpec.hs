@@ -79,7 +79,7 @@ printed key out = case mapMaybe (stripPrefix (key <> ": ")) (lines out) of
 -- | Every command of the installed command line, under the protocol parameters given, and the transactions each made.
 commandsUnder :: String -> PParams ConwayEra -> IO [String]
 commandsUnder label parameters = do
-    blueprintPath <- getEnv "KERI_CHECKPOINT_BLUEPRINT"
+    blueprintPath <- getEnv "KERI_ATTESTED_BLUEPRINT"
     -- the deployment, over a chain of its own
     deployLines <- withSystemTempDirectory "registry-command-dump" $ \directory -> do
         chainRef <- newIORef ((newChain walletOutputs){chainParameters = parameters})

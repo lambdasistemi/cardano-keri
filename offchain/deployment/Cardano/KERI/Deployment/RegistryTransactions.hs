@@ -48,10 +48,12 @@ module Cardano.KERI.Deployment.RegistryTransactions (
     publishReferenceScript,
     endOnly,
     createConfiguration,
+    matchesJointConfiguration,
     balanced,
     Funding (..),
     BookedRequest (..),
     bookRegistrations,
+    eligibleOpening,
     burnAttestations,
     returnRequestsBurning,
     mintHashProof,
@@ -126,6 +128,7 @@ import Cardano.KERI.AID.Checkpoint.AdvanceAttestation (
     changeIssueData,
     datumFrozen,
     factIssueData,
+    jointChangeIssueData,
     signedFactForAdvance,
     signedFactForFreeze,
     signedFactName,
@@ -157,7 +160,7 @@ import Cardano.KERI.AID.E2E.FoldGuard (FoldRefusal (..), foldRefusal)
 import Cardano.KERI.AID.E2E.MpfProof (prove)
 import Cardano.KERI.AID.E2E.MpfTrie qualified as Trie
 import Cardano.KERI.Deployment.AdvanceAttestationScripts (AdvanceAttestation (..))
-import Cardano.KERI.Deployment.KEL (InceptionExport (..))
+import Cardano.KERI.Deployment.KEL (InceptionExport (..), renderRotationRefusal, witnessedInception)
 import Cardano.KERI.Deployment.Registry (
     RegistryScripts (..),
     RegistryTerms (..),
@@ -192,6 +195,7 @@ import Cardano.Ledger.Api.Tx.Body (
  )
 import Cardano.Ledger.Api.Tx.Out (
     TxOut,
+    addrTxOutL,
     coinTxOutL,
     datumTxOutL,
     getMinCoinTxOut,
@@ -336,6 +340,7 @@ data RegistryTransactionError
       TransactionTooLarge !Integer !Integer
     | -- | a booking of no request
       NothingToBook
+    | InceptionCannotBeBooked !String
     | -- | the output given as the hash proof of a request does not hold the one token the request's inception names
       ProofIsNotTheInceptions !TxIn
     | -- | two requests of one transaction name the exact same output as their hash proof: one output is spent once
@@ -621,6 +626,32 @@ publishOutputs end parameters payer outputs =
                 & vldtTxBodyL .~ endOnly end
             )
 
+-- | The signed opening the selected registry can enroll.
+eligibleOpening :: RegistryDeployment -> InceptionExport -> Either String ()
+eligibleOpening deployment opening = case registryMaxEquivocators (deploymentTerms deployment) of
+    Nothing -> Right ()
+    Just _ -> first renderRotationRefusal (witnessedInception opening)
+
+configurationDatum :: RegistryDeployment -> ApplicationParameters -> PLC.Data
+configurationDatum deployment parameters =
+    let checkpoint = ScriptCredential (scriptHashBytes (checkpointHash deployment))
+     in heldDatumData $ case registryMaxEquivocators (deploymentTerms deployment) of
+            Nothing -> Configuration parameters checkpoint
+            Just bound -> JointConfiguration parameters checkpoint bound
+
+-- | Resolve the profile against the unique, permanently held genesis record.
+matchesJointConfiguration :: RegistryDeployment -> TxOut ConwayEra -> Bool
+matchesJointConfiguration deployment output =
+    case output ^. addrTxOutL of
+        Addr network (ScriptHashObj application) _ ->
+            network == deploymentNetwork deployment
+                && application == applicationHash deployment
+                && assets == tokenValue (applicationPolicyId deployment) (configurationTokenName (registryOf deployment)) 1
+                && rawInlineData output == Just (configurationDatum deployment (parametersOf deployment))
+        _ -> False
+  where
+    MaryValue _ assets = output ^. valueTxOutL
+
 {- | The genesis of the registry: spend the seed, mint the state token into an
 empty state and the configuration token into the configuration record, with the
 template and the two scripts by reference. The seed is the output the
@@ -662,12 +693,7 @@ createConfiguration end parameters deployment references payer seedUtxo configur
             (MaryValue (Coin recordLovelace) configMinted)
             & datumTxOutL
                 .~ mkInlineDatum
-                    ( heldDatumData
-                        ( Configuration
-                            configured
-                            (ScriptCredential (scriptHashBytes (checkpointHash deployment)))
-                        )
-                    )
+                    (configurationDatum deployment configured)
     stateIx = fromIntegral (mintingIndex (statePolicyId deployment) minted)
     appIx = fromIntegral (mintingIndex (applicationPolicyId deployment) minted)
     purposes =
@@ -719,6 +745,7 @@ bookRegistrations ::
     Budgets ->
     Either RegistryTransactionError BuiltTransaction
 bookRegistrations parameters deployment references payer requests validity difference budgets = do
+    forM_ requests $ first InceptionCannotBeBooked . eligibleOpening deployment . bookedInception
     when (null requests) $ Left NothingToBook
     case [ref | (ref : later) <- tails (map (fst . bookedProof) requests), ref `elem` later] of
         reused : _ -> Left (ProofOutputReused reused)
@@ -1132,6 +1159,7 @@ data AttestedReferences = AttestedReferences
     -- ^ the fact policy, published
     , attestedChangeScript :: !(TxIn, TxOut ConwayEra)
     -- ^ the change policy, published
+    , attestedConfiguration :: !(Maybe (TxIn, TxOut ConwayEra))
     }
 
 -- | What a move of a checkpoint is given besides the payer: the output it spends, its successor and its evidence.
@@ -1144,6 +1172,7 @@ data CheckpointMove = CheckpointMove
     -- ^ the evidence: an @AdvanceEvidence@ for an advance, a @FreezeEvidence@ for a freeze
     , movePayee :: !Addr
     -- ^ who receives what leaves the checkpoint: the premium of an advance, the bond of a freeze
+    , moveOutgoingReceipts :: ![(Int, ByteString)]
     }
 
 {- | An advance of a checkpoint of the attested generation, a rotation or a depositing rotation: the
@@ -1205,6 +1234,13 @@ checkpointMove ::
     Either RegistryTransactionError BuiltTransaction
 checkpointMove end parameters deployment references payer move kind budgets = do
     policies <- maybe (Left NotAnAttestedDeployment) Right (deploymentPolicies deployment)
+    (changeRedeemer, configurationInputs) <- case registryMaxEquivocators terms of
+        Nothing -> pure (\env -> changeIssueData [(env, 0)], [])
+        Just _ -> case attestedConfiguration references of
+            Just configured
+                | matchesJointConfiguration deployment (snd configured) ->
+                    pure (\env -> jointChangeIssueData [(env, 0, moveOutgoingReceipts move)], [configured])
+            _ -> Left (CheckpointMoveRefused "the protected advance requires its authenticated configuration input")
     spentDatum <- maybe (Left (CheckpointMoveRefused "the spent output holds no inline datum")) Right (rawInlineData spentOut)
     frozenBefore <- maybe (Left (CheckpointMoveRefused "the spent output holds no live checkpoint datum")) Right (datumFrozen spentDatum)
     frozenAfter <- maybe (Left (CheckpointMoveRefused "the successor is no live checkpoint datum")) Right (datumFrozen (moveSuccessor move))
@@ -1238,7 +1274,7 @@ checkpointMove end parameters deployment references payer move kind budgets = do
         -- the recipient is paid exactly what the checkpoint is debited, the premium or the freeze bond: nothing of it
         -- comes from the payer
         payeeOuts = [mkBasicTxOut (movePayee move) (inject (Coin amount)) | Just amount <- [payeeAmount]]
-        resolved = [attestedCheckpointScript references, attestedFactScript references, attestedChangeScript references]
+        resolved = [attestedCheckpointScript references, attestedFactScript references, attestedChangeScript references] <> configurationInputs
         spendRedeemer = case kind of
             Left bond -> advanceAttestedSpendRedeemerData 1 bond 0
             Right () -> freezeAttestedSpendRedeemerData 1 0
@@ -1263,7 +1299,7 @@ checkpointMove end parameters deployment references payer move kind budgets = do
             mintIx policy = fromIntegral (mintingIndex policy minted)
             purposes =
                 [ (ConwaySpending (AsIx (spendingIndex spentIn inputs)), spendRedeemer, scriptExUnits)
-                , (ConwayMinting (AsIx (mintIx changePolicy)), changeIssueData [(envelope, 0)], scriptExUnits)
+                , (ConwayMinting (AsIx (mintIx changePolicy)), changeRedeemer envelope, scriptExUnits)
                 , (ConwayMinting (AsIx (mintIx factPolicy)), factIssueData [fact], scriptExUnits)
                 ]
             redeemers = redeemerMap chosen purposes

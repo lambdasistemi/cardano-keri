@@ -345,7 +345,7 @@ withDeploy = withDeployUnder noFaults
 -- | The same over a chain with these faults.
 withDeployUnder :: Faults -> (Case -> IO a) -> IO a
 withDeployUnder faults use = do
-    blueprint <- getEnv "KERI_CHECKPOINT_BLUEPRINT"
+    blueprint <- getEnv "KERI_ATTESTED_BLUEPRINT"
     withSystemTempDirectory "registry-koios-deploy" $ \scratch -> do
         let work = scratch </> "cwd"
             out = scratch </> "out"
@@ -366,6 +366,7 @@ withDeployUnder faults use = do
                     , rdProcessTime = 90_000
                     , rdBookingWidth = 5_000
                     , rdMinimumAda = 2_000_000
+                    , rdMaxEquivocators = 1
                     }
         use
             Case

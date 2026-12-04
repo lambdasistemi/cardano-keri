@@ -68,7 +68,7 @@ spec = describe "runInstructions / runBackendStatusCLI production composition (N
                 result `shouldSatisfy` isRight
   where
     -- the first deployment, read through its manifest: no registry flag
-    firstDeploymentFlags = RegistryReadFlags Nothing Nothing Nothing 1 Nothing Nothing
+    firstDeploymentFlags = RegistryReadFlags Nothing Nothing Nothing 1 Nothing Nothing Nothing
     isRight (Right ()) = True
     isRight (Left _) = False
 

@@ -14,15 +14,10 @@ set -euo pipefail
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 cd "$root/offchain"
 
-# The registry the journeys create is of the deployed generation: its checkpoint
-# reads the advance observer's withdrawal. The blueprint of that generation is
-# the committed build of the sources before the two-policy advance
-# (offchain/deployed-generation/plutus.json); the current source build is of the
-# attested generation, which the observer-era derivation refuses. The identities
-# of the attested generation join this page when a deployment path publishes it.
+# Reproduce the observer and historical attested identities with the artifacts
+# that produced the pinned rows, including their original program sizes.
 blueprint="$root/offchain/deployed-generation/plutus.json"
-# The attested generation's rows come from the current source build.
-attested=$(nix build --quiet --no-write-lock-file --no-link --print-out-paths .#plutus-blueprint)
+attested="$root/offchain/attested-generation/plutus.json"
 
 compiler=$(sed -nE 's/^ *"version": "v([0-9.]+)\+.*"$/\1/p' "$blueprint" | head -1)
 [[ -n $compiler ]] || { echo "the blueprint records no compiler version" >&2; exit 1; }

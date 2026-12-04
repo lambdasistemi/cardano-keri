@@ -78,6 +78,7 @@ for (const [family, [heading, story]] of Object.entries(families)) {
   }
   const stem = family === 'checkpoint' ? 'checkpoint' : 'statements';
   body += `\n[Download every example](sources/${stem}-conformance.json) · [Read the complete shape](sources/${stem}-model.cddl) · [Read semantics and limits](${family === 'checkpoint' ? 'spec' : 'statements'}.md)\n`;
+  if (family === 'checkpoint') body += '\n## Protected registry reads\n\nThe deployed registry selects the fixed witness bound. Supply its public records and the exact signed establishment history to `ckeri checkpoint --qualified-export FILE`. The reader verifies both witness quorums and binds the history to the installed writer. Credential freshness and spending authorization require separate evidence. [Deployment, replay and verification](../design/joint-witness-confirmation.md)\n';
   page(family, body);
 }
 page('schemas', `# Inspect the data shapes\n\nAs an SDK implementer, I want exact named fields and type alternatives alongside the examples. These are the authoritative CDDL files, included verbatim. Maps preserve field names; ordered sequences remain arrays.\n\n\`\`\`mermaid\nflowchart LR\n  Schema[CDDL shapes] -->|Structural validation| Value[Typed model value]\n  Value -->|Source predicates| Result[Model result]\n  Bytes[Original signed evidence bytes] -->|Separate cryptographic profile| Evidence[Verified evidence]\n\`\`\`\n\n## Checkpoint\n${fence('text', read('checkpoint-model.cddl'))}\n## History, mirrors, credentials and delegation\n${fence('text', read('statements-model.cddl'))}\n`);

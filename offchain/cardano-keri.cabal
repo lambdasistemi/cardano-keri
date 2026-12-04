@@ -261,6 +261,7 @@ library deployment-koios
     , singular-registry:registry-cli
     , text
     , time
+    , transformers
 
   exposed-modules:
     Cardano.KERI.Deployment.KoiosRegistryRuntime

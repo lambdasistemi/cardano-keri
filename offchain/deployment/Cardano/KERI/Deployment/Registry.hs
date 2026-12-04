@@ -39,6 +39,7 @@ import Cardano.KERI.Deployment.AdvanceAttestationScripts (
     AdvanceAttestation (..),
     deriveAdvanceAttestation,
     deriveAttestedCheckpoint,
+    deriveJointAdvanceAttestation,
  )
 import Cardano.KERI.Deployment.Script (
     Blueprint,
@@ -47,7 +48,7 @@ import Cardano.KERI.Deployment.Script (
     ScriptArtifact (..),
     blueprintIsAttested,
     computeScriptHash,
-    deriveAttestationScript,
+    deriveBookingAttestation,
     deriveCheckpointScript,
     deriveObserverScripts,
     mkAppliedArtifact,
@@ -57,7 +58,9 @@ import Cardano.KERI.Deployment.Script (
 import Control.Monad (unless)
 import Data.ByteString (ByteString)
 import Data.ByteString.Short qualified as SBS
+import Data.Maybe (isJust, isNothing)
 import Data.Proxy (Proxy (..))
+import Numeric.Natural (Natural)
 import PlutusCore.Data (Data (..))
 
 {- | Everything a registry's deployment is parameterised by. The checkpoint
@@ -74,6 +77,8 @@ data RegistryTerms = RegistryTerms
     , registryParameters :: !ApplicationParameters
     , registryMinimumAda :: !Integer
     -- ^ the application's minimum ADA of a checkpoint output
+    , registryMaxEquivocators :: !(Maybe Natural)
+    -- ^ the bound the new registry records at creation
     , registryTerminationCarrier :: !Integer
     -- ^ what a termination request holds besides the registry's minimum tip
     }
@@ -135,6 +140,8 @@ deriveRegistryScripts ::
     Blueprint ->
     Either String RegistryScripts
 deriveRegistryScripts template terms seed blueprint = do
+    unless (isNothing (registryMaxEquivocators terms)) $
+        Left "a joint-witness registry requires the protected attestation policies"
     foundation <- deriveFoundation template terms seed blueprint
     checkpoint <-
         deriveCheckpointScript
@@ -172,7 +179,9 @@ deriveAttestedRegistryScripts template terms seed blueprint = do
     unless (blueprintIsAttested blueprint) $
         Left "this blueprint is of the deployed generation: it carries no change policy to apply the checkpoint to"
     foundation <- deriveFoundation template terms seed blueprint
-    policies <- deriveAdvanceAttestation blueprint
+    policies <- case registryMaxEquivocators terms of
+        Nothing -> deriveAdvanceAttestation blueprint
+        Just _ -> deriveJointAdvanceAttestation (foundationApplicationPolicy foundation) (foundationRegistry foundation) blueprint
     checkpoint <-
         deriveAttestedCheckpoint
             (registryCheckpointTerms terms)
@@ -275,7 +284,7 @@ deriveFoundationBase template terms blueprint = do
     unless (registryTerminationCarrier terms >= 0 && registryTerminationCarrier terms + minimumTip (registryParameters terms) <= registryMinimumAda terms) $
         Left "the termination carrier and the tip exceed the minimum ADA: a booking would leave the booker a negative premium"
     observers <- deriveObserverScripts checkpointTerms blueprint
-    attestation <- deriveAttestationScript checkpointTerms observers blueprint
+    attestation <- deriveBookingAttestation (isJust (registryMaxEquivocators terms)) checkpointTerms observers blueprint
     (applicationValidator, applicationProgram) <-
         requireValidator
             blueprint

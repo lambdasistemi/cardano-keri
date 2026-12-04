@@ -89,7 +89,7 @@ structure Fixture where
 
 def fixture : Except String Fixture := do
   let registration ← registrationCommand
-  let registered ← advance (Machine.init deployment) registration
+  let registered ← advance (Machine.initAbandoned deployment) registration
   let rotated ← advance registered rotatedCommand
   let rotatedAgain ← advance rotated rotatedAgainCommand
   unless decide (rotatedAgain.certified.state.states 11 = .present rotatedAgainLive) do
@@ -118,8 +118,8 @@ def fixture : Except String Fixture := do
 def trace (name : String) (commands : List (String × Command)) (d : Deployment := deployment) (table : EvidenceTable := byIdentifier) : Json :=
   let (cells, final) := commands.foldl (fun (cells, current) (name, command) =>
     let (result, next) := cell name p table current command
-    (cells ++ [result], next)) ([], (Machine.init d))
-  Json.mkObj [("name", toJson name), ("deployment", toJson d), ("initial", stateJson (Machine.init d)),
+    (cells ++ [result], next)) ([], (Machine.initAbandoned d))
+  Json.mkObj [("name", toJson name), ("deployment", toJson d), ("initial", stateJson (Machine.initAbandoned d)),
     ("cells", toJson cells), ("final", stateJson final)]
 
 /-- Two identifiers in a single fold of the same registry. The certificates point

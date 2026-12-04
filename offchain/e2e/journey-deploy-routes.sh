@@ -89,7 +89,7 @@ ok "the chain is up at $url"
 exchange_log=$work/evidence/independent-facade-sources.jsonl
 
 provider=(--koios-url "$url" --network-magic 42 --network-time "$timedir")
-terms=(--registration-cost 1000000 --minimum-tip 500000 --process-time 90000 --booking-width 60000 --minimum-ada 2000000)
+terms=(--registration-cost 1000000 --minimum-tip 500000 --process-time 90000 --booking-width 60000 --minimum-ada 2000000 --max-equivocators 1)
 
 # the provider's own record of what was sent to the node: the submissions it forwarded, and the requests to its submission endpoint
 sends() {

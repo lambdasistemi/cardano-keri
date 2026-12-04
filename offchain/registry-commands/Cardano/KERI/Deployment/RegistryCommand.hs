@@ -62,6 +62,7 @@ import Data.ByteArray.Encoding (Base (Base16), convertToBase)
 import Data.ByteString.Char8 qualified as B8
 import Data.IORef (newIORef, readIORef, writeIORef)
 import Data.Text qualified as T
+import Numeric.Natural (Natural)
 import Singular.CLI.Command (WriteSettings (..))
 import Singular.CLI.Failure (failWith)
 import Singular.CLI.Finish (finish)
@@ -89,6 +90,7 @@ data RegistryDeploySettings = RegistryDeploySettings
     , rdMinimumTip :: !Integer
     , rdProcessTime :: !Integer
     , rdBookingWidth :: !Integer
+    , rdMaxEquivocators :: !Natural
     , rdMinimumAda :: !Integer
     }
     deriving stock (Show, Eq)
@@ -108,6 +110,7 @@ registryTermsOf settings =
                 , bookingWidth = rdBookingWidth settings
                 }
         , registryMinimumAda = rdMinimumAda settings
+        , registryMaxEquivocators = Just (rdMaxEquivocators settings)
         , registryTerminationCarrier = releaseTerminationCarrier
         }
 

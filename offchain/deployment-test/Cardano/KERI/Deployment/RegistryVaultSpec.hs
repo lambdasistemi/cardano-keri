@@ -264,6 +264,7 @@ runners =
                     , rdProcessTime = 90_000
                     , rdBookingWidth = 5_000
                     , rdMinimumAda = 2_000_000
+                    , rdMaxEquivocators = 1
                     }
     register directory given =
         runIn directory $ \opener ->

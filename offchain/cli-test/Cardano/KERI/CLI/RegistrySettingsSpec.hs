@@ -29,7 +29,7 @@ files :: [String]
 files = ["--release-identity", "identity.json", "--reference-record", "record.json"]
 
 deployFlags :: [String]
-deployFlags = ["--registration-cost", "1000000", "--minimum-tip", "500000", "--process-time", "90000", "--booking-width", "5000", "--minimum-ada", "2000000"]
+deployFlags = ["--registration-cost", "1000000", "--minimum-tip", "500000", "--process-time", "90000", "--booking-width", "5000", "--minimum-ada", "2000000", "--max-equivocators", "1"]
 
 parsed :: [String] -> IO (Either String Instructions)
 parsed args = either (Left . unlines . registryRefusalLines) Right <$> parseInstructionsFor args
@@ -57,6 +57,7 @@ spec = describe "#621 the settings of each registry command, from the line the s
                             , rdMinimumTip = 500_000
                             , rdProcessTime = 90_000
                             , rdBookingWidth = 5_000
+                            , rdMaxEquivocators = 1
                             , rdMinimumAda = 2_000_000
                             }
                 other -> expectationFailure ("not a deploy: " <> either id (const "another command") other)

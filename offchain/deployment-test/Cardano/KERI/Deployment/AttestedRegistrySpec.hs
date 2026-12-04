@@ -8,7 +8,7 @@ Each generation of the registry has the identities its own compiled scripts give
 deployed generation's from its committed blueprint (@KERI_CHECKPOINT_BLUEPRINT@), the
 attested generation's, with the reader inside its booking attestation and application and
 the two policies that mint the change attestation the checkpoint requires, from the current
-source build (@KERI_ATTESTED_BLUEPRINT@). These examples derive both over the same terms and
+source build (@KERI_HISTORICAL_ATTESTED_BLUEPRINT@). These examples derive both over the same terms and
 seed and pin what each generation's identities are: the hash and the applied program size of
 every script, and the policy identifiers. A blueprint of the other generation is refused.
 -}
@@ -20,6 +20,7 @@ import Cardano.KERI.AID.Application (
     RegistryIdentity (..),
  )
 import Cardano.KERI.AID.Application.StateTemplate (stateTemplate)
+import Cardano.KERI.AID.Release (ReleaseIdentity (..))
 import Cardano.KERI.Deployment.AdvanceAttestationScripts (
     AdvanceAttestation (..),
     deriveAdvanceAttestation,
@@ -32,6 +33,8 @@ import Cardano.KERI.Deployment.Registry (
     deriveAttestedRegistryScripts,
     deriveRegistryScripts,
  )
+import Cardano.KERI.Deployment.RegistryChain (termsOfIdentity)
+import Cardano.KERI.Deployment.RegistryDeploy (releaseIdentityOf)
 import Cardano.KERI.Deployment.Script (
     Blueprint,
     CheckpointTerms (..),
@@ -70,6 +73,7 @@ terms =
                 , bookingWidth = 1
                 }
         , registryMinimumAda = 2_000_000
+        , registryMaxEquivocators = Nothing
         , registryTerminationCarrier = 1_000_000
         }
 
@@ -79,7 +83,7 @@ seed n = OutputReference (BS.replicate 32 0x77) (fromIntegral n)
 blueprints :: IO (Blueprint, Blueprint)
 blueprints = do
     deployed <- getEnv "KERI_CHECKPOINT_BLUEPRINT" >>= loadBlueprint >>= either fail pure
-    attested <- getEnv "KERI_ATTESTED_BLUEPRINT" >>= loadBlueprint >>= either fail pure
+    attested <- getEnv "KERI_HISTORICAL_ATTESTED_BLUEPRINT" >>= loadBlueprint >>= either fail pure
     pure (deployed, attested)
 
 derive :: Word -> IO (RegistryScripts, AttestedRegistry)
@@ -120,6 +124,20 @@ size = SBS.length . artifactProgram
 
 spec :: Spec
 spec = describe "the registry of the attested generation" $ do
+    it "derives both protected mint policies for a joint-witness release identity" $ do
+        (historical, archived) <- blueprints
+        current <- getEnv "KERI_ATTESTED_BLUEPRINT" >>= loadBlueprint >>= either fail pure
+        (_, ordinary) <- derive 0
+        let identity = (releaseIdentityOf terms (attestedScripts ordinary)){riMaxEquivocators = Just 1}
+            protectedTerms = termsOfIdentity identity
+        deriveAttestedRegistryScripts stateTemplate protectedTerms (seed 0) archived `shouldSatisfy` isLeft
+        protected <- either fail pure (deriveAttestedRegistryScripts stateTemplate protectedTerms (seed 0) current)
+        artifactBlueprintTitle (scriptsAttestation (attestedScripts protected))
+            `shouldBe` "booking_attestation.witnessed_booking.mint"
+        artifactBlueprintTitle (attestationChange (attestedPolicies protected))
+            `shouldBe` "advance_attestation.joint_advance.mint"
+        riMaxEquivocators (releaseIdentityOf protectedTerms (attestedScripts protected)) `shouldBe` Just 1
+        deriveRegistryScripts stateTemplate protectedTerms (seed 0) historical `shouldSatisfy` isLeft
     it "derives, for each generation, the identities recorded for it: nothing is asked to equal the other generation's" $ do
         (old, new) <- derive 0
         identities old

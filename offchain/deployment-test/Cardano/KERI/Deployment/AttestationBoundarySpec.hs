@@ -225,6 +225,7 @@ terms =
                 , bookingWidth = 1
                 }
         , registryMinimumAda = 2_000_000
+        , registryMaxEquivocators = Nothing
         , registryTerminationCarrier = 1_000_000
         }
 

@@ -37,7 +37,7 @@ gate() {
         case $1 in
             deploy) printf '%s\0' registry deploy --blueprint "$work/plutus.json" --release-identity-out "$work/o1.json" --reference-record-out "$work/o2.json" \
                         --registration-cost 1000000 --minimum-tip 500000 --process-time 90000 --booking-width 5000 \
-                        --minimum-ada 2000000 ;;
+                        --minimum-ada 2000000 --max-equivocators 1 ;;
             register) printf '%s\0' registry register "${common[@]}" --kli-export "$work/export.cesr" ;;
             advance) printf '%s\0' registry advance "${common[@]}" --aid Dexample --rotation-export "$work/rotation.cesr" ;;
             fold) printf '%s\0' registry fold "${common[@]}" --pending "$ref" ;;

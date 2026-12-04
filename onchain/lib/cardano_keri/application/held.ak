@@ -63,6 +63,11 @@ pub type HeldDatum {
     checkpoint_credential: Credential,
   }
   Registration { registration: RegistrationData }
+  JointConfiguration {
+    parameters: ApplicationParameters,
+    checkpoint_credential: Credential,
+    max_equivocators: Int,
+  }
 }
 
 /// The record `output` carries inline, when it carries one. A datum of another
@@ -75,6 +80,18 @@ pub fn held_datum(output: Output) -> Option<HeldDatum> {
         Some(Configuration { parameters, checkpoint_credential })
       } else if datum is Registration { registration }: HeldDatum {
         Some(Registration { registration })
+      } else if datum is JointConfiguration {
+        parameters,
+        checkpoint_credential,
+        max_equivocators,
+      }: HeldDatum {
+        Some(
+          JointConfiguration {
+            parameters,
+            checkpoint_credential,
+            max_equivocators,
+          },
+        )
       } else {
         None
       }

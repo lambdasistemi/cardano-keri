@@ -134,7 +134,7 @@ run_statement new "$fold_line --release-identity $work/release.json"
 check "CONTROL: the guide's fold with a retired flag appended REACHES the same packaged reader and exits 2: '--release-identity is not a flag ckeri reads'" $?
 run_statement new "$fold_line"
 [[ $st_calls -eq 1 && $st_rc -eq 1 && $st_out == *"registry fold refused by the command, before any transaction: cannot read the vault file $work/bob.vault"* ]]
-check "the guide's fold, given the exact booking-output as --pending, reaches the packaged fold and stops at the expected missing-Bob-vault refusal before any transaction" $?
+check "the guide's fold, as written (it names no --pending), reaches the packaged fold and stops at the expected missing-Bob-vault refusal before any transaction" $?
 if [[ -n $old_guide ]]; then
   statement_files "$old_guide" old
   old_refused=0
@@ -214,7 +214,7 @@ done
 [[ -z $calls_missing && $(grep -c '^checkpoint' "$work/standin.calls") -ge 3 ]]
 check "every command of the guide was invoked by the replay (deploy, register, fold, advance, the three checkpoint reads): no block ended before ckeri" $?
 [[ -s $work/fold.args ]] && ! grep -qx -e '--pending' "$work/fold.args" && ! grep -qF -e "$real_booking" -e "${real_booking%#*}" "$work/fold.args"
-check "Bob's fold is given no reference: no --pending and nothing of the registration receipt's booking-output ($real_booking) among its arguments, the booked request being found on the chain" $?
+check "the arguments the replay recorded for Bob's fold hold no --pending and nothing of the registration receipt's booking-output ($real_booking); that the command then finds the request on the chain is shown by journey-independent-register, not by this replay" $?
 [[ -s $work/fold.args ]] && [[ $(awk '$0 == "--vault" { getline; print; exit }' "$work/fold.args") == "$work/bob.vault" ]] &&
   [[ $(awk '$0 == "--vault" { getline; print; exit }' "$work/register.args") == "$work/alice.vault" ]]
 check "Bob's fold uses Bob's own vault and the registration uses Alice's (two different wallets)" $?

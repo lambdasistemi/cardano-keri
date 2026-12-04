@@ -162,7 +162,7 @@ provider_utxo_rows() {
 # the roles that hold no file of the deployment, by the state token alone (LABEL TOKEN): a first register, then a read
 aid=$(grep -ao '"i":"[^"]*"' "$witnessed_export" | head -1 | cut -d'"' -f4)
 independent_roles() {
-  local label=$1 token=$2 indep sends_before registered read_code booking_tx booking_out fold_dir folded folded_outputs again nothing sends_after receipt_ok registrant_marks rows_before rows_after
+  local label=$1 token=$2 indep sends_before registered read_code booking_tx booking_out fold_dir folded folded_outputs again nothing sends_after receipt_ok registrant_marks spent_before spent_after
   indep=$work/independent-register-$label
   mkdir -p "$indep"
   sends_before=$(sends)
@@ -205,9 +205,10 @@ independent_roles() {
   else
     fail "$label: the status before the fold is not the absent state the predicate refuses: exit $read_code: $(head -c 300 "$work/independent-read-$label-before-fold.err") $(head -c 300 "$work/independent-read-$label-before-fold.out")"
   fi
-  # the booked output as the provider holds it before the fold: one unspent row (read for the assertion after the fold; the folder is not told of it)
-  rows_before=unreadable
-  [[ $receipt_ok -ne 1 ]] || rows_before=$(provider_utxo_rows "$booking_out")
+  # the booked output as the provider holds it before the fold, positively: exactly one row for exactly that reference with is_spent false (a failed or malformed call is `invalid`, never "no unspent row").
+  # The reference comes from the controller's receipt and is used on the assertion side only; the folder is not told of it. The raw reply is kept.
+  spent_before="invalid: the controller's receipt names no booked output"
+  [[ $receipt_ok -ne 1 ]] || spent_before=$(utxo_spent_state "$url" "$booking_out" "$work/booked-before-$label.json")
   fold_dir=$work/independent-fold-$label
   # the folder: a role with an empty directory, state and environment, the state token, the provider and its OWN funded vault (folder.vault under its own passphrase, which the registrant does not hold). It is given no
   # reference: `registry fold` without `--pending` finds the booking on the chain (issue 631). It runs from those public inputs alone, whatever the controller's receipt held; the receipt is used on the assertion side.
@@ -255,13 +256,14 @@ independent_roles() {
   else
     fail "$label: the control fold, with nothing left on the chain, did not refuse as nothing to fold with exit 10 and no submission: exit $nothing, provider submissions '$sends_before' -> '$sends_after': $(head -c 400 "$again.err") $(head -c 300 "$again.out")"
   fi
-  # the booked output is spent on the chain by the folder's transaction: unspent at the provider before, spent after
-  rows_after=unreadable
-  [[ $receipt_ok -ne 1 ]] || rows_after=$(provider_utxo_rows "$booking_out")
-  if [[ $rows_before == 1 && $rows_after == 0 ]]; then
-    ok "$label: the booked output $booking_out is spent on the chain by the fold: one unspent row at the provider before it, none after"
+  # the booked output is spent on the chain by the folder's transaction: positively unspent before, positively spent after (exactly one row for the exact reference with is_spent true)
+  spent_after="invalid: the controller's receipt names no booked output"
+  [[ $receipt_ok -ne 1 ]] || spent_after=$(utxo_spent_state "$url" "$booking_out" "$work/booked-after-$label.json")
+  if spent_transition "$spent_before" "$spent_after"; then
+    ok "$label: the booked output $booking_out is spent on the chain by the fold: the provider's row before $(jq -c '.[0] | {tx_hash, tx_index, is_spent}' "$work/booked-before-$label.json"), after $(jq -c '.[0] | {tx_hash, tx_index, is_spent}' "$work/booked-after-$label.json")"
+    [[ -z ${JOURNEY_KEEP_RECEIPTS:-} ]] || cp "$work/booked-before-$label.json" "$work/booked-after-$label.json" "$JOURNEY_KEEP_RECEIPTS/" 2>/dev/null
   else
-    fail "$label: the booked output is not shown spent by the fold: unspent rows at the provider before '$rows_before', after '$rows_after'"
+    fail "$label: the booked output is not positively shown unspent before and spent after the fold: before '$spent_before', after '$spent_after'"
   fi
   read_status after-fold
   read_code=$?

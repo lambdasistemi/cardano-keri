@@ -42,7 +42,7 @@ unless they hold, and the checkpoint validator's rows are those of the first
 reference seed, a transaction id of 32 zero bytes at index 0. A reference seed is
 a derivation input, not a deployed registry.
 
-The Lean model revision in the table is the latest model. For the commitment a
+The Lean revision in the table includes the signed inception and receipt vectors. The accepted joint-witness behavior is bound to `328f9c311ab362c7a3ff6084e2398433994f9a32`. For the commitment a
 conviction reveals, the scripts on this page follow it: the commitment names the
 identifier, the deployment and the key state it accuses, the validators compare
 all three with the checkpoint that settles, a top-up or a freeze of that
@@ -77,7 +77,7 @@ blueprint of the other generation is refused when they are read back.
 <!-- identities:begin -->
 | What | Value |
 |---|---|
-| Lean model revision | `3285ed7bb8d382b94b209076b77238eaf5eb1b1f` |
+| Lean model revision | `04a18bff84c2f163660e1cd9f1d667f2e36ad45e` |
 | Public Singular commit | `d69ab005c3b710aeebf033d3c5cd08c56feb5643` |
 | Aiken compiler | `1.1.23` |
 | Network discriminator | `0` |

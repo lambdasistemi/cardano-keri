@@ -7,6 +7,8 @@ import {SYSTEM_THEOREMS,systemProperties} from './checkpoint-system-properties.m
 const corpus=JSON.parse(readFileSync(new URL('./checkpoint-system-corpus.json',import.meta.url)));
 const report=checkSystemCorpus(corpus);assert.deepEqual(report,{cells:79,accepted:55,refused:24});
 const first=corpus.traces[0].cells[0],initial=newSystem(first.params,first.env,corpus.traces[0].deployment);
+const protectedRegistry = newSystem(first.params, first.env, corpus.traces[0].deployment, 1);
+assert.deepEqual(attemptSystem(protectedRegistry, first.command).record.result, {error: 'checkpoint-inception-writer-mismatch'}, 'a protected deployment cannot enroll the witnessless historical inception');
 const registered=attemptSystem(initial,first.command).session;
 assert.equal(initial.state.aids.length,0,'mutated initial state');
 assert.throws(()=>{registered.state.aids[0].origin.environment.convictions.push({});},TypeError);

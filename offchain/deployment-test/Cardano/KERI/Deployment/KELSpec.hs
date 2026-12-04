@@ -22,9 +22,11 @@ import Cardano.KERI.Deployment.KEL (
     InceptionExport (..),
     RotationExport (..),
     StreamEvent (..),
+    jointRotationOverWriter,
     parseInceptionExport,
     parseIndexedSignatureLines,
     parseRotationExport,
+    replayJointWriter,
     streamEvents,
  )
 import Data.ByteString qualified as BS
@@ -90,6 +92,24 @@ spec =
             stream <- BS.readFile path
             fmap (map (length . streamReceipts)) (streamEvents stream) `shouldBe` Right [5, 1, 3]
             fmap (map (length . streamReceiptCouples)) (streamEvents stream) `shouldBe` Right [0, 4, 0]
+
+        it "qualifies a full keripy handover and advances using the replacement roster" $ do
+            path <- getDataFileName "deployment-test/fixtures/keripy-joint-handover.cesr"
+            bytes <- BS.readFile path
+            events <- either fail pure (streamEvents bytes)
+            case events of
+                [opening, handover, second] -> do
+                    let writer = [streamRaw opening, streamRaw handover]
+                    start <- either (fail . show) pure (replayJointWriter 1 [streamRaw opening] events)
+                    first <- either (fail . show) pure (jointRotationOverWriter 1 start [streamRaw opening] bytes)
+                    map fst (rotationOutgoingReceipts first) `shouldBe` [0, 1, 2, 3]
+                    next <- either (fail . show) pure (jointRotationOverWriter 1 (rotationDatum first) writer bytes)
+                    map fst (rotationOutgoingReceipts next) `shouldBe` [0, 1, 2]
+                    fmap cdNativeSn (replayJointWriter 1 (writer <> [streamRaw second]) events) `shouldBe` Right 2
+                    let missing = handover{streamReceiptCouples = []}
+                    replayJointWriter 1 writer [opening, missing, second] `shouldSatisfy` isLeft
+                    replayJointWriter 1 writer [opening, second] `shouldSatisfy` isLeft
+                _ -> expectationFailure "expected the inception and two rotations"
 
         describe "witnessed rotation" $ do
             it "consumes the second message from a genuine keripy 1.3.5 export" $ do

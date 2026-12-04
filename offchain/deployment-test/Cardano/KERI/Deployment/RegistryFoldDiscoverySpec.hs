@@ -167,10 +167,15 @@ spec = describe "#631 ckeri registry fold: the booked request is found on the ch
                     lined `shouldSatisfy` any ("skipped: " `isInfixOf`)
                     lined `shouldSatisfy` any ("left: 0" `isInfixOf`)
                     last lined `shouldBe` "nothing was submitted; nothing was spent"
-                    lined `shouldSatisfy` all (not . ("could not be read" `isInfixOf`))
-                    lined `shouldSatisfy` all (not . ("NothingToFold" `isInfixOf`))
+                    lined `shouldSatisfy` (not . any ("could not be read" `isInfixOf`))
+                    lined `shouldSatisfy` (not . any ("NothingToFold" `isInfixOf`))
         it "a failed provider read: the typed failure named as a read that could not be made, never Singular's sentence for an empty discovery" $ do
             let lined = renderNamedStop (NamedReadFailed "BackendReadFailure \"the provider served no protocol parameters\"")
             lined `shouldSatisfy` any ("the provider could not be read" `isInfixOf`)
             lined `shouldSatisfy` any ("BackendReadFailure" `isInfixOf`)
-            lined `shouldSatisfy` all (not . ("there is nothing to fold yet" `isInfixOf`))
+            lined `shouldSatisfy` (not . any ("there is nothing to fold yet" `isInfixOf`))
+        it "every other reason keeps the name the command has always printed, so what a folder naming its requests is told does not change" $ do
+            let lined = renderNamedStop (refusedStop (FoldFailure (KeyAlreadyRegistered "key") (Just ([], 1))))
+            lined `shouldSatisfy` any ("KeyAlreadyRegistered" `isInfixOf`)
+            lined `shouldSatisfy` (not . any ("there is nothing to fold yet" `isInfixOf`))
+            last lined `shouldBe` "nothing was submitted; nothing was spent"

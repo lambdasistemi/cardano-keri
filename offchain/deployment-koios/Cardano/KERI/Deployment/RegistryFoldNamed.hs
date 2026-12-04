@@ -45,6 +45,7 @@ import Data.Bifunctor (first)
 import Data.ByteString (ByteString)
 import Data.IORef (newIORef, readIORef, writeIORef)
 import Singular.CLI.Steps (renderRefusal)
+import Singular.State.Refusal qualified as Singular (Refusal (NothingToFold))
 import Singular.Registry.TxBuilder.Internal (scriptFromBytes)
 import Singular.State.Fold (
     FoldFailure (..),
@@ -163,13 +164,16 @@ folded pending =
             TerminationRequest{} -> "termination"
         }
 
-{- | What Singular's refusal of a fold is as the command's stop: Singular's own sentence for its reason, and every holder it left unspent
-with its reason and the foldable requests it counted, when it had observed them. Nothing is added to Singular's wording: a fold of nothing
-(a discovery that completed and found no request to fold) is Singular's 'NothingToFold' sentence, and is not a failed read of the provider,
-which is 'NamedReadFailed'.
+{- | What Singular's refusal of a fold is as the command's stop: its reason, and every holder it left unspent with its reason and the foldable
+requests it counted, when it had observed them. A fold of nothing (a discovery that completed and found no request to fold) is Singular's own
+'NothingToFold' sentence, and is not a failed read of the provider, which is 'NamedReadFailed'. Every other reason keeps the name the command has
+always printed for it, so what a folder who names its requests is told does not change.
 -}
 refusedStop :: FoldFailure -> NamedFoldStop
 refusedStop failure =
     NamedFoldRefused
-        (renderRefusal (foldFailureReason failure))
+        (reason (foldFailureReason failure))
         (fmap (first (map (\h -> (skippedRef h, show (skippedReason h))))) (foldFailureObserved failure))
+  where
+    reason Singular.NothingToFold = renderRefusal Singular.NothingToFold
+    reason other = show other

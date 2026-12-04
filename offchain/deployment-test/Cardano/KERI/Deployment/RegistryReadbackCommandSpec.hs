@@ -77,6 +77,14 @@ import Test.Hspec (Spec, describe, expectationFailure, it, shouldBe, shouldSatis
 
 spec :: Spec
 spec = describe "ckeri checkpoint and ckeri status over the rebuilt registry" $ do
+    forM_ ["checkpoint", "status"] $ \command ->
+        it (command <> " refuses a historical registry for qualified verification") $ do
+            w <- worldOf "reference:I01"
+            let aid = "DKx2eNz1Wnq8AkCuLVA5IaAWze0OncYRfoF3LQG5H-PZ"
+            (outcome, _, err) <- withFiles w $ \arguments ->
+                runWith unreached ([command, "--aid", aid, "--qualified-export", "supplied.cesr"] <> arguments)
+            outcome `shouldBe` ExitFailure 1
+            err `shouldSatisfy` ("historical registry cannot qualify a prefix" `isInfixOf`)
     describe "the command as it was: the first deployment, on its pinned codecs" $
         mapM_
             ( \aid -> it ("refuses " <> aid <> " as not an E-code identifier") $ do

@@ -31,6 +31,7 @@ import Cardano.KERI.Deployment.RegistryCollateralSpec qualified as RegistryColla
 import Cardano.KERI.Deployment.RegistryCommandDumpSpec qualified as RegistryCommandDumpSpec
 import Cardano.KERI.Deployment.RegistryCommandSpec qualified as RegistryCommandSpec
 import Cardano.KERI.Deployment.RegistryDeploySpec qualified as RegistryDeploySpec
+import Cardano.KERI.Deployment.RegistryDerivationSpec qualified as RegistryDerivationSpec
 import Cardano.KERI.Deployment.RegistryFilesSpec qualified as RegistryFilesSpec
 import Cardano.KERI.Deployment.RegistryFoldHandoffSpec qualified as RegistryFoldHandoffSpec
 import Cardano.KERI.Deployment.RegistryFoldSpec qualified as RegistryFoldSpec
@@ -161,6 +162,7 @@ suite = hspec $ do
     RegistryCommandSpec.spec
     RegistryTransactionsSpec.spec
     RegistryBookingShapeSpec.spec
+    RegistryDerivationSpec.spec
     RegistryLegacyRecordCommandSpec.spec
     RegistryBookingEvaluationSpec.spec
     RegistrySingularSignerSpec.spec

@@ -1,6 +1,6 @@
 Usage: ckeri registry return [--config FILE] [--vault FILE [--passphrase-fd N]
        | --wallet-address ADDR --bundle FILE | --wallet-skey FILE] --koios-url
        URL --network-magic N [--koios-token-file FILE] [--network-time DIR]
-       --blueprint FILE --release-identity VALUE --reference-record VALUE
+       --blueprint FILE [--registry ADDRESS] [--state-token POLICY.NAME]
        --request VALUE
 Try 'ckeri registry return --help'.

@@ -40,7 +40,6 @@ import Cardano.KERI.Deployment.RegistryBookingChain (World (..), newWorld)
 import Cardano.KERI.Deployment.RegistryBookingCommand
 import Cardano.KERI.Deployment.RegistryCommand
 import Cardano.KERI.Deployment.RegistryDeploy (Deployed (..))
-import Cardano.KERI.Deployment.RegistryFiles (writeDeploymentFiles)
 import Cardano.KERI.Deployment.RegistryProvider (Openers (..))
 import Cardano.KERI.Deployment.RegistryVaultSpec (
     descriptorHolding,
@@ -54,8 +53,9 @@ import Cardano.KERI.Deployment.RegistryVaultSpec (
     vaultFileIn,
     withVariable,
  )
+import Cardano.KERI.Deployment.RegistryWrite (registryToken)
 import Control.Exception (IOException, bracket, try)
-import Control.Monad (forM_)
+import Control.Monad (forM_, when)
 import Data.Aeson (encode)
 import Data.ByteString qualified as BS
 import Data.ByteString.Lazy qualified as BL
@@ -70,6 +70,7 @@ import Paths_cardano_keri (getDataFileName)
 import Singular.CLI.Command (CLIError (..), renderCLIError)
 import Singular.CLI.FlagGroup (OpenedVault (..), Signer (..), signerAddress)
 import Singular.CLI.Passphrase (passphraseVariable)
+import Singular.Registry.StateToken (renderStateToken)
 import Singular.Registry.Wallet (bech32Address, walletAddr, walletFromSignKey)
 import System.Directory (createDirectory, doesDirectoryExist, doesPathExist, listDirectory)
 import System.Environment (lookupEnv)
@@ -90,8 +91,8 @@ data Fixture = Fixture
     , fxOut :: FilePath
     -- ^ a directory of fresh output paths, none of which exists
     , fxBlueprint :: FilePath
-    , fxIdentity :: FilePath
-    , fxRecord :: FilePath
+    , fxToken :: Text
+    -- ^ the registry the lines name: its state token as POLICY.NAME, as Singular's create prints it
     , fxKliExport :: FilePath
     , fxRotation :: FilePath
     , fxKeyFile :: FilePath
@@ -122,16 +123,13 @@ withFixture action = do
                     { fxWork = work
                     , fxOut = out
                     , fxBlueprint = blueprint
-                    , fxIdentity = scratch </> "release-identity.json"
-                    , fxRecord = scratch </> "reference-outputs.json"
+                    , fxToken = renderStateToken (either error id (registryToken (deployedIdentity (worldDeployed world))))
                     , fxKliExport = scratch </> "export.cesr"
                     , fxRotation = scratch </> "rotation.cesr"
                     , fxKeyFile = scratch </> "payment.skey"
                     , fxVault = scratch </> "wallet.vault"
                     }
         mapM_ createDirectory [work, out]
-        written <- writeDeploymentFiles (fxIdentity fixture) (fxRecord fixture) (deployedIdentity (worldDeployed world)) (deployedRecord (worldDeployed world))
-        either (fail . show) pure written
         kli <- BS.readFile =<< dataFile "deployment-test/fixtures/kli-export-single.cesr"
         BS.writeFile (fxKliExport fixture) kli
         rotation <- BS.readFile =<< dataFile "deployment-test/fixtures/kli-export-2-of-5-rotation.cesr"
@@ -162,6 +160,10 @@ signerArgs = \case
     ByKeyFile path -> ["--wallet-skey", path]
     ByVault path descriptor -> ["--vault", path, "--passphrase-fd", show descriptor]
 
+-- | A registry named by its state token, in Singular's spelling.
+registryArgs :: Fixture -> [String]
+registryArgs fx = ["--state-token", T.unpack (fxToken fx)]
+
 -- | Singular's provider spellings; the URL names no server and is never connected.
 providerArgs :: [String]
 providerArgs = ["--koios-url", "http://koios.invalid", "--network-magic", "42"]
@@ -181,14 +183,15 @@ entries =
             <> ["--registration-cost", "1000000", "--minimum-tip", "500000", "--process-time", "90000", "--booking-width", "5000"]
             <> ["--minimum-ada", "2000000", "--max-equivocators", "1"]
     , Entry "registry register" $ \fx ->
-        ["registry", "register", "--blueprint", fxBlueprint fx, "--release-identity", fxIdentity fx, "--reference-record", fxRecord fx, "--kli-export", fxKliExport fx]
+        ["registry", "register", "--blueprint", fxBlueprint fx] <> registryArgs fx <> ["--kli-export", fxKliExport fx]
     , Entry "registry advance" $ \fx ->
-        ["registry", "advance", "--blueprint", fxBlueprint fx, "--release-identity", fxIdentity fx, "--reference-record", fxRecord fx]
+        ["registry", "advance", "--blueprint", fxBlueprint fx]
+            <> registryArgs fx
             <> ["--aid", "Dexample", "--rotation-export", fxRotation fx]
     , Entry "registry fold (public history only)" $ \fx ->
-        ["registry", "fold", "--blueprint", fxBlueprint fx, "--release-identity", fxIdentity fx, "--reference-record", fxRecord fx, "--pending", T.unpack requestText]
+        ["registry", "fold", "--blueprint", fxBlueprint fx] <> registryArgs fx <> ["--pending", T.unpack requestText]
     , Entry "registry return" $ \fx ->
-        ["registry", "return", "--blueprint", fxBlueprint fx, "--release-identity", fxIdentity fx, "--reference-record", fxRecord fx, "--request", T.unpack requestText]
+        ["registry", "return", "--blueprint", fxBlueprint fx] <> registryArgs fx <> ["--request", T.unpack requestText]
     ]
 
 -- | The production entry point: the five registry commands through the shared reader, every other line through opt-env-conf.
@@ -241,14 +244,27 @@ scriptedOpeners seen =
   where
     note access = modifyIORef' seen (Seen (koiosFundingAddress access) (koiosUrl access) (koiosNetworkMagic access) (signerAtOpener access) :)
 
+{- | The transition's resolver: until the derivation reads a registry's deployment from the chain, the entry points of the commands are handed the
+deployment of the registry they were told to act on by a function of its state token. The fixture's registry is the one deployment of the test world;
+a token that names any other registry is refused, so that the observations below also show that the token the reader parsed is the one the command
+reaches its opener for.
+-}
+fixtureResolver :: RegistryResolver
+fixtureResolver _access _blueprint token = do
+    world <- newWorld 1_000
+    let identity = deployedIdentity (worldDeployed world)
+    pure $ case registryToken identity of
+        Right known | known == token -> Right (identity, deployedRecord (worldDeployed world))
+        _ -> Left "registry-unresolved: the registry the line names is not the fixture's"
+
 -- | Run the instructions a command line parses to, at the command's own entry, over the given openers.
 dispatch :: Openers -> Instructions -> IO ()
 dispatch openers = \case
     RegistryDeploy settings -> runRegistryDeployOver openers settings
-    RegistryRegister settings -> runRegistryRegisterOver quiet openers settings
-    RegistryAdvance settings -> runRegistryAdvanceOver quiet openers settings
-    RegistryFold settings -> runRegistryFoldOver quiet openers settings
-    RegistryReturn settings -> runRegistryReturnOver quiet openers settings
+    RegistryRegister settings -> runRegistryRegisterOver quiet fixtureResolver openers settings
+    RegistryAdvance settings -> runRegistryAdvanceOver quiet fixtureResolver openers settings
+    RegistryFold settings -> runRegistryFoldOver quiet fixtureResolver openers settings
+    RegistryReturn settings -> runRegistryReturnOver quiet fixtureResolver openers settings
     _ -> fail "the arguments were taken for another command"
   where
     quiet = hPutStrLn stderr
@@ -369,6 +385,21 @@ spec = describe "the five commands take Singular's flags and hand Singular's Sig
                 withFixture $ \fx -> do
                     parsed <- parseInstructions (line fx (ByBundle testnetPayer (freshBundle fx))) >>= either (\e -> fail ("not parsed: " <> show e)) pure
                     signerParsed parsed `shouldBe` external testnetPayer (freshBundle fx)
+        when (entryName entry /= "registry deploy") $
+            describe "the registry the line names is the one the command acts on" $
+                it "RED: a syntactically valid token the resolver does not know is refused by name before any opener is reached" $
+                    withFixture $ \fx -> do
+                        let flipped = case T.unpack (fxToken fx) of
+                                c : rest -> (if c == '0' then '1' else '0') : rest
+                                [] -> []
+                            strange = [if arg == T.unpack (fxToken fx) then flipped else arg | arg <- line fx (ByKeyFile (fxKeyFile fx))]
+                        parsed <- parseInstructions strange
+                        either (const False) (const True) parsed `shouldBe` True
+                        ran <- runScripted strange
+                        ranSeen ran `shouldBe` []
+                        ranCode ran `shouldBe` ExitFailure 1
+                        ranErr ran `shouldSatisfy` isInfixOf "registry-unresolved"
+                        ranErr ran `shouldSatisfy` isInfixOf "is not the fixture's"
         describe "the typed signer at the Koios opener (production parsing, real boundary)" $ do
             it "RED: --wallet-skey: Singular's Signer, SignerKeyFile <path>, with the provider inputs" $
                 withFixture $ \fx -> do
@@ -515,7 +546,9 @@ retiredFoldOptions = describe "registry fold: the supplied-state options no long
         it ("RED: " <> option <> " is refused with the shared diagnostic") $
             withFixture $ \fx -> do
                 let valid =
-                        ["registry", "fold", "--blueprint", fxBlueprint fx, "--release-identity", fxIdentity fx, "--reference-record", fxRecord fx, "--pending", T.unpack requestText]
+                        ["registry", "fold", "--blueprint", fxBlueprint fx]
+                            <> registryArgs fx
+                            <> ["--pending", T.unpack requestText]
                             <> signerArgs (ByKeyFile (fxKeyFile fx))
                             <> providerArgs
                 control <- parseInstructions valid
@@ -532,7 +565,9 @@ returnKeepsRequest = describe "registry return keeps --request" $
     it "RED: the line with --request parses for return (the same flag fold no longer takes)" $
         withFixture $ \fx -> do
             let returned =
-                    ["registry", "return", "--blueprint", fxBlueprint fx, "--release-identity", fxIdentity fx, "--reference-record", fxRecord fx, "--request", T.unpack requestText]
+                    ["registry", "return", "--blueprint", fxBlueprint fx]
+                        <> registryArgs fx
+                        <> ["--request", T.unpack requestText]
                         <> signerArgs (ByKeyFile (fxKeyFile fx))
                         <> providerArgs
             parsed <- parseInstructions returned

@@ -159,204 +159,151 @@ reject_write_koios_help board-post board post
 reject_write_koios_help board-update board update
 reject_write_koios_help board-retire board retire
 
-# #351: the registry group. `registry deploy` is the one command added at the
-# top: its help names every option and variable of the terms and of the node, and
-# offers nothing that means a store, a manifest, a provider or cardano-cli.
+# #351, read by Singular's reader since #621: the registry group. A line that lacks something is refused for what it lacks and prints its usage, so the
+# usage of a verb is read from such a line: the flags it prints are the flags the reader takes. `registry deploy` names every option of the terms and of the
+# provider; the four commands that act on a registry name it by its state token or its address, and offer nothing that means a store, a manifest, a node
+# socket, a record file or cardano-cli.
 "$ckeri" --help | grep -q "registry"
-"$ckeri" registry --help | grep -q "deploy"
-registry_deploy_help="$("$ckeri" registry deploy --help)"
-for option in \
-  network-magic blueprint node-socket funding-address signing-key-file \
-  timeout-seconds reference-lovelace release-identity-out reference-record-out \
-  registration-cost minimum-tip process-time booking-width deposit freeze-bond \
-  premium minimum-ada termination-carrier max-equivocators; do
-  grep -q -- "--$option" <<<"$registry_deploy_help"
-  grep -q "CKERI_$(tr 'a-z-' 'A-Z_' <<<"$option")" <<<"$registry_deploy_help"
-done
-for forbidden in --store --manifest --cardano-cli CKERI_CARDANO_CLI CKERI_STORE CKERI_MANIFEST; do
-  if grep -q -- "$forbidden" <<<"$registry_deploy_help"; then
-    printf 'registry deploy help offers %s (#351: no store, manifest, provider or cardano-cli)\n' \
-      "$forbidden" >&2
-    exit 1
-  fi
-done
-reject_retired_cardano_cli_help registry-deploy registry deploy
-
-# An option is in a help text when both its flag and its variable are, each as a whole word:
-# `--snapshot-out` and `CKERI_SNAPSHOT_OUT` do not stand for `--snapshot` and `CKERI_SNAPSHOT`.
-has_option() {
-  local option="$1" help
-  help="$(cat)"
-  grep -qE -- "--$option([^a-z-]|\$)" <<<"$help" &&
-    grep -qE "CKERI_$(tr 'a-z-' 'A-Z_' <<<"$option")([^A-Z_]|\$)" <<<"$help"
+registry_usage() { "$ckeri" registry "$1" 2>&1 </dev/null || true; }
+# a flag is in a usage as a whole word: `--release-identity-out` is not `--release-identity`
+has_flag() { grep -qE -- "--$1([^a-z-]|\$)" <<<"$2"; }
+require_flags() {
+  local verb="$1" usage="$2"; shift 2
+  local option
+  for option in "$@"; do
+    has_flag "$option" "$usage" || { printf 'registry %s usage does not offer --%s\n' "$verb" "$option" >&2; exit 1; }
+  done
 }
-
-# #351: `registry register` and `registry fold` take the files `registry deploy` wrote and the node,
-# and none of the registry's terms; their help offers nothing that means a store, a manifest, a
-# provider or cardano-cli.
-for verb in register fold; do
-  verb_help="$("$ckeri" registry "$verb" --help)"
-  for option in \
-    network-magic blueprint node-socket funding-address signing-key-file \
-    timeout-seconds release-identity reference-record; do
-    has_option "$option" <<<"$verb_help"
+refuse_flags() {
+  local verb="$1" usage="$2" why="$3"; shift 3
+  local option
+  for option in "$@"; do
+    if has_flag "$option" "$usage"; then printf 'registry %s usage offers --%s (%s)\n' "$verb" "$option" "$why" >&2; exit 1; fi
   done
-  # register takes the controller's export; the fold takes none: the booking attested the inception
-  if [[ $verb == register ]]; then
-    has_option kli-export <<<"$verb_help"
-  elif grep -q -- "kli-export" <<<"$verb_help"; then
-    printf 'registry fold help offers kli-export (the booking attested the inception: the fold takes no export)\n' >&2
-    exit 1
-  fi
-  for forbidden in --store --manifest --cardano-cli CKERI_CARDANO_CLI CKERI_STORE CKERI_MANIFEST --booking-width --process-time --registration-cost --premium; do
-    if grep -q -- "$forbidden" <<<"$verb_help"; then
-      printf 'registry %s help offers %s (#351: no store, manifest, provider, cardano-cli or registry term)\n' \
-        "$verb" "$forbidden" >&2
-      exit 1
-    fi
-  done
-  reject_retired_cardano_cli_help "registry-$verb" registry "$verb"
-done
-registry_fold_help="$("$ckeri" registry fold --help)"
-for option in request snapshot snapshot-out; do
-  has_option "$option" <<<"$registry_fold_help"
-done
+}
+retired_flags=(node-socket funding-address signing-key-file release-identity reference-record snapshot snapshot-out koios-token store manifest cardano-cli)
+provider_and_signer_flags=(network-magic blueprint koios-url koios-token-file network-time vault passphrase-fd wallet-skey wallet-address bundle)
+registry_deploy_usage="$(registry_usage deploy)"
+require_flags deploy "$registry_deploy_usage" "${provider_and_signer_flags[@]}" \
+  reference-lovelace release-identity-out reference-record-out registration-cost minimum-tip process-time booking-width minimum-ada max-equivocators
+# the files a deploy writes are named by `--release-identity-out` and `--reference-record-out`: those are the deploy's own, and the only ones
+refuse_flags deploy "$registry_deploy_usage" "#351: no store, manifest, node socket, record file to read or cardano-cli" \
+  node-socket funding-address signing-key-file release-identity reference-record snapshot snapshot-out koios-token store manifest cardano-cli
+if grep -q 'CKERI_CARDANO_CLI\|CKERI_STORE\|CKERI_MANIFEST' <<<"$registry_deploy_usage"; then
+  echo 'registry deploy usage offers a retired variable (#351)' >&2; exit 1
+fi
 
-# `registry return` is given the request by its booking output and nothing of what the request holds:
-# no key export, no snapshot, no refund address, no amount.
-registry_return_help="$("$ckeri" registry return --help)"
-for option in \
-  network-magic blueprint node-socket funding-address signing-key-file \
-  timeout-seconds release-identity reference-record request; do
-  has_option "$option" <<<"$registry_return_help"
+# the four commands that act on a registry
+registry_flags=(registry state-token)
+for verb in register fold return advance; do
+  verb_usage="$(registry_usage "$verb")"
+  require_flags "$verb" "$verb_usage" "${provider_and_signer_flags[@]}" "${registry_flags[@]}"
+  refuse_flags "$verb" "$verb_usage" "#621: a registry is its state token; nothing of a deployment is read from a file" "${retired_flags[@]}"
+  refuse_flags "$verb" "$verb_usage" "#351: no registry term" booking-width process-time registration-cost premium
 done
-for forbidden in --store --manifest --cardano-cli CKERI_CARDANO_CLI CKERI_STORE CKERI_MANIFEST --booking-width --process-time --registration-cost --premium --kli-export --snapshot --refund --tip --deposit; do
-  if grep -q -- "$forbidden" <<<"$registry_return_help"; then
-    printf 'registry return help offers %s (#351: the request holds the refund address and the amounts)\n' \
-      "$forbidden" >&2
-    exit 1
-  fi
-done
-reject_retired_cardano_cli_help registry-return registry return
+# register takes the controller's export; the fold takes none (the booking attested the inception) and is told the requests it folds
+require_flags register "$(registry_usage register)" kli-export
+refuse_flags fold "$(registry_usage fold)" "the booking attested the inception: the fold takes no export" kli-export
+require_flags fold "$(registry_usage fold)" pending
+# `registry return` is given the request by its booking output and nothing of what the request holds: no key export, no refund address, no amount
+require_flags return "$(registry_usage return)" request
+refuse_flags return "$(registry_usage return)" "#351: the request holds the refund address and the amounts" kli-export refund tip deposit
+require_flags advance "$(registry_usage advance)" aid rotation-export
 
-# #546: the four registry commands run on a node socket or on Koios (a URL and an optional token file, whose
-# bytes are read by the transport): each offers the three options, and none offers a token by value.
-for verb in deploy register fold return; do
-  provider_help="$("$ckeri" registry "$verb" --help)"
-  has_option node-socket <<<"$provider_help"
-  has_option koios-url <<<"$provider_help"
-  has_option koios-token-file <<<"$provider_help"
-  # the network time directory is public Singular's: its option and its own variable, not a CKERI_ one; every
-  # command that runs on a provider reads it, the fold included
-  grep -qE -- "--network-time([^a-z-]|\$)" <<<"$provider_help"
-  grep -qE "SINGULAR_NETWORK_TIME" <<<"$provider_help"
-  if grep -qE -- "--koios-token([^a-z-]|\$)|CKERI_KOIOS_TOKEN([^A-Z_]|\$)" <<<"$provider_help"; then
-    printf 'registry %s help offers a Koios token by value (#546: the transport reads the token from its file)\n' "$verb" >&2
-    exit 1
+# #546, #553: the registry commands run on Koios (a URL and an optional token file, whose bytes are read by the transport) and sign with a wallet
+# vault, the recommended way, beside the key file and the address with a bundle that stay accepted; the descriptor is a command-line option alone, no
+# variable of ours carries it, and none offers a token by value
+for verb in deploy register fold return advance; do
+  usage="$(registry_usage "$verb")"
+  has_flag koios-url "$usage"; has_flag koios-token-file "$usage"; has_flag network-time "$usage"
+  has_flag vault "$usage"; has_flag passphrase-fd "$usage"
+  if grep -q "CKERI_PASSPHRASE_FD" <<<"$usage"; then
+    printf 'registry %s offers CKERI_PASSPHRASE_FD (#553: the descriptor is an option alone)\n' "$verb" >&2; exit 1
+  fi
+  if grep -q -- '--cardano-cli\|CKERI_CARDANO_CLI' <<<"$usage"; then
+    printf 'registry %s still exposes retired cardano-cli configuration\n' "$verb" >&2; exit 1
   fi
 done
 
-# #553: the four registry commands sign with a wallet vault, the supported way, beside the key file that
-# stays accepted. The descriptor is a command-line option alone: no variable of ours carries it, and the
-# passphrase variable is the one `singular` has.
-for verb in deploy register fold return; do
-  vault_help="$("$ckeri" registry "$verb" --help)"
-  has_option vault <<<"$vault_help"
-  grep -qE -- "--passphrase-fd([^a-z-]|\$)" <<<"$vault_help"
-  grep -q "supported way" <<<"$vault_help"
-  grep -q "SINGULAR_PASSPHRASE" <<<"$vault_help"
-  if grep -q "CKERI_PASSPHRASE_FD" <<<"$vault_help"; then
-    printf 'registry %s help offers CKERI_PASSPHRASE_FD (#553: the descriptor is an option alone)\n' "$verb" >&2
-    exit 1
-  fi
-done
-# the installed commands refuse a missing or doubled key source by name before they read any file: every file
-# they are given is a named pipe that this script holds open and keeps empty, so a command that reads one
-# never ends, and `timeout` says so
+# the installed commands refuse a missing or doubled signer, a missing provider, a missing registry or blueprint, and every flag they no longer read, by name,
+# before they read any file: every file they are given is a named pipe that this script holds open and keeps empty, so a command that reads one never
+# ends, and `timeout` says so
 unreadable="$outside/unreadable"
 mkdir "$unreadable"
-for name in blueprint identity record export snapshot vault key; do
+for name in blueprint export rotation vault key; do
   mkfifo "$unreadable/$name"
 done
-exec 7<>"$unreadable/blueprint" 8<>"$unreadable/identity" 9<>"$unreadable/record" 10<>"$unreadable/export" \
-  11<>"$unreadable/snapshot" 12<>"$unreadable/vault" 13<>"$unreadable/key"
+exec 7<>"$unreadable/blueprint" 8<>"$unreadable/export" 9<>"$unreadable/rotation" 10<>"$unreadable/vault" 11<>"$unreadable/key"
 if timeout 2 cat "$unreadable/vault" >/dev/null 2>&1; then
   echo 'a named pipe that is held open ended a read here: the refusal checks below would prove nothing (#553)' >&2
   exit 1
 fi
-for verb in register fold return; do
-  case "$verb" in
-    fold) verb_arguments=(--request "$(printf 'a%.0s' {1..64})#0" --snapshot "$unreadable/snapshot") ;;
-    register) verb_arguments=(--kli-export "$unreadable/export") ;;
-    return) verb_arguments=(--request "$(printf 'a%.0s' {1..64})#0") ;;
-  esac
-  for key_arguments in "" "--signing-key-file $unreadable/key --vault $unreadable/vault --passphrase-fd 0"; do
-    # shellcheck disable=SC2086
-    refused="$(cd "$outside" && timeout 20 "$ckeri" registry "$verb" --network-magic 42 --blueprint "$unreadable/blueprint" \
-      --node-socket absent.socket --funding-address addr_test1unused \
-      --release-identity "$unreadable/identity" --reference-record "$unreadable/record" \
-      "${verb_arguments[@]}" $key_arguments 2>&1 </dev/null || true)"
-    if [[ -z "$key_arguments" ]]; then wanted="key-source-neither"; else wanted="key-source-both"; fi
-    grep -q "$wanted" <<<"$refused"
-    if grep -qE "unreadable" <<<"$refused"; then
-      printf 'registry %s read a file before it refused the key source (#553)\n' "$verb" >&2
-      exit 1
-    fi
-  done
-done
-
-# #546: a provider choice that is not exactly one is refused by name before any file is read: the files are
-# the pipes above, held open and empty, so a command that read one would never end.
+state_token="$(printf 'aa%.0s' {1..28}).$(printf 'bb%.0s' {1..32})"
 provider_wait=20
 provider_expect_hang=
-registry_provider_refusal() {
+# registry_refusal VERB WANTED ARGUMENT...: the line the command is given is the registry, the blueprint and the verb's own arguments, then ARGUMENTs
+registry_refusal() {
   local verb="$1" wanted="$2" refused status=0
   local -a verb_arguments
   shift 2
   case "$verb" in
-    fold) verb_arguments=(--request "$(printf 'a%.0s' {1..64})#0" --snapshot "$unreadable/snapshot") ;;
+    fold) verb_arguments=(--pending "$(printf 'a%.0s' {1..64})#0") ;;
     register) verb_arguments=(--kli-export "$unreadable/export") ;;
     return) verb_arguments=(--request "$(printf 'a%.0s' {1..64})#0") ;;
+    advance) verb_arguments=(--aid "$(printf 'E%.0s' {1..44})" --rotation-export "$unreadable/rotation") ;;
   esac
   refused="$(cd "$outside" && timeout "$provider_wait" "$ckeri" registry "$verb" --network-magic 42 --blueprint "$unreadable/blueprint" \
-    --funding-address addr_test1unused --release-identity "$unreadable/identity" --reference-record "$unreadable/record" \
-    --signing-key-file "$unreadable/key" "${verb_arguments[@]}" "$@" 2>&1 </dev/null)" || status=$?
+    --state-token "$state_token" "${verb_arguments[@]}" "$@" 2>&1 </dev/null)" || status=$?
   provider_status="$status"
   provider_output="$refused"
   [[ -z "$provider_expect_hang" ]] || return 0
-  if [[ "$status" != 1 ]]; then
-    printf 'registry %s exited %s, not 1, on a provider choice that is refused (#546; 124 is a command that read a file and waited)\n' "$verb" "$status" >&2
+  if [[ "$status" != 1 && "$status" != 2 ]]; then
+    printf 'registry %s exited %s on a line that is refused (#546; 124 is a command that read a file and waited)\n' "$verb" "$status" >&2
     exit 1
   fi
-  if ! grep -q "$wanted" <<<"$refused"; then
-    printf 'registry %s was not refused as %s (#546)\n' "$verb" "$wanted" >&2
+  if ! grep -qF -- "$wanted" <<<"$refused"; then
+    printf 'registry %s was not refused as "%s": %s\n' "$verb" "$wanted" "$(head -c 300 <<<"$refused")" >&2
     exit 1
   fi
   if grep -qE "unreadable" <<<"$refused"; then
-    printf 'registry %s read a file before it refused the provider choice (#546)\n' "$verb" >&2
+    printf 'registry %s read a file before it refused the line (#546, #553)\n' "$verb" >&2
     exit 1
   fi
 }
-for verb in register return; do
-  registry_provider_refusal "$verb" provider-both-given --node-socket absent.socket --koios-url http://koios.invalid/api/v1
-  registry_provider_refusal "$verb" provider-none-given
-  registry_provider_refusal "$verb" koios-token-file-without-koios-url --node-socket absent.socket --koios-token-file "$unreadable/key"
+for verb in register fold return advance; do
+  # no signer, two signers, no provider (a token file does not stand for one), a node socket, a token by value, a record file
+  registry_refusal "$verb" "no signer" --koios-url http://koios.invalid/api/v1
+  registry_refusal "$verb" "--vault FILE (recommended)" --koios-url http://koios.invalid/api/v1
+  registry_refusal "$verb" "a write takes exactly one signer" --koios-url http://koios.invalid/api/v1 \
+    --wallet-skey "$unreadable/key" --vault "$unreadable/vault" --passphrase-fd 0
+  registry_refusal "$verb" "missing --koios-url" --wallet-skey "$unreadable/key"
+  registry_refusal "$verb" "missing --koios-url" --wallet-skey "$unreadable/key" --koios-token-file "$unreadable/key"
+  registry_refusal "$verb" "--node-socket was removed" --wallet-skey "$unreadable/key" --koios-url http://koios.invalid/api/v1 --node-socket absent.socket
+  registry_refusal "$verb" "--koios-token is not a flag" --wallet-skey "$unreadable/key" --koios-url http://koios.invalid/api/v1 --koios-token x
+  # an empty directory of the network time is refused by name before any file is read, from the option, from an exported empty variable and from an empty key of the
+  # configuration file (A-135): the pipes are held open and empty, so a command that went on to read one would end with status 124
+  registry_refusal "$verb" "--network-time needs a nonempty value" --wallet-skey "$unreadable/key" --koios-url http://koios.invalid/api/v1 --network-time ""
+  SINGULAR_NETWORK_TIME="" registry_refusal "$verb" "SINGULAR_NETWORK_TIME needs a nonempty value" --wallet-skey "$unreadable/key" --koios-url http://koios.invalid/api/v1
+  printf '{"network-time":""}\n' >"$outside/empty-network-time.json"
+  registry_refusal "$verb" "network-time needs a nonempty value" --wallet-skey "$unreadable/key" --koios-url http://koios.invalid/api/v1 --config "$outside/empty-network-time.json"
+  registry_refusal "$verb" "--release-identity is not a flag" --wallet-skey "$unreadable/key" --koios-url http://koios.invalid/api/v1 --release-identity "$unreadable/key"
+  registry_refusal "$verb" "--reference-record is not a flag" --wallet-skey "$unreadable/key" --koios-url http://koios.invalid/api/v1 --reference-record "$unreadable/key"
 done
-# an empty network time directory is refused by name, before any file is read
-for verb in register return fold; do
-  registry_provider_refusal "$verb" "needs a nonempty value" --node-socket absent.socket --network-time ""
+# a line with no registry or no blueprint is refused for it, naming the flag, before any file is read
+for verb in register fold return advance; do
+  refused="$(cd "$outside" && timeout 20 "$ckeri" registry "$verb" --network-magic 42 --blueprint "$unreadable/blueprint" --wallet-skey "$unreadable/key" \
+    --koios-url http://koios.invalid/api/v1 2>&1 </dev/null || true)"
+  grep -qF -- "missing --state-token" <<<"$refused"
+  refused="$(cd "$outside" && timeout 20 "$ckeri" registry "$verb" --network-magic 42 --state-token "$state_token" --wallet-skey "$unreadable/key" \
+    --koios-url http://koios.invalid/api/v1 2>&1 </dev/null || true)"
+  grep -qF -- "missing --blueprint" <<<"$refused"
+  if grep -qE "unreadable" <<<"$refused"; then printf 'registry %s read a file before it refused the missing blueprint\n' "$verb" >&2; exit 1; fi
 done
-registry_provider_refusal fold provider-none-given
-# an exported empty network time is refused for the fold as for the other commands: it reads the network time on a provider
-SINGULAR_NETWORK_TIME="" registry_provider_refusal fold "needs a nonempty value" --node-socket absent.socket
-# on a provider the registry's state is rebuilt from public history: a supplied request or snapshot is refused by name before any file is read
-registry_provider_refusal fold supplied-state-not-used --koios-url http://koios.invalid/api/v1
-registry_provider_refusal fold provider-both-given --node-socket absent.socket --koios-url http://koios.invalid/api/v1
-# the check can fail: a valid provider choice with the same pipes reads the blueprint and waits, which `timeout`
-# ends with status 124, and that is what the refusals above must never do
-provider_wait=3 provider_expect_hang=1 registry_provider_refusal register provider-none-given --node-socket absent.socket
+# the check can fail: a valid line with the same pipes reads the blueprint and waits, which `timeout` ends with status 124, and that is what the refusals
+# above must never do
+provider_wait=3 provider_expect_hang=1 registry_refusal register unused --wallet-skey "$unreadable/key" --koios-url http://koios.invalid/api/v1
 if [[ "$provider_status" != 124 ]]; then
-  printf 'the provider refusal check cannot tell a command that reads a file from one that refuses: status %s, not 124 (#546)\n' "$provider_status" >&2
+  printf 'the refusal check cannot tell a command that reads a file from one that refuses: status %s, not 124 (#546)\n' "$provider_status" >&2
   exit 1
 fi
 provider_wait=20 provider_expect_hang=
@@ -364,19 +311,19 @@ provider_wait=20 provider_expect_hang=
 # a spelling outside the group is not a command
 registry_verdict() {
   local output
-  output="$("$ckeri" "$@" 2>&1 || true)"
-  if sed 's/\x1b\[[0-9;]*m//g' <<<"$output" | grep -qF "Unrecognised command: ${*: -1}"; then
+  output="$("$ckeri" "$@" 2>&1 </dev/null || true)"
+  if grep -qE "not a command singular supports|Unrecognised command" <<<"$output"; then
     echo unrecognised
   else
     echo recognised
   fi
 }
-[[ "$(registry_verdict registry deploy)" == recognised ]]
-[[ "$(registry_verdict registry fold)" == recognised ]]
-[[ "$(registry_verdict registry register)" == recognised ]]
-[[ "$(registry_verdict registry return)" == recognised ]]
+for verb in deploy register fold return advance; do
+  [[ "$(registry_verdict registry "$verb")" == recognised ]]
+done
 [[ "$(registry_verdict registry book)" == unrecognised ]]
 [[ "$(registry_verdict registry-deploy)" == unrecognised ]]
+
 
 "$worktree/scripts/check-deploy-register-no-cli.sh"
 
@@ -567,57 +514,53 @@ require_contains \
   "$malformed_board_output"
 reject_contains malformed-board-manifest "pass --board-manifest" "$malformed_board_output"
 
-# option, environment and configuration file reach the command in that order
-registry_terms=(
-  --node-socket none.socket --funding-address addr_test1none
-  --signing-key-file none.skey
-  --registration-cost 1 --minimum-tip 1 --process-time 1 --booking-width 1
-  --deposit 1 --freeze-bond 1 --premium 1 --minimum-ada 1 --termination-carrier 1 --max-equivocators 0
+# option, environment and configuration file reach the command in that order, for the settings Singular's reader takes from each (the blueprint is one:
+# it is named by the option, by SINGULAR_BLUEPRINT and by the key of the configuration file, each a path that is not there and is named in the refusal);
+# a setting that is the command's own, as the files a deploy writes, is a command-line option alone and a configuration file that names it is refused
+printf '{"type":"PaymentSigningKeyShelley_ed25519","description":"","cborHex":"5820%s"}\n' \
+  "$(printf 'ab%.0s' $(seq 1 32))" >"$workspace/none.skey"
+precedence_line=(
+  registry fold --network-magic 42 --state-token "$state_token" --pending "$(printf 'a%.0s' {1..64})#0"
+  --koios-url http://koios.invalid/api/v1 --wallet-skey "$workspace/none.skey"
 )
-printf '%s\n' \
-  'registry:' \
-  '  deploy:' \
-  '    release-identity-out: registry-config-marker/identity.json' \
-  >"$workspace/registry.yaml"
+printf '{"blueprint":"registry-config-marker/plutus.json"}\n' >"$workspace/registry.json"
 expect_failure_path \
   "registry-config-marker" \
-  "$ckeri" --config-file "$workspace/registry.yaml" registry deploy "${registry_terms[@]}"
+  "$ckeri" "${precedence_line[@]}" --config "$workspace/registry.json"
 expect_failure_path \
   "registry-environment-marker" \
-  env CKERI_RELEASE_IDENTITY_OUT=registry-environment-marker/identity.json \
-  "$ckeri" --config-file "$workspace/registry.yaml" registry deploy "${registry_terms[@]}"
+  env SINGULAR_BLUEPRINT=registry-environment-marker/plutus.json \
+  "$ckeri" "${precedence_line[@]}" --config "$workspace/registry.json"
 expect_failure_path \
   "registry-option-marker" \
-  env CKERI_RELEASE_IDENTITY_OUT=registry-environment-marker/identity.json \
-  "$ckeri" --config-file "$workspace/registry.yaml" registry deploy "${registry_terms[@]}" \
-  --release-identity-out registry-option-marker/identity.json
+  env SINGULAR_BLUEPRINT=registry-environment-marker/plutus.json \
+  "$ckeri" "${precedence_line[@]}" --config "$workspace/registry.json" --blueprint registry-option-marker/plutus.json
+printf '{"release-identity-out":"registry-config-marker/identity.json"}\n' >"$workspace/own-key.json"
+own_refused="$("$ckeri" registry deploy --config "$workspace/own-key.json" --koios-url http://koios.invalid/api/v1 --network-magic 42 \
+  --wallet-skey "$workspace/none.skey" --blueprint "$workspace/none.skey" --registration-cost 1 --minimum-tip 1 --process-time 1 --booking-width 1 \
+  --minimum-ada 1 --max-equivocators 0 2>&1 </dev/null || true)"
+grep -qF -- 'release-identity-out" cannot come from a file' <<<"$own_refused"
 
-# The packaged default blueprint is the deployed generation's, and an explicit blueprint wins over
-# it, observed as the file the process opens (a registry command that loads its identity opens the
-# blueprint before it reaches the node): the packaged default is the committed
-# offchain/deployed-generation/plutus.json by content, not the current source build, which is of
-# the attested generation the observer-era derivations refuse.
+# The blueprint a registry command builds for is the one the line, the variable SINGULAR_BLUEPRINT or the configuration file names, in that order, observed as the
+# file the process opens (a registry command opens its blueprint before it reaches the provider). The packaged ckeri exports CKERI_BLUEPRINT, which is not a
+# setting of these commands: it never chooses the blueprint, and a line with no blueprint is refused, naming --blueprint, with no blueprint opened.
 #
 # Each invocation has its own trace and passes only on what its own trace records: the tracer must
 # have run to the end of the traced process (a missing or empty trace is a failure, never a
-# fallback to an earlier one), and the blueprint named is a file that invocation opened. The default
-# invocation clears CKERI_BLUEPRINT, so a caller that already points at the deployed blueprint
-# cannot stand in for the packaged default.
-nixpkgs=github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46
-deployed_sha="$(sha256sum "$worktree/offchain/deployed-generation/plutus.json" | cut -d' ' -f1)"
+# fallback to an earlier one), and the blueprint named is a file that invocation opened. The packaged
+# variable is set beside the flag, so a caller that already points at a blueprint by it cannot stand in for the flag.
 printf '{"type":"PaymentSigningKeyShelley_ed25519","description":"","cborHex":"5820%s"}\n' \
   "$(printf 'ab%.0s' $(seq 1 32))" >"$workspace/none.skey"
 printf '{}\n' >"$workspace/request.json"
 cp "$worktree/offchain/deployed-generation/plutus.json" "$workspace/override-plutus.json"
 cp "$worktree/offchain/deployed-generation/plutus.json" "$workspace/flag-plutus.json"
 return_args=(
-  registry return --network-magic 1 --node-socket none.socket
-  --funding-address addr_test1vqg3zyg3zyg3zyg3zyg3zyg3zyg3zyg3zyg3zyg3zyg3zygxrcya6
-  --signing-key-file "$workspace/none.skey"
-  --release-identity "$worktree/offchain/deployment-test/fixtures/registry-v1/release-identity.json"
-  --reference-record "$worktree/offchain/deployment-test/fixtures/registry-v1/reference-outputs.json"
+  registry return --network-magic 1 --koios-url http://koios.invalid/api/v1
+  --wallet-skey "$workspace/none.skey"
+  --state-token "$state_token"
   --request "$workspace/request.json"
 )
+nixpkgs=github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46
 tracer=(nix shell "$nixpkgs#strace" --command strace)
 # The traced command records its own pid (a process of the tracee, not a line of the trace) and then
 # becomes the command, so the pid is the command's whatever the trace says.
@@ -640,28 +583,32 @@ blueprints_opened() {
   { grep -aE '^[0-9]+ openat\(.*plutus.json".*\) = [0-9]+$' "$trace" \
       | grep -o '"[^"]*plutus.json"' | tr -d '"' | sort -u; } || true
 }
-# One file, and it is the expected one: by path for an override, by content for the default.
+# One file, and it is the expected one, by path.
 only_opened() {
   local opened
   opened="$(blueprints_opened "${@:2}")" || return 1
   [[ -n "$opened" && "$(printf '%s\n' "$opened" | wc -l)" -eq 1 ]] || {
     echo "expected one blueprint opened, got: ${opened:-none}" >&2; return 1; }
-  case "$1" in
-    sha:*) [[ "$(sha256sum "$opened" | cut -d' ' -f1)" == "${1#sha:}" ]] ;;
-    *) [[ "$opened" == "$1" ]] ;;
-  esac || { echo "expected ${1}, opened $opened" >&2; return 1; }
+  [[ "$opened" == "$1" ]] || { echo "expected ${1}, opened $opened" >&2; return 1; }
 }
-# the packaged default: the caller's CKERI_BLUEPRINT cleared
-only_opened "sha:$deployed_sha" env -u CKERI_BLUEPRINT "$ckeri" "${return_args[@]}" \
-  || { echo "the packaged default is not the deployed generation's blueprint" >&2; exit 1; }
-# the environment overrides the default
-only_opened "$workspace/override-plutus.json" env CKERI_BLUEPRINT="$workspace/override-plutus.json" \
-  "$ckeri" "${return_args[@]}" \
-  || { echo "CKERI_BLUEPRINT did not override the packaged default" >&2; exit 1; }
-# the option wins over the environment
+# the option names the blueprint, with the packaged variable beside it: the option's file is the one opened
 only_opened "$workspace/flag-plutus.json" env CKERI_BLUEPRINT="$workspace/override-plutus.json" \
   "$ckeri" "${return_args[@]}" --blueprint "$workspace/flag-plutus.json" \
   || { echo "--blueprint did not win over CKERI_BLUEPRINT" >&2; exit 1; }
+# the variable of the reader names it when the option does not, and the option wins over it
+only_opened "$workspace/override-plutus.json" env SINGULAR_BLUEPRINT="$workspace/override-plutus.json" \
+  "$ckeri" "${return_args[@]}" \
+  || { echo "SINGULAR_BLUEPRINT did not name the blueprint" >&2; exit 1; }
+only_opened "$workspace/flag-plutus.json" env SINGULAR_BLUEPRINT="$workspace/override-plutus.json" \
+  "$ckeri" "${return_args[@]}" --blueprint "$workspace/flag-plutus.json" \
+  || { echo "--blueprint did not win over SINGULAR_BLUEPRINT" >&2; exit 1; }
+# the packaged variable alone chooses nothing: no blueprint is opened and the line is refused for the one it lacks
+none_opened="$(blueprints_opened env CKERI_BLUEPRINT="$workspace/override-plutus.json" "$ckeri" "${return_args[@]}")" \
+  || { echo "the packaged variable alone could not be traced" >&2; exit 1; }
+[[ -z "$none_opened" ]] || { echo "the packaged variable alone opened a blueprint: $none_opened" >&2; exit 1; }
+none_refused="$(env CKERI_BLUEPRINT="$workspace/override-plutus.json" "$ckeri" "${return_args[@]}" 2>&1 </dev/null || true)"
+grep -qF -- "missing --blueprint" <<<"$none_refused" \
+  || { echo "the packaged variable alone was not refused as missing --blueprint: $none_refused" >&2; exit 1; }
 
 # Controls, each shown able to fail, after valid traces exist. A control is a tracer that does not
 # produce the trace the check requires, or a file the command cannot open.
@@ -669,15 +616,15 @@ refused() { # the invocation must be refused by only_opened
   local what="$1"; shift
   if "$@" 2>/dev/null; then echo "control: $what" >&2; exit 1; fi
 }
-default_invocation=(env -u CKERI_BLUEPRINT "$ckeri" "${return_args[@]}")
-# a wrong expectation: the default taken for the flag's file
-refused "the default was taken for the flag's file" \
-  only_opened "$workspace/flag-plutus.json" "${default_invocation[@]}"
+flag_invocation=("$ckeri" "${return_args[@]}" --blueprint "$workspace/flag-plutus.json")
+# a wrong expectation: the variable's file taken for the flag's file
+refused "the variable's file was taken for the flag's file" \
+  only_opened "$workspace/override-plutus.json" "${flag_invocation[@]}"
 # a tracer that does not trace, and one that fails
 refused "a tracer that did not run passed" \
-  bash -c "$(declare -f blueprints_opened only_opened); workspace='$workspace'; tracer=(true); only_opened sha:$deployed_sha \"\$@\"" _ "${default_invocation[@]}"
+  bash -c "$(declare -f blueprints_opened only_opened); workspace='$workspace'; tracer=(true); only_opened '$workspace/flag-plutus.json' \"\$@\"" _ "${flag_invocation[@]}"
 refused "a failed tracer passed" \
-  bash -c "$(declare -f blueprints_opened only_opened); workspace='$workspace'; tracer=(false); only_opened sha:$deployed_sha \"\$@\"" _ "${default_invocation[@]}"
+  bash -c "$(declare -f blueprints_opened only_opened); workspace='$workspace'; tracer=(false); only_opened '$workspace/flag-plutus.json' \"\$@\"" _ "${flag_invocation[@]}"
 # a trace of thread exits only: the command ran, the trace records the exit of another process and
 # the open of the expected file, but not the exit of the command
 thread_exit_only_tracer() { # strace -f -e trace=openat -o FILE command...: the FILE is the fifth argument
@@ -688,7 +635,7 @@ thread_exit_only_tracer() { # strace -f -e trace=openat -o FILE command...: the 
 }
 refused "a trace of another process's exit passed" \
   bash -c "$(declare -f blueprints_opened only_opened thread_exit_only_tracer); workspace='$workspace'; tracer=(thread_exit_only_tracer); only_opened '$workspace/override-plutus.json' \"\$@\"" _ \
-  env CKERI_BLUEPRINT="$workspace/override-plutus.json" "$ckeri" "${return_args[@]}"
+  "$ckeri" "${return_args[@]}" --blueprint "$workspace/override-plutus.json"
 # a failed open at the expected path, with a normal exit of the command in the trace: first a trace
 # written to say so, then the real thing, a file the process may not read (EACCES, not ENOENT)
 failed_open_tracer() { # the command ran; its trace records the expected open as an error
@@ -699,15 +646,15 @@ failed_open_tracer() { # the command ran; its trace records the expected open as
 }
 refused "an open that failed with EACCES passed" \
   bash -c "$(declare -f blueprints_opened only_opened failed_open_tracer); workspace='$workspace'; tracer=(failed_open_tracer); only_opened '$workspace/override-plutus.json' \"\$@\"" _ \
-  env CKERI_BLUEPRINT="$workspace/override-plutus.json" "$ckeri" "${return_args[@]}"
+  "$ckeri" "${return_args[@]}" --blueprint "$workspace/override-plutus.json"
 if [[ "$(id -u)" != 0 ]]; then
   cp "$worktree/offchain/deployed-generation/plutus.json" "$workspace/denied-plutus.json"
   chmod 000 "$workspace/denied-plutus.json"
   refused "a blueprint the process could not read passed" \
     only_opened "$workspace/denied-plutus.json" \
-    env CKERI_BLUEPRINT="$workspace/denied-plutus.json" "$ckeri" "${return_args[@]}"
+    "$ckeri" "${return_args[@]}" --blueprint "$workspace/denied-plutus.json"
 fi
 
-echo "ckeri packaged default blueprint is the deployed generation's; environment and option overrides win: OK"
+echo "ckeri registry commands: blueprint named by the option, then SINGULAR_BLUEPRINT, then the configuration file; the packaged CKERI_BLUEPRINT chooses nothing: OK"
 echo "ckeri opt-env-conf surface and option/environment/YAML precedence: OK"
 echo "ckeri outside-checkout manifest diagnostics: 4/4 exercised"

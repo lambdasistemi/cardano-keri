@@ -20,6 +20,7 @@ module Cardano.KERI.Deployment.RegistryBookingChain (
     World (..),
     newWorld,
     newWorldOver,
+    newWorldWith,
     newAttestedWorld,
     newJointWorld,
     incompleteHandovers,

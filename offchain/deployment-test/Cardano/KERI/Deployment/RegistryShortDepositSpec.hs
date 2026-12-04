@@ -29,6 +29,7 @@ import Cardano.KERI.Deployment.RegistryFiles (writeDeploymentFiles)
 import Cardano.KERI.Deployment.RegistryRegister
 import Cardano.KERI.Deployment.RegistryRequest (registrationOfOutput)
 import Cardano.KERI.Deployment.RegistryTestSupport (koiosStyle, testKeyFile, testProvider)
+import Cardano.KERI.Deployment.RegistryTokenFixture (worldResolver, worldToken)
 import Cardano.KERI.Deployment.TransactionRuntime (TransactionRuntime (..))
 import Cardano.Ledger.Alonzo.Plutus.Evaluate (TransactionScriptFailure (UnknownTxIn))
 import Cardano.Ledger.Api.Tx (bodyTxL)
@@ -151,8 +152,7 @@ spec = describe "#351 the command's report of a booking the node's evaluation re
                                 , rgBlueprint = blueprint
                                 , rgSigner = SignerKeyFile testKeyFile
                                 , rgConfirmTimeout = Nothing
-                                , rgReleaseIdentity = identityFile
-                                , rgReferenceRecord = recordFile
+                                , rgRegistry = worldToken world
                                 , rgKliExport = export
                                 , rgDeposit = Just deposit
                                 }
@@ -160,7 +160,7 @@ spec = describe "#351 the command's report of a booking the node's evaluation re
                         opener _ use = use (runtimeOf faults world, walletAddress)
                     sent0 <- submissionsMade world
                     ((outcome, out), err) <-
-                        capturing stderr (capturing stdout (withCurrentDirectory work (try @ExitCode (runRegistryRegisterOver (hPutStrLn stderr) (koiosStyle opener) settings))))
+                        capturing stderr (capturing stdout (withCurrentDirectory work (try @ExitCode (runRegistryRegisterOver (hPutStrLn stderr) (worldResolver world) (koiosStyle opener) settings))))
                     sentAfter <- submissionsMade world
                     pure (fromLeft ExitSuccess outcome, out, err, sentAfter - sent0)
         forM_ [("one lovelace below the registry's minimum", shortDeposit), ("one lovelace short of a pool of one premium", shortPool)] $ \(what, amount) ->

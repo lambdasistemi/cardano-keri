@@ -29,7 +29,7 @@ gate() {
     local script_address=addr_test1wqxpdsfvar9xppev4h25t5fg9uraeya46g4pxnjyy564wdqhr6822
     local mainnet_address=addr1vx2fxv2umyhttkxyxp8x0dlpdt3k6cwng5pxj3jhsydzers66hrl8
     local payer=addr_test1vzyg8ndhzscnk7krsfrvrhvddlplsp8320qlr3x28ptphgqlxnx9d
-    local common=(--blueprint "$work/plutus.json" --release-identity "$work/identity.json" --reference-record "$work/references.json")
+    local common=(--blueprint "$work/plutus.json" --state-token aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)
     local provider=(--koios-url http://koios.invalid --network-magic 42)
     local fold_ok=0
 

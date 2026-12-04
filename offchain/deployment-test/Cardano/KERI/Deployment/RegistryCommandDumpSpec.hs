@@ -22,6 +22,7 @@ import Cardano.KERI.Deployment.RegistryCommand (runRegistryDeployOver)
 import Cardano.KERI.Deployment.RegistryCommandSpec (settingsIn)
 import Cardano.KERI.Deployment.RegistryDeploySpec (Chain (..), chainRuntime, chargedParameters, newChain, noFaults, pricedParameters, walletAddress, walletOutputs)
 import Cardano.KERI.Deployment.RegistryTestSupport (koiosStyle)
+import Cardano.KERI.Deployment.RegistryTokenFixture (worldResolver)
 import Cardano.KERI.Deployment.TransactionRuntime (renderTransactionId, transactionId)
 import Cardano.Ledger.Api.Tx (bodyTxL)
 import Cardano.Ledger.Api.Tx.Body (feeTxBodyL, inputsTxBodyL, outputsTxBodyL)
@@ -97,7 +98,7 @@ commandsUnder label parameters = do
         booked <- forM [single, multi, single] $ \export -> do
             out <-
                 withCurrentDirectory (setupDirectory setup) $
-                    succeeds "register" (runRegistryRegisterOver (hPutStrLn stderr) (koiosStyle registerOpener) (setupRegister setup){rgKliExport = export})
+                    succeeds "register" (runRegistryRegisterOver (hPutStrLn stderr) (worldResolver world) (koiosStyle registerOpener) (setupRegister setup){rgKliExport = export})
             (,) <$> printed "booking-output" out <*> printed "deadline-ms" out
         -- the third request is returned once its deadline has passed
         (thirdRequest, thirdDeadline) <- case drop 2 booked of
@@ -111,14 +112,14 @@ commandsUnder label parameters = do
             succeeds "return" $
                 runRegistryReturnOver
                     (hPutStrLn stderr)
+                    (worldResolver world)
                     (koiosStyle returnOpener)
                     RegistryReturnSettings
                         { rnBlueprint = rfBlueprint fold
                         , rnProvider = rfProvider fold
                         , rnSigner = rfSigner fold
                         , rnConfirmTimeout = rfConfirmTimeout fold
-                        , rnReleaseIdentity = rfReleaseIdentity fold
-                        , rnReferenceRecord = rfReferenceRecord fold
+                        , rnRegistry = rfRegistry fold
                         , rnRequest = T.pack thirdRequest
                         }
         transactions <- accepted world

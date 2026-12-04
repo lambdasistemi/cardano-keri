@@ -581,7 +581,6 @@ library cli
     , cardano-keri:chain-query-koios
     , cardano-keri:deployment
     , cardano-keri:indexer
-    , cardano-keri:registry-commands
     , cardano-keri:write-composition
     , cardano-node-clients:utxo-indexer-lib
     , directory
@@ -675,6 +674,7 @@ test-suite deployment-tests
     Cardano.KERI.Deployment.RegistryCommandDumpSpec
     Cardano.KERI.Deployment.RegistryCommandSpec
     Cardano.KERI.Deployment.RegistryDeploySpec
+    Cardano.KERI.Deployment.RegistryDerivationSpec
     Cardano.KERI.Deployment.RegistryFilesSpec
     Cardano.KERI.Deployment.RegistryFixture
     Cardano.KERI.Deployment.RegistryFoldHandoffSpec
@@ -701,6 +701,7 @@ test-suite deployment-tests
     Cardano.KERI.Deployment.RegistrySingularSignerSpec
     Cardano.KERI.Deployment.RegistrySnapshotSpec
     Cardano.KERI.Deployment.RegistryTestSupport
+    Cardano.KERI.Deployment.RegistryTokenFixture
     Cardano.KERI.Deployment.RegistryTransactionDumpSpec
     Cardano.KERI.Deployment.RegistryTransactionsSpec
     Cardano.KERI.Deployment.RegistryVaultSpec
@@ -1083,6 +1084,7 @@ test-suite cli-tests
     Cardano.KERI.CLI.ProductionSpec
     Cardano.KERI.CLI.RegistryAwareDeploymentSpec
     Cardano.KERI.CLI.RegistryCommandLineSpec
+    Cardano.KERI.CLI.RegistrySelectorSpec
     Cardano.KERI.CLI.RegistrySettingsSpec
     Cardano.KERI.CLI.WriteCompositionBoundarySpec
     Paths_cardano_keri
@@ -1117,6 +1119,7 @@ test-suite cli-tests
     , plutus-core
     , plutus-tx
     , rocksdb-kv-transactions:kv-transactions
+    , singular-registry
     , singular-registry:local-services
     , singular-registry:registry-cli
     , stm
@@ -1500,6 +1503,7 @@ test-suite e2e-tests
     , cardano-keri:deployment
     , cardano-keri:deployment-koios
     , cardano-keri:indexer
+    , cardano-keri:registry-commands
     , cardano-ledger-allegra
     , cardano-ledger-alonzo
     , cardano-ledger-api

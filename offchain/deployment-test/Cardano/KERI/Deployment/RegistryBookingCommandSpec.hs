@@ -22,6 +22,7 @@ import Cardano.KERI.Deployment.RegistryDeploy (Deployed (..))
 import Cardano.KERI.Deployment.RegistryDeploySpec (Faults (..), noFaults, walletAddress)
 import Cardano.KERI.Deployment.RegistryFiles (writeDeploymentFiles)
 import Cardano.KERI.Deployment.RegistryTestSupport (koiosStyle, testKeyFile, testPayer, testProvider)
+import Cardano.KERI.Deployment.RegistryTokenFixture (worldResolver, worldToken)
 import Cardano.KERI.Deployment.RegistryTransactions (ValidityPlan (..))
 import Cardano.KERI.Deployment.TransactionRuntime (TransactionRuntime (..), renderTransactionId, transactionId)
 import Cardano.Ledger.Address (Addr (..), serialiseAddr)
@@ -84,8 +85,7 @@ withSetup world action = withSystemTempDirectory "registry-booking-command" $ \s
                     , rgBlueprint = blueprint
                     , rgSigner = SignerKeyFile testKeyFile
                     , rgConfirmTimeout = Nothing
-                    , rgReleaseIdentity = identityFile
-                    , rgReferenceRecord = recordFile
+                    , rgRegistry = worldToken world
                     , rgKliExport = export
                     , rgDeposit = Nothing
                     }
@@ -95,8 +95,7 @@ withSetup world action = withSystemTempDirectory "registry-booking-command" $ \s
                     , rfBlueprint = blueprint
                     , rfSigner = SignerKeyFile testKeyFile
                     , rfConfirmTimeout = Nothing
-                    , rfReleaseIdentity = identityFile
-                    , rfReferenceRecord = recordFile
+                    , rfRegistry = worldToken world
                     , rfPending = []
                     }
             }
@@ -136,25 +135,25 @@ spec = describe "#351 ckeri registry register and ckeri registry fold" $ around_
                 initialSubmissions <- submissionsMade world
                 -- A partial final attachment cannot certify the claimed tip.
                 BS.writeFile path (BS.init bytes)
-                (code, _, _) <- runCaptured (runRegistryRegisterOver (hPutStrLn stderr) (koiosStyle opener) settings)
+                (code, _, _) <- runCaptured (runRegistryRegisterOver (hPutStrLn stderr) (worldResolver world) (koiosStyle opener) settings)
                 code `shouldBe` ExitFailure 1
                 submissionsMade world `shouldReturn` initialSubmissions
                 receipts <- either fail pure (incompleteHandovers bytes)
                 forM_ receipts $ \offered -> do
                     BS.writeFile path offered
-                    (refused, _, reason) <- runCaptured (runRegistryRegisterOver (hPutStrLn stderr) (koiosStyle opener) settings)
+                    (refused, _, reason) <- runCaptured (runRegistryRegisterOver (hPutStrLn stderr) (worldResolver world) (koiosStyle opener) settings)
                     refused `shouldBe` ExitFailure 1
                     reason `shouldSatisfy` (\message -> "joint-witness" `isInfixOf` message || "receipt-quorum" `isInfixOf` message)
                     submissionsMade world `shouldReturn` initialSubmissions
                 BS.writeFile path bytes
-                (ok, out, err) <- runCaptured (runRegistryRegisterOver (hPutStrLn stderr) (koiosStyle opener) settings)
+                (ok, out, err) <- runCaptured (runRegistryRegisterOver (hPutStrLn stderr) (worldResolver world) (koiosStyle opener) settings)
                 (ok, err) `shouldSatisfy` ((== ExitSuccess) . fst)
                 out `shouldSatisfy` ("booking-output:" `isInfixOf`)
         it "prints the window, the deadline and the time left before it submits, then the booking and its output as it settles" $ do
             world <- newWorld 1_000
             withSetup world $ \setup -> do
                 (opener, reachedBy) <- openerOver noFaults world walletAddress
-                (code, out, _err) <- withCurrentDirectory (setupDirectory setup) (runCaptured (runRegistryRegisterOver (hPutStrLn stderr) (koiosStyle opener) (setupRegister setup)))
+                (code, out, _err) <- withCurrentDirectory (setupDirectory setup) (runCaptured (runRegistryRegisterOver (hPutStrLn stderr) (worldResolver world) (koiosStyle opener) (setupRegister setup)))
                 code `shouldBe` ExitSuccess
                 transactions <- accepted world
                 let booking = last transactions
@@ -204,7 +203,7 @@ spec = describe "#351 ckeri registry register and ckeri registry fold" $ around_
                                             }
                                         , payer
                                         )
-                        _ <- try @ExitCode (runRegistryRegisterOver (hPutStrLn stderr) (koiosStyle probed) (setupRegister setup))
+                        _ <- try @ExitCode (runRegistryRegisterOver (hPutStrLn stderr) (worldResolver world) (koiosStyle probed) (setupRegister setup))
                         readIORef seen
                 liveAtSubmission `shouldSatisfy` ("deadline-ms: " `isInfixOf`)
                 liveAtSubmission `shouldSatisfy` ("time-left-ms: " `isInfixOf`)
@@ -216,7 +215,7 @@ spec = describe "#351 ckeri registry register and ckeri registry fold" $ around_
             withSetup world $ \setup -> do
                 (opener, _) <- openerOver noFaults world walletAddress
                 sent0 <- submissionsMade world
-                (code, _out, err) <- runCaptured (runRegistryRegisterOver (hPutStrLn stderr) (koiosStyle opener) (setupRegister setup))
+                (code, _out, err) <- runCaptured (runRegistryRegisterOver (hPutStrLn stderr) (worldResolver world) (koiosStyle opener) (setupRegister setup))
                 code `shouldBe` ExitFailure 1
                 err `shouldSatisfy` ("already registered in this registry" `isInfixOf`)
                 err `shouldSatisfy` ("nothing was submitted; nothing was spent" `isInfixOf`)
@@ -226,14 +225,14 @@ spec = describe "#351 ckeri registry register and ckeri registry fold" $ around_
             world1 <- newWorld 1_000
             withSetup world1 $ \setup -> do
                 (opener, _) <- openerOver noFaults{distortEvaluation = \_ _ -> mempty} world1 walletAddress
-                (code, _, err) <- runCaptured (runRegistryRegisterOver (hPutStrLn stderr) (koiosStyle opener) (setupRegister setup))
+                (code, _, err) <- runCaptured (runRegistryRegisterOver (hPutStrLn stderr) (worldResolver world1) (koiosStyle opener) (setupRegister setup))
                 code `shouldBe` ExitFailure 1
                 err `shouldSatisfy` ("refused by the local evaluation of the transaction" `isInfixOf`)
             world2 <- newWorld 1_000
             withSetup world2 $ \setup -> do
                 base <- submissionsMade world2
                 (opener, _) <- openerOver noFaults{rejectSubmissionAt = Just base} world2 walletAddress
-                (code, _, err) <- runCaptured (runRegistryRegisterOver (hPutStrLn stderr) (koiosStyle opener) (setupRegister setup))
+                (code, _, err) <- runCaptured (runRegistryRegisterOver (hPutStrLn stderr) (worldResolver world2) (koiosStyle opener) (setupRegister setup))
                 code `shouldBe` ExitFailure 1
                 err `shouldSatisfy` ("refused by the provider" `isInfixOf`)
         it "refuses an export it cannot read, by name, before the node is reached" $ do
@@ -241,7 +240,7 @@ spec = describe "#351 ckeri registry register and ckeri registry fold" $ around_
             withSetup world $ \setup -> do
                 (opener, reachedBy) <- openerOver noFaults world walletAddress
                 (code, _, err) <-
-                    runCaptured (runRegistryRegisterOver (hPutStrLn stderr) (koiosStyle opener) (setupRegister setup){rgKliExport = setupDirectory setup </> "missing.cesr"})
+                    runCaptured (runRegistryRegisterOver (hPutStrLn stderr) (worldResolver world) (koiosStyle opener) (setupRegister setup){rgKliExport = setupDirectory setup </> "missing.cesr"})
                 code `shouldBe` ExitFailure 1
                 err `shouldSatisfy` ("kli-export-invalid" `isInfixOf`)
                 reachedBy >>= (`shouldBe` [])

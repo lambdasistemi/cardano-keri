@@ -32,15 +32,17 @@ module Cardano.KERI.Deployment.RegistryCommandLine (
 
 import Cardano.KERI.Deployment.RegistryBookingCommand (RegistryAdvanceSettings (..), RegistryFoldSettings (..), RegistryRegisterSettings (..), RegistryReturnSettings (..))
 import Cardano.KERI.Deployment.RegistryCommand (RegistryDeploySettings (..))
+import Cardano.KERI.Deployment.RegistryProvider (networkTimeNeedsValue, nonEmptyDirectory)
 import Cardano.Ledger.Address (Addr (..))
 import Cardano.Ledger.BaseTypes (Network (..))
-import Control.Monad (forM_, unless)
+import Control.Monad (forM_, unless, when)
+import Data.Bifunctor (first)
 import Data.List ((\\))
 import Data.Maybe (fromMaybe, mapMaybe)
 import Data.Text qualified as T
 import Data.Version (makeVersion)
 import Singular.CLI.Command (CLIError (..), InvocationBinary (..), loadInvocationSourcesFor, readInvocationFrom, refusalHint, renderCLIError)
-import Singular.CLI.Declared (blueprint, nodeShape, signerShape)
+import Singular.CLI.Declared (blueprint, nodeShape, registryShape, signerShape)
 import Singular.CLI.FlagGroup (
     Signer (..),
     commonFlagGroup,
@@ -58,9 +60,12 @@ import Singular.CLI.Options (
     hintLines,
     valued,
  )
-import Singular.CLI.Sources (Sources, noSources)
+import Singular.CLI.RegistryReading (RegistryRefusal (..), completeRegistry)
+import Singular.CLI.Sources (Sources (..), noSources)
 import Singular.CLI.Trace (TraceRequest, noTraceRequest)
+import Singular.Registry.LedgerProvider (Asset)
 import Singular.Registry.ProviderSettings (ProviderSettings (..))
+import Singular.Registry.StateToken (parseStateToken)
 import System.Exit (ExitCode (..))
 import Text.Read (readMaybe)
 
@@ -104,10 +109,10 @@ ownFlags = \case
         , "--minimum-ada"
         , "--reference-lovelace"
         ]
-    Register -> ["--release-identity", "--reference-record", "--kli-export"]
-    Advance -> ["--release-identity", "--reference-record", "--aid", "--rotation-export"]
-    Fold -> ["--release-identity", "--reference-record", "--pending"]
-    Return -> ["--release-identity", "--reference-record"]
+    Register -> ["--kli-export"]
+    Advance -> ["--aid", "--rotation-export"]
+    Fold -> ["--pending"]
+    Return -> []
 
 -- | Every valued flag any of the five commands owns.
 allOwn :: [String]
@@ -131,9 +136,14 @@ commonTaken verb =
     ]
         <> case verb of
             Deploy -> ["--process-time"]
-            Register -> ["--deposit"]
-            Return -> ["--request"]
-            _ -> []
+            Register -> ["--deposit"] <> registrySelectors
+            Return -> ["--request"] <> registrySelectors
+            Advance -> registrySelectors
+            Fold -> registrySelectors
+
+-- | How the four commands that act on a registry name it, in Singular's own spellings: its address, or its state token with the network.
+registrySelectors :: [String]
+registrySelectors = ["--registry", "--state-token"]
 
 {- | What ckeri tells the shared invocation reader about itself: its program (the standing settings its commands declare, which the environment and the
 configuration file may give as Singular's own commands' do), the valued flags and the switches it reads, and the sources it has retired, each refused by
@@ -167,6 +177,14 @@ checked against it and applied, the tracing values are judged, a retired variabl
 -}
 readRegistryLineFrom :: Sources -> [String] -> Either CLIError RegistryLine
 readRegistryLineFrom sources args = do
+    -- an exported variable that is empty is no value for the shared reader (it leaves the setting to the other sources), but it is not an absent one either: it is
+    -- refused by name, by the same rule, before the line is read and before any file is
+    forM_ (lookup "SINGULAR_NETWORK_TIME" (sourceEnvironment sources)) $ \directory ->
+        either (const (Left (BadValue "SINGULAR_NETWORK_TIME" networkTimeNeedsValue))) (const (Right ())) (nonEmptyDirectory directory)
+    -- and so is an empty key of the configuration file
+    forM_ (either (const []) id (sourceConfig sources)) $ \(key, directory) ->
+        when (key == "network-time") $
+            either (const (Left (BadValue "network-time" networkTimeNeedsValue))) (const (Right ())) (nonEmptyDirectory directory)
     (line, tracing) <- readInvocationFrom ckeriBinary decide (const False) sources args
     pure line{lineTrace = tracing}
   where
@@ -182,13 +200,27 @@ readRegistryLineFrom sources args = do
         forM_ flags $ \(flag, _) ->
             unless (flag `elem` accepted) $
                 Left (BadValue flag ("is not accepted by registry " <> verbName verb))
+        -- the directory of the network time is a named directory or nothing: an empty one, from the option, the variable or the configuration file (the line is read after
+        -- the sources filled it), is refused by name before any file is read, by the rule that every provider command of ckeri shares
+        forM_ [directory | ("--network-time", Just directory) <- flags] $ \directory ->
+            either (const (Left (BadValue "--network-time" networkTimeNeedsValue))) (const (Right ())) (nonEmptyDirectory directory)
+        -- the four commands that act on a registry read the registry as Singular's commands read it: the address, or the token and the network,
+        -- completed once before the other flags are read, a token beside an address that names another registry refused, none at all refused
+        named <-
+            if verb == Deploy
+                then Right flags
+                else do
+                    completed <- first registryBad (completeRegistry [] flags)
+                    case lookup "--state-token" completed of
+                        Just (Just _) -> Right completed
+                        _ -> Left (MissingFlag "--state-token")
         line <-
             parseFlagGroup
                 MissingFlag
                 BadValue
                 UnsafeSettings
-                (\provider signer confirm -> RegistryLine verb provider signer confirm noTraceRequest flags)
-                flags
+                (\provider signer confirm -> RegistryLine verb provider signer confirm noTraceRequest named)
+                named
         refuseMainNetworkExternal line
 
 {- | A line read with no environment and no configuration file: what the line itself says. The shipped command reads its sources through
@@ -238,7 +270,7 @@ ckeriProgram =
                 { leafName = verbName verb
                 , leafSummary = summary verb
                 , leafDescription = []
-                , leafShape = Each ([signerShape, nodeShape, Needs blueprint] <> map own (ownShapes verb))
+                , leafShape = Each ([signerShape, nodeShape, Needs blueprint] <> [registryShape | verb /= Deploy] <> map own (ownShapes verb))
                 , leafWord = Nothing
                 , leafEnvironment = []
                 , leafExamples = []
@@ -260,10 +292,10 @@ ownShapes = \case
     Deploy ->
         [(True, "--registration-cost"), (True, "--minimum-tip"), (True, "--process-time"), (True, "--booking-width"), (True, "--max-equivocators"), (True, "--minimum-ada")]
             <> [(False, "--release-identity-out"), (False, "--reference-record-out"), (False, "--reference-lovelace")]
-    Register -> [(True, "--release-identity"), (True, "--reference-record"), (True, "--kli-export"), (False, "--deposit")]
-    Advance -> [(True, "--release-identity"), (True, "--reference-record"), (True, "--aid"), (True, "--rotation-export")]
-    Fold -> [(True, "--release-identity"), (True, "--reference-record"), (True, "--pending")]
-    Return -> [(True, "--release-identity"), (True, "--reference-record"), (True, "--request")]
+    Register -> [(True, "--kli-export"), (False, "--deposit")]
+    Advance -> [(True, "--aid"), (True, "--rotation-export")]
+    Fold -> [(True, "--pending")]
+    Return -> [(True, "--request")]
 
 {- | An external signer's address must belong to a test network, as the mainnet magic is refused by the shared reader: the refusal comes right after
 the reader returns the external signer, before any provider read, build or write, in the reader's class and words. Key-file and vault routes derive
@@ -284,6 +316,18 @@ refuseMainNetworkExternal line = case lineSigner line of
                 )
         _ -> Right line
     _ -> Right line
+
+-- | A registry that cannot be read, in Singular's words.
+registryBad :: RegistryRefusal -> CLIError
+registryBad = \case
+    RegistryMissing flag -> MissingFlag flag
+    RegistryBad flag why -> BadValue flag why
+
+-- | The state token a line names, parsed: the line is read by 'readRegistryLineFrom', which has completed and checked it.
+lineRegistry :: RegistryLine -> Either CLIError Asset
+lineRegistry line = case lookup "--state-token" (lineFlags line) of
+    Just (Just spelling) -> first (BadValue "--state-token" . T.unpack) (parseStateToken (T.pack spelling))
+    _ -> Left (MissingFlag "--state-token")
 
 -- | The settings of the command a line names: the five commands' own records, each with the signer and provider the reader gave.
 data RegistrySettings
@@ -322,8 +366,7 @@ registrySettingsOf line = case lineVerb line of
                 <*> pure (lineProvider line)
                 <*> pure (lineSigner line)
                 <*> pure (lineConfirmTimeout line)
-                <*> required "--release-identity"
-                <*> required "--reference-record"
+                <*> lineRegistry line
                 <*> required "--kli-export"
                 <*> optionalInteger "--deposit"
     Advance ->
@@ -333,8 +376,7 @@ registrySettingsOf line = case lineVerb line of
                 <*> pure (lineProvider line)
                 <*> pure (lineSigner line)
                 <*> pure (lineConfirmTimeout line)
-                <*> required "--release-identity"
-                <*> required "--reference-record"
+                <*> lineRegistry line
                 <*> fmap T.pack (required "--aid")
                 <*> required "--rotation-export"
     Fold ->
@@ -344,8 +386,7 @@ registrySettingsOf line = case lineVerb line of
                 <*> pure (lineProvider line)
                 <*> pure (lineSigner line)
                 <*> pure (lineConfirmTimeout line)
-                <*> required "--release-identity"
-                <*> required "--reference-record"
+                <*> lineRegistry line
                 <*> pure (map T.pack (mapMaybe (\(name, v) -> if name == "--pending" then v else Nothing) (lineFlags line)))
     Return ->
         fmap ReturnSettingsOf $
@@ -354,8 +395,7 @@ registrySettingsOf line = case lineVerb line of
                 <*> pure (lineProvider line)
                 <*> pure (lineSigner line)
                 <*> pure (lineConfirmTimeout line)
-                <*> required "--release-identity"
-                <*> required "--reference-record"
+                <*> lineRegistry line
                 <*> fmap T.pack (required "--request")
   where
     value name = lookup name (lineFlags line) >>= id

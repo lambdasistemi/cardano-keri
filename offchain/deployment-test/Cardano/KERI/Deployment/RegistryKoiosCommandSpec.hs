@@ -62,6 +62,7 @@ import Cardano.KERI.Deployment.RegistryDeploySpec (Chain (..), Faults (..), chai
 import Cardano.KERI.Deployment.RegistryFiles (writeDeploymentFiles)
 import Cardano.KERI.Deployment.RegistryProvider
 import Cardano.KERI.Deployment.RegistryTestSupport (testKeyFile, testPayer, testProvider)
+import Cardano.KERI.Deployment.RegistryTokenFixture (worldResolver, worldToken)
 import Cardano.KERI.Deployment.TransactionRuntime (TransactionRuntime (..), renderTransactionId, transactionId)
 import Cardano.Ledger.Address (Addr)
 import Cardano.Ledger.Alonzo.Plutus.Evaluate (TransactionScriptFailure (UnknownTxIn))
@@ -277,7 +278,7 @@ runCaptured action = do
 withRegister :: (Case -> IO a) -> IO a
 withRegister use = do
     world <- newWorld 1_000
-    withFiles world $ \work blueprint identityFile recordFile -> do
+    withFiles world $ \work blueprint _identityFile _recordFile -> do
         export <- getDataFileName "deployment-test/fixtures/kli-export-single.cesr"
         landedBefore <- length <$> accepted world
         let settings provider =
@@ -286,8 +287,7 @@ withRegister use = do
                     , rgBlueprint = blueprint
                     , rgSigner = SignerKeyFile testKeyFile
                     , rgConfirmTimeout = Nothing
-                    , rgReleaseIdentity = identityFile
-                    , rgReferenceRecord = recordFile
+                    , rgRegistry = worldToken world
                     , rgKliExport = export
                     , rgDeposit = Nothing
                     }
@@ -296,11 +296,11 @@ withRegister use = do
                 { caseRuntime = runtimeOf noFaults world
                 , casePayer = walletAddress
                 , caseRun = \openers provider ->
-                    withCurrentDirectory work (runCaptured (runRegistryRegisterOver (hPutStrLn stderr) openers (settings provider)))
+                    withCurrentDirectory work (runCaptured (runRegistryRegisterOver (hPutStrLn stderr) (worldResolver world) openers (settings provider)))
                 , caseRunAscii = \openers provider ->
-                    withCurrentDirectory work (runCapturedAscii (runRegistryRegisterOver (hPutStrLn stderr) openers (settings provider)))
+                    withCurrentDirectory work (runCapturedAscii (runRegistryRegisterOver (hPutStrLn stderr) (worldResolver world) openers (settings provider)))
                 , caseRunUnreadable = \openers provider ->
-                    withCurrentDirectory work (runCaptured (runRegistryRegisterOver (hPutStrLn stderr) openers (settings provider){rgBlueprint = "/nonexistent/blueprint"}))
+                    withCurrentDirectory work (runCaptured (runRegistryRegisterOver (hPutStrLn stderr) (worldResolver world) openers (settings provider){rgBlueprint = "/nonexistent/blueprint"}))
                 , caseLanded = drop landedBefore <$> accepted world
                 , caseDirectory = work
                 }
@@ -312,7 +312,7 @@ withReturn atDeadline use = do
     export <- loadExport "kli-export-single.cesr"
     (request, _) <- bookDirectly world export
     setTip world (if atDeadline then 10_095 else 10_094)
-    withFiles world $ \work blueprint identityFile recordFile -> do
+    withFiles world $ \work blueprint _identityFile _recordFile -> do
         landedBefore <- length <$> accepted world
         let settings provider =
                 RegistryReturnSettings
@@ -320,8 +320,7 @@ withReturn atDeadline use = do
                     , rnBlueprint = blueprint
                     , rnSigner = SignerKeyFile testKeyFile
                     , rnConfirmTimeout = Nothing
-                    , rnReleaseIdentity = identityFile
-                    , rnReferenceRecord = recordFile
+                    , rnRegistry = worldToken world
                     , rnRequest = T.pack (requestText request)
                     }
         use world $
@@ -329,11 +328,11 @@ withReturn atDeadline use = do
                 { caseRuntime = runtimeOf noFaults world
                 , casePayer = walletAddress
                 , caseRun = \openers provider ->
-                    withCurrentDirectory work (runCaptured (runRegistryReturnOver (hPutStrLn stderr) openers (settings provider)))
+                    withCurrentDirectory work (runCaptured (runRegistryReturnOver (hPutStrLn stderr) (worldResolver world) openers (settings provider)))
                 , caseRunAscii = \openers provider ->
-                    withCurrentDirectory work (runCapturedAscii (runRegistryReturnOver (hPutStrLn stderr) openers (settings provider)))
+                    withCurrentDirectory work (runCapturedAscii (runRegistryReturnOver (hPutStrLn stderr) (worldResolver world) openers (settings provider)))
                 , caseRunUnreadable = \openers provider ->
-                    withCurrentDirectory work (runCaptured (runRegistryReturnOver (hPutStrLn stderr) openers (settings provider){rnBlueprint = "/nonexistent/blueprint"}))
+                    withCurrentDirectory work (runCaptured (runRegistryReturnOver (hPutStrLn stderr) (worldResolver world) openers (settings provider){rnBlueprint = "/nonexistent/blueprint"}))
                 , caseLanded = drop landedBefore <$> accepted world
                 , caseDirectory = work
                 }

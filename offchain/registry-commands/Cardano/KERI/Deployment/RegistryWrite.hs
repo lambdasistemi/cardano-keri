@@ -93,12 +93,11 @@ writeRegistry ::
     OpenedSigner ->
     ProviderSettings ->
     Maybe Int ->
-    ReleaseIdentity ->
+    Asset ->
     (WriteContext -> KoiosOpened -> RegistryRuntime -> Addr -> IO [(Text, Value)]) ->
     IO ()
-writeRegistry command opened provider confirmTimeout identity body = do
+writeRegistry command opened provider confirmTimeout token body = do
     code <- finish nullTracer command Nothing $ do
-        token <- either (failWith ClientRefusal) pure (registryToken identity)
         let writeSettings = WriteSettings provider (openedSigner opened) confirmTimeout
         stateWrite (koiosEnv mempty) Nothing token command writeSettings $ \wc reconciled -> do
             started <- openKoios (\_ -> pure ()) (koiosAccessOf provider opened)

@@ -30,10 +30,10 @@ import Test.Hspec
 own :: Verb -> [String]
 own = \case
     Deploy -> ["--blueprint", "b", "--release-identity-out", "o1", "--reference-record-out", "o2"]
-    Register -> ["--blueprint", "b", "--release-identity", "i", "--reference-record", "r", "--kli-export", "e"]
-    Advance -> ["--blueprint", "b", "--release-identity", "i", "--reference-record", "r", "--aid", "Dexample", "--rotation-export", "x"]
-    Fold -> ["--blueprint", "b", "--release-identity", "i", "--reference-record", "r", "--pending", "aabb#1"]
-    Return -> ["--blueprint", "b", "--release-identity", "i", "--reference-record", "r", "--request", "aabb#1"]
+    Register -> ["--blueprint", "b", "--state-token", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", "--kli-export", "e"]
+    Advance -> ["--blueprint", "b", "--state-token", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", "--aid", "Dexample", "--rotation-export", "x"]
+    Fold -> ["--blueprint", "b", "--state-token", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", "--pending", "aabb#1"]
+    Return -> ["--blueprint", "b", "--state-token", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", "--request", "aabb#1"]
 
 line :: Verb -> [String] -> [String]
 line verb extra = ["registry", verbName verb] <> own verb <> extra

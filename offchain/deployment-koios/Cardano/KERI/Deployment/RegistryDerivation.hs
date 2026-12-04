@@ -1,5 +1,6 @@
 {-# LANGUAGE LambdaCase #-}
 {-# LANGUAGE OverloadedStrings #-}
+{-# LANGUAGE RankNTypes #-}
 
 {- |
 Module      : Cardano.KERI.Deployment.RegistryDerivation
@@ -17,8 +18,10 @@ a value produced by what the chain says, before any transaction is built or sent
 module Cardano.KERI.Deployment.RegistryDerivation (
     DerivationAccess (..),
     DerivationRefusal (..),
+    blueprintFilePlaceholder,
     renderDerivationRefusal,
     deriveDeployment,
+    koiosDerivationAccess,
 ) where
 
 import Cardano.Crypto.Hash (hashToBytes)
@@ -27,6 +30,7 @@ import Cardano.KERI.AID.Application.StateTemplate (stateTemplate)
 import Cardano.KERI.AID.E2E.Datum (rawInlineData)
 import Cardano.KERI.AID.Release (ReleaseIdentity)
 import Cardano.KERI.Deployment.AdvanceAttestationScripts (AdvanceAttestation (..))
+import Cardano.KERI.Deployment.KoiosRegistryRuntime (KoiosOpened (..))
 import Cardano.KERI.Deployment.Registry (
     AttestedRegistry (..),
     RegistryScripts (..),
@@ -34,6 +38,7 @@ import Cardano.KERI.Deployment.Registry (
     deriveAttestedRegistryScripts,
     deriveRegistryScripts,
  )
+import Cardano.KERI.Deployment.RegistryChain (RegistryRuntime (..))
 import Cardano.KERI.Deployment.RegistryDeploy (releaseIdentityOf)
 import Cardano.KERI.Deployment.RegistryFiles (ReferenceRecord (..), ScriptReference (..))
 import Cardano.KERI.Deployment.RegistryTransactions (outputReferenceOf)
@@ -49,15 +54,20 @@ import Cardano.Ledger.Hashes (ScriptHash, extractHash)
 import Cardano.Ledger.Mary.Value (AssetName (..), PolicyID (..))
 import Cardano.Ledger.TxIn (TxId (..), TxIn (..))
 import Cardano.Node.Client.Ledger (ConwayTx)
+import Data.ByteString (ByteString)
+import Data.ByteString qualified as BS
 import Data.ByteString.Short qualified as SBS
 import Data.Foldable (toList)
 import Data.List (find, sortOn)
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
-import Data.Maybe (listToMaybe)
+import Data.Maybe (isJust, listToMaybe)
+import Data.Set qualified as Set
 import Lens.Micro ((^.))
+import Numeric.Natural (Natural)
 import PlutusCore.Data (Data (..))
-import Singular.Registry.LedgerProvider (Asset, MintRecord (..))
+import Singular.Registry.Evidence (Evidenced (..), NoWitness)
+import Singular.Registry.LedgerProvider (Asset, MintRecord (..), OutputQuery (..), ReadFailure, Session (..))
 
 {- | What the derivation asks the chain, each question one public read: Singular's mint record of an asset, a transaction by its identifier
 (Singular's Koios client), the live outputs under references, and the live outputs that carry a reference script.
@@ -73,17 +83,27 @@ data DerivationAccess = DerivationAccess
 data DerivationRefusal
     = -- | the chain does not resolve the token: no mint record, no input that made its name, no creating transaction or no configuration record
       RegistryUnresolved String
-    | -- | the registry is not of the generation of the blueprint: the state policy the terms and the seed give is not the token's
-      RegistryPredatesAttestation String
+    | -- | the registry is not of the generation of the blueprint: the state policy the blueprint, the terms and the seed give (first: the blueprint's own reason when it cannot build a registry with the chain's witness fault bound, the second) is not the token's (third)
+      RegistryPredatesAttestation (Either String ByteString) (Maybe Natural) ByteString
     | -- | a published output of the deployment is not found, or is not the script it must be
       ReferenceMissing String
     deriving stock (Eq, Show)
 
+-- | Where the refusal names the blueprint file: the derivation holds a blueprint, not the path it came from, so the command that read the file fills this in.
+blueprintFilePlaceholder :: String
+blueprintFilePlaceholder = "<blueprint-file>"
+
 renderDerivationRefusal :: DerivationRefusal -> String
 renderDerivationRefusal = \case
     RegistryUnresolved why -> "registry-unresolved: " <> why
-    RegistryPredatesAttestation why ->
-        "registry-predates-attestation: " <> why <> "; this version cannot build transactions for it, and the registry must be deployed again with this version"
+    RegistryPredatesAttestation derived bound expected ->
+        "registry-predates-attestation: the blueprint given with --blueprint ("
+            <> blueprintFilePlaceholder
+            <> ") "
+            <> either (\why -> "derives no state policy for a registry whose witness fault bound is F = " <> maybe "none" show bound <> " (the chain's configuration record): " <> why) (\policy -> "derives state policy " <> hex policy) derived
+            <> " while the token's state policy is "
+            <> hex expected
+            <> ". Either that blueprint is not the one this registry was deployed with (pass the matching one with --blueprint), or the registry was deployed by another release, which this version does not act on. Nothing was built or sent."
     ReferenceMissing why -> "reference-missing: " <> why
 
 -- | The release identity and the reference record of the registry the token names, from the blueprint and what the chain says.
@@ -110,10 +130,16 @@ deriveDeployment access blueprint token@(PolicyID statePolicyHash, AssetName tok
         let terms = termsOf parameters
             scripts = if blueprintIsAttested blueprint then fmap attestedFor (attestedOf terms seed) else fmap (\s -> (s, Nothing)) (plain terms seed)
         case scripts of
+            -- a blueprint that cannot build the registry the chain shows (its configuration record names a witness fault bound): the deployed generation has no joint-witness
+            -- registry to build, and the pinned historical attested generation lacks the validators of one. That is the same fact as a state policy that differs, not an
+            -- unresolved token, and the reason given is the blueprint's own
+            Left why
+                | isJust (registryMaxEquivocators terms) ->
+                    pure (Left (RegistryPredatesAttestation (Left why) (registryMaxEquivocators terms) (scriptHashBytes statePolicyHash)))
             Left why -> pure (Left (RegistryUnresolved ("the scripts of the registry cannot be derived: " <> why)))
             Right (registryScripts, policies)
                 | scriptsStateHash registryScripts /= scriptHashBytes statePolicyHash ->
-                    pure (Left (RegistryPredatesAttestation "the state policy these terms and this seed give is not the state policy of the token"))
+                    pure (Left (RegistryPredatesAttestation (Right (scriptsStateHash registryScripts)) (registryMaxEquivocators terms) (scriptHashBytes statePolicyHash)))
                 | otherwise -> do
                     refs <- daOutputs access (toList (genesis ^. bodyTxL . referenceInputsTxBodyL))
                     found <- discover registryScripts policies refs
@@ -174,3 +200,28 @@ deriveDeployment access blueprint token@(PolicyID statePolicyHash, AssetName tok
         )
       where
         published role hash = ScriptReference (outputReferenceOf (found Map.! role)) (scriptHashBytes hash)
+
+{- | The derivation's reads over the live provider of an opened instance: Singular's mint record and its outputs-carrying-a-script query through a
+session of the latest chain state, a transaction through the provider's client, and the outputs under references through the runtime's own read. A
+failed read is a failure of the run, not an answer of the chain.
+-}
+koiosDerivationAccess :: KoiosOpened -> DerivationAccess
+koiosDerivationAccess opened =
+    DerivationAccess
+        { daMintRecord = \asset -> inSession (\session -> mintRecord session asset)
+        , daTransaction = \txId -> lookup txId <$> openedTransactions opened [txId]
+        , daOutputs = \references -> rtOutputs (openedRuntime opened) (Set.fromList references)
+        , daCarrying = \hash -> inSession (\session -> outputs session (CarryingReferenceScript hash))
+        }
+  where
+    inSession :: (Session NoWitness IO -> IO (Either ReadFailure (Evidenced NoWitness a))) -> IO a
+    inSession read' =
+        openedAcquire opened read' >>= \case
+            Left failure -> ioError (userError ("the provider could not be read: " <> show failure))
+            Right (Left failure) -> ioError (userError ("the provider could not be read: " <> show failure))
+            Right (Right evidenced) -> pure (value evidenced)
+
+hex :: ByteString -> String
+hex = concatMap (\byte -> [digit (byte `div` 16), digit (byte `mod` 16)]) . BS.unpack
+  where
+    digit n = "0123456789abcdef" !! fromIntegral n

@@ -45,10 +45,9 @@ import Cardano.KERI.Deployment.RegistryBookingCommand
 import Cardano.KERI.Deployment.RegistryChain (RegistryRuntime (..))
 import Cardano.KERI.Deployment.RegistryCommand
 import Cardano.KERI.Deployment.RegistryCommandSpec (capturing)
-import Cardano.KERI.Deployment.RegistryDeploy (Deployed (..))
 import Cardano.KERI.Deployment.RegistryDeploySpec (noFaults, walletAddress)
-import Cardano.KERI.Deployment.RegistryFiles (writeDeploymentFiles)
 import Cardano.KERI.Deployment.RegistryTestSupport (koiosStyle, testKeyFile, testProvider)
+import Cardano.KERI.Deployment.RegistryTokenFixture (trapResolver, trapToken, worldResolver, worldToken)
 import Cardano.KERI.Deployment.TransactionRuntime (TransactionRuntime (..), signWithPaymentKey)
 import Cardano.Ledger.Address (Addr)
 import Control.Concurrent (threadDelay)
@@ -270,14 +269,14 @@ runners =
         runIn directory $ \opener ->
             runRegistryRegisterOver
                 (hPutStrLn stderr)
+                (trapResolver "the command was refused before the registry was resolved")
                 (koiosStyle opener)
                 RegistryRegisterSettings
                     { rgProvider = testProvider (givenMagic given)
                     , rgBlueprint = unreadable directory "blueprint"
                     , rgSigner = signerOf given
                     , rgConfirmTimeout = Nothing
-                    , rgReleaseIdentity = unreadable directory "identity"
-                    , rgReferenceRecord = unreadable directory "record"
+                    , rgRegistry = trapToken
                     , rgKliExport = unreadable directory "export"
                     , rgDeposit = Nothing
                     }
@@ -285,28 +284,28 @@ runners =
         runIn directory $ \opener ->
             runRegistryFoldOver
                 (hPutStrLn stderr)
+                (trapResolver "the command was refused before the registry was resolved")
                 (koiosStyle opener)
                 RegistryFoldSettings
                     { rfProvider = testProvider (givenMagic given)
                     , rfBlueprint = unreadable directory "blueprint"
                     , rfSigner = signerOf given
                     , rfConfirmTimeout = Nothing
-                    , rfReleaseIdentity = unreadable directory "identity"
-                    , rfReferenceRecord = unreadable directory "record"
+                    , rfRegistry = trapToken
                     , rfPending = ["00000000000000000000000000000000000000000000000000000000000000aa#0"]
                     }
     returned directory given =
         runIn directory $ \opener ->
             runRegistryReturnOver
                 (hPutStrLn stderr)
+                (trapResolver "the command was refused before the registry was resolved")
                 (koiosStyle opener)
                 RegistryReturnSettings
                     { rnProvider = testProvider (givenMagic given)
                     , rnBlueprint = unreadable directory "blueprint"
                     , rnSigner = signerOf given
                     , rnConfirmTimeout = Nothing
-                    , rnReleaseIdentity = unreadable directory "identity"
-                    , rnReferenceRecord = unreadable directory "record"
+                    , rnRegistry = trapToken
                     , rnRequest = ""
                     }
 
@@ -362,16 +361,7 @@ withBooking world action = withSystemTempDirectory "registry-vault" $ \scratch -
     blueprint <- getEnv "KERI_CHECKPOINT_BLUEPRINT"
     export <- getDataFileName "deployment-test/fixtures/kli-export-single.cesr"
     let work = scratch </> "work"
-        identityFile = scratch </> "release-identity.json"
-        recordFile = scratch </> "reference-outputs.json"
     createDirectory work
-    written <-
-        writeDeploymentFiles
-            identityFile
-            recordFile
-            (deployedIdentity (worldDeployed world))
-            (deployedRecord (worldDeployed world))
-    either (fail . show) pure written
     action
         work
         RegistryRegisterSettings
@@ -379,8 +369,7 @@ withBooking world action = withSystemTempDirectory "registry-vault" $ \scratch -
             , rgBlueprint = blueprint
             , rgSigner = SignerKeyFile testKeyFile
             , rgConfirmTimeout = Nothing
-            , rgReleaseIdentity = identityFile
-            , rgReferenceRecord = recordFile
+            , rgRegistry = worldToken world
             , rgKliExport = export
             , rgDeposit = Nothing
             }
@@ -447,7 +436,7 @@ signedReadOnly vaultBytes leak = do
         vault <- vaultFileIn work vaultBytes
         descriptor <- descriptorHolding rightPassphrase
         (opener, producedBy, _) <- signingOpener world walletAddress keyFile (leak work >> leak temporary)
-        let command = runRegistryRegisterOver (hPutStrLn stderr) (koiosStyle opener) settings{rgSigner = SignerVault vault (Just descriptor)}
+        let command = runRegistryRegisterOver (hPutStrLn stderr) (worldResolver world) (koiosStyle opener) settings{rgSigner = SignerVault vault (Just descriptor)}
         outcome <-
             ( do
                 setFileMode temporary 0o555
@@ -481,7 +470,7 @@ signedWatched vaultBytes leak = do
             vault <- vaultFileIn work vaultBytes
             descriptor <- descriptorHolding rightPassphrase
             (opener, producedBy, _) <- signingOpener world walletAddress keyFile (leak barrierName work >> leak barrierName temporary)
-            let command = runRegistryRegisterOver (hPutStrLn stderr) (koiosStyle opener) settings{rgSigner = SignerVault vault (Just descriptor)}
+            let command = runRegistryRegisterOver (hPutStrLn stderr) (worldResolver world) (koiosStyle opener) settings{rgSigner = SignerVault vault (Just descriptor)}
             notify <- initINotify
             seen <- newIORef []
             let record directory = \case
@@ -527,7 +516,7 @@ spec = describe "#553 the registry commands sign with a wallet vault" $ beforeAl
                     (opener, producedBy, _) <- signingOpener world walletAddress keyFile printing
                     (code, out, err) <-
                         withCurrentDirectory work $
-                            runCaptured (runRegistryRegisterOver (hPutStrLn stderr) (koiosStyle opener) settings{rgSigner = SignerVault vault (Just descriptor)})
+                            runCaptured (runRegistryRegisterOver (hPutStrLn stderr) (worldResolver world) (koiosStyle opener) settings{rgSigner = SignerVault vault (Just descriptor)})
                     (code, err) `shouldBe` (ExitSuccess, err)
                     produced <- producedBy
                     not (null produced) `shouldBe` True
@@ -565,7 +554,7 @@ spec = describe "#553 the registry commands sign with a wallet vault" $ beforeAl
                 (opener, _, reachedBy) <- signingOpener world walletAddress keyFile (pure ())
                 _ <-
                     withCurrentDirectory work $
-                        runCaptured (runRegistryRegisterOver (hPutStrLn stderr) (koiosStyle opener) settings{rgSigner = SignerVault vault (Just descriptor)})
+                        runCaptured (runRegistryRegisterOver (hPutStrLn stderr) (worldResolver world) (koiosStyle opener) settings{rgSigner = SignerVault vault (Just descriptor)})
                 reached <- reachedBy
                 length reached `shouldBe` 1
                 forM_ reached $ \access -> do
@@ -615,7 +604,7 @@ spec = describe "#553 the registry commands sign with a wallet vault" $ beforeAl
                 let keyFile = work </> "payment.skey"
                 BL.writeFile keyFile (encode (envelopeOf keyA))
                 (opener, _, reachedBy) <- signingOpener world walletAddress keyFile (pure ())
-                _ <- withCurrentDirectory work $ runCaptured (runRegistryRegisterOver (hPutStrLn stderr) (koiosStyle opener) settings{rgSigner = SignerKeyFile keyFile})
+                _ <- withCurrentDirectory work $ runCaptured (runRegistryRegisterOver (hPutStrLn stderr) (worldResolver world) (koiosStyle opener) settings{rgSigner = SignerKeyFile keyFile})
                 reached <- reachedBy
                 map naSigningKey reached `shouldBe` [KeyFile keyFile]
     describe "a wrong passphrase" $ do
@@ -658,7 +647,7 @@ spec = describe "#553 the registry commands sign with a wallet vault" $ beforeAl
                 (code, _, err) <-
                     withVariable passphraseVariable (Just (B8.unpack rightPassphrase)) $
                         withCurrentDirectory work $
-                            runCaptured (runRegistryRegisterOver (hPutStrLn stderr) (koiosStyle opener) settings{rgSigner = SignerVault vault Nothing})
+                            runCaptured (runRegistryRegisterOver (hPutStrLn stderr) (worldResolver world) (koiosStyle opener) settings{rgSigner = SignerVault vault Nothing})
                 (code, err) `shouldBe` (ExitSuccess, err)
                 reached <- reachedBy
                 length reached `shouldBe` 1
@@ -674,7 +663,7 @@ spec = describe "#553 the registry commands sign with a wallet vault" $ beforeAl
                 (code, _, err) <-
                     withVariable passphraseVariable (Just "marker-variable-passphrase-00") $
                         withCurrentDirectory work $
-                            runCaptured (runRegistryRegisterOver (hPutStrLn stderr) (koiosStyle opener) settings{rgProvider = testProvider 1, rgSigner = SignerVault vault (Just descriptor)})
+                            runCaptured (runRegistryRegisterOver (hPutStrLn stderr) (worldResolver world) (koiosStyle opener) settings{rgProvider = testProvider 1, rgSigner = SignerVault vault (Just descriptor)})
                 (code, err) `shouldBe` (ExitSuccess, err)
                 reachedBy >>= (\reached -> length reached `shouldBe` 1)
                 err `shouldSatisfy` (not . ("marker-variable-passphrase-00" `isInfixOf`))

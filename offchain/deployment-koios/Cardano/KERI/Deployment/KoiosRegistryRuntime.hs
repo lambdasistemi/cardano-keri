@@ -67,9 +67,11 @@ import Data.Word (Word32)
 import Lens.Micro ((^.))
 import Singular.CLI.FlagGroup (OpenedVault (..), Signer (..))
 import Singular.Provider.Koios.Client (FailureReason (..), Koios (..), defaultClientConfig)
+import Singular.Provider.Koios.Client qualified as Client
 import Singular.Provider.Koios.Http (HttpConfig (..), defaultHttpConfig, newHttpTransport)
 import Singular.Provider.Koios.Provider (koiosProvider)
 import Singular.Provider.Koios.Runtime (newIORuntime)
+import Singular.Provider.Koios.Wire qualified as Wire
 import Singular.Registry.Confirmation (newIOConfirmationRuntime)
 import Singular.Registry.Evidence (NoWitness)
 import Singular.Registry.LedgerProvider (AcquireFailure, Acquisition (..), LedgerProvider (..), Network (..), ReadFailure (..), Session)
@@ -215,6 +217,8 @@ data KoiosOpened = KoiosOpened
     {- ^ lays a transaction a staged run has kept and not sent over every later read of this instance: its outputs are there to build on and the
     outputs it spends are gone, as Singular's chained view of the run has them
     -}
+    , openedTransactions :: [TxId] -> IO [(TxId, ConwayTx)]
+    -- ^ the transactions the provider holds under these identifiers, as the provider's client reads them whole; one that is unknown is left out
     , openedAcquire :: forall a. (Session NoWitness IO -> IO a) -> IO (Either AcquireFailure a)
     -- ^ a session of the latest chain state, for the length of the action
     }
@@ -258,7 +262,7 @@ openKoios report access = do
                                         , partWindow = koiosValidityEnd client (pure (Right source)) (Network magic)
                                         }
                             pure
-                                (Right KoiosOpened{openedRuntime = runtime, openedStage = \tx -> modifyIORef' staged (<> [tx]), openedAcquire = acquire provider (Latest (Network magic))})
+                                (Right KoiosOpened{openedRuntime = runtime, openedTransactions = \ids -> Client.txCbor client ids >>= either (throwIO . userError . show) (pure . map (\t -> (Wire.txCborId t, Wire.txCborTx t))), openedStage = \tx -> modifyIORef' staged (<> [tx]), openedAcquire = acquire provider (Latest (Network magic))})
   where
     clock = (\t -> floor (t * 1_000)) <$> getPOSIXTime
 

@@ -83,11 +83,13 @@ import Cardano.KERI.Deployment.RegistryBookingCommand (
     KoiosReadOpener,
     RegistryAdvanceSettings,
     RegistryFoldSettings,
-    RegistryReadFlags,
+    RegistryReadFlags (..),
     RegistryReadMode (..),
     RegistryRegisterSettings,
+    RegistryResolver,
     RegistryReturnSettings,
     openRegistryKoiosRead,
+    productionResolver,
     registryReadFlagsParser,
     registryReadMode,
     runRegistryAdvance,
@@ -270,20 +272,20 @@ instance Opt.HasParser Instructions where
                 ]
 
 runInstructions :: Instructions -> IO ()
-runInstructions = runInstructionsWith openRegistryKoiosRead
+runInstructions = runInstructionsWith openRegistryKoiosRead productionResolver
 
--- | The commands, with the way the rebuilt registry's provider is opened given.
-runInstructionsWith :: KoiosReadOpener -> Instructions -> IO ()
-runInstructionsWith opener = \case
+-- | The commands, with the way the rebuilt registry's provider is opened and the way its deployment is derived from the chain given.
+runInstructionsWith :: KoiosReadOpener -> RegistryResolver -> Instructions -> IO ()
+runInstructionsWith opener resolver = \case
     Deploy settings -> runDeploy settings
     ManifestVerify settings -> runVerify settings
     Register settings -> runRegister settings
     Advance settings -> runAdvance settings
     Freeze settings -> runFreeze settings
     TopUp settings -> runTopUp settings
-    Status settings flags -> withRegistryMode opener flags (backendCommonSettings settings) (backendAid settings) (runBackendStatusCLI settings)
+    Status settings flags -> withRegistryMode opener resolver flags (backendCommonSettings settings) (backendAid settings) (runBackendStatusCLI settings)
     List settings -> runBackendListCLI settings
-    Checkpoint settings flags -> withRegistryMode opener flags (checkpointBackendSettings settings) (checkpointAid settings) (runBackendCheckpointCLI settings)
+    Checkpoint settings flags -> withRegistryMode opener resolver flags (checkpointBackendSettings settings) (checkpointAid settings) (runBackendCheckpointCLI settings)
     Payer settings -> runBackendPayerCLI settings
     Board command -> runBoardCommand command
     RegistryDeploy settings -> runRegistryDeploy settings
@@ -299,15 +301,15 @@ design has no local store, no hosted endpoint and no manifest of the first
 deployment, so a flag for any of them is refused rather than ignored.
 -}
 withRegistryMode ::
-    KoiosReadOpener -> RegistryReadFlags -> BackendCommonSettings -> T.Text -> IO () -> IO ()
-withRegistryMode opener flags common aid firstDeployment =
+    KoiosReadOpener -> RegistryResolver -> RegistryReadFlags -> BackendCommonSettings -> T.Text -> IO () -> IO ()
+withRegistryMode opener resolver flags common aid firstDeployment =
     case registryReadMode flags of
         Left refusal -> dieConcisely refusal
         Right ReadFirstDeployment -> firstDeployment
-        Right (ReadRegistry identity record blueprint) ->
+        Right (ReadRegistry token blueprint magic) ->
             case selectCommonBackend common of
                 Right (SelectedKoios url Nothing) ->
-                    runRegistryReadbackOver opener flags identity record blueprint url aid
+                    runRegistryReadbackOver resolver opener flags{rrNetworkMagic = Just magic} token blueprint url aid
                 _ -> refused
   where
     refused =

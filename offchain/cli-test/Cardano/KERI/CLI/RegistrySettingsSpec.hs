@@ -26,7 +26,7 @@ signedBy :: [String]
 signedBy = ["--wallet-skey", "payment.skey", "--koios-url", "http://koios.invalid", "--network-magic", "42", "--blueprint", "plutus.json"]
 
 files :: [String]
-files = ["--release-identity", "identity.json", "--reference-record", "record.json"]
+files = ["--state-token", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"]
 
 deployFlags :: [String]
 deployFlags = ["--registration-cost", "1000000", "--minimum-tip", "500000", "--process-time", "90000", "--booking-width", "5000", "--minimum-ada", "2000000", "--max-equivocators", "1"]

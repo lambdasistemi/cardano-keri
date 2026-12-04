@@ -19,6 +19,9 @@ is printed, flushed, as it settles.
 -}
 module Cardano.KERI.Deployment.RegistryBookingCommand (
     RegistryRegisterSettings (..),
+    RegistryResolver,
+    productionResolver,
+    resolverOverAccess,
     runRegistryRegister,
     RegistryFoldSettings (..),
     RegistryAdvanceSettings (..),
@@ -31,7 +34,6 @@ module Cardano.KERI.Deployment.RegistryBookingCommand (
     runRegistryReturnOver,
     RegistryReturnSettings (..),
     runRegistryReturn,
-    resolveGenerationFrom,
     printReturnEvent,
     renderReturnStopped,
     printFoldEvent,
@@ -76,13 +78,13 @@ import Cardano.KERI.Deployment.RegistryChain (
     SubmitError (..),
     deriveRecordedDeployment,
     feeOf,
-    generationBlueprint,
     renderBoundary,
     renderBudgetOver,
     submitBoundary,
     txInOfReference,
  )
-import Cardano.KERI.Deployment.RegistryFiles (ReferenceRecord (recordChangePolicy, recordConfiguration), StoredRecord (..), readStoredDeploymentFiles)
+import Cardano.KERI.Deployment.RegistryDerivation (DerivationAccess, blueprintFilePlaceholder, deriveDeployment, koiosDerivationAccess, renderDerivationRefusal)
+import Cardano.KERI.Deployment.RegistryFiles (ReferenceRecord (recordConfiguration))
 import Cardano.KERI.Deployment.RegistryFold (
     FoldCause (..),
     FoldEvent (..),
@@ -98,6 +100,7 @@ import Cardano.KERI.Deployment.RegistryProvider (
     evidence,
     forCounterpart,
     koiosAccessOf,
+    nonEmptyDirectory,
     printHandoffReport,
     reasonText,
     transliterateReports,
@@ -129,9 +132,11 @@ import Cardano.Ledger.Hashes (unsafeMakeSafeHash)
 import Cardano.Ledger.TxIn (TxId (..), TxIn (..))
 import Cardano.Node.Client.Provider (SlotNo (..))
 import Codec.Binary.Bech32 qualified as Bech32
+import Control.Applicative ((<|>))
 import Control.Exception (IOException, try)
 import Control.Monad (forM_, when)
 import Data.Aeson (Value, object, toJSON, (.=))
+import Data.Bifunctor (first)
 import Data.ByteArray.Encoding (Base (Base16), convertFromBase, convertToBase)
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
@@ -148,10 +153,13 @@ import OptEnvConf qualified as Opt
 import Singular.CLI.Failure (failWithFields)
 import Singular.CLI.FlagGroup (Signer (..))
 import Singular.CLI.Receipt (OutcomeClass (..))
+import Singular.CLI.RegistryReading (RegistryRefusal (..), completeRegistry)
+import Singular.Registry.LedgerProvider (Asset)
 import Singular.Registry.ProviderSettings (ProviderSettings (..))
-import System.Environment (lookupEnv)
+import Singular.Registry.StateToken (parseStateToken)
 import System.Exit (exitFailure)
 import System.IO (Handle, hFlush, hPutStrLn, stderr, stdout)
+import System.IO.Error (ioeGetErrorString, isDoesNotExistError, isPermissionError)
 
 -- ---------------------------------------------------------------------
 -- Settings
@@ -163,8 +171,7 @@ data RegistryRegisterSettings = RegistryRegisterSettings
     , rgProvider :: !ProviderSettings
     , rgSigner :: !Signer
     , rgConfirmTimeout :: !(Maybe Int)
-    , rgReleaseIdentity :: !FilePath
-    , rgReferenceRecord :: !FilePath
+    , rgRegistry :: !Asset
     , rgKliExport :: !FilePath
     , rgDeposit :: !(Maybe Integer)
     }
@@ -176,61 +183,23 @@ data RegistryFoldSettings = RegistryFoldSettings
     , rfProvider :: !ProviderSettings
     , rfSigner :: !Signer
     , rfConfirmTimeout :: !(Maybe Int)
-    , rfReleaseIdentity :: !FilePath
-    , rfReferenceRecord :: !FilePath
+    , rfRegistry :: !Asset
     , rfPending :: ![Text]
     }
     deriving stock (Show, Eq)
 
-{- | The blueprint of the generation the reference record names: the record names the attestation policies of the
-attested generation and none for the deployed one. `--blueprint` is used when it is of that generation, and then nothing
-else is read: a file named by @CKERI_ATTESTED_BLUEPRINT@ that is unreadable or invalid does not touch a registry that
-has no use for it. When `--blueprint` is of the other generation, the blueprint named by @CKERI_ATTESTED_BLUEPRINT@ is
-read, and it alone is tried: the record decides, nothing else is guessed. When there is none, or it is not of the
-record's generation either, the first is kept and the load refuses it, naming the generation. The one path of the four
-entry points (register, fold on supplied state, fold from history, return).
--}
-resolveGeneration :: Blueprint -> ReleaseIdentity -> ReferenceRecord -> IO Blueprint
-resolveGeneration primary identity record = do
-    named <- lookupEnv "CKERI_ATTESTED_BLUEPRINT"
-    selected <- resolveGenerationFrom named primary record >>= either dieZero pure
-    historicalBlueprint selected identity record
-
-{- | Reconstruct an older attested release only if its pinned programs derive
-both its release identity and its policy record. The ordinary loader reports
-its original disagreement if the archived artifact cannot account for it.
--}
-historicalBlueprint :: Blueprint -> ReleaseIdentity -> ReferenceRecord -> IO Blueprint
-historicalBlueprint primary identity record
-    | Nothing <- riMaxEquivocators identity
-    , Just _ <- recordChangePolicy record
-    , Left _ <- deriveRecordedDeployment primary identity record = do
-        named <- lookupEnv "KERI_HISTORICAL_ATTESTED_BLUEPRINT"
-        case named of
-            Nothing -> pure primary
-            Just path -> do
-                loaded <- try @IOException (loadBlueprint path)
-                case loaded of
-                    Right (Right archived) | Right _ <- deriveRecordedDeployment archived identity record -> pure archived
-                    _ -> pure primary
-    | otherwise = pure primary
-
-{- | The choice, given the path the environment names, if any: the refusal is the text of the failure to read the
-blueprint the record requires.
--}
-resolveGenerationFrom :: Maybe FilePath -> Blueprint -> ReferenceRecord -> IO (Either String Blueprint)
-resolveGenerationFrom named primary record
-    | Just chosen <- generationBlueprint record [primary] = pure (Right chosen)
-    | otherwise = case named of
-        Nothing -> pure (Right primary)
-        Just path -> do
-            read' <- try @IOException (loadBlueprint path)
-            pure $ case read' of
-                Left failure -> Left (unusable path (show failure))
-                Right (Left invalid) -> Left (unusable path invalid)
-                Right (Right other) -> Right (fromMaybe primary (generationBlueprint record [primary, other]))
-  where
-    unusable path why = "blueprint-invalid: CKERI_ATTESTED_BLUEPRINT: " <> path <> ": " <> why
+-- | A setting that names a directory: an empty value is refused by name, by the rule every provider command of ckeri shares.
+nonEmptyDirectorySetting :: String -> String -> Opt.Parser FilePath
+nonEmptyDirectorySetting name description =
+    Opt.setting
+        [ Opt.reader (Opt.eitherReader nonEmptyDirectory)
+        , Opt.option
+        , Opt.long name
+        , Opt.env (environmentOf name)
+        , Opt.conf name
+        , Opt.metavar "VALUE"
+        , Opt.help description
+        ]
 
 stringSetting :: String -> String -> Opt.Parser String
 stringSetting name description =
@@ -285,11 +254,11 @@ runRegistryRegister settings = do
     refuseTakenBundleOf "registry register" (rgSigner settings)
     hPutStrLn stderr "ckeri: not for mainnet"
     opened <- openSignerFor "register" (rgProvider settings) (rgSigner settings)
-    primary <- loadBlueprint (rgBlueprint settings) >>= either (dieZero . ("blueprint-invalid: " <>)) pure
-    (identity, record) <- readFiles "register" (rgReleaseIdentity settings) (rgReferenceRecord settings)
-    blueprint <- resolveGeneration primary identity record
+    primary <- loadPrimaryBlueprint (rgBlueprint settings)
+    (identity, record) <- resolveRegistryFor productionResolver "register" (rgBlueprint settings) (koiosAccessOf (rgProvider settings) opened) primary (rgRegistry settings)
+    let blueprint = primary
     export <- readExport identity (rgKliExport settings)
-    writeRegistry "registry register" opened (rgProvider settings) (rgConfirmTimeout settings) identity $ \_ _ runtime payer -> do
+    writeRegistry "registry register" opened (rgProvider settings) (rgConfirmTimeout settings) (rgRegistry settings) $ \_ _ runtime payer -> do
         reported <- newIORef []
         let note = ["note: this checks the registry's checkpoint address only: it cannot see a terminal key or another pending booking of this identity; the fold is where a duplicate is stopped"]
         outcome <-
@@ -313,16 +282,16 @@ runRegistryRegister settings = do
 provider. The writer of the final failure report is given: each line of it goes through the writer, which
 is how a test reaches the instants inside that report.
 -}
-runRegistryRegisterOver :: (String -> IO ()) -> Openers -> RegistryRegisterSettings -> IO ()
-runRegistryRegisterOver errLine openers settings = do
+runRegistryRegisterOver :: (String -> IO ()) -> RegistryResolver -> Openers -> RegistryRegisterSettings -> IO ()
+runRegistryRegisterOver errLine resolver openers settings = do
     refuseTakenBundleOf "registry register" (rgSigner settings)
     transliterateReports
     hPutStrLn stderr "ckeri: not for mainnet"
     let counterpart = TheProvider
     opened <- openSignerFor "register" (rgProvider settings) (rgSigner settings)
-    primary <- loadBlueprint (rgBlueprint settings) >>= either (dieZero . ("blueprint-invalid: " <>)) pure
-    (identity, record) <- readFiles "register" (rgReleaseIdentity settings) (rgReferenceRecord settings)
-    blueprint <- resolveGeneration primary identity record
+    primary <- loadPrimaryBlueprint (rgBlueprint settings)
+    (identity, record) <- resolveRegistryFor resolver "register" (rgBlueprint settings) (koiosAccessOf (rgProvider settings) opened) primary (rgRegistry settings)
+    let blueprint = primary
     export <- readExport identity (rgKliExport settings)
     putStrLn
         "ckeri: this checks the registry's checkpoint address only: it cannot see a terminal key or another pending booking of this identity; the fold is where a duplicate is stopped"
@@ -459,10 +428,10 @@ runRegistryFold settings = do
         dieZero "pending-missing: name at least one booked request with --pending <transaction id>#<index>"
     pendings <- either dieZero pure (traverse (parseRequestReference . T.unpack) (rfPending settings))
     opened <- openSignerFor "fold" (rfProvider settings) (rfSigner settings)
-    primary <- loadBlueprint (rfBlueprint settings) >>= either (dieZero . ("blueprint-invalid: " <>)) pure
-    (identity, record) <- readFiles "fold" (rfReleaseIdentity settings) (rfReferenceRecord settings)
-    blueprint <- resolveGeneration primary identity record
-    writeRegistry "registry fold" opened (rfProvider settings) (rfConfirmTimeout settings) identity $ \_ koios runtime payer -> do
+    primary <- loadPrimaryBlueprint (rfBlueprint settings)
+    (identity, record) <- resolveRegistryFor productionResolver "fold" (rfBlueprint settings) (koiosAccessOf (rfProvider settings) opened) primary (rfRegistry settings)
+    let blueprint = primary
+    writeRegistry "registry fold" opened (rfProvider settings) (rfConfirmTimeout settings) (rfRegistry settings) $ \_ koios runtime payer -> do
         outcome <-
             foldNamed
                 koios{openedRuntime = runtime}
@@ -495,12 +464,12 @@ namedDoneFields done =
 {- | Fold the booked requests named with @--pending@, over the openers given: the Koios one is the one used. The
 registry's state is rebuilt from the public history of its state token and never supplied.
 -}
-runRegistryFoldOver :: (String -> IO ()) -> Openers -> RegistryFoldSettings -> IO ()
-runRegistryFoldOver errLine openers settings = do
+runRegistryFoldOver :: (String -> IO ()) -> RegistryResolver -> Openers -> RegistryFoldSettings -> IO ()
+runRegistryFoldOver errLine resolver openers settings = do
     refuseTakenBundleOf "registry fold" (rfSigner settings)
     transliterateReports
     hPutStrLn stderr "ckeri: not for mainnet"
-    runFoldFromHistory errLine openers settings
+    runFoldFromHistory errLine resolver openers settings
 
 -- | Print what a fold reports as it happens, to a handle, each line flushed when written.
 printFoldEvent :: Handle -> FoldEvent -> IO ()
@@ -727,17 +696,32 @@ dieZero message = hPutStrLn stderr ("ckeri: " <> message) >> hPutStrLn stderr ze
 earlier development form is read and refused here, by name and in plain words, before a provider is opened:
 this version builds no transaction for it.
 -}
-readFiles :: String -> FilePath -> FilePath -> IO (ReleaseIdentity, ReferenceRecord)
-readFiles operation identityPath recordPath =
-    readStoredDeploymentFiles identityPath recordPath >>= \case
-        Left failure -> dieZero ("deployment-files-invalid: " <> show failure)
-        Right (identity, CurrentRecord record) -> pure (identity, record)
-        Right (_, LegacyRecord _) ->
-            dieZero
-                ( "registry-predates-attestation: the record describes a registry of an earlier development form, whose application depends on a program this version does not use; this version cannot build transactions for it, so registry "
-                    <> operation
-                    <> " stops here. The registry must be deployed again with this version."
-                )
+
+{- | How a command that acts on a registry gets the deployment its token names: the release identity and the references, from the primary blueprint
+and the token alone. The production resolver reads the chain; a test hands in the registry it knows.
+-}
+type RegistryResolver = KoiosAccess -> Blueprint -> Asset -> IO (Either String (ReleaseIdentity, ReferenceRecord))
+
+-- | The deployment the token names, or the command stops by name before anything is read or spent.
+resolveRegistryFor :: RegistryResolver -> String -> FilePath -> KoiosAccess -> Blueprint -> Asset -> IO (ReleaseIdentity, ReferenceRecord)
+resolveRegistryFor resolver operation blueprintPath access blueprint token =
+    resolver access blueprint token >>= either (\why -> dieZero (operation <> ": " <> replaceFile why)) pure
+  where
+    replaceFile = T.unpack . T.replace (T.pack blueprintFilePlaceholder) (T.pack blueprintPath) . T.pack
+
+{- | The production resolver: the derivation of the registry's deployment from the chain by its state token, from the provider alone. A token the chain does not
+resolve, or a registry of an earlier generation, is refused by name before anything is built or spent.
+-}
+productionResolver :: RegistryResolver
+productionResolver access blueprint token =
+    openKoios (\_ -> pure ()) access >>= \case
+        Left failure -> pure (Left (renderKoiosStartFailure failure))
+        Right opened -> resolverOverAccess (koiosDerivationAccess opened) access blueprint token
+
+-- | The resolver over what the chain answers: the derivation of the deployment from the blueprint and the token, its refusals in the words the commands print.
+resolverOverAccess :: DerivationAccess -> RegistryResolver
+resolverOverAccess chain _access blueprint token =
+    either (Left . renderDerivationRefusal) Right <$> deriveDeployment chain blueprint token
 
 readExport :: ReleaseIdentity -> FilePath -> IO InceptionExport
 readExport identity path = do
@@ -800,8 +784,7 @@ data RegistryReturnSettings = RegistryReturnSettings
     , rnProvider :: !ProviderSettings
     , rnSigner :: !Signer
     , rnConfirmTimeout :: !(Maybe Int)
-    , rnReleaseIdentity :: !FilePath
-    , rnReferenceRecord :: !FilePath
+    , rnRegistry :: !Asset
     , rnRequest :: !Text
     }
     deriving stock (Show, Eq)
@@ -814,11 +797,11 @@ runRegistryReturn settings = do
     refuseTakenBundleOf "registry return" (rnSigner settings)
     hPutStrLn stderr "ckeri: not for mainnet"
     opened <- openSignerFor "return" (rnProvider settings) (rnSigner settings)
-    primary <- loadBlueprint (rnBlueprint settings) >>= either (dieZero . ("blueprint-invalid: " <>)) pure
-    (identity, record) <- readFiles "return" (rnReleaseIdentity settings) (rnReferenceRecord settings)
-    blueprint <- resolveGeneration primary identity record
+    primary <- loadPrimaryBlueprint (rnBlueprint settings)
+    (identity, record) <- resolveRegistryFor productionResolver "return" (rnBlueprint settings) (koiosAccessOf (rnProvider settings) opened) primary (rnRegistry settings)
+    let blueprint = primary
     request <- either dieZero pure (parseRequestReference (T.unpack (rnRequest settings)))
-    writeRegistry "registry return" opened (rnProvider settings) (rnConfirmTimeout settings) identity $ \_ _ runtime payer -> do
+    writeRegistry "registry return" opened (rnProvider settings) (rnConfirmTimeout settings) (rnRegistry settings) $ \_ _ runtime payer -> do
         reported <- newIORef []
         outcome <-
             returnBookedRequest
@@ -839,16 +822,16 @@ runRegistryReturn settings = do
 {- | Return a booked request over the openers given: the Koios one is the one used. What the request's own
 datum and output say is paid to the refund address it names, whoever runs the command.
 -}
-runRegistryReturnOver :: (String -> IO ()) -> Openers -> RegistryReturnSettings -> IO ()
-runRegistryReturnOver errLine openers settings = do
+runRegistryReturnOver :: (String -> IO ()) -> RegistryResolver -> Openers -> RegistryReturnSettings -> IO ()
+runRegistryReturnOver errLine resolver openers settings = do
     refuseTakenBundleOf "registry return" (rnSigner settings)
     transliterateReports
     hPutStrLn stderr "ckeri: not for mainnet"
     let counterpart = TheProvider
     opened <- openSignerFor "return" (rnProvider settings) (rnSigner settings)
-    primary <- loadBlueprint (rnBlueprint settings) >>= either (dieZero . ("blueprint-invalid: " <>)) pure
-    (identity, record) <- readFiles "return" (rnReleaseIdentity settings) (rnReferenceRecord settings)
-    blueprint <- resolveGeneration primary identity record
+    primary <- loadPrimaryBlueprint (rnBlueprint settings)
+    (identity, record) <- resolveRegistryFor resolver "return" (rnBlueprint settings) (koiosAccessOf (rnProvider settings) opened) primary (rnRegistry settings)
+    let blueprint = primary
     request <- either dieZero pure (parseRequestReference (T.unpack (rnRequest settings)))
     withKoios openers (rnProvider settings) opened $ \(runtime, payer) -> do
         outcome <-
@@ -987,15 +970,15 @@ history, never supplied; the booked requests named with @--pending@ are read and
 public outputs; the batch, its validity window and its balance are public Singular's. A provider
 that cannot give the whole history stops the command before anything is signed.
 -}
-runFoldFromHistory :: (String -> IO ()) -> Openers -> RegistryFoldSettings -> IO ()
-runFoldFromHistory errLine openers settings = do
+runFoldFromHistory :: (String -> IO ()) -> RegistryResolver -> Openers -> RegistryFoldSettings -> IO ()
+runFoldFromHistory errLine resolver openers settings = do
     when (null (rfPending settings)) $
         dieZero "pending-missing: name at least one booked request with --pending <transaction id>#<index>"
     pendings <- either dieZero pure (traverse (parseRequestReference . T.unpack) (rfPending settings))
     opened <- openSignerFor "fold" (rfProvider settings) (rfSigner settings)
-    primary <- loadBlueprint (rfBlueprint settings) >>= either (dieZero . ("blueprint-invalid: " <>)) pure
-    (identity, record) <- readFiles "fold" (rfReleaseIdentity settings) (rfReferenceRecord settings)
-    blueprint <- resolveGeneration primary identity record
+    primary <- loadPrimaryBlueprint (rfBlueprint settings)
+    (identity, record) <- resolveRegistryFor resolver "fold" (rfBlueprint settings) (koiosAccessOf (rfProvider settings) opened) primary (rfRegistry settings)
+    let blueprint = primary
     putStrLn ("registry-state: rebuilt from the public history of its state token; requests named: " <> show (length pendings))
     hFlush stdout
     announced <- newIORef Nothing
@@ -1070,14 +1053,14 @@ renderNamedStop =
 -- ---------------------------------------------------------------------
 
 {- | What @ckeri status@ and @ckeri checkpoint@ are given beside their backend settings to read the rebuilt
-registry: the files @registry deploy@ wrote, the blueprint, and the provider settings @registry fold@ takes. With
-none of the three file settings the command reads the first deployment, as it always did.
+registry: the registry (its state token, or its address), the blueprint, and the provider settings @registry fold@ takes. With
+none of the registry and blueprint settings the command reads the first deployment, as it always did.
 -}
 data RegistryReadFlags = RegistryReadFlags
-    { rrReleaseIdentity :: !(Maybe FilePath)
-    , rrReferenceRecord :: !(Maybe FilePath)
+    { rrStateToken :: !(Maybe String)
+    , rrRegistryAddress :: !(Maybe String)
     , rrBlueprint :: !(Maybe FilePath)
-    , rrNetworkMagic :: !Int
+    , rrNetworkMagic :: !(Maybe Int)
     , rrKoiosTokenFile :: !(Maybe FilePath)
     , rrQualifiedExport :: !(Maybe FilePath)
     , rrNetworkTime :: !(Maybe FilePath)
@@ -1088,35 +1071,48 @@ data RegistryReadFlags = RegistryReadFlags
 data RegistryReadMode
     = -- | the first deployment, through its manifest, as before
       ReadFirstDeployment
-    | -- | the rebuilt registry, through the ledger provider
-      ReadRegistry !FilePath !FilePath !FilePath
+    | -- | the rebuilt registry, through the ledger provider: the token it is named by, the blueprint, the network magic
+      ReadRegistry !Asset !FilePath !Int
     deriving stock (Show, Eq)
 
 registryReadFlagsParser :: Opt.Parser RegistryReadFlags
 registryReadFlagsParser = do
-    rrReleaseIdentity <- Opt.optional (flagSetting "release-identity" "Read the rebuilt registry: the release identity file registry deploy wrote")
-    rrReferenceRecord <- Opt.optional (flagSetting "reference-record" "Read the rebuilt registry: the reference-output record registry deploy wrote")
+    rrStateToken <- Opt.optional (flagSetting "state-token" "Read the rebuilt registry: its state token, POLICY.NAME in hex (the release it was made by is derived from the chain)")
+    rrRegistryAddress <- Opt.optional (flagSetting "registry" "Read the rebuilt registry: the address of its state, which gives the token and the network")
     rrBlueprint <- Opt.optional (flagSetting "blueprint" "Read the rebuilt registry: the immutable Aiken plutus.json")
-    rrNetworkMagic <- intSetting "network-magic" (Just 1) "Cardano network magic of the rebuilt registry's provider"
+    rrNetworkMagic <- Opt.optional (intSetting "network-magic" Nothing "Cardano network magic of the rebuilt registry's provider; given with --registry it must be the address's own (the default, 1, applies when neither gives one)")
     rrKoiosTokenFile <-
         Opt.optional $
             stringSetting "koios-token-file" "File holding the Koios bearer token, read by the transport (rebuilt registry)"
     rrNetworkTime <-
         Opt.optional $
-            stringSetting "network-time" "Directory of the network time, as public Singular reads it (rebuilt registry)"
+            nonEmptyDirectorySetting "network-time" "Directory of the network time, as public Singular reads it (rebuilt registry)"
     rrQualifiedExport <- Opt.optional (flagSetting "qualified-export" "Verify this signed historical export against the protected registry and its installed writer")
     pure RegistryReadFlags{..}
 
--- | The design the flags choose: all three files, or none and no other registry flag.
+-- | The design the flags choose: the registry (token or address) and the blueprint, or none and no other registry flag.
 registryReadMode :: RegistryReadFlags -> Either String RegistryReadMode
-registryReadMode flags = case (rrReleaseIdentity flags, rrReferenceRecord flags, rrBlueprint flags) of
-    (Just identity, Just record, Just blueprint) -> Right (ReadRegistry identity record blueprint)
-    (Nothing, Nothing, Nothing)
-        | isJust (rrQualifiedExport flags) -> Left "qualified verification needs the protected release identity, reference record and blueprint"
+registryReadMode flags = case (named, rrBlueprint flags) of
+    (Just _, Just blueprint) -> do
+        completed <- first renderRegistryRefusal (completeRegistry [] given)
+        token <- case lookup "--state-token" completed of
+            Just (Just spelling) -> first T.unpack (parseStateToken (T.pack spelling))
+            _ -> Left "registry-incomplete: reading the rebuilt registry needs --state-token or --registry"
+        magic <- case lookup "--network-magic" completed of
+            Just (Just spelling) | [(n, "")] <- reads spelling -> Right n
+            _ -> Right (fromMaybe 1 (rrNetworkMagic flags))
+        Right (ReadRegistry token blueprint magic)
+    (Nothing, Nothing)
+        | isJust (rrQualifiedExport flags) -> Left "qualified verification needs the protected registry (--state-token or --registry) and the blueprint"
         | isJust (rrKoiosTokenFile flags) || isJust (rrNetworkTime flags) ->
-            Left "registry-flags-without-files: --koios-token-file and --network-time are for the rebuilt registry, which is chosen with --release-identity, --reference-record and --blueprint"
+            Left "registry-flags-without-registry: --koios-token-file and --network-time are for the rebuilt registry, which is chosen with --state-token (or --registry) and --blueprint"
         | otherwise -> Right ReadFirstDeployment
-    _ -> Left "registry-files-incomplete: reading the rebuilt registry needs --release-identity, --reference-record and --blueprint together"
+    _ -> Left "registry-incomplete: reading the rebuilt registry needs --state-token (or --registry) and --blueprint together"
+  where
+    named = rrStateToken flags <|> rrRegistryAddress flags
+    given =
+        [(flag, Just value) | (flag, Just value) <- [("--state-token", rrStateToken flags), ("--registry", rrRegistryAddress flags)]]
+            <> [("--network-magic", Just (show magic)) | Just magic <- [rrNetworkMagic flags]]
 
 -- | How the readback opens the provider: no key and no payer, since nothing is signed.
 type KoiosReadOpener = KoiosAccess -> (Acquirer -> IO ()) -> IO ()
@@ -1132,17 +1128,24 @@ openRegistryKoiosRead access use = do
 {- | Read the checkpoint of an identifier, exactly as signed and booked, through the ledger provider, and print
 what the registry stores for it with the references that tie it to the booking.
 -}
-runRegistryReadbackOver :: KoiosReadOpener -> RegistryReadFlags -> FilePath -> FilePath -> FilePath -> Text -> Text -> IO ()
-runRegistryReadbackOver open flags identityPath recordPath blueprintPath url aid = do
+runRegistryReadbackOver :: RegistryResolver -> KoiosReadOpener -> RegistryReadFlags -> Asset -> FilePath -> Text -> Text -> IO ()
+runRegistryReadbackOver resolver open flags token blueprintPath url aid = do
     identifier <- case parsePrimitive (TE.encodeUtf8 aid) of
         Right (Ed25519PublicKey _, rest) | B8.null rest -> pure (TE.encodeUtf8 aid)
         Right (SelfAddressing _, rest) | B8.null rest -> pure (TE.encodeUtf8 aid)
         _ -> dieZero "aid-invalid: the identifier must be one complete qualified B, D or E identifier, as it was signed"
-    primary <-
-        try @IOException (loadBlueprint blueprintPath)
-            >>= either (\failure -> dieZero ("blueprint-invalid: " <> blueprintPath <> ": " <> show failure)) (either (dieZero . ("blueprint-invalid: " <>)) pure)
-    (identity, record) <- readFiles "status" identityPath recordPath
-    blueprint <- historicalBlueprint primary identity record
+    primary <- loadPrimaryBlueprint blueprintPath
+    let access =
+            KoiosAccess
+                { koiosUrl = url
+                , koiosTokenFile = rrKoiosTokenFile flags
+                , koiosNetworkMagic = fromMaybe 1 (rrNetworkMagic flags)
+                , koiosFundingAddress = ""
+                , koiosSigningKey = SignerKeyFile ""
+                , koiosNetworkTime = rrNetworkTime flags
+                }
+    (identity, record) <- resolveRegistryFor resolver "status" blueprintPath access primary token
+    let blueprint = primary
     deployment <- either (dieZero . ("deployment-refused: " <>) . renderRefusal) pure (deriveRecordedDeployment blueprint identity record)
     proof <-
         traverse
@@ -1153,15 +1156,6 @@ runRegistryReadbackOver open flags identityPath recordPath blueprintPath url aid
                 pure (writer, tip)
             )
             (rrQualifiedExport flags)
-    let access =
-            KoiosAccess
-                { koiosUrl = url
-                , koiosTokenFile = rrKoiosTokenFile flags
-                , koiosNetworkMagic = rrNetworkMagic flags
-                , koiosFundingAddress = ""
-                , koiosSigningKey = SignerKeyFile ""
-                , koiosNetworkTime = rrNetworkTime flags
-                }
     open access $ \(Acquirer acquire) ->
         acquire
             ( \session -> do
@@ -1240,8 +1234,7 @@ data RegistryAdvanceSettings = RegistryAdvanceSettings
     , raProvider :: !ProviderSettings
     , raSigner :: !Signer
     , raConfirmTimeout :: !(Maybe Int)
-    , raReleaseIdentity :: !FilePath
-    , raReferenceRecord :: !FilePath
+    , raRegistry :: !Asset
     , raAid :: !Text
     , raRotationExport :: !FilePath
     }
@@ -1255,16 +1248,16 @@ runRegistryAdvance settings = do
     refuseTakenBundleOf "registry advance" (raSigner settings)
     hPutStrLn stderr "ckeri: not for mainnet"
     opened <- openSignerFor "advance" (raProvider settings) (raSigner settings)
-    primary <- loadBlueprint (raBlueprint settings) >>= either (dieZero . ("blueprint-invalid: " <>)) pure
-    (identity, record) <- readFiles "advance" (raReleaseIdentity settings) (raReferenceRecord settings)
-    blueprint <- historicalBlueprint primary identity record
+    primary <- loadPrimaryBlueprint (raBlueprint settings)
+    (identity, record) <- resolveRegistryFor productionResolver "advance" (raBlueprint settings) (koiosAccessOf (raProvider settings) opened) primary (raRegistry settings)
+    let blueprint = primary
     export <-
         try @IOException (BS.readFile (raRotationExport settings)) >>= \case
             Left failure -> dieZero ("rotation-export-invalid: " <> raRotationExport settings <> ": " <> show failure)
             Right stream -> pure stream
     deployment <- either (dieZero . ("deployment-refused: " <>) . renderRefusal) pure (deriveRecordedDeployment blueprint identity record)
     let identifier = TE.encodeUtf8 (raAid settings)
-    writeRegistry "registry advance" opened (raProvider settings) (raConfirmTimeout settings) identity $ \_ koios runtime payer -> do
+    writeRegistry "registry advance" opened (raProvider settings) (raConfirmTimeout settings) (raRegistry settings) $ \_ koios runtime payer -> do
         reported <- newIORef []
         outcome <-
             advanceRegistration
@@ -1291,15 +1284,15 @@ runRegistryAdvance settings = do
 {- | Advance the live checkpoint of an identifier by its signed rotation, over the Koios opener given. The
 rotation is checked against the live checkpoint before anything is built.
 -}
-runRegistryAdvanceOver :: (String -> IO ()) -> Openers -> RegistryAdvanceSettings -> IO ()
-runRegistryAdvanceOver errLine openers settings = do
+runRegistryAdvanceOver :: (String -> IO ()) -> RegistryResolver -> Openers -> RegistryAdvanceSettings -> IO ()
+runRegistryAdvanceOver errLine resolver openers settings = do
     refuseTakenBundleOf "registry advance" (raSigner settings)
     transliterateReports
     hPutStrLn stderr "ckeri: not for mainnet"
     opened <- openSignerFor "advance" (raProvider settings) (raSigner settings)
-    primary <- loadBlueprint (raBlueprint settings) >>= either (dieZero . ("blueprint-invalid: " <>)) pure
-    (identity, record) <- readFiles "advance" (raReleaseIdentity settings) (raReferenceRecord settings)
-    blueprint <- historicalBlueprint primary identity record
+    primary <- loadPrimaryBlueprint (raBlueprint settings)
+    (identity, record) <- resolveRegistryFor resolver "advance" (raBlueprint settings) (koiosAccessOf (raProvider settings) opened) primary (raRegistry settings)
+    let blueprint = primary
     export <-
         try @IOException (BS.readFile (raRotationExport settings)) >>= \case
             Left failure -> dieZero ("rotation-export-invalid: " <> raRotationExport settings <> ": " <> show failure)
@@ -1395,3 +1388,24 @@ renderTransition (Transition txId kind basis) =
         TopUpMove -> "top-up-transaction"
         OtherMove constructor -> "checkpoint-move-transaction (spend constructor " <> show constructor <> ")"
         UnclassifiedMove why -> "unclassified-transaction (" <> why <> ")"
+
+{- | The blueprint a command was told to build for, read before anything else is asked: a file that cannot be read or is not a blueprint is refused by name,
+before the chain is read, with nothing built, signed or sent.
+-}
+loadPrimaryBlueprint :: FilePath -> IO Blueprint
+loadPrimaryBlueprint path =
+    try @IOException (loadBlueprint path) >>= \case
+        Left failure -> dieZero ("blueprint-unreadable: " <> path <> ": " <> reasonOf failure)
+        Right (Left why) -> dieZero ("blueprint-invalid: " <> why)
+        Right (Right blueprint) -> pure blueprint
+  where
+    reasonOf failure
+        | isDoesNotExistError failure = "no such file"
+        | isPermissionError failure = "permission denied"
+        | otherwise = ioeGetErrorString failure
+
+-- | A registry that cannot be read, in Singular's words.
+renderRegistryRefusal :: RegistryRefusal -> String
+renderRegistryRefusal = \case
+    RegistryMissing flag -> "registry-incomplete: missing " <> flag
+    RegistryBad flag why -> "registry-incomplete: " <> flag <> " " <> why

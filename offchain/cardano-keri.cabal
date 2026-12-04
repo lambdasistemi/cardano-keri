@@ -285,6 +285,7 @@ library bundle-inspection
   hs-source-dirs:   bundle-inspection
   build-depends:
     , base                              >=4.18 && <5
+    , aeson
     , bytestring
     , cardano-crypto-class
     , cardano-ledger-allegra
@@ -335,6 +336,7 @@ test-suite bundle-inspection-tests
   other-modules:    Cardano.KERI.Deployment.BundleInspectionSpec
   build-depends:
     , base
+    , aeson
     , bytestring
     , cardano-crypto-class
     , cardano-keri:bundle-inspection
@@ -350,6 +352,7 @@ test-suite bundle-inspection-tests
     , hspec                           >=2.11 && <2.12
     , microlens
     , text
+    , vector
 
 library indexer
   import:           warnings
@@ -581,6 +584,7 @@ library cli
     , cardano-keri:chain-query-koios
     , cardano-keri:deployment
     , cardano-keri:indexer
+    , cardano-keri:registry-commands
     , cardano-keri:write-composition
     , cardano-node-clients:utxo-indexer-lib
     , directory
@@ -1530,6 +1534,7 @@ test-suite e2e-tests
     , plutus-tx
     , process
     , serialise
+    , singular-registry
     , singular-registry:local-services
     , singular-registry:registry-cli
     , text

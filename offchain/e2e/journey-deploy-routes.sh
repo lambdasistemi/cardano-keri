@@ -91,6 +91,23 @@ exchange_log=$work/evidence/independent-facade-sources.jsonl
 provider=(--koios-url "$url" --network-magic 42 --network-time "$timedir")
 terms=(--registration-cost 1000000 --minimum-tip 500000 --process-time 90000 --booking-width 60000 --minimum-ada 2000000 --max-equivocators 1)
 
+# The window of a staged body. Its validity upper bound is Singular's, chosen when the body is built (pinned Singular e460fb4d): lib/Singular/State/Assemble.hs:239-245
+# (windowFromTip, the width every caller passes is usualSpan, one hour, Assemble.hs:250-251) cut at local-services/Singular/Registry/NetworkTime.hs:386-412 (capValidityUpper) to the
+# horizon of NetworkTime.hs:352-383 (ledgerHorizon: the first slot of the epoch AFTER the one that holds tip + ceil(3k/f)). On preprod (epoch 432000, k 2160, f 0.05) the horizon is 36
+# hours away and the bound is the hour. This journey runs at protocol 10 on Singular's stock genesis (epoch 20000 slots of 0.1 s, k 10, f 1: Singular offchain/e2e-test/genesis), so a
+# body gets the end of the epoch that holds its build tip + 30 slots: hours-scale except when the stage lands within the last slots of an epoch. The journey asserts it from the
+# receipt before it signs, naming the numbers (slots), and fails loudly instead of as a body-expired at submit; it neither waits for a phase (an epoch is thirty-three minutes) nor retries.
+signing_slots=11
+submit_start_slots=5
+margin_slots=20
+inspection_slots=180   # measured: the inspection and its ten controls took 84, 86 and 83 slots (maximum 86: evidence-621/note411/deploy-routes.log, note411/final, note415/deploy-routes.log), from the tip sampled after staging to the one sampled before the signer; twice the maximum, rounded up to a multiple of ten
+tip_now() { curl -s -m 10 "$url/tip" | jq -r '.[0].abs_slot // empty' 2>/dev/null; }
+# the window checks of the journeys that sign outside the run (journey-guards.sh, tested on its own by test-journey-guards.sh): one integral deadline bound to each staged body identity,
+# the nearest judged against the tip as it is now, and the signer invoked only when it holds
+source "${JOURNEY_GUARDS:?JOURNEY_GUARDS names journey-guards.sh}"
+staging_need=$((inspection_slots + signing_slots + submit_start_slots + margin_slots))
+signing_need=$((signing_slots + submit_start_slots + margin_slots))
+
 # the provider's own record of what was sent to the node: the submissions it forwarded, and the requests to its submission endpoint
 sends() {
   [[ -f $exchange_log ]] || {
@@ -287,6 +304,15 @@ external_acceptance() {
   bundle_ids=$(jq -r '.transactions[]?.identity // empty' "$bundle" 2>/dev/null)
   [[ -n $identities && $identities == "$bundle_ids" ]]
   req "the bundle's nine identities are the receipt's, in the same order" $?
+  if [[ -n ${inspect_real:-} ]]; then
+    # every body bound to its identity and the window after staging covering the inspection too: a failure ends the acceptance here, before any inspection, any signing, any witness
+    window_check "$receipt" "$bundle" "$staging_need" "after staging (inspection $inspection_slots + signing $signing_slots + submit start $submit_start_slots + margin $margin_slots)"
+    if [[ $? -ne 0 ]]; then
+      printf 'FAIL external: the window after staging does not hold, nothing is signed: %s [%s]\n' "$window_why" "$window_said" >&2
+      return $((unmet + 1))
+    fi
+    staged_tip=$window_tip
+  fi
   native_envelopes "$bundle" 9
   req "the bundle holds nine native envelopes (objects of type, description and hexadecimal cborHex)" $?
   unsigned_envelopes "$bundle"
@@ -301,8 +327,22 @@ external_acceptance() {
   fi
   # Singular's own signing decodes every body and refuses a bundle whose identities are not those of its bodies: one witness file per body
   witness_dir=$dir.witnesses
-  printf 'journey-passphrase\n' | "$singular" wallet sign --vault "$work/wallet.vault" --passphrase-fd 0 --out "$witness_dir" "$bundle" >"$dir.sign.out" 2>"$dir.sign.err"
-  req "Singular's signing decodes the bundle and its bodies carry the identities it names" $?
+  # the wallet signs the bundle: the one place the signer is invoked
+  sign_bundle() { printf 'journey-passphrase\n' | "$singular" wallet sign --vault "$work/wallet.vault" --passphrase-fd 0 --out "$witness_dir" "$bundle" >"$dir.sign.out" 2>"$dir.sign.err"; }
+  if [[ -n ${inspect_real:-} ]]; then
+    # immediately before signing, now that the inspection and its controls are done: the window is judged again from the receipt and the bundle, and the signer is not invoked when it does not hold
+    guarded_sign "$receipt" "$bundle" "$signing_need" sign_bundle
+    sign_code=$?
+    printf 'note inspection and its controls took %s slots, from the tip sampled after staging to the tip sampled immediately before the signer was invoked (budget %s)\n' "$((window_tip - staged_tip))" "$inspection_slots"
+    if [[ $sign_code -eq 97 ]]; then
+      printf 'FAIL external: the window before signing does not hold, the signer was not invoked: %s [%s]\n' "$window_why" "$window_said" >&2
+      return $((unmet + 1))
+    fi
+  else
+    sign_bundle
+    sign_code=$?
+  fi
+  req "Singular's signing decodes the bundle and its bodies carry the identities it names" $sign_code
   witnessed=$(ls "$witness_dir" 2>/dev/null | sed 's/\.witness$//' | sort | tr '\n' ' ')
   [[ -n $identities && $witnessed == "$(printf '%s\n' "$identities" | sort | tr '\n' ' ')" ]]
   req "the witness files are named by exactly the nine identities" $?
@@ -657,11 +697,35 @@ if [[ $code -eq 0 ]]; then check "the key file route" "$work/key" "$work/key.out
 
 ( cd "$work/vault" && "$ckeri" registry deploy --blueprint "$blueprint" --vault "$work/wallet.vault" --passphrase-fd 3 "${provider[@]}" "${terms[@]}" >"$work/vault.out" 2>"$work/vault.err" 3<<<'journey-passphrase' )
 code=$?
+# the receipt of the vault route is public data (no key, no passphrase): kept when asked, as the real receipt the user guide's parser is exercised on (check-registry-journey-guide.sh)
+[[ -z ${JOURNEY_KEEP_RECEIPTS:-} ]] || cp "$work/vault.out" "$JOURNEY_KEEP_RECEIPTS/deploy-vault-receipt.json" 2>/dev/null
 if [[ $code -eq 0 ]]; then check "the vault route" "$work/vault" "$work/vault.out"; else fail "the vault route: exit $code: $(tail -c 300 "$work/vault.err") $(jq -c "{outcome, reason}" "$work/vault.out" 2>/dev/null | head -c 600)"; fi
 
 inspect_real=1 external_acceptance "$ckeri" "$work/external"
 unmet=$?
 if [[ $unmet -eq 0 ]]; then ok "the external route: the staged exit and receipt, nine ordered bodies decoded by Singular, nothing sent, nothing else written"; else failed=$((failed + unmet)); fi
+
+# The guards of the signing, exercised on this run's own receipt and bundle (the real ones, $work/external.receipt and $work/external.bundle), each refusal beside its companion; the signer is
+# a stand-in that records whether it was invoked, so a refusal is shown to precede any signing. A short window after staging, a depleted budget before signing, and a body without its
+# bound each refuse with 97 and the signer is never invoked; the real window accepts.
+signer_ran_file=$work/stand-in-signer-ran
+stand_in_signer() { touch "$signer_ran_file"; }
+guard_control() { # guard_control DESCRIPTION RECEIPT NEED EXPECTED-RESULT EXPECTED-INVOKED
+  rm -f "$signer_ran_file"
+  guarded_sign "$2" "$work/external.bundle" "$3" stand_in_signer >/dev/null
+  local got=$? invoked=no
+  [[ -e $signer_ran_file ]] && invoked=yes
+  if [[ $got -eq $4 && $invoked == "$5" ]]; then ok "control: $1 (result $got, signer invoked: $invoked)"; else fail "control: $1: result $got (expected $4), signer invoked $invoked (expected $5)"; fi
+}
+if [[ -s $work/external.receipt && -s $work/external.bundle ]]; then
+  jq 'del(.bundle.transactions[3].deadline)' "$work/external.receipt" >"$work/external.receipt-partial"
+  jq '.bundle.transactions[3].deadline |= tostring' "$work/external.receipt" >"$work/external.receipt-text"
+  guard_control "the real receipt and bundle with the budget the signing needs: the signer is invoked (the companion)" "$work/external.receipt" "$signing_need" 0 yes
+  guard_control "the budget left before signing is short by one slot: refused before the signer" "$work/external.receipt" "$(($(jq -r '[.bundle.transactions[].deadline] | min | floor' "$work/external.receipt") - $(tip_now) + 1))" 97 no
+  guard_control "a window after staging that cannot cover the inspection (every slot of the epoch needed): refused before the signer" "$work/external.receipt" 100000 97 no
+  guard_control "a receipt whose fourth body states no bound: refused before the signer" "$work/external.receipt-partial" "$signing_need" 97 no
+  guard_control "a receipt whose fourth body states its bound as text: refused before the signer" "$work/external.receipt-text" "$signing_need" 97 no
+fi
 
 # The next command of the controller reconciles the deployment from the chain, whoever sent it (Singular's lifecycle: the command that follows a staged
 # write reads the journal against the chain and builds nothing until it is resolved). Before the bundle is sent, a following deployment names the pending

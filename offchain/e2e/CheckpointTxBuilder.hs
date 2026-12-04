@@ -217,7 +217,7 @@ import Cardano.KERI.AID.E2E.Script (
  )
 import Cardano.KERI.AID.Migration.Types (OutputRef (..))
 import Cardano.KERI.AID.Release qualified as Rel
-import Cardano.KERI.Deployment.BundleInspection (postSubmitCountRefusals, preSigningCountRefusals)
+import Cardano.KERI.Deployment.BundleInspection (postSubmitCountRefusals, preSigningCountRefusals, receiptStatedBodies, stagesLongBound, windowRefusals)
 import Cardano.KERI.Deployment.AdvanceAttestationScripts (AdvanceAttestation (..))
 import Cardano.KERI.Deployment.KEL (InceptionExport (..), RotationExport (..), inceptionFromEvent, parseInceptionExport, parseRotationExport)
 import Cardano.KERI.Deployment.KoiosRegistryRuntime (KoiosAccess (..), KoiosOpened (..), openKoios, renderKoiosStartFailure)
@@ -381,7 +381,7 @@ import Data.Either (fromRight, rights)
 import Data.Foldable (toList)
 import Data.Functor ((<&>))
 import Data.IORef (IORef, atomicModifyIORef', newIORef, readIORef, writeIORef)
-import Data.List (elemIndex, find, isInfixOf, isPrefixOf, isSuffixOf, nub, sort, sortOn)
+import Data.List (elemIndex, find, intercalate, isInfixOf, isPrefixOf, isSuffixOf, nub, sort, sortOn)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (fromMaybe, isJust, listToMaybe, mapMaybe)
 import Data.Ord (Down (..))
@@ -398,7 +398,11 @@ import Paths_cardano_keri (getDataFileName)
 import PlutusCore.Data (Data (..))
 import PlutusCore.Data qualified as PLC
 import Singular.CLI.Passphrase (mkPassphrase)
-import Singular.Registry.Bundle (Bundle (..), BundleTransaction (..), decodeBundle, decodeTransactionEnvelope)
+import Singular.Registry.LedgerProvider (Asset)
+import Singular.Registry.StateToken (parseStateToken, renderStateToken)
+import Cardano.KERI.Deployment.RegistryWrite (registryToken)
+import Cardano.KERI.Deployment.RegistryDerivation (deriveDeployment, koiosDerivationAccess, renderDerivationRefusal)
+import Singular.Registry.Bundle (Bundle (..), BundleTransaction (..), checkBundle, decodeBundle, decodeTransactionEnvelope)
 import Singular.CLI.Vault (VaultRefusal (..), createVaultFile, renderVaultRefusal, sealVault, vaultWorkFactor)
 import System.Directory qualified as Dir
 import System.Environment (getEnvironment, lookupEnv, setEnv, unsetEnv)
@@ -6575,6 +6579,17 @@ attestedDeployJourney _startedAt socket lsq ltxs = do
         Files.readDeploymentFiles (workDir </> "release-identity.json") (workDir </> "reference-outputs.json")
             >>= either (fail . show) pure
     blueprint <- loadBlueprint blueprintPath >>= either fail pure
+    -- a role that deployed nothing and holds none of the deployment's files names the registry by the state token the deploy printed and by the
+    -- pinned blueprint, and reads the rest from the chain: the identity and the ten references must be those the files hold
+    token <- stateTokenOfReceipt out
+    access <- derivationKoiosAccess socket
+    opened <- openKoios (\_ -> pure ()) access >>= either (fail . renderKoiosStartFailure) pure
+    (derivedIdentity, derivedRecord) <- deriveDeployment (koiosDerivationAccess opened) blueprint token >>= either (fail . renderDerivationRefusal) pure
+    unless (derivedIdentity == identity) $
+        fail ("the derived release identity is not the deployed one:\n" <> show derivedIdentity <> "\n" <> show identity)
+    unless (derivedRecord == record) $
+        fail ("the derived reference record is not the deployed one:\n" <> show derivedRecord <> "\n" <> show record)
+    dbg ("derived from the state token alone: the release identity and all ten references, equal to the deployment's: " <> show (Files.recordTemplate derivedRecord))
     attested <-
         either fail pure (deriveAttestedRegistryScripts stateTemplate terms (Rel.riSeed identity) blueprint)
     let policies = attestedPolicies attested
@@ -7075,6 +7090,42 @@ lineValue label output = case eitherDecodeStrict' (B8.pack output) of
         _ -> Nothing
     _ -> listToMaybe [drop (length label + 2) l | l <- lines output, (label <> ": ") `isPrefixOf` l]
 
+-- | The access to the chain of a role that holds no file of a deployment: the provider's URL and network time as the chain printed them.
+derivationKoiosAccess :: FilePath -> IO KoiosAccess
+derivationKoiosAccess sock = do
+    settings <- eitherDecodeFileStrict (takeDirectory sock </> "facade-settings.json") >>= either fail pure :: IO Value
+    address <- either fail pure (testAddressText genesisAddr)
+    case settings of
+        Object o
+            | Just (String url) <- KeyMap.lookup "providerUrl" o
+            , Just (String time) <- KeyMap.lookup "networkTimeDirectory" o ->
+                pure
+                    KoiosAccess
+                        { koiosUrl = url
+                        , koiosTokenFile = Nothing
+                        , koiosNetworkMagic = 42
+                        , koiosFundingAddress = Text.pack address
+                        , koiosSigningKey = SignerExternal (Text.pack address) "unused"
+                        , koiosNetworkTime = Just (Text.unpack time)
+                        }
+        _ -> fail "the facade devnet's settings name no provider"
+
+-- | The state token a deploy's receipt prints, in the spelling the commands take.
+stateTokenSpellingOfReceipt :: String -> IO String
+stateTokenSpellingOfReceipt out = case eitherDecodeStrict' (B8.pack out) of
+    Right (Object receipt) | Just (String spelling) <- KeyMap.lookup "stateToken" receipt -> pure (Text.unpack spelling)
+    _ -> fail ("the deploy's receipt prints no state token: " <> take 300 out)
+
+-- | How the four commands that act on a registry name it.
+tokenFlags :: String -> [String]
+tokenFlags token = ["--state-token", token]
+
+-- | The state token a deploy's receipt prints, as the public selector of its registry.
+stateTokenOfReceipt :: String -> IO Asset
+stateTokenOfReceipt out = case eitherDecodeStrict' (B8.pack out) of
+    Right (Object receipt) | Just (String spelling) <- KeyMap.lookup "stateToken" receipt -> either (fail . Text.unpack) pure (parseStateToken spelling)
+    _ -> fail ("the deploy's receipt prints no state token: " <> take 300 out)
+
 {- | A command that ends as Singular's write ends keeps, in its success receipt, the reconciliation of the earlier run that the write reports (the
 value is an object; its content is Singular's).
 -}
@@ -7162,22 +7213,20 @@ registryBookingJourney foldKey _startMs socket lsq ltxs = do
                 <> term "--process-time" (processTime params')
                 <> term "--booking-width" (bookingWidth params')
                 <> term "--minimum-ada" (registryMinimumAda terms)
-        files = ["--release-identity", identityFile, "--reference-record", recordFile]
-        registerArgsFor export_ = ["registry", "register"] <> node <> ["--wallet-skey", payerKeyFile, "--release-identity", identityFile, "--reference-record", recordFile, "--kli-export", export_]
-        registerArgs = registerArgsFor exportPath
-        returnArgs request =
+        registerArgsForTok tok export_ = ["registry", "register"] <> node <> ["--wallet-skey", payerKeyFile] <> tokenFlags tok <> ["--kli-export", export_]
+        returnArgsTok tok request =
             ["registry", "return"]
                 <> node
-                <> ["--wallet-skey", returnerKeyFile, "--release-identity", identityFile, "--reference-record", recordFile, "--request", requestText request]
+                <> ["--wallet-skey", returnerKeyFile] <> tokenFlags tok <> ["--request", requestText request]
         foldKeyArguments = case foldKey of
             FoldWithKeyFile -> ["--wallet-skey", folderKeyFile]
             FoldWithVault -> ["--vault", folderVaultFile, "--passphrase-fd", "0"]
         -- the fold replays the registry's public history: it is told the booked request, and nothing else of the registry's state
-        foldArgs request =
+        foldArgsTok tok request =
             ["registry", "fold"]
                 <> node
                 <> foldKeyArguments
-                <> files
+                <> tokenFlags tok
                 <> ["--pending", request]
         runCkeri label args =
             withinSecs (timeoutSeconds * 10) label $ do
@@ -7212,7 +7261,12 @@ registryBookingJourney foldKey _startMs socket lsq ltxs = do
             premintFee <- lineValue "premint-fee" out & requireJust (label <> ": the premint printed no fee")
             after <- walletLovelace provider genesisAddr
             unless (before - after == read premintFee) $ fail (label <> " spent more than the premint fee although the booking was refused")
-    _ <- succeeds "ckeri registry deploy" deployArgs
+    deployOut <- succeeds "ckeri registry deploy" deployArgs
+    tok <- stateTokenSpellingOfReceipt deployOut
+    let registerArgsFor = registerArgsForTok tok
+        registerArgs = registerArgsFor exportPath
+        returnArgs = returnArgsTok tok
+        foldArgs = foldArgsTok tok
     refused "witnessless protected inception" (registerArgsFor witnessless) ["witnessed tally"]
     (identity, _) <-
         Files.readDeploymentFiles identityFile recordFile >>= either (fail . show) pure
@@ -7399,9 +7453,159 @@ data ExternalWorld = ExternalWorld
     -- ^ the test helper that inspects an unsigned bundle against the chain before it is signed
     , worldSubmissions :: IO Int
     -- ^ how many submissions the provider has forwarded to the node so far, from the provider's own record
+    , worldTipSlot :: IO Integer
+    -- ^ the slot the chain has reached, as the node reports it
     , worldEvidence :: Maybe FilePath
     -- ^ where the public evidence of each step is kept before the journey cleans up: receipts, bundles, inspection reports and counts, never a key or a vault
     }
+
+{- | The window of a staged body, and what the journeys that sign outside the run do about the chain's.
+
+The validity upper bound of a staged body is Singular's, chosen when the body is built (pinned Singular e460fb4d):
+
+* @lib\/Singular\/State\/Assemble.hs:239-245@, @windowFromTip@: the bound wanted is the slot at the tip's start plus the width, and every caller passes @usualSpan@
+  (@Assemble.hs:250-251@: one hour);
+* @local-services\/Singular\/Registry\/NetworkTime.hs:386-412@, @capValidityUpper@: the bound is @min wanted (horizon - 1)@;
+* @local-services\/Singular\/Registry\/NetworkTime.hs:352-383@, @ledgerHorizon@: the horizon is the first slot of the epoch AFTER the one that holds @tip + ceil (3k\/f)@.
+
+There is no option for the width. On PREPROD (slot 1 s, k 2160, f 0.05, epoch 432000) the horizon is 36 hours away and the bound is the hour: an offline signer has an
+HOUR. On the facade chain of Singular's development chain the epoch is short (Singular @offchain\/e2e-test\/genesis-protocol-11\/shelley-genesis.json@: 100 slots of 0.1 s with
+k 10 and f 1, selected by @E2E_GENESIS_DIR_PROTOCOL_11@, @devnet\/Main.hs:357-363@; the devnet wrapper only defaults it, @offchain\/flake.nix:316-321@), so a body built at the phase
+@p@ of its epoch of @epochLength@ slots, with @h = ceil (3k\/f)@, lives
+
+> epochLength - 1 - p          for p <= epochLength - h
+> 2 * epochLength - 1 - p      for p >  epochLength - h
+
+slots. At 100 slots the best a body gets is 129 and staging nine bodies takes 128 (runs 7 and 8 of the independent-register journey, evidence-621\/note399: the staging
+duration is not the age of a body: the first body is the oldest when the receipt is complete); no phase leaves room for an offline signer, and a retry only moves the phase. The journeys that
+sign outside the run therefore run on that genesis with its epochs lengthened to 500 slots and nothing else changed (@pv11LongEpochGenesis@ of @offchain\/flake.nix@, cmp-checked
+against the pinned one), and they do not retry and do not tune a sleep: 'awaitStagingPhase' waits, on a condition read from the chain (the facade's published genesis and the
+tip), until a body built now gets the long life (phase > epochLength - h, STRICTLY: when the projected slot tip + h is exactly the next epoch's first slot the horizon is that slot itself, NetworkTime.hs:368-372, so phase 470 of 500 with h = 30 still gets the short bound of 29 slots and 471 is the first with the long one, 528 slots; the rule is Singular's, computed by stagesLongBound of the bundle-inspection library and tested at the boundary there), and 'assertWindow' asserts from the receipt, before anything is signed,
+that every body's bound covers the inspection, the signing, the submit start and a margin, naming each number (slots; measured: the vault signs in 11, a submit that began four
+slots after the signing already found its bound passed, the inspection of a bundle: at most 31 slots over 21 observations of the three revisions, twice that rounded up to the next ten is 'windowInspectionSlots', 70), and fails loudly with the bound, the tip and the times.
+-}
+windowSigningSlots, windowSubmitStartSlots, windowInspectionSlots, windowMarginSlots :: Integer
+windowSigningSlots = 11
+windowSubmitStartSlots = 5
+windowInspectionSlots = 70
+windowMarginSlots = 20
+
+-- | What the chain publishes of its time: the epoch's length in slots, @ceil (3k\/f)@ slots, and the slot's length in seconds.
+data ChainTiming = ChainTiming
+    { timingEpoch :: Integer
+    , timingHorizon :: Integer
+    , timingSlotSeconds :: Double
+    }
+
+-- | The timing of the chain the journey runs on, from the directory its commands are given with @--network-time@ (the genesis the node runs, as the facade publishes it).
+chainTimingOf :: ExternalWorld -> IO ChainTiming
+chainTimingOf world = do
+    directory <- case dropWhile (/= "--network-time") (worldProvider world) of
+        _ : d : _ -> pure d
+        _ -> fail "the journey's provider flags name no --network-time directory"
+    value <- eitherDecodeFileStrict (directory </> "shelley-genesis.json") >>= either fail pure :: IO Value
+    let stated key = case value of
+            Object o | Just (Number n) <- KeyMap.lookup key o -> pure n
+            _ -> fail ("the chain's published genesis states no " <> show key)
+    epoch <- stated "epochLength"
+    k <- stated "securityParam"
+    f <- stated "activeSlotsCoeff"
+    slotLength <- stated "slotLength"
+    pure ChainTiming{timingEpoch = round epoch, timingHorizon = ceiling (3 * toRational k / toRational f), timingSlotSeconds = realToFrac slotLength}
+
+{- | Wait, on a condition read from the chain, until a body built now gets the long life of the next epoch's end: Singular's horizon of the tip is beyond the end of the tip's epoch ('stagesLongBound': the phase is
+@epochLength - ceil (3k\/f) + 1@ or more, strictly past the equality case, and at most ten slots past that). Single wait, no retry: it fails when the phase does not come within two epochs of the chain's time.
+The wait is kept in the step's public evidence.
+-}
+awaitStagingPhase :: ExternalWorld -> String -> IO ()
+awaitStagingPhase world label = do
+    timing <- chainTimingOf world
+    -- the first phase whose body gets the long bound: the strict result of Singular's horizon rule (stagesLongBound), one past epochLength - ceil (3k/f)
+    let want = timingEpoch timing - timingHorizon timing + 1
+        limit = 2 * fromIntegral (timingEpoch timing) * timingSlotSeconds timing + 30 :: Double
+    when (want <= 0) $ fail (label <> ": the epoch (" <> show (timingEpoch timing) <> " slots) is not longer than the horizon (" <> show (timingHorizon timing) <> "): no phase of it widens the window")
+    started <- getPOSIXTime
+    let loop = do
+            tip <- worldTipSlot world
+            let phase = tip `mod` timingEpoch timing
+            if stagesLongBound (timingEpoch timing) (timingHorizon timing) tip && phase <= want + 10
+                then pure (tip, phase)
+                else do
+                    now <- getPOSIXTime
+                    when (realToFrac (now - started) > limit) $
+                        fail (label <> ": the tip never reached the staging phase " <> show want <> " of " <> show (timingEpoch timing) <> " within " <> show limit <> " s (tip " <> show tip <> ")")
+                    threadDelay 100_000
+                    loop
+    (tip, phase) <- loop
+    finished <- getPOSIXTime
+    let waited = realToFrac (finished - started) :: Double
+        line = label <> ": staging begins at tip slot " <> show tip <> ", phase " <> show phase <> " of " <> show (timingEpoch timing) <> " (a body built here has the horizon beyond the next epoch: tip + " <> show (timingHorizon timing) <> " is past its first slot); waited " <> show waited <> " s"
+    dbg line
+    forM_ (worldEvidence world) $ \directory -> do
+        Dir.createDirectoryIfMissing True directory
+        appendFile (directory <> "/phase-waits.txt") (line <> "\n")
+
+{- | Assert, from the receipt and before anything is signed, that one integral upper bound is bound to each staged body (the identities and deadlines of the bundle file, which
+Singular proves against the bodies) and that the nearest lies at least the slots the rest of the step needs after the tip as it is now; fail loudly, with every refusal, the
+tip, the times and the numbers, when not. The bounds are not reduced to a minimum before each is bound: a missing, non-numeric, fractional or unmatched one refuses.
+-}
+assertWindow :: ExternalWorld -> String -> String -> Value -> Bundle -> [(String, Integer)] -> IO ()
+assertWindow world label moment receipt bundle needs = do
+    tip <- worldTipSlot world
+    now <- getPOSIXTime
+    let stated = receiptStatedBodies receipt
+        bodies = [(Text.pack (hexOf (bundleTxIdentity entry)), bundleTxDeadline entry) | entry <- toList (bundleTransactions bundle)]
+        needed = sum (map snd needs)
+        named = intercalate " + " [name <> " " <> show n | (name, n) <- needs]
+        refusals = windowRefusals bodies stated tip needed
+        said = label <> " (" <> moment <> "): tip slot " <> show tip <> ", validity upper bounds " <> show (map snd stated) <> ", the nearest leaves " <> (case [b | (_, Just b) <- stated] of { [] -> "no slot (no bound)"; bounds -> show (minimum bounds - tip) <> " slots" }) <> "; needed " <> show needed <> " (" <> named <> ")"
+    dbg said
+    unless (null refusals) $
+        fail (said <> "; at " <> show (round now :: Integer) <> " (epoch seconds): " <> Text.unpack (Text.intercalate "; " refusals) <> "; nothing is signed")
+
+{- | The time, in milliseconds since the epoch, at which the slot the chain's tip is in starts: the system start of the genesis the facade publishes plus the tip's slot times the
+slot's length. This is the chain's own time evidence, which @ckeri registry return@ reads (@returnWindow@, RegistryChain.hs: the deadline is reached when the tip's slot starts at or after it).
+-}
+chainTipStartMs :: ExternalWorld -> IO Integer
+chainTipStartMs world = do
+    directory <- case dropWhile (/= "--network-time") (worldProvider world) of
+        _ : d : _ -> pure d
+        _ -> fail "the journey's provider flags name no --network-time directory"
+    value <- eitherDecodeFileStrict (directory </> "shelley-genesis.json") >>= either fail pure :: IO Value
+    start <- case value of
+        Object o | Just (String s) <- KeyMap.lookup "systemStart" o -> iso8601ParseM (Text.unpack s)
+        _ -> fail "the chain's published genesis states no systemStart"
+    slotLength <- case value of
+        Object o | Just (Number n) <- KeyMap.lookup "slotLength" o -> pure (round (n * 1000))
+        _ -> fail "the chain's published genesis states no slotLength"
+    tip <- worldTipSlot world
+    pure (round (utcTimeToPOSIXSeconds start * 1000) + tip * slotLength)
+
+{- | Wait, on the condition the return's refusal names, read from the chain: until the slot the tip is in starts at or after the request's process deadline. A condition on the chain's
+time, not a poll of the command: the command is then called once, and when it still refuses the caller fails loudly with the deadline, the tip's time and the refusal.
+-}
+awaitChainPastDeadline :: ExternalWorld -> String -> Integer -> IO ()
+awaitChainPastDeadline world label deadlineMs = do
+    started <- getPOSIXTime
+    first <- chainTipStartMs world
+    let limit = fromIntegral (max 0 (deadlineMs - first)) / 1_000 + 180 :: Double
+        loop = do
+            tipStart <- chainTipStartMs world
+            if tipStart >= deadlineMs
+                then pure tipStart
+                else do
+                    now <- getPOSIXTime
+                    when (realToFrac (now - started) > limit) $
+                        fail (label <> ": the chain's tip time " <> show tipStart <> " ms never reached the request's deadline " <> show deadlineMs <> " ms within " <> show limit <> " s")
+                    threadDelay 200_000
+                    loop
+    tipStart <- loop
+    finished <- getPOSIXTime
+    let line = label <> ": the tip's slot starts at " <> show tipStart <> " ms, at or after the request's deadline " <> show deadlineMs <> " ms; waited " <> show (realToFrac (finished - started) :: Double) <> " s"
+    dbg line
+    forM_ (worldEvidence world) $ \directory -> do
+        Dir.createDirectoryIfMissing True directory
+        appendFile (directory <> "/phase-waits.txt") (line <> "\n")
 
 {- | One write command through the external route, as a wallet owner takes it: the command stages its transactions in a bundle for a signer's address and
 sends none (exit 19, the waiting-for-signatures receipt), the bundle is inspected against the live chain (the helper must pass it, and refuse a
@@ -7425,13 +7629,18 @@ externalStep run world lovelaceOf label args signer = do
     addressText <- either fail pure (testAddressText (offlineAddress signer))
     before <- lovelaceOf (offlineAddress signer)
     sentBefore <- worldSubmissions world
+    awaitStagingPhase world label
     (code, out, err) <- run (label <> ", staged for " <> addressText) (args <> ["--wallet-address", addressText, "--bundle", bundlePath])
     unless (code == ExitFailure 19) $ fail (label <> ": the staged command did not exit 19: " <> show code <> "\n" <> err <> take 400 out)
-    case eitherDecodeStrict' (B8.pack out) of
-        Right (Object receipt) | KeyMap.lookup "outcome" receipt == Just (String "waiting-for-signatures") -> pure ()
+    receiptValue <- case eitherDecodeStrict' (B8.pack out) of
+        Right v@(Object receipt) | KeyMap.lookup "outcome" receipt == Just (String "waiting-for-signatures") -> pure v
         _ -> fail (label <> ": the staged command printed no waiting-for-signatures receipt: " <> take 400 out)
     bytes <- BS.readFile bundlePath
     bundle <- either (fail . (label <>) . (": the bundle is refused: " <>) . show) pure (decodeBundle bytes)
+    -- the identities and deadlines the bundle records are proved against the bodies themselves (Singular's offline check): every identity is the hash of its body, every recorded deadline the body's upper bound
+    either (fail . (label <>) . (": the bundle's recorded identities and deadlines are not those of its bodies: " <>) . show) pure (checkBundle bundle)
+    -- the window of every body, before the inspection, the signing and the submit: the numbers are named in the failure
+    assertWindow world label "after staging" receiptValue bundle [("inspection", windowInspectionSlots), ("signing", windowSigningSlots), ("submit start", windowSubmitStartSlots), ("margin", windowMarginSlots)]
     transactions <-
         either (fail . (label <>) . (": a body does not decode: " <>)) pure $
             traverse (decodeTransactionEnvelope . bundleTxEnvelope) (toList (bundleTransactions bundle))
@@ -7450,6 +7659,8 @@ externalStep run world lovelaceOf label args signer = do
     forM_ ["fee-zero", "validity-expired", "outputs-unproved", "payer-unknown"] $ \control -> do
         (refusedCode, refusedOut, _) <- Proc.readProcessWithExitCode (worldInspector world) ["--bundle", bundlePath, "--koios-url", koios, "--control", control] ""
         unless (refusedCode == ExitSuccess) $ fail (label <> ": the control " <> control <> " was not refused as named: " <> take 600 refusedOut)
+    -- and again immediately before signing, now that the inspection and its controls are done: the signing, the submit start and the margin are still covered
+    assertWindow world label "before signing" receiptValue bundle [("signing", windowSigningSlots), ("submit start", windowSubmitStartSlots), ("margin", windowMarginSlots)]
     -- the count again, after every probe and immediately before signing: still the count before the command ran
     sentSigning <- worldSubmissions world
     unless (null (preSigningCountRefusals sentBefore sentStaged sentSigning)) $
@@ -7461,7 +7672,10 @@ externalStep run world lovelaceOf label args signer = do
             (externalPassphrase <> "\n")
     unless (signed == ExitSuccess) $ fail (label <> ": Singular's offline signing failed: " <> signErr)
     (submitted, submitOut, submitErr) <- Proc.readProcessWithExitCode (worldSingular world) (["submit", "--witnesses", witnessDir] <> worldProvider world <> [bundlePath]) ""
-    unless (submitted == ExitSuccess) $ fail (label <> ": Singular's submit failed: " <> take 600 submitErr <> take 600 submitOut)
+    unless (submitted == ExitSuccess) $ do
+        tipNow <- worldTipSlot world
+        timeNow <- getPOSIXTime
+        fail (label <> ": Singular's submit failed at tip slot " <> show tipNow <> " (epoch seconds " <> show (round timeNow :: Integer) <> "), the validity upper bounds of the bundle " <> show (map snd (receiptStatedBodies receiptValue)) <> ": " <> take 600 submitErr <> take 600 submitOut)
     sentAfter <- worldSubmissions world
     unless (null (postSubmitCountRefusals sentSigning sentAfter (length transactions))) $
         fail (label <> ": " <> Text.unpack (Text.intercalate "; " (postSubmitCountRefusals sentSigning sentAfter (length transactions))) <> " (counts " <> show (sentSigning, sentAfter, length transactions) <> ")")
@@ -7516,6 +7730,7 @@ data ExternalSetup = ExternalSetup
     , setupParameters :: ApplicationParameters
     , setupEnv :: CheckpointEnv
     , setupStep :: String -> [String] -> OfflineSigner -> IO [ConwayTx]
+    , setupWorld :: ExternalWorld
     , setupPayer :: OfflineSigner
     , setupFolder :: OfflineSigner
     , setupReturner :: OfflineSigner
@@ -7547,7 +7762,7 @@ externalSetup socket lsq ltxs = do
     sealVaultOf terminationFolderKey returnerVaultFile externalPassphrase
     providerFlags <- providerArgsFor socket
     inherited <- getEnvironment
-    let world = ExternalWorld workDir providerFlags singularBinary inspectorBinary (submissionCount socket) keptEvidence
+    let world = ExternalWorld workDir providerFlags singularBinary inspectorBinary (submissionCount socket) (withinSecs 30 "chain tip" (queryLedgerSnapshot provider) >>= \snapshot -> let SlotNo n = ledgerTipSlot snapshot in pure (fromIntegral n)) keptEvidence
         node = providerFlags <> ["--blueprint", blueprintPath]
         term name value = [name, show (value :: Integer)]
         deployArgs =
@@ -7568,8 +7783,10 @@ externalSetup socket lsq ltxs = do
                         ""
                 dbg (label <> " exit " <> show code <> "\nstdout:\n" <> out <> "\nstderr:\n" <> err)
                 pure (code, out, withReceiptReason out err)
-    (deployCode, _, _) <- runCkeri "ckeri registry deploy" deployArgs
+    (deployCode, deployOut, _) <- runCkeri "ckeri registry deploy" deployArgs
     unless (deployCode == ExitSuccess) $ fail ("ckeri registry deploy failed: " <> show deployCode)
+    -- the registry is named by the state token the deploy printed, as a party that holds no file of the deployment names it
+    token <- stateTokenSpellingOfReceipt deployOut
     (identity, _) <- Files.readDeploymentFiles identityFile recordFile >>= either (fail . show) pure
     env0 <- mkCheckpointEnvAttested terms blueprintPath lsq ltxs (txInOfReference (Rel.riSeed identity))
     pure
@@ -7578,10 +7795,11 @@ externalSetup socket lsq ltxs = do
             , setupProvider = provider
             , setupBlueprint = blueprintPath
             , setupNode = node
-            , setupFiles = ["--release-identity", identityFile, "--reference-record", recordFile]
+            , setupFiles = tokenFlags token
             , setupParameters = params'
             , setupEnv = env0
             , setupStep = externalStep runCkeri world (walletLovelace provider)
+            , setupWorld = world
             , setupPayer = OfflineSigner genesisAddr payerVaultFile
             , setupFolder = OfflineSigner folderAddress folderVaultFile
             , setupReturner = OfflineSigner terminationFolderAddress returnerVaultFile
@@ -7648,18 +7866,18 @@ registryExternalJourney _startMs socket lsq ltxs = do
     secondBooking <- requireJust "the second booking is not a request" (registrationOfOutput secondOutput)
     let secondDeadline = requestProcessDeadline secondBooking
         refundExpected = unCoin (secondOutput ^. coinTxOutL) - minimumTip params'
-        returnWhenReached = do
-            now <- nowMs
+        -- the return is called once, after the condition its refusal names has held on the chain: the tip's slot starts at or after the request's process deadline
+        returnAfterDeadline = do
+            awaitChainPastDeadline (setupWorld setup) "return of the second booking, external" secondDeadline
             attempt <- try @SomeException (step "return of the second booking, external" (returnArgs secondRef) (setupReturner setup))
             case attempt of
                 Right transactions -> pure transactions
-                Left failure
-                    | any (`isInfixOf` show failure) ["deadline-not-reached", "time-evidence-conflicts"] && now < secondDeadline + 180_000 ->
-                        threadDelay 3_000_000 >> returnWhenReached
-                    | otherwise -> throwIO failure
+                Left failure -> do
+                    tipStart <- chainTipStartMs (setupWorld setup)
+                    fail ("return of the second booking, external: refused after the chain reached the deadline: the request's deadline " <> show secondDeadline <> " ms, the tip's slot starts at " <> show tipStart <> " ms: " <> show failure)
     refundBefore <- walletLovelace provider genesisAddr
     returnerBefore <- walletLovelace provider terminationFolderAddress
-    returned <- returnWhenReached
+    returned <- returnAfterDeadline
     refundAfter <- walletLovelace provider genesisAddr
     returnerAfter <- walletLovelace provider terminationFolderAddress
     returnFee <- case returned of
@@ -8197,14 +8415,13 @@ spellingExportJourney _startMs socket lsq ltxs = do
     providerFlags <- providerArgsFor socket
     inherited <- getEnvironment
     let node = providerFlags <> ["--blueprint", blueprintPath]
-        files = ["--release-identity", identityFile, "--reference-record", recordFile]
-        registerArgsFor export_ = ["registry", "register"] <> node <> ["--wallet-skey", payerKeyFile] <> files <> ["--kli-export", export_]
+        registerArgsForTok tok export_ = ["registry", "register"] <> node <> ["--wallet-skey", payerKeyFile] <> tokenFlags tok <> ["--kli-export", export_]
         -- the fold replays the registry's public history and is told the booked request
-        foldArgs request =
+        foldArgsTok tok request =
             ["registry", "fold"]
                 <> node
                 <> ["--wallet-skey", folderKeyFile]
-                <> files
+                <> tokenFlags tok
                 <> ["--pending", request]
         attempt label args = do
             (code, out, err) <-
@@ -8231,6 +8448,9 @@ spellingExportJourney _startMs socket lsq ltxs = do
     opened <- openKoios (\_ -> pure ()) access >>= either (fail . renderKoiosStartFailure) pure
     deployed <- Deploy.deployRegistry (openedRuntime opened) (const (pure ())) (Deploy.DeployRequest terms historicalBlueprint genesisAddr Nothing) >>= either (fail . show) pure
     Files.writeDeploymentFiles identityFile recordFile (Deploy.deployedIdentity deployed) (Deploy.deployedRecord deployed) >>= either (fail . show) pure
+    tok <- either fail (pure . Text.unpack . renderStateToken) (registryToken (Deploy.deployedIdentity deployed))
+    let registerArgsFor = registerArgsForTok tok
+        foldArgs = foldArgsTok tok
     (identity, record) <-
         Files.readDeploymentFiles identityFile recordFile >>= either (fail . show) pure
     env0 <- mkCheckpointEnvAttested terms blueprintPath lsq ltxs (txInOfReference (Rel.riSeed identity))

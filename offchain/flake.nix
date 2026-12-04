@@ -1332,11 +1332,7 @@
                 # current source build is of the attested generation, which the
                 # observer-era derivations refuse until a deployment path
                 # publishes it. `--blueprint` and CKERI_BLUEPRINT override.
-                # The generation of a registry is the reference record's: a record that names attestation policies is of
-                # the attested generation, and its blueprint is the current source build (
-                # CKERI_ATTESTED_BLUEPRINT override).
                 export CKERI_BLUEPRINT="''${CKERI_BLUEPRINT:-${keriDeployedBlueprintPath}}"
-                export CKERI_ATTESTED_BLUEPRINT="''${CKERI_ATTESTED_BLUEPRINT:-${blueprint}}"
                 export KERI_HISTORICAL_ATTESTED_BLUEPRINT="${./attested-generation/plutus.json}"
                 export SSL_CERT_FILE="''${SSL_CERT_FILE:-${pkgs.cacert}/etc/ssl/certs/ca-bundle.crt}"
                 exec ${ckeriExe}/bin/ckeri "$@"
@@ -1420,6 +1416,32 @@
               ${pkgs.jq}/bin/jq -S 'del(.epochLength)' "$target" > target.rest
               cmp source.rest target.rest
             '';
+            # The chain of the journeys that sign outside the run runs on Singular's protocol-11 genesis with its epochs lengthened from 100 slots to 500 and nothing else changed
+            # (epochs of 100 slots end the window of a staged body before a nine-body stage is complete: the bound of a body is the end of the epoch that holds its build tip plus
+            # 3k/f, Singular's Assemble.hs:239-245 and NetworkTime.hs:352-412). Singular's devnet takes its protocol-11 genesis from E2E_GENESIS_DIR_PROTOCOL_11 and its wrapper only
+            # sets a default (Singular offchain/flake.nix:316-321), so the journeys name this copy and every other journey keeps Singular's. The build breaks if a pinned
+            # genesis differs from the copy in anything but that one field.
+            pv11LongEpochGenesis = pkgs.runCommand "keri-pv11-long-epoch-genesis" {
+              nativeBuildInputs = [ pkgs.coreutils pkgs.jq ];
+            } ''
+              cp -rL ${inputs.singularDevnet}/e2e-test/genesis-protocol-11 "$out"
+              chmod -R u+w "$out"
+              source=${inputs.singularDevnet}/e2e-test/genesis-protocol-11/shelley-genesis.json
+              target="$out/shelley-genesis.json"
+
+              test "$(${pkgs.jq}/bin/jq -r '.epochLength' "$source")" = 100
+              ${pkgs.jq}/bin/jq '.epochLength = 500' "$source" > "$target.new"
+              mv "$target.new" "$target"
+              test "$(${pkgs.jq}/bin/jq -r '.epochLength' "$target")" = 500
+
+              ${pkgs.jq}/bin/jq -S 'del(.epochLength)' "$source" > source.rest
+              ${pkgs.jq}/bin/jq -S 'del(.epochLength)' "$target" > target.rest
+              cmp source.rest target.rest
+              # nothing else of the directory differs either
+              for f in $(cd ${inputs.singularDevnet}/e2e-test/genesis-protocol-11 && find . -type f ! -name shelley-genesis.json); do
+                cmp "${inputs.singularDevnet}/e2e-test/genesis-protocol-11/$f" "$out/$f"
+              done
+            '';
             # One strict-PATH app exposed twice (apps.e2e via nix run +
             # checks.e2e via a runCommand that invokes it), modeled on
             # cardano-tx-tools/nix/checks.nix. E2E_GENESIS_DIR is the stock
@@ -1451,9 +1473,12 @@
                 # example: a renamed journey cannot be skipped without this job going red.
                 e2e-tests --fail-on=empty --match "#351 ckeri registry register and fold" "$@"
                 # The same journey through the external route: staged bundles, inspected, signed offline, sent by Singular.
-                e2e-tests --fail-on=empty --match "#621 ckeri registry booking, fold and return through the external route" "$@"
+                # Its chain keeps Singular's protocol-11 genesis except for the length of its epochs (500 slots, not 100): a staged bundle of nine bodies takes longer than a 100-slot epoch
+                # allows its first body to live (pv11LongEpochGenesis, Singular Assemble.hs:239-245, NetworkTime.hs:352-412); on preprod the window is an hour.
+                E2E_GENESIS_DIR_PROTOCOL_11="${pv11LongEpochGenesis}" e2e-tests --fail-on=empty --match "#621 ckeri registry booking, fold and return through the external route" "$@"
                 # The advance of a registered key through the same route.
-                e2e-tests --fail-on=empty --match "#621 ckeri registry advance through the external route" "$@"
+                # It signs outside the run as well, so it runs on the same chain (the shared wait and guard are in externalStep).
+                E2E_GENESIS_DIR_PROTOCOL_11="${pv11LongEpochGenesis}" e2e-tests --fail-on=empty --match "#621 ckeri registry advance through the external route" "$@"
                 # The same journey with the folds signed from a wallet vault: it also fails when it runs no example.
                 exec e2e-tests --fail-on=empty --match "#553 ckeri registry fold signed with a wallet vault" "$@"
               '';
@@ -1509,12 +1534,33 @@
               text = ''
                 # Singular's own development genesis, from the pinned source the package comes from, supplied here by name
                 export E2E_GENESIS_DIR="${inputs.singularDevnet}/e2e-test/genesis"
+                # the window checks the journeys that sign outside the run share (tested on their own by test-journey-guards.sh)
+                export JOURNEY_GUARDS="${./e2e/journey-guards.sh}"
                 exec bash ${./e2e/journey-deploy-routes.sh} \
                   ${inputs.singularDevnet.packages.${system}.devnet}/bin/devnet \
                   ${inputs.singularDevnet.packages.${system}.singular}/bin/singular \
                   ${ckeriExe}/bin/ckeri \
                   ${blueprint} \
                   ${inputs.singularBlueprint.packages.${system}.open-datum-blueprint} \
+                  ${inspectorExe}/bin/ckeri-inspect-bundle
+              '';
+            };
+            # Independent discovery and the first public register after a registry was deployed through the external route; see the script.
+            independentRegisterRunner = pkgs.writeShellApplication {
+              name = "journey-independent-register";
+              runtimeInputs = [ pkgs.coreutils pkgs.curl pkgs.jq ];
+              text = ''
+                # Singular's own development genesis, from the pinned source the package comes from, supplied here by name
+                export E2E_GENESIS_DIR="${inputs.singularDevnet}/e2e-test/genesis"
+                # and, for the protocol-11 chain this journey runs, the copy of Singular's protocol-11 genesis with epochs of 500 slots (see pv11LongEpochGenesis)
+                export E2E_GENESIS_DIR_PROTOCOL_11="${pv11LongEpochGenesis}"
+                export JOURNEY_GUARDS="${./e2e/journey-guards.sh}"
+                exec bash ${./e2e/journey-independent-register.sh} \
+                  ${inputs.singularDevnet.packages.${system}.devnet}/bin/devnet \
+                  ${inputs.singularDevnet.packages.${system}.singular}/bin/singular \
+                  ${ckeriExe}/bin/ckeri \
+                  ${blueprint} \
+                  ${./deployment-test/fixtures/keripy-joint-handover.cesr} \
                   ${inspectorExe}/bin/ckeri-inspect-bundle
               '';
             };
@@ -1606,7 +1652,7 @@
           in {
             inherit blueprint onchainSrc ckeriRunner deploymentTestsCheck
               deploymentTestsRunner derivedControls runner followerRunner check
-              sweepRunner sweepConsistency timingRunner deployRoutesRunner keripyAdmissionCheck
+              sweepRunner sweepConsistency timingRunner deployRoutesRunner independentRegisterRunner keripyAdmissionCheck
               testReleaseBlueprint testReleaseCheck;
           });
 
@@ -2333,6 +2379,10 @@
             journey-deploy-routes = {
               type = "app";
               program = "${e2eWiring.deployRoutesRunner}/bin/journey-deploy-routes";
+            };
+            journey-independent-register = {
+              type = "app";
+              program = "${e2eWiring.independentRegisterRunner}/bin/journey-independent-register";
             };
           } // pkgs.lib.optionalAttrs (blasterWiring ? runner) {
             blaster = {

@@ -39,7 +39,10 @@ import Cardano.Ledger.Mary.Value (MaryValue (..))
 import Cardano.Ledger.Slot (SlotNo (..))
 import Cardano.Ledger.TxIn (TxId (..), TxIn (..))
 import Cardano.Tx.Ledger (ConwayTx)
+import Data.Aeson (Value (..))
 import Data.ByteString qualified as BS
+import Data.Aeson.KeyMap qualified as KeyMap
+import Data.Vector (fromList)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (fromMaybe)
 import Data.Sequence.Strict qualified as StrictSeq
@@ -197,6 +200,69 @@ spec = do
         it "refuses a submit that forwarded more or fewer submissions than the bundle has bodies, for that reason" $ do
             postSubmitCountRefusals 9 12 2 `shouldSatisfy` any (Text.isInfixOf "not exactly the number of bodies")
             postSubmitCountRefusals 9 10 2 `shouldSatisfy` any (Text.isInfixOf "not exactly the number of bodies")
+    describe "the validity window of a staged bundle before anything is signed" $ do
+        let identityOf n = Text.pack (replicate 63 '0' <> show (n :: Int))
+            bundleOf deadlines = [(identityOf n, d) | (n, d) <- zip [1 ..] deadlines]
+            receiptOf bounds = [(Just (identityOf n), b) | (n, b) <- zip [1 ..] bounds]
+            refused fragment reasons = reasons `shouldSatisfy` any (Text.isInfixOf fragment)
+            nine = replicate 9
+            window bundleDeadlines receiptBounds = windowRefusals (bundleOf bundleDeadlines) (receiptOf receiptBounds)
+        it "accepts nine finite bounds bound to the bundle's identities that leave the needed slots after the tip (the companion)" $
+            window (nine (Just 2499)) (nine (Just 2499)) 1994 96 `shouldBe` []
+        it "refuses a receipt with one body's bound missing, for that reason, while the generous others would pass" $ do
+            let stated = Just 2499 : Nothing : replicate 7 (Just 2499)
+            refused "body 2: the receipt states no finite integral upper bound" (window (nine (Just 2499)) stated 1994 96)
+            window (nine (Just 2499)) (map (const (Just 2499)) stated) 1994 96 `shouldBe` []
+        it "refuses a receipt that states fewer or more bodies than the bundle holds, and one with none, for that reason" $ do
+            refused "the receipt states 8 bodies for a bundle of 9" (window (nine (Just 2499)) (replicate 8 (Just 2499)) 1994 96)
+            refused "the receipt states 10 bodies for a bundle of 9" (window (nine (Just 2499)) (replicate 10 (Just 2499)) 1994 96)
+            refused "the receipt states 0 bodies" (window (nine (Just 2499)) [] 1994 96)
+            refused "the bundle holds no body" (window [] [] 1994 96)
+        it "refuses a bound whose identity is not the bundle's body at that position, for that reason" $ do
+            refused "body 1: the receipt names no identity" (windowRefusals (bundleOf [Just 2499]) [(Nothing, Just 2499)] 1994 96)
+            refused "body 2: the receipt names" (windowRefusals (bundleOf (nine (Just 2499))) (swapFirstTwo (receiptOf (nine (Just 2499)))) 1994 96)
+        it "refuses a bound the bundle does not record, and a bound that is not the bundle's deadline, each for its own reason" $ do
+            refused "body 1: the bundle records no deadline" (window [Nothing] [Just 2499] 1994 96)
+            refused "body 1: the receipt's bound 2499 is not the bundle's deadline 2498" (window [Just 2498] [Just 2499] 1994 96)
+        it "refuses a window that leaves fewer slots than the rest of the step needs, naming the numbers, and accepts the exact fit" $ do
+            refused "the nearest upper bound 2499 leaves 95 slots after the tip 2404; needed 96" (window (nine (Just 2499)) (nine (Just 2499)) 2404 96)
+            window (nine (Just 2499)) (nine (Just 2499)) 2403 96 `shouldBe` []
+        it "judges the nearest bound of the bodies, not the first" $
+            refused "the nearest upper bound 2499 leaves 5 slots" (window [Just 9999, Just 2499, Just 9999] [Just 9999, Just 2499, Just 9999] 2494 36)
+        it "reads one identity and bound per body from the receipt, keeping a body without them in its place (partial, non-numeric, fractional, negative, huge)" $ do
+            let receipt entries = Object (KeyMap.fromList [("bundle", Object (KeyMap.fromList [("transactions", Array (fromList entries))]))])
+                body identity deadline = Object (KeyMap.fromList [("identity", String identity), ("deadline", deadline)])
+            receiptStatedBodies (receipt [body "a" (Number 2499), body "b" (Number 2999)]) `shouldBe` [(Just "a", Just 2499), (Just "b", Just 2999)]
+            receiptStatedBodies (receipt [body "a" (Number 2499.0), body "b" (Number 24990e-1)]) `shouldBe` [(Just "a", Just 2499), (Just "b", Just 2499)]
+            map snd (receiptStatedBodies (receipt [body "a" (Number 2499), Object KeyMap.empty, body "c" Null, body "d" (String "2499"), body "e" (Number 2499.5), body "f" (Number (-1)), body "g" (Number 1e30)])) `shouldBe` [Just 2499, Nothing, Nothing, Nothing, Nothing, Nothing, Nothing]
+            map fst (receiptStatedBodies (receipt [Object (KeyMap.fromList [("deadline", Number 1)]), Object (KeyMap.fromList [("identity", Number 3), ("deadline", Number 1)])])) `shouldBe` [Nothing, Nothing]
+            receiptStatedBodies (receipt []) `shouldBe` []
+            receiptStatedBodies (Object KeyMap.empty) `shouldBe` []
+            receiptStatedBodies (Object (KeyMap.fromList [("bundle", Object (KeyMap.fromList [("transactions", String "none")]))])) `shouldBe` []
+    describe "the staging threshold is Singular's strict horizon rule at the epoch boundary (A-140)" $ do
+        -- a chain of 500-slot epochs, k 10, f 1: ceil (3k/f) = 30 (pinned Singular's recorded devnet genesis, offchain/data/network/devnet/shelley-genesis.json)
+        let horizon = ledgerHorizonSlot 500 30
+            long = stagesLongBound 500 30
+            boundAt slot = horizon slot - 1
+        it "reproduces the horizons Singular's own NetworkTimeSpec records for that chain (868 to 1000, 470 to 500, 471 to 1000)" $ do
+            horizon 868 `shouldBe` 1000
+            horizon 470 `shouldBe` 500
+            horizon 471 `shouldBe` 1000
+        it "gives the short bound below the threshold: phase 469 leaves 30 slots" $ do
+            (long 469, boundAt 469 - 469) `shouldBe` (False, 30)
+        it "gives the SHORT bound exactly at epochLength - ceil (3k/f): phase 470 leaves 29 slots and must not stage" $ do
+            (long 470, boundAt 470 - 470) `shouldBe` (False, 29)
+        it "gives the long bound one phase later: phase 471 leaves 528 slots" $ do
+            (long 471, boundAt 471 - 471) `shouldBe` (True, 528)
+        it "gives the long bound at the last slot of the epoch: phase 499 leaves 500 slots" $ do
+            (long 499, boundAt 499 - 499) `shouldBe` (True, 500)
+        it "agrees in every epoch, with the bounds the runs observed (tip 1994: 2499; the auditor's tip 1970: 1999, 29 slots)" $ do
+            [long (e * 500 + p) | e <- [0, 3, 7], p <- [469, 470, 471, 499]] `shouldBe` concat (replicate 3 [False, False, True, True])
+            boundAt 1994 `shouldBe` 2499
+            (long 1970, boundAt 1970) `shouldBe` (False, 1999)
+        it "turns the long window on at exactly one phase for every epoch length and horizon, the first past the equality case" $
+            and [ [p | p <- [0 .. e - 1], stagesLongBound e h p] == [e - h + 1 .. e - 1] | e <- [100, 500, 432000], h <- [30, 60], h < e ]
+            `shouldBe` True
     describe "the balance counts the treasury donation a body states" $ do
         let donated = donating c1 chainValue 1_000_000 spendC1
         it "accepts a body whose inputs pay its outputs, its fee and its treasury donation (the shape of a fold)" $ do
@@ -222,3 +288,8 @@ spec = do
             failedChecks report `shouldBe` ["validity"]
             report `shouldSatisfy` refusedFor "validity" "upper bound is not the bundle's deadline"
             findingDetail (finding "validity" report) `shouldSatisfy` (not . Text.isInfixOf "upper bound is not after the tip")
+
+-- | The receipt's first two bodies named in each other's places.
+swapFirstTwo :: [a] -> [a]
+swapFirstTwo (x : y : rest) = y : x : rest
+swapFirstTwo other = other

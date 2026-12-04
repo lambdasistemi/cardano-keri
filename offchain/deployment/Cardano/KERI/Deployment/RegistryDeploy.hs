@@ -604,9 +604,17 @@ deployRegistry runtime onLanded request = do
                         publication landedRef [candidate] PublishTemplate $ \params payer end ->
                             publishTemplate end params payer (templateLovelace params) (scriptsTemplate scripts0)
                     pure (templateIn, candidate)
-        let policyHashes = fmap (\attested -> (artifactScriptHash (attestationFact attested), artifactScriptHash (attestationChange attested)))
+        -- The protected change policy is applied to the registry identity,
+        -- which becomes known when the template transaction creates its seed.
+        -- Its provisional hash was used only to size the funding requirement.
+        let seedIndependentPolicies = fmap $ \attested ->
+                ( artifactScriptHash (attestationFact attested)
+                , case registryMaxEquivocators terms of
+                    Nothing -> Just (artifactScriptHash (attestationChange attested))
+                    Just _ -> Nothing
+                )
         (scripts, policies) <- if chained then derivedFor seedIn else pure (scripts0, policies0)
-        unless (seedFreeHashes scripts == seedFreeHashes scripts0 && policyHashes policies == policyHashes policies0) $
+        unless (seedFreeHashes scripts == seedFreeHashes scripts0 && seedIndependentPolicies policies == seedIndependentPolicies policies0) $
             stop (Just PublishTemplate) (ScriptsRefused "the scripts the first publications carry depend on the seed")
         let deployment = RegistryDeployment network terms scripts policies
             observers = scriptsObservers scripts

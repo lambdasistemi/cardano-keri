@@ -24,6 +24,7 @@ import Cardano.Ledger.Api (
     outputsTxBodyL,
     ppMaxTxSizeL,
     referenceInputsTxBodyL,
+    treasuryDonationTxBodyL,
     txIdTx,
     vldtTxBodyL,
  )
@@ -83,6 +84,14 @@ transaction spends references inValue upper =
             & feeTxBodyL .~ Coin fee
             & vldtTxBodyL .~ ValidityInterval SNothing (SJust (SlotNo upper))
         )
+
+-- | A transaction that spends one output and gives part of it to the treasury, paying the rest to the payer: the shape of a fold.
+donating :: TxIn -> Integer -> Integer -> ConwayTx -> ConwayTx
+donating spend inValue donation base =
+    base
+        & bodyTxL . inputsTxBodyL .~ Set.fromList [spend]
+        & bodyTxL . outputsTxBodyL .~ StrictSeq.fromList [output (inValue - fee - donation)]
+        & bodyTxL . treasuryDonationTxBodyL .~ Coin donation
 
 -- | The output a transaction creates (its only one) and what it is worth.
 created :: ConwayTx -> TxIn
@@ -175,6 +184,16 @@ spec = do
                 third = transaction [outFirst] [] (chainValue - fee) (endsLater + 2)
                 reports = inspectDecoded (chain [c1, c2]) [entry first, entry second, entry third]
             map failedChecks reports `shouldBe` [[], [], []]
+    describe "the balance counts the treasury donation a body states" $ do
+        let donated = donating c1 chainValue 1_000_000 spendC1
+        it "accepts a body whose inputs pay its outputs, its fee and its treasury donation (the shape of a fold)" $ do
+            let report = only $ inspectDecoded (chain [c1]) [entry donated]
+            failedChecks report `shouldBe` []
+        it "refuses a donation the inputs do not cover, for that reason" $ do
+            let unbalanced = donated & bodyTxL . outputsTxBodyL .~ StrictSeq.fromList [output (chainValue - fee)]
+                report = only $ inspectDecoded (chain [c1]) [entry unbalanced]
+            failedChecks report `shouldBe` ["balance"]
+            report `shouldSatisfy` refusedFor "balance" "inputs differ from outputs, fee and treasury donation in lovelace"
     describe "the validity bound is compared with the tip on its own" $ do
         it "refuses a bound that is not after the tip while it equals the bundle's deadline, for that reason only" $ do
             let report = only $ inspectDecoded (chain [c1]) [entry (transaction [c1] [] chainValue tip)]

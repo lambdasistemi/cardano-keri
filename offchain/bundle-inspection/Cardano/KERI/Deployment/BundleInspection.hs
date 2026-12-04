@@ -41,7 +41,7 @@ module Cardano.KERI.Deployment.BundleInspection (
 
 import Cardano.Crypto.DSIGN.Class (rawDeserialiseSigDSIGN, rawDeserialiseVerKeyDSIGN)
 import Cardano.Crypto.Hash.Class (hashToTextAsHex)
-import Cardano.Ledger.Address (Addr (..))
+import Cardano.Ledger.Address (Addr (..), Withdrawals (..))
 import Cardano.Ledger.Allegra.Scripts (ValidityInterval (..))
 import Cardano.Ledger.Alonzo.PParams (ppCollateralPercentageL, ppMaxCollateralInputsL, ppMaxTxExUnitsL)
 import Cardano.Ledger.Alonzo.Scripts (ExUnits (..))
@@ -50,6 +50,7 @@ import Cardano.Ledger.Api (
     PParams,
     addrTxWitsL,
     bodyTxL,
+    certsTxBodyL,
     collateralInputsTxBodyL,
     collateralReturnTxBodyL,
     datsTxWitsL,
@@ -62,8 +63,10 @@ import Cardano.Ledger.Api (
     referenceInputsTxBodyL,
     scriptIntegrityHashTxBodyL,
     totalCollateralTxBodyL,
+    treasuryDonationTxBodyL,
     valueTxOutL,
     vldtTxBodyL,
+    withdrawalsTxBodyL,
     witsTxL,
  )
 import Cardano.Ledger.Api.Tx (estimateMinFeeTx, sizeTxF, txIdTx)
@@ -71,6 +74,7 @@ import Cardano.Ledger.Api.Tx.Out (TxOut, addrTxOutL)
 import Cardano.Ledger.BaseTypes (StrictMaybe (..), mkTxIxPartial)
 import Cardano.Ledger.Coin (Coin (..))
 import Cardano.Ledger.Conway (ConwayEra)
+import Cardano.Ledger.Conway.Core (proposalProceduresTxBodyL)
 import Cardano.Ledger.Conway.PParams ()
 import Cardano.Ledger.Credential (Credential (..))
 import Cardano.Ledger.Hashes (extractHash)
@@ -325,11 +329,17 @@ inspectTransaction chain known consumed deadline tx =
             Coin feeCoin = fee
             minted = body ^. mintTxBodyL
             producedAssets = outAssets <> negateMulti minted
-            coinOk = inCoin == outCoin + feeCoin
+            Coin donation = body ^. treasuryDonationTxBodyL
+            withdrawn = sum [c | Coin c <- Map.elems (unWithdrawals (body ^. withdrawalsTxBodyL))]
+            movesDeposits = not (null (body ^. certsTxBodyL)) || not (null (body ^. proposalProceduresTxBodyL))
+            coinOk = inCoin + withdrawn == outCoin + feeCoin + donation
             assetsOk = netMulti inAssets producedAssets == mempty
          in reasoned
                 "balance"
-                [(coinOk, "inputs differ from outputs plus fee in lovelace"), (assetsOk, "assets do not balance with the mint")]
+                [ (coinOk, "inputs differ from outputs, fee and treasury donation in lovelace")
+                , (assetsOk, "assets do not balance with the mint")
+                , (not movesDeposits, "the body carries certificates or governance proposals, whose deposits this check does not balance")
+                ]
                 ( "inputs "
                     <> Text.pack (show inCoin)
                     <> " lovelace; outputs "
@@ -443,7 +453,8 @@ controls =
         let ExUnits limitMemory _ = readParams chain ^. ppMaxTxExUnitsL
          in tx & witsTxL . rdmrsTxWitsL %~ \(Redeemers m) -> Redeemers (Map.map (\(d, _) -> (d, ExUnits (limitMemory + 1) 1)) m)
     , onTransaction "collateral-dropped" "collateral" "no collateral input" (\_ tx -> tx & bodyTxL . collateralInputsTxBodyL .~ Set.empty)
-    , onTransaction "fee-plus-one" "balance" "inputs differ from outputs plus fee in lovelace" (\_ tx -> tx & bodyTxL . feeTxBodyL %~ \(Coin c) -> Coin (c + 1))
+    , onTransaction "fee-plus-one" "balance" "inputs differ from outputs, fee and treasury donation in lovelace" (\_ tx -> tx & bodyTxL . feeTxBodyL %~ \(Coin c) -> Coin (c + 1))
+    , onTransaction "donation-added" "balance" "inputs differ from outputs, fee and treasury donation in lovelace" (\_ tx -> tx & bodyTxL . treasuryDonationTxBodyL %~ \(Coin c) -> Coin (c + 1))
     , onTransaction "input-invented" "inputs-resolved" "unresolved:" $ \_ tx ->
         tx
             & bodyTxL . inputsTxBodyL %~ \ins -> case Set.toList ins of

@@ -2295,6 +2295,7 @@ buildRotationTxWith op budgets env checkpointRef references input successor = do
             Tx.AttestedReferences
                 { Tx.attestedCheckpointScript = checkpointRef
                 , Tx.attestedFactScript = mrFact references
+                , Tx.attestedConfiguration = Nothing
                 , Tx.attestedChangeScript = mrChange references
                 }
         move =
@@ -2302,6 +2303,7 @@ buildRotationTxWith op budgets env checkpointRef references input successor = do
                 { Tx.moveSpent = checkpointUtxo input
                 , Tx.moveSuccessor = asPlcData (V2 successorFacts)
                 , Tx.movePayload = roPayload op
+                , Tx.moveOutgoingReceipts = []
                 , Tx.movePayee = envOwner env
                 }
     either (fail . show) pure $ case roMove op of
@@ -6523,6 +6525,7 @@ attestedDeployJourney startedAt socket lsq ltxs = do
             Tx.AttestedReferences
                 { Tx.attestedCheckpointScript = checkpointRefOut
                 , Tx.attestedFactScript = factOut
+                , Tx.attestedConfiguration = Nothing
                 , Tx.attestedChangeScript = changeOut
                 }
         payer = Tx.Payer (envOwner env) wallet singularFundingRules
@@ -6531,6 +6534,7 @@ attestedDeployJourney startedAt socket lsq ltxs = do
                 { Tx.moveSpent = delivered
                 , Tx.moveSuccessor = asPlcData (V2 successorFacts)
                 , Tx.movePayload = advanceEvidenceData evidence
+                , Tx.moveOutgoingReceipts = []
                 , Tx.movePayee = envOwner env
                 }
     lastBuilt <- newIORef Nothing
@@ -7767,6 +7771,7 @@ spellingExportJourney startMs socket lsq ltxs = do
                     Tx.AttestedReferences
                         { Tx.attestedCheckpointScript = checkpointRefOut
                         , Tx.attestedFactScript = factOut
+                        , Tx.attestedConfiguration = Nothing
                         , Tx.attestedChangeScript = changeOut
                         }
                 move =
@@ -7774,6 +7779,7 @@ spellingExportJourney startMs socket lsq ltxs = do
                         { Tx.moveSpent = checkpointUtxo input
                         , Tx.moveSuccessor = asPlcData (V2 successorFacts)
                         , Tx.movePayload = advanceEvidenceData evidence
+                        , Tx.moveOutgoingReceipts = []
                         , Tx.movePayee = envOwner env0
                         }
             submission <-

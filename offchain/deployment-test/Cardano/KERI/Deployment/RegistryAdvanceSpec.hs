@@ -870,6 +870,7 @@ judgedMove world move = do
                 (carrying 0x91 (scriptsCheckpoint (deploymentScripts deployment)))
                 (carrying 0x92 (attestationFact policies))
                 (carrying 0x93 (attestationChange policies))
+                Nothing
         chain = Map.fromList ([attestedCheckpointScript references, attestedFactScript references, attestedChangeScript references, moveSpent move] <> payerFunds payer)
     (tx, _) <- built (advanceAttested params deployment references payer move Keep Map.empty)
     pure

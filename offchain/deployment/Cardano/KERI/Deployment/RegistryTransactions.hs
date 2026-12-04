@@ -127,6 +127,7 @@ import Cardano.KERI.AID.Checkpoint.AdvanceAttestation (
     changeIssueData,
     datumFrozen,
     factIssueData,
+    jointChangeIssueData,
     signedFactForAdvance,
     signedFactForFreeze,
     signedFactName,
@@ -1149,6 +1150,7 @@ data AttestedReferences = AttestedReferences
     -- ^ the fact policy, published
     , attestedChangeScript :: !(TxIn, TxOut ConwayEra)
     -- ^ the change policy, published
+    , attestedConfiguration :: !(Maybe (TxIn, TxOut ConwayEra))
     }
 
 -- | What a move of a checkpoint is given besides the payer: the output it spends, its successor and its evidence.
@@ -1161,6 +1163,7 @@ data CheckpointMove = CheckpointMove
     -- ^ the evidence: an @AdvanceEvidence@ for an advance, a @FreezeEvidence@ for a freeze
     , movePayee :: !Addr
     -- ^ who receives what leaves the checkpoint: the premium of an advance, the bond of a freeze
+    , moveOutgoingReceipts :: ![(Int, ByteString)]
     }
 
 {- | An advance of a checkpoint of the attested generation, a rotation or a depositing rotation: the
@@ -1222,6 +1225,13 @@ checkpointMove ::
     Either RegistryTransactionError BuiltTransaction
 checkpointMove end parameters deployment references payer move kind budgets = do
     policies <- maybe (Left NotAnAttestedDeployment) Right (deploymentPolicies deployment)
+    (changeRedeemer, configurationInputs) <- case registryMaxEquivocators terms of
+        Nothing -> pure (\env -> changeIssueData [(env, 0)], [])
+        Just _ -> case attestedConfiguration references of
+            Just configured
+                | matchesJointConfiguration deployment (snd configured) ->
+                    pure (\env -> jointChangeIssueData [(env, 0, moveOutgoingReceipts move)], [configured])
+            _ -> Left (CheckpointMoveRefused "the protected advance requires its authenticated configuration input")
     spentDatum <- maybe (Left (CheckpointMoveRefused "the spent output holds no inline datum")) Right (rawInlineData spentOut)
     frozenBefore <- maybe (Left (CheckpointMoveRefused "the spent output holds no live checkpoint datum")) Right (datumFrozen spentDatum)
     frozenAfter <- maybe (Left (CheckpointMoveRefused "the successor is no live checkpoint datum")) Right (datumFrozen (moveSuccessor move))
@@ -1255,7 +1265,7 @@ checkpointMove end parameters deployment references payer move kind budgets = do
         -- the recipient is paid exactly what the checkpoint is debited, the premium or the freeze bond: nothing of it
         -- comes from the payer
         payeeOuts = [mkBasicTxOut (movePayee move) (inject (Coin amount)) | Just amount <- [payeeAmount]]
-        resolved = [attestedCheckpointScript references, attestedFactScript references, attestedChangeScript references]
+        resolved = [attestedCheckpointScript references, attestedFactScript references, attestedChangeScript references] <> configurationInputs
         spendRedeemer = case kind of
             Left bond -> advanceAttestedSpendRedeemerData 1 bond 0
             Right () -> freezeAttestedSpendRedeemerData 1 0
@@ -1280,7 +1290,7 @@ checkpointMove end parameters deployment references payer move kind budgets = do
             mintIx policy = fromIntegral (mintingIndex policy minted)
             purposes =
                 [ (ConwaySpending (AsIx (spendingIndex spentIn inputs)), spendRedeemer, scriptExUnits)
-                , (ConwayMinting (AsIx (mintIx changePolicy)), changeIssueData [(envelope, 0)], scriptExUnits)
+                , (ConwayMinting (AsIx (mintIx changePolicy)), changeRedeemer envelope, scriptExUnits)
                 , (ConwayMinting (AsIx (mintIx factPolicy)), factIssueData [fact], scriptExUnits)
                 ]
             redeemers = redeemerMap chosen purposes

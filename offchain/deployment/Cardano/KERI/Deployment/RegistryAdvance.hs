@@ -64,6 +64,7 @@ import Cardano.KERI.Deployment.RegistryTransactions (
     AttestedReferences (..),
     CheckpointMove (..),
     RegistryDeployment (..),
+    RegistryReferences (..),
     advanceAttestedUntil,
     checkpointAddress,
     statePolicyId,
@@ -204,6 +205,7 @@ planAdvanceFor bound export writer payee spent@(spentIn, spentOut) = do
             { moveSpent = spent
             , moveSuccessor = asPlcData (V2 successor)
             , movePayload = advanceEvidenceData evidence
+            , moveOutgoingReceipts = rotationOutgoingReceipts rotation
             , movePayee = payee
             }
         , rotation
@@ -256,7 +258,7 @@ advancing attemptRef rt report request = runExceptT $ do
             EndNotSet -> pure Nothing
             EndAt slot -> pure (Just slot)
             NoUsableWindow -> refuse (NoValidityWindow (fst spent))
-    let references = AttestedReferences checkpointScript fact change
+    let references = AttestedReferences checkpointScript fact change (Just (referenceConfiguration (loadedReferences loaded)))
     advanced <-
         withExceptT (AdvanceTransaction . explainBudget rotationDenominatorLimit (denominatorDigitsOf rotation) (signedThresholdBytes rotation)) . ExceptT $
             transactBudgeted rt (advancePayer request) (recordAttempt (followed report)) $ \params payer budgets ->

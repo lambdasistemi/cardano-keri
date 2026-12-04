@@ -172,7 +172,7 @@ function validateWriterTable(table) {
   });
 }
 
-function inceptionWriter(writers, aid, datum) {
+function inceptionWriter(writers, aid, datum, maxEquivocators) {
   const row = writers.inceptions.find(r => E.equal(r.aid, aid) && E.equal(r.datum, datum));
   require(row, 'checkpoint-inception-writer-mismatch');
   const {signed, witnesses} = row;
@@ -189,7 +189,8 @@ function inceptionWriter(writers, aid, datum) {
     const digest = writers.prefixes.digests.find(([body]) => body.eventDigest === e.eventDigest && E.equal(body, e));
     bound = digest !== undefined && E.equal(digest[1], aid);
   }
-  require(bound && nextRuleFits(e.nextThreshold, e.nextKeys.length) &&
+  require((maxEquivocators === undefined || (e.witnessThreshold > 0 && e.witnessThreshold <= witnesses.length)) &&
+    bound && nextRuleFits(e.nextThreshold, e.nextKeys.length) &&
     E.equal(e.aid, aid) && e.sn === 0 && e.kind === 'inception' && signed.structureVerified &&
     e.priorDigest === 0 && e.cuts.length === 0 && e.adds.length === 0 &&
     C.admittedWeights(e.threshold) && C.admittedWeights(e.nextThreshold) &&
@@ -223,7 +224,15 @@ function matchesWriter(aid, epoch, datum, tip) {
     E.equal(keys.witnesses, singletonKeys(datum.witnesses)) && E.equal(keys.toad, last.witnessThreshold);
 }
 
-function rotationWriter(writers, row, action) {
+function acceptsRotation(prior, signed, maxEquivocators) {
+  if (!C.rotationValid(prior, signed)) return false;
+  if (maxEquivocators === undefined) return true;
+  const signers = C.verifiedSigners(signed.event, signed.receipts);
+  const outgoing = prior.witnesses.filter(w => signers.includes(w)).length;
+  return BigInt(outgoing) * 2n > BigInt(prior.witnesses.length) + BigInt(maxEquivocators);
+}
+
+function rotationWriter(writers, row, action, maxEquivocators) {
   const kind = C.actionKind(action);
   if (kind !== 'rotate' && kind !== 'freeze') return row.writer;
   const target = action[kind]["sn'"];
@@ -232,7 +241,7 @@ function rotationWriter(writers, row, action) {
   const next = writers.rotations.find(r => E.equal(r.aid, row.aid) && r.epoch === live.epoch &&
     r.sn === live.sn && r.signed.event.sn === target);
   const prior = commitments(row.writerDatum);
-  require(last.sn === live.sn && next && C.rotationValid(prior, next.signed), 'checkpoint-rotation-writer-mismatch');
+  require(last.sn === live.sn && next && acceptsRotation(prior, next.signed, maxEquivocators), 'checkpoint-rotation-writer-mismatch');
   return kind === 'freeze' ? row.writer : {rotation: {previous: row.writer, event: next.signed}};
 }
 
@@ -262,13 +271,13 @@ function transition(p,table,state,command) {
     const world={registry:{config:before.config,trie:before.trie,held:before.carriers.map(c=>c.original)},pending:before.registrations,terminations:before.terminations.map(e=>e.booking),treasury:before.treasury};
     const selected=E.foldMembers(world,tx).some(m=>m.kind==='registration'&&E.equal(m.booking,a.booking));
     require(selected&&E.equal(a.booking.request.key,a.aid)&&E.equal(output.singularTags,[E.singularTag(E.toInternal(receipt.before.config),E.toInternal(a.aid))])&&E.equal(output.output.address,a.booking.request.destination)&&E.equal(output.output.datumValue,a.booking.request.datum)&&E.equal(output.output.lovelace,a.booking.request.carrierAda),'checkpoint-registration-delivery-mismatch');
-    const writer = inceptionWriter(writers, a.aid, a.booking.request.datum);
+    const writer = inceptionWriter(writers, a.aid, a.booking.request.datum, state.maxEquivocators);
     const origin={inception:writer,...a.context,registered:receipt.state,token:binding[1],registrationRef:a.booking.request.reference,carrierRef:{tx:receipt.transaction.identity,index:a.index}};
     next={aid:a.aid,leaf:C.leafOf(local.state),state:local.state,origin,writer,writerDatum:{writer:writer.inception.event.event,witnesses:writer.inception.witnesses,previous:null},conviction:null,pending:null};checkpointFlow=local.flow;registryFlow=receipt.flow;
   } else if(kind==='local') {
     require(C.actionKind(a.action)!=='register','checkpoint-registration-receipt-required');
     const local=localStep(p,env,a.action,a.now,row.state,a.aid);
-    const writer = rotationWriter(writers, row, a.action);
+    const writer = rotationWriter(writers, row, a.action, state.maxEquivocators);
     let conviction = null;
     // a conviction also reveals its commitment: open, for this AID and this deployment, then burnt
     if(C.actionKind(a.action)==='convict') {
@@ -309,7 +318,7 @@ function transition(p,table,state,command) {
 const sessions=new WeakSet();
 function freeze(value) {if(value&&typeof value==='object'&&!Object.isFrozen(value)){Object.values(value).forEach(freeze);Object.freeze(value);}return value;}
 function session(value) {const copy=freeze(structuredClone(value));sessions.add(copy);return copy;}
-export function newSystem(params,env,deployment) {
+export function newSystem(params,env,deployment,maxEquivocators) {
   fields(params,['D','B','P','W'],'params');
   if (C.validateParams(params) || !Array.isArray(env)) throw Error('invalid-system-wire:checkpoint-context');
   for (const pair of env) {
@@ -322,7 +331,10 @@ export function newSystem(params,env,deployment) {
     if (C.validateEnv(local)) throw Error('invalid-system-wire:checkpoint-context');
   }
   localNat(deployment,'deployment');
-  return session({params,env,state:{deployment,commitments:[],aids:[]},records:[]});
+  if (maxEquivocators !== undefined) nat(maxEquivocators, 'maxEquivocators');
+  const state = {deployment, commitments: [], aids: []};
+  if (maxEquivocators !== undefined) state.maxEquivocators = maxEquivocators;
+  return session({params,env,state,records:[]});
 }
 export function attemptSystem(current,command) {
   if(!sessions.has(current))throw Error('system-session-must-start-at-init');
@@ -331,7 +343,7 @@ export function attemptSystem(current,command) {
   const record={input:current.state,command,result};
   return {record,session:session({...current,state:result.ok?.state??current.state,records:[...current.records,record]})};
 }
-export function replaySystem(params,env,deployment,commands) {return commands.reduce((s,c)=>attemptSystem(s,c).session,newSystem(params,env,deployment));}
+export function replaySystem(params,env,deployment,commands,maxEquivocators) {return commands.reduce((s,c)=>attemptSystem(s,c).session,newSystem(params,env,deployment,maxEquivocators));}
 export function checkSystemCorpus(corpus) {
   if(corpus.schema!=='cardano-keri.checkpoint.system'||corpus.version!==3||corpus.traces.length!==10)throw Error('system-corpus-schema/roster');
   let cells=0,accepted=0,refused=0;

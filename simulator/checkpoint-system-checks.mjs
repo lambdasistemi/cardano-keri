@@ -17,7 +17,7 @@ for(const trace of corpus.traces)assert(equal(replaySystem(trace.cells[0].params
 const malformed=[
   x=>{x.register.context.extra=0;},
   x=>{x.register.context.environment.convictions[0].output.index=-1;},
-  x=>{x.register.context.parameters.Mr=5;},
+  x=>{x.register.context.parameters.Mr=-1;},
   x=>{x.register.certificate.transaction.extra=true;},
   x=>{x.register.certificate.history[0].bookRegistration.booking.request.contents.lovelace=0.5;},
   x=>{x.register.now=Number.MAX_SAFE_INTEGER+1;},
@@ -155,3 +155,43 @@ for (const [field, change] of Object.entries(writerChanges)) {
   assert.equal(replay.records.at(-1).result.error, 'checkpoint-rotation-writer-mismatch', field);
 }
 console.log(JSON.stringify({...report,schemaControls:malformed.length+1,immutableOrigin:true,initOnlySessions:true,systemProperties:shown.size,fabricatedCheckerControls:29}));
+
+// Use the existing funded booking and rotation inputs with the signed histories
+// exported by Lean. Rename the two identities bijectively to fit the booking.
+const vectors = JSON.parse(readFileSync(new URL('../lean/joint-witness-vectors.json', import.meta.url)));
+const swap = id => id === 1 ? 11 : id === 11 ? 1 : id;
+function bodyForBooking(body) {
+  return {...body, aid: swap(body.aid), keys: body.keys.map(swap), nextKeys: body.nextKeys.map(swap),
+    adds: body.adds.map(swap), cuts: body.cuts.map(swap)};
+}
+function signedForBooking(signed) {
+  const signatures = items => items.map(item => ({...item, signer: swap(item.signer), event: bodyForBooking(item.event)}));
+  return {...signed, event: bodyForBooking(signed.event), receipts: signatures(signed.receipts), signatures: signatures(signed.signatures)};
+}
+function runHistory(opening, roster, rotations, bound) {
+  const env = structuredClone(first.env);
+  const table = env.find(([aid]) => aid === first.command.register.aid)[1].writers;
+  table.inceptions[0].signed = signedForBooking(opening);
+  table.inceptions[0].witnesses = roster.map(swap);
+  table.rotations = rotations.map((event, index) => ({...table.rotations[index], signed: signedForBooking(event)}));
+  let current = newSystem(first.params, env, corpus.traces[0].deployment, bound);
+  for (const cell of corpus.traces[0].cells.slice(0, rotations.length + 1)) {
+    const attempt = attemptSystem(current, cell.command);
+    if (!attempt.record.result.ok) return false;
+    current = attempt.session;
+  }
+  return true;
+}
+for (const row of vectors.inceptions) {
+  assert.equal(runHistory(row.event, row.roster, [], 1), row.enroll, row.name);
+}
+for (const row of vectors.rotations) {
+  let prior = row.prior;
+  const steps = [row.event];
+  while (prior.rotation) {
+    steps.unshift(prior.rotation.event);
+    prior = prior.rotation.previous;
+  }
+  assert.equal(runHistory(prior.inception.event, prior.inception.witnesses, steps, row.faultBound), row.replay, row.name);
+}
+console.log(`Joint-witness registry replay passed ${vectors.inceptions.length} inception and ${vectors.rotations.length} rotation histories.`);

@@ -14,6 +14,7 @@ node simulator/consumer-js-mutants.mjs "$consumer_mutation_receipts"
   lake build CardanoKeri.JointWitnessRotation
   lake env lean --run JointWitnessVectors.lean | cmp - joint-witness-vectors.json
 )
+node simulator/checkpoint-system-checks.mjs
 # Concrete consumer identity bytes (#489): the committed vectors are the Lean's
 # output, every committed row and field is checked against the consumer
 # predicate, and Singular's independent preimage table at the pinned revision

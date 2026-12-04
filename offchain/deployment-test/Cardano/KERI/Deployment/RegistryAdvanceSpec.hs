@@ -787,6 +787,12 @@ spec = describe "#602 the live checkpoint is advanced by the rotation of its sig
                     params <- Evaluation.parameters
                     pure (Evaluation.evaluated params utxo tx)
                 everyPurposeAccepted tx answers = all (acceptedAt tx answers)
+            it "evaluates the protected spend and both mints of a joint-witness advance" $ do
+                world <- newJointWorld 1 1_000
+                sub <- advanceSubmittingOver world
+                answers <- evaluatedUnder (subUtxo sub) (subTx sub)
+                length answers `shouldBe` 3
+                accepts answers `shouldBe` True
             it "advances the live checkpoint by the partial reveal: the ledger accepts the checkpoint spend and both mints of the transaction submitted, and its output at index zero is the successor" $ do
                 sub <- advanceSubmitting
                 purposes <- requiredPurposes sub
@@ -899,8 +905,10 @@ data Submitted = Submitted
 transaction and the outputs the chain held at that moment.
 -}
 advanceSubmitting :: IO Submitted
-advanceSubmitting = do
-    world <- attestedWorld
+advanceSubmitting = attestedWorld >>= advanceSubmittingOver
+
+advanceSubmittingOver :: World -> IO Submitted
+advanceSubmittingOver world = do
     live <- liveOfStream (stream [base])
     planted <- plantLive world live
     move <- either (fail . show) (pure . fst) (planOver world live (writtenBy [base]) (stream [base, partial]))

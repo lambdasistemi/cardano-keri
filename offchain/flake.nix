@@ -564,7 +564,10 @@
                 local-write-path-tests \
                 cli-tests; do
                 echo "=== $suite ==="
-                output="$("$suite" 2>&1)" && exit_code=0 || exit_code=$?
+                # hspec colours its output on GitHub Actions, wrapping each summary in
+                # escape codes; --no-color keeps the text the anchored classifier
+                # below reads colour-free at its source.
+                output="$("$suite" --no-color 2>&1)" && exit_code=0 || exit_code=$?
                 echo "$output"
                 if [ "$exit_code" -ne 0 ]; then
                   echo "FAIL: $suite exited $exit_code" >&2

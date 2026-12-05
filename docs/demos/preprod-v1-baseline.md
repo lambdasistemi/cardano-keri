@@ -1,5 +1,7 @@
 # Preprod V1 baseline: keripy and ckeri
 
+> The historical V1 commands this recording shows (`ckeri deploy`, `register`, `advance`) were removed in #622; the cast and the transcripts stay as the record, and a registry registration is `ckeri registry register`.
+
 For a registry-backed registration with the current CLI, use the [private-chain guide](../user/registry-journey.md).
 
 As an identity controller, I want my keripy inception to create a Cardano checkpoint and my signed close to end it, so that I can inspect the identity event, confirmed transactions and fresh state readbacks together.

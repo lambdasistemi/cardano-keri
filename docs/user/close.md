@@ -17,7 +17,7 @@ not revoke the sovereign KERI identifier and does not prevent its controller
 from registering again later.
 
 Start with the exported KLI KEL and an ACTIVE checkpoint created as described
-in [Register your identity](register-preprod-identity.md).
+in [Book the registration and fold the public request](registry-journey.md#book-the-registration-and-fold-the-public-request).
 
 ## Prepare the controller message
 

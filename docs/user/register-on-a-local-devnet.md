@@ -5,10 +5,7 @@ For the commands and receipts, follow [Register, read and rotate one identity](r
 This page describes registration on a local test chain, where a registry of
 KERI's application is created and an identity registers in it in three steps,
 and the termination of an identity whose checkpoint was convicted, in two more.
-The `ckeri register` command still builds the single-transaction registration
-of the deployed preprod generation until the preprod deployment of the new
-contracts ([#356](https://github.com/lambdasistemi/cardano-keri/issues/356));
-this page is about the registry generation.
+The historical V1 commands (`ckeri deploy`, `register`, `advance`, `freeze`, `top-up`) were removed in #622; a registry is created, registered into and rotated with `ckeri registry deploy`, `register`, `fold`, `advance` and `return`, and this page is about the registry generation.
 
 !!! warning "Not for mainnet"
     This code is not for mainnet.
@@ -134,4 +131,3 @@ on the page [the identities of this generation](../architecture/registry-identit
 - The foreign-registry rows of the Lean are refused here at the lookup of the configuration record, which exists only for a registry whose state policy was checked at its genesis; the Lean refuses them at its explicit policy clause. The verdicts are the same.
 - Premises the Lean states and does not prove: the termination approval's preimage collides with nothing else, and the checkpoint validator realizes the checkpoint model.
 - Checkpoint migration, introduced for the deployed generation, is not part of the registry generation; a new contract generation means new registrations.
-- `ckeri register`, `advance`, `freeze` and `top-up` stay on the deployed preprod generation until [#356](https://github.com/lambdasistemi/cardano-keri/issues/356).

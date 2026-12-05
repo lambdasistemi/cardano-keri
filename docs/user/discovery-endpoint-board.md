@@ -187,9 +187,7 @@ $ nix run --quiet ./offchain#ckeri -- status E... \
 state ACTIVE ... witnesses 3 (toad 2) ... watchable 3/3
 ```
 
-Duplicates never increase the numerator. Witnessed registration refuses
-missing board entries by default; `--allow-unlisted-witnesses` is an explicit
-acknowledgement of reduced public watchability.
+Duplicates never increase the numerator. Registering an identity in a registry does not consult the board; a watcher uses the board to compare a checkpoint's witnesses with its catalog after the fact.
 
 ## Captured preprod lifecycle
 

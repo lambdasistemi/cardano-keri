@@ -19,7 +19,7 @@ build-type:    Simple
 -- Committed keripy oracle fixtures, read hermetically by the unit-tests
 -- Keri68OracleSpec via Paths_cardano_keri (getDataFileName).
 -- #240 N-045: exact byte copies of root deploy/preprod/*.json, hermetic
--- register-preflight fixtures for CLISpec's packaged run (the offchain
+-- register-preflight fixtures (read by LocalRegistryStoreSpec and RegistryAwareDeploymentSpec; the offchain
 -- flake's `${./.}` store source cannot contain its repository-parent
 -- deploy/ directory). Named explicitly, not folded into an unrelated
 -- wildcard.
@@ -193,13 +193,10 @@ library deployment
 
   exposed-modules:
     Cardano.KERI.AID.E2E.Datum
-    Cardano.KERI.Deployment.Advance
     Cardano.KERI.Deployment.AdvanceAttestationScripts
-    Cardano.KERI.Deployment.AdvanceTransaction
     Cardano.KERI.Deployment.EndpointBoard
     Cardano.KERI.Deployment.EndpointBoardManifest
     Cardano.KERI.Deployment.EndpointBoardTransaction
-    Cardano.KERI.Deployment.Freeze
     Cardano.KERI.Deployment.KEL
     Cardano.KERI.Deployment.LiveRuntime
     Cardano.KERI.Deployment.Manifest
@@ -221,7 +218,6 @@ library deployment
     Cardano.KERI.Deployment.ReleaseTerms
     Cardano.KERI.Deployment.Script
     Cardano.KERI.Deployment.SigningKeyCheck
-    Cardano.KERI.Deployment.TopUp
     Cardano.KERI.Deployment.TransactionRuntime
     Cardano.KERI.Deployment.WalletHolding
 
@@ -639,8 +635,6 @@ test-suite deployment-tests
   main-is:          Main.hs
   other-modules:
     Cardano.KERI.Deployment.AdvanceAttestationBoundarySpec
-    Cardano.KERI.Deployment.AdvancePackageSpec
-    Cardano.KERI.Deployment.AdvanceSpec
     Cardano.KERI.Deployment.AdvanceVectors
     Cardano.KERI.Deployment.AttestationBoundarySpec
     Cardano.KERI.Deployment.AttestedRegistrySpec
@@ -648,7 +642,6 @@ test-suite deployment-tests
     Cardano.KERI.Deployment.ChainIndexSpec
     Cardano.KERI.Deployment.EndpointBoardSpec
     Cardano.KERI.Deployment.EndpointBoardTransactionSpec
-    Cardano.KERI.Deployment.FreezePackageSpec
     Cardano.KERI.Deployment.KelFixtures
     Cardano.KERI.Deployment.KELSpec
     Cardano.KERI.Deployment.KoiosReadsSpec
@@ -663,7 +656,6 @@ test-suite deployment-tests
     Cardano.KERI.Deployment.RecordedHistory
     Cardano.KERI.Deployment.ReferenceInception
     Cardano.KERI.Deployment.RegistrationEvidenceSpec
-    Cardano.KERI.Deployment.RegistrationSpec
     Cardano.KERI.Deployment.RegistryAdvanceEvaluationSpec
     Cardano.KERI.Deployment.RegistryAdvanceSelectionSpec
     Cardano.KERI.Deployment.RegistryAdvanceSpec
@@ -715,8 +707,6 @@ test-suite deployment-tests
     Cardano.KERI.Deployment.ScriptAritySpec
     Cardano.KERI.Deployment.SpellingExportSpec
     Cardano.KERI.Deployment.TestNetworkTime
-    Cardano.KERI.Deployment.TopUpPackageSpec
-    Cardano.KERI.Deployment.TopUpTransactionSpec
     Cardano.KERI.Deployment.TransactionRuntime.Fixtures
     Cardano.KERI.Deployment.TransactionRuntimeSpec
     Cardano.KERI.Deployment.WalletHoldingSpec
@@ -863,98 +853,6 @@ test-suite publisher-migration-tests
 -- publisher-migration-tests: the focused executable enforces a non-zero
 -- Hspec example count, so a stale matcher fails closed. Gate-visible recipe
 -- name: registration-path-check.
-test-suite registration-migration-tests
-  import:           warnings
-  type:             exitcode-stdio-1.0
-  default-language: GHC2021
-  hs-source-dirs:   deployment-test
-  main-is:          registration-migration/RegistrationMigrationMain.hs
-  other-modules:
-    Cardano.KERI.Deployment.CLISpec
-    Cardano.KERI.Deployment.ParityOracle.Capture
-    Cardano.KERI.Deployment.RegistrationSpec
-    Cardano.KERI.Deployment.TransactionRuntime.Fixtures
-    Cardano.KERI.Deployment.TransactionRuntime.RestrictedPathSpec
-    Paths_cardano_keri
-
-  build-depends:
-    , aeson
-    , base
-    , bech32
-    , bytestring
-    , cardano-crypto-class
-    , cardano-keri
-    , cardano-keri:chain-query
-    , cardano-keri:chain-query-koios
-    , cardano-keri:deployment
-    , cardano-keri:indexer
-    , cardano-keri:write-composition
-    , cardano-ledger-alonzo
-    , cardano-ledger-api
-    , cardano-ledger-binary
-    , cardano-ledger-conway
-    , cardano-ledger-core
-    , cardano-ledger-mary
-    , cardano-node-clients
-    , cardano-tx-tools:tx-build
-    , containers
-    , directory
-    , filepath
-    , hspec                           >=2.11 && <2.12
-    , hspec-core                      >=2.11 && <2.12
-    , memory                          >=0.18 && <0.19
-    , microlens
-    , plutus-core
-    , process
-    , temporary
-    , text
-
-  autogen-modules:  Paths_cardano_keri
-
--- #181 Slice 3: focused in-process Advance migration proof. The dedicated
--- executable rejects zero Hspec selection and carries the restricted-PATH
--- positive control used by advance-path-check.
-test-suite advance-migration-tests
-  import:           warnings
-  type:             exitcode-stdio-1.0
-  default-language: GHC2021
-  hs-source-dirs:   deployment-test
-  main-is:          advance-migration/AdvanceMigrationMain.hs
-  other-modules:
-    Cardano.KERI.Deployment.AdvanceSpec
-    Cardano.KERI.Deployment.ParityOracle.Capture
-    Cardano.KERI.Deployment.TransactionRuntime.Fixtures
-    Cardano.KERI.Deployment.TransactionRuntime.RestrictedPathSpec
-    Paths_cardano_keri
-
-  build-depends:
-    , aeson
-    , base
-    , bech32
-    , bytestring
-    , cardano-crypto-class
-    , cardano-keri:deployment
-    , cardano-ledger-alonzo
-    , cardano-ledger-api
-    , cardano-ledger-binary
-    , cardano-ledger-conway
-    , cardano-ledger-core
-    , cardano-ledger-mary
-    , cardano-node-clients
-    , containers
-    , directory
-    , filepath
-    , hspec                    >=2.11 && <2.12
-    , hspec-core               >=2.11 && <2.12
-    , memory                   >=0.18 && <0.19
-    , microlens
-    , plutus-core
-    , process
-    , text
-
-  autogen-modules:  Paths_cardano_keri
-
--- #181 Slice 3: focused in-process endpoint-board post/update/retire proof.
 test-suite board-migration-tests
   import:           warnings
   type:             exitcode-stdio-1.0

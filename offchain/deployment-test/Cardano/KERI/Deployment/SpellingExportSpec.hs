@@ -15,15 +15,12 @@ import Cardano.KERI.AID.Checkpoint.Advance qualified as Advance
 import Cardano.KERI.AID.Checkpoint.Datum (
     KeyStateView (..),
     identitySpelling,
-    liveOfKeyState,
     spellingOfView,
  )
-import Cardano.KERI.AID.Checkpoint.Message (deriveAidAssetName)
 import Cardano.KERI.AID.Checkpoint.Registration qualified as Registration
 import Cardano.KERI.AID.Checkpoint.Threshold (Threshold (..), Weight (..), largestDenominatorDigits)
 import Cardano.KERI.AID.Checkpoint.ThresholdSpelling (longestThresholdText)
-import Cardano.KERI.ChainQuery (ActiveCheckpoint (..))
-import Cardano.KERI.Deployment.Advance (mkAdvancePackage, sha256Text)
+
 import Cardano.KERI.Deployment.KEL (
     InceptionExport (..),
     RotationExport (..),
@@ -35,14 +32,13 @@ import Cardano.KERI.Deployment.KEL (
     rotationOverWriter,
     streamEvents,
  )
-import Cardano.KERI.Deployment.Manifest (CheckpointInfo (..), DeploymentParameters (..), Manifest (..), readManifest)
 import Control.Monad (forM_, void)
+import Crypto.Hash (Digest, SHA256, hash)
 import Data.ByteArray.Encoding (Base (Base16), convertToBase)
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
 import Data.ByteString.Char8 qualified as B8
 import Data.Char (digitToInt)
-import Data.Maybe (fromMaybe)
 import Data.Text (Text)
 import Data.Text.Encoding qualified as TE
 import Paths_cardano_keri (getDataFileName)
@@ -50,9 +46,6 @@ import Test.Hspec (Spec, describe, it, shouldBe, shouldContain)
 
 load :: FilePath -> IO ByteString
 load name = getDataFileName ("deployment-test/fixtures/" <> name) >>= BS.readFile
-
-hex :: ByteString -> Text
-hex = TE.decodeUtf8 . convertToBase Base16
 
 count :: Integer -> Threshold
 count = Unweighted
@@ -100,6 +93,10 @@ rotations =
     , ("r33", count 2, count 2, 0) -- a numeric opening sequence, a string rotation sequence
     , ("r34", count 2, count 2, 0) -- a numeric opening sequence and a numeric rotation sequence
     ]
+
+-- | The lower-case hexadecimal SHA-256 of the bytes, as the recorded file hashes spell it.
+sha256Text :: ByteString -> Text
+sha256Text bytes = TE.decodeUtf8 (convertToBase Base16 (hash bytes :: Digest SHA256))
 
 spec :: Spec
 spec = describe "signed exports of the spellings keripy admits" $ do
@@ -179,12 +176,10 @@ spec = describe "signed exports of the spellings keripy admits" $ do
             largestDenominatorDigits (cdCurThreshold datum) `shouldBe` 700
             longestThresholdText (Registration.reEventBytes (inceptionEvidence export)) `shouldBe` 702
             Registration.eventBinding datum (spellingOfView datum) (inceptionEvidence export) `shouldBe` Right ()
-    describe "the advance path: the rotation importer, the advance binder and the advance package" $
+    describe "the advance path: the rotation importer and the advance binder" $
         forM_ rotations $ \(name, kt, nt, toad) ->
-            it (name <> " is imported with the thresholds it signs, its bytes bind and its package is made") $ do
+            it (name <> " is imported with the thresholds it signs and its bytes bind") $ do
                 bytes <- load ("spelling-export-" <> name <> ".cesr")
-                manifest <- getDataFileName "deployment-test/fixtures/register-preflight-m1-manifest.json" >>= readManifest >>= either fail pure
-                inception <- either fail pure (parseInceptionExport bytes)
                 rotation <- either fail pure (parseRotationExport bytes)
                 let datum = rotationDatum rotation
                 cdCurThreshold datum `shouldBe` kt
@@ -192,21 +187,3 @@ spec = describe "signed exports of the spellings keripy admits" $ do
                 cdToad datum `shouldBe` toad
                 cdNativeSn datum `shouldBe` 1
                 Advance.eventBinding datum (spellingOfView datum) (rotationEvidence rotation) `shouldBe` Right ()
-                let before = inceptionDatum inception
-                    parameters = manifestParameters manifest
-                    -- the floor of a live checkpoint (minimum ada, deposit and bond) and a premium above it
-                    held = 2_000_000 + parameterRegistrationBond parameters + parameterFreezeBond parameters + fromMaybe 0 (parameterPremium parameters) + 7
-                    facts = liveOfKeyState (BS.cons 0x00 (BS.replicate 56 0x42)) 1_700_000_000_000 before
-                    active =
-                        ActiveCheckpoint
-                            { activeCheckpointAid = rotationAid rotation
-                            , activeCheckpointAssetName = hex (deriveAidAssetName (cdCesrAid before))
-                            , activeCheckpointTxId = hex (BS.replicate 32 0x10)
-                            , activeCheckpointIndex = 0
-                            , activeCheckpointAddress = checkpointAddressBech32 (manifestCheckpoint manifest)
-                            , activeCheckpointLovelace = held
-                            , activeCheckpointAssets = []
-                            , activeCheckpointDatum = before
-                            , activeCheckpointFacts = facts
-                            }
-                either (fail . ("the advance package is refused: " <>)) (const (pure ())) (mkAdvancePackage manifest active rotation)

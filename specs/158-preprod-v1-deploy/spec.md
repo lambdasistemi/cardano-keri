@@ -1,5 +1,7 @@
 # Feature specification: M1 V1 preprod deployment (#158)
 
+> Feature removed in #622: the historical V1 command this specification describes no longer exists. Kept as design history.
+
 **Feature branch**: `story/158-preprod-v1-deploy`  
 **Created**: 2026-07-28  
 **Status**: Approved for implementation  

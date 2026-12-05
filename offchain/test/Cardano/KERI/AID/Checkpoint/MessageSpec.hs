@@ -366,7 +366,7 @@ spec = do
     -- Frozen domain constants
     -- ------------------------------------------------------
     describe "frozen domain constants" $ do
-        it "advanceDomain (retained only for mkAdvancePackage, #219) is the adv/v1 literal" $
+        it "advanceDomain (retained for the pre-#219 preimage negative case) is the adv/v1 literal" $
             advanceDomain `shouldBe` ("cardano-keri/checkpoint/adv/v1" :: ByteString)
         it "checkpointAssetDomainTag is the 32-byte asset/v1 tag" $
             checkpointAssetDomainTag

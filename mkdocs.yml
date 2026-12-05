@@ -102,9 +102,7 @@ nav:
       - "Discovery — the endpoint board": user/discovery-endpoint-board.md
       - Releases: user/releases.md
       - The M1 preprod deployment: user/m1-preprod-deployment.md
-      - Historical V1 registration: user/register-preprod-identity.md
       - Register in a registry (book, fold, return): user/register-on-a-local-devnet.md
-      - Historical V1 rotation: user/rotate-preprod-identity.md
       - Poison: user/poison.md
       - Close your identity checkpoint: user/close.md
       - No owner exit: user/reopen-revival.md

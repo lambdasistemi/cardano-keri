@@ -1,5 +1,7 @@
 # Story 159: register a `kli` identity on preprod
 
+> Feature removed in #622: the historical V1 command this specification describes no longer exists. Kept as design history.
+
 ## Outcome
 
 A stranger can export an inception KEL with stock keripy 1.3.5 and pass that

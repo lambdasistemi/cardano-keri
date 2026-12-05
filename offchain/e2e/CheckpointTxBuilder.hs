@@ -3828,8 +3828,9 @@ entitledSettlementValidity env label resolved = do
             )
     pure validity
 
-{- | A validity interval from the ledger tip, 25 slots wide (2.5 s on a chain of 0.1 s slots): the interval of every body whose endpoints the
-domain terms constrain, and of every body that is not a registration booking or fold. It fits the forecast of any chain the journeys run on.
+{- | A validity interval from the ledger tip, 25 slots wide (2.5 s on a chain of 0.1 s slots): the interval of every body that is not a positive
+registration booking or fold (a settlement with endpoints the domain terms constrain, a return, an expected refusal). It fits the forecast of any chain
+the journeys run on. A positive registration booking or fold is planned by 'tipValidityPlanned' ('wideValidity' on the chain of the checkpoint journeys).
 -}
 tipValidity :: CheckpointEnv -> String -> IO ValidityPlan
 tipValidity = tipValidityWith 25
@@ -5372,7 +5373,8 @@ registryJourney env = do
                     }
                 Map.empty
         deadline = requestProcessDeadline (bookingRecord second)
-    inWindow <- tipValidity env "second fold inside its window"
+    -- a positive application evaluation: planned like the fold of the main journey, wide and ending no later than its booking's process deadline
+    (inWindow, _) <- wideValidity env (Just deadline) "second fold inside its window"
     (controlTx, controlPurposes) <- foldOf inWindow
     controlObserved <-
         withinSecs 120 "second fold inside its window: evaluate" $
@@ -5462,7 +5464,7 @@ duplicateRegistrationJourney env (heldIn, heldOut) heldKey fixture = do
     let secondPlan = planFor secondBooking secondParty
         secondFold registered state validity = buildFoldTx env (secondPlan registered state validity)
     -- the second fold, built against the registry as it stands, is accepted by the scripts
-    built <- tipValidity env "second fold, built before the first lands"
+    (built, _) <- wideValidity env (Just (requestProcessDeadline (bookingRecord secondBooking))) "second fold, built before the first lands"
     (beforeTx, beforePurposes) <- secondFold [heldKey] (Just preFold) built Map.empty
     beforeObserved <-
         withinSecs 120 "second fold, built before the first lands: evaluate" $
@@ -5473,9 +5475,10 @@ duplicateRegistrationJourney env (heldIn, heldOut) heldKey fixture = do
     awaitTipPast env "first fold" (upperSlot (bookingValidity firstBooking))
     -- the first fold, for a new key, lands
     (firstTxId, firstValidity) <- retryExpired "first fold" $ do
-        validity <- tipValidity env "first fold"
+        (validity, plannedAt) <- wideValidity env (Just (requestProcessDeadline (bookingRecord firstBooking))) "first fold"
         txId <-
-            submitTwoPassBy
+            submissionId <$> submitTwoPassPlanned
+                (Just plannedAt)
                 folderParty
                 env
                 "first fold"
@@ -6979,7 +6982,7 @@ registryDeployJourney timing startedAt socket lsq ltxs = do
         pollOutput (envProvider env) proofId [0, 1] (hasAsset (envHashProofPolicy env) (Tx.inceptionProofName fixture))
             >>= requireJust "the hash-proof output did not settle"
     proofSettled <- nowMs
-    bookValidity <- tipValidityWith slots env "booking"
+    (bookValidity, bookPlannedAt) <- tipValidityPlanned slots Nothing env "booking"
     let bookRecord = registrationRecord env fixture bookValidity
         approval' = Tx.approval bookRecord
     -- the same transaction, evaluated by the node and by the local evaluation the Koios commands use: the
@@ -6995,7 +6998,7 @@ registryDeployJourney timing startedAt socket lsq ltxs = do
         dbg ("evaluation parity: " <> show (Map.size nodeUnits) <> " purposes, the same units from both: " <> show nodeUnits)
     bookStarted <- nowMs
     bookId <-
-        submitTwoPassBy (ownerParty env) env "registration booking" (bookingTx env fixture proof bookRecord bookValidity 0)
+        submissionId <$> submitTwoPassPlanned (Just bookPlannedAt) (ownerParty env) env "registration booking" (bookingTx env fixture proof bookRecord bookValidity 0)
     bookSubmitted <- nowMs
     bookedOut <-
         pollOutput (envProvider env) bookId [0] (hasAsset (applicationPolicy env) approval')
@@ -7003,7 +7006,7 @@ registryDeployJourney timing startedAt socket lsq ltxs = do
     bookSettled <- nowMs
     let booking = Booking{bookingOutput = bookedOut, bookingRecord = bookRecord, bookingValidity = bookValidity}
     deployerBooked <- walletLovelace provider genesisAddr
-    foldValidity' <- tipValidityWith slots env "registration fold"
+    (foldValidity', foldPlannedAt) <- tipValidityPlanned slots (Just (requestProcessDeadline bookRecord)) env "registration fold"
     let key = checkpointKey env fixture
         plan =
             FoldRequest
@@ -7015,7 +7018,7 @@ registryDeployJourney timing startedAt socket lsq ltxs = do
                 , foldParty = folderParty
                 }
     foldStarted <- nowMs
-    foldId <- submitTwoPassBy folderParty env "registration fold" (buildFoldTx env plan)
+    foldId <- submissionId <$> submitTwoPassPlanned (Just foldPlannedAt) folderParty env "registration fold" (buildFoldTx env plan)
     foldSubmitted <- nowMs
     (checkpointIn, checkpointOut) <-
         pollOutput (envProvider env) foldId [0] (holdsRegistrationToken env fixture)
@@ -7038,10 +7041,10 @@ registryDeployJourney timing startedAt socket lsq ltxs = do
     folderAfter <- walletLovelace provider folderAddress
     -- a second booking of the same identity: the price of a duplicate
     duplicateProof <- mintHashProof env (ownerParty env) fixture
-    duplicateValidity <- tipValidityWith slots env "duplicate booking"
+    (duplicateValidity, duplicatePlannedAt) <- tipValidityPlanned slots Nothing env "duplicate booking"
     let duplicateRecord = registrationRecord env fixture duplicateValidity
     duplicateId <-
-        submitTwoPassBy (ownerParty env) env "duplicate booking" (bookingTx env fixture duplicateProof duplicateRecord duplicateValidity 0)
+        submissionId <$> submitTwoPassPlanned (Just duplicatePlannedAt) (ownerParty env) env "duplicate booking" (bookingTx env fixture duplicateProof duplicateRecord duplicateValidity 0)
     _ <-
         pollOutput (envProvider env) duplicateId [0] (hasAsset (applicationPolicy env) (Tx.approval duplicateRecord))
             >>= requireJust "the duplicate booking did not settle"
@@ -8143,10 +8146,10 @@ bookingSettlementsJourney env = do
     -- one booking, its request at output 0 and the attestation in the change at output 1
     oneProof <- mintHashProof env (ownerParty env) single
     (oneRecord, oneSubmission) <- retryExpired "settlement: one booking" $ do
-        validity <- tipValidity env "settlement: one booking"
+        (validity, plannedAt) <- wideValidity env Nothing "settlement: one booking"
         let record = registrationRecord env single validity
         submission <-
-            submitTwoPassReported (ownerParty env) env "settlement: one booking" (bookingTx env single oneProof record validity 0)
+            submitTwoPassPlanned (Just plannedAt) (ownerParty env) env "settlement: one booking" (bookingTx env single oneProof record validity 0)
         pure (record, submission)
     requestOne <-
         pollOutput (envProvider env) (submissionId oneSubmission) [0] (hasAsset (applicationPolicy env) (Tx.approval oneRecord))
@@ -8166,13 +8169,14 @@ bookingSettlementsJourney env = do
     firstProof <- mintHashProof env (ownerParty env) rotated
     secondProof <- mintHashProof env (ownerParty env) multi
     (firstRecord, secondRecord, twoSubmission) <- retryExpired "settlement: two bookings" $ do
-        twoValidity <- tipValidity env "settlement: two bookings"
+        (twoValidity, plannedAt) <- wideValidity env Nothing "settlement: two bookings"
         let first = Tx.registrationRecord (deploymentOf env) (envOwner env) (requestDeposit' env) rotated twoValidity
             second = Tx.registrationRecord (deploymentOf env) (envOwner env) (requestDeposit' env + 1_000_000) multi twoValidity
         unless (requestDeposit first /= requestDeposit second && requestKey first /= requestKey second) $
             fail "settlement: the two requests do not differ in deposit and identity"
         submission <-
-            submitTwoPassReported
+            submitTwoPassPlanned
+                (Just plannedAt)
                 (ownerParty env)
                 env
                 "settlement: two bookings"
@@ -8364,11 +8368,11 @@ bookingRefusedWithoutAttestationJourney env = do
                 queryUTxOByTxIn (envProvider env) (Set.fromList [TxIn (txIdTx signedRefused) (TxIx position) | position <- [0 .. 3]])
         unless (Map.null left) $ fail "refusal: the refused transaction left outputs on the chain"
         -- the valid counterpart, the same booking with its attestation: it settles, and its approved request reads back
-        validValidity <- tipValidity env "refusal: the booking with its attestation"
+        (validValidity, validPlannedAt) <- wideValidity env Nothing "refusal: the booking with its attestation"
         let validRecord = registrationRecord env fixture validValidity
             validName = Tx.approval validRecord
         validId <-
-            submitTwoPassBy (ownerParty env) env "refusal: the valid booking" (bookingTx env fixture proof validRecord validValidity 0)
+            submissionId <$> submitTwoPassPlanned (Just validPlannedAt) (ownerParty env) env "refusal: the valid booking" (bookingTx env fixture proof validRecord validValidity 0)
         request <-
             pollOutput (envProvider env) validId [0] (hasAsset (applicationPolicy env) validName)
                 >>= requireJust "refusal: the valid booking did not settle"

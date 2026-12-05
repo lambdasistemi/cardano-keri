@@ -496,12 +496,14 @@
           surfaceGhc = project.pkg-set.config.ghc.package;
           surfaceGhcEnv = project.ghcWithPackages (ps: [
             ps.cardano-keri.components.library
+            ps.cardano-keri.components.sublibs.bundle-inspection
             ps.cardano-keri.components.sublibs.chain-query
             ps.cardano-keri.components.sublibs.chain-query-koios
             ps.cardano-keri.components.sublibs.cli
             ps.cardano-keri.components.sublibs.deployment
             ps.cardano-keri.components.sublibs.deployment-koios
             ps.cardano-keri.components.sublibs.indexer
+            ps.cardano-keri.components.sublibs.key-source
             ps.cardano-keri.components.sublibs.public-surface-fixtures
             ps.cardano-keri.components.sublibs.registry-commands
             ps.cardano-keri.components.sublibs.write-composition
@@ -562,7 +564,10 @@
                 local-write-path-tests \
                 cli-tests; do
                 echo "=== $suite ==="
-                output="$("$suite" 2>&1)" && exit_code=0 || exit_code=$?
+                # hspec colours its output on GitHub Actions, wrapping each summary in
+                # escape codes; --no-color keeps the text the anchored classifier
+                # below reads colour-free at its source.
+                output="$("$suite" --no-color 2>&1)" && exit_code=0 || exit_code=$?
                 echo "$output"
                 if [ "$exit_code" -ne 0 ]; then
                   echo "FAIL: $suite exited $exit_code" >&2

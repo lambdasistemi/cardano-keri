@@ -3794,7 +3794,7 @@ tipValidityCapped term slots env label = do
 A fold passes the process deadline of its booking, and its interval ends there when the window would pass it.
 -}
 wideValidity :: CheckpointEnv -> Maybe Integer -> String -> IO (ValidityPlan, Integer)
-wideValidity env latestUpper label = tipValidityPlanned (envWideValiditySlots env) latestUpper env label
+wideValidity env latestUpper = tipValidityPlanned (envWideValiditySlots env) latestUpper env
 
 {- | A validity interval from the tip, of at most the given number of slots and, when a latest upper bound in POSIX milliseconds is given, no later
 than it; with the instant, in POSIX milliseconds, at which the tip it starts from was read.

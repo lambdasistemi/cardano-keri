@@ -35,14 +35,20 @@ spec = describe "ckeri command surface" $ do
     it "refuses an invented command name the same way" $
         unrecognisedCommands ["no-such-command"]
             >>= (`shouldBe` ["no-such-command"])
-    it "recognises advance" $
-        unrecognisedCommands ["advance"] >>= (`shouldBe` [])
+    it "refuses advance: the historical V1 route is removed, registry advance is the route" $
+        unrecognisedCommands ["advance"] >>= (`shouldBe` ["advance"])
     it "recognises status" $
         unrecognisedCommands ["status"] >>= (`shouldBe` [])
-    it "recognises freeze: a hunter presents the controller's own rotation" $
-        unrecognisedCommands ["freeze"] >>= (`shouldBe` [])
-    it "recognises top-up: anyone adds at least one premium to a pool" $
-        unrecognisedCommands ["top-up"] >>= (`shouldBe` [])
+    it "refuses freeze: the historical V1 route is removed" $
+        unrecognisedCommands ["freeze"] >>= (`shouldBe` ["freeze"])
+    it "refuses top-up: the historical V1 route is removed" $
+        unrecognisedCommands ["top-up"] >>= (`shouldBe` ["top-up"])
+    it "refuses deploy: the historical V1 route is removed, registry deploy is the route" $
+        unrecognisedCommands ["deploy"] >>= (`shouldBe` ["deploy"])
+    it "refuses register: the historical V1 route is removed, registry register is the route" $
+        unrecognisedCommands ["register"] >>= (`shouldBe` ["register"])
+    it "still recognises board: the endpoint board stays" $
+        unrecognisedCommands ["board"] >>= (`shouldBe` [])
     it "offers advance --deposit: the controller restores the freeze bond with the rotation" $
         unrecognisedArguments (advanceWith ["--deposit"]) >>= (`shouldBe` [])
     it "offers advance --deposit-signatures: the controller supplies the signatures over the intent" $

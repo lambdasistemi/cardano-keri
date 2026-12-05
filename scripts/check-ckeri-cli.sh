@@ -80,7 +80,7 @@ mkdir "$outside"
 "$ckeri" board post --help | grep -q "default: 4000000"
 
 # A checkpoint is alive until it is convicted: the packaged parser must
-# report close and reopen as unrecognised commands. advance is recognised
+# report close and reopen as unrecognised commands. status is recognised
 # (it fails only for its missing options) and an invented name is refused
 # the same way, so the detection is shown able to answer both ways.
 parser_verdict() {
@@ -106,9 +106,29 @@ expect_parser_verdict() {
 expect_parser_verdict close unrecognised
 expect_parser_verdict reopen unrecognised
 expect_parser_verdict no-such-command unrecognised
-expect_parser_verdict advance recognised
-expect_parser_verdict freeze recognised
-expect_parser_verdict top-up recognised
+# The five historical V1 commands are removed (#622): the flat parser must refuse each as an unrecognised command, with its own parse-failure status (1, opt-env-conf's exitFailure; the registry reader's 2 does not apply to the flat parser) and a diagnostic that names the command. The control above discards the status; these rows do not.
+expect_removed_command() {
+  local command_name="$1" output status=0
+  output="$("$ckeri" "$command_name" 2>&1)" || status=$?
+  if [[ "$status" -ne 1 ]]; then
+    printf 'ckeri %s: expected the flat parser to exit 1 for a removed command, got %s\n' "$command_name" "$status" >&2
+    exit 1
+  fi
+  if ! sed 's/\x1b\[[0-9;]*m//g' <<<"$output" | grep -qF "Unrecognised command: $command_name"; then
+    printf 'ckeri %s: expected the diagnostic "Unrecognised command: %s", got:\n%s\n' "$command_name" "$command_name" "$output" >&2
+    exit 1
+  fi
+}
+
+# controls: commands that are already refused pass the same rows, so the rows can pass; only the five are expected to fail on a binary that still parses them
+for refused_command in close reopen no-such-command; do
+  expect_removed_command "$refused_command"
+done
+for removed_command in deploy register advance freeze top-up; do
+  expect_removed_command "$removed_command"
+done
+# the control of the five rows: a kept command is not refused as unrecognised, and its status is read the same way
+[[ "$(parser_verdict status)" == recognised ]] || { echo 'ckeri status: expected the parser to recognise it' >&2; exit 1; }
 
 reject_retired_cardano_cli_help() {
   local command_label="$1"

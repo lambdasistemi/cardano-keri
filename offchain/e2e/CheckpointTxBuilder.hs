@@ -8285,7 +8285,8 @@ bookingRefusedWithoutAttestationJourney env = do
     proof <- mintHashProof env (ownerParty env) fixture
     -- the interval is planned inside the retried step: the controls below take as long as the node lets them
     retryExpired "refusal journey" $ do
-        refusedValidity <- tipValidity env "refusal: booking without its attestation"
+        -- one attempt-local wide plan for the honest booking the node must accept and for its mutation, so a stall cannot expire the mutation before the application's refusal is observed
+        (refusedValidity, _) <- wideValidity env Nothing "refusal: booking without its attestation"
         let refusedRecord = registrationRecord env fixture refusedValidity
             signed = addKeyWitness (partyKey (ownerParty env))
             hashProofPolicy = PolicyID (envHashProofHash env)

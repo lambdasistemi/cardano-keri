@@ -45,8 +45,9 @@ devnetTerms =
 
 {- | The terms of the registry the checkpoint journeys create on their own chain: 'devnetTerms' with a booking width that holds their validity window.
 
-The window is 'checkpointValiditySlots' = 170 slots of the chain's 0.1 s, 17.0 s of wall time, and a booking interval may be no wider than the booking width
-(@bookingClock@, lean\/CardanoKeri\/Application.lean), so the width is the window in milliseconds: 17,000. Every other chain keeps 'devnetTerms' and its 25 slots.
+The window of a registration booking and of a registration fold is 'checkpointValiditySlots' = 170 slots of the chain's 0.1 s, 17.0 s of wall time, and a booking
+interval may be no wider than the booking width (@bookingClock@, lean\/CardanoKeri\/Application.lean), so the width is the window in milliseconds: 17,000. Every other chain
+keeps 'devnetTerms' and 25 slots; every other body of the journeys keeps 25 slots.
 -}
 checkpointJourneyTerms :: RegistryTerms
 checkpointJourneyTerms =
@@ -55,7 +56,7 @@ checkpointJourneyTerms =
             (registryParameters devnetTerms){bookingWidth = checkpointValiditySlots * 100}
         }
 
-{- | The validity window of the checkpoint journeys, in slots, and what it is measured against.
+{- | The validity window of a registration booking and a registration fold on the chain of the checkpoint journeys, in slots, and what it is measured against.
 
 * Chain (offchain\/flake.nix, @checkpointGenesis@): slot length 0.1 s, active-slot coefficient 1, security parameter k = 70, epoch length 280 slots.
 * Forecast ceiling: the node converts slots to times only as far as its forecast horizon, and the horizon is never nearer than 3k\/f slots past the tip

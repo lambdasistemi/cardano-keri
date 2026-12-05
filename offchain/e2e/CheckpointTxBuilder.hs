@@ -461,8 +461,8 @@ data CheckpointEnv = CheckpointEnv
     , envRegistry :: !RegistryScripts
     -- ^ the registry the run is built on, and the scripts derived for it
     , envTerms :: !RegistryTerms
-    , envValiditySlots :: !Integer
-    -- ^ the width of the validity interval of a body, in slots: 25 on a chain with the stock genesis, 'checkpointValiditySlots' on the chain of the checkpoint journeys
+    , envWideValiditySlots :: !Integer
+    -- ^ the width, in slots, of the validity interval of a registration booking and of a registration fold: 25 on a chain with the stock genesis, 'checkpointValiditySlots' on the chain of the checkpoint journeys
     , envApplicationScript :: !(Script ConwayEra)
     , envApplicationHash :: !ScriptHash
     , envStateScript :: !(Script ConwayEra)
@@ -610,7 +610,7 @@ setupCheckpointEnv blueprintPath lsq ltxs action = do
     seed <- requireJust "the registry seed output is absent" (listToMaybe seedUtxos)
     assertGenesisAdmitsValidityWindow
     attested <- mkCheckpointEnvAttested checkpointJourneyTerms blueprintPath lsq ltxs (fst seed)
-    let env = attested{envValiditySlots = checkpointValiditySlots}
+    let env = attested{envWideValiditySlots = checkpointValiditySlots}
     verifyRegisterScriptSizes env
     _ <- registerLifecycleStakeCredential env
     -- the attested generation moves a key state through the fact policy and the change policy, published here; the
@@ -754,7 +754,7 @@ mkCheckpointEnvAttested registryTerms blueprintPath lsq ltxs seed = do
             , envHashProofPolicy = hashProofPolicy
             , envRegistry = registry
             , envTerms = registryTerms
-            , envValiditySlots = 25
+            , envWideValiditySlots = 25
             , envApplicationScript = mkCageScript (artifactProgram (scriptsApplication registry))
             , envApplicationHash = artifactScriptHash (scriptsApplication registry)
             , envStateScript = mkCageScript (scriptsStateProgram registry)
@@ -814,11 +814,6 @@ strictMaybeSlot = \case
 {-# NOINLINE submissionCounter #-}
 submissionCounter :: IORef Int
 submissionCounter = unsafePerformIO (newIORef 0)
-
--- | The instant, in POSIX milliseconds, at which the last validity interval was planned: the start of the span the phase line of a submission reports.
-{-# NOINLINE lastPlanMs #-}
-lastPlanMs :: IORef Integer
-lastPlanMs = unsafePerformIO (newIORef 0)
 
 {- | @KERI_E2E_PRE_SUBMIT_DELAY_AT@: the numbers of the submissions to stall, as a comma-separated list (empty or
 unset, every submission). The schedule is fixed by the list alone, so that the same schedule runs on the
@@ -2911,8 +2906,24 @@ submitTwoPassReported ::
       IO (ConwayTx, Set.Set (ConwayPlutusPurpose AsIx ConwayEra))
     ) ->
     IO Submission
-submitTwoPassReported party env label build = do
-    plannedAt <- readIORef lastPlanMs
+submitTwoPassReported = submitTwoPassPlanned Nothing
+
+{- | The same for a body that owns the plan of its interval: the instant, in POSIX milliseconds, at which that interval was planned.
+The phase line reports the span from that instant (or, for a body without a plan of its own, from the start of the submission).
+-}
+submitTwoPassPlanned ::
+    Maybe Integer ->
+    Party ->
+    CheckpointEnv ->
+    String ->
+    ( Map.Map (ConwayPlutusPurpose AsIx ConwayEra) ExUnits ->
+      IO (ConwayTx, Set.Set (ConwayPlutusPurpose AsIx ConwayEra))
+    ) ->
+    IO Submission
+submitTwoPassPlanned planned party env label build = do
+    startedAt <- nowMs
+    let spanFrom = fromMaybe startedAt planned
+        spanOf = maybe "the start of the submission (no plan of its own)" (\at -> "the plan at " <> show at <> " ms") planned
     (discovery, expected) <-
         withinSecs 90 (label <> ": build discovery binding") $
             build Map.empty
@@ -2978,21 +2989,21 @@ submitTwoPassReported party env label build = do
         withinSecs 60 ("submit unchanged " <> label) $
             submitTx (envSubmitter env) signedFinal
     submittedAt <- nowMs
-    -- the span of the interval planned by the last 'tipValidityWith', phase by phase: when a body expires, this line names the slow phase
+    -- phase by phase, from the plan of the body's own interval: when a body expires, this line names the slow phase
     dbg
         ( label
-            <> ": phases after the plan at "
-            <> show plannedAt
-            <> " ms: discovery built +"
-            <> show (discoveryBuiltAt - plannedAt)
+            <> ": phases after "
+            <> spanOf
+            <> ": discovery built +"
+            <> show (discoveryBuiltAt - spanFrom)
             <> ", discovery evaluated +"
-            <> show (discoveryEvaluatedAt - plannedAt)
+            <> show (discoveryEvaluatedAt - spanFrom)
             <> ", final built +"
-            <> show (finalBuiltAt - plannedAt)
+            <> show (finalBuiltAt - spanFrom)
             <> ", final evaluated +"
-            <> show (finalEvaluatedAt - plannedAt)
+            <> show (finalEvaluatedAt - spanFrom)
             <> ", submitted +"
-            <> show (submittedAt - plannedAt)
+            <> show (submittedAt - spanFrom)
             <> " ms"
         )
     case result of
@@ -3817,20 +3828,32 @@ entitledSettlementValidity env label resolved = do
             )
     pure validity
 
-{- | A validity interval from the ledger tip, as wide as the environment says ('envValiditySlots') and inside the node's forecast.
+{- | A validity interval from the ledger tip, 25 slots wide (2.5 s on a chain of 0.1 s slots): the interval of every body whose endpoints the
+domain terms constrain, and of every body that is not a registration booking or fold. It fits the forecast of any chain the journeys run on.
 -}
 tipValidity :: CheckpointEnv -> String -> IO ValidityPlan
-tipValidity env = tipValidityWith (envValiditySlots env) env
+tipValidity = tipValidityWith 25
 
 -- | A validity interval from the tip, of the given number of slots.
 tipValidityWith :: Integer -> CheckpointEnv -> String -> IO ValidityPlan
-tipValidityWith slots env label = do
+tipValidityWith slots env label = fst <$> tipValidityPlanned slots Nothing env label
+
+{- | The widest interval a registration booking or fold is planned with ('envWideValiditySlots'), and the instant it was planned at.
+A fold passes the process deadline of its booking, and its interval ends there when the window would pass it.
+-}
+wideValidity :: CheckpointEnv -> Maybe Integer -> String -> IO (ValidityPlan, Integer)
+wideValidity env latestUpper label = tipValidityPlanned (envWideValiditySlots env) latestUpper env label
+
+{- | A validity interval from the tip, of at most the given number of slots and, when a latest upper bound in POSIX milliseconds is given, no later
+than it; with the instant, in POSIX milliseconds, at which the tip it starts from was read.
+-}
+tipValidityPlanned :: Integer -> Maybe Integer -> CheckpointEnv -> String -> IO (ValidityPlan, Integer)
+tipValidityPlanned slots latestUpper env label = do
     snapshot <-
         withinSecs 30 (label <> ": query settlement tip") $
             queryLedgerSnapshot (envProvider env)
-    nowMs >>= writeIORef lastPlanMs
+    plannedAt <- nowMs
     let lower = ledgerTipSlot snapshot
-        upper = SlotNo (unSlotNo lower + fromInteger slots)
     lowerMs <- slotStartPosixMs env lower
     -- Both conversions sit AT the tip and the endpoint is derived from the
     -- era's own slot length: the window is inside the node's forecast but
@@ -3839,13 +3862,35 @@ tipValidityWith slots env label = do
     let slotLengthMs = nextMs - lowerMs
     unless (slotLengthMs > 0) $
         fail (label <> ": the node reported a non-positive slot length")
+    let fitting = maybe slots (\latest -> min slots ((latest - lowerMs) `div` slotLengthMs)) latestUpper
+    unless (fitting > 0) $
+        fail (label <> ": no slot is left between the tip and the latest upper bound " <> show latestUpper)
     pure
-        ValidityPlan
+        ( ValidityPlan
             { lowerSlot = lower
-            , upperSlot = upper
+            , upperSlot = SlotNo (unSlotNo lower + fromInteger fitting)
             , lowerPosixMs = lowerMs
-            , upperPosixMs = lowerMs + slots * slotLengthMs
+            , upperPosixMs = lowerMs + fitting * slotLengthMs
             }
+        , plannedAt
+        )
+
+{- | Wait until the ledger tip is in a slot after the given one: the chain-time precondition of a body whose lower bound must come strictly after
+an earlier body's upper bound. The tip is polled against that slot; nothing waits for a fixed time.
+-}
+awaitTipPast :: CheckpointEnv -> String -> SlotNo -> IO ()
+awaitTipPast env label target = do
+    now <- tipSlot
+    go ((if now >= target then 0 else fromIntegral (unSlotNo target - unSlotNo now)) + 300 :: Int)
+  where
+    tipSlot =
+        ledgerTipSlot
+            <$> withinSecs 30 (label <> ": query the tip") (queryLedgerSnapshot (envProvider env))
+    go remaining
+        | remaining <= 0 = fail (label <> ": the chain did not pass slot " <> show (unSlotNo target))
+        | otherwise = do
+            now <- tipSlot
+            if now > target then pure () else threadDelay 100_000 >> go (remaining - 1)
 
 {- | Where a conviction of this checkpoint is settled: the checkpoint program
 and the identifier, epoch and sequence number its datum carries.
@@ -5040,10 +5085,10 @@ bookRegistration env fixture = do
     let label = "registration booking"
     proof <- mintHashProof env (ownerParty env) fixture
     retryExpired label $ do
-        validity <- tipValidity env label
+        (validity, plannedAt) <- wideValidity env Nothing label
         let record = registrationRecord env fixture validity
             approval = Tx.approval record
-        txId <- submitTwoPassBy (ownerParty env) env label (bookingTx env fixture proof record validity 0)
+        txId <- submissionId <$> submitTwoPassPlanned (Just plannedAt) (ownerParty env) env label (bookingTx env fixture proof record validity 0)
         booked <-
             pollOutput (envProvider env) txId [0] (hasAsset (applicationPolicy env) approval)
                 >>= requireJust (label <> ": the request did not settle")
@@ -5189,7 +5234,8 @@ foldRegistration ::
     Booking ->
     IO (TxId, ValidityPlan)
 foldRegistration env party booking = retryExpired "registration fold" $ do
-    validity <- tipValidity env "registration fold"
+    -- the fold ends at the latest by the process deadline its booking set (the model: a fold must end by the booking's upper bound plus the processing time)
+    (validity, plannedAt) <- wideValidity env (Just (requestProcessDeadline (bookingRecord booking))) "registration fold"
     let plan =
             FoldRequest
                 { foldBooking = booking
@@ -5199,7 +5245,7 @@ foldRegistration env party booking = retryExpired "registration fold" $ do
                 , foldValidity = validity
                 , foldParty = party
                 }
-    txId <- submitTwoPassBy party env "registration fold" (buildFoldTx env plan)
+    txId <- submissionId <$> submitTwoPassPlanned (Just plannedAt) party env "registration fold" (buildFoldTx env plan)
     pure (txId, validity)
 
 {- | The return of a booked request after its deadline: the refund address is
@@ -5423,6 +5469,8 @@ duplicateRegistrationJourney env (heldIn, heldOut) heldKey fixture = do
             evaluateTx (envProvider env) (addKeyWitness (partyKey secondParty) beforeTx)
     beforeUnits <-
         requireExactAllRight "second fold, built before the first lands" beforePurposes beforeObserved
+    -- the first fold comes strictly after its booking: the chain must have passed the booking's upper bound before the fold is planned
+    awaitTipPast env "first fold" (upperSlot (bookingValidity firstBooking))
     -- the first fold, for a new key, lands
     (firstTxId, firstValidity) <- retryExpired "first fold" $ do
         validity <- tipValidity env "first fold"

@@ -1419,8 +1419,8 @@
                 e2e-tests --fail-on=empty --match "through a full handover"
                 if [[ "''${1:-}" == "--joint-witness-only" ]]; then exit 0; fi
                 # the checkpoint journeys run on the chain whose forecast admits their validity window (checkpointGenesis); every other journey keeps its own
-                E2E_GENESIS_DIR="${checkpointGenesis}/genesis" e2e-tests --match "#136 register a small identity end to end" --match "#343 consumer predicate on the local chain" "$@"
-                e2e-tests --match "#351 ckeri registry deploy creates" "$@"
+                E2E_GENESIS_DIR="${checkpointGenesis}/genesis" e2e-tests --fail-on=empty --match "#136 register a small identity end to end" --match "#343 consumer predicate on the local chain" "$@"
+                e2e-tests --fail-on=empty --match "#351 ckeri registry deploy creates" "$@"
                 # The registry journey runs on its own, and the runner fails when its selection matches no
                 # example: a renamed journey cannot be skipped without this job going red.
                 e2e-tests --fail-on=empty --match "#351 ckeri registry register and fold" "$@"

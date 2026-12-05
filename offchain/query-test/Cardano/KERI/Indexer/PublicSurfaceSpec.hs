@@ -92,21 +92,8 @@ import Cardano.KERI.Compiler.ExportSurface (
     publicValuesOf,
     withCompilerExportSession,
  )
-import Cardano.KERI.Deployment.CLI (
-    RegisterRuntime (..),
-    RegisterSettings (..),
-    runRegisterWith,
- )
-import Cardano.KERI.Deployment.EndpointBoardManifest (readEndpointBoardManifest)
-import Cardano.KERI.Deployment.Manifest (
-    CheckpointInfo (..),
-    Manifest (..),
-    ScriptEntry (..),
-    readManifest,
- )
 import Cardano.KERI.Indexer.ChainQuery (
     LocalQueryScope (..),
-    LocalSettings,
     runLocalQuery,
     runLocalRegistrationSnapshot,
  )
@@ -140,7 +127,6 @@ import Distribution.Types.GenericPackageDescription (
  )
 import Distribution.Types.Library (Library (exposedModules, libBuildInfo, libVisibility))
 import Distribution.Types.LibraryVisibility (LibraryVisibility (LibraryVisibilityPrivate))
-import Paths_cardano_keri (getDataFileName)
 import System.Directory (doesFileExist)
 import System.FilePath ((</>))
 import System.IO.Unsafe (unsafePerformIO)
@@ -497,10 +483,6 @@ definingModuleRoutes =
         , provesLocalLayer (`runLocalRegistrationSnapshot` invalidRegistrationRequest)
         )
     ,
-        ( SurfaceMember "Cardano.KERI.Deployment.CLI" "registerQuerySnapshot"
-        , provesRegisterCarryingRunnerRefusesFirst
-        )
-    ,
         ( koiosModuleMember "koiosCurrentCheckpoint"
         , provesNoProviderCall (\url -> koiosCurrentCheckpoint url Nothing invalidCheckpointLocator validAidText)
         )
@@ -655,145 +637,6 @@ provesLocalLayer run =
             Left (InvalidLocator _) -> pure ()
             Left other -> unexpected "Left (InvalidLocator _)" other
             Right _ -> expectationFailure "expected the rejected locator to be refused"
-
-{- | The member the repaired field reader FOUND, and why its proof is about
-the CARRYING RUNNER rather than about any one runtime value.
-
-'Cardano.KERI.Deployment.CLI.registerQuerySnapshot' is a public @Type (..)@
-field selector whose type continues past its physical @::@ line, so the
-pre-repair reader derived an empty type for it and it was absent from the
-enumeration through all four submissions. It qualifies on the same terms as
-every other member: it takes a 'RegistrationQueryRequest', which is eagerly
-rejected, and its result is an 'IO' action over a 'LocalQueryScope'.
-
-But it is a SLOT, not a runner: it returns whatever the constructing caller
-put in it. Nothing can be promised about a callback a caller supplies, and an
-action that ran the value this suite chose to construct would prove today's
-construction site rather than the surface — the manufactured-confidence shape
-this campaign exists to remove (A-004). What CAN be promised, and is what the
-production carrying runner now enforces, is that an eagerly rejected request
-never reaches the slot at all:
-'Cardano.KERI.Deployment.CLI.runRegisterWith' asks the request's own program
-whether it already refused BEFORE it decodes an identity, opens a local
-scope, or invokes any caller-supplied callback.
-
-So this proof hands 'runRegisterWith' a deliberately hostile runtime — a
-callback that records its own invocation and fails, over a manifest whose
-checkpoint policy is not a canonical script hash — together with a local
-opener that records ITS own invocation, and requires all three things: the
-opener never ran, the callback never ran, and the refusal that came back is
-the eager 'InvalidLocator' rather than an incidental decode failure. Because
-the callback is never reached, the result holds for every callback a caller
-could put in that slot, which is the universal statement the selector needs
-and the one-value action could not make.
-
-Stated limit, so the green is not read as more than it earns: the CLI's own
-address and policy decoders would independently have refused these same
-inputs today. What the guard adds is that the refusal is now the runner's own
-stated invariant, asserted by identity — so a future change that moves,
-loosens, or reorders those decoders fails this proof instead of silently
-letting a rejected request reach a caller's callback.
--}
-provesRegisterCarryingRunnerRefusesFirst :: IO ()
-provesRegisterCarryingRunnerRefusesFirst = do
-    kelPath <- getDataFileName "deployment-test/fixtures/kli-export-2-of-5.cesr"
-    manifestPath <- getDataFileName "deployment-test/fixtures/register-preflight-m1-manifest.json"
-    boardManifestPath <-
-        getDataFileName "deployment-test/fixtures/register-preflight-board-manifest.json"
-    opened <- newIORef (0 :: Int)
-    reached <- newIORef (0 :: Int)
-    outcome <-
-        try
-            ( runRegisterWith
-                (refusingLocalOpener opened)
-                (hostileRegisterRuntime reached kelPath manifestPath boardManifestPath)
-                (rejectedRegisterSettings kelPath manifestPath boardManifestPath)
-            )
-    readIORef opened >>= (`shouldBe` 0)
-    readIORef reached >>= (`shouldBe` 0)
-    case outcome of
-        Right () ->
-            expectationFailure
-                "the registration runner accepted a request its own program had already refused"
-        Left failure
-            | "InvalidLocator" `isInfixOf` show (failure :: SomeException) -> pure ()
-            | otherwise ->
-                expectationFailure
-                    ( "the request was refused, but not BY THE EAGER GUARD -- an incidental \
-                      \failure cannot be relied on to keep a caller-supplied callback away \
-                      \from a rejected request: "
-                        <> show failure
-                    )
-
-{- | A local opener that must never be reached. It counts first, so a reached
-opener is visible even though it then refuses to open anything.
--}
-refusingLocalOpener :: IORef Int -> LocalSettings -> (forall cf op. LocalQueryScope cf op -> IO a) -> IO a
-refusingLocalOpener opened _settings _use = do
-    atomicModifyIORef' opened (\n -> (n + 1, ()))
-    fail "no local scope may be opened for an eagerly rejected registration request"
-
-{- | The hostile runtime: every reader is real, so the flow gets far enough
-to build its request, and the one caller-supplied query callback records that
-it was reached. Its snapshot is never returned because it must never run.
--}
-hostileRegisterRuntime :: IORef Int -> FilePath -> FilePath -> FilePath -> RegisterRuntime
-hostileRegisterRuntime reached _kelPath _manifestPath _boardManifestPath =
-    RegisterRuntime
-        { registerReadKel = BS.readFile
-        , registerReadManifest = fmap (fmap withUnusableCheckpointPolicy) . readManifest
-        , registerReadBoardManifest = readEndpointBoardManifest
-        , registerQuerySnapshot = \_scope _request -> do
-            atomicModifyIORef' reached (\n -> (n + 1, ()))
-            fail "a caller-supplied callback received an eagerly rejected registration request"
-        , registerWriteLine = \_line -> pure ()
-        , registerSubmit = \_scope _settings _manifest _plan ->
-            fail "registration submitted despite an eagerly rejected request"
-        }
-
-{- | The same manifest with its checkpoint policy replaced by a value that is
-not a canonical 28-byte hex script hash, kept consistent with its own script
-entry so the registration plan still builds and the REQUEST is what fails.
--}
-withUnusableCheckpointPolicy :: Manifest -> Manifest
-withUnusableCheckpointPolicy manifest =
-    manifest
-        { manifestCheckpoint =
-            (manifestCheckpoint manifest){checkpointPolicyId = unusablePolicyId}
-        , manifestScripts = map rehash (manifestScripts manifest)
-        }
-  where
-    rehash entry
-        | scriptName entry == "checkpoint-register" = entry{scriptHash = unusablePolicyId}
-        | otherwise = entry
-
-unusablePolicyId :: Text
-unusablePolicyId = "not-a-canonical-28-byte-hex-script-hash"
-
-rejectedRegisterSettings :: FilePath -> FilePath -> FilePath -> RegisterSettings
-rejectedRegisterSettings kelPath manifestPath boardManifestPath =
-    RegisterSettings
-        { registerNetwork = "preprod"
-        , registerNetworkMagic = 1
-        , registerKel = kelPath
-        , registerPayer = "unused-payer"
-        , registerNodeSocket = "unused-node-socket"
-        , registerFundingAddress = "unused-funding-address"
-        , registerManifest = manifestPath
-        , registerBoardManifest = boardManifestPath
-        , registerStorePath = "unused-store-path"
-        , registerTimeoutSeconds = 30
-        , registerAllowUnlistedWitnesses = False
-        , registerAllowExistingCheckpoint = False
-        , registerEscrowLovelace = 1_009_000_000
-        }
-
--- ---------------------------------------------------------------------------
--- Fixtures and harness for the proof actions
---
--- Per-spec copies, matching this codebase's existing convention for the
--- in-memory indexer harness rather than introducing a new shared test-only
--- export.
 
 -- | An exact-output program whose locator is rejected before any node exists.
 invalidOutputProgram :: ChainQuery (Either ChainQueryError ChainAssetUtxo)

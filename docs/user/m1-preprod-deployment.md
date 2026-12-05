@@ -1,5 +1,8 @@
 # Historical V1 deployment on preprod
 
+!!! note "The flat commands were removed"
+    The historical V1 commands `ckeri deploy`, `register`, `advance`, `freeze` and `top-up` were removed in #622. This page keeps the record of the V1 release. The verification instructions below are for the historical checkout at the manifest's source commit, where the binary built from that checkout verifies the release; `ckeri manifest verify` on the current tree refuses to rebuild the V1 scripts, because the current checkpoint validator is applied to a registry (registry-aware deployment, [#356](https://github.com/lambdasistemi/cardano-keri/issues/356)). A current registry is deployed with `ckeri registry deploy`; see [the registry guide](registry-journey.md).
+
 !!! note "What ships, and the accepted design"
     Unless a paragraph below is marked as preprod or `main` today, it
     describes the accepted design (D-036 to D-040). In that design an
@@ -79,7 +82,7 @@ journey transaction was resubmitted for that packaging repair.
 
 ## Verify from a checkout
 
-From the repository root at the manifest's source commit, build the
+From the repository root at the manifest's source commit (a historical checkout: on the current tree the command refuses, as the note above says), build the
 flake-owned binary and verify the release:
 
 ```console
@@ -115,15 +118,6 @@ YAML file itself is selected with `--config-file` or
 `CKERI_CONFIG_FILE`. For example:
 
 ```yaml
-deploy:
-  network: preprod
-  network-magic: 1
-  node-socket: /code/cardano-preprod/ipc/node.socket
-  funding-address: addr_test1...
-  signing-key-file: /home/operator/.secrets/cardano-keri-preprod/payment.skey
-  source-repo: .
-  out: deploy/preprod/m1-manifest.json
-  timeout-seconds: 1200
 
 manifest:
   verify:
@@ -132,27 +126,17 @@ manifest:
     koios-url: https://preprod.koios.rest/api/v1
 ```
 
-Set `KOIOS_TOKEN` to send an `Authorization: Bearer` header for either
-`deploy` settlement polling or `manifest verify`. The token also has
+Set `KOIOS_TOKEN` to send an `Authorization: Bearer` header for
+`manifest verify`. The token also has
 `--koios-token` and `koios-token` YAML surfaces, but the environment variable
 is preferred so the value does not enter shell history or a committed file.
 When the setting is absent, `ckeri` deliberately uses anonymous Koios
 requests so third parties can verify the release without project secrets.
 The repository CI reads `KOIOS_TOKEN` from its encrypted Actions secret.
 
-Run `ckeri deploy --help` or `ckeri manifest verify --help` for the complete
-option, environment, and YAML documentation. The payment key is an
-operator-side secret; it is read only by `deploy` and never belongs in a
-configuration file committed to this repository.
+Run `ckeri manifest verify --help` for the complete
+option, environment, and YAML documentation.
 
-Every mutating command derives the payment address from the signing-key
-envelope and requires its payment credential to match the configured funding
-address. It enumerates candidate out-refs through Koios, resolves those exact
-inputs against the node socket, builds and signs with the Cardano API, submits
-through local transaction submission, then waits for the exact effect through
-Koios. No external transaction CLI is required. Fragmented funding is valid:
-the selector may aggregate several spend inputs while reserving a separate
-collateral input.
 
 ## Trust and availability boundary
 

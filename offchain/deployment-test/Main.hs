@@ -1,15 +1,12 @@
 module Main (main) where
 
 import Cardano.KERI.Deployment.AdvanceAttestationBoundarySpec qualified as AdvanceAttestationBoundarySpec
-import Cardano.KERI.Deployment.AdvancePackageSpec qualified as AdvancePackageSpec
-import Cardano.KERI.Deployment.AdvanceSpec qualified as AdvanceSpec
 import Cardano.KERI.Deployment.AttestationBoundarySpec qualified as AttestationBoundarySpec
 import Cardano.KERI.Deployment.AttestedRegistrySpec qualified as AttestedRegistrySpec
 import Cardano.KERI.Deployment.BountyEntitlementSpec qualified as BountyEntitlementSpec
 import Cardano.KERI.Deployment.ChainIndexSpec qualified as ChainIndexSpec
 import Cardano.KERI.Deployment.EndpointBoardSpec qualified as EndpointBoardSpec
 import Cardano.KERI.Deployment.EndpointBoardTransactionSpec qualified as EndpointBoardTransactionSpec
-import Cardano.KERI.Deployment.FreezePackageSpec qualified as FreezePackageSpec
 import Cardano.KERI.Deployment.KELSpec qualified as KELSpec
 import Cardano.KERI.Deployment.KoiosReadsSpec qualified as KoiosReadsSpec
 import Cardano.KERI.Deployment.KoiosRegistryRuntimeSpec qualified as KoiosRegistryRuntimeSpec
@@ -17,7 +14,6 @@ import Cardano.KERI.Deployment.KoiosSettlementSpec qualified as KoiosSettlementS
 import Cardano.KERI.Deployment.KoiosSubmissionSpec qualified as KoiosSubmissionSpec
 import Cardano.KERI.Deployment.ManifestSpec qualified as ManifestSpec
 import Cardano.KERI.Deployment.RegistrationEvidenceSpec qualified as RegistrationEvidenceSpec
-import Cardano.KERI.Deployment.RegistrationSpec qualified as RegistrationSpec
 import Cardano.KERI.Deployment.RegistryAdvanceEvaluationSpec qualified as RegistryAdvanceEvaluationSpec
 import Cardano.KERI.Deployment.RegistryAdvanceSelectionSpec qualified as RegistryAdvanceSelectionSpec
 import Cardano.KERI.Deployment.RegistryAdvanceSpec qualified as RegistryAdvanceSpec
@@ -64,8 +60,6 @@ import Cardano.KERI.Deployment.RegistryWriterEvidenceSpec qualified as RegistryW
 import Cardano.KERI.Deployment.ReleaseTermsSpec qualified as ReleaseTermsSpec
 import Cardano.KERI.Deployment.ScriptAritySpec qualified as ScriptAritySpec
 import Cardano.KERI.Deployment.SpellingExportSpec qualified as SpellingExportSpec
-import Cardano.KERI.Deployment.TopUpPackageSpec qualified as TopUpPackageSpec
-import Cardano.KERI.Deployment.TopUpTransactionSpec qualified as TopUpTransactionSpec
 import Cardano.KERI.Deployment.TransactionRuntimeSpec qualified as TransactionRuntimeSpec
 import Cardano.KERI.Deployment.WalletHoldingSpec qualified as WalletHoldingSpec
 import System.Environment (getArgs, lookupEnv)
@@ -104,16 +98,11 @@ main = do
 
 suite :: IO ()
 suite = hspec $ do
-    AdvanceSpec.spec
     ChainIndexSpec.spec
     EndpointBoardSpec.spec
     EndpointBoardTransactionSpec.spec
-    AdvancePackageSpec.spec
-    FreezePackageSpec.spec
     SpellingExportSpec.spec
     RegistryBudgetSpec.spec
-    TopUpPackageSpec.spec
-    TopUpTransactionSpec.spec
     KELSpec.spec
     RegistrationEvidenceSpec.spec
     RegistryReadbackSpec.spec
@@ -125,7 +114,6 @@ suite = hspec $ do
     KoiosSubmissionSpec.spec
     ManifestSpec.spec
     BountyEntitlementSpec.spec
-    RegistrationSpec.spec
     RegistryScriptsSpec.spec
     AttestationBoundarySpec.spec
     AdvanceAttestationBoundarySpec.spec

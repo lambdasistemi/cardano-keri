@@ -1,5 +1,7 @@
 # Hunter advance and short pool — 2027-01-06 target
 
+> The historical V1 commands this plan shows (`ckeri freeze`, `ckeri advance`) were removed in #622; the on-chain behaviour remains and a registry rotation is `ckeri registry advance`.
+
 **D-06 story.** As a hunter (anyone paid to land an owner's rotation), I want to land another controller’s witnessed rotation and receive the model-defined reward, so that checkpoints can stay current without an appointed operator.
 
 **Planned release tag:** Cardano KERI `v1.0.0` (identity-core M1). This names the milestone target; intermediate plays use release candidates, and the tag waits for the D-11 release gate and its preprod evidence.

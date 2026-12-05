@@ -163,9 +163,9 @@ of [PR #154](https://github.com/lambdasistemi/cardano-keri/pull/154) and
 - **Enforcement on a public network.** Freeze, claim and convict settled on the
   development network only, and never through `ckeri`.
 - **Uniqueness.** Nothing in the ladder prevents two checkpoints for one AID.
-  The ledger has no AID-unicity rule today; `ckeri register` refuses an
-  already-live AID as a convenience, not as a guarantee. The registry of the
-  accepted design is what turns that into a rule.
+  The ledger has no AID-unicity rule today; the registry of the accepted
+  design is what turns that into a rule: the historical V1 `ckeri register`
+  refused an already-live AID only as a convenience, and it was removed in #622.
 
 ## Where to read next
 

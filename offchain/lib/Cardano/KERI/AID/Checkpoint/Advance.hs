@@ -100,10 +100,9 @@ data AdvanceEvidence = AdvanceEvidence
 deployment\/outref\/prior fields, the created (successor) datum's own
 key-state fields, and the evidence's witness-delta lists.
 
-Retained only for 'Cardano.KERI.Deployment.Advance.mkAdvancePackage'
-(offchain\/deployment, out of #219 phase-1 scope) — dead to
-'advancePredicate' since #219, which verifies 'aeCtrlSigs' against
-'aeEventBytes' directly. Tracked fast-follow deletion after #181.
+Retained only for the negative case of the pre-#219 preimage in
+'Cardano.KERI.AID.Checkpoint.AdvanceSpec': dead to 'advancePredicate' since
+#219, which verifies 'aeCtrlSigs' against 'aeEventBytes' directly.
 -}
 reconstructAdvanceMessage ::
     SpentCheckpoint ->

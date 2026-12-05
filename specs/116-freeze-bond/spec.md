@@ -1,5 +1,7 @@
 # #116: freeze-bond state machine
 
+> Removed in #622: the historical V1 `ckeri freeze` and `ckeri advance --deposit`; the on-chain freeze-bond behaviour remains.
+
 **Target issue**: #116 (reopened; no new issue)  
 **Base**: `main` at `2aa2d29adb79d503c40f6b9353852cf8433bafcd`
 **Status**: Ratified by A-014 — implementation in progress  

@@ -1,5 +1,7 @@
 # Story 160: land a `kli` rotation on the preprod checkpoint
 
+> Feature removed in #622: the historical V1 command this specification describes no longer exists. Kept as design history.
+
 ## Outcome
 
 A controller rotates a witnessed 2-of-5 identifier with stock keripy 1.3.5,

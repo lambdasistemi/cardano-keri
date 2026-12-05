@@ -28,11 +28,10 @@ The advance additionally carries the __incoming-set witness rule__ (#115):
 wit_cut) ++ wit_add@, survivors first in spent order, then adds in add
 order) and requires the created datum's witnesses to equal it exactly.
 
-'AdvanceMessage'\/'advanceDomain'\/'advanceMessage' are retained only for
-'Cardano.KERI.Deployment.Advance.mkAdvancePackage' (offchain\/deployment,
-out of #219 phase-1 scope) — dead to 'advanceEqualities' since #219, which
-takes the spent context and successor datum directly. Tracked fast-follow
-deletion after #181.
+'AdvanceMessage'\/'advanceDomain'\/'advanceMessage' are retained only for the
+negative case of the pre-#219 preimage ('Cardano.KERI.AID.Checkpoint.AdvanceSpec'):
+dead to 'advanceEqualities' since #219, which takes the spent context and
+successor datum directly.
 -}
 module Cardano.KERI.AID.Checkpoint.Message (
     -- * Frozen constants

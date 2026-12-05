@@ -4,10 +4,9 @@
 Module      : Cardano.KERI.CLI
 Description : Production @ckeri@ command composition
 
-The top-level 'Instructions' parser/dispatcher. Six commands
-(@deploy@\/@manifest verify@\/@register@\/@advance@\/@freeze@\/@top-up@\/@board@) are
-unchanged, reusing "Cardano.KERI.Deployment.CLI"'s existing settings/parsers/
-runners; only @status@ is new, routed through the #177 backend seam
+The top-level 'Instructions' parser/dispatcher. The commands @manifest verify@ and
+@board@ reuse "Cardano.KERI.Deployment.CLI"'s settings/parsers/runners; @status@
+is routed through the #177 backend seam
 ("Cardano.KERI.CLI.Backend") via the same 'resolveBackend' dispatch table
 'Cardano.KERI.CLI.Backend.DispatchSpec' exercises.
 -}
@@ -52,27 +51,12 @@ import Cardano.KERI.CLI.Backend.Endpoint (mkEndpointBackend)
 import Cardano.KERI.CLI.Backend.Koios (mkKoiosBackend)
 import Cardano.KERI.CLI.Backend.Local (openLocalBackend)
 import Cardano.KERI.Deployment.CLI (
-    AdvanceSettings,
     BoardInstructions (..),
-    DeploySettings,
-    FreezeSettings,
-    RegisterSettings,
-    TopUpSettings,
-    advanceSettingsParser,
     boardPostSettingsParser,
     boardRetireSettingsParser,
     boardUpdateSettingsParser,
-    deploySettingsParser,
     deploySettingsParserWithOut,
-    freezeSettingsParser,
-    registerSettingsParser,
-    runAdvance,
     runBoard,
-    runDeploy,
-    runFreeze,
-    runRegister,
-    runTopUp,
-    topUpSettingsParser,
  )
 import Cardano.KERI.Deployment.EndpointBoardManifest (
     EndpointBoardManifest,
@@ -134,12 +118,7 @@ import System.Exit (ExitCode, exitFailure)
 import System.IO (hPutStrLn, stderr)
 
 data Instructions
-    = Deploy !DeploySettings
-    | ManifestVerify !VerifySettings
-    | Register !RegisterSettings
-    | Advance !AdvanceSettings
-    | Freeze !FreezeSettings
-    | TopUp !TopUpSettings
+    = ManifestVerify !VerifySettings
     | Status !BackendSettings !RegistryReadFlags
     | List !ListSettings
     | Checkpoint !CheckpointSettings !RegistryReadFlags
@@ -212,10 +191,6 @@ instance Opt.HasParser Instructions where
             )
             $ Opt.commands
                 [ Opt.command
-                    "deploy"
-                    "Publish the M1 V1 reference scripts"
-                    (Deploy <$> Opt.subConfig "deploy" deploySettingsParser)
-                , Opt.command
                     "manifest"
                     "Operate on a release manifest"
                     ( Opt.commands
@@ -229,22 +204,6 @@ instance Opt.HasParser Instructions where
                             )
                         ]
                     )
-                , Opt.command
-                    "register"
-                    "Register a kli inception KEL on preprod"
-                    (Register <$> Opt.subConfig "register" registerSettingsParser)
-                , Opt.command
-                    "advance"
-                    "Advance a live checkpoint from a witnessed kli rotation"
-                    (Advance <$> Opt.subConfig "advance" advanceSettingsParser)
-                , Opt.command
-                    "freeze"
-                    "Freeze a live checkpoint on the controller's own later witnessed rotation"
-                    (Freeze <$> Opt.subConfig "freeze" freezeSettingsParser)
-                , Opt.command
-                    "top-up"
-                    "Add at least one premium to the pool of a live checkpoint, once per key state"
-                    (TopUp <$> Opt.subConfig "top-up" topUpSettingsParser)
                 , Opt.command
                     "status"
                     "Report an AID's checkpoint from a selected backend"
@@ -277,12 +236,7 @@ runInstructions = runInstructionsWith openRegistryKoiosRead productionResolver
 -- | The commands, with the way the rebuilt registry's provider is opened and the way its deployment is derived from the chain given.
 runInstructionsWith :: KoiosReadOpener -> RegistryResolver -> Instructions -> IO ()
 runInstructionsWith opener resolver = \case
-    Deploy settings -> runDeploy settings
     ManifestVerify settings -> runVerify settings
-    Register settings -> runRegister settings
-    Advance settings -> runAdvance settings
-    Freeze settings -> runFreeze settings
-    TopUp settings -> runTopUp settings
     Status settings flags -> withRegistryMode opener resolver flags (backendCommonSettings settings) (backendAid settings) (runBackendStatusCLI settings)
     List settings -> runBackendListCLI settings
     Checkpoint settings flags -> withRegistryMode opener resolver flags (checkpointBackendSettings settings) (checkpointAid settings) (runBackendCheckpointCLI settings)

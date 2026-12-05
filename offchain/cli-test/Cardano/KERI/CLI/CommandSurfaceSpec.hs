@@ -35,50 +35,20 @@ spec = describe "ckeri command surface" $ do
     it "refuses an invented command name the same way" $
         unrecognisedCommands ["no-such-command"]
             >>= (`shouldBe` ["no-such-command"])
-    it "recognises advance" $
-        unrecognisedCommands ["advance"] >>= (`shouldBe` [])
+    it "refuses advance: the historical V1 route is removed, registry advance is the route" $
+        unrecognisedCommands ["advance"] >>= (`shouldBe` ["advance"])
     it "recognises status" $
         unrecognisedCommands ["status"] >>= (`shouldBe` [])
-    it "recognises freeze: a hunter presents the controller's own rotation" $
-        unrecognisedCommands ["freeze"] >>= (`shouldBe` [])
-    it "recognises top-up: anyone adds at least one premium to a pool" $
-        unrecognisedCommands ["top-up"] >>= (`shouldBe` [])
-    it "offers advance --deposit: the controller restores the freeze bond with the rotation" $
-        unrecognisedArguments (advanceWith ["--deposit"]) >>= (`shouldBe` [])
-    it "offers advance --deposit-signatures: the controller supplies the signatures over the intent" $
-        unrecognisedArguments (advanceWith ["--deposit-signatures", "deposit-signatures.txt"])
-            >>= (`shouldBe` [])
-    it "reports an invented advance option as unrecognised (the control of the two above)" $
-        unrecognisedArguments (advanceWith ["--no-such-option", "x"])
-            >>= (`shouldBe` ["--no-such-option", "x"])
-
--- | The arguments of an @advance@ with its required settings, then these.
-advanceWith :: [String] -> [String]
-advanceWith extra =
-    ["advance", "--aid", "A", "--kel", "kel.json", "--store", "store"] <> extra
-
-{- | The arguments the production parser reports as unrecognised for these
-arguments, with no environment and no configuration file.
--}
-unrecognisedArguments :: [String] -> IO [String]
-unrecognisedArguments args = do
-    result <-
-        runParserOn
-            allCapabilities
-            Nothing
-            (Opt.settingsParser :: Opt.Parser Instructions)
-            (parseArgs args)
-            EnvMap.empty
-            Nothing
-    pure $ either unrecognisedOptions (const []) result
-
-unrecognisedOptions :: NonEmpty ParseError -> [String]
-unrecognisedOptions errors =
-    concat
-        [ NE.toList options
-        | ParseError{parseErrorMessage = ParseErrorUnrecognised options} <-
-            NE.toList errors
-        ]
+    it "refuses freeze: the historical V1 route is removed" $
+        unrecognisedCommands ["freeze"] >>= (`shouldBe` ["freeze"])
+    it "refuses top-up: the historical V1 route is removed" $
+        unrecognisedCommands ["top-up"] >>= (`shouldBe` ["top-up"])
+    it "refuses deploy: the historical V1 route is removed, registry deploy is the route" $
+        unrecognisedCommands ["deploy"] >>= (`shouldBe` ["deploy"])
+    it "refuses register: the historical V1 route is removed, registry register is the route" $
+        unrecognisedCommands ["register"] >>= (`shouldBe` ["register"])
+    it "still recognises board: the endpoint board stays" $
+        unrecognisedCommands ["board"] >>= (`shouldBe` [])
 
 {- | The command names the production parser reports as unrecognised for
 these arguments, with no environment and no configuration file.

@@ -24,7 +24,6 @@ import Cardano.KERI.Deployment.KEL (
     StreamEvent (..),
     jointRotationOverWriter,
     parseInceptionExport,
-    parseIndexedSignatureLines,
     parseRotationExport,
     replayJointWriter,
     streamEvents,
@@ -130,26 +129,6 @@ spec =
                 aeWitAdd (rotationEvidence parsed) `shouldSatisfyLength` 0
                 BS.take 44 (BS.drop 91 (aeEventBytes $ rotationEvidence parsed))
                     `shouldBe` "EDujsIfURabzXyyBulukdlPkG_BX9d4px6VEQFMd33zT"
-
-            it "decodes bare indexed CESR controller-signature lines" $ do
-                path <-
-                    getDataFileName
-                        "deployment-test/fixtures/kli-export-2-of-5-rotation.cesr"
-                bytes <- BS.readFile path
-                let afterCounter =
-                        BS.drop 4 $
-                            snd $
-                                BS.breakSubstring "-AAFA" bytes
-                    token = BS.take 88 afterCounter
-                signatures <-
-                    either
-                        fail
-                        pure
-                        (parseIndexedSignatureLines $ token <> "\n")
-                map fst signatures `shouldBe` [0]
-                map (BS.length . snd) signatures `shouldBe` [64]
-                parseIndexedSignatureLines ("1. " <> token)
-                    `shouldSatisfy` isLeft
 
 load :: FilePath -> IO InceptionExport
 load name = do

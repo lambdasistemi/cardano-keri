@@ -361,10 +361,6 @@
           # the local write-path atomicity/reference/settlement proof.
           publisher-migration-tests-exe =
             project.hsPkgs.cardano-keri.components.tests.publisher-migration-tests;
-          registration-migration-tests-exe =
-            project.hsPkgs.cardano-keri.components.tests.registration-migration-tests;
-          advance-migration-tests-exe =
-            project.hsPkgs.cardano-keri.components.tests.advance-migration-tests;
           board-migration-tests-exe =
             project.hsPkgs.cardano-keri.components.tests.board-migration-tests;
           local-write-path-tests-exe =
@@ -439,113 +435,15 @@
             ${indexer-tests-runner}/bin/indexer-tests
             touch $out
           '';
-          # #240 T240-S1-01/03: one flake-owned command running the five
-          # base-oracle capture suites (must all pass) alongside the local
-          # write-path atomicity/reference/settlement proof (must fail with
-          # EXACTLY its three named RED examples, never an unrelated
-          # failure) -- N-005/N-006/N-007/N-008. `nix run` inherits the
-          # caller's environment, so CKERI_PARITY_ORACLE_DIR set by the
-          # caller reaches Cardano.KERI.Deployment.ParityOracle.Capture
-          # unchanged; this app never sets it itself. Not wired as a
-          # `checks` entry: a sandboxed `nix flake check` run has no
-          # writable CKERI_PARITY_ORACLE_DIR and no reason to assert a
-          # fixed RED shape forever -- once T240-S1 lands GREEN this
-          # exact script becomes obsolete, unlike the permanent
-          # `local-write-path-check` T240-S1-13 will add.
-          local-write-path-oracle-runner = pkgs.writeShellApplication {
-            name = "local-write-path-oracle";
-            runtimeInputs = [
-              publisher-migration-tests-exe
-              registration-migration-tests-exe
-              advance-migration-tests-exe
-              board-migration-tests-exe
-              local-write-path-tests-exe
-              pkgs.coreutils
-              pkgs.gnugrep
-            ];
-            text = ''
-              : "''${CKERI_PARITY_ORACLE_DIR:?CKERI_PARITY_ORACLE_DIR must be set}"
-              status=0
-
-              for suite in \
-                publisher-migration-tests \
-                registration-migration-tests \
-                advance-migration-tests \
-                board-migration-tests; do
-                echo "=== $suite (must pass) ==="
-                "$suite" && ok=1 || ok=0
-                if [ "$ok" -ne 1 ]; then
-                  echo "FAIL: $suite was expected to pass (base-oracle capture)" >&2
-                  status=1
-                fi
-              done
-
-              echo "=== local-write-path-tests (expected RED) ==="
-              lwp_output="$(local-write-path-tests 2>&1)" && lwp_exit=0 || lwp_exit=$?
-              echo "$lwp_output"
-              if [ "$lwp_exit" -eq 0 ]; then
-                echo "FAIL: local-write-path-tests unexpectedly GREEN" >&2
-                status=1
-              else
-                missing=0
-                for marker in \
-                  "should derive the live reference output instead of reporting UnsupportedOperation" \
-                  "capSettlementObserver's probe should reflect a live matching asset output" \
-                  "capTransactionSettled should reflect a live tracked output of the exact tx id"; do
-                  if ! grep -qF "$marker" <<<"$lwp_output"; then
-                    echo "FAIL: expected RED example not found: $marker" >&2
-                    missing=1
-                  fi
-                done
-                if ! grep -qE ' 3 failures?$' <<<"$lwp_output"; then
-                  echo "FAIL: expected exactly 3 failures in local-write-path-tests" >&2
-                  missing=1
-                fi
-                if [ "$missing" -ne 0 ]; then
-                  status=1
-                fi
-              fi
-
-              echo "=== verifying 7 base-oracle capture files under $CKERI_PARITY_ORACLE_DIR ==="
-              for shape in premint register advance publish board-post board-update board-retire; do
-                for ext in txid txbody.cbor.hex; do
-                  f="$CKERI_PARITY_ORACLE_DIR/$shape.$ext"
-                  if [ ! -s "$f" ]; then
-                    echo "FAIL: missing or empty capture file: $f" >&2
-                    status=1
-                  fi
-                done
-              done
-
-              exit "$status"
-            '';
-          };
           # #240 T240-S1-13: the permanent local-write-path family gate.
-          # Runs the same five suites 'local-write-path-oracle' proved RED
-          # against at build 8 (evidence/build8), this time requiring every
-          # one GREEN with a non-zero example count -- positive proof; an
-          # empty, skipped, timed-out, or unclassifiable population fails
-          # closed, never a silent pass (INV-240-SWEEP/the #240 mandate).
-          # Unlike 'local-write-path-oracle' (a disposable, mutation-only,
-          # fixed-RED-shape proof retired once this candidate compiles and
-          # never wired into `checks`), this is the permanent gate
-          # `just ci-offchain`/`./gate.sh` runs every time -- the root
+          # Runs the local-write-path suites of the kept writes (the publisher,
+          # the endpoint board and the local write path), requiring every one
+          # GREEN with a non-zero example count -- positive proof; an empty,
+          # skipped, timed-out, or unclassifiable population fails closed,
+          # never a silent pass (INV-240-SWEEP/the #240 mandate). This is the
+          # permanent gate `just ci-offchain`/`./gate.sh` runs every time -- the root
           # `local-write-path-check` recipe gate.sh's own preflight looks
           # for by name.
-          # A-002 ruling 2 / NOTE-018 item 2: `local-write-path-tests` proves
-          # `runDeployWith`'s complete non-degenerate entrypoint property, and
-          # that entrypoint begins at `loadArtifacts` -> `deriveV1Scripts`,
-          # which APPLIES parameters through `uncheckedDeserialiseUPLC` and so
-          # needs the real compiled blueprint -- an arbitrary hex string (which
-          # suffices for `deriveBoardScript`) cannot reach it. The suite is
-          # therefore given the SAME real `KERI_CHECKPOINT_BLUEPRINT` the
-          # deployment-tests runner already receives, in both the permanent
-          # gate runner below and the development shell, so the gate command
-          # and the focused `nix develop -c cabal run local-write-path-tests`
-          # command observe the identical binding rather than one passing where
-          # the other fails. Empty when the blueprint is unavailable for this
-          # system; the runner fails closed on that rather than running a
-          # silently reduced suite.
           keriBlueprintPath =
             if (e2eWiring ? blueprint) then "${e2eWiring.blueprint}" else "";
 
@@ -580,8 +478,7 @@
 
           # The board manifest the packaged runners export (`deploymentTestsRunner`, `derivedControls`): the development shell
           # must observe the same value, or the endpoint-board example passes under one command and fails under the other.
-          keriBoardManifestPath =
-            "${inputs.deployPreprod}/board-manifest.json";
+          keriBoardManifestPath = "${inputs.deployPreprod}/board-manifest.json";
 
           # #266 MOD-266-COMPILER-SURFACE. The packaged counterpart of the
           # dev-shell bindings above: the compiler environment the public-surface
@@ -617,8 +514,6 @@
             name = "local-write-path-check";
             runtimeInputs = [
               publisher-migration-tests-exe
-              registration-migration-tests-exe
-              advance-migration-tests-exe
               board-migration-tests-exe
               local-write-path-tests-exe
               cli-tests-exe
@@ -636,24 +531,13 @@
               # never an ambient/caller directory.
               cd ${./.}
 
-              # A-002 ruling 2: exact binding, fail closed. An unset or empty
-              # blueprint would make `runDeployWith`'s entrypoint example fail
-              # for a harness reason rather than a candidate reason, which is
-              # precisely the degeneracy T240-S1-14 finding 2 reported.
               # #266: the compiler environment for the public-surface guard's
               # GHC session, in the same two bindings the dev shell exports.
               export KERI_PUBLIC_SURFACE_GHC_LIBDIR="${surfaceGhcLibdir}"
               export KERI_PUBLIC_SURFACE_PACKAGE_DBS="${surfacePackageDb}"
 
-              export KERI_CHECKPOINT_BLUEPRINT="${keriDeployedBlueprintPath}"
-              export KERI_ATTESTED_BLUEPRINT="${keriBlueprintPath}"
-              export KERI_HISTORICAL_ATTESTED_BLUEPRINT="${./attested-generation/plutus.json}"
-              if [ ! -s "$KERI_CHECKPOINT_BLUEPRINT" ]; then
-                echo "FAIL: KERI_CHECKPOINT_BLUEPRINT is unset or empty; runDeployWith's complete entrypoint property cannot run" >&2
-                exit 1
-              fi
 
-              # #263: the DISTINCT board binding, same fail-closed contract.
+              # #263: the board binding, fail closed.
               # Board post/update/retire seed their reference row with the
               # recovered deployed script; without this the three complete
               # read-set proofs cannot run at all.
@@ -662,14 +546,10 @@
                 echo "FAIL: KERI_BOARD_BLUEPRINT is unset or empty; the board post/update/retire read-set proofs cannot run" >&2
                 exit 1
               fi
-              if [ "$KERI_BOARD_BLUEPRINT" = "$KERI_CHECKPOINT_BLUEPRINT" ]; then
-                echo "FAIL: KERI_BOARD_BLUEPRINT aliases KERI_CHECKPOINT_BLUEPRINT (DATA-INV-263-03)" >&2
-                exit 1
-              fi
 
               status=0
 
-              # N-031 item 1: `cli-tests` (not just the five migration
+              # N-031 item 1: `cli-tests` (not just the migration
               # suites) is the compiled boundary instrument -- it is the
               # test-suite carrying `WriteCompositionBoundarySpec`, whose
               # positive control and `write-composition` Cabal-dependency
@@ -678,8 +558,6 @@
               # mean the permanent gate never re-proves that boundary.
               for suite in \
                 publisher-migration-tests \
-                registration-migration-tests \
-                advance-migration-tests \
                 board-migration-tests \
                 local-write-path-tests \
                 cli-tests; do
@@ -714,7 +592,6 @@
                 status=1
               else
                 for verb in \
-                  runDeploy runRegister runAdvance \
                   runBoardDeploy runBoardPost runBoardUpdate runBoardRetire; do
                   count=0
                   count="$(grep -cE "^$verb ::" "$cli_file" || true)"
@@ -755,9 +632,6 @@
                 fi
               }
               echo "=== packaged write-surface help census (T240-S1-02/05) ==="
-              write_help_check deploy deploy
-              write_help_check register register
-              write_help_check advance advance
               write_help_check board-deploy board deploy
               write_help_check board-post board post
               write_help_check board-update board update
@@ -904,12 +778,15 @@
               # This check is meaningful now, not only after migration: it is the exact
               # regression a reintroduced forbidden import must trip.
               builder_modules=(
-                  Cardano/KERI/Deployment/AdvanceTransaction.hs
                   Cardano/KERI/Deployment/EndpointBoardTransaction.hs
                   Cardano/KERI/Deployment/Publisher.hs
                   Cardano/KERI/Deployment/Registration.hs
               )
               builder_paths=("''${builder_modules[@]/#/deployment/}")
+              # a builder input that is absent must fail the check, not read as "no violation" (rg exits 2 on a missing path and the `if` takes that as false)
+              for builder_path in "''${builder_paths[@]}"; do
+                  [[ -f "$builder_path" ]] || fail "declared builder module is absent or not a regular file: $builder_path"
+              done
               if rg -n 'Cardano\.KERI\.(Deployment\.ChainIndex|ChainQuery\.(Koios|Local)|Indexer\.Query)' "''${builder_paths[@]}"; then
                   fail "a transaction builder still imports a concrete query provider (INV-257-BUILDER, T257-S1-03/04 not yet complete)"
               fi
@@ -1021,31 +898,35 @@
           # The flake input that supplies Singular's development chain and the cabal pin of Singular's library are one revision: the two
           # records cannot drift. The check reads the revision of the input and the tag of every cabal project of this directory, and it
           # has a control that refuses a different revision.
-          singular-pin-agreement-check =
-            let
-              checker = pkgs.writeShellApplication {
-                name = "check-singular-pin";
-                runtimeInputs = [ pkgs.gawk ];
-                text = ''
-                  rev=$1
-                  shift
-                  for project in "$@"; do
-                    tag=$(awk '/location: https:\/\/github.com\/lambdasistemi\/singular$/ { found = 1 } found && /tag:/ { print $2; exit }' "$project")
-                    [ -n "$tag" ] || { echo "no Singular tag in $project" >&2; exit 2; }
-                    [ "$tag" = "$rev" ] || { echo "the flake input of Singular is at $rev and $project pins $tag" >&2; exit 1; }
-                  done
-                '';
-              };
-            in
-            pkgs.runCommand "singular-pin-agreement" { } ''
-              ${checker}/bin/check-singular-pin ${inputs.singularDevnet.rev} ${./cabal.project} ${./cabal.project.devshell}
-              ${checker}/bin/check-singular-pin ${inputs.singularBlueprint.rev} ${./cabal.project} ${./cabal.project.devshell}
-              if ${checker}/bin/check-singular-pin 0000000000000000000000000000000000000000 ${./cabal.project} 2> /dev/null; then
-                echo "control: a drifted revision was accepted" >&2
-                exit 1
-              fi
-              touch $out
-            '';
+          singular-pin-agreement-check = let
+            checker = pkgs.writeShellApplication {
+              name = "check-singular-pin";
+              runtimeInputs = [ pkgs.gawk ];
+              text = ''
+                rev=$1
+                shift
+                for project in "$@"; do
+                  tag=$(awk '/location: https:\/\/github.com\/lambdasistemi\/singular$/ { found = 1 } found && /tag:/ { print $2; exit }' "$project")
+                  [ -n "$tag" ] || { echo "no Singular tag in $project" >&2; exit 2; }
+                  [ "$tag" = "$rev" ] || { echo "the flake input of Singular is at $rev and $project pins $tag" >&2; exit 1; }
+                done
+              '';
+            };
+          in pkgs.runCommand "singular-pin-agreement" { } ''
+            ${checker}/bin/check-singular-pin ${inputs.singularDevnet.rev} ${
+              ./cabal.project
+            } ${./cabal.project.devshell}
+            ${checker}/bin/check-singular-pin ${inputs.singularBlueprint.rev} ${
+              ./cabal.project
+            } ${./cabal.project.devshell}
+            if ${checker}/bin/check-singular-pin 0000000000000000000000000000000000000000 ${
+              ./cabal.project
+            } 2> /dev/null; then
+              echo "control: a drifted revision was accepted" >&2
+              exit 1
+            fi
+            touch $out
+          '';
           query-algebra-check = pkgs.runCommand "query-algebra-check" {
             nativeBuildInputs = [ pkgs.glibcLocales ];
             LANG = "C.UTF-8";
@@ -1292,35 +1173,36 @@
             # threshold codec. It fails on any disagreement that is not a named,
             # ticketed exception, and its controls (a flipped verdict, a missing
             # receipt, a stale exception) must each turn the acceptance red.
-            keripyAdmissionCheck = let
-              fixtures = inputs.keriFixtures.packages.${system};
-            in pkgs.runCommand "keripy-admission" {
-              nativeBuildInputs = [
-                aikenPkgs.aiken
-                inputs.leanModel.packages.${system}.lean
-                pkgs.bash
-                pkgs.coreutils
-                pkgs.gawk
-                pkgs.glibcLocales
-                pkgs.gnused
-                pkgs.util-linux
-              ];
-              LANG = "C.UTF-8";
-              LC_ALL = "C.UTF-8";
-              PYTHON = "${fixtures.venv}/bin/python";
-              SODIUM_LIB = "${fixtures.libsodium}/lib/libsodium.so";
-              LEAN_MODEL = "${inputs.leanModel}";
-              ONCHAIN_STAGED = "${onchainStaged}";
-            } ''
-              export HOME="$TMPDIR"
-              bash ${inputs.keriFixtures}/admission/live.sh "$TMPDIR/run"
-              cp -r "$TMPDIR/run" "$out"
-            '';
+            keripyAdmissionCheck =
+              let fixtures = inputs.keriFixtures.packages.${system};
+              in pkgs.runCommand "keripy-admission" {
+                nativeBuildInputs = [
+                  aikenPkgs.aiken
+                  inputs.leanModel.packages.${system}.lean
+                  pkgs.bash
+                  pkgs.coreutils
+                  pkgs.gawk
+                  pkgs.glibcLocales
+                  pkgs.gnused
+                  pkgs.util-linux
+                ];
+                LANG = "C.UTF-8";
+                LC_ALL = "C.UTF-8";
+                PYTHON = "${fixtures.venv}/bin/python";
+                SODIUM_LIB = "${fixtures.libsodium}/lib/libsodium.so";
+                LEAN_MODEL = "${inputs.leanModel}";
+                ONCHAIN_STAGED = "${onchainStaged}";
+              } ''
+                export HOME="$TMPDIR"
+                bash ${inputs.keriFixtures}/admission/live.sh "$TMPDIR/run"
+                cp -r "$TMPDIR/run" "$out"
+              '';
             cardanoNode = inputs.cardano-node.packages.${system}.cardano-node;
             e2eExe = project.hsPkgs.cardano-keri.components.tests.e2e-tests;
             ckeriExe = project.hsPkgs.cardano-keri.components.exes.ckeri;
             # the test helper that inspects an unsigned bundle against the chain before it is signed (not a product command)
-            inspectorExe = project.hsPkgs.cardano-keri.components.exes.ckeri-inspect-bundle;
+            inspectorExe =
+              project.hsPkgs.cardano-keri.components.exes.ckeri-inspect-bundle;
             deploymentTestsExe =
               project.hsPkgs.cardano-keri.components.tests.deployment-tests;
             ckeriRunner = pkgs.writeShellApplication {
@@ -1333,7 +1215,9 @@
                 # observer-era derivations refuse until a deployment path
                 # publishes it. `--blueprint` and CKERI_BLUEPRINT override.
                 export CKERI_BLUEPRINT="''${CKERI_BLUEPRINT:-${keriDeployedBlueprintPath}}"
-                export KERI_HISTORICAL_ATTESTED_BLUEPRINT="${./attested-generation/plutus.json}"
+                export KERI_HISTORICAL_ATTESTED_BLUEPRINT="${
+                  ./attested-generation/plutus.json
+                }"
                 export SSL_CERT_FILE="''${SSL_CERT_FILE:-${pkgs.cacert}/etc/ssl/certs/ca-bundle.crt}"
                 exec ${ckeriExe}/bin/ckeri "$@"
               '';
@@ -1344,9 +1228,13 @@
               text = ''
                 export KERI_CHECKPOINT_BLUEPRINT="${keriDeployedBlueprintPath}"
                 export KERI_ATTESTED_BLUEPRINT="${blueprint}"
-                export KERI_SINGULAR_DEVNET="${inputs.singularDevnet.packages.${system}.devnet}/bin/devnet"
+                export KERI_SINGULAR_DEVNET="${
+                  inputs.singularDevnet.packages.${system}.devnet
+                }/bin/devnet"
                 export KERI_SINGULAR_GENESIS_DIR="${inputs.singularDevnet}/e2e-test/genesis"
-                export KERI_HISTORICAL_ATTESTED_BLUEPRINT="${./attested-generation/plutus.json}"
+                export KERI_HISTORICAL_ATTESTED_BLUEPRINT="${
+                  ./attested-generation/plutus.json
+                }"
                 export KERI_BOARD_MANIFEST="${inputs.deployPreprod}/board-manifest.json"
                 # #263: the recovered deployed board artifact, distinct from
                 # the source-built checkpoint blueprint above.
@@ -1386,9 +1274,13 @@
                 # the blueprint of the deployed generation, unless a control names another to be judged
                 export KERI_CHECKPOINT_BLUEPRINT="''${KERI_CHECKPOINT_BLUEPRINT:-${keriDeployedBlueprintPath}}"
                 export KERI_ATTESTED_BLUEPRINT="${blueprint}"
-                export KERI_SINGULAR_DEVNET="${inputs.singularDevnet.packages.${system}.devnet}/bin/devnet"
+                export KERI_SINGULAR_DEVNET="${
+                  inputs.singularDevnet.packages.${system}.devnet
+                }/bin/devnet"
                 export KERI_SINGULAR_GENESIS_DIR="${inputs.singularDevnet}/e2e-test/genesis"
-                export KERI_HISTORICAL_ATTESTED_BLUEPRINT="${./attested-generation/plutus.json}"
+                export KERI_HISTORICAL_ATTESTED_BLUEPRINT="${
+                  ./attested-generation/plutus.json
+                }"
                 export KERI_BOARD_MANIFEST="${inputs.deployPreprod}/board-manifest.json"
                 export KERI_BOARD_BLUEPRINT="${inputs.deployPreprod}/endpoint-board-blueprint.json"
                 exec ${deploymentTestsExe}/bin/deployment-tests "$@"
@@ -1421,27 +1313,28 @@
             # 3k/f, Singular's Assemble.hs:239-245 and NetworkTime.hs:352-412). Singular's devnet takes its protocol-11 genesis from E2E_GENESIS_DIR_PROTOCOL_11 and its wrapper only
             # sets a default (Singular offchain/flake.nix:316-321), so the journeys name this copy and every other journey keeps Singular's. The build breaks if a pinned
             # genesis differs from the copy in anything but that one field.
-            pv11LongEpochGenesis = pkgs.runCommand "keri-pv11-long-epoch-genesis" {
-              nativeBuildInputs = [ pkgs.coreutils pkgs.jq ];
-            } ''
-              cp -rL ${inputs.singularDevnet}/e2e-test/genesis-protocol-11 "$out"
-              chmod -R u+w "$out"
-              source=${inputs.singularDevnet}/e2e-test/genesis-protocol-11/shelley-genesis.json
-              target="$out/shelley-genesis.json"
+            pv11LongEpochGenesis =
+              pkgs.runCommand "keri-pv11-long-epoch-genesis" {
+                nativeBuildInputs = [ pkgs.coreutils pkgs.jq ];
+              } ''
+                cp -rL ${inputs.singularDevnet}/e2e-test/genesis-protocol-11 "$out"
+                chmod -R u+w "$out"
+                source=${inputs.singularDevnet}/e2e-test/genesis-protocol-11/shelley-genesis.json
+                target="$out/shelley-genesis.json"
 
-              test "$(${pkgs.jq}/bin/jq -r '.epochLength' "$source")" = 100
-              ${pkgs.jq}/bin/jq '.epochLength = 500' "$source" > "$target.new"
-              mv "$target.new" "$target"
-              test "$(${pkgs.jq}/bin/jq -r '.epochLength' "$target")" = 500
+                test "$(${pkgs.jq}/bin/jq -r '.epochLength' "$source")" = 100
+                ${pkgs.jq}/bin/jq '.epochLength = 500' "$source" > "$target.new"
+                mv "$target.new" "$target"
+                test "$(${pkgs.jq}/bin/jq -r '.epochLength' "$target")" = 500
 
-              ${pkgs.jq}/bin/jq -S 'del(.epochLength)' "$source" > source.rest
-              ${pkgs.jq}/bin/jq -S 'del(.epochLength)' "$target" > target.rest
-              cmp source.rest target.rest
-              # nothing else of the directory differs either
-              for f in $(cd ${inputs.singularDevnet}/e2e-test/genesis-protocol-11 && find . -type f ! -name shelley-genesis.json); do
-                cmp "${inputs.singularDevnet}/e2e-test/genesis-protocol-11/$f" "$out/$f"
-              done
-            '';
+                ${pkgs.jq}/bin/jq -S 'del(.epochLength)' "$source" > source.rest
+                ${pkgs.jq}/bin/jq -S 'del(.epochLength)' "$target" > target.rest
+                cmp source.rest target.rest
+                # nothing else of the directory differs either
+                for f in $(cd ${inputs.singularDevnet}/e2e-test/genesis-protocol-11 && find . -type f ! -name shelley-genesis.json); do
+                  cmp "${inputs.singularDevnet}/e2e-test/genesis-protocol-11/$f" "$out/$f"
+                done
+              '';
             # One strict-PATH app exposed twice (apps.e2e via nix run +
             # checks.e2e via a runCommand that invokes it), modeled on
             # cardano-tx-tools/nix/checks.nix. E2E_GENESIS_DIR is the stock
@@ -1452,19 +1345,26 @@
               name = "e2e";
               # Strict PATH: the E2E executable AND the node binary it spawns
               # must both be listed so the app is self-contained.
-              runtimeInputs = [ e2eExe cardanoNode ckeriRunner pkgs.coreutils pkgs.which ];
+              runtimeInputs =
+                [ e2eExe cardanoNode ckeriRunner pkgs.coreutils pkgs.which ];
               text = ''
                 export E2E_GENESIS_DIR="${inputs.cardano-node-clients}/e2e-test/genesis"
                 export KERI_CAGE_BLUEPRINT="${blueprint}"
                 export KERI_CHECKPOINT_BLUEPRINT="${keriDeployedBlueprintPath}"
                 export KERI_TEST_RELEASE_BLUEPRINT="${testReleaseBlueprint}"
                 export KERI_ATTESTED_BLUEPRINT="${blueprint}"
-                export KERI_SINGULAR_DEVNET="${inputs.singularDevnet.packages.${system}.devnet}/bin/devnet"
+                export KERI_SINGULAR_DEVNET="${
+                  inputs.singularDevnet.packages.${system}.devnet
+                }/bin/devnet"
                 # the external route of the registry journey: Singular's own offline signing and submission, and the helper that inspects a bundle before it is signed
-                export KERI_SINGULAR="${inputs.singularDevnet.packages.${system}.singular}/bin/singular"
+                export KERI_SINGULAR="${
+                  inputs.singularDevnet.packages.${system}.singular
+                }/bin/singular"
                 export KERI_INSPECT_BUNDLE="${inspectorExe}/bin/ckeri-inspect-bundle"
                 export KERI_SINGULAR_GENESIS_DIR="${inputs.singularDevnet}/e2e-test/genesis"
-                export KERI_HISTORICAL_ATTESTED_BLUEPRINT="${./attested-generation/plutus.json}"
+                export KERI_HISTORICAL_ATTESTED_BLUEPRINT="${
+                  ./attested-generation/plutus.json
+                }"
                 cd "${inputs.cardano-node-clients}"
                 e2e-tests --fail-on=empty --match "through a full handover"
                 if [[ "''${1:-}" == "--joint-witness-only" ]]; then exit 0; fi
@@ -1506,7 +1406,8 @@
             # Not part of checks.e2e; `nix run .#e2e-registry-timing` measures.
             timingRunner = pkgs.writeShellApplication {
               name = "e2e-registry-timing";
-              runtimeInputs = [ e2eExe cardanoNode ckeriRunner pkgs.coreutils pkgs.which ];
+              runtimeInputs =
+                [ e2eExe cardanoNode ckeriRunner pkgs.coreutils pkgs.which ];
               text = ''
                 # one genesis for the journey and for Singular's chain: the timing copy, never the stock one
                 export E2E_GENESIS_DIR="${timingGenesis}"
@@ -1521,8 +1422,12 @@
                 export KERI_CAGE_BLUEPRINT="${blueprint}"
                 export KERI_CHECKPOINT_BLUEPRINT="${keriDeployedBlueprintPath}"
                 export KERI_ATTESTED_BLUEPRINT="${blueprint}"
-                export KERI_SINGULAR_DEVNET="${inputs.singularDevnet.packages.${system}.devnet}/bin/devnet"
-                export KERI_HISTORICAL_ATTESTED_BLUEPRINT="${./attested-generation/plutus.json}"
+                export KERI_SINGULAR_DEVNET="${
+                  inputs.singularDevnet.packages.${system}.devnet
+                }/bin/devnet"
+                export KERI_HISTORICAL_ATTESTED_BLUEPRINT="${
+                  ./attested-generation/plutus.json
+                }"
                 cd "${inputs.cardano-node-clients}"
                 exec e2e-tests --fail-on=empty --match "#351 measurement" "$@"
               '';
@@ -1530,18 +1435,29 @@
             # The registry deployment on Singular's development chain through each way of signing it that the command offers; see the script.
             deployRoutesRunner = pkgs.writeShellApplication {
               name = "journey-deploy-routes";
-              runtimeInputs = [ pkgs.coreutils pkgs.curl pkgs.jq inputs.cardano-node.packages.${system}.cardano-cli ];
+              runtimeInputs = [
+                pkgs.coreutils
+                pkgs.curl
+                pkgs.jq
+                inputs.cardano-node.packages.${system}.cardano-cli
+              ];
               text = ''
                 # Singular's own development genesis, from the pinned source the package comes from, supplied here by name
                 export E2E_GENESIS_DIR="${inputs.singularDevnet}/e2e-test/genesis"
                 # the window checks the journeys that sign outside the run share (tested on their own by test-journey-guards.sh)
                 export JOURNEY_GUARDS="${./e2e/journey-guards.sh}"
                 exec bash ${./e2e/journey-deploy-routes.sh} \
-                  ${inputs.singularDevnet.packages.${system}.devnet}/bin/devnet \
-                  ${inputs.singularDevnet.packages.${system}.singular}/bin/singular \
+                  ${
+                    inputs.singularDevnet.packages.${system}.devnet
+                  }/bin/devnet \
+                  ${
+                    inputs.singularDevnet.packages.${system}.singular
+                  }/bin/singular \
                   ${ckeriExe}/bin/ckeri \
                   ${blueprint} \
-                  ${inputs.singularBlueprint.packages.${system}.open-datum-blueprint} \
+                  ${
+                    inputs.singularBlueprint.packages.${system}.open-datum-blueprint
+                  } \
                   ${inspectorExe}/bin/ckeri-inspect-bundle
               '';
             };
@@ -1556,8 +1472,12 @@
                 export E2E_GENESIS_DIR_PROTOCOL_11="${pv11LongEpochGenesis}"
                 export JOURNEY_GUARDS="${./e2e/journey-guards.sh}"
                 exec bash ${./e2e/journey-independent-register.sh} \
-                  ${inputs.singularDevnet.packages.${system}.devnet}/bin/devnet \
-                  ${inputs.singularDevnet.packages.${system}.singular}/bin/singular \
+                  ${
+                    inputs.singularDevnet.packages.${system}.devnet
+                  }/bin/devnet \
+                  ${
+                    inputs.singularDevnet.packages.${system}.singular
+                  }/bin/singular \
                   ${ckeriExe}/bin/ckeri \
                   ${blueprint} \
                   ${./deployment-test/fixtures/keripy-joint-handover.cesr} \
@@ -1588,9 +1508,13 @@
                 export E2E_GENESIS_DIR="${inputs.cardano-node-clients}/e2e-test/genesis"
                 export KERI_CHECKPOINT_BLUEPRINT="${keriDeployedBlueprintPath}"
                 export KERI_ATTESTED_BLUEPRINT="${blueprint}"
-                export KERI_SINGULAR_DEVNET="${inputs.singularDevnet.packages.${system}.devnet}/bin/devnet"
+                export KERI_SINGULAR_DEVNET="${
+                  inputs.singularDevnet.packages.${system}.devnet
+                }/bin/devnet"
                 export KERI_SINGULAR_GENESIS_DIR="${inputs.singularDevnet}/e2e-test/genesis"
-                export KERI_HISTORICAL_ATTESTED_BLUEPRINT="${./attested-generation/plutus.json}"
+                export KERI_HISTORICAL_ATTESTED_BLUEPRINT="${
+                  ./attested-generation/plutus.json
+                }"
                 cd "${inputs.cardano-node-clients}"
                 exec e2e-tests --match "#175 follower live leg" "$@"
               '';
@@ -1652,7 +1576,8 @@
           in {
             inherit blueprint onchainSrc ckeriRunner deploymentTestsCheck
               deploymentTestsRunner derivedControls runner followerRunner check
-              sweepRunner sweepConsistency timingRunner deployRoutesRunner independentRegisterRunner keripyAdmissionCheck
+              sweepRunner sweepConsistency timingRunner deployRoutesRunner
+              independentRegisterRunner keripyAdmissionCheck
               testReleaseBlueprint testReleaseCheck;
           });
 
@@ -2213,12 +2138,6 @@
           packages = {
             unit-tests = unit-tests-exe;
             indexer-tests = indexer-tests-exe;
-            # #240 N-045: focused packaged (not devshell) exercise of the
-            # register-preflight fixture repair, exposed the same way
-            # unit-tests/indexer-tests already are, so `nix run` builds
-            # and executes it against the real flake package environment
-            # without spending the full local-write-path-check command.
-            registration-migration-tests = registration-migration-tests-exe;
             ckeri-query = ckeri-query-exe;
             format = format-runner;
             format-check = format-check-runner;
@@ -2327,11 +2246,6 @@
               type = "app";
               program = "${backend-check-runner}/bin/backend-check";
             };
-            local-write-path-oracle = {
-              type = "app";
-              program =
-                "${local-write-path-oracle-runner}/bin/local-write-path-oracle";
-            };
             local-write-path-check = {
               type = "app";
               program =
@@ -2378,11 +2292,13 @@
             };
             journey-deploy-routes = {
               type = "app";
-              program = "${e2eWiring.deployRoutesRunner}/bin/journey-deploy-routes";
+              program =
+                "${e2eWiring.deployRoutesRunner}/bin/journey-deploy-routes";
             };
             journey-independent-register = {
               type = "app";
-              program = "${e2eWiring.independentRegisterRunner}/bin/journey-independent-register";
+              program =
+                "${e2eWiring.independentRegisterRunner}/bin/journey-independent-register";
             };
           } // pkgs.lib.optionalAttrs (blasterWiring ? runner) {
             blaster = {
@@ -2411,7 +2327,8 @@
           devShells.default = project.shell.overrideAttrs (_previous: {
             KERI_CHECKPOINT_BLUEPRINT = keriDeployedBlueprintPath;
             KERI_ATTESTED_BLUEPRINT = keriBlueprintPath;
-            KERI_HISTORICAL_ATTESTED_BLUEPRINT = "${./attested-generation/plutus.json}";
+            KERI_HISTORICAL_ATTESTED_BLUEPRINT =
+              "${./attested-generation/plutus.json}";
             # #263: same reasoning as the line above -- the focused commands
             # `nix develop -c cabal run local-write-path-tests` and
             # `... deployment-tests` must observe the SAME board binding the

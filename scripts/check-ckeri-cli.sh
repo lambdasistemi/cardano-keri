@@ -15,62 +15,19 @@ mkdir "$outside"
 
 "$worktree/scripts/check-ckeri-closure-no-cli.sh" "$ckeri"
 
-"$ckeri" --help | grep -q "deploy"
-"$ckeri" --help | grep -q "manifest"
-"$ckeri" --help | grep -q "register"
-"$ckeri" --help | grep -q "advance"
-"$ckeri" --help | grep -q "freeze"
-"$ckeri" --help | grep -q "top-up"
-"$ckeri" --help | grep -q "status"
-"$ckeri" deploy --help | grep -q -- "--node-socket"
-"$ckeri" deploy --help | grep -q "CKERI_NODE_SOCKET"
+top_help="$("$ckeri" --help | sed 's/\x1b\[[0-9;]*m//g')"
+# the command list names exactly the kept commands, as lines of the "Available commands" block; the five removed V1 commands are not listed (the control: each kept name is found by the same pattern)
+for listed in manifest status list checkpoint payer board registry; do
+  grep -qE "^  $listed +[A-Z]" <<<"$top_help" || { printf 'ckeri --help does not list the command %s\n' "$listed" >&2; exit 1; }
+done
+for removed in deploy register advance freeze top-up; do
+  if grep -qE "^  $removed +[A-Z]" <<<"$top_help"; then printf 'ckeri --help still lists the removed command %s\n' "$removed" >&2; exit 1; fi
+done
 "$ckeri" manifest verify --help | grep -q -- "--manifest"
 "$ckeri" manifest verify --help | grep -q "CKERI_MANIFEST"
 "$ckeri" manifest verify --help | grep -q -- "--koios-token"
 "$ckeri" manifest verify --help | grep -q "KOIOS_TOKEN"
-"$ckeri" register --help | grep -q -- "--kel"
-"$ckeri" register --help | grep -q "CKERI_KEL"
-"$ckeri" register --help | grep -q -- "--payer"
-"$ckeri" register --help | grep -q "CKERI_PAYER"
-"$ckeri" register --help | grep -q "allow-unlisted-witnesses"
-"$ckeri" register --help | grep -q "CKERI_ALLOW_UNLISTED_WITNESSES"
-"$ckeri" register --help | grep -q "allow-existing-checkpoint"
-"$ckeri" register --help | grep -q "CKERI_ALLOW_EXISTING_CHECKPOINT"
-"$ckeri" register --help | grep -q -- "--board-manifest"
-"$ckeri" register --help | grep -q "CKERI_BOARD_MANIFEST"
-"$ckeri" advance --help | grep -q -- "--aid"
-"$ckeri" advance --help | grep -q "CKERI_AID"
-"$ckeri" advance --help | grep -q -- "--kel"
-"$ckeri" advance --help | grep -q "CKERI_KEL"
-"$ckeri" advance --help | grep -q -- "--signing-package"
-"$ckeri" advance --help | grep -q "CKERI_SIGNING_PACKAGE"
-"$ckeri" advance --help | grep -q -- "--controller-signatures"
-"$ckeri" advance --help | grep -q "CKERI_CONTROLLER_SIGNATURES"
-"$ckeri" advance --help | grep -q -- "--payer"
-"$ckeri" advance --help | grep -q "CKERI_PAYER"
-"$ckeri" advance --help | grep -q -- "--deposit"
-"$ckeri" advance --help | grep -q "CKERI_DEPOSIT"
-"$ckeri" advance --help | grep -q -- "--deposit-signatures"
-"$ckeri" advance --help | grep -q "CKERI_DEPOSIT_SIGNATURES"
-"$ckeri" advance --help | grep -q "validator-test-under-signed"
-"$ckeri" advance --help | grep -q "validator-test-under-witnessed"
-"$ckeri" advance --help | grep -q "validator-test-stale"
-"$ckeri" freeze --help | grep -q -- "--aid"
-"$ckeri" freeze --help | grep -q "CKERI_AID"
-"$ckeri" freeze --help | grep -q -- "--kel"
-"$ckeri" freeze --help | grep -q "CKERI_KEL"
-"$ckeri" freeze --help | grep -q -- "--payer"
-"$ckeri" freeze --help | grep -q "CKERI_PAYER"
-"$ckeri" freeze --help | grep -q -- "--funding-address"
-"$ckeri" freeze --help | grep -q "CKERI_FUNDING_ADDRESS"
-"$ckeri" top-up --help | grep -q -- "--aid"
-"$ckeri" top-up --help | grep -q "CKERI_AID"
-"$ckeri" top-up --help | grep -q -- "--amount"
-"$ckeri" top-up --help | grep -q "CKERI_AMOUNT"
-"$ckeri" top-up --help | grep -q -- "--payer"
-"$ckeri" top-up --help | grep -q "CKERI_PAYER"
-"$ckeri" top-up --help | grep -q -- "--funding-address"
-"$ckeri" top-up --help | grep -q "CKERI_FUNDING_ADDRESS"
+"$ckeri" --help | grep -q "status"
 "$ckeri" status --help | grep -q "AID"
 "$ckeri" status --help | grep -q "CKERI_AID"
 "$ckeri" status --help | grep -q -- "--koios-token"
@@ -80,7 +37,7 @@ mkdir "$outside"
 "$ckeri" board post --help | grep -q "default: 4000000"
 
 # A checkpoint is alive until it is convicted: the packaged parser must
-# report close and reopen as unrecognised commands. advance is recognised
+# report close and reopen as unrecognised commands. status is recognised
 # (it fails only for its missing options) and an invented name is refused
 # the same way, so the detection is shown able to answer both ways.
 parser_verdict() {
@@ -106,9 +63,29 @@ expect_parser_verdict() {
 expect_parser_verdict close unrecognised
 expect_parser_verdict reopen unrecognised
 expect_parser_verdict no-such-command unrecognised
-expect_parser_verdict advance recognised
-expect_parser_verdict freeze recognised
-expect_parser_verdict top-up recognised
+# The five historical V1 commands are removed (#622): the flat parser must refuse each as an unrecognised command, with its own parse-failure status (1, opt-env-conf's exitFailure; the registry reader's 2 does not apply to the flat parser) and a diagnostic that names the command. The control above discards the status; these rows do not.
+expect_removed_command() {
+  local command_name="$1" output status=0
+  output="$("$ckeri" "$command_name" 2>&1)" || status=$?
+  if [[ "$status" -ne 1 ]]; then
+    printf 'ckeri %s: expected the flat parser to exit 1 for a removed command, got %s\n' "$command_name" "$status" >&2
+    exit 1
+  fi
+  if ! sed 's/\x1b\[[0-9;]*m//g' <<<"$output" | grep -qF "Unrecognised command: $command_name"; then
+    printf 'ckeri %s: expected the diagnostic "Unrecognised command: %s", got:\n%s\n' "$command_name" "$command_name" "$output" >&2
+    exit 1
+  fi
+}
+
+# controls: commands that are already refused pass the same rows, so the rows can pass; only the five are expected to fail on a binary that still parses them
+for refused_command in close reopen no-such-command; do
+  expect_removed_command "$refused_command"
+done
+for removed_command in deploy register advance freeze top-up; do
+  expect_removed_command "$removed_command"
+done
+# the control of the five rows: a kept command is not refused as unrecognised, and its status is read the same way
+[[ "$(parser_verdict status)" == recognised ]] || { echo 'ckeri status: expected the parser to recognise it' >&2; exit 1; }
 
 reject_retired_cardano_cli_help() {
   local command_label="$1"
@@ -122,11 +99,6 @@ reject_retired_cardano_cli_help() {
   fi
 }
 
-reject_retired_cardano_cli_help deploy deploy
-reject_retired_cardano_cli_help register register
-reject_retired_cardano_cli_help advance advance
-reject_retired_cardano_cli_help freeze freeze
-reject_retired_cardano_cli_help top-up top-up
 reject_retired_cardano_cli_help board-deploy board deploy
 reject_retired_cardano_cli_help board-post board post
 reject_retired_cardano_cli_help board-update board update
@@ -149,11 +121,6 @@ reject_write_koios_help() {
   fi
 }
 
-reject_write_koios_help deploy deploy
-reject_write_koios_help register register
-reject_write_koios_help advance advance
-reject_write_koios_help freeze freeze
-reject_write_koios_help top-up top-up
 reject_write_koios_help board-deploy board deploy
 reject_write_koios_help board-post board post
 reject_write_koios_help board-update board update

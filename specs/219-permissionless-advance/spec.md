@@ -1,5 +1,7 @@
 # Spec: permissionless advance — authenticate rotation from the KEL (#219)
 
+> Removed in #622: the historical V1 `ckeri advance`; the on-chain behaviour remains and is offered by `ckeri registry advance`.
+
 Issue: https://github.com/lambdasistemi/cardano-keri/issues/219
 
 Ratified inputs (do not reopen — parent Q-file required):

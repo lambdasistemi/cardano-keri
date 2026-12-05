@@ -41,9 +41,7 @@ new shared test-only export.
 -}
 module Cardano.KERI.Indexer.LocalWritePathSpec (spec) where
 
-import Cardano.Crypto.Hash.Class (hashFromBytes, hashToBytes)
-import Cardano.KERI.AID.Blake3.Checkpoint (blake3Hash)
-import Cardano.KERI.AID.CESR (qb64Verkey)
+import Cardano.Crypto.Hash.Class (hashFromBytes)
 import Cardano.KERI.AID.Checkpoint.Datum (CheckpointDatum (V2), KeyStateView (..), convictedOf, liveOfKeyState)
 import Cardano.KERI.AID.Checkpoint.Message (deriveAidAssetName)
 import Cardano.KERI.AID.Checkpoint.Threshold (Threshold (Unweighted, Weighted), Weight (Weight))
@@ -76,7 +74,6 @@ import Cardano.KERI.ChainQuery.Types (
     QuerySnapshot (..),
  )
 import Cardano.KERI.Deployment.CLI (
-    AdvanceSettings (..),
     BoardPostSettings (..),
     BoardRetireSettings (..),
     BoardTransactionSettings (..),
@@ -84,15 +81,10 @@ import Cardano.KERI.Deployment.CLI (
     DeploySettings (..),
     LiveOpener,
     LocalOpener,
-    RegisterRuntime (..),
-    RegisterSettings (..),
-    runAdvanceWith,
     runBoardDeployWith,
     runBoardPostWith,
     runBoardRetireWith,
     runBoardUpdateWith,
-    runDeployWith,
-    runRegisterWith,
  )
 import Cardano.KERI.Deployment.EndpointBoard (
     EndpointRecord (..),
@@ -103,25 +95,14 @@ import Cardano.KERI.Deployment.EndpointBoardManifest (
     EndpointBoardManifest (..),
     frozenEndpointBoardAddress,
     frozenEndpointBoardPolicyId,
-    readEndpointBoardManifest,
     writeEndpointBoardManifestAtomic,
- )
-import Cardano.KERI.Deployment.KEL (
-    RotationExport (..),
-    parseRotationExport,
  )
 import Cardano.KERI.Deployment.LiveRuntime (LiveContext (..))
 import Cardano.KERI.Deployment.Manifest (
     BlueprintInfo (..),
-    CheckpointInfo (..),
-    DeploymentParameters (..),
-    Manifest (..),
     NetworkInfo (..),
     Reference (..),
-    ScriptEntry (..),
     SourceInfo (..),
-    readManifest,
-    writeManifestAtomic,
  )
 import Cardano.KERI.Deployment.Script (
     ScriptArtifact (artifactProgram),
@@ -139,7 +120,6 @@ import Cardano.KERI.Indexer.ChainQuery (
     localTransactionSettled,
     queryHandleLocalScope,
     runLocalQuery,
-    runLocalRegistrationSnapshot,
  )
 import Cardano.KERI.Indexer.Query.Tx (QueryHandle (..))
 import Cardano.Ledger.Address (Addr (..), decodeAddr, serialiseAddr)
@@ -179,7 +159,7 @@ import Data.Function ((&))
 import Data.Functor (void)
 import Data.Functor.Identity (Identity (..), runIdentity)
 import Data.IORef (IORef, atomicModifyIORef', newIORef, readIORef, writeIORef)
-import Data.List (find, isInfixOf, isSuffixOf)
+import Data.List (find, isSuffixOf)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (fromJust)
 import Data.Text (Text)
@@ -199,7 +179,7 @@ import System.Directory (createDirectoryIfMissing, doesDirectoryExist, listDirec
 import System.Environment (lookupEnv)
 import System.FilePath ((</>))
 import System.IO.Temp (withSystemTempDirectory)
-import Test.Hspec (Spec, before_, describe, expectationFailure, it, pendingWith, shouldBe, shouldNotBe, shouldSatisfy)
+import Test.Hspec (Spec, describe, expectationFailure, it, shouldBe, shouldNotBe)
 import Test.Hspec.QuickCheck (prop)
 import Test.QuickCheck (
     Gen,
@@ -749,119 +729,6 @@ spec = describe "Cardano.KERI.Indexer.ChainQuery local write-path capabilities (
         \about which reads route through the free algebra"
         $ do
             it
-                "runAdvanceWith's submit path reaches its builder boundary having acquired exactly once"
-                $ do
-                    rotation <- entrypointRotationExport
-                    kelPath <-
-                        getDataFileName
-                            "deployment-test/fixtures/kli-export-2-of-5-rotation.cesr"
-                    signatures <-
-                        entrypointSignatureTokens 2 "kli-export-2-of-5-rotation.cesr"
-                    -- the spent state this fixture seeds is derived from the
-                    -- export, so the pinned AID bytes must still be the
-                    -- export's own: a drifted fixture is caught here, not by a
-                    -- confusing failure deep inside advanceEqualities.
-                    cdCesrAid (rotationDatum rotation) `shouldBe` rotationFixtureAidBytes
-                    withBoundaryProbe
-                        (entrypointAdvanceSeed rotation Nothing)
-                        (entrypointAdvance kelPath signatures)
-                        expectCompletePhase
-
-            it
-                "runAdvanceWith with the deposit option reaches its builder boundary having acquired exactly once"
-                $ do
-                    rotation <- entrypointRotationExport
-                    kelPath <-
-                        getDataFileName
-                            "deployment-test/fixtures/kli-export-2-of-5-rotation.cesr"
-                    signatures <-
-                        entrypointSignatureTokens 2 "kli-export-2-of-5-rotation.cesr"
-                    withBoundaryProbe
-                        (entrypointAdvanceSeed rotation Nothing)
-                        (entrypointAdvanceWith True True kelPath signatures)
-                        expectCompletePhase
-
-            it
-                "runAdvanceWith refuses deposit signatures without the deposit option, before acquiring anything"
-                $ do
-                    rotation <- entrypointRotationExport
-                    kelPath <-
-                        getDataFileName
-                            "deployment-test/fixtures/kli-export-2-of-5-rotation.cesr"
-                    signatures <-
-                        entrypointSignatureTokens 2 "kli-export-2-of-5-rotation.cesr"
-                    withBoundaryProbe
-                        (entrypointAdvanceSeed rotation Nothing)
-                        (entrypointAdvanceWith False True kelPath signatures)
-                        ( \probe outcome -> do
-                            expectIncompletePhase probe outcome
-                            acquisitions <- readIORef (probeAcquisitions probe)
-                            acquisitions `shouldBe` 0
-                            either
-                                ((`shouldSatisfy` ("--deposit-signatures applies only with --deposit" `isInfixOf`)) . show)
-                                (const (expectationFailure "the entrypoint accepted deposit signatures without --deposit"))
-                                outcome
-                        )
-
-            it
-                "runAdvanceWith does NOT reach its builder boundary when one manifest reference output is withheld"
-                $ do
-                    rotation <- entrypointRotationExport
-                    kelPath <-
-                        getDataFileName
-                            "deployment-test/fixtures/kli-export-2-of-5-rotation.cesr"
-                    signatures <-
-                        entrypointSignatureTokens 2 "kli-export-2-of-5-rotation.cesr"
-                    withBoundaryProbe
-                        (entrypointAdvanceSeed rotation (Just "checkpoint-register"))
-                        (entrypointAdvance kelPath signatures)
-                        expectIncompletePhase
-
-            it
-                "runRegisterWith's preflight reaches its submission boundary having acquired exactly once"
-                $ do
-                    kelPath <-
-                        getDataFileName "deployment-test/fixtures/kli-export-2-of-5.cesr"
-                    records <- entrypointWitnessRecords
-                    withBoundaryProbe
-                        (entrypointBoardCatalogSeedWithout Nothing records)
-                        (entrypointRegister kelPath)
-                        expectCompletePhase
-
-            it
-                "runRegisterWith does NOT reach its submission boundary when one declared witness's board record is withheld"
-                $ do
-                    kelPath <-
-                        getDataFileName "deployment-test/fixtures/kli-export-2-of-5.cesr"
-                    records <- entrypointWitnessRecords
-                    withBoundaryProbe
-                        (entrypointBoardCatalogSeedWithout (Just 0) records)
-                        (entrypointRegister kelPath)
-                        expectIncompletePhase
-
-            -- The deploy command is refused by decision until registry-aware
-            -- deployment (#356); both examples drive its path.
-            before_ deployRefusedUntilRegistryAware
-                $ it
-                    "runDeployWith's publish phase reaches its builder boundary having acquired exactly once"
-                $ do
-                    blueprintPath <- entrypointBlueprintPath
-                    withBoundaryProbe
-                        entrypointFundingSeed
-                        (entrypointDeploy blueprintPath)
-                        expectCompletePhase
-
-            before_ deployRefusedUntilRegistryAware
-                $ it
-                    "runDeployWith does NOT reach its builder boundary when one funding row is withheld"
-                $ do
-                    blueprintPath <- entrypointBlueprintPath
-                    withBoundaryProbe
-                        (entrypointFundingSeedWithout (Just 1))
-                        (entrypointDeploy blueprintPath)
-                        expectIncompletePhase
-
-            it
                 "runBoardDeployWith's publish phase reaches its builder boundary having acquired exactly once"
                 $ withBoundaryProbe
                     entrypointFundingSeed
@@ -1013,105 +880,17 @@ spec = describe "Cardano.KERI.Indexer.ChainQuery local write-path capabilities (
 -- ---------------------------------------------------------------------------
 -- A-013 repair helpers (T240-S1-14 audit finding 1): builds a REAL
 -- 'LocalOpener' from a counting in-memory runner and calls the real,
--- unmodified production 'runAdvanceWith' entrypoint --
--- never a re-implementation or a helper the entrypoint merely happens to
--- also call -- so a production regression that stops calling the composed
--- acquisition, calls a raw runner beside it, or invokes it twice changes
--- what these examples observe. The live bracket is stubbed (throws a named
--- sentinel rather than dialing a socket); every fixture below reuses the
--- ALREADY-SIGNED\/self-addressed KEL exports "Cardano.KERI.Deployment.KELSpec"
--- proves parseable, decoded once (via 'Cardano.KERI.AID.CESR.parsePrimitive')
--- to the exact raw AID bytes each stream's own inception event carries, so
--- 'advanceConfiguredAid' genuinely matches what 'parseRotationExport'
--- returns -- never a fabricated AID. The manifest carries no script entries,
--- so 'mkAdvancePackage' fails closed shortly AFTER the one
--- acquisition this property observes (T280-S1-14's own audited property is
--- acquisition COUNT, not full submission success); reaching that clean
--- failure, or the live-bracket sentinel, is equally valid evidence that
--- the local acquisition ran to completion exactly once.
+-- unmodified production board entrypoints -- never a re-implementation or a
+-- helper the entrypoint merely happens to also call -- so a production
+-- regression that stops calling the composed acquisition, calls a raw runner
+-- beside it, or invokes it twice changes what these examples observe. The
+-- live bracket is stubbed (throws a named sentinel rather than dialing a
+-- socket); reaching that sentinel, or a clean failure after the one
+-- acquisition, is evidence that the local acquisition ran to completion
+-- exactly once (the audited property is acquisition COUNT, not full
+-- submission success).
 
-{- | The frozen rotation fixture's own AID ("Cardano.KERI.Deployment.KELSpec"
-proves it parses; confirmed once via 'Cardano.KERI.AID.CESR.parsePrimitive'
-and pinned here as literal bytes, matching 'rotationFixtureAidText').
--}
-rotationFixtureAidText :: Text
-rotationFixtureAidText = "EDujsIfURabzXyyBulukdlPkG_BX9d4px6VEQFMd33zT"
-
-rotationFixtureAidBytes :: ByteString
-rotationFixtureAidBytes =
-    BS.pack
-        [ 59
-        , 163
-        , 176
-        , 135
-        , 212
-        , 69
-        , 166
-        , 243
-        , 95
-        , 44
-        , 129
-        , 186
-        , 91
-        , 164
-        , 118
-        , 83
-        , 228
-        , 27
-        , 240
-        , 87
-        , 245
-        , 222
-        , 41
-        , 199
-        , 165
-        , 68
-        , 64
-        , 83
-        , 29
-        , 223
-        , 124
-        , 211
-        ]
-
-{- | The first @count@ real 88-character indexed-CESR controller-signature
-tokens from a KEL export fixture -- the exact technique
-"Cardano.KERI.Deployment.KELSpec"'s own "decodes bare indexed CESR
-controller-signature lines" example already proves against this same
-fixture family (searching for the @-AAFA@ count-code marker), generalised
-from one token to @count@ because they are laid out back to back at a fixed
-88-byte stride and the frozen rotation export's own successor threshold is
-__2-of-5__: one token satisfies neither eq6(a) nor eq6(b), so the advance
-fixture could not reach its builder boundary with a single signature.
-
-These are the export's OWN event signatures over its OWN @rot@ event bytes,
-by its OWN revealed successor keys, so 'advancePredicate' verifies them for
-real -- no private key, and no weakened threshold, is involved anywhere.
-The search deliberately starts AFTER the @rot@ message begins: the export's
-FIRST @-AAF@ group belongs to the __inception__ event and its signatures are
-by the inception's key list, which is not @new.cur_keys@ -- taking those
-(as the single-token form did, since it never asserted cryptographic
-validity) yields @Eq6CurrentQuorumUnsatisfied@, observed before this
-correction.
--}
-entrypointSignatureTokens :: Int -> FilePath -> IO ByteString
-entrypointSignatureTokens count fixtureName = do
-    path <- getDataFileName ("deployment-test/fixtures/" <> fixtureName)
-    bytes <- BS.readFile path
-    let afterRotation = snd (BS.breakSubstring "\"t\":\"rot\"" bytes)
-        afterCounter = BS.drop 4 (snd (BS.breakSubstring "-AAFA" afterRotation))
-        token index = BS.take 88 (BS.drop (88 * index) afterCounter)
-    pure (BS.concat [token index <> "\n" | index <- [0 .. count - 1]])
-
-{- | A fixed, provider-neutral checkpoint identity for this property's
-fixtures (mirrors "Cardano.KERI.CLI.Backend.EndpointSpec"'s own proven
-checkpoint-fixture pattern).
--}
-
-{- | The two manifest scripts advance actually requires:
-'mkAdvancePackage'\/'mkAdvancePlan' resolve @checkpoint-register@ and
-@observer-advance@ by name and additionally require the manifest's checkpoint
-policy to EQUAL the former's script hash. Real script bytes, so the manifest
+{- | The checkpoint-register script of the entrypoint manifests. Real script bytes, so the manifest
 entry, the checkpoint policy, and the seeded reference output all derive from
 ONE source rather than three independently-pinned constants that can drift
 apart while every individual assertion still passes.
@@ -1119,84 +898,8 @@ apart while every individual assertion still passes.
 entrypointCheckpointScriptBytes :: SBS.ShortByteString
 entrypointCheckpointScriptBytes = SBS.toShort "s240-entrypoint-checkpoint-register"
 
-entrypointObserverScriptBytes :: SBS.ShortByteString
-entrypointObserverScriptBytes = SBS.toShort "s240-entrypoint-observer-advance"
-
-{- | The two further manifest scripts registration's own plan builder
-requires ('Cardano.KERI.Deployment.Registration.mkRegistrationPlan' resolves
-@hash-proof@ and @observer-lifecycle@ by name, additionally deriving a
-reward address from the latter's 28-byte hash). They live in the SAME
-manifest as advance's two, so 'manifestReferencesTx' -- which
-resolves EVERY manifest entry and fails closed on any that is absent --
-makes the advance read set four reference outputs wide rather than
-two, and one shared manifest cannot drift from the four seeded rows.
--}
-entrypointProofScriptBytes :: SBS.ShortByteString
-entrypointProofScriptBytes = SBS.toShort "s240-entrypoint-hash-proof"
-
-entrypointLifecycleScriptBytes :: SBS.ShortByteString
-entrypointLifecycleScriptBytes = SBS.toShort "s240-entrypoint-observer-lifecycle"
-
 entrypointCheckpointPolicy :: PolicyID
 entrypointCheckpointPolicy = PolicyID (computeScriptHash entrypointCheckpointScriptBytes)
-
-{- | Both manifest script entries, each pointing at the reference output the
-fixture seeds for it. 'manifestReferencesTx' resolves every entry's hash
-inside the acquisition and fails closed on any that is absent, so these two
-entries are exactly what makes the advance read set complete rather
-than trivially satisfiable.
--}
-entrypointManifestScripts :: [ScriptEntry]
-entrypointManifestScripts =
-    [ ScriptEntry
-        { scriptName = "checkpoint-register"
-        , scriptBlueprintTitle = "checkpoint_register.checkpoint_register.spend"
-        , scriptRole = "spend"
-        , scriptHash = scriptHashText (computeScriptHash entrypointCheckpointScriptBytes)
-        , scriptProgramBytes = SBS.length entrypointCheckpointScriptBytes
-        , scriptReference = Reference{referenceTxId = sampleTxIdHex 0x60, referenceIndex = 0}
-        }
-    , ScriptEntry
-        { scriptName = "observer-advance"
-        , scriptBlueprintTitle = "observer_advance.observer_advance.publish"
-        , scriptRole = "publish"
-        , scriptHash = scriptHashText (computeScriptHash entrypointObserverScriptBytes)
-        , scriptProgramBytes = SBS.length entrypointObserverScriptBytes
-        , scriptReference = Reference{referenceTxId = sampleTxIdHex 0x61, referenceIndex = 0}
-        }
-    , ScriptEntry
-        { scriptName = "hash-proof"
-        , scriptBlueprintTitle = "hash_proof.hash_proof.mint"
-        , scriptRole = "mint"
-        , scriptHash = scriptHashText (computeScriptHash entrypointProofScriptBytes)
-        , scriptProgramBytes = SBS.length entrypointProofScriptBytes
-        , scriptReference = Reference{referenceTxId = sampleTxIdHex 0x64, referenceIndex = 0}
-        }
-    , ScriptEntry
-        { scriptName = "observer-lifecycle"
-        , scriptBlueprintTitle = "observer_lifecycle.observer_lifecycle.publish"
-        , scriptRole = "publish"
-        , scriptHash = scriptHashText (computeScriptHash entrypointLifecycleScriptBytes)
-        , scriptProgramBytes = SBS.length entrypointLifecycleScriptBytes
-        , scriptReference = Reference{referenceTxId = sampleTxIdHex 0x65, referenceIndex = 0}
-        }
-    ]
-
-{- | The seeded reference outputs answering 'entrypointManifestScripts', one
-per entry. @withheld@ names the ONE entry a negative control removes;
-'Nothing' seeds the complete set.
--}
-entrypointReferenceSeedWithout :: Maybe Text -> [UtxoOp]
-entrypointReferenceSeedWithout withheld =
-    [ referenceCreateAt txIn (mkCageScript bytes) addr
-    | (name, txIn, bytes, addr) <-
-        [ ("checkpoint-register", sampleTxIn 0x60, entrypointCheckpointScriptBytes, addrA)
-        , ("observer-advance", sampleTxIn 0x61, entrypointObserverScriptBytes, addrB)
-        , ("hash-proof", sampleTxIn 0x64, entrypointProofScriptBytes, addrA)
-        , ("observer-lifecycle", sampleTxIn 0x65, entrypointLifecycleScriptBytes, addrB)
-        ]
-    , Just name /= withheld
-    ]
 
 entrypointCheckpointLedgerAddress :: Addr
 entrypointCheckpointLedgerAddress =
@@ -1206,105 +909,9 @@ entrypointCheckpointLedgerAddress =
 entrypointCheckpointAddress :: Indexer.Address
 entrypointCheckpointAddress = Indexer.Address (serialiseAddr entrypointCheckpointLedgerAddress)
 
-entrypointCheckpointAddressText :: Text
-entrypointCheckpointAddressText =
-    let Indexer.Address bytes = entrypointCheckpointAddress
-     in Bech32.encodeLenient addrTestHrp (Bech32.dataPartFromBytes bytes)
-
-entrypointCheckpointPolicyText :: Text
-entrypointCheckpointPolicyText =
-    let PolicyID (ScriptHash h) = entrypointCheckpointPolicy
-     in TE.decodeUtf8 (convertToBase Base16 (hashToBytes h))
-
-{- | One live checkpoint output at 'entrypointCheckpointAddress' carrying an
-arbitrary V1 @datum@ inline, with the singleton checkpoint token that
-datum's own AID derives -- so the seeded row, the asset
-'Cardano.KERI.Deployment.Advance.mkAdvancePackage' re-derives as
-@scAidAssetName@, and the datum @advanceEqualities@ reads as the SPENT
-state all come from one value and cannot drift apart.
--}
-entrypointCheckpointOutputFor :: KeyStateView -> Indexer.TxOut
-entrypointCheckpointOutputFor datum =
-    Indexer.TxOut $
-        serialize'
-            (eraProtVerLow @ConwayEra)
-            (baseTxOut & datumTxOutL .~ inlineDatumOf (plutusData (V2 (liveOfKeyState "" 0 datum))))
-  where
-    baseTxOut :: TxOut ConwayEra
-    baseTxOut =
-        mkBasicTxOut
-            entrypointCheckpointLedgerAddress
-            ( MaryValue
-                (Coin 1_007_000_000)
-                ( MultiAsset $
-                    Map.singleton
-                        entrypointCheckpointPolicy
-                        ( Map.singleton
-                            (AssetName . SBS.toShort . deriveAidAssetName $ cdCesrAid datum)
-                            1
-                        )
-                )
-            )
-    plutusData :: (ToData a) => a -> PLC.Data
-    plutusData value =
-        let BuiltinData plutus = toBuiltinData value
-         in plutus
-
 -- | One inline datum, shared by every fixture below that seeds one.
 inlineDatumOf :: PLC.Data -> Datum ConwayEra
 inlineDatumOf plutus = Datum (dataToBinaryData (Data plutus))
-
-{- | The one manifest every non-board entrypoint fixture below shares: the
-frozen checkpoint identity above plus all four 'entrypointManifestScripts'
-entries, each answered by its own seeded reference output. Because
-'manifestReferencesTx' resolves EVERY entry and fails closed on any that is
-absent, this manifest is what makes advance's read set genuinely
-four references wide, and registration's plan builder ('hash-proof',
-'observer-lifecycle') buildable, from one source.
--}
-entrypointManifest :: Manifest
-entrypointManifest =
-    Manifest
-        { manifestSchemaVersion = "cardano-keri/m1-deployment-manifest/v1"
-        , manifestNetwork = NetworkInfo{networkName = "preprod", networkMagic = 1}
-        , manifestSource = SourceInfo{sourceRepository = "unused", sourceCommit = T.replicate 40 "0"}
-        , manifestBlueprint = BlueprintInfo{blueprintDigestSha256 = T.replicate 64 "0"}
-        , manifestParameters =
-            DeploymentParameters
-                { parameterCheckpointVersion = 0
-                , parameterNetworkDiscriminator = 0
-                , parameterRegistrationBond = 1_000_000_000
-                , parameterFreezeBond = 5_000_000
-                , parameterPremium = Just 2_000_000
-                }
-        , manifestCheckpoint =
-            CheckpointInfo
-                { checkpointAddressBech32 = entrypointCheckpointAddressText
-                , checkpointPolicyId = entrypointCheckpointPolicyText
-                }
-        , manifestPublishedAt = "2026-01-01T00:00:00Z"
-        , manifestScripts = entrypointManifestScripts
-        }
-
--- ---------------------------------------------------------------------------
--- A-017 ruling 4b / A-002 ruling 1: the eight-entrypoint SNAPSHOT harness.
---
--- The six superseded examples asserted only `count == 1` around a
--- `try ... :: IO (Either SomeException ())`. Every one of their fixtures used
--- placeholder inputs ("unused-payer", "unused-funding-address", a manifest
--- with no scripts, a board reference locator resolving to nothing), so the
--- entrypoint threw BEFORE its read set completed and the example still
--- passed. Two things follow, and this harness exists to make both impossible:
---
---   * a passing example must be distinguishable from an early failure. The
---     builder boundary is observed explicitly, and reaching it entails that
---     every read in the phase resolved -- each acquisition step fails closed
---     (`fail . show`) before the boundary, so the boundary is unreachable on
---     an incomplete read set.
---   * the boundary signal must be shown able to FAIL. Every verb therefore
---     carries a negative control that withholds exactly one required row and
---     requires the boundary NOT to be reached. Without it, "boundary reached"
---     is a green nobody has ever seen go red.
 
 {- | Marks that a production entrypoint reached the point where acquired
 values are handed to the transaction builder, and carries the acquisition
@@ -1351,8 +958,8 @@ boundaryLocalOpener probe runner settings action =
             , localScopeBoardIdentity = localBoardIdentity settings
             }
 
-{- | The builder boundary for the five verbs that acquire BEFORE opening the
-live bracket (advance, register, board post\/update\/retire): the
+{- | The builder boundary for the three verbs that acquire BEFORE opening the
+live bracket (board post\/update\/retire): the
 bracket itself. Records the count first, then throws, so the acquisition
 total is captured at the boundary rather than after unwinding.
 -}
@@ -1361,8 +968,8 @@ boundaryLiveOpener probe _config _observeTransaction _action = do
     markBoundary probe
     throwIO ReachedBuilderBoundary
 
-{- | The builder boundary for the two publish verbs (@runDeployWith@,
-@runBoardDeployWith@), whose local acquisition runs INSIDE the live
+{- | The builder boundary for the board publish verb
+(@runBoardDeployWith@), whose local acquisition runs INSIDE the live
 bracket's own callback ('publishArtifactsLive' needs the live funding
 address, which only 'LiveConfig' supplies). Their boundary is the first
 'TransactionRuntime' operation 'publishScripts' performs, so the bracket is
@@ -1652,39 +1259,12 @@ entrypointBoardBlueprintJson =
 
 -- ---------------------------------------------------------------------------
 -- The complete read sets: the real board artifact, the authenticated board
--- catalog, and the KEL-derived spent checkpoint state.
+-- catalog and the checkpoint manifest.
 --
 -- Every value below exists so that ONE production entrypoint's acquisition
 -- can run to completion against real fixtures. Nothing here weakens a
--- production check: the board script is the real compiled artifact, the
--- catalog rows carry genuinely signed witness endpoint events, and the
--- advance fixture's spent state is derived from the frozen rotation export
--- itself rather than pinned beside it.
-
-{- | The blueprint binding the flake sets for BOTH the permanent
-@local-write-path-check@ runner and the development shell (A-002 ruling 2),
-so the gate command and the focused
-@nix develop -c cabal run local-write-path-tests@ command observe the same
-value. Fails closed: an unset or empty binding would make the deploy
-fixtures fail for a harness reason rather than a candidate reason, which is
-exactly the degeneracy this repair exists to remove.
--}
-
--- | The reason the deploy examples wait: the command refuses until #356.
-deployRefusedUntilRegistryAware :: IO ()
-deployRefusedUntilRegistryAware =
-    pendingWith
-        "the checkpoint validator is applied to a registry and the deploy command refuses until registry-aware deployment (#356)"
-
-entrypointBlueprintPath :: IO FilePath
-entrypointBlueprintPath = do
-    value <- lookupEnv "KERI_CHECKPOINT_BLUEPRINT"
-    case value of
-        Just path | not (null path) -> pure path
-        _ ->
-            fail
-                "KERI_CHECKPOINT_BLUEPRINT is unset or empty; the complete \
-                \deploy/board entrypoint fixtures cannot run"
+-- production check: the board script is the real compiled artifact and the
+-- catalog rows carry genuinely signed witness endpoint events.
 
 {- | #263 (DAT-263-BOARD-BINDING): the recovered deployed board artifact's own
 path, from its OWN required binding. Never @KERI_CHECKPOINT_BLUEPRINT@: that
@@ -1879,61 +1459,6 @@ entrypointBoardCatalogSeedWithout withheld records =
     , Just index /= withheld
     ]
 
-{- | The SPENT checkpoint state that makes the frozen rotation export's own
-successor datum a valid advance -- derived from that export, never pinned
-beside it, so the fixture cannot drift away from the bytes
-'advancePredicate' actually reads:
-
-  * eq2: the spent AID is the successor's own AID, and
-    'entrypointCheckpointOutputFor' derives the marker asset from it, so
-    @scAidAssetName@ matches by construction;
-  * eq5: one sequence step back, and one native sequence step back;
-  * eq6(a): the two attached signatures are the export's own, over its own
-    event bytes, by two of its own revealed successor keys;
-  * eq6(b): the committed @next_keys@ ARE
-    @map (blake3Hash . qb64Verkey)@ of the successor's current keys, in the
-    same order, under the successor's own threshold -- so exactly the
-    positions that satisfy eq6(a) satisfy the pre-rotation gate too;
-  * eq7: @wit_cut@\/@wit_add@ are both empty in this export, so the derived
-    incoming set is the spent witness set, which is the successor's.
--}
-entrypointAdvanceSpentDatum :: RotationExport -> KeyStateView
-entrypointAdvanceSpentDatum rotation =
-    KeyStateView
-        { cdCesrAid = cdCesrAid successor
-        , cdCurKeys = [BS.replicate 32 0x11]
-        , cdCurThreshold = Unweighted 1
-        , cdNextKeys = map (blake3Hash . qb64Verkey) (cdCurKeys successor)
-        , cdNextThreshold = cdCurThreshold successor
-        , cdWitnesses = cdWitnesses successor
-        , cdToad = cdToad successor
-        , cdSeq = cdSeq successor - 1
-        , cdNativeSn = cdNativeSn successor - 1
-        }
-  where
-    successor = rotationDatum rotation
-
-{- | The real registration effects, with ONLY the live submission boundary
-replaced. 'registerQuerySnapshot' is the production body verbatim -- the
-same guarded 'runLocalRegistrationSnapshot' on the
-scope's own runner -- because the acquisition it performs IS the thing this
-property observes; substituting a stand-in there would prove nothing.
-'registerSubmit' is registration's builder boundary: it is reached only
-after the snapshot resolved AND 'registerPreflight' accepted it.
--}
-entrypointBoundaryRegisterRuntime :: BoundaryProbe -> RegisterRuntime
-entrypointBoundaryRegisterRuntime probe =
-    RegisterRuntime
-        { registerReadKel = BS.readFile
-        , registerReadManifest = readManifest
-        , registerReadBoardManifest = readEndpointBoardManifest
-        , registerQuerySnapshot = runLocalRegistrationSnapshot
-        , registerWriteLine = \_line -> pure ()
-        , registerSubmit = \_scope _settings _manifest _plan -> do
-            markBoundary probe
-            throwIO ReachedBuilderBoundary
-        }
-
 {- | Run one production entrypoint against a fresh probe and a complete (or
 deliberately incomplete) seeded read set, and hand the caller both the probe
 and the entrypoint's own outcome. Every one of the nineteen examples above is
@@ -1962,136 +1487,6 @@ withBoundaryProbe seed entrypoint expectation =
 -- scope, live node) are the harness's, and both are real 'LocalOpener'/
 -- 'LiveOpener' values, never re-implementations of the entrypoint's body.
 
--- | The frozen rotation export, parsed once per example by the real parser.
-entrypointRotationExport :: IO RotationExport
-entrypointRotationExport = do
-    path <- getDataFileName "deployment-test/fixtures/kli-export-2-of-5-rotation.cesr"
-    bytes <- BS.readFile path
-    either fail pure (parseRotationExport bytes)
-
-{- | Advance's complete read set: the spent checkpoint output the rotation
-export advances, every manifest reference output, and the funding row.
-@withheldReference@ names the ONE manifest reference a negative control
-removes.
--}
-entrypointAdvanceSeed :: RotationExport -> Maybe Text -> [UtxoOp]
-entrypointAdvanceSeed rotation withheldReference =
-    UtxoCreate
-        (sampleTxIn 0x50)
-        entrypointCheckpointAddress
-        (entrypointCheckpointOutputFor (entrypointAdvanceSpentDatum rotation))
-        : entrypointReferenceSeedWithout withheldReference
-            <> entrypointFundingSeed
-
-entrypointAdvance ::
-    FilePath ->
-    ByteString ->
-    BoundaryProbe ->
-    RunTransaction IO cf Cols op ->
-    IO ()
-entrypointAdvance = entrypointAdvanceWith False False
-
-{- | The same, with the bond option the settings name: whether the bond is
-deposited, and whether the deposit signatures are supplied (the controller's
-signatures over the intent are the same tokens, which the entrypoint only
-parses).
--}
-entrypointAdvanceWith ::
-    Bool ->
-    Bool ->
-    FilePath ->
-    ByteString ->
-    BoundaryProbe ->
-    RunTransaction IO cf Cols op ->
-    IO ()
-entrypointAdvanceWith deposit depositSignatures kelPath signatures probe runner =
-    withSystemTempDirectory "ckeri-advance-entrypoint" $ \dir -> do
-        let manifestPath = dir </> "manifest.json"
-            sigPath = dir </> "controller-signatures.txt"
-        writeManifestAtomic manifestPath entrypointManifest
-        BS.writeFile sigPath signatures
-        runAdvanceWith
-            (boundaryLocalOpener probe runner)
-            (boundaryLiveOpener probe)
-            AdvanceSettings
-                { advanceNetwork = "preprod"
-                , advanceNetworkMagic = 1
-                , advanceConfiguredAid = rotationFixtureAidText
-                , advanceKel = kelPath
-                , advanceSigningPackage = Nothing
-                , advanceControllerSignatures = Just sigPath
-                , advanceDeposit = deposit
-                , advanceDepositSignatures =
-                    if depositSignatures then Just sigPath else Nothing
-                , advancePayer = Just "unused-payer"
-                , advanceNodeSocket = Just "unused-node-socket"
-                , advanceFundingAddress = Just entrypointFundingAddressText
-                , advanceManifest = manifestPath
-                , advanceStorePath = "unused-store-path"
-                , advanceTimeoutSeconds = 30
-                , advanceValidatorTestUnderSigned = False
-                , advanceValidatorTestUnderWitnessed = False
-                , advanceValidatorTestStale = False
-                }
-
-{- | Registration's read set is the authenticated board catalog (no
-checkpoint may exist yet, and no reference hash is requested), so a catalog
-missing one declared witness is exactly one withheld required row: the
-production watchability preflight rejects it before the submission boundary.
--}
-entrypointRegister ::
-    FilePath ->
-    BoundaryProbe ->
-    RunTransaction IO cf Cols op ->
-    IO ()
-entrypointRegister kelPath probe runner =
-    withSystemTempDirectory "ckeri-register-entrypoint" $ \dir -> do
-        let manifestPath = dir </> "manifest.json"
-            boardManifestPath = dir </> "board-manifest.json"
-        writeManifestAtomic manifestPath entrypointManifest
-        writeEndpointBoardManifestAtomic boardManifestPath entrypointBoardManifest
-        runRegisterWith
-            (boundaryLocalOpener probe runner)
-            (entrypointBoundaryRegisterRuntime probe)
-            RegisterSettings
-                { registerNetwork = "preprod"
-                , registerNetworkMagic = 1
-                , registerKel = kelPath
-                , registerPayer = "unused-payer"
-                , registerNodeSocket = "unused-node-socket"
-                , registerFundingAddress = entrypointFundingAddressText
-                , registerManifest = manifestPath
-                , registerBoardManifest = boardManifestPath
-                , registerStorePath = "unused-store-path"
-                , registerTimeoutSeconds = 30
-                , registerAllowUnlistedWitnesses = False
-                , registerAllowExistingCheckpoint = False
-                , registerEscrowLovelace = 1_009_000_000
-                }
-
-{- | 'runDeployWith' begins at @loadArtifacts@ -> @deriveV1Scripts@, which
-APPLIES parameters through @uncheckedDeserialiseUPLC@ and therefore needs
-the REAL compiled blueprint (A-002 ruling 2) -- the arbitrary-hex shortcut
-'entrypointBoardBlueprintJson' takes for 'deriveBoardV0Script' cannot reach
-it. Its local acquisition runs INSIDE the live bracket, so the boundary is
-'publishBoundaryLiveOpener''s stand-in runtime; @selectFundingPair@ fails
-closed BEFORE the first runtime operation, which is what makes the funding
-row a genuinely required part of this phase's read set.
--}
-entrypointDeploy ::
-    FilePath ->
-    BoundaryProbe ->
-    RunTransaction IO cf Cols op ->
-    IO ()
-entrypointDeploy blueprintPath probe runner =
-    withSystemTempDirectory "ckeri-deploy-entrypoint" $ \dir -> do
-        let sourceRepo = dir </> "source-repo"
-        createDirectoryIfMissing True (sourceRepo </> "onchain")
-        runDeployWith
-            (boundaryLocalOpener probe runner)
-            (publishBoundaryLiveOpener probe entrypointFundingLedgerAddress)
-            (entrypointDeploySettings blueprintPath sourceRepo (dir </> "manifest.json"))
-
 entrypointBoardDeploy ::
     BoundaryProbe ->
     RunTransaction IO cf Cols op ->
@@ -2111,7 +1506,7 @@ entrypointBoardDeploy probe runner =
                 (dir </> "board-manifest.json")
             )
 
--- | The settings both publish verbs share.
+-- | The settings of the board publish verb.
 entrypointDeploySettings :: FilePath -> FilePath -> FilePath -> DeploySettings
 entrypointDeploySettings blueprintPath sourceRepo outPath =
     DeploySettings

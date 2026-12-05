@@ -3732,30 +3732,15 @@ liveReservation env label plan = do
     resolved <- resolveCommitmentOutput env entry
     pure (entry, resolved)
 
-{- | Poll the node until it reaches the reservation's stored eligibility instant.
-Bounded, and every retry re-queries the node.
+{- | Poll the node until it reaches the reservation's stored eligibility instant: the tip is polled against the slot that instant converts to, and
+the wait follows how far that slot is (the opening's window is as wide as the chain's widest), not a fixed polling budget.
 -}
 awaitCommitmentMaturity :: CheckpointEnv -> String -> Integer -> IO ()
 awaitCommitmentMaturity env label eligibleAfter = do
     target <-
         withinSecs 30 (label <> ": convert the eligibility instant") $
             posixMsCeilSlot (envProvider env) eligibleAfter
-    go (pollAttempts * 2) target
-  where
-    go remaining target
-        | remaining <= 0 =
-            fail
-                ( label
-                    <> ": the node did not reach the reservation eligibility slot "
-                    <> show target
-                )
-        | otherwise = do
-            snapshot <-
-                withinSecs 30 (label <> ": query maturity tip") $
-                    queryLedgerSnapshot (envProvider env)
-            if ledgerTipSlot snapshot >= target
-                then pure ()
-                else threadDelay 100_000 >> go (remaining - 1) target
+    awaitTipPast env (label <> ": the reservation eligibility slot " <> show (unSlotNo target)) (SlotNo (unSlotNo target - 1))
 
 {- | The exact interval an entitled settlement declares.
 
@@ -3918,9 +3903,10 @@ openLiveReservationOnce env label checkpointInput evidence payee nonce = do
         pickDisjoint
             wallet
             [fst commitmentRef, fst (checkpointUtxo checkpointInput)]
-    -- the window of a commitment opening is capped by the reservation lifetime: ten slots keep the derived eligibility instant (one millisecond past this
-    -- endpoint) a second away, well inside the applied release lifetime
-    opening <- tipValidityCapped "the reservation lifetime: eligibility one second after the opening, inside the applied lifetime" 10 env "commitment opening"
+    -- no domain term caps the width of an opening: the application requires a nonempty interval with a finite raw upper bound and stores that bound
+    -- (onchain/lib/cardano_keri/bounty_commitment.ak:624-630), and the eligibility and expiry instants both move with it (:311-314), so the span the
+    -- settlement must fit is the same whatever the opening's width. The wait for eligibility follows the stored instant (awaitCommitmentMaturity).
+    opening <- tipValidity env "commitment opening"
     target <- convictionTargetOf env label checkpointInput
     let family = envCommitmentFamily env
     plan <-

@@ -24,6 +24,7 @@ The controller supplies the signed event. An independent folder can deliver the 
 | --- | --- |
 | [Current registry on a private test chain](user/registry-journey.md) | Build the attested blueprint and CLI together. The `registry` commands deploy, register, fold, return and advance. The CLI also exposes `freeze` and `top-up` through separate commands. Check each command's inputs with `--help`. |
 | [Registry identity and script hashes](architecture/registry-identities.md) | Compare the source revision, upstream package, terms and derived script identities for the local generation. |
+| [Witnessed rotation on preprod](preprod-rotation-demo.md) | Verify the fresh registry, both bookings, the independent fold, the sequence-1 checkpoint and the expired-booking refund. |
 | [Historical V1 preprod recording](demos/preprod-v1-baseline.md) | Inspect registration and signed close with `ckeri` 0.4.0 at `7984b62` on 23 September 2026. That deployment used the V1 checkpoint datum and manifest. |
 | [Offered API](https://lambdasistemi.github.io/cardano-keri/offered-api/) | Explore executable model operations, examples and schemas. For the implementation, see the [Haskell component manifest](https://github.com/lambdasistemi/cardano-keri/blob/main/offchain/cardano-keri.cabal) and [Aiken modules](https://github.com/lambdasistemi/cardano-keri/tree/main/onchain/lib). |
 

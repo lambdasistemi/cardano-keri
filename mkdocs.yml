@@ -47,6 +47,7 @@ extra_css:
 nav:
   - Home: index.md
   - Register, read and rotate: user/registry-journey.md
+  - Verify a witnessed preprod rotation: preprod-rotation-demo.md
   - Watch a historical V1 run: demos/preprod-v1-baseline.md
   - Planned preprod demos:
       - Index: demos/index.md

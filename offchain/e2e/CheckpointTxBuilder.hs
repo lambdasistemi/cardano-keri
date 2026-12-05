@@ -5435,12 +5435,13 @@ duplicateRegistrationJourney env (heldIn, heldOut) heldKey fixture = do
     (firstTxId, firstValidity) <- retryExpired "first fold" $ do
         (validity, plannedAt) <- wideValidity env (Just (requestProcessDeadline (bookingRecord firstBooking))) "first fold"
         txId <-
-            submissionId <$> submitTwoPassPlanned
-                (Just plannedAt)
-                folderParty
-                env
-                "first fold"
-                (buildFoldTx env (planFor firstBooking folderParty [heldKey] Nothing validity))
+            submissionId
+                <$> submitTwoPassPlanned
+                    (Just plannedAt)
+                    folderParty
+                    env
+                    "first fold"
+                    (buildFoldTx env (planFor firstBooking folderParty [heldKey] Nothing validity))
         pure (txId, validity)
     (deliveredIn, deliveredOut) <-
         pollOutput (envProvider env) firstTxId [0] (holdsRegistrationToken env fixture)

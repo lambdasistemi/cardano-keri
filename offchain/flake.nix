@@ -1340,6 +1340,51 @@
                   cmp "${inputs.singularDevnet}/e2e-test/genesis-protocol-11/$f" "$out/$f"
                 done
               '';
+            # The chain of the checkpoint journeys (#136, #343, and the follower leg that builds on the same environment): the stock genesis of the pinned
+            # cardano-node-clients with its security parameter raised from 10 to 70 and its epochs lengthened from 100 to 280 slots, and nothing else changed. The stock
+            # genesis lets the node forecast 3k/f = 30 slots (3 s) past its tip, and the journeys' validity interval (25 slots, 2.5 s) is shorter than the stalls of a loaded
+            # runner (2.5 to 5.6 s observed), so a body built before a stall reached the ledger after its interval (#639). The derivation of the numbers, with the window
+            # and the registry's booking width that go with them, is in offchain/e2e/Cardano/KERI/AID/E2E/DevnetTerms.hs, next to the constants. The slot length (0.1 s)
+            # and the active-slot coefficient (1) stay, so every slot-denominated instant of the journeys keeps its meaning. The directory keeps the stock layout (the
+            # genesis beside a `fixtures` directory, which the harness reads next to the genesis it is given). The build breaks if anything but those two fields of the
+            # shelley genesis and the security parameter of the byron genesis differs from the pinned copy, if the two security parameters differ, or if the epoch is
+            # shorter than the ledger's minimum of 3k/f slots (Cardano.Ledger.Shelley.Genesis, validateGenesis).
+            checkpointGenesis =
+              pkgs.runCommand "keri-checkpoint-genesis" {
+                nativeBuildInputs = [ pkgs.coreutils pkgs.jq pkgs.gnused pkgs.gnugrep ];
+              } ''
+                stock=${inputs.cardano-node-clients}/e2e-test
+                mkdir -p "$out"
+                cp -rL "$stock/genesis" "$out/genesis"
+                cp -rL "$stock/fixtures" "$out/fixtures"
+                chmod -R u+w "$out"
+                source="$stock/genesis"
+                target="$out/genesis"
+
+                ${pkgs.jq}/bin/jq '.securityParam = 70 | .epochLength = 280' "$source/shelley-genesis.json" > "$target/shelley-genesis.json.new"
+                mv "$target/shelley-genesis.json.new" "$target/shelley-genesis.json"
+                test "$(${pkgs.jq}/bin/jq -r '.securityParam' "$target/shelley-genesis.json")" = 70
+                test "$(${pkgs.jq}/bin/jq -r '.epochLength' "$target/shelley-genesis.json")" = 280
+                ${pkgs.jq}/bin/jq -S 'del(.securityParam, .epochLength)' "$source/shelley-genesis.json" > source.rest
+                ${pkgs.jq}/bin/jq -S 'del(.securityParam, .epochLength)' "$target/shelley-genesis.json" > target.rest
+                cmp source.rest target.rest
+
+                # the byron genesis states the same security parameter, and the node refuses a chain whose two differ
+                test "$(grep -c '"protocolConsts": { "k": 10 ,' "$source/byron-genesis.json")" = 1
+                sed 's/"protocolConsts": { "k": 10 ,/"protocolConsts": { "k": 70 ,/' "$source/byron-genesis.json" > "$target/byron-genesis.json"
+                test "$(grep -c '"protocolConsts": { "k": 70 ,' "$target/byron-genesis.json")" = 1
+                sed 's/"k": 70 ,/"k": 10 ,/' "$target/byron-genesis.json" | cmp - "$source/byron-genesis.json"
+
+                # the epoch is at least the ledger's minimum, and the node forecasts at least 21 s past its tip
+                ${pkgs.jq}/bin/jq -e '.epochLength >= ((3 * .securityParam / .activeSlotsCoeff) | ceil)' "$target/shelley-genesis.json"
+                ${pkgs.jq}/bin/jq -e '(3 * .securityParam / .activeSlotsCoeff) * .slotLength >= 21' "$target/shelley-genesis.json"
+
+                # nothing else of the directory differs either
+                for f in $(cd "$source" && find . -type f ! -name shelley-genesis.json ! -name byron-genesis.json); do
+                  cmp "$source/$f" "$target/$f"
+                done
+                cmp -s "$stock/fixtures/pparams-pv11-mainnet.json" "$out/fixtures/pparams-pv11-mainnet.json"
+              '';
             # One strict-PATH app exposed twice (apps.e2e via nix run +
             # checks.e2e via a runCommand that invokes it), modeled on
             # cardano-tx-tools/nix/checks.nix. E2E_GENESIS_DIR is the stock
@@ -1373,7 +1418,9 @@
                 cd "${inputs.cardano-node-clients}"
                 e2e-tests --fail-on=empty --match "through a full handover"
                 if [[ "''${1:-}" == "--joint-witness-only" ]]; then exit 0; fi
-                e2e-tests --match "#136 register a small identity end to end" --match "#343 consumer predicate on the local chain" --match "#351 ckeri registry deploy creates" "$@"
+                # the checkpoint journeys run on the chain whose forecast admits their validity window (checkpointGenesis); every other journey keeps its own
+                E2E_GENESIS_DIR="${checkpointGenesis}/genesis" e2e-tests --fail-on=empty --match "#136 register a small identity end to end" --match "#343 consumer predicate on the local chain" "$@"
+                e2e-tests --fail-on=empty --match "#351 ckeri registry deploy creates" "$@"
                 # The registry journey runs on its own, and the runner fails when its selection matches no
                 # example: a renamed journey cannot be skipped without this job going red.
                 e2e-tests --fail-on=empty --match "#351 ckeri registry register and fold" "$@"
@@ -1510,7 +1557,7 @@
               name = "follower-e2e";
               runtimeInputs = [ e2eExe cardanoNode pkgs.coreutils pkgs.which ];
               text = ''
-                export E2E_GENESIS_DIR="${inputs.cardano-node-clients}/e2e-test/genesis"
+                export E2E_GENESIS_DIR="${checkpointGenesis}/genesis"
                 export KERI_CHECKPOINT_BLUEPRINT="${keriDeployedBlueprintPath}"
                 export KERI_ATTESTED_BLUEPRINT="${blueprint}"
                 export KERI_SINGULAR_DEVNET="${

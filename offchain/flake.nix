@@ -496,12 +496,14 @@
           surfaceGhc = project.pkg-set.config.ghc.package;
           surfaceGhcEnv = project.ghcWithPackages (ps: [
             ps.cardano-keri.components.library
+            ps.cardano-keri.components.sublibs.bundle-inspection
             ps.cardano-keri.components.sublibs.chain-query
             ps.cardano-keri.components.sublibs.chain-query-koios
             ps.cardano-keri.components.sublibs.cli
             ps.cardano-keri.components.sublibs.deployment
             ps.cardano-keri.components.sublibs.deployment-koios
             ps.cardano-keri.components.sublibs.indexer
+            ps.cardano-keri.components.sublibs.key-source
             ps.cardano-keri.components.sublibs.public-surface-fixtures
             ps.cardano-keri.components.sublibs.registry-commands
             ps.cardano-keri.components.sublibs.write-composition

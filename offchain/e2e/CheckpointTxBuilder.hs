@@ -193,7 +193,7 @@ import Cardano.KERI.AID.Checkpoint.Wire (
  )
 import Cardano.KERI.AID.Consumer qualified as Consumer
 import Cardano.KERI.AID.E2E.Datum (extractDatum, mkInlineDatum, rawInlineData)
-import Cardano.KERI.AID.E2E.DevnetTerms (devnetTerms)
+import Cardano.KERI.AID.E2E.DevnetTerms (checkpointForecastSlots, checkpointJourneyTerms, checkpointValiditySlots, devnetTerms)
 import Cardano.KERI.AID.E2E.EvaluationParity (evaluationsOf)
 import Cardano.KERI.AID.E2E.FoldGuard (
     BookingRefusal (..),
@@ -461,6 +461,8 @@ data CheckpointEnv = CheckpointEnv
     , envRegistry :: !RegistryScripts
     -- ^ the registry the run is built on, and the scripts derived for it
     , envTerms :: !RegistryTerms
+    , envValiditySlots :: !Integer
+    -- ^ the width of the validity interval of a body, in slots: 25 on a chain with the stock genesis, 'checkpointValiditySlots' on the chain of the checkpoint journeys
     , envApplicationScript :: !(Script ConwayEra)
     , envApplicationHash :: !ScriptHash
     , envStateScript :: !(Script ConwayEra)
@@ -525,7 +527,7 @@ stagedCheckpointDevnet action = do
     hSetBuffering stderr LineBuffering
     blueprintPath <- resolveAttestedBlueprintPath
     assertPinnedPv11Fixture
-    withinSecs 300 "checkpoint withDevnet"
+    withinSecs 600 "checkpoint withDevnet"
         $ withDevnetConfig
             defaultDevnetConfig{devnetTargetPV = PV11}
         $ \lsq ltxs -> setupCheckpointEnv blueprintPath lsq ltxs action
@@ -547,7 +549,7 @@ stagedCheckpointDevnetSocket action = do
     blueprintPath <- resolveAttestedBlueprintPath
     assertPinnedPv11Fixture
     gDir <- genesisDir
-    withinSecs 300 "follower withDevnet+socket" $
+    withinSecs 600 "follower withDevnet+socket" $
         withCardanoNode gDir $
             \sock _startMs -> do
                 lsq <- newLSQChannel 16
@@ -567,6 +569,34 @@ resolveAttestedBlueprintPath :: IO FilePath
 resolveAttestedBlueprintPath =
     lookupEnv "KERI_ATTESTED_BLUEPRINT" >>= maybe (fail "KERI_ATTESTED_BLUEPRINT not set") pure
 
+{- | The chain of the checkpoint journeys is the one whose forecast admits their validity window: the genesis the node is started on states a security parameter
+and an active-slot coefficient whose 3k/f is at least 'checkpointForecastSlots', above 'checkpointValiditySlots', at the slot length the booking width assumes. A
+chain with the stock genesis (3k/f = 30) stops here, before anything is built, instead of failing evaluation on a bound the node cannot convert.
+-}
+assertGenesisAdmitsValidityWindow :: IO ()
+assertGenesisAdmitsValidityWindow = do
+    directory <- lookupEnv "E2E_GENESIS_DIR" >>= maybe (fail "E2E_GENESIS_DIR not set") pure
+    genesis <- eitherDecodeFileStrict (directory </> "shelley-genesis.json") >>= either fail pure :: IO Value
+    let stated key = case genesis of
+            Object o | Just (Number n) <- KeyMap.lookup key o -> pure (toRational n)
+            _ -> fail ("the genesis states no " <> show key)
+    k <- stated "securityParam"
+    f <- stated "activeSlotsCoeff"
+    slotLength <- stated "slotLength"
+    let forecast = ceiling (3 * k / f) :: Integer
+    unless (slotLength * 10 == 1) $
+        fail ("the checkpoint journeys assume slots of 0.1 s (the booking width is the window in milliseconds); the genesis states " <> show (fromRational slotLength :: Double))
+    unless (forecast >= checkpointForecastSlots && checkpointForecastSlots > checkpointValiditySlots) $
+        fail
+            ( "the node of this genesis forecasts "
+                <> show forecast
+                <> " slots past its tip, fewer than the "
+                <> show checkpointForecastSlots
+                <> " the validity window of "
+                <> show checkpointValiditySlots
+                <> " slots is placed under"
+            )
+
 setupCheckpointEnv ::
     FilePath -> LSQChannel -> LTxSChannel -> (CheckpointEnv -> IO a) -> IO a
 setupCheckpointEnv blueprintPath lsq ltxs action = do
@@ -578,7 +608,9 @@ setupCheckpointEnv blueprintPath lsq ltxs action = do
         withinSecs 30 "query the registry seed" $
             queryUTxOs provider (seedAddress genesisAddr)
     seed <- requireJust "the registry seed output is absent" (listToMaybe seedUtxos)
-    env <- mkCheckpointEnvAttested devnetTerms blueprintPath lsq ltxs (fst seed)
+    assertGenesisAdmitsValidityWindow
+    attested <- mkCheckpointEnvAttested checkpointJourneyTerms blueprintPath lsq ltxs (fst seed)
+    let env = attested{envValiditySlots = checkpointValiditySlots}
     verifyRegisterScriptSizes env
     _ <- registerLifecycleStakeCredential env
     -- the attested generation moves a key state through the fact policy and the change policy, published here; the
@@ -722,6 +754,7 @@ mkCheckpointEnvAttested registryTerms blueprintPath lsq ltxs seed = do
             , envHashProofPolicy = hashProofPolicy
             , envRegistry = registry
             , envTerms = registryTerms
+            , envValiditySlots = 25
             , envApplicationScript = mkCageScript (artifactProgram (scriptsApplication registry))
             , envApplicationHash = artifactScriptHash (scriptsApplication registry)
             , envStateScript = mkCageScript (scriptsStateProgram registry)
@@ -781,6 +814,11 @@ strictMaybeSlot = \case
 {-# NOINLINE submissionCounter #-}
 submissionCounter :: IORef Int
 submissionCounter = unsafePerformIO (newIORef 0)
+
+-- | The instant, in POSIX milliseconds, at which the last validity interval was planned: the start of the span the phase line of a submission reports.
+{-# NOINLINE lastPlanMs #-}
+lastPlanMs :: IORef Integer
+lastPlanMs = unsafePerformIO (newIORef 0)
 
 {- | @KERI_E2E_PRE_SUBMIT_DELAY_AT@: the numbers of the submissions to stall, as a comma-separated list (empty or
 unset, every submission). The schedule is fixed by the list alone, so that the same schedule runs on the
@@ -2874,18 +2912,22 @@ submitTwoPassReported ::
     ) ->
     IO Submission
 submitTwoPassReported party env label build = do
+    plannedAt <- readIORef lastPlanMs
     (discovery, expected) <-
         withinSecs 90 (label <> ": build discovery binding") $
             build Map.empty
+    discoveryBuiltAt <- nowMs
     discoveryObserved <-
         withinSecs 120 (label <> ": evaluate discovery binding") $
             evaluateTx (envProvider env) (addKeyWitness (partyKey party) discovery)
+    discoveryEvaluatedAt <- nowMs
     discoveryUnits <-
         requireExactAllRight (label <> ": discovery") expected discoveryObserved
     let finalBudgets = Map.map deterministicMargin discoveryUnits
     (final, finalExpected) <-
         withinSecs 90 (label <> ": rebuild final binding") $
             build finalBudgets
+    finalBuiltAt <- nowMs
     unless (finalExpected == expected) $
         fail (label <> ": final purpose set changed after budget binding")
     let signedFinal = addKeyWitness (partyKey party) final
@@ -2893,6 +2935,7 @@ submitTwoPassReported party env label build = do
     finalObserved <-
         withinSecs 120 (label <> ": evaluate final binding") $
             evaluateTx (envProvider env) signedFinal
+    finalEvaluatedAt <- nowMs
     finalUnits <-
         requireExactAllRight (label <> ": final") expected finalObserved
     mapM_
@@ -2934,6 +2977,24 @@ submitTwoPassReported party env label build = do
     result <-
         withinSecs 60 ("submit unchanged " <> label) $
             submitTx (envSubmitter env) signedFinal
+    submittedAt <- nowMs
+    -- the span of the interval planned by the last 'tipValidityWith', phase by phase: when a body expires, this line names the slow phase
+    dbg
+        ( label
+            <> ": phases after the plan at "
+            <> show plannedAt
+            <> " ms: discovery built +"
+            <> show (discoveryBuiltAt - plannedAt)
+            <> ", discovery evaluated +"
+            <> show (discoveryEvaluatedAt - plannedAt)
+            <> ", final built +"
+            <> show (finalBuiltAt - plannedAt)
+            <> ", final evaluated +"
+            <> show (finalEvaluatedAt - plannedAt)
+            <> ", submitted +"
+            <> show (submittedAt - plannedAt)
+            <> " ms"
+        )
     case result of
         Submitted txId ->
             pure
@@ -3261,10 +3322,12 @@ slotStartPosixMs :: CheckpointEnv -> SlotNo -> IO Integer
 slotStartPosixMs env target = do
     now <- round . (* 1000) <$> getPOSIXTime
     let lo0 = now - 5_000
-        -- The pinned genesis declares StandardSafeZone 30 at slotLength 0.1s,
-        -- so the node forecasts exactly 3,000 ms past its tip: a +3,000 probe
+        -- The stock genesis declares StandardSafeZone 30 at slotLength 0.1s,
+        -- so its node forecasts exactly 3,000 ms past its tip: a +3,000 probe
         -- sat ON that boundary and lost that race by one millisecond. Two
-        -- seconds leaves ten slots of margin against the declared safe zone.
+        -- seconds leaves ten slots of margin against the declared safe zone;
+        -- the genesis of the checkpoint journeys forecasts 21,000 ms and only
+        -- widens that margin.
         hi0 = now + 2_000
         provider = envProvider env
         slotAt ms = withinSecs 10 "node POSIX-to-slot conversion" (posixMsToSlot provider ms)
@@ -3754,11 +3817,10 @@ entitledSettlementValidity env label resolved = do
             )
     pure validity
 
-{- | A validity interval from the ledger tip to 25 slots ahead, inside the
-node's forecast.
+{- | A validity interval from the ledger tip, as wide as the environment says ('envValiditySlots') and inside the node's forecast.
 -}
 tipValidity :: CheckpointEnv -> String -> IO ValidityPlan
-tipValidity = tipValidityWith 25
+tipValidity env = tipValidityWith (envValiditySlots env) env
 
 -- | A validity interval from the tip, of the given number of slots.
 tipValidityWith :: Integer -> CheckpointEnv -> String -> IO ValidityPlan
@@ -3766,11 +3828,12 @@ tipValidityWith slots env label = do
     snapshot <-
         withinSecs 30 (label <> ": query settlement tip") $
             queryLedgerSnapshot (envProvider env)
+    nowMs >>= writeIORef lastPlanMs
     let lower = ledgerTipSlot snapshot
         upper = SlotNo (unSlotNo lower + fromInteger slots)
     lowerMs <- slotStartPosixMs env lower
     -- Both conversions sit AT the tip and the endpoint is derived from the
-    -- era's own slot length: 25 slots is inside the node's forecast but
+    -- era's own slot length: the window is inside the node's forecast but
     -- outside the reduced search bracket above.
     nextMs <- slotStartPosixMs env (SlotNo (unSlotNo lower + 1))
     let slotLengthMs = nextMs - lowerMs

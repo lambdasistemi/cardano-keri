@@ -81,6 +81,31 @@ provenance. It does not prove equality with the complete serialized, evolving
 Checkpoint datum or a current ledger output reference. At booking, `bookTermination` compares the request’s pending reference,
 AID, epoch and sequence number with the receipt on the carrier.
 
+### Technical premise: discovery of booked requests
+
+The registration journey in `lean/CardanoKeri/RegistryLifecycleExamples.lean`
+(`registration_journey`) supplies the unspent booking (`registrationUnspent`)
+and the fold transaction directly. How a folder obtains that booking is not
+stated by the model; it is a premise of the technical layer, declared here.
+
+- The provider returns the unspent outputs that carry the approval policy of the
+  registry's application. `ckeri registry fold` without `--pending` hands that
+  read to Singular's own discovery (`attemptFold` with no named request, which
+  calls `discoverPending`), and the folder selects the requests to fold among
+  the answer as Singular does: greatest take first, the first request of a key,
+  the largest batch that fits. With `--pending`, Singular folds exactly the
+  requests named.
+- Completeness of the provider's answer costs liveness only, never safety. The
+  validator checks every input a fold is given, so a provider that omits a
+  request leaves it unspent, to be folded later or returned after its deadline.
+- The pinned Singular model (`SingularApplicationHeld`, revision
+  `d69ab005c3b710aeebf033d3c5cd08c56feb5643`) states no discovery and nothing
+  that conflicts: it declares provider completeness external
+  (`Statements.lean`, `public_fold_constructed`: "Actual provider completeness
+  ... remain external"; `History.lean`: "complete UTxO ... correspondence remain
+  external debts"; `Client.lean`: `pendingAuthentic` is a "public role/data
+  check, not complete-provider certification").
+
 ## What registration guarantees
 
 Given a reachable Registry state, the model preserves unique carrier and

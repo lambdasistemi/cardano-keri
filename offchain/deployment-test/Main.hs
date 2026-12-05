@@ -33,6 +33,7 @@ import Cardano.KERI.Deployment.RegistryCommandSpec qualified as RegistryCommandS
 import Cardano.KERI.Deployment.RegistryDeploySpec qualified as RegistryDeploySpec
 import Cardano.KERI.Deployment.RegistryDerivationSpec qualified as RegistryDerivationSpec
 import Cardano.KERI.Deployment.RegistryFilesSpec qualified as RegistryFilesSpec
+import Cardano.KERI.Deployment.RegistryFoldDiscoverySpec qualified as RegistryFoldDiscoverySpec
 import Cardano.KERI.Deployment.RegistryFoldHandoffSpec qualified as RegistryFoldHandoffSpec
 import Cardano.KERI.Deployment.RegistryFoldSpec qualified as RegistryFoldSpec
 import Cardano.KERI.Deployment.RegistryFoldV3Spec qualified as RegistryFoldV3Spec
@@ -131,6 +132,7 @@ suite = hspec $ do
     AttestedRegistrySpec.spec
     RegistryAdvanceEvaluationSpec.spec
     RegistryAdvanceSelectionSpec.spec
+    RegistryFoldDiscoverySpec.spec
     RegistryAdvanceSpec.spec
     RegistryWriterEvidenceSpec.spec
     RegistryFilesSpec.spec

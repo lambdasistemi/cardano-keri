@@ -100,3 +100,25 @@ registered_on_chain() {
   grep -qx "booking-transaction: $booking" "$out" || return 1
   [[ $(provider_utxo_rows "$checkpoint") == 1 ]]
 }
+
+# utxo_spent_state URL REF [RAW_FILE]: what the provider says of ONE output, positively. Prints `unspent` or `spent` and returns 0 only when the call succeeded (transport and HTTP status 200), the
+# reply is a JSON array of exactly one row, that row names exactly REF (transaction and index) and carries a boolean `is_spent`. Anything else (a failed transport, another status, a body that is
+# not an array, such as the facade's HTTP 400 {"sourceFailure": ...}, no row, several rows, another reference, a missing or non-boolean flag) prints `invalid: <why>` and returns 1: an error
+# is never read as "no unspent row". The raw reply is kept in RAW_FILE when one is given.
+utxo_spent_state() {
+  local url=$1 ref=$2 raw=${3:-} reply code body state
+  reply=$(curl -sS -m 20 -w '\n%{http_code}' -X POST -H 'content-type: application/json' -d "{\"_utxo_refs\":[\"$ref\"]}" "$url/utxo_info" 2>&1) || { echo "invalid: the call failed: $(printf '%s' "$reply" | head -c 200)"; return 1; }
+  code=${reply##*$'\n'}
+  body=${reply%$'\n'*}
+  [[ -z $raw ]] || printf '%s\n' "$body" >"$raw"
+  [[ $code == 200 ]] || { echo "invalid: HTTP status $code: $(printf '%s' "$body" | head -c 200)"; return 1; }
+  state=$(jq -r --arg tx "${ref%#*}" --argjson ix "${ref#*#}" '
+    if type == "array" and length == 1 and (.[0] | type) == "object" and .[0].tx_hash == $tx and .[0].tx_index == $ix and (.[0].is_spent | type) == "boolean"
+    then (if .[0].is_spent then "spent" else "unspent" end)
+    else "invalid: not exactly one row for the reference with a boolean is_spent" end' <<<"$body" 2>/dev/null) || { echo "invalid: the reply is not JSON"; return 1; }
+  echo "$state"
+  [[ $state == spent || $state == unspent ]]
+}
+
+# spent_transition BEFORE AFTER: the fold spent the booked output: the provider positively showed it unspent before and positively showed it spent after (the states of utxo_spent_state).
+spent_transition() { [[ $1 == unspent && $2 == spent ]]; }

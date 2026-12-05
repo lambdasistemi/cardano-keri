@@ -4,18 +4,18 @@
 #
 # Two things are exercised, on the guide's own text, and neither may be satisfied by a shell failure that happens before ckeri is reached:
 #   1. the argument construction on the PACKAGED command. Every `"$ckeri" ...` command of the guide's bash blocks is run in the shell the guide builds its argument arrays in, with the
-#      variables the guide establishes before it (the reference `pending` is the exact booking-output of the retained registration receipt), against an unreachable provider and missing
+#      variables the guide establishes before it, against an unreachable provider and missing
 #      vaults and blueprint. A spy in front of the packaged command logs each invocation: a command that never reached ckeri (an unbound variable, a failed expansion) FAILS the check. A
 #      command that reached it must be accepted by its reader and stop at the expected DOWNSTREAM refusal: the write commands (deploy, register, fold, advance) at "cannot read the vault
 #      file" before any transaction, the read (checkpoint) at "blueprint-unreadable". Controls: the guide's fold with a retired flag appended reaches the same reader and exits 2 with
 #      "is not a flag ckeri reads"; the old guide's commands all reach it and its deploy, register and advance are refused.
 #   2. the receipt parser, the hand-over and the closing comparisons, by replay: the blocks run in order, to the last one (the closing field()/checkpoint comparisons included), with a
 #      stand-in `ckeri` that answers each command with the REAL receipt the packaged command printed on the devnet (RECEIPT_DIRECTORY) and a representative advance receipt. Each block
-#      leaves a marker; every command must have been invoked; the stand-in records the arguments of the fold: the reference must be non-empty, be the receipt's `booking-output`, and
-#      reach the fold as `--pending`, with Bob's own vault and the registry's state token, and the same arguments handed to the packaged fold must reach its reader. Controls: the old
+#      leaves a marker; every command must have been invoked; the stand-in records the arguments of the fold: they must hold no `--pending` and no reference of the registrant (the booking output of the receipt), and
+#      they must name Bob's own vault and the registry's state token, and the same arguments handed to the packaged fold must reach its reader. Controls: the old
 #      guide's blocks stop before the fold with an empty reference; with a successor reference in the closing read that differs from the advance receipt's, the replay fails AT the
 #      closing block (every block before it ran, it did not).
-# The folder's reference is a declared input (https://github.com/lambdasistemi/cardano-keri/issues/631): nothing here shows it discovered from the chain.
+# The folder is given no reference (https://github.com/lambdasistemi/cardano-keri/issues/631): the fold finds the booked request on the chain, and the guide must say so by not naming one.
 # The replay is not a live run: ckeri answers from retained receipts (the deploy receipt of one devnet run, the booking and fold receipts of another), kli is stubbed and the advance
 # receipt is representative.
 set -uo pipefail
@@ -134,7 +134,7 @@ run_statement new "$fold_line --release-identity $work/release.json"
 check "CONTROL: the guide's fold with a retired flag appended REACHES the same packaged reader and exits 2: '--release-identity is not a flag ckeri reads'" $?
 run_statement new "$fold_line"
 [[ $st_calls -eq 1 && $st_rc -eq 1 && $st_out == *"registry fold refused by the command, before any transaction: cannot read the vault file $work/bob.vault"* ]]
-check "the guide's fold, given the exact booking-output as --pending, reaches the packaged fold and stops at the expected missing-Bob-vault refusal before any transaction" $?
+check "the guide's fold, as written (it names no --pending), reaches the packaged fold and stops at the expected missing-Bob-vault refusal before any transaction" $?
 if [[ -n $old_guide ]]; then
   statement_files "$old_guide" old
   old_refused=0
@@ -213,9 +213,8 @@ for call in 'registry deploy' 'registry register' 'registry fold' 'registry adva
 done
 [[ -z $calls_missing && $(grep -c '^checkpoint' "$work/standin.calls") -ge 3 ]]
 check "every command of the guide was invoked by the replay (deploy, register, fold, advance, the three checkpoint reads): no block ended before ckeri" $?
-fold_pending=$(awk '$0 == "--pending" { getline; print; exit }' "$work/fold.args" 2>/dev/null)
-[[ -n $fold_pending && $fold_pending == "$real_booking" ]]
-check "the reference reaches Bob's fold as --pending: non-empty and exactly the registration receipt's booking-output ($real_booking)" $?
+[[ -s $work/fold.args ]] && ! grep -qx -e '--pending' "$work/fold.args" && ! grep -qF -e "$real_booking" -e "${real_booking%#*}" "$work/fold.args"
+check "the arguments the replay recorded for Bob's fold hold no --pending and nothing of the registration receipt's booking-output ($real_booking); that the command then finds the request on the chain is shown by journey-independent-register, not by this replay" $?
 [[ -s $work/fold.args ]] && [[ $(awk '$0 == "--vault" { getline; print; exit }' "$work/fold.args") == "$work/bob.vault" ]] &&
   [[ $(awk '$0 == "--vault" { getline; print; exit }' "$work/register.args") == "$work/alice.vault" ]]
 check "Bob's fold uses Bob's own vault and the registration uses Alice's (two different wallets)" $?

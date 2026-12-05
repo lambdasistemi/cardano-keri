@@ -25,7 +25,14 @@ mutant signer-always-invoked 's/window_check "\$receipt" "\$bundle" "\$need" "im
 mutant refusal-result-not-97 's/  return 97\n\}/  return 1\n}/'
 mutant nearest-literal-not-normalised 's/ \| min \| floor/ | min/'
 mutant bound-beyond-exact-range-accepted 's/\. < 9007199254740992/. < 18446744073709551616/'
-mutant echo-accepted 's/registered_on_chain\(\) \{.*\n\}\n\z/registered_on_chain() { grep -qx "identifier: \$2" "\$1"; }\n/s'
+mutant echo-accepted 's/registered_on_chain\(\) \{.*?\n\}\n/registered_on_chain() { grep -qx "identifier: \$2" "\$1"; }\n/s'
 mutant booking-unbound 's/  grep -qx "booking-transaction: \$booking" "\$out" \|\| return 1\n//'
 mutant checkpoint-unchecked-at-provider 's/  \[\[ \$\(provider_utxo_rows "\$checkpoint"\) == 1 \]\]/  true/'
+# the provider's answer for one output (utxo_spent_state, spent_transition)
+mutant http-status-unchecked 's/  \[\[ \$code == 200 \]\] \|\| \{ echo "invalid: HTTP status[^\n]*\n//'
+mutant single-row-unchecked 's/ and length == 1//'
+mutant reference-unchecked 's/ and \.\[0\]\.tx_hash == \$tx and \.\[0\]\.tx_index == \$ix//'
+mutant spent-flag-not-boolean 's/ and \(\.\[0\]\.is_spent \| type\) == "boolean"//'
+mutant transport-failure-ignored 's/ 2>&1\) \|\| \{ echo "invalid: the call failed[^\n]*\n/ 2>\&1) || true\n/'
+mutant error-is-no-unspent-row 's/spent_transition\(\) \{ \[\[ \$1 == unspent && \$2 == spent \]\]; \}/spent_transition() { [[ \$2 != unspent ]]; }/'
 exit "$bad"

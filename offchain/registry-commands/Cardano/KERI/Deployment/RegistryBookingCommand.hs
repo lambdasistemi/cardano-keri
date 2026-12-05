@@ -38,6 +38,7 @@ module Cardano.KERI.Deployment.RegistryBookingCommand (
     renderReturnStopped,
     printFoldEvent,
     renderFoldStopped,
+    renderNamedStop,
     renderRegisterFailure,
     openRegistryKoios,
     openRegistryKoiosFold,
@@ -177,7 +178,7 @@ data RegistryRegisterSettings = RegistryRegisterSettings
     }
     deriving stock (Show, Eq)
 
--- | Everything @ckeri registry fold@ is given: the booked requests it folds, named with @--pending@.
+-- | Everything @ckeri registry fold@ is given: the booked requests it folds, named with @--pending@; none named, Singular discovers them on the chain.
 data RegistryFoldSettings = RegistryFoldSettings
     { rfBlueprint :: !FilePath
     , rfProvider :: !ProviderSettings
@@ -416,7 +417,7 @@ renderRegisterFailureFor counterpart =
 -- fold
 -- ---------------------------------------------------------------------
 
-{- | Fold the booked requests named with @--pending@ through Singular's write path; the registry's state is rebuilt from the public history of
+{- | Fold the booked requests through Singular's write path, those named with @--pending@ or, when none is named, those Singular's discovery finds on the chain; the registry's state is rebuilt from the public history of
 its state token and never supplied. The one output is Singular's receipt: the fold's transaction, its fee, the checkpoint outputs it delivered and
 what it left.
 -}
@@ -424,8 +425,6 @@ runRegistryFold :: RegistryFoldSettings -> IO ()
 runRegistryFold settings = do
     refuseTakenBundleOf "registry fold" (rfSigner settings)
     hPutStrLn stderr "ckeri: not for mainnet"
-    when (null (rfPending settings)) $
-        dieZero "pending-missing: name at least one booked request with --pending <transaction id>#<index>"
     pendings <- either dieZero pure (traverse (parseRequestReference . T.unpack) (rfPending settings))
     opened <- openSignerFor "fold" (rfProvider settings) (rfSigner settings)
     primary <- loadPrimaryBlueprint (rfBlueprint settings)
@@ -461,7 +460,7 @@ namedDoneFields done =
   where
     tx = doneTransaction done
 
-{- | Fold the booked requests named with @--pending@, over the openers given: the Koios one is the one used. The
+{- | Fold the booked requests, named with @--pending@ or discovered on the chain, over the openers given: the Koios one is the one used. The
 registry's state is rebuilt from the public history of its state token and never supplied.
 -}
 runRegistryFoldOver :: (String -> IO ()) -> RegistryResolver -> Openers -> RegistryFoldSettings -> IO ()
@@ -966,20 +965,18 @@ openRegistryKoiosFold access use = do
     use session payer
 
 {- | The fold on a provider that serves public history: the registry's state is rebuilt from that
-history, never supplied; the booked requests named with @--pending@ are read and authenticated from their
+history, never supplied; the booked requests named with @--pending@, or found by Singular's discovery when none is named, are read and authenticated from their
 public outputs; the batch, its validity window and its balance are public Singular's. A provider
 that cannot give the whole history stops the command before anything is signed.
 -}
 runFoldFromHistory :: (String -> IO ()) -> RegistryResolver -> Openers -> RegistryFoldSettings -> IO ()
 runFoldFromHistory errLine resolver openers settings = do
-    when (null (rfPending settings)) $
-        dieZero "pending-missing: name at least one booked request with --pending <transaction id>#<index>"
     pendings <- either dieZero pure (traverse (parseRequestReference . T.unpack) (rfPending settings))
     opened <- openSignerFor "fold" (rfProvider settings) (rfSigner settings)
     primary <- loadPrimaryBlueprint (rfBlueprint settings)
     (identity, record) <- resolveRegistryFor resolver "fold" (rfBlueprint settings) (koiosAccessOf (rfProvider settings) opened) primary (rfRegistry settings)
     let blueprint = primary
-    putStrLn ("registry-state: rebuilt from the public history of its state token; requests named: " <> show (length pendings))
+    putStrLn ("registry-state: rebuilt from the public history of its state token; requests " <> (if null pendings then "found by Singular's discovery on the chain" else "named: " <> show (length pendings)))
     hFlush stdout
     announced <- newIORef Nothing
     openersKoiosFold openers (koiosAccessOf (rfProvider settings) opened) $ \session payer -> do

@@ -186,4 +186,82 @@ CHECKPOINT_UNSPENT=1
 sed 's/^links: complete/links: not linked/' "$registered_out" >"$work/unlinked.out"
 ! registered_on_chain "$work/unlinked.out" "$aid" "$booking"
 check "a status whose links are not complete is refused" $?
+
+# --- the provider's answer for one output: a spent flag is positive evidence, an error is never "no unspent row" --------------------------------------------------
+# a stand-in `curl` (a function, so no network): it answers with FAKE_BODY and the status FAKE_CODE, or fails with FAKE_RC
+FAKE_RC=0
+FAKE_CODE=200
+FAKE_BODY='[]'
+FAKE_PARTIAL=0
+curl() { if [[ $FAKE_RC -ne 0 && $FAKE_PARTIAL -eq 0 ]]; then echo "curl: (7) Failed to connect"; return "$FAKE_RC"; fi; printf '%s\n%s' "$FAKE_BODY" "$FAKE_CODE"; return "$FAKE_RC"; }
+tx=$(printf 'a%.0s' {1..64})
+ref="$tx#0"
+row() { printf '[{"tx_hash":"%s","tx_index":%s,"is_spent":%s}]' "$1" "$2" "$3"; }
+state_of() { utxo_spent_state http://provider.invalid "$ref" "$work/raw.json"; }
+FAKE_BODY=$(row "$tx" 0 false)
+[[ $(state_of) == unspent ]] && state_of >/dev/null
+check "a 200 reply with exactly one row for the exact reference and is_spent false is unspent (the control of the refusals below), and its raw reply is kept" $?
+[[ $(jq -r '.[0].is_spent' "$work/raw.json") == false ]]
+check "the raw reply is the one the provider gave" $?
+FAKE_BODY=$(row "$tx" 0 true)
+[[ $(state_of) == spent ]] && state_of >/dev/null
+check "a 200 reply with exactly one row for the exact reference and is_spent true is spent" $?
+invalid() { local out; out=$(state_of) && return 1; [[ $out == invalid:* ]]; }
+FAKE_CODE=400
+FAKE_BODY='{"sourceFailure":"provider cannot answer utxo_info"}'
+invalid
+check "NEGATIVE CONTROL (the reproduced provider error): the facade's HTTP 400 {\"sourceFailure\": ...} is invalid, not 'no unspent row'" $?
+FAKE_CODE=200
+invalid
+check "the same error body under a 200 is invalid: it is not an array" $?
+FAKE_CODE=200
+FAKE_BODY='[]'
+invalid
+check "an empty array (no row for the reference) is invalid" $?
+FAKE_BODY=$(row "$tx" 0 true | sed 's/\]$/,{"tx_hash":"'"$tx"'","tx_index":0,"is_spent":true}]/')
+invalid
+check "two rows are invalid (ambiguous)" $?
+FAKE_BODY=$(row "$(printf 'b%.0s' {1..64})" 0 true)
+invalid
+check "a row of another transaction is the wrong reference and is invalid" $?
+FAKE_BODY=$(row "$tx" 1 true)
+invalid
+check "a row of another index is the wrong reference and is invalid" $?
+FAKE_BODY="[{\"tx_hash\":\"$tx\",\"tx_index\":0}]"
+invalid
+check "a row without is_spent is invalid" $?
+FAKE_BODY=$(row "$tx" 0 '"true"')
+invalid
+check "a row whose is_spent is not a boolean is invalid" $?
+FAKE_BODY='not json'
+invalid
+check "a reply that is not JSON is invalid" $?
+FAKE_RC=7
+FAKE_BODY=$(row "$tx" 0 true)
+invalid
+check "a failed transport is invalid whatever the body would have been" $?
+FAKE_PARTIAL=1
+FAKE_RC=7
+FAKE_BODY=$(row "$tx" 0 false)
+invalid
+check "a call that fails after a complete-looking reply (curl exit 7) is invalid: the exit status is read, not only the body" $?
+FAKE_PARTIAL=0
+FAKE_RC=0
+FAKE_CODE=500
+FAKE_BODY=$(row "$tx" 0 false)
+invalid
+check "an HTTP 500 carrying a well-formed row is invalid: the status is read, not only the body" $?
+FAKE_CODE=200
+FAKE_RC=0
+spent_transition unspent spent
+check "unspent before and spent after is the spend of the booked output" $?
+! spent_transition unspent "invalid: HTTP status 400: {}"
+check "NEGATIVE CONTROL: unspent before and an invalid reply after is not a spend (the reproduced error)" $?
+! spent_transition "invalid: the call failed" spent
+check "an invalid reply before is not a spend" $?
+! spent_transition spent spent
+check "spent before the fold is not the fold's spend" $?
+! spent_transition unspent unspent
+check "unspent after the fold is not a spend" $?
+unset -f curl
 exit "$failed"

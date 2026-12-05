@@ -16,8 +16,8 @@ There is no successor checkpoint datum or token. Closing one checkpoint does
 not revoke the sovereign KERI identifier and does not prevent its controller
 from registering again later.
 
-Start with the exported KLI KEL and an ACTIVE checkpoint created as described
-in [Book the registration and fold the public request](registry-journey.md#book-the-registration-and-fold-the-public-request).
+Start with the exported KLI KEL and an ACTIVE V1 checkpoint of the historical release;
+the V1 registration that created it is recorded in the [historical V1 deployment](m1-preprod-deployment.md). A registry has no owner close: a checkpoint of the current generation stays alive until it is convicted.
 
 ## Prepare the controller message
 

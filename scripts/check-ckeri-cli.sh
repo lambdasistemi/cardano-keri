@@ -23,6 +23,10 @@ done
 for removed in deploy register advance freeze top-up; do
   if grep -qE "^  $removed +[A-Z]" <<<"$top_help"; then printf 'ckeri --help still lists the removed command %s\n' "$removed" >&2; exit 1; fi
 done
+"$ckeri" manifest verify --help | grep -q -- "--manifest"
+"$ckeri" manifest verify --help | grep -q "CKERI_MANIFEST"
+"$ckeri" manifest verify --help | grep -q -- "--koios-token"
+"$ckeri" manifest verify --help | grep -q "KOIOS_TOKEN"
 "$ckeri" --help | grep -q "status"
 "$ckeri" status --help | grep -q "AID"
 "$ckeri" status --help | grep -q "CKERI_AID"

@@ -1,7 +1,7 @@
 # Historical V1 deployment on preprod
 
 !!! note "The flat commands were removed"
-    The historical V1 commands `ckeri deploy`, `register`, `advance`, `freeze` and `top-up` were removed in #622. This page keeps the record of the V1 release and `ckeri manifest verify`, which still verifies it. A current registry is deployed with `ckeri registry deploy`; see [the registry guide](registry-journey.md).
+    The historical V1 commands `ckeri deploy`, `register`, `advance`, `freeze` and `top-up` were removed in #622. This page keeps the record of the V1 release. The verification instructions below are for the historical checkout at the manifest's source commit, where the binary built from that checkout verifies the release; `ckeri manifest verify` on the current tree refuses to rebuild the V1 scripts, because the current checkpoint validator is applied to a registry (registry-aware deployment, [#356](https://github.com/lambdasistemi/cardano-keri/issues/356)). A current registry is deployed with `ckeri registry deploy`; see [the registry guide](registry-journey.md).
 
 !!! note "What ships, and the accepted design"
     Unless a paragraph below is marked as preprod or `main` today, it
@@ -82,7 +82,7 @@ journey transaction was resubmitted for that packaging repair.
 
 ## Verify from a checkout
 
-From the repository root at the manifest's source commit, build the
+From the repository root at the manifest's source commit (a historical checkout: on the current tree the command refuses, as the note above says), build the
 flake-owned binary and verify the release:
 
 ```console

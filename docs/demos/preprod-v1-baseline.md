@@ -1,6 +1,6 @@
 # Preprod V1 baseline: keripy and ckeri
 
-> The historical V1 commands this recording shows (`ckeri deploy`, `register`, `advance`) were removed in #622; the cast and the transcripts stay as the record, and a registry registration is `ckeri registry register`.
+> The historical V1 command this recording shows, `ckeri register`, was removed in #622 (and `ckeri close` before it); `ckeri manifest verify` and `ckeri status` remain, although `manifest verify` now verifies the V1 release only at its historical checkout. The cast and the transcripts stay as the record, and a registry registration is `ckeri registry register`.
 
 For a registry-backed registration with the current CLI, use the [private-chain guide](../user/registry-journey.md).
 

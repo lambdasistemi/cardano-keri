@@ -1,0 +1,40 @@
+# Deploy a registry (once per registry)
+
+Sources: `docs/user/registry-journey.md` "Deploy"; `ckeri registry deploy --help`.
+
+**Signs and spends.** Publishes the registry's scripts and creates the registry: nine transactions signed by the deployer's wallet (`registry-journey.md`: "script publication, the checkpoint deposit, fees and collateral"). Do not run it for a registry that exists already: the demo registry on preprod exists, the deployment owner names its state token.
+
+## Before
+
+- The chain is up; for the local chain it must run with **epochs of 500 slots**, not the default 100: with 100-slot epochs the second deploy body is refused as expired (`registry-journey.md`, the sentence after the `devnet` command).
+- `config`: `koios_url`, `network_magic`, `network_time_dir`, `blueprint`, `vaults.controller`.
+- The attested blueprint is built from the same revision as `ckeri` (`registry-journey.md`).
+- The person chooses the registry's terms once: `--registration-cost`, `--minimum-tip`, `--process-time` (milliseconds), `--booking-width` (milliseconds), `--minimum-ada`, `--max-equivocators` (the nonnegative bound on historical witnesses that may sign conflicting rotations; recorded at genesis). The guide's example values: registration cost 1000000, minimum tip 500000, process time 90000, booking width 5000, minimum ada 2000000, max equivocators a number the person picks.
+
+## Command
+
+```bash
+"$ckeri" registry deploy --koios-url "$KOIOS_URL" --network-time "$NETWORK_TIME" --network-magic 42 \
+  --vault "$CONTROLLER_VAULT" --passphrase-fd 3 --blueprint "$BLUEPRINT" \
+  --registration-cost 1000000 --minimum-tip 500000 --process-time 90000 --booking-width 5000 \
+  --minimum-ada 2000000 --max-equivocators "$MAX_EQUIVOCATORS" \
+  3<"$PASSPHRASE_FILE"
+```
+
+Meaning of the pieces: `--vault FILE` with `--passphrase-fd N` signs in the run from the person's vault, the passphrase read from descriptor 3 opened from a file the person holds (the skill never opens it). Instead of `--vault`: `--wallet-address ADDR --bundle FILE` (stage for external signing, `journey-external-signing.md`) or `--wallet-skey FILE` (a key file; do not use it for a person's own wallet).
+
+## Prints
+
+A JSON receipt. The field to keep is **`stateToken`** (`POLICY.NAME`, hex): the registry is named by it in every later command and by every other role; no file of the deployment is kept or passed (`registry-journey.md`). Check `stateToken` matches `^[0-9a-f]{56}\.[0-9a-f]{64}$`. Write it into the config as `state_token`.
+
+## Exit codes and refusals
+
+Exit 0 on success; refusals before anything is sent exit 10; see `refusals-and-exit-codes.md`. `ckeri registry deploy` also refuses, before any transaction and by name, a premium that cannot fund the output that pays it (`premium-below-output-minimum`, `docs/user/register-on-a-local-devnet.md`, "Limits"). On a local chain whose epochs are 100 slots the run stops at the second body with a refusal naming the validity interval: restart the chain with 500-slot epochs and deploy a fresh registry.
+
+## After
+
+Next: `journey-register.md`.
+
+## Not documented
+
+A total price for a deployment: the guides give per-step fees of the runs they show and no total for deploying a registry. Quote only the figures a receipt shows and say the total is not documented.

@@ -4,11 +4,13 @@ Register a new identifier in a registry, read its checkpoint back, and see what 
 
 How to read this page. Each step gives: the command to give (angle-bracket fields are replaced by **literal values** from the config file or from what the person pasted before; never give a command with an angle bracket left in), what it does and **whether it signs or spends**, the **expected output** so you can tell a good paste from a bad one, the **common copy mistakes**, and **where a refusal is observed**. Amounts are measured on the local chain at the revision of this skill; the demo registry's fees were lower on preprod (bounds below). Quote them with their bounds; never any other figure.
 
-Roles: **controller** (books, owns the identifier), **folder** (another party with their own wallet), **returner** (any wallet; may be the folder's). Three vaults, paths only, in the config.
+Roles: **controller** (books, owns the identifier), **folder** (another party with their own wallet), **returner** (any wallet; may be the folder's). Three vaults, paths only, in the config. **In the demo the person holds all three roles** and signs for each with its own vault; in real use another party folds, as the documents describe (`docs/user/register-on-a-local-devnet.md`).
 
 ## Step 0. The demo shell and the usage checks (nothing signed)
 
-Say: "Enter the demo shell first: `nix develop --ignore-environment --keep HOME --keep TERM 'github:lambdasistemi/cardano-keri?dir=offchain#demo'`. Everything below is run inside it." Then check (you may run these yourself in advisor mode): `command -v ckeri`, `command -v singular`, `ckeri --version`, `singular --version`. A `command not found` means the person is not in the demo shell.
+Say: "Enter the demo shell first, with the reference the organisers give you. Until the pull request that adds the shell is merged the reference that resolves is the branch form: `nix develop --ignore-environment --keep HOME --keep TERM 'github:lambdasistemi/cardano-keri/docs/ckeri-skill?dir=offchain#demo'`. After the merge it is: `nix develop --ignore-environment --keep HOME --keep TERM 'github:lambdasistemi/cardano-keri?dir=offchain#demo'`. Everything below is run inside it."
+
+If the person's tool has no persistent shell (each command is a separate call), give every command in the per-command form, with `bash -c` and the command in single quotes when several go together: `nix develop --ignore-environment --keep HOME --keep TERM '<REFERENCE>' --command bash -c '<COMMAND>'`. That is the documented way to use the shell from such a tool; the commands below are the text of `<COMMAND>`. Then check (you may run these yourself in advisor mode): `command -v ckeri`, `command -v singular`, `ckeri --version`, `singular --version`. A `command not found` means the person is not in the demo shell.
 
 Read the config file and tell the person what you found. Then the first command, **which signs and spends nothing**; you give it and the person runs it and pastes the output (it uses their provider settings and token file, so you do not run it):
 
@@ -19,6 +21,8 @@ ckeri checkpoint --koios-url <KOIOS_URL> --network-time <NETWORK_TIME_DIR> --net
 Expected: `checkpoint: none (no output holds the active token of this identifier)` and exit 0: the provider and the registry answer and the identifier is not yet registered. Copy mistakes: `koios-network-not-pinned: network magic 42 has no pinned network time …` means `--network-time` was left out; `ckeri: missing --state-token` means that flag was left out; a refusal naming a blueprint or the registry means the wrong path or token.
 
 ## Step 1. Book the identifier (signs and spends, controller)
+
+**Steps 1 and 2 are two bookings of the same identifier, both before any fold.** Say so now, with the reason: the second booking is the one the fold will refuse (step 4) and the one that is returned after its deadline (steps 5 and 6); with a single booking those two rows cannot be shown. Do not fold after the first booking.
 
 Costs, measured (local chain): locks one **request of 60,500,000 lovelace** (deposit 59,000,000, registration cost 1,000,000, minimum tip 500,000) and pays fees of about **4.62 million** (premint 2.13 million plus booking 2.49 million). On preprod the fees of 5 December were lower: premint 2,128,669, booking 1,281,970 lovelace. The wallet must hold at least the request plus fees in **one** output.
 
@@ -33,6 +37,8 @@ ckeri registry register --koios-url <KOIOS_URL> --network-time <NETWORK_TIME_DIR
 The same command again, verbatim. Expected: success again, a **different** `booking-output` ("request 2"). That the second booking is accepted is the point: the command checks the registry's checkpoint address only, the fold is where a duplicate is stopped. Cost: the same as step 1 again (another 60,500,000 lock and about 4.62 million fees); in total the wallet needs about **130.3 million** lovelace before the return of step 6, in outputs that each fit a request. Record request 2's `deadline-ms`: the deadline for step 6.
 
 ## Step 3. Fold request 1 (signs and spends, folder)
+
+Before the command, say how much of request 1's window is left: its `deadline-ms` (from step 1's receipt, a POSIX time in milliseconds) minus the current time (the person reads their own clock outside the demo shell, which has no `date`; or take the time of the step 2 paste, which follows step 1 by seconds). On the guide's terms the window is about 90 seconds after the booking, so the fold goes right after step 2.
 
 ```sh
 ckeri registry fold --koios-url <KOIOS_URL> --network-time <NETWORK_TIME_DIR> --network-magic <MAGIC> --blueprint <BLUEPRINT> --state-token <STATE_TOKEN> --vault <FOLDER_VAULT> --passphrase-fd 3 --pending <REQUEST_1> 3<"<PASSPHRASE_FILE>"
@@ -72,7 +78,7 @@ The step 1 command again, verbatim. Expected, exit 10: `registry register refuse
 
 ## Step 8. Row c: a deposit below the minimum is refused (signs nothing)
 
-Use a **second identifier's export** (the same identifier is refused first, by step 7's rule): the step 1 command with `--kli-export <SECOND_INCEPTION_EXPORT>` and `--deposit <FLOOR_MINUS_ONE>`, where the floor is the registry's initial floor (59,000,000 lovelace on the local chain, so 58,999,999; on another registry the floor is the number the first refusal prints: ask for the refusal first and read it). Expected, exit 10: `deposit-below-floor: the requested deposit of 58999999 lovelace is below the registry's initial floor of 59000000 lovelace (minimum ADA … + checkpoint deposit … + freeze bond … + one premium …); nothing was staged, signed or sent`, `nothing was submitted; nothing was spent`. **Observed in the command, before anything is staged.** Record the amount and the refusal. Control (signs and spends): the same command with `--deposit <FLOOR>` books, as in step 1.
+Use the **registered identifier itself**: `registry register` checks the deposit floor before it checks "already registered" (`offchain/deployment/Cardano/KERI/Deployment/RegistryRegister.hs`, lines 208-214), so no second identifier is needed. The step 1 command with `--deposit <FLOOR_MINUS_ONE>`, where the floor is the registry's initial floor (59,000,000 lovelace on the local chain, so 58,999,999; on another registry the floor is the number the first refusal prints: ask for the refusal first and read it). Expected, exit 10: `deposit-below-floor: the requested deposit of 58999999 lovelace is below the registry's initial floor of 59000000 lovelace (minimum ADA … + checkpoint deposit … + freeze bond … + one premium …); nothing was staged, signed or sent`, `nothing was submitted; nothing was spent`. **Observed in the command, before anything is staged.** Record the amount and the refusal. Control (signs and spends): the same command with `--deposit <FLOOR>` books, as in step 1.
 
 ## Step 9. Row e: read the checkpoint back (signs nothing)
 

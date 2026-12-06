@@ -6,6 +6,8 @@ Answer only from `docs/user/*.md` (cited) or from `--help`; where they say nothi
 
 `cardano-keri` lets a controller register a KERI identifier in a **registry** on Cardano and lets anyone read back the identifier's **checkpoint**, the on-chain record of its current keys, so that a reader can recognise the same identifier after its keys change (`docs/user/registry-journey.md`, first paragraph). A registry holds each key once (`docs/user/register-on-a-local-devnet.md`, "A second registration of a registered AID cannot be folded"). **This code is not for mainnet** (`register-on-a-local-devnet.md`, the warning). It runs today on a local test chain and on preprod; mainnet is not offered.
 
+**The deposit of a registered identifier has no owner exit.** Say this in the first answer, before any cost question: once the fold delivers the checkpoint, the deposit stays in it, and the user guides describe no way for the controller to take it back; the only deposit that returns is that of a request that was never folded, after its deadline (`register-on-a-local-devnet.md`, "An unfolded request comes back"). If the guides are asked for more, say they describe nothing more.
+
 ## What one can do with it
 
 The journeys of `registry-journey.md`: deploy a registry (once), **book** an identifier's signed inception, have a **different party fold** the public request into the registry (a checkpoint appears), **read** the checkpoint, **advance** it with a signed rotation, and **return** a request that was never folded after its deadline (`register-on-a-local-devnet.md`, stories "Alice registers", "An unfolded request comes back").

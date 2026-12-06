@@ -1227,7 +1227,7 @@ renderReadback url aid = \case
         ["source: " <> T.unpack url, "identifier: " <> B8.unpack (readbackIdentifier readback)]
             <> ["current-key: " <> B8.unpack key | key <- readbackKeys readback]
             <> ["checkpoint-output: " <> renderTxIn (readbackCheckpoint readback)]
-            <> ["checkpoint-token-policy: " <> hex (fst (readbackToken readback)), "checkpoint-token-name: " <> hex (snd (readbackToken readback))]
+            <> renderToken (readbackToken readback)
             <> case readbackLinks readback of
                 Right linked ->
                     ["fold-transaction: " <> T.unpack (renderTransactionId (linkedFold linked))]
@@ -1243,8 +1243,15 @@ renderReadback url aid = \case
                     [ "links: not linked"
                     , "failed-link: " <> renderLink link
                     , "reason: " <> renderLinkFailure failure
+                    , renderFoldPoint (Left (renderLinkFailure failure))
                     , "inception-digest: not established"
                     ]
+
+-- | The token the checkpoint output holds, when it is the identifier's registry-bound token; that it is not linked, and why, otherwise.
+renderToken :: Either String (ByteString, ByteString) -> [String]
+renderToken = \case
+    Right (policy, name) -> ["checkpoint-token-policy: " <> hex policy, "checkpoint-token-name: " <> hex name]
+    Left why -> ["checkpoint-token: not linked (" <> why <> ")"]
 
 -- | The place the provider gives the fold in, or that it is not linked and why.
 renderFoldPoint :: Either String (SlotNo, ByteString) -> String
@@ -1259,6 +1266,7 @@ renderLink = \case
     AtBookingTransaction -> "booking-transaction"
     AtBookingEvidence -> "booking-evidence"
     AtSignedIdentifier -> "signed-identifier"
+    AtCheckpointToken -> "checkpoint-token"
 
 renderLinkFailure :: LinkFailure -> String
 renderLinkFailure = \case
@@ -1267,6 +1275,11 @@ renderLinkFailure = \case
     EvidenceUndecodable -> "the evidence of the booking at this output is not one complete inception"
     IdentifierDiffers -> "the identifier in the signed bytes is not the stored one"
     DigestDoesNotBind -> "the signed bytes do not bind the digest they carry"
+    TokenDiffers held derived ->
+        "the checkpoint output holds "
+            <> (if null held then "no token of the registry's state policy" else "the token " <> unwords (map hex held) <> " of the registry's state policy")
+            <> " where the identifier's registry-bound token is "
+            <> hex derived
 
 -- ---------------------------------------------------------------------
 -- advance

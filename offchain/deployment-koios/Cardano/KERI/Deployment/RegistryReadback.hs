@@ -121,6 +121,7 @@ data Link
     | AtBookingTransaction
     | AtBookingEvidence
     | AtSignedIdentifier
+    | AtCheckpointToken
     deriving stock (Eq, Show)
 
 -- | Why a link could not be followed.
@@ -135,6 +136,8 @@ data LinkFailure
       IdentifierDiffers
     | -- | the signed bytes do not bind their own digest
       DigestDoesNotBind
+    | -- | the checkpoint output does not hold exactly the identifier's registry-bound token: the names of the tokens of the state policy it holds, and the identifier's own
+      TokenDiffers ![ByteString] !ByteString
     deriving stock (Eq, Show)
 
 -- | A complete chain of evidence.
@@ -190,8 +193,8 @@ data Readback = Readback
     -- ^ the current keys as stored, in order
     , readbackCheckpoint :: !TxIn
     , readbackLinks :: !(Either (Link, LinkFailure) Linked)
-    , readbackToken :: !(ByteString, ByteString)
-    -- ^ the policy and the name of the token the checkpoint output holds, read from the output itself
+    , readbackToken :: !(Either String (ByteString, ByteString))
+    -- ^ the policy and the name of the token the checkpoint output holds, read from the output itself, when it is the identifier's registry-bound token; why not otherwise
     , readbackFoldPoint :: !(Either String (SlotNo, ByteString))
     -- ^ the slot and the block hash the provider places the fold in, or why the provider does not give them
     }
@@ -212,12 +215,13 @@ readCheckpoint deployment session identifier =
         Right Evidenced{value = held} -> case held of
             [] -> pure (Right Nothing)
             [(out, txOut)] -> case rawInlineData txOut >>= checkpointDatumFromData of
-                Just (V2 Live{lvAid, lvKeys}) | lvAid == identifier -> case heldToken (statePolicyId deployment) txOut of
-                    Nothing -> pure (Left (BackendReadFailure "the holder of the active token holds not exactly one token of the registry's state policy in its value"))
-                    Just token -> do
+                Just (V2 Live{lvAid, lvKeys}) | lvAid == identifier -> case checkedToken (statePolicyId deployment) (snd activeAsset) txOut of
+                    Left failure ->
+                        pure (Right (Just (Readback lvAid (kmCurKeys lvKeys) out (Left (AtCheckpointToken, failure)) (Left "the output does not hold the identifier's registry-bound token") (Left "the checkpoint is not linked"))))
+                    Right token -> do
                         links <- follow deployment session identifier out activeAsset
                         point <- foldPoint session links
-                        pure (Right (Just (Readback lvAid (kmCurKeys lvKeys) out links token point)))
+                        pure (Right (Just (Readback lvAid (kmCurKeys lvKeys) out links (Right token) point)))
                 _ -> pure (Left (BackendReadFailure "the holder of the active token does not carry the live datum of the identifier"))
             _ -> pure (Left (BackendReadFailure "more than one output holds the active token"))
   where
@@ -226,16 +230,15 @@ readCheckpoint deployment session identifier =
         , AssetName (SBS.toShort (activeTokenName (scriptsRegistry (deploymentScripts deployment)) identifier))
         )
 
-{- | The policy and the name of the one token of the registry's state policy that the output's own value holds, as it holds it: what the output shows, not
-what the registry and the key would give. Nothing when it holds none of that policy, or more than one.
+{- | The policy and the name of the token of the registry's state policy that the output's own value holds, as it holds it, when that is exactly the identifier's
+registry-bound asset (the derived name, once): what the output shows is what is printed, and it is checked against what the identifier's registry-bound asset is.
+Anything else, another name, none, or more than one, is failed evidence that names what the output holds and the asset it should.
 -}
-heldToken :: PolicyID -> TxOut ConwayEra -> Maybe (ByteString, ByteString)
-heldToken policy@(PolicyID (ScriptHash policyHash)) out = case out ^. valueTxOutL of
-    MaryValue _ (MultiAsset assets) -> do
-        names <- Map.lookup policy assets
-        case Map.toList names of
-            [(AssetName nameBytes, 1)] -> Just (hashToBytes policyHash, SBS.fromShort nameBytes)
-            _ -> Nothing
+checkedToken :: PolicyID -> AssetName -> TxOut ConwayEra -> Either LinkFailure (ByteString, ByteString)
+checkedToken policy@(PolicyID (ScriptHash policyHash)) derived@(AssetName derivedBytes) out = case out ^. valueTxOutL of
+    MaryValue _ (MultiAsset assets) -> case Map.toList (Map.findWithDefault Map.empty policy assets) of
+        [(AssetName nameBytes, 1)] | AssetName nameBytes == derived -> Right (hashToBytes policyHash, SBS.fromShort nameBytes)
+        held -> Left (TokenDiffers [SBS.fromShort held' | (AssetName held', _) <- held] (SBS.fromShort derivedBytes))
 
 -- | Where the provider places the fold the links ended at: the slot and block hash of its block, read from the provider, never inferred; or why it does not say.
 foldPoint :: Session w IO -> Either (Link, LinkFailure) Linked -> IO (Either String (SlotNo, ByteString))

@@ -51,4 +51,4 @@ Activatable procedures live under `skills/`. Load the one whose description matc
 
 - [`skills/ckeri/`](skills/ckeri/SKILL.md): run or coach the `ckeri` command line (registry deploy, register, fold, advance, return, checkpoint and status, the 9 December demo), for someone who knows nothing of the project or for an expert. It has two modes (run, advisor), refuses secret material by name and stops before any preprod signing without a written go. It points to the `skills/singular` skill of lambdasistemi/singular for the vault, signing and submitting bundles, and recovery. A CI check fails when it names a command or flag the built `ckeri` or `singular` does not have.
 
-Enter the demo shell first for the demo: `nix develop 'github:lambdasistemi/cardano-keri?dir=offchain#demo'`.
+Enter the demo shell first for the demo: `nix develop --ignore-environment --keep HOME --keep TERM 'github:lambdasistemi/cardano-keri?dir=offchain#demo'`.

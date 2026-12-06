@@ -8,7 +8,7 @@ Roles: **controller** (books, owns the identifier), **folder** (another party wi
 
 ## Step 0. The demo shell and the usage checks (nothing signed)
 
-Say: "Enter the demo shell first: `nix develop 'github:lambdasistemi/cardano-keri?dir=offchain#demo'`. Everything below is run inside it." Then check (you may run these yourself in advisor mode): `command -v ckeri`, `command -v singular`, `ckeri --version`, `singular --version`. A `command not found` means the person is not in the demo shell.
+Say: "Enter the demo shell first: `nix develop --ignore-environment --keep HOME --keep TERM 'github:lambdasistemi/cardano-keri?dir=offchain#demo'`. Everything below is run inside it." Then check (you may run these yourself in advisor mode): `command -v ckeri`, `command -v singular`, `ckeri --version`, `singular --version`. A `command not found` means the person is not in the demo shell.
 
 Read the config file and tell the person what you found. Then the first command, **which signs and spends nothing**; you give it and the person runs it and pastes the output (it uses their provider settings and token file, so you do not run it):
 

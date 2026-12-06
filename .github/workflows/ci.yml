@@ -371,11 +371,18 @@ jobs:
       - name: The skill names only commands and flags of the built ckeri and singular
         working-directory: offchain
         run: nix build --quiet --no-write-lock-file .#checks.x86_64-linux.ckeri-skill
-      # The published way in is the subdirectory reference of the checked-out tree; the shell entered with an empty environment holds exactly the five
-      # executables the runbook calls (ckeri, singular, devnet, sleep, bash), nothing more, and ckeri and singular answer --help.
-      - name: The demo shell holds exactly the runbook's executables
+      # The published entry is `nix develop --ignore-environment --keep HOME --keep TERM 'github:lambdasistemi/cardano-keri?dir=offchain#demo'`; here the
+      # same form on the checked-out tree, from a caller PATH that holds an extra directory with a marker executable. Inside, the PATH holds exactly the five
+      # executables the runbook calls (ckeri, singular, devnet, sleep, bash), the marker is not found, and ckeri and singular answer --help. Control: the same
+      # probe without --ignore-environment must find the marker, so the probe can fail.
+      - name: The demo shell holds exactly the runbook's executables and none of the caller's
+        env:
+          TERM: dumb
         run: |
-          nix develop --quiet --no-write-lock-file --ignore-environment --keep HOME "git+file://$PWD?dir=offchain#demo" --command bash -c '
+          marker_dir=$(mktemp -d)
+          printf '#!/bin/sh\nexit 0\n' > "$marker_dir/demo-marker-executable"
+          chmod +x "$marker_dir/demo-marker-executable"
+          PATH="$marker_dir:$PATH" nix develop --quiet --no-write-lock-file --ignore-environment --keep HOME --keep TERM "git+file://$PWD?dir=offchain#demo" --command bash -c '
             set -eu
             n=0
             IFS=:
@@ -383,9 +390,12 @@ jobs:
             unset IFS
             [ "$n" -eq 5 ] || { echo "the PATH holds $n executables, not the five of the runbook" >&2; exit 1; }
             for x in ckeri singular devnet sleep bash; do command -v "$x" > /dev/null || { echo "missing $x" >&2; exit 1; }; done
+            if command -v demo-marker-executable > /dev/null; then echo "an executable of the caller is visible inside the shell" >&2; exit 1; fi
             ckeri --help > /dev/null
             singular --help > /dev/null
           '
+          PATH="$marker_dir:$PATH" nix develop --quiet --no-write-lock-file "git+file://$PWD?dir=offchain#demo" --command bash -c 'command -v demo-marker-executable > /dev/null' \
+            || { echo "control: without --ignore-environment the marker was not found, so the probe above cannot fail" >&2; exit 1; }
 
   devshell:
     name: Dev shell

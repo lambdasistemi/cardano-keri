@@ -2309,6 +2309,15 @@
               e2e = e2eWiring.check;
               test-release-aiken = e2eWiring.testReleaseCheck;
               sweep-consistency = e2eWiring.sweepConsistency;
+            } // pkgs.lib.optionalAttrs (e2eWiring ? ckeriRunner) {
+              # #643: the agent skill names only commands and flags that the built ckeri and singular have, and the check can fail (controls).
+              ckeri-skill = pkgs.runCommand "ckeri-skill-commands"
+                { nativeBuildInputs = [ pkgs.bash pkgs.coreutils pkgs.gnugrep pkgs.gnused pkgs.gawk pkgs.yq-go ]; }
+                ''
+                  SKILL_NAME=ckeri bash ${../scripts/check-ckeri-skill.sh} --self-test ${../skills/ckeri} \
+                    ${e2eWiring.ckeriRunner}/bin/ckeri ${inputs.singularDevnet.packages.${system}.singular}/bin/singular
+                  touch "$out"
+                '';
             } // pkgs.lib.optionalAttrs (blasterWiring ? check) {
               blaster = blasterWiring.check;
             };
@@ -2419,6 +2428,50 @@
           # the gate runner had it, so the same fixture would pass under one
           # command and fail under the other. It is therefore a real derivation
           # environment attribute, which `-c` does honour.
+          # #643: the demo shell: `nix develop 'github:lambdasistemi/cardano-keri?dir=offchain#demo'` puts exactly the executables the runbook of
+          # skills/ckeri/references/demo-452.md calls on the PATH (ckeri of this tree, singular and devnet of the flake's pin, sleep, bash) and the two
+          # that nix develop's own entry script needs (mktemp, rm), and nothing else.
+          # The stdenv needs coreutils while it sets the shell up; postHook then replaces the PATH with the directory of exactly those links.
+          devShells.demo =
+            if e2eWiring ? ckeriRunner then
+              let
+                demoBin = pkgs.runCommand "ckeri-demo-bin" { } ''
+                  mkdir -p $out/bin
+                  ln -s ${e2eWiring.ckeriRunner}/bin/ckeri $out/bin/ckeri
+                  ln -s ${inputs.singularDevnet.packages.${system}.singular}/bin/singular $out/bin/singular
+                  ln -s ${inputs.singularDevnet.packages.${system}.devnet}/bin/devnet $out/bin/devnet
+                  ln -s ${pkgs.coreutils}/bin/sleep $out/bin/sleep
+                  ln -s ${pkgs.bashNonInteractive}/bin/bash $out/bin/bash
+                  # nix develop's own entry script makes its build directory and removes it on exit; the runbook calls neither
+                  ln -s ${pkgs.coreutils}/bin/mktemp $out/bin/mktemp
+                  ln -s ${pkgs.coreutils}/bin/rm $out/bin/rm
+                '';
+              in
+              (pkgs.mkShell.override {
+                stdenv = pkgs.stdenvNoCC.override {
+                  initialPath = [
+                    pkgs.coreutils
+                    pkgs.bashNonInteractive
+                  ];
+                };
+              })
+                {
+                  name = "ckeri-demo";
+                  packages = [ demoBin ];
+                  postHook = "export PATH=${demoBin}/bin";
+                  # an interactive nix develop sources the person's ~/.bashrc before it evaluates shellHook, so this is the last word on the PATH
+                  # a recurrence of a shell without its executables names itself: the PATH it found and where ckeri should be
+                  # demo-hook-begin
+                  shellHook = ''
+                    export PATH=${demoBin}/bin
+                    if ! command -v ckeri > /dev/null || ! command -v singular > /dev/null; then
+                      echo "demo shell: ckeri or singular is not on the PATH. PATH=$PATH; ckeri should be ${e2eWiring.ckeriRunner}/bin/ckeri" >&2
+                    fi
+                  '';
+                  # demo-hook-end
+                }
+            else
+              project.shell;
           devShells.default = project.shell.overrideAttrs (_previous: {
             KERI_CHECKPOINT_BLUEPRINT = keriDeployedBlueprintPath;
             KERI_ATTESTED_BLUEPRINT = keriBlueprintPath;

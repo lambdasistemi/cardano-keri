@@ -1427,57 +1427,179 @@
                   cmp "$source/$f" "$target/$f"
                 done
               '';
-            # One strict-PATH app exposed twice (apps.e2e via nix run +
-            # checks.e2e via a runCommand that invokes it), modeled on
-            # cardano-tx-tools/nix/checks.nix. E2E_GENESIS_DIR is the stock
-            # pinned cardano-node-clients genesis (maxTxSize 16384); the cage
-            # and checkpoint blueprint variables both point at the complete
-            # flake-owned production blueprint above.
-            runner = pkgs.writeShellApplication {
-              name = "e2e";
-              # Strict PATH: the E2E executable AND the node binary it spawns
-              # must both be listed so the app is self-contained.
+            # #641: the end-to-end suite runs as shards. Every shard is one `e2e-tests` selection with its own genesis and environment, exposed as a program and as a
+            # flake check that invokes it, and a hosted job per check runs it on its own runner. `checks.e2e` and `apps.e2e` are the local aggregates of the same shards,
+            # and `checks.e2e-shard-coverage` reads the shards' own selections (it runs the shard programs with --dry-run) against the suite's own listing.
+            # E2E_GENESIS_DIR is the stock pinned cardano-node-clients genesis (maxTxSize 16384); the cage and checkpoint blueprint variables both point at the
+            # complete flake-owned production blueprint above.
+            registryEnvironment = ''
+              export E2E_GENESIS_DIR="${inputs.cardano-node-clients}/e2e-test/genesis"
+              export KERI_CAGE_BLUEPRINT="${blueprint}"
+              export KERI_CHECKPOINT_BLUEPRINT="${keriDeployedBlueprintPath}"
+              export KERI_TEST_RELEASE_BLUEPRINT="${testReleaseBlueprint}"
+              export KERI_ATTESTED_BLUEPRINT="${blueprint}"
+              export KERI_SINGULAR_DEVNET="${
+                inputs.singularDevnet.packages.${system}.devnet
+              }/bin/devnet"
+              # the external route of the registry journey: Singular's own offline signing and submission, and the helper that inspects a bundle before it is signed
+              export KERI_SINGULAR="${
+                inputs.singularDevnet.packages.${system}.singular
+              }/bin/singular"
+              export KERI_INSPECT_BUNDLE="${inspectorExe}/bin/ckeri-inspect-bundle"
+              export KERI_SINGULAR_GENESIS_DIR="${inputs.singularDevnet}/e2e-test/genesis"
+              export KERI_HISTORICAL_ATTESTED_BLUEPRINT="${
+                ./attested-generation/plutus.json
+              }"
+            '';
+            cageEnvironment = ''
+              export KERI_CAGE_BLUEPRINT="${blueprint}"
+              export KERI_CHECKPOINT_BLUEPRINT="${keriDeployedBlueprintPath}"
+            '';
+            # The shards, in the order the local aggregate runs them. `genesis` is E2E_GENESIS_DIR, `protocol11` is E2E_GENESIS_DIR_PROTOCOL_11; a shard without them keeps the
+            # environment's stock genesis. Every protocol-11 group runs on the chain whose forecast admits the wide validity window (wideWindowGenesis), the checkpoint
+            # journeys on the chain whose forecast admits theirs (checkpointGenesis), the cage smokes on the cage chain. The checkpoint group (16 examples) is cut by example
+            # into four shards of about eight minutes each (the hosted durations of PR 640, as the "after" column of the duration table reads them).
+            e2eShards = {
+              full-handover = {
+                matches = [ "through a full handover" ];
+                protocol11 = wideWindowGenesis;
+              };
+              checkpoint-1 = {
+                matches = [
+                  "#350 books the termination of a convicted identity"
+                  "#607 the largest denominators the 1,024-byte cap admits"
+                ];
+                genesis = "${checkpointGenesis}/genesis";
+              };
+              checkpoint-2 = {
+                matches = [
+                  "books a registration, folds it with another party into a checkpoint holding the deposit"
+                  "#522 tops a frozen checkpoint up to cover the premium"
+                  "#559 refuses a booking without its inception attestation"
+                ];
+                genesis = "${checkpointGenesis}/genesis";
+              };
+              checkpoint-3 = {
+                matches = [
+                  "#151 convicts an ACTIVE checkpoint"
+                  "reads the checkpoint a genuine registration delivered"
+                  "#142 settles a fold then a genuine witnessed two-key Advance"
+                ];
+                genesis = "${checkpointGenesis}/genesis";
+              };
+              checkpoint-4 = {
+                matches = [
+                  "#345 restores the bond of a frozen checkpoint"
+                  "#345 freezes a checkpoint whose pool is below the premium"
+                  "#522 tops a delivered checkpoint up by one premium"
+                  "#559 settles one booking and one transaction of two bookings"
+                  "seeded fixture: "
+                ];
+                genesis = "${checkpointGenesis}/genesis";
+              };
+              registry-deploy = {
+                matches = [ "#351 ckeri registry deploy creates" ];
+                protocol11 = wideWindowGenesis;
+              };
+              registry-register-fold = {
+                # The registry journey runs on its own, and the shard fails when its selection matches no example: a renamed journey cannot be skipped without this job going red.
+                matches = [ "#351 ckeri registry register and fold" ];
+                protocol11 = wideWindowGenesis;
+              };
+              registry-external-booking = {
+                # The same journey through the external route: staged bundles, inspected, signed offline, sent by Singular. Its chain is the one of every protocol-11 group
+                # (wideWindowGenesis): epochs of 500 slots, not 100, because a staged bundle of nine bodies takes longer than a 100-slot epoch allows its first body to live
+                # (Singular Assemble.hs:239-245, NetworkTime.hs:352-412), and a security parameter of 70 for the forecast; on preprod the window is an hour.
+                matches = [ "#621 ckeri registry booking, fold and return through the external route" ];
+                protocol11 = wideWindowGenesis;
+              };
+              registry-external-advance = {
+                # The advance of a registered key through the same route. It signs outside the run as well, so it runs on the same chain (the shared wait and guard are in externalStep).
+                matches = [ "#621 ckeri registry advance through the external route" ];
+                protocol11 = wideWindowGenesis;
+              };
+              registry-vault-fold = {
+                matches = [ "#553 ckeri registry fold signed with a wallet vault" ];
+                protocol11 = wideWindowGenesis;
+              };
+              cage-smokes = {
+                cage = true;
+                matches = [ "#99 cage withDevnet Phase-2 smoke" ];
+                genesis = cageGenesis;
+              };
+            };
+            # The program of a shard: strict PATH (the E2E executable AND the node binary it spawns, and ckeri for the registry groups), `--fail-on=empty` so that a selection
+            # that matches no example fails, and the arguments of the caller after the selection.
+            shardProgram = name: shard: pkgs.writeShellApplication {
+              name = "e2e-${name}";
               runtimeInputs =
-                [ e2eExe cardanoNode ckeriRunner pkgs.coreutils pkgs.which ];
+                [ e2eExe cardanoNode pkgs.coreutils pkgs.which ]
+                ++ pkgs.lib.optional (!(shard.cage or false)) ckeriRunner;
               text = ''
-                export E2E_GENESIS_DIR="${inputs.cardano-node-clients}/e2e-test/genesis"
-                export KERI_CAGE_BLUEPRINT="${blueprint}"
-                export KERI_CHECKPOINT_BLUEPRINT="${keriDeployedBlueprintPath}"
-                export KERI_TEST_RELEASE_BLUEPRINT="${testReleaseBlueprint}"
-                export KERI_ATTESTED_BLUEPRINT="${blueprint}"
-                export KERI_SINGULAR_DEVNET="${
-                  inputs.singularDevnet.packages.${system}.devnet
-                }/bin/devnet"
-                # the external route of the registry journey: Singular's own offline signing and submission, and the helper that inspects a bundle before it is signed
-                export KERI_SINGULAR="${
-                  inputs.singularDevnet.packages.${system}.singular
-                }/bin/singular"
-                export KERI_INSPECT_BUNDLE="${inspectorExe}/bin/ckeri-inspect-bundle"
-                export KERI_SINGULAR_GENESIS_DIR="${inputs.singularDevnet}/e2e-test/genesis"
-                export KERI_HISTORICAL_ATTESTED_BLUEPRINT="${
-                  ./attested-generation/plutus.json
-                }"
+                ${if shard.cage or false then cageEnvironment else registryEnvironment}
+                ${pkgs.lib.optionalString (shard ? genesis) ''export E2E_GENESIS_DIR="${shard.genesis}"''}
+                ${pkgs.lib.optionalString (shard ? protocol11) ''export E2E_GENESIS_DIR_PROTOCOL_11="${shard.protocol11}"''}
                 cd "${inputs.cardano-node-clients}"
-                # every protocol-11 group runs on the chain whose forecast admits the wide validity window (wideWindowGenesis), as the checkpoint journeys do below on theirs
-                E2E_GENESIS_DIR_PROTOCOL_11="${wideWindowGenesis}" e2e-tests --fail-on=empty --match "through a full handover"
-                if [[ "''${1:-}" == "--joint-witness-only" ]]; then exit 0; fi
-                # the checkpoint journeys run on the chain whose forecast admits their validity window (checkpointGenesis); every other journey keeps its own
-                E2E_GENESIS_DIR="${checkpointGenesis}/genesis" e2e-tests --fail-on=empty --match "#136 register a small identity end to end" --match "#343 consumer predicate on the local chain" "$@"
-                E2E_GENESIS_DIR_PROTOCOL_11="${wideWindowGenesis}" e2e-tests --fail-on=empty --match "#351 ckeri registry deploy creates" "$@"
-                # The registry journey runs on its own, and the runner fails when its selection matches no
-                # example: a renamed journey cannot be skipped without this job going red.
-                E2E_GENESIS_DIR_PROTOCOL_11="${wideWindowGenesis}" e2e-tests --fail-on=empty --match "#351 ckeri registry register and fold" "$@"
-                # The same journey through the external route: staged bundles, inspected, signed offline, sent by Singular.
-                # Its chain is the one of every protocol-11 group (wideWindowGenesis): epochs of 500 slots, not 100, because a staged bundle of nine bodies takes longer than a
-                # 100-slot epoch allows its first body to live (Singular Assemble.hs:239-245, NetworkTime.hs:352-412), and a security parameter of 70 for the forecast; on preprod the window is an hour.
-                E2E_GENESIS_DIR_PROTOCOL_11="${wideWindowGenesis}" e2e-tests --fail-on=empty --match "#621 ckeri registry booking, fold and return through the external route" "$@"
-                # The advance of a registered key through the same route.
-                # It signs outside the run as well, so it runs on the same chain (the shared wait and guard are in externalStep).
-                E2E_GENESIS_DIR_PROTOCOL_11="${wideWindowGenesis}" e2e-tests --fail-on=empty --match "#621 ckeri registry advance through the external route" "$@"
-                # The same journey with the folds signed from a wallet vault: it also fails when it runs no example.
-                E2E_GENESIS_DIR_PROTOCOL_11="${wideWindowGenesis}" exec e2e-tests --fail-on=empty --match "#553 ckeri registry fold signed with a wallet vault" "$@"
+                exec e2e-tests --fail-on=empty ${
+                  pkgs.lib.concatMapStringsSep " " (m: "--match ${pkgs.lib.escapeShellArg m}") shard.matches
+                } "$@"
               '';
             };
+            shardPrograms = pkgs.lib.mapAttrs shardProgram e2eShards;
+            shardChecks = pkgs.lib.mapAttrs (name: program:
+              pkgs.runCommand "e2e-${name}-check" { } ''
+                ${pkgs.lib.getExe program}
+                touch "$out"
+              '') shardPrograms;
+            # The local aggregate app: every shard but the cage smokes, in the order of the shards, as the one runner did before. The handover runs first and alone under
+            # `--joint-witness-only`; the arguments of the caller reach every other shard.
+            runner = pkgs.writeShellApplication {
+              name = "e2e";
+              text = ''
+                ${pkgs.lib.getExe shardPrograms.full-handover}
+                if [[ "''${1:-}" == "--joint-witness-only" ]]; then exit 0; fi
+                ${pkgs.lib.concatMapStringsSep "\n" (name: ''${pkgs.lib.getExe shardPrograms.${name}} "$@"'') (
+                  aggregateOrder
+                )}
+              '';
+            };
+            aggregateOrder = [
+              "checkpoint-1" "checkpoint-2" "checkpoint-3" "checkpoint-4"
+              "registry-deploy" "registry-register-fold" "registry-external-booking"
+              "registry-external-advance" "registry-vault-fold"
+            ];
+            # The local aggregate check: every shard check, so that building it runs the whole suite once. No hosted job builds it: each hosted job builds one shard check.
+            check = pkgs.linkFarm "e2e-check"
+              (pkgs.lib.mapAttrsToList (name: path: { inherit name path; }) shardChecks);
+            # The examples of the suite that no hosted job runs, each with where it runs or why it does not (a fragment that starts the example's path, a tab, the reason).
+            shardExclusions = pkgs.writeText "e2e-shard-exclusions" (pkgs.lib.concatMapStrings
+              (entry: "${entry.fragment}\t${entry.reason}\n") [
+                { fragment = "#175 follower live leg / ";
+                  reason = "run by nix run .#follower-e2e (just ci-live), not by a hosted job"; }
+                { fragment = "#351 measurement: ";
+                  reason = "a timing measurement, run by nix run .#e2e-registry-timing"; }
+                { fragment = "#607 the signed exports of the spellings keripy admits";
+                  reason = "run by no job and no app: https://github.com/lambdasistemi/cardano-keri/issues/642"; }
+              ]);
+            # Changed copies of real shards, for the controls of the coverage check: a shard that lost its first match, a shard that gained a match another shard has, and a
+            # shard that gained the match of an excluded example. Each is the same program as a shard, built by the same function.
+            shardControls = {
+              dropped = { name = "checkpoint-1"; shard = e2eShards.checkpoint-1 // { matches = builtins.tail e2eShards.checkpoint-1.matches; }; };
+              twice = { name = "cage-smokes"; shard = e2eShards.cage-smokes // { matches = e2eShards.cage-smokes.matches ++ [ "#151 convicts an ACTIVE checkpoint" ]; }; };
+              excluded = { name = "cage-smokes"; shard = e2eShards.cage-smokes // { matches = e2eShards.cage-smokes.matches ++ [ "#607 the signed exports of the spellings keripy admits" ]; }; };
+            };
+            # A check, run by its own hosted job, that every example of the suite's own listing is in exactly one shard or in the exclusion list, with the controls that make it red.
+            shardCoverage = pkgs.runCommand "e2e-shard-coverage"
+              { nativeBuildInputs = [ pkgs.bash pkgs.coreutils pkgs.gnugrep pkgs.gnused pkgs.gawk pkgs.diffutils pkgs.findutils ]; }
+              ''
+                bash ${../scripts/check-e2e-shard-coverage.sh} \
+                  --suite ${e2eExe}/bin/e2e-tests \
+                  --exclusions ${shardExclusions} \
+                  ${pkgs.lib.concatMapStringsSep " " (name: "--shard ${name}=${pkgs.lib.getExe shardPrograms.${name}}") (builtins.attrNames e2eShards)} \
+                  ${pkgs.lib.concatStringsSep " " (pkgs.lib.mapAttrsToList (kind: control:
+                    "--control ${kind}=${control.name}=${pkgs.lib.getExe (shardProgram "control-${kind}" control.shard)}") shardControls)} \
+                  | tee "$out"
+              '';
             # Preprod's timing for the registry deploy measurement: slots of one
             # second and a block on average every twenty (a twentieth of the slots
             # carry one), in a copy of the genesis of Singular's development chain, the one
@@ -1579,17 +1701,6 @@
                   ${inspectorExe}/bin/ckeri-inspect-bundle
               '';
             };
-            cageRunner = pkgs.writeShellApplication {
-              name = "e2e-cage";
-              runtimeInputs = [ e2eExe cardanoNode pkgs.coreutils pkgs.which ];
-              text = ''
-                export E2E_GENESIS_DIR="${cageGenesis}"
-                export KERI_CAGE_BLUEPRINT="${blueprint}"
-                export KERI_CHECKPOINT_BLUEPRINT="${keriDeployedBlueprintPath}"
-                cd "${inputs.cardano-node-clients}"
-                exec e2e-tests --match "#99 cage withDevnet Phase-2 smoke" "$@"
-              '';
-            };
             # #175 SC-1 live composition smoke: real devnet, real checkpoint
             # registration, the production follower over a real N2C socket.
             # Deliberately a standalone app (via `just ci-live`), NOT folded
@@ -1614,11 +1725,6 @@
                 exec e2e-tests --match "#175 follower live leg" "$@"
               '';
             };
-            check = pkgs.runCommand "e2e-check" { } ''
-              ${pkgs.lib.getExe cageRunner}
-              ${pkgs.lib.getExe runner}
-              touch "$out"
-            '';
             # Flake-owned reproducible sweep: same strict-PATH app as `runner`
             # but with the sweep enabled, running ONLY the `cageSweepOne`
             # examples and (re)writing the repo artifact. Heavy (one withDevnet
@@ -1671,6 +1777,7 @@
           in {
             inherit blueprint onchainSrc ckeriRunner deploymentTestsCheck
               deploymentTestsRunner derivedControls runner followerRunner check
+              shardPrograms shardChecks shardCoverage
               sweepRunner sweepConsistency timingRunner deployRoutesRunner
               independentRegisterRunner keripyAdmissionCheck
               testReleaseBlueprint testReleaseCheck;
@@ -2307,9 +2414,13 @@
               deployment-tests = e2eWiring.deploymentTestsCheck;
               keripy-admission = e2eWiring.keripyAdmissionCheck;
               e2e = e2eWiring.check;
+              e2e-shard-coverage = e2eWiring.shardCoverage;
               test-release-aiken = e2eWiring.testReleaseCheck;
               sweep-consistency = e2eWiring.sweepConsistency;
-            } // pkgs.lib.optionalAttrs (e2eWiring ? ckeriRunner) {
+            } // pkgs.lib.mapAttrs'
+              (name: shardCheck: pkgs.lib.nameValuePair "e2e-${name}" shardCheck)
+              (e2eWiring.shardChecks or { })
+            // pkgs.lib.optionalAttrs (e2eWiring ? ckeriRunner) {
               # #643: the agent skill names only commands and flags that the built ckeri and singular have, and the check can fail (controls).
               ckeri-skill = pkgs.runCommand "ckeri-skill-commands"
                 { nativeBuildInputs = [ pkgs.bash pkgs.coreutils pkgs.gnugrep pkgs.gnused pkgs.gawk pkgs.yq-go ]; }

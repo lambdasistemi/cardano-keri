@@ -84,6 +84,7 @@ jobs:
           .#packages.x86_64-linux.format-check
           .#packages.x86_64-linux.hlint
           .#packages.x86_64-linux.ckeri
+          .#packages.x86_64-linux.e2e
           .#checks.x86_64-linux.deployment-tests
           .#checks.x86_64-linux.keripy-admission
           .#checks.x86_64-linux.blaster
@@ -422,8 +423,43 @@ jobs:
       - name: The standalone census holds the projected and the full inventories and refuses a lost or restored group
         run: ./scripts/check-census-inventories.sh
 
+  # #641: the end-to-end suite runs as shards, one job each on its own runner. A job builds one shard check (a flake check that starts its own devnet and runs one
+  # selection of the suite, with --fail-on=empty); no job builds `checks.e2e`, the local aggregate of all of them. The e2e executable is built and pushed to the cache by
+  # build-gate (packages.e2e), so the jobs substitute it instead of each compiling it. The status check of each job is its name, `E2E <title>`.
   e2e:
-    name: E2E (withDevnet)
+    name: E2E ${{ matrix.title }}
+    needs: build-gate
+    runs-on: nixos
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { check: e2e-cage-smokes, title: "cage smokes (#99)" }
+          - { check: e2e-full-handover, title: "joint-witness handover (#629)" }
+          - { check: e2e-checkpoint-1, title: "checkpoint 1 of 4: termination, largest denominators" }
+          - { check: e2e-checkpoint-2, title: "checkpoint 2 of 4: registration fold, frozen top-up, attestation" }
+          - { check: e2e-checkpoint-3, title: "checkpoint 3 of 4: conviction, delivered checkpoint, two-key advance" }
+          - { check: e2e-checkpoint-4, title: "checkpoint 4 of 4: bond restore, freeze, delivered top-up, bookings, fixtures" }
+          - { check: e2e-registry-deploy, title: "registry deploy (#351)" }
+          - { check: e2e-registry-register-fold, title: "registry register and fold (#351)" }
+          - { check: e2e-registry-external-booking, title: "registry external booking (#621)" }
+          - { check: e2e-registry-external-advance, title: "registry external advance (#621)" }
+          - { check: e2e-registry-vault-fold, title: "registry vault fold (#553)" }
+    steps:
+      - uses: actions/checkout@v6
+      - uses: cachix/cachix-action@v15
+        with:
+          name: paolino
+          authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
+      # Live-boundary shard: starts real cardano-node devnets and runs its selection of the registry and checkpoint journeys, the retained smoke and the consumer predicate.
+      - name: withDevnet shard ${{ matrix.check }}
+        working-directory: offchain
+        run: nix build --quiet --no-write-lock-file -L .#checks.x86_64-linux.${{ matrix.check }}
+
+  # #641: every example of the suite's own listing is in exactly one shard or in the named exclusion list. The check runs the shard programs with --dry-run (no devnet), and
+  # its controls make it red for a shard that lost a match, a shard that gained one, and a shard that selects an excluded example.
+  e2e-shard-coverage:
+    name: E2E shard coverage
     needs: build-gate
     runs-on: nixos
     steps:
@@ -432,13 +468,9 @@ jobs:
         with:
           name: paolino
           authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
-      # Live-boundary suite: starts real cardano-node devnets, runs the registry
-      # journey (genesis, booking, fold by another party, return) and the
-      # checkpoint journeys from fold-delivered checkpoints, plus the retained
-      # smoke and the consumer predicate.
-      - name: withDevnet registry and checkpoint journeys
+      - name: Every example of the suite is in one shard, or named in the exclusion list
         working-directory: offchain
-        run: nix build --quiet --no-write-lock-file -L .#checks.x86_64-linux.e2e
+        run: nix build --quiet --no-write-lock-file -L .#checks.x86_64-linux.e2e-shard-coverage
 
   m1-manifest:
     name: M1 preprod deploy transcript + manifest

@@ -401,6 +401,43 @@ jobs:
           PATH="$marker_dir:$PATH" nix develop --quiet --no-write-lock-file "git+file://$PWD?dir=offchain#demo" --command bash -c 'command -v demo-marker-executable > /dev/null' \
             || { echo "control: without --ignore-environment the marker was not found, so the probe above cannot fail" >&2; exit 1; }
 
+      # Interactive entry: a fixture HOME whose .bashrc prepends and appends a directory holding a marker executable (and prints nothing); the shell is driven
+      # through a pseudo-terminal. The shell's shellHook runs after that startup file and sets the PATH to exactly the seven links, so the marker is not found.
+      # Control: the same probe on a copy of the tree with the shellHook line removed must find the marker, so the probe can fail.
+      - name: The demo shell survives the person's own startup file
+        env:
+          TERM: dumb
+        run: |
+          work=$(mktemp -d)
+          marker_dir=$work/marker
+          fixture_home=$work/home
+          mkdir -p "$marker_dir" "$fixture_home"
+          printf '#!/bin/sh\nexit 0\n' > "$marker_dir/demo-marker-executable"
+          chmod +x "$marker_dir/demo-marker-executable"
+          printf 'export PATH="%s:$PATH:%s"\n' "$marker_dir" "$marker_dir" > "$fixture_home/.bashrc"
+          probe() { # probe FLAKE-REFERENCE RESULT-FILE
+            HOME="$fixture_home" TERM=dumb script -qec "nix develop --quiet --no-write-lock-file --ignore-environment --keep HOME --keep TERM '$1'" /dev/null > "$work/session.log" <<EOF
+          n=0
+          IFS=:
+          for d in \$PATH; do for f in "\$d"/*; do [ -e "\$f" ] && n=\$((n + 1)); done; done
+          unset IFS
+          if command -v demo-marker-executable > /dev/null; then found=found; else found=absent; fi
+          echo "\$n \$found" > "$2"
+          exit
+          EOF
+          }
+          probe "git+file://$PWD?dir=offchain#demo" "$work/result"
+          [ "$(cat "$work/result")" = "7 absent" ] || { echo "interactive entry: expected '7 absent', got '$(cat "$work/result" 2>/dev/null)'" >&2; exit 1; }
+          mkdir "$work/copy"
+          git archive HEAD | tar -x -C "$work/copy"
+          before=$(grep -c '^ *shellHook = "export PATH=' "$work/copy/offchain/flake.nix")
+          sed -i '/^ *shellHook = "export PATH=/d' "$work/copy/offchain/flake.nix"
+          after=$(grep -c '^ *shellHook = "export PATH=' "$work/copy/offchain/flake.nix")
+          [ "$before" -eq 1 ] && [ "$after" -eq 0 ] || { echo "control: the shellHook line was not removed from the copy" >&2; exit 1; }
+          probe "path:$work/copy?dir=offchain#demo" "$work/result-control"
+          grep -q ' found$' "$work/result-control" || { echo "control: without the shellHook the marker was not found, so the probe above cannot fail ($(cat "$work/result-control" 2>/dev/null))" >&2; exit 1; }
+
+
   devshell:
     name: Dev shell
     needs: build-gate

@@ -2416,6 +2416,8 @@
                   name = "ckeri-demo";
                   packages = [ demoBin ];
                   postHook = "export PATH=${demoBin}/bin";
+                  # an interactive nix develop sources the person's ~/.bashrc before it evaluates shellHook, so this is the last word on the PATH
+                  shellHook = "export PATH=${demoBin}/bin";
                 }
             else
               project.shell;

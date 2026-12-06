@@ -1227,9 +1227,11 @@ renderReadback url aid = \case
         ["source: " <> T.unpack url, "identifier: " <> B8.unpack (readbackIdentifier readback)]
             <> ["current-key: " <> B8.unpack key | key <- readbackKeys readback]
             <> ["checkpoint-output: " <> renderTxIn (readbackCheckpoint readback)]
+            <> ["checkpoint-token-policy: " <> hex (fst (readbackToken readback)), "checkpoint-token-name: " <> hex (snd (readbackToken readback))]
             <> case readbackLinks readback of
                 Right linked ->
                     ["fold-transaction: " <> T.unpack (renderTransactionId (linkedFold linked))]
+                        <> [renderFoldPoint (readbackFoldPoint readback)]
                         <> concatMap renderTransition (linkedTransitions linked)
                         <> [ "pending-output: " <> renderTxIn (linkedPending linked)
                            , "booking-transaction: " <> T.unpack (renderTransactionId (linkedBooking linked))
@@ -1243,6 +1245,12 @@ renderReadback url aid = \case
                     , "reason: " <> renderLinkFailure failure
                     , "inception-digest: not established"
                     ]
+
+-- | The place the provider gives the fold in, or that it is not linked and why.
+renderFoldPoint :: Either String (SlotNo, ByteString) -> String
+renderFoldPoint = \case
+    Right (SlotNo slot, blockHash) -> "fold-chain-point: slot " <> show slot <> " block " <> hex blockHash
+    Left why -> "fold-chain-point: not linked (" <> why <> ")"
 
 renderLink :: Link -> String
 renderLink = \case

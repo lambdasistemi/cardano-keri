@@ -32,6 +32,7 @@ module Cardano.KERI.Deployment.RegistryReadback (
     signedDigest,
 ) where
 
+import Cardano.Crypto.Hash.Class (hashToBytes)
 import Cardano.KERI.AID.Application (OutputReference (..), RegistrationData (..), activeTokenName)
 import Cardano.KERI.AID.Blake3.Checkpoint (blake3Hash)
 import Cardano.KERI.AID.CESR (Primitive (..), aidDigest, parsePrimitive)
@@ -75,9 +76,11 @@ import Cardano.Ledger.Api.Tx.Wits (rdmrsTxWitsL)
 import Cardano.Ledger.BaseTypes (txIxToInt)
 import Cardano.Ledger.Conway (ConwayEra)
 import Cardano.Ledger.Conway.Scripts (ConwayPlutusPurpose (..))
+import Cardano.Ledger.Hashes (ScriptHash (..))
 import Cardano.Ledger.Mary.Value (AssetName (..), MaryValue (..), MultiAsset (..), PolicyID (..))
 import Cardano.Ledger.TxIn (TxId, TxIn (..))
 import Cardano.Node.Client.Ledger (ConwayTx)
+import Cardano.Node.Client.Provider (SlotNo)
 import Control.Monad (unless)
 import Control.Monad.Trans.Class (lift)
 import Control.Monad.Trans.Except (ExceptT (..), runExceptT, throwE)
@@ -96,11 +99,13 @@ import PlutusCore.Data qualified as PLC
 import Singular.Registry.Evidence (Evidenced (..), NoWitness)
 import Singular.Registry.LedgerProvider (
     AcquireFailure,
+    ChainPoint (..),
     HistoricalTransaction (..),
     HistoryBlock (..),
     HistoryFailure,
     HistoryRange (..),
     HistoryStream (..),
+    InclusionStatus (..),
     OutputQuery (..),
     ReadFailure (..),
     Session (..),
@@ -185,6 +190,10 @@ data Readback = Readback
     -- ^ the current keys as stored, in order
     , readbackCheckpoint :: !TxIn
     , readbackLinks :: !(Either (Link, LinkFailure) Linked)
+    , readbackToken :: !(ByteString, ByteString)
+    -- ^ the policy and the name of the token the checkpoint output holds, read from the output itself
+    , readbackFoldPoint :: !(Either String (SlotNo, ByteString))
+    -- ^ the slot and the block hash the provider places the fold in, or why the provider does not give them
     }
     deriving stock (Eq, Show)
 
@@ -203,9 +212,12 @@ readCheckpoint deployment session identifier =
         Right Evidenced{value = held} -> case held of
             [] -> pure (Right Nothing)
             [(out, txOut)] -> case rawInlineData txOut >>= checkpointDatumFromData of
-                Just (V2 Live{lvAid, lvKeys}) | lvAid == identifier -> do
-                    links <- follow deployment session identifier out activeAsset
-                    pure (Right (Just (Readback lvAid (kmCurKeys lvKeys) out links)))
+                Just (V2 Live{lvAid, lvKeys}) | lvAid == identifier -> case heldToken (statePolicyId deployment) txOut of
+                    Nothing -> pure (Left (BackendReadFailure "the holder of the active token holds not exactly one token of the registry's state policy in its value"))
+                    Just token -> do
+                        links <- follow deployment session identifier out activeAsset
+                        point <- foldPoint session links
+                        pure (Right (Just (Readback lvAid (kmCurKeys lvKeys) out links token point)))
                 _ -> pure (Left (BackendReadFailure "the holder of the active token does not carry the live datum of the identifier"))
             _ -> pure (Left (BackendReadFailure "more than one output holds the active token"))
   where
@@ -213,6 +225,28 @@ readCheckpoint deployment session identifier =
         ( statePolicyId deployment
         , AssetName (SBS.toShort (activeTokenName (scriptsRegistry (deploymentScripts deployment)) identifier))
         )
+
+{- | The policy and the name of the one token of the registry's state policy that the output's own value holds, as it holds it: what the output shows, not
+what the registry and the key would give. Nothing when it holds none of that policy, or more than one.
+-}
+heldToken :: PolicyID -> TxOut ConwayEra -> Maybe (ByteString, ByteString)
+heldToken policy@(PolicyID (ScriptHash policyHash)) out = case out ^. valueTxOutL of
+    MaryValue _ (MultiAsset assets) -> do
+        names <- Map.lookup policy assets
+        case Map.toList names of
+            [(AssetName nameBytes, 1)] -> Just (hashToBytes policyHash, SBS.fromShort nameBytes)
+            _ -> Nothing
+
+-- | Where the provider places the fold the links ended at: the slot and block hash of its block, read from the provider, never inferred; or why it does not say.
+foldPoint :: Session w IO -> Either (Link, LinkFailure) Linked -> IO (Either String (SlotNo, ByteString))
+foldPoint _ (Left _) = pure (Left "the fold is not linked")
+foldPoint session (Right linked) =
+    inclusion session [linkedFold linked] >>= \case
+        Left failure -> pure (Left ("the provider refused the read of the fold's place: " <> show failure))
+        Right Evidenced{value = [IncludedAt (At slot hash) _]} -> pure (Right (slot, hash))
+        Right Evidenced{value = [IncludedAt Genesis _]} -> pure (Left "the provider places the fold at the genesis point")
+        Right Evidenced{value = [NotOnChain]} -> pure (Left "the provider does not know the fold transaction")
+        Right _ -> pure (Left "the provider answered for another number of transactions than the one asked")
 
 follow ::
     RegistryDeployment ->

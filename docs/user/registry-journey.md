@@ -88,7 +88,7 @@ jq -e --arg booked "$pending" 'any(.folded[]; .output == $booked)' fold.json
 
 ## Read the checkpoint
 
-A reader needs the provider, identifier, blueprint and the registry's state token. No signing credential is involved. Check the `current-key` lines and the `checkpoint-output`. With `links: complete`, compare `fold-transaction` and `pending-output` with the preceding steps. A response of `links: not linked` identifies the failed link and leaves the inception digest unestablished.
+A reader needs the provider, identifier, blueprint and the registry's state token. No signing credential is involved. Check the `current-key` lines and the `checkpoint-output`. The read also prints the token the checkpoint output holds (`checkpoint-token-policy` and `checkpoint-token-name`, in hex) and, with the links, the slot and block hash the provider places the fold in (`fold-chain-point`; `not linked` with the reason when the provider does not give it). With `links: complete`, compare `fold-transaction` and `pending-output` with the preceding steps. A response of `links: not linked` identifies the failed link and leaves the inception digest unestablished.
 
 ```bash
 "$ckeri" checkpoint "${chain[@]}" "${release[@]}" --state-token "$STATE_TOKEN" --aid "$AID" | tee before.txt

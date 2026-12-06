@@ -510,6 +510,8 @@ verifyInstalledWriter deployment session configuration readback claimed tip = ru
     unless (matchesJointConfiguration deployment configured) $
         throwE "the on-chain configuration does not bind the supplied protected identity"
     checkpoint <- at ref
+    unless (either (const False) (const True) (checkedToken (statePolicyId deployment) (AssetName (SBS.toShort (activeTokenName (scriptsRegistry (deploymentScripts deployment)) (readbackIdentifier readback)))) checkpoint)) $
+        throwE "the live checkpoint output does not hold the identifier's registry-bound token"
     unless (checkpoint ^. addrTxOutL == checkpointAddress deployment && (rawInlineData checkpoint >>= checkpointDatumFromData >>= datumKeyState) == Just tip) $
         throwE "the replayed writer differs from the installed checkpoint datum"
     installed <- lift (writerOf deployment session (readbackIdentifier readback) ref) >>= either (throwE . show) pure

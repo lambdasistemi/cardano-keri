@@ -1198,21 +1198,31 @@ runRegistryReadbackOver resolver open flags token blueprintPath url aid = do
                 observed <- readCheckpoint deployment session identifier
                 case (proof, observed) of
                     (_, Left failure) -> pure (Left (show failure))
-                    (Nothing, Right result) -> pure (Right result)
+                    (Nothing, Right result) -> pure (Right (result, Nothing))
                     (Just _, Right Nothing) -> pure (Left "the registry has no installed checkpoint for this identifier")
-                    (Just (writer, tip), Right (Just result)) -> do
-                        verified <- verifyInstalledWriter deployment session (txInOfReference (recordConfiguration record)) result writer tip
-                        pure (Just result <$ verified)
+                    (Just (writer, tip), Right (Just result))
+                        -- a qualified read says the prefix is verified only when every link of the readback holds, the token among them
+                        | Left (link, failure) <- readbackLinks result -> pure (Right (Just result, Just ("the link " <> renderLink link <> " failed: " <> renderLinkFailure failure)))
+                        | otherwise -> do
+                            verified <- verifyInstalledWriter deployment session (txInOfReference (recordConfiguration record)) result writer tip
+                            pure ((\() -> (Just result, Nothing)) <$> verified)
             )
             >>= \case
                 Left failure -> dieZero ("provider-not-acquired: " <> show failure)
                 Right (Left failure) -> dieZero ("provider-read-failed: " <> failure)
-                Right (Right readback) -> do
+                Right (Right (readback, unverified)) -> do
                     mapM_ putStrLn (renderReadback url aid readback)
-                    when (isJust proof) $ do
-                        putStrLn "qualified-prefix: verified through the installed checkpoint"
-                        putStrLn "off-chain freshness: unresolved"
-                        putStrLn "credential spending: separate authorization required"
+                    case (proof, unverified) of
+                        (Just _, Just why) -> do
+                            putStrLn ("qualified-prefix: not verified: " <> why)
+                            hFlush stdout
+                            hPutStrLn stderr zeroSpend
+                            exitFailure
+                        (Just _, Nothing) -> do
+                            putStrLn "qualified-prefix: verified through the installed checkpoint"
+                            putStrLn "off-chain freshness: unresolved"
+                            putStrLn "credential spending: separate authorization required"
+                        (Nothing, _) -> pure ()
                     hFlush stdout
 
 -- | What the readback prints: the stored state, then the links, or the link that could not be followed.

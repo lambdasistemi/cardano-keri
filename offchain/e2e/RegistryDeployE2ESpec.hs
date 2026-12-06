@@ -35,7 +35,7 @@ spec = do
     describe "#351 ckeri registry deploy creates a registry the library books and folds into" $
         it
             "deploys from an empty directory with two files, books with the payer's wallet, folds with another wallet and delivers the checkpoint"
-            (stagedFacadeDevnetStarted True 300 (registryDeployJourney HostedTiming . Just))
+            (stagedFacadeDevnetStarted True 600 (registryDeployJourney HostedTiming . Just))
     describe "#629 protected registry installation and handover" $
         it
             "deploys a joint-witness registry, books and folds a witnessed inception and advances its checkpoint through a full handover"

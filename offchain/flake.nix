@@ -1385,13 +1385,15 @@
                 done
                 cmp -s "$stock/fixtures/pparams-pv11-mainnet.json" "$out/fixtures/pparams-pv11-mainnet.json"
               '';
-            # The chain of the handover journey (#629, `through a full handover`): Singular's protocol-11 genesis with its security parameter raised from 10 to 70 and its
-            # epochs lengthened from 100 to 280 slots, and nothing else changed, so that the node forecasts 3k/f = 210 slots (21 s) past its tip and the journey's validity
-            # window can be the wide one of the checkpoint journeys (DevnetTerms.hs, checkpointValiditySlots) instead of 25 slots (#645: three expiries of 25-slot windows
-            # on a loaded runner). The same checks as checkpointGenesis: the byron genesis states the same security parameter, the epoch is at least the ledger's minimum of
-            # 3k/f, the forecast is at least 21 s, and nothing else of the directory differs. The slot length (0.1 s) and the active-slot coefficient (1) stay.
-            handoverGenesis =
-              pkgs.runCommand "keri-handover-genesis" {
+            # The chain of every protocol-11 group of the e2e runner (#645, #629 and the #351, #621 and #553 groups): Singular's protocol-11 genesis with its security
+            # parameter raised from 10 to 70 and its epochs lengthened from 100 to 500 slots, and nothing else changed. The node then forecasts 3k/f = 210 slots (21 s) past its
+            # tip, so a validity window of the 170 slots of the checkpoint journeys (DevnetTerms.hs, checkpointValiditySlots) is inside it, where the stock chain's forecast of 30
+            # slots (2.9 s windows) expired under the stalls of a loaded runner. 500 slots also keep what the external route needs: the staged bodies of #621 are built under a
+            # horizon of 3k/f slots, and an epoch of 500 slots holds its staging phase wait and the longest life Singular gives a body (NetworkTime.hs:352-412). The same checks as
+            # checkpointGenesis: the byron genesis states the same security parameter, the epoch is at least the ledger's minimum of 3k/f, the forecast is at least 21 s, and
+            # nothing else of the directory differs. The slot length (0.1 s) and the active-slot coefficient (1) stay.
+            wideWindowGenesis =
+              pkgs.runCommand "keri-wide-window-genesis" {
                 nativeBuildInputs = [ pkgs.coreutils pkgs.jq pkgs.gnused pkgs.gnugrep ];
               } ''
                 source=${inputs.singularDevnet}/e2e-test/genesis-protocol-11
@@ -1401,10 +1403,10 @@
 
                 test "$(${pkgs.jq}/bin/jq -r '.securityParam' "$source/shelley-genesis.json")" = 10
                 test "$(${pkgs.jq}/bin/jq -r '.epochLength' "$source/shelley-genesis.json")" = 100
-                ${pkgs.jq}/bin/jq '.securityParam = 70 | .epochLength = 280' "$source/shelley-genesis.json" > "$target/shelley-genesis.json.new"
+                ${pkgs.jq}/bin/jq '.securityParam = 70 | .epochLength = 500' "$source/shelley-genesis.json" > "$target/shelley-genesis.json.new"
                 mv "$target/shelley-genesis.json.new" "$target/shelley-genesis.json"
                 test "$(${pkgs.jq}/bin/jq -r '.securityParam' "$target/shelley-genesis.json")" = 70
-                test "$(${pkgs.jq}/bin/jq -r '.epochLength' "$target/shelley-genesis.json")" = 280
+                test "$(${pkgs.jq}/bin/jq -r '.epochLength' "$target/shelley-genesis.json")" = 500
                 ${pkgs.jq}/bin/jq -S 'del(.securityParam, .epochLength)' "$source/shelley-genesis.json" > source.rest
                 ${pkgs.jq}/bin/jq -S 'del(.securityParam, .epochLength)' "$target/shelley-genesis.json" > target.rest
                 cmp source.rest target.rest
@@ -1456,24 +1458,24 @@
                   ./attested-generation/plutus.json
                 }"
                 cd "${inputs.cardano-node-clients}"
-                # the handover journey runs on the chain whose forecast admits its validity window (handoverGenesis), as the checkpoint journeys do below
-                E2E_GENESIS_DIR_PROTOCOL_11="${handoverGenesis}" e2e-tests --fail-on=empty --match "through a full handover"
+                # every protocol-11 group runs on the chain whose forecast admits the wide validity window (wideWindowGenesis), as the checkpoint journeys do below on theirs
+                E2E_GENESIS_DIR_PROTOCOL_11="${wideWindowGenesis}" e2e-tests --fail-on=empty --match "through a full handover"
                 if [[ "''${1:-}" == "--joint-witness-only" ]]; then exit 0; fi
                 # the checkpoint journeys run on the chain whose forecast admits their validity window (checkpointGenesis); every other journey keeps its own
                 E2E_GENESIS_DIR="${checkpointGenesis}/genesis" e2e-tests --fail-on=empty --match "#136 register a small identity end to end" --match "#343 consumer predicate on the local chain" "$@"
-                e2e-tests --fail-on=empty --match "#351 ckeri registry deploy creates" "$@"
+                E2E_GENESIS_DIR_PROTOCOL_11="${wideWindowGenesis}" e2e-tests --fail-on=empty --match "#351 ckeri registry deploy creates" "$@"
                 # The registry journey runs on its own, and the runner fails when its selection matches no
                 # example: a renamed journey cannot be skipped without this job going red.
-                e2e-tests --fail-on=empty --match "#351 ckeri registry register and fold" "$@"
+                E2E_GENESIS_DIR_PROTOCOL_11="${wideWindowGenesis}" e2e-tests --fail-on=empty --match "#351 ckeri registry register and fold" "$@"
                 # The same journey through the external route: staged bundles, inspected, signed offline, sent by Singular.
-                # Its chain keeps Singular's protocol-11 genesis except for the length of its epochs (500 slots, not 100): a staged bundle of nine bodies takes longer than a 100-slot epoch
-                # allows its first body to live (pv11LongEpochGenesis, Singular Assemble.hs:239-245, NetworkTime.hs:352-412); on preprod the window is an hour.
-                E2E_GENESIS_DIR_PROTOCOL_11="${pv11LongEpochGenesis}" e2e-tests --fail-on=empty --match "#621 ckeri registry booking, fold and return through the external route" "$@"
+                # Its chain is the one of every protocol-11 group (wideWindowGenesis): epochs of 500 slots, not 100, because a staged bundle of nine bodies takes longer than a
+                # 100-slot epoch allows its first body to live (Singular Assemble.hs:239-245, NetworkTime.hs:352-412), and a security parameter of 70 for the forecast; on preprod the window is an hour.
+                E2E_GENESIS_DIR_PROTOCOL_11="${wideWindowGenesis}" e2e-tests --fail-on=empty --match "#621 ckeri registry booking, fold and return through the external route" "$@"
                 # The advance of a registered key through the same route.
                 # It signs outside the run as well, so it runs on the same chain (the shared wait and guard are in externalStep).
-                E2E_GENESIS_DIR_PROTOCOL_11="${pv11LongEpochGenesis}" e2e-tests --fail-on=empty --match "#621 ckeri registry advance through the external route" "$@"
+                E2E_GENESIS_DIR_PROTOCOL_11="${wideWindowGenesis}" e2e-tests --fail-on=empty --match "#621 ckeri registry advance through the external route" "$@"
                 # The same journey with the folds signed from a wallet vault: it also fails when it runs no example.
-                exec e2e-tests --fail-on=empty --match "#553 ckeri registry fold signed with a wallet vault" "$@"
+                E2E_GENESIS_DIR_PROTOCOL_11="${wideWindowGenesis}" exec e2e-tests --fail-on=empty --match "#553 ckeri registry fold signed with a wallet vault" "$@"
               '';
             };
             # Preprod's timing for the registry deploy measurement: slots of one

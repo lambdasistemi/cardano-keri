@@ -6365,12 +6365,12 @@ terminalKeyJourney env references fixture key = do
 data DeployTiming = HostedTiming | PreprodTiming
     deriving stock (Eq, Show)
 
-{- | The terms the journey deploys with: the devnet's own, and for preprod's timing a
+{- | The terms the journey deploys with: the checkpoint journeys' (the devnet's own, with a booking width that holds their 170-slot window), and for preprod's timing a
 booking width that holds the validity interval of its slow blocks.
 -}
 deployJourneyTerms :: DeployTiming -> RegistryTerms
 deployJourneyTerms = \case
-    HostedTiming -> devnetTerms
+    HostedTiming -> checkpointJourneyTerms
     PreprodTiming ->
         devnetTerms
             { registryParameters = (registryParameters devnetTerms){bookingWidth = 70_000}
@@ -6379,7 +6379,7 @@ deployJourneyTerms = \case
 -- | How many slots a validity interval of the journey spans.
 deploySlots :: DeployTiming -> Integer
 deploySlots = \case
-    HostedTiming -> 25
+    HostedTiming -> checkpointValiditySlots
     PreprodTiming -> 60
 
 {- | A protocol-11 devnet whose wallet is split, with its socket and channels, and no
@@ -6619,7 +6619,7 @@ attestedDeployJourney :: Integer -> FilePath -> LSQChannel -> LTxSChannel -> IO 
 attestedDeployJourney _startedAt socket lsq ltxs = do
     blueprintPath <-
         lookupEnv "KERI_ATTESTED_BLUEPRINT" >>= maybe (fail "KERI_ATTESTED_BLUEPRINT not set") pure
-    -- the chain of this journey forecasts at least as far as the checkpoint journeys' (offchain/flake.nix, handoverGenesis), so its registry has their booking width and every body of it is planned with their window
+    -- the chain of this journey forecasts at least as far as the checkpoint journeys' (offchain/flake.nix, wideWindowGenesis), so its registry has their booking width and every body of it is planned with their window
     assertGenesisAdmitsValidityWindow "E2E_GENESIS_DIR_PROTOCOL_11"
     let provider = mkN2CProvider lsq
         terms = checkpointJourneyTerms{registryMaxEquivocators = Just 1}
@@ -6796,6 +6796,8 @@ library's builders with one wallet and folded by another, and the checkpoint is 
 registryDeployJourney :: DeployTiming -> Maybe Integer -> FilePath -> LSQChannel -> LTxSChannel -> IO ()
 registryDeployJourney timing startedAt socket lsq ltxs = do
     blueprintPath <- resolveAttestedBlueprintPath
+    -- the hosted run is on the chain whose forecast admits the wide window (offchain/flake.nix, wideWindowGenesis); the measurement at preprod's timing has its own chain and window
+    when (timing == HostedTiming) $ assertGenesisAdmitsValidityWindow "E2E_GENESIS_DIR_PROTOCOL_11"
     let provider = mkN2CProvider lsq
         terms = (deployJourneyTerms timing){registryMaxEquivocators = Just 1}
         params' = registryParameters terms
@@ -6915,7 +6917,8 @@ registryDeployJourney timing startedAt socket lsq ltxs = do
         fail "the configuration record does not hold the configuration token"
     let env =
             env0
-                { envTemplateOutput = Just templateOut
+                { envWideValiditySlots = if timing == HostedTiming then checkpointValiditySlots else envWideValiditySlots env0
+                , envTemplateOutput = Just templateOut
                 , envApplicationReference = Just applicationRef
                 , envStateReference = Just stateRef
                 , envAttestationReference = Just attestationRef
@@ -7251,6 +7254,8 @@ data FoldKey = FoldWithKeyFile | FoldWithVault
 registryBookingJourney :: FoldKey -> Integer -> FilePath -> LSQChannel -> LTxSChannel -> IO ()
 registryBookingJourney foldKey _startMs socket lsq ltxs = do
     blueprintPath <- resolveAttestedBlueprintPath
+    -- the commands plan their own bodies under the chain's forecast: the chain must forecast the wide window (wideWindowGenesis), not the stock 30 slots
+    assertGenesisAdmitsValidityWindow "E2E_GENESIS_DIR_PROTOCOL_11"
     witnessless <- getDataFileName "deployment-test/fixtures/kli-export-single.cesr"
     exportPath <- getDataFileName "deployment-test/fixtures/keripy-joint-handover.cesr"
     exportBytes <- BS.readFile exportPath
@@ -7806,6 +7811,8 @@ data ExternalSetup = ExternalSetup
 -- | Deploy the registry in run by key file and make the parties that will sign offline.
 externalSetup :: FilePath -> LSQChannel -> LTxSChannel -> IO ExternalSetup
 externalSetup socket lsq ltxs = do
+    -- the bundles are staged under the chain's forecast: the chain must be the wide-window one (wideWindowGenesis: epochs of 500 slots as the block above states, with the security parameter 70, which pv11LongEpochGenesis does not have)
+    assertGenesisAdmitsValidityWindow "E2E_GENESIS_DIR_PROTOCOL_11"
     blueprintPath <- resolveAttestedBlueprintPath
     singularBinary <- requiredEnvironment "KERI_SINGULAR"
     inspectorBinary <- requiredEnvironment "KERI_INSPECT_BUNDLE"

@@ -284,23 +284,41 @@ spec = describe "ckeri checkpoint and ckeri status over the rebuilt registry" $ 
                 -- the booking's own placement is not the fold's
                 linesOf `shouldSatisfy` (not . any (\l -> "fold-chain-point" `isPrefixOf` l && (" 77 " `isInfixOf` l || hexOf bookingHash `isInfixOf` l)))
                 readIORef asked >>= (`shouldBe` [historicalId (wFold w)])
-        it "prints the policy and the name of the token the checkpoint output holds, in hex, from the output the provider showed and not from the registry and the key" $ do
+        it "prints the policy and the name of the token the genuine checkpoint output holds, in hex, read from the output's own value, which is the identifier's registry-bound asset, and links" $ do
             w <- worldOf "reference:I01"
-            let (holdingRef, holding) = wHolding w
-                MaryValue coin _ = holding ^. valueTxOutL
-                PolicyID statePolicy = fst (wActive w)
-                observedName = AssetName (SBS.toShort (B8.pack "a-name-the-key-does-not-give"))
-                observed = holding & valueTxOutL .~ MaryValue coin (MultiAsset (Map.singleton (PolicyID statePolicy) (Map.singleton observedName 1)))
-                session = providerOf [(holdingRef, observed)] (shownBy w [wFold w] [wBooking w, wFold w])
-            snd (wActive w) `shouldSatisfy` (/= observedName)
-            linesOf <- printedFrom "checkpoint" session w
-            let ScriptHash policyHash = statePolicy
-                AssetName observedBytes = observedName
+            let MaryValue _ (MultiAsset held) = snd (wHolding w) ^. valueTxOutL
+                PolicyID (ScriptHash policyHash) = fst (wActive w)
+                AssetName derivedBytes = snd (wActive w)
+            -- the output holds exactly the derived asset, once
+            Map.toList (Map.map Map.toList held) `shouldBe` [(fst (wActive w), [(snd (wActive w), 1)])]
+            linesOf <- printedFrom "checkpoint" (honest w) w
             linesOf `shouldSatisfy` (("checkpoint-token-policy: " <> hexOf (hashToBytes policyHash)) `elem`)
-            linesOf `shouldSatisfy` (("checkpoint-token-name: " <> hexOf (SBS.fromShort observedBytes)) `elem`)
-            -- and what is derived from the registry and the key is not what it prints
-            let AssetName derivedBytes = snd (wActive w)
-            linesOf `shouldSatisfy` notElem ("checkpoint-token-name: " <> hexOf (SBS.fromShort derivedBytes))
+            linesOf `shouldSatisfy` (("checkpoint-token-name: " <> hexOf (SBS.fromShort derivedBytes)) `elem`)
+            linesOf `shouldSatisfy` ("links: complete" `elem`)
+        forM_ [("another name", Just "a-name-the-key-does-not-give"), ("no token of the state policy", Nothing)] $ \(what, other) ->
+            it ("does not link a checkpoint whose output holds " <> what <> " instead of the identifier's registry-bound asset: the mismatch is reported with both names, no token is presented as matching, and the links are never complete") $ do
+                w <- worldOf "reference:I01"
+                let (holdingRef, holding) = wHolding w
+                    MaryValue coin _ = holding ^. valueTxOutL
+                    statePolicy = fst (wActive w)
+                    heldAssets = maybe Map.empty (\name -> Map.singleton statePolicy (Map.singleton (AssetName (SBS.toShort (B8.pack name))) 1)) other
+                    observed = holding & valueTxOutL .~ MaryValue coin (MultiAsset heldAssets)
+                    session = providerOf [(holdingRef, observed)] (shownBy w [wFold w] [wBooking w, wFold w])
+                    AssetName derivedBytes = snd (wActive w)
+                snd (wActive w) `shouldSatisfy` (\name -> Just name `notElem` map (Just . AssetName . SBS.toShort . B8.pack) (maybe [] pure other))
+                linesOf <- printedFrom "checkpoint" session w
+                linesOf `shouldSatisfy` notElem "links: complete"
+                linesOf `shouldSatisfy` ("links: not linked" `elem`)
+                linesOf `shouldSatisfy` ("failed-link: checkpoint-token" `elem`)
+                linesOf `shouldSatisfy` (not . any (\l -> "checkpoint-token-name: " `isPrefixOf` l || "checkpoint-token-policy: " `isPrefixOf` l))
+                linesOf `shouldSatisfy` any (\l -> "reason: " `isPrefixOf` l && hexOf (SBS.fromShort derivedBytes) `isInfixOf` l && maybe True (\name -> hexOf (B8.pack name) `isInfixOf` l) other)
+        forM_ [("the booking transaction", \w -> shownBy w [wFold w] [], "booking-transaction"), ("the fold transaction", \w -> shownBy w [] [wBooking w], "fold-transaction")] $ \(what, shown, link) ->
+            it ("prints the fold's chain point as not linked, naming the missing link, when the provider does not serve " <> what <> ", beside the failed-link detail, and never omits the field") $ do
+                w <- worldOf "reference:I01"
+                linesOf <- printedFrom "checkpoint" (providerOf [wHolding w] (shown w)) w
+                linesOf `shouldSatisfy` ("links: not linked" `elem`)
+                linesOf `shouldSatisfy` (("failed-link: " <> link) `elem`)
+                linesOf `shouldSatisfy` any (\l -> "fold-chain-point: not linked" `isPrefixOf` l && link `isInfixOf` l)
         it "prints the fold's chain point as not linked, with the provider's reason, when the provider refuses the read, and the rest of the readback is as before" $ do
             w <- worldOf "reference:I01"
             linesOf <- printedFrom "checkpoint" ((honest w){inclusion = \_ -> pure (Left (BackendReadFailure "not served by this provider"))}) w

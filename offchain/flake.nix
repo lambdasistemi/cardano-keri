@@ -2386,7 +2386,8 @@
           # command and fail under the other. It is therefore a real derivation
           # environment attribute, which `-c` does honour.
           # #643: the demo shell: `nix develop 'github:lambdasistemi/cardano-keri?dir=offchain#demo'` puts exactly the executables the runbook of
-          # skills/ckeri/references/demo-452.md calls on the PATH (ckeri of this tree, singular and devnet of the flake's pin, sleep, bash) and nothing else.
+          # skills/ckeri/references/demo-452.md calls on the PATH (ckeri of this tree, singular and devnet of the flake's pin, sleep, bash) and the two
+          # that nix develop's own entry script needs (mktemp, rm), and nothing else.
           # The stdenv needs coreutils while it sets the shell up; postHook then replaces the PATH with the directory of exactly those links.
           devShells.demo =
             if e2eWiring ? ckeriRunner then
@@ -2398,6 +2399,9 @@
                   ln -s ${inputs.singularDevnet.packages.${system}.devnet}/bin/devnet $out/bin/devnet
                   ln -s ${pkgs.coreutils}/bin/sleep $out/bin/sleep
                   ln -s ${pkgs.bashNonInteractive}/bin/bash $out/bin/bash
+                  # nix develop's own entry script makes its build directory and removes it on exit; the runbook calls neither
+                  ln -s ${pkgs.coreutils}/bin/mktemp $out/bin/mktemp
+                  ln -s ${pkgs.coreutils}/bin/rm $out/bin/rm
                 '';
               in
               (pkgs.mkShell.override {

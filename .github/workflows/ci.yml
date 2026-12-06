@@ -372,28 +372,32 @@ jobs:
         working-directory: offchain
         run: nix build --quiet --no-write-lock-file .#checks.x86_64-linux.ckeri-skill
       # The published entry is `nix develop --ignore-environment --keep HOME --keep TERM 'github:lambdasistemi/cardano-keri?dir=offchain#demo'`; here the
-      # same form on the checked-out tree, from a caller PATH that holds an extra directory with a marker executable. Inside, the PATH holds exactly the five
-      # executables the runbook calls (ckeri, singular, devnet, sleep, bash), the marker is not found, and ckeri and singular answer --help. Control: the same
+      # same form on the checked-out tree, from a caller PATH that holds an extra directory with a marker executable. Inside, the PATH holds exactly seven
+      # executables (ckeri, singular, devnet, sleep and bash, which the runbook calls, mktemp and rm, which nix develop's own entry script needs), entering prints
+      # nothing on standard error, the marker is not found, and ckeri and singular answer --help. Control: the same
       # probe without --ignore-environment must find the marker, so the probe can fail.
-      - name: The demo shell holds exactly the runbook's executables and none of the caller's
+      - name: The demo shell holds exactly its seven executables and none of the caller's
         env:
           TERM: dumb
         run: |
           marker_dir=$(mktemp -d)
           printf '#!/bin/sh\nexit 0\n' > "$marker_dir/demo-marker-executable"
           chmod +x "$marker_dir/demo-marker-executable"
+          err=$marker_dir/entry.stderr
           PATH="$marker_dir:$PATH" nix develop --quiet --no-write-lock-file --ignore-environment --keep HOME --keep TERM "git+file://$PWD?dir=offchain#demo" --command bash -c '
             set -eu
             n=0
             IFS=:
-            for d in $PATH; do for f in "$d"/*; do n=$((n + 1)); done; done
+            for d in $PATH; do for f in "$d"/*; do [ -e "$f" ] && n=$((n + 1)); done; done
             unset IFS
-            [ "$n" -eq 5 ] || { echo "the PATH holds $n executables, not the five of the runbook" >&2; exit 1; }
-            for x in ckeri singular devnet sleep bash; do command -v "$x" > /dev/null || { echo "missing $x" >&2; exit 1; }; done
+            [ "$n" -eq 7 ] || { echo "the PATH holds $n executables, not the seven of the shell" >&2; exit 1; }
+            for x in ckeri singular devnet sleep bash mktemp rm; do command -v "$x" > /dev/null || { echo "missing $x" >&2; exit 1; }; done
             if command -v demo-marker-executable > /dev/null; then echo "an executable of the caller is visible inside the shell" >&2; exit 1; fi
             ckeri --help > /dev/null
             singular --help > /dev/null
-          '
+          ' 2> "$err"
+          grep -v '^warning:' "$err" > "$err.filtered" || true
+          if [ -s "$err.filtered" ]; then echo "entering the shell printed on standard error:" >&2; cat "$err.filtered" >&2; exit 1; fi
           PATH="$marker_dir:$PATH" nix develop --quiet --no-write-lock-file "git+file://$PWD?dir=offchain#demo" --command bash -c 'command -v demo-marker-executable > /dev/null' \
             || { echo "control: without --ignore-environment the marker was not found, so the probe above cannot fail" >&2; exit 1; }
 

@@ -4,13 +4,19 @@ Register a new identifier in a registry, read its checkpoint back, and see what 
 
 How to read this page. Each step gives: the command to give (angle-bracket fields are replaced by **literal values** from the config file or from what the person pasted before; never give a command with an angle bracket left in), what it does and **whether it signs or spends**, the **expected output** so you can tell a good paste from a bad one, the **common copy mistakes**, and **where a refusal is observed**. Amounts are measured on the local chain at the revision of this skill; the demo registry's fees were lower on preprod (bounds below). Quote them with their bounds; never any other figure.
 
+**Deadlines.** Every deadline you give (`deadline-ms` of a receipt is milliseconds since 1 January 1970 UTC) is given also as a clock time in UTC, which you compute from the receipt's value (divide by 1000 for seconds), with how to compare it with now: the person reads the current time with `date -u +%H:%M:%S` in a terminal outside the demo shell (the shell holds no `date`). **Before each command that spends (steps 1, 2, 3 and 6), say once in one sentence:** "If your booking is folded, your 59 test ADA stays in the checkpoint, and the guides describe no way for you to take it back."
+
 Roles: **controller** (books, owns the identifier), **folder** (another party with their own wallet), **returner** (any wallet; may be the folder's). Three vaults, paths only, in the config. **In the demo the person holds all three roles** and signs for each with its own vault; in real use another party folds, as the documents describe (`docs/user/register-on-a-local-devnet.md`).
 
 ## Step 0. The demo shell and the usage checks (nothing signed)
 
+**Ask first, in one question: "Does your shell stay open between the commands I give you, or does each command run on its own?"** If it stays open (a terminal the person types into), give the interactive entry below; if each command runs on its own (a tool that runs one command at a time), give every command in the per-command form below.
+
 Say: "Enter the demo shell first, with the reference the organisers give you. Until the pull request that adds the shell is merged the reference that resolves is the branch form: `nix develop --ignore-environment --keep HOME --keep TERM 'github:lambdasistemi/cardano-keri/docs/ckeri-skill?dir=offchain#demo'`. After the merge it is: `nix develop --ignore-environment --keep HOME --keep TERM 'github:lambdasistemi/cardano-keri?dir=offchain#demo'`. Everything below is run inside it."
 
 If the person's tool has no persistent shell (each command is a separate call), give every command in the per-command form, with `bash -c` and the command in single quotes when several go together: `nix develop --ignore-environment --keep HOME --keep TERM '<REFERENCE>' --command bash -c '<COMMAND>'`. That is the documented way to use the shell from such a tool; the commands below are the text of `<COMMAND>`. Then check (you may run these yourself in advisor mode): `command -v ckeri`, `command -v singular`, `ckeri --version`, `singular --version`. A `command not found` means the person is not in the demo shell. If `ckeri` or `singular` answers `command not found` inside the shell, the shell did not give its own PATH: the shell then prints a line that starts with `demo shell:` and names the PATH it found and where ckeri should be. Ask the person to paste that line and the output of `echo $PATH`, to leave the shell and enter it again, and say that this has been seen rarely and has not been explained; do not change anything else.
+
+Before the first ckeri command, say in one plain sentence each: **Koios** is the kind of service the commands ask to read the chain (a "Koios-compatible provider"; here it is the local chain's own address, and no token is needed: a token file is optional and only some hosted services want one); and **`ckeri: not for mainnet`** is a line every ckeri command prints to say that this code is for test networks only and refuses a real (mainnet) network, so it is expected and means nothing is wrong.
 
 Read the config file and tell the person what you found. Then the first command, **which signs and spends nothing**; you give it and the person runs it and pastes the output (it uses their provider settings and token file, so you do not run it):
 
@@ -22,10 +28,12 @@ Expected: `checkpoint: none (no output holds the active token of this identifier
 
 ## Step 1. Book the identifier (signs and spends, controller)
 
-**Before the first booking, send two short messages of their own, one idea each, before the command:**
+**Before the first booking, send four short messages of their own, one idea each, before the command:**
 
-1. "I will have you book this identifier twice before any fold. The second booking is the one the fold will refuse and the one returned after its deadline; each booking locks 60.5 tADA and costs fees." (Do not fold after the first booking.)
-2. "A booking has a deadline of about 90 seconds on this registry's terms. The fold of the first booking must land before it, so the fold command comes right after the second booking."
+1. The order, with the two requests named: "book request 1, book request 2, fold request 1 (I will name it), then the fold of request 2 is refused, then the return of request 2 is refused because it is too early, then the return of request 2 after its deadline." Say why the identifier is booked twice: the second booking is the one the fold refuses and the one returned after its deadline. (Do not fold after the first booking.)
+2. "One booking is two transactions: first the proof of your identifier (fees about 2.13 million lovelace), then the booking itself (fees about 2.49 million). The booking locks 60.5 tADA."
+3. "A booking has a deadline of about 90 seconds on this registry's terms. The fold of request 1 must land before it, so the fold command comes right after the second booking." Give the deadline also as a clock time (see the rule on deadlines above).
+4. The deposit sentence: "If your booking is folded, your 59 test ADA stays in the checkpoint, and the guides describe no way for you to take it back."
 
 Costs, measured (local chain): locks one **request of 60,500,000 lovelace** (deposit 59,000,000, registration cost 1,000,000, minimum tip 500,000) and pays fees of about **4.62 million** (premint 2.13 million plus booking 2.49 million). On preprod the fees of 5 December were lower: premint 2,128,669, booking 1,281,970 lovelace. The wallet must hold at least the request plus fees in **one** output.
 

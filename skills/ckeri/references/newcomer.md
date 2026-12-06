@@ -8,6 +8,8 @@ Answer only from `docs/user/*.md` (cited) or from `--help`; where they say nothi
 
 **The deposit of a registered identifier has no owner exit.** Say this in the first answer, before any cost question: once the fold delivers the checkpoint, the deposit stays in it, and the user guides describe no way for the controller to take it back; the only deposit that returns is that of a request that was never folded, after its deadline (`register-on-a-local-devnet.md`, "An unfolded request comes back"). If the guides are asked for more, say they describe nothing more.
 
+Two words the first screens use, to explain before the first command that prints them: **Koios** is the kind of service the commands ask to read the chain (here the local chain's own address; no token is needed, a token file is optional and only some hosted services want one), and **`ckeri: not for mainnet`** is the line every ckeri command prints to say this code is for test networks only; it is expected. Before each command that spends, one sentence: if your booking is folded, your 59 test ADA stays in the checkpoint, and the guides describe no way for you to take it back.
+
 ## What one can do with it
 
 The journeys of `registry-journey.md`: deploy a registry (once), **book** an identifier's signed inception, have a **different party fold** the public request into the registry (a checkpoint appears), **read** the checkpoint, **advance** it with a signed rotation, and **return** a request that was never folded after its deadline (`register-on-a-local-devnet.md`, stories "Alice registers", "An unfolded request comes back").

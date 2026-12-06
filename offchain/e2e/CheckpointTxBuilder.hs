@@ -202,7 +202,7 @@ import Cardano.KERI.AID.E2E.FoldGuard (
  )
 import Cardano.KERI.AID.E2E.MpfProof (prove)
 import Cardano.KERI.AID.E2E.MpfTrie qualified as Registry
-import Cardano.KERI.AID.E2E.Rejection (consumedInputAlone, ledgerRejection, refuseExpiry, refuseExpiryBeside, retryExpiredWith)
+import Cardano.KERI.AID.E2E.Rejection (consumedInputAlone, ledgerRejection, refuseExpiry, refuseExpiryBeside, refuseSpentInterval, retryExpiredWith)
 import Cardano.KERI.AID.E2E.Script (
     ScriptArtifact (..),
     applyCommitmentParams,
@@ -2779,6 +2779,12 @@ submitTwoPassConvictOnce env label checkpointRef enforcementRef input convictor 
     arrived <-
         withinSecs 30 (label <> ": query the tip at submission") $
             queryLedgerSnapshot (envProvider env)
+    -- a tip at or past the interval's end means the ledger would reject this body: it is not sent, and the attempt is run again over the span that is left
+    refuseSpentInterval
+        label
+        (toInteger (unSlotNo (lowerSlot validity)))
+        (toInteger (unSlotNo (upperSlot validity)))
+        (toInteger (unSlotNo (ledgerTipSlot arrived)))
     dbg
         ( label
             <> ": submitting at tip slot "

@@ -13,6 +13,7 @@ module Cardano.KERI.AID.E2E.Rejection (
     classifyRejection,
     ledgerRejection,
     refuseExpiry,
+    refuseSpentInterval,
     refuseExpiryBeside,
     withoutExpiry,
     retryExpiredWith,
@@ -25,6 +26,7 @@ module Cardano.KERI.AID.E2E.Rejection (
 ) where
 
 import Control.Exception (Exception, catch, throwIO)
+import Control.Monad (when)
 import Data.ByteString.Char8 qualified as B8
 import Data.Char (isDigit)
 import Data.List (intercalate, isPrefixOf, stripPrefix, tails)
@@ -112,6 +114,15 @@ ledgerRejection label reason = case classifyRejection text of
     NoExpiry -> fail (label <> " rejected: " <> text)
   where
     text = B8.unpack reason
+
+{- | A step that has waited for its interval to open and then reads the tip at or past the interval's exclusive upper slot has a body it knows the
+ledger will reject: it is not submitted, and the expiry is thrown as the ledger's would be (with the slot the tip was read at), so that the step is run
+again, which plans over what is left or finds the span it belongs to spent.
+-}
+refuseSpentInterval :: String -> Integer -> Integer -> Integer -> IO ()
+refuseSpentInterval label lower upper tip =
+    when (tip >= upper) $
+        throwIO (ExpiredValidityInterval label (ExpiredInterval lower upper tip) True)
 
 {- | A negative control is refused for its own reason: the sole expiry of its interval is not that refusal, and is
 thrown as such so that the control is run again over a fresh interval. Anything else, an expiry beside other

@@ -2266,6 +2266,15 @@
               e2e = e2eWiring.check;
               test-release-aiken = e2eWiring.testReleaseCheck;
               sweep-consistency = e2eWiring.sweepConsistency;
+            } // pkgs.lib.optionalAttrs (e2eWiring ? ckeriRunner) {
+              # #643: the agent skill names only commands and flags that the built ckeri and singular have, and the check can fail (controls).
+              ckeri-skill = pkgs.runCommand "ckeri-skill-commands"
+                { nativeBuildInputs = [ pkgs.bash pkgs.coreutils pkgs.gnugrep pkgs.gnused pkgs.gawk pkgs.yq-go ]; }
+                ''
+                  SKILL_NAME=ckeri bash ${../scripts/check-ckeri-skill.sh} --self-test ${../skills/ckeri} \
+                    ${e2eWiring.ckeriRunner}/bin/ckeri ${inputs.singularDevnet.packages.${system}.singular}/bin/singular
+                  touch "$out"
+                '';
             } // pkgs.lib.optionalAttrs (blasterWiring ? check) {
               blaster = blasterWiring.check;
             };
@@ -2376,6 +2385,23 @@
           # the gate runner had it, so the same fixture would pass under one
           # command and fail under the other. It is therefore a real derivation
           # environment attribute, which `-c` does honour.
+          # #643: the demo shell: `nix develop .#demo` holds ckeri (this tree) and singular and devnet (the flake's pin) and the few tools the runbook of
+          # skills/ckeri/references/demo-452.md calls, and nothing else: no compiler, no cabal, no project tooling.
+          devShells.demo =
+            if e2eWiring ? ckeriRunner then
+              # the stdenv of this shell adds only coreutils and bash to the PATH (its default initial path adds sed, grep, tar, make, patch and more)
+              (pkgs.mkShell.override {
+                stdenv = pkgs.stdenvNoCC.override { initialPath = [ pkgs.coreutils pkgs.bashNonInteractive ]; };
+              }) {
+                name = "ckeri-demo";
+                packages = [
+                  e2eWiring.ckeriRunner
+                  inputs.singularDevnet.packages.${system}.singular
+                  inputs.singularDevnet.packages.${system}.devnet
+                ];
+              }
+            else
+              project.shell;
           devShells.default = project.shell.overrideAttrs (_previous: {
             KERI_CHECKPOINT_BLUEPRINT = keriDeployedBlueprintPath;
             KERI_ATTESTED_BLUEPRINT = keriBlueprintPath;

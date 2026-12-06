@@ -1,0 +1,23 @@
+# Sign outside the run: stage a bundle, then Singular signs and sends it
+
+Sources: `ckeri registry <command> --help` ("a write needs --koios-url, --network-magic and a signer: --vault FILE (recommended), or --wallet-address ADDR with --bundle FILE, or --wallet-skey FILE"); the demo run (`demo-452.md`). **Signing and sending belong to Singular and are written up in its own skill, `skills/singular` in lambdasistemi/singular (`references/sign-and-submit.md`): load that skill for them; this page does not repeat it.**
+
+Use this route when the person wants to see what is signed before signing, or signs on another machine.
+
+## The ckeri half: stage (writes a bundle, signs nothing, sends nothing)
+
+The same command as the journey, with the signer `--wallet-address ADDR --bundle FILE` in place of `--vault`. Example for a registration:
+
+```sh
+ckeri registry register --koios-url <KOIOS_URL> --network-time <NETWORK_TIME_DIR> --network-magic <MAGIC> --blueprint <BLUEPRINT> --state-token <STATE_TOKEN> --wallet-address <CONTROLLER_ADDRESS> --bundle <BUNDLE_FILE> --kli-export <INCEPTION_EXPORT>
+```
+
+`BUNDLE_FILE` must not exist yet. It prints a JSON receipt with `outcome` `waiting-for-signatures` and **exits 19**: expected here, not a failure. `bundle.written` names the bundle, `bundle.signers` the address that must sign, and `expected` holds what the transactions will produce once sent (for a booking: `booking-output`, `deadline-ms`).
+
+## Read the bundle before it is signed
+
+The bundle is an asset: read it yourself and tell the person, for each body, its step name, its identity, its **deadline** and the signer address; compare the signer with the person's address (`signing-checklist.md`). A body whose deadline has passed is refused later as expired: stage again.
+
+## Then
+
+The person signs with Singular (`singular wallet sign`, the person's vault and passphrase) and sends (`singular submit`): follow `skills/singular`. After the send, the receipt's `identity` of the booking equals `expected.booking-transaction`. A provider failure on the send: `koios-recovery.md`.

@@ -356,6 +356,29 @@ jobs:
         working-directory: offchain
         run: nix run --quiet --no-write-lock-file .#hlint
 
+  ckeri-skill:
+    name: ckeri agent skill and demo shell
+    needs: build-gate
+    runs-on: nixos
+    steps:
+      - uses: actions/checkout@v6
+      - uses: cachix/cachix-action@v15
+        with:
+          name: paolino
+          authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
+      # #643: skills/ckeri names only commands and flags that the built ckeri and singular have; the check refuses an invented flag and an invented
+      # command in its own controls.
+      - name: The skill names only commands and flags of the built ckeri and singular
+        working-directory: offchain
+        run: nix build --quiet --no-write-lock-file .#checks.x86_64-linux.ckeri-skill
+      # The demo shell holds ckeri, singular and the local chain's launcher and nothing else of the project's tooling; the check above runs against the very
+      # same built ckeri and singular.
+      - name: The demo shell has its executables and they answer --help
+        working-directory: offchain
+        run: >-
+          nix develop --quiet --no-write-lock-file .#demo --command
+          bash -c 'command -v ckeri singular devnet && ckeri --help > /dev/null && singular --help > /dev/null'
+
   devshell:
     name: Dev shell
     needs: build-gate

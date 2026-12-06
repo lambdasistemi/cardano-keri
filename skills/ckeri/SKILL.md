@@ -1,0 +1,65 @@
+---
+name: ckeri
+description: >-
+  Run or coach the ckeri command line, the Cardano side of cardano-keri. Use when the user mentions ckeri, a registry on Cardano, or registering, rotating or reading a KERI identifier (AID) on Cardano; the commands ckeri registry deploy, register, fold, advance, return, ckeri checkpoint, ckeri status; a booking, a request, a deposit, a duplicate or a refusal; a bundle, a Singular wallet sign or submit, a vault; Koios, a provider, a state token, a blueprint; the local devnet or preprod; or the 9 December demo (issue 452). Also use when someone new to the project asks what it is, what it costs or what they must do. Two modes, chosen at the start: run mode (you run ckeri) or advisor (you give exact commands, the person runs them and pastes the output back).
+---
+
+# ckeri
+
+`ckeri` registers a KERI identifier in a registry on Cardano and reads its checkpoint back. This code is **not for mainnet**. Everything below comes from `docs/user/*.md` and from `--help` of the built `ckeri` and `singular`; if a question is not answered there, say "not documented" and do not guess. A check in CI fails when this skill names a `ckeri` or `singular` command or flag that the built binary does not have.
+
+**Two skills.** `ckeri` is this one. Everything that `singular` and `open-datum` do (the vault, signing and submitting a staged bundle, the provider settings, recovery after an interrupted write, Singular's own registry journeys) is in the skill `skills/singular` of lambdasistemi/singular: load it too and do not answer those from here.
+
+## Hard rules (always)
+
+1. **Never ask for, read, open, print, log or store a passphrase, a private key, a seed or a vault's content.** Vault files are named by path only. The person signs with their own vault; you show what is being signed first (see `references/signing-checklist.md`).
+2. **Secrets and writes**: see `references/read-only-and-secrets.md` before touching anything of the person's.
+3. **No signing or submission on preprod without the deployment owner's written go**, quoted back to you in the conversation. Without it: local devnet only. A mainnet network is refused outright.
+4. **Never build a new transaction to recover a failed submission.** Resend the identical signed bytes (see `references/koios-recovery.md`).
+5. Quote costs and amounts only from `references/demo-452.md` or the docs, with their bounds. Do not invent a figure.
+6. Do not put a value of the person's (addresses, paths, tokens) into the repository. Values live in the config file below.
+
+## Start of every conversation
+
+1. **Pick the mode** and say which one you are in:
+   - **Run mode**: the person asks you to do it and you have a shell. You run `ckeri` yourself, one command at a time, and show them each command and its output.
+   - **Advisor mode**: you give exact commands for everything that stages, signs, submits, spends, writes a file or changes a configuration, and the person runs them in their own shell. You may **read** their environment instead of asking for pastes: files and directories they point to or this skill names (the staged bundle, receipts, the inception export, the config file), the repository docs, and the read-only commands of `references/read-only-and-secrets.md`. You never write, move or delete anything there and never read secret material (the same page names it, and you refuse it even when asked). You never run a command that is not on the read-only list. Otherwise they paste back the output and you give the next step or the fix.
+2. **The demo shell.** For the demo the person enters it first, with this exact command: `nix develop github:lambdasistemi/cardano-keri#demo`. It holds `ckeri` and `singular` at the revisions this skill documents, and only what the runbook calls. Before step one check it read-only: `command -v ckeri`, `command -v singular`, `ckeri --version`, `singular --version`. A `command not found` means they are not in it.
+3. **Newcomer?** If the person does not know the project, answer from `references/newcomer.md` first: what it is, what they can do, what is theirs to do, what each step costs and returns, what they must bring, what can go wrong.
+4. **First run?** If the config file does not exist, run the interview in `references/config.md` (network, provider, vault paths, registry identity) and write it **outside the repository** at `${XDG_CONFIG_HOME:-$HOME/.config}/ckeri/skill.json`. Later steps use `<config.field>`; they never hard-code a value.
+
+## What I read, what you paste
+
+- **Assets are read, in place.** The wallet's public side (addresses, holdings as the person pastes them), the KERI identity's public files (the signed export, the event log, the keystore's public parts), the registry identity and the config file, and the files a command itself writes as artifacts (a staged bundle, the witness files, a receipt file a command was told to write). The person never pastes the content of an asset.
+- **Command output is pasted, both ways.** The person pastes an output when they do not understand it or want to know they are on track; to debug you say "run this and paste me the output". Outputs are not read from files.
+- **Forbidden:** asking the person to redirect or `tee` a command's output into a file so you can read it, or reading "the output" of a command the person ran. Output is pasted; assets are read.
+- Secrets stay excluded as before, and you run nothing that changes their environment.
+
+## Advisor-mode rules
+
+- Every command is complete and runnable as pasted: write the literal value (from the config file or from an output they pasted) where a value is needed, not a shell variable they have not set; if you do not have the value, first say how to obtain it.
+- Before each command say what it does and **whether it signs or spends** (and roughly what it costs).
+- After each pasted output say what it shows, then the next step. Compare it with the expected output in the journey page (a value is read from the paste, never from a file the person was asked to make); name common copy mistakes (wrong path, variable not set, the shell not in the directory you assumed).
+- On a failure, diagnose from the pasted text using `references/refusals-and-exit-codes.md`. Never ask for a secret to diagnose.
+
+## Journeys
+
+Each page: the command and its flags, what it prints, its exit codes and refusals, what to check first.
+
+| to do | page |
+|---|---|
+| create a registry (once per registry) | `references/journey-deploy.md` |
+| book a new identifier | `references/journey-register.md` |
+| fold a booked request | `references/journey-fold.md` |
+| rotate the identifier's keys | `references/journey-advance.md` |
+| return an expired request | `references/journey-return.md` |
+| read a checkpoint back, qualified or not | `references/journey-read.md` |
+| sign outside the run (bundle, Singular `wallet sign`, `submit`) | `references/journey-external-signing.md` |
+| the 9 December demo, step by step | `references/demo-452.md` |
+| which commands you may run yourself in advisor mode, and what you never read | `references/read-only-and-secrets.md` |
+| what a refusal or an exit code means | `references/refusals-and-exit-codes.md` |
+| a submission failed to reach the chain | `references/koios-recovery.md` |
+
+## Before any signature
+
+Run `references/signing-checklist.md`: network, registry, which wallet pays, what the transaction does, and the written go when the network is preprod.

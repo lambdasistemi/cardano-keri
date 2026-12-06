@@ -8,7 +8,7 @@ Roles: **controller** (books, owns the identifier), **folder** (another party wi
 
 ## Step 0. The demo shell and the usage checks (nothing signed)
 
-Say: "Enter the demo shell first: `nix develop github:lambdasistemi/cardano-keri#demo`. Everything below is run inside it." Then check (you may run these yourself in advisor mode): `command -v ckeri`, `command -v singular`, `ckeri --version`, `singular --version`. A `command not found` means the person is not in the demo shell.
+Say: "Enter the demo shell first: `nix develop 'github:lambdasistemi/cardano-keri?dir=offchain#demo'`. Everything below is run inside it." Then check (you may run these yourself in advisor mode): `command -v ckeri`, `command -v singular`, `ckeri --version`, `singular --version`. A `command not found` means the person is not in the demo shell.
 
 Read the config file and tell the person what you found. Then the first command, **which signs and spends nothing**; you give it and the person runs it and pastes the output (it uses their provider settings and token file, so you do not run it):
 
@@ -48,17 +48,7 @@ ckeri registry fold --koios-url <KOIOS_URL> --network-time <NETWORK_TIME_DIR> --
 
 Expected, exit 10: `registry fold refused before anything was submitted: KeyAlreadyRegistered "<AID>"`, `left: 1`, `nothing was submitted; nothing was spent`. **Observed in the command, before submission.** Record request 2's reference (the one named). Then the discovered variant, without `--pending`: the same command with that flag removed. Expected, exit 10: `no request can be folded: 1 request was found and it is refused for the reason listed below`, `skipped: <REQUEST_2> UnfoldableRequest (KeyAlreadyRegistered "<AID>")`, `left: 0`, `nothing was submitted; nothing was spent`. A retry changes nothing for that request.
 
-## Step 5. Wait for request 2's deadline
-
-Tell the person the instant (`deadline-ms` of step 2, a POSIX time in milliseconds) and that the return is refused before it (step 6a). On the guide's terms this is about 95 seconds after step 2's booking; on the demo registry its process time is longer: say so from the registry's terms the deployment owner gave. To wait, give the wait as a command (it signs and spends nothing):
-
-```sh
-sleep <SECONDS_UNTIL_THE_DEADLINE>
-```
-
-## Step 6. Row d: return the expired duplicate
-
-6a. **Too early (signs nothing):**
+## Step 5. Row d, before the deadline: the return is refused (signs nothing)
 
 ```sh
 ckeri registry return --koios-url <KOIOS_URL> --network-time <NETWORK_TIME_DIR> --network-magic <MAGIC> --blueprint <BLUEPRINT> --state-token <STATE_TOKEN> --vault <RETURNER_VAULT> --passphrase-fd 3 --request <REQUEST_2> 3<"<PASSPHRASE_FILE>"
@@ -66,7 +56,15 @@ ckeri registry return --koios-url <KOIOS_URL> --network-time <NETWORK_TIME_DIR> 
 
 Expected before the deadline, exit 10: `registry return refused by the command, before any transaction: deadline-not-reached: the request's deadline is N ms, the chain's tip slot starts at … ms and the machine reads … ms; the request can be returned from N ms`, `nothing was submitted; nothing was spent`. **Observed in the command, before any transaction.**
 
-6b. **After the deadline (signs and spends, returner):** the same command again. Expected, exit 0: `"outcome": "success"`, `return-transaction`, `refund-address` (the controller's), **`refund-lovelace` 60,000,000**, **`tip-lovelace` 500,000**, `return-fee` (about **0.79 million** measured; 449,622 on preprod), `return-request` equal to request 2. **Observed on the chain.** Ask for the three values to record: the return transaction, the refund and the tip.
+## Step 6. Wait for request 2's deadline, then return the expired duplicate
+
+Tell the person the instant (`deadline-ms` of step 2, a POSIX time in milliseconds). On the guide's terms this is about 95 seconds after step 2's booking; on the demo registry its process time is longer: say so from the registry's terms the deployment owner gave. To wait, give the wait as a command (it signs and spends nothing):
+
+```sh
+sleep <SECONDS_UNTIL_THE_DEADLINE>
+```
+
+Then, after the deadline (signs and spends, returner): the return command of step 5 again, unchanged. Expected, exit 0: `"outcome": "success"`, `return-transaction`, `refund-address` (the controller's), **`refund-lovelace` 60,000,000**, **`tip-lovelace` 500,000**, `return-fee` (about **0.79 million** measured; 449,622 on preprod), `return-request` equal to request 2. **Observed on the chain.** Ask for the three values to record: the return transaction, the refund and the tip.
 
 ## Step 7. Row b: a further booking of the registered identifier is refused (signs nothing)
 

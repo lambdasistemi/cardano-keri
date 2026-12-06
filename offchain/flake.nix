@@ -2385,21 +2385,34 @@
           # the gate runner had it, so the same fixture would pass under one
           # command and fail under the other. It is therefore a real derivation
           # environment attribute, which `-c` does honour.
-          # #643: the demo shell: `nix develop .#demo` holds ckeri (this tree) and singular and devnet (the flake's pin) and the few tools the runbook of
-          # skills/ckeri/references/demo-452.md calls, and nothing else: no compiler, no cabal, no project tooling.
+          # #643: the demo shell: `nix develop 'github:lambdasistemi/cardano-keri?dir=offchain#demo'` puts exactly the executables the runbook of
+          # skills/ckeri/references/demo-452.md calls on the PATH (ckeri of this tree, singular and devnet of the flake's pin, sleep, bash) and nothing else.
+          # The stdenv needs coreutils while it sets the shell up; postHook then replaces the PATH with the directory of exactly those links.
           devShells.demo =
             if e2eWiring ? ckeriRunner then
-              # the stdenv of this shell adds only coreutils and bash to the PATH (its default initial path adds sed, grep, tar, make, patch and more)
+              let
+                demoBin = pkgs.runCommand "ckeri-demo-bin" { } ''
+                  mkdir -p $out/bin
+                  ln -s ${e2eWiring.ckeriRunner}/bin/ckeri $out/bin/ckeri
+                  ln -s ${inputs.singularDevnet.packages.${system}.singular}/bin/singular $out/bin/singular
+                  ln -s ${inputs.singularDevnet.packages.${system}.devnet}/bin/devnet $out/bin/devnet
+                  ln -s ${pkgs.coreutils}/bin/sleep $out/bin/sleep
+                  ln -s ${pkgs.bashNonInteractive}/bin/bash $out/bin/bash
+                '';
+              in
               (pkgs.mkShell.override {
-                stdenv = pkgs.stdenvNoCC.override { initialPath = [ pkgs.coreutils pkgs.bashNonInteractive ]; };
-              }) {
-                name = "ckeri-demo";
-                packages = [
-                  e2eWiring.ckeriRunner
-                  inputs.singularDevnet.packages.${system}.singular
-                  inputs.singularDevnet.packages.${system}.devnet
-                ];
-              }
+                stdenv = pkgs.stdenvNoCC.override {
+                  initialPath = [
+                    pkgs.coreutils
+                    pkgs.bashNonInteractive
+                  ];
+                };
+              })
+                {
+                  name = "ckeri-demo";
+                  packages = [ demoBin ];
+                  postHook = "export PATH=${demoBin}/bin";
+                }
             else
               project.shell;
           devShells.default = project.shell.overrideAttrs (_previous: {

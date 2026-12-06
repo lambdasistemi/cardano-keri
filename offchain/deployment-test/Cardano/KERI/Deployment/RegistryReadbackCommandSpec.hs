@@ -15,6 +15,7 @@ that tie them to the booking, or names the link that could not be followed.
 -}
 module Cardano.KERI.Deployment.RegistryReadbackCommandSpec (spec) where
 
+import Cardano.Crypto.Hash.Class (hashToBytes)
 import Cardano.KERI.AID.Application (OutputReference (..))
 import Cardano.KERI.AID.Checkpoint.Datum (CheckpointDatumV2 (..))
 import Cardano.KERI.AID.Consumer (Release (..))
@@ -65,11 +66,15 @@ import Cardano.KERI.Deployment.Script (ScriptArtifact (..), loadBlueprint, scrip
 import Cardano.KERI.Deployment.TransactionRuntime (renderTransactionId)
 import Cardano.Ledger.Api.Tx (bodyTxL)
 import Cardano.Ledger.Api.Tx.Body (inputsTxBodyL)
+import Cardano.Ledger.Api.Tx.Out (valueTxOutL)
 import Cardano.Ledger.BaseTypes (TxIx (..))
 import Cardano.Ledger.Binary (serialize')
 import Cardano.Ledger.Conway (ConwayEra)
 import Cardano.Ledger.Core (eraProtVerHigh)
+import Cardano.Ledger.Hashes (ScriptHash (..))
+import Cardano.Ledger.Mary.Value (AssetName (..), MaryValue (..), MultiAsset (..), PolicyID (..))
 import Cardano.Ledger.TxIn (TxIn (..))
+import Cardano.Node.Client.Provider (SlotNo (..))
 import Control.Exception (try)
 import Control.Monad (forM_)
 import Data.Aeson (object, toJSON, (.=))
@@ -77,13 +82,15 @@ import Data.ByteString qualified as BS
 import Data.ByteString.Builder (byteStringHex, toLazyByteString)
 import Data.ByteString.Char8 qualified as B8
 import Data.ByteString.Lazy qualified as BSL
+import Data.ByteString.Short qualified as SBS
 import Data.Either (fromLeft, isLeft)
+import Data.IORef (modifyIORef', newIORef, readIORef)
 import Data.List (isInfixOf, isPrefixOf)
 import Data.Map.Strict qualified as Map
 import Data.Set qualified as Set
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
-import Lens.Micro ((^.))
+import Lens.Micro ((&), (.~), (^.))
 import OptEnvConf qualified as Opt
 import OptEnvConf.Args (parseArgs)
 import OptEnvConf.Capability (allCapabilities)
@@ -94,7 +101,7 @@ import PlutusCore.Data qualified as PLC
 import Singular.Provider.Koios.Wire qualified as Wire
 import Singular.Registry.Address (renderRegistryAddress)
 import Singular.Registry.Evidence (Evidenced (..), NoWitness)
-import Singular.Registry.LedgerProvider (Asset, HistoricalTransaction (..), OutputQuery (..), Session (..))
+import Singular.Registry.LedgerProvider (Asset, ChainPoint (..), HistoricalTransaction (..), InclusionStatus (..), OutputQuery (..), ReadFailure (..), Session (..))
 import Singular.Registry.StateToken (parseStateToken, renderStateToken)
 import System.Environment (getEnv)
 import System.Exit (ExitCode (..))
@@ -251,6 +258,59 @@ spec = describe "ckeri checkpoint and ckeri status over the rebuilt registry" $ 
             (_, viaCheckpoint, _) <- withFiles w $ \(resolver, arguments) -> runWith (stub (honest w)) resolver (["checkpoint", "--aid", aid] <> arguments)
             (_, viaStatus, _) <- withFiles w $ \(resolver, arguments) -> runWith (stub (honest w)) resolver (["status", "--aid", aid] <> arguments)
             viaStatus `shouldBe` viaCheckpoint
+    describe "the chain point of the fold and the token of the checkpoint, read from what the provider shows" $ do
+        let aid = "DKx2eNz1Wnq8AkCuLVA5IaAWze0OncYRfoF3LQG5H-PZ"
+            hexOf bytes = B8.unpack (BSL.toStrict (toLazyByteString (byteStringHex bytes)))
+            foldHash = BS.replicate 32 0xab
+            bookingHash = BS.replicate 32 0xcd
+            -- the provider places each transaction where it is: the fold in slot 4242, the booking in slot 77, anything else nowhere; the ids it was asked are kept
+            placing w asked ids = do
+                modifyIORef' asked (<> ids)
+                let placed i
+                        | i == historicalId (wFold w) = IncludedAt (At (SlotNo 4242) foldHash) 9
+                        | i == historicalId (wBooking w) = IncludedAt (At (SlotNo 77) bookingHash) 9
+                        | otherwise = NotOnChain
+                pure (Right (Evidenced (map placed ids) Nothing))
+            printedFrom command session w = do
+                (outcome, out, _) <- withFiles w $ \(resolver, arguments) -> runWith (stub session) resolver ([command, "--aid", aid] <> arguments)
+                outcome `shouldBe` ExitSuccess
+                pure (lines out)
+        forM_ ["checkpoint", "status"] $ \command ->
+            it (command <> " prints the slot and block hash of the fold, from the provider's placement of the fold's own transaction and of no other") $ do
+                w <- worldOf "reference:I01"
+                asked <- newIORef []
+                linesOf <- printedFrom command ((honest w){inclusion = placing w asked}) w
+                linesOf `shouldSatisfy` (("fold-chain-point: slot 4242 block " <> hexOf foldHash) `elem`)
+                -- the booking's own placement is not the fold's
+                linesOf `shouldSatisfy` (not . any (\l -> "fold-chain-point" `isPrefixOf` l && (" 77 " `isInfixOf` l || hexOf bookingHash `isInfixOf` l)))
+                readIORef asked >>= (`shouldBe` [historicalId (wFold w)])
+        it "prints the policy and the name of the token the checkpoint output holds, in hex, from the output the provider showed and not from the registry and the key" $ do
+            w <- worldOf "reference:I01"
+            let (holdingRef, holding) = wHolding w
+                MaryValue coin _ = holding ^. valueTxOutL
+                PolicyID statePolicy = fst (wActive w)
+                observedName = AssetName (SBS.toShort (B8.pack "a-name-the-key-does-not-give"))
+                observed = holding & valueTxOutL .~ MaryValue coin (MultiAsset (Map.singleton (PolicyID statePolicy) (Map.singleton observedName 1)))
+                session = providerOf [(holdingRef, observed)] (shownBy w [wFold w] [wBooking w, wFold w])
+            snd (wActive w) `shouldSatisfy` (/= observedName)
+            linesOf <- printedFrom "checkpoint" session w
+            let ScriptHash policyHash = statePolicy
+                AssetName observedBytes = observedName
+            linesOf `shouldSatisfy` (("checkpoint-token-policy: " <> hexOf (hashToBytes policyHash)) `elem`)
+            linesOf `shouldSatisfy` (("checkpoint-token-name: " <> hexOf (SBS.fromShort observedBytes)) `elem`)
+            -- and what is derived from the registry and the key is not what it prints
+            let AssetName derivedBytes = snd (wActive w)
+            linesOf `shouldSatisfy` notElem ("checkpoint-token-name: " <> hexOf (SBS.fromShort derivedBytes))
+        it "prints the fold's chain point as not linked, with the provider's reason, when the provider refuses the read, and the rest of the readback is as before" $ do
+            w <- worldOf "reference:I01"
+            linesOf <- printedFrom "checkpoint" ((honest w){inclusion = \_ -> pure (Left (BackendReadFailure "not served by this provider"))}) w
+            linesOf `shouldSatisfy` any (\l -> "fold-chain-point: not linked" `isPrefixOf` l && "not served by this provider" `isInfixOf` l)
+            linesOf `shouldSatisfy` ("links: complete" `elem`)
+            linesOf `shouldSatisfy` any ("checkpoint-token-policy: " `isPrefixOf`)
+        it "prints the fold's chain point as not linked when the provider does not know the transaction" $ do
+            w <- worldOf "reference:I01"
+            linesOf <- printedFrom "checkpoint" ((honest w){inclusion = \ids -> pure (Right (Evidenced (NotOnChain <$ ids) Nothing))}) w
+            linesOf `shouldSatisfy` any (\l -> "fold-chain-point: not linked" `isPrefixOf` l && "does not know" `isInfixOf` l)
     describe "a checkpoint moved after its fold, by the actions the validator's wire carries" $
         mapM_
             ( \command -> do

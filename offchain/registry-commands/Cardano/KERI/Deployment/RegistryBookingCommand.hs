@@ -23,6 +23,10 @@ module Cardano.KERI.Deployment.RegistryBookingCommand (
     productionResolver,
     resolverOverAccess,
     runRegistryRegister,
+    runRegistryRegisterWith,
+    RegistryWriter,
+    productionWriter,
+    runRegistryFoldWith,
     RegistryFoldSettings (..),
     RegistryAdvanceSettings (..),
     runRegistryAdvance,
@@ -76,6 +80,7 @@ import Cardano.KERI.Deployment.RegistryChain (
     Boundary (..),
     DenominatorNote (..),
     Refusal (..),
+    RegistryRuntime,
     SubmitError (..),
     deriveRecordedDeployment,
     feeOf,
@@ -251,15 +256,30 @@ environmentOf name = "CKERI_" <> map (\c -> if c == '-' then '_' else toUpper c)
 staged run keeps them for the external signer, and the one output is Singular's receipt, with the fields the booking reports.
 -}
 runRegistryRegister :: RegistryRegisterSettings -> IO ()
-runRegistryRegister settings = do
+runRegistryRegister = runRegistryRegisterWith productionResolver productionWriter
+
+{- | The write a registry command is run through: the command's name, the signer opened, the provider and the confirmation time, the registry's token and
+the body, which builds and sends the transactions over the runtime it is given. The packaged command's is Singular's write; a test hands in one that gives the body
+a runtime of its own and prints the receipt and exits as Singular's write does.
+-}
+type RegistryWriter = Text -> OpenedSigner -> ProviderSettings -> Maybe Int -> Asset -> (KoiosOpened -> RegistryRuntime -> Addr -> IO [(Text, Value)]) -> IO ()
+
+-- | Singular's write of the registry the token names.
+productionWriter :: RegistryWriter
+productionWriter command opened provider confirmTimeout token body =
+    writeRegistry command opened provider confirmTimeout token (\_ koios runtime payer -> body koios runtime payer)
+
+-- | The register command over the resolver and the write it is given: the packaged command is this with the production ones.
+runRegistryRegisterWith :: RegistryResolver -> RegistryWriter -> RegistryRegisterSettings -> IO ()
+runRegistryRegisterWith resolver writer settings = do
     refuseTakenBundleOf "registry register" (rgSigner settings)
     hPutStrLn stderr "ckeri: not for mainnet"
     opened <- openSignerFor "register" (rgProvider settings) (rgSigner settings)
     primary <- loadPrimaryBlueprint (rgBlueprint settings)
-    (identity, record) <- resolveRegistryFor productionResolver "register" (rgBlueprint settings) (koiosAccessOf (rgProvider settings) opened) primary (rgRegistry settings)
+    (identity, record) <- resolveRegistryFor resolver "register" (rgBlueprint settings) (koiosAccessOf (rgProvider settings) opened) primary (rgRegistry settings)
     let blueprint = primary
     export <- readExport identity (rgKliExport settings)
-    writeRegistry "registry register" opened (rgProvider settings) (rgConfirmTimeout settings) (rgRegistry settings) $ \_ _ runtime payer -> do
+    writer "registry register" opened (rgProvider settings) (rgConfirmTimeout settings) (rgRegistry settings) $ \_ runtime payer -> do
         reported <- newIORef []
         let note = ["note: this checks the registry's checkpoint address only: it cannot see a terminal key or another pending booking of this identity; the fold is where a duplicate is stopped"]
         outcome <-
@@ -422,15 +442,19 @@ its state token and never supplied. The one output is Singular's receipt: the fo
 what it left.
 -}
 runRegistryFold :: RegistryFoldSettings -> IO ()
-runRegistryFold settings = do
+runRegistryFold = runRegistryFoldWith productionResolver productionWriter
+
+-- | The fold command over the resolver and the write it is given: the packaged command is this with the production ones.
+runRegistryFoldWith :: RegistryResolver -> RegistryWriter -> RegistryFoldSettings -> IO ()
+runRegistryFoldWith resolver writer settings = do
     refuseTakenBundleOf "registry fold" (rfSigner settings)
     hPutStrLn stderr "ckeri: not for mainnet"
     pendings <- either dieZero pure (traverse (parseRequestReference . T.unpack) (rfPending settings))
     opened <- openSignerFor "fold" (rfProvider settings) (rfSigner settings)
     primary <- loadPrimaryBlueprint (rfBlueprint settings)
-    (identity, record) <- resolveRegistryFor productionResolver "fold" (rfBlueprint settings) (koiosAccessOf (rfProvider settings) opened) primary (rfRegistry settings)
+    (identity, record) <- resolveRegistryFor resolver "fold" (rfBlueprint settings) (koiosAccessOf (rfProvider settings) opened) primary (rfRegistry settings)
     let blueprint = primary
-    writeRegistry "registry fold" opened (rfProvider settings) (rfConfirmTimeout settings) (rfRegistry settings) $ \_ koios runtime payer -> do
+    writer "registry fold" opened (rfProvider settings) (rfConfirmTimeout settings) (rfRegistry settings) $ \koios runtime payer -> do
         outcome <-
             foldNamed
                 koios{openedRuntime = runtime}

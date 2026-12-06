@@ -34,6 +34,8 @@ devnet --evidence-dir "$PWD/evidence" \
   --fund-address "$BOB_ADDRESS:4:500000000" > fixture.json
 ```
 
+Start it with epochs of 500 slots, not the default 100: deploy publishes nine bodies in a row, and with 100-slot epochs the second body is refused as expired. Give `devnet` a copy of Singular's `genesis-protocol-11` directory whose `shelley-genesis.json` has `"epochLength": 500` and nothing else changed, with `E2E_GENESIS_DIR_PROTOCOL_11=DIR` in its environment (the flake's `pv11LongEpochGenesis` is that copy).
+
 Read `providerUrl`, `networkTimeDirectory` and `privateProbeSocket` from `fixture.json`. If the fixture starts on an earlier protocol, run `scripts/local-chain/enact-pv11.sh` from this checkout in the node environment with that private socket as its argument. Wait for `time-manifest.json` in the network-time directory to report `protocolMajor` 11. The [private-chain fixture procedure](https://github.com/lambdasistemi/cardano-keri/blob/main/scripts/local-chain/link-dec9.sh) gives the funding and protocol checks.
 
 Set `KOIOS_URL` and `NETWORK_TIME` to the private chain's provider URL and network-time directory. Set `ALICE_ADDRESS`, `ALICE_VAULT`, `BOB_ADDRESS` and `BOB_VAULT` to the funded addresses and absolute vault paths. Each signer supplies their own passphrase. The commands below use a fresh descriptor 3 for each write, opened from the corresponding passphrase file. Set `ALICE_PASSPHRASE_FILE` and `BOB_PASSPHRASE_FILE` to protected local paths on the respective signers' machines. Use a clean shell without competing provider or signing settings.
@@ -66,7 +68,7 @@ STATE_TOKEN="$(jq -r '.stateToken // empty' deploy.json)"
 
 ## Book the registration and fold the public request
 
-Alice's booking verifies the inception and commits the initial checkpoint. By default the booking supplies the registry's floor deposit; `--deposit` names a larger amount in lovelace. A settled booking prints Singular's JSON receipt, whose `booking-transaction` and `booking-output` fields name the transaction and the output reference. At this point Alice has a pending request.
+Alice's booking verifies the inception and commits the initial checkpoint. By default the booking supplies the registry's floor deposit; `--deposit` names a larger amount in lovelace. A deposit under the registry's floor (its minimum ADA, the checkpoint deposit, the freeze bond and one premium) is refused by the command before anything is staged, with the amount asked, the floor and its parts. A settled booking prints Singular's JSON receipt, whose `booking-transaction` and `booking-output` fields name the transaction and the output reference. At this point Alice has a pending request.
 
 ```bash
 "$ckeri" registry register "${chain[@]}" "${release[@]}" --state-token "$STATE_TOKEN" "${alice[@]}" \

@@ -66,6 +66,7 @@ import Cardano.KERI.AID.Release (ReleaseIdentity (..))
 import Cardano.KERI.Deployment.KEL (InceptionExport (..), parseInceptionExport, replayJointExport)
 import Cardano.KERI.Deployment.KoiosRegistryRuntime (KoiosAccess (..), KoiosOpened (..), openKoios, openKoiosRuntime, renderKoiosStartFailure)
 import Cardano.KERI.Deployment.LiveRuntime (decodePaymentAddress)
+import Cardano.KERI.Deployment.Registry (DepositFloor (..), depositFloorTotal)
 import Cardano.KERI.Deployment.RegistryAdvance (
     AdvanceEvent (..),
     AdvanceFailure (..),
@@ -673,6 +674,20 @@ renderRefusal = \case
     ReferenceOutputsMissing refs -> "reference-outputs-missing: " <> unwords (map renderTxIn refs)
     IneligibleInception reason -> "ineligible inception: " <> reason
     AlreadyRegistered key -> "already registered in this registry: the active token of " <> hex key <> " stands at the checkpoint validator's address"
+    BookingDepositBelowFloor deposit parts ->
+        "deposit-below-floor: the requested deposit of "
+            <> show deposit
+            <> " lovelace is below the registry's initial floor of "
+            <> show (depositFloorTotal parts)
+            <> " lovelace (minimum ADA "
+            <> show (floorMinimumAda parts)
+            <> " + checkpoint deposit "
+            <> show (floorCheckpointDeposit parts)
+            <> " + freeze bond "
+            <> show (floorFreezeBond parts)
+            <> " + one premium "
+            <> show (floorPremium parts)
+            <> "); nothing was staged, signed or sent"
     BookingWidthBelowSlotLength width slot ->
         "booking-width-below-slot-length: the registry's booking width " <> show width <> " ms is shorter than a slot of " <> show slot <> " ms"
     StaleOrUnavailableRegistryState (Just root) ->

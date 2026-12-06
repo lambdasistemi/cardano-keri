@@ -14,6 +14,9 @@ them separately.
 module Cardano.KERI.Deployment.Registry (
     RegistryTerms (..),
     RegistryScripts (..),
+    DepositFloor (..),
+    depositFloor,
+    depositFloorTotal,
     registryMinimumDeposit,
     registryInitialFloor,
     deriveRegistryScripts,
@@ -100,22 +103,45 @@ data RegistryScripts = RegistryScripts
     }
     deriving stock (Eq, Show)
 
+{- | The parts of the floor of a booking's deposit, as the registry's terms fix them: the minimum ADA of a checkpoint output, the checkpoint deposit, the freeze bond
+and one premium (the pool a request's deposit must leave above the other three). The one place the floor is calculated; every total below is a sum of these.
+-}
+data DepositFloor = DepositFloor
+    { floorMinimumAda :: !Integer
+    , floorCheckpointDeposit :: !Integer
+    , floorFreezeBond :: !Integer
+    , floorPremium :: !Integer
+    }
+    deriving stock (Eq, Show)
+
+-- | The parts of the floor of the registry of these terms.
+depositFloor :: RegistryTerms -> DepositFloor
+depositFloor terms =
+    DepositFloor
+        { floorMinimumAda = registryMinimumAda terms
+        , floorCheckpointDeposit = termsDeposit (registryCheckpointTerms terms)
+        , floorFreezeBond = termsFreezeBond (registryCheckpointTerms terms)
+        , floorPremium = termsPremium (registryCheckpointTerms terms)
+        }
+
+-- | The floor the parts add up to: what a fold's holding must hold.
+depositFloorTotal :: DepositFloor -> Integer
+depositFloorTotal parts =
+    floorMinimumAda parts + floorCheckpointDeposit parts + floorFreezeBond parts + floorPremium parts
+
 {- | The least deposit a booking commits: the minimum ADA of a checkpoint output,
 the checkpoint deposit and the freeze bond.
 -}
 registryMinimumDeposit :: RegistryTerms -> Integer
 registryMinimumDeposit terms =
-    registryMinimumAda terms
-        + termsDeposit (registryCheckpointTerms terms)
-        + termsFreezeBond (registryCheckpointTerms terms)
+    let parts = depositFloor terms
+     in floorMinimumAda parts + floorCheckpointDeposit parts + floorFreezeBond parts
 
 {- | What a fold's holding must hold: the least deposit and one premium, the
 checkpoint's own floor.
 -}
 registryInitialFloor :: RegistryTerms -> Integer
-registryInitialFloor terms =
-    registryMinimumDeposit terms
-        + termsPremium (registryCheckpointTerms terms)
+registryInitialFloor = depositFloorTotal . depositFloor
 
 {- | The state policy of the registry a deployment will create, from the release alone: the state template, the terms and the blueprint. It is the
 policy under which the creation is journalled before any seed is chosen, the same policy every seed of the release gives. It is derived without any

@@ -23,7 +23,7 @@ import Cardano.KERI.AID.Checkpoint.Threshold (largestDenominatorDigits)
 import Cardano.KERI.AID.Checkpoint.ThresholdSpelling (longestThresholdText)
 import Cardano.KERI.AID.Release (ReleaseIdentity)
 import Cardano.KERI.Deployment.KEL (InceptionExport (..))
-import Cardano.KERI.Deployment.Registry (RegistryScripts (..), RegistryTerms (..), registryInitialFloor)
+import Cardano.KERI.Deployment.Registry (RegistryScripts (..), RegistryTerms (..), depositFloor, depositFloorTotal)
 import Cardano.KERI.Deployment.RegistryChain (
     Attempt (..),
     AttemptStatus (..),
@@ -201,11 +201,14 @@ booking attemptRef premintRef rt report request = runExceptT $ do
     loaded <- reading (loadDeployment rt (registerBlueprint request) identity (registerRecord request)) >>= either (throwE . RegisterRefused) pure
     let deployment = loadedDeployment loaded
         terms = termsOfIdentity identity
-        floorDeposit = registryInitialFloor terms
-        deposit = fromMaybe floorDeposit (registerDeposit request)
+        floorParts = depositFloor terms
+        deposit = fromMaybe (depositFloorTotal floorParts) (registerDeposit request)
         width = bookingWidth (registryParameters terms)
     -- what the chain alone shows: the key's active token at the checkpoint validator's address
     either (throwE . RegisterRefused . IneligibleInception) pure (eligibleOpening deployment export)
+    -- a deposit under the floor the registry's terms imply is refused before anything is built: the application's booking rule would refuse it, after a premint is spent
+    when (deposit < depositFloorTotal floorParts) $
+        throwE (RegisterRefused (BookingDepositBelowFloor deposit floorParts))
     held <- reading (rtUtxosAt rt (checkpointAddress deployment))
     when (any (holdsActive deployment key . snd) held) $
         throwE (RegisterRefused (AlreadyRegistered key))

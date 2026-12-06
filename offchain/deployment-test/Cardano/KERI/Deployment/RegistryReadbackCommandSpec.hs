@@ -22,12 +22,12 @@ import Cardano.KERI.AID.Consumer (Release (..))
 import Cardano.KERI.AID.Release (ReleaseIdentity (..))
 import Cardano.KERI.CLI (Instructions (..), runInstructionsWith)
 import Cardano.KERI.Deployment.AdvanceAttestationScripts (AdvanceAttestation (..))
-import Cardano.KERI.Deployment.KEL (InceptionExport (..), StreamEvent (..), parseInceptionExport, streamEvents)
+import Cardano.KERI.Deployment.KEL (InceptionExport (..), StreamEvent (..), parseInceptionExport, replayJointExport, streamEvents)
 import Cardano.KERI.Deployment.RegistryAdvance (AdvanceRequest (..), Advanced (..), advanceRegistration)
 import Cardano.KERI.Deployment.RegistryBookingChain qualified as Chain
 import Cardano.KERI.Deployment.RegistryBookingCommand (KoiosReadOpener, RegistryReadMode (..), RegistryResolver, registryReadMode)
 import Cardano.KERI.Deployment.RegistryBookingShapeSpec (Scenario (..))
-import Cardano.KERI.Deployment.RegistryChain (RegistryRuntime (..), deriveRecordedDeployment)
+import Cardano.KERI.Deployment.RegistryChain (RegistryRuntime (..), deriveRecordedDeployment, txInOfReference)
 import Cardano.KERI.Deployment.RegistryCommandSpec (capturing)
 import Cardano.KERI.Deployment.RegistryDeploy (Deployed (..), releaseIdentityOf)
 import Cardano.KERI.Deployment.RegistryDeploySpec (noFaults, walletAddress)
@@ -36,7 +36,7 @@ import Cardano.KERI.Deployment.RegistryFiles (
     ScriptReference (..),
  )
 import Cardano.KERI.Deployment.RegistryFold (FoldDone (..), FoldInput (..), foldBookedRequest)
-import Cardano.KERI.Deployment.RegistryReadback (Acquirer (..), writerOf)
+import Cardano.KERI.Deployment.RegistryReadback (Acquirer (..), readCheckpoint, verifyInstalledWriter, writerOf)
 import Cardano.KERI.Deployment.RegistryReadbackSpec (
     Form (..),
     Leaves (..),
@@ -132,7 +132,7 @@ spec = describe "ckeri checkpoint and ckeri status over the rebuilt registry" $ 
                 booked <- registerRegistration runtime (const (pure ())) (Chain.registerRequestOf world opening) >>= either (fail . show) pure
                 folded <- foldBookedRequest runtime (const (pure ())) (FoldInput blueprint identity record (registeredOutput booked) (Snapshot "empty" [] []) Chain.folderAddress) >>= either (fail . show) pure
                 registry <- either (fail . show) pure (deriveRecordedDeployment blueprint identity record)
-                let sessionAt ref = do
+                let sessionWith transform ref = do
                         txs <- Chain.accepted world
                         let made = Map.fromList (concatMap producedBy txs)
                             decode tx = do
@@ -144,19 +144,21 @@ spec = describe "ckeri checkpoint and ckeri status over the rebuilt registry" $ 
                                     Right [row] -> pure original{historicalCbor = Wire.txCborBytes row, historicalTx = Wire.txCborTx row}
                                     other -> fail ("Koios tx_cbor decoding failed: " <> show other)
                         history <- traverse decode txs
-                        held <- Map.toList <$> rtOutputs runtime (Set.singleton ref)
+                        held <- map (\(input, out) -> (input, transform input out)) . Map.toList <$> rtOutputs runtime (Set.singleton ref)
                         let base = providerOf held (const (Right history))
                             session =
                                 base
                                     { outputs = \query -> case query of
-                                        AtTxIn ix -> Right . (`Evidenced` Nothing) . Map.toList <$> rtOutputs runtime (Set.singleton ix)
+                                        AtTxIn ix -> Right . (`Evidenced` Nothing) . map (\(input, out) -> (input, transform input out)) . Map.toList <$> rtOutputs runtime (Set.singleton ix)
                                         _ -> outputs base query
                                     }
                         pure session
-                    probe command ref offered = do
+                    sessionAt = sessionWith (const id)
+                    probeWith transform command ref offered = do
                         BS.writeFile path offered
-                        session <- sessionAt ref
+                        session <- sessionWith transform ref
                         runWith (stub session) resolver [command, "--aid", T.unpack (inceptionAid opening), "--koios-url", "http://provider.invalid", "--blueprint", blueprintFile, "--state-token", T.unpack (renderStateToken token), "--qualified-export", path]
+                    probe = probeWith (const id)
                     verifies ref offered = forM_ ["checkpoint", "status"] $ \command -> do
                         (code, out, err) <- probe command ref offered
                         (code, err) `shouldBe` (ExitSuccess, "")
@@ -179,6 +181,24 @@ spec = describe "ckeri checkpoint and ckeri status over the rebuilt registry" $ 
                 verifies (advancedSuccessor final) bytes
                 controls <- either fail pure (Chain.incompleteHandovers bytes)
                 forM_ controls (refuses (advancedSuccessor final))
+                -- the live output without the identifier's registry-bound token, the history genuine: the command does not qualify, whatever the history says
+                let stripped input out = let MaryValue coin _ = out ^. valueTxOutL in if input == advancedSuccessor final then out & valueTxOutL .~ MaryValue coin mempty else out
+                forM_ ["checkpoint", "status"] $ \command -> do
+                    (codeS, outS, errS) <- probeWith stripped command (advancedSuccessor final) bytes
+                    -- what the command printed to stdout, and to stderr when it printed nothing
+                    (null outS, if null outS then errS else "") `shouldBe` (False, "")
+                    codeS `shouldBe` ExitFailure 1
+                    outS `shouldSatisfy` (not . ("qualified-prefix: verified" `isInfixOf`))
+                    outS `shouldSatisfy` ("failed-link: checkpoint-token" `isInfixOf`)
+                    outS `shouldSatisfy` ("qualified-prefix: not verified" `isInfixOf`)
+                -- the verifier alone, handed the readback of the genuine output, rereads the live output and checks its value
+                genuineSession <- sessionAt (advancedSuccessor final)
+                readback <- readCheckpoint registry genuineSession (B8.pack (T.unpack (inceptionAid opening))) >>= either (fail . show) (maybe (fail "no checkpoint") pure)
+                (_, claimed, tip) <- either fail pure (replayJointExport 1 bytes)
+                let configurationRef = txInOfReference (recordConfiguration record)
+                verifyInstalledWriter registry genuineSession configurationRef readback claimed tip >>= (`shouldBe` Right ())
+                strippedSession <- sessionWith stripped (advancedSuccessor final)
+                verifyInstalledWriter registry strippedSession configurationRef readback claimed tip >>= (`shouldSatisfy` either ("registry-bound token" `isInfixOf`) (const False))
             _ -> expectationFailure "expected the controlled inception and two rotations"
     it "reads a registry of the deployed generation and refuses protected qualification of its state" $ do
         artifact <- getEnv "KERI_CHECKPOINT_BLUEPRINT"

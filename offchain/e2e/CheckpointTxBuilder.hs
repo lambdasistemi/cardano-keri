@@ -355,6 +355,7 @@ import Cardano.Node.Client.Provider (
     SlotNo (..),
  )
 import Cardano.Node.Client.Submitter (SubmitResult (..), Submitter (..))
+import Cardano.Node.Client.Validity (ValidityChoice (AutoLongest))
 import Cardano.Tx.Balance (
     BalanceResult (..),
     CollateralUtxos (..),
@@ -2601,7 +2602,8 @@ rejectConvictEvidence ::
     IO ()
 rejectConvictEvidence env checkpointRef enforcementRef input convictor label plan = do
     (reservation, resolved) <- liveReservation env label plan
-    validity <- entitledSettlementValidity env label resolved
+    validity <- reservationSpanValidity env label resolved
+    awaitSpanOpen env label validity
     payeeKey <- beneficiarySignKey label (eepBountyPayee plan)
     (candidate, expected) <-
         withinSecs 90 (label <> ": build evaluation-only candidate") $
@@ -2692,7 +2694,7 @@ submitTwoPassConvictOnce ::
     IO TxId
 submitTwoPassConvictOnce env label checkpointRef enforcementRef input convictor plan = do
     (reservation, resolved) <- liveReservation env label plan
-    validity <- entitledSettlementValidity env label resolved
+    validity <- reservationSpanValidity env label resolved
     payeeKey <- beneficiarySignKey label (eepBountyPayee plan)
     let sign = addKeyWitness payeeKey . addKeyWitness genesisSignKey
     (discovery, expected) <-
@@ -2772,6 +2774,21 @@ submitTwoPassConvictOnce env label checkpointRef enforcementRef input convictor 
             <> show finalBudgets
         )
     reportCollateral (envProvider env) label signedFinal
+    -- the body is complete: what is left of the span after eligibility is for the submission alone
+    awaitSpanOpen env label validity
+    arrived <-
+        withinSecs 30 (label <> ": query the tip at submission") $
+            queryLedgerSnapshot (envProvider env)
+    dbg
+        ( label
+            <> ": submitting at tip slot "
+            <> show (unSlotNo (ledgerTipSlot arrived))
+            <> " into the interval ["
+            <> show (unSlotNo (lowerSlot validity))
+            <> ","
+            <> show (unSlotNo (upperSlot validity))
+            <> ")"
+        )
     result <-
         withinSecs 60 ("submit unchanged " <> label) $
             submitTx (envSubmitter env) signedFinal
@@ -3732,33 +3749,73 @@ liveReservation env label plan = do
     resolved <- resolveCommitmentOutput env entry
     pure (entry, resolved)
 
-{- | Poll the node until it reaches the reservation's stored eligibility instant: the tip is polled against the slot that instant converts to, and
-the wait follows how far that slot is (the opening's window is as wide as the chain's widest), not a fixed polling budget.
+{- | Poll the node until the tip reaches the first slot of a settlement interval: the tip is polled against that slot, and the wait follows how far
+it is (the opening's window is as wide as the chain's widest), not a fixed polling budget.
 -}
-awaitCommitmentMaturity :: CheckpointEnv -> String -> Integer -> IO ()
-awaitCommitmentMaturity env label eligibleAfter = do
-    target <-
-        withinSecs 30 (label <> ": convert the eligibility instant") $
-            posixMsCeilSlot (envProvider env) eligibleAfter
-    awaitTipPast env (label <> ": the reservation eligibility slot " <> show (unSlotNo target)) (SlotNo (unSlotNo target - 1))
+awaitSpanOpen :: CheckpointEnv -> String -> ValidityPlan -> IO ()
+awaitSpanOpen env label validity =
+    awaitTipPast
+        env
+        (label <> ": the reservation eligibility slot " <> show (unSlotNo (lowerSlot validity)))
+        (SlotNo (unSlotNo (lowerSlot validity) - 1))
 
-{- | The exact interval an entitled settlement declares.
+{- | The interval an entitled settlement declares: the whole span of the reservation, from its first slot at or after the stored eligibility
+instant to its last slot at or before the stored expiry, one slot short of the node's horizon at most.
 
-It waits for maturity and then proves, through the component's own raw-range
-predicates, that the interval it is about to declare is wholly at or after the
-reservation's stored eligibility instant and wholly at or before its stored
-expiry — @INV-280-MATURE@ enforced at the transaction that actually settles,
-not merely at planning time.
+It is read out of the reservation and not planned from the tip, so a body can be built and evaluated against it before the tip reaches
+eligibility, and only its submission waits for it ('awaitSpanOpen'): the span after eligibility is at most 7,199 ms under the applied
+v1CommitmentParameters (minimum age 1, lifetime 7,200), and work done inside it is work the span has to hold. Slots follow the era's slot length
+from the tip, because the node converts only what lies near the tip. The interval is proved, through the component's own raw-range predicates,
+wholly at or after eligibility and wholly at or before expiry (@INV-280-MATURE@ enforced at the transaction that actually settles), and a span
+the tip has already left is refused: no later attempt can fit inside it.
 -}
-entitledSettlementValidity ::
+reservationSpanValidity ::
     CheckpointEnv -> String -> ResolvedCommitment -> IO ValidityPlan
-entitledSettlementValidity env label resolved = do
+reservationSpanValidity env label resolved = do
     let scope = bcScope (rcDatum resolved)
-    awaitCommitmentMaturity env label (bsEligibleAfter scope)
-    -- capped by the reservation span: the settlement interval lies at or after eligibility and at or before expiry, at most 7,199 ms under the applied
-    -- v1CommitmentParameters (minimum age 1, lifetime 7,200); 25 slots are 2,500 ms
-    validity <- tipValidityCapped "the reservation span of the applied commitment parameters (at most 7,199 ms after eligibility)" 25 env label
-    let range = declaredSlotRange validity
+        provider = envProvider env
+    snapshot <-
+        withinSecs 30 (label <> ": query settlement tip") $
+            queryLedgerSnapshot provider
+    horizon <-
+        withinSecs 30 (label <> ": query the node horizon") (queryUpperBoundSlot provider AutoLongest)
+            >>= either (\failure -> fail (label <> ": the node horizon is not known: " <> show failure)) pure
+    let tip = ledgerTipSlot snapshot
+        tipSlot = toInteger (unSlotNo tip)
+    tipMs <- slotStartPosixMs env tip
+    nextMs <- slotStartPosixMs env (SlotNo (unSlotNo tip + 1))
+    let slotLengthMs = nextMs - tipMs
+    unless (slotLengthMs > 0) $
+        fail (label <> ": the node reported a non-positive slot length")
+    let first = tipSlot - (tipMs - bsEligibleAfter scope) `div` slotLengthMs
+        final = min (tipSlot + (bsExpiresAt scope - tipMs) `div` slotLengthMs) (toInteger (unSlotNo horizon) - 1)
+        slotStart slot = tipMs + (slot - tipSlot) * slotLengthMs
+        validity =
+            ValidityPlan
+                { lowerSlot = SlotNo (fromInteger first)
+                , upperSlot = SlotNo (fromInteger final)
+                , lowerPosixMs = slotStart first
+                , upperPosixMs = slotStart final
+                }
+        range = declaredSlotRange validity
+    unless (first < final) $
+        fail
+            ( label
+                <> ": no slot lies between the stored eligibility instant "
+                <> show (bsEligibleAfter scope)
+                <> " and the earlier of the stored expiry "
+                <> show (bsExpiresAt scope)
+                <> " and the node horizon "
+                <> show (unSlotNo horizon)
+            )
+    unless (tipSlot < final) $
+        fail
+            ( label
+                <> ": the span of the reservation is spent: the tip is at slot "
+                <> show tipSlot
+                <> " and its last slot is "
+                <> show final
+            )
     unless (atOrAfter range (bsEligibleAfter scope)) $
         fail
             ( label
@@ -3773,22 +3830,22 @@ entitledSettlementValidity env label resolved = do
                    \ before the stored expiry "
                 <> show (bsExpiresAt scope)
             )
+    dbg
+        ( label
+            <> ": settlement interval ["
+            <> show first
+            <> ","
+            <> show final
+            <> ") of the reservation span, read at tip slot "
+            <> show tipSlot
+        )
     pure validity
 
 {- | The default planner: the widest window of the chain ('envWideValiditySlots': 170 slots on the chain of the checkpoint journeys, 25 elsewhere).
-A body is narrower only through 'tipValidityCapped' or a process-deadline cap on 'wideValidity', and the term that caps it is written at the call.
+A body is narrower only through a process-deadline cap on 'wideValidity' (the term that caps it is written at the call) or, for the settlement of a reservation, through the span of that reservation ('reservationSpanValidity').
 -}
 tipValidity :: CheckpointEnv -> String -> IO ValidityPlan
 tipValidity env label = fst <$> wideValidity env Nothing label
-
-{- | A window narrowed by a named domain term: at most the given number of slots, never wider than the chain's widest window. The term is
-the first argument, written where the cap is, and reported with the plan.
--}
-tipValidityCapped :: String -> Integer -> CheckpointEnv -> String -> IO ValidityPlan
-tipValidityCapped term slots env label = do
-    (plan, _) <- tipValidityPlanned (min slots (envWideValiditySlots env)) Nothing env label
-    dbg (label <> ": window capped at " <> show slots <> " slots by " <> term)
-    pure plan
 
 {- | The widest interval a registration booking or fold is planned with ('envWideValiditySlots'), and the instant it was planned at.
 A fold passes the process deadline of its booking, and its interval ends there when the window would pass it.
@@ -3905,7 +3962,7 @@ openLiveReservationOnce env label checkpointInput evidence payee nonce = do
             [fst commitmentRef, fst (checkpointUtxo checkpointInput)]
     -- no domain term caps the width of an opening: the application requires a nonempty interval with a finite raw upper bound and stores that bound
     -- (onchain/lib/cardano_keri/bounty_commitment.ak:624-630), and the eligibility and expiry instants both move with it (:311-314), so the span the
-    -- settlement must fit is the same whatever the opening's width. The wait for eligibility follows the stored instant (awaitCommitmentMaturity).
+    -- settlement must fit is the same whatever the opening's width. The wait for eligibility follows the stored instant (awaitSpanOpen), after the settlement is built.
     opening <- tipValidity env "commitment opening"
     target <- convictionTargetOf env label checkpointInput
     let family = envCommitmentFamily env
@@ -3988,7 +4045,7 @@ openLiveReservationOnce env label checkpointInput evidence payee nonce = do
             >>= requireJust (label <> ": the opening did not settle")
     resolveCommitmentOutput env settled
 
-{- | @FN-280-PREPARE-LIVE-ENTITLEMENT@ — open, resolve, mature, and reveal.
+{- | @FN-280-PREPARE-LIVE-ENTITLEMENT@ — open, resolve, and reveal: the plan declares the span of the reservation, and nothing here waits for it.
 
 The reservation is opened in its own strictly earlier transaction, observed
 back from chain state, and only then turned into a reveal plan by the
@@ -4007,7 +4064,7 @@ prepareLiveEntitlement ::
 prepareLiveEntitlement env checkpointInput evidence payee nonce = do
     resolved <-
         openLiveReservation env label checkpointInput evidence payee nonce
-    validity <- entitledSettlementValidity env label resolved
+    validity <- reservationSpanValidity env label resolved
     target <- convictionTargetOf env label checkpointInput
     plan <-
         either
@@ -4025,7 +4082,7 @@ prepareLiveEntitlement env checkpointInput evidence payee nonce = do
             )
     dbg
         ( label
-            <> " matured: reservation="
+            <> " prepared: reservation="
             <> show (eepCommitmentRef plan)
             <> "; checkpoint="
             <> show (fst (checkpointUtxo checkpointInput))

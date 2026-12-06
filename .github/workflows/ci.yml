@@ -356,6 +356,29 @@ jobs:
         working-directory: offchain
         run: nix run --quiet --no-write-lock-file .#hlint
 
+  ckeri-skill:
+    name: ckeri agent skill and demo shell
+    needs: build-gate
+    runs-on: nixos
+    steps:
+      - uses: actions/checkout@v6
+      - uses: cachix/cachix-action@v15
+        with:
+          name: paolino
+          authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
+      # #643: skills/ckeri names only commands and flags that the built ckeri and singular have; the check refuses an invented flag and an invented
+      # command in its own controls.
+      - name: The skill names only commands and flags of the built ckeri and singular
+        working-directory: offchain
+        run: nix build --quiet --no-write-lock-file .#checks.x86_64-linux.ckeri-skill
+      # The demo shell, entered in the form the skill publishes (see AGENTS.md) on the checked-out tree: exactly its seven executables, none of the caller's,
+      # nothing printed on entering, also with a startup file of the person that adds a directory to the PATH; each probe has a control that makes it fail.
+      # The probes and their controls are in the script.
+      - name: The demo shell holds exactly its seven executables and none of the caller's
+        env:
+          TERM: dumb
+        run: nix shell github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#bash github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#coreutils github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#gnugrep github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#gnused github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#gnutar github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#git github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#util-linux --command bash scripts/check-demo-shell.sh "$PWD"
+
   devshell:
     name: Dev shell
     needs: build-gate

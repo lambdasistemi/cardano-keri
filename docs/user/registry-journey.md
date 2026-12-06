@@ -130,3 +130,27 @@ Keep the complete signed export through the checkpoint you intend to verify, inc
 ```
 
 A successful read prints the checkpoint output and confirms qualification through that output. An export that includes a later uninstalled rotation cannot establish the claimed tip. A relying party still needs current credential status and a separate authorization for a spend. The collection procedure and signed handover fixture are described in [Checking an old AID in a new registry](../design/joint-witness-confirmation.md).
+
+## Return a request that was never folded
+
+A request that was not folded before its deadline can be returned by anyone with a wallet: the deposit goes back to the address committed in the request and the returner keeps the tip. The command refuses before any transaction while the deadline has not passed, and says from when the request can be returned.
+
+```console
+$ ckeri registry return --koios-url "$KOIOS_URL" --network-time "$NETWORK_TIME" --network-magic 42 \
+    --blueprint "$BLUEPRINT" --state-token "$STATE_TOKEN" --vault returner.vault --passphrase-fd 3 \
+    --request "$BOOKING_OUTPUT" 3<passphrase-file
+```
+
+Too early, exit 10: `registry return refused by the command, before any transaction: deadline-not-reached: the request's deadline is N ms, …; the request can be returned from N ms`, then `nothing was submitted; nothing was spent`. After the deadline, exit 0: `return-transaction`, `refund-address`, `refund-lovelace` (the deposit and the registration cost: 60,000,000 for a 59,000,000 deposit), `tip-lovelace` (500,000, the returner's) and `return-fee`. On the local test chain the return fee measured 787,127 lovelace.
+
+## Stage a transaction, sign it elsewhere, send it
+
+A write command takes `--wallet-address ADDR --bundle FILE` in place of `--vault`: it stages the transactions, writes the bundle (the file must not exist) and exits with status 19, waiting for signatures, which is the expected result of this route and not a failure. Nothing is signed or sent.
+
+```console
+$ ckeri registry register --koios-url "$KOIOS_URL" --network-time "$NETWORK_TIME" --network-magic 42 \
+    --blueprint "$BLUEPRINT" --state-token "$STATE_TOKEN" --wallet-address "$CONTROLLER_ADDRESS" \
+    --bundle booking.bundle --kli-export inception.cesr
+```
+
+The receipt names the bundle (`bundle.written`), the address that must sign (`bundle.signers`) and what the transactions will produce (`expected`). The bundle can be read before it is signed: each transaction has its step, its identity, its deadline and its signer. The signature is made with Singular's `singular wallet sign`, which opens the person's own vault, and the signed bundle is sent with `singular submit`; both are described in [Singular's documentation](https://lambdasistemi.github.io/singular/). A body whose deadline has passed is refused as expired and has to be staged again.

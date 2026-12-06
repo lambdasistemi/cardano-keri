@@ -1,6 +1,8 @@
+{-# LANGUAGE DataKinds #-}
 {-# LANGUAGE LambdaCase #-}
 {-# LANGUAGE NumericUnderscores #-}
 {-# LANGUAGE OverloadedStrings #-}
+{-# LANGUAGE TypeApplications #-}
 
 {- |
 Module      : Cardano.KERI.Deployment.RegistryFoldDiscoverySpec
@@ -26,6 +28,7 @@ import Cardano.KERI.Deployment.RegistryBookingChain (
     World (..),
     accepted,
     bookDirectly,
+    folderAddress,
     folderOutputs,
     loadExport,
     newWorld,
@@ -33,29 +36,42 @@ import Cardano.KERI.Deployment.RegistryBookingChain (
     worldDeployment,
     worldReferences,
  )
-import Cardano.KERI.Deployment.RegistryBookingCommand (RegistryFoldSettings (..), renderNamedStop, runRegistryFoldOver)
+import Cardano.KERI.Deployment.RegistryBookingCommand (RegistryFoldSettings (..), renderNamedStop, runRegistryFoldOver, runRegistryFoldWith)
 import Cardano.KERI.Deployment.RegistryBookingCommandSpec (runCaptured)
+import Cardano.KERI.Deployment.RegistryChain (Observation (..), RegistryRuntime (..))
+import Cardano.KERI.Deployment.RegistryDeploy (Deployed (..))
 import Cardano.KERI.Deployment.RegistryDeploySpec (Chain (..), noFaults, walletAddress, walletOutputs)
+import Cardano.KERI.Deployment.RegistryFold (FoldInput (..), foldBookedRequest)
 import Cardano.KERI.Deployment.RegistryFoldNamed (NamedFoldStop (..), refusedStop)
 import Cardano.KERI.Deployment.RegistryProvider (Openers (..))
+import Cardano.KERI.Deployment.RegistrySnapshot (Snapshot (..))
 import Cardano.KERI.Deployment.RegistryTestSupport (testKeyFile, testProvider)
 import Cardano.KERI.Deployment.RegistryTokenFixture (worldResolver, worldToken)
-import Cardano.KERI.Deployment.TransactionRuntime (renderTransactionId)
-import Cardano.Ledger.BaseTypes (TxIx (..))
+import Cardano.KERI.Deployment.TestNetworkTime (TestNetwork (..), testNetworkTime)
+import Cardano.KERI.Deployment.TransactionRuntime (TransactionRuntime (..), renderTransactionId)
+import Cardano.Ledger.BaseTypes (ProtVer (..), TxIx (..), natVersion)
+import Cardano.Ledger.Core (ppProtocolVersionL)
 import Cardano.Ledger.Mary.Value (PolicyID (..))
 import Cardano.Ledger.TxIn (TxIn (..))
+import Control.Tracer (nullTracer)
+import Data.ByteString qualified as BS
 import Data.IORef (modifyIORef', newIORef, readIORef)
 import Data.List (isInfixOf)
 import Data.Map.Strict qualified as Map
 import Data.Text qualified as T
+import Lens.Micro ((&), (.~))
+import Singular.CLI.Finish (finish)
 import Singular.CLI.FlagGroup (Signer (..))
-import Singular.Registry.LedgerProvider (OutputQuery (..), Session (..))
+import Singular.CLI.Live (receipt)
+import Singular.CLI.Receipt (OutcomeClass (..), exitCodeOf)
+import Singular.Registry.Evidence (Evidenced (..))
+import Singular.Registry.LedgerProvider (OutputQuery (..), Session (..), TipObservation (..))
 
 import Singular.State.Fold (Application (..), FoldFailure (..), SkipReason (..), SkippedHolder (..))
 import Singular.State.Refusal (Refusal (..))
 import System.Directory (createDirectory, withCurrentDirectory)
 import System.Environment (getEnv)
-import System.Exit (ExitCode (..))
+import System.Exit (ExitCode (..), exitWith)
 import System.FilePath ((</>))
 import System.IO (hPutStrLn, stderr)
 import System.IO.Temp (withSystemTempDirectory)
@@ -179,3 +195,80 @@ spec = describe "#631 ckeri registry fold: the booked request is found on the ch
             lined `shouldSatisfy` any ("KeyAlreadyRegistered" `isInfixOf`)
             lined `shouldSatisfy` (not . any ("there is nothing to fold yet" `isInfixOf`))
             last lined `shouldBe` "nothing was submitted; nothing was spent"
+    describe "a discovery that completes and has nothing to fold, through the fold command, with the receipt Singular's write prints" $ do
+        it "found no request at all: Singular's retry sentence, nothing skipped, the refusal's class, nothing submitted" $ do
+            (code, out, _) <- completedFold False
+            code `shouldBe` exitCodeOf ClientRefusal
+            out `shouldSatisfy` ("\"outcome\": \"client-refusal\"" `isInfixOf`)
+            out `shouldSatisfy` ("there is nothing to fold yet" `isInfixOf`)
+            out `shouldSatisfy` ("retry" `isInfixOf`)
+            out `shouldSatisfy` (not . ("no request can be folded" `isInfixOf`))
+            out `shouldSatisfy` (not . ("skipped: " `isInfixOf`))
+            out `shouldSatisfy` ("nothing was submitted; nothing was spent" `isInfixOf`)
+        it "found a request the registry cannot fold: the headline says that no request can be folded and never asks for a retry, the skipped reference is listed with its index and its reason, the refusal's class, nothing submitted" $ do
+            (code, out, duplicates) <- completedFold True
+            code `shouldBe` exitCodeOf ClientRefusal
+            out `shouldSatisfy` ("\"outcome\": \"client-refusal\"" `isInfixOf`)
+            out `shouldSatisfy` ("no request can be folded" `isInfixOf`)
+            out `shouldSatisfy` (not . ("there is nothing to fold yet" `isInfixOf`))
+            out `shouldSatisfy` (not . ("retry" `isInfixOf`))
+            case duplicates of
+                [TxIn txId (TxIx ix)] ->
+                    out `shouldSatisfy` (("skipped: " <> T.unpack (renderTransactionId txId) <> "#" <> show ix <> " UnfoldableRequest (KeyAlreadyRegistered") `isInfixOf`)
+                other -> expectationFailure ("not one booking that cannot be folded: " <> show other)
+            out `shouldSatisfy` ("left: 0" `isInfixOf`)
+            out `shouldSatisfy` ("nothing was submitted; nothing was spent" `isInfixOf`)
+
+{- | The fold command as the package composes it, over a registry whose discovery completes: nothing is booked, or the identity is registered and
+the same identity was booked a second time, which the registry cannot fold. The write prints the receipt and exits as Singular's does. The references
+of the requests that cannot be folded are returned.
+-}
+completedFold :: Bool -> IO (ExitCode, String, [TxIn])
+completedFold withDuplicate = withSystemTempDirectory "fold-completed" $ \scratch -> do
+    blueprint <- getEnv "KERI_CHECKPOINT_BLUEPRINT"
+    world <- newWorld 1_000
+    single <- loadExport "kli-export-single.cesr"
+    let deployed = worldDeployed world
+    duplicates <-
+        if withDuplicate
+            then do
+                (first', _) <- bookDirectly world single
+                (second', _) <- bookDirectly world single
+                _ <-
+                    foldBookedRequest (runtimeOf noFaults world) (const (pure ())) (FoldInput (worldBlueprint world) (deployedIdentity deployed) (deployedRecord deployed) first' (Snapshot "empty" [] []) folderAddress)
+                        >>= either (fail . show) pure
+                pure [second']
+            else pure []
+    txs <- accepted world
+    chain <- readIORef (worldChain world)
+    let history = recordedSession (recordedBlocks (Map.fromList (walletOutputs <> folderOutputs)) txs)
+        runtime = runtimeOf noFaults world
+        session =
+            history
+                { outputs = outputs (outputsSession (chainOutputs chain))
+                , protocolParameters = (\params -> Right (Evidenced (params & ppProtocolVersionL .~ ProtVer (natVersion @11) 0) Nothing)) <$> trQueryProtocolParams (rtTransactions runtime)
+                , tipObservation = do
+                    observed <- rtObserve runtime
+                    pure (Right (Evidenced (TipObservation (obsTipSlot observed) (BS.replicate 32 0xaa) 1 (fromInteger (obsTipStartMs observed `div` 1_000))) Nothing))
+                , networkTime = (\time -> Right (Evidenced time Nothing)) <$> testNetworkTime network
+                }
+        network = TestNetwork{slotSeconds = 1, epochLength = 432_000, securityParam = 2_160, activeSlotsCoeff = 0.05, zeroMs = 1_800_000_000_000, laterEra = Nothing}
+        koios = KoiosOpened runtime (\_ -> pure ()) (\_ -> fail "a transaction was read") (\act -> Right <$> act session)
+        writer command _ _ _ _ body = do
+            code <- finish nullTracer command Nothing $ do
+                fields <- body koios runtime walletAddress
+                pure (receipt command Success fields)
+            exitWith code
+        settings =
+            RegistryFoldSettings
+                { rfBlueprint = blueprint
+                , rfProvider = testProvider 42
+                , rfSigner = SignerKeyFile testKeyFile
+                , rfConfirmTimeout = Nothing
+                , rfRegistry = worldToken world
+                , rfPending = []
+                }
+        work = scratch </> "work"
+    createDirectory work
+    (code, out, _) <- withCurrentDirectory work (runCaptured (runRegistryFoldWith (worldResolver world) writer settings))
+    pure (code, out, duplicates)

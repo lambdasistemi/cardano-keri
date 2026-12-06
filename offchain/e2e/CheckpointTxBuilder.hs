@@ -221,7 +221,7 @@ import Cardano.KERI.Deployment.AdvanceAttestationScripts (AdvanceAttestation (..
 import Cardano.KERI.Deployment.BundleInspection (postSubmitCountRefusals, preSigningCountRefusals, receiptStatedBodies, stagesLongBound, windowRefusals)
 import Cardano.KERI.Deployment.KEL (InceptionExport (..), RotationExport (..), inceptionFromEvent, parseInceptionExport, parseRotationExport)
 import Cardano.KERI.Deployment.KoiosRegistryRuntime (KoiosAccess (..), KoiosOpened (..), openKoios, renderKoiosStartFailure)
-import Cardano.KERI.Deployment.RefusalAt (Verdict (..), evaluationRefusedAt, purposeName, requireRefusedAt, verdictAt)
+import Cardano.KERI.Deployment.RefusalAt (Verdict (..), purposeName, requireRefusedAt, verdictAt)
 import Cardano.KERI.Deployment.Registry (
     AttestedRegistry (..),
     RegistryScripts (..),
@@ -7328,19 +7328,6 @@ registryBookingJourney foldKey _startMs socket lsq ltxs = do
                 unless (needle `isInfixOf` err) $ fail (label <> ": the refusal does not say " <> show needle <> ": " <> err)
             after <- (,,) <$> walletLovelace provider genesisAddr <*> walletLovelace provider folderAddress <*> walletLovelace provider terminationFolderAddress
             unless (before == after) $ fail (label <> " spent lovelace although the command refused it")
-        -- a refusal after the premint settled: the premint is the one transaction that landed, and its fee is all that was spent
-        refusedAfterPremint label args purpose needles = do
-            before <- walletLovelace provider genesisAddr
-            (code, out, err) <- runCkeri label args
-            unless (code `elem` [ExitFailure 1, ExitFailure 15]) $ fail (label <> " did not refuse: " <> show code)
-            forM_ needles $ \needle ->
-                unless (needle `isInfixOf` err) $ fail (label <> ": the refusal does not say " <> show needle <> ": " <> err)
-            -- the executed script's typed failure, at the purpose of the booking application of these deployed terms
-            unless (evaluationRefusedAt purpose err) $
-                fail (label <> ": the refusal is not the failure of a script that ran at " <> purposeName purpose <> ": " <> err)
-            premintFee <- lineValue "premint-fee" out & requireJust (label <> ": the premint printed no fee")
-            after <- walletLovelace provider genesisAddr
-            unless (before - after == read premintFee) $ fail (label <> " spent more than the premint fee although the booking was refused")
     deployOut <- succeeds "ckeri registry deploy" deployArgs
     tok <- stateTokenSpellingOfReceipt deployOut
     let registerArgsFor = registerArgsForTok tok
@@ -7355,8 +7342,7 @@ registryBookingJourney foldKey _startMs socket lsq ltxs = do
     -- is the application of these deployed terms
     unless (Consumer.rlApplicationPolicy (Rel.riRelease identity) == scriptHashBytes (envApplicationHash env0)) $
         fail "the release identity does not name the application the library derives from its seed"
-    let applicationPurpose = ConwayMinting (AsIx (bookingMintIndex env0 (applicationPolicy env0)))
-        key = checkpointKey env0 export
+    let key = checkpointKey env0 export
         read' ref = do
             found <- withinSecs 30 "query output" (queryUTxOByTxIn provider (Set.singleton ref))
             requireJust "the node holds no such output" (Map.lookup ref found)
@@ -7421,22 +7407,20 @@ registryBookingJourney foldKey _startMs socket lsq ltxs = do
         "return of the second booking before its deadline"
         (returnArgs secondRef)
         ["deadline-not-reached", "can be returned from", "refused by the command, before any transaction", "nothing was submitted; nothing was spent"]
-    -- a booking whose deposit does not cover the initial floor is not pre-empted by the command: the node's
-    -- evaluation refuses it at a minting purpose, after the premint settled, and only the premint's fee is spent.
-    -- The initial floor is the registry's minimum ADA, checkpoint deposit, freeze bond and one premium: the initial
-    -- state of the request is not defined below it, and below the carrier floor (without the premium) the
-    -- application refuses the booking outright. Another identity is booked, as the first identity is registered by now.
+    -- a booking whose deposit does not cover the initial floor is refused by the command before it builds the premint: nothing is staged,
+    -- signed or sent, and nothing is spent. The initial floor is the registry's minimum ADA, checkpoint deposit, freeze bond and one premium.
+    -- The application's own refusal of such a deposit is shown by the ledger evaluation of the deployment tests. Another identity is booked,
+    -- as the first identity is registered by now.
     forM_
         [ ("one lovelace below the carrier floor", registryMinimumDeposit terms - 1)
         , ("at the carrier floor, which leaves no premium in the pool", registryMinimumDeposit terms)
         , ("one lovelace below the initial floor", registryInitialFloor terms - 1)
         ]
         $ \(what, deposit) ->
-            refusedAfterPremint
+            refused
                 ("booking with a deposit " <> what)
                 (registerArgsFor multiExportPath <> ["--deposit", show deposit])
-                applicationPurpose
-                ["the local evaluation refused the booking", "the premint of the hash proof settled", "the booking was not submitted"]
+                ["deposit-below-floor", "refused by the command, before any transaction", "nothing was staged, signed or sent", "nothing was submitted; nothing was spent"]
     -- the control: the same booking at the initial floor is accepted by the node
     controlOut <-
         succeeds "booking at the initial floor, the control of the short deposit" (registerArgsFor multiExportPath <> ["--deposit", show (registryInitialFloor terms)])

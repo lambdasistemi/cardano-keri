@@ -85,6 +85,7 @@ import Cardano.KERI.Deployment.KEL (InceptionExport (..))
 import Cardano.KERI.Deployment.RefusalAt (renderEvaluationFailure)
 import Cardano.KERI.Deployment.Registry (
     AttestedRegistry (..),
+    DepositFloor (..),
     RegistryScripts (..),
     RegistryTerms (..),
     deriveAttestedRegistryScripts,
@@ -228,6 +229,8 @@ data Refusal
     | ReferenceOutputsMissing ![TxIn]
     | IneligibleInception !String
     | AlreadyRegistered !ByteString
+    | -- | the deposit asked is below the registry's floor: the deposit and the parts of the floor
+      BookingDepositBelowFloor !Integer !DepositFloor
     | BookingWidthBelowSlotLength !Integer !Integer
     | StaleOrUnavailableRegistryState !(Maybe ByteString)
     | RegistryHoldsKey !ByteString

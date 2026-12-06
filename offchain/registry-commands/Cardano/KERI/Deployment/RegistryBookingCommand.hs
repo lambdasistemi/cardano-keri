@@ -23,6 +23,10 @@ module Cardano.KERI.Deployment.RegistryBookingCommand (
     productionResolver,
     resolverOverAccess,
     runRegistryRegister,
+    runRegistryRegisterWith,
+    RegistryWriter,
+    productionWriter,
+    runRegistryFoldWith,
     RegistryFoldSettings (..),
     RegistryAdvanceSettings (..),
     runRegistryAdvance,
@@ -62,6 +66,7 @@ import Cardano.KERI.AID.Release (ReleaseIdentity (..))
 import Cardano.KERI.Deployment.KEL (InceptionExport (..), parseInceptionExport, replayJointExport)
 import Cardano.KERI.Deployment.KoiosRegistryRuntime (KoiosAccess (..), KoiosOpened (..), openKoios, openKoiosRuntime, renderKoiosStartFailure)
 import Cardano.KERI.Deployment.LiveRuntime (decodePaymentAddress)
+import Cardano.KERI.Deployment.Registry (DepositFloor (..), depositFloorTotal)
 import Cardano.KERI.Deployment.RegistryAdvance (
     AdvanceEvent (..),
     AdvanceFailure (..),
@@ -76,6 +81,7 @@ import Cardano.KERI.Deployment.RegistryChain (
     Boundary (..),
     DenominatorNote (..),
     Refusal (..),
+    RegistryRuntime,
     SubmitError (..),
     deriveRecordedDeployment,
     feeOf,
@@ -251,15 +257,30 @@ environmentOf name = "CKERI_" <> map (\c -> if c == '-' then '_' else toUpper c)
 staged run keeps them for the external signer, and the one output is Singular's receipt, with the fields the booking reports.
 -}
 runRegistryRegister :: RegistryRegisterSettings -> IO ()
-runRegistryRegister settings = do
+runRegistryRegister = runRegistryRegisterWith productionResolver productionWriter
+
+{- | The write a registry command is run through: the command's name, the signer opened, the provider and the confirmation time, the registry's token and
+the body, which builds and sends the transactions over the runtime it is given. The packaged command's is Singular's write; a test hands in one that gives the body
+a runtime of its own and prints the receipt and exits as Singular's write does.
+-}
+type RegistryWriter = Text -> OpenedSigner -> ProviderSettings -> Maybe Int -> Asset -> (KoiosOpened -> RegistryRuntime -> Addr -> IO [(Text, Value)]) -> IO ()
+
+-- | Singular's write of the registry the token names.
+productionWriter :: RegistryWriter
+productionWriter command opened provider confirmTimeout token body =
+    writeRegistry command opened provider confirmTimeout token (\_ koios runtime payer -> body koios runtime payer)
+
+-- | The register command over the resolver and the write it is given: the packaged command is this with the production ones.
+runRegistryRegisterWith :: RegistryResolver -> RegistryWriter -> RegistryRegisterSettings -> IO ()
+runRegistryRegisterWith resolver writer settings = do
     refuseTakenBundleOf "registry register" (rgSigner settings)
     hPutStrLn stderr "ckeri: not for mainnet"
     opened <- openSignerFor "register" (rgProvider settings) (rgSigner settings)
     primary <- loadPrimaryBlueprint (rgBlueprint settings)
-    (identity, record) <- resolveRegistryFor productionResolver "register" (rgBlueprint settings) (koiosAccessOf (rgProvider settings) opened) primary (rgRegistry settings)
+    (identity, record) <- resolveRegistryFor resolver "register" (rgBlueprint settings) (koiosAccessOf (rgProvider settings) opened) primary (rgRegistry settings)
     let blueprint = primary
     export <- readExport identity (rgKliExport settings)
-    writeRegistry "registry register" opened (rgProvider settings) (rgConfirmTimeout settings) (rgRegistry settings) $ \_ _ runtime payer -> do
+    writer "registry register" opened (rgProvider settings) (rgConfirmTimeout settings) (rgRegistry settings) $ \_ runtime payer -> do
         reported <- newIORef []
         let note = ["note: this checks the registry's checkpoint address only: it cannot see a terminal key or another pending booking of this identity; the fold is where a duplicate is stopped"]
         outcome <-
@@ -422,15 +443,19 @@ its state token and never supplied. The one output is Singular's receipt: the fo
 what it left.
 -}
 runRegistryFold :: RegistryFoldSettings -> IO ()
-runRegistryFold settings = do
+runRegistryFold = runRegistryFoldWith productionResolver productionWriter
+
+-- | The fold command over the resolver and the write it is given: the packaged command is this with the production ones.
+runRegistryFoldWith :: RegistryResolver -> RegistryWriter -> RegistryFoldSettings -> IO ()
+runRegistryFoldWith resolver writer settings = do
     refuseTakenBundleOf "registry fold" (rfSigner settings)
     hPutStrLn stderr "ckeri: not for mainnet"
     pendings <- either dieZero pure (traverse (parseRequestReference . T.unpack) (rfPending settings))
     opened <- openSignerFor "fold" (rfProvider settings) (rfSigner settings)
     primary <- loadPrimaryBlueprint (rfBlueprint settings)
-    (identity, record) <- resolveRegistryFor productionResolver "fold" (rfBlueprint settings) (koiosAccessOf (rfProvider settings) opened) primary (rfRegistry settings)
+    (identity, record) <- resolveRegistryFor resolver "fold" (rfBlueprint settings) (koiosAccessOf (rfProvider settings) opened) primary (rfRegistry settings)
     let blueprint = primary
-    writeRegistry "registry fold" opened (rfProvider settings) (rfConfirmTimeout settings) (rfRegistry settings) $ \_ koios runtime payer -> do
+    writer "registry fold" opened (rfProvider settings) (rfConfirmTimeout settings) (rfRegistry settings) $ \koios runtime payer -> do
         outcome <-
             foldNamed
                 koios{openedRuntime = runtime}
@@ -649,6 +674,20 @@ renderRefusal = \case
     ReferenceOutputsMissing refs -> "reference-outputs-missing: " <> unwords (map renderTxIn refs)
     IneligibleInception reason -> "ineligible inception: " <> reason
     AlreadyRegistered key -> "already registered in this registry: the active token of " <> hex key <> " stands at the checkpoint validator's address"
+    BookingDepositBelowFloor deposit parts ->
+        "deposit-below-floor: the requested deposit of "
+            <> show deposit
+            <> " lovelace is below the registry's initial floor of "
+            <> show (depositFloorTotal parts)
+            <> " lovelace (minimum ADA "
+            <> show (floorMinimumAda parts)
+            <> " + checkpoint deposit "
+            <> show (floorCheckpointDeposit parts)
+            <> " + freeze bond "
+            <> show (floorFreezeBond parts)
+            <> " + one premium "
+            <> show (floorPremium parts)
+            <> "); nothing was staged, signed or sent"
     BookingWidthBelowSlotLength width slot ->
         "booking-width-below-slot-length: the registry's booking width " <> show width <> " ms is shorter than a slot of " <> show slot <> " ms"
     StaleOrUnavailableRegistryState (Just root) ->
@@ -1159,21 +1198,31 @@ runRegistryReadbackOver resolver open flags token blueprintPath url aid = do
                 observed <- readCheckpoint deployment session identifier
                 case (proof, observed) of
                     (_, Left failure) -> pure (Left (show failure))
-                    (Nothing, Right result) -> pure (Right result)
+                    (Nothing, Right result) -> pure (Right (result, Nothing))
                     (Just _, Right Nothing) -> pure (Left "the registry has no installed checkpoint for this identifier")
-                    (Just (writer, tip), Right (Just result)) -> do
-                        verified <- verifyInstalledWriter deployment session (txInOfReference (recordConfiguration record)) result writer tip
-                        pure (Just result <$ verified)
+                    (Just (writer, tip), Right (Just result))
+                        -- a qualified read says the prefix is verified only when every link of the readback holds, the token among them
+                        | Left (link, failure) <- readbackLinks result -> pure (Right (Just result, Just ("the link " <> renderLink link <> " failed: " <> renderLinkFailure failure)))
+                        | otherwise -> do
+                            verified <- verifyInstalledWriter deployment session (txInOfReference (recordConfiguration record)) result writer tip
+                            pure ((\() -> (Just result, Nothing)) <$> verified)
             )
             >>= \case
                 Left failure -> dieZero ("provider-not-acquired: " <> show failure)
                 Right (Left failure) -> dieZero ("provider-read-failed: " <> failure)
-                Right (Right readback) -> do
+                Right (Right (readback, unverified)) -> do
                     mapM_ putStrLn (renderReadback url aid readback)
-                    when (isJust proof) $ do
-                        putStrLn "qualified-prefix: verified through the installed checkpoint"
-                        putStrLn "off-chain freshness: unresolved"
-                        putStrLn "credential spending: separate authorization required"
+                    case (proof, unverified) of
+                        (Just _, Just why) -> do
+                            putStrLn ("qualified-prefix: not verified: " <> why)
+                            hFlush stdout
+                            hPutStrLn stderr zeroSpend
+                            exitFailure
+                        (Just _, Nothing) -> do
+                            putStrLn "qualified-prefix: verified through the installed checkpoint"
+                            putStrLn "off-chain freshness: unresolved"
+                            putStrLn "credential spending: separate authorization required"
+                        (Nothing, _) -> pure ()
                     hFlush stdout
 
 -- | What the readback prints: the stored state, then the links, or the link that could not be followed.
@@ -1188,9 +1237,11 @@ renderReadback url aid = \case
         ["source: " <> T.unpack url, "identifier: " <> B8.unpack (readbackIdentifier readback)]
             <> ["current-key: " <> B8.unpack key | key <- readbackKeys readback]
             <> ["checkpoint-output: " <> renderTxIn (readbackCheckpoint readback)]
+            <> renderToken (readbackToken readback)
             <> case readbackLinks readback of
                 Right linked ->
                     ["fold-transaction: " <> T.unpack (renderTransactionId (linkedFold linked))]
+                        <> [renderFoldPoint (readbackFoldPoint readback)]
                         <> concatMap renderTransition (linkedTransitions linked)
                         <> [ "pending-output: " <> renderTxIn (linkedPending linked)
                            , "booking-transaction: " <> T.unpack (renderTransactionId (linkedBooking linked))
@@ -1202,8 +1253,21 @@ renderReadback url aid = \case
                     [ "links: not linked"
                     , "failed-link: " <> renderLink link
                     , "reason: " <> renderLinkFailure failure
+                    , renderFoldPoint (Left (renderLinkFailure failure))
                     , "inception-digest: not established"
                     ]
+
+-- | The token the checkpoint output holds, when it is the identifier's registry-bound token; that it is not linked, and why, otherwise.
+renderToken :: Either String (ByteString, ByteString) -> [String]
+renderToken = \case
+    Right (policy, name) -> ["checkpoint-token-policy: " <> hex policy, "checkpoint-token-name: " <> hex name]
+    Left why -> ["checkpoint-token: not linked (" <> why <> ")"]
+
+-- | The place the provider gives the fold in, or that it is not linked and why.
+renderFoldPoint :: Either String (SlotNo, ByteString) -> String
+renderFoldPoint = \case
+    Right (SlotNo slot, blockHash) -> "fold-chain-point: slot " <> show slot <> " block " <> hex blockHash
+    Left why -> "fold-chain-point: not linked (" <> why <> ")"
 
 renderLink :: Link -> String
 renderLink = \case
@@ -1212,6 +1276,7 @@ renderLink = \case
     AtBookingTransaction -> "booking-transaction"
     AtBookingEvidence -> "booking-evidence"
     AtSignedIdentifier -> "signed-identifier"
+    AtCheckpointToken -> "checkpoint-token"
 
 renderLinkFailure :: LinkFailure -> String
 renderLinkFailure = \case
@@ -1220,6 +1285,11 @@ renderLinkFailure = \case
     EvidenceUndecodable -> "the evidence of the booking at this output is not one complete inception"
     IdentifierDiffers -> "the identifier in the signed bytes is not the stored one"
     DigestDoesNotBind -> "the signed bytes do not bind the digest they carry"
+    TokenDiffers held derived ->
+        "the checkpoint output holds "
+            <> (if null held then "no token of the registry's state policy" else "the token " <> unwords (map hex held) <> " of the registry's state policy")
+            <> " where the identifier's registry-bound token is "
+            <> hex derived
 
 -- ---------------------------------------------------------------------
 -- advance

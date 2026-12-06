@@ -51,6 +51,7 @@ import Singular.State.Fold (
     FoldResult (..),
     PendingRequest (..),
     Request (..),
+    SkipReason (..),
     SkippedHolder (..),
     attemptFold,
     requestKey,
@@ -166,8 +167,10 @@ folded pending =
 
 {- | What Singular's refusal of a fold is as the command's stop: its reason, and every holder it left unspent with its reason and the foldable
 requests it counted, when it had observed them. A fold of nothing (a discovery that completed and found no request to fold) is Singular's own
-'NothingToFold' sentence, and is not a failed read of the provider, which is 'NamedReadFailed'. Every other reason keeps the name the command has
-always printed for it, so what a folder who names its requests is told does not change.
+'NothingToFold' sentence, and is not a failed read of the provider, which is 'NamedReadFailed'; when the discovery did find requests and every one of them was
+skipped for a reason of its own, the headline says that no request can be folded instead (Singular's sentence asks for a retry, which changes nothing for them),
+and each skipped reference keeps its reason below it. Every other reason keeps the name the command has always printed for it, so what a folder who names its
+requests is told does not change.
 -}
 refusedStop :: FoldFailure -> NamedFoldStop
 refusedStop failure =
@@ -175,5 +178,18 @@ refusedStop failure =
         (reason (foldFailureReason failure))
         (fmap (first (map (\h -> (skippedRef h, show (skippedReason h))))) (foldFailureObserved failure))
   where
-    reason Singular.NothingToFold = renderRefusal Singular.NothingToFold
+    reason Singular.NothingToFold
+        | requestsFound > 0 =
+            "no request can be folded: "
+                <> show requestsFound
+                <> (if requestsFound == 1 then " request was found and it is" else " requests were found and each is")
+                <> " refused for the reason listed below"
+        | otherwise = renderRefusal Singular.NothingToFold
     reason other = show other
+    -- the holders the discovery skipped that are requests of this registry or its application, as opposed to outputs that are not requests at all
+    requestsFound = length [() | h <- maybe [] fst (foldFailureObserved failure), isRequest (skippedReason h)]
+    isRequest = \case
+        UnfoldableRequest _ -> True
+        NotAcceptedByApplication -> True
+        HeldAtKeyAddress -> False
+        DecodedForAnotherRegistry -> False

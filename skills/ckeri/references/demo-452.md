@@ -10,7 +10,7 @@ Roles: **controller** (books, owns the identifier), **folder** (another party wi
 
 Say: "Enter the demo shell first, with the reference the organisers give you. Until the pull request that adds the shell is merged the reference that resolves is the branch form: `nix develop --ignore-environment --keep HOME --keep TERM 'github:lambdasistemi/cardano-keri/docs/ckeri-skill?dir=offchain#demo'`. After the merge it is: `nix develop --ignore-environment --keep HOME --keep TERM 'github:lambdasistemi/cardano-keri?dir=offchain#demo'`. Everything below is run inside it."
 
-If the person's tool has no persistent shell (each command is a separate call), give every command in the per-command form, with `bash -c` and the command in single quotes when several go together: `nix develop --ignore-environment --keep HOME --keep TERM '<REFERENCE>' --command bash -c '<COMMAND>'`. That is the documented way to use the shell from such a tool; the commands below are the text of `<COMMAND>`. Then check (you may run these yourself in advisor mode): `command -v ckeri`, `command -v singular`, `ckeri --version`, `singular --version`. A `command not found` means the person is not in the demo shell.
+If the person's tool has no persistent shell (each command is a separate call), give every command in the per-command form, with `bash -c` and the command in single quotes when several go together: `nix develop --ignore-environment --keep HOME --keep TERM '<REFERENCE>' --command bash -c '<COMMAND>'`. That is the documented way to use the shell from such a tool; the commands below are the text of `<COMMAND>`. Then check (you may run these yourself in advisor mode): `command -v ckeri`, `command -v singular`, `ckeri --version`, `singular --version`. A `command not found` means the person is not in the demo shell. If `ckeri` or `singular` answers `command not found` inside the shell, the shell did not give its own PATH: the shell then prints a line that starts with `demo shell:` and names the PATH it found and where ckeri should be. Ask the person to paste that line and the output of `echo $PATH`, to leave the shell and enter it again, and say that this has been seen rarely and has not been explained; do not change anything else.
 
 Read the config file and tell the person what you found. Then the first command, **which signs and spends nothing**; you give it and the person runs it and pastes the output (it uses their provider settings and token file, so you do not run it):
 
@@ -22,7 +22,10 @@ Expected: `checkpoint: none (no output holds the active token of this identifier
 
 ## Step 1. Book the identifier (signs and spends, controller)
 
-**Steps 1 and 2 are two bookings of the same identifier, both before any fold.** Say so now, with the reason: the second booking is the one the fold will refuse (step 4) and the one that is returned after its deadline (steps 5 and 6); with a single booking those two rows cannot be shown. Do not fold after the first booking.
+**Before the first booking, send two short messages of their own, one idea each, before the command:**
+
+1. "I will have you book this identifier twice before any fold. The second booking is the one the fold will refuse and the one returned after its deadline; each booking locks 60.5 tADA and costs fees." (Do not fold after the first booking.)
+2. "A booking has a deadline of about 90 seconds on this registry's terms. The fold of the first booking must land before it, so the fold command comes right after the second booking."
 
 Costs, measured (local chain): locks one **request of 60,500,000 lovelace** (deposit 59,000,000, registration cost 1,000,000, minimum tip 500,000) and pays fees of about **4.62 million** (premint 2.13 million plus booking 2.49 million). On preprod the fees of 5 December were lower: premint 2,128,669, booking 1,281,970 lovelace. The wallet must hold at least the request plus fees in **one** output.
 
@@ -30,7 +33,7 @@ Costs, measured (local chain): locks one **request of 60,500,000 lovelace** (dep
 ckeri registry register --koios-url <KOIOS_URL> --network-time <NETWORK_TIME_DIR> --network-magic <MAGIC> --blueprint <BLUEPRINT> --state-token <STATE_TOKEN> --vault <CONTROLLER_VAULT> --passphrase-fd 3 --kli-export <INCEPTION_EXPORT> 3<"<PASSPHRASE_FILE>"
 ```
 
-(`<PASSPHRASE_FILE>` is a file the person holds; you never read it.) Expected: JSON, `"outcome": "success"`, `booking-output` (`TXID#0`), `booking-transaction`, `booking-fee`, `premint-fee`, `deadline-ms`, `note: this checks the registry's checkpoint address only …`; exit 0. Ask the person to keep the first `booking-output` ("request 1"). Observed: success. Mistakes: `cannot read the vault file PATH: it does not exist` (wrong vault path); `kli-export-invalid` (the export lacks the witnessed receipts).
+(`<PASSPHRASE_FILE>` is a file the person holds; you never read it.) Whenever you give a command with a passphrase path, say where you took the path from ("from the config you gave me" or "from what you told me earlier"), so the person can check it against their own; a path with no source is a path to ask for. Expected: JSON, `"outcome": "success"`, `booking-output` (`TXID#0`), `booking-transaction`, `booking-fee`, `premint-fee`, `deadline-ms`, `note: this checks the registry's checkpoint address only …`; exit 0. Ask the person to keep the first `booking-output` ("request 1"). Observed: success. Mistakes: `cannot read the vault file PATH: it does not exist` (wrong vault path); `kli-export-invalid` (the export lacks the witnessed receipts).
 
 ## Step 2. Book the same identifier a second time, before any fold (signs and spends, controller)
 
@@ -44,7 +47,7 @@ Before the command, say how much of request 1's window is left: its `deadline-ms
 ckeri registry fold --koios-url <KOIOS_URL> --network-time <NETWORK_TIME_DIR> --network-magic <MAGIC> --blueprint <BLUEPRINT> --state-token <STATE_TOKEN> --vault <FOLDER_VAULT> --passphrase-fd 3 --pending <REQUEST_1> 3<"<PASSPHRASE_FILE>"
 ```
 
-Before the request's deadline (about 90 seconds after the booking in the guide's terms). Cost measured: fee about **1.28 million**; the folder keeps the 500,000 tip, so the folder's wallet falls by about 0.78 million (the preprod fee of 5 December was 709,543). Expected: `"outcome": "success"`, `fold-transaction`, `folded` listing request 1's output, `left` 0, exit 0. Check: `folded[0].output` equals request 1. If the deadline passed: the fold is refused; start again from step 1 with a fresh booking.
+Before the request's deadline (about 90 seconds after the booking in the guide's terms). Cost measured: fee about **1.28 million**; the folder keeps the 500,000 tip, so the folder's wallet falls by about 0.78 million (the preprod fee of 5 December was 709,543). Expected: `"outcome": "success"`, `fold-transaction`, `folded` listing request 1's output, `left` 0, exit 0. Check: `folded[0].output` equals request 1. The `key` of a folded entry is a long hex string: say what it is when it first appears: the identifier as bytes (the ASCII of the identifier, in hex), the key under which the registry holds it; the same hex is in the "already registered" refusal of step 7 ("the active token of …"). If the deadline passed: the fold is refused; start again from step 1 with a fresh booking.
 
 ## Step 4. Row a: the fold refuses the duplicate (signs nothing)
 

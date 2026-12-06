@@ -2417,7 +2417,15 @@
                   packages = [ demoBin ];
                   postHook = "export PATH=${demoBin}/bin";
                   # an interactive nix develop sources the person's ~/.bashrc before it evaluates shellHook, so this is the last word on the PATH
-                  shellHook = "export PATH=${demoBin}/bin";
+                  # a recurrence of a shell without its executables names itself: the PATH it found and where ckeri should be
+                  # demo-hook-begin
+                  shellHook = ''
+                    export PATH=${demoBin}/bin
+                    if ! command -v ckeri > /dev/null || ! command -v singular > /dev/null; then
+                      echo "demo shell: ckeri or singular is not on the PATH. PATH=$PATH; ckeri should be ${e2eWiring.ckeriRunner}/bin/ckeri" >&2
+                    fi
+                  '';
+                  # demo-hook-end
                 }
             else
               project.shell;

@@ -69,7 +69,7 @@ probe() { # probe FLAKE-REFERENCE LABEL: the measurement of one interactive entr
   measure_command "$result" >"$work/measure-$label.sh"
   echo 'exit' >>"$work/measure-$label.sh"
   printf 'export PATH="%s:$PATH:%s"\nPROMPT_COMMAND=\x27. "%s"\x27\n' "$marker_dir" "$marker_dir" "$work/measure-$label.sh" >"$fixture_home/.bashrc"
-  HOME="$fixture_home" TERM=dumb script -qec "nix develop --quiet --no-write-lock-file --ignore-environment --keep HOME --keep TERM '$reference'" /dev/null >"$session" 2>&1 </dev/null || status=$?
+  HOME="$fixture_home" SHELL="$(command -v bash)" TERM=dumb script -qec "nix develop --quiet --no-write-lock-file --ignore-environment --keep HOME --keep TERM '$reference'" /dev/null >"$session" 2>&1 </dev/null || status=$?
   if [ ! -s "$result" ]; then
     echo "probe 2 ($label): the interactive session made no measurement (script exited $status); its transcript:" >&2
     cat "$session" >&2
@@ -84,10 +84,11 @@ echo "probe 2: seven executables, no marker, with a startup file that adds the m
 # ---- controls
 mkdir "$work/copy"
 (cd "$repo" && git archive HEAD) | tar -x -C "$work/copy"
-before=$(grep -c '^ *shellHook = "export PATH=' "$work/copy/offchain/flake.nix" || true)
-sed -i '/^ *shellHook = "export PATH=/d' "$work/copy/offchain/flake.nix"
-after=$(grep -c '^ *shellHook = "export PATH=' "$work/copy/offchain/flake.nix" || true)
-[ "$before" -eq 1 ] && [ "$after" -eq 0 ] || die "control: the shellHook line was not removed from the copy (before $before, after $after)"
+before=$(grep -c 'demo-hook-begin' "$work/copy/offchain/flake.nix" || true)
+sed -i '/demo-hook-begin/,/demo-hook-end/d' "$work/copy/offchain/flake.nix"
+after=$(grep -c 'shellHook = ' "$work/copy/offchain/flake.nix" || true)
+remaining=$(grep -c 'export PATH=.*demoBin' "$work/copy/offchain/flake.nix" || true)
+[ "$before" -eq 1 ] && [ "$remaining" -eq 1 ] || die "control: the shellHook block was not removed from the copy (markers before $before, lines left that set the PATH $remaining: only the postHook should be left)"
 measured=$(probe "path:$work/copy?dir=offchain#demo" control)
 case $measured in
   *" found") ;;
@@ -105,3 +106,15 @@ case $out in
   *) die "control: on the copy without the postHook and shellHook lines, entered without --ignore-environment, the marker was not found ('$out'), so probe 1 cannot fail" ;;
 esac
 echo "control 1: on the copy without the postHook and shellHook lines, entered without --ignore-environment, the marker is found ('$out')"
+# control 3: the diagnostic fires. On a copy of the shell without its ckeri link, entering prints on standard error that ckeri is not on the PATH, with the PATH and
+# where ckeri should be; the shell of the tree prints nothing (probe 1).
+cp -r "$work/copy" "$work/copy3"
+cp "$repo/offchain/flake.nix" "$work/copy3/offchain/flake.nix"
+sed -i '/\/bin\/ckeri \$out\/bin\/ckeri$/d' "$work/copy3/offchain/flake.nix"
+if grep -q '/bin/ckeri \$out/bin/ckeri$' "$work/copy3/offchain/flake.nix"; then
+  die "control: the ckeri link was not removed from the copy"
+fi
+rc=0
+nix develop --quiet --no-write-lock-file --ignore-environment --keep HOME --keep TERM "path:$work/copy3?dir=offchain#demo" --command bash -c true 2>"$work/control3.stderr" || rc=$?
+grep -q 'demo shell: ckeri or singular is not on the PATH' "$work/control3.stderr" || die "control: entering the shell without its ckeri link did not print the diagnostic (exit $rc); standard error: $(cat "$work/control3.stderr")"
+echo "control 3: without the ckeri link the entry says: $(grep 'demo shell:' "$work/control3.stderr" | cut -c1-200)"

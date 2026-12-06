@@ -4,7 +4,7 @@ The skill keeps the person's values in one file outside the repository, so that 
 
 `${XDG_CONFIG_HOME:-$HOME/.config}/ckeri/skill.json`
 
-If it does not exist, ask the questions below one at a time, write the file, read it back to the person, and tell them where it is. **Paths only: never a passphrase, key, seed or vault content.** Do not ask for a value the person can only give by opening a secret.
+If it does not exist, ask the questions below one at a time, write the file, read it back to the person, and tell them where it is. **Name the HOME before you write it**: the file goes under the HOME the person's shell has when it runs the commands, which in the demo shell is the HOME of the terminal that entered it (the entry command keeps `HOME`); say "I will write it at <that HOME>/.config/ckeri/skill.json" and let the person correct the directory first. **Paths only: never a passphrase, key, seed or vault content.** Do not ask for a value the person can only give by opening a secret.
 
 | field | question | notes |
 |---|---|---|

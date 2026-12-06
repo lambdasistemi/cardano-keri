@@ -1385,6 +1385,46 @@
                 done
                 cmp -s "$stock/fixtures/pparams-pv11-mainnet.json" "$out/fixtures/pparams-pv11-mainnet.json"
               '';
+            # The chain of the handover journey (#629, `through a full handover`): Singular's protocol-11 genesis with its security parameter raised from 10 to 70 and its
+            # epochs lengthened from 100 to 280 slots, and nothing else changed, so that the node forecasts 3k/f = 210 slots (21 s) past its tip and the journey's validity
+            # window can be the wide one of the checkpoint journeys (DevnetTerms.hs, checkpointValiditySlots) instead of 25 slots (#645: three expiries of 25-slot windows
+            # on a loaded runner). The same checks as checkpointGenesis: the byron genesis states the same security parameter, the epoch is at least the ledger's minimum of
+            # 3k/f, the forecast is at least 21 s, and nothing else of the directory differs. The slot length (0.1 s) and the active-slot coefficient (1) stay.
+            handoverGenesis =
+              pkgs.runCommand "keri-handover-genesis" {
+                nativeBuildInputs = [ pkgs.coreutils pkgs.jq pkgs.gnused pkgs.gnugrep ];
+              } ''
+                source=${inputs.singularDevnet}/e2e-test/genesis-protocol-11
+                cp -rL "$source" "$out"
+                chmod -R u+w "$out"
+                target="$out"
+
+                test "$(${pkgs.jq}/bin/jq -r '.securityParam' "$source/shelley-genesis.json")" = 10
+                test "$(${pkgs.jq}/bin/jq -r '.epochLength' "$source/shelley-genesis.json")" = 100
+                ${pkgs.jq}/bin/jq '.securityParam = 70 | .epochLength = 280' "$source/shelley-genesis.json" > "$target/shelley-genesis.json.new"
+                mv "$target/shelley-genesis.json.new" "$target/shelley-genesis.json"
+                test "$(${pkgs.jq}/bin/jq -r '.securityParam' "$target/shelley-genesis.json")" = 70
+                test "$(${pkgs.jq}/bin/jq -r '.epochLength' "$target/shelley-genesis.json")" = 280
+                ${pkgs.jq}/bin/jq -S 'del(.securityParam, .epochLength)' "$source/shelley-genesis.json" > source.rest
+                ${pkgs.jq}/bin/jq -S 'del(.securityParam, .epochLength)' "$target/shelley-genesis.json" > target.rest
+                cmp source.rest target.rest
+
+                # the byron genesis states the same security parameter, and the node refuses a chain whose two differ
+                test "$(grep -c '"protocolConsts": { "k": 10 ,' "$source/byron-genesis.json")" = 1
+                sed 's/"protocolConsts": { "k": 10 ,/"protocolConsts": { "k": 70 ,/' "$source/byron-genesis.json" > "$target/byron-genesis.json"
+                test "$(grep -c '"protocolConsts": { "k": 70 ,' "$target/byron-genesis.json")" = 1
+                sed 's/"k": 70 ,/"k": 10 ,/' "$target/byron-genesis.json" | cmp - "$source/byron-genesis.json"
+
+                # the epoch is at least the ledger's minimum, and the node forecasts at least 21 s past its tip, at slots of 0.1 s
+                ${pkgs.jq}/bin/jq -e '.epochLength >= ((3 * .securityParam / .activeSlotsCoeff) | ceil)' "$target/shelley-genesis.json"
+                ${pkgs.jq}/bin/jq -e '(3 * .securityParam / .activeSlotsCoeff) * .slotLength >= 21' "$target/shelley-genesis.json"
+                test "$(${pkgs.jq}/bin/jq -r '.slotLength' "$target/shelley-genesis.json")" = 0.1
+
+                # nothing else of the directory differs either
+                for f in $(cd "$source" && find . -type f ! -name shelley-genesis.json ! -name byron-genesis.json); do
+                  cmp "$source/$f" "$target/$f"
+                done
+              '';
             # One strict-PATH app exposed twice (apps.e2e via nix run +
             # checks.e2e via a runCommand that invokes it), modeled on
             # cardano-tx-tools/nix/checks.nix. E2E_GENESIS_DIR is the stock
@@ -1416,7 +1456,8 @@
                   ./attested-generation/plutus.json
                 }"
                 cd "${inputs.cardano-node-clients}"
-                e2e-tests --fail-on=empty --match "through a full handover"
+                # the handover journey runs on the chain whose forecast admits its validity window (handoverGenesis), as the checkpoint journeys do below
+                E2E_GENESIS_DIR_PROTOCOL_11="${handoverGenesis}" e2e-tests --fail-on=empty --match "through a full handover"
                 if [[ "''${1:-}" == "--joint-witness-only" ]]; then exit 0; fi
                 # the checkpoint journeys run on the chain whose forecast admits their validity window (checkpointGenesis); every other journey keeps its own
                 E2E_GENESIS_DIR="${checkpointGenesis}/genesis" e2e-tests --fail-on=empty --match "#136 register a small identity end to end" --match "#343 consumer predicate on the local chain" "$@"

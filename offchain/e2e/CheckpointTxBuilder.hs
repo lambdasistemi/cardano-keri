@@ -569,13 +569,13 @@ resolveAttestedBlueprintPath :: IO FilePath
 resolveAttestedBlueprintPath =
     lookupEnv "KERI_ATTESTED_BLUEPRINT" >>= maybe (fail "KERI_ATTESTED_BLUEPRINT not set") pure
 
-{- | The chain of the checkpoint journeys is the one whose forecast admits their validity window: the genesis the node is started on states a security parameter
+{- | The chain of the checkpoint journeys and of the handover journey is the one whose forecast admits their validity window: the genesis the node is started on (the directory the given variable names) states a security parameter
 and an active-slot coefficient whose 3k/f is at least 'checkpointForecastSlots', above 'checkpointValiditySlots', at the slot length the booking width assumes. A
 chain with the stock genesis (3k/f = 30) stops here, before anything is built, instead of failing evaluation on a bound the node cannot convert.
 -}
-assertGenesisAdmitsValidityWindow :: IO ()
-assertGenesisAdmitsValidityWindow = do
-    directory <- lookupEnv "E2E_GENESIS_DIR" >>= maybe (fail "E2E_GENESIS_DIR not set") pure
+assertGenesisAdmitsValidityWindow :: String -> IO ()
+assertGenesisAdmitsValidityWindow variable = do
+    directory <- lookupEnv variable >>= maybe (fail (variable <> " not set")) pure
     genesis <- eitherDecodeFileStrict (directory </> "shelley-genesis.json") >>= either fail pure :: IO Value
     let stated key = case genesis of
             Object o | Just (Number n) <- KeyMap.lookup key o -> pure (toRational n)
@@ -608,7 +608,7 @@ setupCheckpointEnv blueprintPath lsq ltxs action = do
         withinSecs 30 "query the registry seed" $
             queryUTxOs provider (seedAddress genesisAddr)
     seed <- requireJust "the registry seed output is absent" (listToMaybe seedUtxos)
-    assertGenesisAdmitsValidityWindow
+    assertGenesisAdmitsValidityWindow "E2E_GENESIS_DIR"
     attested <- mkCheckpointEnvAttested checkpointJourneyTerms blueprintPath lsq ltxs (fst seed)
     let env = attested{envWideValiditySlots = checkpointValiditySlots}
     verifyRegisterScriptSizes env
@@ -6619,8 +6619,10 @@ attestedDeployJourney :: Integer -> FilePath -> LSQChannel -> LTxSChannel -> IO 
 attestedDeployJourney _startedAt socket lsq ltxs = do
     blueprintPath <-
         lookupEnv "KERI_ATTESTED_BLUEPRINT" >>= maybe (fail "KERI_ATTESTED_BLUEPRINT not set") pure
+    -- the chain of this journey forecasts at least as far as the checkpoint journeys' (offchain/flake.nix, handoverGenesis), so its registry has their booking width and every body of it is planned with their window
+    assertGenesisAdmitsValidityWindow "E2E_GENESIS_DIR_PROTOCOL_11"
     let provider = mkN2CProvider lsq
-        terms = (deployJourneyTerms HostedTiming){registryMaxEquivocators = Just 1}
+        terms = checkpointJourneyTerms{registryMaxEquivocators = Just 1}
         params' = registryParameters terms
     scratch <- freshScratch "attested-deploy"
     let workDir = scratch </> "work"
@@ -6717,7 +6719,8 @@ attestedDeployJourney _startedAt socket lsq ltxs = do
     configurationOut <- resolveOutput "configuration" (Files.recordConfiguration record)
     let env =
             env0
-                { envTemplateOutput = Just templateOut
+                { envWideValiditySlots = checkpointValiditySlots
+                , envTemplateOutput = Just templateOut
                 , envApplicationReference = Just applicationRef
                 , envStateReference = Just stateRef
                 , envAttestationReference = Just attestationRef

@@ -8,6 +8,9 @@
 #   1. the --command form, from a caller PATH that holds an extra directory with a marker executable: inside, exactly seven executables, entering prints nothing on
 #      standard error, the marker is not found, ckeri and singular answer --help. Control: on a copy of the tree without the postHook and shellHook lines the
 #      same entry, made without --ignore-environment, must find the marker.
+#   3. the blueprint the shell exports as CKERI_BLUEPRINT is the current build's (compared by the content hash of the file, not by its path), so that a registry command
+#      without --blueprint is of the generation just deployed in the shell. Controls: on a copy that does not export it the variable is empty; on a copy that exports the
+#      deployed generation's file the hash differs.
 #   2. the interactive form, driven through a pseudo-terminal, with a fixture HOME whose .bashrc prepends and appends the marker directory, prints nothing and runs the measurement at the first prompt:
 #      seven executables, marker not found. Control: on a copy without the shellHook line the marker is found.
 set -Eeuo pipefail
@@ -118,3 +121,33 @@ rc=0
 nix develop --quiet --no-write-lock-file --ignore-environment --keep HOME --keep TERM "path:$work/copy3?dir=offchain#demo" --command bash -c true 2>"$work/control3.stderr" || rc=$?
 grep -q 'demo shell: ckeri or singular is not on the PATH' "$work/control3.stderr" || die "control: entering the shell without its ckeri link did not print the diagnostic (exit $rc); standard error: $(cat "$work/control3.stderr")"
 echo "control 3: without the ckeri link the entry says: $(grep 'demo shell:' "$work/control3.stderr" | cut -c1-200)"
+
+# ---- probe 3: the blueprint the shell names is the one of this tree's own build
+# shell_blueprint FLAKE-REFERENCE: what CKERI_BLUEPRINT is inside the --command form of the shell, empty when it is not set
+shell_blueprint() {
+  # a delimited line: the entry of a copy may print more than the command does
+  nix develop --quiet --no-write-lock-file --ignore-environment --keep HOME --keep TERM "$1" --command bash -c 'printf "\nBLUEPRINT[%s]\n" "${CKERI_BLUEPRINT:-}"' 2>/dev/null | sed -n 's/^BLUEPRINT\[\(.*\)\]$/\1/p'
+}
+current=$(nix build --quiet --no-write-lock-file --no-link --print-out-paths "git+file://$repo?dir=offchain#plutus-blueprint")
+[ -f "$current" ] || die "probe 3: the current build's blueprint is not a file: $current"
+want=$(sha256sum <"$current" | cut -d' ' -f1)
+named=$(shell_blueprint "git+file://$repo?dir=offchain#demo")
+[ -n "$named" ] && [ -f "$named" ] || die "probe 3: CKERI_BLUEPRINT inside the shell is '$named', not a file"
+got=$(sha256sum <"$named" | cut -d' ' -f1)
+[ "$got" = "$want" ] || die "probe 3: CKERI_BLUEPRINT names a file of hash $got, the current build's is $want"
+echo "probe 3: CKERI_BLUEPRINT names the current build's blueprint (sha256 $got)"
+# control 4: on a copy that does not export it the variable is empty, so the probe fails
+cp -r "$work/copy" "$work/copy4"
+cp "$repo/offchain/flake.nix" "$work/copy4/offchain/flake.nix"
+sed -i 's/ CKERI_BLUEPRINT=\${demoBlueprint}//; /export CKERI_BLUEPRINT=/d' "$work/copy4/offchain/flake.nix"
+if grep -q 'CKERI_BLUEPRINT=' "$work/copy4/offchain/flake.nix"; then die "control: the export of CKERI_BLUEPRINT was not removed from the copy"; fi
+[ -z "$(shell_blueprint "path:$work/copy4?dir=offchain#demo")" ] || die "control: a copy of the shell that does not export CKERI_BLUEPRINT has it set, so probe 3 cannot fail"
+echo "control 4: on a copy that does not export CKERI_BLUEPRINT it is empty inside the shell"
+# control 5: on a copy that exports the deployed generation's file the hash differs, so the probe tells the two apart
+cp -r "$work/copy" "$work/copy5"
+cp "$repo/offchain/flake.nix" "$work/copy5/offchain/flake.nix"
+sed -i 's/demoBlueprint = e2eWiring.blueprint;/demoBlueprint = keriDeployedBlueprintPath;/' "$work/copy5/offchain/flake.nix"
+grep -q 'demoBlueprint = keriDeployedBlueprintPath;' "$work/copy5/offchain/flake.nix" || die "control: the copy was not changed to the deployed generation's file"
+other=$(shell_blueprint "path:$work/copy5?dir=offchain#demo")
+[ -f "$other" ] && [ "$(sha256sum <"$other" | cut -d' ' -f1)" != "$want" ] || die "control: a copy exporting the deployed generation's file has the current build's hash ('$other'), so probe 3 cannot tell them apart"
+echo "control 5: on a copy that exports the deployed generation's file the hash differs from the current build's"

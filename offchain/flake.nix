@@ -2548,6 +2548,9 @@
           devShells.demo =
             if e2eWiring ? ckeriRunner then
               let
+                # The blueprint of this tree's own build, which the registry commands of a registry deployed in the shell are of; the packaged command's default is the deployed
+                # generation's (#576), and the shell names the current build instead, so that a command without --blueprint is of the generation just deployed
+                demoBlueprint = e2eWiring.blueprint;
                 demoBin = pkgs.runCommand "ckeri-demo-bin" { } ''
                   mkdir -p $out/bin
                   ln -s ${e2eWiring.ckeriRunner}/bin/ckeri $out/bin/ckeri
@@ -2571,12 +2574,13 @@
                 {
                   name = "ckeri-demo";
                   packages = [ demoBin ];
-                  postHook = "export PATH=${demoBin}/bin";
+                  postHook = "export PATH=${demoBin}/bin CKERI_BLUEPRINT=${demoBlueprint}";
                   # an interactive nix develop sources the person's ~/.bashrc before it evaluates shellHook, so this is the last word on the PATH
                   # a recurrence of a shell without its executables names itself: the PATH it found and where ckeri should be
                   # demo-hook-begin
                   shellHook = ''
                     export PATH=${demoBin}/bin
+                    export CKERI_BLUEPRINT=${demoBlueprint}
                     if ! command -v ckeri > /dev/null || ! command -v singular > /dev/null; then
                       echo "demo shell: ckeri or singular is not on the PATH. PATH=$PATH; ckeri should be ${e2eWiring.ckeriRunner}/bin/ckeri" >&2
                     fi

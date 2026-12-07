@@ -64,7 +64,7 @@ import Data.ByteString.Lazy qualified as BL
 import Data.Either (fromLeft, isRight)
 import Data.IORef (modifyIORef', newIORef, readIORef, writeIORef)
 import Data.List (intercalate, isInfixOf, isPrefixOf, isSuffixOf, sortOn)
-import Data.Maybe (fromJust)
+import Data.Maybe (fromJust, isNothing)
 import Paths_cardano_keri (getDataFileName)
 import Singular.CLI.FlagGroup (Signer (..))
 import Singular.CLI.Passphrase (
@@ -763,14 +763,16 @@ runProgram exe wiring extraEnvironment args answer dir = withSystemTempDirectory
                             screen <- B8.unpack <$> readIORef seen
                             done <- readIORef answered
                             case answer of
-                                Just line | not done, terminalPrompt `isSuffixOf` screen -> do
-                                    writeIORef answered True
-                                    BS.hPut handle (line <> "\r")
+                                Just line
+                                    | not done
+                                    , terminalPrompt `isSuffixOf` screen -> do
+                                        writeIORef answered True
+                                        BS.hPut handle (line <> "\r")
                                 _ -> pure ()
                             loop
                         _ -> pure ()
             finished <- timeout 180_000_000 loop
-            when (finished == Nothing) (signalProcess sigKILL pid)
+            when (isNothing finished) (signalProcess sigKILL pid)
             B8.unpack <$> readIORef seen
     status <- timeout 60_000_000 (getProcessStatus True False pid)
     code <- case status of

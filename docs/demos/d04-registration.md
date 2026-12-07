@@ -23,6 +23,10 @@ sequenceDiagram
 
 The intended positive observation is: A registry fold and checkpoint mint share one inception proof. The relevant refusal is: A duplicate registration refuses after the first live AID. These are acceptance criteria, not observed results.
 
+## A recorded rehearsal
+
+A rehearsal of this play on a local development network, with a newcomer and a guide, is recorded in [Registration rehearsal](registration-rehearsal.md). It is a rehearsal on test money, not the confirmed preprod outcome this page waits for.
+
 ## Preprod operator play
 
 Book the signed inception with `ckeri registry register --kli-export`, have a second wallet run `ckeri registry fold` and read the resulting checkpoint. For this planned preprod recording, capture the original booking, fold and refusal of the duplicate. The [worked private-chain journey](../user/registry-journey.md) supplies the full commands and deployment inputs.

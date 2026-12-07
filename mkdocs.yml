@@ -54,6 +54,7 @@ nav:
       - Register and rotate:
           - 23 October — Registry consumer mapping: demos/d02-registry-mapping.md
           - 2026-12-07 — Registry backed registration: demos/d04-registration.md
+          - Registration rehearsal, recorded: demos/registration-rehearsal.md
           - 2026-12-22 — Register then advance: demos/d05-advance.md
       - Operate an identity:
           - 2027-01-06 — Hunter advance and short pool: demos/d06-hunter.md

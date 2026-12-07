@@ -26,7 +26,7 @@ From `register-on-a-local-devnet.md` and `registry-journey.md`:
 ## What is the person's to do (their responsibilities)
 
 - Keep their own KERI identifier and its signed export (the registry never holds their keys; a signed KERI rotation authorises a change, the Cardano wallet only pays: `registry-journey.md`, "Rotate and read again").
-- Keep their own wallet vault and its passphrase **to themselves**; they sign with it. The agent never needs the passphrase (the help of `singular wallet sign`: the passphrase is read from the terminal with the echo off or from a descriptor, and "no output, refusal or trace names it").
+- Keep their own wallet vault and its passphrase **to themselves**; they sign with it. The agent never needs the passphrase (the help of `singular wallet sign`: the passphrase is read from the terminal with the echo off or from a descriptor, and "no output, refusal or trace names it"). `ckeri registry` does the same: with `--vault` and no `--passphrase-fd` it asks at the terminal, once, with the echo off; `--passphrase-fd N` is for scripts.
 - Fold the booked request **before its deadline**; the deadline is the booking's upper bound plus the registry's process time (`registry-journey.md`, "Book the registration and fold the public request", and `--process-time` of `ckeri registry deploy`).
 - Know which network they are on: the local test chain has network magic 42, preprod 1 (the help of `singular submit`).
 

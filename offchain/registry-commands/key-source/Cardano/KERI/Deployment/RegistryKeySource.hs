@@ -6,8 +6,8 @@ Module      : Cardano.KERI.Deployment.RegistryKeySource
 Description : Opening the signer the registry commands sign with
 
 @ckeri registry deploy|register|advance|fold|return@ read their signer through
-Singular's flag group: a payment signing-key file, a wallet vault with the
-descriptor its passphrase is read from, or an external address with the bundle
+Singular's flag group: a payment signing-key file, a wallet vault whose passphrase
+is asked for at the terminal with the echo off (or, for a script, read from the descriptor named with --passphrase-fd), or an external address with the bundle
 file the unsigned transactions go to. This module opens the signer the command
 line named, once, before anything is read or built, and says the payer's address:
 a key file's wallet and a vault's opened wallet give theirs, an external signer
@@ -35,7 +35,6 @@ import Singular.CLI.FlagGroup (OpenedVault (..), Signer (..), signerAddress)
 import Singular.CLI.Passphrase (
     Confirmation (AskOnce),
     PassphraseRefusal,
-    PassphraseSource (..),
     readPassphrase,
     renderPassphraseRefusal,
     sourceFor,
@@ -77,8 +76,6 @@ data SignerRefusal
       KeyFileUnusable FilePath String
     | -- | the external address is not a payment-key address
       ExternalAddressRefused String
-    | -- | a vault, and nothing to read its passphrase from
-      VaultWithoutPassphrase
     | -- | the passphrase could not be taken: Singular's refusal
       PassphraseRefused PassphraseRefusal
     | -- | the vault could not be read or opened: Singular's refusal
@@ -92,8 +89,6 @@ renderSignerRefusal :: SignerRefusal -> String
 renderSignerRefusal = \case
     KeyFileUnusable path why -> "key-file-unusable: " <> path <> ": " <> why
     ExternalAddressRefused why -> why
-    VaultWithoutPassphrase ->
-        "vault-without-passphrase: --vault needs --passphrase-fd, or SINGULAR_PASSPHRASE on a development network"
     PassphraseRefused refusal -> renderPassphraseRefusal refusal
     VaultRefused refusal -> renderVaultRefusal refusal
 
@@ -115,7 +110,6 @@ openSigner magic = \case
     SignerVault vault descriptor ->
         sourceFor magic descriptor >>= \case
             Left refusal -> refuse (PassphraseRefused refusal)
-            Right PassphraseTerminal -> refuse VaultWithoutPassphrase
             Right source -> openVaultWith source vault
     signer@(SignerVaultOpened (OpenedVault wallet)) ->
         pure (Right (OpenedSigner signer (payerOf wallet)))

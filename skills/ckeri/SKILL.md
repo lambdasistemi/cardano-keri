@@ -12,7 +12,7 @@ description: >-
 
 ## Hard rules (always)
 
-1. **Never ask for, read, open, print, log or store a passphrase, a private key, a seed or a vault's content.** Vault files are named by path only. The person signs with their own vault; you show what is being signed first (see `references/signing-checklist.md`).
+1. **Never ask for, read, open, print, log or store a passphrase, a private key, a seed or a vault's content.** Vault files are named by path only. With `--vault` and no `--passphrase-fd`, ckeri asks the person for the passphrase at their own terminal, once, with the echo off: that is the default way to sign, and the passphrase never passes through you. `--passphrase-fd N` is for scripts. The person signs with their own vault; you show what is being signed first (see `references/signing-checklist.md`).
 2. **Secrets and writes**: see `references/read-only-and-secrets.md` before touching anything of the person's.
 3. **No signing or submission on preprod without the deployment owner's written go**, quoted back to you in the conversation. Without it: local devnet only. A mainnet network is refused outright.
 4. **Never build a new transaction to recover a failed submission.** Resend the identical signed bytes (see `references/koios-recovery.md`).

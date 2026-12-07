@@ -8,7 +8,7 @@ How to read this page. Each step gives: the one command to give (angle-bracket w
 
 **Amounts.** Measured on the local chain; the preprod fees of 5 December were lower (premint 2,128,669, booking 1,281,970, fold 709,543, return 449,622 lovelace). Quote them with their bounds; never any other figure.
 
-**Deadlines.** `deadline-ms` of a receipt is milliseconds since 1 January 1970 UTC. The demo does not need a clock time: step 8 prints the time left, and step 9 waits it out with `sleep`. Say that the clock keeps going while the person reads, and that a deadline passed means the fold or the return of that request is no longer what the step says. **Before each command that spends (steps 2, 5, 6, 7 and 9), say once in one sentence:** "If your booking is folded, your 59 test ADA stays in the checkpoint, and the guides describe no way for you to take it back."
+**Deadlines.** Every wait of this page comes from the registry's own terms, not from one fixed number. The **process time** is read once, here: for a registry deployed in step 2 it is the `--process-time` the person typed (240000 milliseconds, four minutes, with this page's terms; the deadline of a booking was observed about that long after it landed, the booking width added); for a given registry it is the process time of its terms (90000, so about a minute and a half). `deadline-ms` of a receipt is milliseconds since 1 January 1970 UTC: to read it as a clock time, divide by 1000 and, in the person's own terminal outside the demo shell (the shell holds no `date`), type `date -u -d @<DEADLINE_MS_DIVIDED_BY_1000>`; the demo itself needs no clock time: step 8 prints the time left and step 9 waits it out with `sleep`. Each wait below says "until the deadline printed by" the step that printed it, with the expected size for the demo terms. Say that the clock keeps going while the person reads, and that a deadline passed means the fold or the return of that request is no longer what the step says. **Before each command that spends (steps 2, 5, 6, 7 and 9), say once in one sentence:** "If your booking is folded, your 59 test ADA stays in the checkpoint, and the guides describe no way for you to take it back."
 
 Roles: **controller** (deploys the registry, books, owns the identifier), **folder** (another party with their own wallet, folds), **returner** (any wallet, returns an expired request). In the demo the person holds all three and signs for each with its own vault.
 
@@ -33,10 +33,15 @@ Roles: **controller** (deploys the registry, books, owns the identifier), **fold
 
 **Ask first, in one question, before anything else: "Does your shell stay open between the commands I give you, or does each command run on its own?"** Every step below is typed by the person in an open terminal, because the prompts for a passphrase need their keyboard; with a tool that runs one command per call, each command is given in the per-command form: `nix develop --ignore-environment --keep HOME --keep TERM 'github:lambdasistemi/cardano-keri/demo-2026-12-09?dir=offchain#demo' --command bash -c 'cd ckeri-demo && <COMMAND>'`, and the person runs it in their own terminal. Each call starts in the folder the person runs it from, not in `ckeri-demo`, so the form itself names the folder once, with the `cd` inside the quotes: it belongs to the tool's wrapper and the person does not type it at an open shell. The folder must exist first: the `mkdir ckeri-demo` below is run once, outside the shell, in the folder the person will run the calls from, and the vaults, `singular.json` and the identifier's export are all in `ckeri-demo`.
 
-First an empty folder, **outside** the demo shell (the shell holds no `mkdir`), then the entry:
+First an empty folder, **outside** the demo shell (the shell holds no `mkdir`). Which lines apply depends on the way of working the first question found out: **a shell that stays open** runs both blocks below, so the shell is entered from inside `ckeri-demo`; **one command per call** runs the first block only, once, in the folder where every call will run, and never the second: each call's form enters `ckeri-demo` itself, so a second `cd` would look for `ckeri-demo/ckeri-demo`.
 
 ```sh
 mkdir ckeri-demo
+```
+
+and, for a shell that stays open only:
+
+```sh
 cd ckeri-demo
 ```
 
@@ -87,7 +92,7 @@ The address is the one value of this step to keep, per wallet (the vault file's 
 
 ## Step 2. Deploy a registry of the demo's own (signs and spends, controller)
 
-**If you were given a registry, skip this step and write its state token into `singular.json` (key `state-token`, as shown at the end of this step).** Its terms are the demo's defaults (registration cost 1000000, minimum tip 500000, process time 90000, booking width 5000, minimum ada 2000000, max equivocators 1); no command of the steps after this one needs them, so do not name them. With a given registry the process time is 90 seconds: steps 5 to 9 have 90 seconds per request instead of about four minutes, so say so before step 4 and book, fold and return without a pause between the commands (not observed on preprod: if a fold is refused because its deadline passed, start again from step 4).
+**If you were given a registry, skip this step and write its state token into `singular.json` (key `state-token`, as shown at the end of this step).** Its terms are the demo's defaults (registration cost 1000000, minimum tip 500000, process time 90000, booking width 5000, minimum ada 2000000, max equivocators 1); no command of the steps after this one needs them, so do not name them. A given registry's process time is 90000 milliseconds, about a minute and a half, so every wait below is that long instead of four minutes: request 1 must be folded within about a minute and a half of its booking, and the return of request 2 still waits for its own deadline (steps 8 and 9, the refusal before it and the success after it, as on the other route). Not observed on preprod: if a fold is refused because its deadline passed, start again from step 4.
 
 The registry's terms are chosen once, here; they stay on the line because they belong to this one command. Say them in plain words: the registration cost (what a booking pays the registry, in lovelace), the minimum tip (what the folder keeps for folding), the process time (how long, in milliseconds, a booking stays open before it can be returned), the booking width, the minimum ada of an output, and how many historical witnesses may sign conflicting rotations (here 1).
 
@@ -171,7 +176,7 @@ Asks `Passcode:` once and prints nothing else. It writes **one file in the folde
 
 1. The whole order, with the two requests named, before the person starts any clock: "book request 1, book request 2, fold request 1, the fold of request 2 is refused, the early return of request 2 is refused, the return of request 2 after its deadline, then two more booking attempts that are refused, and a final read of the checkpoint." Say why the identifier is booked twice: the second booking is the one the fold refuses and the one returned after its deadline. (Do not fold after the first booking.)
 2. "One booking is two transactions, so the receipt will show two: first the premint, the proof of your identifier (fees about 2.13 million lovelace), then the booking itself (fees about 2.49 million). The booking locks 60.5 tADA."
-3. "A booking can be folded for about four minutes from the moment it lands. Request 2 is booked and request 1 folded within that window; the person reads the passphrase prompts as part of the time."
+3. "A booking can be folded until the deadline printed by its own receipt (`deadline-ms`): about the registry's process time after it lands, four minutes with the terms of step 2, about a minute and a half for a given registry. Request 2 is booked and request 1 folded within that window; the person reads the passphrase prompts as part of the time."
 4. The deposit sentence: "If your booking is folded, your 59 test ADA stays in the checkpoint, and the guides describe no way for you to take it back."
 
 Costs, measured (local chain): locks one **request of 60,500,000 lovelace** (deposit 59,000,000, registration cost 1,000,000, minimum tip 500,000) and pays fees of about **4.62 million** (premint 2,132,761 plus booking 2,484,286). The wallet must hold at least the request plus fees in **one** output.
@@ -188,7 +193,7 @@ The step 4 command again, verbatim. Expected: success again, a **different** `bo
 
 ## Step 6. Fold request 1 (signs and spends, folder)
 
-Quickly: the fold of request 1 must land before its deadline, about four minutes after it was booked.
+Quickly: the fold of request 1 must land before the deadline printed by step 4 (`deadline-ms` of request 1): about four minutes after it was booked with the terms of step 2, about a minute and a half for a given registry.
 
 ```sh
 ckeri registry fold --vault folder.vault --pending <REQUEST_1>
@@ -216,7 +221,7 @@ Observed, exit 10: `no request can be folded: 1 request was found and it is refu
 ckeri registry return --vault returner.vault --request <REQUEST_2>
 ```
 
-Observed, exit 10, before any transaction: `deadline-not-reached: the request's deadline is 1796672730300 ms, the chain's tip slot starts at 1796672506700 ms and the machine reads 1796672506790 ms; the request can be returned from 1796672730300 ms` and `nothing was submitted; nothing was spent`. **The time left is the first number minus the second, divided by 1000**: here 223,600 ms, about 224 seconds. Give that arithmetic to the person in the person's own numbers, and add 30 seconds.
+Observed, exit 10, before any transaction: `deadline-not-reached: the request's deadline is 1796672730300 ms, the chain's tip slot starts at 1796672506700 ms and the machine reads 1796672506790 ms; the request can be returned from 1796672730300 ms` and `nothing was submitted; nothing was spent`. **The time left is the first number minus the second, divided by 1000**: here 223,600 ms, about 224 seconds. Give that arithmetic to the person in the person's own numbers, and add 30 seconds. Expect about a minute and a half less the time already spent for a given registry, and about four minutes less for a registry of step 2. If the command succeeds instead of refusing, the deadline had already passed: the return of step 9 is done, say that the early refusal was not seen, and go to step 10.
 
 ## Step 9. Wait for the deadline, then return the expired duplicate (signs and spends, returner)
 
@@ -224,7 +229,7 @@ Observed, exit 10, before any transaction: `deadline-not-reached: the request's 
 sleep <SECONDS>
 ```
 
-(`<SECONDS>` is the time left from step 8 plus 30; the command signs and spends nothing.) Then the return command of step 8 again, unchanged. Expected (observed, exit 0, 3.5 s): `registry return success`, and in the receipt `return-transaction`, `refund-address` (the controller's), **`refund-lovelace` 60,000,000**, **`tip-lovelace` 500,000**, `return-fee` (787,127 measured; 449,622 on preprod on 5 December), `return-request` equal to request 2. Ask for the three values to record: the return transaction, the refund and the tip.
+(`<SECONDS>` is the time left from step 8 plus 30, that is, until request 2's deadline printed by step 5; the command signs and spends nothing.) Then the return command of step 8 again, unchanged. Expected (observed, exit 0, 3.5 s): `registry return success`, and in the receipt `return-transaction`, `refund-address` (the controller's), **`refund-lovelace` 60,000,000**, **`tip-lovelace` 500,000**, `return-fee` (787,127 measured; 449,622 on preprod on 5 December), `return-request` equal to request 2. Ask for the three values to record: the return transaction, the refund and the tip.
 
 ## Step 10. Rows b and c: a further booking is refused, and so is a deposit below the floor (signs nothing)
 

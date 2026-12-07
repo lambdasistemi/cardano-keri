@@ -597,6 +597,7 @@ library cli
     Cardano.KERI.CLI.Backend.Endpoint
     Cardano.KERI.CLI.Backend.Koios
     Cardano.KERI.CLI.Backend.Local
+    Cardano.KERI.CLI.SharedSettings
     Cardano.KERI.Deployment.Verify
 
 executable ckeri

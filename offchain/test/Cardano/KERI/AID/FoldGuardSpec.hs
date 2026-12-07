@@ -16,7 +16,7 @@ import Cardano.KERI.AID.E2E.FoldGuard (
     bookingRefusal,
     foldRefusal,
  )
-import Cardano.KERI.AID.E2E.Rejection (ExpiredInterval (..), ExpiredValidityInterval (..), Verdict (..), classifyRejection, consumedInputAlone, expiredInterval, ledgerRejection, refuseExpiry, refuseExpiryBeside, renderExpiry, retryExpiredWith, retryableExpiry, withoutExpiry)
+import Cardano.KERI.AID.E2E.Rejection (ExpiredInterval (..), ExpiredValidityInterval (..), Verdict (..), classifyRejection, consumedInputAlone, expiredInterval, ledgerRejection, refuseExpiry, refuseExpiryBeside, refuseSpentInterval, renderExpiry, retryExpiredWith, retryableExpiry, withoutExpiry)
 import Control.Exception (IOException, throwIO, try)
 import Data.ByteString (ByteString)
 import Data.ByteString.Char8 qualified as B8
@@ -241,6 +241,24 @@ specExpiryDecisions = describe "the harness retries only a sole confirmed expiry
                 if n < 2 then throwIO (ExpiredValidityInterval "step" (ExpiredInterval 1 2 3) True) else pure ("interval of attempt " <> show n)
         accepted `shouldBe` "interval of attempt 2"
         readIORef attempts >>= (`shouldBe` 2)
+    it "does not submit a body whose interval the tip has already reached the end of, and runs the step again" $ do
+        let spent tip = try @ExpiredValidityInterval (refuseSpentInterval "step" 1521 1592 tip)
+        before <- spent 1591
+        either (const False) (const True) before `shouldBe` True
+        atEnd <- spent 1592
+        either (\(ExpiredValidityInterval label expiry alone) -> (label, expiry, alone)) (const ("", ExpiredInterval 0 0 0, False)) atEnd
+            `shouldBe` ("step", ExpiredInterval 1521 1592 1592, True)
+        past <- spent 1700
+        either (\(ExpiredValidityInterval _ expiry _) -> expiry) (const (ExpiredInterval 0 0 0)) past `shouldBe` ExpiredInterval 1521 1592 1700
+        attempts <- newIORef (0 :: Int)
+        submitted <- newIORef (0 :: Int)
+        _ <-
+            retryExpiredWith (\_ -> pure ()) 3 "step" $ do
+                n <- atomicModifyIORef' attempts (\k -> (k + 1, k + 1))
+                refuseSpentInterval "step" 1521 1592 (if n < 2 then 1593 else 1530)
+                atomicModifyIORef' submitted (\k -> (k + 1, ()))
+        readIORef attempts >>= (`shouldBe` 2)
+        readIORef submitted >>= (`shouldBe` 1)
     it "stops after the attempts it was given, and does not run again for anything else" $ do
         counted <- newIORef (0 :: Int)
         exhausted <-

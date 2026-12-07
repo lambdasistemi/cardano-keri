@@ -713,14 +713,14 @@ terminalPrompt = "Vault passphrase: "
 runBuilt :: Wiring -> [(String, String)] -> [String] -> Maybe ByteString -> FilePath -> IO Ran
 runBuilt wiring extraEnvironment args answer dir = do
     exe <- builtCommand
-    runProgram exe wiring extraEnvironment args answer dir
+    runUnderTerminal exe wiring extraEnvironment args answer dir
 
 {- | Run a program in a directory. A prompt that ends the screen is answered once with the line given, as a person types it: the answer is sent when the prompt is on the
 screen, so the terminal's echo is the program's to have turned off. The run is bounded. Each run captures its standard output and standard error in files of its own,
 made for the run, so what a run left is what that run wrote.
 -}
-runProgram :: FilePath -> Wiring -> [(String, String)] -> [String] -> Maybe ByteString -> FilePath -> IO Ran
-runProgram exe wiring extraEnvironment args answer dir = withSystemTempDirectory "registry-terminal-run" $ \captures -> do
+runUnderTerminal :: FilePath -> Wiring -> [(String, String)] -> [String] -> Maybe ByteString -> FilePath -> IO Ran
+runUnderTerminal exe wiring extraEnvironment args answer dir = withSystemTempDirectory "registry-terminal-run" $ \captures -> do
     inherited <- getEnvironment
     let environment =
             [kv | kv@(name, _) <- inherited, not ("CKERI_" `isPrefixOf` name), name /= passphraseVariable, name /= "TERM"]
@@ -907,8 +907,8 @@ terminalSpec = describe "#659 the built ckeri at a terminal" $ beforeAll termina
             claim [] "standard error that is not a terminal is more than the banner" (ranStderr quiet) ((== [bannerLine]) . lines)
     it "T3 control: a run that prints nothing on standard output after one that printed a receipt is seen" $ \_ ->
         withSystemTempDirectory "registry-terminal" $ \dir -> do
-            printing <- runProgram "/bin/sh" NoTerminal [] ["-c", "echo receipt"] Nothing dir
-            silent <- runProgram "/bin/sh" NoTerminal [] ["-c", ":"] Nothing dir
+            printing <- runUnderTerminal "/bin/sh" NoTerminal [] ["-c", "echo receipt"] Nothing dir
+            silent <- runUnderTerminal "/bin/sh" NoTerminal [] ["-c", ":"] Nothing dir
             ranStdout printing `shouldBe` "receipt\n"
             ranStdout silent `shouldBe` ""
             (ranStdout silent == ranStdout printing) `shouldBe` False
@@ -941,14 +941,14 @@ terminalSpec = describe "#659 the built ckeri at a terminal" $ beforeAll termina
         it "control: a program that echoes what is typed is caught, and the failure holds no passphrase" $ \(passphrase, _) ->
             withSystemTempDirectory "registry-terminal" $ \dir -> do
                 -- a prompt, a line read with the terminal's echo as it is: on
-                ran <- runProgram "/bin/sh" AllOnTerminal [] ["-c", "printf 'Vault passphrase: '; read line; echo done"] (Just passphrase) dir
+                ran <- runUnderTerminal "/bin/sh" AllOnTerminal [] ["-c", "printf 'Vault passphrase: '; read line; echo done"] (Just passphrase) dir
                 streamsShowing [passphrase] ran `shouldBe` ["the screen"]
                 let message = leakMessage [passphrase] ran
                 fmap (isInfixOf "the passphrase appeared on the screen") message `shouldBe` Just True
                 fmap (B8.unpack passphrase `isInfixOf`) message `shouldBe` Just False
         it "control: a program that turns the echo off is not caught" $ \(passphrase, _) ->
             withSystemTempDirectory "registry-terminal" $ \dir -> do
-                ran <- runProgram "/bin/sh" AllOnTerminal [] ["-c", "stty -echo; printf 'Vault passphrase: '; read line; echo done"] (Just passphrase) dir
+                ran <- runUnderTerminal "/bin/sh" AllOnTerminal [] ["-c", "stty -echo; printf 'Vault passphrase: '; read line; echo done"] (Just passphrase) dir
                 leakMessage [passphrase] ran `shouldBe` Nothing
   where
     withoutBlueprint args = case break (== "--blueprint") args of

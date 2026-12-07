@@ -40,6 +40,8 @@ mkdir ckeri-demo
 cd ckeri-demo
 ```
 
+Every command of this page is typed at a terminal, with its input as it comes from the keyboard: not redirected from a file, not piped, not run by a script (kli and ckeri ask for a passphrase or passcode at the terminal, and `kli` itself would read an ordinary input line where there is no terminal).
+
 Entry (typed as written; it clears the person's environment, keeps `HOME` and `TERM`, and prints nothing; the first time it unpacks and builds for several minutes): `nix develop --ignore-environment --keep HOME --keep TERM 'github:lambdasistemi/cardano-keri/demo-2026-12-09?dir=offchain#demo'`. Then, inside it, the check:
 
 ```sh

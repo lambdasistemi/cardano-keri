@@ -52,7 +52,7 @@ import Singular.CLI.Promise (matchesOutput, renderPromise)
 import Singular.CLI.Receipt (OutcomeClass (..))
 import Singular.CLI.Session (WriteContext (..), confirmedTx, expecting, koiosEnv, submitBuilt)
 import Singular.CLI.Steps (observeOutput, stateWrite)
-import Singular.CLI.Trace (Trace, noTraceRequest, withTracing)
+import Singular.CLI.Trace (Trace, TraceLevel (..), TraceRequest (..), noTraceRequest, withTracing)
 import Singular.Registry.LedgerProvider (Asset)
 import Singular.Registry.ProviderSettings (ProviderSettings)
 import System.Exit (exitWith)
@@ -126,11 +126,12 @@ fieldsOfLines ls = [(T.pack label, toJSON (drop 2 rest)) | l <- ls, let (label, 
         go acc (c : more) = go (c : acc) more
         go acc [] = (reverse acc, "")
 
-{- | Run a command with the tracing Singular's own commands run with: the protocol steps of the command (built, submitted, waiting, confirmed, and the command's start and
-end) on standard error when it is a terminal, and nothing when it is not. The tracer is the one Singular composes ('withTracing'), over the standard error of the
-process, with no tracing control named: the receipt on standard output and the exit status are as they were.
+{- | Run a command with the tracing Singular's own commands run with: on standard error when it is a terminal, each transaction of the command as it is built, signed, submitted and
+confirmed, and the command's end; and nothing when it is not. The tracer is the one Singular composes ('withTracing'), over the standard error of the process. The commands of
+this program have no protocol events of their own, so the terminal level is the one that shows the transactions (Singular's default shows only the protocol events). The receipt on
+standard output and the exit status are as they were.
 -}
 withCommandTracing :: (Tracer IO Trace -> IO a) -> IO a
 withCommandTracing body = do
     terminal <- fromRight False <$> try @IOException (hIsTerminalDevice stderr)
-    withTracing (Just stderr) terminal Nothing noTraceRequest body
+    withTracing (Just stderr) terminal Nothing (if terminal then noTraceRequest{requestLevel = Just TraceHow} else noTraceRequest) body

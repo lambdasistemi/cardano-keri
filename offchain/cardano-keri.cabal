@@ -985,6 +985,7 @@ test-suite cli-tests
     Cardano.KERI.CLI.Backend.LocalSpec
     Cardano.KERI.CLI.CommandSurfaceSpec
     Cardano.KERI.CLI.ProductionSpec
+    Cardano.KERI.CLI.ReadSettingsSpec
     Cardano.KERI.CLI.RegistryAwareDeploymentSpec
     Cardano.KERI.CLI.RegistryCommandLineSpec
     Cardano.KERI.CLI.RegistrySelectorSpec
@@ -1014,6 +1015,7 @@ test-suite cli-tests
     , cardano-node-clients
     , cardano-node-clients:utxo-indexer-lib
     , containers
+    , directory
     , filepath
     , hspec                                    >=2.11 && <2.12
     , http-types

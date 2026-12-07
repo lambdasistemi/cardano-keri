@@ -323,6 +323,38 @@ else
 fi
 rm -rf "$workdir" "$(dirname "$bare")"
 
+# 13. #312: the replacement of a leftover release branch needs the knowledge
+#     that no PR is open.  When the listing itself fails, the run stops and
+#     origin keeps what it held.
+workdir="$(mktemp -d)"; bare="$(mktemp -d)/origin.git"
+setup_repo "$workdir" "$bare"
+main_branch="$(git -C "$workdir" branch --show-current)"
+git -C "$workdir" checkout -q -b leftover
+echo "earlier attempt" >> "$workdir/CHANGELOG.md"
+git -C "$workdir" commit -q -am "chore(release): earlier attempt at 0.1.1"
+git -C "$workdir" push -q origin leftover:release/cabal-release
+leftover_sha="$(git -C "$workdir" rev-parse HEAD)"
+git -C "$workdir" checkout -q "$main_branch"
+git -C "$workdir" branch -q -D leftover
+echo "fix" >> "$workdir/file.txt"
+git -C "$workdir" add .
+git -C "$workdir" commit -q -m "fix: correct edge case in parser"
+mkdir -p "$workdir/bin"
+printf '#!/usr/bin/env bash\nexit 1\n' > "$workdir/bin/gh"
+chmod +x "$workdir/bin/gh"
+
+set +e
+output="$(cd "$workdir" && PATH="$workdir/bin:$PATH" scripts/release/plan 2>&1)"
+rc=$?
+set -e
+
+if [[ $rc -ne 0 && "$(git -C "$bare" rev-parse refs/heads/release/cabal-release)" == "$leftover_sha" ]]; then
+  pass "#312: PR listing fails → the run stops and origin keeps its release branch"
+else
+  fail "#312: PR listing fails → rc=$rc, origin's release branch moved: $output"
+fi
+rm -rf "$workdir" "$(dirname "$bare")"
+
 echo ""
 if [[ $FAIL -ne 0 ]]; then
   echo "plan tests: FAILED" >&2

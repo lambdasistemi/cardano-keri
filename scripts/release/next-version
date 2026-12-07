@@ -42,14 +42,22 @@ range="${last_tag}..HEAD"
 
 bump="patch"
 
+# The history is read to the end into variables before any check looks at it.
+# A `git log | grep -q` pipeline lets grep leave at its first match while git
+# is still writing; under pipefail the SIGPIPE of git makes the test false,
+# and the bump silently falls to patch on any history larger than a pipe
+# buffer.  The checks below depend only on what the commits say.
+subjects="$(git log --format='%s' "$range")"
+bodies="$(git log --format='%b' "$range")"
+
 # Breaking: ! suffix on type/scope  (feat!:, fix(scope)!:, etc.)
-if git log --format='%s' "$range" | grep -qE '^[a-z]+(\([^)]*\))?!:'; then
+if grep -qE '^[a-z]+(\([^)]*\))?!:' <<<"$subjects"; then
   bump="breaking"
 # Breaking: BREAKING CHANGE line in the commit body
-elif git log --format='%b' "$range" | grep -q '^BREAKING CHANGE:'; then
+elif grep -q '^BREAKING CHANGE:' <<<"$bodies"; then
   bump="breaking"
 # Feature: feat or feat(scope)
-elif git log --format='%s' "$range" | grep -qE '^feat(\([^)]*\))?:'; then
+elif grep -qE '^feat(\([^)]*\))?:' <<<"$subjects"; then
   bump="feature"
 fi
 

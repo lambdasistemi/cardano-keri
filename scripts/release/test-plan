@@ -266,6 +266,63 @@ else
 fi
 rm -rf "$workdir" "$(dirname "$bare")"
 
+# 12. #312: a CLOSED release PR leaves release/cabal-release on origin at a
+#     commit the new release commit does not descend from, and no PR is open.
+#     The planner must still push the new release commit and open the PR.
+workdir="$(mktemp -d)"; bare="$(mktemp -d)/origin.git"
+setup_repo "$workdir" "$bare"
+main_branch="$(git -C "$workdir" branch --show-current)"
+
+# The leftover: a release commit of an earlier attempt, pushed and never merged.
+git -C "$workdir" checkout -q -b leftover
+echo "earlier attempt" >> "$workdir/CHANGELOG.md"
+git -C "$workdir" commit -q -am "chore(release): earlier attempt at 0.1.1"
+git -C "$workdir" push -q origin leftover:release/cabal-release
+leftover_sha="$(git -C "$workdir" rev-parse HEAD)"
+git -C "$workdir" checkout -q "$main_branch"
+git -C "$workdir" branch -q -D leftover
+
+# New work on main, and a gh that lists no open PR and records every call.
+echo "fix" >> "$workdir/file.txt"
+git -C "$workdir" add .
+git -C "$workdir" commit -q -m "fix: correct edge case in parser"
+mkdir -p "$workdir/bin"
+cat > "$workdir/bin/gh" <<GHSTUB
+#!/usr/bin/env bash
+echo "\$*" >> "$workdir/gh.log"
+case "\$1 \$2" in
+  "pr create") echo "https://github.com/test/test/pull/1" ;;
+esac
+GHSTUB
+chmod +x "$workdir/bin/gh"
+
+set +e
+output="$(cd "$workdir" && PATH="$workdir/bin:$PATH" scripts/release/plan 2>&1)"
+rc=$?
+set -e
+
+remote_subject="$(git -C "$bare" log -1 --format=%s refs/heads/release/cabal-release 2>/dev/null || true)"
+remote_sha="$(git -C "$bare" rev-parse refs/heads/release/cabal-release 2>/dev/null || true)"
+
+if [[ $rc -eq 0 ]]; then
+  pass "#312: leftover release branch, no open PR → the planner succeeds"
+else
+  fail "#312: leftover release branch, no open PR → rc=$rc: $output"
+fi
+
+if [[ "$remote_subject" == "chore(release): prepare 0.1.1" && "$remote_sha" != "$leftover_sha" ]]; then
+  pass "#312: origin's release/cabal-release carries the new release commit"
+else
+  fail "#312: origin's release/cabal-release is '$remote_subject' at $remote_sha (leftover $leftover_sha): $output"
+fi
+
+if grep -q '^pr create ' "$workdir/gh.log" 2>/dev/null; then
+  pass "#312: the release PR was opened"
+else
+  fail "#312: the release PR was not opened: $output"
+fi
+rm -rf "$workdir" "$(dirname "$bare")"
+
 echo ""
 if [[ $FAIL -ne 0 ]]; then
   echo "plan tests: FAILED" >&2

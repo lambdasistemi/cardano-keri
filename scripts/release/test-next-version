@@ -82,6 +82,57 @@ assert_bump() {
   rm -rf "$tmpdir"
 }
 
+# assert_bump_large <description> <current-version> <expected> <kind> <newest-msg>
+# #651: the commits since the tag are far larger than a pipe buffer and the
+# commit that decides the bump is the NEWEST one, so `git log` still has most
+# of its output to write when the first match is found.  <kind> says which
+# part of the old commits is large: "subject" or "body".  The fixture refuses
+# to run on a history that does not exceed 256 KiB of the inspected text.
+assert_bump_large() {
+  local desc="$1" current="$2" expected="$3" kind="$4" newest="$5"
+
+  local tmpdir
+  tmpdir="$(mktemp -d)"
+  git -C "$tmpdir" init -q
+  git -C "$tmpdir" config user.email "test@test.com"
+  git -C "$tmpdir" config user.name "Test"
+  echo "init" > "$tmpdir/file.txt"
+  git -C "$tmpdir" add .
+  git -C "$tmpdir" commit -q -m "init"
+  git -C "$tmpdir" tag "v${current}"
+
+  local filler i
+  filler="$(head -c 4000 /dev/zero | tr '\0' 'x')"
+  for i in $(seq 1 100); do
+    if [[ "$kind" == "subject" ]]; then
+      git -C "$tmpdir" commit -q --allow-empty -m "fix: ${i} ${filler}"
+    else
+      git -C "$tmpdir" commit -q --allow-empty -m "fix: ${i}" -m "${filler}"
+    fi
+  done
+  git -C "$tmpdir" commit -q --allow-empty -m "$newest"
+
+  local fmt size
+  if [[ "$kind" == "subject" ]]; then fmt='%s'; else fmt='%b'; fi
+  size="$(git -C "$tmpdir" log --format="$fmt" "v${current}..HEAD" | wc -c)"
+  if [[ "$size" -le 262144 ]]; then
+    fail "$desc: fixture history is only $size bytes of $kind text, not over 256 KiB"
+    rm -rf "$tmpdir"
+    return
+  fi
+
+  local actual
+  actual="$(cd "$tmpdir" && "$NEXT_VERSION" "$current")" || actual="<exit $?>"
+
+  if [[ "$actual" == "$expected" ]]; then
+    pass "$desc: $current → $actual ($size bytes of $kind text)"
+  else
+    fail "$desc: expected $expected, got $actual (current=$current, $size bytes of $kind text)"
+  fi
+
+  rm -rf "$tmpdir"
+}
+
 # ── fixture cases ─────────────────────────────────────────────────────
 
 echo "=== next-version fixture tests ==="
@@ -123,6 +174,20 @@ assert_bump "breaking ! in 1.x → major" "1.2.3" "2.0.0" \
 assert_bump "chore-only → patch" "0.5.0" "0.5.1" \
   "chore: update CI config" \
   "docs: fix typo in README"
+
+# 9. #651: a large history since the tag, the deciding commit the newest.
+#    Each check of next-version must classify by what the commits say, not
+#    by whether `git log` finished writing before the match was found.
+assert_bump_large "large history, breaking ! subject → minor" "0.4.0" "0.5.0" subject \
+  "feat!: replace the committed parameters"
+assert_bump_large "large history, feat subject → minor" "0.4.0" "0.5.0" subject \
+  "feat: add the new endpoint"
+assert_bump_large "large history, BREAKING CHANGE body → minor" "0.4.0" "0.5.0" body \
+  $'fix: rework the loader\n\nBREAKING CHANGE: the file format changed'
+assert_bump_large "large history, patch-only (control) → patch" "0.4.0" "0.4.1" subject \
+  "fix: correct the rounding"
+assert_bump_large "large history of bodies, patch-only (control) → patch" "0.4.0" "0.4.1" body \
+  "fix: correct the rounding"
 
 echo ""
 if [[ $FAIL -ne 0 ]]; then

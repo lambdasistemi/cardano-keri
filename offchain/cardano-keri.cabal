@@ -653,6 +653,7 @@ test-suite deployment-tests
     Cardano.KERI.Deployment.LedgerEvaluation
     Cardano.KERI.Deployment.ManifestSpec
     Cardano.KERI.Deployment.ParityOracle.Capture
+    Cardano.KERI.Deployment.ReadSettingsBuiltSpec
     Cardano.KERI.Deployment.RecordedHistory
     Cardano.KERI.Deployment.ReferenceInception
     Cardano.KERI.Deployment.RegistrationEvidenceSpec
@@ -701,7 +702,6 @@ test-suite deployment-tests
     Cardano.KERI.Deployment.RegistryTokenFixture
     Cardano.KERI.Deployment.RegistryTransactionDumpSpec
     Cardano.KERI.Deployment.RegistryTransactionsSpec
-    Cardano.KERI.Deployment.ReadSettingsBuiltSpec
     Cardano.KERI.Deployment.RegistryVaultSpec
     Cardano.KERI.Deployment.RegistryWriterEvidenceSpec
     Cardano.KERI.Deployment.ReleaseTermsSpec
@@ -761,12 +761,12 @@ test-suite deployment-tests
     , plutus-core
     , plutus-ledger-api
     , plutus-ledger-api:plutus-ledger-api-testlib
+    , process
     , serialise
     , singular-registry
     , singular-registry:koios-http
     , singular-registry:local-services
     , singular-registry:registry-cli
-    , process
     , temporary
     , text
     , time

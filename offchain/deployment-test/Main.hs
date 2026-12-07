@@ -158,5 +158,6 @@ suite = hspec $ do
     RegistrySingularSignerSpec.spec
     ReleaseTermsSpec.spec
     RegistryVaultSpec.spec
+    RegistryVaultSpec.terminalSpec
     ScriptAritySpec.spec
     TransactionRuntimeSpec.spec

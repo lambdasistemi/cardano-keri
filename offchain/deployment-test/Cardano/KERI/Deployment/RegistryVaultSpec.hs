@@ -17,6 +17,7 @@ to the choice of a key source are spelled here.
 -}
 module Cardano.KERI.Deployment.RegistryVaultSpec (
     spec,
+    terminalSpec,
     Outcome (..),
     inTwoDirectories,
     lockedPath,
@@ -61,8 +62,8 @@ import Data.ByteString qualified as BS
 import Data.ByteString.Char8 qualified as B8
 import Data.ByteString.Lazy qualified as BL
 import Data.Either (fromLeft, isRight)
-import Data.IORef (modifyIORef', newIORef, readIORef)
-import Data.List (isInfixOf)
+import Data.IORef (modifyIORef', newIORef, readIORef, writeIORef)
+import Data.List (isInfixOf, isPrefixOf, isSuffixOf)
 import Data.Maybe (fromJust)
 import Paths_cardano_keri (getDataFileName)
 import Singular.CLI.FlagGroup (Signer (..))
@@ -82,15 +83,18 @@ import Singular.CLI.Vault (
     vaultWorkFactor,
  )
 import System.Directory (createDirectory, listDirectory, removeFile, withCurrentDirectory)
-import System.Environment (getEnv, lookupEnv, setEnv, unsetEnv)
+import System.Environment (getEnv, getEnvironment, lookupEnv, setEnv, unsetEnv)
 import System.Exit (ExitCode (..))
 import System.FilePath (takeDirectory, takeFileName, (</>))
 import System.INotify (Event (..), EventVariety (..), addWatch, initINotify, killINotify)
-import System.IO (hClose, hPutStrLn, stderr, stdout)
+import System.IO (BufferMode (NoBuffering), hClose, hPutStrLn, hSetBinaryMode, hSetBuffering, stderr, stdout)
 import System.IO.Error (isPermissionError)
 import System.IO.Temp (withSystemTempDirectory)
 import System.Posix.Files (createNamedPipe, setFileMode)
-import System.Posix.IO (OpenMode (ReadWrite), closeFd, createPipe, defaultFileFlags, fdToHandle, openFd)
+import System.Posix.IO (OpenFileFlags (..), OpenMode (ReadWrite, WriteOnly), closeFd, createPipe, defaultFileFlags, dupTo, fdToHandle, openFd, stdError, stdInput, stdOutput)
+import System.Posix.Process (ProcessStatus (..), createSession, executeFile, forkProcess, getProcessStatus)
+import System.Posix.Signals (sigKILL, signalProcess)
+import System.Posix.Terminal (getSlaveTerminalName, openPseudoTerminal)
 import System.Posix.Types (Fd (..))
 import System.Timeout (timeout)
 import Test.Hspec
@@ -676,3 +680,212 @@ signerOf given = case (givenFile given, givenVault given) of
     (Just path, _) -> SignerKeyFile path
     (Nothing, Just vault) -> SignerVault vault (givenDescriptor given)
     (Nothing, Nothing) -> SignerKeyFile ""
+
+-- ---------------------------------------------------------------------
+-- The built command at a terminal (#659)
+-- ---------------------------------------------------------------------
+
+{- | The command these examples run: the built @ckeri@, named by the runner. They run it as a person's shell does, under a pseudo-terminal that is its
+controlling terminal, with a vault made here under a passphrase made for the run, and no secret is read from the screen it leaves.
+-}
+builtCommand :: IO FilePath
+builtCommand = lookupEnv "KERI_CKERI_EXE" >>= maybe (fail "KERI_CKERI_EXE names the built ckeri these examples run, and it is not set") pure
+
+-- | Which of the command's streams are the terminal: all of them, only standard error (receipts on a file), or none (both on files).
+data Wiring = AllOnTerminal | ErrorOnTerminal | NoTerminal
+    deriving (Eq)
+
+-- | What a run left: its status, what the terminal showed (carriage returns removed), and the files of the streams that were not the terminal.
+data Ran = Ran
+    { ranStatus :: ExitCode
+    , ranScreen :: String
+    , ranStdout :: String
+    , ranStderr :: String
+    }
+
+terminalPrompt :: String
+terminalPrompt = "Vault passphrase: "
+
+{- | Run the built command in a directory. A prompt that ends the screen is answered once with the line given, as a person types it: the answer is sent
+when the prompt is on the screen, so the terminal's echo is the command's to have turned off. The run is bounded.
+-}
+runBuilt :: Wiring -> [(String, String)] -> [String] -> Maybe ByteString -> FilePath -> IO Ran
+runBuilt wiring extraEnvironment args answer dir = do
+    exe <- builtCommand
+    inherited <- getEnvironment
+    let environment =
+            [kv | kv@(name, _) <- inherited, not ("CKERI_" `isPrefixOf` name), name /= passphraseVariable, name /= "TERM"]
+                <> [("TERM", "dumb"), ("HOME", dir), ("XDG_STATE_HOME", dir </> "state")]
+                <> extraEnvironment
+        outFile = dir </> "stdout"
+        errFile = dir </> "stderr"
+    terminal <- if wiring == NoTerminal then pure Nothing else Just <$> openPseudoTerminal
+    slaveName <- traverse (getSlaveTerminalName . fst) terminal
+    pid <- forkProcess $ do
+        _ <- createSession
+        -- the first terminal a session leader opens, without asking not to, is its controlling terminal
+        tty <- traverse (\name -> openFd name ReadWrite defaultFileFlags) slaveName
+        devNull <- openFd "/dev/null" ReadWrite defaultFileFlags
+        out <- openFd outFile WriteOnly defaultFileFlags{creat = Just 0o600}
+        err <- openFd errFile WriteOnly defaultFileFlags{creat = Just 0o600}
+        let (input, output, errors) = case (wiring, tty) of
+                (AllOnTerminal, Just t) -> (t, t, t)
+                (ErrorOnTerminal, Just t) -> (devNull, out, t)
+                _ -> (devNull, out, err)
+        _ <- dupTo input stdInput
+        _ <- dupTo output stdOutput
+        _ <- dupTo errors stdError
+        mapM_ (closeFd . fst) terminal
+        executeFile exe False args (Just environment)
+    mapM_ (closeFd . snd) terminal
+    shown <- case terminal of
+        Nothing -> pure ""
+        Just (master, _) -> do
+            handle <- fdToHandle master
+            hSetBinaryMode handle True
+            hSetBuffering handle NoBuffering
+            seen <- newIORef BS.empty
+            answered <- newIORef False
+            let loop = do
+                    chunk <- try @IOException (BS.hGetSome handle 4096)
+                    case chunk of
+                        Right bytes | not (BS.null bytes) -> do
+                            modifyIORef' seen (<> bytes)
+                            screen <- B8.unpack <$> readIORef seen
+                            done <- readIORef answered
+                            case answer of
+                                Just line | not done, terminalPrompt `isSuffixOf` screen -> do
+                                    writeIORef answered True
+                                    BS.hPut handle (line <> "\r")
+                                _ -> pure ()
+                            loop
+                        _ -> pure ()
+            finished <- timeout 180_000_000 loop
+            when (finished == Nothing) (signalProcess sigKILL pid)
+            B8.unpack <$> readIORef seen
+    status <- timeout 60_000_000 (getProcessStatus True False pid)
+    code <- case status of
+        Just (Just (Exited code)) -> pure code
+        _ -> signalProcess sigKILL pid >> fail "the built command did not end"
+    out <- B8.unpack <$> BS.readFile outFile
+    err <- B8.unpack <$> BS.readFile errFile
+    pure Ran{ranStatus = code, ranScreen = filter (/= '\r') shown, ranStdout = out, ranStderr = err}
+
+-- | A command line of the fold, which reads the signer, then the blueprint, and needs no chain to refuse at the blueprint.
+foldLine :: FilePath -> [String] -> [String]
+foldLine dir signer =
+    ["registry", "fold", "--koios-url", "http://koios.invalid", "--network-magic", "42"]
+        <> ["--blueprint", dir </> "no-such-blueprint.json"]
+        <> ["--state-token", replicate 56 'a' <> "." <> replicate 64 'b']
+        <> ["--pending", replicate 64 'c' <> "#1"]
+        <> signer
+
+-- | A deploy line that stops at the blueprint, the first read of the command, under a key file.
+deployLine :: FilePath -> [String]
+deployLine dir =
+    ["registry", "deploy", "--koios-url", "http://koios.invalid", "--network-magic", "42"]
+        <> ["--blueprint", dir </> "no-such-blueprint.json"]
+        <> ["--release-identity-out", dir </> "identity.json", "--reference-record-out", dir </> "record.json"]
+        <> ["--registration-cost", "1000000", "--minimum-tip", "500000", "--process-time", "90000", "--booking-width", "5000"]
+        <> ["--minimum-ada", "2000000", "--max-equivocators", "1", "--wallet-skey", dir </> "payment.skey"]
+
+bannerLine :: String
+bannerLine = "ckeri: not for mainnet"
+
+-- | The lines of a screen.
+linesOf :: String -> [String]
+linesOf = lines
+
+terminalSpec :: Spec
+terminalSpec = describe "#659 the built ckeri at a terminal" $ beforeAll terminalFixture $ do
+    it "T1: with a vault and no descriptor it reads the passphrase from the terminal, once, and gets past the vault to the blueprint" $ \(passphrase, bytes) ->
+        withVaultIn bytes $ \dir vault -> do
+            ran <- runBuilt AllOnTerminal [] (foldLine dir ["--vault", vault]) (Just passphrase) dir
+            let screen = ranScreen ran
+            (screen, "vault-without-passphrase" `isInfixOf` screen) `shouldBe` (screen, False)
+            (screen, "cannot open vault" `isInfixOf` screen) `shouldBe` (screen, False)
+            -- the vault opened: the command went on to its first read after the signer, the blueprint
+            (screen, "no-such-blueprint.json" `isInfixOf` screen) `shouldBe` (screen, True)
+            ranStatus ran `shouldNotBe` ExitSuccess
+            -- the echo was off: what was typed is not on the screen
+            (screen, B8.unpack passphrase `isInfixOf` screen) `shouldBe` (screen, False)
+            length (filter (terminalPrompt `isInfixOf`) (linesOf screen)) `shouldBe` 1
+            neverShownOn passphrase ran
+    it "T1: a wrong passphrase typed at the prompt is Singular's refusal of the vault, nothing is sent" $ \(passphrase, bytes) ->
+        withVaultIn bytes $ \dir vault -> do
+            ran <- runBuilt AllOnTerminal [] (foldLine dir ["--vault", vault]) (Just (passphrase <> "-not")) dir
+            let screen = ranScreen ran
+            (screen, renderVaultRefusal VaultNotOpened `isInfixOf` screen) `shouldBe` (screen, True)
+            neverShownOn passphrase ran
+            (screen, "vault-without-passphrase" `isInfixOf` screen) `shouldBe` (screen, False)
+            ranStatus ran `shouldNotBe` ExitSuccess
+    it "T2: the banner ends its own line, and the prompt begins the next one" $ \(passphrase, bytes) ->
+        withVaultIn bytes $ \dir vault -> do
+            ran <- runBuilt AllOnTerminal [] (foldLine dir ["--vault", vault]) (Just passphrase) dir
+            let screen = ranScreen ran
+                ls = linesOf screen
+            -- the banner is a whole line of the screen, and the line the prompt is on holds nothing but the prompt
+            (screen, bannerLine `elem` ls) `shouldBe` (screen, True)
+            (screen, any (\l -> terminalPrompt `isPrefixOf` l && bannerLine `notElem` [l]) ls) `shouldBe` (screen, True)
+            (screen, any (\l -> bannerLine `isInfixOf` l && terminalPrompt `isInfixOf` l) ls) `shouldBe` (screen, False)
+            neverShownOn passphrase ran
+    it "T3: on a terminal a command shows its progress on standard error, and with standard error on a file it shows none" $ \(_, _) ->
+        withSystemTempDirectory "registry-terminal" $ \dir -> do
+            BL.writeFile (dir </> "payment.skey") (encode (envelopeOf keyA))
+            shown <- runBuilt ErrorOnTerminal [] (deployLine dir) Nothing dir
+            quiet <- runBuilt NoTerminal [] (deployLine dir) Nothing dir
+            let progress = any (("registry deploy " `isPrefixOf`) . dropWhile (== ' '))
+            (ranScreen shown, progress (linesOf (ranScreen shown))) `shouldBe` (ranScreen shown, True)
+            (ranStderr quiet, progress (linesOf (ranStderr quiet))) `shouldBe` (ranStderr quiet, False)
+            -- the receipt is the same either way: one document on standard output, the exit status of its class
+            ranStdout shown `shouldBe` ranStdout quiet
+            ranStatus shown `shouldBe` ranStatus quiet
+            lines (ranStderr quiet) `shouldBe` [bannerLine]
+    it "T4: with a descriptor and no terminal, standard output and standard error are as they were: nothing, and the banner then the refusal" $ \(passphrase, bytes) ->
+        withVaultIn bytes $ \dir vault -> do
+            descriptor <- descriptorHolding passphrase
+            ran <- runBuilt NoTerminal [] (foldLine dir ["--vault", vault, "--passphrase-fd", show descriptor]) Nothing dir
+            -- the refusal of the missing blueprint is the command's own, on standard error after the banner; standard output holds nothing
+            ranStdout ran `shouldBe` ""
+            ranStderr ran `shouldBe` unlines [bannerLine, "ckeri: blueprint-unreadable: " <> dir <> "/no-such-blueprint.json: no such file", zeroLine]
+            ranStatus ran `shouldBe` ExitFailure 1
+            neverShownOn passphrase ran
+    it "T5: --blueprint is optional when CKERI_BLUEPRINT names the file" $ \_ ->
+        withSystemTempDirectory "registry-terminal" $ \dir -> do
+            BL.writeFile (dir </> "payment.skey") (encode (envelopeOf keyA))
+            let withoutFlag = withoutBlueprint (deployLine dir)
+            ran <- runBuilt NoTerminal [("CKERI_BLUEPRINT", dir </> "from-the-variable.json")] withoutFlag Nothing dir
+            let said = ranStdout ran <> ranStderr ran
+            (said, "from-the-variable.json" `isInfixOf` said) `shouldBe` (said, True)
+            (said, "Missing option" `isInfixOf` said) `shouldBe` (said, False)
+    it "T5: with neither the flag nor the variable the refusal names both" $ \_ ->
+        withSystemTempDirectory "registry-terminal" $ \dir -> do
+            BL.writeFile (dir </> "payment.skey") (encode (envelopeOf keyA))
+            ran <- runBuilt NoTerminal [] (withoutBlueprint (deployLine dir)) Nothing dir
+            let said = ranStdout ran <> ranStderr ran
+            forM_ ["--blueprint", "CKERI_BLUEPRINT"] $ \name -> (name, said, name `isInfixOf` said) `shouldBe` (name, said, True)
+            ranStatus ran `shouldBe` ExitFailure 2
+  where
+    withoutBlueprint args = case break (== "--blueprint") args of
+        (leading, _ : _ : trailing) -> leading <> trailing
+        _ -> args
+
+-- | A passphrase made for the run, and the bytes of a vault of the key of these examples sealed under it.
+terminalFixture :: IO (ByteString, ByteString)
+terminalFixture = do
+    raw <- getRandomBytes 12 :: IO ByteString
+    let passphrase = "run-" <> convertToBase Base16 raw
+    bytes <- sealed passphrase keyA
+    pure (passphrase, bytes)
+
+-- | A working directory with a vault file in it.
+withVaultIn :: ByteString -> (FilePath -> FilePath -> IO a) -> IO a
+withVaultIn bytes action = withSystemTempDirectory "registry-terminal" $ \dir -> do
+    vault <- vaultFileIn dir bytes
+    action dir vault
+
+-- | The passphrase made for the run is on no stream the run left, the terminal's screen included: the prompt turned the echo off.
+neverShownOn :: ByteString -> Ran -> Expectation
+neverShownOn passphrase ran =
+    forM_ [("screen" :: String, ranScreen ran), ("standard output", ranStdout ran), ("standard error", ranStderr ran)] $ \(stream, text) ->
+        (stream, B8.unpack passphrase `isInfixOf` text) `shouldBe` (stream, False)

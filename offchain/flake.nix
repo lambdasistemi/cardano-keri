@@ -1233,6 +1233,7 @@
               text = ''
                 export KERI_CHECKPOINT_BLUEPRINT="${keriDeployedBlueprintPath}"
                 export KERI_ATTESTED_BLUEPRINT="${blueprint}"
+                export KERI_CKERI_EXE="${ckeriExe}/bin/ckeri"
                 export KERI_SINGULAR_DEVNET="${
                   inputs.singularDevnet.packages.${system}.devnet
                 }/bin/devnet"
@@ -1279,6 +1280,7 @@
                 # the blueprint of the deployed generation, unless a control names another to be judged
                 export KERI_CHECKPOINT_BLUEPRINT="''${KERI_CHECKPOINT_BLUEPRINT:-${keriDeployedBlueprintPath}}"
                 export KERI_ATTESTED_BLUEPRINT="${blueprint}"
+                export KERI_CKERI_EXE="${ckeriExe}/bin/ckeri"
                 export KERI_SINGULAR_DEVNET="${
                   inputs.singularDevnet.packages.${system}.devnet
                 }/bin/devnet"

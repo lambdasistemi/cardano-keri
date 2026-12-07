@@ -131,7 +131,9 @@ git commit -m "chore(release): prepare ${version}"
 # A closed release PR leaves its branch on origin.  No PR is open here (the
 # open-PR path above has returned), so whatever origin holds under this name
 # is a leftover of a PR that was closed or merged: replace it, but only if it
-# still is what was just observed.
+# still is what was just observed.  That guarantee rests on the planner runs being
+# serialized (concurrency group release-plan in .github/workflows/release-plan.yml):
+# a second run could otherwise push and open its PR between the listing and the lease read.
 remote_tip="$(git ls-remote --heads origin "refs/heads/${branch}" | cut -f1)"
 if [[ -n "$remote_tip" ]]; then
   echo "release/plan: replacing leftover ${branch} on origin at ${remote_tip} (no open PR)"

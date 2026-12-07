@@ -1,102 +1,265 @@
-# The 9 December demo (issue 452), step by step, in advisor mode
+# The 9 December demo (issue 452), from an empty home, step by step
 
-Register a new identifier in a registry, read its checkpoint back, and see what happens to a duplicate request and to a booking with too small a deposit. The rehearsal path is the **local development network with epochs of 500 slots and a fresh registry**; the same steps run on preprod only after the deployment owner's written go (`SKILL.md`, hard rules) and with the preprod registry the deployment owner names (it exists; do not deploy another).
+The journey of someone who starts with nothing: an empty folder, an empty `HOME`, no wallet, no identifier, no registry. They create three wallets, fund them from the faucet, deploy a registry of their own, create a KERI identifier witnessed by the project's three preprod witnesses, book it, fold it, and read its checkpoint back; then they see what happens to a duplicate request and to a booking with too small a deposit. Everything is typed in the demo shell, one command per step, each command short enough to read aloud.
 
-How to read this page. Each step gives: the command to give (angle-bracket fields are replaced by **literal values** from the config file or from what the person pasted before; never give a command with an angle bracket left in), what it does and **whether it signs or spends**, the **expected output** so you can tell a good paste from a bad one, the **common copy mistakes**, and **where a refusal is observed**. Amounts are measured on the local chain at the revision of this skill; the demo registry's fees were lower on preprod (bounds below). Quote them with their bounds; never any other figure.
+How to read this page. Each step gives: the one command to give (angle-bracket words in capitals are replaced by **literal values** the person produced earlier; never give a command with an angle bracket left in), what it does and **whether it signs or spends**, the **expected output** so you can tell a good paste from a bad one, the **common copy mistakes**, and what to keep. A passphrase or a passcode is never in a command: the tool asks for it at a hidden prompt, in the person's own terminal.
 
-**Deadlines.** Every deadline you give (`deadline-ms` of a receipt is milliseconds since 1 January 1970 UTC) is given also as a clock time in UTC, which you compute from the receipt's value (divide by 1000 for seconds) and show how the person can read it themselves: `date -u -d @<DEADLINE_MS_DIVIDED_BY_1000> +%H:%M:%S` prints the deadline as a clock time, and `date -u +%H:%M:%S` prints now (`date +%s%3N` prints now in the receipt's own unit, milliseconds). Both run in the person's own terminal, outside the demo shell (the shell holds no `date`); with a tool that runs one command per call, put them in the same call, before the `nix develop` part. Say also that the clock keeps going while they read: the `time-left-ms` of a receipt is the time left when the command finished, and about 90 seconds is tight for someone copying commands by hand. **Before each command that spends (steps 1, 2, 3 and 6), say once in one sentence:** "If your booking is folded, your 59 test ADA stays in the checkpoint, and the guides describe no way for you to take it back."
+**What was observed, and where.** The `ckeri` and `singular` outputs below come from one run on the **local test chain** (network magic 42, epochs of 500 slots, `registry deploy` terms as in step 2), with the executables of the demo shell and an empty home; their values (addresses, transaction ids, the identifier) differ in every run, their shape does not. The `kli` outputs come from the recorded run of 28 July 2026 on the preprod witnesses (`docs/user/preprod-witness-pool.md`) and from a local run with no witnesses; **anything not observed is marked "not observed"**. Nothing on preprod has been run from this page: the rehearsal does that.
 
-Roles: **controller** (books, owns the identifier), **folder** (another party with their own wallet), **returner** (any wallet; may be the folder's). Three vaults, paths only, in the config. **In the demo the person holds all three roles** and signs for each with its own vault; in real use another party folds, as the documents describe (`docs/user/register-on-a-local-devnet.md`).
+**Amounts.** Measured on the local chain; the preprod fees of 5 December were lower (premint 2,128,669, booking 1,281,970, fold 709,543, return 449,622 lovelace). Quote them with their bounds; never any other figure.
 
-## Step 0. The demo shell and the usage checks (nothing signed)
+**Deadlines.** `deadline-ms` of a receipt is milliseconds since 1 January 1970 UTC. The demo does not need a clock time: step 8 prints the time left, and step 9 waits it out with `sleep`. Say that the clock keeps going while the person reads, and that a deadline passed means the fold or the return of that request is no longer what the step says. **Before each command that spends (steps 2, 5, 6, 7 and 9), say once in one sentence:** "If your booking is folded, your 59 test ADA stays in the checkpoint, and the guides describe no way for you to take it back."
 
-**Ask first, in one question, before anything else: "Does your shell stay open between the commands I give you, or does each command run on its own?"** If it stays open (a terminal the person types into), give the interactive entry below; if each command runs on its own (a tool that runs one command at a time), give every command in the per-command form below. In the per-command form the version check goes inside the same call that opens the demo shell, because the shell closes when that call ends: entered alone it prints a line about unpacking into the Git cache and returns to the prompt, and the person will think it failed. The first call is therefore the entry with the check: `nix develop --ignore-environment --keep HOME --keep TERM '<REFERENCE>' --command bash -c 'command -v ckeri && command -v singular && ckeri --version && singular --version'`.
+Roles: **controller** (deploys the registry, books, owns the identifier), **folder** (another party with their own wallet, folds), **returner** (any wallet, returns an expired request). In the demo the person holds all three and signs for each with its own vault.
 
-Say: "Enter the demo shell first, with the reference the organisers give you. Until the pull request that adds the shell is merged the reference that resolves is the branch form: `nix develop --ignore-environment --keep HOME --keep TERM 'github:lambdasistemi/cardano-keri/docs/ckeri-skill?dir=offchain#demo'`. After the merge it is: `nix develop --ignore-environment --keep HOME --keep TERM 'github:lambdasistemi/cardano-keri?dir=offchain#demo'`. Everything below is run inside it."
+## What the person types, at a glance
 
-If the person's tool has no persistent shell (each command is a separate call), give every command in the per-command form, with `bash -c` and the command in single quotes when several go together: `nix develop --ignore-environment --keep HOME --keep TERM '<REFERENCE>' --command bash -c '<COMMAND>'`. That is the documented way to use the shell from such a tool; the commands below are the text of `<COMMAND>`. The check is `command -v ckeri`, `command -v singular`, `ckeri --version`, `singular --version` (in an interactive shell the person runs them there; in the per-command form they are the first call above). A `command not found` means the person is not in the demo shell. If `ckeri` or `singular` answers `command not found` inside the shell, the shell did not give its own PATH: the shell then prints a line that starts with `demo shell:` and names the PATH it found and where ckeri should be. Ask the person to paste that line and the output of `echo $PATH`, to leave the shell and enter it again, and say that this has been seen rarely and has not been explained; do not change anything else.
+| step | command | signs or spends |
+|---|---|---|
+| 0 | the entry of the shell, then `kli version`; the file `singular.json` is saved with an editor | no |
+| 1 | `singular wallet create --vault controller.vault --network-magic 1`, then the same for `folder.vault` and `returner.vault`; fund each from the faucet | no (the faucet pays) |
+| 2 | `ckeri registry deploy --vault controller.vault` and six terms | yes, controller |
+| 3 | `kli init --name alice`, `kli incept --name alice --alias alice`, `kli status --name alice --alias alice`, `kli export --name alice --alias alice --files` | the identifier's own witnessed inception, no chain cost |
+| 4 | `ckeri registry register --vault controller.vault --kli-export <EXPORT_FILE>` | yes, controller |
+| 5 | the same command again | yes, controller |
+| 6 | `ckeri registry fold --vault folder.vault --pending <REQUEST_1>` | yes, folder |
+| 7 | `ckeri registry fold --vault folder.vault --pending <REQUEST_2>`, then `ckeri registry fold --vault folder.vault` | no |
+| 8 | `ckeri registry return --vault returner.vault --request <REQUEST_2>` before the deadline | no |
+| 9 | `sleep <SECONDS>`, then the return command of step 8 again | yes, returner |
+| 10 | the step 4 command again, then with `--deposit 58999999` | no |
+| 11 | `ckeri checkpoint --aid <AID>` | no |
 
-Before the first ckeri command, and before you ask for any provider value, say in one plain sentence each: **Koios** is the service the commands read the chain through (a "Koios-compatible provider"; here it is the local chain's own address, and no token is needed: a token file is optional and only some hosted services want one, so do not ask for one); and **`ckeri: not for mainnet`** is a line every ckeri command prints, also on commands that succeed, to say that the software is for test networks only and refuses a real (mainnet) network; it is not a warning about the command, and nothing is wrong.
+## Step 0. The demo shell, the folder and the settings file (nothing signed)
 
-Read the config file and tell the person what you found. Then the first command, **which signs and spends nothing**; you give it and the person runs it and pastes the output (it uses their provider settings and token file, so you do not run it):
+**Ask first, in one question, before anything else: "Does your shell stay open between the commands I give you, or does each command run on its own?"** Every step below is typed by the person in an open terminal, because the prompts for a passphrase need their keyboard; with a tool that runs one command per call, each command is given in the per-command form: `nix develop --ignore-environment --keep HOME --keep TERM 'github:lambdasistemi/cardano-keri/demo-2026-12-09?dir=offchain#demo' --command bash -c '<COMMAND>'`, and the person runs it in their own terminal.
+
+First an empty folder, **outside** the demo shell (the shell holds no `mkdir`), then the entry:
 
 ```sh
-ckeri checkpoint --koios-url <KOIOS_URL> --network-time <NETWORK_TIME_DIR> --network-magic <MAGIC> --blueprint <BLUEPRINT> --state-token <STATE_TOKEN> --aid <AID>
+mkdir ckeri-demo
+cd ckeri-demo
 ```
 
-Expected: `checkpoint: none (no output holds the active token of this identifier)` and exit 0: the provider and the registry answer and the identifier is not yet registered. Copy mistakes: `koios-network-not-pinned: network magic 42 has no pinned network time …` means `--network-time` was left out; `ckeri: missing --state-token` means that flag was left out; a refusal naming a blueprint or the registry means the wrong path or token.
+Entry (typed as written; it clears the person's environment, keeps `HOME` and `TERM`, and prints nothing; the first time it unpacks and builds for several minutes): `nix develop --ignore-environment --keep HOME --keep TERM 'github:lambdasistemi/cardano-keri/demo-2026-12-09?dir=offchain#demo'`. Then, inside it, the check:
 
-## Step 1. Book the identifier (signs and spends, controller)
+```sh
+kli version
+```
+
+Expected: `Library version: 1.3.5`. Also `command -v ckeri`, `command -v singular` and `command -v devnet` answer a path each. A `command not found` means the person is not in the demo shell, or the tag of the shell is older than this page. If `ckeri` or `singular` answers `command not found` inside the shell, the shell then prints a line that starts with `demo shell:` and names the PATH it found and where ckeri should be: ask the person to paste that line and the output of `echo $PATH`, to leave the shell and enter it again, and say that this has been seen rarely and has not been explained; do not change anything else.
+
+Say in one plain sentence each, before the first ckeri command: **Koios** is the service the commands read the chain through (a "Koios-compatible provider"; the address below needs no token: a token file is optional and only some hosted services want one, so do not ask for one); and **`ckeri: not for mainnet`** is a line every ckeri command prints, also on commands that succeed, to say that the software is for test networks only and refuses a real (mainnet) network; it is not a warning about the command, and nothing is wrong.
+
+The settings file is the one place the chain is typed (`references/config.md`). The person saves this text as `singular.json` in `ckeri-demo`, with their own editor (the demo shell has none):
+
+```json
+{
+  "koios-url": "https://preprod.koios.rest/api/v1",
+  "network-magic": 1
+}
+```
+
+Nothing is signed or spent in this step. Not observed: the preprod entry from the tag (the tag must point at a revision that holds this shell).
+
+## Step 1. Three wallets, and the faucet (nothing signed)
+
+A wallet is a vault: a file holding a key, locked by a passphrase the person chooses. For each role (the same passphrase may be used for all three in a demo; it is typed at a hidden prompt, never in a command):
+
+```sh
+singular wallet create --vault controller.vault --network-magic 1
+singular wallet create --vault folder.vault --network-magic 1
+singular wallet create --vault returner.vault --network-magic 1
+```
+
+Each asks `New vault passphrase:` and `Confirm vault passphrase:` (the echo is off: nothing appears while typing) and prints one line, the address of the new wallet. Expected shape (observed, local chain; a preprod address also starts `addr_test1`):
+
+```text
+New vault passphrase:
+Confirm vault passphrase:
+addr_test1vqe0wce07yt5q3edyp68vnhlx66wmdn7d76ty65czxgn5uqgp0v7r
+```
+
+The address is the one value of this step to keep, per wallet (the vault file's own name says whose it is). To see an address again later: `singular wallet address --vault controller.vault --network-magic 1`. The command refuses `missing --network-magic` without that flag: the three wallet commands do not read the settings file yet (`references/config.md`). A vault file that exists already is refused before the passphrase is asked.
+
+**Fund each address from the faucet, by hand.** Not observed (the rehearsal does it): the Cardano test networks faucet, `https://docs.cardano.org/cardano-testnets/tools/faucet/`, with the network **Preprod** selected and the address pasted; it sends test ADA (tADA) to the address, once per request, and its page states its own limit. The controller needs the most: the deploy of step 2 locks about **402 tADA** in the registry's nine published scripts (measured on the local chain: the nine transactions lock 395.5 million lovelace across eight script outputs and 6 million in two more), the two bookings of steps 4 and 5 lock 60.5 tADA each and each fee is a few tADA, so ask for at least **600 tADA**; the folder and the returner each need about **20 tADA**. To see that it arrived, open the address in a preprod explorer (`https://preprod.cardanoscan.io/address/` followed by the address; not observed): the balance shows within a minute or two. A command that finds no funds refuses before it signs anything.
+
+## Step 2. Deploy a registry of the demo's own (signs and spends, controller)
+
+The registry's terms are chosen once, here; they stay on the line because they belong to this one command. Say them in plain words: the registration cost (what a booking pays the registry, in lovelace), the minimum tip (what the folder keeps for folding), the process time (how long, in milliseconds, a booking stays open before it can be returned), the booking width, the minimum ada of an output, and how many historical witnesses may sign conflicting rotations (here 1).
+
+```sh
+ckeri registry deploy --vault controller.vault --registration-cost 1000000 --minimum-tip 500000 --process-time 240000 --booking-width 5000 --minimum-ada 2000000 --max-equivocators 1
+```
+
+The command asks `Vault passphrase:` (hidden), then works: nine transactions, one after the other (the local chain took 17 seconds; preprod takes a confirmation time per transaction: not observed). Expected (observed): `ckeri: not for mainnet`, the prompt, then
+
+```text
+registry deploy success ................................................ 16.9s
+```
+
+and the receipt, a JSON document of about **386 lines**. **The value to keep is `stateToken`** (`POLICY.NAME`, two hex words joined by a dot, 56 and 64 characters; it is about a quarter of the way down the receipt, so it has scrolled out of view: use the terminal's search, or scroll up). The receipt also names `"outcome": "success"` and the nine `steps`. The deploy also writes `reference-outputs.json` and `release-identity.json` beside the vaults: nothing later needs them. Observed cost: about 402 tADA locked in published scripts plus fees. Mistakes: `scripts-refused: booking-attestation compiled code not found in production blueprint` means the shell does not hold the blueprint of its own build (a shell older than this page: stop and say so); `partially configured write: missing --koios-url` means `singular.json` is not in the folder the shell was entered from.
+
+**Put the state token into the file.** The person opens `singular.json` and adds one line, the value from the receipt:
+
+```json
+{
+  "koios-url": "https://preprod.koios.rest/api/v1",
+  "network-magic": 1,
+  "state-token": "POLICY.NAME"
+}
+```
+
+(with the real value in place of `POLICY.NAME`). Every registry command after this one reads it from the file.
+
+## Step 3. A KERI identifier, witnessed (the identifier's own keys; no chain cost)
+
+`kli` is the KERI tool (keripy 1.3.5). The identifier is created in a **keystore** on the person's machine, locked by a **passcode**: 21 letters and digits, chosen by the person (do not use hyphens: keripy 1.3.5 strips them at one step and not at another, and the keystore cannot be opened again), typed at a hidden prompt and never in a command. The shell's `kli` asks for it once per command.
+
+```sh
+kli init --name alice
+```
+
+Asks `Passcode:` and `Re-enter passcode:` (hidden), then (observed, local):
+
+```text
+Creating encrypted keystore, please enter your 21 character passcode:
+Passcode:
+Re-enter passcode:
+KERI Keystore created at: /home/you/.keri/ks/alice
+KERI Database created at: /home/you/.keri/db/alice
+KERI Credential Store created at: /home/you/.keri/reg/alice
+	aeid: BOCogRKghPdcd68ymPl2srlQFyy6Rl6fMzSwMwliKARC
+
+Loading 3 OOBIs...
+```
+
+The demo shell's `kli init` already knows the three witnesses of the preprod pool (`deploy/preprod/witnesses.json`) and resolves their introductions while it creates the keystore, so there is no separate resolve step. keripy then prints each one with `succeeded` (from its source; not observed against the witnesses). **If the witnesses do not answer, `kli init` does not return** (observed against an address nobody listens on: it kept waiting); stop it with Ctrl-C and say the pool did not answer.
+
+```sh
+kli incept --name alice --alias alice
+```
+
+Asks `Passcode:` once, hidden, then asks the three witnesses for receipts (the pool and its threshold of two out of three are the shell's: the person names no witness). Expected (recorded run, preprod; the local run printed the last two lines):
+
+```text
+Waiting for witness receipts...
+Prefix  EH_IC5Komc6gaD5okE8e6eCMrqwHZeI0UZHlHX1PbYDn
+	Public key 1:  DGv0s5jppNpEVlGQXrXlkplZme6HhoqRtGV8j7Ma80cD
+```
+
+**The identifier is the `Prefix`**: 44 characters, starting with `E`. It differs on every run; keep it (it is `<AID>` below). Check:
+
+```sh
+kli status --name alice --alias alice
+```
+
+Asks `Passcode:` once. Expected (recorded run): `Identifier:` the same 44 characters, `Seq No: 0`, and under `Witnesses:` the lines `Count: 3`, `Receipts: 3`, `Threshold: 2`. Anything else under Receipts means ckeri will refuse the identifier later (`kli-export-invalid`: the export lacks the witnessed receipts): say so and stop.
+
+```sh
+kli export --name alice --alias alice --files
+```
+
+Asks `Passcode:` once and prints nothing else. It writes **one file in the folder, named after the identifier**: `<AID>-kel.cesr` (observed: the file holds the signed inception, the same bytes as the tool's standard output). That file name is `<EXPORT_FILE>` in the next steps. The person can see it in the folder with their own `ls`, outside the demo shell. Mistakes: `ERR: 'NoneType' object has no attribute 'pre'` means the alias is not the one of `kli incept`; a passcode asked again after a typo is asked at most three times.
+
+## Step 4. Book the identifier (signs and spends, controller)
 
 **Before the first booking, send four short messages of their own, one idea each, before the command:**
 
-1. The whole order, with the two requests named, before the person starts any clock: "book request 1, book request 2, fold request 1 (I will name it), the fold of request 2 is refused, the early return of request 2 is refused, the return of request 2 after its deadline, then two more booking attempts that are refused, and a final read of the checkpoint." Say which request is folded and which one returns ("do not fold after the first booking" alone leaves that open). Say why the identifier is booked twice: the second booking is the one the fold refuses and the one returned after its deadline. (Do not fold after the first booking.)
-2. "One booking is two transactions, so the receipt will show two: first the premint, the proof of your identifier (fees about 2.13 million lovelace), then the booking itself (fees about 2.49 million). The booking locks 60.5 tADA." Say it before the person opens the first receipt, not after.
-3. "A booking has a deadline of about 90 seconds on this registry's terms. The fold of request 1 must land before it, so I give you the second booking and the fold of request 1 together, in one call." Give the deadline also as a clock time (see the rule on deadlines above).
+1. The whole order, with the two requests named, before the person starts any clock: "book request 1, book request 2, fold request 1, the fold of request 2 is refused, the early return of request 2 is refused, the return of request 2 after its deadline, then two more booking attempts that are refused, and a final read of the checkpoint." Say why the identifier is booked twice: the second booking is the one the fold refuses and the one returned after its deadline. (Do not fold after the first booking.)
+2. "One booking is two transactions, so the receipt will show two: first the premint, the proof of your identifier (fees about 2.13 million lovelace), then the booking itself (fees about 2.49 million). The booking locks 60.5 tADA."
+3. "A booking can be folded for about four minutes from the moment it lands. Request 2 is booked and request 1 folded within that window; the person reads the passphrase prompts as part of the time."
 4. The deposit sentence: "If your booking is folded, your 59 test ADA stays in the checkpoint, and the guides describe no way for you to take it back."
 
-Costs, measured (local chain): locks one **request of 60,500,000 lovelace** (deposit 59,000,000, registration cost 1,000,000, minimum tip 500,000) and pays fees of about **4.62 million** (premint 2.13 million plus booking 2.49 million). On preprod the fees of 5 December were lower: premint 2,128,669, booking 1,281,970 lovelace. The wallet must hold at least the request plus fees in **one** output.
+Costs, measured (local chain): locks one **request of 60,500,000 lovelace** (deposit 59,000,000, registration cost 1,000,000, minimum tip 500,000) and pays fees of about **4.62 million** (premint 2,132,761 plus booking 2,484,286). The wallet must hold at least the request plus fees in **one** output.
 
 ```sh
-ckeri registry register --koios-url <KOIOS_URL> --network-time <NETWORK_TIME_DIR> --network-magic <MAGIC> --blueprint <BLUEPRINT> --state-token <STATE_TOKEN> --vault <CONTROLLER_VAULT> --passphrase-fd 3 --kli-export <INCEPTION_EXPORT> 3<"<PASSPHRASE_FILE>"
+ckeri registry register --vault controller.vault --kli-export <EXPORT_FILE>
 ```
 
-(`<PASSPHRASE_FILE>` is a file the person holds; you never read it.) The descriptor form is for scripts: without `--passphrase-fd` the command asks the person for the passphrase at the terminal they run it in, once, with the echo off, and that is the default; show the command without it when the person is typing it themselves. Whenever you give a command with a passphrase path, say where you took the path from ("from the config you gave me" or "from what you told me earlier"), so the person can check it against their own; a path with no source is a path to ask for. Expected: JSON, `"outcome": "success"`, `booking-output` (`TXID#0`), `booking-transaction`, `booking-fee`, `premint-fee`, `deadline-ms`, `note: this checks the registry's checkpoint address only …`; exit 0. Ask the person to keep the first `booking-output` ("request 1"). Observed: success. Mistakes: `cannot read the vault file PATH: it does not exist` (wrong vault path); `kli-export-invalid` (the export lacks the witnessed receipts).
+Asks `Vault passphrase:` (hidden). Expected (observed): the prompt, then `registry register success ........ 5.2s` and a receipt of about 127 lines. **Keep from the receipt**: `booking-output` (`TXID#0`, "request 1"; the third line of the receipt) and `deadline-ms` (after the `bundle` block, about line 40). Also in it: `booking-transaction`, `booking-fee`, `premint-fee`, and a `note` that this checks the registry's checkpoint address only. Mistakes: `cannot read the vault file PATH: it does not exist` (wrong folder or vault name); `kli-export-invalid` (the export lacks the witnessed receipts); `ckeri: missing --state-token` (the file lacks the state token: step 2).
 
-## Step 2. Book the same identifier a second time, before any fold (signs and spends, controller)
+## Step 5. Book the same identifier a second time, before any fold (signs and spends, controller)
 
-**Give this step and step 3 together, in one call** (the second booking, then the fold of request 1 named from step 1's receipt), as the rehearsal did: the fold has to land inside request 1's window, and a round of pasting between them uses it up. In the per-command form the one call holds both commands in a single `bash -c`.
+The step 4 command again, verbatim. Expected: success again, a **different** `booking-output` ("request 2", `<REQUEST_2>` below) and its own `deadline-ms`. That the second booking is accepted is the point: the command checks the registry's checkpoint address only, the fold is where a duplicate is stopped. Cost: the same as step 4 again; in total the wallet needs about **130.3 million** lovelace before the return of step 9, in outputs that each fit a request.
 
-The same command again, verbatim. Expected: success again, a **different** `booking-output` ("request 2"). That the second booking is accepted is the point: the command checks the registry's checkpoint address only, the fold is where a duplicate is stopped. Cost: the same as step 1 again (another 60,500,000 lock and about 4.62 million fees); in total the wallet needs about **130.3 million** lovelace before the return of step 6, in outputs that each fit a request. Record request 2's `deadline-ms`: the deadline for step 6.
+## Step 6. Fold request 1 (signs and spends, folder)
 
-## Step 3. Fold request 1 (signs and spends, folder)
-
-Before the command, say how much of request 1's window is left: its `deadline-ms` (from step 1's receipt, a POSIX time in milliseconds) minus the current time (the person reads their own clock outside the demo shell, which has no `date`; or take the time of the step 2 paste, which follows step 1 by seconds). On the guide's terms the window is about 90 seconds after the booking, so the fold goes in the same call as step 2, and the person reads request 1's deadline as a clock time before that call.
+Quickly: the fold of request 1 must land before its deadline, about four minutes after it was booked.
 
 ```sh
-ckeri registry fold --koios-url <KOIOS_URL> --network-time <NETWORK_TIME_DIR> --network-magic <MAGIC> --blueprint <BLUEPRINT> --state-token <STATE_TOKEN> --vault <FOLDER_VAULT> --passphrase-fd 3 --pending <REQUEST_1> 3<"<PASSPHRASE_FILE>"
+ckeri registry fold --vault folder.vault --pending <REQUEST_1>
 ```
 
-Before the request's deadline (about 90 seconds after the booking in the guide's terms). Cost measured: fee about **1.28 million**; the folder keeps the 500,000 tip, so the folder's wallet falls by about 0.78 million (the preprod fee of 5 December was 709,543). Expected: `"outcome": "success"`, `fold-transaction`, `folded` listing request 1's output, `left` 0, exit 0. Check: `folded[0].output` equals request 1. The `key` of a folded entry is a long hex string: say what it is when it first appears: the identifier as bytes (the ASCII of the identifier, in hex), the key under which the registry holds it; the same hex is in the "already registered" refusal of step 7 ("the active token of …"). If the deadline passed: the fold is refused; start again from step 1 with a fresh booking.
+Asks `Vault passphrase:` (hidden). Expected (observed, 9.6 s): `registry fold success`, a receipt with `fold-transaction`, `fold-fee` (1,275,716 lovelace measured locally; the preprod fee of 5 December was 709,543; the folder keeps the 500,000 tip), `folded` listing request 1's output, `"left": "0"`. Check: `folded[0].output` equals request 1. The `key` of a folded entry is a long hex string: the identifier as bytes (the ASCII of the identifier, in hex), the key under which the registry holds it; the same hex is in the "already registered" refusal of step 10. If the deadline passed: the fold is refused; start again from step 4 with a fresh booking.
 
-## Step 4. Row a: the fold refuses the duplicate (signs nothing)
+## Step 7. Row a: the fold refuses the duplicate (signs nothing)
 
 ```sh
-ckeri registry fold --koios-url <KOIOS_URL> --network-time <NETWORK_TIME_DIR> --network-magic <MAGIC> --blueprint <BLUEPRINT> --state-token <STATE_TOKEN> --vault <FOLDER_VAULT> --passphrase-fd 3 --pending <REQUEST_2> 3<"<PASSPHRASE_FILE>"
+ckeri registry fold --vault folder.vault --pending <REQUEST_2>
 ```
 
-Expected, exit 10: `registry fold refused before anything was submitted: KeyAlreadyRegistered "<AID>"`, `left: 1`, `nothing was submitted; nothing was spent`. **Observed in the command, before submission.** Record request 2's reference (the one named). Then the discovered variant, without `--pending`: the same command with that flag removed. Expected, exit 10: `no request can be folded: 1 request was found and it is refused for the reason listed below`, `skipped: <REQUEST_2> UnfoldableRequest (KeyAlreadyRegistered "<AID>")`, `left: 0`, `nothing was submitted; nothing was spent`. A retry changes nothing for that request.
-
-## Step 5. Row d, before the deadline: the return is refused (signs nothing)
+Asks for the passphrase, then (observed, exit 10) the receipt's reason: `registry fold refused before anything was submitted: KeyAlreadyRegistered "<AID>"`, `left: 1`, `nothing was submitted; nothing was spent`. Then the discovered variant, the same without `--pending`:
 
 ```sh
-ckeri registry return --koios-url <KOIOS_URL> --network-time <NETWORK_TIME_DIR> --network-magic <MAGIC> --blueprint <BLUEPRINT> --state-token <STATE_TOKEN> --vault <RETURNER_VAULT> --passphrase-fd 3 --request <REQUEST_2> 3<"<PASSPHRASE_FILE>"
+ckeri registry fold --vault folder.vault
 ```
 
-Expected before the deadline, exit 10: `registry return refused by the command, before any transaction: deadline-not-reached: the request's deadline is N ms, the chain's tip slot starts at … ms and the machine reads … ms; the request can be returned from N ms`, `nothing was submitted; nothing was spent`. **Observed in the command, before any transaction.**
+Observed, exit 10: `no request can be folded: 1 request was found and it is refused for the reason listed below`, `skipped: <REQUEST_2> UnfoldableRequest (KeyAlreadyRegistered "<AID>")`, `left: 0`, `nothing was submitted; nothing was spent`. A retry changes nothing for that request.
 
-## Step 6. Wait for request 2's deadline, then return the expired duplicate
-
-Tell the person the instant (`deadline-ms` of step 2, a POSIX time in milliseconds). On the guide's terms this is about 95 seconds after step 2's booking; on the demo registry its process time is longer: say so from the registry's terms the deployment owner gave. To wait, give the wait as a command (it signs and spends nothing):
+## Step 8. Row d, before the deadline: the return is refused (signs nothing)
 
 ```sh
-sleep <SECONDS_UNTIL_THE_DEADLINE>
+ckeri registry return --vault returner.vault --request <REQUEST_2>
 ```
 
-Then, after the deadline (signs and spends, returner): the return command of step 5 again, unchanged. Expected, exit 0: `"outcome": "success"`, `return-transaction`, `refund-address` (the controller's), **`refund-lovelace` 60,000,000**, **`tip-lovelace` 500,000**, `return-fee` (about **0.79 million** measured; 449,622 on preprod), `return-request` equal to request 2. **Observed on the chain.** Ask for the three values to record: the return transaction, the refund and the tip.
+Observed, exit 10, before any transaction: `deadline-not-reached: the request's deadline is 1796672730300 ms, the chain's tip slot starts at 1796672506700 ms and the machine reads 1796672506790 ms; the request can be returned from 1796672730300 ms` and `nothing was submitted; nothing was spent`. **The time left is the first number minus the second, divided by 1000**: here 223,600 ms, about 224 seconds. Give that arithmetic to the person in the person's own numbers, and add 30 seconds.
 
-## Step 7. Row b: a further booking of the registered identifier is refused (signs nothing)
+## Step 9. Wait for the deadline, then return the expired duplicate (signs and spends, returner)
 
-The step 1 command again, verbatim. Expected, exit 10: `registry register refused by the command, before any transaction: already registered in this registry: the active token of <KEY-HEX> stands at the checkpoint validator's address`, `nothing was submitted; nothing was spent`. **Observed in the command, before any transaction.**
+```sh
+sleep <SECONDS>
+```
 
-## Step 8. Row c: a deposit below the minimum is refused (signs nothing)
+(`<SECONDS>` is the time left from step 8 plus 30; the command signs and spends nothing.) Then the return command of step 8 again, unchanged. Expected (observed, exit 0, 3.5 s): `registry return success`, and in the receipt `return-transaction`, `refund-address` (the controller's), **`refund-lovelace` 60,000,000**, **`tip-lovelace` 500,000**, `return-fee` (787,127 measured; 449,622 on preprod on 5 December), `return-request` equal to request 2. Ask for the three values to record: the return transaction, the refund and the tip.
 
-Use the **registered identifier itself**: `registry register` checks the deposit floor before it checks "already registered" (`offchain/deployment/Cardano/KERI/Deployment/RegistryRegister.hs`, lines 208-214), so no second identifier is needed. The step 1 command with `--deposit <FLOOR_MINUS_ONE>`, where the floor is the registry's initial floor (59,000,000 lovelace on the local chain, so 58,999,999; on another registry the floor is the number the first refusal prints: ask for the refusal first and read it). Expected, exit 10: `deposit-below-floor: the requested deposit of 58999999 lovelace is below the registry's initial floor of 59000000 lovelace (minimum ADA … + checkpoint deposit … + freeze bond … + one premium …); nothing was staged, signed or sent`, `nothing was submitted; nothing was spent`. **Observed in the command, before anything is staged.** Record the amount and the refusal. Control (signs and spends): the same command with `--deposit <FLOOR>` books, as in step 1.
+## Step 10. Rows b and c: a further booking is refused, and so is a deposit below the floor (signs nothing)
 
-## Step 9. Row e: read the checkpoint back (signs nothing)
+The step 4 command again, verbatim. Expected (observed, exit 10): `registry register refused by the command, before any transaction: already registered in this registry: the active token of <KEY-HEX> stands at the checkpoint validator's address`, `nothing was submitted; nothing was spent`.
 
-The step 0 command again, now registered. Expected, exit 0: `identifier`, `current-key`, `checkpoint-output` (`TXID#1`), `checkpoint-token-policy` and `checkpoint-token-name` (hex), `fold-transaction`, `fold-chain-point: slot N block HASH`, `pending-output` equal to request 1, `booking-transaction`, `inception-digest` equal to the identifier, `links: complete`. Match: `fold-transaction` equals step 3's; `fold-chain-point` is where the provider places that fold; the token is the one the checkpoint output holds. **Observed on the chain, read through the provider.** `links: not linked` with `failed-link:` is not a verified read: name the missing link and stop. Record the chain point and the read path (this command, the provider URL).
+Then the registered identifier itself with a deposit one lovelace under the floor: `registry register` checks the deposit floor before it checks "already registered", so no second identifier is needed. The floor of this registry is 59,000,000 lovelace (minimum ada 2,000,000 + checkpoint deposit 50,000,000 + freeze bond 5,000,000 + one premium 2,000,000):
+
+```sh
+ckeri registry register --vault controller.vault --kli-export <EXPORT_FILE> --deposit 58999999
+```
+
+Observed, exit 10: `deposit-below-floor: the requested deposit of 58999999 lovelace is below the registry's initial floor of 59000000 lovelace (minimum ADA 2000000 + checkpoint deposit 50000000 + freeze bond 5000000 + one premium 2000000); nothing was staged, signed or sent`. Record the amount and the refusal.
+
+## Step 11. Row e: read the checkpoint back (signs nothing)
+
+```sh
+ckeri checkpoint --aid <AID>
+```
+
+This is the short form, which reads the settings file; **not observed**: `ckeri checkpoint` does not read `singular.json` yet (it answers `cannot open --manifest path deploy/preprod/m1-manifest.json`), the read after the separate settings change. Until it lands the same read is, observed on the local chain, with the settings on the line (for preprod: the provider address, `--network-magic 1`, the state token of `singular.json`, and the blueprint of the shell):
+
+```sh
+ckeri checkpoint --koios-url <KOIOS_URL> --network-time <NETWORK_TIME_DIR> --network-magic 42 --blueprint <BLUEPRINT> --state-token <STATE_TOKEN> --aid <AID>
+```
+
+(on preprod leave `--network-time` out and give `--network-magic 1`; the blueprint is the file the demo shell names in the variable `CKERI_BLUEPRINT`). Before the identifier is registered the same command answers `checkpoint: none (no output holds the active token of this identifier)` and exits 0. Expected, exit 0 (observed): `source`, `identifier`, `current-key`, `checkpoint-output` (`TXID#1`), `checkpoint-token-policy` and `checkpoint-token-name` (hex), `fold-transaction`, `fold-chain-point: slot N block HASH`, `pending-output` equal to request 1, `booking-transaction`, `inception-digest` equal to the identifier, `links: complete`. Match: `fold-transaction` equals step 6's; the token is the one the checkpoint output holds. `links: not linked` with `failed-link:` is not a verified read: name the missing link and stop. Mistakes: `koios-network-not-pinned: network magic 42 has no pinned network time` means `--network-time` was left out on the local chain; `registry-incomplete: reading the rebuilt registry needs --state-token (or --registry) and --blueprint together` means one of those two flags was left out.
+
+## Every value, where it is made and where it is used
+
+| value | made by | used by |
+|---|---|---|
+| the three wallet addresses | step 1, `singular wallet create` | the faucet |
+| `stateToken` | step 2, the deploy receipt | `singular.json`, then every registry command and the read of step 11 |
+| `<AID>`, the 44-character identifier | step 3, the `Prefix` of `kli incept` | step 7 (the refusal repeats it), step 11 |
+| `<EXPORT_FILE>`, `<AID>-kel.cesr` | step 3, `kli export --files` | steps 4, 5 and 10 (`--kli-export`) |
+| `<REQUEST_1>`, `booking-output` of step 4 | step 4 receipt | step 6 (`--pending`) |
+| `<REQUEST_2>`, `booking-output` of step 5 and its `deadline-ms` | step 5 receipt | steps 7, 8 and 9 (`--pending`, `--request`) |
+| the time left | step 8, the refusal | step 9, `sleep` |
 
 ## What the person records at the end
 
-The identifier; both booking references; the fold transaction and checkpoint output; the refusal of step 4 with request 2's reference; the return transaction, refund and tip; the refusal of step 8 with the amount; the checkpoint read of step 9 with its chain point.
+The identifier; the state token; both booking references; the fold transaction and checkpoint output; the refusal of step 7 with request 2's reference; the return transaction, refund and tip; the refusal of step 10 with the amount; the checkpoint read of step 11 with its chain point.

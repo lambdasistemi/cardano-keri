@@ -41,6 +41,8 @@ An OOBI is discovery data: it gives a KERI client the witness identity,
 controller role authorization, and signed HTTPS location record. The client
 still validates the KERI material it receives.
 
+The demo shell's `kli` already names these three witnesses: its `kli init` loads the introductions above while it creates the keystore, and its `kli incept` takes the three witness identifiers with a threshold of two, both read from `deploy/preprod/witnesses.json`. The runbook that uses them is https://github.com/lambdasistemi/cardano-keri/blob/main/skills/ckeri/references/demo-452.md
+
 ## Reproduce the clean-client proof
 
 The checked-in verifier builds no KERI behavior of its own. It drives standard

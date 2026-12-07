@@ -2542,8 +2542,8 @@
           # command and fail under the other. It is therefore a real derivation
           # environment attribute, which `-c` does honour.
           # #643: the demo shell: `nix develop 'github:lambdasistemi/cardano-keri?dir=offchain#demo'` puts exactly the executables the runbook of
-          # skills/ckeri/references/demo-452.md calls on the PATH (ckeri of this tree, singular and devnet of the flake's pin, sleep, bash) and the two
-          # that nix develop's own entry script needs (mktemp, rm), and nothing else.
+          # skills/ckeri/references/demo-452.md calls on the PATH (ckeri of this tree, singular and devnet of the flake's pin, kli of keripy 1.3.5, sleep,
+          # bash) and the two that nix develop's own entry script needs (mktemp, rm), and nothing else.
           # The stdenv needs coreutils while it sets the shell up; postHook then replaces the PATH with the directory of exactly those links.
           devShells.demo =
             if e2eWiring ? ckeriRunner then
@@ -2551,9 +2551,38 @@
                 # The blueprint of this tree's own build, which the registry commands of a registry deployed in the shell are of; the packaged command's default is the deployed
                 # generation's (#576), and the shell names the current build instead, so that a command without --blueprint is of the generation just deployed
                 demoBlueprint = e2eWiring.blueprint;
+                # kli of keripy 1.3.5 (the version the preprod witnesses and the admission acceptance are checked against) with the shell's
+                # defaults: the files of ./demo and what each does are in demo/kli.py; the pool is read from the deployment's own manifest
+                witnessPool = builtins.fromJSON (builtins.readFile ../deploy/preprod/witnesses.json);
+                demoKliConfig = pkgs.linkFarm "ckeri-demo-kli-config" [
+                  {
+                    name = "preprod-witnesses.json";
+                    path = pkgs.writeText "preprod-witnesses.json" (builtins.toJSON {
+                      dt = "2026-12-07T00:00:00.000000+00:00";
+                      iurls = map (witness: witness.oobi) witnessPool;
+                    });
+                  }
+                  {
+                    name = "preprod-witness-pool.json";
+                    path = pkgs.writeText "preprod-witness-pool.json" (builtins.toJSON {
+                      transferable = true;
+                      wits = map (witness: witness.aid) witnessPool;
+                      toad = 2;
+                      icount = 1;
+                      isith = 1;
+                      ncount = 1;
+                      nsith = 1;
+                    });
+                  }
+                ];
+                demoKli = pkgs.writeScript "kli" ''
+                  #!${pkgs.bashNonInteractive}/bin/bash
+                  DEMO_KLI_LIBSODIUM=${inputs.keriFixtures.packages.${system}.libsodium}/lib/libsodium.so DEMO_KLI_CONFIG=${demoKliConfig} exec ${inputs.keriFixtures.packages.${system}.venv}/bin/python3.12 ${./demo/kli.py} "$@"
+                '';
                 demoBin = pkgs.runCommand "ckeri-demo-bin" { } ''
                   mkdir -p $out/bin
                   ln -s ${e2eWiring.ckeriRunner}/bin/ckeri $out/bin/ckeri
+                  ln -s ${demoKli} $out/bin/kli
                   ln -s ${inputs.singularDevnet.packages.${system}.singular}/bin/singular $out/bin/singular
                   ln -s ${inputs.singularDevnet.packages.${system}.devnet}/bin/devnet $out/bin/devnet
                   ln -s ${pkgs.coreutils}/bin/sleep $out/bin/sleep

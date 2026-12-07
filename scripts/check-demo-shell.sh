@@ -1,18 +1,18 @@
 #!/usr/bin/env bash
-# The demo shell holds exactly its seven executables and none of the caller's, entered in the form the skill publishes
+# The demo shell holds exactly its executables (the list is in the script) and none of the caller's, entered in the form the skill publishes
 #   check-demo-shell.sh REPOSITORY_ROOT
 #
 # The published entry is the command of AGENTS.md (--ignore-environment, --keep HOME, --keep TERM, the subdirectory reference of the repository,
 # shell demo); here the same form on the checked-out tree, through its git+file reference, always with --no-write-lock-file. Two probes, each with a control that
 # must make it fail:
-#   1. the --command form, from a caller PATH that holds an extra directory with a marker executable: inside, exactly seven executables, entering prints nothing on
-#      standard error, the marker is not found, ckeri and singular answer --help. Control: on a copy of the tree without the postHook and shellHook lines the
+#   1. the --command form, from a caller PATH that holds an extra directory with a marker executable: inside, exactly those executables, entering prints nothing on
+#      standard error, the marker is not found, ckeri and singular answer --help, kli prints the keripy version. Control: on a copy of the tree without the postHook and shellHook lines the
 #      same entry, made without --ignore-environment, must find the marker.
 #   3. the blueprint the shell exports as CKERI_BLUEPRINT is the current build's (compared by the content hash of the file, not by its path), so that a registry command
 #      without --blueprint is of the generation just deployed in the shell. Controls: on a copy that does not export it the variable is empty; on a copy that exports the
 #      deployed generation's file the hash differs.
 #   2. the interactive form, driven through a pseudo-terminal, with a fixture HOME whose .bashrc prepends and appends the marker directory, prints nothing and runs the measurement at the first prompt:
-#      seven executables, marker not found. Control: on a copy without the shellHook line the marker is found.
+#      those executables, marker not found. Control: on a copy without the shellHook line the marker is found.
 set -Eeuo pipefail
 # every failing path says what failed: an unexpected failure names the line and the command, a failed assertion says what it saw
 trap 'echo "check-demo-shell: failed at line $LINENO: $BASH_COMMAND" >&2' ERR
@@ -28,6 +28,10 @@ fixture_home=$work/home
 mkdir -p "$marker_dir" "$fixture_home"
 printf '#!/bin/sh\nexit 0\n' >"$marker_dir/demo-marker-executable"
 chmod +x "$marker_dir/demo-marker-executable"
+# the executables of the shell and the version of keripy its kli is: the one place each is stated (the count is the length of the list)
+executables=(ckeri singular devnet kli sleep bash mktemp rm)
+count=${#executables[@]}
+keripy_version="Library version: 1.3.5"
 echo "environment: TERM=${TERM:-unset} HOME=${HOME:-unset} tools: $(command -v script) $(command -v git) $(command -v tar) $(command -v nix)"
 
 # the measurement both probes make inside the shell: how many files the PATH holds and whether the marker is found
@@ -45,23 +49,27 @@ err=$work/entry.stderr
 rc=0
 PATH="$marker_dir:$PATH" nix develop --quiet --no-write-lock-file --ignore-environment --keep HOME --keep TERM "git+file://$repo?dir=offchain#demo" --command bash -c '
   set -eu
+  count=$1; version=$2; shift 2
   n=0
   IFS=:
   for d in $PATH; do for f in "$d"/*; do [ -e "$f" ] && n=$((n + 1)); done; done
   unset IFS
-  [ "$n" -eq 7 ] || { echo "the PATH holds $n executables, not the seven of the shell: $PATH" >&2; exit 1; }
-  for x in ckeri singular devnet sleep bash mktemp rm; do command -v "$x" > /dev/null || { echo "missing $x" >&2; exit 1; }; done
+  [ "$n" -eq "$count" ] || { echo "the PATH holds $n executables, not the $count of the shell: $PATH" >&2; exit 1; }
+  for x in "$@"; do command -v "$x" > /dev/null || { echo "missing $x" >&2; exit 1; }; done
   if command -v demo-marker-executable > /dev/null; then echo "an executable of the caller is visible inside the shell" >&2; exit 1; fi
   ckeri --help > /dev/null
   singular --help > /dev/null
-' 2>"$err" || rc=$?
+  # kli is keripy 1.3.5 under this PATH (libsodium found without the caller'"'"'s help); --help answers without a passcode prompt (input closed: a prompt would end it)
+  [ "$(kli version)" = "$version" ] || { echo "kli version printed: $(kli version)" >&2; exit 1; }
+  kli incept --help < /dev/null > /dev/null
+' bash "$count" "$keripy_version" "${executables[@]}" 2>"$err" || rc=$?
 grep -v '^warning:' "$err" >"$err.filtered" || true
 if [ "$rc" -ne 0 ] || [ -s "$err.filtered" ]; then
   echo "probe 1: the entry exited $rc and printed on standard error:" >&2
   cat "$err.filtered" >&2
   exit 1
 fi
-echo "probe 1: seven executables, no marker, nothing on standard error"
+echo "probe 1: $count executables, no marker, kli prints $keripy_version, nothing on standard error"
 
 # ---- probe 2: the interactive form, with the person's own startup file
 # The fixture .bashrc prepends and appends the marker directory and prints nothing; it also names the measurement to run at the first prompt, which the shell
@@ -81,8 +89,8 @@ probe() { # probe FLAKE-REFERENCE LABEL: the measurement of one interactive entr
   cat "$result"
 }
 measured=$(probe "git+file://$repo?dir=offchain#demo" main)
-[ "$measured" = "7 absent" ] || die "probe 2: the interactive entry measured '$measured', expected '7 absent' (the count of executables on the PATH and whether the caller's marker is found); transcript: $(cat "$work/session-main.log")"
-echo "probe 2: seven executables, no marker, with a startup file that adds the marker directory"
+[ "$measured" = "$count absent" ] || die "probe 2: the interactive entry measured '$measured', expected '$count absent' (the count of executables on the PATH and whether the caller's marker is found); transcript: $(cat "$work/session-main.log")"
+echo "probe 2: $count executables, no marker, with a startup file that adds the marker directory"
 
 # ---- controls
 mkdir "$work/copy"
@@ -151,3 +159,8 @@ grep -q 'demoBlueprint = keriDeployedBlueprintPath;' "$work/copy5/offchain/flake
 other=$(shell_blueprint "path:$work/copy5?dir=offchain#demo")
 [ -f "$other" ] && [ "$(sha256sum <"$other" | cut -d' ' -f1)" != "$want" ] || die "control: a copy exporting the deployed generation's file has the current build's hash ('$other'), so probe 3 cannot tell them apart"
 echo "control 5: on a copy that exports the deployed generation's file the hash differs from the current build's"
+# control 6: the version check can fail. The entry of probe 1 asked for another version says so and exits non-zero.
+rc=0
+nix develop --quiet --no-write-lock-file --ignore-environment --keep HOME --keep TERM "git+file://$repo?dir=offchain#demo" --command bash -c '[ "$(kli version)" = "$1" ]' bash "Library version: 0.0.0" 2>/dev/null || rc=$?
+[ "$rc" -ne 0 ] || die "control: the shell's kli matched the version Library version: 0.0.0, so the version check of probe 1 cannot fail"
+echo "control 6: the same entry asked for another keripy version fails (exit $rc)"

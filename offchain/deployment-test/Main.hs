@@ -55,6 +55,7 @@ import Cardano.KERI.Deployment.RegistrySingularSignerSpec qualified as RegistryS
 import Cardano.KERI.Deployment.RegistrySnapshotSpec qualified as RegistrySnapshotSpec
 import Cardano.KERI.Deployment.RegistryTransactionDumpSpec qualified as RegistryTransactionDumpSpec
 import Cardano.KERI.Deployment.RegistryTransactionsSpec qualified as RegistryTransactionsSpec
+import Cardano.KERI.Deployment.ReadSettingsBuiltSpec qualified as ReadSettingsBuiltSpec
 import Cardano.KERI.Deployment.RegistryVaultSpec qualified as RegistryVaultSpec
 import Cardano.KERI.Deployment.RegistryWriterEvidenceSpec qualified as RegistryWriterEvidenceSpec
 import Cardano.KERI.Deployment.ReleaseTermsSpec qualified as ReleaseTermsSpec
@@ -159,5 +160,6 @@ suite = hspec $ do
     ReleaseTermsSpec.spec
     RegistryVaultSpec.spec
     RegistryVaultSpec.terminalSpec
+    ReadSettingsBuiltSpec.spec
     ScriptAritySpec.spec
     TransactionRuntimeSpec.spec

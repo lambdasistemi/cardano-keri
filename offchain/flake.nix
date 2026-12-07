@@ -962,6 +962,35 @@
               touch $out
             '';
 
+          # kli of keripy 1.3.5 (the version the preprod witnesses and the admission acceptance are checked against) with the shell's
+          # defaults: the files of ./demo and what each does are in demo/kli.py; the pool is read from the deployment's own manifest
+          witnessPool = builtins.fromJSON (builtins.readFile ../deploy/preprod/witnesses.json);
+          demoKliConfig = pkgs.linkFarm "ckeri-demo-kli-config" [
+            {
+              name = "preprod-witnesses.json";
+              path = pkgs.writeText "preprod-witnesses.json" (builtins.toJSON {
+                dt = "2026-12-07T00:00:00.000000+00:00";
+                iurls = map (witness: witness.oobi) witnessPool;
+              });
+            }
+            {
+              name = "preprod-witness-pool.json";
+              path = pkgs.writeText "preprod-witness-pool.json" (builtins.toJSON {
+                transferable = true;
+                wits = map (witness: witness.aid) witnessPool;
+                toad = 2;
+                icount = 1;
+                isith = 1;
+                ncount = 1;
+                nsith = 1;
+              });
+            }
+          ];
+          demoKli = pkgs.writeScript "kli" ''
+            #!${pkgs.bashNonInteractive}/bin/bash
+            DEMO_KLI_LIBSODIUM=${inputs.keriFixtures.packages.${system}.libsodium}/lib/libsodium.so DEMO_KLI_CONFIG=${demoKliConfig} exec ${inputs.keriFixtures.packages.${system}.venv}/bin/python3.12 ${./demo/kli.py} "$@"
+          '';
+
           # Live-boundary withDevnet e2e wiring. Linux-only (the smoke spawns a
           # real cardano-node); the whole attrset is empty on Darwin so its
           # node/blueprint references are never forced there.
@@ -2423,12 +2452,12 @@
               (name: shardCheck: pkgs.lib.nameValuePair "e2e-${name}" shardCheck)
               (e2eWiring.shardChecks or { })
             // pkgs.lib.optionalAttrs (e2eWiring ? ckeriRunner) {
-              # #643: the agent skill names only commands and flags that the built ckeri and singular have, and the check can fail (controls).
+              # #643: the agent skill names only commands and flags that the built ckeri, singular and kli (the demo shell's) have, and the check can fail (controls).
               ckeri-skill = pkgs.runCommand "ckeri-skill-commands"
                 { nativeBuildInputs = [ pkgs.bash pkgs.coreutils pkgs.gnugrep pkgs.gnused pkgs.gawk pkgs.yq-go ]; }
                 ''
                   SKILL_NAME=ckeri bash ${../scripts/check-ckeri-skill.sh} --self-test ${../skills/ckeri} \
-                    ${e2eWiring.ckeriRunner}/bin/ckeri ${inputs.singularDevnet.packages.${system}.singular}/bin/singular
+                    ${e2eWiring.ckeriRunner}/bin/ckeri ${inputs.singularDevnet.packages.${system}.singular}/bin/singular ${demoKli}
                   touch "$out"
                 '';
             } // pkgs.lib.optionalAttrs (blasterWiring ? check) {
@@ -2551,34 +2580,6 @@
                 # The blueprint of this tree's own build, which the registry commands of a registry deployed in the shell are of; the packaged command's default is the deployed
                 # generation's (#576), and the shell names the current build instead, so that a command without --blueprint is of the generation just deployed
                 demoBlueprint = e2eWiring.blueprint;
-                # kli of keripy 1.3.5 (the version the preprod witnesses and the admission acceptance are checked against) with the shell's
-                # defaults: the files of ./demo and what each does are in demo/kli.py; the pool is read from the deployment's own manifest
-                witnessPool = builtins.fromJSON (builtins.readFile ../deploy/preprod/witnesses.json);
-                demoKliConfig = pkgs.linkFarm "ckeri-demo-kli-config" [
-                  {
-                    name = "preprod-witnesses.json";
-                    path = pkgs.writeText "preprod-witnesses.json" (builtins.toJSON {
-                      dt = "2026-12-07T00:00:00.000000+00:00";
-                      iurls = map (witness: witness.oobi) witnessPool;
-                    });
-                  }
-                  {
-                    name = "preprod-witness-pool.json";
-                    path = pkgs.writeText "preprod-witness-pool.json" (builtins.toJSON {
-                      transferable = true;
-                      wits = map (witness: witness.aid) witnessPool;
-                      toad = 2;
-                      icount = 1;
-                      isith = 1;
-                      ncount = 1;
-                      nsith = 1;
-                    });
-                  }
-                ];
-                demoKli = pkgs.writeScript "kli" ''
-                  #!${pkgs.bashNonInteractive}/bin/bash
-                  DEMO_KLI_LIBSODIUM=${inputs.keriFixtures.packages.${system}.libsodium}/lib/libsodium.so DEMO_KLI_CONFIG=${demoKliConfig} exec ${inputs.keriFixtures.packages.${system}.venv}/bin/python3.12 ${./demo/kli.py} "$@"
-                '';
                 demoBin = pkgs.runCommand "ckeri-demo-bin" { } ''
                   mkdir -p $out/bin
                   ln -s ${e2eWiring.ckeriRunner}/bin/ckeri $out/bin/ckeri

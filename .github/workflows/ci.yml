@@ -150,11 +150,37 @@ jobs:
           nixpkgs#git
           --command bash -c 'scripts/release/test-changelog && scripts/release/test-plan && scripts/release/test-next-version'
 
-  onchain:
-    name: Onchain (Aiken)
+  # #656: the Onchain (Aiken) check is several parallel jobs, and the required status "Onchain (Aiken)" is the last job below, which needs them all. On a pull request
+  # whose changed paths are all ones the jobs never read (scripts/onchain-scope.sh), the jobs are skipped and the required status still reports success.
+  onchain-scope:
+    name: Onchain scope
+    runs-on: nixos
+    outputs:
+      run: ${{ steps.scope.outputs.run }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+      - name: The scope decision and the prune against their controls
+        run: nix shell github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#bash github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#coreutils --command bash scripts/onchain-scope.sh --self-test
+      - name: Do the changed paths reach the Onchain jobs
+        id: scope
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: nix shell github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#bash github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#coreutils github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#git --command bash scripts/onchain-scope.sh --from-git
+
+  onchain-check:
+    name: Onchain check (tests and type-check)
+    needs: onchain-scope
+    if: needs.onchain-scope.outputs.run == 'true'
     runs-on: nixos
     steps:
       - uses: actions/checkout@v6
+      # Nothing below reads the paths pruned here (scripts/onchain-scope.sh): the steps run without them on every run, which keeps that list true.
+      - name: Remove the paths these steps do not read
+        run: nix shell github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#bash --command bash scripts/onchain-scope.sh --prune
       # The public Singular registry package is a dependency of onchain/ that
       # Aiken cannot fetch by name: stage it at the pinned commit, before every
       # step that compiles onchain/ (the mutation controls copy the staged tree).
@@ -196,32 +222,89 @@ jobs:
         run: nix shell github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#nodejs --command node scripts/largest-denominator-row.mjs --check
       - name: The rotation width cases match their fixture
         run: nix shell github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#nodejs --command node scripts/rotation-width-vectors.mjs --check
-      - name: Freeze corpus drift
-        run: nix shell github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#nodejs --command node scripts/checkpoint-freeze-vectors.mjs --check
       - name: January rotation journeys vectors drift
         run: nix shell github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#nodejs --command node scripts/january-591-vectors.mjs --check
-      - name: Freeze mutation controls
-        run: nix shell github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#aiken github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#nodejs --command node scripts/check-freeze-mutants.mjs
-      - name: Deposit vectors drift
-        run: nix shell github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#nodejs --command node scripts/checkpoint-deposit-vectors.mjs --check
-      - name: Deposit corpus drift
-        run: nix shell github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#nodejs --command node scripts/checkpoint-deposit-corpus.mjs --check
-      - name: Deposit mutation controls
-        run: nix shell github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#aiken github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#nodejs --command node scripts/check-deposit-mutants.mjs
       - name: Checkpoint datum vectors drift
         run: nix shell github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#nodejs --command node scripts/checkpoint-datum-vectors.mjs --check
       - name: Checkpoint writer vectors drift
         run: nix shell github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#nodejs --command node scripts/checkpoint-writer-vectors.mjs --check
-      - name: Top-up corpus drift
-        run: nix shell github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#nodejs --command node scripts/checkpoint-topup-vectors.mjs --check
-      - name: Top-up mutation controls
-        run: nix shell github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#aiken github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#nodejs --command node scripts/check-topup-mutants.mjs
       - name: Application configuration vectors drift
         run: nix shell github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#aiken github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#nodejs --command node scripts/application-configuration-vectors.mjs --check
       - name: Application row vectors drift
         run: nix shell github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#aiken github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#nodejs --command node scripts/application-vectors.mjs --check
       - name: Attestation vectors drift
         run: nix shell github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#aiken github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#nodejs --command node scripts/attestation-vectors.mjs --check
+
+  onchain-freeze:
+    name: Onchain freeze mutation controls
+    needs: onchain-scope
+    if: needs.onchain-scope.outputs.run == 'true'
+    runs-on: nixos
+    steps:
+      - uses: actions/checkout@v6
+      # Nothing below reads the paths pruned here (scripts/onchain-scope.sh): the steps run without them on every run, which keeps that list true.
+      - name: Remove the paths these steps do not read
+        run: nix shell github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#bash --command bash scripts/onchain-scope.sh --prune
+      # The public Singular registry package is a dependency of onchain/ that
+      # Aiken cannot fetch by name: stage it at the pinned commit, before every
+      # step that compiles onchain/ (the mutation controls copy the staged tree).
+      - name: Stage the Singular registry package
+        run: bash onchain/stage-dependencies.sh
+      - name: Freeze corpus drift
+        run: nix shell github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#nodejs --command node scripts/checkpoint-freeze-vectors.mjs --check
+      - name: Freeze mutation controls
+        run: nix shell github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#aiken github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#nodejs --command node scripts/check-freeze-mutants.mjs
+
+  onchain-topup:
+    name: Onchain top-up mutation controls
+    needs: onchain-scope
+    if: needs.onchain-scope.outputs.run == 'true'
+    runs-on: nixos
+    steps:
+      - uses: actions/checkout@v6
+      # Nothing below reads the paths pruned here (scripts/onchain-scope.sh): the steps run without them on every run, which keeps that list true.
+      - name: Remove the paths these steps do not read
+        run: nix shell github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#bash --command bash scripts/onchain-scope.sh --prune
+      # The public Singular registry package is a dependency of onchain/ that
+      # Aiken cannot fetch by name: stage it at the pinned commit, before every
+      # step that compiles onchain/ (the mutation controls copy the staged tree).
+      - name: Stage the Singular registry package
+        run: bash onchain/stage-dependencies.sh
+      - name: Top-up corpus drift
+        run: nix shell github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#nodejs --command node scripts/checkpoint-topup-vectors.mjs --check
+      - name: Top-up mutation controls
+        run: nix shell github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#aiken github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#nodejs --command node scripts/check-topup-mutants.mjs
+
+  onchain-deposit:
+    name: Onchain deposit mutation controls
+    needs: onchain-scope
+    if: needs.onchain-scope.outputs.run == 'true'
+    runs-on: nixos
+    steps:
+      - uses: actions/checkout@v6
+      # Nothing below reads the paths pruned here (scripts/onchain-scope.sh): the steps run without them on every run, which keeps that list true.
+      - name: Remove the paths these steps do not read
+        run: nix shell github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#bash --command bash scripts/onchain-scope.sh --prune
+      # The public Singular registry package is a dependency of onchain/ that
+      # Aiken cannot fetch by name: stage it at the pinned commit, before every
+      # step that compiles onchain/ (the mutation controls copy the staged tree).
+      - name: Stage the Singular registry package
+        run: bash onchain/stage-dependencies.sh
+      - name: Deposit vectors drift
+        run: nix shell github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#nodejs --command node scripts/checkpoint-deposit-vectors.mjs --check
+      - name: Deposit corpus drift
+        run: nix shell github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#nodejs --command node scripts/checkpoint-deposit-corpus.mjs --check
+      - name: Deposit mutation controls
+        run: nix shell github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#aiken github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#nodejs --command node scripts/check-deposit-mutants.mjs
+
+  # The package consumer is a Nix build of fixed sources (aiken-singular-consumer and onchain/lib): it reads nothing else, so it keeps the whole checkout and its receipts name the commit.
+  onchain-consumer:
+    name: Onchain Singular package consumer
+    needs: onchain-scope
+    if: needs.onchain-scope.outputs.run == 'true'
+    runs-on: nixos
+    steps:
+      - uses: actions/checkout@v6
       # The reusable KERI libraries compiled together with the published
       # Singular registry package; compatibility and retained registration
       # tests, test-identity agreement and interface controls (#477).
@@ -241,6 +324,31 @@ jobs:
             singular-aiken-consumer-build.log
             singular-aiken-consumer-receipts/
           retention-days: 14
+
+  # The required status. It succeeds when every job above succeeded, or when the scope decided that no changed path reaches them and each of them was skipped; any other
+  # result of any of them, a cancelled or a failed scope included, fails it.
+  onchain:
+    name: Onchain (Aiken)
+    needs: [onchain-scope, onchain-check, onchain-freeze, onchain-topup, onchain-deposit, onchain-consumer]
+    if: always()
+    runs-on: nixos
+    steps:
+      - name: Every Onchain job succeeded, or the scope skipped them all
+        env:
+          SCOPE_RUN: ${{ needs.onchain-scope.outputs.run }}
+          SCOPE: ${{ needs.onchain-scope.result }}
+          CHECK: ${{ needs.onchain-check.result }}
+          FREEZE: ${{ needs.onchain-freeze.result }}
+          TOPUP: ${{ needs.onchain-topup.result }}
+          DEPOSIT: ${{ needs.onchain-deposit.result }}
+          CONSUMER: ${{ needs.onchain-consumer.result }}
+        run: |
+          test "$SCOPE" = success
+          case "$SCOPE_RUN" in true) want=success ;; false) want=skipped ;; *) echo "the scope gave no decision"; exit 1 ;; esac
+          for job in CHECK FREEZE TOPUP DEPOSIT CONSUMER; do
+            echo "$job: ${!job} (wanted $want)"
+            test "${!job}" = "$want"
+          done
 
   lean:
     name: Lean (Checkpoint sole spec + retirement ledger)

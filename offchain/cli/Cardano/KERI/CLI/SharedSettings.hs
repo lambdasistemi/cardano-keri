@@ -88,7 +88,7 @@ sharedSettingsArgs environment args
     rebuilt filled =
         withoutConfig args
             <> concat [[flag] <> maybe [] pure value | (flag, value) <- filled, flag `notElem` typed, flag /= "--config"]
-            <> concat [["--blueprint", path] | ("--blueprint" `notElem` (typed <> map fst filled)), Just path <- [lookup "CKERI_BLUEPRINT" environment], not (null path)]
+            <> concat [["--blueprint", path] | "--blueprint" `notElem` (typed <> map fst filled), Just path <- [lookup "CKERI_BLUEPRINT" environment], not (null path)]
     withoutConfig = \case
         "--config" : _ : rest -> withoutConfig rest
         arg : rest | "--config=" `isPrefixOf` arg -> withoutConfig rest

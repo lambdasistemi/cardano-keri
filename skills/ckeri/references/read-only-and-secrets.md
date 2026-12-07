@@ -14,7 +14,7 @@ The output of a command the person ran is **pasted by the person**, never read f
 
 ## Commands you may run yourself in advisor mode
 
-Only the ones that print usage or a version and nothing else. A read of the chain is **not** on the list: `ckeri checkpoint` and `ckeri status` take their Koios token file (`--koios-token-file`) and their settings from the person's flags, environment variables and config file, and the narration of Singular's reader can append to a trace or log file, whatever the pasted command says. You cannot see those settings and have no flag that switches both off, so the person runs the read and pastes the output.
+Only the ones that print usage or a version and nothing else (`kli version` is one). A read of the chain is **not** on the list: `ckeri checkpoint` and `ckeri status` take their Koios token file (`--koios-token-file`) and their settings from the person's flags, environment variables and settings file `singular.json`, and the narration of Singular's reader can append to a trace or log file, whatever the pasted command says. You cannot see those settings and have no flag that switches both off, so the person runs the read and pastes the output.
 
 | command | why | source |
 |---|---|---|
@@ -45,4 +45,4 @@ If a diagnosis seems to need one of these, say what you need to know instead ("i
 
 ## Writes you hand over
 
-Creating the config file, a directory for witness files, saving an output: give the person the exact command (for example `mkdir -p DIR`) and say it writes. You do not run it in advisor mode.
+Saving the settings file `singular.json`, a directory for witness files, saving an output: give the person the exact command (for example `mkdir -p DIR`) and say it writes. You do not run it in advisor mode.

@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # The ckeri agent skill names only commands and flags that the built binaries have.
-#   check-ckeri-skill.sh SKILL_DIR CKERI SINGULAR      the check
-#   check-ckeri-skill.sh --self-test SKILL_DIR CKERI SINGULAR   the check, and controls that it can fail
+#   check-ckeri-skill.sh SKILL_DIR CKERI SINGULAR KLI      the check
+#   check-ckeri-skill.sh --self-test SKILL_DIR CKERI SINGULAR KLI   the check, and controls that it can fail
 #
-# Every `ckeri ...` and `singular ...` statement in SKILL.md and references/*.md (fenced blocks, continuation lines joined, and inline code) is read:
+# Every `ckeri ...`, `singular ...` and `kli ...` statement in SKILL.md and references/*.md (fenced blocks, continuation lines joined, and inline code) is read:
 # its command words must be commands of the binary (ckeri's from `ckeri --help`, `ckeri registry COMMAND` from the usage that command prints, singular's
-# from `singular --help`), and each --flag of the statement must be in that command's own help. Every other --flag in the skill (prose, tables) must be a
-# flag of some command of the two binaries. The check refuses to pass when it found no statement, or fewer than six distinct commands.
+# from `singular --help`, kli's from `kli --help`, the demo shell's keripy 1.3.5), and each --flag of the statement must be in that command's own help. Every other --flag in the skill (prose, tables) must be a
+# flag of some command of the three binaries. The check refuses to pass when it found no statement, or fewer than six distinct commands.
 set -uo pipefail
 
 selftest=0
@@ -14,16 +14,23 @@ if [[ ${1:-} == --self-test ]]; then
   selftest=1
   shift
 fi
-skill=${1:?usage: check-ckeri-skill.sh [--self-test] SKILL_DIR CKERI SINGULAR}
+skill=${1:?usage: check-ckeri-skill.sh [--self-test] SKILL_DIR CKERI SINGULAR KLI}
 ckeri=${2:?}
 singular=${3:?}
+kli=${4:?}
 work=$(mktemp -d)
 trap 'chmod -R u+w "$work" 2>/dev/null; rm -rf "$work"' EXIT
 
+# the help of a command is read once for the whole run, controls included (each control runs this script again and shares the directory)
+cache=${CKERI_SKILL_CHECK_CACHE:-$work/cache}
+export CKERI_SKILL_CHECK_CACHE=$cache
+mkdir -p "$cache"
 help_of() { # help_of BINARY WORDS...: the help text, whatever the exit status
-  local bin=$1
+  local bin=$1 file
   shift
-  XDG_STATE_HOME=$work/state "$bin" "$@" --help 2>&1 || true
+  file=$cache/$(printf '%s' "$bin $*" | sha1sum | cut -c1-20)
+  [[ -f $file ]] || XDG_STATE_HOME=$work/state "$bin" "$@" --help >"$file" 2>&1 || true
+  cat "$file"
 }
 flags_in() { grep -oE -- '--[a-z][a-z0-9-]*' | sort -u; }
 
@@ -69,6 +76,14 @@ done
   exit 1
 }
 
+# kli's commands (the names under "command" of its help; a group lists its own the same way)
+kli_names() { sed -n '/^  command$/,$p' | sed 1d | awk 'NF {print $1}'; }
+kli_top=$(help_of "$kli" | kli_names)
+kli_subs() { help_of "$kli" "$1" | kli_names; }
+[[ -n $kli_top ]] || {
+  echo "FAIL: the help of kli gave no command list"
+  exit 1
+}
 # the allowed flags of a command path ("ckeri status", "ckeri registry fold", "singular wallet sign"), read from its own help
 declare -A allowed
 allowed_for() { # allowed_for BIN-NAME WORDS...
@@ -76,7 +91,7 @@ allowed_for() { # allowed_for BIN-NAME WORDS...
   shift
   key="$name $*"
   if [[ -z ${allowed[$key]+x} ]]; then
-    [[ $name == ckeri ]] && bin=$ckeri || bin=$singular
+    case $name in ckeri) bin=$ckeri ;; kli) bin=$kli ;; *) bin=$singular ;; esac
     allowed[$key]=$(help_of "$bin" "$@" | flags_in | tr '\n' ' ')
   fi
   printf '%s' "${allowed[$key]}"
@@ -189,7 +204,7 @@ while IFS=$'\t' read -r file statement; do
   normalise_tokens
   [[ ${#tokens[@]} -gt 0 ]] || continue
   bin=${tokens[0]}
-  [[ $bin == ckeri || $bin == singular ]] || continue
+  [[ $bin == ckeri || $bin == singular || $bin == kli ]] || continue
   words=()
   for t in "${tokens[@]:1}"; do
     [[ $t == -* || $t == "<"*">" ]] && break
@@ -197,6 +212,30 @@ while IFS=$'\t' read -r file statement; do
   done
   checked=$((checked + 1))
   path=("${words[@]}")
+  if [[ $bin == kli ]]; then
+    # kli is keripy's: the first word must be one of its commands and, for a group (oobi), the second one of the group's; each flag is in the leaf's own help
+    [[ ${#words[@]} -gt 0 ]] || continue
+    grep -qxF "${words[0]}" <<<"$kli_top" || {
+      fail "$file: kli has no command '${words[0]}': $statement"
+      continue
+    }
+    path=("${words[0]}")
+    if [[ ${#words[@]} -gt 1 ]] && grep -qxF "${words[1]}" <<<"$(kli_subs "${words[0]}")"; then
+      path+=("${words[1]}")
+    elif [[ -n $(kli_subs "${words[0]}") ]]; then
+      fail "$file: kli ${words[0]} has no command '${words[1]:-}': $statement"
+      continue
+    fi
+    seen_commands["kli ${path[*]}"]=1
+    allow=$(allowed_for kli "${path[@]}")
+    for t in "${tokens[@]:1}"; do
+      if [[ $t =~ ^\"?(--[a-z][a-z0-9-]*) ]]; then
+        flag=${BASH_REMATCH[1]}
+        [[ " $allow " == *" $flag "* ]] || fail "$file: 'kli ${path[*]}' has no flag $flag: $statement"
+      fi
+    done
+    continue
+  fi
   if [[ $bin == ckeri ]]; then
     [[ ${#path[@]} -gt 0 ]] || {
       [[ $statement == *--* ]] || continue
@@ -268,6 +307,14 @@ while IFS= read -r c; do
   union+=" $(allowed_for singular "${p[@]}")"
 done <<<"$singular_cmds"
 union+=" $(allowed_for singular)"
+while IFS= read -r c; do
+  [[ -n $c ]] || continue
+  union+=" $(allowed_for kli "$c")"
+  while IFS= read -r s; do
+    [[ -n $s ]] || continue
+    union+=" $(allowed_for kli "$c" "$s")"
+  done <<<"$(kli_subs "$c")"
+done <<<"$kli_top"
 for f in "$skill"/SKILL.md "$skill"/references/*.md; do
   [[ -f $f ]] || continue
   # shellcheck disable=SC2016
@@ -294,7 +341,7 @@ if [[ $selftest -eq 1 ]]; then
   cp -r "$skill"/. "$copy"/
   chmod -R u+w "$copy"
   sed -i -E '/^description: >-$/{N;s/^description: >-\n  (.*)$/description: \1: x/}' "$copy/SKILL.md"
-  if bash "$0" "$copy" "$ckeri" "$singular" >"$work/control.out" 2>&1; then
+  if bash "$0" "$copy" "$ckeri" "$singular" "$kli" >"$work/control.out" 2>&1; then
     echo "FAIL: the control 'broken-frontmatter' passed: the check cannot fail" >&2
     exit 1
   fi
@@ -316,7 +363,9 @@ if [[ $selftest -eq 1 ]]; then
     "extra-word-after-option:\`singular registry inspect --key my-key history\`:history" \
     "capitalised-extra-word:\`singular registry inspect History\`:History" \
     "extra-bundle-operand:\`singular wallet sign --vault v.vault bundle.json extra\`:extra" \
-    "invented-singular-flag:\`singular submit --frobnicate-witnesses\`:--frobnicate-witnesses"; do
+    "invented-singular-flag:\`singular submit --frobnicate-witnesses\`:--frobnicate-witnesses" \
+    "invented-kli-flag:\`kli incept --frobnicate-witnesses\`:--frobnicate-witnesses" \
+    "invented-kli-command:\`kli frobnicate --name x\`:frobnicate"; do
     name=${control%%:*}
     rest=${control#*:}
     line=${rest%:*}
@@ -326,7 +375,7 @@ if [[ $selftest -eq 1 ]]; then
     cp -r "$skill"/. "$copy"/
     chmod -R u+w "$copy"
     printf '\n%s\n' "$line" >>"$copy/SKILL.md"
-    if bash "$0" "$copy" "$ckeri" "$singular" >"$work/control.out" 2>&1; then
+    if bash "$0" "$copy" "$ckeri" "$singular" "$kli" >"$work/control.out" 2>&1; then
       echo "FAIL: the control '$name' passed: the check cannot fail" >&2
       exit 1
     fi
@@ -345,11 +394,11 @@ if [[ $selftest -eq 1 ]]; then
   chmod -R u+w "$copy"
   # shellcheck disable=SC2016
   printf '\n`singular wallet sign --vault v.vault bundle.json` and `singular submit --witnesses w.json --koios-url http://x --network-magic 42 bundle.json` and `singular registry inspect --key my-key 2>/dev/null` and `singular wallet sign --vault v.vault 3<passphrase bundle.json 2>&1`\n' >>"$copy/SKILL.md"
-  bash "$0" "$copy" "$ckeri" "$singular" >"$work/control.out" 2>&1 || {
+  bash "$0" "$copy" "$ckeri" "$singular" "$kli" >"$work/control.out" 2>&1 || {
     echo "FAIL: a valid operand after wallet sign and submit was refused" >&2
     cat "$work/control.out" >&2
     exit 1
   }
   echo "control operand-after-leaf: accepted (the valid bundle lines of wallet sign and submit)"
 fi
-echo "ok: every ckeri and singular command and flag of the skill is in the built help"
+echo "ok: every ckeri, singular and kli command and flag of the skill is in the built help"

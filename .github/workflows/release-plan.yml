@@ -5,6 +5,11 @@ on:
     branches: [main]
   workflow_dispatch: {}
 
+# The lease push in scripts/release/plan relies on planner runs never overlapping.
+concurrency:
+  group: release-plan
+  cancel-in-progress: false
+
 permissions:
   actions: write
   contents: read

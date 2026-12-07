@@ -109,6 +109,10 @@ spec = describe "#661 the built ckeri checkpoint and status read the settings th
             over <- runIn [("CKERI_BLUEPRINT", "from-the-shell.json")] (Just (sharedFile "from-the-file.json")) [] line
             check ("blueprint-unreadable: from-the-file.json" `isInfixOf` ranErr over) ("the file did not win over CKERI_BLUEPRINT: " <> said over)
 
+        it "leaves the first deployment alone when CKERI_BLUEPRINT is set (the packaged command sets it) and no registry is named" $ do
+            ran <- runIn [("CKERI_BLUEPRINT", "from-the-shell.json")] Nothing [] line
+            check ("cannot open --manifest path" `isInfixOf` ranErr ran && not ("registry-incomplete" `isInfixOf` ranErr ran)) ("the shell's blueprint turned a first-deployment read into a registry read: " <> said ran)
+
         it "refuses a file that names a passphrase, by name, and goes no further" $ do
             ran <- runIn [] (Just "{\"koios-url\": \"http://127.0.0.1:9/api/v1\", \"passphrase\": \"x\"}") [] line
             check ("passphrase" `isInfixOf` ranErr ran && ranStatus ran /= ExitSuccess) ("a file naming a passphrase was not refused by name: " <> said ran)

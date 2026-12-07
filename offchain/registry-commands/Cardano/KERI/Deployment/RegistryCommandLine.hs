@@ -236,7 +236,15 @@ is given by the environment, then by the file, and a retired variable is refused
 readRegistryLineIn :: [(String, String)] -> [String] -> IO (Either CLIError RegistryLine)
 readRegistryLineIn environment args = do
     sources <- loadInvocationSourcesFor ckeriBinary environment args
-    pure (readRegistryLineFrom sources args)
+    pure (withEnvironmentBlueprint environment <$> readRegistryLineFrom sources args)
+
+{- | The blueprint of a line that names none by flag, by SINGULAR_BLUEPRINT or by the configuration file is the file CKERI_BLUEPRINT names, as `ckeri verify` reads it: the
+sources of Singular's reader come first, so a setting already given is never replaced, and the packaged command's own default of that variable stays the last resort.
+-}
+withEnvironmentBlueprint :: [(String, String)] -> RegistryLine -> RegistryLine
+withEnvironmentBlueprint environment line = case (join (lookup "--blueprint" (lineFlags line)), lookup "CKERI_BLUEPRINT" environment) of
+    (Nothing, Just path) | not (null path) -> line{lineFlags = lineFlags line <> [("--blueprint", Just path)]}
+    _ -> line
 
 -- | What a refused line ends with: the exit status of the class Singular gives a refused command line, and the lines printed.
 refusalOutcome :: [String] -> CLIError -> (ExitCode, [String])
@@ -249,7 +257,13 @@ refusalExit = ExitFailure 2
 -- | A refusal as Singular's binary prints it: the text behind the program name, then the hints the command line earns.
 refusalLines :: [String] -> CLIError -> [String]
 refusalLines args err =
-    ("ckeri: " <> renderCLIError err) : refusalHint err <> hintLines ckeriProgram args
+    ("ckeri: " <> renderCLIError err) : refusalHint err <> blueprintVariableHint err <> hintLines ckeriProgram args
+
+-- | A missing blueprint also names the variable ckeri reads it from.
+blueprintVariableHint :: CLIError -> [String]
+blueprintVariableHint = \case
+    MissingFlag "--blueprint" -> ["ckeri also reads the blueprint from the variable CKERI_BLUEPRINT."]
+    _ -> []
 
 {- | ckeri's registry commands, declared for Singular's renderers and its sources: the name, the group and the five commands with the settings they
 take, built from Singular's own declarations of the shared settings so that a flag reads the same, and has the same environment variable and
@@ -271,12 +285,16 @@ ckeriProgram =
                 { leafName = verbName verb
                 , leafSummary = summary verb
                 , leafDescription = []
-                , leafShape = Each ([signerShape, nodeShape, Needs blueprint] <> [registryShape | verb /= Deploy] <> map own (ownShapes verb))
+                , leafShape = Each ([signerShape, nodeShape, Takes blueprint] <> [registryShape | verb /= Deploy] <> map own (ownShapes verb))
                 , leafWord = Nothing
                 , leafEnvironment = []
                 , leafExamples = []
-                , leafNotes = []
+                , leafNotes = notes
                 }
+    notes =
+        [ "With --vault the passphrase is asked for at the terminal, once, with the echo off; --passphrase-fd N reads it from a descriptor, for scripts."
+        , "--blueprint is the compiled validators (plutus.json) of the release; when it is not given the variable CKERI_BLUEPRINT names it, as for ckeri verify."
+        ]
     summary = \case
         Deploy -> "Create a fresh registry"
         Register -> "Book a registration"

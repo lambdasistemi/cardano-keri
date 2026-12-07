@@ -256,15 +256,12 @@ for verb in register fold return advance; do
   registry_refusal "$verb" "--release-identity is not a flag" --wallet-skey "$unreadable/key" --koios-url http://koios.invalid/api/v1 --release-identity "$unreadable/key"
   registry_refusal "$verb" "--reference-record is not a flag" --wallet-skey "$unreadable/key" --koios-url http://koios.invalid/api/v1 --reference-record "$unreadable/key"
 done
-# a line with no registry or no blueprint is refused for it, naming the flag, before any file is read
+# a line with no registry is refused for it, naming the flag, before any file is read (a line with no blueprint is not refused by the packaged command: the variable CKERI_BLUEPRINT
+# it exports names one; the refusal that names the option and the variable is the unwrapped command's, checked by the deployment tests)
 for verb in register fold return advance; do
   refused="$(cd "$outside" && timeout 20 "$ckeri" registry "$verb" --network-magic 42 --blueprint "$unreadable/blueprint" --wallet-skey "$unreadable/key" \
     --koios-url http://koios.invalid/api/v1 2>&1 </dev/null || true)"
   grep -qF -- "missing --state-token" <<<"$refused"
-  refused="$(cd "$outside" && timeout 20 "$ckeri" registry "$verb" --network-magic 42 --state-token "$state_token" --wallet-skey "$unreadable/key" \
-    --koios-url http://koios.invalid/api/v1 2>&1 </dev/null || true)"
-  grep -qF -- "missing --blueprint" <<<"$refused"
-  if grep -qE "unreadable" <<<"$refused"; then printf 'registry %s read a file before it refused the missing blueprint\n' "$verb" >&2; exit 1; fi
 done
 # the check can fail: a valid line with the same pipes reads the blueprint and waits, which `timeout` ends with status 124, and that is what the refusals
 # above must never do
@@ -519,8 +516,8 @@ own_refused="$("$ckeri" registry deploy --config "$workspace/own-key.json" --koi
 grep -qF -- 'release-identity-out" cannot come from a file' <<<"$own_refused"
 
 # The blueprint a registry command builds for is the one the line, the variable SINGULAR_BLUEPRINT or the configuration file names, in that order, observed as the
-# file the process opens (a registry command opens its blueprint before it reaches the provider). The packaged ckeri exports CKERI_BLUEPRINT, which is not a
-# setting of these commands: it never chooses the blueprint, and a line with no blueprint is refused, naming --blueprint, with no blueprint opened.
+# file the process opens (a registry command opens its blueprint before it reaches the provider). When none of those names one, the variable CKERI_BLUEPRINT does, as it does
+# for `ckeri verify`; the packaged ckeri exports it, so that a line with no blueprint takes the one it names.
 #
 # Each invocation has its own trace and passes only on what its own trace records: the tracer must
 # have run to the end of the traced process (a missing or empty trace is a failure, never a
@@ -579,13 +576,11 @@ only_opened "$workspace/override-plutus.json" env SINGULAR_BLUEPRINT="$workspace
 only_opened "$workspace/flag-plutus.json" env SINGULAR_BLUEPRINT="$workspace/override-plutus.json" \
   "$ckeri" "${return_args[@]}" --blueprint "$workspace/flag-plutus.json" \
   || { echo "--blueprint did not win over SINGULAR_BLUEPRINT" >&2; exit 1; }
-# the packaged variable alone chooses nothing: no blueprint is opened and the line is refused for the one it lacks
-none_opened="$(blueprints_opened env CKERI_BLUEPRINT="$workspace/override-plutus.json" "$ckeri" "${return_args[@]}")" \
-  || { echo "the packaged variable alone could not be traced" >&2; exit 1; }
-[[ -z "$none_opened" ]] || { echo "the packaged variable alone opened a blueprint: $none_opened" >&2; exit 1; }
-none_refused="$(env CKERI_BLUEPRINT="$workspace/override-plutus.json" "$ckeri" "${return_args[@]}" 2>&1 </dev/null || true)"
-grep -qF -- "missing --blueprint" <<<"$none_refused" \
-  || { echo "the packaged variable alone was not refused as missing --blueprint: $none_refused" >&2; exit 1; }
+# the variable alone names the blueprint, and SINGULAR_BLUEPRINT wins over it
+only_opened "$workspace/override-plutus.json" env CKERI_BLUEPRINT="$workspace/override-plutus.json" "$ckeri" "${return_args[@]}" \
+  || { echo "CKERI_BLUEPRINT alone did not name the blueprint" >&2; exit 1; }
+only_opened "$workspace/override-plutus.json" env CKERI_BLUEPRINT="$workspace/flag-plutus.json" SINGULAR_BLUEPRINT="$workspace/override-plutus.json" "$ckeri" "${return_args[@]}" \
+  || { echo "SINGULAR_BLUEPRINT did not win over CKERI_BLUEPRINT" >&2; exit 1; }
 
 # Controls, each shown able to fail, after valid traces exist. A control is a tracer that does not
 # produce the trace the check requires, or a file the command cannot open.
@@ -632,6 +627,6 @@ if [[ "$(id -u)" != 0 ]]; then
     "$ckeri" "${return_args[@]}" --blueprint "$workspace/denied-plutus.json"
 fi
 
-echo "ckeri registry commands: blueprint named by the option, then SINGULAR_BLUEPRINT, then the configuration file; the packaged CKERI_BLUEPRINT chooses nothing: OK"
+echo "ckeri registry commands: blueprint named by the option, then SINGULAR_BLUEPRINT, then the configuration file, then CKERI_BLUEPRINT: OK"
 echo "ckeri opt-env-conf surface and option/environment/YAML precedence: OK"
 echo "ckeri outside-checkout manifest diagnostics: 4/4 exercised"

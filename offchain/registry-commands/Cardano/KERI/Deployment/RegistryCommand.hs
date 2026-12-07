@@ -48,7 +48,7 @@ import Cardano.KERI.Deployment.RegistryDeploy (
 import Cardano.KERI.Deployment.RegistryFiles (FilesError (..), checkFilesWritable, writeDeploymentFiles)
 import Cardano.KERI.Deployment.RegistryKeySource (OpenedSigner (..), refuseTakenBundleOf)
 import Cardano.KERI.Deployment.RegistryProvider (Counterpart (..), Openers (..), evidence, forCounterpart, koiosAccessOf, reasonText, transliterateReports, withKoios)
-import Cardano.KERI.Deployment.RegistryWrite (leaveThrough, registryToken)
+import Cardano.KERI.Deployment.RegistryWrite (leaveThrough, registryToken, withCommandTracing)
 import Cardano.KERI.Deployment.ReleaseTerms (releaseCheckpointTerms, releaseTerminationCarrier)
 import Cardano.KERI.Deployment.Script (loadBlueprint)
 import Cardano.KERI.Deployment.TransactionRuntime (renderTransactionId)
@@ -56,7 +56,7 @@ import Cardano.Ledger.BaseTypes (TxIx (..))
 import Cardano.Ledger.Hashes (ScriptHash (..))
 import Cardano.Ledger.TxIn (TxIn (..))
 import Control.Monad (forM_)
-import Control.Tracer (nullTracer)
+import Control.Tracer (Tracer)
 import Data.Aeson (Value, toJSON)
 import Data.ByteArray.Encoding (Base (Base16), convertToBase)
 import Data.ByteString.Char8 qualified as B8
@@ -71,6 +71,7 @@ import Singular.CLI.Live (receipt)
 import Singular.CLI.Receipt (OutcomeClass (..))
 import Singular.CLI.Session (WriteContext (..), koiosEnv)
 import Singular.CLI.Steps (creationToken, stateWrite)
+import Singular.CLI.Trace (Trace)
 import Singular.Registry.Address (renderRegistryAddress)
 import Singular.Registry.ProviderSettings (ProviderSettings (..))
 import Singular.Registry.StateToken (renderStateToken)
@@ -124,12 +125,12 @@ runRegistryDeploy settings = do
     refuseTakenBundleOf "registry deploy" (rdSigner settings)
     hPutStrLn stderr "ckeri: not for mainnet"
     opened <- openSignerFor "deploy" (rdProvider settings) (rdSigner settings)
-    code <- finish nullTracer "registry deploy" Nothing (writeDeployment opened settings)
+    code <- withCommandTracing $ \tracer -> finish tracer "registry deploy" Nothing (writeDeployment tracer opened settings)
     exitWith code
 
 -- | The deployment as a write: the journal's token, the nine steps through the write context, and the receipt.
-writeDeployment :: OpenedSigner -> RegistryDeploySettings -> IO Value
-writeDeployment opened settings = do
+writeDeployment :: Tracer IO Trace -> OpenedSigner -> RegistryDeploySettings -> IO Value
+writeDeployment tracer opened settings = do
     blueprint <- loadBlueprint (rdBlueprint settings) >>= either (failWith ClientRefusal . ("blueprint-invalid: " <>)) pure
     writable <- checkFilesWritable (rdReleaseIdentityOut settings) (rdReferenceRecordOut settings)
     either (failWith ClientRefusal . renderFilesError) pure writable
@@ -138,7 +139,7 @@ writeDeployment opened settings = do
     hash <- maybe (failWith ClientRefusal "scripts-refused: the registry's state policy is not a script hash") (pure . ScriptHash) (hashFromBytes policy)
     let writeSettings = WriteSettings (rdProvider settings) (openedSigner opened) (rdConfirmTimeout settings)
     outcomeRef <- newIORef Nothing
-    receiptValue <- stateWrite (koiosEnv mempty) Nothing (creationToken hash) "registry deploy" writeSettings $ \wc reconciled -> do
+    receiptValue <- stateWrite (koiosEnv tracer) Nothing (creationToken hash) "registry deploy" writeSettings $ \wc reconciled -> do
         started <- openKoios (\_ -> pure ()) (koiosAccessOf (rdProvider settings) opened)
         koios <- either (failWith ClientRefusal . renderKoiosStartFailure) pure started
         counter <- newIORef 1

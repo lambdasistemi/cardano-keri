@@ -1,4 +1,5 @@
 {-# LANGUAGE OverloadedStrings #-}
+{-# LANGUAGE TypeApplications #-}
 
 {- |
 Module      : Cardano.KERI.Deployment.RegistryWrite
@@ -10,6 +11,7 @@ staged run), journals, sends and confirms them, or stages them for an external s
 exit status.
 -}
 module Cardano.KERI.Deployment.RegistryWrite (
+    withCommandTracing,
     leaveThrough,
     writeRegistry,
     registryToken,
@@ -31,10 +33,12 @@ import Cardano.Ledger.Api.Tx.Body (outputsTxBodyL)
 import Cardano.Ledger.Hashes (ScriptHash (..))
 import Cardano.Ledger.Mary.Value (AssetName (..), PolicyID (..))
 import Cardano.Node.Client.Ledger (ConwayTx)
+import Control.Exception (IOException, try)
 import Control.Monad (forM_)
-import Control.Tracer (nullTracer)
+import Control.Tracer (Tracer)
 import Data.Aeson (Value, toJSON)
 import Data.ByteString.Short qualified as SBS
+import Data.Either (fromRight)
 import Data.Foldable (toList)
 import Data.IORef (IORef, atomicModifyIORef', newIORef)
 import Data.Text (Text)
@@ -48,9 +52,11 @@ import Singular.CLI.Promise (matchesOutput, renderPromise)
 import Singular.CLI.Receipt (OutcomeClass (..))
 import Singular.CLI.Session (WriteContext (..), confirmedTx, expecting, koiosEnv, submitBuilt)
 import Singular.CLI.Steps (observeOutput, stateWrite)
+import Singular.CLI.Trace (Trace, TraceLevel (..), TraceRequest (..), noTraceRequest, withTracing)
 import Singular.Registry.LedgerProvider (Asset)
 import Singular.Registry.ProviderSettings (ProviderSettings)
 import System.Exit (exitWith)
+import System.IO (hIsTerminalDevice, stderr)
 
 {- | The token of a registry the release identity names: the state policy of the release and the name its seed gives, the asset the registry's
 journal is kept under.
@@ -96,9 +102,9 @@ writeRegistry ::
     (WriteContext -> KoiosOpened -> RegistryRuntime -> Addr -> IO [(Text, Value)]) ->
     IO ()
 writeRegistry command opened provider confirmTimeout token body = do
-    code <- finish nullTracer command Nothing $ do
+    code <- withCommandTracing $ \tracer -> finish tracer command Nothing $ do
         let writeSettings = WriteSettings provider (openedSigner opened) confirmTimeout
-        stateWrite (koiosEnv mempty) Nothing token command writeSettings $ \wc reconciled -> do
+        stateWrite (koiosEnv tracer) Nothing token command writeSettings $ \wc reconciled -> do
             started <- openKoios (\_ -> pure ()) (koiosAccessOf provider opened)
             koios <- either (failWith ClientRefusal . renderKoiosStartFailure) pure started
             counter <- newIORef 1
@@ -119,3 +125,13 @@ fieldsOfLines ls = [(T.pack label, toJSON (drop 2 rest)) | l <- ls, let (label, 
         go acc (':' : ' ' : more) = (reverse acc, ": " <> more)
         go acc (c : more) = go (c : acc) more
         go acc [] = (reverse acc, "")
+
+{- | Run a command with the tracing Singular's own commands run with: on standard error when it is a terminal, each transaction of the command as it is built, signed, submitted and
+confirmed, and the command's end; and nothing when it is not. The tracer is the one Singular composes ('withTracing'), over the standard error of the process. The commands of
+this program have no protocol events of their own, so the terminal level is the one that shows the transactions (Singular's default shows only the protocol events). The receipt on
+standard output and the exit status are as they were.
+-}
+withCommandTracing :: (Tracer IO Trace -> IO a) -> IO a
+withCommandTracing body = do
+    terminal <- fromRight False <$> try @IOException (hIsTerminalDevice stderr)
+    withTracing (Just stderr) terminal Nothing (if terminal then noTraceRequest{requestLevel = Just TraceHow} else noTraceRequest) body

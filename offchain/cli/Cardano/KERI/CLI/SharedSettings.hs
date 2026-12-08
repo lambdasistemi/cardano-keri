@@ -9,7 +9,7 @@ JSON file (@--config@, @SINGULAR_CONFIG@, or @singular.json@ in the working dire
 opt-env-conf, which knows none of that. This module gives them the same reading without a reader of its own: the line is read by "Singular.CLI.Command"
 over the registry commands' program with the two read commands declared beside them, so the same keys of the file are good for all seven; the settings
 the variables and the file give are added to the line as flags, and the line that results is read by opt-env-conf exactly as it was, so that its help,
-its refusals, its YAML file and its @CKERI_@ variables are untouched. The blueprint falls back to @CKERI_BLUEPRINT@, as for the registry commands.
+its refusals, its YAML file and its @CKERI_@ variables are untouched. A line that names a registry has the blueprint fall back to @CKERI_BLUEPRINT@, as for the registry commands; the packaged command always sets that variable, so a line that names none (a read of the first deployment) is left alone.
 
 The old sources keep a place below Singular's: a value the YAML file or a @CKERI_@ variable gave is replaced by one that a @SINGULAR_*@ variable or
 the file of this reading gives, because that is a flag by the time opt-env-conf reads the line; a flag typed on the line is never replaced.
@@ -66,7 +66,7 @@ readBinary :: InvocationBinary
 readBinary = ckeriBinary{binaryProgram = readProgram, binaryValued = binaryValued ckeriBinary <> ownFlags, binaryRetiredEnvironment = []}
 
 {- | The arguments opt-env-conf reads for a line of @checkpoint@ or @status@: the line, without Singular's @--config@, and with the settings the
-environment and the file give added as flags where the line has none, in Singular's order, and the blueprint from @CKERI_BLUEPRINT@ last. Any other line,
+environment and the file give added as flags where the line has none, in Singular's order, and, for a line that names a registry, the blueprint from @CKERI_BLUEPRINT@ last. Any other line,
 a request for help or the version, and a line that opt-env-conf is the one to refuse, come back as they are. A file that cannot be used, a passphrase in
 it and a setting that conflicts are refused here, in Singular's words.
 -}
@@ -85,10 +85,11 @@ sharedSettingsArgs environment args
         | ws `elem` map pure readCommands = Right (ws, flags)
         | otherwise = Left (UnknownCommand ws)
     typed = [takeWhile (/= '=') arg | arg <- args, "--" `isPrefixOf` arg]
+    namesRegistry filled = any (`elem` (typed <> map fst filled)) ["--state-token", "--registry"]
     rebuilt filled =
         withoutConfig args
             <> concat [[flag] <> maybe [] pure value | (flag, value) <- filled, flag `notElem` typed, flag /= "--config"]
-            <> concat [["--blueprint", path] | "--blueprint" `notElem` (typed <> map fst filled), Just path <- [lookup "CKERI_BLUEPRINT" environment], not (null path)]
+            <> concat [["--blueprint", path] | namesRegistry filled, "--blueprint" `notElem` (typed <> map fst filled), Just path <- [lookup "CKERI_BLUEPRINT" environment], not (null path)]
     withoutConfig = \case
         "--config" : _ : rest -> withoutConfig rest
         arg : rest | "--config=" `isPrefixOf` arg -> withoutConfig rest

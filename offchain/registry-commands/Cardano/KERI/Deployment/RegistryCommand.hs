@@ -48,7 +48,7 @@ import Cardano.KERI.Deployment.RegistryDeploy (
 import Cardano.KERI.Deployment.RegistryFiles (FilesError (..), checkFilesWritable, writeDeploymentFiles)
 import Cardano.KERI.Deployment.RegistryKeySource (OpenedSigner (..), refuseTakenBundleOf)
 import Cardano.KERI.Deployment.RegistryProvider (Counterpart (..), Openers (..), evidence, forCounterpart, koiosAccessOf, reasonText, transliterateReports, withKoios)
-import Cardano.KERI.Deployment.RegistryWrite (leaveThrough, registryToken, withCommandTracing)
+import Cardano.KERI.Deployment.RegistryWrite (leaveThrough, registryToken, resultKeysOf, withCommandTracing)
 import Cardano.KERI.Deployment.ReleaseTerms (releaseCheckpointTerms, releaseTerminationCarrier)
 import Cardano.KERI.Deployment.Script (loadBlueprint)
 import Cardano.KERI.Deployment.TransactionRuntime (renderTransactionId)
@@ -65,7 +65,7 @@ import Data.Text qualified as T
 import Numeric.Natural (Natural)
 import Singular.CLI.Command (WriteSettings (..))
 import Singular.CLI.Failure (failWith)
-import Singular.CLI.Finish (finish)
+import Singular.CLI.Finish (finishNaming)
 import Singular.CLI.FlagGroup (Signer (..))
 import Singular.CLI.Live (receipt)
 import Singular.CLI.Receipt (OutcomeClass (..))
@@ -125,7 +125,7 @@ runRegistryDeploy settings = do
     refuseTakenBundleOf "registry deploy" (rdSigner settings)
     hPutStrLn stderr "ckeri: not for mainnet"
     opened <- openSignerFor "deploy" (rdProvider settings) (rdSigner settings)
-    code <- withCommandTracing $ \tracer -> finish tracer "registry deploy" Nothing (writeDeployment tracer opened settings)
+    code <- withCommandTracing $ \tracer -> finishNaming (resultKeysOf "registry deploy") tracer "registry deploy" Nothing (writeDeployment tracer opened settings)
     exitWith code
 
 -- | The deployment as a write: the journal's token, the nine steps through the write context, and the receipt.

@@ -1,3 +1,4 @@
+{-# LANGUAGE LambdaCase #-}
 {-# LANGUAGE OverloadedStrings #-}
 {-# LANGUAGE TypeApplications #-}
 
@@ -11,6 +12,7 @@ staged run), journals, sends and confirms them, or stages them for an external s
 exit status.
 -}
 module Cardano.KERI.Deployment.RegistryWrite (
+    resultKeysOf,
     withCommandTracing,
     leaveThrough,
     writeRegistry,
@@ -46,7 +48,7 @@ import Data.Text qualified as T
 import Lens.Micro ((^.))
 import Singular.CLI.Command (WriteSettings (..))
 import Singular.CLI.Failure (failWith)
-import Singular.CLI.Finish (finish)
+import Singular.CLI.Finish (finishNaming)
 import Singular.CLI.Live (receipt)
 import Singular.CLI.Promise (matchesOutput, renderPromise)
 import Singular.CLI.Receipt (OutcomeClass (..))
@@ -102,7 +104,7 @@ writeRegistry ::
     (WriteContext -> KoiosOpened -> RegistryRuntime -> Addr -> IO [(Text, Value)]) ->
     IO ()
 writeRegistry command opened provider confirmTimeout token body = do
-    code <- withCommandTracing $ \tracer -> finish tracer command Nothing $ do
+    code <- withCommandTracing $ \tracer -> finishNaming (resultKeysOf command) tracer command Nothing $ do
         let writeSettings = WriteSettings provider (openedSigner opened) confirmTimeout
         stateWrite (koiosEnv tracer) Nothing token command writeSettings $ \wc reconciled -> do
             started <- openKoios (\_ -> pure ()) (koiosAccessOf provider opened)
@@ -135,3 +137,17 @@ withCommandTracing :: (Tracer IO Trace -> IO a) -> IO a
 withCommandTracing body = do
     terminal <- fromRight False <$> try @IOException (hIsTerminalDevice stderr)
     withTracing (Just stderr) terminal Nothing (if terminal then noTraceRequest{requestLevel = Just TraceHow} else noTraceRequest) body
+
+{- | The values a person keeps from the receipt of each write, which the summary at a terminal shows after the outcome, in this order. They are the receipt's own names, the ones the
+runbook has the person read: the deployment's state token; a booking's output (the request) and its deadline; a fold's transaction, its fee and what is left to fold; a return's
+transaction, the request it returned, the refund and the tip it paid; an advance's transaction, its fee, the sequence reached and the checkpoint output it made. A command that is not
+one of these shows none.
+-}
+resultKeysOf :: Text -> [Text]
+resultKeysOf = \case
+    "registry deploy" -> ["stateToken"]
+    "registry register" -> ["booking-output", "deadline-ms"]
+    "registry fold" -> ["fold-transaction", "fold-fee", "left"]
+    "registry return" -> ["return-transaction", "return-request", "refund-address", "refund-lovelace", "tip-lovelace", "return-fee"]
+    "registry advance" -> ["advance-transaction", "advance-fee", "sequence", "checkpoint-output"]
+    _ -> []

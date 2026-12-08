@@ -40,32 +40,18 @@ module Cardano.KERI.Deployment.Registry.Transaction.Types (
 
 import Cardano.Crypto.Hash (hashFromBytes, hashToBytes)
 import Cardano.KERI.AID.Application (
-    Action (..),
     ApplicationParameters (..),
-    Change (..),
     Credential (..),
-    HeldDatum (..),
     OutputReference (..),
     PlutusAddress (..),
     RegistrationData (..),
     RegistryIdentity (..),
-    SpendAction (..),
-    StateMint (..),
  )
-import Cardano.KERI.AID.Checkpoint.Datum (
-    CheckpointDatum (..),
-    CheckpointDatumV2 (..),
-    KeyStateView (..),
- )
-import Cardano.KERI.AID.Checkpoint.Deposit (BondOption (..))
-import Cardano.KERI.AID.Checkpoint.Registration (RegistrationEvidence (..))
 import Cardano.KERI.AID.Checkpoint.Wire (bookingAttestationName)
 import Cardano.KERI.AID.E2E.FoldGuard (FoldRefusal (..))
 import Cardano.KERI.Deployment.AdvanceAttestationScripts (AdvanceAttestation (..))
-import Cardano.KERI.Deployment.KEL (InceptionExport (..))
 import Cardano.KERI.Deployment.Registry (RegistryScripts (..), RegistryTerms (..))
 import Cardano.KERI.Deployment.Script (
-    CheckpointTerms (..),
     Observers (..),
     ScriptArtifact (..),
     computeScriptHash,
@@ -74,26 +60,21 @@ import Cardano.KERI.Deployment.Script (
 import Cardano.Ledger.Address (Addr (..))
 import Cardano.Ledger.Allegra.Scripts (ValidityInterval (..))
 import Cardano.Ledger.Alonzo.Scripts (AsIx (..))
-import Cardano.Ledger.Alonzo.TxWits (Redeemers (..), TxDats (..))
 import Cardano.Ledger.Api.Tx.Out (TxOut)
-import Cardano.Ledger.BaseTypes (Inject (..), Network, StrictMaybe (SJust, SNothing), TxIx (..))
-import Cardano.Ledger.Coin (Coin (..))
+import Cardano.Ledger.BaseTypes (Network, StrictMaybe (SJust, SNothing), TxIx (..))
 import Cardano.Ledger.Conway (ConwayEra)
 import Cardano.Ledger.Conway.Scripts (ConwayPlutusPurpose (..))
 import Cardano.Ledger.Credential (Credential (..), StakeReference (..))
 import Cardano.Ledger.Hashes (ScriptHash (..), extractHash)
 import Cardano.Ledger.Keys (KeyHash (..))
-import Cardano.Ledger.Mary.Value (AssetName (..), MaryValue (..), MultiAsset (..), PolicyID (..))
+import Cardano.Ledger.Mary.Value (PolicyID (..))
 import Cardano.Ledger.Plutus.ExUnits (ExUnits (..))
 import Cardano.Ledger.TxIn (TxId (..), TxIn (..))
 import Cardano.Node.Client.Ledger (ConwayTx)
 import Cardano.Node.Client.Provider (SlotNo)
-import Cardano.Tx.Balance (BalanceError (..), BalanceResult (..), CollateralUtxos (..))
 import Data.ByteString (ByteString)
 import Data.Map.Strict (Map)
-import Data.Ord (Down (..))
 import Data.Set (Set)
-import PlutusCore.Data (Data (..))
 
 -- | The registry a transaction is built against: the chain it runs on and what it is derived from.
 data RegistryDeployment = RegistryDeployment

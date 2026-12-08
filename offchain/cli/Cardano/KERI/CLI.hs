@@ -5,10 +5,13 @@ Module      : Cardano.KERI.CLI
 Description : Production @ckeri@ command composition
 
 The top-level 'Instructions' parser/dispatcher. The commands @manifest verify@ and
-@board@ reuse "Cardano.KERI.Deployment.CLI"'s settings/parsers/runners; @status@
-is routed through the #177 backend seam
-("Cardano.KERI.CLI.Backend") via the same 'resolveBackend' dispatch table
-'Cardano.KERI.CLI.Backend.DispatchSpec' exercises.
+@board list@ come from "Cardano.KERI.Deployment.Verify"; the four board write commands
+(@board deploy@, @post@, @update@, @retire@) reuse "Cardano.KERI.Deployment.CLI"'s
+settings/parsers/runners. @status@ and @checkpoint@ are routed through the backend seam
+("Cardano.KERI.CLI.Backend") via the 'resolveBackend' dispatch table; @list@ and @payer@
+are read here too, and the five @registry@ commands are read by
+"Cardano.KERI.Deployment.RegistryCommandLine" and run by "Cardano.KERI.Deployment.RegistryCommand"
+and "Cardano.KERI.Deployment.RegistryBookingCommand".
 -}
 module Cardano.KERI.CLI (
     Instructions (..),

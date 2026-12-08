@@ -7,15 +7,14 @@
 Module      : Cardano.KERI.Deployment.RegistryBookingCommand
 Description : @ckeri registry register@ books a registration, @ckeri registry fold@ folds one
 
-Both commands read chain state only through the one provider the settings choose (a node socket, or Koios) and the two files
-@ckeri registry deploy@ wrote. They open no follower store and no manifest of
-the first deployment, and keep no list of registered keys of their own: a fold
-is given a snapshot of the registry's keys by a named party and checks it
-against the registry state the chain holds before it pays anything.
+The commands read chain state through the Koios provider the settings name; the registry's deployment is derived from its state token and the
+blueprint, and no file of the deployment is read. They open no follower store and no manifest of
+the first deployment, and keep no list of registered keys of their own: a fold rebuilds the registry's
+keys from the public history of its state token, and the fold itself is Singular's.
 
 Every refusal says where it was made: by the command before any transaction, by
-the node's evaluation of a transaction, or by the ledger. Every transaction id
-is printed, flushed, as it settles.
+the provider's evaluation of a transaction, or by the ledger. The shipped commands end in
+Singular's receipt.
 -}
 module Cardano.KERI.Deployment.RegistryBookingCommand (
     RegistryRegisterSettings (..),
@@ -730,11 +729,6 @@ dieZero message = hPutStrLn stderr ("ckeri: " <> message) >> hPutStrLn stderr ze
 -- Inputs
 -- ---------------------------------------------------------------------
 
-{- | Read the two files of a registry, of either version, at the entry point of a command. A record of the
-earlier development form is read and refused here, by name and in plain words, before a provider is opened:
-this version builds no transaction for it.
--}
-
 {- | How a command that acts on a registry gets the deployment its token names: the release identity and the references, from the primary blueprint
 and the token alone. The production resolver reads the chain; a test hands in the registry it knows.
 -}
@@ -782,7 +776,7 @@ parseRequestReference text = case break (== '#') text of
             Right (TxIn (TxId (unsafeMakeSafeHash hash)) (TxIx (fromInteger n)))
     _ -> Left ("request-reference-invalid: " <> text <> " is not <transaction id>#<index>, an index from 0 to 65535")
 
-{- | The opener the commands ship for Koios: the signing key is checked by name against the paying
+{- | The opener of the earlier command form (the @run...Over@ functions, which only the tests call): the signing key is checked by name against the paying
 address, then the instance is built over the live transport, which reads the token from its file.
 Every handoff it makes is reported as it ends. Anything that fails before the operation is handed
 the runtime ends in a named outcome with nothing submitted and nothing spent.
@@ -795,7 +789,7 @@ openRegistryKoios access use = do
     runtime <- either (dieZero . renderKoiosStartFailure) pure opened
     use (runtime, payer)
 
--- | The openers the five commands ship: Koios only. The node field is part of the type and is never reached.
+-- | The openers of the earlier command form, which the shipped commands do not use (they run through @writeRegistry@): Koios only. The node field is part of the type and is never reached.
 shippedOpeners :: Openers
 shippedOpeners =
     Openers
@@ -804,8 +798,8 @@ shippedOpeners =
         , openersKoiosFold = openRegistryKoiosFold
         }
 
-{- | An external signer signs elsewhere: the run writes an unsigned bundle for it, which is the staged run
-and is not built in this version. It is refused by name before anything is read or built.
+{- | An external signer signs elsewhere: the run writes an unsigned bundle for it. The earlier command form does not build that staged run and refuses it by name
+before anything is read or built; the shipped commands stage a bundle through Singular's write path.
 -}
 refuseExternalSigner :: Signer -> IO ()
 refuseExternalSigner = \case
@@ -816,7 +810,7 @@ refuseExternalSigner = \case
 -- return
 -- ---------------------------------------------------------------------
 
--- | Everything @ckeri registry return@ is given: the files, the provider, the request and who pays.
+-- | Everything @ckeri registry return@ is given: the blueprint, the provider, the request and who pays.
 data RegistryReturnSettings = RegistryReturnSettings
     { rnBlueprint :: !FilePath
     , rnProvider :: !ProviderSettings

@@ -4,7 +4,7 @@
 
 {- |
 Module      : Cardano.KERI.Deployment.CLI
-Description : opt-env-conf command surface and execution for ckeri
+Description : opt-env-conf command surface and execution of the endpoint-board write commands (@board deploy@, @post@, @update@, @retire@)
 -}
 module Cardano.KERI.Deployment.CLI (
     DeploySettings (..),

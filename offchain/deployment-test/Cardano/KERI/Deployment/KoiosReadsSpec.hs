@@ -551,8 +551,8 @@ evaluationSpec = describe "the evaluation of a transaction" $ do
 of this chain, and answers an exact reference it does not hold as Singular's provider does, by naming it missing.
 -}
 evaluateOver :: PParams ConwayEra -> NetworkTime -> Map TxIn (TxOut ConwayEra) -> ConwayTx -> IO (EvaluateTxResult ConwayEra)
-evaluateOver parameters time chain tx =
-    readEvaluation (koiosReads unusedClient (\body -> body (stubSession parameters time answer)) (pure 0)) tx
+evaluateOver parameters time chain =
+    readEvaluation (koiosReads unusedClient (\body -> body (stubSession parameters time answer)) (pure 0))
   where
     answer = \case
         AtTxIn reference' -> maybe (Left (Provider.MissingOutput reference')) (\out -> Right [(reference', out)]) (Map.lookup reference' chain)
@@ -569,7 +569,7 @@ stubSession parameters time answer =
         , sessionTracer = nullTracer
         , sessionEvaluated = \_ -> pure ()
         , servedNetwork = pure (Right (Evidenced (Provider.Network 1) Nothing))
-        , outputs = \query -> pure (fmap (`Evidenced` Nothing) (answer query))
+        , outputs = pure . fmap (`Evidenced` Nothing) . answer
         , protocolParameters = pure (Right (Evidenced parameters Nothing))
         , tipObservation = unavailable
         , networkTime = pure (Right (Evidenced time Nothing))

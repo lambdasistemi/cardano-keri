@@ -77,9 +77,9 @@ data Settlement
     deriving stock (Show)
 
 -- | A transaction this settlement does not wait for, refused before any read.
-data Refusal
+newtype Refusal
     = -- | no output to see, as Singular names it
-      TransactionWithoutOutput !ConfirmationFailure
+      TransactionWithoutOutput ConfirmationFailure
     deriving stock (Show)
 
 {- | Wait for the first output of a transaction to be visible under its exact

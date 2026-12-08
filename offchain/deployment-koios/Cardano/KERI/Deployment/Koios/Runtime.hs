@@ -36,7 +36,7 @@ import Cardano.Ledger.TxIn (TxId, TxIn (..))
 import Cardano.Node.Client.Ledger (ConwayTx)
 import Cardano.Node.Client.Provider (EvaluateTxResult, SlotNo)
 import Control.Exception (Exception, throwIO)
-import Control.Monad (forM_, unless, when)
+import Control.Monad (forM_, unless, when, (>=>))
 import Data.Aeson (Value (..), decodeStrict')
 import Data.Containers.ListUtils (nubOrd)
 import Data.Foldable (toList)
@@ -301,4 +301,4 @@ served read' =
 reference, and the outputs they make are read as if they were on the chain. Singular's own staged run records the transactions it holds.
 -}
 chainedOver :: IO [StagedTransaction] -> Acquire -> Acquire
-chainedOver stagedNow acquire' body = acquire' (\session -> chainedSession stagedNow session >>= body)
+chainedOver stagedNow acquire' body = acquire' (chainedSession stagedNow >=> body)

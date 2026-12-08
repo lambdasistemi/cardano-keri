@@ -1,5 +1,4 @@
 {-# LANGUAGE DataKinds #-}
-{-# LANGUAGE NumericUnderscores #-}
 
 {- |
 Module      : Cardano.KERI.Deployment.Registry.Transaction.Checkpoint

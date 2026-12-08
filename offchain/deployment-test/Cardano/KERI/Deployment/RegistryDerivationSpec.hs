@@ -1,4 +1,5 @@
 {-# LANGUAGE LambdaCase #-}
+{-# LANGUAGE NumericUnderscores #-}
 {-# LANGUAGE OverloadedStrings #-}
 {-# LANGUAGE TypeApplications #-}
 
@@ -27,8 +28,9 @@ import Cardano.KERI.Deployment.NodeSocketRuntime (RegistryOpener)
 import Cardano.KERI.Deployment.RecordedHistory (recordedSession)
 import Cardano.KERI.Deployment.RegistryBookingChain
 import Cardano.KERI.Deployment.RegistryBookingCommand
+import Cardano.KERI.Deployment.RegistryCommand (RegistryDeploySettings (..), deployRefusal, runRegistryDeployWith)
 import Cardano.KERI.Deployment.RegistryCommandSpec (capturing)
-import Cardano.KERI.Deployment.RegistryDeploy (Deployed (..))
+import Cardano.KERI.Deployment.RegistryDeploy (DeployError (..), DeployFailure (..), Deployed (..))
 import Cardano.KERI.Deployment.RegistryDeploySpec (noFaults)
 import Cardano.KERI.Deployment.RegistryDerivation (DerivationAccess (..), DerivationRefusal (..), deriveDeployment, koiosDerivationAccess)
 import Cardano.KERI.Deployment.RegistryFiles (ReferenceRecord (..), ScriptReference (..))
@@ -401,6 +403,34 @@ spec = describe "#621 the deployment a registry's state token names is derived f
                     access <- worldDerivationAccess world
                     derived <- deriveDeployment access (worldBlueprint world) (worldToken world)
                     derived `shouldBe` Right (deployedIdentity (worldDeployed world), deployedRecord (worldDeployed world))
+    describe "deploy, at the entry point the package runs" $
+        it "a provider's refusal before the first submission: at a terminal the summary line of the class, the reason and the statement that nothing was submitted, exit 12" $ do
+            blueprint <- getEnv "KERI_CHECKPOINT_BLUEPRINT"
+            let settings directory =
+                    RegistryDeploySettings
+                        { rdProvider = testProvider 42
+                        , rdBlueprint = blueprint
+                        , rdSigner = SignerKeyFile testKeyFile
+                        , rdConfirmTimeout = Nothing
+                        , rdReferenceLovelace = Nothing
+                        , rdReleaseIdentityOut = directory </> "release-identity.json"
+                        , rdReferenceRecordOut = directory </> "reference-outputs.json"
+                        , rdRegistrationCost = 1_000_000
+                        , rdMinimumTip = 500_000
+                        , rdProcessTime = 90_000
+                        , rdBookingWidth = 5_000
+                        , rdMinimumAda = 2_000_000
+                        , rdMaxEquivocators = 1
+                        }
+                refused = DeployFailure{failureLanded = [], failureStoppedAt = Nothing, failureNotLanded = [], failureCause = NodeFailed "KoiosCallFailed (ClientFailure {failureCall = CallAddressUtxos, failureAttempts = 5, failureReason = RateLimited Nothing})"}
+            ran <- withSystemTempDirectory "state" $ \state -> withStateIn state $ inDirectory $ \work ->
+                countingAtTerminal (\_ -> runRegistryDeployWith (\_ _ _ -> deployRefusal 0 refused) (settings work)) work
+            let screen = lines (filter (/= '\r') (ranOut ran))
+            ranEscaped ran `shouldBe` Nothing
+            ranCode ran `shouldBe` exitCodeOf NodeUnavailable
+            screen `shouldSatisfy` any ("registry deploy node-unavailable (" `isPrefixOf`)
+            screen `shouldSatisfy` any (\l -> "reason: " `isPrefixOf` l && "request limit" `isInfixOf` l && "nothing was submitted" `isInfixOf` l)
+            screen `shouldSatisfy` notElem "{"
     describe "each command's own entry point, over what the chain answers" $
         forM_ commands $ \(operation, run) -> do
             forM_ refusedReads $ \(arm, acquiring) -> do

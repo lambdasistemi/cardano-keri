@@ -28,6 +28,7 @@ import Cardano.KERI.Deployment.RegistryRegister
 import Cardano.KERI.Deployment.RegistryTestSupport (koiosStyle, testKeyFile, testProvider)
 import Cardano.KERI.Deployment.RegistryTokenFixture (worldResolver, worldToken)
 import Cardano.KERI.Deployment.RegistryVaultSpec (descriptorHolding, keyA, rightPassphrase, sealed, vaultFileIn)
+import Cardano.KERI.Deployment.RegistryWrite (resultKeysOf)
 import Cardano.KERI.Deployment.Script (CheckpointTerms (..))
 import Cardano.KERI.Deployment.TransactionRuntime (TransactionRuntime (..))
 import Cardano.Node.Client.Ledger (ConwayTx)
@@ -35,12 +36,14 @@ import Control.Exception (try)
 import Control.Monad (forM_)
 import Control.Tracer (nullTracer)
 import Data.Aeson (Value (..), decode)
+import Data.Aeson.Key qualified as Key
 import Data.Aeson.KeyMap qualified as KeyMap
 import Data.ByteString.Lazy.Char8 qualified as BLC
-import Data.Either (fromLeft)
+import Data.Either (fromLeft, isLeft)
 import Data.IORef (IORef, modifyIORef', newIORef, readIORef)
 import Data.List (isInfixOf)
 import Data.Map.Strict qualified as Map
+import Data.Text qualified as T
 import Paths_cardano_keri (getDataFileName)
 import Singular.CLI.Finish (finish)
 import Singular.CLI.FlagGroup (Signer (..))
@@ -217,29 +220,28 @@ spec = describe "#452 a booking whose deposit is below the registry's floor is r
                         -- no body was staged, and none was sent: a premint that was staged and then dropped would count here
                         stagedBodies `shouldBe` 0
                         sent `shouldBe` 0
-                it "a booking refused after its window was formed carries none of a booking's result keys at the top of its receipt, and a success still carries them there" $ do
+                it "a booking refused after its window was formed carries the would-be booking's result keys under expected and not at the top of its receipt; what the premint settled stays at the top; a success keeps them at the top" $ do
                     (refusedCode, refusedOut, _, _, _) <- throughWith noFaults{distortEvaluation = \_ _ -> Map.empty} route Nothing initialFloor
                     (_, bookedOut, _, _, _) <- through route Nothing initialFloor
                     let topOf out = case decode (BLC.pack out) of
-                            Just (Object o) -> Just (map show (KeyMap.keys o))
+                            Just (Object o) -> Just (map (T.unpack . Key.toText) (KeyMap.keys o))
                             _ -> Nothing
-                        bookingKeys =
-                            [ "\"booking-output\""
-                            , "\"booking-transaction\""
-                            , "\"booking-fee\""
-                            , "\"premint-transaction\""
-                            , "\"premint-fee\""
-                            , "\"proof-output\""
-                            , "\"deadline-ms\""
-                            , "\"time-left-ms\""
-                            , "\"validity-interval-ms\""
-                            , "\"validity-interval-slots\""
-                            , "\"intended-width-ms\""
-                            , "\"actual-width-ms\""
-                            ]
+                        names = map T.unpack (resultKeysOf "registry register")
+                        -- what the premint settled: its transaction, its fee and its output
+                        settled = ["premint-transaction", "premint-fee", "proof-output"]
+                        verdict top
+                            | any (`elem` top) names = Left ("the would-be booking's result keys are at the top: " <> show (filter (`elem` top) names))
+                            | any (`notElem` top) settled = Left ("the premint's evidence is not at the top: " <> show (filter (`notElem` top) settled))
+                            | otherwise = Right ()
                     refusedCode `shouldBe` exitCodeOf ClientRefusal
-                    fmap (filter (`elem` bookingKeys)) (topOf refusedOut) `shouldBe` Just []
-                    fmap (filter (`elem` bookingKeys)) (topOf bookedOut) `shouldSatisfy` maybe False (\ks -> "\"deadline-ms\"" `elem` ks && "\"booking-output\"" `elem` ks)
+                    fmap verdict (topOf refusedOut) `shouldBe` Just (Right ())
+                    -- the verdict can fail: planned keys at the top, or the premint's evidence moved away from the top
+                    verdict ("deadline-ms" : settled) `shouldSatisfy` isLeft
+                    verdict ["premint-transaction", "premint-fee"] `shouldSatisfy` isLeft
+                    verdict ["premint-transaction", "premint-fee", "proof-output", "deadline-ms"] `shouldSatisfy` isLeft
+                    verdict [] `shouldSatisfy` isLeft
+                    -- a success keeps its result at the top
+                    fmap (\top -> all (`elem` top) names) (topOf bookedOut) `shouldBe` Just True
                 it "does not refuse the deposit at the floor: the booking reaches staging" $ do
                     (_, out, _, stagedBodies, _) <- through route Nothing initialFloor
                     out `shouldSatisfy` (not . ("deposit-below-floor" `isInfixOf`))

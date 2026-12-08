@@ -1,6 +1,6 @@
 # Deploy a registry (once per registry)
 
-Sources: `docs/user/registry-journey.md` "Deploy"; `ckeri registry deploy --help`.
+Sources: `docs/user/registry-journey.md` "Deploy"; the usage `ckeri registry deploy` prints when it is refused for a missing setting (the registry commands have no help text).
 
 **Signs and spends.** Publishes the registry's scripts and creates the registry: nine transactions signed by the deployer's wallet (`registry-journey.md`: "script publication, the checkpoint deposit, fees and collateral"). Do not run it for a registry that exists already: the demo registry on preprod exists, the deployment owner names its state token.
 
@@ -25,7 +25,7 @@ Meaning of the pieces: `--vault FILE` with `--passphrase-fd N` signs in the run 
 
 ## Prints
 
-A JSON receipt. The field to keep is **`stateToken`** (`POLICY.NAME`, hex): the registry is named by it in every later command and by every other role; no file of the deployment is kept or passed (`registry-journey.md`). Check `stateToken` matches `^[0-9a-f]{56}\.[0-9a-f]{64}$`. Write it into `singular.json` as `state-token`: in the demo, `demo-settings --state-token <STATE_TOKEN> --force` writes the file again with it (`references/demo-452.md`, step 2); elsewhere, add the key by hand.
+A JSON receipt. The field to keep is **`stateToken`** (`POLICY.NAME`, hex): the registry is named by it in every later command and by every other role; no file of the deployment is kept or passed (`registry-journey.md`). The command still writes `release-identity.json` and `reference-outputs.json` into the working directory by default; nothing later reads them. Check `stateToken` matches `^[0-9a-f]{56}\.[0-9a-f]{64}$`. Write it into `singular.json` as `state-token`: in the demo, `demo-settings --state-token <STATE_TOKEN> --force` writes the file again with it (`references/demo-452.md`, step 2); elsewhere, add the key by hand.
 
 ## Exit codes and refusals
 

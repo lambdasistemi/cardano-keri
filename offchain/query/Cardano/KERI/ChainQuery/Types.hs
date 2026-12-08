@@ -97,8 +97,7 @@ data ChainQueryError
       IncoherentWatermark !Text
     | -- | More than one candidate matched a single-result operation.
       AmbiguousCurrentState !Text
-    | {- | The supplied locator failed validation before interpretation.
-      -}
+    | -- | The supplied locator failed validation before interpretation.
       InvalidLocator !Text
     deriving stock (Show, Eq)
 
@@ -158,8 +157,7 @@ data CheckpointLocator = CheckpointLocator
     }
     deriving stock (Show, Eq)
 
-{- | Identifies the endpoint-board policy and marker address.
--}
+-- | Identifies the endpoint-board policy and marker address.
 data BoardLocator = BoardLocator
     { boardLocatorPolicyId :: !Text
     , boardLocatorAddress :: !Text

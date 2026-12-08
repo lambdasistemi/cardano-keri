@@ -35,6 +35,7 @@ module Cardano.KERI.Deployment.CLI (
     runBoardRetireWith,
 
     -- * The swappable local\/live brackets, reused by "Cardano.KERI.Indexer.LocalWritePathSpec"'s
+
     -- production-entrypoint proof.
     LocalOpener,
     LiveOpener,

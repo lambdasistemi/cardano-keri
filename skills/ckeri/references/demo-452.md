@@ -142,7 +142,7 @@ KERI Credential Store created at: /home/you/.keri/reg/alice
 Loading 3 OOBIs...
 ```
 
-The demo shell's `kli init` already knows the three witnesses of the preprod pool (`deploy/preprod/witnesses.json`) and resolves their introductions while it creates the keystore, so there is no separate resolve step. keripy then prints each one with `succeeded` (from its source; not observed against the witnesses). **If the witnesses do not answer, `kli init` does not return** (observed against an address nobody listens on: it kept waiting); stop it with Ctrl-C and say the pool did not answer.
+The demo shell's `kli init` already knows the three witnesses of the preprod pool (`deploy/preprod/witnesses.json`) and resolves their introductions while it creates the keystore, so there is no separate resolve step. keripy then prints each one with `succeeded` (observed against the three preprod witnesses, from an empty home): the three lines `https://witness-1.preprod.plutimus.com/oobi/.../controller succeeded`, then `witness-2` and `witness-3`. **If `kli init` printed no `Loading 3 OOBIs...` line, the shell is older than this page: stop and say so (the recovery below resolves them by hand).** **If the witnesses do not answer, `kli init` does not return** (observed against an address nobody listens on: it kept waiting); stop it with Ctrl-C and say the pool did not answer.
 
 ```sh
 kli incept --name alice --alias alice
@@ -169,6 +169,23 @@ kli export --name alice --alias alice --files
 ```
 
 Asks `Passcode:` once and prints nothing else. It writes **one file in the folder, named after the identifier**: `<AID>-kel.cesr` (observed: the file holds the signed inception, the same bytes as the tool's standard output). That file name is `<EXPORT_FILE>` in the next steps. The person can see it in the folder with their own `ls`, outside the demo shell. Mistakes: `ERR: 'NoneType' object has no attribute 'pre'` means the alias is not the one of `kli incept`; a passcode asked again after a typo is asked at most three times.
+
+**If `kli incept` fails with `ERR: unable to find a valid endpoint for witness ...`** (seen when `kli init` did not load the introductions), the identifier already exists at sequence 0 with no receipt: `kli status --name alice --alias alice` shows `Seq No: 0`, `Receipts: 0`. It cannot be used. Resolve the three witnesses by hand, one command each (each asks `Passcode:` once and answers `... resolved`):
+
+```sh
+kli oobi resolve --name alice --oobi https://witness-1.preprod.plutimus.com/oobi/BCZT7to0flgH8Kb98kiOkexEJYNQcyhuldaS__c5QaLI/controller --oobi-alias witness-1
+kli oobi resolve --name alice --oobi https://witness-2.preprod.plutimus.com/oobi/BBkK9o9mMm_nIu5yl3x3L7ti8cYoKg-AoxpqQapMcE5B/controller --oobi-alias witness-2
+kli oobi resolve --name alice --oobi https://witness-3.preprod.plutimus.com/oobi/BNP31dFWbqS_oUe2CUu24Ct7cQjpk3DscLzbpGT5OEz4/controller --oobi-alias witness-3
+```
+
+then make a new identifier under a new alias, and use that alias, and the identifier it prints, from here on (the first one is left where it is):
+
+```sh
+kli incept --name alice --alias alice-2
+kli status --name alice --alias alice-2
+```
+
+Observed against the three preprod witnesses (an identifier made for the test; `Receipts: 3`, `Threshold: 2` after the new inception). The commands of the steps below then name `alice-2` where they say `alice`.
 
 ## Step 4. Book the identifier (signs and spends, controller)
 

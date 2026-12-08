@@ -46,6 +46,7 @@ import Data.ByteString.Short qualified as SBS
 import Data.Either (fromRight)
 import Data.Foldable (toList)
 import Data.IORef (IORef, atomicModifyIORef', newIORef)
+import Data.List (partition)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Lens.Micro ((^.))
@@ -155,12 +156,16 @@ resultKeysOf = \case
     "registry advance" -> ["advance-transaction", "advance-fee", "sequence", "checkpoint-spent", "checkpoint-output"]
     _ -> []
 
-{- | A refusal of a command that had already formed a part of what it would have made: its fields are what the command planned, and stay under @expected@ (the name Singular's own
+{- | A refusal of a command that had already formed a part of what it would have made: the fields of what it had settled (the keys given) stay at the top of the receipt, and the others are what the command planned, and stay under @expected@ (the name Singular's own
 refusals give planned values), never at the top of the receipt, where a success has its result.
 -}
-refusedWithPlanned :: String -> [(Text, Value)] -> IO a
-refusedWithPlanned why planned =
+refusedWithPlanned :: [Text] -> String -> [(Text, Value)] -> IO a
+refusedWithPlanned settled why fields =
     failWithFields
         ClientRefusal
         why
-        [("expected", Object (KeyMap.fromList [(Key.fromText k, v) | (k, v) <- planned])) | not (null planned)]
+        ( kept
+            <> [("expected", Object (KeyMap.fromList [(Key.fromText k, v) | (k, v) <- planned])) | not (null planned)]
+        )
+  where
+    (kept, planned) = partition ((`elem` settled) . fst) fields

@@ -164,3 +164,23 @@ rc=0
 nix develop --quiet --no-write-lock-file --ignore-environment --keep HOME --keep TERM "git+file://$repo?dir=offchain#demo" --command bash -c '[ "$(kli version)" = "$1" ]' bash "Library version: 0.0.0" 2>/dev/null || rc=$?
 [ "$rc" -ne 0 ] || die "control: the shell's kli matched the version Library version: 0.0.0, so the version check of probe 1 cannot fail"
 echo "control 6: the same entry asked for another keripy version fails (exit $rc)"
+# ---- probe 4: kli init loads the witness introductions, from an empty HOME
+# keripy opens the configuration it is given for writing, and a file it cannot open for writing is not read, with no message: the shell's files are read-only in the store, so a
+# copy that keeps their mode makes `kli init` load nothing (the person then finds `kli incept` unable to find a witness). `--nopasscode` asks nothing, so the entry needs no typed input;
+# the line printed before the introductions are resolved is what is asserted, so the probe does not depend on the witnesses answering.
+init_loads() { # init_loads FLAKE-REFERENCE LABEL: whether `kli init` of the shell printed that it loads the three introductions
+  local home=$work/init-home-$2 session=$work/init-session-$2.log
+  rm -rf "$home"; mkdir -p "$home"
+  HOME="$home" SHELL="$(command -v bash)" TERM=dumb script -qec "timeout 120 nix develop --quiet --no-write-lock-file --ignore-environment --keep HOME --keep TERM '$1' --command kli init --name probe --nopasscode" /dev/null >"$session" 2>&1 </dev/null || true
+  grep -q 'Loading 3 OOBIs' "$session"
+}
+init_loads "git+file://$repo?dir=offchain#demo" main || die "probe 4: kli init of the shell did not load the three witness introductions; transcript: $(cat "$work/init-session-main.log")"
+echo "probe 4: kli init loads the three witness introductions, from an empty HOME"
+# control 7: on a copy whose wrapper stages the configuration with the mode of the store file, init loads nothing, so probe 4 fails
+cp -r "$work/copy" "$work/copy7"
+cp "$repo/offchain/flake.nix" "$work/copy7/offchain/flake.nix"
+cp "$repo/offchain/demo/kli.py" "$work/copy7/offchain/demo/kli.py"
+sed -i 's/shutil\.copyfile(/shutil.copy(/' "$work/copy7/offchain/demo/kli.py"
+grep -q 'shutil\.copy(' "$work/copy7/offchain/demo/kli.py" || die "control: the copy of the wrapper was not changed to copy the mode"
+if init_loads "path:$work/copy7?dir=offchain#demo" control; then die "control: a shell that stages the configuration read-only still loaded the introductions, so probe 4 cannot fail"; fi
+echo "control 7: on a copy that stages the configuration with the store file's mode, kli init loads no introduction"

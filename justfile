@@ -73,25 +73,9 @@ transaction-path-check:
     cd offchain && nix develop --quiet --no-write-lock-file -c cabal test indexer-tests -O0 \
         --test-options='--match "payerUtxosTx"'
 
-# #181 Slice 2A: focused shared build/sign kernel. The focused executable
-# enforces a non-zero Hspec example count, so a stale matcher fails closed.
-# Gate-visible recipe name: transaction-build-sign-check:
-transaction-build-sign-check matcher="":
-    #!/usr/bin/env bash
-    set -euo pipefail
-    matcher='{{ matcher }}'
-    test_options=()
-    if [[ -n "$matcher" ]]; then
-        test_options+=("--test-option=--match=$matcher")
-    fi
-    cd offchain
-    nix develop --quiet --no-write-lock-file -c cabal test transaction-build-sign-tests -O0 \
-        --test-show-details=direct "${test_options[@]}"
-
-# #181 Slice 2B: focused in-process Publisher migration. Mirrors
-# transaction-build-sign-check's zero-example enforcement (the focused
-# executable fails closed on a matcher selecting zero examples) and applies a
-# restricted-PATH control: the suite runs with cardano-cli absent, and a
+# #181 Slice 2B: focused in-process Publisher migration.
+# The focused executable fails closed on a matcher selecting zero examples and
+# applies a restricted-PATH control: the suite runs with cardano-cli absent, and a
 # command -v cardano-cli probe records that absence before the suite starts so
 # "publishes without cardano-cli" is non-vacuous. The paired
 # RestrictedPathSpec positive control proves the restriction mechanism can

@@ -27,7 +27,7 @@ ahead:
 - Cardano may have settled an advance while a particular off-chain client has
   not refreshed its KEL or ledger view.
 
-The hunter observes both and closes that gap. The owner does not: the owner rotates with `kli`; on Cardano the controller books the registration, funds the pool and, when needed, authorizes a deposit with the new keys or a poison with the current key quorum. That asymmetry is deliberate.
+The hunter observes both and closes that gap. The owner does not: the owner rotates with `kli`; on Cardano the controller books the registration, funds the pool and, when needed, authorizes a deposit with the new keys or a poison with the current key quorum. A controller that never acts on Cardano leaves the booking and the pool to a benefactor (constitution, principle VI); the deposit and the poison still need its keys. That asymmetry is deliberate.
 
 ```mermaid
 flowchart LR

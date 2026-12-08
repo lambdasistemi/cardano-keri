@@ -141,6 +141,16 @@ spec = describe "#661 the built ckeri checkpoint and status read the settings th
             ran <- runIn [] (Just onlyRegistry) [("ckeri.yaml", name <> ":\n  koios-url: http://127.0.0.1:9/api/v1\n")] (["--config-file", "ckeri.yaml"] <> line)
             check ("blueprint-unreadable: from-the-file.json" `isInfixOf` ranErr ran) ("the old file and the new one were not combined: " <> said ran)
 
+    describe "the commands outside the set read none of those sources" $ do
+        forM_ [("ckeri list", ["list"]), ("ckeri payer", ["payer", "--address", "addr_test1vqe0wce07yt5q3edyp68vnhlx66wmdn7d76ty65czxgn5uqgp0v7r"]), ("ckeri manifest verify", ["manifest", "verify"])] $ \(label, args) ->
+            it (label <> " answers as it does with no file, whatever singular.json holds and whatever SINGULAR_CONFIG names") $ do
+                clean <- runIn [] Nothing [] args
+                malformed <- runIn [] (Just "koios-url: nothing") [] args
+                missing <- runIn [("SINGULAR_CONFIG", "@/no-such-file.json")] Nothing [] args
+                passphrase <- runIn [] (Just "{\"passphrase\": \"x\"}") [] args
+                forM_ [("a malformed singular.json", malformed), ("a SINGULAR_CONFIG naming a missing file", missing), ("a singular.json naming a passphrase", passphrase)] $ \(what, ran) ->
+                    check (sameAnswer clean ran) (label <> " with " <> what <> " answered differently from its answer with no file. With no file: " <> said clean <> ". With it: " <> said ran)
+
     describe "one file serves every command" $ do
         it "is read by ckeri registry fold as it is by checkpoint and status: the vault of the file is the signer" $ do
             ran <- runIn [] (Just (sharedFile "from-the-file.json")) [] ["registry", "fold", "--pending", concat (replicate 32 "aa") <> "#0"]
@@ -155,3 +165,7 @@ attestedBlueprint = lookupEnv "KERI_ATTESTED_BLUEPRINT" >>= maybe (fail "KERI_AT
 -- | The rest of a line that goes on to the provider on the preprod network: the registry, a readable blueprint, and no other source of the URL.
 legacyLine :: FilePath -> [String]
 legacyLine blueprintPath = ["--state-token", fileToken, "--blueprint", blueprintPath, "--network-magic", "1"]
+
+-- | Two runs answered alike: the same status and the same two streams.
+sameAnswer :: Ran -> Ran -> Bool
+sameAnswer a b = ranStatus a == ranStatus b && ranOut a == ranOut b && ranErr a == ranErr b

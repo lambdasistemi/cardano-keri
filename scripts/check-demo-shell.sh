@@ -218,28 +218,47 @@ if grep -q 'bin/demo-settings' "$work/copy8/offchain/flake.nix"; then die "contr
 if settings_probe "path:$work/copy8?dir=offchain#demo" >/dev/null 2>&1; then die "control: a shell without demo-settings passed probe 5, so it cannot fail"; fi
 echo "control 8: on a copy of the shell without demo-settings, probe 5 fails"
 # ---- probe 6: every command the runbook runs inside the shell is one the shell holds
-# The runbook marks what is typed outside the shell with the fence ```sh outside; every other ```sh block is typed inside it. The first word of each of its lines is looked up in the shell.
+# One convention marks what is typed where, in the runbook and here. In a code block: ```sh is typed inside the shell and ```sh outside is typed outside it. In a sentence: an inline code span
+# that starts with the name of a program followed by an option (`kli status --name alice`, `command -v ckeri`) is typed inside the shell, unless its program is nix or date, which are the person's
+# own, outside it. The name at the start of each such line or span is looked up in the shell, and a lookup that could not run is a failure, not an empty answer.
 runbook=$repo/skills/ckeri/references/demo-452.md
-inside_words() { # inside_words RUNBOOK: the distinct first words of the lines typed inside the shell
-  awk '/^```sh$/ { inside = 1; next } /^```/ { inside = 0; next } inside && NF { print $1 }' "$1" | sort -u
+typed_inside_words() { # typed_inside_words RUNBOOK: the distinct names of the programs the runbook types inside the shell, from its blocks and from its sentences
+  awk '
+    /^```sh$/ { inside = 1; next }
+    /^```/ { inside = 0; next }
+    inside { if (NF) print $1; next }
+    {
+      rest = $0
+      while (match(rest, /`[^`]+`/)) {
+        span = substr(rest, RSTART + 1, RLENGTH - 2)
+        rest = substr(rest, RSTART + RLENGTH)
+        if (span ~ /^[a-z][a-z0-9-]* -/) { split(span, part, " "); if (part[1] != "nix" && part[1] != "date") print part[1] }
+      }
+    }' "$1" | sort -u
 }
-words=$(inside_words "$runbook")
+words=$(typed_inside_words "$runbook")
 [ -n "$words" ] || die "probe 6: the runbook has no command typed inside the shell, so the probe would pass on nothing"
-missing_in_shell() { # missing_in_shell FLAKE-REFERENCE WORDS...: the words the shell does not hold, one per line
-  local reference=$1
+missing_in_shell() { # missing_in_shell FLAKE-REFERENCE WORDS...: the words the shell does not hold, one per line; it fails when the lookup did not run to its end
+  local reference=$1 answer
   shift
-  nix develop --quiet --no-write-lock-file --ignore-environment --keep HOME --keep TERM "$reference" --command bash -c 'for word in "$@"; do command -v "$word" > /dev/null || echo "$word"; done' bash "$@" 2>/dev/null || true
+  answer=$(nix develop --quiet --no-write-lock-file --ignore-environment --keep HOME --keep TERM "$reference" --command bash -c 'for word in "$@"; do command -v "$word" > /dev/null || echo "$word"; done; echo lookup-done' bash "$@" 2>"$work/lookup.stderr") || return 1
+  [ "$(tail -n 1 <<<"$answer")" = lookup-done ] || return 1
+  sed '$d' <<<"$answer"
 }
 # shellcheck disable=SC2086
-absent=$(missing_in_shell "git+file://$repo?dir=offchain#demo" $words)
+absent=$(missing_in_shell "git+file://$repo?dir=offchain#demo" $words) || die "probe 6: the lookup in the shell did not run: $(cat "$work/lookup.stderr")"
 [ -z "$absent" ] || die "probe 6: the runbook runs these inside the shell, which does not hold them: $(echo $absent)"
-echo "probe 6: every command the runbook runs inside the shell is in the shell ($(echo $words))"
-# control 9: a runbook line with a command the shell does not hold is found
-printf '```sh\nfrobnicate --now\n```\n' >"$work/runbook-control.md"
+echo "probe 6: every command the runbook runs inside the shell, in its blocks and its sentences, is in the shell ($(echo $words))"
+# control 9: a command the shell does not hold is found, in a block and in a sentence
+printf '```sh\nfrobnicate --now\n```\nand type `blorp --later` in the shell, but `nix develop --keep HOME` and `date -u` outside it.\n' >"$work/runbook-control.md"
+[ "$(typed_inside_words "$work/runbook-control.md" | tr '\n' ' ')" = "blorp frobnicate " ] || die "control: the convention did not read the block and the sentence of the control runbook (got '$(typed_inside_words "$work/runbook-control.md" | tr '\n' ' ')')"
 # shellcheck disable=SC2086
-absent=$(missing_in_shell "git+file://$repo?dir=offchain#demo" $(inside_words "$work/runbook-control.md"))
-[ "$absent" = frobnicate ] || die "control: a runbook line with a command the shell does not hold was not found (got '$absent'), so probe 6 cannot fail"
-echo "control 9: a runbook line with a command the shell does not hold is found"
+absent=$(missing_in_shell "git+file://$repo?dir=offchain#demo" $(typed_inside_words "$work/runbook-control.md")) || die "control: the lookup did not run"
+[ "$(echo $absent)" = "blorp frobnicate" ] || die "control: a runbook line with a command the shell does not hold was not found (got '$(echo $absent)'), so probe 6 cannot fail"
+echo "control 9: a command the shell does not hold is found, written in a block and written in a sentence"
+# control 9b: a lookup that cannot run is a failure
+if missing_in_shell "path:$work/does-not-exist?dir=offchain#demo" ls >/dev/null 2>&1; then die "control: a lookup in a shell that cannot be entered was reported as an empty answer"; fi
+echo "control 9b: a lookup in a shell that cannot be entered fails"
 # ---- probe 7: demo-settings leaves what exists as it is, at the moment of writing
 # A look followed by a write is not enough: a link to nothing is not "existing" to a look and is followed by a write, and two runs can both look before either writes. The no-clobber
 # is the creation itself. Eight runs started together in an empty folder: exactly one wins; a link to nothing is refused and nothing is made at its target; a refusal names the file.

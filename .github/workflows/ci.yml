@@ -191,6 +191,10 @@ jobs:
     runs-on: nixos
     steps:
       - uses: actions/checkout@v6
+      - uses: cachix/cachix-action@v15
+        with:
+          name: paolino
+          authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
       # Nothing below reads the paths pruned here (scripts/onchain-scope.sh): the steps run without them on every run, which keeps that list true.
       - name: Remove the paths these steps do not read
         run: nix shell github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#bash --command bash scripts/onchain-scope.sh --prune
@@ -202,9 +206,11 @@ jobs:
       - name: Format check
         working-directory: onchain
         run: nix shell github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#aiken --command aiken fmt --check
+      # A Nix check keyed on the onchain sources and the staged dependencies: a change that reaches neither, and the push to main of a tree already checked,
+      # take it from the cache instead of running it again.
       - name: Check (tests + type-check)
-        working-directory: onchain
-        run: nix shell github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#aiken --command aiken check
+        working-directory: aiken-singular-consumer
+        run: nix build --quiet --no-write-lock-file -L .#checks.x86_64-linux.onchain-check
       - name: Joint witness signed fixtures and Aiken rows drift
         run: nix shell github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#nodejs github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#b3sum github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#aiken --command node scripts/joint-witness-vectors.mjs --check
       - name: Consumer vectors drift
@@ -255,6 +261,10 @@ jobs:
     runs-on: nixos
     steps:
       - uses: actions/checkout@v6
+      - uses: cachix/cachix-action@v15
+        with:
+          name: paolino
+          authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
       # Nothing below reads the paths pruned here (scripts/onchain-scope.sh): the steps run without them on every run, which keeps that list true.
       - name: Remove the paths these steps do not read
         run: nix shell github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#bash --command bash scripts/onchain-scope.sh --prune
@@ -266,7 +276,8 @@ jobs:
       - name: Freeze corpus drift
         run: nix shell github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#nodejs --command node scripts/checkpoint-freeze-vectors.mjs --check
       - name: Freeze mutation controls
-        run: nix shell github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#aiken github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#nodejs --command node scripts/check-freeze-mutants.mjs
+        working-directory: aiken-singular-consumer
+        run: nix build --quiet --no-write-lock-file -L .#checks.x86_64-linux.onchain-freeze-mutants
 
   onchain-topup:
     name: Onchain top-up mutation controls
@@ -275,6 +286,10 @@ jobs:
     runs-on: nixos
     steps:
       - uses: actions/checkout@v6
+      - uses: cachix/cachix-action@v15
+        with:
+          name: paolino
+          authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
       # Nothing below reads the paths pruned here (scripts/onchain-scope.sh): the steps run without them on every run, which keeps that list true.
       - name: Remove the paths these steps do not read
         run: nix shell github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#bash --command bash scripts/onchain-scope.sh --prune
@@ -286,7 +301,8 @@ jobs:
       - name: Top-up corpus drift
         run: nix shell github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#nodejs --command node scripts/checkpoint-topup-vectors.mjs --check
       - name: Top-up mutation controls
-        run: nix shell github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#aiken github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#nodejs --command node scripts/check-topup-mutants.mjs
+        working-directory: aiken-singular-consumer
+        run: nix build --quiet --no-write-lock-file -L .#checks.x86_64-linux.onchain-topup-mutants
 
   onchain-deposit:
     name: Onchain deposit mutation controls
@@ -295,6 +311,10 @@ jobs:
     runs-on: nixos
     steps:
       - uses: actions/checkout@v6
+      - uses: cachix/cachix-action@v15
+        with:
+          name: paolino
+          authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
       # Nothing below reads the paths pruned here (scripts/onchain-scope.sh): the steps run without them on every run, which keeps that list true.
       - name: Remove the paths these steps do not read
         run: nix shell github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#bash --command bash scripts/onchain-scope.sh --prune
@@ -308,7 +328,8 @@ jobs:
       - name: Deposit corpus drift
         run: nix shell github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#nodejs --command node scripts/checkpoint-deposit-corpus.mjs --check
       - name: Deposit mutation controls
-        run: nix shell github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#aiken github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#nodejs --command node scripts/check-deposit-mutants.mjs
+        working-directory: aiken-singular-consumer
+        run: nix build --quiet --no-write-lock-file -L .#checks.x86_64-linux.onchain-deposit-mutants
 
   # The package consumer is a Nix build of fixed sources (aiken-singular-consumer and onchain/lib): it reads nothing else, so it keeps the whole checkout and its receipts name the commit.
   onchain-consumer:

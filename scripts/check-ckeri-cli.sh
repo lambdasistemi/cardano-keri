@@ -627,6 +627,39 @@ if [[ "$(id -u)" != 0 ]]; then
     "$ckeri" "${return_args[@]}" --blueprint "$workspace/denied-plutus.json"
 fi
 
+
+# #661: checkpoint and status read the settings the registry commands read: singular.json in the working directory (here a blueprint that is not a file, so that the
+# path the command names is the setting it read), the file of --config, the variable SINGULAR_BLUEPRINT over the file, CKERI_BLUEPRINT last, with nothing in the
+# environment but HOME. The control: with no file the command goes to the manifest of the first deployment, so the check can tell a setting that was read from one that
+# was not. The refusals the registry commands give for the file (a passphrase in it, text that is not JSON) are the read commands' too.
+settings_dir="$(mktemp -d "$workspace/settings.XXXXXX")"
+settings_token="$(printf 'aa%.0s' $(seq 1 28)).$(printf 'bb%.0s' $(seq 1 32))"
+settings_aid=EK2yEfOqPealBis14Qsz0SryEboxaAu9CG24ttSxUKW9
+settings_ran() { # settings_ran VARIABLES... -- ARGUMENTS...: what the built command printed in the settings folder with only HOME and the variables given
+  local variables=()
+  while [[ "$1" != -- ]]; do variables+=("$1"); shift; done
+  shift
+  (cd "$settings_dir" && env -i HOME="$settings_dir" "${variables[@]}" "$ckeri" "$@" 2>&1 </dev/null) || true
+}
+settings_expect() { # settings_expect WHAT TEXT OUTPUT
+  grep -qF -- "$2" <<<"$3" || { printf 'ckeri settings: %s: expected "%s" in: %s\n' "$1" "$2" "$3" >&2; exit 1; }
+}
+printf '{"koios-url":"http://127.0.0.1:9/api/v1","network-magic":42,"state-token":"%s","blueprint":"from-the-file.json","vault":"controller.vault"}\n' "$settings_token" >"$settings_dir/singular.json"
+for verb in checkpoint status; do
+  settings_expect "$verb reads singular.json" "blueprint-unreadable: from-the-file.json" "$(settings_ran -- "$verb" --aid "$settings_aid")"
+  settings_expect "$verb: the line over the file" "blueprint-unreadable: from-the-line.json" "$(settings_ran -- "$verb" --aid "$settings_aid" --blueprint from-the-line.json)"
+  settings_expect "$verb: the variable over the file" "blueprint-unreadable: from-the-variable.json" "$(settings_ran SINGULAR_BLUEPRINT=from-the-variable.json -- "$verb" --aid "$settings_aid")"
+  settings_expect "$verb: --config" "blueprint-unreadable: from-the-file.json" "$(cd "$settings_dir" && cp singular.json named.json && rm singular.json && env -i HOME="$settings_dir" "$ckeri" "$verb" --aid "$settings_aid" --config named.json 2>&1 </dev/null; cp named.json singular.json || true)"
+  printf '{"koios-url":"http://127.0.0.1:9/api/v1","network-magic":42,"state-token":"%s"}\n' "$settings_token" >"$settings_dir/no-blueprint.json"
+  settings_expect "$verb: CKERI_BLUEPRINT last" "blueprint-unreadable: from-the-shell.json" "$(settings_ran SINGULAR_CONFIG=no-blueprint.json CKERI_BLUEPRINT=from-the-shell.json -- "$verb" --aid "$settings_aid")"
+  printf '{"passphrase":"x"}\n' >"$settings_dir/refused.json"
+  settings_expect "$verb: a passphrase in the file" "a passphrase is never read from a file" "$(settings_ran -- "$verb" --aid "$settings_aid" --config refused.json)"
+  printf 'koios-url: nothing\n' >"$settings_dir/refused.json"
+  settings_expect "$verb: text that is not JSON" "is not JSON" "$(settings_ran -- "$verb" --aid "$settings_aid" --config refused.json)"
+done
+rm -f "$settings_dir/singular.json"
+settings_expect "no file: the manifest of the first deployment" "cannot open --manifest path" "$(settings_ran -- checkpoint --aid "$settings_aid")"
 echo "ckeri registry commands: blueprint named by the option, then SINGULAR_BLUEPRINT, then the configuration file, then CKERI_BLUEPRINT: OK"
 echo "ckeri opt-env-conf surface and option/environment/YAML precedence: OK"
+echo "ckeri checkpoint and status read singular.json, SINGULAR_BLUEPRINT, --config and CKERI_BLUEPRINT as the registry commands do: OK"
 echo "ckeri outside-checkout manifest diagnostics: 4/4 exercised"

@@ -20,6 +20,7 @@ module Cardano.KERI.Deployment.RegistryCommand (
     RegistryDeploySettings (..),
     registryTermsOf,
     runRegistryDeploy,
+    runRegistryDeployWith,
     runRegistryDeployOver,
     renderFailureFor,
     deployRefusal,
@@ -123,11 +124,15 @@ the state policy of the release with no asset name (the registry's own token doe
 reconciles an earlier one first, and the command's one output is Singular's receipt with its exit status.
 -}
 runRegistryDeploy :: RegistryDeploySettings -> IO ()
-runRegistryDeploy settings = do
+runRegistryDeploy = runRegistryDeployWith writeDeployment
+
+-- | The deploy command over the write it is given: the packaged command is this with the production one.
+runRegistryDeployWith :: (Tracer IO Trace -> OpenedSigner -> RegistryDeploySettings -> IO Value) -> RegistryDeploySettings -> IO ()
+runRegistryDeployWith writing settings = do
     refuseTakenBundleOf "registry deploy" (rdSigner settings)
     hPutStrLn stderr "ckeri: not for mainnet"
     opened <- openSignerFor "deploy" (rdProvider settings) (rdSigner settings)
-    code <- withCommandTracing $ \tracer -> finishNaming (resultKeysOf "registry deploy") tracer "registry deploy" Nothing (writeDeployment tracer opened settings)
+    code <- withCommandTracing $ \tracer -> finishNaming (resultKeysOf "registry deploy") tracer "registry deploy" Nothing (writing tracer opened settings)
     exitWith code
 
 -- | The deployment as a write: the journal's token, the nine steps through the write context, and the receipt.

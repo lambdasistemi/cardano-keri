@@ -4,10 +4,13 @@ principle VI corrected to the accepted model; no principle added or changed.
 Authority: the ruling of 2026-10-30 that a checkpoint has no owner exit,
 entry 2 of the Lean correspondence register (#435). The Lean followed in #493
 (PR #494) and the validators in #495; the operator asked on 2026-12-08 for
-this text to follow.
+this text to follow and ruled on PR #671: "this is not a squatter, this is a
+benefactor."
 Amended: the corollary on duplicate projections no longer relies on the owner
-close (the deposit deters as a cost without reward, nothing is redeemable, and
-takeover by a leaked historical key is referred to principle XIV); the example
+close (someone other than the controller who books an identifier is a
+benefactor who pays the deposit and the fees on the controller's behalf and
+gains no control, nothing is redeemable, and takeover by a leaked historical
+key is referred to principle XIV); the example
 in the corollary on transaction context names the conviction settlement
 instead of the removed owner close; the precedence note names entry 2.
 Dependent guidance: none. AGENTS.md, CLAUDE.md, the PR template and the Spec
@@ -119,8 +122,8 @@ does not conform is still a violation.
 
 **Corollary — duplicate projections are not forgeries** (amended
 2026-12-08 to follow entry 2 of the Lean correspondence register; until
-then this corollary relied on an owner close and read "a squatted
-checkpoint stays redeemable by the AID's real controller"). A checkpoint
+then this corollary relied on an owner close and said the checkpoint
+stayed redeemable by the AID's real controller). A checkpoint
 projecting a genuine, controller-signed event is a true projection of an
 already-public fact, whoever posts it. Anyone who holds an identifier's
 public signed inception and its witnesses' receipts can book it: the
@@ -129,22 +132,21 @@ holds one checkpoint per identifier; the fold refuses a second request
 for a registered identifier (`KeyAlreadyRegistered`), and that request
 can only be returned to its refund address from its deadline.
 
-Whoever books someone else's identifier gains no control over it. The
-checkpoint carries the keys of the signed key event log, only a rotation
-signed by the controller's keys advances it, and nobody can close it: a
-checkpoint is alive until it is convicted. The booker pays the deposit
-and the fees. The deposit has no exit for whoever paid it; it leaves the
-checkpoint only at a conviction, to the convictor. The controller loses
-nothing by it and can advance the checkpoint. Squatting is therefore a
-payment on the controller's behalf.
-**The deposit is the anti-squat mechanism as a cost without reward**:
-there is nothing to redeem.
+**Someone other than the controller who books an identifier is a
+benefactor**: they pay the deposit and the fees on the controller's
+behalf and gain no control over the identifier. The checkpoint carries
+the keys of the signed key event log, only a rotation signed by the
+controller's keys advances it, and nobody can close it: a checkpoint is
+alive until it is convicted. The deposit has no exit for whoever paid
+it; it leaves the checkpoint only at a conviction, to the convictor.
+There is nothing to redeem. The controller loses nothing by it and can
+advance the checkpoint.
 
-The deposit answers that case only, paying to register someone else's
-identifier. Taking an identifier over with a leaked historical key, by a
-forked rotation built from an old state and registered or advanced on
-chain, is the case of principle XIV and not of the deposit. Registries
-created since
+The deposit bears on that case only, a booking paid by someone other
+than the controller. Taking an identifier over with a leaked historical
+key, by a forked rotation built from an old state and registered or
+advanced on chain, is the case of principle XIV and not of the deposit.
+Registries created since
 [PR #630](https://github.com/lambdasistemi/cardano-keri/pull/630)
 enforce that principle; older registries do not.
 

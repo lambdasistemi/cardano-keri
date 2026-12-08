@@ -22,6 +22,7 @@ module Cardano.KERI.Deployment.RegistryCommand (
     runRegistryDeploy,
     runRegistryDeployOver,
     renderFailureFor,
+    deployRefusal,
     renderStep,
     renderFailure,
 ) where
@@ -155,7 +156,7 @@ writeDeployment tracer opened settings = do
                     , requestPayer = payer
                     , requestReferenceLovelace = rdReferenceLovelace settings
                     }
-        deployed <- either (failWith ClientRefusal . unlines . renderFailureFor TheProvider) pure outcome
+        deployed <- either deployRefusal pure outcome
         -- the two files are written when the whole deployment settled: here for the key file, whose steps settled one by one; after
         -- the run for the vault, which signs and sends the staged bodies at its end; never for the external signer, whose run only stages
         writeIORef outcomeRef (Just deployed)
@@ -338,3 +339,7 @@ renderFilesError = \case
     DirectoryNotWritable path -> "directory-not-writable: " <> path
     FileIo path message -> "file-error: " <> path <> ": " <> message
     other -> "files: " <> show other
+
+-- | How a deployment that failed ends the command: with the failure in the words of 'renderFailureFor', as a refusal of the client. Every failure of a deployment ends so.
+deployRefusal :: DeployFailure -> IO a
+deployRefusal = failWith ClientRefusal . unlines . renderFailureFor TheProvider

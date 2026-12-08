@@ -66,6 +66,8 @@ The settings file is the one place the chain is typed (`references/config.md`). 
 }
 ```
 
+**The organisers' written go.** Signing on preprod needs it: the message in which the organisers say, in writing, that this person may sign and spend on preprod. The person gets it from the organisers **before starting**, and has it to hand (quoted back to you in the conversation) before the first command that signs: step 2, or step 4 for a person given a registry. Without it, stop there; nothing before that step signs or spends.
+
 Nothing is signed or spent in this step. Not observed: the preprod entry from the tag (the tag must point at a revision that holds this shell).
 
 ## Step 1. Three wallets, and the faucet (nothing signed)

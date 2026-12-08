@@ -1,5 +1,5 @@
 {- |
-Module      : Cardano.KERI.Deployment.RegistryWindow
+Module      : Cardano.KERI.Deployment.Registry.Window
 Description : The validity end of a deployment's transactions, from public Singular's window
 
 Every transaction of @ckeri registry deploy@ carries a finite, exclusive upper slot,
@@ -10,7 +10,7 @@ here is a window rule of its own. What differs is only where the tip is read, an
 the one session Singular's window is asked of holds that tip and the network time
 and nothing else.
 -}
-module Cardano.KERI.Deployment.RegistryWindow (
+module Cardano.KERI.Deployment.Registry.Window (
     resolveTimeSource,
     singularWindow,
     koiosValidityEnd,
@@ -18,7 +18,7 @@ module Cardano.KERI.Deployment.RegistryWindow (
     installNodeWindowWith,
 ) where
 
-import Cardano.KERI.Deployment.KoiosRuntime (wholeAnswers)
+import Cardano.KERI.Deployment.Koios.Runtime (wholeAnswers)
 import Cardano.KERI.Deployment.Registry.Chain (Observation (..), RegistryRuntime (..), ValidityEnd (..))
 import Cardano.Node.Client.Provider (SlotNo)
 import Control.Exception (Exception, throwIO)

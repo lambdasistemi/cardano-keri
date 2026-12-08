@@ -57,7 +57,7 @@ import Cardano.KERI.Deployment.RegistryBookingShapeSpec (
     scenarioOf,
  )
 import Cardano.KERI.Deployment.Registry.Chain (exportKey)
-import Cardano.KERI.Deployment.RegistryReadback (
+import Cardano.KERI.Deployment.Registry.Readback (
     Link (..),
     LinkFailure (..),
     Linked (..),

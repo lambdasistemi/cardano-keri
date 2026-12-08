@@ -14,7 +14,7 @@ refusal is shown by the ledger evaluation of "Cardano.KERI.Deployment.RegistryBo
 module Cardano.KERI.Deployment.RegistryShortDepositSpec (spec) where
 
 import Cardano.KERI.AID.Application (RegistrationData (..))
-import Cardano.KERI.Deployment.KoiosRegistryRuntime (KoiosOpened (..))
+import Cardano.KERI.Deployment.Koios.RegistryRuntime (KoiosOpened (..))
 import Cardano.KERI.Deployment.NodeSocketRuntime (RegistryOpener)
 import Cardano.KERI.Deployment.Registry (RegistryTerms (..), registryInitialFloor, registryMinimumDeposit)
 import Cardano.KERI.Deployment.RegistryBookingChain

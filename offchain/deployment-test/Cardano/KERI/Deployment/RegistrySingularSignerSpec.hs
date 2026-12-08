@@ -35,7 +35,7 @@ module Cardano.KERI.Deployment.RegistrySingularSignerSpec (spec) where
 import Cardano.KERI.CLI (Instructions (..), parseInstructionsFor, registryRefusalOutcome)
 import Cardano.KERI.Deployment.RegistryCommandLine (readRegistryLine, refusalLines)
 
-import Cardano.KERI.Deployment.KoiosRegistryRuntime (KoiosAccess (..))
+import Cardano.KERI.Deployment.Koios.RegistryRuntime (KoiosAccess (..))
 import Cardano.KERI.Deployment.RegistryBookingChain (World (..), newWorld)
 import Cardano.KERI.Deployment.RegistryBookingCommand
 import Cardano.KERI.Deployment.RegistryCommand

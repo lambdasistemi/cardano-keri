@@ -25,7 +25,7 @@ import Cardano.KERI.AID.Application (
 import Cardano.KERI.AID.E2E.Datum (rawInlineData)
 import Cardano.KERI.Deployment.RecordedHistory
 import Cardano.KERI.Deployment.Registry (RegistryTerms (..))
-import Cardano.KERI.Deployment.RegistryApplication
+import Cardano.KERI.Deployment.Registry.Application
 import Cardano.KERI.Deployment.RegistryBookingChain
 import Cardano.KERI.Deployment.Registry.Chain (RegistryRuntime (..))
 import Cardano.KERI.Deployment.RegistryDeploySpec (Chain (..), noFaults, pricedParameters)

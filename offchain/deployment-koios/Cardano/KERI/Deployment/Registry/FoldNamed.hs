@@ -1,17 +1,17 @@
 {-# LANGUAGE LambdaCase #-}
 
 {- |
-Module      : Cardano.KERI.Deployment.RegistryFoldNamed
+Module      : Cardano.KERI.Deployment.Registry.FoldNamed
 Description : Fold the named, or the discovered, booked registrations with public Singular's fold
 
 The folder names the booked requests or, naming none, leaves Singular's discovery to find them on the chain from the registry's state token (the provider returns the unspent outputs that carry the application's approval policy; docs/design/registry-as-mpfs.md, "Technical premise: discovery of booked requests"); everything else is public. The registry's state is
 rebuilt from the public history of its state token, the requests are read and authenticated
 from their public outputs, the batch, its validity window from the provider's tip and its
-balance are public Singular's, and the application is "Cardano.KERI.Deployment.RegistryApplication".
+balance are public Singular's, and the application is "Cardano.KERI.Deployment.Registry.Application".
 This module only joins them to what the registry commands already do after a transaction is
 built: sign it, hand it over once, observe it settle, and say how far it got.
 -}
-module Cardano.KERI.Deployment.RegistryFoldNamed (
+module Cardano.KERI.Deployment.Registry.FoldNamed (
     NamedFoldInput (..),
     FoldedRequest (..),
     NamedFoldDone (..),
@@ -21,9 +21,9 @@ module Cardano.KERI.Deployment.RegistryFoldNamed (
 ) where
 
 import Cardano.KERI.AID.Release (ReleaseIdentity)
-import Cardano.KERI.Deployment.KoiosRegistryRuntime (KoiosOpened (..))
+import Cardano.KERI.Deployment.Koios.RegistryRuntime (KoiosOpened (..))
 import Cardano.KERI.Deployment.Registry (RegistryScripts (..))
-import Cardano.KERI.Deployment.RegistryApplication (keriApplication)
+import Cardano.KERI.Deployment.Registry.Application (keriApplication)
 import Cardano.KERI.Deployment.Registry.Chain (
     Attempt (..),
     Loaded (..),
@@ -35,7 +35,7 @@ import Cardano.KERI.Deployment.Registry.Chain (
     tryNode,
  )
 import Cardano.KERI.Deployment.Registry.Files (ReferenceRecord)
-import Cardano.KERI.Deployment.RegistryReplay (singularIdentity)
+import Cardano.KERI.Deployment.Registry.Replay (singularIdentity)
 import Cardano.KERI.Deployment.Registry.Transactions (RegistryDeployment (..), RegistryReferences (..))
 import Cardano.KERI.Deployment.Script (Blueprint)
 import Cardano.Ledger.Address (Addr)

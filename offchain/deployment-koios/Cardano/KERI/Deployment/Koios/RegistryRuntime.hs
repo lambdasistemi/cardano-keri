@@ -3,12 +3,12 @@
 {-# LANGUAGE RankNTypes #-}
 
 {- |
-Module      : Cardano.KERI.Deployment.KoiosRegistryRuntime
+Module      : Cardano.KERI.Deployment.Koios.RegistryRuntime
 Description : The Koios instance of 'RegistryRuntime'
 
-The registry runtime over Koios. Its reads are "Cardano.KERI.Deployment.KoiosRuntime",
-its handoff is "Cardano.KERI.Deployment.KoiosSubmission", its settlement is
-"Cardano.KERI.Deployment.KoiosSettlement"; this module assembles them and adds
+The registry runtime over Koios. Its reads are "Cardano.KERI.Deployment.Koios.Runtime",
+its handoff is "Cardano.KERI.Deployment.Koios.Submission", its settlement is
+"Cardano.KERI.Deployment.Koios.Settlement"; this module assembles them and adds
 nothing of its own to what they decide.
 
 A transaction the handoff may have delivered is told to the command as an
@@ -17,7 +17,7 @@ unanswered attempt is not "not on chain", because the first attempt may have
 arrived. A transaction is observed under the signed bytes that were handed
 over, which the instance remembers by id.
 -}
-module Cardano.KERI.Deployment.KoiosRegistryRuntime (
+module Cardano.KERI.Deployment.Koios.RegistryRuntime (
     KoiosAccess (..),
     KoiosStartFailure (..),
     renderKoiosStartFailure,
@@ -32,16 +32,16 @@ module Cardano.KERI.Deployment.KoiosRegistryRuntime (
 
 import Cardano.Crypto.DSIGN.Class (SignKeyDSIGN)
 import Cardano.Crypto.DSIGN.Ed25519 (Ed25519DSIGN)
-import Cardano.KERI.Deployment.KoiosRuntime (KoiosReads (..), koiosReads, overlayReads, wholeAnswers)
-import Cardano.KERI.Deployment.KoiosSettlement (
+import Cardano.KERI.Deployment.Koios.Runtime (KoiosReads (..), koiosReads, overlayReads, wholeAnswers)
+import Cardano.KERI.Deployment.Koios.Settlement (
     Refusal,
     Settlement (..),
     koiosSettlement,
     renderUnsettlement,
  )
-import Cardano.KERI.Deployment.KoiosSubmission (Handoff (..), HandoffResult (..), renderHandoff, submitHandoff)
+import Cardano.KERI.Deployment.Koios.Submission (Handoff (..), HandoffResult (..), renderHandoff, submitHandoff)
 import Cardano.KERI.Deployment.Registry.Chain (RegistryRuntime (..), TransactionUnconfirmed (..), ValidityEnd (..), tryNode)
-import Cardano.KERI.Deployment.RegistryWindow (koiosValidityEnd, resolveTimeSource)
+import Cardano.KERI.Deployment.Registry.Window (koiosValidityEnd, resolveTimeSource)
 import Cardano.KERI.Deployment.SingularFunding (singularFundingRules)
 import Cardano.KERI.Deployment.TransactionRuntime (
     TransactionRuntime (..),

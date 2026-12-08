@@ -1,5 +1,5 @@
 {- |
-Module      : Cardano.KERI.Deployment.KoiosSettlement
+Module      : Cardano.KERI.Deployment.Koios.Settlement
 Description : A transaction handed over has settled when its first output is visible
 
 Settlement over the Koios ledger provider, decided as public Singular decides
@@ -14,7 +14,7 @@ not known to have settled, and nothing is built, signed or resent. The result
 names the end of the window as the time after which to look again. Nothing
 calls this yet.
 -}
-module Cardano.KERI.Deployment.KoiosSettlement (
+module Cardano.KERI.Deployment.Koios.Settlement (
     Settlement (..),
     Refusal (..),
     Unsettlement (..),
@@ -23,7 +23,7 @@ module Cardano.KERI.Deployment.KoiosSettlement (
     renderUnsettlement,
 ) where
 
-import Cardano.KERI.Deployment.KoiosRuntime (wholeAnswers)
+import Cardano.KERI.Deployment.Koios.Runtime (wholeAnswers)
 import Cardano.Ledger.Allegra.Scripts (ValidityInterval (..))
 import Cardano.Ledger.Api.Tx (bodyTxL, txIdTx)
 import Cardano.Ledger.Api.Tx.Body (outputsTxBodyL, vldtTxBodyL)

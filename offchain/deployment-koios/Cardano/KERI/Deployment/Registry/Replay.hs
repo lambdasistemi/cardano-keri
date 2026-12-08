@@ -2,7 +2,7 @@
 {-# LANGUAGE TupleSections #-}
 
 {- |
-Module      : Cardano.KERI.Deployment.RegistryReplay
+Module      : Cardano.KERI.Deployment.Registry.Replay
 Description : The registry's state, rebuilt from the public history of its state token
 
 The chain commits a registry's keys by their root only. A folder that was not
@@ -13,7 +13,7 @@ root the chain recorded. Anything missing, partial, inconsistent or refused by
 the provider stops the replay with the failure Singular names, the registry and
 the transaction it was found at, before anything is paid.
 -}
-module Cardano.KERI.Deployment.RegistryReplay (
+module Cardano.KERI.Deployment.Registry.Replay (
     RegistryState (..),
     ReplayStop (..),
     FoldFromHistoryStop (..),

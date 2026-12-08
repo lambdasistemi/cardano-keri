@@ -21,9 +21,9 @@ is signed or sent: the provider refuses every read this example does not serve, 
 -}
 module Cardano.KERI.Deployment.RegistryFoldDiscoverySpec (spec) where
 
-import Cardano.KERI.Deployment.KoiosRegistryRuntime (KoiosOpened (..))
+import Cardano.KERI.Deployment.Koios.RegistryRuntime (KoiosOpened (..))
 import Cardano.KERI.Deployment.RecordedHistory (outputsSession, recordedBlocks, recordedSession)
-import Cardano.KERI.Deployment.RegistryApplication (keriApplication)
+import Cardano.KERI.Deployment.Registry.Application (keriApplication)
 import Cardano.KERI.Deployment.RegistryBookingChain (
     World (..),
     accepted,
@@ -42,7 +42,7 @@ import Cardano.KERI.Deployment.Registry.Chain (Observation (..), RegistryRuntime
 import Cardano.KERI.Deployment.Registry.Deploy (Deployed (..))
 import Cardano.KERI.Deployment.RegistryDeploySpec (Chain (..), noFaults, walletAddress, walletOutputs)
 import Cardano.KERI.Deployment.Registry.Fold (FoldInput (..), foldBookedRequest)
-import Cardano.KERI.Deployment.RegistryFoldNamed (NamedFoldStop (..), refusedStop)
+import Cardano.KERI.Deployment.Registry.FoldNamed (NamedFoldStop (..), refusedStop)
 import Cardano.KERI.Deployment.RegistryProvider (Openers (..))
 import Cardano.KERI.Deployment.Registry.Snapshot (Snapshot (..))
 import Cardano.KERI.Deployment.RegistryTestSupport (testKeyFile, testProvider)

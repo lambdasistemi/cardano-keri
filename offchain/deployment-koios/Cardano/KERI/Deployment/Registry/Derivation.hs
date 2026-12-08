@@ -3,7 +3,7 @@
 {-# LANGUAGE RankNTypes #-}
 
 {- |
-Module      : Cardano.KERI.Deployment.RegistryDerivation
+Module      : Cardano.KERI.Deployment.Registry.Derivation
 Description : The deployment of a registry, derived from its state token and the chain
 
 A role that did not deploy a registry names it as Singular names one, by its state token, and reads the rest from public chain state: the
@@ -15,7 +15,7 @@ the script each carries. The release identity and the reference record are built
 Everything is read through 'DerivationAccess', so that the same derivation runs over the live provider and over recorded answers, and a refusal is
 a value produced by what the chain says, before any transaction is built or sent.
 -}
-module Cardano.KERI.Deployment.RegistryDerivation (
+module Cardano.KERI.Deployment.Registry.Derivation (
     DerivationAccess (..),
     DerivationRefusal (..),
     blueprintFilePlaceholder,
@@ -30,7 +30,7 @@ import Cardano.KERI.AID.Application.StateTemplate (stateTemplate)
 import Cardano.KERI.AID.E2E.Datum (rawInlineData)
 import Cardano.KERI.AID.Release (ReleaseIdentity)
 import Cardano.KERI.Deployment.AdvanceAttestationScripts (AdvanceAttestation (..))
-import Cardano.KERI.Deployment.KoiosRegistryRuntime (KoiosOpened (..))
+import Cardano.KERI.Deployment.Koios.RegistryRuntime (KoiosOpened (..))
 import Cardano.KERI.Deployment.Registry (
     AttestedRegistry (..),
     RegistryScripts (..),

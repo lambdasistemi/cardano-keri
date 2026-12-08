@@ -25,7 +25,7 @@ module Cardano.KERI.Deployment.KoiosReadsSpec (spec, riggedRecorded, recordedTip
 
 import Cardano.Crypto.Hash (hashFromBytes, hashToBytes)
 import Cardano.Crypto.Hash qualified as Hash
-import Cardano.KERI.Deployment.KoiosRuntime (
+import Cardano.KERI.Deployment.Koios.Runtime (
     KoiosFailure (..),
     KoiosReads (..),
     evaluateLocally,

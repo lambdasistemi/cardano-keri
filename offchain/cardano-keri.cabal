@@ -260,16 +260,16 @@ library deployment-koios
     , transformers
 
   exposed-modules:
-    Cardano.KERI.Deployment.KoiosRegistryRuntime
-    Cardano.KERI.Deployment.KoiosRuntime
-    Cardano.KERI.Deployment.KoiosSettlement
-    Cardano.KERI.Deployment.KoiosSubmission
-    Cardano.KERI.Deployment.RegistryApplication
-    Cardano.KERI.Deployment.RegistryDerivation
-    Cardano.KERI.Deployment.RegistryFoldNamed
-    Cardano.KERI.Deployment.RegistryReadback
-    Cardano.KERI.Deployment.RegistryReplay
-    Cardano.KERI.Deployment.RegistryWindow
+    Cardano.KERI.Deployment.Koios.RegistryRuntime
+    Cardano.KERI.Deployment.Koios.Runtime
+    Cardano.KERI.Deployment.Koios.Settlement
+    Cardano.KERI.Deployment.Koios.Submission
+    Cardano.KERI.Deployment.Registry.Application
+    Cardano.KERI.Deployment.Registry.Derivation
+    Cardano.KERI.Deployment.Registry.FoldNamed
+    Cardano.KERI.Deployment.Registry.Readback
+    Cardano.KERI.Deployment.Registry.Replay
+    Cardano.KERI.Deployment.Registry.Window
     Cardano.KERI.Deployment.SingularFunding
 
 -- What a wallet owner checks in the unsigned bundle of a registry command before signing it (#621): each transaction against the live

@@ -16,7 +16,7 @@ its identifier and the possibility that it is included, whatever the chain holds
 -}
 module Cardano.KERI.Deployment.RegistryKoiosValidityEndSpec (spec) where
 
-import Cardano.KERI.Deployment.KoiosSettlement (koiosSettlement)
+import Cardano.KERI.Deployment.Koios.Settlement (koiosSettlement)
 import Cardano.KERI.Deployment.KoiosSettlementSpec (jsonBytes, okJson, pageAnswer)
 import Cardano.KERI.Deployment.KoiosStandIn (withStandIn)
 import Cardano.KERI.Deployment.Registry.Chain (Observation (..), RegistryRuntime (..), ValidityEnd (..))
@@ -31,7 +31,7 @@ import Cardano.KERI.Deployment.RegistryKoiosCommandSpec (
     wireWith,
     withDeploy,
  )
-import Cardano.KERI.Deployment.RegistryWindow (installNodeWindow, koiosValidityEnd, resolveTimeSource)
+import Cardano.KERI.Deployment.Registry.Window (installNodeWindow, koiosValidityEnd, resolveTimeSource)
 import Cardano.KERI.Deployment.TestNetworkTime (TestNetwork (..), testNetworkTime, testTimeSource, writeTimeSource)
 import Cardano.Ledger.Allegra.Scripts (ValidityInterval (..))
 import Cardano.Ledger.Api.Tx (bodyTxL, txIdTx)

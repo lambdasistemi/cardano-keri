@@ -18,7 +18,7 @@ module Cardano.KERI.Deployment.RegistryTestSupport (
 
 import Cardano.Crypto.DSIGN (Ed25519DSIGN, SignKeyDSIGN)
 import Cardano.Crypto.DSIGN.Class (rawDeserialiseSignKeyDSIGN, rawSerialiseSignKeyDSIGN)
-import Cardano.KERI.Deployment.KoiosRegistryRuntime (KoiosAccess (..))
+import Cardano.KERI.Deployment.Koios.RegistryRuntime (KoiosAccess (..))
 import Cardano.KERI.Deployment.NodeSocketRuntime (KeySource (..), NodeAccess (..), RegistryOpener)
 import Cardano.KERI.Deployment.RegistryProvider (Openers (..))
 import Data.Aeson (Value, encode, object, (.=))

@@ -1,7 +1,7 @@
 {-# LANGUAGE LambdaCase #-}
 
 {- |
-Module      : Cardano.KERI.Deployment.RegistryApplication
+Module      : Cardano.KERI.Deployment.Registry.Application
 Description : The KERI application, as public Singular's fold drives it
 
 Singular's fold discovers booked requests from the public approvals, rebuilds the
@@ -12,7 +12,7 @@ code. This module gives them for a KERI registry. The registrations are the only
 requests it reads: a booked termination is not decoded, so the fold leaves it unspent
 and reports it as one the application did not accept.
 -}
-module Cardano.KERI.Deployment.RegistryApplication (
+module Cardano.KERI.Deployment.Registry.Application (
     keriApplication,
 ) where
 
@@ -24,7 +24,7 @@ import Cardano.KERI.AID.Application (
     spendActionData,
  )
 import Cardano.KERI.Deployment.Registry (RegistryScripts (..), RegistryTerms (..))
-import Cardano.KERI.Deployment.RegistryReplay (singularIdentity)
+import Cardano.KERI.Deployment.Registry.Replay (singularIdentity)
 import Cardano.KERI.Deployment.Registry.Request (registrationOfOutput)
 import Cardano.KERI.Deployment.Registry.Transactions (
     RegistryDeployment (..),

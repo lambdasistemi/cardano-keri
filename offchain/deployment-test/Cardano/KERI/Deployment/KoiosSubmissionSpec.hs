@@ -27,7 +27,7 @@ import Cardano.KERI.Deployment.KoiosStandIn (
     withStandInAt,
     withStandInClosed,
  )
-import Cardano.KERI.Deployment.KoiosSubmission (
+import Cardano.KERI.Deployment.Koios.Submission (
     Handoff (..),
     HandoffFailure (..),
     HandoffResult (..),

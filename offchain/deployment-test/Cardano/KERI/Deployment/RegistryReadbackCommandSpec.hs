@@ -36,7 +36,7 @@ import Cardano.KERI.Deployment.Registry.Files (
     ScriptReference (..),
  )
 import Cardano.KERI.Deployment.Registry.Fold (FoldDone (..), FoldInput (..), foldBookedRequest)
-import Cardano.KERI.Deployment.RegistryReadback (Acquirer (..), readCheckpoint, verifyInstalledWriter, writerOf)
+import Cardano.KERI.Deployment.Registry.Readback (Acquirer (..), readCheckpoint, verifyInstalledWriter, writerOf)
 import Cardano.KERI.Deployment.RegistryReadbackSpec (
     Form (..),
     Leaves (..),

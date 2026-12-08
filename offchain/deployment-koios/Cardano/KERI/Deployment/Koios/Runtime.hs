@@ -1,5 +1,5 @@
 {- |
-Module      : Cardano.KERI.Deployment.KoiosRuntime
+Module      : Cardano.KERI.Deployment.Koios.Runtime
 Description : The read side of the Koios instance of 'RegistryRuntime'
 
 The reads of a registry runtime over Koios: the outputs at an address, the
@@ -9,7 +9,7 @@ Singular's Koios client, which pages and decodes an answer whole or stops with
 one named failure; time and evaluation use Singular's network time and local
 evaluation. Nothing here submits, signs or waits for a transaction.
 -}
-module Cardano.KERI.Deployment.KoiosRuntime (
+module Cardano.KERI.Deployment.Koios.Runtime (
     KoiosReads (..),
     KoiosFailure (..),
     koiosReads,

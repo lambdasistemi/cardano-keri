@@ -1,5 +1,5 @@
 {- |
-Module      : Cardano.KERI.Deployment.KoiosSubmission
+Module      : Cardano.KERI.Deployment.Koios.Submission
 Description : A signed transaction handed to Koios, and what the handoff learned
 
 A signed transaction is handed to Koios, and the handoff ends there: it learns
@@ -33,7 +33,7 @@ from the transport's source, not reproduced: the count can include an attempt
 started with no time left, which sent nothing.
 Upstream: <https://github.com/lambdasistemi/singular/issues/819> .
 -}
-module Cardano.KERI.Deployment.KoiosSubmission (
+module Cardano.KERI.Deployment.Koios.Submission (
     -- * The handoff
     Handoff (..),
     HandoffResult (..),

@@ -220,7 +220,7 @@ import Cardano.KERI.AID.Release qualified as Rel
 import Cardano.KERI.Deployment.AdvanceAttestationScripts (AdvanceAttestation (..))
 import Cardano.KERI.Deployment.BundleInspection (postSubmitCountRefusals, preSigningCountRefusals, receiptStatedBodies, stagesLongBound, windowRefusals)
 import Cardano.KERI.Deployment.KEL (InceptionExport (..), RotationExport (..), inceptionFromEvent, parseInceptionExport, parseRotationExport)
-import Cardano.KERI.Deployment.KoiosRegistryRuntime (KoiosAccess (..), KoiosOpened (..), openKoios, renderKoiosStartFailure)
+import Cardano.KERI.Deployment.Koios.RegistryRuntime (KoiosAccess (..), KoiosOpened (..), openKoios, renderKoiosStartFailure)
 import Cardano.KERI.Deployment.RefusalAt (Verdict (..), purposeName, requireRefusedAt, verdictAt)
 import Cardano.KERI.Deployment.Registry (
     AttestedRegistry (..),
@@ -233,7 +233,7 @@ import Cardano.KERI.Deployment.Registry (
 import Cardano.KERI.Deployment.Registry.Advance (planAdvanceFor)
 import Cardano.KERI.Deployment.Registry.Chain (bookingDenominatorLimit, rotationDenominatorLimit)
 import Cardano.KERI.Deployment.Registry.Deploy qualified as Deploy
-import Cardano.KERI.Deployment.RegistryDerivation (deriveDeployment, koiosDerivationAccess, renderDerivationRefusal)
+import Cardano.KERI.Deployment.Registry.Derivation (deriveDeployment, koiosDerivationAccess, renderDerivationRefusal)
 import Cardano.KERI.Deployment.Registry.Files qualified as Files
 import Cardano.KERI.Deployment.Registry.Request (registrationOfOutput)
 import Cardano.KERI.Deployment.Registry.Transactions (

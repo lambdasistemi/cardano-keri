@@ -64,7 +64,7 @@ import Cardano.KERI.AID.Application (ApplicationParameters (..))
 import Cardano.KERI.AID.CESR (Primitive (..), parsePrimitive, qb64Aid)
 import Cardano.KERI.AID.Release (ReleaseIdentity (..))
 import Cardano.KERI.Deployment.KEL (InceptionExport (..), parseInceptionExport, replayJointExport)
-import Cardano.KERI.Deployment.KoiosRegistryRuntime (KoiosAccess (..), KoiosOpened (..), openKoios, openKoiosRuntime, renderKoiosStartFailure)
+import Cardano.KERI.Deployment.Koios.RegistryRuntime (KoiosAccess (..), KoiosOpened (..), openKoios, openKoiosRuntime, renderKoiosStartFailure)
 import Cardano.KERI.Deployment.LiveRuntime (decodePaymentAddress)
 import Cardano.KERI.Deployment.Registry (DepositFloor (..), depositFloorTotal)
 import Cardano.KERI.Deployment.Registry.Advance (
@@ -90,14 +90,14 @@ import Cardano.KERI.Deployment.Registry.Chain (
     submitBoundary,
     txInOfReference,
  )
-import Cardano.KERI.Deployment.RegistryDerivation (DerivationAccess, blueprintFilePlaceholder, deriveDeployment, koiosDerivationAccess, renderDerivationRefusal)
+import Cardano.KERI.Deployment.Registry.Derivation (DerivationAccess, blueprintFilePlaceholder, deriveDeployment, koiosDerivationAccess, renderDerivationRefusal)
 import Cardano.KERI.Deployment.Registry.Files (ReferenceRecord (recordConfiguration))
 import Cardano.KERI.Deployment.Registry.Fold (
     FoldCause (..),
     FoldEvent (..),
     FoldStopped (..),
  )
-import Cardano.KERI.Deployment.RegistryFoldNamed (FoldedRequest (..), NamedFoldDone (..), NamedFoldInput (..), NamedFoldStop (..), foldNamed)
+import Cardano.KERI.Deployment.Registry.FoldNamed (FoldedRequest (..), NamedFoldDone (..), NamedFoldInput (..), NamedFoldStop (..), foldNamed)
 import Cardano.KERI.Deployment.RegistryKeySource (OpenedSigner, openSigner, refuseTakenBundleOf, renderSignerRefusal)
 import Cardano.KERI.Deployment.RegistryProvider (
     Counterpart (..),
@@ -113,7 +113,7 @@ import Cardano.KERI.Deployment.RegistryProvider (
     transliterateReports,
     withKoios,
  )
-import Cardano.KERI.Deployment.RegistryReadback (Acquirer (..), Link (..), LinkFailure (..), Linked (..), Readback (..), Transition (..), TransitionEvidence (..), TransitionKind (..), readCheckpoint, verifyInstalledWriter, writerOf)
+import Cardano.KERI.Deployment.Registry.Readback (Acquirer (..), Link (..), LinkFailure (..), Linked (..), Readback (..), Transition (..), TransitionEvidence (..), TransitionKind (..), readCheckpoint, verifyInstalledWriter, writerOf)
 import Cardano.KERI.Deployment.Registry.Register (
     RegisterEvent (..),
     RegisterFailure (..),

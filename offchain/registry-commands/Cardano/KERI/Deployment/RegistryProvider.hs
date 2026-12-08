@@ -24,8 +24,8 @@ module Cardano.KERI.Deployment.RegistryProvider (
     transliterateReports,
 ) where
 
-import Cardano.KERI.Deployment.KoiosRegistryRuntime (KoiosAccess (..), KoiosOpened)
-import Cardano.KERI.Deployment.KoiosSubmission (Handoff, renderHandoff)
+import Cardano.KERI.Deployment.Koios.RegistryRuntime (KoiosAccess (..), KoiosOpened)
+import Cardano.KERI.Deployment.Koios.Submission (Handoff, renderHandoff)
 import Cardano.KERI.Deployment.NodeSocketRuntime (RegistryOpener)
 import Cardano.KERI.Deployment.Registry.Chain (RegistryRuntime)
 import Cardano.KERI.Deployment.RegistryKeySource (OpenedSigner (..))

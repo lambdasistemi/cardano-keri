@@ -36,11 +36,11 @@ module Cardano.KERI.Deployment.RegistryKoiosCommandSpec (
 ) where
 
 import Cardano.Crypto.Hash (hashFromBytes)
-import Cardano.KERI.Deployment.KoiosRegistryRuntime (KoiosAccess (..), KoiosParts (..), koiosRegistryRuntime)
-import Cardano.KERI.Deployment.KoiosRuntime (KoiosReads (..))
-import Cardano.KERI.Deployment.KoiosSettlement (Refusal, Settlement (..), Unsettlement (..))
+import Cardano.KERI.Deployment.Koios.RegistryRuntime (KoiosAccess (..), KoiosParts (..), koiosRegistryRuntime)
+import Cardano.KERI.Deployment.Koios.Runtime (KoiosReads (..))
+import Cardano.KERI.Deployment.Koios.Settlement (Refusal, Settlement (..), Unsettlement (..))
 import Cardano.KERI.Deployment.KoiosStandIn (Script, Seen (..), answering, silent, withStandIn)
-import Cardano.KERI.Deployment.KoiosSubmission (Handoff (..), HandoffResult (..), renderHandoff, submitHandoff)
+import Cardano.KERI.Deployment.Koios.Submission (Handoff (..), HandoffResult (..), renderHandoff, submitHandoff)
 import Cardano.KERI.Deployment.NodeSocketRuntime (NodeAccess (..))
 import Cardano.KERI.Deployment.RegistryBookingChain (
     World (..),

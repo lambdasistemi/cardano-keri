@@ -17,7 +17,7 @@ policy only) it refuses by name before any reference output is read.
 -}
 module Cardano.KERI.Deployment.RegistryAdvanceSelectionSpec (spec) where
 
-import Cardano.KERI.Deployment.KoiosRegistryRuntime (KoiosOpened (..))
+import Cardano.KERI.Deployment.Koios.RegistryRuntime (KoiosOpened (..))
 import Cardano.KERI.Deployment.RegistryBookingChain
 import Cardano.KERI.Deployment.RegistryBookingCommand
 import Cardano.KERI.Deployment.RegistryBookingCommandSpec (keyAddressText, keyEnvelope, runCaptured)

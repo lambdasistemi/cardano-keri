@@ -2,7 +2,7 @@
 {-# LANGUAGE RankNTypes #-}
 
 {- |
-Module      : Cardano.KERI.Deployment.RegistryReadback
+Module      : Cardano.KERI.Deployment.Registry.Readback
 Description : The checkpoint of a booked identifier, read back through the ledger provider
 
 A checkpoint is looked up by the identifier exactly as it was signed and booked
@@ -17,7 +17,7 @@ and the inception digest is recomputed from them. A digest is never inferred:
 when a link cannot be followed through the provider the stored state is
 returned marked not linked, naming the link that failed.
 -}
-module Cardano.KERI.Deployment.RegistryReadback (
+module Cardano.KERI.Deployment.Registry.Readback (
     Acquirer (..),
     Readback (..),
     Link (..),

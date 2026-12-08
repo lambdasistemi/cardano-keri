@@ -9,7 +9,7 @@ Sources: `docs/user/registry-journey.md` "Rotate and read again"; `ckeri registr
 - The identifier is registered (a checkpoint exists: `journey-read.md`).
 - The rotation export file has the inception and the rotation, with the required receipts. The provider must serve the transaction that produced the live checkpoint.
 - Every registry's rotations require joint witness confirmation under the creation-time fault bound (`AGENTS.md`): a rotation lacking the outgoing witnesses' signatures is refused.
-- `config`: provider, `blueprint`, `state_token`, `aid`, controller vault.
+- `singular.json` (written by `demo-settings` in the demo, or by hand from those keys elsewhere (`references/config.md`)): `koios-url`, `network-magic`, `state-token`, and `blueprint` only when it is not the demo shell's own. The person's own notes, not a file of the skill: the identifier (`--aid`) and the controller's vault file (`--vault`).
 
 ## Command
 

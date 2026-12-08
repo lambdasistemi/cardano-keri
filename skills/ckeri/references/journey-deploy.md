@@ -7,7 +7,7 @@ Sources: `docs/user/registry-journey.md` "Deploy"; `ckeri registry deploy --help
 ## Before
 
 - The chain is up; for the local chain it must run with **epochs of 500 slots**, not the default 100: with 100-slot epochs the second deploy body is refused as expired (`registry-journey.md`, the sentence after the `devnet` command).
-- `config`: `koios_url`, `network_magic`, `network_time_dir`, `blueprint`, `vaults.controller`.
+- `singular.json` (written by `demo-settings` in the demo, or by hand from those keys elsewhere (`references/config.md`)): `koios-url`, `network-magic`, `network-time` (the local chain only) and `blueprint` (only when it is not the demo shell's own). The person's own note, not a file of the skill: the controller's vault file (`--vault`).
 - The attested blueprint is built from the same revision as `ckeri` (`registry-journey.md`).
 - The person chooses the registry's terms once: `--registration-cost`, `--minimum-tip`, `--process-time` (milliseconds), `--booking-width` (milliseconds), `--minimum-ada`, `--max-equivocators` (the nonnegative bound on historical witnesses that may sign conflicting rotations; recorded at genesis). The guide's example values: registration cost 1000000, minimum tip 500000, process time 90000, booking width 5000, minimum ada 2000000, max equivocators a number the person picks.
 
@@ -25,7 +25,7 @@ Meaning of the pieces: `--vault FILE` with `--passphrase-fd N` signs in the run 
 
 ## Prints
 
-A JSON receipt. The field to keep is **`stateToken`** (`POLICY.NAME`, hex): the registry is named by it in every later command and by every other role; no file of the deployment is kept or passed (`registry-journey.md`). Check `stateToken` matches `^[0-9a-f]{56}\.[0-9a-f]{64}$`. Write it into the config as `state_token`.
+A JSON receipt. The field to keep is **`stateToken`** (`POLICY.NAME`, hex): the registry is named by it in every later command and by every other role; no file of the deployment is kept or passed (`registry-journey.md`). Check `stateToken` matches `^[0-9a-f]{56}\.[0-9a-f]{64}$`. Write it into `singular.json` as `state-token`: in the demo, `demo-settings --state-token <STATE_TOKEN> --force` writes the file again with it (`references/demo-452.md`, step 2); elsewhere, add the key by hand.
 
 ## Exit codes and refusals
 

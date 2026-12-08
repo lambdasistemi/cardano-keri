@@ -1,4 +1,4 @@
-# The settings file: `singular.json`
+# What `singular.json` holds
 
 The values that stay the same from one command to the next (which chain, which provider, which registry) are typed **once**, in one file called `singular.json` in the folder the person runs the commands from. The demo shell keeps the folder it was entered from, so the file sits beside the vaults and the identifier's export. It is Singular's settings file: `ckeri registry deploy`, `register`, `advance`, `fold`, `return`, `ckeri checkpoint`, `ckeri status`, `singular registry create`, `singular registry inspect` and `singular submit` read it themselves (source: Singular's `docs/singular-node.md`, "Giving the chain, the contracts and the registry once"; probed on the built `ckeri`: `registry deploy`, `register`, `fold` and `return` got past their settings with only this file and the vault on the line). It is the one settings file of the demo and the only one the runbook uses; no other file of the skill holds a setting.
 
@@ -60,3 +60,12 @@ One limit found on the built programs, until it is lifted:
 ## Asking for the values
 
 If `singular.json` does not exist, ask, one at a time: "Is this the local test chain (network magic 42) or preprod (network magic 1)?"; "What is the Koios address?" (**say first what Koios is: the service the commands read the chain through; the local chain needs no token; only some hosted services want one, so do not ask for a token file unless the person names one**); for the local chain, "Which directory is the chain's network time?". Then give them the text to save, as in the example. Mainnet: refuse. **Paths and addresses only: never a passphrase, key, seed or vault content.** The written go for preprod is not a setting: it is a message in the conversation, quoted back, each time.
+
+## What is not a setting: the person's own notes
+
+Two kinds of path are not in the file, and the skill has no file of its own for them: they are what the person notes down as the demo goes, and the advisor writes them into the command it gives.
+
+- The vault file of each role (`controller.vault`, `folder.vault`, `returner.vault`): it differs from role to role, so it is `--vault` on the line, and a passphrase is never kept anywhere.
+- The identifier and the signed export of its inception (`<AID>-kel.cesr`, from `kli export --files`): `--aid` and `--kli-export` on the line.
+
+A value that is a program setting (`koios-url`, `network-magic`, `network-time`, `state-token`, `blueprint`) lives in `singular.json` under that key, and nowhere else.

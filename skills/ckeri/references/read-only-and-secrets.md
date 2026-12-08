@@ -5,7 +5,7 @@ Applies to **advisor mode** (the person runs everything that changes something).
 ## You may read
 
 - The repository docs and this skill.
-- Files and directories the person points to, or this skill names, as **assets**: the staged **bundle** a command wrote, the **witness files** `singular wallet sign` wrote, a **receipt file** a command was told to write (`singular submit --receipt FILE`), the **public** files of the KERI identity (the signed **inception export**, the event log, the public parts of its keystore), the wallet's public side (its addresses; its holdings through the read-only queries below), the registry identity, and this skill's **config file** (paths only, see `config.md`). The person never pastes the content of an asset.
+- Files and directories the person points to, or this skill names, as **assets**: the staged **bundle** a command wrote, the **witness files** `singular wallet sign` wrote, a **receipt file** a command was told to write (`singular submit --receipt FILE`), the **public** files of the KERI identity (the signed **inception export**, the event log, the public parts of its keystore), the wallet's public side (its addresses; its holdings through the read-only queries below), the registry identity, and the **settings file** `singular.json` (see `config.md`). The person never pastes the content of an asset.
 - The output of the version and usage commands below.
 
 ## What is pasted

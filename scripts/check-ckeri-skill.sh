@@ -293,7 +293,7 @@ while IFS=$'\t' read -r file statement; do
 done < <(statements)
 
 # a flag anywhere in the skill must belong to some command of the two binaries
-# (inline code spans that start with `nix ` are another program's command line and are not judged; a nix flag on a ckeri or singular line is still refused)
+# (inline code spans, and lines of a code block, that start with `nix ` are another program's command line and are not judged; a nix flag on a ckeri or singular line is still refused)
 union=""
 union+=" $(allowed_for ckeri)"
 while IFS= read -r c; do
@@ -320,7 +320,7 @@ for f in "$skill"/SKILL.md "$skill"/references/*.md; do
   # shellcheck disable=SC2016
   while IFS= read -r flag; do
     [[ " $union " == *" $flag "* ]] || fail "$(basename "$f"): the flag $flag is a flag of no ckeri or singular command"
-  done < <(sed -E 's/`nix [^`]*`//g' <"$f" | flags_in)
+  done < <(sed -E 's/`nix [^`]*`//g' <"$f" | sed -E '/^nix /d' | flags_in)
 done
 
 distinct=${#seen_commands[@]}

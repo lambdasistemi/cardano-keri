@@ -986,6 +986,11 @@
               });
             }
           ];
+          # the demo shell's own command that writes singular.json, the one settings file of the demo (offchain/demo/demo-settings.sh; builtins only)
+          demoSettings = pkgs.writeScript "demo-settings" ''
+            #!${pkgs.bashNonInteractive}/bin/bash
+            ${builtins.readFile ./demo/demo-settings.sh}
+          '';
           demoKli = pkgs.writeScript "kli" ''
             #!${pkgs.bashNonInteractive}/bin/bash
             DEMO_KLI_LIBSODIUM=${inputs.keriFixtures.packages.${system}.libsodium}/lib/libsodium.so DEMO_KLI_CONFIG=${demoKliConfig} exec ${inputs.keriFixtures.packages.${system}.venv}/bin/python3.12 ${./demo/kli.py} "$@"
@@ -2584,6 +2589,10 @@
                   mkdir -p $out/bin
                   ln -s ${e2eWiring.ckeriRunner}/bin/ckeri $out/bin/ckeri
                   ln -s ${demoKli} $out/bin/kli
+                  ln -s ${demoSettings} $out/bin/demo-settings
+                  # the two ordinary tools the runbook reads and checks files with
+                  ln -s ${pkgs.coreutils}/bin/cat $out/bin/cat
+                  ln -s ${pkgs.coreutils}/bin/ls $out/bin/ls
                   ln -s ${inputs.singularDevnet.packages.${system}.singular}/bin/singular $out/bin/singular
                   ln -s ${inputs.singularDevnet.packages.${system}.devnet}/bin/devnet $out/bin/devnet
                   ln -s ${pkgs.coreutils}/bin/sleep $out/bin/sleep

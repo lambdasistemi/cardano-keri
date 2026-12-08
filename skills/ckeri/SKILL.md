@@ -39,7 +39,7 @@ description: >-
 
 - **Never build, install or fetch a tool** (no image, no package, no download): if a command the runbook needs is missing from the demo shell, stop and say which.
 - Every command is complete and runnable as pasted: write the literal value (from the settings file or from an output they pasted) where a value is needed, not a shell variable they have not set; if you do not have the value, first say how to obtain it.
-- Before each command say what it does and **whether it signs or spends** (and roughly what it costs). Before each command that spends, say this sentence as written: "If your booking is folded, your 59 test ADA stays in the checkpoint, and the guides describe no way for you to take it back."
+- Before each command say what it does and **whether it signs or spends** (and roughly what it costs). Before each command that spends, say this sentence as written: "If your booking is folded, your 77 test ADA stays in the checkpoint, and the guides describe no way for you to take it back."
 - Say what a word is before you ask for its value: Koios is the service the commands read the chain through, and the local chain needs no token (`references/config.md`).
 - A deadline is given as the time left, which the refusal of the early return prints (`references/demo-452.md`, step 8), and you say that the clock keeps going while the person reads.
 - After each pasted output say what it shows, then the next step. Compare it with the expected output in the journey page (a value is read from the paste, never from a file the person was asked to make); name common copy mistakes (wrong path, variable not set, the shell not in the directory you assumed).

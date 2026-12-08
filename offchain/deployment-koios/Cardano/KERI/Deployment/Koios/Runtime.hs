@@ -19,7 +19,7 @@ module Cardano.KERI.Deployment.Koios.Runtime (
 ) where
 
 import Cardano.KERI.Deployment.Registry.Chain (Observation (..))
-import Cardano.Ledger.Address (AccountAddress, Addr)
+import Cardano.Ledger.Address (Addr)
 import Cardano.Ledger.Api.Tx (bodyTxL, txIdTx)
 import Cardano.Ledger.Api.Tx.Body (inputsTxBodyL, outputsTxBodyL)
 import Cardano.Ledger.Api.Tx.Out (TxOut, addrTxOutL)
@@ -70,8 +70,6 @@ data KoiosReads = KoiosReads
     -- ^ the tip, the clock and the horizon, each read once
     , readEvaluation :: ConwayTx -> IO (EvaluateTxResult ConwayEra)
     -- ^ the units of every script purpose of a transaction, from facts read here
-    , readRewardRegistered :: AccountAddress -> IO Bool
-    -- ^ whether Koios holds a reward account registered
     }
 
 -- | Why a read stopped, in Singular's terms where Singular decided it.
@@ -112,7 +110,6 @@ koiosReads given time clock = reads'
             , readProtocolParameters = answered (Client.cliProtocolParams client)
             , readObservation = observe client time clock
             , readEvaluation = evaluateLocally time (readProtocolParameters reads') (readOutputs reads')
-            , readRewardRegistered = answered . Client.accountRegistered client
             }
 
 {- | The reads of a staged run: what the provider holds, with the transactions the run has staged and not sent laid over it. A staged

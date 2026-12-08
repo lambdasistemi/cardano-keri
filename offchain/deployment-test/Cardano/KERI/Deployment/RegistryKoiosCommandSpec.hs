@@ -167,7 +167,6 @@ wireWith hooks bound base payer = do
                                 , readProtocolParameters = trQueryProtocolParams transactions
                                 , readObservation = rtObserve base
                                 , readEvaluation = trEvaluate transactions
-                                , readRewardRegistered = rtRewardRegistered base
                                 }
                         , partSign = \tx -> modifyIORef' events (<> ["sign"]) >> hookPrepare hooks tx >>= trSign transactions
                         , partHandoff = \signed -> do

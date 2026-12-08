@@ -37,7 +37,6 @@ import Cardano.KERI.Deployment.KoiosStandIn (Reply (..), Seen (..), answering, w
 import Cardano.KERI.Deployment.Registry.Chain (Observation (..), RegistryRuntime (..), ValidityEnd (..))
 import Cardano.KERI.Deployment.RegistryDeploySpec (walletAddress)
 import Cardano.KERI.Deployment.TransactionRuntime (TransactionRuntime (..), renderTransactionId, transactionId)
-import Cardano.Ledger.Address (AccountAddress (..), AccountId (..))
 import Cardano.Ledger.Alonzo.Scripts (AsIx (..))
 import Cardano.Ledger.Api.PParams (ppTxFeeFixedL)
 import Cardano.Ledger.Api.Tx (mkBasicTx)
@@ -49,8 +48,7 @@ import Cardano.Ledger.Coin (Coin (..))
 import Cardano.Ledger.Conway (ConwayEra)
 import Cardano.Ledger.Conway.Scripts (ConwayPlutusPurpose (..))
 import Cardano.Ledger.Core (PParams, emptyPParams, eraProtVerHigh)
-import Cardano.Ledger.Credential (Credential (..))
-import Cardano.Ledger.Hashes (ScriptHash (..), unsafeMakeSafeHash)
+import Cardano.Ledger.Hashes (unsafeMakeSafeHash)
 import Cardano.Ledger.Mary.Value (MaryValue (..), MultiAsset (..))
 import Cardano.Ledger.Plutus.ExUnits (ExUnits (..))
 import Cardano.Ledger.TxIn (TxId (..), TxIn (..))
@@ -149,7 +147,6 @@ scripted ref handoff settlement =
                 , readProtocolParameters = noted ref "reads:parameters" >> pure sentinelParameters
                 , readObservation = noted ref "reads:observation" >> pure sentinelObservation
                 , readEvaluation = \_ -> noted ref "reads:evaluation" >> pure sentinelEvaluation
-                , readRewardRegistered = \_ -> noted ref "reads:reward" >> pure True
                 }
         , partSign = \tx -> noted ref "sign" >> pure (Right tx)
         , partHandoff = \_ -> noted ref "handoff" >> pure handoff
@@ -172,10 +169,6 @@ routingSpec = describe "every field of the runtime" $ do
         held <- rtOutputs runtime (Set.fromList [reference 2 0, reference 3 1])
         Map.keys held `shouldBe` [reference 2 0, reference 3 1]
         readIORef ref >>= (`shouldBe` ["reads:outputs 2"])
-        writeIORef ref []
-        registered <- rtRewardRegistered runtime (AccountAddress Testnet (AccountId (ScriptHashObj (ScriptHash (fromJust (hashFromBytes (BS.replicate 28 4)))))))
-        registered `shouldBe` True
-        readIORef ref >>= (`shouldBe` ["reads:reward"])
         writeIORef ref []
         observed <- rtObserve runtime
         observed `shouldBe` sentinelObservation

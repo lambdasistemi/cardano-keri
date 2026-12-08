@@ -315,9 +315,6 @@ chainRuntimeWith parameters faults chainRef =
                     when (Just n == failObservationAt faults) $
                         throwIO (userError ("transaction not seen settled: " <> show txId))
                 }
-        , rtRewardRegistered = \account -> do
-            touch
-            Set.member account . chainRegistered <$> readIORef chainRef
         , rtObserve = fail "a deployment reads no time"
         , rtNowMs = fail "a deployment reads no time"
         , rtValidityEnd = pure EndNotSet

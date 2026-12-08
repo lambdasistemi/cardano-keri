@@ -185,7 +185,6 @@ koiosRegistryRuntime parts = do
             { rtNetwork = Testnet
             , rtUtxosAt = readUtxosAt reads'
             , rtOutputs = readOutputs reads'
-            , rtRewardRegistered = readRewardRegistered reads'
             , rtTransactions =
                 TransactionRuntime
                     { trQueryProtocolParams = readProtocolParameters reads'

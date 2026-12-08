@@ -103,7 +103,7 @@ import Cardano.KERI.Deployment.Script (
     scriptHashBytes,
  )
 import Cardano.KERI.Deployment.TransactionRuntime (TransactionRuntime (..), transactionId)
-import Cardano.Ledger.Address (AccountAddress, Addr)
+import Cardano.Ledger.Address (Addr)
 import Cardano.Ledger.Alonzo.PParams (ppMaxTxExUnitsL)
 import Cardano.Ledger.Api.Tx (bodyTxL)
 import Cardano.Ledger.Api.Tx.Body (feeTxBodyL)
@@ -157,8 +157,6 @@ data RegistryRuntime = RegistryRuntime
     -- ^ the outputs the node holds at an address now
     , rtOutputs :: Set TxIn -> IO (Map TxIn (TxOut ConwayEra))
     -- ^ the outputs the node holds unspent under these references
-    , rtRewardRegistered :: AccountAddress -> IO Bool
-    -- ^ whether the node holds this reward account registered
     , rtTransactions :: !(TransactionRuntime IO)
     , rtObserve :: IO Observation
     -- ^ the tip, the clock and the forecast horizon, each read once, for one decision
@@ -821,7 +819,6 @@ whileConnected status runtime =
     runtime
         { rtUtxosAt = bounded . rtUtxosAt runtime
         , rtOutputs = bounded . rtOutputs runtime
-        , rtRewardRegistered = bounded . rtRewardRegistered runtime
         , rtObserve = bounded (rtObserve runtime)
         , rtTransactions =
             transactions

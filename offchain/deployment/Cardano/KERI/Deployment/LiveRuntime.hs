@@ -30,7 +30,6 @@ module Cardano.KERI.Deployment.LiveRuntime (
     resolveTxIns,
     decodePaymentAddress,
     rewardAccountForScript,
-    rewardAccountRegistered,
 ) where
 
 import Cardano.Crypto.DSIGN.Class (deriveVerKeyDSIGN)
@@ -342,9 +341,3 @@ rewardAccountForScript name manifest = do
     pure $
         AccountAddress Testnet (AccountId $ ScriptHashObj $ ScriptHash digest)
 
-rewardAccountRegistered :: LiveContext -> AccountAddress -> IO Bool
-rewardAccountRegistered context account =
-    Map.member account
-        <$> queryRewardAccounts
-            (liveProvider context)
-            (Set.singleton account)

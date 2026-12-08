@@ -151,7 +151,6 @@ import Data.Foldable (toList)
 import Data.IORef (IORef, modifyIORef', newIORef, readIORef, writeIORef)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (fromJust, fromMaybe, listToMaybe)
-import Data.Set qualified as Set
 import Data.Text qualified as T
 import GHC.Clock (getMonotonicTime)
 import GHC.Conc (STM, TVar, atomically, newTVarIO, readTVar, retry, writeTVar)
@@ -300,7 +299,6 @@ runtimeOfUnder faults world readRef =
         , rtOutputs = \wanted -> do
             chain <- readIORef readRef
             pure (Map.restrictKeys (chainOutputs chain) wanted)
-        , rtRewardRegistered = \account -> Set.member account . chainRegistered <$> readIORef readRef
         , rtTransactions = transactionsOf faults world
         , rtObserve = do
             modifyIORef' (worldObservations world) (+ 1)

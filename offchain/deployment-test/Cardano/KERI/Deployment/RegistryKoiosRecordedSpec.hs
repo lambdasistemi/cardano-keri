@@ -24,7 +24,6 @@ import Cardano.KERI.Deployment.Registry.Provider
 import Cardano.KERI.Deployment.RegistryCommandSpec (capturing)
 import Cardano.KERI.Deployment.RegistryTestSupport (testKeyFile, testProvider)
 import Cardano.KERI.Deployment.TransactionRuntime (transactionId)
-import Cardano.Ledger.Address (AccountAddress)
 import Cardano.Ledger.Api.Tx (bodyTxL)
 import Cardano.Ledger.Api.Tx.Body (inputsTxBodyL)
 import Cardano.Ledger.Api.Tx.Out (TxOut, coinTxOutL, referenceScriptTxOutL)
@@ -67,9 +66,9 @@ spec = describe "#546 registry deploy on Koios, over the wallet recorded from pr
         funds <- walletFunds
         first' <- firstPublication (map (second (referenceScriptTxOutL .~ SNothing)) . enlarged)
         Set.intersection (spentBy first') (scriptedOf funds) `shouldSatisfy` (not . Set.null)
-    it "asks no reward account whether it is registered, and hands over its first publication" $ do
-        (_, accounts) <- deployed id
-        accounts `shouldBe` []
+    it "hands over its first publication" $ do
+        first' <- firstPublication id
+        spentBy first' `shouldSatisfy` (not . Set.null)
   where
     -- the six hold more than any other output, so that the spending order prefers them: only their script keeps them unspent
     enlarged = map (\(ref, out) -> (ref, if isScripted out then out & coinTxOutL .~ Coin 400_000_000 else out))
@@ -89,22 +88,16 @@ isScripted out = case out ^. referenceScriptTxOutL of
 
 -- | The first transaction the command hands over to the provider, over the wallet as the function gives it.
 firstPublication :: (Funds -> Funds) -> IO ConwayTx
-firstPublication transform = fst <$> deployed transform
-
--- | The same, with the reward accounts the command asked about before its first transaction.
-deployed :: (Funds -> Funds) -> IO (ConwayTx, [AccountAddress])
-deployed transform = do
-    asked <- newIORef []
+firstPublication transform = do
     (reads', _) <- riggedRecorded (pure recordedTipStart)
     funds <- transform <$> readUtxosAt reads' (snd walletAddress)
     ran <-
         deployOver
             reads'
                 { readUtxosAt = \_ -> pure funds
-                , readRewardRegistered = \account -> modifyIORef' asked (<> [account]) >> pure False
                 }
     case ranHanded ran of
-        first' : _ -> (,) first' <$> readIORef asked
+        first' : _ -> pure first'
         [] -> fail "the command handed nothing over"
 
 -- | What a run of the command left: its exit, what it printed and what it handed to the provider.

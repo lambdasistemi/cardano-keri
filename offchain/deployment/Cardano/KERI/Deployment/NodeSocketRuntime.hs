@@ -28,7 +28,6 @@ module Cardano.KERI.Deployment.NodeSocketRuntime (
 import Cardano.KERI.Deployment.LiveRuntime (
     LiveConfig (..),
     LiveContext (..),
-    rewardAccountRegistered,
     withLiveContext,
     withLiveContextEnvelope,
     withUnlinkedLiveContext,
@@ -128,7 +127,6 @@ withNodeRuntime rules connection access use = case naSigningKey access of
                 { rtNetwork = Testnet
                 , rtUtxosAt = queryUTxOs provider
                 , rtOutputs = queryUTxOByTxIn provider
-                , rtRewardRegistered = rewardAccountRegistered context
                 , rtTransactions = transactions{trObserve = awaitFirstOutput provider (naTimeoutSeconds access)}
                 , rtObserve = observeNode provider
                 , rtNowMs = clockMs

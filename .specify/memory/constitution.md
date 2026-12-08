@@ -1,4 +1,19 @@
 <!--
+Sync impact report, 2026-12-08: 2.2.0 -> 2.2.1. Patch: two corollaries of
+principle VI corrected to the accepted model; no principle added or changed.
+Authority: the ruling of 2026-10-30 that a checkpoint has no owner exit,
+entry 2 of the Lean correspondence register (#435). The Lean followed in #493
+(PR #494) and the validators in #495; the operator asked on 2026-12-08 for
+this text to follow.
+Amended: the corollary on duplicate projections no longer relies on the owner
+close (the deposit deters as a cost without reward, nothing is redeemable, and
+takeover by a leaked historical key is referred to principle XIV); the example
+in the corollary on transaction context names the conviction settlement
+instead of the removed owner close; the precedence note names entry 2.
+Dependent guidance: none. AGENTS.md, CLAUDE.md, the PR template and the Spec
+Kit templates do not mention the owner close or the deposit.
+-->
+<!--
 Sync impact report, 2026-12-03: 2.1.0 -> 2.2.0. Operator ruling in #627.
 Added principle XIV for registry eligibility under historical key compromise.
 Updated AGENTS.md and the PR template. Spec Kit templates defer to the constitution.
@@ -79,7 +94,9 @@ the Lean governs (principle VII) and the disagreement is an escalation under
 principle VIII, never a silent edit of either. The first such escalation, the
 convicted registry leaf against "no tombstones, ever", is entry 1 of the
 [Lean correspondence register](https://github.com/lambdasistemi/cardano-keri/issues/435);
-it was ruled on 2026-09-11 and produced the amended corollary below.
+it was ruled on 2026-09-11 and produced the amended corollary below. Entry 2,
+ruled on 2026-10-30, removed the owner exit and produced the amended corollary
+on duplicate projections.
 
 The chain projects the KEL; it never originates identity state. Every
 identity-state fact written on chain must have a key-event preimage:
@@ -100,15 +117,37 @@ not a verdict KERI would not pronounce, and the convict transaction in ledger
 history remains the evidence. A terminal record written by a predicate that
 does not conform is still a violation.
 
-**Corollary — duplicate projections are not forgeries.** A second UTxO
-projecting the same genuine, controller-signed event is a true
-projection of an already-public fact. Whoever posts it pays the
-deposit, cannot advance it (dual-threshold pre-rotation plus
-spent-`TxOutRef` binding), and cannot close it: Close authorizes
-against the datum's controller keys (`close.ak:89-95`), with
-`refund_address` inside the signed preimage.
-**The deposit is the anti-squat mechanism**, and a squatted checkpoint
-stays redeemable by the AID's real controller.
+**Corollary — duplicate projections are not forgeries** (amended
+2026-12-08 to follow entry 2 of the Lean correspondence register; until
+then this corollary relied on an owner close and read "a squatted
+checkpoint stays redeemable by the AID's real controller"). A checkpoint
+projecting a genuine, controller-signed event is a true projection of an
+already-public fact, whoever posts it. Anyone who holds an identifier's
+public signed inception and its witnesses' receipts can book it: the
+booking checks those KERI signatures and no wallet signature. A registry
+holds one checkpoint per identifier; the fold refuses a second request
+for a registered identifier (`KeyAlreadyRegistered`), and that request
+can only be returned to its refund address from its deadline.
+
+Whoever books someone else's identifier gains no control over it. The
+checkpoint carries the keys of the signed key event log, only a rotation
+signed by the controller's keys advances it, and nobody can close it: a
+checkpoint is alive until it is convicted. The booker pays the deposit
+and the fees. The deposit has no exit for whoever paid it; it leaves the
+checkpoint only at a conviction, to the convictor. The controller loses
+nothing by it and can advance the checkpoint. Squatting is therefore a
+payment on the controller's behalf.
+**The deposit is the anti-squat mechanism as a cost without reward**:
+there is nothing to redeem.
+
+The deposit answers that case only, paying to register someone else's
+identifier. Taking an identifier over with a leaked historical key, by a
+forked rotation built from an old state and registered or advanced on
+chain, is the case of principle XIV and not of the deposit. The
+implementation of that principle in the validators, the builders and
+`ckeri` is tracked in
+[issue #629](https://github.com/lambdasistemi/cardano-keri/issues/629),
+which was open when this corollary was amended.
 
 **Corollary — consumers disambiguate by use, not by existence.** Where
 two UTxOs project one AID, the resolution rule prefers the projection
@@ -121,7 +160,9 @@ use rather than by counting candidates.
 payee key hash, a refund address, or a spent `TxOutRef` originates
 nothing about the identity: it names who this transaction pays and
 which input it consumes. Such binding is always permitted and is
-required where value leaves (`close.ak:31,63` does it correctly).
+required where value leaves (the conviction settlement in
+`checkpoint_register.ak` does it correctly: it pays the convictor key
+hash its redeemer names and the refund address the datum carries).
 This principle must never be read as an argument against binding
 context — unbound context is the #219 defect class, not compliance
 with the projection law.
@@ -351,4 +392,4 @@ expanded principle, a patch for a clarification. Per-issue specs defer to
 this document on conflict. The open escalations live in the
 [Lean correspondence register](https://github.com/lambdasistemi/cardano-keri/issues/435).
 
-**Version**: 2.2.0 | **Ratified**: 2026-07-07 | **Last Amended**: 2026-12-03
+**Version**: 2.2.1 | **Ratified**: 2026-07-07 | **Last Amended**: 2026-12-08

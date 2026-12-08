@@ -7,7 +7,9 @@ it: a transaction has settled when a poll sees its first output under its exact
 reference, read in its own acquisition. The polling is bounded by Singular's
 window: the transaction's validity end plus two minutes, with a few seconds of
 margin in the bound, so the last poll may run a few seconds after the end of
-the window and a poll that sees the output then still settles. One read of
+the window and a poll that sees the output then still settles. Singular's confirmation first converts the validity end to an instant; a validity end the
+pinned network time cannot convert ends the settlement before any poll, as an unsettled result with the time failure Singular names, and such a transaction
+has no end of the window to report. One read of
 inclusion is not settlement, and none is made. A wait that ends without the
 output, or a read inside it that cannot be completed, leaves the transaction
 not known to have settled, and nothing is built, signed or resent. The result

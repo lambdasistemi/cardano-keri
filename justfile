@@ -79,65 +79,9 @@ transaction-build-sign-check matcher="":
     nix develop --quiet --no-write-lock-file -c cabal test transaction-build-sign-tests -O0 \
         --test-show-details=direct "${test_options[@]}"
 
-# #181 Slice 2B: focused in-process Publisher migration. Mirrors
-# transaction-build-sign-check's zero-example enforcement (the focused
-# executable fails closed on a matcher selecting zero examples) and applies a
-# restricted-PATH control: the suite runs with cardano-cli absent, and a
-# command -v cardano-cli probe records that absence before the suite starts so
-# "publishes without cardano-cli" is non-vacuous. The paired
-# RestrictedPathSpec positive control proves the restriction mechanism can
-# detect presence. Gate-visible recipe name: publisher-path-check:
-publisher-path-check matcher="":
-    #!/usr/bin/env bash
-    set -euo pipefail
-    restricted_path="$(dirname "$(command -v nix)")"
-    echo "publisher-path-check: PATH=$restricted_path"
-    if PATH="$restricted_path" command -v cardano-cli >/dev/null 2>&1; then
-        echo "publisher-path-check: cardano-cli is reachable under the restricted PATH; the control is not meaningful" >&2
-        exit 1
-    fi
-    echo "publisher-path-check: cardano-cli absent from the restricted PATH (expected)"
-    matcher='{{ matcher }}'
-    test_options=()
-    if [[ -n "$matcher" ]]; then
-        test_options+=("--test-option=--match=$matcher")
-    fi
-    cd offchain
-    PATH="$restricted_path" nix develop --quiet --no-write-lock-file -c cabal test publisher-migration-tests -O0 \
-        --test-show-details=direct "${test_options[@]}"
-
-# #181 Slice 3: focused endpoint-board post/update/retire restricted-PATH proof.
-board-path-check matcher="":
-    #!/usr/bin/env bash
-    set -euo pipefail
-    restricted_path="$(dirname "$(command -v nix)")"
-    echo "board-path-check: PATH=$restricted_path"
-    if PATH="$restricted_path" command -v cardano-cli >/dev/null 2>&1; then
-        echo "board-path-check: cardano-cli is reachable under the restricted PATH; the control is not meaningful" >&2
-        exit 1
-    fi
-    echo "board-path-check: cardano-cli absent from the restricted PATH (expected)"
-    matcher='{{ matcher }}'
-    test_options=()
-    if [[ -n "$matcher" ]]; then
-        test_options+=("--test-option=--match=$matcher")
-    fi
-    cd offchain
-    PATH="$restricted_path" nix develop --quiet --no-write-lock-file -c cabal test board-migration-tests -O0 \
-        --test-show-details=direct "${test_options[@]}"
-
-# #181 Slice 2: static guard proving Publisher/Registration own no
-# subprocess/cardano-cli transaction path, proven able to fail against its
-# own positive-control fixture before trusting a clean scan of the real
-# source.
-deploy-register-no-cli-guard:
-    ./scripts/check-deploy-register-no-cli.sh
-
-# #181 Slice 4: production CLI composition under a PATH containing Nix but no
-# cardano-cli. The source guard first proves its scanner against a deliberate
-# shell-out fixture; the packaged executable's complete Nix closure is checked
-# before it evaluates and renders help in the same restricted environment used
-# by the earlier per-operation checks.
+# Production CLI composition under a PATH containing Nix but no cardano-cli:
+# the packaged executable's complete Nix closure is checked before it evaluates
+# and renders help in the same restricted environment.
 cli-composition-path-check:
     #!/usr/bin/env bash
     set -euo pipefail
@@ -151,7 +95,6 @@ cli-composition-path-check:
         exit 1
     fi
     echo "cli-composition-path-check: cardano-cli absent from the restricted PATH (expected)"
-    ./scripts/check-deploy-register-no-cli.sh
     package="$(PATH="$restricted_path" nix build --quiet --no-link --no-write-lock-file --print-out-paths ./offchain#ckeri)"
     ./scripts/check-ckeri-closure-no-cli.sh "$package/bin/ckeri"
     PATH="$restricted_path" nix run --quiet --no-write-lock-file ./offchain#ckeri -- --help >/dev/null

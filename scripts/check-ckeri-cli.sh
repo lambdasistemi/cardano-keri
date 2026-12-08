@@ -241,7 +241,6 @@ done
 [[ "$(registry_verdict registry-deploy)" == unrecognised ]]
 
 
-"$worktree/scripts/check-deploy-register-no-cli.sh"
 
 # rg answers 0 for a match, 1 for none and 2 for an error: only 1 passes
 optparse_status=0

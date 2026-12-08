@@ -6,7 +6,6 @@ import Cardano.KERI.Deployment.AttestedRegistrySpec qualified as AttestedRegistr
 import Cardano.KERI.Deployment.BountyEntitlementSpec qualified as BountyEntitlementSpec
 import Cardano.KERI.Deployment.ChainIndexSpec qualified as ChainIndexSpec
 import Cardano.KERI.Deployment.EndpointBoardSpec qualified as EndpointBoardSpec
-import Cardano.KERI.Deployment.EndpointBoardTransactionSpec qualified as EndpointBoardTransactionSpec
 import Cardano.KERI.Deployment.KELSpec qualified as KELSpec
 import Cardano.KERI.Deployment.KoiosReadsSpec qualified as KoiosReadsSpec
 import Cardano.KERI.Deployment.KoiosRegistryRuntimeSpec qualified as KoiosRegistryRuntimeSpec
@@ -101,7 +100,6 @@ suite :: IO ()
 suite = hspec $ do
     ChainIndexSpec.spec
     EndpointBoardSpec.spec
-    EndpointBoardTransactionSpec.spec
     SpellingExportSpec.spec
     RegistryBudgetSpec.spec
     KELSpec.spec

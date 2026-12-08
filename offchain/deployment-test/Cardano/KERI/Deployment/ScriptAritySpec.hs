@@ -1644,10 +1644,6 @@ declaredVersions =
         (deploymentModule "EndpointBoardManifest")
         "endpointBoardManifestSchemaVersion"
         4
-    , CensusRow
-        (deploymentModule "EndpointBoardTransaction")
-        "endpointBoardManifestSchemaVersion"
-        1
     , CensusRow (deploymentModule "RegistryFiles") "RecordUnknownSchemaVersion" 2
     , CensusRow (deploymentModule "RegistryFiles") "legacySchemaVersion" 4
     , CensusRow (deploymentModule "RegistryFiles") "recordSchemaVersion" 6

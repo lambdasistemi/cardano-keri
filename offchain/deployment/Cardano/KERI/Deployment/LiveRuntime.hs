@@ -24,8 +24,6 @@ module Cardano.KERI.Deployment.LiveRuntime (
     withUnlinkedLiveContext,
     withLiveContextEnvelope,
     withUnlinkedLiveContextEnvelope,
-    resolveManifestReferences,
-    resolveBoardReference,
     resolveOutput,
     resolveTxIns,
     decodePaymentAddress,
@@ -35,13 +33,8 @@ module Cardano.KERI.Deployment.LiveRuntime (
 
 import Cardano.Crypto.DSIGN.Class (deriveVerKeyDSIGN)
 import Cardano.Crypto.Hash (hashFromBytes)
-import Cardano.KERI.Deployment.EndpointBoardManifest (
-    EndpointBoardInfo (..),
-    EndpointBoardManifest (..),
- )
 import Cardano.KERI.Deployment.Manifest (
     Manifest (..),
-    Reference (..),
     ScriptEntry (..),
  )
 import Cardano.KERI.Deployment.TransactionRuntime (
@@ -229,25 +222,6 @@ openResources linked config fundingAddress keyEnvelope observeTransaction = do
             , resourceStatus = fmap (fromLeft (toException (userError "node-to-client connection closed"))) <$> pollSTM client
             }
 
-resolveManifestReferences ::
-    LiveContext ->
-    Manifest ->
-    IO [(TxIn, TxOut ConwayEra)]
-resolveManifestReferences context manifest =
-    resolveTxIns context =<< traverse referenceTxIn references
-  where
-    references = map scriptReference (manifestScripts manifest)
-
-resolveBoardReference ::
-    LiveContext ->
-    EndpointBoardManifest ->
-    IO [(TxIn, TxOut ConwayEra)]
-resolveBoardReference context manifest = do
-    txIn <-
-        referenceTxIn
-            (endpointBoardReference $ endpointBoardManifestInfo manifest)
-    resolveTxIns context [txIn]
-
 resolveOutput ::
     LiveContext ->
     Text ->
@@ -276,11 +250,6 @@ resolveTxIns context txIns = do
             "indexer/N2C snapshot mismatch; outputs are no longer unspent: "
                 <> show missing
     pure [(txIn, resolved Map.! txIn) | txIn <- txIns]
-
-referenceTxIn :: Reference -> IO TxIn
-referenceTxIn reference =
-    either fail pure $
-        mkTxIn (referenceTxId reference) (referenceIndex reference)
 
 mkTxIn :: Text -> Int -> Either String TxIn
 mkTxIn encodedId index = do

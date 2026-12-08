@@ -24,7 +24,6 @@ import Cardano.KERI.ChainQuery (
     ChainAssetUtxo (..),
  )
 import Cardano.KERI.ChainQuery.PlutusJson (plutusDataJson)
-import Cardano.KERI.Deployment.CLI (registerPreflight)
 import Cardano.KERI.Deployment.EndpointBoard (
     AuthorizedBoardDatum (..),
     BoardAuthorization (..),
@@ -257,25 +256,6 @@ spec = do
                 `shouldBe` (3, 3)
             renderWatchability witnesses (take 2 pool)
                 `shouldBe` "watchable 2/3"
-
-        it "refuses missing witnesses and accepts complete or explicit override" $ do
-            inception <- loadWitnessedInception
-            pool <- loadPoolEntries
-            registerPreflight "preprod" 1 False False 0 [] inception
-                `shouldSatisfy` isLeftContaining "3/3"
-            registerPreflight
-                "preprod"
-                1
-                False
-                False
-                0
-                (take 2 pool)
-                inception
-                `shouldSatisfy` isLeftContaining "1/3"
-            registerPreflight "preprod" 1 False False 0 pool inception
-                `shouldBe` Right ()
-            registerPreflight "preprod" 1 True False 0 [] inception
-                `shouldBe` Right ()
 
 {- | #253 S253-2. The golden constants below come from an oracle that shares
 no code with this implementation (independent CBOR encoder written from

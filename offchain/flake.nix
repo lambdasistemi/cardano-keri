@@ -359,10 +359,6 @@
             project.hsPkgs.cardano-keri.components.tests.chain-query-tests;
           # #240 T240-S1-01/03/13: the five base-oracle capture suites plus
           # the local write-path atomicity/reference/settlement proof.
-          publisher-migration-tests-exe =
-            project.hsPkgs.cardano-keri.components.tests.publisher-migration-tests;
-          board-migration-tests-exe =
-            project.hsPkgs.cardano-keri.components.tests.board-migration-tests;
           local-write-path-tests-exe =
             project.hsPkgs.cardano-keri.components.tests.local-write-path-tests;
           # #177 Slice 1: the packaged `ckeri` executable itself, top-level
@@ -435,9 +431,9 @@
             ${indexer-tests-runner}/bin/indexer-tests
             touch $out
           '';
-          # #240 T240-S1-13: the permanent local-write-path family gate.
-          # Runs the local-write-path suites of the kept writes (the publisher,
-          # the endpoint board and the local write path), requiring every one
+          # The permanent local-write-path family gate.
+          # Runs the local-write-path suite and the command-line suite,
+          # requiring every one
           # GREEN with a non-zero example count -- positive proof; an empty,
           # skipped, timed-out, or unclassifiable population fails closed,
           # never a silent pass (INV-240-SWEEP/the #240 mandate). This is the
@@ -506,7 +502,6 @@
             ps.cardano-keri.components.sublibs.key-source
             ps.cardano-keri.components.sublibs.public-surface-fixtures
             ps.cardano-keri.components.sublibs.registry-commands
-            ps.cardano-keri.components.sublibs.write-composition
           ]);
           surfaceGhcLibdir =
             "${surfaceGhcEnv}/lib/ghc-${surfaceGhc.version}/lib";
@@ -515,8 +510,6 @@
           local-write-path-check-runner = pkgs.writeShellApplication {
             name = "local-write-path-check";
             runtimeInputs = [
-              publisher-migration-tests-exe
-              board-migration-tests-exe
               local-write-path-tests-exe
               cli-tests-exe
               pkgs.coreutils
@@ -527,8 +520,7 @@
               # `nix run` (already invoked with CWD=offchain by the root
               # `local-write-path-check` recipe) and the sandboxed
               # `checks.local-write-path-check` build (which starts in an
-              # empty build directory) read the SAME `cardano-keri.cabal`
-              # census below reads --
+              # empty build directory) read the same source tree --
               # never an ambient/caller directory.
               cd ${./.}
 
@@ -538,23 +530,11 @@
               export KERI_PUBLIC_SURFACE_PACKAGE_DBS="${surfacePackageDb}"
 
 
-              # #263: the board binding, fail closed.
-              # Board post/update/retire seed their reference row with the
-              # recovered deployed script; without this the three complete
-              # read-set proofs cannot run at all.
-              export KERI_BOARD_BLUEPRINT="${keriBoardBlueprintPath}"
-              if [ ! -s "$KERI_BOARD_BLUEPRINT" ]; then
-                echo "FAIL: KERI_BOARD_BLUEPRINT is unset or empty; the board post/update/retire read-set proofs cannot run" >&2
-                exit 1
-              fi
-
               status=0
 
-              # `cli-tests` (not just the migration suites) is run here as well:
-              # it carries the command-line specs of the registry reader.
+              # `cli-tests` is run here as well: it carries the command-line
+              # specs of the registry reader.
               for suite in \
-                publisher-migration-tests \
-                board-migration-tests \
                 local-write-path-tests \
                 cli-tests; do
                 echo "=== $suite ==="
@@ -573,34 +553,6 @@
                   status=1
                 fi
               done
-
-              # N-031 item 3: name/count the write component and every
-              # covered write shape explicitly, rather than trusting the
-              # five family Hspec totals alone as the census -- a suite
-              # could pass zero-relevant examples and still report
-              # "N examples, 0 failures" if every write-shape assertion
-              # were silently dropped from it.
-              echo "=== write-composition component/verb census (T240-S1-13) ==="
-              if ! grep -qE '^library write-composition$' cardano-keri.cabal; then
-                echo "FAIL: no \`library write-composition\` stanza in cardano-keri.cabal (component census is zero)" >&2
-                status=1
-              fi
-              cli_file=write-composition/Cardano/KERI/Deployment/CLI.hs
-              if [ ! -s "$cli_file" ]; then
-                echo "FAIL: $cli_file missing or empty (write verb census cannot be non-zero)" >&2
-                status=1
-              else
-                for verb in \
-                  runBoardDeploy runBoardPost runBoardUpdate runBoardRetire; do
-                  count=0
-                  count="$(grep -cE "^$verb ::" "$cli_file" || true)"
-                  echo "verb census: $verb=$count"
-                  if [ "$count" -eq 0 ]; then
-                    echo "FAIL: write verb $verb has zero occurrences in $cli_file (fail closed)" >&2
-                    status=1
-                  fi
-                done
-              fi
 
               exit "$status"
             '';
@@ -723,33 +675,10 @@
                   fail "local chain-query interpreter module absent (T257-S2-01): one-run translation, watermark, and concurrent-block-application coverage are not yet implemented"
               fi
 
-              # INV-257-BUILDER / RQ-257-10: no builder module names a concrete provider.
-              # This check is meaningful now, not only after migration: it is the exact
-              # regression a reintroduced forbidden import must trip.
-              builder_modules=(
-                  Cardano/KERI/Deployment/EndpointBoardTransaction.hs
-                  Cardano/KERI/Deployment/Publisher.hs
-                  Cardano/KERI/Deployment/Registration.hs
-              )
-              builder_paths=("''${builder_modules[@]/#/deployment/}")
-              # a builder input that is absent must fail the check, not read as "no violation" (rg exits 2 on a missing path and the `if` takes that as false)
-              for builder_path in "''${builder_paths[@]}"; do
-                  [[ -f "$builder_path" ]] || fail "declared builder module is absent or not a regular file: $builder_path"
-              done
-              if rg -n 'Cardano\.KERI\.(Deployment\.ChainIndex|ChainQuery\.(Koios|Local)|Indexer\.Query)' "''${builder_paths[@]}"; then
-                  fail "a transaction builder still imports a concrete query provider (INV-257-BUILDER, T257-S1-03/04 not yet complete)"
-              fi
-
               # MOD-257-QUERY must own no HTTP/store-handle/provider-configuration
               # responsibility (mechanical boundary check, modules-model.md).
               if [[ -d query ]] && rg -n 'Network\.HTTP|Database\.KV|rocksdb' query --glob '*.hs' -g '!*Spec.hs'; then
                   fail "chain-query owns an HTTP client or store-handle dependency (modules-model mechanical boundary check)"
-              fi
-
-              # RQ-257-08 / T257-S3-02: registration no longer threads a bare query
-              # callback; it selects one interpreter through the algebra.
-              if rg -q 'registerQueryAsset' deployment/Cardano/KERI/Deployment/Registration.hs; then
-                  fail "registration still threads a bare query callback (registerQueryAsset); registration wiring (T257-S3-02) not yet complete"
               fi
 
               # DATA-INV-257-01 P2 (NOTE-025/027, A-003): 'ChainQueryInterpreter'

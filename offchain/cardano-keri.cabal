@@ -196,14 +196,11 @@ library deployment
     Cardano.KERI.Deployment.AdvanceAttestationScripts
     Cardano.KERI.Deployment.EndpointBoard
     Cardano.KERI.Deployment.EndpointBoardManifest
-    Cardano.KERI.Deployment.EndpointBoardTransaction
     Cardano.KERI.Deployment.KEL
     Cardano.KERI.Deployment.LiveRuntime
     Cardano.KERI.Deployment.Manifest
     Cardano.KERI.Deployment.NodeSocketRuntime
-    Cardano.KERI.Deployment.Publisher
     Cardano.KERI.Deployment.RefusalAt
-    Cardano.KERI.Deployment.Registration
     Cardano.KERI.Deployment.Registry
     Cardano.KERI.Deployment.RegistryAdvance
     Cardano.KERI.Deployment.RegistryChain
@@ -224,8 +221,7 @@ library deployment
 -- The Koios instance of the registry runtime: its reads and its settlement.
 -- It alone holds the dependency on Singular's Koios client and local-services
 -- libraries, so "deployment" and everything that reaches only
--- "deployment" stays free of a provider. "write-composition" does not depend
--- on this component and the boundary check refuses the edge.
+-- "deployment" stays free of a provider.
 library deployment-koios
   import:           warnings
   visibility:       public
@@ -433,44 +429,8 @@ library chain-query-koios
 
   exposed-modules:  Cardano.KERI.ChainQuery.Koios
 
--- #240 (MOD-240-WRITE-COMPOSITION): the provider-free write-composition
--- boundary. Owns every transaction-building write command (deploy/register/
--- advance/endpoint-board deploy-post-update-retire); obtains chain
--- state and observes settlement only through the local follower/indexer
--- tier ("indexer"), never "chain-query-koios"/http-conduit
--- (INV-240-NOPROVIDER). "cli" depends on this component, never the reverse
--- (EDGE-240-02) -- read-only manifest verification and endpoint-board
--- listing stay in "cli" via "Cardano.KERI.Deployment.Verify" instead
--- (EDGE-240-04). Formerly `Cardano.KERI.Deployment.CLI` living inside `cli`
--- (#257 MOD-257-COMPOSITION); relocated here so the component graph itself,
--- not a source convention, enforces the boundary (plan.md "Dependency
--- direction").
-library write-composition
-  import:           warnings
-  visibility:       public
-  default-language: GHC2021
-  hs-source-dirs:   write-composition
-  build-depends:
-    , base                      >=4.18 && <5
-    , bytestring                >=0.11 && <0.13
-    , cardano-keri
-    , cardano-keri:chain-query
-    , cardano-keri:deployment
-    , cardano-keri:indexer
-    , cardano-ledger-conway
-    , cardano-ledger-core
-    , directory
-    , opt-env-conf              >=0.13 && <0.16
-    , text
-    , time
-
-  exposed-modules:  Cardano.KERI.Deployment.CLI
-
 -- The registry commands of the new design (`registry deploy | register |
--- fold | return`). They are not write-composition's: that component keeps
--- the earlier design's writes and its no-provider boundary, and these
--- commands may reach the ledger provider. Nothing in write-composition
--- depends on this component.
+-- fold | return`). They may reach the ledger provider.
 library registry-commands
   import:           warnings
   visibility:       public
@@ -617,7 +577,6 @@ test-suite deployment-tests
     Cardano.KERI.Deployment.BountyEntitlementSpec
     Cardano.KERI.Deployment.ChainIndexSpec
     Cardano.KERI.Deployment.EndpointBoardSpec
-    Cardano.KERI.Deployment.EndpointBoardTransactionSpec
     Cardano.KERI.Deployment.KelFixtures
     Cardano.KERI.Deployment.KELSpec
     Cardano.KERI.Deployment.KoiosReadsSpec
@@ -704,7 +663,6 @@ test-suite deployment-tests
     , cardano-keri:deployment
     , cardano-keri:deployment-koios
     , cardano-keri:registry-commands
-    , cardano-keri:write-composition
     , cardano-ledger-allegra
     , cardano-ledger-alonzo
     , cardano-ledger-api
@@ -787,89 +745,6 @@ test-suite transaction-build-sign-tests
     , plutus-core
     , process
     , text
-
--- #181 Slice 2B: focused in-process Publisher migration proofs. Mirrors
--- transaction-build-sign-tests: the focused executable enforces a non-zero
--- Hspec example count, so a stale matcher fails closed. Gate-visible recipe
--- name: publisher-path-check.
-test-suite publisher-migration-tests
-  import:           warnings
-  type:             exitcode-stdio-1.0
-  default-language: GHC2021
-  hs-source-dirs:   deployment-test
-  main-is:          publisher-migration/PublisherMigrationMain.hs
-  other-modules:
-    Cardano.KERI.Deployment.ParityOracle.Capture
-    Cardano.KERI.Deployment.PublisherSpec
-    Cardano.KERI.Deployment.TransactionRuntime.Fixtures
-    Cardano.KERI.Deployment.TransactionRuntime.RestrictedPathSpec
-
-  build-depends:
-    , aeson
-    , base
-    , bytestring
-    , cardano-crypto-class
-    , cardano-keri:chain-query
-    , cardano-keri:deployment
-    , cardano-ledger-api
-    , cardano-ledger-binary
-    , cardano-ledger-conway
-    , cardano-ledger-core
-    , cardano-ledger-mary
-    , cardano-node-clients
-    , containers
-    , directory
-    , filepath
-    , hspec                     >=2.11 && <2.12
-    , hspec-core                >=2.11 && <2.12
-    , memory                    >=0.18 && <0.19
-    , microlens
-    , process
-    , text
-
--- #181 Slice 2C: focused in-process Registration migration proofs. Mirrors
--- publisher-migration-tests: the focused executable enforces a non-zero
--- Hspec example count, so a stale matcher fails closed. Gate-visible recipe
--- name: registration-path-check.
-test-suite board-migration-tests
-  import:           warnings
-  type:             exitcode-stdio-1.0
-  default-language: GHC2021
-  hs-source-dirs:   deployment-test
-  main-is:          board-migration/BoardMigrationMain.hs
-  other-modules:
-    Cardano.KERI.Deployment.EndpointBoardTransactionSpec
-    Cardano.KERI.Deployment.ParityOracle.Capture
-    Cardano.KERI.Deployment.TransactionRuntime.Fixtures
-    Cardano.KERI.Deployment.TransactionRuntime.RestrictedPathSpec
-    Paths_cardano_keri
-
-  build-depends:
-    , aeson
-    , base
-    , bech32
-    , bytestring
-    , cardano-crypto-class
-    , cardano-keri:deployment
-    , cardano-ledger-alonzo
-    , cardano-ledger-api
-    , cardano-ledger-binary
-    , cardano-ledger-conway
-    , cardano-ledger-core
-    , cardano-ledger-mary
-    , cardano-node-clients
-    , containers
-    , directory
-    , filepath
-    , hspec                    >=2.11 && <2.12
-    , hspec-core               >=2.11 && <2.12
-    , memory                   >=0.18 && <0.19
-    , microlens
-    , plutus-core
-    , process
-    , text
-
-  autogen-modules:  Paths_cardano_keri
 
 test-suite indexer-tests
   import:           warnings
@@ -1031,30 +906,18 @@ test-suite local-write-path-tests
   main-is:          local-write-path/LocalWritePathMain.hs
   other-modules:
     Cardano.KERI.Compiler.ExportSurface
-    Cardano.KERI.Indexer.LocalWritePathSpec
     Cardano.KERI.Indexer.PublicSurfaceSpec
     Paths_cardano_keri
 
   build-depends:
-    , aeson
     , base
     , bech32
     , bytestring
     , Cabal-syntax
-    , cardano-crypto-class
-    , cardano-keri
     , cardano-keri:chain-query
     , cardano-keri:chain-query-koios
-    , cardano-keri:deployment
     , cardano-keri:indexer
     , cardano-keri:public-surface-fixtures
-    , cardano-keri:write-composition
-    , cardano-ledger-api
-    , cardano-ledger-binary
-    , cardano-ledger-conway
-    , cardano-ledger-core
-    , cardano-ledger-mary
-    , cardano-node-clients
     , cardano-node-clients:utxo-indexer-lib
     , containers
     , directory
@@ -1062,15 +925,8 @@ test-suite local-write-path-tests
     , ghc
     , hspec                                    >=2.11 && <2.12
     , memory                                   >=0.18 && <0.19
-    , microlens
-    , plutus-core
-    , plutus-tx
-    , QuickCheck
     , rocksdb-kv-transactions:kv-transactions
-    , stm
-    , temporary
     , text
-    , time
 
   autogen-modules:  Paths_cardano_keri
 

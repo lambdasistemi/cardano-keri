@@ -199,6 +199,7 @@ library deployment
     Cardano.KERI.Deployment.EndpointBoardManifest
     Cardano.KERI.Deployment.EndpointBoardTransaction
     Cardano.KERI.Deployment.KEL
+    Cardano.KERI.Deployment.KEL.Threshold
     Cardano.KERI.Deployment.LiveRuntime
     Cardano.KERI.Deployment.Manifest
     Cardano.KERI.Deployment.NodeSocketRuntime

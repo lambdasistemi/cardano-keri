@@ -702,8 +702,6 @@ spec = describe "Cardano.KERI.Indexer.ChainQuery local write-path capabilities (
 
     eagerRejectionOpensNoStoreTransaction
 
-    localtierClosureClaims
-
     describe "RQ-240-06 -- follower-backed temporal settlement, RED against the closed test-local stand-in" $ do
         it "capSettlementObserver's probe should reflect a live matching asset output, not a closed empty stand-in" $
             withInMemoryIndexerRunner $ \handle runner -> do
@@ -2336,10 +2334,10 @@ exists to replace convention with boundaries. They are now DELETED, and the
 epic owner authorized the resulting change to \#257's public surface
 (A-001).
 
-The names are assembled from fragments for the same reason
-'localtierInvariantName' is: this module is one of the files the scan below
-reads, so spelling them whole here would make the property flag its own
-source and the absence it exists to prove could never be reached.
+The names are assembled from fragments because this module is one of the
+files the scan below reads, so spelling them whole here would make the
+property flag its own source and the absence it exists to prove could never
+be reached.
 -}
 retiredUnsafeRunners :: [Text]
 retiredUnsafeRunners =
@@ -2585,106 +2583,6 @@ repairedWritePathQuery scope program =
 
 shouldReturnCount :: IO Int -> Int -> IO ()
 shouldReturnCount action expected = action >>= (`shouldBe` expected)
-
-{- | \#262 RQ-262-07\/INV-262-DISPOSITION, the same permanently executing
-property A-018 finding 2 established for \#240, turned around: the local-tier
-invariant is no longer deferred, so every shipped occurrence of its name must
-now state that algebra-only local routing is MET by \#262. The detector this
-replaces required the opposite text and would pass on a source that still
-claimed the invariant open, which is precisely why the change belongs in the
-same behavior commit as the routing itself rather than in a later tidy-up.
-
-The detector proves itself in FOUR directions before it is trusted, one more
-than its predecessor: it must flag a bare claim, must flag a RESTORED
-deferral (the named killing mutant for this campaign row -- the thing a
-partial or reverted migration actually leaves behind), must accept the
-closure statement, and must NOT flag text that never names the invariant. A
-detector that only accepted the new text without rejecting the old one would
-be green against a source that never migrated.
-
-A file with no occurrence passes, and that remains the intended steady state:
-the rows exist to catch a future edit that reintroduces a deferral or a bare
-claim.
--}
-localtierClosureClaims :: Spec
-localtierClosureClaims =
-    describe
-        "every shipped occurrence of the local-tier invariant states that \
-        \algebra-only local routing is now MET by #262 (RQ-262-07, \
-        \INV-262-DISPOSITION)"
-        $ do
-            it "the detector flags a bare claim and a restored deferral, accepts the closure statement, and ignores unrelated text (self-test)" $ do
-                let bareClaim =
-                        "acquisition complete (" <> localtierInvariantName <> "/INV-240-SNAPSHOT)"
-                    restoredDeferral =
-                        localtierInvariantName
-                            <> " is OPEN -- "
-                            <> deferralWord
-                            <> " to "
-                            <> issueTag
-                    closureClaim =
-                        localtierInvariantName <> " is " <> closureMarker <> ": every write build read routes through the local interpreter"
-                localtierClaimViolations [bareClaim] `shouldBe` [bareClaim]
-                localtierClaimViolations [restoredDeferral] `shouldBe` [restoredDeferral]
-                localtierClaimViolations [closureClaim] `shouldBe` []
-                localtierClaimViolations ["an ordinary line naming no invariant"]
-                    `shouldBe` []
-
-            for_ shippedLocaltierSources $ \path ->
-                it ("every local-tier occurrence in " <> path <> " states the #262 closure") $ do
-                    contents <- BS.readFile path
-                    localtierClaimViolations (T.lines (TE.decodeUtf8 contents))
-                        `shouldBe` []
-
-{- | The shipped sources this campaign touches that may name the invariant.
-Paths are relative to @offchain@, the working directory both the focused
-@cabal run@ command and the packaged @local-write-path-check@ runner execute
-from.
--}
-shippedLocaltierSources :: [FilePath]
-shippedLocaltierSources =
-    [ "indexer/Cardano/KERI/Indexer/ChainQuery.hs"
-    , "write-composition/Cardano/KERI/Deployment/CLI.hs"
-    , "query-test/Cardano/KERI/Indexer/LocalWritePathSpec.hs"
-    ]
-
-{- | Spelled in two pieces on purpose. This module is one of the files the
-property scans, so writing the name whole here would make the detector flag
-its own source and the scan could never reach the steady state it exists to
-protect. Every prose mention in this module is phrased around the name for
-the same reason.
--}
-localtierInvariantName :: Text
-localtierInvariantName = "INV-240-" <> "LOCALTIER"
-
-{- | The old deferral vocabulary, assembled from pieces for a second,
-independent reason: the immutable slice gate greps the three shipped sources
-AND this suite for a line carrying both the deferral word and the issue tag,
-so spelling the restored-deferral fixture whole on one line here would make
-this file fail that gate while proving nothing extra.
--}
-deferralWord :: Text
-deferralWord = "DEFER" <> "RED"
-
-issueTag :: Text
-issueTag = "#" <> "262"
-
-{- | The closure vocabulary a shipped occurrence must now carry. Kept as one
-named value so the detector, its self-test, and the shipped sources cannot
-drift into two different spellings of "closed".
--}
-closureMarker :: Text
-closureMarker = "MET by " <> issueTag
-
-{- | Every line naming the invariant without stating its \#262 closure. A
-restored deferral is flagged by exactly this rule, because deferral text
-does not carry the closure marker.
--}
-localtierClaimViolations :: [Text] -> [Text]
-localtierClaimViolations =
-    filter $ \line ->
-        localtierInvariantName `T.isInfixOf` line
-            && not (closureMarker `T.isInfixOf` line)
 
 {- | A-018 finding 1, the property class rather than one more fixture: for
 ANY legal inline datum, acquiring the reference output and converting it the

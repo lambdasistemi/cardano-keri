@@ -16,7 +16,7 @@ Roles: **controller** (deploys the registry, books, owns the identifier), **fold
 
 | step | command | signs or spends |
 |---|---|---|
-| 0 | the entry of the shell, then `kli version`; the file `singular.json` is saved with an editor | no |
+| 0 | the entry of the shell, then `kli version` and `demo-settings` (it writes `singular.json`) | no |
 | 1 | `singular wallet create --vault controller.vault --network-magic 1`, then the same for `folder.vault` and `returner.vault`; fund each from the faucet | no (the faucet pays) |
 | 2 | `ckeri registry deploy --vault controller.vault` and six terms (skipped by a person given a registry) | yes, controller |
 | 3 | `kli init --name alice`, `kli incept --name alice --alias alice`, `kli status --name alice --alias alice`, `kli export --name alice --alias alice --files` | the identifier's own witnessed inception, no chain cost |
@@ -57,13 +57,16 @@ Expected: `Library version: 1.3.5`. Also `command -v ckeri`, `command -v singula
 
 Say in one plain sentence each, before the first ckeri command: **Koios** is the service the commands read the chain through (a "Koios-compatible provider"; the address below needs no token: a token file is optional and only some hosted services want one, so do not ask for one); and **`ckeri: not for mainnet`** is a line every ckeri command prints, also on commands that succeed, to say that the software is for test networks only and refuses a real (mainnet) network; it is not a warning about the command, and nothing is wrong.
 
-The settings file is the one place the chain is typed (`references/config.md`). The person saves this text as `singular.json` in `ckeri-demo`, with their own editor (the demo shell has none):
+The settings file is the one place the chain is typed (`references/config.md`), and one command of the demo shell writes it, in the folder the person is in (`ckeri-demo`), with preprod's Koios address and network magic 1 built in:
 
-```json
-{
-  "koios-url": "https://preprod.koios.rest/api/v1",
-  "network-magic": 1
-}
+```sh
+demo-settings
+```
+
+It prints what it wrote (the same text as the example of `references/config.md`) and leaves an existing `singular.json` as it is unless it is told with `--force`. A person given a registry writes the file with its state token at once, the token pasted from what the organisers sent (a long value: pasted, never typed from dictation):
+
+```sh
+demo-settings --state-token <STATE_TOKEN>
 ```
 
 **The organisers' written go.** Signing on preprod needs it: the message in which the organisers say, in writing, that this person may sign and spend on preprod. The person gets it from the organisers **before starting**, and has it to hand (quoted back to you in the conversation) before the first command that signs: step 2, or step 4 for a person given a registry. Without it, stop there; nothing before that step signs or spends.
@@ -94,7 +97,7 @@ The address is the one value of this step to keep, per wallet (the vault file's 
 
 ## Step 2. Deploy a registry of the demo's own (signs and spends, controller)
 
-**If you were given a registry, skip this step and write its state token into `singular.json` (key `state-token`, as shown at the end of this step).** Its terms are the demo's preprod terms (registration cost 1000000, minimum tip 500000, process time 360000, booking width 210000, minimum ada 2000000, max equivocators 1); no command of the steps after this one needs them, so do not name them. A given registry's process time is 360000 milliseconds, six minutes, so every wait below is about that long: request 1 must be folded within about six minutes of its booking, and the return of request 2 still waits for its own deadline (steps 8 and 9, the refusal before it and the success after it, as on the other route). Not observed on preprod: if a fold is refused because its deadline passed, start again from step 4.
+**If you were given a registry, skip this step; its state token is already in `singular.json` if step 0 was run with `demo-settings --state-token <STATE_TOKEN>`, and otherwise `demo-settings --state-token <STATE_TOKEN> --force` puts it there.** Its terms are the demo's preprod terms (registration cost 1000000, minimum tip 500000, process time 360000, booking width 210000, minimum ada 2000000, max equivocators 1); no command of the steps after this one needs them, so do not name them. A given registry's process time is 360000 milliseconds, six minutes, so every wait below is about that long: request 1 must be folded within about six minutes of its booking, and the return of request 2 still waits for its own deadline (steps 8 and 9, the refusal before it and the success after it, as on the other route). Not observed on preprod: if a fold is refused because its deadline passed, start again from step 4.
 
 The registry's terms are chosen once, here; they stay on the line because they belong to this one command. Say them in plain words: the registration cost (what a booking pays the registry, in lovelace), the minimum tip (what the folder keeps for folding), the process time (how long, in milliseconds, a booking stays open before it can be returned), the booking width, the minimum ada of an output, and how many historical witnesses may sign conflicting rotations (here 1). The process time and the booking width are the two terms that depend on how fast the chain makes blocks. On preprod (a block about every 20 seconds) a booking is two transactions that each need a block, and a fold needs one, so the booking width is 210000 and the process time 360000: a booking and a fold each land with at least 99.9 % probability, and the person has about three minutes to type the fold. **On the local test chain (blocks every 0.1 second) the same line takes `--process-time 240000 --booking-width 5000`**; the other terms do not depend on the block time.
 
@@ -110,17 +113,13 @@ registry deploy success ................................................ 16.9s
 
 and the receipt, a JSON document of about **386 lines**. **The value to keep is `stateToken`** (`POLICY.NAME`, two hex words joined by a dot, 56 and 64 characters; it is about a quarter of the way down the receipt, so it has scrolled out of view: use the terminal's search, or scroll up). The receipt also names `"outcome": "success"` and the nine `steps`. The deploy also writes `reference-outputs.json` and `release-identity.json` beside the vaults: nothing later needs them. Observed cost: 12.4 tADA net, and eight outputs worth 395.5 tADA created for the controller itself (the funding table, step 1). Mistakes: `scripts-refused: booking-attestation compiled code not found in production blueprint` means the shell does not hold the blueprint of its own build (a shell older than this page: stop and say so); `partially configured write: missing --koios-url` means `singular.json` is not in the folder the shell was entered from.
 
-**Put the state token into the file.** The person opens `singular.json` and adds one line, the value from the receipt:
+**Put the state token into the file.** The person pastes the value of `stateToken` from the receipt into one command, which writes the file again with the token in it (`--force` says that the file may be replaced):
 
-```json
-{
-  "koios-url": "https://preprod.koios.rest/api/v1",
-  "network-magic": 1,
-  "state-token": "POLICY.NAME"
-}
+```sh
+demo-settings --state-token <STATE_TOKEN> --force
 ```
 
-(with the real value in place of `POLICY.NAME`). Every registry command after this one reads it from the file.
+Every registry command after this one reads it from the file.
 
 ## Step 3. A KERI identifier, witnessed (the identifier's own keys; no chain cost)
 

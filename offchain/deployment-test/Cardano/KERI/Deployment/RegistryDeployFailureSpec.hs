@@ -1,0 +1,49 @@
+{-# LANGUAGE LambdaCase #-}
+{-# LANGUAGE OverloadedStrings #-}
+{-# LANGUAGE TypeApplications #-}
+
+{- |
+Module      : Cardano.KERI.Deployment.RegistryDeployFailureSpec
+Description : how a deployment that failed ends the command: a provider that refused a read before any step ends it as node-unavailable
+
+A deployment whose first reads (the protocol parameters, the wallet's outputs for the seed) are refused by the provider has attempted nothing: the command ends as
+the class node-unavailable, exit 12, in plain words, with the statement that nothing was submitted. A failure that stopped at a step, or whose cause is not a provider's
+refusal, keeps the class it has.
+-}
+module Cardano.KERI.Deployment.RegistryDeployFailureSpec (spec) where
+
+import Cardano.KERI.Deployment.RegistryCommand (deployRefusal)
+import Cardano.KERI.Deployment.RegistryDeploy (DeployError (..), DeployFailure (..), Step (..))
+import Control.Exception (try)
+import Data.List (isInfixOf)
+import Singular.CLI.Failure (CommandFailure (..))
+import Singular.CLI.Receipt (OutcomeClass (..))
+import Test.Hspec
+
+-- | The exception a refused Koios read raises, as the deployment records it.
+refused :: String
+refused = "KoiosCallFailed (ClientFailure {failureCall = CallAddressUtxos, failureAttempts = 5, failureReason = RateLimited Nothing})"
+
+failureOf :: Maybe Step -> DeployError -> DeployFailure
+failureOf stoppedAt cause =
+    DeployFailure{failureLanded = [], failureStoppedAt = stoppedAt, failureNotLanded = [], failureCause = cause}
+
+endedAs :: DeployFailure -> IO (OutcomeClass, String)
+endedAs failure =
+    try @CommandFailure (deployRefusal failure) >>= \case
+        Left (CommandFailure outcome why _) -> pure (outcome, why)
+        Right () -> fail "the command did not end"
+
+spec :: Spec
+spec = describe "#231 a deployment that failed ends the command as the class of its cause" $ do
+    it "a provider that refused a read before any step ends it as node-unavailable, in plain words, with nothing submitted" $ do
+        (outcome, why) <- endedAs (failureOf Nothing (NodeFailed refused))
+        outcome `shouldBe` NodeUnavailable
+        why `shouldSatisfy` ("request limit" `isInfixOf`)
+        why `shouldSatisfy` ("nothing was submitted" `isInfixOf`)
+    it "control: the same refusal after a step was attempted keeps the class it has" $ do
+        (outcome, _) <- endedAs (failureOf (Just CreateRegistry) (NodeFailed refused))
+        outcome `shouldBe` ClientRefusal
+    it "control: a cause that is not a provider's refusal keeps the class it has" $ do
+        (outcome, _) <- endedAs (failureOf Nothing NoSeedOutput)
+        outcome `shouldBe` ClientRefusal

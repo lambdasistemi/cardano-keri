@@ -27,6 +27,7 @@ import Cardano.KERI.Deployment.RegistryBudgetSpec qualified as RegistryBudgetSpe
 import Cardano.KERI.Deployment.RegistryCollateralSpec qualified as RegistryCollateralSpec
 import Cardano.KERI.Deployment.RegistryCommandDumpSpec qualified as RegistryCommandDumpSpec
 import Cardano.KERI.Deployment.RegistryCommandSpec qualified as RegistryCommandSpec
+import Cardano.KERI.Deployment.RegistryDeployFailureSpec qualified as RegistryDeployFailureSpec
 import Cardano.KERI.Deployment.RegistryDeploySpec qualified as RegistryDeploySpec
 import Cardano.KERI.Deployment.RegistryDerivationSpec qualified as RegistryDerivationSpec
 import Cardano.KERI.Deployment.RegistryFilesSpec qualified as RegistryFilesSpec
@@ -134,6 +135,7 @@ suite = hspec $ do
     RegistryRequestSpec.spec
     RegistryReturnSpec.spec
     RegistryReturnCommandSpec.spec
+    RegistryDeployFailureSpec.spec
     RegistryShortDepositSpec.spec
     RegistryRegisterSpec.spec
     RegistryRegisterStagesSpec.spec

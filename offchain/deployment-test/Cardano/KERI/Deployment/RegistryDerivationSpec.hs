@@ -24,6 +24,7 @@ import Cardano.Crypto.Hash (hashFromBytes)
 import Cardano.KERI.AID.Release (ReleaseIdentity (..))
 import Cardano.KERI.Deployment.KoiosRegistryRuntime (KoiosOpened (..))
 import Cardano.KERI.Deployment.NodeSocketRuntime (RegistryOpener)
+import Cardano.KERI.Deployment.RecordedHistory (recordedSession)
 import Cardano.KERI.Deployment.RegistryBookingChain
 import Cardano.KERI.Deployment.RegistryBookingCommand
 import Cardano.KERI.Deployment.RegistryCommandSpec (capturing)
@@ -36,12 +37,14 @@ import Cardano.KERI.Deployment.RegistryTestSupport (koiosStyle, testKeyFile, tes
 import Cardano.KERI.Deployment.RegistryTokenFixture (recordedAnswers, releaseWorld, trapResolver, trapToken, worldDerivationAccess, worldToken)
 import Cardano.KERI.Deployment.Script (Blueprint, loadBlueprint)
 import Cardano.Ledger.Hashes (ScriptHash (..))
-import Control.Exception (SomeException, fromException, try)
+import Control.Exception (IOException, SomeException, finally, fromException, try)
 import Control.Monad (forM_)
 import Data.Aeson (Value (..))
 import Data.Aeson.KeyMap qualified as KeyMap
+import Data.ByteString qualified as BS
+import Data.ByteString.Char8 qualified as BC
 import Data.IORef (modifyIORef', newIORef, readIORef)
-import Data.List (isInfixOf)
+import Data.List (isInfixOf, isPrefixOf)
 import Data.Maybe (fromMaybe, isJust, listToMaybe)
 import Data.Text (Text)
 import Data.Text qualified as T
@@ -49,14 +52,16 @@ import Paths_cardano_keri (getDataFileName)
 import Singular.CLI.FlagGroup (Signer (..))
 import Singular.CLI.Receipt (OutcomeClass (..), exitCodeOf)
 import Singular.Provider.Koios.Wire (AssetInfo (..), TxCbor (..), TxInfo (..), decodeAssetInfos, decodeTxCbors, decodeTxInfos)
-import Singular.Registry.LedgerProvider (AcquireFailure (..), MintRecord (..), ReadFailure (..))
+import Singular.Registry.LedgerProvider (AcquireFailure (..), MintRecord (..), ReadFailure (..), Session (..))
 import Singular.Registry.StateToken (renderStateToken)
 import System.Directory (createDirectory, withCurrentDirectory)
-import System.Environment (getEnv)
+import System.Environment (getEnv, lookupEnv, setEnv, unsetEnv)
 import System.Exit (ExitCode (..))
 import System.FilePath ((</>))
-import System.IO (hPutStrLn, stderr, stdout)
+import System.IO (Handle, hFlush, hPutStrLn, stderr, stdout)
 import System.IO.Temp (withSystemTempDirectory)
+import System.Posix.IO (closeFd, dup, dupTo, fdToHandle, stdOutput)
+import System.Posix.Terminal (openPseudoTerminal)
 import Test.Hspec
 
 -- | The three generations a registry is deployed in, each as a world of the mock chain.
@@ -95,17 +100,88 @@ counting command work = do
             , ranEscaped = either (\e -> case fromException @ExitCode e of Just _ -> Nothing; Nothing -> Just (show e)) (const Nothing) outcome
             }
 
+-- | The refusal Koios gave in the rehearsal: the request limit, after five attempts.
+rateLimited :: ReadFailure
+rateLimited = BackendReadFailure "ClientFailure {failureCall = CallAssetInfo, failureAttempts = 5, failureReason = RateLimited Nothing}"
+
+{- | The two ways a provider's refusal reaches a command: the session cannot be acquired, or it is acquired and then a read of it is refused (the asset
+information the derivation reads first).
+-}
+refusedReads :: [(String, Acquiring)]
+refusedReads = [("the session cannot be acquired", AcquireRefused), ("a read after the session is acquired", ReadRefused)]
+
+data Acquiring = AcquireRefused | ReadRefused
+
+-- | An opened instance of a provider that refuses as told.
+refusingProvider :: Acquiring -> World -> KoiosOpened
+refusingProvider acquiring world =
+    KoiosOpened
+        { openedRuntime = runtimeOf noFaults world
+        , openedStage = \_ -> pure ()
+        , openedTransactions = \_ -> pure []
+        , openedAcquire = case acquiring of
+            AcquireRefused -> \_ -> pure (Left (AcquisitionReadFailure rateLimited))
+            ReadRefused -> \act -> Right <$> act refusing
+        }
+  where
+    refusing = (recordedSession []){mintRecord = \_ -> pure (Left rateLimited), outputs = \_ -> pure (Left rateLimited)}
+
+-- | Like 'counting', with standard output a terminal for the length of the command: what the person sees is in 'ranOut'.
+countingAtTerminal :: (Openers -> IO ()) -> FilePath -> IO Ran
+countingAtTerminal command work = do
+    opened <- newIORef (0 :: Int)
+    let opener :: RegistryOpener
+        opener _ _ = modifyIORef' opened (+ 1) >> fail "the provider was opened"
+        openers = (koiosStyle opener){openersKoiosFold = \_ _ -> modifyIORef' opened (+ 1) >> fail "the provider was opened"}
+    (master, slave) <- openPseudoTerminal
+    masterHandle <- fdToHandle master
+    hFlush stdout
+    saved <- dup stdOutput
+    (outcome, err) <-
+        capturing stderr (dupTo slave stdOutput >> withCurrentDirectory work (try @SomeException (command openers)))
+            `finally` (hFlush stdout >> dupTo saved stdOutput >> closeFd saved >> closeFd slave)
+    shown <- drainTerminal masterHandle
+    count <- readIORef opened
+    pure
+        Ran
+            { ranCode = either (fromMaybe (ExitFailure 1) . fromException) (const ExitSuccess) outcome
+            , ranOut = BC.unpack shown
+            , ranErr = err
+            , ranOpened = count
+            , ranEscaped = either (\e -> case fromException @ExitCode e of Just _ -> Nothing; Nothing -> Just (show e)) (const Nothing) outcome
+            }
+
+-- | What is left to read of a terminal's master side once the slave is closed.
+drainTerminal :: Handle -> IO BS.ByteString
+drainTerminal handle = go []
+  where
+    go acc =
+        try @IOException (BS.hGetSome handle 4096) >>= \case
+            Right bytes | not (BS.null bytes) -> go (bytes : acc)
+            _ -> pure (BS.concat (reverse acc))
+
+-- | The default state root of the run, in a directory of the test's own: the summary at a terminal writes its receipt there.
+withStateIn :: FilePath -> IO a -> IO a
+withStateIn dir action = do
+    previous <- lookupEnv "XDG_STATE_HOME"
+    setEnv "XDG_STATE_HOME" dir
+    action `finally` maybe (unsetEnv "XDG_STATE_HOME") (setEnv "XDG_STATE_HOME") previous
+
 requestOf :: Text
 requestOf = T.replicate 32 "ab" <> "#0"
 
 -- | The four commands, each at its own entry point, over a resolver and a registry token, with the blueprint the world was deployed with.
 commands :: [(String, RegistryResolver -> World -> Blueprint' -> IO Ran)]
-commands =
+commands = commandsWith counting
+
+-- | The same commands, run by the way given: captured, or with standard output a terminal.
+commandsWith :: ((Openers -> IO ()) -> FilePath -> IO Ran) -> [(String, RegistryResolver -> World -> Blueprint' -> IO Ran)]
+commandsWith howRun =
     [
         ( "register"
         , \resolver world blueprint -> inDirectory $ \work -> do
             export <- getDataFileName (if isJust (riMaxEquivocators (deployedIdentity (worldDeployed world))) then "deployment-test/fixtures/keripy-joint-handover.cesr" else "deployment-test/fixtures/kli-export-single.cesr")
-            counting
+            howRun
                 ( \openers ->
                     runRegistryRegisterOver (hPutStrLn stderr) resolver openers $
                         RegistryRegisterSettings
@@ -124,7 +200,7 @@ commands =
         ( "fold"
         , \resolver world blueprint ->
             inDirectory $
-                counting
+                howRun
                     ( \openers ->
                         runRegistryFoldOver (hPutStrLn stderr) resolver openers $
                             RegistryFoldSettings
@@ -141,7 +217,7 @@ commands =
         ( "return"
         , \resolver world blueprint ->
             inDirectory $
-                counting
+                howRun
                     ( \openers ->
                         runRegistryReturnOver (hPutStrLn stderr) resolver openers $
                             RegistryReturnSettings
@@ -159,7 +235,7 @@ commands =
         , \resolver world blueprint -> inDirectory $ \work -> do
             let export = work </> "rotation.cesr"
             writeFile export "the export is read only after the deployment is resolved"
-            counting
+            howRun
                 ( \openers ->
                     runRegistryAdvanceOver (hPutStrLn stderr) resolver openers $
                         RegistryAdvanceSettings
@@ -311,25 +387,30 @@ spec = describe "#621 the deployment a registry's state token names is derived f
                     derived `shouldBe` Right (deployedIdentity (worldDeployed world), deployedRecord (worldDeployed world))
     describe "each command's own entry point, over what the chain answers" $
         forM_ commands $ \(operation, run) -> do
-            it (operation <> ": a provider that refuses a read ends as node-unavailable, exit 12, a receipt with the reason in plain words and the statement that nothing was submitted, and no exception leaves the command") $ do
-                world <- releaseWorld Nothing "KERI_CHECKPOINT_BLUEPRINT"
-                path <- getEnv "KERI_CHECKPOINT_BLUEPRINT"
-                let refusal = "ClientFailure {failureCall = CallAssetInfo, failureAttempts = 5, failureReason = RateLimited Nothing}"
-                    opened =
-                        KoiosOpened
-                            { openedRuntime = runtimeOf noFaults world
-                            , openedStage = \_ -> pure ()
-                            , openedTransactions = \_ -> pure []
-                            , openedAcquire = \_ -> pure (Left (AcquisitionReadFailure (BackendReadFailure refusal)))
-                            }
-                ran <- run (resolverOverAccess (koiosDerivationAccess opened)) world path
-                ranEscaped ran `shouldBe` Nothing
-                ranCode ran `shouldBe` exitCodeOf NodeUnavailable
-                ranOut ran `shouldSatisfy` ("\"outcome\": \"node-unavailable\"" `isInfixOf`)
-                ranOut ran `shouldSatisfy` (("\"command\": \"registry " <> operation <> "\"") `isInfixOf`)
-                ranOut ran `shouldSatisfy` ("request limit" `isInfixOf`)
-                ranOut ran `shouldSatisfy` ("nothing was submitted" `isInfixOf`)
-                (ranOut ran <> ranErr ran) `shouldSatisfy` (not . isInfixOf "HasCallStack")
+            forM_ refusedReads $ \(arm, acquiring) -> do
+                it (operation <> ", " <> arm <> ": a provider that refuses a read ends as node-unavailable, exit 12, a receipt with the reason in plain words and the statement that nothing was submitted, and no exception leaves the command") $ do
+                    world <- releaseWorld Nothing "KERI_CHECKPOINT_BLUEPRINT"
+                    path <- getEnv "KERI_CHECKPOINT_BLUEPRINT"
+                    ran <- run (resolverOverAccess (koiosDerivationAccess (refusingProvider acquiring world))) world path
+                    ranEscaped ran `shouldBe` Nothing
+                    ranCode ran `shouldBe` exitCodeOf NodeUnavailable
+                    ranOut ran `shouldSatisfy` ("\"outcome\": \"node-unavailable\"" `isInfixOf`)
+                    ranOut ran `shouldSatisfy` (("\"command\": \"registry " <> operation <> "\"") `isInfixOf`)
+                    ranOut ran `shouldSatisfy` ("request limit" `isInfixOf`)
+                    ranOut ran `shouldSatisfy` ("nothing was submitted" `isInfixOf`)
+                    (ranOut ran <> ranErr ran) `shouldSatisfy` (not . isInfixOf "HasCallStack")
+                it (operation <> ", " <> arm <> ": at a terminal the person sees the summary line of the class, the reason and the statement that nothing was submitted, and not the receipt") $ do
+                    world <- releaseWorld Nothing "KERI_CHECKPOINT_BLUEPRINT"
+                    path <- getEnv "KERI_CHECKPOINT_BLUEPRINT"
+                    run' <- maybe (fail "no such command") pure (lookup operation (commandsWith countingAtTerminal))
+                    ran <- withSystemTempDirectory "state" $ \state -> withStateIn state (run' (resolverOverAccess (koiosDerivationAccess (refusingProvider acquiring world))) world path)
+                    let screen = lines (filter (/= '\r') (ranOut ran))
+                    ranEscaped ran `shouldBe` Nothing
+                    ranCode ran `shouldBe` exitCodeOf NodeUnavailable
+                    screen `shouldSatisfy` any (("registry " <> operation <> " node-unavailable (") `isPrefixOf`)
+                    screen `shouldSatisfy` any (\l -> "reason: " `isPrefixOf` l && "request limit" `isInfixOf` l && "nothing was submitted" `isInfixOf` l)
+                    screen `shouldSatisfy` notElem "{"
+                    (unlines screen <> ranErr ran) `shouldSatisfy` (not . isInfixOf "HasCallStack")
             it (operation <> ": a token the chain does not resolve is refused, by name, before the provider is opened and with nothing spent (R1)") $ do
                 world <- releaseWorld Nothing "KERI_CHECKPOINT_BLUEPRINT"
                 access <- worldDerivationAccess world

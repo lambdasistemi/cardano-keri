@@ -93,7 +93,7 @@ import Cardano.KERI.Deployment.Registry (
     deriveRegistryScripts,
     registryInitialFloor,
  )
-import Cardano.KERI.Deployment.Registry.Transaction.Balance (mintingIndex)
+import Cardano.KERI.Deployment.Registry.Transaction.Balance (Funding (..), fundings, mintingIndex)
 import Cardano.KERI.Deployment.Registry.Transaction.Deploy (createConfiguration, publishReferenceScript, publishTemplate)
 import Cardano.KERI.Deployment.Registry.Transaction.Fold (FoldPlan (..), foldRegistration)
 import Cardano.KERI.Deployment.Registry.Transaction.Register (bookRegistrations, mintHashProof)
@@ -176,7 +176,7 @@ import Cardano.Ledger.Plutus.ExUnits (ExUnits (..))
 import Cardano.Ledger.TxIn (TxId (..), TxIn (..))
 import Cardano.Node.Client.Ledger (ConwayTx)
 import Cardano.Node.Client.Provider (SlotNo (..))
-import Control.Monad (void)
+import Control.Monad (forM_, void)
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
 import Data.ByteString.Short qualified as SBS
@@ -398,6 +398,17 @@ load name
 
 spec :: Spec
 spec = do
+    describe "the order the outputs of a payer are spent in" $
+        it "breaks a tie of equal amounts by output reference: of two ada-only outputs either of which suffices, the lower funds and collateralises the transaction, in whatever order they arrive" $ do
+            let equal = mkBasicTxOut (walletAddress 7) (inject (ada 20))
+                lower = (txIn 0x11, equal)
+                higher = (txIn 0x22, equal)
+                firstFunding funds = case fundings singularFundingRules [] funds of
+                    funding : _ -> funding
+                    [] -> error "a payer of two outputs has a funding"
+            forM_ [[lower, higher], [higher, lower]] $ \arrival -> do
+                map fst (fundingInputs (firstFunding arrival)) `shouldBe` [fst lower]
+                fst (fundingCollateral (firstFunding arrival)) `shouldBe` fst lower
     describe "the lovelace of a request" $
         it "is the deposit, the registration cost and the minimum tip" $ do
             let parametersOf cost tip =

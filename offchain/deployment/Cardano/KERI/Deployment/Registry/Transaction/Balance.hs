@@ -176,10 +176,10 @@ data Funding = Funding
     }
 
 {- | The outputs of a payer in the order they are spent: those without native
-assets first, each group largest first.
+assets first, each group largest first, and outputs of equal amount by output reference, the lower first.
 -}
 spendOrder :: [(TxIn, TxOut ConwayEra)] -> [(TxIn, TxOut ConwayEra)]
-spendOrder = sortOn (\(_, out) -> (hasAssets out, Down (coinOf out))) . filter (isFundable . snd)
+spendOrder = sortOn (\(reference, out) -> (hasAssets out, Down (coinOf out), reference)) . filter (isFundable . snd)
 
 -- | The first outputs of the spending order, as many as the given count and every more.
 spendingSets :: Int -> [(TxIn, TxOut ConwayEra)] -> [[(TxIn, TxOut ConwayEra)]]

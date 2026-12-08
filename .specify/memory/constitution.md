@@ -1,6 +1,8 @@
 <!--
-Sync impact report, 2026-12-08: 2.2.0 -> 2.2.1. Patch: two corollaries of
-principle VI corrected to the accepted model; no principle added or changed.
+Sync impact report, 2026-12-08: 2.2.0 -> 2.3.0. Minor: the benefactor role
+and the reason it exists are added to principle VI, which materially expands
+it; two of its corollaries are corrected to the accepted model. No principle
+is added or removed.
 Authority: the ruling of 2026-10-30 that a checkpoint has no owner exit,
 entry 2 of the Lean correspondence register (#435). The Lean followed in #493
 (PR #494) and the validators in #495; the operator asked on 2026-12-08 for
@@ -404,4 +406,4 @@ expanded principle, a patch for a clarification. Per-issue specs defer to
 this document on conflict. The open escalations live in the
 [Lean correspondence register](https://github.com/lambdasistemi/cardano-keri/issues/435).
 
-**Version**: 2.2.1 | **Ratified**: 2026-07-07 | **Last Amended**: 2026-12-08
+**Version**: 2.3.0 | **Ratified**: 2026-07-07 | **Last Amended**: 2026-12-08

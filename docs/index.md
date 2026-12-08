@@ -22,7 +22,7 @@ The controller supplies the signed event. An independent folder can deliver the 
 
 | Evidence | What it shows |
 | --- | --- |
-| [Current registry on a private test chain](user/registry-journey.md) | Build the attested blueprint and CLI together. The `registry` commands deploy, register, fold, return and advance. The CLI also exposes `freeze` and `top-up` through separate commands. Check each command's inputs with `--help`. |
+| [Current registry on a private test chain](user/registry-journey.md) | Build the attested blueprint and CLI together. The `registry` commands deploy, register, fold, return and advance. Check each command's inputs with `--help`. |
 | [Registry identity and script hashes](architecture/registry-identities.md) | Compare the source revision, upstream package, terms and derived script identities for the local generation. |
 | [Witnessed rotation on preprod](preprod-rotation-demo.md) | Verify the fresh registry, both bookings, the independent fold, the sequence-1 checkpoint and the expired-booking refund. |
 | [Historical V1 preprod recording](demos/preprod-v1-baseline.md) | Inspect registration and signed close with `ckeri` 0.4.0 at `7984b62` on 23 September 2026. That deployment used the V1 checkpoint datum and manifest. |

@@ -486,7 +486,7 @@ jobs:
       - name: The demo shell holds exactly its seven executables and none of the caller's
         env:
           TERM: dumb
-        run: nix shell github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#bash github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#coreutils github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#gnugrep github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#gnused github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#gnutar github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#git github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#util-linux --command bash scripts/check-demo-shell.sh "$PWD"
+        run: nix shell github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#bash github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#coreutils github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#gnugrep github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#gnused github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#gnutar github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#git github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#util-linux github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#gawk --command bash scripts/check-demo-shell.sh "$PWD"
 
   devshell:
     name: Dev shell

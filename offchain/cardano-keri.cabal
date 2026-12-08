@@ -740,6 +740,7 @@ test-suite deployment-tests
     Cardano.KERI.Deployment.RegistryVaultSpec
     Cardano.KERI.Deployment.RegistryWriterEvidenceSpec
     Cardano.KERI.Deployment.ReleaseTermsSpec
+    Cardano.KERI.Deployment.ScriptArityFixture
     Cardano.KERI.Deployment.ScriptAritySpec
     Cardano.KERI.Deployment.SpellingExportSpec
     Cardano.KERI.Deployment.TestNetworkTime
@@ -782,16 +783,15 @@ test-suite deployment-tests
     , crypton
     , directory
     , filepath
-    , ghc-lib-parser                               >=9.12.3 && <9.13
     , hinotify
-    , hspec                                        >=2.11   && <2.12
+    , hspec                                        >=2.11 && <2.12
     , http-conduit
     , http-types
-    , memory                                       >=0.18   && <0.19
+    , memory                                       >=0.18 && <0.19
     , microlens
     , mtl
     , network
-    , opt-env-conf                                 >=0.13   && <0.16
+    , opt-env-conf                                 >=0.13 && <0.16
     , ouroboros-consensus
     , ouroboros-network:protocols
     , plutus-core
@@ -816,6 +816,35 @@ test-suite deployment-tests
 -- #181 Slice 2B: focused in-process Publisher migration proofs. The
 -- focused executable enforces a non-zero Hspec example count, so a stale
 -- matcher fails closed. Gate-visible recipe name: publisher-path-check.
+-- The source census of version remnants (scan, self-test) and the emission of the register's identity: tools that read the live blueprint fixture the
+-- deployment suite loads, run by the flake and the census scripts, not tests.
+executable deployment-census
+  import:           warnings
+  default-language: GHC2021
+  hs-source-dirs:   deployment-test
+  main-is:          census/Main.hs
+  other-modules:
+    Cardano.KERI.Deployment.RegistryFixture
+    Cardano.KERI.Deployment.ScriptArityFixture
+    Cardano.KERI.Deployment.ScriptCensus
+
+  build-depends:
+    , aeson
+    , base
+    , bytestring
+    , cardano-keri:deployment
+    , containers
+    , crypton
+    , directory
+    , filepath
+    , ghc-lib-parser           >=9.12.3 && <9.13
+    , memory                   >=0.18   && <0.19
+    , plutus-core
+    , plutus-ledger-api
+    , temporary
+    , text
+    , unix
+
 test-suite publisher-migration-tests
   import:           warnings
   type:             exitcode-stdio-1.0

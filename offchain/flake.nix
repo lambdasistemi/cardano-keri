@@ -1257,6 +1257,9 @@
               project.hsPkgs.cardano-keri.components.exes.ckeri-inspect-bundle;
             deploymentTestsExe =
               project.hsPkgs.cardano-keri.components.tests.deployment-tests;
+            # the source census and the register identity emission: an executable of their own, run with the same blueprint wiring
+            deploymentCensusExe =
+              project.hsPkgs.cardano-keri.components.exes.deployment-census;
             ckeriRunner = pkgs.writeShellApplication {
               name = "ckeri";
               runtimeInputs = [ ckeriExe pkgs.cacert pkgs.git ];
@@ -1301,9 +1304,9 @@
                 touch "$out"
               '';
             # S254-R: the derived deployment control, verification-only. It is
-            # the same binary as deploymentTestsRunner because its arity truth
-            # must come from THIS blueprint fixture; a separate executable
-            # would need a second copy of that wiring and the two could drift.
+            # the census executable, which loads the same blueprint fixture as the
+            # suite and is given the same wiring here, so that its arity truth
+            # comes from THIS blueprint fixture and the two cannot drift.
             #
             # Strict PATH beyond the executable: `self-test` materializes trees
             # with git+tar and then runs the base tree's own legacy sweep, whose
@@ -1313,7 +1316,7 @@
             derivedControls = pkgs.writeShellApplication {
               name = "s254r-derived-controls";
               runtimeInputs = [
-                deploymentTestsExe
+                deploymentCensusExe
                 pkgs.git
                 pkgs.gnutar
                 pkgs.coreutils
@@ -1337,7 +1340,7 @@
                 }"
                 export KERI_BOARD_MANIFEST="${inputs.deployPreprod}/board-manifest.json"
                 export KERI_BOARD_BLUEPRINT="${inputs.deployPreprod}/endpoint-board-blueprint.json"
-                exec ${deploymentTestsExe}/bin/deployment-tests "$@"
+                exec ${deploymentCensusExe}/bin/deployment-census "$@"
               '';
             };
             # The merged PV11 fixture deliberately shortens epochs from 500 to
@@ -2065,11 +2068,11 @@
                   test "$program_sha256" = "$(cat "$artifacts/program_sha256")"
 
                   # The applied identity comes from the production derivation,
-                  # not from this recipe: the deployment binary is already
-                  # wired to the same live blueprint and emits what it would
-                  # publish.
+                  # not from this recipe: the census binary is wired to the same
+                  # live blueprint as the deployment suite and emits what it
+                  # would publish.
                   identity="$(KERI_REGISTER_IDENTITY=1 \
-                    ${e2eWiring.deploymentTestsRunner}/bin/deployment-tests)"
+                    ${e2eWiring.derivedControls}/bin/s254r-derived-controls)"
 
                   field() {
                     printf '%s\n' "$identity" \

@@ -61,7 +61,7 @@ Each page: the command and its flags, what it prints, its exit codes and refusal
 | sign outside the run (bundle, Singular `wallet sign`, `submit`) | `references/journey-external-signing.md` |
 | the 9 December demo, step by step | `references/demo-452.md` |
 | which commands you may run yourself in advisor mode, and what you never read | `references/read-only-and-secrets.md` |
-| what a refusal or an exit code means | `references/refusals-and-exit-codes.md` |
+| what a refusal or an exit code means, or a provider's request limit (`RateLimited`) | `references/refusals-and-exit-codes.md` |
 | a submission failed to reach the chain | `references/koios-recovery.md` |
 
 ## Before any signature

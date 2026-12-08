@@ -47,6 +47,35 @@ Sources: the help of `singular submit` ("Output and exit status"), the help of `
 | `a bundle … refused by name` (`singular wallet sign`) | wallet sign | the bundle's identities, deadlines or signers disagree with its transactions, or the vault's address is not among the signers: nothing was written | exit 1 |
 | a body "the tip has expired" (`singular submit`) | submit | the bundle's window ended: rebuild (stage again) | before the first send |
 
+## The provider's request limit (`RateLimited`)
+
+Source: a preprod run of 8 December, where from the evening on the reads of the public Koios stopped this way (its answers were HTTP 429 with the text `Exceeded Tier Limit`, a used-up daily allowance), and the code of `deployment-koios` that raises it.
+
+**What the person sees.** The chain service refused the command's reads because of its request limit (the command asked five times before it gave up: `failureAttempts = 5`). Three forms of the same stop:
+
+1. **On the tag, today, for the reads a command makes through the checkpoint derivation** (observed on `registry fold` without `--pending` and on `registry return`): no summary line, no class, no receipt and no sentence about what was submitted, only
+
+   ```
+   ckeri: Uncaught exception ghc-internal:GHC.Internal.IO.Exception.IOException:
+   user error (the provider could not be read: BackendReadFailure "ClientFailure {failureCall = CallAssetInfo, failureAttempts = 5, failureReason = RateLimited Nothing}")
+   HasCallStack backtrace:
+     ioError, called at deployment-koios/Cardano/KERI/Deployment/RegistryDerivation.hs:221:37 in …
+   ```
+
+   This output does **not** say whether anything was submitted, and prints no `receipt:` line: read it as "unknown", never as "nothing was sent".
+2. **On the tag, for a read that comes earlier** (observed on `registry fold` without `--pending`, once): the summary exists, with the class `client-refusal` (exit 10), `reason: ckeri: registry fold stopped, the provider could not be read: BackendReadFailure "ClientFailure {failureCall = CallCliProtocolParams, failureAttempts = 5, failureReason = RateLimited Nothing}"`, then `nothing was submitted; nothing was spent` and a `receipt:` line. This one states that nothing was sent, and the receipt is the proof.
+3. **If a later build ends this failure as an outcome of its own** it reads `registry <command> node-unavailable (… s)`, exit 12, with the same `BackendReadFailure` reason. When that line appears, name it first: it is the form the program is meant to print, and its class (`node-unavailable`: the provider could not be reached or answered with an error) is the meaning. What is described in 1 is what the tag prints today.
+
+**What it is not.** Not a refusal of the person's command, not a wrong flag, not a lack of funds, and nothing in the person's files is wrong. The provider is the one that stopped.
+
+**The rule: never a blind retry.** Do not give the same command again, and do not give a wait-and-retry of your own (a wait-and-retry is nobody's documented fix: a daily allowance does not come back in minutes, and every retry spends more of it).
+
+1. **Find out whether anything was submitted before anything is run again.**
+   - A **write that prints a summary** (form 2 and 3): its `receipt:` file says what it did; read the outcome line and the `reason:` and trust the sentence `nothing was submitted; nothing was spent` where it is there.
+   - A **command with no summary** (form 1, observed on `registry fold` and `registry return`): there is no receipt of this run. For a failure of a submission the rule of `koios-recovery.md` applies and nothing is built, staged or signed anew. For the booking, fold and return steps of the demo the answer is on the chain: the **checkpoint read** (`ckeri checkpoint --aid <AID>`, step 11) for a booking or a fold, and the **fold's own listing** (`ckeri registry fold --vault folder.vault`, step 7) for a request still waiting; for a return, the refund appears in the returner's and the refund address's balances (the explorer page of step 1). Each of these reads needs the provider too: while it answers `RateLimited` the question is not answered.
+2. **Run the same command again only when the check shows that nothing was sent, and only once the provider answers again.** The test that the provider answers is one read that signs nothing (`ckeri checkpoint --aid <AID>`): it prints its report, or the provider's refusal again.
+3. **If the provider stays refused, stop** and tell the organisers: say which step stopped, paste the output as it is, and say that nothing further was run. The record of that step is "not observed". Do not try another provider or another address, and do not change anything else.
+
 ## Where a refusal is observed
 
 Say it to the person in these words: **in the command, before any transaction** (nothing was staged, signed or sent); **during the node's evaluation** (the transaction was built and the evaluation refused it, nothing was sent); **on the chain** (the ledger refused it, or it landed). The refusals in the table marked "before any transaction" are the first kind.

@@ -2071,7 +2071,11 @@
                   # not from this recipe: the census binary is wired to the same
                   # live blueprint as the deployment suite and emits what it
                   # would publish.
-                  identity="$(KERI_REGISTER_IDENTITY=1 \
+                  # The blueprint is the pinned one whatever the caller exports:
+                  # the wrapper takes a caller's KERI_CHECKPOINT_BLUEPRINT for the
+                  # census controls, and this recipe is not one of them.
+                  identity="$(KERI_CHECKPOINT_BLUEPRINT=${keriDeployedBlueprintPath} \
+                    KERI_REGISTER_IDENTITY=1 \
                     ${e2eWiring.derivedControls}/bin/s254r-derived-controls)"
 
                   field() {

@@ -1,26 +1,43 @@
 <!--
 Sync impact report, 2026-12-08: 2.2.0 -> 2.3.0. Minor: the benefactor role
 and the reason it exists are added to principle VI, which materially expands
-it; two of its corollaries are corrected to the accepted model. No principle
-is added or removed.
+it, and the role is named in principle XII; three corollaries of principle VI
+are corrected to the accepted model. No principle is added or removed.
 Authority: the ruling of 2026-10-30 that a checkpoint has no owner exit,
 entry 2 of the Lean correspondence register (#435). The Lean followed in #493
 (PR #494) and the validators in #495; the operator asked on 2026-12-08 for
 this text to follow and ruled on PR #671: "this is not a squatter, this is a
 benefactor"; "some entities will be totally unwilling to control their
 identities on Cardano, and so the benefactor is a critical role against
-unwilling entities that potentially are the entities that produce ACDCs."
-Amended: the corollary on duplicate projections no longer relies on the owner
-close (someone other than the controller who books an identifier is a
-benefactor, a role that exists because some entities, issuers of ACDC
+unwilling entities that potentially are the entities that produce ACDCs.";
+"work on the leftovers in the Constitution. I think the findings are correct,
+and we have to make it consistent."
+Amended, principle VI: the corollary on duplicate projections no longer relies
+on the owner close (someone other than the controller who books an identifier
+is a benefactor, a role that exists because some entities, issuers of ACDC
 credentials among them, will never act on Cardano; the benefactor pays the
 deposit and the fees on the controller's behalf and gains no control, nothing
-is redeemable, and takeover by a leaked historical key is referred to
-principle XIV); the example
-in the corollary on transaction context names the conviction settlement
-instead of the removed owner close; the precedence note names entry 2.
-Dependent guidance: none. AGENTS.md, CLAUDE.md, the PR template and the Spec
-Kit templates do not mention the owner close or the deposit.
+is redeemable; the booking also funds the freeze bond and the initial pool and
+fixes the refund address, with the open design question #672 named; takeover
+by a leaked historical key is referred to principle XIV). The corollary on
+consumers is rewritten to the consumer model and retitled "consumers resolve
+by registry, not by existence": one checkpoint per identifier in a registry,
+read by the registry's active token; its rule preferring the projection the
+controller had advanced has no counterpart in the model. The example in the
+corollary on transaction context names the conviction settlement instead of
+the removed owner close. The precedence note names entry 2.
+Amended, principle XII: the benefactor is named among the roles; the
+application validates a request at booking, whether the controller or a
+benefactor books; the clause on gathered evidence covers the benefactor.
+Amended, principle XIV: the pointer to the closed #627 is replaced by the
+implementation (PR #630) and the preprod evidence (#629).
+Amended, Governance: the list of recorded instructions adds 2026-10-30,
+2026-12-03 and 2026-12-08.
+Dependent guidance not synchronized here: AGENTS.md (CLAUDE.md links to it),
+the prose of lean/CardanoKeri/Application.lean and the design pages
+registry-as-mpfs, singular-package-boundary, super-watcher, trust-model and
+user-experience still say that the controller books the registration. The PR
+template and the Spec Kit templates need no change.
 -->
 <!--
 Sync impact report, 2026-12-03: 2.1.0 -> 2.2.0. Operator ruling in #627.
@@ -146,14 +163,21 @@ and keeps its checkpoint current from what the entity already publishes,
 its signed key event log and its witnesses' receipts, with no
 participation from the entity: this is the projection this principle
 opens with, made from evidence the benefactor gathers by itself
-(principle XII). The benefactor pays the deposit and the fees on the
-controller's behalf and gains no control over the identifier. The
-checkpoint carries the keys of the signed key event log, only a rotation
-signed by the controller's keys advances it, and nobody can close it: a
-checkpoint is alive until it is convicted. The deposit has no exit for
-whoever paid it; it leaves the checkpoint only at a conviction, to the
-convictor. There is nothing to redeem. The controller loses nothing by
-it and can advance the checkpoint.
+(principle XII). The benefactor gains no control over the identifier.
+The checkpoint carries the keys of the signed key event log, only a
+rotation signed by the controller's keys advances it, and nobody can
+close it: a checkpoint is alive until it is convicted. The controller
+loses nothing by it and can advance the checkpoint.
+
+The benefactor pays the deposit and the fees on the controller's behalf.
+The deposit has no exit for whoever paid it; it leaves the checkpoint
+only at a conviction, to the convictor. There is nothing to redeem. The
+booking also funds the freeze bond and the initial pool, and it names
+the refund address, which is fixed for the life of the checkpoint: it
+stays the first benefactor's, whoever tops the pool up or clears a
+freeze later. What becomes of these funds when the controller forks its
+own history is an unresolved design question,
+[issue #672](https://github.com/lambdasistemi/cardano-keri/issues/672).
 
 The deposit bears on that case only, a booking paid by someone other
 than the controller. Taking an identifier over with a leaked historical
@@ -163,12 +187,21 @@ Registries created since
 [PR #630](https://github.com/lambdasistemi/cardano-keri/pull/630)
 enforce that principle; older registries do not.
 
-**Corollary — consumers disambiguate by use, not by existence.** Where
-two UTxOs project one AID, the resolution rule prefers the projection
-the controller has actually advanced; a squatted duplicate is frozen
-at seq 0 by construction. The KEL decides and the chain reflects, so
-a consumer that resolves "the checkpoint for this AID" resolves it by
-use rather than by counting candidates.
+**Corollary — consumers resolve by registry, not by existence** (amended
+2026-12-08 to follow the accepted model; until then this corollary was
+titled "consumers disambiguate by use, not by existence" and preferred,
+among several projections of one AID, the one the controller had
+advanced). A registry holds one checkpoint per identifier: the output at
+the checkpoint validator's address that holds the registry's active
+token for that identifier. A relying party selects the registry it
+trusts and reads that checkpoint; it does not choose among candidates,
+and an output without that token is no checkpoint of that registry.
+Checkpoints of one identifier in different registries are separate
+projections, each read under its own registry. Who registered a
+checkpoint changes nothing for a consumer: one registered by a
+benefactor advances on any rotation signed by the controller's keys, and
+"frozen" names only the state of a checkpoint whose freeze bond has been
+taken. The KEL decides and the chain reflects.
 
 **Corollary — transaction context is NOT identity state.** Binding a
 payee key hash, a refund address, or a spent `TxOutRef` originates
@@ -281,10 +314,12 @@ alignment of principle VIII. Publishing this amendment resolves none of the
 entries already in the register.
 
 ### XII. Roles Meet Only on the Chain (NON-NEGOTIABLE)
-The parties of the protocol are roles: the controller who registers and
-operates an identity, the folder who processes a registry's pending requests,
-the hunter who relays a rotation or a freeze, the convictor, whoever returns
-an expired request, and the relying party who reads. **There is no
+The parties of the protocol are roles: the controller who operates an identity
+and may register it, the benefactor who registers an identity it does not
+control and keeps its checkpoint current (principle VI), the folder who
+processes a registry's pending requests, the hunter who relays a rotation or a
+freeze, the convictor, whoever returns an expired request, and the relying
+party who reads. **There is no
 communication between roles aside from the chain.** A step performed by one
 role MUST NOT depend on anything another role hands over off chain: no file,
 event, proof, datum, list or message. Whatever a later step needs from an
@@ -296,8 +331,9 @@ it.
   the chain is later asked to settle. Every step of the protocol is a
   transaction the validators judge by themselves.
 - **The application mint carries the burden of proof.** Everything the
-  application has to validate about a request is validated when the
-  controller books, before the approval is minted: the inception first, with
+  application has to validate about a request is validated at booking,
+  whether the controller or a benefactor books, before the approval is
+  minted: the inception first, with
   its signatures and receipts, the refund binding, the bonds and the complete
   initial datum. A request on chain is already admitted and carries what its
   processing delivers.
@@ -309,8 +345,8 @@ it.
   its approval from public chain data; `ckeri` wraps Singular's fold and holds
   no fold logic of its own.
 - **Evidence a role gathers by itself is not a message between roles.** Events
-  of a KERI log that a hunter or a convictor obtains from the log's public
-  witnesses are that role's own input. Where a step relies on such evidence,
+  of a KERI log that a benefactor, a hunter or a convictor obtains from the
+  log's public witnesses are that role's own input. Where a step relies on such evidence,
   the model MUST declare it as a premise and name the transaction and the
   role that discharge it. A premise left opaque with no such declaration is a
   fault of the model.
@@ -361,8 +397,14 @@ the history through its tip.
 This protection starts in newly created registries. Old registries are abandoned.
 There is no migration, inherited admission, or policy epoch. A consumer seeking
 this assurance must identify the new registry whose policy qualified the tip.
-[Issue #627](https://github.com/lambdasistemi/cardano-keri/issues/627) tracks
-implementation correspondence. Affected authorization claims remain held under VIII.
+[Issue #627](https://github.com/lambdasistemi/cardano-keri/issues/627) settled
+the design and [PR #630](https://github.com/lambdasistemi/cardano-keri/pull/630)
+implements it in the validators, the builders and `ckeri`. The preprod
+evidence of a registry created under it, its identity, its fault bound and its
+transactions, is the subject of
+[issue #629](https://github.com/lambdasistemi/cardano-keri/issues/629).
+Affected authorization claims remain held under VIII until the register
+records their release.
 See [Joint Confirmed Witness Rotation, §11.5.2](https://raw.githubusercontent.com/SmithSamuelM/Papers/master/whitepapers/KERI_WP_2.x.web.pdf#page=101).
 
 ## Constraints
@@ -396,7 +438,8 @@ See [Joint Confirmed Witness Rotation, §11.5.2](https://raw.githubusercontent.c
 
 This constitution gates all spec/plan/tasks decisions: a plan that
 violates a principle is reworked, not excepted. It records the operator's
-instructions of 2026-09-11 and 2026-11-24 and supersedes conflicting repository guidance and
+instructions of 2026-09-11, 2026-10-30, 2026-11-24, 2026-12-03 and 2026-12-08
+and supersedes conflicting repository guidance and
 prior owner interpretations; an agent or reviewer cannot grant itself an
 exception, and only a later explicit ruling amends it. Amendments are made
 by PR stating the authority, the rationale, the affected principles and the

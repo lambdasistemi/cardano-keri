@@ -1,5 +1,3 @@
-{-# LANGUAGE NumericUnderscores #-}
-
 {- |
 Module      : Cardano.KERI.CLI.Backend.LocalSpec
 Description : #177 Slice 1 T177-S1-3 local mutation/rollback coherence (RED)

@@ -1,5 +1,3 @@
-{-# LANGUAGE NumericUnderscores #-}
-
 {- |
 Module      : Cardano.KERI.CLI.Backend.EndpointSpec
 Description : #177 Slice 1 T177-S1-4 endpoint contract client (RED)

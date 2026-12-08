@@ -45,13 +45,6 @@ import Cardano.KERI.Deployment.AdvanceAttestationScripts (
     deriveAdvanceAttestation,
     deriveAttestedCheckpoint,
  )
-import Cardano.KERI.Deployment.EndpointBoardManifest (
-    frozenEndpointBoardPolicyId,
- )
-import Cardano.KERI.Deployment.Manifest (
-    Reference (..),
-    mkManifest,
- )
 import Cardano.KERI.Deployment.RegistryFixture (fixtureApplicationPolicy, fixtureRegistry)
 import Cardano.KERI.Deployment.Script (
     Blueprint (..),
@@ -185,7 +178,7 @@ withFixture = do
     programs <- either fail pure (compiledPrograms value)
     blueprint <- loadBlueprint path >>= either fail pure
     artifacts <- either fail pure (deriveV1Scripts fixtureRegistry fixtureApplicationPolicy blueprint)
-    predecessor <- either fail pure (decodeHex frozenEndpointBoardPolicyId)
+    predecessor <- either fail pure (decodeHex deployedBoardPolicyId)
     board <-
         either
             fail
@@ -455,23 +448,14 @@ registerAritySpec = beforeAll withFixture $
                 `shouldBe` []
             applied <- registerArguments fixture
             length applied `shouldBe` declaredCount fixture
-            -- 3. The serialized manifest surface carries exactly one
-            --    version-shaped key.  It is retained, not cut: the deployed
-            --    preprod manifest carries this field and must keep parsing.
-            manifest <-
-                either
-                    fail
-                    pure
-                    ( mkManifest
-                        "https://github.com/lambdasistemi/cardano-keri"
-                        (T.replicate 40 "0")
-                        "blueprint-digest"
-                        "2026-08-13T00:00:00Z"
-                        (fixtureArtifacts fixture)
-                        (references (fixtureArtifacts fixture))
-                    )
-            sort (versionShapedKeys (Aeson.toJSON manifest))
-                `shouldBe` ["checkpointVersion"]
+
+{- | The policy id of the deployed (frozen) predecessor board, the argument the
+target board program is applied to. A test constant: the module that used to
+own it is gone.
+-}
+deployedBoardPolicyId :: Text
+deployedBoardPolicyId =
+    "54494f8a1b2930241b7b9fa010f61f2cf6307daabfab69efbf91210c"
 
 boardTargetApplicationSpec :: Spec
 boardTargetApplicationSpec =
@@ -487,7 +471,7 @@ boardTargetApplicationSpec =
                         "endpoint_board.endpoint_board.mint"
                         blueprint
                     )
-            predecessor <- either fail pure (decodeHex frozenEndpointBoardPolicyId)
+            predecessor <- either fail pure (decodeHex deployedBoardPolicyId)
             artifact <-
                 either fail pure (deriveBoardScript predecessor blueprint)
             arguments <-
@@ -1133,25 +1117,6 @@ leading underscore, so both spellings count.
 isVersionShaped :: Text -> Bool
 isVersionShaped title = "version" `T.isInfixOf` T.toLower title
 
--- | Every object key anywhere in a JSON value whose name mentions a version.
-versionShapedKeys :: Aeson.Value -> [Text]
-versionShapedKeys (Aeson.Object object) =
-    filter isVersionShaped (map Key.toText (KeyMap.keys object))
-        <> concatMap versionShapedKeys (KeyMap.elems object)
-versionShapedKeys (Aeson.Array items) =
-    concatMap versionShapedKeys items
-versionShapedKeys _ = []
-
--- | Distinct placeholder references, one per published artifact.
-references :: [ScriptArtifact] -> [(Text, Reference)]
-references artifacts =
-    [ (artifactName artifact, Reference (referenceId index) 0)
-    | (index, artifact) <- zip [0 :: Int ..] artifacts
-    ]
-  where
-    referenceId index =
-        T.justifyRight 64 '0' (T.pack (show index))
-
 isLeft :: Either a b -> Bool
 isLeft = either (const True) (const False)
 
@@ -1637,13 +1602,6 @@ without amending this table fails the control.
 declaredVersions :: [CensusRow]
 declaredVersions =
     [ CensusRow (deploymentModule "AdvanceAttestationScripts") "v1CheckpointVersion" 3
-    , CensusRow (deploymentModule "EndpointBoard") "replyVersion" 2
-    , CensusRow (deploymentModule "EndpointBoard") "validateEventVersion" 4
-    , CensusRow (deploymentModule "EndpointBoard") "version" 2
-    , CensusRow
-        (deploymentModule "EndpointBoardManifest")
-        "endpointBoardManifestSchemaVersion"
-        4
     , CensusRow (deploymentModule "RegistryFiles") "RecordUnknownSchemaVersion" 2
     , CensusRow (deploymentModule "RegistryFiles") "legacySchemaVersion" 4
     , CensusRow (deploymentModule "RegistryFiles") "recordSchemaVersion" 6
@@ -1651,9 +1609,6 @@ declaredVersions =
     , CensusRow (deploymentModule "RegistrySnapshot") "SnapshotUnknownSchemaVersion" 2
     , CensusRow (deploymentModule "RegistrySnapshot") "schemaVersion" 5
     , CensusRow (deploymentModule "RegistrySnapshot") "version" 3
-    , CensusRow (deploymentModule "Manifest") "manifestSchemaVersion" 4
-    , CensusRow (deploymentModule "Manifest") "parameterCheckpointVersion" 3
-    , CensusRow (deploymentModule "Manifest") "v1CheckpointVersion" 2
     , CensusRow deploymentScriptPath "v1CheckpointVersion" 7
     , CensusRow deploymentScriptPath "version" 8
     , CensusRow deploymentScriptPath "versionTag" 2

@@ -5,13 +5,11 @@ import Cardano.KERI.Deployment.AttestationBoundarySpec qualified as AttestationB
 import Cardano.KERI.Deployment.AttestedRegistrySpec qualified as AttestedRegistrySpec
 import Cardano.KERI.Deployment.BountyEntitlementSpec qualified as BountyEntitlementSpec
 import Cardano.KERI.Deployment.ChainIndexSpec qualified as ChainIndexSpec
-import Cardano.KERI.Deployment.EndpointBoardSpec qualified as EndpointBoardSpec
 import Cardano.KERI.Deployment.KELSpec qualified as KELSpec
 import Cardano.KERI.Deployment.KoiosReadsSpec qualified as KoiosReadsSpec
 import Cardano.KERI.Deployment.KoiosRegistryRuntimeSpec qualified as KoiosRegistryRuntimeSpec
 import Cardano.KERI.Deployment.KoiosSettlementSpec qualified as KoiosSettlementSpec
 import Cardano.KERI.Deployment.KoiosSubmissionSpec qualified as KoiosSubmissionSpec
-import Cardano.KERI.Deployment.ManifestSpec qualified as ManifestSpec
 import Cardano.KERI.Deployment.ReadSettingsBuiltSpec qualified as ReadSettingsBuiltSpec
 import Cardano.KERI.Deployment.RegistrationEvidenceSpec qualified as RegistrationEvidenceSpec
 import Cardano.KERI.Deployment.RegistryAdvanceEvaluationSpec qualified as RegistryAdvanceEvaluationSpec
@@ -99,7 +97,6 @@ main = do
 suite :: IO ()
 suite = hspec $ do
     ChainIndexSpec.spec
-    EndpointBoardSpec.spec
     SpellingExportSpec.spec
     RegistryBudgetSpec.spec
     KELSpec.spec
@@ -111,7 +108,6 @@ suite = hspec $ do
     KoiosRegistryRuntimeSpec.spec
     KoiosSettlementSpec.spec
     KoiosSubmissionSpec.spec
-    ManifestSpec.spec
     BountyEntitlementSpec.spec
     RegistryScriptsSpec.spec
     AttestationBoundarySpec.spec

@@ -17,8 +17,6 @@ import Cardano.KERI.ChainQuery.Interpreter (
     runChainQuery,
  )
 import Cardano.KERI.ChainQuery.Program (
-    boardCatalog,
-    boardCatalogWithOutputs,
     currentCheckpoint,
     liveCheckpoints,
     outputAt,
@@ -27,8 +25,6 @@ import Cardano.KERI.ChainQuery.Program (
     storeWatermark,
  )
 import Cardano.KERI.ChainQuery.Types (
-    BoardEntry,
-    BoardLocator (..),
     ChainAssetUtxo (..),
     ChainQueryError (..),
     ChainReference,
@@ -57,14 +53,13 @@ import Test.Hspec (
 
 spec :: Spec
 spec = describe "Cardano.KERI.ChainQuery.Program" $ do
-    it "composes all six operations in the declared order (RQ-257-01/02)" $ do
+    it "composes all five operations in the declared order (RQ-257-01/02)" $ do
         callLog <- newIORef []
         let interpreter = loggingInterpreter callLog
             program = do
                 _ <- currentCheckpoint testCheckpointLocator testAid
                 _ <- liveCheckpoints testCheckpointLocator
                 _ <- referenceScripts [canonicalHashHex 0x02, canonicalHashHex 0x03]
-                _ <- boardCatalog testBoardLocator
                 _ <- payerUtxos [canonicalAddress 0x04]
                 storeWatermark
         result <- runChainQuery interpreter program
@@ -74,7 +69,6 @@ spec = describe "Cardano.KERI.ChainQuery.Program" $ do
             `shouldBe` [ "currentCheckpoint"
                        , "liveCheckpoints"
                        , "referenceScripts"
-                       , "boardCatalog"
                        , "payerUtxos"
                        , "storeWatermark"
                        ]
@@ -100,7 +94,7 @@ spec = describe "Cardano.KERI.ChainQuery.Program" $ do
             program = do
                 _ <- currentCheckpoint testCheckpointLocator testAid
                 _ <- referenceScripts [canonicalHashHex 0x02]
-                boardCatalog testBoardLocator
+                payerUtxos [canonicalAddress 0x04]
         result <- runChainQuery interpreter program
         case result of
             Left (ProviderFailure _) -> pure ()
@@ -109,8 +103,6 @@ spec = describe "Cardano.KERI.ChainQuery.Program" $ do
         reverse calls `shouldBe` ["currentCheckpoint", "referenceScripts"]
 
     exactOutputOperation
-
-    boardOutputsOperation
 
 {- | \#262 RQ-262-03\/DATA-INV-262-01: a concrete locator is validated the
 moment the operation is BUILT, so an invalid one never becomes an operation
@@ -182,62 +174,18 @@ rejectsWithoutDispatch (label, txIdHex, index) = do
     calls <- readIORef callLog
     calls `shouldBe` []
 
-{- | \#262 RQ-262-02\/DATA-INV-262-05: the board\/output operation is one
-dispatch like every other, and a failing interpreter answer short-circuits
-the program rather than falling through to another operation or another
-provider.
--}
-boardOutputsOperation :: Spec
-boardOutputsOperation =
-    describe
-        "#262 boardCatalogWithOutputs -- board/output operation, RED against \
-        \the closed test-local stand-in"
-        $ do
-            it "dispatches exactly one operation for a valid locator" $ do
-                callLog <- newIORef []
-                result <-
-                    capBoardOutputs
-                        redAlgebraCapabilities
-                        (loggingInterpreter callLog)
-                        (canonicalHashHex 0x01)
-                        (canonicalAddress 0x01)
-                case result of
-                    Right _ -> pure ()
-                    Left err -> fail ("expected the operation to resolve, got " <> show err)
-                calls <- readIORef callLog
-                reverse calls `shouldBe` ["boardCatalogWithOutputs"]
-
-            it "never reaches the interpreter for an invalid board locator" $ do
-                callLog <- newIORef []
-                result <-
-                    capBoardOutputs
-                        redAlgebraCapabilities
-                        (loggingInterpreter callLog)
-                        "not-a-policy-id"
-                        (canonicalAddress 0x01)
-                case result of
-                    Left (InvalidLocator _) -> pure ()
-                    other -> fail ("expected an InvalidLocator, got " <> show other)
-                calls <- readIORef callLog
-                calls `shouldBe` []
-
-{- | The two \#262 operations as one test-local adapter, taking the locator's
+{- | The \#262 operation as one test-local adapter, taking the locator's
 own PIECES rather than a locator value so the field types are identical
 before and after implementation: RED closes them with a stand-in, GREEN
 eta-expands them onto the real smart constructors, and no property body
 above changes between the two.
 -}
-data AlgebraCapabilities = AlgebraCapabilities
+newtype AlgebraCapabilities = AlgebraCapabilities
     { capExactOutput ::
         ChainQueryInterpreter IO ->
         Text ->
         Int ->
         IO (Either ChainQueryError ChainAssetUtxo)
-    , capBoardOutputs ::
-        ChainQueryInterpreter IO ->
-        Text ->
-        Text ->
-        IO (Either ChainQueryError [(BoardEntry, ChainAssetUtxo)])
     }
 
 redAlgebraCapabilities :: AlgebraCapabilities
@@ -248,13 +196,6 @@ redAlgebraCapabilities =
                 <$> runChainQuery
                     interpreter
                     (outputAt OutputLocator{outputLocatorTxId = txIdHex, outputLocatorIndex = index})
-        , capBoardOutputs = \interpreter policyId address ->
-            acquired
-                <$> runChainQuery
-                    interpreter
-                    ( boardCatalogWithOutputs
-                        BoardLocator{boardLocatorPolicyId = policyId, boardLocatorAddress = address}
-                    )
         }
 
 {- | Flatten the eager-rejection layer into the interpreter-result layer. An
@@ -290,13 +231,6 @@ testCheckpointLocator =
         , checkpointLocatorAddress = canonicalAddress 0x00
         }
 
-testBoardLocator :: BoardLocator
-testBoardLocator =
-    BoardLocator
-        { boardLocatorPolicyId = canonicalHashHex 0x01
-        , boardLocatorAddress = canonicalAddress 0x01
-        }
-
 canonicalHashHex :: Word8 -> Text
 canonicalHashHex byte = TE.decodeUtf8 (convertToBase Base16 (BS.replicate 28 byte))
 
@@ -323,8 +257,6 @@ loggingInterpreterWith callLog referenceScriptsOp =
         (\_ _ -> loggedCall callLog "currentCheckpoint" (pure Nothing))
         (\_ -> loggedCall callLog "liveCheckpoints" (pure []))
         referenceScriptsOp
-        (\_ -> loggedCall callLog "boardCatalog" (pure []))
-        (\_ -> loggedCall callLog "boardCatalogWithOutputs" (pure []))
         (\_ -> loggedCall callLog "payerUtxos" (pure []))
         (\_ -> loggedCall callLog "outputAt" (pure sampleOutput))
         (loggedCall callLog "storeWatermark" (pure Cold))

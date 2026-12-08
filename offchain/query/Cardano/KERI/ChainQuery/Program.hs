@@ -5,7 +5,7 @@ Module      : Cardano.KERI.ChainQuery.Program
 Description : The minimal provider-neutral free chain-query program (#257, #262)
 
 The snapshot-read operation families of #257 (DAT-257-OP) plus the
-exact-output and board-with-output families of #262 (MOD-262-QUERY), each
+exact-output family of #262 (MOD-262-QUERY), each
 with its typed continuation. A 'ChainQuery' value carries no provider
 configuration, URL, token, database handle, or 'IO' effect — it is composed
 with ordinary 'Monad'\/'Applicative' syntax and only gains meaning once
@@ -21,13 +21,11 @@ module Cardano.KERI.ChainQuery.Program (
     currentCheckpoint,
     liveCheckpoints,
     referenceScripts,
-    boardCatalog,
     payerUtxos,
     storeWatermark,
 
-    -- * Smart operations (FUN-262-OUTPUT, FUN-262-BOARD-OUTPUTS)
+    -- * Smart operations (FUN-262-OUTPUT)
     outputAt,
-    boardCatalogWithOutputs,
 
     -- * Interpretation (for "Cardano.KERI.ChainQuery.Interpreter" only)
     foldChainQuery,
@@ -36,8 +34,6 @@ module Cardano.KERI.ChainQuery.Program (
 
 import Cardano.KERI.ChainQuery.Types (
     ActiveCheckpoint,
-    BoardEntry,
-    BoardLocator,
     ChainAssetUtxo,
     ChainQueryError,
     ChainReference,
@@ -46,7 +42,6 @@ import Cardano.KERI.ChainQuery.Types (
     ColdOr,
     OutputLocator,
     validAid,
-    validBoardLocator,
     validCheckpointLocator,
     validOutputLocator,
     validPayerAddresses,
@@ -62,8 +57,6 @@ data ChainQueryF next
     = CurrentCheckpoint !CheckpointLocator !Text (Maybe ActiveCheckpoint -> next)
     | LiveCheckpoints !CheckpointLocator ([ActiveCheckpoint] -> next)
     | ReferenceScripts ![Text] ([ChainReference] -> next)
-    | BoardCatalog !BoardLocator ([BoardEntry] -> next)
-    | BoardCatalogWithOutputs !BoardLocator ([(BoardEntry, ChainAssetUtxo)] -> next)
     | PayerUtxos ![Text] ([ChainAssetUtxo] -> next)
     | OutputAt !OutputLocator (ChainAssetUtxo -> next)
     | StoreWatermark (ColdOr ChainWatermark -> next)
@@ -73,8 +66,6 @@ instance Functor ChainQueryF where
         CurrentCheckpoint locator aid k -> CurrentCheckpoint locator aid (f . k)
         LiveCheckpoints locator k -> LiveCheckpoints locator (f . k)
         ReferenceScripts hashes k -> ReferenceScripts hashes (f . k)
-        BoardCatalog locator k -> BoardCatalog locator (f . k)
-        BoardCatalogWithOutputs locator k -> BoardCatalogWithOutputs locator (f . k)
         PayerUtxos addrs k -> PayerUtxos addrs (f . k)
         OutputAt locator k -> OutputAt locator (f . k)
         StoreWatermark k -> StoreWatermark (f . k)
@@ -135,13 +126,6 @@ referenceScripts hashes =
         Left err -> pure (Left err)
         Right () -> Right <$> liftOp (ReferenceScripts hashes id)
 
--- | FUN-257-BOARD: the authenticated endpoint-board catalog.
-boardCatalog :: BoardLocator -> ChainQuery (Either ChainQueryError [BoardEntry])
-boardCatalog locator =
-    case validBoardLocator locator of
-        Left err -> pure (Left err)
-        Right () -> Right <$> liftOp (BoardCatalog locator id)
-
 {- | FUN-257-PAYER: every live UTxO at the given payer addresses. An empty
 address SELECTOR is invalid (NOTE-020 mandate ruling: DAT-257-OP requires a
 non-empty set of ledger addresses), distinct from a non-empty selector's
@@ -176,24 +160,6 @@ outputAt locator =
     case validOutputLocator locator of
         Left err -> pure (Left err)
         Right () -> Right <$> liftOp (OutputAt locator id)
-
-{- | FUN-262-BOARD-OUTPUTS: the authenticated endpoint-board catalog with the
-complete neutral output of each entry's own row, as ONE all-or-nothing
-observation (RQ-262-02\/DATA-INV-262-03).
-
-Deliberately a distinct operation rather than 'boardCatalog' followed by an
-'outputAt' per entry. A write verb that spends a board record must see the
-entry and the row it is about to spend in the same observation; resolving
-them as N+1 separate operations would let an interpreter answer them from
-different states, and would make the identity agreement between an entry and
-its output a caller's obligation instead of the operation's own guarantee.
--}
-boardCatalogWithOutputs ::
-    BoardLocator -> ChainQuery (Either ChainQueryError [(BoardEntry, ChainAssetUtxo)])
-boardCatalogWithOutputs locator =
-    case validBoardLocator locator of
-        Left err -> pure (Left err)
-        Right () -> Right <$> liftOp (BoardCatalogWithOutputs locator id)
 
 -- | FUN-257-WATERMARK: the provider's current slot\/hash watermark.
 storeWatermark :: ChainQuery (ColdOr ChainWatermark)

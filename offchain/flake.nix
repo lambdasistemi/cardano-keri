@@ -42,14 +42,9 @@
       url = "path:../docs/assets/swagger";
       flake = false;
     };
-    # #219 A4 follow-up: ManifestSpec.hs's board-manifest-integrity check
-    # (added restructuring the live board-policy assertion into a
-    # manifest-integrity check, per A-009) reads the committed
-    # deploy/preprod/board-manifest.json — repo-root, outside offchain/'s
-    # own `src`, same reasoning as `onchain`/`docsSwagger` above. Sourced as
-    # its own flake input and passed via an env var (mirrors how `blueprint`
-    # itself reaches deploymentTestsRunner) rather than a symlink, which
-    # cannot survive haskell.nix re-rooting `src` into its own store copy.
+    # deploy/preprod as its own flake input (repo-root, outside offchain/'s own
+    # `src`). No consumer remains since the endpoint board's read side was
+    # removed; the input stays only because dropping it rewrites flake.lock.
     deployPreprod = {
       url = "path:../deploy/preprod";
       flake = false;
@@ -402,24 +397,6 @@
           # generation.
           keriDeployedBlueprintPath = "${./deployed-generation/plutus.json}";
 
-          # #263 (DAT-263-BOARD-BINDING / EDGE-263-04): the RECOVERED deployed
-          # endpoint-board artifact, bound separately from
-          # `KERI_CHECKPOINT_BLUEPRINT` and never aliased to it. That blueprint
-          # is the current source build under the pinned aiken 1.1.23
-          # toolchain; its endpoint-board validator hashes to `398a358a…`, not
-          # to the deployed `54494f8a…`, so substituting it would silently
-          # prove the wrong program. The artifact lives at repo-root
-          # `deploy/preprod/`, outside this flake's own `src`, so it arrives
-          # through the existing `deployPreprod` input exactly as
-          # `board-manifest.json` already does. Every consumer below fails
-          # closed on an empty or missing value rather than falling back.
-          keriBoardBlueprintPath =
-            "${inputs.deployPreprod}/endpoint-board-blueprint.json";
-
-          # The board manifest the packaged runners export (`deploymentTestsRunner`, `derivedControls`): the development shell
-          # must observe the same value, or the endpoint-board example passes under one command and fails under the other.
-          keriBoardManifestPath = "${inputs.deployPreprod}/board-manifest.json";
-
           # One strict-PATH app that proves the focused cli-tests suite passes
           # AND the packaged `ckeri` binary's read surface holds (`status`,
           # `checkpoint`) and the first deployment's commands and flags are
@@ -523,11 +500,11 @@
               # silently degrade this instrument into "fails for some other
               # reason". Keep both fixtures at the current field count.
               routes=(
-                "construction:built = ChainQueryInterpreter u u u u u u u (u u) u u where u = undefined"
+                "construction:built = ChainQueryInterpreter u u u u u (u u) u u where u = undefined"
                 "update:updated i = i { interpretPayerUtxos = undefined }"
                 "explicit-field:field ChainQueryInterpreter{interpretPayerUtxos = op} = op"
                 "puns:puns ChainQueryInterpreter{interpretReferenceScripts} = interpretReferenceScripts"
-                "positional:positional (ChainQueryInterpreter _ _ _ _ _ op _ _ _ _) = op"
+                "positional:positional (ChainQueryInterpreter _ _ _ op _ _ _ _) = op"
                 "extract-and-invoke:invoked i = (case i of ChainQueryInterpreter{interpretPayerUtxos = op} -> op) []"
               )
               writeRoute() {
@@ -538,11 +515,11 @@
               {-# LANGUAGE NamedFieldPuns #-}
               module OpaqueAll where
               import Cardano.KERI.ChainQuery.Interpreter
-              built = ChainQueryInterpreter u u u u u u u (u u) u u where u = undefined
+              built = ChainQueryInterpreter u u u u u (u u) u u where u = undefined
               updated i = i { interpretPayerUtxos = undefined }
               field ChainQueryInterpreter{interpretPayerUtxos = op} = op
               puns ChainQueryInterpreter{interpretReferenceScripts} = interpretReferenceScripts
-              positional (ChainQueryInterpreter _ _ _ _ _ op _ _ _ _) = op
+              positional (ChainQueryInterpreter _ _ _ op _ _ _ _) = op
               invoked i = field i []
               BOUNDARY
               ghcbin=${project.shell.ghc}/bin/ghc
@@ -946,10 +923,6 @@
                 export KERI_HISTORICAL_ATTESTED_BLUEPRINT="${
                   ./attested-generation/plutus.json
                 }"
-                export KERI_BOARD_MANIFEST="${inputs.deployPreprod}/board-manifest.json"
-                # #263: the recovered deployed board artifact, distinct from
-                # the source-built checkpoint blueprint above.
-                export KERI_BOARD_BLUEPRINT="${inputs.deployPreprod}/endpoint-board-blueprint.json"
                 exec ${deploymentTestsExe}/bin/deployment-tests "$@"
               '';
             };
@@ -993,8 +966,6 @@
                 export KERI_HISTORICAL_ATTESTED_BLUEPRINT="${
                   ./attested-generation/plutus.json
                 }"
-                export KERI_BOARD_MANIFEST="${inputs.deployPreprod}/board-manifest.json"
-                export KERI_BOARD_BLUEPRINT="${inputs.deployPreprod}/endpoint-board-blueprint.json"
                 exec ${deploymentTestsExe}/bin/deployment-tests "$@"
               '';
             };
@@ -2233,13 +2204,6 @@
             KERI_ATTESTED_BLUEPRINT = keriBlueprintPath;
             KERI_HISTORICAL_ATTESTED_BLUEPRINT =
               "${./attested-generation/plutus.json}";
-            # #263: same reasoning as the line above -- the focused commands
-            # `nix develop -c cabal run deployment-tests` and
-            # `... deployment-tests` must observe the SAME board binding the
-            # permanent runners set, or a fixture would pass under one
-            # command and fail under the other.
-            KERI_BOARD_BLUEPRINT = keriBoardBlueprintPath;
-            KERI_BOARD_MANIFEST = keriBoardManifestPath;
           });
         };
     };

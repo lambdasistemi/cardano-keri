@@ -18,11 +18,6 @@ build-type:    Simple
 
 -- Committed keripy oracle fixtures, read hermetically by the unit-tests
 -- Keri68OracleSpec via Paths_cardano_keri (getDataFileName).
--- #240 N-045: exact byte copies of root deploy/preprod/*.json, hermetic
--- register-preflight fixtures (read by LocalRegistryStoreSpec and RegistryAwareDeploymentSpec; the offchain
--- flake's `${./.}` store source cannot contain its repository-parent
--- deploy/ directory). Named explicitly, not folded into an unrelated
--- wildcard.
 data-files:
   cli-test/golden/*.txt
   deployment-test/fixtures/*.cesr
@@ -31,8 +26,6 @@ data-files:
   deployment-test/fixtures/koios/*.cbor
   deployment-test/fixtures/koios/*.json
   deployment-test/fixtures/koios-recorded/*.json
-  deployment-test/fixtures/register-preflight-board-manifest.json
-  deployment-test/fixtures/register-preflight-m1-manifest.json
   deployment-test/fixtures/registry-v1/*.json
   deployment-test/fixtures/spelling-exports.sha256
   docs/assets/swagger/query-api.json
@@ -175,7 +168,6 @@ library deployment
     , cardano-tx-tools:tx-build
     , cardano-tx-tools:tx-sign-core
     , containers
-    , crypton
     , directory
     , filepath
     , memory                         >=0.18 && <0.19
@@ -193,11 +185,8 @@ library deployment
   exposed-modules:
     Cardano.KERI.AID.E2E.Datum
     Cardano.KERI.Deployment.AdvanceAttestationScripts
-    Cardano.KERI.Deployment.EndpointBoard
-    Cardano.KERI.Deployment.EndpointBoardManifest
     Cardano.KERI.Deployment.KEL
     Cardano.KERI.Deployment.LiveRuntime
-    Cardano.KERI.Deployment.Manifest
     Cardano.KERI.Deployment.NodeSocketRuntime
     Cardano.KERI.Deployment.RefusalAt
     Cardano.KERI.Deployment.Registry
@@ -348,8 +337,7 @@ test-suite bundle-inspection-tests
 -- #257: the concrete Koios interpreter (MOD-257-KOIOS). Owns the legacy
 -- Koios HTTP client, endpoint response decoding, configuration, operation
 -- translation, and the explicit sequential/non-atomic consistency claim.
--- Depends downstream on chain-query and (for neutral decoders only, never
--- builder callbacks) on deployment.
+-- Depends downstream on chain-query.
 library chain-query-koios
   import:           warnings
   visibility:       public
@@ -361,7 +349,6 @@ library chain-query-koios
     , bytestring                >=0.11 && <0.13
     , cardano-keri
     , cardano-keri:chain-query
-    , cardano-keri:deployment
     , http-conduit
     , memory                    >=0.18 && <0.19
     , text
@@ -469,7 +456,6 @@ test-suite deployment-tests
     Cardano.KERI.Deployment.AttestedRegistrySpec
     Cardano.KERI.Deployment.BountyEntitlementSpec
     Cardano.KERI.Deployment.ChainIndexSpec
-    Cardano.KERI.Deployment.EndpointBoardSpec
     Cardano.KERI.Deployment.KelFixtures
     Cardano.KERI.Deployment.KELSpec
     Cardano.KERI.Deployment.KoiosReadsSpec
@@ -479,7 +465,6 @@ test-suite deployment-tests
     Cardano.KERI.Deployment.KoiosSubmissionSpec
     Cardano.KERI.Deployment.LedgerContext
     Cardano.KERI.Deployment.LedgerEvaluation
-    Cardano.KERI.Deployment.ManifestSpec
     Cardano.KERI.Deployment.ParityOracle.Capture
     Cardano.KERI.Deployment.ReadSettingsBuiltSpec
     Cardano.KERI.Deployment.RecordedHistory

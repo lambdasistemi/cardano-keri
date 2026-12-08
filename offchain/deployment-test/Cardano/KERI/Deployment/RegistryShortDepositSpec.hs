@@ -22,7 +22,7 @@ import Cardano.KERI.Deployment.RegistryBookingCommand
 import Cardano.KERI.Deployment.RegistryChain (RegistryRuntime (..))
 import Cardano.KERI.Deployment.RegistryCommandSpec (capturing)
 import Cardano.KERI.Deployment.RegistryDeploy (Deployed (..))
-import Cardano.KERI.Deployment.RegistryDeploySpec (noFaults, testTerms, walletAddress)
+import Cardano.KERI.Deployment.RegistryDeploySpec (Faults (..), noFaults, testTerms, walletAddress)
 import Cardano.KERI.Deployment.RegistryFiles (writeDeploymentFiles)
 import Cardano.KERI.Deployment.RegistryRegister
 import Cardano.KERI.Deployment.RegistryTestSupport (koiosStyle, testKeyFile, testProvider)
@@ -34,9 +34,13 @@ import Cardano.Node.Client.Ledger (ConwayTx)
 import Control.Exception (try)
 import Control.Monad (forM_)
 import Control.Tracer (nullTracer)
+import Data.Aeson (Value (..), decode)
+import Data.Aeson.KeyMap qualified as KeyMap
+import Data.ByteString.Lazy.Char8 qualified as BLC
 import Data.Either (fromLeft)
 import Data.IORef (IORef, modifyIORef', newIORef, readIORef)
 import Data.List (isInfixOf)
+import Data.Map.Strict qualified as Map
 import Paths_cardano_keri (getDataFileName)
 import Singular.CLI.Finish (finish)
 import Singular.CLI.FlagGroup (Signer (..))
@@ -159,7 +163,8 @@ spec = describe "#452 a booking whose deposit is below the registry's floor is r
             sent `shouldBe` 2
             out `shouldSatisfy` ("booking-transaction: " `isInfixOf`)
     describe "the command as the package composes it, with a write that counts what is staged and prints the receipt as Singular's write does" $ do
-        let through route plant deposit = do
+        let through = throughWith noFaults
+            throughWith faults route plant deposit = do
                 world <- newWorld 1_000
                 maybe (pure ()) ($ world) plant
                 staged <- newIORef 0
@@ -190,7 +195,7 @@ spec = describe "#452 a booking whose deposit is below the registry's floor is r
                     sent0 <- submissionsMade world
                     ((outcome, out), err) <-
                         capturing stderr . capturing stdout . withCurrentDirectory work . try @ExitCode $
-                            runRegistryRegisterWith (worldResolver world) (countingWriter staged (runtimeOf noFaults world)) settings
+                            runRegistryRegisterWith (worldResolver world) (countingWriter staged (runtimeOf faults world)) settings
                     sentAfter <- submissionsMade world
                     stagedBodies <- readIORef staged
                     pure (fromLeft ExitSuccess outcome, out, err, stagedBodies, sentAfter - sent0)
@@ -212,6 +217,29 @@ spec = describe "#452 a booking whose deposit is below the registry's floor is r
                         -- no body was staged, and none was sent: a premint that was staged and then dropped would count here
                         stagedBodies `shouldBe` 0
                         sent `shouldBe` 0
+                it "a booking refused after its window was formed carries none of a booking's result keys at the top of its receipt, and a success still carries them there" $ do
+                    (refusedCode, refusedOut, _, _, _) <- throughWith noFaults{distortEvaluation = \_ _ -> Map.empty} route Nothing initialFloor
+                    (_, bookedOut, _, _, _) <- through route Nothing initialFloor
+                    let topOf out = case decode (BLC.pack out) of
+                            Just (Object o) -> Just (map show (KeyMap.keys o))
+                            _ -> Nothing
+                        bookingKeys =
+                            [ "\"booking-output\""
+                            , "\"booking-transaction\""
+                            , "\"booking-fee\""
+                            , "\"premint-transaction\""
+                            , "\"premint-fee\""
+                            , "\"proof-output\""
+                            , "\"deadline-ms\""
+                            , "\"time-left-ms\""
+                            , "\"validity-interval-ms\""
+                            , "\"validity-interval-slots\""
+                            , "\"intended-width-ms\""
+                            , "\"actual-width-ms\""
+                            ]
+                    refusedCode `shouldBe` exitCodeOf ClientRefusal
+                    fmap (filter (`elem` bookingKeys)) (topOf refusedOut) `shouldBe` Just []
+                    fmap (filter (`elem` bookingKeys)) (topOf bookedOut) `shouldSatisfy` maybe False (\ks -> "\"deadline-ms\"" `elem` ks && "\"booking-output\"" `elem` ks)
                 it "does not refuse the deposit at the floor: the booking reaches staging" $ do
                     (_, out, _, stagedBodies, _) <- through route Nothing initialFloor
                     out `shouldSatisfy` (not . ("deposit-below-floor" `isInfixOf`))

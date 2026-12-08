@@ -43,7 +43,7 @@ Book the signed inception with `ckeri registry register --kli-export`, have a se
 
 ## Missing interface or receipt
 
-The #324 CK to Singular mapping, connected registration builder, inception bytes and signatures, registry proof, checkpoint mint, node readback and duplicate refusal.
+The connected registration builder, the checkpoint mint (by the fold), the read-back of the checkpoint and the refusal of a duplicate booking exist as commands (`ckeri registry register`, `ckeri registry fold`, `ckeri checkpoint`); the read goes through Koios, not a node socket. This page still lacks the record bound to the accepted model: the #324 CK to Singular mapping, the inception bytes and signatures, the registry proof and a confirmed outcome. This edit does not change whether that acceptance is met.
 
 The model base visible in this checkout is Cardano KERI commit `0e638fadc987f0cd98f839edd3e3ecd5a09a1b91`. It is a source identity for planning, **not a claim that the later card is already modeled or accepted**. Each claim must bind the accepted model revision for that behavior before promotion. The [Lean correspondence register](https://github.com/lambdasistemi/cardano-keri/issues/435) holds affected conflicts. A simulator or source fact cannot replace a confirmed transaction, and no cast of an accepted connected result is available here.
 

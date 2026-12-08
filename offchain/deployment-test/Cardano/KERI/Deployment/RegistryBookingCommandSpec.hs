@@ -139,11 +139,21 @@ spec = describe "#351 ckeri registry register and ckeri registry fold" $ around_
                 code `shouldBe` ExitFailure 1
                 submissionsMade world `shouldReturn` initialSubmissions
                 receipts <- either fail pure (incompleteHandovers bytes)
-                forM_ receipts $ \offered -> do
+                let refusals =
+                        [ "receipt-quorum: the witnesses' receipts verified are fewer than the rotation's threshold"
+                        , "joint-witness: rotation 1 requires 4 distinct predecessor receipts; verified 0"
+                        , "joint-witness: rotation 1 requires 4 distinct predecessor receipts; verified 0"
+                        ]
+                length receipts `shouldBe` length refusals
+                forM_ (zip receipts refusals) $ \(offered, refusal) -> do
                     BS.writeFile path offered
                     (refused, _, reason) <- runCaptured (runRegistryRegisterOver (hPutStrLn stderr) (worldResolver world) (koiosStyle opener) settings)
                     refused `shouldBe` ExitFailure 1
-                    reason `shouldSatisfy` (\message -> "joint-witness" `isInfixOf` message || "receipt-quorum" `isInfixOf` message)
+                    lines reason
+                        `shouldBe` [ "ckeri: not for mainnet"
+                                   , "ckeri: kli-export-invalid: " <> path <> ": " <> refusal
+                                   , "nothing was submitted; nothing was spent"
+                                   ]
                     submissionsMade world `shouldReturn` initialSubmissions
                 BS.writeFile path bytes
                 (ok, out, err) <- runCaptured (runRegistryRegisterOver (hPutStrLn stderr) (worldResolver world) (koiosStyle opener) settings)

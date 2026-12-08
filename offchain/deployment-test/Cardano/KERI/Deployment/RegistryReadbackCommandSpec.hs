@@ -506,7 +506,9 @@ spec = describe "ckeri checkpoint and ckeri status over the rebuilt registry" $ 
                         (parseArgs ["checkpoint", "--aid", "DKx2eNz1Wnq8AkCuLVA5IaAWze0OncYRfoF3LQG5H-PZ", flag, "x.json"])
                         EnvMap.empty
                         Nothing
-                (flag, either (const True) (const False) parsed) `shouldBe` (flag, True)
+                case parsed of
+                    Left failure -> (flag, flag `isInfixOf` show failure) `shouldBe` (flag, True)
+                    Right _ -> expectationFailure (flag <> ": a retired flag was accepted")
     describe "refusals" $ do
         it "refuses a registry without the blueprint, and a blueprint without the registry" $ do
             forM_ [["--state-token", unknownToken], ["--blueprint", "plutus.json"]] $ \partial -> do

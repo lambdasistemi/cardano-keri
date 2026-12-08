@@ -200,7 +200,16 @@ kli incept --name alice --alias alice-2
 kli status --name alice --alias alice-2
 ```
 
-Observed against the three preprod witnesses (an identifier made for the test; `Receipts: 3`, `Threshold: 2` after the new inception). The commands of the steps below then name `alice-2` where they say `alice`.
+The export of the first identifier was never made, so the booking needs this one's: the file of the new identifier, in the same keystore (`alice`), under the new alias, then the folder shows it:
+
+```sh
+kli export --name alice --alias alice-2 --files
+ls
+```
+
+The booking of step 4 then uses that file, `<AID>-kel.cesr` with the identifier of `alice-2`, as its `<EXPORT_FILE>`.
+
+Observed against the three preprod witnesses (an identifier made for the test; `Receipts: 3`, `Threshold: 2` after the new inception). The commands of the steps below then name `alice-2` where they say `alice`, and the identifier is the one this `kli status` printed.
 
 ## Step 4. Book the identifier (signs and spends, controller)
 
@@ -208,7 +217,7 @@ Observed against the three preprod witnesses (an identifier made for the test; `
 
 1. The whole order, with the two requests named, before the person starts any clock: "book request 1, book request 2, fold request 1, the fold of request 2 is refused, the early return of request 2 is refused, the return of request 2 after its deadline, then two more booking attempts that are refused, and a final read of the checkpoint." Say why the identifier is booked twice: the second booking is the one the fold refuses and the one returned after its deadline. (Do not fold after the first booking.)
 2. "One booking is two transactions, so the receipt will show two: first the premint, the proof of your identifier (fees about 2.13 million lovelace), then the booking itself (fees about 2.49 million). The booking locks 60.5 tADA."
-3. "A booking can be folded until the deadline printed by its own receipt (`deadline-ms`): about the registry's process time after it lands, six minutes with the preprod terms of step 2 and of a given registry (four on the local chain). Request 2 is booked and request 1 folded within that window; the person reads the passphrase prompts as part of the time."
+3. "A booking can be folded until the deadline printed by its own receipt (`deadline-ms`): about the registry's process time after it lands, six minutes with the preprod terms of step 2 and of a given registry (four on the local chain). Request 2 is booked and request 1 folded within that window, so the two commands of steps 5 and 6 are sent together, right after step 4's receipt; the person reads the passphrase prompts as part of the time."
 4. The deposit sentence: "If your booking is folded, your 59 test ADA stays in the checkpoint, and the guides describe no way for you to take it back."
 
 Costs, measured (local chain): locks one **request of 60,500,000 lovelace** (deposit 59,000,000, registration cost 1,000,000, minimum tip 500,000) and pays fees of about **4.62 million** (premint 2,132,761 plus booking 2,484,286). The wallet must hold at least the request plus fees in **one** output.
@@ -223,11 +232,11 @@ Asks `Vault passphrase:` (hidden). Expected (observed): the prompt, then `regist
 
 ## Step 5. Book the same identifier a second time, before any fold (signs and spends, controller)
 
-The step 4 command again, verbatim. Expected: success again, a **different** `booking-output` ("request 2", `<REQUEST_2>` below) and its own `deadline-ms`. That the second booking is accepted is the point: the command checks the registry's checkpoint address only, the fold is where a duplicate is stopped. Cost: the same as step 4 again; in total the wallet needs about **130.3 million** lovelace before the return of step 9, in outputs that each fit a request.
+**Give this step and step 6 to the person in one message, as soon as step 4's receipt is pasted**, because the fold of request 1 has to land inside its six-minute window and a conversation turn between them is time of that window: the second booking, then at once the fold of request 1, whose `<REQUEST_1>` is in the receipt just pasted. Each asks for its passphrase as usual. The step 4 command again, verbatim. Expected: success again, a **different** `booking-output` ("request 2", `<REQUEST_2>` below) and its own `deadline-ms`. That the second booking is accepted is the point: the command checks the registry's checkpoint address only, the fold is where a duplicate is stopped. Cost: the same as step 4 again; in total the wallet needs about **130.3 million** lovelace before the return of step 9, in outputs that each fit a request.
 
 ## Step 6. Fold request 1 (signs and spends, folder)
 
-Quickly: the fold of request 1 must land before the deadline printed by step 4 (`deadline-ms` of request 1): about six minutes after it was booked with the preprod terms (four on the local chain), whether the registry was deployed in step 2 or given.
+This is the second command of the message of step 5. The fold of request 1 must land before the deadline printed by step 4 (`deadline-ms` of request 1): about six minutes after it was booked with the preprod terms (four on the local chain), whether the registry was deployed in step 2 or given.
 
 ```sh
 ckeri registry fold --vault folder.vault --pending <REQUEST_1>

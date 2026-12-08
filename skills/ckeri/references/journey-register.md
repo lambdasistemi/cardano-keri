@@ -2,7 +2,7 @@
 
 Sources: `docs/user/registry-journey.md` "Book the registration and fold the public request"; `docs/user/register-on-a-local-devnet.md`; `ckeri registry register --help`.
 
-**Signs and spends.** Two transactions from the controller's wallet: a premint of the hash proof, then the booking, which locks the request (deposit, registration cost, minimum tip) at the application's address. The deposit is released to the checkpoint when someone folds, or back to the refund address when the request is returned after its deadline. Say that a booking is two transactions, with each one's fee, before the person runs the command, so that the two lines of the receipt are not a surprise; and say the spend sentence of `SKILL.md` ("If your booking is folded, your 59 test ADA stays in the checkpoint, and the guides describe no way for you to take it back.") first.
+**Signs and spends.** Two transactions from the controller's wallet: a premint of the hash proof, then the booking, which locks the request (deposit, registration cost, minimum tip) at the application's address. The deposit is released to the checkpoint when someone folds, or back to the refund address when the request is returned after its deadline. Say that a booking is two transactions, with each one's fee, before the person runs the command, so that the two lines of the receipt are not a surprise; and say the spend sentence of `SKILL.md` ("If your booking is folded, your 77 test ADA stays in the checkpoint, and the guides describe no way for you to take it back.") first.
 
 ## Before
 
@@ -20,7 +20,7 @@ Sources: `docs/user/registry-journey.md` "Book the registration and fold the pub
   3<"$PASSPHRASE_FILE"
 ```
 
-Optional: `--deposit LOVELACE` names a larger deposit than the default, which is the registry's floor (`registry-journey.md`). **A deposit under the floor is refused by the command, before anything is staged, naming the amount asked and the floor** (`demo-452.md`, row c).
+Optional: `--deposit LOVELACE` names a larger deposit than the default, which is the registry's floor (`registry-journey.md`). **A deposit under the floor is refused by the command, before anything is staged, naming the amount asked and the floor** (`demo-452.md`, row c). **Where the money of a booking goes:** of the request (deposit + registration cost + minimum tip), the minimum ADA, the checkpoint deposit and the freeze bond stay in the checkpoint; everything of the deposit above those three is the pool, which pays one premium to the relayer of each rotation landed; the registration cost goes to the treasury at the fold; the tip goes to the wallet that folds (or returns) the request. The floor is minimum ADA 2,000,000 + deposit 50,000,000 + freeze bond 5,000,000 + one premium 2,000,000 = 59,000,000 (`depositFloorTotal`, `Registry.hs`), so at the floor the pool pays one relayer, and after that a newer rotation lets anyone freeze the checkpoint and take the bond. **The demo books with `--deposit 77000000`** (a pool of 20,000,000, ten premiums): the table, with the code that fixes each figure, is in `demo-452.md`, step 4.
 
 ## Prints
 

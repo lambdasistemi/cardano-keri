@@ -314,7 +314,7 @@ longestThresholdText raw = maximum (0 : [valueLongest (afterKey key) | key <- ["
 
 {- | The value of a count as an event spells it in its signed bytes: a JSON number is a decimal integer of digits, and a JSON string (given
 as its raw content, escapes undecoded) is read as Python reads a base 16 integer once its escapes are decoded. The text of a count holds no
-character outside ASCII (the fourth named refusal, widened to every numeric field by A-014; code @numeric-text-not-ascii@); an escape the reader does not know is no spelling.
+character outside ASCII (the fourth named refusal, widened to every numeric field; code @numeric-text-not-ascii@); an escape the reader does not know is no spelling.
 -}
 countOfSpelling :: Bool -> ByteString -> Either String Integer
 countOfSpelling number spelling

@@ -138,7 +138,7 @@ data Instructions
 {- | #240: this repository's own combined board command sum -- the write
 four ("Cardano.KERI.Deployment.CLI") and the read-only \"list\"
 ("Cardano.KERI.Deployment.Verify") were one type before this ticket
-(EDGE-240-04 now forbids that: 'BoardListSettings' carries a Koios token,
+(that is now forbidden: 'BoardListSettings' carries a Koios token,
 so write-composition cannot type it, let alone dispatch it). Composed here,
 exactly as the top-level 'Instructions'\/'Opt.HasParser' block just above
 already composes the top-level command list from several modules' leaf
@@ -278,7 +278,7 @@ withRegistryMode opener resolver flags common aid firstDeployment =
 {- | Select exactly one backend (FR-5) and render its answer or its closed
 error. Checkpoint\/board manifest loading is deferred into the local\/Koios
 constructor closures alone: the installed @--endpoint@ shortcut needs
-neither file and must not require a checkout to run (NOTE-032).
+neither file and must not require a checkout to run.
 -}
 runBackendStatusCLI :: BackendSettings -> IO ()
 runBackendStatusCLI settings = do

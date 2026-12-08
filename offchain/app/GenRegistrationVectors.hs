@@ -8,7 +8,7 @@ emits a self-contained Aiken module
 (@onchain\/lib\/cardano_keri\/checkpoint\/registration_vectors.ak@) of
 @pub const@ scenario tuples — deployment context, genesis datum,
 lovelace, 'RegistrationEvidence', and verdict — one per S2
-'RegistrationSpec' family member, INCLUDING the full A-001 QB
+'RegistrationSpec' family member, INCLUDING the full QB
 condition-1 offset-misdirection family, plus the byte goldens
 (proof-token name, kt\/nt\/bt
 re-spellings, B-code witness qb64) that @registration_tests.ak@
@@ -231,9 +231,9 @@ data Scenario = Scenario
 
 {- | Every S2 family member as a deterministic construction over the
 honest fixture cases — positives, R3\/R4, per-slice E1-E9, R7
-signature negatives, R8, and the full A-001 offset-misdirection
+signature negatives, R8, and the full offset-misdirection
 family — plus the two true-shape honest scenarios (unwitnessed 2-key,
-unwitnessed GLEIF 7-key; A-003\/T114-S5a) the S5 validator positives
+unwitnessed GLEIF 7-key) the S5 validator positives
 and measurement cells build from. Constructions mirror the S2 spec
 bodies exactly.
 -}

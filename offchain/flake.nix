@@ -704,19 +704,18 @@
                 };
               };
             in { inherit image; });
-          # #177 Slice 1: one strict-PATH app that proves the focused
-          # cli-tests suite passes AND the packaged `ckeri` binary's
-          # status/backend surface and fork-retirement absence hold, exposed
-          # twice per the runCommand-invokes-app shape so `nix flake check`
-          # actually executes it rather than merely building a wrapper. This
-          # is `just backend-check`'s focused command.
+          # #177 Slice 1: one strict-PATH app that proves the packaged `ckeri`
+          # binary's status/backend surface and fork-retirement absence hold,
+          # exposed twice per the runCommand-invokes-app shape so `nix flake
+          # check` actually executes it rather than merely building a
+          # wrapper. This is `just backend-check`'s focused command.
           backend-check-runner = pkgs.writeShellApplication {
             name = "backend-check";
-            runtimeInputs =
-              [ ckeri-exe cli-tests-exe pkgs.bash pkgs.coreutils pkgs.gnugrep ];
+            runtimeInputs = [ ckeri-exe pkgs.bash pkgs.coreutils pkgs.gnugrep ];
             text = ''
-              cli-tests
-
+              # The `cli-tests` suite itself runs once per hosted run, in
+              # `local-write-path-check`, which is the one that holds it to a
+              # non-zero example count.
               top_help="$(ckeri --help)"
               grep -q "status" <<<"$top_help"
               grep -q "board" <<<"$top_help"

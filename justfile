@@ -49,9 +49,9 @@ deployment-unit match="":
 indexer-unit:
     cd offchain && nix run --quiet --no-write-lock-file .#indexer-tests
 
-# #177 Slice 1: run the focused cli-tests suite plus the packaged ckeri
-# status/backend --help surface and fork-retirement absence checks through
-# one strict-PATH app (node-free, deterministic).
+# #177 Slice 1: run the packaged ckeri status/backend --help surface and
+# fork-retirement absence checks through one strict-PATH app (node-free,
+# deterministic).
 backend-check:
     cd offchain && nix run --quiet --no-write-lock-file .#backend-check
 

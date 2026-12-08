@@ -435,12 +435,7 @@ jobs:
         with:
           name: paolino
           authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
-      - name: Run unit tests
-        working-directory: offchain
-        run: nix run --quiet --no-write-lock-file .#unit-tests
-      - name: Run deployment and manifest tests
-        working-directory: offchain
-        run: nix run --quiet --no-write-lock-file .#deployment-tests
+      # unit-tests and deployment-tests execute once per run, as the check derivations build-gate builds.
       - name: Run the ckeri command-surface and backend tests
         working-directory: offchain
         run: nix run --quiet --no-write-lock-file .#backend-check

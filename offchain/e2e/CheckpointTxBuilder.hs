@@ -21,7 +21,6 @@ module CheckpointTxBuilder (
     CheckpointInput (..),
     RejectionEvidence,
     stagedCheckpointDevnet,
-    stagedCheckpointDevnetSocket,
     advanceRejection,
     hashProofMintOldCostRejection,
     rejectionIsOldCostPlominBoundary,
@@ -532,35 +531,6 @@ stagedCheckpointDevnet action = do
         $ withDevnetConfig
             defaultDevnetConfig{devnetTargetPV = PV11}
         $ \lsq ltxs -> setupCheckpointEnv blueprintPath lsq ltxs action
-
-{- | Like 'stagedCheckpointDevnet' but also hands the caller the devnet's real
-N2C socket path, needed by a consumer that brings its own client up against
-the same node (#175's live follower composition smoke).
-
-Uses the plain, non-restartable 'withCardanoNode' bracket — the same PV11 +
-N2C bring-up 'withDevnetConfig' performs internally, just with the socket
-exposed. No restart, pause, or signal capability is exposed: the retained
-SC-1 leg needs none of it.
--}
-stagedCheckpointDevnetSocket ::
-    (FilePath -> CheckpointEnv -> IO a) -> IO a
-stagedCheckpointDevnetSocket action = do
-    hSetBuffering stdout LineBuffering
-    hSetBuffering stderr LineBuffering
-    blueprintPath <- resolveAttestedBlueprintPath
-    assertPinnedPv11Fixture
-    gDir <- genesisDir
-    withinSecs 600 "follower withDevnet+socket" $
-        withCardanoNode gDir $
-            \sock _startMs -> do
-                lsq <- newLSQChannel 16
-                ltxs <- newLTxSChannel 16
-                client <- async $ runNodeClient devnetMagic sock lsq ltxs
-                ( do
-                        enactPV11Transition lsq ltxs
-                        setupCheckpointEnv blueprintPath lsq ltxs (action sock)
-                    )
-                    `finally` cancel client
 
 {- | The blueprint of the attested generation, the registry the journeys run on: the policies carry the reader the
 builders write for, and the earlier generation's scripts reject what the builders write (NOTE-136: that registry is

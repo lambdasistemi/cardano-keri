@@ -36,7 +36,6 @@ data-files:
   deployment-test/fixtures/registry-v1/*.json
   deployment-test/fixtures/spelling-exports.sha256
   docs/assets/swagger/query-api.json
-  indexer-test/fixtures/*.json
   test/keri-fixtures/fixtures/*.json
 
 common warnings
@@ -346,71 +345,11 @@ test-suite bundle-inspection-tests
     , text
     , vector
 
-library indexer
-  import:           warnings
-  visibility:       public
-  default-language: GHC2021
-  hs-source-dirs:   indexer
-  build-depends:
-    , aeson
-    , async
-    , base
-    , base16-bytestring
-    , bech32
-    , bytestring
-    , cardano-crypto-class
-    , cardano-keri
-    , cardano-keri:chain-query
-    , cardano-keri:deployment
-    , cardano-ledger-api
-    , cardano-ledger-binary
-    , cardano-ledger-conway
-    , cardano-ledger-core
-    , cardano-ledger-mary
-    , cardano-node-clients
-    , cardano-node-clients:utxo-indexer-lib
-    , chain-follower
-    , containers
-    , contra-tracer
-    , data-default-class
-    , directory
-    , filepath
-    , http-types
-    , memory
-    , microlens
-    , opt-env-conf
-    , ouroboros-network:api
-    , plutus-core
-    , rocksdb-haskell-jprupp
-    , rocksdb-kv-transactions:kv-transactions
-    , serialise
-    , stm
-    , text
-    , wai
-    , warp
-
-  exposed-modules:
-    Cardano.KERI.Indexer.App
-    Cardano.KERI.Indexer.Board
-    Cardano.KERI.Indexer.ChainQuery
-    Cardano.KERI.Indexer.Codecs
-    Cardano.KERI.Indexer.Config
-    Cardano.KERI.Indexer.Follower
-    Cardano.KERI.Indexer.Identity
-    Cardano.KERI.Indexer.Query.Server
-    Cardano.KERI.Indexer.Query.Tx
-    Cardano.KERI.Indexer.Query.Types
-    Cardano.KERI.Indexer.Reads
-    Cardano.KERI.Indexer.StoreBinding
-
-  other-modules:    Paths_cardano_keri
-  autogen-modules:  Paths_cardano_keri
-
 -- #257: the concrete Koios interpreter (MOD-257-KOIOS). Owns the legacy
 -- Koios HTTP client, endpoint response decoding, configuration, operation
 -- translation, and the explicit sequential/non-atomic consistency claim.
 -- Depends downstream on chain-query and (for neutral decoders only, never
--- builder callbacks) on deployment; never on indexer.
+-- builder callbacks) on deployment.
 library chain-query-koios
   import:           warnings
   visibility:       public
@@ -484,38 +423,6 @@ library key-source
 
   exposed-modules:  Cardano.KERI.Deployment.RegistryKeySource
 
--- #266 T266-S1-04/T266-S1-05: compiled regression fixtures for the
--- public-surface guard. These are export SHAPES -- byte-zero module
--- declarations, nested block comments carrying fake headers, `module` in
--- prose and in string literals, a record field whose type continues past its
--- `::` line, an exported operator, whole-module and imported re-exports, and a
--- store-backed interpreter nested inside a result container. Each one made the
--- #262 source reader under-report at least once, so each is now handed to GHC
--- as a real compiled module and the guard's controls require GHC's answer.
---
--- `visibility: private` is load-bearing, not tidiness: it keeps these modules
--- OUT of the public surface the guard ranges over (a public route requires a
--- publicly visible library component), which matters because
--- `fixtureNestedCapability` is deliberately the shape the capability rule
--- forbids on the real surface. The guard asserts that exclusion rather than
--- assuming it.
-library public-surface-fixtures
-  import:           warnings
-  visibility:       private
-  default-language: GHC2021
-  hs-source-dirs:   query-test/surface-fixtures
-  build-depends:
-    , base
-    , cardano-keri:chain-query
-    , cardano-keri:indexer
-    , cardano-node-clients:utxo-indexer-lib
-    , rocksdb-kv-transactions:kv-transactions
-
-  exposed-modules:
-    Cardano.KERI.SurfaceFixture.ByteZero
-    Cardano.KERI.SurfaceFixture.Defining
-    Cardano.KERI.SurfaceFixture.Umbrella
-
 -- The `ckeri` command line: `status` and `checkpoint`, which read the
 -- registry through the ledger provider, composed with the registry commands.
 library cli
@@ -546,20 +453,6 @@ executable ckeri
     , base
     , cardano-keri:cli
     , opt-env-conf      >=0.13 && <0.16
-
-  ghc-options:      -threaded
-
-executable ckeri-query
-  import:           warnings
-  default-language: GHC2021
-  hs-source-dirs:   app
-  main-is:          CkeriQuery.hs
-  autogen-modules:  Paths_cardano_keri
-  other-modules:    Paths_cardano_keri
-  build-depends:
-    , base
-    , cardano-keri:indexer
-    , opt-env-conf          >=0.13 && <0.16
 
   ghc-options:      -threaded
 
@@ -746,80 +639,6 @@ test-suite transaction-build-sign-tests
     , process
     , text
 
-test-suite indexer-tests
-  import:           warnings
-  type:             exitcode-stdio-1.0
-  default-language: GHC2021
-  hs-source-dirs:   indexer-test
-  main-is:          Main.hs
-  other-modules:
-    Cardano.KERI.Indexer.AppSpec
-    Cardano.KERI.Indexer.AtomicitySpec
-    Cardano.KERI.Indexer.BoardSpec
-    Cardano.KERI.Indexer.CodecsSpec
-    Cardano.KERI.Indexer.FollowerSpec
-    Cardano.KERI.Indexer.IdentityReadSpec
-    Cardano.KERI.Indexer.Query.ServerSpec
-    Cardano.KERI.Indexer.Query.SwaggerDriftSpec
-    Cardano.KERI.Indexer.Query.TxSpec
-    Cardano.KERI.Indexer.Query.TypesSpec
-    Cardano.KERI.Indexer.ReaderVerdictSpec
-    Cardano.KERI.Indexer.ReadsSpec
-    Cardano.KERI.Indexer.ReleaseFixtures
-    Cardano.KERI.Indexer.ReleaseHoldingsSpec
-    Cardano.KERI.Indexer.ReleaseReaderSpec
-    Cardano.KERI.Indexer.RequestHolderSpec
-    Cardano.KERI.Indexer.ResumeSpec
-    Cardano.KERI.Indexer.RollbackSpec
-    Cardano.KERI.Indexer.StoreBindingSpec
-    Paths_cardano_keri
-
-  build-depends:
-    , aeson
-    , async
-    , base
-    , base16-bytestring
-    , bech32
-    , bytestring
-    , cardano-crypto-class
-    , cardano-keri
-    , cardano-keri:chain-query
-    , cardano-keri:deployment
-    , cardano-keri:indexer
-    , cardano-ledger-api
-    , cardano-ledger-binary
-    , cardano-ledger-conway
-    , cardano-ledger-core
-    , cardano-ledger-mary
-    , cardano-node-clients
-    , cardano-node-clients:block-indexer
-    , cardano-node-clients:utxo-indexer-lib
-    , chain-follower
-    , containers
-    , directory
-    , filepath
-    , hspec
-    , http-types
-    , memory
-    , microlens
-    , opt-env-conf
-    , ouroboros-network:api
-    , plutus-core
-    , plutus-tx
-    , process
-    , QuickCheck
-    , rocksdb-kv-transactions:kv-transactions
-    , serialise
-    , stm
-    , temporary
-    , text
-    , time
-    , unix
-    , wai
-    , wai-extra
-
-  autogen-modules:  Paths_cardano_keri
-
 -- #177 Slice 1: focused adapter/parser/dispatch contract tests for
 -- `cardano-keri:cli`. This is `just backend-check`'s focused command.
 test-suite cli-tests
@@ -864,71 +683,25 @@ test-suite chain-query-tests
     Cardano.KERI.ChainQuery.ProgramSpec
     Cardano.KERI.ChainQuery.RegistrationWiringSpec
     Cardano.KERI.ChainQuery.SettlementSpec
-    Cardano.KERI.Indexer.ChainQuerySpec
 
   build-depends:
     , aeson
-    , async
     , base
     , bech32
     , bytestring
     , cardano-crypto-class
     , cardano-keri:chain-query
     , cardano-keri:chain-query-koios
-    , cardano-keri:indexer
     , cardano-ledger-alonzo
     , cardano-ledger-api
-    , cardano-ledger-binary
     , cardano-ledger-conway
     , cardano-ledger-core
     , cardano-ledger-mary
-    , cardano-node-clients
-    , cardano-node-clients:utxo-indexer-lib
-    , hspec                                    >=2.11 && <2.12
-    , hspec-core                               >=2.11 && <2.12
-    , memory                                   >=0.18 && <0.19
+    , hspec                           >=2.11 && <2.12
+    , hspec-core                      >=2.11 && <2.12
+    , memory                          >=0.18 && <0.19
     , microlens
-    , rocksdb-kv-transactions:kv-transactions
-    , stm
     , text
-    , time
-
--- #240 T240-S1-03: atomicity + reference-derivation RED, entirely through
--- EXISTING compiled interfaces (localInterpreter/runChainQuery/
--- referenceScripts) so it compiles and runs unconditionally alongside the
--- base-oracle capture suites (N-007). Isolated from local-settlement-tests
--- below so neither suite's outcome can affect the other's compile step.
-test-suite local-write-path-tests
-  import:           warnings
-  type:             exitcode-stdio-1.0
-  default-language: GHC2021
-  hs-source-dirs:   query-test
-  main-is:          local-write-path/LocalWritePathMain.hs
-  other-modules:
-    Cardano.KERI.Compiler.ExportSurface
-    Cardano.KERI.Indexer.PublicSurfaceSpec
-    Paths_cardano_keri
-
-  build-depends:
-    , base
-    , bech32
-    , bytestring
-    , Cabal-syntax
-    , cardano-keri:chain-query
-    , cardano-keri:chain-query-koios
-    , cardano-keri:indexer
-    , cardano-keri:public-surface-fixtures
-    , cardano-node-clients:utxo-indexer-lib
-    , containers
-    , directory
-    , filepath
-    , ghc
-    , hspec                                    >=2.11 && <2.12
-    , memory                                   >=0.18 && <0.19
-    , rocksdb-kv-transactions:kv-transactions
-    , text
-
-  autogen-modules:  Paths_cardano_keri
 
 test-suite unit-tests
   import:           warnings
@@ -1189,7 +962,6 @@ test-suite e2e-tests
     CheckpointE2ESpec
     CheckpointTxBuilder
     ConsumerE2ESpec
-    FollowerE2ESpec
     Paths_cardano_keri
     RegistryDeployE2ESpec
 
@@ -1204,7 +976,6 @@ test-suite e2e-tests
     , cardano-keri:bundle-inspection
     , cardano-keri:deployment
     , cardano-keri:deployment-koios
-    , cardano-keri:indexer
     , cardano-keri:registry-commands
     , cardano-ledger-allegra
     , cardano-ledger-alonzo
@@ -1215,7 +986,6 @@ test-suite e2e-tests
     , cardano-ledger-mary
     , cardano-node-clients
     , cardano-node-clients:devnet
-    , cardano-node-clients:utxo-indexer-lib
     , cardano-slotting
     , cardano-strict-containers
     , cardano-tx-tools:tx-build
@@ -1223,11 +993,10 @@ test-suite e2e-tests
     , crypton
     , directory
     , filepath
-    , hspec                                  >=2.11 && <2.12
+    , hspec                             >=2.11 && <2.12
     , memory
     , microlens
     , ouroboros-consensus
-    , ouroboros-network:api
     , plutus-core
     , plutus-tx
     , process

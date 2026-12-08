@@ -317,50 +317,15 @@
                     >> "$__keri_cfg"
                   export CABAL_CONFIG="$__keri_cfg"
                 fi
-
-                # #266 MOD-266-COMPILER-SURFACE. The public-surface guard runs a
-                # GHC session over the COMPILED package modules, and a binary
-                # linked against the GHC API cannot find a compiler installation
-                # by itself: `findTopDir Nothing` answers <dirname exe>/../lib and
-                # GHC.Settings.Config carries no libdir. So the environment is
-                # supplied explicitly here, in the SAME two bindings the packaged
-                # `local-write-path-check` runner exports, so the in-shell
-                # `cabal test` and the packaged run observe one contract rather
-                # than two. Absent or unusable bindings make the guard fail closed
-                # (it never reports an empty public surface).
-                #
-                # The dev-shell's compiled modules are cabal's, so the databases
-                # are cabal's three: this shell's GHC package DB (reached through
-                # the libdir), cabal's store — where the CHaP stack is installed
-                # `global` style — and dist-newstyle's in-place component
-                # registrations. Globbed rather than pinned so a compiler bump
-                # does not silently select a stale directory; a superfluous store
-                # DB is harmless, an absent one is skipped, and an empty result
-                # fails the guard closed at session start.
-                export KERI_PUBLIC_SURFACE_GHC_LIBDIR="$NIX_GHC_LIBDIR"
-                __keri_dbs=""
-                for __keri_db in \
-                  "$PWD"/dist-newstyle/packagedb/ghc-* \
-                  "''${XDG_STATE_HOME:-$HOME/.local/state}"/cabal/store/ghc-*/package.db; do
-                  [ -d "$__keri_db" ] || continue
-                  __keri_dbs="''${__keri_dbs:+$__keri_dbs:}$__keri_db"
-                done
-                export KERI_PUBLIC_SURFACE_PACKAGE_DBS="$__keri_dbs"
               '';
             };
           };
 
           unit-tests-exe =
             project.hsPkgs.cardano-keri.components.tests.unit-tests;
-          indexer-tests-exe =
-            project.hsPkgs.cardano-keri.components.tests.indexer-tests;
           # #257: the focused chain-query algebra proof suite.
           chain-query-tests-exe =
             project.hsPkgs.cardano-keri.components.tests.chain-query-tests;
-          # #240 T240-S1-01/03/13: the five base-oracle capture suites plus
-          # the local write-path atomicity/reference/settlement proof.
-          local-write-path-tests-exe =
-            project.hsPkgs.cardano-keri.components.tests.local-write-path-tests;
           # #177 Slice 1: the packaged `ckeri` executable itself, top-level
           # (unlike e2eWiring.ckeriRunner below) so `backend-check` can prove
           # its --help/status surface without depending on the Aiken
@@ -368,8 +333,6 @@
           ckeri-exe = project.hsPkgs.cardano-keri.components.exes.ckeri;
           cli-tests-exe =
             project.hsPkgs.cardano-keri.components.tests.cli-tests;
-          ckeri-query-exe =
-            project.hsPkgs.cardano-keri.components.exes.ckeri-query;
 
           # writeShellApplication gives each runner a strict PATH — every
           # binary it calls must be listed in runtimeInputs.
@@ -421,25 +384,6 @@
             ${unit-tests-runner}/bin/unit-tests
             touch $out
           '';
-          indexer-tests-runner = pkgs.writeShellApplication {
-            name = "indexer-tests";
-            text = ''
-              exec ${indexer-tests-exe}/bin/indexer-tests "$@"
-            '';
-          };
-          indexer-tests-check = pkgs.runCommand "indexer-tests-check" { } ''
-            ${indexer-tests-runner}/bin/indexer-tests
-            touch $out
-          '';
-          # The permanent local-write-path family gate.
-          # Runs the local-write-path suite and the command-line suite,
-          # requiring every one
-          # GREEN with a non-zero example count -- positive proof; an empty,
-          # skipped, timed-out, or unclassifiable population fails closed,
-          # never a silent pass (INV-240-SWEEP/the #240 mandate). This is the
-          # permanent gate `just ci-offchain`/`./gate.sh` runs every time -- the root
-          # `local-write-path-check` recipe gate.sh's own preflight looks
-          # for by name.
           keriBlueprintPath =
             if (e2eWiring ? blueprint) then "${e2eWiring.blueprint}" else "";
 
@@ -476,126 +420,6 @@
           # must observe the same value, or the endpoint-board example passes under one command and fails under the other.
           keriBoardManifestPath = "${inputs.deployPreprod}/board-manifest.json";
 
-          # #266 MOD-266-COMPILER-SURFACE. The packaged counterpart of the
-          # dev-shell bindings above: the compiler environment the public-surface
-          # guard runs its GHC session in. `local-write-path-check` executes the
-          # haskell.nix-built suite from a writeShellApplication whose PATH holds
-          # only the test executables, so without these two bindings the session
-          # has neither a libdir nor any database describing this package's
-          # compiled components, and the guard would have to either fail or (far
-          # worse) report an empty public surface.
-          #
-          # The environment registers every library component of this package,
-          # named explicitly rather than discovered, so a new component that is
-          # not added here makes the guard fail closed on an unresolvable route
-          # instead of quietly dropping that route from the public surface.
-          surfaceGhc = project.pkg-set.config.ghc.package;
-          surfaceGhcEnv = project.ghcWithPackages (ps: [
-            ps.cardano-keri.components.library
-            ps.cardano-keri.components.sublibs.bundle-inspection
-            ps.cardano-keri.components.sublibs.chain-query
-            ps.cardano-keri.components.sublibs.chain-query-koios
-            ps.cardano-keri.components.sublibs.cli
-            ps.cardano-keri.components.sublibs.deployment
-            ps.cardano-keri.components.sublibs.deployment-koios
-            ps.cardano-keri.components.sublibs.indexer
-            ps.cardano-keri.components.sublibs.key-source
-            ps.cardano-keri.components.sublibs.public-surface-fixtures
-            ps.cardano-keri.components.sublibs.registry-commands
-          ]);
-          surfaceGhcLibdir =
-            "${surfaceGhcEnv}/lib/ghc-${surfaceGhc.version}/lib";
-          surfacePackageDb = "${surfaceGhcLibdir}/package.conf.d";
-
-          local-write-path-check-runner = pkgs.writeShellApplication {
-            name = "local-write-path-check";
-            runtimeInputs = [
-              local-write-path-tests-exe
-              cli-tests-exe
-              pkgs.coreutils
-              pkgs.gnugrep
-            ];
-            text = ''
-              # N-031: enter the pinned flake source so both a plain
-              # `nix run` (already invoked with CWD=offchain by the root
-              # `local-write-path-check` recipe) and the sandboxed
-              # `checks.local-write-path-check` build (which starts in an
-              # empty build directory) read the same source tree --
-              # never an ambient/caller directory.
-              cd ${./.}
-
-              # #266: the compiler environment for the public-surface guard's
-              # GHC session, in the same two bindings the dev shell exports.
-              export KERI_PUBLIC_SURFACE_GHC_LIBDIR="${surfaceGhcLibdir}"
-              export KERI_PUBLIC_SURFACE_PACKAGE_DBS="${surfacePackageDb}"
-
-
-              status=0
-
-              # `cli-tests` is run here as well: it carries the command-line
-              # specs of the registry reader.
-              for suite in \
-                local-write-path-tests \
-                cli-tests; do
-                echo "=== $suite ==="
-                # hspec colours its output on GitHub Actions, wrapping each summary in
-                # escape codes; --no-color keeps the text the anchored classifier
-                # below reads colour-free at its source.
-                output="$("$suite" --no-color 2>&1)" && exit_code=0 || exit_code=$?
-                echo "$output"
-                if [ "$exit_code" -ne 0 ]; then
-                  echo "FAIL: $suite exited $exit_code" >&2
-                  status=1
-                  continue
-                fi
-                if ! grep -qE '^[1-9][0-9]* examples?, 0 failures\b' <<<"$output"; then
-                  echo "FAIL: $suite did not report a non-zero, all-passing example count (fail closed on empty/skipped/unclassifiable)" >&2
-                  status=1
-                fi
-              done
-
-              exit "$status"
-            '';
-          };
-          local-write-path-check-check =
-            pkgs.runCommand "local-write-path-check-check" { } ''
-              ${local-write-path-check-runner}/bin/local-write-path-check
-              touch $out
-            '';
-          # #176 Slice 1: the same "run the compiled test binary" shape as
-          # indexer-tests-check/-runner, distinctly named so the immutable
-          # slice gate can invoke this slice's contract check by a stable
-          # name rather than an hspec --match string.
-          query-endpoint-runner = pkgs.writeShellApplication {
-            name = "query-endpoint-check";
-            text = ''
-              exec ${indexer-tests-exe}/bin/indexer-tests "$@"
-            '';
-          };
-          query-endpoint-check = pkgs.runCommand "query-endpoint-check" { } ''
-            ${query-endpoint-runner}/bin/query-endpoint-check
-            touch $out
-          '';
-          # #176 Slice 1 Linux-only OCI image: the ckeri-query executable and
-          # CA/runtime material only (FR-10) — the RocksDB store and node
-          # socket are mounted at deploy time, never baked in. Gated on
-          # x86_64-linux the same way e2eWiring is: dockerTools layered
-          # images are a Linux-specific artifact and must not break
-          # `nix flake check` on aarch64-darwin.
-          queryImageWiring = pkgs.lib.optionalAttrs (system == "x86_64-linux")
-            (let
-              image = pkgs.dockerTools.buildLayeredImage {
-                name = "ckeri-query";
-                tag = "latest";
-                contents = [ ckeri-query-exe pkgs.cacert ];
-                config = {
-                  Entrypoint = [ "${ckeri-query-exe}/bin/ckeri-query" ];
-                  Env = [
-                    "SSL_CERT_FILE=${pkgs.cacert}/etc/ssl/certs/ca-bundle.crt"
-                  ];
-                };
-              };
-            in { inherit image; });
           # One strict-PATH app that proves the focused cli-tests suite passes
           # AND the packaged `ckeri` binary's read surface holds (`status`,
           # `checkpoint`) and the first deployment's commands and flags are
@@ -668,11 +492,6 @@
               # MOD-257-KOIOS: the concrete Koios interpreter (T257-S1-03).
               if [[ ! -f query-koios/Cardano/KERI/ChainQuery/Koios.hs ]]; then
                   fail "chain-query-koios interpreter module absent (T257-S1-03): Koios operation translation and sequential consistency are not yet implemented"
-              fi
-
-              # MOD-257-LOCAL: the indexer's whole-program local interpreter (T257-S2-01..04).
-              if [[ ! -f indexer/Cardano/KERI/Indexer/ChainQuery.hs ]]; then
-                  fail "local chain-query interpreter module absent (T257-S2-01): one-run translation, watermark, and concurrent-block-application coverage are not yet implemented"
               fi
 
               # MOD-257-QUERY must own no HTTP/store-handle/provider-configuration
@@ -1462,8 +1281,6 @@
             # The examples of the suite that no hosted job runs, each with where it runs or why it does not (a fragment that starts the example's path, a tab, the reason).
             shardExclusions = pkgs.writeText "e2e-shard-exclusions" (pkgs.lib.concatMapStrings
               (entry: "${entry.fragment}\t${entry.reason}\n") [
-                { fragment = "#175 follower live leg / ";
-                  reason = "run by nix run .#follower-e2e (just ci-live), not by a hosted job"; }
                 { fragment = "#351 measurement: ";
                   reason = "a timing measurement, run by nix run .#e2e-registry-timing"; }
                 { fragment = "#607 the signed exports of the spellings keripy admits";
@@ -1589,30 +1406,6 @@
                   ${inspectorExe}/bin/ckeri-inspect-bundle
               '';
             };
-            # #175 SC-1 live composition smoke: real devnet, real checkpoint
-            # registration, the production follower over a real N2C socket.
-            # Deliberately a standalone app (via `just ci-live`), NOT folded
-            # into `checks.e2e`/`checks.follower-e2e` — its RED/GREEN proof
-            # runs outside the Nix sandbox so `TMPDIR` from the invoking
-            # shell is honored (see justfile's `ci-live`).
-            followerRunner = pkgs.writeShellApplication {
-              name = "follower-e2e";
-              runtimeInputs = [ e2eExe cardanoNode pkgs.coreutils pkgs.which ];
-              text = ''
-                export E2E_GENESIS_DIR="${checkpointGenesis}/genesis"
-                export KERI_CHECKPOINT_BLUEPRINT="${keriDeployedBlueprintPath}"
-                export KERI_ATTESTED_BLUEPRINT="${blueprint}"
-                export KERI_SINGULAR_DEVNET="${
-                  inputs.singularDevnet.packages.${system}.devnet
-                }/bin/devnet"
-                export KERI_SINGULAR_GENESIS_DIR="${inputs.singularDevnet}/e2e-test/genesis"
-                export KERI_HISTORICAL_ATTESTED_BLUEPRINT="${
-                  ./attested-generation/plutus.json
-                }"
-                cd "${inputs.cardano-node-clients}"
-                exec e2e-tests --match "#175 follower live leg" "$@"
-              '';
-            };
             # Flake-owned reproducible sweep: same strict-PATH app as `runner`
             # but with the sweep enabled, running ONLY the `cageSweepOne`
             # examples and (re)writing the repo artifact. Heavy (one withDevnet
@@ -1664,7 +1457,7 @@
             '';
           in {
             inherit blueprint onchainSrc ckeriRunner deploymentTestsCheck
-              deploymentTestsRunner derivedControls runner followerRunner check
+              deploymentTestsRunner derivedControls runner check
               shardPrograms shardChecks shardCoverage
               sweepRunner sweepConsistency timingRunner deployRoutesRunner
               independentRegisterRunner keripyAdmissionCheck
@@ -2227,19 +2020,14 @@
         in {
           packages = {
             unit-tests = unit-tests-exe;
-            indexer-tests = indexer-tests-exe;
-            ckeri-query = ckeri-query-exe;
             format = format-runner;
             format-check = format-check-runner;
             hlint = hlint-runner;
-          } // pkgs.lib.optionalAttrs (queryImageWiring ? image) {
-            ckeri-query-image = queryImageWiring.image;
           } // pkgs.lib.optionalAttrs (e2eWiring ? runner) {
             ckeri = e2eWiring.ckeriRunner;
             deployment-tests = e2eWiring.deploymentTestsRunner;
             e2e = e2eWiring.runner;
             e2e-sweep = e2eWiring.sweepRunner;
-            follower-e2e = e2eWiring.followerRunner;
             e2e-registry-timing = e2eWiring.timingRunner;
             plutus-blueprint = e2eWiring.blueprint;
             s254r-derived-controls = e2eWiring.derivedControls;
@@ -2280,24 +2068,11 @@
           };
           checks = {
             unit-tests = unit-tests-check;
-            indexer-tests = indexer-tests-check;
             backend-check = backend-check-check;
-            query-endpoint = query-endpoint-check;
             query-algebra = query-algebra-check;
             singular-pin-agreement = singular-pin-agreement-check;
           }
-          # A-002 ruling 2: this check now requires the real compiled
-          # blueprint (see `keriBlueprintPath`), which is Linux-only for the
-          # same reason `blasterWiring` is -- the sole production blueprint is
-          # Linux-only. Guarded with the flake's own established idiom so
-          # `nix flake check` still evaluates and passes on aarch64-darwin.
-          # The `local-write-path-check` APP stays unconditional, because
-          # `gate.sh`'s preflight and `just ci-offchain` reach it by name; on a
-          # system without the blueprint it now fails closed with a named
-          # message instead of running a silently reduced suite.
-            // pkgs.lib.optionalAttrs (e2eWiring ? blueprint) {
-              local-write-path-check = local-write-path-check-check;
-            } // pkgs.lib.optionalAttrs (e2eWiring ? check) {
+          // pkgs.lib.optionalAttrs (e2eWiring ? check) {
               deployment-tests = e2eWiring.deploymentTestsCheck;
               keripy-admission = e2eWiring.keripyAdmissionCheck;
               e2e = e2eWiring.check;
@@ -2336,26 +2111,9 @@
               type = "app";
               program = "${unit-tests-runner}/bin/unit-tests";
             };
-            indexer-tests = {
-              type = "app";
-              program = "${indexer-tests-runner}/bin/indexer-tests";
-            };
-            ckeri-query = {
-              type = "app";
-              program = "${ckeri-query-exe}/bin/ckeri-query";
-            };
             backend-check = {
               type = "app";
               program = "${backend-check-runner}/bin/backend-check";
-            };
-            local-write-path-check = {
-              type = "app";
-              program =
-                "${local-write-path-check-runner}/bin/local-write-path-check";
-            };
-            query-endpoint-check = {
-              type = "app";
-              program = "${query-endpoint-runner}/bin/query-endpoint-check";
             };
             query-algebra = {
               type = "app";
@@ -2378,10 +2136,6 @@
             e2e-sweep = {
               type = "app";
               program = "${e2eWiring.sweepRunner}/bin/e2e-sweep";
-            };
-            follower-e2e = {
-              type = "app";
-              program = "${e2eWiring.followerRunner}/bin/follower-e2e";
             };
             e2e-registry-timing = {
               type = "app";
@@ -2415,7 +2169,7 @@
             };
           };
           # A-002 ruling 2: the focused proof command for this slice is
-          # `nix develop -c cabal run local-write-path-tests`, and
+          # `nix develop -c cabal run deployment-tests`, and
           # `nix develop -c` does NOT run `shellHook` -- setting the binding
           # there would leave the focused command without the blueprint while
           # the gate runner had it, so the same fixture would pass under one
@@ -2480,7 +2234,7 @@
             KERI_HISTORICAL_ATTESTED_BLUEPRINT =
               "${./attested-generation/plutus.json}";
             # #263: same reasoning as the line above -- the focused commands
-            # `nix develop -c cabal run local-write-path-tests` and
+            # `nix develop -c cabal run deployment-tests` and
             # `... deployment-tests` must observe the SAME board binding the
             # permanent runners set, or a fixture would pass under one
             # command and fail under the other.

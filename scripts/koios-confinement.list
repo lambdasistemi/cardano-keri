@@ -12,22 +12,22 @@
 allowed|offchain/registry-commands/Cardano/KERI/Deployment/Registry/Command/Line.hs|the --koios-url and --koios-token-file settings and the names of the two retired environment variables
 
 waiting|offchain/cardano-keri.cabal|the libraries deployment-koios and chain-query-koios and the registry runtime modules named Koios.* stay until their sites are ported or retired; the singular-registry:koios-http dependency is provider construction
-waiting|offchain/deployment-koios/Cardano/KERI/Deployment/Koios/RegistryRuntime.hs|the creating transaction by exact id (Client.txCbor) has no standard read; the submission outcome classes differ (desk); the staged overlay differs on a spent input (desk); also holds the provider construction
-waiting|offchain/deployment-koios/Cardano/KERI/Deployment/Koios/Runtime.hs|exact live references (the live subset, spent ones named) have no standard read; evaluation depends on them; the staged overlay and the unpaged-answer refusal wait on the desk and on Singular
-waiting|offchain/deployment-koios/Cardano/KERI/Deployment/Koios/Settlement.hs|settlement failure outcome differs from Singular's confirmation (desk)
-waiting|offchain/deployment-koios/Cardano/KERI/Deployment/Koios/Submission.hs|the handoff attempt count and the outcome classes have no standard equivalent (upstream, desk)
-waiting|offchain/deployment-koios/Cardano/KERI/Deployment/Registry/Derivation.hs|the creating transaction by exact id and the exact live references have no standard read (upstream)
-waiting|offchain/deployment-koios/Cardano/KERI/Deployment/Registry/FoldNamed.hs|submits and observes through the Koios runtime (desk)
-waiting|offchain/registry-commands/Cardano/KERI/Deployment/Registry/Provider.hs|the openers and the handoff report follow the runtime they open (upstream, desk)
-waiting|offchain/registry-commands/Cardano/KERI/Deployment/Registry/Write.hs|opens the Koios runtime beside Singular's write context (desk)
-waiting|offchain/registry-commands/Cardano/KERI/Deployment/Registry/Command/Common.hs|the shipped openers and the resolver open the Koios runtime (upstream, desk)
-waiting|offchain/registry-commands/Cardano/KERI/Deployment/Registry/Command/Deploy.hs|builds over the Koios runtime (desk)
-waiting|offchain/registry-commands/Cardano/KERI/Deployment/Registry/Command/Fold.hs|folds over the Koios runtime (desk)
-waiting|offchain/registry-commands/Cardano/KERI/Deployment/Registry/Command/Advance.hs|advances over the Koios runtime (desk)
-waiting|offchain/registry-commands/Cardano/KERI/Deployment/Registry/Command/Return.hs|returns over the Koios runtime (desk)
-waiting|offchain/registry-commands/Cardano/KERI/Deployment/Registry/Command/Register.hs|books over the Koios runtime (desk)
-waiting|offchain/registry-commands/Cardano/KERI/Deployment/Registry/Command/Read.hs|opens the Koios runtime for the readback; also carries the --koios-token-file setting (upstream, desk)
-waiting|offchain/bundle-inspection/inspect-bundle/Main.hs|the inspector reads spent and unspent references and spent outputs, which the session does not return (upstream)
+waiting|offchain/deployment-koios/Cardano/KERI/Deployment/Koios/RegistryRuntime.hs|waiting on upstream: the transaction body by id (singular 852, https://github.com/lambdasistemi/singular/issues/852) and the submission result that keeps an uncertain refusal and an accepted answer naming another transaction id (singular 854, https://github.com/lambdasistemi/singular/issues/854); also holds the provider construction and the staged overlay awaiting its port
+waiting|offchain/deployment-koios/Cardano/KERI/Deployment/Koios/Runtime.hs|waiting on upstream: exact live references that return the live ones and name the missing ones (singular 851, https://github.com/lambdasistemi/singular/issues/851) and the refusal of a partial unpaged answer (singular 389, https://github.com/lambdasistemi/singular/issues/389); the outputs at an address, the evaluation and the staged overlay wait for their port to the session
+waiting|offchain/deployment-koios/Cardano/KERI/Deployment/Koios/Settlement.hs|waiting for its port: settling a transaction with no placeable validity end takes Singular's outcome; the submission it follows is held on upstream (singular 854, https://github.com/lambdasistemi/singular/issues/854)
+waiting|offchain/deployment-koios/Cardano/KERI/Deployment/Koios/Submission.hs|waiting on upstream: https://github.com/lambdasistemi/singular/issues/854
+waiting|offchain/deployment-koios/Cardano/KERI/Deployment/Registry/Derivation.hs|waiting on upstream: the transaction body by id (singular 852, https://github.com/lambdasistemi/singular/issues/852) and the exact live references (singular 851, https://github.com/lambdasistemi/singular/issues/851)
+waiting|offchain/deployment-koios/Cardano/KERI/Deployment/Registry/FoldNamed.hs|submits and observes through the Koios runtime (waits on its port to the session)
+waiting|offchain/registry-commands/Cardano/KERI/Deployment/Registry/Provider.hs|the openers and the handoff report follow the runtime they open (waits on its port to the session and on singular 851-854 and 389)
+waiting|offchain/registry-commands/Cardano/KERI/Deployment/Registry/Write.hs|opens the Koios runtime beside Singular's write context (waits on its port to the session)
+waiting|offchain/registry-commands/Cardano/KERI/Deployment/Registry/Command/Common.hs|the shipped openers and the resolver open the Koios runtime (waits on its port to the session and on singular 851-854 and 389)
+waiting|offchain/registry-commands/Cardano/KERI/Deployment/Registry/Command/Deploy.hs|builds over the Koios runtime (waits on its port to the session)
+waiting|offchain/registry-commands/Cardano/KERI/Deployment/Registry/Command/Fold.hs|folds over the Koios runtime (waits on its port to the session)
+waiting|offchain/registry-commands/Cardano/KERI/Deployment/Registry/Command/Advance.hs|advances over the Koios runtime (waits on its port to the session)
+waiting|offchain/registry-commands/Cardano/KERI/Deployment/Registry/Command/Return.hs|returns over the Koios runtime (waits on its port to the session)
+waiting|offchain/registry-commands/Cardano/KERI/Deployment/Registry/Command/Register.hs|books over the Koios runtime (waits on its port to the session)
+waiting|offchain/registry-commands/Cardano/KERI/Deployment/Registry/Command/Read.hs|opens the Koios runtime for the readback; also carries the --koios-token-file setting (waits on its port to the session and on singular 851-854 and 389)
+waiting|offchain/bundle-inspection/inspect-bundle/Main.hs|waiting on upstream: a spent output told from an unknown one, with its content (singular 853, https://github.com/lambdasistemi/singular/issues/853)
 waiting|offchain/cli/Cardano/KERI/CLI.hs|wires the readback opener to the Koios runtime; the old status backend line goes with pull request 691
 waiting|offchain/cli/Cardano/KERI/CLI/Backend.hs|the old status backend, edited by pull request 691
 waiting|offchain/query/Cardano/KERI/ChainQuery/Types.hs|the Koios query source and the extended-output decoder stay with the query-koios interpreter, which waits for the rebase on refactor/683

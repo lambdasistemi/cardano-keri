@@ -131,9 +131,11 @@ operators may configure more than one — and `payerUtxos` returns the raw
 The endpoint-board write commands (`board post`, `board update`, `board retire`)
 require a local follower store through `--store` or `CKERI_STORE`. The five
 `registry` commands take neither the store nor a funding address and open no
-follower store. The board commands use the indexed checkpoint and payer UTxOs to
-select inputs, reserve collateral, build and sign in process, and submit
-through local transaction submission. The payment key must derive the payment
+follower store. The board commands read no checkpoint: `board post` reads the
+board's reference output and the payer UTxOs of the funding address, and
+`board update` and `board retire` also read the board catalog, all from the
+indexed store. They use those UTxOs to select inputs, reserve collateral, build
+and sign in process, and submit through local transaction submission. The payment key must derive the payment
 credential in `--funding-address`; a mismatch fails before construction. The
 older V1 operator path used Koios for funding discovery; it is preserved in
 the [historical preprod cast](../demos/preprod-v1-baseline.md), not the

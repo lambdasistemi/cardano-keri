@@ -74,11 +74,20 @@ both explicit absolute settings:
 
 The endpoint shorthand needs neither manifest and selects `endpoint` when no
 explicit backend is present. Otherwise the default backend is `koios`.
-Configuration precedence is command-line flags, then, for `status` and
-`checkpoint`, a `SINGULAR_*` variable or a key of `singular.json`, then `CKERI_*`
-environment variables, then YAML, then defaults (`list` and `payer` keep the order
-flags, `CKERI_*` variables, YAML, defaults). `--aid`/`CKERI_AID`/YAML `aid` and
-`--backend`/`CKERI_BACKEND`/YAML `backend` follow that same order. A setting
+Configuration precedence is command-line flags, then environment variables
+(`CKERI_*`; `KOIOS_TOKEN` for the Koios token), then YAML, then defaults. That is the whole order for the settings
+of the read commands themselves: `--aid`, `--backend`, `--endpoint`, `--store`,
+`--manifest`, `--board-manifest`, `--koios-token`, `--qualified-export` and
+`--config-file`. None of them can come from `singular.json` (a key for one is
+refused with "cannot come from a file"), and a `SINGULAR_*` variable does not
+override the `CKERI_*` variable of the same setting. Only the settings
+`status` and `checkpoint` share with the `ckeri registry` commands (the Koios
+address `--koios-url`, and the registry settings such as `--state-token` and
+`--blueprint`) are read from a
+`SINGULAR_*` variable or a key of `singular.json` first, ahead of the `CKERI_*`
+variable and the YAML file; see the settings file reference of the ckeri skill.
+`list` and `payer` use the order flags, `CKERI_*` variables, YAML, defaults for
+every setting. A setting
 for another backend is rejected; it is never silently ignored.
 
 Backend availability is explicit:

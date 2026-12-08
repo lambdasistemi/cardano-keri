@@ -22,12 +22,14 @@ module Cardano.KERI.Deployment.RegistryDerivationSpec (spec, commands, Ran (..))
 
 import Cardano.Crypto.Hash (hashFromBytes)
 import Cardano.KERI.AID.Release (ReleaseIdentity (..))
+import Cardano.KERI.Deployment.KoiosRegistryRuntime (KoiosOpened (..))
 import Cardano.KERI.Deployment.NodeSocketRuntime (RegistryOpener)
 import Cardano.KERI.Deployment.RegistryBookingChain
 import Cardano.KERI.Deployment.RegistryBookingCommand
 import Cardano.KERI.Deployment.RegistryCommandSpec (capturing)
 import Cardano.KERI.Deployment.RegistryDeploy (Deployed (..))
-import Cardano.KERI.Deployment.RegistryDerivation (DerivationAccess (..), DerivationRefusal (..), deriveDeployment)
+import Cardano.KERI.Deployment.RegistryDeploySpec (noFaults)
+import Cardano.KERI.Deployment.RegistryDerivation (DerivationAccess (..), DerivationRefusal (..), deriveDeployment, koiosDerivationAccess)
 import Cardano.KERI.Deployment.RegistryFiles (ReferenceRecord (..), ScriptReference (..))
 import Cardano.KERI.Deployment.RegistryProvider (Openers (..))
 import Cardano.KERI.Deployment.RegistryTestSupport (koiosStyle, testKeyFile, testProvider)
@@ -45,8 +47,9 @@ import Data.Text (Text)
 import Data.Text qualified as T
 import Paths_cardano_keri (getDataFileName)
 import Singular.CLI.FlagGroup (Signer (..))
+import Singular.CLI.Receipt (OutcomeClass (..), exitCodeOf)
 import Singular.Provider.Koios.Wire (AssetInfo (..), TxCbor (..), TxInfo (..), decodeAssetInfos, decodeTxCbors, decodeTxInfos)
-import Singular.Registry.LedgerProvider (MintRecord (..))
+import Singular.Registry.LedgerProvider (AcquireFailure (..), MintRecord (..), ReadFailure (..))
 import Singular.Registry.StateToken (renderStateToken)
 import System.Directory (createDirectory, withCurrentDirectory)
 import System.Environment (getEnv)
@@ -67,8 +70,11 @@ generations =
 -- | What a command did over some chain answers: its exit, its two outputs, how many times it opened a provider.
 data Ran = Ran
     { ranCode :: ExitCode
+    , ranOut :: String
     , ranErr :: String
     , ranOpened :: Int
+    , ranEscaped :: Maybe String
+    -- ^ what the command ended with when it was not an exit: an exception that left it
     }
 
 counting :: (Openers -> IO ()) -> FilePath -> IO Ran
@@ -77,10 +83,17 @@ counting command work = do
     let opener :: RegistryOpener
         opener _ _ = modifyIORef' opened (+ 1) >> fail "the provider was opened"
         openers = (koiosStyle opener){openersKoiosFold = \_ _ -> modifyIORef' opened (+ 1) >> fail "the provider was opened"}
-    ((outcome, _), err) <-
+    ((outcome, out), err) <-
         capturing stderr (capturing stdout (withCurrentDirectory work (try @SomeException (command openers))))
     count <- readIORef opened
-    pure Ran{ranCode = either (fromMaybe (ExitFailure 1) . fromException) (const ExitSuccess) outcome, ranErr = err, ranOpened = count}
+    pure
+        Ran
+            { ranCode = either (fromMaybe (ExitFailure 1) . fromException) (const ExitSuccess) outcome
+            , ranOut = out
+            , ranErr = err
+            , ranOpened = count
+            , ranEscaped = either (\e -> case fromException @ExitCode e of Just _ -> Nothing; Nothing -> Just (show e)) (const Nothing) outcome
+            }
 
 requestOf :: Text
 requestOf = T.replicate 32 "ab" <> "#0"
@@ -298,6 +311,25 @@ spec = describe "#621 the deployment a registry's state token names is derived f
                     derived `shouldBe` Right (deployedIdentity (worldDeployed world), deployedRecord (worldDeployed world))
     describe "each command's own entry point, over what the chain answers" $
         forM_ commands $ \(operation, run) -> do
+            it (operation <> ": a provider that refuses a read ends as node-unavailable, exit 12, a receipt with the reason in plain words and the statement that nothing was submitted, and no exception leaves the command") $ do
+                world <- releaseWorld Nothing "KERI_CHECKPOINT_BLUEPRINT"
+                path <- getEnv "KERI_CHECKPOINT_BLUEPRINT"
+                let refusal = "ClientFailure {failureCall = CallAssetInfo, failureAttempts = 5, failureReason = RateLimited Nothing}"
+                    opened =
+                        KoiosOpened
+                            { openedRuntime = runtimeOf noFaults world
+                            , openedStage = \_ -> pure ()
+                            , openedTransactions = \_ -> pure []
+                            , openedAcquire = \_ -> pure (Left (AcquisitionReadFailure (BackendReadFailure refusal)))
+                            }
+                ran <- run (resolverOverAccess (koiosDerivationAccess opened)) world path
+                ranEscaped ran `shouldBe` Nothing
+                ranCode ran `shouldBe` exitCodeOf NodeUnavailable
+                ranOut ran `shouldSatisfy` ("\"outcome\": \"node-unavailable\"" `isInfixOf`)
+                ranOut ran `shouldSatisfy` (("\"command\": \"registry " <> operation <> "\"") `isInfixOf`)
+                ranOut ran `shouldSatisfy` ("request limit" `isInfixOf`)
+                ranOut ran `shouldSatisfy` ("nothing was submitted" `isInfixOf`)
+                (ranOut ran <> ranErr ran) `shouldSatisfy` (not . isInfixOf "HasCallStack")
             it (operation <> ": a token the chain does not resolve is refused, by name, before the provider is opened and with nothing spent (R1)") $ do
                 world <- releaseWorld Nothing "KERI_CHECKPOINT_BLUEPRINT"
                 access <- worldDerivationAccess world

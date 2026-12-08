@@ -29,7 +29,7 @@ mkdir -p "$marker_dir" "$fixture_home"
 printf '#!/bin/sh\nexit 0\n' >"$marker_dir/demo-marker-executable"
 chmod +x "$marker_dir/demo-marker-executable"
 # the executables of the shell and the version of keripy its kli is: the one place each is stated (the count is the length of the list)
-executables=(ckeri singular devnet kli sleep bash mktemp rm)
+executables=(ckeri singular devnet kli demo-settings cat ls sleep bash mktemp rm)
 count=${#executables[@]}
 keripy_version="Library version: 1.3.5"
 echo "environment: TERM=${TERM:-unset} HOME=${HOME:-unset} tools: $(command -v script) $(command -v git) $(command -v tar) $(command -v nix)"
@@ -164,3 +164,134 @@ rc=0
 nix develop --quiet --no-write-lock-file --ignore-environment --keep HOME --keep TERM "git+file://$repo?dir=offchain#demo" --command bash -c '[ "$(kli version)" = "$1" ]' bash "Library version: 0.0.0" 2>/dev/null || rc=$?
 [ "$rc" -ne 0 ] || die "control: the shell's kli matched the version Library version: 0.0.0, so the version check of probe 1 cannot fail"
 echo "control 6: the same entry asked for another keripy version fails (exit $rc)"
+# ---- probe 4: kli init loads the witness introductions, from an empty HOME
+# keripy opens the configuration it is given for writing, and a file it cannot open for writing is not read, with no message: the shell's files are read-only in the store, so a
+# copy that keeps their mode makes `kli init` load nothing (the person then finds `kli incept` unable to find a witness). `--nopasscode` asks nothing, so the entry needs no typed input;
+# the line printed before the introductions are resolved is what is asserted, so the probe does not depend on the witnesses answering.
+init_loads() { # init_loads FLAKE-REFERENCE LABEL: whether `kli init` of the shell printed that it loads the three introductions
+  local home=$work/init-home-$2 session=$work/init-session-$2.log
+  rm -rf "$home"; mkdir -p "$home"
+  HOME="$home" SHELL="$(command -v bash)" TERM=dumb script -qec "timeout 120 nix develop --quiet --no-write-lock-file --ignore-environment --keep HOME --keep TERM '$1' --command kli init --name probe --nopasscode" /dev/null >"$session" 2>&1 </dev/null || true
+  grep -q 'Loading 3 OOBIs' "$session"
+}
+init_loads "git+file://$repo?dir=offchain#demo" main || die "probe 4: kli init of the shell did not load the three witness introductions; transcript: $(cat "$work/init-session-main.log")"
+echo "probe 4: kli init loads the three witness introductions, from an empty HOME"
+# control 7: on a copy whose wrapper stages the configuration with the mode of the store file, init loads nothing, so probe 4 fails
+cp -r "$work/copy" "$work/copy7"
+cp "$repo/offchain/flake.nix" "$work/copy7/offchain/flake.nix"
+cp "$repo/offchain/demo/kli.py" "$work/copy7/offchain/demo/kli.py"
+sed -i 's/shutil\.copyfile(/shutil.copy(/' "$work/copy7/offchain/demo/kli.py"
+grep -q 'shutil\.copy(' "$work/copy7/offchain/demo/kli.py" || die "control: the copy of the wrapper was not changed to copy the mode"
+if init_loads "path:$work/copy7?dir=offchain#demo" control; then die "control: a shell that stages the configuration read-only still loaded the introductions, so probe 4 cannot fail"; fi
+echo "control 7: on a copy that stages the configuration with the store file's mode, kli init loads no introduction"
+# ---- probe 5: demo-settings writes singular.json from typed flags, and refuses to overwrite
+# The command is the shell's own (offchain/demo/demo-settings.sh); it runs here inside the shell, in a folder of its own, with only the shell's programs on the PATH.
+settings_dir=$work/settings-folder
+mkdir -p "$settings_dir"
+token=$(printf 'a%.0s' $(seq 1 56)).$(printf 'b%.0s' $(seq 1 64))
+settings_probe() { # settings_probe FLAKE-REFERENCE: run the checks of demo-settings inside the shell of that reference, in an empty folder
+  rm -rf "$settings_dir"
+  mkdir -p "$settings_dir"
+  nix develop --quiet --no-write-lock-file --ignore-environment --keep HOME --keep TERM "$1" --command bash -c '
+    set -eu
+    cd "$1"
+    first=$(printf "{\n  \"koios-url\": \"https://preprod.koios.rest/api/v1\",\n  \"network-magic\": 1\n}")
+    demo-settings > /dev/null
+    [ "$(<singular.json)" = "$first" ] || { echo "demo-settings wrote another file than the preprod settings: $(<singular.json)" >&2; exit 1; }
+    if demo-settings 2> /dev/null; then echo "demo-settings replaced an existing singular.json without --force" >&2; exit 1; fi
+    [ "$(<singular.json)" = "$first" ] || { echo "a refused demo-settings changed the file" >&2; exit 1; }
+    demo-settings --state-token "$2" --force > /dev/null
+    [[ "$(<singular.json)" == *"\"state-token\": \"$2\""* ]] || { echo "the state token is not in the file: $(<singular.json)" >&2; exit 1; }
+    if demo-settings --state-token abc --force 2> /dev/null; then echo "demo-settings accepted a state token that is not POLICY.NAME in hex" >&2; exit 1; fi
+  ' bash "$settings_dir" "$token"
+}
+rc=0
+settings_probe "git+file://$repo?dir=offchain#demo" 2>"$work/settings.stderr" || rc=$?
+grep -v '^warning:' "$work/settings.stderr" >"$work/settings.filtered" || true
+{ [ "$rc" -eq 0 ] && [ ! -s "$work/settings.filtered" ]; } || die "probe 5: demo-settings inside the shell exited $rc: $(cat "$work/settings.filtered")"
+echo "probe 5: demo-settings writes the preprod settings, refuses to overwrite, takes the state token, refuses one that is not a token"
+# control 8: on a copy of the shell without the command the probe fails
+cp -r "$work/copy" "$work/copy8"
+cp "$repo/offchain/flake.nix" "$work/copy8/offchain/flake.nix"
+sed -i '/ln -s .*demoSettings.* \$out\/bin\/demo-settings$/d' "$work/copy8/offchain/flake.nix"
+if grep -q 'bin/demo-settings' "$work/copy8/offchain/flake.nix"; then die "control: the demo-settings link was not removed from the copy"; fi
+if settings_probe "path:$work/copy8?dir=offchain#demo" >/dev/null 2>&1; then die "control: a shell without demo-settings passed probe 5, so it cannot fail"; fi
+echo "control 8: on a copy of the shell without demo-settings, probe 5 fails"
+# ---- probe 6: every command the runbook runs inside the shell is one the shell holds
+# One convention marks what is typed where, in the runbook and here. In a code block: ```sh is typed inside the shell and ```sh outside is typed outside it. In a sentence: an inline code span
+# that starts with the name of a program followed by an option (`kli status --name alice`, `command -v ckeri`) is typed inside the shell, unless its program is nix or date, which are the person's
+# own, outside it. The name at the start of each such line or span is looked up in the shell, and a lookup that could not run is a failure, not an empty answer.
+runbook=$repo/skills/ckeri/references/demo-452.md
+typed_inside_words() { # typed_inside_words RUNBOOK: the distinct names of the programs the runbook types inside the shell, from its blocks and from its sentences
+  awk '
+    /^```sh$/ { inside = 1; next }
+    /^```/ { inside = 0; next }
+    inside { if (NF) print $1; next }
+    {
+      rest = $0
+      while (match(rest, /`[^`]+`/)) {
+        span = substr(rest, RSTART + 1, RLENGTH - 2)
+        rest = substr(rest, RSTART + RLENGTH)
+        if (span ~ /^[a-z][a-z0-9-]* -/) { split(span, part, " "); if (part[1] != "nix" && part[1] != "date") print part[1] }
+      }
+    }' "$1" | sort -u
+}
+words=$(typed_inside_words "$runbook")
+[ -n "$words" ] || die "probe 6: the runbook has no command typed inside the shell, so the probe would pass on nothing"
+missing_in_shell() { # missing_in_shell FLAKE-REFERENCE WORDS...: the words the shell does not hold, one per line; it fails when the lookup did not run to its end
+  local reference=$1 answer
+  shift
+  answer=$(nix develop --quiet --no-write-lock-file --ignore-environment --keep HOME --keep TERM "$reference" --command bash -c 'for word in "$@"; do command -v "$word" > /dev/null || echo "$word"; done; echo lookup-done' bash "$@" 2>"$work/lookup.stderr") || return 1
+  [ "$(tail -n 1 <<<"$answer")" = lookup-done ] || return 1
+  sed '$d' <<<"$answer"
+}
+# shellcheck disable=SC2086
+absent=$(missing_in_shell "git+file://$repo?dir=offchain#demo" $words) || die "probe 6: the lookup in the shell did not run: $(cat "$work/lookup.stderr")"
+[ -z "$absent" ] || die "probe 6: the runbook runs these inside the shell, which does not hold them: $(echo $absent)"
+echo "probe 6: every command the runbook runs inside the shell, in its blocks and its sentences, is in the shell ($(echo $words))"
+# control 9: a command the shell does not hold is found, in a block and in a sentence
+printf '```sh\nfrobnicate --now\n```\nand type `blorp --later` in the shell, but `nix develop --keep HOME` and `date -u` outside it.\n' >"$work/runbook-control.md"
+[ "$(typed_inside_words "$work/runbook-control.md" | tr '\n' ' ')" = "blorp frobnicate " ] || die "control: the convention did not read the block and the sentence of the control runbook (got '$(typed_inside_words "$work/runbook-control.md" | tr '\n' ' ')')"
+# shellcheck disable=SC2086
+absent=$(missing_in_shell "git+file://$repo?dir=offchain#demo" $(typed_inside_words "$work/runbook-control.md")) || die "control: the lookup did not run"
+[ "$(echo $absent)" = "blorp frobnicate" ] || die "control: a runbook line with a command the shell does not hold was not found (got '$(echo $absent)'), so probe 6 cannot fail"
+echo "control 9: a command the shell does not hold is found, written in a block and written in a sentence"
+# control 9b: a lookup that cannot run is a failure
+if missing_in_shell "path:$work/does-not-exist?dir=offchain#demo" ls >/dev/null 2>&1; then die "control: a lookup in a shell that cannot be entered was reported as an empty answer"; fi
+echo "control 9b: a lookup in a shell that cannot be entered fails"
+# ---- probe 7: demo-settings leaves what exists as it is, at the moment of writing
+# A look followed by a write is not enough: a link to nothing is not "existing" to a look and is followed by a write, and two runs can both look before either writes. The no-clobber
+# is the creation itself. Eight runs started together in an empty folder: exactly one wins; a link to nothing is refused and nothing is made at its target; a refusal names the file.
+atomic_dir=$work/settings-atomic
+settings_atomic_probe() { # settings_atomic_probe FLAKE-REFERENCE: the checks, in the shell of that reference
+  rm -rf "$atomic_dir"
+  mkdir -p "$atomic_dir/race" "$atomic_dir/link"
+  ln -s nowhere-at-all "$atomic_dir/link/singular.json"
+  nix develop --quiet --no-write-lock-file --ignore-environment --keep HOME --keep TERM "$1" --command bash -c '
+    set -eu
+    cd "$1/race"
+    for run in 1 2 3 4 5 6 7 8; do ( demo-settings > /dev/null 2>&1 && echo won >> "$1/winners" ) & done
+    wait
+    mapfile -t winners < "$1/winners"
+    [ "${#winners[@]}" -eq 1 ] || { echo "${#winners[@]} of 8 simultaneous runs wrote singular.json, not one" >&2; exit 1; }
+    refusal=$(demo-settings 2>&1 > /dev/null || true)
+    [[ $refusal == *singular.json* ]] || { echo "the refusal does not name the file: $refusal" >&2; exit 1; }
+    cd "$1/link"
+    if demo-settings > /dev/null 2>&1; then echo "demo-settings wrote through a link to nothing" >&2; exit 1; fi
+    [ ! -e "$1/link/nowhere-at-all" ] || { echo "demo-settings made a file at the target of the link" >&2; exit 1; }
+  ' bash "$atomic_dir"
+}
+rc=0
+settings_atomic_probe "git+file://$repo?dir=offchain#demo" 2>"$work/atomic.stderr" || rc=$?
+grep -v '^warning:' "$work/atomic.stderr" >"$work/atomic.filtered" || true
+{ [ "$rc" -eq 0 ] && [ ! -s "$work/atomic.filtered" ]; } || die "probe 7: demo-settings is not atomic (exit $rc): $(cat "$work/atomic.filtered")"
+echo "probe 7: demo-settings leaves a link to nothing alone, and of eight simultaneous runs exactly one writes"
+# control 10: the command as it was (a look, then a write) follows a link to nothing, so probe 7 fails
+cp -r "$work/copy" "$work/copy10"
+cp "$repo/offchain/flake.nix" "$work/copy10/offchain/flake.nix"
+cat >"$work/copy10/offchain/demo/demo-settings.sh" <<'LOOKTHENWRITE'
+if [ -e singular.json ]; then echo "demo-settings: singular.json exists here" >&2; exit 1; fi
+printf '{}\n' >singular.json
+LOOKTHENWRITE
+if settings_atomic_probe "path:$work/copy10?dir=offchain#demo" >/dev/null 2>&1; then die "control: a demo-settings that looks and then writes passed probe 7, so it cannot fail"; fi
+echo "control 10: a demo-settings that looks and then writes is found"

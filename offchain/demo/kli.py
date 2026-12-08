@@ -77,9 +77,9 @@ def run():
                 return namespace
             command = handler.__module__.removeprefix("keri.app.cli.commands.")
             if command == "init" and namespace.configFile is None and namespace.configDir is None:
-                # keripy reads DIR/keri/cf/NAME.json and opens it for writing, so it gets a private copy (the shell's files are read-only)
+                # keripy reads DIR/keri/cf/NAME.json and opens it for writing; a file it cannot open for writing is not read, with no message. The shell's files are read-only (the store keeps them so), so it gets a private copy that is not: the content only, never the mode (copyfile, not copy)
                 os.makedirs(os.path.join(staging, "keri", "cf"))
-                shutil.copy(os.path.join(CONFIG, "preprod-witnesses.json"), os.path.join(staging, "keri", "cf", "preprod-witnesses.json"))
+                shutil.copyfile(os.path.join(CONFIG, "preprod-witnesses.json"), os.path.join(staging, "keri", "cf", "preprod-witnesses.json"))
                 namespace.configDir, namespace.configFile = staging, "preprod-witnesses"
             if command == "incept" and not namespace.file:
                 namespace.file = os.path.join(CONFIG, "preprod-witness-pool.json")

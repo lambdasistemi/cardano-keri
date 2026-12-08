@@ -2,6 +2,8 @@
 
 The journey of someone who starts with nothing: an empty folder, an empty `HOME`, no wallet, no identifier, no registry. They create three wallets, fund them from the faucet, deploy a registry of their own, create a KERI identifier witnessed by the project's three preprod witnesses, book it, fold it, and read its checkpoint back; then they see what happens to a duplicate request and to a booking with too small a deposit. Everything is typed in the demo shell, one command per step, each command short enough to read aloud.
 
+**Long values are pasted, never dictated or typed from a spoken line.** The entry line of the shell, every address and URL, every identifier, transaction reference and state token is a long string that cannot be read aloud and typed back without a mistake. As the advisor, send each such value in a code block of its own, one value to a block, and tell the person to paste it; a command that holds one is sent as the one line that holds it.
+
 How to read this page. Each step gives: the one command to give (angle-bracket words in capitals are replaced by **literal values** the person produced earlier; never give a command with an angle bracket left in), what it does and **whether it signs or spends**, the **expected output** so you can tell a good paste from a bad one, the **common copy mistakes**, and what to keep. A passphrase or a passcode is never in a command: the tool asks for it at a hidden prompt, in the person's own terminal.
 
 **What was observed, and where.** The `ckeri` and `singular` outputs below come from one run on the **local test chain** (network magic 42, epochs of 500 slots, the local chain's `registry deploy` terms, process time 240000 and booking width 5000), with the executables of the demo shell and an empty home; their values (addresses, transaction ids, the identifier) differ in every run, their shape does not. The `kli` outputs come from the recorded run of 28 July 2026 on the preprod witnesses (`docs/user/preprod-witness-pool.md`) and from a local run with no witnesses; **anything not observed is marked "not observed"**. Nothing on preprod has been run from this page: the rehearsal does that.
@@ -47,7 +49,13 @@ cd ckeri-demo
 
 Every command of this page is typed at a terminal, with its input as it comes from the keyboard: not redirected from a file, not piped, not run by a script (kli and ckeri ask for a passphrase or passcode at the terminal, and `kli` itself would read an ordinary input line where there is no terminal).
 
-Entry (typed as written; it clears the person's environment, keeps `HOME` and `TERM`, and prints nothing; the first time it unpacks and builds for several minutes): `nix develop --ignore-environment --keep HOME --keep TERM 'github:lambdasistemi/cardano-keri/demo-2026-12-09?dir=offchain#demo'`. Then, inside it, the check:
+Entry (pasted as written; it clears the person's environment, keeps `HOME` and `TERM`, and prints nothing; the first time it unpacks and builds for several minutes):
+
+```sh outside
+nix develop --ignore-environment --keep HOME --keep TERM 'github:lambdasistemi/cardano-keri/demo-2026-12-09?dir=offchain#demo'
+```
+
+Then, inside it, the check:
 
 ```sh
 kli version

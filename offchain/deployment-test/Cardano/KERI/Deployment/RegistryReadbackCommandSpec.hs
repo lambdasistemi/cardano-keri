@@ -6,9 +6,7 @@ Module      : Cardano.KERI.Deployment.RegistryReadbackCommandSpec
 Description : @ckeri checkpoint@ and @ckeri status@ read the rebuilt registry by the identifier as signed
 
 The arguments go through the production parser and the production dispatcher,
-with the provider replaced by the transactions the builders wrote. The first
-control is the command as it was: a basic-prefix identifier is refused as
-malformed on the first deployment's route, which stays on its pinned codecs. The
+with the provider replaced by the transactions the builders wrote. The
 registry mode is chosen by the release identity, the reference record and the
 blueprint; it prints the stored identifier and ordered keys and the references
 that tie them to the booking, or names the link that could not be followed.
@@ -226,26 +224,18 @@ spec = describe "ckeri checkpoint and ckeri status over the rebuilt registry" $ 
                 runWith unreached resolver ([command, "--aid", aid, "--qualified-export", "supplied.cesr"] <> arguments)
             outcome `shouldBe` ExitFailure 1
             err `shouldSatisfy` ("historical registry cannot qualify a prefix" `isInfixOf`)
-    describe "the command as it was: the first deployment, on its pinned codecs" $
-        mapM_
-            ( \aid -> it ("refuses " <> aid <> " as not an E-code identifier") $ do
-                (outcome, _, err) <- runWith unreached (trapResolver "the registry was resolved") ["checkpoint", "--aid", aid, "--endpoint", "http://127.0.0.1:9"]
-                outcome `shouldBe` ExitFailure 1
-                err `shouldSatisfy` ("AID must be one 44-character KERI E-code identifier" `isInfixOf`)
-            )
-            ["BKCapfR6Z1mAL_lV-NwtKhSlyZ0jvpf4ZBJ_-Tg0VaTw", "DKx2eNz1Wnq8AkCuLVA5IaAWze0OncYRfoF3LQG5H-PZ"]
     describe "the packaged environment does not choose the registry" $
-        it "reads the first deployment when only CKERI_BLUEPRINT is set, as the packaged ckeri exports it" $ do
+        it "names no registry when only CKERI_BLUEPRINT is set, as the packaged ckeri exports it" $ do
             parsed <-
                 runParserOn
                     allCapabilities
                     Nothing
                     (Opt.settingsParser :: Opt.Parser Instructions)
-                    (parseArgs ["checkpoint", "--aid", "BKCapfR6Z1mAL_lV-NwtKhSlyZ0jvpf4ZBJ_-Tg0VaTw", "--endpoint", "http://127.0.0.1:9"])
+                    (parseArgs ["checkpoint", "--aid", "BKCapfR6Z1mAL_lV-NwtKhSlyZ0jvpf4ZBJ_-Tg0VaTw"])
                     (EnvMap.parse [("CKERI_BLUEPRINT", "/packaged/plutus.json")])
                     Nothing
             case parsed of
-                Right (Checkpoint _ flags) -> registryReadMode flags `shouldBe` Right ReadFirstDeployment
+                Right (Checkpoint _ flags) -> registryReadMode flags `shouldSatisfy` either ("registry-not-selected" `isInfixOf`) (const False)
                 other -> expectationFailure ("a checkpoint command was expected: " <> either show (const "another command") other)
     describe "the rebuilt registry, chosen by the release identity, the reference record and the blueprint" $
         mapM_
@@ -513,13 +503,21 @@ spec = describe "ckeri checkpoint and ckeri status over the rebuilt registry" $ 
                 (outcome, _, err) <- runWith unreached (trapResolver "the registry was resolved") (["checkpoint", "--aid", "DKx2eNz1Wnq8AkCuLVA5IaAWze0OncYRfoF3LQG5H-PZ"] <> partial)
                 (partial, outcome) `shouldBe` (partial, ExitFailure 1)
                 (partial, "registry-incomplete" `isInfixOf` err) `shouldBe` (partial, True)
-        it "refuses the first deployment's backends beside the rebuilt registry" $ do
-            w <- worldOf "reference:I01"
-            (outcome, _, err) <-
-                withFiles w $ \(resolver, arguments) ->
-                    runWith unreached resolver (["checkpoint", "--aid", "DKx2eNz1Wnq8AkCuLVA5IaAWze0OncYRfoF3LQG5H-PZ", "--endpoint", "http://127.0.0.1:9"] <> arguments)
+        it "refuses the first deployment's backend flags, which no command reads any more" $
+            forM_ ["--endpoint", "--backend", "--store", "--manifest", "--board-manifest", "--koios-token"] $ \flag -> do
+                parsed <-
+                    runParserOn
+                        allCapabilities
+                        Nothing
+                        (Opt.settingsParser :: Opt.Parser Instructions)
+                        (parseArgs ["checkpoint", "--aid", "DKx2eNz1Wnq8AkCuLVA5IaAWze0OncYRfoF3LQG5H-PZ", "--state-token", unknownToken, "--blueprint", "plutus.json", flag, "x"])
+                        EnvMap.empty
+                        Nothing
+                (flag, either (const True) (const False) parsed) `shouldBe` (flag, True)
+        it "refuses a line that names no registry, before the chain is asked" $ do
+            (outcome, _, err) <- runWith unreached (trapResolver "the registry was resolved") ["checkpoint", "--aid", "DKx2eNz1Wnq8AkCuLVA5IaAWze0OncYRfoF3LQG5H-PZ"]
             outcome `shouldBe` ExitFailure 1
-            err `shouldSatisfy` ("registry-read-needs-the-provider" `isInfixOf`)
+            err `shouldSatisfy` ("registry-not-selected" `isInfixOf`)
         it "names a blueprint that cannot be read before the chain is asked, and a registry the chain does not resolve" $ do
             let token = unknownToken
                 aid = "DKx2eNz1Wnq8AkCuLVA5IaAWze0OncYRfoF3LQG5H-PZ"

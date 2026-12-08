@@ -556,49 +556,24 @@ library public-surface-fixtures
     Cardano.KERI.SurfaceFixture.Defining
     Cardano.KERI.SurfaceFixture.Umbrella
 
--- #177 Slice 1: the production `ckeri status` backend seam. Depends on both
--- `deployment` (Koios/manifest/endpoint-board reuse) and `indexer` (the local
--- transactional query engine) — acyclic since neither of those depends back
--- on this library. See specs/177-backends/plan.md.
--- #257 MOD-257-COMPOSITION: the downstream CLI component owns provider
--- construction/selection and registration orchestration.
--- #240: the write-command surface itself (formerly
--- Cardano.KERI.Deployment.CLI) now lives in "write-composition"
--- (EDGE-240-02); this component only composes it with its own read-only
--- backend seam and "Cardano.KERI.Deployment.Verify" (EDGE-240-04).
+-- The `ckeri` command line: `status` and `checkpoint`, which read the
+-- registry through the ledger provider, composed with the registry commands.
 library cli
   import:           warnings
   visibility:       public
   default-language: GHC2021
   hs-source-dirs:   cli
   build-depends:
-    , aeson
     , base
-    , bytestring
-    , cardano-keri
-    , cardano-keri:chain-query
-    , cardano-keri:chain-query-koios
-    , cardano-keri:deployment
-    , cardano-keri:indexer
     , cardano-keri:registry-commands
-    , cardano-keri:write-composition
-    , cardano-node-clients:utxo-indexer-lib
-    , directory
-    , http-conduit
-    , opt-env-conf                             >=0.13 && <0.16
-    , rocksdb-kv-transactions:kv-transactions
+    , opt-env-conf                    >=0.13 && <0.16
     , singular-registry:registry-cli
-    , stm
     , text
 
   exposed-modules:
     Cardano.KERI.CLI
     Cardano.KERI.CLI.Backend
-    Cardano.KERI.CLI.Backend.Endpoint
-    Cardano.KERI.CLI.Backend.Koios
-    Cardano.KERI.CLI.Backend.Local
     Cardano.KERI.CLI.SharedSettings
-    Cardano.KERI.Deployment.Verify
 
 executable ckeri
   import:           warnings
@@ -980,60 +955,25 @@ test-suite cli-tests
   main-is:          Main.hs
   other-modules:
     Cardano.KERI.CLI.Backend.ConfigSpec
-    Cardano.KERI.CLI.Backend.ContractSpec
-    Cardano.KERI.CLI.Backend.DispatchSpec
-    Cardano.KERI.CLI.Backend.EndpointSpec
-    Cardano.KERI.CLI.Backend.KoiosSpec
-    Cardano.KERI.CLI.Backend.LocalRegistryStoreSpec
-    Cardano.KERI.CLI.Backend.LocalSpec
     Cardano.KERI.CLI.CommandSurfaceSpec
-    Cardano.KERI.CLI.ProductionSpec
-    Cardano.KERI.CLI.RegistryAwareDeploymentSpec
     Cardano.KERI.CLI.RegistryCommandLineSpec
     Cardano.KERI.CLI.RegistrySelectorSpec
     Cardano.KERI.CLI.RegistrySettingsSpec
-    Cardano.KERI.CLI.WriteCompositionBoundarySpec
     Paths_cardano_keri
 
   autogen-modules:  Paths_cardano_keri
   build-depends:
-    , aeson
     , base
-    , bytestring
-    , Cabal-syntax
-    , cardano-crypto-class
-    , cardano-keri
-    , cardano-keri:chain-query
-    , cardano-keri:chain-query-koios
     , cardano-keri:cli
-    , cardano-keri:deployment
-    , cardano-keri:indexer
     , cardano-keri:registry-commands
-    , cardano-ledger-api
-    , cardano-ledger-binary
-    , cardano-ledger-conway
-    , cardano-ledger-core
-    , cardano-ledger-mary
-    , cardano-node-clients
-    , cardano-node-clients:utxo-indexer-lib
-    , containers
     , filepath
-    , hspec                                    >=2.11 && <2.12
-    , http-types
-    , microlens
+    , hspec                             >=2.11 && <2.12
     , opt-env-conf
-    , plutus-core
-    , plutus-tx
-    , rocksdb-kv-transactions:kv-transactions
     , singular-registry
     , singular-registry:local-services
     , singular-registry:registry-cli
-    , stm
     , temporary
     , text
-    , time
-    , wai
-    , warp
 
   ghc-options:      -threaded -with-rtsopts=-N
 

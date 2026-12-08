@@ -11,7 +11,7 @@ only what an example gives, the working directory is a folder of its own that ho
 
 What shows that a setting was read is where the command goes next. A read of the rebuilt registry opens its blueprint before it reaches the provider, and
 a blueprint that is not there is refused naming its path; so each example gives a path that is not a file, and the path the command names is the setting it
-read. A command that read none of them goes to the manifest of the first deployment and names that instead. Every example carries what the command
+read. A command that read none of them is refused for naming no registry. Every example carries what the command
 printed, so a failure says what it saw.
 -}
 module Cardano.KERI.Deployment.ReadSettingsBuiltSpec (spec) where
@@ -109,9 +109,9 @@ spec = describe "#661 the built ckeri checkpoint and status read the settings th
             over <- runIn [("CKERI_BLUEPRINT", "from-the-shell.json")] (Just (sharedFile "from-the-file.json")) [] line
             check ("blueprint-unreadable: from-the-file.json" `isInfixOf` ranErr over) ("the file did not win over CKERI_BLUEPRINT: " <> said over)
 
-        it "leaves the first deployment alone when CKERI_BLUEPRINT is set (the packaged command sets it) and no registry is named" $ do
+        it "refuses a line that names no registry when CKERI_BLUEPRINT is set (the packaged command sets it)" $ do
             ran <- runIn [("CKERI_BLUEPRINT", "from-the-shell.json")] Nothing [] line
-            check ("cannot open --manifest path" `isInfixOf` ranErr ran && not ("registry-incomplete" `isInfixOf` ranErr ran)) ("the shell's blueprint turned a first-deployment read into a registry read: " <> said ran)
+            check ("registry-not-selected" `isInfixOf` ranErr ran && ranStatus ran /= ExitSuccess && not ("registry-incomplete" `isInfixOf` ranErr ran)) ("a line that names no registry was not refused for it, or the shell's blueprint turned it into a registry read: " <> said ran)
 
         it "refuses a file that names a passphrase, by name, and goes no further" $ do
             ran <- runIn [] (Just "{\"koios-url\": \"http://127.0.0.1:9/api/v1\", \"passphrase\": \"x\"}") [] line
@@ -142,9 +142,10 @@ spec = describe "#661 the built ckeri checkpoint and status read the settings th
             check ("blueprint-unreadable: from-the-file.json" `isInfixOf` ranErr ran) ("the old file and the new one were not combined: " <> said ran)
 
     describe "the commands outside the set read none of those sources" $ do
-        forM_ [("ckeri list", ["list"]), ("ckeri payer", ["payer", "--address", "addr_test1vqe0wce07yt5q3edyp68vnhlx66wmdn7d76ty65czxgn5uqgp0v7r"]), ("ckeri manifest verify", ["manifest", "verify"])] $ \(label, args) ->
-            it (label <> " answers as it does with no file, whatever singular.json holds and whatever SINGULAR_CONFIG names") $ do
+        forM_ [("ckeri list", ["list"]), ("ckeri payer", ["payer", "--address", "addr_test1vqe0wce07yt5q3edyp68vnhlx66wmdn7d76ty65czxgn5uqgp0v7r"]), ("ckeri manifest verify", ["manifest", "verify"]), ("ckeri board list", ["board", "list"])] $ \(label, args) ->
+            it (label <> " is refused as unrecognised, and answers as it does with no file, whatever singular.json holds and whatever SINGULAR_CONFIG names") $ do
                 clean <- runIn [] Nothing [] args
+                check ("Unrecognised command" `isInfixOf` ranErr clean && ranStatus clean /= ExitSuccess) (label <> " was not refused as an unrecognised command: " <> said clean)
                 malformed <- runIn [] (Just "koios-url: nothing") [] args
                 missing <- runIn [("SINGULAR_CONFIG", "@/no-such-file.json")] Nothing [] args
                 passphrase <- runIn [] (Just "{\"passphrase\": \"x\"}") [] args

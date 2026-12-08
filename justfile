@@ -49,20 +49,11 @@ deployment-unit match="":
 indexer-unit:
     cd offchain && nix run --quiet --no-write-lock-file .#indexer-tests
 
-# #177 Slice 1: run the focused cli-tests suite plus the packaged ckeri
-# status/backend --help surface and fork-retirement absence checks through
-# one strict-PATH app (node-free, deterministic).
+# Run the focused cli-tests suite plus the packaged ckeri status/checkpoint
+# --help surface and the absence of the first deployment's commands and flags
+# through one strict-PATH app (node-free, deterministic).
 backend-check:
     cd offchain && nix run --quiet --no-write-lock-file .#backend-check
-
-# #177 Slice 2: exercise the deterministic transcript validator and every
-# approved negative control. Live raw-file reconciliation remains an explicit
-# validator invocation because CI has no ticket-runtime captures.
-backend-transcript-check:
-    ./scripts/test-backend-status-transcripts.sh
-    ./scripts/check-backend-status-transcripts.sh --transcript deploy/preprod/m1-backend-status-acceptance.txt
-    nix run --quiet --no-write-lock-file path:./offchain#backend-transcript-check
-    nix build --quiet --no-write-lock-file --no-link path:./offchain#checks.x86_64-linux.backend-transcript-check
 
 # #181 Slice 1: coherent input/runtime seam focused tests — plural payer
 # addresses through one engine transaction (payerUtxosTx) and the
@@ -227,10 +218,6 @@ check-advance-acceptance:
 # Check the raw M1 register/close transcript, signatures, refund, and tx facts.
 check-close-acceptance:
     ./scripts/check-close-acceptance-transcript.sh
-
-# Check the raw two-seat endpoint-board journey and lifecycle evidence
-check-board-acceptance:
-    ./scripts/check-board-acceptance-transcripts.sh
 
 # Build the whole offchain project (incl. e2e test component) from the dev shell,
 # CHaP-offline via the Nix-local CHaP repo (issue #99 S9c) — no fetch of the
@@ -678,7 +665,7 @@ ci-onchain: format-check-onchain check-onchain measure-enforcement measure-hash-
 ci-blake3: compiler-check-blake3 format-check-blake3 check-blake3
 
 # Offchain CI gate (mirrors the Offchain + Dev shell jobs)
-ci-offchain: build-offchain unit deployment-unit indexer-unit query-algebra-check local-write-path-check backend-check backend-transcript-check query-endpoint-check query-endpoint-cache-guard check-keripy-admission check-ckeri-cli check-register-acceptance check-advance-acceptance check-close-acceptance check-board-acceptance hlint format-check-offchain devshell-offchain check-checkpoint-vectors check-enforcement-vectors check-registration-vectors check-advance-vectors check-freeze-bond-vectors check-freeze-vectors check-deposit-vectors check-migration-types-vectors check-bounty-commitment-vectors check-bounty-entitlement-vectors check-grammar-regeneration check-lean-traceability check-blaster-identity-consistency check-version-remnant-sweep
+ci-offchain: build-offchain unit deployment-unit indexer-unit query-algebra-check local-write-path-check backend-check query-endpoint-check query-endpoint-cache-guard check-keripy-admission check-ckeri-cli check-register-acceptance check-advance-acceptance check-close-acceptance hlint format-check-offchain devshell-offchain check-checkpoint-vectors check-enforcement-vectors check-registration-vectors check-advance-vectors check-freeze-bond-vectors check-freeze-vectors check-deposit-vectors check-migration-types-vectors check-bounty-commitment-vectors check-bounty-entitlement-vectors check-grammar-regeneration check-lean-traceability check-blaster-identity-consistency check-version-remnant-sweep
 
 # #259: shared flake-lock guard — declared/locked reconciliation, justfile +
 # workflow invocation guarding, and caller parity (INV-259-PARITY: required

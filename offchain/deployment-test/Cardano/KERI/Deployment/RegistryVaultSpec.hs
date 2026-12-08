@@ -905,6 +905,15 @@ terminalSpec = describe "#659 the built ckeri at a terminal" $ beforeAll termina
             claim [] "the receipts of the two runs differ, or the redirected run printed none" (ranStdout quiet) (\out -> not (null out) && out == ranStdout shown)
             ranStatus shown `shouldBe` ranStatus quiet
             claim [] "standard error that is not a terminal is more than the banner" (ranStderr quiet) ((== [bannerLine]) . lines)
+    it "T6: with standard output a terminal the receipt is a summary and a file: the command, its outcome and a time, the reason, the file, and not the whole document" $ \_ ->
+        withSystemTempDirectory "registry-terminal" $ \dir -> do
+            BL.writeFile (dir </> "payment.skey") (encode (envelopeOf keyA))
+            ran <- runBuilt AllOnTerminal [] (deployLine dir) Nothing dir
+            let screen = ranScreen ran
+            claim [] "no line names the command, its outcome and a time" screen (any ("registry deploy client-refusal (" `isPrefixOf`) . linesOf)
+            claim [] "no line gives the reason" screen (any ("reason: " `isPrefixOf`) . linesOf)
+            claim [] "no line names the file the whole receipt went to" screen (any ("receipt: " `isPrefixOf`) . linesOf)
+            claim [] "a line opens the whole JSON document" screen (notElem "{" . linesOf)
     it "T3 control: a run that prints nothing on standard output after one that printed a receipt is seen" $ \_ ->
         withSystemTempDirectory "registry-terminal" $ \dir -> do
             printing <- runUnderTerminal "/bin/sh" NoTerminal [] ["-c", "echo receipt"] Nothing dir

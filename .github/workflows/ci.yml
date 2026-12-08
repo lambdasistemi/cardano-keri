@@ -129,6 +129,18 @@ jobs:
           nixpkgs#jq
           --command bash scripts/check-flake-lock-guard.sh
 
+  # The Singular revision the Aiken package and the Lean model are bound to, the one the Haskell code is built against, and the relation between them
+  # (scripts/singular-pins.txt): every place that carries either is read, and the relation is checked against Singular's own history.
+  singular-pins:
+    name: Singular pins (places and relation)
+    runs-on: nixos
+    steps:
+      - uses: actions/checkout@v6
+      - name: The check refuses a moved, an unlisted and a mis-related pin
+        run: nix shell github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#bash github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#git github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#jq github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#gawk github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#gnused github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#coreutils github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#gnugrep github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#findutils --command bash scripts/check-singular-pins.sh --self-test
+      - name: Every place carries the revision of its group and the relation holds
+        run: nix shell github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#bash github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#git github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#jq github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#gawk github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#gnused github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#coreutils github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#gnugrep github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#findutils --command bash scripts/check-singular-pins.sh
+
   release-scripts:
     name: Release scripts (changelog + planner)
     runs-on: nixos

@@ -1,0 +1,236 @@
+#!/usr/bin/env bash
+# The two Singular revisions this repository is built against, and how they relate.
+#
+#   check-singular-pins.sh [--repository <path or url of Singular>] [--root <directory>]
+#   check-singular-pins.sh --self-test [--repository <path or url of Singular>]
+#
+# The Aiken package and the Lean model are bound to one Singular commit (group "aiken-lean"); the Haskell code is built against another (group "haskell"). Both are
+# written in `scripts/singular-pins.txt` together with the relation between them, and every place that carries either of them is listed in this file. The check
+# reads each place (it edits none), requires every place to carry the revision of its group, requires each group to be exactly the one the statement names, and
+# requires the relation the statement names to hold in Singular's own history. A pin that moves without the statement moving with it fails; so does a place nobody
+# listed that carries one of the two revisions.
+#
+# Singular is read from its public repository unless --repository names another (a clone or a path); only the commit graph is fetched.
+set -euo pipefail
+
+here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+default_root=$(cd "$here/.." && pwd)
+statement_name=scripts/singular-pins.txt
+tmpdirs=()
+trap '[[ ${#tmpdirs[@]} -eq 0 ]] || rm -rf -- "${tmpdirs[@]}"' EXIT
+hex='[0-9a-f]{40}'
+
+# group@file@how@argument@how many revisions the place must carry
+#   match  : the first capture group of the extended expression on each line of the file
+#   jq     : each value the filter prints
+#   cabal  : the tag of the Singular source-repository-package
+#   nixrev : the `rev` of the Nix attribute block named by the argument
+locations=(
+  "aiken-lean@onchain/stage-dependencies.sh@match@revision=($hex)@1"
+  "aiken-lean@aiken-singular-consumer/check.sh@match@expected=($hex)@1"
+  "aiken-lean@aiken-singular-consumer/flake.nix@match@lambdasistemi/singular/($hex)\"@1"
+  "aiken-lean@aiken-singular-consumer/flake.lock@jq@.nodes.singular.locked.rev, .nodes.singular.original.rev@2"
+  "aiken-lean@aiken-singular-consumer/lib/singular_compatibility/interface_tests.ak@match@^//// ($hex), issues@1"
+  "aiken-lean@lean/flake.nix@match@lambdasistemi/singular/($hex)\"@1"
+  "aiken-lean@lean/flake.lock@jq@.nodes.singular.locked.rev, .nodes.singular.original.rev@2"
+  "aiken-lean@lean/lake-manifest.json@jq@.packages[] | select(.name == \"singular\") | .rev, .inputRev@2"
+  "aiken-lean@lean/lakefile.lean@match@\"($hex)\"@1"
+  "aiken-lean@lean/check-singular-dependency.sh@match@expected=($hex)@1"
+  "aiken-lean@lean/CardanoKeri/ConsumerBytesVectors.lean@match@\\(\"singular\", toJson \"($hex)\"\\)@1"
+  "aiken-lean@lean/CardanoKeri/ReaderStatusVectors.lean@match@\\(\"singular\", toJson \"($hex)\"\\)@1"
+  "aiken-lean@lean/consumer-identity-vectors.json@jq@.singular@1"
+  "aiken-lean@lean/reader-status-vectors.json@jq@.singular@1"
+  "aiken-lean@lean/retained-parking/theorem-stories.json@jq@.singular@1"
+  "aiken-lean@lean/retained-parking/story-bindings.mjs@match@singular:'($hex)'@1"
+  "aiken-lean@simulator/consumer-bindings.mjs@match@singular:'($hex)'@1"
+  "aiken-lean@simulator/consumer-model-bindings.json@jq@.singular@1"
+  "aiken-lean@specs/400-offered-interface/model-provenance.json@jq@.publicSingularCommit@1"
+  "aiken-lean@offchain/test/keri-fixtures/fixtures/reader-status-vectors.json@jq@.singular@1"
+  "aiken-lean@offchain/flake.lock@jq@.nodes.singular.locked.rev, .nodes.singular.original.rev@2"
+  "aiken-lean@offchain/flake.nix@nixrev@aikenSingularRegistry@1"
+  "haskell@offchain/cabal.project@cabal@@1"
+  "haskell@offchain/cabal.project.devshell@cabal@@1"
+  "haskell@offchain/flake.nix@match@lambdasistemi/singular/($hex)\\?dir=@2"
+  "haskell@offchain/flake.lock@jq@.nodes.singularDevnet.locked.rev, .nodes.singularDevnet.original.rev, .nodes.singularBlueprint.locked.rev, .nodes.singularBlueprint.original.rev@4"
+)
+
+fail() {
+  echo "FAIL: $*" >&2
+  exit 1
+}
+
+# values <root> <file> <how> <argument> : the revisions the place carries, one per line.
+values() {
+  local root=$1 file=$2 how=$3 arg=$4
+  [[ -f "$root/$file" ]] || { echo "missing:$file"; return 0; }
+  case "$how" in
+    match) sed -nE "s#^.*${arg}.*\$#\\1#p" "$root/$file" ;;
+    jq) jq -r "$arg" "$root/$file" ;;
+    cabal)
+      awk '/location: https:\/\/github.com\/lambdasistemi\/singular$/ { found = 1 } found && /tag:/ { print $2; exit }' "$root/$file"
+      ;;
+    nixrev)
+      awk -v name="$arg" '$0 ~ name " = " { inside = 1 } inside && /rev = "/ { gsub(/.*rev = "|".*/, ""); print; exit }' "$root/$file"
+      ;;
+    *) echo "unknown how: $how" >&2; return 1 ;;
+  esac
+}
+
+# statement <root> <key> : the value the statement gives to a key.
+statement() {
+  sed -nE "s/^$2[[:space:]]+([^[:space:]#]+).*/\\1/p" "$1/$statement_name" | head -n 1
+}
+
+# check_places <root> : every place carries the revision of its group, and no unlisted place carries either revision.
+check_places() {
+  local root=$1 aiken_lean haskell entry group file how arg count want found line
+  aiken_lean=$(statement "$root" aiken-lean)
+  haskell=$(statement "$root" haskell)
+  [[ "$aiken_lean" =~ ^$hex$ ]] || fail "$statement_name does not state the aiken-lean revision"
+  [[ "$haskell" =~ ^$hex$ ]] || fail "$statement_name does not state the haskell revision"
+  for entry in "${locations[@]}"; do
+    IFS='@' read -r group file how arg count <<<"$entry"
+    case "$group" in aiken-lean) want=$aiken_lean ;; haskell) want=$haskell ;; *) fail "unknown group $group" ;; esac
+    found=$(values "$root" "$file" "$how" "$arg")
+    [[ "$found" != missing:* ]] || fail "$file is listed as carrying the $group revision and is not there"
+    [[ $(grep -c . <<<"$found") -eq $count ]] || fail "$file carries $(grep -c . <<<"$found") revisions where $count are expected (the place changed shape, or the revision was removed)"
+    while IFS= read -r line; do
+      [[ "$line" == "$want" ]] || fail "$file carries $line; the statement gives the $group revision as $want"
+    done <<<"$found"
+    echo "ok   $group  $want  $file"
+  done
+  # A place nobody listed that carries one of the two revisions: a pin the check does not read.
+  local listed unlisted
+  listed=$(printf '%s\n' "${locations[@]}" | cut -d'@' -f2 | LC_ALL=C sort -u)
+  unlisted=$(
+    cd "$root"
+    { grep -rlIE -e "$aiken_lean" -e "$haskell" --exclude-dir=.git --exclude-dir=dist-newstyle --exclude-dir=build --exclude-dir=.lake --exclude-dir=node_modules . || true; } \
+      | sed 's|^\./||' | grep -vE '\.md$|^scripts/singular-pins\.txt$|^scripts/check-singular-pins\.sh$' | LC_ALL=C sort -u \
+      | LC_ALL=C comm -23 - <(printf '%s\n' "$listed")
+  )
+  [[ -z "$unlisted" ]] || fail "a file carries a Singular revision and is not listed in $(basename "$0"): $(tr '\n' ' ' <<<"$unlisted")"
+  echo "ok   no unlisted file carries either revision"
+}
+
+# check_relation <root> <repository> : the relation the statement names holds in Singular's history.
+check_relation() {
+  local root=$1 repository=$2 aiken_lean haskell relation work
+  aiken_lean=$(statement "$root" aiken-lean)
+  haskell=$(statement "$root" haskell)
+  relation=$(statement "$root" relation)
+  [[ "$relation" == aiken-lean-is-an-ancestor-of-haskell ]] || fail "$statement_name states the relation '$relation', which this check does not know"
+  work=$(mktemp -d)
+  tmpdirs+=("$work")
+  if [[ -d "$repository/.git" || -f "$repository/HEAD" ]]; then
+    git -c safe.directory='*' clone -q --bare --filter=blob:none --no-local "$repository" "$work/singular.git" 2>/dev/null \
+      || git clone -q --bare "$repository" "$work/singular.git"
+  else
+    git clone -q --bare --filter=blob:none "$repository" "$work/singular.git"
+  fi
+  local git_singular=(git -C "$work/singular.git")
+  "${git_singular[@]}" cat-file -e "$aiken_lean^{commit}" || fail "the aiken-lean revision $aiken_lean is not a commit of Singular"
+  "${git_singular[@]}" cat-file -e "$haskell^{commit}" || fail "the haskell revision $haskell is not a commit of Singular"
+  "${git_singular[@]}" merge-base --is-ancestor "$aiken_lean" "$haskell" \
+    || fail "the aiken-lean revision $aiken_lean is not an ancestor of the haskell revision $haskell in Singular"
+  echo "ok   $aiken_lean is an ancestor of $haskell ($("${git_singular[@]}" rev-list --count "$aiken_lean..$haskell") commits apart)"
+  # The control: the same question asked the wrong way round, and about a commit and its own parent, must be refused.
+  local parent
+  parent=$("${git_singular[@]}" rev-parse "$haskell^")
+  if "${git_singular[@]}" merge-base --is-ancestor "$haskell" "$parent"; then
+    fail "control: the relation holds from a commit to its own parent, so it cannot tell a wrong pair"
+  fi
+  echo "ok   control: a commit is not an ancestor of its own parent"
+}
+
+run_check() {
+  local root=$1 repository=$2
+  [[ -f "$root/$statement_name" ]] || fail "$statement_name is missing"
+  check_places "$root"
+  check_relation "$root" "$repository"
+}
+
+# --self-test : the check against copies of the places with one thing wrong each time. Each wrong copy must be refused for the reason named; the unchanged copy must pass.
+self_test() {
+  local repository=$1 work copy case_name expected fake_rev stated_aiken_lean stated_haskell file
+  work=$(mktemp -d)
+  tmpdirs+=("$work")
+  fake_rev=0123456789abcdef0123456789abcdef01234567
+  stated_aiken_lean=$(statement "$default_root" aiken-lean)
+  stated_haskell=$(statement "$default_root" haskell)
+
+  fresh_copy() {
+    copy=$work/$1
+    mkdir -p "$copy"
+    (
+      cd "$default_root"
+      { printf '%s\n' "$statement_name"; printf '%s\n' "${locations[@]}" | cut -d'@' -f2; } | LC_ALL=C sort -u | while read -r f; do
+        mkdir -p "$copy/$(dirname "$f")"
+        cp "$f" "$copy/$f"
+      done
+    )
+  }
+  # refused <name> <reason fragment> : run the check on the current copy and require a refusal that names the fragment.
+  refused() {
+    local out
+    if out=$(run_check "$copy" "$repository" 2>&1); then
+      echo "FAIL control $1: the check accepted a wrong copy" >&2
+      exit 1
+    fi
+    grep -Fq -- "$2" <<<"$out" || { echo "FAIL control $1: refused for another reason than '$2':" >&2; echo "$out" | tail -n 3 >&2; exit 1; }
+    echo "ok   control $1: refused ($2)"
+  }
+
+  fresh_copy unchanged
+  run_check "$copy" "$repository" > "$work/unchanged.log" 2>&1 || { cat "$work/unchanged.log" >&2; fail "the unchanged copy was refused"; }
+  echo "ok   the places as committed pass"
+
+  # One place of each group, and of each way of reading a place, carries another revision.
+  for file in onchain/stage-dependencies.sh aiken-singular-consumer/flake.lock lean/lakefile.lean lean/consumer-identity-vectors.json offchain/flake.nix offchain/cabal.project; do
+    fresh_copy "moved-$(tr '/' '_' <<<"$file")"
+    sed -i "0,/$stated_aiken_lean/s//$fake_rev/;0,/$stated_haskell/s//$fake_rev/" "$copy/$file"
+    refused "a revision moved in $file" "$file carries $fake_rev"
+  done
+
+  # The statement moves without the places.
+  fresh_copy statement-moved
+  sed -i "s/^haskell .*/haskell $fake_rev/" "$copy/$statement_name"
+  refused "the statement moved alone" "the statement gives the haskell revision as $fake_rev"
+
+  # A place loses its revision: the shape check refuses, not the comparison.
+  fresh_copy shape-changed
+  sed -i "s/$stated_aiken_lean//" "$copy/onchain/stage-dependencies.sh"
+  refused "a place lost its revision" "onchain/stage-dependencies.sh carries 0 revisions"
+
+  # A place nobody listed carries a revision.
+  fresh_copy unlisted
+  mkdir -p "$copy/extra"
+  echo "singular $stated_haskell" > "$copy/extra/new-pin.txt"
+  refused "an unlisted place" "extra/new-pin.txt"
+
+  # The relation is stated wrongly: the two groups swapped, so the aiken-lean commit is the newer one.
+  fresh_copy swapped
+  sed -i "s/^aiken-lean .*/aiken-lean $stated_haskell/;s/^haskell .*/haskell $stated_aiken_lean/" "$copy/$statement_name"
+  # the places no longer agree with the swapped statement, so the relation is asked directly
+  if (check_relation "$copy" "$repository") > "$work/swapped.log" 2>&1; then
+    fail "control: the relation held for the swapped groups"
+  fi
+  grep -Fq 'is not an ancestor of the haskell revision' "$work/swapped.log" || fail "control: the swapped groups were refused for another reason"
+  echo "ok   control: the relation is refused for swapped groups"
+}
+
+repository=https://github.com/lambdasistemi/singular
+root=$default_root
+mode=check
+while (($#)); do
+  case "$1" in
+    --repository) repository=$2; shift 2 ;;
+    --root) root=$2; shift 2 ;;
+    --self-test) mode=self-test; shift ;;
+    *) fail "unknown argument $1" ;;
+  esac
+done
+
+case "$mode" in
+  check) run_check "$root" "$repository" ;;
+  self-test) self_test "$repository" ;;
+esac

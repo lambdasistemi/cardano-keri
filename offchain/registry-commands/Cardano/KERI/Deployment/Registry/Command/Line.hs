@@ -1,7 +1,7 @@
 {-# LANGUAGE LambdaCase #-}
 
 {- |
-Module      : Cardano.KERI.Deployment.RegistryCommandLine
+Module      : Cardano.KERI.Deployment.Registry.Command.Line
 Description : The five registry commands' command line, read by Singular's own reader
 
 ckeri is a registry binary in the sense of "Singular.CLI.FlagGroup": the arguments after @registry <verb>@ are not parsed by opt-env-conf. They go
@@ -12,7 +12,7 @@ renderers, and the status is 2.
 
 This is the first slice of the GREEN: the reading and the refusals; the five commands' settings are built from the result by their own modules.
 -}
-module Cardano.KERI.Deployment.RegistryCommandLine (
+module Cardano.KERI.Deployment.Registry.Command.Line (
     Verb (..),
     verbName,
     RegistryLine (..),
@@ -30,9 +30,9 @@ module Cardano.KERI.Deployment.RegistryCommandLine (
     ownFlags,
 ) where
 
+import Cardano.KERI.Deployment.Registry.Command.Deploy (RegistryDeploySettings (..))
+import Cardano.KERI.Deployment.Registry.Provider (networkTimeNeedsValue, nonEmptyDirectory)
 import Cardano.KERI.Deployment.RegistryBookingCommand (RegistryAdvanceSettings (..), RegistryFoldSettings (..), RegistryRegisterSettings (..), RegistryReturnSettings (..))
-import Cardano.KERI.Deployment.RegistryCommand (RegistryDeploySettings (..))
-import Cardano.KERI.Deployment.RegistryProvider (networkTimeNeedsValue, nonEmptyDirectory)
 import Cardano.Ledger.Address (Addr (..))
 import Cardano.Ledger.BaseTypes (Network (..))
 import Control.Monad (forM_, join, unless, when)

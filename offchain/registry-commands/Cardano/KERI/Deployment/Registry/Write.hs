@@ -3,7 +3,7 @@
 {-# LANGUAGE TypeApplications #-}
 
 {- |
-Module      : Cardano.KERI.Deployment.RegistryWrite
+Module      : Cardano.KERI.Deployment.Registry.Write
 Description : The registry commands as Singular writes
 
 A registry command that sends transactions is one of Singular's writes: its journal is the registry's, its transactions are built here with
@@ -11,7 +11,7 @@ this program's builders and handed one by one to Singular's submit core, which s
 staged run), journals, sends and confirms them, or stages them for an external signer; its one output is Singular's receipt, with its
 exit status.
 -}
-module Cardano.KERI.Deployment.RegistryWrite (
+module Cardano.KERI.Deployment.Registry.Write (
     refusedWithPlanned,
     resultKeysOf,
     withCommandTracing,
@@ -28,8 +28,8 @@ import Cardano.KERI.AID.Release (ReleaseIdentity (..))
 import Cardano.KERI.Deployment.Koios.RegistryRuntime (KoiosOpened (..), openKoios, renderKoiosStartFailure)
 import Cardano.KERI.Deployment.LiveRuntime (decodePaymentAddress)
 import Cardano.KERI.Deployment.Registry.Chain (RegistryRuntime (..))
-import Cardano.KERI.Deployment.RegistryKeySource (OpenedSigner (..))
-import Cardano.KERI.Deployment.RegistryProvider (koiosAccessOf)
+import Cardano.KERI.Deployment.Registry.KeySource (OpenedSigner (..))
+import Cardano.KERI.Deployment.Registry.Provider (koiosAccessOf)
 import Cardano.Ledger.Address (Addr)
 import Cardano.Ledger.Api.Tx (bodyTxL)
 import Cardano.Ledger.Api.Tx.Body (outputsTxBodyL)

@@ -10,11 +10,11 @@ from no observer and shows no inception. Read from what the chain accepted.
 -}
 module Cardano.KERI.Deployment.RegistryFoldV3Spec (spec) where
 
-import Cardano.KERI.Deployment.RegistryBookingChain
 import Cardano.KERI.Deployment.Registry.Deploy (Deployed (..))
-import Cardano.KERI.Deployment.RegistryDeploySpec (noFaults)
 import Cardano.KERI.Deployment.Registry.Fold
 import Cardano.KERI.Deployment.Registry.Snapshot (Snapshot (..))
+import Cardano.KERI.Deployment.RegistryBookingChain
+import Cardano.KERI.Deployment.RegistryDeploySpec (noFaults)
 import Cardano.Ledger.Address (Withdrawals (..))
 import Cardano.Ledger.Api.Tx (bodyTxL)
 import Cardano.Ledger.Api.Tx.Body (mintTxBodyL, withdrawalsTxBodyL)

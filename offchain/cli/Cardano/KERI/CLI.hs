@@ -65,6 +65,18 @@ import Cardano.KERI.Deployment.EndpointBoardManifest (
     readEndpointBoardManifest,
  )
 import Cardano.KERI.Deployment.Manifest (Manifest, readManifest)
+import Cardano.KERI.Deployment.Registry.Command.Deploy (
+    RegistryDeploySettings,
+    runRegistryDeploy,
+ )
+import Cardano.KERI.Deployment.Registry.Command.Line (
+    RegistryLine,
+    RegistrySettings (..),
+    readRegistryLineIn,
+    refusalExit,
+    refusalLines,
+    registrySettingsOf,
+ )
 import Cardano.KERI.Deployment.RegistryBookingCommand (
     KoiosReadOpener,
     RegistryAdvanceSettings,
@@ -83,18 +95,6 @@ import Cardano.KERI.Deployment.RegistryBookingCommand (
     runRegistryReadbackOver,
     runRegistryRegister,
     runRegistryReturn,
- )
-import Cardano.KERI.Deployment.RegistryCommand (
-    RegistryDeploySettings,
-    runRegistryDeploy,
- )
-import Cardano.KERI.Deployment.RegistryCommandLine (
-    RegistryLine,
-    RegistrySettings (..),
-    readRegistryLineIn,
-    refusalExit,
-    refusalLines,
-    registrySettingsOf,
  )
 import Cardano.KERI.Deployment.Verify (
     BoardListSettings,

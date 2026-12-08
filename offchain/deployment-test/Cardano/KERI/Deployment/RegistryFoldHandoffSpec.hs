@@ -20,14 +20,14 @@ the assertion meant to refuse it.
 -}
 module Cardano.KERI.Deployment.RegistryFoldHandoffSpec (spec) where
 
-import Cardano.KERI.Deployment.RegistryBookingChain
-import Cardano.KERI.Deployment.RegistryBookingCommand (printFoldEvent, renderFoldStopped)
 import Cardano.KERI.Deployment.Registry.Chain (RegistryRuntime (..), whileConnected)
 import Cardano.KERI.Deployment.Registry.Deploy (Deployed (..))
-import Cardano.KERI.Deployment.RegistryDeploySpec (noFaults)
 import Cardano.KERI.Deployment.Registry.Fold
 import Cardano.KERI.Deployment.Registry.Snapshot (Snapshot (..))
 import Cardano.KERI.Deployment.Registry.Transactions (emptyRoot)
+import Cardano.KERI.Deployment.RegistryBookingChain
+import Cardano.KERI.Deployment.RegistryBookingCommand (printFoldEvent, renderFoldStopped)
+import Cardano.KERI.Deployment.RegistryDeploySpec (noFaults)
 import Cardano.KERI.Deployment.TransactionRuntime (TransactionRuntime (..), renderTransactionId, transactionId)
 import Cardano.Ledger.BaseTypes (TxIx (..))
 import Cardano.Ledger.TxIn (TxId, TxIn (..))

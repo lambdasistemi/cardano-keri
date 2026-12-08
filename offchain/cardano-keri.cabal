@@ -500,11 +500,11 @@ library registry-commands
     , text
 
   exposed-modules:
+    Cardano.KERI.Deployment.Registry.Command.Deploy
+    Cardano.KERI.Deployment.Registry.Command.Line
+    Cardano.KERI.Deployment.Registry.Provider
+    Cardano.KERI.Deployment.Registry.Write
     Cardano.KERI.Deployment.RegistryBookingCommand
-    Cardano.KERI.Deployment.RegistryCommand
-    Cardano.KERI.Deployment.RegistryCommandLine
-    Cardano.KERI.Deployment.RegistryProvider
-    Cardano.KERI.Deployment.RegistryWrite
 
 -- The wallet-vault key source of the registry commands. It alone holds the
 -- dependency on Singular's command-line library: it exports the key-opening
@@ -522,7 +522,7 @@ library key-source
     , singular-registry:registry-cli
     , text
 
-  exposed-modules:  Cardano.KERI.Deployment.RegistryKeySource
+  exposed-modules:  Cardano.KERI.Deployment.Registry.KeySource
 
 -- #266 T266-S1-04/T266-S1-05: compiled regression fixtures for the
 -- public-surface guard. These are export SHAPES -- byte-zero module

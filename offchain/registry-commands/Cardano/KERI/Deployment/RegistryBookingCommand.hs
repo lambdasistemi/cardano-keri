@@ -98,8 +98,8 @@ import Cardano.KERI.Deployment.Registry.Fold (
     FoldStopped (..),
  )
 import Cardano.KERI.Deployment.Registry.FoldNamed (FoldedRequest (..), NamedFoldDone (..), NamedFoldInput (..), NamedFoldStop (..), foldNamed)
-import Cardano.KERI.Deployment.RegistryKeySource (OpenedSigner, openSigner, refuseTakenBundleOf, renderSignerRefusal)
-import Cardano.KERI.Deployment.RegistryProvider (
+import Cardano.KERI.Deployment.Registry.KeySource (OpenedSigner, openSigner, refuseTakenBundleOf, renderSignerRefusal)
+import Cardano.KERI.Deployment.Registry.Provider (
     Counterpart (..),
     KoiosFoldOpener,
     KoiosOpener,
@@ -128,7 +128,7 @@ import Cardano.KERI.Deployment.Registry.Return (
     returnBookedRequest,
  )
 import Cardano.KERI.Deployment.Registry.Transactions (ValidityPlan (..))
-import Cardano.KERI.Deployment.RegistryWrite (fieldsOfLines, refusedWithPlanned, writeRegistry)
+import Cardano.KERI.Deployment.Registry.Write (fieldsOfLines, refusedWithPlanned, writeRegistry)
 import Cardano.KERI.Deployment.Script (Blueprint, loadBlueprint)
 import Cardano.KERI.Deployment.TransactionRuntime (renderTransactionId, transactionId)
 import Cardano.Ledger.Address (Addr, getNetwork, serialiseAddr)

@@ -32,13 +32,6 @@ import Cardano.KERI.Deployment.Koios.Runtime (
     koiosReads,
  )
 import Cardano.KERI.Deployment.KoiosSettlementSpec (jsonBytes, okJson)
-import Cardano.KERI.Deployment.RegistryBookingChain (
-    World (..),
-    loadExport,
-    newAttestedWorld,
-    registerRequestOf,
-    runtimeOf,
- )
 import Cardano.KERI.Deployment.Registry.Chain (
     Observation (..),
     Refusal (..),
@@ -46,9 +39,16 @@ import Cardano.KERI.Deployment.Registry.Chain (
     bookingWindow,
     foldWindow,
  )
-import Cardano.KERI.Deployment.RegistryDeploySpec (Chain (..), noFaults)
 import Cardano.KERI.Deployment.Registry.Register (registerRegistration)
 import Cardano.KERI.Deployment.Registry.Transactions (Payer (..), ValidityPlan (..), publishReferenceScript)
+import Cardano.KERI.Deployment.RegistryBookingChain (
+    World (..),
+    loadExport,
+    newAttestedWorld,
+    registerRequestOf,
+    runtimeOf,
+ )
+import Cardano.KERI.Deployment.RegistryDeploySpec (Chain (..), noFaults)
 import Cardano.KERI.Deployment.SingularFunding (singularFundingRules)
 import Cardano.KERI.Deployment.TestNetworkTime (TestNetwork (..), testNetworkTime)
 import Cardano.KERI.Deployment.TransactionRuntime (TransactionRuntime (..), transactionId)

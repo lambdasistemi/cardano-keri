@@ -46,6 +46,7 @@ import Cardano.KERI.Deployment.LedgerEvaluation (
  )
 import Cardano.KERI.Deployment.RefusalAt (Verdict (..), evaluationRefusedAt, renderEvaluationFailure, requireRefusedAt, verdictAt)
 import Cardano.KERI.Deployment.Registry (RegistryScripts (..), registryInitialFloor, registryMinimumDeposit)
+import Cardano.KERI.Deployment.Registry.Transactions
 import Cardano.KERI.Deployment.RegistryBookingShapeSpec (
     Scenario (..),
     applicationBytes,
@@ -57,7 +58,6 @@ import Cardano.KERI.Deployment.RegistryBookingShapeSpec (
     scenarioWith,
     single,
  )
-import Cardano.KERI.Deployment.Registry.Transactions
 import Cardano.KERI.Deployment.RegistryTransactionsSpec (
     afterTx,
     built,

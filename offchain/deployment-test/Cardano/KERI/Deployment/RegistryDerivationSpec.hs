@@ -23,13 +23,13 @@ module Cardano.KERI.Deployment.RegistryDerivationSpec (spec, commands, Ran (..))
 import Cardano.Crypto.Hash (hashFromBytes)
 import Cardano.KERI.AID.Release (ReleaseIdentity (..))
 import Cardano.KERI.Deployment.NodeSocketRuntime (RegistryOpener)
-import Cardano.KERI.Deployment.RegistryBookingChain
-import Cardano.KERI.Deployment.RegistryBookingCommand
-import Cardano.KERI.Deployment.RegistryCommandSpec (capturing)
 import Cardano.KERI.Deployment.Registry.Deploy (Deployed (..))
 import Cardano.KERI.Deployment.Registry.Derivation (DerivationAccess (..), DerivationRefusal (..), deriveDeployment)
 import Cardano.KERI.Deployment.Registry.Files (ReferenceRecord (..), ScriptReference (..))
-import Cardano.KERI.Deployment.RegistryProvider (Openers (..))
+import Cardano.KERI.Deployment.Registry.Provider (Openers (..))
+import Cardano.KERI.Deployment.RegistryBookingChain
+import Cardano.KERI.Deployment.RegistryBookingCommand
+import Cardano.KERI.Deployment.RegistryCommandSpec (capturing)
 import Cardano.KERI.Deployment.RegistryTestSupport (koiosStyle, testKeyFile, testProvider)
 import Cardano.KERI.Deployment.RegistryTokenFixture (recordedAnswers, releaseWorld, trapResolver, trapToken, worldDerivationAccess, worldToken)
 import Cardano.KERI.Deployment.Script (Blueprint, loadBlueprint)

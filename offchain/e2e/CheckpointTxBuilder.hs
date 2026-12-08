@@ -248,7 +248,7 @@ import Cardano.KERI.Deployment.Registry.Transactions (
     tokenValue,
  )
 import Cardano.KERI.Deployment.Registry.Transactions qualified as Tx
-import Cardano.KERI.Deployment.RegistryWrite (registryToken)
+import Cardano.KERI.Deployment.Registry.Write (registryToken)
 import Cardano.KERI.Deployment.Script (CheckpointTerms (..))
 import Cardano.KERI.Deployment.SingularFunding (singularFundingRules)
 import Cardano.KERI.Deployment.WalletHolding (requireNoneHeld)

@@ -1,14 +1,14 @@
 {-# LANGUAGE LambdaCase #-}
 
 {- |
-Module      : Cardano.KERI.Deployment.RegistryProvider
+Module      : Cardano.KERI.Deployment.Registry.Provider
 Description : What a registry command runs over on Koios, and the one rule for the directory of the network time
 
 A registry command runs on Koios (a URL and an optional token file); the node-socket provider it once could run on is retired, and its flags are
 refused by the shared reader. This module holds the openers a command may be run over, the rule for the directory of the network time that every
 provider command of ckeri shares, and the noun the reports use for the other end of the chain.
 -}
-module Cardano.KERI.Deployment.RegistryProvider (
+module Cardano.KERI.Deployment.Registry.Provider (
     nonEmptyDirectory,
     networkTimeNeedsValue,
     Counterpart (..),
@@ -28,7 +28,7 @@ import Cardano.KERI.Deployment.Koios.RegistryRuntime (KoiosAccess (..), KoiosOpe
 import Cardano.KERI.Deployment.Koios.Submission (Handoff, renderHandoff)
 import Cardano.KERI.Deployment.NodeSocketRuntime (RegistryOpener)
 import Cardano.KERI.Deployment.Registry.Chain (RegistryRuntime)
-import Cardano.KERI.Deployment.RegistryKeySource (OpenedSigner (..))
+import Cardano.KERI.Deployment.Registry.KeySource (OpenedSigner (..))
 import Cardano.Ledger.Address (Addr)
 import Control.Monad (forM_)
 import Data.ByteString (ByteString)

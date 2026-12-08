@@ -17,6 +17,14 @@ module Cardano.KERI.Deployment.KoiosSubmissionSpec (spec) where
 import Cardano.Crypto.DSIGN (SignKeyDSIGN, genKeyDSIGN)
 import Cardano.Crypto.DSIGN.Ed25519 (Ed25519DSIGN)
 import Cardano.Crypto.Seed (mkSeedFromBytes)
+import Cardano.KERI.Deployment.Koios.Submission (
+    Handoff (..),
+    HandoffFailure (..),
+    HandoffResult (..),
+    newKoiosSubmission,
+    renderHandoff,
+    submitHandoff,
+ )
 import Cardano.KERI.Deployment.KoiosStandIn (
     Reply (..),
     Seen (..),
@@ -26,14 +34,6 @@ import Cardano.KERI.Deployment.KoiosStandIn (
     withStandIn,
     withStandInAt,
     withStandInClosed,
- )
-import Cardano.KERI.Deployment.Koios.Submission (
-    Handoff (..),
-    HandoffFailure (..),
-    HandoffResult (..),
-    newKoiosSubmission,
-    renderHandoff,
-    submitHandoff,
  )
 import Cardano.KERI.Deployment.TransactionRuntime (transactionId)
 import Cardano.Ledger.Api.Tx (mkBasicTx)

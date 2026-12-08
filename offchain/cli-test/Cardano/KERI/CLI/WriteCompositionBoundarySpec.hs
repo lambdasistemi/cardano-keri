@@ -106,7 +106,7 @@ exposedModuleNames = map prettyShow . exposedModules
 
 -- | The module the registry commands of the new design are exposed by.
 registryCommandModule :: String
-registryCommandModule = "Cardano.KERI.Deployment.RegistryCommand"
+registryCommandModule = "Cardano.KERI.Deployment.Registry.Command.Deploy"
 
 -- | The component exposing a module, with its aggregated data.
 libraryExposing :: String -> GenericPackageDescription -> Either String (String, Library)
@@ -236,7 +236,7 @@ refused. It is also kept out of the reach of write-composition (see the
 example on the registry commands), so the allowlist is a second wall.
 -}
 singularAllowlist :: [(String, [String])]
-singularAllowlist = [("key-source", ["Cardano.KERI.Deployment.RegistryKeySource"])]
+singularAllowlist = [("key-source", ["Cardano.KERI.Deployment.Registry.KeySource"])]
 
 singularAllowed :: Graph -> String -> Bool
 singularAllowed graph lib =
@@ -340,11 +340,11 @@ spec = describe "MOD-240-WRITE-COMPOSITION component boundary (INV-240-NOPROVIDE
         -- the allowed library passes while pinned, and is refused once it grows
         providerReach (reaching graph) "write-composition" `shouldBe` []
         providerReach
-            (plantModule "key-source" "Cardano.KERI.Deployment.RegistryKeySourceMore" (reaching graph))
+            (plantModule "key-source" "Cardano.KERI.Deployment.Registry.KeySourceMore" (reaching graph))
             "write-composition"
             `shouldNotBe` []
         fmap nodeModules (Map.lookup "key-source" graph)
-            `shouldBe` Just ["Cardano.KERI.Deployment.RegistryKeySource"]
+            `shouldBe` Just ["Cardano.KERI.Deployment.Registry.KeySource"]
 
     it "receives the existing write command module (Cardano.KERI.Deployment.CLI)" $ do
         gpd <- parseCabalFile >>= either fail pure

@@ -2,7 +2,7 @@
 {-# LANGUAGE OverloadedStrings #-}
 
 {- |
-Module      : Cardano.KERI.Deployment.RegistryCommand
+Module      : Cardano.KERI.Deployment.Registry.Command.Deploy
 Description : @ckeri registry deploy@: create a fresh registry
 
 The command reads chain state only through the Koios provider its command line names: the wallet's outputs, the
@@ -16,7 +16,7 @@ reference-output record ("Cardano.KERI.Deployment.Registry.Files"). Neither is
 overwritten, and the command asks that both can be written before it submits
 anything.
 -}
-module Cardano.KERI.Deployment.RegistryCommand (
+module Cardano.KERI.Deployment.Registry.Command.Deploy (
     RegistryDeploySettings (..),
     registryTermsOf,
     runRegistryDeploy,
@@ -32,7 +32,6 @@ import Cardano.KERI.AID.Application.StateTemplate (stateTemplate)
 import Cardano.KERI.Deployment.Koios.RegistryRuntime (KoiosOpened (..), openKoios, renderKoiosStartFailure)
 import Cardano.KERI.Deployment.LiveRuntime (decodePaymentAddress)
 import Cardano.KERI.Deployment.Registry (RegistryTerms (..), registryCreationPolicy)
-import Cardano.KERI.Deployment.RegistryBookingCommand (openSignerFor)
 import Cardano.KERI.Deployment.Registry.Chain (RegistryRuntime (..))
 import Cardano.KERI.Deployment.Registry.Deploy (
     DeployError (..),
@@ -46,9 +45,10 @@ import Cardano.KERI.Deployment.Registry.Deploy (
     stepName,
  )
 import Cardano.KERI.Deployment.Registry.Files (FilesError (..), checkFilesWritable, writeDeploymentFiles)
-import Cardano.KERI.Deployment.RegistryKeySource (OpenedSigner (..), refuseTakenBundleOf)
-import Cardano.KERI.Deployment.RegistryProvider (Counterpart (..), Openers (..), evidence, forCounterpart, koiosAccessOf, reasonText, transliterateReports, withKoios)
-import Cardano.KERI.Deployment.RegistryWrite (leaveThrough, registryToken, resultKeysOf, withCommandTracing)
+import Cardano.KERI.Deployment.Registry.KeySource (OpenedSigner (..), refuseTakenBundleOf)
+import Cardano.KERI.Deployment.Registry.Provider (Counterpart (..), Openers (..), evidence, forCounterpart, koiosAccessOf, reasonText, transliterateReports, withKoios)
+import Cardano.KERI.Deployment.Registry.Write (leaveThrough, registryToken, resultKeysOf, withCommandTracing)
+import Cardano.KERI.Deployment.RegistryBookingCommand (openSignerFor)
 import Cardano.KERI.Deployment.ReleaseTerms (releaseCheckpointTerms, releaseTerminationCarrier)
 import Cardano.KERI.Deployment.Script (loadBlueprint)
 import Cardano.KERI.Deployment.TransactionRuntime (renderTransactionId)

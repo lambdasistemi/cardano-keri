@@ -14,8 +14,8 @@ output may hold, and one over it. Each reads the body that comes out, never a ca
 module Cardano.KERI.Deployment.RegistryCollateralSpec (spec) where
 
 import Cardano.Crypto.Hash (hashFromBytes)
-import Cardano.KERI.Deployment.RegistryDeploySpec (pricedParameters)
 import Cardano.KERI.Deployment.Registry.Transactions (Funding (..), RegistryTransactionError (..), balanced)
+import Cardano.KERI.Deployment.RegistryDeploySpec (pricedParameters)
 import Cardano.Ledger.Address (Addr (..))
 import Cardano.Ledger.Alonzo.PParams (ppCollateralPercentageL)
 import Cardano.Ledger.Alonzo.Scripts (AsIx (..))

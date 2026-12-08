@@ -2,7 +2,7 @@
 {-# LANGUAGE TypeApplications #-}
 
 {- |
-Module      : Cardano.KERI.Deployment.RegistryKeySource
+Module      : Cardano.KERI.Deployment.Registry.KeySource
 Description : Opening the signer the registry commands sign with
 
 @ckeri registry deploy|register|advance|fold|return@ read their signer through
@@ -16,7 +16,7 @@ gives the address it was given. The vault and passphrase rules are those of the
 
 A vault's key is held in memory for the run only and shows as its address alone.
 -}
-module Cardano.KERI.Deployment.RegistryKeySource (
+module Cardano.KERI.Deployment.Registry.KeySource (
     OpenedSigner (..),
     SignerRefusal (..),
     renderSignerRefusal,

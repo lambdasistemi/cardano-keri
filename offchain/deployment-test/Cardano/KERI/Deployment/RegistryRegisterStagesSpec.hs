@@ -13,11 +13,11 @@ evaluator named and attributes it to no policy the command cannot know it to be.
 module Cardano.KERI.Deployment.RegistryRegisterStagesSpec (spec) where
 
 import Cardano.Crypto.Hash (hashFromBytes)
+import Cardano.KERI.Deployment.Registry.Chain (Observation (..), Refusal (..), RegistryRuntime (..), SubmitError (..))
+import Cardano.KERI.Deployment.Registry.Register
 import Cardano.KERI.Deployment.RegistryBookingChain
 import Cardano.KERI.Deployment.RegistryBookingCommand (renderRegisterFailure)
-import Cardano.KERI.Deployment.Registry.Chain (Observation (..), Refusal (..), RegistryRuntime (..), SubmitError (..))
 import Cardano.KERI.Deployment.RegistryDeploySpec (Faults (..), noFaults)
-import Cardano.KERI.Deployment.Registry.Register
 import Cardano.KERI.Deployment.TransactionRuntime (renderTransactionId, transactionId)
 import Cardano.Ledger.Alonzo.Plutus.Evaluate (TransactionScriptFailure (UnknownTxIn))
 import Cardano.Ledger.Alonzo.Scripts (AsIx (..))

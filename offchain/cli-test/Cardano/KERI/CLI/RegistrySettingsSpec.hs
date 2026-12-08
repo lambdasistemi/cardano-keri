@@ -12,8 +12,8 @@ production entry 'parseInstructionsFor' carries the same settings into 'Instruct
 module Cardano.KERI.CLI.RegistrySettingsSpec (spec) where
 
 import Cardano.KERI.CLI (Instructions (..), parseInstructionsFor, registryRefusalLines)
+import Cardano.KERI.Deployment.Registry.Command.Deploy (RegistryDeploySettings (..))
 import Cardano.KERI.Deployment.RegistryBookingCommand (RegistryAdvanceSettings (..), RegistryFoldSettings (..), RegistryRegisterSettings (..), RegistryReturnSettings (..))
-import Cardano.KERI.Deployment.RegistryCommand (RegistryDeploySettings (..))
 import Data.Either (fromLeft)
 import Data.Maybe (isJust)
 import Singular.CLI.FlagGroup (Signer (..))

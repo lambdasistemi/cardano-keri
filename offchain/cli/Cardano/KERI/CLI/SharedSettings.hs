@@ -19,7 +19,7 @@ module Cardano.KERI.CLI.SharedSettings (
     readCommands,
 ) where
 
-import Cardano.KERI.Deployment.RegistryCommandLine (ckeriBinary, ckeriProgram)
+import Cardano.KERI.Deployment.Registry.Command.Line (ckeriBinary, ckeriProgram)
 import Data.List (isInfixOf, isPrefixOf)
 import Singular.CLI.Command (CLIError (..), InvocationBinary (..), loadInvocationSourcesFor, readInvocationFrom)
 import Singular.CLI.Declared (blueprint, nodeShape, registryShape)

@@ -14,14 +14,14 @@ is never a stop.
 -}
 module Cardano.KERI.Deployment.RegistryAttemptSpec (spec) where
 
-import Cardano.KERI.Deployment.RegistryBookingChain
-import Cardano.KERI.Deployment.RegistryBookingCommand (renderFoldStopped, renderRegisterFailure)
 import Cardano.KERI.Deployment.Registry.Chain (RegistryRuntime (..), SubmitError (..), feeOf, whileConnected)
 import Cardano.KERI.Deployment.Registry.Deploy (Deployed (..))
-import Cardano.KERI.Deployment.RegistryDeploySpec (Faults (..), noFaults)
 import Cardano.KERI.Deployment.Registry.Fold
 import Cardano.KERI.Deployment.Registry.Register
 import Cardano.KERI.Deployment.Registry.Snapshot (Snapshot (..))
+import Cardano.KERI.Deployment.RegistryBookingChain
+import Cardano.KERI.Deployment.RegistryBookingCommand (renderFoldStopped, renderRegisterFailure)
+import Cardano.KERI.Deployment.RegistryDeploySpec (Faults (..), noFaults)
 import Cardano.KERI.Deployment.TransactionRuntime (TransactionRuntime (..), renderTransactionId, transactionId)
 import Cardano.Ledger.TxIn (TxId, TxIn)
 import Control.Exception (AsyncException (..), throwIO, try)

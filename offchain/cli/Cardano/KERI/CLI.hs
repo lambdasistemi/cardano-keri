@@ -15,6 +15,7 @@ module Cardano.KERI.CLI (
     runInstructions,
     runInstructionsWith,
     parseInstructionsFor,
+    sharedReadArgs,
     registryRefusalLines,
     registryRefusalOutcome,
 ) where
@@ -50,6 +51,7 @@ import Cardano.KERI.CLI.Backend (
 import Cardano.KERI.CLI.Backend.Endpoint (mkEndpointBackend)
 import Cardano.KERI.CLI.Backend.Koios (mkKoiosBackend)
 import Cardano.KERI.CLI.Backend.Local (openLocalBackend)
+import Cardano.KERI.CLI.SharedSettings (sharedSettingsArgs)
 import Cardano.KERI.Deployment.CLI (
     BoardInstructions (..),
     boardPostSettingsParser,
@@ -402,13 +404,30 @@ parseInstructionsFor args = case args of
         pure (registryInstructions args line)
     _ -> do
         environment <- getEnvironment
-        runParserOn
-            allCapabilities
-            Nothing
-            (Opt.settingsParser :: Opt.Parser Instructions)
-            (parseArgs args)
-            (EnvMap.parse environment)
-            Nothing
+        shared <- sharedReadArgs args
+        case shared of
+            Left errors -> pure (Left errors)
+            Right readArgs ->
+                runParserOn
+                    allCapabilities
+                    Nothing
+                    (Opt.settingsParser :: Opt.Parser Instructions)
+                    (parseArgs readArgs)
+                    (EnvMap.parse environment)
+                    Nothing
+
+{- | The arguments opt-env-conf reads for a line: for @checkpoint@ and @status@ the line with the settings Singular's reader gives (the variables
+@SINGULAR_*@ and the file @singular.json@, @--config@ or @SINGULAR_CONFIG@) added as flags and @CKERI_BLUEPRINT@ as the blueprint's last resort; for every other line, the
+line. A refusal of the shared reading (a file that cannot be used, a passphrase in it, a setting that conflicts) is said as the registry commands' refusals
+are, and ends with status 2.
+-}
+sharedReadArgs :: [String] -> IO (Either (NonEmpty ParseError) [String])
+sharedReadArgs args = do
+    environment <- getEnvironment
+    shared <- sharedSettingsArgs environment args
+    pure $ case shared of
+        Left err -> Left (ParseError Nothing (ParseErrorCheckFailed False (intercalate "\n" (refusalLines args err))) :| [])
+        Right readArgs -> Right readArgs
 
 -- | A registry command line, read by the shared reader: the command's settings, or the refusal as the reader prints it.
 registryInstructions :: [String] -> Either CLIError RegistryLine -> Either (NonEmpty ParseError) Instructions

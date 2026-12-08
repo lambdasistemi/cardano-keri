@@ -88,6 +88,7 @@ jobs:
           .#checks.x86_64-linux.deployment-tests
           .#checks.x86_64-linux.keripy-admission
           .#checks.x86_64-linux.blaster
+          .#checks.x86_64-linux.singular-pin-agreement
           .#devShells.x86_64-linux.default.inputDerivation
 
   blaster-identity-consistency:
@@ -448,6 +449,12 @@ jobs:
           name: paolino
           authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
       # unit-tests and deployment-tests execute once per run, as the check derivations build-gate builds.
+      - name: Run the bundle inspection tests
+        working-directory: offchain
+        run: nix build --quiet --no-write-lock-file .#checks.x86_64-linux.bundle-inspection-tests
+      - name: Run the chain query algebra tests
+        working-directory: offchain
+        run: nix build --quiet --no-write-lock-file .#checks.x86_64-linux.query-algebra
       - name: Run the ckeri command-surface and backend tests
         working-directory: offchain
         run: nix run --quiet --no-write-lock-file .#backend-check
@@ -527,6 +534,18 @@ jobs:
         run: nix shell github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#just --command just check-deposit-vectors
       - name: Top-up wire vectors drift
         run: nix shell github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#just --command just check-topup-vectors
+      - name: Checkpoint wire vectors drift
+        run: nix shell github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#just --command just check-checkpoint-vectors
+      - name: Enforcement vectors drift
+        run: nix shell github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#just --command just check-enforcement-vectors
+      - name: Registration vectors drift
+        run: nix shell github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#just --command just check-registration-vectors
+      - name: Advance vectors drift
+        run: nix shell github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#just --command just check-advance-vectors
+      - name: Freeze bond vectors drift
+        run: nix shell github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#just --command just check-freeze-bond-vectors
+      - name: Migration shared type vectors drift
+        run: nix shell github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#just --command just check-migration-types-vectors
       - name: Bounty commitment vectors drift
         run: nix shell github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#bash github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#coreutils github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#gnugrep github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#gnused github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#gawk github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#git --command bash scripts/check-bounty-commitment-vectors.sh
       - name: Bounty entitlement vectors drift

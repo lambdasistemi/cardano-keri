@@ -372,6 +372,9 @@
           ckeri-exe = project.hsPkgs.cardano-keri.components.exes.ckeri;
           cli-tests-exe =
             project.hsPkgs.cardano-keri.components.tests.cli-tests;
+          # #621: the refusals of the offline bundle inspector, one at a time.
+          bundle-inspection-tests-exe =
+            project.hsPkgs.cardano-keri.components.tests.bundle-inspection-tests;
           ckeri-query-exe =
             project.hsPkgs.cardano-keri.components.exes.ckeri-query;
 
@@ -425,6 +428,17 @@
             ${unit-tests-runner}/bin/unit-tests
             touch $out
           '';
+          bundle-inspection-tests-runner = pkgs.writeShellApplication {
+            name = "bundle-inspection-tests";
+            text = ''
+              exec ${bundle-inspection-tests-exe}/bin/bundle-inspection-tests "$@"
+            '';
+          };
+          bundle-inspection-tests-check =
+            pkgs.runCommand "bundle-inspection-tests-check" { } ''
+              ${bundle-inspection-tests-runner}/bin/bundle-inspection-tests
+              touch $out
+            '';
           indexer-tests-runner = pkgs.writeShellApplication {
             name = "indexer-tests";
             text = ''
@@ -2428,6 +2442,7 @@
           checks = {
             unit-tests = unit-tests-check;
             indexer-tests = indexer-tests-check;
+            bundle-inspection-tests = bundle-inspection-tests-check;
             backend-check = backend-check-check;
             backend-transcript-check = backend-transcript-check-check;
             query-endpoint = query-endpoint-check;

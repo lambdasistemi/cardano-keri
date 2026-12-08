@@ -98,7 +98,7 @@ check_places() {
     [[ "$found" != missing:* ]] || fail "$file is listed as carrying the $group revision and is not there"
     [[ $(grep -c . <<<"$found") -eq $count ]] || fail "$file carries $(grep -c . <<<"$found") revisions where $count are expected (the place changed shape, or the revision was removed)"
     while IFS= read -r line; do
-      [[ "$line" == "$want" || "$line" == literal ]] || fail "$file carries $line; the statement gives the $group revision as $want"
+      [[ "$line" == "$want" || ( "$how" == literal && "$line" == literal ) ]] || fail "$file carries $line; the statement gives the $group revision as $want"
     done <<<"$found"
     echo "ok   $group  $want  $file"
   done
@@ -203,6 +203,11 @@ self_test() {
   fresh_copy checkout-pinned
   sed -i "s/rev = singular.rev;/rev = $fake_rev;/" "$copy/lean/flake.nix"
   refused "the checkout names its own revision" "lean/flake.nix carries 0 revisions"
+
+  # A place that is read for a revision holds the word the literal check prints instead.
+  fresh_copy word-for-revision
+  jq '.publicSingularCommit = "literal"' "$copy/specs/400-offered-interface/model-provenance.json" > "$copy/provenance.tmp" && mv "$copy/provenance.tmp" "$copy/specs/400-offered-interface/model-provenance.json"
+  refused "the word literal as a revision" "specs/400-offered-interface/model-provenance.json carries literal"
 
   # A place loses its revision: the shape check refuses, not the comparison.
   fresh_copy shape-changed

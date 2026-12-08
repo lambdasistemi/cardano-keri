@@ -64,13 +64,8 @@ import Cardano.KERI.Deployment.Registry.Readback (
     signedDigest,
     writerOf,
  )
-import Cardano.KERI.Deployment.Registry.Transactions (
-    RegistryDeployment (..),
-    applicationPolicyId,
-    approval,
-    deploymentScripts,
-    statePolicyId,
- )
+import Cardano.KERI.Deployment.Registry.Transaction.Registration (approval)
+import Cardano.KERI.Deployment.Registry.Transaction.Types (RegistryDeployment (..), applicationPolicyId, deploymentScripts, statePolicyId)
 import Cardano.KERI.Deployment.RegistryBookingShapeSpec (
     Scenario (..),
     foldAt,

@@ -31,7 +31,7 @@ import Cardano.KERI.Deployment.Registry.Deploy (Deployed (..))
 import Cardano.KERI.Deployment.Registry.Fold
 import Cardano.KERI.Deployment.Registry.Replay
 import Cardano.KERI.Deployment.Registry.Snapshot (Snapshot (..))
-import Cardano.KERI.Deployment.Registry.Transactions (registryRootOf)
+import Cardano.KERI.Deployment.Registry.Transaction.Fold (registryRootOf)
 import Cardano.KERI.Deployment.RegistryBookingChain
 import Cardano.KERI.Deployment.RegistryDeploySpec (noFaults, walletOutputs)
 import Cardano.Ledger.Api.Tx (bodyTxL, txIdTx)

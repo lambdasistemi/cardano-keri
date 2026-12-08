@@ -92,19 +92,8 @@ import Cardano.KERI.Deployment.Registry (
     deriveRegistryScripts,
  )
 import Cardano.KERI.Deployment.Registry.Files (ReferenceRecord (..), ScriptReference (..))
-import Cardano.KERI.Deployment.Registry.Transactions (
-    Budgets,
-    BuiltTransaction,
-    FundingRules,
-    Payer (..),
-    RegistryDeployment (..),
-    RegistryReferences (..),
-    RegistryTransactionError,
-    ValidityPlan (..),
-    matchesJointConfiguration,
-    stateAddress,
-    statePolicyId,
- )
+import Cardano.KERI.Deployment.Registry.Transaction.Deploy (matchesJointConfiguration)
+import Cardano.KERI.Deployment.Registry.Transaction.Types (Budgets, BuiltTransaction, FundingRules, Payer (..), RegistryDeployment (..), RegistryReferences (..), RegistryTransactionError, ValidityPlan (..), stateAddress, statePolicyId)
 import Cardano.KERI.Deployment.Script (
     Blueprint,
     CheckpointTerms (..),

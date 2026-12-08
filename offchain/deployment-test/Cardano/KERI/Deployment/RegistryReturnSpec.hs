@@ -24,7 +24,7 @@ import Cardano.KERI.AID.E2E.Datum (mkInlineDatum)
 import Cardano.KERI.Deployment.Registry.Chain
 import Cardano.KERI.Deployment.Registry.Deploy (Deployed (..))
 import Cardano.KERI.Deployment.Registry.Return
-import Cardano.KERI.Deployment.Registry.Transactions (ValidityPlan (..), ledgerAddressOf, plutusAddressOf)
+import Cardano.KERI.Deployment.Registry.Transaction.Types (ValidityPlan (..), ledgerAddressOf, plutusAddressOf)
 import Cardano.KERI.Deployment.RegistryBookingChain
 import Cardano.KERI.Deployment.RegistryBookingCommand (renderReturnStopped)
 import Cardano.KERI.Deployment.RegistryDeploySpec (Chain (..), Faults (..), noFaults, walletAddress)

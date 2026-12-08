@@ -26,7 +26,7 @@ import Cardano.KERI.Deployment.Registry.Deploy (Deployed (..))
 import Cardano.KERI.Deployment.Registry.Files (ReferenceRecord (..), ScriptReference (..))
 import Cardano.KERI.Deployment.Registry.Register
 import Cardano.KERI.Deployment.Registry.Request (registrationOfOutput)
-import Cardano.KERI.Deployment.Registry.Transactions (ValidityPlan (..))
+import Cardano.KERI.Deployment.Registry.Transaction.Types (ValidityPlan (..))
 import Cardano.KERI.Deployment.RegistryBookingChain
 import Cardano.KERI.Deployment.RegistryBookingCommand (renderRegisterFailure)
 import Cardano.KERI.Deployment.RegistryDeploySpec (

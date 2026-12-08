@@ -36,14 +36,9 @@ import Cardano.KERI.Deployment.Registry.Chain (
  )
 import Cardano.KERI.Deployment.Registry.Files (ReferenceRecord)
 import Cardano.KERI.Deployment.Registry.Request (registrationOfOutput)
-import Cardano.KERI.Deployment.Registry.Transactions (
-    Booking (..),
-    RegistryDeployment (..),
-    ValidityPlan,
-    holdsExactlyApproval,
-    ledgerAddressOf,
-    returnRequests,
- )
+import Cardano.KERI.Deployment.Registry.Transaction.Registration (Booking (..), holdsExactlyApproval)
+import Cardano.KERI.Deployment.Registry.Transaction.Return (returnRequests)
+import Cardano.KERI.Deployment.Registry.Transaction.Types (RegistryDeployment (..), ValidityPlan, ledgerAddressOf)
 import Cardano.KERI.Deployment.Script (Blueprint)
 import Cardano.KERI.Deployment.TransactionRuntime (transactionId)
 import Cardano.Ledger.Address (Addr)

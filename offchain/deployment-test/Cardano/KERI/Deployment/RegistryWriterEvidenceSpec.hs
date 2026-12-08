@@ -26,7 +26,7 @@ import Cardano.KERI.Deployment.AdvanceAttestationScripts (AdvanceAttestation (..
 import Cardano.KERI.Deployment.Registry (RegistryScripts (..))
 import Cardano.KERI.Deployment.Registry.Advance (WriterMissing (..))
 import Cardano.KERI.Deployment.Registry.Readback (writerOf)
-import Cardano.KERI.Deployment.Registry.Transactions (RegistryDeployment (..), deploymentScripts, outputReferenceOf, payerAddress)
+import Cardano.KERI.Deployment.Registry.Transaction.Types (RegistryDeployment (..), deploymentScripts, outputReferenceOf, payerAddress)
 import Cardano.KERI.Deployment.RegistryBookingShapeSpec (Scenario (..))
 import Cardano.KERI.Deployment.RegistryReadbackSpec (
     Form (..),

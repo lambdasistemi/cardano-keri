@@ -101,8 +101,10 @@ import Cardano.KERI.Deployment.Registry.Chain (Observation (..), RegistryRuntime
 import Cardano.KERI.Deployment.Registry.Deploy (DeployRequest (..), Deployed (..))
 import Cardano.KERI.Deployment.Registry.Files (ReferenceRecord (..), ScriptReference (..))
 import Cardano.KERI.Deployment.Registry.Register (RegisterRequest (..))
-import Cardano.KERI.Deployment.Registry.Transactions (registryRootOf)
-import Cardano.KERI.Deployment.Registry.Transactions qualified as Tx
+import Cardano.KERI.Deployment.Registry.Transaction.Fold (registryRootOf)
+import Cardano.KERI.Deployment.Registry.Transaction.Register qualified as Tx
+import Cardano.KERI.Deployment.Registry.Transaction.Registration qualified as Tx
+import Cardano.KERI.Deployment.Registry.Transaction.Types qualified as Tx
 import Cardano.KERI.Deployment.RegistryDeploySpec (
     Chain (..),
     Faults,

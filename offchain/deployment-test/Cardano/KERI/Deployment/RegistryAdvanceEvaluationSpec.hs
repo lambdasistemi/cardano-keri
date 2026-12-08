@@ -67,7 +67,9 @@ import Cardano.KERI.Deployment.Registry (
     RegistryTerms (..),
     deriveAttestedRegistryScripts,
  )
-import Cardano.KERI.Deployment.Registry.Transactions
+import Cardano.KERI.Deployment.Registry.Transaction.Balance (tokenValue)
+import Cardano.KERI.Deployment.Registry.Transaction.Checkpoint (AttestedReferences (..), CheckpointMove (..), advanceAttested, freezeAttested, premiumOutputMinimum)
+import Cardano.KERI.Deployment.Registry.Transaction.Types (Payer (..), RegistryDeployment (..), RegistryTransactionError (..), checkpointAddress, outputReferenceOf, statePolicyId)
 import Cardano.KERI.Deployment.RegistryTransactionsSpec (built, terms, txIn, walletAddress, walletOf)
 import Cardano.KERI.Deployment.Script (
     CheckpointTerms (..),

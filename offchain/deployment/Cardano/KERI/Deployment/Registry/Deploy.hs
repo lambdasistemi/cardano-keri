@@ -82,21 +82,10 @@ import Cardano.KERI.Deployment.Registry.Files (
     ReferenceRecord (..),
     ScriptReference (..),
  )
-import Cardano.KERI.Deployment.Registry.Transactions (
-    FundingRules,
-    Payer (..),
-    RegistryDeployment (..),
-    RegistryTransactionError (..),
-    applicationPolicyId,
-    createConfiguration,
-    isFundable,
-    isPlainFunding,
-    outputReferenceOf,
-    premiumOutputMinimum,
-    publishReferenceScript,
-    publishTemplate,
-    publishTemplateAndSeed,
- )
+import Cardano.KERI.Deployment.Registry.Transaction.Balance (isFundable, isPlainFunding)
+import Cardano.KERI.Deployment.Registry.Transaction.Checkpoint (premiumOutputMinimum)
+import Cardano.KERI.Deployment.Registry.Transaction.Deploy (createConfiguration, publishReferenceScript, publishTemplate, publishTemplateAndSeed)
+import Cardano.KERI.Deployment.Registry.Transaction.Types (FundingRules, Payer (..), RegistryDeployment (..), RegistryTransactionError (..), applicationPolicyId, outputReferenceOf)
 import Cardano.KERI.Deployment.Script (
     Blueprint,
     CheckpointTerms (..),

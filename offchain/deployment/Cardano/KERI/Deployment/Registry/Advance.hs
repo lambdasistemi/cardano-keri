@@ -61,15 +61,8 @@ import Cardano.KERI.Deployment.Registry.Chain (
     txInOfReference,
  )
 import Cardano.KERI.Deployment.Registry.Files (ReferenceRecord (..), ScriptReference (..))
-import Cardano.KERI.Deployment.Registry.Transactions (
-    AttestedReferences (..),
-    CheckpointMove (..),
-    RegistryDeployment (..),
-    RegistryReferences (..),
-    advanceAttestedUntil,
-    checkpointAddress,
-    statePolicyId,
- )
+import Cardano.KERI.Deployment.Registry.Transaction.Checkpoint (AttestedReferences (..), CheckpointMove (..), advanceAttestedUntil)
+import Cardano.KERI.Deployment.Registry.Transaction.Types (RegistryDeployment (..), RegistryReferences (..), checkpointAddress, statePolicyId)
 import Cardano.KERI.Deployment.Script (Blueprint)
 import Cardano.KERI.Deployment.TransactionRuntime (transactionId)
 import Cardano.Ledger.Address (Addr)

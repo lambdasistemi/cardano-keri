@@ -24,7 +24,7 @@ import Cardano.KERI.Deployment.Registry.Chain (RegistryRuntime (..), whileConnec
 import Cardano.KERI.Deployment.Registry.Deploy (Deployed (..))
 import Cardano.KERI.Deployment.Registry.Fold
 import Cardano.KERI.Deployment.Registry.Snapshot (Snapshot (..))
-import Cardano.KERI.Deployment.Registry.Transactions (emptyRoot)
+import Cardano.KERI.Deployment.Registry.Transaction.Fold (emptyRoot)
 import Cardano.KERI.Deployment.RegistryBookingChain
 import Cardano.KERI.Deployment.RegistryBookingCommand (printFoldEvent, renderFoldStopped)
 import Cardano.KERI.Deployment.RegistryDeploySpec (noFaults)

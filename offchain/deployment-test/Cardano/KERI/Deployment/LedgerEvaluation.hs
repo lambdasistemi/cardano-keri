@@ -33,7 +33,7 @@ module Cardano.KERI.Deployment.LedgerEvaluation (
 ) where
 
 import Cardano.KERI.Deployment.RefusalAt (Verdict (..), verdictAt)
-import Cardano.KERI.Deployment.Registry.Transactions (mintingIndex)
+import Cardano.KERI.Deployment.Registry.Transaction.Balance (mintingIndex)
 import Cardano.Ledger.Alonzo.Plutus.Evaluate (TransactionScriptFailure (..), evalTxExUnits)
 import Cardano.Ledger.Alonzo.Scripts (AsIx (..))
 import Cardano.Ledger.Api.Tx (bodyTxL)

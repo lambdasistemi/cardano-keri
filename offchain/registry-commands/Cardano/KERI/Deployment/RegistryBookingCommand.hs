@@ -127,7 +127,7 @@ import Cardano.KERI.Deployment.Registry.Return (
     ReturnStopped (..),
     returnBookedRequest,
  )
-import Cardano.KERI.Deployment.Registry.Transactions (ValidityPlan (..))
+import Cardano.KERI.Deployment.Registry.Transaction.Types (ValidityPlan (..))
 import Cardano.KERI.Deployment.Registry.Write (fieldsOfLines, refusedWithPlanned, writeRegistry)
 import Cardano.KERI.Deployment.Script (Blueprint, loadBlueprint)
 import Cardano.KERI.Deployment.TransactionRuntime (renderTransactionId, transactionId)

@@ -26,13 +26,7 @@ import Cardano.KERI.AID.Application (
 import Cardano.KERI.Deployment.Registry (RegistryScripts (..), RegistryTerms (..))
 import Cardano.KERI.Deployment.Registry.Replay (singularIdentity)
 import Cardano.KERI.Deployment.Registry.Request (registrationOfOutput)
-import Cardano.KERI.Deployment.Registry.Transactions (
-    RegistryDeployment (..),
-    RegistryReferences (..),
-    applicationAddress,
-    applicationPolicyId,
-    ledgerAddressOf,
- )
+import Cardano.KERI.Deployment.Registry.Transaction.Types (RegistryDeployment (..), RegistryReferences (..), applicationAddress, applicationPolicyId, ledgerAddressOf)
 import Cardano.Ledger.Address (Addr (..))
 import Cardano.Ledger.Api.Tx.Out (addrTxOutL, valueTxOutL)
 import Cardano.Ledger.Coin (Coin (..))

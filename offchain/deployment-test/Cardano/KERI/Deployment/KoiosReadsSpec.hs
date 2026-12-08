@@ -40,7 +40,8 @@ import Cardano.KERI.Deployment.Registry.Chain (
     foldWindow,
  )
 import Cardano.KERI.Deployment.Registry.Register (registerRegistration)
-import Cardano.KERI.Deployment.Registry.Transactions (Payer (..), ValidityPlan (..), publishReferenceScript)
+import Cardano.KERI.Deployment.Registry.Transaction.Deploy (publishReferenceScript)
+import Cardano.KERI.Deployment.Registry.Transaction.Types (Payer (..), ValidityPlan (..))
 import Cardano.KERI.Deployment.RegistryBookingChain (
     World (..),
     loadExport,

@@ -24,7 +24,7 @@ module Cardano.KERI.Deployment.Registry.Snapshot (
     decodeSnapshot,
 ) where
 
-import Cardano.KERI.Deployment.Registry.Transactions (registryRootOf)
+import Cardano.KERI.Deployment.Registry.Transaction.Fold (registryRootOf)
 import Control.Monad (forM_, unless, when, (>=>))
 import Data.Aeson (Value (..), object, (.=))
 import Data.Aeson qualified as Aeson

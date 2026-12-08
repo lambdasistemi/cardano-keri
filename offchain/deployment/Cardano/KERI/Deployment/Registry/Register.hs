@@ -45,17 +45,9 @@ import Cardano.KERI.Deployment.Registry.Chain (
     tryNode,
  )
 import Cardano.KERI.Deployment.Registry.Files (ReferenceRecord)
-import Cardano.KERI.Deployment.Registry.Transactions (
-    BookedRequest (..),
-    RegistryDeployment (..),
-    ValidityPlan,
-    bookRegistrations,
-    checkpointAddress,
-    eligibleOpening,
-    mintHashProof,
-    registrationRecord,
-    statePolicyId,
- )
+import Cardano.KERI.Deployment.Registry.Transaction.Register (bookRegistrations, mintHashProof)
+import Cardano.KERI.Deployment.Registry.Transaction.Registration (BookedRequest (..), eligibleOpening, registrationRecord)
+import Cardano.KERI.Deployment.Registry.Transaction.Types (RegistryDeployment (..), ValidityPlan, checkpointAddress, statePolicyId)
 import Cardano.KERI.Deployment.Script (Blueprint, Observers (..), ScriptArtifact (..))
 import Cardano.KERI.Deployment.TransactionRuntime (transactionId)
 import Cardano.Ledger.Address (Addr)

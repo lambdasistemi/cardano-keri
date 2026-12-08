@@ -34,7 +34,7 @@ import Cardano.KERI.Deployment.Registry.Fold (FoldDone (..), FoldInput (..), fol
 import Cardano.KERI.Deployment.Registry.Readback (Acquirer (..), readCheckpoint, verifyInstalledWriter, writerOf)
 import Cardano.KERI.Deployment.Registry.Register (Registered (..), registerRegistration)
 import Cardano.KERI.Deployment.Registry.Snapshot (Snapshot (..))
-import Cardano.KERI.Deployment.Registry.Transactions (RegistryDeployment (..))
+import Cardano.KERI.Deployment.Registry.Transaction.Types (RegistryDeployment (..))
 import Cardano.KERI.Deployment.Registry.Write (registryToken)
 import Cardano.KERI.Deployment.RegistryBookingChain qualified as Chain
 import Cardano.KERI.Deployment.RegistryBookingCommand (KoiosReadOpener, RegistryReadMode (..), RegistryResolver, registryReadMode)

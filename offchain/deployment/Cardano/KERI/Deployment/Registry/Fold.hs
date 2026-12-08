@@ -46,13 +46,9 @@ import Cardano.KERI.Deployment.Registry.Chain (
 import Cardano.KERI.Deployment.Registry.Files (ReferenceRecord)
 import Cardano.KERI.Deployment.Registry.Request (registrationOfOutput)
 import Cardano.KERI.Deployment.Registry.Snapshot (Snapshot (..), snapshotHolds, snapshotRoot)
-import Cardano.KERI.Deployment.Registry.Transactions (
-    FoldPlan (..),
-    Payer (..),
-    RegistryDeployment (..),
-    foldRegistration,
-    holdsExactlyApproval,
- )
+import Cardano.KERI.Deployment.Registry.Transaction.Fold (FoldPlan (..), foldRegistration)
+import Cardano.KERI.Deployment.Registry.Transaction.Registration (holdsExactlyApproval)
+import Cardano.KERI.Deployment.Registry.Transaction.Types (Payer (..), RegistryDeployment (..))
 import Cardano.KERI.Deployment.Script (Blueprint)
 import Cardano.KERI.Deployment.TransactionRuntime (renderTransactionId, transactionId)
 import Cardano.Ledger.Address (Addr)

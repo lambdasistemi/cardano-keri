@@ -54,17 +54,9 @@ import Cardano.KERI.Deployment.AdvanceAttestationScripts (AdvanceAttestation (..
 import Cardano.KERI.Deployment.Registry (RegistryScripts (..), RegistryTerms (registryMaxEquivocators))
 import Cardano.KERI.Deployment.Registry.Advance (WriterMissing (..))
 import Cardano.KERI.Deployment.Registry.Request (registrationOfOutput)
-import Cardano.KERI.Deployment.Registry.Transactions (
-    RegistryDeployment (..),
-    applicationPolicyId,
-    approval,
-    attestationPolicyId,
-    checkpointAddress,
-    deploymentScripts,
-    matchesJointConfiguration,
-    outputReferenceOf,
-    statePolicyId,
- )
+import Cardano.KERI.Deployment.Registry.Transaction.Deploy (matchesJointConfiguration)
+import Cardano.KERI.Deployment.Registry.Transaction.Registration (approval)
+import Cardano.KERI.Deployment.Registry.Transaction.Types (RegistryDeployment (..), applicationPolicyId, attestationPolicyId, checkpointAddress, deploymentScripts, outputReferenceOf, statePolicyId)
 import Cardano.KERI.Deployment.Script (Observers (..), ScriptArtifact (..), scriptHashBytes)
 import Cardano.Ledger.Alonzo.Scripts (AsIx (..))
 import Cardano.Ledger.Alonzo.TxWits (Redeemers (..))

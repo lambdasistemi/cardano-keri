@@ -22,7 +22,7 @@ import Cardano.KERI.Deployment.NodeSocketRuntime (KeySource (..), NodeAccess (..
 import Cardano.KERI.Deployment.Registry.Chain (RegistryRuntime (..), feeOf)
 import Cardano.KERI.Deployment.Registry.Deploy (Deployed (..))
 import Cardano.KERI.Deployment.Registry.Files (writeDeploymentFiles)
-import Cardano.KERI.Deployment.Registry.Transactions (plutusAddressOf)
+import Cardano.KERI.Deployment.Registry.Transaction.Types (plutusAddressOf)
 import Cardano.KERI.Deployment.RegistryBookingChain
 import Cardano.KERI.Deployment.RegistryBookingCommand
 import Cardano.KERI.Deployment.RegistryCommandSpec (capturing, capturingLive)

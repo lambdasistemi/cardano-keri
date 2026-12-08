@@ -54,7 +54,13 @@ import Cardano.KERI.AID.Checkpoint.Wire (
 import Cardano.KERI.AID.E2E.Datum (mkInlineDatum)
 import Cardano.KERI.Deployment.KEL (InceptionExport (..))
 import Cardano.KERI.Deployment.Registry (RegistryScripts (..), RegistryTerms (..))
-import Cardano.KERI.Deployment.Registry.Transactions
+import Cardano.KERI.Deployment.Registry.Transaction.Balance (mintingIndex)
+import Cardano.KERI.Deployment.Registry.Transaction.Deploy (createConfiguration)
+import Cardano.KERI.Deployment.Registry.Transaction.Fold (FoldPlan (..), foldRegistration)
+import Cardano.KERI.Deployment.Registry.Transaction.Register (bookRegistrations, mintHashProof)
+import Cardano.KERI.Deployment.Registry.Transaction.Registration (BookedRequest (..), approval, deliveredHolding, holdsExactlyApproval, inceptionProofName, registrationRecord)
+import Cardano.KERI.Deployment.Registry.Transaction.Return (burnAttestations)
+import Cardano.KERI.Deployment.Registry.Transaction.Types (Payer (..), RegistryDeployment (..), RegistryReferences (..), RegistryTransactionError (..), applicationPolicyId, attestationPolicyId)
 import Cardano.KERI.Deployment.RegistryTransactionsSpec (
     ada,
     afterTx,

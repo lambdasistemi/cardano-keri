@@ -36,7 +36,7 @@ import Cardano.KERI.Deployment.Registry.Chain (
  )
 import Cardano.KERI.Deployment.Registry.Files (ReferenceRecord)
 import Cardano.KERI.Deployment.Registry.Replay (singularIdentity)
-import Cardano.KERI.Deployment.Registry.Transactions (RegistryDeployment (..), RegistryReferences (..))
+import Cardano.KERI.Deployment.Registry.Transaction.Types (RegistryDeployment (..), RegistryReferences (..))
 import Cardano.KERI.Deployment.Script (Blueprint)
 import Cardano.Ledger.Address (Addr)
 import Cardano.Ledger.TxIn (TxIn)

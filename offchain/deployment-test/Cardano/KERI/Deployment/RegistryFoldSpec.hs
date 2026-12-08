@@ -23,7 +23,7 @@ import Cardano.KERI.Deployment.Registry.Deploy (Deployed (..))
 import Cardano.KERI.Deployment.Registry.Files (ReferenceRecord (..))
 import Cardano.KERI.Deployment.Registry.Fold
 import Cardano.KERI.Deployment.Registry.Snapshot (Snapshot (..), decodeSnapshot, encodeSnapshot, snapshotRoot)
-import Cardano.KERI.Deployment.Registry.Transactions (emptyRoot, registryRootOf)
+import Cardano.KERI.Deployment.Registry.Transaction.Fold (emptyRoot, registryRootOf)
 import Cardano.KERI.Deployment.RegistryBookingChain
 import Cardano.KERI.Deployment.RegistryDeploySpec (Faults (..), noFaults, walletAddress)
 import Cardano.KERI.Deployment.TransactionRuntime (transactionId)

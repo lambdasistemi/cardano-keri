@@ -59,12 +59,8 @@ import Cardano.KERI.Deployment.Registry (
 import Cardano.KERI.Deployment.Registry.Chain (Loaded (..), Refusal (..), RegistryRuntime (..), ValidityEnd (..), generationBlueprint, loadDeployment)
 import Cardano.KERI.Deployment.Registry.Deploy
 import Cardano.KERI.Deployment.Registry.Files (ReferenceRecord (..), ScriptReference (..))
-import Cardano.KERI.Deployment.Registry.Transactions (
-    Payer (..),
-    RegistryDeployment (..),
-    outputReferenceOf,
-    publishReferenceScript,
- )
+import Cardano.KERI.Deployment.Registry.Transaction.Deploy (publishReferenceScript)
+import Cardano.KERI.Deployment.Registry.Transaction.Types (Payer (..), RegistryDeployment (..), outputReferenceOf)
 import Cardano.KERI.Deployment.Script (
     Blueprint (..),
     CheckpointTerms (..),

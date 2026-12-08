@@ -17,7 +17,7 @@ import Cardano.KERI.Deployment.NodeSocketRuntime
 import Cardano.KERI.Deployment.Registry.Chain (Observation (..), Refusal (..), RegistryRuntime (..), foldWindow)
 import Cardano.KERI.Deployment.Registry.Deploy (Deployed (..))
 import Cardano.KERI.Deployment.Registry.Files (writeDeploymentFiles)
-import Cardano.KERI.Deployment.Registry.Transactions (ValidityPlan (..))
+import Cardano.KERI.Deployment.Registry.Transaction.Types (ValidityPlan (..))
 import Cardano.KERI.Deployment.RegistryBookingChain
 import Cardano.KERI.Deployment.RegistryBookingCommand
 import Cardano.KERI.Deployment.RegistryCommandSpec (capturing, capturingLive)

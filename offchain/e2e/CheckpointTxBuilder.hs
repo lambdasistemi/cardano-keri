@@ -236,18 +236,18 @@ import Cardano.KERI.Deployment.Registry.Deploy qualified as Deploy
 import Cardano.KERI.Deployment.Registry.Derivation (deriveDeployment, koiosDerivationAccess, renderDerivationRefusal)
 import Cardano.KERI.Deployment.Registry.Files qualified as Files
 import Cardano.KERI.Deployment.Registry.Request (registrationOfOutput)
-import Cardano.KERI.Deployment.Registry.Transactions (
-    Booking (..),
-    ValidityPlan (..),
-    mintingIndex,
-    outputReferenceOf,
-    redeemerMap,
-    registryProof,
-    registryRootOf,
-    scriptExUnits,
-    tokenValue,
- )
-import Cardano.KERI.Deployment.Registry.Transactions qualified as Tx
+import Cardano.KERI.Deployment.Registry.Transaction.Balance (mintingIndex, redeemerMap, scriptExUnits, tokenValue)
+import Cardano.KERI.Deployment.Registry.Transaction.Balance qualified as Tx
+import Cardano.KERI.Deployment.Registry.Transaction.Checkpoint qualified as Tx
+import Cardano.KERI.Deployment.Registry.Transaction.Deploy qualified as Tx
+import Cardano.KERI.Deployment.Registry.Transaction.Fold (registryProof, registryRootOf)
+import Cardano.KERI.Deployment.Registry.Transaction.Fold qualified as Tx
+import Cardano.KERI.Deployment.Registry.Transaction.Register qualified as Tx
+import Cardano.KERI.Deployment.Registry.Transaction.Registration (Booking (..))
+import Cardano.KERI.Deployment.Registry.Transaction.Registration qualified as Tx
+import Cardano.KERI.Deployment.Registry.Transaction.Return qualified as Tx
+import Cardano.KERI.Deployment.Registry.Transaction.Types (ValidityPlan (..), outputReferenceOf)
+import Cardano.KERI.Deployment.Registry.Transaction.Types qualified as Tx
 import Cardano.KERI.Deployment.Registry.Write (registryToken)
 import Cardano.KERI.Deployment.Script (CheckpointTerms (..))
 import Cardano.KERI.Deployment.SingularFunding (singularFundingRules)

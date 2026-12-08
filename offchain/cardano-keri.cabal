@@ -214,7 +214,14 @@ library deployment
     Cardano.KERI.Deployment.Registry.Request
     Cardano.KERI.Deployment.Registry.Return
     Cardano.KERI.Deployment.Registry.Snapshot
-    Cardano.KERI.Deployment.Registry.Transactions
+    Cardano.KERI.Deployment.Registry.Transaction.Balance
+    Cardano.KERI.Deployment.Registry.Transaction.Checkpoint
+    Cardano.KERI.Deployment.Registry.Transaction.Deploy
+    Cardano.KERI.Deployment.Registry.Transaction.Fold
+    Cardano.KERI.Deployment.Registry.Transaction.Register
+    Cardano.KERI.Deployment.Registry.Transaction.Registration
+    Cardano.KERI.Deployment.Registry.Transaction.Return
+    Cardano.KERI.Deployment.Registry.Transaction.Types
     Cardano.KERI.Deployment.ReleaseTerms
     Cardano.KERI.Deployment.Script
     Cardano.KERI.Deployment.SigningKeyCheck

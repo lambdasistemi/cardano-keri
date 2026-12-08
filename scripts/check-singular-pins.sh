@@ -24,6 +24,7 @@ hex='[0-9a-f]{40}'
 #   match  : the first capture group of the extended expression on each line of the file
 #   jq     : each value the filter prints
 #   cabal  : the tag of the Singular source-repository-package
+#   literal: the text of the argument itself, which takes the revision from the input of the place (a checkout that follows its input)
 #   nixrev : the `rev` of the Nix attribute block named by the argument
 locations=(
   "aiken-lean@onchain/stage-dependencies.sh@match@revision=($hex)@1"
@@ -32,6 +33,7 @@ locations=(
   "aiken-lean@aiken-singular-consumer/flake.lock@jq@.nodes.singular.locked.rev, .nodes.singular.original.rev@2"
   "aiken-lean@aiken-singular-consumer/lib/singular_compatibility/interface_tests.ak@match@^//// ($hex), issues@1"
   "aiken-lean@lean/flake.nix@match@lambdasistemi/singular/($hex)\"@1"
+  "aiken-lean@lean/flake.nix@literal@rev = singular.rev;@1"
   "aiken-lean@lean/flake.lock@jq@.nodes.singular.locked.rev, .nodes.singular.original.rev@2"
   "aiken-lean@lean/lake-manifest.json@jq@.packages[] | select(.name == \"singular\") | .rev, .inputRev@2"
   "aiken-lean@lean/lakefile.lean@match@\"($hex)\"@1"
@@ -66,6 +68,7 @@ values() {
   case "$how" in
     match) sed -nE "s#^.*${arg}.*\$#\\1#p" "$root/$file" ;;
     jq) jq -r "$arg" "$root/$file" ;;
+    literal) grep -F -- "$arg" "$root/$file" | sed -e "s/.*/literal/" ;;
     cabal)
       awk '/location: https:\/\/github.com\/lambdasistemi\/singular$/ { found = 1 } found && /tag:/ { print $2; exit }' "$root/$file"
       ;;
@@ -95,7 +98,7 @@ check_places() {
     [[ "$found" != missing:* ]] || fail "$file is listed as carrying the $group revision and is not there"
     [[ $(grep -c . <<<"$found") -eq $count ]] || fail "$file carries $(grep -c . <<<"$found") revisions where $count are expected (the place changed shape, or the revision was removed)"
     while IFS= read -r line; do
-      [[ "$line" == "$want" ]] || fail "$file carries $line; the statement gives the $group revision as $want"
+      [[ "$line" == "$want" || "$line" == literal ]] || fail "$file carries $line; the statement gives the $group revision as $want"
     done <<<"$found"
     echo "ok   $group  $want  $file"
   done
@@ -195,6 +198,11 @@ self_test() {
   fresh_copy statement-moved
   sed -i "s/^haskell .*/haskell $fake_rev/" "$copy/$statement_name"
   refused "the statement moved alone" "the statement gives the haskell revision as $fake_rev"
+
+  # The checkout of Singular in lean/flake.nix stops following its input and names a revision of its own.
+  fresh_copy checkout-pinned
+  sed -i "s/rev = singular.rev;/rev = $fake_rev;/" "$copy/lean/flake.nix"
+  refused "the checkout names its own revision" "lean/flake.nix carries 0 revisions"
 
   # A place loses its revision: the shape check refuses, not the comparison.
   fresh_copy shape-changed

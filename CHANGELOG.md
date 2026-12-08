@@ -6,6 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## Unreleased
+## 0.6.1
+
+### Documentation
+
+- the index offers only the commands the built ckeri has, and AGENTS.md names no deleted branch
+- the skill pages name the keys of singular.json, and config.md says what it holds
+
 ## 0.6.0
 
 ### Added

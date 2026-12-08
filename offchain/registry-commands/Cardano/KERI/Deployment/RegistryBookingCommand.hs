@@ -128,7 +128,7 @@ import Cardano.KERI.Deployment.RegistryReturn (
     returnBookedRequest,
  )
 import Cardano.KERI.Deployment.RegistryTransactions (ValidityPlan (..))
-import Cardano.KERI.Deployment.RegistryWrite (fieldsOfLines, writeRegistry)
+import Cardano.KERI.Deployment.RegistryWrite (fieldsOfLines, refusedWithPlanned, writeRegistry)
 import Cardano.KERI.Deployment.Script (Blueprint, loadBlueprint)
 import Cardano.KERI.Deployment.TransactionRuntime (renderTransactionId, transactionId)
 import Cardano.Ledger.Address (Addr, getNetwork, serialiseAddr)
@@ -298,7 +298,7 @@ runRegistryRegisterWith resolver writer settings = do
         fields <- fieldsOfLines . (note <>) <$> readIORef reported
         case outcome of
             Right _ -> pure fields
-            Left failure -> failWithFields ClientRefusal (unlines (renderRegisterFailureFor TheProvider failure)) fields
+            Left failure -> refusedWithPlanned ["premint-transaction", "premint-fee", "proof-output"] (unlines (renderRegisterFailureFor TheProvider failure)) fields
 
 {- | Book a registration over the openers given: the Koios one is the one used, and the reports name the
 provider. The writer of the final failure report is given: each line of it goes through the writer, which
@@ -855,7 +855,7 @@ runRegistryReturn settings = do
         fields <- fieldsOfLines <$> readIORef reported
         case outcome of
             Right _ -> pure fields
-            Left stopped -> failWithFields ClientRefusal (unlines (renderReturnStoppedFor TheProvider stopped)) fields
+            Left stopped -> refusedWithPlanned [] (unlines (renderReturnStoppedFor TheProvider stopped)) fields
 
 {- | Return a booked request over the openers given: the Koios one is the one used. What the request's own
 datum and output say is paid to the refund address it names, whoever runs the command.
@@ -1346,7 +1346,7 @@ runRegistryAdvance settings = do
         fields <- fieldsOfLines <$> readIORef reported
         case outcome of
             Right _ -> pure fields
-            Left failure -> failWithFields ClientRefusal (unlines (renderAdvanceFailure failure)) fields
+            Left failure -> refusedWithPlanned [] (unlines (renderAdvanceFailure failure)) fields
 
 {- | Advance the live checkpoint of an identifier by its signed rotation, over the Koios opener given. The
 rotation is checked against the live checkpoint before anything is built.

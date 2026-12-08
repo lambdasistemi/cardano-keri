@@ -1,3 +1,4 @@
+{-# LANGUAGE LambdaCase #-}
 {-# LANGUAGE OverloadedStrings #-}
 {-# LANGUAGE TypeApplications #-}
 
@@ -11,6 +12,8 @@ staged run), journals, sends and confirms them, or stages them for an external s
 exit status.
 -}
 module Cardano.KERI.Deployment.RegistryWrite (
+    refusedWithPlanned,
+    resultKeysOf,
     withCommandTracing,
     leaveThrough,
     writeRegistry,
@@ -36,17 +39,20 @@ import Cardano.Node.Client.Ledger (ConwayTx)
 import Control.Exception (IOException, try)
 import Control.Monad (forM_)
 import Control.Tracer (Tracer)
-import Data.Aeson (Value, toJSON)
+import Data.Aeson (Value (..), toJSON)
+import Data.Aeson.Key qualified as Key
+import Data.Aeson.KeyMap qualified as KeyMap
 import Data.ByteString.Short qualified as SBS
 import Data.Either (fromRight)
 import Data.Foldable (toList)
 import Data.IORef (IORef, atomicModifyIORef', newIORef)
+import Data.List (partition)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Lens.Micro ((^.))
 import Singular.CLI.Command (WriteSettings (..))
-import Singular.CLI.Failure (failWith)
-import Singular.CLI.Finish (finish)
+import Singular.CLI.Failure (failWith, failWithFields)
+import Singular.CLI.Finish (finishNaming)
 import Singular.CLI.Live (receipt)
 import Singular.CLI.Promise (matchesOutput, renderPromise)
 import Singular.CLI.Receipt (OutcomeClass (..))
@@ -102,7 +108,7 @@ writeRegistry ::
     (WriteContext -> KoiosOpened -> RegistryRuntime -> Addr -> IO [(Text, Value)]) ->
     IO ()
 writeRegistry command opened provider confirmTimeout token body = do
-    code <- withCommandTracing $ \tracer -> finish tracer command Nothing $ do
+    code <- withCommandTracing $ \tracer -> finishNaming (resultKeysOf command) tracer command Nothing $ do
         let writeSettings = WriteSettings provider (openedSigner opened) confirmTimeout
         stateWrite (koiosEnv tracer) Nothing token command writeSettings $ \wc reconciled -> do
             started <- openKoios (\_ -> pure ()) (koiosAccessOf provider opened)
@@ -135,3 +141,31 @@ withCommandTracing :: (Tracer IO Trace -> IO a) -> IO a
 withCommandTracing body = do
     terminal <- fromRight False <$> try @IOException (hIsTerminalDevice stderr)
     withTracing (Just stderr) terminal Nothing (if terminal then noTraceRequest{requestLevel = Just TraceHow} else noTraceRequest) body
+
+{- | The values a person keeps from the receipt of each write, which the summary at a terminal shows after the outcome, in this order. They are the receipt's own names, the ones the
+runbook has the person read: the deployment's state token; a booking's output (the request) and its deadline; a fold's transaction, its fee, the requests it folded, those it skipped and what is left to fold; a return's
+transaction, the request it returned, the refund and the tip it paid; an advance's transaction, its fee, the sequence reached, the checkpoint output it spent and the one it made. A command that is not
+one of these shows none.
+-}
+resultKeysOf :: Text -> [Text]
+resultKeysOf = \case
+    "registry deploy" -> ["stateToken"]
+    "registry register" -> ["booking-output", "deadline-ms"]
+    "registry fold" -> ["fold-transaction", "fold-fee", "folded", "skipped", "left"]
+    "registry return" -> ["return-transaction", "return-request", "refund-address", "refund-lovelace", "tip-lovelace", "return-fee"]
+    "registry advance" -> ["advance-transaction", "advance-fee", "sequence", "checkpoint-spent", "checkpoint-output"]
+    _ -> []
+
+{- | A refusal of a command that had already formed a part of what it would have made: the fields of what it had settled (the keys given) stay at the top of the receipt, and the others are what the command planned, and stay under @expected@ (the name Singular's own
+refusals give planned values), never at the top of the receipt, where a success has its result.
+-}
+refusedWithPlanned :: [Text] -> String -> [(Text, Value)] -> IO a
+refusedWithPlanned settled why fields =
+    failWithFields
+        ClientRefusal
+        why
+        ( kept
+            <> [("expected", Object (KeyMap.fromList [(Key.fromText k, v) | (k, v) <- planned])) | not (null planned)]
+        )
+  where
+    (kept, planned) = partition ((`elem` settled) . fst) fields

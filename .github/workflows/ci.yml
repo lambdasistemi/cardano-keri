@@ -653,6 +653,7 @@ jobs:
           nix shell \
             nixpkgs#bash \
             nixpkgs#coreutils \
+            nixpkgs#diffutils \
             nixpkgs#curl \
             nixpkgs#gawk \
             nixpkgs#gnugrep \

@@ -7,9 +7,6 @@ module Cardano.KERI.Indexer.ReadsSpec (
     checkpointView,
 ) where
 
-import Cardano.Crypto.Hash.Class (
-    hashFromBytes,
- )
 import Cardano.KERI.AID.Checkpoint.Datum (
     CheckpointDatum (..),
     KeyStateView (..),
@@ -34,10 +31,8 @@ import Cardano.KERI.Indexer.Reads (
     payerUtxos,
     storePoint,
  )
-import Cardano.Ledger.Address (
-    Addr (..),
-    serialiseAddr,
- )
+import Cardano.KERI.TestSupport.Indexer (blockHash, checkpointAddress, checkpointLedgerAddress, checkpointPolicy, plutusData)
+import Cardano.Ledger.Address (Addr (..))
 import Cardano.Ledger.Api.Scripts.Data (
     Data (..),
     Datum (..),
@@ -46,9 +41,6 @@ import Cardano.Ledger.Api.Scripts.Data (
 import Cardano.Ledger.Api.Tx.Out (
     datumTxOutL,
     mkBasicTxOut,
- )
-import Cardano.Ledger.BaseTypes (
-    Network (Testnet),
  )
 import Cardano.Ledger.Binary (
     serialize',
@@ -61,13 +53,6 @@ import Cardano.Ledger.Conway (
  )
 import Cardano.Ledger.Core (
     eraProtVerLow,
- )
-import Cardano.Ledger.Credential (
-    Credential (ScriptHashObj),
-    StakeReference (StakeRefNull),
- )
-import Cardano.Ledger.Hashes (
-    ScriptHash (..),
  )
 import Cardano.Ledger.Mary.Value (
     AssetName (..),
@@ -103,12 +88,6 @@ import Lens.Micro (
     (.~),
  )
 import PlutusCore.Data qualified as PLC
-import PlutusTx.Builtins.Internal (
-    BuiltinData (..),
- )
-import PlutusTx.IsData.Class (
-    ToData (..),
- )
 import Test.Hspec (
     Spec,
     describe,
@@ -253,9 +232,6 @@ applyBatch handle slot hashByte =
         (Indexer.SlotNo slot)
         (blockHash hashByte)
 
-blockHash :: Word8 -> Indexer.BlockHash
-blockHash byte = Indexer.BlockHash (BS.replicate 32 byte)
-
 checkpointView :: IndexerHandle -> CheckpointView
 checkpointView handle =
     CheckpointView
@@ -336,11 +312,6 @@ encodeOutput address lovelace assets datum =
 inlineDatum :: PLC.Data -> Datum ConwayEra
 inlineDatum datum = Datum (dataToBinaryData $ Data datum)
 
-plutusData :: (ToData a) => a -> PLC.Data
-plutusData value =
-    let BuiltinData datum = toBuiltinData value
-     in datum
-
 datumX0, datumX1, datumY0 :: KeyStateView
 datumX0 = checkpointDatum aidX 0
 datumX1 = checkpointDatum aidX 1
@@ -364,22 +335,6 @@ aidX, aidY, unknownAid :: ByteString
 aidX = BS.replicate 32 0x31
 aidY = BS.replicate 32 0x32
 unknownAid = BS.replicate 32 0x33
-
-checkpointPolicy :: PolicyID
-checkpointPolicy =
-    PolicyID $
-        ScriptHash $
-            case hashFromBytes (BS.replicate 28 0x41) of
-                Just hash -> hash
-                Nothing -> error "invalid policy id width"
-
-checkpointLedgerAddress :: Addr
-checkpointLedgerAddress =
-    let PolicyID scriptHash = checkpointPolicy
-     in Addr Testnet (ScriptHashObj scriptHash) StakeRefNull
-
-checkpointAddress :: Indexer.Address
-checkpointAddress = Indexer.Address (serialiseAddr checkpointLedgerAddress)
 
 sampleTxIn :: Word8 -> Word16 -> Indexer.TxIn
 sampleTxIn byte = Indexer.TxIn (BS.replicate 32 byte)

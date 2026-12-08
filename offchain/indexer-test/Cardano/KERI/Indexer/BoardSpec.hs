@@ -26,12 +26,8 @@ import Cardano.KERI.Deployment.EndpointBoardManifest (
     frozenEndpointBoardPolicyId,
  )
 import Cardano.KERI.Indexer.Board (indexedBoardCatalog)
+import Cardano.KERI.TestSupport.Indexer (inlineDatum)
 import Cardano.Ledger.Address (Addr (..), serialiseAddr)
-import Cardano.Ledger.Api.Scripts.Data (
-    Data (..),
-    Datum (..),
-    dataToBinaryData,
- )
 import Cardano.Ledger.Api.Tx.Out (datumTxOutL, mkBasicTxOut)
 import Cardano.Ledger.BaseTypes (Network (Testnet))
 import Cardano.Ledger.Binary (serialize')
@@ -202,9 +198,6 @@ boardDatum record =
         , PLC.B (endpointSignature record)
         , PLC.B owner
         ]
-
-inlineDatum :: PLC.Data -> Datum ConwayEra
-inlineDatum datum = Datum (dataToBinaryData (Data datum))
 
 sampleTxIn :: Word8 -> Indexer.TxIn
 sampleTxIn byte = Indexer.TxIn (txIdBytes byte) 0

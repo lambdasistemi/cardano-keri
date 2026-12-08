@@ -17,7 +17,6 @@ import Cardano.KERI.Deployment.NodeSocketRuntime
 import Cardano.KERI.Deployment.RegistryBookingChain
 import Cardano.KERI.Deployment.RegistryBookingCommand
 import Cardano.KERI.Deployment.RegistryChain (Observation (..), Refusal (..), RegistryRuntime (..), foldWindow)
-import Cardano.KERI.Deployment.RegistryCommandSpec (capturing, capturingLive)
 import Cardano.KERI.Deployment.RegistryDeploy (Deployed (..))
 import Cardano.KERI.Deployment.RegistryDeploySpec (Faults (..), noFaults, walletAddress)
 import Cardano.KERI.Deployment.RegistryFiles (writeDeploymentFiles)
@@ -25,6 +24,7 @@ import Cardano.KERI.Deployment.RegistryTestSupport (koiosStyle, testKeyFile, tes
 import Cardano.KERI.Deployment.RegistryTokenFixture (worldResolver, worldToken)
 import Cardano.KERI.Deployment.RegistryTransactions (ValidityPlan (..))
 import Cardano.KERI.Deployment.TransactionRuntime (TransactionRuntime (..), renderTransactionId, transactionId)
+import Cardano.KERI.TestSupport.Capture (capturingLive, runCaptured)
 import Cardano.Ledger.Address (Addr (..), serialiseAddr)
 import Cardano.Ledger.BaseTypes (Network (Testnet), TxIx (..))
 import Cardano.Ledger.Credential (Credential (..), StakeReference (StakeRefNull))
@@ -40,7 +40,7 @@ import Data.Bifunctor qualified as Bi
 import Data.ByteArray.Encoding (Base (Base16), convertFromBase)
 import Data.ByteString qualified as BS
 import Data.ByteString.Char8 qualified as B8
-import Data.Either (fromLeft, isLeft, isRight)
+import Data.Either (isLeft, isRight)
 import Data.IORef (modifyIORef', newIORef, readIORef)
 import Data.List (isInfixOf)
 import Data.Text qualified as T
@@ -110,12 +110,6 @@ openerOver faults world payer = do
             use (runtimeOf faults world, payer)
         , reverse <$> readIORef reached
         )
-
--- | Run an action, and give its exit, what it printed and what it printed as an error.
-runCaptured :: IO () -> IO (ExitCode, String, String)
-runCaptured action = do
-    ((outcome, out), err) <- capturing stderr (capturing stdout (try @ExitCode action))
-    pure (fromLeft ExitSuccess outcome, out, err)
 
 requestText :: TxIn -> String
 requestText (TxIn txId (TxIx ix)) = T.unpack (renderTransactionId txId) <> "#" <> show ix

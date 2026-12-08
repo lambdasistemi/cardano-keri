@@ -34,10 +34,10 @@ the real local capability.
 Reuses the exact proven in-memory harness and helper shapes from
 "Cardano.KERI.Indexer.ChainQuerySpec" ('withInMemoryIndexerRunner',
 'countingRunner', 'UtxoCreate'\/'applyAtSlot', 'testQueryHandle') rather than
-inventing a new one. Each helper below is a per-spec copy, matching this
-codebase's existing convention (see e.g. PublisherSpec\/RegistrationSpec\/
-AdvanceSpec's own near-identical stubTxIn\/plainTxOut copies) rather than a
-new shared test-only export.
+inventing a new one. The fixtures every copy of which was the same, such as
+sampleTxIn, blockHash and the in-memory chain helpers, are shared through
+Cardano.KERI.TestSupport.Indexer; the helpers below that differ from other
+specs' copies stay here.
 -}
 module Cardano.KERI.Indexer.LocalWritePathSpec (spec) where
 
@@ -122,6 +122,7 @@ import Cardano.KERI.Indexer.ChainQuery (
     runLocalQuery,
  )
 import Cardano.KERI.Indexer.Query.Tx (QueryHandle (..))
+import Cardano.KERI.TestSupport.Indexer (blockHash, sampleTxIn)
 import Cardano.Ledger.Address (Addr (..), decodeAddr, serialiseAddr)
 import Cardano.Ledger.Api.Scripts.Data (Data (..), Datum (..), binaryDataToData, dataToBinaryData)
 import Cardano.Ledger.Api.Tx.Body (referenceScriptTxOutL)
@@ -3211,9 +3212,6 @@ decode step) must fail on it, regardless of which hash was requested.
 malformedTxOut :: Indexer.TxOut
 malformedTxOut = Indexer.TxOut "not a valid ledger TxOut CBOR encoding"
 
-sampleTxIn :: Word8 -> Indexer.TxIn
-sampleTxIn byte = Indexer.TxIn (BS.replicate 32 byte) 0
-
 {- | The exact hex text 'chainAssetTxId' renders for 'sampleTxIn' 's own
 identity byte, independent of any 'Cardano.KERI.Indexer.ChainQuery'
 internals -- so the full-output-identity assertion is not circular.
@@ -3233,6 +3231,3 @@ addrText (Indexer.Address bytes) =
 
 addrTestHrp :: Bech32.HumanReadablePart
 addrTestHrp = either (error . show) id (Bech32.humanReadablePartFromText "addr_test")
-
-blockHash :: Word8 -> Indexer.BlockHash
-blockHash byte = Indexer.BlockHash (BS.replicate 32 byte)

@@ -19,11 +19,11 @@ import Cardano.KERI.CLI.Backend (BackendSettings (..))
 import Cardano.KERI.Deployment.RegistryBookingCommand (RegistryReadFlags (..))
 import Cardano.KERI.Indexer.Query.Server (mkQueryApplication)
 import Cardano.KERI.Indexer.Query.Tx (QueryHandle (..))
+import Cardano.KERI.TestSupport.Indexer (checkpointAddress, checkpointPolicy)
 import Cardano.Ledger.Address (Addr (..), serialiseAddr)
 import Cardano.Ledger.BaseTypes (Network (Testnet))
 import Cardano.Ledger.Credential (Credential (ScriptHashObj), StakeReference (StakeRefNull))
 import Cardano.Ledger.Hashes (ScriptHash (..))
-import Cardano.Ledger.Mary.Value (PolicyID (..))
 import Cardano.Node.Client.N2C.Reconnect (UpstreamStatus (..))
 import Cardano.Node.Client.UTxOIndexer.Follower (Readiness (..))
 import Cardano.Node.Client.UTxOIndexer.Indexer (applyAtSlot, withInMemoryIndexerRunner)
@@ -71,22 +71,6 @@ spec = describe "runInstructions / runBackendStatusCLI production composition (N
     firstDeploymentFlags = RegistryReadFlags Nothing Nothing Nothing Nothing Nothing Nothing Nothing
     isRight (Right ()) = True
     isRight (Left _) = False
-
-checkpointPolicy :: PolicyID
-checkpointPolicy =
-    PolicyID $
-        ScriptHash $
-            case hashFromBytes (BS.replicate 28 0x41) of
-                Just h -> h
-                Nothing -> error "ProductionSpec: invalid checkpoint policy id width"
-
-checkpointLedgerAddress :: Addr
-checkpointLedgerAddress =
-    let PolicyID scriptHash = checkpointPolicy
-     in Addr Testnet (ScriptHashObj scriptHash) StakeRefNull
-
-checkpointAddress :: Indexer.Address
-checkpointAddress = Indexer.Address (serialiseAddr checkpointLedgerAddress)
 
 boardAddress :: Indexer.Address
 boardAddress =

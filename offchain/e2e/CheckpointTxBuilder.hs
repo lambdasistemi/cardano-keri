@@ -95,7 +95,6 @@ import Cardano.KERI.AID.Application (
  )
 import Cardano.KERI.AID.Application.StateTemplate (stateTemplate)
 import Cardano.KERI.AID.Blake3.Checkpoint (blake3Hash)
-import Cardano.KERI.AID.CESR (Primitive (..), parsePrimitive, qb64Aid, qb64Verkey)
 import Cardano.KERI.AID.Checkpoint.Advance (
     AdvanceEvidence (..),
     advancePredicate,
@@ -395,6 +394,7 @@ import Data.Text.Encoding qualified as Text
 import Data.Time.Clock.POSIX (getPOSIXTime, utcTimeToPOSIXSeconds)
 import Data.Time.Format.ISO8601 (iso8601ParseM)
 import Data.Word (Word32, Word8)
+import KERI.CESR (Primitive (..), parsePrimitive, qb64Aid, qb64Verkey)
 import Lens.Micro ((%~), (&), (.~), (^.))
 import Paths_cardano_keri (getDataFileName)
 import PlutusCore.Data (Data (..))

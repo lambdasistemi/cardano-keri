@@ -64,6 +64,7 @@ library
     , cardano-crypto-class
     , cborg
     , containers
+    , keri-event-log
     , memory                >=0.18 && <0.19
     , plutus-core
     , plutus-tx
@@ -76,7 +77,6 @@ library
     Cardano.KERI.AID.Blake3.Checkpoint
     Cardano.KERI.AID.Cage.Sign
     Cardano.KERI.AID.Cage.Types
-    Cardano.KERI.AID.CESR
     Cardano.KERI.AID.Checkpoint.Advance
     Cardano.KERI.AID.Checkpoint.AdvanceAttestation
     Cardano.KERI.AID.Checkpoint.BountyCommitment
@@ -90,7 +90,6 @@ library
     Cardano.KERI.AID.Checkpoint.FreezeBond
     Cardano.KERI.AID.Checkpoint.InceptionPrefix
     Cardano.KERI.AID.Checkpoint.Message
-    Cardano.KERI.AID.Checkpoint.Qualified
     Cardano.KERI.AID.Checkpoint.Registration
     Cardano.KERI.AID.Checkpoint.Threshold
     Cardano.KERI.AID.Checkpoint.ThresholdSpelling
@@ -129,6 +128,7 @@ library chain-query
     , cardano-ledger-core
     , cardano-ledger-mary
     , containers
+    , keri-event-log
     , memory                 >=0.18 && <0.19
     , microlens
     , plutus-core
@@ -179,6 +179,7 @@ library deployment
     , crypton
     , directory
     , filepath
+    , keri-event-log
     , memory                         >=0.18 && <0.19
     , microlens
     , ouroboros-network:api
@@ -248,6 +249,7 @@ library deployment-koios
     , cardano-tx-tools:tx-build
     , containers
     , contra-tracer
+    , keri-event-log
     , microlens
     , plutus-core
     , plutus-tx
@@ -380,6 +382,7 @@ library indexer
     , directory
     , filepath
     , http-types
+    , keri-event-log
     , memory
     , microlens
     , opt-env-conf
@@ -428,6 +431,7 @@ library chain-query-koios
     , cardano-keri:chain-query
     , cardano-keri:deployment
     , http-conduit
+    , keri-event-log
     , memory                    >=0.18 && <0.19
     , text
 
@@ -491,6 +495,7 @@ library registry-commands
     , cardano-ledger-mary
     , cardano-node-clients
     , contra-tracer
+    , keri-event-log
     , memory                            >=0.18 && <0.19
     , microlens
     , opt-env-conf                      >=0.13 && <0.16
@@ -585,6 +590,7 @@ library cli
     , cardano-node-clients:utxo-indexer-lib
     , directory
     , http-conduit
+    , keri-event-log
     , opt-env-conf                             >=0.13 && <0.16
     , rocksdb-kv-transactions:kv-transactions
     , singular-registry:registry-cli
@@ -752,6 +758,7 @@ test-suite deployment-tests
     , hspec                                        >=2.11   && <2.12
     , http-conduit
     , http-types
+    , keri-event-log
     , memory                                       >=0.18   && <0.19
     , microlens
     , mtl
@@ -950,6 +957,7 @@ test-suite indexer-tests
     , filepath
     , hspec
     , http-types
+    , keri-event-log
     , memory
     , microlens
     , opt-env-conf
@@ -1020,6 +1028,7 @@ test-suite cli-tests
     , filepath
     , hspec                                    >=2.11 && <2.12
     , http-types
+    , keri-event-log
     , microlens
     , opt-env-conf
     , plutus-core
@@ -1150,6 +1159,7 @@ test-suite unit-tests
     , containers
     , directory
     , hspec                     >=2.11 && <2.12
+    , keri-event-log
     , memory                    >=0.18 && <0.19
     , plutus-core
     , plutus-tx
@@ -1249,7 +1259,8 @@ executable gen-enforcement-vectors
     , base
     , bytestring
     , cardano-keri
-    , memory        >=0.18 && <0.19
+    , keri-event-log
+    , memory          >=0.18 && <0.19
     , text
 
 executable gen-registration-vectors
@@ -1262,7 +1273,8 @@ executable gen-registration-vectors
     , base
     , bytestring
     , cardano-keri
-    , memory        >=0.18 && <0.19
+    , keri-event-log
+    , memory          >=0.18 && <0.19
     , text
 
 executable gen-advance-vectors
@@ -1276,6 +1288,7 @@ executable gen-advance-vectors
     , bytestring
     , cardano-crypto-class
     , cardano-keri
+    , keri-event-log
     , memory                >=0.18 && <0.19
     , text
 
@@ -1428,6 +1441,7 @@ test-suite e2e-tests
     , directory
     , filepath
     , hspec                                  >=2.11 && <2.12
+    , keri-event-log
     , memory
     , microlens
     , ouroboros-consensus

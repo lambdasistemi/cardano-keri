@@ -71,7 +71,6 @@ module Cardano.KERI.Indexer.ChainQuery (
 ) where
 
 import Cardano.Crypto.Hash.Class (hashToBytes)
-import Cardano.KERI.AID.CESR (Primitive (..), parsePrimitive, qb64Aid)
 import Cardano.KERI.ChainQuery (
     ActiveCheckpoint (..),
     BoardEntry (..),
@@ -146,6 +145,7 @@ import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Database.KV.Transaction (RunTransaction (..), Transaction)
+import KERI.CESR (Primitive (..), parsePrimitive, qb64Aid)
 import Lens.Micro ((^.))
 
 {- | #240 (N-026\/N-027): the local-write query scope. Carries the store

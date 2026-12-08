@@ -71,7 +71,6 @@ module Cardano.KERI.ChainQuery.Koios (
     koiosInterpreter,
 ) where
 
-import Cardano.KERI.AID.CESR (Primitive (..), parsePrimitive)
 import Cardano.KERI.AID.Checkpoint.Datum (
     KeyStateView (..),
     checkpointDatumFromData,
@@ -127,6 +126,7 @@ import Data.Ord (comparing)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
+import KERI.CESR (Primitive (..), parsePrimitive)
 import Network.HTTP.Simple (
     Request,
     getResponseBody,

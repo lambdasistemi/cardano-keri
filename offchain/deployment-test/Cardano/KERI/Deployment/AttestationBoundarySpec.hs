@@ -38,7 +38,6 @@ import Cardano.KERI.AID.Application (
     unstakedAddress,
  )
 import Cardano.KERI.AID.Application.StateTemplate (stateTemplate)
-import Cardano.KERI.AID.CESR (Primitive (..), parsePrimitive, qb64Aid)
 import Cardano.KERI.AID.Checkpoint.Datum (
     CheckpointDatum (..),
     CheckpointDatumV2 (..),
@@ -47,7 +46,6 @@ import Cardano.KERI.AID.Checkpoint.Datum (
     checkpointDatumToData,
     liveOfKeyState,
  )
-import Cardano.KERI.AID.Checkpoint.Qualified (codeD, qualify)
 import Cardano.KERI.AID.Checkpoint.Registration (
     RegistrationEvidence (..),
     proofTokenName,
@@ -93,6 +91,8 @@ import Data.List (elemIndex)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
+import KERI.CESR (Primitive (..), parsePrimitive, qb64Aid)
+import KERI.CESR.Qualified (codeD, qualify)
 import Paths_cardano_keri (getDataFileName)
 import PlutusCore.Data (Data (..))
 import System.Environment (getEnv)

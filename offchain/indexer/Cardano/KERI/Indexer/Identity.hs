@@ -29,7 +29,6 @@ module Cardano.KERI.Indexer.Identity (
     notEvaluatedReason,
 ) where
 
-import Cardano.KERI.AID.CESR (qb64Aid)
 import Cardano.KERI.AID.Checkpoint.Datum (KeyMaterial)
 import Cardano.KERI.AID.Consumer (Clause (..), Context, Environment, ObservedOutput, consumableForRelease, consumableHolding, releaseWaitingTimeMilliseconds)
 import Cardano.KERI.AID.Release (ReleaseIdentity, releaseContext, releaseEnvironment)
@@ -48,6 +47,7 @@ import Data.ByteString (ByteString)
 import Data.List (nub, sortOn)
 import Data.Text (Text)
 import Database.KV.Transaction (Transaction)
+import KERI.CESR (qb64Aid)
 
 {- | A live holding of the AID: its output reference, sequence number, epoch and
 lovelace, the facts and amounts of its checkpoint, and the observed output the

@@ -1,0 +1,42 @@
+cabal-version: 3.4
+name:          keri-event-log
+version:       0.1.0
+synopsis:      Cardano-free parsing of KERI event logs
+description:
+  CESR primitives and qualified spellings, and the parsing of a KERI event
+  stream and its fields, with no dependency on Cardano or Plutus.
+
+license:       Apache-2.0
+license-file:  LICENSE
+author:        Paolo Veronelli
+maintainer:    paolo.veronelli@gmail.com
+category:      Cryptography
+build-type:    Simple
+
+common warnings
+  ghc-options:
+    -Wall -Werror -Wunused-imports -Wunused-packages
+    -Wmissing-export-lists -Wname-shadowing
+    -Wdeferred-out-of-scope-variables -Wpartial-type-signatures
+    -Wredundant-constraints
+
+  default-extensions:
+    DerivingStrategies
+    DuplicateRecordFields
+    LambdaCase
+    OverloadedStrings
+    RecordWildCards
+    StrictData
+
+library
+  import:           warnings
+  default-language: GHC2021
+  hs-source-dirs:   .
+  build-depends:
+    , base        >=4.18 && <5
+    , bytestring  >=0.11 && <0.13
+    , memory      >=0.18 && <0.19
+
+  exposed-modules:
+    KERI.CESR
+    KERI.CESR.Qualified

@@ -53,9 +53,6 @@ module Cardano.KERI.AID.Checkpoint.Message (
 import Cardano.KERI.AID.Blake3.Checkpoint (
     blake3Hash,
  )
-import Cardano.KERI.AID.CESR (
-    qb64Verkey,
- )
 import Cardano.KERI.AID.Checkpoint.Datum (
     CesrAid,
     DatumError,
@@ -88,6 +85,9 @@ import Data.List (
     nub,
  )
 import Data.Text.Encoding qualified as TE
+import KERI.CESR (
+    qb64Verkey,
+ )
 import PlutusCore.Data (
     Data (..),
  )

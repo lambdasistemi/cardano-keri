@@ -43,7 +43,6 @@ module Cardano.KERI.Indexer.ReleaseFixtures (
 
 import Cardano.Crypto.Hash.Class (hashFromBytes)
 import Cardano.KERI.AID.Application (ApplicationParameters (..), OutputReference (..))
-import Cardano.KERI.AID.CESR (qb64Aid)
 import Cardano.KERI.AID.Checkpoint.Datum (
     CheckpointDatum (V2),
     CheckpointDatumV2 (..),
@@ -79,6 +78,7 @@ import Data.ByteString.Short qualified as SBS
 import Data.Function ((&))
 import Data.Map.Strict qualified as Map
 import Data.Maybe (fromMaybe)
+import KERI.CESR (qb64Aid)
 import Lens.Micro ((.~))
 import PlutusCore.Data qualified as PLC
 import PlutusTx.Builtins.Internal (BuiltinData (..))

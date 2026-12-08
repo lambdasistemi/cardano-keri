@@ -15,7 +15,6 @@ the Lean parameters, never read back from the code under test.
 -}
 module Cardano.KERI.AID.Checkpoint.DepositSpec (spec) where
 
-import Cardano.KERI.AID.CESR (qb64Aid)
 import Cardano.KERI.AID.Checkpoint.Advance (AdvanceEvidence (..))
 import Cardano.KERI.AID.Checkpoint.AdvanceSpec (AdvCase (..), advCase)
 import Cardano.KERI.AID.Checkpoint.Datum (
@@ -57,13 +56,14 @@ import Cardano.KERI.AID.Checkpoint.DepositVectors (
  )
 import Cardano.KERI.AID.Checkpoint.FixtureLoader (loadFixture)
 import Cardano.KERI.AID.Checkpoint.Message (SpentCheckpoint (..))
-import Cardano.KERI.AID.Checkpoint.Qualified (codeD, qualify)
 import Cardano.KERI.AID.Checkpoint.Threshold (Threshold (..))
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
 import Data.ByteString.Char8 qualified as BC
 import Data.Either (isRight)
 import Data.Maybe (fromMaybe)
+import KERI.CESR (qb64Aid)
+import KERI.CESR.Qualified (codeD, qualify)
 import PlutusCore.Data (Data (..))
 import Test.Hspec (
     Spec,

@@ -28,11 +28,6 @@ module Cardano.KERI.Indexer.Query.Server (
 ) where
 
 import Cardano.KERI.AID.Application (OutputReference (..), RegistryIdentity (..))
-import Cardano.KERI.AID.CESR (
-    Primitive (..),
-    parsePrimitive,
-    qb64Aid,
- )
 import Cardano.KERI.AID.Checkpoint.Datum (KeyMaterial (..), KeyStateView (..))
 import Cardano.KERI.AID.Consumer (Release (..), releaseWaitingTimeMilliseconds)
 import Cardano.KERI.AID.Release (ReleaseIdentity (..), registryIdentityOf)
@@ -100,6 +95,11 @@ import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Data.Word (Word64)
 import Database.KV.Transaction (RunTransaction (..))
+import KERI.CESR (
+    Primitive (..),
+    parsePrimitive,
+    qb64Aid,
+ )
 import Network.HTTP.Types (
     Status,
     hContentType,

@@ -10,15 +10,15 @@ import Cardano.Crypto.DSIGN (
  )
 import Cardano.Crypto.DSIGN.Ed25519 (Ed25519DSIGN)
 import Cardano.Crypto.Seed (mkSeedFromBytes)
-import Cardano.KERI.AID.CESR (
+import Data.ByteArray.Encoding (Base (Base64URLUnpadded), convertToBase)
+import Data.ByteString (ByteString)
+import Data.ByteString qualified as BS
+import KERI.CESR (
     Primitive (..),
     parsePrimitive,
     qb64Aid,
     qb64Verkey,
  )
-import Data.ByteArray.Encoding (Base (Base64URLUnpadded), convertToBase)
-import Data.ByteString (ByteString)
-import Data.ByteString qualified as BS
 import Test.Hspec (Spec, describe, it, shouldBe, shouldSatisfy)
 
 deterministicKey :: SignKeyDSIGN Ed25519DSIGN

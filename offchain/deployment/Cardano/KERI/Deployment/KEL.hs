@@ -25,12 +25,6 @@ module Cardano.KERI.Deployment.KEL (
 ) where
 
 import Cardano.KERI.AID.Blake3.Checkpoint (blake3Hash)
-import Cardano.KERI.AID.CESR (
-    Primitive (..),
-    parsePrimitive,
-    qb64Aid,
-    qb64Verkey,
- )
 import Cardano.KERI.AID.Checkpoint.Advance (
     AdvanceEvidence (..),
  )
@@ -94,6 +88,12 @@ import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Data.Word (Word8)
+import KERI.CESR (
+    Primitive (..),
+    parsePrimitive,
+    qb64Aid,
+    qb64Verkey,
+ )
 import Numeric.Natural (Natural)
 
 {- | Registration material derived from one inception message.

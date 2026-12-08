@@ -172,62 +172,76 @@ requestOf = T.replicate 32 "ab" <> "#0"
 
 -- | The four commands, each at its own entry point, over a resolver and a registry token, with the blueprint the world was deployed with.
 commands :: [(String, RegistryResolver -> World -> Blueprint' -> IO Ran)]
-commands = commandsWith counting
+commands = commandsWith ViaOpeners counting
+
+-- | How a command is reached: the alternative openers the tests hand in, or the entry point the package runs (over the resolver given).
+data Entry = ViaOpeners | ViaEntry
+
+-- | A writer for a command that must end before it: reaching it fails the example.
+unreachedWriter :: RegistryWriter
+unreachedWriter _ _ _ _ _ _ = fail "the write phase was reached"
 
 -- | The same commands, run by the way given: captured, or with standard output a terminal.
-commandsWith :: ((Openers -> IO ()) -> FilePath -> IO Ran) -> [(String, RegistryResolver -> World -> Blueprint' -> IO Ran)]
-commandsWith howRun =
+commandsWith :: Entry -> ((Openers -> IO ()) -> FilePath -> IO Ran) -> [(String, RegistryResolver -> World -> Blueprint' -> IO Ran)]
+commandsWith entry howRun =
     [
         ( "register"
         , \resolver world blueprint -> inDirectory $ \work -> do
             export <- getDataFileName (if isJust (riMaxEquivocators (deployedIdentity (worldDeployed world))) then "deployment-test/fixtures/keripy-joint-handover.cesr" else "deployment-test/fixtures/kli-export-single.cesr")
+
+            let settings =
+                    RegistryRegisterSettings
+                        { rgProvider = testProvider 42
+                        , rgBlueprint = blueprint
+                        , rgSigner = SignerKeyFile testKeyFile
+                        , rgConfirmTimeout = Nothing
+                        , rgRegistry = worldToken world
+                        , rgKliExport = export
+                        , rgDeposit = Nothing
+                        }
             howRun
-                ( \openers ->
-                    runRegistryRegisterOver (hPutStrLn stderr) resolver openers $
-                        RegistryRegisterSettings
-                            { rgProvider = testProvider 42
-                            , rgBlueprint = blueprint
-                            , rgSigner = SignerKeyFile testKeyFile
-                            , rgConfirmTimeout = Nothing
-                            , rgRegistry = worldToken world
-                            , rgKliExport = export
-                            , rgDeposit = Nothing
-                            }
+                ( \openers -> case entry of
+                    ViaOpeners -> runRegistryRegisterOver (hPutStrLn stderr) resolver openers settings
+                    ViaEntry -> runRegistryRegisterWith resolver unreachedWriter settings
                 )
                 work
         )
     ,
         ( "fold"
         , \resolver world blueprint ->
-            inDirectory $
+            inDirectory $ do
+                let settings =
+                        RegistryFoldSettings
+                            { rfProvider = testProvider 42
+                            , rfBlueprint = blueprint
+                            , rfSigner = SignerKeyFile testKeyFile
+                            , rfConfirmTimeout = Nothing
+                            , rfRegistry = worldToken world
+                            , rfPending = [requestOf]
+                            }
                 howRun
-                    ( \openers ->
-                        runRegistryFoldOver (hPutStrLn stderr) resolver openers $
-                            RegistryFoldSettings
-                                { rfProvider = testProvider 42
-                                , rfBlueprint = blueprint
-                                , rfSigner = SignerKeyFile testKeyFile
-                                , rfConfirmTimeout = Nothing
-                                , rfRegistry = worldToken world
-                                , rfPending = [requestOf]
-                                }
+                    ( \openers -> case entry of
+                        ViaOpeners -> runRegistryFoldOver (hPutStrLn stderr) resolver openers settings
+                        ViaEntry -> runRegistryFoldWith resolver unreachedWriter settings
                     )
         )
     ,
         ( "return"
         , \resolver world blueprint ->
-            inDirectory $
+            inDirectory $ do
+                let settings =
+                        RegistryReturnSettings
+                            { rnProvider = testProvider 42
+                            , rnBlueprint = blueprint
+                            , rnSigner = SignerKeyFile testKeyFile
+                            , rnConfirmTimeout = Nothing
+                            , rnRegistry = worldToken world
+                            , rnRequest = requestOf
+                            }
                 howRun
-                    ( \openers ->
-                        runRegistryReturnOver (hPutStrLn stderr) resolver openers $
-                            RegistryReturnSettings
-                                { rnProvider = testProvider 42
-                                , rnBlueprint = blueprint
-                                , rnSigner = SignerKeyFile testKeyFile
-                                , rnConfirmTimeout = Nothing
-                                , rnRegistry = worldToken world
-                                , rnRequest = requestOf
-                                }
+                    ( \openers -> case entry of
+                        ViaOpeners -> runRegistryReturnOver (hPutStrLn stderr) resolver openers settings
+                        ViaEntry -> runRegistryReturnWith resolver settings
                     )
         )
     ,
@@ -235,18 +249,20 @@ commandsWith howRun =
         , \resolver world blueprint -> inDirectory $ \work -> do
             let export = work </> "rotation.cesr"
             writeFile export "the export is read only after the deployment is resolved"
+            let settings =
+                    RegistryAdvanceSettings
+                        { raProvider = testProvider 42
+                        , raBlueprint = blueprint
+                        , raSigner = SignerKeyFile testKeyFile
+                        , raConfirmTimeout = Nothing
+                        , raRegistry = worldToken world
+                        , raAid = "EEnwnQUz696trMrSNOKKH9b2CKz5xTF-fgCquWHuiLgA"
+                        , raRotationExport = export
+                        }
             howRun
-                ( \openers ->
-                    runRegistryAdvanceOver (hPutStrLn stderr) resolver openers $
-                        RegistryAdvanceSettings
-                            { raProvider = testProvider 42
-                            , raBlueprint = blueprint
-                            , raSigner = SignerKeyFile testKeyFile
-                            , raConfirmTimeout = Nothing
-                            , raRegistry = worldToken world
-                            , raAid = "EEnwnQUz696trMrSNOKKH9b2CKz5xTF-fgCquWHuiLgA"
-                            , raRotationExport = export
-                            }
+                ( \openers -> case entry of
+                    ViaOpeners -> runRegistryAdvanceOver (hPutStrLn stderr) resolver openers settings
+                    ViaEntry -> runRegistryAdvanceWith resolver settings
                 )
                 work
         )
@@ -402,7 +418,7 @@ spec = describe "#621 the deployment a registry's state token names is derived f
                 it (operation <> ", " <> arm <> ": at a terminal the person sees the summary line of the class, the reason and the statement that nothing was submitted, and not the receipt") $ do
                     world <- releaseWorld Nothing "KERI_CHECKPOINT_BLUEPRINT"
                     path <- getEnv "KERI_CHECKPOINT_BLUEPRINT"
-                    run' <- maybe (fail "no such command") pure (lookup operation (commandsWith countingAtTerminal))
+                    run' <- maybe (fail "no such command") pure (lookup operation (commandsWith ViaEntry countingAtTerminal))
                     ran <- withSystemTempDirectory "state" $ \state -> withStateIn state (run' (resolverOverAccess (koiosDerivationAccess (refusingProvider acquiring world))) world path)
                     let screen = lines (filter (/= '\r') (ranOut ran))
                     ranEscaped ran `shouldBe` Nothing

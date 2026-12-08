@@ -15,6 +15,7 @@ module Cardano.KERI.Deployment.RegistryDeployFailureSpec (spec) where
 import Cardano.KERI.Deployment.RegistryCommand (deployRefusal)
 import Cardano.KERI.Deployment.RegistryDeploy (DeployError (..), DeployFailure (..), Step (..))
 import Control.Exception (try)
+import Control.Monad (forM_)
 import Data.List (isInfixOf)
 import Singular.CLI.Failure (CommandFailure (..))
 import Singular.CLI.Receipt (OutcomeClass (..))
@@ -28,22 +29,24 @@ failureOf :: Maybe Step -> DeployError -> DeployFailure
 failureOf stoppedAt cause =
     DeployFailure{failureLanded = [], failureStoppedAt = stoppedAt, failureNotLanded = [], failureCause = cause}
 
-endedAs :: DeployFailure -> IO (OutcomeClass, String)
-endedAs failure =
-    try @CommandFailure (deployRefusal 0 failure) >>= \case
+endedAs :: Int -> DeployFailure -> IO (OutcomeClass, String)
+endedAs submissions failure =
+    try @CommandFailure (deployRefusal submissions failure) >>= \case
         Left (CommandFailure outcome why _) -> pure (outcome, why)
         Right () -> fail "the command did not end"
 
 spec :: Spec
 spec = describe "#231 a deployment that failed ends the command as the class of its cause" $ do
-    it "a provider that refused a read before any step ends it as node-unavailable, in plain words, with nothing submitted" $ do
-        (outcome, why) <- endedAs (failureOf Nothing (NodeFailed refused))
-        outcome `shouldBe` NodeUnavailable
-        why `shouldSatisfy` ("request limit" `isInfixOf`)
-        why `shouldSatisfy` ("nothing was submitted" `isInfixOf`)
-    it "control: the same refusal after a step was attempted keeps the class it has" $ do
-        (outcome, _) <- endedAs (failureOf (Just CreateRegistry) (NodeFailed refused))
-        outcome `shouldBe` ClientRefusal
-    it "control: a cause that is not a provider's refusal keeps the class it has" $ do
-        (outcome, _) <- endedAs (failureOf Nothing NoSeedOutput)
+    forM_ [("before any step", Nothing), ("at the step that reads the funds of the first publication", Just PublishTemplate)] $ \(where', stoppedAt) ->
+        it ("a provider that refused a read " <> where' <> ", with no transaction submitted, ends it as node-unavailable, in plain words, with nothing submitted") $ do
+            (outcome, why) <- endedAs 0 (failureOf stoppedAt (NodeFailed refused))
+            outcome `shouldBe` NodeUnavailable
+            why `shouldSatisfy` ("request limit" `isInfixOf`)
+            why `shouldSatisfy` ("nothing was submitted" `isInfixOf`)
+    it "control: the same refusal once a transaction was submitted keeps the class it has, at a step or not" $ do
+        forM_ [Nothing, Just CreateRegistry] $ \stoppedAt -> do
+            (outcome, _) <- endedAs 1 (failureOf stoppedAt (NodeFailed refused))
+            outcome `shouldBe` ClientRefusal
+    it "control: a cause that is not a provider's refusal keeps the class it has, with nothing submitted" $ do
+        (outcome, _) <- endedAs 0 (failureOf Nothing NoSeedOutput)
         outcome `shouldBe` ClientRefusal

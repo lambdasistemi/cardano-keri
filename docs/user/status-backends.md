@@ -26,8 +26,10 @@ A complete result names the current output, keys and linked booking. An unlinked
 
 
 The production `ckeri status` command can read one AID from a local follower
-store, a `ckeri-query` endpoint, or Koios. Backend selection has shipped since
-release 0.3.0; a binary older than that predates this interface.
+store, a `ckeri-query` endpoint, or Koios. Backend selection is part of
+the next release: the installed v0.1.1 binary predates this interface. The
+acceptance record for this change uses a freshly built production-package
+candidate, not the older installed release.
 
 No hosted service of the earlier design is available. The endpoint backend
 reads a `ckeri-query` that the reader runs themselves; see
@@ -74,20 +76,9 @@ both explicit absolute settings:
 
 The endpoint shorthand needs neither manifest and selects `endpoint` when no
 explicit backend is present. Otherwise the default backend is `koios`.
-Configuration precedence is command-line flags, then environment variables
-(`CKERI_*`; `KOIOS_TOKEN` for the Koios token), then YAML, then defaults. That is the whole order for the settings
-of the read commands themselves: `--aid`, `--backend`, `--endpoint`, `--store`,
-`--manifest`, `--board-manifest`, `--koios-token`, `--qualified-export` and
-`--config-file`. None of them can come from `singular.json` (a key for one is
-refused with "cannot come from a file"), and a `SINGULAR_*` variable does not
-override the `CKERI_*` variable of the same setting. Only the settings
-`status` and `checkpoint` share with the `ckeri registry` commands (the Koios
-address `--koios-url`, and the registry settings such as `--state-token` and
-`--blueprint`) are read from a
-`SINGULAR_*` variable or a key of `singular.json` first, ahead of the `CKERI_*`
-variable and the YAML file; see the settings file reference of the ckeri skill.
-`list` and `payer` use the order flags, `CKERI_*` variables, YAML, defaults for
-every setting. A setting
+Configuration precedence is command-line flags, then environment variables,
+then YAML, then defaults. `--aid`/`CKERI_AID`/YAML `aid` and
+`--backend`/`CKERI_BACKEND`/YAML `backend` follow that same order. A setting
 for another backend is rejected; it is never silently ignored.
 
 Backend availability is explicit:
@@ -144,7 +135,13 @@ The concise, CI-validated provenance record is
 `deploy/preprod/m1-backend-status-acceptance.txt`. It records UTC time,
 operator, host, `/tmp` working directory, exact
 binary and SHA-256, exact commands, source-store/copy hashes, raw filenames,
-raw hashes, exit status, and result.
+raw hashes, exit status, and result. Ticket-runtime raw files remain direct
+stdout-and-stderr capture bytes and are reconciled separately by the Slice 2
+gate.
+
+The earlier pre-capability raw captures are preserved unchanged under the
+ticket runtime's `live/superseded-pre-capability-20260802T1652Z/` directory;
+they are not evidence for this final candidate.
 
 ## What fork retirement kept and dropped
 

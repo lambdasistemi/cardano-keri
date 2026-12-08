@@ -112,13 +112,8 @@ immutable commit before rebuilding and querying preprod.
 
 ## Configuration
 
-The historical commands this page records, and `ckeri status`, `list`, `payer`,
-`checkpoint`, `board` and `manifest verify`, are read with `opt-env-conf`: every
-operational setting has a command-line option, a `CKERI_*` environment variable,
-and a YAML key (the exception is the Koios token of `manifest verify`, which is
-`KOIOS_TOKEN`). The five `ckeri registry` commands are read outside it, from
-Singular's flags, `SINGULAR_*` variables and `singular.json`, and refuse six
-`CKERI_*` variables by name. The
+`ckeri` uses `opt-env-conf` exclusively. Every operational setting has a
+command-line option, a `CKERI_*` environment variable, and a YAML key. The
 YAML file itself is selected with `--config-file` or
 `CKERI_CONFIG_FILE`. For example:
 

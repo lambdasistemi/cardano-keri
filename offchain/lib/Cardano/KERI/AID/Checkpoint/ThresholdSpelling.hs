@@ -26,7 +26,7 @@ module Cardano.KERI.AID.Checkpoint.ThresholdSpelling (
 
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
-import Data.Char (isDigit)
+import KERI.EventLog.Fields (countOfText, digitsWithUnderscores, trim)
 
 import Cardano.KERI.AID.Checkpoint.Threshold (Threshold (..), Weight (..))
 
@@ -229,22 +229,6 @@ tokenOffset raw pos
     | pos >= 0 && at raw pos == 34 = pos + 1
     | otherwise = pos
 
--- | A count as the importer reads it once JSON has decoded the string: Python's @int(text, 16)@.
-countOfText :: String -> Maybe Integer
-countOfText text =
-    let s = trim text
-        (neg, s1) = case s of
-            '-' : r -> (True, r)
-            '+' : r -> (False, r)
-            _ -> (False, s)
-        s2 = case s1 of
-            '0' : x : '_' : r@(d : _) | x `elem` ("xX" :: String), hexDigit d -> r
-            '0' : x : r@(d : _) | x `elem` ("xX" :: String), hexDigit d -> r
-            _ -> s1
-     in do
-            v <- digitsWithUnderscores 16 s2
-            pure (if neg then negate v else v)
-
 -- | A weight as the importer reads it once JSON has decoded the string: a numerator, a slash and a denominator, or a numerator alone.
 fractionOfText :: String -> Maybe (Integer, Integer)
 fractionOfText text =
@@ -255,32 +239,6 @@ fractionOfText text =
      in case break (== '/') s1 of
             (n, "") -> (,1) <$> digitsWithUnderscores 10 n
             (n, _ : d) -> (,) <$> digitsWithUnderscores 10 n <*> digitsWithUnderscores 10 d
-
-trim :: String -> String
-trim = dropWhile pySpace . reverse . dropWhile pySpace . reverse . dropWhile pySpace
-  where
-    pySpace c = c `elem` (" \t\n\v\f\r" :: String)
-
-hexDigit :: Char -> Bool
-hexDigit c = c `elem` ("0123456789abcdefABCDEF" :: String)
-
-digitsWithUnderscores :: Int -> String -> Maybe Integer
-digitsWithUnderscores base s
-    | null s || take 1 s == "_" || drop (length s - 1) s == "_" || hasDoubleUnderscore s = Nothing
-    | otherwise = go 0 s
-  where
-    go acc [] = Just acc
-    go acc ('_' : r) = go acc r
-    go acc (c : r) = do
-        d <- digitValue c
-        go (acc * fromIntegral base + d) r
-    digitValue c
-        | isDigit c = Just (fromIntegral (fromEnum c - 48))
-        | base == 16 && c >= 'a' && c <= 'f' = Just (fromIntegral (fromEnum c - 87))
-        | base == 16 && c >= 'A' && c <= 'F' = Just (fromIntegral (fromEnum c - 55))
-        | otherwise = Nothing
-    hasDoubleUnderscore (x : y : r) = (x == '_' && y == '_') || hasDoubleUnderscore (y : r)
-    hasDoubleUnderscore _ = False
 
 {- | The length in bytes of the longest text a signed event spells inside its current and its next threshold (@kt@ and @nt@): a
 weight's text, a count's text, a JSON number's digits, as the bytes stand, with every leading zero, space and sign. A threshold

@@ -2057,7 +2057,7 @@
               # ---------------------------------------------------------
               # Read from `e2eWiring.blueprint`, the LIVE blueprint, for the
               # same reason as any changed program: the frozen M8 baseline
-              # cannot change when this slice changes the derivation, so a
+              # cannot change when the derivation changes, so a
               # register proof read from it would pass without ever executing
               # the corrected program.
               registerTitle = "checkpoint_register.checkpoint_register.spend";
@@ -2141,7 +2141,7 @@
               # whatever `onchain/` currently compiles to, for exactly the same
               # reason as the register: `frozenM8Blueprint` holds
               # ms8's baseline at the DEPLOYED bytecode and by construction
-              # cannot change when this slice changes the validators, so a
+              # cannot change when the validators change, so a
               # proof read from it would pass without executing the code it
               # claims to be about. The commitment program does not even
               # exist in that baseline.
@@ -2358,7 +2358,7 @@
 
                   # The S2 evidence oracle and its falsification controls run
                   # from this same runner, which is the only path the frozen
-                  # slice gate exercises (gate -> just blaster -> nix run
+                  # gate exercises (gate -> just blaster -> nix run
                   # .#blaster -> apps.blaster). A control reachable only by
                   # hand could never fail the gate.
                   # Two identifiers the evidence module cannot compute for

@@ -291,8 +291,8 @@ runLocalInterpreter ::
 runLocalInterpreter scope run =
     runTransaction (localScopeRunner scope) (run (localInterpreter scope))
 
-{- | A-262-01: the write path's own runner, and
-since A-262-02 the ONLY local snapshot runner. Runs one build phase's
+{- | The write path's own runner, and
+the ONLY local snapshot runner. Runs one build phase's
 composed program through exactly one 'RunTransaction' invocation
 — or, for a program that rejected its argument eagerly, none at
 all.
@@ -812,7 +812,7 @@ as "no inline datum" and agree.
 
 Scope, stated plainly: this guards the two families \#262 adds. The payer and
 reference-script routes \#240 already shipped keep their existing conversion
-untouched, so this slice changes no value they produce.
+untouched, so this guard changes no value they produce.
 -}
 spendableOutput :: (Indexer.TxIn, Indexer.TxOut) -> Either ChainQueryError ChainAssetUtxo
 spendableOutput row@(_, Indexer.TxOut rawTxOut) = do

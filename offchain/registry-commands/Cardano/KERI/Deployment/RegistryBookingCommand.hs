@@ -13,9 +13,10 @@ the first deployment, and keep no list of registered keys of their own: a fold r
 keys from the public history of its state token, and the fold itself is Singular's.
 
 Every refusal says where it was made: by the command before any transaction, by
-the provider's evaluation of a transaction, or by the ledger. A command that reaches the writer ends in Singular's receipt; a refusal before
-that (a missing blueprint, an unreadable export) is a line on standard error
-with exit status 1 and no receipt.
+the provider's evaluation of a transaction, or by the ledger. A command that reaches the writer ends in Singular's receipt. The refusals made before
+the writer do not share one channel: an occupied bundle file is refused with
+Singular's receipt on standard output and exit status 10, and a missing
+blueprint with a line on standard error and exit status 1.
 -}
 module Cardano.KERI.Deployment.RegistryBookingCommand (
     RegistryRegisterSettings (..),

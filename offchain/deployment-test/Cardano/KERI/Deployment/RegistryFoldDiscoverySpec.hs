@@ -112,7 +112,7 @@ foldWith named = withSystemTempDirectory "fold-discovery" $ \scratch -> do
                 { openersNode = \_ _ -> fail "the node was reached"
                 , openersKoios = \_ _ -> fail "the Koios opener was reached"
                 , openersKoiosFold = \_ use ->
-                    use (KoiosOpened runtime (\_ -> pure ()) (\_ -> fail "a transaction was read") (\act -> Right <$> act recording)) walletAddress
+                    use (KoiosOpened runtime (\_ -> fail "a transaction was read") (\act -> Right <$> act recording)) walletAddress
                 }
         wanted = named [first', second']
         settings =
@@ -253,7 +253,7 @@ completedFold withDuplicate = withSystemTempDirectory "fold-completed" $ \scratc
                 , networkTime = (\time -> Right (Evidenced time Nothing)) <$> testNetworkTime network
                 }
         network = TestNetwork{slotSeconds = 1, epochLength = 432_000, securityParam = 2_160, activeSlotsCoeff = 0.05, zeroMs = 1_800_000_000_000, laterEra = Nothing}
-        koios = KoiosOpened runtime (\_ -> pure ()) (\_ -> fail "a transaction was read") (\act -> Right <$> act session)
+        koios = KoiosOpened runtime (\_ -> fail "a transaction was read") (\act -> Right <$> act session)
         writer command _ _ _ _ body = do
             code <- finish nullTracer command Nothing $ do
                 fields <- body koios runtime walletAddress

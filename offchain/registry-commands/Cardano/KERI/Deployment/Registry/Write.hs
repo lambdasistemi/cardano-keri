@@ -17,6 +17,7 @@ module Cardano.KERI.Deployment.Registry.Write (
     withCommandTracing,
     leaveThrough,
     writeRegistry,
+    stagedSoFar,
     registryToken,
     fieldsOfLines,
 ) where
@@ -37,7 +38,6 @@ import Cardano.Ledger.Hashes (ScriptHash (..))
 import Cardano.Ledger.Mary.Value (AssetName (..), PolicyID (..))
 import Cardano.Node.Client.Ledger (ConwayTx)
 import Control.Exception (IOException, try)
-import Control.Monad (forM_)
 import Control.Tracer (Tracer)
 import Data.Aeson (Value (..), toJSON)
 import Data.Aeson.Key qualified as Key
@@ -45,7 +45,7 @@ import Data.Aeson.KeyMap qualified as KeyMap
 import Data.ByteString.Short qualified as SBS
 import Data.Either (fromRight)
 import Data.Foldable (toList)
-import Data.IORef (IORef, atomicModifyIORef', newIORef)
+import Data.IORef (IORef, atomicModifyIORef', newIORef, readIORef)
 import Data.List (partition)
 import Data.Text (Text)
 import Data.Text qualified as T
@@ -56,9 +56,10 @@ import Singular.CLI.Finish (finishNaming)
 import Singular.CLI.Live (receipt)
 import Singular.CLI.Promise (matchesOutput, renderPromise)
 import Singular.CLI.Receipt (OutcomeClass (..))
-import Singular.CLI.Session (WriteContext (..), confirmedTx, expecting, koiosEnv, submitBuilt)
+import Singular.CLI.Session (StagedRun (..), WriteContext (..), confirmedTx, expecting, koiosEnv, submitBuilt)
 import Singular.CLI.Steps (observeOutput, stateWrite)
 import Singular.CLI.Trace (Trace, TraceLevel (..), TraceRequest (..), noTraceRequest, withTracing)
+import Singular.Registry.ChainedView (StagedTransaction)
 import Singular.Registry.LedgerProvider (Asset)
 import Singular.Registry.ProviderSettings (ProviderSettings)
 import System.Exit (exitWith)
@@ -80,8 +81,8 @@ registryToken identity = do
 transaction as it left (signed, or unsigned when a staged run keeps it), laid over the later reads of this run when the run is staged. An
 empty name is the command's to give: it is numbered in the order its transactions leave.
 -}
-leaveThrough :: WriteContext -> KoiosOpened -> IORef Int -> Text -> ConwayTx -> IO ConwayTx
-leaveThrough wc koios counter given tx = do
+leaveThrough :: WriteContext -> IORef Int -> Text -> ConwayTx -> IO ConwayTx
+leaveThrough wc counter given tx = do
     name <-
         if T.null given
             then atomicModifyIORef' counter (\n -> (n + 1, wcCommand wc <> "-" <> T.pack (show n)))
@@ -91,8 +92,6 @@ leaveThrough wc koios counter given tx = do
         [] -> failWith ClientRefusal ("the step " <> T.unpack name <> " built a transaction with no output")
     (confirmed, ()) <- submitBuilt wc name (const (expecting (renderPromise promise))) (\_ -> pure (tx, ()))
     _ <- observeOutput wc name confirmed 0 promise
-    -- a staged run keeps the body: the later steps build on its outputs
-    forM_ (wcStaged wc) (\_ -> openedStage koios (confirmedTx confirmed))
     pure (confirmedTx confirmed)
 
 {- | Run a registry command as a write of the registry its release identity names: the journal under its token, the earlier run reconciled,
@@ -111,11 +110,11 @@ writeRegistry command opened provider confirmTimeout token body = do
     code <- withCommandTracing $ \tracer -> finishNaming (resultKeysOf command) tracer command Nothing $ do
         let writeSettings = WriteSettings provider (openedSigner opened) confirmTimeout
         stateWrite (koiosEnv tracer) Nothing token command writeSettings $ \wc reconciled -> do
-            started <- openKoios (\_ -> pure ()) (koiosAccessOf provider opened)
+            started <- openKoios (stagedSoFar wc) (\_ -> pure ()) (koiosAccessOf provider opened)
             koios <- either (failWith ClientRefusal . renderKoiosStartFailure) pure started
             counter <- newIORef 1
             payer <- either (failWith ClientRefusal) pure (decodePaymentAddress (openedPayer opened))
-            fields <- body wc koios ((openedRuntime koios){rtSettle = Just (leaveThrough wc koios counter)}) payer
+            fields <- body wc koios ((openedRuntime koios){rtSettle = Just (leaveThrough wc counter)}) payer
             -- the reconciliation of the earlier run, as Singular's own write reports it, stays in the receipt
             pure (receipt command Success (("reconciled", reconciled) : fields))
     exitWith code
@@ -169,3 +168,9 @@ refusedWithPlanned settled why fields =
         )
   where
     (kept, planned) = partition ((`elem` settled) . fst) fields
+
+{- | The transactions the staged run of a write holds so far, in the order they were built: Singular's own record of them, none when the run is
+not staged. The reads of the command are laid over them.
+-}
+stagedSoFar :: WriteContext -> IO [StagedTransaction]
+stagedSoFar wc = maybe (pure []) (fmap (map snd) . readIORef . srTxs) (wcStaged wc)

@@ -17,10 +17,10 @@ module Cardano.KERI.Deployment.Koios.Runtime (
     KoiosFailure (..),
     koiosReads,
     overlayReads,
-    evaluateLocally,
     wholeAnswers,
     Acquire,
     tipSlotOver,
+    chainedOver,
 ) where
 
 import Cardano.KERI.Deployment.Registry.Chain (Observation (..))
@@ -28,9 +28,9 @@ import Cardano.Ledger.Address (Addr)
 import Cardano.Ledger.Api.Tx (bodyTxL, txIdTx)
 import Cardano.Ledger.Api.Tx.Body (inputsTxBodyL, outputsTxBodyL)
 import Cardano.Ledger.Api.Tx.Out (TxOut, addrTxOutL)
-import Cardano.Ledger.BaseTypes (ProtVer (..), TxIx (..), getVersion)
+import Cardano.Ledger.BaseTypes (TxIx (..))
 import Cardano.Ledger.Conway (ConwayEra)
-import Cardano.Ledger.Core (PParams, ppProtocolVersionL)
+import Cardano.Ledger.Core (PParams)
 import Cardano.Ledger.TxIn (TxId, TxIn (..))
 import Cardano.Node.Client.Ledger (ConwayTx)
 import Cardano.Node.Client.Provider (EvaluateTxResult, SlotNo)
@@ -39,7 +39,6 @@ import Control.Monad (forM_, unless, when)
 import Data.Aeson (Value (..), decodeStrict')
 import Data.Containers.ListUtils (nubOrd)
 import Data.Foldable (toList)
-import Data.IORef (IORef, readIORef)
 import Data.List.NonEmpty qualified as NE
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
@@ -51,19 +50,12 @@ import Lens.Micro ((^.))
 import Singular.Provider.Koios.Client (ClientFailure, Koios (..))
 import Singular.Provider.Koios.Client qualified as Client
 import Singular.Provider.Koios.Wire qualified as Wire
+import Singular.Registry.ChainedView (StagedTransaction, chainedSession)
 import Singular.Registry.Evidence (Evidenced (..), NoWitness)
-import Singular.Registry.LedgerProvider (AcquireFailure, ReadFailure, Session (..), TipObservation (..))
-import Singular.Registry.LocalEvaluation (
-    EvaluationContext (..),
-    EvaluationFailure,
-    localEvaluation,
- )
-import Singular.Registry.NetworkTime (
-    NetworkTime,
-    NetworkTimeFailure,
-    validateProtocolMajor,
- )
-import Singular.Registry.SessionServices (ServiceFailure (..), observedHorizon, slotStart)
+import Singular.Registry.LedgerProvider (AcquireFailure, OutputQuery (..), ReadFailure, Session (..), TipObservation (..))
+import Singular.Registry.LocalEvaluation (EvaluationFailure)
+import Singular.Registry.NetworkTime (NetworkTimeFailure)
+import Singular.Registry.SessionServices (ServiceFailure (..), evaluateTx, observedHorizon, slotStart)
 
 -- | The reads of a runtime over Koios.
 data KoiosReads = KoiosReads
@@ -106,46 +98,37 @@ data KoiosFailure
 
 instance Exception KoiosFailure
 
-{- | The reads over a client and the way to a session of the latest chain state, the pinned network time of the network, and a
-reading of the machine's clock in POSIX milliseconds.
+{- | The reads over a client and the way to a session of the latest chain state, and a reading of the machine's clock in POSIX milliseconds. The
+outputs at an address, the protocol parameters, the observation and the evaluation of a transaction are the session's; the outputs under exact
+references are the client's own.
 -}
-koiosReads :: Koios IO -> Acquire -> NetworkTime -> IO Integer -> KoiosReads
-koiosReads given acquire' time clock = reads'
+koiosReads :: Koios IO -> Acquire -> IO Integer -> KoiosReads
+koiosReads given acquire' clock =
+    KoiosReads
+        { readUtxosAt = outputsAt acquire'
+        , readOutputs = outputsUnder client
+        , readProtocolParameters = acquire' (fact . protocolParameters)
+        , readObservation = observe acquire' clock
+        , readEvaluation = \tx -> acquire' (\session -> served (evaluateTx session tx))
+        }
   where
     client = given{Client.koiosTransport = wholeAnswers (Client.koiosTransport given)}
-    reads' =
-        KoiosReads
-            { readUtxosAt = outputsAt client
-            , readOutputs = outputsUnder client
-            , readProtocolParameters = acquire' (fact . protocolParameters)
-            , readObservation = observe acquire' clock
-            , readEvaluation = evaluateLocally time (readProtocolParameters reads') (readOutputs reads')
-            }
 
-{- | The reads of a staged run: what the provider holds, with the transactions the run has staged and not sent laid over it. A staged
-transaction's outputs are readable (by address and by reference) and the outputs its inputs spend are not; its scripts are evaluated against
-the same overlay. With nothing staged the reads are the provider's.
+{- | The exact-reference read of a staged run: what the provider holds under the references, with the transactions the run has staged and not
+sent laid over it. A staged transaction's outputs are readable by reference and the outputs its inputs spend are not. The other reads of a staged run
+are the session's, which is chained over the same transactions.
 -}
-overlayReads :: IORef [ConwayTx] -> NetworkTime -> KoiosReads -> KoiosReads
-overlayReads staged time base = overlaid
+overlayReads :: IO [ConwayTx] -> KoiosReads -> KoiosReads
+overlayReads staged base =
+    base
+        { readOutputs = \references -> do
+            txs <- staged
+            let (made, spent) = laid txs
+                fromRun = Map.restrictKeys made references `Map.withoutKeys` spent
+            chain <- readOutputs base (references `Set.difference` Map.keysSet made)
+            pure (Map.union fromRun (chain `Map.withoutKeys` spent))
+        }
   where
-    overlaid =
-        base
-            { readUtxosAt = \address -> do
-                txs <- readIORef staged
-                chain <- readUtxosAt base address
-                let (made, spent) = laid txs
-                    visible = [(ref, out) | (ref, out) <- chain, ref `Set.notMember` spent]
-                    seen = Set.fromList (map fst visible)
-                pure (visible <> [(ref, out) | (ref, out) <- Map.toList made, out ^. addrTxOutL == address, ref `Set.notMember` spent, ref `Set.notMember` seen])
-            , readOutputs = \references -> do
-                txs <- readIORef staged
-                let (made, spent) = laid txs
-                    fromRun = Map.restrictKeys made references `Map.withoutKeys` spent
-                chain <- readOutputs base (references `Set.difference` Map.keysSet made)
-                pure (Map.union fromRun (chain `Map.withoutKeys` spent))
-            , readEvaluation = evaluateLocally time (readProtocolParameters base) (readOutputs overlaid)
-            }
     -- the outputs the staged transactions make and the references their inputs spend
     laid txs =
         ( Map.fromList
@@ -207,12 +190,12 @@ partialBecause answer = listToMaybe (status <> start <> end <> total)
         _ -> Nothing
     shown = T.pack . show
 
-{- | Every output at an address. An output the answer places at another address
-refuses the read: the outputs are the ones the caller will spend from.
+{- | Every output at an address, as the session answers: sorted by output reference. An output the answer places at another address refuses the read:
+the outputs are the ones the caller will spend from.
 -}
-outputsAt :: Koios IO -> Addr -> IO [(TxIn, TxOut ConwayEra)]
-outputsAt client address = do
-    found <- answered (Client.addressUtxos client [address])
+outputsAt :: Acquire -> Addr -> IO [(TxIn, TxOut ConwayEra)]
+outputsAt acquire' address = do
+    found <- acquire' (\session -> fact (outputs session (AtAddress address)))
     case [(reference, output ^. addrTxOutL) | (reference, output) <- found, output ^. addrTxOutL /= address] of
         (reference, elsewhere) : _ -> throwIO (OutputAtAnotherAddress reference elsewhere)
         [] -> pure found
@@ -266,11 +249,11 @@ observe acquire' clock = do
     acquire' $ \session -> do
         tip <- fact (tipObservation session)
         let slot = observedSlot tip
-        start <- timed (slotStart session slot)
-        next <- timed (slotStart session (slot + 1))
+        start <- served (slotStart session slot)
+        next <- served (slotStart session (slot + 1))
         let koiosStart = toInteger (observedBlockTime tip) * 1_000
         when (koiosStart /= start - start `mod` 1_000) (throwIO (TipTimeDisagrees koiosStart start))
-        horizon <- timed (observedHorizon session slot)
+        horizon <- served (observedHorizon session slot)
         pure
             Observation
                 { obsTipSlot = slot
@@ -279,13 +262,6 @@ observe acquire' clock = do
                 , obsClockMs = now
                 , obsHorizonSlot = horizon - 1
                 }
-  where
-    timed read' =
-        read' >>= \case
-            Left (ServiceTimeFailure failure) -> throwIO (NetworkTimeRefused failure)
-            Left (ServiceReadFailure failure) -> throwIO (ProviderReadFailed failure)
-            Left (ServiceEvaluationFailure failure) -> throwIO (EvaluationRefused failure)
-            Right value' -> pure value'
 
 -- | A session of the latest chain state, for the length of the action; one that cannot be acquired stops the read.
 type Acquire = forall a. (Session NoWitness IO -> IO a) -> IO a
@@ -298,24 +274,17 @@ fact = (>>= either (throwIO . ProviderReadFailed) (pure . value))
 tipSlotOver :: Acquire -> IO SlotNo
 tipSlotOver acquire' = acquire' (fmap observedSlot . fact . tipObservation)
 
-{- | The units of every script purpose of a transaction: the ledger's evaluation
-over the transaction, the protocol parameters, the outputs its inputs resolve
-to and the pinned network time. The parameters must be of the protocol major
-the network time is pinned for.
+-- | What a service of the session states, or the failure it names, as the failure of the read.
+served :: IO (Either ServiceFailure a) -> IO a
+served read' =
+    read' >>= \case
+        Left (ServiceTimeFailure failure) -> throwIO (NetworkTimeRefused failure)
+        Left (ServiceReadFailure failure) -> throwIO (ProviderReadFailed failure)
+        Left (ServiceEvaluationFailure failure) -> throwIO (EvaluationRefused failure)
+        Right value' -> pure value'
+
+{- | The way to a session with the transactions a staged run holds laid over it: a read of an output one of them spends is the chain's answer to a spent
+reference, and the outputs they make are read as if they were on the chain. Singular's own staged run records the transactions it holds.
 -}
-evaluateLocally ::
-    NetworkTime ->
-    IO (PParams ConwayEra) ->
-    (Set TxIn -> IO (Map TxIn (TxOut ConwayEra))) ->
-    ConwayTx ->
-    IO (EvaluateTxResult ConwayEra)
-evaluateLocally time readParameters resolve tx = do
-    parameters <- readParameters
-    either (throwIO . NetworkTimeRefused) pure $
-        validateProtocolMajor time (getVersion (pvMajor (parameters ^. ppProtocolVersionL)))
-    outcome <-
-        localEvaluation
-            EvaluationContext{evaluationParameters = parameters, evaluationNetworkTime = time}
-            (fmap Map.toList . resolve)
-            tx
-    either (throwIO . EvaluationRefused) pure outcome
+chainedOver :: IO [StagedTransaction] -> Acquire -> Acquire
+chainedOver stagedNow acquire' body = acquire' (\session -> chainedSession stagedNow session >>= body)

@@ -260,7 +260,6 @@ countingWriter staged runtime command _opened _provider _timeout _token body = d
         koios =
             KoiosOpened
                 { openedRuntime = counting
-                , openedStage = \_ -> pure ()
                 , openedTransactions = \_ -> pure []
                 , openedAcquire = \_ -> fail "a session was acquired"
                 }

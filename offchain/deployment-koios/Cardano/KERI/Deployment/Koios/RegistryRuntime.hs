@@ -34,7 +34,7 @@ module Cardano.KERI.Deployment.Koios.RegistryRuntime (
 
 import Cardano.Crypto.DSIGN.Class (SignKeyDSIGN)
 import Cardano.Crypto.DSIGN.Ed25519 (Ed25519DSIGN)
-import Cardano.KERI.Deployment.Koios.Runtime (Acquire, KoiosFailure (..), KoiosReads (..), koiosReads, overlayReads, wholeAnswers)
+import Cardano.KERI.Deployment.Koios.Runtime (Acquire, KoiosFailure (..), KoiosReads (..), chainedOver, koiosReads, overlayReads, wholeAnswers)
 import Cardano.KERI.Deployment.Koios.Settlement (
     Refusal,
     Settlement (..),
@@ -75,6 +75,7 @@ import Singular.Provider.Koios.Http (HttpConfig (..), defaultHttpConfig, newHttp
 import Singular.Provider.Koios.Provider (koiosProvider)
 import Singular.Provider.Koios.Runtime (newIORuntime)
 import Singular.Provider.Koios.Wire qualified as Wire
+import Singular.Registry.ChainedView (StagedTransaction (..))
 import Singular.Registry.Confirmation (newIOConfirmationRuntime)
 import Singular.Registry.Evidence (NoWitness)
 import Singular.Registry.LedgerProvider (AcquireFailure, Acquisition (..), LedgerProvider (..), Network (..), ReadFailure (..), Session)
@@ -209,26 +210,24 @@ read when something is signed. Nothing is sent before it is built, and a
 network without pinned time or a token file that cannot be read stops it first.
 -}
 openKoiosRuntime :: (Handoff -> IO ()) -> KoiosAccess -> IO (Either KoiosStartFailure RegistryRuntime)
-openKoiosRuntime report access = fmap openedRuntime <$> openKoios report access
+openKoiosRuntime report access = fmap openedRuntime <$> openKoios (pure []) report access
 
 {- | The registry runtime of an access and the way to read the chain through Singular's own session: what a
 command that builds with Singular's fold needs beside the runtime that signs, hands over and observes.
 -}
 data KoiosOpened = KoiosOpened
     { openedRuntime :: !RegistryRuntime
-    , openedStage :: ConwayTx -> IO ()
-    {- ^ lays a transaction a staged run has kept and not sent over every later read of this instance: its outputs are there to build on and the
-    outputs it spends are gone, as Singular's chained view of the run has them
-    -}
     , openedTransactions :: [TxId] -> IO [(TxId, ConwayTx)]
     -- ^ the transactions the provider holds under these identifiers, as the provider's client reads them whole; one that is unknown is left out
     , openedAcquire :: forall a. (Session NoWitness IO -> IO a) -> IO (Either AcquireFailure a)
     -- ^ a session of the latest chain state, for the length of the action
     }
 
--- | The runtime and the session acquirer over the live transport of an access.
-openKoios :: (Handoff -> IO ()) -> KoiosAccess -> IO (Either KoiosStartFailure KoiosOpened)
-openKoios report access = do
+{- | The runtime and the session acquirer over the live transport of an access. The staged transactions of a run are laid over its reads: Singular's own
+record of them, and an empty one when the run is not staged.
+-}
+openKoios :: IO [StagedTransaction] -> (Handoff -> IO ()) -> KoiosAccess -> IO (Either KoiosStartFailure KoiosOpened)
+openKoios stagedNow report access = do
     let magic = fromIntegral (koiosNetworkMagic access)
     pinned <- resolveTimeSource magic (koiosNetworkTime access)
     case pinned of
@@ -247,13 +246,12 @@ openKoios report access = do
                         Right live -> do
                             let client = Koios defaultClientConfig live
                             confirmation <- newIOConfirmationRuntime
-                            staged <- newIORef []
                             provider <- openProvider client source (Network magic)
                             let latest = acquireLatest provider (Network magic)
                             runtime <-
                                 koiosRegistryRuntime
                                     KoiosParts
-                                        { partReads = overlayReads staged time (koiosReads client latest time clock)
+                                        { partReads = overlayReads (map stagedBody <$> stagedNow) (koiosReads client (chainedOver stagedNow latest) clock)
                                         , partSign = \tx ->
                                             case koiosSigningKey access of
                                                 SignerExternal{} -> pure (Right tx)
@@ -265,7 +263,7 @@ openKoios report access = do
                                         , partWindow = latest validityEndIn
                                         }
                             pure
-                                (Right KoiosOpened{openedRuntime = runtime, openedTransactions = Client.txCbor client >=> either (throwIO . userError . show) (pure . map (\t -> (Wire.txCborId t, Wire.txCborTx t))), openedStage = \tx -> modifyIORef' staged (<> [tx]), openedAcquire = acquire provider (Latest (Network magic))})
+                                (Right KoiosOpened{openedRuntime = runtime, openedTransactions = Client.txCbor client >=> either (throwIO . userError . show) (pure . map (\t -> (Wire.txCborId t, Wire.txCborTx t))), openedAcquire = acquire provider (Latest (Network magic))})
   where
     clock = (\t -> floor (t * 1_000)) <$> getPOSIXTime
 

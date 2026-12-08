@@ -48,7 +48,7 @@ import Cardano.KERI.Deployment.Registry.Deploy (
 import Cardano.KERI.Deployment.Registry.Files (FilesError (..), checkFilesWritable, writeDeploymentFiles)
 import Cardano.KERI.Deployment.Registry.KeySource (OpenedSigner (..), refuseTakenBundleOf)
 import Cardano.KERI.Deployment.Registry.Provider (Counterpart (..), Openers (..), evidence, forCounterpart, koiosAccessOf, reasonText, transliterateReports, withKoios)
-import Cardano.KERI.Deployment.Registry.Write (leaveThrough, registryToken, resultKeysOf, withCommandTracing)
+import Cardano.KERI.Deployment.Registry.Write (leaveThrough, registryToken, resultKeysOf, stagedSoFar, withCommandTracing)
 import Cardano.KERI.Deployment.ReleaseTerms (releaseCheckpointTerms, releaseTerminationCarrier)
 import Cardano.KERI.Deployment.Script (loadBlueprint)
 import Cardano.KERI.Deployment.TransactionRuntime (renderTransactionId)
@@ -140,10 +140,10 @@ writeDeployment tracer opened settings = do
     let writeSettings = WriteSettings (rdProvider settings) (openedSigner opened) (rdConfirmTimeout settings)
     outcomeRef <- newIORef Nothing
     receiptValue <- stateWrite (koiosEnv tracer) Nothing (creationToken hash) "registry deploy" writeSettings $ \wc reconciled -> do
-        started <- openKoios (\_ -> pure ()) (koiosAccessOf (rdProvider settings) opened)
+        started <- openKoios (stagedSoFar wc) (\_ -> pure ()) (koiosAccessOf (rdProvider settings) opened)
         koios <- either (failWith ClientRefusal . renderKoiosStartFailure) pure started
         counter <- newIORef 1
-        let runtime = (openedRuntime koios){rtSettle = Just (leaveThrough wc koios counter)}
+        let runtime = (openedRuntime koios){rtSettle = Just (leaveThrough wc counter)}
         payer <- either (failWith ClientRefusal) pure (decodePaymentAddress (openedPayer opened))
         outcome <-
             deployRegistry

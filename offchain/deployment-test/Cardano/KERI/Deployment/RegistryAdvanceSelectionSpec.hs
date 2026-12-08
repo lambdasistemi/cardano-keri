@@ -94,7 +94,7 @@ run pairing = withSystemTempDirectory "advance-selection" $ \scratch -> do
             Openers
                 { openersNode = \_ _ -> fail "the node was reached"
                 , openersKoios = \_ _ -> fail "the Koios opener was reached"
-                , openersKoiosFold = \_ use -> use (KoiosOpened runtime (\_ -> pure ()) (\_ -> fail "a transaction was read") (\_ -> fail "a session of the chain was acquired")) walletAddress
+                , openersKoiosFold = \_ use -> use (KoiosOpened runtime (\_ -> fail "a transaction was read") (\_ -> fail "a session of the chain was acquired")) walletAddress
                 }
         settings =
             RegistryAdvanceSettings

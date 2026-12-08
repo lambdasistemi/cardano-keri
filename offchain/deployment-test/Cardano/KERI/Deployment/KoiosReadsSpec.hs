@@ -25,13 +25,12 @@ module Cardano.KERI.Deployment.KoiosReadsSpec (spec, riggedRecorded, recordedTip
 
 import Cardano.Crypto.Hash (hashFromBytes, hashToBytes)
 import Cardano.Crypto.Hash qualified as Hash
+import Cardano.KERI.Deployment.Koios.RegistryRuntime (acquireLatest, openProvider)
 import Cardano.KERI.Deployment.Koios.Runtime (
     KoiosFailure (..),
     KoiosReads (..),
-    evaluateLocally,
     koiosReads,
  )
-import Cardano.KERI.Deployment.Koios.RegistryRuntime (acquireLatest, openProvider)
 import Cardano.KERI.Deployment.KoiosSettlementSpec (jsonBytes, okJson)
 import Cardano.KERI.Deployment.Registry.Chain (
     Observation (..),
@@ -90,6 +89,7 @@ import Cardano.Slotting.Slot (EpochNo (..), EpochSize (..))
 import Cardano.Slotting.Time (SystemStart (..), mkSlotLength)
 import Control.Exception (try)
 import Control.Monad (forM_)
+import Control.Tracer (nullTracer)
 import Data.Aeson (Value (..), eitherDecodeStrict', object, withObject, (.!=), (.:), (.:?), (.=))
 import Data.Aeson.Types (parseEither)
 import Data.Bifunctor (second)
@@ -107,7 +107,6 @@ import Data.List.NonEmpty qualified as NE
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (fromJust, isJust)
-import Data.Set (Set)
 import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text qualified as T
@@ -122,7 +121,6 @@ import Singular.Provider.Koios.Client (
     ClientFailure (..),
     FailureReason (..),
     Koios (..),
-    PageRefusal (..),
     RawRequest (..),
     Transport (..),
     defaultClientConfig,
@@ -155,8 +153,9 @@ import Singular.Provider.Koios.Wire (
     utxoInfoRequest,
  )
 import Singular.Provider.Koios.Wire qualified as Wire
-import Singular.Registry.LocalEvaluation (EvaluationFailure (..))
-import Singular.Registry.LedgerProvider qualified as Provider (Network (..), ReadFailure (..))
+import Singular.Registry.Evidence (Evidenced (..), NoWitness, SessionBinding (..), SessionId (..))
+import Singular.Registry.LedgerProvider (OutputQuery (..), Session (..))
+import Singular.Registry.LedgerProvider qualified as Provider (HistoryFailure (..), Network (..), ReadFailure (..))
 import Singular.Registry.NetworkTime (
     NetworkTime,
     NetworkTimeFailure (..),
@@ -209,15 +208,15 @@ outputsAtAddressSpec = describe "the outputs at an address" $ do
     it "are refused when the page says more exist than arrived, with Singular's class" $ do
         (reads', _) <- rigged [pagedFile (addressUtxosRequest [addressA]) "0-0/2" "address-utxos-incomplete.json"]
         outcome <- try @KoiosFailure (readUtxosAt reads' addressA)
-        outcome `shouldBe` Left (KoiosCallFailed (ClientFailure CallAddressUtxos 1 (IncompletePage (RowsMissing 2 1))))
+        shouldFailThrough CallAddressUtxos "IncompletePage" outcome
     it "are refused when the body does not decode, naming the call" $ do
         (reads', _) <- rigged [pagedFile (addressUtxosRequest [addressA]) "0-0/1" "address-utxos-undecodable.json"]
         outcome <- try @KoiosFailure (readUtxosAt reads' addressA)
-        shouldFailWith CallAddressUtxos isUndecodable outcome
+        shouldFailThrough CallAddressUtxos "Undecodable" outcome
     it "are refused as not recorded when no fixture answers the request" $ do
         (reads', _) <- rigged []
         outcome <- try @KoiosFailure (readUtxosAt reads' addressA)
-        shouldFailWith CallAddressUtxos isNotRecorded outcome
+        shouldFailThrough CallAddressUtxos "NotRecorded" outcome
     it "are refused by name when the answer holds an output at another address than the one asked" $ do
         (reads', _) <- rigged [pagedFile (addressUtxosRequest [addressA]) "0-1/2" "address-utxos-foreign.json"]
         outcome <- try @KoiosFailure (readUtxosAt reads' addressA)
@@ -402,7 +401,7 @@ subSecondSpec = describe "the observation of a network whose slots are shorter t
                         , "block_time" .= stated start
                         ]
                 transport = Client.Transport $ \_ -> pure (okJson 200 [] (jsonBytes [row]))
-            (,) start <$> try @KoiosFailure (readsOver (Koios defaultClientConfig transport) (testTimeSource network) 42 time (pure 0) >>= readObservation)
+            (,) start <$> try @KoiosFailure (readsOver (Koios defaultClientConfig transport) (testTimeSource network) 42 (pure 0) >>= readObservation)
     forM_ [100 .. 109 :: Integer] $ \slot ->
         it ("takes the tip of slot " <> show slot <> ", which starts " <> show ((slot - 100) * 100) <> " ms into its second, as the second the provider states") $ do
             (start, outcome) <- observeAt slot (`div` 1_000)
@@ -479,7 +478,7 @@ evaluationSpec = describe "the evaluation of a transaction" $ do
         (tx, chainBefore, scripted) <- bookingTransaction
         time <- preprodTime
         parameters <- preprodParameters
-        local <- evaluateLocally time (pure parameters) (resolveFrom chainBefore) tx
+        local <- evaluateOver parameters time chainBefore tx
         Map.keysSet local `shouldBe` Map.keysSet scripted
         Map.null local `shouldBe` False
         let ExUnits maxMem maxSteps = parameters ^. ppMaxTxExUnitsL
@@ -495,7 +494,7 @@ evaluationSpec = describe "the evaluation of a transaction" $ do
         (tx, chainBefore, _) <- bookingTransaction
         time <- preprodTime
         parameters <- preprodParameters
-        local <- evaluateLocally time (pure parameters) (resolveFrom chainBefore) tx
+        local <- evaluateOver parameters time chainBefore tx
         let independent =
                 evalTxExUnits
                     parameters
@@ -504,43 +503,70 @@ evaluationSpec = describe "the evaluation of a transaction" $ do
                     (fixedEpochInfo (EpochSize 432_000) (mkSlotLength 1))
                     shiftedSystemStart
         Map.map (either show show) local `shouldBe` Map.map (either show show) independent
-    it "is refused by name when an input of the transaction is not among the resolved outputs" $ do
+    it "is refused by the session's own name when an input of the transaction is not among the outputs the session holds" $ do
         (tx, chainBefore, _) <- bookingTransaction
         time <- preprodTime
         parameters <- preprodParameters
         let missing = Set.findMin (Map.keysSet chainBefore `Set.intersection` (tx ^. bodyTxL . inputsTxBodyL))
-        outcome <- try @KoiosFailure (evaluateLocally time (pure parameters) (resolveFrom (Map.delete missing chainBefore)) tx)
-        outcome `shouldBe` Left (EvaluationRefused (MissingEvaluationInputs (Set.singleton missing)))
+        outcome <- try @KoiosFailure (evaluateOver parameters time (Map.delete missing chainBefore) tx)
+        outcome `shouldBe` Left (ProviderReadFailed (Provider.MissingOutput missing))
     it "is refused when the protocol parameters are of another protocol major than the pinned one" $ do
         (tx, chainBefore, _) <- bookingTransaction
         time <- preprodTime
         parameters <- preprodParameters
         let older = parameters & ppProtocolVersionL .~ ProtVer (natVersion @10) 0
-        outcome <- try @KoiosFailure (evaluateLocally time (pure older) (resolveFrom chainBefore) tx)
+        outcome <- try @KoiosFailure (evaluateOver older time chainBefore tx)
         outcome `shouldBe` Left (NetworkTimeRefused (EraBeyondPinned 11 10))
-    it "reads its inputs through the client: an input Koios does not hold unspent refuses the evaluation" $ do
-        let tx = spending [reference 0x44 0]
-        (reads', _) <-
-            rigged
-                [ recordedOf CallCliProtocolParams
-                , singleBytes (utxoInfoRequest [reference 0x44 0]) "[]"
-                ]
-        outcome <- try @KoiosFailure (readEvaluation reads' tx)
-        outcome `shouldBe` Left (EvaluationRefused (MissingEvaluationInputs (Set.singleton (reference 0x44 0))))
-    it "reads its inputs through the client: a transaction without scripts has no purpose to answer" $ do
-        let tx = spending [reference 0x11 0]
-        (reads', _) <-
-            rigged
-                [ recordedOf CallCliProtocolParams
-                , singleFile (utxoInfoRequest [reference 0x11 0]) "utxo-info-first.json"
-                , singleFile (txInfoRequest [txIdOfByte 0x11]) "tx-info-two.json"
-                ]
-        readEvaluation reads' tx >>= (`shouldBe` Map.empty)
+    it "reads its inputs through the session: an input just spent refuses the evaluation by the session's name for it" $ do
+        time <- preprodTime
+        parameters <- preprodParameters
+        outcome <- try @KoiosFailure (evaluateOver parameters time Map.empty (spending [reference 0x44 0]))
+        outcome `shouldBe` Left (ProviderReadFailed (Provider.MissingOutput (reference 0x44 0)))
+    it "reads its inputs through the session: a transaction without scripts has no purpose to answer" $ do
+        time <- preprodTime
+        parameters <- preprodParameters
+        evaluateOver parameters time (Map.singleton (reference 0x11 0) (plain 5_000_000)) (spending [reference 0x11 0])
+            >>= (`shouldBe` Map.empty)
   where
     -- the time of a slot after the first four epochs of 20 s slots is the genesis start plus the
     -- 1,641,600 s those epochs add (86,400 slots of 20 s, less 86,400 slots of 1 s)
     shiftedSystemStart = SystemStart (addUTCTime 1_641_600 (UTCTime (fromGregorian 2022 6 1) 0))
     spending inputs = mkBasicTx (mkBasicTxBody & inputsTxBodyL .~ Set.fromList inputs) :: ConwayTx
+
+{- | The evaluation of a transaction as the reads make it: through a session that holds the parameters and the pinned network time given and the outputs
+of this chain, and answers an exact reference it does not hold as Singular's provider does, by naming it missing.
+-}
+evaluateOver :: PParams ConwayEra -> NetworkTime -> Map TxIn (TxOut ConwayEra) -> ConwayTx -> IO (EvaluateTxResult ConwayEra)
+evaluateOver parameters time chain tx =
+    readEvaluation (koiosReads unused (\body -> body (stubSession parameters time answer)) (pure 0)) tx
+  where
+    unused = Koios defaultClientConfig (Client.Transport (\_ -> ioError (userError "the evaluation asks the client nothing")))
+    answer = \case
+        AtTxIn reference' -> maybe (Left (Provider.MissingOutput reference')) (\out -> Right [(reference', out)]) (Map.lookup reference' chain)
+        AnyOf queries -> concat <$> traverse answer (NE.toList queries)
+        other -> Left (Provider.BackendReadFailure ("the stub session answers no " <> T.pack (show other)))
+
+-- | A session that holds only what a test gives it: the parameters, the pinned network time and the outputs a query asks for.
+stubSession :: PParams ConwayEra -> NetworkTime -> (OutputQuery -> Either Provider.ReadFailure [(TxIn, TxOut ConwayEra)]) -> Session NoWitness IO
+stubSession parameters time answer =
+    Session
+        { sessionNetwork = Provider.Network 1
+        , sessionId = SessionId "stub"
+        , sessionBinding = Unbound
+        , sessionTracer = nullTracer
+        , sessionEvaluated = \_ -> pure ()
+        , servedNetwork = pure (Right (Evidenced (Provider.Network 1) Nothing))
+        , outputs = \query -> pure (fmap (`Evidenced` Nothing) (answer query))
+        , protocolParameters = pure (Right (Evidenced parameters Nothing))
+        , tipObservation = unavailable
+        , networkTime = pure (Right (Evidenced time Nothing))
+        , scriptRegistered = const unavailable
+        , mintRecord = const unavailable
+        , history = \_ _ -> pure (Left (Provider.HistoryReadFailure (Provider.BackendReadFailure "the stub holds no history")))
+        , inclusion = const unavailable
+        }
+  where
+    unavailable = pure (Left (Provider.BackendReadFailure "the stub session holds nothing else"))
 
 {- | A booking of the registry, built over the world of the booking specs with its
 clock taken from a fixed observation of the preprod tip (the one the first tip
@@ -579,9 +605,6 @@ bookingTransaction = do
         beforeBooking = preminted <> standing
     scripted <- trEvaluate (rtTransactions runtime) booking
     pure (booking, beforeBooking, scripted)
-
-resolveFrom :: Map TxIn (TxOut ConwayEra) -> Set TxIn -> IO (Map TxIn (TxOut ConwayEra))
-resolveFrom world wanted = pure (Map.restrictKeys world wanted)
 
 -- ---------------------------------------------------------------------
 -- Recordings and the rig
@@ -658,11 +681,10 @@ riggedPaged size = riggedWith defaultClientConfig{pageSize = size} (pure tipStar
 riggedWith :: ClientConfig -> IO Integer -> [IO Recording] -> IO (KoiosReads, IORef Int)
 riggedWith config clock makers = do
     recordings <- sequence makers
-    time <- preprodTime
     calls <- newIORef 0
     let counting = countedTransport calls (map fixtureOf recordings)
     source <- preprodSource
-    reads' <- readsOver (Koios config counting) source 1 time clock
+    reads' <- readsOver (Koios config counting) source 1 clock
     pure (reads', calls)
 
 -- | A transport answering from these fixtures, counting the requests it sees.
@@ -772,10 +794,9 @@ recordedFixtureAt bech32 = do
 riggedRecorded :: IO Integer -> IO (KoiosReads, IORef Int)
 riggedRecorded clock = do
     set <- recordedSet
-    time <- preprodTime
     calls <- newIORef 0
     source <- preprodSource
-    reads' <- readsOver (Koios defaultClientConfig (countedTransport calls (setFixtures set))) source 1 time clock
+    reads' <- readsOver (Koios defaultClientConfig (countedTransport calls (setFixtures set))) source 1 clock
     pure (reads', calls)
 
 -- | The client over every recording, for the calls the reads do not make.
@@ -1110,10 +1131,10 @@ ledgerOutput address Shape{..} =
 {- | The reads over a client, whose provider is also the way to the tip, the parameters and the pinned time: the sessions the reads are made through
 are of the same transport, so a recording or a counter sees every request.
 -}
-readsOver :: Koios IO -> TimeSource -> Word32 -> NetworkTime -> IO Integer -> IO KoiosReads
-readsOver client source magic time clock = do
+readsOver :: Koios IO -> TimeSource -> Word32 -> IO Integer -> IO KoiosReads
+readsOver client source magic clock = do
     provider <- openProvider client source (Provider.Network magic)
-    pure (koiosReads client (acquireLatest provider (Provider.Network magic)) time clock)
+    pure (koiosReads client (acquireLatest provider (Provider.Network magic)) clock)
 
 {- | A read made through the provider's session stops with the failure the session names, whose text is the client's own failure: the call that failed
 and why. The class of the failure is what the text says.

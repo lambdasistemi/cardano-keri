@@ -70,6 +70,7 @@ import Lens.Micro ((&), (.~))
 import Singular.CLI.FlagGroup (Signer (..))
 import Singular.Provider.Koios.Client (FailureReason (..))
 import Singular.Registry.Confirmation (ConfirmationFailure (..))
+import Singular.Registry.LedgerProvider (ReadFailure (..))
 import Singular.Registry.Signing (SignedTx, signTx, signedTx)
 import System.IO.Temp (withSystemTempDirectory)
 import Test.Hspec
@@ -389,6 +390,6 @@ openedSpec = describe "the instance built from an access" $ do
             runtime <- openKoiosRuntime (\_ -> pure ()) (accessAt url Nothing) >>= either (fail . show) pure
             outcome <- try @KoiosFailure (rtUtxosAt runtime walletAddress)
             case outcome of
-                Left (KoiosCallFailed _) -> pure ()
+                Left (ProviderReadFailed (BackendReadFailure said)) | "CallAddressUtxos" `isInfixOf` T.unpack said && "IncompletePage" `isInfixOf` T.unpack said -> pure ()
                 Left other -> expectationFailure ("another failure: " <> show other)
                 Right found -> expectationFailure ("a partial answer was read as whole: " <> show (length found))

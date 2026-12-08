@@ -362,7 +362,7 @@ resolve, or a registry of an earlier generation, is refused by name before anyth
 -}
 productionResolver :: RegistryResolver
 productionResolver access blueprint token =
-    openKoios (\_ -> pure ()) access >>= \case
+    openKoios (pure []) (\_ -> pure ()) access >>= \case
         Left failure -> pure (Left (renderKoiosStartFailure failure))
         Right opened -> resolverOverAccess (koiosDerivationAccess opened) access blueprint token
 
@@ -454,7 +454,7 @@ openRegistryKoiosFold :: KoiosFoldOpener
 openRegistryKoiosFold access use = do
     payer <- either dieZero pure (decodePaymentAddress (koiosFundingAddress access))
     refuseExternalSigner (koiosSigningKey access)
-    opened <- openKoios printHandoffReport access
+    opened <- openKoios (pure []) printHandoffReport access
     session <- either (dieZero . renderKoiosStartFailure) pure opened
     use session payer
 

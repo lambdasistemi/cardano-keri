@@ -145,7 +145,7 @@ type KoiosReadOpener = KoiosAccess -> (Acquirer -> IO ()) -> IO ()
 -- | The opener the readback ships: the live Koios transport of the fold, without its key.
 openRegistryKoiosRead :: KoiosReadOpener
 openRegistryKoiosRead access use = do
-    opened <- openKoios printHandoffReport access
+    opened <- openKoios (pure []) printHandoffReport access
     either (dieZero . renderKoiosStartFailure) (use . acquirerOf) opened
   where
     acquirerOf opened = Acquirer (openedAcquire opened)

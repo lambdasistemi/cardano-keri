@@ -340,4 +340,3 @@ rewardAccountForScript name manifest = do
             (hashFromBytes bytes)
     pure $
         AccountAddress Testnet (AccountId $ ScriptHashObj $ ScriptHash digest)
-

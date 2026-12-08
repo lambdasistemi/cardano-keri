@@ -21,9 +21,9 @@ import Cardano.KERI.Deployment.KoiosRegistryRuntime (KoiosOpened (..))
 import Cardano.KERI.Deployment.RegistryBookingChain
 import Cardano.KERI.Deployment.RegistryBookingCommand
 import Cardano.KERI.Deployment.RegistryBookingCommandSpec (keyAddressText, keyEnvelope, runCaptured)
-import Cardano.KERI.Deployment.RegistryChain (RegistryRuntime (..))
+import Cardano.KERI.Deployment.Registry.Chain (RegistryRuntime (..))
 import Cardano.KERI.Deployment.RegistryDeploySpec (noFaults, walletAddress)
-import Cardano.KERI.Deployment.RegistryFiles (ReferenceRecord (..), ScriptReference (..))
+import Cardano.KERI.Deployment.Registry.Files (ReferenceRecord (..), ScriptReference (..))
 import Cardano.KERI.Deployment.RegistryProvider (Openers (..))
 import Cardano.Ledger.TxIn (TxIn)
 import Control.Exception (Exception, IOException, bracket, catch, throwIO, try)

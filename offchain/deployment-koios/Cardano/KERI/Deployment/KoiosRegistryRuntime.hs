@@ -40,7 +40,7 @@ import Cardano.KERI.Deployment.KoiosSettlement (
     renderUnsettlement,
  )
 import Cardano.KERI.Deployment.KoiosSubmission (Handoff (..), HandoffResult (..), renderHandoff, submitHandoff)
-import Cardano.KERI.Deployment.RegistryChain (RegistryRuntime (..), TransactionUnconfirmed (..), ValidityEnd (..), tryNode)
+import Cardano.KERI.Deployment.Registry.Chain (RegistryRuntime (..), TransactionUnconfirmed (..), ValidityEnd (..), tryNode)
 import Cardano.KERI.Deployment.RegistryWindow (koiosValidityEnd, resolveTimeSource)
 import Cardano.KERI.Deployment.SingularFunding (singularFundingRules)
 import Cardano.KERI.Deployment.TransactionRuntime (

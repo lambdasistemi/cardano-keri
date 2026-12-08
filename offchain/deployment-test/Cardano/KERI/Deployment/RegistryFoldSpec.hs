@@ -19,13 +19,13 @@ import Cardano.KERI.AID.Application (RegistrationData (..), stateDatumData)
 import Cardano.KERI.AID.E2E.Datum (rawInlineData)
 import Cardano.KERI.AID.Release (ReleaseIdentity (..))
 import Cardano.KERI.Deployment.RegistryBookingChain
-import Cardano.KERI.Deployment.RegistryChain
-import Cardano.KERI.Deployment.RegistryDeploy (Deployed (..))
+import Cardano.KERI.Deployment.Registry.Chain
+import Cardano.KERI.Deployment.Registry.Deploy (Deployed (..))
 import Cardano.KERI.Deployment.RegistryDeploySpec (Faults (..), noFaults, walletAddress)
-import Cardano.KERI.Deployment.RegistryFiles (ReferenceRecord (..))
-import Cardano.KERI.Deployment.RegistryFold
-import Cardano.KERI.Deployment.RegistrySnapshot (Snapshot (..), decodeSnapshot, encodeSnapshot, snapshotRoot)
-import Cardano.KERI.Deployment.RegistryTransactions (emptyRoot, registryRootOf)
+import Cardano.KERI.Deployment.Registry.Files (ReferenceRecord (..))
+import Cardano.KERI.Deployment.Registry.Fold
+import Cardano.KERI.Deployment.Registry.Snapshot (Snapshot (..), decodeSnapshot, encodeSnapshot, snapshotRoot)
+import Cardano.KERI.Deployment.Registry.Transactions (emptyRoot, registryRootOf)
 import Cardano.KERI.Deployment.TransactionRuntime (transactionId)
 import Cardano.Ledger.Allegra.Scripts (ValidityInterval (..))
 import Cardano.Ledger.Api.Tx (bodyTxL)

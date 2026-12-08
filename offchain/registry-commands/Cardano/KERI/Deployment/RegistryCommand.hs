@@ -12,7 +12,7 @@ release's ("Cardano.KERI.Deployment.ReleaseTerms"); the command line gives the
 registry's own configuration and where its two files go.
 
 A deployment that completes leaves two files: the release identity and the
-reference-output record ("Cardano.KERI.Deployment.RegistryFiles"). Neither is
+reference-output record ("Cardano.KERI.Deployment.Registry.Files"). Neither is
 overwritten, and the command asks that both can be written before it submits
 anything.
 -}
@@ -33,8 +33,8 @@ import Cardano.KERI.Deployment.KoiosRegistryRuntime (KoiosOpened (..), openKoios
 import Cardano.KERI.Deployment.LiveRuntime (decodePaymentAddress)
 import Cardano.KERI.Deployment.Registry (RegistryTerms (..), registryCreationPolicy)
 import Cardano.KERI.Deployment.RegistryBookingCommand (openSignerFor)
-import Cardano.KERI.Deployment.RegistryChain (RegistryRuntime (..))
-import Cardano.KERI.Deployment.RegistryDeploy (
+import Cardano.KERI.Deployment.Registry.Chain (RegistryRuntime (..))
+import Cardano.KERI.Deployment.Registry.Deploy (
     DeployError (..),
     DeployFailure (..),
     DeployRequest (..),
@@ -45,7 +45,7 @@ import Cardano.KERI.Deployment.RegistryDeploy (
     deployRegistry,
     stepName,
  )
-import Cardano.KERI.Deployment.RegistryFiles (FilesError (..), checkFilesWritable, writeDeploymentFiles)
+import Cardano.KERI.Deployment.Registry.Files (FilesError (..), checkFilesWritable, writeDeploymentFiles)
 import Cardano.KERI.Deployment.RegistryKeySource (OpenedSigner (..), refuseTakenBundleOf)
 import Cardano.KERI.Deployment.RegistryProvider (Counterpart (..), Openers (..), evidence, forCounterpart, koiosAccessOf, reasonText, transliterateReports, withKoios)
 import Cardano.KERI.Deployment.RegistryWrite (leaveThrough, registryToken, resultKeysOf, withCommandTracing)

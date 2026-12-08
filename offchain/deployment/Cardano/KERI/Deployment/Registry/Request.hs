@@ -1,7 +1,7 @@
 {-# LANGUAGE LambdaCase #-}
 
 {- |
-Module      : Cardano.KERI.Deployment.RegistryRequest
+Module      : Cardano.KERI.Deployment.Registry.Request
 Description : Read a booked registration request back from its output
 
 A booking writes the record of a request as the inline datum of an output at the
@@ -9,7 +9,7 @@ application's address. A fold is given only that output's reference, so it reads
 the record back: the registry it names, the key, the refund address, the
 committed deposit and the deadline.
 -}
-module Cardano.KERI.Deployment.RegistryRequest (
+module Cardano.KERI.Deployment.Registry.Request (
     registrationOfDatum,
     registrationOfOutput,
 ) where

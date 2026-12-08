@@ -18,7 +18,7 @@ import Cardano.KERI.Deployment.KoiosRegistryRuntime (KoiosParts (..), koiosRegis
 import Cardano.KERI.Deployment.KoiosRuntime (KoiosReads (..))
 import Cardano.KERI.Deployment.KoiosSettlement (Settlement (..))
 import Cardano.KERI.Deployment.KoiosSubmission (Handoff (..), HandoffResult (..))
-import Cardano.KERI.Deployment.RegistryChain (ValidityEnd (..))
+import Cardano.KERI.Deployment.Registry.Chain (ValidityEnd (..))
 import Cardano.KERI.Deployment.RegistryCommand
 import Cardano.KERI.Deployment.RegistryCommandSpec (capturing)
 import Cardano.KERI.Deployment.RegistryProvider

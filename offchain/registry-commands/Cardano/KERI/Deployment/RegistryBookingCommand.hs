@@ -67,7 +67,7 @@ import Cardano.KERI.Deployment.KEL (InceptionExport (..), parseInceptionExport, 
 import Cardano.KERI.Deployment.KoiosRegistryRuntime (KoiosAccess (..), KoiosOpened (..), openKoios, openKoiosRuntime, renderKoiosStartFailure)
 import Cardano.KERI.Deployment.LiveRuntime (decodePaymentAddress)
 import Cardano.KERI.Deployment.Registry (DepositFloor (..), depositFloorTotal)
-import Cardano.KERI.Deployment.RegistryAdvance (
+import Cardano.KERI.Deployment.Registry.Advance (
     AdvanceEvent (..),
     AdvanceFailure (..),
     AdvanceRequest (..),
@@ -75,7 +75,7 @@ import Cardano.KERI.Deployment.RegistryAdvance (
     advanceRegistration,
     renderAdvanceRefusal,
  )
-import Cardano.KERI.Deployment.RegistryChain (
+import Cardano.KERI.Deployment.Registry.Chain (
     Attempt (..),
     AttemptStatus (..),
     Boundary (..),
@@ -91,8 +91,8 @@ import Cardano.KERI.Deployment.RegistryChain (
     txInOfReference,
  )
 import Cardano.KERI.Deployment.RegistryDerivation (DerivationAccess, blueprintFilePlaceholder, deriveDeployment, koiosDerivationAccess, renderDerivationRefusal)
-import Cardano.KERI.Deployment.RegistryFiles (ReferenceRecord (recordConfiguration))
-import Cardano.KERI.Deployment.RegistryFold (
+import Cardano.KERI.Deployment.Registry.Files (ReferenceRecord (recordConfiguration))
+import Cardano.KERI.Deployment.Registry.Fold (
     FoldCause (..),
     FoldEvent (..),
     FoldStopped (..),
@@ -114,20 +114,20 @@ import Cardano.KERI.Deployment.RegistryProvider (
     withKoios,
  )
 import Cardano.KERI.Deployment.RegistryReadback (Acquirer (..), Link (..), LinkFailure (..), Linked (..), Readback (..), Transition (..), TransitionEvidence (..), TransitionKind (..), readCheckpoint, verifyInstalledWriter, writerOf)
-import Cardano.KERI.Deployment.RegistryRegister (
+import Cardano.KERI.Deployment.Registry.Register (
     RegisterEvent (..),
     RegisterFailure (..),
     RegisterRequest (..),
     registerRegistration,
  )
-import Cardano.KERI.Deployment.RegistryReturn (
+import Cardano.KERI.Deployment.Registry.Return (
     ReturnCause (..),
     ReturnEvent (..),
     ReturnInput (..),
     ReturnStopped (..),
     returnBookedRequest,
  )
-import Cardano.KERI.Deployment.RegistryTransactions (ValidityPlan (..))
+import Cardano.KERI.Deployment.Registry.Transactions (ValidityPlan (..))
 import Cardano.KERI.Deployment.RegistryWrite (fieldsOfLines, refusedWithPlanned, writeRegistry)
 import Cardano.KERI.Deployment.Script (Blueprint, loadBlueprint)
 import Cardano.KERI.Deployment.TransactionRuntime (renderTransactionId, transactionId)

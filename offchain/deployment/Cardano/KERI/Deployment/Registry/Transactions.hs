@@ -2,7 +2,7 @@
 {-# LANGUAGE NumericUnderscores #-}
 
 {- |
-Module      : Cardano.KERI.Deployment.RegistryTransactions
+Module      : Cardano.KERI.Deployment.Registry.Transactions
 Description : The transactions that create a registry and register an identity in it
 
 The transactions of the registry's application, as pure builders a command can
@@ -20,7 +20,7 @@ transaction; the caller evaluates, signs and submits it. Every fee is the
 ledger's minimum for the transaction and the protocol parameters it is built
 under, for one signature of the paying party.
 -}
-module Cardano.KERI.Deployment.RegistryTransactions (
+module Cardano.KERI.Deployment.Registry.Transactions (
     -- * What a transaction is built against
     RegistryDeployment (..),
     RegistryReferences (..),

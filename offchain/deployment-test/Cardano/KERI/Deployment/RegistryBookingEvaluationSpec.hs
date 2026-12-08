@@ -57,7 +57,7 @@ import Cardano.KERI.Deployment.RegistryBookingShapeSpec (
     scenarioWith,
     single,
  )
-import Cardano.KERI.Deployment.RegistryTransactions
+import Cardano.KERI.Deployment.Registry.Transactions
 import Cardano.KERI.Deployment.RegistryTransactionsSpec (
     afterTx,
     built,

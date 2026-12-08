@@ -54,7 +54,7 @@ import Cardano.KERI.AID.Checkpoint.Wire (
 import Cardano.KERI.AID.E2E.Datum (mkInlineDatum)
 import Cardano.KERI.Deployment.KEL (InceptionExport (..))
 import Cardano.KERI.Deployment.Registry (RegistryScripts (..), RegistryTerms (..))
-import Cardano.KERI.Deployment.RegistryTransactions
+import Cardano.KERI.Deployment.Registry.Transactions
 import Cardano.KERI.Deployment.RegistryTransactionsSpec (
     ada,
     afterTx,

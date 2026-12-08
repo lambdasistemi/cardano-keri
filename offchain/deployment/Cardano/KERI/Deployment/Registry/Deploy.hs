@@ -3,7 +3,7 @@
 {-# LANGUAGE TupleSections #-}
 
 {- |
-Module      : Cardano.KERI.Deployment.RegistryDeploy
+Module      : Cardano.KERI.Deployment.Registry.Deploy
 Description : Create a fresh registry on a network, step by step
 
 A deployment is a fixed sequence of transactions paid by one wallet: publish the
@@ -23,7 +23,7 @@ Every transaction that settles is reported at once. A deployment that stops
 names what landed and what did not; it never resubmits a transaction, and a
 transaction it cannot see settle is reported as uncertain.
 -}
-module Cardano.KERI.Deployment.RegistryDeploy (
+module Cardano.KERI.Deployment.Registry.Deploy (
     -- * What a deployment is given
     DeployRequest (..),
 
@@ -70,7 +70,7 @@ import Cardano.KERI.Deployment.Registry (
     deriveAttestedRegistryScripts,
     deriveRegistryScripts,
  )
-import Cardano.KERI.Deployment.RegistryChain (
+import Cardano.KERI.Deployment.Registry.Chain (
     RegistryRuntime (..),
     TransactionUnconfirmed (..),
     ValidityEnd (..),
@@ -78,11 +78,11 @@ import Cardano.KERI.Deployment.RegistryChain (
     withMargin,
     withinUnits,
  )
-import Cardano.KERI.Deployment.RegistryFiles (
+import Cardano.KERI.Deployment.Registry.Files (
     ReferenceRecord (..),
     ScriptReference (..),
  )
-import Cardano.KERI.Deployment.RegistryTransactions (
+import Cardano.KERI.Deployment.Registry.Transactions (
     FundingRules,
     Payer (..),
     RegistryDeployment (..),

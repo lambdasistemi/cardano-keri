@@ -2,7 +2,7 @@
 {-# LANGUAGE OverloadedStrings #-}
 
 {- |
-Module      : Cardano.KERI.Deployment.RegistryFold
+Module      : Cardano.KERI.Deployment.Registry.Fold
 Description : Fold a booked registration into the registry, with a snapshot supplied by a named party
 
 Any party can fold a booked request: the registry's own signatures are what the transaction checks: the booking attested the
@@ -12,7 +12,7 @@ registry state the chain holds, the key must not be held, and the fold must
 still fit before the request's deadline. It sends one transaction and never
 retries: it stops and says how far that transaction got.
 -}
-module Cardano.KERI.Deployment.RegistryFold (
+module Cardano.KERI.Deployment.Registry.Fold (
     FoldInput (..),
     FoldEvent (..),
     Attempt (..),
@@ -28,7 +28,7 @@ import Cardano.KERI.AID.Application (ApplicationParameters (..), RegistrationDat
 import Cardano.KERI.AID.E2E.Datum (rawInlineData)
 import Cardano.KERI.AID.Release (ReleaseIdentity)
 import Cardano.KERI.Deployment.Registry (RegistryScripts (..), RegistryTerms (..))
-import Cardano.KERI.Deployment.RegistryChain (
+import Cardano.KERI.Deployment.Registry.Chain (
     Attempt (..),
     AttemptStatus (..),
     Loaded (..),
@@ -43,10 +43,10 @@ import Cardano.KERI.Deployment.RegistryChain (
     transactBudgeted,
     tryNode,
  )
-import Cardano.KERI.Deployment.RegistryFiles (ReferenceRecord)
-import Cardano.KERI.Deployment.RegistryRequest (registrationOfOutput)
-import Cardano.KERI.Deployment.RegistrySnapshot (Snapshot (..), snapshotHolds, snapshotRoot)
-import Cardano.KERI.Deployment.RegistryTransactions (
+import Cardano.KERI.Deployment.Registry.Files (ReferenceRecord)
+import Cardano.KERI.Deployment.Registry.Request (registrationOfOutput)
+import Cardano.KERI.Deployment.Registry.Snapshot (Snapshot (..), snapshotHolds, snapshotRoot)
+import Cardano.KERI.Deployment.Registry.Transactions (
     FoldPlan (..),
     Payer (..),
     RegistryDeployment (..),

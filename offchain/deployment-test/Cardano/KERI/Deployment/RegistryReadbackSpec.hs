@@ -50,13 +50,13 @@ import Cardano.KERI.AID.E2E.Datum (mkInlineDatum, rawInlineData)
 import Cardano.KERI.Deployment.KEL (InceptionExport (..), inceptionFromEvent)
 import Cardano.KERI.Deployment.ReferenceInception (Reference (..), loadReferences, pick, respell)
 import Cardano.KERI.Deployment.Registry (AttestedRegistry (..), RegistryScripts (..), deriveAttestedRegistryScripts)
-import Cardano.KERI.Deployment.RegistryAdvance (WriterMissing (..))
+import Cardano.KERI.Deployment.Registry.Advance (WriterMissing (..))
 import Cardano.KERI.Deployment.RegistryBookingShapeSpec (
     Scenario (..),
     foldAt,
     scenarioOf,
  )
-import Cardano.KERI.Deployment.RegistryChain (exportKey)
+import Cardano.KERI.Deployment.Registry.Chain (exportKey)
 import Cardano.KERI.Deployment.RegistryReadback (
     Link (..),
     LinkFailure (..),
@@ -69,7 +69,7 @@ import Cardano.KERI.Deployment.RegistryReadback (
     signedDigest,
     writerOf,
  )
-import Cardano.KERI.Deployment.RegistryTransactions (
+import Cardano.KERI.Deployment.Registry.Transactions (
     RegistryDeployment (..),
     applicationPolicyId,
     approval,

@@ -2,7 +2,7 @@
 {-# LANGUAGE OverloadedStrings #-}
 
 {- |
-Module      : Cardano.KERI.Deployment.RegistrySnapshot
+Module      : Cardano.KERI.Deployment.Registry.Snapshot
 Description : The keys a registry holds, as one party supplies them to a folder
 
 A fold must show the registry state it builds on: the keys the registry holds as
@@ -15,7 +15,7 @@ A key is written as the identifier's qualified text, 44 characters as the KEL
 spells it: those bytes are what the registry's state inserts, what a booking
 commits and what a fold looks up, so a key is one value in every layer.
 -}
-module Cardano.KERI.Deployment.RegistrySnapshot (
+module Cardano.KERI.Deployment.Registry.Snapshot (
     Snapshot (..),
     SnapshotError (..),
     snapshotRoot,
@@ -24,7 +24,7 @@ module Cardano.KERI.Deployment.RegistrySnapshot (
     decodeSnapshot,
 ) where
 
-import Cardano.KERI.Deployment.RegistryTransactions (registryRootOf)
+import Cardano.KERI.Deployment.Registry.Transactions (registryRootOf)
 import Control.Monad (forM_, unless, when, (>=>))
 import Data.Aeson (Value (..), object, (.=))
 import Data.Aeson qualified as Aeson

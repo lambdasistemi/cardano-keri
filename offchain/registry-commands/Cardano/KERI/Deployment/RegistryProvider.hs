@@ -27,7 +27,7 @@ module Cardano.KERI.Deployment.RegistryProvider (
 import Cardano.KERI.Deployment.KoiosRegistryRuntime (KoiosAccess (..), KoiosOpened)
 import Cardano.KERI.Deployment.KoiosSubmission (Handoff, renderHandoff)
 import Cardano.KERI.Deployment.NodeSocketRuntime (RegistryOpener)
-import Cardano.KERI.Deployment.RegistryChain (RegistryRuntime)
+import Cardano.KERI.Deployment.Registry.Chain (RegistryRuntime)
 import Cardano.KERI.Deployment.RegistryKeySource (OpenedSigner (..))
 import Cardano.Ledger.Address (Addr)
 import Control.Monad (forM_)

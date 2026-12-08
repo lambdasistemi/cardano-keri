@@ -15,11 +15,11 @@ module Cardano.KERI.Deployment.RegistryOneOutputSpec (spec) where
 import Cardano.Crypto.Hash (hashFromBytes)
 import Cardano.KERI.AID.Application (RegistrationData (..))
 import Cardano.KERI.Deployment.RegistryBookingChain
-import Cardano.KERI.Deployment.RegistryDeploy (DeployRequest (..), Deployed (..))
+import Cardano.KERI.Deployment.Registry.Deploy (DeployRequest (..), Deployed (..))
 import Cardano.KERI.Deployment.RegistryDeploySpec (Chain (..), deployOn, loadTestBlueprint, newChain, noFaults, pricedParameters, testTerms)
-import Cardano.KERI.Deployment.RegistryFold
-import Cardano.KERI.Deployment.RegistryReturn
-import Cardano.KERI.Deployment.RegistrySnapshot (Snapshot (..))
+import Cardano.KERI.Deployment.Registry.Fold
+import Cardano.KERI.Deployment.Registry.Return
+import Cardano.KERI.Deployment.Registry.Snapshot (Snapshot (..))
 import Cardano.Ledger.Address (Addr (..))
 import Cardano.Ledger.Alonzo.PParams (ppCollateralPercentageL)
 import Cardano.Ledger.Api.Tx (bodyTxL, txIdTx)

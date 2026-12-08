@@ -39,7 +39,7 @@ import Cardano.KERI.Deployment.RegistryBookingChain (
     registerRequestOf,
     runtimeOf,
  )
-import Cardano.KERI.Deployment.RegistryChain (
+import Cardano.KERI.Deployment.Registry.Chain (
     Observation (..),
     Refusal (..),
     RegistryRuntime (..),
@@ -47,8 +47,8 @@ import Cardano.KERI.Deployment.RegistryChain (
     foldWindow,
  )
 import Cardano.KERI.Deployment.RegistryDeploySpec (Chain (..), noFaults)
-import Cardano.KERI.Deployment.RegistryRegister (registerRegistration)
-import Cardano.KERI.Deployment.RegistryTransactions (Payer (..), ValidityPlan (..), publishReferenceScript)
+import Cardano.KERI.Deployment.Registry.Register (registerRegistration)
+import Cardano.KERI.Deployment.Registry.Transactions (Payer (..), ValidityPlan (..), publishReferenceScript)
 import Cardano.KERI.Deployment.SingularFunding (singularFundingRules)
 import Cardano.KERI.Deployment.TestNetworkTime (TestNetwork (..), testNetworkTime)
 import Cardano.KERI.Deployment.TransactionRuntime (TransactionRuntime (..), transactionId)

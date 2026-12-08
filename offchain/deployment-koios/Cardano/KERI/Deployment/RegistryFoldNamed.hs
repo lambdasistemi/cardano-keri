@@ -24,7 +24,7 @@ import Cardano.KERI.AID.Release (ReleaseIdentity)
 import Cardano.KERI.Deployment.KoiosRegistryRuntime (KoiosOpened (..))
 import Cardano.KERI.Deployment.Registry (RegistryScripts (..))
 import Cardano.KERI.Deployment.RegistryApplication (keriApplication)
-import Cardano.KERI.Deployment.RegistryChain (
+import Cardano.KERI.Deployment.Registry.Chain (
     Attempt (..),
     Loaded (..),
     Refusal,
@@ -34,9 +34,9 @@ import Cardano.KERI.Deployment.RegistryChain (
     transactBuilt,
     tryNode,
  )
-import Cardano.KERI.Deployment.RegistryFiles (ReferenceRecord)
+import Cardano.KERI.Deployment.Registry.Files (ReferenceRecord)
 import Cardano.KERI.Deployment.RegistryReplay (singularIdentity)
-import Cardano.KERI.Deployment.RegistryTransactions (RegistryDeployment (..), RegistryReferences (..))
+import Cardano.KERI.Deployment.Registry.Transactions (RegistryDeployment (..), RegistryReferences (..))
 import Cardano.KERI.Deployment.Script (Blueprint)
 import Cardano.Ledger.Address (Addr)
 import Cardano.Ledger.TxIn (TxIn)

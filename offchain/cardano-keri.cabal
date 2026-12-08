@@ -205,16 +205,16 @@ library deployment
     Cardano.KERI.Deployment.RefusalAt
     Cardano.KERI.Deployment.Registration
     Cardano.KERI.Deployment.Registry
-    Cardano.KERI.Deployment.RegistryAdvance
-    Cardano.KERI.Deployment.RegistryChain
-    Cardano.KERI.Deployment.RegistryDeploy
-    Cardano.KERI.Deployment.RegistryFiles
-    Cardano.KERI.Deployment.RegistryFold
-    Cardano.KERI.Deployment.RegistryRegister
-    Cardano.KERI.Deployment.RegistryRequest
-    Cardano.KERI.Deployment.RegistryReturn
-    Cardano.KERI.Deployment.RegistrySnapshot
-    Cardano.KERI.Deployment.RegistryTransactions
+    Cardano.KERI.Deployment.Registry.Advance
+    Cardano.KERI.Deployment.Registry.Chain
+    Cardano.KERI.Deployment.Registry.Deploy
+    Cardano.KERI.Deployment.Registry.Files
+    Cardano.KERI.Deployment.Registry.Fold
+    Cardano.KERI.Deployment.Registry.Register
+    Cardano.KERI.Deployment.Registry.Request
+    Cardano.KERI.Deployment.Registry.Return
+    Cardano.KERI.Deployment.Registry.Snapshot
+    Cardano.KERI.Deployment.Registry.Transactions
     Cardano.KERI.Deployment.ReleaseTerms
     Cardano.KERI.Deployment.Script
     Cardano.KERI.Deployment.SigningKeyCheck

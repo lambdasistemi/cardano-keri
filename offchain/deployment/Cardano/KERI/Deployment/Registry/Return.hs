@@ -1,5 +1,5 @@
 {- |
-Module      : Cardano.KERI.Deployment.RegistryReturn
+Module      : Cardano.KERI.Deployment.Registry.Return
 Description : Return a booked request after its deadline: the refund address is paid everything but the tip
 
 Anyone holding a booking output reference can return a request whose deadline the chain has
@@ -8,7 +8,7 @@ the registry's minimum tip, and the wallet that pays the transaction keeps the t
 the refund is an input of the command. After the transaction is signed it never retries: it
 stops and says how far the transaction got.
 -}
-module Cardano.KERI.Deployment.RegistryReturn (
+module Cardano.KERI.Deployment.Registry.Return (
     ReturnInput (..),
     ReturnEvent (..),
     ReturnCause (..),
@@ -20,7 +20,7 @@ module Cardano.KERI.Deployment.RegistryReturn (
 import Cardano.KERI.AID.Application (ApplicationParameters (..), RegistrationData (..))
 import Cardano.KERI.AID.Release (ReleaseIdentity)
 import Cardano.KERI.Deployment.Registry (RegistryScripts (..), RegistryTerms (..))
-import Cardano.KERI.Deployment.RegistryChain (
+import Cardano.KERI.Deployment.Registry.Chain (
     Attempt (..),
     AttemptStatus (..),
     Loaded (..),
@@ -34,9 +34,9 @@ import Cardano.KERI.Deployment.RegistryChain (
     transactBudgeted,
     tryNode,
  )
-import Cardano.KERI.Deployment.RegistryFiles (ReferenceRecord)
-import Cardano.KERI.Deployment.RegistryRequest (registrationOfOutput)
-import Cardano.KERI.Deployment.RegistryTransactions (
+import Cardano.KERI.Deployment.Registry.Files (ReferenceRecord)
+import Cardano.KERI.Deployment.Registry.Request (registrationOfOutput)
+import Cardano.KERI.Deployment.Registry.Transactions (
     Booking (..),
     RegistryDeployment (..),
     ValidityPlan,

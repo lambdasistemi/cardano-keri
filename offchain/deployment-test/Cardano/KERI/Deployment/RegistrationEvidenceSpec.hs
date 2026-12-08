@@ -50,7 +50,7 @@ import Cardano.KERI.Deployment.ReferenceInception (
     prefixCaseExport,
     respell,
  )
-import Cardano.KERI.Deployment.RegistryChain (exportKey)
+import Cardano.KERI.Deployment.Registry.Chain (exportKey)
 import Control.Monad ((>=>))
 import Data.ByteString qualified as BS
 import Data.Either (isLeft)

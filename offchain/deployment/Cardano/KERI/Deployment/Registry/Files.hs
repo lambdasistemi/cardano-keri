@@ -1,7 +1,7 @@
 {-# LANGUAGE OverloadedStrings #-}
 
 {- |
-Module      : Cardano.KERI.Deployment.RegistryFiles
+Module      : Cardano.KERI.Deployment.Registry.Files
 Description : The two files a registry deployment writes
 
 A deployment of a registry leaves two files. The release identity is the
@@ -17,7 +17,7 @@ registered identity.
 This is the one module of the deployment that touches the release identity's
 file codec: the commands take and give an identity through here.
 -}
-module Cardano.KERI.Deployment.RegistryFiles (
+module Cardano.KERI.Deployment.Registry.Files (
     -- * The reference-output record
     ScriptReference (..),
     ReferenceRecord (..),

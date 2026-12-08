@@ -18,7 +18,7 @@ module Cardano.KERI.Deployment.KoiosRuntime (
     wholeAnswers,
 ) where
 
-import Cardano.KERI.Deployment.RegistryChain (Observation (..))
+import Cardano.KERI.Deployment.Registry.Chain (Observation (..))
 import Cardano.Ledger.Address (AccountAddress, Addr)
 import Cardano.Ledger.Api.Tx (bodyTxL, txIdTx)
 import Cardano.Ledger.Api.Tx.Body (inputsTxBodyL, outputsTxBodyL)

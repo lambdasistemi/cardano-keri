@@ -19,7 +19,7 @@ module Cardano.KERI.Deployment.RegistryKoiosValidityEndSpec (spec) where
 import Cardano.KERI.Deployment.KoiosSettlement (koiosSettlement)
 import Cardano.KERI.Deployment.KoiosSettlementSpec (jsonBytes, okJson, pageAnswer)
 import Cardano.KERI.Deployment.KoiosStandIn (withStandIn)
-import Cardano.KERI.Deployment.RegistryChain (Observation (..), RegistryRuntime (..), ValidityEnd (..))
+import Cardano.KERI.Deployment.Registry.Chain (Observation (..), RegistryRuntime (..), ValidityEnd (..))
 import Cardano.KERI.Deployment.RegistryKoiosCommandSpec (
     Case (..),
     Hooks (..),

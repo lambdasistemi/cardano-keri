@@ -25,10 +25,10 @@ module Cardano.KERI.Deployment.RegistryReplay (
 
 import Cardano.KERI.AID.Application qualified as KERI
 import Cardano.KERI.Deployment.Registry (RegistryScripts (..))
-import Cardano.KERI.Deployment.RegistryChain (Loaded (..), Refusal (..), RegistryRuntime, findStateOutput, loadDeployment, tryNode)
-import Cardano.KERI.Deployment.RegistryFold (FoldCause (..), FoldDone, FoldEvent, FoldInput (..), FoldStopped (..), foldBookedRequest)
-import Cardano.KERI.Deployment.RegistrySnapshot (Snapshot (..))
-import Cardano.KERI.Deployment.RegistryTransactions (RegistryDeployment (..))
+import Cardano.KERI.Deployment.Registry.Chain (Loaded (..), Refusal (..), RegistryRuntime, findStateOutput, loadDeployment, tryNode)
+import Cardano.KERI.Deployment.Registry.Fold (FoldCause (..), FoldDone, FoldEvent, FoldInput (..), FoldStopped (..), foldBookedRequest)
+import Cardano.KERI.Deployment.Registry.Snapshot (Snapshot (..))
+import Cardano.KERI.Deployment.Registry.Transactions (RegistryDeployment (..))
 import Cardano.Ledger.Mary.Value (AssetName (..))
 import Cardano.Ledger.TxIn (TxId, TxIn (..))
 import Data.ByteString (ByteString)

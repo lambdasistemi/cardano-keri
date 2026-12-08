@@ -27,13 +27,13 @@ import Cardano.KERI.AID.E2E.Datum (rawInlineData)
 import Cardano.KERI.AID.Release (ReleaseIdentity (..))
 import Cardano.KERI.Deployment.RecordedHistory
 import Cardano.KERI.Deployment.RegistryBookingChain
-import Cardano.KERI.Deployment.RegistryChain (RegistryRuntime (..), txInOfReference)
-import Cardano.KERI.Deployment.RegistryDeploy (Deployed (..))
+import Cardano.KERI.Deployment.Registry.Chain (RegistryRuntime (..), txInOfReference)
+import Cardano.KERI.Deployment.Registry.Deploy (Deployed (..))
 import Cardano.KERI.Deployment.RegistryDeploySpec (noFaults, walletOutputs)
-import Cardano.KERI.Deployment.RegistryFold
+import Cardano.KERI.Deployment.Registry.Fold
 import Cardano.KERI.Deployment.RegistryReplay
-import Cardano.KERI.Deployment.RegistrySnapshot (Snapshot (..))
-import Cardano.KERI.Deployment.RegistryTransactions (registryRootOf)
+import Cardano.KERI.Deployment.Registry.Snapshot (Snapshot (..))
+import Cardano.KERI.Deployment.Registry.Transactions (registryRootOf)
 import Cardano.Ledger.Api.Tx (bodyTxL, txIdTx)
 import Cardano.Ledger.Api.Tx.Body (mintTxBodyL, outputsTxBodyL)
 import Cardano.Ledger.Api.Tx.Out (TxOut, addrTxOutL, coinTxOutL, valueTxOutL)

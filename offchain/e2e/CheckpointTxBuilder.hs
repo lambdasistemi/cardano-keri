@@ -230,13 +230,13 @@ import Cardano.KERI.Deployment.Registry (
     registryInitialFloor,
     registryMinimumDeposit,
  )
-import Cardano.KERI.Deployment.RegistryAdvance (planAdvanceFor)
-import Cardano.KERI.Deployment.RegistryChain (bookingDenominatorLimit, rotationDenominatorLimit)
-import Cardano.KERI.Deployment.RegistryDeploy qualified as Deploy
+import Cardano.KERI.Deployment.Registry.Advance (planAdvanceFor)
+import Cardano.KERI.Deployment.Registry.Chain (bookingDenominatorLimit, rotationDenominatorLimit)
+import Cardano.KERI.Deployment.Registry.Deploy qualified as Deploy
 import Cardano.KERI.Deployment.RegistryDerivation (deriveDeployment, koiosDerivationAccess, renderDerivationRefusal)
-import Cardano.KERI.Deployment.RegistryFiles qualified as Files
-import Cardano.KERI.Deployment.RegistryRequest (registrationOfOutput)
-import Cardano.KERI.Deployment.RegistryTransactions (
+import Cardano.KERI.Deployment.Registry.Files qualified as Files
+import Cardano.KERI.Deployment.Registry.Request (registrationOfOutput)
+import Cardano.KERI.Deployment.Registry.Transactions (
     Booking (..),
     ValidityPlan (..),
     mintingIndex,
@@ -247,7 +247,7 @@ import Cardano.KERI.Deployment.RegistryTransactions (
     scriptExUnits,
     tokenValue,
  )
-import Cardano.KERI.Deployment.RegistryTransactions qualified as Tx
+import Cardano.KERI.Deployment.Registry.Transactions qualified as Tx
 import Cardano.KERI.Deployment.RegistryWrite (registryToken)
 import Cardano.KERI.Deployment.Script (CheckpointTerms (..))
 import Cardano.KERI.Deployment.SingularFunding (singularFundingRules)
@@ -7699,7 +7699,7 @@ assertWindow world label moment receipt bundle needs = do
         fail (said <> "; at " <> show (round now :: Integer) <> " (epoch seconds): " <> Text.unpack (Text.intercalate "; " refusals) <> "; nothing is signed")
 
 {- | The time, in milliseconds since the epoch, at which the slot the chain's tip is in starts: the system start of the genesis the facade publishes plus the tip's slot times the
-slot's length. This is the chain's own time evidence, which @ckeri registry return@ reads (@returnWindow@, RegistryChain.hs: the deadline is reached when the tip's slot starts at or after it).
+slot's length. This is the chain's own time evidence, which @ckeri registry return@ reads (@returnWindow@, Registry/Chain.hs: the deadline is reached when the tip's slot starts at or after it).
 -}
 chainTipStartMs :: ExternalWorld -> IO Integer
 chainTipStartMs world = do

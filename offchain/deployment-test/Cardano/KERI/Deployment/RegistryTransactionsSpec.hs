@@ -93,7 +93,7 @@ import Cardano.KERI.Deployment.Registry (
     deriveRegistryScripts,
     registryInitialFloor,
  )
-import Cardano.KERI.Deployment.RegistryTransactions
+import Cardano.KERI.Deployment.Registry.Transactions
 import Cardano.KERI.Deployment.Script (
     CheckpointTerms (..),
     Observers (..),

@@ -1,5 +1,5 @@
 {- |
-Module      : Cardano.KERI.Deployment.RegistryRegister
+Module      : Cardano.KERI.Deployment.Registry.Register
 Description : Book a registration in a registry that @ckeri registry deploy@ created
 
 The controller's @kli export@ names the identity; the booking commits the
@@ -8,7 +8,7 @@ width, starting at the node's tip. Before it pays, it looks at what the chain
 alone shows for this registry: an active token of the identity at the
 checkpoint validator's address.
 -}
-module Cardano.KERI.Deployment.RegistryRegister (
+module Cardano.KERI.Deployment.Registry.Register (
     RegisterRequest (..),
     RegisterEvent (..),
     RegisterFailure (..),
@@ -24,7 +24,7 @@ import Cardano.KERI.AID.Checkpoint.ThresholdSpelling (longestThresholdText)
 import Cardano.KERI.AID.Release (ReleaseIdentity)
 import Cardano.KERI.Deployment.KEL (InceptionExport (..))
 import Cardano.KERI.Deployment.Registry (RegistryScripts (..), RegistryTerms (..), depositFloor, depositFloorTotal)
-import Cardano.KERI.Deployment.RegistryChain (
+import Cardano.KERI.Deployment.Registry.Chain (
     Attempt (..),
     AttemptStatus (..),
     Loaded (..),
@@ -44,8 +44,8 @@ import Cardano.KERI.Deployment.RegistryChain (
     transactPlain,
     tryNode,
  )
-import Cardano.KERI.Deployment.RegistryFiles (ReferenceRecord)
-import Cardano.KERI.Deployment.RegistryTransactions (
+import Cardano.KERI.Deployment.Registry.Files (ReferenceRecord)
+import Cardano.KERI.Deployment.Registry.Transactions (
     BookedRequest (..),
     RegistryDeployment (..),
     ValidityPlan,

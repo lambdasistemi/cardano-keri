@@ -1,7 +1,7 @@
 {-# LANGUAGE LambdaCase #-}
 
 {- |
-Module      : Cardano.KERI.Deployment.RegistryAdvance
+Module      : Cardano.KERI.Deployment.Registry.Advance
 Description : Advance a live checkpoint of a registry by the controller's signed rotation
 
 The controller's signed rotation export names the identity and carries the event, the controller's
@@ -12,7 +12,7 @@ must follow the checkpoint's, and the keys the rotation reveals must be the ones
 next-key commitments name. A refusal is made before anything is built, so the checkpoint output stays
 where it was.
 -}
-module Cardano.KERI.Deployment.RegistryAdvance (
+module Cardano.KERI.Deployment.Registry.Advance (
     AdvanceRequest (..),
     AdvanceEvent (..),
     AdvanceRefusal (..),
@@ -43,7 +43,7 @@ import Cardano.KERI.AID.E2E.Datum (rawInlineData)
 import Cardano.KERI.AID.Release (ReleaseIdentity, riMaxEquivocators)
 import Cardano.KERI.Deployment.KEL (RotationExport (..), RotationRefusal, jointRotationOverWriter, renderRotationRefusal, rotationOverWriter)
 import Cardano.KERI.Deployment.Registry (RegistryScripts (..))
-import Cardano.KERI.Deployment.RegistryChain (
+import Cardano.KERI.Deployment.Registry.Chain (
     Attempt (..),
     AttemptStatus (..),
     Loaded (..),
@@ -60,8 +60,8 @@ import Cardano.KERI.Deployment.RegistryChain (
     tryNode,
     txInOfReference,
  )
-import Cardano.KERI.Deployment.RegistryFiles (ReferenceRecord (..), ScriptReference (..))
-import Cardano.KERI.Deployment.RegistryTransactions (
+import Cardano.KERI.Deployment.Registry.Files (ReferenceRecord (..), ScriptReference (..))
+import Cardano.KERI.Deployment.Registry.Transactions (
     AttestedReferences (..),
     CheckpointMove (..),
     RegistryDeployment (..),

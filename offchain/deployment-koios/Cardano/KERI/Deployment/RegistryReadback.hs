@@ -52,9 +52,9 @@ import Cardano.KERI.AID.Checkpoint.Registration (proofTokenName)
 import Cardano.KERI.AID.E2E.Datum (rawInlineData)
 import Cardano.KERI.Deployment.AdvanceAttestationScripts (AdvanceAttestation (..))
 import Cardano.KERI.Deployment.Registry (RegistryScripts (..), RegistryTerms (registryMaxEquivocators))
-import Cardano.KERI.Deployment.RegistryAdvance (WriterMissing (..))
-import Cardano.KERI.Deployment.RegistryRequest (registrationOfOutput)
-import Cardano.KERI.Deployment.RegistryTransactions (
+import Cardano.KERI.Deployment.Registry.Advance (WriterMissing (..))
+import Cardano.KERI.Deployment.Registry.Request (registrationOfOutput)
+import Cardano.KERI.Deployment.Registry.Transactions (
     RegistryDeployment (..),
     applicationPolicyId,
     approval,

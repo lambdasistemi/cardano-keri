@@ -38,10 +38,10 @@ import Cardano.KERI.Deployment.Registry (
     deriveAttestedRegistryScripts,
     deriveRegistryScripts,
  )
-import Cardano.KERI.Deployment.RegistryChain (RegistryRuntime (..))
-import Cardano.KERI.Deployment.RegistryDeploy (releaseIdentityOf)
-import Cardano.KERI.Deployment.RegistryFiles (ReferenceRecord (..), ScriptReference (..))
-import Cardano.KERI.Deployment.RegistryTransactions (outputReferenceOf)
+import Cardano.KERI.Deployment.Registry.Chain (RegistryRuntime (..))
+import Cardano.KERI.Deployment.Registry.Deploy (releaseIdentityOf)
+import Cardano.KERI.Deployment.Registry.Files (ReferenceRecord (..), ScriptReference (..))
+import Cardano.KERI.Deployment.Registry.Transactions (outputReferenceOf)
 import Cardano.KERI.Deployment.ReleaseTerms (releaseCheckpointTerms, releaseMinimumAda, releaseTerminationCarrier)
 import Cardano.KERI.Deployment.Script (Blueprint, CheckpointTerms (..), Observers (..), ScriptArtifact (..), blueprintIsAttested, scriptHashBytes)
 import Cardano.Ledger.Api.Tx (bodyTxL)

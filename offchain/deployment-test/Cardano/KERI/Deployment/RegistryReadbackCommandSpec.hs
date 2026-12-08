@@ -23,19 +23,19 @@ import Cardano.KERI.AID.Release (ReleaseIdentity (..))
 import Cardano.KERI.CLI (Instructions (..), runInstructionsWith)
 import Cardano.KERI.Deployment.AdvanceAttestationScripts (AdvanceAttestation (..))
 import Cardano.KERI.Deployment.KEL (InceptionExport (..), StreamEvent (..), parseInceptionExport, replayJointExport, streamEvents)
-import Cardano.KERI.Deployment.RegistryAdvance (AdvanceRequest (..), Advanced (..), advanceRegistration)
+import Cardano.KERI.Deployment.Registry.Advance (AdvanceRequest (..), Advanced (..), advanceRegistration)
 import Cardano.KERI.Deployment.RegistryBookingChain qualified as Chain
 import Cardano.KERI.Deployment.RegistryBookingCommand (KoiosReadOpener, RegistryReadMode (..), RegistryResolver, registryReadMode)
 import Cardano.KERI.Deployment.RegistryBookingShapeSpec (Scenario (..))
-import Cardano.KERI.Deployment.RegistryChain (RegistryRuntime (..), deriveRecordedDeployment, txInOfReference)
+import Cardano.KERI.Deployment.Registry.Chain (RegistryRuntime (..), deriveRecordedDeployment, txInOfReference)
 import Cardano.KERI.Deployment.RegistryCommandSpec (capturing)
-import Cardano.KERI.Deployment.RegistryDeploy (Deployed (..), releaseIdentityOf)
+import Cardano.KERI.Deployment.Registry.Deploy (Deployed (..), releaseIdentityOf)
 import Cardano.KERI.Deployment.RegistryDeploySpec (noFaults, walletAddress)
-import Cardano.KERI.Deployment.RegistryFiles (
+import Cardano.KERI.Deployment.Registry.Files (
     ReferenceRecord (..),
     ScriptReference (..),
  )
-import Cardano.KERI.Deployment.RegistryFold (FoldDone (..), FoldInput (..), foldBookedRequest)
+import Cardano.KERI.Deployment.Registry.Fold (FoldDone (..), FoldInput (..), foldBookedRequest)
 import Cardano.KERI.Deployment.RegistryReadback (Acquirer (..), readCheckpoint, verifyInstalledWriter, writerOf)
 import Cardano.KERI.Deployment.RegistryReadbackSpec (
     Form (..),
@@ -56,10 +56,10 @@ import Cardano.KERI.Deployment.RegistryReadbackSpec (
     topsUp,
     worldOf,
  )
-import Cardano.KERI.Deployment.RegistryRegister (Registered (..), registerRegistration)
-import Cardano.KERI.Deployment.RegistrySnapshot (Snapshot (..))
+import Cardano.KERI.Deployment.Registry.Register (Registered (..), registerRegistration)
+import Cardano.KERI.Deployment.Registry.Snapshot (Snapshot (..))
 import Cardano.KERI.Deployment.RegistryTokenFixture (trapResolver)
-import Cardano.KERI.Deployment.RegistryTransactions (RegistryDeployment (..))
+import Cardano.KERI.Deployment.Registry.Transactions (RegistryDeployment (..))
 import Cardano.KERI.Deployment.RegistryTransactionsSpec (producedBy)
 import Cardano.KERI.Deployment.RegistryWrite (registryToken)
 import Cardano.KERI.Deployment.Script (ScriptArtifact (..), loadBlueprint, scriptHashBytes)

@@ -2,7 +2,7 @@
 {-# LANGUAGE TupleSections #-}
 
 {- |
-Module      : Cardano.KERI.Deployment.RegistryChain
+Module      : Cardano.KERI.Deployment.Registry.Chain
 Description : What booking and folding read of the chain, and how they refuse
 
 A registry is deployed by @ckeri registry deploy@, a registration is booked by
@@ -16,7 +16,7 @@ deployment.
 Every refusal says where it was made: by the command before any transaction, by
 the node's evaluation of a transaction, or by the ledger.
 -}
-module Cardano.KERI.Deployment.RegistryChain (
+module Cardano.KERI.Deployment.Registry.Chain (
     -- * The chain
     RegistryRuntime (..),
     TransactionUnconfirmed (..),
@@ -91,8 +91,8 @@ import Cardano.KERI.Deployment.Registry (
     deriveAttestedRegistryScripts,
     deriveRegistryScripts,
  )
-import Cardano.KERI.Deployment.RegistryFiles (ReferenceRecord (..), ScriptReference (..))
-import Cardano.KERI.Deployment.RegistryTransactions (
+import Cardano.KERI.Deployment.Registry.Files (ReferenceRecord (..), ScriptReference (..))
+import Cardano.KERI.Deployment.Registry.Transactions (
     Budgets,
     BuiltTransaction,
     FundingRules,

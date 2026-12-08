@@ -27,9 +27,9 @@ import Cardano.KERI.Deployment.RecordedHistory
 import Cardano.KERI.Deployment.Registry (RegistryTerms (..))
 import Cardano.KERI.Deployment.RegistryApplication
 import Cardano.KERI.Deployment.RegistryBookingChain
-import Cardano.KERI.Deployment.RegistryChain (RegistryRuntime (..))
+import Cardano.KERI.Deployment.Registry.Chain (RegistryRuntime (..))
 import Cardano.KERI.Deployment.RegistryDeploySpec (Chain (..), noFaults, pricedParameters)
-import Cardano.KERI.Deployment.RegistryTransactions (
+import Cardano.KERI.Deployment.Registry.Transactions (
     RegistryDeployment (..),
     RegistryReferences (..),
     applicationAddress,

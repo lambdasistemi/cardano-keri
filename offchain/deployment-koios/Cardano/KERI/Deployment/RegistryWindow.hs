@@ -19,7 +19,7 @@ module Cardano.KERI.Deployment.RegistryWindow (
 ) where
 
 import Cardano.KERI.Deployment.KoiosRuntime (wholeAnswers)
-import Cardano.KERI.Deployment.RegistryChain (Observation (..), RegistryRuntime (..), ValidityEnd (..))
+import Cardano.KERI.Deployment.Registry.Chain (Observation (..), RegistryRuntime (..), ValidityEnd (..))
 import Cardano.Node.Client.Provider (SlotNo)
 import Control.Exception (Exception, throwIO)
 import Control.Tracer (nullTracer)

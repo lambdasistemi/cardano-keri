@@ -597,6 +597,7 @@ library cli
     Cardano.KERI.CLI.Backend.Endpoint
     Cardano.KERI.CLI.Backend.Koios
     Cardano.KERI.CLI.Backend.Local
+    Cardano.KERI.CLI.SharedSettings
     Cardano.KERI.Deployment.Verify
 
 executable ckeri
@@ -653,6 +654,7 @@ test-suite deployment-tests
     Cardano.KERI.Deployment.LedgerEvaluation
     Cardano.KERI.Deployment.ManifestSpec
     Cardano.KERI.Deployment.ParityOracle.Capture
+    Cardano.KERI.Deployment.ReadSettingsBuiltSpec
     Cardano.KERI.Deployment.RecordedHistory
     Cardano.KERI.Deployment.ReferenceInception
     Cardano.KERI.Deployment.RegistrationEvidenceSpec
@@ -760,6 +762,7 @@ test-suite deployment-tests
     , plutus-core
     , plutus-ledger-api
     , plutus-ledger-api:plutus-ledger-api-testlib
+    , process
     , serialise
     , singular-registry
     , singular-registry:koios-http

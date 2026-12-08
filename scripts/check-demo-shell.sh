@@ -240,3 +240,39 @@ printf '```sh\nfrobnicate --now\n```\n' >"$work/runbook-control.md"
 absent=$(missing_in_shell "git+file://$repo?dir=offchain#demo" $(inside_words "$work/runbook-control.md"))
 [ "$absent" = frobnicate ] || die "control: a runbook line with a command the shell does not hold was not found (got '$absent'), so probe 6 cannot fail"
 echo "control 9: a runbook line with a command the shell does not hold is found"
+# ---- probe 7: demo-settings leaves what exists as it is, at the moment of writing
+# A look followed by a write is not enough: a link to nothing is not "existing" to a look and is followed by a write, and two runs can both look before either writes. The no-clobber
+# is the creation itself. Eight runs started together in an empty folder: exactly one wins; a link to nothing is refused and nothing is made at its target; a refusal names the file.
+atomic_dir=$work/settings-atomic
+settings_atomic_probe() { # settings_atomic_probe FLAKE-REFERENCE: the checks, in the shell of that reference
+  rm -rf "$atomic_dir"
+  mkdir -p "$atomic_dir/race" "$atomic_dir/link"
+  ln -s nowhere-at-all "$atomic_dir/link/singular.json"
+  nix develop --quiet --no-write-lock-file --ignore-environment --keep HOME --keep TERM "$1" --command bash -c '
+    set -eu
+    cd "$1/race"
+    for run in 1 2 3 4 5 6 7 8; do ( demo-settings > /dev/null 2>&1 && echo won >> "$1/winners" ) & done
+    wait
+    mapfile -t winners < "$1/winners"
+    [ "${#winners[@]}" -eq 1 ] || { echo "${#winners[@]} of 8 simultaneous runs wrote singular.json, not one" >&2; exit 1; }
+    refusal=$(demo-settings 2>&1 > /dev/null || true)
+    [[ $refusal == *singular.json* ]] || { echo "the refusal does not name the file: $refusal" >&2; exit 1; }
+    cd "$1/link"
+    if demo-settings > /dev/null 2>&1; then echo "demo-settings wrote through a link to nothing" >&2; exit 1; fi
+    [ ! -e "$1/link/nowhere-at-all" ] || { echo "demo-settings made a file at the target of the link" >&2; exit 1; }
+  ' bash "$atomic_dir"
+}
+rc=0
+settings_atomic_probe "git+file://$repo?dir=offchain#demo" 2>"$work/atomic.stderr" || rc=$?
+grep -v '^warning:' "$work/atomic.stderr" >"$work/atomic.filtered" || true
+{ [ "$rc" -eq 0 ] && [ ! -s "$work/atomic.filtered" ]; } || die "probe 7: demo-settings is not atomic (exit $rc): $(cat "$work/atomic.filtered")"
+echo "probe 7: demo-settings leaves a link to nothing alone, and of eight simultaneous runs exactly one writes"
+# control 10: the command as it was (a look, then a write) follows a link to nothing, so probe 7 fails
+cp -r "$work/copy" "$work/copy10"
+cp "$repo/offchain/flake.nix" "$work/copy10/offchain/flake.nix"
+cat >"$work/copy10/offchain/demo/demo-settings.sh" <<'LOOKTHENWRITE'
+if [ -e singular.json ]; then echo "demo-settings: singular.json exists here" >&2; exit 1; fi
+printf '{}\n' >singular.json
+LOOKTHENWRITE
+if settings_atomic_probe "path:$work/copy10?dir=offchain#demo" >/dev/null 2>&1; then die "control: a demo-settings that looks and then writes passed probe 7, so it cannot fail"; fi
+echo "control 10: a demo-settings that looks and then writes is found"

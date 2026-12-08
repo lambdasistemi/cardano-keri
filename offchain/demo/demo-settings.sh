@@ -37,14 +37,25 @@ if [ -n "$token" ] && ! [[ $token =~ ^[0-9a-f]{56}\.[0-9a-f]{64}$ ]]; then
   printf 'demo-settings: a state token is POLICY.NAME, each part in hex (56 and 64 characters); %s is not\n' "$token" >&2
   exit 2
 fi
-if [ -e singular.json ] && [ "$force" != yes ]; then
-  printf 'demo-settings: singular.json exists here and is left as it is; run it again with --force to replace it\n' >&2
-  exit 1
-fi
 text=$(printf '{\n  "koios-url": "https://preprod.koios.rest/api/v1",\n  "network-magic": 1')
 if [ -n "$token" ]; then
   text=$text$(printf ',\n  "state-token": "%s"' "$token")
 fi
 text=$text$(printf '\n}')
-printf '%s\n' "$text" >singular.json || { printf 'demo-settings: cannot write singular.json here\n' >&2; exit 1; }
+if [ "$force" = yes ]; then
+  # told to replace: the redirection that truncates
+  printf '%s\n' "$text" >|singular.json || { printf 'demo-settings: cannot write singular.json here\n' >&2; exit 1; }
+else
+  # not told: the file is created, or the command refuses. With noclobber the shell creates the file exclusively (O_EXCL), so there is no moment between a look and a write
+  # in which another run or a link can make the write land on something that exists: a file, a file made a moment ago, a link, even a link to nothing, is left as it is
+  set -o noclobber
+  if ! { printf '%s\n' "$text" >singular.json; } 2>/dev/null; then
+    if [ -e singular.json ] || [ -L singular.json ]; then
+      printf 'demo-settings: singular.json exists here and is left as it is; run it again with --force to replace it\n' >&2
+    else
+      printf 'demo-settings: cannot write singular.json here\n' >&2
+    fi
+    exit 1
+  fi
+fi
 printf 'demo-settings: wrote singular.json:\n%s\n' "$text"

@@ -143,11 +143,10 @@ there is nothing to redeem.
 The deposit answers that case only, paying to register someone else's
 identifier. Taking an identifier over with a leaked historical key, by a
 forked rotation built from an old state and registered or advanced on
-chain, is the case of principle XIV and not of the deposit. The
-implementation of that principle in the validators, the builders and
-`ckeri` is tracked in
-[issue #629](https://github.com/lambdasistemi/cardano-keri/issues/629),
-which was open when this corollary was amended.
+chain, is the case of principle XIV and not of the deposit. Registries
+created since
+[PR #630](https://github.com/lambdasistemi/cardano-keri/pull/630)
+enforce that principle; older registries do not.
 
 **Corollary — consumers disambiguate by use, not by existence.** Where
 two UTxOs project one AID, the resolution rule prefers the projection

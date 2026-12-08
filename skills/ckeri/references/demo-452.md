@@ -106,9 +106,9 @@ The command asks `Vault passphrase:` (hidden), then works: nine transactions, on
 registry deploy success ................................................ 16.9s
 ```
 
-and the receipt, a JSON document of about **386 lines**. **The value to keep is `stateToken`** (`POLICY.NAME`, two hex words joined by a dot, 56 and 64 characters; it is about a quarter of the way down the receipt, so it has scrolled out of view: use the terminal's search, or scroll up). The receipt also names `"outcome": "success"` and the nine `steps`. The deploy also writes `reference-outputs.json` and `release-identity.json` beside the vaults: nothing later needs them. Observed cost: 12.4 tADA net, and eight outputs worth 395.5 tADA created for the controller itself (the funding table, step 1). Mistakes: `scripts-refused: booking-attestation compiled code not found in production blueprint` means the shell does not hold the blueprint of its own build (a shell older than this page: stop and say so); `partially configured write: missing --koios-url` means `singular.json` is not in the folder the shell was entered from.
+and then a short summary: the command, `success` and the time it took, then **the value to keep, `stateToken`** (`POLICY.NAME`, two hex words joined by a dot, 56 and 64 characters), and one line `receipt:` naming the file that holds the whole receipt (a JSON document of about **386 lines** under the state directory's receipts; it also names `"outcome": "success"` and the nine `steps`). When the output is not a terminal, the whole receipt is printed instead. The deploy also writes `reference-outputs.json` and `release-identity.json` beside the vaults: nothing later needs them. Observed cost: 12.4 tADA net, and eight outputs worth 395.5 tADA created for the controller itself (the funding table, step 1). Mistakes: `scripts-refused: booking-attestation compiled code not found in production blueprint` means the shell does not hold the blueprint of its own build (a shell older than this page: stop and say so); `partially configured write: missing --koios-url` means `singular.json` is not in the folder the shell was entered from.
 
-**Put the state token into the file.** The person opens `singular.json` and adds one line, the value from the receipt:
+**Put the state token into the file.** The person opens `singular.json` and adds one line, the `stateToken` value the summary shows:
 
 ```json
 {
@@ -175,7 +175,7 @@ Asks `Passcode:` once and prints nothing else. It writes **one file in the folde
 **Before the first booking, send four short messages of their own, one idea each, before the command:**
 
 1. The whole order, with the two requests named, before the person starts any clock: "book request 1, book request 2, fold request 1, the fold of request 2 is refused, the early return of request 2 is refused, the return of request 2 after its deadline, then two more booking attempts that are refused, and a final read of the checkpoint." Say why the identifier is booked twice: the second booking is the one the fold refuses and the one returned after its deadline. (Do not fold after the first booking.)
-2. "One booking is two transactions, so the receipt will show two: first the premint, the proof of your identifier (fees about 2.13 million lovelace), then the booking itself (fees about 2.49 million). The booking locks 60.5 tADA."
+2. "One booking is two transactions, so the receipt file will show two: first the premint, the proof of your identifier (fees about 2.13 million lovelace), then the booking itself (fees about 2.49 million). The booking locks 60.5 tADA."
 3. "A booking can be folded until the deadline printed by its own receipt (`deadline-ms`): about the registry's process time after it lands, four minutes with the terms of step 2, about a minute and a half for a given registry. Request 2 is booked and request 1 folded within that window; the person reads the passphrase prompts as part of the time."
 4. The deposit sentence: "If your booking is folded, your 59 test ADA stays in the checkpoint, and the guides describe no way for you to take it back."
 
@@ -185,7 +185,7 @@ Costs, measured (local chain): locks one **request of 60,500,000 lovelace** (dep
 ckeri registry register --vault controller.vault --kli-export <EXPORT_FILE>
 ```
 
-Asks `Vault passphrase:` (hidden). Expected (observed): the prompt, then `registry register success ........ 5.2s` and a receipt of about 127 lines. **Keep from the receipt**: `booking-output` (`TXID#0`, "request 1"; the third line of the receipt) and `deadline-ms` (after the `bundle` block, about line 40). Also in it: `booking-transaction`, `booking-fee`, `premint-fee`, and a `note` that this checks the registry's checkpoint address only. Mistakes: `cannot read the vault file PATH: it does not exist` (wrong folder or vault name); `kli-export-invalid` (the export lacks the witnessed receipts); `ckeri: missing --state-token` (the file lacks the state token: step 2).
+Asks `Vault passphrase:` (hidden). Expected (observed): the prompt, then `registry register success ........ 5.2s` and a summary that shows **the two values to keep**: `booking-output` (`TXID#0`, "request 1") and `deadline-ms`, and the line `receipt:` naming the file with the whole receipt (about 127 lines). Also in that file: `booking-transaction`, `booking-fee`, `premint-fee`, and a `note` that this checks the registry's checkpoint address only. Mistakes: `cannot read the vault file PATH: it does not exist` (wrong folder or vault name); `kli-export-invalid` (the export lacks the witnessed receipts); `ckeri: missing --state-token` (the file lacks the state token: step 2).
 
 ## Step 5. Book the same identifier a second time, before any fold (signs and spends, controller)
 
@@ -199,7 +199,7 @@ Quickly: the fold of request 1 must land before the deadline printed by step 4 (
 ckeri registry fold --vault folder.vault --pending <REQUEST_1>
 ```
 
-Asks `Vault passphrase:` (hidden). Expected (observed, 9.6 s): `registry fold success`, a receipt with `fold-transaction`, `fold-fee` (1,275,716 lovelace measured locally; the preprod fee of 5 December was 709,543; the folder keeps the 500,000 tip), `folded` listing request 1's output, `"left": "0"`. Check: `folded[0].output` equals request 1. The `key` of a folded entry is a long hex string: the identifier as bytes (the ASCII of the identifier, in hex), the key under which the registry holds it; the same hex is in the "already registered" refusal of step 10. If the deadline passed: the fold is refused; start again from step 4 with a fresh booking.
+Asks `Vault passphrase:` (hidden). Expected (observed, 9.6 s): `registry fold success`, a summary with `fold-transaction`, `fold-fee` (1,275,716 lovelace measured locally; the preprod fee of 5 December was 709,543; the folder keeps the 500,000 tip), `left` `0`; the file the `receipt:` line names also has `folded`, listing request 1's output. Check, in that file: `folded[0].output` equals request 1. The `key` of a folded entry is a long hex string: the identifier as bytes (the ASCII of the identifier, in hex), the key under which the registry holds it; the same hex is in the "already registered" refusal of step 10. If the deadline passed: the fold is refused; start again from step 4 with a fresh booking.
 
 ## Step 7. Row a: the fold refuses the duplicate (signs nothing)
 
@@ -229,7 +229,7 @@ Observed, exit 10, before any transaction: `deadline-not-reached: the request's 
 sleep <SECONDS>
 ```
 
-(`<SECONDS>` is the time left from step 8 plus 30, that is, until request 2's deadline printed by step 5; the command signs and spends nothing.) Then the return command of step 8 again, unchanged. Expected (observed, exit 0, 3.5 s): `registry return success`, and in the receipt `return-transaction`, `refund-address` (the controller's), **`refund-lovelace` 60,000,000**, **`tip-lovelace` 500,000**, `return-fee` (787,127 measured; 449,622 on preprod on 5 December), `return-request` equal to request 2. Ask for the three values to record: the return transaction, the refund and the tip.
+(`<SECONDS>` is the time left from step 8 plus 30, that is, until request 2's deadline printed by step 5; the command signs and spends nothing.) Then the return command of step 8 again, unchanged. Expected (observed, exit 0, 3.5 s): `registry return success`, and in the summary `return-transaction`, `refund-address` (the controller's), **`refund-lovelace` 60,000,000**, **`tip-lovelace` 500,000**, `return-fee` (787,127 measured; 449,622 on preprod on 5 December), `return-request` equal to request 2. Ask for the three values to record: the return transaction, the refund and the tip.
 
 ## Step 10. Rows b and c: a further booking is refused, and so is a deposit below the floor (signs nothing)
 

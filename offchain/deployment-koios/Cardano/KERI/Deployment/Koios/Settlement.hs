@@ -11,7 +11,7 @@ the window and a poll that sees the output then still settles. One read of
 inclusion is not settlement, and none is made. A wait that ends without the
 output, or a read inside it that cannot be completed, leaves the transaction
 not known to have settled, and nothing is built, signed or resent. The result
-names the end of the window as the time after which to look again. Nothing
+names the end of the window, when there is one, as the time after which to look again. Nothing
 calls this yet.
 -}
 module Cardano.KERI.Deployment.Koios.Settlement (
@@ -47,7 +47,7 @@ import Singular.Registry.LedgerProvider (
     Network,
     ReadFailure,
  )
-import Singular.Registry.NetworkTime (NetworkTime, NetworkTimeFailure, slotStartMs)
+import Singular.Registry.NetworkTime (NetworkTime, slotStartMs)
 import Singular.Registry.TimeSource (TimeSource)
 import Singular.Registry.Wait (WaitFailure (..))
 
@@ -56,8 +56,8 @@ data Unsettlement = Unsettlement
     { unsettledTransaction :: !TxId
     , unsettledBy :: !ConfirmationFailure
     -- ^ Singular's reason: the wait ended, or the read that stopped
-    , unsettledDeadlineMs :: !Integer
-    {- ^ the end of the window, in POSIX milliseconds: the validity end plus two
+    , unsettledDeadlineMs :: !(Maybe Integer)
+    {- ^ the end of the window, in POSIX milliseconds, when the transaction has a validity end the pinned network time can place: that end plus two
     minutes, the time after which to look again; computed from the transaction
     alone, whatever was read
     -}
@@ -78,21 +78,16 @@ data Settlement
 data Refusal
     = -- | no output to see, as Singular names it
       TransactionWithoutOutput !ConfirmationFailure
-    | -- | no validity end, so no window: the registry builders always set one
-      TransactionWithoutValidityEnd !TxId
-    | -- | the validity end lies beyond the pinned network time, so it has no instant
-      TransactionValidityEndOutOfTime !TxId !NetworkTimeFailure
     deriving stock (Show)
 
 {- | Wait for the first output of a transaction to be visible under its exact
-reference. A transaction without outputs, without a validity end, or whose
-validity end the pinned network time cannot place, is refused by name, before
-any read.
+reference. A transaction without outputs is refused by name, before any read. A transaction without a validity end, or whose validity end the pinned
+network time cannot place, is waited for as Singular's confirmation waits for it, and its unsettled result carries no end of the window.
 
-The end of the window is computed from the transaction alone: the start of the
+The end of the window, when there is one, is computed from the transaction alone: the start of the
 slot its validity ends in, under the network time given, plus the two minutes
 of the window. It needs no read, so no read can fail or fall back to another
-instant, and every unsettled result carries it. Singular's confirmation makes
+instant, and the unsettled result of such a transaction carries it. Singular's confirmation makes
 the reads it makes and no others.
 -}
 settleTransaction ::
@@ -105,26 +100,26 @@ settleTransaction ::
     m (Either Refusal Settlement)
 settleTransaction time runtime provider network tx
     | null (tx ^. bodyTxL . outputsTxBodyL) = pure (Left (TransactionWithoutOutput (ConfirmationNoOutput identity)))
-    | otherwise = case invalidHereafter (tx ^. bodyTxL . vldtTxBodyL) of
-        SNothing -> pure (Left (TransactionWithoutValidityEnd identity))
-        SJust upper -> case slotStartMs time upper of
-            Left failure -> pure (Left (TransactionValidityEndOutOfTime identity failure))
-            Right start -> do
-                confirmed <- confirmTransaction runtime provider network tx
-                pure . Right $ case confirmed of
-                    Right () -> Settled
-                    Left failure ->
-                        NotSettled
-                            Unsettlement
-                                { unsettledTransaction = identity
-                                , unsettledBy = failure
-                                , unsettledDeadlineMs = start + 120_000
-                                , unsettledBoundSeconds = case failure of
-                                    ConfirmationWaitFailure waited -> Just (waitBound waited)
-                                    _ -> Nothing
-                                }
+    | otherwise = do
+        confirmed <- confirmTransaction runtime provider network tx
+        pure . Right $ case confirmed of
+            Right () -> Settled
+            Left failure ->
+                NotSettled
+                    Unsettlement
+                        { unsettledTransaction = identity
+                        , unsettledBy = failure
+                        , unsettledDeadlineMs = deadline
+                        , unsettledBoundSeconds = case failure of
+                            ConfirmationWaitFailure waited -> Just (waitBound waited)
+                            _ -> Nothing
+                        }
   where
     identity = txIdTx tx
+    -- the end of the window, from the transaction alone; a transaction with no validity end, or one the network time cannot place, has none
+    deadline = case invalidHereafter (tx ^. bodyTxL . vldtTxBodyL) of
+        SJust upper -> either (const Nothing) (Just . (+ 120_000)) (slotStartMs time upper)
+        SNothing -> Nothing
 
 {- | The settlement over a Koios client: every read is Singular's Koios
 provider's, and an answer the service marks as partial is refused as one.
@@ -153,5 +148,5 @@ renderUnsettlement unsettlement =
         <> lookAgain (unsettledDeadlineMs unsettlement)
         <> maybe "" bounded (unsettledBoundSeconds unsettlement)
   where
-    lookAgain deadline = ", and look again after " <> T.pack (show deadline) <> " ms since the epoch"
+    lookAgain = maybe "" (\deadline -> ", and look again after " <> T.pack (show deadline) <> " ms since the epoch")
     bounded seconds = " (the wait was bounded at " <> T.pack (show seconds) <> " s)"

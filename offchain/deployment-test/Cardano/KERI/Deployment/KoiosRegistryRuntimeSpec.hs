@@ -290,7 +290,7 @@ settlementSpec = describe "the settlement of a transaction handed over" $ do
             Unsettlement
                 { unsettledTransaction = first
                 , unsettledBy = ConfirmationNoOutput first
-                , unsettledDeadlineMs = 1_700_000_120_000
+                , unsettledDeadlineMs = Just 1_700_000_120_000
                 , unsettledBoundSeconds = Just 150
                 }
     it "is read of the transaction as it was handed over, the first of two, whichever was handed over last" $ do
@@ -312,12 +312,12 @@ settlementSpec = describe "the settlement of a transaction handed over" $ do
             Right () -> expectationFailure "an unsettled transaction was observed"
 
     it "is refused by name when the settlement refuses the transaction" $ do
-        let refusal = TransactionWithoutValidityEnd first
+        let refusal = TransactionWithoutOutput (ConfirmationNoOutput first)
         ref <- newIORef []
         runtime <- koiosRegistryRuntime ((scripted ref (Handoff first 1 Accepted) Settled){partSettle = \_ -> pure (Left refusal)})
         _ <- trSubmit (rtTransactions runtime) firstTx
         outcome <- try @SomeException (trObserve (rtTransactions runtime) first)
-        either show (const "observed") outcome `shouldSatisfy` ("TransactionWithoutValidityEnd" `isInfixOf`)
+        either show (const "observed") outcome `shouldSatisfy` ("TransactionWithoutOutput" `isInfixOf`)
 
     it "is refused by name, and nothing is read, for a transaction that was never handed over" $ do
         (outcome, performed) <- observedAfter Settled [firstTx] second

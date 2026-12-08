@@ -359,7 +359,7 @@ expectUnsettled tx bound causeOk = \case
     Right (NotSettled unsettled) -> do
         unsettledTransaction unsettled `shouldBe` txIdTx tx
         unsettledBy unsettled `shouldSatisfy` causeOk
-        unsettledDeadlineMs unsettled `shouldBe` windowEnd
+        unsettledDeadlineMs unsettled `shouldBe` Just windowEnd
         unsettledBoundSeconds unsettled `shouldBe` bound
         let wording = renderUnsettlement unsettled
         wording `shouldSatisfy` T.isInfixOf (Wire.txIdHex (txIdTx tx))
@@ -544,13 +544,12 @@ scriptedSpec = describe "over a scripted provider and a scripted clock" $ do
             outBounds outcome `shouldBe` []
             outBounds outcome `shouldBe` []
     describe "a transaction without a validity end" $ do
-        it "is refused by name, though its first output is visible, and nothing is read" $ do
+        it "is waited for as Singular's confirmation waits for it: settled when its first output is visible, and its result carries no end of the window" $ do
             outcome <- settleScripted startClock 1_000 (visibleFrom withoutValidityEnd (Just startClock)) withoutValidityEnd
             case outResult outcome of
-                Left (TransactionWithoutValidityEnd identity) -> identity `shouldBe` txIdTx withoutValidityEnd
-                other' -> expectationFailure ("not refused by name: " <> describeEither other')
-            outEvents outcome `shouldBe` []
-            outBounds outcome `shouldBe` []
+                Right Settled -> pure ()
+                other' -> expectationFailure ("not settled: " <> describeEither other')
+            outEvents outcome `shouldSatisfy` (not . null)
   where
     permitted event = case event of
         Acquired _ -> True
@@ -639,12 +638,12 @@ koiosSpec = describe "over the Koios provider on an in-memory client" $ do
             Left (TransactionWithoutOutput (ConfirmationNoOutput identity)) -> identity `shouldBe` txIdTx withoutOutputs
             other' -> expectationFailure ("not refused by name: " <> describeEither other')
         calls `shouldBe` []
-    it "refuses a transaction without a validity end by name, though the service shows its output, and asks the service nothing" $ do
+    it "waits for a transaction without a validity end as Singular's confirmation does: settled when the service shows its output" $ do
         (result, calls) <- koiosRun withoutValidityEnd (Shown withoutValidityEnd (Just startClock) [0, 1])
         case result of
-            Left (TransactionWithoutValidityEnd identity) -> identity `shouldBe` txIdTx withoutValidityEnd
-            other' -> expectationFailure ("not refused by name: " <> describeEither other')
-        calls `shouldBe` []
+            Right Settled -> pure ()
+            other' -> expectationFailure ("not settled: " <> describeEither other')
+        calls `shouldSatisfy` (not . null)
   where
     isBackendFailure = \case
         ConfirmationReadFailure (BackendReadFailure _) -> True

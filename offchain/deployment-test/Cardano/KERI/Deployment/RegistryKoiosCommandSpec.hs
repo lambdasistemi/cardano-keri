@@ -729,7 +729,7 @@ settlementSpec = describe "a transaction the provider accepted" $ do
                         Unsettlement
                             { unsettledTransaction = transactionId tx
                             , unsettledBy = ConfirmationNoOutput (transactionId tx)
-                            , unsettledDeadlineMs = 1_700_000_120_000
+                            , unsettledDeadlineMs = Just 1_700_000_120_000
                             , unsettledBoundSeconds = Nothing
                             }
             -- the premint is seen to settle; the booking is accepted and not seen

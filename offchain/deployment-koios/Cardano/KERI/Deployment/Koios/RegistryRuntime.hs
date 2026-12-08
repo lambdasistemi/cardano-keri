@@ -38,6 +38,7 @@ import Cardano.KERI.Deployment.Koios.Runtime (Acquire, KoiosFailure (..), KoiosR
 import Cardano.KERI.Deployment.Koios.Settlement (
     Refusal,
     Settlement (..),
+    Unsettlement (..),
     koiosSettlement,
     renderUnsettlement,
  )
@@ -180,7 +181,7 @@ koiosRegistryRuntime parts = do
                                 ( TransactionUnconfirmed
                                     txId
                                     ( renderUnsettlement unsettlement
-                                        <> "; the wait ends two minutes after the transaction's validity end and its last poll may run a few seconds after that"
+                                        <> maybe "" (const "; the wait ends two minutes after the transaction's validity end and its last poll may run a few seconds after that") (unsettledDeadlineMs unsettlement)
                                     )
                                 )
                         Left refusal -> throwIO (SettlementRefused refusal)

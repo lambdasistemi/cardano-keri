@@ -26,13 +26,15 @@ module Cardano.KERI.Deployment.Koios.RegistryRuntime (
     openKoiosRuntime,
     KoiosOpened (..),
     openKoios,
+    openProvider,
+    acquireLatest,
     HandoffUncertain (..),
     ObservationFailed (..),
 ) where
 
 import Cardano.Crypto.DSIGN.Class (SignKeyDSIGN)
 import Cardano.Crypto.DSIGN.Ed25519 (Ed25519DSIGN)
-import Cardano.KERI.Deployment.Koios.Runtime (KoiosReads (..), koiosReads, overlayReads, wholeAnswers)
+import Cardano.KERI.Deployment.Koios.Runtime (Acquire, KoiosFailure (..), KoiosReads (..), koiosReads, overlayReads, wholeAnswers)
 import Cardano.KERI.Deployment.Koios.Settlement (
     Refusal,
     Settlement (..),
@@ -41,7 +43,7 @@ import Cardano.KERI.Deployment.Koios.Settlement (
  )
 import Cardano.KERI.Deployment.Koios.Submission (Handoff (..), HandoffResult (..), renderHandoff, submitHandoff)
 import Cardano.KERI.Deployment.Registry.Chain (RegistryRuntime (..), TransactionUnconfirmed (..), ValidityEnd (..), tryNode)
-import Cardano.KERI.Deployment.Registry.Window (koiosValidityEnd, resolveTimeSource)
+import Cardano.KERI.Deployment.Registry.Window (resolveTimeSource, validityEndIn)
 import Cardano.KERI.Deployment.SingularFunding (singularFundingRules)
 import Cardano.KERI.Deployment.TransactionRuntime (
     TransactionRuntime (..),
@@ -76,6 +78,7 @@ import Singular.Provider.Koios.Wire qualified as Wire
 import Singular.Registry.Confirmation (newIOConfirmationRuntime)
 import Singular.Registry.Evidence (NoWitness)
 import Singular.Registry.LedgerProvider (AcquireFailure, Acquisition (..), LedgerProvider (..), Network (..), ReadFailure (..), Session)
+import Singular.Registry.LedgerProvider qualified as Provider (Network)
 import Singular.Registry.NetworkTime (NetworkTimeFailure (..), validateNetworkTime)
 import Singular.Registry.Signing (SignedTx, assembleSigned)
 import Singular.Registry.TimeSource (TimeSource (..))
@@ -245,12 +248,12 @@ openKoios report access = do
                             let client = Koios defaultClientConfig live
                             confirmation <- newIOConfirmationRuntime
                             staged <- newIORef []
-                            providerRuntime <- newIORuntime mempty (\_ -> pure ())
-                            let provider = koiosProvider providerRuntime (Network magic) (pure (Right source)) client{koiosTransport = wholeAnswers (koiosTransport client)}
+                            provider <- openProvider client source (Network magic)
+                            let latest = acquireLatest provider (Network magic)
                             runtime <-
                                 koiosRegistryRuntime
                                     KoiosParts
-                                        { partReads = overlayReads staged time (koiosReads client time clock)
+                                        { partReads = overlayReads staged time (koiosReads client latest time clock)
                                         , partSign = \tx ->
                                             case koiosSigningKey access of
                                                 SignerExternal{} -> pure (Right tx)
@@ -259,7 +262,7 @@ openKoios report access = do
                                         , partSettle = koiosSettlement client time (pure (Right source)) (Network magic) confirmation
                                         , partReport = report
                                         , partClock = clock
-                                        , partWindow = koiosValidityEnd client (pure (Right source)) (Network magic)
+                                        , partWindow = latest validityEndIn
                                         }
                             pure
                                 (Right KoiosOpened{openedRuntime = runtime, openedTransactions = Client.txCbor client >=> either (throwIO . userError . show) (pure . map (\t -> (Wire.txCborId t, Wire.txCborTx t))), openedStage = \tx -> modifyIORef' staged (<> [tx]), openedAcquire = acquire provider (Latest (Network magic))})
@@ -276,3 +279,15 @@ signerKey magic = \case
     SignerVaultOpened (OpenedVault wallet) -> pure (walletSignKey wallet)
     SignerVault _ _ -> ioError (userError "the vault was not opened before the run signed")
     SignerExternal{} -> ioError (userError "an external signer signs elsewhere: the bundle it signs is written by the staged run, which this runtime does not carry")
+
+{- | The Koios provider over a client: Singular's provider, with the client's answers taken whole or refused. The answer of a call that is not paged
+and signals that it is partial (the status 206, a range that is not the rows) is refused, and no read is made of it.
+-}
+openProvider :: Koios IO -> TimeSource -> Provider.Network -> IO (LedgerProvider NoWitness IO)
+openProvider client source network = do
+    runtime <- newIORuntime mempty (\_ -> pure ())
+    pure (koiosProvider runtime network (pure (Right source)) client{koiosTransport = wholeAnswers (koiosTransport client)})
+
+-- | A session of the latest chain state of the provider, for the length of the action; one that cannot be acquired stops the read.
+acquireLatest :: LedgerProvider NoWitness IO -> Provider.Network -> Acquire
+acquireLatest provider network body = acquire provider (Latest network) body >>= either (throwIO . ProviderNotAcquired) pure

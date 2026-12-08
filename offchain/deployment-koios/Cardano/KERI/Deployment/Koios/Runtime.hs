@@ -1,3 +1,6 @@
+{-# LANGUAGE LambdaCase #-}
+{-# LANGUAGE RankNTypes #-}
+
 {- |
 Module      : Cardano.KERI.Deployment.Koios.Runtime
 Description : The read side of the Koios instance of 'RegistryRuntime'
@@ -16,6 +19,8 @@ module Cardano.KERI.Deployment.Koios.Runtime (
     overlayReads,
     evaluateLocally,
     wholeAnswers,
+    Acquire,
+    tipSlotOver,
 ) where
 
 import Cardano.KERI.Deployment.Registry.Chain (Observation (..))
@@ -28,7 +33,7 @@ import Cardano.Ledger.Conway (ConwayEra)
 import Cardano.Ledger.Core (PParams, ppProtocolVersionL)
 import Cardano.Ledger.TxIn (TxId, TxIn (..))
 import Cardano.Node.Client.Ledger (ConwayTx)
-import Cardano.Node.Client.Provider (EvaluateTxResult)
+import Cardano.Node.Client.Provider (EvaluateTxResult, SlotNo)
 import Control.Exception (Exception, throwIO)
 import Control.Monad (forM_, unless, when)
 import Data.Aeson (Value (..), decodeStrict')
@@ -46,6 +51,8 @@ import Lens.Micro ((^.))
 import Singular.Provider.Koios.Client (ClientFailure, Koios (..))
 import Singular.Provider.Koios.Client qualified as Client
 import Singular.Provider.Koios.Wire qualified as Wire
+import Singular.Registry.Evidence (Evidenced (..), NoWitness)
+import Singular.Registry.LedgerProvider (AcquireFailure, ReadFailure, Session (..), TipObservation (..))
 import Singular.Registry.LocalEvaluation (
     EvaluationContext (..),
     EvaluationFailure,
@@ -54,10 +61,9 @@ import Singular.Registry.LocalEvaluation (
 import Singular.Registry.NetworkTime (
     NetworkTime,
     NetworkTimeFailure,
-    ledgerHorizon,
-    slotStartMs,
     validateProtocolMajor,
  )
+import Singular.Registry.SessionServices (ServiceFailure (..), observedHorizon, slotStart)
 
 -- | The reads of a runtime over Koios.
 data KoiosReads = KoiosReads
@@ -92,23 +98,27 @@ data KoiosFailure
       NetworkTimeRefused !NetworkTimeFailure
     | -- | the evaluation cannot start: an input is missing or conflicts
       EvaluationRefused !EvaluationFailure
+    | -- | a session of the latest chain state could not be acquired
+      ProviderNotAcquired !AcquireFailure
+    | -- | a read of the session stopped with the failure Singular names
+      ProviderReadFailed !ReadFailure
     deriving stock (Eq, Show)
 
 instance Exception KoiosFailure
 
-{- | The reads over a client, the pinned network time of the network, and a
+{- | The reads over a client and the way to a session of the latest chain state, the pinned network time of the network, and a
 reading of the machine's clock in POSIX milliseconds.
 -}
-koiosReads :: Koios IO -> NetworkTime -> IO Integer -> KoiosReads
-koiosReads given time clock = reads'
+koiosReads :: Koios IO -> Acquire -> NetworkTime -> IO Integer -> KoiosReads
+koiosReads given acquire' time clock = reads'
   where
     client = given{Client.koiosTransport = wholeAnswers (Client.koiosTransport given)}
     reads' =
         KoiosReads
             { readUtxosAt = outputsAt client
             , readOutputs = outputsUnder client
-            , readProtocolParameters = answered (Client.cliProtocolParams client)
-            , readObservation = observe client time clock
+            , readProtocolParameters = acquire' (fact . protocolParameters)
+            , readObservation = observe acquire' clock
             , readEvaluation = evaluateLocally time (readProtocolParameters reads') (readOutputs reads')
             }
 
@@ -243,35 +253,50 @@ outputsUnder client wanted = case NE.nonEmpty (Set.toAscList wanted) of
                         )
                         unspent
 
-{- | One observation: the machine's clock is read first and once, the tip is
-Koios's, and every slot start and the horizon come from the pinned network
-time. The tip's block time, which a provider states in whole seconds, must be the second
-the start of its slot falls in there: the slot's start itself where slots last whole seconds, and the whole second
-before it where they are shorter. A slot lasts
-until the next one starts, so its length is its own at an era boundary too. The
-horizon is the last slot the ledger converts: the network time's horizon is the
-first it does not.
+{- | One observation: the machine's clock is read first and once, then one session of the latest chain state gives the
+tip, every slot start and the horizon, the last two from the session's pinned network time. The tip's block time, which a
+provider states in whole seconds, must be the second the start of its slot falls in there: the slot's start itself where
+slots last whole seconds, and the whole second before it where they are shorter. A slot lasts until the next one starts, so
+its length is its own at an era boundary too. The horizon is the last slot the ledger converts: the network time's horizon
+is the first it does not.
 -}
-observe :: Koios IO -> NetworkTime -> IO Integer -> IO Observation
-observe client time clock = do
+observe :: Acquire -> IO Integer -> IO Observation
+observe acquire' clock = do
     now <- clock
-    tip <- answered (Client.tip client)
-    let slot = Wire.tipSlot tip
-    start <- timed (slotStartMs time slot)
-    next <- timed (slotStartMs time (slot + 1))
-    let koiosStart = toInteger (Wire.tipBlockTime tip) * 1_000
-    when (koiosStart /= start - start `mod` 1_000) (throwIO (TipTimeDisagrees koiosStart start))
-    horizon <- timed (ledgerHorizon time slot)
-    pure
-        Observation
-            { obsTipSlot = slot
-            , obsTipStartMs = start
-            , obsSlotLengthMs = next - start
-            , obsClockMs = now
-            , obsHorizonSlot = horizon - 1
-            }
+    acquire' $ \session -> do
+        tip <- fact (tipObservation session)
+        let slot = observedSlot tip
+        start <- timed (slotStart session slot)
+        next <- timed (slotStart session (slot + 1))
+        let koiosStart = toInteger (observedBlockTime tip) * 1_000
+        when (koiosStart /= start - start `mod` 1_000) (throwIO (TipTimeDisagrees koiosStart start))
+        horizon <- timed (observedHorizon session slot)
+        pure
+            Observation
+                { obsTipSlot = slot
+                , obsTipStartMs = start
+                , obsSlotLengthMs = next - start
+                , obsClockMs = now
+                , obsHorizonSlot = horizon - 1
+                }
   where
-    timed = either (throwIO . NetworkTimeRefused) pure
+    timed read' =
+        read' >>= \case
+            Left (ServiceTimeFailure failure) -> throwIO (NetworkTimeRefused failure)
+            Left (ServiceReadFailure failure) -> throwIO (ProviderReadFailed failure)
+            Left (ServiceEvaluationFailure failure) -> throwIO (EvaluationRefused failure)
+            Right value' -> pure value'
+
+-- | A session of the latest chain state, for the length of the action; one that cannot be acquired stops the read.
+type Acquire = forall a. (Session NoWitness IO -> IO a) -> IO a
+
+-- | What the session states, or the failure it names.
+fact :: IO (Either ReadFailure (Evidenced NoWitness a)) -> IO a
+fact = (>>= either (throwIO . ProviderReadFailed) (pure . value))
+
+-- | The slot of the tip of the latest chain state.
+tipSlotOver :: Acquire -> IO SlotNo
+tipSlotOver acquire' = acquire' (fmap observedSlot . fact . tipObservation)
 
 {- | The units of every script purpose of a transaction: the ledger's evaluation
 over the transaction, the protocol parameters, the outputs its inputs resolve

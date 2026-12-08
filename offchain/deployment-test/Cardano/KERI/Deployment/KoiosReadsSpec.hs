@@ -31,6 +31,7 @@ import Cardano.KERI.Deployment.Koios.Runtime (
     evaluateLocally,
     koiosReads,
  )
+import Cardano.KERI.Deployment.Koios.RegistryRuntime (acquireLatest, openProvider)
 import Cardano.KERI.Deployment.KoiosSettlementSpec (jsonBytes, okJson)
 import Cardano.KERI.Deployment.Registry.Chain (
     Observation (..),
@@ -51,7 +52,7 @@ import Cardano.KERI.Deployment.RegistryBookingChain (
  )
 import Cardano.KERI.Deployment.RegistryDeploySpec (Chain (..), noFaults)
 import Cardano.KERI.Deployment.SingularFunding (singularFundingRules)
-import Cardano.KERI.Deployment.TestNetworkTime (TestNetwork (..), testNetworkTime)
+import Cardano.KERI.Deployment.TestNetworkTime (TestNetwork (..), testNetworkTime, testTimeSource)
 import Cardano.KERI.Deployment.TransactionRuntime (TransactionRuntime (..), transactionId)
 import Cardano.Ledger.Address (Addr (..))
 import Cardano.Ledger.Allegra.Scripts (pattern RequireTimeStart)
@@ -101,7 +102,7 @@ import Data.Either (isLeft)
 import Data.Foldable (toList)
 import Data.Function ((&))
 import Data.IORef (IORef, modifyIORef', newIORef, readIORef)
-import Data.List (isSuffixOf, sort)
+import Data.List (isInfixOf, isSuffixOf, sort)
 import Data.List.NonEmpty qualified as NE
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
@@ -112,7 +113,7 @@ import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Data.Time (UTCTime (..), addUTCTime, fromGregorian)
-import Data.Word (Word8)
+import Data.Word (Word32, Word8)
 import Lens.Micro ((.~), (^.))
 import Paths_cardano_keri (getDataFileName)
 import Singular.Provider.Koios.Client (
@@ -155,6 +156,7 @@ import Singular.Provider.Koios.Wire (
  )
 import Singular.Provider.Koios.Wire qualified as Wire
 import Singular.Registry.LocalEvaluation (EvaluationFailure (..))
+import Singular.Registry.LedgerProvider qualified as Provider (Network (..), ReadFailure (..))
 import Singular.Registry.NetworkTime (
     NetworkTime,
     NetworkTimeFailure (..),
@@ -337,11 +339,11 @@ protocolParametersSpec = describe "the protocol parameters" $ do
     it "are refused when the body does not decode, naming the call" $ do
         (reads', _) <- rigged [singleBytes cliProtocolParamsRequest "{\"protocolVersion\": 11}"]
         outcome <- try @KoiosFailure (readProtocolParameters reads')
-        shouldFailWith CallCliProtocolParams isUndecodable outcome
+        shouldFailThrough CallCliProtocolParams "Undecodable" outcome
     it "are refused as not recorded when no fixture answers the request" $ do
         (reads', _) <- rigged []
         outcome <- try @KoiosFailure (readProtocolParameters reads')
-        shouldFailWith CallCliProtocolParams isNotRecorded outcome
+        shouldFailThrough CallCliProtocolParams "NotRecorded" outcome
 
 -- ---------------------------------------------------------------------
 -- The observation
@@ -400,7 +402,7 @@ subSecondSpec = describe "the observation of a network whose slots are shorter t
                         , "block_time" .= stated start
                         ]
                 transport = Client.Transport $ \_ -> pure (okJson 200 [] (jsonBytes [row]))
-            (,) start <$> try @KoiosFailure (readObservation (koiosReads (Koios defaultClientConfig transport) time (pure 0)))
+            (,) start <$> try @KoiosFailure (readsOver (Koios defaultClientConfig transport) (testTimeSource network) 42 time (pure 0) >>= readObservation)
     forM_ [100 .. 109 :: Integer] $ \slot ->
         it ("takes the tip of slot " <> show slot <> ", which starts " <> show ((slot - 100) * 100) <> " ms into its second, as the second the provider states") $ do
             (start, outcome) <- observeAt slot (`div` 1_000)
@@ -457,11 +459,11 @@ observationSpec = describe "the observation" $ do
     it "is refused when the tip does not decode, naming the call" $ do
         (reads', _) <- riggedAt (pure tipStart) [singleFile tipRequest "tip-undecodable.json"]
         outcome <- try @KoiosFailure (readObservation reads')
-        shouldFailWith CallTip isUndecodable outcome
+        shouldFailThrough CallTip "Undecodable" outcome
     it "is refused as not recorded when no fixture answers the tip" $ do
         (reads', _) <- riggedAt (pure tipStart) []
         outcome <- try @KoiosFailure (readObservation reads')
-        shouldFailWith CallTip isNotRecorded outcome
+        shouldFailThrough CallTip "NotRecorded" outcome
     it "is built on network time that refuses bytes other than the pinned ones" $ do
         TimeSource manifest genesis eras <- preprodSource
         either Just (const Nothing) (validateNetworkTime 1 manifest genesis (BS.cons 0 eras))
@@ -659,7 +661,9 @@ riggedWith config clock makers = do
     time <- preprodTime
     calls <- newIORef 0
     let counting = countedTransport calls (map fixtureOf recordings)
-    pure (koiosReads (Koios config counting) time clock, calls)
+    source <- preprodSource
+    reads' <- readsOver (Koios config counting) source 1 time clock
+    pure (reads', calls)
 
 -- | A transport answering from these fixtures, counting the requests it sees.
 countedTransport :: IORef Int -> [Fixture] -> Transport IO
@@ -770,7 +774,9 @@ riggedRecorded clock = do
     set <- recordedSet
     time <- preprodTime
     calls <- newIORef 0
-    pure (koiosReads (Koios defaultClientConfig (countedTransport calls (setFixtures set))) time clock, calls)
+    source <- preprodSource
+    reads' <- readsOver (Koios defaultClientConfig (countedTransport calls (setFixtures set))) source 1 time clock
+    pure (reads', calls)
 
 -- | The client over every recording, for the calls the reads do not make.
 recordedClient :: IO (Koios IO)
@@ -1100,3 +1106,21 @@ ledgerOutput address Shape{..} =
             | (policy, name, quantity) <- shAssets
             ]
     hashOfBytes = fromJust . hashFromBytes
+
+{- | The reads over a client, whose provider is also the way to the tip, the parameters and the pinned time: the sessions the reads are made through
+are of the same transport, so a recording or a counter sees every request.
+-}
+readsOver :: Koios IO -> TimeSource -> Word32 -> NetworkTime -> IO Integer -> IO KoiosReads
+readsOver client source magic time clock = do
+    provider <- openProvider client source (Provider.Network magic)
+    pure (koiosReads client (acquireLatest provider (Provider.Network magic)) time clock)
+
+{- | A read made through the provider's session stops with the failure the session names, whose text is the client's own failure: the call that failed
+and why. The class of the failure is what the text says.
+-}
+shouldFailThrough :: Call -> String -> Either KoiosFailure a -> Expectation
+shouldFailThrough call reason = \case
+    Left (ProviderReadFailed (Provider.BackendReadFailure said))
+        | show call `isInfixOf` T.unpack said && reason `isInfixOf` T.unpack said -> pure ()
+    Left other -> expectationFailure ("another failure: " <> show other)
+    Right _ -> expectationFailure "no failure"

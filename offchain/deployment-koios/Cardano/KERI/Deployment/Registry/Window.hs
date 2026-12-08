@@ -3,7 +3,7 @@ Module      : Cardano.KERI.Deployment.Registry.Window
 Description : The validity end of a deployment's transactions, from public Singular's window
 
 Every transaction of @ckeri registry deploy@ carries a finite, exclusive upper slot,
-on the node socket and on Koios alike, and it is public Singular's: its window from
+on the node socket and on a ledger provider alike, and it is public Singular's: its window from
 the tip over its usual span, with its pinned network time converting the instant an
 hour after the tip's slot start to a slot and its horizon cutting it short. Nothing
 here is a window rule of its own. What differs is only where the tip is read, and
@@ -13,23 +13,16 @@ and nothing else.
 module Cardano.KERI.Deployment.Registry.Window (
     resolveTimeSource,
     singularWindow,
-    koiosValidityEnd,
+    validityEndIn,
     installNodeWindow,
     installNodeWindowWith,
 ) where
 
-import Cardano.KERI.Deployment.Koios.Runtime (wholeAnswers)
 import Cardano.KERI.Deployment.Registry.Chain (Observation (..), RegistryRuntime (..), ValidityEnd (..))
 import Cardano.Node.Client.Provider (SlotNo)
-import Control.Exception (Exception, throwIO)
 import Control.Tracer (nullTracer)
 import Data.Bifunctor (first)
-import Data.Text (Text)
-import Data.Text qualified as T
 import Data.Word (Word32)
-import Singular.Provider.Koios.Client (Koios)
-import Singular.Provider.Koios.Client qualified as Client
-import Singular.Provider.Koios.Wire qualified as Wire
 import Singular.Registry.Evidence (Evidenced (..), NoWitness, SessionBinding (..), SessionId (..))
 import Singular.Registry.LedgerProvider (
     HistoryFailure (..),
@@ -54,21 +47,15 @@ and the tip slot as the caller reads it. No usable window is the answer of the w
 be read (the time source, the tip) is a failure, before anything is built.
 -}
 singularWindow :: IO (Either ReadFailure TimeSource) -> Network -> IO SlotNo -> IO ValidityEnd
-singularWindow loadSource network readTip = do
-    window <- windowFromTip (session loadSource network readTip) usualSpan
+singularWindow loadSource network readTip = validityEndIn (session loadSource network readTip)
+
+-- | The same over a session of the latest chain state: its tip and its network time.
+validityEndIn :: Session NoWitness IO -> IO ValidityEnd
+validityEndIn acquired = do
+    window <- windowFromTip acquired usualSpan
     pure $ case window of
         Just (_, upper) -> EndAt upper
         Nothing -> NoUsableWindow
-
-{- | The same, over the tip of a Koios provider. The tip is read under the same whole-or-named rule as every other read
-of the deployment: an answer that signals it is partial is refused, and no window is made of it.
--}
-koiosValidityEnd :: Koios IO -> IO (Either ReadFailure TimeSource) -> Network -> IO ValidityEnd
-koiosValidityEnd client loadSource network =
-    singularWindow loadSource network $
-        Client.tip whole >>= either (throwIO . Unreadable . T.pack . show) (pure . Wire.tipSlot)
-  where
-    whole = client{Client.koiosTransport = wholeAnswers (Client.koiosTransport client)}
 
 {- | A runtime of the node socket with its end from the same window over the node's own tip, over the network time
 of the network its command was given.
@@ -80,12 +67,6 @@ installNodeWindow magic time = installNodeWindowWith (resolveTimeSource (fromInt
 installNodeWindowWith :: IO (Either ReadFailure TimeSource) -> Network -> RegistryRuntime -> RegistryRuntime
 installNodeWindowWith loadSource network runtime =
     runtime{rtValidityEnd = singularWindow loadSource network (obsTipSlot <$> rtObserve runtime)}
-
--- | A tip that cannot be read.
-newtype Unreadable = Unreadable Text
-    deriving stock (Show)
-
-instance Exception Unreadable
 
 {- | The one session the window is asked of: the tip the caller reads and the network time of the source, and
 no other read.

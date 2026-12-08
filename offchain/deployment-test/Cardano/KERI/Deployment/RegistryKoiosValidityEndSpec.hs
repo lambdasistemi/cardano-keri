@@ -20,7 +20,8 @@ import Cardano.KERI.Deployment.Koios.Settlement (koiosSettlement)
 import Cardano.KERI.Deployment.KoiosSettlementSpec (jsonBytes, okJson, pageAnswer)
 import Cardano.KERI.Deployment.KoiosStandIn (withStandIn)
 import Cardano.KERI.Deployment.Registry.Chain (Observation (..), RegistryRuntime (..), ValidityEnd (..))
-import Cardano.KERI.Deployment.Registry.Window (installNodeWindow, koiosValidityEnd, resolveTimeSource)
+import Cardano.KERI.Deployment.Koios.RegistryRuntime (acquireLatest, openProvider)
+import Cardano.KERI.Deployment.Registry.Window (installNodeWindow, resolveTimeSource, validityEndIn)
 import Cardano.KERI.Deployment.RegistryKoiosCommandSpec (
     Case (..),
     Hooks (..),
@@ -361,7 +362,7 @@ runKoios setup = withDeploy $ \c -> do
     let hooks =
             Hooks
                 { hookSettle = koiosSettlement client time loaded network runtime
-                , hookWindow = limited setup builds (koiosValidityEnd client loaded network)
+                , hookWindow = limited setup builds (windowOver client source)
                 , hookAfterHandoff = \_ -> modifyIORef' tip (+ setStep setup)
                 , hookIncludes = pure (setIncluded setup)
                 , hookPrepare = if setSupplyEnd setup then supplyEnd tip else pure
@@ -562,7 +563,7 @@ partialTipSpec = describe "a tip the provider answers partially" $ do
             clock <- newIORef (zeroMs longNetwork + standardSlot * 1_000)
             let env = Env{envTime = time, envTip = tip, envClock = clock, envClockStep = 1_000, envJump = 0, envHidden = False, envTipShape = shape, envAccepted = pure []}
                 client = Client.Koios Client.defaultClientConfig (Client.Transport (transport env))
-            outcome <- try (koiosValidityEnd client (pure (Right (testTimeSource longNetwork))) (Network 42))
+            outcome <- try (windowOver client (testTimeSource longNetwork))
             case outcome of
                 Right end -> expectationFailure ("a window was made of a partial tip: " <> show end)
                 Left failure -> show (failure :: SomeException) `shouldSatisfy` (not . null)
@@ -582,3 +583,9 @@ partialTipSpec = describe "a tip the provider answers partially" $ do
         [ ("the status 206", (206, []))
         , ("a range that starts after the first row", (200, [("content-range", "5-5/10")]))
         ]
+
+-- | The end of a transaction built now over a client's provider: the window of a session of its latest chain state.
+windowOver :: Client.Koios IO -> TimeSource -> IO ValidityEnd
+windowOver client source = do
+    provider <- openProvider client source (Network 42)
+    acquireLatest provider (Network 42) validityEndIn

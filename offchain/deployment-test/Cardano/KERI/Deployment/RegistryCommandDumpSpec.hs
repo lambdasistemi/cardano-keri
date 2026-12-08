@@ -16,8 +16,10 @@ command built. Without the variable the example only checks that every command s
 module Cardano.KERI.Deployment.RegistryCommandDumpSpec (spec) where
 
 import Cardano.KERI.Deployment.Registry.Command.Deploy (runRegistryDeployOver)
+import Cardano.KERI.Deployment.Registry.Command.Fold (RegistryFoldSettings (..))
+import Cardano.KERI.Deployment.Registry.Command.Register (RegistryRegisterSettings (..), runRegistryRegisterOver)
+import Cardano.KERI.Deployment.Registry.Command.Return (RegistryReturnSettings (..), runRegistryReturnOver)
 import Cardano.KERI.Deployment.RegistryBookingChain
-import Cardano.KERI.Deployment.RegistryBookingCommand
 import Cardano.KERI.Deployment.RegistryBookingCommandSpec (Setup (..), openerOver, runCaptured, withSetup)
 import Cardano.KERI.Deployment.RegistryCommandSpec (settingsIn)
 import Cardano.KERI.Deployment.RegistryDeploySpec (Chain (..), chainRuntime, chargedParameters, newChain, noFaults, pricedParameters, walletAddress, walletOutputs)

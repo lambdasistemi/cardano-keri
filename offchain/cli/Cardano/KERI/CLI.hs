@@ -65,10 +65,13 @@ import Cardano.KERI.Deployment.EndpointBoardManifest (
     readEndpointBoardManifest,
  )
 import Cardano.KERI.Deployment.Manifest (Manifest, readManifest)
+import Cardano.KERI.Deployment.Registry.Command.Advance (RegistryAdvanceSettings, runRegistryAdvance)
+import Cardano.KERI.Deployment.Registry.Command.Common (RegistryResolver, productionResolver)
 import Cardano.KERI.Deployment.Registry.Command.Deploy (
     RegistryDeploySettings,
     runRegistryDeploy,
  )
+import Cardano.KERI.Deployment.Registry.Command.Fold (RegistryFoldSettings, runRegistryFold)
 import Cardano.KERI.Deployment.Registry.Command.Line (
     RegistryLine,
     RegistrySettings (..),
@@ -77,25 +80,9 @@ import Cardano.KERI.Deployment.Registry.Command.Line (
     refusalLines,
     registrySettingsOf,
  )
-import Cardano.KERI.Deployment.RegistryBookingCommand (
-    KoiosReadOpener,
-    RegistryAdvanceSettings,
-    RegistryFoldSettings,
-    RegistryReadFlags (..),
-    RegistryReadMode (..),
-    RegistryRegisterSettings,
-    RegistryResolver,
-    RegistryReturnSettings,
-    openRegistryKoiosRead,
-    productionResolver,
-    registryReadFlagsParser,
-    registryReadMode,
-    runRegistryAdvance,
-    runRegistryFold,
-    runRegistryReadbackOver,
-    runRegistryRegister,
-    runRegistryReturn,
- )
+import Cardano.KERI.Deployment.Registry.Command.Read (KoiosReadOpener, RegistryReadFlags (..), RegistryReadMode (..), openRegistryKoiosRead, registryReadFlagsParser, registryReadMode, runRegistryReadbackOver)
+import Cardano.KERI.Deployment.Registry.Command.Register (RegistryRegisterSettings, runRegistryRegister)
+import Cardano.KERI.Deployment.Registry.Command.Return (RegistryReturnSettings, runRegistryReturn)
 import Cardano.KERI.Deployment.Verify (
     BoardListSettings,
     VerifySettings,

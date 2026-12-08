@@ -507,11 +507,16 @@ library registry-commands
     , text
 
   exposed-modules:
+    Cardano.KERI.Deployment.Registry.Command.Advance
+    Cardano.KERI.Deployment.Registry.Command.Common
     Cardano.KERI.Deployment.Registry.Command.Deploy
+    Cardano.KERI.Deployment.Registry.Command.Fold
     Cardano.KERI.Deployment.Registry.Command.Line
+    Cardano.KERI.Deployment.Registry.Command.Read
+    Cardano.KERI.Deployment.Registry.Command.Register
+    Cardano.KERI.Deployment.Registry.Command.Return
     Cardano.KERI.Deployment.Registry.Provider
     Cardano.KERI.Deployment.Registry.Write
-    Cardano.KERI.Deployment.RegistryBookingCommand
 
 -- The wallet-vault key source of the registry commands. It alone holds the
 -- dependency on Singular's command-line library: it exports the key-opening

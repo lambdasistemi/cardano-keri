@@ -30,9 +30,12 @@ module Cardano.KERI.Deployment.Registry.Command.Line (
     ownFlags,
 ) where
 
+import Cardano.KERI.Deployment.Registry.Command.Advance (RegistryAdvanceSettings (..))
 import Cardano.KERI.Deployment.Registry.Command.Deploy (RegistryDeploySettings (..))
+import Cardano.KERI.Deployment.Registry.Command.Fold (RegistryFoldSettings (..))
+import Cardano.KERI.Deployment.Registry.Command.Register (RegistryRegisterSettings (..))
+import Cardano.KERI.Deployment.Registry.Command.Return (RegistryReturnSettings (..))
 import Cardano.KERI.Deployment.Registry.Provider (networkTimeNeedsValue, nonEmptyDirectory)
-import Cardano.KERI.Deployment.RegistryBookingCommand (RegistryAdvanceSettings (..), RegistryFoldSettings (..), RegistryRegisterSettings (..), RegistryReturnSettings (..))
 import Cardano.Ledger.Address (Addr (..))
 import Cardano.Ledger.BaseTypes (Network (..))
 import Control.Monad (forM_, join, unless, when)

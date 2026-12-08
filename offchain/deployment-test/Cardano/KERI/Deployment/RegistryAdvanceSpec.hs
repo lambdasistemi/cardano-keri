@@ -51,6 +51,7 @@ import Cardano.KERI.Deployment.LedgerEvaluation qualified as Evaluation
 import Cardano.KERI.Deployment.Registry (RegistryScripts (..))
 import Cardano.KERI.Deployment.Registry.Advance
 import Cardano.KERI.Deployment.Registry.Chain (RegistryRuntime (..), ValidityEnd (..), deriveRecordedDeployment)
+import Cardano.KERI.Deployment.Registry.Command.Advance (renderAdvanceFailure)
 import Cardano.KERI.Deployment.Registry.Deploy (Deployed (..))
 import Cardano.KERI.Deployment.Registry.Fold (FoldInput (..), foldBookedRequest)
 import Cardano.KERI.Deployment.Registry.Register (Registered (..), registerRegistration)
@@ -58,7 +59,6 @@ import Cardano.KERI.Deployment.Registry.Snapshot (Snapshot (..))
 import Cardano.KERI.Deployment.Registry.Transaction.Checkpoint (AttestedReferences (..), CheckpointMove (..), advanceAttested)
 import Cardano.KERI.Deployment.Registry.Transaction.Types (Payer (..), RegistryDeployment (..))
 import Cardano.KERI.Deployment.RegistryBookingChain
-import Cardano.KERI.Deployment.RegistryBookingCommand (renderAdvanceFailure)
 import Cardano.KERI.Deployment.RegistryDeploySpec (Chain (..), noFaults, walletAddress)
 import Cardano.KERI.Deployment.RegistryTransactionsSpec (built, txIn, walletOf)
 import Cardano.KERI.Deployment.Script (ScriptArtifact (..), mkCageScript)

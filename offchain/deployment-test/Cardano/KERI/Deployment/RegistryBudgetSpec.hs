@@ -28,8 +28,9 @@ import Cardano.KERI.Deployment.Registry.Chain (
     explainBudget,
     rotationDenominatorLimit,
  )
+import Cardano.KERI.Deployment.Registry.Command.Advance (renderAdvanceFailure)
+import Cardano.KERI.Deployment.Registry.Command.Register (renderRegisterFailure)
 import Cardano.KERI.Deployment.Registry.Register (RegisterFailure (..))
-import Cardano.KERI.Deployment.RegistryBookingCommand (renderAdvanceFailure, renderRegisterFailure)
 import Cardano.Ledger.BaseTypes (TxIx (..))
 import Cardano.Ledger.Hashes (unsafeMakeSafeHash)
 import Cardano.Ledger.TxIn (TxId (..), TxIn (..))

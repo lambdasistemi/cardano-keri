@@ -33,6 +33,7 @@ import Cardano.KERI.Deployment.Koios.RegistryRuntime (KoiosOpened (..), openKoio
 import Cardano.KERI.Deployment.LiveRuntime (decodePaymentAddress)
 import Cardano.KERI.Deployment.Registry (RegistryTerms (..), registryCreationPolicy)
 import Cardano.KERI.Deployment.Registry.Chain (RegistryRuntime (..))
+import Cardano.KERI.Deployment.Registry.Command.Common (openSignerFor)
 import Cardano.KERI.Deployment.Registry.Deploy (
     DeployError (..),
     DeployFailure (..),
@@ -48,7 +49,6 @@ import Cardano.KERI.Deployment.Registry.Files (FilesError (..), checkFilesWritab
 import Cardano.KERI.Deployment.Registry.KeySource (OpenedSigner (..), refuseTakenBundleOf)
 import Cardano.KERI.Deployment.Registry.Provider (Counterpart (..), Openers (..), evidence, forCounterpart, koiosAccessOf, reasonText, transliterateReports, withKoios)
 import Cardano.KERI.Deployment.Registry.Write (leaveThrough, registryToken, resultKeysOf, withCommandTracing)
-import Cardano.KERI.Deployment.RegistryBookingCommand (openSignerFor)
 import Cardano.KERI.Deployment.ReleaseTerms (releaseCheckpointTerms, releaseTerminationCarrier)
 import Cardano.KERI.Deployment.Script (loadBlueprint)
 import Cardano.KERI.Deployment.TransactionRuntime (renderTransactionId)

@@ -44,6 +44,8 @@ import Cardano.KERI.Deployment.KoiosStandIn (Script, Seen (..), answering, silen
 import Cardano.KERI.Deployment.NodeSocketRuntime (NodeAccess (..))
 import Cardano.KERI.Deployment.Registry.Chain (RegistryRuntime (..), ValidityEnd (..))
 import Cardano.KERI.Deployment.Registry.Command.Deploy
+import Cardano.KERI.Deployment.Registry.Command.Register (RegistryRegisterSettings (..), runRegistryRegisterOver)
+import Cardano.KERI.Deployment.Registry.Command.Return (RegistryReturnSettings (..), runRegistryReturnOver)
 import Cardano.KERI.Deployment.Registry.Deploy (Deployed (..))
 import Cardano.KERI.Deployment.Registry.Files (writeDeploymentFiles)
 import Cardano.KERI.Deployment.Registry.Provider
@@ -58,7 +60,6 @@ import Cardano.KERI.Deployment.RegistryBookingChain (
     setTip,
     withinOneMinute,
  )
-import Cardano.KERI.Deployment.RegistryBookingCommand
 import Cardano.KERI.Deployment.RegistryCommandSpec (capturing)
 import Cardano.KERI.Deployment.RegistryDeploySpec (Chain (..), Faults (..), chainRuntime, newChain, noFaults, walletAddress, walletOutputs)
 import Cardano.KERI.Deployment.RegistryTestSupport (testKeyFile, testPayer, testProvider)

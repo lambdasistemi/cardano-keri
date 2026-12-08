@@ -36,12 +36,16 @@ import Cardano.KERI.CLI (Instructions (..), parseInstructionsFor, registryRefusa
 import Cardano.KERI.Deployment.Registry.Command.Line (readRegistryLine, refusalLines)
 
 import Cardano.KERI.Deployment.Koios.RegistryRuntime (KoiosAccess (..))
+import Cardano.KERI.Deployment.Registry.Command.Advance (RegistryAdvanceSettings (..), runRegistryAdvanceOver)
+import Cardano.KERI.Deployment.Registry.Command.Common (RegistryResolver, shippedOpeners)
 import Cardano.KERI.Deployment.Registry.Command.Deploy
+import Cardano.KERI.Deployment.Registry.Command.Fold (RegistryFoldSettings (..), runRegistryFoldOver)
+import Cardano.KERI.Deployment.Registry.Command.Register (RegistryRegisterSettings (..), runRegistryRegisterOver)
+import Cardano.KERI.Deployment.Registry.Command.Return (RegistryReturnSettings (..), runRegistryReturnOver)
 import Cardano.KERI.Deployment.Registry.Deploy (Deployed (..))
 import Cardano.KERI.Deployment.Registry.Provider (Openers (..))
 import Cardano.KERI.Deployment.Registry.Write (registryToken)
 import Cardano.KERI.Deployment.RegistryBookingChain (World (..), newWorld)
-import Cardano.KERI.Deployment.RegistryBookingCommand
 import Cardano.KERI.Deployment.RegistryVaultSpec (
     descriptorHolding,
     envelopeOf,

@@ -1,0 +1,281 @@
+{-# LANGUAGE ApplicativeDo #-}
+{-# LANGUAGE LambdaCase #-}
+{-# LANGUAGE OverloadedStrings #-}
+{-# LANGUAGE ScopedTypeVariables #-}
+
+{- |
+Module      : Cardano.KERI.Deployment.Registry.Command.Read
+Description : The read side of @ckeri status@ and @ckeri checkpoint@
+
+The registry read flags and mode, the readback body and the rendering of what it reads.
+-}
+module Cardano.KERI.Deployment.Registry.Command.Read (
+    RegistryReadFlags (..),
+    RegistryReadMode (..),
+    registryReadFlagsParser,
+    registryReadMode,
+    KoiosReadOpener,
+    openRegistryKoiosRead,
+    runRegistryReadbackOver,
+    renderReadback,
+) where
+
+import Cardano.KERI.AID.CESR (Primitive (..), parsePrimitive, qb64Aid)
+import Cardano.KERI.AID.Release (ReleaseIdentity (..))
+import Cardano.KERI.Deployment.KEL (replayJointExport)
+import Cardano.KERI.Deployment.Koios.RegistryRuntime (
+    KoiosAccess (..),
+    KoiosOpened (..),
+    openKoios,
+    renderKoiosStartFailure,
+ )
+import Cardano.KERI.Deployment.Registry.Chain (deriveRecordedDeployment, txInOfReference)
+import Cardano.KERI.Deployment.Registry.Command.Common (
+    RegistryResolver,
+    dieZero,
+    flagSetting,
+    hex,
+    intSetting,
+    loadPrimaryBlueprint,
+    nonEmptyDirectorySetting,
+    renderRefusal,
+    renderRegistryRefusal,
+    renderTransition,
+    renderTxIn,
+    resolveRegistryFor,
+    stringSetting,
+    zeroSpend,
+ )
+import Cardano.KERI.Deployment.Registry.Files (ReferenceRecord (recordConfiguration))
+import Cardano.KERI.Deployment.Registry.Provider (printHandoffReport)
+import Cardano.KERI.Deployment.Registry.Readback (
+    Acquirer (..),
+    Link (..),
+    LinkFailure (..),
+    Linked (..),
+    Readback (..),
+    readCheckpoint,
+    verifyInstalledWriter,
+ )
+import Cardano.KERI.Deployment.TransactionRuntime (renderTransactionId)
+import Cardano.Node.Client.Provider (SlotNo (..))
+import Control.Applicative ((<|>))
+import Control.Exception (IOException, try)
+import Data.Bifunctor (first)
+import Data.ByteString (ByteString)
+import Data.ByteString qualified as BS
+import Data.ByteString.Char8 qualified as B8
+import Data.Maybe (fromMaybe, isJust)
+import Data.Text (Text)
+import Data.Text qualified as T
+import Data.Text.Encoding qualified as TE
+import OptEnvConf qualified as Opt
+import Singular.CLI.FlagGroup (Signer (..))
+import Singular.CLI.RegistryReading (completeRegistry)
+import Singular.Registry.LedgerProvider (Asset)
+import Singular.Registry.StateToken (parseStateToken)
+import System.Exit (exitFailure)
+import System.IO (hFlush, hPutStrLn, stderr, stdout)
+
+{- | What @ckeri status@ and @ckeri checkpoint@ are given beside their backend settings to read the rebuilt
+registry: the registry (its state token, or its address), the blueprint, and the provider settings @registry fold@ takes. With
+none of the registry and blueprint settings the command reads the first deployment, as it always did.
+-}
+data RegistryReadFlags = RegistryReadFlags
+    { rrStateToken :: !(Maybe String)
+    , rrRegistryAddress :: !(Maybe String)
+    , rrBlueprint :: !(Maybe FilePath)
+    , rrNetworkMagic :: !(Maybe Int)
+    , rrKoiosTokenFile :: !(Maybe FilePath)
+    , rrQualifiedExport :: !(Maybe FilePath)
+    , rrNetworkTime :: !(Maybe FilePath)
+    }
+    deriving stock (Show, Eq)
+
+-- | Which design a command reads.
+data RegistryReadMode
+    = -- | the first deployment, through its manifest, as before
+      ReadFirstDeployment
+    | -- | the rebuilt registry, through the ledger provider: the token it is named by, the blueprint, the network magic
+      ReadRegistry !Asset !FilePath !Int
+    deriving stock (Show, Eq)
+
+registryReadFlagsParser :: Opt.Parser RegistryReadFlags
+registryReadFlagsParser = do
+    rrStateToken <- Opt.optional (flagSetting "state-token" "Read the rebuilt registry: its state token, POLICY.NAME in hex (the release it was made by is derived from the chain)")
+    rrRegistryAddress <- Opt.optional (flagSetting "registry" "Read the rebuilt registry: the address of its state, which gives the token and the network")
+    rrBlueprint <- Opt.optional (flagSetting "blueprint" "Read the rebuilt registry: the immutable Aiken plutus.json")
+    rrNetworkMagic <- Opt.optional (intSetting "network-magic" Nothing "Cardano network magic of the rebuilt registry's provider; given with --registry it must be the address's own (the default, 1, applies when neither gives one)")
+    rrKoiosTokenFile <-
+        Opt.optional $
+            stringSetting "koios-token-file" "File holding the Koios bearer token, read by the transport (rebuilt registry)"
+    rrNetworkTime <-
+        Opt.optional $
+            nonEmptyDirectorySetting "network-time" "Directory of the network time, as public Singular reads it (rebuilt registry)"
+    rrQualifiedExport <- Opt.optional (flagSetting "qualified-export" "Verify this signed historical export against the protected registry and its installed writer")
+    pure RegistryReadFlags{..}
+
+-- | The design the flags choose: the registry (token or address) and the blueprint, or none and no other registry flag.
+registryReadMode :: RegistryReadFlags -> Either String RegistryReadMode
+registryReadMode flags = case (named, rrBlueprint flags) of
+    (Just _, Just blueprint) -> do
+        completed <- first renderRegistryRefusal (completeRegistry [] given)
+        token <- case lookup "--state-token" completed of
+            Just (Just spelling) -> first T.unpack (parseStateToken (T.pack spelling))
+            _ -> Left "registry-incomplete: reading the rebuilt registry needs --state-token or --registry"
+        magic <- case lookup "--network-magic" completed of
+            Just (Just spelling) | [(n, "")] <- reads spelling -> Right n
+            _ -> Right (fromMaybe 1 (rrNetworkMagic flags))
+        Right (ReadRegistry token blueprint magic)
+    (Nothing, Nothing)
+        | isJust (rrQualifiedExport flags) -> Left "qualified verification needs the protected registry (--state-token or --registry) and the blueprint"
+        | isJust (rrKoiosTokenFile flags) || isJust (rrNetworkTime flags) ->
+            Left "registry-flags-without-registry: --koios-token-file and --network-time are for the rebuilt registry, which is chosen with --state-token (or --registry) and --blueprint"
+        | otherwise -> Right ReadFirstDeployment
+    _ -> Left "registry-incomplete: reading the rebuilt registry needs --state-token (or --registry) and --blueprint together"
+  where
+    named = rrStateToken flags <|> rrRegistryAddress flags
+    given =
+        [(flag, Just value) | (flag, Just value) <- [("--state-token", rrStateToken flags), ("--registry", rrRegistryAddress flags)]]
+            <> [("--network-magic", Just (show magic)) | Just magic <- [rrNetworkMagic flags]]
+
+-- | How the readback opens the provider: no key and no payer, since nothing is signed.
+type KoiosReadOpener = KoiosAccess -> (Acquirer -> IO ()) -> IO ()
+
+-- | The opener the readback ships: the live Koios transport of the fold, without its key.
+openRegistryKoiosRead :: KoiosReadOpener
+openRegistryKoiosRead access use = do
+    opened <- openKoios printHandoffReport access
+    either (dieZero . renderKoiosStartFailure) (use . acquirerOf) opened
+  where
+    acquirerOf opened = Acquirer (openedAcquire opened)
+
+{- | Read the checkpoint of an identifier, exactly as signed and booked, through the ledger provider, and print
+what the registry stores for it with the references that tie it to the booking.
+-}
+runRegistryReadbackOver :: RegistryResolver -> KoiosReadOpener -> RegistryReadFlags -> Asset -> FilePath -> Text -> Text -> IO ()
+runRegistryReadbackOver resolver open flags token blueprintPath url aid = do
+    identifier <- case parsePrimitive (TE.encodeUtf8 aid) of
+        Right (Ed25519PublicKey _, rest) | B8.null rest -> pure (TE.encodeUtf8 aid)
+        Right (SelfAddressing _, rest) | B8.null rest -> pure (TE.encodeUtf8 aid)
+        _ -> dieZero "aid-invalid: the identifier must be one complete qualified B, D or E identifier, as it was signed"
+    primary <- loadPrimaryBlueprint blueprintPath
+    let access =
+            KoiosAccess
+                { koiosUrl = url
+                , koiosTokenFile = rrKoiosTokenFile flags
+                , koiosNetworkMagic = fromMaybe 1 (rrNetworkMagic flags)
+                , koiosFundingAddress = ""
+                , koiosSigningKey = SignerKeyFile ""
+                , koiosNetworkTime = rrNetworkTime flags
+                }
+    (identity, record) <- resolveRegistryFor resolver "status" blueprintPath access primary token
+    let blueprint = primary
+    deployment <- either (dieZero . ("deployment-refused: " <>) . renderRefusal) pure (deriveRecordedDeployment blueprint identity record)
+    proof <-
+        traverse
+            ( \path -> do
+                bound <- maybe (dieZero "a historical registry cannot qualify a prefix") pure (riMaxEquivocators identity)
+                bytes <- try @IOException (BS.readFile path) >>= either (dieZero . show) pure
+                (_, writer, tip) <- either (dieZero . ("qualified-export-invalid: " <>)) pure (replayJointExport bound bytes)
+                pure (writer, tip)
+            )
+            (rrQualifiedExport flags)
+    open access $ \(Acquirer acquire) ->
+        acquire
+            ( \session -> do
+                observed <- readCheckpoint deployment session identifier
+                case (proof, observed) of
+                    (_, Left failure) -> pure (Left (show failure))
+                    (Nothing, Right result) -> pure (Right (result, Nothing))
+                    (Just _, Right Nothing) -> pure (Left "the registry has no installed checkpoint for this identifier")
+                    (Just (writer, tip), Right (Just result))
+                        -- a qualified read says the prefix is verified only when every link of the readback holds, the token among them
+                        | Left (link, failure) <- readbackLinks result -> pure (Right (Just result, Just ("the link " <> renderLink link <> " failed: " <> renderLinkFailure failure)))
+                        | otherwise -> do
+                            verified <- verifyInstalledWriter deployment session (txInOfReference (recordConfiguration record)) result writer tip
+                            pure ((\() -> (Just result, Nothing)) <$> verified)
+            )
+            >>= \case
+                Left failure -> dieZero ("provider-not-acquired: " <> show failure)
+                Right (Left failure) -> dieZero ("provider-read-failed: " <> failure)
+                Right (Right (readback, unverified)) -> do
+                    mapM_ putStrLn (renderReadback url aid readback)
+                    case (proof, unverified) of
+                        (Just _, Just why) -> do
+                            putStrLn ("qualified-prefix: not verified: " <> why)
+                            hFlush stdout
+                            hPutStrLn stderr zeroSpend
+                            exitFailure
+                        (Just _, Nothing) -> do
+                            putStrLn "qualified-prefix: verified through the installed checkpoint"
+                            putStrLn "off-chain freshness: unresolved"
+                            putStrLn "credential spending: separate authorization required"
+                        (Nothing, _) -> pure ()
+                    hFlush stdout
+
+-- | What the readback prints: the stored state, then the links, or the link that could not be followed.
+renderReadback :: Text -> Text -> Maybe Readback -> [String]
+renderReadback url aid = \case
+    Nothing ->
+        [ "source: " <> T.unpack url
+        , "identifier: " <> T.unpack aid
+        , "checkpoint: none (no output holds the active token of this identifier)"
+        ]
+    Just readback ->
+        ["source: " <> T.unpack url, "identifier: " <> B8.unpack (readbackIdentifier readback)]
+            <> ["current-key: " <> B8.unpack key | key <- readbackKeys readback]
+            <> ["checkpoint-output: " <> renderTxIn (readbackCheckpoint readback)]
+            <> renderToken (readbackToken readback)
+            <> case readbackLinks readback of
+                Right linked ->
+                    ["fold-transaction: " <> T.unpack (renderTransactionId (linkedFold linked))]
+                        <> [renderFoldPoint (readbackFoldPoint readback)]
+                        <> concatMap renderTransition (linkedTransitions linked)
+                        <> [ "pending-output: " <> renderTxIn (linkedPending linked)
+                           , "booking-transaction: " <> T.unpack (renderTransactionId (linkedBooking linked))
+                           , "booking-output-index: " <> show (linkedIndex linked)
+                           , "inception-digest: " <> B8.unpack (qb64Aid (linkedDigest linked))
+                           , "links: complete"
+                           ]
+                Left (link, failure) ->
+                    [ "links: not linked"
+                    , "failed-link: " <> renderLink link
+                    , "reason: " <> renderLinkFailure failure
+                    , renderFoldPoint (Left (renderLinkFailure failure))
+                    , "inception-digest: not established"
+                    ]
+
+-- | The token the checkpoint output holds, when it is the identifier's registry-bound token; that it is not linked, and why, otherwise.
+renderToken :: Either String (ByteString, ByteString) -> [String]
+renderToken = \case
+    Right (policy, name) -> ["checkpoint-token-policy: " <> hex policy, "checkpoint-token-name: " <> hex name]
+    Left why -> ["checkpoint-token: not linked (" <> why <> ")"]
+
+-- | The place the provider gives the fold in, or that it is not linked and why.
+renderFoldPoint :: Either String (SlotNo, ByteString) -> String
+renderFoldPoint = \case
+    Right (SlotNo slot, blockHash) -> "fold-chain-point: slot " <> show slot <> " block " <> hex blockHash
+    Left why -> "fold-chain-point: not linked (" <> why <> ")"
+
+renderLink :: Link -> String
+renderLink = \case
+    AtFoldTransaction -> "fold-transaction"
+    AtPendingOutput -> "pending-output"
+    AtBookingTransaction -> "booking-transaction"
+    AtBookingEvidence -> "booking-evidence"
+    AtSignedIdentifier -> "signed-identifier"
+    AtCheckpointToken -> "checkpoint-token"
+
+renderLinkFailure :: LinkFailure -> String
+renderLinkFailure = \case
+    NotShown link -> "the provider does not show the " <> renderLink link
+    ProviderRefused link message -> "the provider refused the read of the " <> renderLink link <> ": " <> message
+    EvidenceUndecodable -> "the evidence of the booking at this output is not one complete inception"
+    IdentifierDiffers -> "the identifier in the signed bytes is not the stored one"
+    DigestDoesNotBind -> "the signed bytes do not bind the digest they carry"
+    TokenDiffers held derived ->
+        "the checkpoint output holds "
+            <> (if null held then "no token of the registry's state policy" else "the token " <> unwords (map hex held) <> " of the registry's state policy")
+            <> " where the identifier's registry-bound token is "
+            <> hex derived

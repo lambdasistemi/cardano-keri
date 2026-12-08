@@ -16,7 +16,7 @@ answers through the real derivation (no resolver stands for the generation):
 -}
 module Cardano.KERI.Deployment.RegistryGenerationRoutingSpec (spec) where
 
-import Cardano.KERI.Deployment.RegistryBookingCommand (resolverOverAccess)
+import Cardano.KERI.Deployment.Registry.Command.Common (resolverOverAccess)
 import Cardano.KERI.Deployment.RegistryDerivationSpec (Ran (..), commands)
 import Cardano.KERI.Deployment.RegistryTokenFixture (releaseWorld, worldDerivationAccess)
 import Control.Exception (bracket)

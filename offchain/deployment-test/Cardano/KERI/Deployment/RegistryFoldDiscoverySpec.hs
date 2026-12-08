@@ -25,6 +25,7 @@ import Cardano.KERI.Deployment.Koios.RegistryRuntime (KoiosOpened (..))
 import Cardano.KERI.Deployment.RecordedHistory (outputsSession, recordedBlocks, recordedSession)
 import Cardano.KERI.Deployment.Registry.Application (keriApplication)
 import Cardano.KERI.Deployment.Registry.Chain (Observation (..), RegistryRuntime (..))
+import Cardano.KERI.Deployment.Registry.Command.Fold (RegistryFoldSettings (..), renderNamedStop, runRegistryFoldOver, runRegistryFoldWith)
 import Cardano.KERI.Deployment.Registry.Deploy (Deployed (..))
 import Cardano.KERI.Deployment.Registry.Fold (FoldInput (..), foldBookedRequest)
 import Cardano.KERI.Deployment.Registry.FoldNamed (NamedFoldStop (..), refusedStop)
@@ -42,7 +43,6 @@ import Cardano.KERI.Deployment.RegistryBookingChain (
     worldDeployment,
     worldReferences,
  )
-import Cardano.KERI.Deployment.RegistryBookingCommand (RegistryFoldSettings (..), renderNamedStop, runRegistryFoldOver, runRegistryFoldWith)
 import Cardano.KERI.Deployment.RegistryBookingCommandSpec (runCaptured)
 import Cardano.KERI.Deployment.RegistryDeploySpec (Chain (..), noFaults, walletAddress, walletOutputs)
 import Cardano.KERI.Deployment.RegistryTestSupport (testKeyFile, testProvider)

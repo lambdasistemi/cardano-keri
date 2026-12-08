@@ -16,7 +16,7 @@ module Cardano.KERI.CLI.ProductionSpec (spec) where
 import Cardano.Crypto.Hash.Class (hashFromBytes)
 import Cardano.KERI.CLI (Instructions (Status), runInstructions)
 import Cardano.KERI.CLI.Backend (BackendSettings (..))
-import Cardano.KERI.Deployment.RegistryBookingCommand (RegistryReadFlags (..))
+import Cardano.KERI.Deployment.Registry.Command.Read (RegistryReadFlags (..))
 import Cardano.KERI.Indexer.Query.Server (mkQueryApplication)
 import Cardano.KERI.Indexer.Query.Tx (QueryHandle (..))
 import Cardano.Ledger.Address (Addr (..), serialiseAddr)

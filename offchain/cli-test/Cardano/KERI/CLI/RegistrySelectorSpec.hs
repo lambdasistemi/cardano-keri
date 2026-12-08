@@ -13,8 +13,8 @@ reason it is refused, and each refusal has its accepted companion.
 module Cardano.KERI.CLI.RegistrySelectorSpec (spec) where
 
 import Cardano.KERI.CLI (Instructions (..), parseInstructionsFor, registryRefusalLines)
+import Cardano.KERI.Deployment.Registry.Command.Fold (RegistryFoldSettings (..))
 import Cardano.KERI.Deployment.Registry.Command.Line (readRegistryLineIn)
-import Cardano.KERI.Deployment.RegistryBookingCommand (RegistryFoldSettings (..))
 import Control.Exception (bracket)
 import Data.List (isInfixOf)
 import Data.Text qualified as T

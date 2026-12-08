@@ -49,6 +49,7 @@ import Cardano.KERI.Deployment.RegistryCommandSpec (capturing)
 import Cardano.KERI.Deployment.RegistryDeploySpec (noFaults, walletAddress)
 import Cardano.KERI.Deployment.RegistryTestSupport (koiosStyle, testKeyFile, testProvider)
 import Cardano.KERI.Deployment.RegistryTokenFixture (trapResolver, trapToken, worldResolver, worldToken)
+import Cardano.KERI.Deployment.RegistryWrite (resultKeysOf)
 import Cardano.KERI.Deployment.TransactionRuntime (TransactionRuntime (..), signWithPaymentKey)
 import Cardano.Ledger.Address (Addr)
 import Control.Concurrent (threadDelay)
@@ -61,10 +62,11 @@ import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
 import Data.ByteString.Char8 qualified as B8
 import Data.ByteString.Lazy qualified as BL
-import Data.Either (fromLeft, isRight)
+import Data.Either (fromLeft, isLeft, isRight)
 import Data.IORef (modifyIORef', newIORef, readIORef, writeIORef)
 import Data.List (intercalate, isInfixOf, isPrefixOf, isSuffixOf, sortOn)
 import Data.Maybe (fromJust, isNothing)
+import Data.Text qualified as T
 import Paths_cardano_keri (getDataFileName)
 import Singular.CLI.FlagGroup (Signer (..))
 import Singular.CLI.Passphrase (
@@ -914,6 +916,15 @@ terminalSpec = describe "#659 the built ckeri at a terminal" $ beforeAll termina
             claim [] "no line gives the reason" screen (any ("reason: " `isPrefixOf`) . linesOf)
             claim [] "no line names the file the whole receipt went to" screen (any ("receipt: " `isPrefixOf`) . linesOf)
             claim [] "a line opens the whole JSON document" screen (notElem "{" . linesOf)
+    it "T7: the keys each write names for its summary are the runbook's, and each is a name in the receipt that command printed on a local chain" $ \_ ->
+        tableVerdict (map T.unpack . resultKeysOf . T.pack) `shouldBe` Right ()
+    it "T7 control: a table that drops a key of one command, renames one, or names a field the receipt does not have is seen" $ \_ -> do
+        let correct command = concat [kept | (c, _, kept) <- recordedReceipts, c == command]
+        tableVerdict correct `shouldBe` Right ()
+        tableVerdict (\c -> if c == "registry fold" then drop 1 (correct c) else correct c) `shouldSatisfy` isLeft
+        tableVerdict (\c -> if c == "registry return" then [if k == "refund-lovelace" then "refund-amount" else k | k <- correct c] else correct c) `shouldSatisfy` isLeft
+        tableVerdict (\c -> if c == "registry register" then correct c <> ["note-of-the-deposit"] else correct c) `shouldSatisfy` isLeft
+        tableVerdict (const ["stateToken"]) `shouldSatisfy` isLeft
     it "T3 control: a run that prints nothing on standard output after one that printed a receipt is seen" $ \_ ->
         withSystemTempDirectory "registry-terminal" $ \dir -> do
             printing <- runUnderTerminal "/bin/sh" NoTerminal [] ["-c", "echo receipt"] Nothing dir
@@ -963,3 +974,82 @@ terminalSpec = describe "#659 the built ckeri at a terminal" $ beforeAll termina
     withoutBlueprint args = case break (== "--blueprint") args of
         (leading, _ : _ : trailing) -> leading <> trailing
         _ -> args
+
+{- | What each write printed on a local chain, the names of the top-level fields of its receipt (recorded with the packaged command under a terminal), and what the runbook has a person keep
+from it: the keys the summary shows.
+-}
+recordedReceipts :: [(String, [String], [String])]
+recordedReceipts =
+    [
+        ( "registry deploy"
+        , ["bundle", "command", "outcome", "reconciled", "referenceRecord", "registry", "releaseIdentity", "stateToken", "steps", "submissions", "transactions"]
+        , ["stateToken"]
+        )
+    ,
+        ( "registry register"
+        ,
+            [ "actual-width-ms"
+            , "booking-fee"
+            , "booking-output"
+            , "booking-transaction"
+            , "bundle"
+            , "command"
+            , "deadline-ms"
+            , "intended-width-ms"
+            , "note"
+            , "outcome"
+            , "premint-fee"
+            , "premint-transaction"
+            , "proof-output"
+            , "reconciled"
+            , "submissions"
+            , "time-left-ms"
+            , "validity-interval-ms"
+            , "validity-interval-slots"
+            ]
+        , ["booking-output", "deadline-ms"]
+        )
+    ,
+        ( "registry fold"
+        , ["bundle", "command", "fold-fee", "fold-outputs", "fold-transaction", "folded", "left", "outcome", "reconciled", "registry-state", "skipped", "submissions"]
+        , ["fold-transaction", "fold-fee", "left"]
+        )
+    ,
+        ( "registry return"
+        ,
+            [ "bundle"
+            , "command"
+            , "deadline-ms"
+            , "outcome"
+            , "reconciled"
+            , "refund-address"
+            , "refund-lovelace"
+            , "refund-output"
+            , "return-fee"
+            , "return-request"
+            , "return-transaction"
+            , "submissions"
+            , "tip-lovelace"
+            , "validity-interval-ms"
+            , "validity-interval-slots"
+            ]
+        , ["return-transaction", "return-request", "refund-address", "refund-lovelace", "tip-lovelace", "return-fee"]
+        )
+    ,
+        ( "registry advance"
+        , ["advance-fee", "advance-transaction", "bundle", "checkpoint-output", "checkpoint-spent", "command", "outcome", "reconciled", "sequence", "submissions"]
+        , ["advance-transaction", "advance-fee", "sequence", "checkpoint-output"]
+        )
+    ]
+
+{- | What a table of result keys must be: for each write, exactly the keys the runbook has a person keep, in that order, each of them a name in the receipt the command printed on a
+local chain. A key that is dropped, renamed or invented fails it.
+-}
+tableVerdict :: (String -> [String]) -> Either String ()
+tableVerdict table = case concatMap problem recordedReceipts of
+    [] -> Right ()
+    problems -> Left (unlines problems)
+  where
+    problem (command, namesInReceipt, kept) =
+        [command <> ": the table names " <> show (table command) <> ", the runbook keeps " <> show kept | table command /= kept]
+            <> [command <> ": " <> k <> " is not a name in its receipt" | k <- table command, k `notElem` namesInReceipt]

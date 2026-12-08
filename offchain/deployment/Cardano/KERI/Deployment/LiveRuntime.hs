@@ -3,18 +3,18 @@
 
 {- |
 Module      : Cardano.KERI.Deployment.LiveRuntime
-Description : N2C query/submission composition (#257: no Koios dependency)
+Description : N2C query/submission composition (#257: no concrete-provider dependency)
 
 The public deployment commands resolve caller-supplied candidate identities
 through LocalStateQuery, build and evaluate with the node's current protocol
 parameters, sign in process, and submit through LocalTxSubmission.
 
 No address-wide N2C query is used here. #257 (MOD-257-COMPOSITION) moved
-this module's former Koios-calling functions
+this module's former remote-provider functions
 (@indexedFundingUtxos@\/@transactionSettled@\/@awaitTransaction@) to
-"Cardano.KERI.ChainQuery.Koios" and its callers to the chain-query algebra;
+the remote provider's chain-query interpreter and its callers to the chain-query algebra;
 'withLiveContext' now takes the transaction-observation capability as a
-parameter instead of constructing it from embedded Koios settings, so this
+parameter instead of constructing it from embedded provider settings, so this
 component keeps no concrete-provider dependency (INV-257-BUILDER).
 -}
 module Cardano.KERI.Deployment.LiveRuntime (
@@ -123,8 +123,8 @@ data LiveResources = LiveResources
 
 {- | Open one multiplexed LSQ\/LocalTxSubmission connection for an
 operation. @observeTransaction@ is the post-submit settlement capability
-(#257 FUN-257-OBSERVE): the caller constructs it (e.g. from
-'Cardano.KERI.ChainQuery.Koios' at the composition layer) since this
+(#257 FUN-257-OBSERVE): the caller constructs it (e.g. from the
+remote provider's chain-query interpreter at the composition layer) since this
 component owns no concrete-provider dependency.
 -}
 withLiveContext :: LiveConfig -> (TxId -> IO ()) -> (LiveContext -> IO a) -> IO a

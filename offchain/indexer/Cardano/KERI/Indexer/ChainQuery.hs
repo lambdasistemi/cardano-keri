@@ -18,7 +18,7 @@ transaction (INV-257-ATOMIC\/INV-257-WATERMARK).
 
 Since #240, 'localInterpreter''s 'referenceScripts' field IS
 'localReferenceScriptsTx' (T240-S1-06\/RQ-240-03): #257 permitted
-'UnsupportedOperation' as ONE valid interpreter answer (RQ-257-05: "Koios,
+'UnsupportedOperation' as ONE valid interpreter answer (RQ-257-05: "the remote provider,
 not every interpreter, must answer every operation"), never forbade a
 later interpreter from actually answering it, and #240 requires the
 existing provider-neutral 'Cardano.KERI.ChainQuery.Program.referenceScripts'
@@ -463,7 +463,7 @@ existing 'decodeCheckpointOutput'; lovelace\/assets via a fresh ledger
 decode of the same raw bytes (mirroring
 "Cardano.KERI.Indexer.Board"'s established pattern); the address is the
 caller's own checkpoint address (every scanned entry is at it, by
-construction of 'scanAddressTx'), rendered the same bech32 form Koios
+construction of 'scanAddressTx'), rendered the same bech32 form the remote provider
 reports so 'ActiveCheckpoint' is source-independent.
 -}
 decodeActiveCheckpoint ::
@@ -496,7 +496,7 @@ decodeActiveCheckpoint policy addr aidText (txIn, indexerTxOut@(Indexer.TxOut ra
             , activeCheckpointFacts = crFacts record
             }
 
-{- | Render raw indexer address bytes the same bech32 form the Koios
+{- | Render raw indexer address bytes the same bech32 form the remote
 interpreter reports, so 'ActiveCheckpoint'\/'ChainAssetUtxo' are
 source-independent.
 -}
@@ -547,7 +547,7 @@ all-or-nothing observation.
 
 \#240's version of this answered ledger @(TxIn, TxOut ConwayEra)@ pairs,
 which is why it could never be an algebra operation: a raw ledger output is
-not something a Koios interpreter could ever produce, so putting it in the
+not something a remote interpreter could ever produce, so putting it in the
 cross-provider vocabulary would have made the algebra local-only in all but
 name. Answering 'ChainAssetUtxo' -- the ONE neutral spendable shape
 (PROMOTE-262-01) -- is what let this become an operation, and the ledger

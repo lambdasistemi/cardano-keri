@@ -3,10 +3,10 @@ Module      : Cardano.KERI.Indexer.Board
 Description : Adapt indexed ledger board outputs into the frozen EndpointBoard oracle
 
 FR-6 requires the query endpoint to authenticate board records "using the
-existing 'Cardano.KERI.Deployment.EndpointBoard' semantics" with "no Koios
+existing 'Cardano.KERI.Deployment.EndpointBoard' semantics" with "no remote-provider
 serving dependency". This module changes only the /input/ shape:
 'Cardano.KERI.Deployment.EndpointBoard.resolveBoardCatalog' already accepts a
-generic @['Cardano.KERI.Deployment.ChainIndex.ChainAssetUtxo']@ (Koios's
+generic @['Cardano.KERI.Deployment.ChainIndex.ChainAssetUtxo']@ (the remote provider's
 extended-UTxO JSON shape); 'indexedBoardCatalog' re-encodes each indexed
 ledger 'TxOut' into that exact shape — using
 'Cardano.KERI.Deployment.Registration.plutusDataJson', the already-exported

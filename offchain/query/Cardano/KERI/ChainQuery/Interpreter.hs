@@ -69,8 +69,8 @@ import Data.Text (Text)
 {- | One provider's answer to every operation in
 'Cardano.KERI.ChainQuery.Program.ChainQueryF', plus its fixed provenance and
 consistency claim. The local constructor accepts the existing transaction
-runner and store identity required by @Indexer.Query.Tx@; the Koios
-constructor is the only query-algebra boundary accepting Koios URL or token
+runner and store identity required by @Indexer.Query.Tx@; the remote-provider
+constructor is the only query-algebra boundary accepting a remote provider's URL or token
 settings (that construction lives in each interpreter's own module, not
 here).
 -}

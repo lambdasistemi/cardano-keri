@@ -6,6 +6,74 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## Unreleased
+## 0.6.0
+
+### Added
+
+- the advance summary shows the output it spent, the fold summary the requests it folded and skipped
+- demo-settings writes singular.json from typed flags, ls and cat are in the shell, and every command the runbook types inside it must be one the shell holds
+- the writes end through the summary with the keys a person keeps
+- the skill check reads the kli commands and flags the runbook names, from the demo shell's own kli
+- kli of keripy 1.3.5 in the demo shell, with the preprod witness pool named once and the passcode asked at a hidden prompt
+
+### Fixed
+
+- a refused booking keeps what its premint settled at the top of the receipt
+- a booking refused after its window keeps the fields it planned under expected
+- demo-settings creates singular.json exclusively, so nothing that exists is overwritten at the moment of writing
+- kli init of the shell loads the three witness introductions, from an empty home
+- the Singular sources are read only for checkpoint and status
+- the shell's blueprint is the last resort only for a line that names a registry
+- checkpoint and status read the settings the registry commands read, from one singular.json
+- the passcode of kli is handed to keripy in the process after the command line is parsed, never through the argument list
+- on a terminal the commands show each transaction as it is built, signed, submitted and confirmed
+- the demo shell names the current build's blueprint
+- the registry commands ask for the vault passphrase at the terminal, show their progress there, and take the blueprint from the environment
+
+### Documentation
+
+- step 4 says the deadline is shown by the booking's summary, as the other steps now say
+- the recovery of a failed inception ends with the export of the new alias, and steps 5 and 6 are sent together
+- long values are pasted, each in a code block of its own, the entry line included
+- only a success receipt names a request, and what step 4 can say of a booking that may not have landed
+- step 3 shows the export file with ls, which the shell now holds
+- the settings file is written by demo-settings, with no editor and no heredoc
+- step 0 says where the organisers' written go comes from and when it is needed
+- the deploy line is the preprod one, and every wait of a booking or a fold follows its terms
+- step 3 shows kli init resolving the three witnesses, and the recovery when kli incept finds no endpoint for a witness
+- the demo runbook reads the summary the writes end with
+- the legacy settings of checkpoint and status are said once, as kept, and step 11 states only what was observed
+- checkpoint and status read singular.json, so the settings page loses its limit and step 11 of the runbook is the short line
+- the setup says which lines each way of working runs, and every wait comes from the registry's own terms
+- the per-command form names the project folder, the witness count is tied to the threshold, and a person given a registry skips the deploy
+- the funding step gives the amounts each wallet lost over a measured local journey
+- the settings page names the Singular commands it means, and the runbook says its commands are typed at a terminal
+- the checkpoint read in the runbook waits for the settings change of ckeri checkpoint, and no typed command holds a store path
+- the demo from an empty home on preprod, one command per step, with one settings file
+- a recorded rehearsal of the registration demonstration
+- the lessons of the third registration rehearsal
+
+### Testing
+
+- the refused booking's result keys are under expected, what the premint settled stays at the top
+- a booking refused after its window was formed carries none of a booking's result keys at the top of its receipt
+- the commands the runbook types inside the shell are read from its sentences as well as its blocks, and a lookup that could not run fails
+- the keys each write names for its summary are the runbook's and the receipt's own
+- with standard output a terminal the receipt is a summary and a file
+- a command outside checkpoint, status and the registry commands answers as it does with no file, whatever singular.json or SINGULAR_CONFIG holds
+- CKERI_BLUEPRINT, which the packaged command always sets, does not turn a read of the first deployment into a registry read
+- a legacy YAML file or CKERI_KOIOS_URL alone still gives checkpoint and status their koios URL (S3 kept working)
+- the examples of #661 run the built ckeri checkpoint and status, and every failure says what the command printed
+- checkpoint and status read the settings the registry commands read, and one singular.json serves every command
+- the terminal examples run a program through runUnderTerminal, a name the version-remnant census does not read as an applier
+- no screen reaches the framework, and each run captures its own streams
+- the built command at a terminal, and the blueprint from the environment
+
+### Maintenance
+
+- pin Singular to 7d2baa05 (a wait that gave up ends as a timeout receipt, a receipt at a terminal is a summary)
+- pin Singular to 507f23dc (each transaction of a vault run is shown)
+
 ## 0.5.0
 
 ### Added

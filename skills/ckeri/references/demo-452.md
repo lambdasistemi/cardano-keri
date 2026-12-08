@@ -35,13 +35,13 @@ Roles: **controller** (deploys the registry, books, owns the identifier), **fold
 
 First an empty folder, **outside** the demo shell (the shell holds no `mkdir`). Which lines apply depends on the way of working the first question found out: **a shell that stays open** runs both blocks below, so the shell is entered from inside `ckeri-demo`; **one command per call** runs the first block only, once, in the folder where every call will run, and never the second: each call's form enters `ckeri-demo` itself, so a second `cd` would look for `ckeri-demo/ckeri-demo`.
 
-```sh
+```sh outside
 mkdir ckeri-demo
 ```
 
 and, for a shell that stays open only:
 
-```sh
+```sh outside
 cd ckeri-demo
 ```
 

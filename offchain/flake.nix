@@ -440,7 +440,7 @@
           # the endpoint board and the local write path), requiring every one
           # to pass with a non-zero example count -- positive proof; an empty,
           # skipped, timed-out, or unclassifiable population fails closed,
-          # never a silent pass (the #240 mandate). This is the
+          # never a silent pass. This is the
           # permanent gate `just ci-offchain`/`./gate.sh` runs every time -- the root
           # `local-write-path-check` recipe gate.sh's own preflight looks
           # for by name.
@@ -671,8 +671,8 @@
               touch $out
             '';
           # #176: the same "run the compiled test binary" shape as
-          # indexer-tests-check/-runner, distinctly named so the immutable
-          # slice gate can invoke this slice's contract check by a stable
+          # indexer-tests-check/-runner, distinctly named so the gate
+          # can invoke this contract check by a stable
           # name rather than an hspec --match string.
           query-endpoint-runner = pkgs.writeShellApplication {
             name = "query-endpoint-check";
@@ -811,7 +811,7 @@
               # 'ChainQueryInterpreter'
               # must be opaque to an EXTERNAL client. A source scan cannot prove
               # that -- one shipped once and the leak survived -- so
-              # compile a real external client against the candidate's own
+              # compile a real external client against the module's own
               # Interpreter.hs and require it to FAIL by name, then prove that
               # restoring ONLY the export makes that same fixture compile. The
               # dev-shell ghc already carries chain-query's dependency closure,

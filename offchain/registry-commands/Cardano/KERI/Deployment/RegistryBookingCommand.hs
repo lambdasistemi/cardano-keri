@@ -13,8 +13,9 @@ the first deployment, and keep no list of registered keys of their own: a fold r
 keys from the public history of its state token, and the fold itself is Singular's.
 
 Every refusal says where it was made: by the command before any transaction, by
-the provider's evaluation of a transaction, or by the ledger. The shipped commands end in
-Singular's receipt.
+the provider's evaluation of a transaction, or by the ledger. A command that reaches the writer ends in Singular's receipt; a refusal before
+that (a missing blueprint, an unreadable export) is a line on standard error
+with exit status 1 and no receipt.
 -}
 module Cardano.KERI.Deployment.RegistryBookingCommand (
     RegistryRegisterSettings (..),

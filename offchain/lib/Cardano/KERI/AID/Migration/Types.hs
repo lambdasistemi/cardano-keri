@@ -186,7 +186,7 @@ migrationDomain = TE.encodeUtf8 "cardano-keri/migration/v1"
 {- | Which live lifecycle position a migration moves.  The terminal burn state
 is deliberately absent: it is an end state, not something that can be
 migrated, so it is unrepresentable rather than merely unused.  @Board@ is the
-board-side position; its state and inventory rules belong to a later slice of the migration.
+board-side position; its state and inventory rules belong to the board-side rules, not to this module.
 -}
 data MigrationRole
     = CheckpointActive

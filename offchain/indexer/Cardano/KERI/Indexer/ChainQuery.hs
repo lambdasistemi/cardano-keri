@@ -36,7 +36,7 @@ are #240's follower-backed temporal probes: fresh per-call
 store observations, never 'ChainQueryF' operations and never a snapshot
 claim.
 
-The local-tier invariant is met by #262. Every write build-phase read now reaches
+@INV-240-LOCALTIER@ is MET by #262. Every write build-phase read now reaches
 this module as a 'Cardano.KERI.ChainQuery.Program.ChainQuery' operation
 answered by 'localInterpreter', and this interpreter is the sole acquisition
 authority: #262 added the two operation families whose absence forced the

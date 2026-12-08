@@ -1116,6 +1116,10 @@ test-suite local-write-path-tests
   main-is:          local-write-path/LocalWritePathMain.hs
   other-modules:
     Cardano.KERI.Compiler.ExportSurface
+    Cardano.KERI.Indexer.LocalWritePath.AcquisitionSpec
+    Cardano.KERI.Indexer.LocalWritePath.BoundarySpec
+    Cardano.KERI.Indexer.LocalWritePath.EntrypointSpec
+    Cardano.KERI.Indexer.LocalWritePath.Fixtures
     Cardano.KERI.Indexer.LocalWritePathSpec
     Cardano.KERI.Indexer.PublicSurfaceSpec
     Paths_cardano_keri

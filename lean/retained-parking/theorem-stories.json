@@ -4,7 +4,7 @@
   "singular": "d69ab005c3b710aeebf033d3c5cd08c56feb5643",
   "sources": {
     "lean/CardanoKeri/AbandonmentExamples.lean": "72eab457ec9bd5c40829bc7c95d29ad20acdd528204e3903f8d406b7553f954d",
-    "lean/CardanoKeri/Application.lean": "655a643859479df57db82500f33226d58b64789e98704b83c28d5290579bf1af",
+    "lean/CardanoKeri/Application.lean": "b2ccc08e54c39c8560e3d251f45cd588448067f69c6b0d0e3858ce58df5aca61",
     "lean/CardanoKeri/ApplicationCustodyExample.lean": "df602a1a0737bfb63e444377cd9096003bdec62db5ab6f897fbb847e6d509375",
     "lean/CardanoKeri/ApplicationCustodyHistory.lean": "e76a75285f359a8b35b6468bae0e07a8442ac867aae59ff9641ed37ca5dac380",
     "lean/CardanoKeri/ApplicationGoals.lean": "f7bf7220dc7f905a010541ae0192101fa04871c6cfcf57a642f5bfa5df06cb6d",

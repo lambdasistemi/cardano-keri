@@ -82,7 +82,7 @@ waiting|offchain/deployment-koios/Cardano/KERI/Deployment/Koios/RegistryRuntime.
 > data KoiosOpened = KoiosOpened
 > data KoiosParts = KoiosParts
 > data KoiosStartFailure
-> import Cardano.KERI.Deployment.Koios.Runtime (Acquire, KoiosFailure (..), KoiosReads (..), chainedOver, koiosReads, overlayReads, wholeAnswers)
+> import Cardano.KERI.Deployment.Koios.Runtime (Acquire, KoiosFailure (..), KoiosReads (..), chainedOver, checkingAddresses, koiosReads, overlayReads, wholeAnswers)
 > import Cardano.KERI.Deployment.Koios.Settlement (
 > import Cardano.KERI.Deployment.Koios.Submission (Handoff (..), HandoffResult (..), renderHandoff, submitHandoff)
 > import Singular.Provider.Koios.Client (FailureReason (..), Koios (..), defaultClientConfig)

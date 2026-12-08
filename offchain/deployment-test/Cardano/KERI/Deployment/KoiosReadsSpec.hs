@@ -29,6 +29,7 @@ import Cardano.KERI.Deployment.Koios.RegistryRuntime (acquireLatest, openProvide
 import Cardano.KERI.Deployment.Koios.Runtime (
     KoiosFailure (..),
     KoiosReads (..),
+    chainedOver,
     koiosReads,
  )
 import Cardano.KERI.Deployment.KoiosSettlementSpec (jsonBytes, okJson)
@@ -153,8 +154,9 @@ import Singular.Provider.Koios.Wire (
     utxoInfoRequest,
  )
 import Singular.Provider.Koios.Wire qualified as Wire
+import Singular.Registry.ChainedView (StagedTransaction (..))
 import Singular.Registry.Evidence (Evidenced (..), NoWitness, SessionBinding (..), SessionId (..))
-import Singular.Registry.LedgerProvider (OutputQuery (..), Session (..))
+import Singular.Registry.LedgerProvider (LedgerProvider (..), OutputQuery (..), Session (..), SubmitResult (..))
 import Singular.Registry.LedgerProvider qualified as Provider (HistoryFailure (..), Network (..), ReadFailure (..))
 import Singular.Registry.NetworkTime (
     NetworkTime,
@@ -221,6 +223,18 @@ outputsAtAddressSpec = describe "the outputs at an address" $ do
         (reads', _) <- rigged [pagedFile (addressUtxosRequest [addressA]) "0-1/2" "address-utxos-foreign.json"]
         outcome <- try @KoiosFailure (readUtxosAt reads' addressA)
         outcome `shouldBe` Left (OutputAtAnotherAddress (reference 0x11 1) (scriptAddress 0xb1))
+    it "are refused by name when the output at another address is one an earlier staged transaction of the run spends: the provider's own answer is checked before the staged view" $ do
+        time <- preprodTime
+        parameters <- preprodParameters
+        let elsewhere = (reference 0x11 1, mkBasicTxOut (scriptAddress 0xb1) (MaryValue (Coin 3_000_000) (MultiAsset Map.empty)))
+            staged = StagedTransaction{stagedBody = spendingInputs [fst elsewhere], stagedSpentOutputs = [elsewhere], stagedReferenceOutputs = []}
+            session =
+                stubSession parameters time $ \case
+                    AtAddress _ -> Right [elsewhere]
+                    other -> Left (Provider.BackendReadFailure ("the stub answers no " <> T.pack (show other)))
+            reads' = koiosReads unusedClient (chainedOver (pure [staged]) (acquireLatest (stubProvider session) (Provider.Network 1))) (pure 0)
+        outcome <- try @KoiosFailure (readUtxosAt reads' addressA)
+        outcome `shouldBe` Left (OutputAtAnotherAddress (fst elsewhere) (scriptAddress 0xb1))
 
 -- ---------------------------------------------------------------------
 -- The outputs under exact references
@@ -531,16 +545,15 @@ evaluationSpec = describe "the evaluation of a transaction" $ do
     -- the time of a slot after the first four epochs of 20 s slots is the genesis start plus the
     -- 1,641,600 s those epochs add (86,400 slots of 20 s, less 86,400 slots of 1 s)
     shiftedSystemStart = SystemStart (addUTCTime 1_641_600 (UTCTime (fromGregorian 2022 6 1) 0))
-    spending inputs = mkBasicTx (mkBasicTxBody & inputsTxBodyL .~ Set.fromList inputs) :: ConwayTx
+    spending = spendingInputs
 
 {- | The evaluation of a transaction as the reads make it: through a session that holds the parameters and the pinned network time given and the outputs
 of this chain, and answers an exact reference it does not hold as Singular's provider does, by naming it missing.
 -}
 evaluateOver :: PParams ConwayEra -> NetworkTime -> Map TxIn (TxOut ConwayEra) -> ConwayTx -> IO (EvaluateTxResult ConwayEra)
 evaluateOver parameters time chain tx =
-    readEvaluation (koiosReads unused (\body -> body (stubSession parameters time answer)) (pure 0)) tx
+    readEvaluation (koiosReads unusedClient (\body -> body (stubSession parameters time answer)) (pure 0)) tx
   where
-    unused = Koios defaultClientConfig (Client.Transport (\_ -> ioError (userError "the evaluation asks the client nothing")))
     answer = \case
         AtTxIn reference' -> maybe (Left (Provider.MissingOutput reference')) (\out -> Right [(reference', out)]) (Map.lookup reference' chain)
         AnyOf queries -> concat <$> traverse answer (NE.toList queries)
@@ -1145,3 +1158,19 @@ shouldFailThrough call reason = \case
         | show call `isInfixOf` T.unpack said && reason `isInfixOf` T.unpack said -> pure ()
     Left other -> expectationFailure ("another failure: " <> show other)
     Right _ -> expectationFailure "no failure"
+
+-- | A transaction that spends these outputs and has no other part.
+spendingInputs :: [TxIn] -> ConwayTx
+spendingInputs inputs = mkBasicTx (mkBasicTxBody & inputsTxBodyL .~ Set.fromList inputs)
+
+-- | A client that is never asked: for the reads that go through the session.
+unusedClient :: Koios IO
+unusedClient = Koios defaultClientConfig (Client.Transport (\_ -> ioError (userError "the read asks the client nothing")))
+
+-- | A provider whose only session is this one.
+stubProvider :: Session NoWitness IO -> LedgerProvider NoWitness IO
+stubProvider session =
+    LedgerProvider
+        { acquire = \_ body -> Right <$> body session
+        , submitTx = \_ _ -> pure (SubmitFailed "the stub provider submits nothing")
+        }

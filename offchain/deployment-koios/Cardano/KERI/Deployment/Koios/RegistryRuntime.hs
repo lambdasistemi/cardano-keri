@@ -34,7 +34,7 @@ module Cardano.KERI.Deployment.Koios.RegistryRuntime (
 
 import Cardano.Crypto.DSIGN.Class (SignKeyDSIGN)
 import Cardano.Crypto.DSIGN.Ed25519 (Ed25519DSIGN)
-import Cardano.KERI.Deployment.Koios.Runtime (Acquire, KoiosFailure (..), KoiosReads (..), chainedOver, koiosReads, overlayReads, wholeAnswers)
+import Cardano.KERI.Deployment.Koios.Runtime (Acquire, KoiosFailure (..), KoiosReads (..), chainedOver, checkingAddresses, koiosReads, overlayReads, wholeAnswers)
 import Cardano.KERI.Deployment.Koios.Settlement (
     Refusal,
     Settlement (..),
@@ -287,6 +287,6 @@ openProvider client source network = do
     runtime <- newIORuntime mempty (\_ -> pure ())
     pure (koiosProvider runtime network (pure (Right source)) client{koiosTransport = wholeAnswers (koiosTransport client)})
 
--- | A session of the latest chain state of the provider, for the length of the action; one that cannot be acquired stops the read.
+-- | A session of the latest chain state of the provider, for the length of the action, its answers to an address query checked against the address; one that cannot be acquired stops the read.
 acquireLatest :: LedgerProvider NoWitness IO -> Provider.Network -> Acquire
-acquireLatest provider network body = acquire provider (Latest network) body >>= either (throwIO . ProviderNotAcquired) pure
+acquireLatest provider network body = acquire provider (Latest network) (body . checkingAddresses) >>= either (throwIO . ProviderNotAcquired) pure

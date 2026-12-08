@@ -21,6 +21,7 @@ module Cardano.KERI.Deployment.Koios.Runtime (
     Acquire,
     tipSlotOver,
     chainedOver,
+    checkingAddresses,
 ) where
 
 import Cardano.KERI.Deployment.Registry.Chain (Observation (..))
@@ -190,15 +191,28 @@ partialBecause answer = listToMaybe (status <> start <> end <> total)
         _ -> Nothing
     shown = T.pack . show
 
-{- | Every output at an address, as the session answers: sorted by output reference. An output the answer places at another address refuses the read:
-the outputs are the ones the caller will spend from.
+{- | Every output at an address, as the session answers: sorted by output reference. The answer is the session's own: the check that every output is at
+the address asked is made where the provider answers ('checkingAddresses'), so it sees every row, including one an earlier staged transaction spends.
 -}
 outputsAt :: Acquire -> Addr -> IO [(TxIn, TxOut ConwayEra)]
-outputsAt acquire' address = do
-    found <- acquire' (\session -> fact (outputs session (AtAddress address)))
-    case [(reference, output ^. addrTxOutL) | (reference, output) <- found, output ^. addrTxOutL /= address] of
-        (reference, elsewhere) : _ -> throwIO (OutputAtAnotherAddress reference elsewhere)
-        [] -> pure found
+outputsAt acquire' address = acquire' (\session -> fact (outputs session (AtAddress address)))
+
+{- | A session whose answer to an address query is refused by name when it holds an output at another address than the one asked: the outputs are the
+ones the caller will spend from. Applied to the provider's session, under any view laid over it.
+-}
+checkingAddresses :: Session NoWitness IO -> Session NoWitness IO
+checkingAddresses session =
+    session
+        { outputs = \query -> do
+            reply <- outputs session query
+            case (query, reply) of
+                (AtAddress address, Right found) ->
+                    case [(reference, output ^. addrTxOutL) | (reference, output) <- value found, output ^. addrTxOutL /= address] of
+                        (reference, elsewhere) : _ -> throwIO (OutputAtAnotherAddress reference elsewhere)
+                        [] -> pure ()
+                _ -> pure ()
+            pure reply
+        }
 
 {- | The outputs under references, whole or refused. One call says which are
 unspent, one more gives the outputs of the transactions that made them. A row

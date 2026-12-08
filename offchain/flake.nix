@@ -21,7 +21,7 @@
     # Tracked onchain sources for the flake-owned Aiken blueprint derivation.
     # Resolved via the repo git tree (gitignore-respecting); the blueprint
     # derivation additionally filters it through cleanSourceWith so its source
-    # is tracked Aiken sources only — no build/ or plutus.json (NOTE-014/016).
+    # is tracked Aiken sources only — no build/ or plutus.json.
     onchain = {
       url = "path:../onchain";
       flake = false;
@@ -33,7 +33,7 @@
       url = "path:../onchain-test-release";
       flake = false;
     };
-    # #176 Slice 1: the canonical OpenAPI contract lives at the repo-root
+    # #176: the canonical OpenAPI contract lives at the repo-root
     # docs/assets/swagger/ (read by mkdocs and this flake's SwaggerDriftSpec
     # alike) but this flake's own `src` is necessarily scoped to offchain/,
     # same reasoning as the `onchain` input above. Sourced as its own flake
@@ -44,7 +44,7 @@
     };
     # #219 A4 follow-up: ManifestSpec.hs's board-manifest-integrity check
     # (added restructuring the live board-policy assertion into a
-    # manifest-integrity check, per A-009) reads the committed
+    # manifest-integrity check) reads the committed
     # deploy/preprod/board-manifest.json — repo-root, outside offchain/'s
     # own `src`, same reasoning as `onchain`/`docsSwagger` above. Sourced as
     # its own flake input and passed via an env var (mirrors how `blueprint`
@@ -201,7 +201,7 @@
                 lib.mkForce [ [ pkgs.liburing ] ];
             };
 
-          # #176 Slice 1: `data-files` declares docs/assets/swagger/query-api.json
+          # #176: `data-files` declares docs/assets/swagger/query-api.json
           # (the one repo-root canonical file, via the docsSwagger input
           # above) but this flake's `src` is necessarily scoped to offchain/
           # (haskell.nix re-roots `src` into its own isolated store copy, so
@@ -318,7 +318,7 @@
                   export CABAL_CONFIG="$__keri_cfg"
                 fi
 
-                # #266 MOD-266-COMPILER-SURFACE. The public-surface guard runs a
+                # #266: the public-surface guard runs a
                 # GHC session over the COMPILED package modules, and a binary
                 # linked against the GHC API cannot find a compiler installation
                 # by itself: `findTopDir Nothing` answers <dirname exe>/../lib and
@@ -357,7 +357,7 @@
           # #257: the focused chain-query algebra proof suite.
           chain-query-tests-exe =
             project.hsPkgs.cardano-keri.components.tests.chain-query-tests;
-          # #240 T240-S1-01/03/13: the five base-oracle capture suites plus
+          # #240: the five base-oracle capture suites plus
           # the local write-path atomicity/reference/settlement proof.
           publisher-migration-tests-exe =
             project.hsPkgs.cardano-keri.components.tests.publisher-migration-tests;
@@ -365,7 +365,7 @@
             project.hsPkgs.cardano-keri.components.tests.board-migration-tests;
           local-write-path-tests-exe =
             project.hsPkgs.cardano-keri.components.tests.local-write-path-tests;
-          # #177 Slice 1: the packaged `ckeri` executable itself, top-level
+          # #177: the packaged `ckeri` executable itself, top-level
           # (unlike e2eWiring.ckeriRunner below) so `backend-check` can prove
           # its --help/status surface without depending on the Aiken
           # blueprint e2eWiring exists for.
@@ -435,12 +435,12 @@
             ${indexer-tests-runner}/bin/indexer-tests
             touch $out
           '';
-          # #240 T240-S1-13: the permanent local-write-path family gate.
+          # #240: the permanent local-write-path family gate.
           # Runs the local-write-path suites of the kept writes (the publisher,
           # the endpoint board and the local write path), requiring every one
-          # GREEN with a non-zero example count -- positive proof; an empty,
+          # to pass with a non-zero example count -- positive proof; an empty,
           # skipped, timed-out, or unclassifiable population fails closed,
-          # never a silent pass (INV-240-SWEEP/the #240 mandate). This is the
+          # never a silent pass (the #240 mandate). This is the
           # permanent gate `just ci-offchain`/`./gate.sh` runs every time -- the root
           # `local-write-path-check` recipe gate.sh's own preflight looks
           # for by name.
@@ -462,7 +462,7 @@
           # generation.
           keriDeployedBlueprintPath = "${./deployed-generation/plutus.json}";
 
-          # #263 (DAT-263-BOARD-BINDING / EDGE-263-04): the RECOVERED deployed
+          # #263: the RECOVERED deployed
           # endpoint-board artifact, bound separately from
           # `KERI_CHECKPOINT_BLUEPRINT` and never aliased to it. That blueprint
           # is the current source build under the pinned aiken 1.1.23
@@ -480,7 +480,7 @@
           # must observe the same value, or the endpoint-board example passes under one command and fails under the other.
           keriBoardManifestPath = "${inputs.deployPreprod}/board-manifest.json";
 
-          # #266 MOD-266-COMPILER-SURFACE. The packaged counterpart of the
+          # #266: the packaged counterpart of the
           # dev-shell bindings above: the compiler environment the public-surface
           # guard runs its GHC session in. `local-write-path-check` executes the
           # haskell.nix-built suite from a writeShellApplication whose PATH holds
@@ -524,7 +524,7 @@
               pkgs.gnugrep
             ];
             text = ''
-              # N-031: enter the pinned flake source so both a plain
+              # Enter the pinned flake source so both a plain
               # `nix run` (already invoked with CWD=offchain by the root
               # `local-write-path-check` recipe) and the sandboxed
               # `checks.local-write-path-check` build (which starts in an
@@ -551,12 +551,12 @@
 
               status=0
 
-              # N-031 item 1: `cli-tests` (not just the migration
+              # `cli-tests` (not just the migration
               # suites) is the compiled boundary instrument -- it is the
               # test-suite carrying `WriteCompositionBoundarySpec`, whose
               # positive control and `write-composition` Cabal-dependency
               # census make a reintroduced provider dependency/import/call
-              # falsifiable (INV-240-FALSIFIABLE). Omitting it here would
+              # falsifiable. Omitting it here would
               # mean the permanent gate never re-proves that boundary.
               for suite in \
                 publisher-migration-tests \
@@ -580,7 +580,7 @@
                 fi
               done
 
-              # N-031 item 3: name/count the write component and every
+              # Name/count the write component and every
               # covered write shape explicitly, rather than trusting the
               # five family Hspec totals alone as the census -- a suite
               # could pass zero-relevant examples and still report
@@ -608,7 +608,7 @@
                 done
               fi
 
-              # N-034 (T240-S1-02/05, MOD-240-FOCUSED-GATE): a source-level
+              # A source-level
               # verb-name grep is not behavioral coverage. Execute the
               # REAL packaged `ckeri` binary's real opt-env-conf parser for
               # every one of the seven write leaves and require the local
@@ -616,7 +616,7 @@
               # flag/env absent. Two read-only positive controls
               # (`manifest verify`, `board list`) prove the detection
               # method is live -- both are EXPECTED to still expose the
-              # Koios surface (EDGE-240-04); if they didn't, an absence
+              # Koios surface; if they didn't, an absence
               # elsewhere would prove nothing.
               write_help_check() {
                 label=$1
@@ -670,7 +670,7 @@
               ${local-write-path-check-runner}/bin/local-write-path-check
               touch $out
             '';
-          # #176 Slice 1: the same "run the compiled test binary" shape as
+          # #176: the same "run the compiled test binary" shape as
           # indexer-tests-check/-runner, distinctly named so the immutable
           # slice gate can invoke this slice's contract check by a stable
           # name rather than an hspec --match string.
@@ -684,7 +684,7 @@
             ${query-endpoint-runner}/bin/query-endpoint-check
             touch $out
           '';
-          # #176 Slice 1 Linux-only OCI image: the ckeri-query executable and
+          # #176: Linux-only OCI image: the ckeri-query executable and
           # CA/runtime material only (FR-10) — the RocksDB store and node
           # socket are mounted at deploy time, never baked in. Gated on
           # x86_64-linux the same way e2eWiring is: dockerTools layered
@@ -704,7 +704,7 @@
                 };
               };
             in { inherit image; });
-          # #177 Slice 1: one strict-PATH app that proves the focused
+          # #177: one strict-PATH app that proves the focused
           # cli-tests suite passes AND the packaged `ckeri` binary's
           # status/backend surface and fork-retirement absence hold, exposed
           # twice per the runCommand-invokes-app shape so `nix flake check`
@@ -748,8 +748,8 @@
           # registration wiring. A named preflight reports the exact missing
           # #257 module/migration before the packaged proof suite runs, so an
           # absent implementation surfaces as an intended missing-contract
-          # verdict rather than an unrelated build/setup failure. NOTE-008:
-          # this must be a flake-owned runCommand-invokes-app check, not a
+          # verdict rather than an unrelated build/setup failure.
+          # This must be a flake-owned runCommand-invokes-app check, not a
           # manually-run justfile body, so `nix flake check` actually
           # exercises it.
           query-algebra-runner = pkgs.writeShellApplication {
@@ -764,22 +764,22 @@
                   exit 1
               }
 
-              # MOD-257-QUERY: the provider-neutral algebra (T257-S1-01).
+              # The provider-neutral algebra.
               if [[ ! -f query/Cardano/KERI/ChainQuery.hs ]]; then
                   fail "chain-query algebra module absent (T257-S1-01): operation surface, interpreter values, settlement, and registration program are not yet implemented"
               fi
 
-              # MOD-257-KOIOS: the concrete Koios interpreter (T257-S1-03).
+              # The concrete Koios interpreter.
               if [[ ! -f query-koios/Cardano/KERI/ChainQuery/Koios.hs ]]; then
                   fail "chain-query-koios interpreter module absent (T257-S1-03): Koios operation translation and sequential consistency are not yet implemented"
               fi
 
-              # MOD-257-LOCAL: the indexer's whole-program local interpreter (T257-S2-01..04).
+              # The indexer's whole-program local interpreter.
               if [[ ! -f indexer/Cardano/KERI/Indexer/ChainQuery.hs ]]; then
                   fail "local chain-query interpreter module absent (T257-S2-01): one-run translation, watermark, and concurrent-block-application coverage are not yet implemented"
               fi
 
-              # INV-257-BUILDER / RQ-257-10: no builder module names a concrete provider.
+              # No builder module names a concrete provider.
               # This check is meaningful now, not only after migration: it is the exact
               # regression a reintroduced forbidden import must trip.
               builder_modules=(
@@ -796,21 +796,21 @@
                   fail "a transaction builder still imports a concrete query provider (INV-257-BUILDER, T257-S1-03/04 not yet complete)"
               fi
 
-              # MOD-257-QUERY must own no HTTP/store-handle/provider-configuration
+              # The query algebra must own no HTTP/store-handle/provider-configuration
               # responsibility (mechanical boundary check, modules-model.md).
               if [[ -d query ]] && rg -n 'Network\.HTTP|Database\.KV|rocksdb' query --glob '*.hs' -g '!*Spec.hs'; then
                   fail "chain-query owns an HTTP client or store-handle dependency (modules-model mechanical boundary check)"
               fi
 
-              # RQ-257-08 / T257-S3-02: registration no longer threads a bare query
+              # Registration no longer threads a bare query
               # callback; it selects one interpreter through the algebra.
               if rg -q 'registerQueryAsset' deployment/Cardano/KERI/Deployment/Registration.hs; then
                   fail "registration still threads a bare query callback (registerQueryAsset); registration wiring (T257-S3-02) not yet complete"
               fi
 
-              # DATA-INV-257-01 P2 (NOTE-025/027, A-003): 'ChainQueryInterpreter'
+              # 'ChainQueryInterpreter'
               # must be opaque to an EXTERNAL client. A source scan cannot prove
-              # that -- submission 7 shipped one and the leak survived -- so
+              # that -- one shipped once and the leak survived -- so
               # compile a real external client against the candidate's own
               # Interpreter.hs and require it to FAIL by name, then prove that
               # restoring ONLY the export makes that same fixture compile. The
@@ -941,7 +941,7 @@
             touch $out
           '';
 
-          # #177 Slice 2: the strict-PATH app and sandboxed check execute the
+          # #177: the strict-PATH app and sandboxed check execute the
           # same canonical in-flake validator and negative-control self-test.
           backend-transcript-check-runner = pkgs.writeShellApplication {
             name = "backend-transcript-check";
@@ -1003,12 +1003,12 @@
             # Flake-owned Aiken blueprint: build plutus.json from the TRACKED
             # onchain sources, yielding an immutable /nix/store blueprint the
             # e2e smoke consumes instead of the gitignored worktree
-            # plutus.json (NOTE-016).
+            # plutus.json.
             # Filtered onchain source: the `onchain` input already resolves
             # via the repo git tree (so gitignored build/ + plutus.json are
             # absent), but we ALSO filter explicitly so the blueprint's
             # source provenance is tracked-Aiken-sources-only regardless of
-            # how the input is materialized (NOTE-014/016): keep aiken.toml,
+            # how the input is materialized: keep aiken.toml,
             # aiken.lock and the *.ak trees; drop build/ and plutus.json.
             onchainSrc = pkgs.lib.cleanSourceWith {
               name = "keri-onchain-src";
@@ -1322,7 +1322,7 @@
                 ${deploymentTestsRunner}/bin/deployment-tests
                 touch "$out"
               '';
-            # S254-R: the derived deployment control, verification-only. It is
+            # The derived deployment control, verification-only. It is
             # the same binary as deploymentTestsRunner because its arity truth
             # must come from THIS blueprint fixture; a separate executable
             # would need a second copy of that wiring and the two could drift.
@@ -1790,7 +1790,7 @@
             # #175 SC-1 live composition smoke: real devnet, real checkpoint
             # registration, the production follower over a real N2C socket.
             # Deliberately a standalone app (via `just ci-live`), NOT folded
-            # into `checks.e2e`/`checks.follower-e2e` — its RED/GREEN proof
+            # into `checks.e2e`/`checks.follower-e2e` — its proof
             # runs outside the Nix sandbox so `TMPDIR` from the invoking
             # shell is honored (see justfile's `ci-live`).
             followerRunner = pkgs.writeShellApplication {
@@ -1945,7 +1945,7 @@
                       mkdir -p nix-generated
                       cp ${s2Artifacts}/*.hex nix-generated/
                     '' + prev.buildCommand;
-                    # #254 T254-109: the register module's own import, also
+                    # #254: the register module's own import, also
                     # from the LIVE blueprint and placed separately for the
                     # same reason: no two bodies of evidence may read each
                     # other's programs.
@@ -1954,7 +1954,7 @@
                       mkdir -p nix-generated
                       cp ${registerArtifacts}/*.hex nix-generated/
                     '' + prev.buildCommand;
-                    # #254 S254-E: the entitlement module's own two imports,
+                    # #254: the entitlement module's own two imports,
                     # taken from the LIVE blueprint for the same reason the
                     # migration module's is. A third separate placement, so
                     # the three bodies of evidence cannot read each other's
@@ -2052,7 +2052,7 @@
               s2Evidence = keriBlasterPackage.executable;
 
               # ---------------------------------------------------------
-              # #254 T254-109: the corrected compiled register at its exact
+              # #254: the corrected compiled register at its exact
               # declared arity.
               # ---------------------------------------------------------
               # Read from `e2eWiring.blueprint`, the LIVE blueprint, for the
@@ -2082,7 +2082,7 @@
                   # The declared arity, read from the blueprint itself. It is
                   # never written down here: a hand-authored 8 on this side
                   # would be exactly the duplicated literal whose absence on
-                  # the other side produced A-007.
+                  # the other side produced an arity mismatch.
                   jq -er --arg title "${registerTitle}" \
                     '.validators[] | select(.title == $title)
                      | (.parameters // []) | length' \
@@ -2135,7 +2135,7 @@
               };
 
               # ---------------------------------------------------------
-              # #254 S254-E: the exact compiled entitlement family.
+              # #254: the exact compiled entitlement family.
               # ---------------------------------------------------------
               # Derived from `e2eWiring.blueprint`, the LIVE blueprint of
               # whatever `onchain/` currently compiles to, for exactly the same
@@ -2487,7 +2487,7 @@
             query-algebra = query-algebra-check;
             singular-pin-agreement = singular-pin-agreement-check;
           }
-          # A-002 ruling 2: this check now requires the real compiled
+          # This check now requires the real compiled
           # blueprint (see `keriBlueprintPath`), which is Linux-only for the
           # same reason `blasterWiring` is -- the sole production blueprint is
           # Linux-only. Guarded with the flake's own established idiom so
@@ -2625,7 +2625,7 @@
                 }/bin/linux-artifact-smoke";
             };
           };
-          # A-002 ruling 2: the focused proof command for this slice is
+          # The focused proof command is
           # `nix develop -c cabal run local-write-path-tests`, and
           # `nix develop -c` does NOT run `shellHook` -- setting the binding
           # there would leave the focused command without the blueprint while
@@ -2633,7 +2633,7 @@
           # command and fail under the other. It is therefore a real derivation
           # environment attribute, which `-c` does honour.
           # #643: the demo shell: `nix develop 'github:lambdasistemi/cardano-keri?dir=offchain#demo'` puts exactly the executables the runbook of
-          # skills/ckeri/references/demo-452.md calls on the PATH (ckeri of this tree, singular and devnet of the flake's pin, kli of keripy 1.3.5, sleep,
+          # skills/ckeri/references/demo-452.md calls on the PATH (ckeri of this tree, singular and devnet of the flake's pin, kli of keripy 1.3.5, demo-settings, cat, ls, sleep,
           # bash) and the two that nix develop's own entry script needs (mktemp, rm), and nothing else.
           # The stdenv needs coreutils while it sets the shell up; postHook then replaces the PATH with the directory of exactly those links.
           devShells.demo =

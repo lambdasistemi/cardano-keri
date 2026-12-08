@@ -53,10 +53,22 @@
       };
       # The onchain project as the repository holds it: nothing that is not a source of it, so a change elsewhere does not change what the
       # checks below are keyed on.
-      onchainSource = pkgs.lib.cleanSourceWith {
-        src = ../onchain;
-        filter = path: _type: !(builtins.elem (builtins.baseNameOf path) [ "build" ".git" "result" ]);
-      };
+      # Only what the repository leaves out of onchain/ at its top (the compiler's build/ directory, a checkout's .git, a nix result link) is left out
+      # here; a module in a directory that is merely called build is a source.
+      onchainFilter =
+        root: path: _type:
+        !(builtins.elem path [
+          "${root}/build"
+          "${root}/.git"
+          "${root}/result"
+        ]);
+      onchainSourceOf =
+        src:
+        pkgs.lib.cleanSourceWith {
+          inherit src;
+          filter = onchainFilter (toString src);
+        };
+      onchainSource = onchainSourceOf ../onchain;
       # onchain/ with every dependency staged where Aiken looks for a downloaded package (what onchain/stage-dependencies.sh and the
       # compiler's own download do on a runner), so that nothing is fetched while a check runs.
       onchainStaged = pkgs.runCommand "onchain-staged" { } ''
@@ -103,6 +115,30 @@
         pkgs.util-linux
         pkgs.coreutils
       ];
+      # The control of the filter: a file under a nested build/ directory is part of the source and changes what the checks are keyed on, a file under
+      # the top build/ is not part of it and does not.
+      keyingFixture =
+        nested: top:
+        pkgs.runCommand "onchain-keying-fixture" { } ''
+          mkdir -p $out/lib/module/build $out/build
+          echo module > $out/lib/module.ak
+          echo ${nested} > $out/lib/module/build/sources.ak
+          echo ${top} > $out/build/compiled.txt
+        '';
+      sourceKeying =
+        pkgs.runCommand "onchain-source-keying"
+          {
+            base = onchainSourceOf (keyingFixture "one" "one");
+            nestedChanged = onchainSourceOf (keyingFixture "two" "one");
+            topChanged = onchainSourceOf (keyingFixture "one" "two");
+          }
+          ''
+            test -f "$base/lib/module/build/sources.ak"
+            test ! -e "$base/build"
+            [ "$base" != "$nestedChanged" ] || { echo "a change under a nested build/ left the key as it was" >&2; exit 1; }
+            [ "$base" = "$topChanged" ] || { echo "a change under the top build/ changed the key" >&2; exit 1; }
+            touch "$out"
+          '';
       onchainCheck =
         name: text:
         pkgs.runCommand name { nativeBuildInputs = aikenEnvironment; } ''
@@ -166,6 +202,7 @@
             exit "$status"
           }
         '';
+        onchain-source-keying = sourceKeying;
         onchain-freeze-mutants = onchainMutants "check-freeze-mutants";
         onchain-topup-mutants = onchainMutants "check-topup-mutants";
         onchain-deposit-mutants = onchainMutants "check-deposit-mutants";

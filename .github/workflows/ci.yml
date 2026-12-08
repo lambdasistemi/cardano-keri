@@ -206,6 +206,10 @@ jobs:
       - name: Format check
         working-directory: onchain
         run: nix shell github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#aiken --command aiken fmt --check
+      # The control of that key: a file under a nested build/ directory is part of the source the on-chain checks are keyed on, one under the top build/ is not.
+      - name: The on-chain checks are keyed on every source (control)
+        working-directory: aiken-singular-consumer
+        run: nix build --quiet --no-write-lock-file -L .#checks.x86_64-linux.onchain-source-keying
       # A Nix check keyed on the onchain sources and the staged dependencies: a change that reaches neither, and the push to main of a tree already checked,
       # take it from the cache instead of running it again.
       - name: Check (tests + type-check)

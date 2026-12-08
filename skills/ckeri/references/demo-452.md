@@ -169,7 +169,13 @@ Asks `Passcode:` once. Expected (recorded run): `Identifier:` the same 44 charac
 kli export --name alice --alias alice --files
 ```
 
-Asks `Passcode:` once and prints nothing else. It writes **one file in the folder, named after the identifier**: `<AID>-kel.cesr` (observed: the file holds the signed inception, the same bytes as the tool's standard output). That file name is `<EXPORT_FILE>` in the next steps. The person can see it in the folder with their own `ls`, outside the demo shell. Mistakes: `ERR: 'NoneType' object has no attribute 'pre'` means the alias is not the one of `kli incept`; a passcode asked again after a typo is asked at most three times.
+Asks `Passcode:` once and prints nothing else. It writes **one file in the folder, named after the identifier**: `<AID>-kel.cesr` (observed: the file holds the signed inception, the same bytes as the tool's standard output). That file name is `<EXPORT_FILE>` in the next steps. The folder holds it; the shell has `ls`, so the person can see it there (its name is the identifier you just read):
+
+```sh
+ls
+```
+
+Mistakes: `ERR: 'NoneType' object has no attribute 'pre'` means the alias is not the one of `kli incept`; a passcode asked again after a typo is asked at most three times.
 
 **If `kli incept` fails with `ERR: unable to find a valid endpoint for witness ...`** (seen when `kli init` did not load the introductions), the identifier already exists at sequence 0 with no receipt: `kli status --name alice --alias alice` shows `Seq No: 0`, `Receipts: 0`. It cannot be used. Resolve the three witnesses by hand, one command each (each asks `Passcode:` once and answers `... resolved`):
 

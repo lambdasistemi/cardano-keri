@@ -200,6 +200,12 @@ than declared beside 'cageBuilderPath'.  The
 checkpointE2EDriverPath :: FilePath
 checkpointE2EDriverPath = "offchain/e2e/CheckpointTxBuilder.hs"
 
+{- | The module of the checkpoint E2E driver that holds its devnet bring-up and
+the deployment of the commitment program, split from the driver; excluded like it.
+-}
+checkpointE2EDevnetPath :: FilePath
+checkpointE2EDevnetPath = "offchain/e2e/E2E/Checkpoint/Devnet.hs"
+
 {- | The consumer E2E specification, which applies the consumer context and
 parameters to the example consumer validator to deploy it on a throwaway
 devnet (#343).  It publishes no deployment identity, so it is excluded from
@@ -264,6 +270,7 @@ defaultScanConfig root =
             , "offchain/deployment-test/Cardano/KERI/Deployment/ScriptCensus.hs"
             , entitlementSpecPath
             , checkpointE2EDriverPath
+            , checkpointE2EDevnetPath
             , consumerE2ESpecPath
             ]
         }
@@ -889,7 +896,7 @@ selfTestLegs =
                 config
                     { scanExclusions =
                         filter
-                            (/= checkpointE2EDriverPath)
+                            (`notElem` [checkpointE2EDriverPath, checkpointE2EDevnetPath])
                             (scanExclusions config)
                     }
             )

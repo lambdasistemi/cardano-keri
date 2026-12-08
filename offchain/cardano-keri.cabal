@@ -1423,6 +1423,15 @@ test-suite e2e-tests
     CheckpointE2ESpec
     CheckpointTxBuilder
     ConsumerE2ESpec
+    E2E.Checkpoint.Builders
+    E2E.Checkpoint.Devnet
+    E2E.Checkpoint.Scenarios
+    E2E.Checkpoint.TopUp
+    E2E.Registry.Denominators
+    E2E.Registry.InstalledBookFold
+    E2E.Registry.InstalledDeploy
+    E2E.Registry.Library
+    E2E.Registry.Termination
     FollowerE2ESpec
     Paths_cardano_keri
     RegistryDeployE2ESpec

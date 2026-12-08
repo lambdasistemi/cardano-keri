@@ -199,7 +199,7 @@ Quickly: the fold of request 1 must land before the deadline printed by step 4 (
 ckeri registry fold --vault folder.vault --pending <REQUEST_1>
 ```
 
-Asks `Vault passphrase:` (hidden). Expected (observed, 9.6 s): `registry fold success`, a summary with `fold-transaction`, `fold-fee` (1,275,716 lovelace measured locally; the preprod fee of 5 December was 709,543; the folder keeps the 500,000 tip), `left` `0`; the file the `receipt:` line names also has `folded`, listing request 1's output. Check, in that file: `folded[0].output` equals request 1. The `key` of a folded entry is a long hex string: the identifier as bytes (the ASCII of the identifier, in hex), the key under which the registry holds it; the same hex is in the "already registered" refusal of step 10. If the deadline passed: the fold is refused; start again from step 4 with a fresh booking.
+Asks `Vault passphrase:` (hidden). Expected (observed, 9.6 s): `registry fold success`, a summary with `fold-transaction`, `fold-fee` (1,275,716 lovelace measured locally; the preprod fee of 5 December was 709,543; the folder keeps the 500,000 tip), `folded`, listing request 1's output, `skipped` `[]` and `left` `0`. Check: `folded[0].output` equals request 1. The `key` of a folded entry is a long hex string: the identifier as bytes (the ASCII of the identifier, in hex), the key under which the registry holds it; the same hex is in the "already registered" refusal of step 10. If the deadline passed: the fold is refused; start again from step 4 with a fresh booking.
 
 ## Step 7. Row a: the fold refuses the duplicate (signs nothing)
 

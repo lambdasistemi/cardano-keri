@@ -1012,7 +1012,7 @@ recordedReceipts =
     ,
         ( "registry fold"
         , ["bundle", "command", "fold-fee", "fold-outputs", "fold-transaction", "folded", "left", "outcome", "reconciled", "registry-state", "skipped", "submissions"]
-        , ["fold-transaction", "fold-fee", "left"]
+        , ["fold-transaction", "fold-fee", "folded", "skipped", "left"]
         )
     ,
         ( "registry return"
@@ -1038,7 +1038,7 @@ recordedReceipts =
     ,
         ( "registry advance"
         , ["advance-fee", "advance-transaction", "bundle", "checkpoint-output", "checkpoint-spent", "command", "outcome", "reconciled", "sequence", "submissions"]
-        , ["advance-transaction", "advance-fee", "sequence", "checkpoint-output"]
+        , ["advance-transaction", "advance-fee", "sequence", "checkpoint-spent", "checkpoint-output"]
         )
     ]
 

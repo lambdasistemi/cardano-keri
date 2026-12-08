@@ -139,15 +139,15 @@ withCommandTracing body = do
     withTracing (Just stderr) terminal Nothing (if terminal then noTraceRequest{requestLevel = Just TraceHow} else noTraceRequest) body
 
 {- | The values a person keeps from the receipt of each write, which the summary at a terminal shows after the outcome, in this order. They are the receipt's own names, the ones the
-runbook has the person read: the deployment's state token; a booking's output (the request) and its deadline; a fold's transaction, its fee and what is left to fold; a return's
-transaction, the request it returned, the refund and the tip it paid; an advance's transaction, its fee, the sequence reached and the checkpoint output it made. A command that is not
+runbook has the person read: the deployment's state token; a booking's output (the request) and its deadline; a fold's transaction, its fee, the requests it folded, those it skipped and what is left to fold; a return's
+transaction, the request it returned, the refund and the tip it paid; an advance's transaction, its fee, the sequence reached, the checkpoint output it spent and the one it made. A command that is not
 one of these shows none.
 -}
 resultKeysOf :: Text -> [Text]
 resultKeysOf = \case
     "registry deploy" -> ["stateToken"]
     "registry register" -> ["booking-output", "deadline-ms"]
-    "registry fold" -> ["fold-transaction", "fold-fee", "left"]
+    "registry fold" -> ["fold-transaction", "fold-fee", "folded", "skipped", "left"]
     "registry return" -> ["return-transaction", "return-request", "refund-address", "refund-lovelace", "tip-lovelace", "return-fee"]
-    "registry advance" -> ["advance-transaction", "advance-fee", "sequence", "checkpoint-output"]
+    "registry advance" -> ["advance-transaction", "advance-fee", "sequence", "checkpoint-spent", "checkpoint-output"]
     _ -> []

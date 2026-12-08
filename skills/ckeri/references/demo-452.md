@@ -45,7 +45,10 @@ and, for a shell that stays open only:
 
 ```sh outside
 cd ckeri-demo
+pwd
 ```
+
+Expected: one path, and it ends in `ckeri-demo`. If it does not, the `cd` did not happen where it was meant to: go back to the folder where `mkdir ckeri-demo` was typed and type `cd ckeri-demo` there (if `cd` answers that there is no such folder, the `mkdir` was typed somewhere else: type it here first), then `pwd` again. Do not go on to the entry until the path ends in `ckeri-demo`.
 
 Every command of this page is typed at a terminal, with its input as it comes from the keyboard: not redirected from a file, not piped, not run by a script (kli and ckeri ask for a passphrase or passcode at the terminal, and `kli` itself would read an ordinary input line where there is no terminal).
 

@@ -30,7 +30,7 @@ failureOf stoppedAt cause =
 
 endedAs :: DeployFailure -> IO (OutcomeClass, String)
 endedAs failure =
-    try @CommandFailure (deployRefusal failure) >>= \case
+    try @CommandFailure (deployRefusal 0 failure) >>= \case
         Left (CommandFailure outcome why _) -> pure (outcome, why)
         Right () -> fail "the command did not end"
 

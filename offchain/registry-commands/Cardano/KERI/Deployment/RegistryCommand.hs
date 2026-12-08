@@ -56,12 +56,13 @@ import Cardano.KERI.Deployment.TransactionRuntime (renderTransactionId)
 import Cardano.Ledger.BaseTypes (TxIx (..))
 import Cardano.Ledger.Hashes (ScriptHash (..))
 import Cardano.Ledger.TxIn (TxIn (..))
-import Control.Monad (forM_)
+import Control.Monad (forM_, when)
 import Control.Tracer (Tracer)
 import Data.Aeson (Value, toJSON)
 import Data.ByteArray.Encoding (Base (Base16), convertToBase)
 import Data.ByteString.Char8 qualified as B8
-import Data.IORef (newIORef, readIORef, writeIORef)
+import Data.IORef (modifyIORef', newIORef, readIORef, writeIORef)
+import Data.Maybe (isNothing)
 import Data.Text qualified as T
 import Numeric.Natural (Natural)
 import Singular.CLI.Command (WriteSettings (..))
@@ -140,11 +141,15 @@ writeDeployment tracer opened settings = do
     hash <- maybe (failWith ClientRefusal "scripts-refused: the registry's state policy is not a script hash") (pure . ScriptHash) (hashFromBytes policy)
     let writeSettings = WriteSettings (rdProvider settings) (openedSigner opened) (rdConfirmTimeout settings)
     outcomeRef <- newIORef Nothing
+    submissions <- newIORef (0 :: Int)
     receiptValue <- stateWrite (koiosEnv tracer) Nothing (creationToken hash) "registry deploy" writeSettings $ \wc reconciled -> do
         started <- openKoios (\_ -> pure ()) (koiosAccessOf (rdProvider settings) opened)
         koios <- either (failWith ClientRefusal . renderKoiosStartFailure) pure started
         counter <- newIORef 1
-        let runtime = (openedRuntime koios){rtSettle = Just (leaveThrough wc koios counter)}
+        let leaving name tx = do
+                when (isNothing (wcStaged wc)) (modifyIORef' submissions (+ 1))
+                leaveThrough wc koios counter name tx
+            runtime = (openedRuntime koios){rtSettle = Just leaving}
         payer <- either (failWith ClientRefusal) pure (decodePaymentAddress (openedPayer opened))
         outcome <-
             deployRegistry
@@ -156,7 +161,8 @@ writeDeployment tracer opened settings = do
                     , requestPayer = payer
                     , requestReferenceLovelace = rdReferenceLovelace settings
                     }
-        deployed <- either deployRefusal pure outcome
+        submitted <- readIORef submissions
+        deployed <- either (deployRefusal submitted) pure outcome
         -- the two files are written when the whole deployment settled: here for the key file, whose steps settled one by one; after
         -- the run for the vault, which signs and sends the staged bodies at its end; never for the external signer, whose run only stages
         writeIORef outcomeRef (Just deployed)
@@ -341,5 +347,5 @@ renderFilesError = \case
     other -> "files: " <> show other
 
 -- | How a deployment that failed ends the command: with the failure in the words of 'renderFailureFor', as a refusal of the client. Every failure of a deployment ends so.
-deployRefusal :: DeployFailure -> IO a
-deployRefusal = failWith ClientRefusal . unlines . renderFailureFor TheProvider
+deployRefusal :: Int -> DeployFailure -> IO a
+deployRefusal _submissions = failWith ClientRefusal . unlines . renderFailureFor TheProvider

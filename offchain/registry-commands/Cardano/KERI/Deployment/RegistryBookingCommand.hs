@@ -30,6 +30,7 @@ module Cardano.KERI.Deployment.RegistryBookingCommand (
     RegistryFoldSettings (..),
     RegistryAdvanceSettings (..),
     runRegistryAdvance,
+    runRegistryAdvanceWith,
     runRegistryAdvanceOver,
     renderAdvanceFailure,
     runRegistryFold,
@@ -38,6 +39,7 @@ module Cardano.KERI.Deployment.RegistryBookingCommand (
     runRegistryReturnOver,
     RegistryReturnSettings (..),
     runRegistryReturn,
+    runRegistryReturnWith,
     printReturnEvent,
     renderReturnStopped,
     printFoldEvent,
@@ -831,12 +833,16 @@ data RegistryReturnSettings = RegistryReturnSettings
 whoever runs the command; the one output is Singular's receipt.
 -}
 runRegistryReturn :: RegistryReturnSettings -> IO ()
-runRegistryReturn settings = do
+runRegistryReturn = runRegistryReturnWith productionResolver
+
+-- | The return command over the resolver it is given: the packaged command is this with the production one.
+runRegistryReturnWith :: RegistryResolver -> RegistryReturnSettings -> IO ()
+runRegistryReturnWith resolver settings = do
     refuseTakenBundleOf "registry return" (rnSigner settings)
     hPutStrLn stderr "ckeri: not for mainnet"
     opened <- openSignerFor "return" (rnProvider settings) (rnSigner settings)
     primary <- loadPrimaryBlueprint (rnBlueprint settings)
-    (identity, record) <- resolveRegistryFor productionResolver "return" (rnBlueprint settings) (koiosAccessOf (rnProvider settings) opened) primary (rnRegistry settings)
+    (identity, record) <- resolveRegistryFor resolver "return" (rnBlueprint settings) (koiosAccessOf (rnProvider settings) opened) primary (rnRegistry settings)
     let blueprint = primary
     request <- either dieZero pure (parseRequestReference (T.unpack (rnRequest settings)))
     writeRegistry "registry return" opened (rnProvider settings) (rnConfirmTimeout settings) (rnRegistry settings) $ \_ _ runtime payer -> do
@@ -1311,12 +1317,16 @@ data RegistryAdvanceSettings = RegistryAdvanceSettings
 through the session of the same instance. The one output is Singular's receipt.
 -}
 runRegistryAdvance :: RegistryAdvanceSettings -> IO ()
-runRegistryAdvance settings = do
+runRegistryAdvance = runRegistryAdvanceWith productionResolver
+
+-- | The advance command over the resolver it is given: the packaged command is this with the production one.
+runRegistryAdvanceWith :: RegistryResolver -> RegistryAdvanceSettings -> IO ()
+runRegistryAdvanceWith resolver settings = do
     refuseTakenBundleOf "registry advance" (raSigner settings)
     hPutStrLn stderr "ckeri: not for mainnet"
     opened <- openSignerFor "advance" (raProvider settings) (raSigner settings)
     primary <- loadPrimaryBlueprint (raBlueprint settings)
-    (identity, record) <- resolveRegistryFor productionResolver "advance" (raBlueprint settings) (koiosAccessOf (raProvider settings) opened) primary (raRegistry settings)
+    (identity, record) <- resolveRegistryFor resolver "advance" (raBlueprint settings) (koiosAccessOf (raProvider settings) opened) primary (raRegistry settings)
     let blueprint = primary
     export <-
         try @IOException (BS.readFile (raRotationExport settings)) >>= \case

@@ -8,7 +8,7 @@ Sources: `docs/user/register-on-a-local-devnet.md` ("An unfolded request comes b
 
 - The request reference: the `booking-output` (`TXID#INDEX`) of the booking's receipt.
 - The deadline has passed. Before it, the command refuses (below) and spends nothing: that refusal is itself a check.
-- `config`: provider, `blueprint`, `state_token`, the returner's vault.
+- `singular.json` (written by `demo-settings` in the demo, or by hand from those keys elsewhere (`references/config.md`)): `koios-url`, `network-magic`, `state-token`, and `blueprint` only when it is not the demo shell's own. The person's own note, not a file of the skill: the returner's vault file (`--vault`).
 
 ## Command
 

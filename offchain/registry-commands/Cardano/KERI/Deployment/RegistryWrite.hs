@@ -12,6 +12,7 @@ staged run), journals, sends and confirms them, or stages them for an external s
 exit status.
 -}
 module Cardano.KERI.Deployment.RegistryWrite (
+    refusedWithPlanned,
     resultKeysOf,
     withCommandTracing,
     leaveThrough,
@@ -38,7 +39,9 @@ import Cardano.Node.Client.Ledger (ConwayTx)
 import Control.Exception (IOException, try)
 import Control.Monad (forM_)
 import Control.Tracer (Tracer)
-import Data.Aeson (Value, toJSON)
+import Data.Aeson (Value (..), toJSON)
+import Data.Aeson.Key qualified as Key
+import Data.Aeson.KeyMap qualified as KeyMap
 import Data.ByteString.Short qualified as SBS
 import Data.Either (fromRight)
 import Data.Foldable (toList)
@@ -47,7 +50,7 @@ import Data.Text (Text)
 import Data.Text qualified as T
 import Lens.Micro ((^.))
 import Singular.CLI.Command (WriteSettings (..))
-import Singular.CLI.Failure (failWith)
+import Singular.CLI.Failure (failWith, failWithFields)
 import Singular.CLI.Finish (finishNaming)
 import Singular.CLI.Live (receipt)
 import Singular.CLI.Promise (matchesOutput, renderPromise)
@@ -151,3 +154,13 @@ resultKeysOf = \case
     "registry return" -> ["return-transaction", "return-request", "refund-address", "refund-lovelace", "tip-lovelace", "return-fee"]
     "registry advance" -> ["advance-transaction", "advance-fee", "sequence", "checkpoint-spent", "checkpoint-output"]
     _ -> []
+
+{- | A refusal of a command that had already formed a part of what it would have made: its fields are what the command planned, and stay under @expected@ (the name Singular's own
+refusals give planned values), never at the top of the receipt, where a success has its result.
+-}
+refusedWithPlanned :: String -> [(Text, Value)] -> IO a
+refusedWithPlanned why planned =
+    failWithFields
+        ClientRefusal
+        why
+        [("expected", Object (KeyMap.fromList [(Key.fromText k, v) | (k, v) <- planned])) | not (null planned)]

@@ -24,6 +24,7 @@ import Data.List (isInfixOf, isPrefixOf)
 import Singular.CLI.Command (CLIError (..), InvocationBinary (..), loadInvocationSourcesFor, readInvocationFrom)
 import Singular.CLI.Declared (blueprint, nodeShape, registryShape)
 import Singular.CLI.Options (Leaf (..), Node (..), Program (..), Raw (..), Shape (..), valued)
+import Singular.CLI.Sources (noSources)
 
 -- | The two commands this module reads for, by name.
 readCommands :: [String]
@@ -73,14 +74,18 @@ it and a setting that conflicts are refused here, in Singular's words.
 sharedSettingsArgs :: [(String, String)] -> [String] -> IO (Either CLIError [String])
 sharedSettingsArgs environment args
     | any (`elem` ["--help", "--version", "-h"]) args = pure (Right args)
-    | otherwise = do
-        sources <- loadInvocationSourcesFor readBinary environment args
-        pure $ case readInvocationFrom readBinary decide (const False) sources args of
-            Right ((_, filled), _) -> Right (rebuilt filled)
-            Left (UnknownCommand _) -> Right args
-            Left (BadValue _ why) | "is not a flag" `isInfixOf` why || why == "needs a value" -> Right args
-            Left err -> Left err
+    | otherwise = case readInvocationFrom readBinary decide (const False) (noSources environment) args of
+        -- the command is found first, over no sources: a line of another command is none of this module's business, whatever the file and the variables hold
+        Left _ -> pure (Right args)
+        Right _ -> do
+            sources <- loadInvocationSourcesFor readBinary environment args
+            pure $ case readInvocationFrom readBinary decide (const False) sources args of
+                Right ((_, filled), _) -> Right (rebuilt filled)
+                Left (UnknownCommand _) -> Right args
+                Left (BadValue _ why) | notOurs why -> Right args
+                Left err -> Left err
   where
+    notOurs why = "is not a flag" `isInfixOf` why || why == "needs a value"
     decide (Raw ws flags)
         | ws `elem` map pure readCommands = Right (ws, flags)
         | otherwise = Left (UnknownCommand ws)

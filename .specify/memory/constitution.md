@@ -5,12 +5,16 @@ Authority: the ruling of 2026-10-30 that a checkpoint has no owner exit,
 entry 2 of the Lean correspondence register (#435). The Lean followed in #493
 (PR #494) and the validators in #495; the operator asked on 2026-12-08 for
 this text to follow and ruled on PR #671: "this is not a squatter, this is a
-benefactor."
+benefactor"; "some entities will be totally unwilling to control their
+identities on Cardano, and so the benefactor is a critical role against
+unwilling entities that potentially are the entities that produce ACDCs."
 Amended: the corollary on duplicate projections no longer relies on the owner
 close (someone other than the controller who books an identifier is a
-benefactor who pays the deposit and the fees on the controller's behalf and
-gains no control, nothing is redeemable, and takeover by a leaked historical
-key is referred to principle XIV); the example
+benefactor, a role that exists because some entities, issuers of ACDC
+credentials among them, will never act on Cardano; the benefactor pays the
+deposit and the fees on the controller's behalf and gains no control, nothing
+is redeemable, and takeover by a leaked historical key is referred to
+principle XIV); the example
 in the corollary on transaction context names the conviction settlement
 instead of the removed owner close; the precedence note names entry 2.
 Dependent guidance: none. AGENTS.md, CLAUDE.md, the PR template and the Spec
@@ -133,14 +137,21 @@ for a registered identifier (`KeyAlreadyRegistered`), and that request
 can only be returned to its refund address from its deadline.
 
 **Someone other than the controller who books an identifier is a
-benefactor**: they pay the deposit and the fees on the controller's
-behalf and gain no control over the identifier. The checkpoint carries
-the keys of the signed key event log, only a rotation signed by the
-controller's keys advances it, and nobody can close it: a checkpoint is
-alive until it is convicted. The deposit has no exit for whoever paid
-it; it leaves the checkpoint only at a conviction, to the convictor.
-There is nothing to redeem. The controller loses nothing by it and can
-advance the checkpoint.
+benefactor.** The role exists because some entities will never act on
+Cardano, among them the issuers of ACDC credentials such as GLEIF and
+the qualified vLEI issuers. A benefactor registers such an identifier
+and keeps its checkpoint current from what the entity already publishes,
+its signed key event log and its witnesses' receipts, with no
+participation from the entity: this is the projection this principle
+opens with, made from evidence the benefactor gathers by itself
+(principle XII). The benefactor pays the deposit and the fees on the
+controller's behalf and gains no control over the identifier. The
+checkpoint carries the keys of the signed key event log, only a rotation
+signed by the controller's keys advances it, and nobody can close it: a
+checkpoint is alive until it is convicted. The deposit has no exit for
+whoever paid it; it leaves the checkpoint only at a conviction, to the
+convictor. There is nothing to redeem. The controller loses nothing by
+it and can advance the checkpoint.
 
 The deposit bears on that case only, a booking paid by someone other
 than the controller. Taking an identifier over with a leaked historical

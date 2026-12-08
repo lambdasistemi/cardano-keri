@@ -33,17 +33,17 @@ Amended, principle XIV: the pointer to the closed #627 is replaced by the
 implementation (PR #630) and the preprod evidence (#629).
 Amended, Governance: the list of recorded instructions adds 2026-10-30,
 2026-12-03 and 2026-12-08.
-Dependent guidance synchronized: the prose of lean/CardanoKeri/Application.lean
-(comments only; the conformance report's source fingerprint and the Lean
-revision on the identities page follow) and the design pages registry-as-mpfs,
-singular-package-boundary, super-watcher, trust-model and user-experience now
-say that the controller or a benefactor books.
-Dependent guidance not synchronized: AGENTS.md (CLAUDE.md links to it) still
-says "validated when the controller books"; so do docs/index.md,
+Dependent guidance synchronized: AGENTS.md (CLAUDE.md links to it), the prose
+of lean/CardanoKeri/Application.lean (comments only; the conformance report's
+source fingerprint and the Lean revision on the identities page follow) and the
+design pages registry-as-mpfs, singular-package-boundary, super-watcher,
+trust-model and user-experience now say that the controller or a benefactor
+books.
+Dependent guidance not synchronized: docs/index.md,
 docs/architecture/system.md, docs/architecture/identity-ops.md,
 lean/CardanoKeri/InceptionPrefix.lean, lean/EXTERNAL-PREMISES.md and the
-signing checklist of the ckeri skill. The PR template and the Spec Kit
-templates need no change.
+signing checklist of the ckeri skill still say that the controller books. The
+PR template and the Spec Kit templates need no change.
 -->
 <!--
 Sync impact report, 2026-12-03: 2.1.0 -> 2.2.0. Operator ruling in #627.

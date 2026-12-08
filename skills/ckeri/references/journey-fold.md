@@ -7,7 +7,7 @@ Sources: `docs/user/registry-journey.md`; `docs/user/register-on-a-local-devnet.
 ## Before
 
 - The folder has a vault of its own with funds; the controller's credentials are not used.
-- `config`: provider, `blueprint`, `state_token`, `vaults.folder`.
+- `singular.json` (written by `demo-settings` in the demo, or by hand from those keys elsewhere (`references/config.md`)): `koios-url`, `network-magic`, `state-token`, and `blueprint` only when it is not the demo shell's own. The person's own note, not a file of the skill: the folder's vault file (`--vault`).
 - It is before the request's deadline. A fold after it is refused (`register-on-a-local-devnet.md`, "A late fold is refused").
 
 ## Command

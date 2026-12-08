@@ -27,8 +27,8 @@ Sources: the help of `singular submit` ("Output and exit status"), the help of `
 
 | text (verbatim part) | command | meaning and what to do | observed |
 |---|---|---|---|
-| `ckeri: missing --state-token` + usage | any registry command | the flag was left out; give `state_token` from the config | exit 2 |
-| `cannot read the vault file PATH: it does not exist` | any write with `--vault` | wrong path; check the config's vault path | before any transaction, exit 10 |
+| `ckeri: missing --state-token` + usage | any registry command | the flag was left out and `singular.json` has no `state-token` key; give the flag, or add the key | exit 2 |
+| `cannot read the vault file PATH: it does not exist` | any write with `--vault` | wrong path; check the vault file the person noted for that role (it is on the command line) | before any transaction, exit 10 |
 | `koios-network-not-pinned: network magic 42 has no pinned network time; Koios is used on preprod, network magic 1` | `ckeri checkpoint` / `status` | `--network-time DIR` was left out on the local chain | exit 1 |
 | `kli-export-invalid: PATH: joint-witness: inception requires a witnessed tally and enough verified receipts` | register | the inception export has no witnessed tally or too few verified receipts: use the export with its receipts | before any transaction |
 | `already registered in this registry: the active token of KEY stands at the checkpoint validator's address` | register | the identifier is registered; nothing to book | before any transaction, exit 10 |

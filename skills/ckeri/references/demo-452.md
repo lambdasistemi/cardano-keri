@@ -271,7 +271,7 @@ Asks for the passphrase, then (observed, exit 10) the receipt's reason: `registr
 ckeri registry fold --vault folder.vault
 ```
 
-Observed, exit 10: `no request can be folded: 1 request was found and it is refused for the reason listed below`, `skipped: <REQUEST_2> UnfoldableRequest (KeyAlreadyRegistered "<AID>")`, `left: 0`, `nothing was submitted; nothing was spent`. A retry changes nothing for that request.
+Observed, exit 10: `no request can be folded: 1 request was found and it is refused for the reason listed below`, `skipped: <REQUEST_2> UnfoldableRequest (KeyAlreadyRegistered "<AID>")`, `left: 0`, `nothing was submitted; nothing was spent`. A retry changes nothing for that request. **On preprod the list can be longer than on the local chain, and that is expected:** other registries' requests sit at the same script address, so the fold without `--pending` also lists them, each as `skipped: <TXID>#<INDEX> NotAcceptedByApplication`, and the first line counts them too (`no request can be folded: 3 requests were found and each is refused for the reason listed below`, observed on preprod with one `UnfoldableRequest (KeyAlreadyRegistered …)` line for request 2 and two `NotAcceptedByApplication` lines for other registries' outputs; the lines come in no order the page relies on). The advisor names them as other people's requests at the same address, not the person's, says the person leaves them alone (they cannot be folded here and nothing was spent), and reads only the line that names `<REQUEST_2>`.
 
 ## Step 8. Row d, before the deadline: the return is refused (signs nothing)
 

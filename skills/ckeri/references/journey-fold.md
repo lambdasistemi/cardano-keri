@@ -28,7 +28,7 @@ A JSON receipt: `outcome` `success`, `fold-transaction`, `fold-fee`, `fold-outpu
 ## Refusals (all before anything is submitted, exit 10)
 
 - The key is already registered: `KeyAlreadyRegistered` with the key; with `--pending` naming the second booking of a registered identifier the line reads `registry fold refused before anything was submitted: KeyAlreadyRegistered "KEY"`, then `left: 1`.
-- Requests were found and none can be folded: `no request can be folded: N request(s) …` then one `skipped: TXID#INDEX UnfoldableRequest (KeyAlreadyRegistered "KEY")` line per request and `left: 0`. A retry changes nothing for those requests.
+- Requests were found and none can be folded: `no request can be folded: N request(s) …` then one `skipped: TXID#INDEX UnfoldableRequest (KeyAlreadyRegistered "KEY")` line per request and `left: 0`. A retry changes nothing for those requests. On preprod the list may also name requests of other registries at the same script address, each as `skipped: TXID#INDEX NotAcceptedByApplication` (the count in the first line includes them): they are not the person's, nothing is done about them, and the advisor says so (`demo-452.md`, step 7).
 - Nothing found at all: `there is nothing to fold yet: Koios lists a new request up to about two minutes after it is booked, so retry then or name the request with --pending`.
 Each ends with `nothing was submitted; nothing was spent`. Full list: `refusals-and-exit-codes.md`.
 

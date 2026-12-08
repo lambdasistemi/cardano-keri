@@ -458,6 +458,10 @@ jobs:
         run: |
           nix build --quiet --no-write-lock-file ./offchain#ckeri
           nix shell github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#gnugrep github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#gnused github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#coreutils github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#findutils github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#diffutils github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#perl --command bash -c './scripts/check-ckeri-signer-flags.sh --self-test && ./scripts/check-ckeri-signer-flags.sh ./result/bin/ckeri'
+      # Koios is one provider behind the standard interface: a mention of it in product code is accepted only in a file the list names, each with its reason.
+      # The self-test adds a Koios call to a file in no list, empties a listed file, deletes a pending-removal file and removes a pending line, and requires the check to fail each time.
+      - name: Koios stays behind the standard interface (the check, with its own controls)
+        run: nix shell github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#bash github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#coreutils github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#gnugrep github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#gnused github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#gawk github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#git github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#findutils --command bash -c './scripts/check-koios-confined.sh --self-test && ./scripts/check-koios-confined.sh'
       - name: Check formatting
         working-directory: offchain
         run: nix run --quiet --no-write-lock-file .#format-check

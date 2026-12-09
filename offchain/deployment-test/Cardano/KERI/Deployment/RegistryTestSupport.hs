@@ -21,6 +21,7 @@ module Cardano.KERI.Deployment.RegistryTestSupport (
     scriptedDeployWriter,
     settleByScript,
     receiptField,
+    receiptList,
 ) where
 
 import Cardano.Crypto.DSIGN (Ed25519DSIGN, SignKeyDSIGN)
@@ -45,6 +46,7 @@ import Data.ByteString qualified as BS
 import Data.ByteString.Char8 qualified as B8
 import Data.ByteString.Lazy qualified as BL
 import Data.ByteString.Lazy.Char8 qualified as BLC
+import Data.Foldable (toList)
 import Data.IORef (newIORef, readIORef, writeIORef)
 import Data.Maybe (fromJust)
 import Data.Text (Text)
@@ -202,4 +204,10 @@ report said it.
 receiptField :: String -> String -> Maybe String
 receiptField label printed = case decode (BLC.pack printed) of
     Just (Object fields) | Just (String text) <- KeyMap.lookup (Key.fromString label) fields -> Just (T.unpack text)
+    _ -> Nothing
+
+-- | The texts a receipt printed gives under a label at its top, for a field that is a list of texts.
+receiptList :: String -> String -> Maybe [String]
+receiptList label printed = case decode (BLC.pack printed) of
+    Just (Object fields) | Just (Array items) <- KeyMap.lookup (Key.fromString label) fields -> Just [T.unpack text | String text <- toList items]
     _ -> Nothing

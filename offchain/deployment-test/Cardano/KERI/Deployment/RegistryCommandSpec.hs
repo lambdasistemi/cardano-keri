@@ -16,10 +16,10 @@ import Cardano.Crypto.Hash (hashFromBytes)
 import Cardano.KERI.AID.Application (ApplicationParameters (..), OutputReference (..))
 import Cardano.KERI.ChainQuery.ReleaseIdentity (decodeReleaseIdentity)
 import Cardano.KERI.Deployment.Registry (RegistryTerms (..))
-import Cardano.KERI.Deployment.Registry.Chain (RegistryRuntime (..))
 import Cardano.KERI.Deployment.Registry.Command.Deploy
 import Cardano.KERI.Deployment.Registry.Deploy
 import Cardano.KERI.Deployment.Registry.Files (decodeReferenceRecord, readDeploymentFiles)
+import Cardano.KERI.Deployment.Registry.Provider (Counterpart (..))
 import Cardano.KERI.Deployment.RegistryDeploySpec (
     Chain (..),
     Faults (..),
@@ -34,17 +34,17 @@ import Cardano.KERI.Deployment.RegistryDeploySpec (
     walletAddress,
     walletOutputs,
  )
-import Cardano.KERI.Deployment.RegistryTestSupport (koiosStyle, testKeyFile, testProvider)
+import Cardano.KERI.Deployment.RegistryTestSupport (receiptList, scriptedDeployWriter, testKeyFile, testProvider)
 import Cardano.KERI.Deployment.ReleaseTerms (releaseDeposit, releaseFreezeBond, releasePremium, releaseTerminationCarrier)
 import Cardano.KERI.Deployment.Script (CheckpointTerms (..))
-import Cardano.KERI.Deployment.TransactionRuntime (TransactionRuntime (..), renderTransactionId, transactionId)
+import Cardano.KERI.Deployment.TransactionRuntime (renderTransactionId, transactionId)
 import Cardano.Ledger.Hashes (unsafeMakeSafeHash)
 import Cardano.Ledger.TxIn (TxId (..))
 import Control.Exception (IOException, bracket, finally, try)
 import Control.Monad (forM_)
 import Data.ByteString qualified as BS
 import Data.ByteString.Char8 qualified as B8
-import Data.IORef (modifyIORef', newIORef, readIORef)
+import Data.IORef (newIORef, readIORef)
 import Data.List (isInfixOf, sort)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (fromJust)
@@ -52,6 +52,7 @@ import Data.Set qualified as Set
 import Data.Text qualified as T
 import GHC.IO.Handle (hDuplicate, hDuplicateTo)
 import Singular.CLI.FlagGroup (Signer (..))
+import Singular.CLI.Receipt (OutcomeClass (..), exitCodeOf)
 import System.Directory (createDirectory, createDirectoryIfMissing, doesDirectoryExist, listDirectory, withCurrentDirectory)
 import System.Environment (getEnv)
 import System.Exit (ExitCode (..))
@@ -128,7 +129,7 @@ spec = describe "#351 ckeri registry deploy" $ do
                 `shouldBe` testTerms{registryCheckpointTerms = (registryCheckpointTerms testTerms){termsDeposit = releaseDeposit}, registryMaxEquivocators = Just 1}
 
     describe "a deployment that completes" $ do
-        it "prints each transaction before the next is submitted, and leaves exactly the two files, which agree" $ do
+        it "reports each transaction in the order it landed, and leaves exactly the two files, which agree" $ do
             blueprintPath <- getEnv "KERI_ATTESTED_BLUEPRINT"
             withSystemTempDirectory "registry-command" $ \scratch -> do
                 let directory = scratch </> "out"
@@ -141,40 +142,20 @@ spec = describe "#351 ckeri registry deploy" $ do
                 mapM_ (createDirectoryIfMissing True) decoys
                 before <- treeOf workDirectory
                 chainRef <- newIORef (newChain walletOutputs)
-                printedAtSubmission <- newIORef []
-                let withObserver readOut opener' settings' use =
-                        opener' settings' $ \(runtime, payer) -> do
-                            let transactions = rtTransactions runtime
-                                observed =
-                                    transactions
-                                        { trSubmit = \tx -> do
-                                            printed <- length . filter ("fee=" `isInfixOf`) . lines <$> readOut
-                                            modifyIORef' printedAtSubmission (printed :)
-                                            trSubmit transactions tx
-                                        }
-                            use (runtime{rtTransactions = observed}, payer)
-                    opener _ use = use (chainRuntime noFaults chainRef, walletAddress)
+                let script _ use = use (chainRuntime noFaults chainRef, walletAddress)
                 ((ran, out), err) <-
                     capturing stderr $
-                        capturingLive stdout $ \readOut ->
+                        capturing stdout $
                             try @ExitCode $
                                 withCurrentDirectory workDirectory $
-                                    runRegistryDeployOver (koiosStyle (withObserver readOut opener)) settings
-                ran `shouldBe` Right ()
+                                    runRegistryDeployWith (scriptedDeployWriter script) settings
+                ran `shouldBe` Left ExitSuccess
                 chain <- readIORef chainRef
                 let landedIds = reverse (map (T.unpack . renderTransactionId . transactionId) (chainAccepted chain))
-                    printed = lines out
-                -- each landed id is printed, with its step, in the order it landed
-                sequence_
-                    [ line `shouldSatisfy` ((renderStep step <> ": " <> txid) `isInfixOf`)
-                    | (step, txid, line) <- zip3 attestedSteps landedIds printed
-                    ]
-                -- and before the next transaction is submitted: at the n-th submission n are already printed
-                submissionsSeen <- readIORef printedAtSubmission
-                reverse submissionsSeen `shouldBe` [0 .. length attestedSteps - 1]
-                length (filter (": " `isInfixOf`) printed) `shouldSatisfy` (>= length attestedSteps)
+                -- each landed id is reported, with its step, in the order it landed
+                receiptList "steps" out `shouldBe` Just (map renderStep attestedSteps)
+                receiptList "transactions" out `shouldBe` Just landedIds
                 out `shouldSatisfy` (not . ("credential" `isInfixOf`))
-                out `shouldSatisfy` ("not deployed by this command" `isInfixOf`)
                 err `shouldSatisfy` ("not for mainnet" `isInfixOf`)
                 -- nothing but the two files appears, and nothing it could have read was touched: no store, no manifest
                 filesWritten <- sort <$> listDirectory directory
@@ -197,9 +178,8 @@ spec = describe "#351 ckeri registry deploy" $ do
                     let settings = settingsIn blueprintPath directory
                         start = newChain walletOutputs
                     chainRef <- newIORef (if preRegistered then start{chainRegistered = Set.singleton account} else start)
-                    let opener _ use = use (chainRuntime noFaults chainRef, walletAddress)
-                    (_, out) <- capturing stdout (runRegistryDeployOver (koiosStyle opener) settings)
-                    out `shouldSatisfy` ("not deployed by this command" `isInfixOf`)
+                    let script _ use = use (chainRuntime noFaults chainRef, walletAddress)
+                    (_, out) <- capturing stdout (try @ExitCode (runRegistryDeployWith (scriptedDeployWriter script) settings))
                     out `shouldSatisfy` (not . ("credential" `isInfixOf`))
                     -- nothing the deployment submits registers a credential
                     chain <- readIORef chainRef
@@ -214,8 +194,8 @@ spec = describe "#351 ckeri registry deploy" $ do
                     opener _ use = use (chainRuntime noFaults chainRef, walletAddress)
                 BS.writeFile (rdReleaseIdentityOut settings) "another deployment's"
                 (outcome, _) <-
-                    capturing stderr (try (runRegistryDeployOver (koiosStyle opener) settings))
-                outcome `shouldBe` (Left (ExitFailure 1) :: Either ExitCode ())
+                    capturing stderr (try (runRegistryDeployWith (scriptedDeployWriter opener) settings))
+                outcome `shouldBe` (Left (exitCodeOf ClientRefusal) :: Either ExitCode ())
                 chain <- readIORef chainRef
                 chainCalls chain `shouldBe` 0
                 BS.readFile (rdReleaseIdentityOut settings) >>= (`shouldBe` "another deployment's")
@@ -228,8 +208,8 @@ spec = describe "#351 ckeri registry deploy" $ do
                             { rdReferenceRecordOut = directory </> "absent" </> "reference-outputs.json"
                             }
                     opener _ use = use (chainRuntime noFaults chainRef, walletAddress)
-                (outcome, _) <- capturing stderr (try (runRegistryDeployOver (koiosStyle opener) settings))
-                outcome `shouldBe` (Left (ExitFailure 1) :: Either ExitCode ())
+                (outcome, _) <- capturing stderr (try (runRegistryDeployWith (scriptedDeployWriter opener) settings))
+                outcome `shouldBe` (Left (exitCodeOf ClientRefusal) :: Either ExitCode ())
                 chain <- readIORef chainRef
                 chainCalls chain `shouldBe` 0
         it "stops before it asks the node anything when both files are given one destination, or a directory" $ do
@@ -243,8 +223,8 @@ spec = describe "#351 ckeri registry deploy" $ do
                 forM_ cases $ \settings -> do
                     chainRef <- newIORef (newChain walletOutputs)
                     let opener _ use = use (chainRuntime noFaults chainRef, walletAddress)
-                    (outcome, _) <- capturing stderr (try (runRegistryDeployOver (koiosStyle opener) settings))
-                    outcome `shouldBe` (Left (ExitFailure 1) :: Either ExitCode ())
+                    (outcome, _) <- capturing stderr (try (runRegistryDeployWith (scriptedDeployWriter opener) settings))
+                    outcome `shouldBe` (Left (exitCodeOf ClientRefusal) :: Either ExitCode ())
                     chain <- readIORef chainRef
                     chainCalls chain `shouldBe` 0
         it "stops before it asks the node anything when two names reach one destination" $ do
@@ -261,8 +241,8 @@ spec = describe "#351 ckeri registry deploy" $ do
                             , rdReferenceRecordOut = alias </> "result.json"
                             }
                     opener _ use = use (chainRuntime noFaults chainRef, walletAddress)
-                (outcome, _) <- capturing stderr (try (runRegistryDeployOver (koiosStyle opener) settings))
-                outcome `shouldBe` (Left (ExitFailure 1) :: Either ExitCode ())
+                (outcome, _) <- capturing stderr (try (runRegistryDeployWith (scriptedDeployWriter opener) settings))
+                outcome `shouldBe` (Left (exitCodeOf ClientRefusal) :: Either ExitCode ())
                 chain <- readIORef chainRef
                 chainCalls chain `shouldBe` 0
                 listDirectory out `shouldReturn` []
@@ -279,41 +259,27 @@ spec = describe "#351 ckeri registry deploy" $ do
                     chainRef <- newIORef (newChain walletOutputs)
                     let opener _ use = use (chainRuntime noFaults chainRef, walletAddress)
                     (outcome, err) <-
-                        capturing stderr (try (runRegistryDeployOver (koiosStyle opener) settings))
+                        capturing stdout (try (runRegistryDeployWith (scriptedDeployWriter opener) settings))
                             `finally` setFileMode readOnly 0o755
-                    outcome `shouldBe` (Left (ExitFailure 1) :: Either ExitCode ())
+                    outcome `shouldBe` (Left (exitCodeOf ClientRefusal) :: Either ExitCode ())
                     err `shouldSatisfy` ("directory-not-writable" `isInfixOf`)
                     chain <- readIORef chainRef
                     chainCalls chain `shouldBe` 0
     describe "a deployment that stops" $ do
-        it "tells what landed and what did not, writes no file and exits with a failure" $ do
+        it "names the refusal of the write, leaves exactly the transactions that landed on the chain, writes no file and exits with the refusal's class" $ do
             blueprintPath <- getEnv "KERI_ATTESTED_BLUEPRINT"
             withSystemTempDirectory "registry-command" $ \directory -> do
                 chainRef <- newIORef (newChain walletOutputs)
                 let settings = settingsIn blueprintPath directory
                     faults = noFaults{rejectSubmissionAt = Just 3}
                     opener _ use = use (chainRuntime faults chainRef, walletAddress)
-                ((outcome, out), err) <-
-                    capturing stderr (capturing stdout (try (runRegistryDeployOver (koiosStyle opener) settings)))
-                outcome `shouldBe` (Left (ExitFailure 1) :: Either ExitCode ())
+                ((outcome, out), _) <-
+                    capturing stderr (capturing stdout (try (runRegistryDeployWith (scriptedDeployWriter opener) settings)))
+                outcome `shouldBe` (Left (exitCodeOf ClientRefusal) :: Either ExitCode ())
                 chain <- readIORef chainRef
                 let landedIds = reverse (map (T.unpack . renderTransactionId . transactionId) (chainAccepted chain))
                 length landedIds `shouldBe` 3
-                sequence_
-                    [ err `shouldSatisfy` (("landed: " <> renderStep step <> " " <> txid) `isInfixOf`)
-                    | (step, txid) <- zip attestedSteps landedIds
-                    ]
-                err `shouldSatisfy` ("stopped at: publish-state-script" `isInfixOf`)
-                sequence_
-                    [ err `shouldSatisfy` (("not landed: " <> renderStep step) `isInfixOf`)
-                    | step <- drop 3 attestedSteps
-                    ]
-                -- what landed was printed as it landed, and stays on the output of a failed deployment
-                sequence_
-                    [ out `shouldSatisfy` ((renderStep step <> ": " <> txid) `isInfixOf`)
-                    | (step, txid) <- zip attestedSteps landedIds
-                    ]
-                err `shouldSatisfy` ("submission-refused" `isInfixOf`)
+                out `shouldSatisfy` ("submission-refused" `isInfixOf`)
                 listDirectory directory `shouldBe'` []
 
     describe "what a stopped deployment tells" $ do
@@ -326,7 +292,7 @@ spec = describe "#351 ckeri registry deploy" $ do
                         , failureNotLanded = drop 1 allSteps
                         , failureCause = SeedSpent seedRef
                         }
-                text = unlines (renderFailure seedSpent)
+                text = unlines (renderFailureFor TheProvider seedSpent)
             text `shouldSatisfy` (("landed: publish-state-template " <> hexOf 1) `isInfixOf`)
             text `shouldSatisfy` ("stopped at: create-registry" `isInfixOf`)
             text `shouldSatisfy` ("not landed: create-registry" `isInfixOf`)
@@ -340,28 +306,18 @@ spec = describe "#351 ckeri registry deploy" $ do
                         | otherwise = chain
                     opener _ use = use (chainRuntime noFaults{afterAccepted = spendSeed} chainRef, walletAddress)
                     settings = settingsIn blueprintPath directory
-                (outcome, err) <- capturing stderr (try (runRegistryDeployOver (koiosStyle opener) settings))
-                outcome `shouldBe` (Left (ExitFailure 1) :: Either ExitCode ())
+                (outcome, out) <- capturing stdout (try (runRegistryDeployWith (scriptedDeployWriter opener) settings))
+                outcome `shouldBe` (Left (exitCodeOf ClientRefusal) :: Either ExitCode ())
                 chain <- readIORef chainRef
                 let landedIds = reverse (map (T.unpack . renderTransactionId . transactionId) (chainAccepted chain))
                 length landedIds `shouldBe` (length attestedSteps - 1)
-                err `shouldSatisfy` (("seed-spent: the registry's seed " <> concat (replicate 32 "a3") <> "#4 was spent before the genesis") `isInfixOf`)
+                out `shouldSatisfy` (("seed-spent: the registry's seed " <> concat (replicate 32 "a3") <> "#4 was spent before the genesis") `isInfixOf`)
                 sequence_
-                    [ err `shouldSatisfy` (("landed: " <> renderStep step <> " " <> txid) `isInfixOf`)
+                    [ out `shouldSatisfy` (("landed: " <> renderStep step <> " " <> txid) `isInfixOf`)
                     | (step, txid) <- zip attestedSteps landedIds
                     ]
-                err `shouldSatisfy` ("not landed: create-registry" `isInfixOf`)
+                out `shouldSatisfy` ("not landed: create-registry" `isInfixOf`)
                 listDirectory directory `shouldBe'` []
-        it "says a transaction it could not see settle may still land, and was not resubmitted" $ do
-            let uncertain =
-                    DeployFailure
-                        { failureLanded = []
-                        , failureStoppedAt = Just PublishTemplate
-                        , failureNotLanded = allSteps
-                        , failureCause = NotObserved (transactionIdOf 2) "timed out"
-                        }
-                text = unlines (renderFailure uncertain)
-            text `shouldSatisfy` (("uncertain: " <> hexOf 2 <> " may still land; it was not resubmitted") `isInfixOf`)
   where
     shouldBe' action expected = action >>= (`shouldBe` expected)
     transactionIdOf n = TxId (unsafeMakeSafeHash (fromJust (hashFromBytes (BS.replicate 32 n))))

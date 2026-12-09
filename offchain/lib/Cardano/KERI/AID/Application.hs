@@ -44,8 +44,6 @@ module Cardano.KERI.AID.Application (
     -- * The registry's state script
     stateProgram,
     statePolicy,
-    StateMint (..),
-    stateMintData,
     Change (..),
     stateSpendData,
     activeLeaf,
@@ -302,19 +300,6 @@ program, which is also the credential of the state address.
 statePolicy :: ByteString -> ByteString -> ByteString
 statePolicy template applicationPolicy =
     digest (Proxy @Blake2b_224) ("\x03" <> stateProgram template applicationPolicy)
-
--- | The redeemer of the state policy.
-data StateMint
-    = -- | The genesis of the registry named from the seed.
-      Genesis !OutputReference
-    | -- | A mint that belongs to a fold.
-      Folded
-    deriving stock (Eq, Show)
-
-stateMintData :: StateMint -> Data
-stateMintData = \case
-    Genesis seed -> Constr 0 [outputReferenceData seed]
-    Folded -> Constr 1 []
 
 -- | A change a fold folds into the state: a registration or a termination.
 data Change

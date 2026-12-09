@@ -22,7 +22,7 @@ module Cardano.KERI.AID.E2E.RegistrationFold (
     registryProof,
 ) where
 
-import Cardano.KERI.AID.Application (ApplicationParameters (..), Change (..), OutputReference, RegistrationData (..), SpendAction (..), StateMint (..), activeLeaf, spendActionData, stateMintData, stateSpendData, terminalLeaf)
+import Cardano.KERI.AID.Application (ApplicationParameters (..), Change (..), OutputReference, RegistrationData (..), SpendAction (..), activeLeaf, spendActionData, stateSpendData, terminalLeaf)
 import Cardano.KERI.AID.Checkpoint.Wire (asPlcData)
 import Cardano.KERI.AID.E2E.Datum (mkInlineDatum, rawInlineData)
 import Cardano.KERI.AID.E2E.FoldGuard (FoldRefusal (..), foldRefusal)
@@ -70,7 +70,7 @@ import Data.Set qualified as Set
 import Lens.Micro ((&), (.~), (^.))
 import PlutusCore.Data (Data (..))
 import PlutusCore.Data qualified as PLC
-import Singular.State.Records (stateDatum)
+import Singular.State.Records (foldedRedeemer, stateDatum)
 
 {- | The fold of a booked request into the registry by a party: the state script inserts
 the key, the application burns the approval and the holding is delivered to the
@@ -164,7 +164,7 @@ foldRegistration parameters deployment references plan budgets = do
                     , scriptExUnits
                     )
                 , (ConwayMinting (AsIx (mintIx (applicationPolicyId deployment))), List [], scriptExUnits)
-                , (ConwayMinting (AsIx (mintIx (statePolicyId deployment))), stateMintData Folded, scriptExUnits)
+                , (ConwayMinting (AsIx (mintIx (statePolicyId deployment))), foldedRedeemer, scriptExUnits)
                 ]
             redeemers = redeemerMap chosen purposes
         built <-

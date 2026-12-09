@@ -220,9 +220,6 @@ stateDatumsSingular = [(label, dataHex (SRec.stateDatum root)) | (label, root) <
 -- F4: the redeemers of the state policy
 -- ---------------------------------------------------------------------------
 
-mintRedeemersKeri :: Rows
-mintRedeemersKeri = [("genesis/" <> label, dataHex (K.stateMintData (K.Genesis (keriReference tx ix)))) | (label, tx, ix) <- seeds] <> [("folded", dataHex (K.stateMintData K.Folded))]
-
 mintRedeemersSingular :: Rows
 mintRedeemersSingular = [("genesis/" <> label, dataHex (SRec.genesisRedeemer (ledgerInput tx ix))) | (label, tx, ix) <- seeds] <> [("folded", dataHex SRec.foldedRedeemer)]
 
@@ -541,7 +538,7 @@ spec = describe "the registry's encoders give the recorded bytes" $ do
             nameHex (SP.configurationTokenName (singularIdentity (fromHex "70757a7f84898e93989da2a7acb1b6bbc0c5cacfd4d9dee3e8edf2f7") (fromHex "f89522d53ec5d471859825a00c59836263130e8cc4a59015a944371049139daf")))
                 `shouldBe` "bbb895f9594c6a51a81fae044cfbc4549f82e213e22808b7f5bcf557260d535c"
     singularOnly "F3 the state datum" stateDatumsSingular goldenStateDatums
-    family "F4 the redeemers of the state policy" mintRedeemersKeri mintRedeemersSingular goldenMintRedeemers
+    singularOnly "F4 the redeemers of the state policy" mintRedeemersSingular goldenMintRedeemers
     family "F5 the redeemer of the state spend" foldRedeemersKeri foldRedeemersSingular goldenFoldRedeemers
     family "F6 the empty root" emptyRootKeri emptyRootSingular goldenEmptyRoot
     family "F7 the leaves" leavesKeri leavesSingular goldenLeaves

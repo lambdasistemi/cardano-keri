@@ -72,7 +72,7 @@ import Cardano.Crypto.DSIGN (
 import Cardano.Crypto.DSIGN.Ed25519 (Ed25519DSIGN)
 import Cardano.Crypto.Hash (hashFromBytes, hashToBytes)
 import Cardano.Crypto.Seed (mkSeedFromBytes)
-import Cardano.KERI.AID.Application (Action (..), ApplicationParameters (..), Change (..), OutputReference (..), RegistrationData (..), RegistryIdentity (..), SpendAction (..), StateMint (..), actionData, activeLeaf, spendActionData, stateMintData, stateSpendData, terminalLeaf, terminationApprovalName)
+import Cardano.KERI.AID.Application (Action (..), ApplicationParameters (..), Change (..), OutputReference (..), RegistrationData (..), RegistryIdentity (..), SpendAction (..), actionData, activeLeaf, spendActionData, stateSpendData, terminalLeaf, terminationApprovalName)
 import Cardano.KERI.AID.Application.StateTemplate (stateTemplate)
 import Cardano.KERI.AID.Blake3.Checkpoint (blake3Hash)
 import Cardano.KERI.AID.CESR (Primitive (..), parsePrimitive, qb64Aid, qb64Verkey)
@@ -379,7 +379,7 @@ import Singular.CLI.Vault (VaultRefusal (..), createVaultFile, renderVaultRefusa
 import Singular.Registry.Bundle (Bundle (..), BundleTransaction (..), checkBundle, decodeBundle, decodeTransactionEnvelope)
 import Singular.Registry.LedgerProvider (Asset)
 import Singular.Registry.StateToken (parseStateToken, renderStateToken)
-import Singular.State.Records (stateDatum)
+import Singular.State.Records (foldedRedeemer, stateDatum)
 import System.Directory qualified as Dir
 import System.Environment (getEnvironment, lookupEnv, setEnv, unsetEnv)
 import System.Exit (ExitCode (..))
@@ -5848,7 +5848,7 @@ buildTerminationFoldTx env plan budgets = do
                 , scriptExUnits
                 )
             , (ConwayMinting (AsIx (mintIx (applicationPolicy env))), List [], scriptExUnits)
-            , (ConwayMinting (AsIx (mintIx (statePolicyId env))), stateMintData Folded, scriptExUnits)
+            , (ConwayMinting (AsIx (mintIx (statePolicyId env))), foldedRedeemer, scriptExUnits)
             ]
         redeemers = redeemerMap budgets purposes
         body =

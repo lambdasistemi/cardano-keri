@@ -14,7 +14,7 @@ module Cardano.KERI.Deployment.Registry.Transaction.Deploy (
     createConfiguration,
 ) where
 
-import Cardano.KERI.AID.Application (Action (..), ApplicationParameters (..), Credential (..), HeldDatum (..), StateMint (..), actionData, heldDatumData, stateMintData)
+import Cardano.KERI.AID.Application (Action (..), ApplicationParameters (..), Credential (..), HeldDatum (..), actionData, heldDatumData)
 import Cardano.KERI.AID.E2E.Datum (mkInlineDatum, rawInlineData)
 import Cardano.KERI.AID.E2E.Mpf (emptyRoot)
 import Cardano.KERI.Deployment.Registry (RegistryTerms (..))
@@ -75,7 +75,7 @@ import Data.Set qualified as Set
 import Lens.Micro ((&), (.~), (^.))
 import PlutusCore.Data (Data (..))
 import PlutusCore.Data qualified as PLC
-import Singular.State.Records (stateDatum)
+import Singular.State.Records (genesisRedeemer, stateDatum)
 
 {- | Publish the template of the state script: an output holding the given
 lovelace whose inline datum is the template bytes, referenced by the genesis.
@@ -238,7 +238,7 @@ createConfiguration end parameters deployment references payer seedUtxo configur
     stateIx = fromIntegral (mintingIndex (statePolicyId deployment) minted)
     appIx = fromIntegral (mintingIndex (applicationPolicyId deployment) minted)
     purposes =
-        [ (ConwayMinting (AsIx stateIx), stateMintData (Genesis (seedOf deployment)), scriptExUnits)
+        [ (ConwayMinting (AsIx stateIx), genesisRedeemer (fst seedUtxo), scriptExUnits)
         ,
             ( ConwayMinting (AsIx appIx)
             , List [actionData (CreateConfiguration (registryOf deployment) (seedOf deployment) 1)]

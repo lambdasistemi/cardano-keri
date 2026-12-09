@@ -346,6 +346,19 @@ spec = describe "MOD-240-WRITE-COMPOSITION component boundary (INV-240-NOPROVIDE
         fmap nodeModules (Map.lookup "key-source" graph)
             `shouldBe` Just ["Cardano.KERI.Deployment.Registry.KeySource"]
 
+    it "the registry's transaction builders are a library of their own that write-composition does not reach, so Singular's package is held off the write path whatever that library depends on" $ do
+        gpd <- parseCabalFile >>= either fail pure
+        graph <- either fail pure (libraryGraph gpd)
+        -- the builders live in their own library, which is not the one the write composition imports from
+        (home, _) <- either fail pure (libraryExposing "Cardano.KERI.Deployment.Registry.Transaction.Types" gpd)
+        home `shouldBe` "registry-builders"
+        reachableFrom graph "write-composition" `shouldNotContain` [home]
+        -- the library the write composition does reach keeps no edge to Singular's package
+        fmap (map edgePackage . nodeEdges) (Map.lookup "deployment" graph)
+            `shouldSatisfy` maybe False (notElem singularPackage)
+        -- positive control: the reach sees the library once an edge to it is planted
+        reachableFrom (plantEdge "write-composition" (internalSub home) graph) "write-composition" `shouldContain` [home]
+
     it "receives the existing write command module (Cardano.KERI.Deployment.CLI)" $ do
         gpd <- parseCabalFile >>= either fail pure
         case namedLibrary "write-composition" gpd of

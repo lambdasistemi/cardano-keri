@@ -505,6 +505,7 @@
             ps.cardano-keri.components.sublibs.indexer
             ps.cardano-keri.components.sublibs.key-source
             ps.cardano-keri.components.sublibs.public-surface-fixtures
+            ps.cardano-keri.components.sublibs.registry-builders
             ps.cardano-keri.components.sublibs.registry-commands
             ps.cardano-keri.components.sublibs.write-composition
           ]);

@@ -164,14 +164,12 @@ library deployment
     , cardano-crypto-class
     , cardano-keri
     , cardano-keri:chain-query
-    , cardano-ledger-allegra
     , cardano-ledger-alonzo
     , cardano-ledger-api
     , cardano-ledger-conway
     , cardano-ledger-core
     , cardano-ledger-mary
     , cardano-node-clients
-    , cardano-strict-containers
     , cardano-tx-tools:tx-build
     , cardano-tx-tools:tx-sign-core
     , containers
@@ -187,12 +185,9 @@ library deployment
     , scientific
     , text
     , time
-    , transformers
     , unix
 
   exposed-modules:
-    Cardano.KERI.AID.E2E.Datum
-    Cardano.KERI.Deployment.AdvanceAttestationScripts
     Cardano.KERI.Deployment.EndpointBoard
     Cardano.KERI.Deployment.EndpointBoardManifest
     Cardano.KERI.Deployment.EndpointBoardTransaction
@@ -200,8 +195,55 @@ library deployment
     Cardano.KERI.Deployment.LiveRuntime
     Cardano.KERI.Deployment.Manifest
     Cardano.KERI.Deployment.Publisher
-    Cardano.KERI.Deployment.RefusalAt
     Cardano.KERI.Deployment.Registration
+    Cardano.KERI.Deployment.Script
+    Cardano.KERI.Deployment.TransactionRuntime
+    Cardano.KERI.Deployment.WalletHolding
+
+-- The registry's transaction builders and the modules only they and the registry commands use: the registry's scripts and terms, the
+-- record files, the requests, the chain runtime interface and the deploy, register, return and advance flows. They were part of
+-- "deployment", which may not depend on Singular because the write composition (the earlier generation's writes) reaches it. They are
+-- reached by no library of that composition, so this library may depend on Singular's package, and takes what Singular exports
+-- instead of re-deriving it.
+library registry-builders
+  import:           warnings
+  visibility:       public
+  default-language: GHC2021
+  hs-source-dirs:   registry-builders
+  build-depends:
+    , aeson
+    , async
+    , base                       >=4.18 && <5
+    , bytestring                 >=0.11 && <0.13
+    , cardano-crypto-class
+    , cardano-keri
+    , cardano-keri:chain-query
+    , cardano-keri:deployment
+    , cardano-ledger-allegra
+    , cardano-ledger-alonzo
+    , cardano-ledger-api
+    , cardano-ledger-conway
+    , cardano-ledger-core
+    , cardano-ledger-mary
+    , cardano-node-clients
+    , cardano-strict-containers
+    , cardano-tx-tools:tx-build
+    , containers
+    , directory
+    , filepath
+    , memory                     >=0.18 && <0.19
+    , microlens
+    , plutus-core
+    , plutus-tx
+    , scientific
+    , text
+    , transformers
+    , unix
+
+  exposed-modules:
+    Cardano.KERI.AID.E2E.Datum
+    Cardano.KERI.Deployment.AdvanceAttestationScripts
+    Cardano.KERI.Deployment.RefusalAt
     Cardano.KERI.Deployment.Registry
     Cardano.KERI.Deployment.Registry.Advance
     Cardano.KERI.Deployment.Registry.Chain
@@ -218,9 +260,6 @@ library deployment
     Cardano.KERI.Deployment.Registry.Transaction.Return
     Cardano.KERI.Deployment.Registry.Transaction.Types
     Cardano.KERI.Deployment.ReleaseTerms
-    Cardano.KERI.Deployment.Script
-    Cardano.KERI.Deployment.TransactionRuntime
-    Cardano.KERI.Deployment.WalletHolding
 
 -- The Koios instance of the registry runtime: its reads and its settlement.
 -- It alone holds the dependency on Singular's Koios client and local-services
@@ -239,6 +278,7 @@ library deployment-koios
     , cardano-crypto-class
     , cardano-keri
     , cardano-keri:deployment
+    , cardano-keri:registry-builders
     , cardano-ledger-alonzo
     , cardano-ledger-api
     , cardano-ledger-conway
@@ -483,6 +523,7 @@ library registry-commands
     , cardano-keri:deployment
     , cardano-keri:deployment-koios
     , cardano-keri:key-source
+    , cardano-keri:registry-builders
     , cardano-ledger-api
     , cardano-ledger-core
     , cardano-ledger-mary
@@ -728,6 +769,7 @@ test-suite deployment-tests
     , cardano-keri:deployment
     , cardano-keri:deployment-koios
     , cardano-keri:key-source
+    , cardano-keri:registry-builders
     , cardano-keri:registry-commands
     , cardano-keri:write-composition
     , cardano-ledger-allegra
@@ -1411,6 +1453,7 @@ test-suite e2e-tests
     , cardano-keri:deployment
     , cardano-keri:deployment-koios
     , cardano-keri:indexer
+    , cardano-keri:registry-builders
     , cardano-keri:registry-commands
     , cardano-ledger-allegra
     , cardano-ledger-alonzo

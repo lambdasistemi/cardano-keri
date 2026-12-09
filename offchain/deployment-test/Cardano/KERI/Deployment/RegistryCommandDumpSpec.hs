@@ -15,15 +15,15 @@ command built. Without the variable the example only checks that every command s
 -}
 module Cardano.KERI.Deployment.RegistryCommandDumpSpec (spec) where
 
-import Cardano.KERI.Deployment.Registry.Command.Deploy (runRegistryDeployOver)
+import Cardano.KERI.Deployment.Registry.Command.Deploy (runRegistryDeployWith)
 import Cardano.KERI.Deployment.Registry.Command.Fold (RegistryFoldSettings (..))
-import Cardano.KERI.Deployment.Registry.Command.Register (RegistryRegisterSettings (..), runRegistryRegisterOver)
-import Cardano.KERI.Deployment.Registry.Command.Return (RegistryReturnSettings (..), runRegistryReturnOver)
+import Cardano.KERI.Deployment.Registry.Command.Register (RegistryRegisterSettings (..), runRegistryRegisterWith)
+import Cardano.KERI.Deployment.Registry.Command.Return (RegistryReturnSettings (..), runRegistryReturnWith)
 import Cardano.KERI.Deployment.RegistryBookingChain
 import Cardano.KERI.Deployment.RegistryBookingCommandSpec (Setup (..), openerOver, runCaptured, withSetup)
 import Cardano.KERI.Deployment.RegistryCommandSpec (settingsIn)
 import Cardano.KERI.Deployment.RegistryDeploySpec (Chain (..), chainRuntime, chargedParameters, newChain, noFaults, pricedParameters, walletAddress, walletOutputs)
-import Cardano.KERI.Deployment.RegistryTestSupport (koiosStyle)
+import Cardano.KERI.Deployment.RegistryTestSupport (receiptField, scriptedDeployWriter, scriptedWriter)
 import Cardano.KERI.Deployment.RegistryTokenFixture (worldResolver)
 import Cardano.KERI.Deployment.TransactionRuntime (renderTransactionId, transactionId)
 import Cardano.Ledger.Api.Tx (bodyTxL)
@@ -38,8 +38,6 @@ import Control.Monad (forM, forM_)
 import Data.ByteString qualified as BS
 import Data.Foldable (toList)
 import Data.IORef (modifyIORef', newIORef, readIORef)
-import Data.List (stripPrefix)
-import Data.Maybe (mapMaybe)
 import Data.Set qualified as Set
 import Data.Text qualified as T
 import Lens.Micro ((^.))
@@ -47,7 +45,6 @@ import Paths_cardano_keri (getDataFileName)
 import System.Directory (withCurrentDirectory)
 import System.Environment (getEnv, lookupEnv)
 import System.Exit (ExitCode (..))
-import System.IO (hPutStrLn, stderr)
 import System.IO.Temp (withSystemTempDirectory)
 import Test.Hspec
 
@@ -73,11 +70,11 @@ succeeds label action = do
     (code, out, err) <- runCaptured action
     if code == ExitSuccess then pure out else fail (label <> " exited with " <> show code <> ": " <> err)
 
--- | The value of the first line of a command's output that begins with the key.
+-- | The value the receipt of a command gives under the key.
 printed :: String -> String -> IO String
-printed key out = case mapMaybe (stripPrefix (key <> ": ")) (lines out) of
-    value : _ -> pure value
-    [] -> fail ("the command did not print " <> key)
+printed key out = case receiptField key out of
+    Just value -> pure value
+    Nothing -> fail ("the command did not print " <> key)
 
 -- | Every command of the installed command line, under the protocol parameters given, and the transactions each made.
 commandsUnder :: String -> PParams ConwayEra -> IO [String]
@@ -87,7 +84,7 @@ commandsUnder label parameters = do
     deployLines <- withSystemTempDirectory "registry-command-dump" $ \directory -> do
         chainRef <- newIORef ((newChain walletOutputs){chainParameters = parameters})
         let opener _ use = use (chainRuntime noFaults chainRef, walletAddress)
-        _ <- succeeds "deploy" (runRegistryDeployOver (koiosStyle opener) (settingsIn blueprintPath directory))
+        _ <- succeeds "deploy" (runRegistryDeployWith (scriptedDeployWriter opener) (settingsIn blueprintPath directory))
         chain <- readIORef chainRef
         pure (zipWith (line (label <> "-deploy")) [0 ..] (reverse (chainAccepted chain)))
     -- the registrations and the return, over a registry already deployed
@@ -100,7 +97,7 @@ commandsUnder label parameters = do
         booked <- forM [single, multi, single] $ \export -> do
             out <-
                 withCurrentDirectory (setupDirectory setup) $
-                    succeeds "register" (runRegistryRegisterOver (hPutStrLn stderr) (worldResolver world) (koiosStyle registerOpener) (setupRegister setup){rgKliExport = export})
+                    succeeds "register" (runRegistryRegisterWith (worldResolver world) (scriptedWriter registerOpener) (setupRegister setup){rgKliExport = export})
             (,) <$> printed "booking-output" out <*> printed "deadline-ms" out
         -- the third request is returned once its deadline has passed
         (thirdRequest, thirdDeadline) <- case drop 2 booked of
@@ -112,10 +109,9 @@ commandsUnder label parameters = do
         let fold = setupFold setup
         _ <-
             succeeds "return" $
-                runRegistryReturnOver
-                    (hPutStrLn stderr)
+                runRegistryReturnWith
                     (worldResolver world)
-                    (koiosStyle returnOpener)
+                    (scriptedWriter returnOpener)
                     RegistryReturnSettings
                         { rnBlueprint = rfBlueprint fold
                         , rnProvider = rfProvider fold

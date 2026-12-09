@@ -20,6 +20,7 @@ module Cardano.KERI.Deployment.RegistryTestSupport (
     scriptedFoldWriter,
     scriptedDeployWriter,
     settleByScript,
+    receiptField,
 ) where
 
 import Cardano.Crypto.DSIGN (Ed25519DSIGN, SignKeyDSIGN)
@@ -36,11 +37,14 @@ import Cardano.Ledger.Address (Addr)
 import Cardano.Node.Client.Ledger (ConwayTx)
 import Cardano.Node.Client.Submitter (SubmitResult (..))
 import Control.Tracer (nullTracer)
-import Data.Aeson (Value (..), encode, object, (.=))
+import Data.Aeson (Value (..), decode, encode, object, (.=))
+import Data.Aeson.Key qualified as Key
+import Data.Aeson.KeyMap qualified as KeyMap
 import Data.ByteArray.Encoding (Base (Base16), convertToBase)
 import Data.ByteString qualified as BS
 import Data.ByteString.Char8 qualified as B8
 import Data.ByteString.Lazy qualified as BL
+import Data.ByteString.Lazy.Char8 qualified as BLC
 import Data.IORef (newIORef, readIORef, writeIORef)
 import Data.Maybe (fromJust)
 import Data.Text (Text)
@@ -137,6 +141,7 @@ data Reached = Reached
     , reachedTimeout :: Maybe Int
     , reachedToken :: Asset
     }
+    deriving stock (Eq, Show)
 
 {- | How a spec hands a command a chain: what the write was handed, and the use the command makes of the runtime and the paying address it is given. The shape the specs
 scripted their openers in, now taken by 'scriptedWriter' and not by a command.
@@ -190,3 +195,11 @@ scriptedDeployWriter script _tracer opened provider confirmTimeout token body = 
         body DeployRun{deployStaged = False, deployReconciled = Null, deployRuntime = settling, deployPayer = payer}
             >>= writeIORef answered . Just
     readIORef answered >>= maybe (failWith ClientRefusal "the script did not run the deployment") pure
+
+{- | The text a receipt printed gives under a label at its top: what a command that ends in Singular's receipt says of one value it made, as the labelled lines of the retired
+report said it.
+-}
+receiptField :: String -> String -> Maybe String
+receiptField label printed = case decode (BLC.pack printed) of
+    Just (Object fields) | Just (String text) <- KeyMap.lookup (Key.fromString label) fields -> Just (T.unpack text)
+    _ -> Nothing

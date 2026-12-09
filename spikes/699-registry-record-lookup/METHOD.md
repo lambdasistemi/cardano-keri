@@ -34,12 +34,12 @@ Three transactions:
 - **Freeze, story fixture**: the same registration, its first rotation advanced
   (the premium leaves the pool, which drops below it), then the second rotation
   of the export presented as a freeze.
-- **Rotation, largest that fits**: the synthetic rotations of
-  `largeDenominatorJourney` (growing denominators) over an inception under five
-  witnesses that all receipt it, with the same five receipting the rotation as
-  new and as outgoing witnesses. Evaluated from 540 digits up to the largest the
-  1,024-byte event cap admits; the largest that fits at the submission's margin
-  is taken, and the sweep prints every verdict.
+- **Rotation, fixed large denominators**: a synthetic rotation (growing
+  denominators, as `largeDenominatorJourney`) over an inception under five
+  witnesses that all receipt it, the same five receipting the rotation as new and
+  as outgoing witnesses. Its digit count is fixed by the command (487, which fits
+  today at the submission's margin in every run seen), not chosen by a sweep; a
+  sweep of 455 to 495 digits is printed as a note labelled run-dependent.
 
 Every transaction is built the way a submission builds it: a discovery pass at
 the default budgets, the units the node evaluates, the final pass declaring each
@@ -118,3 +118,31 @@ submission does.
 `nix run .#e2e-reference-input-margins` from `offchain/`, with its own
 `TMPDIR`. The example is named "#699 measurement: ..." and is in the exclusion
 list of the hosted shards. Its raw output is kept beside the report.
+
+## Repair after the first measured runs: the order of the ids is fixed
+
+The first runs gave slightly different units for the same transaction, and a
+different largest rotation (487 and 489 digits). Cause: the ledger sorts the
+inputs and the reference inputs by transaction id, a script's cost depends on
+that order, and the ids of a run depend on its clock. The repair fixes the order
+by construction instead of leaving it to the run:
+
+- the record's transaction is built again with one more lovelace until its id is
+  smaller than that of every other reference input of the move (the head of the
+  list is where the change policy pays most for it);
+- each measured transaction is paid by a party of its own whose wallet is one
+  output of lovelace alone, funded by a transaction whose id is ground to sort
+  before the checkpoint the move spends (the order in which the scripts cost
+  more); a second payer whose output sorts after the checkpoint gives the note
+  that measures the other order;
+- the digit count of the large rotation is fixed (above), and the sweep is a note;
+- the lookup that stops at the record is a note: its cost depends on the record's
+  place, which is fixed here at the head; the table's lookup scans the whole list.
+
+Two clean runs started together on their own temporary directories must print
+identical tables (`make-table.sh`, `make-redeemers.sh`): they did.
+
+The units in the tables are the ledger's execution-budget evaluation run in the
+client over the devnet's protocol parameters and UTxOs ("evaluated"); one variant
+of each transaction is also submitted, and the node's acceptance is the evidence
+for those.

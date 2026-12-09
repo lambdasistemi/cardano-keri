@@ -1,6 +1,6 @@
 {- |
 Module      : Cardano.KERI.CLI.Backend.Koios
-Description : #177 Slice 1 Koios backend adapter
+Description : Koios backend adapter
 
 Refactors (does not duplicate) 'Cardano.KERI.Deployment.CheckpointIndex':
 @checkpointAssetName@\/@resolveActiveCheckpoint@ (the live-UTxO resolution)

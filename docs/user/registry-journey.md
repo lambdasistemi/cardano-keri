@@ -55,7 +55,7 @@ bob=(--vault "$BOB_VAULT" --passphrase-fd 3)
 
 ## Deploy
 
-Alice chooses the registry terms once. Set `MAX_EQUIVOCATORS` to her chosen nonnegative bound on the number of historical witnesses that may sign conflicting rotations. The registry records this bound at genesis. Use the protected blueprint for the deployment. The process window and booking width below are milliseconds. The monetary amounts are lovelace. The receipt names the registry by its state token (`stateToken`, `POLICY.NAME`): every later command and every other role names the registry with it, and no file of the deployment is kept or passed.
+Alice chooses the registry terms once. Set `MAX_EQUIVOCATORS` to her chosen nonnegative bound on the number of historical witnesses that may sign conflicting rotations. The registry records this bound at genesis. Use the protected blueprint for the deployment. The process window and booking width below are milliseconds. The monetary amounts are lovelace. The receipt names the registry by its state token (`stateToken`, `POLICY.NAME`): every later command and every other role names the registry with it, and no file of the deployment is kept or passed. The command still writes `release-identity.json` and `reference-outputs.json` into the working directory by default; nothing later reads them.
 
 ```bash
 "$ckeri" registry deploy "${chain[@]}" "${alice[@]}" --blueprint "$blueprint" \
@@ -119,7 +119,7 @@ test "$successor" = "$(text_field checkpoint-output after.txt)"
 grep -Fx 'links: complete' after.txt
 ```
 
-Compare the `checkpoint-spent` in the advance receipt with the output in `before.txt`. The `checkpoint-output` in `advance.json` should match the successor in `after.txt`. The identifier stays the same while the sequence and current keys advance. A node socket alone cannot provide the writer history this advance requires. For a walkthrough of the model's accepted and refused transitions, see [Follow one identity](../architecture/follow-one-identity.md).
+Compare the `checkpoint-spent` in the advance receipt with the output in `before.txt`. The `checkpoint-output` in `advance.json` should match the successor in `after.txt`. The identifier stays the same while the sequence and current keys advance. The registry commands have no node-socket route; the Koios provider must serve the writer history this advance requires. For a walkthrough of the model's accepted and refused transitions, see [Follow one identity](../architecture/follow-one-identity.md).
 
 ## Verify the installed historical prefix
 

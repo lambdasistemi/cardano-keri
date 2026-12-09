@@ -240,7 +240,7 @@ convictObserverRedeemerData checkpointPolicy spentTxId spentIndex proof =
 
 {- | The Aiken @EnforcementProofV1@ record: @Constr 0@ of the complete actual
 evidence, the payee this enforcement authorizes, and the reveal that names the
-reservation earning it.  Field order is wire surface (#254 S254-E).
+reservation earning it.  Field order is wire surface.
 -}
 enforcementProofData :: EnforcementProofV1 -> Data
 enforcementProofData EnforcementProofV1{..} =
@@ -266,7 +266,7 @@ advanceEvidenceData AdvanceEvidence{..} =
 {- | The Aiken @EnforcementEvidence@ record: @Constr 0@ of 19 fields.
 
 The field order itself lives with the type, in
-"Cardano.KERI.AID.Checkpoint.Enforcement", because #254 S254-E made these
+"Cardano.KERI.AID.Checkpoint.Enforcement", because these
 exact bytes the preimage of the canonical enforcement evidence digest.  A
 second copy here would be a second thing to keep in step.
 -}

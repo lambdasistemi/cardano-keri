@@ -1,6 +1,6 @@
 # Book an identifier (register)
 
-Sources: `docs/user/registry-journey.md` "Book the registration and fold the public request"; `docs/user/register-on-a-local-devnet.md`; `ckeri registry register --help`.
+Sources: `docs/user/registry-journey.md` "Book the registration and fold the public request"; `docs/user/register-on-a-local-devnet.md`; the usage `ckeri registry register` prints when it is refused for a missing setting (the registry commands have no help text).
 
 **Signs and spends.** Two transactions from the controller's wallet: a premint of the hash proof, then the booking, which locks the request (deposit, registration cost, minimum tip) at the application's address. The deposit is released to the checkpoint when someone folds, or back to the refund address when the request is returned after its deadline. Say that a booking is two transactions, with each one's fee, before the person runs the command, so that the two lines of the receipt are not a surprise; and say the spend sentence of `SKILL.md` ("If your booking is folded, your 77 test ADA stays in the checkpoint, and the guides describe no way for you to take it back.") first.
 

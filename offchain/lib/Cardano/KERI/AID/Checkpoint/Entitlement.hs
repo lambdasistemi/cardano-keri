@@ -4,7 +4,7 @@ Description : Off-chain mirror of the shared bounty-entitlement rule, #254
 
 The validator-free Haskell mirror of
 @onchain\/lib\/cardano_keri\/checkpoint\/entitlement.ak@ and of the enforcement
-observer's @EnforcementProofV1@ payload (@MOD-271-OBSERVER@, T254-107).
+observer's @EnforcementProofV1@ payload.
 
 This module is the seam between two things that must never be conflated.
 "Cardano.KERI.AID.Checkpoint.BountyCommitment" owns the commitment object and
@@ -90,7 +90,7 @@ import Data.Proxy (
 -- The enforcement observer payload
 -- ---------------------------------------------------------
 
-{- | @DAT-254-ENFORCEMENT-PROOF@.  The enforcement observer's payload.
+{- | The enforcement observer's payload.
 
 It carries the actual KERI evidence exactly as before, and adds the two facts
 an entitlement verdict needs and evidence alone cannot supply: WHO this
@@ -185,7 +185,6 @@ Every leg is load-bearing:
   digest of someone else's evidence, and an @eligible_after@ already in the
   past — so every remaining leg passes and the substitution attack settles
   with no reservation, no capital at risk and no aging.
-  @INV-271-COMMITMENT-POLICY-AUTHENTICITY@.
 * 'ownCommitment' establishes STRUCTURAL AUTHENTICITY — the named input holds
   exactly its own seed-derived marker plus the applied deposit.
 * 'entitlementMatches' establishes SCOPE over actual evidence.

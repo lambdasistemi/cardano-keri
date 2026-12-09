@@ -46,7 +46,7 @@ import Data.Either (fromLeft)
 import Data.Foldable (toList)
 import Data.IORef (modifyIORef', newIORef, readIORef)
 import Data.List (isInfixOf)
-import Data.Maybe (fromJust)
+import Data.Maybe (catMaybes, fromJust)
 import Data.Text qualified as T
 import Lens.Micro ((.~), (^.))
 import Singular.CLI.FlagGroup (Signer (..))
@@ -172,7 +172,7 @@ spec = describe "#351 ckeri registry return" $ around_ withinOneMinute $ do
                     (code, out, _) <- withCurrentDirectory directory (runCaptured (runRegistryReturnWith (worldResolver world) (scriptedWriter opener) settings))
                     code `shouldBe` ExitSuccess
                     -- the address reported is the whole address: it decodes back to the one the request names
-                    [text | Just text <- [receiptField "refund-address" out]] `shouldSatisfy` \printed ->
+                    catMaybes [receiptField "refund-address" out] `shouldSatisfy` \printed ->
                         map (decodePaymentAddress . T.pack) printed == [Right named]
                     transactions <- accepted world
                     case toList (last transactions ^. bodyTxL . outputsTxBodyL) of

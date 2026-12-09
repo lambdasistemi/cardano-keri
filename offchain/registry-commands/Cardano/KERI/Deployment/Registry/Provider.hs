@@ -1,5 +1,3 @@
-{-# LANGUAGE LambdaCase #-}
-
 {- |
 Module      : Cardano.KERI.Deployment.Registry.Provider
 Description : What a registry command runs over on Koios, and the one rule for the directory of the network time
@@ -15,11 +13,9 @@ module Cardano.KERI.Deployment.Registry.Provider (
     evidence,
     reasonText,
     koiosAccessOf,
-    printHandoffReport,
 ) where
 
 import Cardano.KERI.Deployment.Koios.RegistryRuntime (KoiosAccess (..))
-import Cardano.KERI.Deployment.Koios.Submission (Handoff, renderHandoff)
 import Cardano.KERI.Deployment.Registry.KeySource (OpenedSigner (..))
 import Data.ByteString (ByteString)
 import Data.List (stripPrefix)
@@ -27,7 +23,6 @@ import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Data.Text.Encoding.Error (lenientDecode)
 import Singular.Registry.ProviderSettings (ProviderSettings (..))
-import System.IO (hFlush, stdout)
 
 -- | What a refusal of an empty directory of the network time says after the name of the flag.
 networkTimeNeedsValue :: String
@@ -88,13 +83,3 @@ koiosAccessOf settings opened =
         , koiosSigningKey = openedSigner opened
         , koiosNetworkTime = providerTimeDirectory settings
         }
-
-{- | What a handoff came to, and what its attempt count is: printed, flushed,
-as the handoff ends, whatever it came to.
--}
-printHandoffReport :: Handoff -> IO ()
-printHandoffReport handoff = do
-    putStrLn ("provider-handoff: " <> T.unpack (renderHandoff handoff))
-    putStrLn
-        "provider-handoff-limits: the attempt count is the transport's; a redirect the provider answers is followed inside one attempt and is not detected (https://github.com/lambdasistemi/singular/issues/819)"
-    hFlush stdout

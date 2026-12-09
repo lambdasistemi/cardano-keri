@@ -243,7 +243,6 @@ library deployment-koios
     , cardano-crypto-class
     , cardano-keri
     , cardano-keri:deployment
-    , cardano-ledger-allegra
     , cardano-ledger-alonzo
     , cardano-ledger-api
     , cardano-ledger-conway
@@ -266,8 +265,6 @@ library deployment-koios
   exposed-modules:
     Cardano.KERI.Deployment.Koios.RegistryRuntime
     Cardano.KERI.Deployment.Koios.Runtime
-    Cardano.KERI.Deployment.Koios.Settlement
-    Cardano.KERI.Deployment.Koios.Submission
     Cardano.KERI.Deployment.Registry.Application
     Cardano.KERI.Deployment.Registry.Derivation
     Cardano.KERI.Deployment.Registry.FoldNamed
@@ -656,9 +653,7 @@ test-suite deployment-tests
     Cardano.KERI.Deployment.KELSpec
     Cardano.KERI.Deployment.KoiosReadsSpec
     Cardano.KERI.Deployment.KoiosRegistryRuntimeSpec
-    Cardano.KERI.Deployment.KoiosSettlementSpec
     Cardano.KERI.Deployment.KoiosStandIn
-    Cardano.KERI.Deployment.KoiosSubmissionSpec
     Cardano.KERI.Deployment.LedgerContext
     Cardano.KERI.Deployment.LedgerEvaluation
     Cardano.KERI.Deployment.ManifestSpec
@@ -774,7 +769,6 @@ test-suite deployment-tests
     , process
     , serialise
     , singular-registry
-    , singular-registry:koios-http
     , singular-registry:local-services
     , singular-registry:registry-cli
     , temporary

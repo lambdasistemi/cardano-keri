@@ -4,35 +4,29 @@
 Module      : Cardano.KERI.Deployment.RegistryProviderSpec
 Description : the reports of a registry command name the other end as it is
 
-The reports of a run on Koios are the node's reports with the one noun changed, and the handoff report counts the attempts and says what the count is.
 The choice between a node socket and Koios is retired with the node-socket flags (the family that made it is deleted, #621).
 -}
 module Cardano.KERI.Deployment.RegistryProviderSpec (spec) where
 
 import Cardano.Crypto.Hash (hashFromBytes)
-import Cardano.KERI.Deployment.Koios.Submission (Handoff (..), HandoffResult (..), renderHandoff)
 import Cardano.KERI.Deployment.Registry.Command.Deploy (renderFailure, renderStep)
 import Cardano.KERI.Deployment.Registry.Command.Fold (renderNamedStop)
 import Cardano.KERI.Deployment.Registry.Deploy (DeployError (..), DeployFailure (..), Step (..))
 import Cardano.KERI.Deployment.Registry.FoldNamed (NamedFoldStop (..))
 import Cardano.KERI.Deployment.Registry.Provider
-import Cardano.KERI.Deployment.RegistryCommandSpec (capturing)
 import Cardano.KERI.Deployment.TransactionRuntime (renderTransactionId)
 import Cardano.Ledger.Hashes (unsafeMakeSafeHash)
 import Cardano.Ledger.TxIn (TxId (..))
 import Control.Monad (forM_)
 import Data.ByteString qualified as BS
-import Data.List (isInfixOf, isPrefixOf)
 import Data.Maybe (fromJust)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
-import System.IO (stdout)
 import Test.Hspec
 
 spec :: Spec
 spec = describe "#546 what a registry command reports about the provider it runs on" $ do
     wordingSpec
-    handoffReportSpec
 
 wordingSpec :: Spec
 wordingSpec = describe "the noun for the other end" $ do
@@ -80,23 +74,3 @@ wordingSpec = describe "the noun for the other end" $ do
                 `shouldSatisfy` elem (renderStep PublishTemplate <> " " <> T.unpack (renderTransactionId (transactionIdOf 7)) <> " was refused by the provider: the node refused: refused by the ledger; it is not on chain")
   where
     transactionIdOf n = TxId (unsafeMakeSafeHash (fromJust (hashFromBytes (BS.replicate 32 n))))
-
-handoffReportSpec :: Spec
-handoffReportSpec = describe "the report of a handoff" $ do
-    let txId = TxId (unsafeMakeSafeHash (fromJust (hashFromBytes (BS.replicate 32 5))))
-    it "counts the attempts and says what the count is, with the issue that reports the limit" $ do
-        let handoff = Handoff txId 3 Accepted
-        ((), out) <- capturing stdout (printHandoffReport handoff)
-        let reported = lines out
-        case reported of
-            [counted, limits] -> do
-                counted `shouldBe` "provider-handoff: " <> T.unpack (renderHandoff handoff)
-                limits `shouldSatisfy` ("provider-handoff-limits: " `isPrefixOf`)
-                limits `shouldSatisfy` ("the attempt count is the transport's" `isInfixOf`)
-                limits `shouldSatisfy` ("a redirect the provider answers is followed inside one attempt and is not detected" `isInfixOf`)
-                limits `shouldSatisfy` ("https://github.com/lambdasistemi/singular/issues/819" `isInfixOf`)
-            other -> expectationFailure ("two lines were wanted: " <> show other)
-    it "says the same of a handoff that got no answer" $ do
-        let handoff = Handoff txId 5 NoAnswer
-        ((), out) <- capturing stdout (printHandoffReport handoff)
-        take 1 (lines out) `shouldBe` ["provider-handoff: " <> T.unpack (renderHandoff handoff)]

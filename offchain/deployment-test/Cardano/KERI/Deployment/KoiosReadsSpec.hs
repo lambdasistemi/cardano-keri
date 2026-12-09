@@ -21,7 +21,7 @@ read from the recorded body by a decoder apart from the code under test, or
 taken from the ledger and the node's recorded slot starts, never read back from
 the code under test.
 -}
-module Cardano.KERI.Deployment.KoiosReadsSpec (spec, riggedRecorded, recordedTipStart, walletAddress) where
+module Cardano.KERI.Deployment.KoiosReadsSpec (spec, riggedRecorded, recordedTipStart, walletAddress, jsonBytes, okJson) where
 
 import Cardano.Crypto.Hash (hashFromBytes, hashToBytes)
 import Cardano.Crypto.Hash qualified as Hash
@@ -32,7 +32,6 @@ import Cardano.KERI.Deployment.Koios.Runtime (
     chainedOver,
     koiosReads,
  )
-import Cardano.KERI.Deployment.KoiosSettlementSpec (jsonBytes, okJson)
 import Cardano.KERI.Deployment.Registry.Chain (
     Observation (..),
     Refusal (..),
@@ -91,7 +90,7 @@ import Cardano.Slotting.Time (SystemStart (..), mkSlotLength)
 import Control.Exception (try)
 import Control.Monad (forM_)
 import Control.Tracer (nullTracer)
-import Data.Aeson (Value (..), eitherDecodeStrict', object, withObject, (.!=), (.:), (.:?), (.=))
+import Data.Aeson (Value (..), eitherDecodeStrict', encode, object, withObject, (.!=), (.:), (.:?), (.=))
 import Data.Aeson.Types (parseEither)
 import Data.Bifunctor (second)
 import Data.ByteArray.Encoding (Base (Base16), convertFromBase)
@@ -169,6 +168,19 @@ import System.Directory (listDirectory)
 import System.FilePath ((</>))
 import System.IO.Temp (withSystemTempDirectory)
 import Test.Hspec
+
+-- | An answer of the service with the status and headers given, as JSON.
+okJson :: Int -> [(Text, Text)] -> ByteString -> Client.Exchange
+okJson status headers body =
+    Client.singleExchange . Right $
+        Client.Answer
+            { Client.answerStatus = status
+            , Client.answerHeaders = ("content-type", "application/json") : headers
+            , Client.answerBody = body
+            }
+
+jsonBytes :: [Value] -> ByteString
+jsonBytes = LBS.toStrict . encode
 
 spec :: Spec
 spec = describe "the Koios reads of a registry runtime" $ do

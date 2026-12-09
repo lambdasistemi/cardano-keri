@@ -6725,7 +6725,7 @@ attestedDeployJourney _startedAt socket lsq ltxs = do
     -- pinned blueprint, and reads the rest from the chain: the identity and the ten references must be those the files hold
     token <- stateTokenOfReceipt out
     access <- derivationKoiosAccess socket
-    opened <- openKoios (pure []) (\_ -> pure ()) access >>= either (fail . renderKoiosStartFailure) pure
+    opened <- openKoios (pure []) access >>= either (fail . renderKoiosStartFailure) pure
     (derivedIdentity, derivedRecord) <- deriveDeployment (koiosDerivationAccess opened) blueprint token >>= either (fail . renderDerivationRefusal) pure
     unless (derivedIdentity == identity) $
         fail ("the derived release identity is not the deployed one:\n" <> show derivedIdentity <> "\n" <> show identity)
@@ -8585,7 +8585,7 @@ spellingExportJourney _startMs socket lsq ltxs = do
     historicalBlueprint <- loadBlueprint blueprintPath >>= either fail pure
     payerText <- either fail pure (testAddressText genesisAddr)
     access <- facadeKoiosAccess socket payerText (SignerKeyFile payerKeyFile)
-    opened <- openKoios (pure []) (\_ -> pure ()) access >>= either (fail . renderKoiosStartFailure) pure
+    opened <- openKoios (pure []) access >>= either (fail . renderKoiosStartFailure) pure
     deployed <- Deploy.deployRegistry (openedRuntime opened) (const (pure ())) (Deploy.DeployRequest terms historicalBlueprint genesisAddr Nothing) >>= either (fail . show) pure
     Files.writeDeploymentFiles identityFile recordFile (Deploy.deployedIdentity deployed) (Deploy.deployedRecord deployed) >>= either (fail . show) pure
     tok <- either fail (pure . Text.unpack . renderStateToken) (registryToken (Deploy.deployedIdentity deployed))

@@ -56,7 +56,7 @@ import Cardano.Ledger.TxIn (TxId (..), TxIn (..))
 import Cardano.Node.Client.Ledger (ConwayTx)
 import Cardano.Node.Client.Submitter (SubmitResult (..))
 import Control.Exception (try)
-import Control.Monad (forM_, when)
+import Control.Monad (forM_, void, when)
 import Data.ByteString qualified as BS
 import Data.Either (fromLeft)
 import Data.IORef (modifyIORef', newIORef, readIORef)
@@ -126,7 +126,7 @@ wireWith hooks base payer = do
                                 modifyIORef' events (<> ["handoff"])
                                 modifyIORef' handed (<> [tx])
                                 included <- hookIncludes hooks
-                                when included (() <$ trSubmit transactions tx)
+                                when included (void (trSubmit transactions tx))
                                 hookAfterHandoff hooks
                                 pure (Submitted (transactionId tx))
                             , trObserve = \_ -> pure ()

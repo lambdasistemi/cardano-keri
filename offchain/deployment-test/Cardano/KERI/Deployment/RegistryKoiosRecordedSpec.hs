@@ -15,15 +15,12 @@ module Cardano.KERI.Deployment.RegistryKoiosRecordedSpec (spec) where
 
 import Cardano.KERI.Deployment.Koios.RegistryRuntime (KoiosParts (..), koiosRegistryRuntime)
 import Cardano.KERI.Deployment.Koios.Runtime (KoiosReads (..))
-import Cardano.KERI.Deployment.Koios.Settlement (Settlement (..))
-import Cardano.KERI.Deployment.Koios.Submission (Handoff (..), HandoffResult (..))
 import Cardano.KERI.Deployment.KoiosReadsSpec (recordedTipStart, riggedRecorded, walletAddress)
 import Cardano.KERI.Deployment.Registry.Chain (RegistryRuntime (..), ValidityEnd (..))
 import Cardano.KERI.Deployment.Registry.Command.Deploy
 import Cardano.KERI.Deployment.Registry.Write (DeployRun (..))
 import Cardano.KERI.Deployment.RegistryCommandSpec (capturing)
 import Cardano.KERI.Deployment.RegistryTestSupport (testKeyFile, testProvider)
-import Cardano.KERI.Deployment.TransactionRuntime (transactionId)
 import Cardano.Ledger.Api.Tx (bodyTxL)
 import Cardano.Ledger.Api.Tx.Body (inputsTxBodyL)
 import Cardano.Ledger.Api.Tx.Out (TxOut, coinTxOutL, referenceScriptTxOutL)
@@ -43,7 +40,6 @@ import Lens.Micro ((&), (.~), (^.))
 import Singular.CLI.Failure (failWith)
 import Singular.CLI.FlagGroup (Signer (..))
 import Singular.CLI.Receipt (OutcomeClass (..))
-import Singular.Registry.Signing (signedTx)
 import System.Environment (getEnv)
 import System.Exit (ExitCode (..))
 import System.FilePath ((</>))
@@ -122,9 +118,6 @@ deployOver reads' = do
             KoiosParts
                 { partReads = reads'
                 , partSign = pure . Right
-                , partHandoff = \signed -> pure (Handoff (transactionId (signedTx signed)) 1 (Refused "stop here"))
-                , partSettle = \_ -> pure (Right Settled)
-                , partReport = \_ -> pure ()
                 , partClock = pure recordedTipStart
                 , partWindow = pure EndNotSet
                 }

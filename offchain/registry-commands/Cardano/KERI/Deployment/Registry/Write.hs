@@ -114,7 +114,7 @@ writeRegistry command opened provider confirmTimeout token body = do
     code <- withCommandTracing $ \tracer -> finishNaming (resultKeysOf command) tracer command Nothing $ do
         let writeSettings = WriteSettings provider (openedSigner opened) confirmTimeout
         stateWrite (koiosEnv tracer) Nothing token command writeSettings $ \wc reconciled -> do
-            started <- openKoios (stagedSoFar wc) (\_ -> pure ()) (koiosAccessOf provider opened)
+            started <- openKoios (stagedSoFar wc) (koiosAccessOf provider opened)
             koios <- either (failWith ClientRefusal . renderKoiosStartFailure) pure started
             counter <- newIORef 1
             payer <- either (failWith ClientRefusal) pure (decodePaymentAddress (openedPayer opened))
@@ -196,7 +196,7 @@ type DeployWriter = Tracer IO Trace -> OpenedSigner -> ProviderSettings -> Maybe
 productionDeployWriter :: DeployWriter
 productionDeployWriter tracer opened provider confirmTimeout token body =
     stateWrite (koiosEnv tracer) Nothing token "registry deploy" (WriteSettings provider (openedSigner opened) confirmTimeout) $ \wc reconciled -> do
-        started <- openKoios (stagedSoFar wc) (\_ -> pure ()) (koiosAccessOf provider opened)
+        started <- openKoios (stagedSoFar wc) (koiosAccessOf provider opened)
         koios <- either (failWith ClientRefusal . renderKoiosStartFailure) pure started
         counter <- newIORef 1
         payer <- either (failWith ClientRefusal) pure (decodePaymentAddress (openedPayer opened))

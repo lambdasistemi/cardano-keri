@@ -353,7 +353,7 @@ resolve, or a registry of an earlier generation, is refused by name before anyth
 -}
 productionResolver :: RegistryResolver
 productionResolver access blueprint token =
-    openKoios (pure []) (\_ -> pure ()) access >>= \case
+    openKoios (pure []) access >>= \case
         Left failure -> pure (Left (renderKoiosStartFailure failure))
         Right opened -> resolverOverAccess (koiosDerivationAccess opened) access blueprint token
 

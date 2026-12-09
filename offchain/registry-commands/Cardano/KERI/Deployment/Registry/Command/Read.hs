@@ -47,7 +47,6 @@ import Cardano.KERI.Deployment.Registry.Command.Common (
     zeroSpend,
  )
 import Cardano.KERI.Deployment.Registry.Files (ReferenceRecord (recordConfiguration))
-import Cardano.KERI.Deployment.Registry.Provider (printHandoffReport)
 import Cardano.KERI.Deployment.Registry.Readback (
     Acquirer (..),
     Link (..),
@@ -145,7 +144,7 @@ type KoiosReadOpener = KoiosAccess -> (Acquirer -> IO ()) -> IO ()
 -- | The opener the readback ships: the live Koios transport of the fold, without its key.
 openRegistryKoiosRead :: KoiosReadOpener
 openRegistryKoiosRead access use = do
-    opened <- openKoios (pure []) printHandoffReport access
+    opened <- openKoios (pure []) access
     either (dieZero . renderKoiosStartFailure) (use . acquirerOf) opened
   where
     acquirerOf opened = Acquirer (openedAcquire opened)

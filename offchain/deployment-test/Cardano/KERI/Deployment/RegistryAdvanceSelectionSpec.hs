@@ -89,7 +89,7 @@ run pairing = withSystemTempDirectory "advance-selection" $ \scratch -> do
     asked <- newIORef []
     let base = runtimeOf noFaults world
         runtime = base{rtOutputs = \refs -> modifyIORef' asked (<> Set.toList refs) >> rtOutputs base refs}
-        script = \_ use -> use (KoiosOpened runtime (\_ -> fail "a transaction was read") (\_ -> fail "a session of the chain was acquired")) walletAddress
+        script _ use = use (KoiosOpened runtime (\_ -> fail "a transaction was read") (\_ -> fail "a session of the chain was acquired")) walletAddress
         settings =
             RegistryAdvanceSettings
                 { raProvider = testProvider 42

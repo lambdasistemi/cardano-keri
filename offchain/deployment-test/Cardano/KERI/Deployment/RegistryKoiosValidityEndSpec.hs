@@ -13,6 +13,7 @@ over (the bodies of the signed transactions), how far it gets, and what it says 
 module Cardano.KERI.Deployment.RegistryKoiosValidityEndSpec (spec) where
 
 import Cardano.KERI.Deployment.Koios.RegistryRuntime (acquireLatest, openProvider)
+import Cardano.KERI.Deployment.KoiosReadsSpec (jsonBytes, okJson)
 import Cardano.KERI.Deployment.Registry.Chain (ValidityEnd (..))
 import Cardano.KERI.Deployment.Registry.Window (resolveTimeSource, validityEndIn)
 import Cardano.KERI.Deployment.RegistryKoiosCommandSpec (
@@ -34,12 +35,9 @@ import Cardano.Node.Client.Ledger (ConwayTx)
 import Cardano.Node.Client.Provider (SlotNo (..))
 import Control.Exception (SomeException, bracket, try)
 import Control.Monad (forM_)
-import Data.Aeson (Value, encode, object, (.=))
-import Data.ByteString (ByteString)
-import Data.ByteString.Lazy qualified as LBS
+import Data.Aeson (object, (.=))
 import Data.IORef (IORef, modifyIORef', newIORef, readIORef)
 import Data.List (isInfixOf, isPrefixOf, tails)
-import Data.Text (Text)
 import Data.Text qualified as T
 import Lens.Micro ((^.))
 import Singular.CLI.Receipt (OutcomeClass (..), exitCodeOf)
@@ -118,18 +116,6 @@ transport env request = do
                         )
                 Left failure -> Client.singleExchange (Left (Client.NoRecording (T.pack (show failure))))
         _ -> Client.singleExchange (Left (Client.NoRecording "an endpoint the test does not serve"))
-
-okJson :: Int -> [(Text, Text)] -> ByteString -> Client.Exchange
-okJson status headers body =
-    Client.singleExchange . Right $
-        Client.Answer
-            { Client.answerStatus = status
-            , Client.answerHeaders = ("content-type", "application/json") : headers
-            , Client.answerBody = body
-            }
-
-jsonBytes :: [Value] -> ByteString
-jsonBytes = LBS.toStrict . encode
 
 -- ---------------------------------------------------------------------
 -- A run

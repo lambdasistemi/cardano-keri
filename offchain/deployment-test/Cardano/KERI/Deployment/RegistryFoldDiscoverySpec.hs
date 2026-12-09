@@ -105,7 +105,7 @@ foldWith named = withSystemTempDirectory "fold-discovery" $ \scratch -> do
                 { outputs = \query -> modifyIORef' asked (<> [query]) >> outputs served query
                 }
         runtime = runtimeOf noFaults world
-        script = \_ use -> use (KoiosOpened runtime (\_ -> fail "a transaction was read") (\act -> Right <$> act recording)) walletAddress
+        script _ use = use (KoiosOpened runtime (\_ -> fail "a transaction was read") (\act -> Right <$> act recording)) walletAddress
         wanted = named [first', second']
         settings =
             RegistryFoldSettings

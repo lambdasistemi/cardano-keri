@@ -58,6 +58,7 @@ import Cardano.KERI.AID.Checkpoint.Wire (
     bookingAttestationIssueData,
     bookingAttestationName,
  )
+import Cardano.KERI.Deployment.AdvanceVectors (hexBytes)
 import Cardano.KERI.Deployment.LedgerContext (
     accepted,
     ada,
@@ -85,7 +86,6 @@ import Control.Monad ((>=>))
 import Data.Aeson (Value (..), eitherDecodeFileStrict)
 import Data.Aeson.Key qualified as K
 import Data.Aeson.KeyMap qualified as KM
-import Data.ByteArray.Encoding (Base (Base16), convertFromBase)
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
 import Data.Foldable (toList)
@@ -127,9 +127,6 @@ int _ = Left "not a number"
 list :: Value -> Either String [Value]
 list (Array a) = Right (toList a)
 list _ = Left "not an array"
-
-hexBytes :: Text -> Either String ByteString
-hexBytes = convertFromBase Base16 . TE.encodeUtf8
 
 primitive :: Text -> Either String Primitive
 primitive t = case parsePrimitive (TE.encodeUtf8 t) of

@@ -28,7 +28,6 @@ import Cardano.KERI.Deployment.RegistryBookingChain qualified as Chain
 import Cardano.KERI.Deployment.RegistryBookingCommand (KoiosReadOpener, RegistryReadMode (..), RegistryResolver, registryReadMode)
 import Cardano.KERI.Deployment.RegistryBookingShapeSpec (Scenario (..))
 import Cardano.KERI.Deployment.RegistryChain (RegistryRuntime (..), deriveRecordedDeployment, txInOfReference)
-import Cardano.KERI.Deployment.RegistryCommandSpec (capturing)
 import Cardano.KERI.Deployment.RegistryDeploy (Deployed (..), releaseIdentityOf)
 import Cardano.KERI.Deployment.RegistryDeploySpec (noFaults, walletAddress)
 import Cardano.KERI.Deployment.RegistryFiles (
@@ -64,6 +63,7 @@ import Cardano.KERI.Deployment.RegistryTransactionsSpec (producedBy)
 import Cardano.KERI.Deployment.RegistryWrite (registryToken)
 import Cardano.KERI.Deployment.Script (ScriptArtifact (..), loadBlueprint, scriptHashBytes)
 import Cardano.KERI.Deployment.TransactionRuntime (renderTransactionId)
+import Cardano.KERI.TestSupport.Capture (capturing)
 import Cardano.Ledger.Api.Tx (bodyTxL)
 import Cardano.Ledger.Api.Tx.Body (inputsTxBodyL)
 import Cardano.Ledger.Api.Tx.Out (valueTxOutL)
@@ -506,7 +506,9 @@ spec = describe "ckeri checkpoint and ckeri status over the rebuilt registry" $ 
                         (parseArgs ["checkpoint", "--aid", "DKx2eNz1Wnq8AkCuLVA5IaAWze0OncYRfoF3LQG5H-PZ", flag, "x.json"])
                         EnvMap.empty
                         Nothing
-                (flag, either (const True) (const False) parsed) `shouldBe` (flag, True)
+                case parsed of
+                    Left failure -> (flag, flag `isInfixOf` show failure) `shouldBe` (flag, True)
+                    Right _ -> expectationFailure (flag <> ": a retired flag was accepted")
     describe "refusals" $ do
         it "refuses a registry without the blueprint, and a blueprint without the registry" $ do
             forM_ [["--state-token", unknownToken], ["--blueprint", "plutus.json"]] $ \partial -> do

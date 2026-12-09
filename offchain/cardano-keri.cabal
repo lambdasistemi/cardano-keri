@@ -556,6 +556,40 @@ library public-surface-fixtures
     Cardano.KERI.SurfaceFixture.Defining
     Cardano.KERI.SurfaceFixture.Umbrella
 
+-- Fixtures and small helpers several test suites wrote out in full: the
+-- checkpoint address, policy and output the in-memory indexer is filled with,
+-- the recording chain-query interpreter, and the capture of what a command
+-- prints. A definition lives here only where every copy was the same.
+library test-support
+  import:           warnings
+  visibility:       private
+  default-language: GHC2021
+  hs-source-dirs:   test-support
+  build-depends:
+    , base
+    , bytestring
+    , cardano-crypto-class
+    , cardano-keri
+    , cardano-keri:chain-query
+    , cardano-ledger-api
+    , cardano-ledger-binary
+    , cardano-ledger-conway
+    , cardano-ledger-core
+    , cardano-ledger-mary
+    , cardano-node-clients:utxo-indexer-lib
+    , containers
+    , microlens
+    , plutus-core
+    , plutus-tx
+    , rocksdb-kv-transactions:kv-transactions
+    , temporary
+    , unix
+
+  exposed-modules:
+    Cardano.KERI.TestSupport.Capture
+    Cardano.KERI.TestSupport.ChainQuery
+    Cardano.KERI.TestSupport.Indexer
+
 -- #177: the production `ckeri status` backend seam. Depends on both
 -- `deployment` (Koios/manifest/endpoint-board reuse) and `indexer` (the local
 -- transactional query engine) — acyclic since neither of those depends back
@@ -641,6 +675,7 @@ test-suite deployment-tests
     Cardano.KERI.Deployment.AttestedRegistrySpec
     Cardano.KERI.Deployment.BountyEntitlementSpec
     Cardano.KERI.Deployment.ChainIndexSpec
+    Cardano.KERI.Deployment.EndpointBoardEvaluationSpec
     Cardano.KERI.Deployment.EndpointBoardSpec
     Cardano.KERI.Deployment.EndpointBoardTransactionSpec
     Cardano.KERI.Deployment.KelFixtures
@@ -671,6 +706,7 @@ test-suite deployment-tests
     Cardano.KERI.Deployment.RegistryCollateralSpec
     Cardano.KERI.Deployment.RegistryCommandDumpSpec
     Cardano.KERI.Deployment.RegistryCommandSpec
+    Cardano.KERI.Deployment.RegistryDeployEvaluationSpec
     Cardano.KERI.Deployment.RegistryDeploySpec
     Cardano.KERI.Deployment.RegistryDerivationSpec
     Cardano.KERI.Deployment.RegistryFilesSpec
@@ -706,6 +742,7 @@ test-suite deployment-tests
     Cardano.KERI.Deployment.RegistryVaultSpec
     Cardano.KERI.Deployment.RegistryWriterEvidenceSpec
     Cardano.KERI.Deployment.ReleaseTermsSpec
+    Cardano.KERI.Deployment.ScriptArityFixture
     Cardano.KERI.Deployment.ScriptAritySpec
     Cardano.KERI.Deployment.SpellingExportSpec
     Cardano.KERI.Deployment.TestNetworkTime
@@ -729,6 +766,7 @@ test-suite deployment-tests
     , cardano-keri:deployment
     , cardano-keri:deployment-koios
     , cardano-keri:registry-commands
+    , cardano-keri:test-support
     , cardano-keri:write-composition
     , cardano-ledger-allegra
     , cardano-ledger-alonzo
@@ -747,16 +785,15 @@ test-suite deployment-tests
     , crypton
     , directory
     , filepath
-    , ghc-lib-parser                               >=9.12.3 && <9.13
     , hinotify
-    , hspec                                        >=2.11   && <2.12
+    , hspec                                        >=2.11 && <2.12
     , http-conduit
     , http-types
-    , memory                                       >=0.18   && <0.19
+    , memory                                       >=0.18 && <0.19
     , microlens
     , mtl
     , network
-    , opt-env-conf                                 >=0.13   && <0.16
+    , opt-env-conf                                 >=0.13 && <0.16
     , ouroboros-consensus
     , ouroboros-network:protocols
     , plutus-core
@@ -778,45 +815,38 @@ test-suite deployment-tests
   ghc-options:      -threaded
   autogen-modules:  Paths_cardano_keri
 
-test-suite transaction-build-sign-tests
+-- #181: focused in-process Publisher migration proofs. The
+-- focused executable enforces a non-zero Hspec example count, so a stale
+-- matcher fails closed. Gate-visible recipe name: publisher-path-check.
+-- The source census of version remnants (scan, self-test) and the emission of the register's identity: tools that read the live blueprint fixture the
+-- deployment suite loads, run by the flake and the census scripts, not tests.
+executable deployment-census
   import:           warnings
-  type:             exitcode-stdio-1.0
   default-language: GHC2021
   hs-source-dirs:   deployment-test
-  main-is:          transaction-build-sign/TransactionBuildSignMain.hs
+  main-is:          census/Main.hs
   other-modules:
-    Cardano.KERI.Deployment.TransactionRuntime.Fixtures
-    Cardano.KERI.Deployment.TransactionRuntime.RestrictedPathSpec
-    Cardano.KERI.Deployment.TransactionRuntimeSpec
+    Cardano.KERI.Deployment.RegistryFixture
+    Cardano.KERI.Deployment.ScriptArityFixture
+    Cardano.KERI.Deployment.ScriptCensus
 
   build-depends:
     , aeson
     , base
     , bytestring
-    , cardano-crypto-class
     , cardano-keri:deployment
-    , cardano-ledger-alonzo
-    , cardano-ledger-api
-    , cardano-ledger-conway
-    , cardano-ledger-core
-    , cardano-ledger-mary
-    , cardano-node-clients
-    , cardano-tx-tools:tx-build
     , containers
+    , crypton
     , directory
     , filepath
-    , hspec                      >=2.11 && <2.12
-    , hspec-core                 >=2.11 && <2.12
-    , memory                     >=0.18 && <0.19
-    , microlens
+    , ghc-lib-parser           >=9.12.3 && <9.13
+    , memory                   >=0.18   && <0.19
     , plutus-core
-    , process
+    , plutus-ledger-api
+    , temporary
     , text
+    , unix
 
--- #181: focused in-process Publisher migration proofs. Mirrors
--- transaction-build-sign-tests: the focused executable enforces a non-zero
--- Hspec example count, so a stale matcher fails closed. Gate-visible recipe
--- name: publisher-path-check.
 test-suite publisher-migration-tests
   import:           warnings
   type:             exitcode-stdio-1.0
@@ -936,6 +966,7 @@ test-suite indexer-tests
     , cardano-keri:chain-query
     , cardano-keri:deployment
     , cardano-keri:indexer
+    , cardano-keri:test-support
     , cardano-ledger-api
     , cardano-ledger-binary
     , cardano-ledger-conway
@@ -1009,20 +1040,15 @@ test-suite cli-tests
     , cardano-keri:deployment
     , cardano-keri:indexer
     , cardano-keri:registry-commands
-    , cardano-ledger-api
-    , cardano-ledger-binary
-    , cardano-ledger-conway
+    , cardano-keri:test-support
     , cardano-ledger-core
-    , cardano-ledger-mary
     , cardano-node-clients
     , cardano-node-clients:utxo-indexer-lib
     , containers
     , filepath
     , hspec                                    >=2.11 && <2.12
     , http-types
-    , microlens
     , opt-env-conf
-    , plutus-core
     , plutus-tx
     , rocksdb-kv-transactions:kv-transactions
     , singular-registry
@@ -1061,6 +1087,7 @@ test-suite chain-query-tests
     , cardano-keri:chain-query
     , cardano-keri:chain-query-koios
     , cardano-keri:indexer
+    , cardano-keri:test-support
     , cardano-ledger-alonzo
     , cardano-ledger-api
     , cardano-ledger-binary
@@ -1091,6 +1118,10 @@ test-suite local-write-path-tests
   main-is:          local-write-path/LocalWritePathMain.hs
   other-modules:
     Cardano.KERI.Compiler.ExportSurface
+    Cardano.KERI.Indexer.LocalWritePath.AcquisitionSpec
+    Cardano.KERI.Indexer.LocalWritePath.BoundarySpec
+    Cardano.KERI.Indexer.LocalWritePath.EntrypointSpec
+    Cardano.KERI.Indexer.LocalWritePath.Fixtures
     Cardano.KERI.Indexer.LocalWritePathSpec
     Cardano.KERI.Indexer.PublicSurfaceSpec
     Paths_cardano_keri
@@ -1108,6 +1139,7 @@ test-suite local-write-path-tests
     , cardano-keri:deployment
     , cardano-keri:indexer
     , cardano-keri:public-surface-fixtures
+    , cardano-keri:test-support
     , cardano-keri:write-composition
     , cardano-ledger-api
     , cardano-ledger-binary
@@ -1393,6 +1425,16 @@ test-suite e2e-tests
     CheckpointE2ESpec
     CheckpointTxBuilder
     ConsumerE2ESpec
+    E2E.Checkpoint.Builders
+    E2E.Checkpoint.Devnet
+    E2E.Checkpoint.ReferenceInputMargins
+    E2E.Checkpoint.Scenarios
+    E2E.Checkpoint.TopUp
+    E2E.Registry.Denominators
+    E2E.Registry.InstalledBookFold
+    E2E.Registry.InstalledDeploy
+    E2E.Registry.Library
+    E2E.Registry.Termination
     FollowerE2ESpec
     Paths_cardano_keri
     ReferenceInputMarginsE2ESpec

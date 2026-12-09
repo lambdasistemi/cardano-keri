@@ -31,13 +31,15 @@ use aiken/builtin
 use cardano_keri/checkpoint/attest_support.{
   advance_fact, event_policy, with_fact,
 }
+use cardano_keri/testing/registry_fixture.{
+  application_policy, registry_name, state_policy,
+}
 use checkpoint_register
 use deposit_fixture.{Case, corpus_deposit, corpus_deposit_pending}
 use event_attestation
 use freeze_fixture.{
   advance_hash, d_reg, enforcement_hash, entitlement_hash, freeze_bond, premium,
 }
-use registry_fixture.{application_policy, registry_name, state_policy}
 
 fn run_spend(c: Case) -> Bool {
   checkpoint_register.checkpoint_register.spend(

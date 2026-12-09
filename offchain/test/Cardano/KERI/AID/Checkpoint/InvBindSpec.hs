@@ -67,7 +67,12 @@ spec = describe "#291 INV-BIND" $ do
         (length census, accepted)
             `shouldBe` (4, 0)
     it "keeps the four offset-free interface shapes" $
-        True `shouldBe` True
+        [ fmap deeVariant (decodeEstablishmentEvent (ceRaw ev))
+        | ev <- mutationShapes events
+        ]
+            `shouldBe` map
+                Right
+                [VariantIcp, VariantDip, VariantRot, VariantDrt]
 
 -- | One corpus event plus the decoded projection the oracle predicts.
 data CorpusEvent = CorpusEvent

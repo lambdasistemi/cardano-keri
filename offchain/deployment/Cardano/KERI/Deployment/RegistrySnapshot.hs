@@ -6,10 +6,10 @@ Module      : Cardano.KERI.Deployment.RegistrySnapshot
 Description : The keys a registry holds, as one party supplies them to a folder
 
 A fold must show the registry state it builds on: the keys the registry holds as
-active and as terminal. The party that folds does not keep that list; it is given
-one, in a file that names who supplied it, and checks it against the registry
-state the chain holds before it pays anything. The file is an input, never a
-record the command trusts.
+active and as terminal. The party that folds does not keep that list. The shipped fold rebuilds
+the registry's state from the public history of its state token, through Singular;
+the file form below, which names who supplied the snapshot, is read by no command and
+is kept for the tests. A file is an input, never a record to trust.
 
 A key is written as the identifier's qualified text, 44 characters as the KEL
 spells it: those bytes are what the registry's state inserts, what a booking

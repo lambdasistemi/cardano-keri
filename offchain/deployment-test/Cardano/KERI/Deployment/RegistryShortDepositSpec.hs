@@ -20,7 +20,6 @@ import Cardano.KERI.Deployment.Registry (RegistryTerms (..), registryInitialFloo
 import Cardano.KERI.Deployment.RegistryBookingChain
 import Cardano.KERI.Deployment.RegistryBookingCommand
 import Cardano.KERI.Deployment.RegistryChain (RegistryRuntime (..))
-import Cardano.KERI.Deployment.RegistryCommandSpec (capturing)
 import Cardano.KERI.Deployment.RegistryDeploy (Deployed (..))
 import Cardano.KERI.Deployment.RegistryDeploySpec (Faults (..), noFaults, testTerms, walletAddress)
 import Cardano.KERI.Deployment.RegistryFiles (writeDeploymentFiles)
@@ -31,6 +30,7 @@ import Cardano.KERI.Deployment.RegistryVaultSpec (descriptorHolding, keyA, right
 import Cardano.KERI.Deployment.RegistryWrite (resultKeysOf)
 import Cardano.KERI.Deployment.Script (CheckpointTerms (..))
 import Cardano.KERI.Deployment.TransactionRuntime (TransactionRuntime (..))
+import Cardano.KERI.TestSupport.Capture (capturing)
 import Cardano.Node.Client.Ledger (ConwayTx)
 import Control.Exception (try)
 import Control.Monad (forM_)

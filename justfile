@@ -56,21 +56,6 @@ transaction-path-check:
     cd offchain && nix develop --quiet --no-write-lock-file -c cabal test deployment-tests -O0 \
         --test-options='--match "classifyEvaluation" --match "signWithCardanoCliKey" --match "runTransactionOperation"'
 
-# #181 Slice 2A: focused shared build/sign kernel. The focused executable
-# enforces a non-zero Hspec example count, so a stale matcher fails closed.
-# Gate-visible recipe name: transaction-build-sign-check:
-transaction-build-sign-check matcher="":
-    #!/usr/bin/env bash
-    set -euo pipefail
-    matcher='{{ matcher }}'
-    test_options=()
-    if [[ -n "$matcher" ]]; then
-        test_options+=("--test-option=--match=$matcher")
-    fi
-    cd offchain
-    nix develop --quiet --no-write-lock-file -c cabal test transaction-build-sign-tests -O0 \
-        --test-show-details=direct "${test_options[@]}"
-
 # Production CLI composition under a PATH containing Nix but no cardano-cli:
 # the packaged executable's complete Nix closure is checked before it evaluates
 # and renders help in the same restricted environment.

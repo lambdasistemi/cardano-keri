@@ -45,14 +45,14 @@ use cardano_keri/checkpoint/observer.{
 use cardano_keri/checkpoint/retired_layout.{retired_layout}
 use cardano_keri/checkpoint/spelling_fixture.{qualified_keys}
 use cardano_keri/checkpoint/threshold.{Threshold, Unweighted, Weight, Weighted}
-use checkpoint_observer
-use checkpoint_register
-use registry_fixture.{
+use cardano_keri/testing/registry_fixture.{
   Nothing, OtherKey, OtherRegistryName, OtherStatePolicy, QuantityTwo,
   RetiredRegisterToken, active_name, application_policy, holding, registry_name,
   representative, staked, state_policy, with_input_token, with_successor_address,
   with_successor_token,
 }
+use checkpoint_observer
+use checkpoint_register
 
 // ---------------------------------------------------------------------
 // The deployment these fixtures run under

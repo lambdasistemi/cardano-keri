@@ -91,12 +91,6 @@ import Cardano.Crypto.Hash.Blake2b (
 import Cardano.Crypto.Hash.Class (
     digest,
  )
-import Cardano.KERI.AID.CESR (
-    aidDigest,
-    qb64Aid,
-    qb64Verkey,
- )
-import Cardano.KERI.AID.Checkpoint.Qualified (codeD, keyPayloads, qualify)
 import Cardano.KERI.AID.Checkpoint.Threshold (
     Threshold (..),
     ThresholdError,
@@ -122,6 +116,12 @@ import Data.List (
 import Data.Proxy (
     Proxy (..),
  )
+import KERI.CESR (
+    aidDigest,
+    qb64Aid,
+    qb64Verkey,
+ )
+import KERI.CESR.Qualified (codeD, keyPayloads, qualify)
 import PlutusCore.Data (
     Data (..),
  )

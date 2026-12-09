@@ -20,14 +20,16 @@ use cardano/transaction.{
 use cardano_keri/checkpoint/datum.{CheckpointDatumV2}
 use cardano_keri/checkpoint/message.{deriveAidAssetName}
 use cardano_keri/checkpoint/observer.{ObserverClaim, ObserverEnvelope}
+use cardano_keri/testing/keri_application_connected.{
+  checkpoint_min_ada, d_reg, freeze_bond, premium,
+}
+use cardano_keri/testing/registry_fixture.{
+  application_policy, registry_name, representative, state_policy,
+}
 use checkpoint_register
 use freeze_fixture.{
   advance_hash, enforcement_hash, entitlement_hash, live, migration_hash,
   network_id, policy, spent, v2_data,
-}
-use keri_application_connected.{checkpoint_min_ada, d_reg, freeze_bond, premium}
-use registry_fixture.{
-  application_policy, registry_name, representative, state_policy,
 }
 use topup_fixture.{registered_with_pool}
 

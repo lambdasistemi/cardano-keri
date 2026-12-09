@@ -88,6 +88,7 @@ jobs:
           .#checks.x86_64-linux.deployment-tests
           .#checks.x86_64-linux.keripy-admission
           .#checks.x86_64-linux.blaster
+          .#checks.x86_64-linux.singular-pin-agreement
           .#devShells.x86_64-linux.default.inputDerivation
 
   blaster-identity-consistency:
@@ -128,6 +129,18 @@ jobs:
           nixpkgs#gawk
           nixpkgs#jq
           --command bash scripts/check-flake-lock-guard.sh
+
+  # The Singular revision the Aiken package and the Lean model are bound to, the one the Haskell code is built against, and the relation between them
+  # (scripts/singular-pins.txt): every place that carries either is read, and the relation is checked against Singular's own history.
+  singular-pins:
+    name: Singular pins (places and relation)
+    runs-on: nixos
+    steps:
+      - uses: actions/checkout@v6
+      - name: The check refuses a moved, an unlisted and a mis-related pin
+        run: nix shell github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#bash github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#git github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#jq github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#gawk github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#gnused github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#coreutils github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#gnugrep github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#findutils --command bash scripts/check-singular-pins.sh --self-test
+      - name: Every place carries the revision of its group and the relation holds
+        run: nix shell github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#bash github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#git github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#jq github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#gawk github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#gnused github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#coreutils github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#gnugrep github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#findutils --command bash scripts/check-singular-pins.sh
 
   release-scripts:
     name: Release scripts (changelog + planner)
@@ -178,6 +191,10 @@ jobs:
     runs-on: nixos
     steps:
       - uses: actions/checkout@v6
+      - uses: cachix/cachix-action@v15
+        with:
+          name: paolino
+          authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
       # Nothing below reads the paths pruned here (scripts/onchain-scope.sh): the steps run without them on every run, which keeps that list true.
       - name: Remove the paths these steps do not read
         run: nix shell github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#bash --command bash scripts/onchain-scope.sh --prune
@@ -189,9 +206,15 @@ jobs:
       - name: Format check
         working-directory: onchain
         run: nix shell github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#aiken --command aiken fmt --check
+      # The control of that key: a file under a nested build/ directory is part of the source the on-chain checks are keyed on, one under the top build/ is not.
+      - name: The on-chain checks are keyed on every source (control)
+        working-directory: aiken-singular-consumer
+        run: nix build --quiet --no-write-lock-file -L .#checks.x86_64-linux.onchain-source-keying
+      # A Nix check keyed on the onchain sources and the staged dependencies: a change that reaches neither, and the push to main of a tree already checked,
+      # take it from the cache instead of running it again.
       - name: Check (tests + type-check)
-        working-directory: onchain
-        run: nix shell github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#aiken --command aiken check
+        working-directory: aiken-singular-consumer
+        run: nix build --quiet --no-write-lock-file -L .#checks.x86_64-linux.onchain-check
       - name: Joint witness signed fixtures and Aiken rows drift
         run: nix shell github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#nodejs github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#b3sum github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#aiken --command node scripts/joint-witness-vectors.mjs --check
       - name: Consumer vectors drift
@@ -242,6 +265,10 @@ jobs:
     runs-on: nixos
     steps:
       - uses: actions/checkout@v6
+      - uses: cachix/cachix-action@v15
+        with:
+          name: paolino
+          authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
       # Nothing below reads the paths pruned here (scripts/onchain-scope.sh): the steps run without them on every run, which keeps that list true.
       - name: Remove the paths these steps do not read
         run: nix shell github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#bash --command bash scripts/onchain-scope.sh --prune
@@ -253,7 +280,8 @@ jobs:
       - name: Freeze corpus drift
         run: nix shell github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#nodejs --command node scripts/checkpoint-freeze-vectors.mjs --check
       - name: Freeze mutation controls
-        run: nix shell github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#aiken github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#nodejs --command node scripts/check-freeze-mutants.mjs
+        working-directory: aiken-singular-consumer
+        run: nix build --quiet --no-write-lock-file -L .#checks.x86_64-linux.onchain-freeze-mutants
 
   onchain-topup:
     name: Onchain top-up mutation controls
@@ -262,6 +290,10 @@ jobs:
     runs-on: nixos
     steps:
       - uses: actions/checkout@v6
+      - uses: cachix/cachix-action@v15
+        with:
+          name: paolino
+          authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
       # Nothing below reads the paths pruned here (scripts/onchain-scope.sh): the steps run without them on every run, which keeps that list true.
       - name: Remove the paths these steps do not read
         run: nix shell github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#bash --command bash scripts/onchain-scope.sh --prune
@@ -273,7 +305,8 @@ jobs:
       - name: Top-up corpus drift
         run: nix shell github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#nodejs --command node scripts/checkpoint-topup-vectors.mjs --check
       - name: Top-up mutation controls
-        run: nix shell github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#aiken github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#nodejs --command node scripts/check-topup-mutants.mjs
+        working-directory: aiken-singular-consumer
+        run: nix build --quiet --no-write-lock-file -L .#checks.x86_64-linux.onchain-topup-mutants
 
   onchain-deposit:
     name: Onchain deposit mutation controls
@@ -282,6 +315,10 @@ jobs:
     runs-on: nixos
     steps:
       - uses: actions/checkout@v6
+      - uses: cachix/cachix-action@v15
+        with:
+          name: paolino
+          authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
       # Nothing below reads the paths pruned here (scripts/onchain-scope.sh): the steps run without them on every run, which keeps that list true.
       - name: Remove the paths these steps do not read
         run: nix shell github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#bash --command bash scripts/onchain-scope.sh --prune
@@ -295,7 +332,8 @@ jobs:
       - name: Deposit corpus drift
         run: nix shell github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#nodejs --command node scripts/checkpoint-deposit-corpus.mjs --check
       - name: Deposit mutation controls
-        run: nix shell github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#aiken github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#nodejs --command node scripts/check-deposit-mutants.mjs
+        working-directory: aiken-singular-consumer
+        run: nix build --quiet --no-write-lock-file -L .#checks.x86_64-linux.onchain-deposit-mutants
 
   # The package consumer is a Nix build of fixed sources (aiken-singular-consumer and onchain/lib): it reads nothing else, so it keeps the whole checkout and its receipts name the commit.
   onchain-consumer:
@@ -435,12 +473,13 @@ jobs:
         with:
           name: paolino
           authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
-      - name: Run unit tests
+      # unit-tests and deployment-tests execute once per run, as the check derivations build-gate builds.
+      - name: Run the bundle inspection tests
         working-directory: offchain
-        run: nix run --quiet --no-write-lock-file .#unit-tests
-      - name: Run deployment and manifest tests
+        run: nix build --quiet --no-write-lock-file .#checks.x86_64-linux.bundle-inspection-tests
+      - name: Run the chain query algebra tests
         working-directory: offchain
-        run: nix run --quiet --no-write-lock-file .#deployment-tests
+        run: nix build --quiet --no-write-lock-file .#checks.x86_64-linux.query-algebra
       - name: Run the ckeri command-surface tests
         working-directory: offchain
         run: nix run --quiet --no-write-lock-file .#backend-check
@@ -514,6 +553,18 @@ jobs:
         run: nix shell github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#just --command just check-deposit-vectors
       - name: Top-up wire vectors drift
         run: nix shell github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#just --command just check-topup-vectors
+      - name: Checkpoint wire vectors drift
+        run: nix shell github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#just --command just check-checkpoint-vectors
+      - name: Enforcement vectors drift
+        run: nix shell github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#just --command just check-enforcement-vectors
+      - name: Registration vectors drift
+        run: nix shell github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#just --command just check-registration-vectors
+      - name: Advance vectors drift
+        run: nix shell github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#just --command just check-advance-vectors
+      - name: Freeze bond vectors drift
+        run: nix shell github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#just --command just check-freeze-bond-vectors
+      - name: Migration shared type vectors drift
+        run: nix shell github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#just --command just check-migration-types-vectors
       - name: Bounty commitment vectors drift
         run: nix shell github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#bash github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#coreutils github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#gnugrep github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#gnused github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#gawk github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#git --command bash scripts/check-bounty-commitment-vectors.sh
       - name: Bounty entitlement vectors drift

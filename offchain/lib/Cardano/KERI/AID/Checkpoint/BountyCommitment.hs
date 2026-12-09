@@ -6,8 +6,7 @@ Module      : Cardano.KERI.AID.Checkpoint.BountyCommitment
 Description : Off-chain mirror of the #271 bounty-commitment component
 
 The validator-free Haskell mirror of
-@onchain\/lib\/cardano_keri\/bounty_commitment.ak@ (@MOD-271-PROTOCOL@ +
-@MOD-271-COMMITMENT@), adopted by #254 S254-E.  It owns the versioned
+@onchain\/lib\/cardano_keri\/bounty_commitment.ak@.  It owns the versioned
 entitlement action, scope, opaque preimage and hash, marker identity,
 reveal\/sweep data, applied parameters, the raw validity-range semantics, and
 the three structured verdicts — plus the two builders that turn resolved chain
@@ -17,7 +16,7 @@ The enforcement evidence digest is an __opaque__ 32-byte value here, exactly
 as it is on chain: this module cannot and does not claim a supplied digest is
 the digest of actual evidence.  Deriving it from a real
 'Cardano.KERI.AID.Checkpoint.Enforcement.EnforcementEvidence' is
-"Cardano.KERI.AID.Checkpoint.Entitlement"'s row (@DATA-INV-271-02@).
+"Cardano.KERI.AID.Checkpoint.Entitlement"'s row.
 
 Every wire shape below is byte-identical to the Aiken one and to the frozen
 oracle in @offchain\/app\/GenBountyCommitmentVectors.hs@; the generated
@@ -190,7 +189,7 @@ data BountyAction
     = ConvictEntitlement
     deriving stock (Show, Eq)
 
-{- | @DAT-271-SCOPE@.  Everything a commitment is scoped to, all of it inside
+{- | Everything a commitment is scoped to, all of it inside
 the hashed preimage, so no field can be swapped after the fact.
 -}
 data BountyScope = BountyScope
@@ -221,7 +220,7 @@ data ConvictionTarget = ConvictionTarget
     }
     deriving stock (Show, Eq)
 
-{- | @DAT-271-PREIMAGE@.  Its canonical serialization is frozen protocol
+{- | Its canonical serialization is frozen protocol
 surface; the digest and nonce never appear in the live datum.
 -}
 data BountyCommitmentPreimage = BountyCommitmentPreimage
@@ -232,7 +231,7 @@ data BountyCommitmentPreimage = BountyCommitmentPreimage
     }
     deriving stock (Show, Eq)
 
-{- | @DAT-271-COMMITMENT@.  Versioned by constructor: @BountyCommitmentV1@
+{- | Versioned by constructor: @BountyCommitmentV1@
 bytes are frozen once deployed.
 -}
 data BountyCommitment = BountyCommitmentV1
@@ -243,7 +242,7 @@ data BountyCommitment = BountyCommitmentV1
     }
     deriving stock (Show, Eq)
 
--- | @DAT-271-REVEAL@.  The evidence is not duplicated here.
+-- | The evidence is not duplicated here.
 data BountyRevealV1 = BountyRevealV1
     { brCommitmentRef :: !OutputRef
     , brNonce :: !ByteString
@@ -251,7 +250,7 @@ data BountyRevealV1 = BountyRevealV1
     }
     deriving stock (Show, Eq)
 
--- | @DAT-271-SWEEP@.
+-- | What sweeps an expired commitment: the recipient and the payout index.
 data ExpiredCommitmentSweepV1 = ExpiredCommitmentSweepV1
     { ecsRecipientPkh :: !ByteString
     , ecsPayoutIndex :: !Integer
@@ -270,7 +269,7 @@ data BountyMint
     | Retire
     deriving stock (Show, Eq)
 
-{- | @DAT-271-PARAMETERS@, applied magnitudes only.  No ambient manifest
+{- | The applied magnitudes only.  No ambient manifest
 lookup and no protocol default: every value, including the release lifetime,
 is an explicit argument of the applied program.
 -}
@@ -538,7 +537,7 @@ data EntitlementVerdict
 -- Pure protocol
 -- ---------------------------------------------------------
 
-{- | @DAT-271-MARKER@.  The marker name derives from the consumed opening seed
+{- | The marker name derives from the consumed opening seed
 and from nothing else, so two openings cannot counterfeit one identity.
 -}
 markerName :: OutputRef -> ByteString
@@ -635,8 +634,7 @@ the same), and a rotation, which moves the epoch or the sequence number,
 voids it.
 
 It deliberately does __not__ claim the digest is the digest of actual
-evidence: that coupling is the enforcement observer's obligation
-(@DATA-INV-271-02@, S254-E).
+evidence: that coupling is the enforcement observer's obligation.
 -}
 entitlementMatches ::
     BountyCommitment ->

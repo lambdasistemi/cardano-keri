@@ -4,27 +4,27 @@
 Module      : Cardano.KERI.ChainQuery.Program
 Description : The minimal provider-neutral free chain-query program (#257, #262)
 
-The snapshot-read operation families of #257 (DAT-257-OP) plus the
-exact-output family of #262 (MOD-262-QUERY), each
+The snapshot-read operation families of #257 plus the
+exact-output family of #262, each
 with its typed continuation. A 'ChainQuery' value carries no provider
 configuration, URL, token, database handle, or 'IO' effect — it is composed
 with ordinary 'Monad'\/'Applicative' syntax and only gains meaning once
 'Cardano.KERI.ChainQuery.Interpreter.runChainQuery' supplies exactly one
-interpreter (INV-257-PROVIDER, RQ-257-02).
+interpreter.
 -}
 module Cardano.KERI.ChainQuery.Program (
     -- * The free program and operation functor
     ChainQuery,
     ChainQueryF (..),
 
-    -- * Smart operations (FUN-257-CURRENT .. FUN-257-WATERMARK)
+    -- * Smart operations
     currentCheckpoint,
     liveCheckpoints,
     referenceScripts,
     payerUtxos,
     storeWatermark,
 
-    -- * Smart operations (FUN-262-OUTPUT)
+    -- * Smart operations
     outputAt,
 
     -- * Interpretation (for "Cardano.KERI.ChainQuery.Interpreter" only)
@@ -50,7 +50,7 @@ import Cardano.KERI.ChainQuery.Types (
 import Data.Text (Text)
 
 {- | One snapshot-read operation and its typed continuation. Every family
-carries only provider-neutral, validated arguments (DATA-INV-257-01) —
+carries only provider-neutral, validated arguments —
 never a URL, token, database handle, or provider callback.
 -}
 data ChainQueryF next
@@ -70,7 +70,7 @@ instance Functor ChainQueryF where
         OutputAt locator k -> OutputAt locator (f . k)
         StoreWatermark k -> StoreWatermark (f . k)
 
-{- | The provider-neutral free program (DAT-257-PROGRAM). Its type
+{- | The provider-neutral free program. Its type
 parameter is the program result; it contains no provider configuration or
 effect handle.
 -}
@@ -94,9 +94,9 @@ instance Monad ChainQuery where
 liftOp :: ChainQueryF a -> ChainQuery a
 liftOp = Free . fmap Pure
 
-{- | FUN-257-CURRENT: the current checkpoint UTxO for one AID, if any.
+{- | The current checkpoint UTxO for one AID, if any.
 
-DATA-INV-257-01 (NOTE-020): validates the locator and AID EAGERLY, the
+Validates the locator and AID EAGERLY, the
 moment this operation is built from a concrete argument -- literal or
 derived from any real earlier operation's result -- never enumerating
 possible continuations. An invalid argument never becomes a 'ChainQueryF'
@@ -109,16 +109,16 @@ currentCheckpoint locator aid =
         Left err -> pure (Left err)
         Right () -> Right <$> liftOp (CurrentCheckpoint locator aid id)
 
--- | FUN-257-LIVE: every currently live checkpoint at the checkpoint address.
+-- | Every currently live checkpoint at the checkpoint address.
 liveCheckpoints :: CheckpointLocator -> ChainQuery (Either ChainQueryError [ActiveCheckpoint])
 liveCheckpoints locator =
     case validCheckpointLocator locator of
         Left err -> pure (Left err)
         Right () -> Right <$> liftOp (LiveCheckpoints locator id)
 
-{- | FUN-257-REFERENCES: the current UTxO holding each requested reference
-script, by script hash. Zero requested hashes is a legal empty/no-op shape
-(NOTE-020); every SUPPLIED hash must be canonical.
+{- | The current UTxO holding each requested reference
+script, by script hash. Zero requested hashes is a legal empty/no-op shape;
+every SUPPLIED hash must be canonical.
 -}
 referenceScripts :: [Text] -> ChainQuery (Either ChainQueryError [ChainReference])
 referenceScripts hashes =
@@ -126,9 +126,8 @@ referenceScripts hashes =
         Left err -> pure (Left err)
         Right () -> Right <$> liftOp (ReferenceScripts hashes id)
 
-{- | FUN-257-PAYER: every live UTxO at the given payer addresses. An empty
-address SELECTOR is invalid (NOTE-020 mandate ruling: DAT-257-OP requires a
-non-empty set of ledger addresses), distinct from a non-empty selector's
+{- | Every live UTxO at the given payer addresses. An empty
+address SELECTOR is invalid (a non-empty set of ledger addresses is required), distinct from a non-empty selector's
 legal empty RESULT.
 -}
 payerUtxos :: [Text] -> ChainQuery (Either ChainQueryError [ChainAssetUtxo])
@@ -137,21 +136,21 @@ payerUtxos addresses =
         Left err -> pure (Left err)
         Right () -> Right <$> liftOp (PayerUtxos addresses id)
 
-{- | FUN-262-OUTPUT: the one live output at an exact @(txid,index)@ identity,
+{- | The one live output at an exact @(txid,index)@ identity,
 as the same provider-neutral spendable shape every other output-bearing
-operation answers with (DAT-262-SPENDABLE-OUTPUT: 'ChainAssetUtxo', reused,
-never a second output representation).
+operation answers with 'ChainAssetUtxo', reused,
+never a second output representation.
 
 The result is not a 'Maybe'. Absence, duplication, a malformed identity, and
-a row the neutral shape cannot faithfully carry are all operation ERRORS
-(RQ-262-01): every caller of this operation is about to SPEND the row it
+a row the neutral shape cannot faithfully carry are all operation ERRORS:
+every caller of this operation is about to SPEND the row it
 names, so "no output here" is never an ordinary answer it could reasonably
 continue from -- unlike
 'currentCheckpoint', whose 'Nothing' genuinely means "this AID is not
 registered".
 
-Validates the locator EAGERLY, exactly like every operation above
-(DATA-INV-262-01): a locator whose transaction id is not canonical lowercase
+Validates the locator EAGERLY, exactly like every operation above:
+a locator whose transaction id is not canonical lowercase
 32-byte hex, or whose index is negative or outside the ledger range, never
 becomes a 'ChainQueryF' node.
 -}
@@ -161,7 +160,7 @@ outputAt locator =
         Left err -> pure (Left err)
         Right () -> Right <$> liftOp (OutputAt locator id)
 
--- | FUN-257-WATERMARK: the provider's current slot\/hash watermark.
+-- | The provider's current slot\/hash watermark.
 storeWatermark :: ChainQuery (ColdOr ChainWatermark)
 storeWatermark = liftOp (StoreWatermark id)
 
@@ -180,7 +179,7 @@ foldChainQuery handle = go
     go (Pure a) = pure a
     go (Free op) = handle (fmap go op)
 
-{- | A-262-01 (RQ-262-03\/DATA-INV-262-01): the error a program rejected its
+{- | The error a program rejected its
 argument with BEFORE building any operation node, if it did.
 
 Eager rejection is already structural: a smart constructor that refuses a

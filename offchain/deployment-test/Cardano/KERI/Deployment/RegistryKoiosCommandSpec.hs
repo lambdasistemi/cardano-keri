@@ -56,7 +56,6 @@ import Cardano.KERI.Deployment.RegistryBookingChain (
 import Cardano.KERI.Deployment.RegistryBookingCommand
 import Cardano.KERI.Deployment.RegistryChain (RegistryRuntime (..), ValidityEnd (..))
 import Cardano.KERI.Deployment.RegistryCommand
-import Cardano.KERI.Deployment.RegistryCommandSpec (capturing)
 import Cardano.KERI.Deployment.RegistryDeploy (Deployed (..))
 import Cardano.KERI.Deployment.RegistryDeploySpec (Chain (..), Faults (..), chainRuntime, newChain, noFaults, walletAddress, walletOutputs)
 import Cardano.KERI.Deployment.RegistryFiles (writeDeploymentFiles)
@@ -64,6 +63,7 @@ import Cardano.KERI.Deployment.RegistryProvider
 import Cardano.KERI.Deployment.RegistryTestSupport (testKeyFile, testPayer, testProvider)
 import Cardano.KERI.Deployment.RegistryTokenFixture (worldResolver, worldToken)
 import Cardano.KERI.Deployment.TransactionRuntime (TransactionRuntime (..), renderTransactionId, transactionId)
+import Cardano.KERI.TestSupport.Capture (runCaptured)
 import Cardano.Ledger.Address (Addr)
 import Cardano.Ledger.Alonzo.Plutus.Evaluate (TransactionScriptFailure (UnknownTxIn))
 import Cardano.Ledger.Api.Tx (bodyTxL)
@@ -75,12 +75,11 @@ import Cardano.Ledger.Core (eraProtVerHigh)
 import Cardano.Ledger.Hashes (unsafeMakeSafeHash)
 import Cardano.Ledger.TxIn (TxId (..), TxIn (..))
 import Cardano.Node.Client.Ledger (ConwayTx)
-import Control.Exception (finally, try)
+import Control.Exception (finally)
 import Control.Monad (forM_, void, when)
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
 import Data.ByteString.Lazy qualified as BSL
-import Data.Either (fromLeft)
 import Data.IORef (modifyIORef', newIORef, readIORef)
 import Data.List (isInfixOf, isPrefixOf)
 import Data.Map.Strict qualified as Map
@@ -267,12 +266,6 @@ data Case = Case
     -- ^ the transactions the chain accepted since the command's world was made
     , caseDirectory :: FilePath
     }
-
--- | Run an action, and give its exit, what it printed and what it printed as an error.
-runCaptured :: IO () -> IO (ExitCode, String, String)
-runCaptured action = do
-    ((outcome, out), err) <- capturing stderr (capturing stdout (try @ExitCode action))
-    pure (fromLeft ExitSuccess outcome, out, err)
 
 -- | A registry with the registration booked by the command: register.
 withRegister :: (Case -> IO a) -> IO a

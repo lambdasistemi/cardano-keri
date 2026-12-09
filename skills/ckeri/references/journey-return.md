@@ -1,6 +1,6 @@
 # Return an expired request
 
-Sources: `docs/user/register-on-a-local-devnet.md` ("An unfolded request comes back", the table of the three steps); `ckeri registry return --help`. The demo run supplies the printed fields (`demo-452.md`).
+Sources: `docs/user/register-on-a-local-devnet.md` ("An unfolded request comes back", the table of the three steps); the usage `ckeri registry return` prints when it is refused for a missing setting (the registry commands have no help text). The demo run supplies the printed fields (`demo-452.md`).
 
 **Signs and spends.** One transaction from the returner's wallet, which may be any wallet. After the request's deadline anyone may return it: the request's refund address is paid everything but the tip, the returner keeps the tip, and a return that pays another address is refused.
 

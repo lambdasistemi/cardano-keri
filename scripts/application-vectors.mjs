@@ -836,11 +836,11 @@ use cardano_keri/application/configuration_vectors as cfg
 use cardano_keri/application/held.{RegistrationData}
 use cardano_keri/application/registration.{registration_approval}
 use cardano_keri/application/row_vectors as rows
-use keri_application
-use keri_application_requests as requests
-use keri_application_requests.{
+use cardano_keri/testing/keri_application_requests as requests
+use cardano_keri/testing/keri_application_requests.{
   Booking, Fold, Return, Termination, TerminationBooking,
 }
+use keri_application
 use singular_state/preimage.{
   RegistryIdentity, approval_name, initial_datum_hash, registration_preimage,
   termination_preimage,

@@ -1,6 +1,6 @@
 {- |
 Module      : Cardano.KERI.AID.E2E.MpfProof
-Description : Non-zero-depth MPF inclusion-proof generation (S9b GREEN)
+Description : Non-zero-depth MPF inclusion-proof generation
 
 A Haskell port of the Aiken/mpfs off-chain proof generator
 (@merkle-patricia-forestry@'s @Trie.walk@ + @Proof.rewind@, mirrored from

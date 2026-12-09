@@ -42,12 +42,13 @@ import Cardano.KERI.ChainQuery.Types (
     QuerySource (..),
     SnapshotConsistency (..),
  )
+import Cardano.KERI.TestSupport.ChainQuery (loggingInterpreter)
 import Codec.Binary.Bech32 qualified as Bech32
 import Data.ByteArray.Encoding (Base (Base16), convertToBase)
 import Data.ByteString qualified as BS
 import Data.Foldable (for_)
 import Data.Functor (void)
-import Data.IORef (IORef, modifyIORef', newIORef, readIORef)
+import Data.IORef (newIORef, readIORef)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
@@ -256,24 +257,6 @@ newtype SnapshotRunners = SnapshotRunners
 
 productionRunners :: SnapshotRunners
 productionRunners = SnapshotRunners{runProductionSnapshot = runChainQueryResultSnapshot}
-
-{- | A call-logging interpreter: every handler records its own name. Total,
-so an unexpected invocation shows up as an extra log entry rather than an
-exception that could be confused with unrelated breakage.
--}
-loggingInterpreter :: IORef [String] -> ChainQueryInterpreter IO
-loggingInterpreter calls =
-    chainQueryInterpreter
-        (\_ _ -> observed "currentCheckpoint" (Right Nothing))
-        (\_ -> observed "liveCheckpoints" (Right []))
-        (\_ -> observed "referenceScripts" (Right []))
-        (\_ -> observed "payerUtxos" (Right []))
-        (\_ -> observed "outputAt" (Left (UnsupportedOperation "unexpected test effect")))
-        (observed "storeWatermark" (Right Cold))
-        SourceLocal
-        AtomicLocal
-  where
-    observed label result = modifyIORef' calls (<> [label]) >> pure result
 
 shouldReturnList :: IO [String] -> [String] -> IO ()
 shouldReturnList action expected = action >>= (`shouldBe` expected)

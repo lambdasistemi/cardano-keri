@@ -28,9 +28,6 @@ module Cardano.KERI.AID.Checkpoint.Advance (
     advancePredicate,
 ) where
 
-import Cardano.KERI.AID.CESR (
-    qb64Aid,
- )
 import Cardano.KERI.AID.Checkpoint.Datum (
     KeyStateView (..),
     Verkey,
@@ -45,7 +42,6 @@ import Cardano.KERI.AID.Checkpoint.Message (
     advanceMessage,
     deriveAidAssetName,
  )
-import Cardano.KERI.AID.Checkpoint.Qualified (digestPayload)
 import Cardano.KERI.AID.Checkpoint.Registration (
     QualifiedSpelling (..),
     hex6,
@@ -67,6 +63,10 @@ import Data.ByteString (
  )
 import Data.ByteString qualified as BS
 import Data.IntSet qualified as IntSet
+import KERI.CESR (
+    qb64Aid,
+ )
+import KERI.CESR.Qualified (digestPayload)
 
 -- ---------------------------------------------------------
 -- Advance evidence

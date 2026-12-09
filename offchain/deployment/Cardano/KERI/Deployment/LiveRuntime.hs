@@ -9,13 +9,13 @@ The public deployment commands resolve caller-supplied candidate identities
 through LocalStateQuery, build and evaluate with the node's current protocol
 parameters, sign in process, and submit through LocalTxSubmission.
 
-No address-wide N2C query is used here. #257 (MOD-257-COMPOSITION) moved
+No address-wide N2C query is used here. The chain-query composition moved
 this module's former Koios-calling functions
 (@indexedFundingUtxos@\/@transactionSettled@\/@awaitTransaction@) to
 "Cardano.KERI.ChainQuery.Koios" and its callers to the chain-query algebra;
 'withLiveContext' now takes the transaction-observation capability as a
 parameter instead of constructing it from embedded Koios settings, so this
-component keeps no concrete-provider dependency (INV-257-BUILDER).
+component keeps no concrete-provider dependency.
 -}
 module Cardano.KERI.Deployment.LiveRuntime (
     LiveConfig (..),
@@ -107,8 +107,8 @@ data LiveResources = LiveResources
     }
 
 {- | Open one multiplexed LSQ\/LocalTxSubmission connection for an
-operation. @observeTransaction@ is the post-submit settlement capability
-(#257 FUN-257-OBSERVE): the caller constructs it (e.g. from
+operation. @observeTransaction@ is the post-submit settlement capability;
+the caller constructs it (e.g. from
 'Cardano.KERI.ChainQuery.Koios' at the composition layer) since this
 component owns no concrete-provider dependency.
 -}

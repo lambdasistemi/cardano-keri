@@ -5,9 +5,6 @@ module Cardano.KERI.AID.Checkpoint.MessageSpec (
 import Cardano.KERI.AID.Blake3.Checkpoint (
     blake3Hash,
  )
-import Cardano.KERI.AID.CESR (
-    qb64Verkey,
- )
 import Cardano.KERI.AID.Checkpoint.Datum (
     DatumError (..),
     KeyStateView (..),
@@ -61,6 +58,9 @@ import Data.Text (
 import Data.Text qualified as T
 import Data.Word (
     Word8,
+ )
+import KERI.CESR (
+    qb64Verkey,
  )
 import Numeric (
     readHex,

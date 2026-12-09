@@ -23,10 +23,10 @@ use cardano_keri/checkpoint/datum.{KeyStateView}
 use cardano_keri/checkpoint/message.{deriveAidAssetName}
 use cardano_keri/checkpoint/retired_layout.{retired_layout}
 use cardano_keri/checkpoint/threshold.{Unweighted}
-use checkpoint_register
-use registry_fixture.{
+use cardano_keri/testing/registry_fixture.{
   application_policy, registry_name, representative, state_policy,
 }
+use checkpoint_register
 
 const policy: PolicyId =
   #"cccccccccccccccccccccccccccccccccccccccccccccccccccccccc"

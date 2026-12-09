@@ -11,24 +11,24 @@
 use aiken/builtin
 use aiken/collection/list
 use booking_attestation
-use booking_attestation_fixture.{
-  Inception, attestation_redeemer, booking_of, booking_of_request, burning,
-  first, lovelace_of_request, proof_input, proving, second, single,
-}
 use cardano/address.{from_verification_key}
 use cardano/assets.{PolicyId}
 use cardano/transaction.{Output, Transaction, placeholder}
 use cardano_keri/application/attestation.{BookedRequest, Burn, Issue}
 use cardano_keri/application/held.{RegistrationData}
 use cardano_keri/checkpoint/registration.{RegistrationEvidence}
-use keri_application_booking_fixture.{
+use cardano_keri/testing/booking_attestation_fixture.{
+  Inception, attestation_redeemer, booking_of, booking_of_request, burning,
+  first, lovelace_of_request, proof_input, proving, second, single,
+}
+use cardano_keri/testing/keri_application_booking_fixture.{
   as_data, burn_redeemer, entry, issue_redeemer, minting, other_policy,
   redeeming, unread_evidence,
 }
-use keri_application_connected.{
+use cardano_keri/testing/keri_application_connected.{
   connected_request_of, d_reg, hash_proof_policy, observer_floor, proof_name_of,
 }
-use keri_application_requests.{
+use cardano_keri/testing/keri_application_requests.{
   application, attestation_of, attestation_policy, name_for,
 }
 

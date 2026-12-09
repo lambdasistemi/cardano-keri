@@ -38,7 +38,6 @@ import Cardano.KERI.AID.Application (
     unstakedAddress,
  )
 import Cardano.KERI.AID.Application.StateTemplate (stateTemplate)
-import Cardano.KERI.AID.CESR (Primitive (..), parsePrimitive, qb64Aid)
 import Cardano.KERI.AID.Checkpoint.Datum (
     CheckpointDatum (..),
     CheckpointDatumV2 (..),
@@ -47,7 +46,6 @@ import Cardano.KERI.AID.Checkpoint.Datum (
     checkpointDatumToData,
     liveOfKeyState,
  )
-import Cardano.KERI.AID.Checkpoint.Qualified (codeD, qualify)
 import Cardano.KERI.AID.Checkpoint.Registration (
     RegistrationEvidence (..),
     proofTokenName,
@@ -58,6 +56,7 @@ import Cardano.KERI.AID.Checkpoint.Wire (
     bookingAttestationIssueData,
     bookingAttestationName,
  )
+import Cardano.KERI.Deployment.AdvanceVectors (hexBytes)
 import Cardano.KERI.Deployment.LedgerContext (
     accepted,
     ada,
@@ -85,7 +84,6 @@ import Control.Monad ((>=>))
 import Data.Aeson (Value (..), eitherDecodeFileStrict)
 import Data.Aeson.Key qualified as K
 import Data.Aeson.KeyMap qualified as KM
-import Data.ByteArray.Encoding (Base (Base16), convertFromBase)
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
 import Data.Foldable (toList)
@@ -93,6 +91,8 @@ import Data.List (elemIndex)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
+import KERI.CESR (Primitive (..), parsePrimitive, qb64Aid)
+import KERI.CESR.Qualified (codeD, qualify)
 import Paths_cardano_keri (getDataFileName)
 import PlutusCore.Data (Data (..))
 import System.Environment (getEnv)
@@ -127,9 +127,6 @@ int _ = Left "not a number"
 list :: Value -> Either String [Value]
 list (Array a) = Right (toList a)
 list _ = Left "not an array"
-
-hexBytes :: Text -> Either String ByteString
-hexBytes = convertFromBase Base16 . TE.encodeUtf8
 
 primitive :: Text -> Either String Primitive
 primitive t = case parsePrimitive (TE.encodeUtf8 t) of

@@ -56,7 +56,7 @@ import Cardano.KERI.Deployment.Registry.Request (registrationOfOutput)
 import Cardano.KERI.Deployment.Registry.Transaction.Deploy (matchesJointConfiguration)
 import Cardano.KERI.Deployment.Registry.Transaction.Registration (approval)
 import Cardano.KERI.Deployment.Registry.Transaction.Types (RegistryDeployment (..), activeTokenName, applicationPolicyId, attestationPolicyId, checkpointAddress, deploymentScripts, outputReferenceOf, statePolicyId)
-import Cardano.KERI.Deployment.Script (Observers (..), ScriptArtifact (..), scriptHashBytes)
+import Cardano.KERI.Deployment.Script (Observers (..), ScriptArtifact (..))
 import Cardano.Ledger.Alonzo.Scripts (AsIx (..))
 import Cardano.Ledger.Alonzo.TxWits (Redeemers (..))
 import Cardano.Ledger.Api.Scripts.Data (Data (..))
@@ -101,6 +101,7 @@ import Singular.Registry.LedgerProvider (
     ReadFailure (..),
     Session (..),
  )
+import Singular.Registry.TxBuilder.Internal (scriptHashBytes)
 import Singular.State.Assemble (inlineDatumOf)
 
 -- | A session of the latest chain state, for the length of an action.

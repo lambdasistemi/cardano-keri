@@ -379,8 +379,8 @@ scriptHashesOfProgramsKeri = [(label, hexOf (KeriScript.scriptHashBytes (KeriScr
 scriptHashesOfProgramsSingular :: Rows
 scriptHashesOfProgramsSingular = [(label, hexOf (SI.scriptHashBytes (SI.computeScriptHash program))) | (label, program) <- programs]
 
-scriptHashesOfScriptsKeri :: Rows
-scriptHashesOfScriptsKeri = [(label, hexOf (KeriScript.scriptHashBytes (hashScript @ConwayEra (KeriScript.mkCageScript program)))) | (label, program) <- programs]
+scriptHashesOfScriptsBuilt :: Rows
+scriptHashesOfScriptsBuilt = [(label, hexOf (SI.scriptHashBytes (hashScript @ConwayEra (Tx.scriptOfProgram program)))) | (label, program) <- programs]
 
 scriptHashesOfScriptsSingular :: Rows
 scriptHashesOfScriptsSingular = [(label, hexOf (SI.scriptHashBytes (hashScript @ConwayEra (SI.scriptFromBytes "a program" program)))) | (label, program) <- programs]
@@ -536,7 +536,7 @@ spec = describe "the registry's encoders give the recorded bytes" $ do
     singularOnly "F10 an inline datum, read" inlineDatumsReadSingular goldenInlineDatumsRead
     singularOnly "F10 the Data of a value" dataOfValuesSingular goldenDataOfValues
     family "F11 the hash of a program" scriptHashesOfProgramsKeri scriptHashesOfProgramsSingular goldenScriptHashesOfPrograms
-    family "F11 the hash of a script" scriptHashesOfScriptsKeri scriptHashesOfScriptsSingular goldenScriptHashesOfScripts
+    adapted "F11 the hash of a script" scriptHashesOfScriptsBuilt scriptHashesOfScriptsSingular goldenScriptHashesOfScripts
     family "F11 the bytes of a script hash" scriptHashBytesKeri scriptHashBytesSingular goldenScriptHashBytes
     family "F12 the hexadecimal rendering of bytes" hexKeri hexSingular goldenHex
     heldTo "F12 the hexadecimal rendering in the refusal of a registry the blueprint does not derive" refusalHexRows goldenRefusalHexes

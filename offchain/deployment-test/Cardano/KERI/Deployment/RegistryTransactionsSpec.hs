@@ -78,16 +78,9 @@ import Cardano.KERI.Deployment.Registry.Transaction.Deploy (createConfiguration,
 import Cardano.KERI.Deployment.Registry.Transaction.Register (bookRegistrations, mintHashProof)
 import Cardano.KERI.Deployment.Registry.Transaction.Registration (BookedRequest (..), Booking (..), approval, deliveredHolding, inceptionProofName, registeredFacts, registrationRecord, requestLovelace)
 import Cardano.KERI.Deployment.Registry.Transaction.Return (returnRequests, returnRequestsBurning)
-import Cardano.KERI.Deployment.Registry.Transaction.Types (Budgets, BuiltTransaction, Payer (..), RegistryDeployment (..), RegistryReferences (..), RegistryTransactionError (..), ValidityPlan (..), activeTokenName, attestationName, configurationTokenName, registrationApprovalName)
+import Cardano.KERI.Deployment.Registry.Transaction.Types (Budgets, BuiltTransaction, Payer (..), RegistryDeployment (..), RegistryReferences (..), RegistryTransactionError (..), ValidityPlan (..), activeTokenName, attestationName, configurationTokenName, registrationApprovalName, scriptOfProgram)
 import Cardano.KERI.Deployment.RegistryTestSupport (seedName)
-import Cardano.KERI.Deployment.Script (
-    CheckpointTerms (..),
-    Observers (..),
-    ScriptArtifact (..),
-    loadBlueprint,
-    mkCageScript,
-    scriptHashBytes,
- )
+import Cardano.KERI.Deployment.Script (CheckpointTerms (..), Observers (..), ScriptArtifact (..), loadBlueprint)
 import Cardano.KERI.Deployment.SingularFunding (singularFundingRules)
 import Cardano.KERI.Deployment.TransactionRuntime.Fixtures (testPParams)
 import Cardano.Ledger.Address (
@@ -169,7 +162,7 @@ import Data.Word (Word8)
 import Lens.Micro ((&), (.~), (^.))
 import Paths_cardano_keri (getDataFileName)
 import PlutusCore.Data qualified as PLC
-import Singular.Registry.TxBuilder.Internal (mkInlineDatum)
+import Singular.Registry.TxBuilder.Internal (mkInlineDatum, scriptHashBytes)
 import System.Environment (getEnv)
 import Test.Hspec (Spec, describe, expectationFailure, it, shouldBe, shouldNotBe, shouldSatisfy)
 
@@ -499,9 +492,9 @@ spec = do
                 owner = walletOf 0x10
                 folder = walletOf 0x40
                 refund = payerAddress owner
-                stateScript = mkCageScript (scriptsStateProgram scripts)
+                stateScript = scriptOfProgram (scriptsStateProgram scripts)
                 applicationScript =
-                    mkCageScript (artifactProgram (scriptsApplication scripts))
+                    scriptOfProgram (artifactProgram (scriptsApplication scripts))
                 application = artifactScriptHash (scriptsApplication scripts)
                 state = scriptHashOf (scriptsStateHash scripts)
                 hashProof = artifactScriptHash (observerHashProof (scriptsObservers scripts))
@@ -714,7 +707,7 @@ spec = do
                 pure tx
         it "never take an output that carries a reference script or a datum as funding or as collateral" $ do
             registry <- deployment
-            let script = mkCageScript (artifactProgram (scriptsApplication (deploymentScripts registry)))
+            let script = scriptOfProgram (artifactProgram (scriptsApplication (deploymentScripts registry)))
                 address = walletAddress 0x50
                 carrying =
                     [ (txIn 0x61, mkBasicTxOut address (inject (ada 9_000)) & referenceScriptTxOutL .~ SJust script)

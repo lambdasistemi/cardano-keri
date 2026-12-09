@@ -53,30 +53,7 @@ import Cardano.KERI.Deployment.Manifest (
     mkManifest,
  )
 import Cardano.KERI.Deployment.RegistryFixture (fixtureApplicationPolicy, fixtureRegistry)
-import Cardano.KERI.Deployment.Script (
-    Blueprint (..),
-    Observers (..),
-    RegistryIdentity (..),
-    ScriptArtifact (..),
-    Validator (..),
-    applyCommitmentParams,
-    applyParams,
-    deployedCheckpointTerms,
-    deriveBoardScript,
-    deriveObserverScripts,
-    deriveV1Scripts,
-    extractCompiledCodeExact,
-    loadBlueprint,
-    mkAppliedArtifact,
-    scriptHashBytes,
-    scriptHashText,
-    v1CheckpointVersion,
-    v1CommitmentParameters,
-    v1FreezeBond,
-    v1NetworkDiscriminator,
-    v1Premium,
-    v1RegistrationBond,
- )
+import Cardano.KERI.Deployment.Script (Blueprint (..), Observers (..), RegistryIdentity (..), ScriptArtifact (..), Validator (..), applyCommitmentParams, applyParams, deployedCheckpointTerms, deriveBoardScript, deriveObserverScripts, deriveV1Scripts, extractCompiledCodeExact, loadBlueprint, mkAppliedArtifact, scriptHashText, v1CheckpointVersion, v1CommitmentParameters, v1FreezeBond, v1NetworkDiscriminator, v1Premium, v1RegistrationBond)
 import Control.Exception (SomeException, displayException, try)
 import Crypto.Hash (Digest, SHA256, hash)
 import Data.Aeson qualified as Aeson
@@ -117,6 +94,7 @@ import GHC.Utils.Error (emptyDiagOpts)
 import PlutusCore qualified as PLC
 import PlutusCore.Data (Data (..))
 import PlutusLedgerApi.V3 (serialiseUPLC, uncheckedDeserialiseUPLC)
+import Singular.Registry.TxBuilder.Internal (scriptHashBytes)
 import System.Directory (
     createDirectoryIfMissing,
     doesDirectoryExist,

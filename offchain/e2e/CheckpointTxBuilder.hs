@@ -185,18 +185,7 @@ import Cardano.KERI.AID.E2E.MpfTrie qualified as Registry
 import Cardano.KERI.AID.E2E.RegistrationFold (FoldBuildError (..), registryProof, registryRootOf)
 import Cardano.KERI.AID.E2E.RegistrationFold qualified as RegFold
 import Cardano.KERI.AID.E2E.Rejection (consumedInputAlone, ledgerRejection, refuseExpiry, refuseExpiryBeside, refuseSpentInterval, retryExpiredWith)
-import Cardano.KERI.AID.E2E.Script (
-    ScriptArtifact (..),
-    applyCommitmentParams,
-    computeScriptHash,
-    deriveCommitmentFamily,
-    extractCompiledCodeExact,
-    loadBlueprint,
-    mkCageScript,
-    observerArtifacts,
-    scriptHashBytes,
-    v1CommitmentParameters,
- )
+import Cardano.KERI.AID.E2E.Script (ScriptArtifact (..), applyCommitmentParams, deriveCommitmentFamily, extractCompiledCodeExact, loadBlueprint, observerArtifacts, v1CommitmentParameters)
 import Cardano.KERI.AID.Migration.Types (OutputRef (..))
 import Cardano.KERI.AID.Release qualified as Rel
 import Cardano.KERI.Deployment.AdvanceAttestationScripts (AdvanceAttestation (..))
@@ -220,7 +209,7 @@ import Cardano.KERI.Deployment.Registry.Transaction.Register qualified as Tx
 import Cardano.KERI.Deployment.Registry.Transaction.Registration (Booking (..))
 import Cardano.KERI.Deployment.Registry.Transaction.Registration qualified as Tx
 import Cardano.KERI.Deployment.Registry.Transaction.Return qualified as Tx
-import Cardano.KERI.Deployment.Registry.Transaction.Types (ValidityPlan (..), activeTokenName, configurationTokenName, outputReferenceOf, singularProofStep)
+import Cardano.KERI.Deployment.Registry.Transaction.Types (ValidityPlan (..), activeTokenName, configurationTokenName, outputReferenceOf, scriptOfProgram, singularProofStep)
 import Cardano.KERI.Deployment.Registry.Transaction.Types qualified as Tx
 import Cardano.KERI.Deployment.Registry.Write (registryToken)
 import Cardano.KERI.Deployment.Script (CheckpointTerms (..))
@@ -379,7 +368,7 @@ import Singular.CLI.Vault (VaultRefusal (..), createVaultFile, renderVaultRefusa
 import Singular.Registry.Bundle (Bundle (..), BundleTransaction (..), checkBundle, decodeBundle, decodeTransactionEnvelope)
 import Singular.Registry.LedgerProvider (Asset)
 import Singular.Registry.StateToken (parseStateToken, renderStateToken)
-import Singular.Registry.TxBuilder.Internal (leafActive, leafTerminal, mkInlineDatum)
+import Singular.Registry.TxBuilder.Internal (computeScriptHash, leafActive, leafTerminal, mkInlineDatum, scriptHashBytes)
 import Singular.Registry.Types qualified as Singular
 import Singular.State.Assemble (inlineDatumOf)
 import Singular.State.Records (Change (..), foldRedeemer, foldedRedeemer, stateDatum)
@@ -598,12 +587,12 @@ setupCheckpointEnv blueprintPath lsq ltxs action = do
         deployReferenceScript
             env
             "fact policy reference deployment"
-            (mkCageScript (artifactProgram (attestationFact (envPolicies env))))
+            (scriptOfProgram (artifactProgram (attestationFact (envPolicies env))))
     changeRef <-
         deployReferenceScript
             env
             "change policy reference deployment"
-            (mkCageScript (artifactProgram (attestationChange (envPolicies env))))
+            (scriptOfProgram (artifactProgram (attestationChange (envPolicies env))))
     enforcementRef <-
         deployReferenceScript
             env
@@ -653,28 +642,28 @@ mkCheckpointEnvAttested registryTerms blueprintPath lsq ltxs seed = do
             (extractCompiledCodeExact commitmentValidatorTitle blueprint)
     commitmentFamily <- either fail pure (deriveCommitmentFamily blueprint)
     let hashProofCode = artifactProgram hashProof
-        hashProofScript = mkCageScript hashProofCode
+        hashProofScript = scriptOfProgram hashProofCode
         hashProofHash = artifactScriptHash hashProof
         hashProofPolicy = PolicyID hashProofHash
         appliedLifecycle = artifactProgram lifecycle
-        lifecycleScript = mkCageScript appliedLifecycle
+        lifecycleScript = scriptOfProgram appliedLifecycle
         lifecycleHash = artifactScriptHash lifecycle
         appliedAdvance = artifactProgram advance
-        advanceScript = mkCageScript appliedAdvance
+        advanceScript = scriptOfProgram appliedAdvance
         advanceHash = artifactScriptHash advance
         appliedEnforcement = artifactProgram enforcement
-        enforcementScript = mkCageScript appliedEnforcement
+        enforcementScript = scriptOfProgram appliedEnforcement
         enforcementHash = artifactScriptHash enforcement
         appliedEntitlement = artifactProgram entitlement
-        entitlementScript = mkCageScript appliedEntitlement
+        entitlementScript = scriptOfProgram appliedEntitlement
         entitlementHash = artifactScriptHash entitlement
         appliedCheckpoint = artifactProgram checkpoint
-        checkpointScript = mkCageScript appliedCheckpoint
+        checkpointScript = scriptOfProgram appliedCheckpoint
         checkpointHash = artifactScriptHash checkpoint
         checkpointPolicy = PolicyID checkpointHash
         appliedCommitment =
             applyCommitmentParams v1CommitmentParameters commitmentProgram
-        commitmentScript = mkCageScript appliedCommitment
+        commitmentScript = scriptOfProgram appliedCommitment
         commitmentScriptHash = computeScriptHash appliedCommitment
         commitmentPolicy = PolicyID commitmentScriptHash
     -- #280 DM-280-ENV: the family the enforcement and entitlement observers
@@ -734,10 +723,10 @@ mkCheckpointEnvAttested registryTerms blueprintPath lsq ltxs seed = do
             , envRegistry = registry
             , envTerms = registryTerms
             , envWideValiditySlots = 25
-            , envApplicationScript = mkCageScript (artifactProgram (scriptsApplication registry))
+            , envApplicationScript = scriptOfProgram (artifactProgram (scriptsApplication registry))
             , envApplicationHash = artifactScriptHash (scriptsApplication registry)
-            , envStateScript = mkCageScript (scriptsStateProgram registry)
-            , envAttestationScript = mkCageScript (artifactProgram (scriptsAttestation registry))
+            , envStateScript = scriptOfProgram (scriptsStateProgram registry)
+            , envAttestationScript = scriptOfProgram (artifactProgram (scriptsAttestation registry))
             , envStateHash = computeScriptHash (scriptsStateProgram registry)
             , envTemplateOutput = Nothing
             , envApplicationReference = Nothing
@@ -6734,7 +6723,7 @@ attestedDeployJourney _startedAt socket lsq ltxs = do
             let ix = txInOfReference (Files.scriptOutput reference)
             found <- withinSecs 30 (label <> ": query") (queryUTxOByTxIn provider (Set.singleton ix))
             out' <- requireJust (label <> ": the output the record names is not on the node") (Map.lookup ix found)
-            unless (out' ^. referenceScriptTxOutL == SJust (mkCageScript (artifactProgram artifact))) $
+            unless (out' ^. referenceScriptTxOutL == SJust (scriptOfProgram (artifactProgram artifact))) $
                 fail (label <> ": the output the record names does not hold the script the library derives")
             unless (Files.scriptHash reference == scriptHashBytes (artifactScriptHash artifact)) $
                 fail (label <> ": the hash the record states is not the hash of the derived script")

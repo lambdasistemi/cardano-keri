@@ -36,7 +36,7 @@ import Cardano.KERI.Deployment.KEL (InceptionExport (..), renderRotationRefusal,
 import Cardano.KERI.Deployment.Registry (RegistryTerms (..))
 import Cardano.KERI.Deployment.Registry.Transaction.Balance (tokenValue)
 import Cardano.KERI.Deployment.Registry.Transaction.Types (RegistryDeployment (..), ValidityPlan (..), activeTokenName, applicationPolicyId, checkpointAddress, checkpointHash, parametersOf, plutusAddressOf, registrationApprovalName, registryOf, statePolicyId)
-import Cardano.KERI.Deployment.Script (scriptHashBytes)
+
 import Cardano.Ledger.Address (Addr (..), serialiseAddr)
 import Cardano.Ledger.Api.Tx.Out (TxOut, datumTxOutL, mkBasicTxOut, valueTxOutL)
 import Cardano.Ledger.Coin (Coin (..))
@@ -46,7 +46,7 @@ import Cardano.Ledger.TxIn (TxIn (..))
 import Data.Bifunctor (first)
 import Data.ByteString (ByteString)
 import Lens.Micro ((&), (.~), (^.))
-import Singular.Registry.TxBuilder.Internal (mkInlineDatum)
+import Singular.Registry.TxBuilder.Internal (mkInlineDatum, scriptHashBytes)
 
 {- | One request a booking transaction books: the record it commits, the inception it is booked for and the output of the
 earlier premint that holds the hash proof of that inception.

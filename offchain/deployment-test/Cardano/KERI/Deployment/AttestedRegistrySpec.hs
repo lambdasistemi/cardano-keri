@@ -35,15 +35,7 @@ import Cardano.KERI.Deployment.Registry (
  )
 import Cardano.KERI.Deployment.Registry.Chain (termsOfIdentity)
 import Cardano.KERI.Deployment.Registry.Deploy (releaseIdentityOf)
-import Cardano.KERI.Deployment.Script (
-    Blueprint,
-    CheckpointTerms (..),
-    Observers (..),
-    ScriptArtifact (..),
-    loadBlueprint,
-    scriptHashBytes,
-    scriptHashText,
- )
+import Cardano.KERI.Deployment.Script (Blueprint, CheckpointTerms (..), Observers (..), ScriptArtifact (..), loadBlueprint, scriptHashText)
 import Data.ByteArray.Encoding (Base (Base16), convertToBase)
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
@@ -52,6 +44,7 @@ import Data.ByteString.Short qualified as SBS
 import Data.Either (isLeft)
 import Data.Text (Text)
 import Data.Text qualified as T
+import Singular.Registry.TxBuilder.Internal (scriptHashBytes)
 import System.Environment (getEnv)
 import Test.Hspec (Spec, describe, it, shouldBe, shouldNotBe, shouldSatisfy)
 

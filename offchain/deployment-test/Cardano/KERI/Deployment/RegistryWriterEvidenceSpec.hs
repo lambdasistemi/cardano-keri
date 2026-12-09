@@ -39,7 +39,7 @@ import Cardano.KERI.Deployment.RegistryReadbackSpec (
     worldOf,
  )
 import Cardano.KERI.Deployment.RegistryTransactionsSpec (outputAt, walletOf)
-import Cardano.KERI.Deployment.Script (Observers (..), ScriptArtifact (..), scriptHashBytes)
+import Cardano.KERI.Deployment.Script (Observers (..), ScriptArtifact (..))
 import Cardano.Ledger.Alonzo.Scripts (AsIx (..), ExUnits (..))
 import Cardano.Ledger.Alonzo.TxWits (Redeemers (..))
 import Cardano.Ledger.Api.Scripts.Data (Data (..))
@@ -64,6 +64,7 @@ import Data.Set qualified as Set
 import Lens.Micro ((%~), (&), (.~))
 import PlutusCore.Data qualified as PLC
 import Singular.Registry.LedgerProvider (HistoricalTransaction (..), HistoryFailure (..), ReadFailure (..))
+import Singular.Registry.TxBuilder.Internal (scriptHashBytes)
 import Singular.State.Assemble (inlineDatumOf)
 import Test.Hspec
 

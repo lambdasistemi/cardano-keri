@@ -31,7 +31,7 @@ import Cardano.KERI.Deployment.Registry.Transaction.Balance (
  )
 import Cardano.KERI.Deployment.Registry.Transaction.Registration (recordLovelace)
 import Cardano.KERI.Deployment.Registry.Transaction.Types (Budgets, BuiltTransaction, Payer (..), RegistryDeployment (..), RegistryTransactionError (..), applicationAddress, applicationHash, applicationPolicyId, checkpointHash, configurationTokenName, endOnly, outputReferenceOf, parametersOf, registryOf, seedOf, stateAddress, statePolicyId, stateTokenNameOfInput)
-import Cardano.KERI.Deployment.Script (scriptHashBytes)
+
 import Cardano.Ledger.Address (Addr (..))
 import Cardano.Ledger.Alonzo.Scripts (AsIx (..))
 import Cardano.Ledger.Alonzo.TxBody (scriptIntegrityHashTxBodyL)
@@ -73,7 +73,7 @@ import Data.Set qualified as Set
 import Lens.Micro ((&), (.~), (^.))
 import PlutusCore.Data (Data (..))
 import PlutusCore.Data qualified as PLC
-import Singular.Registry.TxBuilder.Internal (emptyRoot, mkInlineDatum)
+import Singular.Registry.TxBuilder.Internal (emptyRoot, mkInlineDatum, scriptHashBytes)
 import Singular.State.Assemble (inlineDatumOf)
 import Singular.State.Records (genesisRedeemer, stateDatum)
 

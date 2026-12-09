@@ -41,24 +41,8 @@ import Cardano.KERI.Deployment.Registry.Transaction.Registration (
     inceptionProofName,
     requestLovelace,
  )
-import Cardano.KERI.Deployment.Registry.Transaction.Types (
-    Budgets,
-    BuiltTransaction,
-    Payer (..),
-    RegistryDeployment (..),
-    RegistryReferences (..),
-    RegistryTransactionError (..),
-    ValidityPlan (..),
-    applicationAddress,
-    applicationHash,
-    applicationPolicyId,
-    attestationName,
-    attestationPolicyId,
-    hashProofArtifact,
-    parametersOf,
-    validityOf,
- )
-import Cardano.KERI.Deployment.Script (ScriptArtifact (..), mkCageScript, scriptHashBytes)
+import Cardano.KERI.Deployment.Registry.Transaction.Types (Budgets, BuiltTransaction, Payer (..), RegistryDeployment (..), RegistryReferences (..), RegistryTransactionError (..), ValidityPlan (..), applicationAddress, applicationHash, applicationPolicyId, attestationName, attestationPolicyId, hashProofArtifact, parametersOf, scriptOfProgram, validityOf)
+import Cardano.KERI.Deployment.Script (ScriptArtifact (..))
 import Cardano.Ledger.Alonzo.Scripts (AsIx (..))
 import Cardano.Ledger.Alonzo.TxBody (scriptIntegrityHashTxBodyL)
 import Cardano.Ledger.Alonzo.TxWits (Redeemers (..), TxDats (..))
@@ -103,7 +87,7 @@ import Data.Sequence.Strict qualified as StrictSeq
 import Data.Set qualified as Set
 import Lens.Micro ((&), (.~))
 import PlutusCore.Data (Data (..))
-import Singular.Registry.TxBuilder.Internal (mkInlineDatum)
+import Singular.Registry.TxBuilder.Internal (mkInlineDatum, scriptHashBytes)
 
 {- | The booking transaction of requests over a validity interval: it spends and burns the
 hash proof each request's earlier premint left, mints each approval and the attestation
@@ -264,7 +248,7 @@ mintHashProof parameters deployment payer export validity = do
                         & witsTxL . scriptTxWitsL
                             .~ Map.singleton
                                 (artifactScriptHash artifact)
-                                (mkCageScript (artifactProgram artifact))
+                                (scriptOfProgram (artifactProgram artifact))
                         & witsTxL . rdmrsTxWitsL .~ redeemers
                     )
                 )

@@ -59,7 +59,7 @@ import Cardano.KERI.Deployment.Registry.Transaction.Types (
     endOnly,
     outputReferenceOf,
  )
-import Cardano.KERI.Deployment.Script (CheckpointTerms (..), ScriptArtifact (..), scriptHashBytes)
+import Cardano.KERI.Deployment.Script (CheckpointTerms (..), ScriptArtifact (..))
 import Cardano.Ledger.Address (Addr (..))
 import Cardano.Ledger.Alonzo.Scripts (AsIx (..))
 import Cardano.Ledger.Alonzo.TxBody (scriptIntegrityHashTxBodyL)
@@ -87,7 +87,7 @@ import Data.Maybe (fromMaybe)
 import Data.Set qualified as Set
 import Lens.Micro ((&), (.~))
 import PlutusCore.Data qualified as PLC
-import Singular.Registry.TxBuilder.Internal (mkInlineDatum)
+import Singular.Registry.TxBuilder.Internal (mkInlineDatum, scriptHashBytes)
 import Singular.State.Assemble (inlineDatumOf)
 
 -- | The published scripts a move of the attested generation reads by reference.

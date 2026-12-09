@@ -54,12 +54,12 @@ import Cardano.KERI.Deployment.Registry.Command.Advance (renderAdvanceFailure)
 import Cardano.KERI.Deployment.Registry.Deploy (Deployed (..))
 import Cardano.KERI.Deployment.Registry.Register (Registered (..), registerRegistration)
 import Cardano.KERI.Deployment.Registry.Transaction.Checkpoint (AttestedReferences (..), CheckpointMove (..), advanceAttested)
-import Cardano.KERI.Deployment.Registry.Transaction.Types (Payer (..), RegistryDeployment (..), activeTokenName)
+import Cardano.KERI.Deployment.Registry.Transaction.Types (Payer (..), RegistryDeployment (..), activeTokenName, scriptOfProgram)
 import Cardano.KERI.Deployment.RegistryBookingChain
 import Cardano.KERI.Deployment.RegistryDeploySpec (Chain (..), noFaults, walletAddress)
 import Cardano.KERI.Deployment.RegistrySingularFold (foldedOrFail)
 import Cardano.KERI.Deployment.RegistryTransactionsSpec (built, txIn, walletOf)
-import Cardano.KERI.Deployment.Script (ScriptArtifact (..), mkCageScript)
+import Cardano.KERI.Deployment.Script (ScriptArtifact (..))
 import Cardano.KERI.Deployment.TransactionRuntime (TransactionRuntime (..))
 import Cardano.KERI.Deployment.WrongCommitmentRotation (controllerPublics, witnessPublics, witnessSeeds, wrongCommitmentRotation)
 import Cardano.Ledger.Api.Tx (bodyTxL, txIdTx)
@@ -901,7 +901,7 @@ judgedMove world move = do
         carrying n artifact =
             ( txIn n
             , mkBasicTxOut (payerAddress payer) (MaryValue (Coin 20_000_000) mempty)
-                & referenceScriptTxOutL .~ SJust (mkCageScript (artifactProgram artifact))
+                & referenceScriptTxOutL .~ SJust (scriptOfProgram (artifactProgram artifact))
             )
         references =
             AttestedReferences

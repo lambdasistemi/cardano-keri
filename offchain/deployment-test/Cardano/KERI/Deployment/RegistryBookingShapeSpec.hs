@@ -61,7 +61,7 @@ import Cardano.KERI.Deployment.Registry.Transaction.Deploy (createConfiguration)
 import Cardano.KERI.Deployment.Registry.Transaction.Register (bookRegistrations, mintHashProof)
 import Cardano.KERI.Deployment.Registry.Transaction.Registration (BookedRequest (..), approval, deliveredHolding, holdsExactlyApproval, inceptionProofName, registrationRecord)
 import Cardano.KERI.Deployment.Registry.Transaction.Return (burnAttestations)
-import Cardano.KERI.Deployment.Registry.Transaction.Types (Payer (..), RegistryDeployment (..), RegistryReferences (..), RegistryTransactionError (..), ValidityPlan (..), activeTokenName, applicationPolicyId, attestationPolicyId, seedOf, singularProofStep)
+import Cardano.KERI.Deployment.Registry.Transaction.Types (Payer (..), RegistryDeployment (..), RegistryReferences (..), RegistryTransactionError (..), ValidityPlan (..), activeTokenName, applicationPolicyId, attestationPolicyId, scriptOfProgram, seedOf, singularProofStep)
 import Cardano.KERI.Deployment.RegistryTestSupport (seedInputOf)
 import Cardano.KERI.Deployment.RegistryTransactionsSpec (
     ada,
@@ -85,7 +85,7 @@ import Cardano.KERI.Deployment.RegistryTransactionsSpec (
     txIn,
     walletOf,
  )
-import Cardano.KERI.Deployment.Script (Observers (..), ScriptArtifact (..), mkCageScript, scriptHashBytes)
+import Cardano.KERI.Deployment.Script (Observers (..), ScriptArtifact (..))
 import Cardano.KERI.Deployment.TestNetworkTime (TestNetwork (..), testNetworkTime)
 import Cardano.Ledger.Address (Withdrawals (..))
 import Cardano.Ledger.Alonzo.Scripts (AsIx (..))
@@ -122,7 +122,7 @@ import Lens.Micro ((&), (.~), (^.))
 import PlutusCore.Data qualified as PLC
 import Singular.Registry.Evidence (Evidenced (..), NoWitness)
 import Singular.Registry.LedgerProvider (Session (..), TipObservation (..))
-import Singular.Registry.TxBuilder.Internal (leafActive, mkInlineDatum)
+import Singular.Registry.TxBuilder.Internal (leafActive, mkInlineDatum, scriptHashBytes)
 import Singular.State.Fold (FoldFailure (..), FoldResult (..))
 import Singular.State.Records (Change (..), foldRedeemer, stateDatum)
 import Test.Hspec (Spec, describe, it, shouldBe, shouldNotBe, shouldSatisfy)
@@ -167,7 +167,7 @@ publish registry owner = do
         holder = payerAddress owner
         carrying n program =
             ( txIn n
-            , mkBasicTxOut holder (inject (ada 20)) & referenceScriptTxOutL .~ SJust (mkCageScript program)
+            , mkBasicTxOut holder (inject (ada 20)) & referenceScriptTxOutL .~ SJust (scriptOfProgram program)
             )
         template =
             ( txIn 0xa1

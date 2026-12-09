@@ -54,17 +54,9 @@ import Cardano.KERI.Deployment.Registry.Command.Common (renderTxIn)
 import Cardano.KERI.Deployment.Registry.Deploy
 import Cardano.KERI.Deployment.Registry.Files (ReferenceRecord (..), ScriptReference (..))
 import Cardano.KERI.Deployment.Registry.Transaction.Deploy (publishReferenceScript)
-import Cardano.KERI.Deployment.Registry.Transaction.Types (Payer (..), RegistryDeployment (..), configurationTokenName, outputReferenceOf)
+import Cardano.KERI.Deployment.Registry.Transaction.Types (Payer (..), RegistryDeployment (..), configurationTokenName, outputReferenceOf, scriptOfProgram)
 import Cardano.KERI.Deployment.RegistryTestSupport (seedName, settleByScript)
-import Cardano.KERI.Deployment.Script (
-    Blueprint (..),
-    CheckpointTerms (..),
-    Observers (..),
-    ScriptArtifact (..),
-    loadBlueprint,
-    mkCageScript,
-    scriptHashBytes,
- )
+import Cardano.KERI.Deployment.Script (Blueprint (..), CheckpointTerms (..), Observers (..), ScriptArtifact (..), loadBlueprint)
 import Cardano.KERI.Deployment.SingularFunding (singularFundingRules)
 import Cardano.KERI.Deployment.TransactionRuntime (
     TransactionRuntime (..),
@@ -144,7 +136,7 @@ import Data.Text qualified as T
 import Data.Word (Word8)
 import Lens.Micro ((&), (.~), (^.))
 import PlutusCore.Data qualified as PLC
-import Singular.Registry.TxBuilder.Internal (mkInlineDatum)
+import Singular.Registry.TxBuilder.Internal (mkInlineDatum, scriptHashBytes)
 import System.Environment (getEnv, lookupEnv)
 import Test.Hspec (Spec, beforeAll, describe, it, shouldBe, shouldSatisfy)
 
@@ -355,7 +347,7 @@ referenceCarrier blueprint = do
     scripts <-
         either fail pure $
             deriveRegistryScripts stateTemplate testTerms (outputReferenceOf expectedSeedIn) blueprint
-    pure (mkCageScript (artifactProgram (scriptsApplication scripts)))
+    pure (scriptOfProgram (artifactProgram (scriptsApplication scripts)))
 
 -- | The reward account of the registration observer, the same for every registry deployed with these terms.
 lifecycleAccount :: Blueprint -> IO AccountAddress
@@ -617,7 +609,7 @@ spec = describe "#351 deploying a registry" $ do
             holdsScript (recordHashProof record) (observerHashProof observers) `shouldBe` True
             holdsScript (recordCheckpoint record) (scriptsCheckpoint scripts) `shouldBe` True
             fmap (^. referenceScriptTxOutL) (outputAt' (scriptOutput (recordState record)))
-                `shouldBe` Just (SJust (mkCageScript (scriptsStateProgram scripts)))
+                `shouldBe` Just (SJust (scriptOfProgram (scriptsStateProgram scripts)))
             scriptHash (recordState record) `shouldBe` scriptsStateHash scripts
             fmap datumOf (outputAt' (recordTemplate record)) `shouldBe` Just (Just (PLC.B stateTemplate'))
             -- the state output holds the state token in an empty state
@@ -678,7 +670,7 @@ spec = describe "#351 deploying a registry" $ do
                 attestation = recordAttestation record
                 hashProof = observerHashProof (scriptsObservers scripts)
                 attestationAt = txInOfOutputReference (scriptOutput attestation)
-                swapped = Map.adjust (referenceScriptTxOutL .~ SJust (mkCageScript (artifactProgram hashProof))) attestationAt outputsNow
+                swapped = Map.adjust (referenceScriptTxOutL .~ SJust (scriptOfProgram (artifactProgram hashProof))) attestationAt outputsNow
             carriesProgram outputsNow attestation (scriptsAttestation scripts) `shouldBe` True
             -- the record's hash is the attestation's, and the output carries another program
             Map.lookup attestationAt swapped `shouldSatisfy` (/= Map.lookup attestationAt outputsNow)
@@ -917,7 +909,7 @@ spec = describe "#351 deploying a registry" $ do
                     let ref = TxIn (TxId (unsafeMakeSafeHash (fromJust (hashFromBytes transaction)))) (TxIx (fromInteger index))
                     hash `shouldBe` hashOf artifact
                     fmap (^. referenceScriptTxOutL) (Map.lookup ref (chainOutputs chain))
-                        `shouldBe` Just (SJust (mkCageScript (artifactProgram artifact)))
+                        `shouldBe` Just (SJust (scriptOfProgram (artifactProgram artifact)))
         it "records the signed sizes of its publications, each under the transaction size limit and each paying the fee its signed size costs, beside the deployed generation's" $ do
             attested <- getEnv "KERI_HISTORICAL_ATTESTED_BLUEPRINT" >>= loadBlueprint >>= either fail pure
             deployedBlueprint <- loadTestBlueprint
@@ -951,7 +943,7 @@ spec = describe "#351 deploying a registry" $ do
                 production = fromIntegral (pricedParameters ^. ppMaxTxSizeL) :: Integer
                 -- the publication of one script as a reference script, signed as a deployment signs, as it is serialised
                 publicationOf program = do
-                    tx <- either (fail . show) pure (publishReferenceScript Nothing pricedParameters payer (Coin 40_000_000) (mkCageScript program))
+                    tx <- either (fail . show) pure (publishReferenceScript Nothing pricedParameters payer (Coin 40_000_000) (scriptOfProgram program))
                     signed <- either (fail . show) pure (signWithPaymentKey paymentKeyEnvelope tx)
                     pure (signed ^. sizeTxF)
                 measured = traverse (\(name, program) -> (,) name <$> publicationOf program)
@@ -1288,7 +1280,7 @@ carriesProgram :: Map TxIn (TxOut ConwayEra) -> ScriptReference -> ScriptArtifac
 carriesProgram outputs reference artifact =
     case Map.lookup (txInOfOutputReference (scriptOutput reference)) outputs of
         Just out ->
-            out ^. referenceScriptTxOutL == SJust (mkCageScript (artifactProgram artifact))
+            out ^. referenceScriptTxOutL == SJust (scriptOfProgram (artifactProgram artifact))
                 && scriptHash reference == scriptHashBytes (artifactScriptHash artifact)
         Nothing -> False
 

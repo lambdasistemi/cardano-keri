@@ -79,15 +79,7 @@ import Cardano.KERI.Deployment.Registry (
  )
 import Cardano.KERI.Deployment.Registry.Transaction.Types (activeTokenName)
 import Cardano.KERI.Deployment.RegistryFixture (fixtureApplicationPolicy, fixtureRegistry)
-import Cardano.KERI.Deployment.Script (
-    CheckpointTerms (..),
-    ScriptArtifact (..),
-    attestedBlueprintRefusal,
-    blueprintIsAttested,
-    deriveV1Scripts,
-    loadBlueprint,
-    scriptHashBytes,
- )
+import Cardano.KERI.Deployment.Script (CheckpointTerms (..), ScriptArtifact (..), attestedBlueprintRefusal, blueprintIsAttested, deriveV1Scripts, loadBlueprint)
 import Crypto.Hash (Digest, SHA256, hash)
 import Data.Aeson (Value (..), eitherDecodeFileStrict)
 import Data.ByteArray.Encoding (Base (Base16), convertToBase)
@@ -103,6 +95,7 @@ import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Paths_cardano_keri (getDataFileName)
 import PlutusCore.Data (Data (..))
+import Singular.Registry.TxBuilder.Internal (scriptHashBytes)
 import System.Environment (getEnv)
 import Test.Hspec (Spec, describe, it, shouldBe, shouldSatisfy)
 

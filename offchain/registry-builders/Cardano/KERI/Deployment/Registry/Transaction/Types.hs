@@ -33,6 +33,7 @@ module Cardano.KERI.Deployment.Registry.Transaction.Types (
     stateTokenNameOfInput,
     singularProofStep,
     registrationApprovalName,
+    scriptOfProgram,
     applicationAddress,
     stateAddress,
     checkpointAddress,
@@ -68,6 +69,7 @@ import Cardano.Ledger.Api.Tx.Out (TxOut)
 import Cardano.Ledger.BaseTypes (Network, StrictMaybe (SJust, SNothing), TxIx (..))
 import Cardano.Ledger.Conway (ConwayEra)
 import Cardano.Ledger.Conway.Scripts (ConwayPlutusPurpose (..))
+import Cardano.Ledger.Core (Script)
 import Cardano.Ledger.Credential (Credential (..), StakeReference (..))
 import Cardano.Ledger.Hashes (ScriptHash (..), extractHash)
 import Cardano.Ledger.Keys (KeyHash (..))
@@ -324,6 +326,10 @@ registrationApprovalName registry key holding initialDatum deposit =
     credential = \case
         KeyCredential hash -> V3.PubKeyCredential (V3.PubKeyHash (toBuiltin hash))
         ScriptCredential hash -> V3.ScriptCredential (V3.ScriptHash (toBuiltin hash))
+
+-- | The script a program of the registry is, as Singular builds it from its bytes.
+scriptOfProgram :: SBS.ShortByteString -> Script ConwayEra
+scriptOfProgram = scriptFromBytes "a script of the registry"
 
 -- | The name of the state token of the registry created by spending the input, as Singular names it.
 stateTokenNameOfInput :: TxIn -> ByteString

@@ -79,16 +79,8 @@ import Cardano.KERI.Deployment.Registry.Files (
 import Cardano.KERI.Deployment.Registry.Transaction.Balance (isFundable, isPlainFunding)
 import Cardano.KERI.Deployment.Registry.Transaction.Checkpoint (premiumOutputMinimum)
 import Cardano.KERI.Deployment.Registry.Transaction.Deploy (createConfiguration, publishReferenceScript, publishTemplate, publishTemplateAndSeed)
-import Cardano.KERI.Deployment.Registry.Transaction.Types (FundingRules, Payer (..), RegistryDeployment (..), RegistryTransactionError (..), applicationPolicyId, configurationTokenName, outputReferenceOf)
-import Cardano.KERI.Deployment.Script (
-    Blueprint,
-    CheckpointTerms (..),
-    Observers (..),
-    ScriptArtifact (..),
-    blueprintIsAttested,
-    mkCageScript,
-    scriptHashBytes,
- )
+import Cardano.KERI.Deployment.Registry.Transaction.Types (FundingRules, Payer (..), RegistryDeployment (..), RegistryTransactionError (..), applicationPolicyId, configurationTokenName, outputReferenceOf, scriptOfProgram)
+import Cardano.KERI.Deployment.Script (Blueprint, CheckpointTerms (..), Observers (..), ScriptArtifact (..), blueprintIsAttested)
 import Cardano.KERI.Deployment.TransactionRuntime (
     TransactionRuntime (..),
     transactionId,
@@ -148,7 +140,7 @@ import Data.Set qualified as Set
 import Data.Text (Text)
 import Lens.Micro ((&), (.~), (^.))
 import PlutusCore.Data (Data (..))
-import Singular.Registry.TxBuilder.Internal (mkInlineDatum)
+import Singular.Registry.TxBuilder.Internal (mkInlineDatum, scriptHashBytes)
 
 -- | The journal step a transaction of the deployment is named for: what the command prints and Singular's journal records.
 stepName :: Step -> Text
@@ -550,13 +542,13 @@ deployRegistry runtime onLanded request = do
                 templateHolder payerAddress' (scriptsTemplate scripts0)
                     : [ scriptHolder payerAddress' script
                       | script <-
-                            [ mkCageScript (artifactProgram (scriptsAttestation scripts0))
-                            , mkCageScript (artifactProgram (scriptsApplication scripts0))
-                            , mkCageScript (scriptsStateProgram scripts0)
-                            , mkCageScript (artifactProgram (observerHashProof observers0))
-                            , mkCageScript (artifactProgram (scriptsCheckpoint scripts0))
+                            [ scriptOfProgram (artifactProgram (scriptsAttestation scripts0))
+                            , scriptOfProgram (artifactProgram (scriptsApplication scripts0))
+                            , scriptOfProgram (scriptsStateProgram scripts0)
+                            , scriptOfProgram (artifactProgram (observerHashProof observers0))
+                            , scriptOfProgram (artifactProgram (scriptsCheckpoint scripts0))
                             ]
-                                <> [ mkCageScript (artifactProgram artifact)
+                                <> [ scriptOfProgram (artifactProgram artifact)
                                    | Just attested <- [policies0]
                                    , artifact <- [attestationFact attested, attestationChange attested]
                                    ]
@@ -598,24 +590,24 @@ deployRegistry runtime onLanded request = do
             publishedScript = publishScript landedRef [seedIn] lovelace
         attestationIn <-
             publishedScript PublishAttestation $
-                mkCageScript (artifactProgram (scriptsAttestation scripts))
+                scriptOfProgram (artifactProgram (scriptsAttestation scripts))
         applicationIn <-
             publishedScript PublishApplication $
-                mkCageScript (artifactProgram (scriptsApplication scripts))
+                scriptOfProgram (artifactProgram (scriptsApplication scripts))
         stateIn <-
-            publishedScript PublishState (mkCageScript (scriptsStateProgram scripts))
+            publishedScript PublishState (scriptOfProgram (scriptsStateProgram scripts))
         hashProofIn <-
             publishedScript PublishHashProof $
-                mkCageScript (artifactProgram (observerHashProof observers))
+                scriptOfProgram (artifactProgram (observerHashProof observers))
         policyIns <- case policies of
             Nothing -> pure Nothing
             Just attested -> do
-                factIn <- publishedScript PublishFactPolicy (mkCageScript (artifactProgram (attestationFact attested)))
-                changeIn <- publishedScript PublishChangePolicy (mkCageScript (artifactProgram (attestationChange attested)))
+                factIn <- publishedScript PublishFactPolicy (scriptOfProgram (artifactProgram (attestationFact attested)))
+                changeIn <- publishedScript PublishChangePolicy (scriptOfProgram (artifactProgram (attestationChange attested)))
                 pure (Just (factIn, changeIn))
         checkpointIn <-
             publishedScript PublishCheckpoint $
-                mkCageScript (artifactProgram (scriptsCheckpoint scripts))
+                scriptOfProgram (artifactProgram (scriptsCheckpoint scripts))
         -- the genesis: the seed is read unspent, with the outputs the genesis reads by reference
         found <-
             onNode (Just CreateRegistry) $

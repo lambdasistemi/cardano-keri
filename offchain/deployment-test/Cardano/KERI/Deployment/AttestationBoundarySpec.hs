@@ -63,13 +63,7 @@ import Cardano.KERI.Deployment.Registry (
     deriveAttestedRegistryScripts,
  )
 import Cardano.KERI.Deployment.Registry.Transaction.Types (configurationTokenName, registrationApprovalName)
-import Cardano.KERI.Deployment.Script (
-    CheckpointTerms (..),
-    Observers (..),
-    ScriptArtifact (..),
-    loadBlueprint,
-    scriptHashBytes,
- )
+import Cardano.KERI.Deployment.Script (CheckpointTerms (..), Observers (..), ScriptArtifact (..), loadBlueprint)
 import Control.Monad ((>=>))
 import Data.Aeson (Value (..), eitherDecodeFileStrict)
 import Data.Aeson.Key qualified as K
@@ -84,6 +78,7 @@ import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Paths_cardano_keri (getDataFileName)
 import PlutusCore.Data (Data (..))
+import Singular.Registry.TxBuilder.Internal (scriptHashBytes)
 import System.Environment (getEnv)
 import Test.Hspec (Spec, describe, it, shouldBe)
 

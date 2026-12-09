@@ -46,20 +46,7 @@ import Cardano.KERI.Deployment.AdvanceAttestationScripts (
     deriveAttestedCheckpoint,
     deriveJointAdvanceAttestation,
  )
-import Cardano.KERI.Deployment.Script (
-    Blueprint,
-    CheckpointTerms (..),
-    Observers (..),
-    ScriptArtifact (..),
-    blueprintIsAttested,
-    computeScriptHash,
-    deriveBookingAttestation,
-    deriveCheckpointScript,
-    deriveObserverScripts,
-    mkAppliedArtifact,
-    requireValidator,
-    scriptHashBytes,
- )
+import Cardano.KERI.Deployment.Script (Blueprint, CheckpointTerms (..), Observers (..), ScriptArtifact (..), blueprintIsAttested, deriveBookingAttestation, deriveCheckpointScript, deriveObserverScripts, mkAppliedArtifact, requireValidator)
 import Cardano.Ledger.BaseTypes (TxIx (..))
 import Cardano.Ledger.Hashes (unsafeMakeSafeHash)
 import Cardano.Ledger.Mary.Value (AssetName (..))
@@ -72,6 +59,7 @@ import Data.Maybe (isJust, isNothing)
 import Data.Proxy (Proxy (..))
 import Numeric.Natural (Natural)
 import PlutusCore.Data (Data (..))
+import Singular.Registry.TxBuilder.Internal (computeScriptHash, scriptHashBytes)
 import Singular.State.Preimage qualified as Singular
 
 {- | Everything a registry's deployment is parameterised by. The checkpoint

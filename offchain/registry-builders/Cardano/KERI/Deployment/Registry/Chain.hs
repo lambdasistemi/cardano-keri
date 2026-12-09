@@ -90,15 +90,8 @@ import Cardano.KERI.Deployment.Registry (
  )
 import Cardano.KERI.Deployment.Registry.Files (ReferenceRecord (..), ScriptReference (..))
 import Cardano.KERI.Deployment.Registry.Transaction.Deploy (matchesJointConfiguration)
-import Cardano.KERI.Deployment.Registry.Transaction.Types (Budgets, BuiltTransaction, FundingRules, Payer (..), RegistryDeployment (..), RegistryReferences (..), RegistryTransactionError, ValidityPlan (..))
-import Cardano.KERI.Deployment.Script (
-    Blueprint,
-    CheckpointTerms (..),
-    ScriptArtifact (..),
-    blueprintIsAttested,
-    mkCageScript,
-    scriptHashBytes,
- )
+import Cardano.KERI.Deployment.Registry.Transaction.Types (Budgets, BuiltTransaction, FundingRules, Payer (..), RegistryDeployment (..), RegistryReferences (..), RegistryTransactionError, ValidityPlan (..), scriptOfProgram)
+import Cardano.KERI.Deployment.Script (Blueprint, CheckpointTerms (..), ScriptArtifact (..), blueprintIsAttested)
 import Cardano.KERI.Deployment.TransactionRuntime (TransactionRuntime (..), transactionId)
 import Cardano.Ledger.Address (Addr)
 import Cardano.Ledger.Alonzo.PParams (ppMaxTxExUnitsL)
@@ -132,6 +125,7 @@ import Data.Set qualified as Set
 import Data.Text (Text)
 import GHC.Conc (STM, atomically, retry)
 import Lens.Micro ((^.))
+import Singular.Registry.TxBuilder.Internal (scriptHashBytes)
 
 -- | How booking and folding reach the chain.
 data RegistryRuntime = RegistryRuntime
@@ -401,7 +395,7 @@ unusablePolicyReference deployment published = case (deploymentPolicies deployme
         listToMaybe
             [ "the output at the " <> name <> " policy reference does not carry the " <> name <> " policy's reference script"
             | (name, artifact, out) <- [("fact", attestationFact policies, fact), ("change", attestationChange policies, change)]
-            , (out ^. referenceScriptTxOutL) /= SJust (mkCageScript (artifactProgram artifact))
+            , (out ^. referenceScriptTxOutL) /= SJust (scriptOfProgram (artifactProgram artifact))
             ]
     _ -> Nothing
 

@@ -17,21 +17,11 @@ module Cardano.KERI.Deployment.AdvanceAttestationScripts (
 ) where
 
 import Cardano.KERI.AID.Application (registryIdentityData)
-import Cardano.KERI.Deployment.Script (
-    Blueprint,
-    CheckpointTerms (..),
-    Observers (..),
-    RegistryIdentity,
-    ScriptArtifact (..),
-    applyCheckpointParams,
-    mkAppliedArtifact,
-    requireValidator,
-    scriptHashBytes,
-    v1CheckpointVersion,
- )
+import Cardano.KERI.Deployment.Script (Blueprint, CheckpointTerms (..), Observers (..), RegistryIdentity, ScriptArtifact (..), applyCheckpointParams, mkAppliedArtifact, requireValidator, v1CheckpointVersion)
 import Data.ByteString (ByteString)
 import Data.Text (Text)
 import PlutusCore.Data (Data (..))
+import Singular.Registry.TxBuilder.Internal (scriptHashBytes)
 
 -- | The two attestation policies, the second applied to the first.
 data AdvanceAttestation = AdvanceAttestation

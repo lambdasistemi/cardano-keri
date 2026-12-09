@@ -68,16 +68,9 @@ import Cardano.KERI.Deployment.Registry (
  )
 import Cardano.KERI.Deployment.Registry.Transaction.Balance (tokenValue)
 import Cardano.KERI.Deployment.Registry.Transaction.Checkpoint (AttestedReferences (..), CheckpointMove (..), advanceAttested, freezeAttested, premiumOutputMinimum)
-import Cardano.KERI.Deployment.Registry.Transaction.Types (Payer (..), RegistryDeployment (..), RegistryTransactionError (..), activeTokenName, checkpointAddress, outputReferenceOf, statePolicyId)
+import Cardano.KERI.Deployment.Registry.Transaction.Types (Payer (..), RegistryDeployment (..), RegistryTransactionError (..), activeTokenName, checkpointAddress, outputReferenceOf, scriptOfProgram, statePolicyId)
 import Cardano.KERI.Deployment.RegistryTransactionsSpec (built, terms, txIn, walletAddress, walletOf)
-import Cardano.KERI.Deployment.Script (
-    CheckpointTerms (..),
-    ScriptArtifact (..),
-    blueprintIsAttested,
-    loadBlueprint,
-    mkCageScript,
-    scriptHashBytes,
- )
+import Cardano.KERI.Deployment.Script (CheckpointTerms (..), ScriptArtifact (..), blueprintIsAttested, loadBlueprint)
 import Cardano.Ledger.Address (Addr, Withdrawals (..))
 import Cardano.Ledger.Alonzo.PParams (ppMaxTxExUnitsL)
 import Cardano.Ledger.Alonzo.TxWits (Redeemers (..))
@@ -107,7 +100,7 @@ import Data.Sequence.Strict qualified as StrictSeq
 import Data.Set qualified as Set
 import Lens.Micro ((%~), (&), (.~), (^.))
 import PlutusCore.Data qualified as PLC
-import Singular.Registry.TxBuilder.Internal (mkInlineDatum)
+import Singular.Registry.TxBuilder.Internal (mkInlineDatum, scriptHashBytes)
 import Singular.State.Assemble (inlineDatumOf)
 import System.Environment (getEnv)
 import Test.Hspec (Spec, describe, expectationFailure, it, shouldBe, shouldSatisfy)
@@ -146,7 +139,7 @@ worldWith vector registryTerms = do
         carrying n program =
             ( txIn n
             , mkBasicTxOut (payerAddress owner) (MaryValue (Coin 20_000_000) mempty)
-                & referenceScriptTxOutL .~ SJust (mkCageScript program)
+                & referenceScriptTxOutL .~ SJust (scriptOfProgram program)
             )
     seeds <- loadSeeds
     params <- parameters

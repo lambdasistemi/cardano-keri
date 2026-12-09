@@ -42,7 +42,7 @@ import Cardano.Node.Client.Ledger (ConwayTx)
 import Control.Monad (forM, forM_, void)
 import Data.ByteString qualified as BS
 import Data.Foldable (toList)
-import Data.IORef (modifyIORef', newIORef, readIORef)
+import Data.IORef (IORef, modifyIORef', newIORef, readIORef)
 import Data.Set qualified as Set
 import Data.Text qualified as T
 import Lens.Micro ((^.))
@@ -70,6 +70,32 @@ line label index tx =
   where
     Coin fee = tx ^. bodyTxL . feeTxBodyL
     outputs = toList (tx ^. bodyTxL . outputsTxBodyL)
+
+-- | How many transactions the world had accepted when each command ended, in order of the commands.
+type Marks = IORef [(String, Int)]
+
+-- | The marks of a world, with the transactions it holds before any command has run (its own deployment).
+newMarks :: World -> IO Marks
+newMarks world = do
+    count <- length <$> accepted world
+    newIORef [("world-deployment", count)]
+
+-- | Run a command and note, once it ended, how many transactions the world had accepted.
+marked :: World -> Marks -> String -> IO a -> IO a
+marked world marks name action = do
+    result <- action
+    count <- length <$> accepted world
+    modifyIORef' marks (<> [(name, count)])
+    pure result
+
+-- | The transactions of a world, each line naming the command that made it.
+labelled :: Marks -> String -> [ConwayTx] -> IO [String]
+labelled marks label transactions = do
+    ends <- readIORef marks
+    let commandOf position = case [name | (name, end) <- ends, position < end] of
+            name : _ -> name
+            [] -> "unattributed"
+    pure [line (label <> ":" <> commandOf position) position tx | (position, tx) <- zip [0 ..] transactions]
 
 -- | Run a command whole; its exit must be a success. What it printed is given back.
 succeeds :: String -> IO () -> IO String
@@ -103,15 +129,17 @@ attestedLeg label parameters = do
     attested <- getEnv "KERI_ATTESTED_BLUEPRINT"
     world <- newAttestedWorld 1_000
     modifyIORef' (worldChain world) (\chain -> chain{chainParameters = parameters})
+    marks <- newMarks world
     withSetup world $ \setup -> do
         rotation <- getDataFileName "deployment-test/fixtures/kli-export-2-of-5-rotation.cesr"
         (registerOpener, _) <- openerOver noFaults world walletAddress
         out <-
-            withCurrentDirectory (setupDirectory setup) $
-                succeeds "register (attested)" (runRegistryRegisterWith (worldResolver world) (scriptedWriter registerOpener) (setupRegister setup){rgBlueprint = attested, rgKliExport = rotation})
+            marked world marks "register" $
+                withCurrentDirectory (setupDirectory setup) $
+                    succeeds "register (attested)" (runRegistryRegisterWith (worldResolver world) (scriptedWriter registerOpener) (setupRegister setup){rgBlueprint = attested, rgKliExport = rotation})
         booking <- printed "booking-output" out
         let fold = (setupFold setup){rfBlueprint = attested}
-        foldByCommand world (setupDirectory setup) fold folderAddress booking
+        marked world marks "fold" (foldByCommand world (setupDirectory setup) fold folderAddress booking)
         chain <- readIORef (worldChain world)
         history <- accepted world
         let runtime = runtimeOf noFaults world
@@ -119,22 +147,23 @@ attestedLeg label parameters = do
         let koios = KoiosOpened runtime (\_ -> fail "a transaction was read") (\act -> Right <$> act session)
             script _ use = use koios walletAddress
         _ <-
-            withCurrentDirectory (setupDirectory setup) $
-                succeeds "advance" $
-                    runRegistryAdvanceWith
-                        (worldResolver world)
-                        (scriptedFoldWriter script)
-                        RegistryAdvanceSettings
-                            { raProvider = rfProvider fold
-                            , raBlueprint = attested
-                            , raSigner = rfSigner fold
-                            , raConfirmTimeout = rfConfirmTimeout fold
-                            , raRegistry = rfRegistry fold
-                            , raAid = "EDujsIfURabzXyyBulukdlPkG_BX9d4px6VEQFMd33zT"
-                            , raRotationExport = rotation
-                            }
+            marked world marks "advance" $
+                withCurrentDirectory (setupDirectory setup) $
+                    succeeds "advance" $
+                        runRegistryAdvanceWith
+                            (worldResolver world)
+                            (scriptedFoldWriter script)
+                            RegistryAdvanceSettings
+                                { raProvider = rfProvider fold
+                                , raBlueprint = attested
+                                , raSigner = rfSigner fold
+                                , raConfirmTimeout = rfConfirmTimeout fold
+                                , raRegistry = rfRegistry fold
+                                , raAid = "EDujsIfURabzXyyBulukdlPkG_BX9d4px6VEQFMd33zT"
+                                , raRotationExport = rotation
+                                }
         transactions <- accepted world
-        pure (zipWith (line (label <> "-attested")) [0 ..] transactions)
+        labelled marks (label <> "-attested") transactions
 
 -- | Every command of the installed command line, under the protocol parameters given, and the transactions each made.
 commandsUnder :: String -> PParams ConwayEra -> IO [String]
@@ -146,21 +175,23 @@ commandsUnder label parameters = do
         let opener _ use = use (chainRuntime noFaults chainRef, walletAddress)
         _ <- succeeds "deploy" (runRegistryDeployWith (scriptedDeployWriter opener) (settingsIn blueprintPath directory))
         chain <- readIORef chainRef
-        pure (zipWith (line (label <> "-deploy")) [0 ..] (reverse (chainAccepted chain)))
+        pure (zipWith (line (label <> "-deploy:deploy")) [0 ..] (reverse (chainAccepted chain)))
     -- the registrations and the return, over a registry already deployed
     world <- newWorld 1_000
     modifyIORef' (worldChain world) (\chain -> chain{chainParameters = parameters})
+    marks <- newMarks world
     commandLines <- withSetup world $ \setup -> do
         single <- getDataFileName "deployment-test/fixtures/kli-export-single.cesr"
         multi <- getDataFileName "deployment-test/fixtures/kli-export-2-of-5.cesr"
         (registerOpener, _) <- openerOver noFaults world walletAddress
         booked <- forM [single, multi, single] $ \export -> do
             out <-
-                withCurrentDirectory (setupDirectory setup) $
-                    succeeds "register" (runRegistryRegisterWith (worldResolver world) (scriptedWriter registerOpener) (setupRegister setup){rgKliExport = export})
+                marked world marks "register" $
+                    withCurrentDirectory (setupDirectory setup) $
+                        succeeds "register" (runRegistryRegisterWith (worldResolver world) (scriptedWriter registerOpener) (setupRegister setup){rgKliExport = export})
             (,) <$> printed "booking-output" out <*> printed "deadline-ms" out
         -- the first two bookings are folded, each by the fold command
-        forM_ (take 2 booked) $ \(requestRef, _) -> foldByCommand world (setupDirectory setup) (setupFold setup) folderAddress requestRef
+        forM_ (take 2 booked) $ \(requestRef, _) -> marked world marks "fold" (foldByCommand world (setupDirectory setup) (setupFold setup) folderAddress requestRef)
         -- the third request is returned once its deadline has passed
         (thirdRequest, thirdDeadline) <- case drop 2 booked of
             third : _ -> pure third
@@ -170,20 +201,21 @@ commandsUnder label parameters = do
         (returnOpener, _) <- openerOver noFaults world folderAddress
         let fold = setupFold setup
         _ <-
-            succeeds "return" $
-                runRegistryReturnWith
-                    (worldResolver world)
-                    (scriptedWriter returnOpener)
-                    RegistryReturnSettings
-                        { rnBlueprint = rfBlueprint fold
-                        , rnProvider = rfProvider fold
-                        , rnSigner = rfSigner fold
-                        , rnConfirmTimeout = rfConfirmTimeout fold
-                        , rnRegistry = rfRegistry fold
-                        , rnRequest = T.pack thirdRequest
-                        }
+            marked world marks "return" $
+                succeeds "return" $
+                    runRegistryReturnWith
+                        (worldResolver world)
+                        (scriptedWriter returnOpener)
+                        RegistryReturnSettings
+                            { rnBlueprint = rfBlueprint fold
+                            , rnProvider = rfProvider fold
+                            , rnSigner = rfSigner fold
+                            , rnConfirmTimeout = rfConfirmTimeout fold
+                            , rnRegistry = rfRegistry fold
+                            , rnRequest = T.pack thirdRequest
+                            }
         transactions <- accepted world
-        pure (zipWith (line (label <> "-commands")) [0 ..] transactions)
+        labelled marks (label <> "-commands") transactions
     advanceLines <- attestedLeg label parameters
     length deployLines `shouldSatisfy` (>= 7)
     length commandLines `shouldSatisfy` (> 8)
@@ -199,7 +231,8 @@ spec = describe "#558 the transactions the installed registry commands make from
         let feeOf entry = case [read (drop 4 word) :: Integer | word <- words entry, take 4 word == "fee="] of
                 value : _ -> value
                 [] -> 0
-            commandRows = zip (drop 7 (filter ((== "free-commands") . (!! 1) . words) free)) (drop 7 (filter ((== "charged-commands") . (!! 1) . words) charged))
+            sectionOf = takeWhile (/= ':') . (!! 1) . words
+            commandRows = zip (drop 7 (filter ((== "free-commands") . sectionOf) free)) (drop 7 (filter ((== "charged-commands") . sectionOf) charged))
         forM_ commandRows $ \(uncharged, paying) -> feeOf paying `shouldSatisfy` (>= feeOf uncharged)
         -- the three bookings and the return read scripts by reference; the premints carry theirs
         length [() | (uncharged, paying) <- commandRows, feeOf paying > feeOf uncharged] `shouldSatisfy` (>= 4)

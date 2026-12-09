@@ -8944,6 +8944,45 @@ data RegistryRecord = RegistryRecord
     , rrDatum :: !PLC.Data
     }
 
+{- | The first transaction of a family (one for each number of extra lovelace) whose id is the wanted one. A transaction's id is part of the script
+context its scripts read, and the ids of a run depend on its clock: the order of ids that matters to a measurement is fixed by construction, not left
+to the run.
+-}
+groundTx :: String -> (Integer -> Either String ConwayTx) -> (TxId -> Bool) -> IO ConwayTx
+groundTx label family wanted = go 0
+  where
+    go extra
+        | extra > 20_000 = fail (label <> ": no transaction of the family has the wanted id")
+        | otherwise = case family extra of
+            Left failure -> fail failure
+            Right tx
+                | wanted (txIdTx tx) -> dbg ("[#699] GROUND " <> label <> ": the id wanted after " <> show extra <> " extra lovelace") >> pure tx
+                | otherwise -> go (extra + 1)
+
+-- | The party that pays the measured transactions: a key of its own, whose wallet is one output of lovelace alone.
+measurementParty :: Word8 -> Party
+measurementParty tag = Party (Addr Testnet (KeyHashObj (keyHashFromSignKey key)) StakeRefNull) key
+  where
+    key = mkSignKey (BS.replicate 32 tag)
+
+{- | Fund a measurement payer with one output whose id sorts on the wanted side of the checkpoint the move spends: the transaction's inputs are
+sorted by id and the scripts' cost depends on that order, so the order is fixed by construction. Returns once the output is on the chain.
+-}
+fundMeasurementPayer :: CheckpointEnv -> String -> Party -> TxIn -> Ordering -> IO ()
+fundMeasurementPayer env label payer spent wanted = do
+    params <- withinSecs 30 (label <> ": query parameters") (queryProtocolParams (envProvider env))
+    wallet <- withinSecs 30 (label <> ": query wallet") (queryUTxOs (envProvider env) (envOwner env))
+    funding <- requireJust (label <> ": no plain wallet output funds the payer") (largestFirst (filter (plainFunding . snd) wallet))
+    let family extra =
+            Bifunctor.bimap
+                (((label <> ": balance failed: ") <>) . show)
+                balancedTx
+                (balanceTx params [funding] [] (envOwner env) (mkBasicTx (mkBasicTxBody & outputsTxBodyL .~ StrictSeq.singleton (mkBasicTxOut (partyAddr payer) (inject (Coin (100_000_000 + extra)))))))
+    tx <- groundTx label family (\txId -> compare (TxIn txId (TxIx 0)) spent == wanted)
+    txId <- submitSettling env label tx
+    _ <- pollOutput (envProvider env) txId [0] (const True) >>= requireJust (label <> ": the payer's output did not settle")
+    dbg ("[#699] PAYER " <> label <> ": " <> show (TxIn txId (TxIx 0)) <> " sorts " <> show wanted <> " the checkpoint " <> show spent)
+
 -- | The name of the marker token of the registry record.
 recordMarkerName :: ByteString
 recordMarkerName = "registry-record"
@@ -8971,8 +9010,8 @@ plainFunding out =
         && (let MaryValue _ assets = out ^. valueTxOutL in assets == mempty)
 
 -- | Place the registry record on the devnet: one transaction mints the marker token under a native script of the owner's key and pays it, with the datum, to the owner's address.
-placeRegistryRecord :: CheckpointEnv -> IO RegistryRecord
-placeRegistryRecord env = do
+placeRegistryRecord :: CheckpointEnv -> [TxIn] -> IO RegistryRecord
+placeRegistryRecord env others = do
     params <- withinSecs 30 "record: query parameters" (queryProtocolParams (envProvider env))
     wallet <- withinSecs 30 "record: query wallet" (queryUTxOs (envProvider env) (envOwner env))
     funding <- requireJust "record: no plain wallet output funds the record" (largestFirst (filter (plainFunding . snd) wallet))
@@ -8984,13 +9023,17 @@ placeRegistryRecord env = do
             mkBasicTxOut (envOwner env) (MaryValue (Coin coin) marker)
                 & datumTxOutL .~ mkInlineDatum datum
         settle coin = max coin (unCoin (getMinCoinTxOut params (withCoin coin)))
-        out = withCoin (settle (settle (settle 0)))
-        body =
-            mkBasicTxBody
-                & outputsTxBodyL .~ StrictSeq.singleton out
-                & mintTxBodyL .~ marker
-        tx = mkBasicTx body & witsTxL . scriptTxWitsL .~ Map.singleton (hashScript script) script
-    balanced <- either (fail . ("record: balance failed: " <>) . show) (pure . balancedTx) (balanceTx params [funding] [] (envOwner env) tx)
+        minimumCoin = settle (settle (settle 0))
+        family extra =
+            let body =
+                    mkBasicTxBody
+                        & outputsTxBodyL .~ StrictSeq.singleton (withCoin (minimumCoin + extra))
+                        & mintTxBodyL .~ marker
+                tx = mkBasicTx body & witsTxL . scriptTxWitsL .~ Map.singleton (hashScript script) script
+             in Bifunctor.bimap (("record: balance failed: " <>) . show) balancedTx (balanceTx params [funding] [] (envOwner env) tx)
+    -- the order of the ids of the reference inputs is part of what the scripts read: the record's id is ground to sort ahead of every other
+    -- reference input, the place at which the change policy pays most for it
+    balanced <- groundTx "the registry record" family (\txId -> all (TxIn txId (TxIx 0) <) others)
     txId <- submitSettling env "registry record placement" balanced
     utxo <- pollOutput (envProvider env) txId [0] (const True) >>= requireJust "the registry record did not settle"
     let datumBytes = BSL.length (serialize (eraProtVerLow @ConwayEra) (ledgerData datum))
@@ -9057,12 +9100,13 @@ and the fee are removed and priced anew by the same balancer the library uses. N
 -}
 rebalanceWith ::
     CheckpointEnv ->
+    Party ->
     MarginUnits ->
     [(TxIn, TxOut ConwayEra)] ->
     Maybe LookupAddition ->
     ConwayTx ->
     IO ConwayTx
-rebalanceWith env budgets extra addition built = do
+rebalanceWith env party budgets extra addition built = do
     params <- withinSecs 30 "rebalance: query parameters" (queryProtocolParams (envProvider env))
     let body = built ^. bodyTxL
         outs = toList (body ^. outputsTxBodyL)
@@ -9094,7 +9138,7 @@ rebalanceWith env budgets extra addition built = do
         either
             (fail . ("rebalance: the balancer refused: " <>) . show)
             pure
-            (balanceTxWith params spent (CollateralUtxos []) (references <> extra) (envOwner env) Nothing template)
+            (balanceTxWith params spent (CollateralUtxos []) (references <> extra) (partyAddr party) Nothing template)
     pure (balancedTx result)
 
 -- | One measured transaction: the signed final body of a two-pass build, the units the node's evaluation gave it and the units it declares.
@@ -9132,18 +9176,19 @@ evaluates, the final pass declaring them with the repository's margin, and the f
 -}
 measureTwoPass ::
     CheckpointEnv ->
+    Party ->
     String ->
     (MarginUnits -> IO (ConwayTx, Set.Set (ConwayPlutusPurpose AsIx ConwayEra))) ->
     IO (Either String Measured)
-measureTwoPass env label build = do
+measureTwoPass env party label build = do
     outcome <- try @SomeException $ do
         (discovery, expected) <- withinSecs 90 (label <> ": build discovery binding") (build Map.empty)
-        discoveryObserved <- withinSecs 120 (label <> ": evaluate discovery binding") (evaluateTx (envProvider env) (addKeyWitness genesisSignKey discovery))
+        discoveryObserved <- withinSecs 120 (label <> ": evaluate discovery binding") (evaluateTx (envProvider env) (addKeyWitness (partyKey party) discovery))
         discoveryUnits <- requireExactAllRight (label <> ": discovery") expected discoveryObserved
         let finalBudgets = Map.map deterministicMargin discoveryUnits
         (final, finalExpected) <- withinSecs 90 (label <> ": rebuild final binding") (build finalBudgets)
         unless (finalExpected == expected) $ fail (label <> ": final purpose set changed after budget binding")
-        let signed = addKeyWitness genesisSignKey final
+        let signed = addKeyWitness (partyKey party) final
             bytes = serialize (eraProtVerLow @ConwayEra) signed
         finalObserved <- withinSecs 120 (label <> ": evaluate final binding") (evaluateTx (envProvider env) signed)
         finalUnits <- requireExactAllRight (label <> ": final") expected finalObserved
@@ -9204,7 +9249,7 @@ reportMargin limits name variant size referenceBytes observed declared =
             <> show size
             <> " (left "
             <> show (mlSize limits - toInteger size)
-            <> ") | observed memory "
+            <> ") | evaluated memory "
             <> show (exMemory observed)
             <> " (left "
             <> show (mlMemory limits - exMemory observed)
@@ -9242,7 +9287,7 @@ reportRedeemers name variant measured =
                 <> variant
                 <> " | "
                 <> Map.findWithDefault (show purpose) purpose (mdLabels measured)
-                <> " | observed "
+                <> " | evaluated "
                 <> showUnits observed
                 <> " | declared "
                 <> maybe "none" showUnits (Map.lookup purpose (mdDeclared measured))
@@ -9257,36 +9302,40 @@ the lookup once for each of the checkpoint validator and the change policy.
 -}
 measureMargins ::
     CheckpointEnv ->
+    Party ->
+    Party ->
     String ->
     RegistryRecord ->
     LookupSpike ->
-    (MarginUnits -> IO (ConwayTx, Set.Set (ConwayPlutusPurpose AsIx ConwayEra))) ->
+    (Party -> MarginBuild) ->
     IO (Maybe ([(String, MarginBuild, Measured)], ExUnits))
-measureMargins env name record spike build = do
+measureMargins env payer otherSide name record spike buildFor = do
     limits <- readMarginLimits env
+    let build = buildFor payer
     -- the control of the re-balancing: with nothing added it gives back the very bytes the library built
     (library, _) <- withinSecs 90 (name <> ": build the control") (build Map.empty)
-    again <- rebalanceWith env Map.empty [] Nothing library
+    again <- rebalanceWith env payer Map.empty [] Nothing library
     let bytesOf = serialize (eraProtVerLow @ConwayEra)
     unless (bytesOf again == bytesOf library) $
         fail (name <> ": CONTROL FAILED: re-balancing the library's transaction without the record does not reproduce it (" <> show (BSL.length (bytesOf library), BSL.length (bytesOf again)) <> " bytes)")
     dbg ("[#699] CONTROL " <> name <> ": re-balancing the library's transaction with nothing added reproduces it byte for byte (" <> show (BSL.length (bytesOf library)) <> " bytes unsigned)")
-    let withRecord budgets = do
-            (tx, expected) <- build budgets
-            tx' <- rebalanceWith env budgets [rrOutput record] Nothing tx
+    let withRecord party budgets = do
+            (tx, expected) <- buildFor party budgets
+            tx' <- rebalanceWith env party budgets [rrOutput record] Nothing tx
             pure (tx', expected)
-        withLookup scanAll budgets = do
-            (tx, expected) <- build budgets
-            tx' <- rebalanceWith env budgets [rrOutput record] (Just (LookupAddition spike record scanAll)) tx
+        withLookup scanAll party budgets = do
+            (tx, expected) <- buildFor party budgets
+            tx' <- rebalanceWith env party budgets [rrOutput record] (Just (LookupAddition spike record scanAll)) tx
             pure (tx', Set.insert lookupPurpose expected)
+        -- the variants of the table, and the one that stops at the record, whose cost depends on the place of the record and is a note beside it
         variants =
-            [ ("today", build)
-            , ("record input", withRecord)
-            , ("record input and lookup, early exit", withLookup False)
-            , ("record input and lookup, whole list", withLookup True)
+            [ ("today", True, buildFor payer)
+            , ("record input", True, withRecord payer)
+            , ("record input and lookup, whole list", True, withLookup True payer)
+            , ("record input and lookup, early exit", False, withLookup False payer)
             ]
-    measured <- forM variants $ \(variant, builder) -> do
-        result <- measureTwoPass env (name <> " / " <> variant) builder
+    measured <- forM variants $ \(variant, inTable, builder) -> do
+        result <- measureTwoPass env payer (name <> " / " <> variant) builder
         case result of
             Left failure -> dbg ("[#699] FAILED " <> name <> " | " <> variant <> " | " <> failure) >> pure Nothing
             Right m -> do
@@ -9306,24 +9355,35 @@ measureMargins env name record spike build = do
                         <> " | purposes "
                         <> show (Map.elems (mdLabels m))
                     )
-                reportRedeemers name variant m
-                reportMargin limits name variant (mdSize m) (mdReferenceBytes m) (addUnits (mdObserved m)) (addUnits (mdDeclared m))
+                if inTable
+                    then do
+                        reportRedeemers name variant m
+                        reportMargin limits name variant (mdSize m) (mdReferenceBytes m) (addUnits (mdObserved m)) (addUnits (mdDeclared m))
+                    else dbg ("[#699] NOTE " <> name <> " | " <> variant <> " (outside the table: the cost depends on the place of the record in the list) | lookup " <> showUnits (Map.findWithDefault (ExUnits 0 0) lookupPurpose (mdObserved m)))
                 pure (Just m)
     case measured of
-        [Just today, Just withInput, Just early, Just whole] -> do
+        [Just today, Just withInput, Just whole, Just early] -> do
             -- the generic shape: the record input as measured, and the lookup once for each script that would read the record
             let lookupUnits m = Map.findWithDefault (ExUnits 0 0) lookupPurpose (mdObserved m)
-                estimateOf label lookupRun = do
-                    let (observed, declared) = genericEstimate withInput lookupRun
-                    reportMargin limits name label (mdSize withInput) (mdReferenceBytes withInput + 2 * lsProgramBytes spike) (addUnits observed) (addUnits declared)
-            estimateOf "generic shape estimate, lookup early exit (record input + two lookups)" early
-            estimateOf "generic shape estimate, lookup whole list (record input + two lookups, upper bound)" whole
-            dbg ("[#699] LOOKUP " <> name <> " | early exit " <> showUnits (lookupUnits early) <> " | whole list " <> showUnits (lookupUnits whole))
-            let generic = addUnits (snd (genericEstimate withInput whole))
+                (estimated, declaredEstimate) = genericEstimate withInput whole
+            reportMargin limits name "generic shape estimate (record input and two lookups, each scanning the whole list)" (mdSize withInput) (mdReferenceBytes withInput + 2 * lsProgramBytes spike) (addUnits estimated) (addUnits declaredEstimate)
+            dbg ("[#699] LOOKUP " <> name <> " | whole list " <> showUnits (lookupUnits whole) <> " | early exit, run-dependent and outside the table " <> showUnits (lookupUnits early))
+            let generic = addUnits declaredEstimate
                 base = addUnits (mdDeclared today)
                 delta = ExUnits (fromInteger (exMemory generic - exMemory base)) (fromInteger (exSteps generic - exSteps base))
             dbg ("[#699] GENERIC-DELTA " <> name <> " | the declared units the generic shape adds to today, lookup scanning the whole list: " <> showUnits delta)
-            pure (Just (zip3 (map fst variants) (map snd variants) [today, withInput, early, whole], delta))
+            -- the other order of the inputs, a note beside the table: the payer's output sorting on the other side of the checkpoint
+            forM_ [("today", buildFor otherSide), ("record input", withRecord otherSide)] $ \(variant, builder) -> do
+                other <- measureTwoPass env otherSide (name <> " / " <> variant <> " / the payer's output sorts the other side") builder
+                dbg
+                    ( "[#699] ORDER-NOTE "
+                        <> name
+                        <> " | "
+                        <> variant
+                        <> " | the payer's output sorts on the other side of the checkpoint: "
+                        <> either id (\m -> "size " <> show (mdSize m) <> ", evaluated " <> showUnits (addUnits (mdObserved m)) <> ", declared " <> showUnits (addUnits (mdDeclared m))) other
+                    )
+            pure (Just ([("today", build, today), ("record input", withRecord payer, withInput), ("record input and lookup, early exit", withLookup False payer, early), ("record input and lookup, whole list", withLookup True payer, whole)], delta))
         _ -> pure Nothing
 
 type MarginBuild = MarginUnits -> IO (ConwayTx, Set.Set (ConwayPlutusPurpose AsIx ConwayEra))
@@ -9369,15 +9429,16 @@ authenticated configuration of the registry by reference, and the joint change r
 -}
 buildProtectedMoveTx ::
     CheckpointEnv ->
+    Party ->
     (TxIn, TxOut ConwayEra) ->
     MoveReferences ->
     ProtectedKind ->
     Tx.CheckpointMove ->
     MarginUnits ->
     IO (ConwayTx, Set.Set (ConwayPlutusPurpose AsIx ConwayEra))
-buildProtectedMoveTx env checkpointRef references kind move budgets = do
+buildProtectedMoveTx env party checkpointRef references kind move budgets = do
     params <- withinSecs 30 "query the move's protocol parameters" (queryProtocolParams (envProvider env))
-    payer <- payerOf env (ownerParty env)
+    payer <- payerOf env party
     configuration <- requireJust "the registry holds no configuration record" (envConfiguration env)
     let attested =
             Tx.AttestedReferences
@@ -9470,6 +9531,25 @@ protectedSyntheticRotation identity digits inception =
     size = BS.length (body blankSaid 0)
     raw = body (qb64Aid (blake3Hash (body blankSaid size))) size
 
+-- | The reference inputs a move reads today: the three published scripts and the registry's configuration record.
+moveReferenceIds :: CheckpointEnv -> (TxIn, TxOut ConwayEra) -> MoveReferences -> [TxIn]
+moveReferenceIds env checkpointRef references =
+    [fst checkpointRef, fst (mrFact references), fst (mrChange references)] <> map fst (maybe [] pure (envConfiguration env))
+
+{- | What a measurement of a move places on the devnet before the move is built, so that the transactions' ids, which the scripts read, are in an
+order fixed by construction: the registry record, whose id sorts ahead of every reference input of the move, and two payers whose single output
+sorts before (the order in which the scripts cost most, which the table is measured with) and after (a note beside it) the checkpoint the move spends.
+-}
+prepareMeasurement :: CheckpointEnv -> [TxIn] -> TxIn -> IO (RegistryRecord, LookupSpike, Party, Party)
+prepareMeasurement env referenceIds spent = do
+    record <- placeRegistryRecord env referenceIds
+    spike <- loadLookupSpike env
+    let before = measurementParty 0xA1
+        after = measurementParty 0xA2
+    fundMeasurementPayer env "payer before the checkpoint" before spent LT
+    fundMeasurementPayer env "payer after the checkpoint" after spent GT
+    pure (record, spike, before, after)
+
 -- | The rotation of the joint witness story, measured on its own devnet with a protected registry.
 referenceInputMarginsRotationFixture :: CheckpointEnv -> IO ()
 referenceInputMarginsRotationFixture env = do
@@ -9477,11 +9557,10 @@ referenceInputMarginsRotationFixture env = do
     (registered, checkpointRef) <- productionRegisterScenarioWithReference env opening
     references <- requireMoveReferences env
     (move, rotation) <- planProtectedMove env bytes [reEventBytes (inceptionEvidence opening)] registered
-    let build = buildProtectedMoveTx env checkpointRef references ProtectedAdvance move
-    record <- placeRegistryRecord env
-    spike <- loadLookupSpike env
-    measured <- measureMargins env "rotation (story fixture)" record spike build
-    submitMeasuredShape env "rotation (story fixture)" measured $ \txId ->
+    let builder party = buildProtectedMoveTx env party checkpointRef references ProtectedAdvance move
+    (record, spike, payer, otherSide) <- prepareMeasurement env (moveReferenceIds env checkpointRef references) (fst (checkpointUtxo registered))
+    measured <- measureMargins env payer otherSide "rotation (story fixture)" record spike builder
+    submitMeasuredShape env payer "rotation (story fixture)" measured $ \txId ->
         pollOutput (envProvider env) txId [0, 1] (holdsCheckpointToken env (rotationDatum rotation))
 
 {- | The freeze of the joint witness story, measured on its own devnet with a protected registry: the first rotation is advanced (the
@@ -9494,7 +9573,7 @@ referenceInputMarginsFreeze env = do
     references <- requireMoveReferences env
     let opened = [reEventBytes (inceptionEvidence opening)]
     (firstMove, firstRotation) <- planProtectedMove env bytes opened registered
-    firstTxId <- submitTwoPassWith env "Freeze setup Advance" (buildProtectedMoveTx env checkpointRef references ProtectedAdvance firstMove)
+    firstTxId <- submitTwoPassWith env "Freeze setup Advance" (buildProtectedMoveTx env (ownerParty env) checkpointRef references ProtectedAdvance firstMove)
     firstUtxo <-
         pollOutput (envProvider env) firstTxId [0, 1] (holdsCheckpointToken env (rotationDatum firstRotation))
             >>= requireJust "Freeze setup Advance did not settle"
@@ -9513,16 +9592,19 @@ referenceInputMarginsFreeze env = do
                 , Tx.moveOutgoingReceipts = rotationOutgoingReceipts secondRotation
                 , Tx.movePayee = envOwner env
                 }
-        build = buildProtectedMoveTx env checkpointRef references ProtectedFreeze move
-    record <- placeRegistryRecord env
-    spike <- loadLookupSpike env
-    measured <- measureMargins env "freeze (story fixture)" record spike build
-    submitMeasuredShape env "freeze (story fixture)" measured $ \txId ->
+        builder party = buildProtectedMoveTx env party checkpointRef references ProtectedFreeze move
+    (record, spike, payer, otherSide) <- prepareMeasurement env (moveReferenceIds env checkpointRef references) (fst (checkpointUtxo advanced))
+    measured <- measureMargins env payer otherSide "freeze (story fixture)" record spike builder
+    submitMeasuredShape env payer "freeze (story fixture)" measured $ \txId ->
         pollOutput (envProvider env) txId [0, 1] (holdsCheckpointToken env rotated)
 
-{- | The rotation with the largest denominators that fits a transaction today at the submission's margin, under the same protection:
-the synthetic rotations of 'largeDenominatorJourney' over an inception with five witnesses, evaluated from the smallest of the scan to the
-largest admitted, the largest that fits taken, then measured in every variant.
+-- | The denominator digits of the rotation the table is measured at: it fits today, with the margin a submission declares, in every run of this measurement seen.
+largestRotationDigits :: Int
+largestRotationDigits = 487
+
+{- | The rotation of 'largestRotationDigits' denominator digits over an inception under five witnesses that all receipt it, the shape of the
+joint witness story, measured in every variant. The digits are fixed by the command. The sweep that follows is a note: the largest rotation that
+fits at the submission's margin depends on the order of the transaction ids of the run, so the boundary it finds is labelled run-dependent.
 -}
 referenceInputMarginsRotationLargest :: CheckpointEnv -> IO ()
 referenceInputMarginsRotationLargest env = do
@@ -9546,71 +9628,49 @@ referenceInputMarginsRotationLargest env = do
                     , Tx.movePayee = envOwner env
                     }
                 )
-        buildAt digits budgets = do
+        buildAt digits party budgets = do
             (_, move) <- moveAt digits
-            buildProtectedMoveTx env checkpointRef references ProtectedAdvance move budgets
-        fitsAt digits = do
-            (tx, expected) <- buildAt digits Map.empty
-            observed <- withinSecs 120 ("evaluate the rotation of " <> show digits <> " digits") (evaluateTx (envProvider env) (addKeyWitness genesisSignKey tx))
-            let units = rights (Map.elems observed)
-                ExUnits marginMemory marginSteps = foldr (addExUnits . deterministicMargin) (ExUnits 0 0) units
-                complete = all (either (const False) (const True)) (Map.elems observed) && Map.keysSet observed == expected
-                fits = complete && marginMemory <= limitMemory && marginSteps <= limitSteps
-            dbg ("[#699] SWEEP rotation of " <> show digits <> " digits: " <> (if fits then "fits" else "does not fit") <> " at the submission's margin (declared " <> show (marginMemory, marginSteps) <> ")")
-            pure (fits, ExUnits marginMemory marginSteps)
-    scanned <- traverse (\d -> (,) d <$> fitsAt d) (filter (<= rotationDigits) [100, 300, 500, 550, 600, 650, rotationDigits])
-    let lastFit = maximum (1 : [d | (d, (True, _)) <- scanned])
-    swept <- traverse (\d -> (,) d <$> fitsAt d) (filter (<= rotationDigits) [min 540 lastFit .. rotationDigits])
-    sweptDigits <- case [d | (d, (True, _)) <- swept] of
-        [] -> fail "no rotation of the sweep fits a transaction at the submission's margin"
-        fitting -> pure (maximum fitting)
-    -- the sweep judges the discovery body (declared at the default budgets); the transaction a submission sends is the final body, whose units can
-    -- differ a little (it declares the units in its own context). The rotation taken is the largest whose final body, as a submission builds it, fits.
-    let settles d = do
-            outcome <- measureTwoPass env ("the rotation of " <> show d <> " digits as a submission builds it") (buildAt d)
+            buildProtectedMoveTx env party checkpointRef references ProtectedAdvance move budgets
+    (record, spike, payer, otherSide) <- prepareMeasurement env (moveReferenceIds env checkpointRef references) (fst (checkpointUtxo registered))
+    unless (largestRotationDigits <= rotationDigits) $ fail "the fixed digit count is above the largest the event cap admits"
+    -- the note: where the boundary of this run lies, at the submission's margin, judged on the final body of a submission
+    let finalBody digits = do
+            outcome <- measureTwoPass env payer ("the rotation of " <> show digits <> " digits as a submission builds it") (buildAt digits payer)
             let ExUnits declaredMemory declaredSteps = either (const (ExUnits (limitMemory + 1) (limitSteps + 1))) (addUnits . mdDeclared) outcome
-            dbg ("[#699] FINAL-BODY rotation of " <> show d <> " digits: " <> either id (\m -> "size " <> show (mdSize m) <> ", declared " <> show (declaredMemory, declaredSteps)) outcome)
-            pure (declaredMemory <= limitMemory && declaredSteps <= limitSteps)
-        descend d
-            | d <= 1 = pure d
-            | otherwise = settles d >>= \ok -> if ok then pure d else descend (d - 1)
-    digits <- descend sweptDigits
+            pure (declaredMemory <= limitMemory && declaredSteps <= limitSteps, ExUnits declaredMemory declaredSteps)
+    swept <- traverse (\d -> (,) d <$> finalBody d) [455 .. min 495 rotationDigits]
     dbg
-        ( "[#699] LARGEST the largest rotation that fits at the submission's margin has "
-            <> show digits
-            <> " digits (the largest admitted has "
-            <> show rotationDigits
-            <> "); does not fit: "
-            <> show [d | (d, (False, _)) <- swept]
+        ( "[#699] SWEEP-NOTE (run-dependent, outside the table) the largest rotation that fits at the submission's margin in this run: "
+            <> show (maximum (0 : [d | (d, (True, _)) <- swept]))
+            <> " digits; the rotation the table is measured at has "
+            <> show largestRotationDigits
+            <> "; the product states a limit of "
+            <> show rotationDenominatorLimit
         )
-    (successor, _) <- moveAt digits
-    record <- placeRegistryRecord env
-    spike <- loadLookupSpike env
-    let build = buildAt digits
-        name = "rotation (largest that fits, " <> show digits <> " digits)"
-    measured <- measureMargins env name record spike build
-    -- the generic shape's cutoff, derived from the sweep and the units it was measured to add (the lookup scanning the whole list): the largest
-    -- rotation of the sweep whose declared units, with that addition, still fit; an estimate, not an evaluated transaction
+    (successor, _) <- moveAt largestRotationDigits
+    let name = "rotation (" <> show largestRotationDigits <> " digits)"
+    measured <- measureMargins env payer otherSide name record spike (buildAt largestRotationDigits)
+    -- the generic shape's boundary of this run, derived from the sweep and the units the generic shape was measured to add; not an evaluated transaction
     forM_ measured $ \(_, ExUnits addMemory addSteps) ->
         dbg
-            ( "[#699] GENERIC-CUTOFF the largest rotation of the sweep that fits at the submission's margin once the generic shape's addition is counted (derived, not evaluated): "
+            ( "[#699] SWEEP-NOTE (run-dependent, outside the table, derived and not evaluated) the largest rotation of the sweep that fits once the generic shape's addition is counted: "
                 <> show (maximum (0 : [d | (d, (_, ExUnits m s)) <- swept, toInteger m + toInteger addMemory <= toInteger limitMemory, toInteger s + toInteger addSteps <= toInteger limitSteps]))
-                <> " digits; the product states a limit of "
-                <> show rotationDenominatorLimit
+                <> " digits"
             )
-    submitMeasuredShape env name measured $ \txId ->
+    submitMeasuredShape env payer name measured $ \txId ->
         pollOutput (envProvider env) txId [0, 1] (holdsCheckpointToken env successor)
 
 {- | Submit the most loaded variant whose size and declared units fit the node's limits (the record input and the lookup scanning the whole
-list when they fit), so that the numbers are those of a transaction the node accepts, and read its successor back.
+list when they fit), so that the transaction is one the node accepts, and read its successor back.
 -}
 submitMeasuredShape ::
     CheckpointEnv ->
+    Party ->
     String ->
     Maybe ([(String, MarginBuild, Measured)], ExUnits) ->
     (TxId -> IO (Maybe (TxIn, TxOut ConwayEra))) ->
     IO ()
-submitMeasuredShape env name measured settled = case measured of
+submitMeasuredShape env payer name measured settled = case measured of
     Just (variants, _) -> do
         limits <- readMarginLimits env
         let fits (_, _, m) =
@@ -9620,7 +9680,7 @@ submitMeasuredShape env name measured settled = case measured of
             [] -> dbg ("[#699] SUBMIT " <> name <> ": nothing submitted, no variant fits the limits")
             (label, builder, _) : _ -> do
                 dbg ("[#699] SUBMIT " <> name <> ": submitting the most loaded variant that fits the limits: " <> label)
-                txId <- submitTwoPassWith env (name <> " / " <> label) builder
+                txId <- submitTwoPassBy payer env (name <> " / " <> label) builder
                 _ <- settled txId >>= requireJust (name <> ": the successor did not settle")
                 dbg ("[#699] SUBMIT " <> name <> ": the node accepted the transaction (" <> label <> "), tx " <> show txId)
     Nothing -> dbg ("[#699] SUBMIT " <> name <> ": nothing submitted, a variant was not measured")

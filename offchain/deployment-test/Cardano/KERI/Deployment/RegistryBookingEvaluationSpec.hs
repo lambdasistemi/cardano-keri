@@ -348,7 +348,7 @@ spec = describe "#559 the booking transaction, evaluated by the ledger" $ do
         it "is refused by the application's spend when the interval starts before the deadline" $ do
             params <- parameters
             s <- scenarioWith publish single
-            early <- returnOf s (returnValidity{lowerSlot = SlotNo 1_030, upperSlot = SlotNo 1_050, lowerPosixMs = upperPosixMs interval + 5_000, upperPosixMs = upperPosixMs interval + 25_000})
+            early <- returnOf s (returnValidity{lowerSlot = SlotNo 1_030, lowerPosixMs = upperPosixMs interval + 5_000})
             tx <- returnOf s returnValidity
             returnNegative params s tx (const early) (\t -> t ^. bodyTxL . vldtTxBodyL)
     describe "a refusal counts only when the intended script ran and failed" $ do

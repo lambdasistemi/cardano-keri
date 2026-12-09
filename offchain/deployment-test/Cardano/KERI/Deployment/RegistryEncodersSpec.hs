@@ -462,6 +462,8 @@ seedExamples = describe "the seed of a registry" $ do
     it "refuses a negative output index and a transaction id that is not 32 bytes, by name" $ do
         seedInput (K.OutputReference tx (-1)) `shouldSatisfy` refusedWith "seed-index-out-of-range"
         seedInput (K.OutputReference (BS.take 31 tx) 0) `shouldSatisfy` refusedWith "seed-transaction-id-malformed"
+        seedInput (K.OutputReference (tx <> "\x21") 0) `shouldSatisfy` refusedWith "seed-transaction-id-malformed"
+        seedInput (K.OutputReference tx 0) `shouldBe` Right (ledgerInput tx 0)
     it "gives the state token name of a seed that is an output, and refuses the name of one that is not" $ do
         fmap hexOf (stateTokenName (K.OutputReference tx 65_535)) `shouldBe` Right (nameHex (SP.stateTokenName (ledgerInput tx 65_535)))
         stateTokenName (K.OutputReference tx 65_536) `shouldSatisfy` refusedWith "seed-index-out-of-range"

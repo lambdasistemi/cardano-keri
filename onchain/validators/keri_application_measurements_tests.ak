@@ -31,6 +31,9 @@ use cardano_keri/checkpoint/observer.{
   ObserverClaim, ObserverEnvelope, observe_advance, observe_register,
 }
 use cardano_keri/checkpoint/registration_vectors as vec
+use cardano_keri/testing/registry_fixture.{
+  active_name_of_key, application_policy, registry_name, state_policy,
+}
 use checkpoint_observer
 use checkpoint_register
 use freeze_fixture.{
@@ -48,9 +51,6 @@ use keri_application_requests.{
   fold_tx, holding_output, pending_reference, reference, registry, return_tx,
   returned, termination, termination_booking, termination_booking_tx,
   termination_tx,
-}
-use registry_fixture.{
-  active_name_of_key, application_policy, registry_name, state_policy,
 }
 use topup_fixture.{topup_redeemer}
 

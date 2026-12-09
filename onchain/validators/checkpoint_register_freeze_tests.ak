@@ -32,6 +32,12 @@ use cardano_keri/checkpoint/message.{qb64_aid}
 use cardano_keri/checkpoint/observer.{
   ObserverClaim, ObserverEnvelope, observe_freeze,
 }
+use cardano_keri/testing/registry_fixture.{
+  Nothing, OtherKey, OtherRegistryName, OtherStatePolicy, QuantityTwo,
+  RetiredRegisterToken, application_policy, holding, registry_name,
+  representative, staked, state_policy, with_input_token, with_successor_address,
+  with_successor_token,
+}
 use checkpoint_observer
 use checkpoint_register
 use event_attestation
@@ -44,12 +50,6 @@ use freeze_fixture.{
   parts, paying_case, pending_data, policy, premium, rotated, rotation,
   spending_case, spent, spent_keys, spent_ref, token_value, under_receipted,
   under_signed, unevidenced, unit, v1_data, v2_data,
-}
-use registry_fixture.{
-  Nothing, OtherKey, OtherRegistryName, OtherStatePolicy, QuantityTwo,
-  RetiredRegisterToken, application_policy, holding, registry_name,
-  representative, staked, state_policy, with_input_token, with_successor_address,
-  with_successor_token,
 }
 
 // The validators are called here: a fixture module cannot import them.

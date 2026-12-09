@@ -796,12 +796,14 @@ use cardano_keri/checkpoint/deposit.{
 }
 use cardano_keri/checkpoint/deposit_vectors as vec
 use cardano_keri/checkpoint/threshold.{Unweighted}
+use cardano_keri/testing/registry_fixture.{
+  application_policy, registry_name, state_policy,
+}
 use checkpoint_register
 use deposit_fixture.{Case, vector_case}
 use freeze_fixture.{
   advance_hash, d_reg, enforcement_hash, entitlement_hash, freeze_bond, premium,
 }
-use registry_fixture.{application_policy, registry_name, state_policy}
 
 fn run_spend(c: Case) -> Bool {
   checkpoint_register.checkpoint_register.spend(

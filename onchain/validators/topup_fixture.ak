@@ -38,6 +38,7 @@ use cardano_keri/checkpoint/registration.{
 use cardano_keri/checkpoint/registration_vectors as reg_vec
 use cardano_keri/checkpoint/spelling_fixture.{qualified_keys}
 use cardano_keri/checkpoint/threshold.{Unweighted}
+use cardano_keri/testing/registry_fixture.{active_name, state_policy}
 use deposit_fixture
 use freeze_fixture.{
   Freeze, advance_hash, floor_frozen, floor_unfrozen, freeze_bond, freeze_tx,
@@ -45,7 +46,6 @@ use freeze_fixture.{
   premium, refund_pkh, registered_at, rotated, rotation, spent, spent_keys,
   spent_ref, token_value, unit,
 }
-use registry_fixture.{active_name, state_policy}
 
 // ---------------------------------------------------------------------
 // The version 2 live datum, built field by field

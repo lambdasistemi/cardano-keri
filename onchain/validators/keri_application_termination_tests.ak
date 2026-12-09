@@ -14,6 +14,9 @@ use cardano_keri/application/action.{
 }
 use cardano_keri/application/configuration_vectors as cfg
 use cardano_keri/application/row_vectors as rows
+use cardano_keri/testing/registry_fixture.{
+  application_policy, registry_name, state_policy,
+}
 use checkpoint_register
 use freeze_fixture.{
   advance_hash, d_reg, enforcement_hash, entitlement_hash, freeze_bond,
@@ -26,7 +29,6 @@ use keri_application_requests.{
   donation_of, fold, fold_tx, termination, termination_booking,
   termination_booking_tx, termination_tx,
 }
-use registry_fixture.{application_policy, registry_name, state_policy}
 
 fn accepts(tx: Transaction) -> Bool {
   requests.accepts(run_mint, run_spend, tx)

@@ -1650,7 +1650,11 @@
                   reason = "run by nix run .#follower-e2e (just ci-live), not by a hosted job"; }
                 { fragment = "#351 measurement: ";
                   reason = "a timing measurement, run by nix run .#e2e-registry-timing"; }
-                { fragment = "#699 measurement: ";
+                { fragment = "#699 measurement: the margins of a rotation and a freeze with one more reference input / the rotation of the story fixture";
+                  reason = "a measurement of the margins of a rotation and a freeze with one more reference input, run by nix run .#e2e-reference-input-margins"; }
+                { fragment = "#699 measurement: the margins of a rotation and a freeze with one more reference input / the rotation of 487 digits";
+                  reason = "a measurement of the margins of a rotation and a freeze with one more reference input, run by nix run .#e2e-reference-input-margins"; }
+                { fragment = "#699 measurement: the margins of a rotation and a freeze with one more reference input / the freeze of the story fixture";
                   reason = "a measurement of the margins of a rotation and a freeze with one more reference input, run by nix run .#e2e-reference-input-margins"; }
                 { fragment = "#607 the signed exports of the spellings keripy admits";
                   reason = "run by no job and no app: https://github.com/lambdasistemi/cardano-keri/issues/642"; }

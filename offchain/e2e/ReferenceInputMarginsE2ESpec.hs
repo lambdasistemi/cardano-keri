@@ -27,7 +27,7 @@ spec = describe "#699 measurement: the margins of a rotation and a freeze with o
             referenceInputMarginsRotationFixture
     around stagedProtectedCheckpointDevnet $
         it
-            "the largest rotation that fits at the submission's margin: today, with the registry record as one more reference input, and with the lookup"
+            "the rotation of 487 digits: today, with the registry record as one more reference input, and with the lookup"
             referenceInputMarginsRotationLargest
     around stagedProtectedCheckpointDevnet $
         it

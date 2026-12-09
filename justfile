@@ -45,92 +45,20 @@ deployment-unit match="":
     fi
     cd offchain && nix run --quiet --no-write-lock-file .#deployment-tests -- "${args[@]}"
 
-# Run checkpoint indexer codec tests (executes the binary).
-indexer-unit:
-    cd offchain && nix run --quiet --no-write-lock-file .#indexer-tests
-
-# #177 Slice 1: run the packaged ckeri status/backend --help surface and
-# fork-retirement absence checks through one strict-PATH app (node-free,
-# deterministic).
+# Run the focused cli-tests suite plus the packaged ckeri status/checkpoint
+# --help surface and the absence of the first deployment's commands and flags
+# through one strict-PATH app (node-free, deterministic).
 backend-check:
     cd offchain && nix run --quiet --no-write-lock-file .#backend-check
 
-# #177 Slice 2: exercise the deterministic transcript validator and every
-# approved negative control. Live raw-file reconciliation remains an explicit
-# validator invocation because CI has no ticket-runtime captures.
-backend-transcript-check:
-    ./scripts/test-backend-status-transcripts.sh
-    ./scripts/check-backend-status-transcripts.sh --transcript deploy/preprod/m1-backend-status-acceptance.txt
-    nix run --quiet --no-write-lock-file path:./offchain#backend-transcript-check
-    nix build --quiet --no-write-lock-file --no-link path:./offchain#checks.x86_64-linux.backend-transcript-check
-
-# #181 Slice 1: coherent input/runtime seam focused tests — plural payer
-# addresses through one engine transaction (payerUtxosTx) and the
-# indexer-neutral TransactionRuntime call-order/fail-closed/signing proofs.
+# #181 Slice 1: the TransactionRuntime call-order/fail-closed/signing proofs.
 transaction-path-check:
     cd offchain && nix develop --quiet --no-write-lock-file -c cabal test deployment-tests -O0 \
         --test-options='--match "classifyEvaluation" --match "signWithCardanoCliKey" --match "runTransactionOperation"'
-    cd offchain && nix develop --quiet --no-write-lock-file -c cabal test indexer-tests -O0 \
-        --test-options='--match "payerUtxosTx"'
 
-# #181 Slice 2B: focused in-process Publisher migration.
-# The focused executable fails closed on a matcher selecting zero examples and
-# applies a restricted-PATH control: the suite runs with cardano-cli absent, and a
-# command -v cardano-cli probe records that absence before the suite starts so
-# "publishes without cardano-cli" is non-vacuous. The paired
-# RestrictedPathSpec positive control proves the restriction mechanism can
-# detect presence. Gate-visible recipe name: publisher-path-check:
-publisher-path-check matcher="":
-    #!/usr/bin/env bash
-    set -euo pipefail
-    restricted_path="$(dirname "$(command -v nix)")"
-    echo "publisher-path-check: PATH=$restricted_path"
-    if PATH="$restricted_path" command -v cardano-cli >/dev/null 2>&1; then
-        echo "publisher-path-check: cardano-cli is reachable under the restricted PATH; the control is not meaningful" >&2
-        exit 1
-    fi
-    echo "publisher-path-check: cardano-cli absent from the restricted PATH (expected)"
-    matcher='{{ matcher }}'
-    test_options=()
-    if [[ -n "$matcher" ]]; then
-        test_options+=("--test-option=--match=$matcher")
-    fi
-    cd offchain
-    PATH="$restricted_path" nix develop --quiet --no-write-lock-file -c cabal test publisher-migration-tests -O0 \
-        --test-show-details=direct "${test_options[@]}"
-
-# #181 Slice 3: focused endpoint-board post/update/retire restricted-PATH proof.
-board-path-check matcher="":
-    #!/usr/bin/env bash
-    set -euo pipefail
-    restricted_path="$(dirname "$(command -v nix)")"
-    echo "board-path-check: PATH=$restricted_path"
-    if PATH="$restricted_path" command -v cardano-cli >/dev/null 2>&1; then
-        echo "board-path-check: cardano-cli is reachable under the restricted PATH; the control is not meaningful" >&2
-        exit 1
-    fi
-    echo "board-path-check: cardano-cli absent from the restricted PATH (expected)"
-    matcher='{{ matcher }}'
-    test_options=()
-    if [[ -n "$matcher" ]]; then
-        test_options+=("--test-option=--match=$matcher")
-    fi
-    cd offchain
-    PATH="$restricted_path" nix develop --quiet --no-write-lock-file -c cabal test board-migration-tests -O0 \
-        --test-show-details=direct "${test_options[@]}"
-
-# #181 Slice 2: static guard proving Publisher/Registration own no
-# subprocess/cardano-cli transaction path, proven able to fail against its
-# own positive-control fixture before trusting a clean scan of the real
-# source.
-deploy-register-no-cli-guard:
-    ./scripts/check-deploy-register-no-cli.sh
-
-# #181 Slice 4: production CLI composition under a PATH containing Nix but no
-# cardano-cli. The source guard first proves its scanner against a deliberate
-# shell-out fixture; the packaged executable's complete Nix closure is checked
-# before it evaluates and renders help in the same restricted environment used
-# by the earlier per-operation checks.
+# Production CLI composition under a PATH containing Nix but no cardano-cli:
+# the packaged executable's complete Nix closure is checked before it evaluates
+# and renders help in the same restricted environment.
 cli-composition-path-check:
     #!/usr/bin/env bash
     set -euo pipefail
@@ -144,22 +72,10 @@ cli-composition-path-check:
         exit 1
     fi
     echo "cli-composition-path-check: cardano-cli absent from the restricted PATH (expected)"
-    ./scripts/check-deploy-register-no-cli.sh
     package="$(PATH="$restricted_path" nix build --quiet --no-link --no-write-lock-file --print-out-paths ./offchain#ckeri)"
     ./scripts/check-ckeri-closure-no-cli.sh "$package/bin/ckeri"
     PATH="$restricted_path" nix run --quiet --no-write-lock-file ./offchain#ckeri -- --help >/dev/null
     echo "cli-composition-path-check: packaged ckeri closure is clean and rendered help without cardano-cli"
-
-# #176 Slice 1: run the query-endpoint contract suite (application-level
-# JSON/freshness/transaction-count/board-authenticity tests).
-query-endpoint-check:
-    cd offchain && nix run --quiet --no-write-lock-file .#query-endpoint-check
-
-# #176 Slice 1: static guard proving the query HTTP layer owns no mutable
-# derived state (FR-4), proven able to fail against its own positive-control
-# fixture before trusting a clean scan of the real source.
-query-endpoint-cache-guard:
-    ./scripts/check-query-endpoint-cache.sh
 
 # #257 lasting focused recipe: the provider-neutral chain-query algebra, its
 # #257: flake-owned check (offchain/flake.nix checks.<system>.query-algebra /
@@ -167,17 +83,6 @@ query-endpoint-cache-guard:
 # preflight + focused proof suite, not just a manually-run justfile body.
 query-algebra-check:
     cd offchain && nix run --quiet --no-write-lock-file .#query-algebra
-
-# #240 T240-S1-13 lasting focused recipe: the permanent provider-free
-# local-write-path family gate (five base-oracle capture suites plus the
-# local write-path atomicity/reference-derivation/settlement proof, all
-# GREEN, non-zero example counts). Flake-owned check
-# (offchain/flake.nix checks.<system>.local-write-path-check /
-# apps.<system>.local-write-path-check) so `nix flake check` actually
-# executes it. This is the exact recipe name gate.sh's own preflight
-# (S240-1) requires `just --list` to contain.
-local-write-path-check:
-    cd offchain && nix run --quiet --no-write-lock-file .#local-write-path-check
 
 # Audit exact production UPLC extraction and the complete pinned Blaster graph.
 blaster:
@@ -212,10 +117,6 @@ check-advance-acceptance:
 check-close-acceptance:
     ./scripts/check-close-acceptance-transcript.sh
 
-# Check the raw two-seat endpoint-board journey and lifecycle evidence
-check-board-acceptance:
-    ./scripts/check-board-acceptance-transcripts.sh
-
 # Build the whole offchain project (incl. e2e test component) from the dev shell,
 # CHaP-offline via the Nix-local CHaP repo (issue #99 S9c) — no fetch of the
 # secure https CHaP index (hackage over http + the git SRPs stay live). `cabal
@@ -234,24 +135,6 @@ e2e:
 # Run only the #136 register-small vertical.
 e2e-checkpoint:
     cd offchain && nix run --quiet --no-write-lock-file .#e2e
-
-# #175 live composition smoke: devnet up, post a real checkpoint
-# registration, follow it over a real N2C socket, read it back from the
-# follower store and match the datum. Always visible via `just --list` on
-# every platform; the recipe itself decides support, never a silent Nix
-# conditional. Linux/x86_64-only (spawns a real cardano-node) — elsewhere it
-# fails loudly with a clear message instead of vanishing.
-ci-live:
-    #!/usr/bin/env bash
-    set -euo pipefail
-    case "$(uname -s)-$(uname -m)" in
-        Linux-x86_64) ;;
-        *)
-            echo "ci-live: #175 follower live smoke requires Linux/x86_64 (spawns a real cardano-node); unsupported on $(uname -s)-$(uname -m)" >&2
-            exit 1
-            ;;
-    esac
-    cd offchain && nix run --quiet --no-write-lock-file .#follower-e2e
 
 # --- checkpoint fixtures (#68) ---
 
@@ -662,7 +545,7 @@ ci-onchain: format-check-onchain check-onchain measure-enforcement measure-hash-
 ci-blake3: compiler-check-blake3 format-check-blake3 check-blake3
 
 # Offchain CI gate (mirrors the Offchain + Dev shell jobs)
-ci-offchain: build-offchain unit deployment-unit indexer-unit query-algebra-check local-write-path-check backend-check backend-transcript-check query-endpoint-check query-endpoint-cache-guard check-keripy-admission check-ckeri-cli check-register-acceptance check-advance-acceptance check-close-acceptance check-board-acceptance hlint format-check-offchain devshell-offchain check-checkpoint-vectors check-enforcement-vectors check-registration-vectors check-advance-vectors check-freeze-bond-vectors check-freeze-vectors check-deposit-vectors check-migration-types-vectors check-bounty-commitment-vectors check-bounty-entitlement-vectors check-grammar-regeneration check-lean-traceability check-blaster-identity-consistency check-version-remnant-sweep
+ci-offchain: build-offchain unit deployment-unit query-algebra-check backend-check check-keripy-admission check-ckeri-cli check-register-acceptance check-advance-acceptance check-close-acceptance hlint format-check-offchain devshell-offchain check-checkpoint-vectors check-enforcement-vectors check-registration-vectors check-advance-vectors check-freeze-bond-vectors check-freeze-vectors check-deposit-vectors check-migration-types-vectors check-bounty-commitment-vectors check-bounty-entitlement-vectors check-grammar-regeneration check-lean-traceability check-blaster-identity-consistency check-version-remnant-sweep
 
 # #259: shared flake-lock guard — declared/locked reconciliation, justfile +
 # workflow invocation guarding, and caller parity (INV-259-PARITY: required

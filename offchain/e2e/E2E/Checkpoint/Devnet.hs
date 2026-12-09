@@ -19,7 +19,6 @@ module E2E.Checkpoint.Devnet (
     pollAttempts,
     stagedCheckpointDevnet,
     stagedProtectedCheckpointDevnet,
-    stagedCheckpointDevnetSocket,
     registerObserverStakeCredential,
     resolveAttestedBlueprintPath,
     assertGenesisAdmitsValidityWindow,
@@ -136,28 +135,19 @@ import Cardano.Ledger.Mary.Value (
 import Cardano.Ledger.Plutus.ExUnits (ExUnits (..))
 import Cardano.Ledger.Plutus.Language (Language (PlutusV3))
 import Cardano.Ledger.TxIn (TxId (..), TxIn (..))
-import Cardano.Node.Client.E2E.Devnet (withCardanoNode)
-import Cardano.Node.Client.E2E.Governance (enactPV11Transition)
 import Cardano.Node.Client.E2E.Setup (
     DevnetConfig (devnetTargetPV),
     TargetPV (PV11),
     addKeyWitness,
     assertPV11Enacted,
     defaultDevnetConfig,
-    devnetMagic,
     genesisAddr,
-    genesisDir,
     genesisSignKey,
     keyHashFromSignKey,
     mkSignKey,
     withDevnetConfig,
  )
 import Cardano.Node.Client.Ledger (ConwayTx)
-import Cardano.Node.Client.N2C.Connection (
-    newLSQChannel,
-    newLTxSChannel,
-    runNodeClient,
- )
 import Cardano.Node.Client.N2C.Provider (mkN2CProvider)
 import Cardano.Node.Client.N2C.Submitter (mkN2CSubmitter)
 import Cardano.Node.Client.N2C.Types (LSQChannel, LTxSChannel)
@@ -171,8 +161,7 @@ import Cardano.Tx.Balance (
     computeScriptIntegrity,
  )
 import Control.Concurrent (threadDelay)
-import Control.Concurrent.Async (async, cancel)
-import Control.Exception (finally, throwIO)
+import Control.Exception (throwIO)
 import Control.Monad (unless, when)
 import Data.Aeson (Value (..), eitherDecodeFileStrict)
 import Data.Aeson.Key qualified as Key
@@ -323,35 +312,6 @@ stagedCheckpointDevnetWith terms action = do
         $ withDevnetConfig
             defaultDevnetConfig{devnetTargetPV = PV11}
         $ \lsq ltxs -> setupCheckpointEnv terms blueprintPath lsq ltxs action
-
-{- | Like 'stagedCheckpointDevnet' but also hands the caller the devnet's real
-N2C socket path, needed by a consumer that brings its own client up against
-the same node (#175's live follower composition smoke).
-
-Uses the plain, non-restartable 'withCardanoNode' bracket — the same PV11 +
-N2C bring-up 'withDevnetConfig' performs internally, just with the socket
-exposed. No restart, pause, or signal capability is exposed: the retained
-SC-1 leg needs none of it.
--}
-stagedCheckpointDevnetSocket ::
-    (FilePath -> CheckpointEnv -> IO a) -> IO a
-stagedCheckpointDevnetSocket action = do
-    hSetBuffering stdout LineBuffering
-    hSetBuffering stderr LineBuffering
-    blueprintPath <- resolveAttestedBlueprintPath
-    assertPinnedPv11Fixture
-    gDir <- genesisDir
-    withinSecs 600 "follower withDevnet+socket" $
-        withCardanoNode gDir $
-            \sock _startMs -> do
-                lsq <- newLSQChannel 16
-                ltxs <- newLTxSChannel 16
-                client <- async $ runNodeClient devnetMagic sock lsq ltxs
-                ( do
-                        enactPV11Transition lsq ltxs
-                        setupCheckpointEnv checkpointJourneyTerms blueprintPath lsq ltxs (action sock)
-                    )
-                    `finally` cancel client
 
 {- | The blueprint of the attested generation, the registry the journeys run on: the policies carry the reader the
 builders write for, and the earlier generation's scripts reject what the builders write (NOTE-136: that registry is

@@ -43,7 +43,6 @@ module Cardano.KERI.ChainQuery.Koios (
     queryTip,
     queryTransactionInfo,
     queryUtxoInfo,
-    matchesReference,
 
     -- * Extended-response decode
     decodeExtendedUtxoJson,
@@ -56,15 +55,7 @@ module Cardano.KERI.ChainQuery.Koios (
     koiosCurrentCheckpoint,
     koiosLiveCheckpoints,
     isTerminationPendingUtxo,
-    queryActiveCheckpoint,
-    resolveActiveCheckpoint,
     latestMintingTransaction,
-
-    -- * Board catalog discovery (moved from the former
-
-    -- @Cardano.KERI.Deployment.EndpointBoard.queryBoardCatalog@)
-    koiosBoardCatalog,
-    queryBoardCatalog,
 
     -- * Interpreter
     koiosInterpreter,
@@ -82,8 +73,6 @@ import Cardano.KERI.ChainQuery.Interpreter (ChainQueryInterpreter, chainQueryInt
 import Cardano.KERI.ChainQuery.PlutusJson (plutusDataFromJson)
 import Cardano.KERI.ChainQuery.Types (
     ActiveCheckpoint (..),
-    BoardEntry (..),
-    BoardLocator (..),
     ChainAsset (..),
     ChainAssetUtxo (..),
     ChainQueryError (..),
@@ -94,16 +83,9 @@ import Cardano.KERI.ChainQuery.Types (
     QuerySource (SourceKoios),
     SnapshotConsistency (LegacySequential),
     parseExtendedChainAssetUtxo,
-    validBoardLocator,
     validCheckpointLocator,
     validPayerAddresses,
     validReferenceHashes,
- )
-import Cardano.KERI.Deployment.EndpointBoard (resolveBoardCatalog)
-import Cardano.KERI.Deployment.Manifest (
-    CheckpointInfo (..),
-    Manifest (..),
-    Reference (..),
  )
 import Control.Monad (unless)
 import Data.Aeson (
@@ -344,12 +326,6 @@ queryUtxoInfo baseUrl token refs = do
   where
     renderRef (txId, index) = txId <> "#" <> T.pack (show index)
 
-matchesReference :: Text -> Reference -> (Text, Text, Int) -> Bool
-matchesReference scriptHash reference (candidateHash, candidateTxId, candidateIndex) =
-    candidateHash == scriptHash
-        && candidateTxId == referenceTxId reference
-        && candidateIndex == referenceIndex reference
-
 integerTextField :: Object -> Key -> Parser Integer
 integerTextField objectValue field = do
     spelling <- objectValue .: field
@@ -391,27 +367,6 @@ assembleReferences discovered extended = traverse assembleOne discovered
             _ ->
                 Left (ProviderFailure ("utxo_info returned duplicate rows for " <> txId))
 
-koiosBoardCatalog :: Text -> Maybe KoiosToken -> BoardLocator -> IO (Either ChainQueryError [BoardEntry])
-koiosBoardCatalog baseUrl token locator =
-    case validBoardLocator locator of
-        Left err -> pure (Left err)
-        Right () -> do
-            utxos <- queryAddressUtxos baseUrl token (boardLocatorAddress locator)
-            pure $
-                first (DecodingFailure . T.pack) $
-                    resolveBoardCatalog (boardLocatorPolicyId locator) (boardLocatorAddress locator) utxos
-
-{- | @Text@\/@Text@-shaped, IO-throwing compatibility wrapper for the
-pre-#257 caller ("Cardano.KERI.CLI.Backend.Koios", the #176\/#177
-status-endpoint backend — a different write verb, untouched by #257's
-registration migration). Moved here unchanged (module relocation only)
-from the former @Cardano.KERI.Deployment.EndpointBoard.queryBoardCatalog@.
--}
-queryBoardCatalog :: Text -> Maybe KoiosToken -> Text -> Text -> IO [BoardEntry]
-queryBoardCatalog baseUrl token policy markerAddress =
-    koiosBoardCatalog baseUrl token (BoardLocator policy markerAddress)
-        >>= either (fail . show) pure
-
 {- | The current checkpoint UTxO for one AID (Koios @asset_utxos@ filtered
 to the checkpoint's derived asset name). More than one live output is
 reported ambiguous, never silently narrowed.
@@ -437,28 +392,6 @@ koiosCurrentCheckpoint baseUrl token locator aid =
                         first (DecodingFailure . T.pack) $
                             Just <$> resolveActiveCheckpointOne locator aid assetName utxo
                     _ -> Left (AmbiguousCurrentState "more than one live checkpoint output for this AID")
-
-{- | Manifest-shaped, IO-throwing compatibility wrapper for the pre-#257
-callers (advance\/close paths in "Cardano.KERI.Deployment.CLI" — write
-verbs #240, not #257, will migrate later). Moved here unchanged (module
-relocation only) from the former
-@Cardano.KERI.Deployment.CheckpointIndex.queryActiveCheckpoint@.
--}
-queryActiveCheckpoint :: Text -> Maybe KoiosToken -> Manifest -> Text -> IO ActiveCheckpoint
-queryActiveCheckpoint baseUrl token manifest aid = do
-    result <-
-        koiosCurrentCheckpoint
-            baseUrl
-            token
-            CheckpointLocator
-                { checkpointLocatorPolicyId = checkpointPolicyId (manifestCheckpoint manifest)
-                , checkpointLocatorAddress = checkpointAddressBech32 (manifestCheckpoint manifest)
-                }
-            aid
-    case result of
-        Left err -> fail (show err)
-        Right Nothing -> fail "checkpoint is not registered"
-        Right (Just active) -> pure active
 
 {- | Every currently live checkpoint at the checkpoint address (Koios
 @address_utxos@, decoding each output; a malformed decode fails closed).
@@ -532,33 +465,6 @@ resolveActiveCheckpointOne locator aid assetName utxo = do
             , activeCheckpointFacts = facts
             }
 
-{- | Manifest\/list-shaped compatibility wrapper for the pre-#257 caller
-("Cardano.KERI.CLI.Backend.Koios", the #176\/#177 status-endpoint backend —
-a different write verb, untouched by #257's registration migration). Moved
-here unchanged (module relocation only) from the former
-@Cardano.KERI.Deployment.CheckpointIndex.resolveActiveCheckpoint@.
--}
-resolveActiveCheckpoint ::
-    Manifest -> Text -> Text -> [ChainAssetUtxo] -> Either String ActiveCheckpoint
-resolveActiveCheckpoint _ _ _ [] =
-    Left "checkpoint is not registered"
-resolveActiveCheckpoint manifest aid assetName [utxo]
-    | isTerminationPendingUtxo utxo = Left "checkpoint is not registered"
-    | otherwise =
-        resolveActiveCheckpointOne
-            CheckpointLocator
-                { checkpointLocatorPolicyId = checkpointPolicyId (manifestCheckpoint manifest)
-                , checkpointLocatorAddress = checkpointAddressBech32 (manifestCheckpoint manifest)
-                }
-            aid
-            assetName
-            utxo
-resolveActiveCheckpoint _ _ _ matches =
-    Left $
-        "checkpoint lookup is ambiguous: "
-            <> show (length matches)
-            <> " live outputs"
-
 assetQuantity :: Text -> Text -> [ChainAsset] -> Integer
 assetQuantity policyId assetName =
     sum
@@ -606,8 +512,6 @@ koiosInterpreter baseUrl token =
         (koiosCurrentCheckpoint baseUrl token)
         (koiosLiveCheckpoints baseUrl token)
         (koiosReferenceScripts baseUrl token)
-        (koiosBoardCatalog baseUrl token)
-        (\_locator -> pure (Left (koiosDoesNotAnswer "boardCatalogWithOutputs")))
         ( \addresses ->
             case validPayerAddresses addresses of
                 Left err -> pure (Left err)

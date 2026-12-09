@@ -17,24 +17,15 @@ mkdir "$outside"
 
 top_help="$("$ckeri" --help | sed 's/\x1b\[[0-9;]*m//g')"
 # the command list names exactly the kept commands, as lines of the "Available commands" block; the five removed V1 commands are not listed (the control: each kept name is found by the same pattern)
-for listed in manifest status list checkpoint payer board registry; do
+for listed in status checkpoint registry; do
   grep -qE "^  $listed +[A-Z]" <<<"$top_help" || { printf 'ckeri --help does not list the command %s\n' "$listed" >&2; exit 1; }
 done
-for removed in deploy register advance freeze top-up; do
+for removed in deploy register advance freeze top-up manifest board list payer; do
   if grep -qE "^  $removed +[A-Z]" <<<"$top_help"; then printf 'ckeri --help still lists the removed command %s\n' "$removed" >&2; exit 1; fi
 done
-"$ckeri" manifest verify --help | grep -q -- "--manifest"
-"$ckeri" manifest verify --help | grep -q "CKERI_MANIFEST"
-"$ckeri" manifest verify --help | grep -q -- "--koios-token"
-"$ckeri" manifest verify --help | grep -q "KOIOS_TOKEN"
 "$ckeri" --help | grep -q "status"
 "$ckeri" status --help | grep -q "AID"
 "$ckeri" status --help | grep -q "CKERI_AID"
-"$ckeri" status --help | grep -q -- "--koios-token"
-"$ckeri" status --help | grep -q "KOIOS_TOKEN"
-"$ckeri" status --help | grep -q -- "--board-manifest"
-"$ckeri" status --help | grep -q "CKERI_BOARD_MANIFEST"
-"$ckeri" board post --help | grep -q "default: 4000000"
 
 # A checkpoint is alive until it is convicted: the packaged parser must
 # report close and reopen as unrecognised commands. status is recognised
@@ -81,50 +72,11 @@ expect_removed_command() {
 for refused_command in close reopen no-such-command; do
   expect_removed_command "$refused_command"
 done
-for removed_command in deploy register advance freeze top-up; do
+for removed_command in deploy register advance freeze top-up manifest board list payer; do
   expect_removed_command "$removed_command"
 done
 # the control of the five rows: a kept command is not refused as unrecognised, and its status is read the same way
 [[ "$(parser_verdict status)" == recognised ]] || { echo 'ckeri status: expected the parser to recognise it' >&2; exit 1; }
-
-reject_retired_cardano_cli_help() {
-  local command_label="$1"
-  shift
-  local help
-  help="$("$ckeri" "$@" --help)"
-  if grep -q -- '--cardano-cli\|CKERI_CARDANO_CLI' <<<"$help"; then
-    printf '%s help still exposes retired cardano-cli configuration\n' \
-      "$command_label" >&2
-    exit 1
-  fi
-}
-
-reject_retired_cardano_cli_help board-deploy board deploy
-reject_retired_cardano_cli_help board-post board post
-reject_retired_cardano_cli_help board-update board update
-reject_retired_cardano_cli_help board-retire board retire
-
-# #240 (INV-240-NOPROVIDER): every migrated write command's help surface
-# must omit provider (Koios) configuration -- the read-only commands
-# (manifest verify, status) keep their own --koios-token/KOIOS_TOKEN
-# assertions above as the positive control proving this detection method
-# can find a real Koios surface when one is actually present.
-reject_write_koios_help() {
-  local command_label="$1"
-  shift
-  local help
-  help="$("$ckeri" "$@" --help)"
-  if grep -q -- '--koios-token\|KOIOS_TOKEN' <<<"$help"; then
-    printf '%s help still exposes provider (Koios) configuration (#240 INV-240-NOPROVIDER)\n' \
-      "$command_label" >&2
-    exit 1
-  fi
-}
-
-reject_write_koios_help board-deploy board deploy
-reject_write_koios_help board-post board post
-reject_write_koios_help board-update board update
-reject_write_koios_help board-retire board retire
 
 # #351, read by Singular's reader since #621: the registry group. A line that lacks something is refused for what it lacks and prints its usage, so the
 # usage of a verb is read from such a line: the flags it prints are the flags the reader takes. `registry deploy` names every option of the terms and of the
@@ -289,7 +241,6 @@ done
 [[ "$(registry_verdict registry-deploy)" == unrecognised ]]
 
 
-"$worktree/scripts/check-deploy-register-no-cli.sh"
 
 # rg answers 0 for a match, 1 for none and 2 for an error: only 1 passes
 optparse_status=0
@@ -310,12 +261,6 @@ case "$optparse_status" in
     ;;
 esac
 
-printf '%s\n' \
-  'manifest:' \
-  '  verify:' \
-  '    manifest: config-marker.json' \
-  >"$workspace/ckeri.yaml"
-
 expect_failure_path() {
   local expected="$1"
   shift
@@ -325,57 +270,6 @@ expect_failure_path() {
     exit 1
   fi
   grep -q "$expected" <<<"$output"
-}
-
-expect_failure_path \
-  "config-marker.json" \
-  "$ckeri" --config-file "$workspace/ckeri.yaml" manifest verify
-
-expect_failure_path \
-  "environment-marker.json" \
-  env CKERI_MANIFEST=environment-marker.json \
-  "$ckeri" --config-file "$workspace/ckeri.yaml" manifest verify
-
-expect_failure_path \
-  "option-marker.json" \
-  env CKERI_MANIFEST=environment-marker.json \
-  "$ckeri" --config-file "$workspace/ckeri.yaml" manifest verify \
-  --manifest option-marker.json
-
-run_outside_failure() {
-  local label="$1"
-  shift
-  local output
-  local rc
-  set +e
-  output="$(
-    cd "$outside"
-    env \
-      -u CKERI_CONFIG_FILE \
-      -u CKERI_MANIFEST \
-      -u CKERI_BOARD_MANIFEST \
-      -u CKERI_BACKEND \
-      -u CKERI_ENDPOINT \
-      "$ckeri" "$@" 2>&1
-  )"
-  rc=$?
-  set -e
-  if [[ $rc -eq 0 ]]; then
-    echo "$label: expected ckeri to fail" >&2
-    exit 1
-  fi
-  printf '%s\n' "$output"
-}
-
-require_contains() {
-  local label="$1"
-  local needle="$2"
-  local output="$3"
-  if ! grep -Fq -- "$needle" <<<"$output"; then
-    printf '%s: expected output to contain %s; got:\n%s\n' \
-      "$label" "$needle" "$output" >&2
-    exit 1
-  fi
 }
 
 reject_contains() {
@@ -389,94 +283,6 @@ reject_contains() {
   fi
 }
 
-require_single_line() {
-  local label="$1"
-  local output="$2"
-  if [[ "$output" == *$'\n'* ]]; then
-    printf '%s: expected one concise diagnostic line; got:\n%s\n' \
-      "$label" "$output" >&2
-    exit 1
-  fi
-}
-
-require_named_missing() {
-  local label="$1"
-  local option="$2"
-  local path="$3"
-  local output="$4"
-  require_single_line "$label" "$output"
-  require_contains "$label" "ckeri:" "$output"
-  require_contains "$label" "$option" "$output"
-  require_contains "$label" "$path" "$output"
-  require_contains "$label" "pass $option" "$output"
-  reject_contains "$label" "withBinaryFile" "$output"
-}
-
-aid=EAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
-
-board_output="$(
-  run_outside_failure \
-    missing-board-default \
-    status \
-    --aid "$aid" \
-    --backend koios \
-    --manifest "$worktree/deploy/preprod/m1-manifest.json"
-)"
-require_named_missing \
-  missing-board-default \
-  --board-manifest \
-  deploy/preprod/board-manifest.json \
-  "$board_output"
-
-missing_manifest="$outside/missing-m1-manifest.json"
-manifest_output="$(
-  run_outside_failure \
-    missing-explicit-manifest \
-    status \
-    --aid "$aid" \
-    --backend koios \
-    --manifest "$missing_manifest" \
-    --board-manifest "$worktree/deploy/preprod/board-manifest.json"
-)"
-require_named_missing \
-  missing-explicit-manifest \
-  --manifest \
-  "$missing_manifest" \
-  "$manifest_output"
-
-printf '{' >"$outside/malformed-m1-manifest.json"
-malformed_manifest_output="$(
-  run_outside_failure \
-    malformed-manifest \
-    status \
-    --aid "$aid" \
-    --backend koios \
-    --manifest "$outside/malformed-m1-manifest.json" \
-    --board-manifest "$worktree/deploy/preprod/board-manifest.json"
-)"
-require_single_line malformed-manifest "$malformed_manifest_output"
-require_contains \
-  malformed-manifest \
-  "ckeri: Unexpected end-of-input, expecting record key literal or }" \
-  "$malformed_manifest_output"
-reject_contains malformed-manifest "pass --manifest" "$malformed_manifest_output"
-
-printf '{' >"$outside/malformed-board-manifest.json"
-malformed_board_output="$(
-  run_outside_failure \
-    malformed-board-manifest \
-    status \
-    --aid "$aid" \
-    --backend koios \
-    --manifest "$worktree/deploy/preprod/m1-manifest.json" \
-    --board-manifest "$outside/malformed-board-manifest.json"
-)"
-require_single_line malformed-board-manifest "$malformed_board_output"
-require_contains \
-  malformed-board-manifest \
-  "ckeri: Unexpected end-of-input, expecting record key literal or }" \
-  "$malformed_board_output"
-reject_contains malformed-board-manifest "pass --board-manifest" "$malformed_board_output"
 
 # option, environment and configuration file reach the command in that order, for the settings Singular's reader takes from each (the blueprint is one:
 # it is named by the option, by SINGULAR_BLUEPRINT and by the key of the configuration file, each a path that is not there and is named in the refusal);
@@ -630,7 +436,7 @@ fi
 
 # #661: checkpoint and status read the settings the registry commands read: singular.json in the working directory (here a blueprint that is not a file, so that the
 # path the command names is the setting it read), the file of --config, the variable SINGULAR_BLUEPRINT over the file, CKERI_BLUEPRINT last, with nothing in the
-# environment but HOME. The control: with no file the command goes to the manifest of the first deployment, so the check can tell a setting that was read from one that
+# environment but HOME. The control: with no file the command is refused for naming no registry, so the check can tell a setting that was read from one that
 # was not. The refusals the registry commands give for the file (a passphrase in it, text that is not JSON) are the read commands' too.
 settings_dir="$(mktemp -d "$workspace/settings.XXXXXX")"
 settings_token="$(printf 'aa%.0s' $(seq 1 28)).$(printf 'bb%.0s' $(seq 1 32))"
@@ -658,8 +464,7 @@ for verb in checkpoint status; do
   settings_expect "$verb: text that is not JSON" "is not JSON" "$(settings_ran -- "$verb" --aid "$settings_aid" --config refused.json)"
 done
 rm -f "$settings_dir/singular.json"
-settings_expect "no file: the manifest of the first deployment" "cannot open --manifest path" "$(settings_ran -- checkpoint --aid "$settings_aid")"
+settings_expect "no file: no registry is chosen" "registry-not-selected" "$(settings_ran -- checkpoint --aid "$settings_aid")"
 echo "ckeri registry commands: blueprint named by the option, then SINGULAR_BLUEPRINT, then the configuration file, then CKERI_BLUEPRINT: OK"
 echo "ckeri opt-env-conf surface and option/environment/YAML precedence: OK"
 echo "ckeri checkpoint and status read singular.json, SINGULAR_BLUEPRINT, --config and CKERI_BLUEPRINT as the registry commands do: OK"
-echo "ckeri outside-checkout manifest diagnostics: 4/4 exercised"

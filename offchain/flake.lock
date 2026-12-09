@@ -967,18 +967,6 @@
       },
       "parent": []
     },
-    "docsSwagger": {
-      "flake": false,
-      "locked": {
-        "path": "../docs/assets/swagger",
-        "type": "path"
-      },
-      "original": {
-        "path": "../docs/assets/swagger",
-        "type": "path"
-      },
-      "parent": []
-    },
     "empty-flake": {
       "locked": {
         "lastModified": 1630400035,
@@ -4956,7 +4944,6 @@
         "cardano-node-clients": "cardano-node-clients",
         "cardanoLedgerApiBlaster": "cardanoLedgerApiBlaster",
         "deployPreprod": "deployPreprod",
-        "docsSwagger": "docsSwagger",
         "flake-parts": "flake-parts",
         "haskellNix": "haskellNix_2",
         "iohkNix": "iohkNix_2",

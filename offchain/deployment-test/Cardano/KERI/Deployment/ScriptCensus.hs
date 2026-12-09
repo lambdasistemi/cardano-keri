@@ -585,17 +585,6 @@ without amending this table fails the control.
 declaredVersions :: [CensusRow]
 declaredVersions =
     [ CensusRow (deploymentModule "AdvanceAttestationScripts") "v1CheckpointVersion" 3
-    , CensusRow (deploymentModule "EndpointBoard") "replyVersion" 2
-    , CensusRow (deploymentModule "EndpointBoard") "validateEventVersion" 4
-    , CensusRow (deploymentModule "EndpointBoard") "version" 2
-    , CensusRow
-        (deploymentModule "EndpointBoardManifest")
-        "endpointBoardManifestSchemaVersion"
-        4
-    , CensusRow
-        (deploymentModule "EndpointBoardTransaction")
-        "endpointBoardManifestSchemaVersion"
-        1
     , CensusRow (deploymentModule "Registry/Files") "RecordUnknownSchemaVersion" 2
     , CensusRow (deploymentModule "Registry/Files") "legacySchemaVersion" 4
     , CensusRow (deploymentModule "Registry/Files") "recordSchemaVersion" 6
@@ -603,9 +592,6 @@ declaredVersions =
     , CensusRow (deploymentModule "Registry/Snapshot") "SnapshotUnknownSchemaVersion" 2
     , CensusRow (deploymentModule "Registry/Snapshot") "schemaVersion" 5
     , CensusRow (deploymentModule "Registry/Snapshot") "version" 3
-    , CensusRow (deploymentModule "Manifest") "manifestSchemaVersion" 4
-    , CensusRow (deploymentModule "Manifest") "parameterCheckpointVersion" 3
-    , CensusRow (deploymentModule "Manifest") "v1CheckpointVersion" 2
     , CensusRow deploymentScriptPath "v1CheckpointVersion" 7
     , CensusRow deploymentScriptPath "version" 8
     , CensusRow deploymentScriptPath "versionTag" 2

@@ -480,15 +480,9 @@ jobs:
       - name: Run the chain query algebra tests
         working-directory: offchain
         run: nix build --quiet --no-write-lock-file .#checks.x86_64-linux.query-algebra
-      - name: Run the ckeri command-surface and backend tests
+      - name: Run the ckeri command-surface tests
         working-directory: offchain
         run: nix run --quiet --no-write-lock-file .#backend-check
-      - name: Run the indexer and query-service tests
-        working-directory: offchain
-        run: nix run --quiet --no-write-lock-file .#indexer-tests
-      - name: Run the local write-path and public-surface tests
-        working-directory: offchain
-        run: nix run --quiet --no-write-lock-file .#local-write-path-check
       - name: Check ckeri opt-env-conf surface and precedence
         run: |
           nix build --quiet --no-write-lock-file ./offchain#ckeri
@@ -631,38 +625,6 @@ jobs:
         working-directory: offchain
         run: nix build --quiet --no-write-lock-file -L .#checks.x86_64-linux.e2e-shard-coverage
 
-  m1-manifest:
-    name: M1 preprod deploy transcript + manifest
-    needs: build-gate
-    runs-on: nixos
-    steps:
-      - uses: actions/checkout@v6
-        with:
-          fetch-depth: 0
-      - uses: cachix/cachix-action@v15
-        with:
-          name: paolino
-          authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
-      - name: Match the raw deploy-to-verify transcript to the manifest
-        run: >-
-          nix shell
-          nixpkgs#bash
-          nixpkgs#coreutils
-          nixpkgs#gnugrep
-          nixpkgs#jq
-          --command bash scripts/check-m1-acceptance-transcript.sh
-      - name: Rebuild hashes and verify live preprod references
-        env:
-          KOIOS_TOKEN: ${{ secrets.KOIOS_TOKEN }}
-        run: |
-          nix shell \
-            nixpkgs#bash \
-            nixpkgs#coreutils \
-            nixpkgs#git \
-            nixpkgs#gnugrep \
-            nixpkgs#jq \
-            --command bash scripts/check-m1-manifest-live.sh
-
   m1-register:
     name: M1 preprod registration transcript
     needs: build-gate
@@ -736,6 +698,7 @@ jobs:
           nix shell \
             nixpkgs#bash \
             nixpkgs#coreutils \
+            nixpkgs#diffutils \
             nixpkgs#curl \
             nixpkgs#gawk \
             nixpkgs#gnugrep \
@@ -745,33 +708,6 @@ jobs:
               CKERI_BIN=./result/bin/ckeri \
               KOIOS_TOKEN="$KOIOS_TOKEN" \
               bash scripts/check-close-acceptance-transcript.sh
-
-  m1-board:
-    name: M1 preprod endpoint-board vertical journey
-    needs: build-gate
-    runs-on: nixos
-    steps:
-      - uses: actions/checkout@v6
-      - uses: cachix/cachix-action@v15
-        with:
-          name: paolino
-          authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
-      - name: Match both seats, lifecycle, refund, and settled txids
-        env:
-          KOIOS_TOKEN: ${{ secrets.KOIOS_TOKEN }}
-        run: |
-          nix build --quiet --no-write-lock-file ./offchain#ckeri
-          nix shell \
-            nixpkgs#bash \
-            nixpkgs#coreutils \
-            nixpkgs#curl \
-            nixpkgs#gnugrep \
-            nixpkgs#gnused \
-            nixpkgs#jq \
-            --command env \
-              CKERI_BIN=./result/bin/ckeri \
-              KOIOS_TOKEN="$KOIOS_TOKEN" \
-              bash scripts/check-board-acceptance-transcripts.sh
 
   e2e-sweep:
     name: E2E batch sweep (withDevnet)

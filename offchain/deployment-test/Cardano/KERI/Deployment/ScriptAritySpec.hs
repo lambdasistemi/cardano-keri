@@ -43,10 +43,6 @@ import Cardano.KERI.Deployment.AdvanceAttestationScripts (
     deriveAdvanceAttestation,
     deriveAttestedCheckpoint,
  )
-import Cardano.KERI.Deployment.EndpointBoardManifest (
-    frozenEndpointBoardPolicyId,
- )
-import Cardano.KERI.Deployment.Manifest (mkManifest)
 import Cardano.KERI.Deployment.RegistryFixture (fixtureApplicationPolicy, fixtureRegistry)
 import Cardano.KERI.Deployment.Script (Observers (..), ScriptArtifact (..), deployedCheckpointTerms, deriveBoardScript, deriveObserverScripts, deriveV1Scripts, extractCompiledCodeExact, loadBlueprint, mkAppliedArtifact, scriptHashBytes, v1CheckpointVersion)
 import Cardano.KERI.Deployment.ScriptArityFixture
@@ -56,7 +52,7 @@ import Data.ByteString qualified as BS
 import Data.ByteString.Lazy qualified as BSL
 import Data.ByteString.Short qualified as SBS
 import Data.Foldable (toList)
-import Data.List (nub, sort)
+import Data.List (nub)
 import Data.Map.Strict qualified as Map
 import Data.Text (Text)
 import Data.Text qualified as T
@@ -324,23 +320,6 @@ registerAritySpec = beforeAll withFixture $
                 `shouldBe` []
             applied <- registerArguments fixture
             length applied `shouldBe` declaredCount fixture
-            -- 3. The serialized manifest surface carries exactly one
-            --    version-shaped key.  It is retained, not cut: the deployed
-            --    preprod manifest carries this field and must keep parsing.
-            manifest <-
-                either
-                    fail
-                    pure
-                    ( mkManifest
-                        "https://github.com/lambdasistemi/cardano-keri"
-                        (T.replicate 40 "0")
-                        "blueprint-digest"
-                        "2026-08-13T00:00:00Z"
-                        (fixtureArtifacts fixture)
-                        (references (fixtureArtifacts fixture))
-                    )
-            sort (versionShapedKeys (Aeson.toJSON manifest))
-                `shouldBe` ["checkpointVersion"]
 
 boardTargetApplicationSpec :: Spec
 boardTargetApplicationSpec =
@@ -356,7 +335,7 @@ boardTargetApplicationSpec =
                         "endpoint_board.endpoint_board.mint"
                         blueprint
                     )
-            predecessor <- either fail pure (decodeHex frozenEndpointBoardPolicyId)
+            predecessor <- either fail pure (decodeHex deployedBoardPolicyId)
             artifact <-
                 either fail pure (deriveBoardScript predecessor blueprint)
             arguments <-

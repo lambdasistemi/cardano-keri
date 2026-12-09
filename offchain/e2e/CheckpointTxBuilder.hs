@@ -19,7 +19,6 @@ module CheckpointTxBuilder (
     RejectionEvidence,
     stagedCheckpointDevnet,
     stagedProtectedCheckpointDevnet,
-    stagedCheckpointDevnetSocket,
     advanceRejection,
     hashProofMintOldCostRejection,
     rejectionIsOldCostPlominBoundary,

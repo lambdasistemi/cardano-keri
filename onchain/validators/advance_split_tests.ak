@@ -8,7 +8,6 @@ use advance_attestation
 use aiken/builtin
 use aiken/collection/list
 use booking_attestation
-use booking_attestation_fixture.{Inception, attestation_redeemer, booking_of}
 use cardano/address.{Script, from_script, from_verification_key}
 use cardano/assets.{PolicyId, add, from_asset, from_lovelace, merge, zero}
 use cardano/transaction.{
@@ -23,11 +22,16 @@ use cardano_keri/checkpoint/message.{aid_digest, qb64_verkey}
 use cardano_keri/checkpoint/registration.{RegistrationEvidence}
 use cardano_keri/checkpoint/split.{SignedFact, signed_name}
 use cardano_keri/checkpoint/threshold.{Threshold, Unweighted, Weight, Weighted}
+use cardano_keri/testing/booking_attestation_fixture.{
+  Inception, attestation_redeemer, booking_of,
+}
+use cardano_keri/testing/keri_application_connected.{hash_proof_policy}
+use cardano_keri/testing/keri_application_requests as requests
+use cardano_keri/testing/keri_application_requests.{
+  application, joint_config_input,
+}
 use checkpoint_register
 use event_attestation
-use keri_application_connected.{hash_proof_policy}
-use keri_application_requests as requests
-use keri_application_requests.{application, joint_config_input}
 use singular_state/preimage.{RegistryIdentity, active_token_name}
 
 const event_policy: PolicyId =

@@ -14,6 +14,12 @@ use cardano_keri/application/action.{
 }
 use cardano_keri/application/configuration_vectors as cfg
 use cardano_keri/application/row_vectors as rows
+use cardano_keri/testing/keri_application_requests as requests
+use cardano_keri/testing/keri_application_requests.{
+  Booking, Fold, Termination, TerminationBooking, booking, booking_tx,
+  donation_of, fold, fold_tx, termination, termination_booking,
+  termination_booking_tx, termination_tx,
+}
 use cardano_keri/testing/registry_fixture.{
   application_policy, registry_name, state_policy,
 }
@@ -23,12 +29,6 @@ use freeze_fixture.{
   network_id, premium,
 }
 use keri_application
-use keri_application_requests as requests
-use keri_application_requests.{
-  Booking, Fold, Termination, TerminationBooking, booking, booking_tx,
-  donation_of, fold, fold_tx, termination, termination_booking,
-  termination_booking_tx, termination_tx,
-}
 
 fn accepts(tx: Transaction) -> Bool {
   requests.accepts(run_mint, run_spend, tx)

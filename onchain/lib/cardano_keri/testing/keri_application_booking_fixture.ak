@@ -20,7 +20,7 @@ use cardano_keri/application/action.{BookRegistration}
 use cardano_keri/application/configuration_vectors as cfg
 use cardano_keri/application/held.{RegistrationData}
 use cardano_keri/application/row_vectors as rows
-use keri_application_requests.{
+use cardano_keri/testing/keri_application_requests.{
   application, approval_of, attestation_policy, config_input, mint_of, name_for,
   range, reference, registry, request_output,
 }

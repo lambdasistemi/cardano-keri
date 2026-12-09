@@ -20,15 +20,15 @@ use cardano_keri/application/action.{Action, SpendAction}
 use cardano_keri/application/configuration_vectors as cfg
 use cardano_keri/application/held.{RegistrationData}
 use cardano_keri/application/row_vectors as rows
-use keri_application
-use keri_application_booking_fixture.{
+use cardano_keri/testing/keri_application_booking_fixture.{
   bookings_tx, holding, minting, other_policy, other_request, requests_tx,
   unread_evidence,
 }
-use keri_application_requests as requests
-use keri_application_requests.{
+use cardano_keri/testing/keri_application_requests as requests
+use cardano_keri/testing/keri_application_requests.{
   attestation_of, attestation_policy, claim_of, fold, fold_tx, name_for,
 }
+use keri_application
 
 fn run_mint(actions: List<Action>, tx: Transaction) -> Bool {
   keri_application.keri_application.mint(

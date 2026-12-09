@@ -173,17 +173,32 @@ spec = describe "#351 ckeri registry deploy" $ do
             blueprintPath <- getEnv "KERI_ATTESTED_BLUEPRINT"
             blueprint <- loadTestBlueprint
             account <- lifecycleAccount blueprint
-            forM_ [True, False] $ \preRegistered ->
-                withSystemTempDirectory "registry-command" $ \directory -> do
+            let deploying preRegistered faults = withSystemTempDirectory "registry-command" $ \directory -> do
                     let settings = settingsIn blueprintPath directory
                         start = newChain walletOutputs
                     chainRef <- newIORef (if preRegistered then start{chainRegistered = Set.singleton account} else start)
-                    let script _ use = use (chainRuntime noFaults chainRef, walletAddress)
-                    (_, out) <- capturing stdout (try @ExitCode (runRegistryDeployWith (scriptedDeployWriter script) settings))
-                    out `shouldSatisfy` (not . ("credential" `isInfixOf`))
-                    -- nothing the deployment submits registers a credential
+                    let script _ use = use (chainRuntime faults chainRef, walletAddress)
+                    (outcome, out) <- capturing stdout (try @ExitCode (runRegistryDeployWith (scriptedDeployWriter script) settings))
                     chain <- readIORef chainRef
-                    forM_ (chainAccepted chain) $ \tx -> registrationsOf tx `shouldBe` Set.empty
+                    pure (outcome, out, chainAccepted chain)
+                -- the precondition: the deployment succeeded and produced every one of its transactions
+                completed (outcome, _, landed) = outcome == Left ExitSuccess && length landed == length attestedSteps
+            forM_ [True, False] $ \preRegistered -> do
+                ran@(_, out, landed) <- deploying preRegistered noFaults
+                completed ran `shouldBe` True
+                out `shouldSatisfy` (not . ("credential" `isInfixOf`))
+                -- nothing the deployment submits registers a credential
+                forM_ landed $ \tx -> registrationsOf tx `shouldBe` Set.empty
+            -- the precondition can fail: a deployment refused before its first publication does not satisfy it
+            refused <- deploying False noFaults{rejectSubmissionAt = Just 0}
+            completed refused `shouldBe` False
+
+    describe "the receipt reader the examples use" $ do
+        it "reads the texts of a list, and refuses a list with an entry that is not text" $ do
+            receiptList "steps" "{\"steps\": [\"a\", \"b\"]}" `shouldBe` Just ["a", "b"]
+            receiptList "steps" "{\"steps\": [\"a\", null, \"b\"]}" `shouldBe` Nothing
+            receiptList "steps" "{\"steps\": [\"a\", 3]}" `shouldBe` Nothing
+            receiptList "steps" "{\"other\": []}" `shouldBe` Nothing
 
     describe "a deployment that cannot begin" $ do
         it "stops before it asks the node anything when a file it would write is already there" $ do
@@ -266,7 +281,7 @@ spec = describe "#351 ckeri registry deploy" $ do
                     chain <- readIORef chainRef
                     chainCalls chain `shouldBe` 0
     describe "a deployment that stops" $ do
-        it "names the refusal of the write, leaves exactly the transactions that landed on the chain, writes no file and exits with the refusal's class" $ do
+        it "names the ledger refusal of the write, leaves exactly the transactions that landed on the chain, writes no file and exits with the ledger refusal's class" $ do
             blueprintPath <- getEnv "KERI_ATTESTED_BLUEPRINT"
             withSystemTempDirectory "registry-command" $ \directory -> do
                 chainRef <- newIORef (newChain walletOutputs)
@@ -275,11 +290,12 @@ spec = describe "#351 ckeri registry deploy" $ do
                     opener _ use = use (chainRuntime faults chainRef, walletAddress)
                 ((outcome, out), _) <-
                     capturing stderr (capturing stdout (try (runRegistryDeployWith (scriptedDeployWriter opener) settings)))
-                outcome `shouldBe` (Left (exitCodeOf ClientRefusal) :: Either ExitCode ())
+                outcome `shouldBe` (Left (exitCodeOf LedgerRefusal) :: Either ExitCode ())
                 chain <- readIORef chainRef
                 let landedIds = reverse (map (T.unpack . renderTransactionId . transactionId) (chainAccepted chain))
                 length landedIds `shouldBe` 3
-                out `shouldSatisfy` ("submission-refused" `isInfixOf`)
+                -- the write's own classification of a definite ledger rejection, as Singular's submit core words it, for the step that was refused
+                out `shouldSatisfy` ((renderStep (attestedSteps !! 3) <> " refused by the node") `isInfixOf`)
                 listDirectory directory `shouldBe'` []
 
     describe "what a stopped deployment tells" $ do

@@ -1,3 +1,4 @@
+{-# LANGUAGE LambdaCase #-}
 {-# LANGUAGE OverloadedStrings #-}
 
 {- |
@@ -151,15 +152,15 @@ scripted their openers in, now taken by 'scriptedWriter' and not by a command.
 type Scripted = Reached -> ((RegistryRuntime, Addr) -> IO ()) -> IO ()
 
 {- | The way a transaction leaves a scripted write: signed, handed over and observed through the transactions of the runtime the spec gives, as a write of the registry does through
-Singular's submit core. A transaction the chain refuses is the refusal of the command.
+Singular's submit core. A transaction the chain refuses is a ledger refusal, worded as that core words it (journalledSubmit: the step, "refused by the node", the reason).
 -}
 settleByScript :: RegistryRuntime -> Text -> ConwayTx -> IO ConwayTx
-settleByScript runtime _ tx = do
+settleByScript runtime name tx = do
     let transactions = rtTransactions runtime
     signed <- trSign transactions tx >>= either (failWith ClientRefusal . ("signing-refused: " <>) . show) pure
     submitted <- trSubmit transactions signed
     case submitted of
-        Rejected reason -> failWith ClientRefusal ("submission-refused: " <> T.unpack (decodeUtf8With lenientDecode reason))
+        Rejected reason -> failWith LedgerRefusal (T.unpack name <> " refused by the node: " <> show (decodeUtf8With lenientDecode reason))
         Submitted _ -> trObserve transactions (transactionId signed) >> pure signed
 
 {- | Singular's write as a test gives it to a command: the body runs over the runtime the script gives, whose transactions leave through 'settleByScript', and the receipt is made, printed
@@ -206,8 +207,13 @@ receiptField label printed = case decode (BLC.pack printed) of
     Just (Object fields) | Just (String text) <- KeyMap.lookup (Key.fromString label) fields -> Just (T.unpack text)
     _ -> Nothing
 
--- | The texts a receipt printed gives under a label at its top, for a field that is a list of texts.
+-- | The texts a receipt printed gives under a label at its top, for a field that is a list of texts; none when any entry is not text.
 receiptList :: String -> String -> Maybe [String]
 receiptList label printed = case decode (BLC.pack printed) of
-    Just (Object fields) | Just (Array items) <- KeyMap.lookup (Key.fromString label) fields -> Just [T.unpack text | String text <- toList items]
+    Just (Object fields) | Just (Array items) <- KeyMap.lookup (Key.fromString label) fields -> traverse textOf (toList items)
     _ -> Nothing
+  where
+    -- an entry that is not text refuses the whole list: a receipt with an extra null is not the receipt asked for
+    textOf = \case
+        String text -> Just (T.unpack text)
+        _ -> Nothing

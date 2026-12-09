@@ -9261,7 +9261,7 @@ measureMargins ::
     RegistryRecord ->
     LookupSpike ->
     (MarginUnits -> IO (ConwayTx, Set.Set (ConwayPlutusPurpose AsIx ConwayEra))) ->
-    IO (Maybe (Measured, Measured, Measured, Measured))
+    IO (Maybe ([(String, MarginBuild, Measured)], ExUnits))
 measureMargins env name record spike build = do
     limits <- readMarginLimits env
     -- the control of the re-balancing: with nothing added it gives back the very bytes the library built
@@ -9313,20 +9313,34 @@ measureMargins env name record spike build = do
         [Just today, Just withInput, Just early, Just whole] -> do
             -- the generic shape: the record input as measured, and the lookup once for each script that would read the record
             let lookupUnits m = Map.findWithDefault (ExUnits 0 0) lookupPurpose (mdObserved m)
-                readsRecord label = label `elem` ["checkpoint validator (spend)", "change policy (mint)"]
-                estimate lookupOf =
-                    Map.mapWithKey
-                        (\purpose units -> if readsRecord (Map.findWithDefault "" purpose (mdLabels withInput)) then addExUnits units (lookupOf withInput) else units)
-                        (mdObserved withInput)
-                estimateOf label lookupOf = do
-                    let observed = estimate lookupOf
-                        declared = Map.map deterministicMargin observed
+                estimateOf label lookupRun = do
+                    let (observed, declared) = genericEstimate withInput lookupRun
                     reportMargin limits name label (mdSize withInput) (mdReferenceBytes withInput + 2 * lsProgramBytes spike) (addUnits observed) (addUnits declared)
-            estimateOf "generic shape estimate, lookup early exit (record input + two lookups)" (const (lookupUnits early))
-            estimateOf "generic shape estimate, lookup whole list (record input + two lookups, upper bound)" (const (lookupUnits whole))
+            estimateOf "generic shape estimate, lookup early exit (record input + two lookups)" early
+            estimateOf "generic shape estimate, lookup whole list (record input + two lookups, upper bound)" whole
             dbg ("[#699] LOOKUP " <> name <> " | early exit " <> showUnits (lookupUnits early) <> " | whole list " <> showUnits (lookupUnits whole))
-            pure (Just (today, withInput, early, whole))
+            let generic = addUnits (snd (genericEstimate withInput whole))
+                base = addUnits (mdDeclared today)
+                delta = ExUnits (fromInteger (exMemory generic - exMemory base)) (fromInteger (exSteps generic - exSteps base))
+            dbg ("[#699] GENERIC-DELTA " <> name <> " | the declared units the generic shape adds to today, lookup scanning the whole list: " <> showUnits delta)
+            pure (Just (zip3 (map fst variants) (map snd variants) [today, withInput, early, whole], delta))
         _ -> pure Nothing
+
+type MarginBuild = MarginUnits -> IO (ConwayTx, Set.Set (ConwayPlutusPurpose AsIx ConwayEra))
+
+{- | The units of the generic shape for one run of the lookup: the units of the transaction with the record input, and the lookup's units
+added once to each script that would read the record (the checkpoint validator and the change policy), the observed units and the units
+declared with the submission's margin.
+-}
+genericEstimate :: Measured -> Measured -> (MarginUnits, MarginUnits)
+genericEstimate withInput lookupRun = (observed, Map.map deterministicMargin observed)
+  where
+    lookupUnits = Map.findWithDefault (ExUnits 0 0) lookupPurpose (mdObserved lookupRun)
+    readsRecord purpose = Map.findWithDefault "" purpose (mdLabels withInput) `elem` ["checkpoint validator (spend)", "change policy (mint)"]
+    observed =
+        Map.mapWithKey
+            (\purpose units -> if readsRecord purpose then addExUnits units lookupUnits else units)
+            (mdObserved withInput)
 
 {- | The joint-witness story the product's route reads: a keripy export of an inception with five witnesses and two later rotations.
 Its bytes are what the advance command is given.
@@ -9467,7 +9481,7 @@ referenceInputMarginsRotationFixture env = do
     record <- placeRegistryRecord env
     spike <- loadLookupSpike env
     measured <- measureMargins env "rotation (story fixture)" record spike build
-    submitMeasuredShape env "rotation (story fixture)" record spike measured build $ \txId ->
+    submitMeasuredShape env "rotation (story fixture)" measured $ \txId ->
         pollOutput (envProvider env) txId [0, 1] (holdsCheckpointToken env (rotationDatum rotation))
 
 {- | The freeze of the joint witness story, measured on its own devnet with a protected registry: the first rotation is advanced (the
@@ -9503,7 +9517,7 @@ referenceInputMarginsFreeze env = do
     record <- placeRegistryRecord env
     spike <- loadLookupSpike env
     measured <- measureMargins env "freeze (story fixture)" record spike build
-    submitMeasuredShape env "freeze (story fixture)" record spike measured build $ \txId ->
+    submitMeasuredShape env "freeze (story fixture)" measured $ \txId ->
         pollOutput (envProvider env) txId [0, 1] (holdsCheckpointToken env rotated)
 
 {- | The rotation with the largest denominators that fits a transaction today at the submission's margin, under the same protection:
@@ -9543,11 +9557,11 @@ referenceInputMarginsRotationLargest env = do
                 complete = all (either (const False) (const True)) (Map.elems observed) && Map.keysSet observed == expected
                 fits = complete && marginMemory <= limitMemory && marginSteps <= limitSteps
             dbg ("[#699] SWEEP rotation of " <> show digits <> " digits: " <> (if fits then "fits" else "does not fit") <> " at the submission's margin (declared " <> show (marginMemory, marginSteps) <> ")")
-            pure fits
+            pure (fits, ExUnits marginMemory marginSteps)
     scanned <- traverse (\d -> (,) d <$> fitsAt d) (filter (<= rotationDigits) [100, 300, 500, 550, 600, 650, rotationDigits])
-    let lastFit = maximum (1 : [d | (d, True) <- scanned])
+    let lastFit = maximum (1 : [d | (d, (True, _)) <- scanned])
     swept <- traverse (\d -> (,) d <$> fitsAt d) (filter (<= rotationDigits) [min 540 lastFit .. rotationDigits])
-    digits <- case [d | (d, True) <- swept] of
+    digits <- case [d | (d, (True, _)) <- swept] of
         [] -> fail "no rotation of the sweep fits a transaction at the submission's margin"
         fitting -> pure (maximum fitting)
     dbg
@@ -9556,7 +9570,7 @@ referenceInputMarginsRotationLargest env = do
             <> " digits (the largest admitted has "
             <> show rotationDigits
             <> "); does not fit: "
-            <> show [d | (d, False) <- swept]
+            <> show [d | (d, (False, _)) <- swept]
         )
     (successor, _) <- moveAt digits
     record <- placeRegistryRecord env
@@ -9564,32 +9578,38 @@ referenceInputMarginsRotationLargest env = do
     let build = buildAt digits
         name = "rotation (largest that fits, " <> show digits <> " digits)"
     measured <- measureMargins env name record spike build
-    submitMeasuredShape env name record spike measured build $ \txId ->
+    -- the generic shape's cutoff, derived from the sweep and the units it was measured to add (the lookup scanning the whole list): the largest
+    -- rotation of the sweep whose declared units, with that addition, still fit; an estimate, not an evaluated transaction
+    forM_ measured $ \(_, ExUnits addMemory addSteps) ->
+        dbg
+            ( "[#699] GENERIC-CUTOFF the largest rotation of the sweep that fits at the submission's margin once the generic shape's addition is counted (derived, not evaluated): "
+                <> show (maximum (0 : [d | (d, (_, ExUnits m s)) <- swept, toInteger m + toInteger addMemory <= toInteger limitMemory, toInteger s + toInteger addSteps <= toInteger limitSteps]))
+                <> " digits; the product states a limit of "
+                <> show rotationDenominatorLimit
+            )
+    submitMeasuredShape env name measured $ \txId ->
         pollOutput (envProvider env) txId [0, 1] (holdsCheckpointToken env successor)
 
-{- | Submit the most loaded variant that fits (the record input and the lookup scanning the whole list) so that the numbers are
-those of a transaction the node accepts, and read its successor back.
+{- | Submit the most loaded variant whose size and declared units fit the node's limits (the record input and the lookup scanning the whole
+list when they fit), so that the numbers are those of a transaction the node accepts, and read its successor back.
 -}
 submitMeasuredShape ::
     CheckpointEnv ->
     String ->
-    RegistryRecord ->
-    LookupSpike ->
-    Maybe (Measured, Measured, Measured, Measured) ->
-    (MarginUnits -> IO (ConwayTx, Set.Set (ConwayPlutusPurpose AsIx ConwayEra))) ->
+    Maybe ([(String, MarginBuild, Measured)], ExUnits) ->
     (TxId -> IO (Maybe (TxIn, TxOut ConwayEra))) ->
     IO ()
-submitMeasuredShape env name record spike measured build settled = case measured of
-    Just (_, _, _, whole) -> do
+submitMeasuredShape env name measured settled = case measured of
+    Just (variants, _) -> do
         limits <- readMarginLimits env
-        if toInteger (mdSize whole) > mlSize limits
-            then dbg ("[#699] SUBMIT " <> name <> ": not submitted, the transaction of " <> show (mdSize whole) <> " bytes is over the limit of " <> show (mlSize limits))
-            else do
-                txId <-
-                    submitTwoPassWith env (name <> " with the record and the lookup") $ \budgets -> do
-                        (tx, expected) <- build budgets
-                        tx' <- rebalanceWith env budgets [rrOutput record] (Just (LookupAddition spike record True)) tx
-                        pure (tx', Set.insert lookupPurpose expected)
+        let fits (_, _, m) =
+                let declared = addUnits (mdDeclared m)
+                 in toInteger (mdSize m) <= mlSize limits && exMemory declared <= mlMemory limits && exSteps declared <= mlSteps limits
+        case reverse (filter fits variants) of
+            [] -> dbg ("[#699] SUBMIT " <> name <> ": nothing submitted, no variant fits the limits")
+            (label, builder, _) : _ -> do
+                dbg ("[#699] SUBMIT " <> name <> ": submitting the most loaded variant that fits the limits: " <> label)
+                txId <- submitTwoPassWith env (name <> " / " <> label) builder
                 _ <- settled txId >>= requireJust (name <> ": the successor did not settle")
-                dbg ("[#699] SUBMIT " <> name <> ": the node accepted the transaction with the record input and the lookup, tx " <> show txId)
+                dbg ("[#699] SUBMIT " <> name <> ": the node accepted the transaction (" <> label <> "), tx " <> show txId)
     Nothing -> dbg ("[#699] SUBMIT " <> name <> ": nothing submitted, a variant was not measured")

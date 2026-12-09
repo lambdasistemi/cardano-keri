@@ -72,7 +72,7 @@ import Cardano.Crypto.DSIGN (
 import Cardano.Crypto.DSIGN.Ed25519 (Ed25519DSIGN)
 import Cardano.Crypto.Hash (hashFromBytes, hashToBytes)
 import Cardano.Crypto.Seed (mkSeedFromBytes)
-import Cardano.KERI.AID.Application (Action (..), ApplicationParameters (..), Change (..), OutputReference (..), RegistrationData (..), RegistryIdentity (..), SpendAction (..), StateMint (..), actionData, activeLeaf, spendActionData, stateMintData, stateSpendData, stateTokenName, terminalLeaf, terminationApprovalName)
+import Cardano.KERI.AID.Application (Action (..), ApplicationParameters (..), Change (..), OutputReference (..), RegistrationData (..), RegistryIdentity (..), SpendAction (..), StateMint (..), actionData, activeLeaf, spendActionData, stateMintData, stateSpendData, terminalLeaf, terminationApprovalName)
 import Cardano.KERI.AID.Application.StateTemplate (stateTemplate)
 import Cardano.KERI.AID.Blake3.Checkpoint (blake3Hash)
 import Cardano.KERI.AID.CESR (Primitive (..), parsePrimitive, qb64Aid, qb64Verkey)
@@ -204,14 +204,8 @@ import Cardano.KERI.Deployment.BundleInspection (postSubmitCountRefusals, preSig
 import Cardano.KERI.Deployment.KEL (InceptionExport (..), RotationExport (..), inceptionFromEvent, parseInceptionExport, parseRotationExport)
 import Cardano.KERI.Deployment.Koios.RegistryRuntime (KoiosAccess (..), KoiosOpened (..), openKoios, renderKoiosStartFailure)
 import Cardano.KERI.Deployment.RefusalAt (Verdict (..), purposeName, requireRefusedAt, verdictAt)
-import Cardano.KERI.Deployment.Registry (
-    AttestedRegistry (..),
-    RegistryScripts (..),
-    RegistryTerms (..),
-    deriveAttestedRegistryScripts,
-    registryInitialFloor,
-    registryMinimumDeposit,
- )
+import Cardano.KERI.Deployment.Registry (AttestedRegistry (..), RegistryScripts (..), RegistryTerms (..), deriveAttestedRegistryScripts, registryInitialFloor, registryMinimumDeposit)
+import Cardano.KERI.Deployment.Registry qualified as Registry
 import Cardano.KERI.Deployment.Registry.Advance (planAdvanceFor)
 import Cardano.KERI.Deployment.Registry.Chain (RegistryRuntime (..), bookingDenominatorLimit, rotationDenominatorLimit)
 import Cardano.KERI.Deployment.Registry.Deploy qualified as Deploy
@@ -4952,7 +4946,7 @@ genesisRegistry env = do
     seedUtxo <-
         withinSecs 30 (label <> ": query seed") (queryUTxOs (envProvider env) (seedAddress (envOwner env)))
             >>= requireJust (label <> ": the seed output is absent") . listToMaybe
-    let stateName = stateTokenName (registrySeed env)
+    let stateName = seedName (registrySeed env)
         configName = configurationTokenName (registryIdentity env)
         minted =
             tokenValue (statePolicyId env) stateName 1
@@ -5210,7 +5204,7 @@ currentState env = do
         ( find
             ( holdsRegistryToken
                 env
-                (stateTokenName (registrySeed env))
+                (seedName (registrySeed env))
                 . snd
             )
             outputs
@@ -5829,7 +5823,7 @@ buildTerminationFoldTx env plan budgets = do
                 (stateAddress env)
                 ( MaryValue
                     (stateOutBefore ^. coinTxOutL)
-                    (tokenValue (statePolicyId env) (stateTokenName (registrySeed env)) 1)
+                    (tokenValue (statePolicyId env) (seedName (registrySeed env)) 1)
                 )
                 & datumTxOutL .~ mkInlineDatum (stateDatum newRoot)
         changeCoin =
@@ -6969,7 +6963,7 @@ registryDeployJourney timing startedAt socket lsq ltxs = do
         $ \(label, (_, out'), script) ->
             unless (out' ^. referenceScriptTxOutL == SJust script) $
                 fail (label <> ": the output the record names does not hold the script")
-    unless (holdsRegistryToken env0 (stateTokenName (registrySeed env0)) (snd stateOut)) $
+    unless (holdsRegistryToken env0 (seedName (registrySeed env0)) (snd stateOut)) $
         fail "the registry state output does not hold the state token"
     unless (hasAsset (applicationPolicy env0) (configurationTokenName (registryIdentity env0)) (snd configurationOut)) $
         fail "the configuration record does not hold the configuration token"
@@ -8912,3 +8906,7 @@ largeDenominatorJourney env = do
         fail ("the largest booking that fits (" <> show cutoffBooking <> " digits) is below the limit the builder states (" <> show bookingDenominatorLimit <> ")")
     unless (cutoffMargin >= rotationDenominatorLimit) $
         fail ("the largest rotation that fits (" <> show cutoffMargin <> " digits) is below the limit the builder states (" <> show rotationDenominatorLimit <> ")")
+
+-- | The name of the state token of the registry a seed creates, for a seed known to be an output.
+seedName :: OutputReference -> ByteString
+seedName seed = either (error . ("the seed of the registry: " <>)) id (Registry.stateTokenName seed)

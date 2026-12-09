@@ -30,6 +30,7 @@ module Cardano.KERI.Deployment.Registry.Transaction.Types (
     activeTokenName,
     configurationTokenName,
     singularIdentity,
+    stateTokenNameOfInput,
     applicationAddress,
     stateAddress,
     checkpointAddress,
@@ -284,6 +285,10 @@ names it.
 -}
 activeTokenName :: RegistryIdentity -> ByteString -> ByteString
 activeTokenName registry key = nameBytes (Singular.activeTokenName (singularIdentity registry) key)
+
+-- | The name of the state token of the registry created by spending the input, as Singular names it.
+stateTokenNameOfInput :: TxIn -> ByteString
+stateTokenNameOfInput = nameBytes . Singular.stateTokenName
 
 -- | The name of the token of the registry's configuration record, as Singular names it.
 configurationTokenName :: RegistryIdentity -> ByteString

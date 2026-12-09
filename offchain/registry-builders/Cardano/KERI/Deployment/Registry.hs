@@ -23,17 +23,19 @@ module Cardano.KERI.Deployment.Registry (
     registryCreationPolicy,
     AttestedRegistry (..),
     deriveAttestedRegistryScripts,
+    seedInput,
+    stateTokenName,
 ) where
 
+import Cardano.Crypto.Hash (hashFromBytes)
 import Cardano.Crypto.Hash.Blake2b (Blake2b_256)
 import Cardano.Crypto.Hash.Class (digest)
 import Cardano.KERI.AID.Application (
     ApplicationParameters (..),
-    OutputReference,
+    OutputReference (..),
     RegistryIdentity (..),
     statePolicy,
     stateProgram,
-    stateTokenName,
  )
 import Cardano.KERI.AID.Checkpoint.FreezeBond (freezeBondValid)
 import Cardano.KERI.AID.Checkpoint.Registration (validRegistrationDeposit)
@@ -58,13 +60,19 @@ import Cardano.KERI.Deployment.Script (
     requireValidator,
     scriptHashBytes,
  )
+import Cardano.Ledger.BaseTypes (TxIx (..))
+import Cardano.Ledger.Hashes (unsafeMakeSafeHash)
+import Cardano.Ledger.Mary.Value (AssetName (..))
+import Cardano.Ledger.TxIn (TxId (..), TxIn (..))
 import Control.Monad (unless)
 import Data.ByteString (ByteString)
+import Data.ByteString qualified as BS
 import Data.ByteString.Short qualified as SBS
 import Data.Maybe (isJust, isNothing)
 import Data.Proxy (Proxy (..))
 import Numeric.Natural (Natural)
 import PlutusCore.Data (Data (..))
+import Singular.State.Preimage qualified as Singular
 
 {- | Everything a registry's deployment is parameterised by. The checkpoint
 terms feed the registration observer, the checkpoint validator and the
@@ -263,6 +271,21 @@ data FoundationBase = FoundationBase
     , baseStateHash :: !ByteString
     }
 
+{- | The input a seed names. A ledger input has an output index of 16 bits and a transaction id of 32 bytes, so a seed outside that names no output of any
+transaction, and is refused here, by name, instead of being given a registry.
+-}
+seedInput :: OutputReference -> Either String TxIn
+seedInput (OutputReference transaction index)
+    | index < 0 || index > 65_535 =
+        Left ("seed-index-out-of-range: the seed's output index " <> show index <> " is outside 0..65535: no output of a transaction has it")
+    | otherwise = case hashFromBytes transaction of
+        Nothing -> Left ("seed-transaction-id-malformed: the seed's transaction id is " <> show (BS.length transaction) <> " bytes, not 32")
+        Just hash -> Right (TxIn (TxId (unsafeMakeSafeHash hash)) (TxIx (fromInteger index)))
+
+-- | The name of the state token of the registry created by spending the seed, as Singular names it; refused for a seed no output can be.
+stateTokenName :: OutputReference -> Either String ByteString
+stateTokenName seed = (\input -> let AssetName name = Singular.stateTokenName input in SBS.fromShort name) <$> seedInput seed
+
 -- | The foundation of a registry created by spending @seed@: the seed names the registry, and nothing else of it.
 deriveFoundation ::
     ByteString ->
@@ -272,10 +295,11 @@ deriveFoundation ::
     Either String Foundation
 deriveFoundation template terms seed blueprint = do
     base <- deriveFoundationBase template terms blueprint
+    name <- stateTokenName seed
     let registry =
             RegistryIdentity
                 { registryStatePolicy = baseStateHash base
-                , registryName = stateTokenName seed
+                , registryName = name
                 }
     pure
         Foundation

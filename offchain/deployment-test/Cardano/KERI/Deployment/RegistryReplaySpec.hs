@@ -17,7 +17,7 @@ terminating fold is not the installed fold.
 module Cardano.KERI.Deployment.RegistryReplaySpec (spec) where
 
 import Cardano.Crypto.Hash (hashFromBytes, hashToBytes)
-import Cardano.KERI.AID.Application (RegistryIdentity (..), stateTokenName)
+import Cardano.KERI.AID.Application (RegistryIdentity (..))
 import Cardano.KERI.AID.Consumer (Release (..))
 import Cardano.KERI.AID.E2E.Datum (rawInlineData)
 import Cardano.KERI.AID.Release (ReleaseIdentity (..))
@@ -407,8 +407,7 @@ spec = describe "#558 the registry's state rebuilt from the public history of it
             bookingTxs <- accepted world
             let minted = [(n, q) | tx <- bookingTxs, (n, q) <- mintedUnder appPolicy tx, q > 0]
             foldBoth scene
-            -- the state token: Singular's name of the seed against ours against the asset the deployment minted
-            singularName (Singular.stateTokenName (seedOf world)) `shouldBe` stateTokenName (riSeed (deployedIdentity (worldDeployed world)))
+            -- the state token: Singular's name of the seed against the asset the deployment minted
             singularName (Singular.stateTokenName (seedOf world)) `shouldBe` registryName registry
             Just (_, stateOut) <- stateOutputOf world
             heldNames (registryStatePolicy registry) stateOut `shouldBe` [(registryName registry, 1)]

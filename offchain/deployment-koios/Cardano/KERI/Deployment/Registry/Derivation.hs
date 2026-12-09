@@ -25,7 +25,7 @@ module Cardano.KERI.Deployment.Registry.Derivation (
 ) where
 
 import Cardano.Crypto.Hash (hashToBytes)
-import Cardano.KERI.AID.Application (configurationRecord, stateTokenName)
+import Cardano.KERI.AID.Application (configurationRecord)
 import Cardano.KERI.AID.Application.StateTemplate (stateTemplate)
 import Cardano.KERI.AID.E2E.Datum (rawInlineData)
 import Cardano.KERI.AID.Release (ReleaseIdentity)
@@ -41,7 +41,7 @@ import Cardano.KERI.Deployment.Registry (
 import Cardano.KERI.Deployment.Registry.Chain (RegistryRuntime (..))
 import Cardano.KERI.Deployment.Registry.Deploy (releaseIdentityOf)
 import Cardano.KERI.Deployment.Registry.Files (ReferenceRecord (..), ScriptReference (..))
-import Cardano.KERI.Deployment.Registry.Transaction.Types (outputReferenceOf)
+import Cardano.KERI.Deployment.Registry.Transaction.Types (outputReferenceOf, stateTokenNameOfInput)
 import Cardano.KERI.Deployment.ReleaseTerms (releaseCheckpointTerms, releaseMinimumAda, releaseTerminationCarrier)
 import Cardano.KERI.Deployment.Script (Blueprint, CheckpointTerms (..), Observers (..), ScriptArtifact (..), blueprintIsAttested, scriptHashBytes)
 import Cardano.Ledger.Api.Tx (bodyTxL)
@@ -112,7 +112,7 @@ deriveDeployment access blueprint token@(PolicyID statePolicyHash, AssetName tok
     minted <- daMintRecord access token
     case minted of
         Nothing -> pure (Left (RegistryUnresolved "the chain holds no mint record of the state token"))
-        Just record -> case [input | input <- mintSpentInputs record, stateTokenName (outputReferenceOf input) == SBS.fromShort tokenName] of
+        Just record -> case [input | input <- mintSpentInputs record, stateTokenNameOfInput input == SBS.fromShort tokenName] of
             [] -> pure (Left (RegistryUnresolved "no input of the transaction that minted the token is the seed its name was made from"))
             seedInput : _ -> do
                 created <- daTransaction access (mintTransaction record)

@@ -14,6 +14,7 @@ module Cardano.KERI.Deployment.RegistryTestSupport (
     testProvider,
     testKeyFile,
     testPayer,
+    seedName,
     Reached (..),
     Scripted,
     scriptedWriter,
@@ -26,7 +27,9 @@ module Cardano.KERI.Deployment.RegistryTestSupport (
 
 import Cardano.Crypto.DSIGN (Ed25519DSIGN, SignKeyDSIGN)
 import Cardano.Crypto.DSIGN.Class (rawDeserialiseSignKeyDSIGN, rawSerialiseSignKeyDSIGN)
+import Cardano.KERI.AID.Application (OutputReference)
 import Cardano.KERI.Deployment.Koios.RegistryRuntime (KoiosOpened (..))
+import Cardano.KERI.Deployment.Registry (stateTokenName)
 import Cardano.KERI.Deployment.Registry.Chain (RegistryRuntime (..))
 import Cardano.KERI.Deployment.Registry.Command.Common (RegistryWriter)
 import Cardano.KERI.Deployment.Registry.KeySource (OpenedSigner (..))
@@ -41,6 +44,7 @@ import Data.Aeson (Value (..), decode, encode, object, (.=))
 import Data.Aeson.Key qualified as Key
 import Data.Aeson.KeyMap qualified as KeyMap
 import Data.ByteArray.Encoding (Base (Base16), convertToBase)
+import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
 import Data.ByteString.Char8 qualified as B8
 import Data.ByteString.Lazy qualified as BL
@@ -65,7 +69,12 @@ import System.Exit (exitWith)
 import System.FilePath ((</>))
 import System.IO.Unsafe (unsafePerformIO)
 
--- | Provider settings of a network magic: a Koios URL no command connects to in these specs.
+{- | Provider settings of a network magic: a Koios URL no command connects to in these specs.
+| The name of the state token of the registry a seed creates, for a seed a test knows to be an output.
+-}
+seedName :: OutputReference -> ByteString
+seedName seed = either (error . ("the seed of a test registry: " <>)) id (stateTokenName seed)
+
 testProvider :: Int -> ProviderSettings
 testProvider magic =
     ProviderSettings

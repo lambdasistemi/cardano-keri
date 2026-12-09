@@ -45,7 +45,7 @@ module Cardano.KERI.Deployment.RegistryTransactionsSpec (
 ) where
 
 import Cardano.Crypto.Hash (hashFromBytes)
-import Cardano.KERI.AID.Application (ApplicationParameters (..), Credential (..), HeldDatum (..), OutputReference (..), RegistrationData (..), RegistryIdentity (..), heldDatumData, registrationApprovalName, stateTokenName, unstakedAddress)
+import Cardano.KERI.AID.Application (ApplicationParameters (..), Credential (..), HeldDatum (..), OutputReference (..), RegistrationData (..), RegistryIdentity (..), heldDatumData, registrationApprovalName, unstakedAddress)
 import Cardano.KERI.AID.Application.StateTemplate (stateTemplate)
 import Cardano.KERI.AID.Checkpoint.Datum (
     CheckpointDatum (..),
@@ -80,6 +80,7 @@ import Cardano.KERI.Deployment.Registry.Transaction.Register (bookRegistrations,
 import Cardano.KERI.Deployment.Registry.Transaction.Registration (BookedRequest (..), Booking (..), approval, deliveredHolding, inceptionProofName, registeredFacts, registrationRecord, requestLovelace)
 import Cardano.KERI.Deployment.Registry.Transaction.Return (returnRequests, returnRequestsBurning)
 import Cardano.KERI.Deployment.Registry.Transaction.Types (Budgets, BuiltTransaction, Payer (..), RegistryDeployment (..), RegistryReferences (..), RegistryTransactionError (..), ValidityPlan (..), activeTokenName, attestationName, configurationTokenName)
+import Cardano.KERI.Deployment.RegistryTestSupport (seedName)
 import Cardano.KERI.Deployment.Script (
     CheckpointTerms (..),
     Observers (..),
@@ -554,7 +555,7 @@ spec = do
             mintOf genesis
                 `shouldBe` Map.unionWith
                     (<>)
-                    (token state (stateTokenName seed) 1)
+                    (token state (seedName seed) 1)
                     (token application (configurationTokenName (scriptsRegistry scripts)) 1)
             -- the hash proof of the booking, preminted first, and the booking that burns it
             bookingProofTx <- built (mintHashProof pricedParameters registry owner4 export interval)

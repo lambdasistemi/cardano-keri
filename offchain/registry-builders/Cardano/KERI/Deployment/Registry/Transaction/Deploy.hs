@@ -14,7 +14,7 @@ module Cardano.KERI.Deployment.Registry.Transaction.Deploy (
     createConfiguration,
 ) where
 
-import Cardano.KERI.AID.Application (Action (..), ApplicationParameters (..), Credential (..), HeldDatum (..), StateMint (..), actionData, heldDatumData, stateMintData, stateTokenName)
+import Cardano.KERI.AID.Application (Action (..), ApplicationParameters (..), Credential (..), HeldDatum (..), StateMint (..), actionData, heldDatumData, stateMintData)
 import Cardano.KERI.AID.E2E.Datum (mkInlineDatum, rawInlineData)
 import Cardano.KERI.AID.E2E.Mpf (emptyRoot)
 import Cardano.KERI.Deployment.Registry (RegistryTerms (..))
@@ -32,7 +32,7 @@ import Cardano.KERI.Deployment.Registry.Transaction.Balance (
     tokenValue,
  )
 import Cardano.KERI.Deployment.Registry.Transaction.Registration (recordLovelace)
-import Cardano.KERI.Deployment.Registry.Transaction.Types (Budgets, BuiltTransaction, Payer (..), RegistryDeployment (..), RegistryTransactionError (..), applicationAddress, applicationHash, applicationPolicyId, checkpointHash, configurationTokenName, endOnly, outputReferenceOf, parametersOf, registryOf, seedOf, stateAddress, statePolicyId)
+import Cardano.KERI.Deployment.Registry.Transaction.Types (Budgets, BuiltTransaction, Payer (..), RegistryDeployment (..), RegistryTransactionError (..), applicationAddress, applicationHash, applicationPolicyId, checkpointHash, configurationTokenName, endOnly, outputReferenceOf, parametersOf, registryOf, seedOf, stateAddress, statePolicyId, stateTokenNameOfInput)
 import Cardano.KERI.Deployment.Script (scriptHashBytes)
 import Cardano.Ledger.Address (Addr (..))
 import Cardano.Ledger.Alonzo.Scripts (AsIx (..))
@@ -218,7 +218,7 @@ createConfiguration end parameters deployment references payer seedUtxo configur
         Left SeedIsNotTheRegistrys
     firstFunded budgets (fundings (payerRules payer) [fst seedUtxo] (payerFunds payer)) attempt
   where
-    stateName = stateTokenName (seedOf deployment)
+    stateName = stateTokenNameOfInput (fst seedUtxo)
     configName = configurationTokenName (registryOf deployment)
     stateMinted = tokenValue (statePolicyId deployment) stateName 1
     configMinted = tokenValue (applicationPolicyId deployment) configName 1

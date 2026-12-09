@@ -82,7 +82,7 @@ module Cardano.KERI.Deployment.RegistryBookingChain (
 ) where
 
 import Cardano.Crypto.Hash (hashFromBytes, hashToBytes)
-import Cardano.KERI.AID.Application (RegistrationData, RegistryIdentity (..), activeLeaf, stateTokenName, terminalLeaf)
+import Cardano.KERI.AID.Application (RegistrationData, RegistryIdentity (..), activeLeaf, terminalLeaf)
 import Cardano.KERI.AID.Application.StateTemplate (stateTemplate)
 import Cardano.KERI.AID.Checkpoint.Datum (CheckpointDatumV2 (..), liveOfKeyState)
 import Cardano.KERI.AID.Consumer (Release (..))
@@ -115,7 +115,7 @@ import Cardano.KERI.Deployment.RegistryDeploySpec (
     walletAddress,
     walletOutputs,
  )
-import Cardano.KERI.Deployment.RegistryTestSupport (settleByScript)
+import Cardano.KERI.Deployment.RegistryTestSupport (seedName, settleByScript)
 import Cardano.KERI.Deployment.Script (Blueprint, loadBlueprint)
 import Cardano.KERI.Deployment.SingularFunding (singularFundingRules)
 import Cardano.KERI.Deployment.TransactionRuntime (TransactionRuntime (..), renderTransactionId, transactionId)
@@ -334,7 +334,7 @@ registryOf :: World -> RegistryIdentity
 registryOf world =
     RegistryIdentity
         { registryStatePolicy = rlStatePolicy (riRelease identity)
-        , registryName = stateTokenName (riSeed identity)
+        , registryName = seedName (riSeed identity)
         }
   where
     identity = deployedIdentity (worldDeployed world)

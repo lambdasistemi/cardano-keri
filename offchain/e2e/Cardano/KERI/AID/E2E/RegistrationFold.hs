@@ -22,13 +22,14 @@ module Cardano.KERI.AID.E2E.RegistrationFold (
     registryProof,
 ) where
 
-import Cardano.KERI.AID.Application (ApplicationParameters (..), Change (..), RegistrationData (..), SpendAction (..), StateMint (..), activeLeaf, spendActionData, stateMintData, stateSpendData, stateTokenName, terminalLeaf)
+import Cardano.KERI.AID.Application (ApplicationParameters (..), Change (..), OutputReference, RegistrationData (..), SpendAction (..), StateMint (..), activeLeaf, spendActionData, stateMintData, stateSpendData, terminalLeaf)
 import Cardano.KERI.AID.Checkpoint.Wire (asPlcData)
 import Cardano.KERI.AID.E2E.Datum (mkInlineDatum, rawInlineData)
 import Cardano.KERI.AID.E2E.FoldGuard (FoldRefusal (..), foldRefusal)
 import Cardano.KERI.AID.E2E.Mpf (emptyRoot)
 import Cardano.KERI.AID.E2E.MpfProof (prove)
 import Cardano.KERI.AID.E2E.MpfTrie qualified as Trie
+import Cardano.KERI.Deployment.Registry qualified as Registry
 import Cardano.KERI.Deployment.Registry.Transaction.Balance (
     Funding (..),
     balanced,
@@ -125,7 +126,7 @@ foldRegistration parameters deployment references plan budgets = do
             (stateAddress deployment)
             ( MaryValue
                 (stateOutBefore ^. coinTxOutL)
-                (tokenValue (statePolicyId deployment) (stateTokenName (seedOf deployment)) 1)
+                (tokenValue (statePolicyId deployment) (seedName (seedOf deployment)) 1)
             )
             & datumTxOutL .~ mkInlineDatum (stateDatum newRoot)
     cost = registrationCost (parametersOf deployment)
@@ -228,3 +229,7 @@ registryProof registered terminated key =
             ( [(held, activeLeaf) | held <- registered <> [key]]
                 <> [(held, terminalLeaf) | held <- terminated]
             )
+
+-- | The name of the state token of the registry a seed creates, for a seed known to be an output.
+seedName :: OutputReference -> ByteString
+seedName seed = either (error . ("the seed of the registry: " <>)) id (Registry.stateTokenName seed)

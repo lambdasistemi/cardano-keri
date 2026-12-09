@@ -37,7 +37,7 @@ module Cardano.KERI.Deployment.RegistryDeploySpec (
 ) where
 
 import Cardano.Crypto.Hash (hashFromBytes, hashToBytes)
-import Cardano.KERI.AID.Application (ApplicationParameters (..), OutputReference (..), RegistryIdentity (..), stateTokenName)
+import Cardano.KERI.AID.Application (ApplicationParameters (..), OutputReference (..), RegistryIdentity (..))
 import Cardano.KERI.AID.Application.StateTemplate (stateTemplate)
 import Cardano.KERI.AID.Consumer (Release (..))
 import Cardano.KERI.AID.E2E.Datum (mkInlineDatum)
@@ -56,7 +56,7 @@ import Cardano.KERI.Deployment.Registry.Deploy
 import Cardano.KERI.Deployment.Registry.Files (ReferenceRecord (..), ScriptReference (..))
 import Cardano.KERI.Deployment.Registry.Transaction.Deploy (publishReferenceScript)
 import Cardano.KERI.Deployment.Registry.Transaction.Types (Payer (..), RegistryDeployment (..), configurationTokenName, outputReferenceOf)
-import Cardano.KERI.Deployment.RegistryTestSupport (settleByScript)
+import Cardano.KERI.Deployment.RegistryTestSupport (seedName, settleByScript)
 import Cardano.KERI.Deployment.Script (
     Blueprint (..),
     CheckpointTerms (..),
@@ -624,9 +624,9 @@ spec = describe "#351 deploying a registry" $ do
             let registry = scriptsRegistry scripts
                 stateOut = outputAt' (recordRegistryState record)
             fmap holdsTokenOf stateOut
-                `shouldBe` Just [(statePolicyBytes scripts, stateTokenName (riSeed (deployedIdentity result)), 1)]
+                `shouldBe` Just [(statePolicyBytes scripts, seedName (riSeed (deployedIdentity result)), 1)]
             fmap datumOf stateOut `shouldBe` Just (Just (PLC.Constr 0 [PLC.B (BS.replicate 32 0)]))
-            registryName registry `shouldBe` stateTokenName (riSeed (deployedIdentity result))
+            registryName registry `shouldBe` seedName (riSeed (deployedIdentity result))
             -- the configuration record carries the terms in the order of the Lean parameters, its retraction window zero
             let configurationDatum =
                     PLC.Constr

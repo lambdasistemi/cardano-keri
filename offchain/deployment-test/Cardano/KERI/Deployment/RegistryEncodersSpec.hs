@@ -24,12 +24,12 @@ import Cardano.KERI.AID.Application.StateTemplate (stateTemplate)
 import Cardano.KERI.AID.E2E.Datum qualified as KeriDatum
 import Cardano.KERI.AID.E2E.Mpf qualified as Mpf
 import Cardano.KERI.AID.Migration.Types (canonicalCborData)
-import Cardano.KERI.Deployment.Registry (RegistryScripts (..))
+import Cardano.KERI.Deployment.Registry (RegistryScripts (..), deriveRegistryScripts, seedInput, stateTokenName)
 import Cardano.KERI.Deployment.Registry.Command.Common qualified as Common
 import Cardano.KERI.Deployment.Registry.Derivation (DerivationRefusal (..), renderDerivationRefusal)
 import Cardano.KERI.Deployment.Registry.Transaction.Types qualified as Tx
-import Cardano.KERI.Deployment.RegistryBookingChain (newWorld, worldDeployment)
-import Cardano.KERI.Deployment.RegistryDeploySpec (walletAddress)
+import Cardano.KERI.Deployment.RegistryBookingChain (World (..), newWorld, worldDeployment)
+import Cardano.KERI.Deployment.RegistryDeploySpec (testTerms, walletAddress)
 import Cardano.KERI.Deployment.Script qualified as KeriScript
 import Cardano.Ledger.Address (serialiseAddr)
 import Cardano.Ledger.Api.Scripts.Data qualified as L
@@ -481,6 +481,29 @@ refusalHexRows =
 -- The families
 -- ---------------------------------------------------------------------------
 
+{- | The behaviour change of the stage, for input no ledger can have: a seed whose output index is outside 0..65535 (a ledger input's index is 16 bits) or whose
+transaction id is not 32 bytes is refused by name where its registry is derived, instead of being given a state token name for an output that cannot exist.
+-}
+seedExamples :: Spec
+seedExamples = describe "the seed of a registry" $ do
+    let tx = ascending 32
+        refusedWith marker result = either (\why -> marker `isPrefixOf` why) (const False) result
+    it "names the ledger input at the largest output index" $
+        seedInput (K.OutputReference tx 65_535) `shouldBe` Right (ledgerInput tx 65_535)
+    it "refuses an output index above it, by name" $ do
+        seedInput (K.OutputReference tx 65_536) `shouldSatisfy` refusedWith "seed-index-out-of-range"
+        seedInput (K.OutputReference tx 4_294_967_295) `shouldSatisfy` refusedWith "seed-index-out-of-range"
+    it "refuses a negative output index and a transaction id that is not 32 bytes, by name" $ do
+        seedInput (K.OutputReference tx (-1)) `shouldSatisfy` refusedWith "seed-index-out-of-range"
+        seedInput (K.OutputReference (BS.take 31 tx) 0) `shouldSatisfy` refusedWith "seed-transaction-id-malformed"
+    it "gives the state token name of a seed that is an output, and refuses the name of one that is not" $ do
+        fmap hexOf (stateTokenName (K.OutputReference tx 65_535)) `shouldBe` Right (nameHex (SP.stateTokenName (ledgerInput tx 65_535)))
+        stateTokenName (K.OutputReference tx 65_536) `shouldSatisfy` refusedWith "seed-index-out-of-range"
+    it "is refused where the registry is derived, and accepted at the largest index" $ do
+        blueprint <- worldBlueprint <$> newWorld 1_000
+        deriveRegistryScripts stateTemplate testTerms (K.OutputReference tx 65_535) blueprint `shouldSatisfy` either (const False) (const True)
+        deriveRegistryScripts stateTemplate testTerms (K.OutputReference tx 65_536) blueprint `shouldSatisfy` refusedWith "seed-index-out-of-range"
+
 -- | One family: ckeri's encoder and Singular's, held to the recorded table.
 family :: String -> Rows -> Rows -> Rows -> Spec
 family title keri singular golden = describe title $ do
@@ -535,6 +558,7 @@ spec = describe "the registry's encoders give the recorded bytes" $ do
     family "F11 the bytes of a script hash" scriptHashBytesKeri scriptHashBytesSingular goldenScriptHashBytes
     family "F12 the hexadecimal rendering of bytes" hexKeri hexSingular goldenHex
     heldTo "F12 the hexadecimal rendering in the refusal of a registry the blueprint does not derive" refusalHexRows goldenRefusalHexes
+    seedExamples
 
 goldenStateTokenNames :: Rows
 goldenStateTokenNames =

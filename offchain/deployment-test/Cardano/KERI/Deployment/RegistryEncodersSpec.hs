@@ -26,6 +26,7 @@ import Cardano.KERI.AID.E2E.Mpf qualified as Mpf
 import Cardano.KERI.AID.Migration.Types (canonicalCborData)
 import Cardano.KERI.Deployment.Registry (RegistryScripts (..))
 import Cardano.KERI.Deployment.Registry.Command.Common qualified as Common
+import Cardano.KERI.Deployment.Registry.Derivation (DerivationRefusal (..), renderDerivationRefusal)
 import Cardano.KERI.Deployment.Registry.Transaction.Types qualified as Tx
 import Cardano.KERI.Deployment.RegistryBookingChain (newWorld, worldDeployment)
 import Cardano.KERI.Deployment.RegistryDeploySpec (walletAddress)
@@ -47,6 +48,7 @@ import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
 import Data.ByteString.Char8 qualified as B8
 import Data.ByteString.Short qualified as SBS
+import Data.List (isPrefixOf, tails)
 import Data.Maybe (fromMaybe)
 import Data.Text qualified as T
 import Lens.Micro ((&), (.~))
@@ -257,11 +259,22 @@ leavesSingular = [("active-leaf", hexOf SI.leafActive), ("terminal-leaf", hexOf 
 -- F8: the state policy and the state address of a registry
 -- ---------------------------------------------------------------------------
 
--- | The registry the policy and the address are taken of: the test world's deployment, on each network.
+{- | The application policies the state policy is taken of: some whose state policy starts with one or two zero bytes, one whose starts with 0xff (found by
+searching the 4-byte suffixes of a 28-byte policy), and plain ones.
+-}
+applicationPolicyOf :: Integer -> ByteString
+applicationPolicyOf n = BS.replicate 24 0x00 <> BS.pack [fromInteger (n `div` 16_777_216 `mod` 256), fromInteger (n `div` 65_536 `mod` 256), fromInteger (n `div` 256 `mod` 256), fromInteger (n `mod` 256)]
+
+-- | The registries the policy and the address are taken of: the test world's deployment and the same with other application policies, on each network.
 deployments :: IO [(String, Tx.RegistryDeployment)]
 deployments = do
     deployment <- newWorld 1_000 >>= worldDeployment
-    pure [(network, deployment{Tx.deploymentNetwork = net}) | (network, net) <- [("testnet", Testnet), ("mainnet", Mainnet)]]
+    let withApplication n = deployment{Tx.deploymentScripts = (Tx.deploymentScripts deployment){scriptsStateProgram = SBS.toShort (K.stateProgram stateTemplate (applicationPolicyOf n))}}
+    pure
+        [ (generation <> "/" <> network, registry{Tx.deploymentNetwork = net})
+        | (generation, registry) <- ("world", deployment) : [("application-" <> show n, withApplication n) | n <- [0, 1, 182, 499, 5_907]]
+        , (network, net) <- [("testnet", Testnet), ("mainnet", Mainnet)]
+        ]
 
 statePoliciesKeri :: [(String, Tx.RegistryDeployment)] -> Rows
 statePoliciesKeri registries = [(label, hexOf (KeriScript.scriptHashBytes (let PolicyID hash = Tx.statePolicyId deployment in hash))) | (label, deployment) <- registries]
@@ -446,6 +459,27 @@ hexKeri = [(label, Common.hex bytes) | (label, bytes) <- hexInputs]
 hexSingular :: Rows
 hexSingular = [(label, T.unpack (Inspect.hex bytes)) | (label, bytes) <- hexInputs]
 
+-- | The policy ids the refusal of a registry the blueprint does not derive renders: the empty one, ones with leading zero bytes, a full one.
+refusalPolicies :: [(String, ByteString)]
+refusalPolicies = [("empty", ""), ("00", "\x00"), ("00-01-0f", "\x00\x01\x0f"), ("28-two-leading-zeros", BS.pack (0 : 0 : [3 .. 28])), ("28-ff", BS.replicate 28 0xff), ("28-ascending", ascending 28)]
+
+refusalExpected :: [(String, ByteString)]
+refusalExpected = [("expected-leading-zero", BS.pack (0 : [2 .. 28])), ("expected-ascending", ascending 28)]
+
+-- | The two hexadecimal fields of the refusal text, the policy the blueprint derives and the one the token has.
+refusalHexes :: DerivationRefusal -> String
+refusalHexes refusal = fieldAfter "derives state policy " <> "|" <> fieldAfter "while the token's state policy is "
+  where
+    text = renderDerivationRefusal refusal
+    fieldAfter marker = case [rest | rest <- tails text, marker `isPrefixOf` rest] of
+        rest : _ -> takeWhile (\c -> c /= ' ' && c /= '.') (drop (length marker) rest)
+        [] -> "no such field"
+
+refusalHexRows :: Rows
+refusalHexRows =
+    [(unwords [p, e], refusalHexes (RegistryPredatesAttestation (Right policy) Nothing expected)) | (p, policy) <- refusalPolicies, (e, expected) <- refusalExpected]
+        <> [("derives-none " <> e, refusalHexes (RegistryPredatesAttestation (Left "no") Nothing expected)) | (e, expected) <- refusalExpected]
+
 -- ---------------------------------------------------------------------------
 -- The families
 -- ---------------------------------------------------------------------------
@@ -459,6 +493,14 @@ family title keri singular golden = describe title $ do
         keri `shouldBe` golden
     it "Singular's encoder gives the recorded bytes" $
         singular `shouldBe` golden
+
+-- | A rendering held to a table, whichever helper it uses.
+heldTo :: String -> Rows -> Rows -> Spec
+heldTo title rows golden = describe title $ do
+    it "has a recorded table with more than one row" $
+        length golden `shouldSatisfy` (> 1)
+    it "gives the recorded bytes" $
+        rows `shouldBe` golden
 
 -- | A family whose ckeri encoder has been deleted: Singular's is held to the table that stays.
 singularOnly :: String -> Rows -> Rows -> Spec
@@ -495,6 +537,7 @@ spec = describe "the registry's encoders give the recorded bytes" $ do
     family "F11 the hash of a script" scriptHashesOfScriptsKeri scriptHashesOfScriptsSingular goldenScriptHashesOfScripts
     family "F11 the bytes of a script hash" scriptHashBytesKeri scriptHashBytesSingular goldenScriptHashBytes
     family "F12 the hexadecimal rendering of bytes" hexKeri hexSingular goldenHex
+    heldTo "F12 the hexadecimal rendering in the refusal of a registry the blueprint does not derive" refusalHexRows goldenRefusalHexes
 
 goldenStateTokenNames :: Rows
 goldenStateTokenNames =
@@ -609,18 +652,6 @@ goldenLeaves :: Rows
 goldenLeaves =
     [ ("active-leaf", "01")
     , ("terminal-leaf", "02")
-    ]
-
-goldenStatePolicies :: Rows
-goldenStatePolicies =
-    [ ("testnet", "66cf7ec25e703c46d3f884cf089f70702bcfba0e8685945cce108cf8")
-    , ("mainnet", "66cf7ec25e703c46d3f884cf089f70702bcfba0e8685945cce108cf8")
-    ]
-
-goldenStateAddresses :: Rows
-goldenStateAddresses =
-    [ ("testnet", "7066cf7ec25e703c46d3f884cf089f70702bcfba0e8685945cce108cf8")
-    , ("mainnet", "7166cf7ec25e703c46d3f884cf089f70702bcfba0e8685945cce108cf8")
     ]
 
 goldenRegistrationApprovals :: Rows
@@ -820,4 +851,54 @@ goldenHex =
     , ("ff", "ff")
     , ("each-nibble-edge", "00010f10f0ff")
     , ("ascending-32", "0102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f20")
+    ]
+
+goldenStatePolicies :: Rows
+goldenStatePolicies =
+    [ ("world/testnet", "66cf7ec25e703c46d3f884cf089f70702bcfba0e8685945cce108cf8")
+    , ("world/mainnet", "66cf7ec25e703c46d3f884cf089f70702bcfba0e8685945cce108cf8")
+    , ("application-0/testnet", "c0a07bccf058b4d2e35b5e2f1e18205d5976827aadecd9735438170d")
+    , ("application-0/mainnet", "c0a07bccf058b4d2e35b5e2f1e18205d5976827aadecd9735438170d")
+    , ("application-1/testnet", "a2488257c015405879f4d3b4dbb69b80b88bc462531852500e81706e")
+    , ("application-1/mainnet", "a2488257c015405879f4d3b4dbb69b80b88bc462531852500e81706e")
+    , ("application-182/testnet", "0059dc886e6ef1d936ef0219a059769e18a3f1b06205ffc04d460fb6")
+    , ("application-182/mainnet", "0059dc886e6ef1d936ef0219a059769e18a3f1b06205ffc04d460fb6")
+    , ("application-499/testnet", "ff6403e708dfc598a2059ca790bd931941ab117ccbc796148c8b70db")
+    , ("application-499/mainnet", "ff6403e708dfc598a2059ca790bd931941ab117ccbc796148c8b70db")
+    , ("application-5907/testnet", "000020e2c76274e286609b4b2536ff50391364233cbc7527199b29f1")
+    , ("application-5907/mainnet", "000020e2c76274e286609b4b2536ff50391364233cbc7527199b29f1")
+    ]
+
+goldenStateAddresses :: Rows
+goldenStateAddresses =
+    [ ("world/testnet", "7066cf7ec25e703c46d3f884cf089f70702bcfba0e8685945cce108cf8")
+    , ("world/mainnet", "7166cf7ec25e703c46d3f884cf089f70702bcfba0e8685945cce108cf8")
+    , ("application-0/testnet", "70c0a07bccf058b4d2e35b5e2f1e18205d5976827aadecd9735438170d")
+    , ("application-0/mainnet", "71c0a07bccf058b4d2e35b5e2f1e18205d5976827aadecd9735438170d")
+    , ("application-1/testnet", "70a2488257c015405879f4d3b4dbb69b80b88bc462531852500e81706e")
+    , ("application-1/mainnet", "71a2488257c015405879f4d3b4dbb69b80b88bc462531852500e81706e")
+    , ("application-182/testnet", "700059dc886e6ef1d936ef0219a059769e18a3f1b06205ffc04d460fb6")
+    , ("application-182/mainnet", "710059dc886e6ef1d936ef0219a059769e18a3f1b06205ffc04d460fb6")
+    , ("application-499/testnet", "70ff6403e708dfc598a2059ca790bd931941ab117ccbc796148c8b70db")
+    , ("application-499/mainnet", "71ff6403e708dfc598a2059ca790bd931941ab117ccbc796148c8b70db")
+    , ("application-5907/testnet", "70000020e2c76274e286609b4b2536ff50391364233cbc7527199b29f1")
+    , ("application-5907/mainnet", "71000020e2c76274e286609b4b2536ff50391364233cbc7527199b29f1")
+    ]
+
+goldenRefusalHexes :: Rows
+goldenRefusalHexes =
+    [ ("empty expected-leading-zero", "|0002030405060708090a0b0c0d0e0f101112131415161718191a1b1c")
+    , ("empty expected-ascending", "|0102030405060708090a0b0c0d0e0f101112131415161718191a1b1c")
+    , ("00 expected-leading-zero", "00|0002030405060708090a0b0c0d0e0f101112131415161718191a1b1c")
+    , ("00 expected-ascending", "00|0102030405060708090a0b0c0d0e0f101112131415161718191a1b1c")
+    , ("00-01-0f expected-leading-zero", "00010f|0002030405060708090a0b0c0d0e0f101112131415161718191a1b1c")
+    , ("00-01-0f expected-ascending", "00010f|0102030405060708090a0b0c0d0e0f101112131415161718191a1b1c")
+    , ("28-two-leading-zeros expected-leading-zero", "0000030405060708090a0b0c0d0e0f101112131415161718191a1b1c|0002030405060708090a0b0c0d0e0f101112131415161718191a1b1c")
+    , ("28-two-leading-zeros expected-ascending", "0000030405060708090a0b0c0d0e0f101112131415161718191a1b1c|0102030405060708090a0b0c0d0e0f101112131415161718191a1b1c")
+    , ("28-ff expected-leading-zero", "ffffffffffffffffffffffffffffffffffffffffffffffffffffffff|0002030405060708090a0b0c0d0e0f101112131415161718191a1b1c")
+    , ("28-ff expected-ascending", "ffffffffffffffffffffffffffffffffffffffffffffffffffffffff|0102030405060708090a0b0c0d0e0f101112131415161718191a1b1c")
+    , ("28-ascending expected-leading-zero", "0102030405060708090a0b0c0d0e0f101112131415161718191a1b1c|0002030405060708090a0b0c0d0e0f101112131415161718191a1b1c")
+    , ("28-ascending expected-ascending", "0102030405060708090a0b0c0d0e0f101112131415161718191a1b1c|0102030405060708090a0b0c0d0e0f101112131415161718191a1b1c")
+    , ("derives-none expected-leading-zero", "no such field|0002030405060708090a0b0c0d0e0f101112131415161718191a1b1c")
+    , ("derives-none expected-ascending", "no such field|0102030405060708090a0b0c0d0e0f101112131415161718191a1b1c")
     ]

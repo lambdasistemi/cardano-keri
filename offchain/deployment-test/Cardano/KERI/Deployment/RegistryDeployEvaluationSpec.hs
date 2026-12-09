@@ -12,6 +12,7 @@ refused neighbours that differ from it by one thing, each refused at a named pur
 -}
 module Cardano.KERI.Deployment.RegistryDeployEvaluationSpec (spec) where
 
+import Cardano.KERI.AID.Application (stateDatumData)
 import Cardano.KERI.AID.E2E.Datum (mkInlineDatum)
 import Cardano.KERI.Deployment.LedgerEvaluation (
     Purpose (..),
@@ -24,7 +25,7 @@ import Cardano.KERI.Deployment.LedgerEvaluation (
     withMint,
  )
 import Cardano.KERI.Deployment.RegistryBookingShapeSpec (genesisOf)
-import Cardano.KERI.Deployment.RegistryTransactions (RegistryDeployment, applicationPolicyId, payerFunds, statePolicyId)
+import Cardano.KERI.Deployment.RegistryTransactions (RegistryDeployment, applicationPolicyId, payerFunds, registryRootOf, statePolicyId)
 import Cardano.KERI.Deployment.RegistryTransactionsSpec (attestedDeployment, walletOf)
 import Cardano.Ledger.Api.Tx (bodyTxL)
 import Cardano.Ledger.Api.Tx.Body (inputsTxBodyL, outputsTxBodyL)
@@ -33,6 +34,7 @@ import Cardano.Ledger.Conway (ConwayEra)
 import Cardano.Ledger.Mary.Value (AssetName (..))
 import Cardano.Ledger.TxIn (TxIn)
 import Cardano.Node.Client.Ledger (ConwayTx)
+import Data.ByteString qualified as BS
 import Data.ByteString.Short qualified as SBS
 import Data.Foldable (toList)
 import Data.Map.Strict (Map)
@@ -40,7 +42,6 @@ import Data.Map.Strict qualified as Map
 import Data.Sequence.Strict qualified as StrictSeq
 import Data.Set qualified as Set
 import Lens.Micro ((%~), (&), (.~), (^.))
-import PlutusCore.Data qualified as PLC
 import Test.Hspec (Spec, describe, it, shouldBe, shouldSatisfy)
 
 -- | The registry, its genesis, and what the ledger resolves the genesis against: the template, the two scripts, the seed and the wallet's outputs.
@@ -81,14 +82,14 @@ spec = describe "#559 the genesis of a registry, evaluated by the ledger" $ do
             (\t -> t ^. bodyTxL . inputsTxBodyL)
             [Minting (statePolicyId registry)]
             []
-    it "is refused when the state it creates is not empty" $ do
+    it "is refused by the state policy when the state it creates holds a key: a well-formed state datum with a non-empty root" $ do
         (registry, tx, chain, _) <- genesis
         params <- parameters
         negative
             params
             chain
             tx
-            (\t -> t & bodyTxL . outputsTxBodyL %~ onFirst (datumTxOutL .~ mkInlineDatum (PLC.B "a state that is not empty")))
+            (\t -> t & bodyTxL . outputsTxBodyL %~ onFirst (datumTxOutL .~ mkInlineDatum (stateDatumData (registryRootOf [BS.replicate 32 0x77] []))))
             (\t -> map (^. datumTxOutL) (toList (t ^. bodyTxL . outputsTxBodyL)))
             [Minting (statePolicyId registry)]
             [Minting (applicationPolicyId registry)]

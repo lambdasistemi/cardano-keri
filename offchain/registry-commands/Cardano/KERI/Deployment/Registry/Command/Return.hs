@@ -13,7 +13,6 @@ module Cardano.KERI.Deployment.Registry.Command.Return (
     RegistryReturnSettings (..),
     runRegistryReturn,
     runRegistryReturnWith,
-    printReturnEvent,
     renderReturnStopped,
 ) where
 
@@ -45,9 +44,8 @@ import Cardano.KERI.Deployment.Registry.Command.Common (
  )
 import Cardano.KERI.Deployment.Registry.KeySource (refuseTakenBundleOf)
 import Cardano.KERI.Deployment.Registry.Provider (
-    Counterpart (..),
     evidence,
-    forCounterpart,
+    inProviderWords,
     koiosAccessOf,
  )
 import Cardano.KERI.Deployment.Registry.Return (
@@ -67,7 +65,7 @@ import Data.Text qualified as T
 import Singular.CLI.FlagGroup (Signer (..))
 import Singular.Registry.LedgerProvider (Asset)
 import Singular.Registry.ProviderSettings (ProviderSettings (..))
-import System.IO (Handle, hFlush, hPutStrLn, stderr)
+import System.IO (hPutStrLn, stderr)
 
 -- | Everything @ckeri registry return@ is given: the files, the provider, the request and who pays.
 data RegistryReturnSettings = RegistryReturnSettings
@@ -101,7 +99,7 @@ runRegistryReturnWith resolver writer settings = do
         outcome <-
             returnBookedRequest
                 runtime
-                (\event -> modifyIORef' reported (<> returnEventLines TheProvider event))
+                (\event -> modifyIORef' reported (<> returnEventLines event))
                 ReturnInput
                     { returnBlueprint = blueprint
                     , returnIdentity = identity
@@ -112,19 +110,11 @@ runRegistryReturnWith resolver writer settings = do
         fields <- fieldsOfLines <$> readIORef reported
         case outcome of
             Right _ -> pure fields
-            Left stopped -> refusedWithPlanned [] (unlines (renderReturnStoppedFor TheProvider stopped)) fields
-
--- | Print what a return reports as it happens, to a handle, each line flushed when written.
-printReturnEvent :: Handle -> ReturnEvent -> IO ()
-printReturnEvent = printReturnEventFor TheNode
-
--- | The same, as it reads for the other end of the chain.
-printReturnEventFor :: Counterpart -> Handle -> ReturnEvent -> IO ()
-printReturnEventFor counterpart out event = mapM_ (hPutStrLn out) (returnEventLines counterpart event) >> hFlush out
+            Left stopped -> refusedWithPlanned [] (unlines (renderReturnStopped stopped)) fields
 
 -- | What a return reports as it happens, line by line.
-returnEventLines :: Counterpart -> ReturnEvent -> [String]
-returnEventLines counterpart = \case
+returnEventLines :: ReturnEvent -> [String]
+returnEventLines = \case
     ReturnPlanned{plannedRequest = request, plannedRefundAddress = refundTo, plannedRefundLovelace = refund, plannedTipLovelace = tip, plannedPlan = plan, plannedDeadline = deadline} ->
         let slots (SlotNo n) = show n
          in [ "return-request: " <> renderTxIn request
@@ -136,7 +126,7 @@ returnEventLines counterpart = \case
             , "deadline-ms: " <> show deadline
             ]
     ReturnHandingOff{handingOffTransaction = txId} ->
-        [forCounterpart counterpart ("handing return " <> T.unpack (renderTransactionId txId) <> " to the node")]
+        [inProviderWords ("handing return " <> T.unpack (renderTransactionId txId) <> " to the node")]
     ReturnSettled{settledTransaction = txId, settledRefundOutput = refundOutput, settledFee = fee} ->
         [ "return-transaction: " <> T.unpack (renderTransactionId txId)
         , "refund-output: " <> renderTxIn refundOutput
@@ -147,19 +137,13 @@ returnEventLines counterpart = \case
 and that nothing is retried.
 -}
 renderReturnStopped :: ReturnStopped -> [String]
-renderReturnStopped = renderReturnStoppedFor TheNode
-
--- | The same, as it reads for the other end of the chain: on Koios the handoff may have sent the same signed bytes again, so nothing is said of sending nothing again.
-renderReturnStoppedFor :: Counterpart -> ReturnStopped -> [String]
-renderReturnStoppedFor counterpart stopped = map (forCounterpart counterpart) (body <> [zeroSpend | nothingSpent])
+renderReturnStopped stopped = map inProviderWords (body <> [zeroSpend | nothingSpent])
   where
     attempt = returnAttempt stopped
     -- nothing left the command: no transaction was signed, or it was signed and never handed over
     nothingSpent = all (\(Attempt _ status) -> status == NotHandedToNode) attempt
     notRetried = [retried | Just _ <- [attempt]]
-    retried = case counterpart of
-        TheNode -> "not retried: no transaction is sent again by this command"
-        TheProvider -> "not retried: no other transaction is built, signed or sent by this command; the handoff report counts the attempts that sent the same signed bytes again"
+    retried = "not retried: no other transaction is built, signed or sent by this command; the handoff report counts the attempts that sent the same signed bytes again"
     body
         | Just settled@(Attempt _ (SettledOnChain _)) <- attempt =
             ["ckeri: registry return settled; the command was cut short after that: " <> evidence causeText]

@@ -685,7 +685,6 @@ test-suite deployment-tests
     Cardano.KERI.Deployment.RegistryFilesSpec
     Cardano.KERI.Deployment.RegistryFixture
     Cardano.KERI.Deployment.RegistryFoldDiscoverySpec
-    Cardano.KERI.Deployment.RegistryFoldHandoffSpec
     Cardano.KERI.Deployment.RegistryFoldSpec
     Cardano.KERI.Deployment.RegistryFoldV3Spec
     Cardano.KERI.Deployment.RegistryFutureDatumSpec

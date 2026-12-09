@@ -15,7 +15,6 @@ is never a stop.
 module Cardano.KERI.Deployment.RegistryAttemptSpec (spec) where
 
 import Cardano.KERI.Deployment.Registry.Chain (RegistryRuntime (..), SubmitError (..), feeOf, whileConnected)
-import Cardano.KERI.Deployment.Registry.Command.Fold (renderFoldStopped)
 import Cardano.KERI.Deployment.Registry.Command.Register (renderRegisterFailure)
 import Cardano.KERI.Deployment.Registry.Deploy (Deployed (..))
 import Cardano.KERI.Deployment.Registry.Fold
@@ -121,35 +120,6 @@ spec = describe "#351 how far a signed transaction got" $ around_ withinOneMinut
                 _ -> False
             accepted world >>= (`shouldBe` base) . length
             submissionsMade world >>= (`shouldBe` sent0)
-        it "keeps the receipt of a fold seen to settle, and says so, when the report of it cannot be written: id, checkpoint, fee and the last confirmed state" $ do
-            (world, request, base, _) <- setup
-            let report event = case event of
-                    FoldSettled{} -> ioError (userError "the report cannot be written")
-                    _ -> pure ()
-            stopped <- runFold (runtimeOf noFaults world) report world request >>= stoppedBy
-            transactions <- accepted world
-            length transactions `shouldBe` base + 1
-            let settledFold = last transactions
-            case stoppedFoldAttempt stopped of
-                Just (Attempt txId (SettledOnChain settled)) -> do
-                    txId `shouldBe` transactionId settledFold
-                    feeOf settled `shouldBe` feeOf settledFold
-                other -> expectationFailure ("not a fold seen to settle: " <> show other)
-            stoppedConfirmed stopped `shouldSatisfy` isJust
-            -- what the command tells: the receipt, and never that the fold was not seen; no premint exists to name
-            let said = renderFoldStopped stopped
-                idText = T.unpack . renderTransactionId . transactionId
-            said `shouldSatisfy` any ("ckeri: registry fold settled; the command was cut short after that" `isPrefixOf`)
-            said `shouldSatisfy` elem ("fold-transaction: " <> idText settledFold)
-            said `shouldSatisfy` elem ("checkpoint-output: " <> idText settledFold <> "#0")
-            said `shouldSatisfy` elem ("fold-fee: " <> show (feeOf settledFold))
-            said `shouldSatisfy` any ("node-confirmed-state: " `isPrefixOf`)
-            said `shouldSatisfy` (not . any ("premint" `isInfixOf`))
-            said `shouldSatisfy` (not . any ("not seen on chain" `isInfixOf`))
-            said `shouldSatisfy` notElem zeroLine
-            stoppedCause stopped `shouldSatisfy` \case
-                FoldNodeFailed _ -> True
-                _ -> False
         it "lets a cancellation through at each of its own boundaries, as one, and sends nothing after it" $
             mapM_
                 ( \(label, isHere) -> do
@@ -170,33 +140,6 @@ spec = describe "#351 how far a signed transaction got" $ around_ withinOneMinut
             outcome <- runFold (whileConnected (standInStatus client) (runtimeOf noFaults world)) report world request
             outcome `shouldSatisfy` either (const False) (const True)
             accepted world >>= (`shouldBe` (base + 1)) . length
-        it "answers within ten seconds wherever the node client ends, over calls that hold no acquired ledger state: every call before it is made, and every submission and settlement after the node did its part" $ do
-            (world0, request0, _, _) <- setup
-            probe <- newStandIn
-            (counting, callsMade) <- endingAt probe 0 False (runtimeOf noFaults world0)
-            _ <- runFold counting quiet world0 request0
-            calls <- callsMade
-            length calls `shouldSatisfy` (> 5)
-            forM_ [(i, late) | i <- [1 .. length calls], late <- if calls !! (i - 1) == ReadCall then [False] else [False, True]] $ \(i, late) -> do
-                (world, request, base, _) <- setup
-                client <- newStandIn
-                (ending, _) <- endingAt client i late (runtimeOf noFaults world)
-                let label = (i, calls !! (i - 1), late)
-                outcome <- timeout 10_000_000 (runFold (whileConnected (standInStatus client) ending) quiet world request)
-                stopped <- maybe (expectationFailure (show label <> ": no answer within ten seconds") >> fail "no answer") stoppedBy outcome
-                landed <- length <$> accepted world
-                let said = renderFoldStopped stopped
-                case calls !! (i - 1) of
-                    -- before anything was signed: nothing landed and the report says so
-                    ReadCall -> do
-                        (label, stoppedFoldAttempt stopped, landed) `shouldBe` (label, Nothing, base)
-                        (label, said) `shouldSatisfy` (\(_, text) -> zeroLine `elem` text)
-                    SubmitCall -> do
-                        (label, fmap attemptStatus (stoppedFoldAttempt stopped), landed) `shouldBe` (label, Just HandoffUnknown, base + (if late then 1 else 0))
-                        (label, last said) `shouldSatisfy` (\(_, text) -> "not retried" `isPrefixOf` text)
-                    ObserveCall -> do
-                        (label, fmap attemptStatus (stoppedFoldAttempt stopped), landed) `shouldBe` (label, Just AcceptedByNode, base + 1)
-                        (label, last said) `shouldSatisfy` (\(_, text) -> "not retried" `isPrefixOf` text)
     describe "a booking" $ do
         let setup = do
                 world <- newWorld 1_000

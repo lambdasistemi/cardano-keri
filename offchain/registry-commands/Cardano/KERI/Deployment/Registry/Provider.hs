@@ -11,8 +11,7 @@ provider command of ckeri shares, and the noun the reports use for the other end
 module Cardano.KERI.Deployment.Registry.Provider (
     nonEmptyDirectory,
     networkTimeNeedsValue,
-    Counterpart (..),
-    forCounterpart,
+    inProviderWords,
     evidence,
     reasonText,
     koiosAccessOf,
@@ -39,29 +38,22 @@ nonEmptyDirectory :: String -> Either String FilePath
 nonEmptyDirectory "" = Left ("--network-time " <> networkTimeNeedsValue)
 nonEmptyDirectory directory = Right directory
 
--- | What a report calls the other end of the chain.
-data Counterpart = TheNode | TheProvider
-    deriving stock (Show, Eq)
-
-{- | A report line as it reads for the other end: the node's words, with the provider named
-where the node was, the local evaluation where the node's evaluation was, and the provider
-where the ledger refused a submission. What the provider said (marked by 'evidence') is kept
-word for word, and the marks are taken off.
+{- | A report line as it reads for the provider: the provider named where the node was, the local
+evaluation where the node's evaluation was, and the provider where the ledger refused a
+submission. What the provider said (marked by 'evidence') is kept word for word, and the marks
+are taken off. The line may hold text built at run time, which is reworded as the rest is.
 -}
-forCounterpart :: Counterpart -> String -> String
-forCounterpart counterpart = outside
+inProviderWords :: String -> String
+inProviderWords = outside
   where
     outside [] = []
     outside ('\xE000' : rest) = inside rest
     outside line@(c : rest)
-        | TheProvider <- counterpart
-        , Just after <- stripPrefix "the node's evaluation" line =
+        | Just after <- stripPrefix "the node's evaluation" line =
             "the local evaluation" <> outside after
-        | TheProvider <- counterpart
-        , Just after <- stripPrefix "refused by the ledger" line =
+        | Just after <- stripPrefix "refused by the ledger" line =
             "refused by the provider" <> outside after
-        | TheProvider <- counterpart
-        , Just after <- stripPrefix "the node" line =
+        | Just after <- stripPrefix "the node" line =
             "the provider" <> outside after
         | otherwise = c : outside rest
     -- what was marked: a mark inside it is doubled, so only a single closing mark ends it

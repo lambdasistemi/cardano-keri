@@ -465,7 +465,7 @@ spec = describe "#351 returning a booked request" $ around_ withinOneMinute $ do
                         ReturnTransaction (SubmissionRefused refused _) -> refused == txId
                         _ -> False
                     let said = renderReturnStopped stopped
-                    said `shouldSatisfy` elem ("return " <> idText txId <> " was refused by the node: the node refuses this transaction; it is not on chain")
+                    said `shouldSatisfy` elem ("return " <> idText txId <> " was refused by the provider: the node refuses this transaction; it is not on chain")
                     said `shouldSatisfy` any ("not retried: " `isPrefixOf`)
                 other -> expectationFailure ("not a refused return: " <> show other)
             accepted world >>= (`shouldBe` base) . length
@@ -480,7 +480,7 @@ spec = describe "#351 returning a booked request" $ around_ withinOneMinute $ do
                         returnCause stopped `shouldSatisfy` \case
                             ReturnTransaction (HandoffUnconfirmed unconfirmed _) -> unconfirmed == txId
                             _ -> False
-                        renderReturnStopped stopped `shouldSatisfy` elem ("return " <> idText txId <> " may or may not have reached the node; check it before spending again")
+                        renderReturnStopped stopped `shouldSatisfy` elem ("return " <> idText txId <> " may or may not have reached the provider; check it before spending again")
                         renderReturnStopped stopped `shouldSatisfy` notElem zeroLine
                         transactions <- accepted world
                         length transactions `shouldBe` base + (if reaches then 1 else 0)
@@ -496,7 +496,7 @@ spec = describe "#351 returning a booked request" $ around_ withinOneMinute $ do
             stopped <- runIt runtime report world request >>= stoppedWith
             case returnAttempt stopped of
                 Just (Attempt txId NotHandedToNode) -> do
-                    renderReturnStopped stopped `shouldSatisfy` elem ("return " <> idText txId <> " was not handed to the node")
+                    renderReturnStopped stopped `shouldSatisfy` elem ("return " <> idText txId <> " was not handed to the provider")
                     renderReturnStopped stopped `shouldSatisfy` elem zeroLine
                 other -> expectationFailure ("not a return that was never handed over: " <> show other)
             accepted world >>= (`shouldBe` base) . length
@@ -511,7 +511,7 @@ spec = describe "#351 returning a booked request" $ around_ withinOneMinute $ do
             stopped <- runIt runtime quiet world request >>= stoppedWith
             case returnAttempt stopped of
                 Just (Attempt txId AcceptedByNode) ->
-                    renderReturnStopped stopped `shouldSatisfy` elem ("return " <> idText txId <> " was accepted by the node and is not seen on chain; check it before spending again")
+                    renderReturnStopped stopped `shouldSatisfy` elem ("return " <> idText txId <> " was accepted by the provider and is not seen on chain; check it before spending again")
                 other -> expectationFailure ("not an accepted return: " <> show other)
             accepted world >>= (`shouldBe` (base + 1)) . length
             -- the settlement was not seen, and the return was not handed over again

@@ -225,7 +225,6 @@ waiting|offchain/registry-commands/Cardano/KERI/Deployment/Registry/Command/Comm
 > type RegistryWriter = Text -> OpenedSigner -> ProviderSettings -> Maybe Int -> Asset -> (KoiosOpened -> RegistryRuntime -> Addr -> IO [(Text, Value)]) -> IO ()
 
 waiting|offchain/registry-commands/Cardano/KERI/Deployment/Registry/Command/Deploy.hs|builds over the Koios runtime (waits on its port to the session)
-> -- | The same, as it reads for the other end of the chain: on Koios the handoff may have sent the same signed bytes again, so only a new transaction is said not to have been made.
 > The command reads chain state only through the Koios provider its command line names: the wallet's outputs, the
 
 waiting|offchain/registry-commands/Cardano/KERI/Deployment/Registry/Command/Fold.hs|folds over the Koios runtime (waits on its port to the session)
@@ -245,7 +244,6 @@ waiting|offchain/registry-commands/Cardano/KERI/Deployment/Registry/Command/Adva
 waiting|offchain/registry-commands/Cardano/KERI/Deployment/Registry/Command/Return.hs|returns over the Koios runtime (waits on its port to the session)
 >     (identity, record) <- resolveRegistryFor resolver "return" (rnBlueprint settings) (koiosAccessOf (rnProvider settings) opened) primary (rnRegistry settings)
 >     koiosAccessOf,
-> -- | The same, as it reads for the other end of the chain: on Koios the handoff may have sent the same signed bytes again, so nothing is said of sending nothing again.
 
 waiting|offchain/registry-commands/Cardano/KERI/Deployment/Registry/Command/Register.hs|books over the Koios runtime (waits on its port to the session)
 >     (identity, record) <- resolveRegistryFor resolver "register" (rgBlueprint settings) (koiosAccessOf (rgProvider settings) opened) primary (rgRegistry settings)

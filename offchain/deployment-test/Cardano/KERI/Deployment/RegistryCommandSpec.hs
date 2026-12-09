@@ -19,7 +19,6 @@ import Cardano.KERI.Deployment.Registry (RegistryTerms (..))
 import Cardano.KERI.Deployment.Registry.Command.Deploy
 import Cardano.KERI.Deployment.Registry.Deploy
 import Cardano.KERI.Deployment.Registry.Files (decodeReferenceRecord, readDeploymentFiles)
-import Cardano.KERI.Deployment.Registry.Provider (Counterpart (..))
 import Cardano.KERI.Deployment.RegistryDeploySpec (
     Chain (..),
     Faults (..),
@@ -308,7 +307,7 @@ spec = describe "#351 ckeri registry deploy" $ do
                         , failureNotLanded = drop 1 allSteps
                         , failureCause = SeedSpent seedRef
                         }
-                text = unlines (renderFailureFor TheProvider seedSpent)
+                text = unlines (renderFailure seedSpent)
             text `shouldSatisfy` (("landed: publish-state-template " <> hexOf 1) `isInfixOf`)
             text `shouldSatisfy` ("stopped at: create-registry" `isInfixOf`)
             text `shouldSatisfy` ("not landed: create-registry" `isInfixOf`)

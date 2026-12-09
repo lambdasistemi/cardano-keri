@@ -21,7 +21,6 @@ module Cardano.KERI.Deployment.Registry.Command.Deploy (
     registryTermsOf,
     runRegistryDeploy,
     runRegistryDeployWith,
-    renderFailureFor,
     renderStep,
     renderFailure,
 ) where
@@ -44,7 +43,7 @@ import Cardano.KERI.Deployment.Registry.Deploy (
  )
 import Cardano.KERI.Deployment.Registry.Files (FilesError (..), checkFilesWritable, writeDeploymentFiles)
 import Cardano.KERI.Deployment.Registry.KeySource (OpenedSigner (..), refuseTakenBundleOf)
-import Cardano.KERI.Deployment.Registry.Provider (Counterpart (..), evidence, forCounterpart, reasonText)
+import Cardano.KERI.Deployment.Registry.Provider (evidence, inProviderWords, reasonText)
 import Cardano.KERI.Deployment.Registry.Write (DeployRun (..), DeployWriter, productionDeployWriter, registryToken, resultKeysOf, withCommandTracing)
 import Cardano.KERI.Deployment.ReleaseTerms (releaseCheckpointTerms, releaseTerminationCarrier)
 import Cardano.KERI.Deployment.Script (loadBlueprint)
@@ -151,7 +150,7 @@ writeDeployment writer tracer opened settings = do
                     , requestPayer = payer
                     , requestReferenceLovelace = rdReferenceLovelace settings
                     }
-        deployed <- either (failWith ClientRefusal . unlines . renderFailureFor TheProvider) pure outcome
+        deployed <- either (failWith ClientRefusal . unlines . renderFailure) pure outcome
         -- the two files are written when the whole deployment settled: here for the key file, whose steps settled one by one; after
         -- the run for the vault, which signs and sends the staged bodies at its end; never for the external signer, whose run only stages
         writeIORef outcomeRef (Just deployed)
@@ -197,12 +196,8 @@ and why, and what did not land. Nothing is retried and a transaction that may
 still land is said to be uncertain.
 -}
 renderFailure :: DeployFailure -> [String]
-renderFailure = renderFailureFor TheNode
-
--- | The same, as it reads for the other end of the chain: on Koios the handoff may have sent the same signed bytes again, so only a new transaction is said not to have been made.
-renderFailureFor :: Counterpart -> DeployFailure -> [String]
-renderFailureFor counterpart failure =
-    map (forCounterpart counterpart) $
+renderFailure failure =
+    map inProviderWords $
         ["ckeri: registry deployment stopped: " <> renderCause (failureCause failure)]
             <> [ "landed: " <> renderStep step <> " " <> T.unpack (renderTransactionId txId)
                | Landed{landedStep = step, landedTransaction = txId} <- failureLanded failure
@@ -222,9 +217,7 @@ renderFailureFor counterpart failure =
                | Unconfirmed txId _ <- [failureCause failure]
                ]
   where
-    unsent = case counterpart of
-        TheNode -> "it was not resubmitted"
-        TheProvider -> "no other transaction was built or signed"
+    unsent = "no other transaction was built or signed"
 
 renderCause :: DeployError -> String
 renderCause = \case

@@ -38,9 +38,8 @@ import Cardano.KERI.Deployment.Registry.Command.Common (
  )
 import Cardano.KERI.Deployment.Registry.KeySource (refuseTakenBundleOf)
 import Cardano.KERI.Deployment.Registry.Provider (
-    Counterpart (..),
     evidence,
-    forCounterpart,
+    inProviderWords,
     koiosAccessOf,
  )
 import Cardano.KERI.Deployment.Registry.Register (
@@ -94,7 +93,7 @@ runRegistryRegisterWith resolver writer settings = do
         outcome <-
             registerRegistration
                 runtime
-                (\event -> modifyIORef' reported (<> registerEventLines TheProvider (bookingWidth (riApplicationParameters identity)) event))
+                (\event -> modifyIORef' reported (<> registerEventLines (bookingWidth (riApplicationParameters identity)) event))
                 RegisterRequest
                     { registerBlueprint = blueprint
                     , registerIdentity = identity
@@ -106,11 +105,11 @@ runRegistryRegisterWith resolver writer settings = do
         fields <- fieldsOfLines . (note <>) <$> readIORef reported
         case outcome of
             Right _ -> pure fields
-            Left failure -> refusedWithPlanned ["premint-transaction", "premint-fee", "proof-output"] (unlines (renderRegisterFailureFor TheProvider failure)) fields
+            Left failure -> refusedWithPlanned ["premint-transaction", "premint-fee", "proof-output"] (unlines (renderRegisterFailure failure)) fields
 
 -- | What a booking reports as it happens, line by line: the lines of the old report and, as a receipt's fields, the same labels.
-registerEventLines :: Counterpart -> Integer -> RegisterEvent -> [String]
-registerEventLines counterpart intended = \case
+registerEventLines :: Integer -> RegisterEvent -> [String]
+registerEventLines intended = \case
     PremintSettledForBooking{eventTransaction = txId, eventProof = proof, eventFee = fee} ->
         [ "premint-transaction: " <> T.unpack (renderTransactionId txId)
         , "proof-output: " <> renderTxIn proof
@@ -125,7 +124,7 @@ registerEventLines counterpart intended = \case
             , "deadline-ms: " <> show deadline
             ]
     BookingSubmitting{eventTransaction = txId, eventTimeLeftMs = left} ->
-        [ forCounterpart counterpart ("handing booking " <> T.unpack (renderTransactionId txId) <> " to the node")
+        [ inProviderWords ("handing booking " <> T.unpack (renderTransactionId txId) <> " to the node")
         , "time-left-ms: " <> show left
         ]
     BookingSettled{eventTransaction = txId, eventOutput = output, eventFee = fee} ->
@@ -134,13 +133,10 @@ registerEventLines counterpart intended = \case
         , "booking-fee: " <> show fee
         ]
 
+-- | The report of a failed booking, as it reads for the provider.
 renderRegisterFailure :: RegisterFailure -> [String]
-renderRegisterFailure = renderRegisterFailureFor TheNode
-
--- | The report of a failed booking, as it reads for the other end of the chain.
-renderRegisterFailureFor :: Counterpart -> RegisterFailure -> [String]
-renderRegisterFailureFor counterpart =
-    map (forCounterpart counterpart) . \case
+renderRegisterFailure =
+    map inProviderWords . \case
         RegisterRefused refusal ->
             ["ckeri: registry register " <> phrase Command <> ": " <> renderRefusal refusal, zeroSpend]
         -- the evaluation of a transaction refused it, at the redeemer purpose the evaluator named: the command did not pre-empt it

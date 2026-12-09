@@ -538,7 +538,7 @@ spec = describe "the registry's encoders give the recorded bytes" $ do
     family "F11 the hash of a program" scriptHashesOfProgramsKeri scriptHashesOfProgramsSingular goldenScriptHashesOfPrograms
     adapted "F11 the hash of a script" scriptHashesOfScriptsBuilt scriptHashesOfScriptsSingular goldenScriptHashesOfScripts
     family "F11 the bytes of a script hash" scriptHashBytesKeri scriptHashBytesSingular goldenScriptHashBytes
-    family "F12 the hexadecimal rendering of bytes" hexKeri hexSingular goldenHex
+    adapted "F12 the hexadecimal rendering of bytes" hexKeri hexSingular goldenHex
     heldTo "F12 the hexadecimal rendering in the refusal of a registry the blueprint does not derive" refusalHexRows goldenRefusalHexes
     describe "the Lean registration approval vectors" $
         forM_ approvalVectors $ \(name, key, datumHex, deposit, datumHash, approval) ->

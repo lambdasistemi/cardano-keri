@@ -54,7 +54,6 @@ import Cardano.Ledger.Mary.Value (AssetName (..), PolicyID (..))
 import Cardano.Ledger.TxIn (TxId (..), TxIn (..))
 import Cardano.Node.Client.Ledger (ConwayTx)
 import Data.ByteString (ByteString)
-import Data.ByteString qualified as BS
 import Data.ByteString.Short qualified as SBS
 import Data.Foldable (toList)
 import Data.List (find, sortOn)
@@ -62,9 +61,11 @@ import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (isJust, listToMaybe)
 import Data.Set qualified as Set
+import Data.Text qualified as T
 import Lens.Micro ((^.))
 import Numeric.Natural (Natural)
 import PlutusCore.Data (Data (..))
+import Singular.CLI.Inspect qualified as Inspect
 import Singular.Registry.Evidence (Evidenced (..), NoWitness)
 import Singular.Registry.LedgerProvider (Asset, MintRecord (..), OutputQuery (..), ReadFailure, Session (..))
 import Singular.Registry.TxBuilder.Internal (scriptHashBytes)
@@ -222,7 +223,6 @@ koiosDerivationAccess opened =
             Right (Left failure) -> ioError (userError ("the provider could not be read: " <> show failure))
             Right (Right evidenced) -> pure (value evidenced)
 
+-- | The bytes as lowercase hexadecimal text, as Singular renders them.
 hex :: ByteString -> String
-hex = concatMap (\byte -> [digit (byte `div` 16), digit (byte `mod` 16)]) . BS.unpack
-  where
-    digit n = "0123456789abcdef" !! fromIntegral n
+hex = T.unpack . Inspect.hex

@@ -91,7 +91,7 @@ import Cardano.Ledger.TxIn (TxId (..), TxIn (..))
 import Codec.Binary.Bech32 qualified as Bech32
 import Control.Exception (IOException, try)
 import Data.Aeson (Value)
-import Data.ByteArray.Encoding (Base (Base16), convertFromBase, convertToBase)
+import Data.ByteArray.Encoding (Base (Base16), convertFromBase)
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
 import Data.ByteString.Char8 qualified as B8
@@ -100,6 +100,7 @@ import Data.Text (Text)
 import Data.Text qualified as T
 import OptEnvConf qualified as Opt
 import Singular.CLI.FlagGroup (Signer (..))
+import Singular.CLI.Inspect qualified as Inspect
 import Singular.CLI.RegistryReading (RegistryRefusal (..))
 import Singular.Registry.LedgerProvider (Asset)
 import Singular.Registry.ProviderSettings (ProviderSettings (..))
@@ -302,8 +303,9 @@ renderRefusal = \case
 renderTxIn :: TxIn -> String
 renderTxIn (TxIn txId (TxIx index)) = T.unpack (renderTransactionId txId) <> "#" <> show index
 
+-- | The bytes as lowercase hexadecimal text, as Singular renders them.
 hex :: ByteString -> String
-hex = B8.unpack . convertToBase Base16
+hex = T.unpack . Inspect.hex
 
 -- | Stop with a named reason before anything was submitted: nothing was spent.
 dieZero :: String -> IO a

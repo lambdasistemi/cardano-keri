@@ -18,9 +18,9 @@ import Cardano.KERI.Deployment.Koios.Runtime (KoiosReads (..))
 import Cardano.KERI.Deployment.Koios.Settlement (Settlement (..))
 import Cardano.KERI.Deployment.Koios.Submission (Handoff (..), HandoffResult (..))
 import Cardano.KERI.Deployment.KoiosReadsSpec (recordedTipStart, riggedRecorded, walletAddress)
-import Cardano.KERI.Deployment.Registry.Chain (ValidityEnd (..))
+import Cardano.KERI.Deployment.Registry.Chain (RegistryRuntime (..), ValidityEnd (..))
 import Cardano.KERI.Deployment.Registry.Command.Deploy
-import Cardano.KERI.Deployment.Registry.Provider
+import Cardano.KERI.Deployment.Registry.Write (DeployRun (..))
 import Cardano.KERI.Deployment.RegistryCommandSpec (capturing)
 import Cardano.KERI.Deployment.RegistryTestSupport (testKeyFile, testProvider)
 import Cardano.KERI.Deployment.TransactionRuntime (transactionId)
@@ -33,13 +33,16 @@ import Cardano.Ledger.Conway (ConwayEra)
 import Cardano.Ledger.TxIn (TxIn)
 import Cardano.Node.Client.Ledger (ConwayTx)
 import Control.Exception (try)
+import Data.Aeson (Value (..))
 import Data.Bifunctor (second)
 import Data.Either (fromLeft)
 import Data.Foldable (toList)
 import Data.IORef (modifyIORef', newIORef, readIORef)
 import Data.Set qualified as Set
 import Lens.Micro ((&), (.~), (^.))
+import Singular.CLI.Failure (failWith)
 import Singular.CLI.FlagGroup (Signer (..))
+import Singular.CLI.Receipt (OutcomeClass (..))
 import Singular.Registry.Signing (signedTx)
 import System.Environment (getEnv)
 import System.Exit (ExitCode (..))
@@ -66,7 +69,7 @@ spec = describe "#546 registry deploy on Koios, over the wallet recorded from pr
         funds <- walletFunds
         first' <- firstPublication (map (second (referenceScriptTxOutL .~ SNothing)) . enlarged)
         Set.intersection (spentBy first') (scriptedOf funds) `shouldSatisfy` (not . Set.null)
-    it "hands over its first publication" $ do
+    it "makes its first publication from the original wallet's outputs" $ do
         first' <- firstPublication id
         spentBy first' `shouldSatisfy` (not . Set.null)
   where
@@ -108,35 +111,38 @@ data Ran = Ran
     , ranHanded :: [ConwayTx]
     }
 
--- | The command run whole on the Koios instance over these reads, every handoff refused.
+-- | The command run whole on the Koios instance over these reads, every transaction it sends refused at the write.
 deployOver :: KoiosReads -> IO Ran
 deployOver reads' = do
     blueprint <- getEnv "KERI_ATTESTED_BLUEPRINT"
     let payer = snd walletAddress
     handed <- newIORef []
-    let koiosOpener _ use = do
-            runtime <-
-                koiosRegistryRuntime
-                    KoiosParts
-                        { partReads = reads'
-                        , partSign = pure . Right
-                        , partHandoff = \signed -> do
-                            modifyIORef' handed (<> [signedTx signed])
-                            pure (Handoff (transactionId (signedTx signed)) 1 (Refused "stop here"))
-                        , partSettle = \_ -> pure (Right Settled)
-                        , partReport = \_ -> pure ()
-                        , partClock = pure recordedTipStart
-                        , partWindow = pure EndNotSet
-                        }
-            use (runtime, payer)
-        openers = Openers{openersNode = \_ _ -> fail "the node was reached", openersKoios = koiosOpener, openersKoiosFold = \_ _ -> fail "the fold opener was reached"}
+    runtime <-
+        koiosRegistryRuntime
+            KoiosParts
+                { partReads = reads'
+                , partSign = pure . Right
+                , partHandoff = \signed -> pure (Handoff (transactionId (signedTx signed)) 1 (Refused "stop here"))
+                , partSettle = \_ -> pure (Right Settled)
+                , partReport = \_ -> pure ()
+                , partClock = pure recordedTipStart
+                , partWindow = pure EndNotSet
+                }
+    let writer _ _ _ _ _ body =
+            body
+                DeployRun
+                    { deployStaged = False
+                    , deployReconciled = Null
+                    , deployRuntime = runtime{rtSettle = Just (\_ tx -> modifyIORef' handed (<> [tx]) >> failWith ClientRefusal "stop here")}
+                    , deployPayer = payer
+                    }
     withSystemTempDirectory "registry-koios-recorded" $ \directory -> do
         ((outcome, out), err) <-
             capturing stderr $
                 capturing stdout $
                     try @ExitCode $
-                        runRegistryDeployOver
-                            openers
+                        runRegistryDeployWith
+                            writer
                             RegistryDeploySettings
                                 { rdProvider = testProvider 1
                                 , rdBlueprint = blueprint

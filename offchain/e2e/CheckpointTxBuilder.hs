@@ -9561,9 +9561,20 @@ referenceInputMarginsRotationLargest env = do
     scanned <- traverse (\d -> (,) d <$> fitsAt d) (filter (<= rotationDigits) [100, 300, 500, 550, 600, 650, rotationDigits])
     let lastFit = maximum (1 : [d | (d, (True, _)) <- scanned])
     swept <- traverse (\d -> (,) d <$> fitsAt d) (filter (<= rotationDigits) [min 540 lastFit .. rotationDigits])
-    digits <- case [d | (d, (True, _)) <- swept] of
+    sweptDigits <- case [d | (d, (True, _)) <- swept] of
         [] -> fail "no rotation of the sweep fits a transaction at the submission's margin"
         fitting -> pure (maximum fitting)
+    -- the sweep judges the discovery body (declared at the default budgets); the transaction a submission sends is the final body, whose units can
+    -- differ a little (it declares the units in its own context). The rotation taken is the largest whose final body, as a submission builds it, fits.
+    let settles d = do
+            outcome <- measureTwoPass env ("the rotation of " <> show d <> " digits as a submission builds it") (buildAt d)
+            let ExUnits declaredMemory declaredSteps = either (const (ExUnits (limitMemory + 1) (limitSteps + 1))) (addUnits . mdDeclared) outcome
+            dbg ("[#699] FINAL-BODY rotation of " <> show d <> " digits: " <> either id (\m -> "size " <> show (mdSize m) <> ", declared " <> show (declaredMemory, declaredSteps)) outcome)
+            pure (declaredMemory <= limitMemory && declaredSteps <= limitSteps)
+        descend d
+            | d <= 1 = pure d
+            | otherwise = settles d >>= \ok -> if ok then pure d else descend (d - 1)
+    digits <- descend sweptDigits
     dbg
         ( "[#699] LARGEST the largest rotation that fits at the submission's margin has "
             <> show digits

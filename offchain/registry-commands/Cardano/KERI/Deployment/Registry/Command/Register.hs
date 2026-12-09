@@ -20,7 +20,6 @@ import Cardano.KERI.AID.Application (ApplicationParameters (..))
 import Cardano.KERI.AID.Release (ReleaseIdentity (..))
 import Cardano.KERI.Deployment.Registry.Chain (Boundary (..), SubmitError (..))
 import Cardano.KERI.Deployment.Registry.Command.Common (
-    ProofCustody (..),
     RegistryResolver,
     RegistryWriter,
     failureRow,
@@ -152,12 +151,12 @@ renderRegisterFailure =
                 <> [zeroSpend | knownNothingSpent failure]
         -- a refusal of the command after the premint settled: the premint landed, the booking was not built
         RegisterRefusedAfterPremint premintId proofIn refusal ->
-            premintLanded premintId proofIn StaysWithController
+            premintLanded premintId proofIn
                 <> ["ckeri: registry register stopped, refused by the command before building the booking: " <> renderRefusal refusal, "the booking was not built"]
         -- the run stopped between the premint and the booking: the report failed, no booking exists
         RegisterStoppedAfterPremint premintId proofIn message ->
             ["ckeri: registry register stopped after the premint settled, before the booking was built: " <> evidence message]
-                <> premintLanded premintId proofIn StaysWithController
+                <> premintLanded premintId proofIn
                 <> ["the booking was not built"]
         -- the premint of the hash proof settled and the booking stopped: what landed, and what did not
         RegisterAfterPremint _ _ failure@(SettledReportInterrupted _ message) ->
@@ -165,27 +164,19 @@ renderRegisterFailure =
                 <> failureRow "booking" failure
         RegisterAfterPremint premintId proofIn failure ->
             bookingStopped failure
-                <> premintLanded premintId proofIn (maybe StaysWithController MayBeSpent (bookingMayHaveLanded failure))
+                <> premintLanded premintId proofIn
                 <> ["the booking was not submitted" | knownNothingSpent failure]
   where
     bookingStopped = \case
         EvaluationFailed message ->
             ["ckeri: registry register stopped, " <> phrase NodeEvaluation <> ": the node's evaluation refused the booking: " <> evidence message]
         failure -> renderSubmitFailure "registry register" "booking" True failure
-    -- the booking was handed over and not seen to settle: the proof output is spent if it landed, which is not known
-    bookingMayHaveLanded = \case
-        HandoffUnconfirmed txId _ -> Just txId
-        NotObserved txId _ -> Just txId
-        _ -> Nothing
-    premintLanded premintId proofIn custody =
+    premintLanded premintId proofIn =
         [ "the premint of the hash proof settled: "
             <> T.unpack (renderTransactionId premintId)
             <> " (its fee is spent, as the premint-fee line above says); the proof output "
             <> renderTxIn proofIn
-            <> case custody of
-                StaysWithController -> " stays with the controller"
-                MayBeSpent bookingId ->
-                    " is spent if the booking " <> T.unpack (renderTransactionId bookingId) <> " landed; whether it landed is not known: reconcile it by that transaction's identifier before using the proof output again"
+            <> " stays with the controller"
         ]
     -- nothing of this command reached the node: it was refused, failed before signing or was signed and never handed over
     knownNothingSpent = \case

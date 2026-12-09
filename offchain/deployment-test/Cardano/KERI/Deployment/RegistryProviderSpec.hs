@@ -8,19 +8,10 @@ The choice between a node socket and Koios is retired with the node-socket flags
 -}
 module Cardano.KERI.Deployment.RegistryProviderSpec (spec) where
 
-import Cardano.Crypto.Hash (hashFromBytes)
-import Cardano.KERI.Deployment.Registry.Command.Deploy (renderFailure, renderStep)
 import Cardano.KERI.Deployment.Registry.Command.Fold (renderNamedStop)
-import Cardano.KERI.Deployment.Registry.Deploy (DeployError (..), DeployFailure (..), Step (..))
 import Cardano.KERI.Deployment.Registry.FoldNamed (NamedFoldStop (..))
 import Cardano.KERI.Deployment.Registry.Provider
-import Cardano.KERI.Deployment.TransactionRuntime (renderTransactionId)
-import Cardano.Ledger.Hashes (unsafeMakeSafeHash)
-import Cardano.Ledger.TxIn (TxId (..))
 import Control.Monad (forM_)
-import Data.ByteString qualified as BS
-import Data.Maybe (fromJust)
-import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Test.Hspec
 
@@ -63,14 +54,3 @@ wordingSpec = describe "the noun for the other end" $ do
                 `shouldBe` [ "ckeri: registry fold stopped, the provider could not be read: the local evaluation: the provider cannot be reached"
                            , "nothing was submitted; nothing was spent"
                            ]
-        it "keeps the provider's own words, marked, of a failed deployment's refusal, and rewords the line around them" $
-            renderFailure
-                DeployFailure
-                    { failureLanded = []
-                    , failureStoppedAt = Just PublishTemplate
-                    , failureNotLanded = [PublishTemplate]
-                    , failureCause = SubmissionRefused (transactionIdOf 7) "the node refused: refused by the ledger"
-                    }
-                `shouldSatisfy` elem (renderStep PublishTemplate <> " " <> T.unpack (renderTransactionId (transactionIdOf 7)) <> " was refused by the provider: the node refused: refused by the ledger; it is not on chain")
-  where
-    transactionIdOf n = TxId (unsafeMakeSafeHash (fromJust (hashFromBytes (BS.replicate 32 n))))

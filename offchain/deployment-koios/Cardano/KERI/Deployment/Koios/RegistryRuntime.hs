@@ -120,7 +120,7 @@ koiosRegistryRuntime parts = do
             , rtNowMs = partClock parts
             , rtValidityEnd = partWindow parts
             , rtFunding = singularFundingRules
-            , rtSettle = Nothing
+            , rtSettle = \_ _ -> leavesThroughTheWrite ()
             }
 
 {- | The registry runtime of an access and the way to read the chain through Singular's own session: what a

@@ -971,7 +971,7 @@ advanceSubmittingOver world = do
                     modifyIORef' seen (<> [(tx, chainOutputs chain)])
                     trSubmit transactions tx
                 }
-    outcome <- advanceRegistration base'{rtTransactions = recording} (\_ -> pure ()) (requestOf world (Right (writtenBy [base])) (stream [base, partial]))
+    outcome <- advanceRegistration (settlingThrough base'{rtTransactions = recording}) (\_ -> pure ()) (requestOf world (Right (writtenBy [base])) (stream [base, partial]))
     advanced <- either (fail . show) pure outcome
     submissions <- readIORef seen
     (tx, utxo) <- case submissions of

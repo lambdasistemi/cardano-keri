@@ -126,7 +126,7 @@ deployOver reads' = do
                 DeployRun
                     { deployStaged = False
                     , deployReconciled = Null
-                    , deployRuntime = runtime{rtSettle = Just (\_ tx -> modifyIORef' handed (<> [tx]) >> failWith ClientRefusal "stop here")}
+                    , deployRuntime = runtime{rtSettle = \_ tx -> modifyIORef' handed (<> [tx]) >> failWith ClientRefusal "stop here"}
                     , deployPayer = payer
                     }
     withSystemTempDirectory "registry-koios-recorded" $ \directory -> do

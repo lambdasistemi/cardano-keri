@@ -8594,7 +8594,7 @@ spellingExportJourney _startMs socket lsq ltxs = do
             txId <- submitWith (mkN2CSubmitter ltxs) genesisSignKey step tx
             seen <- pollOutput provider txId [0] (const True)
             maybe (fail (step <> ": the transaction " <> show txId <> " was not seen on the node")) (const (pure (addKeyWitness genesisSignKey tx))) seen
-        runtime = (openedRuntime opened){rtSettle = Just settleOnDevnet}
+        runtime = (openedRuntime opened){rtSettle = settleOnDevnet}
     deployed <- Deploy.deployRegistry runtime (const (pure ())) (Deploy.DeployRequest terms historicalBlueprint genesisAddr Nothing) >>= either (fail . show) pure
     Files.writeDeploymentFiles identityFile recordFile (Deploy.deployedIdentity deployed) (Deploy.deployedRecord deployed) >>= either (fail . show) pure
     tok <- either fail (pure . Text.unpack . renderStateToken) (registryToken (Deploy.deployedIdentity deployed))

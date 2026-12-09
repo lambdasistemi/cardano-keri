@@ -19,7 +19,6 @@ the node's evaluation of a transaction, or by the ledger.
 module Cardano.KERI.Deployment.Registry.Chain (
     -- * The chain
     RegistryRuntime (..),
-    TransactionUnconfirmed (..),
     WriteStopped (..),
     ValidityEnd (..),
 
@@ -118,7 +117,6 @@ import Cardano.Ledger.Plutus.ExUnits (ExUnits (..))
 import Cardano.Ledger.TxIn (TxId (..), TxIn (..))
 import Cardano.Node.Client.Ledger (ConwayTx)
 import Cardano.Node.Client.Provider (SlotNo (..))
-import Cardano.Node.Client.Submitter (SubmitResult (..))
 import Control.Concurrent.Async (race)
 import Control.Exception (Exception, SomeAsyncException, SomeException, fromException, throwIO, try)
 import Control.Monad (forM_, unless, when)
@@ -136,19 +134,8 @@ import Data.Maybe.Strict (StrictMaybe (SJust))
 import Data.Set (Set)
 import Data.Set qualified as Set
 import Data.Text (Text)
-import Data.Text qualified as T
 import GHC.Conc (STM, atomically, retry)
 import Lens.Micro ((^.))
-
-{- | A transaction handed over that was not seen to settle before its deadline: its identifier and what the
-observation said. It says nothing of whether the transaction is on the chain: it may still be included.
--}
-data TransactionUnconfirmed = TransactionUnconfirmed !TxId !Text
-
-instance Show TransactionUnconfirmed where
-    show (TransactionUnconfirmed _ said) = T.unpack said
-
-instance Exception TransactionUnconfirmed
 
 -- | How booking and folding reach the chain.
 data RegistryRuntime = RegistryRuntime
@@ -166,10 +153,10 @@ data RegistryRuntime = RegistryRuntime
     -- ^ the upper slot a transaction built now carries, read once for each build
     , rtFunding :: !FundingRules
     -- ^ how the seed, the funding and the collateral are chosen: Singular's, handed in by the caller that depends on it
-    , rtSettle :: !(Maybe (Text -> ConwayTx -> IO ConwayTx))
-    {- ^ when given, the way a built transaction leaves a deployment: the journal step it is named for and the transaction, answered with the transaction as it
+    , rtSettle :: !(Text -> ConwayTx -> IO ConwayTx)
+    {- ^ the way a built transaction leaves a deployment: the journal step it is named for and the transaction, answered with the transaction as it
     left (signed, or unsigned when a staged run keeps it for an external signer). Singular's write path: it signs, journals, hands over and confirms (or stages),
-    and a failure it names is its own, not a step's. Absent, a transaction is signed, handed over and observed through 'rtTransactions'.
+    and a failure it names is its own, not a step's.
     -}
     }
 
@@ -197,8 +184,6 @@ data Boundary
       Command
     | -- | by the node's evaluation of a transaction, before it is submitted
       NodeEvaluation
-    | -- | by the ledger, when the transaction was submitted
-      Ledger
     | -- | not a refusal: the transaction may or may not have landed
       Unsettled
     deriving stock (Eq, Show)
@@ -207,7 +192,6 @@ renderBoundary :: Boundary -> String
 renderBoundary = \case
     Command -> "the command, before any transaction"
     NodeEvaluation -> "the node's evaluation of the transaction"
-    Ledger -> "the ledger"
     Unsettled -> "no one: the transaction may or may not have landed"
 
 -- | What the command refuses, by name, before any transaction.
@@ -253,14 +237,8 @@ data SubmitError
       -}
       BudgetExceeded !BudgetOver !(Maybe DenominatorNote)
     | SigningRefused !String
-    | -- | the node refused the handoff, with its reason; it is not on chain
-      SubmissionRefused !TxId !ByteString
     | -- | signed, and the command knows it was never handed to the node
       NotHandedOver !TxId !String
-    | -- | the handoff began and its outcome is unknown: the node may or may not have received it
-      HandoffUnconfirmed !TxId !String
-    | -- | the node accepted the handoff and the transaction was not seen to settle
-      NotObserved !TxId !String
     | -- | the node accepted it and this command saw it settle; the command was cut short after that
       SettledReportInterrupted !ConwayTx !String
     | NodeFailed !String
@@ -276,12 +254,6 @@ data Attempt = Attempt
 data AttemptStatus
     = -- | signed, about to be handed to the node: the handoff did not begin
       NotHandedToNode
-    | -- | the handoff began, its outcome is unknown: the node may or may not have received it
-      HandoffUnknown
-    | -- | the node refused it, with its reason
-      RefusedByNode !ByteString
-    | -- | the node accepted the handoff
-      AcceptedByNode
     | {- | the node accepted it and this command saw it settle: the transaction itself, from which its
       receipt (id, outputs, fee) is read
       -}
@@ -296,9 +268,6 @@ failureOfAttempt = \case
     Nothing -> NodeFailed
     Just (Attempt txId status) -> case status of
         NotHandedToNode -> NotHandedOver txId
-        HandoffUnknown -> HandoffUnconfirmed txId
-        RefusedByNode reason -> const (SubmissionRefused txId reason)
-        AcceptedByNode -> NotObserved txId
         SettledOnChain settled -> SettledReportInterrupted settled
 
 submitBoundary :: SubmitError -> Boundary
@@ -308,10 +277,7 @@ submitBoundary = \case
     EvaluationFailed _ -> NodeEvaluation
     PurposesDiffer _ -> NodeEvaluation
     BudgetExceeded _ _ -> NodeEvaluation
-    SubmissionRefused _ _ -> Ledger
     NotHandedOver _ _ -> Unsettled
-    HandoffUnconfirmed _ _ -> Unsettled
-    NotObserved _ _ -> Unsettled
     SettledReportInterrupted _ _ -> Unsettled
     NodeFailed _ -> Unsettled
 
@@ -618,12 +584,9 @@ instance Show WriteStopped where
 
 instance Exception WriteStopped
 
-{- | A call of the node over a connection that ended. It says whether the call was made at
-all: a call refused because the connection had ended before it began never reached the node.
--}
-data NodeConnectionEnded = NodeConnectionEnded
-    { endedBeforeCall :: !Bool
-    , endedBecause :: !String
+-- | A call of the node over a connection that ended.
+newtype NodeConnectionEnded = NodeConnectionEnded
+    { endedBecause :: String
     }
 
 instance Show NodeConnectionEnded where
@@ -631,50 +594,14 @@ instance Show NodeConnectionEnded where
 
 instance Exception NodeConnectionEnded
 
--- | Sign, submit and observe a transaction: it is not submitted twice.
+-- | Leave a transaction through the write path of the command.
 settle :: RegistryRuntime -> (Attempt -> IO ()) -> ConwayTx -> Step ConwayTx
-settle rt onAttempt tx = case rtSettle rt of
-    Just leave -> do
-        -- the write path of the command signs, journals, hands over and confirms, or stages; its own stops are not this run's
-        liftIO (onAttempt (Attempt (transactionId tx) NotHandedToNode))
-        signed <- liftIO (try (leave "" tx) >>= either (throwIO . WriteStopped) pure)
-        liftIO (onAttempt (Attempt (transactionId signed) (SettledOnChain signed)))
-        pure signed
-    Nothing -> settleThroughRuntime rt onAttempt tx
-
-settleThroughRuntime :: RegistryRuntime -> (Attempt -> IO ()) -> ConwayTx -> Step ConwayTx
-settleThroughRuntime rt onAttempt tx = do
-    let transactions = rtTransactions rt
-    signed <- node (trSign transactions tx) >>= either (throwE . SigningRefused . show) pure
-    let txId = transactionId signed
-    let announce = liftIO . onAttempt . Attempt txId
-    -- signed, about to be handed over: the handoff has not begun
-    announce NotHandedToNode
-    -- from here the node may have received it, whatever happens next: what the command knows is
-    -- written before the handoff begins and again as soon as the node answers
-    submitted <- liftIO $ do
-        onAttempt (Attempt txId HandoffUnknown)
-        outcome <- tryNode (trSubmit transactions signed)
-        case outcome of
-            Right (Rejected reason) -> onAttempt (Attempt txId (RefusedByNode reason))
-            Right (Submitted _) -> onAttempt (Attempt txId AcceptedByNode)
-            Left failure
-                | neverMade failure -> onAttempt (Attempt txId NotHandedToNode) >> throwIO failure
-                | otherwise -> pure ()
-        pure outcome
-    case submitted of
-        Left failure -> throwE (HandoffUnconfirmed txId (show failure))
-        Right (Rejected reason) -> throwE (SubmissionRefused txId reason)
-        Right (Submitted _) -> pure ()
-    observed <- liftIO $ do
-        outcome <- tryNode (trObserve transactions txId)
-        either (const (pure ())) (const (onAttempt (Attempt txId (SettledOnChain signed)))) outcome
-        pure outcome
-    either (throwE . NotObserved txId . show) pure observed
+settle rt onAttempt tx = do
+    -- the write path of the command signs, journals, hands over and confirms, or stages; its own stops are not this run's
+    liftIO (onAttempt (Attempt (transactionId tx) NotHandedToNode))
+    signed <- liftIO (try (rtSettle rt "" tx) >>= either (throwIO . WriteStopped) pure)
+    liftIO (onAttempt (Attempt (transactionId signed) (SettledOnChain signed)))
     pure signed
-  where
-    -- the connection had ended before the handoff was made: the node was never asked
-    neverMade failure = maybe False endedBeforeCall (fromException failure)
 
 transactBudgeted ::
     RegistryRuntime ->
@@ -832,9 +759,9 @@ whileConnected status runtime =
     transactions = rtTransactions runtime
     bounded call = do
         gone <- atomically status
-        forM_ gone (throwIO . NodeConnectionEnded True . show)
+        forM_ gone (throwIO . NodeConnectionEnded . show)
         race (atomically (status >>= maybe retry pure)) call
-            >>= either (throwIO . NodeConnectionEnded False . show) pure
+            >>= either (throwIO . NodeConnectionEnded . show) pure
 
 {- | Sign, hand over and observe a transaction that was built elsewhere, balanced and evaluated: the
 steps after the build of 'transactBudgeted', with the same attempt reports and the same stops.

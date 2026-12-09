@@ -125,9 +125,8 @@ type Scripted = Reached -> ((RegistryRuntime, Addr) -> IO ()) -> IO ()
 {- | The way a transaction leaves a scripted write: signed, handed over and observed through the transactions of the runtime the spec gives, as a write of the registry does through
 Singular's submit core. A transaction the chain refuses is a ledger refusal, worded as that core words it (journalledSubmit: the step, "refused by the node", the reason).
 -}
-settleByScript :: RegistryRuntime -> Text -> ConwayTx -> IO ConwayTx
-settleByScript runtime name tx = do
-    let transactions = rtTransactions runtime
+settleByScript :: TransactionRuntime IO -> Text -> ConwayTx -> IO ConwayTx
+settleByScript transactions name tx = do
     signed <- trSign transactions tx >>= either (failWith ClientRefusal . ("signing-refused: " <>) . show) pure
     submitted <- trSubmit transactions signed
     case submitted of
@@ -152,7 +151,7 @@ scriptedWriter script = scriptedFoldWriter (\reached use -> script reached (\(ru
 scriptedFoldWriter :: (Reached -> (KoiosOpened -> Addr -> IO ()) -> IO ()) -> RegistryWriter
 scriptedFoldWriter script command opened provider confirmTimeout token body =
     script (Reached command (openedSigner opened) provider (openedPayer opened) confirmTimeout token) $ \koios payer -> do
-        let settling = (openedRuntime koios){rtSettle = Just (settleByScript (openedRuntime koios))}
+        let settling = (openedRuntime koios){rtSettle = settleByScript (rtTransactions (openedRuntime koios))}
         code <- finish nullTracer command Nothing $ do
             fields <- body koios{openedRuntime = settling} settling payer
             pure (receipt command Success fields)
@@ -165,7 +164,7 @@ scriptedDeployWriter :: Scripted -> DeployWriter
 scriptedDeployWriter script _tracer opened provider confirmTimeout token body = do
     answered <- newIORef Nothing
     script (Reached "registry deploy" (openedSigner opened) provider (openedPayer opened) confirmTimeout token) $ \(runtime, payer) -> do
-        let settling = runtime{rtSettle = Just (settleByScript runtime)}
+        let settling = runtime{rtSettle = settleByScript (rtTransactions runtime)}
         body DeployRun{deployStaged = False, deployReconciled = Null, deployRuntime = settling, deployPayer = payer}
             >>= writeIORef answered . Just
     readIORef answered >>= maybe (failWith ClientRefusal "the script did not run the deployment") pure

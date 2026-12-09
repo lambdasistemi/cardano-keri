@@ -25,24 +25,23 @@ import Cardano.KERI.Deployment.Registry.Fold
 import Cardano.KERI.Deployment.Registry.Snapshot (Snapshot (..), decodeSnapshot, encodeSnapshot, snapshotRoot)
 import Cardano.KERI.Deployment.Registry.Transaction.Fold (emptyRoot, registryRootOf)
 import Cardano.KERI.Deployment.RegistryBookingChain
-import Cardano.KERI.Deployment.RegistryDeploySpec (Faults (..), noFaults, walletAddress)
+import Cardano.KERI.Deployment.RegistryDeploySpec (Faults (..), noFaults)
 import Cardano.KERI.Deployment.TransactionRuntime (transactionId)
 import Cardano.Ledger.Allegra.Scripts (ValidityInterval (..))
 import Cardano.Ledger.Api.Tx (bodyTxL)
 import Cardano.Ledger.Api.Tx.Body (vldtTxBodyL)
-import Cardano.Ledger.Api.Tx.Out (addrTxOutL, coinTxOutL)
+import Cardano.Ledger.Api.Tx.Out (coinTxOutL)
 import Cardano.Ledger.BaseTypes (StrictMaybe (..), TxIx (..))
 import Cardano.Ledger.Coin (Coin (..))
 import Cardano.Ledger.TxIn (TxIn (..))
 import Cardano.Node.Client.N2C.Types (ConnectionLost (..), LocalStateQueryTimeout (..))
 import Cardano.Node.Client.Provider (SlotNo (..))
 import Control.Exception (AsyncException (..), toException, try)
-import Control.Monad (forM_, void)
+import Control.Monad (forM_)
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
 import Data.IORef (modifyIORef', newIORef, readIORef)
 import Data.List (isInfixOf)
-import Data.Maybe (isJust)
 import Lens.Micro ((^.))
 import Test.Hspec
 
@@ -294,18 +293,6 @@ spec = describe "#351 folding a booked registration" $ around_ withinOneMinute $
                 other -> expectationFailure ("not a node failure: " <> show other)
             stoppedFold stopped `shouldBe` Nothing
             submissionsMade world >>= (`shouldBe` sent0)
-        it "keeps the attempted fold and the uncertainty when its settlement is lost to the dying client, with the last confirmed state" $ do
-            (world, request, _) <- booking 1_000 "kli-export-single.cesr"
-            base <- length <$> accepted world
-            runtime <- withClient (failingSettlementBy 1 . void . connectionEnds) (runtimeOf noFaults world)
-            (outcome, _) <- foldedOver runtime world (inputOf world request (snapshotOf [] []))
-            stopped <- stoppedWith outcome
-            [foldTx] <- drop base <$> accepted world
-            case stoppedCause stopped of
-                FoldTransaction (NotObserved txId _) -> txId `shouldBe` transactionId foldTx
-                other -> expectationFailure ("not an uncertain fold: " <> show other)
-            stoppedFold stopped `shouldBe` Just (transactionId foldTx)
-            stoppedConfirmed stopped `shouldSatisfy` isJust
         it "is not caused by a cancellation, which passes through as itself" $ do
             (world, request, _) <- booking 1_000 "kli-export-single.cesr"
             runtime <- failingObservation 1 (toException UserInterrupt) (runtimeOf noFaults world)
@@ -380,17 +367,6 @@ spec = describe "#351 folding a booked registration" $ around_ withinOneMinute $
             [foldTx] <- drop base <$> accepted world
             -- the observation was of tip 10000: its plan stands though the tip moved
             (foldTx ^. bodyTxL . vldtTxBodyL) `shouldBe` ValidityInterval (SJust (SlotNo 10_000)) (SJust (SlotNo 10_005))
-        it "W6: a fold the node refuses is reported as the node's refusal: attempted, not included, no window row" $ do
-            (world, request, _) <- booking 1_000 "kli-export-single.cesr"
-            sent0 <- submissionsMade world
-            (outcome, _) <-
-                folded noFaults{rejectSubmissionAt = Just sent0} world (inputOf world request (snapshotOf [] []))
-            stopped <- stoppedWith outcome
-            case stoppedCause stopped of
-                FoldTransaction failure -> submitBoundary failure `shouldBe` Ledger
-                other -> expectationFailure ("not the node's refusal: " <> show other)
-            stoppedFold stopped `shouldSatisfy` isJust
-            observationsMade world >>= (`shouldBe` 1)
 
     describe "the deadline of the request" $ do
         it "caps the validity of the fold at the deadline" $ do
@@ -430,48 +406,6 @@ spec = describe "#351 folding a booked registration" $ around_ withinOneMinute $
                 stopped <- stoppedWith outcome
                 (tip, stoppedCause stopped) `shouldBe` (tip, FoldRefused (DeadlineReached (requestProcessDeadline record)))
                 submissionsMade world >>= (\n -> (tip, n) `shouldBe` (tip, sent0))
-
-    describe "a fold the ledger refuses" $ do
-        it "stops and reports the fold it submitted when the ledger refuses it, without a retry" $ do
-            (world, request, _) <- booking 1_000 "kli-export-single.cesr"
-            submissionsBefore <- submissionsMade world
-            (outcome, _) <-
-                folded noFaults{rejectSubmissionAt = Just submissionsBefore} world (inputOf world request (snapshotOf [] []))
-            stopped <- stoppedWith outcome
-            case stoppedCause stopped of
-                FoldTransaction failure -> submitBoundary failure `shouldBe` Ledger
-                other -> expectationFailure ("not a ledger refusal: " <> show other)
-            stoppedFold stopped `shouldSatisfy` isJust
-            -- one submission, the fold, and nothing after
-            submissionsMade world >>= (`shouldBe` submissionsBefore + 1)
-        it "is refused by the ledger, not the command, when two folds are built against one state: the second consumed registry input is not unspent" $ do
-            world <- newWorld 1_000
-            single <- loadExport "kli-export-single.cesr"
-            multi <- loadExport "kli-export-2-of-5.cesr"
-            (firstRef, _) <- bookDirectly world single
-            (secondRef, _) <- bookDirectly world multi
-            -- the second folder reads the registry state as it was before the first fold
-            behind <- copyChain world
-            (first', _) <- folded noFaults world (inputOf world firstRef (snapshotOf [] []))
-            _ <- either (fail . show) pure first'
-            submissionsBefore <- submissionsMade world
-            let secondInput = (inputOf world secondRef (snapshotOf [] [])){foldPayerAddress = walletAddress}
-            Just (_, stateOut) <- stateOutputOf world
-            let live = runtimeOf noFaults world
-                stale = runtimeOfUnder noFaults world behind
-                stateAddress = stateOut ^. addrTxOutL
-                staleState = live{rtUtxosAt = \address -> if address == stateAddress then rtUtxosAt stale address else rtUtxosAt live address}
-            (outcome, _) <- foldedOver staleState world secondInput
-            stopped <- stoppedWith outcome
-            case stoppedCause stopped of
-                FoldTransaction failure -> do
-                    submitBoundary failure `shouldBe` Ledger
-                    case failure of
-                        SubmissionRefused _ reason -> reason `shouldBe` "an input is not unspent"
-                        _ -> expectationFailure ("not a refusal: " <> show failure)
-                other -> expectationFailure ("not a ledger refusal: " <> show other)
-            stoppedFold stopped `shouldSatisfy` isJust
-            submissionsMade world >>= (`shouldBe` submissionsBefore + 1)
 
 -- | The slot that starts at a deadline of these specs, whose slots last a second.
 deadlineSlot :: Integer -> Integer

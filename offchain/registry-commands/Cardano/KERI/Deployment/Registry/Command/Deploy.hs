@@ -43,7 +43,7 @@ import Cardano.KERI.Deployment.Registry.Deploy (
  )
 import Cardano.KERI.Deployment.Registry.Files (FilesError (..), checkFilesWritable, writeDeploymentFiles)
 import Cardano.KERI.Deployment.Registry.KeySource (OpenedSigner (..), refuseTakenBundleOf)
-import Cardano.KERI.Deployment.Registry.Provider (evidence, inProviderWords, reasonText)
+import Cardano.KERI.Deployment.Registry.Provider (evidence, inProviderWords)
 import Cardano.KERI.Deployment.Registry.Write (DeployRun (..), DeployWriter, productionDeployWriter, registryToken, resultKeysOf, withCommandTracing)
 import Cardano.KERI.Deployment.ReleaseTerms (releaseCheckpointTerms, releaseTerminationCarrier)
 import Cardano.KERI.Deployment.Script (loadBlueprint)
@@ -206,18 +206,6 @@ renderFailure failure =
             <> [ "not landed: " <> renderStep step
                | step <- failureNotLanded failure
                ]
-            <> [ renderStep step <> " " <> T.unpack (renderTransactionId txId) <> " was refused by the node: " <> evidence (reasonText reason) <> "; it is not on chain"
-               | SubmissionRefused txId reason <- [failureCause failure]
-               , Just step <- [failureStoppedAt failure]
-               ]
-            <> [ "uncertain: " <> T.unpack (renderTransactionId txId) <> " may still land; " <> unsent
-               | NotObserved txId _ <- [failureCause failure]
-               ]
-            <> [ "unconfirmed: " <> T.unpack (renderTransactionId txId) <> " was not seen before its deadline and may still be included; look it up by its identifier before anything is built again; " <> unsent
-               | Unconfirmed txId _ <- [failureCause failure]
-               ]
-  where
-    unsent = "no other transaction was built or signed"
 
 renderCause :: DeployError -> String
 renderCause = \case
@@ -240,11 +228,6 @@ renderCause = \case
     PurposesDiffer message -> "purposes-differ: " <> evidence message
     BudgetExceeded message -> "budget-exceeded: " <> evidence message
     SigningRefused message -> "signing-refused: " <> evidence message
-    SubmissionRefused _ reason -> "submission-refused: " <> evidence (reasonText reason)
-    NotObserved txId message ->
-        "not-observed: " <> T.unpack (renderTransactionId txId) <> " " <> evidence message
-    Unconfirmed txId message ->
-        "unconfirmed: " <> T.unpack (renderTransactionId txId) <> " " <> evidence message
     NodeFailed message -> "node-failed: " <> evidence message
     NoWindow -> "no-usable-window: no validity interval at the tip is usable; the transaction was not built or handed over"
 

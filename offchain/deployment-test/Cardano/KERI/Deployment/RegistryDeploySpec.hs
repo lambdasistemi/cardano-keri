@@ -61,6 +61,7 @@ import Cardano.KERI.Deployment.Registry.Deploy
 import Cardano.KERI.Deployment.Registry.Files (ReferenceRecord (..), ScriptReference (..))
 import Cardano.KERI.Deployment.Registry.Transaction.Deploy (publishReferenceScript)
 import Cardano.KERI.Deployment.Registry.Transaction.Types (Payer (..), RegistryDeployment (..), outputReferenceOf)
+import Cardano.KERI.Deployment.RegistryTestSupport (settleByScript)
 import Cardano.KERI.Deployment.Script (
     Blueprint (..),
     CheckpointTerms (..),
@@ -127,8 +128,8 @@ import Cardano.Ledger.TxIn (TxId (..), TxIn (..), unTxId)
 import Cardano.Node.Client.Ledger (ConwayTx)
 import Cardano.Node.Client.Provider (EvaluateTxResult)
 import Cardano.Node.Client.Submitter (SubmitResult (..))
-import Control.Exception (throwIO)
-import Control.Monad (forM, forM_, when)
+import Control.Exception (SomeException, try)
+import Control.Monad (forM, forM_)
 import Data.Aeson (Value, object, (.=))
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
@@ -139,7 +140,7 @@ import Data.IORef (IORef, atomicModifyIORef', modifyIORef', newIORef, readIORef)
 import Data.List (isInfixOf)
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
-import Data.Maybe (fromJust, isJust, listToMaybe)
+import Data.Maybe (fromJust, isJust)
 import Data.Ratio ((%))
 import Data.Set (Set)
 import Data.Set qualified as Set
@@ -147,7 +148,7 @@ import Data.Word (Word8)
 import Lens.Micro ((&), (.~), (^.))
 import PlutusCore.Data qualified as PLC
 import System.Environment (getEnv, lookupEnv)
-import Test.Hspec (Spec, beforeAll, describe, expectationFailure, it, shouldBe, shouldSatisfy)
+import Test.Hspec (Spec, beforeAll, describe, it, shouldBe, shouldSatisfy)
 
 -- ---------------------------------------------------------------------
 -- A chain that keeps its outputs
@@ -160,7 +161,6 @@ data Chain = Chain
     , chainSubmissions :: !Int
     -- ^ every submission attempted, accepted or not
     , chainEvaluations :: !Int
-    , chainObservations :: !Int
     , chainCalls :: !Int
     -- ^ every call the runtime answered
     , chainReported :: ![Landed]
@@ -177,8 +177,6 @@ data Chain = Chain
 data Faults = Faults
     { rejectSubmissionAt :: !(Maybe Int)
     -- ^ the submission with this number is refused by the node
-    , failObservationAt :: !(Maybe Int)
-    -- ^ the observation with this number never sees the transaction settle
     , afterAccepted :: Int -> Chain -> Chain
     -- ^ what the world does after the n-th accepted transaction
     , distortEvaluation ::
@@ -192,7 +190,6 @@ noFaults :: Faults
 noFaults =
     Faults
         { rejectSubmissionAt = Nothing
-        , failObservationAt = Nothing
         , afterAccepted = const id
         , distortEvaluation = const id
         }
@@ -243,7 +240,7 @@ scriptHashOf :: Word8 -> ScriptHash
 scriptHashOf n = ScriptHash (fromJust (hashFromBytes (BS.replicate 28 n)))
 
 newChain :: [(TxIn, TxOut ConwayEra)] -> Chain
-newChain outputs = Chain (Map.fromList outputs) [] 0 0 0 0 [] [] Set.empty pricedParameters
+newChain outputs = Chain (Map.fromList outputs) [] 0 0 0 [] [] Set.empty pricedParameters
 
 {- | Protocol parameters whose prices are not zero, so a fee follows the units a
 transaction declares.
@@ -296,32 +293,29 @@ chainRuntimeWith parameters faults chainRef =
             touch
             chain <- readIORef chainRef
             pure (Map.restrictKeys (chainOutputs chain) wanted)
-        , rtTransactions =
-            TransactionRuntime
-                { trQueryProtocolParams = touch >> (parameters <$> readIORef chainRef)
-                , trEvaluate = \tx -> do
-                    touch
-                    n <- atomicModifyIORef' chainRef (\c -> (c{chainEvaluations = chainEvaluations c + 1}, chainEvaluations c))
-                    let Redeemers purposes = tx ^. witsTxL . rdmrsTxWitsL
-                        honest = Map.map (const (Right (ExUnits 1_000_000 400_000_000))) purposes
-                    pure (distortEvaluation faults n honest)
-                , trSign = \tx -> touch >> pure (Right tx)
-                , trSubmit = \tx -> do
-                    touch
-                    submit tx
-                , trObserve = \txId -> do
-                    touch
-                    n <- atomicModifyIORef' chainRef (\c -> (c{chainObservations = chainObservations c + 1}, chainObservations c))
-                    when (Just n == failObservationAt faults) $
-                        throwIO (userError ("transaction not seen settled: " <> show txId))
-                }
+        , rtTransactions = transactions
         , rtObserve = fail "a deployment reads no time"
         , rtNowMs = fail "a deployment reads no time"
         , rtValidityEnd = pure EndNotSet
         , rtFunding = singularFundingRules
-        , rtSettle = Nothing
+        , rtSettle = settleByScript transactions
         }
   where
+    transactions =
+        TransactionRuntime
+            { trQueryProtocolParams = touch >> (parameters <$> readIORef chainRef)
+            , trEvaluate = \tx -> do
+                touch
+                n <- atomicModifyIORef' chainRef (\c -> (c{chainEvaluations = chainEvaluations c + 1}, chainEvaluations c))
+                let Redeemers purposes = tx ^. witsTxL . rdmrsTxWitsL
+                    honest = Map.map (const (Right (ExUnits 1_000_000 400_000_000))) purposes
+                pure (distortEvaluation faults n honest)
+            , trSign = \tx -> touch >> pure (Right tx)
+            , trSubmit = \tx -> do
+                touch
+                submit tx
+            , trObserve = const touch
+            }
     touch = modifyIORef' chainRef (\c -> c{chainCalls = chainCalls c + 1})
     submit tx = do
         modifyIORef' chainRef (\c -> c{chainReportedAtSubmission = length (chainReported c) : chainReportedAtSubmission c})
@@ -803,11 +797,11 @@ spec = describe "#351 deploying a registry" $ do
             blueprint <- loadTestBlueprint
             let one = testTerms{registryCheckpointTerms = (registryCheckpointTerms testTerms){termsPremium = 1}}
             chainRef <- newIORef (newChain walletOutputs)
-            outcome <- deployRegistry (chainRuntimeUnder freeOutputs noFaults chainRef) (\_ -> pure ()) (requestFor blueprint one)
-            -- the terms are admitted: whatever stops the deployment later, the chain of the fixture applying its own
-            -- minimum, is no refusal of them
+            outcome <- try @SomeException (deployRegistry (chainRuntimeUnder freeOutputs noFaults chainRef) (\_ -> pure ()) (requestFor blueprint one))
+            -- the terms are admitted: whatever stops the deployment later (the chain of the fixture applying its own
+            -- minimum refuses a transaction at the write), is no refusal of them
             let refusedTerms = case outcome of
-                    Left failure | TermsRefused _ <- failureCause failure -> True
+                    Right (Left failure) | TermsRefused _ <- failureCause failure -> True
                     _ -> False
             refusedTerms `shouldBe` False
         it "admits a premium of exactly the ledger's minimum for its output, and the lovelace above it" $ do
@@ -1109,39 +1103,6 @@ spec = describe "#351 deploying a registry" $ do
             generationBlueprint record [attested, deployedBlueprint] `shouldBe` Just deployedBlueprint
             generationBlueprint record [attested] `shouldBe` Nothing
     describe "a deployment that stops" $ do
-        it "names what landed and what did not, when the node refuses the n-th transaction, for every n" $ do
-            blueprint <- loadTestBlueprint
-            forM_ (zip [0 ..] allSteps) $ \(n, step) -> do
-                (outcome, chain) <- runOn noFaults{rejectSubmissionAt = Just n} blueprint testTerms walletOutputs
-                case outcome of
-                    Right _ -> fail "a refused transaction was not reported"
-                    Left failure -> do
-                        failureStoppedAt failure `shouldBe` Just step
-                        map landedStep (failureLanded failure) `shouldBe` take n allSteps
-                        failureNotLanded failure `shouldBe` drop n allSteps
-                        case failureCause failure of
-                            SubmissionRefused _ reason -> reason `shouldBe` "the node refuses this transaction"
-                            other -> expectationFailure ("another cause: " <> show other)
-                        map landedTransaction (failureLanded failure)
-                            `shouldBe` map transactionId (reverse (chainAccepted chain))
-                -- nothing is retried or resubmitted: one submission each, and the refused one
-                chainSubmissions chain `shouldBe` n + 1
-                length (chainAccepted chain) `shouldBe` n
-        it "reports a transaction it cannot see settle as uncertain, and does not submit another" $ do
-            blueprint <- loadTestBlueprint
-            forM_ (zip [0 ..] allSteps) $ \(n, step) -> do
-                (outcome, chain) <- runOn noFaults{failObservationAt = Just n} blueprint testTerms walletOutputs
-                case outcome of
-                    Right _ -> fail "an unobserved transaction was not reported"
-                    Left failure -> do
-                        failureStoppedAt failure `shouldBe` Just step
-                        map landedStep (failureLanded failure) `shouldBe` take n allSteps
-                        uncertainId <- maybe (fail "nothing was accepted") (pure . transactionId) (listToMaybe (chainAccepted chain))
-                        case failureCause failure of
-                            NotObserved txId _ -> txId `shouldBe` uncertainId
-                            other -> fail ("expected the transaction reported as not observed, got " <> show other)
-                chainSubmissions chain `shouldBe` n + 1
-                length (chainAccepted chain) `shouldBe` n + 1
         it "stops by name, before the genesis, when the seed was spent after the deployment began" $ do
             blueprint <- loadTestBlueprint
             -- after the n-th accepted transaction something else spends the seed

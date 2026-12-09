@@ -35,7 +35,6 @@ module Cardano.KERI.Deployment.Registry.Command.Common (
     parseRequestReference,
     renderAddress,
     openSignerFor,
-    ProofCustody (..),
     renderTransition,
     loadPrimaryBlueprint,
     renderRegistryRefusal,
@@ -76,7 +75,6 @@ import Cardano.KERI.Deployment.Registry.KeySource (OpenedSigner, openSigner, ren
 import Cardano.KERI.Deployment.Registry.Provider (
     evidence,
     nonEmptyDirectory,
-    reasonText,
  )
 import Cardano.KERI.Deployment.Registry.Readback (
     Transition (..),
@@ -190,9 +188,6 @@ never called a submission and never called not submitted.
 attemptRow :: String -> Attempt -> String
 attemptRow kind (Attempt txId status) = case status of
     NotHandedToNode -> label <> " was not handed to the node"
-    HandoffUnknown -> label <> " may or may not have reached the node; check it before spending again"
-    RefusedByNode reason -> label <> " was refused by the node: " <> evidence (reasonText reason) <> "; it is not on chain"
-    AcceptedByNode -> label <> " was accepted by the node and is not seen on chain; check it before spending again"
     SettledOnChain _ -> label <> " was seen to settle"
   where
     label = kind <> " " <> T.unpack (renderTransactionId txId)
@@ -217,9 +212,6 @@ attemptRows kind attempt@(Attempt txId status) = case status of
 failureRow :: String -> SubmitError -> [String]
 failureRow kind = \case
     NotHandedOver txId _ -> [attemptRow kind (Attempt txId NotHandedToNode)]
-    HandoffUnconfirmed txId _ -> [attemptRow kind (Attempt txId HandoffUnknown)]
-    SubmissionRefused txId reason -> [attemptRow kind (Attempt txId (RefusedByNode reason))]
-    NotObserved txId _ -> [attemptRow kind (Attempt txId AcceptedByNode)]
     SettledReportInterrupted settled _ -> attemptRows kind (Attempt (transactionId settled) (SettledOnChain settled))
     _ -> []
 
@@ -247,10 +239,7 @@ renderSubmitFailure command kind premintSettled failure =
                 <> kind
                 <> " was not submitted"
         SigningRefused message -> "signing-refused: " <> evidence message
-        SubmissionRefused _ reason -> "submission-refused: " <> evidence (reasonText reason)
         NotHandedOver _ message -> "not-handed-over: " <> evidence message
-        HandoffUnconfirmed _ message -> "handoff-unconfirmed: " <> evidence message
-        NotObserved _ message -> "not-observed: " <> evidence message
         SettledReportInterrupted _ message -> "settled-report-interrupted: " <> evidence message
         NodeFailed message -> "node-failed: " <> evidence message
 
@@ -402,13 +391,6 @@ openSignerFor :: String -> ProviderSettings -> Signer -> IO OpenedSigner
 openSignerFor verb provider signer =
     openSigner (providerMagic provider) signer
         >>= either (\refusal -> dieZero ("registry " <> verb <> " " <> phrase Command <> ": " <> renderSignerRefusal refusal)) pure
-
--- | What the report may say of the proof output the premint left, once the booking stopped.
-data ProofCustody
-    = -- | the booking never reached the node, or was refused: the output is unspent
-      StaysWithController
-    | -- | the booking was handed over and not seen to settle: it spends the proof output if it landed
-      MayBeSpent !TxId
 
 -- | What a transaction that moved the checkpoint after its fold printed as, by what its own evidence showed.
 renderTransition :: Transition -> [String]

@@ -151,8 +151,8 @@ waiting|offchain/registry-commands/Cardano/KERI/Deployment/Registry/Provider.hs|
 > koiosAccessOf settings opened =
 
 waiting|offchain/registry-commands/Cardano/KERI/Deployment/Registry/Write.hs|opens the Koios runtime beside Singular's write context (waits on its port to the session)
->                 , deployRuntime = (openedRuntime koios){rtSettle = Just (leaveThrough wc counter)}
->             fields <- body wc koios ((openedRuntime koios){rtSettle = Just (leaveThrough wc counter)}) payer
+>                 , deployRuntime = (openedRuntime koios){rtSettle = leaveThrough wc counter}
+>             fields <- body wc koios ((openedRuntime koios){rtSettle = leaveThrough wc counter}) payer
 >             koios <- either (failWith ClientRefusal . renderKoiosStartFailure) pure started
 >             started <- openKoios (stagedSoFar wc) (koiosAccessOf provider opened)
 >         koios <- either (failWith ClientRefusal . renderKoiosStartFailure) pure started

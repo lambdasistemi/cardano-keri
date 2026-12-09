@@ -255,7 +255,7 @@ run's leave through the hook that keeps them, and the receipt is made, printed a
 -}
 countingWriter :: IORef Int -> RegistryRuntime -> RegistryWriter
 countingWriter staged runtime command _opened _provider _timeout _token body = do
-    let counting = runtime{rtSettle = Just (\_ tx -> modifyIORef' staged (+ 1) >> pure tx)}
+    let counting = runtime{rtSettle = \_ tx -> modifyIORef' staged (+ 1) >> pure tx}
         koios =
             KoiosOpened
                 { openedRuntime = counting

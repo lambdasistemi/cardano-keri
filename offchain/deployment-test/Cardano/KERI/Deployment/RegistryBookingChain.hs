@@ -50,16 +50,14 @@ module Cardano.KERI.Deployment.RegistryBookingChain (
     failStateReadsFrom,
     failingObservation,
     failingObservationBy,
-    failingSettlementBy,
     failStateReadsWith,
     StandIn (..),
     newStandIn,
     connectionEnds,
     Call (..),
-    handoffsCounted,
-    countHandoffsInto,
     endingAt,
     withClient,
+    settlingThrough,
     withinOneMinute,
     Ending (..),
     ScriptedClient (..),
@@ -118,6 +116,7 @@ import Cardano.KERI.Deployment.RegistryDeploySpec (
     walletAddress,
     walletOutputs,
  )
+import Cardano.KERI.Deployment.RegistryTestSupport (settleByScript)
 import Cardano.KERI.Deployment.Script (Blueprint, loadBlueprint)
 import Cardano.KERI.Deployment.SingularFunding (singularFundingRules)
 import Cardano.KERI.Deployment.TransactionRuntime (TransactionRuntime (..), renderTransactionId, transactionId)
@@ -299,7 +298,7 @@ runtimeOfUnder faults world readRef =
         , rtOutputs = \wanted -> do
             chain <- readIORef readRef
             pure (Map.restrictKeys (chainOutputs chain) wanted)
-        , rtTransactions = transactionsOf faults world
+        , rtTransactions = transactions
         , rtObserve = do
             modifyIORef' (worldObservations world) (+ 1)
             tip <- readIORef (worldTip world)
@@ -316,8 +315,10 @@ runtimeOfUnder faults world readRef =
         , rtNowMs = clockNow world
         , rtValidityEnd = pure EndNotSet
         , rtFunding = singularFundingRules
-        , rtSettle = Nothing
+        , rtSettle = settleByScript transactions
         }
+  where
+    transactions = transactionsOf faults world
 
 transactionsOf :: Faults -> World -> TransactionRuntime IO
 transactionsOf faults world =
@@ -587,6 +588,12 @@ clockNow world = do
     elapsed <- readIORef (worldElapsed world)
     pure (slotStart (worldSlotMs world) tip + 100 + elapsed)
 
+{- | The runtime whose transactions leave through the transactions it now holds: a wrapper laid over them (a client that ends, a fault at
+the handoff or the observation) bites on the write path of the command, which the runtime reaches through its settle.
+-}
+settlingThrough :: RegistryRuntime -> RegistryRuntime
+settlingThrough runtime = runtime{rtSettle = settleByScript (rtTransactions runtime)}
+
 {- | A runtime whose n-th observation (counting from one) fails with an exception: the
 node that times out or drops the connection while a decision reads it.
 -}
@@ -605,24 +612,6 @@ failingObservationBy nth failing runtime = do
                 modifyIORef' observed (+ 1)
                 count <- readIORef observed
                 if count == nth then failing else rtObserve runtime
-            }
-
-{- | A runtime whose n-th settlement observation (counting from one) fails the way a dying
-node client does: the transaction was handed to the node and its settlement is not seen.
--}
-failingSettlementBy :: Int -> IO () -> RegistryRuntime -> IO RegistryRuntime
-failingSettlementBy nth failing runtime = do
-    observed <- newIORef (0 :: Int)
-    let transactions = rtTransactions runtime
-    pure
-        runtime
-            { rtTransactions =
-                transactions
-                    { trObserve = \txId -> do
-                        modifyIORef' observed (+ 1)
-                        count <- readIORef observed
-                        if count == nth then failing else trObserve transactions txId
-                    }
             }
 
 {- | A node client that is a thread of its own: it runs until it is told to end, and then it
@@ -675,37 +664,21 @@ endingAt client nth afterEffect runtime = do
                 else if n > nth && nth > 0 then connectionEnds client else act
         transactions = rtTransactions runtime
     pure
-        ( runtime
-            { rtUtxosAt = counted ReadCall . rtUtxosAt runtime
-            , rtOutputs = counted ReadCall . rtOutputs runtime
-            , rtObserve = counted ReadCall (rtObserve runtime)
-            , rtTransactions =
-                transactions
-                    { trQueryProtocolParams = counted ReadCall (trQueryProtocolParams transactions)
-                    , trEvaluate = counted ReadCall . trEvaluate transactions
-                    , trSubmit = counted SubmitCall . trSubmit transactions
-                    , trObserve = counted ObserveCall . trObserve transactions
-                    }
-            }
+        ( settlingThrough
+            runtime
+                { rtUtxosAt = counted ReadCall . rtUtxosAt runtime
+                , rtOutputs = counted ReadCall . rtOutputs runtime
+                , rtObserve = counted ReadCall (rtObserve runtime)
+                , rtTransactions =
+                    transactions
+                        { trQueryProtocolParams = counted ReadCall (trQueryProtocolParams transactions)
+                        , trEvaluate = counted ReadCall . trEvaluate transactions
+                        , trSubmit = counted SubmitCall . trSubmit transactions
+                        , trObserve = counted ObserveCall . trObserve transactions
+                        }
+                }
         , reverse <$> readIORef made
         )
-
-{- | A runtime that counts every call the command makes to hand a transaction to the node, at
-the boundary the command calls: the call is counted when it is made, whatever becomes of it
-(taken, refused, or never begun because the connection had ended). Put it outermost, around
-any wrapper of the node client, so that a second call by the command shows as a second.
--}
-handoffsCounted :: RegistryRuntime -> IO (RegistryRuntime, IO Int)
-handoffsCounted runtime = do
-    calls <- newIORef (0 :: Int)
-    pure (countHandoffsInto calls runtime, readIORef calls)
-
--- | The same, counting into a counter the caller holds, for a runtime a command opens itself.
-countHandoffsInto :: IORef Int -> RegistryRuntime -> RegistryRuntime
-countHandoffsInto calls runtime =
-    runtime{rtTransactions = transactions{trSubmit = \tx -> modifyIORef' calls (+ 1) >> trSubmit transactions tx}}
-  where
-    transactions = rtTransactions runtime
 
 {- | The runtime over a node client that is a thread of its own, changed by what the given
 action does with that client: whatever the change does, every call of the result returns
@@ -715,7 +688,7 @@ withClient :: (StandIn -> RegistryRuntime -> IO RegistryRuntime) -> RegistryRunt
 withClient change runtime = do
     client <- newStandIn
     changed <- change client runtime
-    pure (whileConnected (standInStatus client) changed)
+    pure (settlingThrough (whileConnected (standInStatus client) changed))
 
 {- | An example that does not end within one minute fails: a call that waits for ever is a
 failure of the example, not of the run.

@@ -72,7 +72,6 @@ import Cardano.KERI.Deployment.Registry (
  )
 import Cardano.KERI.Deployment.Registry.Chain (
     RegistryRuntime (..),
-    TransactionUnconfirmed (..),
     ValidityEnd (..),
     addUnits,
     withMargin,
@@ -139,8 +138,7 @@ import Cardano.Ledger.Plutus.ExUnits (ExUnits (..))
 import Cardano.Ledger.TxIn (TxId, TxIn (..), unTxId)
 import Cardano.Node.Client.Ledger (ConwayTx)
 import Cardano.Node.Client.Provider (EvaluateTxResult, SlotNo (..))
-import Cardano.Node.Client.Submitter (SubmitResult (..))
-import Control.Exception (Exception, SomeException, fromException, throwIO, try)
+import Control.Exception (Exception, SomeException, throwIO, try)
 import Control.Monad (unless, when)
 import Data.ByteString (ByteString)
 import Data.ByteString.Short qualified as SBS
@@ -264,12 +262,6 @@ data DeployError
       BudgetExceeded !String
     | -- | the node or the key refused the signature
       SigningRefused !String
-    | -- | the node refused the transaction
-      SubmissionRefused !TxId !ByteString
-    | -- | the transaction was handed to the node and not seen settled: it may still land
-      NotObserved !TxId !String
-    | -- | the transaction was handed over and not seen before its deadline: it may still be included
-      Unconfirmed !TxId !String
     | -- | the node could not be read
       NodeFailed !String
     | -- | the interval from the tip is too short for a finite validity end: the step was not built or handed over
@@ -468,35 +460,11 @@ deployRegistry runtime onLanded request = do
         wallet <- onNode step (rtUtxosAt runtime payerAddress')
         pure [output | output@(ref, out) <- wallet, ref `notElem` withheld, isFundable out]
 
-    -- what is not seen is unconfirmed when the observation says it was not seen before its deadline, and uncertain
-    -- otherwise: either way nothing is known of whether it is on the chain
-    unobserved txId failure = case fromException failure of
-        Just (TransactionUnconfirmed _ _) -> Unconfirmed txId (show failure)
-        Nothing -> NotObserved txId (show failure)
-
-    -- sign, submit and observe one transaction, then report it; through Singular's write path when the runtime has one
-    settle landedRef step known tx = case rtSettle runtime of
-        Just leave -> do
-            -- a failure the write path names is its own and ends the run as it names it
-            signed <- leave (stepName step) tx
-            let landed = Landed step (transactionId signed) (feeOf signed) (lockedBy signed) (collateralOf known signed) (validUntilOf signed)
-            modifyIORef' landedRef (landed :)
-            onLanded landed
-            pure signed
-        Nothing -> settleThroughRuntime landedRef step known tx
-
-    settleThroughRuntime landedRef step known tx = do
-        signedResult <- onNode (Just step) (trSign transactions tx)
-        signed <- either (stop (Just step) . SigningRefused . show) pure signedResult
-        let txId = transactionId signed
-        submitted <- try @SomeException (trSubmit transactions signed)
-        case submitted of
-            Left failure -> stop (Just step) (NotObserved txId (show failure))
-            Right (Rejected reason) -> stop (Just step) (SubmissionRefused txId reason)
-            Right (Submitted _) -> pure ()
-        observed <- try @SomeException (trObserve transactions txId)
-        either (stop (Just step) . unobserved txId) pure observed
-        let landed = Landed step txId (feeOf signed) (lockedBy signed) (collateralOf known signed) (validUntilOf signed)
+    -- leave one transaction through the write path of the command, then report it
+    settle landedRef step known tx = do
+        -- a failure the write path names is its own and ends the run as it names it
+        signed <- rtSettle runtime (stepName step) tx
+        let landed = Landed step (transactionId signed) (feeOf signed) (lockedBy signed) (collateralOf known signed) (validUntilOf signed)
         modifyIORef' landedRef (landed :)
         onLanded landed
         pure signed

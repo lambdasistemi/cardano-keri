@@ -12,6 +12,7 @@ The settings, the bodies and the rendering of @ckeri registry advance@.
 module Cardano.KERI.Deployment.Registry.Command.Advance (
     RegistryAdvanceSettings (..),
     runRegistryAdvance,
+    runRegistryAdvanceWith,
     runRegistryAdvanceOver,
     renderAdvanceFailure,
 ) where
@@ -32,12 +33,14 @@ import Cardano.KERI.Deployment.Registry.Chain (
  )
 import Cardano.KERI.Deployment.Registry.Command.Common (
     RegistryResolver,
+    RegistryWriter,
     dieZero,
     failureRow,
     loadPrimaryBlueprint,
     openSignerFor,
     phrase,
     productionResolver,
+    productionWriter,
     renderRefusal,
     renderSubmitFailure,
     renderTxIn,
@@ -52,7 +55,7 @@ import Cardano.KERI.Deployment.Registry.Provider (
     transliterateReports,
  )
 import Cardano.KERI.Deployment.Registry.Readback (writerOf)
-import Cardano.KERI.Deployment.Registry.Write (fieldsOfLines, refusedWithPlanned, writeRegistry)
+import Cardano.KERI.Deployment.Registry.Write (fieldsOfLines, refusedWithPlanned)
 import Cardano.KERI.Deployment.TransactionRuntime (renderTransactionId)
 import Control.Exception (IOException, try)
 import Data.ByteString qualified as BS
@@ -82,12 +85,16 @@ data RegistryAdvanceSettings = RegistryAdvanceSettings
 through the session of the same instance. The one output is Singular's receipt.
 -}
 runRegistryAdvance :: RegistryAdvanceSettings -> IO ()
-runRegistryAdvance settings = do
+runRegistryAdvance = runRegistryAdvanceWith productionResolver productionWriter
+
+-- | The advance command over the resolver and the write it is given: the packaged command is this with the production ones.
+runRegistryAdvanceWith :: RegistryResolver -> RegistryWriter -> RegistryAdvanceSettings -> IO ()
+runRegistryAdvanceWith resolver writer settings = do
     refuseTakenBundleOf "registry advance" (raSigner settings)
     hPutStrLn stderr "ckeri: not for mainnet"
     opened <- openSignerFor "advance" (raProvider settings) (raSigner settings)
     primary <- loadPrimaryBlueprint (raBlueprint settings)
-    (identity, record) <- resolveRegistryFor productionResolver "advance" (raBlueprint settings) (koiosAccessOf (raProvider settings) opened) primary (raRegistry settings)
+    (identity, record) <- resolveRegistryFor resolver "advance" (raBlueprint settings) (koiosAccessOf (raProvider settings) opened) primary (raRegistry settings)
     let blueprint = primary
     export <-
         try @IOException (BS.readFile (raRotationExport settings)) >>= \case
@@ -95,7 +102,7 @@ runRegistryAdvance settings = do
             Right stream -> pure stream
     deployment <- either (dieZero . ("deployment-refused: " <>) . renderRefusal) pure (deriveRecordedDeployment blueprint identity record)
     let identifier = TE.encodeUtf8 (raAid settings)
-    writeRegistry "registry advance" opened (raProvider settings) (raConfirmTimeout settings) (raRegistry settings) $ \_ koios runtime payer -> do
+    writer "registry advance" opened (raProvider settings) (raConfirmTimeout settings) (raRegistry settings) $ \koios runtime payer -> do
         reported <- newIORef []
         outcome <-
             advanceRegistration

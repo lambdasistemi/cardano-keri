@@ -12,6 +12,7 @@ The settings, the body and the rendering of @ckeri registry return@.
 module Cardano.KERI.Deployment.Registry.Command.Return (
     RegistryReturnSettings (..),
     runRegistryReturn,
+    runRegistryReturnWith,
     runRegistryReturnOver,
     printReturnEvent,
     renderReturnStopped,
@@ -26,6 +27,7 @@ import Cardano.KERI.Deployment.Registry.Chain (
  )
 import Cardano.KERI.Deployment.Registry.Command.Common (
     RegistryResolver,
+    RegistryWriter,
     attemptRow,
     attemptRows,
     dieZero,
@@ -34,6 +36,7 @@ import Cardano.KERI.Deployment.Registry.Command.Common (
     parseRequestReference,
     phrase,
     productionResolver,
+    productionWriter,
     renderAddress,
     renderRefusal,
     renderSubmitFailure,
@@ -59,7 +62,7 @@ import Cardano.KERI.Deployment.Registry.Return (
     returnBookedRequest,
  )
 import Cardano.KERI.Deployment.Registry.Transaction.Types (ValidityPlan (..))
-import Cardano.KERI.Deployment.Registry.Write (fieldsOfLines, refusedWithPlanned, writeRegistry)
+import Cardano.KERI.Deployment.Registry.Write (fieldsOfLines, refusedWithPlanned)
 import Cardano.KERI.Deployment.TransactionRuntime (renderTransactionId)
 import Cardano.Node.Client.Provider (SlotNo (..))
 import Data.IORef (modifyIORef', newIORef, readIORef)
@@ -86,15 +89,19 @@ data RegistryReturnSettings = RegistryReturnSettings
 whoever runs the command; the one output is Singular's receipt.
 -}
 runRegistryReturn :: RegistryReturnSettings -> IO ()
-runRegistryReturn settings = do
+runRegistryReturn = runRegistryReturnWith productionResolver productionWriter
+
+-- | The return command over the resolver and the write it is given: the packaged command is this with the production ones.
+runRegistryReturnWith :: RegistryResolver -> RegistryWriter -> RegistryReturnSettings -> IO ()
+runRegistryReturnWith resolver writer settings = do
     refuseTakenBundleOf "registry return" (rnSigner settings)
     hPutStrLn stderr "ckeri: not for mainnet"
     opened <- openSignerFor "return" (rnProvider settings) (rnSigner settings)
     primary <- loadPrimaryBlueprint (rnBlueprint settings)
-    (identity, record) <- resolveRegistryFor productionResolver "return" (rnBlueprint settings) (koiosAccessOf (rnProvider settings) opened) primary (rnRegistry settings)
+    (identity, record) <- resolveRegistryFor resolver "return" (rnBlueprint settings) (koiosAccessOf (rnProvider settings) opened) primary (rnRegistry settings)
     let blueprint = primary
     request <- either dieZero pure (parseRequestReference (T.unpack (rnRequest settings)))
-    writeRegistry "registry return" opened (rnProvider settings) (rnConfirmTimeout settings) (rnRegistry settings) $ \_ _ runtime payer -> do
+    writer "registry return" opened (rnProvider settings) (rnConfirmTimeout settings) (rnRegistry settings) $ \_ runtime payer -> do
         reported <- newIORef []
         outcome <-
             returnBookedRequest

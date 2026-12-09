@@ -14,6 +14,9 @@ exit status.
 module Cardano.KERI.Deployment.Registry.Write (
     refusedWithPlanned,
     resultKeysOf,
+    DeployRun (..),
+    DeployWriter,
+    productionDeployWriter,
     withCommandTracing,
     leaveThrough,
     writeRegistry,
@@ -47,6 +50,7 @@ import Data.Either (fromRight)
 import Data.Foldable (toList)
 import Data.IORef (IORef, atomicModifyIORef', newIORef, readIORef)
 import Data.List (partition)
+import Data.Maybe (isJust)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Lens.Micro ((^.))
@@ -174,3 +178,32 @@ not staged. The reads of the command are laid over them.
 -}
 stagedSoFar :: WriteContext -> IO [StagedTransaction]
 stagedSoFar wc = maybe (pure []) (fmap (map snd) . readIORef . srTxs) (wcStaged wc)
+
+-- | What the body of a deployment is given by the write it runs through: whether the run is staged for an external signer, the reconciliation of an earlier run, the runtime over the provider with its transactions leaving through the write, and the paying address.
+data DeployRun = DeployRun
+    { deployStaged :: !Bool
+    , deployReconciled :: !Value
+    , deployRuntime :: !RegistryRuntime
+    , deployPayer :: !Addr
+    }
+
+{- | The write a deployment is run through: the tracer, the signer opened, the provider, the confirmation time, the token the journal is kept under, and the body, which builds
+and sends the nine transactions and answers the receipt. The packaged command's is Singular's write; a test hands in one that gives the body a runtime of its own.
+-}
+type DeployWriter = Tracer IO Trace -> OpenedSigner -> ProviderSettings -> Maybe Int -> Asset -> (DeployRun -> IO Value) -> IO Value
+
+-- | Singular's write of a deployment: the journal under the token, the earlier run reconciled, the runtime over the provider.
+productionDeployWriter :: DeployWriter
+productionDeployWriter tracer opened provider confirmTimeout token body =
+    stateWrite (koiosEnv tracer) Nothing token "registry deploy" (WriteSettings provider (openedSigner opened) confirmTimeout) $ \wc reconciled -> do
+        started <- openKoios (stagedSoFar wc) (\_ -> pure ()) (koiosAccessOf provider opened)
+        koios <- either (failWith ClientRefusal . renderKoiosStartFailure) pure started
+        counter <- newIORef 1
+        payer <- either (failWith ClientRefusal) pure (decodePaymentAddress (openedPayer opened))
+        body
+            DeployRun
+                { deployStaged = isJust (wcStaged wc)
+                , deployReconciled = reconciled
+                , deployRuntime = (openedRuntime koios){rtSettle = Just (leaveThrough wc counter)}
+                , deployPayer = payer
+                }

@@ -20,6 +20,7 @@ module Cardano.KERI.Deployment.Registry.Command.Deploy (
     RegistryDeploySettings (..),
     registryTermsOf,
     runRegistryDeploy,
+    runRegistryDeployWith,
     runRegistryDeployOver,
     renderFailureFor,
     renderStep,
@@ -29,10 +30,7 @@ module Cardano.KERI.Deployment.Registry.Command.Deploy (
 import Cardano.Crypto.Hash (hashFromBytes)
 import Cardano.KERI.AID.Application (ApplicationParameters (..), OutputReference (..))
 import Cardano.KERI.AID.Application.StateTemplate (stateTemplate)
-import Cardano.KERI.Deployment.Koios.RegistryRuntime (KoiosOpened (..), openKoios, renderKoiosStartFailure)
-import Cardano.KERI.Deployment.LiveRuntime (decodePaymentAddress)
 import Cardano.KERI.Deployment.Registry (RegistryTerms (..), registryCreationPolicy)
-import Cardano.KERI.Deployment.Registry.Chain (RegistryRuntime (..))
 import Cardano.KERI.Deployment.Registry.Command.Common (openSignerFor)
 import Cardano.KERI.Deployment.Registry.Deploy (
     DeployError (..),
@@ -47,15 +45,15 @@ import Cardano.KERI.Deployment.Registry.Deploy (
  )
 import Cardano.KERI.Deployment.Registry.Files (FilesError (..), checkFilesWritable, writeDeploymentFiles)
 import Cardano.KERI.Deployment.Registry.KeySource (OpenedSigner (..), refuseTakenBundleOf)
-import Cardano.KERI.Deployment.Registry.Provider (Counterpart (..), Openers (..), evidence, forCounterpart, koiosAccessOf, reasonText, transliterateReports, withKoios)
-import Cardano.KERI.Deployment.Registry.Write (leaveThrough, registryToken, resultKeysOf, stagedSoFar, withCommandTracing)
+import Cardano.KERI.Deployment.Registry.Provider (Counterpart (..), Openers (..), evidence, forCounterpart, reasonText, transliterateReports, withKoios)
+import Cardano.KERI.Deployment.Registry.Write (DeployRun (..), DeployWriter, productionDeployWriter, registryToken, resultKeysOf, withCommandTracing)
 import Cardano.KERI.Deployment.ReleaseTerms (releaseCheckpointTerms, releaseTerminationCarrier)
 import Cardano.KERI.Deployment.Script (loadBlueprint)
 import Cardano.KERI.Deployment.TransactionRuntime (renderTransactionId)
 import Cardano.Ledger.BaseTypes (TxIx (..))
 import Cardano.Ledger.Hashes (ScriptHash (..))
 import Cardano.Ledger.TxIn (TxIn (..))
-import Control.Monad (forM_)
+import Control.Monad (forM_, unless)
 import Control.Tracer (Tracer)
 import Data.Aeson (Value, toJSON)
 import Data.ByteArray.Encoding (Base (Base16), convertToBase)
@@ -63,14 +61,12 @@ import Data.ByteString.Char8 qualified as B8
 import Data.IORef (newIORef, readIORef, writeIORef)
 import Data.Text qualified as T
 import Numeric.Natural (Natural)
-import Singular.CLI.Command (WriteSettings (..))
 import Singular.CLI.Failure (failWith)
 import Singular.CLI.Finish (finishNaming)
 import Singular.CLI.FlagGroup (Signer (..))
 import Singular.CLI.Live (receipt)
 import Singular.CLI.Receipt (OutcomeClass (..))
-import Singular.CLI.Session (WriteContext (..), koiosEnv)
-import Singular.CLI.Steps (creationToken, stateWrite)
+import Singular.CLI.Steps (creationToken)
 import Singular.CLI.Trace (Trace)
 import Singular.Registry.Address (renderRegistryAddress)
 import Singular.Registry.ProviderSettings (ProviderSettings (..))
@@ -121,30 +117,31 @@ the state policy of the release with no asset name (the registry's own token doe
 reconciles an earlier one first, and the command's one output is Singular's receipt with its exit status.
 -}
 runRegistryDeploy :: RegistryDeploySettings -> IO ()
-runRegistryDeploy settings = do
+runRegistryDeploy = runRegistryDeployWith productionDeployWriter
+
+-- | The deploy command over the write it is given: the packaged command is this with the production one.
+runRegistryDeployWith :: DeployWriter -> RegistryDeploySettings -> IO ()
+runRegistryDeployWith writer settings = do
     refuseTakenBundleOf "registry deploy" (rdSigner settings)
     hPutStrLn stderr "ckeri: not for mainnet"
     opened <- openSignerFor "deploy" (rdProvider settings) (rdSigner settings)
-    code <- withCommandTracing $ \tracer -> finishNaming (resultKeysOf "registry deploy") tracer "registry deploy" Nothing (writeDeployment tracer opened settings)
+    code <- withCommandTracing $ \tracer -> finishNaming (resultKeysOf "registry deploy") tracer "registry deploy" Nothing (writeDeployment writer tracer opened settings)
     exitWith code
 
 -- | The deployment as a write: the journal's token, the nine steps through the write context, and the receipt.
-writeDeployment :: Tracer IO Trace -> OpenedSigner -> RegistryDeploySettings -> IO Value
-writeDeployment tracer opened settings = do
+writeDeployment :: DeployWriter -> Tracer IO Trace -> OpenedSigner -> RegistryDeploySettings -> IO Value
+writeDeployment writer tracer opened settings = do
     blueprint <- loadBlueprint (rdBlueprint settings) >>= either (failWith ClientRefusal . ("blueprint-invalid: " <>)) pure
     writable <- checkFilesWritable (rdReleaseIdentityOut settings) (rdReferenceRecordOut settings)
     either (failWith ClientRefusal . renderFilesError) pure writable
     let terms = registryTermsOf settings
     policy <- either (failWith ClientRefusal . ("scripts-refused: " <>)) pure (registryCreationPolicy stateTemplate terms blueprint)
     hash <- maybe (failWith ClientRefusal "scripts-refused: the registry's state policy is not a script hash") (pure . ScriptHash) (hashFromBytes policy)
-    let writeSettings = WriteSettings (rdProvider settings) (openedSigner opened) (rdConfirmTimeout settings)
     outcomeRef <- newIORef Nothing
-    receiptValue <- stateWrite (koiosEnv tracer) Nothing (creationToken hash) "registry deploy" writeSettings $ \wc reconciled -> do
-        started <- openKoios (stagedSoFar wc) (\_ -> pure ()) (koiosAccessOf (rdProvider settings) opened)
-        koios <- either (failWith ClientRefusal . renderKoiosStartFailure) pure started
-        counter <- newIORef 1
-        let runtime = (openedRuntime koios){rtSettle = Just (leaveThrough wc counter)}
-        payer <- either (failWith ClientRefusal) pure (decodePaymentAddress (openedPayer opened))
+    receiptValue <- writer tracer opened (rdProvider settings) (rdConfirmTimeout settings) (creationToken hash) $ \run -> do
+        let runtime = deployRuntime run
+            payer = deployPayer run
+            reconciled = deployReconciled run
         outcome <-
             deployRegistry
                 runtime
@@ -159,9 +156,7 @@ writeDeployment tracer opened settings = do
         -- the two files are written when the whole deployment settled: here for the key file, whose steps settled one by one; after
         -- the run for the vault, which signs and sends the staged bodies at its end; never for the external signer, whose run only stages
         writeIORef outcomeRef (Just deployed)
-        case wcStaged wc of
-            Nothing -> writeFiles deployed
-            Just _ -> pure ()
+        unless (deployStaged run) (writeFiles deployed)
         pure . receipt "registry deploy" Success $
             [ ("reconciled", reconciled)
             , ("steps", toJSON [stepName (landedStep landed) | landed <- deployedLanded deployed])

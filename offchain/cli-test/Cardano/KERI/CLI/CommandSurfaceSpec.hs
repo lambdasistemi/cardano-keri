@@ -47,8 +47,16 @@ spec = describe "ckeri command surface" $ do
         unrecognisedCommands ["deploy"] >>= (`shouldBe` ["deploy"])
     it "refuses register: the historical V1 route is removed, registry register is the route" $
         unrecognisedCommands ["register"] >>= (`shouldBe` ["register"])
-    it "still recognises board: the endpoint board stays" $
-        unrecognisedCommands ["board"] >>= (`shouldBe` [])
+    it "recognises checkpoint" $
+        unrecognisedCommands ["checkpoint"] >>= (`shouldBe` [])
+    it "refuses board: the first deployment's endpoint board is removed" $
+        unrecognisedCommands ["board"] >>= (`shouldBe` ["board"])
+    it "refuses manifest: the first deployment's manifest verification is removed" $
+        unrecognisedCommands ["manifest"] >>= (`shouldBe` ["manifest"])
+    it "refuses list: the first deployment's backends are removed" $
+        unrecognisedCommands ["list"] >>= (`shouldBe` ["list"])
+    it "refuses payer: the first deployment's backends are removed" $
+        unrecognisedCommands ["payer"] >>= (`shouldBe` ["payer"])
 
 {- | The command names the production parser reports as unrecognised for
 these arguments, with no environment and no configuration file.

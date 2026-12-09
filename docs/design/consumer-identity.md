@@ -398,7 +398,7 @@ describes, asks for a longer wait of its own on top of it:
 
 - Through the registry service, with `window_ms` at 300,000 or more on the identity
   route: the answer is the release's verdict with the client's age added, and a
-  shorter value is refused. See the [query endpoint](../user/query-endpoint.md).
+  shorter value is refused.
 - In Haskell, `consumableForRelease` reads the release's waiting time and takes none
   from the caller; `consumableForReleaseWith` refuses a window that is not the
   release's.

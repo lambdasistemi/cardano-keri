@@ -30,8 +30,6 @@ loggingInterpreter calls =
         (\_ _ -> observed "currentCheckpoint" (Right Nothing))
         (\_ -> observed "liveCheckpoints" (Right []))
         (\_ -> observed "referenceScripts" (Right []))
-        (\_ -> observed "boardCatalog" (Right []))
-        (\_ -> observed "boardCatalogWithOutputs" (Right []))
         (\_ -> observed "payerUtxos" (Right []))
         (\_ -> observed "outputAt" (Left (UnsupportedOperation "unexpected test effect")))
         (observed "storeWatermark" (Right Cold))

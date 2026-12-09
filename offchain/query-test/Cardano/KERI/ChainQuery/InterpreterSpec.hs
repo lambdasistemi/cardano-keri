@@ -25,8 +25,6 @@ import Cardano.KERI.ChainQuery.Interpreter (
  )
 import Cardano.KERI.ChainQuery.Program (
     ChainQuery,
-    boardCatalog,
-    boardCatalogWithOutputs,
     currentCheckpoint,
     liveCheckpoints,
     outputAt,
@@ -35,7 +33,6 @@ import Cardano.KERI.ChainQuery.Program (
     storeWatermark,
  )
 import Cardano.KERI.ChainQuery.Types (
-    BoardLocator (..),
     ChainQueryError (..),
     ChainWatermark (..),
     CheckpointLocator (..),
@@ -110,8 +107,6 @@ spec = describe "Cardano.KERI.ChainQuery.Interpreter" $ do
             ambiguousInterpreter =
                 chainQueryInterpreter
                     (\_ _ -> pure (Left (AmbiguousCurrentState "two live checkpoints")))
-                    (\_ -> pure (Right []))
-                    (\_ -> pure (Right []))
                     (\_ -> pure (Right []))
                     (\_ -> pure (Right []))
                     (\_ -> pure (Right []))
@@ -224,8 +219,6 @@ checks, which is precisely how the repaired defect survived.
 rejectableFamilies :: [(String, ChainQuery (Either ChainQueryError ()))]
 rejectableFamilies =
     [ ("outputAt", void' (outputAt invalidOutputLocator))
-    , ("boardCatalogWithOutputs", void' (boardCatalogWithOutputs invalidBoardLocator))
-    , ("boardCatalog", void' (boardCatalog invalidBoardLocator))
     , ("currentCheckpoint", void' (currentCheckpoint invalidCheckpointLocator testAid))
     , ("currentCheckpoint (malformed AID)", void' (currentCheckpoint testLocator "not-an-aid"))
     , ("liveCheckpoints", void' (liveCheckpoints invalidCheckpointLocator))
@@ -241,10 +234,6 @@ void' = fmap void
 invalidOutputLocator :: OutputLocator
 invalidOutputLocator =
     OutputLocator{outputLocatorTxId = T.replicate 64 "A", outputLocatorIndex = 0}
-
-invalidBoardLocator :: BoardLocator
-invalidBoardLocator =
-    BoardLocator{boardLocatorPolicyId = "not-a-policy-id", boardLocatorAddress = "not-an-address"}
 
 invalidCheckpointLocator :: CheckpointLocator
 invalidCheckpointLocator =
@@ -311,8 +300,6 @@ fakeInterpreter ::
 fakeInterpreter source consistency watermark =
     chainQueryInterpreter
         (\_ _ -> pure (Right Nothing))
-        (\_ -> pure (Right []))
-        (\_ -> pure (Right []))
         (\_ -> pure (Right []))
         (\_ -> pure (Right []))
         (\_ -> pure (Right []))

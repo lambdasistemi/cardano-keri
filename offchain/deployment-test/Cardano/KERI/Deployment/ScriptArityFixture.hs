@@ -30,16 +30,11 @@ module Cardano.KERI.Deployment.ScriptArityFixture (
     groupCensus,
     validatorOf,
     isVersionShaped,
-    versionShapedKeys,
-    references,
+    deployedBoardPolicyId,
     isLeft,
     isRight,
 ) where
 
-import Cardano.KERI.Deployment.EndpointBoardManifest (
-    frozenEndpointBoardPolicyId,
- )
-import Cardano.KERI.Deployment.Manifest (Reference (..))
 import Cardano.KERI.Deployment.RegistryFixture (fixtureApplicationPolicy, fixtureRegistry)
 import Cardano.KERI.Deployment.Script (Blueprint (..), RegistryIdentity (..), ScriptArtifact (..), Validator (..), applyCommitmentParams, applyParams, deriveBoardScript, deriveV1Scripts, loadBlueprint, scriptHashText, v1CheckpointVersion, v1CommitmentParameters, v1FreezeBond, v1NetworkDiscriminator, v1Premium, v1RegistrationBond)
 import Data.Aeson qualified as Aeson
@@ -99,7 +94,7 @@ withFixture = do
     programs <- either fail pure (compiledPrograms value)
     blueprint <- loadBlueprint path >>= either fail pure
     artifacts <- either fail pure (deriveV1Scripts fixtureRegistry fixtureApplicationPolicy blueprint)
-    predecessor <- either fail pure (decodeHex frozenEndpointBoardPolicyId)
+    predecessor <- either fail pure (decodeHex deployedBoardPolicyId)
     board <-
         either
             fail
@@ -534,25 +529,6 @@ leading underscore, so both spellings count.
 isVersionShaped :: Text -> Bool
 isVersionShaped title = "version" `T.isInfixOf` T.toLower title
 
--- | Every object key anywhere in a JSON value whose name mentions a version.
-versionShapedKeys :: Aeson.Value -> [Text]
-versionShapedKeys (Aeson.Object object) =
-    filter isVersionShaped (map Key.toText (KeyMap.keys object))
-        <> concatMap versionShapedKeys (KeyMap.elems object)
-versionShapedKeys (Aeson.Array items) =
-    concatMap versionShapedKeys items
-versionShapedKeys _ = []
-
--- | Distinct placeholder references, one per published artifact.
-references :: [ScriptArtifact] -> [(Text, Reference)]
-references artifacts =
-    [ (artifactName artifact, Reference (referenceId index) 0)
-    | (index, artifact) <- zip [0 :: Int ..] artifacts
-    ]
-  where
-    referenceId index =
-        T.justifyRight 64 '0' (T.pack (show index))
-
 isLeft :: Either a b -> Bool
 isLeft = either (const True) (const False)
 
@@ -562,3 +538,11 @@ isRight = not . isLeft
 -- ---------------------------------------------------------------------------
 -- The S254-R derived deployment control
 -- ---------------------------------------------------------------------------
+
+{- | The policy id of the deployed (frozen) predecessor board, the argument the
+target board program is applied to. A test constant: the module that used to
+own it is gone.
+-}
+deployedBoardPolicyId :: Text
+deployedBoardPolicyId =
+    "54494f8a1b2930241b7b9fa010f61f2cf6307daabfab69efbf91210c"

@@ -50,8 +50,6 @@ import Cardano.KERI.ChainQuery.Program (
  )
 import Cardano.KERI.ChainQuery.Types (
     ActiveCheckpoint,
-    BoardEntry,
-    BoardLocator,
     ChainAssetUtxo,
     ChainQueryError,
     ChainReference,
@@ -81,10 +79,6 @@ data ChainQueryInterpreter effect = ChainQueryInterpreter
         CheckpointLocator -> effect (Either ChainQueryError [ActiveCheckpoint])
     , interpretReferenceScripts ::
         [Text] -> effect (Either ChainQueryError [ChainReference])
-    , interpretBoardCatalog ::
-        BoardLocator -> effect (Either ChainQueryError [BoardEntry])
-    , interpretBoardCatalogWithOutputs ::
-        BoardLocator -> effect (Either ChainQueryError [(BoardEntry, ChainAssetUtxo)])
     , interpretPayerUtxos ::
         [Text] -> effect (Either ChainQueryError [ChainAssetUtxo])
     , interpretOutputAt ::
@@ -113,8 +107,6 @@ chainQueryInterpreter ::
     (CheckpointLocator -> Text -> effect (Either ChainQueryError (Maybe ActiveCheckpoint))) ->
     (CheckpointLocator -> effect (Either ChainQueryError [ActiveCheckpoint])) ->
     ([Text] -> effect (Either ChainQueryError [ChainReference])) ->
-    (BoardLocator -> effect (Either ChainQueryError [BoardEntry])) ->
-    (BoardLocator -> effect (Either ChainQueryError [(BoardEntry, ChainAssetUtxo)])) ->
     ([Text] -> effect (Either ChainQueryError [ChainAssetUtxo])) ->
     (OutputLocator -> effect (Either ChainQueryError ChainAssetUtxo)) ->
     effect (Either ChainQueryError (ColdOr ChainWatermark)) ->
@@ -156,8 +148,6 @@ runChainQuery interpreter program =
         { interpretCurrentCheckpoint
         , interpretLiveCheckpoints
         , interpretReferenceScripts
-        , interpretBoardCatalog
-        , interpretBoardCatalogWithOutputs
         , interpretPayerUtxos
         , interpretOutputAt
         , interpretStoreWatermark
@@ -170,10 +160,6 @@ runChainQuery interpreter program =
             ExceptT (interpretLiveCheckpoints locator) >>= k
         ReferenceScripts hashes k ->
             ExceptT (interpretReferenceScripts hashes) >>= k
-        BoardCatalog locator k ->
-            ExceptT (interpretBoardCatalog locator) >>= k
-        BoardCatalogWithOutputs locator k ->
-            ExceptT (interpretBoardCatalogWithOutputs locator) >>= k
         PayerUtxos addrs k ->
             ExceptT (interpretPayerUtxos addrs) >>= k
         OutputAt locator k ->

@@ -28,7 +28,6 @@ import Cardano.KERI.ChainQuery.Interpreter (
  )
 import Cardano.KERI.ChainQuery.Koios (
     decodeExtendedUtxoJson,
-    koiosBoardCatalog,
     koiosCurrentCheckpoint,
     koiosInterpreter,
     koiosLiveCheckpoints,
@@ -38,16 +37,12 @@ import Cardano.KERI.ChainQuery.LedgerOutput (
     chainReferenceToLedgerOutput,
  )
 import Cardano.KERI.ChainQuery.Program (
-    boardCatalog,
-    boardCatalogWithOutputs,
     outputAt,
     payerUtxos,
     referenceScripts,
     storeWatermark,
  )
 import Cardano.KERI.ChainQuery.Types (
-    BoardEntry,
-    BoardLocator (..),
     ChainAssetUtxo (..),
     ChainQueryError (..),
     ChainReference (..),
@@ -187,15 +182,6 @@ spec = describe "Cardano.KERI.ChainQuery.Koios (extended decode, A-001)" $ do
             $ koiosLiveCheckpoints unreachableUrl Nothing
                 >=> (`shouldSatisfy` isLeftInvalidLocator)
 
-        it "rejects every malformed board locator in the family"
-            $ forM_
-                [ BoardLocator "" "addr_test1board"
-                , BoardLocator "board-policy-hex" ""
-                , BoardLocator "" ""
-                ]
-            $ koiosBoardCatalog unreachableUrl Nothing
-                >=> (`shouldSatisfy` isLeftInvalidLocator)
-
         it "rejects an empty payer address through the Koios interpreter, never issuing a request" $
             runChainQuery (koiosInterpreter unreachableUrl Nothing) (payerUtxos [""])
                 >>= (`shouldSatisfy` isLeftInvalidLocator) . join
@@ -214,14 +200,6 @@ spec = describe "Cardano.KERI.ChainQuery.Koios (extended decode, A-001)" $ do
             koiosCurrentCheckpoint unreachableUrl Nothing (CheckpointLocator canonicalPolicyHex "not-a-bech32-address") "aid"
                 >>= (`shouldSatisfy` isLeftInvalidLocator)
 
-        it "rejects a non-empty board locator whose policy id is not canonical 28-byte hex, never issuing a request" $
-            koiosBoardCatalog unreachableUrl Nothing (BoardLocator "not-hex-at-all" "addr_test1board")
-                >>= (`shouldSatisfy` isLeftInvalidLocator)
-
-        it "rejects a non-empty board locator whose address is not canonical bech32, never issuing a request" $
-            koiosBoardCatalog unreachableUrl Nothing (BoardLocator canonicalPolicyHex "not-a-bech32-address")
-                >>= (`shouldSatisfy` isLeftInvalidLocator)
-
         it "rejects an empty payer-address set through the Koios interpreter, rather than answering it vacuously (NOTE-019)" $
             runChainQuery (koiosInterpreter unreachableUrl Nothing) (payerUtxos [])
                 >>= (`shouldSatisfy` isLeftInvalidLocator) . join
@@ -234,20 +212,6 @@ spec = describe "Cardano.KERI.ChainQuery.Koios (extended decode, A-001)" $ do
             join
                 <$> runChainQuery (koiosInterpreter unreachableUrl Nothing) (referenceScripts [])
                 `shouldReturn` Right []
-
-        it "structurally rejects a buried invalid board locator reachable only via a real earlier operation's result, without ever invoking any interpreter field for it (NOTE-020)" $ do
-            result <-
-                runChainQuery
-                    (poisonExceptWatermark (Populated testWatermark))
-                    ( do
-                        watermark <- storeWatermark
-                        case watermark of
-                            Cold -> pure (Right [])
-                            Populated _ -> boardCatalog (BoardLocator "buried-bad-policy" "buried-bad-address")
-                    )
-            case result of
-                Right inner -> inner `shouldSatisfy` isLeftInvalidLocator
-                Left err -> fail ("expected a pure structural rejection, got an interpreter-level error " <> show err)
 
         it "structurally rejects a buried invalid reference-hash list reachable only via a real earlier operation's result, without ever invoking any interpreter field for it (NOTE-020)" $ do
             result <-
@@ -274,8 +238,8 @@ spec = describe "Cardano.KERI.ChainQuery.Koios (extended decode, A-001)" $ do
             interpreterConsistency (koiosInterpreter unreachableUrl Nothing) `shouldNotBe` AtomicLocal
 
     describe
-        "#262 RQ-262-06 -- the Koios interpreter accounts EXPLICITLY for both \
-        \new operation families, RED against the closed test-local stand-in"
+        "#262 RQ-262-06 -- the Koios interpreter accounts EXPLICITLY for the \
+        \new operation family, RED against the closed test-local stand-in"
         $ do
             it "answers the exact-output operation with a named UnsupportedOperation rather than a partial value, a fallback, or an HTTP attempt" $ do
                 result <- capKoiosExactOutput redKoiosCapabilities koiosTxIdHex 0
@@ -288,38 +252,21 @@ spec = describe "Cardano.KERI.ChainQuery.Koios (extended decode, A-001)" $ do
                                 <> show other
                             )
 
-            it "answers the board/output operation with a named UnsupportedOperation, never falling through to the local interpreter" $ do
-                result <-
-                    capKoiosBoardOutputs
-                        redKoiosCapabilities
-                        canonicalPolicyHex
-                        testAddressBech32
-                case result of
-                    Left (UnsupportedOperation _) -> pure ()
-                    other ->
-                        fail
-                            ( "expected Koios to account for the board/output operation with a \
-                              \named UnsupportedOperation, got "
-                                <> show other
-                            )
-
-{- | The two \#262 operations as answered by the REAL production
+{- | The \#262 operation as answered by the REAL production
 'koiosInterpreter', behind a test-local adapter whose field types take the
 locators' own pieces and are therefore identical before and after
-implementation. RED closes both with a stand-in that reports the wrong
+implementation. RED closes it with a stand-in that reports the wrong
 failure, so each example fails for exactly the missing accounting rather
 than for a compilation reason.
 
-'unreachableUrl' is the point: an interpreter that answered either operation
+'unreachableUrl' is the point: an interpreter that answered the operation
 by dialing Koios would fail with a transport error instead of a named
-'UnsupportedOperation', so these examples also witness that no HTTP call is
+'UnsupportedOperation', so this example also witnesses that no HTTP call is
 attempted.
 -}
-data KoiosCapabilities = KoiosCapabilities
+newtype KoiosCapabilities = KoiosCapabilities
     { capKoiosExactOutput ::
         Text -> Int -> IO (Either ChainQueryError ChainAssetUtxo)
-    , capKoiosBoardOutputs ::
-        Text -> Text -> IO (Either ChainQueryError [(BoardEntry, ChainAssetUtxo)])
     }
 
 redKoiosCapabilities :: KoiosCapabilities
@@ -330,13 +277,6 @@ redKoiosCapabilities =
                 <$> runChainQuery
                     (koiosInterpreter unreachableUrl Nothing)
                     (outputAt OutputLocator{outputLocatorTxId = txIdHex, outputLocatorIndex = index})
-        , capKoiosBoardOutputs = \policyId address ->
-            acquired
-                <$> runChainQuery
-                    (koiosInterpreter unreachableUrl Nothing)
-                    ( boardCatalogWithOutputs
-                        BoardLocator{boardLocatorPolicyId = policyId, boardLocatorAddress = address}
-                    )
         }
 
 -- | Flatten the eager-rejection layer into the interpreter-result layer.
@@ -449,8 +389,6 @@ poisonExceptWatermark watermark =
         (\_ _ -> error "poison: current-checkpoint must never be reached")
         (\_ -> error "poison: live-checkpoints must never be reached")
         (\_ -> error "poison: reference-scripts must never be reached")
-        (\_ -> error "poison: board-catalog must never be reached")
-        (\_ -> error "poison: board-catalog-with-outputs must never be reached")
         (\_ -> error "poison: payer-utxos must never be reached")
         (\_ -> error "poison: output-at must never be reached")
         (pure (Right watermark))

@@ -27,12 +27,10 @@ module Cardano.KERI.ChainQuery.Types (
 
     -- * Locators
     CheckpointLocator (..),
-    BoardLocator (..),
     OutputLocator (..),
 
     -- * Provider-neutral canonical-shape validation
     validCheckpointLocator,
-    validBoardLocator,
     validOutputLocator,
     validPayerAddresses,
     validReferenceHashes,
@@ -47,7 +45,6 @@ module Cardano.KERI.ChainQuery.Types (
     ChainAssetUtxo (..),
     ChainReference (..),
     ActiveCheckpoint (..),
-    BoardEntry (..),
 
     -- * Extended-response decode
     parseExtendedChainAssetUtxo,
@@ -66,7 +63,6 @@ import Data.Aeson (
 import Data.Aeson.Key (Key)
 import Data.Aeson.Types (Parser)
 import Data.ByteArray.Encoding (Base (Base16), convertFromBase)
-import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
 import Data.Char (isDigit)
 import Data.Foldable (traverse_)
@@ -91,7 +87,7 @@ data ChainQueryError
       value (fail-closed reconstruction).
       -}
       DecodingFailure !Text
-    | -- | A board or reference-script authentication check failed.
+    | -- | A reference-script authentication check failed.
       AuthenticationFailure !Text
     | -- | The watermark was malformed, partial, or internally incoherent.
       IncoherentWatermark !Text
@@ -157,13 +153,6 @@ data CheckpointLocator = CheckpointLocator
     }
     deriving stock (Show, Eq)
 
--- | Identifies the endpoint-board policy and marker address.
-data BoardLocator = BoardLocator
-    { boardLocatorPolicyId :: !Text
-    , boardLocatorAddress :: !Text
-    }
-    deriving stock (Show, Eq)
-
 {- | One live output's exact identity. Carries
 nothing but that identity -- no address to scope a search by, no provider
 setting, no effect handle -- because an output reference is the whole
@@ -194,16 +183,6 @@ validCheckpointLocator locator
         Left (InvalidLocator "checkpoint locator policy id is not a canonical 28-byte hex script hash")
     | not (isCanonicalBech32Address (checkpointLocatorAddress locator)) =
         Left (InvalidLocator "checkpoint locator address is not a canonical bech32 address")
-    | otherwise = Right ()
-
-validBoardLocator :: BoardLocator -> Either ChainQueryError ()
-validBoardLocator locator
-    | T.null (boardLocatorPolicyId locator) || T.null (boardLocatorAddress locator) =
-        Left (InvalidLocator "board locator policy id and address must be non-empty")
-    | not (isCanonicalScriptHashHex (boardLocatorPolicyId locator)) =
-        Left (InvalidLocator "board locator policy id is not a canonical 28-byte hex script hash")
-    | not (isCanonicalBech32Address (boardLocatorAddress locator)) =
-        Left (InvalidLocator "board locator address is not a canonical bech32 address")
     | otherwise = Right ()
 
 {- | The exact-output locator's own canonical-shape
@@ -371,25 +350,6 @@ data ActiveCheckpoint = ActiveCheckpoint
     -- ^ the key state of the datum, in the version 1 record the shared predicates use
     , activeCheckpointFacts :: !CheckpointDatumV2
     -- ^ the version 2 datum the output carries
-    }
-    deriving stock (Show, Eq)
-
-{- | Promoted authenticated endpoint-board record with its output
-reference (moved here unchanged from the former
-@Cardano.KERI.Deployment.EndpointBoard.BoardEntry@; field names preserved
-for every existing consumer). A catalog containing one malformed or
-unauthenticated row is rejected wholly by
-'Cardano.KERI.Deployment.EndpointBoard.resolveBoardCatalog'.
--}
-data BoardEntry = BoardEntry
-    { boardWitnessKey :: !ByteString
-    , boardAid :: !Text
-    , boardScheme :: !Text
-    , boardUrl :: !Text
-    , boardTxId :: !Text
-    , boardIndex :: !Int
-    , boardLovelace :: !Integer
-    , boardOwnerKeyHash :: !ByteString
     }
     deriving stock (Show, Eq)
 

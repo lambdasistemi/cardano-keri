@@ -5,7 +5,7 @@ Description : Registration's current-state read program
 The proof write verb's provider-neutral snapshot request.
 Every current-
 state input a registration phase needs — the checkpoint existence check,
-board catalog, deployed reference scripts, and payer UTxOs — is expressed as
+deployed reference scripts, and payer UTxOs — is expressed as
 one 'Cardano.KERI.ChainQuery.Program.ChainQuery' program, plus the store
 watermark. It contains no interpreter or settlement function.
 
@@ -38,11 +38,9 @@ import Cardano.KERI.ChainQuery.LedgerOutput (
     chainAssetUtxoToLedgerOutput,
     chainReferenceToLedgerOutput,
  )
-import Cardano.KERI.ChainQuery.Program (ChainQuery, boardCatalog, currentCheckpoint, payerUtxos, referenceScripts, storeWatermark)
+import Cardano.KERI.ChainQuery.Program (ChainQuery, currentCheckpoint, payerUtxos, referenceScripts, storeWatermark)
 import Cardano.KERI.ChainQuery.Types (
     ActiveCheckpoint,
-    BoardEntry,
-    BoardLocator,
     ChainQueryError,
     ChainWatermark,
     CheckpointLocator,
@@ -57,14 +55,11 @@ import Control.Monad.Trans.Except (ExceptT (..), runExceptT)
 import Data.Text (Text)
 
 {- | Everything one registration phase's snapshot program needs to identify
-its reads. 'registrationQueryBoardLocator' is 'Nothing' exactly when the
-inception export declares no witnesses (mirroring the current preflight's
-"skip the board read" branch).
+its reads.
 -}
 data RegistrationQueryRequest = RegistrationQueryRequest
     { registrationQueryCheckpointLocator :: !CheckpointLocator
     , registrationQueryAid :: !Text
-    , registrationQueryBoardLocator :: !(Maybe BoardLocator)
     , registrationQueryReferenceHashes :: ![Text]
     , registrationQueryPayerAddresses :: ![Text]
     }
@@ -78,7 +73,6 @@ selected interpreter's own reconstruction, never N2C.
 -}
 data RegistrationSnapshot = RegistrationSnapshot
     { snapshotCurrentCheckpoint :: !(Maybe ActiveCheckpoint)
-    , snapshotBoardCatalog :: ![BoardEntry]
     , snapshotReferenceUtxos :: ![(TxIn, TxOut ConwayEra)]
     , snapshotPayerUtxos :: ![(TxIn, TxOut ConwayEra)]
     , snapshotStoreWatermark :: !(ColdOr ChainWatermark)
@@ -92,7 +86,7 @@ data RegistrationSnapshot = RegistrationSnapshot
     deriving stock (Show, Eq)
 
 {- | Compose one registration phase's complete current-state read: the
-checkpoint existence check, the conditional board read, deployed reference
+checkpoint existence check, deployed reference
 scripts, payer UTxOs, and the store watermark, all inside the SAME
 'ExceptT'-gated composition.
 
@@ -111,7 +105,7 @@ contract @ChainQuery (Either ChainQueryError RegistrationSnapshot)@ intact
 while still letting 'runRegistrationSnapshot' build its envelope without a
 second, generically appended read.
 
-The optional board\/reference\/payer
+The optional reference\/payer
 reads are each OMITTED (never dispatched as a 'ChainQuery' operation) when
 their phase requests no such input — an empty reference-hash collection is
 a legal no-op shape, but an empty payer-address selector is always invalid
@@ -123,9 +117,6 @@ registrationSnapshotProgram ::
 registrationSnapshotProgram req = runExceptT $ do
     checkpointResult <-
         ExceptT (currentCheckpoint (registrationQueryCheckpointLocator req) (registrationQueryAid req))
-    catalog <- case registrationQueryBoardLocator req of
-        Nothing -> pure []
-        Just locator -> ExceptT (boardCatalog locator)
     references <- case registrationQueryReferenceHashes req of
         [] -> pure []
         hashes -> do
@@ -140,7 +131,6 @@ registrationSnapshotProgram req = runExceptT $ do
     pure
         RegistrationSnapshot
             { snapshotCurrentCheckpoint = checkpointResult
-            , snapshotBoardCatalog = catalog
             , snapshotReferenceUtxos = references
             , snapshotPayerUtxos = payers
             , snapshotStoreWatermark = watermark

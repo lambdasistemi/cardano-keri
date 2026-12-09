@@ -1084,9 +1084,9 @@ renderNamedStop =
 -- the readback of a checkpoint by its identifier
 -- ---------------------------------------------------------------------
 
-{- | What @ckeri status@ and @ckeri checkpoint@ are given beside their backend settings to read the rebuilt
+{- | What @ckeri status@ and @ckeri checkpoint@ are given beside their identifier and provider address to read the
 registry: the registry (its state token, or its address), the blueprint, and the provider settings @registry fold@ takes. With
-none of the registry and blueprint settings the command reads the first deployment, as it always did.
+none of the registry and blueprint settings the command is refused.
 -}
 data RegistryReadFlags = RegistryReadFlags
     { rrStateToken :: !(Maybe String)
@@ -1099,11 +1099,9 @@ data RegistryReadFlags = RegistryReadFlags
     }
     deriving stock (Show, Eq)
 
--- | Which design a command reads.
+-- | What a command reads.
 data RegistryReadMode
-    = -- | the first deployment, through its manifest, as before
-      ReadFirstDeployment
-    | -- | the rebuilt registry, through the ledger provider: the token it is named by, the blueprint, the network magic
+    = -- | the registry, through the ledger provider: the token it is named by, the blueprint, the network magic
       ReadRegistry !Asset !FilePath !Int
     deriving stock (Show, Eq)
 
@@ -1122,7 +1120,7 @@ registryReadFlagsParser = do
     rrQualifiedExport <- Opt.optional (flagSetting "qualified-export" "Verify this signed historical export against the protected registry and its installed writer")
     pure RegistryReadFlags{..}
 
--- | The design the flags choose: the registry (token or address) and the blueprint, or none and no other registry flag.
+-- | The registry the flags name: its token or address, and the blueprint; a line that names neither is refused.
 registryReadMode :: RegistryReadFlags -> Either String RegistryReadMode
 registryReadMode flags = case (named, rrBlueprint flags) of
     (Just _, Just blueprint) -> do
@@ -1138,7 +1136,7 @@ registryReadMode flags = case (named, rrBlueprint flags) of
         | isJust (rrQualifiedExport flags) -> Left "qualified verification needs the protected registry (--state-token or --registry) and the blueprint"
         | isJust (rrKoiosTokenFile flags) || isJust (rrNetworkTime flags) ->
             Left "registry-flags-without-registry: --koios-token-file and --network-time are for the rebuilt registry, which is chosen with --state-token (or --registry) and --blueprint"
-        | otherwise -> Right ReadFirstDeployment
+        | otherwise -> Left "registry-not-selected: ckeri status and ckeri checkpoint read a registry; choose it with --state-token (or --registry) and --blueprint, or in singular.json"
     _ -> Left "registry-incomplete: reading the rebuilt registry needs --state-token (or --registry) and --blueprint together"
   where
     named = rrStateToken flags <|> rrRegistryAddress flags

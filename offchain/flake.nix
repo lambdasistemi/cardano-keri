@@ -422,7 +422,20 @@
             runtimeInputs =
               [ ckeri-exe cli-tests-exe pkgs.bash pkgs.coreutils pkgs.gnugrep ];
             text = ''
-              cli-tests
+              # hspec colours its output on GitHub Actions, wrapping each summary in
+              # escape codes; --no-color keeps the text the anchored classifier
+              # below reads colour-free at its source. A suite that ran nothing
+              # (a filter matching no example, or no summary line) is a failure.
+              output="$(cli-tests --no-color 2>&1)" && exit_code=0 || exit_code=$?
+              echo "$output"
+              if [ "$exit_code" -ne 0 ]; then
+                echo "FAIL: cli-tests exited $exit_code" >&2
+                exit 1
+              fi
+              if ! grep -qE '^[1-9][0-9]* examples?, 0 failures\b' <<<"$output"; then
+                echo "FAIL: cli-tests did not report a non-zero, all-passing example count (fail closed on empty/skipped/unclassifiable)" >&2
+                exit 1
+              fi
 
               top_help="$(ckeri --help)"
               grep -q "status" <<<"$top_help"

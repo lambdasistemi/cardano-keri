@@ -33,15 +33,6 @@
       url = "path:../onchain-test-release";
       flake = false;
     };
-    # #176: the canonical OpenAPI contract lives at the repo-root
-    # docs/assets/swagger/ (read by mkdocs and this flake's SwaggerDriftSpec
-    # alike) but this flake's own `src` is necessarily scoped to offchain/,
-    # same reasoning as the `onchain` input above. Sourced as its own flake
-    # input rather than a second tracked copy under offchain/.
-    docsSwagger = {
-      url = "path:../docs/assets/swagger";
-      flake = false;
-    };
     # deploy/preprod as its own flake input (repo-root, outside offchain/'s own
     # `src`). No consumer remains since the endpoint board's read side was
     # removed; the input stays only because dropping it rewrites flake.lock.
@@ -196,31 +187,11 @@
                 lib.mkForce [ [ pkgs.liburing ] ];
             };
 
-          # #176: `data-files` declares docs/assets/swagger/query-api.json
-          # (the one repo-root canonical file, via the docsSwagger input
-          # above) but this flake's `src` is necessarily scoped to offchain/
-          # (haskell.nix re-roots `src` into its own isolated store copy, so
-          # a relative symlink pointing above it cannot survive). Cabal's
-          # `copy` phase installs the package's data-files for every single
-          # component (library, each sublibrary, every exe/test-suite), each
-          # built from its own unpacked source copy — so this is a
-          # package-level `postUnpack` (not a single component's preBuild),
-          # which haskell.nix passes down as the default for every
-          # component's own hook. No second hand-maintained copy tracked
-          # under offchain/.
-          swagger-data-overlay = { lib, pkgs, ... }: {
-            packages.cardano-keri.postUnpack = ''
-              mkdir -p "$sourceRoot/docs/assets/swagger"
-              cp ${inputs.docsSwagger}/query-api.json \
-                "$sourceRoot/docs/assets/swagger/query-api.json"
-            '';
-          };
-
           project = pkgs.haskell-nix.cabalProject' {
             name = "cardano-keri";
             src = ./.;
             compiler-nix-name = "ghc9123";
-            modules = [ fix-libs swagger-data-overlay ];
+            modules = [ fix-libs ];
             inputMap = { "https://chap.intersectmbo.org/" = CHaP; };
             shell = {
               tools = {

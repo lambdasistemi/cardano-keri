@@ -327,7 +327,6 @@ Use these references when crossing those boundaries:
 |---|---|
 | Which behavior is deployed V1, and which belongs to the current model? | [Architecture overview](overview.md) |
 | Which validator or observer owns each transaction check? | [Identity Operations](identity-ops.md) and [Observer Architecture](observer-architecture.md) |
-| How does a service find and follow checkpoint outputs? | [The follower](../user/follower.md) |
 | What must the consuming application verify? | [Consumer checklist](../user/consumer-checklist.md) |
 | How do requests become unique registry entries? | [The Registry as an MPFS Instance](../design/registry-as-mpfs.md) |
 

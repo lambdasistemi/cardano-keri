@@ -26,7 +26,3 @@ Compare with the earlier steps: `fold-transaction` and `pending-output` equal th
 ## Qualified read of a signed export
 
 `--qualified-export FILE` with the complete signed export through the checkpoint to verify. A successful read prints `qualified-prefix: verified through the installed checkpoint` and then `off-chain freshness: unresolved` and `credential spending: separate authorization required` (`registry-journey.md`). When any link failed it prints `qualified-prefix: not verified: …` and exits non-zero. An export that includes a later, uninstalled rotation cannot establish the claimed tip. A relying party still needs current credential status and a separate authorization to spend.
-
-## Not documented
-
-A universal lag ceiling or a capacity figure for a follower: `docs/user/follower.md` gives only the readiness rule the follower is configured with (ready at a tip lag of at most 60 slots), not a general ceiling and not a capacity.

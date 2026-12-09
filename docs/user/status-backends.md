@@ -31,10 +31,6 @@ the next release: the installed v0.1.1 binary predates this interface. The
 acceptance record for this change uses a freshly built production-package
 candidate, not the older installed release.
 
-No hosted service of the earlier design is available. The endpoint backend
-reads a `ckeri-query` that the reader runs themselves; see
-[Configuration](query-endpoint.md#configuration).
-
 ## Retained query commands
 
 Production `ckeri` keeps `status`, `list`, `checkpoint`, and `payer`. The following examples select a backend for a V1 read.

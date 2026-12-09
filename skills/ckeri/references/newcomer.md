@@ -60,4 +60,4 @@ See `refusals-and-exit-codes.md` for each refusal in the person's own terms. Sum
 - a provider that fails or cannot give the registry's whole history stops a fold before anything is signed (`registry-journey.md`);
 - a staged transaction whose window ended is refused as expired: rebuild the bundle (the help of `singular submit`).
 
-Anything else about the project (poison, bonds, conviction, hunters, the follower, the query endpoint): the pages exist (`docs/user/poison.md`, `hunters.md`, `follower.md`, `query-endpoint.md`) but describe design or other parts; say so and send the person to them rather than answering.
+Anything else about the project (poison, bonds, conviction, hunters): the pages exist (`docs/user/poison.md`, `hunters.md`) but describe design or other parts; say so and send the person to them rather than answering.

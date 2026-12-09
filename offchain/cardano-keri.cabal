@@ -28,7 +28,6 @@ data-files:
   deployment-test/fixtures/koios-recorded/*.json
   deployment-test/fixtures/registry-v1/*.json
   deployment-test/fixtures/spelling-exports.sha256
-  docs/assets/swagger/query-api.json
   test/keri-fixtures/fixtures/*.json
 
 common warnings

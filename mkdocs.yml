@@ -98,9 +98,7 @@ nav:
   - ACDC Primer: acdc-primer.md
   - Finance Primer: finance-primer.md
   - User guide:
-      - The follower: user/follower.md
       - The preprod witness pool: user/preprod-witness-pool.md
-      - "Discovery — the endpoint board": user/discovery-endpoint-board.md
       - Releases: user/releases.md
       - The M1 preprod deployment: user/m1-preprod-deployment.md
       - Register in a registry (book, fold, return): user/register-on-a-local-devnet.md
@@ -110,7 +108,6 @@ nav:
       - Hunters: user/hunters.md
       - Consumer checklist: user/consumer-checklist.md
       - Query status through local, endpoint, or Koios: user/status-backends.md
-      - The query endpoint — checkpoint answers without a node: user/query-endpoint.md
   - Architecture:
       - Follow one identity: architecture/follow-one-identity.md
       - Overview: architecture/overview.md

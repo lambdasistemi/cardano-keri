@@ -28,6 +28,7 @@ import Cardano.KERI.Deployment.NodeSocketRuntime (RegistryOpener)
 import Cardano.KERI.Deployment.RecordedHistory (recordedSession)
 import Cardano.KERI.Deployment.RegistryBookingChain
 import Cardano.KERI.Deployment.RegistryBookingCommand
+import Cardano.KERI.Deployment.RegistryChain (RegistryRuntime (..))
 import Cardano.KERI.Deployment.RegistryCommand (RegistryDeploySettings (..), deployRefusal, runRegistryDeployWith)
 import Cardano.KERI.Deployment.RegistryCommandSpec (capturing)
 import Cardano.KERI.Deployment.RegistryDeploy (DeployError (..), DeployFailure (..), Deployed (..))
@@ -54,7 +55,8 @@ import Paths_cardano_keri (getDataFileName)
 import Singular.CLI.FlagGroup (Signer (..))
 import Singular.CLI.Receipt (OutcomeClass (..), exitCodeOf)
 import Singular.Provider.Koios.Wire (AssetInfo (..), TxCbor (..), TxInfo (..), decodeAssetInfos, decodeTxCbors, decodeTxInfos)
-import Singular.Registry.LedgerProvider (AcquireFailure (..), MintRecord (..), ReadFailure (..), Session (..))
+import Singular.Registry.Evidence (Evidenced (..))
+import Singular.Registry.LedgerProvider (AcquireFailure (..), MintRecord (..), OutputQuery (..), ReadFailure (..), Session (..))
 import Singular.Registry.StateToken (renderStateToken)
 import System.Directory (createDirectory, withCurrentDirectory)
 import System.Environment (getEnv, lookupEnv, setEnv, unsetEnv)
@@ -110,21 +112,42 @@ rateLimited = BackendReadFailure "ClientFailure {failureCall = CallAssetInfo, fa
 information the derivation reads first).
 -}
 refusedReads :: [(String, Acquiring)]
-refusedReads = [("the session cannot be acquired", AcquireRefused), ("a read after the session is acquired", ReadRefused)]
+refusedReads =
+    [ ("the session cannot be acquired", AcquireRefused)
+    , ("a read after the session is acquired", ReadRefused)
+    , ("the transaction read after the mint record", TransactionRefused)
+    , ("the reference-output read after the genesis transaction", OutputsRefused)
+    ]
 
-data Acquiring = AcquireRefused | ReadRefused
+data Acquiring = AcquireRefused | ReadRefused | TransactionRefused | OutputsRefused
 
 -- | An opened instance of a provider that refuses as told.
-refusingProvider :: Acquiring -> World -> KoiosOpened
-refusingProvider acquiring world =
-    KoiosOpened
-        { openedRuntime = runtimeOf noFaults world
-        , openedStage = \_ -> pure ()
-        , openedTransactions = \_ -> pure []
-        , openedAcquire = case acquiring of
-            AcquireRefused -> \_ -> pure (Left (AcquisitionReadFailure rateLimited))
-            ReadRefused -> \act -> Right <$> act refusing
-        }
+refusingProvider :: Acquiring -> World -> IO KoiosOpened
+refusingProvider acquiring world = do
+    access <- worldDerivationAccess world
+    let runtime = runtimeOf noFaults world
+        -- as the Koios runtime raises on a response that failed
+        refuseIO = ioError (userError (show rateLimited))
+        known =
+            (recordedSession [])
+                { mintRecord = fmap (\found -> Right (Evidenced found Nothing)) . daMintRecord access
+                , outputs = \case
+                    CarryingReferenceScript hash -> (\found -> Right (Evidenced found Nothing)) <$> daCarrying access hash
+                    _ -> pure (Left rateLimited)
+                }
+        transactions ids = concat <$> mapM (\i -> maybe [] (\t -> [(i, t)]) <$> daTransaction access i) ids
+        opened =
+            KoiosOpened
+                { openedRuntime = runtime
+                , openedStage = \_ -> pure ()
+                , openedTransactions = \_ -> pure []
+                , openedAcquire = \_ -> pure (Left (AcquisitionReadFailure rateLimited))
+                }
+    pure $ case acquiring of
+        AcquireRefused -> opened
+        ReadRefused -> opened{openedAcquire = \act -> Right <$> act refusing}
+        TransactionRefused -> opened{openedAcquire = \act -> Right <$> act known, openedTransactions = const refuseIO}
+        OutputsRefused -> opened{openedAcquire = \act -> Right <$> act known, openedTransactions = transactions, openedRuntime = runtime{rtOutputs = const refuseIO}}
   where
     refusing = (recordedSession []){mintRecord = \_ -> pure (Left rateLimited), outputs = \_ -> pure (Left rateLimited)}
 
@@ -437,7 +460,8 @@ spec = describe "#621 the deployment a registry's state token names is derived f
                 it (operation <> ", " <> arm <> ": a provider that refuses a read ends as node-unavailable, exit 12, a receipt with the reason in plain words and the statement that nothing was submitted, and no exception leaves the command") $ do
                     world <- releaseWorld Nothing "KERI_CHECKPOINT_BLUEPRINT"
                     path <- getEnv "KERI_CHECKPOINT_BLUEPRINT"
-                    ran <- run (resolverOverAccess (koiosDerivationAccess (refusingProvider acquiring world))) world path
+                    provider <- refusingProvider acquiring world
+                    ran <- run (resolverOverAccess (koiosDerivationAccess provider)) world path
                     ranEscaped ran `shouldBe` Nothing
                     ranCode ran `shouldBe` exitCodeOf NodeUnavailable
                     ranOut ran `shouldSatisfy` ("\"outcome\": \"node-unavailable\"" `isInfixOf`)
@@ -449,7 +473,8 @@ spec = describe "#621 the deployment a registry's state token names is derived f
                     world <- releaseWorld Nothing "KERI_CHECKPOINT_BLUEPRINT"
                     path <- getEnv "KERI_CHECKPOINT_BLUEPRINT"
                     run' <- maybe (fail "no such command") pure (lookup operation (commandsWith ViaEntry countingAtTerminal))
-                    ran <- withSystemTempDirectory "state" $ \state -> withStateIn state (run' (resolverOverAccess (koiosDerivationAccess (refusingProvider acquiring world))) world path)
+                    provider <- refusingProvider acquiring world
+                    ran <- withSystemTempDirectory "state" $ \state -> withStateIn state (run' (resolverOverAccess (koiosDerivationAccess provider)) world path)
                     let screen = lines (filter (/= '\r') (ranOut ran))
                     ranEscaped ran `shouldBe` Nothing
                     ranCode ran `shouldBe` exitCodeOf NodeUnavailable

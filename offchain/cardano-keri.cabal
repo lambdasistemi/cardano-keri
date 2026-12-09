@@ -714,6 +714,7 @@ test-suite deployment-tests
     Cardano.KERI.Deployment.RegistryCommandSpec
     Cardano.KERI.Deployment.RegistryDeploySpec
     Cardano.KERI.Deployment.RegistryDerivationSpec
+    Cardano.KERI.Deployment.RegistryEncodersSpec
     Cardano.KERI.Deployment.RegistryFilesSpec
     Cardano.KERI.Deployment.RegistryFixture
     Cardano.KERI.Deployment.RegistryFoldDiscoverySpec
@@ -804,6 +805,7 @@ test-suite deployment-tests
     , plutus-core
     , plutus-ledger-api
     , plutus-ledger-api:plutus-ledger-api-testlib
+    , plutus-tx
     , process
     , serialise
     , singular-registry

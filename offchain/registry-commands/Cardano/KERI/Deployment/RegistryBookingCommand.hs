@@ -73,7 +73,6 @@ import Cardano.KERI.Deployment.RegistryAdvance (
     AdvanceEvent (..),
     AdvanceFailure (..),
     AdvanceRequest (..),
-    WriterMissing (..),
     advanceRegistration,
     renderAdvanceRefusal,
  )
@@ -92,7 +91,7 @@ import Cardano.KERI.Deployment.RegistryChain (
     submitBoundary,
     txInOfReference,
  )
-import Cardano.KERI.Deployment.RegistryDerivation (DerivationAccess, blueprintFilePlaceholder, deriveDeployment, koiosDerivationAccess, renderDerivationRefusal)
+import Cardano.KERI.Deployment.RegistryDerivation (DerivationAccess, acquireUnavailable, blueprintFilePlaceholder, deriveDeployment, koiosDerivationAccess, renderDerivationRefusal)
 import Cardano.KERI.Deployment.RegistryFiles (ReferenceRecord (recordConfiguration))
 import Cardano.KERI.Deployment.RegistryFold (
     FoldCause (..),
@@ -130,7 +129,7 @@ import Cardano.KERI.Deployment.RegistryReturn (
     returnBookedRequest,
  )
 import Cardano.KERI.Deployment.RegistryTransactions (ValidityPlan (..))
-import Cardano.KERI.Deployment.RegistryWrite (fieldsOfLines, refusedWithPlanned, writeRegistry)
+import Cardano.KERI.Deployment.RegistryWrite (fieldsOfLines, refusedWithPlanned, withCommandTracing, writeRegistry)
 import Cardano.KERI.Deployment.Script (Blueprint, loadBlueprint)
 import Cardano.KERI.Deployment.TransactionRuntime (renderTransactionId, transactionId)
 import Cardano.Ledger.Address (Addr, getNetwork, serialiseAddr)
@@ -142,7 +141,7 @@ import Cardano.Ledger.TxIn (TxId (..), TxIn (..))
 import Cardano.Node.Client.Provider (SlotNo (..))
 import Codec.Binary.Bech32 qualified as Bech32
 import Control.Applicative ((<|>))
-import Control.Exception (IOException, try)
+import Control.Exception (IOException, handleJust, throwIO, try)
 import Control.Monad (forM_, when)
 import Data.Aeson (Value, object, toJSON, (.=))
 import Data.Bifunctor (first)
@@ -159,14 +158,15 @@ import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Lens.Micro ((^.))
 import OptEnvConf qualified as Opt
-import Singular.CLI.Failure (failWithFields)
+import Singular.CLI.Failure (CommandFailure (..), failWithFields)
+import Singular.CLI.Finish (finishNaming)
 import Singular.CLI.FlagGroup (Signer (..))
 import Singular.CLI.Receipt (OutcomeClass (..))
 import Singular.CLI.RegistryReading (RegistryRefusal (..), completeRegistry)
 import Singular.Registry.LedgerProvider (Asset)
 import Singular.Registry.ProviderSettings (ProviderSettings (..))
 import Singular.Registry.StateToken (parseStateToken)
-import System.Exit (exitFailure)
+import System.Exit (exitFailure, exitWith)
 import System.IO (Handle, hFlush, hPutStrLn, stderr, stdout)
 import System.IO.Error (ioeGetErrorString, isDoesNotExistError, isPermissionError)
 
@@ -742,11 +742,22 @@ and the token alone. The production resolver reads the chain; a test hands in th
 -}
 type RegistryResolver = KoiosAccess -> Blueprint -> Asset -> IO (Either String (ReleaseIdentity, ReferenceRecord))
 
+{- | A command that a provider failure stopped before the write phase: it ends, as one that failed inside the write does, with the receipt of the failure (the summary at a terminal) and the
+exit status of its class.
+-}
+endUnavailable :: Text -> CommandFailure -> IO a
+endUnavailable command failure = do
+    code <- withCommandTracing $ \tracer -> finishNaming [] tracer command Nothing (throwIO failure)
+    exitWith code
+
 -- | The deployment the token names, or the command stops by name before anything is read or spent.
 resolveRegistryFor :: RegistryResolver -> String -> FilePath -> KoiosAccess -> Blueprint -> Asset -> IO (ReleaseIdentity, ReferenceRecord)
 resolveRegistryFor resolver operation blueprintPath access blueprint token =
-    resolver access blueprint token >>= either (\why -> dieZero (operation <> ": " <> replaceFile why)) pure
+    handleJust unavailable (endUnavailable ("registry " <> T.pack operation)) (resolver access blueprint token)
+        >>= either (\why -> dieZero (operation <> ": " <> replaceFile why)) pure
   where
+    unavailable failure@(CommandFailure NodeUnavailable _ _) = Just failure
+    unavailable _ = Nothing
     replaceFile = T.unpack . T.replace (T.pack blueprintFilePlaceholder) (T.pack blueprintPath) . T.pack
 
 {- | The production resolver: the derivation of the registry's deployment from the chain by its state token, from the provider alone. A token the chain does not
@@ -1348,7 +1359,7 @@ runRegistryAdvanceWith resolver settings = do
                     , advanceExport = export
                     , advanceWriter = \ref ->
                         openedAcquire koios (\acquired -> writerOf deployment acquired identifier ref) >>= \case
-                            Left failure -> pure (Left (NoProducingTransaction ("the provider could not be read: " <> show failure)))
+                            Left failure -> acquireUnavailable failure
                             Right found -> pure found
                     , advancePayer = payer
                     , advancePayee = Nothing
@@ -1402,7 +1413,7 @@ runRegistryAdvanceOver errLine resolver openers settings = do
             payer
             ( \ref ->
                 openedAcquire session (\acquired -> writerOf deployment acquired identifier ref) >>= \case
-                    Left failure -> pure (Left (NoProducingTransaction ("the provider could not be read: " <> show failure)))
+                    Left failure -> acquireUnavailable failure
                     Right found -> pure found
             )
 

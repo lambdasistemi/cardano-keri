@@ -47,6 +47,7 @@ import Cardano.KERI.Deployment.RegistryDeploy (
     deployRegistry,
     stepName,
  )
+import Cardano.KERI.Deployment.RegistryDerivation (refusalWords)
 import Cardano.KERI.Deployment.RegistryFiles (FilesError (..), checkFilesWritable, writeDeploymentFiles)
 import Cardano.KERI.Deployment.RegistryKeySource (OpenedSigner (..), refuseTakenBundleOf)
 import Cardano.KERI.Deployment.RegistryProvider (Counterpart (..), Openers (..), evidence, forCounterpart, koiosAccessOf, reasonText, transliterateReports, withKoios)
@@ -353,4 +354,7 @@ renderFilesError = \case
 
 -- | How a deployment that failed ends the command: with the failure in the words of 'renderFailureFor', as a refusal of the client. Every failure of a deployment ends so.
 deployRefusal :: Int -> DeployFailure -> IO a
-deployRefusal _submissions = failWith ClientRefusal . unlines . renderFailureFor TheProvider
+deployRefusal submissions failure = case failure of
+    DeployFailure{failureCause = NodeFailed why}
+        | submissions == 0 -> failWith NodeUnavailable (refusalWords why <> "; nothing was submitted")
+    _ -> failWith ClientRefusal (unlines (renderFailureFor TheProvider failure))

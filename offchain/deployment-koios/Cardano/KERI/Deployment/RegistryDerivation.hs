@@ -22,6 +22,9 @@ module Cardano.KERI.Deployment.RegistryDerivation (
     renderDerivationRefusal,
     deriveDeployment,
     koiosDerivationAccess,
+    acquireUnavailable,
+    readUnavailable,
+    refusalWords,
 ) where
 
 import Cardano.Crypto.Hash (hashToBytes)
@@ -58,16 +61,19 @@ import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
 import Data.ByteString.Short qualified as SBS
 import Data.Foldable (toList)
-import Data.List (find, sortOn)
+import Data.List (find, isInfixOf, sortOn)
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (isJust, listToMaybe)
 import Data.Set qualified as Set
+import Data.Text qualified as T
 import Lens.Micro ((^.))
 import Numeric.Natural (Natural)
 import PlutusCore.Data (Data (..))
+import Singular.CLI.Failure (failWith)
+import Singular.CLI.Receipt (OutcomeClass (..))
 import Singular.Registry.Evidence (Evidenced (..), NoWitness)
-import Singular.Registry.LedgerProvider (Asset, MintRecord (..), OutputQuery (..), ReadFailure, Session (..))
+import Singular.Registry.LedgerProvider (AcquireFailure (..), Asset, MintRecord (..), OutputQuery (..), ReadFailure (..), Session (..))
 
 {- | What the derivation asks the chain, each question one public read: Singular's mint record of an asset, a transaction by its identifier
 (Singular's Koios client), the live outputs under references, and the live outputs that carry a reference script.
@@ -217,11 +223,36 @@ koiosDerivationAccess opened =
     inSession :: (Session NoWitness IO -> IO (Either ReadFailure (Evidenced NoWitness a))) -> IO a
     inSession read' =
         openedAcquire opened read' >>= \case
-            Left failure -> ioError (userError ("the provider could not be read: " <> show failure))
-            Right (Left failure) -> ioError (userError ("the provider could not be read: " <> show failure))
+            Left failure -> acquireUnavailable failure
+            Right (Left failure) -> readUnavailable failure
             Right (Right evidenced) -> pure (value evidenced)
 
 hex :: ByteString -> String
 hex = concatMap (\byte -> [digit (byte `div` 16), digit (byte `mod` 16)]) . BS.unpack
   where
     digit n = "0123456789abcdef" !! fromIntegral n
+
+{- | A provider that could not be read ends the command as the class node-unavailable, with the failure in plain words and the statement that nothing was submitted: the
+read is one of those a command makes before it sends anything.
+-}
+readUnavailable :: ReadFailure -> IO a
+readUnavailable failure = failWith NodeUnavailable (readFailureWords failure <> "; nothing was submitted")
+
+-- | The same for the failure to acquire a session of the provider.
+acquireUnavailable :: AcquireFailure -> IO a
+acquireUnavailable = \case
+    AcquisitionReadFailure failure -> readUnavailable failure
+    WrongNetwork wanted actual -> failWith NodeUnavailable ("the provider serves network " <> show actual <> ", not " <> show wanted <> "; nothing was submitted")
+    PointNotSupported point -> failWith NodeUnavailable ("the provider does not serve the chain point asked (" <> show point <> "); nothing was submitted")
+
+-- | What a read failure says, in plain words: a provider that refused for its request limit says so, any other failure is named as the provider's.
+readFailureWords :: ReadFailure -> String
+readFailureWords = \case
+    BackendReadFailure reason -> refusalWords (T.unpack reason)
+    other -> "the provider could not be read: " <> show other
+
+-- | The same for the text of a refusal that is all a caller has: the request limit is said as such.
+refusalWords :: String -> String
+refusalWords reason
+    | "RateLimited" `isInfixOf` reason = "the provider refused the read because of its request limit"
+    | otherwise = "the provider could not be read: " <> reason

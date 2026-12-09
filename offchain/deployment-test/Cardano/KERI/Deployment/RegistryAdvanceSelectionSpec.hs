@@ -19,9 +19,8 @@ module Cardano.KERI.Deployment.RegistryAdvanceSelectionSpec (spec) where
 
 import Cardano.KERI.Deployment.Koios.RegistryRuntime (KoiosOpened (..))
 import Cardano.KERI.Deployment.Registry.Chain (RegistryRuntime (..))
-import Cardano.KERI.Deployment.Registry.Command.Advance (RegistryAdvanceSettings (..), runRegistryAdvanceOver)
+import Cardano.KERI.Deployment.Registry.Command.Advance (RegistryAdvanceSettings (..), runRegistryAdvanceWith)
 import Cardano.KERI.Deployment.Registry.Files (ReferenceRecord (..), ScriptReference (..))
-import Cardano.KERI.Deployment.Registry.Provider (Openers (..))
 import Cardano.KERI.Deployment.RegistryBookingChain
 import Cardano.KERI.Deployment.RegistryBookingCommandSpec (keyAddressText, keyEnvelope, runCaptured)
 import Cardano.KERI.Deployment.RegistryDeploySpec (noFaults, walletAddress)
@@ -46,7 +45,6 @@ import System.Directory (createDirectory, createFileLink, getSymbolicLinkTarget,
 import System.Environment (getEnv, lookupEnv)
 import System.Exit (ExitCode (..))
 import System.FilePath ((</>))
-import System.IO (hPutStrLn, stderr)
 import System.IO.Error (isAlreadyExistsError)
 import System.Posix.Directory qualified as Posix
 import System.Posix.IO (OpenFileFlags (..), OpenMode (..), closeFd, defaultFileFlags, fdWriteBuf, openFd)
@@ -54,9 +52,10 @@ import System.Posix.Types (Fd)
 
 import System.IO.Temp (withSystemTempDirectory)
 
-import Cardano.KERI.Deployment.RegistryTestSupport (testKeyFile, testProvider)
+import Cardano.KERI.Deployment.RegistryTestSupport (scriptedFoldWriter, testKeyFile, testProvider)
 import Cardano.KERI.Deployment.RegistryTokenFixture (recordedAnswers, releaseWorld, worldResolverWith, worldToken)
 import Singular.CLI.FlagGroup (Signer (..))
+import Singular.CLI.Receipt (OutcomeClass (..), exitCodeOf)
 import Singular.Registry.StateToken (renderStateToken)
 import System.Posix.Files (fileMode, getSymbolicLinkStatus, setFdMode)
 import Test.Hspec
@@ -73,7 +72,7 @@ data Registry = Attested | Deployed'
 data Blueprint' = AttestedBlueprint | DeployedBlueprint
 
 -- | What the command exited with, what it printed as an error, and the reference outputs it asked the chain for.
-run :: Pairing -> IO (ExitCode, String, [TxIn])
+run :: Pairing -> IO (ExitCode, String, String, [TxIn])
 run pairing = withSystemTempDirectory "advance-selection" $ \scratch -> do
     attestedPath <- getEnv "KERI_ATTESTED_BLUEPRINT"
     deployedPath <- getEnv "KERI_CHECKPOINT_BLUEPRINT"
@@ -90,12 +89,7 @@ run pairing = withSystemTempDirectory "advance-selection" $ \scratch -> do
     asked <- newIORef []
     let base = runtimeOf noFaults world
         runtime = base{rtOutputs = \refs -> modifyIORef' asked (<> Set.toList refs) >> rtOutputs base refs}
-        openers =
-            Openers
-                { openersNode = \_ _ -> fail "the node was reached"
-                , openersKoios = \_ _ -> fail "the Koios opener was reached"
-                , openersKoiosFold = \_ use -> use (KoiosOpened runtime (\_ -> fail "a transaction was read") (\_ -> fail "a session of the chain was acquired")) walletAddress
-                }
+        script = \_ use -> use (KoiosOpened runtime (\_ -> fail "a transaction was read") (\_ -> fail "a session of the chain was acquired")) walletAddress
         settings =
             RegistryAdvanceSettings
                 { raProvider = testProvider 42
@@ -106,8 +100,8 @@ run pairing = withSystemTempDirectory "advance-selection" $ \scratch -> do
                 , raAid = "EEnwnQUz696trMrSNOKKH9b2CKz5xTF-fgCquWHuiLgA"
                 , raRotationExport = exportFile
                 }
-    (code, _, err) <- withCurrentDirectory work (runCaptured (runRegistryAdvanceOver (hPutStrLn stderr) (worldResolverWith (pairingRecord pairing) world) openers settings))
-    (,,) code err <$> readIORef asked
+    (code, out, err) <- withCurrentDirectory work (runCaptured (runRegistryAdvanceWith (worldResolverWith (pairingRecord pairing) world) (scriptedFoldWriter script) settings))
+    (,,,) code out err <$> readIORef asked
 
 -- | A policy reference of the record with another script hash.
 other :: ScriptReference -> ScriptReference
@@ -116,16 +110,16 @@ other reference = reference{scriptHash = BS.map (+ 1) (scriptHash reference)}
 spec :: Spec
 spec = describe "the registry advance command over a blueprint and a reference record" $ do
     it "goes on to the chain over the attested blueprint and the record of a registry deployed from it: the reference outputs are read, and the checkpoint that is not there is the refusal" $ do
-        (code, err, asked) <- run (Pairing Attested AttestedBlueprint id)
-        code `shouldBe` ExitFailure 1
-        err `shouldSatisfy` ("no-live-checkpoint" `isInfixOf`)
+        (code, out, _, asked) <- run (Pairing Attested AttestedBlueprint id)
+        code `shouldBe` exitCodeOf ClientRefusal
+        out `shouldSatisfy` ("no-live-checkpoint" `isInfixOf`)
         length asked `shouldSatisfy` (>= 7)
     describe "refuses by name, before any reference output is read" $ do
         let refusedWith reason pairing = do
-                (code, err, asked) <- run pairing
+                (code, _, err, asked) <- run pairing
                 (code, reason `isInfixOf` err, asked) `shouldBe` (ExitFailure 1, True, [])
         it "the packaged default blueprint, of the deployed generation, beside the record of an attested registry: it names the checkpoint validator and --blueprint" $ do
-            (code, err, asked) <- run (Pairing Attested DeployedBlueprint id)
+            (code, _, err, asked) <- run (Pairing Attested DeployedBlueprint id)
             code `shouldBe` ExitFailure 1
             forM_ ["checkpoint-validator", "--blueprint"] $ \named -> (named, named `isInfixOf` err) `shouldBe` (named, True)
             asked `shouldBe` []

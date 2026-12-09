@@ -22,19 +22,17 @@ module Cardano.KERI.Deployment.RegistryDerivationSpec (spec, commands, Ran (..))
 
 import Cardano.Crypto.Hash (hashFromBytes)
 import Cardano.KERI.AID.Release (ReleaseIdentity (..))
-import Cardano.KERI.Deployment.NodeSocketRuntime (RegistryOpener)
-import Cardano.KERI.Deployment.Registry.Command.Advance (RegistryAdvanceSettings (..), runRegistryAdvanceOver)
-import Cardano.KERI.Deployment.Registry.Command.Common (RegistryResolver, resolverOverAccess)
-import Cardano.KERI.Deployment.Registry.Command.Fold (RegistryFoldSettings (..), runRegistryFoldOver)
-import Cardano.KERI.Deployment.Registry.Command.Register (RegistryRegisterSettings (..), runRegistryRegisterOver)
-import Cardano.KERI.Deployment.Registry.Command.Return (RegistryReturnSettings (..), runRegistryReturnOver)
+import Cardano.KERI.Deployment.Registry.Command.Advance (RegistryAdvanceSettings (..), runRegistryAdvanceWith)
+import Cardano.KERI.Deployment.Registry.Command.Common (RegistryResolver, RegistryWriter, resolverOverAccess)
+import Cardano.KERI.Deployment.Registry.Command.Fold (RegistryFoldSettings (..), runRegistryFoldWith)
+import Cardano.KERI.Deployment.Registry.Command.Register (RegistryRegisterSettings (..), runRegistryRegisterWith)
+import Cardano.KERI.Deployment.Registry.Command.Return (RegistryReturnSettings (..), runRegistryReturnWith)
 import Cardano.KERI.Deployment.Registry.Deploy (Deployed (..))
 import Cardano.KERI.Deployment.Registry.Derivation (DerivationAccess (..), DerivationRefusal (..), deriveDeployment)
 import Cardano.KERI.Deployment.Registry.Files (ReferenceRecord (..), ScriptReference (..))
-import Cardano.KERI.Deployment.Registry.Provider (Openers (..))
 import Cardano.KERI.Deployment.RegistryBookingChain
 import Cardano.KERI.Deployment.RegistryCommandSpec (capturing)
-import Cardano.KERI.Deployment.RegistryTestSupport (koiosStyle, testKeyFile, testProvider)
+import Cardano.KERI.Deployment.RegistryTestSupport (scriptedFoldWriter, testKeyFile, testProvider)
 import Cardano.KERI.Deployment.RegistryTokenFixture (recordedAnswers, releaseWorld, trapResolver, trapToken, worldDerivationAccess, worldToken)
 import Cardano.KERI.Deployment.Script (Blueprint, loadBlueprint)
 import Cardano.Ledger.Hashes (ScriptHash (..))
@@ -56,7 +54,7 @@ import System.Directory (createDirectory, withCurrentDirectory)
 import System.Environment (getEnv)
 import System.Exit (ExitCode (..))
 import System.FilePath ((</>))
-import System.IO (hPutStrLn, stderr, stdout)
+import System.IO (stderr, stdout)
 import System.IO.Temp (withSystemTempDirectory)
 import Test.Hspec
 
@@ -75,14 +73,12 @@ data Ran = Ran
     , ranOpened :: Int
     }
 
-counting :: (Openers -> IO ()) -> FilePath -> IO Ran
+counting :: (RegistryWriter -> IO ()) -> FilePath -> IO Ran
 counting command work = do
     opened <- newIORef (0 :: Int)
-    let opener :: RegistryOpener
-        opener _ _ = modifyIORef' opened (+ 1) >> fail "the provider was opened"
-        openers = (koiosStyle opener){openersKoiosFold = \_ _ -> modifyIORef' opened (+ 1) >> fail "the provider was opened"}
+    let writer = scriptedFoldWriter (\_ _ -> modifyIORef' opened (+ 1) >> fail "the provider was opened")
     ((outcome, _), err) <-
-        capturing stderr (capturing stdout (withCurrentDirectory work (try @SomeException (command openers))))
+        capturing stderr (capturing stdout (withCurrentDirectory work (try @SomeException (command writer))))
     count <- readIORef opened
     pure Ran{ranCode = either (fromMaybe (ExitFailure 1) . fromException) (const ExitSuccess) outcome, ranErr = err, ranOpened = count}
 
@@ -97,8 +93,8 @@ commands =
         , \resolver world blueprint -> inDirectory $ \work -> do
             export <- getDataFileName (if isJust (riMaxEquivocators (deployedIdentity (worldDeployed world))) then "deployment-test/fixtures/keripy-joint-handover.cesr" else "deployment-test/fixtures/kli-export-single.cesr")
             counting
-                ( \openers ->
-                    runRegistryRegisterOver (hPutStrLn stderr) resolver openers $
+                ( \writer ->
+                    runRegistryRegisterWith resolver writer $
                         RegistryRegisterSettings
                             { rgProvider = testProvider 42
                             , rgBlueprint = blueprint
@@ -116,8 +112,8 @@ commands =
         , \resolver world blueprint ->
             inDirectory $
                 counting
-                    ( \openers ->
-                        runRegistryFoldOver (hPutStrLn stderr) resolver openers $
+                    ( \writer ->
+                        runRegistryFoldWith resolver writer $
                             RegistryFoldSettings
                                 { rfProvider = testProvider 42
                                 , rfBlueprint = blueprint
@@ -133,8 +129,8 @@ commands =
         , \resolver world blueprint ->
             inDirectory $
                 counting
-                    ( \openers ->
-                        runRegistryReturnOver (hPutStrLn stderr) resolver openers $
+                    ( \writer ->
+                        runRegistryReturnWith resolver writer $
                             RegistryReturnSettings
                                 { rnProvider = testProvider 42
                                 , rnBlueprint = blueprint
@@ -151,8 +147,8 @@ commands =
             let export = work </> "rotation.cesr"
             writeFile export "the export is read only after the deployment is resolved"
             counting
-                ( \openers ->
-                    runRegistryAdvanceOver (hPutStrLn stderr) resolver openers $
+                ( \writer ->
+                    runRegistryAdvanceWith resolver writer $
                         RegistryAdvanceSettings
                             { raProvider = testProvider 42
                             , raBlueprint = blueprint

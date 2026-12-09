@@ -13,14 +13,13 @@ version goes on to ask for the provider.
 -}
 module Cardano.KERI.Deployment.RegistryLegacyRecordCommandSpec (spec) where
 
-import Cardano.KERI.Deployment.NodeSocketRuntime (RegistryOpener)
-import Cardano.KERI.Deployment.Registry.Command.Fold (RegistryFoldSettings (..), runRegistryFoldOver)
-import Cardano.KERI.Deployment.Registry.Command.Register (RegistryRegisterSettings (..), runRegistryRegisterOver)
-import Cardano.KERI.Deployment.Registry.Command.Return (RegistryReturnSettings (..), runRegistryReturnOver)
-import Cardano.KERI.Deployment.Registry.Provider (Openers (..))
+import Cardano.KERI.Deployment.Registry.Command.Common (RegistryWriter)
+import Cardano.KERI.Deployment.Registry.Command.Fold (RegistryFoldSettings (..), runRegistryFoldWith)
+import Cardano.KERI.Deployment.Registry.Command.Register (RegistryRegisterSettings (..), runRegistryRegisterWith)
+import Cardano.KERI.Deployment.Registry.Command.Return (RegistryReturnSettings (..), runRegistryReturnWith)
 import Cardano.KERI.Deployment.RegistryBookingChain
 import Cardano.KERI.Deployment.RegistryCommandSpec (capturing)
-import Cardano.KERI.Deployment.RegistryTestSupport (koiosStyle, testKeyFile, testProvider)
+import Cardano.KERI.Deployment.RegistryTestSupport (scriptedFoldWriter, testKeyFile, testProvider)
 import Cardano.KERI.Deployment.RegistryTokenFixture (worldResolver, worldToken)
 import Control.Exception (SomeException, fromException, try)
 import Control.Monad (forM_)
@@ -35,7 +34,7 @@ import System.Directory (createDirectory, withCurrentDirectory)
 import System.Environment (getEnv)
 import System.Exit (ExitCode (..))
 import System.FilePath ((</>))
-import System.IO (hPutStrLn, stderr, stdout)
+import System.IO (stderr, stdout)
 import System.IO.Temp (withSystemTempDirectory)
 import Test.Hspec
 
@@ -50,14 +49,12 @@ data Ran = Ran
 {- | Run a command with an opener that only counts, and refuses to give a provider: a command
 that asks for one has got past the registry's resolution.
 -}
-counting :: (Openers -> IO ()) -> FilePath -> IO Ran
+counting :: (RegistryWriter -> IO ()) -> FilePath -> IO Ran
 counting command work = do
     opened <- newIORef (0 :: Int)
-    let opener :: RegistryOpener
-        opener _ _ = modifyIORef' opened (+ 1) >> fail "the provider was opened"
-        openers = (koiosStyle opener){openersKoiosFold = \_ _ -> modifyIORef' opened (+ 1) >> fail "the provider was opened"}
+    let writer = scriptedFoldWriter (\_ _ -> modifyIORef' opened (+ 1) >> fail "the provider was opened")
     ((outcome, out), err) <-
-        capturing stderr (capturing stdout (withCurrentDirectory work (try @SomeException (command openers))))
+        capturing stderr (capturing stdout (withCurrentDirectory work (try @SomeException (command writer))))
     count <- readIORef opened
     pure Ran{ranCode = either exitOf (const ExitSuccess) outcome, ranOut = out, ranErr = err, ranOpened = count}
   where
@@ -71,8 +68,8 @@ registerOver world work = do
     blueprint <- getEnv "KERI_CHECKPOINT_BLUEPRINT"
     export <- getDataFileName "deployment-test/fixtures/kli-export-single.cesr"
     counting
-        ( \openers ->
-            runRegistryRegisterOver (hPutStrLn stderr) (worldResolver world) openers $
+        ( \writer ->
+            runRegistryRegisterWith (worldResolver world) writer $
                 RegistryRegisterSettings
                     { rgProvider = testProvider 42
                     , rgBlueprint = blueprint
@@ -89,8 +86,8 @@ returnOver :: World -> FilePath -> IO Ran
 returnOver world work = do
     blueprint <- getEnv "KERI_CHECKPOINT_BLUEPRINT"
     counting
-        ( \openers ->
-            runRegistryReturnOver (hPutStrLn stderr) (worldResolver world) openers $
+        ( \writer ->
+            runRegistryReturnWith (worldResolver world) writer $
                 RegistryReturnSettings
                     { rnProvider = testProvider 42
                     , rnBlueprint = blueprint
@@ -106,8 +103,8 @@ foldOver :: World -> FilePath -> IO Ran
 foldOver world work = do
     blueprint <- getEnv "KERI_CHECKPOINT_BLUEPRINT"
     counting
-        ( \openers ->
-            runRegistryFoldOver (hPutStrLn stderr) (worldResolver world) openers $
+        ( \writer ->
+            runRegistryFoldWith (worldResolver world) writer $
                 RegistryFoldSettings
                     { rfProvider = testProvider 42
                     , rfBlueprint = blueprint

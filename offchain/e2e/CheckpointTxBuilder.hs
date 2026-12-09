@@ -231,7 +231,7 @@ import Cardano.KERI.Deployment.Registry (
     registryMinimumDeposit,
  )
 import Cardano.KERI.Deployment.Registry.Advance (planAdvanceFor)
-import Cardano.KERI.Deployment.Registry.Chain (bookingDenominatorLimit, rotationDenominatorLimit)
+import Cardano.KERI.Deployment.Registry.Chain (RegistryRuntime (..), bookingDenominatorLimit, rotationDenominatorLimit)
 import Cardano.KERI.Deployment.Registry.Deploy qualified as Deploy
 import Cardano.KERI.Deployment.Registry.Derivation (deriveDeployment, koiosDerivationAccess, renderDerivationRefusal)
 import Cardano.KERI.Deployment.Registry.Files qualified as Files
@@ -8586,7 +8586,16 @@ spellingExportJourney _startMs socket lsq ltxs = do
     payerText <- either fail pure (testAddressText genesisAddr)
     access <- facadeKoiosAccess socket payerText (SignerKeyFile payerKeyFile)
     opened <- openKoios (pure []) access >>= either (fail . renderKoiosStartFailure) pure
-    deployed <- Deploy.deployRegistry (openedRuntime opened) (const (pure ())) (Deploy.DeployRequest terms historicalBlueprint genesisAddr Nothing) >>= either (fail . show) pure
+    -- Test support, built by the Build Gate and run by no hosted job (the journey is excluded in flake.nix, issue 642): the commands write through Singular's submit core, and this journey deploys the witnessless
+    -- historical generation in process (the command deploys joint-witness registries only). Each transaction is signed with the payer's key, submitted
+    -- through the journey's node channel and refused, not passed, unless its first output is seen on the node within the journey's usual wait.
+    let settleOnDevnet label tx = do
+            let step = Text.unpack label
+            txId <- submitWith (mkN2CSubmitter ltxs) genesisSignKey step tx
+            seen <- pollOutput provider txId [0] (const True)
+            maybe (fail (step <> ": the transaction " <> show txId <> " was not seen on the node")) (const (pure (addKeyWitness genesisSignKey tx))) seen
+        runtime = (openedRuntime opened){rtSettle = Just settleOnDevnet}
+    deployed <- Deploy.deployRegistry runtime (const (pure ())) (Deploy.DeployRequest terms historicalBlueprint genesisAddr Nothing) >>= either (fail . show) pure
     Files.writeDeploymentFiles identityFile recordFile (Deploy.deployedIdentity deployed) (Deploy.deployedRecord deployed) >>= either (fail . show) pure
     tok <- either fail (pure . Text.unpack . renderStateToken) (registryToken (Deploy.deployedIdentity deployed))
     let registerArgsFor = registerArgsForTok tok

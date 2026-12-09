@@ -25,7 +25,6 @@ module Cardano.KERI.AID.E2E.RegistrationFold (
 import Cardano.KERI.AID.Application (ApplicationParameters (..), OutputReference, RegistrationData (..), SpendAction (..), activeLeaf, spendActionData, terminalLeaf)
 import Cardano.KERI.AID.E2E.Datum (mkInlineDatum, rawInlineData)
 import Cardano.KERI.AID.E2E.FoldGuard (FoldRefusal (..), foldRefusal)
-import Cardano.KERI.AID.E2E.Mpf (emptyRoot)
 import Cardano.KERI.AID.E2E.MpfProof (prove)
 import Cardano.KERI.AID.E2E.MpfTrie qualified as Trie
 import Cardano.KERI.Deployment.Registry qualified as Registry
@@ -68,6 +67,7 @@ import Data.ByteString (ByteString)
 import Data.Set qualified as Set
 import Lens.Micro ((&), (.~), (^.))
 import PlutusCore.Data (Data (..))
+import Singular.Registry.TxBuilder.Internal (emptyRoot)
 import Singular.Registry.Types qualified as Singular
 import Singular.State.Records (Change (..), foldRedeemer, foldedRedeemer, stateDatum)
 

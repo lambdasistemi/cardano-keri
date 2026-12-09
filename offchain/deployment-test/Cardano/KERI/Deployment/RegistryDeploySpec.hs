@@ -57,6 +57,7 @@ import Cardano.KERI.Deployment.Registry (
     deriveRegistryScripts,
  )
 import Cardano.KERI.Deployment.Registry.Chain (Loaded (..), Refusal (..), RegistryRuntime (..), ValidityEnd (..), generationBlueprint, loadDeployment)
+import Cardano.KERI.Deployment.Registry.Command.Common (renderTxIn)
 import Cardano.KERI.Deployment.Registry.Deploy
 import Cardano.KERI.Deployment.Registry.Files (ReferenceRecord (..), ScriptReference (..))
 import Cardano.KERI.Deployment.Registry.Transaction.Deploy (publishReferenceScript)
@@ -134,11 +135,12 @@ import Control.Monad (forM, forM_, when)
 import Data.Aeson (Value, object, (.=))
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
+import Data.ByteString.Char8 qualified as BC
 import Data.ByteString.Short qualified as SBS
 import Data.Either (fromLeft, isRight)
 import Data.Foldable (toList)
 import Data.IORef (IORef, atomicModifyIORef', modifyIORef', newIORef, readIORef)
-import Data.List (isInfixOf)
+import Data.List (intercalate, isInfixOf)
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (fromJust, isJust, listToMaybe)
@@ -383,7 +385,7 @@ registrationsOf tx =
 -- | Why the chain refuses a transaction, if it does.
 refusal :: Chain -> ConwayTx -> Maybe ByteString
 refusal chain tx
-    | not (all (`Map.member` chainOutputs chain) inputs) = Just "an input is not unspent"
+    | not (null unspent) = Just (BC.pack ("an input is not unspent: " <> intercalate ", " (map renderTxIn unspent)))
     | inputsCoin /= outputsCoin + paid + donation + deposits = Just "the transaction does not balance"
     | any (`Set.member` chainRegistered chain) (Set.toList (registrationsOf tx)) = Just "the credential is already registered"
     | paid < minimumFee = Just "the fee is below the minimum"
@@ -391,6 +393,7 @@ refusal chain tx
     | otherwise = Nothing
   where
     inputs = toList (tx ^. bodyTxL . inputsTxBodyL)
+    unspent = filter (`Map.notMember` chainOutputs chain) inputs
     valueOf out = let Coin c = out ^. coinTxOutL in c
     inputsCoin = sum [valueOf out | ref <- inputs, Just out <- [Map.lookup ref (chainOutputs chain)]]
     outputsCoin = sum (map valueOf (toList (tx ^. bodyTxL . outputsTxBodyL)))

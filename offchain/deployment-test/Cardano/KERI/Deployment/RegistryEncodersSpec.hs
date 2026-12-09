@@ -316,6 +316,9 @@ registrationApprovalsSingular =
 terminationApprovalsKeri :: Rows
 terminationApprovalsKeri = [(i <> " " <> k, hexOf (K.terminationApprovalName (keriIdentity policy name) key)) | (i, policy, name) <- identities, (k, key) <- approvalKeys]
 
+terminationApprovalsBuilt :: Rows
+terminationApprovalsBuilt = [(i <> " " <> k, hexOf (Tx.terminationApprovalName (keriIdentity policy name) key)) | (i, policy, name) <- identities, (k, key) <- approvalKeys]
+
 terminationApprovalsSingular :: Rows
 terminationApprovalsSingular = [(i <> " " <> k, nameHex (SP.approvalName (SP.terminationPreimage key (singularIdentity policy name)))) | (i, policy, name) <- identities, (k, key) <- approvalKeys]
 
@@ -531,6 +534,7 @@ spec = describe "the registry's encoders give the recorded bytes" $ do
     adapted "F8 the state address" (stateAddressesBuilt registries) (stateAddressesSingular registries) goldenStateAddresses
     adapted "F9 the registration approvals" registrationApprovalsBuilt registrationApprovalsSingular goldenRegistrationApprovals
     family "F9 the termination approvals" terminationApprovalsKeri terminationApprovalsSingular goldenTerminationApprovals
+    adapted "F9 the termination approvals, the builders' function" terminationApprovalsBuilt terminationApprovalsSingular goldenTerminationApprovals
     singularOnly "F9 the hash of an initial datum" initialDatumHashesSingular goldenInitialDatumHashes
     singularOnly "F10 an inline datum, written" inlineDatumsWrittenSingular goldenInlineDatumsWritten
     singularOnly "F10 an inline datum, read" inlineDatumsReadSingular goldenInlineDatumsRead

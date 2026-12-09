@@ -72,7 +72,7 @@ import Cardano.Crypto.DSIGN (
 import Cardano.Crypto.DSIGN.Ed25519 (Ed25519DSIGN)
 import Cardano.Crypto.Hash (hashFromBytes, hashToBytes)
 import Cardano.Crypto.Seed (mkSeedFromBytes)
-import Cardano.KERI.AID.Application (Action (..), ApplicationParameters (..), OutputReference (..), RegistrationData (..), RegistryIdentity (..), SpendAction (..), actionData, spendActionData, terminationApprovalName)
+import Cardano.KERI.AID.Application (Action (..), ApplicationParameters (..), OutputReference (..), RegistrationData (..), RegistryIdentity (..), SpendAction (..), actionData, spendActionData)
 import Cardano.KERI.AID.Application.StateTemplate (stateTemplate)
 import Cardano.KERI.AID.Blake3.Checkpoint (blake3Hash)
 import Cardano.KERI.AID.CESR (Primitive (..), parsePrimitive, qb64Aid, qb64Verkey)
@@ -209,7 +209,7 @@ import Cardano.KERI.Deployment.Registry.Transaction.Register qualified as Tx
 import Cardano.KERI.Deployment.Registry.Transaction.Registration (Booking (..))
 import Cardano.KERI.Deployment.Registry.Transaction.Registration qualified as Tx
 import Cardano.KERI.Deployment.Registry.Transaction.Return qualified as Tx
-import Cardano.KERI.Deployment.Registry.Transaction.Types (ValidityPlan (..), activeTokenName, configurationTokenName, outputReferenceOf, scriptOfProgram, singularProofStep)
+import Cardano.KERI.Deployment.Registry.Transaction.Types (ValidityPlan (..), activeTokenName, configurationTokenName, outputReferenceOf, scriptOfProgram, singularProofStep, terminationApprovalName)
 import Cardano.KERI.Deployment.Registry.Transaction.Types qualified as Tx
 import Cardano.KERI.Deployment.Registry.Write (registryToken)
 import Cardano.KERI.Deployment.Script (CheckpointTerms (..))

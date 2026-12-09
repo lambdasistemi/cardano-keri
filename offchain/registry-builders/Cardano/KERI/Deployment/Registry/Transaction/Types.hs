@@ -33,6 +33,7 @@ module Cardano.KERI.Deployment.Registry.Transaction.Types (
     stateTokenNameOfInput,
     singularProofStep,
     registrationApprovalName,
+    terminationApprovalName,
     scriptOfProgram,
     applicationAddress,
     stateAddress,
@@ -330,6 +331,10 @@ registrationApprovalName registry key holding initialDatum deposit =
 -- | The script a program of the registry is, as Singular builds it from its bytes.
 scriptOfProgram :: SBS.ShortByteString -> Script ConwayEra
 scriptOfProgram = scriptFromBytes "a script of the registry"
+
+-- | The name of the approval of a termination (preimage constructor 4): the registry and the key, as Singular names it.
+terminationApprovalName :: RegistryIdentity -> ByteString -> ByteString
+terminationApprovalName registry key = nameBytes (Singular.approvalName (Singular.terminationPreimage key (singularIdentity registry)))
 
 -- | The name of the state token of the registry created by spending the input, as Singular names it.
 stateTokenNameOfInput :: TxIn -> ByteString

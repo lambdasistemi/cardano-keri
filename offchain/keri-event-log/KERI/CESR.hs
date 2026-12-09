@@ -1,4 +1,4 @@
-module Cardano.KERI.AID.CESR (
+module KERI.CESR (
     Primitive (..),
     parsePrimitive,
     qb64Verkey,
@@ -6,7 +6,6 @@ module Cardano.KERI.AID.CESR (
     aidDigest,
 ) where
 
-import Cardano.KERI.AID.Checkpoint.Qualified (identifierPayload)
 import Data.ByteArray.Encoding (
     Base (Base64URLUnpadded),
     convertFromBase,
@@ -14,6 +13,7 @@ import Data.ByteArray.Encoding (
  )
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
+import KERI.CESR.Qualified (identifierPayload)
 
 -- | Subset of CESR primitives needed for Ed25519 AID verification.
 data Primitive

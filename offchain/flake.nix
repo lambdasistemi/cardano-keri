@@ -875,7 +875,7 @@
               for entry in "''${routes[@]}"; do
                   name="''${entry%%:*}"
                   writeRoute "''${entry#*:}"
-                  if "$ghcbin" "''${ghcx[@]}" -fno-code -i"$boundary:query:lib" \
+                  if "$ghcbin" "''${ghcx[@]}" -fno-code -i"$boundary:query:lib:keri-event-log" \
                       "$boundary/Opaque.hs" > "$boundary/$name.txt" 2>&1; then
                       fail "external client route '$name' compiled: the raw ChainQueryInterpreter surface is OPEN (DATA-INV-257-01 P2)"
                   fi
@@ -901,7 +901,7 @@
                   cat "$boundary/mutation.diff" >&2
                   fail "the positive control must be exactly export restoration and nothing else"
               fi
-              if ! "$ghcbin" "''${ghcx[@]}" -fno-code -fmax-errors=0 -i"$mutant:query:lib:$boundary" \
+              if ! "$ghcbin" "''${ghcx[@]}" -fno-code -fmax-errors=0 -i"$mutant:query:lib:keri-event-log:$boundary" \
                   "$boundary/Opaque.hs" > "$boundary/mutant.txt" 2>&1; then
                   cat "$boundary/mutant.txt" >&2
                   fail "restoring the export did not make the fixture compile, so the negative control is not observing the export boundary (DATA-INV-257-01 P2)"

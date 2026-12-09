@@ -65,7 +65,6 @@ import Cardano.Crypto.Hash (hashFromBytes, hashToBytes)
 import Cardano.Crypto.Seed (mkSeedFromBytes)
 import Cardano.KERI.AID.Application (activeTokenName)
 import Cardano.KERI.AID.Blake3.Checkpoint (blake3Hash)
-import Cardano.KERI.AID.CESR (Primitive (..), parsePrimitive)
 import Cardano.KERI.AID.Checkpoint.Advance (AdvanceEvidence (..))
 import Cardano.KERI.AID.Checkpoint.BountyCommitment (
     BountyCommitment (..),
@@ -188,6 +187,7 @@ import Data.Text.Encoding qualified as Text
 import Data.Time.Clock.POSIX (getPOSIXTime)
 import Data.Word (Word32, Word8)
 import E2E.Checkpoint.Devnet
+import KERI.CESR (Primitive (..), parsePrimitive)
 import Lens.Micro ((&), (.~), (^.))
 import Paths_cardano_keri (getDataFileName)
 import PlutusCore.Data qualified as PLC

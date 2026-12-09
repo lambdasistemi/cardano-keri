@@ -59,7 +59,6 @@ module Cardano.KERI.CLI.Backend (
     resolveBackend,
 ) where
 
-import Cardano.KERI.AID.CESR (Primitive (SelfAddressing), parsePrimitive)
 import Cardano.KERI.AID.Checkpoint.Threshold (Threshold (..))
 import Cardano.KERI.ChainQuery.Koios (KoiosToken (..))
 import Cardano.KERI.Indexer.Config (decodeAddress)
@@ -68,6 +67,7 @@ import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Data.Word (Word64)
+import KERI.CESR (Primitive (SelfAddressing), parsePrimitive)
 import OptEnvConf qualified as Opt
 
 -- ---------------------------------------------------------------------------

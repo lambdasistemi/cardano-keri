@@ -26,10 +26,6 @@ module Cardano.KERI.AID.Checkpoint.Enforcement (
     convictPredicate,
 ) where
 
-import Cardano.KERI.AID.CESR (
-    qb64Aid,
-    qb64Verkey,
- )
 import Cardano.KERI.AID.Checkpoint.Datum (
     CesrAid,
     KeyDigest,
@@ -37,7 +33,6 @@ import Cardano.KERI.AID.Checkpoint.Datum (
     Verkey,
  )
 import Cardano.KERI.AID.Checkpoint.EventScan (anchorAfter)
-import Cardano.KERI.AID.Checkpoint.Qualified (digestPayload)
 import Cardano.KERI.AID.Checkpoint.Registration (
     hex6,
     listJson,
@@ -64,6 +59,11 @@ import Data.ByteString (
 import Data.ByteString qualified as BS
 import Data.IntSet qualified as IntSet
 import Data.Maybe (fromMaybe, isJust)
+import KERI.CESR (
+    qb64Aid,
+    qb64Verkey,
+ )
+import KERI.CESR.Qualified (digestPayload)
 import PlutusCore.Data (
     Data (..),
  )

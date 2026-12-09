@@ -53,7 +53,6 @@ module Cardano.KERI.ChainQuery.Types (
     parseExtendedChainAssetUtxo,
 ) where
 
-import Cardano.KERI.AID.CESR (Primitive (SelfAddressing), parsePrimitive)
 import Cardano.KERI.AID.Checkpoint.Datum (CheckpointDatumV2, KeyStateView)
 import Codec.Binary.Bech32 qualified as Bech32
 import Data.Aeson (
@@ -76,6 +75,7 @@ import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Data.Word (Word16, Word64)
+import KERI.CESR (Primitive (SelfAddressing), parsePrimitive)
 import Text.Read (readMaybe)
 
 {- | Named failure of a 'Cardano.KERI.ChainQuery.Program.ChainQuery'

@@ -42,10 +42,6 @@ module Cardano.KERI.Deployment.EndpointBoard (
 ) where
 
 import Cardano.KERI.AID.Blake3.Checkpoint (blake3Hash)
-import Cardano.KERI.AID.CESR (
-    Primitive (..),
-    parsePrimitive,
- )
 import Cardano.KERI.AID.Checkpoint.Datum (canonicalCbor)
 import Cardano.KERI.AID.Ed25519 (verifyEd25519)
 import Cardano.KERI.ChainQuery (
@@ -80,6 +76,10 @@ import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Data.Word (Word8)
+import KERI.CESR (
+    Primitive (..),
+    parsePrimitive,
+ )
 import PlutusCore.Data (Data (..))
 import PlutusTx.Builtins.Internal (BuiltinData (..))
 import PlutusTx.IsData.Class (ToData (..))

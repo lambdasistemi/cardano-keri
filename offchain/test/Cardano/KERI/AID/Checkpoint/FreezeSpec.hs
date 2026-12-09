@@ -15,7 +15,6 @@ the verdict must be an acceptance.
 -}
 module Cardano.KERI.AID.Checkpoint.FreezeSpec (spec) where
 
-import Cardano.KERI.AID.CESR (qb64Aid)
 import Cardano.KERI.AID.Checkpoint.Advance (AdvanceEvidence (..))
 import Cardano.KERI.AID.Checkpoint.AdvanceSpec (AdvCase (..), advCase)
 import Cardano.KERI.AID.Checkpoint.Datum (
@@ -42,10 +41,11 @@ import Cardano.KERI.AID.Checkpoint.FreezeCorpus (
     corpusP,
  )
 import Cardano.KERI.AID.Checkpoint.Message (SpentCheckpoint (..))
-import Cardano.KERI.AID.Checkpoint.Qualified (codeD, qualify)
 import Cardano.KERI.AID.Checkpoint.Threshold (Threshold (..))
 import Data.ByteString qualified as BS
 import Data.Either (isRight)
+import KERI.CESR (qb64Aid)
+import KERI.CESR.Qualified (codeD, qualify)
 import Test.Hspec (
     Spec,
     beforeAll,

@@ -22,7 +22,6 @@ module Cardano.KERI.AID.Checkpoint.Freeze (
     freezeVerdict,
 ) where
 
-import Cardano.KERI.AID.CESR (aidDigest)
 import Cardano.KERI.AID.Checkpoint.Advance (
     AdvanceEvidence,
     AdvancePredicateError,
@@ -44,6 +43,7 @@ import Cardano.KERI.AID.Checkpoint.Value (heldValue, withValue)
 import Control.Monad (guard, unless)
 import Data.Bifunctor (first)
 import Data.ByteString (ByteString)
+import KERI.CESR (aidDigest)
 
 {- | What a freeze presents beside the transaction: the key material of the
 rotation, its sequence number, and the rotation evidence.

@@ -1,12 +1,12 @@
 {- |
-Module      : Cardano.KERI.AID.Checkpoint.Qualified
+Module      : KERI.CESR.Qualified
 Description : Qualified spellings of identifiers and keys in the checkpoint datum
 
 The datum keeps what the event signed: the identifier @i@ and each current key @k@ as their exact 44 character
 qualified text (code, then the base64url of the raw payload). The raw 32 byte payload is derived at the boundaries that
 need it: the proof token name, the signature checks and the key set rules. Mirrors @checkpoint/qualified.ak@.
 -}
-module Cardano.KERI.AID.Checkpoint.Qualified (
+module KERI.CESR.Qualified (
     codeB,
     codeD,
     codeE,

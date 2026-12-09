@@ -14,7 +14,6 @@ contract violations against a small hand-built stub 'Application'.
 module Cardano.KERI.CLI.Backend.EndpointSpec (spec) where
 
 import Cardano.Crypto.Hash.Class (hashFromBytes)
-import Cardano.KERI.AID.CESR (qb64Aid, qb64Verkey)
 import Cardano.KERI.AID.Checkpoint.Datum (KeyStateView (..))
 import Cardano.KERI.AID.Checkpoint.Threshold (Threshold (Unweighted, Weighted), Weight (..))
 import Cardano.KERI.CLI.Backend (
@@ -51,6 +50,7 @@ import Data.Text.Encoding qualified as TE
 import Data.Time.Calendar (fromGregorian)
 import Data.Time.Clock (UTCTime (..))
 import Database.KV.Transaction (RunTransaction)
+import KERI.CESR (qb64Aid, qb64Verkey)
 import Network.HTTP.Types (status400, status503)
 import Network.Wai (Application, responseLBS)
 import Network.Wai.Handler.Warp qualified as Warp

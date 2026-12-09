@@ -18,7 +18,6 @@ import Cardano.Crypto.DSIGN (SignKeyDSIGN)
 import Cardano.Crypto.DSIGN.Ed25519 (Ed25519DSIGN)
 import Cardano.KERI.AID.Application (OutputReference (..), RegistryIdentity (..))
 import Cardano.KERI.AID.Blake3.Checkpoint (blake3Hash)
-import Cardano.KERI.AID.CESR (qb64Aid, qb64Verkey)
 import Cardano.KERI.AID.Checkpoint.Advance (AdvanceEvidence (..))
 import Cardano.KERI.AID.Checkpoint.Datum (
     CheckpointDatum (..),
@@ -141,6 +140,7 @@ import E2E.Checkpoint.Builders
 import E2E.Checkpoint.Devnet
 import E2E.Checkpoint.Scenarios
 import E2E.Registry.Denominators
+import KERI.CESR (qb64Aid, qb64Verkey)
 import Lens.Micro ((%~), (&), (.~), (^.))
 import Paths_cardano_keri (getDataFileName)
 import PlutusCore.Data qualified as PLC

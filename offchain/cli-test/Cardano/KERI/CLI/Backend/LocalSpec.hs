@@ -10,7 +10,6 @@ the HTTP layer.
 module Cardano.KERI.CLI.Backend.LocalSpec (spec) where
 
 import Cardano.Crypto.Hash.Class (hashFromBytes)
-import Cardano.KERI.AID.CESR (qb64Aid)
 import Cardano.KERI.AID.Checkpoint.Datum (KeyStateView (..))
 import Cardano.KERI.AID.Checkpoint.Threshold (Threshold (Unweighted))
 import Cardano.KERI.CLI.Backend (
@@ -37,6 +36,7 @@ import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
 import Data.Text (Text)
 import Data.Text.Encoding qualified as TE
+import KERI.CESR (qb64Aid)
 import Test.Hspec (Spec, describe, it, shouldBe)
 
 spec :: Spec

@@ -21,10 +21,6 @@ dir @test\/keri-fixtures\/fixtures@, resolved from the offchain package root).
 -}
 module Main (main) where
 
-import Cardano.KERI.AID.CESR (
-    Primitive (..),
-    parsePrimitive,
- )
 import Cardano.KERI.AID.Checkpoint.Datum (
     KeyStateView (..),
  )
@@ -54,6 +50,10 @@ import Data.List (intercalate)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
+import KERI.CESR (
+    Primitive (..),
+    parsePrimitive,
+ )
 import Numeric (readHex)
 import System.Environment (getArgs)
 import Text.Read (readMaybe)

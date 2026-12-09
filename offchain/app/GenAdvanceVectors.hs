@@ -37,12 +37,6 @@ import Cardano.Crypto.DSIGN (
  )
 import Cardano.Crypto.DSIGN.Ed25519 (Ed25519DSIGN)
 import Cardano.Crypto.Seed (mkSeedFromBytes)
-import Cardano.KERI.AID.CESR (
-    Primitive (..),
-    parsePrimitive,
-    qb64Aid,
-    qb64Verkey,
- )
 import Cardano.KERI.AID.Checkpoint.Advance (
     AdvanceEventError (..),
     AdvanceEvidence (..),
@@ -87,6 +81,12 @@ import Data.List (intercalate)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
+import KERI.CESR (
+    Primitive (..),
+    parsePrimitive,
+    qb64Aid,
+    qb64Verkey,
+ )
 import Numeric (readHex)
 import System.Environment (getArgs)
 import Text.Read (readMaybe)

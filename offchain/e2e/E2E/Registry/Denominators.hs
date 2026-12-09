@@ -19,7 +19,6 @@ module E2E.Registry.Denominators (
 import Cardano.Crypto.DSIGN (SignKeyDSIGN, deriveVerKeyDSIGN, rawSerialiseVerKeyDSIGN)
 import Cardano.Crypto.DSIGN.Ed25519 (Ed25519DSIGN)
 import Cardano.KERI.AID.Blake3.Checkpoint (blake3Hash)
-import Cardano.KERI.AID.CESR (qb64Aid, qb64Verkey)
 import Cardano.KERI.AID.Checkpoint.Advance (AdvanceEvidence (..))
 import Cardano.KERI.AID.Checkpoint.Datum (CheckpointDatum (..), KeyStateView (..), rotatedLive)
 import Cardano.KERI.AID.Checkpoint.Registration (
@@ -53,6 +52,7 @@ import Data.Word (Word8)
 import E2E.Checkpoint.Builders
 import E2E.Checkpoint.Devnet
 import E2E.Checkpoint.Scenarios
+import KERI.CESR (qb64Aid, qb64Verkey)
 import Lens.Micro ((^.))
 import System.Environment (lookupEnv)
 

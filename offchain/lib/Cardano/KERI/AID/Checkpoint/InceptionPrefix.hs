@@ -14,7 +14,6 @@ module Cardano.KERI.AID.Checkpoint.InceptionPrefix (
 ) where
 
 import Cardano.KERI.AID.Blake3.Checkpoint (blake3Hash)
-import Cardano.KERI.AID.CESR (qb64Aid)
 import Cardano.KERI.AID.Checkpoint.EventDecoder (
     DecodedEstablishmentEvent (..),
     EventVariant (..),
@@ -24,6 +23,7 @@ import Control.Monad (unless)
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
 import Data.ByteString.Char8 qualified as B8
+import KERI.CESR (qb64Aid)
 
 -- | The kind of an identifier, from its derivation code.
 data PrefixKind

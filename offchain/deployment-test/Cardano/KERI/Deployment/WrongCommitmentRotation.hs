@@ -23,7 +23,6 @@ module Cardano.KERI.Deployment.WrongCommitmentRotation (
 ) where
 
 import Cardano.KERI.AID.Blake3.Checkpoint (blake3Hash)
-import Cardano.KERI.AID.Checkpoint.Qualified (codeB, codeD, codeE, qualify)
 import Crypto.Error (CryptoFailable (..))
 import Crypto.PubKey.Ed25519 qualified as Ed
 import Data.ByteArray (convert)
@@ -31,6 +30,7 @@ import Data.ByteArray.Encoding (Base (Base16, Base64URLUnpadded), convertToBase)
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
 import Data.ByteString.Char8 qualified as B8
+import KERI.CESR.Qualified (codeB, codeD, codeE, qualify)
 
 -- | The seeds of the five current keys the rotation reveals.
 controllerSeeds :: [ByteString]

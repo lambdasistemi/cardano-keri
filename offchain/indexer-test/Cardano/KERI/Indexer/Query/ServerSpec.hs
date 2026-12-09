@@ -14,7 +14,6 @@ behavior GREEN must produce.
 module Cardano.KERI.Indexer.Query.ServerSpec (spec) where
 
 import Cardano.Crypto.Hash.Class (hashFromBytes)
-import Cardano.KERI.AID.CESR (qb64Aid, qb64Verkey)
 import Cardano.KERI.AID.Checkpoint.Datum (KeyStateView (..))
 import Cardano.KERI.AID.Checkpoint.Threshold (Threshold (..), Weight (..))
 import Cardano.KERI.Deployment.EndpointBoard (EndpointRecord (..), parseEndpointRecord)
@@ -67,6 +66,7 @@ import Data.Text.Encoding qualified as TE
 import Data.Time.Calendar (fromGregorian)
 import Data.Time.Clock (UTCTime (..))
 import Database.KV.Transaction (RunTransaction (..))
+import KERI.CESR (qb64Aid, qb64Verkey)
 import Lens.Micro ((.~))
 import Network.HTTP.Types (status200, status400, status500, status503)
 import Network.Wai (defaultRequest)

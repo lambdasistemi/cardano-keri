@@ -277,8 +277,8 @@ spec =
                     (\signature -> supplyingStoreBackedInterpreter signature `shouldBe` True)
 
             it "#266 T266-S1-04 fail-closed control: a module whose declaration begins at BYTE ZERO is enumerated, not silently emptied (submission-5 audit finding 1) -- and the omission was never synthetic, because a really Cabal-exposed byte-zero module also has exports" $ do
-                signatures <- exportedSignaturesOf "Cardano.KERI.AID.CESR"
-                map fst signatures `shouldContainName` "parsePrimitive"
+                signatures <- exportedSignaturesOf "Cardano.KERI.AID.Ed25519"
+                map fst signatures `shouldContainName` "verifyEd25519"
                 withCompilerExportSession $ \session -> do
                     values <- publicValuesOf session fixtureByteZeroModule
                     values `shouldNotBe` []

@@ -25,7 +25,9 @@ index-state:
   , hackage.haskell.org 2026-04-17T00:00:00Z
   , cardano-haskell-packages 2026-04-15T11:20:53Z
 
-packages: .
+packages:
+  .
+  keri-event-log
 
 
 -- ----------------------------------------------------------------------

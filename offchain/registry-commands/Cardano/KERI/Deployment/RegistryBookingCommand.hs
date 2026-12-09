@@ -40,6 +40,10 @@ module Cardano.KERI.Deployment.RegistryBookingCommand (
     RegistryReturnSettings (..),
     runRegistryReturn,
     runRegistryReturnWith,
+    registerRefusal,
+    advanceRefusal,
+    returnRefusal,
+    foldRefusal,
     printReturnEvent,
     renderReturnStopped,
     printFoldEvent,
@@ -82,7 +86,7 @@ import Cardano.KERI.Deployment.RegistryChain (
     Boundary (..),
     DenominatorNote (..),
     Refusal (..),
-    RegistryRuntime,
+    RegistryRuntime (..),
     SubmitError (..),
     deriveRecordedDeployment,
     feeOf,
@@ -282,7 +286,8 @@ runRegistryRegisterWith resolver writer settings = do
     (identity, record) <- resolveRegistryFor resolver "register" (rgBlueprint settings) (koiosAccessOf (rgProvider settings) opened) primary (rgRegistry settings)
     let blueprint = primary
     export <- readExport identity (rgKliExport settings)
-    writer "registry register" opened (rgProvider settings) (rgConfirmTimeout settings) (rgRegistry settings) $ \_ runtime payer -> do
+    writer "registry register" opened (rgProvider settings) (rgConfirmTimeout settings) (rgRegistry settings) $ \_ runtime0 payer -> do
+        (runtime, submittedBy) <- countingSettles runtime0
         reported <- newIORef []
         let note = ["note: this checks the registry's checkpoint address only: it cannot see a terminal key or another pending booking of this identity; the fold is where a duplicate is stopped"]
         outcome <-
@@ -300,7 +305,7 @@ runRegistryRegisterWith resolver writer settings = do
         fields <- fieldsOfLines . (note <>) <$> readIORef reported
         case outcome of
             Right _ -> pure fields
-            Left failure -> refusedWithPlanned ["premint-transaction", "premint-fee", "proof-output"] (unlines (renderRegisterFailureFor TheProvider failure)) fields
+            Left failure -> submittedBy >>= \submitted -> registerRefusal submitted failure fields
 
 {- | Book a registration over the openers given: the Koios one is the one used, and the reports name the
 provider. The writer of the final failure report is given: each line of it goes through the writer, which
@@ -470,7 +475,7 @@ runRegistryFoldWith resolver writer settings = do
                     , namedPayer = payer
                     }
         case outcome of
-            Left stop -> failWithFields ClientRefusal (unlines (renderNamedStop stop)) []
+            Left stop -> foldRefusal stop
             Right done -> pure (namedDoneFields done)
 
 -- | What a settled fold says as a receipt's fields: the transaction, what it paid, what it folded (the outputs of the fold are named, the checkpoint among them), what it skipped and what it left.
@@ -872,7 +877,7 @@ runRegistryReturnWith resolver settings = do
         fields <- fieldsOfLines <$> readIORef reported
         case outcome of
             Right _ -> pure fields
-            Left stopped -> refusedWithPlanned [] (unlines (renderReturnStoppedFor TheProvider stopped)) fields
+            Left stopped -> returnRefusal stopped fields
 
 {- | Return a booked request over the openers given: the Koios one is the one used. What the request's own
 datum and output say is paid to the refund address it names, whoever runs the command.
@@ -1345,7 +1350,8 @@ runRegistryAdvanceWith resolver settings = do
             Right stream -> pure stream
     deployment <- either (dieZero . ("deployment-refused: " <>) . renderRefusal) pure (deriveRecordedDeployment blueprint identity record)
     let identifier = TE.encodeUtf8 (raAid settings)
-    writeRegistry "registry advance" opened (raProvider settings) (raConfirmTimeout settings) (raRegistry settings) $ \_ koios runtime payer -> do
+    writeRegistry "registry advance" opened (raProvider settings) (raConfirmTimeout settings) (raRegistry settings) $ \_ koios runtime0 payer -> do
+        (runtime, submittedBy) <- countingSettles runtime0
         reported <- newIORef []
         outcome <-
             advanceRegistration
@@ -1367,7 +1373,7 @@ runRegistryAdvanceWith resolver settings = do
         fields <- fieldsOfLines <$> readIORef reported
         case outcome of
             Right _ -> pure fields
-            Left failure -> refusedWithPlanned [] (unlines (renderAdvanceFailure failure)) fields
+            Left failure -> submittedBy >>= \submitted -> advanceRefusal submitted failure fields
 
 {- | Advance the live checkpoint of an identifier by its signed rotation, over the Koios opener given. The
 rotation is checked against the live checkpoint before anything is built.
@@ -1497,3 +1503,29 @@ renderRegistryRefusal :: RegistryRefusal -> String
 renderRegistryRefusal = \case
     RegistryMissing flag -> "registry-incomplete: missing " <> flag
     RegistryBad flag why -> "registry-incomplete: " <> flag <> " " <> why
+
+-- | The runtime with its submissions counted: what the command reads back is how many transactions have left (a staged run, whose bodies leave at its end, counts what it stages).
+countingSettles :: RegistryRuntime -> IO (RegistryRuntime, IO Int)
+countingSettles runtime = do
+    sent <- newIORef (0 :: Int)
+    let counted settle name tx = modifyIORef' sent (+ 1) >> settle name tx
+    pure (runtime{rtSettle = counted <$> rtSettle runtime}, readIORef sent)
+
+{- | How a register that stopped ends the command, given the number of transactions that had left: as a refusal of the client, with what its premint settled at the top of the receipt
+and the booking's planned fields under expected.
+-}
+registerRefusal :: Int -> RegisterFailure -> [(Text, Value)] -> IO a
+registerRefusal _submitted failure =
+    refusedWithPlanned ["premint-transaction", "premint-fee", "proof-output"] (unlines (renderRegisterFailureFor TheProvider failure))
+
+-- | How an advance that stopped ends the command, given the number of transactions that had left.
+advanceRefusal :: Int -> AdvanceFailure -> [(Text, Value)] -> IO a
+advanceRefusal _submitted failure = refusedWithPlanned [] (unlines (renderAdvanceFailure failure))
+
+-- | How a return that stopped ends the command.
+returnRefusal :: ReturnStopped -> [(Text, Value)] -> IO a
+returnRefusal stopped = refusedWithPlanned [] (unlines (renderReturnStoppedFor TheProvider stopped))
+
+-- | How a fold that stopped before it built a transaction ends the command.
+foldRefusal :: NamedFoldStop -> IO a
+foldRefusal stop = failWithFields ClientRefusal (unlines (renderNamedStop stop)) []

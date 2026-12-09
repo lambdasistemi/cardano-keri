@@ -4,28 +4,33 @@
 
 {- |
 Module      : Cardano.KERI.Deployment.RegistryCommandDumpSpec
-Description : the transactions the installed registry commands make from fixed inputs, written down so that two builds can be compared
+Description : the transactions the installed registry commands make from fixed inputs, written down in full so that two builds can be compared byte for byte
 
-The commands of the installed command line, each run whole over an in-memory chain with fixed terms, keys,
-parameters, tip and clock: the deployment, three registrations and the return of the third request. The command makes its own choices (the payer's outputs, the window, the references); only
+The commands of the installed command line, each run whole through its entry point over an in-memory chain with fixed terms, keys,
+parameters, tip and clock: the deployment, three registrations, the fold of the first two, the return of the third request, and, in
+a registry of the attested generation, the registration, the fold and the advance of an identity with its matched rotation. The command makes its own choices (the payer's outputs, the window, the references); only
 the opener it reaches its node through is the test's. Every accepted transaction is written, in order, with the
-command that made it, to the file the variable KERI_COMMAND_DUMP names when it is set. The same inputs under
+command that made it and its complete serialized bytes in hex (body, witnesses and validity flag), to the file the variable KERI_COMMAND_DUMP names when it is set. The same inputs under
 two revisions of a dependency must give the same lines: a difference is what the dependency changed in what a
 command built. Without the variable the example only checks that every command succeeded.
 -}
 module Cardano.KERI.Deployment.RegistryCommandDumpSpec (spec) where
 
+import Cardano.KERI.Deployment.Koios.RegistryRuntime (KoiosOpened (..))
+import Cardano.KERI.Deployment.Registry.Command.Advance (RegistryAdvanceSettings (..), runRegistryAdvanceWith)
 import Cardano.KERI.Deployment.Registry.Command.Deploy (runRegistryDeployWith)
-import Cardano.KERI.Deployment.Registry.Command.Fold (RegistryFoldSettings (..))
+import Cardano.KERI.Deployment.Registry.Command.Fold (RegistryFoldSettings (..), runRegistryFoldWith)
 import Cardano.KERI.Deployment.Registry.Command.Register (RegistryRegisterSettings (..), runRegistryRegisterWith)
 import Cardano.KERI.Deployment.Registry.Command.Return (RegistryReturnSettings (..), runRegistryReturnWith)
 import Cardano.KERI.Deployment.RegistryBookingChain
 import Cardano.KERI.Deployment.RegistryBookingCommandSpec (Setup (..), openerOver, runCaptured, withSetup)
 import Cardano.KERI.Deployment.RegistryCommandSpec (settingsIn)
 import Cardano.KERI.Deployment.RegistryDeploySpec (Chain (..), chainRuntime, chargedParameters, newChain, noFaults, pricedParameters, walletAddress, walletOutputs)
-import Cardano.KERI.Deployment.RegistryTestSupport (receiptField, scriptedDeployWriter, scriptedWriter)
+import Cardano.KERI.Deployment.RegistrySingularFold (sessionOf)
+import Cardano.KERI.Deployment.RegistryTestSupport (receiptField, scriptedDeployWriter, scriptedFoldWriter, scriptedWriter)
 import Cardano.KERI.Deployment.RegistryTokenFixture (worldResolver)
 import Cardano.KERI.Deployment.TransactionRuntime (renderTransactionId, transactionId)
+import Cardano.Ledger.Address (Addr)
 import Cardano.Ledger.Api.Tx (bodyTxL)
 import Cardano.Ledger.Api.Tx.Body (feeTxBodyL, inputsTxBodyL, outputsTxBodyL)
 import Cardano.Ledger.Api.Tx.Out (coinTxOutL)
@@ -34,7 +39,7 @@ import Cardano.Ledger.Coin (Coin (..))
 import Cardano.Ledger.Conway (ConwayEra)
 import Cardano.Ledger.Core (PParams, eraProtVerHigh)
 import Cardano.Node.Client.Ledger (ConwayTx)
-import Control.Monad (forM, forM_)
+import Control.Monad (forM, forM_, void)
 import Data.ByteString qualified as BS
 import Data.Foldable (toList)
 import Data.IORef (modifyIORef', newIORef, readIORef)
@@ -47,6 +52,7 @@ import System.Environment (getEnv, lookupEnv)
 import System.Exit (ExitCode (..))
 import System.IO.Temp (withSystemTempDirectory)
 import Test.Hspec
+import Text.Printf (printf)
 
 line :: String -> Int -> ConwayTx -> String
 line label index tx =
@@ -59,6 +65,7 @@ line label index tx =
         , "inputs=" <> show (Set.size (tx ^. bodyTxL . inputsTxBodyL))
         , "outputs=" <> show (length outputs)
         , "lovelace-out=" <> show (sum [c | out <- outputs, let Coin c = out ^. coinTxOutL])
+        , "bytes=" <> concatMap (printf "%02x") (BS.unpack (serialize' (eraProtVerHigh @ConwayEra) tx))
         ]
   where
     Coin fee = tx ^. bodyTxL . feeTxBodyL
@@ -68,13 +75,66 @@ line label index tx =
 succeeds :: String -> IO () -> IO String
 succeeds label action = do
     (code, out, err) <- runCaptured action
-    if code == ExitSuccess then pure out else fail (label <> " exited with " <> show code <> ": " <> err)
+    if code == ExitSuccess then pure out else fail (label <> " exited with " <> show code <> ": " <> err <> out)
 
 -- | The value the receipt of a command gives under the key.
 printed :: String -> String -> IO String
 printed key out = case receiptField key out of
     Just value -> pure value
     Nothing -> fail ("the command did not print " <> key)
+
+-- | The fold command, run whole through its entry point over the session the world's chain gives, for the booking named.
+foldByCommand :: World -> FilePath -> RegistryFoldSettings -> Addr -> String -> IO ()
+foldByCommand world directory settings payer requestRef = do
+    chain <- readIORef (worldChain world)
+    history <- accepted world
+    let runtime = runtimeOf noFaults world
+    session <- sessionOf runtime chain history
+    let koios = KoiosOpened runtime (\_ -> fail "a transaction was read") (\act -> Right <$> act session)
+        script _ use = use koios payer
+    void . withCurrentDirectory directory $
+        succeeds "fold" (runRegistryFoldWith (worldResolver world) (scriptedFoldWriter script) settings{rfPending = [T.pack requestRef]})
+
+{- | A registry of the attested generation: the identity of the two-of-five export is booked by the register command, folded by the fold command, and its checkpoint
+advanced by the advance command with the matched rotation, each through its entry point, and the transactions each made.
+-}
+attestedLeg :: String -> PParams ConwayEra -> IO [String]
+attestedLeg label parameters = do
+    attested <- getEnv "KERI_ATTESTED_BLUEPRINT"
+    world <- newAttestedWorld 1_000
+    modifyIORef' (worldChain world) (\chain -> chain{chainParameters = parameters})
+    withSetup world $ \setup -> do
+        rotation <- getDataFileName "deployment-test/fixtures/kli-export-2-of-5-rotation.cesr"
+        (registerOpener, _) <- openerOver noFaults world walletAddress
+        out <-
+            withCurrentDirectory (setupDirectory setup) $
+                succeeds "register (attested)" (runRegistryRegisterWith (worldResolver world) (scriptedWriter registerOpener) (setupRegister setup){rgBlueprint = attested, rgKliExport = rotation})
+        booking <- printed "booking-output" out
+        let fold = (setupFold setup){rfBlueprint = attested}
+        foldByCommand world (setupDirectory setup) fold folderAddress booking
+        chain <- readIORef (worldChain world)
+        history <- accepted world
+        let runtime = runtimeOf noFaults world
+        session <- sessionOf runtime chain history
+        let koios = KoiosOpened runtime (\_ -> fail "a transaction was read") (\act -> Right <$> act session)
+            script _ use = use koios walletAddress
+        _ <-
+            withCurrentDirectory (setupDirectory setup) $
+                succeeds "advance" $
+                    runRegistryAdvanceWith
+                        (worldResolver world)
+                        (scriptedFoldWriter script)
+                        RegistryAdvanceSettings
+                            { raProvider = rfProvider fold
+                            , raBlueprint = attested
+                            , raSigner = rfSigner fold
+                            , raConfirmTimeout = rfConfirmTimeout fold
+                            , raRegistry = rfRegistry fold
+                            , raAid = "EDujsIfURabzXyyBulukdlPkG_BX9d4px6VEQFMd33zT"
+                            , raRotationExport = rotation
+                            }
+        transactions <- accepted world
+        pure (zipWith (line (label <> "-attested")) [0 ..] transactions)
 
 -- | Every command of the installed command line, under the protocol parameters given, and the transactions each made.
 commandsUnder :: String -> PParams ConwayEra -> IO [String]
@@ -99,6 +159,8 @@ commandsUnder label parameters = do
                 withCurrentDirectory (setupDirectory setup) $
                     succeeds "register" (runRegistryRegisterWith (worldResolver world) (scriptedWriter registerOpener) (setupRegister setup){rgKliExport = export})
             (,) <$> printed "booking-output" out <*> printed "deadline-ms" out
+        -- the first two bookings are folded, each by the fold command
+        forM_ (take 2 booked) $ \(requestRef, _) -> foldByCommand world (setupDirectory setup) (setupFold setup) folderAddress requestRef
         -- the third request is returned once its deadline has passed
         (thirdRequest, thirdDeadline) <- case drop 2 booked of
             third : _ -> pure third
@@ -122,9 +184,11 @@ commandsUnder label parameters = do
                         }
         transactions <- accepted world
         pure (zipWith (line (label <> "-commands")) [0 ..] transactions)
+    advanceLines <- attestedLeg label parameters
     length deployLines `shouldSatisfy` (>= 7)
-    length commandLines `shouldSatisfy` (> 6)
-    pure (deployLines <> commandLines)
+    length commandLines `shouldSatisfy` (> 8)
+    length advanceLines `shouldSatisfy` (>= 3)
+    pure (deployLines <> commandLines <> advanceLines)
 
 spec :: Spec
 spec = describe "#558 the transactions the installed registry commands make from fixed inputs" $

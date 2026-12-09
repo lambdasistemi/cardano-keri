@@ -1,37 +1,54 @@
 # Method: margins of rotation and freeze with one more reference input (#699)
 
-What is measured and how, written before the first measured run. The numbers
-and the conclusion are in `REPORT.md`, which this note does not pre-empt.
+What is measured and how, written before the first measured run and repaired
+once after its review. The numbers and the conclusion are in `REPORT.md`.
 
-## The transactions
+## The transactions: the product's shape today
 
-Both transactions are the ones the product route builds today for the attested
-generation, on a protocol-11 local devnet (the chain of the checkpoint journeys):
+The registry the measurement runs on is a **protected registry**, as the
+product deploys it (`ckeri registry deploy` requires the bound of equivocating
+witnesses; the measurement uses a bound of one): its genesis holds the
+authenticated configuration record, and every move of a checkpoint reads it.
+The protocol-11 local devnet is the chain of the checkpoint journeys.
 
-- **Rotation (advance)**: `buildRotationTxWith (advanceOp evidence)`, which calls
-  `advanceAttested` of the deployment library. Redeemers: the spend of the
-  checkpoint validator (`checkpoint_register`), the mint of the change
-  attestation (change policy), the mint of the fact attestation (fact policy).
-  No other script runs. Reference inputs today: the three published scripts
-  (checkpoint validator, fact policy, change policy).
-- **Freeze**: `buildRotationTxWith (freezeOp ...)`, which calls `freezeAttested`:
-  the same three redeemers and the same three reference inputs.
-- Each redeemer is named by the script it runs: the spend is the checkpoint
-  validator; each mint is the policy whose hash is the mint entry the redeemer
-  index points at (the harness prints the hash next to the name).
+Both moves are built by the deployment library's `advanceAttested` and
+`freezeAttested`, with the references the command gives them:
 
-Sizes of the rotation, two points: the **story fixture** (`loadRotateStoryFixture`,
-the one `productionRegisterAdvanceScenario` settles) and the **largest rotation
-that fits today at the submission's margin**, found with the synthetic rotations
-and the sweep of `largeDenominatorJourney` (digits 540 to the largest admitted).
-The freeze is the story fixture of `productionRegisterFreezeScenario` (its setup
-advance, then the freeze of the controller's next rotation).
+- **Reference inputs today: four.** The checkpoint validator, the fact policy and
+  the change policy (published scripts), and the registry's configuration record.
+- **Redeemers: three.** The spend of the checkpoint validator
+  (`checkpoint_register`), the mint of the change attestation (change policy,
+  which carries the joint witness redeemer with the outgoing receipts) and the
+  mint of the fact attestation (fact policy). Each redeemer is named by the script
+  it runs: the mint entry its index points at, by policy hash.
+- The move is planned as the command plans it: `planAdvanceFor` over the writer
+  events the chain carries for the checkpoint and the keripy export, which gives
+  the rotation, its evidence and the joint witness receipts. The freeze is the
+  command's plan of the second rotation presented as a freeze.
+
+Three transactions:
+
+- **Rotation, story fixture**: the first rotation of the joint-witness export of
+  the repository (`keripy-joint-handover.cesr`: an inception under five
+  witnesses and two later rotations), as `attestedDeployJourney` advances it.
+- **Freeze, story fixture**: the same registration, its first rotation advanced
+  (the premium leaves the pool, which drops below it), then the second rotation
+  of the export presented as a freeze.
+- **Rotation, largest that fits**: the synthetic rotations of
+  `largeDenominatorJourney` (growing denominators) over an inception under five
+  witnesses that all receipt it, with the same five receipting the rotation as
+  new and as outgoing witnesses. Evaluated from 540 digits up to the largest the
+  1,024-byte event cap admits; the largest that fits at the submission's margin
+  is taken, and the sweep prints every verdict.
 
 Every transaction is built the way a submission builds it: a discovery pass at
-default budgets, the units evaluated by the node, the final pass declaring each
-redeemer's units plus the repository's margin (`deterministicMargin`, 10 %), and
-the final body signed and evaluated again. The size is that of the signed final
-body; the per-redeemer units are the node's evaluation of it.
+the default budgets, the units the node evaluates, the final pass declaring each
+redeemer's units plus the repository's margin (10 %), the final body signed and
+evaluated again. The size is that of the signed final body. Two margins stay
+distinguishable throughout: the units the node observed, and the units the
+submission declares (the ones the ledger checks against the limit). The upper
+validity slot the Koios route adds to the body is not added (the node-socket
+route has none); it is a few bytes and is stated in the report.
 
 ## The extra reference input
 
@@ -42,58 +59,59 @@ script of the owner key) and an inline datum with the fields
 policy, seed output reference {transaction id, index}, checkpoint policy)`.
 The record under the singular#855 shape names at least the registry identity,
 the state script hash and the application policy; this datum names those and
-two more, so it is no smaller than the real record. Its CBOR byte size is
-printed by the run and stated in the report.
+two more, so it is no smaller than the real record. Its CBOR byte size and the
+size of its whole output are printed by the run.
 
-The deployment library adds a reference input only for the joint-witness
-configuration, so the measurement cannot pass it in. The harness takes the
-transaction the library built, removes its change outputs and fee, adds the
-record to the reference inputs, and balances again with the library's own
-`balanced`, which prices the fee for the new size. A control comes first: the
-same re-balancing with no record added must give back exactly the bytes the
-library built; the run stops if it does not. Scripts, redeemers and their order
-are untouched (the spending index depends only on the inputs).
+The deployment library adds a reference input only for the configuration, so
+the measurement cannot pass the record in. The harness takes the transaction the
+library built, removes its change output and fee, adds the record to the
+reference inputs, and balances again with the same balancer the library uses
+(`balanceTxWith`), which prices the fee for the new size. A control comes first
+and the run stops if it fails: the same re-balancing with nothing added must
+give back exactly the bytes the library built. The run prints, for every
+variant, the reference inputs of the body and the script of each redeemer, so
+the added UTxO and the evaluator's purposes are visible. Scripts, redeemers and
+their order are untouched (the spending index depends only on the inputs).
 
 ## The lookup
 
 A minimal Aiken project `spikes/699-registry-record-lookup/` (the repository's
 pinned compiler, standard library 2.2.0). One validator, run as a zero
-withdrawal: it scans the reference inputs for the one holding the marker
-token, requires an inline datum, decodes the full record, and checks two of its
-fields (the state script hash and the application policy) against the redeemer.
-A fixed credential registration (a certificate, like the existing observers)
-precedes it.
+withdrawal: it scans the reference inputs for the one holding the marker token,
+requires an inline datum, decodes the full record, and checks two of its fields
+(the state script hash and the application policy) against the redeemer. A
+credential registration (a certificate, like the existing observers) precedes it.
 
-It runs inside the very rotation and freeze transaction (with the record as
+It runs inside the very rotation and freeze transaction (with the record as a
 reference input), so the script context it decodes is the one of the measured
-transaction: the same inputs, reference inputs, mints and outputs. The shipped
-scripts would read the same list of reference inputs in the same context, so its
-units are the cost of one lookup in that context. The record is searched
-among four reference inputs; the position the record takes is printed, and a
-second run of the same script scans the whole list (no early exit) so that the
-unit count is an upper bound whatever position the record takes.
+transaction: the same inputs, the five reference inputs, the mints and the
+outputs. The shipped scripts would read the same list in the same context, so
+its units are the cost of one lookup in that context. It is run twice: stopping
+at the first holder of the marker (the cost at the position the record takes,
+which the run prints) and scanning the whole list (an upper bound whatever
+position the record takes).
 
-The lookup's own units come from its redeemer in that transaction. Its size
-effect is not taken from this transaction (the spike's script is carried as a
-witness, which the generic shape would not do): in the generic shape the code
-lives inside the already referenced scripts, so the transaction body is the one
-with the record and the reference script bytes grow by the compiled size of the
-lookup.
+The lookup's size effect is not taken from this transaction (the spike's script
+is carried as a witness, which the generic shape would not do): in the generic
+shape the code lives inside the already referenced scripts, so the transaction
+body is the one with the record and the reference script bytes grow by the
+compiled size of the lookup, counted once for each script that reads it.
 
 Estimate for the generic shape: today + the record input + the lookup counted
 once per script that would read the record (the checkpoint validator and the
-change policy: twice).
+change policy: twice), per script, then the margin applied per script as the
+submission does.
 
 ## Limits
 
 - Devnet: read from the node by the run (maximum transaction size, maximum
   transaction execution units, reference script bytes per transaction), printed.
 - Mainnet: the maximum transaction execution units come from the committed
-  mainnet parameters fixture of the pinned node client library (a live query
-  of a synced node dated 2026-07-22, protocol 11); the maximum transaction size
-  is the repository's recorded production bound; the reference script bytes
-  per transaction is the ledger's fixed limit. Each source is named next to the
-  value in the report.
+  mainnet parameters fixture of the pinned node client library (a live query of a
+  synced node, protocol 11, dated in its provenance); the maximum transaction
+  size is the repository's recorded production bound; the reference script
+  bytes per transaction is the ledger's fixed limit (`ppMaxRefScriptSizePerTxG`,
+  200 KiB). The report names each source and its date.
 
 ## Reproduction
 

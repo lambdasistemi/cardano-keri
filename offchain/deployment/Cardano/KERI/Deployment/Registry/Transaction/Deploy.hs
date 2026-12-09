@@ -28,6 +28,7 @@ import Cardano.KERI.AID.Application (
     stateTokenName,
  )
 import Cardano.KERI.AID.E2E.Datum (mkInlineDatum, rawInlineData)
+import Cardano.KERI.AID.E2E.Mpf (emptyRoot)
 import Cardano.KERI.Deployment.Registry (RegistryTerms (..))
 import Cardano.KERI.Deployment.Registry.Transaction.Balance (
     Funding (..),
@@ -42,7 +43,6 @@ import Cardano.KERI.Deployment.Registry.Transaction.Balance (
     spendingSets,
     tokenValue,
  )
-import Cardano.KERI.Deployment.Registry.Transaction.Fold (emptyRoot)
 import Cardano.KERI.Deployment.Registry.Transaction.Registration (recordLovelace)
 import Cardano.KERI.Deployment.Registry.Transaction.Types (
     Budgets,

@@ -98,7 +98,6 @@ library
     Cardano.KERI.AID.Checkpoint.Value
     Cardano.KERI.AID.Checkpoint.Wire
     Cardano.KERI.AID.Consumer
-    Cardano.KERI.AID.E2E.FoldGuard
     Cardano.KERI.AID.E2E.Mpf
     Cardano.KERI.AID.E2E.MpfProof
     Cardano.KERI.AID.E2E.MpfTrie
@@ -208,15 +207,12 @@ library deployment
     Cardano.KERI.Deployment.Registry.Chain
     Cardano.KERI.Deployment.Registry.Deploy
     Cardano.KERI.Deployment.Registry.Files
-    Cardano.KERI.Deployment.Registry.Fold
     Cardano.KERI.Deployment.Registry.Register
     Cardano.KERI.Deployment.Registry.Request
     Cardano.KERI.Deployment.Registry.Return
-    Cardano.KERI.Deployment.Registry.Snapshot
     Cardano.KERI.Deployment.Registry.Transaction.Balance
     Cardano.KERI.Deployment.Registry.Transaction.Checkpoint
     Cardano.KERI.Deployment.Registry.Transaction.Deploy
-    Cardano.KERI.Deployment.Registry.Transaction.Fold
     Cardano.KERI.Deployment.Registry.Transaction.Register
     Cardano.KERI.Deployment.Registry.Transaction.Registration
     Cardano.KERI.Deployment.Registry.Transaction.Return
@@ -702,7 +698,6 @@ test-suite deployment-tests
     Cardano.KERI.Deployment.RegistryShortDepositSpec
     Cardano.KERI.Deployment.RegistrySingularFold
     Cardano.KERI.Deployment.RegistrySingularSignerSpec
-    Cardano.KERI.Deployment.RegistrySnapshotSpec
     Cardano.KERI.Deployment.RegistryTestSupport
     Cardano.KERI.Deployment.RegistryTokenFixture
     Cardano.KERI.Deployment.RegistryTransactionDumpSpec
@@ -1206,6 +1201,7 @@ test-suite unit-tests
     Cardano.KERI.AID.Checkpoint.WireSpec
     Cardano.KERI.AID.ConsumerClausesSpec
     Cardano.KERI.AID.ConsumerVectorsSpec
+    Cardano.KERI.AID.E2E.FoldGuard
     Cardano.KERI.AID.E2E.Rejection
     Cardano.KERI.AID.Ed25519Spec
     Cardano.KERI.AID.FoldGuardSpec
@@ -1390,6 +1386,8 @@ test-suite e2e-tests
     Cardano.KERI.AID.E2E.AssetName
     Cardano.KERI.AID.E2E.DevnetTerms
     Cardano.KERI.AID.E2E.EvaluationParity
+    Cardano.KERI.AID.E2E.FoldGuard
+    Cardano.KERI.AID.E2E.RegistrationFold
     Cardano.KERI.AID.E2E.Rejection
     Cardano.KERI.AID.E2E.Script
     Cardano.KERI.AID.E2E.Wire

@@ -34,10 +34,8 @@ import Cardano.KERI.Deployment.Koios.Runtime (
  )
 import Cardano.KERI.Deployment.Registry.Chain (
     Observation (..),
-    Refusal (..),
     RegistryRuntime (..),
     bookingWindow,
-    foldWindow,
  )
 import Cardano.KERI.Deployment.Registry.Register (registerRegistration)
 import Cardano.KERI.Deployment.Registry.Transaction.Deploy (publishReferenceScript)
@@ -457,14 +455,12 @@ observationSpec = describe "the observation" $ do
         observed <- readObservation reads'
         readIORef readings >>= (`shouldBe` 1)
         obsClockMs observed `shouldBe` tipStart + 1_000
-    it "carries a clock beyond the horizon as it is, and the window rules refuse it by name" $ do
+    it "carries a clock beyond the horizon as it is, and the booking window follows the tip" $ do
         let clock = tipStart + 500_000_000
-            deadline = clock + 1_000_000
         (reads', _) <- riggedAt (pure clock) [singleFile tipRequest "tip.json"]
         observed <- readObservation reads'
         obsClockMs observed `shouldBe` clock
         obsHorizonSlot observed `shouldBe` SlotNo (fromInteger lastConvertible)
-        foldWindow observed 5_000 deadline `shouldBe` Left (NoIntervalYet deadline clock)
         fmap upperSlot (bookingWindow observed 5_000) `shouldBe` Just (SlotNo (fromInteger tipSlot + 5))
     it "is refused when the tip's block time is not the start of its slot in the pinned network time" $ do
         (reads', _) <- riggedAt (pure tipStart) [singleFile tipRequest "tip-time-disagrees.json"]

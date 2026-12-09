@@ -13,13 +13,11 @@ boundary, what it leaves alone. The words a refusal is made of are spelled here.
 module Cardano.KERI.Deployment.RegistryBookingCommandSpec (spec, Setup (..), withSetup, openerOver, runCaptured, requestText, keyEnvelope, keyAddressText) where
 
 import Cardano.Crypto.DSIGN.Class (deriveVerKeyDSIGN, rawDeserialiseSignKeyDSIGN)
-import Cardano.KERI.Deployment.Registry.Chain (Observation (..), Refusal (..), foldWindow)
 import Cardano.KERI.Deployment.Registry.Command.Common (parseRequestReference)
 import Cardano.KERI.Deployment.Registry.Command.Fold (RegistryFoldSettings (..))
 import Cardano.KERI.Deployment.Registry.Command.Register (RegistryRegisterSettings (..), runRegistryRegisterWith)
 import Cardano.KERI.Deployment.Registry.Deploy (Deployed (..))
 import Cardano.KERI.Deployment.Registry.Files (writeDeploymentFiles)
-import Cardano.KERI.Deployment.Registry.Transaction.Types (ValidityPlan (..))
 import Cardano.KERI.Deployment.RegistryBookingChain
 import Cardano.KERI.Deployment.RegistryCommandSpec (capturing)
 import Cardano.KERI.Deployment.RegistryDeploySpec (Faults (..), noFaults, walletAddress)
@@ -31,7 +29,6 @@ import Cardano.Ledger.BaseTypes (Network (Testnet), TxIx (..))
 import Cardano.Ledger.Credential (Credential (..), StakeReference (StakeRefNull))
 import Cardano.Ledger.Keys (DSIGN, KeyRole (Payment), VKey (..), hashKey)
 import Cardano.Ledger.TxIn (TxIn (..))
-import Cardano.Node.Client.Provider (SlotNo (..))
 import Codec.Binary.Bech32 qualified as Bech32
 import Control.Exception (try)
 import Control.Monad (forM_)
@@ -219,35 +216,7 @@ spec = describe "#351 ckeri registry register and ckeri registry fold" $ around_
                 err `shouldSatisfy` ("kli-export-invalid" `isInfixOf`)
                 reachedBy >>= (`shouldBe` [])
 
-    describe "the window of a fold, from what the chain's clock and tip show" $ do
-        let origin = 1_800_000_000_000 :: Integer
-            observation tip slotMs horizon clock =
-                Observation
-                    { obsTipSlot = SlotNo tip
-                    , obsTipStartMs = origin + toInteger tip * slotMs
-                    , obsSlotLengthMs = slotMs
-                    , obsClockMs = clock
-                    , obsHorizonSlot = SlotNo horizon
-                    }
-        it "refuses a clock beyond the forecast as no interval yet, W4: the forecast, the tip start and the slot length are exact" $ do
-            let observed = observation 10_000 1_000 10_003 (origin + 10_004_100)
-            foldWindow observed 5_000 (origin + 10_095_000)
-                `shouldBe` Left (NoIntervalYet (origin + 10_095_000) (origin + 10_004_100))
-        it "keeps a clock conflict and an established expiry under a short forecast: W2 and W1, not W4" $ do
-            -- tip 10000, the clock far beyond the forecast, the deadline just after the tip's start
-            let observed = observation 10_000 1_000 10_003 (origin + 10_600_100)
-            foldWindow observed 5_000 (origin + 10_000_050)
-                `shouldBe` Left (TimeEvidenceConflicts (origin + 10_600_100) (origin + 10_000_050) (origin + 10_000_000))
-            -- the chain has reached the deadline: the tip's slot starts at it
-            foldWindow observed 5_000 (origin + 10_000_000) `shouldBe` Left (DeadlineReached (origin + 10_000_000))
-        it "keeps exact slot boundaries for a clock far ahead of an old tip that the chain's interpreter converts" $
-            forM_ [1_000, 700, 250] $ \slotMs -> do
-                let clock = origin + 10_601 * slotMs + 100
-                    observed = observation 10_000 slotMs 1_010_601 clock
-                -- a tip so old and a clock so far ahead: the plan starts in the clock's slot
-                case foldWindow observed (5 * slotMs) (origin + 10_695 * slotMs) of
-                    Right plan -> lowerSlot plan `shouldBe` SlotNo 10_601
-                    Left refusal -> expectationFailure ("not a plan: " <> show refusal)
+    describe "a request reference" $ do
         it "takes a request reference only with an index a transaction can have" $ do
             let transaction = concat (replicate 32 "ab")
             parseRequestReference (transaction <> "#0") `shouldSatisfy` isRight

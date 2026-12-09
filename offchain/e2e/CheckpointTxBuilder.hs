@@ -202,6 +202,8 @@ import Cardano.KERI.AID.E2E.FoldGuard (
  )
 import Cardano.KERI.AID.E2E.MpfProof (prove)
 import Cardano.KERI.AID.E2E.MpfTrie qualified as Registry
+import Cardano.KERI.AID.E2E.RegistrationFold (FoldBuildError (..), registryProof, registryRootOf)
+import Cardano.KERI.AID.E2E.RegistrationFold qualified as RegFold
 import Cardano.KERI.AID.E2E.Rejection (consumedInputAlone, ledgerRejection, refuseExpiry, refuseExpiryBeside, refuseSpentInterval, retryExpiredWith)
 import Cardano.KERI.AID.E2E.Script (
     ScriptArtifact (..),
@@ -240,8 +242,6 @@ import Cardano.KERI.Deployment.Registry.Transaction.Balance (mintingIndex, redee
 import Cardano.KERI.Deployment.Registry.Transaction.Balance qualified as Tx
 import Cardano.KERI.Deployment.Registry.Transaction.Checkpoint qualified as Tx
 import Cardano.KERI.Deployment.Registry.Transaction.Deploy qualified as Tx
-import Cardano.KERI.Deployment.Registry.Transaction.Fold (registryProof, registryRootOf)
-import Cardano.KERI.Deployment.Registry.Transaction.Fold qualified as Tx
 import Cardano.KERI.Deployment.Registry.Transaction.Register qualified as Tx
 import Cardano.KERI.Deployment.Registry.Transaction.Registration (Booking (..))
 import Cardano.KERI.Deployment.Registry.Transaction.Registration qualified as Tx
@@ -367,7 +367,7 @@ import Codec.Binary.Bech32 qualified as Bech32
 import Control.Applicative ((<|>))
 import Control.Concurrent (threadDelay)
 import Control.Concurrent.Async (async, cancel)
-import Control.Exception (IOException, SomeException, finally, throwIO, try)
+import Control.Exception (Exception, IOException, SomeException, finally, throwIO, try)
 import Control.Monad (forM, forM_, unless, when)
 import Data.Aeson (Value (..), eitherDecodeFileStrict, eitherDecodeStrict', encode, object, (.=))
 import Data.Aeson.Key qualified as Key
@@ -5044,14 +5044,20 @@ payerOf env party =
             "query the payer's wallet"
             (queryUTxOs (envProvider env) (partyAddr party))
 
-{- | The result of a library builder, or its failure thrown: a refused fold is
-thrown as the refusal the journeys name.
--}
+-- | The result of a library builder, or its failure thrown.
 unwrapBuild :: Either Tx.RegistryTransactionError a -> IO a
 unwrapBuild = \case
     Right result -> pure result
-    Left (Tx.FoldRefused refusal) -> throwIO refusal
     Left failure -> fail (show failure)
+
+{- | The result of the devnet's registration fold builder, or its failure thrown: a refused fold is
+thrown as the refusal the journeys name.
+-}
+unwrapFold :: Either FoldBuildError a -> IO a
+unwrapFold = \case
+    Right result -> pure result
+    Left (FoldRefusedBy refusal) -> throwIO refusal
+    Left (FoldBuildFailed failure) -> fail (show failure)
 
 -- | What the registry's transactions read by reference, once its genesis has settled.
 registryReferences :: CheckpointEnv -> IO Tx.RegistryReferences
@@ -5191,19 +5197,19 @@ buildFoldTx env request budgets = do
     payer <- payerOf env (foldParty request)
     stateUtxo <- maybe (currentState env) pure (foldState request)
     references <- registryReferences env
-    unwrapBuild
-        ( Tx.foldRegistration
+    unwrapFold
+        ( RegFold.foldRegistration
             params
             (deploymentOf env)
             references
-            Tx.FoldPlan
-                { Tx.foldRequest = bookingOutput (foldBooking request)
-                , Tx.foldBooked = bookingRecord (foldBooking request)
-                , Tx.foldRegistered = foldRegistered request
-                , Tx.foldTerminated = foldTerminated request
-                , Tx.foldState = stateUtxo
-                , Tx.foldValidity = foldValidity request
-                , Tx.foldPayer = payer
+            RegFold.FoldPlan
+                { RegFold.foldRequest = bookingOutput (foldBooking request)
+                , RegFold.foldBooked = bookingRecord (foldBooking request)
+                , RegFold.foldRegistered = foldRegistered request
+                , RegFold.foldTerminated = foldTerminated request
+                , RegFold.foldState = stateUtxo
+                , RegFold.foldValidity = foldValidity request
+                , RegFold.foldPayer = payer
                 }
             budgets
         )
@@ -5781,6 +5787,14 @@ pendingOutputOf env key = do
         [found] -> pure found
         _ -> fail "the chain does not hold exactly one pending output of the key"
 
+{- | The keys given to a termination fold are not the registry the chain holds: their root is not the datum of the
+state output the fold spends. The fold is refused before it is built.
+-}
+data TerminationKeysAreNotTheRegistry = TerminationKeysAreNotTheRegistry
+    deriving stock (Show)
+
+instance Exception TerminationKeysAreNotTheRegistry
+
 {- | The terminating fold of a termination request by a party: the registry's
 state script marks the key terminal, the application burns the approval, the
 registry burns the key's active token, and the treasury receives the request
@@ -5818,7 +5832,7 @@ buildTerminationFoldTx env plan budgets = do
             queryUTxOs (envProvider env) (partyAddr party)
     stateUtxo <- maybe (currentState env) pure (tfState plan)
     when (rawInlineData (snd stateUtxo) /= Just (stateDatumData (registryRootOf (tfActive plan) (tfTerminated plan)))) $
-        throwIO KeysAreNotTheRegistry
+        throwIO TerminationKeysAreNotTheRegistry
     (feeUtxo, collateral) <- pickDisjoint wallet []
     applicationRef <- applicationReferenceOf env
     stateRef <- stateReferenceOf env

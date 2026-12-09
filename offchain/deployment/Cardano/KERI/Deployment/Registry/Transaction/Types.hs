@@ -47,7 +47,6 @@ import Cardano.KERI.AID.Application (
     RegistryIdentity (..),
  )
 import Cardano.KERI.AID.Checkpoint.Wire (bookingAttestationName)
-import Cardano.KERI.AID.E2E.FoldGuard (FoldRefusal (..))
 import Cardano.KERI.Deployment.AdvanceAttestationScripts (AdvanceAttestation (..))
 import Cardano.KERI.Deployment.Registry (RegistryScripts (..), RegistryTerms (..))
 import Cardano.KERI.Deployment.Script (
@@ -142,8 +141,6 @@ data RegistryTransactionError
       BalanceRefused !String
     | -- | the fee does not settle, or the payer's outputs do not cover it
       FeeRefused !String
-    | -- | a fold the registry would refuse, found before anything is built
-      FoldRefused !FoldRefusal
     | -- | the inception's signed bytes do not hash to its own SAID
       InceptionDoesNotBindItsDigest
     | -- | the genesis was given a seed other than the one its registry is derived from

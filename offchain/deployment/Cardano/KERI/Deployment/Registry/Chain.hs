@@ -28,7 +28,6 @@ module Cardano.KERI.Deployment.Registry.Chain (
     deriveRecordedDeployment,
     loadDeployment,
     generationBlueprint,
-    findStateOutput,
     termsOfIdentity,
     feeOf,
     exportKey,
@@ -37,7 +36,6 @@ module Cardano.KERI.Deployment.Registry.Chain (
     -- * Time
     Observation (..),
     bookingWindow,
-    foldWindow,
     returnWindow,
 
     -- * Refusals
@@ -74,7 +72,7 @@ module Cardano.KERI.Deployment.Registry.Chain (
 ) where
 
 import Cardano.Crypto.Hash (hashFromBytes)
-import Cardano.KERI.AID.Application (OutputReference (..), stateTokenName)
+import Cardano.KERI.AID.Application (OutputReference (..))
 import Cardano.KERI.AID.Application.StateTemplate (stateTemplate)
 import Cardano.KERI.AID.Checkpoint.Datum (QualifiedIdentity (..))
 import Cardano.KERI.AID.Consumer (Release (..))
@@ -92,7 +90,7 @@ import Cardano.KERI.Deployment.Registry (
  )
 import Cardano.KERI.Deployment.Registry.Files (ReferenceRecord (..), ScriptReference (..))
 import Cardano.KERI.Deployment.Registry.Transaction.Deploy (matchesJointConfiguration)
-import Cardano.KERI.Deployment.Registry.Transaction.Types (Budgets, BuiltTransaction, FundingRules, Payer (..), RegistryDeployment (..), RegistryReferences (..), RegistryTransactionError, ValidityPlan (..), stateAddress, statePolicyId)
+import Cardano.KERI.Deployment.Registry.Transaction.Types (Budgets, BuiltTransaction, FundingRules, Payer (..), RegistryDeployment (..), RegistryReferences (..), RegistryTransactionError, ValidityPlan (..))
 import Cardano.KERI.Deployment.Script (
     Blueprint,
     CheckpointTerms (..),
@@ -106,13 +104,12 @@ import Cardano.Ledger.Address (Addr)
 import Cardano.Ledger.Alonzo.PParams (ppMaxTxExUnitsL)
 import Cardano.Ledger.Api.Tx (bodyTxL)
 import Cardano.Ledger.Api.Tx.Body (feeTxBodyL)
-import Cardano.Ledger.Api.Tx.Out (TxOut, referenceScriptTxOutL, valueTxOutL)
+import Cardano.Ledger.Api.Tx.Out (TxOut, referenceScriptTxOutL)
 import Cardano.Ledger.BaseTypes (Network (..), TxIx (..))
 import Cardano.Ledger.Coin (Coin (..))
 import Cardano.Ledger.Conway (ConwayEra)
 import Cardano.Ledger.Core (PParams)
 import Cardano.Ledger.Hashes (unsafeMakeSafeHash)
-import Cardano.Ledger.Mary.Value (AssetName (..), MaryValue (..), MultiAsset (..))
 import Cardano.Ledger.Plutus.ExUnits (ExUnits (..))
 import Cardano.Ledger.TxIn (TxId (..), TxIn (..))
 import Cardano.Node.Client.Ledger (ConwayTx)
@@ -124,7 +121,6 @@ import Control.Monad.IO.Class (liftIO)
 import Control.Monad.Trans.Except (ExceptT (..), runExceptT, throwE)
 import Data.Bifunctor (first)
 import Data.ByteString (ByteString)
-import Data.ByteString.Short qualified as SBS
 import Data.Functor ((<&>))
 import Data.List (find, intercalate)
 import Data.Map.Strict (Map)
@@ -203,16 +199,8 @@ data Refusal
     | -- | the deposit asked is below the registry's floor: the deposit and the parts of the floor
       BookingDepositBelowFloor !Integer !DepositFloor
     | BookingWidthBelowSlotLength !Integer !Integer
-    | StaleOrUnavailableRegistryState !(Maybe ByteString)
-    | RegistryHoldsKey !ByteString
-    | -- | the chain establishes that no whole slot is left before the deadline: the deadline
-      DeadlineReached !Integer
-    | -- | no whole slot fits between now and the deadline: not retryable, and not a deadline that passed
-      NoFoldSlotRemains !Integer
     | -- | the node's forecast shows no slot to book in: the clock read
       NoBookingIntervalYet !Integer
-    | -- | no validity interval can be formed yet, though the chain does not say the deadline passed: the deadline and the clock read
-      NoIntervalYet !Integer !Integer
     | -- | the clock reads the deadline as passed and the chain's tip does not: the clock, the deadline and the instant the tip's slot starts
       TimeEvidenceConflicts !Integer !Integer !Integer
     | -- | neither the chain nor the clock has reached the deadline: the deadline, the instant the tip's slot starts and the clock read
@@ -440,16 +428,6 @@ txInOfReference (OutputReference transaction index) =
         (TxId (unsafeMakeSafeHash (fromMaybe (error "txInOfReference: not a transaction id") (hashFromBytes transaction))))
         (TxIx (fromInteger index))
 
-findStateOutput :: RegistryRuntime -> RegistryDeployment -> IO (Maybe (TxIn, TxOut ConwayEra))
-findStateOutput rt deployment = do
-    candidates <- rtUtxosAt rt (stateAddress deployment)
-    pure (find (holdsStateToken . snd) candidates)
-  where
-    policy = statePolicyId deployment
-    name = AssetName (SBS.toShort (stateTokenName (scriptsSeed (deploymentScripts deployment))))
-    holdsStateToken out = case out ^. valueTxOutL of
-        MaryValue _ (MultiAsset assets) -> (Map.lookup policy assets >>= Map.lookup name) == Just 1
-
 -- ---------------------------------------------------------------------
 -- Time
 -- ---------------------------------------------------------------------
@@ -486,42 +464,6 @@ bookingWindow obs width
     tip = obsTipSlot obs
     slotLength = obsSlotLengthMs obs
     slots = min (width `div` slotLength) (toInteger (unSlotNo (obsHorizonSlot obs)) - toInteger (unSlotNo tip))
-
-{- | The interval of a fold, decided from one observation, or the row that refuses it.
-The interval is whole slots from the one the clock is in, ending by the deadline
-(its upper bound excluded), no wider than the width and inside the horizon. The chain
-alone says the deadline is reached (the tip's slot starts at or after it); the clock
-alone cannot, and where it reads the deadline as passed and the tip does not, that is a
-conflict, named and not decided.
--}
-foldWindow :: Observation -> Integer -> Integer -> Either Refusal ValidityPlan
-foldWindow obs width deadline
-    | tipStart >= deadline = Left (DeadlineReached deadline)
-    | clock >= deadline = Left (TimeEvidenceConflicts clock deadline tipStart)
-    | slotLength <= 0 || width < slotLength = Left (BookingWidthBelowSlotLength width slotLength)
-    | whole < 1 = Left (NoFoldSlotRemains deadline)
-    | ahead < 1 = Left (NoIntervalYet deadline clock)
-    | otherwise =
-        Right
-            ValidityPlan
-                { lowerSlot = clockSlot
-                , upperSlot = clockSlot + fromInteger slots
-                , lowerPosixMs = lower
-                , upperPosixMs = lower + slots * slotLength
-                }
-  where
-    tip = obsTipSlot obs
-    tipStart = obsTipStartMs obs
-    clock = obsClockMs obs
-    slotLength = obsSlotLengthMs obs
-    -- the slot the clock is in, and when it starts
-    behind = (clock - tipStart) `div` slotLength
-    clockSlot = SlotNo (fromInteger (toInteger (unSlotNo tip) + behind))
-    lower = tipStart + behind * slotLength
-    -- whole slots from there to the deadline, and to the end of what the node can convert
-    whole = (deadline - lower) `div` slotLength
-    ahead = toInteger (unSlotNo (obsHorizonSlot obs)) - toInteger (unSlotNo clockSlot)
-    slots = minimum [width `div` slotLength, whole, ahead]
 
 {- | The interval of a return, decided from one observation, or the row that refuses it.
 The interval starts at the slot the tip is in, and only the chain can say the deadline is

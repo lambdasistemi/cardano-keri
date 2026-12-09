@@ -1,15 +1,23 @@
 {-# LANGUAGE DataKinds #-}
 
 {- |
-Module      : Cardano.KERI.Deployment.Registry.Transaction.Fold
-Description : The transaction that folds a booked request into the registry
+Module      : Cardano.KERI.AID.E2E.RegistrationFold
+Description : The registration fold the checkpoint devnet journeys build themselves
+
+Devnet test support, moved unchanged from the product library: it builds exactly the transaction the
+product builder built (same inputs, outputs, redeemers and validity), so the journeys keep their evidence.
+
+It exists because the checkpoint devnet has no Koios front end and Singular has no session over a node
+connection yet (https://github.com/lambdasistemi/singular/issues/857): the shipped fold is Singular's, and
+the journeys on this devnet cannot reach it. When that lands the journeys move to Singular's fold and this
+module goes. Nothing in the product libraries or in the deployment specs imports it.
 
 Fold a booked request into the registry, with the trie root and proof helpers the fold builds on.
 -}
-module Cardano.KERI.Deployment.Registry.Transaction.Fold (
+module Cardano.KERI.AID.E2E.RegistrationFold (
     FoldPlan (..),
+    FoldBuildError (..),
     foldRegistration,
-    emptyRoot,
     registryRootOf,
     registryProof,
 ) where
@@ -32,6 +40,7 @@ import Cardano.KERI.AID.Application (
 import Cardano.KERI.AID.Checkpoint.Wire (asPlcData)
 import Cardano.KERI.AID.E2E.Datum (mkInlineDatum, rawInlineData)
 import Cardano.KERI.AID.E2E.FoldGuard (FoldRefusal (..), foldRefusal)
+import Cardano.KERI.AID.E2E.Mpf (emptyRoot)
 import Cardano.KERI.AID.E2E.MpfProof (prove)
 import Cardano.KERI.AID.E2E.MpfTrie qualified as Trie
 import Cardano.KERI.Deployment.Registry.Transaction.Balance (
@@ -52,7 +61,7 @@ import Cardano.KERI.Deployment.Registry.Transaction.Types (
     Payer (..),
     RegistryDeployment (..),
     RegistryReferences (..),
-    RegistryTransactionError (..),
+    RegistryTransactionError,
     ValidityPlan (..),
     applicationPolicyId,
     outputReferenceOf,
@@ -84,8 +93,8 @@ import Cardano.Ledger.Mary.Value (MaryValue (..))
 import Cardano.Ledger.Plutus.Language (Language (PlutusV3))
 import Cardano.Ledger.TxIn (TxIn (..))
 import Cardano.Tx.Balance (computeScriptIntegrity, spendingIndex)
+import Data.Bifunctor (first)
 import Data.ByteString (ByteString)
-import Data.ByteString qualified as BS
 import Data.Set qualified as Set
 import Lens.Micro ((&), (.~), (^.))
 import PlutusCore.Data (Data (..))
@@ -112,6 +121,11 @@ data FoldPlan = FoldPlan
     , foldPayer :: !Payer
     }
 
+-- | Why the fold was not built: the guard refused it by name, or the transaction could not be built.
+data FoldBuildError
+    = FoldRefusedBy !FoldRefusal
+    | FoldBuildFailed !RegistryTransactionError
+
 {- | Fold a booked request into the registry. Nothing is computed for a request
 whose key the registry holds, or when the keys given are not the registry the
 state output holds: the refusal is returned by name.
@@ -122,10 +136,10 @@ foldRegistration ::
     RegistryReferences ->
     FoldPlan ->
     Budgets ->
-    Either RegistryTransactionError BuiltTransaction
+    Either FoldBuildError BuiltTransaction
 foldRegistration parameters deployment references plan budgets = do
     foldGuard (foldRegistered plan) (foldTerminated plan) key (snd (foldState plan))
-    firstFunded budgets (fundings (payerRules (foldPayer plan)) [] (payerFunds (foldPayer plan))) attempt
+    first FoldBuildFailed (firstFunded budgets (fundings (payerRules (foldPayer plan)) [] (payerFunds (foldPayer plan))) attempt)
   where
     (requestIn, _) = foldRequest plan
     record = foldBooked plan
@@ -211,18 +225,14 @@ foldGuard ::
     [ByteString] ->
     ByteString ->
     TxOut ConwayEra ->
-    Either RegistryTransactionError ()
+    Either FoldBuildError ()
 foldGuard registered terminated key stateOut =
     case foldRefusal registered terminated key of
-        Just refusal -> Left (FoldRefused refusal)
+        Just refusal -> Left (FoldRefusedBy refusal)
         Nothing
             | rawInlineData stateOut /= Just (stateDatumData (registryRootOf registered terminated)) ->
-                Left (FoldRefused KeysAreNotTheRegistry)
+                Left (FoldRefusedBy KeysAreNotTheRegistry)
             | otherwise -> Right ()
-
--- | The registry's empty root.
-emptyRoot :: ByteString
-emptyRoot = BS.replicate 32 0
 
 -- | The root of a registry holding the given active and terminal keys.
 registryRootOf :: [ByteString] -> [ByteString] -> ByteString

@@ -1652,9 +1652,6 @@ declaredVersions =
     , CensusRow (deploymentModule "Registry/Files") "legacySchemaVersion" 4
     , CensusRow (deploymentModule "Registry/Files") "recordSchemaVersion" 6
     , CensusRow (deploymentModule "Registry/Files") "version" 4
-    , CensusRow (deploymentModule "Registry/Snapshot") "SnapshotUnknownSchemaVersion" 2
-    , CensusRow (deploymentModule "Registry/Snapshot") "schemaVersion" 5
-    , CensusRow (deploymentModule "Registry/Snapshot") "version" 3
     , CensusRow (deploymentModule "Manifest") "manifestSchemaVersion" 4
     , CensusRow (deploymentModule "Manifest") "parameterCheckpointVersion" 3
     , CensusRow (deploymentModule "Manifest") "v1CheckpointVersion" 2

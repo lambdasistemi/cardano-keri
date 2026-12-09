@@ -284,19 +284,8 @@ renderRefusal = \case
             <> "); nothing was staged, signed or sent"
     BookingWidthBelowSlotLength width slot ->
         "booking-width-below-slot-length: the registry's booking width " <> show width <> " ms is shorter than a slot of " <> show slot <> " ms"
-    StaleOrUnavailableRegistryState (Just root) ->
-        "stale or unavailable registry state: the snapshot is not the registry state the node holds (the node holds root " <> hex root <> ")"
-    StaleOrUnavailableRegistryState Nothing ->
-        "stale or unavailable registry state: the node holds no output with the registry's state token"
-    RegistryHoldsKey key -> "the registry already holds this key: " <> hex key
-    DeadlineReached deadline ->
-        "deadline-reached: the timing condition for a return can be met from " <> show deadline <> " ms [W1]"
     TimeEvidenceConflicts now deadline tipStart ->
         "time-evidence-conflicts [W2]: the chain's tip slot starts at " <> show tipStart <> " ms, the machine reads " <> show now <> " ms and the request's deadline is " <> show deadline <> " ms; these readings leave current return eligibility undetermined"
-    NoFoldSlotRemains deadline ->
-        "no-fold-slot-remains [W3]: no whole slot is left before the request's deadline, " <> show deadline <> " ms; a return is possible from " <> show deadline <> " ms"
-    NoIntervalYet deadline now ->
-        "no-interval-yet [W4]: no validity interval can be formed now: the node's forecast ends at or before the slot the machine's clock (" <> show now <> " ms) is in; the deadline is " <> show deadline <> " ms"
     NoBookingIntervalYet now ->
         "no-interval-yet: the node's forecast shows no slot to book in at the machine's clock (" <> show now <> " ms)"
     DeadlineNotReached deadline tipStart now ->

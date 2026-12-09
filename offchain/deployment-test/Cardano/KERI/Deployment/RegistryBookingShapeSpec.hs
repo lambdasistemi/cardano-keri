@@ -40,12 +40,11 @@ module Cardano.KERI.Deployment.RegistryBookingShapeSpec (
     firstRecord,
 ) where
 
-import Cardano.KERI.AID.Application (Action (..), ApplicationParameters (..), Change (..), RegistrationData (..), actionData, activeLeaf, stateSpendData)
+import Cardano.KERI.AID.Application (Action (..), ApplicationParameters (..), RegistrationData (..), actionData, activeLeaf)
 import Cardano.KERI.AID.Checkpoint.Datum (CheckpointDatum (..), CheckpointDatumV2 (..), KeyMaterial (..), KeyStateView (..), checkpointDatumFromData)
 import Cardano.KERI.AID.Checkpoint.Registration (RegistrationEvidence (..))
 import Cardano.KERI.AID.Checkpoint.Threshold (Threshold (..), Weight (..))
 import Cardano.KERI.AID.Checkpoint.Wire (
-    asPlcData,
     bookingAttestationBurnData,
     bookingAttestationIssueData,
     bookingAttestationName,
@@ -62,7 +61,8 @@ import Cardano.KERI.Deployment.Registry.Transaction.Deploy (createConfiguration)
 import Cardano.KERI.Deployment.Registry.Transaction.Register (bookRegistrations, mintHashProof)
 import Cardano.KERI.Deployment.Registry.Transaction.Registration (BookedRequest (..), approval, deliveredHolding, holdsExactlyApproval, inceptionProofName, registrationRecord)
 import Cardano.KERI.Deployment.Registry.Transaction.Return (burnAttestations)
-import Cardano.KERI.Deployment.Registry.Transaction.Types (Payer (..), RegistryDeployment (..), RegistryReferences (..), RegistryTransactionError (..), ValidityPlan (..), activeTokenName, applicationPolicyId, attestationPolicyId, outputReferenceOf, seedOf)
+import Cardano.KERI.Deployment.Registry.Transaction.Types (Payer (..), RegistryDeployment (..), RegistryReferences (..), RegistryTransactionError (..), ValidityPlan (..), activeTokenName, applicationPolicyId, attestationPolicyId, seedOf, singularProofStep)
+import Cardano.KERI.Deployment.RegistryTestSupport (seedInputOf)
 import Cardano.KERI.Deployment.RegistryTransactionsSpec (
     ada,
     afterTx,
@@ -123,7 +123,7 @@ import PlutusCore.Data qualified as PLC
 import Singular.Registry.Evidence (Evidenced (..), NoWitness)
 import Singular.Registry.LedgerProvider (Session (..), TipObservation (..))
 import Singular.State.Fold (FoldFailure (..), FoldResult (..))
-import Singular.State.Records (stateDatum)
+import Singular.State.Records (Change (..), foldRedeemer, stateDatum)
 import Test.Hspec (Spec, describe, it, shouldBe, shouldNotBe, shouldSatisfy)
 
 -- | The shapes of the requests a scenario books: an export and the deposit its request commits.
@@ -400,14 +400,14 @@ spec = describe "#559 the booking transaction of interface v3" $ do
             fmap fst (Map.lookup stateSpend redeemers)
                 `shouldBe` Just
                     ( Data
-                        ( stateSpendData
-                            (seedOf registry)
+                        ( foldRedeemer
+                            (seedInputOf (seedOf registry))
                             [ Register
-                                { changeRequest = outputReferenceOf (fst (outputAt (scBooking s) 0))
+                                { changeRequest = fst (outputAt (scBooking s) 0)
                                 , changeKey = key
                                 , changeHolding = fromIntegral holdingAt
                                 , changeDeposit = requestDeposit record
-                                , changeProof = map asPlcData (prove tree key)
+                                , changeProof = map singularProofStep (prove tree key)
                                 }
                             ]
                         )

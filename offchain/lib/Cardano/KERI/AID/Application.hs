@@ -44,8 +44,6 @@ module Cardano.KERI.AID.Application (
     -- * The registry's state script
     stateProgram,
     statePolicy,
-    Change (..),
-    stateSpendData,
     activeLeaf,
     terminalLeaf,
 
@@ -300,40 +298,6 @@ program, which is also the credential of the state address.
 statePolicy :: ByteString -> ByteString -> ByteString
 statePolicy template applicationPolicy =
     digest (Proxy @Blake2b_224) ("\x03" <> stateProgram template applicationPolicy)
-
--- | A change a fold folds into the state: a registration or a termination.
-data Change
-    = Register
-        { changeRequest :: !OutputReference
-        , changeKey :: !ByteString
-        , changeHolding :: !Integer
-        , changeDeposit :: !Integer
-        , changeProof :: ![Data]
-        -- ^ the steps of the registry's insertion proof for the key; empty for an empty registry
-        }
-    | {- | The termination of a present key: the request that carries its
-      approval and its active token, the key, and the steps of the proof that
-      shows the key present.
-      -}
-      Terminate !OutputReference !ByteString ![Data]
-    deriving stock (Eq, Show)
-
--- | The redeemer of the state output: the seed that names the registry and the changes.
-stateSpendData :: OutputReference -> [Change] -> Data
-stateSpendData seed changes =
-    Constr 0 [outputReferenceData seed, List (map changeData changes)]
-  where
-    changeData (Register request key holding deposit proof) =
-        Constr
-            0
-            [ outputReferenceData request
-            , B key
-            , I holding
-            , I deposit
-            , List proof
-            ]
-    changeData (Terminate request key proof) =
-        Constr 1 [outputReferenceData request, B key, List proof]
 
 -- | The leaf the registry binds to a registered key.
 activeLeaf :: ByteString

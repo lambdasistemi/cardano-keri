@@ -31,6 +31,7 @@ module Cardano.KERI.Deployment.Registry.Transaction.Types (
     configurationTokenName,
     singularIdentity,
     stateTokenNameOfInput,
+    singularProofStep,
     applicationAddress,
     stateAddress,
     checkpointAddress,
@@ -50,6 +51,7 @@ import Cardano.KERI.AID.Application (
     RegistrationData (..),
     RegistryIdentity (..),
  )
+import Cardano.KERI.AID.Cage.Types qualified as Cage
 import Cardano.KERI.AID.Checkpoint.Wire (bookingAttestationName)
 import Cardano.KERI.Deployment.AdvanceAttestationScripts (AdvanceAttestation (..))
 import Cardano.KERI.Deployment.Registry (RegistryScripts (..), RegistryTerms (..))
@@ -79,6 +81,7 @@ import Data.ByteString.Short qualified as SBS
 import Data.Map.Strict (Map)
 import Data.Set (Set)
 import Singular.Registry.TrieState qualified as Singular
+import Singular.Registry.Types qualified as Singular
 import Singular.State.Preimage qualified as Singular
 
 -- | The registry a transaction is built against: the chain it runs on and what it is derived from.
@@ -285,6 +288,15 @@ names it.
 -}
 activeTokenName :: RegistryIdentity -> ByteString -> ByteString
 activeTokenName registry key = nameBytes (Singular.activeTokenName (singularIdentity registry) key)
+
+{- | A step of the registry's own trie port's proof as Singular's fold redeemer carries it: the builders of the end-to-end journeys and the tests that fold hand their proofs to
+Singular's redeemer through it.
+-}
+singularProofStep :: Cage.ProofStep -> Singular.ProofStep
+singularProofStep = \case
+    Cage.Branch skip neighbors -> Singular.Branch skip neighbors
+    Cage.Fork skip (Cage.Neighbor nibble prefix root) -> Singular.Fork skip (Singular.Neighbor nibble prefix root)
+    Cage.Leaf skip key value -> Singular.Leaf skip key value
 
 -- | The name of the state token of the registry created by spending the input, as Singular names it.
 stateTokenNameOfInput :: TxIn -> ByteString

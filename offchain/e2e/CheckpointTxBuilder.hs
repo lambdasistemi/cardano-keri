@@ -72,7 +72,7 @@ import Cardano.Crypto.DSIGN (
 import Cardano.Crypto.DSIGN.Ed25519 (Ed25519DSIGN)
 import Cardano.Crypto.Hash (hashFromBytes, hashToBytes)
 import Cardano.Crypto.Seed (mkSeedFromBytes)
-import Cardano.KERI.AID.Application (Action (..), ApplicationParameters (..), Change (..), OutputReference (..), RegistrationData (..), RegistryIdentity (..), SpendAction (..), actionData, activeLeaf, spendActionData, stateSpendData, terminalLeaf, terminationApprovalName)
+import Cardano.KERI.AID.Application (Action (..), ApplicationParameters (..), OutputReference (..), RegistrationData (..), RegistryIdentity (..), SpendAction (..), actionData, activeLeaf, spendActionData, terminalLeaf, terminationApprovalName)
 import Cardano.KERI.AID.Application.StateTemplate (stateTemplate)
 import Cardano.KERI.AID.Blake3.Checkpoint (blake3Hash)
 import Cardano.KERI.AID.CESR (Primitive (..), parsePrimitive, qb64Aid, qb64Verkey)
@@ -220,7 +220,7 @@ import Cardano.KERI.Deployment.Registry.Transaction.Register qualified as Tx
 import Cardano.KERI.Deployment.Registry.Transaction.Registration (Booking (..))
 import Cardano.KERI.Deployment.Registry.Transaction.Registration qualified as Tx
 import Cardano.KERI.Deployment.Registry.Transaction.Return qualified as Tx
-import Cardano.KERI.Deployment.Registry.Transaction.Types (ValidityPlan (..), activeTokenName, configurationTokenName, outputReferenceOf)
+import Cardano.KERI.Deployment.Registry.Transaction.Types (ValidityPlan (..), activeTokenName, configurationTokenName, outputReferenceOf, singularProofStep)
 import Cardano.KERI.Deployment.Registry.Transaction.Types qualified as Tx
 import Cardano.KERI.Deployment.Registry.Write (registryToken)
 import Cardano.KERI.Deployment.Script (CheckpointTerms (..))
@@ -379,7 +379,8 @@ import Singular.CLI.Vault (VaultRefusal (..), createVaultFile, renderVaultRefusa
 import Singular.Registry.Bundle (Bundle (..), BundleTransaction (..), checkBundle, decodeBundle, decodeTransactionEnvelope)
 import Singular.Registry.LedgerProvider (Asset)
 import Singular.Registry.StateToken (parseStateToken, renderStateToken)
-import Singular.State.Records (foldedRedeemer, stateDatum)
+import Singular.Registry.Types qualified as Singular
+import Singular.State.Records (Change (..), foldRedeemer, foldedRedeemer, stateDatum)
 import System.Directory qualified as Dir
 import System.Environment (getEnvironment, lookupEnv, setEnv, unsetEnv)
 import System.Exit (ExitCode (..))
@@ -5842,9 +5843,9 @@ buildTerminationFoldTx env plan budgets = do
                 )
             ,
                 ( ConwaySpending (AsIx (spendingIndex stateIn inputs))
-                , stateSpendData
-                    (registrySeed env)
-                    [Terminate (outputReferenceOf requestIn) key proofSteps]
+                , foldRedeemer
+                    (txInOfReference (registrySeed env))
+                    [Terminate requestIn key proofSteps]
                 , scriptExUnits
                 )
             , (ConwayMinting (AsIx (mintIx (applicationPolicy env))), List [], scriptExUnits)
@@ -5872,9 +5873,9 @@ buildTerminationFoldTx env plan budgets = do
 keys, and the proof of a present key with the root after it is marked terminal.
 Nothing is computed for a key that is not present as active.
 -}
-terminationProof :: [ByteString] -> [ByteString] -> ByteString -> ([PLC.Data], ByteString)
+terminationProof :: [ByteString] -> [ByteString] -> ByteString -> ([Singular.ProofStep], ByteString)
 terminationProof active terminated key =
-    ( map asPlcData (prove treeBefore key)
+    ( map singularProofStep (prove treeBefore key)
     , Registry.rootOf treeAfter
     )
   where

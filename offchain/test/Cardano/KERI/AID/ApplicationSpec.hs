@@ -205,13 +205,6 @@ spec = describe "KERI's application on the public registry" $ do
                     [ Constr 0 [B (registryStatePolicy vectorRegistry), B (registryName vectorRegistry)]
                     , B "key"
                     ]
-        it "the registry's change numbers the termination 1, after the registration 0" $
-            stateSpendData vectorSeed [Terminate vectorSeed "key" [I 9]]
-                `shouldBe` Constr
-                    0
-                    [ Constr 0 [B (outputTransactionId vectorSeed), I 0]
-                    , List [Constr 1 [Constr 0 [B (outputTransactionId vectorSeed), I 0], B "key", List [I 9]]]
-                    ]
         it "the terminal leaf is not the active one" $
             terminalLeaf `shouldNotBe` activeLeaf
 

@@ -140,51 +140,34 @@ rootBytes = ascending 32
 leafKeyBytes = BS.pack [0x90 .. 0xaf]
 leafValueBytes = BS.replicate 32 0x5a
 
-proofData :: [(String, [Data])]
-proofData =
-    [ ("no-proof", [])
-    , ("branch", [Constr 0 [I 3, B branchBytes]])
-    , ("three-steps", [Constr 0 [I 3, B branchBytes], Constr 1 [I 2, Constr 0 [I 5, B prefixBytes, B rootBytes]], Constr 2 [I 0, B leafKeyBytes, B leafValueBytes]])
-    ]
-
 proofSteps :: [(String, [SR.ProofStep])]
 proofSteps =
     [ ("no-proof", [])
     , ("branch", [SR.Branch 3 branchBytes])
+    , ("leaf", [SR.Leaf 0 leafKeyBytes leafValueBytes])
     , ("three-steps", [SR.Branch 3 branchBytes, SR.Fork 2 (SR.Neighbor 5 prefixBytes rootBytes), SR.Leaf 0 leafKeyBytes leafValueBytes])
     ]
 
--- | The changes a fold can carry, as ckeri writes them and as Singular does, the same by construction of the label.
-foldCases :: [(String, [K.Change], [SRec.Change])]
+-- | The changes a fold can carry.
+foldCases :: [(String, [SRec.Change])]
 foldCases =
-    [ ("no-change", [], [])
+    [ ("no-change", [])
     , one "register" "no-proof" 0 2_000_000
     , one "register" "branch" 1 (2 ^ (40 :: Int))
     , one "register" "three-steps" 1 0
-    , ("terminate-no-proof", [K.Terminate request key1 []], [SRec.Terminate (ledgerInput reqTx reqIx) key1 []])
-    , ("terminate-leaf", [K.Terminate request key1 [leafD]], [SRec.Terminate (ledgerInput reqTx reqIx) key1 [SR.Leaf 0 leafKeyBytes leafValueBytes]])
-    ,
-        ( "register-then-terminate"
-        , [registerK "no-proof" 0 2_000_000, K.Terminate request key1 []]
-        , [registerS "no-proof" 0 2_000_000, SRec.Terminate (ledgerInput reqTx reqIx) key1 []]
-        )
-    ,
-        ( "terminate-then-register"
-        , [K.Terminate request key1 [], registerK "no-proof" 0 2_000_000]
-        , [SRec.Terminate (ledgerInput reqTx reqIx) key1 [], registerS "no-proof" 0 2_000_000]
-        )
-    , ("two-registers", [registerK "branch" 0 7, registerK "three-steps" 1 8], [registerS "branch" 0 7, registerS "three-steps" 1 8])
+    , ("terminate-no-proof", [terminate "no-proof"])
+    , ("terminate-leaf", [terminate "leaf"])
+    , ("register-then-terminate", [register "no-proof" 0 2_000_000, terminate "no-proof"])
+    , ("terminate-then-register", [terminate "no-proof", register "no-proof" 0 2_000_000])
+    , ("two-registers", [register "branch" 0 7, register "three-steps" 1 8])
     ]
   where
-    (reqTx, reqIx) = (ascending 32, 3)
-    request = keriReference reqTx reqIx
+    request = ledgerInput (ascending 32) 3
     key1 = ascending 32
-    leafD = Constr 2 [I 0, B leafKeyBytes, B leafValueBytes]
-    stepsK label = fromMaybe (error label) (lookup label proofData)
-    stepsS label = fromMaybe (error label) (lookup label proofSteps)
-    registerK proof holding deposit = K.Register request key1 holding deposit (stepsK proof)
-    registerS proof holding deposit = SRec.Register (ledgerInput reqTx reqIx) key1 holding deposit (stepsS proof)
-    one label proof holding deposit = (label <> "-" <> proof <> "-" <> show holding <> "-" <> show deposit, [registerK proof holding deposit], [registerS proof holding deposit])
+    steps label = fromMaybe (error label) (lookup label proofSteps)
+    register proof holding deposit = SRec.Register request key1 holding deposit (steps proof)
+    terminate proof = SRec.Terminate request key1 (steps proof)
+    one label proof holding deposit = (label <> "-" <> proof <> "-" <> show holding <> "-" <> show deposit, [register proof holding deposit])
 
 -- ---------------------------------------------------------------------------
 -- F1: the state token name
@@ -227,11 +210,8 @@ mintRedeemersSingular = [("genesis/" <> label, dataHex (SRec.genesisRedeemer (le
 -- F5: the redeemer of the state spend
 -- ---------------------------------------------------------------------------
 
-foldRedeemersKeri :: Rows
-foldRedeemersKeri = [(label <> "/" <> seedLabel, dataHex (K.stateSpendData (keriReference tx ix) changes)) | (seedLabel, tx, ix) <- take 2 seeds, (label, changes, _) <- foldCases]
-
 foldRedeemersSingular :: Rows
-foldRedeemersSingular = [(label <> "/" <> seedLabel, dataHex (SRec.foldRedeemer (ledgerInput tx ix) changes)) | (seedLabel, tx, ix) <- take 2 seeds, (label, _, changes) <- foldCases]
+foldRedeemersSingular = [(label <> "/" <> seedLabel, dataHex (SRec.foldRedeemer (ledgerInput tx ix) changes)) | (seedLabel, tx, ix) <- take 2 seeds, (label, changes) <- foldCases]
 
 -- ---------------------------------------------------------------------------
 -- F6: the empty root; F7: the leaves of the registry
@@ -539,7 +519,11 @@ spec = describe "the registry's encoders give the recorded bytes" $ do
                 `shouldBe` "bbb895f9594c6a51a81fae044cfbc4549f82e213e22808b7f5bcf557260d535c"
     singularOnly "F3 the state datum" stateDatumsSingular goldenStateDatums
     singularOnly "F4 the redeemers of the state policy" mintRedeemersSingular goldenMintRedeemers
-    family "F5 the redeemer of the state spend" foldRedeemersKeri foldRedeemersSingular goldenFoldRedeemers
+    singularOnly "F5 the redeemer of the state spend" foldRedeemersSingular goldenFoldRedeemers
+    describe "the Lean numbering of the changes of a fold" $
+        it "numbers the termination 1, after the registration 0, with the request, the key and the proof in that order" $
+            dataHex (SRec.foldRedeemer (ledgerInput (ascending 32) 0) [SRec.Terminate (ledgerInput (ascending 32) 0) "key" [SR.Leaf 0 leafKeyBytes leafValueBytes]])
+                `shouldBe` dataHex (Constr 0 [Constr 0 [B (ascending 32), I 0], List [Constr 1 [Constr 0 [B (ascending 32), I 0], B "key", List [Constr 2 [I 0, B leafKeyBytes, B leafValueBytes]]]]])
     family "F6 the empty root" emptyRootKeri emptyRootSingular goldenEmptyRoot
     family "F7 the leaves" leavesKeri leavesSingular goldenLeaves
     family "F8 the state policy" (statePoliciesKeri registries) (statePoliciesSingular registries) goldenStatePolicies

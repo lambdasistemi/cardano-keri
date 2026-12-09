@@ -15,6 +15,7 @@ module Cardano.KERI.Deployment.RegistryTestSupport (
     testKeyFile,
     testPayer,
     seedName,
+    seedInputOf,
     Reached (..),
     Scripted,
     scriptedWriter,
@@ -29,13 +30,14 @@ import Cardano.Crypto.DSIGN (Ed25519DSIGN, SignKeyDSIGN)
 import Cardano.Crypto.DSIGN.Class (rawDeserialiseSignKeyDSIGN, rawSerialiseSignKeyDSIGN)
 import Cardano.KERI.AID.Application (OutputReference)
 import Cardano.KERI.Deployment.Koios.RegistryRuntime (KoiosOpened (..))
-import Cardano.KERI.Deployment.Registry (stateTokenName)
+import Cardano.KERI.Deployment.Registry (seedInput, stateTokenName)
 import Cardano.KERI.Deployment.Registry.Chain (RegistryRuntime (..))
 import Cardano.KERI.Deployment.Registry.Command.Common (RegistryWriter)
 import Cardano.KERI.Deployment.Registry.KeySource (OpenedSigner (..))
 import Cardano.KERI.Deployment.Registry.Write (DeployRun (..), DeployWriter)
 import Cardano.KERI.Deployment.TransactionRuntime (TransactionRuntime (..), renderTransactionId, transactionId)
 import Cardano.Ledger.Address (Addr)
+import Cardano.Ledger.TxIn (TxIn)
 import Cardano.Node.Client.Ledger (ConwayTx)
 import Cardano.Node.Client.Submitter (SubmitResult (..))
 import Control.Exception (SomeAsyncException, SomeException, fromException, throwIO, try)
@@ -74,6 +76,10 @@ import System.IO.Unsafe (unsafePerformIO)
 -}
 seedName :: OutputReference -> ByteString
 seedName seed = either (error . ("the seed of a test registry: " <>)) id (stateTokenName seed)
+
+-- | The ledger input a test registry's seed names.
+seedInputOf :: OutputReference -> TxIn
+seedInputOf seed = either (error . ("the seed of a test registry: " <>)) id (seedInput seed)
 
 testProvider :: Int -> ProviderSettings
 testProvider magic =

@@ -23,7 +23,7 @@ module Cardano.KERI.Deployment.Registry.Transaction.Registration (
     inceptionProofName,
 ) where
 
-import Cardano.KERI.AID.Application (ApplicationParameters (..), Credential (..), PlutusAddress (..), RegistrationData (..), registrationApprovalName, unstakedAddress)
+import Cardano.KERI.AID.Application (ApplicationParameters (..), Credential (..), PlutusAddress (..), RegistrationData (..), unstakedAddress)
 import Cardano.KERI.AID.Checkpoint.Datum (
     CheckpointDatum (..),
     CheckpointDatumV2 (..),
@@ -36,7 +36,7 @@ import Cardano.KERI.AID.E2E.Datum (mkInlineDatum)
 import Cardano.KERI.Deployment.KEL (InceptionExport (..), renderRotationRefusal, witnessedInception)
 import Cardano.KERI.Deployment.Registry (RegistryTerms (..))
 import Cardano.KERI.Deployment.Registry.Transaction.Balance (tokenValue)
-import Cardano.KERI.Deployment.Registry.Transaction.Types (RegistryDeployment (..), ValidityPlan (..), activeTokenName, applicationPolicyId, checkpointAddress, checkpointHash, parametersOf, plutusAddressOf, registryOf, statePolicyId)
+import Cardano.KERI.Deployment.Registry.Transaction.Types (RegistryDeployment (..), ValidityPlan (..), activeTokenName, applicationPolicyId, checkpointAddress, checkpointHash, parametersOf, plutusAddressOf, registrationApprovalName, registryOf, statePolicyId)
 import Cardano.KERI.Deployment.Script (scriptHashBytes)
 import Cardano.Ledger.Address (Addr (..), serialiseAddr)
 import Cardano.Ledger.Api.Tx.Out (TxOut, datumTxOutL, mkBasicTxOut, valueTxOutL)

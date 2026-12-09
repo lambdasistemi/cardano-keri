@@ -234,6 +234,7 @@ library registry-builders
     , memory                     >=0.18 && <0.19
     , microlens
     , plutus-core
+    , plutus-ledger-api
     , plutus-tx
     , scientific
     , singular-registry
@@ -1198,7 +1199,6 @@ test-suite unit-tests
     , plutus-core
     , plutus-tx
     , QuickCheck
-    , serialise
     , text
 
   other-modules:

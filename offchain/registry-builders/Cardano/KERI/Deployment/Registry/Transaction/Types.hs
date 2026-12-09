@@ -32,6 +32,7 @@ module Cardano.KERI.Deployment.Registry.Transaction.Types (
     singularIdentity,
     stateTokenNameOfInput,
     singularProofStep,
+    registrationApprovalName,
     applicationAddress,
     stateAddress,
     checkpointAddress,
@@ -79,6 +80,9 @@ import Data.ByteString (ByteString)
 import Data.ByteString.Short qualified as SBS
 import Data.Map.Strict (Map)
 import Data.Set (Set)
+import PlutusCore.Data qualified as PlutusCore
+import PlutusLedgerApi.V3 qualified as V3
+import PlutusTx.Builtins (toBuiltin)
 import Singular.Registry.TrieState qualified as Singular
 import Singular.Registry.TxBuilder.Internal (scriptFromBytes)
 import Singular.Registry.Types qualified as Singular
@@ -299,6 +303,27 @@ singularProofStep = \case
     Cage.Branch skip neighbors -> Singular.Branch skip neighbors
     Cage.Fork skip (Cage.Neighbor nibble prefix root) -> Singular.Fork skip (Singular.Neighbor nibble prefix root)
     Cage.Leaf skip key value -> Singular.Leaf skip key value
+
+{- | The name of the approval of a registration (preimage constructor 3): the registry, the key, the address the holding sits at, the hash of its initial datum and the
+deposit it holds, as Singular names it.
+-}
+registrationApprovalName :: RegistryIdentity -> ByteString -> PlutusAddress -> PlutusCore.Data -> Integer -> ByteString
+registrationApprovalName registry key holding initialDatum deposit =
+    nameBytes
+        ( Singular.approvalName
+            ( Singular.registrationPreimage
+                key
+                (singularIdentity registry)
+                (ledgerAddress holding)
+                (Singular.initialDatumHash initialDatum)
+                (V3.Lovelace deposit)
+            )
+        )
+  where
+    ledgerAddress (PlutusAddress payment stake) = V3.Address (credential payment) (V3.StakingHash . credential <$> stake)
+    credential = \case
+        KeyCredential hash -> V3.PubKeyCredential (V3.PubKeyHash (toBuiltin hash))
+        ScriptCredential hash -> V3.ScriptCredential (V3.ScriptHash (toBuiltin hash))
 
 -- | The name of the state token of the registry created by spending the input, as Singular names it.
 stateTokenNameOfInput :: TxIn -> ByteString

@@ -43,10 +43,13 @@ import Cardano.Ledger.Hashes (ScriptHash (..), unsafeMakeSafeHash)
 import Cardano.Ledger.Mary.Value (AssetName (..), PolicyID (..))
 import Cardano.Ledger.TxIn (TxId (..), TxIn (..))
 import Cardano.Ledger.Val (inject)
+import Codec.Serialise (deserialise)
+import Control.Monad (forM_)
 import Data.ByteArray.Encoding (Base (Base16), convertFromBase, convertToBase)
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
 import Data.ByteString.Char8 qualified as B8
+import Data.ByteString.Lazy qualified as BL
 import Data.ByteString.Short qualified as SBS
 import Data.List (isPrefixOf, tails)
 import Data.Maybe (fromMaybe)
@@ -289,9 +292,9 @@ deposits = [("deposit-0", 0), ("deposit-2^40", 2 ^ (40 :: Int))]
 approvalKeys :: [(String, ByteString)]
 approvalKeys = [("key-1", "\x01"), ("key-32", ascending 32)]
 
-registrationApprovalsKeri :: Rows
-registrationApprovalsKeri =
-    [ (label, hexOf (K.registrationApprovalName (keriIdentity policy name) key address datum deposit))
+registrationApprovalsBuilt :: Rows
+registrationApprovalsBuilt =
+    [ (label, hexOf (Tx.registrationApprovalName (keriIdentity policy name) key address datum deposit))
     | (i, policy, name) <- take 3 identities
     , (k, key) <- approvalKeys
     , (h, address, _) <- holdings
@@ -316,9 +319,6 @@ terminationApprovalsKeri = [(i <> " " <> k, hexOf (K.terminationApprovalName (ke
 
 terminationApprovalsSingular :: Rows
 terminationApprovalsSingular = [(i <> " " <> k, nameHex (SP.approvalName (SP.terminationPreimage key (singularIdentity policy name)))) | (i, policy, name) <- identities, (k, key) <- approvalKeys]
-
-initialDatumHashesKeri :: Rows
-initialDatumHashesKeri = [(label, hexOf (K.initialDatumHash datum)) | (label, datum) <- initialDatums <> inlineDatums]
 
 initialDatumHashesSingular :: Rows
 initialDatumHashesSingular = [(label, hexOf (let V3.DatumHash hash = SP.initialDatumHash datum in fromBuiltin hash)) | (label, datum) <- initialDatums <> inlineDatums]
@@ -455,6 +455,14 @@ refusalHexRows =
 -- The families
 -- ---------------------------------------------------------------------------
 
+-- | The registration approvals of the Lean vectors (lean/application-vectors.json): name, key, the initial datum as canonical CBOR, deposit, the datum hash and the approval name.
+approvalVectors :: [(String, String, String, Integer, String, String)]
+approvalVectors =
+    [ ("approval", "454d4d6351746f714f6b41434c767973774a54465855516d52625a68577434414c6a6a68587a4c4768723550", "d87a9fd8799f582c454d4d6351746f714f6b41434c767973774a54465855516d52625a68577434414c6a6a68587a4c47687235500000d87980d879800a581d604d52575c61666b70757a7f84898e93989da2a7acb1b6bbc0c5cacfd4d87980d8799f9f58201f262d343b424950575e656c737a81888f969da4abb2b9c0c7ced5dce3eaf1f8ffd8799f01ff9f58203e454c535a61686f767d848b9299a0a7aeb5bcc3cad1d8dfe6edf4fb02091017ffd8799f01ff8000ffffff", 15, "0600c5de826967d04aef7aa9d986b5dc8be700398efb7239480083b399048c6e", "16df829c60f09d10b2ca9e94790ec5123c2d45a17c69e9a66800544620334784")
+    , ("approval-other-deposit", "454d4d6351746f714f6b41434c767973774a54465855516d52625a68577434414c6a6a68587a4c4768723550", "d87a9fd8799f582c454d4d6351746f714f6b41434c767973774a54465855516d52625a68577434414c6a6a68587a4c47687235500000d87980d879800a581d604d52575c61666b70757a7f84898e93989da2a7acb1b6bbc0c5cacfd4d87980d8799f9f58201f262d343b424950575e656c737a81888f969da4abb2b9c0c7ced5dce3eaf1f8ffd8799f01ff9f58203e454c535a61686f767d848b9299a0a7aeb5bcc3cad1d8dfe6edf4fb02091017ffd8799f01ff8000ffffff", 16, "0600c5de826967d04aef7aa9d986b5dc8be700398efb7239480083b399048c6e", "abd4ba9461adbba96c3190a5a3fc9220f660dc0d28b7a1dbd8cf2cbd262ec6e0")
+    , ("approval-other-aid", "4545426a795463564847555a4872523178337775784f7862727a48305f63476641594a4a51484d453350776f", "d87a9fd8799f582c4545426a795463564847555a4872523178337775784f7862727a48305f63476641594a4a51484d453350776f0000d87980d879800a581d604d52575c61666b70757a7f84898e93989da2a7acb1b6bbc0c5cacfd4d87980d8799f9f58201f262d343b424950575e656c737a81888f969da4abb2b9c0c7ced5dce3eaf1f8ffd8799f01ff9f58203e454c535a61686f767d848b9299a0a7aeb5bcc3cad1d8dfe6edf4fb02091017ffd8799f01ff8000ffffff", 15, "64663b92795e9684fc729721f4c59913a1d75aaadd71c8c5ddaf7f191b932ae1", "88c1f0f2bc435f053b72b40e56af1cbeadcb625a75f1427fc1e021ed3b4dedc7")
+    ]
+
 {- | The behaviour change of the stage, for input no ledger can have: a seed whose output index is outside 0..65535 (a ledger input's index is 16 bits) or whose
 transaction id is not 32 bytes is refused by name where its registry is derived, instead of being given a state token name for an output that cannot exist.
 -}
@@ -535,9 +543,9 @@ spec = describe "the registry's encoders give the recorded bytes" $ do
     singularOnly "F7 the leaves" leavesSingular goldenLeaves
     adapted "F8 the state policy" (statePoliciesBuilt registries) (statePoliciesSingular registries) goldenStatePolicies
     adapted "F8 the state address" (stateAddressesBuilt registries) (stateAddressesSingular registries) goldenStateAddresses
-    family "F9 the registration approvals" registrationApprovalsKeri registrationApprovalsSingular goldenRegistrationApprovals
+    adapted "F9 the registration approvals" registrationApprovalsBuilt registrationApprovalsSingular goldenRegistrationApprovals
     family "F9 the termination approvals" terminationApprovalsKeri terminationApprovalsSingular goldenTerminationApprovals
-    family "F9 the hash of an initial datum" initialDatumHashesKeri initialDatumHashesSingular goldenInitialDatumHashes
+    singularOnly "F9 the hash of an initial datum" initialDatumHashesSingular goldenInitialDatumHashes
     family "F10 an inline datum, written" inlineDatumsWrittenKeri inlineDatumsWrittenSingular goldenInlineDatumsWritten
     family "F10 an inline datum, read" inlineDatumsReadKeri inlineDatumsReadSingular goldenInlineDatumsRead
     family "F10 the Data of a value" dataOfValuesKeri dataOfValuesSingular goldenDataOfValues
@@ -546,6 +554,14 @@ spec = describe "the registry's encoders give the recorded bytes" $ do
     family "F11 the bytes of a script hash" scriptHashBytesKeri scriptHashBytesSingular goldenScriptHashBytes
     family "F12 the hexadecimal rendering of bytes" hexKeri hexSingular goldenHex
     heldTo "F12 the hexadecimal rendering in the refusal of a registry the blueprint does not derive" refusalHexRows goldenRefusalHexes
+    describe "the Lean registration approval vectors" $
+        forM_ approvalVectors $ \(name, key, datumHex, deposit, datumHash, approval) ->
+            it ("the approval of the vector " <> name) $ do
+                let datum = deserialise (BL.fromStrict (fromHex datumHex)) :: Data
+                    registry = K.RegistryIdentity (fromHex "70757a7f84898e93989da2a7acb1b6bbc0c5cacfd4d9dee3e8edf2f7") (fromHex "f89522d53ec5d471859825a00c59836263130e8cc4a59015a944371049139daf")
+                    holding = K.unstakedAddress (K.ScriptCredential (fromHex "bcc1c6cbd0d5dadfe4e9eef3f8fd02070c11161b20252a2f34393e43"))
+                hexOf (let V3.DatumHash hash = SP.initialDatumHash datum in fromBuiltin hash) `shouldBe` datumHash
+                hexOf (Tx.registrationApprovalName registry (fromHex key) holding datum deposit) `shouldBe` approval
     seedExamples
 
 goldenStateTokenNames :: Rows

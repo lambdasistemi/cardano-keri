@@ -23,9 +23,7 @@ module Cardano.KERI.AID.Application (
     -- * Token names
     stateTokenName,
     activeTokenName,
-    registrationApprovalName,
     terminationApprovalName,
-    initialDatumHash,
 
     -- * The records of the application address
     ApplicationParameters (..),
@@ -136,30 +134,6 @@ constructor 1): the asset the representative asset of the Lean identity is.
 activeTokenName :: RegistryIdentity -> ByteString -> ByteString
 activeTokenName registry key =
     roleName (Constr 1 [registryIdentityData registry, B key])
-
-{- | The hash of a holding's initial datum, as the registration approval commits
-it.
--}
-initialDatumHash :: Data -> ByteString
-initialDatumHash = blake2b_256 . canonicalCborData
-
-{- | The name of the approval of a registration under the application policy
-(preimage constructor 3): the registry, the key, the address the holding sits
-at, the hash of its initial datum and the deposit it holds.
--}
-registrationApprovalName ::
-    RegistryIdentity -> ByteString -> PlutusAddress -> Data -> Integer -> ByteString
-registrationApprovalName registry key holdingAddress initialDatum deposit =
-    roleName
-        ( Constr
-            3
-            [ registryIdentityData registry
-            , B key
-            , addressData holdingAddress
-            , B (initialDatumHash initialDatum)
-            , I deposit
-            ]
-        )
 
 {- | The name of the approval of a termination (preimage constructor 4): the
 registry and the key.

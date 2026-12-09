@@ -34,8 +34,8 @@ use cardano_keri/application/held.{Configuration, RegistrationData}
 use cardano_keri/application/registration.{registration_approval}
 use cardano_keri/application/row_vectors as rows
 use cardano_keri/checkpoint/datum.{Live}
+use cardano_keri/testing/keri_application_fixture.{template_input}
 use keri_application
-use keri_application_fixture.{template_input}
 use keri_application_requests.{
   Booking, Fold, Return, Termination, active_of, app_address, application,
   approval_of, attestation_policy, booking, booking_tx, checkpoint_address,

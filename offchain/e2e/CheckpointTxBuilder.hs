@@ -72,7 +72,7 @@ import Cardano.Crypto.DSIGN (
 import Cardano.Crypto.DSIGN.Ed25519 (Ed25519DSIGN)
 import Cardano.Crypto.Hash (hashFromBytes, hashToBytes)
 import Cardano.Crypto.Seed (mkSeedFromBytes)
-import Cardano.KERI.AID.Application (Action (..), ApplicationParameters (..), Change (..), OutputReference (..), RegistrationData (..), RegistryIdentity (..), SpendAction (..), StateMint (..), actionData, activeLeaf, spendActionData, stateDatumData, stateMintData, stateSpendData, stateTokenName, terminalLeaf, terminationApprovalName)
+import Cardano.KERI.AID.Application (Action (..), ApplicationParameters (..), Change (..), OutputReference (..), RegistrationData (..), RegistryIdentity (..), SpendAction (..), StateMint (..), actionData, activeLeaf, spendActionData, stateMintData, stateSpendData, stateTokenName, terminalLeaf, terminationApprovalName)
 import Cardano.KERI.AID.Application.StateTemplate (stateTemplate)
 import Cardano.KERI.AID.Blake3.Checkpoint (blake3Hash)
 import Cardano.KERI.AID.CESR (Primitive (..), parsePrimitive, qb64Aid, qb64Verkey)
@@ -385,6 +385,7 @@ import Singular.CLI.Vault (VaultRefusal (..), createVaultFile, renderVaultRefusa
 import Singular.Registry.Bundle (Bundle (..), BundleTransaction (..), checkBundle, decodeBundle, decodeTransactionEnvelope)
 import Singular.Registry.LedgerProvider (Asset)
 import Singular.Registry.StateToken (parseStateToken, renderStateToken)
+import Singular.State.Records (stateDatum)
 import System.Directory qualified as Dir
 import System.Environment (getEnvironment, lookupEnv, setEnv, unsetEnv)
 import System.Exit (ExitCode (..))
@@ -5359,7 +5360,7 @@ registryJourney env = do
     unless (extractDatum checkpointOut == Just (V2 (checkpointFacts checkpoint))) $
         fail "the delivered checkpoint does not carry the initial datum of the request"
     (_, stateAfter) <- currentState env
-    unless (rawInlineData stateAfter == Just (stateDatumData (snd (registryProof [] [] key)))) $
+    unless (rawInlineData stateAfter == Just (stateDatum (snd (registryProof [] [] key)))) $
         fail "the registry's root is not the root of the one registered key"
     dbg ("delivered checkpoint " <> show checkpointIn)
     -- a second identity, booked and left unfolded
@@ -5501,7 +5502,7 @@ duplicateRegistrationJourney env (heldIn, heldOut) heldKey fixture = do
     unless (upperPosixMs (bookingValidity firstBooking) < lowerPosixMs firstValidity) $
         fail "the first fold did not come after its booking"
     (_, stateAfter) <- currentState env
-    let rootAfter = stateDatumData (registryRoot [heldKey, newKey])
+    let rootAfter = stateDatum (registryRoot [heldKey, newKey])
         unchangedAfter what = do
             -- both checkpoints and the registry's root are as the first fold left them
             held <-
@@ -5811,7 +5812,7 @@ buildTerminationFoldTx env plan budgets = do
         withinSecs 30 (label <> ": query wallet") $
             queryUTxOs (envProvider env) (partyAddr party)
     stateUtxo <- maybe (currentState env) pure (tfState plan)
-    when (rawInlineData (snd stateUtxo) /= Just (stateDatumData (registryRootOf (tfActive plan) (tfTerminated plan)))) $
+    when (rawInlineData (snd stateUtxo) /= Just (stateDatum (registryRootOf (tfActive plan) (tfTerminated plan)))) $
         throwIO TerminationKeysAreNotTheRegistry
     (feeUtxo, collateral) <- pickDisjoint wallet []
     applicationRef <- applicationReferenceOf env
@@ -5830,7 +5831,7 @@ buildTerminationFoldTx env plan budgets = do
                     (stateOutBefore ^. coinTxOutL)
                     (tokenValue (statePolicyId env) (stateTokenName (registrySeed env)) 1)
                 )
-                & datumTxOutL .~ mkInlineDatum (stateDatumData newRoot)
+                & datumTxOutL .~ mkInlineDatum (stateDatum newRoot)
         changeCoin =
             unCoin (requestOut ^. coinTxOutL)
                 + unCoin (feeOut ^. coinTxOutL)
@@ -6145,7 +6146,7 @@ terminationJourney env observe = do
         )
     let approval = terminationApprovalOf env key
         activeName = activeTokenName (registryIdentity env) key
-        rootBefore = stateDatumData (registryRootOf [key] [])
+        rootBefore = stateDatum (registryRootOf [key] [])
     (_, stateOutBefore) <- currentState env
     unless (rawInlineData stateOutBefore == Just rootBefore) $
         fail "the registry's root is not the root of the one registered key"
@@ -6307,7 +6308,7 @@ terminalReadback env key request foldTxId booker folder folderCoinBefore = do
             (envProvider env)
             foldTxId
             [0]
-            (\out -> rawInlineData out == Just (stateDatumData (registryRootOf [] [key])))
+            (\out -> rawInlineData out == Just (stateDatum (registryRootOf [] [key])))
     unless (isJust settled) $
         fail "the registry's root is not the tree with the key's terminal leaf"
     mapM_
@@ -7062,7 +7063,7 @@ registryDeployJourney timing startedAt socket lsq ltxs = do
     unless (holdsRegistrationToken env fixture checkpointOut) $
         fail "the delivered checkpoint does not hold the active token of its AID"
     (_, stateAfter) <- currentState env
-    unless (rawInlineData stateAfter == Just (stateDatumData (snd (registryProof [] [] key)))) $
+    unless (rawInlineData stateAfter == Just (stateDatum (snd (registryProof [] [] key)))) $
         fail "the registry's root is not the root of the one registered key"
     deployerFolded <- walletLovelace provider genesisAddr
     folderAfter <- walletLovelace provider folderAddress
@@ -7450,7 +7451,7 @@ registryBookingJourney foldKey _startMs socket lsq ltxs = do
     unless (rawInlineData delivered == Just (requestInitialDatum firstBooking)) $ fail "the delivered checkpoint does not carry the committed datum"
     unless (holdsRegistrationToken env0 export delivered) $ fail "the delivered checkpoint does not hold the active token"
     stateOutputs <- withinSecs 30 "query the registry state" (queryUTxOs provider (Tx.stateAddress (deploymentOf env0)))
-    unless (any (\(_, out) -> rawInlineData out == Just (stateDatumData (registryRoot [key]))) stateOutputs) $
+    unless (any (\(_, out) -> rawInlineData out == Just (stateDatum (registryRoot [key]))) stateOutputs) $
         fail "the registry's root is not the root of the one registered key"
     -- a vault the passphrase on descriptor 0 does not open: Singular's own refusal, before any transaction
     when (foldKey == FoldWithVault) $
@@ -7990,7 +7991,7 @@ registryExternalJourney _startMs socket lsq ltxs = do
     unless (unCoin (delivered ^. coinTxOutL) == requestDeposit firstBooking) $ fail "the delivered checkpoint does not hold the committed deposit"
     unless (rawInlineData delivered == Just (requestInitialDatum firstBooking)) $ fail "the delivered checkpoint does not carry the committed datum"
     stateOutputs <- withinSecs 30 "query the registry state" (queryUTxOs provider (Tx.stateAddress (deploymentOf env0)))
-    unless (any (\(_, out) -> rawInlineData out == Just (stateDatumData (registryRoot [key]))) stateOutputs) $
+    unless (any (\(_, out) -> rawInlineData out == Just (stateDatum (registryRoot [key]))) stateOutputs) $
         fail "the registry's root is not the root of the one registered key"
     -- after the deadline of the second booking a third wallet returns it, signed offline: the refund address receives everything but the tip
     secondOutput <- read' secondRef

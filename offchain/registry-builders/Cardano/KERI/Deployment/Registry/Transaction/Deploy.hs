@@ -14,7 +14,7 @@ module Cardano.KERI.Deployment.Registry.Transaction.Deploy (
     createConfiguration,
 ) where
 
-import Cardano.KERI.AID.Application (Action (..), ApplicationParameters (..), Credential (..), HeldDatum (..), StateMint (..), actionData, heldDatumData, stateDatumData, stateMintData, stateTokenName)
+import Cardano.KERI.AID.Application (Action (..), ApplicationParameters (..), Credential (..), HeldDatum (..), StateMint (..), actionData, heldDatumData, stateMintData, stateTokenName)
 import Cardano.KERI.AID.E2E.Datum (mkInlineDatum, rawInlineData)
 import Cardano.KERI.AID.E2E.Mpf (emptyRoot)
 import Cardano.KERI.Deployment.Registry (RegistryTerms (..))
@@ -75,6 +75,7 @@ import Data.Set qualified as Set
 import Lens.Micro ((&), (.~), (^.))
 import PlutusCore.Data (Data (..))
 import PlutusCore.Data qualified as PLC
+import Singular.State.Records (stateDatum)
 
 {- | Publish the template of the state script: an output holding the given
 lovelace whose inline datum is the template bytes, referenced by the genesis.
@@ -226,7 +227,7 @@ createConfiguration end parameters deployment references payer seedUtxo configur
         mkBasicTxOut
             (stateAddress deployment)
             (MaryValue (Coin recordLovelace) stateMinted)
-            & datumTxOutL .~ mkInlineDatum (stateDatumData emptyRoot)
+            & datumTxOutL .~ mkInlineDatum (stateDatum emptyRoot)
     configOut =
         mkBasicTxOut
             (applicationAddress deployment)

@@ -22,7 +22,7 @@ module Cardano.KERI.AID.E2E.RegistrationFold (
     registryProof,
 ) where
 
-import Cardano.KERI.AID.Application (ApplicationParameters (..), Change (..), RegistrationData (..), SpendAction (..), StateMint (..), activeLeaf, spendActionData, stateDatumData, stateMintData, stateSpendData, stateTokenName, terminalLeaf)
+import Cardano.KERI.AID.Application (ApplicationParameters (..), Change (..), RegistrationData (..), SpendAction (..), StateMint (..), activeLeaf, spendActionData, stateMintData, stateSpendData, stateTokenName, terminalLeaf)
 import Cardano.KERI.AID.Checkpoint.Wire (asPlcData)
 import Cardano.KERI.AID.E2E.Datum (mkInlineDatum, rawInlineData)
 import Cardano.KERI.AID.E2E.FoldGuard (FoldRefusal (..), foldRefusal)
@@ -69,6 +69,7 @@ import Data.Set qualified as Set
 import Lens.Micro ((&), (.~), (^.))
 import PlutusCore.Data (Data (..))
 import PlutusCore.Data qualified as PLC
+import Singular.State.Records (stateDatum)
 
 {- | The fold of a booked request into the registry by a party: the state script inserts
 the key, the application burns the approval and the holding is delivered to the
@@ -126,7 +127,7 @@ foldRegistration parameters deployment references plan budgets = do
                 (stateOutBefore ^. coinTxOutL)
                 (tokenValue (statePolicyId deployment) (stateTokenName (seedOf deployment)) 1)
             )
-            & datumTxOutL .~ mkInlineDatum (stateDatumData newRoot)
+            & datumTxOutL .~ mkInlineDatum (stateDatum newRoot)
     cost = registrationCost (parametersOf deployment)
     (proofSteps, newRoot) = registryProof (foldRegistered plan) (foldTerminated plan) key
     resolved =
@@ -200,7 +201,7 @@ foldGuard registered terminated key stateOut =
     case foldRefusal registered terminated key of
         Just refusal -> Left (FoldRefusedBy refusal)
         Nothing
-            | rawInlineData stateOut /= Just (stateDatumData (registryRootOf registered terminated)) ->
+            | rawInlineData stateOut /= Just (stateDatum (registryRootOf registered terminated)) ->
                 Left (FoldRefusedBy KeysAreNotTheRegistry)
             | otherwise -> Right ()
 

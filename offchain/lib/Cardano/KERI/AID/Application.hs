@@ -44,7 +44,6 @@ module Cardano.KERI.AID.Application (
     -- * The registry's state script
     stateProgram,
     statePolicy,
-    stateDatumData,
     StateMint (..),
     stateMintData,
     Change (..),
@@ -303,10 +302,6 @@ program, which is also the credential of the state address.
 statePolicy :: ByteString -> ByteString -> ByteString
 statePolicy template applicationPolicy =
     digest (Proxy @Blake2b_224) ("\x03" <> stateProgram template applicationPolicy)
-
--- | The datum of the state output: the root of the registry's keys.
-stateDatumData :: ByteString -> Data
-stateDatumData root = Constr 0 [B root]
 
 -- | The redeemer of the state policy.
 data StateMint

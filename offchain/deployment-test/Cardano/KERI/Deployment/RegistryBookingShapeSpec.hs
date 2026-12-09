@@ -40,7 +40,7 @@ module Cardano.KERI.Deployment.RegistryBookingShapeSpec (
     firstRecord,
 ) where
 
-import Cardano.KERI.AID.Application (Action (..), ApplicationParameters (..), Change (..), RegistrationData (..), actionData, activeLeaf, stateDatumData, stateSpendData)
+import Cardano.KERI.AID.Application (Action (..), ApplicationParameters (..), Change (..), RegistrationData (..), actionData, activeLeaf, stateSpendData)
 import Cardano.KERI.AID.Checkpoint.Datum (CheckpointDatum (..), CheckpointDatumV2 (..), KeyMaterial (..), KeyStateView (..), checkpointDatumFromData)
 import Cardano.KERI.AID.Checkpoint.Registration (RegistrationEvidence (..))
 import Cardano.KERI.AID.Checkpoint.Threshold (Threshold (..), Weight (..))
@@ -123,6 +123,7 @@ import PlutusCore.Data qualified as PLC
 import Singular.Registry.Evidence (Evidenced (..), NoWitness)
 import Singular.Registry.LedgerProvider (Session (..), TipObservation (..))
 import Singular.State.Fold (FoldFailure (..), FoldResult (..))
+import Singular.State.Records (stateDatum)
 import Test.Hspec (Spec, describe, it, shouldBe, shouldNotBe, shouldSatisfy)
 
 -- | The shapes of the requests a scenario books: an export and the deposit its request commits.
@@ -411,7 +412,7 @@ spec = describe "#559 the booking transaction of interface v3" $ do
                             ]
                         )
                     )
-            [datumOf out | out <- outputsOf tx, datumOf out == Just (stateDatumData (Trie.rootOf tree))]
+            [datumOf out | out <- outputsOf tx, datumOf out == Just (stateDatum (Trie.rootOf tree))]
                 `shouldSatisfy` ((== 1) . length)
         it "pays the committed holding, donates the registration cost, reads the configuration by reference and keeps every lovelace" $ do
             s <- scenarioOf single

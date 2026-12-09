@@ -213,9 +213,6 @@ configurationTokenNamesSingular = [(i, nameHex (SP.configurationTokenName (singu
 -- F3: the state datum
 -- ---------------------------------------------------------------------------
 
-stateDatumsKeri :: Rows
-stateDatumsKeri = [(label, dataHex (K.stateDatumData root)) | (label, root) <- hash32]
-
 stateDatumsSingular :: Rows
 stateDatumsSingular = [(label, dataHex (SRec.stateDatum root)) | (label, root) <- hash32]
 
@@ -520,7 +517,7 @@ spec = describe "the registry's encoders give the recorded bytes" $ do
         it "the configuration token is named from the registry" $
             nameHex (SP.configurationTokenName (singularIdentity (fromHex "70757a7f84898e93989da2a7acb1b6bbc0c5cacfd4d9dee3e8edf2f7") (fromHex "f89522d53ec5d471859825a00c59836263130e8cc4a59015a944371049139daf")))
                 `shouldBe` "bbb895f9594c6a51a81fae044cfbc4549f82e213e22808b7f5bcf557260d535c"
-    family "F3 the state datum" stateDatumsKeri stateDatumsSingular goldenStateDatums
+    singularOnly "F3 the state datum" stateDatumsSingular goldenStateDatums
     family "F4 the redeemers of the state policy" mintRedeemersKeri mintRedeemersSingular goldenMintRedeemers
     family "F5 the redeemer of the state spend" foldRedeemersKeri foldRedeemersSingular goldenFoldRedeemers
     family "F6 the empty root" emptyRootKeri emptyRootSingular goldenEmptyRoot

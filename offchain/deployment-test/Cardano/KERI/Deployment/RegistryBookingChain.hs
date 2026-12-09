@@ -82,7 +82,7 @@ module Cardano.KERI.Deployment.RegistryBookingChain (
 ) where
 
 import Cardano.Crypto.Hash (hashFromBytes, hashToBytes)
-import Cardano.KERI.AID.Application (RegistrationData, RegistryIdentity (..), activeLeaf, stateDatumData, stateTokenName, terminalLeaf)
+import Cardano.KERI.AID.Application (RegistrationData, RegistryIdentity (..), activeLeaf, stateTokenName, terminalLeaf)
 import Cardano.KERI.AID.Application.StateTemplate (stateTemplate)
 import Cardano.KERI.AID.Checkpoint.Datum (CheckpointDatumV2 (..), liveOfKeyState)
 import Cardano.KERI.AID.Consumer (Release (..))
@@ -97,6 +97,7 @@ import Cardano.KERI.Deployment.Registry.Deploy (DeployRequest (..), Deployed (..
 import Cardano.KERI.Deployment.Registry.Files (ReferenceRecord (..), ScriptReference (..))
 import Cardano.KERI.Deployment.Registry.Register (RegisterRequest (..))
 import Cardano.KERI.Deployment.Registry.Transaction.Types (activeTokenName)
+import Singular.State.Records (stateDatum)
 
 import Cardano.KERI.Deployment.Registry.Transaction.Register qualified as Tx
 import Cardano.KERI.Deployment.Registry.Transaction.Registration qualified as Tx
@@ -492,7 +493,7 @@ setRegistryRoot :: World -> [ByteString] -> [ByteString] -> IO ()
 setRegistryRoot world active terminal =
     modifyIORef' (worldChain world) $ \chain -> case stateAt world chain of
         Just (ref, out) ->
-            chain{chainOutputs = Map.insert ref (out & datumTxOutL .~ mkInlineDatum (stateDatumData (registryRootOf active terminal))) (chainOutputs chain)}
+            chain{chainOutputs = Map.insert ref (out & datumTxOutL .~ mkInlineDatum (stateDatum (registryRootOf active terminal))) (chainOutputs chain)}
         Nothing -> chain
 
 {- | The world as it is after another party's fold: the registry's state is a new
@@ -506,7 +507,7 @@ moveRegistryRoot world active chain = case stateAt world chain of
                 { chainOutputs =
                     Map.insert
                         moved
-                        (out & datumTxOutL .~ mkInlineDatum (stateDatumData (registryRootOf active [])))
+                        (out & datumTxOutL .~ mkInlineDatum (stateDatum (registryRootOf active [])))
                         (Map.delete ref (chainOutputs chain))
                 }
     Nothing -> chain

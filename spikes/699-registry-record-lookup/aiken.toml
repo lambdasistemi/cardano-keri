@@ -1,0 +1,17 @@
+name = "lambdasistemi/registry-record-lookup-spike"
+version = "0.0.0"
+compiler = "v1.1.23"
+plutus = "v3"
+description = "Measurement spike for cardano-keri#699: find a registry record by its marker token among the reference inputs and read two fields of its datum. Not a shipped validator."
+
+[repository]
+user = "lambdasistemi"
+project = "cardano-keri"
+platform = "github"
+
+[[dependencies]]
+name = "aiken-lang/stdlib"
+version = "v2.2.0"
+source = "github"
+
+[config]

@@ -948,6 +948,7 @@ test-suite e2e-tests
     CheckpointTxBuilder
     ConsumerE2ESpec
     Paths_cardano_keri
+    ReferenceInputMarginsE2ESpec
     RegistryDeployE2ESpec
 
   build-depends:
@@ -969,6 +970,7 @@ test-suite e2e-tests
     , cardano-ledger-conway
     , cardano-ledger-core
     , cardano-ledger-mary
+    , cardano-ledger-shelley
     , cardano-node-clients
     , cardano-node-clients:devnet
     , cardano-slotting

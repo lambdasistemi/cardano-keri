@@ -1121,6 +1121,41 @@
                 cp plutus.json "$out"
               '';
             };
+            # #699: the blueprint of the registry-record lookup spike (`spikes/699-registry-record-lookup`), compiled by the repository's pinned
+            # aiken from its tracked sources and the standard library vendored above. A measurement fixture: no shipped script depends on it.
+            recordLookupBlueprint = pkgs.stdenvNoCC.mkDerivation {
+              name = "keri-record-lookup-spike-blueprint";
+              dontUnpack = true;
+              nativeBuildInputs = [ aikenPkgs.aiken ];
+              buildPhase = ''
+                export HOME="$TMPDIR"
+                cp -rL ${recordLookupSource}/. ./work
+                chmod -R +w ./work
+                mkdir -p ./work/build/packages
+                cp ${recordLookupPackagesToml} ./work/build/packages/packages.toml
+                cp -rL ${aikenStdlib} ./work/build/packages/aiken-lang-stdlib
+                chmod -R +w ./work/build
+                cd ./work
+                aiken build -t silent
+              '';
+              installPhase = ''
+                cp plutus.json "$out"
+              '';
+            };
+            recordLookupSource = pkgs.lib.cleanSourceWith {
+              name = "keri-record-lookup-spike-src";
+              src = ../spikes/699-registry-record-lookup;
+              filter = path: _type:
+                let name = baseNameOf (toString path);
+                in name != "build" && name != "plutus.json";
+            };
+            recordLookupPackagesToml = pkgs.writeText "packages.toml" ''
+              [[packages]]
+              name = "aiken-lang/stdlib"
+              version = "v2.2.0"
+              requirements = []
+              source = "github"
+            '';
             # #589: the onchain project with its four packages staged exactly as the
             # blueprint derivation stages them, for the generated admission tests
             # (`aiken check`, no network).
@@ -1575,6 +1610,7 @@
                 ${if shard.cage or false then cageEnvironment else registryEnvironment}
                 ${pkgs.lib.optionalString (shard ? genesis) ''export E2E_GENESIS_DIR="${shard.genesis}"''}
                 ${pkgs.lib.optionalString (shard ? protocol11) ''export E2E_GENESIS_DIR_PROTOCOL_11="${shard.protocol11}"''}
+                ${pkgs.lib.optionalString (shard ? environment) shard.environment}
                 cd "${inputs.cardano-node-clients}"
                 exec e2e-tests --fail-on=empty ${
                   pkgs.lib.concatMapStringsSep " " (m: "--match ${pkgs.lib.escapeShellArg m}") shard.matches
@@ -1614,6 +1650,8 @@
                   reason = "run by nix run .#follower-e2e (just ci-live), not by a hosted job"; }
                 { fragment = "#351 measurement: ";
                   reason = "a timing measurement, run by nix run .#e2e-registry-timing"; }
+                { fragment = "#699 measurement: ";
+                  reason = "a measurement of the margins of a rotation and a freeze with one more reference input, run by nix run .#e2e-reference-input-margins"; }
                 { fragment = "#607 the signed exports of the spellings keripy admits";
                   reason = "run by no job and no app: https://github.com/lambdasistemi/cardano-keri/issues/642"; }
               ]);
@@ -1655,6 +1693,14 @@
               ${pkgs.jq}/bin/jq -S 'del(.slotLength, .activeSlotsCoeff)' "$target" > target.rest
               cmp source.rest target.rest
             '';
+            # #699, tool and not a guarantee: the margins of a rotation and a freeze with one more reference input, on the chain of the checkpoint
+            # journeys. It is none of the shards (the coverage check lists its examples as excluded) and not part of checks.e2e; the output is printed
+            # in full and `nix run .#e2e-reference-input-margins` measures. The blueprint of the lookup spike is the one the example loads.
+            referenceInputMarginsRunner = shardProgram "reference-input-margins" {
+              matches = [ "#699 measurement: " ];
+              genesis = "${checkpointGenesis}/genesis";
+              environment = ''export KERI_RECORD_LOOKUP_BLUEPRINT="${recordLookupBlueprint}"'';
+            };
             # Tool, not a guarantee: the registry deploy journey at that timing.
             # Not part of checks.e2e; `nix run .#e2e-registry-timing` measures.
             timingRunner = pkgs.writeShellApplication {
@@ -1815,6 +1861,7 @@
               deploymentTestsRunner derivedControls runner followerRunner check
               shardPrograms shardChecks shardCoverage
               sweepRunner sweepConsistency timingRunner deployRoutesRunner
+              referenceInputMarginsRunner recordLookupBlueprint
               independentRegisterRunner keripyAdmissionCheck
               testReleaseBlueprint testReleaseCheck;
           });
@@ -2389,6 +2436,7 @@
             e2e-sweep = e2eWiring.sweepRunner;
             follower-e2e = e2eWiring.followerRunner;
             e2e-registry-timing = e2eWiring.timingRunner;
+            e2e-reference-input-margins = e2eWiring.referenceInputMarginsRunner;
             plutus-blueprint = e2eWiring.blueprint;
             s254r-derived-controls = e2eWiring.derivedControls;
           } // pkgs.lib.optionalAttrs (blasterWiring ? runner) {
@@ -2540,6 +2588,11 @@
             e2e-registry-timing = {
               type = "app";
               program = "${e2eWiring.timingRunner}/bin/e2e-registry-timing";
+            };
+            e2e-reference-input-margins = {
+              type = "app";
+              program =
+                "${e2eWiring.referenceInputMarginsRunner}/bin/e2e-reference-input-margins";
             };
             journey-deploy-routes = {
               type = "app";

@@ -1,6 +1,7 @@
 {-# LANGUAGE DataKinds #-}
 {-# LANGUAGE NumericUnderscores #-}
 {-# LANGUAGE OverloadedStrings #-}
+{-# LANGUAGE PatternSynonyms #-}
 {-# LANGUAGE TypeApplications #-}
 
 {- |
@@ -21,6 +22,7 @@ module CheckpointTxBuilder (
     CheckpointInput (..),
     RejectionEvidence,
     stagedCheckpointDevnet,
+    stagedProtectedCheckpointDevnet,
     stagedCheckpointDevnetSocket,
     advanceRejection,
     hashProofMintOldCostRejection,
@@ -42,6 +44,9 @@ module CheckpointTxBuilder (
     registryExternalJourney,
     registryExternalAdvanceJourney,
     largeDenominatorJourney,
+    referenceInputMarginsRotationFixture,
+    referenceInputMarginsRotationLargest,
+    referenceInputMarginsFreeze,
     spellingExportJourney,
     productionRegisterAdvanceScenario,
     productionRegisterConvictScenario,
@@ -270,6 +275,7 @@ import Cardano.Ledger.Api.Tx (mkBasicTx, txIdTx, witsTxL)
 import Cardano.Ledger.Api.Tx.Body (
     certsTxBodyL,
     collateralInputsTxBodyL,
+    collateralReturnTxBodyL,
     feeTxBodyL,
     inputsTxBodyL,
     mintTxBodyL,
@@ -277,6 +283,7 @@ import Cardano.Ledger.Api.Tx.Body (
     outputsTxBodyL,
     referenceInputsTxBodyL,
     reqSignerHashesTxBodyL,
+    totalCollateralTxBodyL,
     treasuryDonationTxBodyL,
     vldtTxBodyL,
     withdrawalsTxBodyL,
@@ -286,6 +293,7 @@ import Cardano.Ledger.Api.Tx.Out (
     addrTxOutL,
     coinTxOutL,
     datumTxOutL,
+    getMinCoinTxOut,
     mkBasicTxOut,
     referenceScriptTxOutL,
     valueTxOutL,
@@ -301,6 +309,7 @@ import Cardano.Ledger.BaseTypes (
 import Cardano.Ledger.Binary (decCBOR, decodeFullAnnotator, serialize)
 import Cardano.Ledger.Coin (Coin (..), unCoin)
 import Cardano.Ledger.Conway (ConwayEra)
+import Cardano.Ledger.Conway.PParams (ppMaxRefScriptSizePerTxG)
 import Cardano.Ledger.Conway.Scripts (ConwayPlutusPurpose (..))
 import Cardano.Ledger.Conway.TxCert (ConwayDelegCert (..), ConwayTxCert (..))
 import Cardano.Ledger.Core (
@@ -308,13 +317,14 @@ import Cardano.Ledger.Core (
     bodyTxL,
     eraProtVerHigh,
     eraProtVerLow,
+    fromNativeScript,
     hashScript,
     ppKeyDepositL,
     ppMaxTxSizeL,
  )
 import Cardano.Ledger.Credential (Credential (..), StakeReference (..))
 import Cardano.Ledger.Hashes (ScriptHash (..), extractHash, unsafeMakeSafeHash)
-import Cardano.Ledger.Keys (KeyHash (..))
+import Cardano.Ledger.Keys (KeyHash (..), asWitness)
 import Cardano.Ledger.Mary.Value (
     AssetName (..),
     MaryValue (..),
@@ -323,6 +333,7 @@ import Cardano.Ledger.Mary.Value (
  )
 import Cardano.Ledger.Plutus.ExUnits (ExUnits (..))
 import Cardano.Ledger.Plutus.Language (Language (PlutusV3))
+import Cardano.Ledger.Shelley.Scripts (pattern RequireSignature)
 import Cardano.Ledger.TxIn (TxId (..), TxIn (..))
 import Cardano.Node.Client.E2E.Devnet (withCardanoNode)
 import Cardano.Node.Client.E2E.Governance (enactPV11Transition)
@@ -362,6 +373,7 @@ import Cardano.Tx.Balance (
     balanceTx,
     balanceTxWith,
     computeScriptIntegrity,
+    refScriptsSize,
  )
 import Codec.Binary.Bech32 qualified as Bech32
 import Control.Applicative ((<|>))
@@ -523,7 +535,16 @@ pollAttempts :: Int
 pollAttempts = 40
 
 stagedCheckpointDevnet :: (CheckpointEnv -> IO ()) -> IO ()
-stagedCheckpointDevnet action = do
+stagedCheckpointDevnet = stagedCheckpointDevnetWith checkpointJourneyTerms
+
+{- | The same chain with a protected registry: the terms of the checkpoint journeys with the bound of equivocating witnesses set to one, as the
+product deploys it (the registry holds its authenticated configuration, and every move reads it and carries the joint witness evidence).
+-}
+stagedProtectedCheckpointDevnet :: (CheckpointEnv -> IO ()) -> IO ()
+stagedProtectedCheckpointDevnet = stagedCheckpointDevnetWith checkpointJourneyTerms{registryMaxEquivocators = Just 1}
+
+stagedCheckpointDevnetWith :: RegistryTerms -> (CheckpointEnv -> IO ()) -> IO ()
+stagedCheckpointDevnetWith terms action = do
     hSetBuffering stdout LineBuffering
     hSetBuffering stderr LineBuffering
     blueprintPath <- resolveAttestedBlueprintPath
@@ -531,7 +552,7 @@ stagedCheckpointDevnet action = do
     withinSecs 600 "checkpoint withDevnet"
         $ withDevnetConfig
             defaultDevnetConfig{devnetTargetPV = PV11}
-        $ \lsq ltxs -> setupCheckpointEnv blueprintPath lsq ltxs action
+        $ \lsq ltxs -> setupCheckpointEnv terms blueprintPath lsq ltxs action
 
 {- | Like 'stagedCheckpointDevnet' but also hands the caller the devnet's real
 N2C socket path, needed by a consumer that brings its own client up against
@@ -558,7 +579,7 @@ stagedCheckpointDevnetSocket action = do
                 client <- async $ runNodeClient devnetMagic sock lsq ltxs
                 ( do
                         enactPV11Transition lsq ltxs
-                        setupCheckpointEnv blueprintPath lsq ltxs (action sock)
+                        setupCheckpointEnv checkpointJourneyTerms blueprintPath lsq ltxs (action sock)
                     )
                     `finally` cancel client
 
@@ -599,8 +620,8 @@ assertGenesisAdmitsValidityWindow variable = do
             )
 
 setupCheckpointEnv ::
-    FilePath -> LSQChannel -> LTxSChannel -> (CheckpointEnv -> IO a) -> IO a
-setupCheckpointEnv blueprintPath lsq ltxs action = do
+    RegistryTerms -> FilePath -> LSQChannel -> LTxSChannel -> (CheckpointEnv -> IO a) -> IO a
+setupCheckpointEnv terms blueprintPath lsq ltxs action = do
     let provider = mkN2CProvider lsq
     assertPV11Enacted provider
     assertLivePv11Boundary provider
@@ -610,7 +631,7 @@ setupCheckpointEnv blueprintPath lsq ltxs action = do
             queryUTxOs provider (seedAddress genesisAddr)
     seed <- requireJust "the registry seed output is absent" (listToMaybe seedUtxos)
     assertGenesisAdmitsValidityWindow "E2E_GENESIS_DIR"
-    attested <- mkCheckpointEnvAttested checkpointJourneyTerms blueprintPath lsq ltxs (fst seed)
+    attested <- mkCheckpointEnvAttested terms blueprintPath lsq ltxs (fst seed)
     let env = attested{envWideValiditySlots = checkpointValiditySlots}
     verifyRegisterScriptSizes env
     _ <- registerLifecycleStakeCredential env
@@ -8908,3 +8929,667 @@ largeDenominatorJourney env = do
         fail ("the largest booking that fits (" <> show cutoffBooking <> " digits) is below the limit the builder states (" <> show bookingDenominatorLimit <> ")")
     unless (cutoffMargin >= rotationDenominatorLimit) $
         fail ("the largest rotation that fits (" <> show cutoffMargin <> " digits) is below the limit the builder states (" <> show rotationDenominatorLimit <> ")")
+
+-- ---------------------------------------------------------------------------------------------------------------------
+-- #699: the margins of a rotation and a freeze with one more reference input
+-- ---------------------------------------------------------------------------------------------------------------------
+
+-- | The execution units of each redeemer of a transaction, by purpose.
+type MarginUnits = Map.Map (ConwayPlutusPurpose AsIx ConwayEra) ExUnits
+
+-- | The registry record the measurement places on the devnet: an output holding one marker token and an inline datum.
+data RegistryRecord = RegistryRecord
+    { rrOutput :: !(TxIn, TxOut ConwayEra)
+    , rrMarkerPolicy :: !PolicyID
+    , rrDatum :: !PLC.Data
+    }
+
+-- | The name of the marker token of the registry record.
+recordMarkerName :: ByteString
+recordMarkerName = "registry-record"
+
+{- | The datum of the record: the registry identity (the state policy and the registry's name), the state script hash, the
+application policy, the registry's seed reference and the checkpoint policy. The singular#855 record names the first
+three at least.
+-}
+registryRecordDatum :: CheckpointEnv -> PLC.Data
+registryRecordDatum env =
+    PLC.Constr
+        0
+        [ PLC.Constr 0 [PLC.B (registryStatePolicy (registryIdentity env)), PLC.B (registryName (registryIdentity env))]
+        , PLC.B (scriptHashBytes (envStateHash env))
+        , PLC.B (policyBytes (applicationPolicy env))
+        , PLC.Constr 0 [PLC.B (outputTransactionId (registrySeed env)), PLC.I (outputIndex (registrySeed env))]
+        , PLC.B (policyBytes (envCheckpointPolicy env))
+        ]
+
+-- | An output that may fund a transaction: lovelace alone, no datum, no reference script.
+plainFunding :: TxOut ConwayEra -> Bool
+plainFunding out =
+    out ^. referenceScriptTxOutL == SNothing
+        && out ^. datumTxOutL == Ledger.NoDatum
+        && (let MaryValue _ assets = out ^. valueTxOutL in assets == mempty)
+
+-- | Place the registry record on the devnet: one transaction mints the marker token under a native script of the owner's key and pays it, with the datum, to the owner's address.
+placeRegistryRecord :: CheckpointEnv -> IO RegistryRecord
+placeRegistryRecord env = do
+    params <- withinSecs 30 "record: query parameters" (queryProtocolParams (envProvider env))
+    wallet <- withinSecs 30 "record: query wallet" (queryUTxOs (envProvider env) (envOwner env))
+    funding <- requireJust "record: no plain wallet output funds the record" (largestFirst (filter (plainFunding . snd) wallet))
+    let script = fromNativeScript (RequireSignature (asWitness (keyHashFromSignKey genesisSignKey))) :: Script ConwayEra
+        policy = PolicyID (hashScript @ConwayEra script)
+        datum = registryRecordDatum env
+        marker = tokenValue policy recordMarkerName 1
+        withCoin coin =
+            mkBasicTxOut (envOwner env) (MaryValue (Coin coin) marker)
+                & datumTxOutL .~ mkInlineDatum datum
+        settle coin = max coin (unCoin (getMinCoinTxOut params (withCoin coin)))
+        out = withCoin (settle (settle (settle 0)))
+        body =
+            mkBasicTxBody
+                & outputsTxBodyL .~ StrictSeq.singleton out
+                & mintTxBodyL .~ marker
+        tx = mkBasicTx body & witsTxL . scriptTxWitsL .~ Map.singleton (hashScript script) script
+    balanced <- either (fail . ("record: balance failed: " <>) . show) (pure . balancedTx) (balanceTx params [funding] [] (envOwner env) tx)
+    txId <- submitSettling env "registry record placement" balanced
+    utxo <- pollOutput (envProvider env) txId [0] (const True) >>= requireJust "the registry record did not settle"
+    let datumBytes = BSL.length (serialize (eraProtVerLow @ConwayEra) (ledgerData datum))
+    dbg
+        ( "[#699] RECORD tx="
+            <> show txId
+            <> " lovelace="
+            <> show (unCoin (snd utxo ^. coinTxOutL))
+            <> " datum-cbor-bytes="
+            <> show datumBytes
+            <> " fields=(registry identity {state policy 28 B, name "
+            <> show (BS.length (registryName (registryIdentity env)))
+            <> " B}, state script hash 28 B, application policy 28 B, seed reference {tx id 32 B, index}, checkpoint policy 28 B)"
+            <> " marker="
+            <> show policy
+            <> "."
+            <> show recordMarkerName
+            <> " output-cbor-bytes="
+            <> show (BSL.length (serialize (eraProtVerLow @ConwayEra) (snd utxo)))
+        )
+    pure RegistryRecord{rrOutput = utxo, rrMarkerPolicy = policy, rrDatum = datum}
+
+-- | The lookup spike: the script of the Aiken project of the spike, as a script the ledger runs.
+data LookupSpike = LookupSpike
+    { lsScript :: !(Script ConwayEra)
+    , lsHash :: !ScriptHash
+    , lsProgramBytes :: !Int
+    }
+
+-- | Load the spike from the blueprint the variable names, and register its credential (its publish handler accepts the registration).
+loadLookupSpike :: CheckpointEnv -> IO LookupSpike
+loadLookupSpike env = do
+    path <- lookupEnv "KERI_RECORD_LOOKUP_BLUEPRINT" >>= maybe (fail "KERI_RECORD_LOOKUP_BLUEPRINT not set") pure
+    blueprint <- loadBlueprint path >>= either fail pure
+    program <- requireJust "the spike's blueprint has no record_lookup withdraw validator" (extractCompiledCodeExact "record_lookup.record_lookup.withdraw" blueprint)
+    let spike = LookupSpike (mkCageScript program) (computeScriptHash program) (SBS.length program)
+    _ <- registerObserverStakeCredential env (lsHash spike) (lsScript spike) Nothing "record_lookup"
+    dbg ("[#699] SPIKE script-hash=" <> show (lsHash spike) <> " program-bytes=" <> show (lsProgramBytes spike))
+    pure spike
+
+-- | What the lookup adds to a transaction: a zero withdrawal of the spike's credential, asking for the record by its marker.
+data LookupAddition = LookupAddition
+    { laSpike :: !LookupSpike
+    , laRecord :: !RegistryRecord
+    , laScanAll :: !Bool
+    }
+
+lookupPurpose :: ConwayPlutusPurpose AsIx ConwayEra
+lookupPurpose = ConwayRewarding (AsIx 0)
+
+lookupRedeemer :: CheckpointEnv -> LookupAddition -> PLC.Data
+lookupRedeemer env addition =
+    PLC.Constr
+        0
+        [ PLC.B (policyBytes (rrMarkerPolicy (laRecord addition)))
+        , PLC.B recordMarkerName
+        , PLC.B (scriptHashBytes (envStateHash env))
+        , PLC.B (policyBytes (applicationPolicy env))
+        , PLC.Constr (if laScanAll addition then 1 else 0) []
+        ]
+
+{- | The library's transaction with one more reference input and, optionally, the lookup, balanced again: the change output
+and the fee are removed and priced anew by the same balancer the library uses. Nothing else of the transaction changes.
+-}
+rebalanceWith ::
+    CheckpointEnv ->
+    MarginUnits ->
+    [(TxIn, TxOut ConwayEra)] ->
+    Maybe LookupAddition ->
+    ConwayTx ->
+    IO ConwayTx
+rebalanceWith env budgets extra addition built = do
+    params <- withinSecs 30 "rebalance: query parameters" (queryProtocolParams (envProvider env))
+    let body = built ^. bodyTxL
+        outs = toList (body ^. outputsTxBodyL)
+    spent <- Map.toList <$> withinSecs 30 "rebalance: query the inputs" (queryUTxOByTxIn (envProvider env) (body ^. inputsTxBodyL))
+    references <- Map.toList <$> withinSecs 30 "rebalance: query the reference inputs" (queryUTxOByTxIn (envProvider env) (body ^. referenceInputsTxBodyL))
+    unless (length spent == Set.size (body ^. inputsTxBodyL)) $ fail "rebalance: an input of the transaction is unknown to the node"
+    let Redeemers original = built ^. witsTxL . rdmrsTxWitsL
+        redeemers =
+            Redeemers $
+                maybe
+                    original
+                    (\a -> Map.insert lookupPurpose (ledgerData (lookupRedeemer env a), Map.findWithDefault scriptExUnits lookupPurpose budgets) original)
+                    addition
+        account spike = AccountAddress Testnet (AccountId (ScriptHashObj (lsHash spike)))
+        template =
+            built
+                & bodyTxL . inputsTxBodyL .~ Set.empty
+                & bodyTxL . outputsTxBodyL .~ StrictSeq.fromList (take (length outs - 1) outs)
+                & bodyTxL . feeTxBodyL .~ Coin 0
+                & bodyTxL . referenceInputsTxBodyL .~ (body ^. referenceInputsTxBodyL <> Set.fromList (map fst extra))
+                & bodyTxL . collateralReturnTxBodyL .~ SNothing
+                & bodyTxL . totalCollateralTxBodyL .~ SNothing
+                & bodyTxL . scriptIntegrityHashTxBodyL .~ computeScriptIntegrity (Set.singleton PlutusV3) params redeemers (TxDats mempty)
+                & bodyTxL . withdrawalsTxBodyL
+                    .~ maybe (body ^. withdrawalsTxBodyL) (\a -> Withdrawals (Map.singleton (account (laSpike a)) (Coin 0))) addition
+                & witsTxL . rdmrsTxWitsL .~ redeemers
+                & witsTxL . scriptTxWitsL %~ maybe id (\a -> Map.insert (lsHash (laSpike a)) (lsScript (laSpike a))) addition
+    result <-
+        either
+            (fail . ("rebalance: the balancer refused: " <>) . show)
+            pure
+            (balanceTxWith params spent (CollateralUtxos []) (references <> extra) (envOwner env) Nothing template)
+    pure (balancedTx result)
+
+-- | One measured transaction: the signed final body of a two-pass build, the units the node's evaluation gave it and the units it declares.
+data Measured = Measured
+    { mdSize :: !Int
+    , mdFee :: !Integer
+    , mdObserved :: !MarginUnits
+    , mdDeclared :: !MarginUnits
+    , mdReferenceBytes :: !Int
+    , mdReferences :: ![TxIn]
+    , mdLabels :: !(Map.Map (ConwayPlutusPurpose AsIx ConwayEra) String)
+    }
+
+-- | The script a redeemer runs, by its purpose in the transaction.
+purposeScriptName :: CheckpointEnv -> ConwayTx -> ConwayPlutusPurpose AsIx ConwayEra -> String
+purposeScriptName env tx purpose = case purpose of
+    ConwaySpending _ -> "checkpoint validator (spend)"
+    ConwayMinting (AsIx index) ->
+        let MultiAsset minted = tx ^. bodyTxL . mintTxBodyL
+            policy = Map.keys minted !! fromIntegral index
+         in if policy == PolicyID (artifactScriptHash (attestationChange (envPolicies env)))
+                then "change policy (mint)"
+                else
+                    if policy == PolicyID (artifactScriptHash (attestationFact (envPolicies env)))
+                        then "fact policy (mint)"
+                        else "mint of " <> show policy
+    ConwayRewarding _ -> "record lookup (zero withdrawal)"
+    other -> purposeName other
+
+addUnits :: MarginUnits -> ExUnits
+addUnits = foldr addExUnits (ExUnits 0 0) . Map.elems
+
+{- | Build a transaction as a submission does, without submitting: a discovery pass at the default budgets, the units the node
+evaluates, the final pass declaring them with the repository's margin, and the final body signed and evaluated again.
+-}
+measureTwoPass ::
+    CheckpointEnv ->
+    String ->
+    (MarginUnits -> IO (ConwayTx, Set.Set (ConwayPlutusPurpose AsIx ConwayEra))) ->
+    IO (Either String Measured)
+measureTwoPass env label build = do
+    outcome <- try @SomeException $ do
+        (discovery, expected) <- withinSecs 90 (label <> ": build discovery binding") (build Map.empty)
+        discoveryObserved <- withinSecs 120 (label <> ": evaluate discovery binding") (evaluateTx (envProvider env) (addKeyWitness genesisSignKey discovery))
+        discoveryUnits <- requireExactAllRight (label <> ": discovery") expected discoveryObserved
+        let finalBudgets = Map.map deterministicMargin discoveryUnits
+        (final, finalExpected) <- withinSecs 90 (label <> ": rebuild final binding") (build finalBudgets)
+        unless (finalExpected == expected) $ fail (label <> ": final purpose set changed after budget binding")
+        let signed = addKeyWitness genesisSignKey final
+            bytes = serialize (eraProtVerLow @ConwayEra) signed
+        finalObserved <- withinSecs 120 (label <> ": evaluate final binding") (evaluateTx (envProvider env) signed)
+        finalUnits <- requireExactAllRight (label <> ": final") expected finalObserved
+        references <-
+            Map.toList <$> withinSecs 30 (label <> ": query the reference inputs") (queryUTxOByTxIn (envProvider env) (final ^. bodyTxL . referenceInputsTxBodyL))
+        pure
+            Measured
+                { mdSize = fromIntegral (BSL.length bytes)
+                , mdFee = unCoin (final ^. bodyTxL . feeTxBodyL)
+                , mdObserved = finalUnits
+                , mdDeclared = finalBudgets
+                , mdReferenceBytes = refScriptsSize (final ^. bodyTxL . referenceInputsTxBodyL) references
+                , mdReferences = Set.toAscList (final ^. bodyTxL . referenceInputsTxBodyL)
+                , mdLabels = Map.fromSet (purposeScriptName env final) expected
+                }
+    pure (Bifunctor.first (\failure -> label <> ": " <> show failure) outcome)
+
+-- | The limits a margin is taken against, as the node states them.
+data MarginLimits = MarginLimits
+    { mlSize :: !Integer
+    , mlMemory :: !Integer
+    , mlSteps :: !Integer
+    , mlReferenceBytes :: !Integer
+    }
+
+readMarginLimits :: CheckpointEnv -> IO MarginLimits
+readMarginLimits env = do
+    params <- withinSecs 30 "limits: query parameters" (queryProtocolParams (envProvider env))
+    let ExUnits memory steps = params ^. ppMaxTxExUnitsL
+        limits =
+            MarginLimits
+                { mlSize = fromIntegral (params ^. ppMaxTxSizeL)
+                , mlMemory = toInteger memory
+                , mlSteps = toInteger steps
+                , mlReferenceBytes = fromIntegral (params ^. ppMaxRefScriptSizePerTxG)
+                }
+    dbg
+        ( "[#699] LIMITS devnet (read from the node): max-tx-size="
+            <> show (mlSize limits)
+            <> " max-tx-ex-units=("
+            <> show (mlMemory limits)
+            <> ","
+            <> show (mlSteps limits)
+            <> ") max-reference-script-bytes-per-tx="
+            <> show (mlReferenceBytes limits)
+        )
+    pure limits
+
+-- | A row of the margins table: what a variant of a transaction uses and what is left of each limit.
+reportMargin :: MarginLimits -> String -> String -> Int -> Int -> ExUnits -> ExUnits -> IO ()
+reportMargin limits name variant size referenceBytes observed declared =
+    dbg
+        ( "[#699] TABLE | "
+            <> name
+            <> " | "
+            <> variant
+            <> " | size "
+            <> show size
+            <> " (left "
+            <> show (mlSize limits - toInteger size)
+            <> ") | observed memory "
+            <> show (exMemory observed)
+            <> " (left "
+            <> show (mlMemory limits - exMemory observed)
+            <> ") steps "
+            <> show (exSteps observed)
+            <> " (left "
+            <> show (mlSteps limits - exSteps observed)
+            <> ") | declared memory "
+            <> show (exMemory declared)
+            <> " (left "
+            <> show (mlMemory limits - exMemory declared)
+            <> ") steps "
+            <> show (exSteps declared)
+            <> " (left "
+            <> show (mlSteps limits - exSteps declared)
+            <> ") | reference script bytes "
+            <> show referenceBytes
+            <> " (left "
+            <> show (mlReferenceBytes limits - toInteger referenceBytes)
+            <> ")"
+        )
+
+exMemory, exSteps :: ExUnits -> Integer
+exMemory (ExUnits memory _) = toInteger memory
+exSteps (ExUnits _ steps) = toInteger steps
+
+-- | The redeemers of a measured transaction, one line each.
+reportRedeemers :: String -> String -> Measured -> IO ()
+reportRedeemers name variant measured =
+    forM_ (Map.toList (mdObserved measured)) $ \(purpose, observed) ->
+        dbg
+            ( "[#699] REDEEMER | "
+                <> name
+                <> " | "
+                <> variant
+                <> " | "
+                <> Map.findWithDefault (show purpose) purpose (mdLabels measured)
+                <> " | observed "
+                <> showUnits observed
+                <> " | declared "
+                <> maybe "none" showUnits (Map.lookup purpose (mdDeclared measured))
+            )
+
+showUnits :: ExUnits -> String
+showUnits (ExUnits memory steps) = "memory " <> show memory <> " steps " <> show steps
+
+{- | The measurement of one move (a rotation or a freeze) of the attested generation: today, with the record as one more reference input,
+with the record and the lookup (early exit, and scanning the whole list), and the estimate of the generic shape: today and the record, with
+the lookup once for each of the checkpoint validator and the change policy.
+-}
+measureMargins ::
+    CheckpointEnv ->
+    String ->
+    RegistryRecord ->
+    LookupSpike ->
+    (MarginUnits -> IO (ConwayTx, Set.Set (ConwayPlutusPurpose AsIx ConwayEra))) ->
+    IO (Maybe (Measured, Measured, Measured, Measured))
+measureMargins env name record spike build = do
+    limits <- readMarginLimits env
+    -- the control of the re-balancing: with nothing added it gives back the very bytes the library built
+    (library, _) <- withinSecs 90 (name <> ": build the control") (build Map.empty)
+    again <- rebalanceWith env Map.empty [] Nothing library
+    let bytesOf = serialize (eraProtVerLow @ConwayEra)
+    unless (bytesOf again == bytesOf library) $
+        fail (name <> ": CONTROL FAILED: re-balancing the library's transaction without the record does not reproduce it (" <> show (BSL.length (bytesOf library), BSL.length (bytesOf again)) <> " bytes)")
+    dbg ("[#699] CONTROL " <> name <> ": re-balancing the library's transaction with nothing added reproduces it byte for byte (" <> show (BSL.length (bytesOf library)) <> " bytes unsigned)")
+    let withRecord budgets = do
+            (tx, expected) <- build budgets
+            tx' <- rebalanceWith env budgets [rrOutput record] Nothing tx
+            pure (tx', expected)
+        withLookup scanAll budgets = do
+            (tx, expected) <- build budgets
+            tx' <- rebalanceWith env budgets [rrOutput record] (Just (LookupAddition spike record scanAll)) tx
+            pure (tx', Set.insert lookupPurpose expected)
+        variants =
+            [ ("today", build)
+            , ("record input", withRecord)
+            , ("record input and lookup, early exit", withLookup False)
+            , ("record input and lookup, whole list", withLookup True)
+            ]
+    measured <- forM variants $ \(variant, builder) -> do
+        result <- measureTwoPass env (name <> " / " <> variant) builder
+        case result of
+            Left failure -> dbg ("[#699] FAILED " <> name <> " | " <> variant <> " | " <> failure) >> pure Nothing
+            Right m -> do
+                dbg
+                    ( "[#699] MEASURED | "
+                        <> name
+                        <> " | "
+                        <> variant
+                        <> " | size "
+                        <> show (mdSize m)
+                        <> " | fee "
+                        <> show (mdFee m)
+                        <> " | reference inputs "
+                        <> show (length (mdReferences m))
+                        <> " "
+                        <> show (mdReferences m)
+                        <> " | purposes "
+                        <> show (Map.elems (mdLabels m))
+                    )
+                reportRedeemers name variant m
+                reportMargin limits name variant (mdSize m) (mdReferenceBytes m) (addUnits (mdObserved m)) (addUnits (mdDeclared m))
+                pure (Just m)
+    case measured of
+        [Just today, Just withInput, Just early, Just whole] -> do
+            -- the generic shape: the record input as measured, and the lookup once for each script that would read the record
+            let lookupUnits m = Map.findWithDefault (ExUnits 0 0) lookupPurpose (mdObserved m)
+                readsRecord label = label `elem` ["checkpoint validator (spend)", "change policy (mint)"]
+                estimate lookupOf =
+                    Map.mapWithKey
+                        (\purpose units -> if readsRecord (Map.findWithDefault "" purpose (mdLabels withInput)) then addExUnits units (lookupOf withInput) else units)
+                        (mdObserved withInput)
+                estimateOf label lookupOf = do
+                    let observed = estimate lookupOf
+                        declared = Map.map deterministicMargin observed
+                    reportMargin limits name label (mdSize withInput) (mdReferenceBytes withInput + 2 * lsProgramBytes spike) (addUnits observed) (addUnits declared)
+            estimateOf "generic shape estimate, lookup early exit (record input + two lookups)" (const (lookupUnits early))
+            estimateOf "generic shape estimate, lookup whole list (record input + two lookups, upper bound)" (const (lookupUnits whole))
+            dbg ("[#699] LOOKUP " <> name <> " | early exit " <> showUnits (lookupUnits early) <> " | whole list " <> showUnits (lookupUnits whole))
+            pure (Just (today, withInput, early, whole))
+        _ -> pure Nothing
+
+{- | The joint-witness story the product's route reads: a keripy export of an inception with five witnesses and two later rotations.
+Its bytes are what the advance command is given.
+-}
+loadProtectedStory :: IO (ByteString, InceptionExport)
+loadProtectedStory = do
+    path <- getDataFileName "deployment-test/fixtures/keripy-joint-handover.cesr"
+    bytes <- BS.readFile path
+    opening <- either fail pure (parseInceptionExport bytes)
+    pure (bytes, opening)
+
+{- | The move of the product's route over a live checkpoint of a protected registry: the writer events the chain carries for it, the
+export, and the registry's bound of equivocating witnesses give the rotation and the joint witness receipts of the move.
+-}
+planProtectedMove ::
+    CheckpointEnv -> ByteString -> [ByteString] -> CheckpointInput -> IO (Tx.CheckpointMove, RotationExport)
+planProtectedMove env export writer input =
+    either (fail . ("the product's plan of the move refuses: " <>) . show) pure $
+        planAdvanceFor (registryMaxEquivocators (envTerms env)) export writer (envOwner env) (checkpointUtxo input)
+
+-- | The two moves of a protected registry's checkpoint: a rotation and a freeze.
+data ProtectedKind = ProtectedAdvance | ProtectedFreeze
+
+{- | The transaction of a move of a protected registry, built as the product builds it: the checkpoint, fact and change scripts and the
+authenticated configuration of the registry by reference, and the joint change redeemer carrying the outgoing receipts.
+-}
+buildProtectedMoveTx ::
+    CheckpointEnv ->
+    (TxIn, TxOut ConwayEra) ->
+    MoveReferences ->
+    ProtectedKind ->
+    Tx.CheckpointMove ->
+    MarginUnits ->
+    IO (ConwayTx, Set.Set (ConwayPlutusPurpose AsIx ConwayEra))
+buildProtectedMoveTx env checkpointRef references kind move budgets = do
+    params <- withinSecs 30 "query the move's protocol parameters" (queryProtocolParams (envProvider env))
+    payer <- payerOf env (ownerParty env)
+    configuration <- requireJust "the registry holds no configuration record" (envConfiguration env)
+    let attested =
+            Tx.AttestedReferences
+                { Tx.attestedCheckpointScript = checkpointRef
+                , Tx.attestedFactScript = mrFact references
+                , Tx.attestedConfiguration = Just configuration
+                , Tx.attestedChangeScript = mrChange references
+                }
+    either (fail . show) pure $ case kind of
+        ProtectedAdvance -> Tx.advanceAttested params (deploymentOf env) attested payer move Keep budgets
+        ProtectedFreeze -> Tx.freezeAttested params (deploymentOf env) attested payer move budgets
+
+-- | The five witnesses of the synthetic protected identity.
+syntheticWitnessSigners :: Word8 -> [SignKeyDSIGN Ed25519DSIGN]
+syntheticWitnessSigners identity = [mkSignKey (BS.replicate 32 (0x10 + 8 * identity + k)) | k <- [0 .. 4]]
+
+-- | A witness as KERI writes it: the basic prefix, the same 44 characters as a controller key under another code.
+witnessText :: SignKeyDSIGN Ed25519DSIGN -> ByteString
+witnessText signer = "B" <> BS.drop 1 (qb64Verkey (publicKeyOf signer))
+
+{- | The synthetic inception of 'syntheticInception' under five witnesses that all receipt it (a tally of five), the shape of the joint
+witness story.
+-}
+protectedSyntheticInception :: Word8 -> Int -> InceptionExport
+protectedSyntheticInception identity digits =
+    either (error . ("the synthetic protected inception is refused by the importer: " <>)) id (inceptionFromEvent raw (indexedSignaturesOver raw current) (indexedSignaturesOver raw witnesses))
+  where
+    (current, next) = syntheticSigners identity
+    witnesses = syntheticWitnessSigners identity
+    nextDigests = [blake3Hash (qb64Verkey (publicKeyOf signer)) | signer <- next]
+    body said eventSize =
+        BS.concat
+            [ "{\"v\":\"KERI10JSON"
+            , hex6 eventSize
+            , "_\",\"t\":\"icp\",\"d\":\""
+            , said
+            , "\",\"i\":\""
+            , said
+            , "\",\"s\":\"0\",\"kt\":"
+            , syntheticThresholdText digits
+            , ",\"k\":"
+            , listJson (map (qb64Verkey . publicKeyOf) current)
+            , ",\"nt\":\"2\",\"n\":"
+            , listJson (map qb64Aid nextDigests)
+            , ",\"bt\":\"5\",\"b\":"
+            , listJson (map witnessText witnesses)
+            , ",\"c\":[],\"a\":[]}"
+            ]
+    blankSaid = B8.replicate 44 '#'
+    size = BS.length (body blankSaid 0)
+    raw = body (qb64Aid (blake3Hash (body blankSaid size))) size
+
+{- | The synthetic rotation of 'syntheticRotation' over the witnessed inception: the five witnesses receipt it, as new witnesses of
+the successor and as the outgoing witnesses of the joint evidence. Its evidence, its successor key state and its outgoing receipts.
+-}
+protectedSyntheticRotation :: Word8 -> Int -> InceptionExport -> (AdvanceEvidence, KeyStateView, [(Int, ByteString)])
+protectedSyntheticRotation identity digits inception =
+    ( AdvanceEvidence raw [] [] (indexedSignaturesOver raw next) receipts
+    , (inceptionDatum inception)
+        { cdCurKeys = map publicKeyOf next
+        , cdCurThreshold = syntheticThreshold digits
+        , cdNextKeys = []
+        , cdNextThreshold = Unweighted 0
+        , cdSeq = 1
+        , cdNativeSn = 1
+        }
+    , receipts
+    )
+  where
+    (_, next) = syntheticSigners identity
+    receipts = indexedSignaturesOver raw (syntheticWitnessSigners identity)
+    aidText = Text.encodeUtf8 (inceptionAid inception)
+    body said eventSize =
+        BS.concat
+            [ "{\"v\":\"KERI10JSON"
+            , hex6 eventSize
+            , "_\",\"t\":\"rot\",\"d\":\""
+            , said
+            , "\",\"i\":\""
+            , aidText
+            , "\",\"s\":\"1\",\"p\":\""
+            , aidText
+            , "\",\"kt\":"
+            , syntheticThresholdText digits
+            , ",\"k\":"
+            , listJson (map (qb64Verkey . publicKeyOf) next)
+            , ",\"nt\":\"0\",\"n\":[],\"bt\":\"5\",\"br\":[],\"ba\":[],\"a\":[]}"
+            ]
+    blankSaid = B8.replicate 44 '#'
+    size = BS.length (body blankSaid 0)
+    raw = body (qb64Aid (blake3Hash (body blankSaid size))) size
+
+-- | The rotation of the joint witness story, measured on its own devnet with a protected registry.
+referenceInputMarginsRotationFixture :: CheckpointEnv -> IO ()
+referenceInputMarginsRotationFixture env = do
+    (bytes, opening) <- loadProtectedStory
+    (registered, checkpointRef) <- productionRegisterScenarioWithReference env opening
+    references <- requireMoveReferences env
+    (move, rotation) <- planProtectedMove env bytes [reEventBytes (inceptionEvidence opening)] registered
+    let build = buildProtectedMoveTx env checkpointRef references ProtectedAdvance move
+    record <- placeRegistryRecord env
+    spike <- loadLookupSpike env
+    measured <- measureMargins env "rotation (story fixture)" record spike build
+    submitMeasuredShape env "rotation (story fixture)" record spike measured build $ \txId ->
+        pollOutput (envProvider env) txId [0, 1] (holdsCheckpointToken env (rotationDatum rotation))
+
+{- | The freeze of the joint witness story, measured on its own devnet with a protected registry: the first rotation is advanced (the
+premium leaves the pool, which drops below it), then the second rotation of the export is presented as a freeze.
+-}
+referenceInputMarginsFreeze :: CheckpointEnv -> IO ()
+referenceInputMarginsFreeze env = do
+    (bytes, opening) <- loadProtectedStory
+    (registered, checkpointRef) <- productionRegisterScenarioWithReference env opening
+    references <- requireMoveReferences env
+    let opened = [reEventBytes (inceptionEvidence opening)]
+    (firstMove, firstRotation) <- planProtectedMove env bytes opened registered
+    firstTxId <- submitTwoPassWith env "Freeze setup Advance" (buildProtectedMoveTx env checkpointRef references ProtectedAdvance firstMove)
+    firstUtxo <-
+        pollOutput (envProvider env) firstTxId [0, 1] (holdsCheckpointToken env (rotationDatum firstRotation))
+            >>= requireJust "Freeze setup Advance did not settle"
+    advanced <- settledAdvance env "Freeze setup Advance" registered (rotationDatum firstRotation) firstTxId firstUtxo
+    (_, secondRotation) <- planProtectedMove env bytes (opened <> [aeEventBytes (rotationEvidence firstRotation)]) advanced
+    frozen <- requireJust "the advanced checkpoint cannot be frozen" (frozenLive (checkpointFacts advanced))
+    let rotated = rotationDatum secondRotation
+        evidence = (rotationEvidence secondRotation){aeCtrlSigs = rotationEventSignatures secondRotation}
+        move =
+            Tx.CheckpointMove
+                { Tx.moveSpent = checkpointUtxo advanced
+                , Tx.moveSuccessor = asPlcData (V2 frozen)
+                , Tx.movePayload =
+                    freezeEvidenceData
+                        FreezeEvidence{feRotatedKeys = keyMaterialOf rotated, feRotatedSn = cdNativeSn rotated, feRotation = evidence}
+                , Tx.moveOutgoingReceipts = rotationOutgoingReceipts secondRotation
+                , Tx.movePayee = envOwner env
+                }
+        build = buildProtectedMoveTx env checkpointRef references ProtectedFreeze move
+    record <- placeRegistryRecord env
+    spike <- loadLookupSpike env
+    measured <- measureMargins env "freeze (story fixture)" record spike build
+    submitMeasuredShape env "freeze (story fixture)" record spike measured build $ \txId ->
+        pollOutput (envProvider env) txId [0, 1] (holdsCheckpointToken env rotated)
+
+{- | The rotation with the largest denominators that fits a transaction today at the submission's margin, under the same protection:
+the synthetic rotations of 'largeDenominatorJourney' over an inception with five witnesses, evaluated from the smallest of the scan to the
+largest admitted, the largest that fits taken, then measured in every variant.
+-}
+referenceInputMarginsRotationLargest :: CheckpointEnv -> IO ()
+referenceInputMarginsRotationLargest env = do
+    params <- withinSecs 30 "query the transaction limits" (queryProtocolParams (envProvider env))
+    rotationIdentity <- maybe 0 read <$> lookupEnv "KERI_SYNTH_IDENTITY"
+    let ExUnits limitMemory limitSteps = params ^. ppMaxTxExUnitsL
+        rotationBase = protectedSyntheticInception rotationIdentity 1
+        rotationDigits = largestSyntheticDigits (aeEventBytes (let (e, _, _) = protectedSyntheticRotation rotationIdentity 1 rotationBase in e))
+    (registered, checkpointRef) <- productionRegisterScenarioWithReference env rotationBase
+    references <- requireMoveReferences env
+    let moveAt digits = do
+            let (evidence, successor, receipts) = protectedSyntheticRotation rotationIdentity digits rotationBase
+            successorFacts <- requireJust "the synthetic rotation is not an advance of the live checkpoint" (rotatedLive (checkpointFacts registered) successor)
+            pure
+                ( successor
+                , Tx.CheckpointMove
+                    { Tx.moveSpent = checkpointUtxo registered
+                    , Tx.moveSuccessor = asPlcData (V2 successorFacts)
+                    , Tx.movePayload = advanceEvidenceData evidence
+                    , Tx.moveOutgoingReceipts = receipts
+                    , Tx.movePayee = envOwner env
+                    }
+                )
+        buildAt digits budgets = do
+            (_, move) <- moveAt digits
+            buildProtectedMoveTx env checkpointRef references ProtectedAdvance move budgets
+        fitsAt digits = do
+            (tx, expected) <- buildAt digits Map.empty
+            observed <- withinSecs 120 ("evaluate the rotation of " <> show digits <> " digits") (evaluateTx (envProvider env) (addKeyWitness genesisSignKey tx))
+            let units = rights (Map.elems observed)
+                ExUnits marginMemory marginSteps = foldr (addExUnits . deterministicMargin) (ExUnits 0 0) units
+                complete = all (either (const False) (const True)) (Map.elems observed) && Map.keysSet observed == expected
+                fits = complete && marginMemory <= limitMemory && marginSteps <= limitSteps
+            dbg ("[#699] SWEEP rotation of " <> show digits <> " digits: " <> (if fits then "fits" else "does not fit") <> " at the submission's margin (declared " <> show (marginMemory, marginSteps) <> ")")
+            pure fits
+    scanned <- traverse (\d -> (,) d <$> fitsAt d) (filter (<= rotationDigits) [100, 300, 500, 550, 600, 650, rotationDigits])
+    let lastFit = maximum (1 : [d | (d, True) <- scanned])
+    swept <- traverse (\d -> (,) d <$> fitsAt d) (filter (<= rotationDigits) [min 540 lastFit .. rotationDigits])
+    digits <- case [d | (d, True) <- swept] of
+        [] -> fail "no rotation of the sweep fits a transaction at the submission's margin"
+        fitting -> pure (maximum fitting)
+    dbg
+        ( "[#699] LARGEST the largest rotation that fits at the submission's margin has "
+            <> show digits
+            <> " digits (the largest admitted has "
+            <> show rotationDigits
+            <> "); does not fit: "
+            <> show [d | (d, False) <- swept]
+        )
+    (successor, _) <- moveAt digits
+    record <- placeRegistryRecord env
+    spike <- loadLookupSpike env
+    let build = buildAt digits
+        name = "rotation (largest that fits, " <> show digits <> " digits)"
+    measured <- measureMargins env name record spike build
+    submitMeasuredShape env name record spike measured build $ \txId ->
+        pollOutput (envProvider env) txId [0, 1] (holdsCheckpointToken env successor)
+
+{- | Submit the most loaded variant that fits (the record input and the lookup scanning the whole list) so that the numbers are
+those of a transaction the node accepts, and read its successor back.
+-}
+submitMeasuredShape ::
+    CheckpointEnv ->
+    String ->
+    RegistryRecord ->
+    LookupSpike ->
+    Maybe (Measured, Measured, Measured, Measured) ->
+    (MarginUnits -> IO (ConwayTx, Set.Set (ConwayPlutusPurpose AsIx ConwayEra))) ->
+    (TxId -> IO (Maybe (TxIn, TxOut ConwayEra))) ->
+    IO ()
+submitMeasuredShape env name record spike measured build settled = case measured of
+    Just (_, _, _, whole) -> do
+        limits <- readMarginLimits env
+        if toInteger (mdSize whole) > mlSize limits
+            then dbg ("[#699] SUBMIT " <> name <> ": not submitted, the transaction of " <> show (mdSize whole) <> " bytes is over the limit of " <> show (mlSize limits))
+            else do
+                txId <-
+                    submitTwoPassWith env (name <> " with the record and the lookup") $ \budgets -> do
+                        (tx, expected) <- build budgets
+                        tx' <- rebalanceWith env budgets [rrOutput record] (Just (LookupAddition spike record True)) tx
+                        pure (tx', Set.insert lookupPurpose expected)
+                _ <- settled txId >>= requireJust (name <> ": the successor did not settle")
+                dbg ("[#699] SUBMIT " <> name <> ": the node accepted the transaction with the record input and the lookup, tx " <> show txId)
+    Nothing -> dbg ("[#699] SUBMIT " <> name <> ": nothing submitted, a variant was not measured")

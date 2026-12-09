@@ -49,14 +49,9 @@ import Cardano.KERI.AID.E2E.Datum (mkInlineDatum, rawInlineData)
 import Cardano.KERI.Deployment.KEL (InceptionExport (..), inceptionFromEvent)
 import Cardano.KERI.Deployment.ReferenceInception (Reference (..), loadReferences, pick, respell)
 import Cardano.KERI.Deployment.Registry (AttestedRegistry (..), RegistryScripts (..), deriveAttestedRegistryScripts)
-import Cardano.KERI.Deployment.RegistryAdvance (WriterMissing (..))
-import Cardano.KERI.Deployment.RegistryBookingShapeSpec (
-    Scenario (..),
-    foldAt,
-    scenarioOf,
- )
-import Cardano.KERI.Deployment.RegistryChain (exportKey)
-import Cardano.KERI.Deployment.RegistryReadback (
+import Cardano.KERI.Deployment.Registry.Advance (WriterMissing (..))
+import Cardano.KERI.Deployment.Registry.Chain (exportKey)
+import Cardano.KERI.Deployment.Registry.Readback (
     Link (..),
     LinkFailure (..),
     Linked (..),
@@ -68,12 +63,12 @@ import Cardano.KERI.Deployment.RegistryReadback (
     signedDigest,
     writerOf,
  )
-import Cardano.KERI.Deployment.RegistryTransactions (
-    RegistryDeployment (..),
-    applicationPolicyId,
-    approval,
-    deploymentScripts,
-    statePolicyId,
+import Cardano.KERI.Deployment.Registry.Transaction.Registration (approval)
+import Cardano.KERI.Deployment.Registry.Transaction.Types (RegistryDeployment (..), applicationPolicyId, deploymentScripts, statePolicyId)
+import Cardano.KERI.Deployment.RegistryBookingShapeSpec (
+    Scenario (..),
+    foldAt,
+    scenarioOf,
  )
 import Cardano.KERI.Deployment.RegistryTransactionsSpec (deposit, load, outputAt, producedBy)
 import Cardano.KERI.Deployment.Script (loadBlueprint)

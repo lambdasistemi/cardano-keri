@@ -97,8 +97,14 @@ import Cardano.KERI.AID.E2E.Datum (mkInlineDatum)
 import Cardano.KERI.AID.Release (ReleaseIdentity (..))
 import Cardano.KERI.Deployment.KEL (InceptionExport (..), parseInceptionExport)
 import Cardano.KERI.Deployment.Registry (RegistryTerms (..), deriveRegistryScripts, registryInitialFloor)
-import Cardano.KERI.Deployment.RegistryChain (Observation (..), RegistryRuntime (..), ValidityEnd (..), feeOf, txInOfReference, whileConnected)
-import Cardano.KERI.Deployment.RegistryDeploy (DeployRequest (..), Deployed (..))
+import Cardano.KERI.Deployment.Registry.Chain (Observation (..), RegistryRuntime (..), ValidityEnd (..), feeOf, txInOfReference, whileConnected)
+import Cardano.KERI.Deployment.Registry.Deploy (DeployRequest (..), Deployed (..))
+import Cardano.KERI.Deployment.Registry.Files (ReferenceRecord (..), ScriptReference (..))
+import Cardano.KERI.Deployment.Registry.Register (RegisterRequest (..))
+import Cardano.KERI.Deployment.Registry.Transaction.Fold (registryRootOf)
+import Cardano.KERI.Deployment.Registry.Transaction.Register qualified as Tx
+import Cardano.KERI.Deployment.Registry.Transaction.Registration qualified as Tx
+import Cardano.KERI.Deployment.Registry.Transaction.Types qualified as Tx
 import Cardano.KERI.Deployment.RegistryDeploySpec (
     Chain (..),
     Faults,
@@ -112,10 +118,6 @@ import Cardano.KERI.Deployment.RegistryDeploySpec (
     walletAddress,
     walletOutputs,
  )
-import Cardano.KERI.Deployment.RegistryFiles (ReferenceRecord (..), ScriptReference (..))
-import Cardano.KERI.Deployment.RegistryRegister (RegisterRequest (..))
-import Cardano.KERI.Deployment.RegistryTransactions (registryRootOf)
-import Cardano.KERI.Deployment.RegistryTransactions qualified as Tx
 import Cardano.KERI.Deployment.Script (Blueprint, loadBlueprint)
 import Cardano.KERI.Deployment.SingularFunding (singularFundingRules)
 import Cardano.KERI.Deployment.TransactionRuntime (TransactionRuntime (..), renderTransactionId, transactionId)

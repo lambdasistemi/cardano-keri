@@ -33,16 +33,20 @@ import Cardano.KERI.AID.E2E.Script (loadBlueprint, scriptHashBytes)
 import Cardano.KERI.AID.Release qualified as Rel
 import Cardano.KERI.Deployment.BundleInspection (postSubmitCountRefusals, preSigningCountRefusals, receiptStatedBodies, stagesLongBound, windowRefusals)
 import Cardano.KERI.Deployment.KEL (InceptionExport (..), RotationExport (..), parseInceptionExport, parseRotationExport)
-import Cardano.KERI.Deployment.KoiosRegistryRuntime (KoiosOpened (..), openKoios, renderKoiosStartFailure)
+import Cardano.KERI.Deployment.Koios.RegistryRuntime (KoiosOpened (..), openKoios, renderKoiosStartFailure)
 import Cardano.KERI.Deployment.RefusalAt (Verdict (..), purposeName, requireRefusedAt, verdictAt)
 import Cardano.KERI.Deployment.Registry (RegistryTerms (..), registryInitialFloor, registryMinimumDeposit)
-import Cardano.KERI.Deployment.RegistryAdvance (planAdvanceFor)
-import Cardano.KERI.Deployment.RegistryDeploy qualified as Deploy
-import Cardano.KERI.Deployment.RegistryFiles qualified as Files
-import Cardano.KERI.Deployment.RegistryRequest (registrationOfOutput)
-import Cardano.KERI.Deployment.RegistryTransactions (ValidityPlan (..), mintingIndex)
-import Cardano.KERI.Deployment.RegistryTransactions qualified as Tx
-import Cardano.KERI.Deployment.RegistryWrite (registryToken)
+import Cardano.KERI.Deployment.Registry.Advance (planAdvanceFor)
+import Cardano.KERI.Deployment.Registry.Deploy qualified as Deploy
+import Cardano.KERI.Deployment.Registry.Files qualified as Files
+import Cardano.KERI.Deployment.Registry.Request (registrationOfOutput)
+import Cardano.KERI.Deployment.Registry.Transaction.Balance (mintingIndex)
+import Cardano.KERI.Deployment.Registry.Transaction.Balance qualified as Tx
+import Cardano.KERI.Deployment.Registry.Transaction.Checkpoint qualified as Tx
+import Cardano.KERI.Deployment.Registry.Transaction.Registration qualified as Tx
+import Cardano.KERI.Deployment.Registry.Transaction.Types (ValidityPlan (..))
+import Cardano.KERI.Deployment.Registry.Transaction.Types qualified as Tx
+import Cardano.KERI.Deployment.Registry.Write (registryToken)
 import Cardano.KERI.Deployment.Script (CheckpointTerms (..))
 import Cardano.Ledger.Address (Addr (..))
 import Cardano.Ledger.Alonzo.PParams (ppCostModelsL, ppMaxTxExUnitsL)

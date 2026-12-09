@@ -42,13 +42,18 @@ import Cardano.KERI.AID.E2E.Script (ScriptArtifact (..), loadBlueprint, mkCageSc
 import Cardano.KERI.AID.Release qualified as Rel
 import Cardano.KERI.Deployment.AdvanceAttestationScripts (AdvanceAttestation (..))
 import Cardano.KERI.Deployment.KEL (InceptionExport (..), RotationExport (..), parseInceptionExport)
-import Cardano.KERI.Deployment.KoiosRegistryRuntime (KoiosAccess (..), openKoios, renderKoiosStartFailure)
+import Cardano.KERI.Deployment.Koios.RegistryRuntime (KoiosAccess (..), openKoios, renderKoiosStartFailure)
 import Cardano.KERI.Deployment.Registry (AttestedRegistry (..), RegistryScripts (..), RegistryTerms (..), deriveAttestedRegistryScripts)
-import Cardano.KERI.Deployment.RegistryAdvance (planAdvanceFor)
-import Cardano.KERI.Deployment.RegistryDerivation (deriveDeployment, koiosDerivationAccess, renderDerivationRefusal)
-import Cardano.KERI.Deployment.RegistryFiles qualified as Files
-import Cardano.KERI.Deployment.RegistryTransactions (Booking (..), ValidityPlan (..), registryProof)
-import Cardano.KERI.Deployment.RegistryTransactions qualified as Tx
+import Cardano.KERI.Deployment.Registry.Advance (planAdvanceFor)
+import Cardano.KERI.Deployment.Registry.Derivation (deriveDeployment, koiosDerivationAccess, renderDerivationRefusal)
+import Cardano.KERI.Deployment.Registry.Files qualified as Files
+import Cardano.KERI.Deployment.Registry.Transaction.Checkpoint qualified as Tx
+import Cardano.KERI.Deployment.Registry.Transaction.Deploy qualified as Tx
+import Cardano.KERI.Deployment.Registry.Transaction.Fold (registryProof)
+import Cardano.KERI.Deployment.Registry.Transaction.Registration (Booking (..))
+import Cardano.KERI.Deployment.Registry.Transaction.Registration qualified as Tx
+import Cardano.KERI.Deployment.Registry.Transaction.Types (ValidityPlan (..))
+import Cardano.KERI.Deployment.Registry.Transaction.Types qualified as Tx
 import Cardano.KERI.Deployment.Script (CheckpointTerms (..))
 import Cardano.KERI.Deployment.SingularFunding (singularFundingRules)
 import Cardano.Ledger.Address (Addr (..), serialiseAddr)

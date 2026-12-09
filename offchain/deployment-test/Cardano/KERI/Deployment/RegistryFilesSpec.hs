@@ -18,7 +18,7 @@ import Cardano.KERI.AID.Application (ApplicationParameters (..), OutputReference
 import Cardano.KERI.AID.Consumer (Release (..))
 import Cardano.KERI.AID.Release (ReleaseIdentity (..))
 import Cardano.KERI.ChainQuery.ReleaseIdentity (decodeReleaseIdentity)
-import Cardano.KERI.Deployment.RegistryFiles
+import Cardano.KERI.Deployment.Registry.Files
 import Control.Exception (finally)
 import Data.Aeson (Value (..))
 import Data.Aeson qualified as Aeson

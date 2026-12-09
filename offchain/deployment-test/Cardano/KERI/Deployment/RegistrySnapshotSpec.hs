@@ -10,8 +10,8 @@ is the identifier's qualified text, the bytes the registry inserts.
 -}
 module Cardano.KERI.Deployment.RegistrySnapshotSpec (spec) where
 
-import Cardano.KERI.Deployment.RegistrySnapshot
-import Cardano.KERI.Deployment.RegistryTransactions (emptyRoot, registryRootOf)
+import Cardano.KERI.Deployment.Registry.Snapshot
+import Cardano.KERI.Deployment.Registry.Transaction.Fold (emptyRoot, registryRootOf)
 import Data.ByteString (ByteString)
 import Data.ByteString.Char8 qualified as B8
 import Data.Either (isLeft)

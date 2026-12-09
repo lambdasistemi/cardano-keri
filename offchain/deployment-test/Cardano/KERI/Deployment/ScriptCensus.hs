@@ -585,13 +585,13 @@ without amending this table fails the control.
 declaredVersions :: [CensusRow]
 declaredVersions =
     [ CensusRow (deploymentModule "AdvanceAttestationScripts") "v1CheckpointVersion" 3
-    , CensusRow (deploymentModule "RegistryFiles") "RecordUnknownSchemaVersion" 2
-    , CensusRow (deploymentModule "RegistryFiles") "legacySchemaVersion" 4
-    , CensusRow (deploymentModule "RegistryFiles") "recordSchemaVersion" 6
-    , CensusRow (deploymentModule "RegistryFiles") "version" 4
-    , CensusRow (deploymentModule "RegistrySnapshot") "SnapshotUnknownSchemaVersion" 2
-    , CensusRow (deploymentModule "RegistrySnapshot") "schemaVersion" 5
-    , CensusRow (deploymentModule "RegistrySnapshot") "version" 3
+    , CensusRow (deploymentModule "Registry/Files") "RecordUnknownSchemaVersion" 2
+    , CensusRow (deploymentModule "Registry/Files") "legacySchemaVersion" 4
+    , CensusRow (deploymentModule "Registry/Files") "recordSchemaVersion" 6
+    , CensusRow (deploymentModule "Registry/Files") "version" 4
+    , CensusRow (deploymentModule "Registry/Snapshot") "SnapshotUnknownSchemaVersion" 2
+    , CensusRow (deploymentModule "Registry/Snapshot") "schemaVersion" 5
+    , CensusRow (deploymentModule "Registry/Snapshot") "version" 3
     , CensusRow deploymentScriptPath "v1CheckpointVersion" 7
     , CensusRow deploymentScriptPath "version" 8
     , CensusRow deploymentScriptPath "versionTag" 2

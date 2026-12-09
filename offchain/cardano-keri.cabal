@@ -191,16 +191,23 @@ library deployment
     Cardano.KERI.Deployment.NodeSocketRuntime
     Cardano.KERI.Deployment.RefusalAt
     Cardano.KERI.Deployment.Registry
-    Cardano.KERI.Deployment.RegistryAdvance
-    Cardano.KERI.Deployment.RegistryChain
-    Cardano.KERI.Deployment.RegistryDeploy
-    Cardano.KERI.Deployment.RegistryFiles
-    Cardano.KERI.Deployment.RegistryFold
-    Cardano.KERI.Deployment.RegistryRegister
-    Cardano.KERI.Deployment.RegistryRequest
-    Cardano.KERI.Deployment.RegistryReturn
-    Cardano.KERI.Deployment.RegistrySnapshot
-    Cardano.KERI.Deployment.RegistryTransactions
+    Cardano.KERI.Deployment.Registry.Advance
+    Cardano.KERI.Deployment.Registry.Chain
+    Cardano.KERI.Deployment.Registry.Deploy
+    Cardano.KERI.Deployment.Registry.Files
+    Cardano.KERI.Deployment.Registry.Fold
+    Cardano.KERI.Deployment.Registry.Register
+    Cardano.KERI.Deployment.Registry.Request
+    Cardano.KERI.Deployment.Registry.Return
+    Cardano.KERI.Deployment.Registry.Snapshot
+    Cardano.KERI.Deployment.Registry.Transaction.Balance
+    Cardano.KERI.Deployment.Registry.Transaction.Checkpoint
+    Cardano.KERI.Deployment.Registry.Transaction.Deploy
+    Cardano.KERI.Deployment.Registry.Transaction.Fold
+    Cardano.KERI.Deployment.Registry.Transaction.Register
+    Cardano.KERI.Deployment.Registry.Transaction.Registration
+    Cardano.KERI.Deployment.Registry.Transaction.Return
+    Cardano.KERI.Deployment.Registry.Transaction.Types
     Cardano.KERI.Deployment.ReleaseTerms
     Cardano.KERI.Deployment.Script
     Cardano.KERI.Deployment.SigningKeyCheck
@@ -246,16 +253,16 @@ library deployment-koios
     , transformers
 
   exposed-modules:
-    Cardano.KERI.Deployment.KoiosRegistryRuntime
-    Cardano.KERI.Deployment.KoiosRuntime
-    Cardano.KERI.Deployment.KoiosSettlement
-    Cardano.KERI.Deployment.KoiosSubmission
-    Cardano.KERI.Deployment.RegistryApplication
-    Cardano.KERI.Deployment.RegistryDerivation
-    Cardano.KERI.Deployment.RegistryFoldNamed
-    Cardano.KERI.Deployment.RegistryReadback
-    Cardano.KERI.Deployment.RegistryReplay
-    Cardano.KERI.Deployment.RegistryWindow
+    Cardano.KERI.Deployment.Koios.RegistryRuntime
+    Cardano.KERI.Deployment.Koios.Runtime
+    Cardano.KERI.Deployment.Koios.Settlement
+    Cardano.KERI.Deployment.Koios.Submission
+    Cardano.KERI.Deployment.Registry.Application
+    Cardano.KERI.Deployment.Registry.Derivation
+    Cardano.KERI.Deployment.Registry.FoldNamed
+    Cardano.KERI.Deployment.Registry.Readback
+    Cardano.KERI.Deployment.Registry.Replay
+    Cardano.KERI.Deployment.Registry.Window
     Cardano.KERI.Deployment.SingularFunding
 
 -- What a wallet owner checks in the unsigned bundle of a registry command before signing it (#621): each transaction against the live
@@ -390,11 +397,16 @@ library registry-commands
     , text
 
   exposed-modules:
-    Cardano.KERI.Deployment.RegistryBookingCommand
-    Cardano.KERI.Deployment.RegistryCommand
-    Cardano.KERI.Deployment.RegistryCommandLine
-    Cardano.KERI.Deployment.RegistryProvider
-    Cardano.KERI.Deployment.RegistryWrite
+    Cardano.KERI.Deployment.Registry.Command.Advance
+    Cardano.KERI.Deployment.Registry.Command.Common
+    Cardano.KERI.Deployment.Registry.Command.Deploy
+    Cardano.KERI.Deployment.Registry.Command.Fold
+    Cardano.KERI.Deployment.Registry.Command.Line
+    Cardano.KERI.Deployment.Registry.Command.Read
+    Cardano.KERI.Deployment.Registry.Command.Register
+    Cardano.KERI.Deployment.Registry.Command.Return
+    Cardano.KERI.Deployment.Registry.Provider
+    Cardano.KERI.Deployment.Registry.Write
 
 -- The wallet-vault key source of the registry commands. It alone holds the
 -- dependency on Singular's command-line library: it exports the key-opening
@@ -412,7 +424,7 @@ library key-source
     , singular-registry:registry-cli
     , text
 
-  exposed-modules:  Cardano.KERI.Deployment.RegistryKeySource
+  exposed-modules:  Cardano.KERI.Deployment.Registry.KeySource
 
 -- Small helpers several test suites wrote out in full. A definition lives
 -- here only where every copy was the same.

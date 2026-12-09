@@ -14,9 +14,11 @@ version goes on to ask for the provider.
 module Cardano.KERI.Deployment.RegistryLegacyRecordCommandSpec (spec) where
 
 import Cardano.KERI.Deployment.NodeSocketRuntime (RegistryOpener)
+import Cardano.KERI.Deployment.Registry.Command.Fold (RegistryFoldSettings (..), runRegistryFoldOver)
+import Cardano.KERI.Deployment.Registry.Command.Register (RegistryRegisterSettings (..), runRegistryRegisterOver)
+import Cardano.KERI.Deployment.Registry.Command.Return (RegistryReturnSettings (..), runRegistryReturnOver)
+import Cardano.KERI.Deployment.Registry.Provider (Openers (..))
 import Cardano.KERI.Deployment.RegistryBookingChain
-import Cardano.KERI.Deployment.RegistryBookingCommand
-import Cardano.KERI.Deployment.RegistryProvider (Openers (..))
 import Cardano.KERI.Deployment.RegistryTestSupport (koiosStyle, testKeyFile, testProvider)
 import Cardano.KERI.Deployment.RegistryTokenFixture (worldResolver, worldToken)
 import Cardano.KERI.TestSupport.Capture (capturing)

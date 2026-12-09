@@ -4,7 +4,7 @@ Description : The settings @ckeri status@ and @ckeri checkpoint@ read beside the
 
 The identifier to read and the ledger provider's address. The registry itself
 (its state token or address, the blueprint, the network) is named by
-'Cardano.KERI.Deployment.RegistryBookingCommand.RegistryReadFlags'.
+'Cardano.KERI.Deployment.Registry.Command.Read.RegistryReadFlags'.
 -}
 module Cardano.KERI.CLI.Backend (
     ReadSettings (..),

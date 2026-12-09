@@ -23,30 +23,14 @@ import Cardano.KERI.CLI.Backend (
     readSettingsParser,
  )
 import Cardano.KERI.CLI.SharedSettings (sharedSettingsArgs)
-import Cardano.KERI.Deployment.RegistryBookingCommand (
-    KoiosReadOpener,
-    RegistryAdvanceSettings,
-    RegistryFoldSettings,
-    RegistryReadFlags (..),
-    RegistryReadMode (..),
-    RegistryRegisterSettings,
-    RegistryResolver,
-    RegistryReturnSettings,
-    openRegistryKoiosRead,
-    productionResolver,
-    registryReadFlagsParser,
-    registryReadMode,
-    runRegistryAdvance,
-    runRegistryFold,
-    runRegistryReadbackOver,
-    runRegistryRegister,
-    runRegistryReturn,
- )
-import Cardano.KERI.Deployment.RegistryCommand (
+import Cardano.KERI.Deployment.Registry.Command.Advance (RegistryAdvanceSettings, runRegistryAdvance)
+import Cardano.KERI.Deployment.Registry.Command.Common (RegistryResolver, productionResolver)
+import Cardano.KERI.Deployment.Registry.Command.Deploy (
     RegistryDeploySettings,
     runRegistryDeploy,
  )
-import Cardano.KERI.Deployment.RegistryCommandLine (
+import Cardano.KERI.Deployment.Registry.Command.Fold (RegistryFoldSettings, runRegistryFold)
+import Cardano.KERI.Deployment.Registry.Command.Line (
     RegistryLine,
     RegistrySettings (..),
     readRegistryLineIn,
@@ -54,6 +38,9 @@ import Cardano.KERI.Deployment.RegistryCommandLine (
     refusalLines,
     registrySettingsOf,
  )
+import Cardano.KERI.Deployment.Registry.Command.Read (KoiosReadOpener, RegistryReadFlags (..), RegistryReadMode (..), openRegistryKoiosRead, registryReadFlagsParser, registryReadMode, runRegistryReadbackOver)
+import Cardano.KERI.Deployment.Registry.Command.Register (RegistryRegisterSettings, runRegistryRegister)
+import Cardano.KERI.Deployment.Registry.Command.Return (RegistryReturnSettings, runRegistryReturn)
 import Data.List (intercalate)
 import Data.List.NonEmpty (NonEmpty (..))
 import OptEnvConf qualified as Opt

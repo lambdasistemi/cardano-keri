@@ -23,18 +23,18 @@ import Cardano.Crypto.DSIGN (SignKeyDSIGN, genKeyDSIGN)
 import Cardano.Crypto.DSIGN.Ed25519 (Ed25519DSIGN)
 import Cardano.Crypto.Hash (hashFromBytes)
 import Cardano.Crypto.Seed (mkSeedFromBytes)
-import Cardano.KERI.Deployment.KoiosRegistryRuntime (
+import Cardano.KERI.Deployment.Koios.RegistryRuntime (
     KoiosAccess (..),
     KoiosParts (..),
     KoiosStartFailure (..),
     koiosRegistryRuntime,
     openKoiosRuntime,
  )
-import Cardano.KERI.Deployment.KoiosRuntime (KoiosFailure (..), KoiosReads (..))
-import Cardano.KERI.Deployment.KoiosSettlement (Refusal (..), Settlement (..), Unsettlement (..), renderUnsettlement)
+import Cardano.KERI.Deployment.Koios.Runtime (KoiosFailure (..), KoiosReads (..))
+import Cardano.KERI.Deployment.Koios.Settlement (Refusal (..), Settlement (..), Unsettlement (..), renderUnsettlement)
+import Cardano.KERI.Deployment.Koios.Submission (Handoff (..), HandoffFailure (..), HandoffResult (..), renderHandoff)
 import Cardano.KERI.Deployment.KoiosStandIn (Reply (..), Seen (..), answering, withStandIn)
-import Cardano.KERI.Deployment.KoiosSubmission (Handoff (..), HandoffFailure (..), HandoffResult (..), renderHandoff)
-import Cardano.KERI.Deployment.RegistryChain (Observation (..), RegistryRuntime (..), ValidityEnd (..))
+import Cardano.KERI.Deployment.Registry.Chain (Observation (..), RegistryRuntime (..), ValidityEnd (..))
 import Cardano.KERI.Deployment.RegistryDeploySpec (walletAddress)
 import Cardano.KERI.Deployment.TransactionRuntime (TransactionRuntime (..), renderTransactionId, transactionId)
 import Cardano.Ledger.Address (AccountAddress (..), AccountId (..))

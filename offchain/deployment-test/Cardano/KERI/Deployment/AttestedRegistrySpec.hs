@@ -33,8 +33,8 @@ import Cardano.KERI.Deployment.Registry (
     deriveAttestedRegistryScripts,
     deriveRegistryScripts,
  )
-import Cardano.KERI.Deployment.RegistryChain (termsOfIdentity)
-import Cardano.KERI.Deployment.RegistryDeploy (releaseIdentityOf)
+import Cardano.KERI.Deployment.Registry.Chain (termsOfIdentity)
+import Cardano.KERI.Deployment.Registry.Deploy (releaseIdentityOf)
 import Cardano.KERI.Deployment.Script (
     Blueprint,
     CheckpointTerms (..),

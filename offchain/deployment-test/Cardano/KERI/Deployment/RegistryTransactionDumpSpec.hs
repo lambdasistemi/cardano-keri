@@ -16,12 +16,12 @@ transactions the dependency made. Without the variable the example only checks t
 module Cardano.KERI.Deployment.RegistryTransactionDumpSpec (spec) where
 
 import Cardano.KERI.AID.Application (RegistrationData (..))
+import Cardano.KERI.Deployment.Registry.Deploy (Deployed (..))
+import Cardano.KERI.Deployment.Registry.Fold
+import Cardano.KERI.Deployment.Registry.Return
+import Cardano.KERI.Deployment.Registry.Snapshot (Snapshot (..))
 import Cardano.KERI.Deployment.RegistryBookingChain
-import Cardano.KERI.Deployment.RegistryDeploy (Deployed (..))
 import Cardano.KERI.Deployment.RegistryDeploySpec (noFaults)
-import Cardano.KERI.Deployment.RegistryFold
-import Cardano.KERI.Deployment.RegistryReturn
-import Cardano.KERI.Deployment.RegistrySnapshot (Snapshot (..))
 import Cardano.KERI.Deployment.TransactionRuntime (renderTransactionId, transactionId)
 import Cardano.Ledger.Api.Tx (bodyTxL)
 import Cardano.Ledger.Api.Tx.Body (feeTxBodyL, inputsTxBodyL, outputsTxBodyL)

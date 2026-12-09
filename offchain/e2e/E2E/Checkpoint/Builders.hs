@@ -117,8 +117,11 @@ import Cardano.KERI.AID.E2E.Script (scriptHashBytes)
 import Cardano.KERI.AID.Migration.Types (OutputRef (..))
 import Cardano.KERI.Deployment.KEL (InceptionExport (..), inceptionFromEvent)
 import Cardano.KERI.Deployment.RefusalAt (Verdict (..), purposeName, verdictAt)
-import Cardano.KERI.Deployment.RegistryTransactions (ValidityPlan (..), mintingIndex, scriptExUnits)
-import Cardano.KERI.Deployment.RegistryTransactions qualified as Tx
+import Cardano.KERI.Deployment.Registry.Transaction.Balance (mintingIndex, scriptExUnits)
+import Cardano.KERI.Deployment.Registry.Transaction.Checkpoint qualified as Tx
+import Cardano.KERI.Deployment.Registry.Transaction.Register qualified as Tx
+import Cardano.KERI.Deployment.Registry.Transaction.Registration qualified as Tx
+import Cardano.KERI.Deployment.Registry.Transaction.Types (ValidityPlan (..))
 import Cardano.Ledger.Address (
     AccountAddress (..),
     AccountId (..),

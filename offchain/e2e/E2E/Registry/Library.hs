@@ -28,8 +28,13 @@ import Cardano.KERI.AID.E2E.FoldGuard (FoldRefusal (..))
 import Cardano.KERI.AID.E2E.Rejection (consumedInputAlone, refuseExpiryBeside)
 import Cardano.KERI.Deployment.KEL (InceptionExport (..))
 import Cardano.KERI.Deployment.Registry (RegistryTerms (..))
-import Cardano.KERI.Deployment.RegistryTransactions (Booking (..), ValidityPlan (..), mintingIndex, registryProof, registryRootOf, tokenValue)
-import Cardano.KERI.Deployment.RegistryTransactions qualified as Tx
+import Cardano.KERI.Deployment.Registry.Transaction.Balance (mintingIndex, tokenValue)
+import Cardano.KERI.Deployment.Registry.Transaction.Fold (registryProof, registryRootOf)
+import Cardano.KERI.Deployment.Registry.Transaction.Registration (Booking (..))
+import Cardano.KERI.Deployment.Registry.Transaction.Registration qualified as Tx
+import Cardano.KERI.Deployment.Registry.Transaction.Return qualified as Tx
+import Cardano.KERI.Deployment.Registry.Transaction.Types (ValidityPlan (..))
+import Cardano.KERI.Deployment.Registry.Transaction.Types qualified as Tx
 import Cardano.KERI.Deployment.WalletHolding (requireNoneHeld)
 import Cardano.Ledger.Address (Addr (..))
 import Cardano.Ledger.Alonzo.Scripts (AsIx (..))

@@ -34,8 +34,8 @@ import Cardano.KERI.Deployment.LiveRuntime (
     withUnlinkedLiveContext,
     withUnlinkedLiveContextEnvelope,
  )
-import Cardano.KERI.Deployment.RegistryChain (Observation (..), RegistryRuntime (..), ValidityEnd (..), whileConnected)
-import Cardano.KERI.Deployment.RegistryTransactions (FundingRules)
+import Cardano.KERI.Deployment.Registry.Chain (Observation (..), RegistryRuntime (..), ValidityEnd (..), whileConnected)
+import Cardano.KERI.Deployment.Registry.Transaction.Types (FundingRules)
 import Cardano.KERI.Deployment.TransactionRuntime (TransactionRuntime (..))
 import Cardano.Ledger.Address (Addr)
 import Cardano.Ledger.BaseTypes (Network (Testnet), TxIx (..))

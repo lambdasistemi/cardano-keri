@@ -52,10 +52,10 @@ import Cardano.KERI.Deployment.KEL (
  )
 import Cardano.KERI.Deployment.RefusalAt (purposeName)
 import Cardano.KERI.Deployment.Registry (RegistryTerms (..))
-import Cardano.KERI.Deployment.RegistryAdvance (planAdvanceFor)
-import Cardano.KERI.Deployment.RegistryChain (rotationDenominatorLimit)
-import Cardano.KERI.Deployment.RegistryTransactions (scriptExUnits, tokenValue)
-import Cardano.KERI.Deployment.RegistryTransactions qualified as Tx
+import Cardano.KERI.Deployment.Registry.Advance (planAdvanceFor)
+import Cardano.KERI.Deployment.Registry.Chain (rotationDenominatorLimit)
+import Cardano.KERI.Deployment.Registry.Transaction.Balance (scriptExUnits, tokenValue)
+import Cardano.KERI.Deployment.Registry.Transaction.Checkpoint qualified as Tx
 import Cardano.Ledger.Address (AccountAddress (..), AccountId (..), Addr (..), Withdrawals (..))
 import Cardano.Ledger.Alonzo.PParams (ppMaxTxExUnitsL)
 import Cardano.Ledger.Alonzo.Scripts (AsIx (..))

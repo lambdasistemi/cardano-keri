@@ -24,8 +24,9 @@ import Cardano.KERI.Deployment.LedgerEvaluation (
     parameters,
     withMint,
  )
+import Cardano.KERI.Deployment.Registry.Transaction.Fold (registryRootOf)
+import Cardano.KERI.Deployment.Registry.Transaction.Types (Payer (..), RegistryDeployment, applicationPolicyId, statePolicyId)
 import Cardano.KERI.Deployment.RegistryBookingShapeSpec (genesisOf)
-import Cardano.KERI.Deployment.RegistryTransactions (RegistryDeployment, applicationPolicyId, payerFunds, registryRootOf, statePolicyId)
 import Cardano.KERI.Deployment.RegistryTransactionsSpec (attestedDeployment, walletOf)
 import Cardano.Ledger.Api.Tx (bodyTxL)
 import Cardano.Ledger.Api.Tx.Body (inputsTxBodyL, outputsTxBodyL)

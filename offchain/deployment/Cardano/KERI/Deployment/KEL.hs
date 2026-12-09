@@ -479,7 +479,7 @@ writerState = \case
 {- | The rotation of an export that follows a live checkpoint, checked against the checkpoint and the events that
 wrote it, and nothing else.
 
-The writer events are the signed bytes the chain carries for the checkpoint (see "Cardano.KERI.Deployment.RegistryAdvance"):
+The writer events are the signed bytes the chain carries for the checkpoint (see "Cardano.KERI.Deployment.Registry.Advance"):
 they must project to the live checkpoint exactly, its epoch included. The rotation selected is the first of the
 export of a later native sequence than the checkpoint's, whatever events stand between: no prior-event field is
 compared and no intervening event is authenticated, as the chain compares and authenticates none. It is admitted

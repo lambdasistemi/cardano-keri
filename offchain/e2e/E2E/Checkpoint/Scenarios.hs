@@ -63,8 +63,12 @@ import Cardano.KERI.AID.Checkpoint.Value (RotationSettlement (..), checkpointMin
 import Cardano.KERI.AID.E2E.Datum (extractDatum)
 import Cardano.KERI.Deployment.KEL (InceptionExport (..))
 import Cardano.KERI.Deployment.Registry (registryInitialFloor)
-import Cardano.KERI.Deployment.RegistryTransactions (Booking (..), ValidityPlan (..))
-import Cardano.KERI.Deployment.RegistryTransactions qualified as Tx
+import Cardano.KERI.Deployment.Registry.Transaction.Fold qualified as Tx
+import Cardano.KERI.Deployment.Registry.Transaction.Register qualified as Tx
+import Cardano.KERI.Deployment.Registry.Transaction.Registration (Booking (..))
+import Cardano.KERI.Deployment.Registry.Transaction.Registration qualified as Tx
+import Cardano.KERI.Deployment.Registry.Transaction.Types (ValidityPlan (..))
+import Cardano.KERI.Deployment.Registry.Transaction.Types qualified as Tx
 import Cardano.Ledger.Address (Addr (..))
 import Cardano.Ledger.Alonzo.PParams (ppCostModelsL)
 import Cardano.Ledger.Alonzo.Scripts (AsIx (..), costModelsValid, getCostModelParams)

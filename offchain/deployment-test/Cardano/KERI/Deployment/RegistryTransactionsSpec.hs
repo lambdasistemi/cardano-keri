@@ -93,7 +93,13 @@ import Cardano.KERI.Deployment.Registry (
     deriveRegistryScripts,
     registryInitialFloor,
  )
-import Cardano.KERI.Deployment.RegistryTransactions
+import Cardano.KERI.Deployment.Registry.Transaction.Balance (mintingIndex)
+import Cardano.KERI.Deployment.Registry.Transaction.Deploy (createConfiguration, publishReferenceScript, publishTemplate)
+import Cardano.KERI.Deployment.Registry.Transaction.Fold (FoldPlan (..), foldRegistration)
+import Cardano.KERI.Deployment.Registry.Transaction.Register (bookRegistrations, mintHashProof)
+import Cardano.KERI.Deployment.Registry.Transaction.Registration (BookedRequest (..), Booking (..), approval, deliveredHolding, inceptionProofName, registeredFacts, registrationRecord, requestLovelace)
+import Cardano.KERI.Deployment.Registry.Transaction.Return (returnRequests, returnRequestsBurning)
+import Cardano.KERI.Deployment.Registry.Transaction.Types (Budgets, BuiltTransaction, Payer (..), RegistryDeployment (..), RegistryReferences (..), RegistryTransactionError (..), ValidityPlan (..), attestationName)
 import Cardano.KERI.Deployment.Script (
     CheckpointTerms (..),
     Observers (..),

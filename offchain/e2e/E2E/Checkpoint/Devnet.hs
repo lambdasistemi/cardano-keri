@@ -100,8 +100,10 @@ import Cardano.KERI.AID.E2E.Script (
 import Cardano.KERI.Deployment.AdvanceAttestationScripts (AdvanceAttestation (..))
 import Cardano.KERI.Deployment.RefusalAt (requireRefusedAt)
 import Cardano.KERI.Deployment.Registry (AttestedRegistry (..), RegistryScripts (..), RegistryTerms (..), deriveAttestedRegistryScripts)
-import Cardano.KERI.Deployment.RegistryTransactions (mintingIndex, outputReferenceOf, scriptExUnits, tokenValue)
-import Cardano.KERI.Deployment.RegistryTransactions qualified as Tx
+import Cardano.KERI.Deployment.Registry.Transaction.Balance (mintingIndex, scriptExUnits, tokenValue)
+import Cardano.KERI.Deployment.Registry.Transaction.Deploy qualified as Tx
+import Cardano.KERI.Deployment.Registry.Transaction.Types (outputReferenceOf)
+import Cardano.KERI.Deployment.Registry.Transaction.Types qualified as Tx
 import Cardano.KERI.Deployment.Script (CheckpointTerms (..))
 import Cardano.KERI.Deployment.SingularFunding (singularFundingRules)
 import Cardano.Ledger.Address (Addr (..))

@@ -36,12 +36,19 @@ module Cardano.KERI.Deployment.RegistryKoiosCommandSpec (
 ) where
 
 import Cardano.Crypto.Hash (hashFromBytes)
-import Cardano.KERI.Deployment.KoiosRegistryRuntime (KoiosAccess (..), KoiosParts (..), koiosRegistryRuntime)
-import Cardano.KERI.Deployment.KoiosRuntime (KoiosReads (..))
-import Cardano.KERI.Deployment.KoiosSettlement (Refusal, Settlement (..), Unsettlement (..))
+import Cardano.KERI.Deployment.Koios.RegistryRuntime (KoiosAccess (..), KoiosParts (..), koiosRegistryRuntime)
+import Cardano.KERI.Deployment.Koios.Runtime (KoiosReads (..))
+import Cardano.KERI.Deployment.Koios.Settlement (Refusal, Settlement (..), Unsettlement (..))
+import Cardano.KERI.Deployment.Koios.Submission (Handoff (..), HandoffResult (..), renderHandoff, submitHandoff)
 import Cardano.KERI.Deployment.KoiosStandIn (Script, Seen (..), answering, silent, withStandIn)
-import Cardano.KERI.Deployment.KoiosSubmission (Handoff (..), HandoffResult (..), renderHandoff, submitHandoff)
 import Cardano.KERI.Deployment.NodeSocketRuntime (NodeAccess (..))
+import Cardano.KERI.Deployment.Registry.Chain (RegistryRuntime (..), ValidityEnd (..))
+import Cardano.KERI.Deployment.Registry.Command.Deploy
+import Cardano.KERI.Deployment.Registry.Command.Register (RegistryRegisterSettings (..), runRegistryRegisterOver)
+import Cardano.KERI.Deployment.Registry.Command.Return (RegistryReturnSettings (..), runRegistryReturnOver)
+import Cardano.KERI.Deployment.Registry.Deploy (Deployed (..))
+import Cardano.KERI.Deployment.Registry.Files (writeDeploymentFiles)
+import Cardano.KERI.Deployment.Registry.Provider
 import Cardano.KERI.Deployment.RegistryBookingChain (
     World (..),
     accepted,
@@ -53,13 +60,7 @@ import Cardano.KERI.Deployment.RegistryBookingChain (
     setTip,
     withinOneMinute,
  )
-import Cardano.KERI.Deployment.RegistryBookingCommand
-import Cardano.KERI.Deployment.RegistryChain (RegistryRuntime (..), ValidityEnd (..))
-import Cardano.KERI.Deployment.RegistryCommand
-import Cardano.KERI.Deployment.RegistryDeploy (Deployed (..))
 import Cardano.KERI.Deployment.RegistryDeploySpec (Chain (..), Faults (..), chainRuntime, newChain, noFaults, walletAddress, walletOutputs)
-import Cardano.KERI.Deployment.RegistryFiles (writeDeploymentFiles)
-import Cardano.KERI.Deployment.RegistryProvider
 import Cardano.KERI.Deployment.RegistryTestSupport (testKeyFile, testPayer, testProvider)
 import Cardano.KERI.Deployment.RegistryTokenFixture (worldResolver, worldToken)
 import Cardano.KERI.Deployment.TransactionRuntime (TransactionRuntime (..), renderTransactionId, transactionId)

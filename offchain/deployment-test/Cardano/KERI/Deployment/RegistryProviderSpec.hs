@@ -10,8 +10,8 @@ The choice between a node socket and Koios is retired with the node-socket flags
 module Cardano.KERI.Deployment.RegistryProviderSpec (spec) where
 
 import Cardano.Crypto.Hash (hashFromBytes)
-import Cardano.KERI.Deployment.KoiosSubmission (Handoff (..), HandoffResult (..), renderHandoff)
-import Cardano.KERI.Deployment.RegistryProvider
+import Cardano.KERI.Deployment.Koios.Submission (Handoff (..), HandoffResult (..), renderHandoff)
+import Cardano.KERI.Deployment.Registry.Provider
 import Cardano.KERI.TestSupport.Capture (capturing)
 import Cardano.Ledger.Hashes (unsafeMakeSafeHash)
 import Cardano.Ledger.TxIn (TxId (..))

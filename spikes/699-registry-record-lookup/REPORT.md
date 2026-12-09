@@ -201,14 +201,14 @@ spikes/699-registry-record-lookup/make-table.sh measurements.txt
 spikes/699-registry-record-lookup/make-redeemers.sh measurements.txt
 ```
 
-Two runs on clean devnets, started at the same time on their own temporary directories, gave tables and per-script tables that
-are identical (`diff` empty); the numbers of this report are the first of them.
+Three runs on clean devnets, two started at the same time and one later, each on its own temporary directory, gave tables and per-script tables that
+are identical (`diff` empty); the numbers of this report are those of the last, whose output is kept here.
 
 The lookup spike: `cd spikes/699-registry-record-lookup && nix shell github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#aiken --command bash -c 'aiken fmt --check && aiken check'`.
 
 ## Files beside this report
 
 - `METHOD.md`: how the measurement is built and why each choice bounds the result.
-- `run-output.txt.gz`: the complete output of the reported run (gunzip it; sha256 of the uncompressed output `b52660fd670419a28ad8bcc4ed3935896f1864a9c5a3a1644b7ed9b5659dc65d`); `run-measurements.txt`: its `[#699]` lines.
+- `run-output.txt.gz`: the complete output of the reported run (gunzip it; sha256 of the uncompressed output `a039e3f3ee5e5c6544a1649af11dcf5fc01a9d07b57387a80619c0c0de95c22d`); `run-measurements.txt`: its `[#699]` lines.
 - `koios-epoch-params.txt`: the mainnet parameters response with its fetch time.
 - `make-table.sh`, `make-redeemers.sh`: the tables from the output.

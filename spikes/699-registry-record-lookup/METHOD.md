@@ -139,7 +139,7 @@ by construction instead of leaving it to the run:
 - the lookup that stops at the record is a note: its cost depends on the record's
   place, which is fixed here at the head; the table's lookup scans the whole list.
 
-Two clean runs started together on their own temporary directories must print
+Three clean runs, each on its own temporary directory, must print
 identical tables (`make-table.sh`, `make-redeemers.sh`): they did.
 
 The units in the tables are the ledger's execution-budget evaluation run in the

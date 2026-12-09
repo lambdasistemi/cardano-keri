@@ -46,7 +46,6 @@ import Cardano.KERI.AID.CESR (qb64Aid)
 import Cardano.KERI.AID.Checkpoint.Datum (CheckpointDatum (..), CheckpointDatumV2 (..), KeyMaterial (..), checkpointDatumFromData, checkpointDatumToData)
 import Cardano.KERI.AID.Checkpoint.Deposit (BondOption (..))
 import Cardano.KERI.AID.Checkpoint.Wire (advanceAttestedSpendRedeemerData, advanceSpendRedeemerData, freezeAttestedSpendRedeemerData, freezeSpendRedeemerData, topUpSpendRedeemerData)
-import Cardano.KERI.AID.E2E.Datum (mkInlineDatum, rawInlineData)
 import Cardano.KERI.Deployment.KEL (InceptionExport (..), inceptionFromEvent)
 import Cardano.KERI.Deployment.ReferenceInception (Reference (..), loadReferences, pick, respell)
 import Cardano.KERI.Deployment.Registry (AttestedRegistry (..), RegistryScripts (..), deriveAttestedRegistryScripts)
@@ -110,6 +109,8 @@ import Singular.Registry.LedgerProvider (
     ReadFailure (..),
     Session (..),
  )
+import Singular.Registry.TxBuilder.Internal (mkInlineDatum)
+import Singular.State.Assemble (inlineDatumOf)
 import System.Environment (getEnv)
 import Test.Hspec (Spec, describe, it, shouldBe, shouldReturn, shouldSatisfy)
 
@@ -594,7 +595,7 @@ topsUp = Move (Just (topUpAction 5)) (Edit (\l -> l{lvToppedUp = True}))
 movedWorld :: [Move] -> IO (World, [HistoricalTransaction], (TxIn, TxOut ConwayEra))
 movedWorld moves = do
     w <- worldOf "case:B empty"
-    let baseLive = case rawInlineData (snd (wHolding w)) >>= checkpointDatumFromData of
+    let baseLive = case inlineDatumOf (snd (wHolding w)) >>= checkpointDatumFromData of
             Just (V2 live@Live{}) -> live
             _ -> error "the fold leaves a live datum"
         step (acc, spent) move =
@@ -611,7 +612,7 @@ movedTx base (Move action leaves) (ref, out) =
     mkBasicTx (mkBasicTxBody & inputsTxBodyL .~ Set.singleton ref & outputsTxBodyL .~ StrictSeq.fromList [moved])
         & witsTxL . rdmrsTxWitsL .~ Redeemers (maybe Map.empty (\a -> Map.singleton (ConwaySpending (AsIx 0)) (Data a, ExUnits 0 0)) action)
   where
-    moved = case (leaves, rawInlineData out >>= checkpointDatumFromData) of
+    moved = case (leaves, inlineDatumOf out >>= checkpointDatumFromData) of
         (Edit change, Just (V2 live@Live{})) -> out & datumTxOutL .~ mkInlineDatum (checkpointDatumToData (V2 (change live)))
         (Edit change, _) -> out & datumTxOutL .~ mkInlineDatum (checkpointDatumToData (V2 (change base)))
         (Absent, _) -> out & datumTxOutL .~ NoDatum

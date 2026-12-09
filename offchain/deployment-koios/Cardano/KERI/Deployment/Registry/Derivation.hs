@@ -27,7 +27,6 @@ module Cardano.KERI.Deployment.Registry.Derivation (
 import Cardano.Crypto.Hash (hashToBytes)
 import Cardano.KERI.AID.Application (configurationRecord)
 import Cardano.KERI.AID.Application.StateTemplate (stateTemplate)
-import Cardano.KERI.AID.E2E.Datum (rawInlineData)
 import Cardano.KERI.AID.Release (ReleaseIdentity)
 import Cardano.KERI.Deployment.AdvanceAttestationScripts (AdvanceAttestation (..))
 import Cardano.KERI.Deployment.Koios.RegistryRuntime (KoiosOpened (..))
@@ -68,6 +67,7 @@ import Numeric.Natural (Natural)
 import PlutusCore.Data (Data (..))
 import Singular.Registry.Evidence (Evidenced (..), NoWitness)
 import Singular.Registry.LedgerProvider (Asset, MintRecord (..), OutputQuery (..), ReadFailure, Session (..))
+import Singular.State.Assemble (inlineDatumOf)
 
 {- | What the derivation asks the chain, each question one public read: Singular's mint record of an asset, a transaction by its identifier
 (Singular's Koios client), the live outputs under references, and the live outputs that carry a reference script.
@@ -121,7 +121,7 @@ deriveDeployment access blueprint token@(PolicyID statePolicyHash, AssetName tok
                     Just genesis -> from genesis (mintTransaction record) seedInput
   where
     from genesis genesisId seedInput =
-        case listToMaybe [(index, parameters) | (index, out) <- zip [0 :: Integer ..] (toList (genesis ^. bodyTxL . outputsTxBodyL)), Just datum <- [rawInlineData out], Just parameters <- [configurationRecord datum]] of
+        case listToMaybe [(index, parameters) | (index, out) <- zip [0 :: Integer ..] (toList (genesis ^. bodyTxL . outputsTxBodyL)), Just datum <- [inlineDatumOf out], Just parameters <- [configurationRecord datum]] of
             Nothing -> pure (Left (RegistryUnresolved "the creating transaction holds no configuration record"))
             Just (configurationIx, parameters) ->
                 derived genesis genesisId (outputReferenceOf seedInput) configurationIx parameters
@@ -170,7 +170,7 @@ deriveDeployment access blueprint token@(PolicyID statePolicyHash, AssetName tok
                 ]
                     <> [("fact policy", artifactScriptHash (attestationFact attested)) | Just attested <- [policies]]
                     <> [("change policy", artifactScriptHash (attestationChange attested)) | Just attested <- [policies]]
-            templateOutput = fst <$> find (\(_, out) -> rawInlineData out == Just (B (scriptsTemplate scripts))) (Map.toList refs)
+            templateOutput = fst <$> find (\(_, out) -> inlineDatumOf out == Just (B (scriptsTemplate scripts))) (Map.toList refs)
         carried <- traverse (\(role, hash) -> (,) role . fmap fst . listToMaybe . sort' . filter (carries hash . snd) <$> daCarrying access hash) wanted
         pure $ case (templateOutput, [role | (role, Nothing) <- carried]) of
             (Nothing, _) -> Left (ReferenceMissing "the template: no reference input of the creating transaction holds the state template as its datum")

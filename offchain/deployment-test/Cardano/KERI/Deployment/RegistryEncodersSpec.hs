@@ -21,7 +21,6 @@ module Cardano.KERI.Deployment.RegistryEncodersSpec (spec) where
 import Cardano.Crypto.Hash (hashFromBytes)
 import Cardano.KERI.AID.Application qualified as K
 import Cardano.KERI.AID.Application.StateTemplate (stateTemplate)
-import Cardano.KERI.AID.E2E.Datum qualified as KeriDatum
 import Cardano.KERI.AID.E2E.Mpf qualified as Mpf
 import Cardano.KERI.AID.Migration.Types (canonicalCborData)
 import Cardano.KERI.Deployment.Registry (RegistryScripts (..), deriveRegistryScripts, seedInput, stateTokenName)
@@ -341,7 +340,7 @@ inlineDatums =
 -- | The outputs the datum of an output is read from: one of each kind of datum.
 outputsOf :: [(String, TxOut ConwayEra)]
 outputsOf =
-    [ ("inline/" <> label, base & datumTxOutL .~ KeriDatum.mkInlineDatum datum) | (label, datum) <- inlineDatums
+    [ ("inline/" <> label, base & datumTxOutL .~ SI.mkInlineDatum datum) | (label, datum) <- inlineDatums
     ]
         <> [ ("hash", base & datumTxOutL .~ L.DatumHash (unsafeMakeSafeHash (fromMaybe (error "a hash of 32 bytes") (hashFromBytes (ascending 32)))))
            , ("none", base)
@@ -349,26 +348,11 @@ outputsOf =
   where
     base = mkBasicTxOut walletAddress (inject (Coin 5_000_000))
 
-inlineDatumsWrittenKeri :: Rows
-inlineDatumsWrittenKeri = [(label, hexOf (serialize' (eraProtVerHigh @ConwayEra) (KeriDatum.mkInlineDatum datum))) | (label, datum) <- inlineDatums]
-
 inlineDatumsWrittenSingular :: Rows
 inlineDatumsWrittenSingular = [(label, hexOf (serialize' (eraProtVerHigh @ConwayEra) (SI.mkInlineDatum datum))) | (label, datum) <- inlineDatums]
 
-inlineDatumsReadKeri :: Rows
-inlineDatumsReadKeri = [(label, maybe "no-inline-datum" dataHex (KeriDatum.rawInlineData out)) | (label, out) <- outputsOf]
-
 inlineDatumsReadSingular :: Rows
 inlineDatumsReadSingular = [(label, maybe "no-inline-datum" dataHex (SAssemble.inlineDatumOf out)) | (label, out) <- outputsOf]
-
-dataOfValuesKeri :: Rows
-dataOfValuesKeri =
-    [ ("integer", dataHex (KeriDatum.toPlcData (42 :: Integer)))
-    , ("bytes", dataHex (KeriDatum.toPlcData (toBuiltin (ascending 5))))
-    , ("integers", dataHex (KeriDatum.toPlcData [1, 2, 300 :: Integer]))
-    , ("integer-as-ledger-data", ledgerDataHex (KeriDatum.toLedgerData (42 :: Integer)))
-    , ("integers-as-ledger-data", ledgerDataHex (KeriDatum.toLedgerData [1, 2, 300 :: Integer]))
-    ]
 
 dataOfValuesSingular :: Rows
 dataOfValuesSingular =
@@ -546,9 +530,9 @@ spec = describe "the registry's encoders give the recorded bytes" $ do
     adapted "F9 the registration approvals" registrationApprovalsBuilt registrationApprovalsSingular goldenRegistrationApprovals
     family "F9 the termination approvals" terminationApprovalsKeri terminationApprovalsSingular goldenTerminationApprovals
     singularOnly "F9 the hash of an initial datum" initialDatumHashesSingular goldenInitialDatumHashes
-    family "F10 an inline datum, written" inlineDatumsWrittenKeri inlineDatumsWrittenSingular goldenInlineDatumsWritten
-    family "F10 an inline datum, read" inlineDatumsReadKeri inlineDatumsReadSingular goldenInlineDatumsRead
-    family "F10 the Data of a value" dataOfValuesKeri dataOfValuesSingular goldenDataOfValues
+    singularOnly "F10 an inline datum, written" inlineDatumsWrittenSingular goldenInlineDatumsWritten
+    singularOnly "F10 an inline datum, read" inlineDatumsReadSingular goldenInlineDatumsRead
+    singularOnly "F10 the Data of a value" dataOfValuesSingular goldenDataOfValues
     family "F11 the hash of a program" scriptHashesOfProgramsKeri scriptHashesOfProgramsSingular goldenScriptHashesOfPrograms
     family "F11 the hash of a script" scriptHashesOfScriptsKeri scriptHashesOfScriptsSingular goldenScriptHashesOfScripts
     family "F11 the bytes of a script hash" scriptHashBytesKeri scriptHashBytesSingular goldenScriptHashBytes

@@ -49,7 +49,6 @@ import Cardano.KERI.AID.Checkpoint.EventDecoder (
     decodeEstablishmentEvent,
  )
 import Cardano.KERI.AID.Checkpoint.Registration (proofTokenName)
-import Cardano.KERI.AID.E2E.Datum (rawInlineData)
 import Cardano.KERI.Deployment.AdvanceAttestationScripts (AdvanceAttestation (..))
 import Cardano.KERI.Deployment.Registry (RegistryScripts (..), RegistryTerms (registryMaxEquivocators))
 import Cardano.KERI.Deployment.Registry.Advance (WriterMissing (..))
@@ -102,6 +101,7 @@ import Singular.Registry.LedgerProvider (
     ReadFailure (..),
     Session (..),
  )
+import Singular.State.Assemble (inlineDatumOf)
 
 -- | A session of the latest chain state, for the length of an action.
 newtype Acquirer = Acquirer (forall a. (Session NoWitness IO -> IO a) -> IO (Either AcquireFailure a))
@@ -206,7 +206,7 @@ readCheckpoint deployment session identifier =
         Left failure -> pure (Left failure)
         Right Evidenced{value = held} -> case held of
             [] -> pure (Right Nothing)
-            [(out, txOut)] -> case rawInlineData txOut >>= checkpointDatumFromData of
+            [(out, txOut)] -> case inlineDatumOf txOut >>= checkpointDatumFromData of
                 Just (V2 Live{lvAid, lvKeys}) | lvAid == identifier -> case checkedToken (statePolicyId deployment) (snd activeAsset) txOut of
                     Left failure ->
                         pure (Right (Just (Readback lvAid (kmCurKeys lvKeys) out (Left (AtCheckpointToken, failure)) (Left "the output does not hold the identifier's registry-bound token") (Left "the checkpoint is not linked"))))
@@ -410,7 +410,7 @@ decodeAction generation = \case
 data Shown = Unavailable | Shown !CheckpointDatumV2 | Unreadable !String
 
 shownOf :: TxOut ConwayEra -> Shown
-shownOf out = case rawInlineData out of
+shownOf out = case inlineDatumOf out of
     Nothing -> Unavailable
     Just datum -> case checkpointDatumFromData datum of
         Just (V2 live@Live{}) -> Shown live
@@ -504,7 +504,7 @@ verifyInstalledWriter deployment session configuration readback claimed tip = ru
     checkpoint <- at ref
     unless (either (const False) (const True) (checkedToken (statePolicyId deployment) (AssetName (SBS.toShort (activeTokenName (scriptsRegistry (deploymentScripts deployment)) (readbackIdentifier readback)))) checkpoint)) $
         throwE "the live checkpoint output does not hold the identifier's registry-bound token"
-    unless (checkpoint ^. addrTxOutL == checkpointAddress deployment && (rawInlineData checkpoint >>= checkpointDatumFromData >>= datumKeyState) == Just tip) $
+    unless (checkpoint ^. addrTxOutL == checkpointAddress deployment && (inlineDatumOf checkpoint >>= checkpointDatumFromData >>= datumKeyState) == Just tip) $
         throwE "the replayed writer differs from the installed checkpoint datum"
     installed <- lift (writerOf deployment session (readbackIdentifier readback) ref) >>= either (throwE . show) pure
     unless (installed == claimed) (throwE "the claimed event bytes differ from the installed writer")

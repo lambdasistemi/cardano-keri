@@ -86,7 +86,7 @@ import Cardano.KERI.AID.Application (RegistrationData, RegistryIdentity (..))
 import Cardano.KERI.AID.Application.StateTemplate (stateTemplate)
 import Cardano.KERI.AID.Checkpoint.Datum (CheckpointDatumV2 (..), liveOfKeyState)
 import Cardano.KERI.AID.Consumer (Release (..))
-import Cardano.KERI.AID.E2E.Datum (mkInlineDatum)
+
 import Cardano.KERI.AID.E2E.MpfTrie qualified as Trie
 import Cardano.KERI.AID.Release (ReleaseIdentity (..))
 import Cardano.KERI.Deployment.KEL (InceptionExport (..), parseInceptionExport)
@@ -96,7 +96,7 @@ import Cardano.KERI.Deployment.Registry.Deploy (DeployRequest (..), Deployed (..
 import Cardano.KERI.Deployment.Registry.Files (ReferenceRecord (..), ScriptReference (..))
 import Cardano.KERI.Deployment.Registry.Register (RegisterRequest (..))
 import Cardano.KERI.Deployment.Registry.Transaction.Types (activeTokenName)
-import Singular.Registry.TxBuilder.Internal (emptyRoot, leafActive, leafTerminal)
+import Singular.Registry.TxBuilder.Internal (emptyRoot, leafActive, leafTerminal, mkInlineDatum)
 import Singular.State.Records (stateDatum)
 
 import Cardano.KERI.Deployment.Registry.Transaction.Register qualified as Tx

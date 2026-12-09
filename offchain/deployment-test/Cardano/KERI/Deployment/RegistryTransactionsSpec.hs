@@ -60,7 +60,6 @@ import Cardano.KERI.AID.Checkpoint.Registration (
     proofTokenName,
  )
 import Cardano.KERI.AID.Checkpoint.Wire (asPlcData, bookingAttestationBurnData)
-import Cardano.KERI.AID.E2E.Datum (mkInlineDatum)
 import Cardano.KERI.Deployment.KEL (
     InceptionExport (..),
     parseInceptionExport,
@@ -170,6 +169,7 @@ import Data.Word (Word8)
 import Lens.Micro ((&), (.~), (^.))
 import Paths_cardano_keri (getDataFileName)
 import PlutusCore.Data qualified as PLC
+import Singular.Registry.TxBuilder.Internal (mkInlineDatum)
 import System.Environment (getEnv)
 import Test.Hspec (Spec, describe, expectationFailure, it, shouldBe, shouldNotBe, shouldSatisfy)
 

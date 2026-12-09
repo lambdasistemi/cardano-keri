@@ -40,7 +40,6 @@ import Cardano.Crypto.Hash (hashFromBytes, hashToBytes)
 import Cardano.KERI.AID.Application (ApplicationParameters (..), OutputReference (..), RegistryIdentity (..))
 import Cardano.KERI.AID.Application.StateTemplate (stateTemplate)
 import Cardano.KERI.AID.Consumer (Release (..))
-import Cardano.KERI.AID.E2E.Datum (mkInlineDatum)
 import Cardano.KERI.AID.Release (ReleaseIdentity (..))
 import Cardano.KERI.Deployment.AdvanceAttestationScripts (AdvanceAttestation (..))
 import Cardano.KERI.Deployment.Registry (
@@ -145,6 +144,7 @@ import Data.Text qualified as T
 import Data.Word (Word8)
 import Lens.Micro ((&), (.~), (^.))
 import PlutusCore.Data qualified as PLC
+import Singular.Registry.TxBuilder.Internal (mkInlineDatum)
 import System.Environment (getEnv, lookupEnv)
 import Test.Hspec (Spec, beforeAll, describe, it, shouldBe, shouldSatisfy)
 

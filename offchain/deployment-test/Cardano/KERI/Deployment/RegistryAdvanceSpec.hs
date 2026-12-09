@@ -31,7 +31,6 @@ import Cardano.KERI.AID.Checkpoint.Datum (
 import Cardano.KERI.AID.Checkpoint.Deposit (BondOption (..))
 import Cardano.KERI.AID.Checkpoint.Registration (EventType (..), validateInceptionDatum)
 import Cardano.KERI.AID.Checkpoint.Threshold (Threshold (..), Weight (..), evaluate, parseThresholdSpelling, spans)
-import Cardano.KERI.AID.E2E.Datum (mkInlineDatum, rawInlineData)
 import Cardano.KERI.AID.Ed25519 (verifyEd25519)
 import Cardano.KERI.Deployment.AdvanceAttestationScripts (AdvanceAttestation (..))
 import Cardano.KERI.Deployment.KEL (
@@ -97,6 +96,8 @@ import Data.Word (Word8)
 import Lens.Micro ((&), (.~), (^.))
 import Paths_cardano_keri (getDataFileName)
 import PlutusCore.Data qualified as PLC
+import Singular.Registry.TxBuilder.Internal (mkInlineDatum)
+import Singular.State.Assemble (inlineDatumOf)
 import Test.Hspec
 
 -- ---------------------------------------------------------------------------
@@ -846,7 +847,7 @@ spec = describe "#602 the live checkpoint is advanced by the rotation of its sig
                 Map.member (subPlanted sub) (chainOutputs chain) `shouldBe` False
                 successor <- maybe (fail "the successor is not on the chain") pure (Map.lookup (advancedSuccessor (subAdvanced sub)) (chainOutputs chain))
                 Just successor `shouldBe` listToMaybe (toList (subTx sub ^. bodyTxL . outputsTxBodyL))
-                (rawInlineData successor >>= checkpointDatumFromData) `shouldBe` Just (V2 (subExpected sub))
+                (inlineDatumOf successor >>= checkpointDatumFromData) `shouldBe` Just (V2 (subExpected sub))
                 kmCurKeys (lvKeys (subExpected sub)) `shouldBe` map (keyText 68) [0x20, 0x23]
                 let tokensOf out = case out ^. valueTxOutL of MaryValue _ assets -> assets
                 tokensOf successor `shouldBe` tokensOf (outputWith (subWorld sub) (subExpected sub))

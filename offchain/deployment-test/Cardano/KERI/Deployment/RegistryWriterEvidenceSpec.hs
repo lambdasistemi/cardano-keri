@@ -21,7 +21,6 @@ import Cardano.KERI.AID.Checkpoint.AdvanceAttestation (advanceEnvelopeData, chan
 import Cardano.KERI.AID.Checkpoint.Datum (CheckpointDatum (..), CheckpointDatumV2 (..), checkpointDatumFromData)
 import Cardano.KERI.AID.Checkpoint.Registration (proofTokenName)
 import Cardano.KERI.AID.Checkpoint.Wire (advanceEvidenceData, hashProofMintData)
-import Cardano.KERI.AID.E2E.Datum (rawInlineData)
 import Cardano.KERI.Deployment.AdvanceAttestationScripts (AdvanceAttestation (..))
 import Cardano.KERI.Deployment.Registry (RegistryScripts (..))
 import Cardano.KERI.Deployment.Registry.Advance (WriterMissing (..))
@@ -65,6 +64,7 @@ import Data.Set qualified as Set
 import Lens.Micro ((%~), (&), (.~))
 import PlutusCore.Data qualified as PLC
 import Singular.Registry.LedgerProvider (HistoricalTransaction (..), HistoryFailure (..), ReadFailure (..))
+import Singular.State.Assemble (inlineDatumOf)
 import Test.Hspec
 
 identifier :: ByteString
@@ -91,7 +91,7 @@ advanceWith deployment claims spent@(_, out) =
          in advanceEnvelopeData action policy (txid, ix) (advanceEvidenceData (AdvanceEvidence bytes [] [] [] []))
 
 liveOf :: TxOut ConwayEra -> CheckpointDatumV2
-liveOf out = case rawInlineData out >>= checkpointDatumFromData of
+liveOf out = case inlineDatumOf out >>= checkpointDatumFromData of
     Just (V2 live@Live{}) -> live
     _ -> error "a live datum"
 

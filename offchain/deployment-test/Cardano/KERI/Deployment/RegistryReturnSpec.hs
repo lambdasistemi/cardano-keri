@@ -20,7 +20,6 @@ module Cardano.KERI.Deployment.RegistryReturnSpec (spec) where
 import Cardano.Crypto.Hash (hashFromBytes)
 import Cardano.KERI.AID.Application (HeldDatum (..), PlutusAddress (..), RegistrationData (..), heldDatumData)
 import Cardano.KERI.AID.Application qualified as App
-import Cardano.KERI.AID.E2E.Datum (mkInlineDatum)
 import Cardano.KERI.Deployment.Registry.Chain
 import Cardano.KERI.Deployment.Registry.Command.Return (renderReturnStopped)
 import Cardano.KERI.Deployment.Registry.Deploy (Deployed (..))
@@ -52,6 +51,7 @@ import Data.Maybe (fromJust)
 import Data.Set qualified as Set
 import Data.Text qualified as T
 import Lens.Micro ((.~), (^.))
+import Singular.Registry.TxBuilder.Internal (mkInlineDatum)
 import System.Timeout (timeout)
 import Test.Hspec
 

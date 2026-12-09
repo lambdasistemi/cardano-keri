@@ -49,7 +49,7 @@ import Cardano.KERI.AID.Checkpoint.Wire (
     bookingAttestationIssueData,
     bookingAttestationName,
  )
-import Cardano.KERI.AID.E2E.Datum (mkInlineDatum)
+
 import Cardano.KERI.AID.E2E.MpfProof (prove)
 import Cardano.KERI.AID.E2E.MpfTrie qualified as Trie
 import Cardano.KERI.Deployment.KEL (InceptionExport (..))
@@ -122,7 +122,7 @@ import Lens.Micro ((&), (.~), (^.))
 import PlutusCore.Data qualified as PLC
 import Singular.Registry.Evidence (Evidenced (..), NoWitness)
 import Singular.Registry.LedgerProvider (Session (..), TipObservation (..))
-import Singular.Registry.TxBuilder.Internal (leafActive)
+import Singular.Registry.TxBuilder.Internal (leafActive, mkInlineDatum)
 import Singular.State.Fold (FoldFailure (..), FoldResult (..))
 import Singular.State.Records (Change (..), foldRedeemer, stateDatum)
 import Test.Hspec (Spec, describe, it, shouldBe, shouldNotBe, shouldSatisfy)

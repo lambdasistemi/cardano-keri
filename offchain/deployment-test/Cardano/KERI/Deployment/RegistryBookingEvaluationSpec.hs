@@ -26,7 +26,6 @@ module Cardano.KERI.Deployment.RegistryBookingEvaluationSpec (spec) where
 
 import Cardano.KERI.AID.Application (Action (..), actionData)
 import Cardano.KERI.AID.Checkpoint.Wire (bookingAttestationIssueData)
-import Cardano.KERI.AID.E2E.Datum (mkInlineDatum)
 import Cardano.KERI.Deployment.KEL (InceptionExport (..))
 import Cardano.KERI.Deployment.LedgerEvaluation (
     Judgement (..),
@@ -93,6 +92,7 @@ import Data.Set qualified as Set
 import Data.Word (Word32)
 import Lens.Micro ((%~), (&), (.~), (^.))
 import PlutusCore.Data qualified as PLC
+import Singular.Registry.TxBuilder.Internal (mkInlineDatum)
 import Test.Hspec (Spec, anyIOException, describe, it, shouldBe, shouldNotBe, shouldSatisfy, shouldThrow)
 
 -- | What the ledger resolves the transaction's inputs and references against.

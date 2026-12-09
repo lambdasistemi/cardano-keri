@@ -33,7 +33,6 @@ import Cardano.KERI.AID.Checkpoint.Wire (
     advanceAttestedSpendRedeemerData,
     freezeAttestedSpendRedeemerData,
  )
-import Cardano.KERI.AID.E2E.Datum (mkInlineDatum, rawInlineData)
 import Cardano.KERI.Deployment.AdvanceAttestationScripts (AdvanceAttestation (..))
 import Cardano.KERI.Deployment.Registry (RegistryScripts (..), RegistryTerms (..))
 import Cardano.KERI.Deployment.Registry.Transaction.Balance (
@@ -88,6 +87,8 @@ import Data.Maybe (fromMaybe)
 import Data.Set qualified as Set
 import Lens.Micro ((&), (.~))
 import PlutusCore.Data qualified as PLC
+import Singular.Registry.TxBuilder.Internal (mkInlineDatum)
+import Singular.State.Assemble (inlineDatumOf)
 
 -- | The published scripts a move of the attested generation reads by reference.
 data AttestedReferences = AttestedReferences
@@ -179,7 +180,7 @@ checkpointMove end parameters deployment references payer move kind budgets = do
                 | matchesJointConfiguration deployment (snd configured) ->
                     pure (\env -> jointChangeIssueData [(env, 0, moveOutgoingReceipts move)], [configured])
             _ -> Left (CheckpointMoveRefused "the protected advance requires its authenticated configuration input")
-    spentDatum <- maybe (Left (CheckpointMoveRefused "the spent output holds no inline datum")) Right (rawInlineData spentOut)
+    spentDatum <- maybe (Left (CheckpointMoveRefused "the spent output holds no inline datum")) Right (inlineDatumOf spentOut)
     frozenBefore <- maybe (Left (CheckpointMoveRefused "the spent output holds no live checkpoint datum")) Right (datumFrozen spentDatum)
     frozenAfter <- maybe (Left (CheckpointMoveRefused "the successor is no live checkpoint datum")) Right (datumFrozen (moveSuccessor move))
     fact <-

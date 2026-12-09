@@ -23,7 +23,6 @@ module Cardano.KERI.AID.E2E.RegistrationFold (
 ) where
 
 import Cardano.KERI.AID.Application (ApplicationParameters (..), OutputReference, RegistrationData (..), SpendAction (..), spendActionData)
-import Cardano.KERI.AID.E2E.Datum (mkInlineDatum, rawInlineData)
 import Cardano.KERI.AID.E2E.FoldGuard (FoldRefusal (..), foldRefusal)
 import Cardano.KERI.AID.E2E.MpfProof (prove)
 import Cardano.KERI.AID.E2E.MpfTrie qualified as Trie
@@ -67,8 +66,9 @@ import Data.ByteString (ByteString)
 import Data.Set qualified as Set
 import Lens.Micro ((&), (.~), (^.))
 import PlutusCore.Data (Data (..))
-import Singular.Registry.TxBuilder.Internal (emptyRoot, leafActive, leafTerminal)
+import Singular.Registry.TxBuilder.Internal (emptyRoot, leafActive, leafTerminal, mkInlineDatum)
 import Singular.Registry.Types qualified as Singular
+import Singular.State.Assemble (inlineDatumOf)
 import Singular.State.Records (Change (..), foldRedeemer, foldedRedeemer, stateDatum)
 
 {- | The fold of a booked request into the registry by a party: the state script inserts
@@ -201,7 +201,7 @@ foldGuard registered terminated key stateOut =
     case foldRefusal registered terminated key of
         Just refusal -> Left (FoldRefusedBy refusal)
         Nothing
-            | rawInlineData stateOut /= Just (stateDatum (registryRootOf registered terminated)) ->
+            | inlineDatumOf stateOut /= Just (stateDatum (registryRootOf registered terminated)) ->
                 Left (FoldRefusedBy KeysAreNotTheRegistry)
             | otherwise -> Right ()
 

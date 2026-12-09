@@ -15,7 +15,6 @@ module Cardano.KERI.Deployment.Registry.Transaction.Deploy (
 ) where
 
 import Cardano.KERI.AID.Application (Action (..), ApplicationParameters (..), Credential (..), HeldDatum (..), actionData, heldDatumData)
-import Cardano.KERI.AID.E2E.Datum (mkInlineDatum, rawInlineData)
 import Cardano.KERI.Deployment.Registry (RegistryTerms (..))
 import Cardano.KERI.Deployment.Registry.Transaction.Balance (
     Funding (..),
@@ -74,7 +73,8 @@ import Data.Set qualified as Set
 import Lens.Micro ((&), (.~), (^.))
 import PlutusCore.Data (Data (..))
 import PlutusCore.Data qualified as PLC
-import Singular.Registry.TxBuilder.Internal (emptyRoot)
+import Singular.Registry.TxBuilder.Internal (emptyRoot, mkInlineDatum)
+import Singular.State.Assemble (inlineDatumOf)
 import Singular.State.Records (genesisRedeemer, stateDatum)
 
 {- | Publish the template of the state script: an output holding the given
@@ -188,7 +188,7 @@ matchesJointConfiguration deployment output =
             network == deploymentNetwork deployment
                 && application == applicationHash deployment
                 && assets == tokenValue (applicationPolicyId deployment) (configurationTokenName (registryOf deployment)) 1
-                && rawInlineData output == Just (configurationDatum deployment (parametersOf deployment))
+                && inlineDatumOf output == Just (configurationDatum deployment (parametersOf deployment))
         _ -> False
   where
     MaryValue _ assets = output ^. valueTxOutL

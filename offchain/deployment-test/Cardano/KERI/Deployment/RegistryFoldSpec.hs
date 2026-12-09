@@ -18,7 +18,6 @@ submitted and what the fold stopped with.
 module Cardano.KERI.Deployment.RegistryFoldSpec (spec) where
 
 import Cardano.KERI.AID.Application (RegistrationData (..))
-import Cardano.KERI.AID.E2E.Datum (rawInlineData)
 import Cardano.KERI.AID.Release (ReleaseIdentity (..))
 import Cardano.KERI.Deployment.RecordedHistory (terminatingFold)
 import Cardano.KERI.Deployment.Registry.Chain (Refusal (..), txInOfReference)
@@ -46,6 +45,7 @@ import Data.IORef (readIORef)
 import Data.List (isInfixOf)
 import Data.Map.Strict qualified as Map
 import Lens.Micro ((^.))
+import Singular.State.Assemble (inlineDatumOf)
 import Singular.State.Records (stateDatum)
 import Test.Hspec
 
@@ -94,10 +94,10 @@ spec = describe "#351 folding a booked registration" $ around_ withinOneMinute $
             map (\(TxIn txId _, _) -> txId) held `shouldBe` [transactionId foldTx]
             forM_ held $ \(_, out) -> do
                 out ^. coinTxOutL `shouldBe` Coin (requestDeposit record)
-                rawInlineData out `shouldBe` Just (requestInitialDatum record)
+                inlineDatumOf out `shouldBe` Just (requestInitialDatum record)
             -- the registry's root is the root of the one key, in the one state output
             Just (_, stateOut) <- stateOutputOf world
-            rawInlineData stateOut `shouldBe` Just (stateDatum (registryRootOf [key] []))
+            inlineDatumOf stateOut `shouldBe` Just (stateDatum (registryRootOf [key] []))
             transactionId (doneTransaction done) `shouldBe` transactionId foldTx
             map foldedRef (doneFolded done) `shouldBe` [request]
             map foldedKeyBytes (doneFolded done) `shouldBe` [key]
@@ -110,7 +110,7 @@ spec = describe "#351 folding a booked registration" $ around_ withinOneMinute $
             _ <- foldedOrFail world firstRef
             _ <- foldedOrFail world secondRef
             Just (_, stateOut) <- stateOutputOf world
-            rawInlineData stateOut
+            inlineDatumOf stateOut
                 `shouldBe` Just (stateDatum (registryRootOf [keyOf single, keyOf multi] []))
 
     describe "the registry state the fold builds on is the one the chain holds" $ do
@@ -174,7 +174,7 @@ spec = describe "#351 folding a booked registration" $ around_ withinOneMinute $
             done <- foldedOrFail world singleRef
             map foldedKeyBytes (doneFolded done) `shouldBe` [keyOf single]
             Just (_, stateOut) <- stateOutputOf world
-            rawInlineData stateOut
+            inlineDatumOf stateOut
                 `shouldBe` Just (stateDatum (registryRootOf [keyOf multi, keyOf single] []))
         it "when other keys are held too, only this key is the refusal" $ do
             world <- newWorld 1_000

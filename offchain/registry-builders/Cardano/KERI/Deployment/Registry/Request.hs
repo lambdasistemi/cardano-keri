@@ -20,10 +20,10 @@ import Cardano.KERI.AID.Application (
     RegistrationData (..),
     RegistryIdentity (..),
  )
-import Cardano.KERI.AID.E2E.Datum (rawInlineData)
 import Cardano.Ledger.Api.Tx.Out (TxOut)
 import Cardano.Ledger.Conway (ConwayEra)
 import PlutusCore.Data (Data (..))
+import Singular.State.Assemble (inlineDatumOf)
 
 {- | The record a datum is, when it is the datum of a booked request: the shape
 'Cardano.KERI.AID.Application.heldDatumData' writes for a registration.
@@ -61,4 +61,4 @@ registrationOfDatum = \case
 
 -- | The record an output holds as its inline datum.
 registrationOfOutput :: TxOut ConwayEra -> Maybe RegistrationData
-registrationOfOutput out = rawInlineData out >>= registrationOfDatum
+registrationOfOutput out = inlineDatumOf out >>= registrationOfDatum

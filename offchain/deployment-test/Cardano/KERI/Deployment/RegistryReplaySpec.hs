@@ -19,7 +19,6 @@ module Cardano.KERI.Deployment.RegistryReplaySpec (spec) where
 import Cardano.Crypto.Hash (hashFromBytes, hashToBytes)
 import Cardano.KERI.AID.Application (RegistryIdentity (..))
 import Cardano.KERI.AID.Consumer (Release (..))
-import Cardano.KERI.AID.E2E.Datum (rawInlineData)
 import Cardano.KERI.AID.Release (ReleaseIdentity (..))
 import Cardano.KERI.Deployment.RecordedHistory
 import Cardano.KERI.Deployment.Registry.Chain (RegistryRuntime (..), txInOfReference)
@@ -58,6 +57,7 @@ import Singular.Registry.Evidence (NoWitness)
 import Singular.Registry.Ledger (Root (..))
 import Singular.Registry.LedgerProvider (Asset, HistoryBlock, HistoryFailure (..), ReadFailure (..), Session)
 import Singular.Registry.TrieState (Incomplete (..), Mismatch (..), Parting (..), Staleness (..), TrieFailure (..))
+import Singular.State.Assemble (inlineDatumOf)
 import Singular.State.Preimage qualified as Singular
 import Singular.State.Records (Change (..))
 import Singular.State.Refusal (Refusal (TrieRefused))
@@ -123,7 +123,7 @@ blocksOf :: [ConwayTx] -> [HistoryBlock]
 blocksOf = recordedBlocks initialLive
 
 rootOfOutput :: TxOut ConwayEra -> ByteString
-rootOfOutput out = case rawInlineData out of
+rootOfOutput out = case inlineDatumOf out of
     Just (Constr 0 [B root]) -> root
     other -> error ("not a state datum: " <> show other)
 
@@ -417,7 +417,7 @@ spec = describe "#558 the registry's state rebuilt from the public history of it
                 case held of
                     [(_, holding)] -> do
                         heldNames (registryStatePolicy registry) holding `shouldBe` [(activeTokenName registry key, 1)]
-                        let datum = fromJust (rawInlineData holding)
+                        let datum = fromJust (inlineDatumOf holding)
                             Coin deposit = holding ^. coinTxOutL
                             preimage = Singular.registrationPreimage key singular (fromJust (transAddr (holding ^. addrTxOutL))) (Singular.initialDatumHash datum) (PV3.Lovelace deposit)
                             derived = singularName (Singular.approvalName preimage)

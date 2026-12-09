@@ -17,7 +17,6 @@ import Cardano.KERI.AID.Checkpoint.Datum (KeyStateView (..))
 import Cardano.KERI.AID.Checkpoint.EventDecoder (decodeSaidPreimage)
 import Cardano.KERI.AID.Checkpoint.Registration (RegistrationEvidence (..))
 import Cardano.KERI.AID.Checkpoint.Wire (bookingAttestationIssueData, hashProofMintData)
-import Cardano.KERI.AID.E2E.Datum (mkInlineDatum)
 import Cardano.KERI.Deployment.KEL (InceptionExport (..))
 import Cardano.KERI.Deployment.Registry.Transaction.Balance (
     Funding (..),
@@ -104,6 +103,7 @@ import Data.Sequence.Strict qualified as StrictSeq
 import Data.Set qualified as Set
 import Lens.Micro ((&), (.~))
 import PlutusCore.Data (Data (..))
+import Singular.Registry.TxBuilder.Internal (mkInlineDatum)
 
 {- | The booking transaction of requests over a validity interval: it spends and burns the
 hash proof each request's earlier premint left, mints each approval and the attestation

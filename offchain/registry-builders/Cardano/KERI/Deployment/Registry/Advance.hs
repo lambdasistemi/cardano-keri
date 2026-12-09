@@ -38,7 +38,6 @@ import Cardano.KERI.AID.Checkpoint.Deposit (BondOption (..))
 import Cardano.KERI.AID.Checkpoint.Threshold (largestDenominatorDigits)
 import Cardano.KERI.AID.Checkpoint.ThresholdSpelling (longestThresholdText)
 import Cardano.KERI.AID.Checkpoint.Wire (advanceEvidenceData, asPlcData)
-import Cardano.KERI.AID.E2E.Datum (rawInlineData)
 import Cardano.KERI.AID.Release (ReleaseIdentity, riMaxEquivocators)
 import Cardano.KERI.Deployment.KEL (RotationExport (..), RotationRefusal, jointRotationOverWriter, renderRotationRefusal, rotationOverWriter)
 import Cardano.KERI.Deployment.Registry (RegistryScripts (..))
@@ -85,6 +84,7 @@ import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Lens.Micro ((^.))
 import Numeric.Natural (Natural)
+import Singular.State.Assemble (inlineDatumOf)
 
 -- | What an advance is given.
 data AdvanceRequest = AdvanceRequest
@@ -184,7 +184,7 @@ planAdvance = planAdvanceFor Nothing
 planAdvanceFor ::
     Maybe Natural -> ByteString -> [ByteString] -> Addr -> (TxIn, TxOut ConwayEra) -> Either AdvanceRefusal (CheckpointMove, RotationExport)
 planAdvanceFor bound export writer payee spent@(spentIn, spentOut) = do
-    spentDatum <- maybe (Left (CheckpointNotLive spentIn)) Right (rawInlineData spentOut)
+    spentDatum <- maybe (Left (CheckpointNotLive spentIn)) Right (inlineDatumOf spentOut)
     datum <- maybe (Left (CheckpointNotLive spentIn)) Right (checkpointDatumFromData spentDatum)
     facts <- case datum of
         V2 live@Live{} -> Right live
@@ -270,7 +270,7 @@ advancing attemptRef rt report request = runExceptT $ do
     followed reporting attempt = case attempt of
         Attempt txId NotHandedToNode -> reporting (AdvanceSubmitting txId)
         _ -> pure ()
-    sequenceOf (_, out) = maybe 0 cdNativeSn (rawInlineData out >>= checkpointDatumFromData >>= datumKeyState)
+    sequenceOf (_, out) = maybe 0 cdNativeSn (inlineDatumOf out >>= checkpointDatumFromData >>= datumKeyState)
 
 -- | Whether an output holds the active token of a key in the registry.
 holdsActive :: RegistryDeployment -> ByteString -> TxOut ConwayEra -> Bool

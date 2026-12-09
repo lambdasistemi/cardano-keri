@@ -56,7 +56,6 @@ import Cardano.KERI.AID.Checkpoint.FreezeBond (freezeBondValid)
 import Cardano.KERI.AID.Checkpoint.Registration (validRegistrationDeposit)
 import Cardano.KERI.AID.Checkpoint.Value (checkpointMinAda)
 import Cardano.KERI.AID.Consumer (Release (..))
-import Cardano.KERI.AID.E2E.Datum (mkInlineDatum)
 import Cardano.KERI.AID.Release (ReleaseIdentity (..))
 import Cardano.KERI.Deployment.AdvanceAttestationScripts (AdvanceAttestation (..))
 import Cardano.KERI.Deployment.Registry (
@@ -149,6 +148,7 @@ import Data.Set qualified as Set
 import Data.Text (Text)
 import Lens.Micro ((&), (.~), (^.))
 import PlutusCore.Data (Data (..))
+import Singular.Registry.TxBuilder.Internal (mkInlineDatum)
 
 -- | The journal step a transaction of the deployment is named for: what the command prints and Singular's journal records.
 stepName :: Step -> Text

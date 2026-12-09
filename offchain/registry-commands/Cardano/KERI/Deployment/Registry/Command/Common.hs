@@ -33,12 +33,9 @@ module Cardano.KERI.Deployment.Registry.Command.Common (
     resolverOverAccess,
     readExport,
     parseRequestReference,
-    openRegistryKoios,
-    shippedOpeners,
     renderAddress,
     openSignerFor,
     ProofCustody (..),
-    openRegistryKoiosFold,
     renderTransition,
     loadPrimaryBlueprint,
     renderRegistryRefusal,
@@ -51,10 +48,8 @@ import Cardano.KERI.Deployment.Koios.RegistryRuntime (
     KoiosAccess (..),
     KoiosOpened (..),
     openKoios,
-    openKoiosRuntime,
     renderKoiosStartFailure,
  )
-import Cardano.KERI.Deployment.LiveRuntime (decodePaymentAddress)
 import Cardano.KERI.Deployment.Registry (DepositFloor (..), depositFloorTotal)
 import Cardano.KERI.Deployment.Registry.Chain (
     Attempt (..),
@@ -79,12 +74,8 @@ import Cardano.KERI.Deployment.Registry.Derivation (
 import Cardano.KERI.Deployment.Registry.Files (ReferenceRecord)
 import Cardano.KERI.Deployment.Registry.KeySource (OpenedSigner, openSigner, renderSignerRefusal)
 import Cardano.KERI.Deployment.Registry.Provider (
-    KoiosFoldOpener,
-    KoiosOpener,
-    Openers (..),
     evidence,
     nonEmptyDirectory,
-    printHandoffReport,
     reasonText,
  )
 import Cardano.KERI.Deployment.Registry.Readback (
@@ -392,36 +383,6 @@ parseRequestReference text = case break (== '#') text of
             Right (TxIn (TxId (unsafeMakeSafeHash hash)) (TxIx (fromInteger n)))
     _ -> Left ("request-reference-invalid: " <> text <> " is not <transaction id>#<index>, an index from 0 to 65535")
 
-{- | The opener the commands ship for Koios: the signing key is checked by name against the paying
-address, then the instance is built over the live transport, which reads the token from its file.
-Every handoff it makes is reported as it ends. Anything that fails before the operation is handed
-the runtime ends in a named outcome with nothing submitted and nothing spent.
--}
-openRegistryKoios :: KoiosOpener
-openRegistryKoios access use = do
-    payer <- either dieZero pure (decodePaymentAddress (koiosFundingAddress access))
-    refuseExternalSigner (koiosSigningKey access)
-    opened <- openKoiosRuntime printHandoffReport access
-    runtime <- either (dieZero . renderKoiosStartFailure) pure opened
-    use (runtime, payer)
-
--- | The openers the five commands ship: Koios only. The node field is part of the type and is never reached.
-shippedOpeners :: Openers
-shippedOpeners =
-    Openers
-        { openersNode = \_ _ -> dieZero "node-socket-not-used: the registry commands run on a Koios provider (--koios-url)"
-        , openersKoios = openRegistryKoios
-        , openersKoiosFold = openRegistryKoiosFold
-        }
-
-{- | An external signer signs elsewhere: the run writes an unsigned bundle for it, which is the staged run
-and is not built in this version. It is refused by name before anything is read or built.
--}
-refuseExternalSigner :: Signer -> IO ()
-refuseExternalSigner = \case
-    SignerExternal{} -> dieZero "external-signing-not-built: --wallet-address with --bundle needs the staged run that writes the unsigned bundle, which this version does not carry; sign with --vault or --wallet-skey"
-    _ -> pure ()
-
 -- | An address as the bech32 text of its bytes, with the human-readable part of its network.
 renderAddress :: Addr -> String
 renderAddress address = case Bech32.humanReadablePartFromText prefix of
@@ -448,15 +409,6 @@ data ProofCustody
       StaysWithController
     | -- | the booking was handed over and not seen to settle: it spends the proof output if it landed
       MayBeSpent !TxId
-
--- | The opener the fold ships for Koios: the key is checked against the paying address, then the runtime and the session.
-openRegistryKoiosFold :: KoiosFoldOpener
-openRegistryKoiosFold access use = do
-    payer <- either dieZero pure (decodePaymentAddress (koiosFundingAddress access))
-    refuseExternalSigner (koiosSigningKey access)
-    opened <- openKoios (pure []) printHandoffReport access
-    session <- either (dieZero . renderKoiosStartFailure) pure opened
-    use session payer
 
 -- | What a transaction that moved the checkpoint after its fold printed as, by what its own evidence showed.
 renderTransition :: Transition -> [String]

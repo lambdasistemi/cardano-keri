@@ -200,7 +200,6 @@ library deployment
     Cardano.KERI.Deployment.KEL
     Cardano.KERI.Deployment.LiveRuntime
     Cardano.KERI.Deployment.Manifest
-    Cardano.KERI.Deployment.NodeSocketRuntime
     Cardano.KERI.Deployment.Publisher
     Cardano.KERI.Deployment.RefusalAt
     Cardano.KERI.Deployment.Registration
@@ -224,7 +223,6 @@ library deployment
     Cardano.KERI.Deployment.Registry.Transaction.Types
     Cardano.KERI.Deployment.ReleaseTerms
     Cardano.KERI.Deployment.Script
-    Cardano.KERI.Deployment.SigningKeyCheck
     Cardano.KERI.Deployment.TransactionRuntime
     Cardano.KERI.Deployment.WalletHolding
 
@@ -254,7 +252,6 @@ library deployment-koios
     , cardano-node-clients
     , cardano-tx-tools:tx-build
     , containers
-    , contra-tracer
     , microlens
     , plutus-core
     , plutus-tx

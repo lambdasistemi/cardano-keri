@@ -185,125 +185,71 @@ waiting|offchain/registry-commands/Cardano/KERI/Deployment/Registry/Provider.hs|
 >         , koiosSigningKey = openedSigner opened
 >         , koiosTokenFile = providerTokenFile settings
 >         { koiosUrl = T.pack (providerUrl settings)
->     , openersKoios :: KoiosOpener
->     , openersKoiosFold :: KoiosFoldOpener
 >     KoiosAccess
->     KoiosFoldOpener,
->     KoiosOpener,
 >     koiosAccessOf,
->     withKoios,
-> -- | How a command reaches Koios: the runtime and the paying address.
-> -- | The access a Koios opener is handed: the provider the reader named, the signer's own address as the payer, and the signer.
+> -- | The access a Koios runtime is opened over: the provider the reader named, the signer's own address as the payer, and the signer.
 > A registry command runs on Koios (a URL and an optional token file); the node-socket provider it once could run on is retired, and its flags are
 > Description : What a registry command runs over on Koios, and the one rule for the directory of the network time
-> import Cardano.KERI.Deployment.Koios.RegistryRuntime (KoiosAccess (..), KoiosOpened)
+> import Cardano.KERI.Deployment.Koios.RegistryRuntime (KoiosAccess (..))
 > import Cardano.KERI.Deployment.Koios.Submission (Handoff, renderHandoff)
 > koiosAccessOf :: ProviderSettings -> OpenedSigner -> KoiosAccess
 > koiosAccessOf settings opened =
-> type KoiosFoldOpener = KoiosAccess -> (KoiosOpened -> Addr -> IO ()) -> IO ()
-> type KoiosOpener = KoiosAccess -> ((RegistryRuntime, Addr) -> IO ()) -> IO ()
-> withKoios :: Openers -> ProviderSettings -> OpenedSigner -> ((RegistryRuntime, Addr) -> IO ()) -> IO ()
-> withKoios openers settings opened = openersKoios openers (koiosAccessOf settings opened)
-> {- | How the fold reaches Koios: the runtime that signs and hands over, the way to read the chain as one
-> {- | Open the Koios provider the reader named, with the signer already opened: the five registry commands reach no other. The
 
 waiting|offchain/registry-commands/Cardano/KERI/Deployment/Registry/Write.hs|opens the Koios runtime beside Singular's write context (waits on its port to the session)
+>                 , deployRuntime = (openedRuntime koios){rtSettle = Just (leaveThrough wc counter)}
 >             fields <- body wc koios ((openedRuntime koios){rtSettle = Just (leaveThrough wc counter)}) payer
 >             koios <- either (failWith ClientRefusal . renderKoiosStartFailure) pure started
 >             started <- openKoios (stagedSoFar wc) (\_ -> pure ()) (koiosAccessOf provider opened)
+>         koios <- either (failWith ClientRefusal . renderKoiosStartFailure) pure started
+>         started <- openKoios (stagedSoFar wc) (\_ -> pure ()) (koiosAccessOf provider opened)
 >         stateWrite (koiosEnv tracer) Nothing token command writeSettings $ \wc reconciled -> do
 >     (WriteContext -> KoiosOpened -> RegistryRuntime -> Addr -> IO [(Text, Value)]) ->
+>     stateWrite (koiosEnv tracer) Nothing token "registry deploy" (WriteSettings provider (openedSigner opened) confirmTimeout) $ \wc reconciled -> do
 > import Cardano.KERI.Deployment.Koios.RegistryRuntime (KoiosOpened (..), openKoios, renderKoiosStartFailure)
 > import Cardano.KERI.Deployment.Registry.Provider (koiosAccessOf)
 > import Singular.CLI.Session (StagedRun (..), WriteContext (..), confirmedTx, expecting, koiosEnv, submitBuilt)
 
 waiting|offchain/registry-commands/Cardano/KERI/Deployment/Registry/Command/Common.hs|the shipped openers and the resolver open the Koios runtime (waits on its port to the session and on singular 851-854 and 389)
->         , openersKoios = openRegistryKoios
->         , openersKoiosFold = openRegistryKoiosFold
 >         Left failure -> pure (Left (renderKoiosStartFailure failure))
 >         Right opened -> resolverOverAccess (koiosDerivationAccess opened) access blueprint token
->         { openersNode = \_ _ -> dieZero "node-socket-not-used: the registry commands run on a Koios provider (--koios-url)"
 >     KoiosAccess (..),
->     KoiosFoldOpener,
 >     KoiosOpened (..),
->     KoiosOpener,
 >     koiosDerivationAccess,
 >     openKoios (pure []) (\_ -> pure ()) access >>= \case
 >     openKoios,
->     openKoiosRuntime,
->     openRegistryKoios,
->     openRegistryKoiosFold,
->     opened <- openKoios (pure []) printHandoffReport access
->     opened <- openKoiosRuntime printHandoffReport access
->     payer <- either dieZero pure (decodePaymentAddress (koiosFundingAddress access))
->     payer <- either dieZero pure (decodePaymentAddress (koiosFundingAddress access))
->     refuseExternalSigner (koiosSigningKey access)
->     refuseExternalSigner (koiosSigningKey access)
 >     renderKoiosStartFailure,
->     runtime <- either (dieZero . renderKoiosStartFailure) pure opened
->     session <- either (dieZero . renderKoiosStartFailure) pure opened
 >     writeRegistry command opened provider confirmTimeout token (\_ koios runtime payer -> body koios runtime payer)
-> -- | The opener the fold ships for Koios: the key is checked against the paying address, then the runtime and the session.
-> -- | The openers the five commands ship: Koios only. The node field is part of the type and is never reached.
 > import Cardano.KERI.Deployment.Koios.RegistryRuntime (
-> openRegistryKoios :: KoiosOpener
-> openRegistryKoios access use = do
-> openRegistryKoiosFold :: KoiosFoldOpener
-> openRegistryKoiosFold access use = do
 > resolveRegistryFor :: RegistryResolver -> String -> FilePath -> KoiosAccess -> Blueprint -> Asset -> IO (ReleaseIdentity, ReferenceRecord)
 > type RegistryResolver = KoiosAccess -> Blueprint -> Asset -> IO (Either String (ReleaseIdentity, ReferenceRecord))
 > type RegistryWriter = Text -> OpenedSigner -> ProviderSettings -> Maybe Int -> Asset -> (KoiosOpened -> RegistryRuntime -> Addr -> IO [(Text, Value)]) -> IO ()
-> {- | The opener the commands ship for Koios: the signing key is checked by name against the paying
 
 waiting|offchain/registry-commands/Cardano/KERI/Deployment/Registry/Command/Deploy.hs|builds over the Koios runtime (waits on its port to the session)
->         koios <- either (failWith ClientRefusal . renderKoiosStartFailure) pure started
->         let runtime = (openedRuntime koios){rtSettle = Just (leaveThrough wc counter)}
->         started <- openKoios (stagedSoFar wc) (\_ -> pure ()) (koiosAccessOf (rdProvider settings) opened)
->     receiptValue <- stateWrite (koiosEnv tracer) Nothing (creationToken hash) "registry deploy" writeSettings $ \wc reconciled -> do
->     withKoios openers (rdProvider settings) opened $ \(runtime, payer) -> do
-> -- | Deploy a registry over the openers given: the Koios one is the one used. Write the two files and print what landed.
 > -- | The same, as it reads for the other end of the chain: on Koios the handoff may have sent the same signed bytes again, so only a new transaction is said not to have been made.
 > The command reads chain state only through the Koios provider its command line names: the wallet's outputs, the
-> import Cardano.KERI.Deployment.Koios.RegistryRuntime (KoiosOpened (..), openKoios, renderKoiosStartFailure)
-> import Cardano.KERI.Deployment.Registry.Provider (Counterpart (..), Openers (..), evidence, forCounterpart, koiosAccessOf, reasonText, transliterateReports, withKoios)
-> import Singular.CLI.Session (WriteContext (..), koiosEnv)
 
 waiting|offchain/registry-commands/Cardano/KERI/Deployment/Registry/Command/Fold.hs|folds over the Koios runtime (waits on its port to the session)
 >                 koios{openedRuntime = runtime}
 >     (identity, record) <- resolveRegistryFor resolver "fold" (rfBlueprint settings) (koiosAccessOf (rfProvider settings) opened) primary (rfRegistry settings)
->     (identity, record) <- resolveRegistryFor resolver "fold" (rfBlueprint settings) (koiosAccessOf (rfProvider settings) opened) primary (rfRegistry settings)
 >     koiosAccessOf,
->     openersKoiosFold openers (koiosAccessOf (rfProvider settings) opened) $ \session payer -> do
 >     writer "registry fold" opened (rfProvider settings) (rfConfirmTimeout settings) (rfRegistry settings) $ \koios runtime payer -> do
 > import Cardano.KERI.Deployment.Koios.RegistryRuntime (KoiosOpened (..))
-> {- | Fold the booked requests, named with @--pending@ or discovered on the chain, over the openers given: the Koios one is the one used. The
 
 waiting|offchain/registry-commands/Cardano/KERI/Deployment/Registry/Command/Advance.hs|advances over the Koios runtime (waits on its port to the session)
 >                         openedAcquire koios (\acquired -> writerOf deployment acquired identifier ref) >>= \case
->     (identity, record) <- resolveRegistryFor productionResolver "advance" (raBlueprint settings) (koiosAccessOf (raProvider settings) opened) primary (raRegistry settings)
 >     (identity, record) <- resolveRegistryFor resolver "advance" (raBlueprint settings) (koiosAccessOf (raProvider settings) opened) primary (raRegistry settings)
 >     koiosAccessOf,
->     openersKoiosFold openers (koiosAccessOf (raProvider settings) opened) $ \session payer ->
->     writeRegistry "registry advance" opened (raProvider settings) (raConfirmTimeout settings) (raRegistry settings) $ \_ koios runtime payer -> do
+>     writer "registry advance" opened (raProvider settings) (raConfirmTimeout settings) (raRegistry settings) $ \koios runtime payer -> do
 > import Cardano.KERI.Deployment.Koios.RegistryRuntime (KoiosOpened (..))
-> {- | Advance the live checkpoint of an identifier by its signed rotation, over the Koios opener given. The
 
 waiting|offchain/registry-commands/Cardano/KERI/Deployment/Registry/Command/Return.hs|returns over the Koios runtime (waits on its port to the session)
->     (identity, record) <- resolveRegistryFor productionResolver "return" (rnBlueprint settings) (koiosAccessOf (rnProvider settings) opened) primary (rnRegistry settings)
 >     (identity, record) <- resolveRegistryFor resolver "return" (rnBlueprint settings) (koiosAccessOf (rnProvider settings) opened) primary (rnRegistry settings)
 >     koiosAccessOf,
->     withKoios openers (rnProvider settings) opened $ \(runtime, payer) -> do
->     withKoios,
 > -- | The same, as it reads for the other end of the chain: on Koios the handoff may have sent the same signed bytes again, so nothing is said of sending nothing again.
-> {- | Return a booked request over the openers given: the Koios one is the one used. What the request's own
 
 waiting|offchain/registry-commands/Cardano/KERI/Deployment/Registry/Command/Register.hs|books over the Koios runtime (waits on its port to the session)
 >     (identity, record) <- resolveRegistryFor resolver "register" (rgBlueprint settings) (koiosAccessOf (rgProvider settings) opened) primary (rgRegistry settings)
->     (identity, record) <- resolveRegistryFor resolver "register" (rgBlueprint settings) (koiosAccessOf (rgProvider settings) opened) primary (rgRegistry settings)
 >     koiosAccessOf,
->     withKoios openers (rgProvider settings) opened $ \(runtime, payer) -> do
->     withKoios,
-> {- | Book a registration over the openers given: the Koios one is the one used, and the reports name the
 
 waiting|offchain/registry-commands/Cardano/KERI/Deployment/Registry/Command/Read.hs|opens the Koios runtime for the readback; also carries the --koios-token-file setting (waits on its port to the session and on singular 851-854 and 389)
 >                 , koiosFundingAddress = ""

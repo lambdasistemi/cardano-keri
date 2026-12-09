@@ -15,29 +15,20 @@ module Cardano.KERI.Deployment.Registry.Provider (
     forCounterpart,
     evidence,
     reasonText,
-    KoiosOpener,
-    KoiosFoldOpener,
-    Openers (..),
-    withKoios,
     koiosAccessOf,
     printHandoffReport,
-    transliterateReports,
 ) where
 
-import Cardano.KERI.Deployment.Koios.RegistryRuntime (KoiosAccess (..), KoiosOpened)
+import Cardano.KERI.Deployment.Koios.RegistryRuntime (KoiosAccess (..))
 import Cardano.KERI.Deployment.Koios.Submission (Handoff, renderHandoff)
-import Cardano.KERI.Deployment.NodeSocketRuntime (RegistryOpener)
-import Cardano.KERI.Deployment.Registry.Chain (RegistryRuntime)
 import Cardano.KERI.Deployment.Registry.KeySource (OpenedSigner (..))
-import Cardano.Ledger.Address (Addr)
-import Control.Monad (forM_)
 import Data.ByteString (ByteString)
-import Data.List (isInfixOf, stripPrefix)
+import Data.List (stripPrefix)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Data.Text.Encoding.Error (lenientDecode)
 import Singular.Registry.ProviderSettings (ProviderSettings (..))
-import System.IO (hFlush, hGetEncoding, hSetEncoding, mkTextEncoding, stderr, stdout)
+import System.IO (hFlush, stdout)
 
 -- | What a refusal of an empty directory of the network time says after the name of the flag.
 networkTimeNeedsValue :: String
@@ -94,39 +85,7 @@ evidence text = "\xE000" <> concatMap doubled text <> "\xE001"
 reasonText :: ByteString -> String
 reasonText = T.unpack . TE.decodeUtf8With lenientDecode
 
-{- | Make what the command prints unable to fail on a character the terminal's encoding lacks: it is
-written as the nearest the encoding has. A report that failed to be written would otherwise hide what the
-command knew, the identifier of a transaction and the refusal that came with it.
--}
-transliterateReports :: IO ()
-transliterateReports = forM_ [stdout, stderr] $ \handle ->
-    hGetEncoding handle >>= \case
-        Just encoding | not ("//" `isInfixOf` show encoding) -> mkTextEncoding (show encoding <> "//TRANSLIT") >>= hSetEncoding handle
-        _ -> pure ()
-
--- | How a command reaches Koios: the runtime and the paying address.
-type KoiosOpener = KoiosAccess -> ((RegistryRuntime, Addr) -> IO ()) -> IO ()
-
-{- | How the fold reaches Koios: the runtime that signs and hands over, the way to read the chain as one
-session through Singular, and the paying address.
--}
-type KoiosFoldOpener = KoiosAccess -> (KoiosOpened -> Addr -> IO ()) -> IO ()
-
--- | The ways a command may be opened; it uses the one its settings choose.
-data Openers = Openers
-    { openersNode :: RegistryOpener
-    , openersKoios :: KoiosOpener
-    , openersKoiosFold :: KoiosFoldOpener
-    }
-
-{- | Open the Koios provider the reader named, with the signer already opened: the five registry commands reach no other. The
-provider the access names is the one the reader gave (its URL, token file, network magic and time directory), the payer is the
-signer's own address, and the key is the signer the opener is handed.
--}
-withKoios :: Openers -> ProviderSettings -> OpenedSigner -> ((RegistryRuntime, Addr) -> IO ()) -> IO ()
-withKoios openers settings opened = openersKoios openers (koiosAccessOf settings opened)
-
--- | The access a Koios opener is handed: the provider the reader named, the signer's own address as the payer, and the signer.
+-- | The access a Koios runtime is opened over: the provider the reader named, the signer's own address as the payer, and the signer.
 koiosAccessOf :: ProviderSettings -> OpenedSigner -> KoiosAccess
 koiosAccessOf settings opened =
     KoiosAccess

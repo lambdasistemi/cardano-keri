@@ -14,7 +14,6 @@ module Cardano.KERI.Deployment.RegistryTestSupport (
     testProvider,
     testKeyFile,
     testPayer,
-    koiosStyle,
     Reached (..),
     Scripted,
     scriptedWriter,
@@ -27,12 +26,10 @@ module Cardano.KERI.Deployment.RegistryTestSupport (
 
 import Cardano.Crypto.DSIGN (Ed25519DSIGN, SignKeyDSIGN)
 import Cardano.Crypto.DSIGN.Class (rawDeserialiseSignKeyDSIGN, rawSerialiseSignKeyDSIGN)
-import Cardano.KERI.Deployment.Koios.RegistryRuntime (KoiosAccess (..), KoiosOpened (..))
-import Cardano.KERI.Deployment.NodeSocketRuntime (KeySource (..), NodeAccess (..), RegistryOpener)
+import Cardano.KERI.Deployment.Koios.RegistryRuntime (KoiosOpened (..))
 import Cardano.KERI.Deployment.Registry.Chain (RegistryRuntime (..))
 import Cardano.KERI.Deployment.Registry.Command.Common (RegistryWriter)
 import Cardano.KERI.Deployment.Registry.KeySource (OpenedSigner (..))
-import Cardano.KERI.Deployment.Registry.Provider (Openers (..))
 import Cardano.KERI.Deployment.Registry.Write (DeployRun (..), DeployWriter)
 import Cardano.KERI.Deployment.TransactionRuntime (TransactionRuntime (..), transactionId)
 import Cardano.Ledger.Address (Addr)
@@ -56,12 +53,12 @@ import Data.Text.Encoding (decodeUtf8With)
 import Data.Text.Encoding.Error (lenientDecode)
 import Singular.CLI.Failure (failWith)
 import Singular.CLI.Finish (finish)
-import Singular.CLI.FlagGroup (OpenedVault (..), Signer (..))
+import Singular.CLI.FlagGroup (Signer (..))
 import Singular.CLI.Live (receipt)
 import Singular.CLI.Receipt (OutcomeClass (..))
 import Singular.Registry.LedgerProvider (Asset)
 import Singular.Registry.ProviderSettings (ProviderSettings (..))
-import Singular.Registry.Wallet (Wallet (..), bech32Address, walletFromSignKey, walletSignKey)
+import Singular.Registry.Wallet (Wallet (..), bech32Address, walletFromSignKey)
 import System.Directory (getTemporaryDirectory)
 import System.Exit (exitWith)
 import System.FilePath ((</>))
@@ -104,32 +101,6 @@ testKeyFile = unsafePerformIO $ do
     BL.writeFile path (encode envelope)
     pure path
 {-# NOINLINE testKeyFile #-}
-
-{- | A scripted opener of a simulated chain, presented as the Koios opener the commands take: what it is handed is the node-style
-access the specs always scripted against, made from the Koios access the command built. The node field and the fold field of
-the openers are never reached.
--}
-koiosStyle :: RegistryOpener -> Openers
-koiosStyle open =
-    Openers
-        { openersNode = \_ _ -> fail "a node-socket opener was reached: the registry commands run on Koios"
-        , openersKoios = open . nodeAccessOf
-        , openersKoiosFold = \_ _ -> fail "the fold opener was not scripted by this spec"
-        }
-
-nodeAccessOf :: KoiosAccess -> NodeAccess
-nodeAccessOf access =
-    NodeAccess
-        { naNetworkMagic = koiosNetworkMagic access
-        , naNodeSocket = ""
-        , naFundingAddress = koiosFundingAddress access
-        , naSigningKey = case koiosSigningKey access of
-            SignerKeyFile path -> KeyFile path
-            SignerVaultOpened (OpenedVault wallet) -> KeyEnvelope (envelopeOfKey (walletSignKey wallet))
-            _ -> KeyFile ""
-        , naTimeoutSeconds = 600
-        , naNetworkTime = koiosNetworkTime access
-        }
 
 -- | The address of the spec payer on the test magic 42: the payer a command derives from 'testKeyFile'.
 testPayer :: Text

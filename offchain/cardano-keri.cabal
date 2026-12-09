@@ -740,6 +740,7 @@ test-suite deployment-tests
     , cardano-keri:cli
     , cardano-keri:deployment
     , cardano-keri:deployment-koios
+    , cardano-keri:key-source
     , cardano-keri:registry-commands
     , cardano-keri:write-composition
     , cardano-ledger-allegra

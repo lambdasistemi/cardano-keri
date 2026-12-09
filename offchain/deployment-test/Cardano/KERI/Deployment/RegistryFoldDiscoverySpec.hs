@@ -25,11 +25,10 @@ import Cardano.KERI.Deployment.Koios.RegistryRuntime (KoiosOpened (..))
 import Cardano.KERI.Deployment.RecordedHistory (outputsSession, recordedBlocks, recordedSession)
 import Cardano.KERI.Deployment.Registry.Application (keriApplication)
 import Cardano.KERI.Deployment.Registry.Chain (Observation (..), RegistryRuntime (..))
-import Cardano.KERI.Deployment.Registry.Command.Fold (RegistryFoldSettings (..), renderNamedStop, runRegistryFoldOver, runRegistryFoldWith)
+import Cardano.KERI.Deployment.Registry.Command.Fold (RegistryFoldSettings (..), renderNamedStop, runRegistryFoldWith)
 import Cardano.KERI.Deployment.Registry.Deploy (Deployed (..))
 import Cardano.KERI.Deployment.Registry.Fold (FoldInput (..), foldBookedRequest)
 import Cardano.KERI.Deployment.Registry.FoldNamed (NamedFoldStop (..), refusedStop)
-import Cardano.KERI.Deployment.Registry.Provider (Openers (..))
 import Cardano.KERI.Deployment.Registry.Snapshot (Snapshot (..))
 import Cardano.KERI.Deployment.RegistryBookingChain (
     World (..),
@@ -45,7 +44,7 @@ import Cardano.KERI.Deployment.RegistryBookingChain (
  )
 import Cardano.KERI.Deployment.RegistryBookingCommandSpec (runCaptured)
 import Cardano.KERI.Deployment.RegistryDeploySpec (Chain (..), noFaults, walletAddress, walletOutputs)
-import Cardano.KERI.Deployment.RegistryTestSupport (testKeyFile, testProvider)
+import Cardano.KERI.Deployment.RegistryTestSupport (scriptedFoldWriter, testKeyFile, testProvider)
 import Cardano.KERI.Deployment.RegistryTokenFixture (worldResolver, worldToken)
 import Cardano.KERI.Deployment.TestNetworkTime (TestNetwork (..), testNetworkTime)
 import Cardano.KERI.Deployment.TransactionRuntime (TransactionRuntime (..), renderTransactionId)
@@ -73,16 +72,15 @@ import System.Directory (createDirectory, withCurrentDirectory)
 import System.Environment (getEnv)
 import System.Exit (ExitCode (..), exitWith)
 import System.FilePath ((</>))
-import System.IO (hPutStrLn, stderr)
 import System.IO.Temp (withSystemTempDirectory)
 import Test.Hspec
 
--- | What a run of the command asked the provider for, what it exited with and what it printed as an error.
+-- | What a run of the command asked the provider for, what it exited with and what it printed.
 data Run = Run
     { runPolicy :: PolicyID
     , runQueries :: [OutputQuery]
     , runExit :: ExitCode
-    , runError :: String
+    , runOutput :: String
     }
 
 -- | The command over a registry with two booked, unfolded requests, given the references it is told to fold.
@@ -107,13 +105,7 @@ foldWith named = withSystemTempDirectory "fold-discovery" $ \scratch -> do
                 { outputs = \query -> modifyIORef' asked (<> [query]) >> outputs served query
                 }
         runtime = runtimeOf noFaults world
-        openers =
-            Openers
-                { openersNode = \_ _ -> fail "the node was reached"
-                , openersKoios = \_ _ -> fail "the Koios opener was reached"
-                , openersKoiosFold = \_ use ->
-                    use (KoiosOpened runtime (\_ -> fail "a transaction was read") (\act -> Right <$> act recording)) walletAddress
-                }
+        script = \_ use -> use (KoiosOpened runtime (\_ -> fail "a transaction was read") (\act -> Right <$> act recording)) walletAddress
         wanted = named [first', second']
         settings =
             RegistryFoldSettings
@@ -126,9 +118,9 @@ foldWith named = withSystemTempDirectory "fold-discovery" $ \scratch -> do
                 }
     let work = scratch </> "work"
     createDirectory work
-    (code, _, err) <- withCurrentDirectory work (runCaptured (runRegistryFoldOver (hPutStrLn stderr) (worldResolver world) openers settings))
+    (code, out, _) <- withCurrentDirectory work (runCaptured (runRegistryFoldWith (worldResolver world) (scriptedFoldWriter script) settings))
     queries <- readIORef asked
-    pure (Run (appPolicy (keriApplication deployment references)) queries code err, [first', second'])
+    pure (Run (appPolicy (keriApplication deployment references)) queries code out, [first', second'])
   where
     renderReference (TxIn txId (TxIx ix)) = T.pack (T.unpack (renderTransactionId txId) <> "#" <> show ix)
 
@@ -146,7 +138,7 @@ spec :: Spec
 spec = describe "#631 ckeri registry fold: the booked request is found on the chain" $ do
     it "names no request: the command asks the provider for the outputs of the application's approval policy, and does not refuse the missing --pending" $ do
         (ran, _) <- foldWith (const [])
-        runError ran `shouldSatisfy` (not . ("pending-missing" `isInfixOf`))
+        runOutput ran `shouldSatisfy` (not . ("pending-missing" `isInfixOf`))
         filter (isPolicyRead (runPolicy ran)) (runQueries ran) `shouldSatisfy` (not . null)
     it "names no request: it reads the policy and asks for no output by reference, the folder holding none" $ do
         (ran, _) <- foldWith (const [])
@@ -163,15 +155,15 @@ spec = describe "#631 ckeri registry fold: the booked request is found on the ch
     it "the provider serves the policy read and then fails the next read: the command stops with that typed read failure named as a provider read that could not be made, before anything is signed, with the zero-spend line" $ do
         (ran, _) <- foldWith (const [])
         filter (isPolicyRead (runPolicy ran)) (runQueries ran) `shouldSatisfy` (not . null)
-        runExit ran `shouldBe` ExitFailure 1
+        runExit ran `shouldBe` exitCodeOf ClientRefusal
         -- the failure is the provider's own typed read failure of the follow-up read (the protocol parameters the recorded session does not serve), named as a node read that could not be made
-        runError ran `shouldSatisfy` ("the provider could not be read" `isInfixOf`)
-        runError ran `shouldSatisfy` ("BackendReadFailure" `isInfixOf`)
-        runError ran `shouldSatisfy` ("protocol parameters" `isInfixOf`)
-        runError ran `shouldSatisfy` ("nothing was submitted; nothing was spent" `isInfixOf`)
+        runOutput ran `shouldSatisfy` ("the provider could not be read" `isInfixOf`)
+        runOutput ran `shouldSatisfy` ("BackendReadFailure" `isInfixOf`)
+        runOutput ran `shouldSatisfy` ("protocol parameters" `isInfixOf`)
+        runOutput ran `shouldSatisfy` ("nothing was submitted; nothing was spent" `isInfixOf`)
         -- and it is neither the refusal of a missing --pending nor Singular's diagnostic of a completed, empty discovery, which is the devnet journey's own evidence
-        runError ran `shouldSatisfy` (not . ("pending-missing" `isInfixOf`))
-        runError ran `shouldSatisfy` (not . ("there is nothing to fold yet" `isInfixOf`))
+        runOutput ran `shouldSatisfy` (not . ("pending-missing" `isInfixOf`))
+        runOutput ran `shouldSatisfy` (not . ("there is nothing to fold yet" `isInfixOf`))
     describe "a fold of nothing is Singular's own refusal, and a failed provider read is another stop" $ do
         it "a completed discovery that found nothing to fold: Singular's sentence, the holders it left and the foldable requests it counted, then the zero-spend line; not a failed read" $
             case walletOutputs of

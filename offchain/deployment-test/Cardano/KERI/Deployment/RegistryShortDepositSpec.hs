@@ -15,11 +15,10 @@ module Cardano.KERI.Deployment.RegistryShortDepositSpec (spec) where
 
 import Cardano.KERI.AID.Application (RegistrationData (..))
 import Cardano.KERI.Deployment.Koios.RegistryRuntime (KoiosOpened (..))
-import Cardano.KERI.Deployment.NodeSocketRuntime (RegistryOpener)
 import Cardano.KERI.Deployment.Registry (RegistryTerms (..), registryInitialFloor, registryMinimumDeposit)
 import Cardano.KERI.Deployment.Registry.Chain (RegistryRuntime (..))
 import Cardano.KERI.Deployment.Registry.Command.Common (RegistryWriter)
-import Cardano.KERI.Deployment.Registry.Command.Register (RegistryRegisterSettings (..), runRegistryRegisterOver, runRegistryRegisterWith)
+import Cardano.KERI.Deployment.Registry.Command.Register (RegistryRegisterSettings (..), runRegistryRegisterWith)
 import Cardano.KERI.Deployment.Registry.Deploy (Deployed (..))
 import Cardano.KERI.Deployment.Registry.Files (writeDeploymentFiles)
 import Cardano.KERI.Deployment.Registry.Register
@@ -27,7 +26,7 @@ import Cardano.KERI.Deployment.Registry.Write (resultKeysOf)
 import Cardano.KERI.Deployment.RegistryBookingChain
 import Cardano.KERI.Deployment.RegistryCommandSpec (capturing)
 import Cardano.KERI.Deployment.RegistryDeploySpec (Faults (..), noFaults, testTerms, walletAddress)
-import Cardano.KERI.Deployment.RegistryTestSupport (koiosStyle, testKeyFile, testProvider)
+import Cardano.KERI.Deployment.RegistryTestSupport (Scripted, scriptedWriter, testKeyFile, testProvider)
 import Cardano.KERI.Deployment.RegistryTokenFixture (worldResolver, worldToken)
 import Cardano.KERI.Deployment.RegistryVaultSpec (descriptorHolding, keyA, rightPassphrase, sealed, vaultFileIn)
 import Cardano.KERI.Deployment.Script (CheckpointTerms (..))
@@ -54,7 +53,7 @@ import System.Directory (createDirectory, withCurrentDirectory)
 import System.Environment (getEnv)
 import System.Exit (ExitCode (..), exitWith)
 import System.FilePath ((</>))
-import System.IO (hPutStrLn, stderr, stdout)
+import System.IO (stderr, stdout)
 import System.IO.Temp (withSystemTempDirectory)
 import Test.Hspec
 
@@ -135,37 +134,37 @@ spec = describe "#452 a booking whose deposit is below the registry's floor is r
                                 , rgKliExport = export
                                 , rgDeposit = Just deposit
                                 }
-                        opener :: RegistryOpener
-                        opener _ use = use (runtimeOf faults world, walletAddress)
+                        script :: Scripted
+                        script _ use = use (runtimeOf faults world, walletAddress)
                     sent0 <- submissionsMade world
                     ((outcome, out), err) <-
-                        capturing stderr (capturing stdout (withCurrentDirectory work (try @ExitCode (runRegistryRegisterOver (hPutStrLn stderr) (worldResolver world) (koiosStyle opener) settings))))
+                        capturing stderr (capturing stdout (withCurrentDirectory work (try @ExitCode (runRegistryRegisterWith (worldResolver world) (scriptedWriter script) settings))))
                     sentAfter <- submissionsMade world
                     pure (fromLeft ExitSuccess outcome, out, err, sentAfter - sent0)
         forM_ shortDeposits $ \(what, amount) ->
             it ("refuses a deposit " <> what <> " by name before the premint, printing the deposit asked, the floor and its parts, and that nothing was staged, signed or sent") $ do
-                (code, out, err, sent) <- run noFaults amount
-                code `shouldBe` ExitFailure 1
+                (code, out, _, sent) <- run noFaults amount
+                code `shouldBe` exitCodeOf ClientRefusal
                 sent `shouldBe` 0
                 -- the premint was not built: no window, no premint, no booking
                 out `shouldSatisfy` (not . ("premint-transaction" `isInfixOf`))
                 out `shouldSatisfy` (not . ("validity-interval" `isInfixOf`))
-                err `shouldSatisfy` ("deposit-below-floor" `isInfixOf`)
-                err `shouldSatisfy` (("the requested deposit of " <> show amount <> " lovelace") `isInfixOf`)
-                err `shouldSatisfy` (("the registry's initial floor of " <> show initialFloor <> " lovelace") `isInfixOf`)
+                out `shouldSatisfy` ("deposit-below-floor" `isInfixOf`)
+                out `shouldSatisfy` (("the requested deposit of " <> show amount <> " lovelace") `isInfixOf`)
+                out `shouldSatisfy` (("the registry's initial floor of " <> show initialFloor <> " lovelace") `isInfixOf`)
                 forM_ [("minimum ADA", registryMinimumAda testTerms), ("checkpoint deposit", termsDeposit checkpointTerms), ("freeze bond", termsFreezeBond checkpointTerms), ("one premium", termsPremium checkpointTerms)] $ \(label, value) ->
-                    err `shouldSatisfy` ((label <> " " <> show value) `isInfixOf`)
-                err `shouldSatisfy` ("nothing was staged, signed or sent" `isInfixOf`)
-                err `shouldSatisfy` (zeroLine `isInfixOf`)
-                err `shouldSatisfy` ("refused by the command, before any transaction" `isInfixOf`)
+                    out `shouldSatisfy` ((label <> " " <> show value) `isInfixOf`)
+                out `shouldSatisfy` ("nothing was staged, signed or sent" `isInfixOf`)
+                out `shouldSatisfy` (zeroLine `isInfixOf`)
+                out `shouldSatisfy` ("refused by the command, before any transaction" `isInfixOf`)
                 -- not the node's evaluation and not the ledger
-                err `shouldSatisfy` (not . ("evaluation" `isInfixOf`))
-                err `shouldSatisfy` (not . ("refused by the ledger" `isInfixOf`))
+                out `shouldSatisfy` (not . ("evaluation" `isInfixOf`))
+                out `shouldSatisfy` (not . ("refused by the ledger" `isInfixOf`))
         it "books the same booking at the initial floor, the valid side of the boundary: the premint and the booking are submitted" $ do
             (code, out, _, sent) <- run noFaults initialFloor
             code `shouldBe` ExitSuccess
             sent `shouldBe` 2
-            out `shouldSatisfy` ("booking-transaction: " `isInfixOf`)
+            out `shouldSatisfy` ("\"booking-transaction\"" `isInfixOf`)
     describe "the command as the package composes it, with a write that counts what is staged and prints the receipt as Singular's write does" $ do
         let through = throughWith noFaults
             throughWith faults route plant deposit = do

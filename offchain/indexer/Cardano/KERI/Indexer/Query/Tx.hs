@@ -90,8 +90,7 @@ scanAddressTx addr = iterating AddressIndex (seekKey seekTo >>= go [])
         | otherwise = pure (reverse acc)
 
 {- | Every indexed @(TxIn, TxOut)@ currently live anywhere in the store,
-across every address, in ascending @AddrKey@ order (T240-S1-06:
-'Cardano.KERI.Indexer.ChainQuery.localReferenceScriptsTx' derives reference
+across every address, in ascending @AddrKey@ order ('Cardano.KERI.Indexer.ChainQuery.localReferenceScriptsTx' derives reference
 outputs from live stored rows with no address to scope the search by, unlike
 every other composed read in this module). The same cursor walk as
 'scanAddressTx', without its per-address stop condition: seeks to the lowest
@@ -127,12 +126,12 @@ store with no rollback-log entries yet.
 watermarkTx :: Transaction IO cf Cols op (Maybe SlotNo)
 watermarkTx = fmap entryKey <$> iterating RollbackCol lastEntry
 
-{- | #257 T257-S2-02: the store's watermark as a slot\/block-hash /pair/
+{- | #257: the store's watermark as a slot\/block-hash /pair/
 from the same 'RollbackCol' entry — 'rpMeta' already carries the block
 hash for every following row (see
 'Cardano.Node.Client.UTxOIndexer.Columns' Haddock); a restoration
 sentinel's @rpMeta = Nothing@ is treated the same as no entry at all
-(explicit cold store, DATA-INV-257-02).
+(explicit cold store).
 -}
 watermarkPointTx :: Transaction IO cf Cols op (Maybe (SlotNo, BlockHash))
 watermarkPointTx = do

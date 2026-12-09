@@ -363,7 +363,7 @@ wellFormed keys th = do
                 (Left PartitionMismatch)
             -- Rules 7-9: each weight has a positive denominator and lies between zero and one.
             mapM_ checkWeight (concat clauses)
-            -- Rule 12, in keripy's order (A-017): in each clause every nested group's members total at least one, then
+            -- Rule 12, in keripy's order: in each clause every nested group's members total at least one, then
             -- the weights of the clause, a group counted by its outer weight, total at least one.
             mapM_ checkClause clauses
   where
@@ -418,7 +418,7 @@ satisfied th n signers = case th of
             && admitted th
             && evaluate th n signers
 
-{- | The admission of a rule, before any signer (the model's @Threshold.admitted@, A-017): at least one clause, each clause
+{- | The admission of a rule, before any signer (the model's @Threshold.admitted@): at least one clause, each clause
 non-empty, every weight with a positive denominator and every group with a member, then, in keripy's order, the members of
 each nested group total at least one and the outer weights of the clause, a group counted by its outer weight, total at
 least one. A numeric threshold is admitted here; its range is tested against the keys at satisfaction.

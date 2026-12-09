@@ -1,6 +1,6 @@
 {- |
 Module      : Cardano.KERI.CLI.Backend.Local
-Description : #177 Slice 1 local RocksDB backend adapter
+Description : Local RocksDB backend adapter
 
 FR-2: payload and @as_of_slot@ come from one @kv-transactions@ transaction —
 'Cardano.KERI.Indexer.Query.Tx.watchabilityTx' already reads the checkpoint

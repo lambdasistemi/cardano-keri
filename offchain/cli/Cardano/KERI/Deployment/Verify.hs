@@ -2,15 +2,15 @@
 
 {- |
 Module      : Cardano.KERI.Deployment.Verify
-Description : Read-only manifest verify + board list, provider-backed (#240 MOD-240-CLI)
+Description : Read-only manifest verify + board list, provider-backed
 
-#240 (RQ-240-08): manifest verification and endpoint-board listing are the
+Manifest verification and endpoint-board listing are the
 two read-only commands "Cardano.KERI.Deployment.CLI" (now
-MOD-240-WRITE-COMPOSITION, no provider dependency) used to own alongside its
+the write composition, with no provider dependency) used to own alongside its
 write verbs. Carved out here, in the `cli` component, specifically so they
 may keep their existing Koios dependency without granting that edge to
-write code (EDGE-240-04): this ticket does not implement or remove the
-future third-party tier, only draws the write-side boundary around it.
+write code: nothing here implements or removes the
+future third-party tier, it only draws the write-side boundary around it.
 -}
 module Cardano.KERI.Deployment.Verify (
     VerifySettings (..),

@@ -35,7 +35,7 @@ use cardano_keri/checkpoint/observer.{
 use cardano_keri/checkpoint/retired_layout.{retired_layout}
 use cardano_keri/checkpoint/spelling_fixture.{qualified_keys}
 use cardano_keri/checkpoint/threshold.{Unweighted}
-use registry_fixture.{representative}
+use cardano_keri/testing/registry_fixture.{representative}
 
 // ---------------------------------------------------------------------
 // The deployment

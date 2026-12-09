@@ -30,12 +30,12 @@ use cardano_keri/application/configuration_vectors as vectors
 use cardano_keri/application/held.{ApplicationParameters, Configuration}
 use cardano_keri/application/row_vectors as rows
 use cardano_keri/application/state_policy.{state_policy}
-use keri_application
-use keri_application_fixture.{
+use cardano_keri/testing/keri_application_fixture.{
   Deployment, application_address, change_byte, creation, foreign_registry,
   genesis, keri, key_address, mint_of, other_application, parameters, record,
   record_of, registry_deployment, seed_input, template_input, token,
 }
+use keri_application
 use singular_state/preimage.{
   RegistryIdentity, configuration_token_name, state_token_name,
 }

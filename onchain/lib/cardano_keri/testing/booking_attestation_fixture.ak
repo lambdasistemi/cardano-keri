@@ -18,13 +18,15 @@ use cardano_keri/base64url
 use cardano_keri/checkpoint/datum.{KeyStateView}
 use cardano_keri/checkpoint/registration.{RegistrationEvidence}
 use cardano_keri/checkpoint/registration_vectors as vec
-use keri_application_booking_fixture.{
+use cardano_keri/testing/keri_application_booking_fixture.{
   as_data, attesting, entry, issue_redeemer, minting, redeeming, requests_tx,
 }
-use keri_application_connected.{
+use cardano_keri/testing/keri_application_connected.{
   connected_request_for, connected_request_of, hash_proof_policy, proof_name_of,
 }
-use keri_application_requests.{application, attestation_policy, reference}
+use cardano_keri/testing/keri_application_requests.{
+  application, attestation_policy, reference,
+}
 
 /// An inception of the vectors: the key state its request commits and the
 /// evidence that shows it.

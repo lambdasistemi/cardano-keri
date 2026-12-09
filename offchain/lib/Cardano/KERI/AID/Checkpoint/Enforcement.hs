@@ -108,8 +108,8 @@ data EnforcementEvidence = EnforcementEvidence
 
 {- | The Aiken @EnforcementEvidence@ record: @Constr 0@ of 19 fields.
 
-The encoder lives here, beside the type whose wire shape it is, because #254
-S254-E made it load-bearing beyond transaction building: the canonical
+The encoder lives here, beside the type whose wire shape it is, because the
+entitlement layer made it load-bearing beyond transaction building: the canonical
 enforcement evidence digest is @blake2b_256@ over exactly these bytes, and a
 second copy of the field order would be a second thing to keep in step.
 "Cardano.KERI.AID.Checkpoint.Wire" still exposes it as

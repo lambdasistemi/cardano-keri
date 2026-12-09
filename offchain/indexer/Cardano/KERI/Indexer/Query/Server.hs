@@ -1,6 +1,6 @@
 {- |
 Module      : Cardano.KERI.Indexer.Query.Server
-Description : #176 Slice 1 WAI application — the public query endpoint
+Description : WAI application — the public query endpoint
 
 Implements the frozen contract from @specs\/176-query-endpoint\/spec.md@
 (base @0c11bf2@): the six public routes, the common freshness gate, and the
@@ -120,7 +120,7 @@ import Network.Wai (
  )
 import Paths_cardano_keri (getDataFileName)
 
--- | The complete #176 Slice 1 WAI application.
+-- | The complete WAI application.
 mkQueryApplication :: QueryHandle cf op -> Application
 mkQueryApplication handle request respond =
     respond =<< route (sampleReadinessStatus handle) Nothing handle request

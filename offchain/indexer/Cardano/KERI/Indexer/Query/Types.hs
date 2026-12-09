@@ -1,6 +1,6 @@
 {- |
 Module      : Cardano.KERI.Indexer.Query.Types
-Description : Frozen #176 Slice 1 public JSON response shapes
+Description : Frozen public JSON response shapes
 
 The exact wire contract from @specs\/176-query-endpoint\/spec.md@ (as
 corrected by commit @0c11bf2@: freshness fields sit beside a named

@@ -29,6 +29,9 @@ use cardano/transaction.{Transaction}
 use cardano_keri/checkpoint/attest_support.{
   event_policy, freeze_fact, with_fact,
 }
+use cardano_keri/testing/registry_fixture.{
+  application_policy, registry_name, state_policy,
+}
 use checkpoint_observer
 use checkpoint_register
 use event_attestation
@@ -37,7 +40,6 @@ use freeze_fixture.{
   enforcement_hash, entitlement_hash, freeze_bond, freeze_redeemer, network_id,
   premium, spent_ref,
 }
-use registry_fixture.{application_policy, registry_name, state_policy}
 
 fn run_spend(redeemer: Data, tx: Transaction) -> Bool {
   checkpoint_register.checkpoint_register.spend(

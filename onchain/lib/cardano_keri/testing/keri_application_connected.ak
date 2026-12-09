@@ -19,7 +19,7 @@ use cardano_keri/checkpoint/registration.{
   RegistrationEvidence, proof_token_name,
 }
 use cardano_keri/checkpoint/registration_vectors as vec
-use keri_application_requests.{Fold, fold, reference}
+use cardano_keri/testing/keri_application_requests.{Fold, fold, reference}
 
 pub const hash_proof_policy: ByteArray =
   #"4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a"

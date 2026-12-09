@@ -6,16 +6,16 @@
 
 use aiken/crypto as aiken_crypto
 use booking_attestation
-use booking_attestation_fixture.{
-  attestation_redeemer, booking_of_signed, export_parts,
-}
 use cardano/transaction.{Transaction}
 use cardano_keri/checkpoint/datum.{KeyStateView}
 use cardano_keri/checkpoint/link9_exports as exported
 use cardano_keri/checkpoint/qualified
 use cardano_keri/checkpoint/threshold.{Threshold, Unweighted, Weight, Weighted}
-use keri_application_connected.{d_reg, hash_proof_policy}
-use keri_application_requests.{attestation_policy}
+use cardano_keri/testing/booking_attestation_fixture.{
+  attestation_redeemer, booking_of_signed, export_parts,
+}
+use cardano_keri/testing/keri_application_connected.{d_reg, hash_proof_policy}
+use cardano_keri/testing/keri_application_requests.{attestation_policy}
 
 fn state_of(
   key: ByteArray,

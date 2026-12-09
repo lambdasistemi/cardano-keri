@@ -7,9 +7,6 @@ use aiken/builtin
 use aiken/crypto.{sha2_256}
 use aiken/primitive/bytearray
 use booking_attestation
-use booking_attestation_fixture.{
-  Inception, attestation_redeemer, booking_of_request,
-}
 use cardano/transaction.{Transaction}
 use cardano_keri/base64url
 use cardano_keri/checkpoint/datum.{KeyStateView}
@@ -18,8 +15,13 @@ use cardano_keri/checkpoint/link2_exports as exported
 use cardano_keri/checkpoint/qualified
 use cardano_keri/checkpoint/registration.{RegistrationEvidence}
 use cardano_keri/checkpoint/threshold.{Unweighted}
-use keri_application_connected.{connected_request_for, d_reg, hash_proof_policy}
-use keri_application_requests.{attestation_policy}
+use cardano_keri/testing/booking_attestation_fixture.{
+  Inception, attestation_redeemer, booking_of_request,
+}
+use cardano_keri/testing/keri_application_connected.{
+  connected_request_for, d_reg, hash_proof_policy,
+}
+use cardano_keri/testing/keri_application_requests.{attestation_policy}
 
 fn state_of(key: ByteArray) -> KeyStateView {
   KeyStateView {

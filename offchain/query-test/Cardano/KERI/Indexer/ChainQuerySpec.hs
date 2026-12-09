@@ -36,6 +36,7 @@ import Cardano.KERI.ChainQuery.Types (
  )
 import Cardano.KERI.Indexer.ChainQuery (queryHandleLocalScope, runLocalQuery)
 import Cardano.KERI.Indexer.Query.Tx (QueryHandle (..), payerUtxosTxAcrossAddresses, watermarkTx)
+import Cardano.KERI.TestSupport.Indexer (blockHash, countingRunner, sampleTxIn)
 import Cardano.Ledger.Address (Addr (..))
 import Cardano.Ledger.Api.Tx.Out (mkBasicTxOut)
 import Cardano.Ledger.BaseTypes (Network (Testnet))
@@ -61,13 +62,12 @@ import Control.Concurrent.MVar (MVar, newEmptyMVar, putMVar, takeMVar)
 import Control.Concurrent.STM (STM)
 import Data.ByteArray.Encoding (Base (Base16), convertToBase)
 import Data.ByteString qualified as BS
-import Data.IORef (IORef, atomicModifyIORef', newIORef, readIORef)
+import Data.IORef (atomicModifyIORef', newIORef, readIORef)
 import Data.Maybe (fromJust)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Data.Time.Calendar (fromGregorian)
 import Data.Time.Clock (UTCTime (..))
-import Data.Word (Word8)
 import Database.KV.Transaction (RunTransaction (..), Transaction)
 import Test.Hspec (Spec, describe, it, shouldBe, shouldNotBe, shouldSatisfy)
 
@@ -432,9 +432,6 @@ payerOutput (Indexer.Address bytes) =
             (Addr Testnet (KeyHashObj (KeyHash keyHash)) StakeRefNull)
             (MaryValue (Coin 5_000_000) (MultiAsset mempty))
 
-sampleTxIn :: Word8 -> Indexer.TxIn
-sampleTxIn byte = Indexer.TxIn (BS.replicate 32 byte) 0
-
 addrA :: Indexer.Address
 addrA = Indexer.Address (BS.replicate 28 0xA1)
 
@@ -449,20 +446,6 @@ addrText (Indexer.Address bytes) =
 addrTestHrp :: Bech32.HumanReadablePart
 addrTestHrp =
     either (error . show) id (Bech32.humanReadablePartFromText "addr_test")
-
-blockHash :: Word8 -> Indexer.BlockHash
-blockHash byte = Indexer.BlockHash (BS.replicate 32 byte)
-
-countingRunner ::
-    IORef Int ->
-    RunTransaction IO cf Cols op ->
-    RunTransaction IO cf Cols op
-countingRunner counter runner =
-    RunTransaction
-        { runTransaction = \tx -> do
-            atomicModifyIORef' counter (\n -> (n + 1, ()))
-            runTransaction runner tx
-        }
 
 {- | Deterministically interleaves a concurrent writer around the WRAPPED
 runner's own transaction calls, independent of how many calls the entrypoint

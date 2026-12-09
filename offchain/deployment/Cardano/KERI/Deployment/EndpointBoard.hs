@@ -18,7 +18,7 @@ module Cardano.KERI.Deployment.EndpointBoard (
     reconcileBoardMigration,
     renderWatchability,
 
-    -- * Board datum protocol (#253 DAT-253-LEGACY-DATUM/DAT-253-AUTHORIZED-DATUM)
+    -- * Board datum protocol
     LegacyBoardDatum (..),
     AuthorizedBoardDatum (..),
     BoardNonce (..),
@@ -31,7 +31,7 @@ module Cardano.KERI.Deployment.EndpointBoard (
     authorizedBoardDatumData,
     authorizedBoardDatumBytes,
 
-    -- * Canonical authorization (#253 DAT-253-AUTHORIZATION)
+    -- * Canonical authorization
     BoardAuthorization (..),
     boardAuthorizationDomain,
     reconstructBoardAuthorization,
@@ -240,7 +240,7 @@ authorizedBoardDatumData = rawData
 authorizedBoardDatumBytes :: AuthorizedBoardDatum -> ByteString
 authorizedBoardDatumBytes = canonicalCbor
 
-{- | FUN-253-DECODE-LEGACY: read the frozen four-field shape.
+{- | Read the frozen four-field shape.
 
 Six-field data is not silently truncated into a legacy record: the field
 count is exact.
@@ -257,7 +257,7 @@ decodeLegacyBoardDatum = \case
     Constr other _ -> Left (BoardUnknownConstructor other)
     _ -> Left BoardNotAConstructor
 
-{- | FUN-253-DECODE-AUTHORIZED: read the six-field shape under one applied
+{- | Read the six-field shape under one applied
 policy, and refuse it unless the witness authorization verifies under exactly
 that policy.
 
@@ -316,7 +316,7 @@ renderBoardDecodeError = \case
         "authorized board datum is not signed by its witness under this \
         \applied policy"
 
-{- | FUN-253-AUTH-RECONSTRUCT: rebuild the signed message from a trusted
+{- | Rebuild the signed message from a trusted
 policy id and a typed authorized datum, never from a caller-supplied preimage.
 -}
 reconstructBoardAuthorization ::
@@ -333,13 +333,13 @@ reconstructBoardAuthorization policyId datum =
         , boardAuthNonce = authorizedNonce datum
         }
 
-{- | FUN-253-AUTH-BYTES: canonical Plutus Data CBOR of the authorization —
+{- | Canonical Plutus Data CBOR of the authorization —
 the same bytes Aiken @cbor.serialise@ emits for the same value.
 -}
 boardAuthorizationBytes :: BoardAuthorization -> ByteString
 boardAuthorizationBytes = canonicalCbor
 
--- | FUN-253-AUTH-VERIFY: the witness authorized exactly this bound record.
+-- | The witness authorized exactly this bound record.
 verifyBoardAuthorization :: ByteString -> AuthorizedBoardDatum -> Bool
 verifyBoardAuthorization policyId datum =
     BS.length (authorizedWitnessKey datum) == witnessKeyWidth
@@ -504,8 +504,8 @@ resolveBoardCatalog policy markerAddress =
                     (chainAssetInlineDatum output)
             -- Both releases are constructor 0, so the decoder is selected by
             -- exact field count. Registry-backed selection by applied policy
-            -- hash is T253-S3-03 and is deliberately not done here; see
-            -- INV-253-R05 for the honest limit of the structural choice.
+            -- hash is deliberately not done here; this is the limit of the
+            -- structural choice.
             (datumKey, eventBytes, signature, owner) <-
                 case datumValue of
                     Constr 0 fields

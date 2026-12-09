@@ -47,8 +47,9 @@ import Cardano.KERI.Deployment.LedgerEvaluation (
 import Cardano.KERI.Deployment.RefusalAt (Verdict (..), evaluationRefusedAt, renderEvaluationFailure, requireRefusedAt, verdictAt)
 import Cardano.KERI.Deployment.Registry (RegistryScripts (..), registryInitialFloor, registryMinimumDeposit)
 import Cardano.KERI.Deployment.Registry.Transaction.Balance (mintingIndex)
-import Cardano.KERI.Deployment.Registry.Transaction.Return (burnAttestations)
-import Cardano.KERI.Deployment.Registry.Transaction.Types (RegistryDeployment (..), RegistryReferences (..), applicationPolicyId, attestationPolicyId, statePolicyId)
+import Cardano.KERI.Deployment.Registry.Transaction.Registration (Booking (..))
+import Cardano.KERI.Deployment.Registry.Transaction.Return (burnAttestations, returnRequests, returnRequestsBurning)
+import Cardano.KERI.Deployment.Registry.Transaction.Types (Payer (..), RegistryDeployment (..), RegistryReferences (..), ValidityPlan (..), applicationPolicyId, attestationPolicyId, statePolicyId)
 import Cardano.KERI.Deployment.RegistryBookingShapeSpec (
     Scenario (..),
     applicationBytes,
@@ -63,24 +64,27 @@ import Cardano.KERI.Deployment.RegistryBookingShapeSpec (
 import Cardano.KERI.Deployment.RegistryTransactionsSpec (
     afterTx,
     built,
+    interval,
     outputAt,
     pricedParameters,
     producedBy,
     terms,
+    walletOf,
  )
 import Cardano.KERI.Deployment.Script (Observers (..), ScriptArtifact (..))
 import Cardano.Ledger.Alonzo.Scripts (AsIx (..))
 import Cardano.Ledger.Alonzo.TxWits (Redeemers (..))
 import Cardano.Ledger.Api.Scripts.Data (Data (..), Datum (..), binaryDataToData)
 import Cardano.Ledger.Api.Tx (bodyTxL, witsTxL)
-import Cardano.Ledger.Api.Tx.Body (inputsTxBodyL, outputsTxBodyL, referenceInputsTxBodyL, treasuryDonationTxBodyL)
-import Cardano.Ledger.Api.Tx.Out (TxOut, coinTxOutL, datumTxOutL)
+import Cardano.Ledger.Api.Tx.Body (inputsTxBodyL, outputsTxBodyL, referenceInputsTxBodyL, treasuryDonationTxBodyL, vldtTxBodyL)
+import Cardano.Ledger.Api.Tx.Out (TxOut, addrTxOutL, coinTxOutL, datumTxOutL)
 import Cardano.Ledger.Api.Tx.Wits (rdmrsTxWitsL)
 import Cardano.Ledger.Coin (Coin (..))
 import Cardano.Ledger.Conway (ConwayEra)
 import Cardano.Ledger.Conway.Scripts (ConwayPlutusPurpose (..))
 import Cardano.Ledger.Mary.Value (AssetName (..), PolicyID (..))
 import Cardano.Ledger.TxIn (TxIn)
+import Cardano.Slotting.Slot (SlotNo (..))
 import Data.ByteString.Short qualified as SBS
 import Data.Foldable (toList)
 import Data.Map.Strict (Map)
@@ -319,6 +323,37 @@ spec = describe "#559 the booking transaction, evaluated by the ledger" $ do
                 mintOf
                 [Minting policy]
                 []
+    describe "the return of a booked request after its deadline" $ do
+        it "is accepted by the application's spend of the request and its mint of the burn of the approval" $ do
+            params <- parameters
+            s <- scenarioWith publish single
+            tx <- returnOf s returnValidity
+            let answers = evaluated params (returnChain s) tx
+            Map.size answers `shouldBe` 2
+            answers `shouldSatisfy` accepts
+        it "is accepted when it also burns the attestation its booking left in change, by the application and the attestation policy" $ do
+            params <- parameters
+            s <- scenarioWith publish single
+            tx <- returnBurningOf s returnValidity
+            let answers = evaluated params (foldChain s) tx
+            Map.size answers `shouldBe` 3
+            answers `shouldSatisfy` accepts
+        it "is refused by the application's spend when the refund goes to another address" $ do
+            params <- parameters
+            s <- scenarioWith publish single
+            tx <- returnOf s returnValidity
+            returnNegative params s tx (bodyTxL . outputsTxBodyL %~ onFirst (addrTxOutL .~ payerAddress (walletOf 0x11))) outputsOfTx
+        it "is refused by the application's spend when the refund is one lovelace short" $ do
+            params <- parameters
+            s <- scenarioWith publish single
+            tx <- returnOf s returnValidity
+            returnNegative params s tx (bodyTxL . outputsTxBodyL %~ onFirst (coinTxOutL %~ (\(Coin c) -> Coin (c - 1)))) outputsOfTx
+        it "is refused by the application's spend when the interval starts before the deadline" $ do
+            params <- parameters
+            s <- scenarioWith publish single
+            early <- returnOf s (returnValidity{lowerSlot = SlotNo 1_030, lowerPosixMs = upperPosixMs interval + 5_000})
+            tx <- returnOf s returnValidity
+            returnNegative params s tx (const early) (\t -> t ^. bodyTxL . vldtTxBodyL)
     describe "a refusal counts only when the intended script ran and failed" $ do
         -- one representative control per kind of refusal in this slice: the mint of the booking, the guards of
         -- the deposit and the refund, the application's spend of a fold, the burn. A transaction that fails in
@@ -473,6 +508,43 @@ spec = describe "#559 the booking transaction, evaluated by the ledger" $ do
         acceptedAt tx answers (Minting (statePolicyIdOf registry)) `shouldBe` True
 
     statePolicyIdOf = statePolicyId
+
+    -- the request's return validity: past the deadline of the booking
+    returnValidity =
+        interval
+            { lowerSlot = SlotNo 1_625
+            , upperSlot = SlotNo 1_650
+            , lowerPosixMs = upperPosixMs interval + 600_000
+            , upperPosixMs = upperPosixMs interval + 625_000
+            }
+
+    -- the return of the first request of a scenario, paid by a wallet other than the one the refund goes to, so that the change cannot make up a refund that is wrong
+    returner = walletOf 0x12
+
+    returnOf s validity = fst <$> built (returnRequests pricedParameters (scRegistry s) (scReferences s) returner (returned s) validity (payerAddress (scPayer s)) Map.empty)
+
+    -- what the ledger resolves the return against
+    returnChain s = Map.fromList (payerFunds returner) <> foldChain s
+
+    returnBurningOf s validity = do
+        let booking = scBooking s
+            held = outputAt booking (length (scRecords s))
+        fst <$> built (returnRequestsBurning pricedParameters (scRegistry s) (scReferences s) (afterTx (scPayer s) booking) (returned s) validity (payerAddress (scPayer s)) [held] Map.empty)
+
+    returned s = case scRecords s of
+        record : _ -> Booking (outputAt (scBooking s) 0) record interval
+        [] -> error "a scenario with a request"
+
+    -- an edit of the return: applied, refused by the application's spend of the request (the window and the money routed are judged there), the burn of the approval left accepted
+    returnNegative params s tx edit changed = do
+        let request = fst (outputAt (scBooking s) 0)
+            application = Minting (applicationPolicyId (scRegistry s))
+            tampered = tx & edit
+            answers = evaluated params (returnChain s) tampered
+        evaluated params (returnChain s) tx `shouldSatisfy` accepts
+        changed tampered `shouldNotBe` changed tx
+        refusedAt tx answers (SpendingOf request) `shouldBe` True
+        acceptedAt tx answers application `shouldBe` True
 
     burning = do
         s <- scenarioWith publish double

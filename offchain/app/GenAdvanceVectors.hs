@@ -9,7 +9,7 @@ self-contained Aiken module
 @pub const@ scenario tuples — the spent context, created (successor)
 datum, 'AdvanceEvidence', and verdict — one per S4 'AdvanceSpec' family
 member (the four honest fixture families, every AE1-AE10 axis, the
-A-001 offset-misdirection family, controller-evidence negatives, delta
+offset-misdirection family, controller-evidence negatives, delta
 malformations, and the receipt-quorum negatives), plus the four
 reconstructed-message preimage byte goldens the honest families check.
 
@@ -37,12 +37,6 @@ import Cardano.Crypto.DSIGN (
  )
 import Cardano.Crypto.DSIGN.Ed25519 (Ed25519DSIGN)
 import Cardano.Crypto.Seed (mkSeedFromBytes)
-import Cardano.KERI.AID.CESR (
-    Primitive (..),
-    parsePrimitive,
-    qb64Aid,
-    qb64Verkey,
- )
 import Cardano.KERI.AID.Checkpoint.Advance (
     AdvanceEventError (..),
     AdvanceEvidence (..),
@@ -87,6 +81,12 @@ import Data.List (intercalate)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
+import KERI.CESR (
+    Primitive (..),
+    parsePrimitive,
+    qb64Aid,
+    qb64Verkey,
+ )
 import Numeric (readHex)
 import System.Environment (getArgs)
 import Text.Read (readMaybe)
@@ -307,7 +307,7 @@ data Scenario = Scenario
 
 {- | Every S4 family member as a deterministic construction over the
 honest fixture cases — positives, the AE1-AE10 event-binding
-negatives, the A-001 offset-misdirection family, controller-evidence
+negatives, the offset-misdirection family, controller-evidence
 negatives, W1\/W2\/eq7\/eq8 delta malformations, and the V7
 receipt-quorum negatives. Constructions mirror the S4 hspec bodies
 exactly.
@@ -466,7 +466,7 @@ buildScenarios w2 w7 keep down =
       -- (#219), independent of any created-datum field, so the honest
       -- evidence needs no re-signing for a datum-only mutation. Only the
       -- Cardano-side seq counter skips ahead of spent.seq+1 -- isolating
-      -- the single conjunct spec.md/A-001 name as eq5's exclusive
+      -- the single conjunct the spec names as eq5's exclusive
       -- load-bearing content (native_sn, AE3-pinned, is deliberately left
       -- legitimate so this scenario cannot be rejected by AE3 or eq6b, per
       -- the desk's falsifiability condition).

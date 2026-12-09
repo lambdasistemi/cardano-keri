@@ -5,7 +5,29 @@
 Module      : Cardano.KERI.Deployment.EndpointBoardTransactionSpec
 Description : #181 Slice 3 in-process endpoint-board migration proof
 -}
-module Cardano.KERI.Deployment.EndpointBoardTransactionSpec (spec) where
+module Cardano.KERI.Deployment.EndpointBoardTransactionSpec (
+    spec,
+    authorizedEntry,
+    authorizedWitness,
+    boardReference,
+    boardTxIn,
+    changeAddr,
+    fundingAddr,
+    fundingInputs,
+    hexText,
+    nonceInput,
+    nonceTxIn,
+    ownerBytes,
+    plainTxOut,
+    refundAddr,
+    referenceTxOut,
+    renderAddr,
+    renderTxIn,
+    signedDatum,
+    standInRuntime,
+    txInNonce,
+    txIdText,
+) where
 
 import Cardano.Crypto.DSIGN (
     SignKeyDSIGN,

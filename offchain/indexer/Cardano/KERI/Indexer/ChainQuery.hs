@@ -3,22 +3,22 @@
 
 {- |
 Module      : Cardano.KERI.Indexer.ChainQuery
-Description : The local whole-program chain-query interpreter (#257 MOD-257-LOCAL, #240 MOD-240-LOCAL)
+Description : The local whole-program chain-query interpreter
 
 Translates a whole 'Cardano.KERI.ChainQuery.Program.ChainQuery' program to
 the existing composable reads in "Cardano.KERI.Indexer.Query.Tx", reads the
 matching rollback slot\/hash for the watermark, and invokes the existing
 'Database.KV.Transaction.RunTransaction' exactly once
-('runLocalQuery', T257-S2-03). Every field of 'localInterpreter'
+('runLocalQuery'). Every field of 'localInterpreter'
 answers inside the caller-supplied 'Transaction' — composing them via
 ordinary 'Monad' sequencing (as
 'Cardano.KERI.ChainQuery.Interpreter.runChainQuery' already does) keeps a
 whole multi-operation program, and its watermark, inside one store
-transaction (INV-257-ATOMIC\/INV-257-WATERMARK).
+transaction.
 
 Since #240, 'localInterpreter''s 'referenceScripts' field IS
-'localReferenceScriptsTx' (T240-S1-06\/RQ-240-03): #257 permitted
-'UnsupportedOperation' as ONE valid interpreter answer (RQ-257-05: "Koios,
+'localReferenceScriptsTx': #257 permitted
+'UnsupportedOperation' as ONE valid interpreter answer ("Koios,
 not every interpreter, must answer every operation"), never forbade a
 later interpreter from actually answering it, and #240 requires the
 existing provider-neutral 'Cardano.KERI.ChainQuery.Program.referenceScripts'
@@ -30,11 +30,11 @@ completely unchanged; only the interpreter selected at the write-composition
 layer differs. 'localReferenceScriptsTx' itself derives exact reference
 outputs from every currently live row -- the only local read with no
 address to scope the search by, since a published reference output can
-live at any funding address, not a fixed one (DATA-INV-240-01).
+live at any funding address, not a fixed one.
 'localSettlementObserver'\/'localReferenceObservation'\/'localTransactionSettled'
-are #240's follower-backed temporal probes (RQ-240-06): fresh per-call
+are #240's follower-backed temporal probes: fresh per-call
 store observations, never 'ChainQueryF' operations and never a snapshot
-claim (DATA-INV-240-05).
+claim.
 
 @INV-240-LOCALTIER@ is MET by #262. Every write build-phase read now reaches
 this module as a 'Cardano.KERI.ChainQuery.Program.ChainQuery' operation
@@ -49,9 +49,9 @@ eagerly rejected locator before opening any store transaction. Interpreter
 construction and the transaction bracket are PRIVATE.
 
 That shape is the outcome of three audits finding the same defect at three
-different names. A generic runner accepting any @'ChainQuery' a@ (A-262-02),
+different names. A generic runner accepting any @'ChainQuery' a@,
 a higher-order runner taking an interpreter callback, and the interpreter
-constructor itself (A-262-03) each let a caller spend a store transaction on
+constructor itself each let a caller spend a store transaction on
 a program that had already refused its own input. None could be repaired in
 place, and documenting them as dangerous only proved the defect avoided
 rather than prevented. A property derived over the whole public export
@@ -71,7 +71,6 @@ module Cardano.KERI.Indexer.ChainQuery (
 ) where
 
 import Cardano.Crypto.Hash.Class (hashToBytes)
-import Cardano.KERI.AID.CESR (Primitive (..), parsePrimitive, qb64Aid)
 import Cardano.KERI.ChainQuery (
     ActiveCheckpoint (..),
     BoardEntry (..),
@@ -146,15 +145,16 @@ import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Database.KV.Transaction (RunTransaction (..), Transaction)
+import KERI.CESR (Primitive (..), parsePrimitive, qb64Aid)
 import Lens.Micro ((^.))
 
-{- | #240 (N-026\/N-027): the local-write query scope. Carries the store
+{- | #240: the local-write query scope. Carries the store
 runner directly (never a 'QueryHandle') plus the checkpoint\/board
 identities as 'Maybe' -- a write command that never dispatches a
 checkpoint or board read supplies 'Nothing' rather than a fabricated
 address\/policy id; 'withLocalQueryScope' constructs no dummy\/all-zero
 value at all. Every checkpoint\/board-reading function below requires its
-'Just' identity before any store scan (DAT-240-LOCAL-SCOPE).
+'Just' identity before any store scan.
 -}
 data LocalQueryScope cf op = LocalQueryScope
     { localScopeRunner :: !(RunTransaction IO cf Cols op)
@@ -162,7 +162,7 @@ data LocalQueryScope cf op = LocalQueryScope
     , localScopeBoardIdentity :: !(Maybe Indexer.Address)
     }
 
-{- | #240 (N-027): the one narrow bridge from a fully-populated read
+{- | #240: the one narrow bridge from a fully-populated read
 'QueryHandle' (owned by "Cardano.KERI.CLI.Backend.Local"'s \#177 read path,
 and by pre-#240 specs exercising 'localInterpreter'\/'runLocalQuery'
 directly) to a write-scope 'LocalQueryScope' -- both identities wrapped
@@ -178,7 +178,7 @@ queryHandleLocalScope handle =
         , localScopeBoardIdentity = Just (qhBoardAddress handle)
         }
 
-{- | PRIVATE (A-262-03). Translate the whole algebra to one store
+{- | PRIVATE. Translate the whole algebra to one store
 'Transaction' per operation.
 
 This returns an interpreter ALREADY BOUND to the store, and the store
@@ -207,8 +207,8 @@ localInterpreter scope =
         SourceLocal
         AtomicLocal
 
-{- | DATA-INV-257-01: the local store answers exactly one checkpoint policy
-and address, when the write command has one configured at all (N-026: it
+{- | The local store answers exactly one checkpoint policy
+and address, when the write command has one configured at all (it
 need not). A caller-supplied locator that disagrees with that fixed
 configuration fails closed with 'InvalidLocator', rather than being
 silently discarded in favor of the scope's own configuration; a command
@@ -216,8 +216,8 @@ with no checkpoint identity at all fails closed the same way, before any
 comparison. Emptiness and canonical shape are already guaranteed by
 'Cardano.KERI.ChainQuery.Program.currentCheckpoint'\/'liveCheckpoints'
 EAGERLY, structurally, before this operation's
-'Cardano.KERI.ChainQuery.Program.ChainQueryF' node can even exist
-(NOTE-020) -- this check is provider-specific scope identity only, run
+'Cardano.KERI.ChainQuery.Program.ChainQueryF' node can even exist;
+this check is provider-specific scope identity only, run
 inside the local 'Transaction' before any store read.
 -}
 checkpointLocatorOk :: LocalQueryScope cf op -> CheckpointLocator -> Either ChainQueryError ()
@@ -231,8 +231,8 @@ checkpointLocatorOk scope locator =
                 Left (InvalidLocator "checkpoint locator address does not match the local store's checkpoint address")
             | otherwise -> Right ()
 
-{- | DATA-INV-257-01: the local store answers exactly one board marker
-policy\/address, when the write command has one configured at all (N-026).
+{- | The local store answers exactly one board marker
+policy\/address, when the write command has one configured at all.
 'indexedBoardCatalog' (via "Cardano.KERI.Indexer.Board") always resolves
 against 'frozenEndpointBoardPolicyId', never a caller-supplied policy.
 Emptiness and canonical shape are already structurally guaranteed (see
@@ -265,7 +265,7 @@ withValidBoardLocator ::
 withValidBoardLocator scope locator action =
     either (pure . Left) (const action) (boardLocatorOk scope locator)
 
-{- | PRIVATE (A-262-03). The one place this module opens a store transaction
+{- | PRIVATE. The one place this module opens a store transaction
 around an interpreter.
 
 It was public, and its rank-2 callback was offered as the reason that was
@@ -291,20 +291,20 @@ runLocalInterpreter ::
 runLocalInterpreter scope run =
     runTransaction (localScopeRunner scope) (run (localInterpreter scope))
 
-{- | A-262-01 (RQ-262-03\/DATA-INV-262-01): the write path's own runner, and
-since A-262-02 the ONLY local snapshot runner. Runs one build phase's
+{- | The write path's own runner, and
+the ONLY local snapshot runner. Runs one build phase's
 composed program through exactly one 'RunTransaction' invocation
-(T257-S2-03) — or, for a program that rejected its argument eagerly, none at
+— or, for a program that rejected its argument eagerly, none at
 all.
 
-DATA-INV-257-01's canonical-shape\/emptiness validation happens STRUCTURALLY,
+The canonical-shape\/emptiness validation happens STRUCTURALLY,
 inside 'Cardano.KERI.ChainQuery.Program.currentCheckpoint'\/'boardCatalog'\/
 'payerUtxos'\/'referenceScripts' themselves, the moment each operation is
 built from a concrete argument -- so an invalid operation never becomes a
 'Cardano.KERI.ChainQuery.Program.ChainQueryF' node in the first place and
 this interpreter's own field is never invoked for it, regardless of whether
 the caller derived the argument from a literal or a real earlier operation's
-result (no finite placeholder enumeration needed, NOTE-020). The watermark is
+result (no finite placeholder enumeration needed). The watermark is
 attached inside the very same composed 'Transaction' as the caller's program
 via 'Cardano.KERI.ChainQuery.Interpreter.runChainQueryResultSnapshot', which
 reads it last and only for a program that resolved.
@@ -328,11 +328,11 @@ runLocalQuery scope program =
         Just err -> pure (Left err)
         Nothing -> runLocalInterpreter scope (`runChainQueryResultSnapshot` program)
 
-{- | A-262-03: registration's own guarded local entry point.
+{- | Registration's own guarded local entry point.
 
 The register verb cannot use 'runLocalQuery'. Its program carries its own
-watermark, read once and last inside its own failure channel
-(NOTE-021\/A-006), so a runner composing a watermark of its own would append
+watermark, read once and last inside its own failure channel,
+so a runner composing a watermark of its own would append
 a second, redundant read — the thing
 'Cardano.KERI.ChainQuery.Registration.runRegistrationSnapshot' exists to
 avoid. It therefore needs the interpreter directly, which used to mean
@@ -372,7 +372,7 @@ localWatermark = do
                     }
 
 {- | Find the exactly-one live checkpoint output whose decoded AID matches
-the requested text; more than one match fails closed (INV-257-PROVIDER).
+the requested text; more than one match fails closed.
 
 \#240 exported this so a write-composition phase could compose it with the
 other raw readers inside one caller-run 'Transaction', because the free
@@ -425,7 +425,7 @@ localLiveCheckpoints scope =
                     )
                     rows
 
-{- | #240 (A-013 finding 3, INV-240-PARITY): decode EVERY scanned checkpoint
+{- | #240: decode EVERY scanned checkpoint
 row, failing closed on the first row that does not decode.
 
 Both checkpoint readers above previously selected rows with a
@@ -541,7 +541,7 @@ localBoardCatalog scope =
                 first (DecodingFailure . T.pack) $
                     indexedBoardCatalog addr entries
 
-{- | #262 (FUN-262-LOCAL-BOARD-OUTPUTS, RQ-262-02): each authenticated board
+{- | #262: each authenticated board
 entry paired with the complete PROVIDER-NEUTRAL output of its own row, as one
 all-or-nothing observation.
 
@@ -556,7 +556,7 @@ reconstruction moved to
 pure and runs after interpretation.
 
 A second address scan against the SAME open store 'Transaction' (same
-snapshot: INV-240-SNAPSHOT is a per-bracket, not per-scan, guarantee), so a
+snapshot: that is a per-bracket, not per-scan, guarantee), so a
 write verb that selects one entry and then spends it never needs a second
 store transaction.
 -}
@@ -588,16 +588,14 @@ pairEntryWithOutput rows entry =
         hexBytes (Indexer.txInId indexerTxIn) == boardTxId entry
             && fromIntegral (Indexer.txInIx indexerTxIn) == boardIndex entry
 
-{- | DATA-INV-257-01: validates the address selector itself (non-empty,
+{- | Validates the address selector itself (non-empty,
 canonical -- reusing the same 'validPayerAddresses' every provider and
 'Cardano.KERI.ChainQuery.Program.payerUtxos' share) before any store effect.
 
-A-006 correction: submission 6 justified this check by claiming the field was
-"directly reachable by any caller that constructs a 'localInterpreter' value".
-That is no longer true, and relying on it was the defect the audit found —
+This check is not reachable by a caller that constructs a 'localInterpreter' value:
 validation reached inside the local 'Transaction' only AFTER the store runner
-had been entered, so it never established "no store effect" for a caller using
-that route. "Cardano.KERI.ChainQuery.Interpreter" now suppresses the field
+had been entered, so it could never establish "no store effect" for a caller using
+that route. "Cardano.KERI.ChainQuery.Interpreter" suppresses the field
 selectors outright, so no such caller can exist and the only route in is
 'Cardano.KERI.ChainQuery.Program's eager validation. This check is retained as
 defence in depth for the provider itself, not as the boundary.
@@ -614,7 +612,7 @@ localPayerUtxos addresses =
 own address from the ledger 'TxOut' (unlike the checkpoint\/board scans,
 'payerUtxosTxAcrossAddresses' can merge rows from several addresses, so
 the address is not known statically per row) and, since #240, any
-reference script it happens to carry (T240-S1-06: 'localReferenceScriptsTx'
+reference script it happens to carry ('localReferenceScriptsTx'
 reuses this same decode to derive reference outputs from live stored rows
 -- one honest decoding, not two).
 -}
@@ -650,7 +648,7 @@ toChainAssetUtxo (txIn, Indexer.TxOut rawTxOut) = do
             , chainAssetReferenceScript = referenceScript
             }
 
-{- | T240-S1-06: the local store's counterpart to
+{- | The local store's counterpart to
 "Cardano.KERI.ChainQuery.LedgerOutput".decodeScript's inverse -- a stored
 reference script's hash, type, and raw bytes, read directly off the ledger
 value the follower already decoded (never re-fetched). This system deploys
@@ -672,18 +670,18 @@ encodeReferenceScript script =
 scriptHashHex :: ScriptHash -> Text
 scriptHashHex (ScriptHash h) = hexBytes (hashToBytes h)
 
-{- | T240-S1-06\/RQ-240-05 (DATA-INV-240-01): derive exact reference outputs
+{- | Derive exact reference outputs
 from every currently live row, across the whole store -- unlike every other
 composed read in this module, no address scopes the search: a published
 reference output can live at any funding address, never a fixed one (#181's
 'Cardano.KERI.Deployment.Publisher' places every reference output at the
 publish transaction's own funding address). Zero requested hashes is the
-existing legal empty result (NOTE-020); a non-empty request resolves EVERY
+existing legal empty result; a non-empty request resolves EVERY
 hash exactly once, in the caller's own stable order, or fails closed with a
 named 'ChainQueryError' on the first absent, duplicated, or malformed
 candidate -- never a partial list. This is a plain 'Transaction', never a
 'Cardano.KERI.ChainQuery.Program.ChainQueryF' operation
-(RQ-257-05\/DATA-INV-240-01): #240's write path calls it directly, outside
+: #240's write path calls it directly, outside
 the free-program algebra 'localInterpreter' answers.
 -}
 localReferenceScriptsTx :: [Text] -> Transaction IO cf Cols op (Either ChainQueryError [ChainReference])
@@ -715,7 +713,7 @@ resolveOneReference candidates hash =
                     ("more than one live output carries the requested reference script hash: " <> hash)
                 )
 
-{- | RQ-240-06: the same exact derivation 'localReferenceScriptsTx' uses,
+{- | The same exact derivation 'localReferenceScriptsTx' uses,
 run through the caller-supplied 'QueryHandle''s own transaction runner, for
 exactly one requested script hash -- never a second, independently varying
 implementation.
@@ -724,8 +722,8 @@ localReferenceObservation :: LocalQueryScope cf op -> Text -> IO (Either ChainQu
 localReferenceObservation scope scriptHash =
     runTransaction (localScopeRunner scope) (localReferenceScriptsTx [scriptHash])
 
-{- | RQ-240-06\/DAT-240-SETTLEMENT-PROBES: a fresh follower-store
-observation per probe, never a snapshot claim (DATA-INV-240-05) and never a
+{- | A fresh follower-store
+observation per probe, never a snapshot claim and never a
 'ChainQueryF' operation. Matches every live output carrying the requested
 (policy, asset name) pair, regardless of quantity or address --
 'Cardano.KERI.ChainQuery.Settlement.observeSettlement' (this observer's
@@ -754,9 +752,9 @@ carriesAsset policyHex assetHex utxo =
         (\asset -> chainAssetPolicy asset == policyHex && chainAssetName asset == assetHex)
         (chainAssetList utxo)
 
-{- | RQ-240-06\/DAT-240-SETTLEMENT-PROBES: whether the follower currently
+{- | Whether the follower currently
 tracks any live output of the exact transaction id -- a fresh temporal
-observation (DATA-INV-240-05), never a 'ChainQueryF' operation.
+observation, never a 'ChainQueryF' operation.
 -}
 localTransactionSettled :: LocalQueryScope cf op -> TxId -> IO Bool
 localTransactionSettled scope txId =
@@ -765,15 +763,14 @@ localTransactionSettled scope txId =
   where
     wantedTxIdBytes = hashToBytes (extractHash (unTxId txId))
 
-{- | #262 (FUN-262-LOCAL-OUTPUT, RQ-262-01): exact local output lookup by
+{- | #262: exact local output lookup by
 @(txid,index)@, answered as the provider-neutral spendable shape. Fails
 closed on absence, on an impossible duplicate, and -- see 'spendableOutput'
 -- on a row the neutral shape cannot faithfully carry. Never falls back to
 N2C.
 
 The locator's canonical shape is already guaranteed structurally, before this
-operation's node can exist ('Cardano.KERI.ChainQuery.Program.outputAt',
-DATA-INV-262-01), so this function performs no shape validation of its own
+operation's node can exist ('Cardano.KERI.ChainQuery.Program.outputAt'), so this function performs no shape validation of its own
 and the search below can compare against the store's own lower-case
 rendering without further qualification.
 -}
@@ -793,7 +790,7 @@ localOutputAt locator = do
     locatorText =
         outputLocatorTxId locator <> "#" <> T.pack (show (outputLocatorIndex locator))
 
-{- | #262 (DATA-INV-262-02): decode one stored row into the neutral spendable
+{- | #262: decode one stored row into the neutral spendable
 shape AND establish, for that row, that the shape actually carries it.
 
 This exists because \#262 moved two families of output onto a route \#240 did
@@ -815,7 +812,7 @@ as "no inline datum" and agree.
 
 Scope, stated plainly: this guards the two families \#262 adds. The payer and
 reference-script routes \#240 already shipped keep their existing conversion
-untouched, so this slice changes no value they produce.
+untouched, so this guard changes no value they produce.
 -}
 spendableOutput :: (Indexer.TxIn, Indexer.TxOut) -> Either ChainQueryError ChainAssetUtxo
 spendableOutput row@(_, Indexer.TxOut rawTxOut) = do
@@ -870,15 +867,14 @@ decodeConwayTxOut rawTxOut =
         (DecodingFailure . T.pack . show)
         (decodeFull (eraProtVerLow @ConwayEra) (BSL.fromStrict rawTxOut) :: Either DecoderError (TxOut ConwayEra))
 
-{- | DAT-240-LOCAL-SETTINGS: write local-store configuration. Contains no
-provider URL, token, endpoint, or provider selector (RQ-240-07\/
-DATA-INV-240-02). #240 (N-026\/N-027): the checkpoint\/board identities are
+{- | Write local-store configuration. Contains no
+provider URL, token, endpoint, or provider selector. #240: the checkpoint\/board identities are
 'Maybe' -- a write command supplies one only for an operation it actually
 dispatches (e.g. deploy dispatches neither, so both are 'Nothing'; a board
 write's checkpoint identity is 'Nothing'). No dummy\/all-zero value is ever
 constructed for the absent case; 'localCurrentCheckpoint'\/'localBoardCatalog'\/
 'localBoardCatalogWithOutputs' fail closed on 'Nothing' before any store
-scan (DAT-240-LOCAL-SCOPE).
+scan.
 -}
 data LocalSettings = LocalSettings
     { localStorePath :: !FilePath
@@ -886,17 +882,17 @@ data LocalSettings = LocalSettings
     , localBoardIdentity :: !(Maybe Indexer.Address)
     }
 
-{- | T240-S1-04\/06\/07 (RQ-240-03\/04): brackets ONE store transaction
+{- | Brackets ONE store transaction
 runner for a whole write runner\/action -- every snapshot and temporal call
 the action makes runs against the SAME held-open runner, never a fresh
-bracket per query or per settlement poll (DAT-240-WRITE-RUNTIME: "one local
-scope"; DATA-INV-240-03: "a local query scope cannot outlive its store
+bracket per query or per settlement poll ("one local
+scope"; "a local query scope cannot outlive its store
 bracket" — the rank-2 callback type is what makes that a compiler-enforced
 guarantee, not a convention, exactly like every other abstract-scope value
 in this codebase, e.g. 'Cardano.KERI.ChainQuery.Interpreter.ChainQueryInterpreter').
 No provider fallback: 'withRocksDBIndexerRunner' failing to open the store
 propagates as an ordinary exception, never a silently degraded answer.
-Constructs no dummy\/all-zero checkpoint or board identity (N-027): the
+Constructs no dummy\/all-zero checkpoint or board identity: the
 'LocalQueryScope' callers receive carries exactly the 'Maybe' identities
 'LocalSettings' was given, nothing more.
 -}

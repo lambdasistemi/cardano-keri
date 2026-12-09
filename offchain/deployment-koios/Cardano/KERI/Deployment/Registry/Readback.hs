@@ -35,7 +35,6 @@ module Cardano.KERI.Deployment.Registry.Readback (
 import Cardano.Crypto.Hash.Class (hashToBytes)
 import Cardano.KERI.AID.Application (OutputReference (..), RegistrationData (..), activeTokenName)
 import Cardano.KERI.AID.Blake3.Checkpoint (blake3Hash)
-import Cardano.KERI.AID.CESR (Primitive (..), aidDigest, parsePrimitive)
 import Cardano.KERI.AID.Checkpoint.Datum (
     CheckpointDatum (..),
     CheckpointDatumV2 (..),
@@ -86,6 +85,7 @@ import Data.List (find)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (fromMaybe, isJust, mapMaybe)
 import Data.Set qualified as Set
+import KERI.CESR (Primitive (..), aidDigest, parsePrimitive)
 import Lens.Micro ((^.))
 import PlutusCore.Data qualified as PLC
 import Singular.Registry.Evidence (Evidenced (..), NoWitness)

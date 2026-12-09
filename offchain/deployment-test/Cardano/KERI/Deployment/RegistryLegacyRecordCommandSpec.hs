@@ -19,9 +19,9 @@ import Cardano.KERI.Deployment.Registry.Command.Register (RegistryRegisterSettin
 import Cardano.KERI.Deployment.Registry.Command.Return (RegistryReturnSettings (..), runRegistryReturnOver)
 import Cardano.KERI.Deployment.Registry.Provider (Openers (..))
 import Cardano.KERI.Deployment.RegistryBookingChain
-import Cardano.KERI.Deployment.RegistryCommandSpec (capturing)
 import Cardano.KERI.Deployment.RegistryTestSupport (koiosStyle, testKeyFile, testProvider)
 import Cardano.KERI.Deployment.RegistryTokenFixture (worldResolver, worldToken)
+import Cardano.KERI.TestSupport.Capture (capturing)
 import Control.Exception (SomeException, fromException, try)
 import Control.Monad (forM_)
 import Data.IORef (modifyIORef', newIORef, readIORef)

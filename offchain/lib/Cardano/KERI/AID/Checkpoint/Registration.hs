@@ -49,9 +49,6 @@ module Cardano.KERI.AID.Checkpoint.Registration (
     registrationPredicate,
 ) where
 
-import Cardano.KERI.AID.CESR (
-    qb64Aid,
- )
 import Cardano.KERI.AID.Checkpoint.Datum (
     CesrAid,
     DatumError,
@@ -62,7 +59,6 @@ import Cardano.KERI.AID.Checkpoint.Datum (
     keyStateInceptionWellFormed,
  )
 import Cardano.KERI.AID.Checkpoint.EventScan (anchorAfter)
-import Cardano.KERI.AID.Checkpoint.Qualified (codeB, codeD, codeE, digestPayload)
 import Cardano.KERI.AID.Checkpoint.Threshold (
     Threshold (..),
     Weight (..),
@@ -89,6 +85,10 @@ import Data.ByteString qualified as BS
 import Data.ByteString.Char8 qualified as BS8
 import Data.IntSet qualified as IntSet
 import Data.Maybe (isNothing)
+import KERI.CESR (
+    qb64Aid,
+ )
+import KERI.CESR.Qualified (codeB, codeD, codeE, digestPayload)
 
 -- ---------------------------------------------------------
 -- Deployment context

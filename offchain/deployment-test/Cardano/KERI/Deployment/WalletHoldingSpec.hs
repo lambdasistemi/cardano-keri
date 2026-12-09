@@ -56,10 +56,10 @@ spec = describe "#559 the check that a wallet holds none of an asset" $ do
             either show (const "passed") outcome `shouldContain` "after the burn"
         it "fails when the quantity held is not one" $ do
             outcome <- try @IOError (requireNoneHeld "after the burn" (pure [holding [(policy, "target", 5)]]) policy "target")
-            outcome `shouldSatisfy` either (const True) (const False)
+            either show (const "passed") outcome `shouldBe` "user error (after the burn: the wallet still holds 5 of the asset)"
         it "fails when the total across outputs is positive although no output holds exactly one" $ do
             outcome <- try @IOError (requireNoneHeld "after the burn" (pure [holding [(policy, "target", 2)], holding [(policy, "target", 3)]]) policy "target")
-            outcome `shouldSatisfy` either (const True) (const False)
+            either show (const "passed") outcome `shouldBe` "user error (after the burn: the wallet still holds 5 of the asset)"
         it "fails when the node cannot be asked: the failed query is not evidence of absence" $ do
             outcome <- try @IOError (requireNoneHeld "after the burn" (ioError (userError "the node timed out")) policy "target")
             case outcome of

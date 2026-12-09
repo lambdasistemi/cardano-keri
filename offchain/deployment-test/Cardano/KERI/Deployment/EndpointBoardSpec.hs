@@ -17,7 +17,6 @@ import Cardano.Crypto.DSIGN (
 import Cardano.Crypto.DSIGN.Ed25519 (Ed25519DSIGN)
 import Cardano.Crypto.Seed (mkSeedFromBytes)
 import Cardano.KERI.AID.Blake3.Checkpoint (blake3Hash)
-import Cardano.KERI.AID.CESR (qb64Aid, qb64Verkey)
 import Cardano.KERI.AID.Checkpoint.Datum (KeyStateView (..))
 import Cardano.KERI.ChainQuery (
     ChainAsset (..),
@@ -67,6 +66,7 @@ import Data.Either (isLeft)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
+import KERI.CESR (qb64Aid, qb64Verkey)
 import Paths_cardano_keri (getDataFileName)
 import PlutusCore.Data (Data (..))
 import Test.Hspec (

@@ -14,21 +14,15 @@ behavior GREEN must produce.
 module Cardano.KERI.Indexer.Query.ServerSpec (spec) where
 
 import Cardano.Crypto.Hash.Class (hashFromBytes)
-import Cardano.KERI.AID.CESR (qb64Aid, qb64Verkey)
-import Cardano.KERI.AID.Checkpoint.Datum (CheckpointDatum (V2), KeyStateView (..), liveOfKeyState)
-import Cardano.KERI.AID.Checkpoint.Message (deriveAidAssetName)
+import Cardano.KERI.AID.Checkpoint.Datum (KeyStateView (..))
 import Cardano.KERI.AID.Checkpoint.Threshold (Threshold (..), Weight (..))
 import Cardano.KERI.Deployment.EndpointBoard (EndpointRecord (..), parseEndpointRecord)
 import Cardano.KERI.Deployment.EndpointBoardManifest (frozenEndpointBoardPolicyId)
 import Cardano.KERI.Indexer.Query.Server (mkQueryApplication)
 import Cardano.KERI.Indexer.Query.Tx (QueryHandle (..))
 import Cardano.KERI.Indexer.Query.Types (hexBytes, qb64Witness)
+import Cardano.KERI.TestSupport.Indexer (applyBatch, checkpointAddress, checkpointOutput, checkpointPolicy, inlineDatum, sampleTxIn)
 import Cardano.Ledger.Address (Addr (..), serialiseAddr)
-import Cardano.Ledger.Api.Scripts.Data (
-    Data (..),
-    Datum (..),
-    dataToBinaryData,
- )
 import Cardano.Ledger.Api.Tx.Out (datumTxOutL, mkBasicTxOut)
 import Cardano.Ledger.BaseTypes (Network (Testnet))
 import Cardano.Ledger.Binary (serialize')
@@ -71,8 +65,8 @@ import Data.Text (Text)
 import Data.Text.Encoding qualified as TE
 import Data.Time.Calendar (fromGregorian)
 import Data.Time.Clock (UTCTime (..))
-import Data.Word (Word8)
 import Database.KV.Transaction (RunTransaction (..))
+import KERI.CESR (qb64Aid, qb64Verkey)
 import Lens.Micro ((.~))
 import Network.HTTP.Types (status200, status400, status500, status503)
 import Network.Wai (defaultRequest)
@@ -85,8 +79,6 @@ import Network.Wai.Test (
  )
 import Paths_cardano_keri (getDataFileName)
 import PlutusCore.Data qualified as PLC
-import PlutusTx.Builtins.Internal (BuiltinData (..))
-import PlutusTx.IsData.Class (ToData (..))
 import Test.Hspec (
     Spec,
     describe,
@@ -807,22 +799,6 @@ datumX0 =
         , cdNativeSn = 0
         }
 
-checkpointPolicy :: PolicyID
-checkpointPolicy =
-    PolicyID $
-        ScriptHash $
-            case hashFromBytes (BS.replicate 28 0x41) of
-                Just h -> h
-                Nothing -> error "ServerSpec: invalid checkpoint policy id width"
-
-checkpointLedgerAddress :: Addr
-checkpointLedgerAddress =
-    let PolicyID scriptHash = checkpointPolicy
-     in Addr Testnet (ScriptHashObj scriptHash) StakeRefNull
-
-checkpointAddress :: Indexer.Address
-checkpointAddress = Indexer.Address (serialiseAddr checkpointLedgerAddress)
-
 boardPolicy :: PolicyID
 boardPolicy =
     PolicyID $
@@ -845,26 +821,6 @@ boardOwner = BS.replicate 28 0x33
 checkpointCreate :: Indexer.TxIn -> ByteString -> KeyStateView -> UtxoOp
 checkpointCreate txIn aid datum =
     UtxoCreate txIn checkpointAddress (checkpointOutput aid datum)
-
-checkpointOutput :: ByteString -> KeyStateView -> Indexer.TxOut
-checkpointOutput aid datum =
-    Indexer.TxOut $
-        serialize'
-            (eraProtVerLow @ConwayEra)
-            (baseTxOut & datumTxOutL .~ inlineDatum (plutusData (V2 (liveOfKeyState "" 0 datum))))
-  where
-    baseTxOut :: TxOut ConwayEra
-    baseTxOut =
-        mkBasicTxOut
-            checkpointLedgerAddress
-            ( MaryValue
-                (Coin 5_000_000)
-                ( MultiAsset $
-                    Map.singleton
-                        checkpointPolicy
-                        (Map.singleton (AssetName . SBS.toShort $ deriveAidAssetName aid) 1)
-                )
-            )
 
 boardCreate :: Indexer.TxIn -> EndpointRecord -> UtxoOp
 boardCreate txIn record = UtxoCreate txIn boardAddress (boardOutput record)
@@ -901,24 +857,6 @@ boardDatum record =
         , PLC.B (endpointSignature record)
         , PLC.B boardOwner
         ]
-
-inlineDatum :: PLC.Data -> Datum ConwayEra
-inlineDatum datum = Datum (dataToBinaryData (Data datum))
-
-plutusData :: (ToData a) => a -> PLC.Data
-plutusData value =
-    let BuiltinData datum = toBuiltinData value
-     in datum
-
-sampleTxIn :: Word8 -> Indexer.TxIn
-sampleTxIn byte = Indexer.TxIn (BS.replicate 32 byte) 0
-
-applyBatch :: IndexerHandle -> Int -> Word8 -> [UtxoOp] -> IO ()
-applyBatch handle slot hashByte =
-    applyAtSlot handle (Indexer.SlotNo (fromIntegral slot)) (blockHash hashByte)
-
-blockHash :: Word8 -> Indexer.BlockHash
-blockHash byte = Indexer.BlockHash (BS.replicate 32 byte)
 
 readinessAt :: Int -> Int -> Readiness
 readinessAt processed tip =

@@ -1,6 +1,6 @@
 {- |
 Module      : Cardano.KERI.CLI.Backend.Endpoint
-Description : #177 Slice 1 hosted #176 endpoint client adapter
+Description : Hosted endpoint client adapter
 
 A strict client for the frozen @specs\/176-query-endpoint\/spec.md@ routes.
 Decodes the wire shape independently of the producer's

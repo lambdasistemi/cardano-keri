@@ -33,7 +33,7 @@ module Cardano.KERI.Deployment.EndpointBoardTransaction (
     runBoardRetireTransaction,
     awaitBoard,
 
-    -- * Authorized target planning (#253 S253-2, additive)
+    -- * Authorized target planning
     ResolvedBoardTarget (..),
     AuthorizedBoardPostPlan (..),
     AuthorizedBoardUpdatePlan (..),
@@ -264,7 +264,7 @@ data BoardAuthorizationError
       BoardAuthorizationSignatureRejected
     deriving stock (Show, Eq)
 
-{- | FUN-253-AUTH-PAYLOAD: the exact signable CBOR plus the typed fields it
+{- | The exact signable CBOR plus the typed fields it
 encodes, so an external signer can confirm what it is about to sign.
 -}
 mkBoardAuthorizationPayload ::
@@ -309,7 +309,7 @@ mkBoardAuthorizationPayload policy record ownerKeyHash nonce = do
         when (value < 0) $
             Left (BoardAuthorizationNegative label value)
 
-{- | FUN-253-ATTACH-AUTH: bind a witness signature to its payload.
+{- | Bind a witness signature to its payload.
 
 The signature is verified here, before any plan exists, so an unusable datum
 can never reach transaction construction.
@@ -435,11 +435,11 @@ mkBoardRetirePlan manifest ownerAddress refundAddress entry = do
         boardRetireMintRedeemer = plutusDataJson (Constr 1 [])
     pure BoardRetirePlan{..}
 
-{- | DAT-253-TARGET-LOCATOR: a provider-neutral resolved authorized target.
+{- | A provider-neutral resolved authorized target.
 
 Applied policy, script address and reference out-ref, and nothing else: no
 release label, no datum version, no predecessor origin, no live query handle.
-S253-3 supplies this from #254's registry; S253-2 tests construct it directly.
+The registry supplies this; tests construct it directly.
 -}
 data ResolvedBoardTarget = ResolvedBoardTarget
     { resolvedTargetPolicyId :: !Text
@@ -481,7 +481,7 @@ data AuthorizedBoardUpdatePlan = AuthorizedBoardUpdatePlan
     }
     deriving stock (Show, Eq)
 
-{- | FUN-253-POST-PLAN: plan an authorized-target Post.
+{- | Plan an authorized-target Post.
 
 The plan names the exact output reference the witness signed as the record's
 one-use nonce, and refuses if the caller offers any other input. Nothing here
@@ -524,7 +524,7 @@ mkAuthorizedBoardPostPlan target ownerAddress deposit nonceInput datum = do
         authorizedPostMintRedeemer = plutusDataJson (Constr 0 [])
     pure AuthorizedBoardPostPlan{..}
 
-{- | FUN-253-UPDATE-PLAN: plan an authorized-target Update.
+{- | Plan an authorized-target Update.
 
 The successor's nonce is derived from the selected current record, and any
 pre-signed successor bound to a different out-ref is refused rather than
@@ -647,7 +647,7 @@ runBoardRetireTransaction config plan fundingInputs boardInput =
                 (retireReferences inputs)
                 (retireProgram inputs)
 
-{- | FUN-253-POST-RUN: build, sign and submit an authorized-target Post.
+{- | Build, sign and submit an authorized-target Post.
 
 The exact nonce input the witness signed is spent by this transaction. Funding
 selection cannot reach it — offering it as funding is refused outright — so the
@@ -671,7 +671,7 @@ runAuthorizedBoardPostTransaction config plan nonceInput fundingInputs =
                 (postReferences inputs)
                 (authorizedPostProgram (fst nonceInput) inputs)
 
-{- | FUN-253-UPDATE-RUN: build, sign and submit an authorized-target Update.
+{- | Build, sign and submit an authorized-target Update.
 
 The board input is cross-checked against the plan, which already pinned the
 successor's nonce to that exact out-ref.
@@ -818,7 +818,7 @@ runBoardBuild config funding extraInputs references program = do
             (boardChangeAddress config)
             -- The collateral remainder goes to the funding address, which the
             -- board deliberately keeps distinct from its ordinary change
-            -- address (RQ-232-03).
+            -- address.
             CollateralContract
                 { collateralInput = fundingCollateral funding
                 , collateralReturnAddress = boardFundingAddress config

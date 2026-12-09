@@ -11,8 +11,9 @@ the window and a poll that sees the output then still settles. One read of
 inclusion is not settlement, and none is made. A wait that ends without the
 output, or a read inside it that cannot be completed, leaves the transaction
 not known to have settled, and nothing is built, signed or resent. The result
-names the end of the window as the time after which to look again. Nothing
-calls this yet.
+names the end of the window as the time after which to look again.
+"Cardano.KERI.Deployment.Koios.RegistryRuntime" calls it to settle the transactions of the
+earlier command form.
 -}
 module Cardano.KERI.Deployment.Koios.Settlement (
     Settlement (..),

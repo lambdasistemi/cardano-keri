@@ -5,10 +5,10 @@
 Module      : Cardano.KERI.Deployment.NodeSocketRuntime
 Description : The node-socket instance of 'RegistryRuntime'
 
-This is the node-socket instance of 'RegistryRuntime': the one place that
-reaches the chain through a cardano-node's socket for @ckeri registry deploy@,
-@ckeri registry register@ and @ckeri registry fold@. It is unsupported for
-users; the local test chain journeys run through it.
+This is the node-socket instance of 'RegistryRuntime', the retired way of reaching the chain
+through a cardano-node's socket. No command runs on it: @withNodeRuntime@ has no caller, and
+the registry commands refuse a node socket (they run on a Koios provider). Only the type
+'RegistryOpener' is still imported elsewhere.
 
 The client of the node is opened linked to the calling thread ('Linked'), as
 @registry deploy@ does, or not linked ('Unlinked'), as @registry register@ and

@@ -1,6 +1,6 @@
 {- |
 Module      : Cardano.KERI.CLI.Backend.Koios
-Description : #177 Slice 1 Koios backend adapter
+Description : Koios backend adapter
 
 Refactors (does not duplicate) 'Cardano.KERI.Deployment.CheckpointIndex':
 @checkpointAssetName@\/@resolveActiveCheckpoint@ (the live-UTxO resolution)
@@ -26,7 +26,6 @@ module Cardano.KERI.CLI.Backend.Koios (
     catchKoios,
 ) where
 
-import Cardano.KERI.AID.CESR (qb64Aid, qb64Verkey)
 import Cardano.KERI.AID.Checkpoint.Datum (KeyStateView (..), checkpointDatumFromData, datumKeyState)
 import Cardano.KERI.CLI.Backend (
     BackendError (..),
@@ -85,6 +84,7 @@ import Data.Maybe (catMaybes)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
+import KERI.CESR (qb64Aid, qb64Verkey)
 
 -- | A refactored Koios client at the given base URL/token.
 mkKoiosBackend :: Manifest -> EndpointBoardManifest -> Text -> Maybe KoiosToken -> QueryBackend

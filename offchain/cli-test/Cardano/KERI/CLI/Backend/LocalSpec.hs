@@ -1,5 +1,3 @@
-{-# LANGUAGE NumericUnderscores #-}
-
 {- |
 Module      : Cardano.KERI.CLI.Backend.LocalSpec
 Description : #177 Slice 1 T177-S1-3 local mutation/rollback coherence (RED)
@@ -12,9 +10,7 @@ the HTTP layer.
 module Cardano.KERI.CLI.Backend.LocalSpec (spec) where
 
 import Cardano.Crypto.Hash.Class (hashFromBytes)
-import Cardano.KERI.AID.CESR (qb64Aid)
-import Cardano.KERI.AID.Checkpoint.Datum (CheckpointDatum (V2), KeyStateView (..), liveOfKeyState)
-import Cardano.KERI.AID.Checkpoint.Message (deriveAidAssetName)
+import Cardano.KERI.AID.Checkpoint.Datum (KeyStateView (..))
 import Cardano.KERI.AID.Checkpoint.Threshold (Threshold (Unweighted))
 import Cardano.KERI.CLI.Backend (
     CheckpointFields (..),
@@ -28,32 +24,19 @@ import Cardano.KERI.CLI.Backend (
 import Cardano.KERI.CLI.Backend.Local (mkLocalBackend)
 import Cardano.KERI.Indexer.Config (decodeAddress)
 import Cardano.KERI.Indexer.Query.Tx (QueryHandle (..))
+import Cardano.KERI.TestSupport.Indexer (applyBatch, checkpointAddress, checkpointOutput, checkpointPolicy, sampleTxIn)
 import Cardano.Ledger.Address (Addr (..), serialiseAddr)
-import Cardano.Ledger.Api.Scripts.Data (Data (..), Datum (..), dataToBinaryData)
-import Cardano.Ledger.Api.Tx.Out (datumTxOutL, mkBasicTxOut)
 import Cardano.Ledger.BaseTypes (Network (Testnet))
-import Cardano.Ledger.Binary (serialize')
-import Cardano.Ledger.Coin (Coin (..))
-import Cardano.Ledger.Conway (ConwayEra)
-import Cardano.Ledger.Core (TxOut, eraProtVerLow)
 import Cardano.Ledger.Credential (Credential (ScriptHashObj), StakeReference (StakeRefNull))
 import Cardano.Ledger.Hashes (ScriptHash (..))
-import Cardano.Ledger.Mary.Value (AssetName (..), MaryValue (..), MultiAsset (..), PolicyID (..))
-import Cardano.Node.Client.UTxOIndexer.Indexer (IndexerHandle (..), UtxoOp (..), applyAtSlot, withInMemoryIndexerRunner)
+import Cardano.Node.Client.UTxOIndexer.Indexer (IndexerHandle (..), UtxoOp (..), withInMemoryIndexerRunner)
 import Cardano.Node.Client.UTxOIndexer.Types qualified as Indexer
 import Control.Concurrent.STM (STM, retry)
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
-import Data.ByteString.Short qualified as SBS
-import Data.Function ((&))
-import Data.Map.Strict qualified as Map
 import Data.Text (Text)
 import Data.Text.Encoding qualified as TE
-import Data.Word (Word8)
-import Lens.Micro ((.~))
-import PlutusCore.Data qualified as PLC
-import PlutusTx.Builtins.Internal (BuiltinData (..))
-import PlutusTx.IsData.Class (ToData (..))
+import KERI.CESR (qb64Aid)
 import Test.Hspec (Spec, describe, it, shouldBe)
 
 spec :: Spec
@@ -187,22 +170,6 @@ datumX0 =
 datumX1 :: KeyStateView
 datumX1 = datumX0{cdSeq = 1, cdNativeSn = 1}
 
-checkpointPolicy :: PolicyID
-checkpointPolicy =
-    PolicyID $
-        ScriptHash $
-            case hashFromBytes (BS.replicate 28 0x41) of
-                Just h -> h
-                Nothing -> error "LocalSpec: invalid checkpoint policy id width"
-
-checkpointLedgerAddress :: Addr
-checkpointLedgerAddress =
-    let PolicyID scriptHash = checkpointPolicy
-     in Addr Testnet (ScriptHashObj scriptHash) StakeRefNull
-
-checkpointAddress :: Indexer.Address
-checkpointAddress = Indexer.Address (serialiseAddr checkpointLedgerAddress)
-
 boardAddress :: Indexer.Address
 boardAddress = Indexer.Address (serialiseAddr (Addr Testnet (ScriptHashObj (ScriptHash (case hashFromBytes (BS.replicate 28 0x51) of Just h -> h; Nothing -> error "LocalSpec: invalid board policy id width"))) StakeRefNull))
 
@@ -231,41 +198,3 @@ undefinedReadiness = retry
 checkpointCreate :: Indexer.TxIn -> ByteString -> KeyStateView -> UtxoOp
 checkpointCreate txIn aid datum =
     UtxoCreate txIn checkpointAddress (checkpointOutput aid datum)
-
-checkpointOutput :: ByteString -> KeyStateView -> Indexer.TxOut
-checkpointOutput aid datum =
-    Indexer.TxOut $
-        serialize'
-            (eraProtVerLow @ConwayEra)
-            (baseTxOut & datumTxOutL .~ inlineDatum (plutusData (V2 (liveOfKeyState "" 0 datum))))
-  where
-    baseTxOut :: TxOut ConwayEra
-    baseTxOut =
-        mkBasicTxOut
-            checkpointLedgerAddress
-            ( MaryValue
-                (Coin 5_000_000)
-                ( MultiAsset $
-                    Map.singleton
-                        checkpointPolicy
-                        (Map.singleton (AssetName . SBS.toShort $ deriveAidAssetName aid) 1)
-                )
-            )
-
-inlineDatum :: PLC.Data -> Datum ConwayEra
-inlineDatum datum = Datum (dataToBinaryData (Data datum))
-
-plutusData :: (ToData a) => a -> PLC.Data
-plutusData value =
-    let BuiltinData datum = toBuiltinData value
-     in datum
-
-sampleTxIn :: Word8 -> Indexer.TxIn
-sampleTxIn byte = Indexer.TxIn (BS.replicate 32 byte) 0
-
-applyBatch :: IndexerHandle -> Int -> Word8 -> [UtxoOp] -> IO ()
-applyBatch handle slot hashByte =
-    applyAtSlot handle (Indexer.SlotNo (fromIntegral slot)) (blockHash hashByte)
-
-blockHash :: Word8 -> Indexer.BlockHash
-blockHash byte = Indexer.BlockHash (BS.replicate 32 byte)

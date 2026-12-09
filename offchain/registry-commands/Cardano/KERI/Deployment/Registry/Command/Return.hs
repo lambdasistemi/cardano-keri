@@ -71,7 +71,7 @@ import Singular.Registry.ProviderSettings (ProviderSettings (..))
 import System.Exit (exitFailure)
 import System.IO (Handle, hFlush, hPutStrLn, stderr, stdout)
 
--- | Everything @ckeri registry return@ is given: the files, the provider, the request and who pays.
+-- | Everything @ckeri registry return@ is given: the blueprint, the provider, the request and who pays.
 data RegistryReturnSettings = RegistryReturnSettings
     { rnBlueprint :: !FilePath
     , rnProvider :: !ProviderSettings

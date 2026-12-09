@@ -1,8 +1,8 @@
 # Fold a booked request
 
-Sources: `docs/user/registry-journey.md`; `docs/user/register-on-a-local-devnet.md`; `ckeri registry fold --help`.
+Sources: `docs/user/registry-journey.md`; `docs/user/register-on-a-local-devnet.md`; the usage `ckeri registry fold` prints when it is refused for a missing setting (the registry commands have no help text).
 
-**Signs and spends.** One transaction from the **folder's own wallet**, which is not the controller's: it spends the request, inserts the identifier into the registry, delivers the checkpoint with its active token and pays the folder's fee, and pays the registration cost; the folder keeps the request's tip (observed in the demo run: `demo-452.md`, step 3).
+**Signs and spends.** One transaction from the **folder's own wallet**, which is not the controller's: it spends the request, inserts the identifier into the registry, delivers the checkpoint with its active token and pays the folder's fee, and pays the registration cost; the folder keeps the request's tip (observed in the demo run: `demo-452.md`, step 6).
 
 ## Before
 

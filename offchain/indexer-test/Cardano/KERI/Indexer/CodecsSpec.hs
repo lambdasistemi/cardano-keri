@@ -23,6 +23,7 @@ import Cardano.KERI.Indexer.Codecs (
     CheckpointRecord (..),
     decodeCheckpointOutput,
  )
+import Cardano.KERI.TestSupport.Indexer (plutusData)
 import Cardano.Ledger.Address (
     Addr (..),
     serialiseAddr,
@@ -102,12 +103,6 @@ import Paths_cardano_keri (
     getDataFileName,
  )
 import PlutusCore.Data qualified as PLC
-import PlutusTx.Builtins.Internal (
-    BuiltinData (..),
- )
-import PlutusTx.IsData.Class (
-    ToData (..),
- )
 import Test.Hspec (
     Spec,
     describe,
@@ -286,11 +281,6 @@ ledgerOutput OutputCase{..} =
 inlineDatum :: PLC.Data -> Datum ConwayEra
 inlineDatum datum =
     Datum (dataToBinaryData $ Data datum)
-
-plutusData :: (ToData a) => a -> PLC.Data
-plutusData value =
-    let BuiltinData datum = toBuiltinData value
-     in datum
 
 wrongDatum :: PLC.Data
 wrongDatum = PLC.Constr 1 []

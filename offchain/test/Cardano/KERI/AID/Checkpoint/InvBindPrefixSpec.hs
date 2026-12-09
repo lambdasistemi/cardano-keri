@@ -11,7 +11,6 @@ dressed, and for a rotation, where @i@ is the established identifier and only
 module Cardano.KERI.AID.Checkpoint.InvBindPrefixSpec (spec) where
 
 import Cardano.KERI.AID.Blake3.Checkpoint (blake3Hash)
-import Cardano.KERI.AID.CESR (qb64Aid)
 import Cardano.KERI.AID.Checkpoint.EventDecoder (
     DecodedEstablishmentEvent (..),
     EventVariant (..),
@@ -32,6 +31,7 @@ import Data.ByteString.Char8 qualified as B8
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
+import KERI.CESR (qb64Aid)
 import Test.Hspec (Spec, describe, it, runIO, shouldBe)
 
 spec :: Spec

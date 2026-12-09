@@ -27,8 +27,6 @@ module Cardano.KERI.Deployment.KelFixtures (
 ) where
 
 import Cardano.KERI.AID.Blake3.Checkpoint (blake3Hash)
-import Cardano.KERI.AID.CESR (qb64Verkey)
-import Cardano.KERI.AID.Checkpoint.Qualified (codeB, codeD, codeE, qualify)
 import Crypto.Error (CryptoFailable (..))
 import Crypto.PubKey.Ed25519 qualified as Ed
 import Data.ByteArray (convert)
@@ -37,6 +35,8 @@ import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
 import Data.ByteString.Char8 qualified as B8
 import Data.Word (Word8)
+import KERI.CESR (qb64Verkey)
+import KERI.CESR.Qualified (codeB, codeD, codeE, qualify)
 
 -- | The inception of an identifier: its keys, the commitments to its next keys and its witnesses, by seed byte.
 data Inception = Inception

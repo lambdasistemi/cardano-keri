@@ -21,7 +21,7 @@
     # Tracked onchain sources for the flake-owned Aiken blueprint derivation.
     # Resolved via the repo git tree (gitignore-respecting); the blueprint
     # derivation additionally filters it through cleanSourceWith so its source
-    # is tracked Aiken sources only — no build/ or plutus.json (NOTE-014/016).
+    # is tracked Aiken sources only — no build/ or plutus.json.
     onchain = {
       url = "path:../onchain";
       flake = false;
@@ -33,7 +33,7 @@
       url = "path:../onchain-test-release";
       flake = false;
     };
-    # #176 Slice 1: the canonical OpenAPI contract lives at the repo-root
+    # #176: the canonical OpenAPI contract lives at the repo-root
     # docs/assets/swagger/ (read by mkdocs and this flake's SwaggerDriftSpec
     # alike) but this flake's own `src` is necessarily scoped to offchain/,
     # same reasoning as the `onchain` input above. Sourced as its own flake
@@ -44,7 +44,7 @@
     };
     # #219 A4 follow-up: ManifestSpec.hs's board-manifest-integrity check
     # (added restructuring the live board-policy assertion into a
-    # manifest-integrity check, per A-009) reads the committed
+    # manifest-integrity check) reads the committed
     # deploy/preprod/board-manifest.json — repo-root, outside offchain/'s
     # own `src`, same reasoning as `onchain`/`docsSwagger` above. Sourced as
     # its own flake input and passed via an env var (mirrors how `blueprint`
@@ -201,7 +201,7 @@
                 lib.mkForce [ [ pkgs.liburing ] ];
             };
 
-          # #176 Slice 1: `data-files` declares docs/assets/swagger/query-api.json
+          # #176: `data-files` declares docs/assets/swagger/query-api.json
           # (the one repo-root canonical file, via the docsSwagger input
           # above) but this flake's `src` is necessarily scoped to offchain/
           # (haskell.nix re-roots `src` into its own isolated store copy, so
@@ -318,7 +318,7 @@
                   export CABAL_CONFIG="$__keri_cfg"
                 fi
 
-                # #266 MOD-266-COMPILER-SURFACE. The public-surface guard runs a
+                # #266: the public-surface guard runs a
                 # GHC session over the COMPILED package modules, and a binary
                 # linked against the GHC API cannot find a compiler installation
                 # by itself: `findTopDir Nothing` answers <dirname exe>/../lib and
@@ -357,7 +357,7 @@
           # #257: the focused chain-query algebra proof suite.
           chain-query-tests-exe =
             project.hsPkgs.cardano-keri.components.tests.chain-query-tests;
-          # #240 T240-S1-01/03/13: the five base-oracle capture suites plus
+          # #240: the five base-oracle capture suites plus
           # the local write-path atomicity/reference/settlement proof.
           publisher-migration-tests-exe =
             project.hsPkgs.cardano-keri.components.tests.publisher-migration-tests;
@@ -365,13 +365,16 @@
             project.hsPkgs.cardano-keri.components.tests.board-migration-tests;
           local-write-path-tests-exe =
             project.hsPkgs.cardano-keri.components.tests.local-write-path-tests;
-          # #177 Slice 1: the packaged `ckeri` executable itself, top-level
+          # #177: the packaged `ckeri` executable itself, top-level
           # (unlike e2eWiring.ckeriRunner below) so `backend-check` can prove
           # its --help/status surface without depending on the Aiken
           # blueprint e2eWiring exists for.
           ckeri-exe = project.hsPkgs.cardano-keri.components.exes.ckeri;
           cli-tests-exe =
             project.hsPkgs.cardano-keri.components.tests.cli-tests;
+          # #621: the refusals of the offline bundle inspector, one at a time.
+          bundle-inspection-tests-exe =
+            project.hsPkgs.cardano-keri.components.tests.bundle-inspection-tests;
           ckeri-query-exe =
             project.hsPkgs.cardano-keri.components.exes.ckeri-query;
 
@@ -425,6 +428,17 @@
             ${unit-tests-runner}/bin/unit-tests
             touch $out
           '';
+          bundle-inspection-tests-runner = pkgs.writeShellApplication {
+            name = "bundle-inspection-tests";
+            text = ''
+              exec ${bundle-inspection-tests-exe}/bin/bundle-inspection-tests "$@"
+            '';
+          };
+          bundle-inspection-tests-check =
+            pkgs.runCommand "bundle-inspection-tests-check" { } ''
+              ${bundle-inspection-tests-runner}/bin/bundle-inspection-tests
+              touch $out
+            '';
           indexer-tests-runner = pkgs.writeShellApplication {
             name = "indexer-tests";
             text = ''
@@ -435,12 +449,12 @@
             ${indexer-tests-runner}/bin/indexer-tests
             touch $out
           '';
-          # #240 T240-S1-13: the permanent local-write-path family gate.
+          # #240: the permanent local-write-path family gate.
           # Runs the local-write-path suites of the kept writes (the publisher,
           # the endpoint board and the local write path), requiring every one
-          # GREEN with a non-zero example count -- positive proof; an empty,
+          # to pass with a non-zero example count -- positive proof; an empty,
           # skipped, timed-out, or unclassifiable population fails closed,
-          # never a silent pass (INV-240-SWEEP/the #240 mandate). This is the
+          # never a silent pass. This is the
           # permanent gate `just ci-offchain`/`./gate.sh` runs every time -- the root
           # `local-write-path-check` recipe gate.sh's own preflight looks
           # for by name.
@@ -462,7 +476,7 @@
           # generation.
           keriDeployedBlueprintPath = "${./deployed-generation/plutus.json}";
 
-          # #263 (DAT-263-BOARD-BINDING / EDGE-263-04): the RECOVERED deployed
+          # #263: the RECOVERED deployed
           # endpoint-board artifact, bound separately from
           # `KERI_CHECKPOINT_BLUEPRINT` and never aliased to it. That blueprint
           # is the current source build under the pinned aiken 1.1.23
@@ -480,7 +494,7 @@
           # must observe the same value, or the endpoint-board example passes under one command and fails under the other.
           keriBoardManifestPath = "${inputs.deployPreprod}/board-manifest.json";
 
-          # #266 MOD-266-COMPILER-SURFACE. The packaged counterpart of the
+          # #266: the packaged counterpart of the
           # dev-shell bindings above: the compiler environment the public-surface
           # guard runs its GHC session in. `local-write-path-check` executes the
           # haskell.nix-built suite from a writeShellApplication whose PATH holds
@@ -524,7 +538,7 @@
               pkgs.gnugrep
             ];
             text = ''
-              # N-031: enter the pinned flake source so both a plain
+              # Enter the pinned flake source so both a plain
               # `nix run` (already invoked with CWD=offchain by the root
               # `local-write-path-check` recipe) and the sandboxed
               # `checks.local-write-path-check` build (which starts in an
@@ -551,12 +565,12 @@
 
               status=0
 
-              # N-031 item 1: `cli-tests` (not just the migration
+              # `cli-tests` (not just the migration
               # suites) is the compiled boundary instrument -- it is the
               # test-suite carrying `WriteCompositionBoundarySpec`, whose
               # positive control and `write-composition` Cabal-dependency
               # census make a reintroduced provider dependency/import/call
-              # falsifiable (INV-240-FALSIFIABLE). Omitting it here would
+              # falsifiable. Omitting it here would
               # mean the permanent gate never re-proves that boundary.
               for suite in \
                 publisher-migration-tests \
@@ -580,7 +594,7 @@
                 fi
               done
 
-              # N-031 item 3: name/count the write component and every
+              # Name/count the write component and every
               # covered write shape explicitly, rather than trusting the
               # five family Hspec totals alone as the census -- a suite
               # could pass zero-relevant examples and still report
@@ -608,7 +622,7 @@
                 done
               fi
 
-              # N-034 (T240-S1-02/05, MOD-240-FOCUSED-GATE): a source-level
+              # A source-level
               # verb-name grep is not behavioral coverage. Execute the
               # REAL packaged `ckeri` binary's real opt-env-conf parser for
               # every one of the seven write leaves and require the local
@@ -616,7 +630,7 @@
               # flag/env absent. Two read-only positive controls
               # (`manifest verify`, `board list`) prove the detection
               # method is live -- both are EXPECTED to still expose the
-              # Koios surface (EDGE-240-04); if they didn't, an absence
+              # Koios surface; if they didn't, an absence
               # elsewhere would prove nothing.
               write_help_check() {
                 label=$1
@@ -670,9 +684,9 @@
               ${local-write-path-check-runner}/bin/local-write-path-check
               touch $out
             '';
-          # #176 Slice 1: the same "run the compiled test binary" shape as
-          # indexer-tests-check/-runner, distinctly named so the immutable
-          # slice gate can invoke this slice's contract check by a stable
+          # #176: the same "run the compiled test binary" shape as
+          # indexer-tests-check/-runner, distinctly named so the gate
+          # can invoke this contract check by a stable
           # name rather than an hspec --match string.
           query-endpoint-runner = pkgs.writeShellApplication {
             name = "query-endpoint-check";
@@ -684,7 +698,7 @@
             ${query-endpoint-runner}/bin/query-endpoint-check
             touch $out
           '';
-          # #176 Slice 1 Linux-only OCI image: the ckeri-query executable and
+          # #176: Linux-only OCI image: the ckeri-query executable and
           # CA/runtime material only (FR-10) — the RocksDB store and node
           # socket are mounted at deploy time, never baked in. Gated on
           # x86_64-linux the same way e2eWiring is: dockerTools layered
@@ -704,19 +718,18 @@
                 };
               };
             in { inherit image; });
-          # #177 Slice 1: one strict-PATH app that proves the focused
-          # cli-tests suite passes AND the packaged `ckeri` binary's
-          # status/backend surface and fork-retirement absence hold, exposed
-          # twice per the runCommand-invokes-app shape so `nix flake check`
-          # actually executes it rather than merely building a wrapper. This
-          # is `just backend-check`'s focused command.
+          # #177: one strict-PATH app that proves the packaged `ckeri`
+          # binary's status/backend surface and fork-retirement absence hold,
+          # exposed twice per the runCommand-invokes-app shape so `nix flake
+          # check` actually executes it rather than merely building a
+          # wrapper. This is `just backend-check`'s focused command.
           backend-check-runner = pkgs.writeShellApplication {
             name = "backend-check";
-            runtimeInputs =
-              [ ckeri-exe cli-tests-exe pkgs.bash pkgs.coreutils pkgs.gnugrep ];
+            runtimeInputs = [ ckeri-exe pkgs.bash pkgs.coreutils pkgs.gnugrep ];
             text = ''
-              cli-tests
-
+              # The `cli-tests` suite itself runs once per hosted run, in
+              # `local-write-path-check`, which is the one that holds it to a
+              # non-zero example count.
               top_help="$(ckeri --help)"
               grep -q "status" <<<"$top_help"
               grep -q "board" <<<"$top_help"
@@ -748,8 +761,8 @@
           # registration wiring. A named preflight reports the exact missing
           # #257 module/migration before the packaged proof suite runs, so an
           # absent implementation surfaces as an intended missing-contract
-          # verdict rather than an unrelated build/setup failure. NOTE-008:
-          # this must be a flake-owned runCommand-invokes-app check, not a
+          # verdict rather than an unrelated build/setup failure.
+          # This must be a flake-owned runCommand-invokes-app check, not a
           # manually-run justfile body, so `nix flake check` actually
           # exercises it.
           query-algebra-runner = pkgs.writeShellApplication {
@@ -764,22 +777,22 @@
                   exit 1
               }
 
-              # MOD-257-QUERY: the provider-neutral algebra (T257-S1-01).
+              # The provider-neutral algebra.
               if [[ ! -f query/Cardano/KERI/ChainQuery.hs ]]; then
                   fail "chain-query algebra module absent (T257-S1-01): operation surface, interpreter values, settlement, and registration program are not yet implemented"
               fi
 
-              # MOD-257-KOIOS: the concrete Koios interpreter (T257-S1-03).
+              # The concrete Koios interpreter.
               if [[ ! -f query-koios/Cardano/KERI/ChainQuery/Koios.hs ]]; then
                   fail "chain-query-koios interpreter module absent (T257-S1-03): Koios operation translation and sequential consistency are not yet implemented"
               fi
 
-              # MOD-257-LOCAL: the indexer's whole-program local interpreter (T257-S2-01..04).
+              # The indexer's whole-program local interpreter.
               if [[ ! -f indexer/Cardano/KERI/Indexer/ChainQuery.hs ]]; then
                   fail "local chain-query interpreter module absent (T257-S2-01): one-run translation, watermark, and concurrent-block-application coverage are not yet implemented"
               fi
 
-              # INV-257-BUILDER / RQ-257-10: no builder module names a concrete provider.
+              # No builder module names a concrete provider.
               # This check is meaningful now, not only after migration: it is the exact
               # regression a reintroduced forbidden import must trip.
               builder_modules=(
@@ -796,22 +809,22 @@
                   fail "a transaction builder still imports a concrete query provider (INV-257-BUILDER, T257-S1-03/04 not yet complete)"
               fi
 
-              # MOD-257-QUERY must own no HTTP/store-handle/provider-configuration
+              # The query algebra must own no HTTP/store-handle/provider-configuration
               # responsibility (mechanical boundary check, modules-model.md).
               if [[ -d query ]] && rg -n 'Network\.HTTP|Database\.KV|rocksdb' query --glob '*.hs' -g '!*Spec.hs'; then
                   fail "chain-query owns an HTTP client or store-handle dependency (modules-model mechanical boundary check)"
               fi
 
-              # RQ-257-08 / T257-S3-02: registration no longer threads a bare query
+              # Registration no longer threads a bare query
               # callback; it selects one interpreter through the algebra.
               if rg -q 'registerQueryAsset' deployment/Cardano/KERI/Deployment/Registration.hs; then
                   fail "registration still threads a bare query callback (registerQueryAsset); registration wiring (T257-S3-02) not yet complete"
               fi
 
-              # DATA-INV-257-01 P2 (NOTE-025/027, A-003): 'ChainQueryInterpreter'
+              # 'ChainQueryInterpreter'
               # must be opaque to an EXTERNAL client. A source scan cannot prove
-              # that -- submission 7 shipped one and the leak survived -- so
-              # compile a real external client against the candidate's own
+              # that -- one shipped once and the leak survived -- so
+              # compile a real external client against the module's own
               # Interpreter.hs and require it to FAIL by name, then prove that
               # restoring ONLY the export makes that same fixture compile. The
               # dev-shell ghc already carries chain-query's dependency closure,
@@ -862,7 +875,7 @@
               for entry in "''${routes[@]}"; do
                   name="''${entry%%:*}"
                   writeRoute "''${entry#*:}"
-                  if "$ghcbin" "''${ghcx[@]}" -fno-code -i"$boundary:query:lib" \
+                  if "$ghcbin" "''${ghcx[@]}" -fno-code -i"$boundary:query:lib:keri-event-log" \
                       "$boundary/Opaque.hs" > "$boundary/$name.txt" 2>&1; then
                       fail "external client route '$name' compiled: the raw ChainQueryInterpreter surface is OPEN (DATA-INV-257-01 P2)"
                   fi
@@ -888,7 +901,7 @@
                   cat "$boundary/mutation.diff" >&2
                   fail "the positive control must be exactly export restoration and nothing else"
               fi
-              if ! "$ghcbin" "''${ghcx[@]}" -fno-code -fmax-errors=0 -i"$mutant:query:lib:$boundary" \
+              if ! "$ghcbin" "''${ghcx[@]}" -fno-code -fmax-errors=0 -i"$mutant:query:lib:keri-event-log:$boundary" \
                   "$boundary/Opaque.hs" > "$boundary/mutant.txt" 2>&1; then
                   cat "$boundary/mutant.txt" >&2
                   fail "restoring the export did not make the fixture compile, so the negative control is not observing the export boundary (DATA-INV-257-01 P2)"
@@ -941,7 +954,7 @@
             touch $out
           '';
 
-          # #177 Slice 2: the strict-PATH app and sandboxed check execute the
+          # #177: the strict-PATH app and sandboxed check execute the
           # same canonical in-flake validator and negative-control self-test.
           backend-transcript-check-runner = pkgs.writeShellApplication {
             name = "backend-transcript-check";
@@ -964,7 +977,8 @@
 
           # kli of keripy 1.3.5 (the version the preprod witnesses and the admission acceptance are checked against) with the shell's
           # defaults: the files of ./demo and what each does are in demo/kli.py; the pool is read from the deployment's own manifest
-          witnessPool = builtins.fromJSON (builtins.readFile ../deploy/preprod/witnesses.json);
+          witnessPool = builtins.fromJSON
+            (builtins.readFile ../deploy/preprod/witnesses.json);
           demoKliConfig = pkgs.linkFarm "ckeri-demo-kli-config" [
             {
               name = "preprod-witnesses.json";
@@ -975,15 +989,16 @@
             }
             {
               name = "preprod-witness-pool.json";
-              path = pkgs.writeText "preprod-witness-pool.json" (builtins.toJSON {
-                transferable = true;
-                wits = map (witness: witness.aid) witnessPool;
-                toad = 2;
-                icount = 1;
-                isith = 1;
-                ncount = 1;
-                nsith = 1;
-              });
+              path = pkgs.writeText "preprod-witness-pool.json"
+                (builtins.toJSON {
+                  transferable = true;
+                  wits = map (witness: witness.aid) witnessPool;
+                  toad = 2;
+                  icount = 1;
+                  isith = 1;
+                  ncount = 1;
+                  nsith = 1;
+                });
             }
           ];
           # the demo shell's own command that writes singular.json, the one settings file of the demo (offchain/demo/demo-settings.sh; builtins only)
@@ -993,7 +1008,11 @@
           '';
           demoKli = pkgs.writeScript "kli" ''
             #!${pkgs.bashNonInteractive}/bin/bash
-            DEMO_KLI_LIBSODIUM=${inputs.keriFixtures.packages.${system}.libsodium}/lib/libsodium.so DEMO_KLI_CONFIG=${demoKliConfig} exec ${inputs.keriFixtures.packages.${system}.venv}/bin/python3.12 ${./demo/kli.py} "$@"
+            DEMO_KLI_LIBSODIUM=${
+              inputs.keriFixtures.packages.${system}.libsodium
+            }/lib/libsodium.so DEMO_KLI_CONFIG=${demoKliConfig} exec ${
+              inputs.keriFixtures.packages.${system}.venv
+            }/bin/python3.12 ${./demo/kli.py} "$@"
           '';
 
           # Live-boundary withDevnet e2e wiring. Linux-only (the smoke spawns a
@@ -1003,12 +1022,12 @@
             # Flake-owned Aiken blueprint: build plutus.json from the TRACKED
             # onchain sources, yielding an immutable /nix/store blueprint the
             # e2e smoke consumes instead of the gitignored worktree
-            # plutus.json (NOTE-016).
+            # plutus.json.
             # Filtered onchain source: the `onchain` input already resolves
             # via the repo git tree (so gitignored build/ + plutus.json are
             # absent), but we ALSO filter explicitly so the blueprint's
             # source provenance is tracked-Aiken-sources-only regardless of
-            # how the input is materialized (NOTE-014/016): keep aiken.toml,
+            # how the input is materialized: keep aiken.toml,
             # aiken.lock and the *.ak trees; drop build/ and plutus.json.
             onchainSrc = pkgs.lib.cleanSourceWith {
               name = "keri-onchain-src";
@@ -1121,6 +1140,41 @@
                 cp plutus.json "$out"
               '';
             };
+            # #699: the blueprint of the registry-record lookup spike (`spikes/699-registry-record-lookup`), compiled by the repository's pinned
+            # aiken from its tracked sources and the standard library vendored above. A measurement fixture: no shipped script depends on it.
+            recordLookupBlueprint = pkgs.stdenvNoCC.mkDerivation {
+              name = "keri-record-lookup-spike-blueprint";
+              dontUnpack = true;
+              nativeBuildInputs = [ aikenPkgs.aiken ];
+              buildPhase = ''
+                export HOME="$TMPDIR"
+                cp -rL ${recordLookupSource}/. ./work
+                chmod -R +w ./work
+                mkdir -p ./work/build/packages
+                cp ${recordLookupPackagesToml} ./work/build/packages/packages.toml
+                cp -rL ${aikenStdlib} ./work/build/packages/aiken-lang-stdlib
+                chmod -R +w ./work/build
+                cd ./work
+                aiken build -t silent
+              '';
+              installPhase = ''
+                cp plutus.json "$out"
+              '';
+            };
+            recordLookupSource = pkgs.lib.cleanSourceWith {
+              name = "keri-record-lookup-spike-src";
+              src = ../spikes/699-registry-record-lookup;
+              filter = path: _type:
+                let name = baseNameOf (toString path);
+                in name != "build" && name != "plutus.json";
+            };
+            recordLookupPackagesToml = pkgs.writeText "packages.toml" ''
+              [[packages]]
+              name = "aiken-lang/stdlib"
+              version = "v2.2.0"
+              requirements = []
+              source = "github"
+            '';
             # #589: the onchain project with its four packages staged exactly as the
             # blueprint derivation stages them, for the generated admission tests
             # (`aiken check`, no network).
@@ -1244,6 +1298,9 @@
               project.hsPkgs.cardano-keri.components.exes.ckeri-inspect-bundle;
             deploymentTestsExe =
               project.hsPkgs.cardano-keri.components.tests.deployment-tests;
+            # the source census and the register identity emission: an executable of their own, run with the same blueprint wiring
+            deploymentCensusExe =
+              project.hsPkgs.cardano-keri.components.exes.deployment-census;
             ckeriRunner = pkgs.writeShellApplication {
               name = "ckeri";
               runtimeInputs = [ ckeriExe pkgs.cacert pkgs.git ];
@@ -1287,10 +1344,10 @@
                 ${deploymentTestsRunner}/bin/deployment-tests
                 touch "$out"
               '';
-            # S254-R: the derived deployment control, verification-only. It is
-            # the same binary as deploymentTestsRunner because its arity truth
-            # must come from THIS blueprint fixture; a separate executable
-            # would need a second copy of that wiring and the two could drift.
+            # The derived deployment control, verification-only. It is
+            # the census executable, which loads the same blueprint fixture as the
+            # suite and is given the same wiring here, so that its arity truth
+            # comes from THIS blueprint fixture and the two cannot drift.
             #
             # Strict PATH beyond the executable: `self-test` materializes trees
             # with git+tar and then runs the base tree's own legacy sweep, whose
@@ -1300,7 +1357,7 @@
             derivedControls = pkgs.writeShellApplication {
               name = "s254r-derived-controls";
               runtimeInputs = [
-                deploymentTestsExe
+                deploymentCensusExe
                 pkgs.git
                 pkgs.gnutar
                 pkgs.coreutils
@@ -1324,7 +1381,7 @@
                 }"
                 export KERI_BOARD_MANIFEST="${inputs.deployPreprod}/board-manifest.json"
                 export KERI_BOARD_BLUEPRINT="${inputs.deployPreprod}/endpoint-board-blueprint.json"
-                exec ${deploymentTestsExe}/bin/deployment-tests "$@"
+                exec ${deploymentCensusExe}/bin/deployment-census "$@"
               '';
             };
             # The merged PV11 fixture deliberately shortens epochs from 500 to
@@ -1385,42 +1442,42 @@
             # genesis beside a `fixtures` directory, which the harness reads next to the genesis it is given). The build breaks if anything but those two fields of the
             # shelley genesis and the security parameter of the byron genesis differs from the pinned copy, if the two security parameters differ, or if the epoch is
             # shorter than the ledger's minimum of 3k/f slots (Cardano.Ledger.Shelley.Genesis, validateGenesis).
-            checkpointGenesis =
-              pkgs.runCommand "keri-checkpoint-genesis" {
-                nativeBuildInputs = [ pkgs.coreutils pkgs.jq pkgs.gnused pkgs.gnugrep ];
-              } ''
-                stock=${inputs.cardano-node-clients}/e2e-test
-                mkdir -p "$out"
-                cp -rL "$stock/genesis" "$out/genesis"
-                cp -rL "$stock/fixtures" "$out/fixtures"
-                chmod -R u+w "$out"
-                source="$stock/genesis"
-                target="$out/genesis"
+            checkpointGenesis = pkgs.runCommand "keri-checkpoint-genesis" {
+              nativeBuildInputs =
+                [ pkgs.coreutils pkgs.jq pkgs.gnused pkgs.gnugrep ];
+            } ''
+              stock=${inputs.cardano-node-clients}/e2e-test
+              mkdir -p "$out"
+              cp -rL "$stock/genesis" "$out/genesis"
+              cp -rL "$stock/fixtures" "$out/fixtures"
+              chmod -R u+w "$out"
+              source="$stock/genesis"
+              target="$out/genesis"
 
-                ${pkgs.jq}/bin/jq '.securityParam = 70 | .epochLength = 280' "$source/shelley-genesis.json" > "$target/shelley-genesis.json.new"
-                mv "$target/shelley-genesis.json.new" "$target/shelley-genesis.json"
-                test "$(${pkgs.jq}/bin/jq -r '.securityParam' "$target/shelley-genesis.json")" = 70
-                test "$(${pkgs.jq}/bin/jq -r '.epochLength' "$target/shelley-genesis.json")" = 280
-                ${pkgs.jq}/bin/jq -S 'del(.securityParam, .epochLength)' "$source/shelley-genesis.json" > source.rest
-                ${pkgs.jq}/bin/jq -S 'del(.securityParam, .epochLength)' "$target/shelley-genesis.json" > target.rest
-                cmp source.rest target.rest
+              ${pkgs.jq}/bin/jq '.securityParam = 70 | .epochLength = 280' "$source/shelley-genesis.json" > "$target/shelley-genesis.json.new"
+              mv "$target/shelley-genesis.json.new" "$target/shelley-genesis.json"
+              test "$(${pkgs.jq}/bin/jq -r '.securityParam' "$target/shelley-genesis.json")" = 70
+              test "$(${pkgs.jq}/bin/jq -r '.epochLength' "$target/shelley-genesis.json")" = 280
+              ${pkgs.jq}/bin/jq -S 'del(.securityParam, .epochLength)' "$source/shelley-genesis.json" > source.rest
+              ${pkgs.jq}/bin/jq -S 'del(.securityParam, .epochLength)' "$target/shelley-genesis.json" > target.rest
+              cmp source.rest target.rest
 
-                # the byron genesis states the same security parameter, and the node refuses a chain whose two differ
-                test "$(grep -c '"protocolConsts": { "k": 10 ,' "$source/byron-genesis.json")" = 1
-                sed 's/"protocolConsts": { "k": 10 ,/"protocolConsts": { "k": 70 ,/' "$source/byron-genesis.json" > "$target/byron-genesis.json"
-                test "$(grep -c '"protocolConsts": { "k": 70 ,' "$target/byron-genesis.json")" = 1
-                sed 's/"k": 70 ,/"k": 10 ,/' "$target/byron-genesis.json" | cmp - "$source/byron-genesis.json"
+              # the byron genesis states the same security parameter, and the node refuses a chain whose two differ
+              test "$(grep -c '"protocolConsts": { "k": 10 ,' "$source/byron-genesis.json")" = 1
+              sed 's/"protocolConsts": { "k": 10 ,/"protocolConsts": { "k": 70 ,/' "$source/byron-genesis.json" > "$target/byron-genesis.json"
+              test "$(grep -c '"protocolConsts": { "k": 70 ,' "$target/byron-genesis.json")" = 1
+              sed 's/"k": 70 ,/"k": 10 ,/' "$target/byron-genesis.json" | cmp - "$source/byron-genesis.json"
 
-                # the epoch is at least the ledger's minimum, and the node forecasts at least 21 s past its tip
-                ${pkgs.jq}/bin/jq -e '.epochLength >= ((3 * .securityParam / .activeSlotsCoeff) | ceil)' "$target/shelley-genesis.json"
-                ${pkgs.jq}/bin/jq -e '(3 * .securityParam / .activeSlotsCoeff) * .slotLength >= 21' "$target/shelley-genesis.json"
+              # the epoch is at least the ledger's minimum, and the node forecasts at least 21 s past its tip
+              ${pkgs.jq}/bin/jq -e '.epochLength >= ((3 * .securityParam / .activeSlotsCoeff) | ceil)' "$target/shelley-genesis.json"
+              ${pkgs.jq}/bin/jq -e '(3 * .securityParam / .activeSlotsCoeff) * .slotLength >= 21' "$target/shelley-genesis.json"
 
-                # nothing else of the directory differs either
-                for f in $(cd "$source" && find . -type f ! -name shelley-genesis.json ! -name byron-genesis.json); do
-                  cmp "$source/$f" "$target/$f"
-                done
-                cmp -s "$stock/fixtures/pparams-pv11-mainnet.json" "$out/fixtures/pparams-pv11-mainnet.json"
-              '';
+              # nothing else of the directory differs either
+              for f in $(cd "$source" && find . -type f ! -name shelley-genesis.json ! -name byron-genesis.json); do
+                cmp "$source/$f" "$target/$f"
+              done
+              cmp -s "$stock/fixtures/pparams-pv11-mainnet.json" "$out/fixtures/pparams-pv11-mainnet.json"
+            '';
             # The chain of every protocol-11 group of the e2e runner (#645, #629 and the #351, #621 and #553 groups): Singular's protocol-11 genesis with its security
             # parameter raised from 10 to 70 and its epochs lengthened from 100 to 500 slots, and nothing else changed. The node then forecasts 3k/f = 210 slots (21 s) past its
             # tip, so a validity window of the 170 slots of the checkpoint journeys (DevnetTerms.hs, checkpointValiditySlots) is inside it, where the stock chain's forecast of 30
@@ -1428,41 +1485,41 @@
             # horizon of 3k/f slots, and an epoch of 500 slots holds its staging phase wait and the longest life Singular gives a body (NetworkTime.hs:352-412). The same checks as
             # checkpointGenesis: the byron genesis states the same security parameter, the epoch is at least the ledger's minimum of 3k/f, the forecast is at least 21 s, and
             # nothing else of the directory differs. The slot length (0.1 s) and the active-slot coefficient (1) stay.
-            wideWindowGenesis =
-              pkgs.runCommand "keri-wide-window-genesis" {
-                nativeBuildInputs = [ pkgs.coreutils pkgs.jq pkgs.gnused pkgs.gnugrep ];
-              } ''
-                source=${inputs.singularDevnet}/e2e-test/genesis-protocol-11
-                cp -rL "$source" "$out"
-                chmod -R u+w "$out"
-                target="$out"
+            wideWindowGenesis = pkgs.runCommand "keri-wide-window-genesis" {
+              nativeBuildInputs =
+                [ pkgs.coreutils pkgs.jq pkgs.gnused pkgs.gnugrep ];
+            } ''
+              source=${inputs.singularDevnet}/e2e-test/genesis-protocol-11
+              cp -rL "$source" "$out"
+              chmod -R u+w "$out"
+              target="$out"
 
-                test "$(${pkgs.jq}/bin/jq -r '.securityParam' "$source/shelley-genesis.json")" = 10
-                test "$(${pkgs.jq}/bin/jq -r '.epochLength' "$source/shelley-genesis.json")" = 100
-                ${pkgs.jq}/bin/jq '.securityParam = 70 | .epochLength = 500' "$source/shelley-genesis.json" > "$target/shelley-genesis.json.new"
-                mv "$target/shelley-genesis.json.new" "$target/shelley-genesis.json"
-                test "$(${pkgs.jq}/bin/jq -r '.securityParam' "$target/shelley-genesis.json")" = 70
-                test "$(${pkgs.jq}/bin/jq -r '.epochLength' "$target/shelley-genesis.json")" = 500
-                ${pkgs.jq}/bin/jq -S 'del(.securityParam, .epochLength)' "$source/shelley-genesis.json" > source.rest
-                ${pkgs.jq}/bin/jq -S 'del(.securityParam, .epochLength)' "$target/shelley-genesis.json" > target.rest
-                cmp source.rest target.rest
+              test "$(${pkgs.jq}/bin/jq -r '.securityParam' "$source/shelley-genesis.json")" = 10
+              test "$(${pkgs.jq}/bin/jq -r '.epochLength' "$source/shelley-genesis.json")" = 100
+              ${pkgs.jq}/bin/jq '.securityParam = 70 | .epochLength = 500' "$source/shelley-genesis.json" > "$target/shelley-genesis.json.new"
+              mv "$target/shelley-genesis.json.new" "$target/shelley-genesis.json"
+              test "$(${pkgs.jq}/bin/jq -r '.securityParam' "$target/shelley-genesis.json")" = 70
+              test "$(${pkgs.jq}/bin/jq -r '.epochLength' "$target/shelley-genesis.json")" = 500
+              ${pkgs.jq}/bin/jq -S 'del(.securityParam, .epochLength)' "$source/shelley-genesis.json" > source.rest
+              ${pkgs.jq}/bin/jq -S 'del(.securityParam, .epochLength)' "$target/shelley-genesis.json" > target.rest
+              cmp source.rest target.rest
 
-                # the byron genesis states the same security parameter, and the node refuses a chain whose two differ
-                test "$(grep -c '"protocolConsts": { "k": 10 ,' "$source/byron-genesis.json")" = 1
-                sed 's/"protocolConsts": { "k": 10 ,/"protocolConsts": { "k": 70 ,/' "$source/byron-genesis.json" > "$target/byron-genesis.json"
-                test "$(grep -c '"protocolConsts": { "k": 70 ,' "$target/byron-genesis.json")" = 1
-                sed 's/"k": 70 ,/"k": 10 ,/' "$target/byron-genesis.json" | cmp - "$source/byron-genesis.json"
+              # the byron genesis states the same security parameter, and the node refuses a chain whose two differ
+              test "$(grep -c '"protocolConsts": { "k": 10 ,' "$source/byron-genesis.json")" = 1
+              sed 's/"protocolConsts": { "k": 10 ,/"protocolConsts": { "k": 70 ,/' "$source/byron-genesis.json" > "$target/byron-genesis.json"
+              test "$(grep -c '"protocolConsts": { "k": 70 ,' "$target/byron-genesis.json")" = 1
+              sed 's/"k": 70 ,/"k": 10 ,/' "$target/byron-genesis.json" | cmp - "$source/byron-genesis.json"
 
-                # the epoch is at least the ledger's minimum, and the node forecasts at least 21 s past its tip, at slots of 0.1 s
-                ${pkgs.jq}/bin/jq -e '.epochLength >= ((3 * .securityParam / .activeSlotsCoeff) | ceil)' "$target/shelley-genesis.json"
-                ${pkgs.jq}/bin/jq -e '(3 * .securityParam / .activeSlotsCoeff) * .slotLength >= 21' "$target/shelley-genesis.json"
-                test "$(${pkgs.jq}/bin/jq -r '.slotLength' "$target/shelley-genesis.json")" = 0.1
+              # the epoch is at least the ledger's minimum, and the node forecasts at least 21 s past its tip, at slots of 0.1 s
+              ${pkgs.jq}/bin/jq -e '.epochLength >= ((3 * .securityParam / .activeSlotsCoeff) | ceil)' "$target/shelley-genesis.json"
+              ${pkgs.jq}/bin/jq -e '(3 * .securityParam / .activeSlotsCoeff) * .slotLength >= 21' "$target/shelley-genesis.json"
+              test "$(${pkgs.jq}/bin/jq -r '.slotLength' "$target/shelley-genesis.json")" = 0.1
 
-                # nothing else of the directory differs either
-                for f in $(cd "$source" && find . -type f ! -name shelley-genesis.json ! -name byron-genesis.json); do
-                  cmp "$source/$f" "$target/$f"
-                done
-              '';
+              # nothing else of the directory differs either
+              for f in $(cd "$source" && find . -type f ! -name shelley-genesis.json ! -name byron-genesis.json); do
+                cmp "$source/$f" "$target/$f"
+              done
+            '';
             # #641: the end-to-end suite runs as shards. Every shard is one `e2e-tests` selection with its own genesis and environment, exposed as a program and as a
             # flake check that invokes it, and a hosted job per check runs it on its own runner. `checks.e2e` and `apps.e2e` are the local aggregates of the same shards,
             # and `checks.e2e-shard-coverage` reads the shards' own selections (it runs the shard programs with --dry-run) against the suite's own listing.
@@ -1546,16 +1603,20 @@
                 # The same journey through the external route: staged bundles, inspected, signed offline, sent by Singular. Its chain is the one of every protocol-11 group
                 # (wideWindowGenesis): epochs of 500 slots, not 100, because a staged bundle of nine bodies takes longer than a 100-slot epoch allows its first body to live
                 # (Singular Assemble.hs:239-245, NetworkTime.hs:352-412), and a security parameter of 70 for the forecast; on preprod the window is an hour.
-                matches = [ "#621 ckeri registry booking, fold and return through the external route" ];
+                matches = [
+                  "#621 ckeri registry booking, fold and return through the external route"
+                ];
                 protocol11 = wideWindowGenesis;
               };
               registry-external-advance = {
                 # The advance of a registered key through the same route. It signs outside the run as well, so it runs on the same chain (the shared wait and guard are in externalStep).
-                matches = [ "#621 ckeri registry advance through the external route" ];
+                matches =
+                  [ "#621 ckeri registry advance through the external route" ];
                 protocol11 = wideWindowGenesis;
               };
               registry-vault-fold = {
-                matches = [ "#553 ckeri registry fold signed with a wallet vault" ];
+                matches =
+                  [ "#553 ckeri registry fold signed with a wallet vault" ];
                 protocol11 = wideWindowGenesis;
               };
               cage-smokes = {
@@ -1566,21 +1627,29 @@
             };
             # The program of a shard: strict PATH (the E2E executable AND the node binary it spawns, and ckeri for the registry groups), `--fail-on=empty` so that a selection
             # that matches no example fails, and the arguments of the caller after the selection.
-            shardProgram = name: shard: pkgs.writeShellApplication {
-              name = "e2e-${name}";
-              runtimeInputs =
-                [ e2eExe cardanoNode pkgs.coreutils pkgs.which ]
-                ++ pkgs.lib.optional (!(shard.cage or false)) ckeriRunner;
-              text = ''
-                ${if shard.cage or false then cageEnvironment else registryEnvironment}
-                ${pkgs.lib.optionalString (shard ? genesis) ''export E2E_GENESIS_DIR="${shard.genesis}"''}
-                ${pkgs.lib.optionalString (shard ? protocol11) ''export E2E_GENESIS_DIR_PROTOCOL_11="${shard.protocol11}"''}
-                cd "${inputs.cardano-node-clients}"
-                exec e2e-tests --fail-on=empty ${
-                  pkgs.lib.concatMapStringsSep " " (m: "--match ${pkgs.lib.escapeShellArg m}") shard.matches
-                } "$@"
-              '';
-            };
+            shardProgram = name: shard:
+              pkgs.writeShellApplication {
+                name = "e2e-${name}";
+                runtimeInputs = [ e2eExe cardanoNode pkgs.coreutils pkgs.which ]
+                  ++ pkgs.lib.optional (!(shard.cage or false)) ckeriRunner;
+                text = ''
+                  ${if shard.cage or false then
+                    cageEnvironment
+                  else
+                    registryEnvironment}
+                  ${pkgs.lib.optionalString (shard ? genesis)
+                  ''export E2E_GENESIS_DIR="${shard.genesis}"''}
+                  ${pkgs.lib.optionalString (shard ? protocol11)
+                  ''export E2E_GENESIS_DIR_PROTOCOL_11="${shard.protocol11}"''}
+                  ${pkgs.lib.optionalString (shard ? environment)
+                  shard.environment}
+                  cd "${inputs.cardano-node-clients}"
+                  exec e2e-tests --fail-on=empty ${
+                    pkgs.lib.concatMapStringsSep " "
+                    (m: "--match ${pkgs.lib.escapeShellArg m}") shard.matches
+                  } "$@"
+                '';
+              };
             shardPrograms = pkgs.lib.mapAttrs shardProgram e2eShards;
             shardChecks = pkgs.lib.mapAttrs (name: program:
               pkgs.runCommand "e2e-${name}-check" { } ''
@@ -1594,48 +1663,121 @@
               text = ''
                 ${pkgs.lib.getExe shardPrograms.full-handover}
                 if [[ "''${1:-}" == "--joint-witness-only" ]]; then exit 0; fi
-                ${pkgs.lib.concatMapStringsSep "\n" (name: ''${pkgs.lib.getExe shardPrograms.${name}} "$@"'') (
-                  aggregateOrder
-                )}
+                ${pkgs.lib.concatMapStringsSep "\n"
+                (name: ''${pkgs.lib.getExe shardPrograms.${name}} "$@"'')
+                (aggregateOrder)}
               '';
             };
             aggregateOrder = [
-              "checkpoint-1" "checkpoint-2" "checkpoint-3" "checkpoint-4"
-              "registry-deploy" "registry-register-fold" "registry-external-booking"
-              "registry-external-advance" "registry-vault-fold"
+              "checkpoint-1"
+              "checkpoint-2"
+              "checkpoint-3"
+              "checkpoint-4"
+              "registry-deploy"
+              "registry-register-fold"
+              "registry-external-booking"
+              "registry-external-advance"
+              "registry-vault-fold"
             ];
             # The local aggregate check: every shard check, so that building it runs the whole suite once. No hosted job builds it: each hosted job builds one shard check.
             check = pkgs.linkFarm "e2e-check"
-              (pkgs.lib.mapAttrsToList (name: path: { inherit name path; }) shardChecks);
+              (pkgs.lib.mapAttrsToList (name: path: { inherit name path; })
+                shardChecks);
             # The examples of the suite that no hosted job runs, each with where it runs or why it does not (a fragment that starts the example's path, a tab, the reason).
-            shardExclusions = pkgs.writeText "e2e-shard-exclusions" (pkgs.lib.concatMapStrings
-              (entry: "${entry.fragment}\t${entry.reason}\n") [
-                { fragment = "#175 follower live leg / ";
-                  reason = "run by nix run .#follower-e2e (just ci-live), not by a hosted job"; }
-                { fragment = "#351 measurement: ";
-                  reason = "a timing measurement, run by nix run .#e2e-registry-timing"; }
-                { fragment = "#607 the signed exports of the spellings keripy admits";
-                  reason = "run by no job and no app: https://github.com/lambdasistemi/cardano-keri/issues/642"; }
+            shardExclusions = pkgs.writeText "e2e-shard-exclusions"
+              (pkgs.lib.concatMapStrings (entry: ''
+                ${entry.fragment}	${entry.reason}
+              '') [
+                {
+                  fragment = "#175 follower live leg / ";
+                  reason =
+                    "run by nix run .#follower-e2e (just ci-live), not by a hosted job";
+                }
+                {
+                  fragment = "#351 measurement: ";
+                  reason =
+                    "a timing measurement, run by nix run .#e2e-registry-timing";
+                }
+                {
+                  fragment =
+                    "#699 measurement: the margins of a rotation and a freeze with one more reference input / the rotation of the story fixture";
+                  reason =
+                    "a measurement of the margins of a rotation and a freeze with one more reference input, run by nix run .#e2e-reference-input-margins";
+                }
+                {
+                  fragment =
+                    "#699 measurement: the margins of a rotation and a freeze with one more reference input / the rotation of 487 digits";
+                  reason =
+                    "a measurement of the margins of a rotation and a freeze with one more reference input, run by nix run .#e2e-reference-input-margins";
+                }
+                {
+                  fragment =
+                    "#699 measurement: the margins of a rotation and a freeze with one more reference input / the freeze of the story fixture";
+                  reason =
+                    "a measurement of the margins of a rotation and a freeze with one more reference input, run by nix run .#e2e-reference-input-margins";
+                }
+                {
+                  fragment =
+                    "#607 the signed exports of the spellings keripy admits";
+                  reason =
+                    "run by no job and no app: https://github.com/lambdasistemi/cardano-keri/issues/642";
+                }
               ]);
             # Changed copies of real shards, for the controls of the coverage check: a shard that lost its first match, a shard that gained a match another shard has, and a
             # shard that gained the match of an excluded example. Each is the same program as a shard, built by the same function.
             shardControls = {
-              dropped = { name = "checkpoint-1"; shard = e2eShards.checkpoint-1 // { matches = builtins.tail e2eShards.checkpoint-1.matches; }; };
-              twice = { name = "cage-smokes"; shard = e2eShards.cage-smokes // { matches = e2eShards.cage-smokes.matches ++ [ "#151 convicts an ACTIVE checkpoint" ]; }; };
-              excluded = { name = "cage-smokes"; shard = e2eShards.cage-smokes // { matches = e2eShards.cage-smokes.matches ++ [ "#607 the signed exports of the spellings keripy admits" ]; }; };
+              dropped = {
+                name = "checkpoint-1";
+                shard = e2eShards.checkpoint-1 // {
+                  matches = builtins.tail e2eShards.checkpoint-1.matches;
+                };
+              };
+              twice = {
+                name = "cage-smokes";
+                shard = e2eShards.cage-smokes // {
+                  matches = e2eShards.cage-smokes.matches
+                    ++ [ "#151 convicts an ACTIVE checkpoint" ];
+                };
+              };
+              excluded = {
+                name = "cage-smokes";
+                shard = e2eShards.cage-smokes // {
+                  matches = e2eShards.cage-smokes.matches ++ [
+                    "#607 the signed exports of the spellings keripy admits"
+                  ];
+                };
+              };
             };
             # A check, run by its own hosted job, that every example of the suite's own listing is in exactly one shard or in the exclusion list, with the controls that make it red.
-            shardCoverage = pkgs.runCommand "e2e-shard-coverage"
-              { nativeBuildInputs = [ pkgs.bash pkgs.coreutils pkgs.gnugrep pkgs.gnused pkgs.gawk pkgs.diffutils pkgs.findutils ]; }
-              ''
-                bash ${../scripts/check-e2e-shard-coverage.sh} \
-                  --suite ${e2eExe}/bin/e2e-tests \
-                  --exclusions ${shardExclusions} \
-                  ${pkgs.lib.concatMapStringsSep " " (name: "--shard ${name}=${pkgs.lib.getExe shardPrograms.${name}}") (builtins.attrNames e2eShards)} \
-                  ${pkgs.lib.concatStringsSep " " (pkgs.lib.mapAttrsToList (kind: control:
-                    "--control ${kind}=${control.name}=${pkgs.lib.getExe (shardProgram "control-${kind}" control.shard)}") shardControls)} \
-                  | tee "$out"
-              '';
+            shardCoverage = pkgs.runCommand "e2e-shard-coverage" {
+              nativeBuildInputs = [
+                pkgs.bash
+                pkgs.coreutils
+                pkgs.gnugrep
+                pkgs.gnused
+                pkgs.gawk
+                pkgs.diffutils
+                pkgs.findutils
+              ];
+            } ''
+              bash ${../scripts/check-e2e-shard-coverage.sh} \
+                --suite ${e2eExe}/bin/e2e-tests \
+                --exclusions ${shardExclusions} \
+                ${
+                  pkgs.lib.concatMapStringsSep " " (name:
+                    "--shard ${name}=${pkgs.lib.getExe shardPrograms.${name}}")
+                  (builtins.attrNames e2eShards)
+                } \
+                ${
+                  pkgs.lib.concatStringsSep " " (pkgs.lib.mapAttrsToList
+                    (kind: control:
+                      "--control ${kind}=${control.name}=${
+                        pkgs.lib.getExe
+                        (shardProgram "control-${kind}" control.shard)
+                      }") shardControls)
+                } \
+                | tee "$out"
+            '';
             # Preprod's timing for the registry deploy measurement: slots of one
             # second and a block on average every twenty (a twentieth of the slots
             # carry one), in a copy of the genesis of Singular's development chain, the one
@@ -1655,6 +1797,16 @@
               ${pkgs.jq}/bin/jq -S 'del(.slotLength, .activeSlotsCoeff)' "$target" > target.rest
               cmp source.rest target.rest
             '';
+            # #699, tool and not a guarantee: the margins of a rotation and a freeze with one more reference input, on the chain of the checkpoint
+            # journeys. It is none of the shards (the coverage check lists its examples as excluded) and not part of checks.e2e; the output is printed
+            # in full and `nix run .#e2e-reference-input-margins` measures. The blueprint of the lookup spike is the one the example loads.
+            referenceInputMarginsRunner =
+              shardProgram "reference-input-margins" {
+                matches = [ "#699 measurement: " ];
+                genesis = "${checkpointGenesis}/genesis";
+                environment = ''
+                  export KERI_RECORD_LOOKUP_BLUEPRINT="${recordLookupBlueprint}"'';
+              };
             # Tool, not a guarantee: the registry deploy journey at that timing.
             # Not part of checks.e2e; `nix run .#e2e-registry-timing` measures.
             timingRunner = pkgs.writeShellApplication {
@@ -1740,7 +1892,7 @@
             # #175 SC-1 live composition smoke: real devnet, real checkpoint
             # registration, the production follower over a real N2C socket.
             # Deliberately a standalone app (via `just ci-live`), NOT folded
-            # into `checks.e2e`/`checks.follower-e2e` — its RED/GREEN proof
+            # into `checks.e2e`/`checks.follower-e2e` — its proof
             # runs outside the Nix sandbox so `TMPDIR` from the invoking
             # shell is honored (see justfile's `ci-live`).
             followerRunner = pkgs.writeShellApplication {
@@ -1813,8 +1965,9 @@
           in {
             inherit blueprint onchainSrc ckeriRunner deploymentTestsCheck
               deploymentTestsRunner derivedControls runner followerRunner check
-              shardPrograms shardChecks shardCoverage
-              sweepRunner sweepConsistency timingRunner deployRoutesRunner
+              shardPrograms shardChecks shardCoverage sweepRunner
+              sweepConsistency timingRunner deployRoutesRunner
+              referenceInputMarginsRunner recordLookupBlueprint
               independentRegisterRunner keripyAdmissionCheck
               testReleaseBlueprint testReleaseCheck;
           });
@@ -1894,7 +2047,7 @@
                       mkdir -p nix-generated
                       cp ${s2Artifacts}/*.hex nix-generated/
                     '' + prev.buildCommand;
-                    # #254 T254-109: the register module's own import, also
+                    # #254: the register module's own import, also
                     # from the LIVE blueprint and placed separately for the
                     # same reason: no two bodies of evidence may read each
                     # other's programs.
@@ -1903,7 +2056,7 @@
                       mkdir -p nix-generated
                       cp ${registerArtifacts}/*.hex nix-generated/
                     '' + prev.buildCommand;
-                    # #254 S254-E: the entitlement module's own two imports,
+                    # #254: the entitlement module's own two imports,
                     # taken from the LIVE blueprint for the same reason the
                     # migration module's is. A third separate placement, so
                     # the three bodies of evidence cannot read each other's
@@ -2001,12 +2154,12 @@
               s2Evidence = keriBlasterPackage.executable;
 
               # ---------------------------------------------------------
-              # #254 T254-109: the corrected compiled register at its exact
+              # #254: the corrected compiled register at its exact
               # declared arity.
               # ---------------------------------------------------------
               # Read from `e2eWiring.blueprint`, the LIVE blueprint, for the
               # same reason as any changed program: the frozen M8 baseline
-              # cannot change when this slice changes the derivation, so a
+              # cannot change when the derivation changes, so a
               # register proof read from it would pass without ever executing
               # the corrected program.
               registerTitle = "checkpoint_register.checkpoint_register.spend";
@@ -2031,7 +2184,7 @@
                   # The declared arity, read from the blueprint itself. It is
                   # never written down here: a hand-authored 8 on this side
                   # would be exactly the duplicated literal whose absence on
-                  # the other side produced A-007.
+                  # the other side produced an arity mismatch.
                   jq -er --arg title "${registerTitle}" \
                     '.validators[] | select(.title == $title)
                      | (.parameters // []) | length' \
@@ -2052,11 +2205,15 @@
                   test "$program_sha256" = "$(cat "$artifacts/program_sha256")"
 
                   # The applied identity comes from the production derivation,
-                  # not from this recipe: the deployment binary is already
-                  # wired to the same live blueprint and emits what it would
-                  # publish.
-                  identity="$(KERI_REGISTER_IDENTITY=1 \
-                    ${e2eWiring.deploymentTestsRunner}/bin/deployment-tests)"
+                  # not from this recipe: the census binary is wired to the same
+                  # live blueprint as the deployment suite and emits what it
+                  # would publish.
+                  # The blueprint is the pinned one whatever the caller exports:
+                  # the wrapper takes a caller's KERI_CHECKPOINT_BLUEPRINT for the
+                  # census controls, and this recipe is not one of them.
+                  identity="$(KERI_CHECKPOINT_BLUEPRINT=${keriDeployedBlueprintPath} \
+                    KERI_REGISTER_IDENTITY=1 \
+                    ${e2eWiring.derivedControls}/bin/s254r-derived-controls)"
 
                   field() {
                     printf '%s\n' "$identity" \
@@ -2084,13 +2241,13 @@
               };
 
               # ---------------------------------------------------------
-              # #254 S254-E: the exact compiled entitlement family.
+              # #254: the exact compiled entitlement family.
               # ---------------------------------------------------------
               # Derived from `e2eWiring.blueprint`, the LIVE blueprint of
               # whatever `onchain/` currently compiles to, for exactly the same
               # reason as the register: `frozenM8Blueprint` holds
               # ms8's baseline at the DEPLOYED bytecode and by construction
-              # cannot change when this slice changes the validators, so a
+              # cannot change when the validators change, so a
               # proof read from it would pass without executing the code it
               # claims to be about. The commitment program does not even
               # exist in that baseline.
@@ -2307,7 +2464,7 @@
 
                   # The S2 evidence oracle and its falsification controls run
                   # from this same runner, which is the only path the frozen
-                  # slice gate exercises (gate -> just blaster -> nix run
+                  # gate exercises (gate -> just blaster -> nix run
                   # .#blaster -> apps.blaster). A control reachable only by
                   # hand could never fail the gate.
                   # Two identifiers the evidence module cannot compute for
@@ -2389,6 +2546,7 @@
             e2e-sweep = e2eWiring.sweepRunner;
             follower-e2e = e2eWiring.followerRunner;
             e2e-registry-timing = e2eWiring.timingRunner;
+            e2e-reference-input-margins = e2eWiring.referenceInputMarginsRunner;
             plutus-blueprint = e2eWiring.blueprint;
             s254r-derived-controls = e2eWiring.derivedControls;
           } // pkgs.lib.optionalAttrs (blasterWiring ? runner) {
@@ -2429,13 +2587,14 @@
           checks = {
             unit-tests = unit-tests-check;
             indexer-tests = indexer-tests-check;
+            bundle-inspection-tests = bundle-inspection-tests-check;
             backend-check = backend-check-check;
             backend-transcript-check = backend-transcript-check-check;
             query-endpoint = query-endpoint-check;
             query-algebra = query-algebra-check;
             singular-pin-agreement = singular-pin-agreement-check;
           }
-          # A-002 ruling 2: this check now requires the real compiled
+          # This check now requires the real compiled
           # blueprint (see `keriBlueprintPath`), which is Linux-only for the
           # same reason `blasterWiring` is -- the sole production blueprint is
           # Linux-only. Guarded with the flake's own established idiom so
@@ -2454,17 +2613,28 @@
               test-release-aiken = e2eWiring.testReleaseCheck;
               sweep-consistency = e2eWiring.sweepConsistency;
             } // pkgs.lib.mapAttrs'
-              (name: shardCheck: pkgs.lib.nameValuePair "e2e-${name}" shardCheck)
-              (e2eWiring.shardChecks or { })
+            (name: shardCheck: pkgs.lib.nameValuePair "e2e-${name}" shardCheck)
+            (e2eWiring.shardChecks or { })
             // pkgs.lib.optionalAttrs (e2eWiring ? ckeriRunner) {
               # #643: the agent skill names only commands and flags that the built ckeri, singular and kli (the demo shell's) have, and the check can fail (controls).
-              ckeri-skill = pkgs.runCommand "ckeri-skill-commands"
-                { nativeBuildInputs = [ pkgs.bash pkgs.coreutils pkgs.gnugrep pkgs.gnused pkgs.gawk pkgs.yq-go ]; }
-                ''
-                  SKILL_NAME=ckeri bash ${../scripts/check-ckeri-skill.sh} --self-test ${../skills/ckeri} \
-                    ${e2eWiring.ckeriRunner}/bin/ckeri ${inputs.singularDevnet.packages.${system}.singular}/bin/singular ${demoKli}
-                  touch "$out"
-                '';
+              ckeri-skill = pkgs.runCommand "ckeri-skill-commands" {
+                nativeBuildInputs = [
+                  pkgs.bash
+                  pkgs.coreutils
+                  pkgs.gnugrep
+                  pkgs.gnused
+                  pkgs.gawk
+                  pkgs.yq-go
+                ];
+              } ''
+                SKILL_NAME=ckeri bash ${
+                  ../scripts/check-ckeri-skill.sh
+                } --self-test ${../skills/ckeri} \
+                  ${e2eWiring.ckeriRunner}/bin/ckeri ${
+                    inputs.singularDevnet.packages.${system}.singular
+                  }/bin/singular ${demoKli}
+                touch "$out"
+              '';
             } // pkgs.lib.optionalAttrs (blasterWiring ? check) {
               blaster = blasterWiring.check;
             };
@@ -2541,6 +2711,11 @@
               type = "app";
               program = "${e2eWiring.timingRunner}/bin/e2e-registry-timing";
             };
+            e2e-reference-input-margins = {
+              type = "app";
+              program =
+                "${e2eWiring.referenceInputMarginsRunner}/bin/e2e-reference-input-margins";
+            };
             journey-deploy-routes = {
               type = "app";
               program =
@@ -2568,7 +2743,7 @@
                 }/bin/linux-artifact-smoke";
             };
           };
-          # A-002 ruling 2: the focused proof command for this slice is
+          # The focused proof command is
           # `nix develop -c cabal run local-write-path-tests`, and
           # `nix develop -c` does NOT run `shellHook` -- setting the binding
           # there would leave the focused command without the blueprint while
@@ -2576,58 +2751,57 @@
           # command and fail under the other. It is therefore a real derivation
           # environment attribute, which `-c` does honour.
           # #643: the demo shell: `nix develop 'github:lambdasistemi/cardano-keri?dir=offchain#demo'` puts exactly the executables the runbook of
-          # skills/ckeri/references/demo-452.md calls on the PATH (ckeri of this tree, singular and devnet of the flake's pin, kli of keripy 1.3.5, sleep,
+          # skills/ckeri/references/demo-452.md calls on the PATH (ckeri of this tree, singular and devnet of the flake's pin, kli of keripy 1.3.5, demo-settings, cat, ls, sleep,
           # bash) and the two that nix develop's own entry script needs (mktemp, rm), and nothing else.
           # The stdenv needs coreutils while it sets the shell up; postHook then replaces the PATH with the directory of exactly those links.
-          devShells.demo =
-            if e2eWiring ? ckeriRunner then
-              let
-                # The blueprint of this tree's own build, which the registry commands of a registry deployed in the shell are of; the packaged command's default is the deployed
-                # generation's (#576), and the shell names the current build instead, so that a command without --blueprint is of the generation just deployed
-                demoBlueprint = e2eWiring.blueprint;
-                demoBin = pkgs.runCommand "ckeri-demo-bin" { } ''
-                  mkdir -p $out/bin
-                  ln -s ${e2eWiring.ckeriRunner}/bin/ckeri $out/bin/ckeri
-                  ln -s ${demoKli} $out/bin/kli
-                  ln -s ${demoSettings} $out/bin/demo-settings
-                  # the two ordinary tools the runbook reads and checks files with
-                  ln -s ${pkgs.coreutils}/bin/cat $out/bin/cat
-                  ln -s ${pkgs.coreutils}/bin/ls $out/bin/ls
-                  ln -s ${inputs.singularDevnet.packages.${system}.singular}/bin/singular $out/bin/singular
-                  ln -s ${inputs.singularDevnet.packages.${system}.devnet}/bin/devnet $out/bin/devnet
-                  ln -s ${pkgs.coreutils}/bin/sleep $out/bin/sleep
-                  ln -s ${pkgs.bashNonInteractive}/bin/bash $out/bin/bash
-                  # nix develop's own entry script makes its build directory and removes it on exit; the runbook calls neither
-                  ln -s ${pkgs.coreutils}/bin/mktemp $out/bin/mktemp
-                  ln -s ${pkgs.coreutils}/bin/rm $out/bin/rm
-                '';
-              in
-              (pkgs.mkShell.override {
-                stdenv = pkgs.stdenvNoCC.override {
-                  initialPath = [
-                    pkgs.coreutils
-                    pkgs.bashNonInteractive
-                  ];
-                };
-              })
-                {
-                  name = "ckeri-demo";
-                  packages = [ demoBin ];
-                  postHook = "export PATH=${demoBin}/bin CKERI_BLUEPRINT=${demoBlueprint}";
-                  # an interactive nix develop sources the person's ~/.bashrc before it evaluates shellHook, so this is the last word on the PATH
-                  # a recurrence of a shell without its executables names itself: the PATH it found and where ckeri should be
-                  # demo-hook-begin
-                  shellHook = ''
-                    export PATH=${demoBin}/bin
-                    export CKERI_BLUEPRINT=${demoBlueprint}
-                    if ! command -v ckeri > /dev/null || ! command -v singular > /dev/null; then
-                      echo "demo shell: ckeri or singular is not on the PATH. PATH=$PATH; ckeri should be ${e2eWiring.ckeriRunner}/bin/ckeri" >&2
-                    fi
-                  '';
-                  # demo-hook-end
-                }
-            else
-              project.shell;
+          devShells.demo = if e2eWiring ? ckeriRunner then
+            let
+              # The blueprint of this tree's own build, which the registry commands of a registry deployed in the shell are of; the packaged command's default is the deployed
+              # generation's (#576), and the shell names the current build instead, so that a command without --blueprint is of the generation just deployed
+              demoBlueprint = e2eWiring.blueprint;
+              demoBin = pkgs.runCommand "ckeri-demo-bin" { } ''
+                mkdir -p $out/bin
+                ln -s ${e2eWiring.ckeriRunner}/bin/ckeri $out/bin/ckeri
+                ln -s ${demoKli} $out/bin/kli
+                ln -s ${demoSettings} $out/bin/demo-settings
+                # the two ordinary tools the runbook reads and checks files with
+                ln -s ${pkgs.coreutils}/bin/cat $out/bin/cat
+                ln -s ${pkgs.coreutils}/bin/ls $out/bin/ls
+                ln -s ${
+                  inputs.singularDevnet.packages.${system}.singular
+                }/bin/singular $out/bin/singular
+                ln -s ${
+                  inputs.singularDevnet.packages.${system}.devnet
+                }/bin/devnet $out/bin/devnet
+                ln -s ${pkgs.coreutils}/bin/sleep $out/bin/sleep
+                ln -s ${pkgs.bashNonInteractive}/bin/bash $out/bin/bash
+                # nix develop's own entry script makes its build directory and removes it on exit; the runbook calls neither
+                ln -s ${pkgs.coreutils}/bin/mktemp $out/bin/mktemp
+                ln -s ${pkgs.coreutils}/bin/rm $out/bin/rm
+              '';
+            in (pkgs.mkShell.override {
+              stdenv = pkgs.stdenvNoCC.override {
+                initialPath = [ pkgs.coreutils pkgs.bashNonInteractive ];
+              };
+            }) {
+              name = "ckeri-demo";
+              packages = [ demoBin ];
+              postHook =
+                "export PATH=${demoBin}/bin CKERI_BLUEPRINT=${demoBlueprint}";
+              # an interactive nix develop sources the person's ~/.bashrc before it evaluates shellHook, so this is the last word on the PATH
+              # a recurrence of a shell without its executables names itself: the PATH it found and where ckeri should be
+              # demo-hook-begin
+              shellHook = ''
+                export PATH=${demoBin}/bin
+                export CKERI_BLUEPRINT=${demoBlueprint}
+                if ! command -v ckeri > /dev/null || ! command -v singular > /dev/null; then
+                  echo "demo shell: ckeri or singular is not on the PATH. PATH=$PATH; ckeri should be ${e2eWiring.ckeriRunner}/bin/ckeri" >&2
+                fi
+              '';
+              # demo-hook-end
+            }
+          else
+            project.shell;
           devShells.default = project.shell.overrideAttrs (_previous: {
             KERI_CHECKPOINT_BLUEPRINT = keriDeployedBlueprintPath;
             KERI_ATTESTED_BLUEPRINT = keriBlueprintPath;

@@ -66,7 +66,6 @@ import Cardano.KERI.AID.Checkpoint.Message (
     SpentCheckpoint (..),
     deriveAidAssetName,
  )
-import Cardano.KERI.AID.Checkpoint.Qualified (codeD, qualify)
 import Cardano.KERI.AID.Checkpoint.Threshold (
     Threshold (..),
     Weight (..),
@@ -80,6 +79,7 @@ import Data.Char (isDigit)
 import Data.Foldable (toList)
 import Data.Text (Text)
 import Data.Text qualified as T
+import KERI.CESR.Qualified (codeD, qualify)
 import PlutusCore.Data qualified as PLC
 import Test.Hspec (
     Expectation,

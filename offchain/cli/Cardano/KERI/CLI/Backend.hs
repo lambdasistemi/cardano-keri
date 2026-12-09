@@ -2,7 +2,7 @@
 
 {- |
 Module      : Cardano.KERI.CLI.Backend
-Description : #177 Slice 1 typed query backend seam
+Description : Typed query backend seam
 
 One typed interface (FR-1) for the checkpoint/watchability read @ckeri
 status@ needs, plus board-by-witness for interface completeness. Every
@@ -59,7 +59,6 @@ module Cardano.KERI.CLI.Backend (
     resolveBackend,
 ) where
 
-import Cardano.KERI.AID.CESR (Primitive (SelfAddressing), parsePrimitive)
 import Cardano.KERI.AID.Checkpoint.Threshold (Threshold (..))
 import Cardano.KERI.ChainQuery.Koios (KoiosToken (..))
 import Cardano.KERI.Indexer.Config (decodeAddress)
@@ -68,6 +67,7 @@ import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Data.Word (Word64)
+import KERI.CESR (Primitive (SelfAddressing), parsePrimitive)
 import OptEnvConf qualified as Opt
 
 -- ---------------------------------------------------------------------------
@@ -576,7 +576,7 @@ parseBackendOrDie = \case
 {- | Resolve one already-selected backend into a live 'QueryBackend', given
 injectable per-backend constructors. Production dispatch and tests call the
 exact same function — tests substitute fakes for the constructors, never for
-this dispatch table itself, so a mutation here is what T177-S1-9's wiring
+this dispatch table itself, so a mutation here is what the wiring
 guard proves able to fail.
 -}
 resolveBackend ::

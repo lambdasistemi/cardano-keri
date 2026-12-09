@@ -3,9 +3,9 @@
 
 {- |
 Module      : Cardano.KERI.Deployment.Registry.Fold
-Description : Fold a booked registration into the registry, with a snapshot supplied by a named party
+Description : Fold a booked registration into the registry with ckeri's own fold builder
 
-Any party can fold a booked request: the registry's own signatures are what the transaction checks: the booking attested the
+The shipped @ckeri registry fold@ does not use this module: it runs Singular's fold. Any party can fold a booked request: the registry's own signatures are what the transaction checks: the booking attested the
 inception, so the folder supplies nothing but chain data and its wallet. This command-side flow
 adds what it can see before it pays: the snapshot it is given must be the
 registry state the chain holds, the key must not be held, and the fold must

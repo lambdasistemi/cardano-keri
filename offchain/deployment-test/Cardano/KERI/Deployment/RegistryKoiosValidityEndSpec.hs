@@ -57,8 +57,8 @@ import Lens.Micro ((%~), (&), (.~), (^.))
 import Singular.Provider.Koios.Client qualified as Client
 import Singular.Provider.Koios.Wire qualified as Wire
 import Singular.Registry.Confirmation (ConfirmationRuntime (..))
-import Singular.Registry.LedgerProvider (Network (..))
-import Singular.Registry.NetworkTime (NetworkTime, NetworkTimeManifest (..), slotStartMs)
+import Singular.Registry.LedgerProvider (Network (..), ReadFailure (..))
+import Singular.Registry.NetworkTime (NetworkTime, NetworkTimeFailure (..), NetworkTimeManifest (..), slotStartMs)
 import Singular.Registry.TimeSource (TimeSource (..))
 import Singular.Registry.Wait (WaitFailure (..), WaitStage (..))
 import System.Directory (doesFileExist)
@@ -481,7 +481,7 @@ timeSourceSpec = describe "the network time of a command" $ do
     it "is refused for another network when no directory is given: no time is made up" $
         withTimeVariable Nothing $ do
             resolved <- resolveTimeSource 42 Nothing
-            either (const True) (const False) resolved `shouldBe` True
+            either Just (const Nothing) resolved `shouldBe` Just (NetworkTimeRefusal (UnknownTimeNetwork 42))
     it "gives the node's window the directory the node command is given" $
         withSystemTempDirectory "network-time" $ \directory -> do
             writeTimeSource directory longNetwork

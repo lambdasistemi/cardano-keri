@@ -1,6 +1,6 @@
 {- |
 Module      : Cardano.KERI.Indexer.Query.Types
-Description : Frozen #176 Slice 1 public JSON response shapes
+Description : Frozen public JSON response shapes
 
 The exact wire contract from @specs\/176-query-endpoint\/spec.md@ (as
 corrected by commit @0c11bf2@: freshness fields sit beside a named
@@ -45,10 +45,6 @@ module Cardano.KERI.Indexer.Query.Types (
     hexTxId,
 ) where
 
-import Cardano.KERI.AID.CESR (
-    qb64Aid,
-    qb64Verkey,
- )
 import Cardano.KERI.AID.Checkpoint.Datum (KeyMaterial (..))
 import Cardano.KERI.AID.Checkpoint.Threshold (
     Threshold (..),
@@ -71,6 +67,10 @@ import Data.ByteString.Base16 qualified as Base16
 import Data.Text (Text)
 import Data.Text.Encoding qualified as TE
 import Data.Word (Word64)
+import KERI.CESR (
+    qb64Aid,
+    qb64Verkey,
+ )
 
 -- | Common freshness pair carried by every response.
 data Freshness = Freshness
@@ -328,7 +328,7 @@ instance ToJSON WatchabilityResponse where
 {- | The fully qualified Base64url (qb64) form of a raw 32-byte
 non-transferable Ed25519 witness key: code @\'B\'@ followed by
 @b64url(0x00 ‖ key)@ with the leading @\'A\'@ character replaced by the code
-— 44 ASCII characters. @Cardano.KERI.AID.CESR@ only exposes the D-code
+— 44 ASCII characters. @KERI.CESR@ only exposes the D-code
 ('qb64Verkey') and E-code ('qb64Aid') renderers, so the B-code renderer this
 package needs for witness keys is defined here.
 -}

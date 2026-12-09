@@ -33,10 +33,10 @@ import Cardano.KERI.Deployment.Registry.Derivation (DerivationAccess (..), Deriv
 import Cardano.KERI.Deployment.Registry.Files (ReferenceRecord (..), ScriptReference (..))
 import Cardano.KERI.Deployment.Registry.Provider (Openers (..))
 import Cardano.KERI.Deployment.RegistryBookingChain
-import Cardano.KERI.Deployment.RegistryCommandSpec (capturing)
 import Cardano.KERI.Deployment.RegistryTestSupport (koiosStyle, testKeyFile, testProvider)
 import Cardano.KERI.Deployment.RegistryTokenFixture (recordedAnswers, releaseWorld, trapResolver, trapToken, worldDerivationAccess, worldToken)
 import Cardano.KERI.Deployment.Script (Blueprint, loadBlueprint)
+import Cardano.KERI.TestSupport.Capture (capturing)
 import Cardano.Ledger.Hashes (ScriptHash (..))
 import Control.Exception (SomeException, fromException, try)
 import Control.Monad (forM_)

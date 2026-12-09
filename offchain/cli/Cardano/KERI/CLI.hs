@@ -5,10 +5,13 @@ Module      : Cardano.KERI.CLI
 Description : Production @ckeri@ command composition
 
 The top-level 'Instructions' parser/dispatcher. The commands @manifest verify@ and
-@board@ reuse "Cardano.KERI.Deployment.CLI"'s settings/parsers/runners; @status@
-is routed through the #177 backend seam
-("Cardano.KERI.CLI.Backend") via the same 'resolveBackend' dispatch table
-'Cardano.KERI.CLI.Backend.DispatchSpec' exercises.
+@board list@ come from "Cardano.KERI.Deployment.Verify"; the four board write commands
+(@board deploy@, @post@, @update@, @retire@) reuse "Cardano.KERI.Deployment.CLI"'s
+settings/parsers/runners. @status@ and @checkpoint@ are routed through the backend seam
+("Cardano.KERI.CLI.Backend") via the 'resolveBackend' dispatch table; @list@ and @payer@
+are read here too, and the five @registry@ commands are read by
+"Cardano.KERI.Deployment.Registry.Command.Line" and run by "Cardano.KERI.Deployment.Registry.Command.Deploy"
+and the other modules under "Cardano.KERI.Deployment.Registry.Command".
 -}
 module Cardano.KERI.CLI (
     Instructions (..),
@@ -122,7 +125,7 @@ data Instructions
 {- | #240: this repository's own combined board command sum -- the write
 four ("Cardano.KERI.Deployment.CLI") and the read-only \"list\"
 ("Cardano.KERI.Deployment.Verify") were one type before this ticket
-(EDGE-240-04 now forbids that: 'BoardListSettings' carries a Koios token,
+(that is now forbidden: 'BoardListSettings' carries a Koios token,
 so write-composition cannot type it, let alone dispatch it). Composed here,
 exactly as the top-level 'Instructions'\/'Opt.HasParser' block just above
 already composes the top-level command list from several modules' leaf
@@ -262,7 +265,7 @@ withRegistryMode opener resolver flags common aid firstDeployment =
 {- | Select exactly one backend (FR-5) and render its answer or its closed
 error. Checkpoint\/board manifest loading is deferred into the local\/Koios
 constructor closures alone: the installed @--endpoint@ shortcut needs
-neither file and must not require a checkout to run (NOTE-032).
+neither file and must not require a checkout to run.
 -}
 runBackendStatusCLI :: BackendSettings -> IO ()
 runBackendStatusCLI settings = do

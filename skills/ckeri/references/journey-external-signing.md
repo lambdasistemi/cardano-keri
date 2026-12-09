@@ -1,6 +1,6 @@
 # Sign outside the run: stage a bundle, then Singular signs and sends it
 
-Sources: `ckeri registry <command> --help` ("a write needs --koios-url, --network-magic and a signer: --vault FILE (recommended), or --wallet-address ADDR with --bundle FILE, or --wallet-skey FILE"); the demo run (`demo-452.md`). **Signing and sending belong to Singular and are written up in its own skill, `skills/singular` in lambdasistemi/singular (`references/sign-and-submit.md`): load that skill for them; this page does not repeat it.**
+Sources: the usage a registry command prints when it is refused for a missing setting (the registry commands have no help text; "a write needs --koios-url, --network-magic and a signer: --vault FILE (recommended), or --wallet-address ADDR with --bundle FILE, or --wallet-skey FILE"); the demo run (`demo-452.md`). **Signing and sending belong to Singular and are written up in its own skill, `skills/singular` in lambdasistemi/singular (`references/sign-and-submit.md`): load that skill for them; this page does not repeat it.**
 
 Use this route when the person wants to see what is signed before signing, or signs on another machine.
 

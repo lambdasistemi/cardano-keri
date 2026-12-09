@@ -1,6 +1,6 @@
 {- |
 Module      : Cardano.KERI.CLI.Backend.Local
-Description : #177 Slice 1 local RocksDB backend adapter
+Description : Local RocksDB backend adapter
 
 FR-2: payload and @as_of_slot@ come from one @kv-transactions@ transaction —
 'Cardano.KERI.Indexer.Query.Tx.watchabilityTx' already reads the checkpoint
@@ -12,7 +12,6 @@ slice, so there is no honest lag to report (never a fabricated zero).
 -}
 module Cardano.KERI.CLI.Backend.Local (mkLocalBackend, openLocalBackend) where
 
-import Cardano.KERI.AID.CESR (Primitive (SelfAddressing), parsePrimitive, qb64Aid, qb64Verkey)
 import Cardano.KERI.AID.Checkpoint.Datum (KeyStateView (..))
 import Cardano.KERI.CLI.Backend (
     BackendError (..),
@@ -53,6 +52,7 @@ import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Database.KV.Transaction (RunTransaction (..))
+import KERI.CESR (Primitive (SelfAddressing), parsePrimitive, qb64Aid, qb64Verkey)
 
 mkLocalBackend :: QueryHandle cf op -> QueryBackend
 mkLocalBackend handle =

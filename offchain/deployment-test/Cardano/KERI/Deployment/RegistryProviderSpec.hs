@@ -12,7 +12,7 @@ module Cardano.KERI.Deployment.RegistryProviderSpec (spec) where
 import Cardano.Crypto.Hash (hashFromBytes)
 import Cardano.KERI.Deployment.Koios.Submission (Handoff (..), HandoffResult (..), renderHandoff)
 import Cardano.KERI.Deployment.Registry.Provider
-import Cardano.KERI.Deployment.RegistryCommandSpec (capturing)
+import Cardano.KERI.TestSupport.Capture (capturing)
 import Cardano.Ledger.Hashes (unsafeMakeSafeHash)
 import Cardano.Ledger.TxIn (TxId (..))
 import Control.Monad (forM_)

@@ -47,12 +47,7 @@ precise failure mode the three prior submissions kept shipping.
 -}
 module Cardano.KERI.Indexer.PublicSurfaceSpec (spec) where
 
-import Cardano.KERI.ChainQuery.Interpreter (
-    ChainQueryInterpreter,
-    chainQueryInterpreter,
-    runChainQuery,
-    runChainQueryResultSnapshot,
- )
+import Cardano.KERI.ChainQuery.Interpreter (ChainQueryInterpreter, runChainQuery, runChainQueryResultSnapshot)
 import Cardano.KERI.ChainQuery.Koios (
     koiosBoardCatalog,
     koiosCurrentCheckpoint,
@@ -71,17 +66,7 @@ import Cardano.KERI.ChainQuery.Registration (
     RegistrationQueryRequest (..),
     runRegistrationSnapshot,
  )
-import Cardano.KERI.ChainQuery.Types (
-    ActiveCheckpoint,
-    BoardLocator (..),
-    ChainAssetUtxo,
-    ChainQueryError (..),
-    CheckpointLocator (..),
-    ColdOr (Cold),
-    OutputLocator (..),
-    QuerySource (SourceLocal),
-    SnapshotConsistency (AtomicLocal),
- )
+import Cardano.KERI.ChainQuery.Types (ActiveCheckpoint, BoardLocator (..), ChainAssetUtxo, ChainQueryError (..), CheckpointLocator (..), OutputLocator (..))
 import Cardano.KERI.Compiler.ExportSurface (
     ExportKind (..),
     PublicExport (..),
@@ -98,6 +83,7 @@ import Cardano.KERI.Indexer.ChainQuery (
     runLocalRegistrationSnapshot,
  )
 import Cardano.KERI.SurfaceFixture.ByteZero (commentTrapExport)
+import Cardano.KERI.TestSupport.ChainQuery (loggingInterpreter)
 import Cardano.Node.Client.UTxOIndexer.Columns (Cols)
 import Cardano.Node.Client.UTxOIndexer.Indexer (withInMemoryIndexerRunner)
 import Codec.Binary.Bech32 qualified as Bech32
@@ -291,8 +277,8 @@ spec =
                     (\signature -> supplyingStoreBackedInterpreter signature `shouldBe` True)
 
             it "#266 T266-S1-04 fail-closed control: a module whose declaration begins at BYTE ZERO is enumerated, not silently emptied (submission-5 audit finding 1) -- and the omission was never synthetic, because a really Cabal-exposed byte-zero module also has exports" $ do
-                signatures <- exportedSignaturesOf "Cardano.KERI.AID.CESR"
-                map fst signatures `shouldContainName` "parsePrimitive"
+                signatures <- exportedSignaturesOf "Cardano.KERI.AID.Ed25519"
+                map fst signatures `shouldContainName` "verifyEd25519"
                 withCompilerExportSession $ \session -> do
                     values <- publicValuesOf session fixtureByteZeroModule
                     values `shouldNotBe` []
@@ -715,23 +701,6 @@ countingRunner counter runner =
             atomicModifyIORef' counter (\n -> (n + 1, ()))
             runTransaction runner transaction
         }
-
--- | A call-logging interpreter: every handler records its own name.
-loggingInterpreter :: IORef [String] -> ChainQueryInterpreter IO
-loggingInterpreter calls =
-    chainQueryInterpreter
-        (\_ _ -> observed "currentCheckpoint" (Right Nothing))
-        (\_ -> observed "liveCheckpoints" (Right []))
-        (\_ -> observed "referenceScripts" (Right []))
-        (\_ -> observed "boardCatalog" (Right []))
-        (\_ -> observed "boardCatalogWithOutputs" (Right []))
-        (\_ -> observed "payerUtxos" (Right []))
-        (\_ -> observed "outputAt" (Left (UnsupportedOperation "unexpected test effect")))
-        (observed "storeWatermark" (Right Cold))
-        SourceLocal
-        AtomicLocal
-  where
-    observed label result = modifyIORef' calls (<> [label]) >> pure result
 
 -- ---------------------------------------------------------------------------
 -- The compiled regression fixtures (#266 INV-266-REGRESSIONS, T266-S1-04, T266-S1-05)

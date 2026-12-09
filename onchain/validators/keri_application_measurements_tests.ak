@@ -31,6 +31,22 @@ use cardano_keri/checkpoint/observer.{
   ObserverClaim, ObserverEnvelope, observe_advance, observe_register,
 }
 use cardano_keri/checkpoint/registration_vectors as vec
+use cardano_keri/testing/keri_application_connected.{
+  booking_floor, checkpoint_min_ada, connected_fold, connected_request, d_reg,
+  floor, freeze_bond, hash_proof_policy, observer_floor, premium,
+}
+use cardano_keri/testing/keri_application_fixture.{
+  creation, genesis, keri, template_input,
+}
+use cardano_keri/testing/keri_application_requests.{
+  Booking, Fold, application, booking, booking_tx, checkpoint_hash, fold,
+  fold_tx, holding_output, pending_reference, reference, registry, return_tx,
+  returned, termination, termination_booking, termination_booking_tx,
+  termination_tx,
+}
+use cardano_keri/testing/registry_fixture.{
+  active_name_of_key, application_policy, registry_name, state_policy,
+}
 use checkpoint_observer
 use checkpoint_register
 use freeze_fixture.{
@@ -38,20 +54,6 @@ use freeze_fixture.{
   network_id,
 }
 use keri_application
-use keri_application_connected.{
-  booking_floor, checkpoint_min_ada, connected_fold, connected_request, d_reg,
-  floor, freeze_bond, hash_proof_policy, observer_floor, premium,
-}
-use keri_application_fixture.{creation, genesis, keri, template_input}
-use keri_application_requests.{
-  Booking, Fold, application, booking, booking_tx, checkpoint_hash, fold,
-  fold_tx, holding_output, pending_reference, reference, registry, return_tx,
-  returned, termination, termination_booking, termination_booking_tx,
-  termination_tx,
-}
-use registry_fixture.{
-  active_name_of_key, application_policy, registry_name, state_policy,
-}
 use topup_fixture.{topup_redeemer}
 
 fn run_mint(

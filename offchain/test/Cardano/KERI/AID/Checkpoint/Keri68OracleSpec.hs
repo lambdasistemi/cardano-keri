@@ -28,7 +28,6 @@ module Cardano.KERI.AID.Checkpoint.Keri68OracleSpec (spec) where
 
 import Cardano.Crypto.Hash (Blake2b_256, digest)
 import Cardano.KERI.AID.Blake3.Checkpoint (blake3Hash)
-import Cardano.KERI.AID.CESR (qb64Verkey)
 import Cardano.KERI.AID.Checkpoint.FixtureLoader (
     arrayField,
     decodeHex,
@@ -50,6 +49,7 @@ import Data.Proxy (Proxy (..))
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
+import KERI.CESR (qb64Verkey)
 import Test.Hspec (Spec, describe, it, runIO, shouldBe)
 
 -- | Which events and rotations to check, per committed fixture.

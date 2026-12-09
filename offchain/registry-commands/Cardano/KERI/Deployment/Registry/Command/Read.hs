@@ -20,7 +20,6 @@ module Cardano.KERI.Deployment.Registry.Command.Read (
     renderReadback,
 ) where
 
-import Cardano.KERI.AID.CESR (Primitive (..), parsePrimitive, qb64Aid)
 import Cardano.KERI.AID.Release (ReleaseIdentity (..))
 import Cardano.KERI.Deployment.KEL (replayJointExport)
 import Cardano.KERI.Deployment.Koios.RegistryRuntime (
@@ -69,6 +68,7 @@ import Data.Maybe (fromMaybe, isJust)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
+import KERI.CESR (Primitive (..), parsePrimitive, qb64Aid)
 import OptEnvConf qualified as Opt
 import Singular.CLI.FlagGroup (Signer (..))
 import Singular.CLI.RegistryReading (completeRegistry)

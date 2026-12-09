@@ -18,6 +18,7 @@ module CheckpointTxBuilder (
     CheckpointInput (..),
     RejectionEvidence,
     stagedCheckpointDevnet,
+    stagedProtectedCheckpointDevnet,
     stagedCheckpointDevnetSocket,
     advanceRejection,
     hashProofMintOldCostRejection,
@@ -39,6 +40,9 @@ module CheckpointTxBuilder (
     registryExternalJourney,
     registryExternalAdvanceJourney,
     largeDenominatorJourney,
+    referenceInputMarginsRotationFixture,
+    referenceInputMarginsRotationLargest,
+    referenceInputMarginsFreeze,
     spellingExportJourney,
     productionRegisterAdvanceScenario,
     productionRegisterConvictScenario,
@@ -59,6 +63,7 @@ module CheckpointTxBuilder (
 
 import E2E.Checkpoint.Builders
 import E2E.Checkpoint.Devnet
+import E2E.Checkpoint.ReferenceInputMargins
 import E2E.Checkpoint.Scenarios
 import E2E.Checkpoint.TopUp
 import E2E.Registry.Denominators

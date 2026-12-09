@@ -9,6 +9,11 @@ Description : The largest denominators the 1,024-byte event cap admits
 -}
 module E2E.Registry.Denominators (
     largeDenominatorJourney,
+    syntheticSigners,
+    publicKeyOf,
+    syntheticThresholdText,
+    syntheticThreshold,
+    largestSyntheticDigits,
 ) where
 
 import Cardano.Crypto.DSIGN (SignKeyDSIGN, deriveVerKeyDSIGN, rawSerialiseVerKeyDSIGN)

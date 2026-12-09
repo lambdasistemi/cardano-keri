@@ -51,8 +51,10 @@ review surface.
 ## Sign with the current KLI controller
 
 Keripy 1.3.5's text-signing command cannot preserve arbitrary binary CBOR.
-The repository helper loads the existing KLI habitat and signs the exact
-package bytes without exporting the controller's private key:
+The repository helper `scripts/kli-sign-close.py` loaded the existing KLI habitat and
+signed the exact package bytes without exporting the controller's private key. It was
+removed from the tree together with `ckeri close`; the commit before its removal
+(`51d99ee1e^`) holds it:
 
 ```console
 $ scripts/kli-sign-close.py \

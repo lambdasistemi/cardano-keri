@@ -18,7 +18,7 @@ build-type:    Simple
 
 -- Committed keripy oracle fixtures, read hermetically by the unit-tests
 -- Keri68OracleSpec via Paths_cardano_keri (getDataFileName).
--- #240 N-045: exact byte copies of root deploy/preprod/*.json, hermetic
+-- Exact byte copies of root deploy/preprod/*.json, hermetic
 -- register-preflight fixtures (read by LocalRegistryStoreSpec and RegistryAwareDeploymentSpec; the offchain
 -- flake's `${./.}` store source cannot contain its repository-parent
 -- deploy/ directory). Named explicitly, not folded into an unrelated
@@ -110,7 +110,7 @@ library
 -- #257: provider-neutral chain-query algebra. Owns the minimal free query
 -- program, locators, promoted shared result types, watermark, and errors.
 -- No HTTP, RocksDB, node runtime, URL, token, or executable-setting
--- responsibility (MOD-257-QUERY). See specs/257-query-algebra/plan.md.
+-- responsibility. See specs/257-query-algebra/plan.md.
 library chain-query
   import:           warnings
   visibility:       public
@@ -149,8 +149,8 @@ library chain-query
     Cardano.KERI.ChainQuery.Types
 
 -- #257: provider-neutral builder component. Depends only on chain-query for
--- resolved domain values (EDGE-257-01); no Koios, RocksDB, node runtime, or
--- HTTP client dependency (INV-257-BUILDER, RQ-257-10).
+-- resolved domain values; no Koios, RocksDB, node runtime, or
+-- HTTP client dependency.
 library deployment
   import:           warnings
   visibility:       public
@@ -410,7 +410,7 @@ library indexer
   other-modules:    Paths_cardano_keri
   autogen-modules:  Paths_cardano_keri
 
--- #257: the concrete Koios interpreter (MOD-257-KOIOS). Owns the legacy
+-- #257: the concrete Koios interpreter. Owns the legacy
 -- Koios HTTP client, endpoint response decoding, configuration, operation
 -- translation, and the explicit sequential/non-atomic consistency claim.
 -- Depends downstream on chain-query and (for neutral decoders only, never
@@ -433,16 +433,16 @@ library chain-query-koios
 
   exposed-modules:  Cardano.KERI.ChainQuery.Koios
 
--- #240 (MOD-240-WRITE-COMPOSITION): the provider-free write-composition
+-- #240: the provider-free write-composition
 -- boundary. Owns every transaction-building write command (deploy/register/
 -- advance/endpoint-board deploy-post-update-retire); obtains chain
 -- state and observes settlement only through the local follower/indexer
--- tier ("indexer"), never "chain-query-koios"/http-conduit
--- (INV-240-NOPROVIDER). "cli" depends on this component, never the reverse
--- (EDGE-240-02) -- read-only manifest verification and endpoint-board
--- listing stay in "cli" via "Cardano.KERI.Deployment.Verify" instead
--- (EDGE-240-04). Formerly `Cardano.KERI.Deployment.CLI` living inside `cli`
--- (#257 MOD-257-COMPOSITION); relocated here so the component graph itself,
+-- tier ("indexer"), never "chain-query-koios"/http-conduit.
+-- "cli" depends on this component, never the reverse;
+-- read-only manifest verification and endpoint-board
+-- listing stay in "cli" via "Cardano.KERI.Deployment.Verify" instead.
+-- Formerly `Cardano.KERI.Deployment.CLI` living inside `cli`;
+-- relocated here so the component graph itself,
 -- not a source convention, enforces the boundary (plan.md "Dependency
 -- direction").
 library write-composition
@@ -524,7 +524,7 @@ library key-source
 
   exposed-modules:  Cardano.KERI.Deployment.RegistryKeySource
 
--- #266 T266-S1-04/T266-S1-05: compiled regression fixtures for the
+-- #266: compiled regression fixtures for the
 -- public-surface guard. These are export SHAPES -- byte-zero module
 -- declarations, nested block comments carrying fake headers, `module` in
 -- prose and in string literals, a record field whose type continues past its
@@ -590,16 +590,16 @@ library test-support
     Cardano.KERI.TestSupport.ChainQuery
     Cardano.KERI.TestSupport.Indexer
 
--- #177 Slice 1: the production `ckeri status` backend seam. Depends on both
+-- #177: the production `ckeri status` backend seam. Depends on both
 -- `deployment` (Koios/manifest/endpoint-board reuse) and `indexer` (the local
 -- transactional query engine) — acyclic since neither of those depends back
 -- on this library. See specs/177-backends/plan.md.
--- #257 MOD-257-COMPOSITION: the downstream CLI component owns provider
+-- The downstream CLI component owns provider
 -- construction/selection and registration orchestration.
 -- #240: the write-command surface itself (formerly
--- Cardano.KERI.Deployment.CLI) now lives in "write-composition"
--- (EDGE-240-02); this component only composes it with its own read-only
--- backend seam and "Cardano.KERI.Deployment.Verify" (EDGE-240-04).
+-- Cardano.KERI.Deployment.CLI) now lives in "write-composition";
+-- this component only composes it with its own read-only
+-- backend seam and "Cardano.KERI.Deployment.Verify".
 library cli
   import:           warnings
   visibility:       public
@@ -815,7 +815,7 @@ test-suite deployment-tests
   ghc-options:      -threaded
   autogen-modules:  Paths_cardano_keri
 
--- #181 Slice 2B: focused in-process Publisher migration proofs. The
+-- #181: focused in-process Publisher migration proofs. The
 -- focused executable enforces a non-zero Hspec example count, so a stale
 -- matcher fails closed. Gate-visible recipe name: publisher-path-check.
 -- The source census of version remnants (scan, self-test) and the emission of the register's identity: tools that read the live blueprint fixture the
@@ -882,7 +882,7 @@ test-suite publisher-migration-tests
     , process
     , text
 
--- #181 Slice 2C: focused in-process Registration migration proofs. Mirrors
+-- #181: focused in-process Registration migration proofs. Mirrors
 -- publisher-migration-tests: the focused executable enforces a non-zero
 -- Hspec example count, so a stale matcher fails closed. Gate-visible recipe
 -- name: registration-path-check.
@@ -1001,7 +1001,7 @@ test-suite indexer-tests
 
   autogen-modules:  Paths_cardano_keri
 
--- #177 Slice 1: focused adapter/parser/dispatch contract tests for
+-- #177: focused adapter/parser/dispatch contract tests for
 -- `cardano-keri:cli`. This is `just backend-check`'s focused command.
 test-suite cli-tests
   import:           warnings
@@ -1105,10 +1105,10 @@ test-suite chain-query-tests
     , text
     , time
 
--- #240 T240-S1-03: atomicity + reference-derivation RED, entirely through
+-- #240: atomicity + reference-derivation proofs, entirely through
 -- EXISTING compiled interfaces (localInterpreter/runChainQuery/
 -- referenceScripts) so it compiles and runs unconditionally alongside the
--- base-oracle capture suites (N-007). Isolated from local-settlement-tests
+-- base-oracle capture suites. Isolated from local-settlement-tests
 -- below so neither suite's outcome can affect the other's compile step.
 test-suite local-write-path-tests
   import:           warnings
@@ -1359,7 +1359,7 @@ executable gen-deposit-vectors
     , plutus-core
     , plutus-tx
 
--- #254 S254-1A: the sole source of the shared migration-type parity
+-- #254: the sole source of the shared migration-type parity
 -- fixtures. Emits both the inputs and the expected encodings, so the Aiken
 -- suite cannot silently assert against material this generator never saw.
 executable gen-migration-types-vectors
@@ -1375,11 +1375,11 @@ executable gen-migration-types-vectors
     , plutus-core
     , plutus-tx
 
--- #254 S254-E: the entitlement-layer parity vectors. Unlike the #271
+-- #254: the entitlement-layer parity vectors. Unlike the #271
 -- component's independent oracle, this generator imports the production
 -- mirror: what it proves is that the shipped Haskell and the shipped Aiken
 -- agree on the canonical enforcement-evidence digest and on the shared
--- matcher's verdict, which is the seam DATA-INV-271-02 leaves open.
+-- matcher's verdict, which is the seam the commitment leaves open.
 executable gen-bounty-entitlement-vectors
   import:           warnings
   default-language: GHC2021
@@ -1427,6 +1427,7 @@ test-suite e2e-tests
     ConsumerE2ESpec
     E2E.Checkpoint.Builders
     E2E.Checkpoint.Devnet
+    E2E.Checkpoint.ReferenceInputMargins
     E2E.Checkpoint.Scenarios
     E2E.Checkpoint.TopUp
     E2E.Registry.Denominators
@@ -1436,6 +1437,7 @@ test-suite e2e-tests
     E2E.Registry.Termination
     FollowerE2ESpec
     Paths_cardano_keri
+    ReferenceInputMarginsE2ESpec
     RegistryDeployE2ESpec
 
   build-depends:
@@ -1458,6 +1460,7 @@ test-suite e2e-tests
     , cardano-ledger-conway
     , cardano-ledger-core
     , cardano-ledger-mary
+    , cardano-ledger-shelley
     , cardano-node-clients
     , cardano-node-clients:devnet
     , cardano-node-clients:utxo-indexer-lib

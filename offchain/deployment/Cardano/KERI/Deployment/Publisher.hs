@@ -5,7 +5,7 @@
 Module      : Cardano.KERI.Deployment.Publisher
 Description : Publish applied scripts through the in-process transaction runtime and wait for settlement
 
-#181 Slice 2B: the publisher no longer shells out to an external CLI for
+The publisher no longer shells out to an external CLI for
 UTxO query, transaction build, signing, transaction-id derivation, or
 submission. It composes the shared in-process kernel
 ('Cardano.KERI.Deployment.TransactionRuntime.runTransactionBuild') over a

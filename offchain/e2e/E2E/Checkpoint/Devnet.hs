@@ -18,7 +18,9 @@ module E2E.Checkpoint.Devnet (
     scriptFee,
     pollAttempts,
     stagedCheckpointDevnet,
+    stagedProtectedCheckpointDevnet,
     stagedCheckpointDevnetSocket,
+    registerObserverStakeCredential,
     resolveAttestedBlueprintPath,
     assertGenesisAdmitsValidityWindow,
     mkCheckpointEnvAttested,
@@ -301,7 +303,16 @@ pollAttempts :: Int
 pollAttempts = 40
 
 stagedCheckpointDevnet :: (CheckpointEnv -> IO ()) -> IO ()
-stagedCheckpointDevnet action = do
+stagedCheckpointDevnet = stagedCheckpointDevnetWith checkpointJourneyTerms
+
+{- | The same chain with a protected registry: the terms of the checkpoint journeys with the bound of equivocating witnesses set to one, as the
+product deploys it (the registry holds its authenticated configuration, and every move reads it and carries the joint witness evidence).
+-}
+stagedProtectedCheckpointDevnet :: (CheckpointEnv -> IO ()) -> IO ()
+stagedProtectedCheckpointDevnet = stagedCheckpointDevnetWith checkpointJourneyTerms{registryMaxEquivocators = Just 1}
+
+stagedCheckpointDevnetWith :: RegistryTerms -> (CheckpointEnv -> IO ()) -> IO ()
+stagedCheckpointDevnetWith terms action = do
     hSetBuffering stdout LineBuffering
     hSetBuffering stderr LineBuffering
     blueprintPath <- resolveAttestedBlueprintPath
@@ -309,7 +320,7 @@ stagedCheckpointDevnet action = do
     withinSecs 600 "checkpoint withDevnet"
         $ withDevnetConfig
             defaultDevnetConfig{devnetTargetPV = PV11}
-        $ \lsq ltxs -> setupCheckpointEnv blueprintPath lsq ltxs action
+        $ \lsq ltxs -> setupCheckpointEnv terms blueprintPath lsq ltxs action
 
 {- | Like 'stagedCheckpointDevnet' but also hands the caller the devnet's real
 N2C socket path, needed by a consumer that brings its own client up against
@@ -336,7 +347,7 @@ stagedCheckpointDevnetSocket action = do
                 client <- async $ runNodeClient devnetMagic sock lsq ltxs
                 ( do
                         enactPV11Transition lsq ltxs
-                        setupCheckpointEnv blueprintPath lsq ltxs (action sock)
+                        setupCheckpointEnv checkpointJourneyTerms blueprintPath lsq ltxs (action sock)
                     )
                     `finally` cancel client
 
@@ -377,8 +388,8 @@ assertGenesisAdmitsValidityWindow variable = do
             )
 
 setupCheckpointEnv ::
-    FilePath -> LSQChannel -> LTxSChannel -> (CheckpointEnv -> IO a) -> IO a
-setupCheckpointEnv blueprintPath lsq ltxs action = do
+    RegistryTerms -> FilePath -> LSQChannel -> LTxSChannel -> (CheckpointEnv -> IO a) -> IO a
+setupCheckpointEnv terms blueprintPath lsq ltxs action = do
     let provider = mkN2CProvider lsq
     assertPV11Enacted provider
     assertLivePv11Boundary provider
@@ -388,7 +399,7 @@ setupCheckpointEnv blueprintPath lsq ltxs action = do
             queryUTxOs provider (seedAddress genesisAddr)
     seed <- requireJust "the registry seed output is absent" (listToMaybe seedUtxos)
     assertGenesisAdmitsValidityWindow "E2E_GENESIS_DIR"
-    attested <- mkCheckpointEnvAttested checkpointJourneyTerms blueprintPath lsq ltxs (fst seed)
+    attested <- mkCheckpointEnvAttested terms blueprintPath lsq ltxs (fst seed)
     let env = attested{envWideValiditySlots = checkpointValiditySlots}
     verifyRegisterScriptSizes env
     _ <- registerLifecycleStakeCredential env

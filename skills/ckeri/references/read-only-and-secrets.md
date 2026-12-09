@@ -18,7 +18,7 @@ Only the ones that print usage or a version and nothing else (`kli version` is o
 
 | command | why | source |
 |---|---|---|
-| `ckeri --help`, `ckeri <command> --help`, `ckeri registry <command> --help`, `singular --help`, `singular <command> --help`, `ckeri --version`, `singular --version` | prints usage or the version; checked: with a log file, a trace file sink and an unreadable token file all set in the environment, none is created or opened | the help text itself |
+| `ckeri --help`, `ckeri <command> --help`, `singular --help`, `singular <command> --help`, `ckeri --version`, `singular --version` | prints usage or the version; checked: with a log file, a trace file sink and an unreadable token file all set in the environment, none is created or opened | the help text itself |
 
 In run mode the person has asked you to run their journey, so you run the commands of the journey, reads included, with their settings; the never list holds the same.
 
@@ -27,7 +27,7 @@ Nothing else is on the list. In particular these are **not** on it; give them to
 
 | command | why not |
 |---|---|
-| `ckeri registry deploy`, `register`, `fold`, `advance`, `return` | each builds and stages or sends transactions; with `--bundle FILE` it writes the bundle, and with a signer it spends. They are read as writes by Singular (`ckeri registry` writes need a signer, `ckeri registry <command> --help`). |
+| `ckeri registry deploy`, `register`, `fold`, `advance`, `return` | each builds and stages or sends transactions; with `--bundle FILE` it writes the bundle, and with a signer it spends. They are read as writes by Singular (`ckeri registry` writes need a signer; the registry commands have no help text, and a `--help` on a registry line is read as a line of that command, refused for what it lacks, exit 2, and a complete line with it is a write). |
 | `singular wallet create` | writes a new vault file and asks for a passphrase |
 | `singular wallet address`, `singular wallet sign` | open the vault, so they need its passphrase: secret material is in play (the help of `singular wallet address`, the help of `singular wallet sign`) |
 | `singular submit` | sends the signed bundle (the help of `singular submit`) |

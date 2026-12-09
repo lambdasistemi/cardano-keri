@@ -4,22 +4,24 @@ Sources: the help of `singular submit` ("Output and exit status"), the help of `
 
 ## Exit codes of a write
 
-`ckeri registry` writes run through Singular's write path and end with the exit status of the outcome class their receipt names (the help of `singular submit`):
+`ckeri registry` writes run through Singular's write path and end with the exit status of the outcome class their receipt names (the help of `singular submit`).
 
-| status | class | meaning |
+**The class is on the screen, so the exit status is never asked for.** At a terminal every write prints, as the first line of its summary (under the progress lines, before `reason:` and `receipt:`), `registry <command> <class> (<seconds> s)`, for instance `registry deploy success (20.7 s)` or `registry fold client-refusal (5.8 s)`; the class on that line is the exit status in words, as the table gives it (read from the source of Singular's receipt, where the class names and their statuses are one table, and observed on successes and on refusals). The advisor reads that line from the pasted output and never asks the person for `echo $?`. When the output is not a terminal (piped or redirected) the whole receipt is printed as JSON instead, and its `outcome` field names the same class. Other outcomes are text too: a command line the parser refused (status 2) prints the usage and a line starting `ckeri:`, and `ckeri checkpoint`, `ckeri status` and the `singular wallet` commands print their refusal as a line starting `ckeri:` or `singular:` (status 1). The one outcome that prints nothing is the success of `singular wallet sign`: it writes one `.witness` file per transaction and says nothing, so the check is `ls` of the directory named by `--out` (the help of `singular wallet sign`; the signing step itself is in `journey-external-signing.md`).
+
+| status | class on the summary line | meaning |
 |---|---|---|
-| 0 | success | done |
-| 2 | command line refused | a flag or a value was refused by the parser: read the usage it printed |
-| 10 | refused before anything was sent | the command refused by name; nothing was staged, signed or sent (the usual refusal) |
-| 11 | refused by the ledger | the chain's ledger refused a transaction |
-| 12 | node unavailable | the provider could not be reached or answered with an error |
-| 13 | timeout | |
-| 14 | stale state | |
-| 15 | partial | something was sent and the run stopped: nothing is sent again by the command; follow `koios-recovery.md` |
-| 16 | another writer | |
-| 17 | proof missing | |
-| 18 | proof inconsistent | |
-| 19 | waiting for signatures | the bundle was staged for an outside signer (`journey-external-signing.md`): expected, not an error |
+| 0 | `success` | done |
+| 2 | (no summary line: the usage is printed) | a flag or a value was refused by the parser: read the usage it printed |
+| 10 | `client-refusal` | the command refused by name; nothing was staged, signed or sent (the usual refusal) |
+| 11 | `ledger-refusal` | the chain's ledger refused a transaction |
+| 12 | `node-unavailable` | the provider could not be reached or answered with an error |
+| 13 | `timeout` | |
+| 14 | `stale-state` | |
+| 15 | `partial` | something was sent and the run stopped: nothing is sent again by the command; follow `koios-recovery.md` |
+| 16 | `concurrent-writer` | another writer |
+| 17 | `proof-missing` | |
+| 18 | `proof-inconsistent` | |
+| 19 | `waiting-for-signatures` | the bundle was staged for an outside signer (`journey-external-signing.md`): expected, not an error |
 
 `singular wallet sign`: 0 success, 1 bundle refused, 2 command line refused. `ckeri checkpoint` and `status` print a refusal and exit 1 when they cannot read.
 

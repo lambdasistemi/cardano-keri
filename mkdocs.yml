@@ -107,7 +107,7 @@ nav:
       - No owner exit: user/reopen-revival.md
       - Hunters: user/hunters.md
       - Consumer checklist: user/consumer-checklist.md
-      - Query status through local, endpoint, or Koios: user/status-backends.md
+      - Read a registry checkpoint: user/status-backends.md
   - Architecture:
       - Follow one identity: architecture/follow-one-identity.md
       - Overview: architecture/overview.md

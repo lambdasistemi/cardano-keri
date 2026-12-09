@@ -4,7 +4,7 @@
 
 {- |
 Module      : Cardano.KERI.Deployment.CLI
-Description : opt-env-conf command surface and execution for ckeri
+Description : opt-env-conf command surface and execution of the endpoint-board write commands (@board deploy@, @post@, @update@, @retire@)
 -}
 module Cardano.KERI.Deployment.CLI (
     DeploySettings (..),
@@ -17,9 +17,9 @@ module Cardano.KERI.Deployment.CLI (
 
     -- * Reused by "Cardano.KERI.CLI" to compose the top-level and board
 
-    -- command trees (#240: "Cardano.KERI.CLI" also composes
+    -- command trees ("Cardano.KERI.CLI" also composes
     -- "Cardano.KERI.Deployment.Verify"'s read-only leaves alongside these;
-    -- this module has no edge to that provider-owning module, EDGE-240-04).
+    -- this module has no edge to that provider-owning module).
     deploySettingsParserWithOut,
     boardPostSettingsParser,
     boardUpdateSettingsParser,
@@ -34,9 +34,8 @@ module Cardano.KERI.Deployment.CLI (
     runBoardRetire,
     runBoardRetireWith,
 
-    -- * A-013 repair: the swappable local\/live brackets (T240-S1-14 audit
+    -- * The swappable local\/live brackets, reused by "Cardano.KERI.Indexer.LocalWritePathSpec"'s
 
-    -- finding 1), reused by "Cardano.KERI.Indexer.LocalWritePathSpec"'s
     -- production-entrypoint proof.
     LocalOpener,
     LiveOpener,
@@ -122,8 +121,7 @@ import Data.Time.Format (defaultTimeLocale, formatTime)
 import OptEnvConf qualified as Opt
 import System.Directory (doesDirectoryExist)
 
-{- | A-013 repair (T240-S1-14 audit finding 1): the local-store bracket
-every write verb's @run*With@ entrypoint takes as a swappable parameter,
+{- | The local-store bracket every write verb's @run*With@ entrypoint takes as a swappable parameter,
 matching 'Cardano.KERI.Indexer.ChainQuery.withLocalQueryScope''s own type
 exactly -- production passes 'withLocalQueryScope' itself
 (@run* = run*With withLocalQueryScope withLiveContext@, as 'runBoardPost'\/'runBoardPostWith'
@@ -136,7 +134,7 @@ which cannot detect a bypass, a raw second acquisition, or a dropped call.
 type LocalOpener =
     forall a. LocalSettings -> (forall cf op. LocalQueryScope cf op -> IO a) -> IO a
 
-{- | A-013 repair: the live-node bracket every submitting write verb's
+{- | The live-node bracket every submitting write verb's
 @run*With@ entrypoint takes as a swappable parameter, matching
 'Cardano.KERI.Deployment.LiveRuntime.withLiveContext''s own type exactly --
 production passes 'withLiveContext' itself; a compiled test passes a stub
@@ -148,11 +146,11 @@ times.
 type LiveOpener =
     forall a. LiveConfig -> (TxId -> IO ()) -> (LiveContext -> IO a) -> IO a
 
-{- | #240: no 'ManifestVerify'\/'BoardList' constructor here (moved to
+{- | No 'ManifestVerify'\/'BoardList' constructor here (moved to
 "Cardano.KERI.Deployment.Verify", the provider-owning module) -- every
 constructor left is a write verb. "Cardano.KERI.CLI" composes this with
 'Cardano.KERI.Deployment.Verify.runVerify' itself; this module never
-imports that module (EDGE-240-04: no write-composition -> provider-owning
+imports that module (no write-composition -> provider-owning
 edge).
 -}
 data BoardInstructions
@@ -310,13 +308,12 @@ deploySettingsParserWithOut defaultOut = do
             (Just 600)
     pure DeploySettings{..}
 
-{- | #240: this module builds no combined \"board\" command parser of its
+{- | This module builds no combined \"board\" command parser of its
 own any more -- "Cardano.KERI.CLI" composes the four write leaves below
 ('deploySettingsParserWithOut', 'boardPostSettingsParser',
 'boardUpdateSettingsParser', 'boardRetireSettingsParser') together with
 "Cardano.KERI.Deployment.Verify"'s read-only \"list\" leaf under the one
-installed @board@ command tree, so no provider edge is needed here
-(EDGE-240-04).
+installed @board@ command tree, so no provider edge is needed here.
 -}
 boardTransactionSettingsParser :: Opt.Parser BoardTransactionSettings
 boardTransactionSettingsParser = do
@@ -529,7 +526,7 @@ withMaybeDefault :: (Show a) => Maybe a -> Opt.Parser a -> Opt.Parser a
 withMaybeDefault defaultValue parser =
     maybe parser (`Opt.withDefault` parser) defaultValue
 
-{- | #240: no 'ManifestVerify'\/'BoardList' case -- both moved to
+{- | No 'ManifestVerify'\/'BoardList' case -- both moved to
 "Cardano.KERI.Deployment.Verify"; "Cardano.KERI.CLI" dispatches them
 directly, never through this function.
 -}
@@ -543,7 +540,7 @@ runBoard = \case
 runBoardDeploy :: DeploySettings -> IO ()
 runBoardDeploy = runBoardDeployWith withLocalQueryScope withLiveContext
 
--- | A-013 repair (T240-S1-14 audit finding 1): see 'LocalOpener' and 'LiveOpener'.
+-- | See 'LocalOpener' and 'LiveOpener'.
 runBoardDeployWith :: LocalOpener -> LiveOpener -> DeploySettings -> IO ()
 runBoardDeployWith openLocalScope openLiveContext settings = do
     unless
@@ -589,7 +586,7 @@ runBoardDeployWith openLocalScope openLiveContext settings = do
 runBoardPost :: BoardPostSettings -> IO ()
 runBoardPost = runBoardPostWith withLocalQueryScope withLiveContext
 
--- | A-013 repair (T240-S1-14 audit finding 1): see 'LocalOpener' and 'LiveOpener'.
+-- | See 'LocalOpener' and 'LiveOpener'.
 runBoardPostWith :: LocalOpener -> LiveOpener -> BoardPostSettings -> IO ()
 runBoardPostWith openLocalScope openLiveContext settings = do
     let transaction = boardPostTransaction settings
@@ -626,7 +623,7 @@ runBoardPostWith openLocalScope openLiveContext settings = do
 runBoardUpdate :: BoardUpdateSettings -> IO ()
 runBoardUpdate = runBoardUpdateWith withLocalQueryScope withLiveContext
 
--- | A-013 repair (T240-S1-14 audit finding 1): see 'LocalOpener' and 'LiveOpener'.
+-- | See 'LocalOpener' and 'LiveOpener'.
 runBoardUpdateWith :: LocalOpener -> LiveOpener -> BoardUpdateSettings -> IO ()
 runBoardUpdateWith openLocalScope openLiveContext settings = do
     let transaction = boardUpdateTransaction settings
@@ -670,7 +667,7 @@ runBoardUpdateWith openLocalScope openLiveContext settings = do
 runBoardRetire :: BoardRetireSettings -> IO ()
 runBoardRetire = runBoardRetireWith withLocalQueryScope withLiveContext
 
--- | A-013 repair (T240-S1-14 audit finding 1): see 'LocalOpener' and 'LiveOpener'.
+-- | See 'LocalOpener' and 'LiveOpener'.
 runBoardRetireWith :: LocalOpener -> LiveOpener -> BoardRetireSettings -> IO ()
 runBoardRetireWith openLocalScope openLiveContext settings = do
     let transaction = boardRetireTransaction settings
@@ -730,7 +727,7 @@ readBoardTransactionManifest settings =
     readEndpointBoardManifest (boardTransactionManifest settings)
         >>= either fail pure
 
-{- | #240 (N-022): the 'LiveContext' bracket and 'BoardTx.BoardConfig'
+{- | The 'LiveContext' bracket and 'BoardTx.BoardConfig'
 build only -- 'references' arrives already resolved by the phase's own
 combined local snapshot (never N2C\/'resolveBoardReference' here).
 -}
@@ -761,7 +758,7 @@ withBoardContext openLiveContext scope settings references action =
                     , BoardTx.boardChangeAddress = changeAddress
                     }
 
-{- | #262 (RQ-262-04): run one build phase's whole composed program through
+{- | Run one build phase's whole composed program through
 the local interpreter, exactly once, and hand back the resolved value.
 
 Every way the phase can fail -- a rejected locator, an operation failure, or
@@ -771,9 +768,9 @@ recoverable at this layer: a write verb that cannot read the state it is
 about to spend must not build a transaction, so none becomes a default
 value.
 
-A-262-01: this runs through
+This runs through
 'Cardano.KERI.Indexer.ChainQuery.runLocalQuery', never a generic snapshot
-runner, and the difference is the whole audit finding. A generic runner
+runner, and the difference matters: a generic runner
 appends a watermark read to EVERY program, so a locator rejected before any
 operation node existed still opened a store transaction and dispatched a
 handler -- eager validation that touches the store is not eager validation.
@@ -806,7 +803,7 @@ andThen step continue = do
         Left err -> pure (Left err)
         Right value -> continue value
 
-{- | #262 (N-022\/N-025 unchanged in substance): script hashes resolved
+{- | Script hashes resolved
 through the provider-neutral reference-output operation and converted
 straight to ledger inputs, preserving the real inline datum -- never N2C.
 Conversion happens INSIDE the program, so a candidate that will not
@@ -818,7 +815,7 @@ referenceOutputsProgram hashes =
     referenceScripts hashes
         `andThen` (pure . traverse chainReferenceToLedgerOutput)
 
-{- | #240 (N-025): the endpoint-board's own reference script,
+{- | The endpoint-board's own reference script,
 hash-resolved exactly like a manifest script ('endpointBoardPolicyId' IS
 the board artifact's deployed script hash, set from @artifactScriptHash@
 by 'mkEndpointBoardManifest' and cross-validated by
@@ -850,13 +847,13 @@ boardReferenceOutputProgram info =
                     )
     reference = endpointBoardReference info
 
-{- | #240 (RQ-240-03\/DATA-INV-240-01, N-021\/N-022): enumerate the funding
+{- | Enumerate the funding
 address through the local reference algebra and convert every returned row
 directly with 'chainAssetUtxoToLedgerOutput' -- the local snapshot already
 carries the complete follower-held output, so payer selection and values
 both come from that SAME snapshot; N2C\/'LiveContext' never substitutes for
 a stored row (relocated from the former Koios @indexedFundingUtxos@,
-provider dependency dropped; #257 MOD-257-COMPOSITION's N2C half is gone
+provider dependency dropped; the N2C half is gone
 with it).
 -}
 fundingOutputsProgram ::
@@ -869,7 +866,7 @@ fundingOutputsProgram address =
             Left (DecodingFailure "indexer returned a payer output at a different address")
         traverse chainAssetUtxoToLedgerOutput indexed
 
-{- | #262 (FUN-262-PUBLISH-PROGRAM): the publish phase's whole read set. One
+{- | The publish phase's whole read set. One
 address, one operation -- named as its own program because a publish phase's
 acquisition IS its funding, and naming it keeps every build phase in this
 module a program rather than leaving one caller reaching for an operation
@@ -878,7 +875,7 @@ directly.
 publishProgram :: Text -> ChainQuery (Either ChainQueryError [(TxIn, TxOut ConwayEra)])
 publishProgram = fundingOutputsProgram
 
-{- | #262: find the paired output the board\/output operation already
+{- | Find the paired output the board\/output operation already
 resolved for one PURE-selected 'BoardEntry', and reconstruct it -- never a
 second acquisition just to spend the entry 'BoardTx.selectBoardEntry'
 picked.
@@ -891,7 +888,7 @@ pairedBoardOutput entry catalogWithOutputs =
         Just (_entry, utxo) ->
             either (Left . show) Right (chainAssetUtxoToLedgerOutput utxo)
 
-{- | #262 (FUN-262-BOARD-WRITE-PROGRAM): board post's whole phase read set as
+{- | Board post's whole phase read set as
 one program -- the board's own reference output plus funding (post never
 reads the catalog: it creates a NEW entry, it does not select an existing
 one).
@@ -905,7 +902,7 @@ boardWriteProgram info fundingAddress =
     boardReferenceOutputProgram info
         `andThen` \ref -> fmap ((,) ref <$>) (fundingOutputsProgram fundingAddress)
 
-{- | #262 (FUN-262-BOARD-CATALOG-PROGRAM): board update\/retire's whole phase
+{- | Board update\/retire's whole phase
 read set as one program -- the board's own reference output, the complete
 catalog paired with each entry's own acquired output, and funding.
 
@@ -952,7 +949,7 @@ boardLocatorFor info =
         , boardLocatorAddress = endpointBoardAddress info
         }
 
-{- | #240 (N-026\/N-027\/DAT-240-LOCAL-SETTINGS): every board write verb
+{- | Every board write verb
 dispatches neither 'currentCheckpoint' nor 'liveCheckpoints' -- the
 checkpoint identity is genuinely 'Nothing', never a fabricated value. The
 board address is real and validated ('Just').
@@ -967,7 +964,7 @@ boardLocalSettingsFor storePath info = do
             , localBoardIdentity = Just boardAddr
             }
 
-{- | #240 (N-026\/N-027\/DAT-240-LOCAL-SETTINGS): 'deploy'\/'board deploy'
+{- | 'deploy'\/'board deploy'
 dispatch neither 'currentCheckpoint'\/'liveCheckpoints' nor 'boardCatalog'
 (there is no manifest yet to source either identity from -- deploy
 PRODUCES the manifest) -- both identities are genuinely 'Nothing', never a
@@ -981,10 +978,10 @@ deployLocalSettingsFor storePath =
         , localBoardIdentity = Nothing
         }
 
-{- | #240 (RQ-240-06): constructs 'withLiveContext''s observation
+{- | Constructs 'withLiveContext''s observation
 capability from the SAME already-open local 'scope'
 ('Cardano.KERI.Indexer.ChainQuery.localTransactionSettled', a fresh
-temporal probe on the held-open runner, N-017), never a fresh store
+temporal probe on the held-open runner), never a fresh store
 bracket per poll.
 -}
 awaitLocalTransaction :: LocalQueryScope cf op -> Int -> TxId -> IO ()
@@ -1023,7 +1020,7 @@ boardLiveConfig settings =
         , liveTimeoutSeconds = boardTransactionTimeoutSeconds settings
         }
 
-{- | #240 (N-022\/N-023): each artifact's funding is its own phase snapshot
+{- | Each artifact's funding is its own phase snapshot
 -- publishing artifact N changes the payer's live UTxOs before artifact
 N+1's funding can be read, a genuine causal separation, never a needless sequence of
 otherwise-simultaneous reads. 'publishQueryReferences' stays a fresh

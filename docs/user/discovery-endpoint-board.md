@@ -112,6 +112,7 @@ $ curl --fail --silent --show-error \
     https://witness-1.preprod.plutimus.com/oobi/B.../controller
 $ export CKERI_PAYER=/home/operator/.secrets/cardano-keri-preprod/payment.skey
 $ export CKERI_NODE_SOCKET=/code/cardano-preprod/ipc/node.socket
+$ export CKERI_STORE=/var/lib/ckeri/follower-store
 $ export CKERI_FUNDING_ADDRESS=addr_test1...
 $ export CKERI_CHANGE_ADDRESS="$CKERI_FUNDING_ADDRESS"
 $ nix run --quiet ./offchain#ckeri -- board post \
@@ -121,6 +122,8 @@ $ nix run --quiet ./offchain#ckeri -- board post \
     --board-manifest deploy/preprod/board-manifest.json
 board txid: <settled-txid> deposit: 4 tADA
 ```
+
+`board post`, `board update` and `board retire` read a local follower store, named by `--store` or `CKERI_STORE`; the setting has no default (see [the follower](follower.md)).
 
 The marker asset name is the witness's raw Ed25519 key. The inline datum wraps
 the exact endpoint reply, its signature, and the 28-byte Cardano payment-key
@@ -181,7 +184,7 @@ Checkpoint datums say *who* the controller chose; the endpoint board says
 two verified sets:
 
 ```console
-$ nix run --quiet ./offchain#ckeri -- status E... \
+$ nix run --quiet ./offchain#ckeri -- status --aid E... \
     --manifest deploy/preprod/m1-manifest.json \
     --board-manifest deploy/preprod/board-manifest.json
 state ACTIVE ... witnesses 3 (toad 2) ... watchable 3/3

@@ -10,7 +10,7 @@ common valued flags and the flags the command owns, the provider reader and the 
 said as Singular's binary says it: @ckeri: <text>@, then the usage of the command and the @Try@ hint, from a ckeri 'Program' declared for Singular's
 renderers, and the status is 2.
 
-This is the first slice of the GREEN: the reading and the refusals; the five commands' settings are built from the result by their own modules.
+The module reads the line and refuses what it cannot read, and builds the settings of the five commands from the result ('registrySettingsOf').
 -}
 module Cardano.KERI.Deployment.RegistryCommandLine (
     Verb (..),
@@ -238,7 +238,7 @@ readRegistryLineIn environment args = do
     sources <- loadInvocationSourcesFor ckeriBinary environment args
     pure (withEnvironmentBlueprint environment <$> readRegistryLineFrom sources args)
 
-{- | The blueprint of a line that names none by flag, by SINGULAR_BLUEPRINT or by the configuration file is the file CKERI_BLUEPRINT names, as `ckeri verify` reads it: the
+{- | The blueprint of a line that names none by flag, by SINGULAR_BLUEPRINT or by the configuration file is the file CKERI_BLUEPRINT names, as `ckeri manifest verify` reads it: the
 sources of Singular's reader come first, so a setting already given is never replaced, and the packaged command's own default of that variable stays the last resort.
 -}
 withEnvironmentBlueprint :: [(String, String)] -> RegistryLine -> RegistryLine

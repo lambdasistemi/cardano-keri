@@ -5,7 +5,7 @@
 Module      : Main
 Description : Canonical Haskell oracle for the #271 bounty-commitment wire
 
-The family-independent parity oracle for @MOD-271-OFFCHAIN@: one Haskell
+The family-independent parity oracle for the bounty-commitment wire: one Haskell
 computation is the sole source of every committed canonical byte string,
 commitment hash, and marker name in
 @onchain\/lib\/cardano_keri\/bounty_commitment_vectors.ak@. Aiken recomputes

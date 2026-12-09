@@ -700,6 +700,7 @@ test-suite deployment-tests
     Cardano.KERI.Deployment.RegistryReturnSpec
     Cardano.KERI.Deployment.RegistryScriptsSpec
     Cardano.KERI.Deployment.RegistryShortDepositSpec
+    Cardano.KERI.Deployment.RegistrySingularFold
     Cardano.KERI.Deployment.RegistrySingularSignerSpec
     Cardano.KERI.Deployment.RegistrySnapshotSpec
     Cardano.KERI.Deployment.RegistryTestSupport

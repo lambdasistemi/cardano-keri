@@ -27,13 +27,13 @@ import Cardano.KERI.AID.E2E.Datum (rawInlineData)
 import Cardano.KERI.AID.Release (ReleaseIdentity (..))
 import Cardano.KERI.Deployment.RecordedHistory
 import Cardano.KERI.Deployment.Registry.Chain (RegistryRuntime (..), txInOfReference)
+import Cardano.KERI.Deployment.Registry.Command.Fold (renderNamedStop)
 import Cardano.KERI.Deployment.Registry.Deploy (Deployed (..))
-import Cardano.KERI.Deployment.Registry.Fold
+import Cardano.KERI.Deployment.Registry.FoldNamed (FoldedRequest (..), NamedFoldDone (..), NamedFoldStop (..))
 import Cardano.KERI.Deployment.Registry.Replay
-import Cardano.KERI.Deployment.Registry.Snapshot (Snapshot (..))
-import Cardano.KERI.Deployment.Registry.Transaction.Fold (registryRootOf)
 import Cardano.KERI.Deployment.RegistryBookingChain
 import Cardano.KERI.Deployment.RegistryDeploySpec (noFaults, walletOutputs)
+import Cardano.KERI.Deployment.RegistrySingularFold (foldedOnHistory, foldedOrFail)
 import Cardano.Ledger.Api.Tx (bodyTxL, txIdTx)
 import Cardano.Ledger.Api.Tx.Body (mintTxBodyL, outputsTxBodyL)
 import Cardano.Ledger.Api.Tx.Out (TxOut, addrTxOutL, coinTxOutL, valueTxOutL)
@@ -50,7 +50,6 @@ import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
 import Data.ByteString.Short qualified as SBS
 import Data.Foldable (toList)
-import Data.IORef (modifyIORef', newIORef, readIORef)
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (fromJust)
@@ -64,6 +63,7 @@ import Singular.Registry.LedgerProvider (Asset, HistoryBlock, HistoryFailure (..
 import Singular.Registry.TrieState (Incomplete (..), Mismatch (..), Parting (..), Staleness (..), TrieFailure (..))
 import Singular.State.Preimage qualified as Singular
 import Singular.State.Records (Change (..))
+import Singular.State.Refusal (Refusal (TrieRefused))
 import Test.Hspec
 
 -- | What was live before the first transaction of the world.
@@ -88,20 +88,6 @@ data Scene = Scene
     , sceneSecondKey :: ByteString
     }
 
-inputOf :: World -> TxIn -> Snapshot -> FoldInput
-inputOf world request snapshot =
-    FoldInput
-        { foldBlueprint = worldBlueprint world
-        , foldIdentity = deployedIdentity (worldDeployed world)
-        , foldRecord = deployedRecord (worldDeployed world)
-        , foldRequestOutput = request
-        , foldSnapshot = snapshot
-        , foldPayerAddress = folderAddress
-        }
-
-emptySnapshot :: Snapshot
-emptySnapshot = Snapshot "an empty registry" [] []
-
 booked :: IO Scene
 booked = do
     world <- newWorld 1_000
@@ -111,31 +97,26 @@ booked = do
     (r2, _) <- bookDirectly world multi
     pure (Scene world r1 r2 (keyOf single) (keyOf multi))
 
--- | The first identity folded by the installed builder, on the snapshot of the empty registry.
+-- | The first identity folded by Singular's fold.
 withFirstFolded :: IO Scene
 withFirstFolded = do
     scene <- booked
     let world = sceneWorld scene
-    outcome <- foldBookedRequest (runtimeOf noFaults world) (const (pure ())) (inputOf world (sceneFirstRequest scene) emptySnapshot)
-    _ <- either (fail . show) pure outcome
+    _ <- foldedOrFail world (sceneFirstRequest scene)
     pure scene
 
--- | Both folded, one after the other, each on the snapshot the first fold left.
+-- | Both folded, one after the other.
 withBothFolded :: IO Scene
 withBothFolded = do
     scene <- booked
     foldBoth scene
     pure scene
 
--- | Fold the two booked requests by the installed builder.
+-- | Fold the two booked requests, one after the other, through Singular's fold.
 foldBoth :: Scene -> IO ()
 foldBoth scene = do
-    let world = sceneWorld scene
-        runtime = runtimeOf noFaults world
-    first' <- foldBookedRequest runtime (const (pure ())) (inputOf world (sceneFirstRequest scene) emptySnapshot)
-    done <- either (fail . show) pure first'
-    second' <- foldBookedRequest runtime (const (pure ())) (inputOf world (sceneSecondRequest scene) (doneSnapshot done))
-    _ <- either (fail . show) pure second'
+    _ <- foldedOrFail (sceneWorld scene) (sceneFirstRequest scene)
+    _ <- foldedOrFail (sceneWorld scene) (sceneSecondRequest scene)
     pure ()
 
 historyOf :: World -> IO [ConwayTx]
@@ -309,36 +290,34 @@ spec = describe "#558 the registry's state rebuilt from the public history of it
     describe "the fold takes the replayed state, and stops before it spends when the replay does" $ do
         let attempt world session request = do
                 (counted, readsMade) <- countingHistory session
-                events <- newIORef []
                 sent0 <- submissionsMade world
-                outcome <- foldFromHistory counted (runtimeOf noFaults world) (\e -> modifyIORef' events (e :)) (inputOf world request emptySnapshot)
+                outcome <- foldedOnHistory world counted request
                 sent1 <- submissionsMade world
-                seen <- reverse <$> readIORef events
                 reads' <- readsMade
-                pure (outcome, seen, sent1 - sent0, reads')
+                pure (outcome, sent1 - sent0, reads')
+            -- the fold stopped on the replay's own failure, before anything was submitted
             refusedWith expected world session request = do
-                (outcome, seen, submitted, reads') <- attempt world session request
-                -- the replay read the history before it refused, and nothing was handed over
+                (outcome, submitted, reads') <- attempt world session request
                 reads' `shouldSatisfy` (>= 1)
                 case outcome of
-                    Left (HistoryRefused (ReplayStop failure)) -> failure `shouldBe` expected
-                    other -> expectationFailure ("not refused by the replay: " <> show other)
-                [() | FoldHandingOff{} <- seen] `shouldBe` []
-                [() | FoldSettled{} <- seen] `shouldBe` []
+                    Left (NamedFoldRefused reason _) -> reason `shouldBe` show (TrieRefused expected)
+                    other -> expectationFailure ("not refused by the replay: " <> either (const "another stop") (const "a settled fold") other)
                 submitted `shouldBe` 0
             who = singularIdentityOf . registryOf
-        it "folds the second identity on the state rebuilt from history: history read, one handoff, one submission, settlement, both keys active" $ do
+        it "folds the second identity on the state rebuilt from history: history read, one submission, both keys active" $ do
             scene <- withFirstFolded
             let world = sceneWorld scene
             txs <- historyOf world
-            (outcome, seen, submitted, reads') <- attempt world (recordedSession (blocksOf txs)) (sceneSecondRequest scene)
-            done <- either (fail . show) pure outcome
+            (outcome, submitted, reads') <- attempt world (recordedSession (blocksOf txs)) (sceneSecondRequest scene)
+            done <- either (fail . unwords . renderNamedStop) pure outcome
             reads' `shouldSatisfy` (>= 1)
-            [() | FoldHandingOff{} <- seen] `shouldBe` [()]
-            [() | FoldSettled{} <- seen] `shouldBe` [()]
             submitted `shouldBe` 1
-            snapshotActive (doneSnapshot done) `shouldMatchList` [sceneFirstKey scene, sceneSecondKey scene]
-        it "stops before any handoff when the provider fails after a prefix, with the provider's cause" $ do
+            map foldedKeyBytes (doneFolded done) `shouldBe` [sceneSecondKey scene]
+            Just (live, liveOut) <- stateOutputOf world
+            replayed <- historyOf world >>= \txsNow -> replaying world (recordedSession (blocksOf txsNow)) live (rootOfOutput liveOut)
+            state <- either (fail . renderReplayStop) pure replayed
+            replayActive state `shouldMatchList` [sceneFirstKey scene, sceneSecondKey scene]
+        it "stops before any submission when the provider fails after a prefix, with the provider's cause" $ do
             scene <- withFirstFolded
             let world = sceneWorld scene
             txs <- historyOf world
@@ -347,13 +326,13 @@ spec = describe "#558 the registry's state rebuilt from the public history of it
                 world
                 (streamFailingAfter 1 "a later page failed" (blocksOf txs))
                 (sceneSecondRequest scene)
-        it "stops before any handoff when the history lacks its genesis" $ do
+        it "stops before any submission when the history lacks its genesis" $ do
             scene <- withFirstFolded
             let world = sceneWorld scene
             txs <- historyOf world
             (genesis, _) <- genesisAndFolds world txs
             refusedWith (HistoryIncomplete (who world) Nothing MissingTransaction) world (recordedSession (blocksOf (filter (/= genesis) txs))) (sceneSecondRequest scene)
-        it "stops before any handoff when the provider's first read fails, with its cause" $ do
+        it "stops before any submission when the provider's first read fails, with its cause" $ do
             scene <- withFirstFolded
             let world = sceneWorld scene
             refusedWith
@@ -361,7 +340,7 @@ spec = describe "#558 the registry's state rebuilt from the public history of it
                 world
                 (failingSession "the provider is down")
                 (sceneSecondRequest scene)
-        it "stops before any handoff when a fold in the middle of the history is missing" $ do
+        it "stops before any submission when a fold in the middle of the history is missing" $ do
             scene <- withBothFolded
             let world = sceneWorld scene
             single <- loadExport "kli-export-single.cesr"
@@ -373,7 +352,7 @@ spec = describe "#558 the registry's state rebuilt from the public history of it
                 world
                 (recordedSession (blocksOf (filter (/= firstFold) txs)))
                 third
-        it "stops before any handoff when the root the node reports for its state output is not the one the history rebuilds" $ do
+        it "stops before any submission when the root the node reports for its state output is not the one the history rebuilds" $ do
             scene <- withFirstFolded
             let world = sceneWorld scene
                 claimed = registryRootOf [sceneSecondKey scene] []
@@ -387,25 +366,24 @@ spec = describe "#558 the registry's state rebuilt from the public history of it
                 world
                 (recordedSession (blocksOf txs))
                 (sceneSecondRequest scene)
-        it "stops before any handoff when a fold's redeemer disagrees with its root" $ do
+        it "stops before any submission when a fold's redeemer disagrees with its root" $ do
             scene <- withFirstFolded
             let world = sceneWorld scene
             txs <- historyOf world
-            Just (_, liveOut) <- stateOutputOf world
+            Just (live, liveOut) <- stateOutputOf world
             (_, [firstFold]) <- genesisAndFolds world txs
             let altered = withFoldRedeemer (map (\c -> c{changeKey = BS.replicate 44 0x41})) firstFold
-            (outcome, seen, submitted, reads') <-
-                attempt world (recordedSession (blocksOf (map (\tx -> if tx == firstFold then altered else tx) txs))) (sceneSecondRequest scene)
-            reads' `shouldSatisfy` (>= 1)
-            case outcome of
-                Left (HistoryRefused (ReplayStop (RootDoesNotChain w (Just at) (RootsPart _ (Root recorded))))) -> do
+                session = recordedSession (blocksOf (map (\tx -> if tx == firstFold then altered else tx) txs))
+            -- the replay's own failure names the fold and the root the node recorded
+            direct <- replaying world session live (rootOfOutput liveOut)
+            case direct of
+                Left (ReplayStop failure@(RootDoesNotChain w (Just at) (RootsPart _ (Root recorded)))) -> do
                     w `shouldBe` who world
                     at `shouldBe` txIdTx firstFold
                     recorded `shouldBe` rootOfOutput liveOut
+                    refusedWith failure world session (sceneSecondRequest scene)
                 other -> expectationFailure ("not the root comparison: " <> show other)
-            seen `shouldBe` []
-            submitted `shouldBe` 0
-        it "stops before any handoff when the history stops short of the live state the node reports on its own" $ do
+        it "stops before any submission when the history stops short of the live state the node reports on its own" $ do
             scene <- withFirstFolded
             let world = sceneWorld scene
             txs <- historyOf world

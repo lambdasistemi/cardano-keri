@@ -24,13 +24,9 @@ module Cardano.KERI.Deployment.RegistryFoldDiscoverySpec (spec) where
 import Cardano.KERI.Deployment.Koios.RegistryRuntime (KoiosOpened (..))
 import Cardano.KERI.Deployment.RecordedHistory (outputsSession, recordedBlocks, recordedSession)
 import Cardano.KERI.Deployment.Registry.Application (keriApplication)
-import Cardano.KERI.Deployment.Registry.Chain (Observation (..), RegistryRuntime (..))
 import Cardano.KERI.Deployment.Registry.Command.Common (renderTxIn)
 import Cardano.KERI.Deployment.Registry.Command.Fold (RegistryFoldSettings (..), renderNamedStop, runRegistryFoldWith)
-import Cardano.KERI.Deployment.Registry.Deploy (Deployed (..))
-import Cardano.KERI.Deployment.Registry.Fold (FoldInput (..), foldBookedRequest)
 import Cardano.KERI.Deployment.Registry.FoldNamed (NamedFoldStop (..), refusedStop)
-import Cardano.KERI.Deployment.Registry.Snapshot (Snapshot (..))
 import Cardano.KERI.Deployment.RegistryBookingChain (
     World (..),
     accepted,
@@ -47,28 +43,24 @@ import Cardano.KERI.Deployment.RegistryBookingChain (
  )
 import Cardano.KERI.Deployment.RegistryBookingCommandSpec (runCaptured)
 import Cardano.KERI.Deployment.RegistryDeploySpec (Chain (..), noFaults, walletAddress, walletOutputs)
+import Cardano.KERI.Deployment.RegistrySingularFold (foldedOrFail, sessionOf)
 import Cardano.KERI.Deployment.RegistryTestSupport (scriptedFoldWriter, testKeyFile, testProvider)
 import Cardano.KERI.Deployment.RegistryTokenFixture (worldResolver, worldToken)
-import Cardano.KERI.Deployment.TestNetworkTime (TestNetwork (..), testNetworkTime)
-import Cardano.KERI.Deployment.TransactionRuntime (TransactionRuntime (..), renderTransactionId)
+import Cardano.KERI.Deployment.TransactionRuntime (renderTransactionId)
 import Cardano.Ledger.Address (Addr)
-import Cardano.Ledger.BaseTypes (ProtVer (..), TxIx (..), natVersion)
-import Cardano.Ledger.Core (ppProtocolVersionL)
+import Cardano.Ledger.BaseTypes (TxIx (..))
 import Cardano.Ledger.Mary.Value (PolicyID (..))
 import Cardano.Ledger.TxIn (TxIn (..))
 import Cardano.Node.Client.Ledger (ConwayTx)
 import Control.Monad (when)
-import Data.ByteString qualified as BS
 import Data.IORef (modifyIORef', newIORef, readIORef)
 import Data.List (isInfixOf, isPrefixOf, tails)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (listToMaybe)
 import Data.Text qualified as T
-import Lens.Micro ((&), (.~))
 import Singular.CLI.FlagGroup (Signer (..))
 import Singular.CLI.Receipt (OutcomeClass (..), exitCodeOf)
-import Singular.Registry.Evidence (Evidenced (..))
-import Singular.Registry.LedgerProvider (OutputQuery (..), Session (..), TipObservation (..))
+import Singular.Registry.LedgerProvider (OutputQuery (..), Session (..))
 
 import Singular.State.Fold (Application (..), FoldFailure (..), SkipReason (..), SkippedHolder (..))
 import Singular.State.Refusal (Refusal (..))
@@ -239,15 +231,12 @@ completedFold withDuplicate = withSystemTempDirectory "fold-completed" $ \scratc
     blueprint <- getEnv "KERI_CHECKPOINT_BLUEPRINT"
     world <- newWorld 1_000
     single <- loadExport "kli-export-single.cesr"
-    let deployed = worldDeployed world
     duplicates <-
         if withDuplicate
             then do
                 (first', _) <- bookDirectly world single
                 (second', _) <- bookDirectly world single
-                _ <-
-                    foldBookedRequest (runtimeOf noFaults world) (const (pure ())) (FoldInput (worldBlueprint world) (deployedIdentity deployed) (deployedRecord deployed) first' (Snapshot "empty" [] []) folderAddress)
-                        >>= either (fail . show) pure
+                _ <- foldedOrFail world first'
                 pure [second']
             else pure []
     txs <- accepted world
@@ -261,19 +250,9 @@ behind the world is a folder that built its transaction before another fold land
 -}
 foldCommandOver :: FilePath -> FilePath -> World -> Chain -> [ConwayTx] -> Addr -> [TxIn] -> IO (ExitCode, String)
 foldCommandOver scratch blueprint world chain txs payer named = do
-    let history = recordedSession (recordedBlocks (Map.fromList (walletOutputs <> folderOutputs)) txs)
-        runtime = runtimeOf noFaults world
-        session =
-            history
-                { outputs = outputs (outputsSession (chainOutputs chain))
-                , protocolParameters = (\params -> Right (Evidenced (params & ppProtocolVersionL .~ ProtVer (natVersion @11) 0) Nothing)) <$> trQueryProtocolParams (rtTransactions runtime)
-                , tipObservation = do
-                    observed <- rtObserve runtime
-                    pure (Right (Evidenced (TipObservation (obsTipSlot observed) (BS.replicate 32 0xaa) 1 (fromInteger (obsTipStartMs observed `div` 1_000))) Nothing))
-                , networkTime = (\time -> Right (Evidenced time Nothing)) <$> testNetworkTime network
-                }
-        network = TestNetwork{slotSeconds = 1, epochLength = 432_000, securityParam = 2_160, activeSlotsCoeff = 0.05, zeroMs = 1_800_000_000_000, laterEra = Nothing}
-        koios = KoiosOpened runtime (\_ -> fail "a transaction was read") (\act -> Right <$> act session)
+    let runtime = runtimeOf noFaults world
+    session <- sessionOf runtime chain txs
+    let koios = KoiosOpened runtime (\_ -> fail "a transaction was read") (\act -> Right <$> act session)
         script _ use = use koios payer
         settings =
             RegistryFoldSettings

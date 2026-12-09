@@ -1,3 +1,4 @@
+{-# LANGUAGE LambdaCase #-}
 {-# LANGUAGE OverloadedStrings #-}
 {-# OPTIONS_GHC -Wno-incomplete-record-updates #-}
 
@@ -32,10 +33,8 @@ import Cardano.KERI.Deployment.Registry.Files (
     ReferenceRecord (..),
     ScriptReference (..),
  )
-import Cardano.KERI.Deployment.Registry.Fold (FoldDone (..), FoldInput (..), foldBookedRequest)
 import Cardano.KERI.Deployment.Registry.Readback (Acquirer (..), readCheckpoint, verifyInstalledWriter, writerOf)
 import Cardano.KERI.Deployment.Registry.Register (Registered (..), registerRegistration)
-import Cardano.KERI.Deployment.Registry.Snapshot (Snapshot (..))
 import Cardano.KERI.Deployment.Registry.Transaction.Types (RegistryDeployment (..))
 import Cardano.KERI.Deployment.Registry.Write (registryToken)
 import Cardano.KERI.Deployment.RegistryBookingChain qualified as Chain
@@ -61,6 +60,7 @@ import Cardano.KERI.Deployment.RegistryReadbackSpec (
     topsUp,
     worldOf,
  )
+import Cardano.KERI.Deployment.RegistrySingularFold (foldedOrFail)
 import Cardano.KERI.Deployment.RegistryTokenFixture (trapResolver)
 import Cardano.KERI.Deployment.RegistryTransactionsSpec (producedBy)
 import Cardano.KERI.Deployment.Script (ScriptArtifact (..), loadBlueprint, scriptHashBytes)
@@ -68,13 +68,11 @@ import Cardano.KERI.Deployment.TransactionRuntime (renderTransactionId)
 import Cardano.Ledger.Api.Tx (bodyTxL)
 import Cardano.Ledger.Api.Tx.Body (inputsTxBodyL)
 import Cardano.Ledger.Api.Tx.Out (valueTxOutL)
-import Cardano.Ledger.BaseTypes (TxIx (..))
 import Cardano.Ledger.Binary (serialize')
 import Cardano.Ledger.Conway (ConwayEra)
 import Cardano.Ledger.Core (eraProtVerHigh)
 import Cardano.Ledger.Hashes (ScriptHash (..))
 import Cardano.Ledger.Mary.Value (AssetName (..), MaryValue (..), MultiAsset (..), PolicyID (..))
-import Cardano.Ledger.TxIn (TxIn (..))
 import Cardano.Node.Client.Provider (SlotNo (..))
 import Control.Exception (try)
 import Control.Monad (forM_)
@@ -131,7 +129,8 @@ spec = describe "ckeri checkpoint and ckeri status over the rebuilt registry" $ 
                     beforeEvent event = fst (BS.breakSubstring (streamRaw event) bytes)
                 blueprintFile <- getEnv "KERI_ATTESTED_BLUEPRINT"
                 booked <- registerRegistration runtime (const (pure ())) (Chain.registerRequestOf world opening) >>= either (fail . show) pure
-                folded <- foldBookedRequest runtime (const (pure ())) (FoldInput blueprint identity record (registeredOutput booked) (Snapshot "empty" [] []) Chain.folderAddress) >>= either (fail . show) pure
+                _ <- foldedOrFail world (registeredOutput booked)
+                delivered <- Chain.checkpointHolding world (Chain.keyOf opening) >>= \case [one] -> pure one; other -> fail ("not one delivered holding: " <> show (length other))
                 registry <- either (fail . show) pure (deriveRecordedDeployment blueprint identity record)
                 let sessionWith transform ref = do
                         txs <- Chain.accepted world
@@ -168,7 +167,7 @@ spec = describe "ckeri checkpoint and ckeri status over the rebuilt registry" $ 
                         (code, out, _) <- probe "checkpoint" ref offered
                         code `shouldBe` ExitFailure 1
                         out `shouldSatisfy` (not . ("qualified-prefix: verified" `isInfixOf`))
-                    foldedRef = TxIn (doneFold folded) (TxIx 0)
+                    foldedRef = fst delivered
                 verifies foldedRef (beforeEvent handover)
                 refuses foldedRef bytes
                 advanced <- advanceRegistration runtime (const (pure ())) (AdvanceRequest blueprint identity record (inceptionAid opening) bytes (const (pure (Right [streamRaw initial]))) walletAddress Nothing) >>= either (fail . show) pure

@@ -78,20 +78,25 @@ module Cardano.KERI.Deployment.RegistryBookingChain (
     copyChain,
     proofOutputOf,
     removeOutput,
+    registryRootOf,
 ) where
 
 import Cardano.Crypto.Hash (hashFromBytes, hashToBytes)
 import Cardano.KERI.AID.Application (
     RegistrationData,
     RegistryIdentity (..),
+    activeLeaf,
     activeTokenName,
     stateDatumData,
     stateTokenName,
+    terminalLeaf,
  )
 import Cardano.KERI.AID.Application.StateTemplate (stateTemplate)
 import Cardano.KERI.AID.Checkpoint.Datum (CheckpointDatumV2 (..), liveOfKeyState)
 import Cardano.KERI.AID.Consumer (Release (..))
 import Cardano.KERI.AID.E2E.Datum (mkInlineDatum)
+import Cardano.KERI.AID.E2E.Mpf (emptyRoot)
+import Cardano.KERI.AID.E2E.MpfTrie qualified as Trie
 import Cardano.KERI.AID.Release (ReleaseIdentity (..))
 import Cardano.KERI.Deployment.KEL (InceptionExport (..), parseInceptionExport)
 import Cardano.KERI.Deployment.Registry (RegistryTerms (..), deriveRegistryScripts, registryInitialFloor)
@@ -99,7 +104,7 @@ import Cardano.KERI.Deployment.Registry.Chain (Observation (..), RegistryRuntime
 import Cardano.KERI.Deployment.Registry.Deploy (DeployRequest (..), Deployed (..))
 import Cardano.KERI.Deployment.Registry.Files (ReferenceRecord (..), ScriptReference (..))
 import Cardano.KERI.Deployment.Registry.Register (RegisterRequest (..))
-import Cardano.KERI.Deployment.Registry.Transaction.Fold (registryRootOf)
+
 import Cardano.KERI.Deployment.Registry.Transaction.Register qualified as Tx
 import Cardano.KERI.Deployment.Registry.Transaction.Registration qualified as Tx
 import Cardano.KERI.Deployment.Registry.Transaction.Types qualified as Tx
@@ -863,3 +868,14 @@ plantWallet world address lovelace = do
     modifyIORef' (worldChain world) $ \chain ->
         chain{chainOutputs = Map.insert ref (mkBasicTxOut address (inject (Coin lovelace))) (chainOutputs chain)}
     pure ref
+
+{- | The root of a registry holding the given active and terminal keys, computed by the trie port: the test's
+own account of what a registry's root is, independent of the fold that wrote the one on the chain.
+-}
+registryRootOf :: [ByteString] -> [ByteString] -> ByteString
+registryRootOf [] [] = emptyRoot
+registryRootOf active terminal =
+    Trie.rootOf
+        ( Trie.build
+            ([(held, activeLeaf) | held <- active] <> [(held, terminalLeaf) | held <- terminal])
+        )

@@ -53,13 +53,12 @@ import Cardano.KERI.Deployment.Registry.Advance
 import Cardano.KERI.Deployment.Registry.Chain (RegistryRuntime (..), ValidityEnd (..), deriveRecordedDeployment)
 import Cardano.KERI.Deployment.Registry.Command.Advance (renderAdvanceFailure)
 import Cardano.KERI.Deployment.Registry.Deploy (Deployed (..))
-import Cardano.KERI.Deployment.Registry.Fold (FoldInput (..), foldBookedRequest)
 import Cardano.KERI.Deployment.Registry.Register (Registered (..), registerRegistration)
-import Cardano.KERI.Deployment.Registry.Snapshot (Snapshot (..))
 import Cardano.KERI.Deployment.Registry.Transaction.Checkpoint (AttestedReferences (..), CheckpointMove (..), advanceAttested)
 import Cardano.KERI.Deployment.Registry.Transaction.Types (Payer (..), RegistryDeployment (..))
 import Cardano.KERI.Deployment.RegistryBookingChain
 import Cardano.KERI.Deployment.RegistryDeploySpec (Chain (..), noFaults, walletAddress)
+import Cardano.KERI.Deployment.RegistrySingularFold (foldedOrFail)
 import Cardano.KERI.Deployment.RegistryTransactionsSpec (built, txIn, walletOf)
 import Cardano.KERI.Deployment.Script (ScriptArtifact (..), mkCageScript)
 import Cardano.KERI.Deployment.TransactionRuntime (TransactionRuntime (..))
@@ -486,7 +485,6 @@ spec = describe "#602 the live checkpoint is advanced by the rotation of its sig
         it "advances a reachable protected successor with only current receipts" $ do
             world <- newJointWorld 1 1_000
             let runtime = runtimeOf noFaults world
-                deployed = worldDeployed world
                 current keys receivers =
                     rotation
                         Rotation
@@ -506,15 +504,7 @@ spec = describe "#602 the live checkpoint is advanced by the rotation of its sig
                 submit writer bytes = advanceRegistration runtime (const (pure ())) (requestOf world (Right (writtenBy writer)) bytes)
             opening <- either fail pure (parseInceptionExport (stream [base]))
             booked <- registerRegistration runtime (const (pure ())) (registerRequestOf world opening) >>= either (fail . show) pure
-            let foldInput =
-                    FoldInput
-                        (worldBlueprint world)
-                        (deployedIdentity deployed)
-                        (deployedRecord deployed)
-                        (registeredOutput booked)
-                        (Snapshot "joint-witness test" [] [])
-                        folderAddress
-            _ <- foldBookedRequest runtime (const (pure ())) foldInput >>= either (fail . show) pure
+            _ <- foldedOrFail world (registeredOutput booked)
             firstAdvance <- submit [base] (stream [base, partial]) >>= either (fail . show) pure
             beforeCount <- submissionsMade world
             let attempt keys receipts = submit [base, partial] (stream [current keys receipts])

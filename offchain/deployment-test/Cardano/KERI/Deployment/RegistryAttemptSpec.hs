@@ -14,16 +14,13 @@ is never a stop.
 -}
 module Cardano.KERI.Deployment.RegistryAttemptSpec (spec) where
 
-import Cardano.KERI.Deployment.Registry.Chain (SubmitError (..), feeOf, whileConnected)
+import Cardano.KERI.Deployment.Registry.Chain (Attempt (..), AttemptStatus (..), SubmitError (..), feeOf, whileConnected)
 import Cardano.KERI.Deployment.Registry.Command.Register (renderRegisterFailure)
-import Cardano.KERI.Deployment.Registry.Deploy (Deployed (..))
-import Cardano.KERI.Deployment.Registry.Fold
 import Cardano.KERI.Deployment.Registry.Register
-import Cardano.KERI.Deployment.Registry.Snapshot (Snapshot (..))
 import Cardano.KERI.Deployment.RegistryBookingChain
 import Cardano.KERI.Deployment.RegistryDeploySpec (noFaults)
+import Cardano.KERI.Deployment.RegistrySingularFold (foldedReporting)
 import Cardano.KERI.Deployment.TransactionRuntime (renderTransactionId, transactionId)
-import Cardano.Ledger.TxIn (TxIn)
 import Control.Exception (AsyncException (..), throwIO, try)
 import Control.Monad (forM_, when)
 import Data.IORef (modifyIORef', newIORef, readIORef)
@@ -32,17 +29,6 @@ import Data.Maybe (isJust)
 import Data.Text qualified as T
 import System.Timeout (timeout)
 import Test.Hspec
-
-foldInputOf :: World -> TxIn -> FoldInput
-foldInputOf world request =
-    FoldInput
-        { foldBlueprint = worldBlueprint world
-        , foldIdentity = deployedIdentity (worldDeployed world)
-        , foldRecord = deployedRecord (worldDeployed world)
-        , foldRequestOutput = request
-        , foldSnapshot = Snapshot "the deployer" [] []
-        , foldPayerAddress = folderAddress
-        }
 
 spec :: Spec
 spec = describe "#351 how far a signed transaction got" $ around_ withinOneMinute $ do
@@ -54,27 +40,25 @@ spec = describe "#351 how far a signed transaction got" $ around_ withinOneMinut
                 base <- length <$> accepted world
                 sent0 <- submissionsMade world
                 pure (world, request, base, sent0)
-            runFold runtime report world request =
-                foldBookedRequest runtime report (foldInputOf world request)
         it "lets a cancellation through at each of its own boundaries, as one, and sends nothing after it" $
             mapM_
                 ( \(label, isHere) -> do
                     (world, request, _, _) <- setup
-                    let report event = when (isHere event) throwUser
-                    outcome <- try @AsyncException (runFold (runtimeOf noFaults world) report world request)
+                    let report attempt = when (isHere (attemptStatus attempt)) throwUser
+                    outcome <- try @AsyncException (foldedReporting world (runtimeOf noFaults world) report request)
                     (label :: String, either show (const "an outcome") outcome) `shouldBe` (label, show UserInterrupt)
                 )
-                [ ("while the fold is announced", \case FoldHandingOff{} -> True; _ -> False)
-                , ("after the fold settled", \case FoldSettled{} -> True; _ -> False)
+                [ ("while the fold is announced", \case NotHandedToNode -> True; _ -> False)
+                , ("after the fold settled", \case SettledOnChain{} -> True; _ -> False)
                 ]
         it "is a fold that settled, whatever happens to the node client after it settled: it ends while the settlement is reported" $ do
             (world, request, base, _) <- setup
             client <- newStandIn
-            let report event = case event of
-                    FoldSettled{} -> standInEnd client
+            let report attempt = case attemptStatus attempt of
+                    SettledOnChain{} -> standInEnd client
                     _ -> pure ()
-            outcome <- runFold (whileConnected (standInStatus client) (runtimeOf noFaults world)) report world request
-            outcome `shouldSatisfy` either (const False) (const True)
+            outcome <- foldedReporting world (whileConnected (standInStatus client) (runtimeOf noFaults world)) report request
+            either (const False) (const True) outcome `shouldBe` True
             accepted world >>= (`shouldBe` (base + 1)) . length
     describe "a booking" $ do
         let setup = do
@@ -125,7 +109,7 @@ spec = describe "#351 how far a signed transaction got" $ around_ withinOneMinut
             (world, export, base, _) <- setup
             client <- newStandIn
             outcome <- book (whileConnected (standInStatus client) (runtimeOf noFaults world)) (\case BookingSettled{} -> standInEnd client; _ -> pure ()) world export
-            outcome `shouldSatisfy` either (const False) (const True)
+            either (const False) (const True) outcome `shouldBe` True
             accepted world >>= (`shouldBe` (base + 2)) . length
         it "answers within ten seconds wherever the node client ends, over calls that hold no acquired ledger state: every read before it is made" $ do
             (world0, export0, _, _) <- setup

@@ -5,6 +5,7 @@ import Cardano.KERI.Deployment.AttestationBoundarySpec qualified as AttestationB
 import Cardano.KERI.Deployment.AttestedRegistrySpec qualified as AttestedRegistrySpec
 import Cardano.KERI.Deployment.BountyEntitlementSpec qualified as BountyEntitlementSpec
 import Cardano.KERI.Deployment.ChainIndexSpec qualified as ChainIndexSpec
+import Cardano.KERI.Deployment.EndpointBoardEvaluationSpec qualified as EndpointBoardEvaluationSpec
 import Cardano.KERI.Deployment.EndpointBoardSpec qualified as EndpointBoardSpec
 import Cardano.KERI.Deployment.EndpointBoardTransactionSpec qualified as EndpointBoardTransactionSpec
 import Cardano.KERI.Deployment.KELSpec qualified as KELSpec
@@ -27,6 +28,7 @@ import Cardano.KERI.Deployment.RegistryBudgetSpec qualified as RegistryBudgetSpe
 import Cardano.KERI.Deployment.RegistryCollateralSpec qualified as RegistryCollateralSpec
 import Cardano.KERI.Deployment.RegistryCommandDumpSpec qualified as RegistryCommandDumpSpec
 import Cardano.KERI.Deployment.RegistryCommandSpec qualified as RegistryCommandSpec
+import Cardano.KERI.Deployment.RegistryDeployEvaluationSpec qualified as RegistryDeployEvaluationSpec
 import Cardano.KERI.Deployment.RegistryDeploySpec qualified as RegistryDeploySpec
 import Cardano.KERI.Deployment.RegistryDerivationSpec qualified as RegistryDerivationSpec
 import Cardano.KERI.Deployment.RegistryFilesSpec qualified as RegistryFilesSpec
@@ -72,6 +74,7 @@ main = suite
 suite :: IO ()
 suite = hspec $ do
     ChainIndexSpec.spec
+    EndpointBoardEvaluationSpec.spec
     EndpointBoardSpec.spec
     EndpointBoardTransactionSpec.spec
     SpellingExportSpec.spec
@@ -102,6 +105,7 @@ suite = hspec $ do
     RegistryKoiosRecordedSpec.spec
     RegistryKoiosValidityEndSpec.spec
     RegistryDeploySpec.spec
+    RegistryDeployEvaluationSpec.spec
     RegistrySnapshotSpec.spec
     RegistryRequestSpec.spec
     RegistryReturnSpec.spec

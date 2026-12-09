@@ -675,6 +675,7 @@ test-suite deployment-tests
     Cardano.KERI.Deployment.AttestedRegistrySpec
     Cardano.KERI.Deployment.BountyEntitlementSpec
     Cardano.KERI.Deployment.ChainIndexSpec
+    Cardano.KERI.Deployment.EndpointBoardEvaluationSpec
     Cardano.KERI.Deployment.EndpointBoardSpec
     Cardano.KERI.Deployment.EndpointBoardTransactionSpec
     Cardano.KERI.Deployment.KelFixtures
@@ -705,6 +706,7 @@ test-suite deployment-tests
     Cardano.KERI.Deployment.RegistryCollateralSpec
     Cardano.KERI.Deployment.RegistryCommandDumpSpec
     Cardano.KERI.Deployment.RegistryCommandSpec
+    Cardano.KERI.Deployment.RegistryDeployEvaluationSpec
     Cardano.KERI.Deployment.RegistryDeploySpec
     Cardano.KERI.Deployment.RegistryDerivationSpec
     Cardano.KERI.Deployment.RegistryFilesSpec

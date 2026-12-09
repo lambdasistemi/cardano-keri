@@ -13,7 +13,6 @@ module Cardano.KERI.Deployment.Registry.Command.Fold (
     RegistryFoldSettings (..),
     runRegistryFold,
     runRegistryFoldWith,
-    runRegistryFoldOver,
     printFoldEvent,
     renderFoldStopped,
     renderNamedStop,
@@ -57,20 +56,16 @@ import Cardano.KERI.Deployment.Registry.FoldNamed (
 import Cardano.KERI.Deployment.Registry.KeySource (refuseTakenBundleOf)
 import Cardano.KERI.Deployment.Registry.Provider (
     Counterpart (..),
-    Openers (..),
     forCounterpart,
     koiosAccessOf,
-    transliterateReports,
  )
 import Cardano.KERI.Deployment.TransactionRuntime (renderTransactionId, transactionId)
 import Cardano.Ledger.Api.Tx (bodyTxL)
 import Cardano.Ledger.Api.Tx.Body (outputsTxBodyL)
 import Cardano.Ledger.BaseTypes (TxIx (..))
 import Cardano.Ledger.TxIn (TxIn (..))
-import Control.Monad (forM_, when)
 import Data.Aeson (Value, object, toJSON, (.=))
 import Data.Foldable (toList)
-import Data.IORef (newIORef, readIORef, writeIORef)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Lens.Micro ((^.))
@@ -79,8 +74,7 @@ import Singular.CLI.FlagGroup (Signer (..))
 import Singular.CLI.Receipt (OutcomeClass (..))
 import Singular.Registry.LedgerProvider (Asset)
 import Singular.Registry.ProviderSettings (ProviderSettings (..))
-import System.Exit (exitFailure)
-import System.IO (Handle, hFlush, hPutStrLn, stderr, stdout)
+import System.IO (Handle, hFlush, hPutStrLn, stderr)
 
 -- | Everything @ckeri registry fold@ is given: the booked requests it folds, named with @--pending@; none named, Singular discovers them on the chain.
 data RegistryFoldSettings = RegistryFoldSettings
@@ -139,16 +133,6 @@ namedDoneFields done =
         <> [("fold-outputs", toJSON [renderTxIn (TxIn (transactionId tx) (TxIx index)) | (index, _) <- zip [0 ..] (toList (tx ^. bodyTxL . outputsTxBodyL))])]
   where
     tx = doneTransaction done
-
-{- | Fold the booked requests, named with @--pending@ or discovered on the chain, over the openers given: the Koios one is the one used. The
-registry's state is rebuilt from the public history of its state token and never supplied.
--}
-runRegistryFoldOver :: (String -> IO ()) -> RegistryResolver -> Openers -> RegistryFoldSettings -> IO ()
-runRegistryFoldOver errLine resolver openers settings = do
-    refuseTakenBundleOf "registry fold" (rfSigner settings)
-    transliterateReports
-    hPutStrLn stderr "ckeri: not for mainnet"
-    runFoldFromHistory errLine resolver openers settings
 
 -- | Print what a fold reports as it happens, to a handle, each line flushed when written.
 printFoldEvent :: Handle -> FoldEvent -> IO ()
@@ -219,62 +203,6 @@ renderFoldBody stopped
                | Just (ref, root) <- [stoppedConfirmed stopped]
                ]
             <> ["not retried: no transaction is sent again by this command"]
-
-{- | The fold on a provider that serves public history: the registry's state is rebuilt from that
-history, never supplied; the booked requests named with @--pending@, or found by Singular's discovery when none is named, are read and authenticated from their
-public outputs; the batch, its validity window and its balance are public Singular's. A provider
-that cannot give the whole history stops the command before anything is signed.
--}
-runFoldFromHistory :: (String -> IO ()) -> RegistryResolver -> Openers -> RegistryFoldSettings -> IO ()
-runFoldFromHistory errLine resolver openers settings = do
-    pendings <- either dieZero pure (traverse (parseRequestReference . T.unpack) (rfPending settings))
-    opened <- openSignerFor "fold" (rfProvider settings) (rfSigner settings)
-    primary <- loadPrimaryBlueprint (rfBlueprint settings)
-    (identity, record) <- resolveRegistryFor resolver "fold" (rfBlueprint settings) (koiosAccessOf (rfProvider settings) opened) primary (rfRegistry settings)
-    let blueprint = primary
-    putStrLn ("registry-state: rebuilt from the public history of its state token; requests " <> (if null pendings then "found by Singular's discovery on the chain" else "named: " <> show (length pendings)))
-    hFlush stdout
-    announced <- newIORef Nothing
-    openersKoiosFold openers (koiosAccessOf (rfProvider settings) opened) $ \session payer -> do
-        outcome <-
-            foldNamed
-                session
-                (announceAttempt announced)
-                NamedFoldInput
-                    { namedBlueprint = blueprint
-                    , namedIdentity = identity
-                    , namedRecord = record
-                    , namedPending = pendings
-                    , namedPayer = payer
-                    }
-        case outcome of
-            Left stop -> do
-                mapM_ errLine (renderNamedStop stop)
-                exitFailure
-            Right done -> printNamedDone done
-  where
-    -- a signed transaction is announced to the person running the command once, before it is handed over
-    announceAttempt announced = \case
-        Attempt txId NotHandedToNode -> do
-            before <- readIORef announced
-            when (before /= Just txId) $ do
-                writeIORef announced (Just txId)
-                putStrLn ("handing fold " <> T.unpack (renderTransactionId txId) <> " to the provider")
-                hFlush stdout
-        _ -> pure ()
-
--- | What a settled fold says: the transaction, what it paid, what it folded, and what it left.
-printNamedDone :: NamedFoldDone -> IO ()
-printNamedDone done = do
-    let tx = doneTransaction done
-    putStrLn ("fold-transaction: " <> T.unpack (renderTransactionId (transactionId tx)))
-    putStrLn ("fold-fee: " <> show (feeOf tx))
-    forM_ (doneFolded done) $ \folded ->
-        putStrLn ("folded: " <> renderTxIn (foldedRef folded) <> " " <> foldedKind folded <> " key " <> hex (foldedKeyBytes folded))
-    forM_ (doneSkipped done) $ \(ref, reason) ->
-        putStrLn ("skipped: " <> renderTxIn ref <> " " <> reason)
-    putStrLn ("left: " <> show (doneLeft done))
-    hFlush stdout
 
 {- | What a fold that stopped tells the person running it: why, how far the transaction it signed
 got, and that nothing is retried.

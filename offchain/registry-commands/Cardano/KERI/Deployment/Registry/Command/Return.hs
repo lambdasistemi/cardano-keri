@@ -13,7 +13,6 @@ module Cardano.KERI.Deployment.Registry.Command.Return (
     RegistryReturnSettings (..),
     runRegistryReturn,
     runRegistryReturnWith,
-    runRegistryReturnOver,
     printReturnEvent,
     renderReturnStopped,
 ) where
@@ -47,12 +46,9 @@ import Cardano.KERI.Deployment.Registry.Command.Common (
 import Cardano.KERI.Deployment.Registry.KeySource (refuseTakenBundleOf)
 import Cardano.KERI.Deployment.Registry.Provider (
     Counterpart (..),
-    Openers (..),
     evidence,
     forCounterpart,
     koiosAccessOf,
-    transliterateReports,
-    withKoios,
  )
 import Cardano.KERI.Deployment.Registry.Return (
     ReturnCause (..),
@@ -71,8 +67,7 @@ import Data.Text qualified as T
 import Singular.CLI.FlagGroup (Signer (..))
 import Singular.Registry.LedgerProvider (Asset)
 import Singular.Registry.ProviderSettings (ProviderSettings (..))
-import System.Exit (exitFailure)
-import System.IO (Handle, hFlush, hPutStrLn, stderr, stdout)
+import System.IO (Handle, hFlush, hPutStrLn, stderr)
 
 -- | Everything @ckeri registry return@ is given: the files, the provider, the request and who pays.
 data RegistryReturnSettings = RegistryReturnSettings
@@ -118,38 +113,6 @@ runRegistryReturnWith resolver writer settings = do
         case outcome of
             Right _ -> pure fields
             Left stopped -> refusedWithPlanned [] (unlines (renderReturnStoppedFor TheProvider stopped)) fields
-
-{- | Return a booked request over the openers given: the Koios one is the one used. What the request's own
-datum and output say is paid to the refund address it names, whoever runs the command.
--}
-runRegistryReturnOver :: (String -> IO ()) -> RegistryResolver -> Openers -> RegistryReturnSettings -> IO ()
-runRegistryReturnOver errLine resolver openers settings = do
-    refuseTakenBundleOf "registry return" (rnSigner settings)
-    transliterateReports
-    hPutStrLn stderr "ckeri: not for mainnet"
-    let counterpart = TheProvider
-    opened <- openSignerFor "return" (rnProvider settings) (rnSigner settings)
-    primary <- loadPrimaryBlueprint (rnBlueprint settings)
-    (identity, record) <- resolveRegistryFor resolver "return" (rnBlueprint settings) (koiosAccessOf (rnProvider settings) opened) primary (rnRegistry settings)
-    let blueprint = primary
-    request <- either dieZero pure (parseRequestReference (T.unpack (rnRequest settings)))
-    withKoios openers (rnProvider settings) opened $ \(runtime, payer) -> do
-        outcome <-
-            returnBookedRequest
-                runtime
-                (printReturnEventFor counterpart stdout)
-                ReturnInput
-                    { returnBlueprint = blueprint
-                    , returnIdentity = identity
-                    , returnRecord = record
-                    , returnRequestOutput = request
-                    , returnPayerAddress = payer
-                    }
-        case outcome of
-            Left stopped -> do
-                mapM_ errLine (renderReturnStoppedFor counterpart stopped)
-                exitFailure
-            Right _ -> pure ()
 
 -- | Print what a return reports as it happens, to a handle, each line flushed when written.
 printReturnEvent :: Handle -> ReturnEvent -> IO ()

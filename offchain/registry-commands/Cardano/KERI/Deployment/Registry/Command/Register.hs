@@ -13,7 +13,6 @@ module Cardano.KERI.Deployment.Registry.Command.Register (
     RegistryRegisterSettings (..),
     runRegistryRegister,
     runRegistryRegisterWith,
-    runRegistryRegisterOver,
     renderRegisterFailure,
 ) where
 
@@ -40,12 +39,9 @@ import Cardano.KERI.Deployment.Registry.Command.Common (
 import Cardano.KERI.Deployment.Registry.KeySource (refuseTakenBundleOf)
 import Cardano.KERI.Deployment.Registry.Provider (
     Counterpart (..),
-    Openers (..),
     evidence,
     forCounterpart,
     koiosAccessOf,
-    transliterateReports,
-    withKoios,
  )
 import Cardano.KERI.Deployment.Registry.Register (
     RegisterEvent (..),
@@ -62,8 +58,7 @@ import Data.Text qualified as T
 import Singular.CLI.FlagGroup (Signer (..))
 import Singular.Registry.LedgerProvider (Asset)
 import Singular.Registry.ProviderSettings (ProviderSettings (..))
-import System.Exit (exitFailure)
-import System.IO (hFlush, hPutStrLn, stderr, stdout)
+import System.IO (hPutStrLn, stderr)
 
 -- | Everything @ckeri registry register@ is given.
 data RegistryRegisterSettings = RegistryRegisterSettings
@@ -112,46 +107,6 @@ runRegistryRegisterWith resolver writer settings = do
         case outcome of
             Right _ -> pure fields
             Left failure -> refusedWithPlanned ["premint-transaction", "premint-fee", "proof-output"] (unlines (renderRegisterFailureFor TheProvider failure)) fields
-
-{- | Book a registration over the openers given: the Koios one is the one used, and the reports name the
-provider. The writer of the final failure report is given: each line of it goes through the writer, which
-is how a test reaches the instants inside that report.
--}
-runRegistryRegisterOver :: (String -> IO ()) -> RegistryResolver -> Openers -> RegistryRegisterSettings -> IO ()
-runRegistryRegisterOver errLine resolver openers settings = do
-    refuseTakenBundleOf "registry register" (rgSigner settings)
-    transliterateReports
-    hPutStrLn stderr "ckeri: not for mainnet"
-    let counterpart = TheProvider
-    opened <- openSignerFor "register" (rgProvider settings) (rgSigner settings)
-    primary <- loadPrimaryBlueprint (rgBlueprint settings)
-    (identity, record) <- resolveRegistryFor resolver "register" (rgBlueprint settings) (koiosAccessOf (rgProvider settings) opened) primary (rgRegistry settings)
-    let blueprint = primary
-    export <- readExport identity (rgKliExport settings)
-    putStrLn
-        "ckeri: this checks the registry's checkpoint address only: it cannot see a terminal key or another pending booking of this identity; the fold is where a duplicate is stopped"
-    hFlush stdout
-    withKoios openers (rgProvider settings) opened $ \(runtime, payer) -> do
-        outcome <-
-            registerRegistration
-                runtime
-                (printRegisterEvent counterpart (bookingWidth (riApplicationParameters identity)))
-                RegisterRequest
-                    { registerBlueprint = blueprint
-                    , registerIdentity = identity
-                    , registerRecord = record
-                    , registerExport = export
-                    , registerPayer = payer
-                    , registerDeposit = rgDeposit settings
-                    }
-        case outcome of
-            Right _ -> pure ()
-            Left failure -> do
-                mapM_ errLine (renderRegisterFailureFor counterpart failure)
-                exitFailure
-
-printRegisterEvent :: Counterpart -> Integer -> RegisterEvent -> IO ()
-printRegisterEvent counterpart intended event = mapM_ putStrLn (registerEventLines counterpart intended event) >> hFlush stdout
 
 -- | What a booking reports as it happens, line by line: the lines of the old report and, as a receipt's fields, the same labels.
 registerEventLines :: Counterpart -> Integer -> RegisterEvent -> [String]

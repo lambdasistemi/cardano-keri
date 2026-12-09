@@ -464,7 +464,7 @@ transaction id is not 32 bytes is refused by name where its registry is derived,
 seedExamples :: Spec
 seedExamples = describe "the seed of a registry" $ do
     let tx = ascending 32
-        refusedWith marker result = either (\why -> marker `isPrefixOf` why) (const False) result
+        refusedWith marker = either (isPrefixOf marker) (const False)
     it "names the ledger input at the largest output index" $
         seedInput (K.OutputReference tx 65_535) `shouldBe` Right (ledgerInput tx 65_535)
     it "refuses an output index above it, by name" $ do

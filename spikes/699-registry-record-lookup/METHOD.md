@@ -1,7 +1,7 @@
 # Method: margins of rotation and freeze with one more reference input (#699)
 
-What is measured and how, written before the first measured run and repaired
-once before the first run. The numbers and the conclusion are in `REPORT.md`.
+What is measured and how, written before the first measured run and revised
+once, before any measurement, to match the protected registry the product deploys. The numbers and the conclusion are in `REPORT.md`.
 
 ## The transactions: the product's shape today
 

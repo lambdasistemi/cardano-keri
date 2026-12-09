@@ -247,11 +247,11 @@ deployments = do
         , (network, net) <- [("testnet", Testnet), ("mainnet", Mainnet)]
         ]
 
-statePoliciesKeri :: [(String, Tx.RegistryDeployment)] -> Rows
-statePoliciesKeri registries = [(label, hexOf (KeriScript.scriptHashBytes (let PolicyID hash = Tx.statePolicyId deployment in hash))) | (label, deployment) <- registries]
+statePoliciesBuilt :: [(String, Tx.RegistryDeployment)] -> Rows
+statePoliciesBuilt registries = [(label, hexOf (KeriScript.scriptHashBytes (let PolicyID hash = Tx.statePolicyId deployment in hash))) | (label, deployment) <- registries]
 
-stateAddressesKeri :: [(String, Tx.RegistryDeployment)] -> Rows
-stateAddressesKeri registries = [(label, hexOf (serialiseAddr (Tx.stateAddress deployment))) | (label, deployment) <- registries]
+stateAddressesBuilt :: [(String, Tx.RegistryDeployment)] -> Rows
+stateAddressesBuilt registries = [(label, hexOf (serialiseAddr (Tx.stateAddress deployment))) | (label, deployment) <- registries]
 
 stateScriptOf :: Tx.RegistryDeployment -> SS.StateScript
 stateScriptOf deployment = SS.StateScript (SI.scriptFromBytes "the state script" (scriptsStateProgram (Tx.deploymentScripts deployment))) SS.Attached
@@ -496,6 +496,16 @@ heldTo title rows golden = describe title $ do
     it "gives the recorded bytes" $
         rows `shouldBe` golden
 
+-- | A family the builders now take from Singular through a function of their own: that function and Singular's are held to the table that stays.
+adapted :: String -> Rows -> Rows -> Rows -> Spec
+adapted title built singular golden = describe title $ do
+    it "has a recorded table with more than one row" $
+        length golden `shouldSatisfy` (> 1)
+    it "the builders' function gives the recorded bytes" $
+        built `shouldBe` golden
+    it "Singular's encoder gives the recorded bytes" $
+        singular `shouldBe` golden
+
 -- | A family whose ckeri encoder has been deleted: Singular's is held to the table that stays.
 singularOnly :: String -> Rows -> Rows -> Spec
 singularOnly title singular golden = describe title $ do
@@ -523,8 +533,8 @@ spec = describe "the registry's encoders give the recorded bytes" $ do
                 `shouldBe` dataHex (Constr 0 [Constr 0 [B (ascending 32), I 0], List [Constr 1 [Constr 0 [B (ascending 32), I 0], B "key", List [Constr 2 [I 0, B leafKeyBytes, B leafValueBytes]]]]])
     family "F6 the empty root" emptyRootKeri emptyRootSingular goldenEmptyRoot
     singularOnly "F7 the leaves" leavesSingular goldenLeaves
-    family "F8 the state policy" (statePoliciesKeri registries) (statePoliciesSingular registries) goldenStatePolicies
-    family "F8 the state address" (stateAddressesKeri registries) (stateAddressesSingular registries) goldenStateAddresses
+    adapted "F8 the state policy" (statePoliciesBuilt registries) (statePoliciesSingular registries) goldenStatePolicies
+    adapted "F8 the state address" (stateAddressesBuilt registries) (stateAddressesSingular registries) goldenStateAddresses
     family "F9 the registration approvals" registrationApprovalsKeri registrationApprovalsSingular goldenRegistrationApprovals
     family "F9 the termination approvals" terminationApprovalsKeri terminationApprovalsSingular goldenTerminationApprovals
     family "F9 the hash of an initial datum" initialDatumHashesKeri initialDatumHashesSingular goldenInitialDatumHashes

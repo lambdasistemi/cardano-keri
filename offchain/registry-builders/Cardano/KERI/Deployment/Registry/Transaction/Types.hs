@@ -58,7 +58,6 @@ import Cardano.KERI.Deployment.Registry (RegistryScripts (..), RegistryTerms (..
 import Cardano.KERI.Deployment.Script (
     Observers (..),
     ScriptArtifact (..),
-    computeScriptHash,
     scriptHashBytes,
  )
 import Cardano.Ledger.Address (Addr (..))
@@ -81,8 +80,10 @@ import Data.ByteString.Short qualified as SBS
 import Data.Map.Strict (Map)
 import Data.Set (Set)
 import Singular.Registry.TrieState qualified as Singular
+import Singular.Registry.TxBuilder.Internal (scriptFromBytes)
 import Singular.Registry.Types qualified as Singular
 import Singular.State.Preimage qualified as Singular
+import Singular.State.Script qualified as Singular
 
 -- | The registry a transaction is built against: the chain it runs on and what it is derived from.
 data RegistryDeployment = RegistryDeployment
@@ -175,8 +176,9 @@ data RegistryTransactionError
 applicationHash :: RegistryDeployment -> ScriptHash
 applicationHash = artifactScriptHash . scriptsApplication . deploymentScripts
 
-stateHash :: RegistryDeployment -> ScriptHash
-stateHash = computeScriptHash . scriptsStateProgram . deploymentScripts
+-- | The registry's state script, as Singular takes it: the program the deployment holds, carried with the transaction.
+stateScript :: RegistryDeployment -> Singular.StateScript
+stateScript deployment = Singular.StateScript (scriptFromBytes "the state script" (scriptsStateProgram (deploymentScripts deployment))) Singular.Attached
 
 checkpointHash :: RegistryDeployment -> ScriptHash
 checkpointHash = artifactScriptHash . scriptsCheckpoint . deploymentScripts
@@ -216,7 +218,7 @@ attestationName deployment position record =
 
 -- | The policy of the registry's state script.
 statePolicyId :: RegistryDeployment -> PolicyID
-statePolicyId = PolicyID . stateHash
+statePolicyId = Singular.statePolicy . stateScript
 
 -- | Where the configuration record and the requests are held.
 applicationAddress :: RegistryDeployment -> Addr
@@ -224,7 +226,7 @@ applicationAddress deployment = scriptAddress deployment (applicationHash deploy
 
 -- | Where the registry's state is held.
 stateAddress :: RegistryDeployment -> Addr
-stateAddress deployment = scriptAddress deployment (stateHash deployment)
+stateAddress deployment = Singular.stateAddress (deploymentNetwork deployment) (stateScript deployment)
 
 -- | Where a fold delivers a checkpoint: the checkpoint validator's address.
 checkpointAddress :: RegistryDeployment -> Addr

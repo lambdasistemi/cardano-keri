@@ -19,16 +19,19 @@ module Cardano.KERI.Deployment.RegistryFoldSpec (spec) where
 
 import Cardano.KERI.AID.Application (RegistrationData (..), stateDatumData)
 import Cardano.KERI.AID.E2E.Datum (rawInlineData)
-import Cardano.KERI.Deployment.Registry.Chain (txInOfReference)
+import Cardano.KERI.AID.Release (ReleaseIdentity (..))
+import Cardano.KERI.Deployment.RecordedHistory (terminatingFold)
+import Cardano.KERI.Deployment.Registry.Chain (Refusal (..), txInOfReference)
 import Cardano.KERI.Deployment.Registry.Deploy (Deployed (..))
 import Cardano.KERI.Deployment.Registry.Files (ReferenceRecord (..))
 import Cardano.KERI.Deployment.Registry.FoldNamed (FoldedRequest (..), NamedFoldDone (..), NamedFoldStop (..))
 import Cardano.KERI.Deployment.RegistryBookingChain
-import Cardano.KERI.Deployment.RegistryDeploySpec (noFaults)
-import Cardano.KERI.Deployment.RegistrySingularFold (foldedAt, foldedOrFail, foldedOver)
+import Cardano.KERI.Deployment.RegistryDeploySpec (Chain (..), noFaults)
+import Cardano.KERI.Deployment.RegistrySingularFold (foldedAt, foldedOrFail, foldedOver, foldedUnderIdentity, foldedWithChain)
+import Cardano.KERI.Deployment.RegistryTransactionsSpec (outputAt)
 import Cardano.KERI.Deployment.TransactionRuntime (transactionId)
 import Cardano.Ledger.Allegra.Scripts (ValidityInterval (..))
-import Cardano.Ledger.Api.Tx (bodyTxL)
+import Cardano.Ledger.Api.Tx (bodyTxL, txIdTx)
 import Cardano.Ledger.Api.Tx.Body (vldtTxBodyL)
 import Cardano.Ledger.Api.Tx.Out (coinTxOutL)
 import Cardano.Ledger.BaseTypes (StrictMaybe (..), TxIx (..))
@@ -36,9 +39,12 @@ import Cardano.Ledger.Coin (Coin (..))
 import Cardano.Ledger.TxIn (TxIn (..))
 import Cardano.Node.Client.N2C.Types (ConnectionLost (..), LocalStateQueryTimeout (..))
 import Cardano.Node.Client.Provider (SlotNo (..))
-import Control.Exception (AsyncException (..), toException, try)
+import Control.Exception (AsyncException (..), SomeException, toException, try)
 import Control.Monad (forM_)
+import Data.ByteString qualified as BS
+import Data.IORef (readIORef)
 import Data.List (isInfixOf)
+import Data.Map.Strict qualified as Map
 import Lens.Micro ((^.))
 import Test.Hspec
 
@@ -127,6 +133,48 @@ spec = describe "#351 folding a booked registration" $ around_ withinOneMinute $
             reason <- foldedAt world secondRef >>= refusedBy
             reason `shouldSatisfy` ("KeyAlreadyRegistered" `isInfixOf`)
             submissionsMade world >>= (`shouldBe` sent0)
+        it "when the chain holds the key terminal, as a fold that terminated it leaves it, and an unrelated key still folds" $ do
+            world <- newWorld 1_000
+            export <- loadExport "kli-export-single.cesr"
+            multi <- loadExport "kli-export-2-of-5.cesr"
+            (firstRef, _) <- bookDirectly world export
+            (secondRef, _) <- bookDirectly world export
+            (multiRef, _) <- bookDirectly world multi
+            _ <- foldedOrFail world firstRef
+            Just (stateIn, stateOut) <- stateOutputOf world
+            txs <- accepted world
+            chain <- readIORef (worldChain world)
+            let key = keyOf export
+                seed = txInOfReference (riSeed (deployedIdentity (worldDeployed world)))
+                -- a terminating fold built by the test, as the replay specs build theirs: it is not a fold of the registry's own
+                ending = terminatingFold seed (stateIn, stateOut) firstRef key (registryRootOf [] [key])
+                endingOut = TxIn (txIdTx ending) (TxIx 0)
+                terminated = chain{chainOutputs = Map.insert endingOut (snd (outputAt ending 0)) (Map.delete stateIn (chainOutputs chain))}
+                inTerminatedView ref = foldedWithChain world terminated (txs <> [ending]) folderAddress [ref]
+            sent0 <- submissionsMade world
+            reason <- inTerminatedView secondRef >>= refusedBy
+            reason `shouldSatisfy` ("KeyAlreadyRegistered" `isInfixOf`)
+            submissionsMade world >>= (`shouldBe` sent0)
+            -- control: in the same view an unrelated key is not refused, the fold is built and handed over
+            -- (the world's own chain, which never saw the terminating fold, then refuses its spent input)
+            built' <- try @SomeException (inTerminatedView multiRef)
+            case built' of
+                Left failure -> show failure `shouldSatisfy` ("an input is not unspent" `isInfixOf`)
+                Right (Left NamedTransaction{}) -> pure ()
+                Right (Left _) -> expectationFailure "the unrelated key was refused in the terminated view"
+                Right (Right _) -> pure ()
+        it "an unrelated fresh key folds while another key is held: the root is the root of both" $ do
+            world <- newWorld 1_000
+            single <- loadExport "kli-export-single.cesr"
+            multi <- loadExport "kli-export-2-of-5.cesr"
+            (multiRef, _) <- bookDirectly world multi
+            (singleRef, _) <- bookDirectly world single
+            _ <- foldedOrFail world multiRef
+            done <- foldedOrFail world singleRef
+            map foldedKeyBytes (doneFolded done) `shouldBe` [keyOf single]
+            Just (_, stateOut) <- stateOutputOf world
+            rawInlineData stateOut
+                `shouldBe` Just (stateDatumData (registryRootOf [keyOf multi, keyOf single] []))
         it "when other keys are held too, only this key is the refusal" $ do
             world <- newWorld 1_000
             single <- loadExport "kli-export-single.cesr"
@@ -151,6 +199,17 @@ spec = describe "#351 folding a booked registration" $ around_ withinOneMinute $
             b <- foldedAt world configuration >>= refusedBy
             b `shouldSatisfy` ("NotAPendingRegistration" `isInfixOf`)
             submissionsMade world >>= (`shouldBe` sent0)
+        it "is refused when the files do not describe the scripts the blueprint derives" $ do
+            (world, request, _) <- booking 1_000 "kli-export-single.cesr"
+            sent0 <- submissionsMade world
+            outcome <- foldedUnderIdentity world (\identity -> identity{riCheckpointValidator = BS.replicate 28 0x99}) request
+            case outcome of
+                Left (NamedFilesRefused (DeploymentDisagrees _)) -> pure ()
+                other -> expectationFailure ("not refused as a disagreeing deployment: " <> either (const "another stop") (const "a settled fold") other)
+            submissionsMade world >>= (`shouldBe` sent0)
+            -- control: the identity the files describe folds
+            genuine <- foldedUnderIdentity world id request
+            either (const (expectationFailure "the identity the files describe was refused")) (const (pure ())) genuine
 
     describe "an output that only looks like the request" $ do
         it "is refused by name before any transaction when it holds the datum and not the approval the booking minted" $ do

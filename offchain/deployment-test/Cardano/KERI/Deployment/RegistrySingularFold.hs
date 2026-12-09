@@ -20,9 +20,11 @@ module Cardano.KERI.Deployment.RegistrySingularFold (
     foldedThroughSession,
     foldedOnHistory,
     foldedReporting,
+    foldedUnderIdentity,
     foldedOrFail,
 ) where
 
+import Cardano.KERI.AID.Release (ReleaseIdentity)
 import Cardano.KERI.Deployment.Koios.RegistryRuntime (KoiosOpened (..))
 import Cardano.KERI.Deployment.RecordedHistory (outputsSession, recordedBlocks, recordedSession)
 import Cardano.KERI.Deployment.Registry.Chain (Attempt, Observation (..), RegistryRuntime (..))
@@ -145,3 +147,23 @@ foldedOrFail :: World -> TxIn -> IO NamedFoldDone
 foldedOrFail world request =
     foldedAt world request
         >>= either (fail . ("the set-up fold did not settle: " <>) . unwords . renderNamedStop) pure
+
+{- | One request folded by the folder of the world, told the release identity the registry's files are checked against
+changed by the given function: the files that do not describe the scripts the blueprint derives.
+-}
+foldedUnderIdentity :: World -> (ReleaseIdentity -> ReleaseIdentity) -> TxIn -> IO (Either NamedFoldStop NamedFoldDone)
+foldedUnderIdentity world change request = do
+    chain <- readIORef (worldChain world)
+    txs <- accepted world
+    let runtime = runtimeOf noFaults world
+    session <- sessionOf runtime chain txs
+    foldNamed
+        (KoiosOpened runtime (\_ -> fail "a transaction was read") (\act -> Right <$> act session))
+        (\_ -> pure ())
+        NamedFoldInput
+            { namedBlueprint = worldBlueprint world
+            , namedIdentity = change (deployedIdentity (worldDeployed world))
+            , namedRecord = deployedRecord (worldDeployed world)
+            , namedPending = [request]
+            , namedPayer = folderAddress
+            }

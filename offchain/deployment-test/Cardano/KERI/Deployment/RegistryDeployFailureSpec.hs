@@ -12,6 +12,7 @@ refusal, keeps the class it has.
 -}
 module Cardano.KERI.Deployment.RegistryDeployFailureSpec (spec) where
 
+import Cardano.KERI.Deployment.KoiosRuntime (KoiosFailure (..))
 import Cardano.KERI.Deployment.RegistryAdvance (AdvanceFailure (..))
 import Cardano.KERI.Deployment.RegistryBookingCommand (advanceRefusal, foldRefusal, registerRefusal, returnRefusal)
 import Cardano.KERI.Deployment.RegistryChain qualified as Chain (SubmitError (..))
@@ -23,13 +24,29 @@ import Cardano.KERI.Deployment.RegistryReturn (ReturnCause (..), ReturnStopped (
 import Control.Exception (try)
 import Control.Monad (forM_)
 import Data.List (isInfixOf)
+import Data.Text qualified as T
 import Singular.CLI.Failure (CommandFailure (..))
 import Singular.CLI.Receipt (OutcomeClass (..))
+import Singular.Provider.Koios.Client (ClientFailure (..), FailureReason (..))
+import Singular.Provider.Koios.Wire (Call (..))
+import Singular.Registry.LedgerProvider (AcquireFailure (..), ReadFailure (..))
 import Test.Hspec
 
--- | The exception a refused Koios read raises, as the deployment records it.
+-- | The refusal of the provider as the client reports it: the 429 after five attempts.
+limited :: Call -> ClientFailure
+limited call = ClientFailure{failureCall = call, failureAttempts = 5, failureReason = RateLimited Nothing}
+
+{- | What a refused read of the outputs at an address raises, as a step records it: KoiosCallFailed, raised by 'answered' (KoiosRuntime.hs:153) and shown by the step's catch
+(RegistryDeploy.hs:475, RegistryRegister.hs:263, RegistryReturn.hs:145).
+-}
 refused :: String
-refused = "KoiosCallFailed (ClientFailure {failureCall = CallAddressUtxos, failureAttempts = 5, failureReason = RateLimited Nothing})"
+refused = show (KoiosCallFailed (limited CallAddressUtxos))
+
+{- | What the advance records when the acquisition for the writer-history query is refused: the CommandFailure that acquireUnavailable raises at the writer site
+(RegistryBookingCommand.hs, advanceWriter), shown by the catch of 'reading' (RegistryAdvance.hs:276).
+-}
+advanceAcquisitionRefused :: String
+advanceAcquisitionRefused = show (CommandFailure NodeUnavailable "the provider refused the read because of its request limit; nothing was submitted" [])
 
 failureOf :: Maybe Step -> DeployError -> DeployFailure
 failureOf stoppedAt cause =
@@ -71,12 +88,12 @@ spec = describe "#231 a deployment that failed ends the command as the class of 
         it "register: control: the same refusal once a transaction had left keeps the class it has" $
             ended (registerRefusal 1 (RegisterTransaction (Chain.NodeFailed refused)) []) >>= ((`shouldBe` ClientRefusal) . fst)
         it "advance: a read refused before the advance left, with nothing submitted" $
-            ended (advanceRefusal 0 (AdvanceTransaction (Chain.NodeFailed refused)) []) >>= plain
+            ended (advanceRefusal 0 (AdvanceTransaction (Chain.NodeFailed advanceAcquisitionRefused)) []) >>= plain
         it "advance: control: the same refusal once a transaction had left keeps the class it has" $
             ended (advanceRefusal 1 (AdvanceTransaction (Chain.NodeFailed refused)) []) >>= ((`shouldBe` ClientRefusal) . fst)
         it "return: a read refused before any transaction was held" $
             ended (returnRefusal (ReturnStopped (ReturnNodeFailed refused) Nothing) []) >>= plain
-        forM_ [("the node could not be read", NamedReadFailed refused), ("the session could not be acquired", NamedNotAcquired refused)] $ \(what, stop) ->
+        forM_ [("the node could not be read", NamedReadFailed (show (BackendReadFailure (T.pack (show (limited CallAssetInfo)))))), ("the session could not be acquired", NamedNotAcquired (show (AcquisitionReadFailure (BackendReadFailure (T.pack (show (limited CallAssetInfo)))))))] $ \(what, stop) ->
             it ("fold: " <> what <> " before any transaction was built") $
                 ended (foldRefusal stop) >>= plain
         it "fold: control: a refusal of the fold keeps the class it has" $

@@ -24,6 +24,7 @@ module Cardano.KERI.Deployment.RegistryDerivationSpec (spec, commands, Ran (..))
 import Cardano.Crypto.Hash (hashFromBytes)
 import Cardano.KERI.AID.Release (ReleaseIdentity (..))
 import Cardano.KERI.Deployment.KoiosRegistryRuntime (KoiosOpened (..))
+import Cardano.KERI.Deployment.KoiosRuntime (KoiosFailure (..))
 import Cardano.KERI.Deployment.NodeSocketRuntime (RegistryOpener)
 import Cardano.KERI.Deployment.RecordedHistory (recordedSession)
 import Cardano.KERI.Deployment.RegistryBookingChain
@@ -40,7 +41,7 @@ import Cardano.KERI.Deployment.RegistryTestSupport (koiosStyle, testKeyFile, tes
 import Cardano.KERI.Deployment.RegistryTokenFixture (recordedAnswers, releaseWorld, trapResolver, trapToken, worldDerivationAccess, worldToken)
 import Cardano.KERI.Deployment.Script (Blueprint, loadBlueprint)
 import Cardano.Ledger.Hashes (ScriptHash (..))
-import Control.Exception (IOException, SomeException, finally, fromException, try)
+import Control.Exception (IOException, SomeException, finally, fromException, throwIO, try)
 import Control.Monad (forM_)
 import Data.Aeson (Value (..))
 import Data.Aeson.KeyMap qualified as KeyMap
@@ -54,7 +55,8 @@ import Data.Text qualified as T
 import Paths_cardano_keri (getDataFileName)
 import Singular.CLI.FlagGroup (Signer (..))
 import Singular.CLI.Receipt (OutcomeClass (..), exitCodeOf)
-import Singular.Provider.Koios.Wire (AssetInfo (..), TxCbor (..), TxInfo (..), decodeAssetInfos, decodeTxCbors, decodeTxInfos)
+import Singular.Provider.Koios.Client (ClientFailure (..), FailureReason (..))
+import Singular.Provider.Koios.Wire (AssetInfo (..), Call (..), TxCbor (..), TxInfo (..), decodeAssetInfos, decodeTxCbors, decodeTxInfos)
 import Singular.Registry.Evidence (Evidenced (..))
 import Singular.Registry.LedgerProvider (AcquireFailure (..), MintRecord (..), OutputQuery (..), ReadFailure (..), Session (..))
 import Singular.Registry.StateToken (renderStateToken)
@@ -126,8 +128,12 @@ refusingProvider :: Acquiring -> World -> IO KoiosOpened
 refusingProvider acquiring world = do
     access <- worldDerivationAccess world
     let runtime = runtimeOf noFaults world
-        -- as the Koios runtime raises on a response that failed
-        refuseIO = ioError (userError (show rateLimited))
+        -- the 429 after five attempts, as the Koios client reports it
+        limited call = ClientFailure{failureCall = call, failureAttempts = 5, failureReason = RateLimited Nothing}
+        -- what the registry runtime raises for a refused transaction read: a userError of the failure (KoiosRegistryRuntime.hs, openedTransactions)
+        refuseTransactions = ioError (userError (show (limited CallTxCbor)))
+        -- what a refused read of the outputs under references raises: KoiosCallFailed, thrown by 'answered' (KoiosRuntime.hs:153, outputsUnder)
+        refuseOutputs = throwIO (KoiosCallFailed (limited CallUtxoInfo))
         known =
             (recordedSession [])
                 { mintRecord = fmap (\found -> Right (Evidenced found Nothing)) . daMintRecord access
@@ -146,8 +152,8 @@ refusingProvider acquiring world = do
     pure $ case acquiring of
         AcquireRefused -> opened
         ReadRefused -> opened{openedAcquire = \act -> Right <$> act refusing}
-        TransactionRefused -> opened{openedAcquire = \act -> Right <$> act known, openedTransactions = const refuseIO}
-        OutputsRefused -> opened{openedAcquire = \act -> Right <$> act known, openedTransactions = transactions, openedRuntime = runtime{rtOutputs = const refuseIO}}
+        TransactionRefused -> opened{openedAcquire = \act -> Right <$> act known, openedTransactions = const refuseTransactions}
+        OutputsRefused -> opened{openedAcquire = \act -> Right <$> act known, openedTransactions = transactions, openedRuntime = runtime{rtOutputs = const refuseOutputs}}
   where
     refusing = (recordedSession []){mintRecord = \_ -> pure (Left rateLimited), outputs = \_ -> pure (Left rateLimited)}
 
@@ -445,7 +451,7 @@ spec = describe "#621 the deployment a registry's state token names is derived f
                         , rdMinimumAda = 2_000_000
                         , rdMaxEquivocators = 1
                         }
-                refused = DeployFailure{failureLanded = [], failureStoppedAt = Nothing, failureNotLanded = [], failureCause = NodeFailed "KoiosCallFailed (ClientFailure {failureCall = CallAddressUtxos, failureAttempts = 5, failureReason = RateLimited Nothing})"}
+                refused = DeployFailure{failureLanded = [], failureStoppedAt = Nothing, failureNotLanded = [], failureCause = NodeFailed (show (KoiosCallFailed (ClientFailure{failureCall = CallAddressUtxos, failureAttempts = 5, failureReason = RateLimited Nothing})))}
             ran <- withSystemTempDirectory "state" $ \state -> withStateIn state $ inDirectory $ \work ->
                 countingAtTerminal (\_ -> runRegistryDeployWith (\_ _ _ -> deployRefusal 0 refused) (settings work)) work
             let screen = lines (filter (/= '\r') (ranOut ran))

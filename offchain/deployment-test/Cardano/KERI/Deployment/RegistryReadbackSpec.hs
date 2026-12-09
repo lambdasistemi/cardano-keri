@@ -71,19 +71,19 @@ import Cardano.KERI.Deployment.RegistryBookingShapeSpec (
     foldAt,
     scenarioOf,
  )
-import Cardano.KERI.Deployment.RegistryTransactionsSpec (deposit, load, outputAt, producedBy)
+import Cardano.KERI.Deployment.RegistryTransactionsSpec (deposit, load, outputAt, outputsOf, producedBy)
 import Cardano.KERI.Deployment.Script (loadBlueprint)
 import Cardano.Ledger.Alonzo.Scripts (AsIx (..), ExUnits (..))
 import Cardano.Ledger.Alonzo.TxWits (Redeemers (..))
 import Cardano.Ledger.Api.Scripts.Data (Data (..))
 import Cardano.Ledger.Api.Tx (mkBasicTx, txIdTx, witsTxL)
 import Cardano.Ledger.Api.Tx.Body (inputsTxBodyL, mkBasicTxBody, outputsTxBodyL)
-import Cardano.Ledger.Api.Tx.Out (TxOut, datumTxOutL)
+import Cardano.Ledger.Api.Tx.Out (TxOut, datumTxOutL, valueTxOutL)
 import Cardano.Ledger.Api.Tx.Wits (rdmrsTxWitsL)
 import Cardano.Ledger.BaseTypes (TxIx (..))
 import Cardano.Ledger.Conway (ConwayEra)
 import Cardano.Ledger.Conway.Scripts (ConwayPlutusPurpose (..))
-import Cardano.Ledger.Mary.Value (AssetName (..), PolicyID)
+import Cardano.Ledger.Mary.Value (AssetName (..), MaryValue (..), MultiAsset (..), PolicyID)
 import Cardano.Ledger.Plutus.Data (Datum (NoDatum))
 import Cardano.Ledger.TxIn (TxIn (..))
 import Cardano.Node.Client.Ledger (ConwayTx)
@@ -97,7 +97,7 @@ import Data.Map.Strict qualified as Map
 import Data.Sequence.Strict qualified as StrictSeq
 import Data.Set qualified as Set
 import Data.Text.Encoding qualified as TE
-import Lens.Micro ((%~), (&), (.~))
+import Lens.Micro ((%~), (&), (.~), (^.))
 import PlutusCore.Data qualified as PLC
 import Singular.Registry.Evidence (Evidenced (..), NoWitness, SessionBinding (..), SessionId (..))
 import Singular.Registry.LedgerProvider (
@@ -137,12 +137,21 @@ worldAt shapes position = do
         record = scRecords s !! position
         registry = scRegistry s
         scripts = deploymentScripts registry
+        active = (statePolicyId registry, AssetName (SBS.toShort (activeTokenName (scriptsRegistry scripts) (requestKey record))))
+        -- Singular's fold does not put the holding first: it is the output that carries the key's active token
+        holdsActive :: TxOut ConwayEra -> Bool
+        holdsActive out =
+            let MaryValue _ (MultiAsset assets) = out ^. valueTxOutL
+             in (Map.lookup (fst active) assets >>= Map.lookup (snd active)) == Just 1
+    holdingIndex <- case [ix | (ix, out) <- zip [0 ..] (outputsOf foldTx), holdsActive out] of
+        [ix] -> pure ix
+        other -> fail ("not one output carrying the active token: " <> show (length other))
     pure
         World
             { wScenario = s
             , wBooking = historical booking []
             , wFold = historical foldTx [outputAt booking position]
-            , wHolding = outputAt foldTx 0
+            , wHolding = outputAt foldTx holdingIndex
             , wActive =
                 ( statePolicyId registry
                 , AssetName (SBS.toShort (activeTokenName (scriptsRegistry scripts) (requestKey record)))

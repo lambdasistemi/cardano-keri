@@ -293,6 +293,8 @@ spec = describe "#351 ckeri registry deploy" $ do
                 chain <- readIORef chainRef
                 let landedIds = reverse (map (T.unpack . renderTransactionId . transactionId) (chainAccepted chain))
                 length landedIds `shouldBe` 3
+                -- the refused fourth transaction is the one more submission, and none follows it
+                chainSubmissions chain `shouldBe` 4
                 -- the write's own classification of a definite ledger rejection, as Singular's submit core words it, for the step that was refused
                 out `shouldSatisfy` ((renderStep (attestedSteps !! 3) <> " refused by the node") `isInfixOf`)
                 listDirectory directory `shouldBe'` []

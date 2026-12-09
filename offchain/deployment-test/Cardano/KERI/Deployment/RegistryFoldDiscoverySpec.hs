@@ -39,6 +39,7 @@ import Cardano.KERI.Deployment.RegistryBookingChain (
     loadExport,
     newWorld,
     runtimeOf,
+    submissionsMade,
     worldDeployment,
     worldReferences,
  )
@@ -52,16 +53,15 @@ import Cardano.Ledger.BaseTypes (ProtVer (..), TxIx (..), natVersion)
 import Cardano.Ledger.Core (ppProtocolVersionL)
 import Cardano.Ledger.Mary.Value (PolicyID (..))
 import Cardano.Ledger.TxIn (TxIn (..))
-import Control.Tracer (nullTracer)
+import Cardano.Node.Client.Ledger (ConwayTx)
+import Control.Monad (when)
 import Data.ByteString qualified as BS
 import Data.IORef (modifyIORef', newIORef, readIORef)
 import Data.List (isInfixOf)
 import Data.Map.Strict qualified as Map
 import Data.Text qualified as T
 import Lens.Micro ((&), (.~))
-import Singular.CLI.Finish (finish)
 import Singular.CLI.FlagGroup (Signer (..))
-import Singular.CLI.Live (receipt)
 import Singular.CLI.Receipt (OutcomeClass (..), exitCodeOf)
 import Singular.Registry.Evidence (Evidenced (..))
 import Singular.Registry.LedgerProvider (OutputQuery (..), Session (..), TipObservation (..))
@@ -70,7 +70,7 @@ import Singular.State.Fold (Application (..), FoldFailure (..), SkipReason (..),
 import Singular.State.Refusal (Refusal (..))
 import System.Directory (createDirectory, withCurrentDirectory)
 import System.Environment (getEnv)
-import System.Exit (ExitCode (..), exitWith)
+import System.Exit (ExitCode (..))
 import System.FilePath ((</>))
 import System.IO.Temp (withSystemTempDirectory)
 import Test.Hspec
@@ -187,6 +187,30 @@ spec = describe "#631 ckeri registry fold: the booked request is found on the ch
             lined `shouldSatisfy` any ("KeyAlreadyRegistered" `isInfixOf`)
             lined `shouldSatisfy` (not . any ("there is nothing to fold yet" `isInfixOf`))
             last lined `shouldBe` "nothing was submitted; nothing was spent"
+    describe "a fold built against a registry state another fold has since spent, through the fold command" $
+        it "is refused by the ledger at its one attempt and not retried: the second consumed registry input is not unspent" $
+            withSystemTempDirectory "fold-stale" $ \scratch -> do
+                blueprint <- getEnv "KERI_CHECKPOINT_BLUEPRINT"
+                world <- newWorld 1_000
+                single <- loadExport "kli-export-single.cesr"
+                multi <- loadExport "kli-export-2-of-5.cesr"
+                (firstRef, _) <- bookDirectly world single
+                (secondRef, _) <- bookDirectly world multi
+                -- the second folder reads the registry as it was before the first fold
+                behind <- readIORef (worldChain world)
+                behindTxs <- accepted world
+                current <- readIORef (worldChain world)
+                createDirectory (scratch </> "first")
+                (firstCode, firstOut) <- foldCommandOver (scratch </> "first") blueprint world current behindTxs [firstRef]
+                when (firstCode /= ExitSuccess) (expectationFailure ("the first fold did not land: " <> firstOut))
+                sent <- submissionsMade world
+                createDirectory (scratch </> "second")
+                (code, out) <- foldCommandOver (scratch </> "second") blueprint world behind behindTxs [secondRef]
+                -- the command ends in a refusal that carries the ledger's words; which outcome class it prints is not asserted here
+                when (code == ExitSuccess) (expectationFailure ("the stale fold was not refused: " <> out))
+                out `shouldSatisfy` ("an input is not unspent" `isInfixOf`)
+                -- one submission, the fold, and nothing after
+                submissionsMade world >>= (`shouldBe` (sent + 1))
     describe "a discovery that completes and has nothing to fold, through the fold command, with the receipt Singular's write prints" $ do
         it "found no request at all: Singular's retry sentence, nothing skipped, the refusal's class, nothing submitted" $ do
             (code, out, _) <- completedFold False
@@ -233,6 +257,15 @@ completedFold withDuplicate = withSystemTempDirectory "fold-completed" $ \scratc
             else pure []
     txs <- accepted world
     chain <- readIORef (worldChain world)
+    (code, out) <- foldCommandOver scratch blueprint world chain txs []
+    pure (code, out, duplicates)
+
+{- | The fold command as the package composes it, reading the chain as the session of the given chain state and its transactions, and leaving through
+the world's own chain: the references it is told to fold (none: discovery). The write prints the receipt and exits as Singular's does. A session
+behind the world is a folder that built its transaction before another fold landed.
+-}
+foldCommandOver :: FilePath -> FilePath -> World -> Chain -> [ConwayTx] -> [TxIn] -> IO (ExitCode, String)
+foldCommandOver scratch blueprint world chain txs named = do
     let history = recordedSession (recordedBlocks (Map.fromList (walletOutputs <> folderOutputs)) txs)
         runtime = runtimeOf noFaults world
         session =
@@ -246,11 +279,7 @@ completedFold withDuplicate = withSystemTempDirectory "fold-completed" $ \scratc
                 }
         network = TestNetwork{slotSeconds = 1, epochLength = 432_000, securityParam = 2_160, activeSlotsCoeff = 0.05, zeroMs = 1_800_000_000_000, laterEra = Nothing}
         koios = KoiosOpened runtime (\_ -> fail "a transaction was read") (\act -> Right <$> act session)
-        writer command _ _ _ _ body = do
-            code <- finish nullTracer command Nothing $ do
-                fields <- body koios runtime walletAddress
-                pure (receipt command Success fields)
-            exitWith code
+        script _ use = use koios walletAddress
         settings =
             RegistryFoldSettings
                 { rfBlueprint = blueprint
@@ -258,9 +287,11 @@ completedFold withDuplicate = withSystemTempDirectory "fold-completed" $ \scratc
                 , rfSigner = SignerKeyFile testKeyFile
                 , rfConfirmTimeout = Nothing
                 , rfRegistry = worldToken world
-                , rfPending = []
+                , rfPending = map renderReference named
                 }
         work = scratch </> "work"
     createDirectory work
-    (code, out, _) <- withCurrentDirectory work (runCaptured (runRegistryFoldWith (worldResolver world) writer settings))
-    pure (code, out, duplicates)
+    (code, out, _) <- withCurrentDirectory work (runCaptured (runRegistryFoldWith (worldResolver world) (scriptedFoldWriter script) settings))
+    pure (code, out)
+  where
+    renderReference (TxIn txId (TxIx ix)) = T.pack (T.unpack (renderTransactionId txId) <> "#" <> show ix)

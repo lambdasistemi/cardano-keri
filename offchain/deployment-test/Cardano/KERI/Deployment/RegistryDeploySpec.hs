@@ -74,6 +74,7 @@ import Cardano.KERI.Deployment.Script (
 import Cardano.KERI.Deployment.SingularFunding (singularFundingRules)
 import Cardano.KERI.Deployment.TransactionRuntime (
     TransactionRuntime (..),
+    renderTransactionId,
     signWithPaymentKey,
     transactionId,
  )
@@ -128,8 +129,8 @@ import Cardano.Ledger.TxIn (TxId (..), TxIn (..), unTxId)
 import Cardano.Node.Client.Ledger (ConwayTx)
 import Cardano.Node.Client.Provider (EvaluateTxResult)
 import Cardano.Node.Client.Submitter (SubmitResult (..))
-import Control.Exception (SomeException, try)
-import Control.Monad (forM, forM_)
+import Control.Exception (SomeException, throwIO, try)
+import Control.Monad (forM, forM_, when)
 import Data.Aeson (Value, object, (.=))
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
@@ -140,10 +141,11 @@ import Data.IORef (IORef, atomicModifyIORef', modifyIORef', newIORef, readIORef)
 import Data.List (isInfixOf)
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
-import Data.Maybe (fromJust, isJust)
+import Data.Maybe (fromJust, isJust, listToMaybe)
 import Data.Ratio ((%))
 import Data.Set (Set)
 import Data.Set qualified as Set
+import Data.Text qualified as T
 import Data.Word (Word8)
 import Lens.Micro ((&), (.~), (^.))
 import PlutusCore.Data qualified as PLC
@@ -161,6 +163,7 @@ data Chain = Chain
     , chainSubmissions :: !Int
     -- ^ every submission attempted, accepted or not
     , chainEvaluations :: !Int
+    , chainObservations :: !Int
     , chainCalls :: !Int
     -- ^ every call the runtime answered
     , chainReported :: ![Landed]
@@ -177,6 +180,8 @@ data Chain = Chain
 data Faults = Faults
     { rejectSubmissionAt :: !(Maybe Int)
     -- ^ the submission with this number is refused by the node
+    , failObservationAt :: !(Maybe Int)
+    -- ^ the observation with this number never sees the transaction settle
     , afterAccepted :: Int -> Chain -> Chain
     -- ^ what the world does after the n-th accepted transaction
     , distortEvaluation ::
@@ -190,6 +195,7 @@ noFaults :: Faults
 noFaults =
     Faults
         { rejectSubmissionAt = Nothing
+        , failObservationAt = Nothing
         , afterAccepted = const id
         , distortEvaluation = const id
         }
@@ -240,7 +246,7 @@ scriptHashOf :: Word8 -> ScriptHash
 scriptHashOf n = ScriptHash (fromJust (hashFromBytes (BS.replicate 28 n)))
 
 newChain :: [(TxIn, TxOut ConwayEra)] -> Chain
-newChain outputs = Chain (Map.fromList outputs) [] 0 0 0 [] [] Set.empty pricedParameters
+newChain outputs = Chain (Map.fromList outputs) [] 0 0 0 0 [] [] Set.empty pricedParameters
 
 {- | Protocol parameters whose prices are not zero, so a fee follows the units a
 transaction declares.
@@ -314,7 +320,11 @@ chainRuntimeWith parameters faults chainRef =
             , trSubmit = \tx -> do
                 touch
                 submit tx
-            , trObserve = const touch
+            , trObserve = \txId -> do
+                touch
+                n <- atomicModifyIORef' chainRef (\c -> (c{chainObservations = chainObservations c + 1}, chainObservations c))
+                when (Just n == failObservationAt faults) $
+                    throwIO (userError ("transaction not seen settled: " <> show txId))
             }
     touch = modifyIORef' chainRef (\c -> c{chainCalls = chainCalls c + 1})
     submit tx = do
@@ -1103,6 +1113,34 @@ spec = describe "#351 deploying a registry" $ do
             generationBlueprint record [attested, deployedBlueprint] `shouldBe` Just deployedBlueprint
             generationBlueprint record [attested] `shouldBe` Nothing
     describe "a deployment that stops" $ do
+        it "stops at the node's refusal of the n-th transaction, for every n: the n before it landed and were reported, one submission more is made, and nothing after it" $ do
+            blueprint <- loadTestBlueprint
+            forM_ (zip [0 ..] allSteps) $ \(n, step) -> do
+                chainRef <- newIORef (newChain walletOutputs)
+                outcome <- try @SomeException (deployOn noFaults{rejectSubmissionAt = Just n} chainRef (requestFor blueprint testTerms))
+                chain <- readIORef chainRef
+                case outcome of
+                    Left stopped -> show stopped `shouldSatisfy` ((T.unpack (stepName step) <> " refused by the node") `isInfixOf`)
+                    Right _ -> fail "a refused transaction was not reported"
+                -- nothing is retried or resubmitted: one submission each, and the refused one
+                chainSubmissions chain `shouldBe` n + 1
+                length (chainAccepted chain) `shouldBe` n
+                map landedStep (reverse (chainReported chain)) `shouldBe` take n allSteps
+                map landedTransaction (reverse (chainReported chain)) `shouldBe` map transactionId (reverse (chainAccepted chain))
+        it "stops at a transaction the node took and whose settlement was not seen, for every n: it is named as accepted and never resubmitted, and no further step is built or sent" $ do
+            blueprint <- loadTestBlueprint
+            forM_ (zip [0 ..] allSteps) $ \(n, _) -> do
+                chainRef <- newIORef (newChain walletOutputs)
+                outcome <- try @SomeException (deployOn noFaults{failObservationAt = Just n} chainRef (requestFor blueprint testTerms))
+                chain <- readIORef chainRef
+                unconfirmed <- maybe (fail "nothing was accepted") (pure . transactionId) (listToMaybe (chainAccepted chain))
+                case outcome of
+                    Left stopped -> show stopped `shouldSatisfy` ((T.unpack (renderTransactionId unconfirmed) <> " was accepted by the node, but waiting for its confirmation failed") `isInfixOf`)
+                    Right _ -> fail "an unobserved transaction was not reported"
+                chainSubmissions chain `shouldBe` n + 1
+                length (chainAccepted chain) `shouldBe` n + 1
+                -- the unconfirmed transaction is not reported as landed
+                length (chainReported chain) `shouldBe` n
         it "stops by name, before the genesis, when the seed was spent after the deployment began" $ do
             blueprint <- loadTestBlueprint
             -- after the n-th accepted transaction something else spends the seed

@@ -31,10 +31,11 @@ import Cardano.KERI.Deployment.Registry.Chain (RegistryRuntime (..))
 import Cardano.KERI.Deployment.Registry.Command.Common (RegistryWriter)
 import Cardano.KERI.Deployment.Registry.KeySource (OpenedSigner (..))
 import Cardano.KERI.Deployment.Registry.Write (DeployRun (..), DeployWriter)
-import Cardano.KERI.Deployment.TransactionRuntime (TransactionRuntime (..), transactionId)
+import Cardano.KERI.Deployment.TransactionRuntime (TransactionRuntime (..), renderTransactionId, transactionId)
 import Cardano.Ledger.Address (Addr)
 import Cardano.Node.Client.Ledger (ConwayTx)
 import Cardano.Node.Client.Submitter (SubmitResult (..))
+import Control.Exception (SomeAsyncException, SomeException, fromException, throwIO, try)
 import Control.Tracer (nullTracer)
 import Data.Aeson (Value (..), decode, encode, object, (.=))
 import Data.Aeson.Key qualified as Key
@@ -123,7 +124,7 @@ scripted their openers in, now taken by 'scriptedWriter' and not by a command.
 type Scripted = Reached -> ((RegistryRuntime, Addr) -> IO ()) -> IO ()
 
 {- | The way a transaction leaves a scripted write: signed, handed over and observed through the transactions of the runtime the spec gives, as a write of the registry does through
-Singular's submit core. A transaction the chain refuses is a ledger refusal, worded as that core words it (journalledSubmit: the step, "refused by the node", the reason).
+Singular's submit core. A transaction the chain refuses is a ledger refusal, worded as that core words it (journalledSubmit: the step, "refused by the node", the reason). A transaction the node took whose observation then fails is named as accepted and left unresolved, never resubmitted, in the class that core gives it.
 -}
 settleByScript :: TransactionRuntime IO -> Text -> ConwayTx -> IO ConwayTx
 settleByScript transactions name tx = do
@@ -131,7 +132,14 @@ settleByScript transactions name tx = do
     submitted <- trSubmit transactions signed
     case submitted of
         Rejected reason -> failWith LedgerRefusal (T.unpack name <> " refused by the node: " <> show (decodeUtf8With lenientDecode reason))
-        Submitted _ -> trObserve transactions (transactionId signed) >> pure signed
+        Submitted _ ->
+            try @SomeException (trObserve transactions (transactionId signed)) >>= \case
+                Right () -> pure signed
+                Left failure
+                    | Just (cancellation :: SomeAsyncException) <- fromException failure -> throwIO cancellation
+                    | otherwise ->
+                        -- as Singular's submit core words an accepted transaction whose confirmation wait failed: named, journalled unresolved, never resubmitted
+                        failWith Partial (T.unpack (renderTransactionId (transactionId signed)) <> " was accepted by the node, but waiting for its confirmation failed (" <> show failure <> "); it is journalled unresolved and never resubmitted")
 
 {- | Singular's write as a test gives it to a command: the body runs over the runtime the script gives, whose transactions leave through 'settleByScript', and the receipt is made, printed
 and exited with by Singular's own @finish@, from the failure or the fields the body gives, as the packaged write does. A script that does not run the use leaves the command at once, as a

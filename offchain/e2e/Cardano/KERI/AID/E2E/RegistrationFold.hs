@@ -22,21 +22,7 @@ module Cardano.KERI.AID.E2E.RegistrationFold (
     registryProof,
 ) where
 
-import Cardano.KERI.AID.Application (
-    ApplicationParameters (..),
-    Change (..),
-    RegistrationData (..),
-    SpendAction (..),
-    StateMint (..),
-    activeLeaf,
-    activeTokenName,
-    spendActionData,
-    stateDatumData,
-    stateMintData,
-    stateSpendData,
-    stateTokenName,
-    terminalLeaf,
- )
+import Cardano.KERI.AID.Application (ApplicationParameters (..), Change (..), RegistrationData (..), SpendAction (..), StateMint (..), activeLeaf, spendActionData, stateDatumData, stateMintData, stateSpendData, stateTokenName, terminalLeaf)
 import Cardano.KERI.AID.Checkpoint.Wire (asPlcData)
 import Cardano.KERI.AID.E2E.Datum (mkInlineDatum, rawInlineData)
 import Cardano.KERI.AID.E2E.FoldGuard (FoldRefusal (..), foldRefusal)
@@ -55,23 +41,7 @@ import Cardano.KERI.Deployment.Registry.Transaction.Balance (
     tokenValue,
  )
 import Cardano.KERI.Deployment.Registry.Transaction.Registration (approval, deliveredHolding)
-import Cardano.KERI.Deployment.Registry.Transaction.Types (
-    Budgets,
-    BuiltTransaction,
-    Payer (..),
-    RegistryDeployment (..),
-    RegistryReferences (..),
-    RegistryTransactionError,
-    ValidityPlan (..),
-    applicationPolicyId,
-    outputReferenceOf,
-    parametersOf,
-    registryOf,
-    seedOf,
-    stateAddress,
-    statePolicyId,
-    validityOf,
- )
+import Cardano.KERI.Deployment.Registry.Transaction.Types (Budgets, BuiltTransaction, Payer (..), RegistryDeployment (..), RegistryReferences (..), RegistryTransactionError, ValidityPlan (..), activeTokenName, applicationPolicyId, outputReferenceOf, parametersOf, registryOf, seedOf, stateAddress, statePolicyId, validityOf)
 import Cardano.Ledger.Alonzo.Scripts (AsIx (..))
 import Cardano.Ledger.Alonzo.TxBody (scriptIntegrityHashTxBodyL)
 import Cardano.Ledger.Alonzo.TxWits (TxDats (..))

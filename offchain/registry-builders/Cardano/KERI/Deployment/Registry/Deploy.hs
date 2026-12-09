@@ -50,11 +50,7 @@ module Cardano.KERI.Deployment.Registry.Deploy (
 ) where
 
 import Cardano.Crypto.Hash (hashToBytes)
-import Cardano.KERI.AID.Application (
-    ApplicationParameters (..),
-    OutputReference (..),
-    configurationTokenName,
- )
+import Cardano.KERI.AID.Application (ApplicationParameters (..), OutputReference (..))
 import Cardano.KERI.AID.Application.StateTemplate (stateTemplate)
 import Cardano.KERI.AID.Checkpoint.FreezeBond (freezeBondValid)
 import Cardano.KERI.AID.Checkpoint.Registration (validRegistrationDeposit)
@@ -84,7 +80,7 @@ import Cardano.KERI.Deployment.Registry.Files (
 import Cardano.KERI.Deployment.Registry.Transaction.Balance (isFundable, isPlainFunding)
 import Cardano.KERI.Deployment.Registry.Transaction.Checkpoint (premiumOutputMinimum)
 import Cardano.KERI.Deployment.Registry.Transaction.Deploy (createConfiguration, publishReferenceScript, publishTemplate, publishTemplateAndSeed)
-import Cardano.KERI.Deployment.Registry.Transaction.Types (FundingRules, Payer (..), RegistryDeployment (..), RegistryTransactionError (..), applicationPolicyId, outputReferenceOf)
+import Cardano.KERI.Deployment.Registry.Transaction.Types (FundingRules, Payer (..), RegistryDeployment (..), RegistryTransactionError (..), applicationPolicyId, configurationTokenName, outputReferenceOf)
 import Cardano.KERI.Deployment.Script (
     Blueprint,
     CheckpointTerms (..),

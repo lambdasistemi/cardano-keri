@@ -24,19 +24,7 @@ one thing:
 -}
 module Cardano.KERI.Deployment.AttestationBoundarySpec (spec) where
 
-import Cardano.KERI.AID.Application (
-    Action (..),
-    ApplicationParameters (..),
-    Credential (..),
-    HeldDatum (..),
-    OutputReference (..),
-    RegistrationData (..),
-    actionData,
-    configurationTokenName,
-    heldDatumData,
-    registrationApprovalName,
-    unstakedAddress,
- )
+import Cardano.KERI.AID.Application (Action (..), ApplicationParameters (..), Credential (..), HeldDatum (..), OutputReference (..), RegistrationData (..), actionData, heldDatumData, registrationApprovalName, unstakedAddress)
 import Cardano.KERI.AID.Application.StateTemplate (stateTemplate)
 import Cardano.KERI.AID.CESR (Primitive (..), parsePrimitive, qb64Aid)
 import Cardano.KERI.AID.Checkpoint.Datum (
@@ -74,6 +62,7 @@ import Cardano.KERI.Deployment.Registry (
     RegistryTerms (..),
     deriveAttestedRegistryScripts,
  )
+import Cardano.KERI.Deployment.Registry.Transaction.Types (configurationTokenName)
 import Cardano.KERI.Deployment.Script (
     CheckpointTerms (..),
     Observers (..),

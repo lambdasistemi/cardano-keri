@@ -33,7 +33,7 @@ module Cardano.KERI.Deployment.Registry.Readback (
 ) where
 
 import Cardano.Crypto.Hash.Class (hashToBytes)
-import Cardano.KERI.AID.Application (OutputReference (..), RegistrationData (..), activeTokenName)
+import Cardano.KERI.AID.Application (OutputReference (..), RegistrationData (..))
 import Cardano.KERI.AID.Blake3.Checkpoint (blake3Hash)
 import Cardano.KERI.AID.CESR (Primitive (..), aidDigest, parsePrimitive)
 import Cardano.KERI.AID.Checkpoint.Datum (
@@ -56,7 +56,7 @@ import Cardano.KERI.Deployment.Registry.Advance (WriterMissing (..))
 import Cardano.KERI.Deployment.Registry.Request (registrationOfOutput)
 import Cardano.KERI.Deployment.Registry.Transaction.Deploy (matchesJointConfiguration)
 import Cardano.KERI.Deployment.Registry.Transaction.Registration (approval)
-import Cardano.KERI.Deployment.Registry.Transaction.Types (RegistryDeployment (..), applicationPolicyId, attestationPolicyId, checkpointAddress, deploymentScripts, outputReferenceOf, statePolicyId)
+import Cardano.KERI.Deployment.Registry.Transaction.Types (RegistryDeployment (..), activeTokenName, applicationPolicyId, attestationPolicyId, checkpointAddress, deploymentScripts, outputReferenceOf, statePolicyId)
 import Cardano.KERI.Deployment.Script (Observers (..), ScriptArtifact (..), scriptHashBytes)
 import Cardano.Ledger.Alonzo.Scripts (AsIx (..))
 import Cardano.Ledger.Alonzo.TxWits (Redeemers (..))

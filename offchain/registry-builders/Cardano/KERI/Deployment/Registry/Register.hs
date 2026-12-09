@@ -16,7 +16,7 @@ module Cardano.KERI.Deployment.Registry.Register (
     registerRegistration,
 ) where
 
-import Cardano.KERI.AID.Application (ApplicationParameters (..), RegistrationData (..), activeTokenName)
+import Cardano.KERI.AID.Application (ApplicationParameters (..), RegistrationData (..))
 import Cardano.KERI.AID.Checkpoint.Datum (KeyStateView (..))
 import Cardano.KERI.AID.Checkpoint.Registration (RegistrationEvidence (..))
 import Cardano.KERI.AID.Checkpoint.Threshold (largestDenominatorDigits)
@@ -47,7 +47,7 @@ import Cardano.KERI.Deployment.Registry.Chain (
 import Cardano.KERI.Deployment.Registry.Files (ReferenceRecord)
 import Cardano.KERI.Deployment.Registry.Transaction.Register (bookRegistrations, mintHashProof)
 import Cardano.KERI.Deployment.Registry.Transaction.Registration (BookedRequest (..), eligibleOpening, registrationRecord)
-import Cardano.KERI.Deployment.Registry.Transaction.Types (RegistryDeployment (..), ValidityPlan, checkpointAddress, statePolicyId)
+import Cardano.KERI.Deployment.Registry.Transaction.Types (RegistryDeployment (..), ValidityPlan, activeTokenName, checkpointAddress, statePolicyId)
 import Cardano.KERI.Deployment.Script (Blueprint, Observers (..), ScriptArtifact (..))
 import Cardano.KERI.Deployment.TransactionRuntime (transactionId)
 import Cardano.Ledger.Address (Addr)

@@ -27,6 +27,9 @@ module Cardano.KERI.Deployment.Registry.Transaction.Types (
     attestationPolicyId,
     attestationName,
     statePolicyId,
+    activeTokenName,
+    configurationTokenName,
+    singularIdentity,
     applicationAddress,
     stateAddress,
     checkpointAddress,
@@ -65,14 +68,17 @@ import Cardano.Ledger.Conway.Scripts (ConwayPlutusPurpose (..))
 import Cardano.Ledger.Credential (Credential (..), StakeReference (..))
 import Cardano.Ledger.Hashes (ScriptHash (..), extractHash)
 import Cardano.Ledger.Keys (KeyHash (..))
-import Cardano.Ledger.Mary.Value (PolicyID (..))
+import Cardano.Ledger.Mary.Value (AssetName (..), PolicyID (..))
 import Cardano.Ledger.Plutus.ExUnits (ExUnits (..))
 import Cardano.Ledger.TxIn (TxId (..), TxIn (..))
 import Cardano.Node.Client.Ledger (ConwayTx)
 import Cardano.Node.Client.Provider (SlotNo)
 import Data.ByteString (ByteString)
+import Data.ByteString.Short qualified as SBS
 import Data.Map.Strict (Map)
 import Data.Set (Set)
+import Singular.Registry.TrieState qualified as Singular
+import Singular.State.Preimage qualified as Singular
 
 -- | The registry a transaction is built against: the chain it runs on and what it is derived from.
 data RegistryDeployment = RegistryDeployment
@@ -267,3 +273,21 @@ plutusAddressOf _ = error "plutusAddressOf: a Byron address has no Plutus addres
 validityOf :: ValidityPlan -> ValidityInterval
 validityOf validity =
     ValidityInterval (SJust (lowerSlot validity)) (SJust (upperSlot validity))
+
+-- | The registry as Singular names it.
+singularIdentity :: RegistryIdentity -> Singular.RegistryIdentity
+singularIdentity (RegistryIdentity policy name) =
+    Singular.RegistryIdentity (Singular.StatePolicyId policy) (AssetName (SBS.toShort name))
+
+{- | The name of the token that stands for a key in the registry (the asset the representative asset of the Lean identity is), as Singular
+names it.
+-}
+activeTokenName :: RegistryIdentity -> ByteString -> ByteString
+activeTokenName registry key = nameBytes (Singular.activeTokenName (singularIdentity registry) key)
+
+-- | The name of the token of the registry's configuration record, as Singular names it.
+configurationTokenName :: RegistryIdentity -> ByteString
+configurationTokenName registry = nameBytes (Singular.configurationTokenName (singularIdentity registry))
+
+nameBytes :: AssetName -> ByteString
+nameBytes (AssetName name) = SBS.fromShort name

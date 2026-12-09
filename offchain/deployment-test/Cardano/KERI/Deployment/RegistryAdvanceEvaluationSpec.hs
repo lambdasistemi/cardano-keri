@@ -15,7 +15,7 @@ purpose whose script judges it, by the ledger's typed failure.
 -}
 module Cardano.KERI.Deployment.RegistryAdvanceEvaluationSpec (spec) where
 
-import Cardano.KERI.AID.Application (OutputReference (..), activeTokenName)
+import Cardano.KERI.AID.Application (OutputReference (..))
 import Cardano.KERI.AID.Application.StateTemplate (stateTemplate)
 import Cardano.KERI.AID.Checkpoint.AdvanceAttestation (
     advanceAttestationName,
@@ -69,7 +69,7 @@ import Cardano.KERI.Deployment.Registry (
  )
 import Cardano.KERI.Deployment.Registry.Transaction.Balance (tokenValue)
 import Cardano.KERI.Deployment.Registry.Transaction.Checkpoint (AttestedReferences (..), CheckpointMove (..), advanceAttested, freezeAttested, premiumOutputMinimum)
-import Cardano.KERI.Deployment.Registry.Transaction.Types (Payer (..), RegistryDeployment (..), RegistryTransactionError (..), checkpointAddress, outputReferenceOf, statePolicyId)
+import Cardano.KERI.Deployment.Registry.Transaction.Types (Payer (..), RegistryDeployment (..), RegistryTransactionError (..), activeTokenName, checkpointAddress, outputReferenceOf, statePolicyId)
 import Cardano.KERI.Deployment.RegistryTransactionsSpec (built, terms, txIn, walletAddress, walletOf)
 import Cardano.KERI.Deployment.Script (
     CheckpointTerms (..),

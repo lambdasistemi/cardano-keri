@@ -18,14 +18,10 @@ module Cardano.KERI.Deployment.Registry.Replay (
     ReplayStop (..),
     replayRegistryState,
     renderReplayStop,
-    singularIdentity,
 ) where
 
-import Cardano.KERI.AID.Application qualified as KERI
-import Cardano.Ledger.Mary.Value (AssetName (..))
 import Cardano.Ledger.TxIn (TxId, TxIn (..))
 import Data.ByteString (ByteString)
-import Data.ByteString.Short qualified as SBS
 import Singular.Registry.Evidence (NoWitness)
 import Singular.Registry.Ledger (Root (..))
 import Singular.Registry.LedgerProvider (Session (..))
@@ -35,7 +31,6 @@ import Singular.Registry.TrieState (
     PublicLineage (..),
     RegistryIdentity (..),
     StatePoint (..),
-    StatePolicyId (..),
     TrieFailure (..),
     TrieSelection (..),
     TrieState (..),
@@ -105,8 +100,3 @@ replayRegistryState session identity output root =
 -- | The stop as one line, as Singular's failure shows it.
 renderReplayStop :: ReplayStop -> String
 renderReplayStop (ReplayStop failure) = show failure
-
--- | The registry as Singular names it.
-singularIdentity :: KERI.RegistryIdentity -> RegistryIdentity
-singularIdentity (KERI.RegistryIdentity policy name) =
-    RegistryIdentity (StatePolicyId policy) (AssetName (SBS.toShort name))

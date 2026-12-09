@@ -16,7 +16,7 @@ the rotation of a rotation can be written; the matched keripy export and its neg
 module Cardano.KERI.Deployment.RegistryAdvanceSpec (spec) where
 
 import Cardano.Crypto.Hash (hashFromBytes)
-import Cardano.KERI.AID.Application (RegistryIdentity (..), activeTokenName)
+import Cardano.KERI.AID.Application (RegistryIdentity (..))
 import Cardano.KERI.AID.CESR (Primitive (..), parsePrimitive)
 import Cardano.KERI.AID.Checkpoint.Datum (
     CheckpointDatum (..),
@@ -55,7 +55,7 @@ import Cardano.KERI.Deployment.Registry.Command.Advance (renderAdvanceFailure)
 import Cardano.KERI.Deployment.Registry.Deploy (Deployed (..))
 import Cardano.KERI.Deployment.Registry.Register (Registered (..), registerRegistration)
 import Cardano.KERI.Deployment.Registry.Transaction.Checkpoint (AttestedReferences (..), CheckpointMove (..), advanceAttested)
-import Cardano.KERI.Deployment.Registry.Transaction.Types (Payer (..), RegistryDeployment (..))
+import Cardano.KERI.Deployment.Registry.Transaction.Types (Payer (..), RegistryDeployment (..), activeTokenName)
 import Cardano.KERI.Deployment.RegistryBookingChain
 import Cardano.KERI.Deployment.RegistryDeploySpec (Chain (..), noFaults, walletAddress)
 import Cardano.KERI.Deployment.RegistrySingularFold (foldedOrFail)

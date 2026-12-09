@@ -358,6 +358,8 @@ spec = describe "MOD-240-WRITE-COMPOSITION component boundary (INV-240-NOPROVIDE
             `shouldSatisfy` maybe False (notElem singularPackage)
         -- positive control: the reach sees the library once an edge to it is planted
         reachableFrom (plantEdge "write-composition" (internalSub home) graph) "write-composition" `shouldContain` [home]
+        -- positive control: the builders take Singular's package, so reaching them from the write composition is refused
+        providerReach (plantEdge "write-composition" (internalSub home) graph) "write-composition" `shouldNotBe` []
 
     it "receives the existing write command module (Cardano.KERI.Deployment.CLI)" $ do
         gpd <- parseCabalFile >>= either fail pure

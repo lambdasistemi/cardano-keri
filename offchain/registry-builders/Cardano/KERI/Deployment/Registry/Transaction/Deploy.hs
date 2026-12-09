@@ -14,19 +14,7 @@ module Cardano.KERI.Deployment.Registry.Transaction.Deploy (
     createConfiguration,
 ) where
 
-import Cardano.KERI.AID.Application (
-    Action (..),
-    ApplicationParameters (..),
-    Credential (..),
-    HeldDatum (..),
-    StateMint (..),
-    actionData,
-    configurationTokenName,
-    heldDatumData,
-    stateDatumData,
-    stateMintData,
-    stateTokenName,
- )
+import Cardano.KERI.AID.Application (Action (..), ApplicationParameters (..), Credential (..), HeldDatum (..), StateMint (..), actionData, heldDatumData, stateDatumData, stateMintData, stateTokenName)
 import Cardano.KERI.AID.E2E.Datum (mkInlineDatum, rawInlineData)
 import Cardano.KERI.AID.E2E.Mpf (emptyRoot)
 import Cardano.KERI.Deployment.Registry (RegistryTerms (..))
@@ -44,24 +32,7 @@ import Cardano.KERI.Deployment.Registry.Transaction.Balance (
     tokenValue,
  )
 import Cardano.KERI.Deployment.Registry.Transaction.Registration (recordLovelace)
-import Cardano.KERI.Deployment.Registry.Transaction.Types (
-    Budgets,
-    BuiltTransaction,
-    Payer (..),
-    RegistryDeployment (..),
-    RegistryTransactionError (..),
-    applicationAddress,
-    applicationHash,
-    applicationPolicyId,
-    checkpointHash,
-    endOnly,
-    outputReferenceOf,
-    parametersOf,
-    registryOf,
-    seedOf,
-    stateAddress,
-    statePolicyId,
- )
+import Cardano.KERI.Deployment.Registry.Transaction.Types (Budgets, BuiltTransaction, Payer (..), RegistryDeployment (..), RegistryTransactionError (..), applicationAddress, applicationHash, applicationPolicyId, checkpointHash, configurationTokenName, endOnly, outputReferenceOf, parametersOf, registryOf, seedOf, stateAddress, statePolicyId)
 import Cardano.KERI.Deployment.Script (scriptHashBytes)
 import Cardano.Ledger.Address (Addr (..))
 import Cardano.Ledger.Alonzo.Scripts (AsIx (..))

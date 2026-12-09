@@ -99,9 +99,6 @@ spec = describe "KERI's application on the public registry" $ do
     describe "token names agree with the Lean preimages" $ do
         it "the state token is named from the seed" $
             stateTokenName vectorSeed `shouldBe` registryName vectorRegistry
-        it "the configuration token is named from the registry" $
-            configurationTokenName vectorRegistry
-                `shouldBe` unhex "bbb895f9594c6a51a81fae044cfbc4549f82e213e22808b7f5bcf557260d535c"
         mapM_
             ( \v ->
                 it ("the approval of the vector " <> avName v) $ do

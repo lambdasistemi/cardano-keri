@@ -23,7 +23,6 @@ module Cardano.KERI.AID.Application (
     -- * Token names
     stateTokenName,
     activeTokenName,
-    configurationTokenName,
     registrationApprovalName,
     terminationApprovalName,
     initialDatumHash,
@@ -144,11 +143,6 @@ constructor 1): the asset the representative asset of the Lean identity is.
 activeTokenName :: RegistryIdentity -> ByteString -> ByteString
 activeTokenName registry key =
     roleName (Constr 1 [registryIdentityData registry, B key])
-
--- | The name of the token of the configuration record (preimage constructor 2).
-configurationTokenName :: RegistryIdentity -> ByteString
-configurationTokenName registry =
-    roleName (Constr 2 [registryIdentityData registry])
 
 {- | The hash of a holding's initial datum, as the registration approval commits
 it.

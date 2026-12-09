@@ -236,6 +236,7 @@ library registry-builders
     , plutus-core
     , plutus-tx
     , scientific
+    , singular-registry
     , text
     , transformers
     , unix

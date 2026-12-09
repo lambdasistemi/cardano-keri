@@ -40,7 +40,7 @@ module Cardano.KERI.Deployment.RegistryReadbackSpec (
     rows,
 ) where
 
-import Cardano.KERI.AID.Application (OutputReference (..), RegistrationData (..), activeTokenName)
+import Cardano.KERI.AID.Application (OutputReference (..), RegistrationData (..))
 import Cardano.KERI.AID.Application.StateTemplate (stateTemplate)
 import Cardano.KERI.AID.CESR (qb64Aid)
 import Cardano.KERI.AID.Checkpoint.Datum (CheckpointDatum (..), CheckpointDatumV2 (..), KeyMaterial (..), checkpointDatumFromData, checkpointDatumToData)
@@ -65,7 +65,7 @@ import Cardano.KERI.Deployment.Registry.Readback (
     writerOf,
  )
 import Cardano.KERI.Deployment.Registry.Transaction.Registration (approval)
-import Cardano.KERI.Deployment.Registry.Transaction.Types (RegistryDeployment (..), applicationPolicyId, deploymentScripts, statePolicyId)
+import Cardano.KERI.Deployment.Registry.Transaction.Types (RegistryDeployment (..), activeTokenName, applicationPolicyId, deploymentScripts, statePolicyId)
 import Cardano.KERI.Deployment.RegistryBookingShapeSpec (
     Scenario (..),
     foldAt,

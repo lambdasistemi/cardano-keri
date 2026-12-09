@@ -29,13 +29,7 @@ thing, for each of the three programs:
 -}
 module Cardano.KERI.Deployment.AdvanceAttestationBoundarySpec (spec) where
 
-import Cardano.KERI.AID.Application (
-    ApplicationParameters (..),
-    Credential (..),
-    OutputReference (..),
-    RegistryIdentity (..),
-    activeTokenName,
- )
+import Cardano.KERI.AID.Application (ApplicationParameters (..), Credential (..), OutputReference (..), RegistryIdentity (..))
 import Cardano.KERI.AID.Application.StateTemplate (stateTemplate)
 import Cardano.KERI.AID.Checkpoint.AdvanceAttestation (
     advanceAttestationName,
@@ -83,6 +77,7 @@ import Cardano.KERI.Deployment.Registry (
     RegistryTerms (..),
     deriveRegistryScripts,
  )
+import Cardano.KERI.Deployment.Registry.Transaction.Types (activeTokenName)
 import Cardano.KERI.Deployment.RegistryFixture (fixtureApplicationPolicy, fixtureRegistry)
 import Cardano.KERI.Deployment.Script (
     CheckpointTerms (..),

@@ -37,13 +37,7 @@ module Cardano.KERI.Deployment.RegistryDeploySpec (
 ) where
 
 import Cardano.Crypto.Hash (hashFromBytes, hashToBytes)
-import Cardano.KERI.AID.Application (
-    ApplicationParameters (..),
-    OutputReference (..),
-    RegistryIdentity (..),
-    configurationTokenName,
-    stateTokenName,
- )
+import Cardano.KERI.AID.Application (ApplicationParameters (..), OutputReference (..), RegistryIdentity (..), stateTokenName)
 import Cardano.KERI.AID.Application.StateTemplate (stateTemplate)
 import Cardano.KERI.AID.Consumer (Release (..))
 import Cardano.KERI.AID.E2E.Datum (mkInlineDatum)
@@ -61,7 +55,7 @@ import Cardano.KERI.Deployment.Registry.Command.Common (renderTxIn)
 import Cardano.KERI.Deployment.Registry.Deploy
 import Cardano.KERI.Deployment.Registry.Files (ReferenceRecord (..), ScriptReference (..))
 import Cardano.KERI.Deployment.Registry.Transaction.Deploy (publishReferenceScript)
-import Cardano.KERI.Deployment.Registry.Transaction.Types (Payer (..), RegistryDeployment (..), outputReferenceOf)
+import Cardano.KERI.Deployment.Registry.Transaction.Types (Payer (..), RegistryDeployment (..), configurationTokenName, outputReferenceOf)
 import Cardano.KERI.Deployment.RegistryTestSupport (settleByScript)
 import Cardano.KERI.Deployment.Script (
     Blueprint (..),

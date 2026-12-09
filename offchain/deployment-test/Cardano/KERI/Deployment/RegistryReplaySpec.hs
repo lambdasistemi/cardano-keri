@@ -17,11 +17,7 @@ terminating fold is not the installed fold.
 module Cardano.KERI.Deployment.RegistryReplaySpec (spec) where
 
 import Cardano.Crypto.Hash (hashFromBytes, hashToBytes)
-import Cardano.KERI.AID.Application (
-    RegistryIdentity (..),
-    activeTokenName,
-    stateTokenName,
- )
+import Cardano.KERI.AID.Application (RegistryIdentity (..), stateTokenName)
 import Cardano.KERI.AID.Consumer (Release (..))
 import Cardano.KERI.AID.E2E.Datum (rawInlineData)
 import Cardano.KERI.AID.Release (ReleaseIdentity (..))
@@ -31,6 +27,7 @@ import Cardano.KERI.Deployment.Registry.Command.Fold (renderNamedStop)
 import Cardano.KERI.Deployment.Registry.Deploy (Deployed (..))
 import Cardano.KERI.Deployment.Registry.FoldNamed (FoldedRequest (..), NamedFoldDone (..), NamedFoldStop (..))
 import Cardano.KERI.Deployment.Registry.Replay
+import Cardano.KERI.Deployment.Registry.Transaction.Types (activeTokenName)
 import Cardano.KERI.Deployment.RegistryBookingChain
 import Cardano.KERI.Deployment.RegistryDeploySpec (noFaults, walletOutputs)
 import Cardano.KERI.Deployment.RegistrySingularFold (foldedOnHistory, foldedOrFail)
@@ -417,7 +414,6 @@ spec = describe "#558 the registry's state rebuilt from the public history of it
             heldNames (registryStatePolicy registry) stateOut `shouldBe` [(registryName registry, 1)]
             -- the active token of each key, and the approval the booking minted, against the holding the fold delivered
             forM_ (zip requestRefs [sceneFirstKey scene, sceneSecondKey scene]) $ \(ref, key) -> do
-                singularName (Singular.activeTokenName singular key) `shouldBe` activeTokenName registry key
                 held <- checkpointHolding world key
                 case held of
                     [(_, holding)] -> do

@@ -40,17 +40,7 @@ module Cardano.KERI.Deployment.RegistryBookingShapeSpec (
     firstRecord,
 ) where
 
-import Cardano.KERI.AID.Application (
-    Action (..),
-    ApplicationParameters (..),
-    Change (..),
-    RegistrationData (..),
-    actionData,
-    activeLeaf,
-    activeTokenName,
-    stateDatumData,
-    stateSpendData,
- )
+import Cardano.KERI.AID.Application (Action (..), ApplicationParameters (..), Change (..), RegistrationData (..), actionData, activeLeaf, stateDatumData, stateSpendData)
 import Cardano.KERI.AID.Checkpoint.Datum (CheckpointDatum (..), CheckpointDatumV2 (..), KeyMaterial (..), KeyStateView (..), checkpointDatumFromData)
 import Cardano.KERI.AID.Checkpoint.Registration (RegistrationEvidence (..))
 import Cardano.KERI.AID.Checkpoint.Threshold (Threshold (..), Weight (..))
@@ -72,7 +62,7 @@ import Cardano.KERI.Deployment.Registry.Transaction.Deploy (createConfiguration)
 import Cardano.KERI.Deployment.Registry.Transaction.Register (bookRegistrations, mintHashProof)
 import Cardano.KERI.Deployment.Registry.Transaction.Registration (BookedRequest (..), approval, deliveredHolding, holdsExactlyApproval, inceptionProofName, registrationRecord)
 import Cardano.KERI.Deployment.Registry.Transaction.Return (burnAttestations)
-import Cardano.KERI.Deployment.Registry.Transaction.Types (Payer (..), RegistryDeployment (..), RegistryReferences (..), RegistryTransactionError (..), ValidityPlan (..), applicationPolicyId, attestationPolicyId, outputReferenceOf, seedOf)
+import Cardano.KERI.Deployment.Registry.Transaction.Types (Payer (..), RegistryDeployment (..), RegistryReferences (..), RegistryTransactionError (..), ValidityPlan (..), activeTokenName, applicationPolicyId, attestationPolicyId, outputReferenceOf, seedOf)
 import Cardano.KERI.Deployment.RegistryTransactionsSpec (
     ada,
     afterTx,

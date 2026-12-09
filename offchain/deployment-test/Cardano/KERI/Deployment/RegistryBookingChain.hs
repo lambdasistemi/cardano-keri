@@ -82,15 +82,7 @@ module Cardano.KERI.Deployment.RegistryBookingChain (
 ) where
 
 import Cardano.Crypto.Hash (hashFromBytes, hashToBytes)
-import Cardano.KERI.AID.Application (
-    RegistrationData,
-    RegistryIdentity (..),
-    activeLeaf,
-    activeTokenName,
-    stateDatumData,
-    stateTokenName,
-    terminalLeaf,
- )
+import Cardano.KERI.AID.Application (RegistrationData, RegistryIdentity (..), activeLeaf, stateDatumData, stateTokenName, terminalLeaf)
 import Cardano.KERI.AID.Application.StateTemplate (stateTemplate)
 import Cardano.KERI.AID.Checkpoint.Datum (CheckpointDatumV2 (..), liveOfKeyState)
 import Cardano.KERI.AID.Consumer (Release (..))
@@ -104,6 +96,7 @@ import Cardano.KERI.Deployment.Registry.Chain (Observation (..), RegistryRuntime
 import Cardano.KERI.Deployment.Registry.Deploy (DeployRequest (..), Deployed (..))
 import Cardano.KERI.Deployment.Registry.Files (ReferenceRecord (..), ScriptReference (..))
 import Cardano.KERI.Deployment.Registry.Register (RegisterRequest (..))
+import Cardano.KERI.Deployment.Registry.Transaction.Types (activeTokenName)
 
 import Cardano.KERI.Deployment.Registry.Transaction.Register qualified as Tx
 import Cardano.KERI.Deployment.Registry.Transaction.Registration qualified as Tx

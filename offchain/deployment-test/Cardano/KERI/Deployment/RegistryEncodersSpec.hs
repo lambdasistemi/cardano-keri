@@ -42,7 +42,7 @@ import Cardano.Ledger.Hashes (ScriptHash (..), unsafeMakeSafeHash)
 import Cardano.Ledger.Mary.Value (AssetName (..), PolicyID (..))
 import Cardano.Ledger.TxIn (TxId (..), TxIn (..))
 import Cardano.Ledger.Val (inject)
-import Data.ByteArray.Encoding (Base (Base16), convertToBase)
+import Data.ByteArray.Encoding (Base (Base16), convertFromBase, convertToBase)
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
 import Data.ByteString.Char8 qualified as B8
@@ -71,6 +71,9 @@ type Rows = [(String, String)]
 
 hexOf :: ByteString -> String
 hexOf = B8.unpack . convertToBase Base16
+
+fromHex :: String -> ByteString
+fromHex text = either error id (convertFromBase Base16 (B8.pack text))
 
 dataHex :: Data -> String
 dataHex = hexOf . canonicalCborData
@@ -200,9 +203,6 @@ activeTokenNamesKeri = [(i <> "/" <> k, hexOf (K.activeTokenName (keriIdentity p
 
 activeTokenNamesSingular :: Rows
 activeTokenNamesSingular = [(i <> "/" <> k, nameHex (SP.activeTokenName (singularIdentity policy name) key)) | (i, policy, name) <- identities, (k, key) <- keys]
-
-configurationTokenNamesKeri :: Rows
-configurationTokenNamesKeri = [(i, hexOf (K.configurationTokenName (keriIdentity policy name))) | (i, policy, name) <- identities]
 
 configurationTokenNamesSingular :: Rows
 configurationTokenNamesSingular = [(i, nameHex (SP.configurationTokenName (singularIdentity policy name))) | (i, policy, name) <- identities]
@@ -460,12 +460,24 @@ family title keri singular golden = describe title $ do
     it "Singular's encoder gives the recorded bytes" $
         singular `shouldBe` golden
 
+-- | A family whose ckeri encoder has been deleted: Singular's is held to the table that stays.
+singularOnly :: String -> Rows -> Rows -> Spec
+singularOnly title singular golden = describe title $ do
+    it "has a recorded table with more than one row" $
+        length golden `shouldSatisfy` (> 1)
+    it "Singular's encoder gives the recorded bytes" $
+        singular `shouldBe` golden
+
 spec :: Spec
 spec = describe "the registry's encoders give the recorded bytes" $ do
     registries <- runIO deployments
     family "F1 the state token name" stateTokenNamesKeri stateTokenNamesSingular goldenStateTokenNames
     family "F2 the active token names" activeTokenNamesKeri activeTokenNamesSingular goldenActiveTokenNames
-    family "F2 the configuration token names" configurationTokenNamesKeri configurationTokenNamesSingular goldenConfigurationTokenNames
+    singularOnly "F2 the configuration token names" configurationTokenNamesSingular goldenConfigurationTokenNames
+    describe "the Lean vectors" $
+        it "the configuration token is named from the registry" $
+            nameHex (SP.configurationTokenName (singularIdentity (fromHex "70757a7f84898e93989da2a7acb1b6bbc0c5cacfd4d9dee3e8edf2f7") (fromHex "f89522d53ec5d471859825a00c59836263130e8cc4a59015a944371049139daf")))
+                `shouldBe` "bbb895f9594c6a51a81fae044cfbc4549f82e213e22808b7f5bcf557260d535c"
     family "F3 the state datum" stateDatumsKeri stateDatumsSingular goldenStateDatums
     family "F4 the redeemers of the state policy" mintRedeemersKeri mintRedeemersSingular goldenMintRedeemers
     family "F5 the redeemer of the state spend" foldRedeemersKeri foldRedeemersSingular goldenFoldRedeemers

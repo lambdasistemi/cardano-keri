@@ -83,18 +83,35 @@ spec = describe "#231 a deployment that failed ends the command as the class of 
                 outcome `shouldBe` NodeUnavailable
                 why `shouldSatisfy` ("request limit" `isInfixOf`)
                 why `shouldSatisfy` ("nothing was submitted" `isInfixOf`)
+        -- register: the checkpoint address read before the premint: KoiosCallFailed of CallAddressUtxos (KoiosRuntime.hs:153 'answered' under outputsAt), caught by the read of
+        -- the registration (RegistryRegister.hs:263) as a failure of its transaction
         it "register: a read refused before the premint left, with nothing submitted" $
             ended (registerRefusal 0 (RegisterTransaction (Chain.NodeFailed refused)) []) >>= plain
         it "register: control: the same refusal once a transaction had left keeps the class it has" $
             ended (registerRefusal 1 (RegisterTransaction (Chain.NodeFailed refused)) []) >>= ((`shouldBe` ClientRefusal) . fst)
-        it "advance: a read refused before the advance left, with nothing submitted" $
+        -- advance: the writer-history acquisition: the CommandFailure the writer site raises (acquireUnavailable, RegistryBookingCommand.hs), shown by the catch of
+        -- the read of the advance (RegistryAdvance.hs:276)
+        it "advance: the acquisition for the writer history refused before the advance left, with nothing submitted" $
             ended (advanceRefusal 0 (AdvanceTransaction (Chain.NodeFailed advanceAcquisitionRefused)) []) >>= plain
+        -- advance: the wallet's outputs: KoiosCallFailed of CallAddressUtxos as above, caught by the same read (RegistryAdvance.hs:276)
+        it "advance: a read of the wallet refused before the advance left, with nothing submitted" $
+            ended (advanceRefusal 0 (AdvanceTransaction (Chain.NodeFailed refused)) []) >>= plain
         it "advance: control: the same refusal once a transaction had left keeps the class it has" $
             ended (advanceRefusal 1 (AdvanceTransaction (Chain.NodeFailed refused)) []) >>= ((`shouldBe` ClientRefusal) . fst)
-        it "return: a read refused before any transaction was held" $
-            ended (returnRefusal (ReturnStopped (ReturnNodeFailed refused) Nothing) []) >>= plain
-        forM_ [("the node could not be read", NamedReadFailed (show (BackendReadFailure (T.pack (show (limited CallAssetInfo)))))), ("the session could not be acquired", NamedNotAcquired (show (AcquisitionReadFailure (BackendReadFailure (T.pack (show (limited CallAssetInfo)))))))] $ \(what, stop) ->
-            it ("fold: " <> what <> " before any transaction was built") $
-                ended (foldRefusal stop) >>= plain
+        -- return: the read of the request's output: KoiosCallFailed of CallUtxoInfo (KoiosRuntime.hs:153 under outputsUnder), escaping the return's own steps and caught by its
+        -- outer catch as ReturnNodeFailed (RegistryReturn.hs:145)
+        it "return: the read of the request's output refused before any transaction was held" $
+            ended (returnRefusal (ReturnStopped (ReturnNodeFailed (show (KoiosCallFailed (limited CallUtxoInfo)))) Nothing) []) >>= plain
+        -- return: the wallet's outputs: KoiosCallFailed of CallAddressUtxos, caught by the read of the return as a failure of its transaction
+        it "return: a read of the wallet refused before any transaction was held" $
+            ended (returnRefusal (ReturnStopped (ReturnTransaction (Chain.NodeFailed refused)) Nothing) []) >>= plain
+        -- fold: the deployment's reference outputs, the fold's own first read: KoiosCallFailed of CallUtxoInfo (KoiosRuntime.hs:153 under outputsUnder), caught by foldNamed
+        -- (RegistryFoldNamed.hs:112) as NamedReadFailed
+        it "fold: the read of the deployment's reference outputs refused before any transaction was built" $
+            ended (foldRefusal (NamedReadFailed (show (KoiosCallFailed (limited CallUtxoInfo))))) >>= plain
+        -- fold: defensive: the acquisition of the session for the fold cannot be refused by the provider at the pinned Singular (its acquire answers without a read of the chain's
+        -- provider that a limit can refuse); the stop is kept for a provider that can, and is no evidence of the failure the rehearsal met
+        it "fold: defensive: the session could not be acquired before any transaction was built" $
+            ended (foldRefusal (NamedNotAcquired (show (AcquisitionReadFailure (BackendReadFailure (T.pack (show (limited CallAssetInfo)))))))) >>= plain
         it "fold: control: a refusal of the fold keeps the class it has" $
             ended (foldRefusal (NamedFoldRefused "the request is not booked" Nothing)) >>= ((`shouldBe` ClientRefusal) . fst)

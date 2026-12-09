@@ -110,8 +110,14 @@ counting command work = do
 rateLimited :: ReadFailure
 rateLimited = BackendReadFailure "ClientFailure {failureCall = CallAssetInfo, failureAttempts = 5, failureReason = RateLimited Nothing}"
 
-{- | The two ways a provider's refusal reaches a command: the session cannot be acquired, or it is acquired and then a read of it is refused (the asset
-information the derivation reads first).
+{- | The ways a provider's refusal reaches a command before the write phase, each raising what the production path raises:
+
+* the session cannot be acquired: DEFENSIVE. The provider of the pinned Singular does not refuse the acquisition for a rate limit (its acquire answers without a read the limit can refuse), so
+  this arm is the case 'inSession' handles for a provider that does, and is no evidence of the failure the rehearsal met;
+* a read after the session is acquired: the failure of the asset information read (CallAssetInfo) that Singular's provider returns inside the session as a BackendReadFailure of the client
+  failure's text (the rehearsal's failure, "BackendReadFailure \"ClientFailure {failureCall = CallAssetInfo ...}\""), reaching the second branch of 'inSession';
+* the transaction read after the mint record: the userError of the client failure of CallTxCbor (KoiosRegistryRuntime.hs, openedTransactions);
+* the reference-output read after the genesis transaction: KoiosCallFailed of CallUtxoInfo, raised by 'answered' (KoiosRuntime.hs:153) under outputsUnder.
 -}
 refusedReads :: [(String, Acquiring)]
 refusedReads =

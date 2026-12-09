@@ -205,8 +205,6 @@ spec = describe "KERI's application on the public registry" $ do
                     [ Constr 0 [B (registryStatePolicy vectorRegistry), B (registryName vectorRegistry)]
                     , B "key"
                     ]
-        it "the terminal leaf is not the active one" $
-            terminalLeaf `shouldNotBe` activeLeaf
 
 -- | The termination approvals of @lean/application-vectors.json@: name, key, preimage, approval name.
 terminationApprovalVectors :: [(String, ByteString, ByteString, ByteString)]

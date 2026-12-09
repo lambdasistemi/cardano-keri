@@ -40,7 +40,7 @@ module Cardano.KERI.Deployment.RegistryBookingShapeSpec (
     firstRecord,
 ) where
 
-import Cardano.KERI.AID.Application (Action (..), ApplicationParameters (..), RegistrationData (..), actionData, activeLeaf)
+import Cardano.KERI.AID.Application (Action (..), ApplicationParameters (..), RegistrationData (..), actionData)
 import Cardano.KERI.AID.Checkpoint.Datum (CheckpointDatum (..), CheckpointDatumV2 (..), KeyMaterial (..), KeyStateView (..), checkpointDatumFromData)
 import Cardano.KERI.AID.Checkpoint.Registration (RegistrationEvidence (..))
 import Cardano.KERI.AID.Checkpoint.Threshold (Threshold (..), Weight (..))
@@ -122,6 +122,7 @@ import Lens.Micro ((&), (.~), (^.))
 import PlutusCore.Data qualified as PLC
 import Singular.Registry.Evidence (Evidenced (..), NoWitness)
 import Singular.Registry.LedgerProvider (Session (..), TipObservation (..))
+import Singular.Registry.TxBuilder.Internal (leafActive)
 import Singular.State.Fold (FoldFailure (..), FoldResult (..))
 import Singular.State.Records (Change (..), foldRedeemer, stateDatum)
 import Test.Hspec (Spec, describe, it, shouldBe, shouldNotBe, shouldSatisfy)
@@ -392,7 +393,7 @@ spec = describe "#559 the booking transaction of interface v3" $ do
             let record = firstRecord s
                 registry = scRegistry s
                 key = requestKey record
-                tree = Trie.build [(key, activeLeaf)]
+                tree = Trie.build [(key, leafActive)]
                 inputs = tx ^. bodyTxL . inputsTxBodyL
                 stateSpend = ConwaySpending (AsIx (fromIntegral (Set.findIndex (fst (scState s)) inputs)))
                 Redeemers redeemers = tx ^. witsTxL . rdmrsTxWitsL

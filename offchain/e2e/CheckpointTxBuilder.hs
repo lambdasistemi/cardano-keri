@@ -72,7 +72,7 @@ import Cardano.Crypto.DSIGN (
 import Cardano.Crypto.DSIGN.Ed25519 (Ed25519DSIGN)
 import Cardano.Crypto.Hash (hashFromBytes, hashToBytes)
 import Cardano.Crypto.Seed (mkSeedFromBytes)
-import Cardano.KERI.AID.Application (Action (..), ApplicationParameters (..), OutputReference (..), RegistrationData (..), RegistryIdentity (..), SpendAction (..), actionData, activeLeaf, spendActionData, terminalLeaf, terminationApprovalName)
+import Cardano.KERI.AID.Application (Action (..), ApplicationParameters (..), OutputReference (..), RegistrationData (..), RegistryIdentity (..), SpendAction (..), actionData, spendActionData, terminationApprovalName)
 import Cardano.KERI.AID.Application.StateTemplate (stateTemplate)
 import Cardano.KERI.AID.Blake3.Checkpoint (blake3Hash)
 import Cardano.KERI.AID.CESR (Primitive (..), parsePrimitive, qb64Aid, qb64Verkey)
@@ -379,6 +379,7 @@ import Singular.CLI.Vault (VaultRefusal (..), createVaultFile, renderVaultRefusa
 import Singular.Registry.Bundle (Bundle (..), BundleTransaction (..), checkBundle, decodeBundle, decodeTransactionEnvelope)
 import Singular.Registry.LedgerProvider (Asset)
 import Singular.Registry.StateToken (parseStateToken, renderStateToken)
+import Singular.Registry.TxBuilder.Internal (leafActive, leafTerminal)
 import Singular.Registry.Types qualified as Singular
 import Singular.State.Records (Change (..), foldRedeemer, foldedRedeemer, stateDatum)
 import System.Directory qualified as Dir
@@ -5880,9 +5881,9 @@ terminationProof active terminated key =
     )
   where
     leaves marked =
-        [(held, if held == marked then terminalLeaf else activeLeaf) | held <- active]
-            <> [(held, terminalLeaf) | held <- terminated]
-    treeBefore = Registry.build ([(held, activeLeaf) | held <- active] <> [(held, terminalLeaf) | held <- terminated])
+        [(held, if held == marked then leafTerminal else leafActive) | held <- active]
+            <> [(held, leafTerminal) | held <- terminated]
+    treeBefore = Registry.build ([(held, leafActive) | held <- active] <> [(held, leafTerminal) | held <- terminated])
     treeAfter = Registry.build (leaves key)
 
 {- | A transaction that spends the pending output of a convicted checkpoint with

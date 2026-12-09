@@ -22,7 +22,7 @@ module Cardano.KERI.AID.E2E.RegistrationFold (
     registryProof,
 ) where
 
-import Cardano.KERI.AID.Application (ApplicationParameters (..), OutputReference, RegistrationData (..), SpendAction (..), activeLeaf, spendActionData, terminalLeaf)
+import Cardano.KERI.AID.Application (ApplicationParameters (..), OutputReference, RegistrationData (..), SpendAction (..), spendActionData)
 import Cardano.KERI.AID.E2E.Datum (mkInlineDatum, rawInlineData)
 import Cardano.KERI.AID.E2E.FoldGuard (FoldRefusal (..), foldRefusal)
 import Cardano.KERI.AID.E2E.MpfProof (prove)
@@ -67,7 +67,7 @@ import Data.ByteString (ByteString)
 import Data.Set qualified as Set
 import Lens.Micro ((&), (.~), (^.))
 import PlutusCore.Data (Data (..))
-import Singular.Registry.TxBuilder.Internal (emptyRoot)
+import Singular.Registry.TxBuilder.Internal (emptyRoot, leafActive, leafTerminal)
 import Singular.Registry.Types qualified as Singular
 import Singular.State.Records (Change (..), foldRedeemer, foldedRedeemer, stateDatum)
 
@@ -211,7 +211,7 @@ registryRootOf [] [] = emptyRoot
 registryRootOf active terminated =
     Trie.rootOf
         ( Trie.build
-            ([(held, activeLeaf) | held <- active] <> [(held, terminalLeaf) | held <- terminated])
+            ([(held, leafActive) | held <- active] <> [(held, leafTerminal) | held <- terminated])
         )
 
 {- | The proof that a key is absent from the registry that holds the keys, and
@@ -225,8 +225,8 @@ registryProof registered terminated key =
   where
     tree =
         Trie.build
-            ( [(held, activeLeaf) | held <- registered <> [key]]
-                <> [(held, terminalLeaf) | held <- terminated]
+            ( [(held, leafActive) | held <- registered <> [key]]
+                <> [(held, leafTerminal) | held <- terminated]
             )
 
 -- | The name of the state token of the registry a seed creates, for a seed known to be an output.

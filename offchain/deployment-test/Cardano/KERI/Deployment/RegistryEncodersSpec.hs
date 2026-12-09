@@ -223,9 +223,6 @@ emptyRootKeri = [("empty-root", hexOf Mpf.emptyRoot), ("empty-root-length", show
 emptyRootSingular :: Rows
 emptyRootSingular = [("empty-root", hexOf SI.emptyRoot), ("empty-root-length", show (BS.length SI.emptyRoot))]
 
-leavesKeri :: Rows
-leavesKeri = [("active-leaf", hexOf K.activeLeaf), ("terminal-leaf", hexOf K.terminalLeaf)]
-
 leavesSingular :: Rows
 leavesSingular = [("active-leaf", hexOf SI.leafActive), ("terminal-leaf", hexOf SI.leafTerminal)]
 
@@ -525,7 +522,7 @@ spec = describe "the registry's encoders give the recorded bytes" $ do
             dataHex (SRec.foldRedeemer (ledgerInput (ascending 32) 0) [SRec.Terminate (ledgerInput (ascending 32) 0) "key" [SR.Leaf 0 leafKeyBytes leafValueBytes]])
                 `shouldBe` dataHex (Constr 0 [Constr 0 [B (ascending 32), I 0], List [Constr 1 [Constr 0 [B (ascending 32), I 0], B "key", List [Constr 2 [I 0, B leafKeyBytes, B leafValueBytes]]]]])
     family "F6 the empty root" emptyRootKeri emptyRootSingular goldenEmptyRoot
-    family "F7 the leaves" leavesKeri leavesSingular goldenLeaves
+    singularOnly "F7 the leaves" leavesSingular goldenLeaves
     family "F8 the state policy" (statePoliciesKeri registries) (statePoliciesSingular registries) goldenStatePolicies
     family "F8 the state address" (stateAddressesKeri registries) (stateAddressesSingular registries) goldenStateAddresses
     family "F9 the registration approvals" registrationApprovalsKeri registrationApprovalsSingular goldenRegistrationApprovals

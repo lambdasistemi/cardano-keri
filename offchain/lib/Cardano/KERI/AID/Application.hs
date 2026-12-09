@@ -44,8 +44,6 @@ module Cardano.KERI.AID.Application (
     -- * The registry's state script
     stateProgram,
     statePolicy,
-    activeLeaf,
-    terminalLeaf,
 
     -- * Plutus Data shared by the encoders
     addressData,
@@ -298,14 +296,6 @@ program, which is also the credential of the state address.
 statePolicy :: ByteString -> ByteString -> ByteString
 statePolicy template applicationPolicy =
     digest (Proxy @Blake2b_224) ("\x03" <> stateProgram template applicationPolicy)
-
--- | The leaf the registry binds to a registered key.
-activeLeaf :: ByteString
-activeLeaf = "\x01"
-
--- | The leaf the registry binds to a terminated key.
-terminalLeaf :: ByteString
-terminalLeaf = "\x02"
 
 {- | The parameters a registry's configuration record carries, read back from its datum: the inverse of the datum 'heldDatumData' writes for a
 configuration. Anything else is not a configuration.

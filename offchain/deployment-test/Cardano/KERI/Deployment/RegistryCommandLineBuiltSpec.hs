@@ -17,7 +17,9 @@ files the command leaves.
 -}
 module Cardano.KERI.Deployment.RegistryCommandLineBuiltSpec (spec) where
 
+import Cardano.KERI.Deployment.Registry.Command.Line (Verb (..))
 import Cardano.KERI.TestSupport.PipeWatch (withWatchedPipe)
+import Cardano.KERI.TestSupport.RegistryFlags (acceptedFlags)
 import Control.Monad (forM_)
 import Data.Aeson (Value (..), decodeStrict)
 import Data.Aeson.Key qualified as Key
@@ -67,6 +69,15 @@ commands =
 -- | The command the trace examples run: its line ends in a refusal by name before any read, because a missing blueprint is refused first.
 foldCommand :: Command
 foldCommand = Command "fold" (\d -> signerIn d <> provider <> ["--state-token", token, "--blueprint", "b.json"])
+
+-- | The verb a command of the examples names.
+verbOf :: Command -> Verb
+verbOf command = case commandName command of
+    "deploy" -> Deploy
+    "register" -> Register
+    "advance" -> Advance
+    "fold" -> Fold
+    _ -> Return
 
 -- | What a run of the built command left.
 data Ran = Ran
@@ -152,6 +163,11 @@ spec = describe "#682 the built ckeri registry honours the help, the version and
                     check (null (ranErr ran)) ("a help request wrote to standard error: " <> said ran)
                     check (null (ranFiles ran)) ("a help request left files behind: " <> said ran)
 
+    describe "the page of a command lists every flag its reader accepts" $
+        forM_ commands $ \command -> do
+            it ("ckeri registry " <> commandName command <> ": each flag the reader takes for it, found by asking the reader, is on the page the built command prints") $ do
+                ran <- runIn [] (const (pure ())) ["registry", commandName command, "--help"]
+                filter (not . (`isInfixOf` ranOut ran)) (acceptedFlags (verbOf command)) `shouldBe` []
     describe "help reads no settings" $ do
         it "is printed whatever configuration file the line names: one that is not there, one that is not JSON, one that names a passphrase" $
             forM_ [("a missing file", Nothing), ("a file that is not JSON", Just "koios-url: nothing"), ("a file that names a passphrase", Just "{\"passphrase\": \"x\"}")] $ \(what, content) -> do

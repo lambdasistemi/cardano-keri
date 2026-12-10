@@ -22,15 +22,16 @@ import Cardano.KERI.CLI (Instructions (..), parseInstructionsFor)
 import Cardano.KERI.Deployment.Registry.Command.Advance (RegistryAdvanceSettings (..))
 import Cardano.KERI.Deployment.Registry.Command.Deploy (RegistryDeploySettings (..))
 import Cardano.KERI.Deployment.Registry.Command.Fold (RegistryFoldSettings (..))
-import Cardano.KERI.Deployment.Registry.Command.Line (RegistrySettings (..), Verb (..), ckeriProgram, readRegistryLine, registrySettingsOf, verbName)
+import Cardano.KERI.Deployment.Registry.Command.Line (RegistrySettings (..), Verb (..), ckeriProgram, ownFlags, readRegistryLine, registrySettingsOf, verbName)
 import Cardano.KERI.Deployment.Registry.Command.Register (RegistryRegisterSettings (..))
 import Cardano.KERI.Deployment.Registry.Command.Return (RegistryReturnSettings (..))
 import Cardano.KERI.Deployment.Registry.Write (withCommandTracing)
 import Cardano.KERI.TestSupport.PipeWatch (withWatchedPipe)
+import Cardano.KERI.TestSupport.RegistryFlags (acceptedFlags)
 import Control.Exception (bracket, evaluate)
 import Control.Monad (forM_)
 import Control.Tracer (traceWith)
-import Data.List (isInfixOf)
+import Data.List (isInfixOf, (\\))
 import Data.List.NonEmpty (NonEmpty)
 import Data.Version (showVersion)
 import OptEnvConf.Error (ParseError)
@@ -151,6 +152,20 @@ spec = describe "#682 the registry command line honours what it accepts" $ do
                     traceOfLine args = traceOf <$> (readRegistryLine args >>= registrySettingsOf)
                 traceOfLine (complete verb <> ["--trace", "how", "--trace-to", "file:events.jsonl", "--trace-format", "json"]) `shouldBe` Right asked
                 traceOfLine (complete verb) `shouldBe` Right noTraceRequest
+    describe "the help of a command lists every flag its reader accepts" $
+        forM_ [minBound .. maxBound :: Verb] $ \verb -> do
+            it ("registry " <> verbName verb <> ": each flag the reader takes for it, found by asking the reader, is on its page") $ do
+                result <- parseInstructionsFor ["registry", verbName verb, "--help"]
+                page <- case result of
+                    Right (RegistryHelp text) -> pure text
+                    _ -> expectationFailure "the line did not read to a page" >> pure ""
+                filter (not . (`isInfixOf` page)) (acceptedFlags verb) `shouldBe` []
+            it ("registry " <> verbName verb <> ": the reader's list is the command's (control: its own flags, not the other commands')") $ do
+                let accepted = acceptedFlags verb
+                    othersOnly = concat [ownFlags other | other <- [minBound .. maxBound], other /= verb] \\ ownFlags verb
+                accepted `shouldSatisfy` ("--koios-url" `elem`)
+                filter (`notElem` accepted) (ownFlags verb) `shouldBe` []
+                filter (`elem` accepted) othersOnly `shouldBe` []
     describe "the group" $ do
         it "reads --help to nothing that runs" $ do
             result <- parseInstructionsFor ["registry", "--help"]

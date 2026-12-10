@@ -438,6 +438,8 @@ library test-support
     , base
     , bytestring
     , cardano-keri:chain-query
+    , cardano-keri:registry-commands
+    , singular-registry:registry-cli
     , temporary
     , text
     , unix
@@ -446,6 +448,7 @@ library test-support
     Cardano.KERI.TestSupport.Capture
     Cardano.KERI.TestSupport.ChainQuery
     Cardano.KERI.TestSupport.PipeWatch
+    Cardano.KERI.TestSupport.RegistryFlags
 
 -- The `ckeri` command line: `status` and `checkpoint`, which read the
 -- registry through the ledger provider, composed with the registry commands.

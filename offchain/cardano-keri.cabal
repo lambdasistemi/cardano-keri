@@ -436,6 +436,7 @@ library test-support
     , bytestring
     , cardano-keri:chain-query
     , temporary
+    , text
     , unix
 
   exposed-modules:

@@ -70,6 +70,10 @@ commands =
 foldCommand :: Command
 foldCommand = Command "fold" (\d -> signerIn d <> provider <> ["--state-token", token, "--blueprint", "b.json"])
 
+-- | The lines of a page that describe the @--trace@ setting: from its option line to the next blank line.
+traceDefault :: String -> String
+traceDefault page = unlines (takeWhile (not . null) (drop 1 (dropWhile (not . ("option: --trace LEVEL" `isInfixOf`)) (lines page))))
+
 -- | The verb a command of the examples names.
 verbOf :: Command -> Verb
 verbOf command = case commandName command of
@@ -165,6 +169,9 @@ spec = describe "#682 the built ckeri registry honours the help, the version and
 
     describe "the page of a command lists every flag its reader accepts" $
         forM_ commands $ \command -> do
+            it ("ckeri registry " <> commandName command <> ": the page the built command prints states the level it traces at on a terminal when the line names none (how, not Singular's what)") $ do
+                ran <- runIn [] (const (pure ())) ["registry", commandName command, "--help"]
+                traceDefault (ranOut ran) `shouldSatisfy` ("how on a terminal" `isInfixOf`)
             it ("ckeri registry " <> commandName command <> ": each flag the reader takes for it, found by asking the reader, is on the page the built command prints") $ do
                 ran <- runIn [] (const (pure ())) ["registry", commandName command, "--help"]
                 filter (not . (`isInfixOf` ranOut ran)) (acceptedFlags (verbOf command)) `shouldBe` []
@@ -222,6 +229,9 @@ spec = describe "#682 the built ckeri registry honours the help, the version and
             check ("registry fold client-refusal" `isInfixOf` ranErr loud) ("the trace did not reach standard error: " <> said loud)
             quiet <- runIn [] (const (pure ())) (["registry", "fold"] <> commandComplete foldCommand "." <> ["--trace", "off"])
             check (not ("registry fold client-refusal" `isInfixOf` ranErr quiet)) ("--trace off still traced: " <> said quiet)
+        it "SINGULAR_TRACE gives the level as --trace does, and the trace goes to standard error" $ do
+            ran <- runIn [("SINGULAR_TRACE", "how")] (const (pure ())) (["registry", "fold"] <> commandComplete foldCommand ".")
+            check ("registry fold client-refusal" `isInfixOf` ranErr ran) ("the variable was not read as the flag: " <> said ran)
         it "--trace-format json on standard error shows the events as JSON lines" $ do
             ran <- runIn [] (const (pure ())) (["registry", "fold"] <> commandComplete foldCommand "." <> ["--trace", "how", "--trace-format", "json"])
             check ("command-ended" `isInfixOf` ranErr ran) ("no JSON event on standard error: " <> said ran)

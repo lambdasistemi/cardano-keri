@@ -22,7 +22,7 @@ import Cardano.KERI.CLI (Instructions (..), parseInstructionsFor)
 import Cardano.KERI.Deployment.Registry.Command.Advance (RegistryAdvanceSettings (..))
 import Cardano.KERI.Deployment.Registry.Command.Deploy (RegistryDeploySettings (..))
 import Cardano.KERI.Deployment.Registry.Command.Fold (RegistryFoldSettings (..))
-import Cardano.KERI.Deployment.Registry.Command.Line (RegistrySettings (..), Verb (..), ckeriProgram, ownFlags, readRegistryLine, registrySettingsOf, verbName)
+import Cardano.KERI.Deployment.Registry.Command.Line (RegistryLine (..), RegistrySettings (..), Verb (..), ckeriProgram, ownFlags, readRegistryLine, readRegistryLineFrom, readRegistryLineIn, registrySettingsOf, verbName)
 import Cardano.KERI.Deployment.Registry.Command.Register (RegistryRegisterSettings (..))
 import Cardano.KERI.Deployment.Registry.Command.Return (RegistryReturnSettings (..))
 import Cardano.KERI.Deployment.Registry.Write (withCommandTracing)
@@ -36,7 +36,9 @@ import Data.List.NonEmpty (NonEmpty)
 import Data.Version (showVersion)
 import OptEnvConf.Error (ParseError)
 import Paths_cardano_keri (version)
+import Singular.CLI.Command (renderCLIError)
 import Singular.CLI.Options (Leaf (..), Node (..), Program (..))
+import Singular.CLI.Sources (noSources)
 import Singular.CLI.Trace (Ended (..), Event (..), How (..), Trace (..), TraceFormat (..), TraceLevel (..), TraceRequest (..), TraceSink (..), TxEvent (..), noTraceRequest)
 import System.Directory (doesFileExist)
 import System.Environment (lookupEnv, setEnv, unsetEnv)
@@ -83,6 +85,10 @@ describeRead = \case
     Right instruction
         | runsSomething instruction -> "an instruction that runs a command"
         | otherwise -> "a request that runs nothing"
+
+-- | The lines of the page that describe the @--trace@ setting: from its option line to the next blank line.
+traceDefault :: String -> String
+traceDefault page = unlines (takeWhile (not . null) (drop 1 (dropWhile (not . ("option: --trace LEVEL" `isInfixOf`)) (lines page))))
 
 -- | The trace request a command's settings carry.
 traceOf :: RegistrySettings -> TraceRequest
@@ -160,12 +166,28 @@ spec = describe "#682 the registry command line honours what it accepts" $ do
                     Right (RegistryHelp text) -> pure text
                     _ -> expectationFailure "the line did not read to a page" >> pure ""
                 filter (not . (`isInfixOf` page)) (acceptedFlags verb) `shouldBe` []
+            it ("registry " <> verbName verb <> ": the page states the level the command traces at on a terminal when the line names none (how, not Singular's what)") $ do
+                result <- parseInstructionsFor ["registry", verbName verb, "--help"]
+                page <- case result of
+                    Right (RegistryHelp text) -> pure text
+                    _ -> expectationFailure "the line did not read to a page" >> pure ""
+                traceDefault page `shouldSatisfy` ("how on a terminal" `isInfixOf`)
             it ("registry " <> verbName verb <> ": the reader's list is the command's (control: its own flags, not the other commands')") $ do
                 let accepted = acceptedFlags verb
                     othersOnly = concat [ownFlags other | other <- [minBound .. maxBound], other /= verb] \\ ownFlags verb
                 accepted `shouldSatisfy` ("--koios-url" `elem`)
                 filter (`notElem` accepted) (ownFlags verb) `shouldBe` []
                 filter (`elem` accepted) othersOnly `shouldBe` []
+    describe "the trace settings a registry line may carry come from the variables and the file as Singular's own commands read them" $ do
+        it "SINGULAR_TRACE names the level, and a value that is no level is refused as the flag is" $ do
+            fmap lineTrace (readRegistryLineFrom (noSources [("SINGULAR_TRACE", "how")]) (complete Fold)) `shouldBe` Right (TraceRequest (Just TraceHow) [] Nothing)
+            either (isInfixOf "--trace is off, what or how" . renderCLIError) (const False) (readRegistryLineFrom (noSources [("SINGULAR_TRACE", "bogus")]) (complete Fold)) `shouldBe` True
+        it "the key trace of the configuration file names the level" $
+            withSystemTempDirectory "registry-honours-config" $ \directory -> do
+                let file = directory </> "config.json"
+                writeFile file "{\"trace\": \"what\"}"
+                result <- readRegistryLineIn [] (complete Fold <> ["--config", file])
+                fmap lineTrace result `shouldBe` Right (TraceRequest (Just TraceWhat) [] Nothing)
     describe "the group" $ do
         it "reads --help to nothing that runs" $ do
             result <- parseInstructionsFor ["registry", "--help"]

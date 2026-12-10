@@ -88,7 +88,7 @@ data ChainQueryError
 -- | Which provider actually answered a program.
 data QuerySource
     = SourceLocal
-    | SourceKoios
+    | SourceProvider
     deriving stock (Show, Eq)
 
 {- | Whether a snapshot's rows and watermark share one atomic observation.
@@ -120,7 +120,7 @@ data ColdOr a
 
 {- | Every successful 'Cardano.KERI.ChainQuery.Program.ChainQuery' program
 result. For local results, 'snapshotValue' and
-'snapshotWatermark' share one store transaction. For Koios,
+'snapshotWatermark' share one store transaction. For a provider's sequential reads,
 'snapshotConsistency' prevents an atomic interpretation.
 -}
 data QuerySnapshot value = QuerySnapshot
@@ -161,7 +161,7 @@ runs EAGERLY, the moment an operation is built from a concrete argument --
 literal or derived from any real earlier result -- never enumerating
 possible continuations. An operation whose argument fails this check never
 becomes a 'Cardano.KERI.ChainQuery.Program.ChainQueryF' node, so no
-interpreter (local or Koios) is ever given the chance to answer it.
+interpreter (local or provider-backed) is ever given the chance to answer it.
 -}
 validCheckpointLocator :: CheckpointLocator -> Either ChainQueryError ()
 validCheckpointLocator locator
@@ -284,7 +284,7 @@ data ChainAsset = ChainAsset
     }
     deriving stock (Show, Eq)
 
-{- | Reference-script identity and bytes as an extended Koios UTxO view
+{- | Reference-script identity and bytes as a provider's extended output view
 reports them (every reference-script byte needed to
 construct the exact builder input is decoded).
 -}

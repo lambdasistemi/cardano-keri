@@ -30,7 +30,7 @@ import Cardano.KERI.Deployment.Koios.RegistryRuntime (
     koiosRegistryRuntime,
     openKoios,
  )
-import Cardano.KERI.Deployment.Koios.Runtime (KoiosFailure (..), KoiosReads (..))
+import Cardano.KERI.Deployment.Koios.Runtime (SessionFailure (..), SessionReads (..))
 import Cardano.KERI.Deployment.KoiosStandIn (Reply (..), Seen (..), answering, withStandIn)
 import Cardano.KERI.Deployment.Registry.Chain (Observation (..), RegistryRuntime (..), ValidityEnd (..))
 import Cardano.KERI.Deployment.RegistryDeploySpec (walletAddress)
@@ -124,7 +124,7 @@ scripted :: Log -> KoiosParts
 scripted ref =
     KoiosParts
         { partReads =
-            KoiosReads
+            SessionReads
                 { readUtxosAt = \address -> do
                     noted ref "reads:utxos-at"
                     pure [(reference 1 0, mkBasicTxOut address (MaryValue (Coin 11_000_000) (MultiAsset Map.empty)))]
@@ -240,7 +240,7 @@ openedSpec = describe "the instance built from an access" $ do
     it "reads an answer the service marks as partial as a named failure, not as a whole one" $
         withStandIn (\_ _ -> answering 206 "[]") $ \url _ -> do
             runtime <- openKoiosRuntime (accessAt url Nothing) >>= either (fail . show) pure
-            outcome <- try @KoiosFailure (rtUtxosAt runtime walletAddress)
+            outcome <- try @SessionFailure (rtUtxosAt runtime walletAddress)
             case outcome of
                 Left (ProviderReadFailed (BackendReadFailure said)) | "CallAddressUtxos" `isInfixOf` T.unpack said && "IncompletePage" `isInfixOf` T.unpack said -> pure ()
                 Left other -> expectationFailure ("another failure: " <> show other)

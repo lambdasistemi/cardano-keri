@@ -3,7 +3,7 @@
 
 {- |
 Module      : Cardano.KERI.Deployment.Koios.Runtime
-Description : The read side of the Koios instance of 'RegistryRuntime'
+Description : The read side of the registry runtime: every read through a session of the provider
 
 The reads of a registry runtime over a session of the latest chain state: the outputs at an address,
 the outputs under exact references (one read of each), the protocol parameters, one observation of
@@ -11,13 +11,12 @@ the chain's time, and the evaluation of a transaction. Every read is the session
 is a session of decides what answers it and how it fails. Nothing here submits, signs or waits for a transaction.
 -}
 module Cardano.KERI.Deployment.Koios.Runtime (
-    KoiosReads (..),
-    KoiosFailure (..),
-    koiosReads,
+    SessionReads (..),
+    SessionFailure (..),
+    sessionReads,
     overlayReads,
     wholeAnswers,
     Acquire,
-    tipSlotOver,
     chainedOver,
     checkingAddresses,
 ) where
@@ -32,7 +31,7 @@ import Cardano.Ledger.Conway (ConwayEra)
 import Cardano.Ledger.Core (PParams)
 import Cardano.Ledger.TxIn (TxIn (..))
 import Cardano.Node.Client.Ledger (ConwayTx)
-import Cardano.Node.Client.Provider (EvaluateTxResult, SlotNo)
+import Cardano.Node.Client.Provider (EvaluateTxResult)
 import Control.Exception (Exception, throwIO)
 import Control.Monad (when, (>=>))
 import Data.Aeson (Value (..), decodeStrict')
@@ -52,12 +51,12 @@ import Singular.Registry.LocalEvaluation (EvaluationFailure)
 import Singular.Registry.NetworkTime (NetworkTimeFailure)
 import Singular.Registry.SessionServices (ServiceFailure (..), evaluateTx, observedHorizon, slotStart)
 
--- | The reads of a runtime over Koios.
-data KoiosReads = KoiosReads
+-- | The reads of a runtime over a session.
+data SessionReads = SessionReads
     { readUtxosAt :: Addr -> IO [(TxIn, TxOut ConwayEra)]
-    -- ^ every output Koios holds at an address
+    -- ^ every output the provider holds at an address
     , readOutputs :: Set TxIn -> IO (Map TxIn (TxOut ConwayEra))
-    -- ^ the outputs Koios holds unspent under these references
+    -- ^ the outputs the provider holds unspent under these references
     , readProtocolParameters :: IO (PParams ConwayEra)
     , readObservation :: IO Observation
     -- ^ the tip, the clock and the horizon, each read once
@@ -66,7 +65,7 @@ data KoiosReads = KoiosReads
     }
 
 -- | Why a read stopped, in Singular's terms where Singular decided it.
-data KoiosFailure
+data SessionFailure
     = -- | the tip's block time and the start of the tip's slot in the pinned network time, in milliseconds
       TipTimeDisagrees !Integer !Integer
     | -- | an output the answer holds is at another address than the one asked: the output and the address it is at
@@ -81,15 +80,15 @@ data KoiosFailure
       ProviderReadFailed !ReadFailure
     deriving stock (Eq, Show)
 
-instance Exception KoiosFailure
+instance Exception SessionFailure
 
 {- | The reads over the way to a session of the latest chain state, and a reading of the machine's clock in POSIX milliseconds. Every read is the
 session's: the outputs at an address, the outputs under exact references, the protocol parameters, the observation and the evaluation of a
 transaction.
 -}
-koiosReads :: Acquire -> IO Integer -> KoiosReads
-koiosReads acquire' clock =
-    KoiosReads
+sessionReads :: Acquire -> IO Integer -> SessionReads
+sessionReads acquire' clock =
+    SessionReads
         { readUtxosAt = outputsAt acquire'
         , readOutputs = outputsOf acquire'
         , readProtocolParameters = acquire' (fact . protocolParameters)
@@ -101,7 +100,7 @@ koiosReads acquire' clock =
 sent laid over it. A staged transaction's outputs are readable by reference and the outputs its inputs spend are not. The other reads of a staged run
 are the session's, which is chained over the same transactions.
 -}
-overlayReads :: IO [ConwayTx] -> KoiosReads -> KoiosReads
+overlayReads :: IO [ConwayTx] -> SessionReads -> SessionReads
 overlayReads staged base =
     base
         { readOutputs = \references -> do
@@ -223,8 +222,8 @@ observe acquire' clock = do
         let slot = observedSlot tip
         start <- served (slotStart session slot)
         next <- served (slotStart session (slot + 1))
-        let koiosStart = toInteger (observedBlockTime tip) * 1_000
-        when (koiosStart /= start - start `mod` 1_000) (throwIO (TipTimeDisagrees koiosStart start))
+        let providerStart = toInteger (observedBlockTime tip) * 1_000
+        when (providerStart /= start - start `mod` 1_000) (throwIO (TipTimeDisagrees providerStart start))
         horizon <- served (observedHorizon session slot)
         pure
             Observation
@@ -241,10 +240,6 @@ type Acquire = forall a. (Session NoWitness IO -> IO a) -> IO a
 -- | What the session states, or the failure it names.
 fact :: IO (Either ReadFailure (Evidenced NoWitness a)) -> IO a
 fact = (>>= either (throwIO . ProviderReadFailed) (pure . value))
-
--- | The slot of the tip of the latest chain state.
-tipSlotOver :: Acquire -> IO SlotNo
-tipSlotOver acquire' = acquire' (fmap observedSlot . fact . tipObservation)
 
 -- | What a service of the session states, or the failure it names, as the failure of the read.
 served :: IO (Either ServiceFailure a) -> IO a

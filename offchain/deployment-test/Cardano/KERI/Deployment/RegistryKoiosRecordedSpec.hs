@@ -14,7 +14,7 @@ with their scripts taken off, from which the command does spend.
 module Cardano.KERI.Deployment.RegistryKoiosRecordedSpec (spec) where
 
 import Cardano.KERI.Deployment.Koios.RegistryRuntime (KoiosParts (..), koiosRegistryRuntime)
-import Cardano.KERI.Deployment.Koios.Runtime (KoiosReads (..))
+import Cardano.KERI.Deployment.Koios.Runtime (SessionReads (..))
 import Cardano.KERI.Deployment.KoiosReadsSpec (recordedTipStart, riggedRecorded, walletAddress)
 import Cardano.KERI.Deployment.Registry.Chain (RegistryRuntime (..), ValidityEnd (..))
 import Cardano.KERI.Deployment.Registry.Command.Deploy
@@ -108,7 +108,7 @@ data Ran = Ran
     }
 
 -- | The command run whole on the Koios instance over these reads, every transaction it sends refused at the write.
-deployOver :: KoiosReads -> IO Ran
+deployOver :: SessionReads -> IO Ran
 deployOver reads' = do
     blueprint <- getEnv "KERI_ATTESTED_BLUEPRINT"
     let payer = snd walletAddress

@@ -25,7 +25,7 @@ module Cardano.KERI.Deployment.Koios.RegistryRuntime (
 
 import Cardano.Crypto.DSIGN.Class (SignKeyDSIGN)
 import Cardano.Crypto.DSIGN.Ed25519 (Ed25519DSIGN)
-import Cardano.KERI.Deployment.Koios.Runtime (Acquire, KoiosFailure (..), KoiosReads (..), chainedOver, checkingAddresses, koiosReads, overlayReads, wholeAnswers)
+import Cardano.KERI.Deployment.Koios.Runtime (Acquire, SessionFailure (..), SessionReads (..), chainedOver, checkingAddresses, overlayReads, sessionReads, wholeAnswers)
 import Cardano.KERI.Deployment.Registry.Chain (RegistryRuntime (..), ValidityEnd (..))
 import Cardano.KERI.Deployment.Registry.Window (resolveTimeSource, validityEndIn)
 import Cardano.KERI.Deployment.SingularFunding (singularFundingRules)
@@ -86,7 +86,7 @@ renderKoiosStartFailure = \case
 
 -- | What the instance is assembled from.
 data KoiosParts = KoiosParts
-    { partReads :: !KoiosReads
+    { partReads :: !SessionReads
     , partSign :: ConwayTx -> IO (Either TransactionSigningError ConwayTx)
     , partClock :: IO Integer
     -- ^ the machine's clock in POSIX milliseconds
@@ -155,7 +155,7 @@ openKoios stagedNow access = do
                             runtime <-
                                 koiosRegistryRuntime
                                     KoiosParts
-                                        { partReads = overlayReads (map stagedBody <$> stagedNow) (koiosReads (chainedOver stagedNow latest) clock)
+                                        { partReads = overlayReads (map stagedBody <$> stagedNow) (sessionReads (chainedOver stagedNow latest) clock)
                                         , partSign = \tx ->
                                             case koiosSigningKey access of
                                                 SignerExternal{} -> pure (Right tx)

@@ -48,7 +48,7 @@ import Data.Maybe (fromMaybe, isJust, mapMaybe)
 import Data.Text qualified as T
 import Paths_cardano_keri (version)
 import Singular.CLI.Command (CLIError (..), InvocationBinary (..), loadInvocationSourcesFor, readInvocationFrom, refusalHint, renderCLIError)
-import Singular.CLI.Declared (blueprint, nodeShape, registryShape, signerShape)
+import Singular.CLI.Declared (blueprint, nodeShape, registryShape, signerShape, tracingShape)
 import Singular.CLI.FlagGroup (
     Signer (..),
     commonFlagGroup,
@@ -325,7 +325,7 @@ ckeriProgram =
                 { leafName = verbName verb
                 , leafSummary = summary verb
                 , leafDescription = []
-                , leafShape = Each ([signerShape, nodeShape, Takes blueprint] <> [registryShape | verb /= Deploy] <> map own (ownShapes verb))
+                , leafShape = Each ([signerShape, nodeShape, Takes blueprint] <> [registryShape | verb /= Deploy] <> map own (ownShapes verb) <> [tracingShape])
                 , leafWord = Nothing
                 , leafEnvironment = []
                 , leafExamples = []

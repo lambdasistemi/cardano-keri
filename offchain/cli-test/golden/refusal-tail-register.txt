@@ -3,4 +3,5 @@ Usage: ckeri registry register [--config FILE] [--vault FILE [--passphrase-fd
        --koios-url URL --network-magic N [--koios-token-file FILE]
        [--network-time DIR] [--blueprint FILE] [--registry ADDRESS]
        [--state-token POLICY.NAME] --kli-export VALUE [--deposit VALUE]
+       [--trace LEVEL] [--trace-to SINK] [--trace-format FORMAT]
 Try 'ckeri registry register --help'.

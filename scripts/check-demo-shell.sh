@@ -338,7 +338,7 @@ control_copy() { # control_copy NAME
 changed_copy() {
   control_copy "$1"
   sed -i "$2" "$work/$1/offchain/flake.nix"
-  if cmp -s "$repo/offchain/flake.nix" "$work/$1/offchain/flake.nix"; then die "control: the copy $1 was not changed ($3)"; fi
+  if [[ $(<"$repo/offchain/flake.nix") == "$(<"$work/$1/offchain/flake.nix")" ]]; then die "control: the copy $1 was not changed ($3)"; fi
 }
 failure=$(new_form_probe "git+file://$repo?dir=offchain#demo")
 [ -z "$failure" ] || die "probe 8: the new form failed: $failure"
@@ -438,3 +438,6 @@ changed_copy copy16 's|ln -s \${pkgs.bashInteractive}/bin/bash \$out/bin/bash|ln
 measured=$(interactive_entry "path:$work/copy16?dir=offchain#demo" --noprofile --norc)
 [ "$measured" = "$count absent noedit" ] || die "control: a package with a bash without line editing measured '$measured', so probe 10 cannot fail on line editing"
 echo "control 16: a package whose bash has no line editing measures '$measured'"
+# control 17: the guard of the copies above can fire: an edit that changes nothing stops the check
+if (changed_copy copy17 's/this text is not in the flake//' "a no-op edit") >/dev/null 2>&1; then die "control: an edit that changed nothing was not refused, so the copies above are not known to differ from the tree"; fi
+echo "control 17: an edit that changes nothing is refused"

@@ -72,7 +72,7 @@ import Cardano.Ledger.Mary.Value (AssetName (..), MaryValue (..), MultiAsset (..
 import Cardano.Ledger.TxIn (TxId, TxIn (..))
 import Cardano.Node.Client.Ledger (ConwayTx)
 import Cardano.Node.Client.Provider (SlotNo)
-import Control.Exception (Exception, catch, throwIO, toException)
+import Control.Exception (toException)
 import Control.Monad (unless)
 import Control.Monad.Trans.Class (lift)
 import Control.Monad.Trans.Except (ExceptT (..), runExceptT, throwE)
@@ -528,18 +528,7 @@ walked through; a move that is not classified stops the walk, since it cannot be
 provider shows no producing transaction, or a transaction does not carry the bytes, the answer names which.
 -}
 writerOf :: RegistryDeployment -> Session w IO -> ByteString -> TxIn -> IO (Either WriterMissing [ByteString])
-writerOf deployment session identifier checkpoint =
-    writerOfReading deployment session identifier checkpoint `catch` \(ProofHistoryUnreachable why) -> pure (Left (WriterProviderDown why))
-
--- | The history of a proof token that the provider cannot give, from inside the lineage walk: the walk ends there, and the provider is what is said to be down.
-newtype ProofHistoryUnreachable = ProofHistoryUnreachable String
-    deriving stock (Show)
-
-instance Exception ProofHistoryUnreachable
-
--- | The same, with the stop of the proof lineage on an outage raised as the exception that 'writerOf' answers.
-writerOfReading :: RegistryDeployment -> Session w IO -> ByteString -> TxIn -> IO (Either WriterMissing [ByteString])
-writerOfReading deployment session identifier checkpoint@(TxIn creating _) =
+writerOf deployment session identifier checkpoint@(TxIn creating _) =
     transactionsOf session AtFoldTransaction activeAsset >>= \case
         Left (link, failure) -> pure (Left (missingFor link failure))
         Right history -> walk history creating checkpoint []
@@ -604,7 +593,7 @@ writerOfReading deployment session identifier checkpoint@(TxIn creating _) =
             case nubBytes named of
                 [] -> pure (Left (WriterEvidenceAbsent "no claim of the advance is an Advance of the checkpoint validator that names the output spent and continues at the checkpoint's output"))
                 [bytes] | not (BS.null bytes) -> pure (Right bytes)
-                [_] -> either (Left . WriterEvidenceAbsent) Right <$> proofOpeningOf tx
+                [_] -> either (Left . stopMissing) Right <$> proofOpeningOf tx
                 _ -> pure (Left (WriterEvidenceAbsent "the advance carries contradictory claims for the checkpoint's output"))
     -- The protected issuance wraps each continued claim with its outgoing
     -- receipts. Only the format of this authenticated deployment is eligible.
@@ -623,28 +612,36 @@ writerOfReading deployment session identifier checkpoint@(TxIn creating _) =
         (Data (PLC.Constr 0 [PLC.List claims]), _) <- Map.lookup (ConwayMinting (AsIx (fromIntegral position))) redeemers
         pure claims
     nubBytes = foldr (\x seen -> if x `elem` seen then seen else x : seen) []
-    openingOf tx = either (Left . WriterEvidenceAbsent) Right <$> proofOpeningOf tx
+    openingOf tx = either (Left . stopMissing) Right <$> proofOpeningOf tx
+    stopMissing = \case
+        ProofDown why -> WriterProviderDown why
+        ProofAbsent why -> WriterEvidenceAbsent why
     hashProofPolicy = PolicyID (artifactScriptHash (observerHashProof (scriptsObservers (deploymentScripts deployment))))
     -- the opening of the hash proof a transaction explicitly relies on: of the proof outputs it spends, the one whose own
     -- history shows the transaction that made that exact output, issuing the token positively, under an opening that
     -- binds the token's name and the checkpoint's identifier. A name that matches elsewhere in the history is no evidence.
     proofOpeningOf tx = case [(ref, name) | (ref, out) <- spentOutputs tx, name <- proofNames out] of
-        [] -> pure (Left "the evidence is not inline and the transaction spends no hash proof")
+        [] -> pure (Left (ProofAbsent "the evidence is not inline and the transaction spends no hash proof"))
         spentProofs -> do
             found <- mapM (uncurry consumed) spentProofs
             pure $ case rights found of
                 [bytes] -> Right bytes
-                [] -> Left (unwords (nubBytesText (lefts found)))
-                _ -> Left "more than one hash proof the transaction spends opens an event of this identifier"
+                -- no history opened the event: the provider is what is said to be down only when it is the reason of every one that was needed and none of them was read
+                [] | stops <- lefts found, not (null stops), all isDown stops -> Left (ProofDown (unwords (nubBytesText (map stopText stops))))
+                [] -> Left (ProofAbsent (unwords (nubBytesText (map stopText (lefts found)))))
+                _ -> Left (ProofAbsent "more than one hash proof the transaction spends opens an event of this identifier")
     -- the lineage of the consumed proof output: through every transfer, each of which spends the output that held the
     -- token and creates the next, back to the transaction that issued the token, +1 under the hash-proof policy. There
     -- is no limit on the transfers: the walk ends in the issuance, in a refusal of a repeated output reference as a
     -- cycle, or in a refusal of a history that does not show the transaction that made the output reached.
     consumed proofIn name =
         transactionsOf session AtBookingEvidence (hashProofPolicy, name) >>= \case
-            Left (link, failure@(ProviderUnreachable _ _)) -> throwIO (ProofHistoryUnreachable (renderLinkTrouble link failure))
-            Left (link, failure) -> pure (Left (lineageRefusal proofIn ("the hash proof's history is not shown, so the lineage is incomplete: " <> renderLinkTrouble link failure)))
-            Right history -> pure (lineage history name [] proofIn)
+            Left (link, failure) ->
+                let why = lineageRefusal proofIn ("the hash proof's history is not shown, so the lineage is incomplete: " <> renderLinkTrouble link failure)
+                 in pure . Left $ case failure of
+                        ProviderUnreachable{} -> ProofDown why
+                        _ -> ProofAbsent why
+            Right history -> pure (first ProofAbsent (lineage history name [] proofIn))
     -- every refusal of the lineage names the live checkpoint the walk serves and the last output reference it reached
     lineageRefusal reached why = "the proof lineage of checkpoint " <> show checkpoint <> " stops at the output " <> show reached <> ": " <> why
     lineage history name visited proofIn@(TxIn proofTx _)
@@ -684,6 +681,19 @@ writerOfReading deployment session identifier checkpoint@(TxIn creating _) =
                             | otherwise -> Right bytes
                         _ -> Left "the transaction that made the proof output carries no two-field opening."
     nubBytesText = foldr (\x seen -> if x `elem` seen then seen else x : seen) []
+
+-- | Why no opening was found in the history of a proof the booking spends: the provider could not give the history, or the history does not show an opening.
+data ProofStop = ProofDown String | ProofAbsent String
+
+isDown :: ProofStop -> Bool
+isDown = \case
+    ProofDown _ -> True
+    ProofAbsent _ -> False
+
+stopText :: ProofStop -> String
+stopText = \case
+    ProofDown why -> why
+    ProofAbsent why -> why
 
 -- | The answer of the writer for a link that could not be followed: an outage of the provider is said as such; every other trouble is a transaction the provider does not show.
 missingFor :: Link -> LinkFailure -> WriterMissing

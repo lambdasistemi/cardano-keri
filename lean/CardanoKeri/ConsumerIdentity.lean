@@ -9,7 +9,7 @@ No concrete bytes, cryptographic implementation, discovery or expiry law. -/
 namespace CardanoKeri.ConsumerIdentity
 open CardanoKeri.Checkpoint
 namespace AH
-export SingularApplicationHeld (PublishedRelease Preimage Codec Hash ObservedOutput
+export SingularApplicationHeld (PublishedRelease Address Preimage Codec Hash ObservedOutput
   stateAsset activeAsset quantity FiniteEncoding FiniteCollisionFree)
 end AH
 
@@ -67,7 +67,7 @@ structure Environment where
   deriving Repr, DecidableEq
 
 def registryAsset (i : IdentityInterpretation) (c : Context) : Singular.TokenId :=
-  AH.stateAsset i.hash i.code c.release c.seed
+  AH.stateAsset i.hash i.code c.release c.seed c.release.applicationPolicy
 
 def representativeAsset (i : IdentityInterpretation) (c : Context) : Singular.TokenId :=
   AH.activeAsset i.hash i.code (registryAsset i c) (i.keyOf c.aid)
@@ -129,7 +129,7 @@ def originBinding (i : IdentityInterpretation) (c : Context)
 /-- Finitely scoped premises for separating two registries' active names.
 The domain is in the type, including both State and both Active preimages. -/
 def identityDomain (i : IdentityInterpretation) (c d : Context) : List AH.Preimage :=
-  [.state c.seed, .state d.seed,
+  [.state c.seed c.release.applicationPolicy, .state d.seed d.release.applicationPolicy,
    .active (registryAsset i c) (i.keyOf c.aid),
    .active (registryAsset i d) (i.keyOf d.aid)]
 
@@ -179,12 +179,13 @@ def createRegistry (i : Interpretation) (c : Context)
     (tx : SingularApplicationHeld.Assets.TxView) (outputs : List AH.ObservedOutput) :
     Except String CreatedRegistry := do
   if !configBinding i c abstractRegistry cfg then throw "configuration-identity-mismatch"
-  if !SingularApplicationHeld.genesis .none i.hash i.code commit c.release c.seed tx outputs then
+  if !SingularApplicationHeld.genesis .none i.hash i.code commit c.release c.seed c.release.applicationPolicy tx outputs then
     throw "genesis-refused"
   let some state := outputs.find? (fun o => AH.quantity o (registryAsset i c) > 0)
     | throw "genesis-state-missing"
   pure {
-    full := { identity := registryAsset i c, seed := c.seed, state := state, trie := [] }
+    full := { identity := registryAsset i c, seed := c.seed, state := state, trie := []
+              application := c.release.applicationPolicy }
     economic := CardanoKeri.Registry.Sys.init cfg }
 
 /-- Bounded one-registration witness input. All fields are actual observations

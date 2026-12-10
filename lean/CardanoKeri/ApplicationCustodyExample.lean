@@ -19,14 +19,15 @@ private def target := Preimage.terminationApproval rid 11
 private def code (preimage : Preimage) : List Nat :=
   if preimage = target then [5] else
   match preimage with
-  | .state _ => [9]
+  | .state _ _ => [9]
+  | .locator _ => [12]
   | .active .. => [11]
   | .applicationConfiguration _ => [3]
   | .registrationApproval .. => [4]
   | .terminationApproval .. => [0]
 
 private def data : RegistrationData :=
-  ⟨rid, 11, 42, 42, 111, 777, 14, 1, 6, 6⟩
+  ⟨rid, 11, 42, 42, ⟨111, none⟩, 777, 14, 1, 6, 6⟩
 private def i : Interpretation where
   economicsOf := fun _ => ⟨Registry.Examples.p, Checkpoint.Examples.p⟩
   hash := fun bytes => bytes.headD 0
@@ -51,22 +52,25 @@ private def bookingAttestation := aenv.bookingAsset release 0 data
 private abbrev rp := Registry.Examples.p
 
 private def cash (tx ix owner amount : Nat) : ObservedOutput :=
-  ⟨⟨tx, ix⟩, owner, amount, .empty, []⟩
+  ⟨⟨tx, ix⟩, owner, amount, .empty, [], none⟩
 private def record : ObservedOutput :=
-  ⟨⟨99, 1⟩, 71, 1, .application 701, [(configurationAsset i release rid, 1)]⟩
-private def genesisState : ObservedOutput := ⟨⟨99, 0⟩, 8, 2, .root 0, [(rid, 1)]⟩
-private def registry0 : PublicRegistry := ⟨rid, seed, genesisState, []⟩
+  ⟨⟨99, 1⟩, 71, 1, .application 701, [(configurationAsset i release rid, 1)], none⟩
+private def genesisState : ObservedOutput := ⟨⟨99, 0⟩, 8, 2, .root 0, [(rid, 1)], none⟩
+private def locatorToken := locatorAsset i.hash i.code rid
+private def locatorOut : ObservedOutput :=
+  ⟨⟨99, 2⟩, 8, 1, .locator seed release.applicationPolicy, [(locatorToken, 1)], none⟩
+private def registry0 : PublicRegistry := ⟨rid, seed, release.applicationPolicy, genesisState, []⟩
 private def registry1 : PublicRegistry :=
-  ⟨rid, seed, {genesisState with reference := ⟨102, 0⟩, datum := .root 1},
+  ⟨rid, seed, release.applicationPolicy, {genesisState with reference := ⟨102, 0⟩, datum := .root 1},
     Singular.trieSet [] 11 (.known .active)⟩
 private def request : ObservedOutput :=
-  ⟨registration.request.reference, 71, 17, .application 700, [(approval, 1)]⟩
+  ⟨registration.request.reference, 71, 17, .application 700, [(approval, 1)], none⟩
 private def carrier : ObservedOutput :=
-  ⟨origin.carrierRef, 111, 14, .application 777, [(active, 1)]⟩
-private def advanced : ObservedOutput := ⟨⟨103, 0⟩, 111, 13, .application 778, [(active, 1)]⟩
-private def convicted : ObservedOutput := ⟨⟨105, 0⟩, 111, 4, .application 779, [(active, 1)]⟩
+  ⟨origin.carrierRef, 111, 14, .application 777, [(active, 1)], none⟩
+private def advanced : ObservedOutput := ⟨⟨103, 0⟩, 111, 13, .application 778, [(active, 1)], none⟩
+private def convicted : ObservedOutput := ⟨⟨105, 0⟩, 111, 4, .application 779, [(active, 1)], none⟩
 private def bookedRequest : ObservedOutput :=
-  ⟨termination.request.reference, 71, 3, .empty, [(active, 1), (terminationToken, 1)]⟩
+  ⟨termination.request.reference, 71, 3, .empty, [(active, 1), (terminationToken, 1)], none⟩
 
 private def observation (ins outs : List ObservedOutput) (mint : List (Singular.TokenId × Int))
     (actions : List Application.Action := []) (references : List ObservedOutput := [])
@@ -76,12 +80,13 @@ private def observation (ins outs : List ObservedOutput) (mint : List (Singular.
     inputs := ins, outputs := outs, referenceInputs := references.map (·.reference),
     referenceOutputs := references, interval, donation, actions }
 
-private def seedOut := cash 90 0 42 3
+private def seedOut := cash 90 0 42 4
 private def funds := cash 91 0 42 18
 private def pledgeFunds := cash 92 0 7 1
 private def bookingFeeFunds := cash 93 0 7 1
-private def openObs := observation [seedOut] [genesisState, record]
-  [(rid, 1), (configurationAsset i release rid, 1)] [.createConfiguration rid seed 1] [] [8]
+private def openObs := observation [seedOut] [genesisState, record, locatorOut]
+  [(rid, 1), (locatorToken, 1), (configurationAsset i release rid, 1)]
+  [.createConfiguration seed 1] [] [8]
 private def regObs := observation [funds]
   [request, {cash 100 1 42 1 with assets := [(bookingAttestation, 1)]}]
   [(approval, 1), (bookingAttestation, 1)] [.bookRegistration 0]
@@ -251,10 +256,12 @@ private def bookObs := observation [convicted, bookingFeeFunds] [bookedRequest, 
 private def advanceWorld (w : CandidateWorld) (o : Observation) : CandidateWorld :=
   {w with unspent := w.unspent.filter (fun x => !o.assets.spent.contains x.reference) ++ o.outputs,
           spentReferences := w.spentReferences ++ o.assets.spent}
-private def initWorld : CandidateWorld := ⟨[], [seedOut, funds, pledgeFunds, bookingFeeFunds], [], []⟩
+private def initWorld : CandidateWorld :=
+  ⟨[], [seedOut, funds, pledgeFunds, bookingFeeFunds], [], [], []⟩
 private def genesisWorld := {advanceWorld initWorld openObs with
   registries := [registry0]
-  domain := [.state seed]}
+  domain := [.state seed release.applicationPolicy, .locator rid]
+  genesisLog := [⟨seed, release.applicationPolicy, openObs.assets, openObs.outputs⟩]}
 private def requestWorld := advanceWorld genesisWorld regObs
 private def foldedObs := adapted foldObs record 2
 #guard delivered i data carrier foldedObs
@@ -304,33 +311,40 @@ private abbrev Reach := CandidateReachable i.hash i.code commit release
 private theorem neutral {before after : CandidateWorld} (past : Reach before)
     (tx : Transaction before after)
     (mint : policyDelta tx.observation.assets release.statePolicy [] = true)
+    (noStateInput : ∀ input ∈ tx.observation.inputs, input.credential ≠ release.statePolicy)
     (untouched : ∀ r ∈ before.registries, r.state.reference ∉ tx.observation.assets.spent)
-    (registries : after.registries = before.registries) (domain : after.domain = before.domain) :
+    (registries : after.registries = before.registries) (domain : after.domain = before.domain)
+    (log : after.genesisLog = before.genesisLog) :
     Reach after :=
-  .neutral past _ _ _ _ _ tx.ledger mint untouched registries domain
+  .neutral past _ _ _ _ _ tx.ledger mint noStateInput untouched registries domain log
 
 /-- Given the funded initial world, when genesis, booking, fold and checkpoint spends run, then the pre-booking world is reachable under the public registry model. -/
 private theorem publicHistory : Reach convictionWorld := by
   have initial : Reach initWorld := .initial _ (by decide) (by
     simp [seedOut, funds, pledgeFunds, bookingFeeFunds, cash, assetSupport])
-  have deployed : Reach genesisWorld := .genesis initial seed _ _ _ registry0 0 0 genesisLedger
-    (by decide) rfl rfl (List.mem_cons_self) (by decide) rfl (by decide) rfl rfl
+  have deployed : Reach genesisWorld := .genesis initial seed release.applicationPolicy _ _ _ registry0 0 0
+    genesisLedger (by decide) (by decide) rfl rfl rfl (List.mem_cons_self) (by decide) (by decide)
+    rfl (by decide) rfl rfl rfl
   have requested := neutral deployed (⟨100, regObs, 0, regLedger⟩ : Transaction _ requestWorld)
-    (by decide) (by decide) rfl rfl
+    (by decide) (by decide) (by decide) rfl rfl rfl
   have folded : Reach foldWorld := .fold requested foldObs foldTx.ledger (List.mem_cons_self)
-    (by decide) rfl rfl
-  have advancedReach := neutral folded advanceTx (by decide) (by decide) rfl rfl
-  have pledgeReach := neutral advancedReach pledgeTx (by decide) (by decide) rfl rfl
-  exact neutral pledgeReach convictionTx (by decide) (by decide) rfl rfl
+    (by decide) rfl rfl rfl
+  have advancedReach := neutral folded advanceTx (by decide) (by decide) (by decide) rfl rfl rfl
+  have pledgeReach := neutral advancedReach pledgeTx (by decide) (by decide) (by decide) rfl rfl rfl
+  exact neutral pledgeReach convictionTx (by decide) (by decide) (by decide) rfl rfl rfl
 
+set_option synthInstance.maxSize 4096 in
+set_option synthInstance.maxHeartbeats 400000 in
 /-- Given that execution and its finite naming table, when identifier 11 is queried, then the registry has the required history and unambiguous names. -/
 private theorem history : HistoryPremises i.hash i.code commit release convictionWorld registry1 11 := by
   refine ⟨publicHistory, ?_, ?_, ?_⟩
   · change registry1 ∈ [registry1]
     simp
   all_goals
-    change ∀ a ∈ [Preimage.state seed, .active rid 11, .registrationApproval rid 11 111 777 14,
-      .active rid 11], ∀ b ∈ [Preimage.state seed, .active rid 11, .registrationApproval rid 11 111 777 14,
+    change ∀ a ∈ [Preimage.state seed release.applicationPolicy, .locator rid, .active rid 11,
+      .registrationApproval rid 11 ⟨111, none⟩ 777 14,
+      .active rid 11], ∀ b ∈ [Preimage.state seed release.applicationPolicy, .locator rid, .active rid 11,
+      .registrationApproval rid 11 ⟨111, none⟩ 777 14,
       .active rid 11], _
     simp only [List.forall_mem_cons, List.not_mem_nil, false_implies, implies_true, and_true]
     decide

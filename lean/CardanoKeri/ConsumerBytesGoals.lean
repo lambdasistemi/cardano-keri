@@ -233,13 +233,14 @@ theorem int_cancel {m n : Nat} {t u : List Nat} (h : int m ++ t = int n ++ u) : 
 
 /-- A State or Active preimage. -/
 def IdentityPreimage : AH.Preimage → Prop
-  | .state _ | .active _ _ => True
+  | .state _ _ | .active _ _ => True
   | _ => False
 
 /-- BR13. Given a seed; when its State preimage is serialised; then the bytes are constructor 0
-around the seed's output reference. -/
-theorem code_state (seed : Singular.OutRef) : code (.state seed) =
-    [0xd8, 121, 0x9f, 0xd8, 121, 0x9f] ++ bstr (unpack seed.tx) ++ int seed.index ++ [0xff, 0xff] := by
+around the seed's output reference and the application policy's bytes. -/
+theorem code_state (seed : Singular.OutRef) (application : Nat) : code (.state seed application) =
+    [0xd8, 121, 0x9f, 0xd8, 121, 0x9f] ++ bstr (unpack seed.tx) ++ int seed.index ++ [0xff] ++
+      bstr (unpack application) ++ [0xff] := by
   simp [code, outRef, constr]
 
 /-- BR14. Given a registry and a key; when their Active preimage is serialised; then the bytes
@@ -255,14 +256,17 @@ and output index of the seed, or policy and name of the registry and the key. -/
 theorem code_injective_on_identity (a b : AH.Preimage) (ha : IdentityPreimage a)
     (hb : IdentityPreimage b) (h : code a = code b) : a = b := by
   cases a <;> cases b <;> simp only [IdentityPreimage] at ha hb
-  · rename_i s s'
+  · rename_i s a s' a'
     rw [code_state, code_state] at h
     simp only [List.append_assoc, List.cons_append, List.nil_append, List.cons.injEq,
       true_and] at h
     obtain ⟨htx, h⟩ := bstr_cancel h
-    obtain ⟨hix, -⟩ := int_cancel h
+    obtain ⟨hix, h⟩ := int_cancel h
+    simp only [List.cons.injEq, true_and] at h
+    obtain ⟨hap, -⟩ := bstr_cancel h
     cases s; cases s'
     obtain rfl := unpack_injective htx
+    obtain rfl := unpack_injective hap
     subst hix; rfl
   · rw [code_state, code_active] at h; simp at h
   · rw [code_active, code_state] at h; simp at h

@@ -164,7 +164,7 @@ def approvalCode : Codec := fun preimage =>
 /-! ## Requests and the fixture decoder -/
 
 def registryFor (published : PublishedRelease) : TokenId := stateAsset CardanoKeri.ConsumerIdentity.Bytes.hash
-  CardanoKeri.ConsumerIdentity.Bytes.code published seed
+  CardanoKeri.ConsumerIdentity.Bytes.code published seed published.applicationPolicy
 
 def registry := registryFor release
 
@@ -173,7 +173,7 @@ def foreignRegistry : TokenId := ⟨ofBytes (scriptHash 9), registry.name⟩
 
 def requestData (deposit : Nat) : RegistrationData :=
   { registry, key := aidOfCesr aidE, controller := 0, refundAddress,
-    holdingAddress := checkpointCredential, initialDatum := initialRaw aidE,
+    holdingAddress := checkpointAddress checkpointCredential, initialDatum := initialRaw aidE,
     deposit, bookedAt := 10, processDeadline := 15, reclaimEnd := 15 }
 
 /-- A request committing another checkpoint datum. -/
@@ -184,11 +184,11 @@ def requests : List (Nat × RegistrationData) := [
   (9001, requestData 15),
   (9002, { requestData 15 with registry := foreignRegistry }),
   (9003, requestData 13),
-  (9020, { requestData 13 with registry := registryFor lowerFloorRelease, holdingAddress := lowerFloorCredential }),
-  (9021, { requestData 14 with registry := registryFor lowerFloorRelease, holdingAddress := lowerFloorCredential }),
-  (9004, { requestData 15 with holdingAddress := otherAddress }),
+  (9020, { requestData 13 with registry := registryFor lowerFloorRelease, holdingAddress := checkpointAddress lowerFloorCredential }),
+  (9021, { requestData 14 with registry := registryFor lowerFloorRelease, holdingAddress := checkpointAddress lowerFloorCredential }),
+  (9004, { requestData 15 with holdingAddress := checkpointAddress otherAddress }),
   (9005, { requestData 15 with processDeadline := 16, reclaimEnd := 16 }),
-  (9006, { requestData 15 with holdingAddress := release.applicationCredential }),
+  (9006, { requestData 15 with holdingAddress := checkpointAddress release.applicationCredential }),
   (9007, requestData 14),
   (9008, { requestData 15 with refundAddress := 7 }),
   (9011, committing advancedRaw),
@@ -235,15 +235,15 @@ def active : TokenId := activeAsset i.hash i.code registry (aidOfCesr aidE)
 
 def configuration (r : TokenId) (raw : Nat := 8001)
     (published : PublishedRelease := release) : ObservedOutput :=
-  ⟨⟨if published = lowerFloorRelease then 51 else 50, 0⟩, published.applicationCredential, 2, .application raw, [(configurationAsset i published r, 1)]⟩
+  ⟨⟨if published = lowerFloorRelease then 51 else 50, 0⟩, published.applicationCredential, 2, .application raw, [(configurationAsset i published r, 1)], none⟩
 
 def request (raw lovelace : Nat) (published : PublishedRelease := release) : ObservedOutput :=
-  ⟨⟨60, 0⟩, published.applicationCredential, lovelace, .application raw, [(approvalOf raw published, 1)]⟩
+  ⟨⟨60, 0⟩, published.applicationCredential, lovelace, .application raw, [(approvalOf raw published, 1)], none⟩
 
 def holding (lovelace datum : Nat) (address : Nat := checkpointCredential) : ObservedOutput :=
-  ⟨⟨70, 0⟩, address, lovelace, .application datum, [(active, 1)]⟩
+  ⟨⟨70, 0⟩, address, lovelace, .application datum, [(active, 1)], none⟩
 
-def pay (address lovelace : Nat) : ObservedOutput := ⟨⟨70, 1⟩, address, lovelace, .empty, []⟩
+def pay (address lovelace : Nat) : ObservedOutput := ⟨⟨70, 1⟩, address, lovelace, .empty, [], none⟩
 
 def view (spent : List OutRef) (mint : List (TokenId × Int)) (invoked : List Nat) :
     SingularApplicationHeld.Assets.TxView :=
@@ -292,12 +292,12 @@ def commit : TrieCommit := fun trie => trie.length
 /-- The public registry before its first fold: its state output at the state
 script, holding the state token and the commitment of the empty trie. -/
 def publicRegistry : PublicRegistry :=
-  { identity := registry, seed,
-    state := ⟨⟨40, 0⟩, release.statePolicy, 2, .root (commit []), [(registry, 1)]⟩, trie := [] }
+  { identity := registry, seed, application := release.applicationPolicy,
+    state := ⟨⟨40, 0⟩, release.statePolicy, 2, .root (commit []), [(registry, 1)], none⟩, trie := [] }
 
 /-- The folder's own input and the layout of its transaction. -/
 def funding : FoldFunding :=
-  { ordinaryInput := ⟨⟨41, 0⟩, spenderAddress, 5, .empty, []⟩, processorAddress := spenderAddress,
+  { ordinaryInput := ⟨⟨41, 0⟩, spenderAddress, 5, .empty, [], none⟩, processorAddress := spenderAddress,
     transactionId := 71, interval := ⟨12, 15⟩, fee := 1 }
 
 /-- The fold the upstream client builds for the booked request 9001, from the
@@ -346,7 +346,7 @@ def terminationApprovalAsset : TokenId :=
 empty datum, exactly the active token and the termination approval, holding
 `Mr` 2 plus the minimum tip 1. -/
 def pending (lovelace : Nat := 3) (datum : OutputDatum := .empty) : ObservedOutput :=
-  ⟨⟨80, 0⟩, release.applicationCredential, lovelace, datum, [(active, 1), (terminationApprovalAsset, 1)]⟩
+  ⟨⟨80, 0⟩, release.applicationCredential, lovelace, datum, [(active, 1), (terminationApprovalAsset, 1)], none⟩
 
 /-- A terminating fold reading the configuration record and donating the
 request less the tip. -/
@@ -373,7 +373,7 @@ token. -/
 def convicted (datum : Nat := pendingDatumOf aidE) (lovelace : Nat := 4)
     (address : Nat := checkpointCredential) (assets : List (TokenId × Nat) := [(active, 1)]) :
     ObservedOutput :=
-  ⟨⟨90, 0⟩, address, lovelace, .application datum, assets⟩
+  ⟨⟨90, 0⟩, address, lovelace, .application datum, assets, none⟩
 
 /-- A termination booking: spends the convicted output, places the request,
 mints one termination approval, reads the configuration record. -/
@@ -420,7 +420,7 @@ def terminationActiveKept : Observation :=
 def foldWithUnnamed : Observation :=
   { assets := view [⟨60, 0⟩, ⟨61, 0⟩] [(approvalOf 9001, -1), (active, 1)] [release.statePolicy],
     inputs := [request 9001 18, ⟨⟨61, 0⟩, release.applicationCredential, 18, .application 9001,
-      [(approvalOf 9001, 1)]⟩],
+      [(approvalOf 9001, 1)], none⟩],
     outputs := [holding 15 (initialRaw aidE)],
     referenceInputs := [⟨50, 0⟩], referenceOutputs := [configuration registry],
     interval := ⟨12, 15⟩, donation := 2, actions := [.foldRegistration ⟨60, 0⟩ 0] }
@@ -446,22 +446,38 @@ def foldOnePayloadTwice : Observation :=
   { (fold 15) with
     assets := view [⟨60, 0⟩, ⟨61, 0⟩] [(approvalOf 9001, -2), (active, 1)] [release.statePolicy],
     inputs := [request 9001 18, ⟨⟨61, 0⟩, release.applicationCredential, 18, .application 9001,
-      [(approvalOf 9001, 1)]⟩],
+      [(approvalOf 9001, 1)], none⟩],
     donation := 4, actions := [.foldRegistration ⟨60, 0⟩ 0, .foldRegistration ⟨61, 0⟩ 0] }
 
-def genesis (raw : Nat) (r : TokenId) : Observation :=
-  { assets := view [seed] [(r, 1), (configurationAsset i release r, 1)]
+/-- The registry a creation names is the state token of the seed and the release's own
+application; the transaction mints it and the configuration token once, and places the
+record. Each row changes one of these. -/
+def genesis (raw : Nat) (minted : TokenId := registry)
+    (output : ObservedOutput := configuration registry raw) (quantity : Int := 1)
+    (actions : List Action := [.createConfiguration seed 0]) : Observation :=
+  { assets := view [seed] [(minted, 1), (configurationAsset i release registry, quantity)]
       [release.statePolicy, release.applicationPolicy],
-    inputs := [], outputs := [configuration r raw], referenceInputs := [], referenceOutputs := [],
-    interval := ⟨0, 1⟩, donation := 0, actions := [.createConfiguration r seed 0] }
+    inputs := [], outputs := [output], referenceInputs := [], referenceOutputs := [],
+    interval := ⟨0, 1⟩, donation := 0, actions }
+
+/-- The state token named from the seed and another application's policy. -/
+def otherApplicationRegistry : TokenId :=
+  stateAsset CardanoKeri.ConsumerIdentity.Bytes.hash CardanoKeri.ConsumerIdentity.Bytes.code release seed
+    (ofBytes (scriptHash 9))
 
 def cases : List Case := [
   ⟨"configuration-created", "the registry's genesis creates its configuration record with retractTime = 0",
     "configuration", genesis 8001 registry⟩,
   ⟨"configuration-with-retraction", "a configuration record with retractTime = 1: refused",
     "configuration", genesis 8002 registry⟩,
-  ⟨"configuration-foreign-registry", "a configuration record for a registry whose state policy is not state(A_keri): refused",
-    "configuration", genesis 8001 foreignRegistry⟩,
+  ⟨"configuration-foreign-application", "the transaction mints the state token named from the seed and another application's policy, not the one the seed opens with this application: refused",
+    "configuration", genesis 8001 (minted := otherApplicationRegistry)⟩,
+  ⟨"configuration-staked", "a configuration record that carries a stake credential: refused",
+    "configuration", genesis 8001 (output := { configuration registry 8001 with stakingCredential := some 5 })⟩,
+  ⟨"configuration-minted-twice", "the transaction mints the configuration token twice: refused",
+    "configuration", genesis 8001 (quantity := 2)⟩,
+  ⟨"configuration-created-twice", "the transaction creates the configuration record of the same registry twice: refused",
+    "configuration", genesis 8001 (actions := [.createConfiguration seed 0, .createConfiguration seed 0])⟩,
   ⟨"booking", "a request holding exactly deposit 15, registration cost 2 and tip 1, reading the configuration record: accepted",
     "booking", booking 9001 18⟩,
   ⟨"booking-foreign-registry", "the same request naming a registry whose state policy is not state(A_keri): refused",
@@ -673,7 +689,7 @@ def row (c : Case) : Json :=
 def approvalRow (id note aid : String) (deposit : Nat) : Json :=
   let raw := initialRaw aid
   let key := aidOfCesr aid
-  let preimage := i.code (.registrationApproval registry key checkpointCredential raw deposit)
+  let preimage := i.code (.registrationApproval registry key (checkpointAddress checkpointCredential) raw deposit)
   Json.mkObj [("id", toJson id), ("note", toJson note),
     ("input", Json.mkObj [("statePolicy", toJson policyHex),
       ("seed", Json.mkObj [("transactionId", toJson txHex), ("outputIndex", toJson seed.index)]),
@@ -683,7 +699,7 @@ def approvalRow (id note aid : String) (deposit : Nat) : Json :=
     ("initialDatumHash", toJson (hexOf (datumHash raw))),
     ("approvalPreimage", toJson (toHex preimage)),
     ("approval", Json.mkObj [("policy", toJson (toHex applicationScript)),
-      ("name", toJson (hexOf (approval i deployment key checkpointCredential raw deposit).name))])]
+      ("name", toJson (hexOf (approval i deployment key (checkpointAddress checkpointCredential) raw deposit).name))])]
 
 def approvals : List Json := [
   approvalRow "approval" "the registration approval of a funded registration of 15 lovelace" aidE 15,

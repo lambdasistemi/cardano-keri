@@ -25,12 +25,12 @@ module Cardano.KERI.Deployment.Registry.Derivation (
 ) where
 
 import Cardano.Crypto.Hash (hashToBytes)
-import Cardano.KERI.AID.Application (configurationRecord, stateTokenName)
+import Cardano.KERI.AID.Application (configurationRecord)
 import Cardano.KERI.AID.Application.StateTemplate (stateTemplate)
-import Cardano.KERI.AID.E2E.Datum (rawInlineData)
 import Cardano.KERI.AID.Release (ReleaseIdentity)
 import Cardano.KERI.Deployment.AdvanceAttestationScripts (AdvanceAttestation (..))
 import Cardano.KERI.Deployment.Koios.RegistryRuntime (KoiosOpened (..))
+import Cardano.KERI.Deployment.Koios.Runtime (ProviderUnreadable (..), providerDown)
 import Cardano.KERI.Deployment.Registry (
     AttestedRegistry (..),
     RegistryScripts (..),
@@ -41,11 +41,9 @@ import Cardano.KERI.Deployment.Registry (
 import Cardano.KERI.Deployment.Registry.Chain (RegistryRuntime (..))
 import Cardano.KERI.Deployment.Registry.Deploy (releaseIdentityOf)
 import Cardano.KERI.Deployment.Registry.Files (ReferenceRecord (..), ScriptReference (..))
-import Cardano.KERI.Deployment.Registry.Transaction.Types (outputReferenceOf)
+import Cardano.KERI.Deployment.Registry.Transaction.Types (outputReferenceOf, stateTokenNameOfInput)
 import Cardano.KERI.Deployment.ReleaseTerms (releaseCheckpointTerms, releaseMinimumAda, releaseTerminationCarrier)
-import Cardano.KERI.Deployment.Script (Blueprint, CheckpointTerms (..), Observers (..), ScriptArtifact (..), blueprintIsAttested, scriptHashBytes)
-import Cardano.Ledger.Api.Tx (bodyTxL)
-import Cardano.Ledger.Api.Tx.Body (outputsTxBodyL, referenceInputsTxBodyL)
+import Cardano.KERI.Deployment.Script (Blueprint, CheckpointTerms (..), Observers (..), ScriptArtifact (..), blueprintIsAttested)
 import Cardano.Ledger.Api.Tx.Out (TxOut, referenceScriptTxOutL)
 import Cardano.Ledger.BaseTypes (StrictMaybe (..), TxIx (..))
 import Cardano.Ledger.Conway (ConwayEra)
@@ -53,28 +51,32 @@ import Cardano.Ledger.Core (hashScript)
 import Cardano.Ledger.Hashes (ScriptHash, extractHash)
 import Cardano.Ledger.Mary.Value (AssetName (..), PolicyID (..))
 import Cardano.Ledger.TxIn (TxId (..), TxIn (..))
-import Cardano.Node.Client.Ledger (ConwayTx)
+import Control.Exception (Exception, throwIO, toException)
 import Data.ByteString (ByteString)
-import Data.ByteString qualified as BS
 import Data.ByteString.Short qualified as SBS
-import Data.Foldable (toList)
+import Data.Functor ((<&>))
 import Data.List (find, sortOn)
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (isJust, listToMaybe)
 import Data.Set qualified as Set
+import Data.Text qualified as T
 import Lens.Micro ((^.))
 import Numeric.Natural (Natural)
 import PlutusCore.Data (Data (..))
+import Singular.CLI.Inspect qualified as Inspect
 import Singular.Registry.Evidence (Evidenced (..), NoWitness)
-import Singular.Registry.LedgerProvider (Asset, MintRecord (..), OutputQuery (..), ReadFailure, Session (..))
+import Singular.Registry.LedgerProvider (Asset, HistoricalTransaction (..), HistoryBlock (..), HistoryRange (..), HistoryStream (..), MintRecord (..), OutputQuery (..), ReadFailure, Session (..))
+import Singular.Registry.TxBuilder.Internal (scriptHashBytes)
+import Singular.State.Assemble (inlineDatumOf)
 
-{- | What the derivation asks the chain, each question one public read: Singular's mint record of an asset, a transaction by its identifier
-(Singular's Koios client), the live outputs under references, and the live outputs that carry a reference script.
+{- | What the derivation asks the chain, each question one public read through a session: Singular's mint record of an asset, the creating transaction of
+an asset in the first block of its history, the live outputs under references, and the live outputs that carry a reference script.
 -}
 data DerivationAccess = DerivationAccess
     { daMintRecord :: Asset -> IO (Maybe MintRecord)
-    , daTransaction :: TxId -> IO (Maybe ConwayTx)
+    , daCreation :: Asset -> TxId -> IO (Maybe HistoricalTransaction)
+    -- ^ the transaction of this identifier in the first block of the history of the asset, with the outputs it created and the outputs it referenced
     , daOutputs :: [TxIn] -> IO (Map TxIn (TxOut ConwayEra))
     , daCarrying :: ScriptHash -> IO [(TxIn, TxOut ConwayEra)]
     }
@@ -112,16 +114,16 @@ deriveDeployment access blueprint token@(PolicyID statePolicyHash, AssetName tok
     minted <- daMintRecord access token
     case minted of
         Nothing -> pure (Left (RegistryUnresolved "the chain holds no mint record of the state token"))
-        Just record -> case [input | input <- mintSpentInputs record, stateTokenName (outputReferenceOf input) == SBS.fromShort tokenName] of
+        Just record -> case [input | input <- mintSpentInputs record, stateTokenNameOfInput input == SBS.fromShort tokenName] of
             [] -> pure (Left (RegistryUnresolved "no input of the transaction that minted the token is the seed its name was made from"))
             seedInput : _ -> do
-                created <- daTransaction access (mintTransaction record)
+                created <- daCreation access token (mintTransaction record)
                 case created of
                     Nothing -> pure (Left (RegistryUnresolved "the chain holds no transaction that minted the token"))
                     Just genesis -> from genesis (mintTransaction record) seedInput
   where
     from genesis genesisId seedInput =
-        case listToMaybe [(index, parameters) | (index, out) <- zip [0 :: Integer ..] (toList (genesis ^. bodyTxL . outputsTxBodyL)), Just datum <- [rawInlineData out], Just parameters <- [configurationRecord datum]] of
+        case listToMaybe [(toInteger index, parameters) | (TxIn _ (TxIx index), out) <- sortOn (\(TxIn _ ix, _) -> ix) (createdOutputs genesis), Just datum <- [inlineDatumOf out], Just parameters <- [configurationRecord datum]] of
             Nothing -> pure (Left (RegistryUnresolved "the creating transaction holds no configuration record"))
             Just (configurationIx, parameters) ->
                 derived genesis genesisId (outputReferenceOf seedInput) configurationIx parameters
@@ -141,8 +143,7 @@ deriveDeployment access blueprint token@(PolicyID statePolicyHash, AssetName tok
                 | scriptsStateHash registryScripts /= scriptHashBytes statePolicyHash ->
                     pure (Left (RegistryPredatesAttestation (Right (scriptsStateHash registryScripts)) (registryMaxEquivocators terms) (scriptHashBytes statePolicyHash)))
                 | otherwise -> do
-                    refs <- daOutputs access (toList (genesis ^. bodyTxL . referenceInputsTxBodyL))
-                    found <- discover registryScripts policies refs
+                    found <- discover genesis registryScripts policies
                     pure $ fmap (build terms registryScripts policies genesisId configurationIx) found
 
     termsOf (parameters, bound) =
@@ -157,9 +158,9 @@ deriveDeployment access blueprint token@(PolicyID statePolicyHash, AssetName tok
     attestedOf terms seed = deriveAttestedRegistryScripts stateTemplate terms seed blueprint
     attestedFor a = (attestedScripts a, Just (attestedPolicies a))
 
-    -- every published output of the deployment: the template among the creating transaction's reference inputs (it carries no script, so no
-    -- script-hash query can name it), the other scripts by the hash of the script each carries
-    discover scripts policies refs = do
+    -- every published output of the deployment: the template among the outputs the creating transaction referenced and that are still live (it carries no
+    -- script, so no script-hash query can name it), the other scripts by the hash of the script each carries
+    discover genesis scripts policies = do
         let observers = scriptsObservers scripts
             wanted =
                 [ ("application", artifactScriptHash (scriptsApplication scripts))
@@ -171,7 +172,10 @@ deriveDeployment access blueprint token@(PolicyID statePolicyHash, AssetName tok
                     <> [("chunk certificate", artifactScriptHash certificate) | Just certificate <- [observerChunkCertificate (scriptsObservers scripts)]]
                     <> [("fact policy", artifactScriptHash (attestationFact attested)) | Just attested <- [policies]]
                     <> [("change policy", artifactScriptHash (attestationChange attested)) | Just attested <- [policies]]
-            templateOutput = fst <$> find (\(_, out) -> rawInlineData out == Just (B (scriptsTemplate scripts))) (Map.toList refs)
+            candidates = [ref | (ref, out) <- referenceOutputs genesis, inlineDatumOf out == Just (B (scriptsTemplate scripts))]
+        live <- daOutputs access candidates
+        -- the live output at the reference must carry the template too: the output the history names is the creating transaction's view, the live one is the chain's
+        let templateOutput = fst <$> Map.lookupMin (Map.filter ((== Just (B (scriptsTemplate scripts))) . inlineDatumOf) live)
         carried <- traverse (\(role, hash) -> (,) role . fmap fst . listToMaybe . sort' . filter (carries hash . snd) <$> daCarrying access hash) wanted
         pure $ case (templateOutput, [role | (role, Nothing) <- carried]) of
             (Nothing, _) -> Left (ReferenceMissing "the template: no reference input of the creating transaction holds the state template as its datum")
@@ -203,15 +207,16 @@ deriveDeployment access blueprint token@(PolicyID statePolicyHash, AssetName tok
       where
         published role hash = ScriptReference (outputReferenceOf (found Map.! role)) (scriptHashBytes hash)
 
-{- | The derivation's reads over the live provider of an opened instance: Singular's mint record and its outputs-carrying-a-script query through a
-session of the latest chain state, a transaction through the provider's client, and the outputs under references through the runtime's own read. A
-failed read is a failure of the run, not an answer of the chain.
+{- | The derivation's reads over the live provider of an opened instance, every one through a session of the latest chain state: Singular's mint record,
+the first block of the history of the state token (the creating transaction, with the outputs it created and referenced), the outputs under references
+through the runtime's own read, and Singular's outputs-carrying-a-script query. A failed read, the history's too, is a failure of the run, not an answer of
+the chain.
 -}
 koiosDerivationAccess :: KoiosOpened -> DerivationAccess
 koiosDerivationAccess opened =
     DerivationAccess
         { daMintRecord = \asset -> inSession (`mintRecord` asset)
-        , daTransaction = \txId -> lookup txId <$> openedTransactions opened [txId]
+        , daCreation = creationIn opened
         , daOutputs = rtOutputs (openedRuntime opened) . Set.fromList
         , daCarrying = \hash -> inSession (\session -> outputs session (CarryingReferenceScript hash))
         }
@@ -219,11 +224,39 @@ koiosDerivationAccess opened =
     inSession :: (Session NoWitness IO -> IO (Either ReadFailure (Evidenced NoWitness a))) -> IO a
     inSession read' =
         openedAcquire opened read' >>= \case
-            Left failure -> ioError (userError ("the provider could not be read: " <> show failure))
-            Right (Left failure) -> ioError (userError ("the provider could not be read: " <> show failure))
+            Left failure -> unreadable failure
+            Right (Left failure) -> unreadable failure
             Right (Right evidenced) -> pure (value evidenced)
 
+-- | The bytes as lowercase hexadecimal text, as Singular renders them.
 hex :: ByteString -> String
-hex = concatMap (\byte -> [digit (byte `div` 16), digit (byte `mod` 16)]) . BS.unpack
+hex = T.unpack . Inspect.hex
+
+{- | The provider could not be read, said as it always was: as a user error, and as the derivation's statement of an outage ('ProviderUnreadable', the same words) when the cause is the
+provider's backend, so that the command that ran the derivation can say that the provider is unavailable.
+-}
+unreadable :: (Exception e) => e -> IO a
+unreadable failure
+    | providerDown (toException failure) = throwIO (ProviderUnreadable why)
+    | otherwise = ioError (userError why)
   where
-    digit n = "0123456789abcdef" !! fromIntegral n
+    why = "the provider could not be read: " <> show failure
+
+{- | The transaction of this identifier among the first block of the history of the asset: one block is consumed, not the stream. The history that cannot be
+started or read, or whose first block cannot be read, stops the run.
+-}
+creationIn :: KoiosOpened -> Asset -> TxId -> IO (Maybe HistoricalTransaction)
+creationIn opened asset creating =
+    openedAcquire opened firstBlock >>= \case
+        Left failure -> unreadable failure
+        Right (Left failure) -> unreadable failure
+        Right (Right found) -> pure found
+  where
+    firstBlock session =
+        history session asset (HistoryRange Nothing Nothing) >>= \case
+            Left failure -> pure (Left failure)
+            Right stream ->
+                nextBlock stream <&> \case
+                    Left failure -> Left failure
+                    Right Nothing -> Right Nothing
+                    Right (Just (block, _)) -> Right (find ((== creating) . historicalId) (blockTransactions block))

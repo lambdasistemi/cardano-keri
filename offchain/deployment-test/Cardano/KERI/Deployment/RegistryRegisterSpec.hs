@@ -224,20 +224,6 @@ spec = describe "#351 booking a registration" $ around_ withinOneMinute $ do
                 Left (RegisterAfterPremint _ _ (NodeFailed failure)) -> failure `shouldSatisfy` ("ConnectionLost" `isInfixOf`)
                 other -> expectationFailure ("not a node failure: " <> show other)
             submissionsMade world >>= (`shouldBe` (sent0 + 2))
-            -- the booking handed to the node whose settlement is lost: uncertain, with its id
-            lost <- withClient (failingSettlementBy 2 . void . connectionEnds) (runtimeOf noFaults world)
-            lostOutcome <- registerRegistration lost (\_ -> pure ()) (registerRequestOf world export)
-            transactions <- accepted world
-            case lostOutcome of
-                Left failure@(RegisterAfterPremint _ _ (NotObserved txId _)) -> do
-                    txId `shouldBe` transactionId (last transactions)
-                    -- accepted by the node and not seen on chain: custody of the proof is unknown, not spent
-                    let said = renderRegisterFailure failure
-                    said `shouldSatisfy` (not . any ("stays with the controller" `isInfixOf`))
-                    said `shouldSatisfy` any (("is spent if the booking " <> T.unpack (renderTransactionId txId) <> " landed") `isInfixOf`)
-                    said `shouldSatisfy` any ("reconcile it by that transaction's identifier" `isInfixOf`)
-                    said `shouldSatisfy` (not . any ("if it reached the node" `isInfixOf`))
-                other -> expectationFailure ("not an uncertain booking: " <> show other)
             interrupted <- failingObservation 2 (toException UserInterrupt) (runtimeOf noFaults world)
             result <- try @AsyncException (registerRegistration interrupted (\_ -> pure ()) (registerRequestOf world export))
             either show (const "an outcome") result `shouldBe` show UserInterrupt
@@ -290,7 +276,7 @@ spec = describe "#351 booking a registration" $ around_ withinOneMinute $ do
             submissionsMade world >>= (`shouldBe` sent0)
 
     describe "where a transaction that does not land was refused" $ do
-        it "the node's evaluation refuses before submission; the ledger refuses a submission; a transaction not seen settle is unsettled" $ do
+        it "the node's evaluation refuses before submission" $ do
             export <- loadExport "kli-export-single.cesr"
             -- evaluation: the node names a failing purpose
             world1 <- newWorld 1_000
@@ -307,54 +293,10 @@ spec = describe "#351 booking a registration" $ around_ withinOneMinute $ do
                 other -> expectationFailure ("evaluation: " <> show other)
             -- the premint, which runs no script, landed; the booking was never submitted
             submissionsMade world1 >>= (`shouldBe` (base1 + 1))
-            -- the ledger: the node refuses the submission
-            world2 <- newWorld 1_000
-            base2 <- submissionsMade world2
-            outcome2 <-
-                registerRegistration
-                    (runtimeOf noFaults{rejectSubmissionAt = Just base2} world2)
-                    (\_ -> pure ())
-                    (registerRequestOf world2 export)
-            case outcome2 of
-                Left (RegisterTransaction failure) -> submitBoundary failure `shouldBe` Ledger
-                other -> expectationFailure ("submission: " <> show other)
-            -- not seen to settle: neither refused nor landed as far as the command knows
-            world3 <- newWorld 1_000
-            observed <- chainObservations <$> readIORef (worldChain world3)
-            outcome3 <-
-                registerRegistration
-                    (runtimeOf noFaults{failObservationAt = Just observed} world3)
-                    (\_ -> pure ())
-                    (registerRequestOf world3 export)
-            case outcome3 of
-                Left (RegisterTransaction failure) -> submitBoundary failure `shouldBe` Unsettled
-                other -> expectationFailure ("observation: " <> show other)
-            -- the booking itself refused by the ledger, and the booking not seen to settle: after the premint
-            world4 <- newWorld 1_000
-            base4 <- submissionsMade world4
-            outcome4 <-
-                registerRegistration
-                    (runtimeOf noFaults{rejectSubmissionAt = Just (base4 + 1)} world4)
-                    (\_ -> pure ())
-                    (registerRequestOf world4 export)
-            case outcome4 of
-                Left (RegisterAfterPremint _ _ failure) -> submitBoundary failure `shouldBe` Ledger
-                other -> expectationFailure ("booking submission: " <> show other)
-            world5 <- newWorld 1_000
-            observed5 <- chainObservations <$> readIORef (worldChain world5)
-            outcome5 <-
-                registerRegistration
-                    (runtimeOf noFaults{failObservationAt = Just (observed5 + 1)} world5)
-                    (\_ -> pure ())
-                    (registerRequestOf world5 export)
-            case outcome5 of
-                Left (RegisterAfterPremint _ _ failure) -> submitBoundary failure `shouldBe` Unsettled
-                other -> expectationFailure ("booking observation: " <> show other)
         it "every refusal the command makes is the command's" $ do
-            map renderBoundary [Command, NodeEvaluation, Ledger]
+            map renderBoundary [Command, NodeEvaluation]
                 `shouldBe` [ "the command, before any transaction"
                            , "the node's evaluation of the transaction"
-                           , "the ledger"
                            ]
 
     describe "#706 an event over 1,024 bytes" $ do
@@ -447,23 +389,6 @@ spec = describe "#351 booking a registration" $ around_ withinOneMinute $ do
                     "certificate" `isInfixOf` rendered `shouldBe` True
                     "nothing was spent" `isInfixOf` rendered `shouldBe` False
                 other -> expectationFailure ("not a refusal after the certificates and the premint: " <> show other)
-        it "names the first certificate when the second is refused by the ledger" $ do
-            world <- newJointWorld 1 1_000
-            export <- groupInception
-            base <- submissionsMade world
-            outcome <-
-                registerRegistration
-                    (runtimeOf noFaults{rejectSubmissionAt = Just (base + 1)} world)
-                    (\_ -> pure ())
-                    (registerRequestOf world export)
-            transactions <- accepted world
-            case outcome of
-                Left failure@(RegisterAfterCertificates [one] (RegisterStepStopped (CertificateStep 1) inner)) -> do
-                    submitBoundary inner `shouldBe` Ledger
-                    Just (transactionId (last transactions)) `shouldBe` Just (settledTransaction one)
-                    T.unpack (renderTransactionId (settledTransaction one)) `isInfixOf` unlines (renderRegisterFailure failure) `shouldBe` True
-                    "nothing was spent" `isInfixOf` unlines (renderRegisterFailure failure) `shouldBe` False
-                other -> expectationFailure ("not a stop after the first certificate: " <> show other)
     describe "#706 an evaluation that refuses a transaction of the registration names that transaction" $ do
         it "names the certificate and its chunk, never the premint, when the units the node measured for it are over the limit" $ do
             world <- newJointWorld 1 1_000
@@ -509,9 +434,9 @@ spec = describe "#351 booking a registration" $ around_ withinOneMinute $ do
         forM_ names $ \(name, position) ->
             it ("says " <> name <> ", and no other, when that evaluation is refused") $ do
                 (_, text) <- refusedAt position
-                text `shouldSatisfy` (("the node's evaluation refused " <> name) `isInfixOf`)
+                text `shouldSatisfy` (("the local evaluation refused " <> name) `isInfixOf`)
                 forM_ [other | (other, _) <- names, other /= name] $ \other ->
-                    text `shouldSatisfy` (not . (("the node's evaluation refused " <> other) `isInfixOf`))
+                    text `shouldSatisfy` (not . (("the local evaluation refused " <> other) `isInfixOf`))
   where
     lastThree transactions = drop (length transactions - 3) transactions
     firstOutputOf tx = case toList (tx ^. bodyTxL . outputsTxBodyL) of

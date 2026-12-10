@@ -115,6 +115,6 @@ spec = describe "#559 what register says of the stage it stopped at" $ around_ w
                     message `shouldSatisfy` (("minting purpose " <> show purpose <> ":") `isInfixOf`)
                     let said = renderRegisterFailure failure
                     said `shouldSatisfy` any (("minting purpose " <> show purpose <> ":") `isInfixOf`)
-                    said `shouldSatisfy` any ("the node's evaluation refused the booking" `isInfixOf`)
+                    said `shouldSatisfy` any ("the local evaluation refused the booking" `isInfixOf`)
                     said `shouldSatisfy` (not . any ("the application's" `isInfixOf`))
                 other -> expectationFailure ("not an evaluation refusal after the premint: " <> show other)

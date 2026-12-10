@@ -33,7 +33,7 @@ module Cardano.KERI.Deployment.Registry.Readback (
 ) where
 
 import Cardano.Crypto.Hash.Class (hashToBytes)
-import Cardano.KERI.AID.Application (OutputReference (..), RegistrationData (..), activeTokenName)
+import Cardano.KERI.AID.Application (OutputReference (..), RegistrationData (..))
 import Cardano.KERI.AID.Blake3.Checkpoint (blake3Hash)
 import Cardano.KERI.AID.Checkpoint.Datum (
     CheckpointDatum (..),
@@ -48,15 +48,15 @@ import Cardano.KERI.AID.Checkpoint.EventDecoder (
     decodeEstablishmentEvent,
  )
 import Cardano.KERI.AID.Checkpoint.Registration (proofTokenName)
-import Cardano.KERI.AID.E2E.Datum (rawInlineData)
 import Cardano.KERI.Deployment.AdvanceAttestationScripts (AdvanceAttestation (..))
+import Cardano.KERI.Deployment.Koios.Runtime (providerDown)
 import Cardano.KERI.Deployment.Registry (RegistryScripts (..), RegistryTerms (registryMaxEquivocators))
 import Cardano.KERI.Deployment.Registry.Advance (WriterMissing (..))
 import Cardano.KERI.Deployment.Registry.Request (registrationOfOutput)
 import Cardano.KERI.Deployment.Registry.Transaction.Deploy (matchesJointConfiguration)
 import Cardano.KERI.Deployment.Registry.Transaction.Registration (approval)
-import Cardano.KERI.Deployment.Registry.Transaction.Types (RegistryDeployment (..), applicationPolicyId, attestationPolicyId, checkpointAddress, deploymentScripts, outputReferenceOf, statePolicyId)
-import Cardano.KERI.Deployment.Script (Observers (..), ScriptArtifact (..), scriptHashBytes)
+import Cardano.KERI.Deployment.Registry.Transaction.Types (RegistryDeployment (..), activeTokenName, applicationPolicyId, attestationPolicyId, checkpointAddress, deploymentScripts, outputReferenceOf, statePolicyId)
+import Cardano.KERI.Deployment.Script (Observers (..), ScriptArtifact (..))
 import Cardano.Ledger.Alonzo.Scripts (AsIx (..))
 import Cardano.Ledger.Alonzo.TxWits (Redeemers (..))
 import Cardano.Ledger.Api.Scripts.Data (Data (..))
@@ -72,6 +72,7 @@ import Cardano.Ledger.Mary.Value (AssetName (..), MaryValue (..), MultiAsset (..
 import Cardano.Ledger.TxIn (TxId, TxIn (..))
 import Cardano.Node.Client.Ledger (ConwayTx)
 import Cardano.Node.Client.Provider (SlotNo)
+import Control.Exception (toException)
 import Control.Monad (unless)
 import Control.Monad.Trans.Class (lift)
 import Control.Monad.Trans.Except (ExceptT (..), runExceptT, throwE)
@@ -102,6 +103,8 @@ import Singular.Registry.LedgerProvider (
     ReadFailure (..),
     Session (..),
  )
+import Singular.Registry.TxBuilder.Internal (scriptHashBytes)
+import Singular.State.Assemble (inlineDatumOf)
 
 -- | A session of the latest chain state, for the length of an action.
 newtype Acquirer = Acquirer (forall a. (Session NoWitness IO -> IO a) -> IO (Either AcquireFailure a))
@@ -122,6 +125,8 @@ data LinkFailure
       NotShown !Link
     | -- | the provider refused the read
       ProviderRefused !Link !String
+    | -- | the provider could not be reached, or failed at its backend, on the read
+      ProviderUnreachable !Link !String
     | -- | the evidence of the booking is not one complete inception
       EvidenceUndecodable
     | -- | the signed identifier differs from the stored one
@@ -206,7 +211,7 @@ readCheckpoint deployment session identifier =
         Left failure -> pure (Left failure)
         Right Evidenced{value = held} -> case held of
             [] -> pure (Right Nothing)
-            [(out, txOut)] -> case rawInlineData txOut >>= checkpointDatumFromData of
+            [(out, txOut)] -> case inlineDatumOf txOut >>= checkpointDatumFromData of
                 Just (V2 Live{lvAid, lvKeys}) | lvAid == identifier -> case checkedToken (statePolicyId deployment) (snd activeAsset) txOut of
                     Left failure ->
                         pure (Right (Just (Readback lvAid (kmCurKeys lvKeys) out (Left (AtCheckpointToken, failure)) (Left "the output does not hold the identifier's registry-bound token") (Left "the checkpoint is not linked"))))
@@ -310,7 +315,9 @@ transactionsOf session link asset =
         Right stream -> collect [] stream
   where
     refused :: HistoryFailure -> Either (Link, LinkFailure) a
-    refused failure = Left (link, ProviderRefused link (show failure))
+    refused failure
+        | providerDown (toException failure) = Left (link, ProviderUnreachable link (show failure))
+        | otherwise = Left (link, ProviderRefused link (show failure))
     collect acc stream =
         nextBlock stream >>= \case
             Left failure -> pure (refused failure)
@@ -410,7 +417,7 @@ decodeAction generation = \case
 data Shown = Unavailable | Shown !CheckpointDatumV2 | Unreadable !String
 
 shownOf :: TxOut ConwayEra -> Shown
-shownOf out = case rawInlineData out of
+shownOf out = case inlineDatumOf out of
     Nothing -> Unavailable
     Just datum -> case checkpointDatumFromData datum of
         Just (V2 live@Live{}) -> Shown live
@@ -504,9 +511,9 @@ verifyInstalledWriter deployment session configuration readback claimed tip = ru
     checkpoint <- at ref
     unless (either (const False) (const True) (checkedToken (statePolicyId deployment) (AssetName (SBS.toShort (activeTokenName (scriptsRegistry (deploymentScripts deployment)) (readbackIdentifier readback)))) checkpoint)) $
         throwE "the live checkpoint output does not hold the identifier's registry-bound token"
-    unless (checkpoint ^. addrTxOutL == checkpointAddress deployment && (rawInlineData checkpoint >>= checkpointDatumFromData >>= datumKeyState) == Just tip) $
+    unless (checkpoint ^. addrTxOutL == checkpointAddress deployment && (inlineDatumOf checkpoint >>= checkpointDatumFromData >>= datumKeyState) == Just tip) $
         throwE "the replayed writer differs from the installed checkpoint datum"
-    installed <- lift (writerOf deployment session (readbackIdentifier readback) ref) >>= either (throwE . show) pure
+    installed <- lift (writerOf deployment session (readbackIdentifier readback) ref) >>= either (throwE . readText) pure
     unless (installed == claimed) (throwE "the claimed event bytes differ from the installed writer")
 
 {- | The signed events that wrote a checkpoint output, oldest first, as the chain carries them: the walk of the
@@ -523,7 +530,7 @@ provider shows no producing transaction, or a transaction does not carry the byt
 writerOf :: RegistryDeployment -> Session w IO -> ByteString -> TxIn -> IO (Either WriterMissing [ByteString])
 writerOf deployment session identifier checkpoint@(TxIn creating _) =
     transactionsOf session AtFoldTransaction activeAsset >>= \case
-        Left (link, failure) -> pure (Left (NoProducingTransaction (renderLinkTrouble link failure)))
+        Left (link, failure) -> pure (Left (missingFor link failure))
         Right history -> walk history creating checkpoint []
   where
     activeAsset =
@@ -558,7 +565,7 @@ writerOf deployment session identifier checkpoint@(TxIn creating _) =
         let TxIn bookingId ix = pendingIn
             approvalAsset = (applicationPolicyId deployment, AssetName (SBS.toShort (approval record)))
         transactionsOf session AtBookingTransaction approvalAsset >>= \case
-            Left (link, failure) -> pure (Left (NoProducingTransaction (renderLinkTrouble link failure)))
+            Left (link, failure) -> pure (Left (missingFor link failure))
             Right bookings -> case find ((== bookingId) . historicalId) bookings of
                 Nothing -> pure (Left (NoProducingTransaction "the provider shows no booking transaction of the registration"))
                 Just bookingTx -> case issueEvidence deployment (historicalTx bookingTx) (fromIntegral (txIxToInt ix)) of
@@ -586,7 +593,7 @@ writerOf deployment session identifier checkpoint@(TxIn creating _) =
             case nubBytes named of
                 [] -> pure (Left (WriterEvidenceAbsent "no claim of the advance is an Advance of the checkpoint validator that names the output spent and continues at the checkpoint's output"))
                 [bytes] | not (BS.null bytes) -> pure (Right bytes)
-                [_] -> either (Left . WriterEvidenceAbsent) Right <$> proofOpeningOf tx
+                [_] -> either (Left . stopMissing) Right <$> proofOpeningOf tx
                 _ -> pure (Left (WriterEvidenceAbsent "the advance carries contradictory claims for the checkpoint's output"))
     -- The protected issuance wraps each continued claim with its outgoing
     -- receipts. Only the format of this authenticated deployment is eligible.
@@ -605,27 +612,37 @@ writerOf deployment session identifier checkpoint@(TxIn creating _) =
         (Data (PLC.Constr 0 [PLC.List claims]), _) <- Map.lookup (ConwayMinting (AsIx (fromIntegral position))) redeemers
         pure claims
     nubBytes = foldr (\x seen -> if x `elem` seen then seen else x : seen) []
-    openingOf tx = either (Left . WriterEvidenceAbsent) Right <$> proofOpeningOf tx
+    openingOf tx = either (Left . stopMissing) Right <$> proofOpeningOf tx
+    stopMissing = \case
+        ProofDown why -> WriterProviderDown (WriterEvidenceAbsent why)
+        ProofAbsent why -> WriterEvidenceAbsent why
     hashProofPolicy = PolicyID (artifactScriptHash (observerHashProof (scriptsObservers (deploymentScripts deployment))))
     -- the opening of the hash proof a transaction explicitly relies on: of the proof outputs it spends, the one whose own
     -- history shows the transaction that made that exact output, issuing the token positively, under an opening that
     -- binds the token's name and the checkpoint's identifier. A name that matches elsewhere in the history is no evidence.
     proofOpeningOf tx = case [(ref, name) | (ref, out) <- spentOutputs tx, name <- proofNames out] of
-        [] -> pure (Left "the evidence is not inline and the transaction spends no hash proof")
+        [] -> pure (Left (ProofAbsent "the evidence is not inline and the transaction spends no hash proof"))
         spentProofs -> do
             found <- mapM (uncurry consumed) spentProofs
             pure $ case rights found of
                 [bytes] -> Right bytes
-                [] -> Left (unwords (nubBytesText (lefts found)))
-                _ -> Left "more than one hash proof the transaction spends opens an event of this identifier"
+                -- no history opened the event: when a history that could hold the opening could not be read the provider is what is said to be down, whatever the histories that were read
+                -- showed; an answered history that cannot serve this identifier does not turn an outage into an absence
+                [] | stops <- lefts found, any isDown stops -> Left (ProofDown (unwords (nubBytesText (map stopText stops))))
+                [] -> Left (ProofAbsent (unwords (nubBytesText (map stopText (lefts found)))))
+                _ -> Left (ProofAbsent "more than one hash proof the transaction spends opens an event of this identifier")
     -- the lineage of the consumed proof output: through every transfer, each of which spends the output that held the
     -- token and creates the next, back to the transaction that issued the token, +1 under the hash-proof policy. There
     -- is no limit on the transfers: the walk ends in the issuance, in a refusal of a repeated output reference as a
     -- cycle, or in a refusal of a history that does not show the transaction that made the output reached.
     consumed proofIn name =
         transactionsOf session AtBookingEvidence (hashProofPolicy, name) >>= \case
-            Left (link, failure) -> pure (Left (lineageRefusal proofIn ("the hash proof's history is not shown, so the lineage is incomplete: " <> renderLinkTrouble link failure)))
-            Right history -> pure (lineage history name [] proofIn)
+            Left (link, failure) ->
+                let why = lineageRefusal proofIn ("the hash proof's history is not shown, so the lineage is incomplete: " <> renderLinkTrouble link failure)
+                 in pure . Left $ case failure of
+                        ProviderUnreachable{} -> ProofDown why
+                        _ -> ProofAbsent why
+            Right history -> pure (first ProofAbsent (lineage history name [] proofIn))
     -- every refusal of the lineage names the live checkpoint the walk serves and the last output reference it reached
     lineageRefusal reached why = "the proof lineage of checkpoint " <> show checkpoint <> " stops at the output " <> show reached <> ": " <> why
     lineage history name visited proofIn@(TxIn proofTx _)
@@ -672,8 +689,38 @@ writerOf deployment session identifier checkpoint@(TxIn creating _) =
         _ -> False
     nubBytesText = foldr (\x seen -> if x `elem` seen then seen else x : seen) []
 
+-- | What a reader of the readback is told of a writer that is missing: an outage of the provider is said as the answer it replaces, as it was before the outage was told apart.
+readText :: WriterMissing -> String
+readText = \case
+    WriterProviderDown inner -> show inner
+    other -> show other
+
+-- | Why no opening was found in the history of a proof the booking spends: the provider could not give the history, or the history does not show an opening.
+data ProofStop = ProofDown String | ProofAbsent String
+
+isDown :: ProofStop -> Bool
+isDown = \case
+    ProofDown _ -> True
+    ProofAbsent _ -> False
+
+stopText :: ProofStop -> String
+stopText = \case
+    ProofDown why -> why
+    ProofAbsent why -> why
+
+-- | The answer of the writer for a link that could not be followed: an outage of the provider is said as such; every other trouble is a transaction the provider does not show.
+missingFor :: Link -> LinkFailure -> WriterMissing
+missingFor link failure = case failure of
+    ProviderUnreachable{} -> WriterProviderDown (NoProducingTransaction (renderLinkTrouble link failure))
+    _ -> NoProducingTransaction (renderLinkTrouble link failure)
+
 renderLinkTrouble :: Link -> LinkFailure -> String
-renderLinkTrouble link failure = show link <> ": " <> show failure
+renderLinkTrouble link failure = show link <> ": " <> show (asRefused failure)
+  where
+    -- an outage of the provider is worded as the refusal of the read, as every reader of this text has always had it
+    asRefused = \case
+        ProviderUnreachable at why -> ProviderRefused at why
+        other -> other
 
 -- | The datum with the frozen flag set, and with the top-up mark set: what a Freeze and a TopUp leave of a live datum.
 frozenOf, markedOf :: CheckpointDatumV2 -> CheckpointDatumV2

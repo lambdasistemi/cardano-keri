@@ -19,6 +19,7 @@ module Cardano.KERI.Deployment.Registry.Command.Common (
     productionWriter,
     phrase,
     zeroSpend,
+    orRefuse,
     attemptRow,
     attemptRows,
     failureRow,
@@ -26,19 +27,14 @@ module Cardano.KERI.Deployment.Registry.Command.Common (
     renderRefusal,
     renderTxIn,
     hex,
-    dieZero,
     RegistryResolver,
     resolveRegistryFor,
     productionResolver,
     resolverOverAccess,
     readExport,
     parseRequestReference,
-    openRegistryKoios,
-    shippedOpeners,
     renderAddress,
     openSignerFor,
-    ProofCustody (..),
-    openRegistryKoiosFold,
     renderTransition,
     loadPrimaryBlueprint,
     renderRegistryRefusal,
@@ -51,10 +47,8 @@ import Cardano.KERI.Deployment.Koios.RegistryRuntime (
     KoiosAccess (..),
     KoiosOpened (..),
     openKoios,
-    openKoiosRuntime,
     renderKoiosStartFailure,
  )
-import Cardano.KERI.Deployment.LiveRuntime (decodePaymentAddress)
 import Cardano.KERI.Deployment.Registry (DepositFloor (..), depositFloorTotal)
 import Cardano.KERI.Deployment.Registry.Chain (
     Attempt (..),
@@ -79,20 +73,15 @@ import Cardano.KERI.Deployment.Registry.Derivation (
 import Cardano.KERI.Deployment.Registry.Files (ReferenceRecord)
 import Cardano.KERI.Deployment.Registry.KeySource (OpenedSigner, openSigner, renderSignerRefusal)
 import Cardano.KERI.Deployment.Registry.Provider (
-    KoiosFoldOpener,
-    KoiosOpener,
-    Openers (..),
     evidence,
     nonEmptyDirectory,
-    printHandoffReport,
-    reasonText,
  )
 import Cardano.KERI.Deployment.Registry.Readback (
     Transition (..),
     TransitionEvidence (..),
     TransitionKind (..),
  )
-import Cardano.KERI.Deployment.Registry.Write (writeRegistry)
+import Cardano.KERI.Deployment.Registry.Write (refuse, writeRegistry, zeroSpend)
 import Cardano.KERI.Deployment.Script (Blueprint, loadBlueprint)
 import Cardano.KERI.Deployment.TransactionRuntime (renderTransactionId, transactionId)
 import Cardano.Ledger.Address (Addr, getNetwork, serialiseAddr)
@@ -101,8 +90,10 @@ import Cardano.Ledger.Hashes (unsafeMakeSafeHash)
 import Cardano.Ledger.TxIn (TxId (..), TxIn (..))
 import Codec.Binary.Bech32 qualified as Bech32
 import Control.Exception (IOException, try)
+import Control.Tracer (Tracer)
 import Data.Aeson (Value)
-import Data.ByteArray.Encoding (Base (Base16), convertFromBase, convertToBase)
+import Data.Bifunctor (first)
+import Data.ByteArray.Encoding (Base (Base16), convertFromBase)
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
 import Data.ByteString.Char8 qualified as B8
@@ -111,11 +102,11 @@ import Data.Text (Text)
 import Data.Text qualified as T
 import OptEnvConf qualified as Opt
 import Singular.CLI.FlagGroup (Signer (..))
+import Singular.CLI.Inspect qualified as Inspect
 import Singular.CLI.RegistryReading (RegistryRefusal (..))
+import Singular.CLI.Trace (Trace)
 import Singular.Registry.LedgerProvider (Asset)
 import Singular.Registry.ProviderSettings (ProviderSettings (..))
-import System.Exit (exitFailure)
-import System.IO (hPutStrLn, stderr)
 import System.IO.Error (ioeGetErrorString, isDoesNotExistError, isPermissionError)
 
 -- | A setting that names a directory: an empty value is refused by name, by the rule every provider command of ckeri shares.
@@ -172,25 +163,20 @@ intSetting name defaultValue description =
 environmentOf :: String -> String
 environmentOf name = "CKERI_" <> map (\c -> if c == '-' then '_' else toUpper c) name
 
-{- | The write a registry command is run through: the command's name, the signer opened, the provider and the confirmation time, the registry's token and
-the body, which builds and sends the transactions over the runtime it is given. The packaged command's is Singular's write; a test hands in one that gives the body
-a runtime of its own and prints the receipt and exits as Singular's write does.
+{- | The write a registry command is run through: the tracer of the command, the command's name, the signer opened, the provider and the confirmation time, the registry's token and
+the body, which is told whether the run is staged for an external signer, builds and sends the transactions over the runtime it is given, and answers the fields of the receipt.
+The packaged command's is Singular's write; a test hands in one that gives the body a runtime of its own. Either answers the receipt as a value: the command ends it.
 -}
-type RegistryWriter = Text -> OpenedSigner -> ProviderSettings -> Maybe Int -> Asset -> (KoiosOpened -> RegistryRuntime -> Addr -> IO [(Text, Value)]) -> IO ()
+type RegistryWriter = Tracer IO Trace -> Text -> OpenedSigner -> ProviderSettings -> Maybe Int -> Asset -> (Bool -> KoiosOpened -> RegistryRuntime -> Addr -> IO [(Text, Value)]) -> IO Value
 
 -- | Singular's write of the registry the token names.
 productionWriter :: RegistryWriter
-productionWriter command opened provider confirmTimeout token body =
-    writeRegistry command opened provider confirmTimeout token (\_ koios runtime payer -> body koios runtime payer)
+productionWriter = writeRegistry
 
 phrase :: Boundary -> String
 phrase = \case
     Unsettled -> "not seen to settle"
     boundary -> "refused by " <> renderBoundary boundary
-
--- | What a command that sent nothing says: the check it can make, and that it cost nothing.
-zeroSpend :: String
-zeroSpend = "nothing was submitted; nothing was spent"
 
 {- | What is known of a transaction that was signed, by how far it got. The wording is the
 whole of what the evidence supports: a handoff that began and whose outcome is unknown is
@@ -199,9 +185,6 @@ never called a submission and never called not submitted.
 attemptRow :: String -> Attempt -> String
 attemptRow kind (Attempt txId status) = case status of
     NotHandedToNode -> label <> " was not handed to the node"
-    HandoffUnknown -> label <> " may or may not have reached the node; check it before spending again"
-    RefusedByNode reason -> label <> " was refused by the node: " <> evidence (reasonText reason) <> "; it is not on chain"
-    AcceptedByNode -> label <> " was accepted by the node and is not seen on chain; check it before spending again"
     SettledOnChain _ -> label <> " was seen to settle"
   where
     label = kind <> " " <> T.unpack (renderTransactionId txId)
@@ -226,9 +209,6 @@ attemptRows kind attempt@(Attempt txId status) = case status of
 failureRow :: String -> SubmitError -> [String]
 failureRow kind = \case
     NotHandedOver txId _ -> [attemptRow kind (Attempt txId NotHandedToNode)]
-    HandoffUnconfirmed txId _ -> [attemptRow kind (Attempt txId HandoffUnknown)]
-    SubmissionRefused txId reason -> [attemptRow kind (Attempt txId (RefusedByNode reason))]
-    NotObserved txId _ -> [attemptRow kind (Attempt txId AcceptedByNode)]
     SettledReportInterrupted settled _ -> attemptRows kind (Attempt (transactionId settled) (SettledOnChain settled))
     _ -> []
 
@@ -242,6 +222,7 @@ renderSubmitFailure command kind premintSettled failure =
     -- and a node that could not be read refused nothing
     how = case (failure, submitBoundary failure) of
         (NodeFailed _, _) -> "the node could not be read"
+        (NodeDown _, _) -> "the node could not be read"
         (_, Command) | premintSettled -> "refused by the command after the premint settled: " <> notSubmitted <> " was not submitted"
         (_, boundary) -> phrase boundary
     cause = case failure of
@@ -256,12 +237,10 @@ renderSubmitFailure command kind premintSettled failure =
                 <> kind
                 <> " was not submitted"
         SigningRefused message -> "signing-refused: " <> evidence message
-        SubmissionRefused _ reason -> "submission-refused: " <> evidence (reasonText reason)
         NotHandedOver _ message -> "not-handed-over: " <> evidence message
-        HandoffUnconfirmed _ message -> "handoff-unconfirmed: " <> evidence message
-        NotObserved _ message -> "not-observed: " <> evidence message
         SettledReportInterrupted _ message -> "settled-report-interrupted: " <> evidence message
         NodeFailed message -> "node-failed: " <> evidence message
+        NodeDown message -> "node-failed: " <> evidence message
 
 {- | What the threshold spells against the limit stated for the operation. The decimal digits are those of the integer; the signed text is
 longer when it is written with leading zeros. The limit is stated conservatively, and no cause beyond the memory dimension being over is
@@ -304,19 +283,8 @@ renderRefusal = \case
             <> "); nothing was staged, signed or sent"
     BookingWidthBelowSlotLength width slot ->
         "booking-width-below-slot-length: the registry's booking width " <> show width <> " ms is shorter than a slot of " <> show slot <> " ms"
-    StaleOrUnavailableRegistryState (Just root) ->
-        "stale or unavailable registry state: the snapshot is not the registry state the node holds (the node holds root " <> hex root <> ")"
-    StaleOrUnavailableRegistryState Nothing ->
-        "stale or unavailable registry state: the node holds no output with the registry's state token"
-    RegistryHoldsKey key -> "the registry already holds this key: " <> hex key
-    DeadlineReached deadline ->
-        "deadline-reached: the timing condition for a return can be met from " <> show deadline <> " ms [W1]"
     TimeEvidenceConflicts now deadline tipStart ->
         "time-evidence-conflicts [W2]: the chain's tip slot starts at " <> show tipStart <> " ms, the machine reads " <> show now <> " ms and the request's deadline is " <> show deadline <> " ms; these readings leave current return eligibility undetermined"
-    NoFoldSlotRemains deadline ->
-        "no-fold-slot-remains [W3]: no whole slot is left before the request's deadline, " <> show deadline <> " ms; a return is possible from " <> show deadline <> " ms"
-    NoIntervalYet deadline now ->
-        "no-interval-yet [W4]: no validity interval can be formed now: the node's forecast ends at or before the slot the machine's clock (" <> show now <> " ms) is in; the deadline is " <> show deadline <> " ms"
     NoBookingIntervalYet now ->
         "no-interval-yet: the node's forecast shows no slot to book in at the machine's clock (" <> show now <> " ms)"
     DeadlineNotReached deadline tipStart now ->
@@ -333,22 +301,19 @@ renderRefusal = \case
 renderTxIn :: TxIn -> String
 renderTxIn (TxIn txId (TxIx index)) = T.unpack (renderTransactionId txId) <> "#" <> show index
 
+-- | The bytes as lowercase hexadecimal text, as Singular renders them.
 hex :: ByteString -> String
-hex = B8.unpack . convertToBase Base16
-
--- | Stop with a named reason before anything was submitted: nothing was spent.
-dieZero :: String -> IO a
-dieZero message = hPutStrLn stderr ("ckeri: " <> message) >> hPutStrLn stderr zeroSpend >> exitFailure
+hex = T.unpack . Inspect.hex
 
 {- | How a command that acts on a registry gets the deployment its token names: the release identity and the references, from the primary blueprint
 and the token alone. The production resolver reads the chain; a test hands in the registry it knows.
 -}
 type RegistryResolver = KoiosAccess -> Blueprint -> Asset -> IO (Either String (ReleaseIdentity, ReferenceRecord))
 
--- | The deployment the token names, or the command stops by name before anything is read or spent.
-resolveRegistryFor :: RegistryResolver -> String -> FilePath -> KoiosAccess -> Blueprint -> Asset -> IO (ReleaseIdentity, ReferenceRecord)
+-- | The deployment the token names, or the refusal by name that stops the command before anything is read or spent.
+resolveRegistryFor :: RegistryResolver -> String -> FilePath -> KoiosAccess -> Blueprint -> Asset -> IO (Either String (ReleaseIdentity, ReferenceRecord))
 resolveRegistryFor resolver operation blueprintPath access blueprint token =
-    resolver access blueprint token >>= either (\why -> dieZero (operation <> ": " <> replaceFile why)) pure
+    first (\why -> operation <> ": " <> replaceFile why) <$> resolver access blueprint token
   where
     replaceFile = T.unpack . T.replace (T.pack blueprintFilePlaceholder) (T.pack blueprintPath) . T.pack
 
@@ -357,7 +322,7 @@ resolve, or a registry of an earlier generation, is refused by name before anyth
 -}
 productionResolver :: RegistryResolver
 productionResolver access blueprint token =
-    openKoios (\_ -> pure ()) access >>= \case
+    openKoios (pure []) access >>= \case
         Left failure -> pure (Left (renderKoiosStartFailure failure))
         Right opened -> resolverOverAccess (koiosDerivationAccess opened) access blueprint token
 
@@ -370,8 +335,8 @@ readExport :: ReleaseIdentity -> FilePath -> IO InceptionExport
 readExport identity path = do
     bytes <- try @IOException (BS.readFile path)
     case bytes of
-        Left failure -> dieZero ("kli-export-invalid: " <> path <> ": " <> show failure)
-        Right stream -> either (dieZero . (("kli-export-invalid: " <> path <> ": ") <>)) pure $
+        Left failure -> refuse ("kli-export-invalid: " <> path <> ": " <> show failure)
+        Right stream -> either (refuse . (("kli-export-invalid: " <> path <> ": ") <>)) pure $
             case riMaxEquivocators identity of
                 Nothing -> parseInceptionExport stream
                 Just bound -> (\(opening, _, _) -> opening) <$> replayJointExport bound stream
@@ -386,36 +351,6 @@ parseRequestReference text = case break (== '#') text of
         , Just hash <- hashFromBytes bytes ->
             Right (TxIn (TxId (unsafeMakeSafeHash hash)) (TxIx (fromInteger n)))
     _ -> Left ("request-reference-invalid: " <> text <> " is not <transaction id>#<index>, an index from 0 to 65535")
-
-{- | The opener of the earlier command form (the @run...Over@ functions, which only the tests call): the signing key is checked by name against the paying
-address, then the instance is built over the live transport, which reads the token from its file.
-Every handoff it makes is reported as it ends. Anything that fails before the operation is handed
-the runtime ends in a named outcome with nothing submitted and nothing spent.
--}
-openRegistryKoios :: KoiosOpener
-openRegistryKoios access use = do
-    payer <- either dieZero pure (decodePaymentAddress (koiosFundingAddress access))
-    refuseExternalSigner (koiosSigningKey access)
-    opened <- openKoiosRuntime printHandoffReport access
-    runtime <- either (dieZero . renderKoiosStartFailure) pure opened
-    use (runtime, payer)
-
--- | The openers of the earlier command form, which the shipped commands do not use (they run through @writeRegistry@): Koios only. The node field is part of the type and is never reached.
-shippedOpeners :: Openers
-shippedOpeners =
-    Openers
-        { openersNode = \_ _ -> dieZero "node-socket-not-used: the registry commands run on a Koios provider (--koios-url)"
-        , openersKoios = openRegistryKoios
-        , openersKoiosFold = openRegistryKoiosFold
-        }
-
-{- | An external signer signs elsewhere: the run writes an unsigned bundle for it. The earlier command form does not build that staged run and refuses it by name
-before anything is read or built; the shipped commands stage a bundle through Singular's write path.
--}
-refuseExternalSigner :: Signer -> IO ()
-refuseExternalSigner = \case
-    SignerExternal{} -> dieZero "external-signing-not-built: --wallet-address with --bundle needs the staged run that writes the unsigned bundle, which this version does not carry; sign with --vault or --wallet-skey"
-    _ -> pure ()
 
 -- | An address as the bech32 text of its bytes, with the human-readable part of its network.
 renderAddress :: Addr -> String
@@ -435,23 +370,7 @@ the command, and nothing was submitted.
 openSignerFor :: String -> ProviderSettings -> Signer -> IO OpenedSigner
 openSignerFor verb provider signer =
     openSigner (providerMagic provider) signer
-        >>= either (\refusal -> dieZero ("registry " <> verb <> " " <> phrase Command <> ": " <> renderSignerRefusal refusal)) pure
-
--- | What the report may say of the proof output the premint left, once the booking stopped.
-data ProofCustody
-    = -- | the booking never reached the node, or was refused: the output is unspent
-      StaysWithController
-    | -- | the booking was handed over and not seen to settle: it spends the proof output if it landed
-      MayBeSpent !TxId
-
--- | The opener the fold ships for Koios: the key is checked against the paying address, then the runtime and the session.
-openRegistryKoiosFold :: KoiosFoldOpener
-openRegistryKoiosFold access use = do
-    payer <- either dieZero pure (decodePaymentAddress (koiosFundingAddress access))
-    refuseExternalSigner (koiosSigningKey access)
-    opened <- openKoios printHandoffReport access
-    session <- either (dieZero . renderKoiosStartFailure) pure opened
-    use session payer
+        >>= either (\refusal -> refuse ("registry " <> verb <> " " <> phrase Command <> ": " <> renderSignerRefusal refusal)) pure
 
 -- | What a transaction that moved the checkpoint after its fold printed as, by what its own evidence showed.
 renderTransition :: Transition -> [String]
@@ -473,17 +392,21 @@ renderTransition (Transition txId kind basis) =
 {- | The blueprint a command was told to build for, read before anything else is asked: a file that cannot be read or is not a blueprint is refused by name,
 before the chain is read, with nothing built, signed or sent.
 -}
-loadPrimaryBlueprint :: FilePath -> IO Blueprint
+loadPrimaryBlueprint :: FilePath -> IO (Either String Blueprint)
 loadPrimaryBlueprint path =
     try @IOException (loadBlueprint path) >>= \case
-        Left failure -> dieZero ("blueprint-unreadable: " <> path <> ": " <> reasonOf failure)
-        Right (Left why) -> dieZero ("blueprint-invalid: " <> why)
-        Right (Right blueprint) -> pure blueprint
+        Left failure -> pure (Left ("blueprint-unreadable: " <> path <> ": " <> reasonOf failure))
+        Right (Left why) -> pure (Left ("blueprint-invalid: " <> why))
+        Right (Right blueprint) -> pure (Right blueprint)
   where
     reasonOf failure
         | isDoesNotExistError failure = "no such file"
         | isPermissionError failure = "permission denied"
         | otherwise = ioeGetErrorString failure
+
+-- | A refusal that is a value, as the command that writes refuses it: by name, before anything was submitted.
+orRefuse :: Either String a -> IO a
+orRefuse = either refuse pure
 
 -- | A registry that cannot be read, in Singular's words.
 renderRegistryRefusal :: RegistryRefusal -> String

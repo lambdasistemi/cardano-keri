@@ -30,7 +30,7 @@ import Cardano.KERI.ChainQuery.Types (
     CheckpointLocator (..),
     ColdOr (Cold, Populated),
     QuerySnapshot (..),
-    QuerySource (SourceKoios, SourceLocal),
+    QuerySource (SourceLocal, SourceProvider),
     SnapshotConsistency (AtomicLocal, LegacySequential),
  )
 import Codec.Binary.Bech32 qualified as Bech32
@@ -70,7 +70,7 @@ spec = describe "Cardano.KERI.ChainQuery.Registration (#257 S257-3)" $ do
     it "runRegistrationSnapshot exposes the real interpreter's own non-degenerate source/consistency/watermark for both local and Koios shapes (INV-257-CONSISTENCY, DATA-INV-257-03)"
         $ forM_
             [ (SourceLocal, AtomicLocal, Populated (ChainWatermark 42 "aaaa"))
-            , (SourceKoios, LegacySequential, Populated (ChainWatermark 99 "bbbb"))
+            , (SourceProvider, LegacySequential, Populated (ChainWatermark 99 "bbbb"))
             ]
         $ \(source, consistency, watermark) -> do
             callLog <- newIORef []
@@ -103,7 +103,7 @@ spec = describe "Cardano.KERI.ChainQuery.Registration (#257 S257-3)" $ do
                     callLog
                     (\_ -> pure (Left (DecodingFailure "reference-script hash mismatch")))
                     (loggedCall callLog "storeWatermark" (pure Cold))
-                    SourceKoios
+                    SourceProvider
                     LegacySequential
             request =
                 RegistrationQueryRequest
@@ -144,7 +144,7 @@ spec = describe "Cardano.KERI.ChainQuery.Registration (#257 S257-3)" $ do
                         pure (Left (DecodingFailure "boom"))
                     )
                     (loggedCall rejectionLog "storeWatermark" (pure Cold))
-                    SourceKoios
+                    SourceProvider
                     LegacySequential
         rejectionResult <-
             runRegistrationSnapshot
@@ -172,7 +172,7 @@ spec = describe "Cardano.KERI.ChainQuery.Registration (#257 S257-3)" $ do
                         pure (Right [malformedReference])
                     )
                     (loggedCall callLog "storeWatermark" (pure Cold))
-                    SourceKoios
+                    SourceProvider
                     LegacySequential
         result <-
             runRegistrationSnapshot
@@ -282,5 +282,5 @@ loggingInterpreter callLog =
         callLog
         (\_ -> loggedCall callLog "referenceScripts" (pure []))
         (loggedCall callLog "storeWatermark" (pure Cold))
-        SourceKoios
+        SourceProvider
         LegacySequential

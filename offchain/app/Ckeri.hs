@@ -29,5 +29,5 @@ main = do
             withArgs readArgs $
                 runSettingsParser
                     version
-                    "Publish and verify cardano-keri releases"
+                    "Register and rotate KERI identities on Cardano, and read their checkpoints."
         runInstructions (instructions :: Instructions)

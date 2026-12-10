@@ -1,6 +1,5 @@
 {-# LANGUAGE NumericUnderscores #-}
 {-# LANGUAGE OverloadedStrings #-}
-{-# LANGUAGE TypeApplications #-}
 
 {- |
 Module      : Cardano.KERI.Deployment.RegistryReturnCommandSpec
@@ -16,20 +15,18 @@ module Cardano.KERI.Deployment.RegistryReturnCommandSpec (spec) where
 
 import Cardano.Crypto.Hash (hashFromBytes)
 import Cardano.KERI.AID.Application (HeldDatum (..), RegistrationData (..), heldDatumData)
-import Cardano.KERI.AID.E2E.Datum (mkInlineDatum)
 import Cardano.KERI.Deployment.LiveRuntime (decodePaymentAddress)
-import Cardano.KERI.Deployment.NodeSocketRuntime (KeySource (..), NodeAccess (..), RegistryOpener)
-import Cardano.KERI.Deployment.Registry.Chain (RegistryRuntime (..), feeOf)
-import Cardano.KERI.Deployment.Registry.Command.Return (RegistryReturnSettings (..), runRegistryReturnOver)
+import Cardano.KERI.Deployment.Registry.Chain (feeOf)
+import Cardano.KERI.Deployment.Registry.Command.Return (RegistryReturnSettings (..), runRegistryReturnWith)
 import Cardano.KERI.Deployment.Registry.Deploy (Deployed (..))
 import Cardano.KERI.Deployment.Registry.Files (writeDeploymentFiles)
 import Cardano.KERI.Deployment.Registry.Transaction.Types (plutusAddressOf)
 import Cardano.KERI.Deployment.RegistryBookingChain
 import Cardano.KERI.Deployment.RegistryDeploySpec (Faults (..), noFaults, walletAddress)
-import Cardano.KERI.Deployment.RegistryTestSupport (koiosStyle, testKeyFile, testPayer, testProvider)
+import Cardano.KERI.Deployment.RegistryTestSupport (Reached (..), Scripted, receiptField, scriptedWriter, testKeyFile, testPayer, testProvider)
 import Cardano.KERI.Deployment.RegistryTokenFixture (worldResolver, worldToken)
-import Cardano.KERI.Deployment.TransactionRuntime (TransactionRuntime (..), renderTransactionId, transactionId)
-import Cardano.KERI.TestSupport.Capture (capturingLive, runCaptured)
+import Cardano.KERI.Deployment.TransactionRuntime (renderTransactionId, transactionId)
+import Cardano.KERI.TestSupport.Capture (runCaptured)
 import Cardano.Ledger.Address (Addr (..), serialiseAddr)
 import Cardano.Ledger.Api.Tx (bodyTxL)
 import Cardano.Ledger.Api.Tx.Body (outputsTxBodyL)
@@ -40,21 +37,22 @@ import Cardano.Ledger.Credential (Credential (KeyHashObj, ScriptHashObj), StakeR
 import Cardano.Ledger.Hashes (KeyHash (..), ScriptHash (..), unsafeMakeSafeHash)
 import Cardano.Ledger.TxIn (TxId (..), TxIn (..))
 import Codec.Binary.Bech32 qualified as Bech32
-import Control.Exception (try)
 import Control.Monad (forM_)
 import Data.ByteString qualified as BS
 import Data.Foldable (toList)
-import Data.IORef (modifyIORef', newIORef, readIORef, writeIORef)
-import Data.List (isInfixOf, stripPrefix)
-import Data.Maybe (fromJust)
+import Data.IORef (modifyIORef', newIORef, readIORef)
+import Data.List (isInfixOf)
+import Data.Maybe (catMaybes, fromJust)
 import Data.Text qualified as T
 import Lens.Micro ((.~), (^.))
 import Singular.CLI.FlagGroup (Signer (..))
+import Singular.CLI.Receipt (OutcomeClass (..), exitCodeOf)
+import Singular.CLI.Trace (noTraceRequest)
+import Singular.Registry.TxBuilder.Internal (mkInlineDatum)
 import System.Directory (createDirectory, listDirectory, withCurrentDirectory)
 import System.Environment (getEnv)
 import System.Exit (ExitCode (..))
 import System.FilePath ((</>))
-import System.IO (hPutStrLn, stderr, stdout)
 import System.IO.Temp (withSystemTempDirectory)
 import Test.Hspec
 
@@ -89,12 +87,13 @@ withSetup world request action = withSystemTempDirectory "registry-return-comman
             , rnBlueprint = blueprint
             , rnSigner = SignerKeyFile testKeyFile
             , rnConfirmTimeout = Nothing
+            , rnTrace = noTraceRequest
             , rnRegistry = worldToken world
             , rnRequest = T.pack (requestText request)
             }
 
 -- | The opener over a world, with the payer the command is given and a note of how it was reached.
-openerOver :: Faults -> World -> Addr -> IO (RegistryOpener, IO [NodeAccess])
+openerOver :: Faults -> World -> Addr -> IO (Scripted, IO [Reached])
 openerOver faults world payer = do
     reached <- newIORef []
     pure
@@ -119,69 +118,40 @@ zeroLine = "nothing was submitted; nothing was spent"
 spec :: Spec
 spec = describe "#351 ckeri registry return" $ around_ withinOneMinute $ do
     describe "a return that settles" $ do
-        it "prints the request, the refund address, the amounts and the interval before it pays, then the transaction, the refund output and the fee as it settles" $ do
+        it "reports the request, the refund address, the amounts and the interval, then the transaction, the refund output and the fee, in its receipt" $ do
             (world, request, record) <- returnable True
             withSetup world request $ \directory settings -> do
                 (opener, reachedBy) <- openerOver noFaults world folderAddress
-                (code, out, err) <- withCurrentDirectory directory (runCaptured (runRegistryReturnOver (hPutStrLn stderr) (worldResolver world) (koiosStyle opener) settings))
+                (code, out, err) <- withCurrentDirectory directory (runCaptured (runRegistryReturnWith (worldResolver world) (scriptedWriter opener) settings))
                 code `shouldBe` ExitSuccess
                 transactions <- accepted world
                 let returnTx = last transactions
                     txText = T.unpack (renderTransactionId (transactionId returnTx))
-                    linesOut = lines out
-                    position needle = length (takeWhile (not . (needle `isInfixOf`)) linesOut)
                     wanted =
-                        [ "return-request: " <> requestText request
-                        , "refund-address: " <> bech32Of walletAddress
-                        , "refund-lovelace: 1010000000"
-                        , "tip-lovelace: 500000"
-                        , "validity-interval-slots: 10095..10100"
-                        , "validity-interval-ms: 1800010095000..1800010100000"
-                        , "deadline-ms: " <> show (requestProcessDeadline record)
-                        , "return-transaction: " <> txText
-                        , "refund-output: " <> txText <> "#0"
-                        , "return-fee: " <> show (feeOf returnTx)
+                        [ ("return-request", requestText request)
+                        , ("refund-address", bech32Of walletAddress)
+                        , ("refund-lovelace", "1010000000")
+                        , ("tip-lovelace", "500000")
+                        , ("validity-interval-slots", "10095..10100")
+                        , ("validity-interval-ms", "1800010095000..1800010100000")
+                        , ("deadline-ms", show (requestProcessDeadline record))
+                        , ("return-transaction", txText)
+                        , ("refund-output", txText <> "#0")
+                        , ("return-fee", show (feeOf returnTx))
                         ]
-                mapM_ (\line -> (line, line `elem` linesOut) `shouldBe` (line, True)) wanted
+                mapM_ (\(label, value) -> (label, receiptField label out) `shouldBe` (label, Just value)) wanted
                 -- the refund goes to the booking's wallet, which is not the wallet that pays
                 out `shouldSatisfy` (not . (bech32Of folderAddress `isInfixOf`))
                 requestProcessDeadline record `shouldBe` 1_800_010_095_000
-                -- in the order they happen: what will be paid, then the handoff, then what settled
-                (position "refund-address" < position "handing return") `shouldBe` True
-                (position "refund-lovelace" < position "handing return") `shouldBe` True
-                (position "tip-lovelace" < position "handing return") `shouldBe` True
-                (position "handing return " < position "return-transaction") `shouldBe` True
-                (position "return-transaction" < position "refund-output") `shouldBe` True
                 err `shouldSatisfy` ("ckeri: not for mainnet" `isInfixOf`)
-                reachedBy >>= (`shouldBe` [NodeAccess 42 "" testPayer (KeyFile testKeyFile) 600 Nothing])
+                reached <- reachedBy
+                map reachedSigner reached `shouldBe` [SignerKeyFile testKeyFile]
+                map reachedProvider reached `shouldBe` [testProvider 42]
+                map reachedPayer reached `shouldBe` [testPayer]
+                map reachedTimeout reached `shouldBe` [Nothing]
+                map reachedToken reached `shouldBe` [worldToken world]
                 listDirectory directory >>= (`shouldBe` [])
-        it "flushes what it will pay before the return is submitted, so whoever pipes it has it first" $ do
-            (world, request, _) <- returnable True
-            withSetup world request $ \directory settings -> do
-                (opener, _) <- openerOver noFaults world folderAddress
-                (liveAtSubmission, _) <-
-                    capturingLive stdout $ \readLive -> do
-                        seen <- newIORef ""
-                        let probed access use =
-                                opener access $ \(runtime, payer) ->
-                                    use
-                                        ( runtime
-                                            { rtTransactions =
-                                                (rtTransactions runtime)
-                                                    { trSubmit = \tx -> do
-                                                        readLive >>= writeIORef seen
-                                                        trSubmit (rtTransactions runtime) tx
-                                                    }
-                                            }
-                                        , payer
-                                        )
-                        _ <- withCurrentDirectory directory (try @ExitCode (runRegistryReturnOver (hPutStrLn stderr) (worldResolver world) (koiosStyle probed) settings))
-                        readIORef seen
-                liveAtSubmission `shouldSatisfy` (("refund-address: " <> bech32Of walletAddress) `isInfixOf`)
-                liveAtSubmission `shouldSatisfy` ("refund-lovelace: 1010000000" `isInfixOf`)
-                liveAtSubmission `shouldSatisfy` ("tip-lovelace: 500000" `isInfixOf`)
-                liveAtSubmission `shouldSatisfy` (not . ("return-transaction" `isInfixOf`))
-        it "returns a request whose refund address has a stake part, as the address of an ordinary wallet does: the whole address is printed, and the refund is paid to it"
+        it "returns a request whose refund address has a stake part, as the address of an ordinary wallet does: the whole address is reported, and the refund is paid to it"
             $ forM_
                 [ Addr Testnet (KeyHashObj (KeyHash (hashOf 0x11))) (StakeRefBase (KeyHashObj (KeyHash (hashOf 0x22))))
                 , Addr Testnet (ScriptHashObj (ScriptHash (hashOf 0x33))) (StakeRefBase (ScriptHashObj (ScriptHash (hashOf 0x44))))
@@ -192,10 +162,10 @@ spec = describe "#351 ckeri registry return" $ around_ withinOneMinute $ do
                     datumTxOutL .~ mkInlineDatum (heldDatumData (Registration record{requestRefundAddress = plutusAddressOf named}))
                 withSetup world request $ \directory settings -> do
                     (opener, _) <- openerOver noFaults world folderAddress
-                    (code, out, _) <- withCurrentDirectory directory (runCaptured (runRegistryReturnOver (hPutStrLn stderr) (worldResolver world) (koiosStyle opener) settings))
+                    (code, out, _) <- withCurrentDirectory directory (runCaptured (runRegistryReturnWith (worldResolver world) (scriptedWriter opener) settings))
                     code `shouldBe` ExitSuccess
-                    -- the address printed is the whole address: it decodes back to the one the request names
-                    [text | line <- lines out, Just text <- [stripPrefix "refund-address: " line]] `shouldSatisfy` \printed ->
+                    -- the address reported is the whole address: it decodes back to the one the request names
+                    catMaybes [receiptField "refund-address" out] `shouldSatisfy` \printed ->
                         map (decodePaymentAddress . T.pack) printed == [Right named]
                     transactions <- accepted world
                     case toList (last transactions ^. bodyTxL . outputsTxBodyL) of
@@ -210,12 +180,11 @@ spec = describe "#351 ckeri registry return" $ around_ withinOneMinute $ do
                 sent0 <- submissionsMade world
                 withSetup world target $ \directory settings -> do
                     (opener, _) <- openerOver noFaults world folderAddress
-                    (code, out, err) <- withCurrentDirectory directory (runCaptured (runRegistryReturnOver (hPutStrLn stderr) (worldResolver world) (koiosStyle opener) settings))
-                    code `shouldBe` ExitFailure 1
-                    err `shouldSatisfy` ("refused by the command, before any transaction" `isInfixOf`)
-                    err `shouldSatisfy` (zeroLine `isInfixOf`)
-                    mapM_ (\needle -> (needle, needle `isInfixOf` err) `shouldBe` (needle, True)) needles
-                    out `shouldSatisfy` (not . ("handing return" `isInfixOf`))
+                    (code, out, _) <- withCurrentDirectory directory (runCaptured (runRegistryReturnWith (worldResolver world) (scriptedWriter opener) settings))
+                    code `shouldBe` exitCodeOf ClientRefusal
+                    out `shouldSatisfy` ("refused by the command, before any transaction" `isInfixOf`)
+                    out `shouldSatisfy` (zeroLine `isInfixOf`)
+                    mapM_ (\needle -> (needle, needle `isInfixOf` out) `shouldBe` (needle, True)) needles
                     submissionsMade world >>= (`shouldBe` sent0)
                     listDirectory directory >>= (`shouldBe` [])
         refuses
@@ -248,26 +217,12 @@ spec = describe "#351 ckeri registry return" $ around_ withinOneMinute $ do
             (world, request, _) <- returnable True
             withSetup world request $ \directory settings -> do
                 (opener, reachedBy) <- openerOver noFaults world folderAddress
-                (code, _, err) <- withCurrentDirectory directory (runCaptured (runRegistryReturnOver (hPutStrLn stderr) (worldResolver world) (koiosStyle opener) settings{rnRequest = "not-a-reference"}))
-                code `shouldBe` ExitFailure 1
-                err `shouldSatisfy` ("request-reference-invalid" `isInfixOf`)
-                err `shouldSatisfy` (zeroLine `isInfixOf`)
+                (code, out, err) <- withCurrentDirectory directory (runCaptured (runRegistryReturnWith (worldResolver world) (scriptedWriter opener) settings{rnRequest = "not-a-reference"}))
+                code `shouldBe` exitCodeOf ClientRefusal
+                fmap ("request-reference-invalid" `isInfixOf`) (receiptField "reason" out) `shouldBe` Just True
+                receiptField "spend" out `shouldBe` Just zeroLine
+                err `shouldSatisfy` (not . ("request-reference-invalid" `isInfixOf`))
                 reachedBy >>= (`shouldBe` [])
-    describe "a return that stops" $
-        it "says how far its transaction got when the node refused it, and that it is not retried" $ do
-            (world, request, _) <- returnable True
-            calls <- newIORef (0 :: Int)
-            sent0 <- submissionsMade world
-            withSetup world request $ \directory settings -> do
-                (opener0, _) <- openerOver noFaults{rejectSubmissionAt = Just sent0} world folderAddress
-                let opener access use = opener0 access (\(runtime, payer) -> use (countHandoffsInto calls runtime, payer))
-                (code, _, err) <- withCurrentDirectory directory (runCaptured (runRegistryReturnOver (hPutStrLn stderr) (worldResolver world) (koiosStyle opener) settings))
-                code `shouldBe` ExitFailure 1
-                err `shouldSatisfy` ("was refused by the provider: the node refuses this transaction; it is not on chain" `isInfixOf`)
-                err `shouldSatisfy` ("not retried" `isInfixOf`)
-                err `shouldSatisfy` (not . (zeroLine `isInfixOf`))
-                -- the command called for one handoff, and not for a second
-                readIORef calls >>= (`shouldBe` 1)
   where
     unsafeTxId n = TxId (unsafeMakeSafeHash (fromJust (hashFromBytes (BS.replicate 32 n))))
     hashOf n = fromJust (hashFromBytes (BS.replicate 28 n))

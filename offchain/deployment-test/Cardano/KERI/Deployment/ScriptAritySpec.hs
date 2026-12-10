@@ -44,7 +44,7 @@ import Cardano.KERI.Deployment.AdvanceAttestationScripts (
     deriveAttestedCheckpoint,
  )
 import Cardano.KERI.Deployment.RegistryFixture (fixtureApplicationPolicy, fixtureRegistry)
-import Cardano.KERI.Deployment.Script (Observers (..), ScriptArtifact (..), deployedCheckpointTerms, deriveBoardScript, deriveObserverScripts, deriveV1Scripts, extractCompiledCodeExact, loadBlueprint, mkAppliedArtifact, scriptHashBytes, v1CheckpointVersion)
+import Cardano.KERI.Deployment.Script (Observers (..), ScriptArtifact (..), deployedCheckpointTerms, deriveBoardScript, deriveObserverScripts, deriveV1Scripts, extractCompiledCodeExact, loadBlueprint, mkAppliedArtifact, v1CheckpointVersion)
 import Cardano.KERI.Deployment.ScriptArityFixture
 import Data.Aeson qualified as Aeson
 import Data.Aeson.KeyMap qualified as KeyMap
@@ -57,6 +57,7 @@ import Data.Map.Strict qualified as Map
 import Data.Text (Text)
 import Data.Text qualified as T
 import PlutusCore.Data (Data (..))
+import Singular.Registry.TxBuilder.Internal (scriptHashBytes)
 import System.Environment (getEnv)
 import System.IO (hClose)
 import System.IO.Temp (withSystemTempFile)

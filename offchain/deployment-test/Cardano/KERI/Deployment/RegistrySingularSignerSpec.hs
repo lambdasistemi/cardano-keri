@@ -12,7 +12,7 @@ The supplied-state fold is retired: no `--request`, `--snapshot` or `--snapshot-
 
 Every example goes through production parsing: the arguments are parsed by the production
 'Instructions' parser and the parsed command is run at its own @Over@ entry over scripted Koios
-openers, for each of the five call sites (deploy, register, advance, fold from public history, return). The openers record what they are handed. The load-bearing observation is
+scripted writes, for each of the five call sites (deploy, register, advance, fold from public history, return). The writes record what they are handed. The load-bearing observation is
 typed: the type of the signer the opener receives is checked by its type constructor's module and
 name ('Singular.CLI.FlagGroup.Signer', so a local type that merely renders alike is refused) and
 its value by the exact rendering of the expected 'Signer'. The one production field read for it is
@@ -35,17 +35,16 @@ module Cardano.KERI.Deployment.RegistrySingularSignerSpec (spec) where
 import Cardano.KERI.CLI (Instructions (..), parseInstructionsFor, registryRefusalOutcome)
 import Cardano.KERI.Deployment.Registry.Command.Line (readRegistryLine, refusalLines)
 
-import Cardano.KERI.Deployment.Koios.RegistryRuntime (KoiosAccess (..))
-import Cardano.KERI.Deployment.Registry.Command.Advance (RegistryAdvanceSettings (..), runRegistryAdvanceOver)
-import Cardano.KERI.Deployment.Registry.Command.Common (RegistryResolver, shippedOpeners)
+import Cardano.KERI.Deployment.Registry.Command.Advance (RegistryAdvanceSettings (..), runRegistryAdvanceWith)
+import Cardano.KERI.Deployment.Registry.Command.Common (RegistryResolver, RegistryWriter)
 import Cardano.KERI.Deployment.Registry.Command.Deploy
-import Cardano.KERI.Deployment.Registry.Command.Fold (RegistryFoldSettings (..), runRegistryFoldOver)
-import Cardano.KERI.Deployment.Registry.Command.Register (RegistryRegisterSettings (..), runRegistryRegisterOver)
-import Cardano.KERI.Deployment.Registry.Command.Return (RegistryReturnSettings (..), runRegistryReturnOver)
+import Cardano.KERI.Deployment.Registry.Command.Fold (RegistryFoldSettings (..), runRegistryFoldWith)
+import Cardano.KERI.Deployment.Registry.Command.Register (RegistryRegisterSettings (..), runRegistryRegisterWith)
+import Cardano.KERI.Deployment.Registry.Command.Return (RegistryReturnSettings (..), runRegistryReturnWith)
 import Cardano.KERI.Deployment.Registry.Deploy (Deployed (..))
-import Cardano.KERI.Deployment.Registry.Provider (Openers (..))
-import Cardano.KERI.Deployment.Registry.Write (registryToken)
+import Cardano.KERI.Deployment.Registry.Write (DeployWriter, registryToken)
 import Cardano.KERI.Deployment.RegistryBookingChain (World (..), newWorld)
+import Cardano.KERI.Deployment.RegistryTestSupport (Reached (..), receiptField, scriptedDeployWriter, scriptedFoldWriter)
 import Cardano.KERI.Deployment.RegistryVaultSpec (
     descriptorHolding,
     envelopeOf,
@@ -64,7 +63,7 @@ import Data.Aeson (encode)
 import Data.ByteString qualified as BS
 import Data.ByteString.Lazy qualified as BL
 import Data.Either (fromLeft)
-import Data.IORef (IORef, modifyIORef', newIORef, readIORef)
+import Data.IORef (IORef, modifyIORef', newIORef, readIORef, writeIORef)
 import Data.List (isInfixOf, isPrefixOf, sort)
 import Data.List.NonEmpty (NonEmpty)
 import Data.Text (Text)
@@ -75,13 +74,13 @@ import Paths_cardano_keri (getDataFileName)
 import Singular.CLI.Command (CLIError (..), renderCLIError)
 import Singular.CLI.FlagGroup (OpenedVault (..), Signer (..), signerAddress)
 import Singular.CLI.Passphrase (passphraseVariable)
+import Singular.Registry.ProviderSettings (ProviderSettings (..))
 import Singular.Registry.StateToken (renderStateToken)
 import Singular.Registry.Wallet (bech32Address, walletAddr, walletFromSignKey)
 import System.Directory (createDirectory, doesDirectoryExist, doesPathExist, listDirectory)
 import System.Environment (lookupEnv)
 import System.Exit (ExitCode (..))
 import System.FilePath (takeDirectory, (</>))
-import System.IO (hPutStrLn, stderr)
 import System.IO.Temp (withSystemTempDirectory)
 import System.Timeout (timeout)
 import Test.Hspec
@@ -96,6 +95,8 @@ data Fixture = Fixture
     , fxOut :: FilePath
     -- ^ a directory of fresh output paths, none of which exists
     , fxBlueprint :: FilePath
+    , fxAttestedBlueprint :: FilePath
+    -- ^ the blueprint a deployment is built from: the shipped deployment derives its scripts from it before it reaches the write
     , fxToken :: Text
     -- ^ the registry the lines name: its state token as POLICY.NAME, as Singular's create prints it
     , fxKliExport :: FilePath
@@ -120,6 +121,7 @@ withFixture :: (Fixture -> IO a) -> IO a
 withFixture action = do
     world <- newWorld 1_000
     blueprint <- getEnvOrFail "KERI_CHECKPOINT_BLUEPRINT"
+    attested <- getEnvOrFail "KERI_ATTESTED_BLUEPRINT"
     withSystemTempDirectory "registry-bundle-entry" $ \scratch -> do
         let work = scratch </> "work"
             out = scratch </> "out"
@@ -128,6 +130,7 @@ withFixture action = do
                     { fxWork = work
                     , fxOut = out
                     , fxBlueprint = blueprint
+                    , fxAttestedBlueprint = attested
                     , fxToken = renderStateToken (either error id (registryToken (deployedIdentity (worldDeployed world))))
                     , fxKliExport = scratch </> "export.cesr"
                     , fxRotation = scratch </> "rotation.cesr"
@@ -183,7 +186,7 @@ data Entry = Entry
 entries :: [Entry]
 entries =
     [ Entry "registry deploy" $ \fx ->
-        ["registry", "deploy", "--blueprint", fxBlueprint fx]
+        ["registry", "deploy", "--blueprint", fxAttestedBlueprint fx]
             <> ["--release-identity-out", fxOut fx </> "release-identity-out.json", "--reference-record-out", fxOut fx </> "reference-record-out.json"]
             <> ["--registration-cost", "1000000", "--minimum-tip", "500000", "--process-time", "90000", "--booking-width", "5000"]
             <> ["--minimum-ada", "2000000", "--max-equivocators", "1"]
@@ -213,9 +216,9 @@ alike is refused), and the result is compared by 'Signer''s own equality.
 castSigner :: (Typeable a) => a -> Maybe Signer
 castSigner = cast
 
--- | The one production field read at the opener: 'koiosSigningKey' is Singular's 'Signer' and this projection reads it.
-signerAtOpener :: KoiosAccess -> Maybe Signer
-signerAtOpener access = castSigner (koiosSigningKey access)
+-- | The one production field read at the write: the signer it is handed is Singular's 'Signer' and this projection reads it.
+signerAtWrite :: Reached -> Maybe Signer
+signerAtWrite reached = castSigner (reachedSigner reached)
 
 {- | The typed signer the production parser put in a parsed command, before anything is opened. The five settings
 records carry it.
@@ -238,16 +241,17 @@ data Seen = Seen
     }
     deriving stock (Eq, Show)
 
--- | Scripted Koios openers that note what they are handed and do not run the command's use of it.
-scriptedOpeners :: IORef [Seen] -> Openers
-scriptedOpeners seen =
-    Openers
-        { openersNode = \_ _ -> fail "a node-socket opener was reached: the five commands take Koios only"
-        , openersKoios = \access _ -> note access
-        , openersKoiosFold = \access _ -> note access
-        }
+-- | The writes a command is run through, one for the commands that write a registry and one for the deployment.
+data Writers = Writers
+    { writersRegistry :: RegistryWriter
+    , writersDeploy :: DeployWriter
+    }
+
+-- | Scripted writes that note what they are handed and do not run the command's body.
+recordingWriters :: IORef [Seen] -> Writers
+recordingWriters seen = Writers (scriptedFoldWriter (\reached _ -> note reached)) (scriptedDeployWriter (\reached _ -> note reached))
   where
-    note access = modifyIORef' seen (Seen (koiosFundingAddress access) (koiosUrl access) (koiosNetworkMagic access) (signerAtOpener access) :)
+    note reached = modifyIORef' seen (Seen (reachedPayer reached) (T.pack (providerUrl (reachedProvider reached))) (fromIntegral (providerMagic (reachedProvider reached))) (signerAtWrite reached) :)
 
 {- | The transition's resolver: until the derivation reads a registry's deployment from the chain, the entry points of the commands are handed the
 deployment of the registry they were told to act on by a function of its state token. The fixture's registry is the one deployment of the test world;
@@ -262,17 +266,15 @@ fixtureResolver _access _blueprint token = do
         Right known | known == token -> Right (identity, deployedRecord (worldDeployed world))
         _ -> Left "registry-unresolved: the registry the line names is not the fixture's"
 
--- | Run the instructions a command line parses to, at the command's own entry, over the given openers.
-dispatch :: Openers -> Instructions -> IO ()
-dispatch openers = \case
-    RegistryDeploy settings -> runRegistryDeployOver openers settings
-    RegistryRegister settings -> runRegistryRegisterOver quiet fixtureResolver openers settings
-    RegistryAdvance settings -> runRegistryAdvanceOver quiet fixtureResolver openers settings
-    RegistryFold settings -> runRegistryFoldOver quiet fixtureResolver openers settings
-    RegistryReturn settings -> runRegistryReturnOver quiet fixtureResolver openers settings
+-- | Run the instructions a command line parses to, at the command's own entry, over the given writes.
+dispatch :: Writers -> Instructions -> IO ()
+dispatch writers = \case
+    RegistryDeploy settings -> runRegistryDeployWith (writersDeploy writers) settings
+    RegistryRegister settings -> runRegistryRegisterWith fixtureResolver (writersRegistry writers) settings
+    RegistryAdvance settings -> runRegistryAdvanceWith fixtureResolver (writersRegistry writers) settings
+    RegistryFold settings -> runRegistryFoldWith fixtureResolver (writersRegistry writers) settings
+    RegistryReturn settings -> runRegistryReturnWith fixtureResolver (writersRegistry writers) settings
     _ -> fail "the arguments were taken for another command"
-  where
-    quiet = hPutStrLn stderr
 
 data Ran = Ran
     { ranSeen :: [Seen]
@@ -282,38 +284,24 @@ data Ran = Ran
     }
 
 -- | Parse (refusing with the parse errors shown) and run a command line over the given openers, whole.
-runWith :: (IORef [Seen] -> Openers) -> [String] -> IO Ran
-runWith openersOf args = do
+runWith :: (IORef [Seen] -> Writers) -> [String] -> IO Ran
+runWith writersOf args = do
     seen <- newIORef []
     instructions <- parseInstructions args >>= either (\errors -> fail ("not parsed: " <> show errors)) pure
     ended <-
         timeout 10_000_000 $
             withVariable passphraseVariable Nothing . runCaptured $
-                dispatch (openersOf seen) instructions
+                dispatch (writersOf seen) instructions
     (code, out, err) <- maybe (fail "the command did not end within ten seconds") pure ended
     found <- reverse <$> readIORef seen
     pure (Ran found code out err)
 
 runScripted :: [String] -> IO Ran
-runScripted = runWith scriptedOpeners
+runScripted = runWith recordingWriters
 
--- | Whether the real Koios opener was entered, and whether the continuation that encloses the build was invoked.
-data Boundary = Boundary
-    { boundaryEntered :: Bool
-    , boundaryUsed :: Bool
-    }
-    deriving stock (Eq, Show)
-
-wrapping :: IORef Boundary -> Openers -> Openers
-wrapping note real =
-    real
-        { openersKoios = \access use -> do
-            modifyIORef' note (\b -> b{boundaryEntered = True})
-            openersKoios real access (\r -> modifyIORef' note (\b -> b{boundaryUsed = True}) >> use r)
-        , openersKoiosFold = \access use -> do
-            modifyIORef' note (\b -> b{boundaryEntered = True})
-            openersKoiosFold real access (\r p -> modifyIORef' note (\b -> b{boundaryUsed = True}) >> use r p)
-        }
+-- | Writes that note only that the command reached a write at all.
+enteringWriters :: IORef Bool -> Writers
+enteringWriters entered = Writers (scriptedFoldWriter (\_ _ -> writeIORef entered True)) (scriptedDeployWriter (\_ _ -> writeIORef entered True))
 
 withDescriptor :: (Int -> IO a) -> IO a
 withDescriptor = bracket (descriptorHolding rightPassphrase) release
@@ -356,7 +344,7 @@ refusalIsExact args parsed = case parsed of
 -- ---------------------------------------------------------------------
 
 spec :: Spec
-spec = describe "the five commands take Singular's flags and hand Singular's Signer to the Koios opener" $ do
+spec = describe "the five commands take Singular's flags and hand Singular's Signer to the write" $ do
     describe "the observation discriminates (green: it runs on constructed values, before any command is run)" $ do
         it "the controls' payment-key addresses are valid under Singular's own rule and differ" $ do
             signerAddress testnetPayer `shouldSatisfy` either (const False) (const True)
@@ -402,9 +390,10 @@ spec = describe "the five commands take Singular's flags and hand Singular's Sig
                         either (const False) (const True) parsed `shouldBe` True
                         ran <- runScripted strange
                         ranSeen ran `shouldBe` []
-                        ranCode ran `shouldBe` ExitFailure 1
-                        ranErr ran `shouldSatisfy` isInfixOf "registry-unresolved"
-                        ranErr ran `shouldSatisfy` isInfixOf "is not the fixture's"
+                        ranCode ran `shouldBe` ExitFailure 10
+                        fmap (isInfixOf "registry-unresolved") (receiptField "reason" (ranOut ran)) `shouldBe` Just True
+                        fmap (isInfixOf "is not the fixture's") (receiptField "reason" (ranOut ran)) `shouldBe` Just True
+                        ranErr ran `shouldSatisfy` (not . isInfixOf "registry-unresolved")
         describe "the typed signer at the Koios opener (production parsing, real boundary)" $ do
             it "RED: --wallet-skey: Singular's Signer, SignerKeyFile <path>, with the provider inputs" $
                 withFixture $ \fx -> do
@@ -516,11 +505,11 @@ spec = describe "the five commands take Singular's flags and hand Singular's Sig
             it "RED: and the shipped route ends there: the command is not run, no bundle written, nothing created" $
                 withFixture $ \fx -> do
                     listedBefore <- treeOf (takeDirectory (fxOut fx))
-                    entered <- newIORef (Boundary False False)
-                    refused <- try @IOException (runWith (const (wrapping entered shippedOpeners)) (line fx (ByBundle mainnetPayer (freshBundle fx))))
+                    entered <- newIORef False
+                    refused <- try @IOException (runWith (const (enteringWriters entered)) (line fx (ByBundle mainnetPayer (freshBundle fx))))
                     either show (const "the command went on") refused `shouldSatisfy` isInfixOf "not parsed"
                     parseInstructions (line fx (ByBundle mainnetPayer (freshBundle fx))) >>= refusalIsExact (line fx (ByBundle mainnetPayer (freshBundle fx)))
-                    readIORef entered >>= (`shouldBe` Boundary False False)
+                    readIORef entered >>= (`shouldBe` False)
                     doesPathExist (freshBundle fx) >>= (`shouldBe` False)
                     treeOf (takeDirectory (fxOut fx)) >>= (`shouldBe` listedBefore)
     retiredFoldOptions

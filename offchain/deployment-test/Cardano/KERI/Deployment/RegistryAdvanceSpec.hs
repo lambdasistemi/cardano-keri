@@ -16,7 +16,7 @@ the rotation of a rotation can be written; the matched keripy export and its neg
 module Cardano.KERI.Deployment.RegistryAdvanceSpec (spec, boundSpec) where
 
 import Cardano.Crypto.Hash (hashFromBytes)
-import Cardano.KERI.AID.Application (RegistryIdentity (..), activeTokenName)
+import Cardano.KERI.AID.Application (RegistryIdentity (..))
 import Cardano.KERI.AID.Checkpoint.Datum (
     CheckpointDatum (..),
     CheckpointDatumV2 (..),
@@ -30,7 +30,6 @@ import Cardano.KERI.AID.Checkpoint.Datum (
 import Cardano.KERI.AID.Checkpoint.Deposit (BondOption (..))
 import Cardano.KERI.AID.Checkpoint.Registration (EventType (..), validateInceptionDatum)
 import Cardano.KERI.AID.Checkpoint.Threshold (Threshold (..), Weight (..), evaluate, parseThresholdSpelling, spans)
-import Cardano.KERI.AID.E2E.Datum (mkInlineDatum, rawInlineData)
 import Cardano.KERI.AID.Ed25519 (verifyEd25519)
 import Cardano.KERI.Deployment.AdvanceAttestationScripts (AdvanceAttestation (..))
 import Cardano.KERI.Deployment.KEL (
@@ -52,15 +51,14 @@ import Cardano.KERI.Deployment.Registry.Advance
 import Cardano.KERI.Deployment.Registry.Chain (RegistryRuntime (..), ValidityEnd (..), deriveRecordedDeployment)
 import Cardano.KERI.Deployment.Registry.Command.Advance (renderAdvanceFailure)
 import Cardano.KERI.Deployment.Registry.Deploy (Deployed (..))
-import Cardano.KERI.Deployment.Registry.Fold (FoldInput (..), foldBookedRequest)
 import Cardano.KERI.Deployment.Registry.Register (Registered (..), registerRegistration)
-import Cardano.KERI.Deployment.Registry.Snapshot (Snapshot (..))
 import Cardano.KERI.Deployment.Registry.Transaction.Checkpoint (AttestedReferences (..), CheckpointMove (..), advanceAttested)
-import Cardano.KERI.Deployment.Registry.Transaction.Types (Payer (..), RegistryDeployment (..))
+import Cardano.KERI.Deployment.Registry.Transaction.Types (Payer (..), RegistryDeployment (..), activeTokenName, scriptOfProgram)
 import Cardano.KERI.Deployment.RegistryBookingChain
 import Cardano.KERI.Deployment.RegistryDeploySpec (Chain (..), noFaults, walletAddress)
+import Cardano.KERI.Deployment.RegistrySingularFold (foldedOrFail)
 import Cardano.KERI.Deployment.RegistryTransactionsSpec (built, txIn, walletOf)
-import Cardano.KERI.Deployment.Script (ScriptArtifact (..), mkCageScript)
+import Cardano.KERI.Deployment.Script (ScriptArtifact (..))
 import Cardano.KERI.Deployment.TransactionRuntime (TransactionRuntime (..))
 import Cardano.KERI.Deployment.WrongCommitmentRotation (controllerPublics, witnessPublics, witnessSeeds, wrongCommitmentRotation)
 import Cardano.Ledger.Api.Tx (bodyTxL, txIdTx)
@@ -98,6 +96,8 @@ import KERI.CESR (Primitive (..), parsePrimitive)
 import Lens.Micro ((&), (.~), (^.))
 import Paths_cardano_keri (getDataFileName)
 import PlutusCore.Data qualified as PLC
+import Singular.Registry.TxBuilder.Internal (mkInlineDatum)
+import Singular.State.Assemble (inlineDatumOf)
 import Test.Hspec
 
 -- ---------------------------------------------------------------------------
@@ -486,7 +486,6 @@ spec = describe "#602 the live checkpoint is advanced by the rotation of its sig
         it "advances a reachable protected successor with only current receipts" $ do
             world <- newJointWorld 1 1_000
             let runtime = runtimeOf noFaults world
-                deployed = worldDeployed world
                 current keys receivers =
                     rotation
                         Rotation
@@ -506,15 +505,7 @@ spec = describe "#602 the live checkpoint is advanced by the rotation of its sig
                 submit writer bytes = advanceRegistration runtime (const (pure ())) (requestOf world (Right (writtenBy writer)) bytes)
             opening <- either fail pure (parseInceptionExport (stream [base]))
             booked <- registerRegistration runtime (const (pure ())) (registerRequestOf world opening) >>= either (fail . show) pure
-            let foldInput =
-                    FoldInput
-                        (worldBlueprint world)
-                        (deployedIdentity deployed)
-                        (deployedRecord deployed)
-                        (registeredOutput booked)
-                        (Snapshot "joint-witness test" [] [])
-                        folderAddress
-            _ <- foldBookedRequest runtime (const (pure ())) foldInput >>= either (fail . show) pure
+            _ <- foldedOrFail world (registeredOutput booked)
             firstAdvance <- submit [base] (stream [base, partial]) >>= either (fail . show) pure
             beforeCount <- submissionsMade world
             let attempt keys receipts = submit [base, partial] (stream [current keys receipts])
@@ -856,7 +847,7 @@ spec = describe "#602 the live checkpoint is advanced by the rotation of its sig
                 Map.member (subPlanted sub) (chainOutputs chain) `shouldBe` False
                 successor <- maybe (fail "the successor is not on the chain") pure (Map.lookup (advancedSuccessor (subAdvanced sub)) (chainOutputs chain))
                 Just successor `shouldBe` listToMaybe (toList (subTx sub ^. bodyTxL . outputsTxBodyL))
-                (rawInlineData successor >>= checkpointDatumFromData) `shouldBe` Just (V2 (subExpected sub))
+                (inlineDatumOf successor >>= checkpointDatumFromData) `shouldBe` Just (V2 (subExpected sub))
                 kmCurKeys (lvKeys (subExpected sub)) `shouldBe` map (keyText 68) [0x20, 0x23]
                 let tokensOf out = case out ^. valueTxOutL of MaryValue _ assets -> assets
                 tokensOf successor `shouldBe` tokensOf (outputWith (subWorld sub) (subExpected sub))
@@ -910,7 +901,7 @@ judgedMove world move = do
         carrying n artifact =
             ( txIn n
             , mkBasicTxOut (payerAddress payer) (MaryValue (Coin 20_000_000) mempty)
-                & referenceScriptTxOutL .~ SJust (mkCageScript (artifactProgram artifact))
+                & referenceScriptTxOutL .~ SJust (scriptOfProgram (artifactProgram artifact))
             )
         references =
             AttestedReferences
@@ -971,7 +962,7 @@ advanceSubmittingOver world = do
                     modifyIORef' seen (<> [(tx, chainOutputs chain)])
                     trSubmit transactions tx
                 }
-    outcome <- advanceRegistration base'{rtTransactions = recording} (\_ -> pure ()) (requestOf world (Right (writtenBy [base])) (stream [base, partial]))
+    outcome <- advanceRegistration (settlingThrough base'{rtTransactions = recording}) (\_ -> pure ()) (requestOf world (Right (writtenBy [base])) (stream [base, partial]))
     advanced <- either (fail . show) pure outcome
     submissions <- readIORef seen
     (tx, utxo) <- case submissions of

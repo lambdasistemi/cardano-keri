@@ -25,7 +25,7 @@ echo "Aiken compiler|$compiler"
 
 nix develop --quiet --no-write-lock-file -c bash -c '
   set -euo pipefail
-  cabal build cardano-keri cardano-keri:deployment -O0 \
+  cabal build cardano-keri cardano-keri:deployment cardano-keri:registry-builders -O0 \
     --project-file=cabal.project.devshell >&2
   cabal exec -O0 --project-file=cabal.project.devshell -- \
     runghc -ie2e ../scripts/registry-identities.hs "$1" "$2"

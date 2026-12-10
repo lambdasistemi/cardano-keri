@@ -16,6 +16,7 @@ module Cardano.KERI.Deployment.RegistryTokenFixture (
     trapResolver,
     trapToken,
     worldDerivationAccess,
+    historicalIn,
     worldDerivedResolver,
     recordedAnswers,
     releaseWorld,
@@ -43,12 +44,13 @@ import Cardano.KERI.Deployment.Registry.Files (ReferenceRecord)
 import Cardano.KERI.Deployment.Registry.Write (registryToken)
 import Cardano.KERI.Deployment.RegistryBookingChain (World (..), accepted, newWorldWith)
 import Cardano.Ledger.Api.Tx (bodyTxL, txIdTx)
-import Cardano.Ledger.Api.Tx.Body (inputsTxBodyL, mintTxBodyL, outputsTxBodyL)
+import Cardano.Ledger.Api.Tx.Body (inputsTxBodyL, mintTxBodyL, outputsTxBodyL, referenceInputsTxBodyL)
 import Cardano.Ledger.Api.Tx.Out (referenceScriptTxOutL)
 import Cardano.Ledger.BaseTypes (StrictMaybe (..), TxIx (..))
 import Cardano.Ledger.Core (eraProtVerHigh, hashScript)
 import Cardano.Ledger.Hashes (ScriptHash (..), extractHash)
 import Cardano.Ledger.Mary.Value (AssetName (..), MultiAsset (..), PolicyID (..))
+import Cardano.Node.Client.Ledger (ConwayTx)
 import Data.ByteString qualified as BS
 import Data.ByteString.Short qualified as SBS
 import Data.Foldable (toList)
@@ -56,7 +58,7 @@ import Data.Map.Strict qualified as Map
 import Data.Maybe (fromMaybe, listToMaybe)
 import Data.Set qualified as Set
 import Lens.Micro ((^.))
-import Singular.Registry.LedgerProvider (Asset, MintRecord (..))
+import Singular.Registry.LedgerProvider (Asset, HistoricalTransaction (..), MintRecord (..))
 import Test.Hspec (expectationFailure)
 
 -- | The state token of the registry the world deployed.
@@ -91,7 +93,7 @@ trapToken =
     )
 
 {- | What the chain of the world would answer to the derivation, from the transactions it accepted: the mint record of the state token (the transaction that
-minted it and the outputs that transaction spent), a transaction by its identifier, the live outputs (created and not yet spent) under references, and the
+minted it and the outputs that transaction spent), the creating transaction as the history of the token gives it, the live outputs (created and not yet spent) under references, and the
 live outputs that carry a reference script. A recorded answer of the whole deployment, for the real derivation.
 -}
 worldDerivationAccess :: World -> IO DerivationAccess
@@ -108,7 +110,7 @@ worldDerivationAccess world = do
         DerivationAccess
             { daMintRecord = \asset ->
                 pure (listToMaybe [MintRecord (txIdTx tx) (inputsOf tx) quantity | tx <- transactions, Just quantity <- [mintedBy asset tx]])
-            , daTransaction = \txId -> pure (listToMaybe [tx | tx <- transactions, txIdTx tx == txId])
+            , daCreation = \_ txId -> pure (historicalIn transactions <$> listToMaybe [tx | tx <- transactions, txIdTx tx == txId])
             , daOutputs = pure . Map.restrictKeys live . Set.fromList
             , daCarrying = \hash ->
                 pure [(reference, out) | (reference, out) <- Map.toList live, SJust script <- [out ^. referenceScriptTxOutL], hashScript script == hash]
@@ -127,7 +129,8 @@ recordedAnswers world address = do
     access <- worldDerivationAccess world
     let (PolicyID (ScriptHash policy), AssetName name) = worldToken world
     record <- maybe (fail "the world's chain holds no mint record of its registry's token") pure =<< daMintRecord access (worldToken world)
-    tx <- maybe (fail "the world's chain holds no transaction that minted the token") pure =<< daTransaction access (mintTransaction record)
+    transactions <- accepted world
+    tx <- maybe (fail "the world's chain holds no transaction that minted the token") pure (listToMaybe [t | t <- transactions, txIdTx t == mintTransaction record])
     let hex bytes = TE.decodeUtf8 (convertToBase Base16 (bytes :: BS.ByteString))
         idHex = hex . hashToBytes . extractHash . (\(TxId h) -> h)
         txHex = idHex (mintTransaction record)
@@ -157,3 +160,22 @@ releaseWorld bound variable = do
             }
         blueprint
         1_000
+
+{- | A transaction of the chain as its history gives it: the outputs it created, and the outputs its inputs and its reference inputs named, each as the chain
+held it when it was made (spent or not), resolved among the outputs the transactions of the chain created.
+-}
+historicalIn :: [ConwayTx] -> ConwayTx -> HistoricalTransaction
+historicalIn transactions tx =
+    HistoricalTransaction
+        { historicalId = txIdTx tx
+        , historicalCbor = serialize' (eraProtVerHigh @ConwayEra) tx
+        , historicalTx = tx
+        , spentOutputs = resolved (toList (tx ^. bodyTxL . inputsTxBodyL))
+        , referenceOutputs = resolved (toList (tx ^. bodyTxL . referenceInputsTxBodyL))
+        , createdOutputs = outputsOfTx tx
+        , scriptValid = True
+        }
+  where
+    made = Map.fromList (concatMap outputsOfTx transactions)
+    resolved refs = [(ref, out) | ref <- refs, Just out <- [Map.lookup ref made]]
+    outputsOfTx t = [(TxIn (txIdTx t) (TxIx (fromIntegral ix)), out) | (ix, out) <- zip [0 :: Int ..] (toList (t ^. bodyTxL . outputsTxBodyL))]

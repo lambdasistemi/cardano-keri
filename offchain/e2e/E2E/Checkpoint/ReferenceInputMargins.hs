@@ -34,15 +34,7 @@ import Cardano.KERI.AID.Checkpoint.Registration (
  )
 import Cardano.KERI.AID.Checkpoint.Threshold (Threshold (..))
 import Cardano.KERI.AID.Checkpoint.Wire (advanceEvidenceData, asPlcData, freezeEvidenceData)
-import Cardano.KERI.AID.E2E.Datum (mkInlineDatum)
-import Cardano.KERI.AID.E2E.Script (
-    ScriptArtifact (..),
-    computeScriptHash,
-    extractCompiledCodeExact,
-    loadBlueprint,
-    mkCageScript,
-    scriptHashBytes,
- )
+import Cardano.KERI.AID.E2E.Script (ScriptArtifact (..), extractCompiledCodeExact, loadBlueprint)
 import Cardano.KERI.Deployment.AdvanceAttestationScripts (AdvanceAttestation (..))
 import Cardano.KERI.Deployment.KEL (
     InceptionExport (..),
@@ -56,6 +48,7 @@ import Cardano.KERI.Deployment.Registry.Advance (planAdvanceFor)
 import Cardano.KERI.Deployment.Registry.Chain (rotationDenominatorLimit)
 import Cardano.KERI.Deployment.Registry.Transaction.Balance (scriptExUnits, tokenValue)
 import Cardano.KERI.Deployment.Registry.Transaction.Checkpoint qualified as Tx
+import Cardano.KERI.Deployment.Registry.Transaction.Types (scriptOfProgram)
 import Cardano.Ledger.Address (AccountAddress (..), AccountId (..), Addr (..), Withdrawals (..))
 import Cardano.Ledger.Alonzo.PParams (ppMaxTxExUnitsL)
 import Cardano.Ledger.Alonzo.Scripts (AsIx (..))
@@ -144,6 +137,7 @@ import KERI.CESR (qb64Aid, qb64Verkey)
 import Lens.Micro ((%~), (&), (.~), (^.))
 import Paths_cardano_keri (getDataFileName)
 import PlutusCore.Data qualified as PLC
+import Singular.Registry.TxBuilder.Internal (computeScriptHash, mkInlineDatum, scriptHashBytes)
 import System.Environment (lookupEnv)
 
 -- ---------------------------------------------------------------------------------------------------------------------
@@ -285,7 +279,7 @@ loadLookupSpike env = do
     path <- lookupEnv "KERI_RECORD_LOOKUP_BLUEPRINT" >>= maybe (fail "KERI_RECORD_LOOKUP_BLUEPRINT not set") pure
     blueprint <- loadBlueprint path >>= either fail pure
     program <- requireJust "the spike's blueprint has no record_lookup withdraw validator" (extractCompiledCodeExact "record_lookup.record_lookup.withdraw" blueprint)
-    let spike = LookupSpike (mkCageScript program) (computeScriptHash program) (SBS.length program)
+    let spike = LookupSpike (scriptOfProgram program) (computeScriptHash program) (SBS.length program)
     _ <- registerObserverStakeCredential env (lsHash spike) (lsScript spike) Nothing "record_lookup"
     dbg ("[#699] SPIKE script-hash=" <> show (lsHash spike) <> " program-bytes=" <> show (lsProgramBytes spike))
     pure spike

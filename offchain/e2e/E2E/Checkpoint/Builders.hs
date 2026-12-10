@@ -63,7 +63,6 @@ import Cardano.Crypto.DSIGN (SignKeyDSIGN, genKeyDSIGN, rawSerialiseSigDSIGN, si
 import Cardano.Crypto.DSIGN.Ed25519 (Ed25519DSIGN)
 import Cardano.Crypto.Hash (hashFromBytes, hashToBytes)
 import Cardano.Crypto.Seed (mkSeedFromBytes)
-import Cardano.KERI.AID.Application (activeTokenName)
 import Cardano.KERI.AID.Blake3.Checkpoint (blake3Hash)
 import Cardano.KERI.AID.Checkpoint.Advance (AdvanceEvidence (..))
 import Cardano.KERI.AID.Checkpoint.BountyCommitment (
@@ -111,9 +110,8 @@ import Cardano.KERI.AID.Checkpoint.Value (
     withValue,
  )
 import Cardano.KERI.AID.Checkpoint.Wire (advanceEvidenceData, advanceSpendRedeemerData, asPlcData, convictObserverRedeemerData, convictSpendRedeemerData, freezeEvidenceData)
-import Cardano.KERI.AID.E2E.Datum (extractDatum, mkInlineDatum)
+import Cardano.KERI.AID.E2E.Datum (extractDatum)
 import Cardano.KERI.AID.E2E.Rejection (ledgerRejection, refuseSpentInterval)
-import Cardano.KERI.AID.E2E.Script (scriptHashBytes)
 import Cardano.KERI.AID.Migration.Types (OutputRef (..))
 import Cardano.KERI.Deployment.KEL (InceptionExport (..), inceptionFromEvent)
 import Cardano.KERI.Deployment.RefusalAt (Verdict (..), purposeName, verdictAt)
@@ -121,7 +119,7 @@ import Cardano.KERI.Deployment.Registry.Transaction.Balance (mintingIndex, scrip
 import Cardano.KERI.Deployment.Registry.Transaction.Checkpoint qualified as Tx
 import Cardano.KERI.Deployment.Registry.Transaction.Register qualified as Tx
 import Cardano.KERI.Deployment.Registry.Transaction.Registration qualified as Tx
-import Cardano.KERI.Deployment.Registry.Transaction.Types (ValidityPlan (..))
+import Cardano.KERI.Deployment.Registry.Transaction.Types (ValidityPlan (..), activeTokenName)
 import Cardano.Ledger.Address (
     AccountAddress (..),
     AccountId (..),
@@ -194,6 +192,7 @@ import KERI.CESR (Primitive (..), parsePrimitive)
 import Lens.Micro ((&), (.~), (^.))
 import Paths_cardano_keri (getDataFileName)
 import PlutusCore.Data qualified as PLC
+import Singular.Registry.TxBuilder.Internal (mkInlineDatum, scriptHashBytes)
 
 roleAddress :: CheckpointEnv -> Role -> Addr
 roleAddress env Active =

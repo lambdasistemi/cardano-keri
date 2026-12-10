@@ -49,15 +49,17 @@ gate() {
     run() { "$@" >"$cap/out" 2>"$cap/err"; run_code=$?; mapfile -t err_lines <"$cap/err"; }
     tree_digest() { (cd "$work" && find . -type f | LC_ALL=C sort | while read -r f; do printf '%s %s\n' "$f" "$(sha256sum <"$f")"; done; find . | LC_ALL=C sort) | sha256sum; }
 
-    # deploy ends as Singular's write ends: one JSON receipt on standard output, the class's exit status (10, a client refusal), nothing but the
-    # banner on standard error. The valid line names a blueprint that is not there, and the receipt says so: the command, the outcome and the
-    # path given, at the output boundary, in a file of its own (the captures are files, not substitutions).
-    deploy_receipt_is_the_refusal() {
+    # a command ends as Singular's write ends: one JSON receipt on standard output, the class's exit status (10, a client refusal), nothing but the
+    # banner on standard error. The valid line names a blueprint that is not there, and the receipt says so: the command, the outcome, the path given and
+    # the sentence that nothing was submitted, at the output boundary, in a file of its own (the captures are files, not substitutions).
+    receipt_is_the_refusal() {
+        local verb=$1
         [[ $run_code -eq 10 ]] || return 1
-        [[ $(grep -c '^{$' "$cap/out") == 1 && $(grep -c '^}$' "$cap/out") == 1 && $(grep -c . "$cap/out") == 5 ]] || return 1
-        grep -qx '    "command": "registry deploy",' "$cap/out" || return 1
+        [[ $(grep -c '^{$' "$cap/out") == 1 && $(grep -c '^}$' "$cap/out") == 1 && $(grep -c . "$cap/out") == 6 ]] || return 1
+        grep -qx "    \"command\": \"registry $verb\"," "$cap/out" || return 1
         grep -qx '    "outcome": "client-refusal",' "$cap/out" || return 1
-        grep -qF -- "    \"reason\": \"$work/plutus.json: " "$cap/out" || return 1
+        grep -qF -- "    \"reason\": \"blueprint-unreadable: $work/plutus.json: " "$cap/out" || return 1
+        grep -qx '    "spend": "nothing was submitted; nothing was spent"' "$cap/out" || return 1
         [[ ${#err_lines[@]} -eq 1 && ${err_lines[0]} == "ckeri: not for mainnet" ]]
     }
 
@@ -65,19 +67,12 @@ gate() {
         local verb=$1 line
         mapfile -d '' line < <(native "$verb")
         run "$ckeri" "${line[@]}" --wallet-skey payment.skey "${provider[@]}"
-        if [[ $verb == deploy ]]; then
-            if deploy_receipt_is_the_refusal; then
-                printf 'ok   deploy: the valid native line gets past the reader to the blueprint read and ends as a client refusal receipt, exit 10\n'
-                return 0
-            fi
-            fail "deploy: the valid native line does not end as the client-refusal receipt naming the blueprint (exit $run_code): $(head -c 300 "$cap/out" | tr '\n' ' ') | ${err_lines[*]:-}"
-            return 1
+        if receipt_is_the_refusal "$verb"; then
+            printf 'ok   %s: the valid native line gets past the reader to the blueprint read and ends as a client refusal receipt, exit 10\n' "$verb"
+            return 0
         fi
-        if [[ $run_code -eq 2 || $run_code -eq 127 ]] || grep -qE "Missing option|Invalid option|is not a flag ckeri reads" "$cap/err" || ! grep -q -- "$work/plutus.json" "$cap/err"; then
-            fail "$verb: the valid native line does not get past the reader to the blueprint read (exit $run_code): ${err_lines[0]:-}"
-            return 1
-        fi
-        printf 'ok   %s: the valid native line gets past the reader to its first read\n' "$verb"
+        fail "$verb: the valid native line does not end as the client-refusal receipt naming the blueprint (exit $run_code): $(head -c 300 "$cap/out" | tr '\n' ' ') | ${err_lines[*]:-}"
+        return 1
     }
 
     # refused <verb> <name> <first-line-text> <extra...>
@@ -267,19 +262,15 @@ for a in "$@"; do
 done
 if [[ $mode == startup-fails ]]; then echo "startup error" >&2; exit 127; fi
 echo "ckeri: not for mainnet" >&2
-if [[ $verb == deploy ]]; then
-    command="registry deploy"; outcome=client-refusal; path=$blueprint
-    [[ $mode == deploy-wrong-command ]] && command="registry register"
-    [[ $mode == deploy-wrong-outcome ]] && outcome=success
-    [[ $mode == deploy-wrong-path ]] && path=/elsewhere/plutus.json
-    receipt=$(printf '{\n    "command": "%s",\n    "outcome": "%s",\n    "reason": "%s: withBinaryFile: does not exist (No such file or directory)"\n}' "$command" "$outcome" "$path")
-    if [[ $mode == deploy-receipt-on-stderr ]]; then echo "$receipt" >&2; else echo "$receipt"; fi
-    [[ $mode == deploy-two-documents ]] && echo "$receipt"
-    [[ $mode == deploy-wrong-exit ]] && exit 1
-    exit 10
-fi
-echo "ckeri: cannot read $blueprint" >&2
-exit 1
+command="registry $verb"; outcome=client-refusal; path=$blueprint
+[[ $mode == deploy-wrong-command ]] && command="registry nothing"
+[[ $mode == deploy-wrong-outcome ]] && outcome=success
+[[ $mode == deploy-wrong-path ]] && path=/elsewhere/plutus.json
+receipt=$(printf '{\n    "command": "%s",\n    "outcome": "%s",\n    "reason": "blueprint-unreadable: %s: no such file",\n    "spend": "nothing was submitted; nothing was spent"\n}' "$command" "$outcome" "$path")
+if [[ $mode == deploy-receipt-on-stderr ]]; then echo "$receipt" >&2; else echo "$receipt"; fi
+[[ $mode == deploy-two-documents ]] && echo "$receipt"
+[[ $mode == deploy-wrong-exit ]] && exit 1
+exit 10
 FAKE
 }
 

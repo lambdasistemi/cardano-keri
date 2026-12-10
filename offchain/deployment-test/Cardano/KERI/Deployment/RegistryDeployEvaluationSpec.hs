@@ -12,8 +12,6 @@ refused neighbours that differ from it by one thing, each refused at a named pur
 -}
 module Cardano.KERI.Deployment.RegistryDeployEvaluationSpec (spec) where
 
-import Cardano.KERI.AID.Application (stateDatumData)
-import Cardano.KERI.AID.E2E.Datum (mkInlineDatum)
 import Cardano.KERI.Deployment.LedgerEvaluation (
     Purpose (..),
     accepts,
@@ -24,8 +22,8 @@ import Cardano.KERI.Deployment.LedgerEvaluation (
     parameters,
     withMint,
  )
-import Cardano.KERI.Deployment.Registry.Transaction.Fold (registryRootOf)
 import Cardano.KERI.Deployment.Registry.Transaction.Types (Payer (..), RegistryDeployment, applicationPolicyId, statePolicyId)
+import Cardano.KERI.Deployment.RegistryBookingChain (registryRootOf)
 import Cardano.KERI.Deployment.RegistryBookingShapeSpec (genesisOf)
 import Cardano.KERI.Deployment.RegistryTransactionsSpec (attestedDeployment, walletOf)
 import Cardano.Ledger.Api.Tx (bodyTxL)
@@ -43,6 +41,8 @@ import Data.Map.Strict qualified as Map
 import Data.Sequence.Strict qualified as StrictSeq
 import Data.Set qualified as Set
 import Lens.Micro ((%~), (&), (.~), (^.))
+import Singular.Registry.TxBuilder.Internal (mkInlineDatum)
+import Singular.State.Records (stateDatum)
 import Test.Hspec (Spec, describe, it, shouldBe, shouldSatisfy)
 
 -- | The registry, its genesis, and what the ledger resolves the genesis against: the template, the two scripts, the seed and the wallet's outputs.
@@ -90,7 +90,7 @@ spec = describe "#559 the genesis of a registry, evaluated by the ledger" $ do
             params
             chain
             tx
-            (\t -> t & bodyTxL . outputsTxBodyL %~ onFirst (datumTxOutL .~ mkInlineDatum (stateDatumData (registryRootOf [BS.replicate 32 0x77] []))))
+            (\t -> t & bodyTxL . outputsTxBodyL %~ onFirst (datumTxOutL .~ mkInlineDatum (stateDatum (registryRootOf [BS.replicate 32 0x77] []))))
             (\t -> map (^. datumTxOutL) (toList (t ^. bodyTxL . outputsTxBodyL)))
             [Minting (statePolicyId registry)]
             [Minting (applicationPolicyId registry)]

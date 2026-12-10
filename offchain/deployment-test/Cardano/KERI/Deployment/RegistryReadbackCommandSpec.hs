@@ -1,3 +1,4 @@
+{-# LANGUAGE LambdaCase #-}
 {-# LANGUAGE OverloadedStrings #-}
 {-# OPTIONS_GHC -Wno-incomplete-record-updates #-}
 
@@ -22,7 +23,7 @@ import Cardano.KERI.CLI (Instructions (..), runInstructionsWith)
 import Cardano.KERI.Deployment.AdvanceAttestationScripts (AdvanceAttestation (..))
 import Cardano.KERI.Deployment.KEL (InceptionExport (..), StreamEvent (..), parseInceptionExport, replayJointExport, streamEvents)
 import Cardano.KERI.Deployment.Registry (RegistryScripts (..))
-import Cardano.KERI.Deployment.Registry.Advance (AdvanceRequest (..), Advanced (..), advanceRegistration)
+import Cardano.KERI.Deployment.Registry.Advance (AdvanceRequest (..), Advanced (..), WriterMissing (..), advanceRegistration)
 import Cardano.KERI.Deployment.Registry.Chain (RegistryRuntime (..), deriveRecordedDeployment, txInOfReference)
 import Cardano.KERI.Deployment.Registry.Command.Common (RegistryResolver)
 import Cardano.KERI.Deployment.Registry.Command.Read (KoiosReadOpener, RegistryReadMode (..), registryReadMode)
@@ -31,10 +32,8 @@ import Cardano.KERI.Deployment.Registry.Files (
     ReferenceRecord (..),
     ScriptReference (..),
  )
-import Cardano.KERI.Deployment.Registry.Fold (FoldDone (..), FoldInput (..), foldBookedRequest)
-import Cardano.KERI.Deployment.Registry.Readback (Acquirer (..), readCheckpoint, verifyInstalledWriter, writerOf)
+import Cardano.KERI.Deployment.Registry.Readback (Acquirer (..), Link (..), LinkFailure (..), readCheckpoint, verifyInstalledWriter, writerOf)
 import Cardano.KERI.Deployment.Registry.Register (Registered (..), registerRegistration)
-import Cardano.KERI.Deployment.Registry.Snapshot (Snapshot (..))
 import Cardano.KERI.Deployment.Registry.Transaction.Types (RegistryDeployment (..))
 import Cardano.KERI.Deployment.Registry.Write (registryToken)
 import Cardano.KERI.Deployment.RegistryBookingChain qualified as Chain
@@ -59,21 +58,21 @@ import Cardano.KERI.Deployment.RegistryReadbackSpec (
     topsUp,
     worldOf,
  )
+import Cardano.KERI.Deployment.RegistrySingularFold (foldedOrFail)
 import Cardano.KERI.Deployment.RegistryTokenFixture (trapResolver)
 import Cardano.KERI.Deployment.RegistryTransactionsSpec (producedBy)
-import Cardano.KERI.Deployment.Script (Observers (..), ScriptArtifact (..), loadBlueprint, scriptHashBytes)
+import Cardano.KERI.Deployment.Script (Observers (..), ScriptArtifact (..), loadBlueprint)
+import Cardano.KERI.Deployment.Script qualified as Script
 import Cardano.KERI.Deployment.TransactionRuntime (renderTransactionId)
 import Cardano.KERI.TestSupport.Capture (capturing)
 import Cardano.Ledger.Api.Tx (bodyTxL)
 import Cardano.Ledger.Api.Tx.Body (inputsTxBodyL)
 import Cardano.Ledger.Api.Tx.Out (valueTxOutL)
-import Cardano.Ledger.BaseTypes (TxIx (..))
 import Cardano.Ledger.Binary (serialize')
 import Cardano.Ledger.Conway (ConwayEra)
 import Cardano.Ledger.Core (eraProtVerHigh)
 import Cardano.Ledger.Hashes (ScriptHash (..))
 import Cardano.Ledger.Mary.Value (AssetName (..), MaryValue (..), MultiAsset (..), PolicyID (..))
-import Cardano.Ledger.TxIn (TxIn (..))
 import Cardano.Node.Client.Provider (SlotNo (..))
 import Control.Exception (try)
 import Control.Monad (forM_)
@@ -101,8 +100,9 @@ import PlutusCore.Data qualified as PLC
 import Singular.Provider.Koios.Wire qualified as Wire
 import Singular.Registry.Address (renderRegistryAddress)
 import Singular.Registry.Evidence (Evidenced (..), NoWitness)
-import Singular.Registry.LedgerProvider (Asset, ChainPoint (..), HistoricalTransaction (..), InclusionStatus (..), OutputQuery (..), ReadFailure (..), Session (..))
+import Singular.Registry.LedgerProvider (Asset, ChainPoint (..), HistoricalTransaction (..), HistoryFailure (..), InclusionStatus (..), OutputQuery (..), ReadFailure (..), Session (..))
 import Singular.Registry.StateToken (parseStateToken, renderStateToken)
+import Singular.Registry.TxBuilder.Internal (scriptHashBytes)
 import System.Environment (getEnv)
 import System.Exit (ExitCode (..))
 import System.FilePath ((</>))
@@ -130,7 +130,8 @@ spec = describe "ckeri checkpoint and ckeri status over the rebuilt registry" $ 
                     beforeEvent event = fst (BS.breakSubstring (streamRaw event) bytes)
                 blueprintFile <- getEnv "KERI_ATTESTED_BLUEPRINT"
                 booked <- registerRegistration runtime (const (pure ())) (Chain.registerRequestOf world opening) >>= either (fail . show) pure
-                folded <- foldBookedRequest runtime (const (pure ())) (FoldInput blueprint identity record (registeredOutput booked) (Snapshot "empty" [] []) Chain.folderAddress) >>= either (fail . show) pure
+                _ <- foldedOrFail world (registeredOutput booked)
+                delivered <- Chain.checkpointHolding world (Chain.keyOf opening) >>= \case [one] -> pure one; other -> fail ("not one delivered holding: " <> show (length other))
                 registry <- either (fail . show) pure (deriveRecordedDeployment blueprint identity record)
                 let sessionWith transform ref = do
                         txs <- Chain.accepted world
@@ -167,7 +168,7 @@ spec = describe "ckeri checkpoint and ckeri status over the rebuilt registry" $ 
                         (code, out, _) <- probe "checkpoint" ref offered
                         code `shouldBe` ExitFailure 1
                         out `shouldSatisfy` (not . ("qualified-prefix: verified" `isInfixOf`))
-                    foldedRef = TxIn (doneFold folded) (TxIx 0)
+                    foldedRef = fst delivered
                 verifies foldedRef (beforeEvent handover)
                 refuses foldedRef bytes
                 advanced <- advanceRegistration runtime (const (pure ())) (AdvanceRequest blueprint identity record (inceptionAid opening) bytes (const (pure (Right [streamRaw initial]))) walletAddress Nothing) >>= either (fail . show) pure
@@ -199,6 +200,11 @@ spec = describe "ckeri checkpoint and ckeri status over the rebuilt registry" $ 
                 verifyInstalledWriter registry genuineSession configurationRef readback claimed tip >>= (`shouldBe` Right ())
                 strippedSession <- sessionWith stripped (advancedSuccessor final)
                 verifyInstalledWriter registry strippedSession configurationRef readback claimed tip >>= (`shouldSatisfy` either ("registry-bound token" `isInfixOf`) (const False))
+                -- the history of the active token cannot be served: the read says what it said before an outage was told apart from an absence, word for word
+                let outage = HistoryReadFailure (BackendReadFailure "the provider is down")
+                    downSession = genuineSession{history = \_ _ -> pure (Left outage)}
+                verifyInstalledWriter registry downSession configurationRef readback claimed tip
+                    >>= (`shouldBe` Left (show (NoProducingTransaction (show AtFoldTransaction <> ": " <> show (ProviderRefused AtFoldTransaction (show outage))))))
             _ -> expectationFailure "expected the controlled inception and two rotations"
     it "reads a registry of the deployed generation and refuses protected qualification of its state" $ do
         artifact <- getEnv "KERI_CHECKPOINT_BLUEPRINT"
@@ -591,7 +597,7 @@ withFiles w use = do
                 , recordState = ScriptReference (OutputReference (BS.replicate 32 0x63) 0) (rlStatePolicy (riRelease identity))
                 , recordAttestation = reference 0x64
                 , recordHashProof = reference 0x65
-                , recordChunkCertificate = ScriptReference (OutputReference (BS.replicate 32 0x6c) 0) . scriptHashBytes . artifactScriptHash <$> observerChunkCertificate (scriptsObservers (deploymentScripts registry))
+                , recordChunkCertificate = ScriptReference (OutputReference (BS.replicate 32 0x6c) 0) . Script.scriptHashBytes . artifactScriptHash <$> observerChunkCertificate (scriptsObservers (deploymentScripts registry))
                 , recordCheckpoint = ScriptReference (OutputReference (BS.replicate 32 0x66) 0) (riCheckpointValidator identity)
                 , recordFactPolicy = ScriptReference (OutputReference (BS.replicate 32 0x6a) 0) . scriptHashBytes . artifactScriptHash . attestationFact <$> deploymentPolicies registry
                 , recordChangePolicy = ScriptReference (OutputReference (BS.replicate 32 0x6b) 0) . scriptHashBytes . artifactScriptHash . attestationChange <$> deploymentPolicies registry

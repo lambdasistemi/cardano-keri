@@ -28,17 +28,18 @@ module E2E.Registry.InstalledDeploy (
 import Cardano.Crypto.DSIGN (SignKeyDSIGN, rawSerialiseSignKeyDSIGN)
 import Cardano.Crypto.DSIGN.Ed25519 (Ed25519DSIGN)
 import Cardano.Crypto.Hash (hashFromBytes, hashToBytes)
-import Cardano.KERI.AID.Application (ApplicationParameters (..), OutputReference (..), RegistrationData (..), configurationTokenName, stateDatumData, stateTokenName)
+import Cardano.KERI.AID.Application (ApplicationParameters (..), OutputReference (..), RegistrationData (..))
 import Cardano.KERI.AID.Application.StateTemplate (stateTemplate)
 import Cardano.KERI.AID.Checkpoint.Datum (CheckpointDatum (..), rotatedLive)
 import Cardano.KERI.AID.Checkpoint.Deposit (BondOption (..))
 import Cardano.KERI.AID.Checkpoint.FreezeBond (Role (..))
 import Cardano.KERI.AID.Checkpoint.Registration (RegistrationEvidence (..))
 import Cardano.KERI.AID.Consumer qualified as Consumer
-import Cardano.KERI.AID.E2E.Datum (extractDatum, mkInlineDatum, rawInlineData)
+import Cardano.KERI.AID.E2E.Datum (extractDatum)
 import Cardano.KERI.AID.E2E.DevnetTerms (checkpointJourneyTerms, checkpointValiditySlots, devnetTerms)
 import Cardano.KERI.AID.E2E.EvaluationParity (evaluationsOf)
-import Cardano.KERI.AID.E2E.Script (ScriptArtifact (..), loadBlueprint, mkCageScript, scriptHashBytes)
+import Cardano.KERI.AID.E2E.RegistrationFold (registryProof)
+import Cardano.KERI.AID.E2E.Script (ScriptArtifact (..), loadBlueprint)
 import Cardano.KERI.AID.Release qualified as Rel
 import Cardano.KERI.Deployment.AdvanceAttestationScripts (AdvanceAttestation (..))
 import Cardano.KERI.Deployment.KEL (InceptionExport (..), RotationExport (..), parseInceptionExport)
@@ -49,10 +50,9 @@ import Cardano.KERI.Deployment.Registry.Derivation (deriveDeployment, koiosDeriv
 import Cardano.KERI.Deployment.Registry.Files qualified as Files
 import Cardano.KERI.Deployment.Registry.Transaction.Checkpoint qualified as Tx
 import Cardano.KERI.Deployment.Registry.Transaction.Deploy qualified as Tx
-import Cardano.KERI.Deployment.Registry.Transaction.Fold (registryProof)
 import Cardano.KERI.Deployment.Registry.Transaction.Registration (Booking (..))
 import Cardano.KERI.Deployment.Registry.Transaction.Registration qualified as Tx
-import Cardano.KERI.Deployment.Registry.Transaction.Types (ValidityPlan (..))
+import Cardano.KERI.Deployment.Registry.Transaction.Types (ValidityPlan (..), configurationTokenName, scriptOfProgram)
 import Cardano.KERI.Deployment.Registry.Transaction.Types qualified as Tx
 import Cardano.KERI.Deployment.Script (CheckpointTerms (..))
 import Cardano.KERI.Deployment.SingularFunding (singularFundingRules)
@@ -119,6 +119,9 @@ import PlutusCore.Data (Data (..))
 import Singular.CLI.FlagGroup (Signer (..))
 import Singular.Registry.LedgerProvider (Asset)
 import Singular.Registry.StateToken (parseStateToken)
+import Singular.Registry.TxBuilder.Internal (mkInlineDatum, scriptHashBytes)
+import Singular.State.Assemble (inlineDatumOf)
+import Singular.State.Records (stateDatum)
 import System.Directory qualified as Dir
 import System.Environment (getEnvironment, lookupEnv, setEnv, unsetEnv)
 import System.Exit (ExitCode (..))
@@ -424,7 +427,7 @@ attestedDeployJourney _startedAt socket lsq ltxs = do
     -- pinned blueprint, and reads the rest from the chain: the identity and the ten references must be those the files hold
     token <- stateTokenOfReceipt out
     access <- derivationKoiosAccess socket
-    opened <- openKoios (\_ -> pure ()) access >>= either (fail . renderKoiosStartFailure) pure
+    opened <- openKoios (pure []) access >>= either (fail . renderKoiosStartFailure) pure
     (derivedIdentity, derivedRecord) <- deriveDeployment (koiosDerivationAccess opened) blueprint token >>= either (fail . renderDerivationRefusal) pure
     unless (derivedIdentity == identity) $
         fail ("the derived release identity is not the deployed one:\n" <> show derivedIdentity <> "\n" <> show identity)
@@ -441,7 +444,7 @@ attestedDeployJourney _startedAt socket lsq ltxs = do
             let ix = txInOfReference (Files.scriptOutput reference)
             found <- withinSecs 30 (label <> ": query") (queryUTxOByTxIn provider (Set.singleton ix))
             out' <- requireJust (label <> ": the output the record names is not on the node") (Map.lookup ix found)
-            unless (out' ^. referenceScriptTxOutL == SJust (mkCageScript (artifactProgram artifact))) $
+            unless (out' ^. referenceScriptTxOutL == SJust (scriptOfProgram (artifactProgram artifact))) $
                 fail (label <> ": the output the record names does not hold the script the library derives")
             unless (Files.scriptHash reference == scriptHashBytes (artifactScriptHash artifact)) $
                 fail (label <> ": the hash the record states is not the hash of the derived script")
@@ -673,7 +676,7 @@ registryDeployJourney timing startedAt socket lsq ltxs = do
         $ \(label, (_, out'), script) ->
             unless (out' ^. referenceScriptTxOutL == SJust script) $
                 fail (label <> ": the output the record names does not hold the script")
-    unless (holdsRegistryToken env0 (stateTokenName (registrySeed env0)) (snd stateOut)) $
+    unless (holdsRegistryToken env0 (seedName (registrySeed env0)) (snd stateOut)) $
         fail "the registry state output does not hold the state token"
     unless (hasAsset (applicationPolicy env0) (configurationTokenName (registryIdentity env0)) (snd configurationOut)) $
         fail "the configuration record does not hold the configuration token"
@@ -767,7 +770,7 @@ registryDeployJourney timing startedAt socket lsq ltxs = do
     unless (holdsRegistrationToken env fixture checkpointOut) $
         fail "the delivered checkpoint does not hold the active token of its AID"
     (_, stateAfter) <- currentState env
-    unless (rawInlineData stateAfter == Just (stateDatumData (snd (registryProof [] [] key)))) $
+    unless (inlineDatumOf stateAfter == Just (stateDatum (snd (registryProof [] [] key)))) $
         fail "the registry's root is not the root of the one registered key"
     deployerFolded <- walletLovelace provider genesisAddr
     folderAfter <- walletLovelace provider folderAddress

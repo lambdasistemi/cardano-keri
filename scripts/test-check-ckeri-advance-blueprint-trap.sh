@@ -47,33 +47,36 @@ while [[ $# -gt 0 ]]; do
   case "$1" in --blueprint) blueprint="$2"; shift ;; --koios-url) url="$2"; shift ;; --state-token) token="$2"; shift ;; esac
   shift
 done
-say() { echo "ckeri: $*" >&2; }
-nothing() { echo "nothing was submitted; nothing was spent" >&2; }
+say() { reason="$*"; }
+nothing() { :; }
+# a refusal of the command is the receipt on standard output, with the status of its class (10 for a client refusal)
+receipt() { printf '{"command":"registry advance","outcome":"client-refusal","reason":"%s","spend":"nothing was submitted; nothing was spent"}\n' "$reason"; }
 post() { curl -s -X POST "$url/$1" -d '{}'; }
 refuse() { # exit-status words
   local status="$1"; shift
-  if [[ "$mode" == silent ]]; then say "advance: something went wrong"; exit "$status"; fi
-  say "$*"; nothing
+  if [[ "$mode" == silent ]]; then echo "ckeri: advance: something went wrong" >&2; exit "$status"; fi
+  say "$*"; nothing; receipt
   if [[ "$mode" == submits ]]; then post submittx >/dev/null; fi
   exit "$status"
 }
 [[ "$mode" != reads-first ]] || post asset_info >/dev/null
-[[ -n "$blueprint" ]] || { say "missing --blueprint"; exit 2; }
-[[ "$token" =~ ^[0-9a-f]+\.[0-9a-f]+$ ]] || { say "--state-token a state token is POLICY.NAME"; exit 2; }
-[[ -r "$blueprint" ]] || refuse 1 "blueprint-unreadable: $blueprint"
+[[ -n "$blueprint" ]] || { echo "ckeri: missing --blueprint" >&2; exit 2; }
+[[ "$token" =~ ^[0-9a-f]+\.[0-9a-f]+$ ]] || { echo "ckeri: --state-token a state token is POLICY.NAME" >&2; exit 2; }
+[[ -r "$blueprint" ]] || refuse 10 "blueprint-unreadable: $blueprint"
 body="$(cat "$blueprint")"
-[[ "$body" == blueprint || "$body" == "{}" ]] || refuse 1 "blueprint-invalid: not a blueprint"
+[[ "$body" == blueprint || "$body" == "{}" ]] || refuse 10 "blueprint-invalid: not a blueprint"
 minted="$(post asset_info)"
-[[ "$minted" != "[]" ]] || refuse 1 "advance: registry-unresolved: the chain holds no mint record of the state token"
+[[ "$minted" != "[]" ]] || refuse 10 "advance: registry-unresolved: the chain holds no mint record of the state token"
 post tx_info >/dev/null; post tx_cbor >/dev/null
 registry=deployed; [[ "$token" == aa.bb ]] && registry=attested
 generation=deployed; [[ "$body" == blueprint ]] && generation=attested
 if [[ "$mode" == accepts-mismatch ]]; then :
 elif [[ "$registry" != "$generation" || "$mode" == refuses-matching ]]; then
-  refuse 1 "advance: registry-predates-attestation: the blueprint given with --blueprint derives state policy aa while the token's state policy is bb"
+  refuse 10 "advance: registry-predates-attestation: the blueprint given with --blueprint derives state policy aa while the token's state policy is bb"
 fi
 post utxo_info >/dev/null
-say "the provider could not be read"; exit 1
+printf '{"command":"registry advance","outcome":"node-unavailable","reason":"the provider could not be read","spend":"nothing was submitted; nothing was spent"}\n'
+exit 12
 EOF
 chmod +x "$stand/deployment-tests" "$stand/ckeri"
 echo blueprint >"$stand/blueprint.json"

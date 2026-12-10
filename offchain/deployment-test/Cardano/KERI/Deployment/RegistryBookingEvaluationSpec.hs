@@ -26,7 +26,6 @@ module Cardano.KERI.Deployment.RegistryBookingEvaluationSpec (spec) where
 
 import Cardano.KERI.AID.Application (Action (..), actionData)
 import Cardano.KERI.AID.Checkpoint.Wire (bookingAttestationIssueData)
-import Cardano.KERI.AID.E2E.Datum (mkInlineDatum)
 import Cardano.KERI.Deployment.KEL (InceptionExport (..))
 import Cardano.KERI.Deployment.LedgerEvaluation (
     Judgement (..),
@@ -47,7 +46,7 @@ import Cardano.KERI.Deployment.LedgerEvaluation (
 import Cardano.KERI.Deployment.RefusalAt (Verdict (..), evaluationRefusedAt, renderEvaluationFailure, requireRefusedAt, verdictAt)
 import Cardano.KERI.Deployment.Registry (RegistryScripts (..), registryInitialFloor, registryMinimumDeposit)
 import Cardano.KERI.Deployment.Registry.Transaction.Balance (mintingIndex)
-import Cardano.KERI.Deployment.Registry.Transaction.Registration (Booking (..))
+import Cardano.KERI.Deployment.Registry.Transaction.Registration (Booking (..), deliveredHolding)
 import Cardano.KERI.Deployment.Registry.Transaction.Return (burnAttestations, returnRequests, returnRequestsBurning)
 import Cardano.KERI.Deployment.Registry.Transaction.Types (Payer (..), RegistryDeployment (..), RegistryReferences (..), ValidityPlan (..), applicationPolicyId, attestationPolicyId, statePolicyId)
 import Cardano.KERI.Deployment.RegistryBookingShapeSpec (
@@ -55,6 +54,8 @@ import Cardano.KERI.Deployment.RegistryBookingShapeSpec (
     applicationBytes,
     claimsOf,
     double,
+    firstRecord,
+    foldChain,
     foldOf,
     publish,
     redeemerOf,
@@ -94,6 +95,7 @@ import Data.Set qualified as Set
 import Data.Word (Word32)
 import Lens.Micro ((%~), (&), (.~), (^.))
 import PlutusCore.Data qualified as PLC
+import Singular.Registry.TxBuilder.Internal (mkInlineDatum)
 import Test.Hspec (Spec, anyIOException, describe, it, shouldBe, shouldNotBe, shouldSatisfy, shouldThrow)
 
 -- | What the ledger resolves the transaction's inputs and references against.
@@ -285,12 +287,12 @@ spec = describe "#559 the booking transaction, evaluated by the ledger" $ do
             params <- parameters
             s <- scenarioWith publish single
             tx <- foldOf s
-            foldNegative params s tx (bodyTxL . outputsTxBodyL %~ onFirst (coinTxOutL %~ (<> Coin 1))) outputsOfTx
+            foldNegative params s tx (bodyTxL . outputsTxBodyL %~ onHolding s (coinTxOutL %~ (<> Coin 1))) outputsOfTx
         it "is refused at the application when the holding carries another datum" $ do
             params <- parameters
             s <- scenarioWith publish single
             tx <- foldOf s
-            foldNegative params s tx (bodyTxL . outputsTxBodyL %~ onFirst (datumTxOutL .~ mkInlineDatum (PLC.B "another datum"))) outputsOfTx
+            foldNegative params s tx (bodyTxL . outputsTxBodyL %~ onHolding s (datumTxOutL .~ mkInlineDatum (PLC.B "another datum"))) outputsOfTx
         it "is refused at the application when it donates nothing to the treasury" $ do
             params <- parameters
             s <- scenarioWith publish single
@@ -573,12 +575,14 @@ replaceRedeemer ::
 replaceRedeemer position new (Redeemers redeemers) =
     Redeemers (Map.adjust (\(_, units) -> (Data new, units)) (ConwayMinting (AsIx position)) redeemers)
 
--- | What the ledger resolves a fold against: the registry's references and state and the booking's outputs.
-foldChain :: Scenario -> Map TxIn (TxOut ConwayEra)
-foldChain s = Map.fromList (toList (producedBy (scBooking s))) <> chainOf s
-
 -- | An edit of the first of a sequence.
 onFirst :: (a -> a) -> StrictSeq.StrictSeq a -> StrictSeq.StrictSeq a
 onFirst edit outputs = case toList outputs of
     first : rest -> StrictSeq.fromList (edit first : rest)
     [] -> outputs
+
+{- | An edit of the output a fold pays the registration's holding to: the one equal to the holding the registry commits to.
+Singular's fold does not put the holding first, so it is found by what it is.
+-}
+onHolding :: Scenario -> (TxOut ConwayEra -> TxOut ConwayEra) -> StrictSeq.StrictSeq (TxOut ConwayEra) -> StrictSeq.StrictSeq (TxOut ConwayEra)
+onHolding s edit = fmap (\out -> if out == deliveredHolding (scRegistry s) (firstRecord s) then edit out else out)

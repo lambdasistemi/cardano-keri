@@ -156,53 +156,56 @@ run_advance() {
     >"$workspace/$name.out" 2>"$workspace/$name.err"
   code=$?
   sleep 0.3
+  # a refusal of the command is the receipt on standard output, with the exit status of its class; the texts are looked for in it and on standard error
+  cat "$workspace/$name.out" "$workspace/$name.err" >"$workspace/$name.said"
   reads="$(grep -c . "$workspace/requests.log")"
   writes="$(grep -ci 'submit' "$workspace/requests.log")"
   unanswered="$(grep -c ' refused$' "$workspace/requests.log")"
   note "case $name: exit $code, requests $reads ($(sed 's/^POST //; s/ answered//; s/ refused/ (refused)/' "$workspace/requests.log" | tr '\n' ',' | sed 's/,$//')), submissions $writes"
-  sed 's/^/    stderr: /' "$workspace/$name.err" | head -8
+  sed "s/^/    stdout: /" "$workspace/$name.out" | head -8
+  sed "s/^/    stderr: /" "$workspace/$name.err" | head -8
   [[ "$code" == "$expected_exit" ]] || fail "$name: exit $code, expected $expected_exit"
   [[ "$writes" -eq 0 ]] || fail "$name: $writes request(s) to the submission endpoint"
   if grep -qi "bundle\|submitted tx\|transaction id" "$workspace/$name.out"; then fail "$name: the command printed a built or submitted transaction"; fi
   case "$expectation" in
     past)
       grep -q "^POST utxo_info" "$workspace/requests.log" || fail "$name: the command did not get past the generation decision (no read of the registry's references)"
-      grep -q "registry-predates-attestation\|registry-unresolved\|deployment-refused" "$workspace/$name.err" && fail "$name: refused as a deployment mismatch though the inputs match"
+      grep -q "registry-predates-attestation\|registry-unresolved\|deployment-refused" "$workspace/$name.said" && fail "$name: refused as a deployment mismatch though the inputs match"
       ;;
     refused-after-reads)
       [[ "$reads" -eq 3 && "$unanswered" -eq 0 ]] || fail "$name: expected exactly the three reads that decide the generation, all answered; saw $reads ($unanswered refused)"
-      grep -q "$expected_text" "$workspace/$name.err" || fail "$name: the diagnostic does not say '$expected_text'"
-      grep -q -- "--blueprint" "$workspace/$name.err" && grep -q "derives state policy" "$workspace/$name.err" && grep -q "token.s state policy is" "$workspace/$name.err" || fail "$name: the refusal does not say what the chain shows (the blueprint, the state policy it derives, the token's)"
-      if grep -q "deployed again" "$workspace/$name.err"; then fail "$name: the refusal tells the operator to redeploy"; fi
-      grep -q "nothing was submitted; nothing was spent" "$workspace/$name.err" || fail "$name: the refusal does not say that nothing was submitted or spent"
+      grep -q "$expected_text" "$workspace/$name.said" || fail "$name: the diagnostic does not say '$expected_text'"
+      grep -q -- "--blueprint" "$workspace/$name.said" && grep -q "derives state policy" "$workspace/$name.said" && grep -q "token.s state policy is" "$workspace/$name.said" || fail "$name: the refusal does not say what the chain shows (the blueprint, the state policy it derives, the token's)"
+      if grep -q "deployed again" "$workspace/$name.said"; then fail "$name: the refusal tells the operator to redeploy"; fi
+      grep -q "nothing was submitted; nothing was spent" "$workspace/$name.said" || fail "$name: the refusal does not say that nothing was submitted or spent"
       ;;
     refused-after-one-read)
       [[ "$reads" -eq 1 && "$unanswered" -eq 0 ]] || fail "$name: expected the one read of the mint record; saw $reads ($unanswered refused)"
-      grep -q "$expected_text" "$workspace/$name.err" || fail "$name: the diagnostic does not say '$expected_text'"
-      grep -q "nothing was submitted; nothing was spent" "$workspace/$name.err" || fail "$name: the refusal does not say that nothing was submitted or spent"
+      grep -q "$expected_text" "$workspace/$name.said" || fail "$name: the diagnostic does not say '$expected_text'"
+      grep -q "nothing was submitted; nothing was spent" "$workspace/$name.said" || fail "$name: the refusal does not say that nothing was submitted or spent"
       ;;
     refused-before-reads)
       [[ "$reads" -eq 0 ]] || fail "$name: the provider was reached ($reads requests) though the refusal is the reader's"
-      grep -q -- "$expected_text" "$workspace/$name.err" || fail "$name: the diagnostic does not say '$expected_text'"
+      grep -q -- "$expected_text" "$workspace/$name.said" || fail "$name: the diagnostic does not say '$expected_text'"
       ;;
   esac
 }
 
 # the documented invocation: the attested blueprint named explicitly, over the attested registry
 start_provider attested "$workspace/answers-attested.json"
-run_advance matching-explicit attested "$attested" -- 1 past ""
+run_advance matching-explicit attested "$attested" -- 12 past ""
 # the generation of a registry is read from the chain: mismatches are refused by name after the reads that decide it, with nothing submitted
-run_advance deployed-blueprint-flag attested "$deployed" -- 1 refused-after-reads "registry-predates-attestation"
+run_advance deployed-blueprint-flag attested "$deployed" -- 10 refused-after-reads "registry-predates-attestation"
 start_provider deployed "$workspace/answers-deployed.json"
-run_advance other-generation-registry deployed "$attested" -- 1 refused-after-reads "registry-predates-attestation"
+run_advance other-generation-registry deployed "$attested" -- 10 refused-after-reads "registry-predates-attestation"
 # a token the chain does not resolve
 start_provider no-mint-record "$workspace/no-mint-record.json"
-run_advance unresolved-token attested "$attested" -- 1 refused-after-one-read "registry-unresolved"
+run_advance unresolved-token attested "$attested" -- 10 refused-after-one-read "registry-unresolved"
 # what the reader refuses before it asks anything
 start_provider none "$workspace/no-mint-record.json"
 run_advance no-blueprint attested -- -- 2 refused-before-reads "missing --blueprint"
-run_advance unreadable-blueprint attested "$workspace/not-there.json" -- 1 refused-before-reads "blueprint-unreadable"
-run_advance malformed-blueprint attested "$workspace/malformed-blueprint.json" -- 1 refused-before-reads "blueprint-invalid"
+run_advance unreadable-blueprint attested "$workspace/not-there.json" -- 10 refused-before-reads "blueprint-unreadable"
+run_advance malformed-blueprint attested "$workspace/malformed-blueprint.json" -- 10 refused-before-reads "blueprint-invalid"
 run_advance malformed-token attested "$attested" "zz" 2 refused-before-reads "--state-token"
 
 if [[ "$failures" -ne 0 ]]; then note "check-ckeri-advance-blueprint: $failures failure(s)"; exit 1; fi

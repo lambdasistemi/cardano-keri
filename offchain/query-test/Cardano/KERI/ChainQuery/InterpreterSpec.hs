@@ -78,7 +78,7 @@ spec = describe "Cardano.KERI.ChainQuery.Interpreter" $ do
     it "attaches LegacySequential consistency for the Koios interpreter shape (RQ-257-05)" $ do
         result <-
             runChainQueryResultSnapshot
-                (fakeInterpreter SourceKoios LegacySequential (Populated testWatermark))
+                (fakeInterpreter SourceProvider LegacySequential (Populated testWatermark))
                 (currentCheckpoint testLocator testAid)
         case result of
             Right snapshot -> snapshotConsistency snapshot `shouldBe` LegacySequential
@@ -87,7 +87,7 @@ spec = describe "Cardano.KERI.ChainQuery.Interpreter" $ do
     it "never renders a LegacySequential snapshot as AtomicLocal (INV-257-CONSISTENCY)" $ do
         result <-
             runChainQueryResultSnapshot
-                (fakeInterpreter SourceKoios LegacySequential (Populated testWatermark))
+                (fakeInterpreter SourceProvider LegacySequential (Populated testWatermark))
                 (currentCheckpoint testLocator testAid)
         case result of
             Right snapshot -> snapshotConsistency snapshot `shouldNotBe` AtomicLocal
@@ -112,7 +112,7 @@ spec = describe "Cardano.KERI.ChainQuery.Interpreter" $ do
                     (\_ -> pure (Right []))
                     (\_ -> pure (Left (UnsupportedOperation "outputAt")))
                     (pure (Right Cold))
-                    SourceKoios
+                    SourceProvider
                     LegacySequential
         result <- runChainQueryResultSnapshot ambiguousInterpreter (currentCheckpoint testLocator testAid)
         case result of

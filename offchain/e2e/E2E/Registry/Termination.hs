@@ -10,11 +10,11 @@ module E2E.Registry.Termination (
     terminationJourney,
 ) where
 
-import Cardano.KERI.AID.Application (Action (..), ApplicationParameters (..), Change (..), RegistrationData (..), SpendAction (..), StateMint (..), actionData, activeLeaf, activeTokenName, spendActionData, stateDatumData, stateMintData, stateSpendData, stateTokenName, terminalLeaf, terminationApprovalName)
+import Cardano.KERI.AID.Application (Action (..), ApplicationParameters (..), RegistrationData (..), SpendAction (..), actionData, spendActionData)
 import Cardano.KERI.AID.Checkpoint.Datum (CheckpointDatum (..), CheckpointDatumV2 (..))
 import Cardano.KERI.AID.Checkpoint.FreezeBond (Role (..))
-import Cardano.KERI.AID.Checkpoint.Wire (asPlcData, releaseSpendRedeemerData)
-import Cardano.KERI.AID.E2E.Datum (extractDatum, mkInlineDatum, rawInlineData)
+import Cardano.KERI.AID.Checkpoint.Wire (releaseSpendRedeemerData)
+import Cardano.KERI.AID.E2E.Datum (extractDatum)
 import Cardano.KERI.AID.E2E.FoldGuard (
     BookingRefusal (..),
     FoldRefusal (..),
@@ -22,13 +22,13 @@ import Cardano.KERI.AID.E2E.FoldGuard (
  )
 import Cardano.KERI.AID.E2E.MpfProof (prove)
 import Cardano.KERI.AID.E2E.MpfTrie qualified as Registry
+import Cardano.KERI.AID.E2E.RegistrationFold (registryRootOf)
 import Cardano.KERI.AID.E2E.Rejection (consumedInputAlone, refuseExpiry, refuseExpiryBeside)
 import Cardano.KERI.Deployment.KEL (InceptionExport (..))
 import Cardano.KERI.Deployment.Registry (RegistryTerms (..))
 import Cardano.KERI.Deployment.Registry.Transaction.Balance (mintingIndex, redeemerMap, scriptExUnits, tokenValue)
-import Cardano.KERI.Deployment.Registry.Transaction.Fold (registryRootOf)
 import Cardano.KERI.Deployment.Registry.Transaction.Registration (Booking (..))
-import Cardano.KERI.Deployment.Registry.Transaction.Types (outputReferenceOf)
+import Cardano.KERI.Deployment.Registry.Transaction.Types (activeTokenName, outputReferenceOf, singularProofStep, terminationApprovalName)
 import Cardano.Ledger.Alonzo.Scripts (AsIx (..))
 import Cardano.Ledger.Alonzo.TxBody (scriptIntegrityHashTxBodyL)
 import Cardano.Ledger.Alonzo.TxWits (TxDats (..))
@@ -51,7 +51,7 @@ import Cardano.Node.Client.Ledger (ConwayTx)
 import Cardano.Node.Client.Provider (Provider (..))
 import Cardano.Node.Client.Submitter (SubmitResult (..), Submitter (..))
 import Cardano.Tx.Balance (computeScriptIntegrity)
-import Control.Exception (throwIO, try)
+import Control.Exception (Exception, throwIO, try)
 import Control.Monad (unless, when)
 import Data.ByteString (ByteString)
 import Data.ByteString.Char8 qualified as B8
@@ -63,10 +63,15 @@ import Data.Set qualified as Set
 import E2E.Checkpoint.Builders
 import E2E.Checkpoint.Devnet
 import E2E.Checkpoint.Scenarios
+import E2E.Registry.InstalledDeploy (txInOfReference)
 import E2E.Registry.Library
 import Lens.Micro ((&), (.~), (^.))
 import PlutusCore.Data (Data (..))
 import PlutusCore.Data qualified as PLC
+import Singular.Registry.TxBuilder.Internal (leafActive, leafTerminal, mkInlineDatum)
+import Singular.Registry.Types qualified as Singular
+import Singular.State.Assemble (inlineDatumOf)
+import Singular.State.Records (Change (..), foldRedeemer, foldedRedeemer, stateDatum)
 
 {- | A termination request: the output a booking placed at the application
 address, and the key it terminates.
@@ -222,6 +227,14 @@ pendingOutputOf env key = do
         [found] -> pure found
         _ -> fail "the chain does not hold exactly one pending output of the key"
 
+{- | The keys given to a termination fold are not the registry the chain holds: their root is not the datum of the
+state output the fold spends. The fold is refused before it is built.
+-}
+data TerminationKeysAreNotTheRegistry = TerminationKeysAreNotTheRegistry
+    deriving stock (Show)
+
+instance Exception TerminationKeysAreNotTheRegistry
+
 {- | The terminating fold of a termination request by a party: the registry's
 state script marks the key terminal, the application burns the approval, the
 registry burns the key's active token, and the treasury receives the request
@@ -258,8 +271,8 @@ buildTerminationFoldTx env plan budgets = do
         withinSecs 30 (label <> ": query wallet") $
             queryUTxOs (envProvider env) (partyAddr party)
     stateUtxo <- maybe (currentState env) pure (tfState plan)
-    when (rawInlineData (snd stateUtxo) /= Just (stateDatumData (registryRootOf (tfActive plan) (tfTerminated plan)))) $
-        throwIO KeysAreNotTheRegistry
+    when (inlineDatumOf (snd stateUtxo) /= Just (stateDatum (registryRootOf (tfActive plan) (tfTerminated plan)))) $
+        throwIO TerminationKeysAreNotTheRegistry
     (feeUtxo, collateral) <- pickDisjoint wallet []
     applicationRef <- applicationReferenceOf env
     stateRef <- stateReferenceOf env
@@ -275,9 +288,9 @@ buildTerminationFoldTx env plan budgets = do
                 (stateAddress env)
                 ( MaryValue
                     (stateOutBefore ^. coinTxOutL)
-                    (tokenValue (statePolicyId env) (stateTokenName (registrySeed env)) 1)
+                    (tokenValue (statePolicyId env) (seedName (registrySeed env)) 1)
                 )
-                & datumTxOutL .~ mkInlineDatum (stateDatumData newRoot)
+                & datumTxOutL .~ mkInlineDatum (stateDatum newRoot)
         changeCoin =
             unCoin (requestOut ^. coinTxOutL)
                 + unCoin (feeOut ^. coinTxOutL)
@@ -294,13 +307,13 @@ buildTerminationFoldTx env plan budgets = do
                 )
             ,
                 ( ConwaySpending (AsIx (spendingIndex stateIn inputs))
-                , stateSpendData
-                    (registrySeed env)
-                    [Terminate (outputReferenceOf requestIn) key proofSteps]
+                , foldRedeemer
+                    (txInOfReference (registrySeed env))
+                    [Terminate requestIn key proofSteps]
                 , scriptExUnits
                 )
             , (ConwayMinting (AsIx (mintIx (applicationPolicy env))), List [], scriptExUnits)
-            , (ConwayMinting (AsIx (mintIx (statePolicyId env))), stateMintData Folded, scriptExUnits)
+            , (ConwayMinting (AsIx (mintIx (statePolicyId env))), foldedRedeemer, scriptExUnits)
             ]
         redeemers = redeemerMap budgets purposes
         body =
@@ -324,16 +337,16 @@ buildTerminationFoldTx env plan budgets = do
 keys, and the proof of a present key with the root after it is marked terminal.
 Nothing is computed for a key that is not present as active.
 -}
-terminationProof :: [ByteString] -> [ByteString] -> ByteString -> ([PLC.Data], ByteString)
+terminationProof :: [ByteString] -> [ByteString] -> ByteString -> ([Singular.ProofStep], ByteString)
 terminationProof active terminated key =
-    ( map asPlcData (prove treeBefore key)
+    ( map singularProofStep (prove treeBefore key)
     , Registry.rootOf treeAfter
     )
   where
     leaves marked =
-        [(held, if held == marked then terminalLeaf else activeLeaf) | held <- active]
-            <> [(held, terminalLeaf) | held <- terminated]
-    treeBefore = Registry.build ([(held, activeLeaf) | held <- active] <> [(held, terminalLeaf) | held <- terminated])
+        [(held, if held == marked then leafTerminal else leafActive) | held <- active]
+            <> [(held, leafTerminal) | held <- terminated]
+    treeBefore = Registry.build ([(held, leafActive) | held <- active] <> [(held, leafTerminal) | held <- terminated])
     treeAfter = Registry.build (leaves key)
 
 {- | A transaction that spends the pending output of a convicted checkpoint with
@@ -520,7 +533,7 @@ chainShot env = do
             queryUTxOs (envProvider env) (applicationAddress env)
     pure
         ChainShot
-            { shotRoot = rawInlineData state
+            { shotRoot = inlineDatumOf state
             , shotCheckpoints = sort (map fst checkpoints)
             , shotApplication = sort (map fst application)
             }
@@ -592,9 +605,9 @@ terminationJourney env observe = do
         )
     let approval = terminationApprovalOf env key
         activeName = activeTokenName (registryIdentity env) key
-        rootBefore = stateDatumData (registryRootOf [key] [])
+        rootBefore = stateDatum (registryRootOf [key] [])
     (_, stateOutBefore) <- currentState env
-    unless (rawInlineData stateOutBefore == Just rootBefore) $
+    unless (inlineDatumOf stateOutBefore == Just rootBefore) $
         fail "the registry's root is not the root of the one registered key"
     shotBefore <- chainShot env
 
@@ -754,7 +767,7 @@ terminalReadback env key request foldTxId booker folder folderCoinBefore = do
             (envProvider env)
             foldTxId
             [0]
-            (\out -> rawInlineData out == Just (stateDatumData (registryRootOf [] [key])))
+            (\out -> inlineDatumOf out == Just (stateDatum (registryRootOf [] [key])))
     unless (isJust settled) $
         fail "the registry's root is not the tree with the key's terminal leaf"
     mapM_

@@ -29,20 +29,7 @@ import Cardano.KERI.Deployment.Registry (
     registryInitialFloor,
     registryMinimumDeposit,
  )
-import Cardano.KERI.Deployment.Script (
-    Blueprint (..),
-    CheckpointTerms (..),
-    Observers (..),
-    ScriptArtifact (..),
-    Validator (..),
-    applyCheckpointParams,
-    applyDataArgs,
-    deriveV1Scripts,
-    loadBlueprint,
-    observerArtifacts,
-    requireValidator,
-    scriptHashBytes,
- )
+import Cardano.KERI.Deployment.Script (Blueprint (..), CheckpointTerms (..), Observers (..), ScriptArtifact (..), Validator (..), applyCheckpointParams, applyDataArgs, deriveV1Scripts, loadBlueprint, observerArtifacts, requireValidator)
 import Cardano.KERI.Deployment.Script qualified as Script
 import Data.ByteString qualified as BS
 import Data.ByteString.Short qualified as SBS
@@ -50,6 +37,7 @@ import Data.Either (fromLeft)
 import Data.Text (Text)
 import Data.Text qualified as T
 import PlutusCore.Data (Data (..))
+import Singular.Registry.TxBuilder.Internal (scriptHashBytes)
 import System.Environment (getEnv)
 import Test.Hspec (Spec, describe, it, shouldBe, shouldNotBe)
 

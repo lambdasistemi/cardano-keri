@@ -1,5 +1,6 @@
 {-# LANGUAGE LambdaCase #-}
 {-# LANGUAGE OverloadedStrings #-}
+{-# LANGUAGE ScopedTypeVariables #-}
 {-# LANGUAGE TypeApplications #-}
 
 {- |
@@ -13,20 +14,31 @@ exit status.
 -}
 module Cardano.KERI.Deployment.Registry.Write (
     refusedWithPlanned,
+    refuse,
+    zeroSpend,
+    stopClass,
+    preflight,
+    finishCommand,
+    textFields,
     resultKeysOf,
+    DeployRun (..),
+    DeployWriter,
+    productionDeployWriter,
     withCommandTracing,
+    terminalTraceLevel,
     leaveThrough,
     writeRegistry,
+    stagedSoFar,
     registryToken,
-    fieldsOfLines,
 ) where
 
 import Cardano.Crypto.Hash (hashFromBytes)
-import Cardano.KERI.AID.Application (stateTokenName)
 import Cardano.KERI.AID.Consumer (Release (..))
 import Cardano.KERI.AID.Release (ReleaseIdentity (..))
 import Cardano.KERI.Deployment.Koios.RegistryRuntime (KoiosOpened (..), openKoios, renderKoiosStartFailure)
+import Cardano.KERI.Deployment.Koios.Runtime (ProviderUnreadable (..), providerDown)
 import Cardano.KERI.Deployment.LiveRuntime (decodePaymentAddress)
+import Cardano.KERI.Deployment.Registry (stateTokenName)
 import Cardano.KERI.Deployment.Registry.Chain (RegistryRuntime (..))
 import Cardano.KERI.Deployment.Registry.KeySource (OpenedSigner (..))
 import Cardano.KERI.Deployment.Registry.Provider (koiosAccessOf)
@@ -36,8 +48,7 @@ import Cardano.Ledger.Api.Tx.Body (outputsTxBodyL)
 import Cardano.Ledger.Hashes (ScriptHash (..))
 import Cardano.Ledger.Mary.Value (AssetName (..), PolicyID (..))
 import Cardano.Node.Client.Ledger (ConwayTx)
-import Control.Exception (IOException, try)
-import Control.Monad (forM_)
+import Control.Exception (IOException, SomeAsyncException, SomeException, catch, fromException, throwIO, try)
 import Control.Tracer (Tracer)
 import Data.Aeson (Value (..), toJSON)
 import Data.Aeson.Key qualified as Key
@@ -45,9 +56,9 @@ import Data.Aeson.KeyMap qualified as KeyMap
 import Data.ByteString.Short qualified as SBS
 import Data.Either (fromRight)
 import Data.Foldable (toList)
-import Data.IORef (IORef, atomicModifyIORef', newIORef)
+import Data.IORef (IORef, atomicModifyIORef', newIORef, readIORef)
 import Data.List (partition)
-import Data.Maybe (isJust)
+import Data.Maybe (isJust, isNothing)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Lens.Micro ((^.))
@@ -57,11 +68,13 @@ import Singular.CLI.Finish (finishNaming)
 import Singular.CLI.Live (receipt)
 import Singular.CLI.Promise (matchesOutput, renderPromise)
 import Singular.CLI.Receipt (OutcomeClass (..))
-import Singular.CLI.Session (WriteContext (..), confirmedTx, expecting, koiosEnv, submitBuilt)
+import Singular.CLI.Session (StagedRun (..), WriteContext (..), confirmedTx, expecting, koiosEnv, submitBuilt)
 import Singular.CLI.Steps (observeOutput, stateWrite)
-import Singular.CLI.Trace (Trace, TraceLevel (..), TraceRequest (..), noTraceRequest, withTracing)
+import Singular.CLI.Trace (Trace, TraceLevel (..), TraceRequest (..), withTracing)
+import Singular.Registry.ChainedView (StagedTransaction)
 import Singular.Registry.LedgerProvider (Asset)
 import Singular.Registry.ProviderSettings (ProviderSettings)
+import System.Environment (lookupEnv)
 import System.Exit (exitWith)
 import System.IO (hIsTerminalDevice, stderr)
 
@@ -75,14 +88,15 @@ registryToken identity = do
             (Left "the release's state policy is not a script hash")
             (Right . ScriptHash)
             (hashFromBytes (rlStatePolicy (riRelease identity)))
-    Right (PolicyID hash, AssetName (SBS.toShort (stateTokenName (riSeed identity))))
+    name <- stateTokenName (riSeed identity)
+    Right (PolicyID hash, AssetName (SBS.toShort name))
 
 {- | Hand a built transaction to Singular's submit core under a journal step, and read its first output back against what it must hold: the
 transaction as it left (signed, or unsigned when a staged run keeps it), laid over the later reads of this run when the run is staged. An
 empty name is the command's to give: it is numbered in the order its transactions leave.
 -}
-leaveThrough :: WriteContext -> KoiosOpened -> IORef Int -> Text -> ConwayTx -> IO ConwayTx
-leaveThrough wc koios counter given tx = do
+leaveThrough :: WriteContext -> IORef Int -> Text -> ConwayTx -> IO ConwayTx
+leaveThrough wc counter given tx = do
     name <-
         if T.null given
             then atomicModifyIORef' counter (\n -> (n + 1, wcCommand wc <> "-" <> T.pack (show n)))
@@ -92,56 +106,92 @@ leaveThrough wc koios counter given tx = do
         [] -> failWith ClientRefusal ("the step " <> T.unpack name <> " built a transaction with no output")
     (confirmed, ()) <- submitBuilt wc name (const (expecting (renderPromise promise))) (\_ -> pure (tx, ()))
     _ <- observeOutput wc name confirmed 0 promise
-    -- a staged run keeps the body: the later steps build on its outputs
-    forM_ (wcStaged wc) (\_ -> openedStage koios (confirmedTx confirmed))
     pure (confirmedTx confirmed)
 
 {- | Run a registry command as a write of the registry its release identity names: the journal under its token, the earlier run reconciled,
-the runtime over the provider with its transactions leaving through Singular's submit core, and Singular's receipt of the fields the body
-gives, printed with the exit status of its class.
+the runtime over the provider with its transactions leaving through Singular's submit core, and the receipt of the fields the body
+gives. The body is told whether the run is staged for an external signer (nothing it settles is sent). The receipt is the value answered: the
+command ends it through 'finishCommand', with the status of its class.
 -}
 writeRegistry ::
+    Tracer IO Trace ->
     Text ->
     OpenedSigner ->
     ProviderSettings ->
     Maybe Int ->
     Asset ->
-    (WriteContext -> KoiosOpened -> RegistryRuntime -> Addr -> IO [(Text, Value)]) ->
-    IO ()
-writeRegistry command opened provider confirmTimeout token body = do
-    code <- withCommandTracing $ \tracer -> finishNaming (resultKeysOf command) tracer command Nothing $ do
-        let writeSettings = WriteSettings provider (openedSigner opened) confirmTimeout
-        stateWrite (koiosEnv tracer) Nothing token command writeSettings $ \wc reconciled -> do
-            started <- openKoios (\_ -> pure ()) (koiosAccessOf provider opened)
-            koios <- either (failWith ClientRefusal . renderKoiosStartFailure) pure started
-            counter <- newIORef 1
-            payer <- either (failWith ClientRefusal) pure (decodePaymentAddress (openedPayer opened))
-            fields <- body wc koios ((openedRuntime koios){rtStaged = isJust (wcStaged wc), rtSettle = Just (leaveThrough wc koios counter)}) payer
-            -- the reconciliation of the earlier run, as Singular's own write reports it, stays in the receipt
-            pure (receipt command Success (("reconciled", reconciled) : fields))
+    (Bool -> KoiosOpened -> RegistryRuntime -> Addr -> IO [(Text, Value)]) ->
+    IO Value
+writeRegistry tracer command opened provider confirmTimeout token body = do
+    let writeSettings = WriteSettings provider (openedSigner opened) confirmTimeout
+    stateWrite (koiosEnv tracer) Nothing token command writeSettings $ \wc reconciled -> do
+        started <- openKoios (stagedSoFar wc) (koiosAccessOf provider opened)
+        koios <- either (failWith ClientRefusal . renderKoiosStartFailure) pure started
+        counter <- newIORef 1
+        payer <- either (failWith ClientRefusal) pure (decodePaymentAddress (openedPayer opened))
+        fields <- body (isJust (wcStaged wc)) koios ((openedRuntime koios){rtStaged = isJust (wcStaged wc), rtSettle = leaveThrough wc counter}) payer
+        -- the reconciliation of the earlier run, as Singular's own write reports it, stays in the receipt
+        pure (receipt command Success (("reconciled", reconciled) : fields))
+
+-- | The fields of a receipt that are text: a label and the value it names, kept apart as they were made.
+textFields :: [(Text, Text)] -> [(Text, Value)]
+textFields fields = [(label, toJSON value) | (label, value) <- fields]
+
+-- | The level a terminal gets when the command line names none: the level that shows each transaction of the command, because the commands of this program have no protocol events of their own and Singular's default level (what) shows only those.
+terminalTraceLevel :: TraceLevel
+terminalTraceLevel = TraceHow
+
+{- | Run a command with the tracing Singular's own commands run with, as Singular's binary composes it: the request of the command line (the flags @--trace@, @--trace-to@ and @--trace-format@), the process's
+standard error, whether it is a terminal, and the phase log @SINGULAR_LOG@ names. With no level asked for, a terminal gets the level that shows each transaction of the command as it is built, signed,
+submitted and confirmed, and the command's end, because the commands of this program have no protocol events of their own and Singular's default level shows only those; a level that is asked for,
+including @off@, is the level used. The receipt on standard output and the exit status are as they were.
+-}
+withCommandTracing :: TraceRequest -> (Tracer IO Trace -> IO a) -> IO a
+withCommandTracing request body = do
+    terminal <- fromRight False <$> try @IOException (hIsTerminalDevice stderr)
+    phaseLog <- lookupEnv "SINGULAR_LOG"
+    withTracing (Just stderr) terminal (phaseLog >>= \path -> if null path then Nothing else Just path) (if terminal && isNothing (requestLevel request) then request{requestLevel = Just terminalTraceLevel} else request) body
+
+{- | Run a command to its receipt: the tracing of 'withCommandTracing', the receipt Singular's write of the command makes (or the failure it ends in) printed on
+standard output, and the exit status of its class. Every step of the command that can refuse is inside it, so every refusal leaves the same way.
+-}
+finishCommand :: TraceRequest -> Text -> (Tracer IO Trace -> IO Value) -> IO ()
+finishCommand request command body = do
+    code <- withCommandTracing request $ \tracer -> finishNaming (resultKeysOf command) tracer command Nothing (body tracer)
     exitWith code
 
-{- | The fields of a receipt from the lines of a report: each @label: value@ line is the field of that label, as text; a line that is not of that
-shape (a narration) is not a field.
--}
-fieldsOfLines :: [String] -> [(Text, Value)]
-fieldsOfLines ls = [(T.pack label, toJSON (drop 2 rest)) | l <- ls, let (label, rest) = breakOnColon l, not (null rest), take 2 rest == ": "]
-  where
-    breakOnColon = go []
-      where
-        go acc (':' : ' ' : more) = (reverse acc, ": " <> more)
-        go acc (c : more) = go (c : acc) more
-        go acc [] = (reverse acc, "")
+-- | What a command that sent nothing says: the check it can make, and that it cost nothing.
+zeroSpend :: String
+zeroSpend = "nothing was submitted; nothing was spent"
 
-{- | Run a command with the tracing Singular's own commands run with: on standard error when it is a terminal, each transaction of the command as it is built, signed, submitted and
-confirmed, and the command's end; and nothing when it is not. The tracer is the one Singular composes ('withTracing'), over the standard error of the process. The commands of
-this program have no protocol events of their own, so the terminal level is the one that shows the transactions (Singular's default shows only the protocol events). The receipt on
-standard output and the exit status are as they were.
+-- | Refuse by name before anything was submitted: Singular's client refusal, with the sentence that nothing was spent as a field of its own.
+refuse :: String -> IO a
+refuse why = failWithFields ClientRefusal why [("spend", toJSON zeroSpend)]
+
+{- | The steps of a command before its write starts. A provider that cannot be reached, or that fails at its backend, in any of them ends the command as
+Singular's node-unavailable, with nothing spent; every other failure keeps its own class.
 -}
-withCommandTracing :: (Tracer IO Trace -> IO a) -> IO a
-withCommandTracing body = do
-    terminal <- fromRight False <$> try @IOException (hIsTerminalDevice stderr)
-    withTracing (Just stderr) terminal Nothing (if terminal then noTraceRequest{requestLevel = Just TraceHow} else noTraceRequest) body
+preflight :: IO a -> IO a
+preflight action =
+    action `catch` \failure ->
+        if isAsync failure || not (providerDown failure)
+            then throwIO failure
+            else failWithFields NodeUnavailable (reasonOf failure) [("spend", toJSON zeroSpend)]
+  where
+    isAsync failure = case fromException failure of
+        Just (_ :: SomeAsyncException) -> True
+        Nothing -> False
+    reasonOf failure = case fromException failure of
+        Just (ProviderUnreadable why) -> why
+        Nothing -> show (failure :: SomeException)
+
+{- | The class a command's stop ends in when its cause may be the provider being down: node-unavailable when the provider is down and nothing of this run was
+sent to the node; a client refusal otherwise, which Singular's write makes partial, naming what was sent, when its journal records a send.
+-}
+stopClass :: Bool -> Bool -> OutcomeClass
+stopClass sent down
+    | down && not sent = NodeUnavailable
+    | otherwise = ClientRefusal
 
 {- | The values a person keeps from the receipt of each write, which the summary at a terminal shows after the outcome, in this order. They are the receipt's own names, the ones the
 runbook has the person read: the deployment's state token; a booking's output (the request) and its deadline; a fold's transaction, its fee, the requests it folded, those it skipped and what is left to fold; a return's
@@ -160,13 +210,48 @@ resultKeysOf = \case
 {- | A refusal of a command that had already formed a part of what it would have made: the fields of what it had settled (the keys given) stay at the top of the receipt, and the others are what the command planned, and stay under @expected@ (the name Singular's own
 refusals give planned values), never at the top of the receipt, where a success has its result.
 -}
-refusedWithPlanned :: [Text] -> String -> [(Text, Value)] -> IO a
-refusedWithPlanned settled why fields =
+refusedWithPlanned :: OutcomeClass -> [Text] -> String -> [(Text, Value)] -> IO a
+refusedWithPlanned class' settled why fields =
     failWithFields
-        ClientRefusal
+        class'
         why
         ( kept
             <> [("expected", Object (KeyMap.fromList [(Key.fromText k, v) | (k, v) <- planned])) | not (null planned)]
         )
   where
     (kept, planned) = partition ((`elem` settled) . fst) fields
+
+{- | The transactions the staged run of a write holds so far, in the order they were built: Singular's own record of them, none when the run is
+not staged. The reads of the command are laid over them.
+-}
+stagedSoFar :: WriteContext -> IO [StagedTransaction]
+stagedSoFar wc = maybe (pure []) (fmap (map snd) . readIORef . srTxs) (wcStaged wc)
+
+-- | What the body of a deployment is given by the write it runs through: whether the run is staged for an external signer, the reconciliation of an earlier run, the runtime over the provider with its transactions leaving through the write, and the paying address.
+data DeployRun = DeployRun
+    { deployStaged :: !Bool
+    , deployReconciled :: !Value
+    , deployRuntime :: !RegistryRuntime
+    , deployPayer :: !Addr
+    }
+
+{- | The write a deployment is run through: the tracer, the signer opened, the provider, the confirmation time, the token the journal is kept under, and the body, which builds
+and sends the nine transactions and answers the receipt. The packaged command's is Singular's write; a test hands in one that gives the body a runtime of its own.
+-}
+type DeployWriter = Tracer IO Trace -> OpenedSigner -> ProviderSettings -> Maybe Int -> Asset -> (DeployRun -> IO Value) -> IO Value
+
+-- | Singular's write of a deployment: the journal under the token, the earlier run reconciled, the runtime over the provider.
+productionDeployWriter :: DeployWriter
+productionDeployWriter tracer opened provider confirmTimeout token body =
+    stateWrite (koiosEnv tracer) Nothing token "registry deploy" (WriteSettings provider (openedSigner opened) confirmTimeout) $ \wc reconciled -> do
+        started <- openKoios (stagedSoFar wc) (koiosAccessOf provider opened)
+        koios <- either (failWith ClientRefusal . renderKoiosStartFailure) pure started
+        counter <- newIORef 1
+        payer <- either (failWith ClientRefusal) pure (decodePaymentAddress (openedPayer opened))
+        body
+            DeployRun
+                { deployStaged = isJust (wcStaged wc)
+                , deployReconciled = reconciled
+                , deployRuntime = (openedRuntime koios){rtSettle = leaveThrough wc counter}
+                , deployPayer = payer
+                }

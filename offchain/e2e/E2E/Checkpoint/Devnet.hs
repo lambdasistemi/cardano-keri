@@ -66,6 +66,8 @@ module E2E.Checkpoint.Devnet (
     statePolicyId,
     registryIdentity,
     registrySeed,
+    seedName,
+    submitWith,
     holdsRegistryToken,
     hexOf,
     deploymentOf,
@@ -78,31 +80,20 @@ module E2E.Checkpoint.Devnet (
 import Cardano.Crypto.DSIGN (SignKeyDSIGN)
 import Cardano.Crypto.DSIGN.Ed25519 (Ed25519DSIGN)
 import Cardano.Crypto.Hash (hashFromBytes, hashToBytes)
-import Cardano.KERI.AID.Application (ApplicationParameters (..), OutputReference (..), RegistryIdentity (..), configurationTokenName, stateTokenName)
+import Cardano.KERI.AID.Application (ApplicationParameters (..), OutputReference (..), RegistryIdentity (..))
 import Cardano.KERI.AID.Application.StateTemplate (stateTemplate)
 import Cardano.KERI.AID.Checkpoint.BountyCommitment (CommitmentFamily (..))
 import Cardano.KERI.AID.Checkpoint.Datum (CheckpointDatumV2 (..), KeyStateView (..))
-import Cardano.KERI.AID.E2E.Datum (mkInlineDatum)
 import Cardano.KERI.AID.E2E.DevnetTerms (checkpointForecastSlots, checkpointJourneyTerms, checkpointValiditySlots, devnetTerms)
 import Cardano.KERI.AID.E2E.Rejection (ledgerRejection, retryExpiredWith)
-import Cardano.KERI.AID.E2E.Script (
-    ScriptArtifact (..),
-    applyCommitmentParams,
-    computeScriptHash,
-    deriveCommitmentFamily,
-    extractCompiledCodeExact,
-    loadBlueprint,
-    mkCageScript,
-    observerArtifacts,
-    scriptHashBytes,
-    v1CommitmentParameters,
- )
+import Cardano.KERI.AID.E2E.Script (ScriptArtifact (..), applyCommitmentParams, deriveCommitmentFamily, extractCompiledCodeExact, loadBlueprint, observerArtifacts, v1CommitmentParameters)
 import Cardano.KERI.Deployment.AdvanceAttestationScripts (AdvanceAttestation (..))
 import Cardano.KERI.Deployment.RefusalAt (requireRefusedAt)
 import Cardano.KERI.Deployment.Registry (AttestedRegistry (..), RegistryScripts (..), RegistryTerms (..), deriveAttestedRegistryScripts)
+import Cardano.KERI.Deployment.Registry qualified as Registry
 import Cardano.KERI.Deployment.Registry.Transaction.Balance (mintingIndex, scriptExUnits, tokenValue)
 import Cardano.KERI.Deployment.Registry.Transaction.Deploy qualified as Tx
-import Cardano.KERI.Deployment.Registry.Transaction.Types (outputReferenceOf)
+import Cardano.KERI.Deployment.Registry.Transaction.Types (configurationTokenName, outputReferenceOf, scriptOfProgram)
 import Cardano.KERI.Deployment.Registry.Transaction.Types qualified as Tx
 import Cardano.KERI.Deployment.Script (CheckpointTerms (..))
 import Cardano.KERI.Deployment.SingularFunding (singularFundingRules)
@@ -161,7 +152,6 @@ import Cardano.Tx.Balance (
     computeScriptIntegrity,
  )
 import Control.Concurrent (threadDelay)
-import Control.Exception (throwIO)
 import Control.Monad (unless, when)
 import Data.Aeson (Value (..), eitherDecodeFileStrict)
 import Data.Aeson.Key qualified as Key
@@ -186,6 +176,7 @@ import Data.Time.Clock.POSIX (getPOSIXTime)
 import Lens.Micro ((&), (.~), (^.))
 import PlutusCore.Data (Data (..))
 import PlutusCore.Data qualified as PLC
+import Singular.Registry.TxBuilder.Internal (computeScriptHash, mkInlineDatum, scriptHashBytes)
 import System.Environment (lookupEnv)
 import System.FilePath (takeDirectory, (</>))
 import System.IO (BufferMode (LineBuffering), hPutStrLn, hSetBuffering, stderr, stdout)
@@ -371,12 +362,12 @@ setupCheckpointEnv terms blueprintPath lsq ltxs action = do
         deployReferenceScript
             env
             "fact policy reference deployment"
-            (mkCageScript (artifactProgram (attestationFact (envPolicies env))))
+            (scriptOfProgram (artifactProgram (attestationFact (envPolicies env))))
     changeRef <-
         deployReferenceScript
             env
             "change policy reference deployment"
-            (mkCageScript (artifactProgram (attestationChange (envPolicies env))))
+            (scriptOfProgram (artifactProgram (attestationChange (envPolicies env))))
     enforcementRef <-
         deployReferenceScript
             env
@@ -426,28 +417,28 @@ mkCheckpointEnvAttested registryTerms blueprintPath lsq ltxs seed = do
             (extractCompiledCodeExact commitmentValidatorTitle blueprint)
     commitmentFamily <- either fail pure (deriveCommitmentFamily blueprint)
     let hashProofCode = artifactProgram hashProof
-        hashProofScript = mkCageScript hashProofCode
+        hashProofScript = scriptOfProgram hashProofCode
         hashProofHash = artifactScriptHash hashProof
         hashProofPolicy = PolicyID hashProofHash
         appliedLifecycle = artifactProgram lifecycle
-        lifecycleScript = mkCageScript appliedLifecycle
+        lifecycleScript = scriptOfProgram appliedLifecycle
         lifecycleHash = artifactScriptHash lifecycle
         appliedAdvance = artifactProgram advance
-        advanceScript = mkCageScript appliedAdvance
+        advanceScript = scriptOfProgram appliedAdvance
         advanceHash = artifactScriptHash advance
         appliedEnforcement = artifactProgram enforcement
-        enforcementScript = mkCageScript appliedEnforcement
+        enforcementScript = scriptOfProgram appliedEnforcement
         enforcementHash = artifactScriptHash enforcement
         appliedEntitlement = artifactProgram entitlement
-        entitlementScript = mkCageScript appliedEntitlement
+        entitlementScript = scriptOfProgram appliedEntitlement
         entitlementHash = artifactScriptHash entitlement
         appliedCheckpoint = artifactProgram checkpoint
-        checkpointScript = mkCageScript appliedCheckpoint
+        checkpointScript = scriptOfProgram appliedCheckpoint
         checkpointHash = artifactScriptHash checkpoint
         checkpointPolicy = PolicyID checkpointHash
         appliedCommitment =
             applyCommitmentParams v1CommitmentParameters commitmentProgram
-        commitmentScript = mkCageScript appliedCommitment
+        commitmentScript = scriptOfProgram appliedCommitment
         commitmentScriptHash = computeScriptHash appliedCommitment
         commitmentPolicy = PolicyID commitmentScriptHash
     -- #280 DM-280-ENV: the family the enforcement and entitlement observers
@@ -507,10 +498,10 @@ mkCheckpointEnvAttested registryTerms blueprintPath lsq ltxs seed = do
             , envRegistry = registry
             , envTerms = registryTerms
             , envWideValiditySlots = 25
-            , envApplicationScript = mkCageScript (artifactProgram (scriptsApplication registry))
+            , envApplicationScript = scriptOfProgram (artifactProgram (scriptsApplication registry))
             , envApplicationHash = artifactScriptHash (scriptsApplication registry)
-            , envStateScript = mkCageScript (scriptsStateProgram registry)
-            , envAttestationScript = mkCageScript (artifactProgram (scriptsAttestation registry))
+            , envStateScript = scriptOfProgram (scriptsStateProgram registry)
+            , envAttestationScript = scriptOfProgram (artifactProgram (scriptsAttestation registry))
             , envStateHash = computeScriptHash (scriptsStateProgram registry)
             , envTemplateOutput = Nothing
             , envApplicationReference = Nothing
@@ -1319,7 +1310,7 @@ genesisRegistry env = do
     seedUtxo <-
         withinSecs 30 (label <> ": query seed") (queryUTxOs (envProvider env) (seedAddress (envOwner env)))
             >>= requireJust (label <> ": the seed output is absent") . listToMaybe
-    let stateName = stateTokenName (registrySeed env)
+    let stateName = seedName (registrySeed env)
         configName = configurationTokenName (registryIdentity env)
         minted =
             tokenValue (statePolicyId env) stateName 1
@@ -1392,13 +1383,10 @@ payerOf env party =
             "query the payer's wallet"
             (queryUTxOs (envProvider env) (partyAddr party))
 
-{- | The result of a library builder, or its failure thrown: a refused fold is
-thrown as the refusal the journeys name.
--}
+-- | The result of a library builder, or its failure thrown.
 unwrapBuild :: Either Tx.RegistryTransactionError a -> IO a
 unwrapBuild = \case
     Right result -> pure result
-    Left (Tx.FoldRefused refusal) -> throwIO refusal
     Left failure -> fail (show failure)
 
 {- | Whether the node's evaluation of a transaction fails in the script of the
@@ -1423,3 +1411,7 @@ refusedAt env label party purpose tx = do
 
 nowMs :: IO Integer
 nowMs = (\t -> floor (t * 1_000)) <$> getPOSIXTime
+
+-- | The name of the state token of the registry a seed creates, for a seed known to be an output.
+seedName :: OutputReference -> ByteString
+seedName seed = either (error . ("the seed of the registry: " <>)) id (Registry.stateTokenName seed)

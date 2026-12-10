@@ -24,13 +24,10 @@ module Cardano.KERI.Deployment.Registry.KeySource (
     refuseTakenBundleOf,
 ) where
 
-import Control.Exception (SomeException, throwIO, try)
-import Control.Tracer (nullTracer)
+import Control.Exception (SomeException, try)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Word (Word32)
-import Singular.CLI.Failure (CommandFailure (..))
-import Singular.CLI.Finish (finish)
 import Singular.CLI.FlagGroup (OpenedVault (..), Signer (..), signerAddress)
 import Singular.CLI.Passphrase (
     Confirmation (AskOnce),
@@ -47,19 +44,14 @@ import Singular.CLI.Vault (
     renderVaultRefusal,
  )
 import Singular.Registry.Wallet (Wallet (..), bech32Address, loadWallet, walletFromSignKey)
-import System.Exit (exitWith)
 
-{- | An external signer's bundle path that exists is refused before anything of the run is read, opened or written, by Singular's own failure path:
-'refuseTakenBundle' fails, and 'finish' turns the failure into the receipt on standard output and the status of its class (10, a refusal by the
-client), with nothing on standard error. The channel, the format and the bytes are Singular's. The file is not touched. A key file and a vault have
-no bundle path.
+{- | An external signer.s bundle path that exists is refused before anything of the run is read, opened or written, by Singular's own failure:
+'refuseTakenBundle' fails with the status of a refusal by the client (10), and the command, which runs it inside the receipt it ends in, prints it on standard output with
+nothing on standard error. The channel, the format and the bytes are Singular's. The file is not touched. A key file and a vault have no bundle path.
 -}
-refuseTakenBundleOf :: Text -> Signer -> IO ()
-refuseTakenBundleOf command = \case
-    SignerExternal _ bundle ->
-        try @CommandFailure (refuseTakenBundle bundle) >>= \case
-            Left failure -> finish nullTracer command Nothing (throwIO failure) >>= exitWith
-            Right () -> pure ()
+refuseTakenBundleOf :: Signer -> IO ()
+refuseTakenBundleOf = \case
+    SignerExternal _ bundle -> refuseTakenBundle bundle
     _ -> pure ()
 
 -- | The signer a run signs with, opened, and the address of the payer.

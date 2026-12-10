@@ -2,5 +2,6 @@ Usage: ckeri registry fold [--config FILE] [--vault FILE [--passphrase-fd N] |
        --wallet-address ADDR --bundle FILE | --wallet-skey FILE] --koios-url
        URL --network-magic N [--koios-token-file FILE] [--network-time DIR]
        [--blueprint FILE] [--registry ADDRESS] [--state-token POLICY.NAME]
-       [--pending VALUE]
+       [--pending VALUE] [--trace LEVEL] [--trace-to SINK] [--trace-format
+       FORMAT]
 Try 'ckeri registry fold --help'.

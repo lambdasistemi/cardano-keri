@@ -35,7 +35,9 @@ import Cardano.KERI.Deployment.RegistryTestSupport (scriptedFoldWriter, testKeyF
 import Cardano.KERI.Deployment.RegistryTokenFixture (historicalIn, recordedAnswers, releaseWorld, trapResolver, trapToken, worldDerivationAccess, worldToken)
 import Cardano.KERI.Deployment.Script (Blueprint, loadBlueprint)
 import Cardano.KERI.TestSupport.Capture (capturing)
+import Cardano.Ledger.Api.Tx.Out (datumTxOutL)
 import Cardano.Ledger.Hashes (ScriptHash (..))
+import Cardano.Ledger.Plutus.Data (Datum (NoDatum))
 import Control.Exception (IOException, SomeException, fromException, try)
 import Control.Monad (forM_)
 import Data.Aeson (Value (..))
@@ -46,6 +48,7 @@ import Data.Map.Strict qualified as Map
 import Data.Maybe (fromMaybe, isJust, listToMaybe)
 import Data.Text (Text)
 import Data.Text qualified as T
+import Lens.Micro ((&), (.~))
 import Paths_cardano_keri (getDataFileName)
 import Singular.CLI.FlagGroup (Signer (..))
 import Singular.Provider.Koios.Wire (AssetInfo (..), TxCbor (..), TxInfo (..), decodeAssetInfos, decodeTxCbors, decodeTxInfos)
@@ -222,6 +225,13 @@ spec = describe "#621 the deployment a registry's state token names is derived f
                 access <- worldDerivationAccess world
                 deriveDeployment access{daCreation = \_ _ -> ioError (userError "the provider could not be read: the history stopped")} (worldBlueprint world) (worldToken world)
                     `shouldThrow` (\failure -> "the history stopped" `isInfixOf` show (failure :: IOException))
+            it "refuses a template whose live output carries another datum than the template, by name (reference-missing)" $ do
+                world <- newWorld'
+                access <- worldDerivationAccess world
+                derived <- deriveDeployment access{daOutputs = fmap (fmap (\out -> out & datumTxOutL .~ NoDatum)) . daOutputs access} (worldBlueprint world) (worldToken world)
+                derived `shouldSatisfy` \case
+                    Left (ReferenceMissing why) -> "template" `isInfixOf` why
+                    _ -> False
             it "refuses a template output the chain no longer holds live, by name (reference-missing)" $ do
                 world <- newWorld'
                 access <- worldDerivationAccess world

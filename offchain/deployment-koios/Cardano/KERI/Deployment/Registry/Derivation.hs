@@ -171,7 +171,8 @@ deriveDeployment access blueprint token@(PolicyID statePolicyHash, AssetName tok
                     <> [("change policy", artifactScriptHash (attestationChange attested)) | Just attested <- [policies]]
             candidates = [ref | (ref, out) <- referenceOutputs genesis, inlineDatumOf out == Just (B (scriptsTemplate scripts))]
         live <- daOutputs access candidates
-        let templateOutput = fst <$> Map.lookupMin live
+        -- the live output at the reference must carry the template too: the output the history names is the creating transaction's view, the live one is the chain's
+        let templateOutput = fst <$> Map.lookupMin (Map.filter ((== Just (B (scriptsTemplate scripts))) . inlineDatumOf) live)
         carried <- traverse (\(role, hash) -> (,) role . fmap fst . listToMaybe . sort' . filter (carries hash . snd) <$> daCarrying access hash) wanted
         pure $ case (templateOutput, [role | (role, Nothing) <- carried]) of
             (Nothing, _) -> Left (ReferenceMissing "the template: no reference input of the creating transaction holds the state template as its datum")

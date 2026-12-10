@@ -51,7 +51,6 @@ import Cardano.KERI.Deployment.RegistryBookingChain (
     loadExport,
     newAttestedWorld,
     registerRequestOf,
-    removeOutput,
     runtimeOf,
     submissionsMade,
  )
@@ -81,7 +80,7 @@ import Cardano.Ledger.Coin (Coin (..), CoinPerByte (..), compactCoinOrError)
 import Cardano.Ledger.Conway (ConwayEra)
 import Cardano.Ledger.Core (PParams, Script, fromNativeScript, ppMaxTxSizeL, ppProtocolVersionL)
 import Cardano.Ledger.Credential (Credential (..), StakeReference (..))
-import Cardano.Ledger.Hashes (ScriptHash (..), unsafeMakeSafeHash)
+import Cardano.Ledger.Hashes (ScriptHash (..), extractHash, unsafeMakeSafeHash)
 import Cardano.Ledger.Keys (KeyHash (..))
 import Cardano.Ledger.Mary.Value (AssetName (..), MaryValue (..), MultiAsset (..), PolicyID (..))
 import Cardano.Ledger.Plutus.Data (Datum (..), makeBinaryData)
@@ -99,7 +98,7 @@ import Control.Tracer (nullTracer)
 import Data.Aeson (Value (..), eitherDecodeStrict', encode, object, withObject, (.!=), (.:), (.:?), (.=))
 import Data.Aeson.Types (parseEither)
 import Data.Bifunctor (second)
-import Data.ByteArray.Encoding (Base (Base16), convertFromBase)
+import Data.ByteArray.Encoding (Base (Base16), convertFromBase, convertToBase)
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
 import Data.ByteString.Lazy qualified as LBS
@@ -153,6 +152,7 @@ import Singular.Provider.Koios.Wire (
     addressUtxosRequest,
     cliProtocolParamsRequest,
     tipRequest,
+    txInfoRequest,
  )
 import Singular.Provider.Koios.Wire qualified as Wire
 import Singular.Registry.ChainedView (StagedTransaction (..))
@@ -286,15 +286,48 @@ outputsUnderReferencesSpec = describe "the outputs under exact references" $ do
             reads' = koiosReads (\body -> body session) (pure 0)
         outcome <- try @KoiosFailure (readOutputs reads' (Set.fromList [reference 0x11 0, conflict]))
         outcome `shouldBe` Left (ProviderReadFailed (Provider.ConflictingOutput conflict))
-    it "reach a booking as the refusal reference-outputs-missing, naming the reference, when the deployment's published output is not among them, and nothing is sent" $ do
+    it "reach a booking as the refusal reference-outputs-missing, naming the reference, when the provider holds the producing transaction of a published output without that index, and nothing is sent" $ do
         world <- newAttestedWorld 1_000
         export <- loadExport "kli-export-single.cesr"
         let gone = txInOfReference (scriptOutput (recordApplication (deployedRecord (worldDeployed world))))
-        removeOutput world gone
-        (reads', _, _) <- exactReads (chainOutputs <$> readIORef (worldChain world))
+            TxIn producer (TxIx index) = gone
+            hexOf (TxId h) = TE.decodeUtf8 (convertToBase Base16 (hashToBytes (extractHash h)))
+            -- the provider's answer for the producing transaction: it holds the transaction, and one output only, at the index after the one asked
+            transactionAnswer =
+                jsonBytes
+                    [ object
+                        [ "tx_hash" .= hexOf producer
+                        , "block_height" .= (3_999_002 :: Integer)
+                        , "block_hash" .= T.replicate 64 "9"
+                        , "absolute_slot" .= (68_000_040 :: Integer)
+                        , "valid_contract" .= True
+                        , "inputs" .= ([] :: [Value])
+                        , "outputs"
+                            .= [ object
+                                    [ "tx_hash" .= hexOf producer
+                                    , "tx_index" .= (fromIntegral index + 1 :: Integer)
+                                    , "payment_addr" .= object ["bech32" .= ("addr_test1wzs6rgdp5xs6rgdp5xs6rgdp5xs6rgdp5xs6rgdp5xs6rggqxgwml" :: Text), "cred" .= ("00" :: Text)]
+                                    , "value" .= ("1000000" :: Text)
+                                    , "stake_addr" .= Null
+                                    , "datum_hash" .= Null
+                                    , "inline_datum" .= Null
+                                    , "reference_script" .= Null
+                                    , "asset_list" .= ([] :: [Value])
+                                    ]
+                               ]
+                        ]
+                    ]
+        (throughProvider, providerCalls) <- rigged [singleBytes (txInfoRequest [producer]) transactionAnswer]
+        (throughWorld, _, _) <- exactReads (chainOutputs <$> readIORef (worldChain world))
+        -- every other reference is answered from the world's chain, as the session of a node would; the published output is asked of the provider
+        let outputsOfRun refs = do
+                held <- readOutputs throughWorld (Set.delete gone refs)
+                asked <- readOutputs throughProvider (Set.intersection (Set.singleton gone) refs)
+                pure (Map.union held asked)
         sent0 <- submissionsMade world
-        outcome <- registerRegistration ((runtimeOf noFaults world){rtOutputs = readOutputs reads'}) (\_ -> pure ()) (registerRequestOf world export)
+        outcome <- registerRegistration ((runtimeOf noFaults world){rtOutputs = outputsOfRun}) (\_ -> pure ()) (registerRequestOf world export)
         outcome `shouldBe` Left (RegisterRefused (ReferenceOutputsMissing [gone]))
+        readIORef providerCalls >>= (`shouldBe` 1)
         submissionsMade world >>= (`shouldBe` sent0)
 
 {- | The reads over a session that holds what the action gives it: the queries it is asked, in order, and the number of sessions acquired. An exact

@@ -9,7 +9,7 @@ Description : The booking and the burn the builders write, evaluated by the ledg
 builders write. These examples hand the same transactions to the ledger's own
 script evaluator ('evalTxExUnits'), under the protocol parameters and cost
 models recorded from the preprod node, over the registry's real applied
-programs ('deriveRegistryScripts') published as reference scripts, the
+programs ('registryScriptsOf') published as reference scripts, the
 configuration record the genesis builder writes and the hash proofs the premint
 builder writes. Nothing here writes a script context: the ledger translates the
 transaction.

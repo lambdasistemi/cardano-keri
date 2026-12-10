@@ -29,7 +29,6 @@ import Cardano.Crypto.DSIGN (SignKeyDSIGN, rawSerialiseSignKeyDSIGN)
 import Cardano.Crypto.DSIGN.Ed25519 (Ed25519DSIGN)
 import Cardano.Crypto.Hash (hashFromBytes, hashToBytes)
 import Cardano.KERI.AID.Application (ApplicationParameters (..), OutputReference (..), RegistrationData (..), configurationTokenName, stateDatumData, stateTokenName)
-import Cardano.KERI.AID.Application.StateTemplate (stateTemplate)
 import Cardano.KERI.AID.Checkpoint.Datum (CheckpointDatum (..), rotatedLive)
 import Cardano.KERI.AID.Checkpoint.Deposit (BondOption (..))
 import Cardano.KERI.AID.Checkpoint.FreezeBond (Role (..))
@@ -430,9 +429,9 @@ attestedDeployJourney _startedAt socket lsq ltxs = do
         fail ("the derived release identity is not the deployed one:\n" <> show derivedIdentity <> "\n" <> show identity)
     unless (derivedRecord == record) $
         fail ("the derived reference record is not the deployed one:\n" <> show derivedRecord <> "\n" <> show record)
-    dbg ("derived from the state token alone: the release identity and all ten references, equal to the deployment's: " <> show (Files.recordTemplate derivedRecord))
+    dbg ("derived from the state token alone: the release identity and all nine references, equal to the deployment's")
     attested <-
-        either fail pure (deriveAttestedRegistryScripts stateTemplate terms (Rel.riSeed identity) blueprint)
+        either fail pure (deriveAttestedRegistryScripts terms (Rel.riSeed identity) blueprint)
     let policies = attestedPolicies attested
         scripts = attestedScripts attested
     factRef <- maybe (fail "the record names no fact policy") pure (Files.recordFactPolicy record)
@@ -473,7 +472,6 @@ attestedDeployJourney _startedAt socket lsq ltxs = do
             found <- withinSecs 30 (label <> ": query") (queryUTxOByTxIn provider (Set.singleton ix))
             out' <- requireJust (label <> ": the output the record names is not on the node") (Map.lookup ix found)
             pure (ix, out')
-    templateOut <- resolveOutput "template" (Files.recordTemplate record)
     applicationRef <- resolveRef "application" (Files.recordApplication record)
     stateRef <- resolveRef "state" (Files.recordState record)
     attestationRef <- resolveRef "booking attestation" (Files.recordAttestation record)
@@ -482,7 +480,6 @@ attestedDeployJourney _startedAt socket lsq ltxs = do
     let env =
             env0
                 { envWideValiditySlots = checkpointValiditySlots
-                , envTemplateOutput = Just templateOut
                 , envApplicationReference = Just applicationRef
                 , envStateReference = Just stateRef
                 , envAttestationReference = Just attestationRef
@@ -653,7 +650,6 @@ registryDeployJourney timing startedAt socket lsq ltxs = do
             out' <- requireJust (label <> ": the output the record names is not on the chain") (Map.lookup ix found)
             pure (ix, out')
         scriptReference label sref = resolve label (Files.scriptOutput sref)
-    templateOut <- resolve "template" (Files.recordTemplate record)
     applicationRef <- scriptReference "application" (Files.recordApplication record)
     stateRef <- scriptReference "state" (Files.recordState record)
     attestationRef <- scriptReference "booking attestation" (Files.recordAttestation record)
@@ -661,8 +657,6 @@ registryDeployJourney timing startedAt socket lsq ltxs = do
     checkpointRef <- scriptReference "checkpoint validator" (Files.recordCheckpoint record)
     configurationOut <- resolve "configuration" (Files.recordConfiguration record)
     stateOut <- resolve "registry state" (Files.recordRegistryState record)
-    unless (snd templateOut ^. datumTxOutL == mkInlineDatum (B (scriptsTemplate scripts))) $
-        fail "the template output does not hold the state template"
     forM_
         [ ("application", applicationRef, envApplicationScript env0)
         , ("state", stateRef, envStateScript env0)
@@ -673,14 +667,13 @@ registryDeployJourney timing startedAt socket lsq ltxs = do
         $ \(label, (_, out'), script) ->
             unless (out' ^. referenceScriptTxOutL == SJust script) $
                 fail (label <> ": the output the record names does not hold the script")
-    unless (holdsRegistryToken env0 (stateTokenName (registrySeed env0)) (snd stateOut)) $
+    unless (holdsRegistryToken env0 (registryName (registryIdentity env0)) (snd stateOut)) $
         fail "the registry state output does not hold the state token"
     unless (hasAsset (applicationPolicy env0) (configurationTokenName (registryIdentity env0)) (snd configurationOut)) $
         fail "the configuration record does not hold the configuration token"
     let env =
             env0
                 { envWideValiditySlots = if timing == HostedTiming then checkpointValiditySlots else envWideValiditySlots env0
-                , envTemplateOutput = Just templateOut
                 , envApplicationReference = Just applicationRef
                 , envStateReference = Just stateRef
                 , envAttestationReference = Just attestationRef

@@ -486,7 +486,6 @@ test-suite deployment-tests
     Cardano.KERI.Deployment.AdvanceAttestationBoundarySpec
     Cardano.KERI.Deployment.AdvanceVectors
     Cardano.KERI.Deployment.AttestationBoundarySpec
-    Cardano.KERI.Deployment.AttestedRegistrySpec
     Cardano.KERI.Deployment.BountyEntitlementSpec
     Cardano.KERI.Deployment.ChainIndexSpec
     Cardano.KERI.Deployment.KelFixtures
@@ -526,7 +525,6 @@ test-suite deployment-tests
     Cardano.KERI.Deployment.RegistryFoldSpec
     Cardano.KERI.Deployment.RegistryFoldV3Spec
     Cardano.KERI.Deployment.RegistryFutureDatumSpec
-    Cardano.KERI.Deployment.RegistryGenerationRoutingSpec
     Cardano.KERI.Deployment.RegistryKoiosCommandSpec
     Cardano.KERI.Deployment.RegistryKoiosRecordedSpec
     Cardano.KERI.Deployment.RegistryKoiosValidityEndSpec

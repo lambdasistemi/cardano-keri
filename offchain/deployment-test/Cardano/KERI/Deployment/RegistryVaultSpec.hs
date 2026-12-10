@@ -361,7 +361,7 @@ refusedWith runner cause outcome = do
 -- | A directory with the two files of the deployment, and the settings of a booking that name them.
 withBooking :: World -> (FilePath -> RegistryRegisterSettings -> IO a) -> IO a
 withBooking world action = withSystemTempDirectory "registry-vault" $ \scratch -> do
-    blueprint <- getEnv "KERI_CHECKPOINT_BLUEPRINT"
+    blueprint <- getEnv "KERI_ATTESTED_BLUEPRINT"
     export <- getDataFileName "deployment-test/fixtures/kli-export-single.cesr"
     let work = scratch </> "work"
     createDirectory work

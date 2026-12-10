@@ -82,6 +82,7 @@ module Cardano.KERI.Deployment.RegistryBookingChain (
     removeOutput,
 ) where
 
+import Cardano.KERI.Deployment.RegistryTestSupport (registryScriptsOf)
 import Cardano.Crypto.Hash (hashFromBytes, hashToBytes)
 import Cardano.KERI.AID.Application (
     RegistrationData,
@@ -90,13 +91,12 @@ import Cardano.KERI.AID.Application (
     stateDatumData,
     stateTokenName,
  )
-import Cardano.KERI.AID.Application.StateTemplate (stateTemplate)
 import Cardano.KERI.AID.Checkpoint.Datum (CheckpointDatumV2 (..), liveOfKeyState)
 import Cardano.KERI.AID.Consumer (Release (..))
 import Cardano.KERI.AID.E2E.Datum (mkInlineDatum)
 import Cardano.KERI.AID.Release (ReleaseIdentity (..))
 import Cardano.KERI.Deployment.KEL (InceptionExport (..), parseInceptionExport)
-import Cardano.KERI.Deployment.Registry (RegistryTerms (..), deriveRegistryScripts, registryInitialFloor)
+import Cardano.KERI.Deployment.Registry (RegistryTerms (..), registryInitialFloor)
 import Cardano.KERI.Deployment.Registry.Chain (Observation (..), RegistryRuntime (..), ValidityEnd (..), feeOf, txInOfReference, whileConnected)
 import Cardano.KERI.Deployment.Registry.Deploy (DeployRequest (..), Deployed (..))
 import Cardano.KERI.Deployment.Registry.Files (ReferenceRecord (..), ScriptReference (..))
@@ -336,7 +336,7 @@ registryOf :: World -> RegistryIdentity
 registryOf world =
     RegistryIdentity
         { registryStatePolicy = rlStatePolicy (riRelease identity)
-        , registryName = stateTokenName (riSeed identity)
+        , registryName = stateTokenName (riSeed identity) (rlApplicationPolicy (riRelease identity))
         }
   where
     identity = deployedIdentity (worldDeployed world)
@@ -864,7 +864,7 @@ worldDeployment :: World -> IO Tx.RegistryDeployment
 worldDeployment world = do
     scripts <-
         either fail pure $
-            deriveRegistryScripts stateTemplate testTerms (riSeed (deployedIdentity (worldDeployed world))) (worldBlueprint world)
+            registryScriptsOf testTerms (riSeed (deployedIdentity (worldDeployed world))) (worldBlueprint world)
     pure (Tx.RegistryDeployment Testnet testTerms scripts Nothing)
 
 -- | The outputs the registry's transactions read by reference, as the chain holds them now.

@@ -78,8 +78,7 @@ module E2E.Checkpoint.Devnet (
 import Cardano.Crypto.DSIGN (SignKeyDSIGN)
 import Cardano.Crypto.DSIGN.Ed25519 (Ed25519DSIGN)
 import Cardano.Crypto.Hash (hashFromBytes, hashToBytes)
-import Cardano.KERI.AID.Application (ApplicationParameters (..), OutputReference (..), RegistryIdentity (..), configurationTokenName, stateTokenName)
-import Cardano.KERI.AID.Application.StateTemplate (stateTemplate)
+import Cardano.KERI.AID.Application (ApplicationParameters (..), OutputReference (..), RegistryIdentity (..), configurationTokenName, locatorTokenName, stateTokenName)
 import Cardano.KERI.AID.Checkpoint.BountyCommitment (CommitmentFamily (..))
 import Cardano.KERI.AID.Checkpoint.Datum (CheckpointDatumV2 (..), KeyStateView (..))
 import Cardano.KERI.AID.E2E.Datum (mkInlineDatum)
@@ -240,7 +239,6 @@ data CheckpointEnv = CheckpointEnv
     , envStateScript :: !(Script ConwayEra)
     , envAttestationScript :: !(Script ConwayEra)
     , envStateHash :: !ScriptHash
-    , envTemplateOutput :: !(Maybe (TxIn, TxOut ConwayEra))
     , envApplicationReference :: !(Maybe (TxIn, TxOut ConwayEra))
     , envStateReference :: !(Maybe (TxIn, TxOut ConwayEra))
     , envAttestationReference :: !(Maybe (TxIn, TxOut ConwayEra))
@@ -411,7 +409,7 @@ mkCheckpointEnvAttested :: RegistryTerms -> FilePath -> LSQChannel -> LTxSChanne
 mkCheckpointEnvAttested registryTerms blueprintPath lsq ltxs seed = do
     blueprint <- loadBlueprint blueprintPath >>= either fail pure
     attested <-
-        either fail pure (deriveAttestedRegistryScripts stateTemplate registryTerms (outputReferenceOf seed) blueprint)
+        either fail pure (deriveAttestedRegistryScripts registryTerms (outputReferenceOf seed) blueprint)
     let registry = attestedScripts attested
         artifacts = observerArtifacts (scriptsObservers registry) <> [scriptsCheckpoint registry]
     hashProof <- requireArtifact "hash-proof" artifacts
@@ -512,7 +510,6 @@ mkCheckpointEnvAttested registryTerms blueprintPath lsq ltxs seed = do
             , envStateScript = mkCageScript (scriptsStateProgram registry)
             , envAttestationScript = mkCageScript (artifactProgram (scriptsAttestation registry))
             , envStateHash = computeScriptHash (scriptsStateProgram registry)
-            , envTemplateOutput = Nothing
             , envApplicationReference = Nothing
             , envStateReference = Nothing
             , envAttestationReference = Nothing
@@ -1271,30 +1268,13 @@ registrySeed = scriptsSeed . envRegistry
 holdsRegistryToken :: CheckpointEnv -> ByteString -> TxOut ConwayEra -> Bool
 holdsRegistryToken env = hasAsset (statePolicyId env)
 
-{- | Publish the template of the state script: an output whose inline datum is
-the template bytes, referenced by the genesis transaction.
--}
-publishTemplate :: CheckpointEnv -> IO (TxIn, TxOut ConwayEra)
-publishTemplate env = do
-    let label = "state template publication"
-        template = scriptsTemplate (envRegistry env)
-    params <-
-        withinSecs 30 (label <> ": query parameters") $
-            queryProtocolParams (envProvider env)
-    payer <- payerOf env (ownerParty env)
-    tx <- unwrapBuild (Tx.publishTemplate Nothing params payer (Coin 100_000_000) template)
-    txId <- submitSettling env label tx
-    pollOutput (envProvider env) txId [0] ((== mkInlineDatum (B template)) . (^. datumTxOutL))
-        >>= requireJust (label <> ": the template did not settle")
-
 {- | The genesis of the registry: spend the seed, mint the state token into an
-empty state and the configuration token into the configuration record, with the
-template and the two scripts by reference.
+empty state, the locator token into the locator and the configuration token into the
+configuration record, with the application and the state script by reference.
 -}
 genesisRegistry :: CheckpointEnv -> IO CheckpointEnv
 genesisRegistry env = do
     let label = "registry genesis"
-    templateOut <- publishTemplate env
     applicationRef <-
         deployReferenceScript
             env
@@ -1319,10 +1299,11 @@ genesisRegistry env = do
     seedUtxo <-
         withinSecs 30 (label <> ": query seed") (queryUTxOs (envProvider env) (seedAddress (envOwner env)))
             >>= requireJust (label <> ": the seed output is absent") . listToMaybe
-    let stateName = stateTokenName (registrySeed env)
+    let stateName = stateTokenName (registrySeed env) (scriptHashBytes (envApplicationHash env))
         configName = configurationTokenName (registryIdentity env)
         minted =
             tokenValue (statePolicyId env) stateName 1
+                <> tokenValue (statePolicyId env) (locatorTokenName (registryIdentity env)) 1
                 <> tokenValue (applicationPolicy env) configName 1
         appIx = fromIntegral (mintingIndex (applicationPolicy env) minted)
         build parameters budgets = do
@@ -1334,7 +1315,7 @@ genesisRegistry env = do
                     Nothing
                     params
                     (deploymentOf env)
-                    [templateOut, applicationRef, stateRef]
+                    [applicationRef, stateRef]
                     payer
                     seedUtxo
                     parameters
@@ -1367,8 +1348,7 @@ genesisRegistry env = do
         )
     pure
         env
-            { envTemplateOutput = Just templateOut
-            , envApplicationReference = Just applicationRef
+            { envApplicationReference = Just applicationRef
             , envStateReference = Just stateRef
             , envAttestationReference = Just attestationRef
             , envHashProofReference = Just hashProofRef

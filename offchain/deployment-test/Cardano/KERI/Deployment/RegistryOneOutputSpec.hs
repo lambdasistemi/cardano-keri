@@ -168,7 +168,7 @@ spec = describe "#558 a wallet of exactly one ada-only output runs every registr
                     , requestReferenceLovelace = Nothing
                     }
         deployed <- either (fail . show) pure outcome
-        length (deployedLanded deployed) `shouldBe` 7
+        length (deployedLanded deployed) `shouldBe` 8
         chain <- readIORef chainRef
         let landed = reverse (chainAccepted chain)
         forM_ landed $ \tx ->

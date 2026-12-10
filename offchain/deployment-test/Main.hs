@@ -2,7 +2,6 @@ module Main (main) where
 
 import Cardano.KERI.Deployment.AdvanceAttestationBoundarySpec qualified as AdvanceAttestationBoundarySpec
 import Cardano.KERI.Deployment.AttestationBoundarySpec qualified as AttestationBoundarySpec
-import Cardano.KERI.Deployment.AttestedRegistrySpec qualified as AttestedRegistrySpec
 import Cardano.KERI.Deployment.BountyEntitlementSpec qualified as BountyEntitlementSpec
 import Cardano.KERI.Deployment.ChainIndexSpec qualified as ChainIndexSpec
 import Cardano.KERI.Deployment.KELSpec qualified as KELSpec
@@ -33,7 +32,6 @@ import Cardano.KERI.Deployment.RegistryFoldHandoffSpec qualified as RegistryFold
 import Cardano.KERI.Deployment.RegistryFoldSpec qualified as RegistryFoldSpec
 import Cardano.KERI.Deployment.RegistryFoldV3Spec qualified as RegistryFoldV3Spec
 import Cardano.KERI.Deployment.RegistryFutureDatumSpec qualified as RegistryFutureDatumSpec
-import Cardano.KERI.Deployment.RegistryGenerationRoutingSpec qualified as RegistryGenerationRoutingSpec
 import Cardano.KERI.Deployment.RegistryKoiosCommandSpec qualified as RegistryKoiosCommandSpec
 import Cardano.KERI.Deployment.RegistryKoiosRecordedSpec qualified as RegistryKoiosRecordedSpec
 import Cardano.KERI.Deployment.RegistryKoiosValidityEndSpec qualified as RegistryKoiosValidityEndSpec
@@ -85,7 +83,6 @@ suite = hspec $ do
     RegistryScriptsSpec.spec
     AttestationBoundarySpec.spec
     AdvanceAttestationBoundarySpec.spec
-    AttestedRegistrySpec.spec
     RegistryAdvanceEvaluationSpec.spec
     RegistryAdvanceSelectionSpec.spec
     RegistryFoldDiscoverySpec.spec
@@ -117,7 +114,6 @@ suite = hspec $ do
     RegistryFoldHandoffSpec.spec
     RegistryAttemptSpec.spec
     RegistryBookingCommandSpec.spec
-    RegistryGenerationRoutingSpec.spec
     RegistryCommandSpec.spec
     RegistryTransactionsSpec.spec
     RegistryBookingShapeSpec.spec

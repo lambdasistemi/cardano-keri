@@ -10,7 +10,8 @@ module E2E.Registry.Termination (
     terminationJourney,
 ) where
 
-import Cardano.KERI.AID.Application (Action (..), ApplicationParameters (..), Change (..), RegistrationData (..), SpendAction (..), StateMint (..), actionData, activeLeaf, activeTokenName, spendActionData, stateDatumData, stateMintData, stateSpendData, stateTokenName, terminalLeaf, terminationApprovalName)
+import Cardano.KERI.AID.Application (Action (..), ApplicationParameters (..), Change (..), RegistrationData (..), RegistryIdentity (..), SpendAction (..), StateMint (..), actionData, activeLeaf, activeTokenName, spendActionData, stateDatumData, stateMintData, stateSpendData, terminalLeaf, terminationApprovalName)
+import Cardano.KERI.AID.E2E.Script (scriptHashBytes)
 import Cardano.KERI.AID.Checkpoint.Datum (CheckpointDatum (..), CheckpointDatumV2 (..))
 import Cardano.KERI.AID.Checkpoint.FreezeBond (Role (..))
 import Cardano.KERI.AID.Checkpoint.Wire (asPlcData, releaseSpendRedeemerData)
@@ -275,7 +276,7 @@ buildTerminationFoldTx env plan budgets = do
                 (stateAddress env)
                 ( MaryValue
                     (stateOutBefore ^. coinTxOutL)
-                    (tokenValue (statePolicyId env) (stateTokenName (registrySeed env)) 1)
+                    (tokenValue (statePolicyId env) (registryName (registryIdentity env)) 1)
                 )
                 & datumTxOutL .~ mkInlineDatum (stateDatumData newRoot)
         changeCoin =
@@ -296,6 +297,7 @@ buildTerminationFoldTx env plan budgets = do
                 ( ConwaySpending (AsIx (spendingIndex stateIn inputs))
                 , stateSpendData
                     (registrySeed env)
+                    (scriptHashBytes (envApplicationHash env))
                     [Terminate (outputReferenceOf requestIn) key proofSteps]
                 , scriptExUnits
                 )

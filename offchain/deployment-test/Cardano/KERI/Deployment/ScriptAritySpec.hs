@@ -8,7 +8,7 @@ Description : #254 S254-R permanent deployment arity and version-remnant control
 Every artifact the deployment derivation publishes must apply exactly the
 arguments its blueprint entry declares.  This module is the permanent control
 for that class, written for the defect recorded in A-007: the combined register
-declared eight applied parameters while @deriveV1Scripts@ applied nine, so the
+declared eight applied parameters while @releaseScripts@ applied nine, so the
 ninth argument occupied the slot the ledger fills with the script context and
 the derived hash, policy id and address were identities of a program that could
 not settle a transaction.
@@ -43,8 +43,8 @@ import Cardano.KERI.Deployment.AdvanceAttestationScripts (
     deriveAdvanceAttestation,
     deriveAttestedCheckpoint,
  )
-import Cardano.KERI.Deployment.RegistryFixture (fixtureApplicationPolicy, fixtureRegistry)
-import Cardano.KERI.Deployment.Script (Observers (..), ScriptArtifact (..), deployedCheckpointTerms, deriveBoardScript, deriveObserverScripts, deriveV1Scripts, extractCompiledCodeExact, loadBlueprint, mkAppliedArtifact, scriptHashBytes, v1CheckpointVersion)
+import Cardano.KERI.Deployment.RegistryFixture (fixtureApplicationPolicy, fixtureRegistry, releaseScripts)
+import Cardano.KERI.Deployment.Script (Observers (..), ScriptArtifact (..), deployedCheckpointTerms, deriveBoardScript, deriveObserverScripts, extractCompiledCodeExact, loadBlueprint, mkAppliedArtifact, scriptHashBytes, v1CheckpointVersion)
 import Cardano.KERI.Deployment.ScriptArityFixture
 import Data.Aeson qualified as Aeson
 import Data.Aeson.KeyMap qualified as KeyMap
@@ -256,7 +256,7 @@ registerAritySpec = beforeAll withFixture $
             -- The production leg.  The blueprint declaration is left exactly
             -- as the live toolchain produced it; only the application plan is
             -- mutated, and it is routed through the same constructor
-            -- `deriveV1Scripts` publishes every artifact through.  A parallel
+            -- `releaseScripts` publishes every artifact through.  A parallel
             -- test-only applier would prove nothing about what ships.
             validator <- blueprintValidator fixture registerTitle
             let publish plan =
@@ -466,7 +466,7 @@ reDerive ::
 reDerive fixture mutate =
     withMutatedBlueprint fixture mutate $ \path -> do
         blueprint <- loadBlueprint path
-        pure (blueprint >>= deriveV1Scripts fixtureRegistry fixtureApplicationPolicy)
+        pure (blueprint >>= releaseScripts fixtureRegistry fixtureApplicationPolicy)
 
 -- | The register's declared parameter count after a mutation.
 declaredCountAfter ::

@@ -48,7 +48,7 @@ module E2E.Checkpoint.Scenarios (
 ) where
 
 import Cardano.Crypto.Hash (hashToBytes)
-import Cardano.KERI.AID.Application (RegistrationData (..), activeTokenName, stateTokenName)
+import Cardano.KERI.AID.Application (RegistrationData (..), RegistryIdentity (..), activeTokenName)
 import Cardano.KERI.AID.Checkpoint.Advance (
     AdvanceEvidence (..),
     advancePredicate,
@@ -1289,7 +1289,7 @@ currentState env = do
         ( find
             ( holdsRegistryToken
                 env
-                (stateTokenName (registrySeed env))
+                (registryName (registryIdentity env))
                 . snd
             )
             outputs

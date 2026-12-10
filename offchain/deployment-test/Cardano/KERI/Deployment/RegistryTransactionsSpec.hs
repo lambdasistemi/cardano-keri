@@ -44,6 +44,7 @@ module Cardano.KERI.Deployment.RegistryTransactionsSpec (
     registrySeedIn,
 ) where
 
+import Cardano.KERI.Deployment.RegistryTestSupport (registryScriptsOf)
 import Cardano.Crypto.Hash (hashFromBytes, hashToBytes)
 import Cardano.KERI.AID.Application (
     ApplicationParameters (..),
@@ -57,13 +58,13 @@ import Cardano.KERI.AID.Application (
     activeTokenName,
     configurationTokenName,
     heldDatumData,
+    locatorTokenName,
     registrationApprovalName,
     stateDatumData,
     stateSpendData,
     stateTokenName,
     unstakedAddress,
  )
-import Cardano.KERI.AID.Application.StateTemplate (stateTemplate)
 import Cardano.KERI.AID.Checkpoint.Datum (
     CheckpointDatum (..),
     CheckpointDatumV2 (..),
@@ -90,11 +91,10 @@ import Cardano.KERI.Deployment.Registry (
     RegistryScripts (..),
     RegistryTerms (..),
     deriveAttestedRegistryScripts,
-    deriveRegistryScripts,
     registryInitialFloor,
  )
 import Cardano.KERI.Deployment.Registry.Transaction.Balance (mintingIndex)
-import Cardano.KERI.Deployment.Registry.Transaction.Deploy (createConfiguration, publishReferenceScript, publishTemplate)
+import Cardano.KERI.Deployment.Registry.Transaction.Deploy (createConfiguration, publishReferenceScript)
 import Cardano.KERI.Deployment.Registry.Transaction.Fold (FoldPlan (..), foldRegistration)
 import Cardano.KERI.Deployment.Registry.Transaction.Register (bookRegistrations, mintHashProof)
 import Cardano.KERI.Deployment.Registry.Transaction.Registration (BookedRequest (..), Booking (..), approval, deliveredHolding, inceptionProofName, registeredFacts, registrationRecord, requestLovelace)
@@ -223,10 +223,10 @@ seed = OutputReference (BS.replicate 32 0x77) 3
 
 deployment :: IO RegistryDeployment
 deployment = do
-    path <- getEnv "KERI_CHECKPOINT_BLUEPRINT"
+    path <- getEnv "KERI_ATTESTED_BLUEPRINT"
     blueprint <- loadBlueprint path >>= either fail pure
     scripts <-
-        either fail pure (deriveRegistryScripts stateTemplate terms seed blueprint)
+        either fail pure (registryScriptsOf terms seed blueprint)
     pure (RegistryDeployment Mainnet terms scripts Nothing)
 
 {- | The registry of the attested generation over the same terms and seed, derived from the current source build: the
@@ -236,7 +236,7 @@ attestedDeployment :: IO RegistryDeployment
 attestedDeployment = do
     path <- getEnv "KERI_ATTESTED_BLUEPRINT"
     blueprint <- loadBlueprint path >>= either fail pure
-    attested <- either fail pure (deriveAttestedRegistryScripts stateTemplate terms seed blueprint)
+    attested <- either fail pure (deriveAttestedRegistryScripts terms seed blueprint)
     pure (RegistryDeployment Mainnet terms (attestedScripts attested) (Just (attestedPolicies attested)))
 
 -- | The deposit the request commits: the registry's floor and a pool beyond it.
@@ -520,12 +520,9 @@ spec = do
                 observerReferences = [(txIn 0x91, mkBasicTxOut refund (inject (ada 10)))]
                 seedOutput = (registrySeedIn, mkBasicTxOut refund (inject (ada 200)))
                 known0 = payerFunds owner <> payerFunds folder <> [seedOutput] <> observerReferences
-            template <-
-                built (publishTemplate Nothing pricedParameters owner (ada 10) (scriptsTemplate scripts))
-            let owner1 = afterTx owner template
             applicationTx <-
-                built (publishReferenceScript Nothing pricedParameters owner1 (ada 10) applicationScript)
-            let owner2 = afterTx owner1 applicationTx
+                built (publishReferenceScript Nothing pricedParameters owner (ada 10) applicationScript)
+            let owner2 = afterTx owner applicationTx
             stateTx <-
                 built (publishReferenceScript Nothing pricedParameters owner2 (ada 10) stateScript)
             let owner3 = afterTx owner2 stateTx
@@ -535,7 +532,7 @@ spec = do
                         Nothing
                         pricedParameters
                         registry
-                        [outputAt template 0, outputAt applicationTx 0, outputAt stateTx 0]
+                        [outputAt applicationTx 0, outputAt stateTx 0]
                         owner3
                         seedOutput
                         (registryParameters terms)
@@ -545,7 +542,7 @@ spec = do
                     RegistryReferences
                         { referenceApplication = outputAt applicationTx 0
                         , referenceState = outputAt stateTx 0
-                        , referenceConfiguration = outputAt genesis 1
+                        , referenceConfiguration = outputAt genesis 2
                         , referenceAttestation = (txIn 0x84, mkBasicTxOut (walletAddress 0x50) (inject (ada 10)))
                         , referenceHashProof = (txIn 0x85, mkBasicTxOut (walletAddress 0x50) (inject (ada 10)))
                         }
@@ -553,20 +550,23 @@ spec = do
                 record = registrationRecord registry refund deposit export interval
                 knownAfterGenesis =
                     known0
-                        <> concatMap producedBy [template, applicationTx, stateTx]
+                        <> concatMap producedBy [applicationTx, stateTx]
                         <> producedBy genesis
-            paysItsWay (known0 <> concatMap producedBy [template, applicationTx, stateTx]) genesis
+            paysItsWay (known0 <> concatMap producedBy [applicationTx, stateTx]) genesis
                 `shouldBe` True
-            paysItsWay known0 template `shouldBe` True
-            paysItsWay (known0 <> producedBy template) applicationTx `shouldBe` True
-            paysItsWay (known0 <> producedBy template <> producedBy applicationTx) stateTx
+            paysItsWay known0 applicationTx `shouldBe` True
+            paysItsWay (known0 <> producedBy applicationTx) stateTx
                 `shouldBe` True
             Set.size genesisPurposes `shouldBe` 2
             Set.member registrySeedIn (genesis ^. bodyTxL . inputsTxBodyL) `shouldBe` True
             mintOf genesis
                 `shouldBe` Map.unionWith
                     (<>)
-                    (token state (stateTokenName seed) 1)
+                    ( Map.unionWith
+                        (<>)
+                        (token state (stateTokenName seed (scriptHashBytes application)) 1)
+                        (token state (locatorTokenName (scriptsRegistry scripts)) 1)
+                    )
                     (token application (configurationTokenName (scriptsRegistry scripts)) 1)
             -- the hash proof of the booking, preminted first, and the booking that burns it
             bookingProofTx <- built (mintHashProof pricedParameters registry owner4 export interval)
@@ -644,6 +644,7 @@ spec = do
                     ( Data
                         ( stateSpendData
                             seed
+                            (scriptHashBytes application)
                             [ Register
                                 { changeRequest = reference (fst requestOut)
                                 , changeKey = key

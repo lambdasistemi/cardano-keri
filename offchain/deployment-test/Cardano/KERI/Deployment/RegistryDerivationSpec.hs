@@ -20,7 +20,10 @@ What the retired record-file examples protected is held here, for each command's
 -}
 module Cardano.KERI.Deployment.RegistryDerivationSpec (spec, commands, Ran (..)) where
 
-import Cardano.Crypto.Hash (hashFromBytes)
+import Cardano.Crypto.Hash (hashFromBytes, hashToBytes)
+import Cardano.KERI.AID.Application (RegistryIdentity (..), configurationTokenName, locatorDatumData, locatorTokenName)
+import Cardano.KERI.AID.Consumer (Release (..))
+import Cardano.KERI.AID.E2E.Datum (mkInlineDatum)
 import Cardano.KERI.AID.Release (ReleaseIdentity (..))
 import Cardano.KERI.Deployment.NodeSocketRuntime (RegistryOpener)
 import Cardano.KERI.Deployment.Registry.Command.Advance (RegistryAdvanceSettings (..), runRegistryAdvanceOver)
@@ -32,16 +35,33 @@ import Cardano.KERI.Deployment.Registry.Deploy (Deployed (..))
 import Cardano.KERI.Deployment.Registry.Derivation (DerivationAccess (..), DerivationRefusal (..), deriveDeployment)
 import Cardano.KERI.Deployment.Registry.Files (ReferenceRecord (..), ScriptReference (..))
 import Cardano.KERI.Deployment.Registry.Provider (Openers (..))
+import Cardano.KERI.Deployment.Registry.Transaction.Types (outputReferenceOf)
 import Cardano.KERI.Deployment.RegistryBookingChain
 import Cardano.KERI.Deployment.RegistryTestSupport (koiosStyle, testKeyFile, testProvider)
-import Cardano.KERI.Deployment.RegistryTokenFixture (recordedAnswers, releaseWorld, trapResolver, trapToken, worldDerivationAccess, worldToken)
-import Cardano.KERI.Deployment.Script (Blueprint, loadBlueprint)
+import Cardano.KERI.Deployment.RegistryTokenFixture (holdsAsset, recordedAnswers, releaseWorld, trapResolver, trapToken, worldDerivationAccess, worldToken)
+import Cardano.KERI.Deployment.Script (Blueprint (..), Validator (..), loadBlueprint)
 import Cardano.KERI.TestSupport.Capture (capturing)
-import Cardano.Ledger.Hashes (ScriptHash (..))
+import Cardano.Ledger.Address (Addr (..))
+import Cardano.Ledger.Api.Tx.Out (TxOut, addrTxOutL, datumTxOutL)
+import Cardano.Ledger.Conway (ConwayEra)
+import Cardano.Ledger.BaseTypes (Network (..), TxIx (..))
+import Cardano.Ledger.Credential (Credential (..), StakeReference (..))
+import Cardano.Ledger.Hashes (ScriptHash (..), unsafeMakeSafeHash)
+import Cardano.Ledger.Mary.Value (AssetName (..), PolicyID (..))
+import Cardano.Ledger.TxIn (TxId (..), TxIn (..))
+import Lens.Micro ((&), (.~), (^.))
+import Data.ByteArray.Encoding (Base (Base16), convertToBase)
+import Data.ByteString qualified as BS
+import Data.ByteString.Short qualified as SBS
+import Data.Text.Encoding qualified as TE
 import Control.Exception (SomeException, fromException, try)
 import Control.Monad (forM_)
+import Data.Aeson qualified as Aeson
 import Data.Aeson (Value (..))
 import Data.Aeson.KeyMap qualified as KeyMap
+import Data.ByteString.Lazy.Char8 qualified as BLC
+import System.IO.Temp (writeSystemTempFile)
+import Data.Foldable (toList)
 import Data.IORef (modifyIORef', newIORef, readIORef)
 import Data.List (isInfixOf)
 import Data.Maybe (fromMaybe, isJust, listToMaybe)
@@ -49,9 +69,7 @@ import Data.Text (Text)
 import Data.Text qualified as T
 import Paths_cardano_keri (getDataFileName)
 import Singular.CLI.FlagGroup (Signer (..))
-import Singular.Provider.Koios.Wire (AssetInfo (..), TxCbor (..), TxInfo (..), decodeAssetInfos, decodeTxCbors, decodeTxInfos)
-import Singular.Registry.LedgerProvider (MintRecord (..))
-import Singular.Registry.StateToken (renderStateToken)
+import Singular.Provider.Koios.Wire (decodeUtxos)
 import System.Directory (createDirectory, withCurrentDirectory)
 import System.Environment (getEnv)
 import System.Exit (ExitCode (..))
@@ -60,12 +78,11 @@ import System.IO (hPutStrLn, stderr, stdout)
 import System.IO.Temp (withSystemTempDirectory)
 import Test.Hspec
 
--- | The three generations a registry is deployed in, each as a world of the mock chain.
+-- | The two kinds of registry the deployment creates, each as a world of the mock chain.
 generations :: [(String, IO World)]
 generations =
-    [ ("the deployed generation", releaseWorld Nothing "KERI_CHECKPOINT_BLUEPRINT")
-    , ("the attested generation", releaseWorld Nothing "KERI_ATTESTED_BLUEPRINT")
-    , ("the protected generation (joint witnesses, F = 1)", releaseWorld (Just 1) "KERI_ATTESTED_BLUEPRINT")
+    [ ("a registry", releaseWorld Nothing "KERI_ATTESTED_BLUEPRINT")
+    , ("a protected registry (joint witnesses, F = 1)", releaseWorld (Just 1) "KERI_ATTESTED_BLUEPRINT")
     ]
 
 -- | What a command did over some chain answers: its exit, its two outputs, how many times it opened a provider.
@@ -191,18 +208,12 @@ spec = describe "#621 the deployment a registry's state token names is derived f
             it "derives the same registry from the recorded Koios answers the packaged gate replays, read by Koios's own wire decoders" $ do
                 world <- newWorld'
                 chain <- worldDerivationAccess world
-                answers <- recordedAnswers world "addr_test1vzyg8ndhzscnk7krsfrvrhvddlplsp8320qlr3x28ptphgqlxnx9d"
+                answers <- recordedAnswers world
                 let rows key decode = case answers of
                         Object o | Just value <- KeyMap.lookup key o -> either (fail . show) pure (decode value)
                         _ -> fail ("no recorded answer: " <> show key)
-                infos <- rows "asset_info" decodeAssetInfos
-                transactions <- rows "tx_info" decodeTxInfos
-                cbors <- rows "tx_cbor" decodeTxCbors
-                let replayed =
-                        chain
-                            { daMintRecord = \_ -> pure (listToMaybe [MintRecord (assetInfoMintingTx info) (map fst (txInfoInputs tx)) (assetInfoSupply info) | info <- infos, tx <- transactions, txInfoId tx == assetInfoMintingTx info])
-                            , daTransaction = \txId -> pure (listToMaybe [txCborTx cbor | cbor <- cbors, txCborId cbor == txId])
-                            }
+                recorded <- rows "asset_utxos" decodeUtxos
+                let replayed = chain{daHolding = \asset -> pure [(reference, out) | (reference, out) <- recorded, holdsAsset asset out]}
                 derived <- deriveDeployment replayed (worldBlueprint world) (worldToken world)
                 derived `shouldBe` Right (deployedIdentity (worldDeployed world), deployedRecord (worldDeployed world))
             it "refuses a token the chain does not resolve, by name (R1: registry-unresolved)" $ do
@@ -212,10 +223,11 @@ spec = describe "#621 the deployment a registry's state token names is derived f
                 derived `shouldSatisfy` \case
                     Left (RegistryUnresolved _) -> True
                     _ -> False
-            it "refuses a registry whose creating transaction the chain cannot give, by name (R1)" $ do
+            it "refuses a registry whose locator the chain does not hold, by name (R1)" $ do
                 world <- newWorld'
                 access <- worldDerivationAccess world
-                derived <- deriveDeployment access{daTransaction = \_ -> pure Nothing} (worldBlueprint world) (worldToken world)
+                let withoutLocator = access{daHolding = \asset -> filter (not . holdsAsset asset . snd) <$> daHolding access asset}
+                derived <- deriveDeployment withoutLocator (worldBlueprint world) (worldToken world)
                 derived `shouldSatisfy` \case
                     Left (RegistryUnresolved _) -> True
                     _ -> False
@@ -226,50 +238,81 @@ spec = describe "#621 the deployment a registry's state token names is derived f
                 derived `shouldSatisfy` \case
                     Left (ReferenceMissing _) -> True
                     _ -> False
-    describe "a registry of another generation than the blueprint's" $ do
-        it "the attested registry over the deployed generation's blueprint is refused by name, in the words of the retired examples (R2: registry-predates-attestation)" $ do
-            world <- releaseWorld Nothing "KERI_ATTESTED_BLUEPRINT"
-            deployed <- getEnv "KERI_CHECKPOINT_BLUEPRINT"
-            blueprint <- loadBlueprintAt deployed
+    describe "the registry is read by asset: locator, then configuration, then the scripts; what the chain shows must be this application's registry (design E)" $ do
+        let world' = releaseWorld Nothing "KERI_ATTESTED_BLUEPRINT"
+            identityOf world = let (PolicyID (ScriptHash policy), AssetName name) = worldToken world in RegistryIdentity (hashToBytes policy) (SBS.fromShort name)
+            releaseOf = riRelease . deployedIdentity . worldDeployed
+            locatorAsset world = (fst (worldToken world), AssetName (SBS.toShort (locatorTokenName (identityOf world))))
+            configurationAsset world = (PolicyID (ScriptHash (fromMaybe (error "28 bytes") (hashFromBytes (rlApplicationPolicy (releaseOf world))))), AssetName (SBS.toShort (configurationTokenName (identityOf world))))
+            -- the chain's answer with one asset's holders changed
+            altering asset alter access = access{daHolding = \asked -> (if asked == asset then map alter else id) <$> daHolding access asked}
+            refusedBy word derived = case derived of
+                Left (RegistryRefused why) -> (word, word `isInfixOf` why) `shouldBe` (word, True)
+                other -> expectationFailure ("expected registry-refused naming " <> word <> ", got " <> show other)
+        it "refuses a locator whose seed does not open the token's name" $ do
+            world <- world'
             access <- worldDerivationAccess world
-            derived <- deriveDeployment access blueprint (worldToken world)
-            derived `shouldSatisfy` \case
-                Left (RegistryPredatesAttestation{}) -> True
-                _ -> False
-        it "the deployed registry over the attested blueprint is refused by name (R2)" $ do
-            world <- releaseWorld Nothing "KERI_CHECKPOINT_BLUEPRINT"
-            attested <- getEnv "KERI_ATTESTED_BLUEPRINT"
-            blueprint <- loadBlueprintAt attested
+            let seed = outputReferenceOf (TxIn (TxId (unsafeMakeSafeHash (fromMaybe (error "32 bytes") (hashFromBytes (BS.replicate 32 0x5e))))) (TxIx 0))
+                other :: TxOut ConwayEra -> TxOut ConwayEra
+                other out = out & datumTxOutL .~ mkInlineDatum (locatorDatumData seed (rlApplicationPolicy (releaseOf world)))
+            derived <- deriveDeployment (altering (locatorAsset world) (fmap other) access) (worldBlueprint world) (worldToken world)
+            refusedBy "do not open the token's name" derived
+        it "refuses a locator that records another application: the name it opens is another" $ do
+            world <- world'
             access <- worldDerivationAccess world
-            derived <- deriveDeployment access blueprint (worldToken world)
-            derived `shouldSatisfy` \case
-                Left (RegistryPredatesAttestation{}) -> True
-                _ -> False
-        it "a protected registry (F = 1) over the deployed generation's blueprint is refused by name as another generation, not as unresolved (R2)" $ do
-            world <- releaseWorld (Just 1) "KERI_ATTESTED_BLUEPRINT"
-            deployedPath <- getEnv "KERI_CHECKPOINT_BLUEPRINT"
-            blueprint <- loadBlueprintAt deployedPath
+            let foreignApp :: TxOut ConwayEra -> TxOut ConwayEra
+                foreignApp out = out & datumTxOutL .~ mkInlineDatum (locatorDatumData (riSeed (deployedIdentity (worldDeployed world))) (BS.replicate 28 0x0f))
+            derived <- deriveDeployment (altering (locatorAsset world) (fmap foreignApp) access) (worldBlueprint world) (worldToken world)
+            refusedBy "do not open the token's name" derived
+        it "refuses a registry whose application is not the one the blueprint and the terms give" $ do
+            world <- world'
             access <- worldDerivationAccess world
+            let blueprint = swappedCode "keri_application.keri_application.mint" hashProofTitle (worldBlueprint world)
             derived <- deriveDeployment access blueprint (worldToken world)
-            derived `shouldSatisfy` \case
-                Left (RegistryPredatesAttestation{}) -> True
-                _ -> False
-        it "a protected registry (F = 1) over the pinned historical attested blueprint, which lacks the joint-witness validators, is refused by name as another generation, with the reason the blueprint gives" $ do
-            world <- releaseWorld (Just 1) "KERI_ATTESTED_BLUEPRINT"
-            historicalPath <- getEnv "KERI_HISTORICAL_ATTESTED_BLUEPRINT"
-            blueprint <- loadBlueprintAt historicalPath
+            refusedBy "another application" derived
+        it "refuses a configuration record that is not from the locator's transaction" $ do
+            world <- world'
             access <- worldDerivationAccess world
-            derived <- deriveDeployment access blueprint (worldToken world)
-            derived `shouldSatisfy` \case
-                Left (RegistryPredatesAttestation{}) -> True
-                _ -> False
-        it "the control: a registry deployed with the historical attested blueprint derives over that blueprint" $ do
-            world <- releaseWorld Nothing "KERI_HISTORICAL_ATTESTED_BLUEPRINT"
-            historicalPath <- getEnv "KERI_HISTORICAL_ATTESTED_BLUEPRINT"
-            blueprint <- loadBlueprintAt historicalPath
+            let elsewhere :: (TxIn, TxOut ConwayEra) -> (TxIn, TxOut ConwayEra)
+                elsewhere (TxIn _ ix, out) = (TxIn (TxId (unsafeMakeSafeHash (fromMaybe (error "32 bytes") (hashFromBytes (BS.replicate 32 0x5f))))) ix, out)
+            derived <- deriveDeployment (altering (configurationAsset world) elsewhere access) (worldBlueprint world) (worldToken world)
+            refusedBy "not from the transaction that created the locator" derived
+        it "refuses a configuration record that sits at another address than the application's" $ do
+            world <- world'
             access <- worldDerivationAccess world
-            derived <- deriveDeployment access blueprint (worldToken world)
+            let moved :: (TxIn, TxOut ConwayEra) -> (TxIn, TxOut ConwayEra)
+                moved (ref, out) = (ref, out & addrTxOutL .~ Addr Testnet (ScriptHashObj (ScriptHash (fromMaybe (error "28 bytes") (hashFromBytes (BS.replicate 28 0x0e))))) StakeRefNull)
+            derived <- deriveDeployment (altering (configurationAsset world) moved access) (worldBlueprint world) (worldToken world)
+            refusedBy "not at the application's address" derived
+        it "refuses a configuration record that carries a stake credential, as the application refuses to create one" $ do
+            world <- world'
+            access <- worldDerivationAccess world
+            let staked :: (TxIn, TxOut ConwayEra) -> (TxIn, TxOut ConwayEra)
+                staked (ref, out) = case out ^. addrTxOutL of
+                    Addr network payment _ -> (ref, out & addrTxOutL .~ Addr network payment (StakeRefBase (ScriptHashObj (ScriptHash (fromMaybe (error "28 bytes") (hashFromBytes (BS.replicate 28 0x0d)))))))
+                    other -> (ref, out & addrTxOutL .~ other)
+            derived <- deriveDeployment (altering (configurationAsset world) staked access) (worldBlueprint world) (worldToken world)
+            refusedBy "not at the application's address" derived
+        it "the control: the unaltered answers derive the registry" $ do
+            world <- world'
+            access <- worldDerivationAccess world
+            derived <- deriveDeployment access (worldBlueprint world) (worldToken world)
             derived `shouldBe` Right (deployedIdentity (worldDeployed world), deployedRecord (worldDeployed world))
+    describe "a registry the blueprint does not derive" $ do
+        it "a blueprint whose checkpoint validator is another program is refused by name, the checkpoint validator the record names being the registry's (R2: registry-predates-attestation)" $ do
+            world <- releaseWorld Nothing "KERI_ATTESTED_BLUEPRINT"
+            access <- worldDerivationAccess world
+            derived <- deriveDeployment access (swappedCode checkpointTitle hashProofTitle (worldBlueprint world)) (worldToken world)
+            derived `shouldSatisfy` \case
+                Left (RegistryPredatesAttestation{}) -> True
+                _ -> False
+        it "a protected registry (F = 1) over a blueprint without the joint-witness validator is refused by name, not as unresolved, with the reason the blueprint gives (R2)" $ do
+            world <- releaseWorld (Just 1) "KERI_ATTESTED_BLUEPRINT"
+            access <- worldDerivationAccess world
+            derived <- deriveDeployment access (withoutTitle jointTitle (worldBlueprint world)) (worldToken world)
+            derived `shouldSatisfy` \case
+                Left (RegistryPredatesAttestation (Left why) _ _) -> "compiled code not found" `isInfixOf` why
+                _ -> False
         it "the matching companion: the protected registry over the attested blueprint derives its deployment" $ do
             world <- releaseWorld (Just 1) "KERI_ATTESTED_BLUEPRINT"
             attestedPath <- getEnv "KERI_ATTESTED_BLUEPRINT"
@@ -303,39 +346,27 @@ spec = describe "#621 the deployment a registry's state token names is derived f
     describe "each command's own entry point, over what the chain answers" $
         forM_ commands $ \(operation, run) -> do
             it (operation <> ": a token the chain does not resolve is refused, by name, before the provider is opened and with nothing spent (R1)") $ do
-                world <- releaseWorld Nothing "KERI_CHECKPOINT_BLUEPRINT"
+                world <- releaseWorld Nothing "KERI_ATTESTED_BLUEPRINT"
                 access <- worldDerivationAccess world
-                path <- getEnv "KERI_CHECKPOINT_BLUEPRINT"
-                ran <- run (resolverOverAccess access{daMintRecord = \_ -> pure Nothing}) world path
+                path <- getEnv "KERI_ATTESTED_BLUEPRINT"
+                ran <- run (resolverOverAccess access{daHolding = \_ -> pure []}) world path
                 ranCode ran `shouldBe` ExitFailure 1
                 ranErr ran `shouldSatisfy` ("registry-unresolved" `isInfixOf`)
                 ranErr ran `shouldSatisfy` ("nothing was submitted; nothing was spent" `isInfixOf`)
                 ranOpened ran `shouldBe` 0
-            it (operation <> ": a protected registry (F = 1) over the deployed generation's blueprint is refused as another generation, by name, with the blueprint and what the chain shows, before the provider is opened and with nothing spent") $ do
+            it (operation <> ": a protected registry (F = 1) over a blueprint without the joint-witness validator is refused by name, with the blueprint and what the chain shows, before the provider is opened and with nothing spent") $ do
                 world <- releaseWorld (Just 1) "KERI_ATTESTED_BLUEPRINT"
                 access <- worldDerivationAccess world
-                deployedPath <- getEnv "KERI_CHECKPOINT_BLUEPRINT"
+                deployedPath <- getEnv "KERI_ATTESTED_BLUEPRINT" >>= editedBlueprintFile (droppingTitle jointTitle)
                 ran <- run (resolverOverAccess access) world deployedPath
                 ranCode ran `shouldBe` ExitFailure 1
-                forM_ ["registry-predates-attestation", "--blueprint", deployedPath, "derives no state policy for a registry whose witness fault bound is F = 1", "while the token's state policy is " <> policyOf world, "pass the matching one", "which this version does not act on"] $ \said ->
+                forM_ ["registry-predates-attestation", "--blueprint", deployedPath, "derives no checkpoint validator for a registry whose witness fault bound is F = 1", "while the registry's configuration record names checkpoint validator " <> checkpointOf world, "pass the matching one", "which this version does not act on"] $ \said ->
                     (said, said `isInfixOf` ranErr ran) `shouldBe` (said, True)
                 -- what the blueprint cannot derive is not printed as if it were a policy: the ordinary shape's words are absent
-                ranErr ran `shouldSatisfy` (not . ("derives state policy" `isInfixOf`))
+                ranErr ran `shouldSatisfy` (not . ("derives checkpoint validator" `isInfixOf`))
                 ranErr ran `shouldSatisfy` (not . ("deployed again" `isInfixOf`))
                 ranErr ran `shouldSatisfy` (not . ("registry-unresolved" `isInfixOf`))
                 ranErr ran `shouldSatisfy` (not . ("<blueprint-file>" `isInfixOf`))
-                ranErr ran `shouldSatisfy` ("nothing was submitted; nothing was spent" `isInfixOf`)
-                ranOpened ran `shouldBe` 0
-            it (operation <> ": a protected registry (F = 1) over the pinned historical attested blueprint is refused as another generation, by name, with the reason the blueprint gives, the token's policy, and that nothing was built or sent, before the provider is opened") $ do
-                world <- releaseWorld (Just 1) "KERI_ATTESTED_BLUEPRINT"
-                access <- worldDerivationAccess world
-                historicalPath <- getEnv "KERI_HISTORICAL_ATTESTED_BLUEPRINT"
-                ran <- run (resolverOverAccess access) world historicalPath
-                ranCode ran `shouldBe` ExitFailure 1
-                forM_ ["registry-predates-attestation", "--blueprint", historicalPath, "derives no state policy for a registry whose witness fault bound is F = 1", "compiled code not found", "while the token's state policy is " <> policyOf world, "pass the matching one", "which this version does not act on", "Nothing was built or sent."] $ \said ->
-                    (said, said `isInfixOf` ranErr ran) `shouldBe` (said, True)
-                forM_ ["registry-unresolved", "deployed again", "<blueprint-file>", "derives state policy"] $ \absent ->
-                    (absent, absent `isInfixOf` ranErr ran) `shouldBe` (absent, False)
                 ranErr ran `shouldSatisfy` ("nothing was submitted; nothing was spent" `isInfixOf`)
                 ranOpened ran `shouldBe` 0
             it (operation <> ": a protected registry (F = 1) over the attested blueprint passes the selection and asks for the provider (the companion)") $ do
@@ -346,16 +377,16 @@ spec = describe "#621 the deployment a registry's state token names is derived f
                 if ranOpened ran == 1 then pure () else expectationFailure ("the provider was not asked for; the command said: " <> ranErr ran)
                 ranErr ran `shouldSatisfy` (not . ("registry-predates-attestation" `isInfixOf`))
                 ranErr ran `shouldSatisfy` (not . ("registry-unresolved" `isInfixOf`))
-            it (operation <> ": a registry of the other generation is refused, by name and in plain words, before the provider is opened and with nothing spent (R2)") $ do
+            it (operation <> ": a registry the blueprint does not derive is refused, by name and in plain words, before the provider is opened and with nothing spent (R2)") $ do
                 world <- releaseWorld Nothing "KERI_ATTESTED_BLUEPRINT"
                 access <- worldDerivationAccess world
-                deployedPath <- getEnv "KERI_CHECKPOINT_BLUEPRINT"
+                deployedPath <- getEnv "KERI_ATTESTED_BLUEPRINT" >>= editedBlueprintFile (swappingCode checkpointTitle hashProofTitle)
                 ran <- run (resolverOverAccess access) world deployedPath
                 ranCode ran `shouldBe` ExitFailure 1
                 ranErr ran `shouldSatisfy` ("registry-predates-attestation" `isInfixOf`)
-                forM_ ["--blueprint", deployedPath, "derives state policy", "while the token's state policy is " <> policyOf world, "pass the matching one", "which this version does not act on", "Nothing was built or sent."] $ \said ->
+                forM_ ["--blueprint", deployedPath, "derives checkpoint validator", "while the registry's configuration record names checkpoint validator " <> checkpointOf world, "pass the matching one", "which this version does not act on", "Nothing was built or sent."] $ \said ->
                     (said, said `isInfixOf` ranErr ran) `shouldBe` (said, True)
-                ranErr ran `shouldSatisfy` (not . ("derives no state policy" `isInfixOf`))
+                ranErr ran `shouldSatisfy` (not . ("derives no checkpoint validator" `isInfixOf`))
                 ranErr ran `shouldSatisfy` (not . ("<blueprint-file>" `isInfixOf`))
                 ranErr ran `shouldSatisfy` (not . ("deployed again" `isInfixOf`))
                 ranErr ran `shouldSatisfy` ("nothing was submitted; nothing was spent" `isInfixOf`)
@@ -387,14 +418,13 @@ namesRole role = \case
     Left (ReferenceMissing why) -> role `isInfixOf` why
     _ -> False
 
-{- | The worlds of each generation, with the published scripts each has: the five of the deployed generation, and the fact and change policies of the
-attested and the protected generations; the names are those the derivation gives them.
+{- | The worlds of a registry, with the published scripts each has: the five every registry has and the fact and change policies; the names are those the
+derivation gives them.
 -}
 roleWorlds :: [(String, IO World, [(String, ReferenceRecord -> ScriptReference)])]
 roleWorlds =
-    [ ("the deployed generation", releaseWorld Nothing "KERI_CHECKPOINT_BLUEPRINT", common)
-    , ("the attested generation", releaseWorld Nothing "KERI_ATTESTED_BLUEPRINT", common <> policies)
-    , ("the protected generation (F = 1)", releaseWorld (Just 1) "KERI_ATTESTED_BLUEPRINT", common <> policies)
+    [ ("a registry", releaseWorld Nothing "KERI_ATTESTED_BLUEPRINT", common <> policies)
+    , ("a protected registry (F = 1)", releaseWorld (Just 1) "KERI_ATTESTED_BLUEPRINT", common <> policies)
     ]
   where
     common =
@@ -409,6 +439,60 @@ roleWorlds =
         , ("change policy", fromMaybe (error "the attested record names a change policy") . recordChangePolicy)
         ]
 
--- | The state policy of the token a world's registry is named by, in hex, as the refusals print it.
-policyOf :: World -> String
-policyOf = takeWhile (/= '.') . T.unpack . renderStateToken . worldToken
+-- | The checkpoint validator the configuration record of a world's registry names, in hex, as the refusals print it.
+checkpointOf :: World -> String
+checkpointOf = T.unpack . TE.decodeUtf8 . convertToBase Base16 . scriptHash . recordCheckpoint . deployedRecord . worldDeployed
+
+checkpointTitle, hashProofTitle, jointTitle :: Text
+checkpointTitle = "checkpoint_register.checkpoint_register.spend"
+hashProofTitle = "hash_proof.hash_proof.mint"
+jointTitle = "advance_attestation.joint_advance.mint"
+
+-- | The blueprint with one validator's compiled code replaced by another validator's: a blueprint that derives other scripts.
+swappedCode :: Text -> Text -> Blueprint -> Blueprint
+swappedCode target source blueprint = blueprint{validators = map swap (validators blueprint)}
+  where
+    code = listToMaybe [c | v <- validators blueprint, vTitle v == source, Just c <- [vCompiledCode v]]
+    swap v
+        | vTitle v == target = v{vCompiledCode = code}
+        | otherwise = v
+
+-- | The blueprint without the validator of the title.
+withoutTitle :: Text -> Blueprint -> Blueprint
+withoutTitle title blueprint = blueprint{validators = filter ((/= title) . vTitle) (validators blueprint)}
+
+{- | A blueprint file of the blueprint at the path with the edit applied to its validators, as JSON: what a command given @--blueprint@ reads. The
+file is written to the system's temporary directory.
+-}
+editedBlueprintFile :: ([Aeson.Value] -> [Aeson.Value]) -> FilePath -> IO FilePath
+editedBlueprintFile edit path = do
+    document <- either fail pure . Aeson.eitherDecodeStrict =<< BS.readFile path
+    let edited = case document of
+            Aeson.Object o -> Aeson.Object (KeyMap.insert "validators" (Aeson.toJSON (edit (maybe [] (\case Aeson.Array vs -> toList vs; _ -> []) (KeyMap.lookup "validators" o)))) o)
+            other -> other
+    writeSystemTempFile "edited-plutus.json" (BLC.unpack (Aeson.encode edited))
+
+-- | The title of a validator of a blueprint document.
+titleOf :: Aeson.Value -> Maybe Text
+titleOf = \case
+    Aeson.Object o | Just (Aeson.String t) <- KeyMap.lookup "title" o -> Just t
+    _ -> Nothing
+
+-- | The code of a validator of a blueprint document.
+codeOf :: Aeson.Value -> Maybe Aeson.Value
+codeOf = \case
+    Aeson.Object o -> KeyMap.lookup "compiledCode" o
+    _ -> Nothing
+
+-- | A blueprint document without the validators of a title.
+droppingTitle :: Text -> [Aeson.Value] -> [Aeson.Value]
+droppingTitle title = filter ((/= Just title) . titleOf)
+
+-- | A blueprint document with the code of one validator replaced by the code of another.
+swappingCode :: Text -> Text -> [Aeson.Value] -> [Aeson.Value]
+swappingCode target source validators' = map swap validators'
+  where
+    code = listToMaybe [c | v <- validators', titleOf v == Just source, Just c <- [codeOf v]]
+    swap v = case (titleOf v == Just target, v, code) of
+        (True, Aeson.Object o, Just c) -> Aeson.Object (KeyMap.insert "compiledCode" c o)
+        _ -> v

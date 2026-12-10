@@ -378,7 +378,7 @@ withDeployUnder faults use = do
 -- | A working directory with the two deployment files of a world, and where to find the rest.
 withFiles :: World -> (FilePath -> FilePath -> FilePath -> FilePath -> IO a) -> IO a
 withFiles world action = withSystemTempDirectory "registry-koios-command" $ \scratch -> do
-    blueprint <- getEnv "KERI_CHECKPOINT_BLUEPRINT"
+    blueprint <- getEnv "KERI_ATTESTED_BLUEPRINT"
     let work = scratch </> "work"
         identityFile = scratch </> "release-identity.json"
         recordFile = scratch </> "reference-outputs.json"
@@ -590,7 +590,7 @@ handoffSpec = describe "the handoff of a transaction a command signed" $ do
             err `shouldSatisfy` (("booking " <> idText signed <> " was refused by the provider: " <> said <> "; it is not on chain") `isInfixOf`)
             err `shouldSatisfy` (("submission-refused: " <> said) `isInfixOf`)
             out `shouldSatisfy` (("refused by the provider after 1 attempt: transaction " <> idText signed <> ": " <> said) `isInfixOf`)
-    forM_ [("register", Scenario withRegister, "booking"), ("return", Scenario (\use -> withReturn True (\_ c -> use c)), "return"), ("deploy", Scenario withDeploy, "publish-state-template")] $ \(name, scenario, kind) ->
+    forM_ [("register", Scenario withRegister, "booking"), ("return", Scenario (\use -> withReturn True (\_ c -> use c)), "return"), ("deploy", Scenario withDeploy, "publish-booking-attestation")] $ \(name, scenario, kind) ->
         it ("gives a reader on an ASCII terminal the id and the definite refusal of a first-attempt refusal with accents, " <> name <> ", on both streams") $
             utf8Locale . withScenario scenario $ \c -> do
                 let said = "d\233p\244t refus\233"
@@ -630,7 +630,7 @@ handoffSpec = describe "the handoff of a transaction a command signed" $ do
             code `shouldBe` ExitFailure 1
             let signed = last (handedOver requests)
             out `shouldSatisfy` refusalLineNames signed
-            err `shouldSatisfy` (("publish-state-template " <> idText signed <> " was refused by the provider: " <> T.unpack (TE.decodeUtf8 said) <> "; it is not on chain") `isInfixOf`)
+            err `shouldSatisfy` (("publish-booking-attestation " <> idText signed <> " was refused by the provider: " <> T.unpack (TE.decodeUtf8 said) <> "; it is not on chain") `isInfixOf`)
             err `shouldSatisfy` (("submission-refused: " <> T.unpack (TE.decodeUtf8 said)) `isInfixOf`)
     forM_ [("register", Scenario withRegister), ("return", Scenario (\use -> withReturn True (\_ c -> use c))), ("deploy", Scenario withDeploy)] $ \(name, scenario) ->
         forM_ [("no line break", Nothing), ("a line feed", Just "\n"), ("a carriage return and a line feed", Just "\r\n")] $ \(breakName, lineBreak) ->

@@ -146,12 +146,12 @@ spec = describe "#351 ckeri registry deploy" $ do
                 -- each landed id is printed, with its step, in the order it landed
                 sequence_
                     [ line `shouldSatisfy` ((renderStep step <> ": " <> txid) `isInfixOf`)
-                    | (step, txid, line) <- zip3 attestedSteps landedIds printed
+                    | (step, txid, line) <- zip3 allSteps landedIds printed
                     ]
                 -- and before the next transaction is submitted: at the n-th submission n are already printed
                 submissionsSeen <- readIORef printedAtSubmission
-                reverse submissionsSeen `shouldBe` [0 .. length attestedSteps - 1]
-                length (filter (": " `isInfixOf`) printed) `shouldSatisfy` (>= length attestedSteps)
+                reverse submissionsSeen `shouldBe` [0 .. length allSteps - 1]
+                length (filter (": " `isInfixOf`) printed) `shouldSatisfy` (>= length allSteps)
                 out `shouldSatisfy` (not . ("credential" `isInfixOf`))
                 out `shouldSatisfy` ("not deployed by this command" `isInfixOf`)
                 err `shouldSatisfy` ("not for mainnet" `isInfixOf`)
@@ -280,17 +280,17 @@ spec = describe "#351 ckeri registry deploy" $ do
                 length landedIds `shouldBe` 3
                 sequence_
                     [ err `shouldSatisfy` (("landed: " <> renderStep step <> " " <> txid) `isInfixOf`)
-                    | (step, txid) <- zip attestedSteps landedIds
+                    | (step, txid) <- zip allSteps landedIds
                     ]
                 err `shouldSatisfy` ("stopped at: publish-state-script" `isInfixOf`)
                 sequence_
                     [ err `shouldSatisfy` (("not landed: " <> renderStep step) `isInfixOf`)
-                    | step <- drop 3 attestedSteps
+                    | step <- drop 3 allSteps
                     ]
                 -- what landed was printed as it landed, and stays on the output of a failed deployment
                 sequence_
                     [ out `shouldSatisfy` ((renderStep step <> ": " <> txid) `isInfixOf`)
-                    | (step, txid) <- zip attestedSteps landedIds
+                    | (step, txid) <- zip allSteps landedIds
                     ]
                 err `shouldSatisfy` ("submission-refused" `isInfixOf`)
                 listDirectory directory `shouldBe'` []
@@ -300,13 +300,13 @@ spec = describe "#351 ckeri registry deploy" $ do
             let seedRef = OutputReference (BS.replicate 32 0xa3) 4
                 seedSpent =
                     DeployFailure
-                        { failureLanded = [Landed PublishTemplate (transactionIdOf 1) 170_000 5_000_000 0 Nothing]
+                        { failureLanded = [Landed PublishAttestation (transactionIdOf 1) 170_000 5_000_000 0 Nothing]
                         , failureStoppedAt = Just CreateRegistry
                         , failureNotLanded = drop 1 allSteps
                         , failureCause = SeedSpent seedRef
                         }
                 text = unlines (renderFailure seedSpent)
-            text `shouldSatisfy` (("landed: publish-state-template " <> hexOf 1) `isInfixOf`)
+            text `shouldSatisfy` (("landed: publish-booking-attestation " <> hexOf 1) `isInfixOf`)
             text `shouldSatisfy` ("stopped at: create-registry" `isInfixOf`)
             text `shouldSatisfy` ("not landed: create-registry" `isInfixOf`)
             text `shouldSatisfy` (("seed-spent: the registry's seed " <> concat (replicate 32 "a3") <> "#4 was spent") `isInfixOf`)
@@ -323,11 +323,11 @@ spec = describe "#351 ckeri registry deploy" $ do
                 outcome `shouldBe` (Left (ExitFailure 1) :: Either ExitCode ())
                 chain <- readIORef chainRef
                 let landedIds = reverse (map (T.unpack . renderTransactionId . transactionId) (chainAccepted chain))
-                length landedIds `shouldBe` (length attestedSteps - 1)
+                length landedIds `shouldBe` (length allSteps - 1)
                 err `shouldSatisfy` (("seed-spent: the registry's seed " <> concat (replicate 32 "a3") <> "#4 was spent before the genesis") `isInfixOf`)
                 sequence_
                     [ err `shouldSatisfy` (("landed: " <> renderStep step <> " " <> txid) `isInfixOf`)
-                    | (step, txid) <- zip attestedSteps landedIds
+                    | (step, txid) <- zip allSteps landedIds
                     ]
                 err `shouldSatisfy` ("not landed: create-registry" `isInfixOf`)
                 listDirectory directory `shouldBe'` []
@@ -335,7 +335,7 @@ spec = describe "#351 ckeri registry deploy" $ do
             let uncertain =
                     DeployFailure
                         { failureLanded = []
-                        , failureStoppedAt = Just PublishTemplate
+                        , failureStoppedAt = Just PublishAttestation
                         , failureNotLanded = allSteps
                         , failureCause = NotObserved (transactionIdOf 2) "timed out"
                         }

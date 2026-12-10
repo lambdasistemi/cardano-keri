@@ -35,8 +35,8 @@ module Cardano.KERI.Deployment.ScriptArityFixture (
     isRight,
 ) where
 
-import Cardano.KERI.Deployment.RegistryFixture (fixtureApplicationPolicy, fixtureRegistry)
-import Cardano.KERI.Deployment.Script (Blueprint (..), RegistryIdentity (..), ScriptArtifact (..), Validator (..), applyCommitmentParams, applyParams, deriveBoardScript, deriveV1Scripts, loadBlueprint, scriptHashText, v1CheckpointVersion, v1CommitmentParameters, v1FreezeBond, v1NetworkDiscriminator, v1Premium, v1RegistrationBond)
+import Cardano.KERI.Deployment.RegistryFixture (fixtureApplicationPolicy, fixtureRegistry, releaseScripts)
+import Cardano.KERI.Deployment.Script (Blueprint (..), RegistryIdentity (..), ScriptArtifact (..), Validator (..), applyCommitmentParams, applyParams, deriveBoardScript, loadBlueprint, scriptHashText, v1CheckpointVersion, v1CommitmentParameters, v1FreezeBond, v1NetworkDiscriminator, v1Premium, v1RegistrationBond)
 import Data.Aeson qualified as Aeson
 import Data.Aeson.Key qualified as Key
 import Data.Aeson.KeyMap qualified as KeyMap
@@ -74,7 +74,7 @@ data Fixture = Fixture
     , fixtureValidators :: Map Text Validator
     -- ^ blueprint title to the production module's own parse of the entry
     , fixtureArtifacts :: [ScriptArtifact]
-    -- ^ every artifact @deriveV1Scripts@ publishes
+    -- ^ every artifact @releaseScripts@ publishes
     , fixtureBoard :: ScriptArtifact
     -- ^ the parameter-free endpoint board, from its own derivation
     }
@@ -86,14 +86,14 @@ registerTitle = "checkpoint_register.checkpoint_register.spend"
 -- | Load the live blueprint and derive everything the deployment publishes.
 withFixture :: IO Fixture
 withFixture = do
-    path <- getEnv "KERI_CHECKPOINT_BLUEPRINT"
+    path <- getEnv "KERI_ATTESTED_BLUEPRINT"
     bytes <- BS.readFile path
     value <- either fail pure (Aeson.eitherDecodeStrict' bytes)
     titles <- either fail pure (validatorTitles value)
     declared <- either fail pure (declaredParameters value)
     programs <- either fail pure (compiledPrograms value)
     blueprint <- loadBlueprint path >>= either fail pure
-    artifacts <- either fail pure (deriveV1Scripts fixtureRegistry fixtureApplicationPolicy blueprint)
+    artifacts <- either fail pure (releaseScripts fixtureRegistry fixtureApplicationPolicy blueprint)
     predecessor <- either fail pure (decodeHex deployedBoardPolicyId)
     board <-
         either

@@ -68,7 +68,7 @@ requestOf = T.replicate 32 "ab" <> "#0"
 
 registerOver :: World -> FilePath -> IO Ran
 registerOver world work = do
-    blueprint <- getEnv "KERI_CHECKPOINT_BLUEPRINT"
+    blueprint <- getEnv "KERI_ATTESTED_BLUEPRINT"
     export <- getDataFileName "deployment-test/fixtures/kli-export-single.cesr"
     counting
         ( \openers ->
@@ -87,7 +87,7 @@ registerOver world work = do
 
 returnOver :: World -> FilePath -> IO Ran
 returnOver world work = do
-    blueprint <- getEnv "KERI_CHECKPOINT_BLUEPRINT"
+    blueprint <- getEnv "KERI_ATTESTED_BLUEPRINT"
     counting
         ( \openers ->
             runRegistryReturnOver (hPutStrLn stderr) (worldResolver world) openers $
@@ -104,7 +104,7 @@ returnOver world work = do
 
 foldOver :: World -> FilePath -> IO Ran
 foldOver world work = do
-    blueprint <- getEnv "KERI_CHECKPOINT_BLUEPRINT"
+    blueprint <- getEnv "KERI_ATTESTED_BLUEPRINT"
     counting
         ( \openers ->
             runRegistryFoldOver (hPutStrLn stderr) (worldResolver world) openers $

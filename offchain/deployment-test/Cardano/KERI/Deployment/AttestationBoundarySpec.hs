@@ -7,7 +7,7 @@ Description : the booking attestation policy, as the ledger evaluates it
 
 The Aiken tests run the validators' source through the Aiken evaluator over
 transactions written in Aiken. These examples run the /applied programs of the
-production derivation/ ('deriveRegistryScripts') through the Plutus ledger
+production derivation/ ('registryScriptsOf') through the Plutus ledger
 evaluator ('evaluateScriptCounting'), with the version 3 script context written
 here as Plutus Data from the ledger's own layout, by code that shares nothing with
 the Aiken fixtures. The request, its datum and its evidence are built with the
@@ -24,6 +24,7 @@ one thing:
 -}
 module Cardano.KERI.Deployment.AttestationBoundarySpec (spec) where
 
+import Cardano.KERI.Deployment.RegistryTestSupport (registryScriptsOf)
 import Cardano.KERI.AID.Application (
     Action (..),
     ApplicationParameters (..),
@@ -37,7 +38,6 @@ import Cardano.KERI.AID.Application (
     registrationApprovalName,
     unstakedAddress,
  )
-import Cardano.KERI.AID.Application.StateTemplate (stateTemplate)
 import Cardano.KERI.AID.Checkpoint.Datum (
     CheckpointDatum (..),
     CheckpointDatumV2 (..),
@@ -237,7 +237,6 @@ derived = do
         fail
         (pure . attestedScripts)
         ( deriveAttestedRegistryScripts
-            stateTemplate
             terms
             (OutputReference (BS.replicate 32 0x77) 0)
             blueprint

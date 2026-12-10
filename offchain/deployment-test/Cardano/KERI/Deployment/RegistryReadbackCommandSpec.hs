@@ -200,7 +200,7 @@ spec = describe "ckeri checkpoint and ckeri status over the rebuilt registry" $ 
                 verifyInstalledWriter registry strippedSession configurationRef readback claimed tip >>= (`shouldSatisfy` either ("registry-bound token" `isInfixOf`) (const False))
             _ -> expectationFailure "expected the controlled inception and two rotations"
     it "reads a registry of the deployed generation and refuses protected qualification of its state" $ do
-        artifact <- getEnv "KERI_CHECKPOINT_BLUEPRINT"
+        artifact <- getEnv "KERI_ATTESTED_BLUEPRINT"
         archived <- loadBlueprint artifact >>= either fail pure
         world <- Chain.newWorldOver archived 1_000
         let deployed = Chain.worldDeployed world
@@ -528,7 +528,7 @@ spec = describe "ckeri checkpoint and ckeri status over the rebuilt registry" $ 
                 runWith unreached (trapResolver "the registry was resolved before the blueprint was read") ["checkpoint", "--aid", aid, "--state-token", token, "--blueprint", "absent-blueprint.json"]
             blueprintOutcome `shouldBe` ExitFailure 1
             blueprintErr `shouldSatisfy` ("blueprint-unreadable: absent-blueprint.json" `isInfixOf`)
-            blueprint <- getEnv "KERI_CHECKPOINT_BLUEPRINT"
+            blueprint <- getEnv "KERI_ATTESTED_BLUEPRINT"
             (unresolvedOutcome, _, unresolvedErr) <-
                 runWith unreached (\_ _ _ -> pure (Left "registry-unresolved: the chain holds no mint record of the state token")) ["checkpoint", "--aid", aid, "--state-token", token, "--blueprint", blueprint]
             unresolvedOutcome `shouldBe` ExitFailure 1
@@ -585,7 +585,6 @@ withFiles w use = do
         record =
             ReferenceRecord
                 { recordNetwork = riNetwork identity
-                , recordTemplate = OutputReference (BS.replicate 32 0x61) 0
                 , recordApplication = ScriptReference (OutputReference (BS.replicate 32 0x62) 0) applicationPolicy
                 , recordState = ScriptReference (OutputReference (BS.replicate 32 0x63) 0) (rlStatePolicy (riRelease identity))
                 , recordAttestation = reference 0x64

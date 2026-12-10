@@ -16,7 +16,6 @@ purpose whose script judges it, by the ledger's typed failure.
 module Cardano.KERI.Deployment.RegistryAdvanceEvaluationSpec (spec) where
 
 import Cardano.KERI.AID.Application (OutputReference (..), activeTokenName)
-import Cardano.KERI.AID.Application.StateTemplate (stateTemplate)
 import Cardano.KERI.AID.Checkpoint.AdvanceAttestation (
     advanceAttestationName,
     advanceEnvelopeData,
@@ -138,7 +137,7 @@ worldWith vector registryTerms = do
     blueprint <- getEnv "KERI_ATTESTED_BLUEPRINT" >>= loadBlueprint >>= either fail pure
     blueprintIsAttested blueprint `shouldBe` True
     registry <-
-        either fail pure (deriveAttestedRegistryScripts stateTemplate registryTerms seedReference blueprint)
+        either fail pure (deriveAttestedRegistryScripts registryTerms seedReference blueprint)
     let scripts = attestedScripts registry
         policies = attestedPolicies registry
         owner = walletOf 0x10

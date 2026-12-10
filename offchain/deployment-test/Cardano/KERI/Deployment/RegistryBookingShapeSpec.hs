@@ -52,7 +52,6 @@ import Cardano.KERI.AID.Checkpoint.Wire (
     bookingAttestationIssueData,
     bookingAttestationName,
  )
-import Cardano.KERI.AID.E2E.Datum (mkInlineDatum)
 import Cardano.KERI.Deployment.KEL (InceptionExport (..))
 import Cardano.KERI.Deployment.Registry (RegistryScripts (..), RegistryTerms (..))
 import Cardano.KERI.Deployment.Registry.Transaction.Balance (mintingIndex)
@@ -98,7 +97,7 @@ import Cardano.Ledger.Api.Tx.Body (
     treasuryDonationTxBodyL,
     withdrawalsTxBodyL,
  )
-import Cardano.Ledger.Api.Tx.Out (TxOut, addrTxOutL, datumTxOutL, mkBasicTxOut, referenceScriptTxOutL, valueTxOutL)
+import Cardano.Ledger.Api.Tx.Out (TxOut, addrTxOutL, mkBasicTxOut, referenceScriptTxOutL, valueTxOutL)
 import Cardano.Ledger.Api.Tx.Wits (rdmrsTxWitsL, scriptTxWitsL)
 import Cardano.Ledger.BaseTypes (Inject (..), StrictMaybe (SJust))
 import Cardano.Ledger.Coin (Coin (..))
@@ -157,15 +156,11 @@ carrying owner n program =
     , mkBasicTxOut (payerAddress owner) (inject (ada 20)) & referenceScriptTxOutL .~ SJust (mkCageScript program)
     )
 
--- | The genesis of the registry as the builder writes it, with what it reads (the template and the application and state scripts) and the seed it spends.
+-- | The genesis of the registry as the builder writes it, with what it reads (the application and state scripts) and the seed it spends.
 genesisOf :: RegistryDeployment -> Payer -> IO (ConwayTx, [(TxIn, TxOut ConwayEra)], (TxIn, TxOut ConwayEra))
 genesisOf registry owner = do
     let scripts = deploymentScripts registry
         holder = payerAddress owner
-        template =
-            ( txIn 0xa1
-            , mkBasicTxOut holder (inject (ada 20)) & datumTxOutL .~ mkInlineDatum (PLC.B (scriptsTemplate scripts))
-            )
         application = carrying owner 0x81 (artifactProgram (scriptsApplication scripts))
         state = carrying owner 0x82 (scriptsStateProgram scripts)
         seedOut = (registrySeedIn, mkBasicTxOut holder (inject (ada 200)))
@@ -175,28 +170,28 @@ genesisOf registry owner = do
                 Nothing
                 pricedParameters
                 registry
-                [template, application, state]
+                [application, state]
                 owner
                 seedOut
                 (registryParameters terms)
                 Map.empty
             )
-    pure (genesis, [template, application, state], seedOut)
+    pure (genesis, [application, state], seedOut)
 
 publish :: Setup
 publish registry owner = do
     let scripts = deploymentScripts registry
     (genesis, readOutputs, _) <- genesisOf registry owner
     let (application, state) = case readOutputs of
-            [_, a, s] -> (a, s)
-            _ -> error "the genesis reads three outputs"
+            [a, s] -> (a, s)
+            _ -> error "the genesis reads two outputs"
         attestation = carrying owner 0x84 (artifactProgram (scriptsAttestation scripts))
         hashProof = carrying owner 0x85 (artifactProgram (observerHashProof (scriptsObservers scripts)))
     pure
         ( RegistryReferences
             { referenceApplication = application
             , referenceState = state
-            , referenceConfiguration = outputAt genesis 1
+            , referenceConfiguration = outputAt genesis 2
             , referenceAttestation = attestation
             , referenceHashProof = hashProof
             }

@@ -14,7 +14,12 @@ module Cardano.KERI.Deployment.RegistryTestSupport (
     testKeyFile,
     testPayer,
     koiosStyle,
+    registryScriptsOf,
 ) where
+
+import Cardano.KERI.AID.Application (OutputReference)
+import Cardano.KERI.Deployment.Registry (AttestedRegistry (..), RegistryScripts, RegistryTerms, deriveAttestedRegistryScripts)
+import Cardano.KERI.Deployment.Script (Blueprint)
 
 import Cardano.Crypto.DSIGN (Ed25519DSIGN, SignKeyDSIGN)
 import Cardano.Crypto.DSIGN.Class (rawDeserialiseSignKeyDSIGN, rawSerialiseSignKeyDSIGN)
@@ -103,3 +108,9 @@ nodeAccessOf access =
 -- | The address of the spec payer on the test magic 42: the payer a command derives from 'testKeyFile'.
 testPayer :: Text
 testPayer = T.pack (bech32Address (walletAddr (walletFromSignKey 42 payerKey)))
+
+{- | The scripts of the registry the seed opens, from the terms and the blueprint: the registry of a deployment, without the two policies that
+publish its change attestation.
+-}
+registryScriptsOf :: RegistryTerms -> OutputReference -> Blueprint -> Either String RegistryScripts
+registryScriptsOf terms seed blueprint = attestedScripts <$> deriveAttestedRegistryScripts terms seed blueprint

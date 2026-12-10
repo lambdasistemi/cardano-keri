@@ -70,7 +70,7 @@ returnable atDeadline = do
 -- | The directory of the two deployment files, and the settings that name them and the request.
 withSetup :: World -> TxIn -> (FilePath -> RegistryReturnSettings -> IO a) -> IO a
 withSetup world request action = withSystemTempDirectory "registry-return-command" $ \scratch -> do
-    blueprint <- getEnv "KERI_CHECKPOINT_BLUEPRINT"
+    blueprint <- getEnv "KERI_ATTESTED_BLUEPRINT"
     let work = scratch </> "work"
         identityFile = scratch </> "release-identity.json"
         recordFile = scratch </> "reference-outputs.json"

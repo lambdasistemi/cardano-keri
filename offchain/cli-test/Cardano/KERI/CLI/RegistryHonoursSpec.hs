@@ -1,0 +1,141 @@
+{-# LANGUAGE LambdaCase #-}
+-- the last alternative of 'runsSomething' is every instruction that is no run: a constructor the program has beyond the seven that run something is a request
+{-# OPTIONS_GHC -Wno-overlapping-patterns #-}
+
+{- |
+Module      : Cardano.KERI.CLI.RegistryHonoursSpec
+Description : what the registry command line accepts, it honours: its help, its version, its notes and its phase log (#682)
+
+Executed against the production reading ('parseInstructionsFor') and the declaration of the program ('ckeriProgram'):
+
+* a request for help on a registry line (@--help@, @-h@, or @--version@) reads to no instruction that runs anything, on an incomplete line and on a
+  complete one alike, and whatever configuration file the line names (the answer is given before any source is read);
+* the version the program declares is the package's;
+* the notes the commands declare name no command that does not exist;
+* the phase log (@SINGULAR_LOG@) is written by the tracing a command runs with.
+
+The built command's own streams, statuses and files are observed in "Cardano.KERI.Deployment.RegistryCommandLineBuiltSpec".
+-}
+module Cardano.KERI.CLI.RegistryHonoursSpec (spec) where
+
+import Cardano.KERI.CLI (Instructions (..), parseInstructionsFor)
+import Cardano.KERI.Deployment.Registry.Command.Line (Verb (..), ckeriProgram, verbName)
+import Cardano.KERI.Deployment.Registry.Write (withCommandTracing)
+import Control.Exception (bracket)
+import Control.Monad (forM_)
+import Control.Tracer (traceWith)
+import Data.List (isInfixOf)
+import Data.Version (showVersion)
+import Paths_cardano_keri (version)
+import Singular.CLI.Options (Leaf (..), Node (..), Program (..))
+import Singular.CLI.Trace (Ended (..), Event (..), How (..), Trace (..), TxEvent (..))
+import System.Directory (doesFileExist)
+import System.Environment (lookupEnv, setEnv, unsetEnv)
+import System.FilePath ((</>))
+import System.IO.Temp (withSystemTempDirectory)
+import Test.Hspec
+
+policyHex :: String
+policyHex = concat (replicate 28 "aa")
+
+token :: String
+token = policyHex <> "." <> concat (replicate 32 "bb")
+
+-- | A line that is complete for the command, on a provider nobody listens on.
+complete :: Verb -> [String]
+complete verb = ["registry", verbName verb] <> signer <> provider <> own verb
+  where
+    signer = ["--wallet-skey", "payment.skey"]
+    provider = ["--koios-url", "http://127.0.0.1:9/api/v1", "--network-magic", "42"]
+    registry = ["--state-token", token, "--blueprint", "b.json"]
+    own = \case
+        Deploy -> ["--blueprint", "b.json", "--registration-cost", "1", "--minimum-tip", "1", "--process-time", "1", "--booking-width", "1", "--max-equivocators", "1", "--minimum-ada", "1"]
+        Register -> registry <> ["--kli-export", "e.cesr"]
+        Advance -> registry <> ["--aid", "Dexample", "--rotation-export", "r.cesr"]
+        Fold -> registry
+        Return -> registry <> ["--request", concat (replicate 32 "aa") <> "#0"]
+
+-- | Whether an instruction runs a command or a read: what a request for help must not read to.
+runsSomething :: Instructions -> Bool
+runsSomething = \case
+    Status{} -> True
+    Checkpoint{} -> True
+    RegistryDeploy{} -> True
+    RegistryRegister{} -> True
+    RegistryAdvance{} -> True
+    RegistryFold{} -> True
+    RegistryReturn{} -> True
+    _ -> False
+
+-- | What the line reads to, for a failure to say.
+describeRead :: Either a Instructions -> String
+describeRead = \case
+    Left _ -> "a refusal"
+    Right instruction
+        | runsSomething instruction -> "an instruction that runs a command"
+        | otherwise -> "a request that runs nothing"
+
+-- | The notes every declared command carries, in one text.
+declaredNotes :: [String]
+declaredNotes = concatMap nodeNotes (programNodes ckeriProgram)
+  where
+    nodeNotes = \case
+        Runs leaf -> leafNotes leaf
+        Group _ _ _ kids -> concatMap nodeNotes kids
+
+-- | Run an action with a variable set (or unset), and put it back as it was.
+withVariable :: String -> Maybe String -> IO a -> IO a
+withVariable name value action = bracket (lookupEnv name) restore (\_ -> set value >> action)
+  where
+    set = maybe (unsetEnv name) (setEnv name)
+    restore = set
+
+spec :: Spec
+spec = describe "#682 the registry command line honours what it accepts" $ do
+    describe "a request for help reads to nothing that runs" $
+        forM_ [minBound .. maxBound :: Verb] $ \verb -> forM_ ["--help", "-h", "--version"] $ \flag -> describe ("registry " <> verbName verb <> " " <> flag) $ do
+            it "on a line that names nothing" $ do
+                result <- parseInstructionsFor ["registry", verbName verb, flag]
+                (describeRead result, either (const False) (not . runsSomething) result) `shouldBe` ("a request that runs nothing", True)
+            it "on a complete line, which is not run" $ do
+                result <- parseInstructionsFor (complete verb <> [flag])
+                (describeRead result, either (const False) (not . runsSomething) result) `shouldBe` ("a request that runs nothing", True)
+            it "whatever configuration file the line names, which is not read" $
+                withSystemTempDirectory "registry-honours" $ \directory -> do
+                    let missing = directory </> "missing.json"
+                        notJson = directory </> "not-json.json"
+                    writeFile notJson "koios-url: nothing"
+                    forM_ [missing, notJson] $ \file -> do
+                        result <- parseInstructionsFor (complete verb <> ["--config", file, flag])
+                        (file, describeRead result) `shouldBe` (file, "a request that runs nothing")
+    describe "the group" $ do
+        it "reads --help to nothing that runs" $ do
+            result <- parseInstructionsFor ["registry", "--help"]
+            describeRead result `shouldBe` "a request that runs nothing"
+        it "is still refused when it names no command and asks for nothing (control)" $ do
+            result <- parseInstructionsFor ["registry"]
+            describeRead result `shouldBe` "a refusal"
+    describe "the program declares" $ do
+        it "the version of the package" $
+            showVersion (programVersion ckeriProgram) `shouldBe` showVersion version
+        it "notes that name no command that does not exist" $ do
+            declaredNotes `shouldSatisfy` any ("CKERI_BLUEPRINT" `isInfixOf`)
+            filter ("verify" `isInfixOf`) declaredNotes `shouldBe` []
+    describe "the phase log SINGULAR_LOG names" $ do
+        let build = Trace [] (How (Tx (TxBuilt "register" 1.5 Done)))
+            runWith path = withVariable "SINGULAR_LOG" path (withCommandTracing (\tracer -> traceWith tracer build))
+        it "receives the transaction mechanics the command traces, one line for each" $
+            withSystemTempDirectory "registry-honours-log" $ \directory -> do
+                let logFile = directory </> "phase.log"
+                runWith (Just logFile)
+                written <- doesFileExist logFile
+                written `shouldBe` True
+                contents <- readFile logFile
+                length (lines contents) `shouldBe` 1
+                contents `shouldSatisfy` ("build" `isInfixOf`)
+        it "is not created when the variable is unset or empty (control)" $
+            withSystemTempDirectory "registry-honours-log" $ \directory -> do
+                let logFile = directory </> "phase.log"
+                forM_ [Nothing, Just ""] $ \value -> do
+                    runWith value
+                    doesFileExist logFile `shouldReturn` False

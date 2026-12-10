@@ -20,6 +20,7 @@ import Cardano.KERI.Deployment.RegistryBookingShapeSpec qualified as RegistryBoo
 import Cardano.KERI.Deployment.RegistryBudgetSpec qualified as RegistryBudgetSpec
 import Cardano.KERI.Deployment.RegistryCollateralSpec qualified as RegistryCollateralSpec
 import Cardano.KERI.Deployment.RegistryCommandDumpSpec qualified as RegistryCommandDumpSpec
+import Cardano.KERI.Deployment.RegistryCommandLineBuiltSpec qualified as RegistryCommandLineBuiltSpec
 import Cardano.KERI.Deployment.RegistryCommandSpec qualified as RegistryCommandSpec
 import Cardano.KERI.Deployment.RegistryDeployEvaluationSpec qualified as RegistryDeployEvaluationSpec
 import Cardano.KERI.Deployment.RegistryDeploySpec qualified as RegistryDeploySpec
@@ -123,5 +124,6 @@ suite = hspec $ do
     RegistryVaultSpec.spec
     RegistryVaultSpec.terminalSpec
     ReadSettingsBuiltSpec.spec
+    RegistryCommandLineBuiltSpec.spec
     ScriptAritySpec.spec
     TransactionRuntimeSpec.spec

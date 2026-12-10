@@ -512,6 +512,7 @@ test-suite deployment-tests
     Cardano.KERI.Deployment.RegistryBudgetSpec
     Cardano.KERI.Deployment.RegistryCollateralSpec
     Cardano.KERI.Deployment.RegistryCommandDumpSpec
+    Cardano.KERI.Deployment.RegistryCommandLineBuiltSpec
     Cardano.KERI.Deployment.RegistryCommandSpec
     Cardano.KERI.Deployment.RegistryDeployEvaluationSpec
     Cardano.KERI.Deployment.RegistryDeploySpec
@@ -665,6 +666,7 @@ test-suite cli-tests
     Cardano.KERI.CLI.Backend.ConfigSpec
     Cardano.KERI.CLI.CommandSurfaceSpec
     Cardano.KERI.CLI.RegistryCommandLineSpec
+    Cardano.KERI.CLI.RegistryHonoursSpec
     Cardano.KERI.CLI.RegistrySelectorSpec
     Cardano.KERI.CLI.RegistrySettingsSpec
     Paths_cardano_keri
@@ -674,6 +676,8 @@ test-suite cli-tests
     , base
     , cardano-keri:cli
     , cardano-keri:registry-commands
+    , contra-tracer
+    , directory
     , filepath
     , hspec                             >=2.11 && <2.12
     , opt-env-conf

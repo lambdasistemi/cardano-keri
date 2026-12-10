@@ -25,9 +25,9 @@ waiting|offchain/cardano-keri.cabal|the libraries deployment-koios and chain-que
 >   exposed-modules:  Cardano.KERI.ChainQuery.Koios
 >   hs-source-dirs:   deployment-koios
 >   hs-source-dirs:   query-koios
+> -- #257: provider-neutral builder component. No Koios, RocksDB, node runtime, or
 > -- It alone holds the dependency on Singular's Koios client and local-services
 > -- The Koios instance of the registry runtime: its reads and its settlement.
-> -- resolved domain values; no Koios, RocksDB, node runtime, or
 > library chain-query-koios
 > library deployment-koios
 

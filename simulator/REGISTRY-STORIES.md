@@ -6,7 +6,7 @@ These fifteen stable story IDs are the canonical Registry simulator stories; sto
 
 ## Model and evidence boundary
 
-The authority is `CardanoKeri.Registry.stepFn` with public Singular revision `d69ab005c3b710aeebf033d3c5cd08c56feb5643`. `registry-model-surface.json` binds the actual compiled dependency census and source bodies. `registry-simulator-clauses.json` binds the clauses below and each complete story input/result. The trace gate regenerates results without reading expectations. A displayed oracle match requires the exact parameters, evidence, action and starting state.
+The authority is `CardanoKeri.Registry.stepFn` with public Singular revision `9607477bd9f70a24d04d847bb428f80e3c19f13b`. `registry-model-surface.json` binds the actual compiled dependency census and source bodies. `registry-simulator-clauses.json` binds the clauses below and each complete story input/result. The trace gate regenerates results without reading expectations. A displayed oracle match requires the exact parameters, evidence, action and starting state.
 
 Evidence tables are finite model predicates, not signatures. Transaction assembly uses model fixtures and full observations, not a wallet. Registry key counters are not asserted to encode concrete checkpoint key states. Wire v3 preserves unbounded integers with JSON numbers in the safe range and canonical decimal strings outside it; arithmetic is exact. No production Aiken, Haskell, CLI transaction or deployed behavior is established by these stories.
 

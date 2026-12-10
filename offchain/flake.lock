@@ -54,7 +54,7 @@
     "CHaP_4": {
       "flake": false,
       "locked": {
-        "lastModified": 1774345081,
+        "lastModified": 1774292745,
         "narHash": "sha256-m/+P0W4C6tYojUPSq8tY4Dwan14bDA2aXbkctWTonj8=",
         "owner": "intersectmbo",
         "repo": "cardano-haskell-packages",
@@ -88,7 +88,7 @@
     "CHaP_6": {
       "flake": false,
       "locked": {
-        "lastModified": 1774345081,
+        "lastModified": 1774292745,
         "narHash": "sha256-m/+P0W4C6tYojUPSq8tY4Dwan14bDA2aXbkctWTonj8=",
         "owner": "intersectmbo",
         "repo": "cardano-haskell-packages",
@@ -5104,18 +5104,18 @@
       },
       "locked": {
         "dir": "applications/open-datum/onchain",
-        "lastModified": 1796708625,
-        "narHash": "sha256-5rUQVdgtlb82gRO6P5+z5Fl2c2gZUS0qGC6SedpSyH8=",
+        "lastModified": 1796892083,
+        "narHash": "sha256-RCF8hZTN4+GK4UJupcHft2iG75HBTdPV4FuoHwu0lgU=",
         "owner": "lambdasistemi",
         "repo": "singular",
-        "rev": "7d2baa05343f1dbd8b46176dc84f86729654118e",
+        "rev": "9607477bd9f70a24d04d847bb428f80e3c19f13b",
         "type": "github"
       },
       "original": {
         "dir": "applications/open-datum/onchain",
         "owner": "lambdasistemi",
         "repo": "singular",
-        "rev": "7d2baa05343f1dbd8b46176dc84f86729654118e",
+        "rev": "9607477bd9f70a24d04d847bb428f80e3c19f13b",
         "type": "github"
       }
     },
@@ -5135,18 +5135,18 @@
       },
       "locked": {
         "dir": "offchain",
-        "lastModified": 1796708625,
-        "narHash": "sha256-5rUQVdgtlb82gRO6P5+z5Fl2c2gZUS0qGC6SedpSyH8=",
+        "lastModified": 1796892083,
+        "narHash": "sha256-RCF8hZTN4+GK4UJupcHft2iG75HBTdPV4FuoHwu0lgU=",
         "owner": "lambdasistemi",
         "repo": "singular",
-        "rev": "7d2baa05343f1dbd8b46176dc84f86729654118e",
+        "rev": "9607477bd9f70a24d04d847bb428f80e3c19f13b",
         "type": "github"
       },
       "original": {
         "dir": "offchain",
         "owner": "lambdasistemi",
         "repo": "singular",
-        "rev": "7d2baa05343f1dbd8b46176dc84f86729654118e",
+        "rev": "9607477bd9f70a24d04d847bb428f80e3c19f13b",
         "type": "github"
       }
     },

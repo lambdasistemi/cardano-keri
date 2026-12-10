@@ -16,9 +16,11 @@ module Cardano.KERI.Deployment.Registry.Command.Line (
     Verb (..),
     verbName,
     RegistryLine (..),
+    RegistryRequest (..),
     readRegistryLine,
     readRegistryLineFrom,
     readRegistryLineIn,
+    readRegistryRequestIn,
     ckeriBinary,
     retiredSources,
     refusalLines,
@@ -42,9 +44,9 @@ import Control.Monad (forM_, join, unless, when)
 import Data.Bifunctor (first)
 import Data.Either (fromRight)
 import Data.List ((\\))
-import Data.Maybe (fromMaybe, mapMaybe)
+import Data.Maybe (fromMaybe, isJust, mapMaybe)
 import Data.Text qualified as T
-import Data.Version (makeVersion)
+import Paths_cardano_keri (version)
 import Singular.CLI.Command (CLIError (..), InvocationBinary (..), loadInvocationSourcesFor, readInvocationFrom, refusalHint, renderCLIError)
 import Singular.CLI.Declared (blueprint, nodeShape, registryShape, signerShape)
 import Singular.CLI.FlagGroup (
@@ -61,12 +63,17 @@ import Singular.CLI.Options (
     Program (..),
     Raw (..),
     Shape (..),
+    helpText,
     hintLines,
+    identityLine,
+    releaseCommitVariable,
+    resolvePath,
     valued,
  )
 import Singular.CLI.RegistryReading (RegistryRefusal (..), completeRegistry)
 import Singular.CLI.Sources (Sources (..), noSources)
 import Singular.CLI.Trace (TraceRequest, noTraceRequest)
+import Singular.CLI.Version (releaseVersion)
 import Singular.Registry.LedgerProvider (Asset)
 import Singular.Registry.ProviderSettings (ProviderSettings (..))
 import Singular.Registry.StateToken (parseStateToken)
@@ -158,7 +165,7 @@ ckeriBinary =
     InvocationBinary
         { binaryProgram = ckeriProgram
         , binaryValued = commonFlagGroup <> allOwn <> traceFlags <> ["--config"]
-        , binarySwitches = commonSwitches
+        , binarySwitches = commonSwitches <> ["--version"]
         , binaryRetiredEnvironment = retiredSources
         }
 
@@ -241,6 +248,36 @@ readRegistryLineIn environment args = do
     sources <- loadInvocationSourcesFor ckeriBinary environment args
     pure (withEnvironmentBlueprint environment <$> readRegistryLineFrom sources args)
 
+-- | What a registry command line asks for: a page to print, or a line to run.
+data RegistryRequest
+    = -- | the page of a request for help or for the version: the answer, with nothing run
+      AskedHelp String
+    | -- | a line the command is read from
+      RunLine RegistryLine
+    deriving stock (Show)
+
+{- | The shipped command's reading of a registry command line. A request for help (@--help@, @-h@) or for the version (@--version@) is answered before any source is read: no configuration file is opened, no
+variable of the settings is consulted (only the commit the identity line shows), and nothing of the line but the request matters, as in Singular's own binary. Every other line is read by 'readRegistryLineIn'.
+-}
+readRegistryRequestIn :: [(String, String)] -> [String] -> IO (Either CLIError RegistryRequest)
+readRegistryRequestIn environment args = case askedFor environment args of
+    Just page -> pure (Right (AskedHelp page))
+    Nothing -> fmap RunLine <$> readRegistryLineIn environment args
+
+{- | The page a line asks for, if it asks for one: the help page of the command or group it names (the nearest group when it names none that exists) for @--help@ or @-h@, the identity line for
+@--version@. The line is read over no source; a line that cannot be read, or that asks for neither, is left to the full reading.
+-}
+askedFor :: [(String, String)] -> [String] -> Maybe String
+askedFor environment args = case readInvocationFrom ckeriBinary decide isJust (noSources shown) args of
+    Right (page, _) -> page
+    Left _ -> Nothing
+  where
+    shown = [(releaseCommitVariable, commit) | Just commit <- [lookup releaseCommitVariable environment]]
+    decide (Raw ws flags)
+        | any ((`elem` ["--help", "-h"]) . fst) flags = Right (Just (helpText ckeriProgram shown (fst (resolvePath ckeriProgram ws))))
+        | any ((== "--version") . fst) flags = Right (Just (identityLine ckeriProgram shown <> "\n"))
+        | otherwise = Right Nothing
+
 {- | The blueprint of a line that names none by flag, by SINGULAR_BLUEPRINT or by the configuration file is the file CKERI_BLUEPRINT names, as `ckeri manifest verify` reads it: the
 sources of Singular's reader come first, so a setting already given is never replaced, and the packaged command's own default of that variable stays the last resort.
 -}
@@ -277,7 +314,7 @@ ckeriProgram =
     Program
         { programName = "ckeri"
         , programSummary = "Register and rotate KERI identities on Cardano."
-        , programVersion = makeVersion [0, 4, 0]
+        , programVersion = releaseVersion version
         , programNodes = [Group "registry" "Create and use a registry of KERI identities" [] (map leaf [minBound .. maxBound])]
         , programFooter = []
         }

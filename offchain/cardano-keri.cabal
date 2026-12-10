@@ -407,6 +407,9 @@ library registry-commands
     Cardano.KERI.Deployment.Registry.Provider
     Cardano.KERI.Deployment.Registry.Write
 
+  autogen-modules:  Paths_cardano_keri
+  other-modules:    Paths_cardano_keri
+
 -- The wallet-vault key source of the registry commands. It alone holds the
 -- dependency on Singular's command-line library: it exports the key-opening
 -- entry and the settings that name a key source, and nothing of Singular's

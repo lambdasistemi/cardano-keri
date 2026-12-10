@@ -55,7 +55,7 @@ import Data.Aeson qualified as Aeson
 import Data.Aeson.KeyMap qualified as KeyMap
 import Data.ByteArray.Encoding (Base (Base16), convertToBase)
 import Data.ByteString qualified as BS
-import Data.ByteString.Lazy.Char8 qualified as BLC
+import Data.ByteString.Lazy qualified as BL
 import Data.ByteString.Short qualified as SBS
 import Data.Foldable (toList)
 import Data.IORef (modifyIORef', newIORef, readIORef)
@@ -72,12 +72,12 @@ import Singular.CLI.Trace (noTraceRequest)
 import Singular.Provider.Koios.Wire (decodeUtxos)
 import Singular.Registry.LedgerProvider (AcquireFailure (..), ReadFailure (..))
 import Singular.Registry.TxBuilder.Internal (mkInlineDatum)
-import System.Directory (createDirectory, withCurrentDirectory)
+import System.Directory (createDirectory, getTemporaryDirectory, withCurrentDirectory)
 import System.Environment (getEnv)
 import System.Exit (ExitCode (..))
 import System.FilePath ((</>))
-import System.IO (stderr, stdout)
-import System.IO.Temp (withSystemTempDirectory, writeSystemTempFile)
+import System.IO (hClose, openBinaryTempFile, stderr, stdout)
+import System.IO.Temp (withSystemTempDirectory)
 import Test.Hspec
 
 -- | The two kinds of registry the deployment creates, each as a world of the mock chain.
@@ -489,7 +489,11 @@ editedBlueprintFile edit path = do
     let edited = case document of
             Aeson.Object o -> Aeson.Object (KeyMap.insert "validators" (Aeson.toJSON (edit (maybe [] (\case Aeson.Array vs -> toList vs; _ -> []) (KeyMap.lookup "validators" o)))) o)
             other -> other
-    writeSystemTempFile "edited-plutus.json" (BLC.unpack (Aeson.encode edited))
+    temporary <- getTemporaryDirectory
+    (file, handle) <- openBinaryTempFile temporary "edited-plutus.json"
+    BL.hPut handle (Aeson.encode edited)
+    hClose handle
+    pure file
 
 -- | The title of a validator of a blueprint document.
 titleOf :: Aeson.Value -> Maybe Text

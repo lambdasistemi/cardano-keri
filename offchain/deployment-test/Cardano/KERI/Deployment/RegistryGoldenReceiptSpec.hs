@@ -27,13 +27,14 @@ import Cardano.KERI.Deployment.Registry.Command.Register (RegistryRegisterSettin
 import Cardano.KERI.Deployment.Registry.Command.Return (RegistryReturnSettings (..), runRegistryReturnWith)
 import Cardano.KERI.Deployment.Registry.Write (DeployRun (..))
 import Cardano.KERI.Deployment.RegistryBookingChain
-import Cardano.KERI.Deployment.RegistryBookingCommandSpec (Setup (..), openerOver, runCaptured, withSetup)
+import Cardano.KERI.Deployment.RegistryBookingCommandSpec (Setup (..), keyAddressText, openerOver, runCaptured, withSetup)
 import Cardano.KERI.Deployment.RegistryCommandSpec (settingsIn)
 import Cardano.KERI.Deployment.RegistryDeploySpec (Chain (..), chainRuntime, newChain, noFaults, pricedParameters, walletAddress, walletOutputs)
 import Cardano.KERI.Deployment.RegistrySingularFold (sessionOf)
-import Cardano.KERI.Deployment.RegistryTestSupport (receiptField, scriptedDeployWriter, scriptedFoldWriter, scriptedWriter, settleByScript)
+import Cardano.KERI.Deployment.RegistryTestSupport (receiptField, scriptedDeployWriter, scriptedFoldWriter, scriptedWriter, settleByScript, testKeyFile)
 import Cardano.KERI.Deployment.RegistryTokenFixture (worldResolver)
 import Cardano.Ledger.Address (Addr)
+import Cardano.Ledger.Mary.Value (AssetName (..))
 import Control.Exception (throwIO)
 import Control.Monad (forM, unless)
 import Data.Aeson (Value (..), eitherDecodeStrict', object, (.=))
@@ -41,14 +42,16 @@ import Data.Aeson.Encode.Pretty (encodePretty)
 import Data.ByteString qualified as BS
 import Data.ByteString.Char8 qualified as B8
 import Data.ByteString.Lazy qualified as BL
+import Data.ByteString.Short qualified as SBS
 import Data.Char (isSpace)
 import Data.IORef (modifyIORef', newIORef, readIORef, writeIORef)
 import Data.List (isInfixOf, isPrefixOf)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Paths_cardano_keri (getDataFileName)
+import Singular.CLI.FlagGroup (Signer (..))
 import Singular.CLI.Receipt (OutcomeClass (..), exitCodeOf)
-import Singular.Registry.LedgerProvider (AcquireFailure (..), ReadFailure (..))
+import Singular.Registry.LedgerProvider (AcquireFailure (..), HistoryFailure (..), ReadFailure (..), Session (..))
 import System.Directory (withCurrentDirectory)
 import System.Environment (getEnv, lookupEnv)
 import System.Exit (ExitCode (..))
@@ -365,3 +368,66 @@ spec = describe "the receipt and the exit status of each registry command, succe
             (code, out) <- deployAfterFirstSettle False
             code `shouldBe` exitCodeOf ClientRefusal
             receiptField "outcome" out `shouldBe` Just "client-refusal"
+    describe "a register run that is staged for an external signer, with the provider unreachable after its premint" $ do
+        let down = BackendReadFailure "connection refused"
+            -- the premint settles (is staged); the wallet cannot be read for the booking that follows
+            registerAfterPremint signer = do
+                world <- newWorld 1_000
+                withSetup world $ \setup -> do
+                    countBefore <- length <$> accepted world
+                    let base = runtimeOf noFaults world
+                        afterPremint = (> countBefore) . length <$> accepted world
+                        runtime = base{rtUtxosAt = \address -> afterPremint >>= \gone -> if gone then throwIO down else rtUtxosAt base address}
+                        opener _ use = use (runtime, walletAddress)
+                        settings = (setupRegister setup){rgSigner = signer (setupDirectory setup)}
+                    withCurrentDirectory (setupDirectory setup) (ended (runRegistryRegisterWith (worldResolver world) (scriptedWriter opener) settings))
+        it "staged (an external signer: the bodies are staged and none is sent): node-unavailable, exit 12" $ do
+            (code, out) <- registerAfterPremint (\directory -> SignerExternal keyAddressText (directory </> "bundle.json"))
+            code `shouldBe` exitCodeOf NodeUnavailable
+            receiptField "outcome" out `shouldBe` Just "node-unavailable"
+        it "signed and sent by the command: the stop stays a client refusal, which Singular's write makes partial when its journal records the premint (control)" $ do
+            (code, out) <- registerAfterPremint (const (SignerKeyFile testKeyFile))
+            code `shouldBe` exitCodeOf ClientRefusal
+            receiptField "outcome" out `shouldBe` Just "client-refusal"
+    describe "advance: the history that names the writer of the checkpoint" $ do
+        let advanceOver tweak = do
+                attested <- getEnv "KERI_ATTESTED_BLUEPRINT"
+                world <- newAttestedWorld 1_000
+                withSetup world $ \setup -> do
+                    rotation <- getDataFileName "deployment-test/fixtures/kli-export-2-of-5-rotation.cesr"
+                    (registerOpener, _) <- openerOver noFaults world walletAddress
+                    registered <-
+                        withCurrentDirectory (setupDirectory setup) $
+                            mustSucceed "register (attested)" (runRegistryRegisterWith (worldResolver world) (scriptedWriter registerOpener) (setupRegister setup){rgBlueprint = attested, rgKliExport = rotation})
+                    booking <- printed "booking-output" registered
+                    let fold = (setupFold setup){rfBlueprint = attested}
+                    (foldCode, _) <- foldThrough world (setupDirectory setup) fold folderAddress booking
+                    foldCode `shouldBe` ExitSuccess
+                    chain <- readIORef (worldChain world)
+                    settled <- accepted world
+                    let runtime = runtimeOf noFaults world
+                    session <- sessionOf runtime chain settled
+                    let koios = KoiosOpened runtime (\act -> Right <$> act (tweak session))
+                        script _ use = use koios walletAddress
+                    withCurrentDirectory (setupDirectory setup) $
+                        ended $
+                            runRegistryAdvanceWith
+                                (worldResolver world)
+                                (scriptedFoldWriter script)
+                                RegistryAdvanceSettings
+                                    { raProvider = rfProvider fold
+                                    , raBlueprint = attested
+                                    , raSigner = rfSigner fold
+                                    , raConfirmTimeout = rfConfirmTimeout fold
+                                    , raRegistry = rfRegistry fold
+                                    , raAid = "EDujsIfURabzXyyBulukdlPkG_BX9d4px6VEQFMd33zT"
+                                    , raRotationExport = rotation
+                                    }
+        it "a history the provider cannot give (its backend fails): node-unavailable, exit 12, and the outage is not called a missing transaction" $ do
+            (code, out) <- advanceOver (\session -> session{history = \_ _ -> pure (Left (HistoryReadFailure (BackendReadFailure "connection refused")))})
+            code `shouldBe` exitCodeOf NodeUnavailable
+            receiptField "outcome" out `shouldBe` Just "node-unavailable"
+        it "a history the provider gives and that shows no producing transaction: the absence, a client refusal naming it, as before (control)" $ do
+            (code, out) <- advanceOver (\session -> session{history = \(policy, _) range -> history session (policy, AssetName (SBS.toShort "no such token")) range})
+            code `shouldBe` exitCodeOf ClientRefusal
+            fmap ("no producing transaction found" `isInfixOf`) (receiptField "reason" out) `shouldBe` Just True

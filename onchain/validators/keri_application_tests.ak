@@ -489,10 +489,23 @@ test refuses_two_creations_with_the_mint_of_two() {
   !mint_all(keri(), [creation(keri(), 0), creation(keri(), 0)], tx)
 }
 
-test refuses_two_creations_for_one_registry_into_two_records() {
+/// Two otherwise valid records at distinct output indexes, one creation action
+/// for each, the same seed, and a mint of two configuration tokens for the
+/// registry: the accounting of the mint is satisfied (two creations, two
+/// tokens), so the refusal is the quantity guard of the creation.
+test refuses_two_creations_for_one_registry_into_two_records_minting_two() {
   let tx = genesis(keri())
   expect [record] = tx.outputs
-  let doubled = Transaction { ..tx, outputs: [record, record] }
+  let doubled = Transaction {
+    ..tx,
+    outputs: [record, record],
+    mint: mint_of(
+      [
+        (keri().registry.policy, keri().registry.name, 1),
+        (keri().application, keri().configuration_name, 2),
+      ],
+    ),
+  }
   !mint_all(keri(), [creation(keri(), 0), creation(keri(), 1)], doubled)
 }
 

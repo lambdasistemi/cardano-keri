@@ -203,7 +203,7 @@ spec = describe "#682 the registry command line honours what it accepts" $ do
             filter ("verify" `isInfixOf`) declaredNotes `shouldBe` []
     describe "the phase log SINGULAR_LOG names" $ do
         let build = Trace [] (How (Tx (TxBuilt "register" 1.5 Done)))
-            runWith path = withVariable "SINGULAR_LOG" path (withCommandTracing noTraceRequest (\tracer -> traceWith tracer build))
+            runWith path = withVariable "SINGULAR_LOG" path (withCommandTracing noTraceRequest (`traceWith` build))
         it "receives the transaction mechanics the command traces, one line for each" $
             withSystemTempDirectory "registry-honours-log" $ \directory -> do
                 let logFile = directory </> "phase.log"

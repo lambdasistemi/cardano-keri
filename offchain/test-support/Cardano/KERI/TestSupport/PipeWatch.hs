@@ -24,7 +24,7 @@ withWatchedPipe path action = do
     createNamedPipe path (ownerReadMode `unionFileModes` ownerWriteMode)
     -- our own reader first, so that the writer does not wait and the document is kept
     bracket (openFd path ReadOnly defaultFileFlags{nonBlock = True} >>= fdToHandle) hClose $ \keeper -> do
-        bracket (openFd path WriteOnly defaultFileFlags >>= fdToHandle) hClose (\writer -> BS.hPut writer document)
+        bracket (openFd path WriteOnly defaultFileFlags >>= fdToHandle) hClose (`BS.hPut` document)
         result <- action
         left <- BS.hGetNonBlocking keeper (BS.length document)
         pure (result, left /= document)

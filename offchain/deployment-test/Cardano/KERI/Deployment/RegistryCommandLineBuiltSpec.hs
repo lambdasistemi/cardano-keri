@@ -126,7 +126,7 @@ inFolder dir args = do
 filesUnder :: FilePath -> FilePath -> IO [FilePath]
 filesUnder root relative = do
     names <- listDirectory (root </> relative)
-    fmap concat $ mapM (\name -> let path = relative </> name in doesDirectoryExist (root </> path) >>= \case True -> filesUnder root path; False -> pure [path]) names
+    concat <$> mapM (\name -> let path = relative </> name in doesDirectoryExist (root </> path) >>= \case True -> filesUnder root path; False -> pure [path]) names
 
 check :: Bool -> String -> Expectation
 check ok message = if ok then pure () else expectationFailure message

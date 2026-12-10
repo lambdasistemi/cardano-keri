@@ -455,12 +455,16 @@ measured=$(interactive_entry "git+file://$repo?dir=offchain#demo" --noprofile --
 printed=$(tr -d '\r' <"$work/session-interactive.log" | grep -v '^warning:' || true)
 [ -z "$printed" ] || die "probe 10: the interactive entry printed '$printed'"
 echo "probe 10: the interactive entry has $count executables, no marker, line editing, and prints nothing, with a startup file that adds the marker directory"
-# control 15: without --noprofile --norc the person's startup file is read and the marker is found
+# probe 10b: the package's bash reads no startup file whatever its arguments are: a bare `bash` command (the form without --noprofile --norc) does not read the person's .bashrc either
 measured=$(interactive_entry "git+file://$repo?dir=offchain#demo")
-case $measured in *" found "*) ;; *) die "control: bash without --norc did not read the fixture startup file ('$measured'), so probe 10 cannot fail on the marker" ;; esac
-echo "control 15: without --noprofile --norc the startup file is read and the marker is found ('$measured')"
+[ "$measured" = "$count absent edit" ] || die "probe 10b: the interactive entry with a bare bash measured '$measured', expected '$count absent edit'; transcript: $(cat "$work/session-interactive.log")"
+echo "probe 10b: a bare bash command of the package reads no startup file either: $count executables, no marker, line editing"
+# control 15: the fixture startup file bites. On the package with the plain bash of nixpkgs (the copy of control 18) the bare bash command reads it and the marker is found
+measured=$(interactive_entry "path:$work/copy18?dir=offchain#demo")
+case $measured in *" found "*) ;; *) die "control: the plain bash without --norc did not read the fixture startup file ('$measured'), so probe 10 cannot fail on the marker" ;; esac
+echo "control 15: with the plain bash and without --noprofile --norc the startup file is read and the marker is found ('$measured')"
 # control 16: a package whose bash has no line editing fails the probe
-changed_copy copy16 's|ln -s \${pkgs.bashInteractive}/bin/bash \$out/bin/bash|ln -s ${pkgs.bashNonInteractive}/bin/bash $out/bin/bash|' "the bash of the package"
+changed_copy copy16 's|ln -s \${demoBash}/bin/bash \$out/bin/bash|ln -s ${pkgs.bashNonInteractive}/bin/bash $out/bin/bash|' "the bash of the package"
 measured=$(interactive_entry "path:$work/copy16?dir=offchain#demo" --noprofile --norc)
 [ "$measured" = "$count absent noedit" ] || die "control: a package with a bash without line editing measured '$measured', so probe 10 cannot fail on line editing"
 echo "control 16: a package whose bash has no line editing measures '$measured'"

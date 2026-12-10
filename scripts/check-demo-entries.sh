@@ -43,13 +43,18 @@ entry() {
     ' bash "${executables[@]}"
   ) 2>"$folder.stderr"
 }
-# repetition REFERENCE LABEL: the number of entries that failed, over the sequential rounds and the concurrent ones
+# repetition REFERENCE LABEL: the number of entries that failed, over the sequential rounds and the concurrent ones; one line per entry in $work/LABEL.entries:
+# the kind of its standard input (socket or null), its status, and the file of its standard error
 repetition() {
-  local reference=$1 label=$2 failed=0 round i pids kind
+  local reference=$1 label=$2 failed=0 round i pids kind rc
+  : >"$work/$label.entries"
   for round in $(seq 1 "$rounds"); do
     kind=null
     if [ $((round % 2)) -eq 1 ]; then kind=socket; fi
-    entry "$reference" "$work/$label-seq-$round" "$kind" || { failed=$((failed + 1)); echo "$label: entry $round ($kind) failed: $(grep -v '^warning:' "$work/$label-seq-$round.stderr" | head -n 3)" >&2; }
+    rc=0
+    entry "$reference" "$work/$label-seq-$round" "$kind" || rc=$?
+    printf '%s %s %s\n' "$kind" "$rc" "$work/$label-seq-$round.stderr" >>"$work/$label.entries"
+    if [ "$rc" -ne 0 ]; then failed=$((failed + 1)); echo "$label: entry $round ($kind) failed: $(grep -v '^warning:' "$work/$label-seq-$round.stderr" | head -n 3)" >&2; fi
   done
   for round in 1 2 3 4; do
     pids=()
@@ -58,10 +63,34 @@ repetition() {
       pids+=($!)
     done
     for i in 0 1 2 3; do
-      wait "${pids[$i]}" || { failed=$((failed + 1)); echo "$label: concurrent entry $round-$((i + 1)) failed: $(grep -v '^warning:' "$work/$label-par-$round-$((i + 1)).stderr" | head -n 3)" >&2; }
+      rc=0
+      wait "${pids[$i]}" || rc=$?
+      printf '%s %s %s\n' socket "$rc" "$work/$label-par-$round-$((i + 1)).stderr" >>"$work/$label.entries"
+      if [ "$rc" -ne 0 ]; then failed=$((failed + 1)); echo "$label: concurrent entry $round-$((i + 1)) failed: $(grep -v '^warning:' "$work/$label-par-$round-$((i + 1)).stderr" | head -n 3)" >&2; fi
     done
   done
   echo "$failed"
+}
+# boundary_holds LABEL KIND PATTERN: every entry of that kind of the repetition failed, and its standard error holds PATTERN (the failure is the intended one, not an evaluation error)
+boundary_holds() {
+  local label=$1 kind=$2 pattern=$3 line_kind rc file seen=0
+  while read -r line_kind rc file; do
+    [ "$line_kind" = "$kind" ] || continue
+    seen=$((seen + 1))
+    [ "$rc" -ne 0 ] || die "control $label: an entry with standard input $kind passed, so the control does not make it fail"
+    grep -q -- "$pattern" "$file" || die "control $label: an entry failed, but not at the intended boundary ($pattern); its standard error: $(head -n 5 "$file")"
+  done <"$work/$label.entries"
+  [ "$seen" -gt 0 ] || die "control $label: no entry of kind $kind"
+}
+# none_fail LABEL KIND: no entry of that kind failed
+none_fail() {
+  local label=$1 kind=$2 line_kind rc file seen=0
+  while read -r line_kind rc file; do
+    [ "$line_kind" = "$kind" ] || continue
+    seen=$((seen + 1))
+    [ "$rc" -eq 0 ] || die "control $label: an entry with standard input $kind failed ($(head -n 3 "$file")), though the control is to leave it alone"
+  done <"$work/$label.entries"
+  [ "$seen" -gt 0 ] || die "control $label: no entry of kind $kind"
 }
 total=$((rounds + 16))
 sockets=$(((rounds + 1) / 2 + 16))
@@ -75,11 +104,15 @@ cp "$repo/offchain/flake.nix" "$work/copy/offchain/flake.nix"
 cp -r "$work/copy" "$work/copy-bash"
 sed -i '/ln -s \${demoCkeri} \$out\/bin\/ckeri$/d' "$work/copy/offchain/flake.nix"
 if grep -q 'ln -s \${demoCkeri} \$out/bin/ckeri$' "$work/copy/offchain/flake.nix"; then die "control: the ckeri link was not removed from the copy"; fi
-failed=$(repetition "path:$work/copy?dir=offchain#demo" control 2>/dev/null)
+failed=$(repetition "path:$work/copy?dir=offchain#demo" controlnockeri 2>/dev/null)
 [ "$failed" -eq "$total" ] || die "control: a package without its ckeri link failed $failed of $total entries, not all, so the repetition cannot be trusted to turn red"
-echo "control: a package without its ckeri link fails all $total entries"
+boundary_holds controlnockeri socket 'missing ckeri on the PATH /nix/store/'
+boundary_holds controlnockeri null 'missing ckeri on the PATH /nix/store/'
+echo "control: a package without its ckeri link fails all $total entries, each because ckeri is not on the package's PATH"
 sed -i 's|ln -s \${demoBash}/bin/bash \$out/bin/bash|ln -s ${pkgs.bashInteractive}/bin/bash $out/bin/bash|' "$work/copy-bash/offchain/flake.nix"
 if grep -q 'ln -s \${demoBash}/bin/bash' "$work/copy-bash/offchain/flake.nix"; then die "control: the bash of the copy was not changed to the plain one"; fi
 failed=$(repetition "path:$work/copy-bash?dir=offchain#demo" controlbash 2>/dev/null)
 [ "$failed" -eq "$sockets" ] || die "control: a package with the plain bash of nixpkgs failed $failed entries, not the $sockets with a socket on standard input, so the socket entries cannot be trusted to turn red"
-echo "control: a package with the plain bash of nixpkgs fails the $sockets entries that have a socket on standard input, and passes the others"
+boundary_holds controlbash socket 'missing ckeri on the PATH /run/wrappers/bin'
+none_fail controlbash null
+echo "control: a package with the plain bash of nixpkgs fails the $sockets entries that have a socket on standard input, each with the login PATH, and passes the others"

@@ -1649,9 +1649,10 @@ registryGroupJourney _startMs socket lsq ltxs = do
         before <- walletLovelace provider genesisAddr
         (stagedCode, stagedOut, stagedErr) <- runRefused setup "staging" (signed exportPath controlBundle)
         unless (stagedCode == ExitFailure 19) $ fail ("the control invocation does not stage: " <> show stagedCode <> " " <> stagedErr <> take 3000 stagedOut)
-        (code, _, err) <- runRefused setup "oversized" (signed oversizedPath refusedBundle)
-        unless (code /= ExitSuccess && code /= ExitFailure 19 && "ErrLengthBound" `isInfixOf` err) $
-            fail ("the event over 2,048 bytes is not refused with the length error: " <> show code <> " " <> err)
+        (code, refusedOut, err) <- runRefused setup "oversized" (signed oversizedPath refusedBundle)
+        -- the refusal is Singular's receipt on standard output (the class of its exit status), the reason in it
+        unless (code /= ExitSuccess && code /= ExitFailure 19 && "ErrLengthBound" `isInfixOf` (err <> refusedOut)) $
+            fail ("the event over 2,048 bytes is not refused with the length error: " <> show code <> " " <> err <> take 1500 refusedOut)
         written <- Dir.doesFileExist refusedBundle
         when written $ fail "the refusal of an event over 2,048 bytes staged a bundle"
         after <- walletLovelace provider genesisAddr

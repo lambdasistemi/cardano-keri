@@ -60,33 +60,33 @@ test changed_input_changes_hash() {
 }
 
 test refuse_no_chunks() fail {
-  stream.root_from_chunks([])
+  builtin.length_of_bytearray(stream.root_from_chunks([])) >= 0
 }
 
 test refuse_single_non_root_cv() fail {
-  stream.root_from_chunks([gleif.digest])
+  builtin.length_of_bytearray(stream.root_from_chunks([gleif.digest])) >= 0
 }
 
 test refuse_empty_non_root_chunk() fail {
-  stream.chunk_cv(#"", 0)
+  builtin.length_of_bytearray(stream.chunk_cv(#"", 0)) >= 0
 }
 
 test refuse_oversize_chunk() fail {
-  stream.chunk_cv(input(1025), 0)
+  builtin.length_of_bytearray(stream.chunk_cv(input(1025), 0)) >= 0
 }
 
 test refuse_negative_counter() fail {
-  stream.chunk_cv(input(1), -1)
+  builtin.length_of_bytearray(stream.chunk_cv(input(1), -1)) >= 0
 }
 
 test refuse_counter_overflow() fail {
-  stream.chunk_cv(input(1), 18446744073709551616)
+  builtin.length_of_bytearray(stream.chunk_cv(input(1), 18446744073709551616)) >= 0
 }
 
 test refuse_short_child() fail {
-  stream.parent_cv(gleif.digest, #"00")
+  builtin.length_of_bytearray(stream.parent_cv(gleif.digest, #"00")) >= 0
 }
 
 test refuse_oversize_single_root() fail {
-  stream.single_root(input(1025))
+  builtin.length_of_bytearray(stream.single_root(input(1025))) >= 0
 }

@@ -471,3 +471,17 @@ echo "control 16: a package whose bash has no line editing measures '$measured'"
 # control 17: the guard of the copies above can fire: an edit that changes nothing stops the check
 if (changed_copy copy17 's/this text is not in the flake//' "a no-op edit") >/dev/null 2>&1; then die "control: an edit that changed nothing was not refused, so the copies above are not known to differ from the tree"; fi
 echo "control 17: an edit that changes nothing is refused"
+# ---- probe 11: no document gives an entry of the new form without --command (nix would then run the caller's $SHELL, which reads the person's startup files)
+entries_without_command() { # entries_without_command FILE...: the entries (each up to the next backtick or the end of its line) that give a `nix shell --ignore-env` entry with no --command
+  grep -ohE 'nix shell --ignore-env[^`]*' "$@" | grep -v -- '--command' || true
+}
+documents=("$repo/AGENTS.md" "$repo/skills/ckeri/SKILL.md" "$repo/skills/ckeri/references/demo-452.md")
+given=$(grep -ohE 'nix shell --ignore-env[^`]*' "${documents[@]}" | wc -l)
+[ "$given" -gt 0 ] || die "probe 11: no document gives an entry of the new form, so the probe would pass on nothing"
+bare=$(entries_without_command "${documents[@]}")
+[ -z "$bare" ] || die "probe 11: a document gives an entry of the new form without --command: $bare"
+echo "probe 11: the $given entries of the new form in the documents all name --command"
+# control 19: a line without --command is found
+printf 'enter with `nix shell --ignore-env --keep-env-var HOME github:x/y#demo` and type\n' >"$work/bare-entry.md"
+[ -n "$(entries_without_command "$work/bare-entry.md")" ] || die "control: an entry without --command was not found, so probe 11 cannot fail"
+echo "control 19: an entry of the new form without --command is found"

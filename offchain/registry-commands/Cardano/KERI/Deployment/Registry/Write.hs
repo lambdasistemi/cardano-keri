@@ -25,6 +25,7 @@ module Cardano.KERI.Deployment.Registry.Write (
     DeployWriter,
     productionDeployWriter,
     withCommandTracing,
+    terminalTraceLevel,
     leaveThrough,
     writeRegistry,
     stagedSoFar,
@@ -136,6 +137,10 @@ writeRegistry tracer command opened provider confirmTimeout token body = do
 textFields :: [(Text, Text)] -> [(Text, Value)]
 textFields fields = [(label, toJSON value) | (label, value) <- fields]
 
+-- | The level a terminal gets when the command line names none: the level that shows each transaction of the command, because the commands of this program have no protocol events of their own and Singular's default level (what) shows only those.
+terminalTraceLevel :: TraceLevel
+terminalTraceLevel = TraceHow
+
 {- | Run a command with the tracing Singular's own commands run with, as Singular's binary composes it: the request of the command line (the flags @--trace@, @--trace-to@ and @--trace-format@), the process's
 standard error, whether it is a terminal, and the phase log @SINGULAR_LOG@ names. With no level asked for, a terminal gets the level that shows each transaction of the command as it is built, signed,
 submitted and confirmed, and the command's end, because the commands of this program have no protocol events of their own and Singular's default level shows only those; a level that is asked for,
@@ -145,7 +150,7 @@ withCommandTracing :: TraceRequest -> (Tracer IO Trace -> IO a) -> IO a
 withCommandTracing request body = do
     terminal <- fromRight False <$> try @IOException (hIsTerminalDevice stderr)
     phaseLog <- lookupEnv "SINGULAR_LOG"
-    withTracing (Just stderr) terminal (phaseLog >>= \path -> if null path then Nothing else Just path) (if terminal && isNothing (requestLevel request) then request{requestLevel = Just TraceHow} else request) body
+    withTracing (Just stderr) terminal (phaseLog >>= \path -> if null path then Nothing else Just path) (if terminal && isNothing (requestLevel request) then request{requestLevel = Just terminalTraceLevel} else request) body
 
 {- | Run a command to its receipt: the tracing of 'withCommandTracing', the receipt Singular's write of the command makes (or the failure it ends in) printed on
 standard output, and the exit status of its class. Every step of the command that can refuse is inside it, so every refusal leaves the same way.

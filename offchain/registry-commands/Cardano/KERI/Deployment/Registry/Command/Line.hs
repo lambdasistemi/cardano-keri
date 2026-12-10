@@ -38,6 +38,7 @@ import Cardano.KERI.Deployment.Registry.Command.Fold (RegistryFoldSettings (..))
 import Cardano.KERI.Deployment.Registry.Command.Register (RegistryRegisterSettings (..))
 import Cardano.KERI.Deployment.Registry.Command.Return (RegistryReturnSettings (..))
 import Cardano.KERI.Deployment.Registry.Provider (networkTimeNeedsValue, nonEmptyDirectory)
+import Cardano.KERI.Deployment.Registry.Write (terminalTraceLevel)
 import Cardano.Ledger.Address (Addr (..))
 import Cardano.Ledger.BaseTypes (Network (..))
 import Control.Monad (forM_, join, unless, when)
@@ -48,7 +49,7 @@ import Data.Maybe (fromMaybe, isJust, mapMaybe)
 import Data.Text qualified as T
 import Paths_cardano_keri (version)
 import Singular.CLI.Command (CLIError (..), InvocationBinary (..), loadInvocationSourcesFor, readInvocationFrom, refusalHint, renderCLIError)
-import Singular.CLI.Declared (blueprint, nodeShape, registryShape, signerShape, tracingShape)
+import Singular.CLI.Declared (blueprint, nodeShape, registryShape, signerShape, traceFormat, traceLevel, traceTo)
 import Singular.CLI.FlagGroup (
     Signer (..),
     commonFlagGroup,
@@ -58,6 +59,7 @@ import Singular.CLI.FlagGroup (
     traceFlags,
  )
 import Singular.CLI.Options (
+    Flag (..),
     Leaf (..),
     Node (..),
     Program (..),
@@ -72,7 +74,7 @@ import Singular.CLI.Options (
  )
 import Singular.CLI.RegistryReading (RegistryRefusal (..), completeRegistry)
 import Singular.CLI.Sources (Sources (..), noSources)
-import Singular.CLI.Trace (TraceRequest, noTraceRequest)
+import Singular.CLI.Trace (TraceLevel (..), TraceRequest, noTraceRequest)
 import Singular.CLI.Version (releaseVersion)
 import Singular.Registry.LedgerProvider (Asset)
 import Singular.Registry.ProviderSettings (ProviderSettings (..))
@@ -344,6 +346,12 @@ ckeriProgram =
     own = \case
         (True, name) -> Needs (valued name "VALUE" "")
         (False, name) -> Takes (valued name "VALUE" "")
+    -- Singular's own declaration of the three trace controls, with the one default these commands differ in: a terminal that names no level gets the level of 'terminalTraceLevel'
+    tracingShape = Each [Takes traceLevel{flagDefault = Just (levelName terminalTraceLevel <> " on a terminal, otherwise off")}, Takes traceTo, Takes traceFormat]
+    levelName = \case
+        TraceOff -> "off"
+        TraceWhat -> "what"
+        TraceHow -> "how"
 
 -- | The flags a command owns, each with whether the command needs it.
 ownShapes :: Verb -> [(Bool, String)]

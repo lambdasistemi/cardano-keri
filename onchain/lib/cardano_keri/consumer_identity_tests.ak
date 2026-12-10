@@ -27,9 +27,9 @@ use cardano_keri/consumer_identity_vectors.{vectors}
 // The vectors themselves
 // ---------------------------------------------------------------------
 
-test there_are_eight_vectors_with_distinct_names() {
+test there_are_nine_vectors_with_distinct_names() {
   let vs = vectors()
-  list.length(vs) == 8 && list.all(
+  list.length(vs) == 9 && list.all(
     vs,
     fn(a) {
       list.all(
@@ -117,6 +117,15 @@ fn indexes() -> List<Int> {
   ]
 }
 
+const application: ByteArray =
+  #"282d32373c41464b50555a5f64696e73787d82878c91969ba0a5aaaf"
+
+/// The application policy as the preimage ends: a 28-byte string, then the
+/// end of the preimage.
+fn application_end() -> ByteArray {
+  bytearray.concat(#"ff581c", bytearray.concat(application, #"ff"))
+}
+
 test state_preimage_follows_every_integer_width() {
   let tx = #"000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f"
   list.all(
@@ -125,10 +134,11 @@ test state_preimage_follows_every_integer_width() {
       bytes.code(
         StatePreimage {
           seed: OutputReference { transaction_id: tx, output_index: i },
+          application,
         },
       ) == bytearray.concat(
         #"d8799fd8799f5820",
-        bytearray.concat(tx, bytearray.concat(head_zero(i), #"ffff")),
+        bytearray.concat(tx, bytearray.concat(head_zero(i), application_end())),
       )
     },
   )
@@ -142,10 +152,14 @@ test state_preimage_of_a_wide_index_is_a_tagged_number() {
         transaction_id: tx,
         output_index: 18446744073709551616,
       },
+      application,
     },
   ) == bytearray.concat(
     #"d8799fd8799f5820",
-    bytearray.concat(tx, #"c249010000000000000000ffff"),
+    bytearray.concat(
+      tx,
+      bytearray.concat(#"c249010000000000000000", application_end()),
+    ),
   )
 }
 
@@ -180,7 +194,7 @@ fn named(c: Context) -> (ByteArray, ByteArray) {
 }
 
 /// The base context varied in every committed field: seed transaction id,
-/// seed output index, state policy and AID.
+/// seed output index, state policy, application policy and AID.
 fn grid(base: Context) -> List<Context> {
   let txs = [
     base.seed.transaction_id,
@@ -192,6 +206,10 @@ fn grid(base: Context) -> List<Context> {
     base.release.state_policy,
     last_byte_changed(base.release.state_policy),
   ]
+  let applications = [
+    base.release.application_policy,
+    last_byte_changed(base.release.application_policy),
+  ]
   let aids = [base.aid, base.aid + 1, base.aid - 1]
   list.flat_map(
     txs,
@@ -202,21 +220,27 @@ fn grid(base: Context) -> List<Context> {
           list.flat_map(
             policies,
             fn(policy) {
-              list.map(
-                aids,
-                fn(aid) {
-                  Context {
-                    ..base,
-                    release: PublishedRelease {
-                      ..base.release,
-                      state_policy: policy,
+              list.flat_map(
+                applications,
+                fn(application) {
+                  list.map(
+                    aids,
+                    fn(aid) {
+                      Context {
+                        ..base,
+                        release: PublishedRelease {
+                          ..base.release,
+                          state_policy: policy,
+                          application_policy: application,
+                        },
+                        seed: OutputReference {
+                          transaction_id: tx,
+                          output_index: index,
+                        },
+                        aid,
+                      }
                     },
-                    seed: OutputReference {
-                      transaction_id: tx,
-                      output_index: index,
-                    },
-                    aid,
-                  }
+                  )
                 },
               )
             },
@@ -235,20 +259,23 @@ fn first_vector() -> IdentityVector {
 test committed_fields_bind_the_active_name() {
   let contexts = grid(context_of(first_vector()))
   let names = list.map(contexts, fn(c) { named(c).2nd })
-  list.length(contexts) == 72 && list.all(
+  list.length(contexts) == 144 && list.all(
     names,
     fn(a) { list.length(list.filter(names, fn(b) { a == b })) == 1 },
   )
 }
 
-test the_registry_name_binds_the_seed_alone() {
-  let seeds = list.map(
+/// The registry name is a function of the seed and the application policy, and
+/// of nothing else the grid varies: two contexts name the same registry exactly
+/// when they have the same seed and the same application.
+test the_registry_name_binds_the_seed_and_the_application() {
+  let opened = list.map(
     grid(context_of(first_vector())),
-    fn(c) { (c.seed, named(c).1st) },
+    fn(c) { ((c.seed, c.release.application_policy), named(c).1st) },
   )
   list.all(
-    seeds,
-    fn(a) { list.all(seeds, fn(b) { a.1st == b.1st == ( a.2nd == b.2nd ) }) },
+    opened,
+    fn(a) { list.all(opened, fn(b) { a.1st == b.1st == ( a.2nd == b.2nd ) }) },
   )
 }
 

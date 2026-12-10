@@ -7,70 +7,64 @@
 ////
 //// ## Layers
 //// - hand-built transactions: one mutation per guard of the Lean
-////   `createConfiguration` (invariants I1, I2, I3), of the mint accounting (I6)
-////   and of the spend refusal (I5);
+////   `createConfiguration` (the registry the seed opens with this application,
+////   the configuration minted once, the record without a stake credential), of
+////   the mint accounting and of the spend refusal `recordsUnspent`;
 //// - the generated Lean rows `configuration-created`,
-////   `configuration-with-retraction` and `configuration-foreign-registry`,
-////   whose verdicts come from the vectors.
+////   `configuration-with-retraction`, `configuration-foreign-application`,
+////   `configuration-staked`, `configuration-minted-twice` and
+////   `configuration-created-twice`, whose verdicts come from the vectors.
 ////
-//// The state policy computed on chain is checked in
-//// `cardano_keri/application/state_policy_tests`.
+//// The names a creation checks are the generated vectors', recomputed by the
+//// generator over the Lean preimage layout, never read back from the code under
+//// test.
 
 use aiken/builtin
 use aiken/collection/list
-use aiken/crypto.{blake2b_256}
-use aiken/primitive/bytearray
 use cardano/assets.{add, from_lovelace}
 use cardano/transaction.{
-  DatumHash, InlineDatum, Input, NoDatum, Output, OutputReference, Transaction,
-  placeholder,
+  InlineDatum, Input, NoDatum, Output, OutputReference, Transaction, placeholder,
 }
-use cardano_keri/application/action.{Action, ReturnRegistration, SpendAction}
+use cardano_keri/application/action.{
+  Action, CreateConfiguration, FoldRegistration, FoldTermination,
+  ReturnRegistration, SpendAction,
+}
 use cardano_keri/application/configuration_vectors as vectors
-use cardano_keri/application/held.{ApplicationParameters, Configuration}
+use cardano_keri/application/held.{
+  ApplicationParameters, Configuration, JointConfiguration,
+}
 use cardano_keri/application/row_vectors as rows
-use cardano_keri/application/state_policy.{state_policy}
 use cardano_keri/testing/keri_application_fixture.{
-  Deployment, application_address, change_byte, creation, foreign_registry,
-  genesis, keri, key_address, mint_of, other_application, parameters, record,
-  record_of, registry_deployment, seed_input, template_input, token,
+  Deployment, application_address, creation, foreign_registry, genesis, keri,
+  key_address, mint_of, other_application, parameters, record, record_of,
+  registry_deployment, seed_input, staked_record, staked_record_by_pointer,
+  token, with_record,
 }
 use keri_application
 use singular_state/preimage.{
   RegistryIdentity, configuration_token_name, state_token_name,
 }
 
-const template: ByteArray = vectors.state_template
-
-/// Run the mint handler of the application as `deployment.application`, in a
-/// transaction that also references the output publishing `template`.
-fn mint(
-  template: ByteArray,
-  deployment: Deployment,
-  action: Action,
-  tx: Transaction,
-) -> Bool {
-  mint_as_is(
-    deployment,
-    action,
-    Transaction {
-      ..tx,
-      reference_inputs: [template_input(template), ..tx.reference_inputs],
-    },
-  )
+/// Run the mint handler of the application as `deployment.application`.
+fn mint(deployment: Deployment, action: Action, tx: Transaction) -> Bool {
+  mint_all(deployment, [action], tx)
 }
 
-/// The same, over the transaction exactly as given.
-fn mint_as_is(deployment: Deployment, action: Action, tx: Transaction) -> Bool {
+/// The same, with the whole list of actions of the redeemer.
+fn mint_all(
+  deployment: Deployment,
+  actions: List<Action>,
+  tx: Transaction,
+) -> Bool {
   keri_application.keri_application.mint(
-    vectors.state_template_hash,
+    vectors.state_hash,
     rows.attestation_hash,
     rows.minimum_deposit,
     rows.initial_floor,
     rows.network_id,
     rows.checkpoint_minimum_ada,
     rows.termination_carrier,
-    [action],
+    actions,
     deployment.application,
     tx,
   )
@@ -83,14 +77,13 @@ fn to_data(value: Data) -> Data {
 
 /// Run the spend handler of the application over `input`.
 fn spend(
-  _template: ByteArray,
   datum: Option<Data>,
   redeemer: SpendAction,
   input: OutputReference,
   tx: Transaction,
 ) -> Bool {
   keri_application.keri_application.spend(
-    vectors.state_template_hash,
+    vectors.state_hash,
     rows.attestation_hash,
     rows.minimum_deposit,
     rows.initial_floor,
@@ -108,14 +101,13 @@ fn spend(
 
 /// Lean row `configuration-created`.
 test row_configuration_created() {
-  mint(template, keri(), creation(keri(), 0), genesis(keri())) == vectors.configuration_created
+  mint(keri(), creation(keri(), 0), genesis(keri())) == vectors.configuration_created
 }
 
 /// The same scenario for another application is accepted under its own
 /// state policy: `state(A)` is computed for each application, not fixed.
 test another_application_creates_under_its_own_state_policy() {
   mint(
-    template,
     other_application(),
     creation(other_application(), 0),
     genesis(other_application()),
@@ -126,7 +118,7 @@ test another_application_creates_under_its_own_state_policy() {
 
 test refuses_when_the_seed_is_not_spent() {
   let tx = Transaction { ..genesis(keri()), inputs: [] }
-  !mint(template, keri(), creation(keri(), 0), tx)
+  !mint(keri(), creation(keri(), 0), tx)
 }
 
 test refuses_when_the_seed_is_spent_twice() {
@@ -134,7 +126,7 @@ test refuses_when_the_seed_is_spent_twice() {
     ..genesis(keri()),
     inputs: [seed_input(keri().seed), seed_input(keri().seed)],
   }
-  !mint(template, keri(), creation(keri(), 0), tx)
+  !mint(keri(), creation(keri(), 0), tx)
 }
 
 test refuses_when_the_state_token_is_not_minted() {
@@ -142,7 +134,7 @@ test refuses_when_the_state_token_is_not_minted() {
     ..genesis(keri()),
     mint: mint_of([(keri().application, keri().configuration_name, 1)]),
   }
-  !mint(template, keri(), creation(keri(), 0), tx)
+  !mint(keri(), creation(keri(), 0), tx)
 }
 
 test refuses_when_the_state_token_is_minted_twice() {
@@ -155,7 +147,7 @@ test refuses_when_the_state_token_is_minted_twice() {
       ],
     ),
   }
-  !mint(template, keri(), creation(keri(), 0), tx)
+  !mint(keri(), creation(keri(), 0), tx)
 }
 
 test refuses_a_registry_not_named_from_the_seed() {
@@ -167,7 +159,7 @@ test refuses_a_registry_not_named_from_the_seed() {
       name: vectors.foreign_configuration_name,
     },
   )
-  !mint(template, deployment, creation(deployment, 0), genesis(deployment))
+  !mint(deployment, creation(deployment, 0), genesis(deployment))
 }
 
 test refuses_when_the_configuration_token_is_not_minted() {
@@ -175,7 +167,7 @@ test refuses_when_the_configuration_token_is_not_minted() {
     ..genesis(keri()),
     mint: mint_of([(keri().registry.policy, keri().registry.name, 1)]),
   }
-  !mint(template, keri(), creation(keri(), 0), tx)
+  !mint(keri(), creation(keri(), 0), tx)
 }
 
 test refuses_when_the_configuration_token_is_minted_twice() {
@@ -189,7 +181,7 @@ test refuses_when_the_configuration_token_is_minted_twice() {
       ],
     ),
   }
-  !mint(template, keri(), creation(keri(), 0), tx)
+  !mint(keri(), creation(keri(), 0), tx)
 }
 
 test refuses_a_record_holding_the_configuration_token_twice() {
@@ -209,7 +201,7 @@ test refuses_a_record_holding_the_configuration_token_twice() {
       ),
     ],
   }
-  !mint(template, keri(), creation(keri(), 0), tx)
+  !mint(keri(), creation(keri(), 0), tx)
 }
 
 test refuses_a_record_holding_another_asset() {
@@ -225,7 +217,7 @@ test refuses_a_record_holding_another_asset() {
       |> add("other", "token", 1),
   )
   let tx = Transaction { ..genesis(keri()), outputs: [output] }
-  !mint(template, keri(), creation(keri(), 0), tx)
+  !mint(keri(), creation(keri(), 0), tx)
 }
 
 test refuses_a_record_outside_the_application_address() {
@@ -240,7 +232,7 @@ test refuses_a_record_outside_the_application_address() {
     token(keri().application, keri().configuration_name, 1),
   )
   let tx = Transaction { ..genesis(keri()), outputs: [output] }
-  !mint(template, keri(), creation(keri(), 0), tx)
+  !mint(keri(), creation(keri(), 0), tx)
 }
 
 test refuses_a_record_at_another_application_address() {
@@ -255,7 +247,7 @@ test refuses_a_record_at_another_application_address() {
     token(keri().application, keri().configuration_name, 1),
   )
   let tx = Transaction { ..genesis(keri()), outputs: [output] }
-  !mint(template, keri(), creation(keri(), 0), tx)
+  !mint(keri(), creation(keri(), 0), tx)
 }
 
 test refuses_a_record_without_a_datum() {
@@ -265,7 +257,7 @@ test refuses_a_record_without_a_datum() {
     token(keri().application, keri().configuration_name, 1),
   )
   let tx = Transaction { ..genesis(keri()), outputs: [output] }
-  !mint(template, keri(), creation(keri(), 0), tx)
+  !mint(keri(), creation(keri(), 0), tx)
 }
 
 test refuses_a_record_whose_datum_is_not_a_configuration() {
@@ -275,7 +267,7 @@ test refuses_a_record_whose_datum_is_not_a_configuration() {
     token(keri().application, keri().configuration_name, 1),
   )
   let tx = Transaction { ..genesis(keri()), outputs: [output] }
-  !mint(template, keri(), creation(keri(), 0), tx)
+  !mint(keri(), creation(keri(), 0), tx)
 }
 
 test refuses_a_record_carrying_another_registrys_token() {
@@ -290,7 +282,7 @@ test refuses_a_record_carrying_another_registrys_token() {
     token(keri().application, vectors.foreign_configuration_name, 1),
   )
   let tx = Transaction { ..genesis(keri()), outputs: [output] }
-  !mint(template, keri(), creation(keri(), 0), tx)
+  !mint(keri(), creation(keri(), 0), tx)
 }
 
 test refuses_when_the_named_output_is_not_the_record() {
@@ -299,7 +291,7 @@ test refuses_when_the_named_output_is_not_the_record() {
     ..genesis(keri()),
     outputs: [decoy, record_of(keri(), parameters())],
   }
-  !mint(template, keri(), creation(keri(), 0), tx)
+  !mint(keri(), creation(keri(), 0), tx)
 }
 
 test accepts_the_record_at_the_index_it_names() {
@@ -308,15 +300,15 @@ test accepts_the_record_at_the_index_it_names() {
     ..genesis(keri()),
     outputs: [decoy, record_of(keri(), parameters())],
   }
-  mint(template, keri(), creation(keri(), 1), tx)
+  mint(keri(), creation(keri(), 1), tx)
 }
 
 test refuses_an_index_past_the_outputs() {
-  !mint(template, keri(), creation(keri(), 1), genesis(keri()))
+  !mint(keri(), creation(keri(), 1), genesis(keri()))
 }
 
 test refuses_a_negative_index() {
-  !mint(template, keri(), creation(keri(), -1), genesis(keri()))
+  !mint(keri(), creation(keri(), -1), genesis(keri()))
 }
 
 // ---- I2: no retraction window -------------------------------------------------
@@ -332,7 +324,7 @@ test row_configuration_with_retraction() {
       ),
     ],
   }
-  mint(template, keri(), creation(keri(), 0), tx) == vectors.configuration_with_retraction
+  mint(keri(), creation(keri(), 0), tx) == vectors.configuration_with_retraction
 }
 
 test refuses_any_other_retract_time() {
@@ -348,7 +340,7 @@ test refuses_any_other_retract_time() {
           ),
         ],
       }
-      !mint(template, keri(), creation(keri(), 0), tx)
+      !mint(keri(), creation(keri(), 0), tx)
     },
   )
 }
@@ -364,28 +356,28 @@ test refuses_a_negative_registration_cost() {
   let tx = with_parameters(
     ApplicationParameters { ..parameters(), registration_cost: -1 },
   )
-  !mint(template, keri(), creation(keri(), 0), tx)
+  !mint(keri(), creation(keri(), 0), tx)
 }
 
 test refuses_a_negative_minimum_tip() {
   let tx = with_parameters(
     ApplicationParameters { ..parameters(), minimum_tip: -1 },
   )
-  !mint(template, keri(), creation(keri(), 0), tx)
+  !mint(keri(), creation(keri(), 0), tx)
 }
 
 test refuses_a_negative_process_time() {
   let tx = with_parameters(
     ApplicationParameters { ..parameters(), process_time: -1 },
   )
-  !mint(template, keri(), creation(keri(), 0), tx)
+  !mint(keri(), creation(keri(), 0), tx)
 }
 
 test refuses_a_negative_booking_width() {
   let tx = with_parameters(
     ApplicationParameters { ..parameters(), booking_width: -1 },
   )
-  !mint(template, keri(), creation(keri(), 0), tx)
+  !mint(keri(), creation(keri(), 0), tx)
 }
 
 /// Zero is a natural: every field at zero (retract time is zero by the Lean rule)
@@ -400,46 +392,120 @@ test accepts_parameters_at_zero() {
       booking_width: 0,
     },
   )
-  mint(template, keri(), creation(keri(), 0), tx)
+  mint(keri(), creation(keri(), 0), tx)
 }
 
-// ---- I3: no configuration record for a foreign registry ----------------------
+// ---- the registry is the one the seed opens with this application -------------
 
-/// Lean row `configuration-foreign-registry`: a registry whose state policy is
-/// the state policy of another application.
-test row_configuration_foreign_registry() {
+/// Lean row `configuration-foreign-application`: the state token is named from
+/// the seed and another application's policy.
+test row_configuration_foreign_application() {
   mint(
-    template,
     foreign_registry(),
     creation(foreign_registry(), 0),
     genesis(foreign_registry()),
-  ) == vectors.configuration_foreign_registry
+  ) == vectors.configuration_foreign_application
 }
 
-test refuses_an_arbitrary_state_policy() {
-  // A perfect genesis for a registry under a policy that is the state policy
-  // of no application.
+test refuses_a_name_from_another_seed() {
   let deployment = registry_deployment(
     RegistryIdentity {
       ..keri().registry,
-      policy: #"1111111111111111111111111111111111111111111111111111111111",
+      name: vectors.other_seed_registry_name,
     },
   )
-  !mint(template, deployment, creation(deployment, 0), genesis(deployment))
+  !mint(deployment, creation(deployment, 0), genesis(deployment))
 }
 
-test refuses_the_state_policy_of_a_third_application() {
+test refuses_the_name_the_seed_alone_gives() {
   let deployment = registry_deployment(
-    RegistryIdentity { ..keri().registry, policy: vectors.other_state_policy },
+    RegistryIdentity {
+      ..keri().registry,
+      name: vectors.seed_only_registry_name,
+    },
   )
-  !mint(template, deployment, creation(deployment, 0), genesis(deployment))
+  !mint(deployment, creation(deployment, 0), genesis(deployment))
 }
 
-test refuses_a_state_policy_computed_from_another_template() {
-  // One byte of the template changed: the state policy the application
-  // computes is no longer the registry's policy.
-  let changed = change_byte(template, 100)
-  !mint(changed, keri(), creation(keri(), 0), genesis(keri()))
+test refuses_an_arbitrary_state_policy() {
+  // A perfect genesis for a registry under a policy that is not the release's
+  // state script.
+  let deployment = registry_deployment(
+    RegistryIdentity { ..keri().registry, policy: vectors.foreign_state_policy },
+  )
+  !mint(deployment, creation(deployment, 0), genesis(deployment))
+}
+
+test refuses_the_state_policy_of_another_application() {
+  let deployment = registry_deployment(
+    RegistryIdentity {
+      ..keri().registry,
+      policy: vectors.other_application_policy,
+    },
+  )
+  !mint(deployment, creation(deployment, 0), genesis(deployment))
+}
+
+/// The action names no registry: with the same transaction, another seed
+/// opens another registry and the transaction no longer fits it.
+test the_registry_is_derived_from_the_seed_the_action_names() {
+  let other = CreateConfiguration { seed: vectors.other_seed, output_index: 0 }
+  !mint(keri(), other, genesis(keri()))
+}
+
+// ---- the configuration token is minted once ----------------------------------
+
+/// Lean row `configuration-minted-twice`.
+test row_configuration_minted_twice() {
+  let tx = Transaction {
+    ..genesis(keri()),
+    mint: mint_of(
+      [
+        (keri().registry.policy, keri().registry.name, 1),
+        (keri().application, keri().configuration_name, 2),
+      ],
+    ),
+  }
+  mint(keri(), creation(keri(), 0), tx) == vectors.configuration_minted_twice
+}
+
+/// Lean row `configuration-created-twice`: two creation actions for the one
+/// registry, one token minted for each (the mint accounting counts two
+/// creations and one token).
+test row_configuration_created_twice() {
+  mint_all(keri(), [creation(keri(), 0), creation(keri(), 0)], genesis(keri())) == vectors.configuration_created_twice
+}
+
+test refuses_two_creations_with_the_mint_of_two() {
+  let tx = Transaction {
+    ..genesis(keri()),
+    mint: mint_of(
+      [
+        (keri().registry.policy, keri().registry.name, 1),
+        (keri().application, keri().configuration_name, 2),
+      ],
+    ),
+  }
+  !mint_all(keri(), [creation(keri(), 0), creation(keri(), 0)], tx)
+}
+
+test refuses_two_creations_for_one_registry_into_two_records() {
+  let tx = genesis(keri())
+  expect [record] = tx.outputs
+  let doubled = Transaction { ..tx, outputs: [record, record] }
+  !mint_all(keri(), [creation(keri(), 0), creation(keri(), 1)], doubled)
+}
+
+// ---- the configuration record has no stake credential ------------------------
+
+/// Lean row `configuration-staked`.
+test row_configuration_staked() {
+  mint(keri(), creation(keri(), 0), with_record(staked_record(keri()))) == vectors.configuration_staked
+}
+
+test refuses_a_staked_record_by_pointer() {
+  let tx = with_record(staked_record_by_pointer(keri()))
+  !mint(keri(), creation(keri(), 0), tx)
 }
 
 // ---- I6: nothing else is minted under the application policy ----------------
@@ -455,7 +521,7 @@ test refuses_a_second_token_under_the_application_policy() {
       ],
     ),
   }
-  !mint(template, keri(), creation(keri(), 0), tx)
+  !mint(keri(), creation(keri(), 0), tx)
 }
 
 test refuses_a_burn_under_the_application_policy_beside_the_creation() {
@@ -469,7 +535,7 @@ test refuses_a_burn_under_the_application_policy_beside_the_creation() {
       ],
     ),
   }
-  !mint(template, keri(), creation(keri(), 0), tx)
+  !mint(keri(), creation(keri(), 0), tx)
 }
 
 test refuses_a_creation_of_the_configuration_token_of_another_registry() {
@@ -482,7 +548,7 @@ test refuses_a_creation_of_the_configuration_token_of_another_registry() {
       ],
     ),
   }
-  !mint(template, keri(), creation(keri(), 0), tx)
+  !mint(keri(), creation(keri(), 0), tx)
 }
 
 // ---- I5: no input at the application address is spent ------------------------
@@ -491,25 +557,55 @@ fn record_reference() -> OutputReference {
   OutputReference { transaction_id: #"aa", output_index: 0 }
 }
 
-test refuses_to_spend_a_configuration_record() {
-  let spent = Input {
-    output_reference: record_reference(),
-    output: record_of(keri(), parameters()),
-  }
-  let tx = Transaction { ..placeholder, inputs: [spent] }
-  !spend(
-    template,
-    Some(
-      to_data(
-        Configuration {
-          parameters: parameters(),
-          checkpoint_credential: vectors.checkpoint_credential,
-        },
-      ),
-    ),
+fn every_redeemer() -> List<SpendAction> {
+  [
+    FoldRegistration { holding_index: 0 },
     ReturnRegistration,
-    record_reference(),
-    tx,
+    FoldTermination { registry: keri().registry, key: #"01" },
+  ]
+}
+
+fn joint_record() -> Output {
+  let plain = record_of(keri(), parameters())
+  let joint: Data = JointConfiguration {
+    parameters: parameters(),
+    checkpoint_credential: vectors.checkpoint_credential,
+    max_equivocators: 1,
+  }
+  Output { ..plain, datum: InlineDatum(joint) }
+}
+
+fn plain_datum() -> Data {
+  let plain: Data = Configuration {
+    parameters: parameters(),
+    checkpoint_credential: vectors.checkpoint_credential,
+  }
+  plain
+}
+
+/// A configuration record, plain or joint, is never spent: whatever the
+/// redeemer and whatever the datum the ledger hands the handler.
+test refuses_to_spend_a_configuration_record_with_every_redeemer() {
+  let plain = record_of(keri(), parameters())
+  list.all(
+    [plain, joint_record()],
+    fn(output) {
+      let tx = Transaction {
+        ..placeholder,
+        inputs: [Input { output_reference: record_reference(), output }],
+      }
+      list.all(
+        every_redeemer(),
+        fn(redeemer) {
+          !spend(None, redeemer, record_reference(), tx) && !spend(
+            Some(plain_datum()),
+            redeemer,
+            record_reference(),
+            tx,
+          )
+        },
+      )
+    },
   )
 }
 
@@ -523,7 +619,7 @@ test refuses_to_spend_an_input_without_a_datum() {
     ),
   }
   let tx = Transaction { ..placeholder, inputs: [spent] }
-  !spend(template, None, ReturnRegistration, record_reference(), tx)
+  !spend(None, ReturnRegistration, record_reference(), tx)
 }
 
 test refuses_to_spend_in_the_transaction_that_creates_a_record() {
@@ -534,7 +630,6 @@ test refuses_to_spend_in_the_transaction_that_creates_a_record() {
   let tx = genesis(keri())
   let tx = Transaction { ..tx, inputs: [spent, ..tx.inputs] }
   !spend(
-    template,
     Some(
       to_data(
         Configuration {
@@ -551,8 +646,17 @@ test refuses_to_spend_in_the_transaction_that_creates_a_record() {
 
 // ---- the generated constants agree with the public Singular names ------------
 
-test the_registry_name_is_the_public_state_name_of_the_seed() {
-  vectors.registry_name == state_token_name(vectors.seed)
+test the_registry_name_is_the_public_state_name_of_the_seed_and_the_application() {
+  vectors.registry_name == state_token_name(
+    vectors.seed,
+    vectors.application_policy,
+  ) && vectors.foreign_registry_name == state_token_name(
+    vectors.seed,
+    vectors.foreign_application_policy,
+  ) && vectors.other_seed_registry_name == state_token_name(
+    vectors.other_seed,
+    vectors.application_policy,
+  )
 }
 
 test the_configuration_name_is_the_public_configuration_name() {
@@ -563,120 +667,6 @@ test the_foreign_configuration_name_is_the_public_configuration_name() {
   vectors.foreign_configuration_name == configuration_token_name(
     foreign_registry().registry,
   )
-}
-
-// ---- J14: the state policy is computed from an authenticated template -------------------
-
-/// A genesis of the registry whose state policy is the one the state script
-/// built from `template` has under the application: every value derived from it
-/// is recomputed.
-fn genesis_of_template(template: ByteArray) -> Deployment {
-  registry_deployment(
-    RegistryIdentity {
-      policy: state_policy(template, keri().application),
-      name: vectors.registry_name,
-    },
-  )
-}
-
-test the_genesis_references_the_template_it_computes_the_state_policy_from() {
-  mint(template, keri(), creation(keri(), 0), genesis(keri())) && !mint_as_is(
-    keri(),
-    creation(keri(), 0),
-    genesis(keri()),
-  )
-}
-
-test refuses_a_genesis_that_references_no_template() {
-  !mint_as_is(keri(), creation(keri(), 0), genesis(keri()))
-}
-
-test refuses_a_genesis_whose_state_script_is_another_than_the_pinned_template() {
-  // The registry's state policy is that of a state script built from a template
-  // one byte different, which the transaction publishes: the application's hash
-  // pins the template, whatever the transaction publishes.
-  let other = change_byte(template, 100)
-  let deployment = genesis_of_template(other)
-  !mint(other, deployment, creation(deployment, 0), genesis(deployment))
-}
-
-test refuses_a_template_of_one_byte_more_or_less() {
-  let longer = bytearray.concat(template, #"00")
-  let shorter = bytearray.take(template, bytearray.length(template) - 1)
-  list.all(
-    [longer, shorter],
-    fn(other) {
-      let deployment = genesis_of_template(other)
-      !mint(other, deployment, creation(deployment, 0), genesis(deployment))
-    },
-  )
-}
-
-test passes_over_reference_inputs_that_are_not_the_template() {
-  // Other reference inputs of the transaction, whatever their datums, do not
-  // hide the template: the one whose hash is the parameter is the one read.
-  let tx = genesis(keri())
-  let decoy_bytes = template_input(#"01")
-  let decoy_integer = Input {
-    ..template_input(#""),
-    output: Output { ..template_input(#"").output, datum: InlineDatum(7) },
-  }
-  let decoy_hashed = Input {
-    ..template_input(#""),
-    output: Output {
-      ..template_input(#"").output,
-      datum: DatumHash(
-        #"0102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f20",
-      ),
-    },
-  }
-  let with_decoys = Transaction {
-    ..tx,
-    reference_inputs: [
-      decoy_bytes,
-      decoy_integer,
-      decoy_hashed,
-      template_input(template),
-    ],
-  }
-  mint_as_is(keri(), creation(keri(), 0), with_decoys) && !mint_as_is(
-    keri(),
-    creation(keri(), 0),
-    Transaction {
-      ..tx,
-      reference_inputs: [decoy_bytes, decoy_integer, decoy_hashed],
-    },
-  )
-}
-
-test refuses_a_template_spent_instead_of_referenced() {
-  let tx = genesis(keri())
-  !mint_as_is(
-    keri(),
-    creation(keri(), 0),
-    Transaction { ..tx, inputs: [template_input(template), ..tx.inputs] },
-  )
-}
-
-test refuses_a_template_published_by_a_datum_hash() {
-  let hashed = Input {
-    ..template_input(template),
-    output: Output {
-      ..template_input(template).output,
-      datum: DatumHash(
-        #"0102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f20",
-      ),
-    },
-  }
-  !mint_as_is(
-    keri(),
-    creation(keri(), 0),
-    Transaction { ..genesis(keri()), reference_inputs: [hashed] },
-  )
-}
-
-test the_template_hash_parameter_is_the_hash_of_the_template() {
-  vectors.state_template_hash == blake2b_256(template)
 }
 
 fn joint_genesis(fault_bound: Int) -> Bool {
@@ -691,7 +681,6 @@ fn joint_genesis(fault_bound: Int) -> Bool {
   )
   let configured = Output { ..output, datum: InlineDatum(raw) }
   mint(
-    template,
     deployment,
     creation(deployment, 0),
     Transaction { ..tx, outputs: [configured] },

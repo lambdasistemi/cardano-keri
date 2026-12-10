@@ -51,7 +51,7 @@ fn policy_accepts(tx: Transaction) -> Bool {
 
 fn run_mint(actions: List<Action>, tx: Transaction) -> Bool {
   keri_application.keri_application.mint(
-    cfg.state_template_hash,
+    cfg.state_hash,
     attestation_policy(),
     booking_floor,
     floor,
@@ -70,7 +70,7 @@ fn run_spend(
   tx: Transaction,
 ) -> Bool {
   keri_application.keri_application.spend(
-    cfg.state_template_hash,
+    cfg.state_hash,
     attestation_policy(),
     booking_floor,
     floor,

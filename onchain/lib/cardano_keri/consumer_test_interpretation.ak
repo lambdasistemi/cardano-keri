@@ -22,12 +22,15 @@ pub fn hash(code: ByteArray) -> AssetName {
 
 pub fn code(preimage: Preimage) -> ByteArray {
   when preimage is {
-    StatePreimage { seed } ->
+    StatePreimage { seed, application } ->
       bytearray.concat(
         #"00",
         bytearray.concat(
           seed.transaction_id,
-          bytearray.from_int_big_endian(seed.output_index, 8),
+          bytearray.concat(
+            bytearray.from_int_big_endian(seed.output_index, 8),
+            application,
+          ),
         ),
       )
     ActivePreimage { registry, key } ->

@@ -254,8 +254,9 @@ inspection_acceptance() {
   [[ $(jq -r '.transactions[].identity' "$report" 2>/dev/null) == "$identities" ]] || { inspection_failure="the report's identities are not the bundle's, in its order"; return 1; }
   jq -e 'all(.transactions[]; [.checks[].check] == ["inputs-resolved","inputs-unspent","minimum-fee","script-integrity","signed-size","execution-budget","collateral","balance","payer","validity"] and all(.checks[]; .verdict == "passed"))' "$report" >/dev/null 2>&1 ||
     { inspection_failure="a transaction lacks one of the ten checks or one does not pass"; return 1; }
-  jq -e '(.["provider-reads"] | map(split(":")[0] | split(" ")[0])) as $r | ["tip","protocol"] | all(. as $n | $r | index($n) != null)' "$report" >/dev/null 2>&1 ||
-    { inspection_failure="the report does not record the provider reads used"; return 1; }
+  # the reads the report names: the tip, the parameters, and the outputs the bodies name (at least one, read from the chain: a report that resolved none judged nothing against the chain)
+  jq -e '.["provider-reads"] as $r | ($r | any(startswith("tip: slot"))) and ($r | any(startswith("protocol parameters"))) and ($r | any(test("^[1-9][0-9]* output references? named by the bodies")))' "$report" >/dev/null 2>&1 ||
+    { inspection_failure="the report does not record the reads of the tip, the parameters and at least one output the bodies name"; return 1; }
   return 0
 }
 

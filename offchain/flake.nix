@@ -2141,7 +2141,8 @@
               # a script would run under that same bash before it could pass the flag.
               demoBash = pkgs.runCommand "ckeri-demo-bash" {
                 nativeBuildInputs = [ pkgs.makeBinaryWrapper ];
-              } "makeBinaryWrapper ${pkgs.bashInteractive}/bin/bash $out/bin/bash --add-flags --norc";
+              }
+                "makeBinaryWrapper ${pkgs.bashInteractive}/bin/bash $out/bin/bash --add-flags --norc";
             in pkgs.runCommand "ckeri-demo-bin" { } ''
               mkdir -p $out/bin
               ln -s ${demoCkeri} $out/bin/ckeri

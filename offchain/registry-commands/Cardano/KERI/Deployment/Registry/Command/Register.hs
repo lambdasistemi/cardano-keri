@@ -44,18 +44,18 @@ import Cardano.KERI.Deployment.Registry.Provider (
     koiosAccessOf,
  )
 import Cardano.KERI.Deployment.Registry.Register (
-    RegisterStep (..),
-    SettledCertificate (..),
     RegisterEvent (..),
     RegisterFailure (..),
     RegisterRequest (..),
+    RegisterStep (..),
+    SettledCertificate (..),
     registerRegistration,
  )
 import Cardano.KERI.Deployment.Registry.Transaction.Types (ValidityPlan (..))
 import Cardano.KERI.Deployment.Registry.Write (finishCommand, preflight, refusedWithPlanned, stopClass, textFields)
 import Cardano.KERI.Deployment.TransactionRuntime (renderTransactionId)
-import Cardano.Node.Client.Provider (SlotNo (..))
 import Cardano.Ledger.Plutus.ExUnits (ExUnits (..))
+import Cardano.Node.Client.Provider (SlotNo (..))
 import Data.IORef (modifyIORef', newIORef, readIORef)
 import Data.List (intercalate)
 import Data.Text (Text)

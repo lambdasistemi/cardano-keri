@@ -132,12 +132,6 @@ import PlutusTx.Builtins.Internal (BuiltinByteString (..))
 import Cardano.KERI.AID.Cage.Sign (signValueWrite)
 import Cardano.KERI.AID.Cage.Types (ProofStep)
 import Cardano.KERI.AID.E2E.AssetName (computeAssetName)
-import Cardano.KERI.AID.E2E.Datum (
-    mkInlineDatum,
-    rawInlineData,
-    toLedgerData,
-    toPlcData,
- )
 import Cardano.KERI.AID.E2E.Mpf (
     blake2b256,
     emptyRoot,
@@ -155,6 +149,8 @@ import Cardano.KERI.AID.E2E.Script (
     mkCageScript,
  )
 import Cardano.KERI.AID.E2E.Wire
+import Singular.Registry.TxBuilder.Internal (mkInlineDatum, toLedgerData, toPlcData)
+import Singular.State.Assemble (inlineDatumOf)
 
 -- | Ed25519 signing key alias used across the e2e harness.
 type SignKey = SignKeyDSIGN Ed25519DSIGN
@@ -418,7 +414,7 @@ isRequestOutput env o =
 Structurally: @Constr 1 [Constr 0 [_owner, B root, ...]]@.
 -}
 stateRootOf :: CageEnv -> TxOut ConwayEra -> Maybe ByteString
-stateRootOf _ o = case rawInlineData o of
+stateRootOf _ o = case inlineDatumOf o of
     Just (PLC.Constr 1 [PLC.Constr 0 (_ : PLC.B root : _)]) -> Just root
     _ -> Nothing
 
@@ -658,7 +654,7 @@ buildModifyTx env ownerKh ownerAddr stateUtxo reqUtxos = do
         -- (requestKey, insertValue) for each request, in fold order.
         kvs =
             [ fromMaybe (error "buildModifyTx: unparseable request datum") $
-                rawInlineData o >>= parseRequestKV
+                inlineDatumOf o >>= parseRequestKV
             | (_, o) <- sortedReqs
             ]
         -- Incremental value tries: T_i = build (first i inserts). The i-th

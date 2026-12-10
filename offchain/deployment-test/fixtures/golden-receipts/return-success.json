@@ -1,0 +1,17 @@
+{
+    "exit": 0,
+    "receipt": {
+        "command": "registry return",
+        "deadline-ms": "1800010095000",
+        "outcome": "success",
+        "refund-address": "addr_test1vqg3zyg3zyg3zyg3zyg3zyg3zyg3zyg3zyg3zyg3zyg3zygxrcya6",
+        "refund-lovelace": "1010000000",
+        "refund-output": "b129ebc468962c0a71a57a764ec6dfc82943b9a7dbe96202638bf3933535aeb9#0",
+        "return-fee": "371201",
+        "return-request": "bf308d1cf69249a645e68c9fe3da5d0d6bf492298775091c350fb7112c95e3d8#0",
+        "return-transaction": "b129ebc468962c0a71a57a764ec6dfc82943b9a7dbe96202638bf3933535aeb9",
+        "tip-lovelace": "500000",
+        "validity-interval-ms": "1800010095000..1800010100000",
+        "validity-interval-slots": "10095..10100"
+    }
+}

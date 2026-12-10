@@ -1,0 +1,24 @@
+{
+    "exit": 0,
+    "receipt": {
+        "command": "registry fold",
+        "fold-fee": "429888",
+        "fold-outputs": [
+            "d708f0fbc04e170146ccbbbb952292bb9bd03da7349b33b983bf05fa5f7d22e3#0",
+            "d708f0fbc04e170146ccbbbb952292bb9bd03da7349b33b983bf05fa5f7d22e3#1",
+            "d708f0fbc04e170146ccbbbb952292bb9bd03da7349b33b983bf05fa5f7d22e3#2"
+        ],
+        "fold-transaction": "d708f0fbc04e170146ccbbbb952292bb9bd03da7349b33b983bf05fa5f7d22e3",
+        "folded": [
+            {
+                "key": "4550637665584e5a75475749626168564256494d574e3566794951544d4758716130616658544f4373713147",
+                "kind": "registration",
+                "output": "d44f25e81614a8d43c9c7596ad45605fe883741cb8f5d871b069676f3ad48305#0"
+            }
+        ],
+        "left": "0",
+        "outcome": "success",
+        "registry-state": "rebuilt from the public history of its state token",
+        "skipped": []
+    }
+}

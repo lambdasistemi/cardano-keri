@@ -23,6 +23,7 @@ data-files:
   deployment-test/fixtures/*.cesr
   deployment-test/fixtures/compiled/*.cesr
   deployment-test/fixtures/compiled/SHA256SUMS
+  deployment-test/fixtures/golden-receipts/*.json
   deployment-test/fixtures/koios/*.cbor
   deployment-test/fixtures/koios/*.json
   deployment-test/fixtures/koios-recorded/*.json
@@ -87,7 +88,6 @@ library
     Cardano.KERI.AID.Checkpoint.Value
     Cardano.KERI.AID.Checkpoint.Wire
     Cardano.KERI.AID.Consumer
-    Cardano.KERI.AID.E2E.FoldGuard
     Cardano.KERI.AID.E2E.Mpf
     Cardano.KERI.AID.E2E.MpfProof
     Cardano.KERI.AID.E2E.MpfTrie
@@ -138,8 +138,7 @@ library chain-query
     Cardano.KERI.ChainQuery.Settlement
     Cardano.KERI.ChainQuery.Types
 
--- #257: provider-neutral builder component. Depends only on chain-query for
--- resolved domain values; no Koios, RocksDB, node runtime, or
+-- #257: provider-neutral builder component. No Koios, RocksDB, node runtime, or
 -- HTTP client dependency.
 library deployment
   import:           warnings
@@ -154,7 +153,50 @@ library deployment
     , bytestring                     >=0.11 && <0.13
     , cardano-crypto-class
     , cardano-keri
+    , cardano-ledger-alonzo
+    , cardano-ledger-api
+    , cardano-ledger-conway
+    , cardano-ledger-core
+    , cardano-ledger-mary
+    , cardano-node-clients
+    , cardano-tx-tools:tx-build
+    , cardano-tx-tools:tx-sign-core
+    , containers
+    , keri-event-log
+    , memory                         >=0.18 && <0.19
+    , microlens
+    , ouroboros-network:api
+    , plutus-core
+    , plutus-ledger-api
+    , plutus-tx
+    , text
+
+  exposed-modules:
+    Cardano.KERI.Deployment.KEL
+    Cardano.KERI.Deployment.KEL.Threshold
+    Cardano.KERI.Deployment.LiveRuntime
+    Cardano.KERI.Deployment.Script
+    Cardano.KERI.Deployment.TransactionRuntime
+    Cardano.KERI.Deployment.WalletHolding
+
+-- The registry's transaction builders and the modules only they and the registry commands use: the registry's scripts and terms, the
+-- record files, the requests, the chain runtime interface and the deploy, register, return and advance flows. They were part of
+-- "deployment", which keeps no dependency on Singular's package. This library may depend on it, and takes what Singular exports
+-- instead of re-deriving it.
+library registry-builders
+  import:           warnings
+  visibility:       public
+  default-language: GHC2021
+  hs-source-dirs:   registry-builders
+  build-depends:
+    , aeson
+    , async
+    , base                       >=4.18 && <5
+    , bytestring                 >=0.11 && <0.13
+    , cardano-crypto-class
+    , cardano-keri
     , cardano-keri:chain-query
+    , cardano-keri:deployment
     , cardano-ledger-allegra
     , cardano-ledger-alonzo
     , cardano-ledger-api
@@ -164,54 +206,40 @@ library deployment
     , cardano-node-clients
     , cardano-strict-containers
     , cardano-tx-tools:tx-build
-    , cardano-tx-tools:tx-sign-core
     , containers
     , directory
     , filepath
-    , keri-event-log
-    , memory                         >=0.18 && <0.19
+    , memory                     >=0.18 && <0.19
     , microlens
-    , ouroboros-network:api
     , plutus-core
     , plutus-ledger-api
     , plutus-tx
     , scientific
+    , singular-registry
     , text
-    , time
     , transformers
     , unix
 
   exposed-modules:
     Cardano.KERI.AID.E2E.Datum
     Cardano.KERI.Deployment.AdvanceAttestationScripts
-    Cardano.KERI.Deployment.KEL
-    Cardano.KERI.Deployment.KEL.Threshold
-    Cardano.KERI.Deployment.LiveRuntime
-    Cardano.KERI.Deployment.NodeSocketRuntime
     Cardano.KERI.Deployment.RefusalAt
     Cardano.KERI.Deployment.Registry
     Cardano.KERI.Deployment.Registry.Advance
     Cardano.KERI.Deployment.Registry.Chain
     Cardano.KERI.Deployment.Registry.Deploy
     Cardano.KERI.Deployment.Registry.Files
-    Cardano.KERI.Deployment.Registry.Fold
     Cardano.KERI.Deployment.Registry.Register
     Cardano.KERI.Deployment.Registry.Request
     Cardano.KERI.Deployment.Registry.Return
-    Cardano.KERI.Deployment.Registry.Snapshot
     Cardano.KERI.Deployment.Registry.Transaction.Balance
     Cardano.KERI.Deployment.Registry.Transaction.Checkpoint
     Cardano.KERI.Deployment.Registry.Transaction.Deploy
-    Cardano.KERI.Deployment.Registry.Transaction.Fold
     Cardano.KERI.Deployment.Registry.Transaction.Register
     Cardano.KERI.Deployment.Registry.Transaction.Registration
     Cardano.KERI.Deployment.Registry.Transaction.Return
     Cardano.KERI.Deployment.Registry.Transaction.Types
     Cardano.KERI.Deployment.ReleaseTerms
-    Cardano.KERI.Deployment.Script
-    Cardano.KERI.Deployment.SigningKeyCheck
-    Cardano.KERI.Deployment.TransactionRuntime
-    Cardano.KERI.Deployment.WalletHolding
 
 -- The Koios instance of the registry runtime: its reads and its settlement.
 -- It alone holds the dependency on Singular's Koios client and local-services
@@ -229,7 +257,7 @@ library deployment-koios
     , cardano-crypto-class
     , cardano-keri
     , cardano-keri:deployment
-    , cardano-ledger-allegra
+    , cardano-keri:registry-builders
     , cardano-ledger-alonzo
     , cardano-ledger-api
     , cardano-ledger-conway
@@ -238,7 +266,6 @@ library deployment-koios
     , cardano-node-clients
     , cardano-tx-tools:tx-build
     , containers
-    , contra-tracer
     , keri-event-log
     , microlens
     , plutus-core
@@ -254,8 +281,6 @@ library deployment-koios
   exposed-modules:
     Cardano.KERI.Deployment.Koios.RegistryRuntime
     Cardano.KERI.Deployment.Koios.Runtime
-    Cardano.KERI.Deployment.Koios.Settlement
-    Cardano.KERI.Deployment.Koios.Submission
     Cardano.KERI.Deployment.Registry.Application
     Cardano.KERI.Deployment.Registry.Derivation
     Cardano.KERI.Deployment.Registry.FoldNamed
@@ -264,13 +289,14 @@ library deployment-koios
     Cardano.KERI.Deployment.Registry.Window
     Cardano.KERI.Deployment.SingularFunding
 
--- What a wallet owner checks in the unsigned bundle of a registry command before signing it (#621): each transaction against the live
--- parameters, the tip and the outputs it names. A test and acceptance tool: no command of the product depends on it.
-library bundle-inspection
+-- What the journeys that stage a registry command's bundle for an external signer need beside `singular bundle-check`: the violations a bundle file can carry
+-- (each of which one check must refuse) and the judgement of the slots and the submission counts of the staging. A test and acceptance tool: no command of
+-- the product depends on it.
+library bundle-staging
   import:           warnings
   visibility:       public
   default-language: GHC2021
-  hs-source-dirs:   bundle-inspection
+  hs-source-dirs:   bundle-staging
   build-depends:
     , aeson
     , base                              >=4.18 && <5
@@ -279,55 +305,45 @@ library bundle-inspection
     , cardano-ledger-allegra
     , cardano-ledger-alonzo
     , cardano-ledger-api
-    , cardano-ledger-conway
     , cardano-ledger-core
-    , cardano-ledger-mary
     , cardano-tx-tools:tx-build
     , containers
     , microlens
     , singular-registry:local-services
     , text
 
-  exposed-modules:  Cardano.KERI.Deployment.BundleInspection
+  exposed-modules:
+    Cardano.KERI.Deployment.BundleControl
+    Cardano.KERI.Deployment.StagingWindow
 
--- The inspection above, on the bundle a command wrote and the chain it is for; prints a report and exits 1 when a check fails.
-executable ckeri-inspect-bundle
+-- Writes a copy of a bundle with one violation applied, for the journeys to hand to `singular bundle-check`.
+executable ckeri-bundle-control
   import:           warnings
   default-language: GHC2021
-  hs-source-dirs:   bundle-inspection/inspect-bundle
+  hs-source-dirs:   bundle-staging/bundle-control
   main-is:          Main.hs
   build-depends:
     , aeson
     , base
     , bytestring
-    , cardano-keri:bundle-inspection
-    , cardano-ledger-api
-    , cardano-ledger-core
-    , cardano-tx-tools:tx-build
-    , containers
-    , microlens
-    , singular-registry
-    , singular-registry:koios-http
+    , cardano-keri:bundle-staging
     , singular-registry:local-services
-    , singular-registry:registry-cli
     , text
 
-  ghc-options:      -threaded
-
--- The refusals of the inspection, one at a time, each beside a passing companion (#621).
-test-suite bundle-inspection-tests
+-- The controls against the checks of `singular bundle-check`, and the window and the counts of the staging, each refusal beside a passing companion.
+test-suite bundle-staging-tests
   import:           warnings
   type:             exitcode-stdio-1.0
   default-language: GHC2021
-  hs-source-dirs:   bundle-inspection-test
+  hs-source-dirs:   bundle-staging-test
   main-is:          Main.hs
-  other-modules:    Cardano.KERI.Deployment.BundleInspectionSpec
+  other-modules:    Cardano.KERI.Deployment.StagingWindowSpec
   build-depends:
     , aeson
     , base
     , bytestring
     , cardano-crypto-class
-    , cardano-keri:bundle-inspection
+    , cardano-keri:bundle-staging
     , cardano-ledger-allegra
     , cardano-ledger-alonzo
     , cardano-ledger-api
@@ -337,32 +353,14 @@ test-suite bundle-inspection-tests
     , cardano-strict-containers
     , cardano-tx-tools:tx-build
     , containers
-    , hspec                           >=2.11 && <2.12
+    , hspec                             >=2.11 && <2.12
     , microlens
+    , plutus-core
+    , singular-registry
+    , singular-registry:local-services
+    , singular-registry:registry-cli
     , text
     , vector
-
--- #257: the concrete Koios interpreter. Owns the legacy
--- Koios HTTP client, endpoint response decoding, configuration, operation
--- translation, and the explicit sequential/non-atomic consistency claim.
--- Depends downstream on chain-query.
-library chain-query-koios
-  import:           warnings
-  visibility:       public
-  default-language: GHC2021
-  hs-source-dirs:   query-koios
-  build-depends:
-    , aeson
-    , base                      >=4.18 && <5
-    , bytestring                >=0.11 && <0.13
-    , cardano-keri
-    , cardano-keri:chain-query
-    , http-conduit
-    , keri-event-log
-    , memory                    >=0.18 && <0.19
-    , text
-
-  exposed-modules:  Cardano.KERI.ChainQuery.Koios
 
 -- The registry commands of the new design (`registry deploy | register |
 -- fold | return`). They may reach the ledger provider.
@@ -381,6 +379,7 @@ library registry-commands
     , cardano-keri:deployment
     , cardano-keri:deployment-koios
     , cardano-keri:key-source
+    , cardano-keri:registry-builders
     , cardano-ledger-api
     , cardano-ledger-core
     , cardano-ledger-mary
@@ -407,6 +406,9 @@ library registry-commands
     Cardano.KERI.Deployment.Registry.Provider
     Cardano.KERI.Deployment.Registry.Write
 
+  autogen-modules:  Paths_cardano_keri
+  other-modules:    Paths_cardano_keri
+
 -- The wallet-vault key source of the registry commands. It alone holds the
 -- dependency on Singular's command-line library: it exports the key-opening
 -- entry and the settings that name a key source, and nothing of Singular's
@@ -418,7 +420,6 @@ library key-source
   hs-source-dirs:   registry-commands/key-source
   build-depends:
     , base                              >=4.18 && <5
-    , contra-tracer
     , singular-registry:local-services
     , singular-registry:registry-cli
     , text
@@ -436,12 +437,17 @@ library test-support
     , base
     , bytestring
     , cardano-keri:chain-query
+    , cardano-keri:registry-commands
+    , singular-registry:registry-cli
     , temporary
+    , text
     , unix
 
   exposed-modules:
     Cardano.KERI.TestSupport.Capture
     Cardano.KERI.TestSupport.ChainQuery
+    Cardano.KERI.TestSupport.PipeWatch
+    Cardano.KERI.TestSupport.RegistryFlags
 
 -- The `ckeri` command line: `status` and `checkpoint`, which read the
 -- registry through the ledger provider, composed with the registry commands.
@@ -487,14 +493,11 @@ test-suite deployment-tests
     Cardano.KERI.Deployment.AdvanceVectors
     Cardano.KERI.Deployment.AttestationBoundarySpec
     Cardano.KERI.Deployment.BountyEntitlementSpec
-    Cardano.KERI.Deployment.ChainIndexSpec
     Cardano.KERI.Deployment.KelFixtures
     Cardano.KERI.Deployment.KELSpec
     Cardano.KERI.Deployment.KoiosReadsSpec
     Cardano.KERI.Deployment.KoiosRegistryRuntimeSpec
-    Cardano.KERI.Deployment.KoiosSettlementSpec
     Cardano.KERI.Deployment.KoiosStandIn
-    Cardano.KERI.Deployment.KoiosSubmissionSpec
     Cardano.KERI.Deployment.LedgerContext
     Cardano.KERI.Deployment.LedgerEvaluation
     Cardano.KERI.Deployment.ParityOracle.Capture
@@ -514,17 +517,19 @@ test-suite deployment-tests
     Cardano.KERI.Deployment.RegistryBudgetSpec
     Cardano.KERI.Deployment.RegistryCollateralSpec
     Cardano.KERI.Deployment.RegistryCommandDumpSpec
+    Cardano.KERI.Deployment.RegistryCommandLineBuiltSpec
     Cardano.KERI.Deployment.RegistryCommandSpec
     Cardano.KERI.Deployment.RegistryDeployEvaluationSpec
     Cardano.KERI.Deployment.RegistryDeploySpec
     Cardano.KERI.Deployment.RegistryDerivationSpec
+    Cardano.KERI.Deployment.RegistryEncodersSpec
     Cardano.KERI.Deployment.RegistryFilesSpec
     Cardano.KERI.Deployment.RegistryFixture
     Cardano.KERI.Deployment.RegistryFoldDiscoverySpec
-    Cardano.KERI.Deployment.RegistryFoldHandoffSpec
     Cardano.KERI.Deployment.RegistryFoldSpec
     Cardano.KERI.Deployment.RegistryFoldV3Spec
     Cardano.KERI.Deployment.RegistryFutureDatumSpec
+    Cardano.KERI.Deployment.RegistryGoldenReceiptSpec
     Cardano.KERI.Deployment.RegistryKoiosCommandSpec
     Cardano.KERI.Deployment.RegistryKoiosRecordedSpec
     Cardano.KERI.Deployment.RegistryKoiosValidityEndSpec
@@ -541,8 +546,8 @@ test-suite deployment-tests
     Cardano.KERI.Deployment.RegistryReturnSpec
     Cardano.KERI.Deployment.RegistryScriptsSpec
     Cardano.KERI.Deployment.RegistryShortDepositSpec
+    Cardano.KERI.Deployment.RegistrySingularFold
     Cardano.KERI.Deployment.RegistrySingularSignerSpec
-    Cardano.KERI.Deployment.RegistrySnapshotSpec
     Cardano.KERI.Deployment.RegistryTestSupport
     Cardano.KERI.Deployment.RegistryTokenFixture
     Cardano.KERI.Deployment.RegistryTransactionDumpSpec
@@ -562,6 +567,7 @@ test-suite deployment-tests
 
   build-depends:
     , aeson
+    , aeson-pretty
     , async
     , base
     , bech32
@@ -569,10 +575,11 @@ test-suite deployment-tests
     , cardano-crypto-class
     , cardano-keri
     , cardano-keri:chain-query
-    , cardano-keri:chain-query-koios
     , cardano-keri:cli
     , cardano-keri:deployment
     , cardano-keri:deployment-koios
+    , cardano-keri:key-source
+    , cardano-keri:registry-builders
     , cardano-keri:registry-commands
     , cardano-keri:test-support
     , cardano-ledger-allegra
@@ -594,7 +601,6 @@ test-suite deployment-tests
     , filepath
     , hinotify
     , hspec                                        >=2.11 && <2.12
-    , http-conduit
     , http-types
     , keri-event-log
     , memory                                       >=0.18 && <0.19
@@ -607,10 +613,10 @@ test-suite deployment-tests
     , plutus-core
     , plutus-ledger-api
     , plutus-ledger-api:plutus-ledger-api-testlib
+    , plutus-tx
     , process
     , serialise
     , singular-registry
-    , singular-registry:koios-http
     , singular-registry:local-services
     , singular-registry:registry-cli
     , temporary
@@ -640,12 +646,13 @@ executable deployment-census
     , base
     , bytestring
     , cardano-keri:deployment
+    , cardano-keri:registry-builders
     , containers
     , crypton
     , directory
     , filepath
-    , ghc-lib-parser           >=9.12.3 && <9.13
-    , memory                   >=0.18   && <0.19
+    , ghc-lib-parser                  >=9.12.3 && <9.13
+    , memory                          >=0.18   && <0.19
     , plutus-core
     , plutus-ledger-api
     , temporary
@@ -664,6 +671,7 @@ test-suite cli-tests
     Cardano.KERI.CLI.Backend.ConfigSpec
     Cardano.KERI.CLI.CommandSurfaceSpec
     Cardano.KERI.CLI.RegistryCommandLineSpec
+    Cardano.KERI.CLI.RegistryHonoursSpec
     Cardano.KERI.CLI.RegistrySelectorSpec
     Cardano.KERI.CLI.RegistrySettingsSpec
     Paths_cardano_keri
@@ -673,6 +681,9 @@ test-suite cli-tests
     , base
     , cardano-keri:cli
     , cardano-keri:registry-commands
+    , cardano-keri:test-support
+    , contra-tracer
+    , directory
     , filepath
     , hspec                             >=2.11 && <2.12
     , opt-env-conf
@@ -692,29 +703,19 @@ test-suite chain-query-tests
   main-is:          Main.hs
   other-modules:
     Cardano.KERI.ChainQuery.InterpreterSpec
-    Cardano.KERI.ChainQuery.Koios.DecodeSpec
     Cardano.KERI.ChainQuery.ProgramSpec
     Cardano.KERI.ChainQuery.RegistrationWiringSpec
     Cardano.KERI.ChainQuery.SettlementSpec
 
   build-depends:
-    , aeson
     , base
     , bech32
     , bytestring
-    , cardano-crypto-class
     , cardano-keri:chain-query
-    , cardano-keri:chain-query-koios
     , cardano-keri:test-support
-    , cardano-ledger-alonzo
-    , cardano-ledger-api
-    , cardano-ledger-conway
-    , cardano-ledger-core
-    , cardano-ledger-mary
-    , hspec                           >=2.11 && <2.12
-    , hspec-core                      >=2.11 && <2.12
-    , memory                          >=0.18 && <0.19
-    , microlens
+    , hspec                      >=2.11 && <2.12
+    , hspec-core                 >=2.11 && <2.12
+    , memory                     >=0.18 && <0.19
     , text
 
 test-suite unit-tests
@@ -738,7 +739,6 @@ test-suite unit-tests
     , plutus-core
     , plutus-tx
     , QuickCheck
-    , serialise
     , text
 
   other-modules:
@@ -786,6 +786,7 @@ test-suite unit-tests
     Cardano.KERI.AID.Checkpoint.WireSpec
     Cardano.KERI.AID.ConsumerClausesSpec
     Cardano.KERI.AID.ConsumerVectorsSpec
+    Cardano.KERI.AID.E2E.FoldGuard
     Cardano.KERI.AID.E2E.Rejection
     Cardano.KERI.AID.Ed25519Spec
     Cardano.KERI.AID.FoldGuardSpec
@@ -973,6 +974,8 @@ test-suite e2e-tests
     Cardano.KERI.AID.E2E.AssetName
     Cardano.KERI.AID.E2E.DevnetTerms
     Cardano.KERI.AID.E2E.EvaluationParity
+    Cardano.KERI.AID.E2E.FoldGuard
+    Cardano.KERI.AID.E2E.RegistrationFold
     Cardano.KERI.AID.E2E.Rejection
     Cardano.KERI.AID.E2E.Script
     Cardano.KERI.AID.E2E.Wire
@@ -1002,9 +1005,10 @@ test-suite e2e-tests
     , bytestring
     , cardano-crypto-class
     , cardano-keri
-    , cardano-keri:bundle-inspection
+    , cardano-keri:bundle-staging
     , cardano-keri:deployment
     , cardano-keri:deployment-koios
+    , cardano-keri:registry-builders
     , cardano-keri:registry-commands
     , cardano-ledger-allegra
     , cardano-ledger-alonzo

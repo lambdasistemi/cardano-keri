@@ -42,7 +42,6 @@ import Cardano.KERI.Deployment.Script (
     loadBlueprint,
     observerArtifacts,
     requireValidator,
-    scriptHashBytes,
  )
 import Cardano.KERI.Deployment.Script qualified as Script
 import Data.Aeson qualified as Aeson
@@ -56,6 +55,7 @@ import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as T
 import PlutusCore.Data (Data (..))
+import Singular.Registry.TxBuilder.Internal (scriptHashBytes)
 import System.Environment (getEnv)
 import Test.Hspec (Spec, describe, it, shouldBe, shouldNotBe, shouldSatisfy)
 

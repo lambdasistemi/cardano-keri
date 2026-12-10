@@ -22,7 +22,6 @@ import Cardano.KERI.AID.Application (
     SpendAction (..),
     spendActionData,
  )
-import Cardano.KERI.AID.E2E.Datum (rawInlineData)
 import Cardano.KERI.Deployment.RecordedHistory
 import Cardano.KERI.Deployment.Registry (RegistryTerms (..))
 import Cardano.KERI.Deployment.Registry.Application
@@ -58,6 +57,7 @@ import Data.Maybe (fromJust)
 import Data.Set qualified as Set
 import Lens.Micro ((&), (.~), (^.))
 import PlutusLedgerApi.V3 qualified as PV3
+import Singular.State.Assemble (inlineDatumOf)
 import Singular.State.Fold (
     Application (..),
     Folded (..),
@@ -137,7 +137,7 @@ spec = describe "#558 the KERI application read by Singular's fold" $ do
                     `shouldBe` Just (RegistrationRequest (expectedRegistration world record))
                 -- the same output and datum, at a script credential that is not the application's: not a request
                 let moved = out & addrTxOutL .~ wrongCredential
-                rawInlineData moved `shouldBe` rawInlineData out
+                inlineDatumOf moved `shouldBe` inlineDatumOf out
                 appDecode application singular [] moved `shouldBe` Nothing
         it "reads a request at the application's payment credential whatever its stake reference, with the datum and the value unchanged" $ do
             Booked world requests <- booked
@@ -156,7 +156,7 @@ spec = describe "#558 the KERI application read by Singular's fold" $ do
                 out <- maybe (fail ("the booking output " <> show ref <> " is not on the chain")) pure (Map.lookup ref found)
                 let moved = out & addrTxOutL .~ staked
                 moved ^. valueTxOutL `shouldBe` out ^. valueTxOutL
-                rawInlineData moved `shouldBe` rawInlineData out
+                inlineDatumOf moved `shouldBe` inlineDatumOf out
                 appDecode application singular [] moved
                     `shouldBe` Just (RegistrationRequest (expectedRegistration world record))
         it "resolves the application's code and the registry's configuration as the exact outputs the chain holds" $ do

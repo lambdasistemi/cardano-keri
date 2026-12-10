@@ -1,4 +1,7 @@
+{-# LANGUAGE DataKinds #-}
+{-# LANGUAGE NumericUnderscores #-}
 {-# LANGUAGE OverloadedStrings #-}
+{-# LANGUAGE TypeApplications #-}
 
 {- |
 Module      : Cardano.KERI.Deployment.RegistryBookingShapeSpec
@@ -34,16 +37,11 @@ module Cardano.KERI.Deployment.RegistryBookingShapeSpec (
     redeemerOf,
     foldOf,
     foldAt,
+    foldChain,
     firstRecord,
 ) where
 
-import Cardano.KERI.AID.Application (
-    Action (..),
-    ApplicationParameters (..),
-    RegistrationData (..),
-    actionData,
-    activeTokenName,
- )
+import Cardano.KERI.AID.Application (Action (..), ApplicationParameters (..), RegistrationData (..), actionData)
 import Cardano.KERI.AID.Checkpoint.Datum (CheckpointDatum (..), CheckpointDatumV2 (..), KeyMaterial (..), KeyStateView (..), checkpointDatumFromData)
 import Cardano.KERI.AID.Checkpoint.Registration (RegistrationEvidence (..))
 import Cardano.KERI.AID.Checkpoint.Threshold (Threshold (..), Weight (..))
@@ -52,15 +50,20 @@ import Cardano.KERI.AID.Checkpoint.Wire (
     bookingAttestationIssueData,
     bookingAttestationName,
  )
+
+import Cardano.KERI.AID.E2E.MpfProof (prove)
+import Cardano.KERI.AID.E2E.MpfTrie qualified as Trie
 import Cardano.KERI.Deployment.KEL (InceptionExport (..))
+import Cardano.KERI.Deployment.RecordedHistory (outputsSession, recordedBlocks, recordedSession)
 import Cardano.KERI.Deployment.Registry (RegistryScripts (..), RegistryTerms (..))
+import Cardano.KERI.Deployment.Registry.FoldNamed (attemptKeriFold)
 import Cardano.KERI.Deployment.Registry.Transaction.Balance (mintingIndex)
 import Cardano.KERI.Deployment.Registry.Transaction.Deploy (createConfiguration)
-import Cardano.KERI.Deployment.Registry.Transaction.Fold (FoldPlan (..), foldRegistration)
 import Cardano.KERI.Deployment.Registry.Transaction.Register (bookRegistrations, mintHashProof)
 import Cardano.KERI.Deployment.Registry.Transaction.Registration (BookedRequest (..), approval, deliveredHolding, holdsExactlyApproval, inceptionProofName, registrationRecord)
 import Cardano.KERI.Deployment.Registry.Transaction.Return (burnAttestations)
-import Cardano.KERI.Deployment.Registry.Transaction.Types (Payer (..), RegistryDeployment (..), RegistryReferences (..), RegistryTransactionError (..), applicationPolicyId, attestationPolicyId)
+import Cardano.KERI.Deployment.Registry.Transaction.Types (Payer (..), RegistryDeployment (..), RegistryReferences (..), RegistryTransactionError (..), ValidityPlan (..), activeTokenName, applicationHash, applicationPolicyId, attestationPolicyId, scriptOfProgram, seedOf, singularProofStep)
+import Cardano.KERI.Deployment.RegistryTestSupport (seedInputOf)
 import Cardano.KERI.Deployment.RegistryTransactionsSpec (
     ada,
     afterTx,
@@ -83,7 +86,8 @@ import Cardano.KERI.Deployment.RegistryTransactionsSpec (
     txIn,
     walletOf,
  )
-import Cardano.KERI.Deployment.Script (Observers (..), ScriptArtifact (..), mkCageScript, scriptHashBytes)
+import Cardano.KERI.Deployment.Script (Observers (..), ScriptArtifact (..))
+import Cardano.KERI.Deployment.TestNetworkTime (TestNetwork (..), testNetworkTime)
 import Cardano.Ledger.Address (Withdrawals (..))
 import Cardano.Ledger.Alonzo.Scripts (AsIx (..))
 import Cardano.Ledger.Alonzo.TxWits (Redeemers (..))
@@ -99,13 +103,15 @@ import Cardano.Ledger.Api.Tx.Body (
  )
 import Cardano.Ledger.Api.Tx.Out (TxOut, addrTxOutL, mkBasicTxOut, referenceScriptTxOutL, valueTxOutL)
 import Cardano.Ledger.Api.Tx.Wits (rdmrsTxWitsL, scriptTxWitsL)
-import Cardano.Ledger.BaseTypes (Inject (..), StrictMaybe (SJust))
+import Cardano.Ledger.BaseTypes (Inject (..), ProtVer (..), StrictMaybe (SJust), natVersion)
 import Cardano.Ledger.Coin (Coin (..))
 import Cardano.Ledger.Conway (ConwayEra)
 import Cardano.Ledger.Conway.Scripts (ConwayPlutusPurpose (..))
+import Cardano.Ledger.Core (ppProtocolVersionL)
 import Cardano.Ledger.Mary.Value (AssetName (..), MaryValue (..), MultiAsset (..), PolicyID (..))
 import Cardano.Ledger.TxIn (TxIn)
 import Cardano.Node.Client.Ledger (ConwayTx)
+import Cardano.Node.Client.Provider (SlotNo (..))
 import Control.Monad (foldM, void)
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
@@ -116,6 +122,11 @@ import Data.Set qualified as Set
 import Data.Word (Word8)
 import Lens.Micro ((&), (.~), (^.))
 import PlutusCore.Data qualified as PLC
+import Singular.Registry.Evidence (Evidenced (..), NoWitness)
+import Singular.Registry.LedgerProvider (Session (..), TipObservation (..))
+import Singular.Registry.TxBuilder.Internal (leafActive, scriptHashBytes)
+import Singular.State.Fold (FoldFailure (..), FoldResult (..))
+import Singular.State.Records (Change (..), foldRedeemer, stateDatum)
 import Test.Hspec (Spec, describe, it, shouldBe, shouldNotBe, shouldSatisfy)
 
 -- | The shapes of the requests a scenario books: an export and the deposit its request commits.
@@ -138,22 +149,24 @@ data Scenario = Scenario
     , scKnown :: ![(TxIn, TxOut ConwayEra)]
     -- ^ every output the booking may spend
     , scBooking :: !ConwayTx
+    , scHistory :: ![ConwayTx]
+    -- ^ the transactions of the registry's public history in order: the genesis, the premints, the booking
+    , scSpent :: !(Map.Map TxIn (TxOut ConwayEra))
+    -- ^ the outputs that history spent before the scenario's own funds
     }
 
 -- | What a scenario reads by reference, the wallet that pays and the registry's state output: given the registry and the first wallet.
-type Setup = RegistryDeployment -> Payer -> IO (RegistryReferences, Payer, (TxIn, TxOut ConwayEra))
+type Setup = RegistryDeployment -> Payer -> IO (RegistryReferences, Payer, (TxIn, TxOut ConwayEra), (ConwayTx, [(TxIn, TxOut ConwayEra)]))
 
 -- | A scenario over the registry's real published scripts and the genesis the builder writes.
 scenarioOf :: [(FilePath, Integer)] -> IO Scenario
 scenarioOf = scenarioWith publish
 
-{- | The registry's scripts as published outputs, and the configuration record and the state its genesis writes.
-| A script of the registry, published as the reference script of an output of the holder.
--}
+-- | A script of the registry, published as the reference script of an output of the holder.
 carrying :: Payer -> Word8 -> SBS.ShortByteString -> (TxIn, TxOut ConwayEra)
 carrying owner n program =
     ( txIn n
-    , mkBasicTxOut (payerAddress owner) (inject (ada 20)) & referenceScriptTxOutL .~ SJust (mkCageScript program)
+    , mkBasicTxOut (payerAddress owner) (inject (ada 20)) & referenceScriptTxOutL .~ SJust (scriptOfProgram program)
     )
 
 -- | The genesis of the registry as the builder writes it, with what it reads (the application and state scripts) and the seed it spends.
@@ -181,7 +194,7 @@ genesisOf registry owner = do
 publish :: Setup
 publish registry owner = do
     let scripts = deploymentScripts registry
-    (genesis, readOutputs, _) <- genesisOf registry owner
+    (genesis, readOutputs, seedOut) <- genesisOf registry owner
     let (application, state) = case readOutputs of
             [a, s] -> (a, s)
             _ -> error "the genesis reads two outputs"
@@ -197,6 +210,7 @@ publish registry owner = do
             }
         , afterTx owner genesis
         , outputAt genesis 0
+        , (genesis, readOutputs <> [seedOut])
         )
 
 scenarioWith :: Setup -> [(FilePath, Integer)] -> IO Scenario
@@ -205,7 +219,7 @@ scenarioWith setup shapes = do
     exports <- traverse (load . fst) shapes
     let owner0 = walletOf 0x10
         refund = payerAddress owner0
-    (references, owner, stateOut) <- setup registry owner0
+    (references, owner, stateOut, (genesisTx, genesisInputs)) <- setup registry owner0
     let premint (wallet, premints) export = do
             tx <- built (mintHashProof pricedParameters registry wallet export interval)
             pure (afterTx wallet tx, premints <> [tx])
@@ -228,6 +242,8 @@ scenarioWith setup shapes = do
             , scPayer = payer
             , scKnown = payerFunds owner <> concatMap producedBy premints
             , scBooking = booking
+            , scHistory = [genesisTx] <> premints <> [booking]
+            , scSpent = Map.fromList (genesisInputs <> payerFunds owner0)
             }
 
 -- | The application's policy, the 28 bytes the claim of an attestation names.
@@ -382,12 +398,41 @@ spec = describe "#559 the booking transaction of interface v3" $ do
             Map.null withdrawals `shouldBe` True
             toList (tx ^. bodyTxL . certsTxBodyL) `shouldBe` []
             Map.null (tx ^. witsTxL . scriptTxWitsL) `shouldBe` True
-        it "pays the committed holding first, donates the registration cost, reads the configuration by reference and keeps every lovelace" $ do
+        it "spends the registry state with the registration of the key: the request, the key, the deposit and the proof the trie port computes, and leaves the root of the one key" $ do
+            s <- scenarioOf single
+            tx <- foldOf s
+            let record = firstRecord s
+                registry = scRegistry s
+                key = requestKey record
+                tree = Trie.build [(key, leafActive)]
+                inputs = tx ^. bodyTxL . inputsTxBodyL
+                stateSpend = ConwaySpending (AsIx (fromIntegral (Set.findIndex (fst (scState s)) inputs)))
+                Redeemers redeemers = tx ^. witsTxL . rdmrsTxWitsL
+                holdingAt = length (takeWhile (/= deliveredHolding registry record) (outputsOf tx))
+            fmap fst (Map.lookup stateSpend redeemers)
+                `shouldBe` Just
+                    ( Data
+                        ( foldRedeemer
+                            (seedInputOf (seedOf registry))
+                            (scriptHashBytes (applicationHash registry))
+                            [ Register
+                                { changeRequest = fst (outputAt (scBooking s) 0)
+                                , changeKey = key
+                                , changeHolding = fromIntegral holdingAt
+                                , changeDeposit = requestDeposit record
+                                , changeProof = map singularProofStep (prove tree key)
+                                }
+                            ]
+                        )
+                    )
+            [datumOf out | out <- outputsOf tx, datumOf out == Just (stateDatum (Trie.rootOf tree))]
+                `shouldSatisfy` ((== 1) . length)
+        it "pays the committed holding, donates the registration cost, reads the configuration by reference and keeps every lovelace" $ do
             s <- scenarioOf single
             tx <- foldOf s
             let record = firstRecord s
                 references = scReferences s
-            take 1 (outputsOf tx) `shouldBe` [deliveredHolding (scRegistry s) record]
+            (deliveredHolding (scRegistry s) record `elem` outputsOf tx) `shouldBe` True
             tx ^. bodyTxL . treasuryDonationTxBodyL `shouldBe` Coin (registrationCost (registryParameters terms))
             map fst [referenceConfiguration references, referenceApplication references, referenceState references]
                 `shouldSatisfy` all (`Set.member` (tx ^. bodyTxL . referenceInputsTxBodyL))
@@ -571,21 +616,53 @@ attestationNames registry s =
 foldOf :: Scenario -> IO ConwayTx
 foldOf s = foldAt s 0
 
--- | The fold of the request at an output position of the booking.
+{- | The fold of the request at an output position of the booking: the transaction Singular's fold with the KERI
+application builds over the scenario as a session, whose public history is the genesis, the premints and the booking.
+-}
 foldAt :: Scenario -> Int -> IO ConwayTx
 foldAt s position = do
-    let booking = scBooking s
-        plan =
-            FoldPlan
-                { foldRequest = outputAt booking position
-                , foldBooked = scRecords s !! position
-                , foldRegistered = []
-                , foldTerminated = []
-                , foldState = scState s
-                , foldValidity = interval
-                , foldPayer = afterTx (scPayer s) booking
-                }
-    fst <$> built (foldRegistration pricedParameters (scRegistry s) (scReferences s) plan Map.empty)
+    session <- scenarioSession s
+    let payer = afterTx (scPayer s) (scBooking s)
+    attemptKeriFold session (scRegistry s) (scReferences s) [fst (outputAt (scBooking s) position)] (payerAddress payer)
+        >>= either (\failure -> fail ("the scenario's fold was refused: " <> show (foldFailureReason failure))) (pure . foldTransaction)
+
+{- | The scenario as one Singular session: its public history, the outputs the wallet that pays, the booking, the
+references and the registry state hold, the parameters, and a tip a little after the booking on the clock the
+scenario's intervals use.
+-}
+scenarioSession :: Scenario -> IO (Session NoWitness IO)
+scenarioSession s = do
+    time <- testNetworkTime network
+    pure
+        (recordedSession (recordedBlocks (scSpent s <> foldChain s) (scHistory s)))
+            { outputs = outputs (outputsSession live)
+            , protocolParameters = pure (Right (Evidenced (pricedParameters & ppProtocolVersionL .~ ProtVer (natVersion @11) 0) Nothing))
+            , tipObservation = pure (Right (Evidenced (TipObservation tip (BS.replicate 32 0xaa) 1 tipSeconds) Nothing))
+            , networkTime = pure (Right (Evidenced time Nothing))
+            }
+  where
+    references = scReferences s
+    live =
+        Map.fromList
+            ( payerFunds (afterTx (scPayer s) (scBooking s))
+                <> toList (producedBy (scBooking s))
+                <> [referenceApplication references, referenceConfiguration references, referenceAttestation references, referenceHashProof references, referenceState references, scState s]
+            )
+    firstSlot = unSlotNo (lowerSlot interval)
+    tip = SlotNo (firstSlot + 30)
+    zero = lowerPosixMs interval - 1_000 * toInteger firstSlot
+    tipSeconds = fromInteger ((zero + 1_000 * toInteger (unSlotNo tip)) `div` 1_000)
+    network = TestNetwork{slotSeconds = 1, epochLength = 432_000, securityParam = 2_160, activeSlotsCoeff = 0.05, zeroMs = zero, laterEra = Nothing}
+
+-- | Every output the scenario's transactions may spend or read, whether or not it is still unspent.
+foldChain :: Scenario -> Map.Map TxIn (TxOut ConwayEra)
+foldChain s =
+    Map.fromList $
+        toList (producedBy (scBooking s))
+            <> scKnown s
+            <> [referenceApplication references, referenceConfiguration references, referenceAttestation references, referenceHashProof references, referenceState references, scState s]
+  where
+    references = scReferences s
 
 -- | The record of the first request of a scenario.
 firstRecord :: Scenario -> RegistrationData

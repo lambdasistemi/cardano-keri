@@ -1,41 +1,43 @@
+{-# LANGUAGE LambdaCase #-}
+{-# LANGUAGE RankNTypes #-}
+
 {- |
 Module      : Cardano.KERI.Deployment.Koios.Runtime
-Description : The read side of the Koios instance of 'RegistryRuntime'
+Description : The read side of the registry runtime: every read through a session of the provider
 
-The reads of a registry runtime over Koios: the outputs at an address, the
-outputs under exact references, the protocol parameters, one observation of
-the chain's time, and the evaluation of a transaction. Every call goes through
-Singular's Koios client, which pages and decodes an answer whole or stops with
-one named failure; time and evaluation use Singular's network time and local
-evaluation. Nothing here submits, signs or waits for a transaction.
+The reads of a registry runtime over a session of the latest chain state: the outputs at an address,
+the outputs under exact references (one read of each), the protocol parameters, one observation of
+the chain's time, and the evaluation of a transaction. Every read is the session's: the provider it
+is a session of decides what answers it and how it fails. Nothing here submits, signs or waits for a transaction.
 -}
 module Cardano.KERI.Deployment.Koios.Runtime (
-    KoiosReads (..),
-    KoiosFailure (..),
-    koiosReads,
+    SessionReads (..),
+    SessionFailure (..),
+    ProviderUnreadable (..),
+    providerDown,
+    sessionReads,
     overlayReads,
-    evaluateLocally,
     wholeAnswers,
+    Acquire,
+    chainedOver,
+    checkingAddresses,
 ) where
 
 import Cardano.KERI.Deployment.Registry.Chain (Observation (..))
-import Cardano.Ledger.Address (AccountAddress, Addr)
+import Cardano.Ledger.Address (Addr)
 import Cardano.Ledger.Api.Tx (bodyTxL, txIdTx)
 import Cardano.Ledger.Api.Tx.Body (inputsTxBodyL, outputsTxBodyL)
 import Cardano.Ledger.Api.Tx.Out (TxOut, addrTxOutL)
-import Cardano.Ledger.BaseTypes (ProtVer (..), TxIx (..), getVersion)
+import Cardano.Ledger.BaseTypes (TxIx (..))
 import Cardano.Ledger.Conway (ConwayEra)
-import Cardano.Ledger.Core (PParams, ppProtocolVersionL)
-import Cardano.Ledger.TxIn (TxId, TxIn (..))
+import Cardano.Ledger.Core (PParams)
+import Cardano.Ledger.TxIn (TxIn (..))
 import Cardano.Node.Client.Ledger (ConwayTx)
 import Cardano.Node.Client.Provider (EvaluateTxResult)
-import Control.Exception (Exception, throwIO)
-import Control.Monad (forM_, unless, when)
+import Control.Exception (Exception, SomeException, fromException, throwIO)
+import Control.Monad (when, (>=>))
 import Data.Aeson (Value (..), decodeStrict')
-import Data.Containers.ListUtils (nubOrd)
 import Data.Foldable (toList)
-import Data.IORef (IORef, readIORef)
-import Data.List.NonEmpty qualified as NE
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (listToMaybe)
@@ -43,102 +45,109 @@ import Data.Set (Set)
 import Data.Set qualified as Set
 import Data.Text qualified as T
 import Lens.Micro ((^.))
-import Singular.Provider.Koios.Client (ClientFailure, Koios (..))
 import Singular.Provider.Koios.Client qualified as Client
-import Singular.Provider.Koios.Wire qualified as Wire
-import Singular.Registry.LocalEvaluation (
-    EvaluationContext (..),
-    EvaluationFailure,
-    localEvaluation,
- )
-import Singular.Registry.NetworkTime (
-    NetworkTime,
-    NetworkTimeFailure,
-    ledgerHorizon,
-    slotStartMs,
-    validateProtocolMajor,
- )
+import Singular.Registry.ChainedView (StagedTransaction, chainedSession)
+import Singular.Registry.Evidence (Evidenced (..), NoWitness)
+import Singular.Registry.LedgerProvider (AcquireFailure (..), HistoryFailure (..), OutputQuery (..), ReadFailure (..), Session (..), TipObservation (..))
+import Singular.Registry.LocalEvaluation (EvaluationFailure)
+import Singular.Registry.NetworkTime (NetworkTimeFailure)
+import Singular.Registry.SessionServices (ServiceFailure (..), evaluateTx, observedHorizon, slotStart)
 
--- | The reads of a runtime over Koios.
-data KoiosReads = KoiosReads
+-- | The reads of a runtime over a session.
+data SessionReads = SessionReads
     { readUtxosAt :: Addr -> IO [(TxIn, TxOut ConwayEra)]
-    -- ^ every output Koios holds at an address
+    -- ^ every output the provider holds at an address
     , readOutputs :: Set TxIn -> IO (Map TxIn (TxOut ConwayEra))
-    -- ^ the outputs Koios holds unspent under these references
+    -- ^ the outputs the provider holds unspent under these references
     , readProtocolParameters :: IO (PParams ConwayEra)
     , readObservation :: IO Observation
     -- ^ the tip, the clock and the horizon, each read once
     , readEvaluation :: ConwayTx -> IO (EvaluateTxResult ConwayEra)
     -- ^ the units of every script purpose of a transaction, from facts read here
-    , readRewardRegistered :: AccountAddress -> IO Bool
-    -- ^ whether Koios holds a reward account registered
     }
 
 -- | Why a read stopped, in Singular's terms where Singular decided it.
-data KoiosFailure
-    = -- | a call of the client stopped, with its class
-      KoiosCallFailed !ClientFailure
-    | -- | Koios names an unspent reference and its transaction has no such output
-      OutputMissingFromTransaction !TxIn
-    | -- | the tip's block time and the start of the tip's slot in the pinned network time, in milliseconds
+data SessionFailure
+    = -- | the tip's block time and the start of the tip's slot in the pinned network time, in milliseconds
       TipTimeDisagrees !Integer !Integer
     | -- | an output the answer holds is at another address than the one asked: the output and the address it is at
       OutputAtAnotherAddress !TxIn !Addr
-    | -- | the spent-or-not answer states one reference both spent and unspent
-      ContradictorySpentStatus !TxIn
-    | -- | the spent-or-not answer names a reference that was not asked
-      UnaskedReference !TxIn
-    | -- | the answer for a transaction holds an output of another one: the transaction asked and the output
-      OutputOfAnotherTransaction !TxId !TxIn
     | -- | the pinned network time refuses
       NetworkTimeRefused !NetworkTimeFailure
     | -- | the evaluation cannot start: an input is missing or conflicts
       EvaluationRefused !EvaluationFailure
+    | -- | a session of the latest chain state could not be acquired
+      ProviderNotAcquired !AcquireFailure
+    | -- | a read of the session stopped with the failure Singular names
+      ProviderReadFailed !ReadFailure
     deriving stock (Eq, Show)
 
-instance Exception KoiosFailure
+instance Exception SessionFailure
 
-{- | The reads over a client, the pinned network time of the network, and a
-reading of the machine's clock in POSIX milliseconds.
+{- | The provider could not be used, said in the words the derivation of a registry has always said it in: a read or the acquisition of a session failed at the
+provider's backend. It is raised for that cause only; any other failure of a read keeps its own.
 -}
-koiosReads :: Koios IO -> NetworkTime -> IO Integer -> KoiosReads
-koiosReads given time clock = reads'
-  where
-    client = given{Client.koiosTransport = wholeAnswers (Client.koiosTransport given)}
-    reads' =
-        KoiosReads
-            { readUtxosAt = outputsAt client
-            , readOutputs = outputsUnder client
-            , readProtocolParameters = answered (Client.cliProtocolParams client)
-            , readObservation = observe client time clock
-            , readEvaluation = evaluateLocally time (readProtocolParameters reads') (readOutputs reads')
-            , readRewardRegistered = answered . Client.accountRegistered client
-            }
+newtype ProviderUnreadable = ProviderUnreadable String
 
-{- | The reads of a staged run: what the provider holds, with the transactions the run has staged and not sent laid over it. A staged
-transaction's outputs are readable (by address and by reference) and the outputs its inputs spend are not; its scripts are evaluated against
-the same overlay. With nothing staged the reads are the provider's.
+instance Show ProviderUnreadable where
+    show (ProviderUnreadable why) = "user error (" <> why <> ")"
+
+instance Exception ProviderUnreadable
+
+{- | Whether the failure of a call is the provider being unreachable or failing at its backend: Singular's own backend failure of a read, of the acquisition of a session or
+of a history, as it comes raw or through the failures of the sessions of this library, and the derivation's statement of it. Every other failure, the chain's own answers
+among them (an output that is not there, a network that differs, a time that disagrees), is not.
 -}
-overlayReads :: IORef [ConwayTx] -> NetworkTime -> KoiosReads -> KoiosReads
-overlayReads staged time base = overlaid
+providerDown :: SomeException -> Bool
+providerDown failure
+    | Just sessionFailure <- fromException failure = case sessionFailure of
+        ProviderReadFailed read' -> backendRead read'
+        ProviderNotAcquired acquired -> backendAcquire acquired
+        _ -> False
+    | Just read' <- fromException failure = backendRead read'
+    | Just acquired <- fromException failure = backendAcquire acquired
+    | Just history <- fromException failure = case history of
+        HistoryReadFailure read' -> backendRead read'
+        _ -> False
+    | Just (ProviderUnreadable _) <- fromException failure = True
+    | otherwise = False
   where
-    overlaid =
-        base
-            { readUtxosAt = \address -> do
-                txs <- readIORef staged
-                chain <- readUtxosAt base address
-                let (made, spent) = laid txs
-                    visible = [(ref, out) | (ref, out) <- chain, ref `Set.notMember` spent]
-                    seen = Set.fromList (map fst visible)
-                pure (visible <> [(ref, out) | (ref, out) <- Map.toList made, out ^. addrTxOutL == address, ref `Set.notMember` spent, ref `Set.notMember` seen])
-            , readOutputs = \references -> do
-                txs <- readIORef staged
-                let (made, spent) = laid txs
-                    fromRun = Map.restrictKeys made references `Map.withoutKeys` spent
-                chain <- readOutputs base (references `Set.difference` Map.keysSet made)
-                pure (Map.union fromRun (chain `Map.withoutKeys` spent))
-            , readEvaluation = evaluateLocally time (readProtocolParameters base) (readOutputs overlaid)
-            }
+    backendRead = \case
+        BackendReadFailure _ -> True
+        _ -> False
+    backendAcquire = \case
+        AcquisitionReadFailure read' -> backendRead read'
+        _ -> False
+
+{- | The reads over the way to a session of the latest chain state, and a reading of the machine's clock in POSIX milliseconds. Every read is the
+session's: the outputs at an address, the outputs under exact references, the protocol parameters, the observation and the evaluation of a
+transaction.
+-}
+sessionReads :: Acquire -> IO Integer -> SessionReads
+sessionReads acquire' clock =
+    SessionReads
+        { readUtxosAt = outputsAt acquire'
+        , readOutputs = outputsOf acquire'
+        , readProtocolParameters = acquire' (fact . protocolParameters)
+        , readObservation = observe acquire' clock
+        , readEvaluation = \tx -> acquire' (\session -> served (evaluateTx session tx))
+        }
+
+{- | The exact-reference read of a staged run: what the provider holds under the references, with the transactions the run has staged and not
+sent laid over it. A staged transaction's outputs are readable by reference and the outputs its inputs spend are not. The other reads of a staged run
+are the session's, which is chained over the same transactions.
+-}
+overlayReads :: IO [ConwayTx] -> SessionReads -> SessionReads
+overlayReads staged base =
+    base
+        { readOutputs = \references -> do
+            txs <- staged
+            let (made, spent) = laid txs
+                fromRun = Map.restrictKeys made references `Map.withoutKeys` spent
+            chain <- readOutputs base (references `Set.difference` Map.keysSet made)
+            pure (Map.union fromRun (chain `Map.withoutKeys` spent))
+        }
+  where
     -- the outputs the staged transactions make and the references their inputs spend
     laid txs =
         ( Map.fromList
@@ -148,9 +157,6 @@ overlayReads staged time base = overlaid
             ]
         , Set.fromList [ref | tx <- txs, ref <- toList (tx ^. bodyTxL . inputsTxBodyL)]
         )
-
-answered :: IO (Either ClientFailure a) -> IO a
-answered call = call >>= either (throwIO . KoiosCallFailed) pure
 
 {- | An unpaged answer that signals it is partial is refused. The client checks
 the range of every page it asks for and no more, so a partial answer to a call it
@@ -200,100 +206,89 @@ partialBecause answer = listToMaybe (status <> start <> end <> total)
         _ -> Nothing
     shown = T.pack . show
 
-{- | Every output at an address. An output the answer places at another address
-refuses the read: the outputs are the ones the caller will spend from.
+{- | Every output at an address, as the session answers: sorted by output reference. The answer is the session's own: the check that every output is at
+the address asked is made where the provider answers ('checkingAddresses'), so it sees every row, including one an earlier staged transaction spends.
 -}
-outputsAt :: Koios IO -> Addr -> IO [(TxIn, TxOut ConwayEra)]
-outputsAt client address = do
-    found <- answered (Client.addressUtxos client [address])
-    case [(reference, output ^. addrTxOutL) | (reference, output) <- found, output ^. addrTxOutL /= address] of
-        (reference, elsewhere) : _ -> throwIO (OutputAtAnotherAddress reference elsewhere)
-        [] -> pure found
+outputsAt :: Acquire -> Addr -> IO [(TxIn, TxOut ConwayEra)]
+outputsAt acquire' address = acquire' (\session -> fact (outputs session (AtAddress address)))
 
-{- | The outputs under references, whole or refused. One call says which are
-unspent, one more gives the outputs of the transactions that made them. A row
-for a reference that was not asked, a reference stated both spent and unspent,
-an output the answer for a transaction does not place in that transaction and an
-unspent reference with no output all refuse the read.
+{- | A session whose answer to an address query is refused by name when it holds an output at another address than the one asked: the outputs are the
+ones the caller will spend from. Applied to the provider's session, under any view laid over it.
 -}
-outputsUnder :: Koios IO -> Set TxIn -> IO (Map TxIn (TxOut ConwayEra))
-outputsUnder client wanted = case NE.nonEmpty (Set.toAscList wanted) of
-    Nothing -> pure Map.empty
-    Just references -> do
-        rows <- answered (Client.utxoInfo client references)
-        forM_ rows $ \row ->
-            unless (Wire.utxoInfoReference row `Set.member` wanted) $
-                throwIO (UnaskedReference (Wire.utxoInfoReference row))
-        let statuses = Map.fromListWith (<>) [(Wire.utxoInfoReference row, [Wire.utxoInfoSpent row]) | row <- rows]
-        forM_ (Map.toAscList statuses) $ \(reference, stated) ->
-            when (or stated && not (and stated)) $
-                throwIO (ContradictorySpentStatus reference)
-        let unspent = Map.keys (Map.filter (not . or) statuses)
-        case NE.nonEmpty (nubOrd [producer | TxIn producer _ <- unspent]) of
-            Nothing -> pure Map.empty
-            Just producers -> do
-                transactions <- answered (Client.txInfo client (NE.toList producers))
-                forM_ transactions $ \transaction ->
-                    forM_ (Wire.txInfoOutputs transaction) $ \(reference@(TxIn producer _), _) ->
-                        when (producer /= Wire.txInfoId transaction) $
-                            throwIO (OutputOfAnotherTransaction (Wire.txInfoId transaction) reference)
-                let made = Map.fromList (concatMap Wire.txInfoOutputs transactions)
-                Map.fromList
-                    <$> traverse
-                        ( \reference -> case Map.lookup reference made of
-                            Just output -> pure (reference, output)
-                            Nothing -> throwIO (OutputMissingFromTransaction reference)
-                        )
-                        unspent
+checkingAddresses :: Session NoWitness IO -> Session NoWitness IO
+checkingAddresses session =
+    session
+        { outputs = \query -> do
+            reply <- outputs session query
+            case (query, reply) of
+                (AtAddress address, Right found) ->
+                    case [(reference, output ^. addrTxOutL) | (reference, output) <- value found, output ^. addrTxOutL /= address] of
+                        (reference, elsewhere) : _ -> throwIO (OutputAtAnotherAddress reference elsewhere)
+                        [] -> pure ()
+                _ -> pure ()
+            pure reply
+        }
 
-{- | One observation: the machine's clock is read first and once, the tip is
-Koios's, and every slot start and the horizon come from the pinned network
-time. The tip's block time, which a provider states in whole seconds, must be the second
-the start of its slot falls in there: the slot's start itself where slots last whole seconds, and the whole second
-before it where they are shorter. A slot lasts
-until the next one starts, so its length is its own at an era boundary too. The
-horizon is the last slot the ledger converts: the network time's horizon is the
-first it does not.
+{- | The outputs under exact references: one read of each, in one session, in the order of the references. A reference the session names as missing is
+absent from the answer (a spent output and one that never existed are not told apart, and neither is an output the provider names for a transaction that
+lacks it); every other failure of a read stops the whole read.
 -}
-observe :: Koios IO -> NetworkTime -> IO Integer -> IO Observation
-observe client time clock = do
-    now <- clock
-    tip <- answered (Client.tip client)
-    let slot = Wire.tipSlot tip
-    start <- timed (slotStartMs time slot)
-    next <- timed (slotStartMs time (slot + 1))
-    let koiosStart = toInteger (Wire.tipBlockTime tip) * 1_000
-    when (koiosStart /= start - start `mod` 1_000) (throwIO (TipTimeDisagrees koiosStart start))
-    horizon <- timed (ledgerHorizon time slot)
-    pure
-        Observation
-            { obsTipSlot = slot
-            , obsTipStartMs = start
-            , obsSlotLengthMs = next - start
-            , obsClockMs = now
-            , obsHorizonSlot = horizon - 1
-            }
+outputsOf :: Acquire -> Set TxIn -> IO (Map TxIn (TxOut ConwayEra))
+outputsOf acquire' wanted
+    | Set.null wanted = pure Map.empty
+    | otherwise = acquire' $ \session -> Map.fromList . concat <$> traverse (live session) (Set.toAscList wanted)
   where
-    timed = either (throwIO . NetworkTimeRefused) pure
+    live session reference =
+        outputs session (AtTxIn reference) >>= \case
+            Left (MissingOutput _) -> pure []
+            Left failure -> throwIO (ProviderReadFailed failure)
+            Right found -> pure (value found)
 
-{- | The units of every script purpose of a transaction: the ledger's evaluation
-over the transaction, the protocol parameters, the outputs its inputs resolve
-to and the pinned network time. The parameters must be of the protocol major
-the network time is pinned for.
+{- | One observation: the machine's clock is read first and once, then one session of the latest chain state gives the
+tip, every slot start and the horizon, the last two from the session's pinned network time. The tip's block time, which a
+provider states in whole seconds, must be the second the start of its slot falls in there: the slot's start itself where
+slots last whole seconds, and the whole second before it where they are shorter. A slot lasts until the next one starts, so
+its length is its own at an era boundary too. The horizon is the last slot the ledger converts: the network time's horizon
+is the first it does not.
 -}
-evaluateLocally ::
-    NetworkTime ->
-    IO (PParams ConwayEra) ->
-    (Set TxIn -> IO (Map TxIn (TxOut ConwayEra))) ->
-    ConwayTx ->
-    IO (EvaluateTxResult ConwayEra)
-evaluateLocally time readParameters resolve tx = do
-    parameters <- readParameters
-    either (throwIO . NetworkTimeRefused) pure $
-        validateProtocolMajor time (getVersion (pvMajor (parameters ^. ppProtocolVersionL)))
-    outcome <-
-        localEvaluation
-            EvaluationContext{evaluationParameters = parameters, evaluationNetworkTime = time}
-            (fmap Map.toList . resolve)
-            tx
-    either (throwIO . EvaluationRefused) pure outcome
+observe :: Acquire -> IO Integer -> IO Observation
+observe acquire' clock = do
+    now <- clock
+    acquire' $ \session -> do
+        tip <- fact (tipObservation session)
+        let slot = observedSlot tip
+        start <- served (slotStart session slot)
+        next <- served (slotStart session (slot + 1))
+        let providerStart = toInteger (observedBlockTime tip) * 1_000
+        when (providerStart /= start - start `mod` 1_000) (throwIO (TipTimeDisagrees providerStart start))
+        horizon <- served (observedHorizon session slot)
+        pure
+            Observation
+                { obsTipSlot = slot
+                , obsTipStartMs = start
+                , obsSlotLengthMs = next - start
+                , obsClockMs = now
+                , obsHorizonSlot = horizon - 1
+                }
+
+-- | A session of the latest chain state, for the length of the action; one that cannot be acquired stops the read.
+type Acquire = forall a. (Session NoWitness IO -> IO a) -> IO a
+
+-- | What the session states, or the failure it names.
+fact :: IO (Either ReadFailure (Evidenced NoWitness a)) -> IO a
+fact = (>>= either (throwIO . ProviderReadFailed) (pure . value))
+
+-- | What a service of the session states, or the failure it names, as the failure of the read.
+served :: IO (Either ServiceFailure a) -> IO a
+served read' =
+    read' >>= \case
+        Left (ServiceTimeFailure failure) -> throwIO (NetworkTimeRefused failure)
+        Left (ServiceReadFailure failure) -> throwIO (ProviderReadFailed failure)
+        Left (ServiceEvaluationFailure failure) -> throwIO (EvaluationRefused failure)
+        Right value' -> pure value'
+
+{- | The way to a session with the transactions a staged run holds laid over it: a read of an output one of them spends is the chain's answer to a spent
+reference, and the outputs they make are read as if they were on the chain. Singular's own staged run records the transactions it holds.
+-}
+chainedOver :: IO [StagedTransaction] -> Acquire -> Acquire
+chainedOver stagedNow acquire' body = acquire' (chainedSession stagedNow >=> body)

@@ -33,30 +33,12 @@ import Cardano.KERI.AID.Checkpoint.BountyCommitment (
     parametersWellFormed,
  )
 import Cardano.KERI.Deployment.RegistryFixture (fixtureApplicationPolicy, fixtureRegistry, releaseScripts)
-import Cardano.KERI.Deployment.Script (
-    Blueprint (..),
-    ScriptArtifact (..),
-    Validator (..),
-    applyAdvanceParams,
-    applyCommitmentParams,
-    applyDataArgs,
-    applyEnforcementParams,
-    computeScriptHash,
-    deriveCommitmentFamily,
-    extractCompiledCodeExact,
-    loadBlueprint,
-    scriptHashBytes,
-    v1CheckpointVersion,
-    v1CommitDeposit,
-    v1CommitmentLifetime,
-    v1CommitmentParameters,
-    v1NetworkDiscriminator,
-    validatorParameterCount,
- )
+import Cardano.KERI.Deployment.Script (Blueprint (..), ScriptArtifact (..), Validator (..), applyAdvanceParams, applyCommitmentParams, applyDataArgs, applyEnforcementParams, deriveCommitmentFamily, extractCompiledCodeExact, loadBlueprint, v1CheckpointVersion, v1CommitDeposit, v1CommitmentLifetime, v1CommitmentParameters, v1NetworkDiscriminator, validatorParameterCount)
 import Data.ByteString qualified as BS
 import Data.ByteString.Short qualified as SBS
 import Data.Text (Text)
 import Data.Text qualified as T
+import Singular.Registry.TxBuilder.Internal (computeScriptHash, scriptHashBytes)
 import System.Environment (getEnv)
 import Test.Hspec (
     Spec,

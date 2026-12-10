@@ -13,9 +13,8 @@ refused neighbours that differ from it by one thing, each refused at a named pur
 module Cardano.KERI.Deployment.RegistryDeployEvaluationSpec (spec) where
 
 import Cardano.Crypto.Hash (hashFromBytes)
-import Cardano.KERI.AID.Application (OutputReference (..), RegistryIdentity (..), SpendAction (..), StateMint (..), locatorTokenName, outputReferenceData, spendActionData, stateDatumData, stateMintData)
+import Cardano.KERI.AID.Application (OutputReference (..), RegistryIdentity (..), SpendAction (..), outputReferenceData, spendActionData)
 import Cardano.KERI.AID.Checkpoint.Datum (blake2b_256)
-import Cardano.KERI.AID.E2E.Datum (mkInlineDatum)
 import Cardano.KERI.AID.Migration.Types (canonicalCborData)
 import Cardano.KERI.Deployment.LedgerEvaluation (
     Purpose (..),
@@ -29,11 +28,10 @@ import Cardano.KERI.Deployment.LedgerEvaluation (
     refusedAt,
     withMint,
  )
-import Cardano.KERI.Deployment.Registry.Transaction.Fold (registryRootOf)
-import Cardano.KERI.Deployment.Registry.Transaction.Types (Payer (..), RegistryDeployment, applicationPolicyId, registryOf, seedOf, statePolicyId)
+import Cardano.KERI.Deployment.Registry.Transaction.Types (Payer (..), RegistryDeployment, applicationPolicyId, locatorTokenName, registryOf, seedOf, statePolicyId)
+import Cardano.KERI.Deployment.RegistryBookingChain (registryRootOf)
 import Cardano.KERI.Deployment.RegistryBookingShapeSpec (genesisOf)
 import Cardano.KERI.Deployment.RegistryTransactionsSpec (attestedDeployment, outputAt, producedBy, walletOf)
-import Cardano.KERI.Deployment.Script (scriptHashBytes)
 import Cardano.Ledger.Address (Addr (..))
 import Cardano.Ledger.Alonzo.Scripts (AsIx (..))
 import Cardano.Ledger.Alonzo.TxWits (Redeemers (..))
@@ -63,6 +61,8 @@ import Data.Set qualified as Set
 import Lens.Micro ((%~), (&), (.~), (^.))
 import PlutusCore.Data (Data (..))
 import PlutusCore.Data qualified as Plutus
+import Singular.Registry.TxBuilder.Internal (mkInlineDatum)
+import Singular.State.Records (stateDatum)
 import Test.Hspec (Spec, describe, it, shouldBe, shouldSatisfy)
 
 -- | The registry, its genesis, and what the ledger resolves the genesis against: the two scripts, the seed and the wallet's outputs.
@@ -110,7 +110,7 @@ spec = describe "#559 the genesis of a registry, evaluated by the ledger" $ do
             params
             chain
             tx
-            (\t -> t & bodyTxL . outputsTxBodyL %~ onFirst (datumTxOutL .~ mkInlineDatum (stateDatumData (registryRootOf [BS.replicate 32 0x77] []))))
+            (\t -> t & bodyTxL . outputsTxBodyL %~ onFirst (datumTxOutL .~ mkInlineDatum (stateDatum (registryRootOf [BS.replicate 32 0x77] []))))
             (\t -> map (^. datumTxOutL) (toList (t ^. bodyTxL . outputsTxBodyL)))
             [Minting (statePolicyId registry)]
             [Minting (applicationPolicyId registry)]
@@ -252,7 +252,7 @@ withGenesisArguments registry edit tx = tx & witsTxL . rdmrsTxWitsL .~ Redeemers
   where
     Redeemers declared = tx ^. witsTxL . rdmrsTxWitsL
     replace (datum, units) = case genesisArguments registry tx of
-        Just arguments -> let (seed, application) = edit arguments in (Ledger.Data (stateMintData (Genesis seed application)), units)
+        Just arguments -> let (seed, application) = edit arguments in (Ledger.Data (Constr 0 [outputReferenceData seed, B application]), units)
         Nothing -> (datum, units)
 
 -- | A token renamed in the mint and in every output that holds it.

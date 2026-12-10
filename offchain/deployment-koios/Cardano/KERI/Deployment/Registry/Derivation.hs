@@ -25,11 +25,11 @@ module Cardano.KERI.Deployment.Registry.Derivation (
 ) where
 
 import Cardano.Crypto.Hash (hashFromBytes, hashToBytes)
-import Cardano.KERI.AID.Application (RegistryIdentity (..), configurationCheckpoint, configurationRecord, configurationTokenName, locatorTokenName, stateTokenName)
-import Cardano.KERI.AID.E2E.Datum (rawInlineData)
+import Cardano.KERI.AID.Application (RegistryIdentity (..), configurationCheckpoint, configurationRecord)
 import Cardano.KERI.AID.Release (ReleaseIdentity)
 import Cardano.KERI.Deployment.AdvanceAttestationScripts (AdvanceAttestation (..))
 import Cardano.KERI.Deployment.Koios.RegistryRuntime (KoiosOpened (..))
+import Cardano.KERI.Deployment.Koios.Runtime (ProviderUnreadable (..), providerDown)
 import Cardano.KERI.Deployment.Registry (
     AttestedRegistry (..),
     RegistryScripts (..),
@@ -38,9 +38,9 @@ import Cardano.KERI.Deployment.Registry (
  )
 import Cardano.KERI.Deployment.Registry.Deploy (releaseIdentityOf)
 import Cardano.KERI.Deployment.Registry.Files (ReferenceRecord (..), ScriptReference (..))
-import Cardano.KERI.Deployment.Registry.Transaction.Types (outputReferenceOf)
+import Cardano.KERI.Deployment.Registry.Transaction.Types (configurationTokenName, locatorTokenName, outputReferenceOf, stateTokenNameOfInput)
 import Cardano.KERI.Deployment.ReleaseTerms (releaseCheckpointTerms, releaseMinimumAda, releaseTerminationCarrier)
-import Cardano.KERI.Deployment.Script (Blueprint, CheckpointTerms (..), Observers (..), ScriptArtifact (..), scriptHashBytes)
+import Cardano.KERI.Deployment.Script (Blueprint, CheckpointTerms (..), Observers (..), ScriptArtifact (..))
 import Cardano.Ledger.Address (Addr (..))
 import Cardano.Ledger.Api.Tx.Out (TxOut, addrTxOutL, referenceScriptTxOutL, valueTxOutL)
 import Cardano.Ledger.BaseTypes (StrictMaybe (..), TxIx (..))
@@ -50,18 +50,22 @@ import Cardano.Ledger.Credential (Credential (..), StakeReference (..))
 import Cardano.Ledger.Hashes (ScriptHash (..), extractHash)
 import Cardano.Ledger.Mary.Value (AssetName (..), MaryValue (..), MultiAsset (..), PolicyID (..))
 import Cardano.Ledger.TxIn (TxId (..), TxIn (..))
+import Control.Exception (Exception, throwIO, toException)
 import Control.Monad (guard)
 import Data.ByteString (ByteString)
-import Data.ByteString qualified as BS
 import Data.ByteString.Short qualified as SBS
 import Data.List (sortOn)
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (isJust, listToMaybe)
+import Data.Text qualified as T
 import Lens.Micro ((^.))
 import Numeric.Natural (Natural)
+import Singular.CLI.Inspect qualified as Inspect
 import Singular.Registry.Evidence (Evidenced (..), NoWitness)
 import Singular.Registry.LedgerProvider (Asset, OutputQuery (..), ReadFailure, Session (..))
+import Singular.Registry.TxBuilder.Internal (scriptHashBytes)
+import Singular.State.Assemble (inlineDatumOf)
 import Singular.State.Records (decodeLocatorDatum)
 
 -- | What the derivation asks the chain, each question one public read: the live outputs that hold an asset, and the live outputs that carry a reference script.
@@ -115,7 +119,7 @@ deriveDeployment access blueprint (PolicyID statePolicyHash, AssetName tokenName
         [(TxIn genesisId _, locator)] -> case recognizedLocator locator of
             Nothing -> pure (Left (RegistryUnresolved "the output that holds the locator is not a locator: it is not the state script's, unstaked, holding only the locator token, with a locator datum"))
             Just (seed, application)
-                | stateTokenName (outputReferenceOf seed) application /= SBS.fromShort tokenName ->
+                | stateTokenNameOfInput seed application /= SBS.fromShort tokenName ->
                     pure (Left (RegistryRefused "the locator's seed and application do not open the token's name"))
                 | otherwise -> do
                     configurations <- daHolding access (applicationPolicy application, AssetName (SBS.toShort (configurationTokenName registry)))
@@ -127,7 +131,7 @@ deriveDeployment access blueprint (PolicyID statePolicyHash, AssetName tokenName
                                 pure (Left (RegistryRefused "the configuration record is not from the transaction that created the locator"))
                             | not (placedAt application configuration) ->
                                 pure (Left (RegistryRefused "the configuration record is not at the application's address, unstaked"))
-                            | otherwise -> case (rawInlineData configuration >>= configurationRecord, rawInlineData configuration >>= configurationCheckpoint) of
+                            | otherwise -> case (inlineDatumOf configuration >>= configurationRecord, inlineDatumOf configuration >>= configurationCheckpoint) of
                                 (Just parameters, Just checkpoint) -> derived genesisId (outputReferenceOf seed) application (fromIntegral configurationIx) parameters checkpoint
                                 _ -> pure (Left (RegistryUnresolved "the output that holds the configuration token carries no configuration record"))
   where
@@ -137,7 +141,7 @@ deriveDeployment access blueprint (PolicyID statePolicyHash, AssetName tokenName
     recognizedLocator out = do
         guard (paymentScript out == Just (scriptHashBytes statePolicyHash) && stakeless out)
         guard (heldAssets out == Map.singleton (PolicyID statePolicyHash) (Map.singleton (AssetName (SBS.toShort (locatorTokenName registry))) 1))
-        rawInlineData out >>= decodeLocatorDatum
+        inlineDatumOf out >>= decodeLocatorDatum
     applicationPolicy bytes = PolicyID (maybe (error "an application policy is 28 bytes") ScriptHash (hashFromBytes bytes))
     -- the record is at the application's own address, as the Aiken validator requires of a configuration record
     placedAt application out = paymentScript out == Just application && stakeless out
@@ -248,11 +252,20 @@ koiosDerivationAccess opened =
     inSession :: (Session NoWitness IO -> IO (Either ReadFailure (Evidenced NoWitness a))) -> IO a
     inSession read' =
         openedAcquire opened read' >>= \case
-            Left failure -> ioError (userError ("the provider could not be read: " <> show failure))
-            Right (Left failure) -> ioError (userError ("the provider could not be read: " <> show failure))
+            Left failure -> unreadable failure
+            Right (Left failure) -> unreadable failure
             Right (Right evidenced) -> pure (value evidenced)
 
+-- | The bytes as lowercase hexadecimal text, as Singular renders them.
 hex :: ByteString -> String
-hex = concatMap (\byte -> [digit (byte `div` 16), digit (byte `mod` 16)]) . BS.unpack
+hex = T.unpack . Inspect.hex
+
+{- | The provider could not be read, said as it always was: as a user error, and as the derivation's statement of an outage ('ProviderUnreadable', the same words) when the cause is the
+provider's backend, so that the command that ran the derivation can say that the provider is unavailable.
+-}
+unreadable :: (Exception e) => e -> IO a
+unreadable failure
+    | providerDown (toException failure) = throwIO (ProviderUnreadable why)
+    | otherwise = ioError (userError why)
   where
-    digit n = "0123456789abcdef" !! fromIntegral n
+    why = "the provider could not be read: " <> show failure

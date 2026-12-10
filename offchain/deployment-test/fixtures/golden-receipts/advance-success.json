@@ -1,0 +1,12 @@
+{
+    "exit": 0,
+    "receipt": {
+        "advance-fee": "651899",
+        "advance-transaction": "0735e1104493aca7e5b2b68ed26c9caae58fb26338a603913b02ecfd519bf3fd",
+        "checkpoint-output": "0735e1104493aca7e5b2b68ed26c9caae58fb26338a603913b02ecfd519bf3fd#0",
+        "checkpoint-spent": "31037461e8221f723a1c6a2ae0857c207fb6c78bb73da1a9900c34fd2dd03c85#1",
+        "command": "registry advance",
+        "outcome": "success",
+        "sequence": "0 -> 1"
+    }
+}

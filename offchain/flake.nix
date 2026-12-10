@@ -299,9 +299,9 @@
           ckeri-exe = project.hsPkgs.cardano-keri.components.exes.ckeri;
           cli-tests-exe =
             project.hsPkgs.cardano-keri.components.tests.cli-tests;
-          # #621: the refusals of the offline bundle inspector, one at a time.
-          bundle-inspection-tests-exe =
-            project.hsPkgs.cardano-keri.components.tests.bundle-inspection-tests;
+          # #621: the controls of the bundle check, and the window and the counts of the staging.
+          bundle-staging-tests-exe =
+            project.hsPkgs.cardano-keri.components.tests.bundle-staging-tests;
 
           # writeShellApplication gives each runner a strict PATH — every
           # binary it calls must be listed in runtimeInputs.
@@ -353,15 +353,15 @@
             ${unit-tests-runner}/bin/unit-tests
             touch $out
           '';
-          bundle-inspection-tests-runner = pkgs.writeShellApplication {
-            name = "bundle-inspection-tests";
+          bundle-staging-tests-runner = pkgs.writeShellApplication {
+            name = "bundle-staging-tests";
             text = ''
-              exec ${bundle-inspection-tests-exe}/bin/bundle-inspection-tests "$@"
+              exec ${bundle-staging-tests-exe}/bin/bundle-staging-tests "$@"
             '';
           };
-          bundle-inspection-tests-check =
-            pkgs.runCommand "bundle-inspection-tests-check" { } ''
-              ${bundle-inspection-tests-runner}/bin/bundle-inspection-tests
+          bundle-staging-tests-check =
+            pkgs.runCommand "bundle-staging-tests-check" { } ''
+              ${bundle-staging-tests-runner}/bin/bundle-staging-tests
               touch $out
             '';
           keriBlueprintPath =
@@ -447,11 +447,6 @@
               # The provider-neutral algebra.
               if [[ ! -f query/Cardano/KERI/ChainQuery.hs ]]; then
                   fail "chain-query algebra module absent (T257-S1-01): operation surface, interpreter values, settlement, and registration program are not yet implemented"
-              fi
-
-              # The concrete Koios interpreter.
-              if [[ ! -f query-koios/Cardano/KERI/ChainQuery/Koios.hs ]]; then
-                  fail "chain-query-koios interpreter module absent (T257-S1-03): Koios operation translation and sequential consistency are not yet implemented"
               fi
 
               # The query algebra must own no HTTP/store-handle/provider-configuration
@@ -947,9 +942,9 @@
             cardanoNode = inputs.cardano-node.packages.${system}.cardano-node;
             e2eExe = project.hsPkgs.cardano-keri.components.tests.e2e-tests;
             ckeriExe = project.hsPkgs.cardano-keri.components.exes.ckeri;
-            # the test helper that inspects an unsigned bundle against the chain before it is signed (not a product command)
-            inspectorExe =
-              project.hsPkgs.cardano-keri.components.exes.ckeri-inspect-bundle;
+            # the test helper that writes a copy of an unsigned bundle with one thing wrong, for Singular's bundle check to refuse (not a product command)
+            bundleControlExe =
+              project.hsPkgs.cardano-keri.components.exes.ckeri-bundle-control;
             deploymentTestsExe =
               project.hsPkgs.cardano-keri.components.tests.deployment-tests;
             # the source census and the register identity emission: an executable of their own, run with the same blueprint wiring
@@ -1167,11 +1162,11 @@
               export KERI_SINGULAR_DEVNET="${
                 inputs.singularDevnet.packages.${system}.devnet
               }/bin/devnet"
-              # the external route of the registry journey: Singular's own offline signing and submission, and the helper that inspects a bundle before it is signed
+              # the external route of the registry journey: Singular's own offline signing and submission, and the helper that violates a bundle for its check
               export KERI_SINGULAR="${
                 inputs.singularDevnet.packages.${system}.singular
               }/bin/singular"
-              export KERI_INSPECT_BUNDLE="${inspectorExe}/bin/ckeri-inspect-bundle"
+              export KERI_BUNDLE_CONTROL="${bundleControlExe}/bin/ckeri-bundle-control"
               export KERI_SINGULAR_GENESIS_DIR="${inputs.singularDevnet}/e2e-test/genesis"
             '';
             cageEnvironment = ''
@@ -1483,7 +1478,7 @@
                   ${
                     inputs.singularBlueprint.packages.${system}.open-datum-blueprint
                   } \
-                  ${inspectorExe}/bin/ckeri-inspect-bundle
+                  ${bundleControlExe}/bin/ckeri-bundle-control
               '';
             };
             # Independent discovery and the first public register after a registry was deployed through the external route; see the script.
@@ -1506,7 +1501,7 @@
                   ${ckeriExe}/bin/ckeri \
                   ${blueprint} \
                   ${./deployment-test/fixtures/keripy-joint-handover.cesr} \
-                  ${inspectorExe}/bin/ckeri-inspect-bundle
+                  ${bundleControlExe}/bin/ckeri-bundle-control
               '';
             };
             # Flake-owned reproducible sweep: same strict-PATH app as `runner`
@@ -2120,12 +2115,51 @@
             else
               { };
 
+          # #711: the demo's executables as one package: `nix shell -i -k HOME -k TERM '<reference>#demo'` puts exactly its links on the PATH, which nix builds itself, with no
+          # setup script and no hook. devShells.demo holds the same package, so the list is stated once.
+          # The blueprint of this tree's own build, which the registry commands of a registry deployed in the demo are of; the packaged command's default is the same file, and the
+          # shell exports it as CKERI_BLUEPRINT. An explicit CKERI_BLUEPRINT or --blueprint still wins, as with the packaged command.
+          demoBlueprint = e2eWiring.blueprint or null;
+          demoPackage = if e2eWiring ? ckeriRunner then
+            let
+              # The bash of nixpkgs reads /etc/bashrc, which sets the login PATH, when a `bash -c` finds a socket on its standard input (it takes the call for one of rshd or sshd;
+              # an agent tool or a remote shell gives it one): the demo PATH is then replaced and a command is not found. --norc keeps it from doing that; the wrapper is a binary, because
+              # a script would run under that same bash before it could pass the flag.
+              demoBash = pkgs.runCommand "ckeri-demo-bash" {
+                nativeBuildInputs = [ pkgs.makeBinaryWrapper ];
+              }
+                "makeBinaryWrapper ${pkgs.bashInteractive}/bin/bash $out/bin/bash --add-flags --norc";
+            in pkgs.runCommand "ckeri-demo-bin" { } ''
+              mkdir -p $out/bin
+              ln -s ${e2eWiring.ckeriRunner}/bin/ckeri $out/bin/ckeri
+              ln -s ${demoKli} $out/bin/kli
+              ln -s ${demoSettings} $out/bin/demo-settings
+              ln -s ${
+                inputs.singularDevnet.packages.${system}.singular
+              }/bin/singular $out/bin/singular
+              ln -s ${
+                inputs.singularDevnet.packages.${system}.devnet
+              }/bin/devnet $out/bin/devnet
+              # the ordinary tools the runbook reads and checks files with; the bash is the one with line editing, for the interactive form
+              ln -s ${pkgs.coreutils}/bin/cat $out/bin/cat
+              ln -s ${pkgs.coreutils}/bin/ls $out/bin/ls
+              ln -s ${pkgs.coreutils}/bin/sleep $out/bin/sleep
+              ln -s ${demoBash}/bin/bash $out/bin/bash
+              # nix develop's own entry script makes its build directory and removes it on exit; the runbook calls neither
+              ln -s ${pkgs.coreutils}/bin/mktemp $out/bin/mktemp
+              ln -s ${pkgs.coreutils}/bin/rm $out/bin/rm
+            ''
+          else
+            null;
+
         in {
           packages = {
             unit-tests = unit-tests-exe;
             format = format-runner;
             format-check = format-check-runner;
             hlint = hlint-runner;
+          } // pkgs.lib.optionalAttrs (demoPackage != null) {
+            demo = demoPackage;
           } // pkgs.lib.optionalAttrs (e2eWiring ? runner) {
             ckeri = e2eWiring.ckeriRunner;
             deployment-tests = e2eWiring.deploymentTestsRunner;
@@ -2172,7 +2206,7 @@
           };
           checks = {
             unit-tests = unit-tests-check;
-            bundle-inspection-tests = bundle-inspection-tests-check;
+            bundle-staging-tests = bundle-staging-tests-check;
             backend-check = backend-check-check;
             query-algebra = query-algebra-check;
             singular-pin-agreement = singular-pin-agreement-check;
@@ -2299,31 +2333,9 @@
           # skills/ckeri/references/demo-452.md calls on the PATH (ckeri of this tree, singular and devnet of the flake's pin, kli of keripy 1.3.5, demo-settings, cat, ls, sleep,
           # bash) and the two that nix develop's own entry script needs (mktemp, rm), and nothing else.
           # The stdenv needs coreutils while it sets the shell up; postHook then replaces the PATH with the directory of exactly those links.
+          # #711: the executables are the package `demo` (packages.demo above), so the list is stated once; the shell is the older entry and keeps its diagnostic.
           devShells.demo = if e2eWiring ? ckeriRunner then
-            let
-              # The blueprint of this tree's own build, which the registry commands of a registry deployed in the shell are of; the packaged command's default is the deployed
-              # generation's (#576), and the shell names the current build instead, so that a command without --blueprint is of the generation just deployed
-              demoBlueprint = e2eWiring.blueprint;
-              demoBin = pkgs.runCommand "ckeri-demo-bin" { } ''
-                mkdir -p $out/bin
-                ln -s ${e2eWiring.ckeriRunner}/bin/ckeri $out/bin/ckeri
-                ln -s ${demoKli} $out/bin/kli
-                ln -s ${demoSettings} $out/bin/demo-settings
-                # the two ordinary tools the runbook reads and checks files with
-                ln -s ${pkgs.coreutils}/bin/cat $out/bin/cat
-                ln -s ${pkgs.coreutils}/bin/ls $out/bin/ls
-                ln -s ${
-                  inputs.singularDevnet.packages.${system}.singular
-                }/bin/singular $out/bin/singular
-                ln -s ${
-                  inputs.singularDevnet.packages.${system}.devnet
-                }/bin/devnet $out/bin/devnet
-                ln -s ${pkgs.coreutils}/bin/sleep $out/bin/sleep
-                ln -s ${pkgs.bashNonInteractive}/bin/bash $out/bin/bash
-                # nix develop's own entry script makes its build directory and removes it on exit; the runbook calls neither
-                ln -s ${pkgs.coreutils}/bin/mktemp $out/bin/mktemp
-                ln -s ${pkgs.coreutils}/bin/rm $out/bin/rm
-              '';
+            let demoBin = demoPackage;
             in (pkgs.mkShell.override {
               stdenv = pkgs.stdenvNoCC.override {
                 initialPath = [ pkgs.coreutils pkgs.bashNonInteractive ];

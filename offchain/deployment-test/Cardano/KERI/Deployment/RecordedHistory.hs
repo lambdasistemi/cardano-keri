@@ -31,7 +31,6 @@ module Cardano.KERI.Deployment.RecordedHistory (
 ) where
 
 import Cardano.KERI.AID.Application (RegistryIdentity (..))
-import Cardano.KERI.AID.E2E.Datum (mkInlineDatum)
 import Cardano.Ledger.Alonzo.Scripts (AsIx (..))
 import Cardano.Ledger.Alonzo.Tx (IsValid (..))
 import Cardano.Ledger.Alonzo.TxWits (Redeemers (..))
@@ -68,6 +67,7 @@ import Lens.Micro ((&), (.~), (^.))
 import Singular.Registry.Evidence (Evidenced (..), NoWitness, SessionBinding (..), SessionId (..))
 import Singular.Registry.LedgerProvider
 import Singular.Registry.TrieState qualified as Singular
+import Singular.Registry.TxBuilder.Internal (mkInlineDatum)
 import Singular.State.Records (Change (..), decodeFoldRedeemer, foldRedeemer, stateDatum)
 
 -- | The registry as Singular names it.

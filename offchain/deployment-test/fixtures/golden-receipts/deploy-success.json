@@ -1,0 +1,32 @@
+{
+    "exit": 0,
+    "receipt": {
+        "command": "registry deploy",
+        "outcome": "success",
+        "reconciled": null,
+        "referenceRecord": "<directory>/reference-outputs.json",
+        "registry": "singular_devnet17tk6wzwgzhcyw54vj3k7trznleqgqx35ellen3npfd584eh4zd2l4drxns0ew6l5q5yrdp4g7v076m9t039vnf43rgculvqlke50p5",
+        "releaseIdentity": "<directory>/release-identity.json",
+        "stateToken": "f2eda709c815f04752ac946de58c53fe40801a34cfff99c6614b687a.e6f51355fab4669c1f976bf405083686a8f31fed6cab7c4ac9a6b11a31cfb01f",
+        "steps": [
+            "publish-booking-attestation",
+            "publish-application",
+            "publish-state-script",
+            "publish-hash-proof",
+            "publish-fact-policy",
+            "publish-change-policy",
+            "publish-checkpoint-validator",
+            "create-registry"
+        ],
+        "transactions": [
+            "0305068cadd77bc480752e7c4d3d58c58686220463cfee55260379be1e6110ee",
+            "9a00156ce3dc27ea6bbdeae065442d6a0e086b4e16694f069fdf18062a51c800",
+            "df2d08a40f2e761fc96a516de0a81b5d11901378a2589315e36835a8ae6d04d6",
+            "d1b53aa9651a07c2dab08783b7770927ef069cbb6daa63f4dbc2012697bc24da",
+            "4350beefbb56415f7f0a6a4584cceb22708c4d7622394a8560bd15559929e936",
+            "fe5bb540620e45a422e858dddedcf85248c5b1df0907871a1a5d589161c3d8ed",
+            "2659cbb16a0d0e2abbe801f6f846402e190d2b2549ba18bb74a523efce2e9d94",
+            "84740e8d267417dfcdad697b9783c490b658e82664e81a91c4d2dd122cd07a29"
+        ]
+    }
+}

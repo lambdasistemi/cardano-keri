@@ -13,7 +13,6 @@ given as they are; the caller compares them.
 -}
 module Cardano.KERI.AID.E2E.EvaluationParity (evaluationsOf, writeDevnetTimeSource) where
 
-import Cardano.KERI.Deployment.Koios.Runtime (evaluateLocally)
 import Cardano.Ledger.Api.PParams (ppProtocolVersionL)
 import Cardano.Ledger.BaseTypes (ProtVer (..))
 import Cardano.Ledger.Binary (getVersion)
@@ -32,6 +31,7 @@ import Data.ByteArray.Encoding (Base (Base16), convertToBase)
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
 import Data.ByteString.Lazy qualified as LBS
+import Data.Map.Strict qualified as Map
 import Data.Text.Encoding (decodeUtf8)
 import Data.Time.Clock.POSIX (posixSecondsToUTCTime)
 import Data.Word (Word64)
@@ -45,6 +45,7 @@ import Ouroboros.Consensus.HardFork.History.Summary (
     initBound,
     mkUpperBound,
  )
+import Singular.Registry.LocalEvaluation (EvaluationContext (..), localEvaluation)
 import Singular.Registry.NetworkTime (NetworkTime, NetworkTimeManifest (..), validateNetworkTime)
 import System.FilePath ((</>))
 
@@ -63,7 +64,12 @@ evaluationsOf provider genesisDirectory startMs signed = do
     parameters <- queryProtocolParams provider
     time <- devnetTime genesisDirectory startMs (getVersion (pvMajor (parameters ^. ppProtocolVersionL)))
     nodeSays <- evaluateTx provider signed
-    localSays <- evaluateLocally time (pure parameters) (queryUTxOByTxIn provider) signed
+    localSays <-
+        localEvaluation
+            EvaluationContext{evaluationParameters = parameters, evaluationNetworkTime = time}
+            (fmap Map.toList . queryUTxOByTxIn provider)
+            signed
+            >>= either (fail . ("the local evaluation refused: " <>) . show) pure
     pure (nodeSays, localSays)
 
 devnetTime :: FilePath -> Integer -> Word64 -> IO NetworkTime

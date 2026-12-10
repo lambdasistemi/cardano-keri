@@ -20,6 +20,7 @@ import Cardano.KERI.Deployment.Registry.Command.Return (RegistryReturnSettings (
 import Data.Either (fromLeft)
 import Data.Maybe (isJust)
 import Singular.CLI.FlagGroup (Signer (..))
+import Singular.CLI.Trace (noTraceRequest)
 import Singular.Registry.ProviderSettings (ProviderSettings (..))
 import Test.Hspec
 
@@ -54,6 +55,7 @@ spec = describe "#621 the settings of each registry command, from the line the s
                             , rdProvider = provider
                             , rdSigner = SignerKeyFile "payment.skey"
                             , rdConfirmTimeout = Nothing
+                            , rdTrace = noTraceRequest
                             , rdReferenceLovelace = Nothing
                             , rdReleaseIdentityOut = "release-identity.json"
                             , rdReferenceRecordOut = "reference-outputs.json"

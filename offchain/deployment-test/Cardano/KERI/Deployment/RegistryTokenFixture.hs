@@ -22,12 +22,12 @@ module Cardano.KERI.Deployment.RegistryTokenFixture (
 ) where
 
 import Cardano.Crypto.Hash (hashFromBytes)
-import Cardano.KERI.AID.Application (RegistryIdentity (..), configurationTokenName, locatorTokenName)
+import Cardano.KERI.AID.Application (RegistryIdentity (..))
 import Cardano.KERI.AID.Consumer (Release (..))
-import Cardano.KERI.AID.E2E.Datum (rawInlineData)
 import Cardano.KERI.AID.Migration.Types (canonicalCborData)
 import Cardano.KERI.AID.Release (ReleaseIdentity (..))
 import Cardano.KERI.Deployment.Registry (RegistryTerms (..))
+import Cardano.KERI.Deployment.Registry.Transaction.Types (configurationTokenName, locatorTokenName)
 import Cardano.KERI.Deployment.RegistryDeploySpec (testTerms)
 import Cardano.KERI.Deployment.ReleaseTerms (releaseCheckpointTerms, releaseMinimumAda, releaseTerminationCarrier)
 import Cardano.KERI.Deployment.Script (loadBlueprint, scriptHashBytes)
@@ -38,6 +38,7 @@ import Data.Aeson (Value, object, (.=))
 import Data.ByteArray.Encoding (Base (Base16), convertToBase)
 import Data.Text.Encoding qualified as TE
 import Numeric.Natural (Natural)
+import Singular.State.Assemble (inlineDatumOf)
 import System.Environment (getEnv)
 
 import Cardano.KERI.Deployment.Registry.Command.Common (RegistryResolver, resolverOverAccess)
@@ -151,7 +152,7 @@ recordedAnswers world = do
                            ]
                   ]
                     <> [ "inline_datum" .= object ["bytes" .= hex (canonicalCborData datum)]
-                       | Just datum <- [rawInlineData out]
+                       | Just datum <- [inlineDatumOf out]
                        ]
                 )
 

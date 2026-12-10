@@ -17,11 +17,13 @@ module Cardano.KERI.Deployment.Registry.FoldNamed (
     NamedFoldDone (..),
     NamedFoldStop (..),
     foldNamed,
+    attemptKeriFold,
     refusedStop,
 ) where
 
 import Cardano.KERI.AID.Release (ReleaseIdentity)
 import Cardano.KERI.Deployment.Koios.RegistryRuntime (KoiosOpened (..))
+import Cardano.KERI.Deployment.Koios.Runtime (providerDown)
 import Cardano.KERI.Deployment.Registry (RegistryScripts (..))
 import Cardano.KERI.Deployment.Registry.Application (keriApplication)
 import Cardano.KERI.Deployment.Registry.Chain (
@@ -35,8 +37,9 @@ import Cardano.KERI.Deployment.Registry.Chain (
     tryNode,
  )
 import Cardano.KERI.Deployment.Registry.Files (ReferenceRecord)
-import Cardano.KERI.Deployment.Registry.Replay (singularIdentity)
-import Cardano.KERI.Deployment.Registry.Transaction.Types (RegistryDeployment (..), RegistryReferences (..))
+import Control.Exception (toException)
+
+import Cardano.KERI.Deployment.Registry.Transaction.Types (RegistryDeployment (..), RegistryReferences (..), singularIdentity)
 import Cardano.KERI.Deployment.Script (Blueprint)
 import Cardano.Ledger.Address (Addr)
 import Cardano.Ledger.TxIn (TxIn)
@@ -45,6 +48,8 @@ import Data.Bifunctor (first)
 import Data.ByteString (ByteString)
 import Data.IORef (newIORef, readIORef, writeIORef)
 import Singular.CLI.Steps (renderRefusal)
+import Singular.Registry.Evidence (NoWitness)
+import Singular.Registry.LedgerProvider (Session)
 import Singular.Registry.TxBuilder.Internal (scriptFromBytes)
 import Singular.State.Fold (
     FoldFailure (..),
@@ -94,6 +99,8 @@ data NamedFoldStop
       NamedReadFailed !String
     | -- | the chain could not be read as one session
       NamedNotAcquired !String
+    | -- | the provider could not be reached, or failed at its backend, on a read or on the acquisition of the session
+      NamedProviderDown !String
     | -- | Singular's fold refused: its reason, and what it had observed of the other holders and the foldable requests left
       NamedFoldRefused !String !(Maybe ([(TxIn, String)], Int))
     | -- | the transaction was built; this is how far it got
@@ -109,35 +116,29 @@ foldNamed ::
     IO (Either NamedFoldStop NamedFoldDone)
 foldNamed opened onAttempt input =
     tryNode (loadDeployment runtime (namedBlueprint input) (namedIdentity input) (namedRecord input)) >>= \case
-        Left failure -> pure (Left (NamedReadFailed (show failure)))
+        Left failure -> pure (Left (readFailed failure))
         Right (Left refusal) -> pure (Left (NamedFilesRefused refusal))
         Right (Right loaded) -> built loaded
   where
     runtime :: RegistryRuntime
     runtime = openedRuntime opened
 
+    -- a read that failed: the provider that cannot be used is told apart from every other failure of the read
+    readFailed failure
+        | providerDown failure = NamedProviderDown (show failure)
+        | otherwise = NamedReadFailed (show failure)
+
     built loaded = do
         let deployment = loadedDeployment loaded
             references = loadedReferences loaded
-            stateScript =
-                StateScript
-                    { ssScript = scriptFromBytes "the registry's state script" (scriptsStateProgram (deploymentScripts deployment))
-                    , ssSource = Referenced (fst (referenceState references))
-                    }
-            registry = singularIdentity (scriptsRegistry (deploymentScripts deployment))
         outcome <-
             tryNode . openedAcquire opened $ \session ->
-                attemptFold
-                    session
-                    stateScript
-                    (keriApplication deployment references)
-                    registry
-                    (namedPending input)
-                    (namedPayer input)
-                    Nothing
+                attemptKeriFold session deployment references (namedPending input) (namedPayer input)
         case outcome of
-            Left failure -> pure (Left (NamedReadFailed (show failure)))
-            Right (Left failure) -> pure (Left (NamedNotAcquired (show failure)))
+            Left failure -> pure (Left (readFailed failure))
+            Right (Left failure)
+                | providerDown (toException failure) -> pure (Left (NamedProviderDown (show failure)))
+                | otherwise -> pure (Left (NamedNotAcquired (show failure)))
             Right (Right (Left refusal)) ->
                 pure (Left (refusedStop refusal))
             Right (Right (Right result)) -> do
@@ -153,6 +154,27 @@ foldNamed opened onAttempt input =
                                 , doneSkipped = [(skippedRef h, show (skippedReason h)) | h <- foldSkipped result]
                                 , doneLeft = foldLeft result
                                 }
+
+{- | Singular's fold with the KERI application over a session: the one place the registry's state script, its identity and its application
+are joined to 'attemptFold'. The named requests are folded; none named, Singular discovers them. 'foldNamed' runs it over the node's session, and a
+spec runs it over one of its own.
+-}
+attemptKeriFold ::
+    Session NoWitness IO ->
+    RegistryDeployment ->
+    RegistryReferences ->
+    [TxIn] ->
+    Addr ->
+    IO (Either FoldFailure FoldResult)
+attemptKeriFold session deployment references requests payer =
+    attemptFold session stateScript (keriApplication deployment references) registry requests payer Nothing
+  where
+    stateScript =
+        StateScript
+            { ssScript = scriptFromBytes "the registry's state script" (scriptsStateProgram (deploymentScripts deployment))
+            , ssSource = Referenced (fst (referenceState references))
+            }
+    registry = singularIdentity (scriptsRegistry (deploymentScripts deployment))
 
 -- | A request the batch folded, as the fold reports it.
 folded :: PendingRequest -> FoldedRequest

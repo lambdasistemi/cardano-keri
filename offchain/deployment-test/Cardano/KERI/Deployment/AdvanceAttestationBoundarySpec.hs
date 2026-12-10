@@ -34,7 +34,6 @@ import Cardano.KERI.AID.Application (
     Credential (..),
     OutputReference (..),
     RegistryIdentity (..),
-    activeTokenName,
  )
 import Cardano.KERI.AID.Checkpoint.AdvanceAttestation (
     advanceAttestationName,
@@ -81,24 +80,25 @@ import Cardano.KERI.Deployment.Registry (
     RegistryTerms (..),
     deriveAttestedRegistryScripts,
  )
+import Cardano.KERI.Deployment.Registry.Transaction.Types (activeTokenName)
 import Cardano.KERI.Deployment.Script (
     CheckpointTerms (..),
     ScriptArtifact (..),
     loadBlueprint,
-    scriptHashBytes,
  )
 import Data.Aeson (Value (..), eitherDecodeFileStrict)
 import Data.ByteArray.Encoding (Base (Base16), convertToBase)
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
 import Data.ByteString.Short qualified as SBS
-import Data.Foldable (for_, toList)
+import Data.Foldable (for_)
 import Data.Maybe (fromMaybe, isJust)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Paths_cardano_keri (getDataFileName)
 import PlutusCore.Data (Data (..))
+import Singular.Registry.TxBuilder.Internal (scriptHashBytes)
 import System.Environment (getEnv)
 import Test.Hspec (Spec, describe, it, shouldBe, shouldSatisfy)
 

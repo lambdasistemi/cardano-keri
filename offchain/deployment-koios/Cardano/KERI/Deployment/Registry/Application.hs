@@ -16,17 +16,11 @@ module Cardano.KERI.Deployment.Registry.Application (
     keriApplication,
 ) where
 
-import Cardano.KERI.AID.Application (
-    ApplicationParameters (..),
-    RegistrationData (..),
-    SpendAction (..),
-    configurationTokenName,
-    spendActionData,
- )
+import Cardano.KERI.AID.Application (ApplicationParameters (..), RegistrationData (..), SpendAction (..), spendActionData)
 import Cardano.KERI.Deployment.Registry (RegistryScripts (..), RegistryTerms (..))
-import Cardano.KERI.Deployment.Registry.Replay (singularIdentity)
+
 import Cardano.KERI.Deployment.Registry.Request (registrationOfOutput)
-import Cardano.KERI.Deployment.Registry.Transaction.Types (RegistryDeployment (..), RegistryReferences (..), applicationAddress, applicationPolicyId, ledgerAddressOf)
+import Cardano.KERI.Deployment.Registry.Transaction.Types (RegistryDeployment (..), RegistryReferences (..), applicationAddress, applicationPolicyId, configurationTokenName, ledgerAddressOf, singularIdentity)
 import Cardano.Ledger.Address (Addr (..))
 import Cardano.Ledger.Api.Tx.Out (addrTxOutL, valueTxOutL)
 import Cardano.Ledger.Coin (Coin (..))

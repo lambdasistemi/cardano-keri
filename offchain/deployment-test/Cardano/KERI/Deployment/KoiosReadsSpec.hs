@@ -21,25 +21,28 @@ read from the recorded body by a decoder apart from the code under test, or
 taken from the ledger and the node's recorded slot starts, never read back from
 the code under test.
 -}
-module Cardano.KERI.Deployment.KoiosReadsSpec (spec, riggedRecorded, recordedTipStart, walletAddress) where
+module Cardano.KERI.Deployment.KoiosReadsSpec (spec, riggedRecorded, recordedTipStart, walletAddress, jsonBytes, okJson) where
 
 import Cardano.Crypto.Hash (hashFromBytes, hashToBytes)
 import Cardano.Crypto.Hash qualified as Hash
+import Cardano.KERI.Deployment.Koios.RegistryRuntime (acquireLatest, openProvider)
 import Cardano.KERI.Deployment.Koios.Runtime (
-    KoiosFailure (..),
-    KoiosReads (..),
-    evaluateLocally,
-    koiosReads,
+    Acquire,
+    SessionFailure (..),
+    SessionReads (..),
+    chainedOver,
+    sessionReads,
  )
-import Cardano.KERI.Deployment.KoiosSettlementSpec (jsonBytes, okJson)
 import Cardano.KERI.Deployment.Registry.Chain (
     Observation (..),
     Refusal (..),
     RegistryRuntime (..),
     bookingWindow,
-    foldWindow,
+    txInOfReference,
  )
-import Cardano.KERI.Deployment.Registry.Register (registerRegistration)
+import Cardano.KERI.Deployment.Registry.Deploy (Deployed (..))
+import Cardano.KERI.Deployment.Registry.Files (ReferenceRecord (..), ScriptReference (..))
+import Cardano.KERI.Deployment.Registry.Register (RegisterFailure (..), registerRegistration)
 import Cardano.KERI.Deployment.Registry.Transaction.Deploy (publishReferenceScript)
 import Cardano.KERI.Deployment.Registry.Transaction.Types (Payer (..), ValidityPlan (..))
 import Cardano.KERI.Deployment.RegistryBookingChain (
@@ -48,10 +51,11 @@ import Cardano.KERI.Deployment.RegistryBookingChain (
     newAttestedWorld,
     registerRequestOf,
     runtimeOf,
+    submissionsMade,
  )
 import Cardano.KERI.Deployment.RegistryDeploySpec (Chain (..), noFaults)
 import Cardano.KERI.Deployment.SingularFunding (singularFundingRules)
-import Cardano.KERI.Deployment.TestNetworkTime (TestNetwork (..), testNetworkTime)
+import Cardano.KERI.Deployment.TestNetworkTime (TestNetwork (..), testNetworkTime, testTimeSource)
 import Cardano.KERI.Deployment.TransactionRuntime (TransactionRuntime (..), transactionId)
 import Cardano.Ledger.Address (Addr (..))
 import Cardano.Ledger.Allegra.Scripts (pattern RequireTimeStart)
@@ -68,14 +72,14 @@ import Cardano.Ledger.Api.PParams (
  )
 import Cardano.Ledger.Api.Tx (bodyTxL, mkBasicTx)
 import Cardano.Ledger.Api.Tx.Body (inputsTxBodyL, mkBasicTxBody, outputsTxBodyL)
-import Cardano.Ledger.Api.Tx.Out (TxOut, addrTxOutL, coinTxOutL, datumTxOutL, mkBasicTxOut, referenceScriptTxOutL, valueTxOutL)
+import Cardano.Ledger.Api.Tx.Out (TxOut, coinTxOutL, datumTxOutL, mkBasicTxOut, referenceScriptTxOutL, valueTxOutL)
 import Cardano.Ledger.BaseTypes (Network (..), ProtVer (..), StrictMaybe (..), TxIx (..), natVersion)
 import Cardano.Ledger.Binary (decodeFull')
 import Cardano.Ledger.Coin (Coin (..), CoinPerByte (..), compactCoinOrError)
 import Cardano.Ledger.Conway (ConwayEra)
 import Cardano.Ledger.Core (PParams, Script, fromNativeScript, ppMaxTxSizeL, ppProtocolVersionL)
 import Cardano.Ledger.Credential (Credential (..), StakeReference (..))
-import Cardano.Ledger.Hashes (ScriptHash (..), unsafeMakeSafeHash)
+import Cardano.Ledger.Hashes (ScriptHash (..), extractHash, unsafeMakeSafeHash)
 import Cardano.Ledger.Keys (KeyHash (..))
 import Cardano.Ledger.Mary.Value (AssetName (..), MaryValue (..), MultiAsset (..), PolicyID (..))
 import Cardano.Ledger.Plutus.Data (Datum (..), makeBinaryData)
@@ -89,10 +93,11 @@ import Cardano.Slotting.Slot (EpochNo (..), EpochSize (..))
 import Cardano.Slotting.Time (SystemStart (..), mkSlotLength)
 import Control.Exception (try)
 import Control.Monad (forM_)
-import Data.Aeson (Value (..), eitherDecodeStrict', object, withObject, (.!=), (.:), (.:?), (.=))
+import Control.Tracer (nullTracer)
+import Data.Aeson (Value (..), eitherDecodeStrict', encode, object, withObject, (.!=), (.:), (.:?), (.=))
 import Data.Aeson.Types (parseEither)
 import Data.Bifunctor (second)
-import Data.ByteArray.Encoding (Base (Base16), convertFromBase)
+import Data.ByteArray.Encoding (Base (Base16), convertFromBase, convertToBase)
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
 import Data.ByteString.Lazy qualified as LBS
@@ -101,27 +106,23 @@ import Data.Either (isLeft)
 import Data.Foldable (toList)
 import Data.Function ((&))
 import Data.IORef (IORef, modifyIORef', newIORef, readIORef)
-import Data.List (isSuffixOf, sort)
+import Data.List (isInfixOf, isSuffixOf, sort)
 import Data.List.NonEmpty qualified as NE
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (fromJust, isJust)
-import Data.Set (Set)
 import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Data.Time (UTCTime (..), addUTCTime, fromGregorian)
-import Data.Word (Word8)
+import Data.Word (Word32, Word8)
 import Lens.Micro ((.~), (^.))
 import Paths_cardano_keri (getDataFileName)
 import Singular.Provider.Koios.Client (
     Answer (..),
     ClientConfig (..),
-    ClientFailure (..),
-    FailureReason (..),
     Koios (..),
-    PageRefusal (..),
     RawRequest (..),
     Transport (..),
     defaultClientConfig,
@@ -151,10 +152,12 @@ import Singular.Provider.Koios.Wire (
     cliProtocolParamsRequest,
     tipRequest,
     txInfoRequest,
-    utxoInfoRequest,
  )
 import Singular.Provider.Koios.Wire qualified as Wire
-import Singular.Registry.LocalEvaluation (EvaluationFailure (..))
+import Singular.Registry.ChainedView (StagedTransaction (..))
+import Singular.Registry.Evidence (Evidenced (..), NoWitness, SessionBinding (..), SessionId (..))
+import Singular.Registry.LedgerProvider (HistoricalTransaction (..), HistoryBlock (..), HistoryStream (..), LedgerProvider (..), OutputQuery (..), Session (..), SubmitResult (..))
+import Singular.Registry.LedgerProvider qualified as Provider (HistoryFailure (..), Network (..), ReadFailure (..))
 import Singular.Registry.NetworkTime (
     NetworkTime,
     NetworkTimeFailure (..),
@@ -166,6 +169,19 @@ import System.Directory (listDirectory)
 import System.FilePath ((</>))
 import System.IO.Temp (withSystemTempDirectory)
 import Test.Hspec
+
+-- | An answer of the service with the status and headers given, as JSON.
+okJson :: Int -> [(Text, Text)] -> ByteString -> Client.Exchange
+okJson status headers body =
+    Client.singleExchange . Right $
+        Client.Answer
+            { Client.answerStatus = status
+            , Client.answerHeaders = ("content-type", "application/json") : headers
+            , Client.answerBody = body
+            }
+
+jsonBytes :: [Value] -> ByteString
+jsonBytes = LBS.toStrict . encode
 
 spec :: Spec
 spec = describe "the Koios reads of a registry runtime" $ do
@@ -206,20 +222,32 @@ outputsAtAddressSpec = describe "the outputs at an address" $ do
         readUtxosAt reads' addressA >>= (`shouldBe` [])
     it "are refused when the page says more exist than arrived, with Singular's class" $ do
         (reads', _) <- rigged [pagedFile (addressUtxosRequest [addressA]) "0-0/2" "address-utxos-incomplete.json"]
-        outcome <- try @KoiosFailure (readUtxosAt reads' addressA)
-        outcome `shouldBe` Left (KoiosCallFailed (ClientFailure CallAddressUtxos 1 (IncompletePage (RowsMissing 2 1))))
+        outcome <- try @SessionFailure (readUtxosAt reads' addressA)
+        shouldFailThrough CallAddressUtxos "IncompletePage" outcome
     it "are refused when the body does not decode, naming the call" $ do
         (reads', _) <- rigged [pagedFile (addressUtxosRequest [addressA]) "0-0/1" "address-utxos-undecodable.json"]
-        outcome <- try @KoiosFailure (readUtxosAt reads' addressA)
-        shouldFailWith CallAddressUtxos isUndecodable outcome
+        outcome <- try @SessionFailure (readUtxosAt reads' addressA)
+        shouldFailThrough CallAddressUtxos "Undecodable" outcome
     it "are refused as not recorded when no fixture answers the request" $ do
         (reads', _) <- rigged []
-        outcome <- try @KoiosFailure (readUtxosAt reads' addressA)
-        shouldFailWith CallAddressUtxos isNotRecorded outcome
+        outcome <- try @SessionFailure (readUtxosAt reads' addressA)
+        shouldFailThrough CallAddressUtxos "NotRecorded" outcome
     it "are refused by name when the answer holds an output at another address than the one asked" $ do
         (reads', _) <- rigged [pagedFile (addressUtxosRequest [addressA]) "0-1/2" "address-utxos-foreign.json"]
-        outcome <- try @KoiosFailure (readUtxosAt reads' addressA)
+        outcome <- try @SessionFailure (readUtxosAt reads' addressA)
         outcome `shouldBe` Left (OutputAtAnotherAddress (reference 0x11 1) (scriptAddress 0xb1))
+    it "are refused by name when the output at another address is one an earlier staged transaction of the run spends: the provider's own answer is checked before the staged view" $ do
+        time <- preprodTime
+        parameters <- preprodParameters
+        let elsewhere = (reference 0x11 1, mkBasicTxOut (scriptAddress 0xb1) (MaryValue (Coin 3_000_000) (MultiAsset Map.empty)))
+            staged = StagedTransaction{stagedBody = spendingInputs [fst elsewhere], stagedSpentOutputs = [elsewhere], stagedReferenceOutputs = []}
+            session =
+                stubSession parameters time $ \case
+                    AtAddress _ -> Right [elsewhere]
+                    other -> Left (Provider.BackendReadFailure ("the stub answers no " <> T.pack (show other)))
+            reads' = sessionReads (chainedOver (pure [staged]) (acquireLatest (stubProvider session) (Provider.Network 1))) (pure 0)
+        outcome <- try @SessionFailure (readUtxosAt reads' addressA)
+        outcome `shouldBe` Left (OutputAtAnotherAddress (fst elsewhere) (scriptAddress 0xb1))
 
 -- ---------------------------------------------------------------------
 -- The outputs under exact references
@@ -227,94 +255,100 @@ outputsAtAddressSpec = describe "the outputs at an address" $ do
 
 outputsUnderReferencesSpec :: Spec
 outputsUnderReferencesSpec = describe "the outputs under exact references" $ do
-    it "are the unspent ones only: a spent reference and an unknown one are absent from the answer" $ do
-        let asked = Set.fromList [reference 0x11 0, reference 0x11 1, reference 0x22 1, reference 0x33 0, reference 0x44 0]
-        (reads', _) <-
-            rigged
-                [ singleFile (utxoInfoRequest (Set.toList asked)) "utxo-info-mixed.json"
-                , singleFile (txInfoRequest [txIdOfByte 0x11, txIdOfByte 0x22]) "tx-info-two.json"
-                ]
-        found <- readOutputs reads' asked
-        found
-            `shouldBe` Map.fromList
-                [ (reference 0x11 0, plain 5_000_000)
-                , (reference 0x11 1, tokened)
-                , (reference 0x22 1, plain 3_000_000)
-                ]
-    it "ask nothing for no references" $ do
-        (reads', calls) <- rigged []
+    it "are the live ones, one read of each reference in order and no other query: three of five references are held" $ do
+        let held = Map.fromList [(reference 0x11 0, plain 5_000_000), (reference 0x11 1, tokened), (reference 0x22 1, plain 3_000_000)]
+            wanted = [reference 0x11 0, reference 0x11 1, reference 0x22 1, reference 0x33 0, reference 0x44 0]
+        (reads', asked, sessions) <- exactReads (pure held)
+        found <- readOutputs reads' (Set.fromList (reverse wanted))
+        found `shouldBe` held
+        readIORef asked >>= (`shouldBe` map AtTxIn wanted)
+        readIORef sessions >>= (`shouldBe` 1)
+    it "ask nothing for no references: no session is acquired" $ do
+        (reads', asked, sessions) <- exactReads (pure Map.empty)
         readOutputs reads' Set.empty >>= (`shouldBe` Map.empty)
-        readIORef calls >>= (`shouldBe` 0)
-    it "are refused when the answer names an unspent output its transaction does not have" $ do
-        let asked = Set.fromList [reference 0x55 2]
-        (reads', _) <-
-            rigged
-                [ singleFile (utxoInfoRequest (Set.toList asked)) "utxo-info-beyond.json"
-                , singleFile (txInfoRequest [txIdOfByte 0x55]) "tx-info-short.json"
-                ]
-        outcome <- try @KoiosFailure (readOutputs reads' asked)
-        outcome `shouldBe` Left (OutputMissingFromTransaction (reference 0x55 2))
-    it "are refused when the spent-or-not answer does not decode, naming the call" $ do
-        let asked = Set.fromList [reference 0x44 0]
-        (reads', _) <- rigged [singleFile (utxoInfoRequest (Set.toList asked)) "not-a-list.json"]
-        outcome <- try @KoiosFailure (readOutputs reads' asked)
-        shouldFailWith CallUtxoInfo isUndecodable outcome
-    it "are refused as not recorded when the producing transaction has no recording" $ do
-        let asked = Set.fromList [reference 0x66 0]
-        (reads', _) <- rigged [singleFile (utxoInfoRequest (Set.toList asked)) "utxo-info-orphan.json"]
-        outcome <- try @KoiosFailure (readOutputs reads' asked)
-        shouldFailWith CallTxInfo isNotRecorded outcome
-    it "are refused as not recorded when the spent-or-not answer has no recording" $ do
-        (reads', _) <- rigged []
-        outcome <- try @KoiosFailure (readOutputs reads' (Set.fromList [reference 0x77 0]))
-        shouldFailWith CallUtxoInfo isNotRecorded outcome
-    it "are refused as incomplete when the spent-or-not answer states more rows than it holds" $ do
-        let asked = Set.fromList [reference 0x11 0, reference 0x11 1]
-        (reads', _) <- rigged [singleFileRange (utxoInfoRequest (Set.toList asked)) "0-0/2" "utxo-info-partial.json"]
-        outcome <- try @KoiosFailure (readOutputs reads' asked)
-        shouldFailWith CallUtxoInfo isIncomplete outcome
-    it "are refused as incomplete when the service answers 206, whatever the range says" $ do
-        let asked = Set.fromList [reference 0x11 0]
-        (reads', _) <- rigged [singleFileStated (utxoInfoRequest (Set.toList asked)) 206 "0-0/*" "utxo-info-first.json"]
-        outcome <- try @KoiosFailure (readOutputs reads' asked)
-        shouldFailWith CallUtxoInfo isIncomplete outcome
-    it "are refused as incomplete when the range stated starts after the first row" $ do
-        let asked = Set.fromList [reference 0x11 0]
-        (reads', _) <- rigged [singleFileRange (utxoInfoRequest (Set.toList asked)) "1-1/*" "utxo-info-first.json"]
-        outcome <- try @KoiosFailure (readOutputs reads' asked)
-        shouldFailWith CallUtxoInfo isIncomplete outcome
-    it "are refused as incomplete when the range stated ends before the rows the answer holds" $ do
-        let asked = Set.fromList [reference 0x11 0, reference 0x11 1]
-        (reads', _) <- rigged [singleFileRange (utxoInfoRequest (Set.toList asked)) "0-0/*" "utxo-info-two-rows.json"]
-        outcome <- try @KoiosFailure (readOutputs reads' asked)
-        shouldFailWith CallUtxoInfo isIncomplete outcome
-    it "are read from an answer whose total the service does not state, which is not a partial answer" $ do
-        let asked = Set.fromList [reference 0x11 0]
-        (reads', _) <-
-            rigged
-                [ singleFileRange (utxoInfoRequest (Set.toList asked)) "0-0/*" "utxo-info-first.json"
-                , singleFile (txInfoRequest [txIdOfByte 0x11]) "tx-info-two.json"
-                ]
-        readOutputs reads' asked >>= (`shouldBe` Map.singleton (reference 0x11 0) (plain 5_000_000))
-    it "are refused by name when one reference is stated both spent and unspent" $ do
-        let asked = Set.fromList [reference 0x11 0]
-        (reads', _) <- rigged [singleFile (utxoInfoRequest (Set.toList asked)) "utxo-info-contradictory.json"]
-        outcome <- try @KoiosFailure (readOutputs reads' asked)
-        outcome `shouldBe` Left (ContradictorySpentStatus (reference 0x11 0))
-    it "are refused by name when the answer names a reference that was not asked" $ do
-        let asked = Set.fromList [reference 0x11 0]
-        (reads', _) <- rigged [singleFile (utxoInfoRequest (Set.toList asked)) "utxo-info-unasked.json"]
-        outcome <- try @KoiosFailure (readOutputs reads' asked)
-        outcome `shouldBe` Left (UnaskedReference (reference 0x22 1))
-    it "are refused by name when the answer for a transaction holds an output of another transaction" $ do
-        let asked = Set.fromList [reference 0x11 0]
-        (reads', _) <-
-            rigged
-                [ singleFile (utxoInfoRequest (Set.toList asked)) "utxo-info-first.json"
-                , singleFile (txInfoRequest [txIdOfByte 0x11]) "tx-info-foreign-output.json"
-                ]
-        outcome <- try @KoiosFailure (readOutputs reads' asked)
-        outcome `shouldBe` Left (OutputOfAnotherTransaction (txIdOfByte 0x11) (reference 0x22 0))
+        readIORef asked >>= (`shouldBe` [])
+        readIORef sessions >>= (`shouldBe` 0)
+    it "leave a reference the session names as missing out of the answer, whatever the reason: the output is spent, never existed, or its transaction lacks the index" $ do
+        (reads', asked, _) <- exactReads (pure Map.empty)
+        readOutputs reads' (Set.fromList [reference 0x55 2]) >>= (`shouldBe` Map.empty)
+        readIORef asked >>= (`shouldBe` [AtTxIn (reference 0x55 2)])
+    it "are refused, naming the failure, when the session fails the read of one reference for another reason than a missing output (the control of the one above)" $ do
+        time <- preprodTime
+        parameters <- preprodParameters
+        let conflict = reference 0x44 0
+            session =
+                stubSession parameters time $ \case
+                    AtTxIn r | r == conflict -> Left (Provider.ConflictingOutput r)
+                    AtTxIn r -> Left (Provider.MissingOutput r)
+                    other -> Left (Provider.BackendReadFailure ("the stub answers no " <> T.pack (show other)))
+            reads' = sessionReads (\body -> body session) (pure 0)
+        outcome <- try @SessionFailure (readOutputs reads' (Set.fromList [reference 0x11 0, conflict]))
+        outcome `shouldBe` Left (ProviderReadFailed (Provider.ConflictingOutput conflict))
+    it "reach a booking as the refusal reference-outputs-missing, naming the reference, when the provider holds the producing transaction of a published output without that index, and nothing is sent" $ do
+        world <- newAttestedWorld 1_000
+        export <- loadExport "kli-export-single.cesr"
+        let gone = txInOfReference (scriptOutput (recordApplication (deployedRecord (worldDeployed world))))
+            TxIn producer (TxIx index) = gone
+            hexOf (TxId h) = TE.decodeUtf8 (convertToBase Base16 (hashToBytes (extractHash h)))
+            -- the provider's answer for the producing transaction: it holds the transaction, and one output only, at the index after the one asked
+            transactionAnswer =
+                jsonBytes
+                    [ object
+                        [ "tx_hash" .= hexOf producer
+                        , "block_height" .= (3_999_002 :: Integer)
+                        , "block_hash" .= T.replicate 64 "9"
+                        , "absolute_slot" .= (68_000_040 :: Integer)
+                        , "valid_contract" .= True
+                        , "inputs" .= ([] :: [Value])
+                        , "outputs"
+                            .= [ object
+                                    [ "tx_hash" .= hexOf producer
+                                    , "tx_index" .= (fromIntegral index + 1 :: Integer)
+                                    , "payment_addr" .= object ["bech32" .= ("addr_test1wzs6rgdp5xs6rgdp5xs6rgdp5xs6rgdp5xs6rgdp5xs6rggqxgwml" :: Text), "cred" .= ("00" :: Text)]
+                                    , "value" .= ("1000000" :: Text)
+                                    , "stake_addr" .= Null
+                                    , "datum_hash" .= Null
+                                    , "inline_datum" .= Null
+                                    , "reference_script" .= Null
+                                    , "asset_list" .= ([] :: [Value])
+                                    ]
+                               ]
+                        ]
+                    ]
+        (throughProvider, providerCalls) <- rigged [singleBytes (txInfoRequest [producer]) transactionAnswer]
+        (throughWorld, _, _) <- exactReads (chainOutputs <$> readIORef (worldChain world))
+        -- every other reference is answered from the world's chain, as the session of a node would; the published output is asked of the provider
+        let outputsOfRun refs = do
+                held <- readOutputs throughWorld (Set.delete gone refs)
+                asked <- readOutputs throughProvider (Set.intersection (Set.singleton gone) refs)
+                pure (Map.union held asked)
+        sent0 <- submissionsMade world
+        outcome <- registerRegistration ((runtimeOf noFaults world){rtOutputs = outputsOfRun}) (\_ -> pure ()) (registerRequestOf world export)
+        outcome `shouldBe` Left (RegisterRefused (ReferenceOutputsMissing [gone]))
+        readIORef providerCalls >>= (`shouldBe` 1)
+        submissionsMade world >>= (`shouldBe` sent0)
+
+{- | The reads over a session that holds what the action gives it: the queries it is asked, in order, and the number of sessions acquired. An exact
+reference it does not hold is answered as a missing output.
+-}
+exactReads :: IO (Map TxIn (TxOut ConwayEra)) -> IO (SessionReads, IORef [OutputQuery], IORef Int)
+exactReads chainNow = do
+    time <- preprodTime
+    parameters <- preprodParameters
+    asked <- newIORef []
+    sessions <- newIORef (0 :: Int)
+    let session =
+            (stubSession parameters time (const (Left (Provider.BackendReadFailure "the outputs are read from the chain the test holds"))))
+                { outputs = \query -> do
+                    modifyIORef' asked (<> [query])
+                    chain <- chainNow
+                    pure $ case query of
+                        AtTxIn r -> maybe (Left (Provider.MissingOutput r)) (\out -> Right (Evidenced [(r, out)] Nothing)) (Map.lookup r chain)
+                        other -> Left (Provider.BackendReadFailure ("the stub answers no " <> T.pack (show other)))
+                }
+        acquired :: Acquire
+        acquired body = modifyIORef' sessions (+ 1) >> body session
+    pure (sessionReads acquired (pure 0), asked, sessions)
 
 -- ---------------------------------------------------------------------
 -- The protocol parameters
@@ -336,12 +370,12 @@ protocolParametersSpec = describe "the protocol parameters" $ do
         parameters ^. ppMinPoolCostL `shouldBe` Coin 75_000_000
     it "are refused when the body does not decode, naming the call" $ do
         (reads', _) <- rigged [singleBytes cliProtocolParamsRequest "{\"protocolVersion\": 11}"]
-        outcome <- try @KoiosFailure (readProtocolParameters reads')
-        shouldFailWith CallCliProtocolParams isUndecodable outcome
+        outcome <- try @SessionFailure (readProtocolParameters reads')
+        shouldFailThrough CallCliProtocolParams "Undecodable" outcome
     it "are refused as not recorded when no fixture answers the request" $ do
         (reads', _) <- rigged []
-        outcome <- try @KoiosFailure (readProtocolParameters reads')
-        shouldFailWith CallCliProtocolParams isNotRecorded outcome
+        outcome <- try @SessionFailure (readProtocolParameters reads')
+        shouldFailThrough CallCliProtocolParams "NotRecorded" outcome
 
 -- ---------------------------------------------------------------------
 -- The observation
@@ -400,7 +434,7 @@ subSecondSpec = describe "the observation of a network whose slots are shorter t
                         , "block_time" .= stated start
                         ]
                 transport = Client.Transport $ \_ -> pure (okJson 200 [] (jsonBytes [row]))
-            (,) start <$> try @KoiosFailure (readObservation (koiosReads (Koios defaultClientConfig transport) time (pure 0)))
+            (,) start <$> try @SessionFailure (readsOver (Koios defaultClientConfig transport) (testTimeSource network) 42 (pure 0) >>= readObservation)
     forM_ [100 .. 109 :: Integer] $ \slot ->
         it ("takes the tip of slot " <> show slot <> ", which starts " <> show ((slot - 100) * 100) <> " ms into its second, as the second the provider states") $ do
             (start, outcome) <- observeAt slot (`div` 1_000)
@@ -430,18 +464,16 @@ observationSpec = describe "the observation" $ do
         observed <- readObservation reads'
         readIORef readings >>= (`shouldBe` 1)
         obsClockMs observed `shouldBe` tipStart + 1_000
-    it "carries a clock beyond the horizon as it is, and the window rules refuse it by name" $ do
+    it "carries a clock beyond the horizon as it is, and the booking window follows the tip" $ do
         let clock = tipStart + 500_000_000
-            deadline = clock + 1_000_000
         (reads', _) <- riggedAt (pure clock) [singleFile tipRequest "tip.json"]
         observed <- readObservation reads'
         obsClockMs observed `shouldBe` clock
         obsHorizonSlot observed `shouldBe` SlotNo (fromInteger lastConvertible)
-        foldWindow observed 5_000 deadline `shouldBe` Left (NoIntervalYet deadline clock)
         fmap upperSlot (bookingWindow observed 5_000) `shouldBe` Just (SlotNo (fromInteger tipSlot + 5))
     it "is refused when the tip's block time is not the start of its slot in the pinned network time" $ do
         (reads', _) <- riggedAt (pure tipStart) [singleFile tipRequest "tip-time-disagrees.json"]
-        outcome <- try @KoiosFailure (readObservation reads')
+        outcome <- try @SessionFailure (readObservation reads')
         outcome `shouldBe` Left (TipTimeDisagrees 1_724_457_601_000 tipStart)
     it "reads slot zero as a slot of the first era, with the length of its own" $ do
         (reads', _) <- riggedAt (pure 1_654_041_600_000) [singleFile tipRequest "tip-slot-zero.json"]
@@ -456,12 +488,12 @@ observationSpec = describe "the observation" $ do
                 }
     it "is refused when the tip does not decode, naming the call" $ do
         (reads', _) <- riggedAt (pure tipStart) [singleFile tipRequest "tip-undecodable.json"]
-        outcome <- try @KoiosFailure (readObservation reads')
-        shouldFailWith CallTip isUndecodable outcome
+        outcome <- try @SessionFailure (readObservation reads')
+        shouldFailThrough CallTip "Undecodable" outcome
     it "is refused as not recorded when no fixture answers the tip" $ do
         (reads', _) <- riggedAt (pure tipStart) []
-        outcome <- try @KoiosFailure (readObservation reads')
-        shouldFailWith CallTip isNotRecorded outcome
+        outcome <- try @SessionFailure (readObservation reads')
+        shouldFailThrough CallTip "NotRecorded" outcome
     it "is built on network time that refuses bytes other than the pinned ones" $ do
         TimeSource manifest genesis eras <- preprodSource
         either Just (const Nothing) (validateNetworkTime 1 manifest genesis (BS.cons 0 eras))
@@ -477,7 +509,7 @@ evaluationSpec = describe "the evaluation of a transaction" $ do
         (tx, chainBefore, scripted) <- bookingTransaction
         time <- preprodTime
         parameters <- preprodParameters
-        local <- evaluateLocally time (pure parameters) (resolveFrom chainBefore) tx
+        local <- evaluateOver parameters time chainBefore tx
         Map.keysSet local `shouldBe` Map.keysSet scripted
         Map.null local `shouldBe` False
         let ExUnits maxMem maxSteps = parameters ^. ppMaxTxExUnitsL
@@ -493,7 +525,7 @@ evaluationSpec = describe "the evaluation of a transaction" $ do
         (tx, chainBefore, _) <- bookingTransaction
         time <- preprodTime
         parameters <- preprodParameters
-        local <- evaluateLocally time (pure parameters) (resolveFrom chainBefore) tx
+        local <- evaluateOver parameters time chainBefore tx
         let independent =
                 evalTxExUnits
                     parameters
@@ -502,43 +534,69 @@ evaluationSpec = describe "the evaluation of a transaction" $ do
                     (fixedEpochInfo (EpochSize 432_000) (mkSlotLength 1))
                     shiftedSystemStart
         Map.map (either show show) local `shouldBe` Map.map (either show show) independent
-    it "is refused by name when an input of the transaction is not among the resolved outputs" $ do
+    it "is refused by the session's own name when an input of the transaction is not among the outputs the session holds" $ do
         (tx, chainBefore, _) <- bookingTransaction
         time <- preprodTime
         parameters <- preprodParameters
         let missing = Set.findMin (Map.keysSet chainBefore `Set.intersection` (tx ^. bodyTxL . inputsTxBodyL))
-        outcome <- try @KoiosFailure (evaluateLocally time (pure parameters) (resolveFrom (Map.delete missing chainBefore)) tx)
-        outcome `shouldBe` Left (EvaluationRefused (MissingEvaluationInputs (Set.singleton missing)))
+        outcome <- try @SessionFailure (evaluateOver parameters time (Map.delete missing chainBefore) tx)
+        outcome `shouldBe` Left (ProviderReadFailed (Provider.MissingOutput missing))
     it "is refused when the protocol parameters are of another protocol major than the pinned one" $ do
         (tx, chainBefore, _) <- bookingTransaction
         time <- preprodTime
         parameters <- preprodParameters
         let older = parameters & ppProtocolVersionL .~ ProtVer (natVersion @10) 0
-        outcome <- try @KoiosFailure (evaluateLocally time (pure older) (resolveFrom chainBefore) tx)
+        outcome <- try @SessionFailure (evaluateOver older time chainBefore tx)
         outcome `shouldBe` Left (NetworkTimeRefused (EraBeyondPinned 11 10))
-    it "reads its inputs through the client: an input Koios does not hold unspent refuses the evaluation" $ do
-        let tx = spending [reference 0x44 0]
-        (reads', _) <-
-            rigged
-                [ recordedOf CallCliProtocolParams
-                , singleBytes (utxoInfoRequest [reference 0x44 0]) "[]"
-                ]
-        outcome <- try @KoiosFailure (readEvaluation reads' tx)
-        outcome `shouldBe` Left (EvaluationRefused (MissingEvaluationInputs (Set.singleton (reference 0x44 0))))
-    it "reads its inputs through the client: a transaction without scripts has no purpose to answer" $ do
-        let tx = spending [reference 0x11 0]
-        (reads', _) <-
-            rigged
-                [ recordedOf CallCliProtocolParams
-                , singleFile (utxoInfoRequest [reference 0x11 0]) "utxo-info-first.json"
-                , singleFile (txInfoRequest [txIdOfByte 0x11]) "tx-info-two.json"
-                ]
-        readEvaluation reads' tx >>= (`shouldBe` Map.empty)
+    it "reads its inputs through the session: an input just spent refuses the evaluation by the session's name for it" $ do
+        time <- preprodTime
+        parameters <- preprodParameters
+        outcome <- try @SessionFailure (evaluateOver parameters time Map.empty (spending [reference 0x44 0]))
+        outcome `shouldBe` Left (ProviderReadFailed (Provider.MissingOutput (reference 0x44 0)))
+    it "reads its inputs through the session: a transaction without scripts has no purpose to answer" $ do
+        time <- preprodTime
+        parameters <- preprodParameters
+        evaluateOver parameters time (Map.singleton (reference 0x11 0) (plain 5_000_000)) (spending [reference 0x11 0])
+            >>= (`shouldBe` Map.empty)
   where
     -- the time of a slot after the first four epochs of 20 s slots is the genesis start plus the
     -- 1,641,600 s those epochs add (86,400 slots of 20 s, less 86,400 slots of 1 s)
     shiftedSystemStart = SystemStart (addUTCTime 1_641_600 (UTCTime (fromGregorian 2022 6 1) 0))
-    spending inputs = mkBasicTx (mkBasicTxBody & inputsTxBodyL .~ Set.fromList inputs) :: ConwayTx
+    spending = spendingInputs
+
+{- | The evaluation of a transaction as the reads make it: through a session that holds the parameters and the pinned network time given and the outputs
+of this chain, and answers an exact reference it does not hold as Singular's provider does, by naming it missing.
+-}
+evaluateOver :: PParams ConwayEra -> NetworkTime -> Map TxIn (TxOut ConwayEra) -> ConwayTx -> IO (EvaluateTxResult ConwayEra)
+evaluateOver parameters time chain =
+    readEvaluation (sessionReads (\body -> body (stubSession parameters time answer)) (pure 0))
+  where
+    answer = \case
+        AtTxIn reference' -> maybe (Left (Provider.MissingOutput reference')) (\out -> Right [(reference', out)]) (Map.lookup reference' chain)
+        AnyOf queries -> concat <$> traverse answer (NE.toList queries)
+        other -> Left (Provider.BackendReadFailure ("the stub session answers no " <> T.pack (show other)))
+
+-- | A session that holds only what a test gives it: the parameters, the pinned network time and the outputs a query asks for.
+stubSession :: PParams ConwayEra -> NetworkTime -> (OutputQuery -> Either Provider.ReadFailure [(TxIn, TxOut ConwayEra)]) -> Session NoWitness IO
+stubSession parameters time answer =
+    Session
+        { sessionNetwork = Provider.Network 1
+        , sessionId = SessionId "stub"
+        , sessionBinding = Unbound
+        , sessionTracer = nullTracer
+        , sessionEvaluated = \_ -> pure ()
+        , servedNetwork = pure (Right (Evidenced (Provider.Network 1) Nothing))
+        , outputs = pure . fmap (`Evidenced` Nothing) . answer
+        , protocolParameters = pure (Right (Evidenced parameters Nothing))
+        , tipObservation = unavailable
+        , networkTime = pure (Right (Evidenced time Nothing))
+        , scriptRegistered = const unavailable
+        , mintRecord = const unavailable
+        , history = \_ _ -> pure (Left (Provider.HistoryReadFailure (Provider.BackendReadFailure "the stub holds no history")))
+        , inclusion = const unavailable
+        }
+  where
+    unavailable = pure (Left (Provider.BackendReadFailure "the stub session holds nothing else"))
 
 {- | A booking of the registry, built over the world of the booking specs with its
 clock taken from a fixed observation of the preprod tip (the one the first tip
@@ -578,9 +636,6 @@ bookingTransaction = do
     scripted <- trEvaluate (rtTransactions runtime) booking
     pure (booking, beforeBooking, scripted)
 
-resolveFrom :: Map TxIn (TxOut ConwayEra) -> Set TxIn -> IO (Map TxIn (TxOut ConwayEra))
-resolveFrom world wanted = pure (Map.restrictKeys world wanted)
-
 -- ---------------------------------------------------------------------
 -- Recordings and the rig
 -- ---------------------------------------------------------------------
@@ -598,14 +653,6 @@ fixtureBody name = getDataFileName ("deployment-test/fixtures/koios/" <> name) >
 -- | An unpaged request answered by a hand-written file.
 singleFile :: Request a -> FilePath -> IO Recording
 singleFile req name = Recording (rawRequest req) 200 [] <$> fixtureBody name
-
--- | An unpaged request answered by a hand-written file, with the range the service states.
-singleFileRange :: Request a -> Text -> FilePath -> IO Recording
-singleFileRange req range name = Recording (rawRequest req) 200 [("content-range", range)] <$> fixtureBody name
-
--- | An unpaged request answered with a status and a range by a hand-written file.
-singleFileStated :: Request a -> Int -> Text -> FilePath -> IO Recording
-singleFileStated req status range name = Recording (rawRequest req) status [("content-range", range)] <$> fixtureBody name
 
 -- | An unpaged request answered by these bytes.
 singleBytes :: Request a -> ByteString -> IO Recording
@@ -646,20 +693,21 @@ fixtureOf (Recording raw status headers body) =
         }
 
 -- | The reads over a client answering from these recordings, and how many requests it saw.
-riggedAt :: IO Integer -> [IO Recording] -> IO (KoiosReads, IORef Int)
+riggedAt :: IO Integer -> [IO Recording] -> IO (SessionReads, IORef Int)
 riggedAt = riggedWith defaultClientConfig
 
 -- | The same over pages of a stated size.
-riggedPaged :: Int -> [IO Recording] -> IO (KoiosReads, IORef Int)
+riggedPaged :: Int -> [IO Recording] -> IO (SessionReads, IORef Int)
 riggedPaged size = riggedWith defaultClientConfig{pageSize = size} (pure tipStart)
 
-riggedWith :: ClientConfig -> IO Integer -> [IO Recording] -> IO (KoiosReads, IORef Int)
+riggedWith :: ClientConfig -> IO Integer -> [IO Recording] -> IO (SessionReads, IORef Int)
 riggedWith config clock makers = do
     recordings <- sequence makers
-    time <- preprodTime
     calls <- newIORef 0
     let counting = countedTransport calls (map fixtureOf recordings)
-    pure (koiosReads (Koios config counting) time clock, calls)
+    source <- preprodSource
+    reads' <- readsOver (Koios config counting) source 1 clock
+    pure (reads', calls)
 
 -- | A transport answering from these fixtures, counting the requests it sees.
 countedTransport :: IORef Int -> [Fixture] -> Transport IO
@@ -668,20 +716,8 @@ countedTransport calls fixtures =
   where
     base = recordedTransport (FixtureSet "test" fixtures)
 
-rigged :: [IO Recording] -> IO (KoiosReads, IORef Int)
+rigged :: [IO Recording] -> IO (SessionReads, IORef Int)
 rigged = riggedAt (pure tipStart)
-
-shouldFailWith :: Call -> (FailureReason -> Bool) -> Either KoiosFailure a -> Expectation
-shouldFailWith call wanted = \case
-    Left (KoiosCallFailed (ClientFailure failed attempts reason))
-        | failed == call && attempts == 1 && wanted reason -> pure ()
-    Left other -> expectationFailure ("another failure: " <> show other)
-    Right _ -> expectationFailure "no failure"
-
-isUndecodable, isNotRecorded, isIncomplete :: FailureReason -> Bool
-isIncomplete = \case IncompletePage _ -> True; _ -> False
-isUndecodable = \case Undecodable _ -> True; _ -> False
-isNotRecorded = \case NotRecorded _ -> True; _ -> False
 
 preprodSource :: IO TimeSource
 preprodSource = loadPinnedSource 1 Nothing >>= either (fail . show) pure
@@ -765,12 +801,13 @@ recordedFixtureAt bech32 = do
     asked = JsonBody (object ["_addresses" .= [bech32], "_extended" .= True])
 
 -- | The reads over a client answering from every recording, and how many requests it saw.
-riggedRecorded :: IO Integer -> IO (KoiosReads, IORef Int)
+riggedRecorded :: IO Integer -> IO (SessionReads, IORef Int)
 riggedRecorded clock = do
     set <- recordedSet
-    time <- preprodTime
     calls <- newIORef 0
-    pure (koiosReads (Koios defaultClientConfig (countedTransport calls (setFixtures set))) time clock, calls)
+    source <- preprodSource
+    reads' <- readsOver (Koios defaultClientConfig (countedTransport calls (setFixtures set))) source 1 clock
+    pure (reads', calls)
 
 -- | The client over every recording, for the calls the reads do not make.
 recordedClient :: IO (Koios IO)
@@ -993,18 +1030,9 @@ outputs under exact references runs end to end on recorded answers over the two
 references of that pair; the first spent-or-not answer is checked at the client.
 -}
 recordedReferencesSpec :: Spec
-recordedReferencesSpec = describe "the spent-or-not and transaction answers recorded from preprod" $ do
+recordedReferencesSpec = describe "the spent-or-not and transaction answers Singular's client reads, recorded from preprod" $ do
     let first' = txInOf "5c98bb45cc3e0879a63aa5807dff7f3809ae934ccbcac54f547c189bb4e8701c" 0
         second' = txInOf "c1ebe8b9a69160a04a9e490d4ab1149882f945774fba0cffac2dec7e6886b26f" 0
-        third' = txInOf "967b86211ab7c80876ae4b6bec0e478dd92a98f14d5c3d751a99ad01c04654d4" 0
-        publisher = Addr Testnet (KeyHashObj (KeyHash (hashOfHex "8883cdb714313b7ac38246c1dd8d6fc3f804f153c1f1c4ca38561ba0"))) StakeRefNull
-    it "are the outputs under exact references, whole: two unspent references and the transactions that made them" $ do
-        (reads', calls) <- riggedRecorded (pure recordedTipStart)
-        found <- readOutputs reads' (Set.fromList [first', third'])
-        Map.keys found `shouldBe` [first', third']
-        [(out ^. addrTxOutL, shapeOf out) | out <- Map.elems found]
-            `shouldBe` replicate 2 (publisher, Shape 100_000_000 [] NoDatum True)
-        readIORef calls >>= (`shouldBe` 2)
     it "state the two references of the other spent-or-not answer unspent" $ do
         client <- recordedClient
         Client.utxoInfo client (first' NE.:| [second'])
@@ -1100,3 +1128,33 @@ ledgerOutput address Shape{..} =
             | (policy, name, quantity) <- shAssets
             ]
     hashOfBytes = fromJust . hashFromBytes
+
+{- | The reads over a client, whose provider is also the way to the tip, the parameters and the pinned time: the sessions the reads are made through
+are of the same transport, so a recording or a counter sees every request.
+-}
+readsOver :: Koios IO -> TimeSource -> Word32 -> IO Integer -> IO SessionReads
+readsOver client source magic clock = do
+    provider <- openProvider client source (Provider.Network magic)
+    pure (sessionReads (acquireLatest provider (Provider.Network magic)) clock)
+
+{- | A read made through the provider's session stops with the failure the session names, whose text is the client's own failure: the call that failed
+and why. The class of the failure is what the text says.
+-}
+shouldFailThrough :: Call -> String -> Either SessionFailure a -> Expectation
+shouldFailThrough call reason = \case
+    Left (ProviderReadFailed (Provider.BackendReadFailure said))
+        | show call `isInfixOf` T.unpack said && reason `isInfixOf` T.unpack said -> pure ()
+    Left other -> expectationFailure ("another failure: " <> show other)
+    Right _ -> expectationFailure "no failure"
+
+-- | A transaction that spends these outputs and has no other part.
+spendingInputs :: [TxIn] -> ConwayTx
+spendingInputs inputs = mkBasicTx (mkBasicTxBody & inputsTxBodyL .~ Set.fromList inputs)
+
+-- | A provider whose only session is this one.
+stubProvider :: Session NoWitness IO -> LedgerProvider NoWitness IO
+stubProvider session =
+    LedgerProvider
+        { acquire = \_ body -> Right <$> body session
+        , submitTx = \_ _ -> pure (SubmitFailed "the stub provider submits nothing")
+        }

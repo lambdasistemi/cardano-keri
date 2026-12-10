@@ -48,7 +48,7 @@ module E2E.Checkpoint.Scenarios (
 ) where
 
 import Cardano.Crypto.Hash (hashToBytes)
-import Cardano.KERI.AID.Application (RegistrationData (..), RegistryIdentity (..), activeTokenName)
+import Cardano.KERI.AID.Application (RegistrationData (..), RegistryIdentity (..))
 import Cardano.KERI.AID.Checkpoint.Advance (
     AdvanceEvidence (..),
     advancePredicate,
@@ -61,13 +61,14 @@ import Cardano.KERI.AID.Checkpoint.Freeze (FreezeSettlement (..), freezeSettleme
 import Cardano.KERI.AID.Checkpoint.FreezeBond (Role (..))
 import Cardano.KERI.AID.Checkpoint.Value (RotationSettlement (..), checkpointMinAda, heldValue, rotationSettlement)
 import Cardano.KERI.AID.E2E.Datum (extractDatum)
+import Cardano.KERI.AID.E2E.RegistrationFold (FoldBuildError (..))
+import Cardano.KERI.AID.E2E.RegistrationFold qualified as RegFold
 import Cardano.KERI.Deployment.KEL (InceptionExport (..))
 import Cardano.KERI.Deployment.Registry (registryInitialFloor)
-import Cardano.KERI.Deployment.Registry.Transaction.Fold qualified as Tx
 import Cardano.KERI.Deployment.Registry.Transaction.Register qualified as Tx
 import Cardano.KERI.Deployment.Registry.Transaction.Registration (Booking (..))
 import Cardano.KERI.Deployment.Registry.Transaction.Registration qualified as Tx
-import Cardano.KERI.Deployment.Registry.Transaction.Types (ValidityPlan (..))
+import Cardano.KERI.Deployment.Registry.Transaction.Types (ValidityPlan (..), activeTokenName)
 import Cardano.KERI.Deployment.Registry.Transaction.Types qualified as Tx
 import Cardano.Ledger.Address (Addr (..))
 import Cardano.Ledger.Alonzo.PParams (ppCostModelsL)
@@ -86,6 +87,7 @@ import Cardano.Node.Client.E2E.Setup (addKeyWitness, genesisSignKey)
 import Cardano.Node.Client.Ledger (ConwayTx)
 import Cardano.Node.Client.Provider (Provider (..), SlotNo (..))
 import Cardano.Node.Client.Submitter (SubmitResult (..), Submitter (..))
+import Control.Exception (throwIO)
 import Control.Monad (unless, when)
 import Data.ByteString (ByteString)
 import Data.ByteString.Char8 qualified as B8
@@ -1261,22 +1263,31 @@ buildFoldTx env request budgets = do
     payer <- payerOf env (foldParty request)
     stateUtxo <- maybe (currentState env) pure (foldState request)
     references <- registryReferences env
-    unwrapBuild
-        ( Tx.foldRegistration
+    unwrapFold
+        ( RegFold.foldRegistration
             params
             (deploymentOf env)
             references
-            Tx.FoldPlan
-                { Tx.foldRequest = bookingOutput (foldBooking request)
-                , Tx.foldBooked = bookingRecord (foldBooking request)
-                , Tx.foldRegistered = foldRegistered request
-                , Tx.foldTerminated = foldTerminated request
-                , Tx.foldState = stateUtxo
-                , Tx.foldValidity = foldValidity request
-                , Tx.foldPayer = payer
+            RegFold.FoldPlan
+                { RegFold.foldRequest = bookingOutput (foldBooking request)
+                , RegFold.foldBooked = bookingRecord (foldBooking request)
+                , RegFold.foldRegistered = foldRegistered request
+                , RegFold.foldTerminated = foldTerminated request
+                , RegFold.foldState = stateUtxo
+                , RegFold.foldValidity = foldValidity request
+                , RegFold.foldPayer = payer
                 }
             budgets
         )
+
+{- | The result of the devnet's registration fold builder, or its failure thrown: a refused fold is
+thrown as the refusal the journeys name.
+-}
+unwrapFold :: Either FoldBuildError a -> IO a
+unwrapFold = \case
+    Right result -> pure result
+    Left (FoldRefusedBy refusal) -> throwIO refusal
+    Left (FoldBuildFailed failure) -> fail (show failure)
 
 -- | The state output of the registry, as the chain holds it now.
 currentState :: CheckpointEnv -> IO (TxIn, TxOut ConwayEra)

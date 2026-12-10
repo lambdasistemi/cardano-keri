@@ -19,6 +19,9 @@ import Control.Exception (IOException, bracket, try)
 import Data.ByteString qualified as BS
 import Data.ByteString.Char8 qualified as B8
 import Data.Either (fromLeft)
+import Data.Text qualified as T
+import Data.Text.Encoding (decodeUtf8With)
+import Data.Text.Encoding.Error (lenientDecode)
 import GHC.IO.Handle (hDuplicate, hDuplicateTo)
 import System.Exit (ExitCode (..))
 import System.IO (BufferMode (..), Handle, hClose, hFlush, hSetBuffering, stderr, stdout)
@@ -41,7 +44,8 @@ capturingLive handle action =
                 (\_ -> hFlush handle >> hDuplicateTo saved handle >> hClose saved >> hSetBuffering handle LineBuffering)
                 (const (action (readRaw path)))
         hClose file
-        text <- readFile path
+        -- what a command printed is bytes of UTF-8, whatever the locale of the process that reads it
+        text <- T.unpack . decodeUtf8With lenientDecode <$> BS.readFile path
         length text `seq` pure (outcome, text)
 
 readRaw :: FilePath -> IO String

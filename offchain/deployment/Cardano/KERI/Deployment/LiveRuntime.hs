@@ -3,18 +3,18 @@
 
 {- |
 Module      : Cardano.KERI.Deployment.LiveRuntime
-Description : N2C query/submission composition (#257: no Koios dependency)
+Description : N2C query/submission composition (#257: no concrete-provider dependency)
 
 The public deployment commands resolve caller-supplied candidate identities
 through LocalStateQuery, build and evaluate with the node's current protocol
 parameters, sign in process, and submit through LocalTxSubmission.
 
 No address-wide N2C query is used here. The chain-query composition moved
-this module's former Koios-calling functions
+this module's former remote-provider functions
 (@indexedFundingUtxos@\/@transactionSettled@\/@awaitTransaction@) to
-"Cardano.KERI.ChainQuery.Koios" and its callers to the chain-query algebra;
+the remote provider's chain-query interpreter and its callers to the chain-query algebra;
 'withLiveContext' now takes the transaction-observation capability as a
-parameter instead of constructing it from embedded Koios settings, so this
+parameter instead of constructing it from embedded provider settings, so this
 component keeps no concrete-provider dependency.
 -}
 module Cardano.KERI.Deployment.LiveRuntime (
@@ -27,7 +27,6 @@ module Cardano.KERI.Deployment.LiveRuntime (
     resolveOutput,
     resolveTxIns,
     decodePaymentAddress,
-    rewardAccountRegistered,
 ) where
 
 import Cardano.Crypto.DSIGN.Class (deriveVerKeyDSIGN)
@@ -37,7 +36,6 @@ import Cardano.KERI.Deployment.TransactionRuntime (
     signWithPaymentKey,
  )
 import Cardano.Ledger.Address (
-    AccountAddress (..),
     Addr (..),
     decodeAddr,
  )
@@ -108,8 +106,8 @@ data LiveResources = LiveResources
 
 {- | Open one multiplexed LSQ\/LocalTxSubmission connection for an
 operation. @observeTransaction@ is the post-submit settlement capability;
-the caller constructs it (e.g. from
-'Cardano.KERI.ChainQuery.Koios' at the composition layer) since this
+the caller constructs it (e.g. from the
+remote provider's chain-query interpreter at the composition layer) since this
 component owns no concrete-provider dependency.
 -}
 withLiveContext :: LiveConfig -> (TxId -> IO ()) -> (LiveContext -> IO a) -> IO a
@@ -281,10 +279,3 @@ decodePaymentAddress encoded = do
         Addr Testnet _ _ -> Right address
         Addr Mainnet _ _ -> Left "funding address belongs to mainnet"
         AddrBootstrap{} -> Left "funding address is a Byron address"
-
-rewardAccountRegistered :: LiveContext -> AccountAddress -> IO Bool
-rewardAccountRegistered context account =
-    Map.member account
-        <$> queryRewardAccounts
-            (liveProvider context)
-            (Set.singleton account)

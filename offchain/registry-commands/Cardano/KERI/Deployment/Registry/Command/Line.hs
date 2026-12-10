@@ -16,9 +16,11 @@ module Cardano.KERI.Deployment.Registry.Command.Line (
     Verb (..),
     verbName,
     RegistryLine (..),
+    RegistryRequest (..),
     readRegistryLine,
     readRegistryLineFrom,
     readRegistryLineIn,
+    readRegistryRequestIn,
     ckeriBinary,
     retiredSources,
     refusalLines,
@@ -36,17 +38,18 @@ import Cardano.KERI.Deployment.Registry.Command.Fold (RegistryFoldSettings (..))
 import Cardano.KERI.Deployment.Registry.Command.Register (RegistryRegisterSettings (..))
 import Cardano.KERI.Deployment.Registry.Command.Return (RegistryReturnSettings (..))
 import Cardano.KERI.Deployment.Registry.Provider (networkTimeNeedsValue, nonEmptyDirectory)
+import Cardano.KERI.Deployment.Registry.Write (terminalTraceLevel)
 import Cardano.Ledger.Address (Addr (..))
 import Cardano.Ledger.BaseTypes (Network (..))
 import Control.Monad (forM_, join, unless, when)
 import Data.Bifunctor (first)
 import Data.Either (fromRight)
 import Data.List ((\\))
-import Data.Maybe (fromMaybe, mapMaybe)
+import Data.Maybe (fromMaybe, isJust, mapMaybe)
 import Data.Text qualified as T
-import Data.Version (makeVersion)
+import Paths_cardano_keri (version)
 import Singular.CLI.Command (CLIError (..), InvocationBinary (..), loadInvocationSourcesFor, readInvocationFrom, refusalHint, renderCLIError)
-import Singular.CLI.Declared (blueprint, nodeShape, registryShape, signerShape)
+import Singular.CLI.Declared (blueprint, nodeShape, registryShape, signerShape, traceFormat, traceLevel, traceTo)
 import Singular.CLI.FlagGroup (
     Signer (..),
     commonFlagGroup,
@@ -56,17 +59,23 @@ import Singular.CLI.FlagGroup (
     traceFlags,
  )
 import Singular.CLI.Options (
+    Flag (..),
     Leaf (..),
     Node (..),
     Program (..),
     Raw (..),
     Shape (..),
+    helpText,
     hintLines,
+    identityLine,
+    releaseCommitVariable,
+    resolvePath,
     valued,
  )
 import Singular.CLI.RegistryReading (RegistryRefusal (..), completeRegistry)
 import Singular.CLI.Sources (Sources (..), noSources)
-import Singular.CLI.Trace (TraceRequest, noTraceRequest)
+import Singular.CLI.Trace (TraceLevel (..), TraceRequest, noTraceRequest)
+import Singular.CLI.Version (releaseVersion)
 import Singular.Registry.LedgerProvider (Asset)
 import Singular.Registry.ProviderSettings (ProviderSettings (..))
 import Singular.Registry.StateToken (parseStateToken)
@@ -158,7 +167,7 @@ ckeriBinary =
     InvocationBinary
         { binaryProgram = ckeriProgram
         , binaryValued = commonFlagGroup <> allOwn <> traceFlags <> ["--config"]
-        , binarySwitches = commonSwitches
+        , binarySwitches = commonSwitches <> ["--version"]
         , binaryRetiredEnvironment = retiredSources
         }
 
@@ -241,7 +250,37 @@ readRegistryLineIn environment args = do
     sources <- loadInvocationSourcesFor ckeriBinary environment args
     pure (withEnvironmentBlueprint environment <$> readRegistryLineFrom sources args)
 
-{- | The blueprint of a line that names none by flag, by SINGULAR_BLUEPRINT or by the configuration file is the file CKERI_BLUEPRINT names, as `ckeri manifest verify` reads it: the
+-- | What a registry command line asks for: a page to print, or a line to run.
+data RegistryRequest
+    = -- | the page of a request for help or for the version: the answer, with nothing run
+      AskedHelp String
+    | -- | a line the command is read from
+      RunLine RegistryLine
+    deriving stock (Show)
+
+{- | The shipped command's reading of a registry command line. A request for help (@--help@, @-h@) or for the version (@--version@) is answered before any source is read: no configuration file is opened, no
+variable of the settings is consulted (only the commit the identity line shows), and nothing of the line but the request matters, as in Singular's own binary. Every other line is read by 'readRegistryLineIn'.
+-}
+readRegistryRequestIn :: [(String, String)] -> [String] -> IO (Either CLIError RegistryRequest)
+readRegistryRequestIn environment args = case askedFor environment args of
+    Just page -> pure (Right (AskedHelp page))
+    Nothing -> fmap RunLine <$> readRegistryLineIn environment args
+
+{- | The page a line asks for, if it asks for one: the help page of the command or group it names (the nearest group when it names none that exists) for @--help@ or @-h@, the identity line for
+@--version@. The line is read over no source; a line that cannot be read, or that asks for neither, is left to the full reading.
+-}
+askedFor :: [(String, String)] -> [String] -> Maybe String
+askedFor environment args = case readInvocationFrom ckeriBinary decide isJust (noSources shown) args of
+    Right (page, _) -> page
+    Left _ -> Nothing
+  where
+    shown = [(releaseCommitVariable, commit) | Just commit <- [lookup releaseCommitVariable environment]]
+    decide (Raw ws flags)
+        | any ((`elem` ["--help", "-h"]) . fst) flags = Right (Just (helpText ckeriProgram shown (fst (resolvePath ckeriProgram ws))))
+        | any ((== "--version") . fst) flags = Right (Just (identityLine ckeriProgram shown <> "\n"))
+        | otherwise = Right Nothing
+
+{- | The blueprint of a line that names none by flag, by SINGULAR_BLUEPRINT or by the configuration file is the file CKERI_BLUEPRINT names: the
 sources of Singular's reader come first, so a setting already given is never replaced, and the packaged command's own default of that variable stays the last resort.
 -}
 withEnvironmentBlueprint :: [(String, String)] -> RegistryLine -> RegistryLine
@@ -277,7 +316,7 @@ ckeriProgram =
     Program
         { programName = "ckeri"
         , programSummary = "Register and rotate KERI identities on Cardano."
-        , programVersion = makeVersion [0, 4, 0]
+        , programVersion = releaseVersion version
         , programNodes = [Group "registry" "Create and use a registry of KERI identities" [] (map leaf [minBound .. maxBound])]
         , programFooter = []
         }
@@ -288,7 +327,7 @@ ckeriProgram =
                 { leafName = verbName verb
                 , leafSummary = summary verb
                 , leafDescription = []
-                , leafShape = Each ([signerShape, nodeShape, Takes blueprint] <> [registryShape | verb /= Deploy] <> map own (ownShapes verb))
+                , leafShape = Each ([signerShape, nodeShape, Takes blueprint] <> [registryShape | verb /= Deploy] <> map own (ownShapes verb) <> [tracingShape])
                 , leafWord = Nothing
                 , leafEnvironment = []
                 , leafExamples = []
@@ -296,7 +335,7 @@ ckeriProgram =
                 }
     notes =
         [ "With --vault the passphrase is asked for at the terminal, once, with the echo off; --passphrase-fd N reads it from a descriptor, for scripts."
-        , "--blueprint is the compiled validators (plutus.json) of the release; when it is not given the variable CKERI_BLUEPRINT names it, as for ckeri verify."
+        , "--blueprint is the compiled validators (plutus.json) of the release; when it is not given the variable CKERI_BLUEPRINT names it."
         ]
     summary = \case
         Deploy -> "Create a fresh registry"
@@ -307,6 +346,12 @@ ckeriProgram =
     own = \case
         (True, name) -> Needs (valued name "VALUE" "")
         (False, name) -> Takes (valued name "VALUE" "")
+    -- Singular's own declaration of the three trace controls, with the one default these commands differ in: a terminal that names no level gets the level of 'terminalTraceLevel'
+    tracingShape = Each [Takes traceLevel{flagDefault = Just (levelName terminalTraceLevel <> " on a terminal, otherwise off")}, Takes traceTo, Takes traceFormat]
+    levelName = \case
+        TraceOff -> "off"
+        TraceWhat -> "what"
+        TraceHow -> "how"
 
 -- | The flags a command owns, each with whether the command needs it.
 ownShapes :: Verb -> [(Bool, String)]
@@ -372,6 +417,7 @@ registrySettingsOf line = case lineVerb line of
                 <*> pure (lineProvider line)
                 <*> pure (lineSigner line)
                 <*> pure (lineConfirmTimeout line)
+                <*> pure (lineTrace line)
                 <*> optionalInteger "--reference-lovelace"
                 <*> pure (withDefault "release-identity.json" (value "--release-identity-out"))
                 <*> pure (withDefault "reference-outputs.json" (value "--reference-record-out"))
@@ -388,6 +434,7 @@ registrySettingsOf line = case lineVerb line of
                 <*> pure (lineProvider line)
                 <*> pure (lineSigner line)
                 <*> pure (lineConfirmTimeout line)
+                <*> pure (lineTrace line)
                 <*> lineRegistry line
                 <*> required "--kli-export"
                 <*> optionalInteger "--deposit"
@@ -398,6 +445,7 @@ registrySettingsOf line = case lineVerb line of
                 <*> pure (lineProvider line)
                 <*> pure (lineSigner line)
                 <*> pure (lineConfirmTimeout line)
+                <*> pure (lineTrace line)
                 <*> lineRegistry line
                 <*> fmap T.pack (required "--aid")
                 <*> required "--rotation-export"
@@ -408,6 +456,7 @@ registrySettingsOf line = case lineVerb line of
                 <*> pure (lineProvider line)
                 <*> pure (lineSigner line)
                 <*> pure (lineConfirmTimeout line)
+                <*> pure (lineTrace line)
                 <*> lineRegistry line
                 <*> pure (map T.pack (mapMaybe (\(name, v) -> if name == "--pending" then v else Nothing) (lineFlags line)))
     Return ->
@@ -417,6 +466,7 @@ registrySettingsOf line = case lineVerb line of
                 <*> pure (lineProvider line)
                 <*> pure (lineSigner line)
                 <*> pure (lineConfirmTimeout line)
+                <*> pure (lineTrace line)
                 <*> lineRegistry line
                 <*> fmap T.pack (required "--request")
   where

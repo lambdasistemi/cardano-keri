@@ -3,12 +3,9 @@ module Main (main) where
 import Cardano.KERI.Deployment.AdvanceAttestationBoundarySpec qualified as AdvanceAttestationBoundarySpec
 import Cardano.KERI.Deployment.AttestationBoundarySpec qualified as AttestationBoundarySpec
 import Cardano.KERI.Deployment.BountyEntitlementSpec qualified as BountyEntitlementSpec
-import Cardano.KERI.Deployment.ChainIndexSpec qualified as ChainIndexSpec
 import Cardano.KERI.Deployment.KELSpec qualified as KELSpec
 import Cardano.KERI.Deployment.KoiosReadsSpec qualified as KoiosReadsSpec
 import Cardano.KERI.Deployment.KoiosRegistryRuntimeSpec qualified as KoiosRegistryRuntimeSpec
-import Cardano.KERI.Deployment.KoiosSettlementSpec qualified as KoiosSettlementSpec
-import Cardano.KERI.Deployment.KoiosSubmissionSpec qualified as KoiosSubmissionSpec
 import Cardano.KERI.Deployment.ReadSettingsBuiltSpec qualified as ReadSettingsBuiltSpec
 import Cardano.KERI.Deployment.RegistrationEvidenceSpec qualified as RegistrationEvidenceSpec
 import Cardano.KERI.Deployment.RegistryAdvanceEvaluationSpec qualified as RegistryAdvanceEvaluationSpec
@@ -22,16 +19,18 @@ import Cardano.KERI.Deployment.RegistryBookingShapeSpec qualified as RegistryBoo
 import Cardano.KERI.Deployment.RegistryBudgetSpec qualified as RegistryBudgetSpec
 import Cardano.KERI.Deployment.RegistryCollateralSpec qualified as RegistryCollateralSpec
 import Cardano.KERI.Deployment.RegistryCommandDumpSpec qualified as RegistryCommandDumpSpec
+import Cardano.KERI.Deployment.RegistryCommandLineBuiltSpec qualified as RegistryCommandLineBuiltSpec
 import Cardano.KERI.Deployment.RegistryCommandSpec qualified as RegistryCommandSpec
 import Cardano.KERI.Deployment.RegistryDeployEvaluationSpec qualified as RegistryDeployEvaluationSpec
 import Cardano.KERI.Deployment.RegistryDeploySpec qualified as RegistryDeploySpec
 import Cardano.KERI.Deployment.RegistryDerivationSpec qualified as RegistryDerivationSpec
+import Cardano.KERI.Deployment.RegistryEncodersSpec qualified as RegistryEncodersSpec
 import Cardano.KERI.Deployment.RegistryFilesSpec qualified as RegistryFilesSpec
 import Cardano.KERI.Deployment.RegistryFoldDiscoverySpec qualified as RegistryFoldDiscoverySpec
-import Cardano.KERI.Deployment.RegistryFoldHandoffSpec qualified as RegistryFoldHandoffSpec
 import Cardano.KERI.Deployment.RegistryFoldSpec qualified as RegistryFoldSpec
 import Cardano.KERI.Deployment.RegistryFoldV3Spec qualified as RegistryFoldV3Spec
 import Cardano.KERI.Deployment.RegistryFutureDatumSpec qualified as RegistryFutureDatumSpec
+import Cardano.KERI.Deployment.RegistryGoldenReceiptSpec qualified as RegistryGoldenReceiptSpec
 import Cardano.KERI.Deployment.RegistryKoiosCommandSpec qualified as RegistryKoiosCommandSpec
 import Cardano.KERI.Deployment.RegistryKoiosRecordedSpec qualified as RegistryKoiosRecordedSpec
 import Cardano.KERI.Deployment.RegistryKoiosValidityEndSpec qualified as RegistryKoiosValidityEndSpec
@@ -49,7 +48,6 @@ import Cardano.KERI.Deployment.RegistryReturnSpec qualified as RegistryReturnSpe
 import Cardano.KERI.Deployment.RegistryScriptsSpec qualified as RegistryScriptsSpec
 import Cardano.KERI.Deployment.RegistryShortDepositSpec qualified as RegistryShortDepositSpec
 import Cardano.KERI.Deployment.RegistrySingularSignerSpec qualified as RegistrySingularSignerSpec
-import Cardano.KERI.Deployment.RegistrySnapshotSpec qualified as RegistrySnapshotSpec
 import Cardano.KERI.Deployment.RegistryTransactionDumpSpec qualified as RegistryTransactionDumpSpec
 import Cardano.KERI.Deployment.RegistryTransactionsSpec qualified as RegistryTransactionsSpec
 import Cardano.KERI.Deployment.RegistryVaultSpec qualified as RegistryVaultSpec
@@ -67,7 +65,6 @@ main = suite
 
 suite :: IO ()
 suite = hspec $ do
-    ChainIndexSpec.spec
     SpellingExportSpec.spec
     RegistryBudgetSpec.spec
     KELSpec.spec
@@ -77,8 +74,6 @@ suite = hspec $ do
     RegistryFutureDatumSpec.spec
     KoiosReadsSpec.spec
     KoiosRegistryRuntimeSpec.spec
-    KoiosSettlementSpec.spec
-    KoiosSubmissionSpec.spec
     BountyEntitlementSpec.spec
     RegistryScriptsSpec.spec
     AttestationBoundarySpec.spec
@@ -95,7 +90,6 @@ suite = hspec $ do
     RegistryKoiosValidityEndSpec.spec
     RegistryDeploySpec.spec
     RegistryDeployEvaluationSpec.spec
-    RegistrySnapshotSpec.spec
     RegistryRequestSpec.spec
     RegistryReturnSpec.spec
     RegistryReturnCommandSpec.spec
@@ -109,15 +103,16 @@ suite = hspec $ do
     RegistryOneOutputSpec.spec
     RegistryCollateralSpec.spec
     RegistryCommandDumpSpec.spec
+    RegistryGoldenReceiptSpec.spec
     RegistryTransactionDumpSpec.spec
     RegistryFoldV3Spec.spec
-    RegistryFoldHandoffSpec.spec
     RegistryAttemptSpec.spec
     RegistryBookingCommandSpec.spec
     RegistryCommandSpec.spec
     RegistryTransactionsSpec.spec
     RegistryBookingShapeSpec.spec
     RegistryDerivationSpec.spec
+    RegistryEncodersSpec.spec
     RegistryLegacyRecordCommandSpec.spec
     RegistryBookingEvaluationSpec.spec
     RegistrySingularSignerSpec.spec
@@ -125,5 +120,6 @@ suite = hspec $ do
     RegistryVaultSpec.spec
     RegistryVaultSpec.terminalSpec
     ReadSettingsBuiltSpec.spec
+    RegistryCommandLineBuiltSpec.spec
     ScriptAritySpec.spec
     TransactionRuntimeSpec.spec

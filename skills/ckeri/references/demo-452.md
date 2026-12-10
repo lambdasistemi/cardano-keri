@@ -35,7 +35,7 @@ Roles: **controller** (deploys the registry, books, owns the identifier), **fold
 
 ## Step 0. The demo shell, the folder and the settings file (nothing signed)
 
-**Ask first, in one question, before anything else: "Does your shell stay open between the commands I give you, or does each command run on its own?"** Every step below is typed by the person in an open terminal, because the prompts for a passphrase need their keyboard; with a tool that runs one command per call, each command is given in the per-command form: `nix develop --ignore-environment --keep HOME --keep TERM 'github:lambdasistemi/cardano-keri/demo-2026-12-09?dir=offchain#demo' --command bash -c 'cd ckeri-demo && <COMMAND>'`, and the person runs it in their own terminal. Each call starts in the folder the person runs it from, not in `ckeri-demo`, so the form itself names the folder once, with the `cd` inside the quotes: it belongs to the tool's wrapper and the person does not type it at an open shell. The folder must exist first: the `mkdir ckeri-demo` below is run once, outside the shell, in the folder the person will run the calls from, and the vaults, `singular.json` and the identifier's export are all in `ckeri-demo`.
+**Ask first, in one question, before anything else: "Does your shell stay open between the commands I give you, or does each command run on its own?"** Every step below is typed by the person in an open terminal, because the prompts for a passphrase need their keyboard; with a tool that runs one command per call, each command is given in the per-command form: `nix shell --ignore-env --keep-env-var HOME --keep-env-var TERM 'github:lambdasistemi/cardano-keri?dir=offchain#demo' --command bash -c 'cd ckeri-demo && <COMMAND>'`, and the person runs it in their own terminal. Each call starts in the folder the person runs it from, not in `ckeri-demo`, so the form itself names the folder once, with the `cd` inside the quotes: it belongs to the tool's wrapper and the person does not type it at an open shell. The folder must exist first: the `mkdir ckeri-demo` below is run once, outside the shell, in the folder the person will run the calls from, and the vaults, `singular.json` and the identifier's export are all in `ckeri-demo`.
 
 First an empty folder, **outside** the demo shell (the shell holds no `mkdir`). Which lines apply depends on the way of working the first question found out: **a shell that stays open** runs both blocks below, so the shell is entered from inside `ckeri-demo`; **one command per call** runs the first block only, once, in the folder where every call will run, and never the second: each call's form enters `ckeri-demo` itself, so a second `cd` would look for `ckeri-demo/ckeri-demo`.
 
@@ -54,10 +54,10 @@ Expected: one path, and it ends in `ckeri-demo`. If it does not, the `cd` did no
 
 Every command of this page is typed at a terminal, with its input as it comes from the keyboard: not redirected from a file, not piped, not run by a script (kli and ckeri ask for a passphrase or passcode at the terminal, and `kli` itself would read an ordinary input line where there is no terminal).
 
-Entry (pasted as written; it clears the person's environment, keeps `HOME` and `TERM`, and prints nothing; the first time it unpacks and builds for several minutes):
+Entry (pasted as written; it clears the person's environment, keeps `HOME` and `TERM`, does not read the person's `~/.bashrc`, and prints nothing; the first time it unpacks and builds for several minutes):
 
 ```sh outside
-nix develop --ignore-environment --keep HOME --keep TERM 'github:lambdasistemi/cardano-keri/demo-2026-12-09?dir=offchain#demo'
+nix shell --ignore-env --keep-env-var HOME --keep-env-var TERM 'github:lambdasistemi/cardano-keri?dir=offchain#demo' --command bash --noprofile --norc
 ```
 
 Then, inside it, the check:
@@ -69,7 +69,7 @@ command -v singular
 command -v devnet
 ```
 
-These are four separate commands: the person types them one per line, each on its own, and they are never joined with `;` or `&&`. Expected: `Library version: 1.3.5` for the first, and a path each for the other three. A `command not found` means the person is not in the demo shell, or the tag of the shell is older than this page. If `ckeri` or `singular` answers `command not found` inside the shell, the shell then prints a line that starts with `demo shell:` and names the PATH it found and where ckeri should be: ask the person to paste that line and the output of `echo $PATH`, to leave the shell and enter it again, and say that this has been seen rarely and has not been explained; do not change anything else.
+These are four separate commands: the person types them one per line, each on its own, and they are never joined with `;` or `&&`. Expected: `Library version: 1.3.5` for the first, and a path each for the other three. A `command not found` means the person is not in the demo shell, or the revision of the shell is older than this page. If `ckeri` or `singular` answers `command not found` inside the shell, ask the person to paste the output of `echo $PATH`, to leave the shell and enter it again; do not change anything else.
 
 Say in one plain sentence each, before the first ckeri command: **Koios** is the service the commands read the chain through (a "Koios-compatible provider"; the address below needs no token: a token file is optional and only some hosted services want one, so do not ask for one); and **`ckeri: not for mainnet`** is a line the five commands that act on a registry (`registry deploy`, `register`, `fold`, `return`, `advance`) print on standard error, also when they succeed (`ckeri --version`, `--help` and the reading commands `checkpoint`, `status`, `list`, `payer`, `board`, `manifest` do not print it, so do not look for it there), to say that the software is for test networks only and refuses a real (mainnet) network; it is not a warning about the command, and nothing is wrong.
 
@@ -87,7 +87,7 @@ demo-settings --state-token <STATE_TOKEN>
 
 **The organisers' written go.** Signing on preprod needs it: the message in which the organisers say, in writing, that this person may sign and spend on preprod. The person gets it from the organisers **before starting**, and has it to hand (quoted back to you in the conversation) before the first command that signs: step 2, or step 4 for a person given a registry. Without it, stop there; nothing before that step signs or spends.
 
-Nothing is signed or spent in this step. Not observed: the preprod entry from the tag (the tag must point at a revision that holds this shell).
+Nothing is signed or spent in this step. Not observed: the preprod entry from the reference the organisers give (it must point at a revision that holds the package `demo`).
 
 ## Step 1. Three wallets, and the faucet (nothing signed)
 

@@ -34,7 +34,6 @@ import Cardano.KERI.TestSupport.Capture (capturing)
 import Cardano.Node.Client.Ledger (ConwayTx)
 import Control.Exception (try)
 import Control.Monad (forM_)
-import Control.Tracer (nullTracer)
 import Data.Aeson (Value (..), decode)
 import Data.Aeson.Key qualified as Key
 import Data.Aeson.KeyMap qualified as KeyMap
@@ -45,13 +44,12 @@ import Data.List (isInfixOf)
 import Data.Map.Strict qualified as Map
 import Data.Text qualified as T
 import Paths_cardano_keri (getDataFileName)
-import Singular.CLI.Finish (finish)
 import Singular.CLI.FlagGroup (Signer (..))
 import Singular.CLI.Live (receipt)
 import Singular.CLI.Receipt (OutcomeClass (..), exitCodeOf)
 import System.Directory (createDirectory, withCurrentDirectory)
 import System.Environment (getEnv)
-import System.Exit (ExitCode (..), exitWith)
+import System.Exit (ExitCode (..))
 import System.FilePath ((</>))
 import System.IO (stderr, stdout)
 import System.IO.Temp (withSystemTempDirectory)
@@ -254,14 +252,12 @@ data Route = KeyFileRoute | VaultRoute
 run's leave through the hook that keeps them, and the receipt is made, printed and exited with by Singular's own @finish@, from the failure or the fields the body gives.
 -}
 countingWriter :: IORef Int -> RegistryRuntime -> RegistryWriter
-countingWriter staged runtime command _opened _provider _timeout _token body = do
+countingWriter staged runtime _tracer command _opened _provider _timeout _token body = do
     let counting = runtime{rtSettle = \_ tx -> modifyIORef' staged (+ 1) >> pure tx}
         koios =
             KoiosOpened
                 { openedRuntime = counting
                 , openedAcquire = \_ -> fail "a session was acquired"
                 }
-    code <- finish nullTracer command Nothing $ do
-        fields <- body koios counting walletAddress
-        pure (receipt command Success fields)
-    exitWith code
+    fields <- body False koios counting walletAddress
+    pure (receipt command Success fields)

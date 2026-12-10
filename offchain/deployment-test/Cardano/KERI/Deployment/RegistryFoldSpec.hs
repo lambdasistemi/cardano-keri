@@ -64,6 +64,7 @@ refusedBy = \case
     Left (NamedFilesRefused refusal) -> pure ("files refused: " <> show refusal)
     Left (NamedReadFailed failure) -> expectationFailure ("a failed read, not a refusal: " <> failure) >> fail "not refused"
     Left (NamedNotAcquired failure) -> expectationFailure ("no session, not a refusal: " <> failure) >> fail "not refused"
+    Left (NamedProviderDown failure) -> expectationFailure ("the provider is down, not a refusal: " <> failure) >> fail "not refused"
     Left (NamedTransaction _ _) -> expectationFailure "the transaction was built and sent, not refused" >> fail "not refused"
     Right _ -> expectationFailure "the fold was not refused" >> fail "not refused"
 

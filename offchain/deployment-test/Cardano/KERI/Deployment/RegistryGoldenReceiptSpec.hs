@@ -18,14 +18,18 @@ written there instead of being compared.
 -}
 module Cardano.KERI.Deployment.RegistryGoldenReceiptSpec (spec) where
 
+import Cardano.Crypto.Hash (hashFromBytes)
 import Cardano.KERI.Deployment.Koios.RegistryRuntime (KoiosOpened (..))
+import Cardano.KERI.Deployment.Registry.Advance (AdvanceEvent (..))
 import Cardano.KERI.Deployment.Registry.Chain (RegistryRuntime (..))
-import Cardano.KERI.Deployment.Registry.Command.Advance (RegistryAdvanceSettings (..), runRegistryAdvanceWith)
+import Cardano.KERI.Deployment.Registry.Command.Advance (RegistryAdvanceSettings (..), advanceEventFields, runRegistryAdvanceWith)
 import Cardano.KERI.Deployment.Registry.Command.Deploy (RegistryDeploySettings (..), runRegistryDeployWith)
 import Cardano.KERI.Deployment.Registry.Command.Fold (RegistryFoldSettings (..), runRegistryFoldWith)
-import Cardano.KERI.Deployment.Registry.Command.Register (RegistryRegisterSettings (..), runRegistryRegisterWith)
-import Cardano.KERI.Deployment.Registry.Command.Return (RegistryReturnSettings (..), runRegistryReturnWith)
-import Cardano.KERI.Deployment.Registry.Write (DeployRun (..))
+import Cardano.KERI.Deployment.Registry.Command.Register (RegistryRegisterSettings (..), registerEventFields, runRegistryRegisterWith)
+import Cardano.KERI.Deployment.Registry.Command.Return (RegistryReturnSettings (..), returnEventFields, runRegistryReturnWith)
+import Cardano.KERI.Deployment.Registry.Register (RegisterEvent (..))
+import Cardano.KERI.Deployment.Registry.Return (ReturnEvent (..))
+import Cardano.KERI.Deployment.Registry.Write (DeployRun (..), textFields)
 import Cardano.KERI.Deployment.RegistryBookingChain
 import Cardano.KERI.Deployment.RegistryBookingCommandSpec (Setup (..), keyAddressText, openerOver, runCaptured, withSetup)
 import Cardano.KERI.Deployment.RegistryCommandSpec (settingsIn)
@@ -34,18 +38,21 @@ import Cardano.KERI.Deployment.RegistrySingularFold (sessionOf)
 import Cardano.KERI.Deployment.RegistryTestSupport (receiptField, scriptedDeployWriter, scriptedFoldWriter, scriptedWriter, settleByScript, testKeyFile)
 import Cardano.KERI.Deployment.RegistryTokenFixture (worldResolver)
 import Cardano.Ledger.Address (Addr)
+import Cardano.Ledger.Hashes (unsafeMakeSafeHash)
 import Cardano.Ledger.Mary.Value (AssetName (..))
+import Cardano.Ledger.TxIn (TxId (..))
 import Control.Exception (throwIO)
 import Control.Monad (forM, unless)
 import Data.Aeson (Value (..), eitherDecodeStrict', object, (.=))
 import Data.Aeson.Encode.Pretty (encodePretty)
 import Data.ByteString qualified as BS
-import Data.ByteString.Char8 qualified as B8
 import Data.ByteString.Lazy qualified as BL
 import Data.ByteString.Short qualified as SBS
 import Data.Char (isSpace)
+import Data.Either (fromRight)
 import Data.IORef (modifyIORef', newIORef, readIORef, writeIORef)
 import Data.List (isInfixOf, isPrefixOf)
+import Data.Maybe (fromJust)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Paths_cardano_keri (getDataFileName)
@@ -69,10 +76,10 @@ actualOf :: [(FilePath, String)] -> (ExitCode, String) -> Value
 actualOf renames (code, out) =
     object
         [ "exit" .= exitNumber code
-        , "receipt" .= either (const Null) id (eitherDecodeStrict' (B8.pack (foldr rename out renames)))
+        , "receipt" .= fromRight Null (eitherDecodeStrict' (TE.encodeUtf8 (T.pack (foldr rename out renames))))
         ]
   where
-    rename (directory, name) text = replaceAll directory name text
+    rename (directory, name) = replaceAll directory name
     replaceAll needle replacement = go
       where
         go [] = []
@@ -279,6 +286,7 @@ spec = describe "the receipt and the exit status of each registry command, succe
             nodeUnavailable (code, out) = do
                 code `shouldBe` exitCodeOf NodeUnavailable
                 receiptField "outcome" out `shouldBe` Just "node-unavailable"
+                receiptField "outcome" out `shouldBe` Just "node-unavailable"
                 fmap ("connection refused" `isInfixOf`) (receiptField "reason" out) `shouldBe` Just True
         it "deploy: the first read of the wallet" $
             withSystemTempDirectory "golden-deploy-down" $ \directory -> do
@@ -427,7 +435,21 @@ spec = describe "the receipt and the exit status of each registry command, succe
             (code, out) <- advanceOver (\session -> session{history = \_ _ -> pure (Left (HistoryReadFailure (BackendReadFailure "connection refused")))})
             code `shouldBe` exitCodeOf NodeUnavailable
             receiptField "outcome" out `shouldBe` Just "node-unavailable"
+            -- the reason says the provider could not be read, and does not use the words of an absent transaction
+            fmap ("connection refused" `isInfixOf`) (receiptField "reason" out) `shouldBe` Just True
+            fmap ("no producing transaction found" `isInfixOf`) (receiptField "reason" out) `shouldBe` Just False
         it "a history the provider gives and that shows no producing transaction: the absence, a client refusal naming it, as before (control)" $ do
             (code, out) <- advanceOver (\session -> session{history = \(policy, _) range -> history session (policy, AssetName (SBS.toShort "no such token")) range})
             code `shouldBe` exitCodeOf ClientRefusal
             fmap ("no producing transaction found" `isInfixOf`) (receiptField "reason" out) `shouldBe` Just True
+    describe "the fields of a receipt are the pairs the renderers make" $ do
+        let txId = TxId (unsafeMakeSafeHash (fromJust (hashFromBytes (BS.replicate 32 0x2a))))
+        it "a value that holds a colon and a space is kept whole under its own label" $
+            textFields [("note", "this checks: it cannot see: another"), ("sequence", "0 -> 1")]
+                `shouldBe` [("note", String "this checks: it cannot see: another"), ("sequence", String "0 -> 1")]
+        it "a label is never taken from the middle of a value" $
+            textFields [("reason", "refused: register: the export")] `shouldBe` [("reason", String "refused: register: the export")]
+        it "the handoff of the booking to the node, of the return and of the advance is said and makes no field; the time left is a field" $ do
+            registerEventFields 5_000 BookingSubmitting{eventTransaction = txId, eventTimeLeftMs = 93_900} `shouldBe` [("time-left-ms", "93900")]
+            returnEventFields (ReturnHandingOff txId) `shouldBe` []
+            advanceEventFields (AdvanceSubmitting txId) `shouldBe` []

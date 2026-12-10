@@ -123,7 +123,7 @@ while IFS= read -r line; do
   elif [[ $line == *'"$ckeri" checkpoint'* ]]; then
     [[ $st_rc -eq 1 && $st_out == *"blueprint-unreadable"* ]] || { problems=$((problems + 1)); printf '     new: not the expected downstream refusal (blueprint-unreadable): exit %s: %s\n' "$st_rc" "$(printf '%s' "$st_out" | head -c 200 | tr '\n' ' ')"; }
   else
-    [[ $st_rc -eq 1 && $st_out == *"before any transaction: cannot read the vault file"* ]] || { problems=$((problems + 1)); printf '     new: not the expected downstream refusal (missing vault): exit %s: %s\n' "$st_rc" "$(printf '%s' "$st_out" | head -c 200 | tr '\n' ' ')"; }
+    [[ $st_rc -eq 10 && $st_out == *"before any transaction: cannot read the vault file"* ]] || { problems=$((problems + 1)); printf '     new: not the expected downstream refusal (missing vault): exit %s: %s\n' "$st_rc" "$(printf '%s' "$st_out" | head -c 200 | tr '\n' ' ')"; }
   fi
 done <"$work/new.statements"
 [[ $n -ge 6 && $problems -eq 0 ]]

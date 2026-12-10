@@ -29,7 +29,7 @@ import Cardano.Crypto.Hash (hashFromBytes)
 import Cardano.KERI.AID.Application (ApplicationParameters (..), OutputReference (..))
 import Cardano.KERI.AID.Application.StateTemplate (stateTemplate)
 import Cardano.KERI.Deployment.Registry (RegistryTerms (..), registryCreationPolicy)
-import Cardano.KERI.Deployment.Registry.Command.Common (openSignerFor)
+import Cardano.KERI.Deployment.Registry.Command.Common (loadPrimaryBlueprint, openSignerFor, orRefuse)
 import Cardano.KERI.Deployment.Registry.Deploy (
     DeployError (..),
     DeployFailure (..),
@@ -44,9 +44,8 @@ import Cardano.KERI.Deployment.Registry.Deploy (
 import Cardano.KERI.Deployment.Registry.Files (FilesError (..), checkFilesWritable, writeDeploymentFiles)
 import Cardano.KERI.Deployment.Registry.KeySource (OpenedSigner (..), refuseTakenBundleOf)
 import Cardano.KERI.Deployment.Registry.Provider (evidence, inProviderWords)
-import Cardano.KERI.Deployment.Registry.Write (DeployRun (..), DeployWriter, productionDeployWriter, registryToken, resultKeysOf, withCommandTracing)
+import Cardano.KERI.Deployment.Registry.Write (DeployRun (..), DeployWriter, finishCommand, preflight, productionDeployWriter, registryToken, stopClass)
 import Cardano.KERI.Deployment.ReleaseTerms (releaseCheckpointTerms, releaseTerminationCarrier)
-import Cardano.KERI.Deployment.Script (loadBlueprint)
 import Cardano.KERI.Deployment.TransactionRuntime (renderTransactionId)
 import Cardano.Ledger.BaseTypes (TxIx (..))
 import Cardano.Ledger.Hashes (ScriptHash (..))
@@ -60,7 +59,6 @@ import Data.IORef (newIORef, readIORef, writeIORef)
 import Data.Text qualified as T
 import Numeric.Natural (Natural)
 import Singular.CLI.Failure (failWith)
-import Singular.CLI.Finish (finishNaming)
 import Singular.CLI.FlagGroup (Signer (..))
 import Singular.CLI.Live (receipt)
 import Singular.CLI.Receipt (OutcomeClass (..))
@@ -69,7 +67,6 @@ import Singular.CLI.Trace (Trace)
 import Singular.Registry.Address (renderRegistryAddress)
 import Singular.Registry.ProviderSettings (ProviderSettings (..))
 import Singular.Registry.StateToken (renderStateToken)
-import System.Exit (exitWith)
 import System.IO (hPutStrLn, stderr)
 
 -- | Everything @ckeri registry deploy@ is given.
@@ -119,17 +116,17 @@ runRegistryDeploy = runRegistryDeployWith productionDeployWriter
 
 -- | The deploy command over the write it is given: the packaged command is this with the production one.
 runRegistryDeployWith :: DeployWriter -> RegistryDeploySettings -> IO ()
-runRegistryDeployWith writer settings = do
-    refuseTakenBundleOf "registry deploy" (rdSigner settings)
-    hPutStrLn stderr "ckeri: not for mainnet"
-    opened <- openSignerFor "deploy" (rdProvider settings) (rdSigner settings)
-    code <- withCommandTracing $ \tracer -> finishNaming (resultKeysOf "registry deploy") tracer "registry deploy" Nothing (writeDeployment writer tracer opened settings)
-    exitWith code
+runRegistryDeployWith writer settings = finishCommand "registry deploy" $ \tracer -> do
+    opened <- preflight $ do
+        refuseTakenBundleOf (rdSigner settings)
+        hPutStrLn stderr "ckeri: not for mainnet"
+        openSignerFor "deploy" (rdProvider settings) (rdSigner settings)
+    writeDeployment writer tracer opened settings
 
 -- | The deployment as a write: the journal's token, the nine steps through the write context, and the receipt.
 writeDeployment :: DeployWriter -> Tracer IO Trace -> OpenedSigner -> RegistryDeploySettings -> IO Value
 writeDeployment writer tracer opened settings = do
-    blueprint <- loadBlueprint (rdBlueprint settings) >>= either (failWith ClientRefusal . ("blueprint-invalid: " <>)) pure
+    blueprint <- loadPrimaryBlueprint (rdBlueprint settings) >>= orRefuse
     writable <- checkFilesWritable (rdReleaseIdentityOut settings) (rdReferenceRecordOut settings)
     either (failWith ClientRefusal . renderFilesError) pure writable
     let terms = registryTermsOf settings
@@ -150,7 +147,7 @@ writeDeployment writer tracer opened settings = do
                     , requestPayer = payer
                     , requestReferenceLovelace = rdReferenceLovelace settings
                     }
-        deployed <- either (failWith ClientRefusal . unlines . renderFailure) pure outcome
+        deployed <- either (\failure -> failWith (deployStopClass (deployStaged run) failure) (unlines (renderFailure failure))) pure outcome
         -- the two files are written when the whole deployment settled: here for the key file, whose steps settled one by one; after
         -- the run for the vault, which signs and sends the staged bodies at its end; never for the external signer, whose run only stages
         writeIORef outcomeRef (Just deployed)
@@ -186,6 +183,14 @@ writeDeployment writer tracer opened settings = do
                 (deployedIdentity deployed)
                 (deployedRecord deployed)
         either (failWith ClientRefusal . renderFilesError) pure written
+
+{- | The class a stopped deployment ends in: node-unavailable when the provider was down and nothing of this run was sent (a step that landed in a run that is not staged is a send),
+a client refusal otherwise, which Singular's write makes partial, naming what was sent, when its journal records a send.
+-}
+deployStopClass :: Bool -> DeployFailure -> OutcomeClass
+deployStopClass staged failure = case failureCause failure of
+    NodeDown _ -> stopClass (not staged && not (null (failureLanded failure))) True
+    _ -> ClientRefusal
 
 -- | The name of a step in what the command prints.
 renderStep :: Step -> String
@@ -229,6 +234,7 @@ renderCause = \case
     BudgetExceeded message -> "budget-exceeded: " <> evidence message
     SigningRefused message -> "signing-refused: " <> evidence message
     NodeFailed message -> "node-failed: " <> evidence message
+    NodeDown message -> "node-failed: " <> evidence message
     NoWindow -> "no-usable-window: no validity interval at the tip is usable; the transaction was not built or handed over"
 
 renderRefusal :: TermRefusal -> String

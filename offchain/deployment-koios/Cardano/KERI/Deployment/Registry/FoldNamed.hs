@@ -23,6 +23,7 @@ module Cardano.KERI.Deployment.Registry.FoldNamed (
 
 import Cardano.KERI.AID.Release (ReleaseIdentity)
 import Cardano.KERI.Deployment.Koios.RegistryRuntime (KoiosOpened (..))
+import Cardano.KERI.Deployment.Koios.Runtime (providerDown)
 import Cardano.KERI.Deployment.Registry (RegistryScripts (..))
 import Cardano.KERI.Deployment.Registry.Application (keriApplication)
 import Cardano.KERI.Deployment.Registry.Chain (
@@ -36,6 +37,7 @@ import Cardano.KERI.Deployment.Registry.Chain (
     tryNode,
  )
 import Cardano.KERI.Deployment.Registry.Files (ReferenceRecord)
+import Control.Exception (toException)
 
 import Cardano.KERI.Deployment.Registry.Transaction.Types (RegistryDeployment (..), RegistryReferences (..), singularIdentity)
 import Cardano.KERI.Deployment.Script (Blueprint)
@@ -97,6 +99,8 @@ data NamedFoldStop
       NamedReadFailed !String
     | -- | the chain could not be read as one session
       NamedNotAcquired !String
+    | -- | the provider could not be reached, or failed at its backend, on a read or on the acquisition of the session
+      NamedProviderDown !String
     | -- | Singular's fold refused: its reason, and what it had observed of the other holders and the foldable requests left
       NamedFoldRefused !String !(Maybe ([(TxIn, String)], Int))
     | -- | the transaction was built; this is how far it got
@@ -112,12 +116,17 @@ foldNamed ::
     IO (Either NamedFoldStop NamedFoldDone)
 foldNamed opened onAttempt input =
     tryNode (loadDeployment runtime (namedBlueprint input) (namedIdentity input) (namedRecord input)) >>= \case
-        Left failure -> pure (Left (NamedReadFailed (show failure)))
+        Left failure -> pure (Left (readFailed failure))
         Right (Left refusal) -> pure (Left (NamedFilesRefused refusal))
         Right (Right loaded) -> built loaded
   where
     runtime :: RegistryRuntime
     runtime = openedRuntime opened
+
+    -- a read that failed: the provider that cannot be used is told apart from every other failure of the read
+    readFailed failure
+        | providerDown failure = NamedProviderDown (show failure)
+        | otherwise = NamedReadFailed (show failure)
 
     built loaded = do
         let deployment = loadedDeployment loaded
@@ -126,8 +135,10 @@ foldNamed opened onAttempt input =
             tryNode . openedAcquire opened $ \session ->
                 attemptKeriFold session deployment references (namedPending input) (namedPayer input)
         case outcome of
-            Left failure -> pure (Left (NamedReadFailed (show failure)))
-            Right (Left failure) -> pure (Left (NamedNotAcquired (show failure)))
+            Left failure -> pure (Left (readFailed failure))
+            Right (Left failure)
+                | providerDown (toException failure) -> pure (Left (NamedProviderDown (show failure)))
+                | otherwise -> pure (Left (NamedNotAcquired (show failure)))
             Right (Right (Left refusal)) ->
                 pure (Left (refusedStop refusal))
             Right (Right (Right result)) -> do

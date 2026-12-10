@@ -312,11 +312,11 @@ spec = describe "the signed bytes that wrote a checkpoint, from the chain, bound
             deployment <- attestedOf w
             (event, written) <- scenario w deployment CycleControl
             written `shouldBe` Right [event]
-        it "is refused as incomplete when the provider cannot give the history of the token, naming the checkpoint and the last output reached" $ do
+        it "is the provider that cannot be reached, not an absence of evidence, when the provider cannot give the history of the token" $ do
             w <- worldOf "reference:I02"
             deployment <- attestedOf w
-            (_, written, reached) <- scenarioWith w deployment ProviderDown
-            written `shouldSatisfy` namingBoth w reached "incomplete"
+            (_, written, _) <- scenarioWith w deployment ProviderDown
+            written `shouldSatisfy` either (\case WriterProviderDown why -> "the provider is down" `isInfixOf` why; _ -> False) (const False)
         it "is refused when the history of the proof's token shows nothing" $ do
             w <- worldOf "reference:I02"
             deployment <- attestedOf w

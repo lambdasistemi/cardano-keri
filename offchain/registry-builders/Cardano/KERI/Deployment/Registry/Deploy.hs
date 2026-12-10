@@ -252,6 +252,8 @@ data DeployError
       SigningRefused !String
     | -- | the node could not be read
       NodeFailed !String
+    | -- | the provider could not be reached, or failed at its backend
+      NodeDown !String
     | -- | the interval from the tip is too short for a finite validity end: the step was not built or handed over
       NoWindow
     deriving stock (Eq, Show)
@@ -441,7 +443,7 @@ deployRegistry runtime onLanded request = do
 
     onNode :: Maybe Step -> IO a -> IO a
     onNode step action =
-        try @SomeException action >>= either (stop step . NodeFailed . show) pure
+        try @SomeException action >>= either (stop step . (\failure -> if rtProviderDown runtime failure then NodeDown (show failure) else NodeFailed (show failure))) pure
 
     -- the wallet as the node holds it now, without the seed
     spendable step withheld = do

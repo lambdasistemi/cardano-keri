@@ -18,17 +18,20 @@ module Cardano.KERI.Deployment.Registry.Command.Fold (
 
 import Cardano.KERI.Deployment.Koios.RegistryRuntime (KoiosOpened (..))
 import Cardano.KERI.Deployment.Registry.Chain (
+    Attempt (..),
+    AttemptStatus (..),
     Boundary (..),
+    SubmitError (..),
     feeOf,
  )
 import Cardano.KERI.Deployment.Registry.Command.Common (
     RegistryResolver,
     RegistryWriter,
     attemptRows,
-    dieZero,
     hex,
     loadPrimaryBlueprint,
     openSignerFor,
+    orRefuse,
     parseRequestReference,
     phrase,
     productionResolver,
@@ -51,6 +54,7 @@ import Cardano.KERI.Deployment.Registry.Provider (
     inProviderWords,
     koiosAccessOf,
  )
+import Cardano.KERI.Deployment.Registry.Write (finishCommand, preflight, refuse, stopClass)
 import Cardano.KERI.Deployment.TransactionRuntime (renderTransactionId, transactionId)
 import Cardano.Ledger.Api.Tx (bodyTxL)
 import Cardano.Ledger.Api.Tx.Body (outputsTxBodyL)
@@ -88,15 +92,16 @@ runRegistryFold = runRegistryFoldWith productionResolver productionWriter
 
 -- | The fold command over the resolver and the write it is given: the packaged command is this with the production ones.
 runRegistryFoldWith :: RegistryResolver -> RegistryWriter -> RegistryFoldSettings -> IO ()
-runRegistryFoldWith resolver writer settings = do
-    refuseTakenBundleOf "registry fold" (rfSigner settings)
-    hPutStrLn stderr "ckeri: not for mainnet"
-    pendings <- either dieZero pure (traverse (parseRequestReference . T.unpack) (rfPending settings))
-    opened <- openSignerFor "fold" (rfProvider settings) (rfSigner settings)
-    primary <- loadPrimaryBlueprint (rfBlueprint settings)
-    (identity, record) <- resolveRegistryFor resolver "fold" (rfBlueprint settings) (koiosAccessOf (rfProvider settings) opened) primary (rfRegistry settings)
-    let blueprint = primary
-    writer "registry fold" opened (rfProvider settings) (rfConfirmTimeout settings) (rfRegistry settings) $ \koios runtime payer -> do
+runRegistryFoldWith resolver writer settings = finishCommand "registry fold" $ \tracer -> do
+    (opened, blueprint, identity, record, pendings) <- preflight $ do
+        refuseTakenBundleOf (rfSigner settings)
+        hPutStrLn stderr "ckeri: not for mainnet"
+        pendings <- either refuse pure (traverse (parseRequestReference . T.unpack) (rfPending settings))
+        opened <- openSignerFor "fold" (rfProvider settings) (rfSigner settings)
+        primary <- loadPrimaryBlueprint (rfBlueprint settings) >>= orRefuse
+        (identity, record) <- resolveRegistryFor resolver "fold" (rfBlueprint settings) (koiosAccessOf (rfProvider settings) opened) primary (rfRegistry settings) >>= orRefuse
+        pure (opened, primary, identity, record, pendings)
+    writer tracer "registry fold" opened (rfProvider settings) (rfConfirmTimeout settings) (rfRegistry settings) $ \staged koios runtime payer -> do
         outcome <-
             foldNamed
                 koios{openedRuntime = runtime}
@@ -109,8 +114,21 @@ runRegistryFoldWith resolver writer settings = do
                     , namedPayer = payer
                     }
         case outcome of
-            Left stop -> failWithFields ClientRefusal (unlines (renderNamedStop stop)) []
+            Left stop -> failWithFields (namedStopClass staged stop) (unlines (renderNamedStop stop)) []
             Right done -> pure (namedDoneFields done)
+
+{- | The class a fold that stopped ends in: node-unavailable when the provider was down and the fold had not been sent (a settled attempt of a run that is not staged
+is a send), a client refusal otherwise.
+-}
+namedStopClass :: Bool -> NamedFoldStop -> OutcomeClass
+namedStopClass staged = \case
+    NamedProviderDown _ -> NodeUnavailable
+    NamedTransaction (NodeDown _) attempt -> stopClass (not staged && settled attempt) True
+    _ -> ClientRefusal
+  where
+    settled = \case
+        Just (Attempt _ (SettledOnChain _)) -> True
+        _ -> False
 
 -- | What a settled fold says as a receipt's fields: the transaction, what it paid, what it folded (the outputs of the fold are named, the checkpoint among them), what it skipped and what it left.
 namedDoneFields :: NamedFoldDone -> [(Text, Value)]
@@ -135,6 +153,8 @@ renderNamedStop =
         NamedFilesRefused refusal ->
             ["ckeri: registry fold " <> phrase Command <> ", before anything was read of the registry: " <> renderRefusal refusal, zeroSpend]
         NamedReadFailed message ->
+            ["ckeri: registry fold stopped, the node could not be read: " <> message, zeroSpend]
+        NamedProviderDown message ->
             ["ckeri: registry fold stopped, the node could not be read: " <> message, zeroSpend]
         NamedNotAcquired message ->
             ["ckeri: registry fold stopped, the chain could not be read as one session: " <> message, zeroSpend]

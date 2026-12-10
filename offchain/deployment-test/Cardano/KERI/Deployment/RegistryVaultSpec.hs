@@ -66,7 +66,7 @@ import Data.ByteString.Lazy qualified as BL
 import Data.Either (isLeft, isRight)
 import Data.IORef (modifyIORef', newIORef, readIORef, writeIORef)
 import Data.List (intercalate, isInfixOf, isPrefixOf, isSuffixOf, sortOn)
-import Data.Maybe (fromJust, isNothing)
+import Data.Maybe (fromJust, fromMaybe, isNothing)
 import Data.Text qualified as T
 import Paths_cardano_keri (getDataFileName)
 import Singular.CLI.FlagGroup (OpenedVault (..), Signer (..))
@@ -596,8 +596,11 @@ spec = describe "#553 the registry commands sign with a wallet vault" $ beforeAl
             it ("catches a write of a file in the " <> name <> " directory that is removed before the end: the same run fails") $ \(bytesA, _) -> do
                 (outcome, _) <- signedReadOnly bytesA (leakInto name)
                 case outcome of
+                    -- the write is refused by the read-only directory inside the write: the command ends as the receipt of a refusal that names it
                     Left failure -> isPermissionError failure `shouldBe` True
-                    Right (code, _, _) -> expectationFailure ("the write was not caught, the command ended " <> show code)
+                    Right (code, out, _) -> do
+                        code `shouldBe` exitCodeOf ClientRefusal
+                        fmap ("ermission denied" `isInfixOf`) (receiptField "reason" out) `shouldBe` Just True
         it "has files whose reader waits for ever: the check of a refusal before any read means something here" $ \_ ->
             inTwoDirectories $ \directory _ -> do
                 outcome <- timeout 1_000_000 (BS.readFile (lockedPath directory "key"))
@@ -936,8 +939,8 @@ terminalSpec = describe "#659 the built ckeri at a terminal" $ beforeAll termina
             ran <- runBuilt NoTerminal [] (foldLine dir ["--vault", vault, "--passphrase-fd", show descriptor]) Nothing dir
             let secrets = [passphrase]
             -- the refusal of the missing blueprint is Singular.s receipt on standard output, with the status of its class; standard error holds the banner alone
-            claim secrets "the receipt does not name the blueprint" (maybe "" id (receiptField "reason" (ranStdout ran))) (== ("blueprint-unreadable: " <> dir <> "/no-such-blueprint.json: no such file"))
-            claim secrets "the receipt does not say that nothing was spent" (maybe "" id (receiptField "spend" (ranStdout ran))) (== zeroLine)
+            claim secrets "the receipt does not name the blueprint" (fromMaybe "" (receiptField "reason" (ranStdout ran))) (== ("blueprint-unreadable: " <> dir <> "/no-such-blueprint.json: no such file"))
+            claim secrets "the receipt does not say that nothing was spent" (fromMaybe "" (receiptField "spend" (ranStdout ran))) (== zeroLine)
             claim secrets "standard error is not the banner alone" (ranStderr ran) (== unlines [bannerLine])
             ranStatus ran `shouldBe` exitCodeOf ClientRefusal
             neverShownOn secrets ran

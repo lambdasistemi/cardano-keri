@@ -31,7 +31,6 @@ import Cardano.KERI.Deployment.Koios.RegistryRuntime (
 import Cardano.KERI.Deployment.Registry.Chain (deriveRecordedDeployment, txInOfReference)
 import Cardano.KERI.Deployment.Registry.Command.Common (
     RegistryResolver,
-    dieZero,
     flagSetting,
     hex,
     intSetting,
@@ -136,6 +135,10 @@ registryReadMode flags = case (named, rrBlueprint flags) of
         [(flag, Just value) | (flag, Just value) <- [("--state-token", rrStateToken flags), ("--registry", rrRegistryAddress flags)]]
             <> [("--network-magic", Just (show magic)) | Just magic <- [rrNetworkMagic flags]]
 
+-- | Stop with a named reason before anything was submitted: nothing was spent. The read commands print their refusal as a line on standard error and end with status 1.
+dieZero :: String -> IO a
+dieZero message = hPutStrLn stderr ("ckeri: " <> message) >> hPutStrLn stderr zeroSpend >> exitFailure
+
 -- | How the readback opens the provider: no key and no payer, since nothing is signed.
 type KoiosReadOpener = KoiosAccess -> (Acquirer -> IO ()) -> IO ()
 
@@ -156,7 +159,7 @@ runRegistryReadbackOver resolver open flags token blueprintPath url aid = do
         Right (Ed25519PublicKey _, rest) | B8.null rest -> pure (TE.encodeUtf8 aid)
         Right (SelfAddressing _, rest) | B8.null rest -> pure (TE.encodeUtf8 aid)
         _ -> dieZero "aid-invalid: the identifier must be one complete qualified B, D or E identifier, as it was signed"
-    primary <- loadPrimaryBlueprint blueprintPath
+    primary <- loadPrimaryBlueprint blueprintPath >>= either dieZero pure
     let access =
             KoiosAccess
                 { koiosUrl = url
@@ -166,7 +169,7 @@ runRegistryReadbackOver resolver open flags token blueprintPath url aid = do
                 , koiosSigningKey = SignerKeyFile ""
                 , koiosNetworkTime = rrNetworkTime flags
                 }
-    (identity, record) <- resolveRegistryFor resolver "status" blueprintPath access primary token
+    (identity, record) <- resolveRegistryFor resolver "status" blueprintPath access primary token >>= either dieZero pure
     let blueprint = primary
     deployment <- either (dieZero . ("deployment-refused: " <>) . renderRefusal) pure (deriveRecordedDeployment blueprint identity record)
     proof <-
@@ -268,6 +271,7 @@ renderLinkFailure :: LinkFailure -> String
 renderLinkFailure = \case
     NotShown link -> "the provider does not show the " <> renderLink link
     ProviderRefused link message -> "the provider refused the read of the " <> renderLink link <> ": " <> message
+    ProviderUnreachable link message -> "the provider refused the read of the " <> renderLink link <> ": " <> message
     EvidenceUndecodable -> "the evidence of the booking at this output is not one complete inception"
     IdentifierDiffers -> "the identifier in the signed bytes is not the stored one"
     DigestDoesNotBind -> "the signed bytes do not bind the digest they carry"

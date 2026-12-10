@@ -49,6 +49,7 @@ import Cardano.KERI.AID.Checkpoint.EventDecoder (
  )
 import Cardano.KERI.AID.Checkpoint.Registration (proofTokenName)
 import Cardano.KERI.Deployment.AdvanceAttestationScripts (AdvanceAttestation (..))
+import Cardano.KERI.Deployment.Koios.Runtime (providerDown)
 import Cardano.KERI.Deployment.Registry (RegistryScripts (..), RegistryTerms (registryMaxEquivocators))
 import Cardano.KERI.Deployment.Registry.Advance (WriterMissing (..))
 import Cardano.KERI.Deployment.Registry.Request (registrationOfOutput)
@@ -71,6 +72,7 @@ import Cardano.Ledger.Mary.Value (AssetName (..), MaryValue (..), MultiAsset (..
 import Cardano.Ledger.TxIn (TxId, TxIn (..))
 import Cardano.Node.Client.Ledger (ConwayTx)
 import Cardano.Node.Client.Provider (SlotNo)
+import Control.Exception (Exception, catch, throwIO, toException)
 import Control.Monad (unless)
 import Control.Monad.Trans.Class (lift)
 import Control.Monad.Trans.Except (ExceptT (..), runExceptT, throwE)
@@ -123,6 +125,8 @@ data LinkFailure
       NotShown !Link
     | -- | the provider refused the read
       ProviderRefused !Link !String
+    | -- | the provider could not be reached, or failed at its backend, on the read
+      ProviderUnreachable !Link !String
     | -- | the evidence of the booking is not one complete inception
       EvidenceUndecodable
     | -- | the signed identifier differs from the stored one
@@ -311,7 +315,9 @@ transactionsOf session link asset =
         Right stream -> collect [] stream
   where
     refused :: HistoryFailure -> Either (Link, LinkFailure) a
-    refused failure = Left (link, ProviderRefused link (show failure))
+    refused failure
+        | providerDown (toException failure) = Left (link, ProviderUnreachable link (show failure))
+        | otherwise = Left (link, ProviderRefused link (show failure))
     collect acc stream =
         nextBlock stream >>= \case
             Left failure -> pure (refused failure)
@@ -522,9 +528,20 @@ walked through; a move that is not classified stops the walk, since it cannot be
 provider shows no producing transaction, or a transaction does not carry the bytes, the answer names which.
 -}
 writerOf :: RegistryDeployment -> Session w IO -> ByteString -> TxIn -> IO (Either WriterMissing [ByteString])
-writerOf deployment session identifier checkpoint@(TxIn creating _) =
+writerOf deployment session identifier checkpoint =
+    writerOfReading deployment session identifier checkpoint `catch` \(ProofHistoryUnreachable why) -> pure (Left (WriterProviderDown why))
+
+-- | The history of a proof token that the provider cannot give, from inside the lineage walk: the walk ends there, and the provider is what is said to be down.
+newtype ProofHistoryUnreachable = ProofHistoryUnreachable String
+    deriving stock (Show)
+
+instance Exception ProofHistoryUnreachable
+
+-- | The same, with the stop of the proof lineage on an outage raised as the exception that 'writerOf' answers.
+writerOfReading :: RegistryDeployment -> Session w IO -> ByteString -> TxIn -> IO (Either WriterMissing [ByteString])
+writerOfReading deployment session identifier checkpoint@(TxIn creating _) =
     transactionsOf session AtFoldTransaction activeAsset >>= \case
-        Left (link, failure) -> pure (Left (NoProducingTransaction (renderLinkTrouble link failure)))
+        Left (link, failure) -> pure (Left (missingFor link failure))
         Right history -> walk history creating checkpoint []
   where
     activeAsset =
@@ -559,7 +576,7 @@ writerOf deployment session identifier checkpoint@(TxIn creating _) =
         let TxIn bookingId ix = pendingIn
             approvalAsset = (applicationPolicyId deployment, AssetName (SBS.toShort (approval record)))
         transactionsOf session AtBookingTransaction approvalAsset >>= \case
-            Left (link, failure) -> pure (Left (NoProducingTransaction (renderLinkTrouble link failure)))
+            Left (link, failure) -> pure (Left (missingFor link failure))
             Right bookings -> case find ((== bookingId) . historicalId) bookings of
                 Nothing -> pure (Left (NoProducingTransaction "the provider shows no booking transaction of the registration"))
                 Just bookingTx -> case issueEvidence deployment (historicalTx bookingTx) (fromIntegral (txIxToInt ix)) of
@@ -625,6 +642,7 @@ writerOf deployment session identifier checkpoint@(TxIn creating _) =
     -- cycle, or in a refusal of a history that does not show the transaction that made the output reached.
     consumed proofIn name =
         transactionsOf session AtBookingEvidence (hashProofPolicy, name) >>= \case
+            Left (link, failure@(ProviderUnreachable _ _)) -> throwIO (ProofHistoryUnreachable (renderLinkTrouble link failure))
             Left (link, failure) -> pure (Left (lineageRefusal proofIn ("the hash proof's history is not shown, so the lineage is incomplete: " <> renderLinkTrouble link failure)))
             Right history -> pure (lineage history name [] proofIn)
     -- every refusal of the lineage names the live checkpoint the walk serves and the last output reference it reached
@@ -666,6 +684,12 @@ writerOf deployment session identifier checkpoint@(TxIn creating _) =
                             | otherwise -> Right bytes
                         _ -> Left "the transaction that made the proof output carries no two-field opening."
     nubBytesText = foldr (\x seen -> if x `elem` seen then seen else x : seen) []
+
+-- | The answer of the writer for a link that could not be followed: an outage of the provider is said as such; every other trouble is a transaction the provider does not show.
+missingFor :: Link -> LinkFailure -> WriterMissing
+missingFor link failure = case failure of
+    ProviderUnreachable{} -> WriterProviderDown (renderLinkTrouble link failure)
+    _ -> NoProducingTransaction (renderLinkTrouble link failure)
 
 renderLinkTrouble :: Link -> LinkFailure -> String
 renderLinkTrouble link failure = show link <> ": " <> show failure

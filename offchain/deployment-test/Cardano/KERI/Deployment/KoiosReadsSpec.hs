@@ -28,6 +28,7 @@ import Cardano.Crypto.Hash qualified as Hash
 import Cardano.KERI.Deployment.Koios.RegistryRuntime (KoiosOpened (..), acquireLatest, openProvider)
 import Cardano.KERI.Deployment.Koios.Runtime (
     Acquire,
+    ProviderUnreadable (..),
     SessionFailure (..),
     SessionReads (..),
     chainedOver,
@@ -384,7 +385,7 @@ creationSpec = describe "the creating transaction of a token, read through the s
         daCreation access asset (txIdTx created) >>= (`shouldBe` Nothing) . fmap historicalId
     it "stops the run, naming the failure, when the history cannot be started" $ do
         access <- accessOver (\_ _ -> pure (Left (Provider.HistoryReadFailure (Provider.BackendReadFailure "the history is not served"))))
-        daCreation access asset (txIdTx created) `shouldThrow` (\failure -> "the history is not served" `isInfixOf` show (failure :: IOException))
+        daCreation access asset (txIdTx created) `shouldThrow` (\(ProviderUnreadable why) -> "the history is not served" `isInfixOf` why)
     it "stops the run, naming the failure, when its first block cannot be read" $ do
         access <- accessOver (\_ _ -> stream (pure (Left (Provider.HistoryOrderMismatch 3 2))))
         daCreation access asset (txIdTx created) `shouldThrow` (\failure -> "HistoryOrderMismatch" `isInfixOf` show (failure :: IOException))

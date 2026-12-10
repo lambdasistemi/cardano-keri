@@ -39,6 +39,7 @@ import Cardano.KERI.Deployment.Registry.Chain (
     failureOfAttempt,
     feeOf,
     loadDeployment,
+    nodeFailure,
     termsOfIdentity,
     transactBudgeted,
     transactPlain,
@@ -152,7 +153,7 @@ registerRegistration rt report request = do
                 -- the report failed before any booking was signed: the premint is all that settled
                 (Just (premintId, proofIn), Nothing, Just (ReportFailed message)) ->
                     Left (RegisterStoppedAfterPremint premintId proofIn message)
-                _ -> afterPremint premint (Left (RegisterTransaction (failureOfAttempt attempt (show failure))))
+                _ -> afterPremint premint (Left (RegisterTransaction (failureOfAttempt rt attempt failure)))
   where
     -- once the premint has settled, a stop of the run says so
     afterPremint (Just (premintId, proofIn)) (Left (RegisterTransaction failure)) =
@@ -252,7 +253,7 @@ booking attemptRef premintRef rt report request = runExceptT $ do
     -- the bytes of the longest threshold text of the signed event
     signedThresholdBytes exported = longestThresholdText (reEventBytes (inceptionEvidence exported))
     -- a read of the node that fails is a failure of the run, not an escape; a cancellation passes
-    reading action = withExceptT (RegisterTransaction . NodeFailed . show) (ExceptT (tryNode action))
+    reading action = withExceptT (RegisterTransaction . nodeFailure rt) (ExceptT (tryNode action))
     -- an interval from the tip, no wider than the booking width: the refusals are the command's
     windowFrom width = do
         observed <- reading (rtObserve rt)

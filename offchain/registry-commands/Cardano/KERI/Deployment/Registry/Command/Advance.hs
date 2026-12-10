@@ -14,12 +14,15 @@ module Cardano.KERI.Deployment.Registry.Command.Advance (
     runRegistryAdvance,
     runRegistryAdvanceWith,
     renderAdvanceFailure,
+    advanceEventFields,
 ) where
 
 import Cardano.KERI.Deployment.Koios.RegistryRuntime (KoiosOpened (..))
+import Cardano.KERI.Deployment.Koios.Runtime (providerDown)
 import Cardano.KERI.Deployment.Registry.Advance (
     AdvanceEvent (..),
     AdvanceFailure (..),
+    AdvanceRefusal (..),
     AdvanceRequest (..),
     WriterMissing (..),
     advanceRegistration,
@@ -33,10 +36,10 @@ import Cardano.KERI.Deployment.Registry.Chain (
 import Cardano.KERI.Deployment.Registry.Command.Common (
     RegistryResolver,
     RegistryWriter,
-    dieZero,
     failureRow,
     loadPrimaryBlueprint,
     openSignerFor,
+    orRefuse,
     phrase,
     productionResolver,
     productionWriter,
@@ -52,15 +55,16 @@ import Cardano.KERI.Deployment.Registry.Provider (
     koiosAccessOf,
  )
 import Cardano.KERI.Deployment.Registry.Readback (writerOf)
-import Cardano.KERI.Deployment.Registry.Write (fieldsOfLines, refusedWithPlanned)
+import Cardano.KERI.Deployment.Registry.Write (finishCommand, preflight, refuse, refusedWithPlanned, textFields)
 import Cardano.KERI.Deployment.TransactionRuntime (renderTransactionId)
-import Control.Exception (IOException, try)
+import Control.Exception (IOException, toException, try)
 import Data.ByteString qualified as BS
 import Data.IORef (modifyIORef', newIORef, readIORef)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Singular.CLI.FlagGroup (Signer (..))
+import Singular.CLI.Receipt (OutcomeClass (..))
 import Singular.Registry.LedgerProvider (Asset)
 import Singular.Registry.ProviderSettings (ProviderSettings (..))
 import System.IO (hPutStrLn, stderr)
@@ -85,25 +89,26 @@ runRegistryAdvance = runRegistryAdvanceWith productionResolver productionWriter
 
 -- | The advance command over the resolver and the write it is given: the packaged command is this with the production ones.
 runRegistryAdvanceWith :: RegistryResolver -> RegistryWriter -> RegistryAdvanceSettings -> IO ()
-runRegistryAdvanceWith resolver writer settings = do
-    refuseTakenBundleOf "registry advance" (raSigner settings)
-    hPutStrLn stderr "ckeri: not for mainnet"
-    opened <- openSignerFor "advance" (raProvider settings) (raSigner settings)
-    primary <- loadPrimaryBlueprint (raBlueprint settings)
-    (identity, record) <- resolveRegistryFor resolver "advance" (raBlueprint settings) (koiosAccessOf (raProvider settings) opened) primary (raRegistry settings)
-    let blueprint = primary
-    export <-
-        try @IOException (BS.readFile (raRotationExport settings)) >>= \case
-            Left failure -> dieZero ("rotation-export-invalid: " <> raRotationExport settings <> ": " <> show failure)
-            Right stream -> pure stream
-    deployment <- either (dieZero . ("deployment-refused: " <>) . renderRefusal) pure (deriveRecordedDeployment blueprint identity record)
+runRegistryAdvanceWith resolver writer settings = finishCommand "registry advance" $ \tracer -> do
+    (opened, blueprint, identity, record, export, deployment) <- preflight $ do
+        refuseTakenBundleOf (raSigner settings)
+        hPutStrLn stderr "ckeri: not for mainnet"
+        opened <- openSignerFor "advance" (raProvider settings) (raSigner settings)
+        primary <- loadPrimaryBlueprint (raBlueprint settings) >>= orRefuse
+        (identity, record) <- resolveRegistryFor resolver "advance" (raBlueprint settings) (koiosAccessOf (raProvider settings) opened) primary (raRegistry settings) >>= orRefuse
+        export <-
+            try @IOException (BS.readFile (raRotationExport settings)) >>= \case
+                Left failure -> refuse ("rotation-export-invalid: " <> raRotationExport settings <> ": " <> show failure)
+                Right stream -> pure stream
+        deployment <- either (refuse . ("deployment-refused: " <>) . renderRefusal) pure (deriveRecordedDeployment primary identity record)
+        pure (opened, primary, identity, record, export, deployment)
     let identifier = TE.encodeUtf8 (raAid settings)
-    writer "registry advance" opened (raProvider settings) (raConfirmTimeout settings) (raRegistry settings) $ \koios runtime payer -> do
+    writer tracer "registry advance" opened (raProvider settings) (raConfirmTimeout settings) (raRegistry settings) $ \_ koios runtime payer -> do
         reported <- newIORef []
         outcome <-
             advanceRegistration
                 runtime
-                (\event -> modifyIORef' reported (<> advanceEventLines event))
+                (\event -> modifyIORef' reported (<> advanceEventFields event))
                 AdvanceRequest
                     { advanceBlueprint = blueprint
                     , advanceIdentity = identity
@@ -112,30 +117,41 @@ runRegistryAdvanceWith resolver writer settings = do
                     , advanceExport = export
                     , advanceWriter = \ref ->
                         openedAcquire koios (\acquired -> writerOf deployment acquired identifier ref) >>= \case
-                            Left failure -> pure (Left (NoProducingTransaction ("the provider could not be read: " <> show failure)))
+                            Left failure
+                                | providerDown (toException failure) -> pure (Left (WriterProviderDown ("the provider could not be read: " <> show failure)))
+                                | otherwise -> pure (Left (NoProducingTransaction ("the provider could not be read: " <> show failure)))
                             Right found -> pure found
                     , advancePayer = payer
                     , advancePayee = Nothing
                     }
-        fields <- fieldsOfLines <$> readIORef reported
+        fields <- textFields <$> readIORef reported
         case outcome of
             Right _ -> pure fields
-            Left failure -> refusedWithPlanned [] (unlines (renderAdvanceFailure failure)) fields
+            Left failure -> refusedWithPlanned (advanceStopClass failure) [] (unlines (renderAdvanceFailure failure)) fields
 
--- | What an advance reports as it happens, line by line.
-advanceEventLines :: AdvanceEvent -> [String]
-advanceEventLines = \case
+-- | What an advance reports as it happens, as the fields of its receipt: each is a label and the value it names, kept apart as they were made. The handoff to the node is only said.
+advanceEventFields :: AdvanceEvent -> [(Text, Text)]
+advanceEventFields = \case
     AdvanceSpending{eventSpent = spent, eventSequence = live, eventNextSequence = next} ->
-        [ "checkpoint-spent: " <> renderTxIn spent
-        , "sequence: " <> show live <> " -> " <> show next
+        [ ("checkpoint-spent", T.pack (renderTxIn spent))
+        , ("sequence", T.pack (show live <> " -> " <> show next))
         ]
-    AdvanceSubmitting{eventTransaction = txId} ->
-        ["handing advance " <> T.unpack (renderTransactionId txId) <> " to the node"]
+    AdvanceSubmitting{} -> []
     AdvanceSettled{eventTransaction = txId, eventSuccessor = successor, eventFee = fee} ->
-        [ "advance-transaction: " <> T.unpack (renderTransactionId txId)
-        , "checkpoint-output: " <> renderTxIn successor
-        , "advance-fee: " <> show fee
+        [ ("advance-transaction", renderTransactionId txId)
+        , ("checkpoint-output", T.pack (renderTxIn successor))
+        , ("advance-fee", T.pack (show fee))
         ]
+
+{- | The class a stopped advance ends in: node-unavailable when the provider was down (in a read of the node, or in the history that names the writer of the checkpoint)
+and the advance had not been sent, a client refusal otherwise. The advance is one transaction: a down provider with a transaction already handed over is not a stop of
+this kind, it is one of the failures that carry the attempt.
+-}
+advanceStopClass :: AdvanceFailure -> OutcomeClass
+advanceStopClass = \case
+    AdvanceTransaction (NodeDown _) -> NodeUnavailable
+    AdvanceRefused (WriterEvidenceMissing _ (WriterProviderDown _)) -> NodeUnavailable
+    _ -> ClientRefusal
 
 renderAdvanceFailure :: AdvanceFailure -> [String]
 renderAdvanceFailure = \case
@@ -159,5 +175,6 @@ renderAdvanceFailure = \case
         BudgetExceeded _ _ -> True
         SigningRefused _ -> True
         NodeFailed _ -> True
+        NodeDown _ -> True
         NotHandedOver _ _ -> True
         _ -> False

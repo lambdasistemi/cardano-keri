@@ -314,7 +314,7 @@ partialTipSpec = describe "a tip the provider answers partially" $ do
                 Left failure -> show (failure :: SomeException) `shouldSatisfy` (not . null)
         it ("stops the deployment at its first publication by name, before anything is handed over: " <> name) $ do
             ran <- run standard{setTipShape = shape}
-            ranCode ran `shouldBe` exitCodeOf ClientRefusal
+            ranCode ran `shouldBe` exitCodeOf NodeUnavailable
             ranOut ran `shouldSatisfy` ("stopped at: publish-state-template" `isInfixOf`)
             length (ranHanded ran) `shouldBe` 0
             length (ranAccepted ran) `shouldBe` 0

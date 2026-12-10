@@ -25,7 +25,7 @@ module Cardano.KERI.Deployment.Koios.RegistryRuntime (
 
 import Cardano.Crypto.DSIGN.Class (SignKeyDSIGN)
 import Cardano.Crypto.DSIGN.Ed25519 (Ed25519DSIGN)
-import Cardano.KERI.Deployment.Koios.Runtime (Acquire, SessionFailure (..), SessionReads (..), chainedOver, checkingAddresses, overlayReads, sessionReads, wholeAnswers)
+import Cardano.KERI.Deployment.Koios.Runtime (Acquire, SessionFailure (..), SessionReads (..), chainedOver, checkingAddresses, overlayReads, providerDown, sessionReads, wholeAnswers)
 import Cardano.KERI.Deployment.Registry.Chain (RegistryRuntime (..), ValidityEnd (..))
 import Cardano.KERI.Deployment.Registry.Window (resolveTimeSource, validityEndIn)
 import Cardano.KERI.Deployment.SingularFunding (singularFundingRules)
@@ -116,6 +116,7 @@ koiosRegistryRuntime parts = do
             , rtNowMs = partClock parts
             , rtValidityEnd = partWindow parts
             , rtFunding = singularFundingRules
+            , rtProviderDown = providerDown
             , rtSettle = \_ _ -> leavesThroughTheWrite ()
             }
 

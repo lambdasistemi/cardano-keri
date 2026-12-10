@@ -418,6 +418,19 @@ spec = describe "the checkpoint of a booked identifier, read through a ledger pr
             deployment <- attestedOf w
             written <- writerOf deployment (providerOf [wHolding w] (shownBy w [] [wBooking w, wFold w])) "BKCapfR6Z1mAL_lV-NwtKhSlyZ0jvpf4ZBJ_-Tg0VaTw" (fst (wHolding w))
             written `shouldSatisfy` either (\case NoProducingTransaction _ -> True; _ -> False) (const False)
+        it "is the provider that is down, not a transaction that is missing, when the history of the active token cannot be given" $ do
+            w <- worldOf "case:B empty"
+            deployment <- attestedOf w
+            written <- writerOf deployment (providerOf [wHolding w] (\_ -> Left (HistoryReadFailure (BackendReadFailure "the provider is down")))) "BKCapfR6Z1mAL_lV-NwtKhSlyZ0jvpf4ZBJ_-Tg0VaTw" (fst (wHolding w))
+            written `shouldSatisfy` either (\case WriterProviderDown _ -> True; _ -> False) (const False)
+        it "is the provider that is down, not a transaction that is missing, when the history of the booking cannot be given" $ do
+            w <- worldOf "case:B empty"
+            deployment <- attestedOf w
+            let shown asset
+                    | asset == wApproval w = Left (HistoryReadFailure (BackendReadFailure "the provider is down"))
+                    | otherwise = shownBy w [wFold w] [] asset
+            written <- writerOf deployment (providerOf [wHolding w] shown) "BKCapfR6Z1mAL_lV-NwtKhSlyZ0jvpf4ZBJ_-Tg0VaTw" (fst (wHolding w))
+            written `shouldSatisfy` either (\case WriterProviderDown _ -> True; _ -> False) (const False)
         it "names the missing evidence when an advance does not carry the signed bytes of its rotation" $ do
             (w, shown, latest) <- movedWorld [advanceTo Attested 1]
             deployment <- attestedOf w
@@ -490,8 +503,8 @@ spec = describe "the checkpoint of a booked identifier, read through a ledger pr
                         else shownBy w [wFold w] [] asset
             )
             ( \case
-                Left (AtBookingTransaction, ProviderRefused AtBookingTransaction _) -> pure ()
-                other -> fail ("a refused history of the approval was expected: " <> show other)
+                Left (AtBookingTransaction, ProviderUnreachable AtBookingTransaction _) -> pure ()
+                other -> fail ("an unreachable provider was expected for the history of the approval: " <> show other)
             )
     describe "the evidence is not one complete inception" $ do
         it "names the evidence of the booking, not the signed identifier, and supplies no digest" $ do

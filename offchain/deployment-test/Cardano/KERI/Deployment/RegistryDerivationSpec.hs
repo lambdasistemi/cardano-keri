@@ -84,7 +84,7 @@ data Ran = Ran
 
 -- | What the command said of a refusal in its receipt: the reason, and the field that says that nothing was spent.
 ranSaid :: Ran -> String
-ranSaid ran = maybe "" id (receiptField "reason" (ranOut ran)) <> "\n" <> maybe "" id (receiptField "spend" (ranOut ran))
+ranSaid ran = fromMaybe "" (receiptField "reason" (ranOut ran)) <> "\n" <> fromMaybe "" (receiptField "spend" (ranOut ran))
 
 counting :: (RegistryWriter -> IO ()) -> FilePath -> IO Ran
 counting command work = do

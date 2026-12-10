@@ -53,6 +53,7 @@ import Cardano.KERI.Deployment.Registry.Chain (
     failureOfAttempt,
     feeOf,
     loadDeployment,
+    nodeFailure,
     rotationDenominatorLimit,
     transactBudgeted,
     tryNode,
@@ -216,7 +217,7 @@ advanceRegistration rt report request = do
         Right result -> pure result
         Left failure -> do
             attempt <- readIORef attemptRef
-            pure (Left (AdvanceTransaction (failureOfAttempt attempt (show failure))))
+            pure (Left (AdvanceTransaction (failureOfAttempt rt attempt failure)))
 
 advancing ::
     IORef (Maybe Attempt) ->
@@ -265,7 +266,7 @@ advancing attemptRef rt report request = runExceptT $ do
     denominatorDigitsOf rotation =
         max (largestDenominatorDigits (cdCurThreshold (rotationDatum rotation))) (largestDenominatorDigits (cdNextThreshold (rotationDatum rotation)))
     signedThresholdBytes rotation = longestThresholdText (aeEventBytes (rotationEvidence rotation))
-    reading action = withExceptT (AdvanceTransaction . NodeFailed . show) (ExceptT (tryNode action))
+    reading action = withExceptT (AdvanceTransaction . nodeFailure rt) (ExceptT (tryNode action))
     recordAttempt next attempt = writeIORef attemptRef (Just attempt) >> next attempt
     followed reporting attempt = case attempt of
         Attempt txId NotHandedToNode -> reporting (AdvanceSubmitting txId)
@@ -286,9 +287,12 @@ data WriterMissing
       NoProducingTransaction !String
     | -- | the producing transaction is shown and does not carry the signed bytes of the event
       WriterEvidenceAbsent !String
+    | -- | the provider could not be reached, or failed at its backend, on a read of a history: nothing is said of what the chain shows
+      WriterProviderDown !String
     deriving stock (Eq, Show)
 
 renderWriterMissing :: WriterMissing -> String
 renderWriterMissing = \case
     NoProducingTransaction why -> "no producing transaction found: " <> why
     WriterEvidenceAbsent why -> "the signed bytes of the writing event are absent: " <> why
+    WriterProviderDown why -> "the provider could not be read: " <> why

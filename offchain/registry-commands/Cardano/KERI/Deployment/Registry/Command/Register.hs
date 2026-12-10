@@ -14,6 +14,7 @@ module Cardano.KERI.Deployment.Registry.Command.Register (
     runRegistryRegister,
     runRegistryRegisterWith,
     renderRegisterFailure,
+    registerEventFields,
 ) where
 
 import Cardano.KERI.AID.Application (ApplicationParameters (..))
@@ -25,6 +26,7 @@ import Cardano.KERI.Deployment.Registry.Command.Common (
     failureRow,
     loadPrimaryBlueprint,
     openSignerFor,
+    orRefuse,
     phrase,
     productionResolver,
     productionWriter,
@@ -48,12 +50,14 @@ import Cardano.KERI.Deployment.Registry.Register (
     registerRegistration,
  )
 import Cardano.KERI.Deployment.Registry.Transaction.Types (ValidityPlan (..))
-import Cardano.KERI.Deployment.Registry.Write (fieldsOfLines, refusedWithPlanned)
+import Cardano.KERI.Deployment.Registry.Write (finishCommand, preflight, refusedWithPlanned, stopClass, textFields)
 import Cardano.KERI.Deployment.TransactionRuntime (renderTransactionId)
 import Cardano.Node.Client.Provider (SlotNo (..))
 import Data.IORef (modifyIORef', newIORef, readIORef)
+import Data.Text (Text)
 import Data.Text qualified as T
 import Singular.CLI.FlagGroup (Signer (..))
+import Singular.CLI.Receipt (OutcomeClass (..))
 import Singular.Registry.LedgerProvider (Asset)
 import Singular.Registry.ProviderSettings (ProviderSettings (..))
 import System.IO (hPutStrLn, stderr)
@@ -78,21 +82,22 @@ runRegistryRegister = runRegistryRegisterWith productionResolver productionWrite
 
 -- | The register command over the resolver and the write it is given: the packaged command is this with the production ones.
 runRegistryRegisterWith :: RegistryResolver -> RegistryWriter -> RegistryRegisterSettings -> IO ()
-runRegistryRegisterWith resolver writer settings = do
-    refuseTakenBundleOf "registry register" (rgSigner settings)
-    hPutStrLn stderr "ckeri: not for mainnet"
-    opened <- openSignerFor "register" (rgProvider settings) (rgSigner settings)
-    primary <- loadPrimaryBlueprint (rgBlueprint settings)
-    (identity, record) <- resolveRegistryFor resolver "register" (rgBlueprint settings) (koiosAccessOf (rgProvider settings) opened) primary (rgRegistry settings)
-    let blueprint = primary
-    export <- readExport identity (rgKliExport settings)
-    writer "registry register" opened (rgProvider settings) (rgConfirmTimeout settings) (rgRegistry settings) $ \_ runtime payer -> do
+runRegistryRegisterWith resolver writer settings = finishCommand "registry register" $ \tracer -> do
+    (opened, blueprint, identity, record, export) <- preflight $ do
+        refuseTakenBundleOf (rgSigner settings)
+        hPutStrLn stderr "ckeri: not for mainnet"
+        opened <- openSignerFor "register" (rgProvider settings) (rgSigner settings)
+        primary <- loadPrimaryBlueprint (rgBlueprint settings) >>= orRefuse
+        (identity, record) <- resolveRegistryFor resolver "register" (rgBlueprint settings) (koiosAccessOf (rgProvider settings) opened) primary (rgRegistry settings) >>= orRefuse
+        export <- readExport identity (rgKliExport settings)
+        pure (opened, primary, identity, record, export)
+    writer tracer "registry register" opened (rgProvider settings) (rgConfirmTimeout settings) (rgRegistry settings) $ \staged _ runtime payer -> do
         reported <- newIORef []
-        let note = ["note: this checks the registry's checkpoint address only: it cannot see a terminal key or another pending booking of this identity; the fold is where a duplicate is stopped"]
+        let note = [("note", "this checks the registry's checkpoint address only: it cannot see a terminal key or another pending booking of this identity; the fold is where a duplicate is stopped")]
         outcome <-
             registerRegistration
                 runtime
-                (\event -> modifyIORef' reported (<> registerEventLines (bookingWidth (riApplicationParameters identity)) event))
+                (\event -> modifyIORef' reported (<> registerEventFields (bookingWidth (riApplicationParameters identity)) event))
                 RegisterRequest
                     { registerBlueprint = blueprint
                     , registerIdentity = identity
@@ -101,36 +106,45 @@ runRegistryRegisterWith resolver writer settings = do
                     , registerPayer = payer
                     , registerDeposit = rgDeposit settings
                     }
-        fields <- fieldsOfLines . (note <>) <$> readIORef reported
+        fields <- textFields . (note <>) <$> readIORef reported
         case outcome of
             Right _ -> pure fields
-            Left failure -> refusedWithPlanned ["premint-transaction", "premint-fee", "proof-output"] (unlines (renderRegisterFailure failure)) fields
+            Left failure -> refusedWithPlanned (registerStopClass staged failure) ["premint-transaction", "premint-fee", "proof-output"] (unlines (renderRegisterFailure failure)) fields
 
--- | What a booking reports as it happens, line by line: the lines of the old report and, as a receipt's fields, the same labels.
-registerEventLines :: Integer -> RegisterEvent -> [String]
-registerEventLines intended = \case
+{- | What a booking reports as it happens, as the fields of its receipt: each is a label and the value it names, kept apart as they were made. A step that is only
+said (the handoff of the booking to the node) makes no field.
+-}
+registerEventFields :: Integer -> RegisterEvent -> [(Text, Text)]
+registerEventFields intended = \case
     PremintSettledForBooking{eventTransaction = txId, eventProof = proof, eventFee = fee} ->
-        [ "premint-transaction: " <> T.unpack (renderTransactionId txId)
-        , "proof-output: " <> renderTxIn proof
-        , "premint-fee: " <> show fee
+        [ ("premint-transaction", renderTransactionId txId)
+        , ("proof-output", T.pack (renderTxIn proof))
+        , ("premint-fee", T.pack (show fee))
         ]
     BookingWindow{eventPlan = plan, eventDeadline = deadline} ->
         let slots (SlotNo n) = show n
-         in [ "validity-interval-slots: " <> slots (lowerSlot plan) <> ".." <> slots (upperSlot plan)
-            , "validity-interval-ms: " <> show (lowerPosixMs plan) <> ".." <> show (upperPosixMs plan)
-            , "intended-width-ms: " <> show intended
-            , "actual-width-ms: " <> show (upperPosixMs plan - lowerPosixMs plan)
-            , "deadline-ms: " <> show deadline
+         in [ ("validity-interval-slots", T.pack (slots (lowerSlot plan) <> ".." <> slots (upperSlot plan)))
+            , ("validity-interval-ms", T.pack (show (lowerPosixMs plan) <> ".." <> show (upperPosixMs plan)))
+            , ("intended-width-ms", T.pack (show intended))
+            , ("actual-width-ms", T.pack (show (upperPosixMs plan - lowerPosixMs plan)))
+            , ("deadline-ms", T.pack (show deadline))
             ]
-    BookingSubmitting{eventTransaction = txId, eventTimeLeftMs = left} ->
-        [ inProviderWords ("handing booking " <> T.unpack (renderTransactionId txId) <> " to the node")
-        , "time-left-ms: " <> show left
-        ]
+    BookingSubmitting{eventTimeLeftMs = left} ->
+        [("time-left-ms", T.pack (show left))]
     BookingSettled{eventTransaction = txId, eventOutput = output, eventFee = fee} ->
-        [ "booking-transaction: " <> T.unpack (renderTransactionId txId)
-        , "booking-output: " <> renderTxIn output
-        , "booking-fee: " <> show fee
+        [ ("booking-transaction", renderTransactionId txId)
+        , ("booking-output", T.pack (renderTxIn output))
+        , ("booking-fee", T.pack (show fee))
         ]
+
+{- | The class a stopped booking ends in: node-unavailable when the provider was down before anything was sent, and a client refusal (which Singular's write makes
+partial when its journal records a send) when the premint had been sent. A premint that was only staged for an external signer was not sent.
+-}
+registerStopClass :: Bool -> RegisterFailure -> OutcomeClass
+registerStopClass staged = \case
+    RegisterTransaction (NodeDown _) -> NodeUnavailable
+    RegisterAfterPremint _ _ (NodeDown _) -> stopClass (not staged) True
+    _ -> ClientRefusal
 
 -- | The report of a failed booking, as it reads for the provider.
 renderRegisterFailure :: RegisterFailure -> [String]
@@ -186,5 +200,6 @@ renderRegisterFailure =
         BudgetExceeded _ _ -> True
         SigningRefused _ -> True
         NodeFailed _ -> True
+        NodeDown _ -> True
         NotHandedOver _ _ -> True
         _ -> False

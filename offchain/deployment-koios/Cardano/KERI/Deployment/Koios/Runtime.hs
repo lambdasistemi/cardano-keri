@@ -13,6 +13,8 @@ is a session of decides what answers it and how it fails. Nothing here submits, 
 module Cardano.KERI.Deployment.Koios.Runtime (
     SessionReads (..),
     SessionFailure (..),
+    ProviderUnreadable (..),
+    providerDown,
     sessionReads,
     overlayReads,
     wholeAnswers,
@@ -32,7 +34,7 @@ import Cardano.Ledger.Core (PParams)
 import Cardano.Ledger.TxIn (TxIn (..))
 import Cardano.Node.Client.Ledger (ConwayTx)
 import Cardano.Node.Client.Provider (EvaluateTxResult)
-import Control.Exception (Exception, throwIO)
+import Control.Exception (Exception, SomeException, fromException, throwIO)
 import Control.Monad (when, (>=>))
 import Data.Aeson (Value (..), decodeStrict')
 import Data.Foldable (toList)
@@ -46,7 +48,7 @@ import Lens.Micro ((^.))
 import Singular.Provider.Koios.Client qualified as Client
 import Singular.Registry.ChainedView (StagedTransaction, chainedSession)
 import Singular.Registry.Evidence (Evidenced (..), NoWitness)
-import Singular.Registry.LedgerProvider (AcquireFailure, OutputQuery (..), ReadFailure (..), Session (..), TipObservation (..))
+import Singular.Registry.LedgerProvider (AcquireFailure (..), HistoryFailure (..), OutputQuery (..), ReadFailure (..), Session (..), TipObservation (..))
 import Singular.Registry.LocalEvaluation (EvaluationFailure)
 import Singular.Registry.NetworkTime (NetworkTimeFailure)
 import Singular.Registry.SessionServices (ServiceFailure (..), evaluateTx, observedHorizon, slotStart)
@@ -81,6 +83,41 @@ data SessionFailure
     deriving stock (Eq, Show)
 
 instance Exception SessionFailure
+
+{- | The provider could not be used, said in the words the derivation of a registry has always said it in: a read or the acquisition of a session failed at the
+provider's backend. It is raised for that cause only; any other failure of a read keeps its own.
+-}
+newtype ProviderUnreadable = ProviderUnreadable String
+
+instance Show ProviderUnreadable where
+    show (ProviderUnreadable why) = "user error (" <> why <> ")"
+
+instance Exception ProviderUnreadable
+
+{- | Whether the failure of a call is the provider being unreachable or failing at its backend: Singular's own backend failure of a read, of the acquisition of a session or
+of a history, as it comes raw or through the failures of the sessions of this library, and the derivation's statement of it. Every other failure, the chain's own answers
+among them (an output that is not there, a network that differs, a time that disagrees), is not.
+-}
+providerDown :: SomeException -> Bool
+providerDown failure
+    | Just sessionFailure <- fromException failure = case sessionFailure of
+        ProviderReadFailed read' -> backendRead read'
+        ProviderNotAcquired acquired -> backendAcquire acquired
+        _ -> False
+    | Just read' <- fromException failure = backendRead read'
+    | Just acquired <- fromException failure = backendAcquire acquired
+    | Just history <- fromException failure = case history of
+        HistoryReadFailure read' -> backendRead read'
+        _ -> False
+    | Just (ProviderUnreadable _) <- fromException failure = True
+    | otherwise = False
+  where
+    backendRead = \case
+        BackendReadFailure _ -> True
+        _ -> False
+    backendAcquire = \case
+        AcquisitionReadFailure read' -> backendRead read'
+        _ -> False
 
 {- | The reads over the way to a session of the latest chain state, and a reading of the machine's clock in POSIX milliseconds. Every read is the
 session's: the outputs at an address, the outputs under exact references, the protocol parameters, the observation and the evaluation of a

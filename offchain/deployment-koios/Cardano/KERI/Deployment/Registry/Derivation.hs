@@ -30,6 +30,7 @@ import Cardano.KERI.AID.Application.StateTemplate (stateTemplate)
 import Cardano.KERI.AID.Release (ReleaseIdentity)
 import Cardano.KERI.Deployment.AdvanceAttestationScripts (AdvanceAttestation (..))
 import Cardano.KERI.Deployment.Koios.RegistryRuntime (KoiosOpened (..))
+import Cardano.KERI.Deployment.Koios.Runtime (ProviderUnreadable (..), providerDown)
 import Cardano.KERI.Deployment.Registry (
     AttestedRegistry (..),
     RegistryScripts (..),
@@ -50,6 +51,7 @@ import Cardano.Ledger.Core (hashScript)
 import Cardano.Ledger.Hashes (ScriptHash, extractHash)
 import Cardano.Ledger.Mary.Value (AssetName (..), PolicyID (..))
 import Cardano.Ledger.TxIn (TxId (..), TxIn (..))
+import Control.Exception (Exception, throwIO, toException)
 import Data.ByteString (ByteString)
 import Data.ByteString.Short qualified as SBS
 import Data.Functor ((<&>))
@@ -220,13 +222,23 @@ koiosDerivationAccess opened =
     inSession :: (Session NoWitness IO -> IO (Either ReadFailure (Evidenced NoWitness a))) -> IO a
     inSession read' =
         openedAcquire opened read' >>= \case
-            Left failure -> ioError (userError ("the provider could not be read: " <> show failure))
-            Right (Left failure) -> ioError (userError ("the provider could not be read: " <> show failure))
+            Left failure -> unreadable failure
+            Right (Left failure) -> unreadable failure
             Right (Right evidenced) -> pure (value evidenced)
 
 -- | The bytes as lowercase hexadecimal text, as Singular renders them.
 hex :: ByteString -> String
 hex = T.unpack . Inspect.hex
+
+{- | The provider could not be read, said as it always was: as a user error, and as the derivation's statement of an outage ('ProviderUnreadable', the same words) when the cause is the
+provider's backend, so that the command that ran the derivation can say that the provider is unavailable.
+-}
+unreadable :: (Exception e) => e -> IO a
+unreadable failure
+    | providerDown (toException failure) = throwIO (ProviderUnreadable why)
+    | otherwise = ioError (userError why)
+  where
+    why = "the provider could not be read: " <> show failure
 
 {- | The transaction of this identifier among the first block of the history of the asset: one block is consumed, not the stream. The history that cannot be
 started or read, or whose first block cannot be read, stops the run.
@@ -234,8 +246,8 @@ started or read, or whose first block cannot be read, stops the run.
 creationIn :: KoiosOpened -> Asset -> TxId -> IO (Maybe HistoricalTransaction)
 creationIn opened asset creating =
     openedAcquire opened firstBlock >>= \case
-        Left failure -> ioError (userError ("the provider could not be read: " <> show failure))
-        Right (Left failure) -> ioError (userError ("the provider could not be read: " <> show failure))
+        Left failure -> unreadable failure
+        Right (Left failure) -> unreadable failure
         Right (Right found) -> pure found
   where
     firstBlock session =

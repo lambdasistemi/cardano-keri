@@ -93,6 +93,8 @@ data ReturnCause
     = ReturnRefused !Refusal
     | -- | a read of the node failed: nothing was submitted by the stage that failed
       ReturnNodeFailed !String
+    | -- | the provider could not be reached, or failed at its backend, on a read: nothing was submitted by the stage that failed
+      ReturnNodeDown !String
     | -- | an event could not be reported (written to the person running the command): the node had no part in it
       ReturnReportFailed !String
     | ReturnTransaction !SubmitError
@@ -137,6 +139,7 @@ returnBookedRequest rt report input = do
         -- what failed is said: the report of an event is not a read of the node
         Left failure
             | Just (ReportWriteFailed message) <- fromException failure -> Left (ReturnStopped (ReturnReportFailed message) attempt)
+            | rtProviderDown rt failure -> Left (ReturnStopped (ReturnNodeDown (show failure)) attempt)
             | otherwise -> Left (ReturnStopped (ReturnNodeFailed (show failure)) attempt)
   where
     -- a failure to write the report of an event is not a failure of the node: it ends the run as the report's

@@ -150,7 +150,7 @@ spec = describe "#631 ckeri registry fold: the booked request is found on the ch
     it "the provider serves the policy read and then fails the next read: the command stops with that typed read failure named as a provider read that could not be made, before anything is signed, with the zero-spend line" $ do
         (ran, _) <- foldWith (const [])
         filter (isPolicyRead (runPolicy ran)) (runQueries ran) `shouldSatisfy` (not . null)
-        runExit ran `shouldBe` exitCodeOf ClientRefusal
+        runExit ran `shouldBe` exitCodeOf NodeUnavailable
         -- the failure is the provider's own typed read failure of the follow-up read (the protocol parameters the recorded session does not serve), named as a node read that could not be made
         runOutput ran `shouldSatisfy` ("the provider could not be read" `isInfixOf`)
         runOutput ran `shouldSatisfy` ("BackendReadFailure" `isInfixOf`)

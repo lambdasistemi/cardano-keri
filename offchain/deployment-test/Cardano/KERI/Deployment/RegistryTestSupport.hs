@@ -41,7 +41,6 @@ import Cardano.Ledger.TxIn (TxIn)
 import Cardano.Node.Client.Ledger (ConwayTx)
 import Cardano.Node.Client.Submitter (SubmitResult (..))
 import Control.Exception (SomeAsyncException, SomeException, fromException, throwIO, try)
-import Control.Tracer (nullTracer)
 import Data.Aeson (Value (..), decode, encode, object, (.=))
 import Data.Aeson.Key qualified as Key
 import Data.Aeson.KeyMap qualified as KeyMap
@@ -50,16 +49,14 @@ import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
 import Data.ByteString.Char8 qualified as B8
 import Data.ByteString.Lazy qualified as BL
-import Data.ByteString.Lazy.Char8 qualified as BLC
 import Data.Foldable (toList)
 import Data.IORef (newIORef, readIORef, writeIORef)
 import Data.Maybe (fromJust)
 import Data.Text (Text)
 import Data.Text qualified as T
-import Data.Text.Encoding (decodeUtf8With)
+import Data.Text.Encoding (decodeUtf8With, encodeUtf8)
 import Data.Text.Encoding.Error (lenientDecode)
 import Singular.CLI.Failure (failWith)
-import Singular.CLI.Finish (finish)
 import Singular.CLI.FlagGroup (Signer (..))
 import Singular.CLI.Live (receipt)
 import Singular.CLI.Receipt (OutcomeClass (..))
@@ -67,7 +64,6 @@ import Singular.Registry.LedgerProvider (Asset)
 import Singular.Registry.ProviderSettings (ProviderSettings (..))
 import Singular.Registry.Wallet (Wallet (..), bech32Address, walletFromSignKey)
 import System.Directory (getTemporaryDirectory)
-import System.Exit (exitWith)
 import System.FilePath ((</>))
 import System.IO.Unsafe (unsafePerformIO)
 
@@ -171,13 +167,18 @@ scriptedWriter script = scriptedFoldWriter (\reached use -> script reached (\(ru
 
 -- | The same for a command that reads the chain as a session too: the script gives the whole 'KoiosOpened'.
 scriptedFoldWriter :: (Reached -> (KoiosOpened -> Addr -> IO ()) -> IO ()) -> RegistryWriter
-scriptedFoldWriter script command opened provider confirmTimeout token body =
+scriptedFoldWriter script _tracer command opened provider confirmTimeout token body = do
+    answered <- newIORef Nothing
     script (Reached command (openedSigner opened) provider (openedPayer opened) confirmTimeout token) $ \koios payer -> do
         let settling = (openedRuntime koios){rtSettle = settleByScript (rtTransactions (openedRuntime koios))}
-        code <- finish nullTracer command Nothing $ do
-            fields <- body koios{openedRuntime = settling} settling payer
-            pure (receipt command Success fields)
-        exitWith code
+            -- a run signed by an external signer stages its transactions and sends none
+            staged = case openedSigner opened of
+                SignerExternal{} -> True
+                _ -> False
+        fields <- body staged koios{openedRuntime = settling} settling payer
+        writeIORef answered (Just (receipt command Success fields))
+    -- a script that does not run the use leaves the command at once, as a write whose provider could not be opened does not reach the body
+    readIORef answered >>= maybe (pure (receipt command Success [])) pure
 
 {- | The write of a deployment as a test gives it: the body runs over the runtime the script gives, unstaged, with nothing to reconcile. What the body answers is what the command prints. A
 script that does not run the use ends the command with a refusal that says so.
@@ -195,13 +196,13 @@ scriptedDeployWriter script _tracer opened provider confirmTimeout token body = 
 report said it.
 -}
 receiptField :: String -> String -> Maybe String
-receiptField label printed = case decode (BLC.pack printed) of
+receiptField label printed = case decode (BL.fromStrict (encodeUtf8 (T.pack printed))) of
     Just (Object fields) | Just (String text) <- KeyMap.lookup (Key.fromString label) fields -> Just (T.unpack text)
     _ -> Nothing
 
 -- | The texts a receipt printed gives under a label at its top, for a field that is a list of texts; none when any entry is not text.
 receiptList :: String -> String -> Maybe [String]
-receiptList label printed = case decode (BLC.pack printed) of
+receiptList label printed = case decode (BL.fromStrict (encodeUtf8 (T.pack printed))) of
     Just (Object fields) | Just (Array items) <- KeyMap.lookup (Key.fromString label) fields -> traverse textOf (toList items)
     _ -> Nothing
   where

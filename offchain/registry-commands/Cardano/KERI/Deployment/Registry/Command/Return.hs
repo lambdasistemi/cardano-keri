@@ -14,6 +14,7 @@ module Cardano.KERI.Deployment.Registry.Command.Return (
     runRegistryReturn,
     runRegistryReturnWith,
     renderReturnStopped,
+    returnEventFields,
 ) where
 
 import Cardano.KERI.Deployment.Registry.Chain (
@@ -28,9 +29,9 @@ import Cardano.KERI.Deployment.Registry.Command.Common (
     RegistryWriter,
     attemptRow,
     attemptRows,
-    dieZero,
     loadPrimaryBlueprint,
     openSignerFor,
+    orRefuse,
     parseRequestReference,
     phrase,
     productionResolver,
@@ -56,13 +57,14 @@ import Cardano.KERI.Deployment.Registry.Return (
     returnBookedRequest,
  )
 import Cardano.KERI.Deployment.Registry.Transaction.Types (ValidityPlan (..))
-import Cardano.KERI.Deployment.Registry.Write (fieldsOfLines, refusedWithPlanned)
+import Cardano.KERI.Deployment.Registry.Write (finishCommand, preflight, refuse, refusedWithPlanned, stopClass, textFields)
 import Cardano.KERI.Deployment.TransactionRuntime (renderTransactionId)
 import Cardano.Node.Client.Provider (SlotNo (..))
 import Data.IORef (modifyIORef', newIORef, readIORef)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Singular.CLI.FlagGroup (Signer (..))
+import Singular.CLI.Receipt (OutcomeClass (..))
 import Singular.Registry.LedgerProvider (Asset)
 import Singular.Registry.ProviderSettings (ProviderSettings (..))
 import System.IO (hPutStrLn, stderr)
@@ -86,20 +88,21 @@ runRegistryReturn = runRegistryReturnWith productionResolver productionWriter
 
 -- | The return command over the resolver and the write it is given: the packaged command is this with the production ones.
 runRegistryReturnWith :: RegistryResolver -> RegistryWriter -> RegistryReturnSettings -> IO ()
-runRegistryReturnWith resolver writer settings = do
-    refuseTakenBundleOf "registry return" (rnSigner settings)
-    hPutStrLn stderr "ckeri: not for mainnet"
-    opened <- openSignerFor "return" (rnProvider settings) (rnSigner settings)
-    primary <- loadPrimaryBlueprint (rnBlueprint settings)
-    (identity, record) <- resolveRegistryFor resolver "return" (rnBlueprint settings) (koiosAccessOf (rnProvider settings) opened) primary (rnRegistry settings)
-    let blueprint = primary
-    request <- either dieZero pure (parseRequestReference (T.unpack (rnRequest settings)))
-    writer "registry return" opened (rnProvider settings) (rnConfirmTimeout settings) (rnRegistry settings) $ \_ runtime payer -> do
+runRegistryReturnWith resolver writer settings = finishCommand "registry return" $ \tracer -> do
+    (opened, blueprint, identity, record, request) <- preflight $ do
+        refuseTakenBundleOf (rnSigner settings)
+        hPutStrLn stderr "ckeri: not for mainnet"
+        opened <- openSignerFor "return" (rnProvider settings) (rnSigner settings)
+        primary <- loadPrimaryBlueprint (rnBlueprint settings) >>= orRefuse
+        (identity, record) <- resolveRegistryFor resolver "return" (rnBlueprint settings) (koiosAccessOf (rnProvider settings) opened) primary (rnRegistry settings) >>= orRefuse
+        request <- either refuse pure (parseRequestReference (T.unpack (rnRequest settings)))
+        pure (opened, primary, identity, record, request)
+    writer tracer "registry return" opened (rnProvider settings) (rnConfirmTimeout settings) (rnRegistry settings) $ \staged _ runtime payer -> do
         reported <- newIORef []
         outcome <-
             returnBookedRequest
                 runtime
-                (\event -> modifyIORef' reported (<> returnEventLines event))
+                (\event -> modifyIORef' reported (<> returnEventFields event))
                 ReturnInput
                     { returnBlueprint = blueprint
                     , returnIdentity = identity
@@ -107,31 +110,44 @@ runRegistryReturnWith resolver writer settings = do
                     , returnRequestOutput = request
                     , returnPayerAddress = payer
                     }
-        fields <- fieldsOfLines <$> readIORef reported
+        fields <- textFields <$> readIORef reported
         case outcome of
             Right _ -> pure fields
-            Left stopped -> refusedWithPlanned [] (unlines (renderReturnStopped stopped)) fields
+            Left stopped -> refusedWithPlanned (returnStopClass staged stopped) [] (unlines (renderReturnStopped stopped)) fields
 
--- | What a return reports as it happens, line by line.
-returnEventLines :: ReturnEvent -> [String]
-returnEventLines = \case
+-- | What a return reports as it happens, as the fields of its receipt: each is a label and the value it names, kept apart as they were made. The handoff to the node is only said.
+returnEventFields :: ReturnEvent -> [(Text, Text)]
+returnEventFields = \case
     ReturnPlanned{plannedRequest = request, plannedRefundAddress = refundTo, plannedRefundLovelace = refund, plannedTipLovelace = tip, plannedPlan = plan, plannedDeadline = deadline} ->
         let slots (SlotNo n) = show n
-         in [ "return-request: " <> renderTxIn request
-            , "refund-address: " <> renderAddress refundTo
-            , "refund-lovelace: " <> show refund
-            , "tip-lovelace: " <> show tip
-            , "validity-interval-slots: " <> slots (lowerSlot plan) <> ".." <> slots (upperSlot plan)
-            , "validity-interval-ms: " <> show (lowerPosixMs plan) <> ".." <> show (upperPosixMs plan)
-            , "deadline-ms: " <> show deadline
+         in [ ("return-request", T.pack (renderTxIn request))
+            , ("refund-address", T.pack (renderAddress refundTo))
+            , ("refund-lovelace", T.pack (show refund))
+            , ("tip-lovelace", T.pack (show tip))
+            , ("validity-interval-slots", T.pack (slots (lowerSlot plan) <> ".." <> slots (upperSlot plan)))
+            , ("validity-interval-ms", T.pack (show (lowerPosixMs plan) <> ".." <> show (upperPosixMs plan)))
+            , ("deadline-ms", T.pack (show deadline))
             ]
-    ReturnHandingOff{handingOffTransaction = txId} ->
-        [inProviderWords ("handing return " <> T.unpack (renderTransactionId txId) <> " to the node")]
+    ReturnHandingOff{} -> []
     ReturnSettled{settledTransaction = txId, settledRefundOutput = refundOutput, settledFee = fee} ->
-        [ "return-transaction: " <> T.unpack (renderTransactionId txId)
-        , "refund-output: " <> renderTxIn refundOutput
-        , "return-fee: " <> show fee
+        [ ("return-transaction", renderTransactionId txId)
+        , ("refund-output", T.pack (renderTxIn refundOutput))
+        , ("return-fee", T.pack (show fee))
         ]
+
+{- | The class a stopped return ends in: node-unavailable when the provider was down and the transaction had not been sent (a settled attempt of a run that is not staged
+is a send), a client refusal otherwise.
+-}
+returnStopClass :: Bool -> ReturnStopped -> OutcomeClass
+returnStopClass staged stopped = case returnCause stopped of
+    ReturnNodeDown _ -> stopClass sent True
+    ReturnTransaction (NodeDown _) -> stopClass sent True
+    _ -> ClientRefusal
+  where
+    sent = not staged && settled (returnAttempt stopped)
+    settled = \case
+        Just (Attempt _ (SettledOnChain _)) -> True
+        _ -> False
 
 {- | What a return that stopped tells the person running it: why, how far its transaction got,
 and that nothing is retried.
@@ -153,17 +169,22 @@ renderReturnStopped stopped = map inProviderWords (body <> [zeroSpend | nothingS
             ReturnRefused refusal ->
                 ["ckeri: registry return " <> phrase Command <> ": " <> renderRefusal refusal] <> waitHint refusal
             ReturnNodeFailed message ->
-                ["ckeri: registry return stopped, the node could not be read: " <> evidence message]
-                    <> maybe [] (\held -> [attemptRow "return" held]) attempt
-                    <> notRetried
+                nodeStop message
+            ReturnNodeDown message ->
+                nodeStop message
             ReturnReportFailed message ->
                 ["ckeri: registry return stopped, the report could not be written: " <> evidence message]
                     <> maybe [] (\held -> [attemptRow "return" held]) attempt
                     <> notRetried
             ReturnTransaction failure ->
                 renderSubmitFailure "registry return" "return" False failure <> notRetried
+    nodeStop message =
+        ["ckeri: registry return stopped, the node could not be read: " <> evidence message]
+            <> maybe [] (\held -> [attemptRow "return" held]) attempt
+            <> notRetried
     causeText = case returnCause stopped of
         ReturnNodeFailed message -> message
+        ReturnNodeDown message -> message
         ReturnReportFailed message -> message
         ReturnTransaction (SettledReportInterrupted _ message) -> message
         other -> show other

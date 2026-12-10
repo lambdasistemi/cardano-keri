@@ -1,5 +1,6 @@
 {-# LANGUAGE LambdaCase #-}
 {-# LANGUAGE OverloadedStrings #-}
+{-# LANGUAGE ScopedTypeVariables #-}
 {-# LANGUAGE TypeApplications #-}
 
 {- |
@@ -13,6 +14,12 @@ exit status.
 -}
 module Cardano.KERI.Deployment.Registry.Write (
     refusedWithPlanned,
+    refuse,
+    zeroSpend,
+    stopClass,
+    preflight,
+    finishCommand,
+    textFields,
     resultKeysOf,
     DeployRun (..),
     DeployWriter,
@@ -22,13 +29,13 @@ module Cardano.KERI.Deployment.Registry.Write (
     writeRegistry,
     stagedSoFar,
     registryToken,
-    fieldsOfLines,
 ) where
 
 import Cardano.Crypto.Hash (hashFromBytes)
 import Cardano.KERI.AID.Consumer (Release (..))
 import Cardano.KERI.AID.Release (ReleaseIdentity (..))
 import Cardano.KERI.Deployment.Koios.RegistryRuntime (KoiosOpened (..), openKoios, renderKoiosStartFailure)
+import Cardano.KERI.Deployment.Koios.Runtime (ProviderUnreadable (..), providerDown)
 import Cardano.KERI.Deployment.LiveRuntime (decodePaymentAddress)
 import Cardano.KERI.Deployment.Registry (stateTokenName)
 import Cardano.KERI.Deployment.Registry.Chain (RegistryRuntime (..))
@@ -40,7 +47,7 @@ import Cardano.Ledger.Api.Tx.Body (outputsTxBodyL)
 import Cardano.Ledger.Hashes (ScriptHash (..))
 import Cardano.Ledger.Mary.Value (AssetName (..), PolicyID (..))
 import Cardano.Node.Client.Ledger (ConwayTx)
-import Control.Exception (IOException, try)
+import Control.Exception (IOException, SomeAsyncException, SomeException, catch, fromException, throwIO, try)
 import Control.Tracer (Tracer)
 import Data.Aeson (Value (..), toJSON)
 import Data.Aeson.Key qualified as Key
@@ -100,41 +107,33 @@ leaveThrough wc counter given tx = do
     pure (confirmedTx confirmed)
 
 {- | Run a registry command as a write of the registry its release identity names: the journal under its token, the earlier run reconciled,
-the runtime over the provider with its transactions leaving through Singular's submit core, and Singular's receipt of the fields the body
-gives, printed with the exit status of its class.
+the runtime over the provider with its transactions leaving through Singular's submit core, and the receipt of the fields the body
+gives. The body is told whether the run is staged for an external signer (nothing it settles is sent). The receipt is the value answered: the
+command ends it through 'finishCommand', with the status of its class.
 -}
 writeRegistry ::
+    Tracer IO Trace ->
     Text ->
     OpenedSigner ->
     ProviderSettings ->
     Maybe Int ->
     Asset ->
-    (WriteContext -> KoiosOpened -> RegistryRuntime -> Addr -> IO [(Text, Value)]) ->
-    IO ()
-writeRegistry command opened provider confirmTimeout token body = do
-    code <- withCommandTracing $ \tracer -> finishNaming (resultKeysOf command) tracer command Nothing $ do
-        let writeSettings = WriteSettings provider (openedSigner opened) confirmTimeout
-        stateWrite (koiosEnv tracer) Nothing token command writeSettings $ \wc reconciled -> do
-            started <- openKoios (stagedSoFar wc) (koiosAccessOf provider opened)
-            koios <- either (failWith ClientRefusal . renderKoiosStartFailure) pure started
-            counter <- newIORef 1
-            payer <- either (failWith ClientRefusal) pure (decodePaymentAddress (openedPayer opened))
-            fields <- body wc koios ((openedRuntime koios){rtSettle = leaveThrough wc counter}) payer
-            -- the reconciliation of the earlier run, as Singular's own write reports it, stays in the receipt
-            pure (receipt command Success (("reconciled", reconciled) : fields))
-    exitWith code
+    (Bool -> KoiosOpened -> RegistryRuntime -> Addr -> IO [(Text, Value)]) ->
+    IO Value
+writeRegistry tracer command opened provider confirmTimeout token body = do
+    let writeSettings = WriteSettings provider (openedSigner opened) confirmTimeout
+    stateWrite (koiosEnv tracer) Nothing token command writeSettings $ \wc reconciled -> do
+        started <- openKoios (stagedSoFar wc) (koiosAccessOf provider opened)
+        koios <- either (failWith ClientRefusal . renderKoiosStartFailure) pure started
+        counter <- newIORef 1
+        payer <- either (failWith ClientRefusal) pure (decodePaymentAddress (openedPayer opened))
+        fields <- body (isJust (wcStaged wc)) koios ((openedRuntime koios){rtSettle = leaveThrough wc counter}) payer
+        -- the reconciliation of the earlier run, as Singular's own write reports it, stays in the receipt
+        pure (receipt command Success (("reconciled", reconciled) : fields))
 
-{- | The fields of a receipt from the lines of a report: each @label: value@ line is the field of that label, as text; a line that is not of that
-shape (a narration) is not a field.
--}
-fieldsOfLines :: [String] -> [(Text, Value)]
-fieldsOfLines ls = [(T.pack label, toJSON (drop 2 rest)) | l <- ls, let (label, rest) = breakOnColon l, not (null rest), take 2 rest == ": "]
-  where
-    breakOnColon = go []
-      where
-        go acc (':' : ' ' : more) = (reverse acc, ": " <> more)
-        go acc (c : more) = go (c : acc) more
-        go acc [] = (reverse acc, "")
+-- | The fields of a receipt that are text: a label and the value it names, kept apart as they were made.
+textFields :: [(Text, Text)] -> [(Text, Value)]
+textFields fields = [(label, toJSON value) | (label, value) <- fields]
 
 {- | Run a command with the tracing Singular's own commands run with: on standard error when it is a terminal, each transaction of the command as it is built, signed, submitted and
 confirmed, and the command's end; and nothing when it is not. The tracer is the one Singular composes ('withTracing'), over the standard error of the process. The commands of
@@ -145,6 +144,47 @@ withCommandTracing :: (Tracer IO Trace -> IO a) -> IO a
 withCommandTracing body = do
     terminal <- fromRight False <$> try @IOException (hIsTerminalDevice stderr)
     withTracing (Just stderr) terminal Nothing (if terminal then noTraceRequest{requestLevel = Just TraceHow} else noTraceRequest) body
+
+{- | Run a command to its receipt: the tracing of 'withCommandTracing', the receipt Singular's write of the command makes (or the failure it ends in) printed on
+standard output, and the exit status of its class. Every step of the command that can refuse is inside it, so every refusal leaves the same way.
+-}
+finishCommand :: Text -> (Tracer IO Trace -> IO Value) -> IO ()
+finishCommand command body = do
+    code <- withCommandTracing $ \tracer -> finishNaming (resultKeysOf command) tracer command Nothing (body tracer)
+    exitWith code
+
+-- | What a command that sent nothing says: the check it can make, and that it cost nothing.
+zeroSpend :: String
+zeroSpend = "nothing was submitted; nothing was spent"
+
+-- | Refuse by name before anything was submitted: Singular's client refusal, with the sentence that nothing was spent as a field of its own.
+refuse :: String -> IO a
+refuse why = failWithFields ClientRefusal why [("spend", toJSON zeroSpend)]
+
+{- | The steps of a command before its write starts. A provider that cannot be reached, or that fails at its backend, in any of them ends the command as
+Singular's node-unavailable, with nothing spent; every other failure keeps its own class.
+-}
+preflight :: IO a -> IO a
+preflight action =
+    action `catch` \failure ->
+        if isAsync failure || not (providerDown failure)
+            then throwIO failure
+            else failWithFields NodeUnavailable (reasonOf failure) [("spend", toJSON zeroSpend)]
+  where
+    isAsync failure = case fromException failure of
+        Just (_ :: SomeAsyncException) -> True
+        Nothing -> False
+    reasonOf failure = case fromException failure of
+        Just (ProviderUnreadable why) -> why
+        Nothing -> show (failure :: SomeException)
+
+{- | The class a command's stop ends in when its cause may be the provider being down: node-unavailable when the provider is down and nothing of this run was
+sent to the node; a client refusal otherwise, which Singular's write makes partial, naming what was sent, when its journal records a send.
+-}
+stopClass :: Bool -> Bool -> OutcomeClass
+stopClass sent down
+    | down && not sent = NodeUnavailable
+    | otherwise = ClientRefusal
 
 {- | The values a person keeps from the receipt of each write, which the summary at a terminal shows after the outcome, in this order. They are the receipt's own names, the ones the
 runbook has the person read: the deployment's state token; a booking's output (the request) and its deadline; a fold's transaction, its fee, the requests it folded, those it skipped and what is left to fold; a return's
@@ -163,10 +203,10 @@ resultKeysOf = \case
 {- | A refusal of a command that had already formed a part of what it would have made: the fields of what it had settled (the keys given) stay at the top of the receipt, and the others are what the command planned, and stay under @expected@ (the name Singular's own
 refusals give planned values), never at the top of the receipt, where a success has its result.
 -}
-refusedWithPlanned :: [Text] -> String -> [(Text, Value)] -> IO a
-refusedWithPlanned settled why fields =
+refusedWithPlanned :: OutcomeClass -> [Text] -> String -> [(Text, Value)] -> IO a
+refusedWithPlanned class' settled why fields =
     failWithFields
-        ClientRefusal
+        class'
         why
         ( kept
             <> [("expected", Object (KeyMap.fromList [(Key.fromText k, v) | (k, v) <- planned])) | not (null planned)]

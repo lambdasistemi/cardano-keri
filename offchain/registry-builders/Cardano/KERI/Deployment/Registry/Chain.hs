@@ -54,6 +54,7 @@ module Cardano.KERI.Deployment.Registry.Chain (
     Attempt (..),
     AttemptStatus (..),
     failureOfAttempt,
+    nodeFailure,
 
     -- * Reading the node
     tryNode,
@@ -143,6 +144,10 @@ data RegistryRuntime = RegistryRuntime
     -- ^ the upper slot a transaction built now carries, read once for each build
     , rtFunding :: !FundingRules
     -- ^ how the seed, the funding and the collateral are chosen: Singular's, handed in by the caller that depends on it
+    , rtProviderDown :: SomeException -> Bool
+    {- ^ whether the failure of a call of this runtime is the provider being unreachable, or failing at its backend: the cause that is told apart from the
+    rest, because it is the provider that cannot be used and not the command that is refused
+    -}
     , rtSettle :: !(Text -> ConwayTx -> IO ConwayTx)
     {- ^ the way a built transaction leaves a deployment: the journal step it is named for and the transaction, answered with the transaction as it
     left (signed, or unsigned when a staged run keeps it for an external signer). Singular's write path: it signs, journals, hands over and confirms (or stages),
@@ -224,6 +229,8 @@ data SubmitError
     | -- | the node accepted it and this command saw it settle; the command was cut short after that
       SettledReportInterrupted !ConwayTx !String
     | NodeFailed !String
+    | -- | the provider could not be reached, or failed at its backend, on a call that read it
+      NodeDown !String
     deriving stock (Eq, Show)
 
 -- | What the command knows of a transaction it signed, as it happens: its id, and how far it got.
@@ -245,12 +252,12 @@ data AttemptStatus
 {- | A failure that reached the command anywhere after a transaction was signed, said in the terms
 of how far that transaction got. Without a signed transaction it is a failed read.
 -}
-failureOfAttempt :: Maybe Attempt -> String -> SubmitError
-failureOfAttempt = \case
-    Nothing -> NodeFailed
+failureOfAttempt :: RegistryRuntime -> Maybe Attempt -> SomeException -> SubmitError
+failureOfAttempt rt attempt failure = case attempt of
+    Nothing -> nodeFailure rt failure
     Just (Attempt txId status) -> case status of
-        NotHandedToNode -> NotHandedOver txId
-        SettledOnChain settled -> SettledReportInterrupted settled
+        NotHandedToNode -> NotHandedOver txId (show failure)
+        SettledOnChain settled -> SettledReportInterrupted settled (show failure)
 
 submitBoundary :: SubmitError -> Boundary
 submitBoundary = \case
@@ -262,6 +269,7 @@ submitBoundary = \case
     NotHandedOver _ _ -> Unsettled
     SettledReportInterrupted _ _ -> Unsettled
     NodeFailed _ -> Unsettled
+    NodeDown _ -> Unsettled
 
 -- | The terms the identity carries.
 termsOfIdentity :: ReleaseIdentity -> RegistryTerms
@@ -495,8 +503,14 @@ returnWindow obs width deadline
 
 type Step a = ExceptT SubmitError IO a
 
-node :: IO a -> Step a
-node action = ExceptT (tryNode action <&> first (NodeFailed . show))
+node :: RegistryRuntime -> IO a -> Step a
+node rt action = ExceptT (tryNode action <&> first (nodeFailure rt))
+
+-- | A failed call of the node, as the failure of a step: the provider that could not be used is told apart from every other failure of the call.
+nodeFailure :: RegistryRuntime -> SomeException -> SubmitError
+nodeFailure rt failure
+    | rtProviderDown rt failure = NodeDown (show failure)
+    | otherwise = NodeFailed (show failure)
 
 {- | Run a call of the node and give its failure as a value: a connection that ended, a query
 that timed out, a refusal. A cancellation (the process being interrupted, a thread killed) is
@@ -547,12 +561,12 @@ transactBudgeted ::
     IO (Either SubmitError ConwayTx)
 transactBudgeted rt payerAddress onAttempt build = runExceptT $ do
     let transactions = rtTransactions rt
-    params <- node (trQueryProtocolParams transactions)
-    funds <- node (rtUtxosAt rt payerAddress)
+    params <- node rt (trQueryProtocolParams transactions)
+    funds <- node rt (rtUtxosAt rt payerAddress)
     let built budgets = either (throwE . BuildRefused) pure (build params (Payer payerAddress funds (rtFunding rt)) budgets)
     (discovery, expected) <- built Map.empty
-    signedDiscovery <- node (trSign transactions discovery) >>= either (throwE . SigningRefused . show) pure
-    evaluated <- node (trEvaluate transactions signedDiscovery)
+    signedDiscovery <- node rt (trSign transactions discovery) >>= either (throwE . SigningRefused . show) pure
+    evaluated <- node rt (trEvaluate transactions signedDiscovery)
     unless (Map.keysSet evaluated == expected) $
         throwE (PurposesDiffer (show (Map.keysSet evaluated)))
     measured <-
@@ -575,8 +589,8 @@ transactPlain ::
     (PParams ConwayEra -> Payer -> Either RegistryTransactionError ConwayTx) ->
     IO (Either SubmitError ConwayTx)
 transactPlain rt payerAddress onAttempt build = runExceptT $ do
-    params <- node (trQueryProtocolParams (rtTransactions rt))
-    funds <- node (rtUtxosAt rt payerAddress)
+    params <- node rt (trQueryProtocolParams (rtTransactions rt))
+    funds <- node rt (rtUtxosAt rt payerAddress)
     tx <- either (throwE . BuildRefused) pure (build params (Payer payerAddress funds (rtFunding rt)))
     settle rt onAttempt tx
 

@@ -20,15 +20,14 @@ module Cardano.KERI.Deployment.RegistryReturnSpec (spec) where
 import Cardano.Crypto.Hash (hashFromBytes)
 import Cardano.KERI.AID.Application (HeldDatum (..), PlutusAddress (..), RegistrationData (..), heldDatumData)
 import Cardano.KERI.AID.Application qualified as App
-import Cardano.KERI.AID.E2E.Datum (mkInlineDatum)
+import Cardano.KERI.Deployment.Registry.Chain
+import Cardano.KERI.Deployment.Registry.Command.Return (renderReturnStopped)
+import Cardano.KERI.Deployment.Registry.Deploy (Deployed (..))
+import Cardano.KERI.Deployment.Registry.Return
+import Cardano.KERI.Deployment.Registry.Transaction.Types (ValidityPlan (..), ledgerAddressOf, plutusAddressOf)
 import Cardano.KERI.Deployment.RegistryBookingChain
-import Cardano.KERI.Deployment.RegistryBookingCommand (renderReturnStopped)
-import Cardano.KERI.Deployment.RegistryChain
-import Cardano.KERI.Deployment.RegistryDeploy (Deployed (..))
-import Cardano.KERI.Deployment.RegistryDeploySpec (Chain (..), Faults (..), noFaults, walletAddress)
-import Cardano.KERI.Deployment.RegistryReturn
-import Cardano.KERI.Deployment.RegistryTransactions (ValidityPlan (..), ledgerAddressOf, plutusAddressOf)
-import Cardano.KERI.Deployment.TransactionRuntime (TransactionRuntime (..), renderTransactionId, transactionId)
+import Cardano.KERI.Deployment.RegistryDeploySpec (Faults (..), noFaults, walletAddress)
+import Cardano.KERI.Deployment.TransactionRuntime (renderTransactionId, transactionId)
 import Cardano.Ledger.Address (Addr (..))
 import Cardano.Ledger.Allegra.Scripts (ValidityInterval (..))
 import Cardano.Ledger.Api.Tx (bodyTxL)
@@ -41,7 +40,7 @@ import Cardano.Ledger.Hashes (KeyHash (..), ScriptHash (..))
 import Cardano.Ledger.Mary.Value (MultiAsset (..))
 import Cardano.Ledger.TxIn (TxId, TxIn (..))
 import Cardano.Node.Client.Provider (SlotNo (..))
-import Control.Exception (AsyncException (..), SomeException, throwIO, toException, try)
+import Control.Exception (AsyncException (..), throwIO, toException, try)
 import Control.Monad (forM_, unless, void, when)
 import Data.ByteString qualified as BS
 import Data.Foldable (toList)
@@ -52,6 +51,7 @@ import Data.Maybe (fromJust)
 import Data.Set qualified as Set
 import Data.Text qualified as T
 import Lens.Micro ((.~), (^.))
+import Singular.Registry.TxBuilder.Internal (mkInlineDatum)
 import System.Timeout (timeout)
 import Test.Hspec
 
@@ -427,24 +427,6 @@ spec = describe "#351 returning a booked request" $ around_ withinOneMinute $ do
             stopped <- stoppedWith outcome
             returnCause stopped `shouldBe` ReturnRefused (RequestRefundUnreadable request)
             submissionsMade world >>= (`shouldBe` sent0)
-    describe "the handoff count" $
-        it "tells one handoff from two, and counts a call the ended connection kept from the node: at the boundary the command calls" $ do
-            (world, _, record) <- booking 1_000
-            setTip world (eligibleSlot world record)
-            sent0 <- submissionsMade world
-            tx <- last <$> accepted world
-            -- a caller that calls for the handoff once, and a caller that calls twice
-            forM_ [1, 2 :: Int] $ \times -> do
-                (runtime, handoffs) <- handoffsCounted (runtimeOf noFaults world)
-                forM_ [1 .. times] $ \_ -> void (trSubmit (rtTransactions runtime) tx)
-                handoffs >>= (`shouldBe` times)
-            -- a call over a connection that ended never reaches the node, and is still a call
-            client <- newStandIn
-            (runtime, handoffs) <- handoffsCounted (whileConnected (standInStatus client) (runtimeOf noFaults world))
-            standInEnd client
-            _ <- try @SomeException (trSubmit (rtTransactions runtime) tx)
-            handoffs >>= (`shouldBe` 1)
-            submissionsMade world >>= (`shouldBe` (sent0 + 3))
     describe "how far a signed return got, at the real boundaries" $ do
         let setup = do
                 (world, request, record) <- booking 1_000
@@ -455,75 +437,12 @@ spec = describe "#351 returning a booked request" $ around_ withinOneMinute $ do
             quiet _ = pure ()
             runIt runtime report world request =
                 returnBookedRequest runtime report (inputOf world request)
-        it "says a return the node refused is refused, with its id, and that it is not on chain" $ do
-            (world, request, base, sent0) <- setup
-            (runtime, handoffs) <- handoffsCounted (runtimeOf noFaults{rejectSubmissionAt = Just sent0} world)
-            stopped <- runIt runtime quiet world request >>= stoppedWith
-            case returnAttempt stopped of
-                Just (Attempt txId (RefusedByNode _)) -> do
-                    returnCause stopped `shouldSatisfy` \case
-                        ReturnTransaction (SubmissionRefused refused _) -> refused == txId
-                        _ -> False
-                    let said = renderReturnStopped stopped
-                    said `shouldSatisfy` elem ("return " <> idText txId <> " was refused by the node: the node refuses this transaction; it is not on chain")
-                    said `shouldSatisfy` any ("not retried: " `isPrefixOf`)
-                other -> expectationFailure ("not a refused return: " <> show other)
-            accepted world >>= (`shouldBe` base) . length
-            handoffs >>= (`shouldBe` 1)
-        it "says a return whose handoff the client did not survive may or may not have reached the node, whether or not the node took it" $
-            forM_ [False, True] $ \reaches -> do
-                (world, request, base, _) <- setup
-                (runtime, handoffs) <- handoffsCounted =<< endingHandoff reaches (runtimeOf noFaults world)
-                stopped <- runIt runtime quiet world request >>= stoppedWith
-                case returnAttempt stopped of
-                    Just (Attempt txId HandoffUnknown) -> do
-                        returnCause stopped `shouldSatisfy` \case
-                            ReturnTransaction (HandoffUnconfirmed unconfirmed _) -> unconfirmed == txId
-                            _ -> False
-                        renderReturnStopped stopped `shouldSatisfy` elem ("return " <> idText txId <> " may or may not have reached the node; check it before spending again")
-                        renderReturnStopped stopped `shouldSatisfy` notElem zeroLine
-                        transactions <- accepted world
-                        length transactions `shouldBe` base + (if reaches then 1 else 0)
-                        handoffs >>= (`shouldBe` 1)
-                    other -> expectationFailure ("not an unknown handoff: " <> show other)
-        it "says a return whose client ended while its id was reported was not handed to the node, and that nothing was spent" $ do
-            (world, request, base, sent0) <- setup
-            client <- newStandIn
-            let report = \case
-                    ReturnHandingOff{} -> standInEnd client
-                    _ -> pure ()
-            (runtime, handoffs) <- handoffsCounted (whileConnected (standInStatus client) (runtimeOf noFaults world))
-            stopped <- runIt runtime report world request >>= stoppedWith
-            case returnAttempt stopped of
-                Just (Attempt txId NotHandedToNode) -> do
-                    renderReturnStopped stopped `shouldSatisfy` elem ("return " <> idText txId <> " was not handed to the node")
-                    renderReturnStopped stopped `shouldSatisfy` elem zeroLine
-                other -> expectationFailure ("not a return that was never handed over: " <> show other)
-            accepted world >>= (`shouldBe` base) . length
-            submissionsMade world >>= (`shouldBe` sent0)
-            -- the command called for the handoff once; the ended connection kept it from the node
-            handoffs >>= (`shouldBe` 1)
-        it "says a return the node took and whose settlement was not seen is accepted by the node and not seen on chain" $ do
-            (world, request, base, _) <- setup
-            -- the fault index counts the observations made so far: the next one fails
-            observed <- chainObservations <$> readIORef (worldChain world)
-            (runtime, handoffs) <- handoffsCounted (runtimeOf noFaults{failObservationAt = Just observed} world)
-            stopped <- runIt runtime quiet world request >>= stoppedWith
-            case returnAttempt stopped of
-                Just (Attempt txId AcceptedByNode) ->
-                    renderReturnStopped stopped `shouldSatisfy` elem ("return " <> idText txId <> " was accepted by the node and is not seen on chain; check it before spending again")
-                other -> expectationFailure ("not an accepted return: " <> show other)
-            accepted world >>= (`shouldBe` (base + 1)) . length
-            -- the settlement was not seen, and the return was not handed over again
-            handoffs >>= (`shouldBe` 1)
         it "keeps the receipt of a return seen to settle, and says so, when the report of it cannot be written: id, refund output, fee" $ do
             (world, request, base, _) <- setup
             let report = \case
                     ReturnSettled{} -> ioError (userError "the report cannot be written")
                     _ -> pure ()
-            (runtime, handoffs) <- handoffsCounted (runtimeOf noFaults world)
-            stopped <- runIt runtime report world request >>= stoppedWith
-            handoffs >>= (`shouldBe` 1)
+            stopped <- runIt (runtimeOf noFaults world) report world request >>= stoppedWith
             transactions <- accepted world
             length transactions `shouldBe` base + 1
             let settledReturn = last transactions
@@ -557,15 +476,13 @@ spec = describe "#351 returning a booked request" $ around_ withinOneMinute $ do
                 ]
             $ \(label, isHere, attemptStatusWanted) -> do
                 (world, request, base, sent0) <- setup
-                (runtime, handoffs) <- handoffsCounted (runtimeOf noFaults world)
-                stopped <- runIt runtime (\event -> when (isHere event) (ioError (userError "the report cannot be written"))) world request >>= stoppedWith
+                stopped <- runIt (runtimeOf noFaults world) (\event -> when (isHere event) (ioError (userError "the report cannot be written"))) world request >>= stoppedWith
                 let said = renderReturnStopped stopped
                 (label :: String, returnCause stopped) `shouldSatisfy` \case (_, ReturnReportFailed message) -> "the report cannot be written" `isInfixOf` message; _ -> False
                 (label, fmap attemptStatus (returnAttempt stopped)) `shouldBe` (label, attemptStatusWanted)
                 (label, any ("the report could not be written" `isInfixOf`) said) `shouldBe` (label, True)
                 (label, any ("the node could not be read" `isInfixOf`) said) `shouldBe` (label, False)
                 (label, zeroLine `elem` said) `shouldBe` (label, True)
-                handoffs >>= (`shouldBe` 0)
                 submissionsMade world >>= (`shouldBe` sent0)
                 accepted world >>= (`shouldBe` base) . length
         it "lets a cancellation through at each of its own boundaries, as one, and sends nothing after it"
@@ -578,50 +495,24 @@ spec = describe "#351 returning a booked request" $ around_ withinOneMinute $ do
                 (world, request, _, _) <- setup
                 outcome <- try @AsyncException (runIt (runtimeOf noFaults world) (\event -> when (isHere event) (throwIO UserInterrupt)) world request)
                 (label :: String, either show (const "an outcome") outcome) `shouldBe` (label, show UserInterrupt)
-        it "answers within ten seconds wherever the node client ends, over calls that hold no acquired ledger state: every call before it is made, and the submission and the settlement after the node did its part" $ do
+        it "answers within ten seconds wherever the node client ends, over calls that hold no acquired ledger state: every read before it is made" $ do
             (world0, request0, _, _) <- setup
             probe <- newStandIn
             (counting, callsMade) <- endingAt probe 0 False (runtimeOf noFaults world0)
             _ <- runIt counting quiet world0 request0
             calls <- callsMade
             length calls `shouldSatisfy` (> 5)
-            forM_ [(i, late) | i <- [1 .. length calls], late <- if calls !! (i - 1) == ReadCall then [False] else [False, True]] $ \(i, late) -> do
+            forM_ [i | i <- [1 .. length calls], calls !! (i - 1) == ReadCall] $ \i -> do
                 (world, request, base, _) <- setup
                 client <- newStandIn
-                (ending, _) <- endingAt client i late (runtimeOf noFaults world)
-                let label = (i, calls !! (i - 1), late)
-                (runtime, handoffs) <- handoffsCounted (whileConnected (standInStatus client) ending)
-                outcome <- timeout 10_000_000 (runIt runtime quiet world request)
+                (ending, _) <- endingAt client i False (runtimeOf noFaults world)
+                let label = i
+                outcome <- timeout 10_000_000 (runIt (whileConnected (standInStatus client) ending) quiet world request)
                 stopped <- maybe (expectationFailure (show label <> ": no answer within ten seconds") >> fail "no answer") stoppedWith outcome
                 landed <- length <$> accepted world
                 let said = renderReturnStopped stopped
-                -- the handoffs the command called for: none before the node client ends at a read, one after, and a
-                -- second one fails here, however the first ended
-                handoffs >>= (`shouldBe` (if calls !! (i - 1) == ReadCall then 0 else 1))
-                case calls !! (i - 1) of
-                    ReadCall -> do
-                        (label, returnAttempt stopped, landed, zeroLine `elem` said) `shouldBe` (label, Nothing, base, True)
-                    SubmitCall -> do
-                        (label, fmap attemptStatus (returnAttempt stopped), landed) `shouldBe` (label, Just HandoffUnknown, base + (if late then 1 else 0))
-                        (label, last said) `shouldSatisfy` (\(_, text) -> "not retried" `isPrefixOf` text)
-                    ObserveCall -> do
-                        (label, fmap attemptStatus (returnAttempt stopped), landed) `shouldBe` (label, Just AcceptedByNode, base + 1)
-                        (label, last said) `shouldSatisfy` (\(_, text) -> "not retried" `isPrefixOf` text)
+                (label, returnAttempt stopped, landed, zeroLine `elem` said) `shouldBe` (label, Nothing, base, True)
   where
     requestRecordLovelace record = requestDeposit record + 1_000_000 + 500_000
     singletonSet = Set.singleton
     hashOf n = fromJust (hashFromBytes (BS.replicate 28 n))
-
--- | The one handoff of the run: the node takes it or not, and the client ends as it goes.
-endingHandoff :: Bool -> RegistryRuntime -> IO RegistryRuntime
-endingHandoff reaches = withClient $ \client runtime -> do
-    let transactions = rtTransactions runtime
-    pure
-        runtime
-            { rtTransactions =
-                transactions
-                    { trSubmit = \tx -> do
-                        when reaches (void (trSubmit transactions tx))
-                        connectionEnds client
-                    }
-            }

@@ -1,0 +1,379 @@
+{
+    "bundle": {
+        "hash": "fd58650435bd0f1880a1454d204b7040874fa88395d92bf388ed7b8ef83804d1",
+        "saved": "/tmp/tmp.MqPIqi3zwK/state/singular/net-42/7d80a4f24efd11171d8cbba9ad46cff79b444bd1316430bc00f0d57f-/wallets/d5eb4cba04ca95a4062cc290d60622a3e36f08bdf8c1ae5636c67d5b/submissions/bundle-fd58650435bd0f1880a1454d204b7040874fa88395d92bf388ed7b8ef83804d1.bundle",
+        "signers": [
+            "addr_test1vr27kn96qn9ftfqx9npfp4sxy237xmcghhuvrtjkxmr86kc4g0djg"
+        ],
+        "transactions": [
+            {
+                "deadline": 19999,
+                "effects": [
+                    "the first output matches the complete output prepared by the command"
+                ],
+                "identity": "51da347abb42dfd2ce67fb28bdb3788c9b14753237b32dc8656084699aefcec0",
+                "step": "publish-state-template"
+            },
+            {
+                "deadline": 19999,
+                "effects": [
+                    "the first output matches the complete output prepared by the command"
+                ],
+                "identity": "612e057ad34d4e250c1e86efb89c137f30bf2571429ccf780a75220d8ac4b947",
+                "step": "publish-booking-attestation"
+            },
+            {
+                "deadline": 19999,
+                "effects": [
+                    "the first output matches the complete output prepared by the command"
+                ],
+                "identity": "63c0245098f8de02c0d4dae729d367fa707e0c7cbecfac146bea2f230f10acf4",
+                "step": "publish-application"
+            },
+            {
+                "deadline": 19999,
+                "effects": [
+                    "the first output matches the complete output prepared by the command"
+                ],
+                "identity": "e010219ff895bff8e0835554ad2bac08c7b2f8e247c3f72a10d6015dddf4d990",
+                "step": "publish-state-script"
+            },
+            {
+                "deadline": 19999,
+                "effects": [
+                    "the first output matches the complete output prepared by the command"
+                ],
+                "identity": "e1d495499b008623f907121e81c8f3ff52dc5694fa239e808094a865d23c49a1",
+                "step": "publish-hash-proof"
+            },
+            {
+                "deadline": 19999,
+                "effects": [
+                    "the first output matches the complete output prepared by the command"
+                ],
+                "identity": "175232251ad1f28d63b9850e459000ab5b4aa86717e288269503685c62053dc5",
+                "step": "publish-fact-policy"
+            },
+            {
+                "deadline": 19999,
+                "effects": [
+                    "the first output matches the complete output prepared by the command"
+                ],
+                "identity": "4cfdd78433f7ec334a3d706b6e8547f2cb5f0b2f6fb314f577bb03917ebc98ee",
+                "step": "publish-change-policy"
+            },
+            {
+                "deadline": 19999,
+                "effects": [
+                    "the first output matches the complete output prepared by the command"
+                ],
+                "identity": "3da2b72b7be3a25878976f9b7b223c78d81467291d405aaf85411183ecdda80b",
+                "step": "publish-checkpoint-validator"
+            },
+            {
+                "deadline": 19999,
+                "effects": [
+                    "the first output matches the complete output prepared by the command"
+                ],
+                "identity": "e1f002b0821d371af842a15944708b7dfb6d530ed01aa5d37bb5011dcdb48654",
+                "step": "create-registry"
+            }
+        ]
+    },
+    "command": "registry deploy",
+    "outcome": "success",
+    "reconciled": {
+        "bundles": [],
+        "excluded": [],
+        "observed": [],
+        "recovery": [],
+        "rolledBack": []
+    },
+    "referenceRecord": "reference-outputs.json",
+    "registry": "singular_devnet10kq2fujwl5g3w8vvhw5663k077d5gj73x9jrp0qq7r2h7uaw7r5vuzjn53gphee7vtllmaujcuysjc67ezwdusph2ydp7ekx4ua7tf",
+    "releaseIdentity": "release-identity.json",
+    "stateToken": "7d80a4f24efd11171d8cbba9ad46cff79b444bd1316430bc00f0d57f.73aef0e8ce0a53a4501be73e62fffdf792c70909635ec89cde4037511a1f66c6",
+    "steps": [
+        "publish-state-template",
+        "publish-booking-attestation",
+        "publish-application",
+        "publish-state-script",
+        "publish-hash-proof",
+        "publish-fact-policy",
+        "publish-change-policy",
+        "publish-checkpoint-validator",
+        "create-registry"
+    ],
+    "submissions": [
+        {
+            "chainPoint": {
+                "blockHash": "20fef23e3d37d01e46c19cab9e45c6260918017809eee22925fe41acdf300ac6",
+                "slot": 594
+            },
+            "claims": [
+                "the first output matches the complete output prepared by the command"
+            ],
+            "confirmations": 110,
+            "how": "sent",
+            "identity": "51da347abb42dfd2ce67fb28bdb3788c9b14753237b32dc8656084699aefcec0",
+            "outputs": [
+                {
+                    "address": "addr_test1vr27kn96qn9ftfqx9npfp4sxy237xmcghhuvrtjkxmr86kc4g0djg",
+                    "assets": [],
+                    "lovelace": 35363550,
+                    "output": "51da347abb42dfd2ce67fb28bdb3788c9b14753237b32dc8656084699aefcec0#0",
+                    "unspent": true
+                },
+                {
+                    "output": "51da347abb42dfd2ce67fb28bdb3788c9b14753237b32dc8656084699aefcec0#1",
+                    "unspent": false
+                }
+            ]
+        },
+        {
+            "chainPoint": {
+                "blockHash": "53c043ccbbba9d95eed61d437cca47b5f909e4146f790f6e0bcd3b2750a00d58",
+                "slot": 606
+            },
+            "claims": [
+                "the first output matches the complete output prepared by the command"
+            ],
+            "confirmations": 98,
+            "how": "sent",
+            "identity": "612e057ad34d4e250c1e86efb89c137f30bf2571429ccf780a75220d8ac4b947",
+            "outputs": [
+                {
+                    "address": "addr_test1vr27kn96qn9ftfqx9npfp4sxy237xmcghhuvrtjkxmr86kc4g0djg",
+                    "assets": [],
+                    "lovelace": 70153870,
+                    "output": "612e057ad34d4e250c1e86efb89c137f30bf2571429ccf780a75220d8ac4b947#0",
+                    "unspent": true
+                },
+                {
+                    "address": "addr_test1vr27kn96qn9ftfqx9npfp4sxy237xmcghhuvrtjkxmr86kc4g0djg",
+                    "assets": [],
+                    "lovelace": 1928972801,
+                    "output": "612e057ad34d4e250c1e86efb89c137f30bf2571429ccf780a75220d8ac4b947#1",
+                    "unspent": true
+                }
+            ]
+        },
+        {
+            "chainPoint": {
+                "blockHash": "baf211f43631c6ccb792e92d1a639804a730ba8603e8896cb3f6c5acf3728038",
+                "slot": 619
+            },
+            "claims": [
+                "the first output matches the complete output prepared by the command"
+            ],
+            "confirmations": 85,
+            "how": "sent",
+            "identity": "63c0245098f8de02c0d4dae729d367fa707e0c7cbecfac146bea2f230f10acf4",
+            "outputs": [
+                {
+                    "address": "addr_test1vr27kn96qn9ftfqx9npfp4sxy237xmcghhuvrtjkxmr86kc4g0djg",
+                    "assets": [],
+                    "lovelace": 51008850,
+                    "output": "63c0245098f8de02c0d4dae729d367fa707e0c7cbecfac146bea2f230f10acf4#0",
+                    "unspent": true
+                },
+                {
+                    "output": "63c0245098f8de02c0d4dae729d367fa707e0c7cbecfac146bea2f230f10acf4#1",
+                    "unspent": false
+                }
+            ]
+        },
+        {
+            "chainPoint": {
+                "blockHash": "edd3fca0ebfd69156253f4dcf46eec473ee5d1766918c39f2b8af86ada2bf469",
+                "slot": 631
+            },
+            "claims": [
+                "the first output matches the complete output prepared by the command"
+            ],
+            "confirmations": 73,
+            "how": "sent",
+            "identity": "e010219ff895bff8e0835554ad2bac08c7b2f8e247c3f72a10d6015dddf4d990",
+            "outputs": [
+                {
+                    "address": "addr_test1vr27kn96qn9ftfqx9npfp4sxy237xmcghhuvrtjkxmr86kc4g0djg",
+                    "assets": [],
+                    "lovelace": 34462760,
+                    "output": "e010219ff895bff8e0835554ad2bac08c7b2f8e247c3f72a10d6015dddf4d990#0",
+                    "unspent": true
+                },
+                {
+                    "output": "e010219ff895bff8e0835554ad2bac08c7b2f8e247c3f72a10d6015dddf4d990#1",
+                    "unspent": false
+                }
+            ]
+        },
+        {
+            "chainPoint": {
+                "blockHash": "b3bb7bb3eae4d8b648a3c33e41f9c688f7bdbdf9069b06ec7d11d1eebaf5b5de",
+                "slot": 643
+            },
+            "claims": [
+                "the first output matches the complete output prepared by the command"
+            ],
+            "confirmations": 61,
+            "how": "sent",
+            "identity": "e1d495499b008623f907121e81c8f3ff52dc5694fa239e808094a865d23c49a1",
+            "outputs": [
+                {
+                    "address": "addr_test1vr27kn96qn9ftfqx9npfp4sxy237xmcghhuvrtjkxmr86kc4g0djg",
+                    "assets": [],
+                    "lovelace": 40035590,
+                    "output": "e1d495499b008623f907121e81c8f3ff52dc5694fa239e808094a865d23c49a1#0",
+                    "unspent": true
+                },
+                {
+                    "output": "e1d495499b008623f907121e81c8f3ff52dc5694fa239e808094a865d23c49a1#1",
+                    "unspent": false
+                }
+            ]
+        },
+        {
+            "chainPoint": {
+                "blockHash": "c0361b29b2d7044d4bbdcf81f10a8786d67805be827bfe121f65fc8ef7f5a27e",
+                "slot": 655
+            },
+            "claims": [
+                "the first output matches the complete output prepared by the command"
+            ],
+            "confirmations": 49,
+            "how": "sent",
+            "identity": "175232251ad1f28d63b9850e459000ab5b4aa86717e288269503685c62053dc5",
+            "outputs": [
+                {
+                    "address": "addr_test1vr27kn96qn9ftfqx9npfp4sxy237xmcghhuvrtjkxmr86kc4g0djg",
+                    "assets": [],
+                    "lovelace": 50302010,
+                    "output": "175232251ad1f28d63b9850e459000ab5b4aa86717e288269503685c62053dc5#0",
+                    "unspent": true
+                },
+                {
+                    "address": "addr_test1vr27kn96qn9ftfqx9npfp4sxy237xmcghhuvrtjkxmr86kc4g0djg",
+                    "assets": [],
+                    "lovelace": 1914055600,
+                    "output": "175232251ad1f28d63b9850e459000ab5b4aa86717e288269503685c62053dc5#1",
+                    "unspent": true
+                }
+            ]
+        },
+        {
+            "chainPoint": {
+                "blockHash": "158998f612490c5b85352116f64c6c14efbf338861bc7b210ecd98d0298026b6",
+                "slot": 668
+            },
+            "claims": [
+                "the first output matches the complete output prepared by the command"
+            ],
+            "confirmations": 36,
+            "how": "sent",
+            "identity": "4cfdd78433f7ec334a3d706b6e8547f2cb5f0b2f6fb314f577bb03917ebc98ee",
+            "outputs": [
+                {
+                    "address": "addr_test1vr27kn96qn9ftfqx9npfp4sxy237xmcghhuvrtjkxmr86kc4g0djg",
+                    "assets": [],
+                    "lovelace": 68244540,
+                    "output": "4cfdd78433f7ec334a3d706b6e8547f2cb5f0b2f6fb314f577bb03917ebc98ee#0",
+                    "unspent": true
+                },
+                {
+                    "address": "addr_test1vr27kn96qn9ftfqx9npfp4sxy237xmcghhuvrtjkxmr86kc4g0djg",
+                    "assets": [],
+                    "lovelace": 1895019912,
+                    "output": "4cfdd78433f7ec334a3d706b6e8547f2cb5f0b2f6fb314f577bb03917ebc98ee#1",
+                    "unspent": true
+                }
+            ]
+        },
+        {
+            "chainPoint": {
+                "blockHash": "ab32aa904c3f04e9baa079dbce449f702b1b5e05fdc6f57cc94b3cb0231ba98a",
+                "slot": 680
+            },
+            "claims": [
+                "the first output matches the complete output prepared by the command"
+            ],
+            "confirmations": 24,
+            "how": "sent",
+            "identity": "3da2b72b7be3a25878976f9b7b223c78d81467291d405aaf85411183ecdda80b",
+            "outputs": [
+                {
+                    "address": "addr_test1vr27kn96qn9ftfqx9npfp4sxy237xmcghhuvrtjkxmr86kc4g0djg",
+                    "assets": [],
+                    "lovelace": 45957530,
+                    "output": "3da2b72b7be3a25878976f9b7b223c78d81467291d405aaf85411183ecdda80b#0",
+                    "unspent": true
+                },
+                {
+                    "address": "addr_test1vr27kn96qn9ftfqx9npfp4sxy237xmcghhuvrtjkxmr86kc4g0djg",
+                    "assets": [],
+                    "lovelace": 1912814710,
+                    "output": "3da2b72b7be3a25878976f9b7b223c78d81467291d405aaf85411183ecdda80b#1",
+                    "unspent": true
+                }
+            ]
+        },
+        {
+            "chainPoint": {
+                "blockHash": "61e3acd8871d75171587bf2a282e3bde68b40b191c100a563e29c6af1ab0ce2c",
+                "slot": 692
+            },
+            "claims": [
+                "the first output matches the complete output prepared by the command"
+            ],
+            "confirmations": 12,
+            "how": "sent",
+            "identity": "e1f002b0821d371af842a15944708b7dfb6d530ed01aa5d37bb5011dcdb48654",
+            "outputs": [
+                {
+                    "address": "addr_test1wp7cpf8jfm73z9ca3ja6nt2xelmek3zt6yckgv9uqrcd2lcknasu3",
+                    "assets": [
+                        {
+                            "name": "73aef0e8ce0a53a4501be73e62fffdf792c70909635ec89cde4037511a1f66c6",
+                            "policy": "7d80a4f24efd11171d8cbba9ad46cff79b444bd1316430bc00f0d57f",
+                            "quantity": 1
+                        }
+                    ],
+                    "lovelace": 3000000,
+                    "output": "e1f002b0821d371af842a15944708b7dfb6d530ed01aa5d37bb5011dcdb48654#0",
+                    "unspent": true
+                },
+                {
+                    "address": "addr_test1wzy49s9d8k0lhld7z8hhqwjaexkhu74az7hcaf4qzdjpafqvgadcd",
+                    "assets": [
+                        {
+                            "name": "238b7f3ebb116bbb7588598d6592b4aeb1e25bfaf660ec71cecc4f6fa782d01a",
+                            "policy": "8952c0ad3d9ffbfdbe11ef703a5dc9ad7e7abd17af8ea6a013641ea4",
+                            "quantity": 1
+                        }
+                    ],
+                    "lovelace": 3000000,
+                    "output": "e1f002b0821d371af842a15944708b7dfb6d530ed01aa5d37bb5011dcdb48654#1",
+                    "unspent": true
+                },
+                {
+                    "address": "addr_test1vr27kn96qn9ftfqx9npfp4sxy237xmcghhuvrtjkxmr86kc4g0djg",
+                    "assets": [],
+                    "lovelace": 3941195872,
+                    "output": "e1f002b0821d371af842a15944708b7dfb6d530ed01aa5d37bb5011dcdb48654#2",
+                    "unspent": true
+                }
+            ]
+        }
+    ],
+    "transactions": [
+        "51da347abb42dfd2ce67fb28bdb3788c9b14753237b32dc8656084699aefcec0",
+        "612e057ad34d4e250c1e86efb89c137f30bf2571429ccf780a75220d8ac4b947",
+        "63c0245098f8de02c0d4dae729d367fa707e0c7cbecfac146bea2f230f10acf4",
+        "e010219ff895bff8e0835554ad2bac08c7b2f8e247c3f72a10d6015dddf4d990",
+        "e1d495499b008623f907121e81c8f3ff52dc5694fa239e808094a865d23c49a1",
+        "175232251ad1f28d63b9850e459000ab5b4aa86717e288269503685c62053dc5",
+        "4cfdd78433f7ec334a3d706b6e8547f2cb5f0b2f6fb314f577bb03917ebc98ee",
+        "3da2b72b7be3a25878976f9b7b223c78d81467291d405aaf85411183ecdda80b",
+        "e1f002b0821d371af842a15944708b7dfb6d530ed01aa5d37bb5011dcdb48654"
+    ]
+}

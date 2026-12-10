@@ -20,10 +20,13 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          # Check file existence on GitHub's raw host to avoid throttling the blob viewer.
+          # Links with a query or fragment still need the original page.
           nix run nixpkgs#lychee -- \
             --no-progress \
             --include-fragments \
             --accept 200,202,429 \
+            --remap '^https://github\.com/([^/?#]+)/([^/?#]+)/blob/([^?#]+)$ https://raw.githubusercontent.com/$1/$2/$3' \
             --user-agent "Mozilla/5.0 (X11; Linux x86_64) cardano-keri-linkcheck" \
             --max-retries 3 \
             docs

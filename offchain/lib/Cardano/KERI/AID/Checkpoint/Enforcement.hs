@@ -26,23 +26,25 @@ module Cardano.KERI.AID.Checkpoint.Enforcement (
     convictPredicate,
 ) where
 
-import Cardano.KERI.AID.CESR (
-    qb64Aid,
-    qb64Verkey,
- )
 import Cardano.KERI.AID.Checkpoint.Datum (
     CesrAid,
     KeyDigest,
     KeyStateView (..),
     Verkey,
  )
+import Cardano.KERI.AID.Checkpoint.EventScan (anchorAfter)
 import Cardano.KERI.AID.Checkpoint.Registration (
-    respellHex,
-    respellThreshold,
+    hex6,
+    listJson,
  )
 import Cardano.KERI.AID.Checkpoint.Threshold (
-    Threshold,
+    Threshold (..),
     evaluate,
+ )
+import Cardano.KERI.AID.Checkpoint.ThresholdSpelling (
+    hasAt,
+    spelled,
+    tokenOffset,
  )
 import Cardano.KERI.AID.Ed25519 (
     verifyEd25519,
@@ -56,6 +58,12 @@ import Data.ByteString (
  )
 import Data.ByteString qualified as BS
 import Data.IntSet qualified as IntSet
+import Data.Maybe (fromMaybe, isJust)
+import KERI.CESR (
+    qb64Aid,
+    qb64Verkey,
+ )
+import KERI.CESR.Qualified (digestPayload)
 import PlutusCore.Data (
     Data (..),
  )
@@ -100,8 +108,8 @@ data EnforcementEvidence = EnforcementEvidence
 
 {- | The Aiken @EnforcementEvidence@ record: @Constr 0@ of 19 fields.
 
-The encoder lives here, beside the type whose wire shape it is, because #254
-S254-E made it load-bearing beyond transaction building: the canonical
+The encoder lives here, beside the type whose wire shape it is, because the
+entitlement layer made it load-bearing beyond transaction building: the canonical
 enforcement evidence digest is @blake2b_256@ over exactly these bytes, and a
 second copy of the field order would be a second thing to keep in step.
 "Cardano.KERI.AID.Checkpoint.Wire" still exposes it as
@@ -158,50 +166,34 @@ data EnforcementBindingError
     | EE7NextKeysMismatch
     | EE8NextThresholdMismatch
     | EE9ToadMismatch
+    | -- | The rest of the event after the witness threshold is not the two witness lists and the anchor, then the closing brace.
+      EE10EventNotComplete
     deriving stock (Show, Eq)
 
-{- | Bind a wire event to the tip/evidence AID, then construct decoded rotation
-evidence. Checks are deliberately linear and ordered EE0 through EE9. The raw
-event bytes and signature pairs are carried through byte-for-byte; rotations
-have no V1 witness-restatement field, so decoded @b@ remains empty.
+{- | Bind a wire event to the tip/evidence AID, then construct decoded rotation evidence. The rotation is read in the order of
+the event: each literal segment, each qb64 string and each count or threshold, in the spelling it was signed in, where the
+previous one ends. The evidence's offsets must be the positions this derives, the decoded values must be the evidence's,
+and the witness lists and the anchor must be complete arrays followed by the closing brace at the end of the bytes. The
+first field that fails, in the order of the event, is the verdict. The raw event bytes and signature pairs are carried
+through byte-for-byte; rotations have no V1 witness-restatement field, so decoded @b@ remains empty.
 -}
 bindEnforcementEvidence ::
     CesrAid ->
     EnforcementEvidence ->
     Either EnforcementBindingError EventEvidence
 bindEnforcementEvidence aid e = do
-    let raw = eneEventBytes e
-        n = BS.length raw
-        slice = sliceMatches raw
-        slices offs expected =
-            length offs == length expected
-                && and (zipWith slice offs expected)
     unless (n >= 1 && n <= 1024) (Left EE0EventBytesLength)
-    unless (slice (eneOffT e) "rot") (Left EE1EventTypeMismatch)
-    unless (slice (eneOffI e) (qb64Aid aid)) (Left EE2AidMismatch)
-    unless
-        (slice (eneOffS e) (respellHex (eneNativeSn e)))
-        (Left EE3SequenceMismatch)
-    unless
-        ( BS.length (eneSaid e) == 32
-            && slice (eneOffD e) (qb64Aid (eneSaid e))
-        )
-        (Left EE4SaidMismatch)
-    unless
-        (slices (eneOffK e) (map qb64Verkey (eneRevealedKeys e)))
-        (Left EE5RevealedKeysMismatch)
-    unless
-        (slice (eneOffKt e) (respellThreshold (eneCurThreshold e)))
-        (Left EE6CurThresholdMismatch)
-    unless
-        (slices (eneOffN e) (map qb64Aid (eneNextKeys e)))
-        (Left EE7NextKeysMismatch)
-    unless
-        (slice (eneOffNt e) (respellThreshold (eneNextThreshold e)))
-        (Left EE8NextThresholdMismatch)
-    unless
-        (slice (eneOffBt e) (respellHex (eneToad e)))
-        (Left EE9ToadMismatch)
+    unless tOk (Left EE1EventTypeMismatch)
+    unless dOk (Left EE4SaidMismatch)
+    unless iOk (Left EE2AidMismatch)
+    unless sOk (Left EE3SequenceMismatch)
+    unless pOk (Left EE10EventNotComplete)
+    unless ktOk (Left EE6CurThresholdMismatch)
+    unless kOk (Left EE5RevealedKeysMismatch)
+    unless ntOk (Left EE8NextThresholdMismatch)
+    unless nOk (Left EE7NextKeysMismatch)
+    unless btOk (Left EE9ToadMismatch)
+    unless (completeAfterToad afterBt) (Left EE10EventNotComplete)
     pure
         EventEvidence
             { eeEventBytes = raw
@@ -218,14 +210,56 @@ bindEnforcementEvidence aid e = do
             , eeCtrlSigs = eneCtrlSigs e
             , eeWitSigs = eneWitSigs e
             }
-
--- | Bounds-checked exact byte slice comparison.
-sliceMatches :: ByteString -> Int -> ByteString -> Bool
-sliceMatches raw off expected =
-    off >= 0
-        && BS.length expected <= BS.length raw
-        && off <= BS.length raw - BS.length expected
-        && BS.take (BS.length expected) (BS.drop off raw) == expected
+  where
+    raw = eneEventBytes e
+    n = BS.length raw
+    -- where a literal segment stands at a position, and where it ends: -1 when it does not, or when the position is -1
+    litEnd pos segment
+        | pos >= 0 && hasAt raw pos segment = pos + BS.length segment
+        | otherwise = -1
+    spelledEnd pos expected
+        | pos < 0 = -1
+        | otherwise = fromMaybe (-1) (spelled raw pos expected)
+    ifOk ok pos = if ok then pos else -1
+    atT = litEnd 0 (BS.concat ["{\"v\":\"KERI10JSON", hex6 n, "_\",\"t\":\""])
+    tOk = atT >= 0 && eneOffT e == atT && hasAt raw atT "rot"
+    atD = litEnd (ifOk tOk (atT + 3)) "\",\"d\":\""
+    dOk = atD >= 0 && BS.length (eneSaid e) == 32 && eneOffD e == atD && hasAt raw atD (qb64Aid (eneSaid e))
+    atI = litEnd (ifOk (atD >= 0) (atD + 44)) "\",\"i\":\""
+    iOk = atI >= 0 && eneOffI e == atI && hasAt raw atI (qb64Aid aid)
+    atS = litEnd (ifOk (atI >= 0) (atI + 44)) "\",\"s\":"
+    afterS = spelledEnd atS (Unweighted (eneNativeSn e))
+    sOk = afterS >= 0 && eneOffS e == tokenOffset raw atS
+    atP = litEnd afterS ",\"p\":\""
+    pOk = atP >= 0 && isJust (digestPayload (BS.take 44 (BS.drop atP raw)))
+    atKt = litEnd (ifOk pOk (atP + 44)) "\",\"kt\":"
+    afterKt = spelledEnd atKt (eneCurThreshold e)
+    ktOk = afterKt >= 0 && eneOffKt e == tokenOffset raw atKt
+    keysJson = listJson (map qb64Verkey (eneRevealedKeys e))
+    atK = litEnd afterKt ",\"k\":"
+    kOk = atK >= 0 && hasAt raw atK keysJson && eneOffK e == itemOffsets atK (length (eneRevealedKeys e))
+    atNt = litEnd (ifOk kOk (atK + BS.length keysJson)) ",\"nt\":"
+    afterNt = spelledEnd atNt (eneNextThreshold e)
+    ntOk = afterNt >= 0 && eneOffNt e == tokenOffset raw atNt
+    nextJson = listJson (map qb64Aid (eneNextKeys e))
+    atN = litEnd afterNt ",\"n\":"
+    nOk = atN >= 0 && hasAt raw atN nextJson && eneOffN e == itemOffsets atN (length (eneNextKeys e))
+    atBt = litEnd (ifOk nOk (atN + BS.length nextJson)) ",\"bt\":"
+    afterBt = spelledEnd atBt (Unweighted (eneToad e))
+    btOk = afterBt >= 0 && eneOffBt e == tokenOffset raw atBt
+    -- the start of the content of each qb64 string of a list that stands at a position (a quote and a comma between two items)
+    itemOffsets pos count = [pos + 2 + i * 47 | i <- [0 .. count - 1]]
+    -- after the witness threshold: the lists of witnesses to cut and to add, the anchor, and the closing brace that ends the bytes
+    completeAfterToad pos = case arrayAfter ",\"br\":" pos of
+        Nothing -> False
+        Just afterBr -> case arrayAfter ",\"ba\":" afterBr of
+            Nothing -> False
+            Just afterBa -> case arrayAfter ",\"a\":" afterBa of
+                Just end -> end + 1 == n && BS.index raw end == 125
+                Nothing -> False
+    arrayAfter segment pos
+        | litEnd pos segment < 0 = Nothing
+        | otherwise = snd <$> anchorAfter raw (litEnd pos segment)
 
 -- ---------------------------------------------------------
 -- Decoded event evidence

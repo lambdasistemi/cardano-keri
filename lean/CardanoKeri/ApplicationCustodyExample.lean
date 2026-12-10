@@ -1,3 +1,4 @@
+import CardanoKeri.InceptionPrefix
 import CardanoKeri.ApplicationCustodyHistory
 import CardanoKeri.CheckpointLifecycleExamples
 
@@ -27,6 +28,7 @@ private def code (preimage : Preimage) : List Nat :=
 private def data : RegistrationData :=
   ⟨rid, 11, 42, 42, 111, 777, 14, 1, 6, 6⟩
 private def i : Interpretation where
+  economicsOf := fun _ => ⟨Registry.Examples.p, Checkpoint.Examples.p⟩
   hash := fun bytes => bytes.headD 0
   code := code
   keyOf := id
@@ -43,7 +45,9 @@ private def active := activeAsset i.hash i.code rid 11
 private def approval := registrationAsset i.hash i.code release data
 private def terminationToken := terminationApproval i.hash i.code release rid 11
 private def commit : TrieCommit := List.length
-private def aenv : Application.Env := ⟨fun key => key == 11⟩
+private def aenv : Application.Env := ⟨Attestation.Fixtures.bookingPolicy⟩
+
+private def bookingAttestation := aenv.bookingAsset release 0 data
 private abbrev rp := Registry.Examples.p
 
 private def cash (tx ix owner amount : Nat) : ObservedOutput :=
@@ -73,23 +77,174 @@ private def observation (ins outs : List ObservedOutput) (mint : List (Singular.
     referenceOutputs := references, interval, donation, actions }
 
 private def seedOut := cash 90 0 42 3
-private def funds := cash 91 0 42 17
+private def funds := cash 91 0 42 18
 private def pledgeFunds := cash 92 0 7 1
 private def bookingFeeFunds := cash 93 0 7 1
 private def openObs := observation [seedOut] [genesisState, record]
   [(rid, 1), (configurationAsset i release rid, 1)] [.createConfiguration rid seed 1] [] [8]
-private def regObs := observation [funds] [request] [(approval, 1)] [.bookRegistration 0]
-  [record] [] ⟨0, 1⟩
+private def regObs := observation [funds]
+  [request, {cash 100 1 42 1 with assets := [(bookingAttestation, 1)]}]
+  [(approval, 1), (bookingAttestation, 1)] [.bookRegistration 0]
+  [record] [approval.policy, aenv.bookingPolicy.id] ⟨0, 1⟩
+#guard (Registry.Examples.env.bookingTx request.reference.tx).map (·.mint) == some regObs.assets.mint
+#guard Registry.Examples.env.inception release.applicationPolicy registration
+#guard SingularApplicationHeld.Assets.mintQty regObs.assets bookingAttestation == 1
+
+/-! Exercise both policies on the same funded registration. The small identifiers
+below denote whole qualified keys. Each interpretation supplies the specified
+decoding of identifier 11 and the signed evidence at registration output zero. -/
+section PrefixAdmission
+open InceptionPrefix Duplicity
+
+private def prefixEvent (next : List Nat) : Content :=
+  ⟨11, 0, .inception, 0, [11], .count 1, next, .count next.length, [], [], 0, [], "inception"⟩
+
+private def signedByKeys (e : Content) : SignedEvent :=
+  ⟨e, true, e.keys.map (fun key => ⟨key, e, true⟩), []⟩
+
+private def readsFor (code : String) (e : InceptionPrefix.Evidence)
+    (digest : Option Nat := none) : InceptionPrefix.Reads where
+  bytesAt := fun tx index => if tx.outputs[index]? == some request then some [1] else none
+  decodeEvidence := fun bytes => if bytes == [1] then some e else none
+  prefixCode := fun aid => if aid == 11 then some code else none
+  deriveIdentifier := fun bytes => if bytes == [1] then digest else none
+  openTip := fun raw bytes => if raw == data.initialDatum && bytes == [1]
+    then some ((WriterDatum.inception e.signed.event e.witnesses).tip KeyEncoding.symbolic 0)
+    else none
+  keys := KeyReads.symbolic
+
+private def prefixBooking (reads : InceptionPrefix.Reads) (tx := regObs) : Bool :=
+  admittedWithEvidence i aenv rp p release reads 0 tx
+
+private def evidence (e : Content) (witnesses : List Nat := []) : InceptionPrefix.Evidence :=
+  ⟨signedByKeys e, witnesses⟩
+
+#guard !prefixBooking (readsFor "D" (evidence {prefixEvent [] with nextThreshold := .count 1}))
+#guard !prefixBooking (readsFor "D" (evidence {prefixEvent [22] with nextThreshold := .count 2}))
+#guard !prefixBooking (readsFor "B" (evidence {prefixEvent [] with nextThreshold := .count 1}))
+#guard !prefixBooking (readsFor "E" (evidence {prefixEvent [] with threshold := .count 0}) (some 11))
+#guard !prefixBooking (readsFor "B" (evidence {prefixEvent [] with extension := [7]}))
+
+private def basic := evidence (prefixEvent [])
+#guard prefixBooking (readsFor "B" basic)
+#guard prefixBooking (readsFor "D" basic)
+#guard prefixBooking (readsFor "D" (evidence (prefixEvent [22])))
+#guard !prefixBooking (readsFor "B" (evidence (prefixEvent [22])))
+private def witnessed : InceptionPrefix.Evidence :=
+  let e := { prefixEvent [] with witnessThreshold := 1 }
+  ⟨{ signedByKeys e with receipts := [⟨17, e, true⟩] }, [17]⟩
+-- At the same funded request, the protected booking mint checks the witnessed
+-- inception on the booked output. The legacy witnessless fixture is refused.
+#guard admitted ⟨1⟩ i aenv rp p release (readsFor "D" witnessed) 0 regObs
+#guard !admitted ⟨1⟩ i aenv rp p release (readsFor "D" basic) 0 regObs
+#guard prefixBooking (readsFor "D" witnessed)
+#guard !prefixBooking (readsFor "B" witnessed)
+#guard !prefixBooking (readsFor "D" {witnessed with signed.receipts := []})
+#guard !prefixBooking (readsFor "B" (evidence {prefixEvent [] with extension := [7]}))
+#guard prefixBooking (readsFor "D" (evidence {prefixEvent [] with extension := [7]}))
+#guard !prefixBooking (readsFor "D" (evidence {prefixEvent [] with keys := [12]}))
+#guard !prefixBooking (readsFor "D" (evidence {prefixEvent [] with keys := [11, 12]}))
+#guard !prefixBooking (readsFor "D"
+  (evidence {prefixEvent [] with threshold := .weighted [[.key ⟨1, 1⟩]]}))
+#guard prefixBooking (readsFor "E" (evidence {prefixEvent [] with keys := [12]}) (some 11))
+#guard !prefixBooking (readsFor "E" basic (some 12))
+#guard !prefixBooking (readsFor "E" basic none)
+/-- The same indexed booking verdicts checked by the pinned keripy reference. -/
+def inceptionReferenceCases : List (String × Bool) :=
+  let booking := fun code body => prefixBooking (readsFor code (evidence body))
+  let future := fun (next : List Nat) (clauses : List (List Weight)) =>
+    booking "D" {prefixEvent next with nextThreshold := .weighted clauses}
+  let half := Weight.key ⟨1, 2⟩
+  let third := Weight.key ⟨1, 3⟩
+  let one := Weight.key ⟨1, 1⟩
+  [("B empty", booking "B" (prefixEvent [])),
+   ("D empty", booking "D" (prefixEvent [])),
+   ("B next", booking "B" (prefixEvent [22])),
+   ("D next", booking "D" (prefixEvent [22])),
+   ("B witness", prefixBooking (readsFor "B" witnessed)),
+   ("D witness", prefixBooking (readsFor "D" witnessed)),
+   ("B seal", booking "B" {prefixEvent [] with extension := [7]}),
+   ("D seal", booking "D" {prefixEvent [] with extension := [7]}),
+   ("D weighted one", booking "D" {prefixEvent [] with threshold := .weighted [[.key ⟨1,1⟩]]}),
+   ("E digest", prefixBooking (readsFor "E" basic (some 11))),
+   ("D missing next", booking "D" {prefixEvent [] with nextThreshold := .count 1}),
+   ("D oversized next", booking "D" {prefixEvent [22] with nextThreshold := .count 2}),
+   ("B missing next", booking "B" {prefixEvent [] with nextThreshold := .count 1}),
+   ("E zero signing", prefixBooking (readsFor "E" (evidence {prefixEvent [] with threshold := .count 0}) (some 11))),
+   ("D zero next with digest", booking "D" {prefixEvent [22] with nextThreshold := .count 0}),
+   ("D next below one", future [21,22] [[third, third]]),
+   ("D next unreduced", future [21,22] [[.key ⟨2,4⟩, .key ⟨2,4⟩]]),
+   ("D next partial coverage", future [21,22,23] [[one], [one]]),
+   ("D weighted next without commitments", future [] [[one]]),
+   ("D next exact one", future [21,22] [[half, half]]),
+   ("D next second clause below one", future [21,22] [[one], [third]]),
+   ("D next inner below one", future [21,22,23] [[one, .group ⟨1,2⟩ [⟨1,3⟩, ⟨1,3⟩]]]),
+   ("D next nested exact one", future [21,22,23] [[half, .group ⟨1,2⟩ [⟨1,2⟩, ⟨1,2⟩]]]),
+   ("D next no clauses", future [] [])]
+
+-- Reopen the indexed evidence using the actual registration history reader.
+private def installed (reads : InceptionPrefix.Reads) :=
+  let system : Checkpoint.Env := {env 11 with
+    inceptionOpening := reads.toOpeningReads
+    inceptionBytes := fun aid raw => if aid == 11 && raw == data.initialDatum then reads.bytesAt regObs 0 else none}
+  system.initialHistory 11 (some data.initialDatum)
+
+#guard (installed (readsFor "B" basic)).isSome
+#guard (installed (readsFor "D" (evidence {prefixEvent [] with keys := [12]}))).isNone
+#guard (installed (readsFor "E" basic (some 11))).isSome
+#guard (installed (readsFor "E" basic (some 12))).isNone
+
+#guard !prefixBooking (readsFor "B" {basic with signed.signatures := []})
+#guard !prefixBooking (readsFor "A" basic)
+#guard !prefixBooking {readsFor "B" basic with prefixCode := fun _ => none}
+#guard !prefixBooking {readsFor "B" basic with bytesAt := fun _ _ => none}
+#guard !prefixBooking {readsFor "B" basic with
+    openTip := fun _ _ => some ((WriterDatum.inception (prefixEvent [22]) []).tip KeyEncoding.symbolic 0)}
+#guard !prefixBooking (readsFor "B" basic) {regObs with assets.mint := [(approval, 1)]}
+#guard !prefixBooking {readsFor "D" basic with
+    bytesAt := fun _ index => if index == 1 then some [1] else none}
+#guard !prefixBooking {readsFor "D" basic with bytesAt := fun _ _ => some [2]}
+#guard !prefixBooking (readsFor "D" (evidence {prefixEvent [] with kind := .delegatedInception}))
+#guard !prefixBooking (readsFor "D" (evidence
+    {prefixEvent [22] with nextThreshold := .weighted [[.key ⟨3, 2⟩]]}))
+end PrefixAdmission
+
+example : Attestation.NetMintField regObs.assets := by unfold Attestation.NetMintField; decide
+example : Attestation.InvokesMintPolicies regObs.assets := by
+  intro asset nonzero
+  by_cases app : approval = asset
+  · subst asset; decide
+  by_cases evidence : bookingAttestation = asset
+  · subst asset; decide
+  exact False.elim (nonzero (by
+    change (([(approval, (1 : Int)), (bookingAttestation, 1)].filter
+      (fun e => e.1 == asset)).map Prod.snd).sum = 0
+    simp [app, evidence]))
+
+-- The helper checks the caller's request. The booking action selects the
+-- indexed output and therefore refuses when the same mint goes to change.
+private def changeOnly := {regObs with outputs := [
+  {cash 100 0 42 17 with assets := [(approval, 1)]},
+  {cash 100 1 42 1 with assets := [(bookingAttestation, 1)]}]}
+#guard bookRegistration i aenv rp p release changeOnly request
+#guard changeOnly.outputs[0]? != some request
+#guard !action i aenv rp p release changeOnly (.bookRegistration 0)
+#guard !accepted i aenv rp p release changeOnly
+
 private def foldObs : FoldObservation :=
   let ins := [request, genesisState]
   let outs := [registry1.state, carrier, cash 102 2 6 1]
   let view := (observation ins outs [(approval, -1), (active, 1)]).assets
   ⟨registry0, registry1, view, ins, outs, [.register request.reference 11 1 14], [], ⟨2, 3⟩, 0, 2⟩
-private def advanceObs := observation [carrier] [advanced, cash 103 1 6 1] []
+private def advanceAsset := Attestation.Fixtures.advancePolicy.asset (.spend .advance carrier.credential carrier.reference)
+private def advanceObs := observation [carrier] [advanced, {cash 103 1 6 1 with assets := [(advanceAsset, 1)]}]
+  [(advanceAsset, 1)] (invoked := [advanceAsset.policy])
 private def pledgeOut := cash 104 0 7 1
 private def pledgeObs := observation [pledgeFunds] [pledgeOut] [] (interval := ⟨3, 4⟩)
+private def convictionMint := Attestation.Fixtures.convictionMint advanced.reference
 private def convictionObs := observation [advanced, pledgeOut]
-  [convicted, cash 105 1 42 6, cash 105 2 7 4] [] (interval := ⟨5, 6⟩)
+  [convicted, cash 105 1 42 6, {cash 105 2 7 4 with assets := convictionMint.map fun entry => (entry.1, 1)}]
+  convictionMint (invoked := [52, 53]) (interval := ⟨5, 6⟩)
 private def bookObs := observation [convicted, bookingFeeFunds] [bookedRequest, cash 200 1 7 1]
   [(terminationToken, 1)] [.bookTermination convicted.reference 0 rid 11] [record] [] ⟨6, 7⟩
 
@@ -102,6 +257,10 @@ private def genesisWorld := {advanceWorld initWorld openObs with
   domain := [.state seed]}
 private def requestWorld := advanceWorld genesisWorld regObs
 private def foldedObs := adapted foldObs record 2
+#guard delivered i data carrier foldedObs
+#guard InceptionPrefix.holdingKind i (readsFor "B" basic).prefixCode carrier == some (.basic false)
+#guard InceptionPrefix.holdingKind i (readsFor "D" basic).prefixCode carrier == some (.basic true)
+
 private def foldWorld := {advanceWorld requestWorld foldedObs with
   registries := [registry1]
   domain := genesisWorld.domain ++ foldObs.changes.flatMap (changePreimages foldObs)}
@@ -202,7 +361,7 @@ private theorem registeredPath : CarrierHistory p env i active 11 startEdges reg
 /-- Given the registered holding, when the signed advance is paid, then its successor output is the next carrier in the history. -/
 private theorem rotatedPath : CarrierHistory p env i active 11 rotationEdges rotated advancedWorld advanced := by
   exact .spend registeredPath advanceTx (action := .rotate 1 .keep 6) (now := 3)
-    (state := .present rotatedLive) rfl ⟨⟨rfl,rfl⟩, by intro key h; cases h⟩ ⟨rfl,rfl⟩
+    (state := .present rotatedLive) rfl ⟨⟨rfl,rfl⟩, ⟨rfl, _, rfl, rfl, rfl⟩, by intro key h; cases h⟩ ⟨rfl,rfl⟩
     (by intro refund pool equal; cases equal)
     (Step.rotateKeepPaid 3 1 6 (by decide) (by decide) (by decide)) rfl (by decide) rfl
 
@@ -210,7 +369,7 @@ private theorem rotatedPath : CarrierHistory p env i active 11 rotationEdges rot
 private theorem pendingPath : CarrierHistory p env i active 11 convictionEdges pending convictionWorld convicted := by
   have pledged := CarrierHistory.retain rotatedPath pledgeTx (by decide) committed_step (by rfl)
   exact .spend pledged convictionTx (action := .convict 7 commitment) (now := 5)
-    (state := .terminationPending rotatedLive.hash) rfl ⟨⟨rfl,rfl⟩, by intro key h; cases h; rfl⟩ ⟨rfl,rfl⟩
+    (state := .terminationPending rotatedLive.hash) rfl ⟨⟨rfl,rfl⟩, trivial, by intro key h; cases h; exact ⟨rfl, rfl, _, rfl, rfl, rfl⟩⟩ ⟨rfl,rfl⟩
     (by intro refund pool equal; cases equal)
     (Step.convict 5 7 commitment (by decide) (by decide)) (by rfl) rfl rfl
 
@@ -354,8 +513,7 @@ example :
     bad.acceptsRival 1 1 = true ∧ committed.comparisonMatchesWriter bad 11 = false ∧
       (committed.localWriter bad 11 (.convict 7 commitment)).isNone = true := by decide
 /-- Registration, advance and commitment opening reach the checkpoint consumed
-by transaction 105. Its decoded environment supplies the mint premise.
-The transaction observation records an empty mint field. -/
+by transaction 105. The mint field records both conviction attestations and the submitter receives them in change. -/
 theorem rotated_journey_establishes_duplicity :
     ∃ previous writer, ∃ (observed : Registry.Conviction),
       committed.writers 11 = some (.rotation previous writer) ∧
@@ -367,7 +525,7 @@ theorem rotated_journey_establishes_duplicity :
     .step (.step (.step (.init deployment) registered_step) rotated_step) committed_step
   exact conviction_establishes_duplicity reach witnessed_termination_booking.2.2.2
 
-#guard convictionTx.identity == 105 && convictionTx.observation.assets.mint.isEmpty
+#guard convictionTx.identity == 105 && Attestation.Fixtures.policies.requiresBoth convictionTx.observation.assets advanced.reference
 #guard ((env 11).presentedSpend 1 1).any (env 11).attestationMinted
 
 end CardanoKeri.Application.Custody.Examples

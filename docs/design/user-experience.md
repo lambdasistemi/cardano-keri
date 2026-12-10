@@ -11,7 +11,7 @@ future Veridian integration must make visible.
 
 ## The design principle: the owner is dumb on Cardano
 
-The accepted design assumes the identity owner rotates her keys with `kli`. On Cardano the controller books the registration (constitution, principle XII) and the registry's folder processes the booked request; beyond that the owner puts money in and authorizes what her keys alone can authorize. A [hunter](super-watcher.md) can present a later witnessed rotation to advance the checkpoint; when the pool covers the premium, the premium goes to the payee the hunter names, and otherwise the rotation lands unpaid. When the freeze conditions hold, a hunter can freeze the checkpoint, and the freeze bond goes to the payee the freeze names. Anyone may top the pool up with at least one premium while the checkpoint carries no top-up mark.
+The accepted design assumes the identity owner rotates her keys with `kli`. On Cardano the controller, or a benefactor on its behalf, books the registration with the signed inception and its witness receipts (constitution, principles VI and XII) and the registry's folder processes the booked request; beyond that the owner puts money in and authorizes what her keys alone can authorize. A [hunter](super-watcher.md) can present a later witnessed rotation to advance the checkpoint; when the pool covers the premium, the premium goes to the payee the hunter names, and otherwise the rotation lands unpaid. When the freeze conditions hold, a hunter can freeze the checkpoint, and the freeze bond goes to the payee the freeze names. Anyone may top the pool up with at least one premium while the checkpoint carries no top-up mark.
 
 The UI should show which keys Alice needs for each action. The keys revealed by a rotation authorize its deposit at their threshold. The current key quorum can authorize poison.
 
@@ -57,7 +57,7 @@ private keys:
 2. submit the Register transaction with observer evidence;
 3. fund the bonds; and
 4. wait for settlement.
-In the accepted design the controller books the registration and the registry's folder processes the booked request; the steps above that belong to version 1 (the premint and the Register transaction) are replaced by that booking and that fold.
+In the accepted design the controller or a benefactor books the registration and the registry's folder processes the booked request; the steps above that belong to version 1 (the premint and the Register transaction) are replaced by that booking and that fold.
 
 The resulting checkpoint is controlled by the keys in Alice's inception, not
 by the relayer. Whoever pays chooses the refund address, and it stays theirs
@@ -66,6 +66,8 @@ bond and the pool go back to that address, whatever Alice's keys sign.
 
 The UI should show the AID; the controller threshold; the witness threshold;
 the expected checkpoint policy and asset; each of the three sums; the transaction IDs of the registration (in version 1 the premint and the Register transaction; in the accepted design the booking and the fold); and the confirmation depth. Under the accepted design it should also show that the checkpoint is **juvenile** until the slot `born_at + W`, where `born_at` is the booking's validity upper bound and can precede the fold; at that slot the checkpoint stops being juvenile.
+
+Before registering a non-transferable identifier, plan for its checkpoint deposit and freeze bond to stay locked indefinitely. The owner has no withdrawal path. A transferable identifier whose last rotation commits to no next keys also loses rotation authority. Ending that authority leaves the checkpoint and its funds in place. A valid conflicting rotation at the same sequence can still convict that checkpoint.
 
 ## Rotate
 

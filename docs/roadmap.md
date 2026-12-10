@@ -35,11 +35,7 @@ consumer contract reading the checkpoint with the fail-closed verdict; `ckeri`
 and a hunter daemon doing all of it; the fifteen stories replayed on preprod
 as the acceptance suite; release 0.5.0.
 
-The design itself is settled — 87 theorems in
-`lean/CardanoKeri/CheckpointGoals.lean` over the checkpoint machine, 105
-in `RegistryGoals.lean` over the registry, no `sorry` — and two
-simulations the design is reviewed by playing. What follows is
-engineering, plus the measurements that size the numbers still open.
+The [checkpoint model and registry stories](architecture/follow-one-identity.md) identify the propositions and simulator actions for each transition. Deployment measurements and preprod receipts establish which transitions have run against a ledger.
 
 ## The epics
 

@@ -1,5 +1,7 @@
 # Plan: bring the watcher and incentive design into Lean
 
+For current model behavior and its premises, see [Follow one identity](../architecture/follow-one-identity.md).
+
 !!! note "Superseded lifecycle"
     This dated record describes parking, revival and the owner's close as they
     stood when it was written. The accepted design has since removed them:

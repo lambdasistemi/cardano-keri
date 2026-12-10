@@ -8,9 +8,9 @@
 use aiken/cbor
 use cardano_keri/checkpoint/threshold.{
   DuplicateKey, EmptyClause, EmptyKeys, Invalid, KeyWidth, NegativeNum,
-  NonPositiveDen, OverUnityWeight, PartitionMismatch, Threshold, UnreducedWeight,
-  UnsatisfiableClause, Unweighted, UnweightedRange, Valid, Weight,
-  WeightOutOfBound, Weighted, evaluate, max_weight_denom, well_formed,
+  NonPositiveDen, OverUnityWeight, PartitionMismatch, Threshold,
+  UnsatisfiableClause, Unweighted, UnweightedRange, Valid, Weight, Weighted,
+  evaluate, well_formed,
 }
 use cardano_keri/checkpoint/vectors
 
@@ -70,14 +70,6 @@ test cbor_zero_weight() {
   cbor.serialise(
     Weighted([[Weight { num: 0, den: 1 }, Weight { num: 1, den: 1 }]]),
   ) == vectors.golden_threshold_zero_weight
-}
-
-// ---------------------------------------------------------
-// Frozen V1 constant (pinned to a literal, not the export)
-// ---------------------------------------------------------
-
-test frozen_max_weight_denom() {
-  max_weight_denom == 4294967296
 }
 
 // ---------------------------------------------------------
@@ -199,10 +191,11 @@ test wf_rule9_over_unity() {
   )
 }
 
-test wf_rule10_unreduced() {
-  well_formed([k1], Weighted([[Weight { num: 2, den: 4 }]])) == Invalid(
-    UnreducedWeight,
-  )
+test wf_unreduced_weights_are_admitted() {
+  well_formed(
+    [k1, k2],
+    Weighted([[Weight { num: 2, den: 4 }, Weight { num: 2, den: 4 }]]),
+  ) == Valid
 }
 
 // Literal bounds: these must fail if the frozen constant drifts.
@@ -220,7 +213,7 @@ test wf_rule11_denom_at_bound_accepted() {
   ) == Valid
 }
 
-test wf_rule11_denom_over_bound_rejected() {
+test wf_denominators_above_two_to_the_thirty_two_are_admitted() {
   well_formed(
     [k1, k2],
     Weighted(
@@ -231,7 +224,7 @@ test wf_rule11_denom_over_bound_rejected() {
         ],
       ],
     ),
-  ) == Invalid(WeightOutOfBound)
+  ) == Valid
 }
 
 test wf_rule12_unsatisfiable_clause() {
@@ -348,6 +341,47 @@ test eval_keripy_multi_clause_unsigned_second_clause_fails() {
 test eval_1of1_equivalence() {
   evaluate(Unweighted(1), 1, [0]) == evaluate(
     Weighted([[Weight { num: 1, den: 1 }]]),
+    1,
+    [0],
+  )
+}
+
+// ---- the signing rules of the model: a numeric zero never authorizes, and a weighted rule spans exactly the key list
+
+test a_numeric_zero_threshold_is_never_satisfied_with_no_signer() {
+  evaluate(Unweighted(0), 3, []) == False
+}
+
+test a_numeric_zero_threshold_is_never_satisfied_with_every_signer() {
+  evaluate(Unweighted(0), 3, [0, 1, 2]) == False
+}
+
+test a_numeric_threshold_above_the_key_count_is_never_satisfied() {
+  evaluate(Unweighted(4), 3, [0, 1, 2]) == False
+}
+
+test a_numeric_threshold_within_the_key_count_is_satisfied_by_that_many_signers() {
+  evaluate(Unweighted(3), 3, [0, 1, 2]) && evaluate(Unweighted(1), 3, [2])
+}
+
+test a_weighted_rule_over_a_prefix_of_the_keys_is_never_satisfied() {
+  let prefix = Weighted([[Weight { num: 1, den: 1 }]])
+  evaluate(prefix, 3, [0, 1, 2]) == False
+}
+
+test a_weighted_rule_over_exactly_the_keys_is_satisfied() {
+  let exact = Weighted(
+    [
+      [Weight { num: 1, den: 2 }, Weight { num: 1, den: 2 }],
+      [Weight { num: 1, den: 1 }],
+    ],
+  )
+  evaluate(exact, 3, [0, 1, 2]) && !evaluate(exact, 3, [0, 1])
+}
+
+test a_weighted_rule_with_no_clause_or_an_empty_clause_is_never_satisfied() {
+  !evaluate(Weighted([]), 0, []) && !evaluate(
+    Weighted([[], [Weight { num: 1, den: 1 }]]),
     1,
     [0],
   )

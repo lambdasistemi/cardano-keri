@@ -1,0 +1,207 @@
+{-# LANGUAGE ApplicativeDo #-}
+{-# LANGUAGE LambdaCase #-}
+{-# LANGUAGE OverloadedStrings #-}
+{-# LANGUAGE ScopedTypeVariables #-}
+
+{- |
+Module      : Cardano.KERI.Deployment.Registry.Command.Register
+Description : @ckeri registry register@ books a registration
+
+The settings, the body and the rendering of @ckeri registry register@.
+-}
+module Cardano.KERI.Deployment.Registry.Command.Register (
+    RegistryRegisterSettings (..),
+    runRegistryRegister,
+    runRegistryRegisterWith,
+    renderRegisterFailure,
+    registerEventFields,
+) where
+
+import Cardano.KERI.AID.Application (ApplicationParameters (..))
+import Cardano.KERI.AID.Release (ReleaseIdentity (..))
+import Cardano.KERI.Deployment.Registry.Chain (Boundary (..), SubmitError (..))
+import Cardano.KERI.Deployment.Registry.Command.Common (
+    RegistryResolver,
+    RegistryWriter,
+    failureRow,
+    loadPrimaryBlueprint,
+    openSignerFor,
+    orRefuse,
+    phrase,
+    productionResolver,
+    productionWriter,
+    readExport,
+    renderRefusal,
+    renderSubmitFailure,
+    renderTxIn,
+    resolveRegistryFor,
+    zeroSpend,
+ )
+import Cardano.KERI.Deployment.Registry.KeySource (refuseTakenBundleOf)
+import Cardano.KERI.Deployment.Registry.Provider (
+    evidence,
+    inProviderWords,
+    koiosAccessOf,
+ )
+import Cardano.KERI.Deployment.Registry.Register (
+    RegisterEvent (..),
+    RegisterFailure (..),
+    RegisterRequest (..),
+    registerRegistration,
+ )
+import Cardano.KERI.Deployment.Registry.Transaction.Types (ValidityPlan (..))
+import Cardano.KERI.Deployment.Registry.Write (finishCommand, preflight, refusedWithPlanned, stopClass, textFields)
+import Cardano.KERI.Deployment.TransactionRuntime (renderTransactionId)
+import Cardano.Node.Client.Provider (SlotNo (..))
+import Data.IORef (modifyIORef', newIORef, readIORef)
+import Data.Text (Text)
+import Data.Text qualified as T
+import Singular.CLI.FlagGroup (Signer (..))
+import Singular.CLI.Receipt (OutcomeClass (..))
+import Singular.CLI.Trace (TraceRequest)
+import Singular.Registry.LedgerProvider (Asset)
+import Singular.Registry.ProviderSettings (ProviderSettings (..))
+import System.IO (hPutStrLn, stderr)
+
+-- | Everything @ckeri registry register@ is given.
+data RegistryRegisterSettings = RegistryRegisterSettings
+    { rgBlueprint :: !FilePath
+    , rgProvider :: !ProviderSettings
+    , rgSigner :: !Signer
+    , rgConfirmTimeout :: !(Maybe Int)
+    , rgTrace :: !TraceRequest
+    , rgRegistry :: !Asset
+    , rgKliExport :: !FilePath
+    , rgDeposit :: !(Maybe Integer)
+    }
+    deriving stock (Show, Eq)
+
+{- | Book a registration through Singular's write path, whichever way it is signed: the premint and the booking leave through its submit core, a
+staged run keeps them for the external signer, and the one output is Singular's receipt, with the fields the booking reports.
+-}
+runRegistryRegister :: RegistryRegisterSettings -> IO ()
+runRegistryRegister = runRegistryRegisterWith productionResolver productionWriter
+
+-- | The register command over the resolver and the write it is given: the packaged command is this with the production ones.
+runRegistryRegisterWith :: RegistryResolver -> RegistryWriter -> RegistryRegisterSettings -> IO ()
+runRegistryRegisterWith resolver writer settings = finishCommand (rgTrace settings) "registry register" $ \tracer -> do
+    (opened, blueprint, identity, record, export) <- preflight $ do
+        refuseTakenBundleOf (rgSigner settings)
+        hPutStrLn stderr "ckeri: not for mainnet"
+        opened <- openSignerFor "register" (rgProvider settings) (rgSigner settings)
+        primary <- loadPrimaryBlueprint (rgBlueprint settings) >>= orRefuse
+        (identity, record) <- resolveRegistryFor resolver "register" (rgBlueprint settings) (koiosAccessOf (rgProvider settings) opened) primary (rgRegistry settings) >>= orRefuse
+        export <- readExport identity (rgKliExport settings)
+        pure (opened, primary, identity, record, export)
+    writer tracer "registry register" opened (rgProvider settings) (rgConfirmTimeout settings) (rgRegistry settings) $ \staged _ runtime payer -> do
+        reported <- newIORef []
+        let note = [("note", "this checks the registry's checkpoint address only: it cannot see a terminal key or another pending booking of this identity; the fold is where a duplicate is stopped")]
+        outcome <-
+            registerRegistration
+                runtime
+                (\event -> modifyIORef' reported (<> registerEventFields (bookingWidth (riApplicationParameters identity)) event))
+                RegisterRequest
+                    { registerBlueprint = blueprint
+                    , registerIdentity = identity
+                    , registerRecord = record
+                    , registerExport = export
+                    , registerPayer = payer
+                    , registerDeposit = rgDeposit settings
+                    }
+        fields <- textFields . (note <>) <$> readIORef reported
+        case outcome of
+            Right _ -> pure fields
+            Left failure -> refusedWithPlanned (registerStopClass staged failure) ["premint-transaction", "premint-fee", "proof-output"] (unlines (renderRegisterFailure failure)) fields
+
+{- | What a booking reports as it happens, as the fields of its receipt: each is a label and the value it names, kept apart as they were made. A step that is only
+said (the handoff of the booking to the node) makes no field.
+-}
+registerEventFields :: Integer -> RegisterEvent -> [(Text, Text)]
+registerEventFields intended = \case
+    PremintSettledForBooking{eventTransaction = txId, eventProof = proof, eventFee = fee} ->
+        [ ("premint-transaction", renderTransactionId txId)
+        , ("proof-output", T.pack (renderTxIn proof))
+        , ("premint-fee", T.pack (show fee))
+        ]
+    BookingWindow{eventPlan = plan, eventDeadline = deadline} ->
+        let slots (SlotNo n) = show n
+         in [ ("validity-interval-slots", T.pack (slots (lowerSlot plan) <> ".." <> slots (upperSlot plan)))
+            , ("validity-interval-ms", T.pack (show (lowerPosixMs plan) <> ".." <> show (upperPosixMs plan)))
+            , ("intended-width-ms", T.pack (show intended))
+            , ("actual-width-ms", T.pack (show (upperPosixMs plan - lowerPosixMs plan)))
+            , ("deadline-ms", T.pack (show deadline))
+            ]
+    BookingSubmitting{eventTimeLeftMs = left} ->
+        [("time-left-ms", T.pack (show left))]
+    BookingSettled{eventTransaction = txId, eventOutput = output, eventFee = fee} ->
+        [ ("booking-transaction", renderTransactionId txId)
+        , ("booking-output", T.pack (renderTxIn output))
+        , ("booking-fee", T.pack (show fee))
+        ]
+
+{- | The class a stopped booking ends in: node-unavailable when the provider was down before anything was sent, and a client refusal (which Singular's write makes
+partial when its journal records a send) when the premint had been sent. A premint that was only staged for an external signer was not sent.
+-}
+registerStopClass :: Bool -> RegisterFailure -> OutcomeClass
+registerStopClass staged = \case
+    RegisterTransaction (NodeDown _) -> NodeUnavailable
+    RegisterAfterPremint _ _ (NodeDown _) -> stopClass (not staged) True
+    _ -> ClientRefusal
+
+-- | The report of a failed booking, as it reads for the provider.
+renderRegisterFailure :: RegisterFailure -> [String]
+renderRegisterFailure =
+    map inProviderWords . \case
+        RegisterRefused refusal ->
+            ["ckeri: registry register " <> phrase Command <> ": " <> renderRefusal refusal, zeroSpend]
+        -- the evaluation of a transaction refused it, at the redeemer purpose the evaluator named: the command did not pre-empt it
+        RegisterTransaction (EvaluationFailed message) ->
+            [ "ckeri: registry register stopped, " <> phrase NodeEvaluation <> ": the node's evaluation refused the booking: " <> evidence message
+            , zeroSpend
+            ]
+        RegisterTransaction failure@(SettledReportInterrupted _ message) ->
+            ["ckeri: registry register settled; the command was cut short after that: " <> evidence message]
+                <> failureRow "booking" failure
+        RegisterTransaction failure ->
+            renderSubmitFailure "registry register" "premint" False failure
+                <> [zeroSpend | knownNothingSpent failure]
+        -- a refusal of the command after the premint settled: the premint landed, the booking was not built
+        RegisterRefusedAfterPremint premintId proofIn refusal ->
+            premintLanded premintId proofIn
+                <> ["ckeri: registry register stopped, refused by the command before building the booking: " <> renderRefusal refusal, "the booking was not built"]
+        -- the run stopped between the premint and the booking: the report failed, no booking exists
+        RegisterStoppedAfterPremint premintId proofIn message ->
+            ["ckeri: registry register stopped after the premint settled, before the booking was built: " <> evidence message]
+                <> premintLanded premintId proofIn
+                <> ["the booking was not built"]
+        -- the premint of the hash proof settled and the booking stopped: what landed, and what did not
+        RegisterAfterPremint _ _ failure@(SettledReportInterrupted _ message) ->
+            ["ckeri: registry register settled; the command was cut short after that: " <> evidence message]
+                <> failureRow "booking" failure
+        RegisterAfterPremint premintId proofIn failure ->
+            bookingStopped failure
+                <> premintLanded premintId proofIn
+                <> ["the booking was not submitted" | knownNothingSpent failure]
+  where
+    bookingStopped = \case
+        EvaluationFailed message ->
+            ["ckeri: registry register stopped, " <> phrase NodeEvaluation <> ": the node's evaluation refused the booking: " <> evidence message]
+        failure -> renderSubmitFailure "registry register" "booking" True failure
+    premintLanded premintId proofIn =
+        [ "the premint of the hash proof settled: "
+            <> T.unpack (renderTransactionId premintId)
+            <> " (its fee is spent, as the premint-fee line above says); the proof output "
+            <> renderTxIn proofIn
+            <> " stays with the controller"
+        ]
+    -- nothing of this command reached the node: it was refused, failed before signing or was signed and never handed over
+    knownNothingSpent = \case
+        BuildRefused _ -> True
+        EvaluationFailed _ -> True
+        PurposesDiffer _ -> True
+        BudgetExceeded _ _ -> True
+        SigningRefused _ -> True
+        NodeFailed _ -> True
+        NodeDown _ -> True
+        NotHandedOver _ _ -> True
+        _ -> False

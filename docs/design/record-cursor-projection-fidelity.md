@@ -1,4 +1,4 @@
-# DESIGN NOTE 001 — record/cursor data model and projection fidelity
+# Historical record and cursor proposal
 
 !!! note "Historical design note"
     This note records a design session of 2026-08-19 about a record
@@ -7,11 +7,7 @@
     *close* are not the accepted design's.
 
 
-**Source:** operator design session for the parked M1.2 milestone, 2026-08-19.
-**Status: CAPTURED EVIDENCE, NOT A RULING.** Nothing here is decided. This
-note has no product authority; the next maintainer of this repository may
-accept, amend or discard it. Where the session reached a conclusion it is marked **[settled in discussion]**;
-where it did not, **[OPEN]**.
+The August 2026 discussion left several questions open. The labels below distinguish tentative conclusions from unresolved questions.
 
 ---
 

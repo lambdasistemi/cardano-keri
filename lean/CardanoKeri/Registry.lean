@@ -1,5 +1,6 @@
 import Singular.Statements.FoldAccounting
 import Singular.Statements.FoldTermination
+import CardanoKeri.Attestation
 import CardanoKeri.PendingSpend
 import CardanoKeri.CheckpointConviction
 
@@ -7,17 +8,14 @@ import CardanoKeri.CheckpointConviction
 pending output for booking. Generic booking and fold economics execute the
 pinned Singular model. -/
 namespace CardanoKeri.Registry
-/-- The deployer publishes the combined checkpoint bonds, minimum tip and the
-two minimum ADA amounts. A booking checks its carrier and tip. The termination
-booker uses the published amounts to fund the request and collect the balance.
-The positivity and funding bounds are conditions on the deployment parameters. -/
+/-- The release fixes the combined checkpoint bonds and the
+two minimum ADA amounts. A booking reads its exact tip from the registry configuration. -/
 structure Params where
   D : Nat
-  tip : Nat
   Mc : Nat
   Mr : Nat
   hD : 0 < D
-  hFund : Mr + tip ≤ Mc
+  deriving DecidableEq
 /-- The economic projection of the checkpoint spend. The ledger identifies
 the pending output by transaction and index. Its datum retains the spent
 position. The conviction mint checks the one rival against the preceding commitments. -/
@@ -28,13 +26,23 @@ structure Conviction where
 
 structure Env where
   -- The registration booker supplies the inception to the application mint.
-  inception : Nat → Bool
+  bookingPolicy : Attestation.Policy
+  bookingTx : Nat → Option SingularApplicationHeld.Assets.TxView
   -- For the registered identifier, read its conviction transaction and output.
   -- The convictor mints the attestation in that same spend.
   presentedConviction : Nat → Option Conviction
-  /-- The convictor minted the conviction attestation for this exact
-  transaction output and its decoded claim. -/
-  attestationMinted : Conviction → Bool
+  convictionReads : Attestation.ConvictionReads
+
+/-- The booker's application policy consumes an inception attestation named for
+the indexed request, its initial datum and its committed carrier deposit. -/
+def Env.inception (env : Env) (app : Nat) (b : Singular.RegistrationBooking) : Bool :=
+  match env.bookingTx b.request.reference.tx, b.request.datum with
+  | some tx, some datum => env.bookingPolicy.minted tx
+      (.book app b.request.reference.index datum b.request.carrierAda)
+  | _, _ => false
+
+def Env.attestationMinted (env : Env) (observed : Conviction) : Bool :=
+  env.convictionReads.attested observed.output
 
 def Env.conviction (env : Env) (aid : Nat) : Option Conviction :=
   (env.presentedConviction aid).filter env.attestationMinted
@@ -161,19 +169,19 @@ abbrev Result := Flow × Sys
 -- The application carrier holds the minimum ADA `Mc`, the checkpoint's deposit and
 -- freeze bond `D`, and above them the initial premium pool the registrant chooses.
 -- A carrier short of `Mc + D` is refused.
-def registrationShape (p : Params) (b : Singular.RegistrationBooking) : Prop :=
-  p.Mc + p.D ≤ b.request.carrierAda ∧ b.request.declaredTip = p.tip
+def registrationShape (p : Params) (cfg : Singular.Config) (b : Singular.RegistrationBooking) : Prop :=
+  p.Mc + p.D ≤ b.request.carrierAda ∧ b.request.declaredTip = cfg.minimumTip
 
-instance (p : Params) (b : Singular.RegistrationBooking) :
-    Decidable (registrationShape p b) :=
+instance (p : Params) (cfg : Singular.Config) (b : Singular.RegistrationBooking) :
+    Decidable (registrationShape p cfg b) :=
   inferInstanceAs (Decidable (_ ∧ _))
 
 -- A registration is booked only for a key that has its inception evidence: the
 -- booking is where the evidence is shown. A fold or a return shows none.
 def bookRegistration (p : Params) (env : Env) (s : Sys)
     (b : Singular.RegistrationBooking) : Except String Result := do
-  if ¬ registrationShape p b then throw "keri-registration-value-mismatch"
-  if !env.inception b.request.key then throw "keri-inception-refused"
+  if ¬ registrationShape p s.config b then throw "keri-registration-value-mismatch"
+  if !env.inception s.config.applicationPolicy b then throw "keri-inception-refused"
   let world ← Singular.book s.toWorld b
   let after := { s with registrations := b :: s.registrations }
   if after.toWorld ≠ world then throw "keri-registration-reconstruction-mismatch"
@@ -196,8 +204,8 @@ def bookTermination (p : Params) (s : Sys)
   if ¬(c.st = .terminationPending ∧ c.pendingSpend = some b.spend) then throw "keri-conviction-required"
   if ¬ (b.request.key = aid ∧ b.request.destination = c.original.output ∧
       b.custodyInputs = [c.original] ∧ c.minAda = p.Mc ∧
-      b.request.carrierAda = p.Mr ∧ b.request.declaredTip = p.tip ∧
-      b.request.contents.lovelace = p.Mr + p.tip) then
+      b.request.carrierAda = p.Mr ∧ b.request.declaredTip = s.config.minimumTip ∧
+      b.request.contents.lovelace = p.Mr + s.config.minimumTip) then
     throw "keri-termination-binding-mismatch"
   let world ← Singular.bookTermination s.toWorld b
   let e : TerminationEntry := { booking := b, payload := {
@@ -208,8 +216,8 @@ def bookTermination (p : Params) (s : Sys)
     terminations := e :: s.terminations }
   if after.toWorld ≠ world then throw "keri-termination-reconstruction-mismatch"
   pure ({
-    premium := some (booker, p.Mc - p.Mr - p.tip),
-    bookingFee := fee, intoRequest := p.Mr + p.tip }, after)
+    premium := some (booker, p.Mc - p.Mr - s.config.minimumTip),
+    bookingFee := fee, intoRequest := p.Mr + s.config.minimumTip }, after)
 
 def installMember (p : Params) (before : Sys) (acc : Sys)
     (member : Singular.FoldMember) : Except String Sys := do
@@ -369,14 +377,14 @@ structure WellFormed (p : Params) (s : Sys) : Prop where
     bindingAt s c.aid = some c.token ∧
     Singular.trieGet s.trie c.aid = .known .active ∧
     ∀ e ∈ s.terminations, e.payload.aid ≠ c.aid
-  registrationValues : ∀ b ∈ s.registrations, registrationShape p b
+  registrationValues : ∀ b ∈ s.registrations, registrationShape p s.config b
   terminationShape : ∀ e ∈ s.terminations,
     e.booking.request.key = e.payload.aid ∧
     e.booking.request.destination = e.payload.original.output ∧
     e.payload.original.key = e.payload.aid ∧ e.payload.original.kind = .active ∧
     e.booking.custodyInputs = [e.payload.original] ∧
-    e.booking.request.carrierAda = p.Mr ∧ e.booking.request.declaredTip = p.tip ∧
-    e.booking.request.contents.lovelace = p.Mr + p.tip ∧
+    e.booking.request.carrierAda = p.Mr ∧ e.booking.request.declaredTip = s.config.minimumTip ∧
+    e.booking.request.contents.lovelace = p.Mr + s.config.minimumTip ∧
     e.booking.request.singularTags = [s.config.singularTag e.payload.aid] ∧
     bindingAt s e.payload.aid = some e.payload.token ∧
     Singular.trieGet s.trie e.payload.aid = .known .active

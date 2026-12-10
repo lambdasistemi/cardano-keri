@@ -1,4 +1,4 @@
-# Releases
+# Install and verify a released CLI
 
 !!! note "What ships, and the accepted design"
     Unless a paragraph below is marked as preprod or `main` today, it
@@ -35,7 +35,8 @@ Each release produces three packages from the same Nix build:
 | DEB | `ckeri_<version>_amd64.deb` | `sudo dpkg -i <file>` |
 | RPM | `ckeri-<version>-1.x86_64.rpm` | `sudo rpm -i <file>` |
 
-All artifacts bundle the `ckeri` witness-node runner together with its
+All artifacts bundle the `ckeri` command-line runner (a wrapper that sets
+`CKERI_BLUEPRINT` and the CA certificate bundle, then runs `ckeri`) together with its
 complete runtime closure, including the CA certificate bundle used for
 TLS verification.
 
@@ -69,8 +70,9 @@ Releases are driven by the Cabal version in `offchain/cardano-keri.cabal`
 
 2. **Linux Release** (`release.yml`) — triggered by `v*` tag pushes,
    pull requests, and manual dispatch. Tag pushes build release artifacts
-   and publish them to the GitHub release. PRs and manual dispatches build
-   dev artifacts and smoke-test them without publishing.
+   and publish them to the GitHub release. PRs build dev
+   artifacts and smoke-test them without publishing; a manual dispatch does the
+   same unless it sets `publish=yes`, which publishes to the `dev-linux` channel.
 
 Merging a release PR does **not** publish. The next planner run on `main`
 creates the tag, and the tag-push workflow publishes.

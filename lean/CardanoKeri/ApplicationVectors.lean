@@ -27,8 +27,8 @@ request, the spends of a pending termination, and the spend of a delivered
 checkpoint by its own lifecycle. The request and configuration datums' own
 byte layouts are not fixed here: the fixture decoders map a fixture number to
 the decoded registration or configuration, and a fixture table gives the
-initial checkpoint datum each request carries is in its decoded data. Three rows run with no
-inception evidence for the fixture key; every other row runs with it. The holding address is the
+initial checkpoint datum each request carries. Each row exports its mint.
+Booking requires its inception attestation there. The holding address is the
 checkpoint validator's, a Plutus `Address` with a script payment credential and
 no stake credential, another script than the application's. Evidence over the
 listed inputs, not a proof over all inputs. -/
@@ -76,12 +76,31 @@ def parameters : ApplicationParameters :=
   { registrationCost := 2, minimumTip := 1, processTime := 5, retractTime := 0, bookingWidth := 1 }
 
 def rp : CardanoKeri.Registry.Params := CardanoKeri.Registry.Scenarios.p
-def env : Env := ⟨fun _ => true⟩
+/-- Registration claim bytes contain the nested initial datum itself. -/
+def env : Env := ⟨{ id := ofBytes (scriptHash 20), digest := fun
+  | .book app index raw deposit =>
+    pack (blake2b256 (constr 0 [bstr (CardanoKeri.ConsumerIdentity.Bytes.utf8
+      "cardano-keri/book-registration/v1"), bstr (unpack app),
+      CheckpointDatum.cbor (.int index), unpack raw, CheckpointDatum.cbor (.int deposit)]))
+  | .spend .. => 0 }⟩
 
 /-- The checkpoint parameters: the registry's deposit 10 is the checkpoint
 deposit 6 plus the freeze bond 4; one premium is 1. -/
 def cp : CardanoKeri.Checkpoint.Params :=
   { D := 6, B := 4, P := 1, W := 10, hD := by decide, hB := by decide }
+
+/-- The release whose checkpoint deposit is four. The application and checkpoint
+validators are separately applied in this fixture. -/
+def lowerFloorRelease : PublishedRelease :=
+  { applicationPolicy := ofBytes (scriptHash 21)
+    applicationCredential := ofBytes (scriptAddress (scriptHash 21))
+    stateProgram := ofBytes (scriptHash 23)
+    statePolicy := ofBytes (scriptHash 23) }
+
+def lowerFloorCredential := ofBytes (scriptAddress (scriptHash 22))
+
+def economicsOf (published : PublishedRelease) : CardanoKeri.ReleaseEconomics :=
+  ⟨rp, if published = lowerFloorRelease then {cp with D := 4, hD := by decide} else cp⟩
 
 /-! ## The initial datum -/
 
@@ -144,9 +163,10 @@ def approvalCode : Codec := fun preimage =>
 
 /-! ## Requests and the fixture decoder -/
 
-def registry : TokenId := deployment.registry ⟨CardanoKeri.ConsumerIdentity.Bytes.hash,
-  CardanoKeri.ConsumerIdentity.Bytes.code, CardanoKeri.ConsumerIdentity.Bytes.keyOf, fun _ => none,
-  fun _ => none, fun _ => none, fun _ => none⟩
+def registryFor (published : PublishedRelease) : TokenId := stateAsset CardanoKeri.ConsumerIdentity.Bytes.hash
+  CardanoKeri.ConsumerIdentity.Bytes.code published seed
+
+def registry := registryFor release
 
 /-- A registry whose state policy is not `state(A_keri)`. -/
 def foreignRegistry : TokenId := ⟨ofBytes (scriptHash 9), registry.name⟩
@@ -164,6 +184,8 @@ def requests : List (Nat × RegistrationData) := [
   (9001, requestData 15),
   (9002, { requestData 15 with registry := foreignRegistry }),
   (9003, requestData 13),
+  (9020, { requestData 13 with registry := registryFor lowerFloorRelease, holdingAddress := lowerFloorCredential }),
+  (9021, { requestData 14 with registry := registryFor lowerFloorRelease, holdingAddress := lowerFloorCredential }),
   (9004, { requestData 15 with holdingAddress := otherAddress }),
   (9005, { requestData 15 with processDeadline := 16, reclaimEnd := 16 }),
   (9006, { requestData 15 with holdingAddress := release.applicationCredential }),
@@ -189,6 +211,8 @@ def scenarioConfiguration : Configuration := ⟨parameters, checkpointCredential
 /-- Fixture configuration datums: the number a configuration record carries, decoded. -/
 def configurations : List (Nat × Configuration) := [
   (8001, scenarioConfiguration),
+  (8004, {scenarioConfiguration with checkpointCredential := lowerFloorCredential}),
+  (8005, {scenarioConfiguration with parameters.minimumTip := 2}),
   (8002, { scenarioConfiguration with parameters.retractTime := 1 }),
   (8003, { scenarioConfiguration with checkpointCredential := release.applicationCredential })]
 
@@ -198,21 +222,23 @@ def decodeConfiguration (raw : Nat) : Option Configuration :=
 def interpretation : Interpretation :=
   ⟨CardanoKeri.ConsumerIdentity.Bytes.hash, approvalCode,
    CardanoKeri.ConsumerIdentity.Bytes.keyOf, decode, decodeConfiguration,
-   CheckpointDatum.decode release, refundTo⟩
+   CheckpointDatum.decode release, refundTo, economicsOf⟩
 
 def i : Interpretation := interpretation
 
 def dataOf (raw : Nat) : RegistrationData := ((requests.find? (·.1 == raw)).map (·.2)).getD (requestData 0)
 
-def approvalOf (raw : Nat) : TokenId := registrationAsset i.hash i.code release (dataOf raw)
+def approvalOf (raw : Nat) (published : PublishedRelease := release) : TokenId :=
+  registrationAsset i.hash i.code published (dataOf raw)
 
 def active : TokenId := activeAsset i.hash i.code registry (aidOfCesr aidE)
 
-def configuration (r : TokenId) (raw : Nat := 8001) : ObservedOutput :=
-  ⟨⟨50, 0⟩, release.applicationCredential, 2, .application raw, [(configurationAsset i release r, 1)]⟩
+def configuration (r : TokenId) (raw : Nat := 8001)
+    (published : PublishedRelease := release) : ObservedOutput :=
+  ⟨⟨if published = lowerFloorRelease then 51 else 50, 0⟩, published.applicationCredential, 2, .application raw, [(configurationAsset i published r, 1)]⟩
 
-def request (raw lovelace : Nat) : ObservedOutput :=
-  ⟨⟨60, 0⟩, release.applicationCredential, lovelace, .application raw, [(approvalOf raw, 1)]⟩
+def request (raw lovelace : Nat) (published : PublishedRelease := release) : ObservedOutput :=
+  ⟨⟨60, 0⟩, published.applicationCredential, lovelace, .application raw, [(approvalOf raw published, 1)]⟩
 
 def holding (lovelace datum : Nat) (address : Nat := checkpointCredential) : ObservedOutput :=
   ⟨⟨70, 0⟩, address, lovelace, .application datum, [(active, 1)]⟩
@@ -231,31 +257,22 @@ structure Case where
   kind : String
   observation : Observation
 
-/-- The cases in which the key of the fixture AID has no inception evidence. -/
-def withoutEvidence : List String :=
-  ["fold-without-inception-evidence", "booking-without-inception-evidence",
-   "return-without-inception-evidence"]
-
-/-- Whether the key of the fixture AID has its inception evidence in a case. -/
-def Case.evidence (c : Case) : Bool := !withoutEvidence.contains c.id
-
-/-- The cases judged under checkpoint parameters whose own floor is lower than
-the registry's: deposit 4, freeze bond 4 and one premium, 13 with the minimum
-ADA. They isolate the registry's floor from the initial state's. -/
-def lowerCheckpointFloor : List String := ["booking-below-registry-floor"]
-
-/-- The checkpoint parameters a case is judged under. -/
-def Case.checkpoint (c : Case) : CardanoKeri.Checkpoint.Params :=
-  if lowerCheckpointFloor.contains c.id then
-    { D := 4, B := 4, P := 1, W := 10, hD := by decide, hB := by decide }
-  else cp
+/-- Both deposit boundaries run under the lower-floor release. -/
+def Case.published (c : Case) : PublishedRelease :=
+  match c.id with
+  | "booking-below-registry-floor" | "booking-at-lower-release-registry-floor" => lowerFloorRelease
+  | _ => release
 
 def booking (raw lovelace : Nat) (mint : Int := 1) (references : Bool := true)
-    (interval : Interval := ⟨9, 10⟩) (record : Nat := 8001) : Observation :=
-  { assets := view [] [(approvalOf raw, mint)] [release.applicationPolicy],
-    inputs := [], outputs := [request raw lovelace],
-    referenceInputs := if references then [⟨50, 0⟩] else [],
-    referenceOutputs := [configuration registry record, configuration foreignRegistry],
+    (interval : Interval := ⟨9, 10⟩) (record : Nat := 8001) (attest := true)
+    (published : PublishedRelease := release) : Observation :=
+  let config := configuration (registryFor published) record published
+  let att := env.bookingAsset published 0 (dataOf raw)
+  { assets := view [] ([(approvalOf raw published, mint)] ++ (if attest then [(att, 1)] else []))
+      ([published.applicationPolicy] ++ (if attest then [att.policy] else [])),
+    inputs := [], outputs := [request raw lovelace published],
+    referenceInputs := if references then [config.reference] else [],
+    referenceOutputs := [config, configuration foreignRegistry],
     interval, donation := 0, actions := [.bookRegistration 0] }
 
 def fold (holdingLovelace : Nat) (interval : Interval := ⟨12, 15⟩) (donation : Nat := 2)
@@ -419,7 +436,9 @@ def bookingTwice : Observation :=
 /-- Two request outputs of one payload, both booked, two approvals minted. -/
 def bookingOnePayloadTwice : Observation :=
   { (booking 9001 18 (mint := 2)) with
-    outputs := [request 9001 18, request 9001 18],
+    assets := view [] [(approvalOf 9001, 2), (env.bookingAsset release 0 (dataOf 9001), 1),
+      (env.bookingAsset release 1 (dataOf 9001), 1)] [release.applicationPolicy, env.bookingPolicy.id],
+    outputs := [request 9001 18, { request 9001 18 with reference := ⟨60, 1⟩ }],
     actions := [.bookRegistration 0, .bookRegistration 1] }
 
 /-- Two requests of one payload folded into one holding, both approvals burned. -/
@@ -450,7 +469,9 @@ def cases : List Case := [
   ⟨"booking-short-deposit", "a deposit of 13, one below the minimum ADA 4 plus the deposit 10: refused",
     "booking", booking 9003 16⟩,
   ⟨"booking-below-registry-floor", "the same deposit of 13 under checkpoint parameters whose own floor it covers (deposit 4, freeze bond 4, one premium): one below the registry's minimum ADA 4 plus deposit 10, refused",
-    "booking", booking 9003 16⟩,
+    "booking", booking 9020 16 (record := 8004) (published := lowerFloorRelease)⟩,
+  ⟨"booking-at-lower-release-registry-floor", "the same release accepts a deposit of 14 at the registry minimum",
+    "booking", booking 9021 17 (record := 8004) (published := lowerFloorRelease)⟩,
   ⟨"booking-one-lovelace-more", "the request holds 19, one more than its exact contents: refused",
     "booking", booking 9001 19⟩,
   ⟨"booking-one-lovelace-less", "the request holds 17, one less than its exact contents: refused",
@@ -505,10 +526,10 @@ def cases : List Case := [
     "fold", clientFoldAdapted 0⟩,
   ⟨"fold-built-by-singular-client-no-record", "the same fold without the configuration record as a reference input, as the client builds it: refused",
     "fold", { clientFoldAdapted with referenceInputs := [] }⟩,
-  ⟨"fold-without-inception-evidence", "the fold at the deadline when the key has no inception evidence: a fold reads none, accepted",
+  ⟨"fold-without-inception-evidence", "the fold at the deadline carries no fresh booking attestation and accepts",
     "fold", fold 15⟩,
-  ⟨"booking-without-inception-evidence", "the booking of a key that has no inception evidence: refused",
-    "booking", booking 9001 18⟩,
+  ⟨"booking-without-inception-evidence", "the booking omits its inception attestation from the mint and is refused",
+    "booking", booking 9001 18 (attest := false)⟩,
   ⟨"booking-advanced-sequence", "the request commits a checkpoint datum at sequence number 7: refused",
     "booking", booking 9011 18⟩,
   ⟨"booking-advanced-epoch", "the committed datum is at epoch 3: refused",
@@ -537,7 +558,7 @@ def cases : List Case := [
     "checkpoint", checkpointSpend release.applicationCredential⟩,
   ⟨"return-at-deadline", "a return starting at the deadline paying the refund address 17, the request less the tip: accepted",
     "return", return_ 17⟩,
-  ⟨"return-without-inception-evidence", "the same return when the key has no inception evidence: a return reads none, accepted",
+  ⟨"return-without-inception-evidence", "the return carries no fresh booking attestation and accepts",
     "return", return_ 17⟩,
   ⟨"return-straddling-deadline", "a return whose validity interval starts one slot before the deadline: refused",
     "return", return_ 17 (interval := ⟨14, 20⟩)⟩,
@@ -594,13 +615,49 @@ def cases : List Case := [
 def hexOf (n : Nat) : String := toHex (unpack n)
 
 def verdict (c : Case) : String :=
-  if accepted i ⟨fun _ => c.evidence⟩ rp c.checkpoint release c.observation then "accepted" else "refused"
+  let terms := i.economicsOf c.published
+  if accepted i env terms.registry terms.checkpoint c.published c.observation then "accepted" else "refused"
+
+/-- The approved release terms cover both booking paths. Each proposed replacement
+changes just one data field. The fold uses the public request and its configuration. -/
+def checkReleaseEconomics : Except String Unit := do
+  let published := economicsOf release
+  let altered : List (String × CardanoKeri.ReleaseEconomics) := [
+    ("registry deposit", { published with registry.D := 11, registry.hD := by decide }),
+    ("checkpoint carrier", { published with registry.Mc := 5 }),
+    ("termination carrier", { published with registry.Mr := 1 }),
+    ("checkpoint deposit", { published with checkpoint.D := 5, checkpoint.hD := by decide }),
+    ("freeze bond", { published with checkpoint.B := 3, checkpoint.hB := by decide }),
+    ("premium", { published with checkpoint.P := 0 }),
+    ("waiting time", { published with checkpoint.W := 0 })]
+  for (label, observation) in [("registration", booking 9001 18), ("termination", terminationBooking)] do
+    unless accepted i env rp cp release observation do throw (label ++ " booking anchor")
+    for (field, terms) in altered do
+      if accepted i env terms.registry terms.checkpoint release observation then
+        throw (label ++ " accepted substituted " ++ field)
+  let reg := booking 9001 19 (record := 8005)
+  let term := { terminationBooking (request := pending 4) with
+    referenceOutputs := [configuration registry 8005, configuration foreignRegistry] }
+  unless bookRegistration i env rp cp release reg (request 9001 19) &&
+      bookTermination i rp release term convicted (pending 4) registry (aidOfCesr aidE) do
+    throw "matching configuration tip refused"
+  if bookRegistration i env rp cp release reg (request 9001 18) then throw "registration accepted stale tip"
+  if bookTermination i rp release term convicted (pending 3) registry (aidOfCesr aidE) then
+    throw "termination accepted stale tip"
+  let terms := economicsOf lowerFloorRelease
+  let atFloor := booking 9021 17 (record := 8004) (published := lowerFloorRelease)
+  unless accepted i env terms.registry terms.checkpoint lowerFloorRelease atFloor do
+    throw "lower-floor release refused fully funded booking"
 
 def intervalJson (x : Interval) : Json :=
   Json.mkObj [("lower", toJson x.lower), ("upper", toJson x.upper)]
 
 def outputJson (x : ObservedOutput) : Json :=
   Json.mkObj [("address", toJson (hexOf x.credential)), ("lovelace", toJson x.lovelace)]
+
+def mintJson (o : Observation) : Json :=
+  Json.arr (o.assets.mint.map fun (t, q) => Json.mkObj [("policy", toJson (hexOf t.policy)),
+    ("name", toJson (hexOf t.name)), ("quantity", toJson q)]).toArray
 
 def row (c : Case) : Json :=
   let o := c.observation
@@ -609,7 +666,7 @@ def row (c : Case) : Json :=
     ("inputs", Json.arr (o.inputs.map outputJson).toArray),
     ("outputs", Json.arr (o.outputs.map outputJson).toArray),
     ("referenced", toJson (o.referenceInputs.length)),
-    ("inceptionEvidence", toJson c.evidence),
+    ("mint", mintJson o),
     ("verdict", toJson (verdict c))]
 
 /-- The approval of an AID, with every byte it is derived from. -/
@@ -653,10 +710,6 @@ def releaseCases : List ReleaseCase := [
       assets := view [⟨90, 0⟩] [(otherTerminationApproval, 1)] [release.applicationPolicy] }⟩,
   ⟨"release-live-checkpoint", "a live checkpoint, with the termination approval of its key minted: kept",
     convicted (datum := initialRaw aidE), terminationBooking⟩]
-
-def mintJson (o : Observation) : Json :=
-  Json.arr (o.assets.mint.map fun (t, q) => Json.mkObj [("policy", toJson (hexOf t.policy)),
-    ("name", toJson (hexOf t.name)), ("quantity", toJson q)]).toArray
 
 def releaseRow (c : ReleaseCase) : Json :=
   let datum := match c.input.datum with | .application raw => hexOf raw | _ => ""
@@ -716,6 +769,16 @@ def table : Json :=
     ("deadline", toJson "bookedAt (the booking's validity upper bound) plus processTime; retractTime = 0"),
     ("intervals", toJson "lower bound included, upper bound excluded, as the ledger hands them to scripts"),
     ("configuration", configurationRow),
+    ("lowerFloorRelease", Json.mkObj [
+      ("applicationPolicy", toJson (hexOf lowerFloorRelease.applicationPolicy)),
+      ("applicationCredential", toJson (hexOf lowerFloorRelease.applicationCredential)),
+      ("checkpointCredential", toJson (hexOf lowerFloorCredential)),
+      ("statePolicy", toJson (hexOf lowerFloorRelease.statePolicy)),
+      ("registryName", toJson (hexOf (registryFor lowerFloorRelease).name)),
+      ("configurationReference", toJson (configuration (registryFor lowerFloorRelease) 8004 lowerFloorRelease).reference),
+      ("registryFloor", toJson (rp.Mc + rp.D)),
+      ("checkpointFloor", toJson (rp.Mc + (economicsOf lowerFloorRelease).checkpoint.D +
+        (economicsOf lowerFloorRelease).checkpoint.B + (economicsOf lowerFloorRelease).checkpoint.P))]),
     ("approvals", Json.arr approvals.toArray),
     ("terminationApprovals", Json.arr terminationApprovals.toArray),
     ("releases", Json.arr (releaseCases.map releaseRow).toArray),

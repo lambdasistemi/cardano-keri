@@ -1,0 +1,220 @@
+# The sites of product code (offchain Haskell sources and the package file; tests excluded) that may name Koios, for scripts/check-koios-confined.sh.
+# An entry is one header line, kind|file|reason, followed by the exact text of every line of that file that it covers, each after "> ".
+# Print the lines of a file with: scripts/check-koios-confined.sh --occurrences offchain/path/File.hs
+#
+#   allowed          provider construction, or the --koios-url and --koios-token-file settings and their wiring
+#   waiting          a site that still reads or writes through Koios; the reason names what it waits on. The lines go when the site is ported
+#   pending-removal  a file that pull request 691 deletes (all its lines are covered); the entry goes in the commit that rebases onto it
+#   pending-line     lines that pull request 691 removes from a file that stays
+#
+# The check fails for a line that mentions Koios and is covered by no entry, and for a covered line that is no longer in its file, so this list
+# shrinks as sites are ported and a new Koios occurrence in a file that has an entry is refused.
+
+allowed|offchain/registry-commands/Cardano/KERI/Deployment/Registry/Command/Line.hs|the --koios-url and --koios-token-file settings and the names of the two retired environment variables
+>     , "--koios-token-file"
+>     , "--koios-url"
+>     , "CKERI_KOIOS_TOKEN_FILE"
+>     , "CKERI_KOIOS_URL"
+
+waiting|offchain/cardano-keri.cabal|the library deployment-koios (the opened instance and its Koios opener) goes with Singular 857 (https://github.com/lambdasistemi/singular/issues/857); the singular-registry:koios-http dependency is provider construction
+>     , cardano-keri:deployment-koios
+>     , singular-registry:koios-http
+>     Cardano.KERI.Deployment.Koios.RegistryRuntime
+>     Cardano.KERI.Deployment.Koios.Runtime
+>   hs-source-dirs:   deployment-koios
+> -- #257: provider-neutral builder component. No Koios, RocksDB, node runtime, or
+> -- It alone holds the dependency on Singular's Koios client and local-services
+> -- The Koios instance of the registry runtime: its reads and its settlement.
+> library deployment-koios
+
+allowed|offchain/deployment-koios/Cardano/KERI/Deployment/Koios/RegistryRuntime.hs|provider construction (the transport, the token file, the pinned network time) and the access the --koios-url and --koios-token-file settings fill
+>                                                 signer -> signerKey (fromIntegral (koiosNetworkMagic access)) signer >>= \key -> pure (Right (signWithSignKey key tx))
+>                                             case koiosSigningKey access of
+>                                     KoiosParts
+>                                 (Right KoiosOpened{openedRuntime = runtime, openedAcquire = acquire provider (Latest (Network magic))})
+>                                 koiosRegistryRuntime
+>                             (defaultHttpConfig (koiosUrl access)){httpTokenFile = koiosTokenFile access}
+>                             let client = Koios defaultClientConfig live
+>             <> " has no pinned network time; Koios is used on preprod, network magic 1"
+>         "koios-network-not-pinned: network magic "
+>         Left (NetworkTimeRefusal (UnknownTimeNetwork _)) -> pure (Left (NetworkNotPinned (koiosNetworkMagic access)))
+>     , koiosFundingAddress :: !Text
+>     , koiosNetworkMagic :: !Int
+>     , koiosNetworkTime :: !(Maybe FilePath)
+>     , koiosSigningKey :: !Signer
+>     , koiosTokenFile :: !(Maybe FilePath)
+>     KoiosAccess (..),
+>     KoiosOpened (..),
+>     KoiosParts (..),
+>     KoiosStartFailure (..),
+>     TimeSourceUnreadable message -> "koios-time-unreadable: " <> T.unpack message
+>     TokenUnreadable message -> "koios-token-file-unreadable: " <> T.unpack message
+>     koiosRegistryRuntime,
+>     let magic = fromIntegral (koiosNetworkMagic access)
+>     openKoios,
+>     pinned <- resolveTimeSource magic (koiosNetworkTime access)
+>     pure (koiosProvider runtime network (pure (Right source)) client{koiosTransport = wholeAnswers (koiosTransport client)})
+>     renderKoiosStartFailure,
+>     { koiosUrl :: !Text
+> -- | How a command reaches Koios and who pays.
+> Description : The Koios instance of 'RegistryRuntime'
+> Module      : Cardano.KERI.Deployment.Koios.RegistryRuntime
+> The registry runtime over Koios. Its reads are "Cardano.KERI.Deployment.Koios.Runtime";
+> data KoiosAccess = KoiosAccess
+> data KoiosOpened = KoiosOpened
+> data KoiosParts = KoiosParts
+> data KoiosStartFailure
+> import Cardano.KERI.Deployment.Koios.Runtime (Acquire, SessionFailure (..), SessionReads (..), chainedOver, checkingAddresses, overlayReads, providerDown, sessionReads, wholeAnswers)
+> import Singular.Provider.Koios.Client (FailureReason (..), Koios (..), defaultClientConfig)
+> import Singular.Provider.Koios.Http (HttpConfig (..), defaultHttpConfig, newHttpTransport)
+> import Singular.Provider.Koios.Provider (koiosProvider)
+> import Singular.Provider.Koios.Runtime (newIORuntime)
+> koiosRegistryRuntime :: KoiosParts -> IO RegistryRuntime
+> koiosRegistryRuntime parts = do
+> module Cardano.KERI.Deployment.Koios.RegistryRuntime (
+> openKoios :: IO [StagedTransaction] -> KoiosAccess -> IO (Either KoiosStartFailure KoiosOpened)
+> openKoios stagedNow access = do
+> openProvider :: Koios IO -> TimeSource -> Provider.Network -> IO (LedgerProvider NoWitness IO)
+> renderKoiosStartFailure :: KoiosStartFailure -> String
+> renderKoiosStartFailure = \case
+> {- | The Koios provider over a client: Singular's provider, with the client's answers taken whole or refused. The answer of a call that is not paged
+
+allowed|offchain/deployment-koios/Cardano/KERI/Deployment/Koios/Runtime.hs|provider construction: the transport of the provider taken whole, an unpaged answer that signals it is partial refused (the same refusal is Singular's to name, singular 389, https://github.com/lambdasistemi/singular/issues/389), and the module's own name
+> Module      : Cardano.KERI.Deployment.Koios.Runtime
+> import Singular.Provider.Koios.Client qualified as Client
+> module Cardano.KERI.Deployment.Koios.Runtime (
+
+waiting|offchain/deployment-koios/Cardano/KERI/Deployment/Registry/Derivation.hs|the derivation reads through the session of the opened instance; the lines name that instance, which goes when the commands open a node session (singular 857, https://github.com/lambdasistemi/singular/issues/857)
+>     koiosDerivationAccess,
+> creationIn :: KoiosOpened -> Asset -> TxId -> IO (Maybe HistoricalTransaction)
+> import Cardano.KERI.Deployment.Koios.RegistryRuntime (KoiosOpened (..))
+> import Cardano.KERI.Deployment.Koios.Runtime (ProviderUnreadable (..), providerDown)
+> koiosDerivationAccess :: KoiosOpened -> DerivationAccess
+> koiosDerivationAccess opened =
+
+waiting|offchain/deployment-koios/Cardano/KERI/Deployment/Registry/FoldNamed.hs|submits and observes through the opened instance; waits on Singular 857 (a session over a node connection, https://github.com/lambdasistemi/singular/issues/857): until it exists the command opens its provider session through Koios, named here
+>     KoiosOpened ->
+> import Cardano.KERI.Deployment.Koios.RegistryRuntime (KoiosOpened (..))
+> import Cardano.KERI.Deployment.Koios.Runtime (providerDown)
+
+waiting|offchain/registry-commands/Cardano/KERI/Deployment/Registry/Provider.hs|the access the command opens; waits on Singular 857 (a session over a node connection, https://github.com/lambdasistemi/singular/issues/857): until it exists the command opens its provider session through Koios, named here
+>         , koiosFundingAddress = openedPayer opened
+>         , koiosNetworkMagic = fromIntegral (providerMagic settings)
+>         , koiosNetworkTime = providerTimeDirectory settings
+>         , koiosSigningKey = openedSigner opened
+>         , koiosTokenFile = providerTokenFile settings
+>         { koiosUrl = T.pack (providerUrl settings)
+>     KoiosAccess
+>     koiosAccessOf,
+> -- | The access a Koios runtime is opened over: the provider the reader named, the signer's own address as the payer, and the signer.
+> A registry command runs on Koios (a URL and an optional token file); the node-socket provider it once could run on is retired, and its flags are
+> Description : What a registry command runs over on Koios, and the one rule for the directory of the network time
+> import Cardano.KERI.Deployment.Koios.RegistryRuntime (KoiosAccess (..))
+> koiosAccessOf :: ProviderSettings -> OpenedSigner -> KoiosAccess
+> koiosAccessOf settings opened =
+
+waiting|offchain/registry-commands/Cardano/KERI/Deployment/Registry/Write.hs|opens the instance beside Singular's write context; waits on Singular 857 (a session over a node connection, https://github.com/lambdasistemi/singular/issues/857): until it exists the command opens its provider session through Koios, named here
+>                 , deployRuntime = (openedRuntime koios){rtSettle = leaveThrough wc counter}
+>         fields <- body (isJust (wcStaged wc)) koios ((openedRuntime koios){rtSettle = leaveThrough wc counter}) payer
+>         koios <- either (failWith ClientRefusal . renderKoiosStartFailure) pure started
+>         koios <- either (failWith ClientRefusal . renderKoiosStartFailure) pure started
+>         started <- openKoios (stagedSoFar wc) (koiosAccessOf provider opened)
+>         started <- openKoios (stagedSoFar wc) (koiosAccessOf provider opened)
+>     (Bool -> KoiosOpened -> RegistryRuntime -> Addr -> IO [(Text, Value)]) ->
+>     stateWrite (koiosEnv tracer) Nothing token "registry deploy" (WriteSettings provider (openedSigner opened) confirmTimeout) $ \wc reconciled -> do
+>     stateWrite (koiosEnv tracer) Nothing token command writeSettings $ \wc reconciled -> do
+> import Cardano.KERI.Deployment.Koios.RegistryRuntime (KoiosOpened (..), openKoios, renderKoiosStartFailure)
+> import Cardano.KERI.Deployment.Koios.Runtime (ProviderUnreadable (..), providerDown)
+> import Cardano.KERI.Deployment.Registry.Provider (koiosAccessOf)
+> import Singular.CLI.Session (StagedRun (..), WriteContext (..), confirmedTx, expecting, koiosEnv, submitBuilt)
+
+waiting|offchain/registry-commands/Cardano/KERI/Deployment/Registry/Command/Common.hs|the resolver opens the instance; waits on Singular 857 (a session over a node connection, https://github.com/lambdasistemi/singular/issues/857): until it exists the command opens its provider session through Koios, named here
+>         Left failure -> pure (Left (renderKoiosStartFailure failure))
+>         Right opened -> resolverOverAccess (koiosDerivationAccess opened) access blueprint token
+>     KoiosAccess (..),
+>     KoiosOpened (..),
+>     koiosDerivationAccess,
+>     openKoios (pure []) access >>= \case
+>     openKoios,
+>     renderKoiosStartFailure,
+> import Cardano.KERI.Deployment.Koios.RegistryRuntime (
+> resolveRegistryFor :: RegistryResolver -> String -> FilePath -> KoiosAccess -> Blueprint -> Asset -> IO (Either String (ReleaseIdentity, ReferenceRecord))
+> type RegistryResolver = KoiosAccess -> Blueprint -> Asset -> IO (Either String (ReleaseIdentity, ReferenceRecord))
+> type RegistryWriter = Tracer IO Trace -> Text -> OpenedSigner -> ProviderSettings -> Maybe Int -> Asset -> (Bool -> KoiosOpened -> RegistryRuntime -> Addr -> IO [(Text, Value)]) -> IO Value
+
+waiting|offchain/registry-commands/Cardano/KERI/Deployment/Registry/Command/Deploy.hs|the command runs over the opened instance; waits on Singular 857 (a session over a node connection, https://github.com/lambdasistemi/singular/issues/857): until it exists the command opens its provider session through Koios, named here
+> The command reads chain state only through the Koios provider its command line names: the wallet's outputs, the
+
+waiting|offchain/registry-commands/Cardano/KERI/Deployment/Registry/Command/Fold.hs|the command runs over the opened instance; waits on Singular 857 (a session over a node connection, https://github.com/lambdasistemi/singular/issues/857): until it exists the command opens its provider session through Koios, named here
+>                 koios{openedRuntime = runtime}
+>         (identity, record) <- resolveRegistryFor resolver "fold" (rfBlueprint settings) (koiosAccessOf (rfProvider settings) opened) primary (rfRegistry settings) >>= orRefuse
+>     koiosAccessOf,
+>     writer tracer "registry fold" opened (rfProvider settings) (rfConfirmTimeout settings) (rfRegistry settings) $ \staged koios runtime payer -> do
+> import Cardano.KERI.Deployment.Koios.RegistryRuntime (KoiosOpened (..))
+
+waiting|offchain/registry-commands/Cardano/KERI/Deployment/Registry/Command/Advance.hs|the command runs over the opened instance; waits on Singular 857 (a session over a node connection, https://github.com/lambdasistemi/singular/issues/857): until it exists the command opens its provider session through Koios, named here
+>                         openedAcquire koios (\acquired -> writerOf deployment acquired identifier ref) >>= \case
+>         (identity, record) <- resolveRegistryFor resolver "advance" (raBlueprint settings) (koiosAccessOf (raProvider settings) opened) primary (raRegistry settings) >>= orRefuse
+>     koiosAccessOf,
+>     writer tracer "registry advance" opened (raProvider settings) (raConfirmTimeout settings) (raRegistry settings) $ \_ koios runtime payer -> do
+> import Cardano.KERI.Deployment.Koios.RegistryRuntime (KoiosOpened (..))
+> import Cardano.KERI.Deployment.Koios.Runtime (providerDown)
+
+waiting|offchain/registry-commands/Cardano/KERI/Deployment/Registry/Command/Return.hs|the command runs over the opened instance; waits on Singular 857 (a session over a node connection, https://github.com/lambdasistemi/singular/issues/857): until it exists the command opens its provider session through Koios, named here
+>         (identity, record) <- resolveRegistryFor resolver "return" (rnBlueprint settings) (koiosAccessOf (rnProvider settings) opened) primary (rnRegistry settings) >>= orRefuse
+>     koiosAccessOf,
+
+waiting|offchain/registry-commands/Cardano/KERI/Deployment/Registry/Command/Register.hs|the command runs over the opened instance; waits on Singular 857 (a session over a node connection, https://github.com/lambdasistemi/singular/issues/857): until it exists the command opens its provider session through Koios, named here
+>         (identity, record) <- resolveRegistryFor resolver "register" (rgBlueprint settings) (koiosAccessOf (rgProvider settings) opened) primary (rgRegistry settings) >>= orRefuse
+>     koiosAccessOf,
+
+waiting|offchain/registry-commands/Cardano/KERI/Deployment/Registry/Command/Read.hs|opens the instance for the readback, and carries the --koios-token-file setting; waits on Singular 857 (a session over a node connection, https://github.com/lambdasistemi/singular/issues/857): until it exists the command opens its provider session through Koios, named here
+>                 , koiosFundingAddress = ""
+>                 , koiosNetworkMagic = fromMaybe 1 (rrNetworkMagic flags)
+>                 , koiosNetworkTime = rrNetworkTime flags
+>                 , koiosSigningKey = SignerKeyFile ""
+>                 , koiosTokenFile = rrKoiosTokenFile flags
+>                 { koiosUrl = url
+>             KoiosAccess
+>             Left "registry-flags-without-registry: --koios-token-file and --network-time are for the rebuilt registry, which is chosen with --state-token (or --registry) and --blueprint"
+>             stringSetting "koios-token-file" "File holding the Koios bearer token, read by the transport (rebuilt registry)"
+>         | isJust (rrKoiosTokenFile flags) || isJust (rrNetworkTime flags) ->
+>     , rrKoiosTokenFile :: !(Maybe FilePath)
+>     KoiosAccess (..),
+>     KoiosOpened (..),
+>     KoiosReadOpener,
+>     either (dieZero . renderKoiosStartFailure) (use . acquirerOf) opened
+>     openKoios,
+>     openRegistryKoiosRead,
+>     opened <- openKoios (pure []) access
+>     renderKoiosStartFailure,
+>     rrKoiosTokenFile <-
+> -- | The opener the readback ships: the live Koios transport of the fold, without its key.
+> import Cardano.KERI.Deployment.Koios.RegistryRuntime (
+> openRegistryKoiosRead :: KoiosReadOpener
+> openRegistryKoiosRead access use = do
+> runRegistryReadbackOver :: RegistryResolver -> KoiosReadOpener -> RegistryReadFlags -> Asset -> FilePath -> Text -> Text -> IO ()
+> type KoiosReadOpener = KoiosAccess -> (Acquirer -> IO ()) -> IO ()
+
+waiting|offchain/cli/Cardano/KERI/CLI.hs|wires the readback opener to the instance; waits on Singular 857 (a session over a node connection, https://github.com/lambdasistemi/singular/issues/857): until it exists the command opens its provider session through Koios, named here
+>             runRegistryReadbackOver resolver opener flags{rrNetworkMagic = Just magic} token blueprint (readKoiosUrl settings) (readAid settings)
+> import Cardano.KERI.Deployment.Registry.Command.Read (KoiosReadOpener, RegistryReadFlags (..), RegistryReadMode (..), openRegistryKoiosRead, registryReadFlagsParser, registryReadMode, runRegistryReadbackOver)
+> readRegistry :: KoiosReadOpener -> RegistryResolver -> RegistryReadFlags -> ReadSettings -> IO ()
+> runInstructions = runInstructionsWith openRegistryKoiosRead productionResolver
+> runInstructionsWith :: KoiosReadOpener -> RegistryResolver -> Instructions -> IO ()
+
+allowed|offchain/cli/Cardano/KERI/CLI/Backend.hs|the --koios-url setting of the read commands, its environment variable and default, and the settings field carrying it
+>                 , Opt.conf "koios-url"
+>                 , Opt.env "CKERI_KOIOS_URL"
+>                 , Opt.help "Koios API base URL"
+>                 , Opt.long "koios-url"
+>     , readKoiosUrl :: !Text
+>     Opt.withDefault "https://preprod.koios.rest/api/v1" $
+> -- | What a read of the registry is given: the identifier and the Koios base URL.
+> koiosUrlSetting :: Opt.Parser Text
+> koiosUrlSetting =
+> readSettingsParser = ReadSettings <$> aidSetting <*> koiosUrlSetting
+
+
+waiting|offchain/deployment-koios/Cardano/KERI/Deployment/Registry/Readback.hs|the readback tells a backend failure of the provider's history from a transaction the provider does not show, by the failure Singular names; waits on Singular 857 (a session failure of Singular's own)
+> import Cardano.KERI.Deployment.Koios.Runtime (providerDown)

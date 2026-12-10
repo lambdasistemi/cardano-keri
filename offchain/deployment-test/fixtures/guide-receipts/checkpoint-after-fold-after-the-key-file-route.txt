@@ -1,0 +1,10 @@
+source: http://127.0.0.1:39961/api/v1
+identifier: EK2yEfOqPealBis14Qsz0SryEboxaAu9CG24ttSxUKW9
+current-key: DKKpmOwPMT0FPa1E_WWCRa7XmkcdQ4vVm8SGnGKMP1kH
+checkpoint-output: 34f5e7d6fe8a8be6ac9e2b30402908d90ccfd9aecaedaa23091f9b14938eedba#1
+fold-transaction: 34f5e7d6fe8a8be6ac9e2b30402908d90ccfd9aecaedaa23091f9b14938eedba
+pending-output: 9912fedef002c99e691f192bcaa0b0b14c09f79d8d9c1fa1c517cb937d59ddb9#0
+booking-transaction: 9912fedef002c99e691f192bcaa0b0b14c09f79d8d9c1fa1c517cb937d59ddb9
+booking-output-index: 0
+inception-digest: EK2yEfOqPealBis14Qsz0SryEboxaAu9CG24ttSxUKW9
+links: complete

@@ -425,7 +425,7 @@
   },
   {
     "id": "booking-inception-unchecked",
-    "before": "      env.inception data.key &&",
+    "before": "      SingularApplicationHeld.Assets.mintQty o.assets (env.bookingAsset release output.reference.index data) == 1 &&",
     "after": "      true &&",
     "failure": "verdict-changed booking-without-inception-evidence",
     "owner": "CardanoKeri.Application.booking_refuses_missing_inception",
@@ -434,7 +434,7 @@
   {
     "id": "fold-reads-inception",
     "before": "      | some (.registration data) => spendRegistration i release o a input data",
-    "after": "      | some (.registration data) => env.inception data.key && spendRegistration i release o a input data",
+    "after": "      | some (.registration data) => (SingularApplicationHeld.Assets.mintQty o.assets (env.bookingAsset release input.reference.index data) == 1) && spendRegistration i release o a input data",
     "failure": "verdict-changed fold-without-inception-evidence",
     "owner": "CardanoKeri.Application.only_booking_reads_inception",
     "test": "ApplicationChecks"
@@ -462,5 +462,37 @@
     "failure": "pending-receipt-changed",
     "owner": "CardanoKeri.Application.Custody.booking_receipt_provenance",
     "test": "ApplicationPendingReadChecks"
+  },
+  {
+    "id": "registration-release-terms",
+    "before": "| some output => decide (i.economicsOf release = ⟨rp, cp⟩) &&",
+    "after": "| some output => true &&",
+    "failure": "registration accepted substituted registry deposit",
+    "owner": "CardanoKeri.Application.accepted_booking_uses_release_economics",
+    "test": "ApplicationChecks"
+  },
+  {
+    "id": "termination-release-terms",
+    "before": "| some input, some output => decide (i.economicsOf release = ⟨rp, cp⟩) &&",
+    "after": "| some input, some output => true &&",
+    "failure": "termination accepted substituted registry deposit",
+    "owner": "CardanoKeri.Application.accepted_booking_uses_release_economics",
+    "test": "ApplicationChecks"
+  },
+  {
+    "id": "registration-first-registry-tip",
+    "before": "data.deposit + p.registrationCost + p.minimumTip",
+    "after": "data.deposit + p.registrationCost + 1",
+    "failure": "matching configuration tip refused",
+    "owner": "CardanoKeri.Application.bookRegistration",
+    "test": "ApplicationChecks"
+  },
+  {
+    "id": "termination-first-registry-tip",
+    "before": "rp.Mr + p.minimumTip",
+    "after": "rp.Mr + 1",
+    "failure": "matching configuration tip refused",
+    "owner": "CardanoKeri.Application.bookTermination",
+    "test": "ApplicationChecks"
   }
 ]

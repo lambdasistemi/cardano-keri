@@ -26,6 +26,7 @@ use cardano/assets.{PolicyId, Value, from_asset, from_lovelace, merge, zero}
 use cardano/transaction.{
   InlineDatum, Input, NoDatum, Output, Transaction, Withdraw,
 }
+use cardano_keri/checkpoint/attest_support.{change_mint}
 use cardano_keri/checkpoint/datum.{KeyMaterial}
 use cardano_keri/checkpoint/message.{deriveAidAssetName, qb64_aid}
 use cardano_keri/checkpoint/observer.{
@@ -35,7 +36,9 @@ use cardano_keri/checkpoint/registration.{
   RegistrationEvidence, proof_token_name,
 }
 use cardano_keri/checkpoint/registration_vectors as reg_vec
+use cardano_keri/checkpoint/spelling_fixture.{qualified_keys}
 use cardano_keri/checkpoint/threshold.{Unweighted}
+use cardano_keri/testing/registry_fixture.{active_name, state_policy}
 use deposit_fixture
 use freeze_fixture.{
   Freeze, advance_hash, floor_frozen, floor_unfrozen, freeze_bond, freeze_tx,
@@ -43,7 +46,6 @@ use freeze_fixture.{
   premium, refund_pkh, registered_at, rotated, rotation, spent, spent_keys,
   spent_ref, token_value, unit,
 }
-use registry_fixture.{active_name, state_policy}
 
 // ---------------------------------------------------------------------
 // The version 2 live datum, built field by field
@@ -497,7 +499,7 @@ pub fn registered_parts(topped_up: Bool) -> Parts {
     refund_to: bytearray.concat(#"61", refund_pkh),
     topped_up,
     keys: KeyMaterial {
-      cur_keys: reg_vec.pos_2key_datum.cur_keys,
+      cur_keys: qualified_keys(reg_vec.pos_2key_datum.cur_keys),
       cur_threshold: reg_vec.pos_2key_datum.cur_threshold,
       next_keys: reg_vec.pos_2key_datum.next_keys,
       next_threshold: reg_vec.pos_2key_datum.next_threshold,
@@ -663,15 +665,12 @@ pub fn rotation_case(
     interval.everything,
     0,
   )
-  let credential = Script(advance_hash)
-  let envelope_data: Data = observed
   Rotation {
     redeemer,
     observed,
     tx: Transaction {
       ..context,
-      withdrawals: [Pair(credential, 0)],
-      redeemers: [Pair(Withdraw(credential), envelope_data)],
+      mint: change_mint(advance_hash, observed.claim, 0),
     },
   }
 }

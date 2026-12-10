@@ -16,14 +16,14 @@ structure Metadata (p : Params) (s : Sys) : Prop where
     c.original.key = c.aid ∧ c.original.kind = .active ∧ c.minAda = p.Mc ∧
     bindingAt s c.aid = some c.token ∧
     ∀ e ∈ s.terminations, e.payload.aid ≠ c.aid
-  registrationValues : ∀ b ∈ s.registrations, registrationShape p b
+  registrationValues : ∀ b ∈ s.registrations, registrationShape p s.config b
   terminationShape : ∀ e ∈ s.terminations,
     e.booking.request.key = e.payload.aid ∧
     e.booking.request.destination = e.payload.original.output ∧
     e.payload.original.key = e.payload.aid ∧ e.payload.original.kind = .active ∧
     e.booking.custodyInputs = [e.payload.original] ∧
-    e.booking.request.carrierAda = p.Mr ∧ e.booking.request.declaredTip = p.tip ∧
-    e.booking.request.contents.lovelace = p.Mr + p.tip ∧
+    e.booking.request.carrierAda = p.Mr ∧ e.booking.request.declaredTip = s.config.minimumTip ∧
+    e.booking.request.contents.lovelace = p.Mr + s.config.minimumTip ∧
     e.booking.request.singularTags = [s.config.singularTag e.payload.aid] ∧
     bindingAt s e.payload.aid = some e.payload.token
 
@@ -140,11 +140,14 @@ theorem Metadata.transport {p : Params} {s s' : Sys} (hm : Metadata p s)
     exact ⟨facts.1, facts.2.1, facts.2.2.1, by rw [binding]; exact facts.2.2.2.1,
       fun e old => facts.2.2.2.2 e (terms.subset old)⟩
   · intro b member
+    rw [config]
     exact hm.registrationValues b (regs.subset member)
   · intro e member
     have facts := hm.terminationShape e (terms.subset member)
     refine ⟨facts.1, facts.2.1, facts.2.2.1, facts.2.2.2.1, facts.2.2.2.2.1,
-      facts.2.2.2.2.2.1, facts.2.2.2.2.2.2.1, facts.2.2.2.2.2.2.2.1, ?_, ?_⟩
+      facts.2.2.2.2.2.1, ?_, ?_, ?_, ?_⟩
+    · rw [config]; exact facts.2.2.2.2.2.2.1
+    · rw [config]; exact facts.2.2.2.2.2.2.2.1
     · rw [config]
       exact facts.2.2.2.2.2.2.2.2.1
     · rw [binding]; exact facts.2.2.2.2.2.2.2.2.2

@@ -8,6 +8,7 @@ live validator decodes.
 -}
 module Cardano.KERI.AID.Checkpoint.Wire (
     advanceSpendRedeemerData,
+    advanceAttestedSpendRedeemerData,
     advanceObserverRedeemerData,
     advanceEvidenceData,
     convictObserverRedeemerData,
@@ -17,6 +18,7 @@ module Cardano.KERI.AID.Checkpoint.Wire (
     freezeEvidenceData,
     freezeObserverRedeemerData,
     freezeSpendRedeemerData,
+    freezeAttestedSpendRedeemerData,
     topUpSpendRedeemerData,
     releaseSpendRedeemerData,
     bookingAttestationBurnData,
@@ -25,6 +27,9 @@ module Cardano.KERI.AID.Checkpoint.Wire (
     bookingAttestationName,
     registerObserverRedeemerData,
     registrationEvidenceData,
+    hashProofMintData,
+    hashProofBurnData,
+    signatureListData,
     asPlcData,
 ) where
 
@@ -117,6 +122,14 @@ advanceSpendRedeemerData :: Integer -> BondOption -> Data
 advanceSpendRedeemerData payeeOutputIndex bond =
     Constr 0 [I payeeOutputIndex, bondOptionData bond]
 
+{- | The attested generation's @Advance@ arm: the deployed generation's two fields (payee output
+index, bond option) followed by the index of the output that is the successor; the change
+attestation's claim names the same index. The deployed generation's encoder above is unchanged.
+-}
+advanceAttestedSpendRedeemerData :: Integer -> BondOption -> Integer -> Data
+advanceAttestedSpendRedeemerData payeeOutputIndex bond successorIndex =
+    Constr 0 [I payeeOutputIndex, bondOptionData bond, I successorIndex]
+
 {- | The dedicated Advance observer envelope: action one, checkpoint policy,
 the named spent output reference, and the unchanged rotation evidence.
 -}
@@ -144,6 +157,13 @@ nothing renumbers; it names the output that receives the freeze bond.
 freezeSpendRedeemerData :: Integer -> Data
 freezeSpendRedeemerData hunterOutputIndex =
     Constr 3 [I hunterOutputIndex]
+
+{- | The attested generation's @Freeze@ arm: the hunter output index and the successor index. The
+deployed generation's encoder above is unchanged.
+-}
+freezeAttestedSpendRedeemerData :: Integer -> Integer -> Data
+freezeAttestedSpendRedeemerData hunterOutputIndex successorIndex =
+    Constr 3 [I hunterOutputIndex, I successorIndex]
 
 {- | The TopUp arm is spend constructor four, appended after Freeze so nothing
 renumbers; it carries the amount added to the pool, in lovelace.
@@ -220,7 +240,7 @@ convictObserverRedeemerData checkpointPolicy spentTxId spentIndex proof =
 
 {- | The Aiken @EnforcementProofV1@ record: @Constr 0@ of the complete actual
 evidence, the payee this enforcement authorizes, and the reveal that names the
-reservation earning it.  Field order is wire surface (#254 S254-E).
+reservation earning it.  Field order is wire surface.
 -}
 enforcementProofData :: EnforcementProofV1 -> Data
 enforcementProofData EnforcementProofV1{..} =
@@ -231,22 +251,12 @@ enforcementProofData EnforcementProofV1{..} =
         , asPlcData epReveal
         ]
 
--- | The Aiken @AdvanceEvidence@ record: @Constr 0@ of 15 fields.
+-- | The Aiken @AdvanceEvidence@ record: @Constr 0@ of 5 fields.
 advanceEvidenceData :: AdvanceEvidence -> Data
 advanceEvidenceData AdvanceEvidence{..} =
     Constr
         0
         [ B aeEventBytes
-        , I (fromIntegral aeOffT)
-        , I (fromIntegral aeOffI)
-        , I (fromIntegral aeOffS)
-        , intListData aeOffK
-        , I (fromIntegral aeOffKt)
-        , intListData aeOffN
-        , I (fromIntegral aeOffNt)
-        , intListData aeOffBr
-        , intListData aeOffBa
-        , I (fromIntegral aeOffBt)
         , List (map B aeWitCut)
         , List (map B aeWitAdd)
         , signatureListData aeCtrlSigs
@@ -256,34 +266,40 @@ advanceEvidenceData AdvanceEvidence{..} =
 {- | The Aiken @EnforcementEvidence@ record: @Constr 0@ of 19 fields.
 
 The field order itself lives with the type, in
-"Cardano.KERI.AID.Checkpoint.Enforcement", because #254 S254-E made these
+"Cardano.KERI.AID.Checkpoint.Enforcement", because these
 exact bytes the preimage of the canonical enforcement evidence digest.  A
 second copy here would be a second thing to keep in step.
 -}
 enforcementEvidenceData :: EnforcementEvidence -> Data
 enforcementEvidenceData = asPlcData
 
--- | The Aiken @RegistrationEvidence@ record: @Constr 0@ of 12 fields.
+{- | The Aiken @RegistrationEvidence@ record: @Constr 0@ of 3 fields: the exact
+event bytes, the indexed controller signatures and the indexed witness receipts.
+-}
 registrationEvidenceData :: RegistrationEvidence -> Data
 registrationEvidenceData RegistrationEvidence{..} =
     Constr
         0
         [ B reEventBytes
-        , I (fromIntegral reOffT)
-        , I (fromIntegral reOffI)
-        , I (fromIntegral reOffS)
-        , intListData reOffK
-        , I (fromIntegral reOffKt)
-        , intListData reOffN
-        , I (fromIntegral reOffNt)
-        , intListData reOffB
-        , I (fromIntegral reOffBt)
         , signatureListData reCtrlSigs
         , signatureListData reWitReceipts
         ]
 
-intListData :: (Integral a) => [a] -> Data
-intListData = List . map (I . fromIntegral)
+{- | The hash-proof mint redeemer of an inception: @Constr 0 [event bytes, raw
+@i@]@. The raw identifier is the 32 bytes decoded from the signed @i@ (the
+digest of a self-addressing prefix, the key of a basic one); the proof token is
+named over exactly these two values and recomputed by the booking.
+-}
+hashProofMintData :: ByteString -> ByteString -> Data
+hashProofMintData eventBytes rawIdentifier =
+    Constr 0 [B eventBytes, B rawIdentifier]
+
+{- | The hash-proof burn redeemer: the two-field shape with empty fields. The burn
+branch reads nothing after the constructor boundary; the booking recomputes
+the name from its own evidence.
+-}
+hashProofBurnData :: Data
+hashProofBurnData = Constr 0 [B "", B ""]
 
 -- | Aiken tuples are Data lists, not record-shaped constructors.
 signatureListData :: [(Int, ByteString)] -> Data

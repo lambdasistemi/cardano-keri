@@ -648,7 +648,7 @@ theorem authenticatedContextB_iff (c : Context) (e : Environment) :
 with the leaf the evidence establishes; then they are the same: the history is
 complete, of the identifier's registry through the asked point, its replay
 succeeds and the replayed members read that leaf at the identifier's key. -/
-theorem establishedLeaf_eq_some_iff (i : Interpretation) (c : Context) (ev : Evidence)
+theorem establishedLeaf_eq_some_iff (i : IdentityInterpretation) (c : Context) (ev : Evidence)
     (leaf : Singular.Leaf) : establishedLeaf i c ev = some leaf ↔ LeafAt i c ev leaf := by
   unfold establishedLeaf LeafAt
   cases found : ev.history with
@@ -666,7 +666,7 @@ theorem establishedLeaf_eq_some_iff (i : Interpretation) (c : Context) (ev : Evi
 
 /-- Given any evidence; when the classifier reads no leaf; then the evidence
 establishes none, and conversely. -/
-theorem establishedLeaf_eq_none_iff (i : Interpretation) (c : Context) (ev : Evidence) :
+theorem establishedLeaf_eq_none_iff (i : IdentityInterpretation) (c : Context) (ev : Evidence) :
     establishedLeaf i c ev = none ↔ ∀ leaf, ¬ LeafAt i c ev leaf := by
   constructor
   · intro none leaf at_
@@ -680,7 +680,7 @@ theorem establishedLeaf_eq_none_iff (i : Interpretation) (c : Context) (ev : Evi
 /-- Given an output; when it has a checkpoint form; then that form is live
 with the state of a live checkpoint of the identifier, or convicted with the
 key state of the identifier's convicted checkpoint, and conversely. -/
-theorem checkpointCustody_eq_some_iff (i : Interpretation) (c : Context) (o : AH.ObservedOutput)
+theorem checkpointCustody_eq_some_iff (i : IdentityInterpretation) (c : Context) (o : AH.ObservedOutput)
     (k : Custody) :
     checkpointCustody i c o = some k ↔
       (∃ l, k = .live l ∧ LiveCheckpoint i c o l) ∨
@@ -699,7 +699,7 @@ theorem checkpointCustody_eq_some_iff (i : Interpretation) (c : Context) (o : AH
 
 /-- Given a termination request of the identifier's key; when its checkpoint
 form is read; then it has none: its datum is empty, so nothing decodes. -/
-theorem request_has_no_checkpoint_form (i : Interpretation) (c : Context) (o : AH.ObservedOutput)
+theorem request_has_no_checkpoint_form (i : IdentityInterpretation) (c : Context) (o : AH.ObservedOutput)
     (request : TerminationRequest i c o) : checkpointCustody i c o = none := by
   have empty : decoded i c o = none := by
     unfold TerminationRequest SingularApplicationHeld.terminationShape at request
@@ -719,7 +719,7 @@ theorem request_has_no_checkpoint_form (i : Interpretation) (c : Context) (o : A
 convicted checkpoint, a termination request or inconsistent, each exactly when
 the output has that form; it is never "not established" and never "absent",
 which are readings of an observation, not of a holder. -/
-theorem custodyOf_exact (i : Interpretation) (c : Context) (o : AH.ObservedOutput) :
+theorem custodyOf_exact (i : IdentityInterpretation) (c : Context) (o : AH.ObservedOutput) :
     (∀ l, custodyOf i c o = .live l ↔ LiveCheckpoint i c o l) ∧
     (∀ h, custodyOf i c o = .convicted h ↔ ConvictedCheckpoint i c o h) ∧
     (custodyOf i c o = .request ↔ TerminationRequest i c o) ∧
@@ -785,7 +785,7 @@ theorem custodyOf_exact (i : Interpretation) (c : Context) (o : AH.ObservedOutpu
 /-- Given evidence that establishes a set of holders; when the classifier
 reads the custody; then no holder reads absent, one holder reads as that
 holder's form and two or more read inconsistent. -/
-theorem holdingCustody_of_holders (i : Interpretation) (c : Context) (ev : Evidence)
+theorem holdingCustody_of_holders (i : IdentityInterpretation) (c : Context) (ev : Evidence)
     (holders : List AH.ObservedOutput) (established : HoldersAt i c ev holders) :
     holdingCustody i c ev = holdersCustody i c holders := by
   obtain ⟨h, found, point, asset, rfl⟩ := established
@@ -794,7 +794,7 @@ theorem holdingCustody_of_holders (i : Interpretation) (c : Context) (ev : Evide
 
 /-- Given any evidence; when the classifier reads the custody as not
 established; then the evidence establishes no set of holders, and conversely. -/
-theorem holdingCustody_notEstablished_iff (i : Interpretation) (c : Context) (ev : Evidence) :
+theorem holdingCustody_notEstablished_iff (i : IdentityInterpretation) (c : Context) (ev : Evidence) :
     holdingCustody i c ev = .notEstablished ↔ ∀ holders, ¬ HoldersAt i c ev holders := by
   constructor
   · intro reading holders established
@@ -815,7 +815,7 @@ theorem holdingCustody_notEstablished_iff (i : Interpretation) (c : Context) (ev
 /-- Given any evidence; when the holding observation shows no holder (it is
 not established, or it shows none); then the classifier reads the custody as
 not established or absent, and conversely. -/
-theorem noHolderSeen_iff (i : Interpretation) (c : Context) (ev : Evidence) :
+theorem noHolderSeen_iff (i : IdentityInterpretation) (c : Context) (ev : Evidence) :
     NoHolderSeen i c ev ↔
       holdingCustody i c ev = .notEstablished ∨ holdingCustody i c ev = .absent := by
   constructor
@@ -839,7 +839,7 @@ theorem noHolderSeen_iff (i : Interpretation) (c : Context) (ev : Evidence) :
 a holder; then the reader holds no history of the identifier's registry
 through the asked point, or the one it holds admits the identifier's key
 active, and conversely. -/
-theorem historyAdmitsHolder_iff (i : Interpretation) (c : Context) (ev : Evidence) :
+theorem historyAdmitsHolder_iff (i : IdentityInterpretation) (c : Context) (ev : Evidence) :
     historyAdmitsHolder i c ev = true ↔ HistoryAllowsHolder i c ev := by
   unfold historyAdmitsHolder HistoryAllowsHolder
   cases found : ev.history with
@@ -868,7 +868,7 @@ theorem historyAdmitsHolder_iff (i : Interpretation) (c : Context) (ev : Evidenc
 /-- Given evidence whose history establishes a leaf; when the history is asked
 whether it refuses a holder; then it does not exactly when that leaf reads
 active. -/
-theorem leaf_allows_holder_iff (i : Interpretation) (c : Context) (ev : Evidence)
+theorem leaf_allows_holder_iff (i : IdentityInterpretation) (c : Context) (ev : Evidence)
     (leaf : Singular.Leaf) (established : LeafAt i c ev leaf) :
     HistoryAllowsHolder i c ev ↔ leaf = .known .active := by
   obtain ⟨h, members, found, point, registry, complete, replayed, read⟩ := established
@@ -890,7 +890,7 @@ theorem leaf_allows_holder_iff (i : Interpretation) (c : Context) (ev : Evidence
 
 /-- Given evidence whose history refutes itself; when it is read; then it
 refuses every holder and establishes no leaf. -/
-theorem broken_history_refuses (i : Interpretation) (c : Context) (ev : Evidence)
+theorem broken_history_refuses (i : IdentityInterpretation) (c : Context) (ev : Evidence)
     (broken : BrokenHistory ev) :
     ¬ HistoryAllowsHolder i c ev ∧ ∀ leaf, ¬ LeafAt i c ev leaf := by
   obtain ⟨h, found, failed⟩ := broken
@@ -907,7 +907,7 @@ theorem broken_history_refuses (i : Interpretation) (c : Context) (ev : Evidence
 /-- Given evidence whose classifier custody is one recognised holder form;
 when the evidence is read; then it establishes exactly one holder, of that
 form. -/
-theorem holdingCustody_single (i : Interpretation) (c : Context) (ev : Evidence) (k : Custody)
+theorem holdingCustody_single (i : IdentityInterpretation) (c : Context) (ev : Evidence) (k : Custody)
     (reading : holdingCustody i c ev = k)
     (form : (∃ l, k = .live l) ∨ (∃ h, k = .convicted h) ∨ k = .request) :
     ∃ o, HoldersAt i c ev [o] ∧ custodyOf i c o = k := by
@@ -928,7 +928,7 @@ theorem holdingCustody_single (i : Interpretation) (c : Context) (ev : Evidence)
 
 /-- Given evidence that decides a status; when the classifier runs; then it
 returns that status. -/
-theorem decides_classify (i : Interpretation) (c : Context) (ev : Evidence) (status : Status)
+theorem decides_classify (i : IdentityInterpretation) (c : Context) (ev : Evidence) (status : Status)
     (decided : Decides i c ev status) : classify i c ev = status := by
   unfold classify
   cases decided with
@@ -963,7 +963,7 @@ theorem decides_classify (i : Interpretation) (c : Context) (ev : Evidence) (sta
 
 /-- Given a classifier result that is a status other than unavailable; when
 the evidence is read; then the evidence decides that status. -/
-theorem classify_decides (i : Interpretation) (c : Context) (ev : Evidence) (status : Status)
+theorem classify_decides (i : IdentityInterpretation) (c : Context) (ev : Evidence) (status : Status)
     (result : classify i c ev = status) (available : status ≠ .unavailable) :
     Decides i c ev status := by
   unfold classify at result
@@ -1033,7 +1033,7 @@ When the executable classifier and the relation are compared.
 Then the classifier returns the status exactly when the relation gives it as
 the reader's answer: the status the evidence decides, or unavailable when it
 decides none. -/
-theorem classify_iff_answers (i : Interpretation) (c : Context) (ev : Evidence) (status : Status) :
+theorem classify_iff_answers (i : IdentityInterpretation) (c : Context) (ev : Evidence) (status : Status) :
     classify i c ev = status ↔ Answers i c ev status := by
   constructor
   · intro result
@@ -1054,7 +1054,7 @@ theorem classify_iff_answers (i : Interpretation) (c : Context) (ev : Evidence) 
 Given any interpretation, context and evidence.
 When the reader answers.
 Then exactly one of the five outcomes is its answer. -/
-theorem exactly_one_answer (i : Interpretation) (c : Context) (ev : Evidence) :
+theorem exactly_one_answer (i : IdentityInterpretation) (c : Context) (ev : Evidence) :
     ∃ status, Answers i c ev status ∧ ∀ other, Answers i c ev other → other = status :=
   ⟨classify i c ev, (classify_iff_answers i c ev _).mp rfl,
     fun other answer => ((classify_iff_answers i c ev other).mpr answer).symm⟩
@@ -1063,7 +1063,7 @@ theorem exactly_one_answer (i : Interpretation) (c : Context) (ev : Evidence) :
 Given evidence that decides two statuses.
 When they are compared.
 Then they are the same status. -/
-theorem decides_unique (i : Interpretation) (c : Context) (ev : Evidence) (s t : Status)
+theorem decides_unique (i : IdentityInterpretation) (c : Context) (ev : Evidence) (s t : Status)
     (first : Decides i c ev s) (second : Decides i c ev t) : s = t :=
   (decides_classify i c ev s first).symm.trans (decides_classify i c ev t second)
 
@@ -1071,14 +1071,14 @@ theorem decides_unique (i : Interpretation) (c : Context) (ev : Evidence) (s t :
 
 /-- Given a status other than unavailable; when the classifier's result is
 compared with what the evidence decides; then they agree. -/
-theorem classify_eq_iff_decides (i : Interpretation) (c : Context) (ev : Evidence)
+theorem classify_eq_iff_decides (i : IdentityInterpretation) (c : Context) (ev : Evidence)
     (status : Status) (available : status ≠ .unavailable) :
     classify i c ev = status ↔ Decides i c ev status :=
   ⟨fun result => classify_decides i c ev status result available, decides_classify i c ev status⟩
 
 /-- Given any evidence; when the classifier answers unavailable; then the
 evidence decides no status, and conversely. -/
-theorem unavailable_iff (i : Interpretation) (c : Context) (ev : Evidence) :
+theorem unavailable_iff (i : IdentityInterpretation) (c : Context) (ev : Evidence) :
     classify i c ev = .unavailable ↔ ∀ status, ¬ Decides i c ev status := by
   rw [classify_iff_answers]
   constructor
@@ -1096,7 +1096,7 @@ checkpoint credential, holds the asset exactly once and carries a live datum
 of the identifier, and the history, when the reader holds one of the
 identifier's registry through the asked point, admits the identifier's key
 active; and conversely such evidence is answered active. -/
-theorem active_iff (i : Interpretation) (c : Context) (ev : Evidence) :
+theorem active_iff (i : IdentityInterpretation) (c : Context) (ev : Evidence) :
     classify i c ev = .active ↔
       authenticatedContext c ev.environment ∧
       (∃ o l, HoldersAt i c ev [o] ∧ LiveCheckpoint i c o l) ∧ HistoryAllowsHolder i c ev := by
@@ -1118,7 +1118,7 @@ once, a pending-termination datum of the identifier) or the termination
 request of the identifier's key, and the history, when the reader holds one
 of the identifier's registry through the asked point, admits the identifier's
 key active; and conversely such evidence is answered pending termination. -/
-theorem pendingTermination_iff (i : Interpretation) (c : Context) (ev : Evidence) :
+theorem pendingTermination_iff (i : IdentityInterpretation) (c : Context) (ev : Evidence) :
     classify i c ev = .pendingTermination ↔
       authenticatedContext c ev.environment ∧
       (∃ o, HoldersAt i c ev [o] ∧
@@ -1145,7 +1145,7 @@ identifier's key terminal, and the holding observation is not established or
 shows no holder; and conversely such evidence is answered terminal. No other
 evidence gives terminal: not a missing token, and no observation of a burn,
 which the evidence does not contain. -/
-theorem terminal_iff (i : Interpretation) (c : Context) (ev : Evidence) :
+theorem terminal_iff (i : IdentityInterpretation) (c : Context) (ev : Evidence) :
     classify i c ev = .terminal ↔
       authenticatedContext c ev.environment ∧ LeafAt i c ev (.known .terminal) ∧
       NoHolderSeen i c ev := by
@@ -1164,7 +1164,7 @@ Then the context is authenticated, the evidence holds a complete history of
 the identifier's registry through the asked point whose replay reads the
 identifier's key unknown, and the holding observation is not established or
 shows no holder; and conversely such evidence is answered never registered. -/
-theorem neverRegistered_iff (i : Interpretation) (c : Context) (ev : Evidence) :
+theorem neverRegistered_iff (i : IdentityInterpretation) (c : Context) (ev : Evidence) :
     classify i c ev = .neverRegistered ↔
       authenticatedContext c ev.environment ∧ LeafAt i c ev .unknown ∧ NoHolderSeen i c ev := by
   rw [classify_eq_iff_decides i c ev .neverRegistered (by simp)]
@@ -1180,7 +1180,7 @@ Given any evidence and output.
 When the reader names that output as the holder.
 Then the answer is active or pending termination and the evidence
 establishes that output as the one holder, and conversely. -/
-theorem holder_eq_some_iff (i : Interpretation) (c : Context) (ev : Evidence)
+theorem holder_eq_some_iff (i : IdentityInterpretation) (c : Context) (ev : Evidence)
     (o : AH.ObservedOutput) :
     holder i c ev = some o ↔
       (classify i c ev = .active ∨ classify i c ev = .pendingTermination) ∧
@@ -1217,7 +1217,7 @@ When the custody the reader read is inspected.
 Then the answer names one holder, and the custody says which of the two it
 is: the convicted checkpoint, with its key state, or the termination request.
 The two never coincide. -/
-theorem pending_termination_custody (i : Interpretation) (c : Context) (ev : Evidence)
+theorem pending_termination_custody (i : IdentityInterpretation) (c : Context) (ev : Evidence)
     (pending : classify i c ev = .pendingTermination) :
     ∃ o, holder i c ev = some o ∧
       ((∃ h, holdingCustody i c ev = .convicted h ∧ ConvictedCheckpoint i c o h ∧
@@ -1244,7 +1244,7 @@ theorem pending_termination_custody (i : Interpretation) (c : Context) (ev : Evi
 
 /-- Given evidence that establishes a set of holders; when another set is
 established by the same evidence; then the two are the same set. -/
-theorem holdersAt_unique (i : Interpretation) (c : Context) (ev : Evidence)
+theorem holdersAt_unique (i : IdentityInterpretation) (c : Context) (ev : Evidence)
     (first second : List AH.ObservedOutput) (a : HoldersAt i c ev first)
     (b : HoldersAt i c ev second) : first = second := by
   obtain ⟨h, found, _, _, rfl⟩ := a
@@ -1255,7 +1255,7 @@ theorem holdersAt_unique (i : Interpretation) (c : Context) (ev : Evidence)
 
 /-- Given evidence that establishes a leaf; when another leaf is established
 by the same evidence; then the two are the same leaf. -/
-theorem leafAt_unique (i : Interpretation) (c : Context) (ev : Evidence)
+theorem leafAt_unique (i : IdentityInterpretation) (c : Context) (ev : Evidence)
     (first second : Singular.Leaf) (a : LeafAt i c ev first) (b : LeafAt i c ev second) :
     first = second :=
   Option.some.inj (((establishedLeaf_eq_some_iff i c ev first).mpr a).symm.trans
@@ -1266,7 +1266,7 @@ Given an environment whose network differs from the context's, or whose
 release or checkpoint credential is unresolved or differs.
 When the reader answers on any evidence.
 Then the answer is unavailable. -/
-theorem unauthenticated_unavailable (i : Interpretation) (c : Context) (ev : Evidence)
+theorem unauthenticated_unavailable (i : IdentityInterpretation) (c : Context) (ev : Evidence)
     (wrong : ¬ authenticatedContext c ev.environment) : classify i c ev = .unavailable := by
   rw [unavailable_iff]
   intro status decided
@@ -1277,7 +1277,7 @@ Given evidence with no holding observation established at the asked point
 and no history that establishes a leaf.
 When the reader answers.
 Then the answer is unavailable. -/
-theorem no_observation_unavailable (i : Interpretation) (c : Context) (ev : Evidence)
+theorem no_observation_unavailable (i : IdentityInterpretation) (c : Context) (ev : Evidence)
     (noHolders : ∀ holders, ¬ HoldersAt i c ev holders) (noLeaf : ∀ leaf, ¬ LeafAt i c ev leaf) :
     classify i c ev = .unavailable := by
   rw [unavailable_iff]
@@ -1294,7 +1294,7 @@ Given evidence that establishes that no output holds the representative asset
 and establishes no leaf.
 When the reader answers.
 Then the answer is unavailable: neither terminal nor never registered. -/
-theorem missing_token_alone_unavailable (i : Interpretation) (c : Context) (ev : Evidence)
+theorem missing_token_alone_unavailable (i : IdentityInterpretation) (c : Context) (ev : Evidence)
     (missing : HoldersAt i c ev []) (noLeaf : ∀ leaf, ¬ LeafAt i c ev leaf) :
     classify i c ev = .unavailable := by
   rw [unavailable_iff]
@@ -1313,7 +1313,7 @@ When the reader answers.
 Then the answer is terminal exactly when the established leaf reads terminal,
 never registered exactly when it reads unknown, and never active or pending
 termination. -/
-theorem missing_token_leaf_decides (i : Interpretation) (c : Context) (ev : Evidence)
+theorem missing_token_leaf_decides (i : IdentityInterpretation) (c : Context) (ev : Evidence)
     (context : authenticatedContext c ev.environment) (missing : HoldersAt i c ev []) :
     (classify i c ev = .terminal ↔ LeafAt i c ev (.known .terminal)) ∧
     (classify i c ev = .neverRegistered ↔ LeafAt i c ev .unknown) ∧
@@ -1336,7 +1336,7 @@ Given a holding observation made at another chain point than the asked one,
 or about another asset than the identifier's representative asset.
 When the reader answers.
 Then the answer is the one it gives with no holding observation at all. -/
-theorem holding_observed_elsewhere (i : Interpretation) (c : Context) (ev : Evidence)
+theorem holding_observed_elsewhere (i : IdentityInterpretation) (c : Context) (ev : Evidence)
     (h : HoldingObservation) (found : ev.holding = some h)
     (elsewhere : h.point ≠ ev.point ∨ h.asset ≠ representativeAsset i c) :
     classify i c ev = classify i c { ev with holding := none } := by
@@ -1357,7 +1357,7 @@ Given a history observation made at another chain point than the asked one,
 or of another registry than the identifier's, that does not refute itself.
 When the reader answers.
 Then the answer is the one it gives with no history at all. -/
-theorem history_not_established (i : Interpretation) (c : Context) (ev : Evidence)
+theorem history_not_established (i : IdentityInterpretation) (c : Context) (ev : Evidence)
     (h : HistoryObservation) (found : ev.history = some h)
     (elsewhere : h.point ≠ ev.point ∨ h.registry ≠ registryAsset i c)
     (sound : ¬ RefutesItself h) :
@@ -1387,7 +1387,7 @@ and holds some of those folds, in order, whatever point and registry it
 names.
 When the history is asked whether it refuses a holder.
 Then it does not: it does not refute itself and it admits the key active. -/
-theorem honest_partial_history_allows_holder (i : Interpretation) (c : Context) (ev : Evidence)
+theorem honest_partial_history_allows_holder (i : IdentityInterpretation) (c : Context) (ev : Evidence)
     (h : HistoryObservation) (actual : List (List KeyChange)) (members : Singular.Trie)
     (found : ev.history = some h) (incomplete : h.complete = false)
     (replayed : replay actual = some members)
@@ -1408,7 +1408,7 @@ identifier's key active.
 When the reader answers.
 Then the answer is the one it gives with no history at all: the gap does not
 make the answer unavailable when the holders decide it. -/
-theorem incomplete_history_is_a_gap (i : Interpretation) (c : Context) (ev : Evidence)
+theorem incomplete_history_is_a_gap (i : IdentityInterpretation) (c : Context) (ev : Evidence)
     (h : HistoryObservation) (found : ev.history = some h) (incomplete : h.complete = false)
     (allows : HistoryAllowsHolder i c ev) :
     classify i c ev = classify i c { ev with history := none } := by
@@ -1427,7 +1427,7 @@ left active: a fold makes no change, a key's changes are impossible in any
 registry, or the identifier's key is terminated in it.
 When the reader answers.
 Then the answer is unavailable, whatever the holders show. -/
-theorem incomplete_history_refusing_unavailable (i : Interpretation) (c : Context)
+theorem incomplete_history_refusing_unavailable (i : IdentityInterpretation) (c : Context)
     (ev : Evidence) (h : HistoryObservation) (found : ev.history = some h)
     (point : h.point = ev.point) (registry : h.registry = registryAsset i c)
     (incomplete : h.complete = false)
@@ -1458,7 +1458,7 @@ registers a key the registry knows, or terminates a key that is not active.
 When the reader answers.
 Then the answer is unavailable: with or without a holder, complete or not,
 and whatever chain point and registry the history names. -/
-theorem broken_history_unavailable (i : Interpretation) (c : Context) (ev : Evidence)
+theorem broken_history_unavailable (i : IdentityInterpretation) (c : Context) (ev : Evidence)
     (broken : BrokenHistory ev) : classify i c ev = .unavailable := by
   obtain ⟨refused, noLeaf⟩ := broken_history_refuses i c ev broken
   rw [unavailable_iff]
@@ -1475,7 +1475,7 @@ Given evidence that establishes at least one holder of the representative
 asset and holds a history that refuses a holder.
 When the reader answers.
 Then the answer is unavailable. -/
-theorem holder_against_history_unavailable (i : Interpretation) (c : Context) (ev : Evidence)
+theorem holder_against_history_unavailable (i : IdentityInterpretation) (c : Context) (ev : Evidence)
     (o : AH.ObservedOutput) (rest : List AH.ObservedOutput)
     (holders : HoldersAt i c ev (o :: rest)) (refuses : ¬ HistoryAllowsHolder i c ev) :
     classify i c ev = .unavailable := by
@@ -1494,7 +1494,7 @@ Given evidence that establishes two or more outputs holding the
 representative asset.
 When the reader answers.
 Then the answer is unavailable. -/
-theorem two_holders_unavailable (i : Interpretation) (c : Context) (ev : Evidence)
+theorem two_holders_unavailable (i : IdentityInterpretation) (c : Context) (ev : Evidence)
     (o o' : AH.ObservedOutput) (rest : List AH.ObservedOutput)
     (holders : HoldersAt i c ev (o :: o' :: rest)) : classify i c ev = .unavailable := by
   have unseen : ¬ NoHolderSeen i c ev := fun none => by cases none _ holders
@@ -1512,7 +1512,7 @@ Given evidence that establishes one holder that is neither a live checkpoint
 of the identifier, nor its convicted checkpoint, nor its termination request.
 When the reader answers.
 Then the answer is unavailable. -/
-theorem unrecognised_holder_unavailable (i : Interpretation) (c : Context) (ev : Evidence)
+theorem unrecognised_holder_unavailable (i : IdentityInterpretation) (c : Context) (ev : Evidence)
     (o : AH.ObservedOutput) (holders : HoldersAt i c ev [o])
     (notLive : ∀ l, ¬ LiveCheckpoint i c o l) (notConvicted : ∀ h, ¬ ConvictedCheckpoint i c o h)
     (notRequest : ¬ TerminationRequest i c o) : classify i c ev = .unavailable := by
@@ -1540,7 +1540,7 @@ output.
 When its form is read.
 Then it is neither a live checkpoint nor the convicted checkpoint of the
 identifier. -/
-theorem not_a_checkpoint (i : Interpretation) (c : Context) (o : AH.ObservedOutput)
+theorem not_a_checkpoint (i : IdentityInterpretation) (c : Context) (o : AH.ObservedOutput)
     (bad : o.credential ≠ c.checkpointCredential ∨
       AH.quantity o (representativeAsset i c) ≠ 1 ∨ decoded i c o = none ∨
       (∃ d, decoded i c o = some d ∧ d.aid ≠ c.aid) ∨
@@ -1567,7 +1567,7 @@ Given evidence that establishes at least one holder of the representative
 asset and establishes a leaf that does not read active.
 When the reader answers.
 Then the answer is unavailable. -/
-theorem holder_against_leaf_unavailable (i : Interpretation) (c : Context) (ev : Evidence)
+theorem holder_against_leaf_unavailable (i : IdentityInterpretation) (c : Context) (ev : Evidence)
     (o : AH.ObservedOutput) (rest : List AH.ObservedOutput) (leaf : Singular.Leaf)
     (holders : HoldersAt i c ev (o :: rest)) (established : LeafAt i c ev leaf)
     (inactive : leaf ≠ .known .active) : classify i c ev = .unavailable :=
@@ -1581,7 +1581,7 @@ When the reader answers.
 Then the answer is unavailable: the history says the key was registered and
 not terminated, and does not say whether its checkpoint is live or
 convicted. -/
-theorem active_leaf_without_holder_unavailable (i : Interpretation) (c : Context) (ev : Evidence)
+theorem active_leaf_without_holder_unavailable (i : IdentityInterpretation) (c : Context) (ev : Evidence)
     (established : LeafAt i c ev (.known .active))
     (noSingle : ∀ o, ¬ HoldersAt i c ev [o]) : classify i c ev = .unavailable := by
   rw [unavailable_iff]
@@ -1602,7 +1602,7 @@ identifier's registry through the asked point or one that admits the
 identifier's key active.
 When the reader answers.
 Then the answer is active. -/
-theorem eligible_holder_is_active (i : Interpretation) (c : Context) (ev : Evidence)
+theorem eligible_holder_is_active (i : IdentityInterpretation) (c : Context) (ev : Evidence)
     (p : Params) (now : Slot) (o : AH.ObservedOutput)
     (eligible : consumableHolding i c ev.environment p now o) (holders : HoldersAt i c ev [o])
     (allows : HistoryAllowsHolder i c ev) : classify i c ev = .active := by
@@ -1618,7 +1618,7 @@ When the consumer predicate judges that output at `now`.
 Then it accepts exactly when the checkpoint is not frozen, not poisoned and at
 least the juvenility window old. A young, a frozen and a poisoned checkpoint
 are each an active identity the consumer refuses. -/
-theorem active_holder_eligibility (i : Interpretation) (c : Context) (e : Environment)
+theorem active_holder_eligibility (i : IdentityInterpretation) (c : Context) (e : Environment)
     (p : Params) (now : Slot) (o : AH.ObservedOutput) (l : Live)
     (context : authenticatedContext c e) (live : LiveCheckpoint i c o l) :
     consumableHolding i c e p now o ↔
@@ -1632,7 +1632,7 @@ Given evidence answered pending termination or terminal, and the holders it
 establishes.
 When the consumer predicate judges any of those holders at any time.
 Then it refuses, as a proposition and as a Boolean. -/
-theorem pending_or_terminal_holder_refused (i : Interpretation) (c : Context) (ev : Evidence)
+theorem pending_or_terminal_holder_refused (i : IdentityInterpretation) (c : Context) (ev : Evidence)
     (p : Params) (now : Slot) (holders : List AH.ObservedOutput)
     (status : classify i c ev = .pendingTermination ∨ classify i c ev = .terminal)
     (established : HoldersAt i c ev holders) :
@@ -1934,7 +1934,7 @@ evidence faithful to the world.
 When the evidence establishes a leaf for the identifier's key by replaying
 its history.
 Then that leaf is the leaf of the key in the registry. -/
-theorem replayed_leaf_is_registry_leaf (i : Interpretation) (c : Context)
+theorem replayed_leaf_is_registry_leaf (i : IdentityInterpretation) (c : Context)
     (commit : SingularApplicationHeld.TrieCommit) (world : SingularApplicationHeld.CandidateWorld)
     (registry : SingularApplicationHeld.PublicRegistry) (ev : Evidence) (leaf : Singular.Leaf)
     (faithful : FaithfulHistory i c commit world ev) (member : registry ∈ world.registries)
@@ -1954,7 +1954,7 @@ identifier's registry through the asked point.
 When the history is replayed.
 Then the registry exists in the world, the replay succeeds, and the evidence
 establishes the leaf of the identifier's key in that registry. -/
-theorem complete_history_establishes_the_leaf (i : Interpretation) (c : Context)
+theorem complete_history_establishes_the_leaf (i : IdentityInterpretation) (c : Context)
     (commit : SingularApplicationHeld.TrieCommit) (world : SingularApplicationHeld.CandidateWorld)
     (ev : Evidence) (h : HistoryObservation) (faithful : FaithfulHistory i c commit world ev)
     (found : ev.history = some h) (point : h.point = ev.point)
@@ -2012,7 +2012,7 @@ theorem single_positive_of_sum_one {α : Type} (xs : List α) (f : α → Nat)
 /-- Given a world; when an output is among the holders of the identifier's
 representative asset; then it is unspent in the world and holds a positive
 quantity of the asset, and conversely. -/
-theorem mem_holdersIn (i : Interpretation) (c : Context)
+theorem mem_holdersIn (i : IdentityInterpretation) (c : Context)
     (world : SingularApplicationHeld.CandidateWorld) (o : AH.ObservedOutput) :
     o ∈ holdersIn i c world ↔
       o ∈ world.unspent ∧ 0 < AH.quantity o (representativeAsset i c) := by
@@ -2020,7 +2020,7 @@ theorem mem_holdersIn (i : Interpretation) (c : Context)
 
 /-- Given a termination request of the identifier's key; when its assets are
 read; then it holds a positive quantity of the representative asset. -/
-theorem request_holds_asset (i : Interpretation) (c : Context) (o : AH.ObservedOutput)
+theorem request_holds_asset (i : IdentityInterpretation) (c : Context) (o : AH.ObservedOutput)
     (request : TerminationRequest i c o) : 0 < AH.quantity o (representativeAsset i c) := by
   unfold TerminationRequest SingularApplicationHeld.terminationShape at request
   have unflipped : (SingularApplicationHeld.AppMutation.none ==
@@ -2046,7 +2046,7 @@ listed.
 Then an active leaf has exactly one holder, holding the asset exactly once,
 and every other leaf (unknown, terminal) has none. A missing token therefore
 fits a key that was never registered and a key that is terminal alike. -/
-theorem holders_follow_leaf (i : Interpretation) (c : Context)
+theorem holders_follow_leaf (i : IdentityInterpretation) (c : Context)
     (commit : SingularApplicationHeld.TrieCommit) (world : SingularApplicationHeld.CandidateWorld)
     (registry : SingularApplicationHeld.PublicRegistry)
     (reachable : SingularApplicationHeld.CandidateReachable i.hash i.code commit c.release world)
@@ -2080,7 +2080,7 @@ Then the world warrants that status: an unspent live checkpoint for active,
 an unspent convicted checkpoint or termination request for pending
 termination, the terminal leaf for terminal, the unknown leaf for never
 registered. -/
-theorem status_is_warranted (i : Interpretation) (c : Context)
+theorem status_is_warranted (i : IdentityInterpretation) (c : Context)
     (commit : SingularApplicationHeld.TrieCommit) (world : SingularApplicationHeld.CandidateWorld)
     (registry : SingularApplicationHeld.PublicRegistry) (ev : Evidence) (status : Status)
     (member : registry ∈ world.registries) (named : registry.identity = registryAsset i c)
@@ -2099,7 +2099,7 @@ theorem status_is_warranted (i : Interpretation) (c : Context)
 /-- Given a reachable world and an unspent output that holds a positive
 quantity of the identifier's representative asset; when the leaf and the
 holders are read; then the leaf is active and that output is the only holder. -/
-theorem holder_is_the_only_one (i : Interpretation) (c : Context)
+theorem holder_is_the_only_one (i : IdentityInterpretation) (c : Context)
     (commit : SingularApplicationHeld.TrieCommit) (world : SingularApplicationHeld.CandidateWorld)
     (registry : SingularApplicationHeld.PublicRegistry)
     (reachable : SingularApplicationHeld.CandidateReachable i.hash i.code commit c.release world)
@@ -2135,7 +2135,7 @@ Then the registry's leaf of the identifier's key is active, and the holder
 the answer names is unspent in the world and is the only output holding the
 asset. The holder alone warrants the answer: the asset exists only while the
 leaf is active. -/
-theorem holder_decides_alone (i : Interpretation) (c : Context)
+theorem holder_decides_alone (i : IdentityInterpretation) (c : Context)
     (commit : SingularApplicationHeld.TrieCommit) (world : SingularApplicationHeld.CandidateWorld)
     (registry : SingularApplicationHeld.PublicRegistry)
     (reachable : SingularApplicationHeld.CandidateReachable i.hash i.code commit c.release world)
@@ -2175,7 +2175,7 @@ When the reader answers terminal or never registered.
 Then the registry's leaf of the identifier's key is terminal, or unknown,
 as answered, and no unspent output of the world holds the asset. The history
 alone warrants the answer. -/
-theorem history_decides_alone (i : Interpretation) (c : Context)
+theorem history_decides_alone (i : IdentityInterpretation) (c : Context)
     (commit : SingularApplicationHeld.TrieCommit) (world : SingularApplicationHeld.CandidateWorld)
     (registry : SingularApplicationHeld.PublicRegistry)
     (reachable : SingularApplicationHeld.CandidateReachable i.hash i.code commit c.release world)
@@ -2215,7 +2215,7 @@ freedom. Both are named in the statement; without them a world can warrant
 two statuses, because two keys can share an asset name.
 When the world warrants two statuses.
 Then they are the same status. -/
-theorem warrants_exclusive (i : Interpretation) (c : Context)
+theorem warrants_exclusive (i : IdentityInterpretation) (c : Context)
     (commit : SingularApplicationHeld.TrieCommit) (world : SingularApplicationHeld.CandidateWorld)
     (registry : SingularApplicationHeld.PublicRegistry)
     (reachable : SingularApplicationHeld.CandidateReachable i.hash i.code commit c.release world)
@@ -2308,7 +2308,7 @@ context, and evidence faithful to the world that establishes both the holders
 and the leaf at the asked point.
 When the world warrants a status.
 Then the reader answers that status. -/
-theorem warranted_status_is_answered (i : Interpretation) (c : Context)
+theorem warranted_status_is_answered (i : IdentityInterpretation) (c : Context)
     (commit : SingularApplicationHeld.TrieCommit) (world : SingularApplicationHeld.CandidateWorld)
     (registry : SingularApplicationHeld.PublicRegistry)
     (reachable : SingularApplicationHeld.CandidateReachable i.hash i.code commit c.release world)
@@ -2366,7 +2366,7 @@ warrants pending termination or terminal.
 When the consumer predicate judges any unspent output of that world, under
 any environment and parameters, at any time.
 Then it refuses, as a proposition and as a Boolean. -/
-theorem pending_or_terminal_never_consumable (i : Interpretation) (c : Context)
+theorem pending_or_terminal_never_consumable (i : IdentityInterpretation) (c : Context)
     (commit : SingularApplicationHeld.TrieCommit) (world : SingularApplicationHeld.CandidateWorld)
     (registry : SingularApplicationHeld.PublicRegistry)
     (reachable : SingularApplicationHeld.CandidateReachable i.hash i.code commit c.release world)
@@ -2402,7 +2402,7 @@ When the transaction is read.
 Then it is a fold of the context's registry that terminates the identifier's
 key, and the key's leaf after it is terminal. The terminal leaf is what
 records the termination; no other transaction burns the asset. -/
-theorem burn_is_the_terminating_fold (i : Interpretation) (c : Context)
+theorem burn_is_the_terminating_fold (i : IdentityInterpretation) (c : Context)
     (commit : SingularApplicationHeld.TrieCommit)
     (before after : SingularApplicationHeld.CandidateWorld)
     (view : SingularApplicationHeld.Assets.TxView)
@@ -2444,7 +2444,7 @@ holders realize the identifier's state and its leaf is the identifier's leaf
 /-- Given a checkpoint output that realizes a live state; when its form is
 read; then it is a live checkpoint of the identifier whose datum facts are
 that state's. -/
-theorem realized_present_is_live (i : Interpretation) (c : Context) (p : Params)
+theorem realized_present_is_live (i : IdentityInterpretation) (c : Context) (p : Params)
     (rp : CardanoKeri.Registry.Params) (l : Live) (o : AH.ObservedOutput)
     (realized : realizesState i c p rp (.present l) o) :
     ∃ l', LiveCheckpoint i c o l' ∧ { l' with pool := 0 } = { l with pool := 0 } := by
@@ -2462,7 +2462,7 @@ theorem realized_present_is_live (i : Interpretation) (c : Context) (p : Params)
 /-- Given a checkpoint output that realizes a pending-termination state; when
 its form is read; then it is the convicted checkpoint of the identifier with
 that state's key state. -/
-theorem realized_pending_is_convicted (i : Interpretation) (c : Context) (p : Params)
+theorem realized_pending_is_convicted (i : IdentityInterpretation) (c : Context) (p : Params)
     (rp : CardanoKeri.Registry.Params) (h : Hash) (o : AH.ObservedOutput)
     (realized : realizesState i c p rp (.terminationPending h) o) :
     ConvictedCheckpoint i c o h := by
@@ -2484,7 +2484,7 @@ When the reader answers a status other than unavailable.
 Then it is the status of the identifier's lifecycle state: never registered
 for absent, active for live, pending termination for pending termination,
 terminal for convicted. -/
-theorem status_follows_lifecycle (i : Interpretation) (c : Context) (p : Params) (env : SystemEnv)
+theorem status_follows_lifecycle (i : IdentityInterpretation) (c : Context) (p : Params) (env : SystemEnv)
     (rp : CardanoKeri.Registry.Params) (s : Sys) (ev : Evidence) (status : Status)
     (reach : SysReach p env s) (realizes : Realizes i c p rp s ev)
     (answer : classify i c ev = status) (available : status ≠ .unavailable) :
@@ -2550,7 +2550,7 @@ that realizes the system at the context's identifier and establishes both the
 holders and the leaf at the asked point.
 When the reader answers.
 Then the answer is the status of the identifier's lifecycle state. -/
-theorem lifecycle_status_is_answered (i : Interpretation) (c : Context) (p : Params) (env : SystemEnv)
+theorem lifecycle_status_is_answered (i : IdentityInterpretation) (c : Context) (p : Params) (env : SystemEnv)
     (rp : CardanoKeri.Registry.Params) (s : Sys) (ev : Evidence)
     (reach : SysReach p env s) (realizes : Realizes i c p rp s ev)
     (context : authenticatedContext c ev.environment)
@@ -2603,7 +2603,7 @@ is booked. Before the booking the custody it reads is the convicted
 checkpoint with key state `h`. After it the custody is the termination
 request, and the holder the answer names is the request the booking placed:
 its reference is the one the system's pending association records. -/
-theorem booked_termination_is_pending (i : Interpretation) (c : Context) (p : Params) (env : SystemEnv)
+theorem booked_termination_is_pending (i : IdentityInterpretation) (c : Context) (p : Params) (env : SystemEnv)
     (rp : CardanoKeri.Registry.Params) (s : Sys) (ev : Evidence) (h : Hash)
     (reach : SysReach p env s) (realizes : Realizes i c p rp s ev)
     (context : authenticatedContext c ev.environment)
@@ -2645,7 +2645,7 @@ theorem lifecycle_pending_or_terminal_not_consumable (p : Params) (now : Slot) (
 
 /-- Evidence in which no output holds the identifier's representative asset
 and the registry's complete history through `point` is `folds`. -/
-def missingTokenEvidence (i : Interpretation) (c : Context) (point : ChainPoint)
+def missingTokenEvidence (i : IdentityInterpretation) (c : Context) (point : ChainPoint)
     (e : Environment) (folds : List (List KeyChange)) : Evidence :=
   { point, environment := e,
     holding := some { point, asset := representativeAsset i c, holders := [] },
@@ -2662,7 +2662,7 @@ folded.
 Then both systems are reachable, each evidence realizes its system, the
 holding observations are equal, and the answers differ: never registered at
 creation, terminal after the fold. Only the history tells them apart. -/
-theorem missing_token_fits_two_lifecycles (i : Interpretation) (c : Context)
+theorem missing_token_fits_two_lifecycles (i : IdentityInterpretation) (c : Context)
     (rp : CardanoKeri.Registry.Params) (point : ChainPoint) (e : Environment)
     (context : authenticatedContext c e) (identifier : c.aid = 11) :
     let registered : List (List KeyChange) :=

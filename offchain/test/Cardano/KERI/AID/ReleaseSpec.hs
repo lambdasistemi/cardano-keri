@@ -85,6 +85,7 @@ genReleaseIdentity = do
     riPremium <- genAmount
     riMinimumAda <- genAmount
     riTerminationCarrier <- genAmount
+    let riMaxEquivocators = Nothing
     riApplicationParameters <-
         ApplicationParameters
             <$> genAmount
@@ -112,6 +113,7 @@ exampleIdentity =
         , riPremium = 500_000
         , riMinimumAda = 2_000_000
         , riTerminationCarrier = 1_500_000
+        , riMaxEquivocators = Nothing
         , riApplicationParameters =
             ApplicationParameters
                 { registrationCost = 1_000_000

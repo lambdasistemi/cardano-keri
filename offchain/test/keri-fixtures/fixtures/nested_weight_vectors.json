@@ -1,0 +1,267 @@
+{
+  "note": "nested-weight thresholds as plutus data, with the signer sets that satisfy them and their well-formedness; flat weights keep their bytes",
+  "rows": [
+    {
+      "id": "FLAT-1",
+      "kind": "evaluate",
+      "keys": 2,
+      "signers": [
+        0,
+        1
+      ],
+      "expected": true,
+      "threshold_hex": "d87a9f9f9fd8799f0102ffd8799f0102ffffffff",
+      "note": "a flat weight keeps its constructor and fields"
+    },
+    {
+      "id": "FLAT-2",
+      "kind": "evaluate",
+      "keys": 2,
+      "signers": [
+        0
+      ],
+      "expected": false,
+      "threshold_hex": "d87a9f9f9fd8799f0102ffd8799f0102ffffffff",
+      "note": "half is not enough"
+    },
+    {
+      "id": "FLAT-3",
+      "kind": "evaluate",
+      "keys": 3,
+      "signers": [
+        0,
+        2
+      ],
+      "expected": true,
+      "threshold_hex": "d8799f02ff",
+      "note": "a numeric threshold is unchanged"
+    },
+    {
+      "id": "NEST-1",
+      "kind": "evaluate",
+      "keys": 3,
+      "signers": [
+        0,
+        1,
+        2
+      ],
+      "expected": true,
+      "threshold_hex": "d87a9f9f9fd87a9fd8799f0102ff9fd8799f0102ffd8799f0102ffffffd8799f0102ffffffff",
+      "note": "the whole group and the key"
+    },
+    {
+      "id": "NEST-2",
+      "kind": "evaluate",
+      "keys": 3,
+      "signers": [
+        0,
+        2
+      ],
+      "expected": false,
+      "threshold_hex": "d87a9f9f9fd87a9fd8799f0102ff9fd8799f0102ffd8799f0102ffffffd8799f0102ffffffff",
+      "note": "the group without its second member: only the key counts"
+    },
+    {
+      "id": "NEST-3",
+      "kind": "evaluate",
+      "keys": 3,
+      "signers": [
+        2
+      ],
+      "expected": false,
+      "threshold_hex": "d87a9f9f9fd87a9fd8799f0102ff9fd8799f0102ffd8799f0102ffffffd8799f0102ffffffff",
+      "note": "the key alone"
+    },
+    {
+      "id": "NEST-4",
+      "kind": "evaluate",
+      "keys": 3,
+      "signers": [
+        0,
+        1
+      ],
+      "expected": false,
+      "threshold_hex": "d87a9f9f9fd87a9fd8799f0102ff9fd8799f0102ffd8799f0102ffffffd8799f0102ffffffff",
+      "note": "the group alone"
+    },
+    {
+      "id": "NEST-5",
+      "kind": "evaluate",
+      "keys": 3,
+      "signers": [
+        1,
+        2
+      ],
+      "expected": false,
+      "threshold_hex": "d87a9f9f9fd87a9fd8799f0102ff9fd8799f0102ffd8799f0102ffffffd8799f0102ffffffff",
+      "note": "the second member and the key"
+    },
+    {
+      "id": "NEST-6",
+      "kind": "evaluate",
+      "keys": 3,
+      "signers": [
+        0,
+        1,
+        2
+      ],
+      "expected": true,
+      "threshold_hex": "d87a9f9f9fd8799f0102ffd87a9fd8799f0102ff9fd8799f0102ffd8799f0102ffffffffffff",
+      "note": "the key and the whole group"
+    },
+    {
+      "id": "NEST-7",
+      "kind": "evaluate",
+      "keys": 3,
+      "signers": [
+        0,
+        1
+      ],
+      "expected": false,
+      "threshold_hex": "d87a9f9f9fd8799f0102ffd87a9fd8799f0102ff9fd8799f0102ffd8799f0102ffffffffffff",
+      "note": "the key and one member"
+    },
+    {
+      "id": "NEST-8",
+      "kind": "evaluate",
+      "keys": 3,
+      "signers": [
+        1,
+        2
+      ],
+      "expected": false,
+      "threshold_hex": "d87a9f9f9fd8799f0102ffd87a9fd8799f0102ff9fd8799f0102ffd8799f0102ffffffffffff",
+      "note": "the group alone"
+    },
+    {
+      "id": "NEST-9",
+      "kind": "evaluate",
+      "keys": 3,
+      "signers": [
+        0,
+        1,
+        2
+      ],
+      "expected": true,
+      "threshold_hex": "d87a9f9f9fd8799f0101ffff9fd87a9fd8799f0101ff9fd8799f0102ffd8799f0102ffffffffffff",
+      "note": "a key clause and a group clause, all signed"
+    },
+    {
+      "id": "NEST-10",
+      "kind": "evaluate",
+      "keys": 3,
+      "signers": [
+        0,
+        1
+      ],
+      "expected": false,
+      "threshold_hex": "d87a9f9f9fd8799f0101ffff9fd87a9fd8799f0101ff9fd8799f0102ffd8799f0102ffffffffffff",
+      "note": "the group clause lacks a member"
+    },
+    {
+      "id": "NEST-11",
+      "kind": "evaluate",
+      "keys": 2,
+      "signers": [
+        0,
+        1
+      ],
+      "expected": false,
+      "threshold_hex": "d87a9f9f9fd87a9fd8799f0102ff9fd8799f0102ffd8799f0102ffffffd8799f0102ffffffff",
+      "note": "the width of a group counts its members, so two keys are too few"
+    },
+    {
+      "id": "NEST-12",
+      "kind": "evaluate",
+      "keys": 3,
+      "signers": [
+        0,
+        3,
+        4
+      ],
+      "expected": false,
+      "threshold_hex": "d87a9f9f9fd87a9fd8799f0102ff9fd8799f0102ffd8799f0102ffffffd8799f0102ffffffff",
+      "note": "positions out of range count for nothing"
+    },
+    {
+      "id": "WF-1",
+      "kind": "well_formed",
+      "keys": 3,
+      "expected": "Valid",
+      "threshold_hex": "d87a9f9f9fd87a9fd8799f0102ff9fd8799f0102ffd8799f0102ffffffd8799f0102ffffffff",
+      "note": "the nested example over three keys"
+    },
+    {
+      "id": "WF-2",
+      "kind": "well_formed",
+      "keys": 2,
+      "expected": "PartitionMismatch",
+      "threshold_hex": "d87a9f9f9fd87a9fd8799f0102ff9fd8799f0102ffd8799f0102ffffffd8799f0102ffffffff",
+      "note": "the group consumes its members positions"
+    },
+    {
+      "id": "WF-3",
+      "kind": "well_formed",
+      "keys": 2,
+      "expected": "UnsatisfiableClause",
+      "threshold_hex": "d87a9f9f9fd87a9fd8799f0101ff9fd8799f0102ffd8799f0104ffffffffffff",
+      "note": "members that cannot reach one"
+    },
+    {
+      "id": "WF-4",
+      "kind": "well_formed",
+      "keys": 3,
+      "expected": "UnsatisfiableClause",
+      "threshold_hex": "d87a9f9f9fd87a9fd8799f0104ff9fd8799f0102ffd8799f0102ffffffd8799f0102ffffffff",
+      "note": "outer weights that cannot reach one"
+    },
+    {
+      "id": "WF-5",
+      "kind": "well_formed",
+      "keys": 1,
+      "expected": "EmptyClause",
+      "threshold_hex": "d87a9f9f9fd87a9fd8799f0102ff9fffffd8799f0101ffffffff",
+      "note": "a group with no member"
+    },
+    {
+      "id": "WF-6",
+      "kind": "well_formed",
+      "keys": 2,
+      "expected": "OverUnityWeight",
+      "threshold_hex": "d87a9f9f9fd87a9fd8799f0101ff9fd8799f0302ffd8799f0102ffffffffffff",
+      "note": "a member over one"
+    },
+    {
+      "id": "WF-7",
+      "kind": "well_formed",
+      "keys": 2,
+      "expected": "NonPositiveDen",
+      "threshold_hex": "d87a9f9f9fd87a9fd8799f0101ff9fd8799f0100ffd8799f0102ffffffffffff",
+      "note": "a member with a zero denominator"
+    },
+    {
+      "id": "DECL-1",
+      "kind": "declaration",
+      "keys": 3,
+      "expected": "Valid",
+      "threshold_hex": "d87a9f9f9fd87a9fd8799f0102ff9fd8799f0102ffd8799f0102ffffffd8799f0102ffffffff",
+      "note": "a group may be declared"
+    },
+    {
+      "id": "DECL-2",
+      "kind": "declaration",
+      "keys": 2,
+      "expected": "DeclarationWidth",
+      "threshold_hex": "d87a9f9f9fd87a9fd8799f0102ff9fd8799f0102ffd8799f0102ffffffd8799f0102ffffffff",
+      "note": "wider than the commitments"
+    },
+    {
+      "id": "DECL-3",
+      "kind": "declaration",
+      "keys": 2,
+      "expected": "UnsatisfiableClause",
+      "threshold_hex": "d87a9f9f9fd87a9fd8799f0101ff9fd8799f0102ffd8799f0104ffffffffffff",
+      "note": "members that cannot reach one"
+    }
+  ]
+}

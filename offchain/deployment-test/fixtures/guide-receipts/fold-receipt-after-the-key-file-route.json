@@ -1,0 +1,36 @@
+{
+    "command": "registry fold",
+    "fold-fee": "1276948",
+    "fold-outputs": [
+        "34f5e7d6fe8a8be6ac9e2b30402908d90ccfd9aecaedaa23091f9b14938eedba#0",
+        "34f5e7d6fe8a8be6ac9e2b30402908d90ccfd9aecaedaa23091f9b14938eedba#1",
+        "34f5e7d6fe8a8be6ac9e2b30402908d90ccfd9aecaedaa23091f9b14938eedba#2"
+    ],
+    "fold-transaction": "34f5e7d6fe8a8be6ac9e2b30402908d90ccfd9aecaedaa23091f9b14938eedba",
+    "folded": [
+        {
+            "key": "454b327945664f715065616c426973313451737a3053727945626f78614175394347323474745378554b5739",
+            "kind": "registration",
+            "output": "9912fedef002c99e691f192bcaa0b0b14c09f79d8d9c1fa1c517cb937d59ddb9#0"
+        }
+    ],
+    "left": "0",
+    "outcome": "success",
+    "reconciled": {
+        "bundles": [],
+        "excluded": [],
+        "observed": [],
+        "recovery": [],
+        "rolledBack": []
+    },
+    "registry-state": "rebuilt from the public history of its state token",
+    "skipped": [],
+    "submissions": [
+        {
+            "case": "included",
+            "observed": true,
+            "step": "registry fold-1",
+            "tx": "34f5e7d6fe8a8be6ac9e2b30402908d90ccfd9aecaedaa23091f9b14938eedba"
+        }
+    ]
+}

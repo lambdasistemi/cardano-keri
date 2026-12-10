@@ -15,14 +15,19 @@ of the hosted run.
 -}
 module RegistryDeployE2ESpec (spec) where
 
+import System.Environment (lookupEnv)
 import Test.Hspec
 
 import CheckpointTxBuilder (
     DeployTiming (..),
     FoldKey (..),
+    attestedDeployJourney,
     registryBookingJourney,
     registryDeployJourney,
-    stagedBareDevnetStarted,
+    registryExternalAdvanceJourney,
+    registryExternalJourney,
+    spellingExportJourney,
+    stagedFacadeDevnetStarted,
  )
 
 spec :: Spec
@@ -30,16 +35,41 @@ spec = do
     describe "#351 ckeri registry deploy creates a registry the library books and folds into" $
         it
             "deploys from an empty directory with two files, books with the payer's wallet, folds with another wallet and delivers the checkpoint"
-            (stagedBareDevnetStarted 300 (registryDeployJourney HostedTiming . Just))
+            (stagedFacadeDevnetStarted True 300 (registryDeployJourney HostedTiming . Just))
+    describe "#629 protected registry installation and handover" $
+        it
+            "deploys a joint-witness registry, books and folds a witnessed inception and advances its checkpoint through a full handover"
+            (stagedFacadeDevnetStarted True 600 attestedDeployJourney)
     describe "#351 ckeri registry register and fold, then return a request after its deadline, through the installed command" $
         it
-            "deploys, books the same identity twice with one wallet, folds the first with another and delivers the checkpoint, refuses the second on the registry's own snapshot and a stale snapshot refused as stale, refuses a third registration, refuses a return before the deadline, refuses a booking below the floor at the node's evaluation and accepts it at the floor, and after the deadline a third wallet returns the second booking: the refund address receives all but the tip and the returner keeps it"
-            (stagedBareDevnetStarted 1_200 (registryBookingJourney FoldWithKeyFile))
+            "deploys, books the same identity twice with one wallet, folds the first with another and delivers the checkpoint, refuses the fold of the second booking, a key the registry already holds, refuses a third registration, refuses a return before the deadline, refuses a booking below the floor at the node's evaluation and accepts it at the floor, and after the deadline a third wallet returns the second booking: the refund address receives all but the tip and the returner keeps it"
+            (stagedFacadeDevnetStarted True 1_200 (registryBookingJourney FoldWithKeyFile))
+    describe "#621 ckeri registry booking, fold and return through the external route: staged, inspected, signed offline, sent by Singular" $
+        it
+            "stages each command's bundle for the party's address with nothing sent, passes the pre-signing inspection and refuses its violated copies, signs from the party's vault offline, has Singular send it, and then finds the booking on the chain, the checkpoint delivered by the fold and the refund and tip of the return"
+            (stagedFacadeDevnetStarted True 1_800 registryExternalJourney)
+    describe "#621 ckeri registry advance through the external route: booked and folded, then the rotation staged, inspected, signed offline, sent by Singular" $
+        it
+            "stages the advance of a registered key for the payer's address with nothing sent, passes the pre-signing inspection, signs offline, has Singular send it, and finds the successor the rotation writes at the active token of the rotated key state"
+            (stagedFacadeDevnetStarted True 1_800 registryExternalAdvanceJourney)
     describe "#553 ckeri registry fold signed with a wallet vault, through the installed command" $
         it
             "runs the registry journey with the folds signed from a vault made by the code of singular, the passphrase on descriptor 0, and refuses a vault the passphrase does not open with nothing spent"
-            (stagedBareDevnetStarted 1_200 (registryBookingJourney FoldWithVault))
+            (stagedFacadeDevnetStarted True 1_200 (registryBookingJourney FoldWithVault))
+    describe "#607 the signed exports of the spellings keripy admits, through the entry points of a controller" $
+        it
+            "books and folds six inceptions with the installed commands, reads each checkpoint from the node, submits the rotation of four exports with their signatures attached and reads the successor, refuses a second booking before the premint with nothing spent, and refuses a booking whose threshold spells 700 denominator digits after the premint with the premint's fee spent and its proof output retained"
+            (stagedFacadeDevnetStarted True 1_800 spellingExportJourney)
     describe "#351 measurement: the registry deploy journey at preprod's timing" $
         it
             "records the submit and settle times of the booking, the hash-proof premint and the fold"
-            (stagedBareDevnetStarted 1_800 (registryDeployJourney PreprodTiming . Just))
+            ( do
+                -- the measurement runs when both conditions hold: protocol 11 on Singular's chain (the hash-proof premint, the booking and the fold; the merge of
+                -- singular#827 and the synchronized move of the Singular inputs and the cabal pin set the first variable) and a shared launcher shown to forge
+                -- blocks at one-second slots and coefficient 0.05 (the second variable, set only on that evidence)
+                protocol11 <- lookupEnv "KERI_SINGULAR_PROTOCOL_11"
+                forges <- lookupEnv "KERI_LAUNCHER_FORGES_AT_TIMING"
+                if protocol11 == Just "1" && forges == Just "1"
+                    then stagedFacadeDevnetStarted True 1_800 (registryDeployJourney PreprodTiming . Just)
+                    else pendingWith "the measurement runs only when two environment variables are both 1: KERI_SINGULAR_PROTOCOL_11 (the measurement runs on protocol 11 of Singular's chain) and KERI_LAUNCHER_FORGES_AT_TIMING (set only on evidence that the launcher shared by node-clients and Singular forges blocks at one-second slots and active-slot coefficient 0.05; it forged none at that timing in the recorded runs, a defect that predates #621 with its cause not established); the runner e2e-registry-timing sets both to 0 today; the measurement is not part of the acceptance of #621"
+            )

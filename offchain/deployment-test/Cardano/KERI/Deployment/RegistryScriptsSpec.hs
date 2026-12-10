@@ -25,23 +25,11 @@ import Cardano.KERI.Deployment.Registry (
     RegistryScripts (..),
     RegistryTerms (..),
     deriveRegistryScripts,
+    registryCreationPolicy,
     registryInitialFloor,
     registryMinimumDeposit,
  )
-import Cardano.KERI.Deployment.Script (
-    Blueprint (..),
-    CheckpointTerms (..),
-    Observers (..),
-    ScriptArtifact (..),
-    Validator (..),
-    applyCheckpointParams,
-    applyDataArgs,
-    deriveV1Scripts,
-    loadBlueprint,
-    observerArtifacts,
-    requireValidator,
-    scriptHashBytes,
- )
+import Cardano.KERI.Deployment.Script (Blueprint (..), CheckpointTerms (..), Observers (..), ScriptArtifact (..), Validator (..), applyCheckpointParams, applyDataArgs, deriveV1Scripts, loadBlueprint, observerArtifacts, requireValidator)
 import Cardano.KERI.Deployment.Script qualified as Script
 import Data.ByteString qualified as BS
 import Data.ByteString.Short qualified as SBS
@@ -49,6 +37,7 @@ import Data.Either (fromLeft)
 import Data.Text (Text)
 import Data.Text qualified as T
 import PlutusCore.Data (Data (..))
+import Singular.Registry.TxBuilder.Internal (scriptHashBytes)
 import System.Environment (getEnv)
 import Test.Hspec (Spec, describe, it, shouldBe, shouldNotBe)
 
@@ -71,6 +60,7 @@ connectedTerms =
                 , bookingWidth = 1
                 }
         , registryMinimumAda = 2_000_000
+        , registryMaxEquivocators = Nothing
         , registryTerminationCarrier = 1_000_000
         }
 
@@ -246,22 +236,28 @@ spec = describe "a registry's scripts" $ do
         path <- getEnv "KERI_CHECKPOINT_BLUEPRINT"
         blueprint <- loadBlueprint path >>= either fail pure
         let derive = deriveRegistryScripts stateTemplate
-            refused terms =
-                either (const True) (const False) (derive terms (seedOf 0) blueprint)
-        refused (withDeposit 4_999_999 connectedTerms) `shouldBe` True
-        refused (withBond 4_999_999 connectedTerms) `shouldBe` True
-        refused (withDeposit 5_000_000 (withBond 5_000_000 connectedTerms)) `shouldBe` False
-        refused (withPremium (-1) connectedTerms) `shouldBe` True
-        refused (withPremium 0 connectedTerms) `shouldBe` False
-        refused (withNetwork 16 connectedTerms) `shouldBe` True
-        refused (withNetwork (-1) connectedTerms) `shouldBe` True
-        refused (withNetwork 15 connectedTerms) `shouldBe` False
-        refused (withMinimumAda 2_000_001 connectedTerms) `shouldBe` True
-        refused (withMinimumAda 1_999_999 connectedTerms) `shouldBe` True
+            refusal terms =
+                either Just (const Nothing) (derive terms (seedOf 0) blueprint)
+            depositRefusal = Just "the registration deposit is below its floor: the observer refuses every registration"
+            bondRefusal = Just "the freeze bond is below its floor: the checkpoint validator refuses every spend"
+            premiumRefusal = Just "the premium is negative: the checkpoint validator refuses every spend"
+            networkRefusal = Just "the network is not a nibble of an address header: no refund address can match"
+            minimumAdaRefusal = Just "the application's minimum ADA is not the checkpoint validator's: no pending output could match it"
+            carrierRefusal = Just "the termination carrier and the tip exceed the minimum ADA: a booking would leave the booker a negative premium"
+        refusal (withDeposit 4_999_999 connectedTerms) `shouldBe` depositRefusal
+        refusal (withBond 4_999_999 connectedTerms) `shouldBe` bondRefusal
+        refusal (withDeposit 5_000_000 (withBond 5_000_000 connectedTerms)) `shouldBe` Nothing
+        refusal (withPremium (-1) connectedTerms) `shouldBe` premiumRefusal
+        refusal (withPremium 0 connectedTerms) `shouldBe` Nothing
+        refusal (withNetwork 16 connectedTerms) `shouldBe` networkRefusal
+        refusal (withNetwork (-1) connectedTerms) `shouldBe` networkRefusal
+        refusal (withNetwork 15 connectedTerms) `shouldBe` Nothing
+        refusal (withMinimumAda 2_000_001 connectedTerms) `shouldBe` minimumAdaRefusal
+        refusal (withMinimumAda 1_999_999 connectedTerms) `shouldBe` minimumAdaRefusal
         -- the carrier and the tip (1) fit in the minimum ADA (2_000_000) up to the boundary
-        refused (withCarrier 2_000_000 connectedTerms) `shouldBe` True
-        refused (withCarrier 1_999_999 connectedTerms) `shouldBe` False
-        refused (withCarrier (-1) connectedTerms) `shouldBe` True
+        refusal (withCarrier 2_000_000 connectedTerms) `shouldBe` carrierRefusal
+        refusal (withCarrier 1_999_999 connectedTerms) `shouldBe` Nothing
+        refusal (withCarrier (-1) connectedTerms) `shouldBe` carrierRefusal
     it "the registry is named by the seed, and the checkpoint validator follows it" $ do
         first <- derivedWith connectedTerms (seedOf 0)
         second <- derivedWith connectedTerms (seedOf 1)
@@ -275,3 +271,13 @@ spec = describe "a registry's scripts" $ do
         let applicationPolicy = scriptHashBytes (artifactScriptHash (scriptsApplication scripts))
         registryStatePolicy (scriptsRegistry scripts)
             `shouldBe` statePolicy stateTemplate applicationPolicy
+    it "the creation policy is derived from the release alone: the state policy of every seed, and another release's is another" $ do
+        path <- getEnv "KERI_CHECKPOINT_BLUEPRINT"
+        blueprint <- loadBlueprint path >>= either fail pure
+        first <- derivedWith connectedTerms (seedOf 0)
+        second <- derivedWith connectedTerms (seedOf 1)
+        let created terms = registryCreationPolicy stateTemplate terms blueprint
+        created connectedTerms `shouldBe` Right (registryStatePolicy (scriptsRegistry first))
+        created connectedTerms `shouldBe` Right (registryStatePolicy (scriptsRegistry second))
+        created (withBond 6_000_000 connectedTerms) `shouldNotBe` created connectedTerms
+        created (withDeposit 4_999_999 connectedTerms) `shouldBe` Left "the registration deposit is below its floor: the observer refuses every registration"

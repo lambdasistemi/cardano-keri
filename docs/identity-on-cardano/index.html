@@ -7,14 +7,6 @@
 <meta name="description" content="How a KERI identity gains a stable Cardano presence, survives key changes, and remains publicly auditable.">
 <meta name="theme-color" content="#f7f6f1">
 <script src="../milestones-deck/support.js"></script>
-<script>
-document.addEventListener('click', (event) => {
-  const link = event.target.closest && event.target.closest('#engineering-article-link');
-  if (!link || location.pathname.includes('/docs/identity-on-cardano/')) return;
-  event.preventDefault();
-  window.open('../blog/self-certifying-identities-on-cardano/', '_blank', 'noopener');
-}, true);
-</script>
 </head>
 <body>
 <x-dc>
@@ -487,7 +479,7 @@ document.addEventListener('click', (event) => {
     <div class="callout" style="margin-top:24px;padding:25px 29px;display:flex;align-items:center;justify-content:space-between;gap:35px;border-color:var(--teal-dim);">
       <div><div class="label">A useful first pilot needs</div><div style="font-size:30px;margin-top:10px;">an existing KERI identity · one Cardano record it should control · a clear freshness policy</div></div>
       <div class="mono" style="font-size:22px;white-space:nowrap;text-align:right;display:flex;flex-direction:column;gap:10px;">
-        <a id="engineering-article-link" class="deck-link" href="../blog/self-certifying-identities-on-cardano.md" target="_blank" rel="noopener">read the engineering deep dive ↗</a>
+        <a id="engineering-article-link" class="deck-link" href="https://lambdasistemi.github.io/cardano-keri/blog/self-certifying-identities-on-cardano/" target="_blank" rel="noopener">read the engineering deep dive ↗</a>
         <span class="teal">bring us a real workflow →</span>
       </div>
     </div>

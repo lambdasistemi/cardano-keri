@@ -3,19 +3,19 @@
 
 {- |
 Module      : Cardano.KERI.Deployment.LiveRuntime
-Description : N2C query/submission composition (#257: no Koios dependency)
+Description : N2C query/submission composition (#257: no concrete-provider dependency)
 
 The public deployment commands resolve caller-supplied candidate identities
 through LocalStateQuery, build and evaluate with the node's current protocol
 parameters, sign in process, and submit through LocalTxSubmission.
 
-No address-wide N2C query is used here. #257 (MOD-257-COMPOSITION) moved
-this module's former Koios-calling functions
+No address-wide N2C query is used here. The chain-query composition moved
+this module's former remote-provider functions
 (@indexedFundingUtxos@\/@transactionSettled@\/@awaitTransaction@) to
-"Cardano.KERI.ChainQuery.Koios" and its callers to the chain-query algebra;
+the remote provider's chain-query interpreter and its callers to the chain-query algebra;
 'withLiveContext' now takes the transaction-observation capability as a
-parameter instead of constructing it from embedded Koios settings, so this
-component keeps no concrete-provider dependency (INV-257-BUILDER).
+parameter instead of constructing it from embedded provider settings, so this
+component keeps no concrete-provider dependency.
 -}
 module Cardano.KERI.Deployment.LiveRuntime (
     LiveConfig (..),
@@ -24,33 +24,18 @@ module Cardano.KERI.Deployment.LiveRuntime (
     withUnlinkedLiveContext,
     withLiveContextEnvelope,
     withUnlinkedLiveContextEnvelope,
-    resolveManifestReferences,
-    resolveBoardReference,
     resolveOutput,
     resolveTxIns,
     decodePaymentAddress,
-    rewardAccountForScript,
-    rewardAccountRegistered,
 ) where
 
 import Cardano.Crypto.DSIGN.Class (deriveVerKeyDSIGN)
 import Cardano.Crypto.Hash (hashFromBytes)
-import Cardano.KERI.Deployment.EndpointBoardManifest (
-    EndpointBoardInfo (..),
-    EndpointBoardManifest (..),
- )
-import Cardano.KERI.Deployment.Manifest (
-    Manifest (..),
-    Reference (..),
-    ScriptEntry (..),
- )
 import Cardano.KERI.Deployment.TransactionRuntime (
     TransactionRuntime (..),
     signWithPaymentKey,
  )
 import Cardano.Ledger.Address (
-    AccountAddress (..),
-    AccountId (..),
     Addr (..),
     decodeAddr,
  )
@@ -62,7 +47,6 @@ import Cardano.Ledger.Conway (ConwayEra)
 import Cardano.Ledger.Core (TxOut)
 import Cardano.Ledger.Credential (Credential (..))
 import Cardano.Ledger.Hashes (
-    ScriptHash (..),
     unsafeMakeSafeHash,
  )
 import Cardano.Ledger.Keys (
@@ -90,11 +74,9 @@ import Data.Bifunctor (first)
 import Data.ByteArray.Encoding (Base (Base16), convertFromBase)
 import Data.ByteString qualified as BS
 import Data.Either (fromLeft)
-import Data.List (find)
 import Data.Map.Strict qualified as Map
 import Data.Set qualified as Set
 import Data.Text (Text)
-import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Data.Word (Word16)
 import GHC.Conc (STM)
@@ -123,9 +105,9 @@ data LiveResources = LiveResources
     }
 
 {- | Open one multiplexed LSQ\/LocalTxSubmission connection for an
-operation. @observeTransaction@ is the post-submit settlement capability
-(#257 FUN-257-OBSERVE): the caller constructs it (e.g. from
-'Cardano.KERI.ChainQuery.Koios' at the composition layer) since this
+operation. @observeTransaction@ is the post-submit settlement capability;
+the caller constructs it (e.g. from the
+remote provider's chain-query interpreter at the composition layer) since this
 component owns no concrete-provider dependency.
 -}
 withLiveContext :: LiveConfig -> (TxId -> IO ()) -> (LiveContext -> IO a) -> IO a
@@ -229,25 +211,6 @@ openResources linked config fundingAddress keyEnvelope observeTransaction = do
             , resourceStatus = fmap (fromLeft (toException (userError "node-to-client connection closed"))) <$> pollSTM client
             }
 
-resolveManifestReferences ::
-    LiveContext ->
-    Manifest ->
-    IO [(TxIn, TxOut ConwayEra)]
-resolveManifestReferences context manifest =
-    resolveTxIns context =<< traverse referenceTxIn references
-  where
-    references = map scriptReference (manifestScripts manifest)
-
-resolveBoardReference ::
-    LiveContext ->
-    EndpointBoardManifest ->
-    IO [(TxIn, TxOut ConwayEra)]
-resolveBoardReference context manifest = do
-    txIn <-
-        referenceTxIn
-            (endpointBoardReference $ endpointBoardManifestInfo manifest)
-    resolveTxIns context [txIn]
-
 resolveOutput ::
     LiveContext ->
     Text ->
@@ -276,11 +239,6 @@ resolveTxIns context txIns = do
             "indexer/N2C snapshot mismatch; outputs are no longer unspent: "
                 <> show missing
     pure [(txIn, resolved Map.! txIn) | txIn <- txIns]
-
-referenceTxIn :: Reference -> IO TxIn
-referenceTxIn reference =
-    either fail pure $
-        mkTxIn (referenceTxId reference) (referenceIndex reference)
 
 mkTxIn :: Text -> Int -> Either String TxIn
 mkTxIn encodedId index = do
@@ -321,30 +279,3 @@ decodePaymentAddress encoded = do
         Addr Testnet _ _ -> Right address
         Addr Mainnet _ _ -> Left "funding address belongs to mainnet"
         AddrBootstrap{} -> Left "funding address is a Byron address"
-
-rewardAccountForScript :: Text -> Manifest -> Either String AccountAddress
-rewardAccountForScript name manifest = do
-    script <-
-        case find ((== name) . scriptName) (manifestScripts manifest) of
-            Just found -> Right found
-            Nothing -> Left ("manifest script is absent: " <> T.unpack name)
-    bytes <-
-        first
-            (const $ "manifest script hash is not hexadecimal: " <> T.unpack name)
-            (convertFromBase Base16 $ TE.encodeUtf8 $ scriptHash script)
-    unless (BS.length bytes == 28) $
-        Left ("manifest script hash is not 28 bytes: " <> T.unpack name)
-    digest <-
-        maybe
-            (Left $ "manifest script hash is not a ledger hash: " <> T.unpack name)
-            Right
-            (hashFromBytes bytes)
-    pure $
-        AccountAddress Testnet (AccountId $ ScriptHashObj $ ScriptHash digest)
-
-rewardAccountRegistered :: LiveContext -> AccountAddress -> IO Bool
-rewardAccountRegistered context account =
-    Map.member account
-        <$> queryRewardAccounts
-            (liveProvider context)
-            (Set.singleton account)

@@ -13,17 +13,14 @@ with their scripts taken off, from which the command does spend.
 -}
 module Cardano.KERI.Deployment.RegistryKoiosRecordedSpec (spec) where
 
+import Cardano.KERI.Deployment.Koios.RegistryRuntime (KoiosParts (..), koiosRegistryRuntime)
+import Cardano.KERI.Deployment.Koios.Runtime (SessionReads (..))
 import Cardano.KERI.Deployment.KoiosReadsSpec (recordedTipStart, riggedRecorded, walletAddress)
-import Cardano.KERI.Deployment.KoiosRegistryRuntime (KoiosParts (..), koiosRegistryRuntime)
-import Cardano.KERI.Deployment.KoiosRuntime (KoiosReads (..))
-import Cardano.KERI.Deployment.KoiosSettlement (Settlement (..))
-import Cardano.KERI.Deployment.KoiosSubmission (Handoff (..), HandoffResult (..))
-import Cardano.KERI.Deployment.RegistryChain (ValidityEnd (..))
-import Cardano.KERI.Deployment.RegistryCommand
-import Cardano.KERI.Deployment.RegistryCommandSpec (capturing)
-import Cardano.KERI.Deployment.RegistryProvider
-import Cardano.KERI.Deployment.TransactionRuntime (transactionId)
-import Cardano.Ledger.Address (AccountAddress)
+import Cardano.KERI.Deployment.Registry.Chain (RegistryRuntime (..), ValidityEnd (..))
+import Cardano.KERI.Deployment.Registry.Command.Deploy
+import Cardano.KERI.Deployment.Registry.Write (DeployRun (..))
+import Cardano.KERI.Deployment.RegistryTestSupport (testKeyFile, testProvider)
+import Cardano.KERI.TestSupport.Capture (capturing)
 import Cardano.Ledger.Api.Tx (bodyTxL)
 import Cardano.Ledger.Api.Tx.Body (inputsTxBodyL)
 import Cardano.Ledger.Api.Tx.Out (TxOut, coinTxOutL, referenceScriptTxOutL)
@@ -33,13 +30,17 @@ import Cardano.Ledger.Conway (ConwayEra)
 import Cardano.Ledger.TxIn (TxIn)
 import Cardano.Node.Client.Ledger (ConwayTx)
 import Control.Exception (try)
+import Data.Aeson (Value (..))
 import Data.Bifunctor (second)
 import Data.Either (fromLeft)
 import Data.Foldable (toList)
 import Data.IORef (modifyIORef', newIORef, readIORef)
 import Data.Set qualified as Set
 import Lens.Micro ((&), (.~), (^.))
-import Singular.Registry.Signing (signedTx)
+import Singular.CLI.Failure (failWith)
+import Singular.CLI.FlagGroup (Signer (..))
+import Singular.CLI.Receipt (OutcomeClass (..))
+import Singular.CLI.Trace (noTraceRequest)
 import System.Environment (getEnv)
 import System.Exit (ExitCode (..))
 import System.FilePath ((</>))
@@ -65,9 +66,9 @@ spec = describe "#546 registry deploy on Koios, over the wallet recorded from pr
         funds <- walletFunds
         first' <- firstPublication (map (second (referenceScriptTxOutL .~ SNothing)) . enlarged)
         Set.intersection (spentBy first') (scriptedOf funds) `shouldSatisfy` (not . Set.null)
-    it "asks no reward account whether it is registered, and hands over its first publication" $ do
-        (_, accounts) <- deployed id
-        accounts `shouldBe` []
+    it "makes its first publication from the original wallet's outputs" $ do
+        first' <- firstPublication id
+        spentBy first' `shouldSatisfy` (not . Set.null)
   where
     -- the six hold more than any other output, so that the spending order prefers them: only their script keeps them unspent
     enlarged = map (\(ref, out) -> (ref, if isScripted out then out & coinTxOutL .~ Coin 400_000_000 else out))
@@ -87,22 +88,16 @@ isScripted out = case out ^. referenceScriptTxOutL of
 
 -- | The first transaction the command hands over to the provider, over the wallet as the function gives it.
 firstPublication :: (Funds -> Funds) -> IO ConwayTx
-firstPublication transform = fst <$> deployed transform
-
--- | The same, with the reward accounts the command asked about before its first transaction.
-deployed :: (Funds -> Funds) -> IO (ConwayTx, [AccountAddress])
-deployed transform = do
-    asked <- newIORef []
+firstPublication transform = do
     (reads', _) <- riggedRecorded (pure recordedTipStart)
     funds <- transform <$> readUtxosAt reads' (snd walletAddress)
     ran <-
         deployOver
             reads'
                 { readUtxosAt = \_ -> pure funds
-                , readRewardRegistered = \account -> modifyIORef' asked (<> [account]) >> pure False
                 }
     case ranHanded ran of
-        first' : _ -> (,) first' <$> readIORef asked
+        first' : _ -> pure first'
         [] -> fail "the command handed nothing over"
 
 -- | What a run of the command left: its exit, what it printed and what it handed to the provider.
@@ -113,44 +108,41 @@ data Ran = Ran
     , ranHanded :: [ConwayTx]
     }
 
--- | The command run whole on the Koios instance over these reads, every handoff refused.
-deployOver :: KoiosReads -> IO Ran
+-- | The command run whole on the Koios instance over these reads, every transaction it sends refused at the write.
+deployOver :: SessionReads -> IO Ran
 deployOver reads' = do
-    blueprint <- getEnv "KERI_CHECKPOINT_BLUEPRINT"
+    blueprint <- getEnv "KERI_ATTESTED_BLUEPRINT"
     let payer = snd walletAddress
     handed <- newIORef []
-    let koiosOpener _ use = do
-            runtime <-
-                koiosRegistryRuntime
-                    KoiosParts
-                        { partReads = reads'
-                        , partSign = pure . Right
-                        , partHandoff = \signed -> do
-                            modifyIORef' handed (<> [signedTx signed])
-                            pure (Handoff (transactionId (signedTx signed)) 1 (Refused "stop here"))
-                        , partSettle = \_ -> pure (Right Settled)
-                        , partReport = \_ -> pure ()
-                        , partClock = pure recordedTipStart
-                        , partWindow = pure EndNotSet
-                        }
-            use (runtime, payer)
-        openers = Openers{openersNode = \_ _ -> fail "the node was reached", openersKoios = koiosOpener, openersKoiosFold = \_ _ -> fail "the fold opener was reached"}
+    runtime <-
+        koiosRegistryRuntime
+            KoiosParts
+                { partReads = reads'
+                , partSign = pure . Right
+                , partClock = pure recordedTipStart
+                , partWindow = pure EndNotSet
+                }
+    let writer _ _ _ _ _ body =
+            body
+                DeployRun
+                    { deployStaged = False
+                    , deployReconciled = Null
+                    , deployRuntime = runtime{rtSettle = \_ tx -> modifyIORef' handed (<> [tx]) >> failWith ClientRefusal "stop here"}
+                    , deployPayer = payer
+                    }
     withSystemTempDirectory "registry-koios-recorded" $ \directory -> do
         ((outcome, out), err) <-
             capturing stderr $
                 capturing stdout $
                     try @ExitCode $
-                        runRegistryDeployOver
-                            openers
+                        runRegistryDeployWith
+                            writer
                             RegistryDeploySettings
-                                { rdNetworkMagic = 1
+                                { rdProvider = testProvider 1
                                 , rdBlueprint = blueprint
-                                , rdProvider = ProviderChoice Nothing (Just "http://recorded.invalid/api/v1") Nothing Nothing
-                                , rdFundingAddress = "addr_test1unused"
-                                , rdSigningKeyFile = Just "no-key.skey"
-                                , rdVault = Nothing
-                                , rdPassphraseFd = Nothing
-                                , rdTimeoutSeconds = 5
+                                , rdSigner = SignerKeyFile testKeyFile
+                                , rdConfirmTimeout = Nothing
+                                , rdTrace = noTraceRequest
                                 , rdReferenceLovelace = Nothing
                                 , rdReleaseIdentityOut = directory </> "release-identity.json"
                                 , rdReferenceRecordOut = directory </> "reference-outputs.json"
@@ -158,11 +150,8 @@ deployOver reads' = do
                                 , rdMinimumTip = 500_000
                                 , rdProcessTime = 90_000
                                 , rdBookingWidth = 5_000
-                                , rdDeposit = 1_000_000_000
-                                , rdFreezeBond = 5_000_000
-                                , rdPremium = 2_000_000
                                 , rdMinimumAda = 2_000_000
-                                , rdTerminationCarrier = 1_500_000
+                                , rdMaxEquivocators = 1
                                 }
         txs <- readIORef handed
         pure Ran{ranCode = fromLeft ExitSuccess outcome, ranOut = out, ranErr = err, ranHanded = txs}

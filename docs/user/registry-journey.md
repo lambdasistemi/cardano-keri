@@ -1,0 +1,156 @@
+# Register, read and rotate one identity
+
+Alice wants a reader to recognize the same KERI identifier after she changes her keys. She books her signed inception, Bob folds the public request, and a reader checks the resulting checkpoint. After Alice rotates, the reader can find the successor and see the new keys under the same identifier.
+
+```mermaid
+sequenceDiagram
+    participant A as Alice
+    participant R as Registry on the test chain
+    participant B as Bob
+    participant V as Reader
+    A->>R: Deploy scripts and create registry
+    A->>R: Book signed inception and initial checkpoint
+    B->>R: Fold public booking into registry
+    V->>R: Read active output, keys and booking history
+    A->>R: Advance with signed rotation
+    V->>R: Read successor output and changed keys
+```
+
+## Prepare a test chain and identity
+
+Use Bash from the root of this checkout. The examples read JSON receipts with `jq`. Build the command and its **attested** blueprint from the same revision. This procedure uses a running private protocol-11 test chain with network magic 42, its Koios-compatible provider with full transaction history, and that chain's network-time directory. Use two funded test wallets with addresses and Singular vaults of their own. Allow for script publication, the checkpoint deposit, fees and collateral. The deployed V1 preprod manifest belongs to a different procedure. [Historical V1 recording](../demos/preprod-v1-baseline.md)
+
+```bash
+set -euo pipefail
+ckeri="$(nix build --no-link --print-out-paths ./offchain#ckeri)/bin/ckeri"
+blueprint="$(nix build --no-link --print-out-paths ./offchain#plutus-blueprint)"
+```
+
+If you are bringing up the private fixture, install [Singular's devnet and wallet commands](https://lambdasistemi.github.io/singular/docs/install/). Create the wallets with `singular wallet create --vault PATH --network-magic 42` and obtain each address with `singular wallet address --vault PATH --network-magic 42`. In the node environment, the following starts the fixture in its own terminal. Keep it running and wait for both funding receipts.
+
+```bash
+devnet --evidence-dir "$PWD/evidence" \
+  --fund-address "$ALICE_ADDRESS:6:5000000000" \
+  --fund-address "$BOB_ADDRESS:4:500000000" > fixture.json
+```
+
+Start it with epochs of 500 slots, not the default 100: deploy publishes nine bodies in a row, and with 100-slot epochs the second body is refused as expired. Give `devnet` a copy of Singular's `genesis-protocol-11` directory whose `shelley-genesis.json` has `"epochLength": 500` and nothing else changed, with `E2E_GENESIS_DIR_PROTOCOL_11=DIR` in its environment (the flake's `pv11LongEpochGenesis` is that copy).
+
+Read `providerUrl`, `networkTimeDirectory` and `privateProbeSocket` from `fixture.json`. If the fixture starts on an earlier protocol, run `scripts/local-chain/enact-pv11.sh` from this checkout in the node environment with that private socket as its argument. Wait for `time-manifest.json` in the network-time directory to report `protocolMajor` 11. The [private-chain fixture procedure](https://github.com/lambdasistemi/cardano-keri/blob/main/scripts/local-chain/link-dec9.sh) gives the funding and protocol checks.
+
+Set `KOIOS_URL` and `NETWORK_TIME` to the private chain's provider URL and network-time directory. Set `ALICE_ADDRESS`, `ALICE_VAULT`, `BOB_ADDRESS` and `BOB_VAULT` to the funded addresses and absolute vault paths. Each signer supplies their own passphrase. The commands below use a fresh descriptor 3 for each write, opened from the corresponding passphrase file. Set `ALICE_PASSPHRASE_FILE` and `BOB_PASSPHRASE_FILE` to protected local paths on the respective signers' machines. Use a clean shell without competing provider or signing settings.
+
+Alice starts with a transferable KLI identity, here named and aliased `alice`, with precommitted next keys. Use a witnessed inception and collect at least its declared witness tally in distinct receipts. Set `AID` to the qualified identifier printed by `kli status`. Run in a fresh working directory so its receipts are easy to identify.
+
+```bash
+work="$(mktemp -d)"
+cd "$work"
+kli status --name alice --alias alice
+kli export --name alice --alias alice > inception.cesr
+chain=(--koios-url "$KOIOS_URL" --network-time "$NETWORK_TIME" --network-magic 42)
+release=(--blueprint "$blueprint")
+alice=(--vault "$ALICE_VAULT" --passphrase-fd 3)
+bob=(--vault "$BOB_VAULT" --passphrase-fd 3)
+```
+
+## Deploy
+
+Alice chooses the registry terms once. Set `MAX_EQUIVOCATORS` to her chosen nonnegative bound on the number of historical witnesses that may sign conflicting rotations. The registry records this bound at genesis. Use the protected blueprint for the deployment. The process window and booking width below are milliseconds. The monetary amounts are lovelace. The receipt names the registry by its state token (`stateToken`, `POLICY.NAME`): every later command and every other role names the registry with it, and no file of the deployment is kept or passed. The command still writes `release-identity.json` and `reference-outputs.json` into the working directory by default; nothing later reads them.
+
+```bash
+"$ckeri" registry deploy "${chain[@]}" "${alice[@]}" --blueprint "$blueprint" \
+  --registration-cost 1000000 --minimum-tip 500000 --process-time 90000 --booking-width 5000 \
+  --minimum-ada 2000000 --max-equivocators "${MAX_EQUIVOCATORS:?}" \
+  3<"$ALICE_PASSPHRASE_FILE" | tee deploy.json
+STATE_TOKEN="$(jq -r '.stateToken // empty' deploy.json)"
+[[ $STATE_TOKEN =~ ^[0-9a-f]{56}\.[0-9a-f]{64}$ ]]
+```
+
+## Book the registration and fold the public request
+
+Alice's booking verifies the inception and commits the initial checkpoint. By default the booking supplies the registry's floor deposit; `--deposit` names a larger amount in lovelace. A deposit under the registry's floor (its minimum ADA, the checkpoint deposit, the freeze bond and one premium) is refused by the command before anything is staged, with the amount asked, the floor and its parts. A settled booking prints Singular's JSON receipt, whose `booking-transaction` and `booking-output` fields name the transaction and the output reference. At this point Alice has a pending request.
+
+```bash
+"$ckeri" registry register "${chain[@]}" "${release[@]}" --state-token "$STATE_TOKEN" "${alice[@]}" \
+  --kli-export inception.cesr \
+  3<"$ALICE_PASSPHRASE_FILE" | tee booking.json
+pending="$(jq -r '.["booking-output"] // empty' booking.json)"
+[[ $pending =~ ^[0-9a-f]{64}#[0-9]+$ ]]
+```
+
+Bob uses his own wallet and nothing of Alice's: the registry's state token, the provider and his vault. The command finds Alice's booked request on the chain: the provider returns the unspent outputs that carry the registry application's approval policy, and Singular's discovery selects the requests it can fold, takes the registry's state from its public history, and folds the greatest batch that fits. Bob folds before the request's deadline. A successful fold prints `fold-transaction`, and its `folded` list names each request it folded, so Bob and Alice can compare it with the `booking-output` of Alice's receipt, as the second command below does. `--pending <transaction id>#<index>`, repeated, names the requests to fold instead; Singular then folds exactly those. When nothing is left to fold the command refuses and submits nothing. When requests were found and none can be folded (a key the registry already holds, for example), the refusal says that no request can be folded and lists each with its reason; only a discovery that found nothing at all asks to retry. A provider that reports a failure or an incomplete answer, or cannot give the registry's whole history, stops the fold before anything is signed; a provider that silently leaves a request out only delays it, because the request stays unspent and can be folded later or returned after its deadline. One fold is one batch that fits the transaction: requests that are eligible but do not fit stay unspent for a later fold. [How Singular folds requests](https://lambdasistemi.github.io/singular/docs/folding-requests/)
+
+```bash
+"$ckeri" registry fold "${chain[@]}" "${release[@]}" --state-token "$STATE_TOKEN" "${bob[@]}" \
+  3<"$BOB_PASSPHRASE_FILE" | tee fold.json
+jq -e --arg booked "$pending" 'any(.folded[]; .output == $booked)' fold.json
+```
+
+## Read the checkpoint
+
+A reader needs the provider, identifier, blueprint and the registry's state token. No signing credential is involved. Check the `current-key` lines and the `checkpoint-output`. The read also prints the token the checkpoint output holds (`checkpoint-token-policy` and `checkpoint-token-name`, in hex) and, with the links, the slot and block hash the provider places the fold in (`fold-chain-point`; `not linked` with the reason when the provider does not give it). With `links: complete`, compare `fold-transaction` and `pending-output` with the preceding steps. A response of `links: not linked` identifies the failed link and leaves the inception digest unestablished.
+
+```bash
+"$ckeri" checkpoint "${chain[@]}" "${release[@]}" --state-token "$STATE_TOKEN" --aid "$AID" | tee before.txt
+```
+
+## Rotate and read again
+
+Alice rotates her KLI identity with the thresholds and next-key configuration for her identity. Once its required receipts are available, export the full inception and rotation together. The provider must serve the transaction that produced the live checkpoint. The signed KERI rotation authorizes the change. The funded Cardano wallet pays for submission.
+
+```bash
+kli rotate --name alice --alias alice
+kli export --name alice --alias alice > rotation.cesr
+"$ckeri" registry advance "${chain[@]}" "${release[@]}" --state-token "$STATE_TOKEN" "${alice[@]}" \
+  --aid "$AID" --rotation-export rotation.cesr 3<"$ALICE_PASSPHRASE_FILE" | tee advance.json
+"$ckeri" checkpoint "${chain[@]}" "${release[@]}" --state-token "$STATE_TOKEN" --aid "$AID" | tee after.txt
+```
+
+To check both output references directly, run:
+
+```bash
+field() { jq -r --arg key "$1" '.[$key] // empty' "$2"; }
+text_field() { sed -n "s/^$1: //p" "$2"; }
+spent="$(field checkpoint-spent advance.json)"
+successor="$(field checkpoint-output advance.json)"
+test -n "$spent" && test -n "$successor" && test "$spent" != "$successor"
+test "$spent" = "$(text_field checkpoint-output before.txt)"
+test "$successor" = "$(text_field checkpoint-output after.txt)"
+grep -Fx 'links: complete' after.txt
+```
+
+Compare the `checkpoint-spent` in the advance receipt with the output in `before.txt`. The `checkpoint-output` in `advance.json` should match the successor in `after.txt`. The identifier stays the same while the sequence and current keys advance. The registry commands have no node-socket route; the Koios provider must serve the writer history this advance requires. For a walkthrough of the model's accepted and refused transitions, see [Follow one identity](../architecture/follow-one-identity.md).
+
+## Verify the installed historical prefix
+
+Keep the complete signed export through the checkpoint you intend to verify, including the former witnesses' receipts for any handover. Use the state token of the registry you trust.
+
+```bash
+"$ckeri" checkpoint "${chain[@]}" "${release[@]}" --state-token "$STATE_TOKEN" --aid "$AID" --qualified-export rotation.cesr
+```
+
+A successful read prints the checkpoint output and confirms qualification through that output. An export that includes a later uninstalled rotation cannot establish the claimed tip. A relying party still needs current credential status and a separate authorization for a spend. The collection procedure and signed handover fixture are described in [Checking an old AID in a new registry](../design/joint-witness-confirmation.md).
+
+## Return a request that was never folded
+
+A request that was not folded before its deadline can be returned by anyone with a wallet: the deposit goes back to the address committed in the request and the returner keeps the tip. The command refuses before any transaction while the deadline has not passed, and says from when the request can be returned.
+
+```console
+$ ckeri registry return --koios-url "$KOIOS_URL" --network-time "$NETWORK_TIME" --network-magic 42 \
+    --blueprint "$BLUEPRINT" --state-token "$STATE_TOKEN" --vault returner.vault --passphrase-fd 3 \
+    --request "$BOOKING_OUTPUT" 3<passphrase-file
+```
+
+Too early, exit 10: `registry return refused by the command, before any transaction: deadline-not-reached: the request's deadline is N ms, …; the request can be returned from N ms`, then `nothing was submitted; nothing was spent`. After the deadline, exit 0: `return-transaction`, `refund-address`, `refund-lovelace` (the deposit and the registration cost: 60,000,000 for a 59,000,000 deposit), `tip-lovelace` (500,000, the returner's) and `return-fee`. On the local test chain the return fee measured 787,127 lovelace.
+
+## Stage a transaction, sign it elsewhere, send it
+
+A write command takes `--wallet-address ADDR --bundle FILE` in place of `--vault`: it stages the transactions, writes the bundle (the file must not exist) and exits with status 19, waiting for signatures, which is the expected result of this route and not a failure. Nothing is signed or sent.
+
+```console
+$ ckeri registry register --koios-url "$KOIOS_URL" --network-time "$NETWORK_TIME" --network-magic 42 \
+    --blueprint "$BLUEPRINT" --state-token "$STATE_TOKEN" --wallet-address "$CONTROLLER_ADDRESS" \
+    --bundle booking.bundle --kli-export inception.cesr
+```
+
+The receipt names the bundle (`bundle.written`), the address that must sign (`bundle.signers`) and what the transactions will produce (`expected`). The bundle can be read before it is signed: each transaction has its step, its identity, its deadline and its signer. The signature is made with Singular's `singular wallet sign`, which opens the person's own vault, and the signed bundle is sent with `singular submit`; both are described in [Singular's documentation](https://lambdasistemi.github.io/singular/). A body whose deadline has passed is refused as expired and has to be staged again.

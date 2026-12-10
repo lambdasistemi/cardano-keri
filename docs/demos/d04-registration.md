@@ -23,9 +23,13 @@ sequenceDiagram
 
 The intended positive observation is: A registry fold and checkpoint mint share one inception proof. The relevant refusal is: A duplicate registration refuses after the first live AID. These are acceptance criteria, not observed results.
 
+## A recorded rehearsal
+
+A rehearsal of this play on a local development network, with a newcomer and a guide, is recorded in [Registration rehearsal](registration-rehearsal.md). It is a rehearsal on test money, not the confirmed preprod outcome this page waits for.
+
 ## Preprod operator play
 
-Use keripy `kli incept` and `kli export` to create a fresh AID and CESR stream. Use a released `ckeri register --network preprod --kel inception.cesr --store /path/to/follower-store` with its matching manifest, then `ckeri status --aid AID --backend local --store /path/to/follower-store` to read the settled checkpoint. The [recorded V1 baseline](preprod-v1-baseline.md) shows that smaller deployed journey. It has no Singular registry or on-chain duplicate-incarnation rule, so its transaction cannot satisfy this D-04 story. The D-04 cast will be recorded only after a preprod release couples the registry fold and checkpoint mint and the duplicate attempt reaches the intended script boundary.
+Book the signed inception with `ckeri registry register --kli-export`, have a second wallet run `ckeri registry fold` and read the resulting checkpoint. For this planned preprod recording, capture the original booking, fold and refusal of the duplicate. The [worked private-chain journey](../user/registry-journey.md) supplies the full commands and deployment inputs.
 
 ## Presenter path: 10–15 minutes when runnable
 
@@ -39,7 +43,7 @@ Use keripy `kli incept` and `kli export` to create a fresh AID and CESR stream. 
 
 ## Missing interface or receipt
 
-The #324 CK to Singular mapping, connected registration builder, inception bytes and signatures, registry proof, checkpoint mint, node readback and duplicate refusal.
+The connected registration builder, the checkpoint mint (by the fold), the read-back of the checkpoint and the refusals at booking and at the fold exist as commands (`ckeri registry register`, `ckeri registry fold`, `ckeri checkpoint`): a booking is refused when a live checkpoint already holds the identifier, and two requests that are both pending are not screened out at booking, the fold stops the duplicate. The read goes through Koios, not a node socket. This page still lacks the record bound to the accepted model: the #324 CK to Singular mapping, the inception bytes and signatures, the registry proof and a confirmed outcome.
 
 The model base visible in this checkout is Cardano KERI commit `0e638fadc987f0cd98f839edd3e3ecd5a09a1b91`. It is a source identity for planning, **not a claim that the later card is already modeled or accepted**. Each claim must bind the accepted model revision for that behavior before promotion. The [Lean correspondence register](https://github.com/lambdasistemi/cardano-keri/issues/435) holds affected conflicts. A simulator or source fact cannot replace a confirmed transaction, and no cast of an accepted connected result is available here.
 

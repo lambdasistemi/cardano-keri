@@ -14,12 +14,12 @@ module Cardano.KERI.Deployment.RegistryOneOutputSpec (spec) where
 
 import Cardano.Crypto.Hash (hashFromBytes)
 import Cardano.KERI.AID.Application (RegistrationData (..))
+import Cardano.KERI.Deployment.Registry.Command.Fold (renderNamedStop)
+import Cardano.KERI.Deployment.Registry.Deploy (DeployRequest (..), Deployed (..))
+import Cardano.KERI.Deployment.Registry.Return
 import Cardano.KERI.Deployment.RegistryBookingChain
-import Cardano.KERI.Deployment.RegistryDeploy (DeployRequest (..), Deployed (..))
 import Cardano.KERI.Deployment.RegistryDeploySpec (Chain (..), deployOn, loadTestBlueprint, newChain, noFaults, pricedParameters, testTerms)
-import Cardano.KERI.Deployment.RegistryFold
-import Cardano.KERI.Deployment.RegistryReturn
-import Cardano.KERI.Deployment.RegistrySnapshot (Snapshot (..))
+import Cardano.KERI.Deployment.RegistrySingularFold (foldedThroughSingular)
 import Cardano.Ledger.Address (Addr (..))
 import Cardano.Ledger.Alonzo.PParams (ppCollateralPercentageL)
 import Cardano.Ledger.Api.Tx (bodyTxL, txIdTx)
@@ -76,19 +76,8 @@ spec = describe "#558 a wallet of exactly one ada-only output runs every registr
         (request, _) <- bookDirectly world export
         funding <- plantWallet world lonely 5_000_000_000
         base <- length <$> accepted world
-        outcome <-
-            foldBookedRequest
-                (runtimeOf noFaults world)
-                (const (pure ()))
-                FoldInput
-                    { foldBlueprint = worldBlueprint world
-                    , foldIdentity = deployedIdentity (worldDeployed world)
-                    , foldRecord = deployedRecord (worldDeployed world)
-                    , foldRequestOutput = request
-                    , foldSnapshot = Snapshot "the empty registry" [] []
-                    , foldPayerAddress = lonely
-                    }
-        either (fail . show) (const (pure ())) outcome
+        outcome <- foldedThroughSingular world lonely [request]
+        either (fail . unwords . renderNamedStop) (const (pure ())) outcome
         transactions <- accepted world
         length transactions `shouldBe` base + 1
         fundsAndCollateralises funding (last transactions)

@@ -17,7 +17,7 @@ deriving instance ReflBEq, LawfulBEq for Singular.FoldMember
 validated-environment observation, Params, slot and output; when comparing
 the Boolean and proposition; then true iff all proposition clauses hold,
 in both directions. No hash premise is needed for agreement. -/
-theorem consumableHoldingB_iff (i : Interpretation) (c : Context) (e : Environment)
+theorem consumableHoldingB_iff (i : IdentityInterpretation) (c : Context) (e : Environment)
     (p : Params) (now : Slot) (o : AH.ObservedOutput) :
     consumableHoldingB i c e p now o = true ↔ consumableHolding i c e p now o := by
   cases hd : decoded i c o with
@@ -30,7 +30,7 @@ is equivalent to exact network, resolved complete release, resolved checkpoint
 credential, the output at that checkpoint credential, exact representative
 quantity one and a decoded intended-AID live datum, unfrozen, unpoisoned and
 at least bornAt+W old. Both directions and all nine clauses are obligations. -/
-theorem consumableHolding_exact (i : Interpretation) (c : Context) (e : Environment)
+theorem consumableHolding_exact (i : IdentityInterpretation) (c : Context) (e : Environment)
     (p : Params) (now : Slot) (o : AH.ObservedOutput) :
     consumableHolding i c e p now o ↔
       e.network = c.network ∧ e.release = some c.release ∧
@@ -51,7 +51,7 @@ and decoded AID/state realize the intended state, and an authenticated
 external context; when consumed; then acceptance iff the full old lifecycle
 predicate holds. This is a refinement premise, not evidence that an output
 exists or its decoder is faithful. -/
-theorem existing_eligibility_preserved (i : Interpretation) (c : Context)
+theorem existing_eligibility_preserved (i : IdentityInterpretation) (c : Context)
     (e : Environment) (p : Params) (rp : CardanoKeri.Registry.Params) (now : Slot) (s : State)
     (o : AH.ObservedOutput) (context : authenticatedContext c e) (realizes : realizesState i c p rp s o) :
     consumableHolding i c e p now o ↔ consumableState p now s := by
@@ -71,7 +71,7 @@ theorem existing_eligibility_preserved (i : Interpretation) (c : Context)
 /-- CI04. Given different intended and actual networks; when a consumer checks
 any candidate; then it refuses regardless of asset or datum. The actual
 network observation is supplied by the integration, not the candidate. -/
-theorem wrong_network_refused (i : Interpretation) (c : Context) (e : Environment)
+theorem wrong_network_refused (i : IdentityInterpretation) (c : Context) (e : Environment)
     (p : Params) (now : Slot) (o : AH.ObservedOutput) (wrong : e.network ≠ c.network) :
     ¬ consumableHolding i c e p now o := by
   intro h
@@ -83,7 +83,7 @@ then refuse. Release equality includes applicationPolicy,
 applicationCredential, stateProgram and statePolicy; version text is not
 silently treated as a published script identity. The checkpoint credential is
 resolved by the integration like the release, never read from the candidate. -/
-theorem wrong_or_unknown_release_refused (i : Interpretation) (c : Context)
+theorem wrong_or_unknown_release_refused (i : IdentityInterpretation) (c : Context)
     (e : Environment) (p : Params) (now : Slot) (o : AH.ObservedOutput)
     (wrong : e.release ≠ some c.release ∨ e.checkpointCredential ≠ some c.checkpointCredential) :
     ¬ consumableHolding i c e p now o := by
@@ -95,7 +95,7 @@ theorem wrong_or_unknown_release_refused (i : Interpretation) (c : Context)
 /-- CI06. Given an actual output not at the checkpoint credential (at the
 application credential, for one); when checking it; then refuse even if it
 holds the exact token and a live datum. -/
-theorem wrong_credential_refused (i : Interpretation) (c : Context) (e : Environment)
+theorem wrong_credential_refused (i : IdentityInterpretation) (c : Context) (e : Environment)
     (p : Params) (now : Slot) (o : AH.ObservedOutput)
     (wrong : o.credential ≠ c.checkpointCredential) :
     ¬ consumableHolding i c e p now o := by
@@ -105,7 +105,7 @@ theorem wrong_credential_refused (i : Interpretation) (c : Context) (e : Environ
 /-- CI07. Given total quantity of the intended asset unequal to one; when
 checking that output; then refuse, including zero and two, aggregated over
 all matching asset entries. Other asset quantities cannot replace it. -/
-theorem wrong_quantity_refused (i : Interpretation) (c : Context) (e : Environment)
+theorem wrong_quantity_refused (i : IdentityInterpretation) (c : Context) (e : Environment)
     (p : Params) (now : Slot) (o : AH.ObservedOutput)
     (wrong : AH.quantity o (representativeAsset i c) ≠ 1) :
     ¬ consumableHolding i c e p now o := by
@@ -116,7 +116,7 @@ theorem wrong_quantity_refused (i : Interpretation) (c : Context) (e : Environme
 with any quantity; when checking that output; then refuse. A wrong policy
 OR wrong name suffices for distinctness. This does not reject an unrelated
 asset merely for coexisting with one valid intended token. -/
-theorem wrong_asset_refused (i : Interpretation) (c : Context) (e : Environment)
+theorem wrong_asset_refused (i : IdentityInterpretation) (c : Context) (e : Environment)
     (p : Params) (now : Slot) (o : AH.ObservedOutput) (a : Singular.TokenId) (n : Nat)
     (assets : o.assets = [(a, n)]) (wrong : a ≠ representativeAsset i c) :
     ¬ consumableHolding i c e p now o := by
@@ -126,14 +126,14 @@ theorem wrong_asset_refused (i : Interpretation) (c : Context) (e : Environment)
 /-- CI09. Given a non-application datum, absent datum, or decoder rejection;
 when checking the candidate; then refuse. Concrete malformed-byte detection
 is delegated to the selected decoder and is not proved by this theorem. -/
-theorem malformed_datum_refused (i : Interpretation) (c : Context) (e : Environment)
+theorem malformed_datum_refused (i : IdentityInterpretation) (c : Context) (e : Environment)
     (p : Params) (now : Slot) (o : AH.ObservedOutput) (bad : decoded i c o = none) :
     ¬ consumableHolding i c e p now o := by
   simp [consumableHolding, bad]
 
 /-- CI10. Given a decoded datum for another AID; when checking it against the
 independently fixed intended AID; then refuse, even if names collide. -/
-theorem wrong_datum_aid_refused (i : Interpretation) (c : Context) (e : Environment)
+theorem wrong_datum_aid_refused (i : IdentityInterpretation) (c : Context) (e : Environment)
     (p : Params) (now : Slot) (o : AH.ObservedOutput) (d : DecodedDatum)
     (datum : decoded i c o = some d) (wrong : d.aid ≠ c.aid) :
     ¬ consumableHolding i c e p now o := by
@@ -142,7 +142,7 @@ theorem wrong_datum_aid_refused (i : Interpretation) (c : Context) (e : Environm
 /-- CI11. Given any decoded state refused by old consumableState; when the
 stronger holding predicate is checked; then refuse for every identity and
 quantity. Covers absent/pending/convicted/frozen/poisoned/juvenile. -/
-theorem ineligible_state_refused (i : Interpretation) (c : Context) (e : Environment)
+theorem ineligible_state_refused (i : IdentityInterpretation) (c : Context) (e : Environment)
     (p : Params) (now : Slot) (o : AH.ObservedOutput) (d : DecodedDatum)
     (datum : decoded i c o = some d) (bad : ¬ consumableState p now d.state) :
     ¬ consumableHolding i c e p now o := by
@@ -151,7 +151,7 @@ theorem ineligible_state_refused (i : Interpretation) (c : Context) (e : Environ
 /-- CI12. Given a pending-termination datum and arbitrary key state; when checked
 at any time; then refuse both proposition and Boolean, even though a token
 and an active registry key can still exist. -/
-theorem retained_custody_refused (i : Interpretation) (c : Context) (e : Environment)
+theorem retained_custody_refused (i : IdentityInterpretation) (c : Context) (e : Environment)
     (p : Params) (now : Slot) (o : AH.ObservedOutput) (d : DecodedDatum) (h : Hash)
     (datum : decoded i c o = some d)
     (retained : d.state = .terminationPending h) :
@@ -165,7 +165,7 @@ theorem retained_custody_refused (i : Interpretation) (c : Context) (e : Environ
 finite encoding and collision premises on the two Active preimages; when
 deriving names using the actual imported activeAsset; then the full assets
 differ. AID-to-key injectivity is not inferred from distinct AID labels. -/
-theorem different_encoded_keys_distinct (i : Interpretation) (c d : Context)
+theorem different_encoded_keys_distinct (i : IdentityInterpretation) (c d : Context)
     (sameRegistry : registryAsset i c = registryAsset i d)
     (keys : i.keyOf c.aid ≠ i.keyOf d.aid)
     (encoding : AH.FiniteEncoding i.code (identityDomain i c d))
@@ -182,7 +182,7 @@ theorem different_encoded_keys_distinct (i : Interpretation) (c d : Context)
 encoding and collision premises covering both Active preimages; when naming
 any keys; then active assets differ. A name-only registry comparison is not
 the premise: either the state policy or state name can distinguish them. -/
-theorem different_registries_distinct (i : Interpretation) (c d : Context)
+theorem different_registries_distinct (i : IdentityInterpretation) (c d : Context)
     (registries : registryAsset i c ≠ registryAsset i d)
     (encoding : AH.FiniteEncoding i.code (identityDomain i c d))
     (collision : AH.FiniteCollisionFree i.hash i.code (identityDomain i c d)) :
@@ -198,7 +198,7 @@ AIDs, with separate finite encoding and collision premises containing both
 State and Active preimages; when deriving full registry/active identities;
 then both registry and representative assets differ. No global hash
 injectivity is assumed. -/
-theorem different_seeds_distinct (i : Interpretation) (c d : Context)
+theorem different_seeds_distinct (i : IdentityInterpretation) (c d : Context)
     (seeds : c.seed ≠ d.seed)
     (encoding : AH.FiniteEncoding i.code (identityDomain i c d))
     (collision : AH.FiniteCollisionFree i.hash i.code (identityDomain i c d)) :
@@ -216,7 +216,7 @@ theorem different_seeds_distinct (i : Interpretation) (c d : Context)
 and explicit finite encoding/collision premises; when checked against the
 consumer's original fixed context; then refuse. Rival self-consistency never
 selects the context. No claim is made if expected assets also coexist. -/
-theorem rival_seed_refused (i : Interpretation) (c rival : Context) (e : Environment)
+theorem rival_seed_refused (i : IdentityInterpretation) (c rival : Context) (e : Environment)
     (p : Params) (now : Slot) (o : AH.ObservedOutput) (n : Nat)
     (seeds : c.seed ≠ rival.seed)
     (assets : o.assets = [(representativeAsset i rival, n)])
@@ -231,7 +231,7 @@ an output; when observing logical custody afterward; then the output remains
 and the complete representative asset is unchanged. This covers every
 rotation branch, park, revival, poison, freeze, top-up and local conviction;
 it does not assert full current ledger-output correspondence. -/
-theorem local_step_retains_exact_asset (i : Interpretation) (c : Context)
+theorem local_step_retains_exact_asset (i : IdentityInterpretation) (c : Context)
     (p : Params) (env : Env) (a : Action) (now : Slot) (s s' : State) (f : Flow)
     (step : Step p env a now s f s') (held : s.hasOutput = true) :
     s'.hasOutput = true ∧ heldRepresentative i c s' = heldRepresentative i c s := by
@@ -242,7 +242,7 @@ when observing the target key; then some previously pending AID becomes
 convicted, its pending association clears, its logical representative is
 absent, its new consumer predicate refuses any output decoding to that state,
 and all origins remain unchanged. The imported receipt owns burn/retirement. -/
-theorem completion_refuses_consumer (i : Interpretation) (c : Context) (e : Environment)
+theorem completion_refuses_consumer (i : IdentityInterpretation) (c : Context) (e : Environment)
     (p : Params) (now : Slot) (s s' : Sys) (event : CompletionEvent s s') :
     ∃ aid association, s.pending aid = some association ∧
       s.states aid = .terminationPending association.keyState ∧
@@ -262,7 +262,7 @@ theorem completion_refuses_consumer (i : Interpretation) (c : Context) (e : Envi
 when inspecting that AID afterward; then the exact stored origin and its
 reduced-to-full configuration binding remain. No changing current output
 reference or datum is inferred from stable origin provenance. -/
-theorem system_preserves_identity_binding (i : Interpretation) (c : Context)
+theorem system_preserves_identity_binding (i : IdentityInterpretation) (c : Context)
     (abstractRegistry : Singular.TokenId → Nat) (p : Params) (env : SystemEnv)
     (s s' : Sys) (origin : Origin) (bound : originBinding i c abstractRegistry origin)
     (stored : s.origins c.aid = some origin) (step : SysStep p env s s') :
@@ -273,7 +273,7 @@ theorem system_preserves_identity_binding (i : Interpretation) (c : Context)
 an explicitly faithful abstractRegistry map on exactly these identities;
 when observing reduced configuration registry ids; then they differ. Without
 faithfulness, binding alone provides no separation theorem. -/
-theorem faithful_origin_registry_separation (i : Interpretation) (c d : Context)
+theorem faithful_origin_registry_separation (i : IdentityInterpretation) (c d : Context)
     (abstractRegistry : Singular.TokenId → Nat) (oc od : Origin)
     (bc : originBinding i c abstractRegistry oc)
     (bd : originBinding i d abstractRegistry od)
@@ -386,7 +386,7 @@ theorem registerJoint_sound (i : Interpretation) (c : Context)
   all_goals have clauses := agree
   all_goals simp only [registrationAgreementB, Bool.and_eq_true, and_assoc] at clauses
   all_goals rcases clauses with ⟨_, _, _, key, _, selected, _, _, ref, _, cred,
-    addr, datum, value, _, carrierHeld, tags, holdingValue, _, qty, decoded, _⟩
+    addr, datum, value, _, carrierHeld, tags, holdingValue, _, qty, decoded, _, _⟩
   · refine ⟨?_, by simpa using key, rfl, rfl, rfl, rfl, rfl, ht,
       q.holdingIndex, eo, heo, rfl, ?_, ?_, ?_, ?_⟩
     · simpa [receipt] using selected

@@ -2,9 +2,9 @@
 
 Browser-native preview of the 13-slide deck. These images avoid GitHub's embedded PDF renderer entirely.
 
-[Open the presentation](index.html) · [Open the PDF](cardano-keri-identity-core.pdf) · [Read the reusable design prompt](PROMPT.md)
+[Open the presentation](index.html) · [Open the PDF](cardano-keri-identity-core.pdf)
 
-The slides are the approachable overview. For the engineering decisions, measurements, limitations, and implementation status, read the [deep technical companion article](../blog/self-certifying-identities-on-cardano.md). The documentation also preserves the [notes for the future vLEI verification installment](../blog/series-notes-vlei.md).
+[Read the engineering companion article](../blog/self-certifying-identities-on-cardano.md).
 
 ## 01 — Keep the identity you already trust
 

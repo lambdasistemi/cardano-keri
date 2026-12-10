@@ -1,3 +1,4 @@
+import CardanoKeri.AttestationFixtures
 import CardanoKeri.DuplicityExamples
 import CardanoKeri.Registry
 import Singular.Lemmas.FoldWitnessTransaction
@@ -9,8 +10,8 @@ No fixture represents a wallet transaction or production implementation. -/
 namespace CardanoKeri.Registry.Scenarios
 
 def p : Params := {
-  D := 10, tip := 1, Mc := 4, Mr := 2,
-  hD := by decide, hFund := by decide }
+  D := 10, Mc := 4, Mr := 2,
+  hD := by decide }
 def cfg : Singular.Config := {
   root := Singular.rootOf [], minimumTip := 1,
   processTime := 5, retractTime := 0, applicationPolicy := 7, activePolicy := 8,
@@ -21,9 +22,12 @@ def convictionFixture (aid epoch sn : Nat) : Conviction :=
   ⟨⟨105 + (aid - 11), 0⟩, CheckpointConviction.Fixtures.comparison aid epoch sn⟩
 
 def env : Env := {
-  inception := fun _ => true
+  bookingPolicy := Attestation.Fixtures.bookingPolicy
+  bookingTx := Attestation.Fixtures.readBooking [⟨100,0,711,14⟩, ⟨101,0,712,14⟩,
+    ⟨102,0,713,14⟩, ⟨103,0,714,14⟩, ⟨104,0,715,14⟩, ⟨300,0,711,14⟩]
   presentedConviction := fun aid => some (convictionFixture aid 1 1),
-  attestationMinted := fun _ => true }
+  convictionReads := ⟨CardanoKeri.Attestation.Fixtures.policies, fun ref =>
+    if ref.tx ≥ 105 && ref.index == 0 then some (CardanoKeri.Attestation.Fixtures.convictionSpend ⟨ref.tx - 2, 0⟩) else none⟩ }
 
 structure Reached where
   state : Sys
@@ -36,32 +40,35 @@ def execute (before : Reached) (action : Action) : Except String (Flow × Reache
   | .error reason => .error reason
   | .ok (flow, after) => .ok (flow, ⟨after, .next before.proof h⟩)
 
-def registration (s : Sys) (aid reference : Nat) (pool0 : Nat := 0) : Singular.RegistrationBooking :=
+def registrationAt (s : Sys) (aid reference pool0 destination : Nat) : Singular.RegistrationBooking :=
   let tag : Singular.Approval := {
     policy := s.config.applicationPolicy, edge := .insertActive, key := aid,
-    owner := 42, destination := aid + 100,
-    assetName := Singular.applicationTagAssetName aid 42 (aid + 100) 0 }
+    owner := 42, destination := destination,
+    assetName := Singular.applicationTagAssetName aid 42 destination 0 }
   let bare : Singular.RegistrationRequest := {
     reference := ⟨reference, 0⟩, registryId := s.config.registryId, key := aid,
-    refundAddress := 42, destination := aid + 100, submittedAt := 1,
-    registrationCost := s.config.registrationCost, declaredTip := p.tip,
+    refundAddress := 42, destination := destination, submittedAt := 1,
+    registrationCost := s.config.registrationCost, declaredTip := s.config.minimumTip,
     carrierAda := p.Mc + p.D + pool0, datum := some (aid + 700),
     contents := {
-      lovelace := p.Mc + p.D + pool0 + p.tip + s.config.registrationCost,
+      lovelace := p.Mc + p.D + pool0 + s.config.minimumTip + s.config.registrationCost,
       applicationTags := [tag], trieReadyTags := [] } }
   let request := { bare with contents.trieReadyTags := [bare.trieReadyTag s.config] }
   { request, interval := ⟨0, 1⟩,
     trieReadyTagsMinted := request.contents.trieReadyTags,
     applicationTagsMinted := [tag] }
 
+def registration (s : Sys) (aid reference : Nat) (pool0 : Nat := 0) : Singular.RegistrationBooking :=
+  registrationAt s aid reference pool0 (aid + 100)
+
 def termination (s : Sys) (aid reference : Nat) : Except String CardanoKeri.Registry.TerminationBooking := do
   let some carrier := carrierAt s aid | throw "fixture-carrier-missing"
   let spend := carrier.pendingSpend.getD ⟨⟨105, 0⟩, aid, ⟨1, 1⟩⟩
   let bare : Singular.TerminationRequest := {
     reference := ⟨reference, 0⟩, registryId := s.config.registryId, key := aid,
-    destination := carrier.original.output, declaredTip := p.tip,
+    destination := carrier.original.output, declaredTip := s.config.minimumTip,
     carrierAda := p.Mr, singularTags := [s.config.singularTag aid],
-    contents := { lovelace := p.Mr + p.tip, trieReadyTags := [], applicationTags := [] } }
+    contents := { lovelace := p.Mr + s.config.minimumTip, trieReadyTags := [], applicationTags := [] } }
   let request := { bare with contents.trieReadyTags := [bare.trieReadyTag s.config] }
   pure {
     pendingReference := spend.reference, position := spend.position, request, custodyInputs := [carrier.original],

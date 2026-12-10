@@ -1,0 +1,172 @@
+{-# LANGUAGE LambdaCase #-}
+
+{- |
+Module      : Cardano.KERI.Deployment.ReadSettingsBuiltSpec
+Description : the built ckeri checkpoint and status read the settings the registry commands read (#661)
+
+The five registry commands read their standing settings in Singular's order: the flag on the line, then the @SINGULAR_*@ variable, then the flat JSON
+file (@--config@, @SINGULAR_CONFIG@, or @singular.json@ in the working directory); the blueprint then falls back to @CKERI_BLUEPRINT@. These examples run
+the built @ckeri checkpoint@ and @ckeri status@ (the command the runner names in @KERI_CKERI_EXE@), as a person's shell runs them: the environment is
+only what an example gives, the working directory is a folder of its own that holds the file, and the line is only @--aid@ unless an example says more.
+
+What shows that a setting was read is where the command goes next. A read of the rebuilt registry opens its blueprint before it reaches the provider, and
+a blueprint that is not there is refused naming its path; so each example gives a path that is not a file, and the path the command names is the setting it
+read. A command that read none of them is refused for naming no registry. Every example carries what the command
+printed, so a failure says what it saw.
+-}
+module Cardano.KERI.Deployment.ReadSettingsBuiltSpec (spec) where
+
+import Control.Monad (forM_)
+import Data.List (isInfixOf)
+import System.Directory (createDirectoryIfMissing)
+import System.Environment (lookupEnv)
+import System.Exit (ExitCode (..))
+import System.FilePath ((</>))
+import System.IO.Temp (withSystemTempDirectory)
+import System.Process (CreateProcess (..), proc, readCreateProcessWithExitCode)
+import Test.Hspec
+
+policyHex :: String
+policyHex = concat (replicate 28 "aa")
+
+tokenOf :: String -> String
+tokenOf nameByte = policyHex <> "." <> concat (replicate 32 nameByte)
+
+fileToken :: String
+fileToken = tokenOf "bb"
+
+aid :: String
+aid = "EK2yEfOqPealBis14Qsz0SryEboxaAu9CG24ttSxUKW9"
+
+-- | What a run of the built command left.
+data Ran = Ran
+    { ranStatus :: ExitCode
+    , ranOut :: String
+    , ranErr :: String
+    }
+
+-- | What the command printed, for a failure to carry.
+said :: Ran -> String
+said r = "exit " <> show (ranStatus r) <> "; standard output: " <> show (ranOut r) <> "; standard error: " <> show (ranErr r)
+
+builtCommand :: IO FilePath
+builtCommand = lookupEnv "KERI_CKERI_EXE" >>= maybe (fail "KERI_CKERI_EXE names the built ckeri these examples run, and it is not set") pure
+
+{- | Run the built command in a folder of its own: the environment is HOME (the folder) and what the example gives, nothing else. The file given is
+written as @singular.json@ there; the files given by name are written beside it.
+-}
+runIn :: [(String, String)] -> Maybe String -> [(FilePath, String)] -> [String] -> IO Ran
+runIn variables file others args = withSystemTempDirectory "read-settings-built" $ \dir -> do
+    exe <- builtCommand
+    mapM_ (writeFile (dir </> "singular.json")) file
+    forM_ others $ \(name, text) -> createDirectoryIfMissing True dir >> writeFile (dir </> name) text
+    (status, out, err) <-
+        readCreateProcessWithExitCode
+            (proc exe args){cwd = Just dir, env = Just ([("HOME", dir)] <> [(k, replaceDir dir v) | (k, v) <- variables])}
+            ""
+    pure (Ran status out err)
+  where
+    replaceDir dir = \case
+        '@' : rest -> dir <> rest
+        value -> value
+
+-- | The settings every command of the demo shares, with a blueprint that is not a file, and a provider nobody listens on.
+sharedFile :: String -> String
+sharedFile blueprintPath =
+    "{\"koios-url\": \"http://127.0.0.1:9/api/v1\", \"network-magic\": 42, \"state-token\": \""
+        <> fileToken
+        <> "\", \"blueprint\": \""
+        <> blueprintPath
+        <> "\", \"vault\": \"controller.vault\"}"
+
+-- | The two read commands, each with its line.
+commands :: [(String, [String])]
+commands = [("checkpoint", ["checkpoint", "--aid", aid]), ("status", ["status", "--aid", aid])]
+
+spec :: Spec
+spec = describe "#661 the built ckeri checkpoint and status read the settings the registry commands read" $ do
+    forM_ commands $ \(name, line) -> describe ("ckeri " <> name) $ do
+        it "reads the registry and the blueprint from singular.json in the working directory, with only --aid on the line" $ do
+            ran <- runIn [] (Just (sharedFile "from-the-file.json")) [] line
+            check ("blueprint-unreadable: from-the-file.json" `isInfixOf` ranErr ran) ("it did not go to the blueprint of the file: " <> said ran)
+
+        it "reads the file --config names, and the file SINGULAR_CONFIG names" $ do
+            byFlag <- runIn [] Nothing [("elsewhere.json", sharedFile "from-the-named-file.json")] (line <> ["--config", "elsewhere.json"])
+            check ("blueprint-unreadable: from-the-named-file.json" `isInfixOf` ranErr byFlag) ("--config: " <> said byFlag)
+            byVariable <- runIn [("SINGULAR_CONFIG", "@/elsewhere.json")] Nothing [("elsewhere.json", sharedFile "from-the-variable-file.json")] line
+            check ("blueprint-unreadable: from-the-variable-file.json" `isInfixOf` ranErr byVariable) ("SINGULAR_CONFIG: " <> said byVariable)
+
+        it "gives the line its flag over the variable, and the variable over the file" $ do
+            byFlag <- runIn [("SINGULAR_BLUEPRINT", "from-the-variable.json")] (Just (sharedFile "from-the-file.json")) [] (line <> ["--blueprint", "from-the-line.json"])
+            check ("blueprint-unreadable: from-the-line.json" `isInfixOf` ranErr byFlag) ("the line did not win: " <> said byFlag)
+            byVariable <- runIn [("SINGULAR_BLUEPRINT", "from-the-variable.json")] (Just (sharedFile "from-the-file.json")) [] line
+            check ("blueprint-unreadable: from-the-variable.json" `isInfixOf` ranErr byVariable) ("the variable did not win over the file: " <> said byVariable)
+
+        it "takes CKERI_BLUEPRINT when nothing else names a blueprint, and the file over it" $ do
+            let noBlueprint = "{\"koios-url\": \"http://127.0.0.1:9/api/v1\", \"network-magic\": 42, \"state-token\": \"" <> fileToken <> "\"}"
+            fallback <- runIn [("CKERI_BLUEPRINT", "from-the-shell.json")] (Just noBlueprint) [] line
+            check ("blueprint-unreadable: from-the-shell.json" `isInfixOf` ranErr fallback) ("the shell's blueprint was not the last resort: " <> said fallback)
+            over <- runIn [("CKERI_BLUEPRINT", "from-the-shell.json")] (Just (sharedFile "from-the-file.json")) [] line
+            check ("blueprint-unreadable: from-the-file.json" `isInfixOf` ranErr over) ("the file did not win over CKERI_BLUEPRINT: " <> said over)
+
+        it "refuses a line that names no registry when CKERI_BLUEPRINT is set (the packaged command sets it)" $ do
+            ran <- runIn [("CKERI_BLUEPRINT", "from-the-shell.json")] Nothing [] line
+            check ("registry-not-selected" `isInfixOf` ranErr ran && ranStatus ran /= ExitSuccess && not ("registry-incomplete" `isInfixOf` ranErr ran)) ("a line that names no registry was not refused for it, or the shell's blueprint turned it into a registry read: " <> said ran)
+
+        it "refuses a file that names a passphrase, by name, and goes no further" $ do
+            ran <- runIn [] (Just "{\"koios-url\": \"http://127.0.0.1:9/api/v1\", \"passphrase\": \"x\"}") [] line
+            check ("passphrase" `isInfixOf` ranErr ran && ranStatus ran /= ExitSuccess) ("a file naming a passphrase was not refused by name: " <> said ran)
+
+        it "refuses a file that is not JSON, naming the file" $ do
+            ran <- runIn [] (Just "koios-url: nothing") [] line
+            check ("singular.json" `isInfixOf` ranErr ran && ranStatus ran /= ExitSuccess) ("a file that is not JSON was not refused naming it: " <> said ran)
+
+        it "keeps the old YAML file working: alone, it gives the command its koios URL (S3 kept)" $ do
+            attested <- attestedBlueprint
+            ran <- runIn [] Nothing [("ckeri.yaml", name <> ":\n  koios-url: http://127.0.0.1:9/from-yaml/api/v1\n")] (["--config-file", "ckeri.yaml"] <> line <> legacyLine attested)
+            check ("Connection refused" `isInfixOf` ranErr ran) ("the legacy file's koios URL (a port nobody listens on) was not the one the command used: " <> said ran)
+
+        it "keeps CKERI_KOIOS_URL working: alone, it gives the command its koios URL (S3 kept)" $ do
+            attested <- attestedBlueprint
+            ran <- runIn [("CKERI_KOIOS_URL", "http://127.0.0.1:9/from-variable/api/v1")] Nothing [] (line <> legacyLine attested)
+            check ("Connection refused" `isInfixOf` ranErr ran) ("the variable's koios URL (a port nobody listens on) was not the one the command used: " <> said ran)
+
+        it "control: with no koios URL from any legacy source the command does not go to that port" $ do
+            attested <- attestedBlueprint
+            ran <- runIn [] Nothing [] (line <> legacyLine attested)
+            check (not ("Connection refused" `isInfixOf` ranErr ran)) ("a command with no koios URL reached the loopback port: " <> said ran)
+
+        it "combines the old YAML file with the new file: the YAML gives the URL, the file the registry and the blueprint" $ do
+            let onlyRegistry = "{\"state-token\": \"" <> fileToken <> "\", \"blueprint\": \"from-the-file.json\", \"network-magic\": 42}"
+            ran <- runIn [] (Just onlyRegistry) [("ckeri.yaml", name <> ":\n  koios-url: http://127.0.0.1:9/api/v1\n")] (["--config-file", "ckeri.yaml"] <> line)
+            check ("blueprint-unreadable: from-the-file.json" `isInfixOf` ranErr ran) ("the old file and the new one were not combined: " <> said ran)
+
+    describe "the commands outside the set read none of those sources" $ do
+        forM_ [("ckeri list", ["list"]), ("ckeri payer", ["payer", "--address", "addr_test1vqe0wce07yt5q3edyp68vnhlx66wmdn7d76ty65czxgn5uqgp0v7r"]), ("ckeri manifest verify", ["manifest", "verify"]), ("ckeri board list", ["board", "list"])] $ \(label, args) ->
+            it (label <> " is refused as unrecognised, and answers as it does with no file, whatever singular.json holds and whatever SINGULAR_CONFIG names") $ do
+                clean <- runIn [] Nothing [] args
+                check ("Unrecognised command" `isInfixOf` ranErr clean && ranStatus clean /= ExitSuccess) (label <> " was not refused as an unrecognised command: " <> said clean)
+                malformed <- runIn [] (Just "koios-url: nothing") [] args
+                missing <- runIn [("SINGULAR_CONFIG", "@/no-such-file.json")] Nothing [] args
+                passphrase <- runIn [] (Just "{\"passphrase\": \"x\"}") [] args
+                forM_ [("a malformed singular.json", malformed), ("a SINGULAR_CONFIG naming a missing file", missing), ("a singular.json naming a passphrase", passphrase)] $ \(what, ran) ->
+                    check (sameAnswer clean ran) (label <> " with " <> what <> " answered differently from its answer with no file. With no file: " <> said clean <> ". With it: " <> said ran)
+
+    describe "one file serves every command" $ do
+        it "is read by ckeri registry fold as it is by checkpoint and status: the vault of the file is the signer" $ do
+            ran <- runIn [] (Just (sharedFile "from-the-file.json")) [] ["registry", "fold", "--pending", concat (replicate 32 "aa") <> "#0"]
+            check ("controller.vault" `isInfixOf` ranErr ran || "controller.vault" `isInfixOf` ranOut ran) ("the registry command did not read the shared file: " <> said ran)
+  where
+    check ok message = if ok then pure () else expectationFailure message
+
+-- | The attested blueprint the runner names: a file the command can read, so that a line with it goes on to the provider.
+attestedBlueprint :: IO FilePath
+attestedBlueprint = lookupEnv "KERI_ATTESTED_BLUEPRINT" >>= maybe (fail "KERI_ATTESTED_BLUEPRINT names a blueprint these examples read, and it is not set") pure
+
+-- | The rest of a line that goes on to the provider on the preprod network: the registry, a readable blueprint, and no other source of the URL.
+legacyLine :: FilePath -> [String]
+legacyLine blueprintPath = ["--state-token", fileToken, "--blueprint", blueprintPath, "--network-magic", "1"]
+
+-- | Two runs answered alike: the same status and the same two streams.
+sameAnswer :: Ran -> Ran -> Bool
+sameAnswer a b = ranStatus a == ranStatus b && ranOut a == ranOut b && ranErr a == ranErr b

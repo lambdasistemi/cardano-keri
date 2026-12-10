@@ -18,7 +18,8 @@ of this applies to previously merged and released work.
 Roles meet only on the chain (principle XII): no step performed by one role
 may depend on anything another role hands over off chain, and there are no
 layer-two mechanics. Everything the application validates about a request is
-validated when the controller books, by the application mint. The folder is a
+validated at booking, whether the controller or a benefactor books, by the
+application mint. The folder is a
 role of the Singular registry and is completely ignorant of this application;
 `ckeri` wraps Singular's fold with an application adapter and holds no fold
 logic of its own. A premise the model leaves opaque names the transaction and
@@ -27,6 +28,10 @@ the role that discharge it.
 Stay consistent with the Singular command line and build on its code
 (principle XIII): the same wallet, ledger-provider interface, fold, and rules
 for time and settlement. What Singular lacks is built in Singular.
+
+Registry rotations require joint witness confirmation under principle XIV. Apply
+the creation-time fault bound on every rotation from a witnessed inception.
+Only new registries provide this protection. Old registries are abandoned.
 
 Open escalations are kept in the
 [Lean correspondence register](https://github.com/lambdasistemi/cardano-keri/issues/435).
@@ -40,3 +45,11 @@ Use [.github/pull_request_template.md](.github/pull_request_template.md) to
 record the story, the exact model revision, the implementation mapping and the
 verification limits. The constitution defines the full rules and the amendment
 process.
+
+## Skills
+
+Activatable procedures live under `skills/`. Load the one whose description matches your task:
+
+- [`skills/ckeri/`](skills/ckeri/SKILL.md): run or coach the `ckeri` command line (registry deploy, register, fold, advance, return, checkpoint and status, the 9 December demo), for someone who knows nothing of the project or for an expert. It has two modes (run, advisor), refuses secret material by name and stops before any preprod signing without a written go. It points to the `skills/singular` skill of lambdasistemi/singular for the vault, signing and submitting bundles, and recovery. A CI check fails when it names a command or flag the built `ckeri` or `singular` does not have.
+
+Enter the demo shell first for the demo: `nix shell --ignore-env --keep-env-var HOME --keep-env-var TERM 'github:lambdasistemi/cardano-keri?dir=offchain#demo' --command bash --noprofile --norc`; one command per call: `nix shell --ignore-env --keep-env-var HOME --keep-env-var TERM 'github:lambdasistemi/cardano-keri?dir=offchain#demo' --command bash -c '<COMMAND>'`. The older `nix develop` shell of the same package stays.

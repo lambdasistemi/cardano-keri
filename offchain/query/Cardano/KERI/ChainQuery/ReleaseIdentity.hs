@@ -72,15 +72,12 @@ data ReleaseIdentityError
       NetworkOutOfRange !Integer
     deriving stock (Eq, Show)
 
-schemaVersion :: Integer
-schemaVersion = 1
-
 -- | The document of an identity.
 encodeReleaseIdentity :: ReleaseIdentity -> ByteString
 encodeReleaseIdentity ReleaseIdentity{..} =
     BL.toStrict . Aeson.encode $
-        object
-            [ "schema_version" .= schemaVersion
+        object $
+            [ "schema_version" .= maybe (1 :: Integer) (const 2) riMaxEquivocators
             , "network" .= riNetwork
             , "release"
                 .= object
@@ -111,6 +108,7 @@ encodeReleaseIdentity ReleaseIdentity{..} =
                     , "booking_width" .= bookingWidth riApplicationParameters
                     ]
             ]
+                <> maybe [] (\bound -> ["max_equivocators" .= bound]) riMaxEquivocators
 
 hex :: ByteString -> Text
 hex = TE.decodeUtf8 . convertToBase Base16
@@ -121,7 +119,7 @@ decodeReleaseIdentity bytes = do
     document <- either (Left . NotJson) Right (Aeson.eitherDecodeStrict bytes)
     root <- object' "" document
     version <- integerAt [] root "schema_version"
-    if version /= schemaVersion
+    if version `notElem` [1, 2]
         then Left (UnknownSchemaVersion version)
         else do
             riNetwork <- integerAt [] root "network"
@@ -156,6 +154,9 @@ decodeReleaseIdentity bytes = do
                             <*> parameter "minimum_tip"
                             <*> parameter "process_time"
                             <*> parameter "booking_width"
+                    riMaxEquivocators <- case version of
+                        2 -> Just . fromInteger <$> amountAt [] root "max_equivocators"
+                        _ -> pure Nothing
                     pure ReleaseIdentity{..}
 
 type Fields = KeyMap.KeyMap Value

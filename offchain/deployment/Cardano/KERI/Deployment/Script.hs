@@ -46,7 +46,10 @@ module Cardano.KERI.Deployment.Script (
     Observers (..),
     deriveObserverScripts,
     deriveAttestationScript,
+    deriveBookingAttestation,
     deriveCheckpointScript,
+    blueprintIsAttested,
+    attestedBlueprintRefusal,
     observerArtifacts,
     deriveV1Scripts,
     requireValidator,
@@ -90,6 +93,7 @@ import Data.ByteString qualified as BS
 import Data.ByteString.Short qualified as SBS
 import Data.Char (isDigit)
 import Data.List (find)
+import Data.Maybe (isJust)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
@@ -168,7 +172,7 @@ extractCompiledCodeExact title blueprint =
 
 {- | How many arguments a named compiled validator still expects.
 
-#254 S254-E asserts these counts as deployment facts: the split checkpoint
+The tests assert these counts as deployment facts: the split checkpoint
 takes a sixth @CommitmentFamily@ argument and the enforcement observer takes
 a second, so an implementation that quietly dropped either would change this
 number and be caught here rather than at settlement time.  The count is the
@@ -228,8 +232,8 @@ The two counts are structural and neither is written down: the declared count
 is the length of the parameter list the blueprint carries for this validator,
 and the applied count is the length of the argument list actually applied.  A
 mismatch fails closed, before any program, hash, address or manifest entry
-exists to be published — #254 A-007 derived a register hash, policy id and
-address from a nine-argument application of an eight-parameter program, and
+exists to be published — a register hash, policy id and
+address were once derived from a nine-argument application of an eight-parameter program, and
 those identities could not have settled a transaction.
 -}
 mkAppliedArtifact ::
@@ -334,7 +338,7 @@ applyCommitmentParams ::
 applyCommitmentParams parameters =
     applyDataArgs [asData parameters]
 
-{- | #254 S254-E: the enforcement observer now takes TWO applied arguments.
+{- | The enforcement observer now takes TWO applied arguments.
 
 The second is the deployed commitment family it reconciles entitlement
 against.  Applying it is not decoration: the observer's own program hash — and
@@ -411,7 +415,7 @@ v1FreezeBond = 5_000_000
 v1Premium :: Integer
 v1Premium = 2_000_000
 
-{- | #254 S254-E: the release's explicit commitment lifetime, in slots.
+{- | The release's explicit commitment lifetime, in slots.
 
 There is no protocol default for this magnitude and the component publishes
 none — a reservation's lifetime is a deployment choice, so it is named here,
@@ -422,7 +426,7 @@ grinder's concurrent capital is tied up rather than parked indefinitely.
 v1CommitmentLifetime :: Integer
 v1CommitmentLifetime = 7_200
 
-{- | #254 S254-E: the release's applied commitment deposit, in lovelace.
+{- | The release's applied commitment deposit, in lovelace.
 
 Held at the component's demonstrated floor.  Be exact about what it buys: it
 raises the concurrent capital an open-many\/reveal-one grinder must lock, and
@@ -525,11 +529,15 @@ blueprint compiled before the policy existed still derives.
 -}
 deriveAttestationScript ::
     CheckpointTerms -> Observers -> Blueprint -> Either String ScriptArtifact
-deriveAttestationScript terms observers blueprint = do
+deriveAttestationScript = deriveBookingAttestation False
+
+-- | The booking validator selected by the deployment profile.
+deriveBookingAttestation :: Bool -> CheckpointTerms -> Observers -> Blueprint -> Either String ScriptArtifact
+deriveBookingAttestation protected terms observers blueprint = do
     (attestationValidator, attestationProgram) <-
         requireValidator
             blueprint
-            "booking_attestation.booking_attestation.mint"
+            (if protected then "booking_attestation.witnessed_booking.mint" else "booking_attestation.booking_attestation.mint")
             "booking-attestation"
     mkAppliedArtifact
         "booking-attestation"
@@ -589,8 +597,8 @@ deriveObserverScripts terms blueprint = do
         require
             "checkpoint_observer.observer_entitlement.withdraw"
             "observer-entitlement"
-    -- #254 S254-E / A-002: both split observers take the same two applied
-    -- arguments and go through the S254-R constructor, each as its own
+    -- Both split observers take the same two applied
+    -- arguments and go through the same constructor, each as its own
     -- published artifact.  The application-site census follows this shape;
     -- it is not a number to preserve.
     commitmentFamily <- deriveCommitmentFamily blueprint
@@ -621,6 +629,27 @@ deriveObserverScripts terms blueprint = do
   where
     require = requireValidator blueprint
 
+{- | Whether a blueprint is of the attested generation: its checkpoint reads the
+attestation of a change policy from the transaction's mint field, and the change
+policy is one of its validators. The deployed generation's checkpoint reads the
+withdrawal of the advance observer instead; the two are told apart by that
+validator, and no deployed identity has it.
+-}
+blueprintIsAttested :: Blueprint -> Bool
+blueprintIsAttested blueprint =
+    isJust (extractValidatorExact "advance_attestation.advance_attestation.mint" blueprint)
+
+{- | Why the observer-era derivations refuse a blueprint of the attested generation:
+they would link its checkpoint to the advance observer's hash, a program that
+checkpoint does not consult, and publish it.
+-}
+attestedBlueprintRefusal :: String
+attestedBlueprintRefusal =
+    "this blueprint is of the attested generation: its checkpoint requires the "
+        <> "change attestation in the mint field, and the observer-era derivation would "
+        <> "link it to the advance observer. It is derived by deriveAttestedCheckpoint; "
+        <> "no deployment path publishes that generation yet"
+
 -- | Apply the checkpoint validator to a registry, the policy of its application, the observers and the terms.
 deriveCheckpointScript ::
     CheckpointTerms ->
@@ -630,6 +659,7 @@ deriveCheckpointScript ::
     Blueprint ->
     Either String ScriptArtifact
 deriveCheckpointScript terms registry applicationPolicy observers blueprint = do
+    if blueprintIsAttested blueprint then Left attestedBlueprintRefusal else Right ()
     (checkpointValidator, checkpointProgram) <-
         requireValidator
             blueprint

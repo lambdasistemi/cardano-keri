@@ -93,22 +93,22 @@ attempt() { # attempt <label> <outfile> <payer-address> <command...>: record the
 }
 
 # a registry deployed by the funder, with three bookings made by the funder: the requests the single-output wallets act on
-"$CKERI" registry deploy "${common[@]}" "${provider[@]}" --funding-address "$FUNDER" --vault "$WORK/funder.vault" \
+"$CKERI" registry deploy --max-equivocators 1 "${common[@]}" "${provider[@]}" --funding-address "$FUNDER" --vault "$WORK/funder.vault" \
     --release-identity-out "$WORK/identity.json" --reference-record-out "$WORK/records.json" "${terms[@]}" >"$WORK/setup-deploy.out" 2>"$WORK/setup-deploy.err" || fail "the setup deploy (setup-deploy.err)"
 book() { "$CKERI" registry register "${common[@]}" "${provider[@]}" --funding-address "$1" --vault "$WORK/$2.vault" \
     --release-identity "$WORK/identity.json" --reference-record "$WORK/records.json" --kli-export "$FIXTURES/$3" ; }
-REQ_NODE=$(book "$FUNDER" funder kli-export-single.cesr 2>"$WORK/setup-book-1.err" | sed -n 's/^booking-output: //p')
+REQ_NODE=$(book "$FUNDER" funder keripy-joint-handover.cesr 2>"$WORK/setup-book-1.err" | sed -n 's/^booking-output: //p')
 REQ_NAMED=$(book "$FUNDER" funder kli-export-2-of-5.cesr 2>"$WORK/setup-book-2.err" | sed -n 's/^booking-output: //p')
-REQ_RETURN=$(book "$FUNDER" funder kli-export-single.cesr 2>"$WORK/setup-book-3.err" | sed -n 's/^booking-output: //p')
+REQ_RETURN=$(book "$FUNDER" funder keripy-joint-handover.cesr 2>"$WORK/setup-book-3.err" | sed -n 's/^booking-output: //p')
 [[ -n "$REQ_NODE" && -n "$REQ_NAMED" && -n "$REQ_RETURN" ]] || fail "the setup bookings (setup-book-*.err)"
 log "setup: registry deployed and three requests booked by a multi-output wallet"
 
 # deploy, from the deployer's single output (a registry of its own)
-attempt "deploy from one output" one-deploy "$DEPLOYER" "$CKERI" registry deploy "${common[@]}" "${provider[@]}" --funding-address "$DEPLOYER" --vault "$WORK/deployer.vault" \
+attempt "deploy from one output" one-deploy "$DEPLOYER" "$CKERI" registry deploy --max-equivocators 1 "${common[@]}" "${provider[@]}" --funding-address "$DEPLOYER" --vault "$WORK/deployer.vault" \
     --release-identity-out "$WORK/deployer-identity.json" --reference-record-out "$WORK/deployer-records.json" "${terms[@]}"
 
 # register, from the booker's single output, into the setup registry (the deposit is held in the booking)
-attempt "register from one output" one-register "$BOOKER" book "$BOOKER" booker kli-export-2-of-5-rotation.cesr
+attempt "register from one output" one-register "$BOOKER" book "$BOOKER" booker kli-export-2-of-5.cesr
 
 # fold: supplied state on the node socket, then the named path on the facade
 printf '{"schema_version":1,"supplied_by":"the empty registry","active":[],"terminal":[]}\n' >"$WORK/snapshot-empty.json"

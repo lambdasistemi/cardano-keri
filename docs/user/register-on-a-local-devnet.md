@@ -1,12 +1,11 @@
 # Register an identity in a registry, and terminate it when convicted
 
+For the commands and receipts, follow [Register, read and rotate one identity](registry-journey.md). This page explains the KERI-specific checks exercised by the local tests.
+
 This page describes registration on a local test chain, where a registry of
 KERI's application is created and an identity registers in it in three steps,
 and the termination of an identity whose checkpoint was convicted, in two more.
-The `ckeri register` command still builds the single-transaction registration
-of the deployed preprod generation until the preprod deployment of the new
-contracts ([#356](https://github.com/lambdasistemi/cardano-keri/issues/356));
-this page is about the registry generation.
+The historical V1 commands (`ckeri deploy`, `register`, `advance`, `freeze`, `top-up`) were removed in #622; a registry is created, registered into and rotated with `ckeri registry deploy`, `register`, `fold`, `advance` and `return`, and this page is about the registry generation.
 
 !!! warning "Not for mainnet"
     This code is not for mainnet.
@@ -89,8 +88,8 @@ flowchart LR
 | Step | Who | What the transaction does |
 |---|---|---|
 | Genesis | the registry's creator | spends a seed output; mints the registry's state token into an empty state and the configuration record, which holds the request parameters and names the checkpoint validator's credential |
-| Book | the identity's owner | mints the approval of the request and pays the request to the application address, reading the configuration record; the booking interval is no wider than the registry's booking width, and the deadline is its upper bound plus the processing time |
-| Fold | any party | spends the request and the registry state; the registration observer attests the inception evidence; the state script inserts the identifier and mints its active token; the holding is delivered to the checkpoint address with the initial datum; the approval is burned and the treasury is given the registration cost |
+| Book | Identity controller | Supplies the signed inception. The booking mint verifies the evidence and commits the initial checkpoint in the approved request. The configuration sets the booking interval and deadline. |
+| Fold | Independent folder | Reads the approved public request and registry state. The transaction inserts the identifier, delivers the committed checkpoint with its active token, burns the approval and pays the registration cost. |
 | Return | any party | after the deadline, spends the request, burns its approval and pays the refund address everything but the tip |
 | Book termination | any party | spends the convicted checkpoint's pending output, which the checkpoint validator releases only because exactly one termination approval of its registry and key is minted in the same transaction; the application mints that approval and places the request, reading the configuration record; no signature but the fee payer's |
 | Fold termination | any party | spends the request and the registry state; the state script marks the key terminal and the active token is burned with the approval; the treasury is given the request less the tip; there is no deadline |
@@ -124,11 +123,11 @@ on the page [the identities of this generation](../architecture/registry-identit
 
 ## Limits
 
-- One request is folded per transaction. The validators allow a transaction that folds a registration and a termination together and add up what it owes the treasury; the builders build one change per transaction.
+- The snapshot-based local journey folds one change at a time. On Koios, `ckeri registry fold` without `--pending` finds the booked requests on the chain and folds the greatest batch that fits, and a repeated `--pending` names exactly the requests to fold. The adapter reconstructs the state from public history. See [Singular's folding guide](https://lambdasistemi.github.io/singular/docs/folding-requests/) for the shared rules.
 - Booking does not check the premium.
 - A registration of a terminal key is booked and returned after its deadline; the booking reads no registry, so it cannot be refused there. The builder refuses the fold of such a request from a list of terminated keys its caller supplies; the registry's insertion is what refuses it on the ledger.
 - Nothing on chain binds the application's minimum ADA to the checkpoint validator's; the terms set both from one value and the derivation refuses terms where they differ.
+- `ckeri registry deploy` refuses, before any transaction and by name, a premium that cannot fund the output that pays it: the premium must be at least the ledger's minimum for that output under the node's protocol parameters and at least one lovelace, so a premium of zero is refused also where the ledger asks nothing of an output, and a rotation's payment always comes from the checkpoint's debit alone. The refusal (`premium-below-output-minimum`) states the premium given and the minimum required. The validators cannot check this, because a script cannot read the protocol parameters, and a rotation never tops the payment up from its payer: a builder whose payee's own output needs more than the premium refuses with the same two amounts.
 - The foreign-registry rows of the Lean are refused here at the lookup of the configuration record, which exists only for a registry whose state policy was checked at its genesis; the Lean refuses them at its explicit policy clause. The verdicts are the same.
 - Premises the Lean states and does not prove: the termination approval's preimage collides with nothing else, and the checkpoint validator realizes the checkpoint model.
 - Checkpoint migration, introduced for the deployed generation, is not part of the registry generation; a new contract generation means new registrations.
-- `ckeri register`, `advance`, `freeze` and `top-up` stay on the deployed preprod generation until [#356](https://github.com/lambdasistemi/cardano-keri/issues/356).

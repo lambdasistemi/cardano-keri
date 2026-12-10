@@ -5,10 +5,9 @@ Description : #257 RED — registration's current-state reads flow through the a
 Proves RQ-257-08 (registration obtains its current-state inputs through one
 selected algebra interpreter) and DATA-INV-257-04 (every
 'Cardano.KERI.ChainQuery.Registration.RegistrationSnapshot' value belongs to
-the same program result; no ambient query fills a missing field). The board
-read is conditional exactly as today's preflight ("skip the board read when
-no witnesses are declared"); this proof shows that branch is still
-expressed inside the one composed program, not as a second query outside it.
+the same program result; no ambient query fills a missing field). Every
+optional read is expressed inside the one composed program, not as a second
+query outside it.
 -}
 module Cardano.KERI.ChainQuery.RegistrationWiringSpec (spec) where
 
@@ -24,7 +23,6 @@ import Cardano.KERI.ChainQuery.Registration (
     runRegistrationSnapshot,
  )
 import Cardano.KERI.ChainQuery.Types (
-    BoardLocator (..),
     ChainAssetUtxo (..),
     ChainQueryError (..),
     ChainReference (..),
@@ -32,7 +30,7 @@ import Cardano.KERI.ChainQuery.Types (
     CheckpointLocator (..),
     ColdOr (Cold, Populated),
     QuerySnapshot (..),
-    QuerySource (SourceKoios, SourceLocal),
+    QuerySource (SourceLocal, SourceProvider),
     SnapshotConsistency (AtomicLocal, LegacySequential),
  )
 import Codec.Binary.Bech32 qualified as Bech32
@@ -47,14 +45,13 @@ import Test.Hspec (Spec, describe, it, shouldBe)
 
 spec :: Spec
 spec = describe "Cardano.KERI.ChainQuery.Registration (#257 S257-3)" $ do
-    it "composes checkpoint + board + references + payer + watermark in one program (RQ-257-08)" $ do
+    it "composes checkpoint + references + payer + watermark in one program (RQ-257-08)" $ do
         callLog <- newIORef []
         let interpreter = loggingInterpreter callLog
             request =
                 RegistrationQueryRequest
                     { registrationQueryCheckpointLocator = testCheckpointLocator
                     , registrationQueryAid = testAid
-                    , registrationQueryBoardLocator = Just testBoardLocator
                     , registrationQueryReferenceHashes = [canonicalHashHex 0x02, canonicalHashHex 0x03]
                     , registrationQueryPayerAddresses = [canonicalAddress 0x04]
                     }
@@ -65,31 +62,15 @@ spec = describe "Cardano.KERI.ChainQuery.Registration (#257 S257-3)" $ do
         calls <- readIORef callLog
         reverse calls
             `shouldBe` [ "currentCheckpoint"
-                       , "boardCatalog"
                        , "referenceScripts"
                        , "payerUtxos"
                        , "storeWatermark"
                        ]
 
-    it "skips the board read inside the same program when no board locator is requested (DATA-INV-257-04)" $ do
-        callLog <- newIORef []
-        let interpreter = loggingInterpreter callLog
-            request =
-                RegistrationQueryRequest
-                    { registrationQueryCheckpointLocator = testCheckpointLocator
-                    , registrationQueryAid = testAid
-                    , registrationQueryBoardLocator = Nothing
-                    , registrationQueryReferenceHashes = [canonicalHashHex 0x02]
-                    , registrationQueryPayerAddresses = [canonicalAddress 0x04]
-                    }
-        _ <- runChainQuery interpreter (registrationSnapshotProgram request)
-        calls <- readIORef callLog
-        reverse calls `shouldBe` ["currentCheckpoint", "referenceScripts", "payerUtxos", "storeWatermark"]
-
     it "runRegistrationSnapshot exposes the real interpreter's own non-degenerate source/consistency/watermark for both local and Koios shapes (INV-257-CONSISTENCY, DATA-INV-257-03)"
         $ forM_
             [ (SourceLocal, AtomicLocal, Populated (ChainWatermark 42 "aaaa"))
-            , (SourceKoios, LegacySequential, Populated (ChainWatermark 99 "bbbb"))
+            , (SourceProvider, LegacySequential, Populated (ChainWatermark 99 "bbbb"))
             ]
         $ \(source, consistency, watermark) -> do
             callLog <- newIORef []
@@ -104,7 +85,6 @@ spec = describe "Cardano.KERI.ChainQuery.Registration (#257 S257-3)" $ do
                     RegistrationQueryRequest
                         { registrationQueryCheckpointLocator = testCheckpointLocator
                         , registrationQueryAid = testAid
-                        , registrationQueryBoardLocator = Nothing
                         , registrationQueryReferenceHashes = []
                         , registrationQueryPayerAddresses = []
                         }
@@ -123,13 +103,12 @@ spec = describe "Cardano.KERI.ChainQuery.Registration (#257 S257-3)" $ do
                     callLog
                     (\_ -> pure (Left (DecodingFailure "reference-script hash mismatch")))
                     (loggedCall callLog "storeWatermark" (pure Cold))
-                    SourceKoios
+                    SourceProvider
                     LegacySequential
             request =
                 RegistrationQueryRequest
                     { registrationQueryCheckpointLocator = testCheckpointLocator
                     , registrationQueryAid = testAid
-                    , registrationQueryBoardLocator = Nothing
                     , registrationQueryReferenceHashes = [canonicalHashHex 0x02]
                     , registrationQueryPayerAddresses = [canonicalAddress 0x04]
                     }
@@ -165,7 +144,7 @@ spec = describe "Cardano.KERI.ChainQuery.Registration (#257 S257-3)" $ do
                         pure (Left (DecodingFailure "boom"))
                     )
                     (loggedCall rejectionLog "storeWatermark" (pure Cold))
-                    SourceKoios
+                    SourceProvider
                     LegacySequential
         rejectionResult <-
             runRegistrationSnapshot
@@ -193,7 +172,7 @@ spec = describe "Cardano.KERI.ChainQuery.Registration (#257 S257-3)" $ do
                         pure (Right [malformedReference])
                     )
                     (loggedCall callLog "storeWatermark" (pure Cold))
-                    SourceKoios
+                    SourceProvider
                     LegacySequential
         result <-
             runRegistrationSnapshot
@@ -212,7 +191,6 @@ spec = describe "Cardano.KERI.ChainQuery.Registration (#257 S257-3)" $ do
         RegistrationQueryRequest
             { registrationQueryCheckpointLocator = testCheckpointLocator
             , registrationQueryAid = testAid
-            , registrationQueryBoardLocator = Nothing
             , registrationQueryReferenceHashes = []
             , registrationQueryPayerAddresses = []
             }
@@ -253,13 +231,6 @@ testCheckpointLocator =
         , checkpointLocatorAddress = canonicalAddress 0x00
         }
 
-testBoardLocator :: BoardLocator
-testBoardLocator =
-    BoardLocator
-        { boardLocatorPolicyId = canonicalHashHex 0x01
-        , boardLocatorAddress = canonicalAddress 0x01
-        }
-
 canonicalHashHex :: Word8 -> Text
 canonicalHashHex byte = TE.decodeUtf8 (convertToBase Base16 (BS.replicate 28 byte))
 
@@ -296,8 +267,6 @@ loggingInterpreterWith callLog referenceScriptsOp =
         (\_ _ -> loggedCall callLog "currentCheckpoint" (pure Nothing))
         (\_ -> loggedCall callLog "liveCheckpoints" (pure []))
         referenceScriptsOp
-        (\_ -> loggedCall callLog "boardCatalog" (pure []))
-        (\_ -> loggedCall callLog "boardCatalogWithOutputs" (pure []))
         (\_ -> loggedCall callLog "payerUtxos" (pure []))
         ( \_ ->
             loggedCall
@@ -313,5 +282,5 @@ loggingInterpreter callLog =
         callLog
         (\_ -> loggedCall callLog "referenceScripts" (pure []))
         (loggedCall callLog "storeWatermark" (pure Cold))
-        SourceKoios
+        SourceProvider
         LegacySequential

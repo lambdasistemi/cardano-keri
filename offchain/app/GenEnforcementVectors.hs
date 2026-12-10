@@ -1,6 +1,6 @@
 {- |
 Module      : Main
-Description : Enforcement vector generator (#116 Slice 2) — fixtures -> Aiken
+Description : Enforcement vector generator — fixtures -> Aiken
 
 Reads the committed keripy fixtures
 (@offchain\/test\/keri-fixtures\/fixtures\/*.json@) and emits a self-contained
@@ -21,10 +21,6 @@ dir @test\/keri-fixtures\/fixtures@, resolved from the offchain package root).
 -}
 module Main (main) where
 
-import Cardano.KERI.AID.CESR (
-    Primitive (..),
-    parsePrimitive,
- )
 import Cardano.KERI.AID.Checkpoint.Datum (
     KeyStateView (..),
  )
@@ -54,6 +50,10 @@ import Data.List (intercalate)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
+import KERI.CESR (
+    Primitive (..),
+    parsePrimitive,
+ )
 import Numeric (readHex)
 import System.Environment (getArgs)
 import Text.Read (readMaybe)
@@ -487,6 +487,9 @@ renderThreshold (Weighted clauses) =
     clause ws = "[" <> intercalate ", " (map weight ws) <> "]"
     weight (Weight num den) =
         "Weight { num: " <> show num <> ", den: " <> show den <> " }"
+    weight (GroupWeight (outerNum, outerDen) members) =
+        "Group { outer: " <> fraction outerNum outerDen <> ", members: [" <> intercalate ", " [fraction num den | (num, den) <- members] <> "] }"
+    fraction num den = "Fraction { num: " <> show num <> ", den: " <> show den <> " }"
 
 byteList :: [ByteString] -> String
 byteList xs = "[" <> intercalate ", " (map hexLit xs) <> "]"

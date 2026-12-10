@@ -1,5 +1,7 @@
 # Feature Specification: freeze a small identity end to end (#137)
 
+> Removed in #622: the historical V1 `ckeri freeze` and `ckeri advance --deposit`; the on-chain freeze-bond behaviour remains.
+
 **Feature branch**: `story/137-freeze-small`
 **Created**: 2026-07-27
 **Status**: Approved for implementation

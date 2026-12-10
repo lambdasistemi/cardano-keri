@@ -15,7 +15,6 @@ the Lean parameters, never read back from the code under test.
 -}
 module Cardano.KERI.AID.Checkpoint.DepositSpec (spec) where
 
-import Cardano.KERI.AID.CESR (qb64Aid)
 import Cardano.KERI.AID.Checkpoint.Advance (AdvanceEvidence (..))
 import Cardano.KERI.AID.Checkpoint.AdvanceSpec (AdvCase (..), advCase)
 import Cardano.KERI.AID.Checkpoint.Datum (
@@ -63,6 +62,8 @@ import Data.ByteString qualified as BS
 import Data.ByteString.Char8 qualified as BC
 import Data.Either (isRight)
 import Data.Maybe (fromMaybe)
+import KERI.CESR (qb64Aid)
+import KERI.CESR.Qualified (codeD, qualify)
 import PlutusCore.Data (Data (..))
 import Test.Hspec (
     Spec,
@@ -120,7 +121,7 @@ liveMarked c poisoned frozen toppedUp sn =
         , lvToppedUp = toppedUp
         , lvKeys =
             KeyMaterial
-                { kmCurKeys = acIcpKeys c
+                { kmCurKeys = map (qualify codeD) (acIcpKeys c)
                 , kmCurThreshold = Unweighted 2
                 , kmNextKeys = scNextKeys (acSpent c)
                 , kmNextThreshold = scNextThreshold (acSpent c)
@@ -153,7 +154,7 @@ successorWith c frozen refund born aid =
         , lvToppedUp = False
         , lvKeys =
             KeyMaterial
-                { kmCurKeys = cdCurKeys created
+                { kmCurKeys = map (qualify codeD) (cdCurKeys created)
                 , kmCurThreshold = cdCurThreshold created
                 , kmNextKeys = cdNextKeys created
                 , kmNextThreshold = cdNextThreshold created

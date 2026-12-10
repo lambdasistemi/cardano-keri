@@ -5,14 +5,14 @@
 
 {- |
 Module      : Cardano.KERI.ChainQuery.Interpreter
-Description : Interpreter values and program execution (#257 FUN-257-RUN)
+Description : Interpreter values and program execution
 
 'ChainQueryInterpreter' is the only execution authority a
-'Cardano.KERI.ChainQuery.Program.ChainQuery' program ever receives
-(INV-257-PROVIDER): 'runChainQuery' selects no provider itself and never
+'Cardano.KERI.ChainQuery.Program.ChainQuery' program ever receives.
+'runChainQuery' selects no provider itself and never
 falls through to another interpreter on an unsupported operation.
 
-DATA-INV-257-01 (NOTE-025): 'ChainQueryInterpreter' is ABSTRACT here. Neither
+'ChainQueryInterpreter' is ABSTRACT here. Neither
 its data constructor nor its operation labels are exported, so an external
 caller cannot use the raw constructor, record construction or update,
 explicit-field or @NamedFieldPuns@ destructuring, or positional matching to
@@ -50,8 +50,6 @@ import Cardano.KERI.ChainQuery.Program (
  )
 import Cardano.KERI.ChainQuery.Types (
     ActiveCheckpoint,
-    BoardEntry,
-    BoardLocator,
     ChainAssetUtxo,
     ChainQueryError,
     ChainReference,
@@ -69,8 +67,8 @@ import Data.Text (Text)
 {- | One provider's answer to every operation in
 'Cardano.KERI.ChainQuery.Program.ChainQueryF', plus its fixed provenance and
 consistency claim. The local constructor accepts the existing transaction
-runner and store identity required by @Indexer.Query.Tx@; the Koios
-constructor is the only query-algebra boundary accepting Koios URL or token
+runner and store identity required by @Indexer.Query.Tx@; the remote-provider
+constructor is the only query-algebra boundary accepting a remote provider's URL or token
 settings (that construction lives in each interpreter's own module, not
 here).
 -}
@@ -81,10 +79,6 @@ data ChainQueryInterpreter effect = ChainQueryInterpreter
         CheckpointLocator -> effect (Either ChainQueryError [ActiveCheckpoint])
     , interpretReferenceScripts ::
         [Text] -> effect (Either ChainQueryError [ChainReference])
-    , interpretBoardCatalog ::
-        BoardLocator -> effect (Either ChainQueryError [BoardEntry])
-    , interpretBoardCatalogWithOutputs ::
-        BoardLocator -> effect (Either ChainQueryError [(BoardEntry, ChainAssetUtxo)])
     , interpretPayerUtxos ::
         [Text] -> effect (Either ChainQueryError [ChainAssetUtxo])
     , interpretOutputAt ::
@@ -95,7 +89,7 @@ data ChainQueryInterpreter effect = ChainQueryInterpreter
     , interpreterConsistency :: !SnapshotConsistency
     }
 
-{- | Assemble one provider's interpreter (DATA-INV-257-01, NOTE-025). This is
+{- | Assemble one provider's interpreter. This is
 the ONLY way to build a 'ChainQueryInterpreter': the type is abstract, so this
 module exports neither its constructor nor its field labels, and an external
 caller therefore cannot reach the raw constructor or use record
@@ -113,8 +107,6 @@ chainQueryInterpreter ::
     (CheckpointLocator -> Text -> effect (Either ChainQueryError (Maybe ActiveCheckpoint))) ->
     (CheckpointLocator -> effect (Either ChainQueryError [ActiveCheckpoint])) ->
     ([Text] -> effect (Either ChainQueryError [ChainReference])) ->
-    (BoardLocator -> effect (Either ChainQueryError [BoardEntry])) ->
-    (BoardLocator -> effect (Either ChainQueryError [(BoardEntry, ChainAssetUtxo)])) ->
     ([Text] -> effect (Either ChainQueryError [ChainAssetUtxo])) ->
     (OutputLocator -> effect (Either ChainQueryError ChainAssetUtxo)) ->
     effect (Either ChainQueryError (ColdOr ChainWatermark)) ->
@@ -123,7 +115,7 @@ chainQueryInterpreter ::
     ChainQueryInterpreter effect
 chainQueryInterpreter = ChainQueryInterpreter
 
-{- | The interpreter's own fixed provenance (DATA-INV-257-03). Provided as an
+{- | The interpreter's own fixed provenance. Provided as an
 explicit accessor because the type is abstract and @NoFieldSelectors@
 suppresses every generated selector; unlike the operation fields, reading
 provenance performs no effect, so exposing it opens no bypass.
@@ -131,15 +123,15 @@ provenance performs no effect, so exposing it opens no bypass.
 interpreterSource :: ChainQueryInterpreter effect -> QuerySource
 interpreterSource ChainQueryInterpreter{interpreterSource = source} = source
 
-{- | The interpreter's own fixed consistency claim (INV-257-CONSISTENCY). See
+{- | The interpreter's own fixed consistency claim. See
 'interpreterSource' for why this is an explicit accessor and why it is safe.
 -}
 interpreterConsistency :: ChainQueryInterpreter effect -> SnapshotConsistency
 interpreterConsistency ChainQueryInterpreter{interpreterConsistency = consistency} =
     consistency
 
-{- | Execute a whole program with only the supplied interpreter
-(FUN-257-RUN). Selects no provider; short-circuits on the first
+{- | Execute a whole program with only the supplied interpreter.
+Selects no provider; short-circuits on the first
 'ChainQueryError' — via 'ExceptT' over the target effect — without invoking
 any later operation.
 -}
@@ -156,8 +148,6 @@ runChainQuery interpreter program =
         { interpretCurrentCheckpoint
         , interpretLiveCheckpoints
         , interpretReferenceScripts
-        , interpretBoardCatalog
-        , interpretBoardCatalogWithOutputs
         , interpretPayerUtxos
         , interpretOutputAt
         , interpretStoreWatermark
@@ -170,10 +160,6 @@ runChainQuery interpreter program =
             ExceptT (interpretLiveCheckpoints locator) >>= k
         ReferenceScripts hashes k ->
             ExceptT (interpretReferenceScripts hashes) >>= k
-        BoardCatalog locator k ->
-            ExceptT (interpretBoardCatalog locator) >>= k
-        BoardCatalogWithOutputs locator k ->
-            ExceptT (interpretBoardCatalogWithOutputs locator) >>= k
         PayerUtxos addrs k ->
             ExceptT (interpretPayerUtxos addrs) >>= k
         OutputAt locator k ->
@@ -181,11 +167,11 @@ runChainQuery interpreter program =
         StoreWatermark k ->
             ExceptT interpretStoreWatermark >>= k
 
-{- | The ONE snapshot runner (DAT-257-RESULT): a program's result plus the
+{- | The ONE snapshot runner: a program's result plus the
 watermark, source, and consistency envelope.
 
-A-262-02 (NOTE-003, A-001 ruling 1) — what this replaced, and why the
-replacement is a deletion rather than a warning. Until now this module also
+What this replaced, and why the replacement is a deletion rather than a warning:
+this module once also
 exported a runner accepting any @'ChainQuery' a@, which appended
 'Cardano.KERI.ChainQuery.Program.storeWatermark' to every program it was
 handed. For a program that can reject its own argument eagerly — which is
@@ -210,8 +196,7 @@ Behaviour:
   * the watermark is composed INSIDE the caller's failure channel rather
     than appended outside it, so an operation failure or a post-acquisition
     resolution failure does not read a watermark either. This is the shape
-    'Cardano.KERI.ChainQuery.Registration.runRegistrationSnapshot' has used
-    since NOTE-021\/A-006;
+    'Cardano.KERI.ChainQuery.Registration.runRegistrationSnapshot' has used;
   * for a program that RESOLVES, the watermark is still read LAST, in the
     same composed 'ChainQuery' value — so the local interpreter's
     one-store-transaction guarantee and the 'AtomicLocal' claim are

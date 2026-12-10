@@ -1,0 +1,25 @@
+# Advance: rotate the identifier's keys
+
+Sources: `docs/user/registry-journey.md` "Rotate and read again"; the usage `ckeri registry advance` prints when it is refused for a missing setting (the registry commands have no help text). Not exercised in the #452 demo run; the statements below are the guide's and the help's, nothing more.
+
+**Signs and spends.** One transaction from the funded Cardano wallet that pays for submission. The **signed KERI rotation** authorises the change; the Cardano wallet does not. The rotation is made with the person's KERI tool (not by `ckeri`); with the required receipts, the person exports the full inception and the rotation together (`registry-journey.md`).
+
+## Before
+
+- The identifier is registered (a checkpoint exists: `journey-read.md`).
+- The rotation export file has the inception and the rotation, with the required receipts. The provider must serve the transaction that produced the live checkpoint.
+- Every registry's rotations require joint witness confirmation under the creation-time fault bound (`AGENTS.md`): a rotation lacking the outgoing witnesses' signatures is refused.
+- `singular.json` (written by `demo-settings` in the demo, or by hand from those keys elsewhere (`references/config.md`)): `koios-url`, `network-magic`, `state-token`, and `blueprint` only when it is not the demo shell's own. The person's own notes, not a file of the skill: the identifier (`--aid`) and the controller's vault file (`--vault`).
+
+## Command
+
+```bash
+"$ckeri" registry advance --koios-url "$KOIOS_URL" --network-time "$NETWORK_TIME" --network-magic 42 \
+  --blueprint "$BLUEPRINT" --state-token "$STATE_TOKEN" \
+  --vault "$CONTROLLER_VAULT" --passphrase-fd 3 \
+  --aid "$AID" --rotation-export "$ROTATION_EXPORT" 3<"$PASSPHRASE_FILE"
+```
+
+## Prints and checks
+
+A JSON receipt with `checkpoint-spent` (the old output) and `checkpoint-output` (the successor). They must differ. Read the checkpoint again (`journey-read.md`): `checkpoint-output` equals the receipt's, `links: complete`, the identifier is unchanged, the sequence and current keys advanced (`registry-journey.md`). The registry commands have no node-socket route; the Koios provider must serve the writer history this advance needs.

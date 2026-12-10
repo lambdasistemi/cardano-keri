@@ -22,6 +22,19 @@ export function checkSystemPage(html) {
     assert($('system-next').disabled);$('system-prev').click();assert.equal(w.CKS.snapshot().cursor,trace.cells.length-1);
     $('system-next').click();assert(equal(w.CKS.snapshot().state,trace.final));
   }
+  const firstProtected = w.CKS.corpus.traces.length;
+  pick(firstProtected);
+  for (let i=0; i<3; i++) $('system-next').click();
+  assert.equal(w.CKS.snapshot().state.aids[0].state.present.l.sn, 2, 'protected handover and second rotation');
+  $('system-bound').value = '9007199254740992';
+  $('system-bound').dispatchEvent(new w.Event('change'));
+  assert.equal(w.CKS.snapshot().state.maxEquivocators, '9007199254740992');
+  assert.equal(w.CKS.snapshot().cursor, 0);
+  $('system-next').click(); $('system-next').click();
+  assert.equal(w.CKS.snapshot().last.result.error, 'checkpoint-rotation-writer-mismatch');
+  pick(firstProtected + 1);
+  $('system-next').click(); $('system-next').click();
+  assert.equal(w.CKS.snapshot().last.result.error, 'checkpoint-rotation-writer-mismatch');
   pick(0);$('system-try').click();assert.equal(w.CKS.snapshot().state.aids.length,1,'try actual registration');
   $('system-command').value='{"local":{"aid":11,"now":0,"action":{"register":{"refund":1,"pool0":0}}}}';
   $('system-try').click();assert(/refused: checkpoint-registration-receipt-required/.test($('system-result').textContent));

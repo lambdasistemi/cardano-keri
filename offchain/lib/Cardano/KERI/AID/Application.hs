@@ -23,15 +23,14 @@ module Cardano.KERI.AID.Application (
     -- * Token names
     stateTokenName,
     activeTokenName,
-    configurationTokenName,
-    registrationApprovalName,
     terminationApprovalName,
-    initialDatumHash,
 
     -- * The records of the application address
     ApplicationParameters (..),
     RegistrationData (..),
     HeldDatum (..),
+    configurationParameters,
+    configurationRecord,
     heldDatumData,
 
     -- * The operations of the application
@@ -43,13 +42,6 @@ module Cardano.KERI.AID.Application (
     -- * The registry's state script
     stateProgram,
     statePolicy,
-    stateDatumData,
-    StateMint (..),
-    stateMintData,
-    Change (..),
-    stateSpendData,
-    activeLeaf,
-    terminalLeaf,
 
     -- * Plutus Data shared by the encoders
     addressData,
@@ -63,6 +55,7 @@ import Cardano.KERI.AID.Checkpoint.Datum (blake2b_256)
 import Cardano.KERI.AID.Migration.Types (canonicalCborData)
 import Data.ByteString (ByteString)
 import Data.Proxy (Proxy (..))
+import Numeric.Natural (Natural)
 import PlutusCore.Data (Data (..))
 
 {- | The identity of a registry: the policy of its state script and the name of
@@ -142,35 +135,6 @@ activeTokenName :: RegistryIdentity -> ByteString -> ByteString
 activeTokenName registry key =
     roleName (Constr 1 [registryIdentityData registry, B key])
 
--- | The name of the token of the configuration record (preimage constructor 2).
-configurationTokenName :: RegistryIdentity -> ByteString
-configurationTokenName registry =
-    roleName (Constr 2 [registryIdentityData registry])
-
-{- | The hash of a holding's initial datum, as the registration approval commits
-it.
--}
-initialDatumHash :: Data -> ByteString
-initialDatumHash = blake2b_256 . canonicalCborData
-
-{- | The name of the approval of a registration under the application policy
-(preimage constructor 3): the registry, the key, the address the holding sits
-at, the hash of its initial datum and the deposit it holds.
--}
-registrationApprovalName ::
-    RegistryIdentity -> ByteString -> PlutusAddress -> Data -> Integer -> ByteString
-registrationApprovalName registry key holdingAddress initialDatum deposit =
-    roleName
-        ( Constr
-            3
-            [ registryIdentityData registry
-            , B key
-            , addressData holdingAddress
-            , B (initialDatumHash initialDatum)
-            , I deposit
-            ]
-        )
-
 {- | The name of the approval of a termination (preimage constructor 4): the
 registry and the key.
 -}
@@ -215,23 +179,15 @@ data HeldDatum
       Configuration !ApplicationParameters !Credential
     | -- | A booked request.
       Registration !RegistrationData
+    | JointConfiguration !ApplicationParameters !Credential !Natural
     deriving stock (Eq, Show)
 
 heldDatumData :: HeldDatum -> Data
 heldDatumData = \case
     Configuration parameters checkpoint ->
-        Constr
-            0
-            [ Constr
-                0
-                [ I (registrationCost parameters)
-                , I (minimumTip parameters)
-                , I (processTime parameters)
-                , I 0
-                , I (bookingWidth parameters)
-                ]
-            , credentialData checkpoint
-            ]
+        Constr 0 [parametersData parameters, credentialData checkpoint]
+    JointConfiguration parameters checkpoint bound ->
+        Constr 2 [parametersData parameters, credentialData checkpoint, I (toInteger bound)]
     Registration request ->
         Constr
             1
@@ -249,6 +205,10 @@ heldDatumData = \case
                 , I (requestReclaimEnd request)
                 ]
             ]
+
+parametersData :: ApplicationParameters -> Data
+parametersData parameters =
+    Constr 0 [I (registrationCost parameters), I (minimumTip parameters), I (processTime parameters), I 0, I (bookingWidth parameters)]
 
 -- ---------------------------------------------------------
 -- The operations of the application
@@ -311,61 +271,17 @@ statePolicy :: ByteString -> ByteString -> ByteString
 statePolicy template applicationPolicy =
     digest (Proxy @Blake2b_224) ("\x03" <> stateProgram template applicationPolicy)
 
--- | The datum of the state output: the root of the registry's keys.
-stateDatumData :: ByteString -> Data
-stateDatumData root = Constr 0 [B root]
+{- | The parameters a registry's configuration record carries, read back from its datum: the inverse of the datum 'heldDatumData' writes for a
+configuration. Anything else is not a configuration.
+-}
+configurationParameters :: Data -> Maybe ApplicationParameters
+configurationParameters = fmap fst . configurationRecord
 
--- | The redeemer of the state policy.
-data StateMint
-    = -- | The genesis of the registry named from the seed.
-      Genesis !OutputReference
-    | -- | A mint that belongs to a fold.
-      Folded
-    deriving stock (Eq, Show)
-
-stateMintData :: StateMint -> Data
-stateMintData = \case
-    Genesis seed -> Constr 0 [outputReferenceData seed]
-    Folded -> Constr 1 []
-
--- | A change a fold folds into the state: a registration or a termination.
-data Change
-    = Register
-        { changeRequest :: !OutputReference
-        , changeKey :: !ByteString
-        , changeHolding :: !Integer
-        , changeDeposit :: !Integer
-        , changeProof :: ![Data]
-        -- ^ the steps of the registry's insertion proof for the key; empty for an empty registry
-        }
-    | {- | The termination of a present key: the request that carries its
-      approval and its active token, the key, and the steps of the proof that
-      shows the key present.
-      -}
-      Terminate !OutputReference !ByteString ![Data]
-    deriving stock (Eq, Show)
-
--- | The redeemer of the state output: the seed that names the registry and the changes.
-stateSpendData :: OutputReference -> [Change] -> Data
-stateSpendData seed changes =
-    Constr 0 [outputReferenceData seed, List (map changeData changes)]
-  where
-    changeData (Register request key holding deposit proof) =
-        Constr
-            0
-            [ outputReferenceData request
-            , B key
-            , I holding
-            , I deposit
-            , List proof
-            ]
-    changeData (Terminate request key proof) =
-        Constr 1 [outputReferenceData request, B key, List proof]
-
--- | The leaf the registry binds to a registered key.
-activeLeaf :: ByteString
-activeLeaf = "\x01"
-
--- | The leaf the registry binds to a terminated key.
-terminalLeaf :: ByteString
-terminalLeaf = "\x02"
+{- | The whole of a configuration record read back: its parameters and, for a protected registry, the bound on the historical witnesses that may sign
+conflicting rotations (the third field of the joint configuration). A record of the earlier form carries no bound.
+-}
+configurationRecord :: Data -> Maybe (ApplicationParameters, Maybe Natural)
+configurationRecord = \case
+    Constr 0 [Constr 0 [I cost, I tip, I process, I 0, I width], _] -> Just (ApplicationParameters cost tip process width, Nothing)
+    Constr 2 [Constr 0 [I cost, I tip, I process, I 0, I width], _, I bound] | bound >= 0 -> Just (ApplicationParameters cost tip process width, Just (fromInteger bound))
+    _ -> Nothing

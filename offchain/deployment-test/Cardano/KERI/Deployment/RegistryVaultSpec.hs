@@ -15,21 +15,43 @@ The words of a refusal that belongs to the vault or to the passphrase are those 
 @singular@ modules render, obtained here by calling them; the words of a refusal that belongs
 to the choice of a key source are spelled here.
 -}
-module Cardano.KERI.Deployment.RegistryVaultSpec (spec) where
+module Cardano.KERI.Deployment.RegistryVaultSpec (
+    spec,
+    terminalSpec,
+    Outcome (..),
+    inTwoDirectories,
+    lockedPath,
+    runIn,
+    descriptorHolding,
+    lineOn,
+    release,
+    withVariable,
+    developmentMagic,
+    zeroLine,
+    commandBoundary,
+    runCaptured,
+    withBooking,
+    sealed,
+    vaultFileIn,
+    keyA,
+    envelopeOf,
+    rightPassphrase,
+) where
 
 import Cardano.Crypto.DSIGN (Ed25519DSIGN, SignKeyDSIGN)
 import Cardano.Crypto.DSIGN.Class (rawDeserialiseSignKeyDSIGN, rawSerialiseSignKeyDSIGN)
-import Cardano.KERI.Deployment.NodeSocketRuntime (KeySource (..), NodeAccess (..), RegistryOpener, keySourceEnvelope)
+import Cardano.KERI.Deployment.Registry.Chain (RegistryRuntime (..))
+import Cardano.KERI.Deployment.Registry.Command.Deploy
+import Cardano.KERI.Deployment.Registry.Command.Fold (RegistryFoldSettings (..), runRegistryFoldWith)
+import Cardano.KERI.Deployment.Registry.Command.Register (RegistryRegisterSettings (..), runRegistryRegisterWith)
+import Cardano.KERI.Deployment.Registry.Command.Return (RegistryReturnSettings (..), runRegistryReturnWith)
+import Cardano.KERI.Deployment.Registry.Write (resultKeysOf)
 import Cardano.KERI.Deployment.RegistryBookingChain
-import Cardano.KERI.Deployment.RegistryBookingCommand
-import Cardano.KERI.Deployment.RegistryChain (RegistryRuntime (..))
-import Cardano.KERI.Deployment.RegistryCommand
-import Cardano.KERI.Deployment.RegistryCommandSpec (capturing)
-import Cardano.KERI.Deployment.RegistryDeploy (Deployed (..))
 import Cardano.KERI.Deployment.RegistryDeploySpec (noFaults, walletAddress)
-import Cardano.KERI.Deployment.RegistryFiles (writeDeploymentFiles)
-import Cardano.KERI.Deployment.RegistryProvider (ProviderChoice (..))
+import Cardano.KERI.Deployment.RegistryTestSupport (Reached (..), Scripted, receiptField, scriptedDeployWriter, scriptedWriter, testKeyFile, testProvider)
+import Cardano.KERI.Deployment.RegistryTokenFixture (trapResolver, trapToken, worldResolver, worldToken)
 import Cardano.KERI.Deployment.TransactionRuntime (TransactionRuntime (..), signWithPaymentKey)
+import Cardano.KERI.TestSupport.Capture (runCaptured)
 import Cardano.Ledger.Address (Addr)
 import Control.Concurrent (threadDelay)
 import Control.Exception (IOException, bracket, finally, try)
@@ -41,11 +63,13 @@ import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
 import Data.ByteString.Char8 qualified as B8
 import Data.ByteString.Lazy qualified as BL
-import Data.Either (fromLeft, isRight)
-import Data.IORef (modifyIORef', newIORef, readIORef)
-import Data.List (isInfixOf)
-import Data.Maybe (fromJust)
+import Data.Either (isLeft, isRight)
+import Data.IORef (modifyIORef', newIORef, readIORef, writeIORef)
+import Data.List (intercalate, isInfixOf, isPrefixOf, isSuffixOf, sortOn)
+import Data.Maybe (fromJust, fromMaybe, isNothing)
+import Data.Text qualified as T
 import Paths_cardano_keri (getDataFileName)
+import Singular.CLI.FlagGroup (OpenedVault (..), Signer (..))
 import Singular.CLI.Passphrase (
     PassphraseRefusal (..),
     mkPassphrase,
@@ -53,6 +77,8 @@ import Singular.CLI.Passphrase (
     publicNetworks,
     renderPassphraseRefusal,
  )
+import Singular.CLI.Receipt (OutcomeClass (..), exitCodeOf)
+import Singular.CLI.Trace (noTraceRequest)
 import Singular.CLI.Vault (
     VaultRefusal (..),
     createVaultFile,
@@ -61,16 +87,20 @@ import Singular.CLI.Vault (
     sealVault,
     vaultWorkFactor,
  )
+import Singular.Registry.Wallet (walletSignKey)
 import System.Directory (createDirectory, listDirectory, removeFile, withCurrentDirectory)
-import System.Environment (getEnv, lookupEnv, setEnv, unsetEnv)
+import System.Environment (getEnv, getEnvironment, lookupEnv, setEnv, unsetEnv)
 import System.Exit (ExitCode (..))
 import System.FilePath (takeDirectory, takeFileName, (</>))
 import System.INotify (Event (..), EventVariety (..), addWatch, initINotify, killINotify)
-import System.IO (hClose, hPutStrLn, stderr, stdout)
+import System.IO (BufferMode (NoBuffering), hClose, hPutStrLn, hSetBinaryMode, hSetBuffering, stderr)
 import System.IO.Error (isPermissionError)
 import System.IO.Temp (withSystemTempDirectory)
 import System.Posix.Files (createNamedPipe, setFileMode)
-import System.Posix.IO (OpenMode (ReadWrite), closeFd, createPipe, defaultFileFlags, fdToHandle, openFd)
+import System.Posix.IO (OpenFileFlags (..), OpenMode (ReadWrite, WriteOnly), closeFd, createPipe, defaultFileFlags, dupTo, fdToHandle, openFd, stdError, stdInput, stdOutput)
+import System.Posix.Process (ProcessStatus (..), createSession, executeFile, forkProcess, getProcessStatus)
+import System.Posix.Signals (sigKILL, signalProcess)
+import System.Posix.Terminal (getSlaveTerminalName, openPseudoTerminal)
 import System.Posix.Types (Fd (..))
 import System.Timeout (timeout)
 import Test.Hspec
@@ -160,10 +190,6 @@ filesOf directory = takeDirectory directory </> "files"
 lockedPath :: FilePath -> String -> FilePath
 lockedPath directory name = filesOf directory </> "unreadable-" <> name
 
--- | The path of a vault that waits for ever for whoever reads it; the bytes are not used.
-unreadableVaultIn :: FilePath -> ByteString -> IO FilePath
-unreadableVaultIn directory _ = pure (directory </> "unreadable-vault")
-
 -- | Run an action with an environment variable set or unset, and restore it.
 withVariable :: String -> Maybe String -> IO a -> IO a
 withVariable name value action =
@@ -190,7 +216,7 @@ data Outcome = Outcome
     { outcomeCode :: ExitCode
     , outcomeOut :: String
     , outcomeErr :: String
-    , outcomeReached :: [NodeAccess]
+    , outcomeReached :: [Reached]
     , outcomeDirectory :: [FilePath]
     -- ^ the working directory after the command: the command is run in an empty one
     }
@@ -201,12 +227,12 @@ data Runner = Runner
     }
 
 -- | An opener that notes the access and never runs the command's use of it.
-noting :: IO (RegistryOpener, IO [NodeAccess])
+noting :: IO (Scripted, IO [Reached])
 noting = do
     reached <- newIORef []
     pure (\access _ -> modifyIORef' reached (access :), reverse <$> readIORef reached)
 
-runIn :: FilePath -> (RegistryOpener -> IO ()) -> IO Outcome
+runIn :: FilePath -> (Scripted -> IO ()) -> IO Outcome
 runIn directory command = do
     (opener, reachedBy) <- noting
     ran <- timeout 10_000_000 (withCurrentDirectory directory (runCaptured (command opener)))
@@ -214,11 +240,6 @@ runIn directory command = do
     reached <- reachedBy
     leftBehind <- listDirectory directory
     pure (Outcome code out err reached leftBehind)
-
-runCaptured :: IO () -> IO (ExitCode, String, String)
-runCaptured action = do
-    ((outcome, out), err) <- capturing stderr (capturing stdout (try @ExitCode action))
-    pure (fromLeft ExitSuccess outcome, out, err)
 
 -- | Four commands, none with a file it could read: every path they are given names a named pipe nobody writes to, so a command that reads one before it refuses never ends.
 runners :: [Runner]
@@ -233,16 +254,13 @@ runners =
     deploy directory given =
         runIn directory $ \opener ->
             runRegistryDeployWith
-                opener
+                (scriptedDeployWriter opener)
                 RegistryDeploySettings
-                    { rdNetworkMagic = givenMagic given
+                    { rdProvider = testProvider (givenMagic given)
                     , rdBlueprint = unreadable directory "blueprint"
-                    , rdProvider = ProviderChoice (Just "no-node.socket") Nothing Nothing Nothing
-                    , rdFundingAddress = "addr_test1unused"
-                    , rdSigningKeyFile = givenFile given
-                    , rdVault = givenVault given
-                    , rdPassphraseFd = givenDescriptor given
-                    , rdTimeoutSeconds = 5
+                    , rdSigner = signerOf given
+                    , rdConfirmTimeout = Nothing
+                    , rdTrace = noTraceRequest
                     , rdReferenceLovelace = Nothing
                     , rdReleaseIdentityOut = unreadable directory "identity"
                     , rdReferenceRecordOut = unreadable directory "record"
@@ -250,65 +268,50 @@ runners =
                     , rdMinimumTip = 500_000
                     , rdProcessTime = 90_000
                     , rdBookingWidth = 5_000
-                    , rdDeposit = 1_000_000_000
-                    , rdFreezeBond = 5_000_000
-                    , rdPremium = 2_000_000
                     , rdMinimumAda = 2_000_000
-                    , rdTerminationCarrier = 1_500_000
+                    , rdMaxEquivocators = 1
                     }
     register directory given =
         runIn directory $ \opener ->
             runRegistryRegisterWith
-                opener
+                (trapResolver "the command was refused before the registry was resolved")
+                (scriptedWriter opener)
                 RegistryRegisterSettings
-                    { rgNetworkMagic = givenMagic given
+                    { rgProvider = testProvider (givenMagic given)
                     , rgBlueprint = unreadable directory "blueprint"
-                    , rgProvider = ProviderChoice (Just "no-node.socket") Nothing Nothing Nothing
-                    , rgFundingAddress = "addr_test1unused"
-                    , rgSigningKeyFile = givenFile given
-                    , rgVault = givenVault given
-                    , rgPassphraseFd = givenDescriptor given
-                    , rgTimeoutSeconds = 5
-                    , rgReleaseIdentity = unreadable directory "identity"
-                    , rgReferenceRecord = unreadable directory "record"
+                    , rgSigner = signerOf given
+                    , rgConfirmTimeout = Nothing
+                    , rgTrace = noTraceRequest
+                    , rgRegistry = trapToken
                     , rgKliExport = unreadable directory "export"
                     , rgDeposit = Nothing
                     }
     fold directory given =
         runIn directory $ \opener ->
             runRegistryFoldWith
-                opener
+                (trapResolver "the command was refused before the registry was resolved")
+                (scriptedWriter opener)
                 RegistryFoldSettings
-                    { rfNetworkMagic = givenMagic given
+                    { rfProvider = testProvider (givenMagic given)
                     , rfBlueprint = unreadable directory "blueprint"
-                    , rfProvider = ProviderChoice (Just "no-node.socket") Nothing Nothing Nothing
-                    , rfFundingAddress = "addr_test1unused"
-                    , rfSigningKeyFile = givenFile given
-                    , rfVault = givenVault given
-                    , rfPassphraseFd = givenDescriptor given
-                    , rfTimeoutSeconds = 5
-                    , rfReleaseIdentity = unreadable directory "identity"
-                    , rfReferenceRecord = unreadable directory "record"
-                    , rfRequest = ""
-                    , rfSnapshot = unreadable directory "snapshot"
-                    , rfSnapshotOut = Nothing
-                    , rfPending = []
+                    , rfSigner = signerOf given
+                    , rfConfirmTimeout = Nothing
+                    , rfTrace = noTraceRequest
+                    , rfRegistry = trapToken
+                    , rfPending = ["00000000000000000000000000000000000000000000000000000000000000aa#0"]
                     }
     returned directory given =
         runIn directory $ \opener ->
             runRegistryReturnWith
-                opener
+                (trapResolver "the command was refused before the registry was resolved")
+                (scriptedWriter opener)
                 RegistryReturnSettings
-                    { rnNetworkMagic = givenMagic given
+                    { rnProvider = testProvider (givenMagic given)
                     , rnBlueprint = unreadable directory "blueprint"
-                    , rnProvider = ProviderChoice (Just "no-node.socket") Nothing Nothing Nothing
-                    , rnFundingAddress = "addr_test1unused"
-                    , rnSigningKeyFile = givenFile given
-                    , rnVault = givenVault given
-                    , rnPassphraseFd = givenDescriptor given
-                    , rnTimeoutSeconds = 5
-                    , rnReleaseIdentity = unreadable directory "identity"
-                    , rnReferenceRecord = unreadable directory "record"
+                    , rnSigner = signerOf given
+                    , rnConfirmTimeout = Nothing
+                    , rnTrace = noTraceRequest
+                    , rnRegistry = trapToken
                     , rnRequest = ""
                     }
 
@@ -343,10 +346,13 @@ working directory, and no passphrase was printed.
 -}
 refusedWith :: Runner -> String -> Outcome -> Expectation
 refusedWith runner cause outcome = do
-    (runnerName runner, outcomeCode outcome) `shouldBe` (runnerName runner, ExitFailure 1)
-    (runnerName runner, outcomeErr outcome) `shouldSatisfy` (\(_, err) -> cause `isInfixOf` err)
-    (runnerName runner, outcomeErr outcome) `shouldSatisfy` (\(_, err) -> commandBoundary `isInfixOf` err)
-    (runnerName runner, outcomeErr outcome) `shouldSatisfy` (\(_, err) -> zeroLine `isInfixOf` err)
+    (runnerName runner, outcomeCode outcome) `shouldBe` (runnerName runner, exitCodeOf ClientRefusal)
+    -- the refusal is the receipt on standard output: its reason names the cause and where it was made, and the zero spend is a field of its own
+    let reason = receiptField "reason" (outcomeOut outcome)
+    (runnerName runner, fmap (cause `isInfixOf`) reason) `shouldBe` (runnerName runner, Just True)
+    (runnerName runner, fmap (commandBoundary `isInfixOf`) reason) `shouldBe` (runnerName runner, Just True)
+    (runnerName runner, receiptField "spend" (outcomeOut outcome)) `shouldBe` (runnerName runner, Just zeroLine)
+    (runnerName runner, outcomeErr outcome) `shouldSatisfy` (\(_, err) -> not (cause `isInfixOf` err))
     (runnerName runner, outcomeReached outcome) `shouldBe` (runnerName runner, [])
     (runnerName runner, outcomeDirectory outcome) `shouldBe` (runnerName runner, [])
     -- every file the command is given is one nobody may read: a read of any would be an error that names it
@@ -364,29 +370,16 @@ withBooking world action = withSystemTempDirectory "registry-vault" $ \scratch -
     blueprint <- getEnv "KERI_CHECKPOINT_BLUEPRINT"
     export <- getDataFileName "deployment-test/fixtures/kli-export-single.cesr"
     let work = scratch </> "work"
-        identityFile = scratch </> "release-identity.json"
-        recordFile = scratch </> "reference-outputs.json"
     createDirectory work
-    written <-
-        writeDeploymentFiles
-            identityFile
-            recordFile
-            (deployedIdentity (worldDeployed world))
-            (deployedRecord (worldDeployed world))
-    either (fail . show) pure written
     action
         work
         RegistryRegisterSettings
-            { rgNetworkMagic = developmentMagic
+            { rgProvider = testProvider developmentMagic
             , rgBlueprint = blueprint
-            , rgProvider = ProviderChoice (Just "no-node.socket") Nothing Nothing Nothing
-            , rgFundingAddress = "addr_test1unused"
-            , rgSigningKeyFile = Nothing
-            , rgVault = Nothing
-            , rgPassphraseFd = Nothing
-            , rgTimeoutSeconds = 5
-            , rgReleaseIdentity = identityFile
-            , rgReferenceRecord = recordFile
+            , rgSigner = SignerKeyFile testKeyFile
+            , rgConfirmTimeout = Nothing
+            , rgTrace = noTraceRequest
+            , rgRegistry = worldToken world
             , rgKliExport = export
             , rgDeposit = Nothing
             }
@@ -407,7 +400,7 @@ data Probe = Probe
 produced for each transaction beside what the key file of the given key produces, and an action
 run inside the command before it signs.
 -}
-signingOpener :: World -> Addr -> FilePath -> IO () -> IO (RegistryOpener, IO [Probe], IO [NodeAccess])
+signingOpener :: World -> Addr -> FilePath -> IO () -> IO (Scripted, IO [Probe], IO [Reached])
 signingOpener world payer keyFile whileRunning = do
     reached <- newIORef []
     produced <- newIORef []
@@ -415,7 +408,7 @@ signingOpener world payer keyFile whileRunning = do
         ( \access use -> do
             modifyIORef' reached (access :)
             whileRunning
-            envelope <- keySourceEnvelope (naSigningKey access) >>= either fail pure
+            envelope <- envelopeOfSigner (reachedSigner access) >>= either fail pure
             fileEnvelope <- eitherDecodeFileStrict' keyFile >>= either fail pure
             let runtime = runtimeOf noFaults world
                 transactions = rtTransactions runtime
@@ -453,7 +446,7 @@ signedReadOnly vaultBytes leak = do
         vault <- vaultFileIn work vaultBytes
         descriptor <- descriptorHolding rightPassphrase
         (opener, producedBy, _) <- signingOpener world walletAddress keyFile (leak work >> leak temporary)
-        let command = runRegistryRegisterWith opener settings{rgVault = Just vault, rgPassphraseFd = Just descriptor}
+        let command = runRegistryRegisterWith (worldResolver world) (scriptedWriter opener) settings{rgSigner = SignerVault vault (Just descriptor)}
         outcome <-
             ( do
                 setFileMode temporary 0o555
@@ -487,7 +480,7 @@ signedWatched vaultBytes leak = do
             vault <- vaultFileIn work vaultBytes
             descriptor <- descriptorHolding rightPassphrase
             (opener, producedBy, _) <- signingOpener world walletAddress keyFile (leak barrierName work >> leak barrierName temporary)
-            let command = runRegistryRegisterWith opener settings{rgVault = Just vault, rgPassphraseFd = Just descriptor}
+            let command = runRegistryRegisterWith (worldResolver world) (scriptedWriter opener) settings{rgSigner = SignerVault vault (Just descriptor)}
             notify <- initINotify
             seen <- newIORef []
             let record directory = \case
@@ -533,7 +526,7 @@ spec = describe "#553 the registry commands sign with a wallet vault" $ beforeAl
                     (opener, producedBy, _) <- signingOpener world walletAddress keyFile printing
                     (code, out, err) <-
                         withCurrentDirectory work $
-                            runCaptured (runRegistryRegisterWith opener settings{rgVault = Just vault, rgPassphraseFd = Just descriptor})
+                            runCaptured (runRegistryRegisterWith (worldResolver world) (scriptedWriter opener) settings{rgSigner = SignerVault vault (Just descriptor)})
                     (code, err) `shouldBe` (ExitSuccess, err)
                     produced <- producedBy
                     not (null produced) `shouldBe` True
@@ -571,14 +564,14 @@ spec = describe "#553 the registry commands sign with a wallet vault" $ beforeAl
                 (opener, _, reachedBy) <- signingOpener world walletAddress keyFile (pure ())
                 _ <-
                     withCurrentDirectory work $
-                        runCaptured (runRegistryRegisterWith opener settings{rgVault = Just vault, rgPassphraseFd = Just descriptor})
+                        runCaptured (runRegistryRegisterWith (worldResolver world) (scriptedWriter opener) settings{rgSigner = SignerVault vault (Just descriptor)})
                 reached <- reachedBy
                 length reached `shouldBe` 1
                 forM_ reached $ \access -> do
-                    case naSigningKey access of
-                        KeyEnvelope _ -> pure ()
+                    case reachedSigner access of
+                        SignerVaultOpened _ -> pure ()
                         other -> expectationFailure ("the vault key took the shape of " <> show other)
-                    show access `shouldSatisfy` ("KeyEnvelope <signing key>" `isInfixOf`)
+                    show access `shouldSatisfy` ("SignerVaultOpened (OpenedVault " `isInfixOf`)
                     show access `shouldSatisfy` (not . (B8.unpack (convertToBase Base16 (rawSerialiseSignKeyDSIGN keyA)) `isInfixOf`))
                     show access `shouldSatisfy` (not . (vault `isInfixOf`))
         it "creates no file while it signs, not even one it removes before it ends or whose write fails unheard: the working directory and the temporary directory are watched" $ \(bytesA, _) -> do
@@ -609,8 +602,11 @@ spec = describe "#553 the registry commands sign with a wallet vault" $ beforeAl
             it ("catches a write of a file in the " <> name <> " directory that is removed before the end: the same run fails") $ \(bytesA, _) -> do
                 (outcome, _) <- signedReadOnly bytesA (leakInto name)
                 case outcome of
+                    -- the write is refused by the read-only directory inside the write: the command ends as the receipt of a refusal that names it
                     Left failure -> isPermissionError failure `shouldBe` True
-                    Right (code, _, _) -> expectationFailure ("the write was not caught, the command ended " <> show code)
+                    Right (code, out, _) -> do
+                        code `shouldBe` exitCodeOf ClientRefusal
+                        fmap ("ermission denied" `isInfixOf`) (receiptField "reason" out) `shouldBe` Just True
         it "has files whose reader waits for ever: the check of a refusal before any read means something here" $ \_ ->
             inTwoDirectories $ \directory _ -> do
                 outcome <- timeout 1_000_000 (BS.readFile (lockedPath directory "key"))
@@ -621,39 +617,9 @@ spec = describe "#553 the registry commands sign with a wallet vault" $ beforeAl
                 let keyFile = work </> "payment.skey"
                 BL.writeFile keyFile (encode (envelopeOf keyA))
                 (opener, _, reachedBy) <- signingOpener world walletAddress keyFile (pure ())
-                _ <- withCurrentDirectory work $ runCaptured (runRegistryRegisterWith opener settings{rgSigningKeyFile = Just keyFile})
+                _ <- withCurrentDirectory work $ runCaptured (runRegistryRegisterWith (worldResolver world) (scriptedWriter opener) settings{rgSigner = SignerKeyFile keyFile})
                 reached <- reachedBy
-                map naSigningKey reached `shouldBe` [KeyFile keyFile]
-    describe "exactly one key source" $ do
-        forM_ runners $ \runner -> describe (runnerName runner) $ do
-            let refuse label cause arrange =
-                    it ("refuses " <> label <> " by name, before any file is read and before the opener") $ \(bytesA, _) ->
-                        inTwoDirectories $ \directory vaults -> do
-                            (given, finally') <- arrange vaults bytesA
-                            outcome <- runClean runner directory given
-                            void finally'
-                            refusedWith runner cause outcome
-            refuse "a key file and a vault together" "key-source-both" $ \vaults bytesA -> do
-                vault <- unreadableVaultIn vaults bytesA
-                descriptor <- descriptorHolding rightPassphrase
-                pure (Given developmentMagic (Just (vaults </> "unreadable-key")) (Just vault) (Just descriptor), release descriptor)
-            refuse "no key source" "key-source-neither" $ \_ _ ->
-                pure (Given developmentMagic Nothing Nothing Nothing, pure ())
-            refuse "a vault with no passphrase source" "vault-without-passphrase" $ \vaults bytesA -> do
-                vault <- unreadableVaultIn vaults bytesA
-                pure (Given developmentMagic Nothing (Just vault) Nothing, pure ())
-            refuse "a passphrase descriptor beside a key file" "passphrase-fd-without-vault" $ \vaults _ -> do
-                descriptor <- descriptorHolding rightPassphrase
-                pure (Given developmentMagic (Just (vaults </> "unreadable-key")) Nothing (Just descriptor), release descriptor)
-            refuse "a passphrase descriptor alone" "passphrase-fd-without-vault" $ \_ _ -> do
-                descriptor <- descriptorHolding rightPassphrase
-                pure (Given developmentMagic Nothing Nothing (Just descriptor), release descriptor)
-            it "leaves the passphrase on its descriptor when it refuses both sources: nothing was read" $ \(bytesA, _) ->
-                inTwoDirectories $ \directory vaults -> do
-                    vault <- unreadableVaultIn vaults bytesA
-                    descriptor <- descriptorHolding rightPassphrase
-                    _ <- runClean runner directory (Given developmentMagic (Just (vaults </> "unreadable-key")) (Just vault) (Just descriptor))
-                    lineOn descriptor >>= (`shouldBe` rightPassphrase)
+                map reachedSigner reached `shouldBe` [SignerKeyFile keyFile]
     describe "a wrong passphrase" $ do
         forM_ runners $ \runner ->
             it ("is refused by " <> runnerName runner <> " in Singular's words, with nothing built, signed or handed over") $ \(bytesA, _) ->
@@ -694,12 +660,12 @@ spec = describe "#553 the registry commands sign with a wallet vault" $ beforeAl
                 (code, _, err) <-
                     withVariable passphraseVariable (Just (B8.unpack rightPassphrase)) $
                         withCurrentDirectory work $
-                            runCaptured (runRegistryRegisterWith opener settings{rgVault = Just vault})
+                            runCaptured (runRegistryRegisterWith (worldResolver world) (scriptedWriter opener) settings{rgSigner = SignerVault vault Nothing})
                 (code, err) `shouldBe` (ExitSuccess, err)
                 reached <- reachedBy
                 length reached `shouldBe` 1
-                forM_ reached $ \access -> case naSigningKey access of
-                    KeyEnvelope _ -> pure ()
+                forM_ reached $ \access -> case reachedSigner access of
+                    SignerVaultOpened _ -> pure ()
                     other -> expectationFailure ("the variable's vault key took the shape of " <> show other)
         it "gives way to a descriptor, also on a public network" $ \(bytesA, _) -> do
             world <- newWorld 1_000
@@ -710,7 +676,395 @@ spec = describe "#553 the registry commands sign with a wallet vault" $ beforeAl
                 (code, _, err) <-
                     withVariable passphraseVariable (Just "marker-variable-passphrase-00") $
                         withCurrentDirectory work $
-                            runCaptured (runRegistryRegisterWith opener settings{rgNetworkMagic = 1, rgVault = Just vault, rgPassphraseFd = Just descriptor})
+                            runCaptured (runRegistryRegisterWith (worldResolver world) (scriptedWriter opener) settings{rgProvider = testProvider 1, rgSigner = SignerVault vault (Just descriptor)})
                 (code, err) `shouldBe` (ExitSuccess, err)
                 reachedBy >>= (\reached -> length reached `shouldBe` 1)
                 err `shouldSatisfy` (not . ("marker-variable-passphrase-00" `isInfixOf`))
+
+{- | The typed signer a given key choice names: a key file, or a vault with the descriptor its passphrase is read from. A choice of both, or of
+neither, is the reader's to refuse and is covered where the reader is tested.
+-}
+signerOf :: Given -> Signer
+signerOf given = case (givenFile given, givenVault given) of
+    (Just path, _) -> SignerKeyFile path
+    (Nothing, Just vault) -> SignerVault vault (givenDescriptor given)
+    (Nothing, Nothing) -> SignerKeyFile ""
+
+-- ---------------------------------------------------------------------
+-- The built command at a terminal (#659)
+-- ---------------------------------------------------------------------
+
+{- | The command these examples run: the built @ckeri@, named by the runner. They run it as a person's shell does, under a pseudo-terminal that is its
+controlling terminal, with a vault made here under a passphrase made for the run.
+
+No assertion of these examples carries a screen, or any text that may hold the passphrase, to the test framework: a claim about a screen goes through 'claim', whose
+failure shows the screen with the passphrase replaced, and the check that the passphrase is on no stream through 'neverShownOn', whose failure names the streams.
+-}
+builtCommand :: IO FilePath
+builtCommand = lookupEnv "KERI_CKERI_EXE" >>= maybe (fail "KERI_CKERI_EXE names the built ckeri these examples run, and it is not set") pure
+
+-- | Which of the command's streams are the terminal: all of them, only standard error (receipts on a file), or none (both on files).
+data Wiring = AllOnTerminal | ErrorOnTerminal | NoTerminal
+    deriving (Eq)
+
+-- | What a run left: its status, what the terminal showed (carriage returns removed), and the files of the streams that were not the terminal.
+data Ran = Ran
+    { ranStatus :: ExitCode
+    , ranScreen :: String
+    , ranStdout :: String
+    , ranStderr :: String
+    }
+
+terminalPrompt :: String
+terminalPrompt = "Vault passphrase: "
+
+-- | Run the built command in a directory.
+runBuilt :: Wiring -> [(String, String)] -> [String] -> Maybe ByteString -> FilePath -> IO Ran
+runBuilt wiring extraEnvironment args answer dir = do
+    exe <- builtCommand
+    runUnderTerminal exe wiring extraEnvironment args answer dir
+
+{- | Run a program in a directory. A prompt that ends the screen is answered once with the line given, as a person types it: the answer is sent when the prompt is on the
+screen, so the terminal's echo is the program's to have turned off. The run is bounded. Each run captures its standard output and standard error in files of its own,
+made for the run, so what a run left is what that run wrote.
+-}
+runUnderTerminal :: FilePath -> Wiring -> [(String, String)] -> [String] -> Maybe ByteString -> FilePath -> IO Ran
+runUnderTerminal exe wiring extraEnvironment args answer dir = withSystemTempDirectory "registry-terminal-run" $ \captures -> do
+    inherited <- getEnvironment
+    let environment =
+            [kv | kv@(name, _) <- inherited, not ("CKERI_" `isPrefixOf` name), name /= passphraseVariable, name /= "TERM"]
+                <> [("TERM", "dumb"), ("HOME", dir), ("XDG_STATE_HOME", dir </> "state")]
+                <> extraEnvironment
+        outFile = captures </> "stdout"
+        errFile = captures </> "stderr"
+    terminal <- if wiring == NoTerminal then pure Nothing else Just <$> openPseudoTerminal
+    slaveName <- traverse (getSlaveTerminalName . fst) terminal
+    pid <- forkProcess $ do
+        _ <- createSession
+        -- the first terminal a session leader opens, without asking not to, is its controlling terminal
+        tty <- traverse (\name -> openFd name ReadWrite defaultFileFlags) slaveName
+        devNull <- openFd "/dev/null" ReadWrite defaultFileFlags
+        out <- openFd outFile WriteOnly defaultFileFlags{creat = Just 0o600}
+        err <- openFd errFile WriteOnly defaultFileFlags{creat = Just 0o600}
+        let (input, output, errors) = case (wiring, tty) of
+                (AllOnTerminal, Just t) -> (t, t, t)
+                (ErrorOnTerminal, Just t) -> (devNull, out, t)
+                _ -> (devNull, out, err)
+        _ <- dupTo input stdInput
+        _ <- dupTo output stdOutput
+        _ <- dupTo errors stdError
+        mapM_ (closeFd . fst) terminal
+        executeFile exe False args (Just environment)
+    mapM_ (closeFd . snd) terminal
+    shown <- case terminal of
+        Nothing -> pure ""
+        Just (master, _) -> do
+            handle <- fdToHandle master
+            hSetBinaryMode handle True
+            hSetBuffering handle NoBuffering
+            seen <- newIORef BS.empty
+            answered <- newIORef False
+            let loop = do
+                    chunk <- try @IOException (BS.hGetSome handle 4096)
+                    case chunk of
+                        Right bytes | not (BS.null bytes) -> do
+                            modifyIORef' seen (<> bytes)
+                            screen <- B8.unpack <$> readIORef seen
+                            done <- readIORef answered
+                            case answer of
+                                Just line
+                                    | not done
+                                    , terminalPrompt `isSuffixOf` screen -> do
+                                        writeIORef answered True
+                                        BS.hPut handle (line <> "\r")
+                                _ -> pure ()
+                            loop
+                        _ -> pure ()
+            finished <- timeout 180_000_000 loop
+            when (isNothing finished) (signalProcess sigKILL pid)
+            B8.unpack <$> readIORef seen
+    status <- timeout 60_000_000 (getProcessStatus True False pid)
+    code <- case status of
+        Just (Just (Exited code)) -> pure code
+        _ -> signalProcess sigKILL pid >> fail "the built command did not end"
+    out <- B8.unpack <$> BS.readFile outFile
+    err <- B8.unpack <$> BS.readFile errFile
+    pure Ran{ranStatus = code, ranScreen = filter (/= '\r') shown, ranStdout = out, ranStderr = err}
+
+-- | The text with every one of the secrets replaced, the longest first.
+redacted :: [ByteString] -> String -> String
+redacted secrets text = foldr replaceAll text (sortOn (negate . BS.length) secrets)
+  where
+    replaceAll secret = go
+      where
+        needle = B8.unpack secret
+        go [] = []
+        go hay@(c : cs)
+            | not (null needle) && needle `isPrefixOf` hay = "<passphrase>" <> go (drop (length needle) hay)
+            | otherwise = c : go cs
+
+{- | A claim about a text that may hold a secret: when it does not hold, the failure is the claim and the text with the secrets replaced. The text itself never reaches the
+framework.
+-}
+claim :: [ByteString] -> String -> String -> (String -> Bool) -> Expectation
+claim secrets what text holds =
+    unless (holds text) $
+        expectationFailure (what <> "; text, with the passphrase replaced:\n" <> redacted secrets text)
+
+-- | The streams of a run the secrets are on, by name.
+streamsShowing :: [ByteString] -> Ran -> [String]
+streamsShowing secrets ran =
+    [name | (name, text) <- [("the screen", ranScreen ran), ("standard output", ranStdout ran), ("standard error", ranStderr ran)], any ((`isInfixOf` text) . B8.unpack) secrets]
+
+{- | What a run leaking a secret says, if it did: that the passphrase appeared, on which streams, and the screen with the passphrase replaced. It is the message
+'neverShownOn' fails with, and it holds none of the secrets.
+-}
+leakMessage :: [ByteString] -> Ran -> Maybe String
+leakMessage secrets ran = case streamsShowing secrets ran of
+    [] -> Nothing
+    names -> Just ("the passphrase appeared on " <> intercalate " and " names <> "; screen, with the passphrase replaced:\n" <> redacted secrets (ranScreen ran))
+
+-- | The passphrase made for the run is on no stream the run left, the terminal's screen included: the prompt turned the echo off.
+neverShownOn :: [ByteString] -> Ran -> Expectation
+neverShownOn secrets = maybe (pure ()) expectationFailure . leakMessage secrets
+
+-- | A command line of the fold, which reads the signer, then the blueprint, and needs no chain to refuse at the blueprint.
+foldLine :: FilePath -> [String] -> [String]
+foldLine dir signer =
+    ["registry", "fold", "--koios-url", "http://koios.invalid", "--network-magic", "42"]
+        <> ["--blueprint", dir </> "no-such-blueprint.json"]
+        <> ["--state-token", replicate 56 'a' <> "." <> replicate 64 'b']
+        <> ["--pending", replicate 64 'c' <> "#1"]
+        <> signer
+
+-- | A deploy line that stops at the blueprint, the first read of the command, under a key file.
+deployLine :: FilePath -> [String]
+deployLine dir =
+    ["registry", "deploy", "--koios-url", "http://koios.invalid", "--network-magic", "42"]
+        <> ["--blueprint", dir </> "no-such-blueprint.json"]
+        <> ["--release-identity-out", dir </> "identity.json", "--reference-record-out", dir </> "record.json"]
+        <> ["--registration-cost", "1000000", "--minimum-tip", "500000", "--process-time", "90000", "--booking-width", "5000"]
+        <> ["--minimum-ada", "2000000", "--max-equivocators", "1", "--wallet-skey", dir </> "payment.skey"]
+
+bannerLine :: String
+bannerLine = "ckeri: not for mainnet"
+
+-- | The lines of a screen.
+linesOf :: String -> [String]
+linesOf = lines
+
+-- | A passphrase made for the run, and the bytes of a vault of the key of these examples sealed under it.
+terminalFixture :: IO (ByteString, ByteString)
+terminalFixture = do
+    raw <- getRandomBytes 12 :: IO ByteString
+    let passphrase = "run-" <> convertToBase Base16 raw
+    bytes <- sealed passphrase keyA
+    pure (passphrase, bytes)
+
+-- | A working directory with a vault file in it.
+withVaultIn :: ByteString -> (FilePath -> FilePath -> IO a) -> IO a
+withVaultIn bytes action = withSystemTempDirectory "registry-terminal" $ \dir -> do
+    vault <- vaultFileIn dir bytes
+    action dir vault
+
+terminalSpec :: Spec
+terminalSpec = describe "#659 the built ckeri at a terminal" $ beforeAll terminalFixture $ do
+    it "T1: with a vault and no descriptor it reads the passphrase from the terminal, once, and gets past the vault to the blueprint" $ \(passphrase, bytes) ->
+        withVaultIn bytes $ \dir vault -> do
+            ran <- runBuilt AllOnTerminal [] (foldLine dir ["--vault", vault]) (Just passphrase) dir
+            let screen = ranScreen ran
+                secrets = [passphrase]
+            claim secrets "the command refused the vault for want of a descriptor" screen (not . ("vault-without-passphrase" `isInfixOf`))
+            claim secrets "the vault was not opened" screen (not . ("cannot open vault" `isInfixOf`))
+            -- the vault opened: the command went on to its first read after the signer, the blueprint
+            claim secrets "the command did not get past the vault to its blueprint" screen ("no-such-blueprint.json" `isInfixOf`)
+            ranStatus ran `shouldNotBe` ExitSuccess
+            claim secrets "the prompt was not on the screen once" screen (\s -> length (filter (terminalPrompt `isInfixOf`) (linesOf s)) == 1)
+            -- the echo was off: what was typed is not on any stream
+            neverShownOn secrets ran
+    it "T1: a wrong passphrase typed at the prompt is Singular's refusal of the vault, nothing is sent" $ \(passphrase, bytes) ->
+        withVaultIn bytes $ \dir vault -> do
+            let typed = passphrase <> "-not"
+                secrets = [typed, passphrase]
+            ran <- runBuilt AllOnTerminal [] (foldLine dir ["--vault", vault]) (Just typed) dir
+            let screen = ranScreen ran
+            claim secrets "the refusal of the vault is not Singular's" screen (renderVaultRefusal VaultNotOpened `isInfixOf`)
+            claim secrets "the command refused the vault for want of a descriptor" screen (not . ("vault-without-passphrase" `isInfixOf`))
+            ranStatus ran `shouldNotBe` ExitSuccess
+            neverShownOn secrets ran
+    it "T2: the banner ends its own line, and the prompt begins the next one" $ \(passphrase, bytes) ->
+        withVaultIn bytes $ \dir vault -> do
+            ran <- runBuilt AllOnTerminal [] (foldLine dir ["--vault", vault]) (Just passphrase) dir
+            let screen = ranScreen ran
+                secrets = [passphrase]
+            -- the banner is a whole line of the screen, and the line the prompt is on holds nothing but the prompt
+            claim secrets "the banner is not a line of its own" screen ((bannerLine `elem`) . linesOf)
+            claim secrets "no line begins with the prompt" screen (any (terminalPrompt `isPrefixOf`) . linesOf)
+            claim secrets "the banner and the prompt share a line" screen (not . any (\l -> bannerLine `isInfixOf` l && terminalPrompt `isInfixOf` l) . linesOf)
+            neverShownOn secrets ran
+    it "T3: on a terminal a command shows its progress on standard error, and with standard error on a file it shows none" $ \_ ->
+        withSystemTempDirectory "registry-terminal" $ \dir -> do
+            BL.writeFile (dir </> "payment.skey") (encode (envelopeOf keyA))
+            shown <- runBuilt ErrorOnTerminal [] (deployLine dir) Nothing dir
+            quiet <- runBuilt NoTerminal [] (deployLine dir) Nothing dir
+            let progress = any (("registry deploy " `isPrefixOf`) . dropWhile (== ' ')) . linesOf
+            claim [] "the terminal shows no progress line" (ranScreen shown) progress
+            claim [] "a standard error that is not a terminal shows a progress line" (ranStderr quiet) (not . progress)
+            -- the receipt is the same either way: one document on standard output, the exit status of its class
+            claim [] "the receipts of the two runs differ, or the redirected run printed none" (ranStdout quiet) (\out -> not (null out) && out == ranStdout shown)
+            ranStatus shown `shouldBe` ranStatus quiet
+            claim [] "standard error that is not a terminal is more than the banner" (ranStderr quiet) ((== [bannerLine]) . lines)
+    it "T6: with standard output a terminal the receipt is a summary and a file: the command, its outcome and a time, the reason, the file, and not the whole document" $ \_ ->
+        withSystemTempDirectory "registry-terminal" $ \dir -> do
+            BL.writeFile (dir </> "payment.skey") (encode (envelopeOf keyA))
+            ran <- runBuilt AllOnTerminal [] (deployLine dir) Nothing dir
+            let screen = ranScreen ran
+            claim [] "no line names the command, its outcome and a time" screen (any ("registry deploy client-refusal (" `isPrefixOf`) . linesOf)
+            claim [] "no line gives the reason" screen (any ("reason: " `isPrefixOf`) . linesOf)
+            claim [] "no line names the file the whole receipt went to" screen (any ("receipt: " `isPrefixOf`) . linesOf)
+            claim [] "a line opens the whole JSON document" screen (notElem "{" . linesOf)
+    it "T7: the keys each write names for its summary are the runbook's, and each is a name in the receipt that command printed on a local chain" $ \_ ->
+        tableVerdict (map T.unpack . resultKeysOf . T.pack) `shouldBe` Right ()
+    it "T7 control: a table that drops a key of one command, renames one, or names a field the receipt does not have is seen" $ \_ -> do
+        let correct command = concat [kept | (c, _, kept) <- recordedReceipts, c == command]
+        tableVerdict correct `shouldBe` Right ()
+        tableVerdict (\c -> if c == "registry fold" then drop 1 (correct c) else correct c) `shouldSatisfy` isLeft
+        tableVerdict (\c -> if c == "registry return" then [if k == "refund-lovelace" then "refund-amount" else k | k <- correct c] else correct c) `shouldSatisfy` isLeft
+        tableVerdict (\c -> if c == "registry register" then correct c <> ["note-of-the-deposit"] else correct c) `shouldSatisfy` isLeft
+        tableVerdict (const ["stateToken"]) `shouldSatisfy` isLeft
+    it "T3 control: a run that prints nothing on standard output after one that printed a receipt is seen" $ \_ ->
+        withSystemTempDirectory "registry-terminal" $ \dir -> do
+            printing <- runUnderTerminal "/bin/sh" NoTerminal [] ["-c", "echo receipt"] Nothing dir
+            silent <- runUnderTerminal "/bin/sh" NoTerminal [] ["-c", ":"] Nothing dir
+            ranStdout printing `shouldBe` "receipt\n"
+            ranStdout silent `shouldBe` ""
+            (ranStdout silent == ranStdout printing) `shouldBe` False
+    it "T4: with a descriptor and no terminal, standard output and standard error are as they were: nothing, and the banner then the refusal" $ \(passphrase, bytes) ->
+        withVaultIn bytes $ \dir vault -> do
+            descriptor <- descriptorHolding passphrase
+            ran <- runBuilt NoTerminal [] (foldLine dir ["--vault", vault, "--passphrase-fd", show descriptor]) Nothing dir
+            let secrets = [passphrase]
+            -- the refusal of the missing blueprint is Singular.s receipt on standard output, with the status of its class; standard error holds the banner alone
+            claim secrets "the receipt does not name the blueprint" (fromMaybe "" (receiptField "reason" (ranStdout ran))) (== ("blueprint-unreadable: " <> dir <> "/no-such-blueprint.json: no such file"))
+            claim secrets "the receipt does not say that nothing was spent" (fromMaybe "" (receiptField "spend" (ranStdout ran))) (== zeroLine)
+            claim secrets "standard error is not the banner alone" (ranStderr ran) (== unlines [bannerLine])
+            ranStatus ran `shouldBe` exitCodeOf ClientRefusal
+            neverShownOn secrets ran
+    it "T5: --blueprint is optional when CKERI_BLUEPRINT names the file" $ \_ ->
+        withSystemTempDirectory "registry-terminal" $ \dir -> do
+            BL.writeFile (dir </> "payment.skey") (encode (envelopeOf keyA))
+            let withoutFlag = withoutBlueprint (deployLine dir)
+            ran <- runBuilt NoTerminal [("CKERI_BLUEPRINT", dir </> "from-the-variable.json")] withoutFlag Nothing dir
+            let said = ranStdout ran <> ranStderr ran
+            claim [] "the command did not read the file CKERI_BLUEPRINT names" said ("from-the-variable.json" `isInfixOf`)
+            claim [] "the command refused a missing option" said (not . ("Missing option" `isInfixOf`))
+    it "T5: with neither the flag nor the variable the refusal names both" $ \_ ->
+        withSystemTempDirectory "registry-terminal" $ \dir -> do
+            BL.writeFile (dir </> "payment.skey") (encode (envelopeOf keyA))
+            ran <- runBuilt NoTerminal [] (withoutBlueprint (deployLine dir)) Nothing dir
+            let said = ranStdout ran <> ranStderr ran
+            forM_ ["--blueprint", "CKERI_BLUEPRINT"] $ \name -> claim [] ("the refusal does not name " <> name) said (name `isInfixOf`)
+            ranStatus ran `shouldBe` ExitFailure 2
+    describe "the check that the passphrase is on no stream" $ do
+        it "control: a program that echoes what is typed is caught, and the failure holds no passphrase" $ \(passphrase, _) ->
+            withSystemTempDirectory "registry-terminal" $ \dir -> do
+                -- a prompt, a line read with the terminal's echo as it is: on
+                ran <- runUnderTerminal "/bin/sh" AllOnTerminal [] ["-c", "printf 'Vault passphrase: '; read line; echo done"] (Just passphrase) dir
+                streamsShowing [passphrase] ran `shouldBe` ["the screen"]
+                let message = leakMessage [passphrase] ran
+                fmap (isInfixOf "the passphrase appeared on the screen") message `shouldBe` Just True
+                fmap (B8.unpack passphrase `isInfixOf`) message `shouldBe` Just False
+        it "control: a program that turns the echo off is not caught" $ \(passphrase, _) ->
+            withSystemTempDirectory "registry-terminal" $ \dir -> do
+                ran <- runUnderTerminal "/bin/sh" AllOnTerminal [] ["-c", "stty -echo; printf 'Vault passphrase: '; read line; echo done"] (Just passphrase) dir
+                leakMessage [passphrase] ran `shouldBe` Nothing
+  where
+    withoutBlueprint args = case break (== "--blueprint") args of
+        (leading, _ : _ : trailing) -> leading <> trailing
+        _ -> args
+
+{- | What each write printed on a local chain, the names of the top-level fields of its receipt (recorded with the packaged command under a terminal), and what the runbook has a person keep
+from it: the keys the summary shows.
+-}
+recordedReceipts :: [(String, [String], [String])]
+recordedReceipts =
+    [
+        ( "registry deploy"
+        , ["bundle", "command", "outcome", "reconciled", "referenceRecord", "registry", "releaseIdentity", "stateToken", "steps", "submissions", "transactions"]
+        , ["stateToken"]
+        )
+    ,
+        ( "registry register"
+        ,
+            [ "actual-width-ms"
+            , "booking-fee"
+            , "booking-output"
+            , "booking-transaction"
+            , "bundle"
+            , "command"
+            , "deadline-ms"
+            , "intended-width-ms"
+            , "note"
+            , "outcome"
+            , "premint-fee"
+            , "premint-transaction"
+            , "proof-output"
+            , "reconciled"
+            , "submissions"
+            , "time-left-ms"
+            , "validity-interval-ms"
+            , "validity-interval-slots"
+            ]
+        , ["booking-output", "deadline-ms"]
+        )
+    ,
+        ( "registry fold"
+        , ["bundle", "command", "fold-fee", "fold-outputs", "fold-transaction", "folded", "left", "outcome", "reconciled", "registry-state", "skipped", "submissions"]
+        , ["fold-transaction", "fold-fee", "folded", "skipped", "left"]
+        )
+    ,
+        ( "registry return"
+        ,
+            [ "bundle"
+            , "command"
+            , "deadline-ms"
+            , "outcome"
+            , "reconciled"
+            , "refund-address"
+            , "refund-lovelace"
+            , "refund-output"
+            , "return-fee"
+            , "return-request"
+            , "return-transaction"
+            , "submissions"
+            , "tip-lovelace"
+            , "validity-interval-ms"
+            , "validity-interval-slots"
+            ]
+        , ["return-transaction", "return-request", "refund-address", "refund-lovelace", "tip-lovelace", "return-fee"]
+        )
+    ,
+        ( "registry advance"
+        , ["advance-fee", "advance-transaction", "bundle", "checkpoint-output", "checkpoint-spent", "command", "outcome", "reconciled", "sequence", "submissions"]
+        , ["advance-transaction", "advance-fee", "sequence", "checkpoint-spent", "checkpoint-output"]
+        )
+    ]
+
+{- | What a table of result keys must be: for each write, exactly the keys the runbook has a person keep, in that order, each of them a name in the receipt the command printed on a
+local chain. A key that is dropped, renamed or invented fails it.
+-}
+tableVerdict :: (String -> [String]) -> Either String ()
+tableVerdict table = case concatMap problem recordedReceipts of
+    [] -> Right ()
+    problems -> Left (unlines problems)
+  where
+    problem (command, namesInReceipt, kept) =
+        [command <> ": the table names " <> show (table command) <> ", the runbook keeps " <> show kept | table command /= kept]
+            <> [command <> ": " <> k <> " is not a name in its receipt" | k <- table command, k `notElem` namesInReceipt]
+
+-- | The key envelope a signer the write was handed holds: a key file's contents, or the key of the vault that was opened.
+envelopeOfSigner :: Signer -> IO (Either String Value)
+envelopeOfSigner = \case
+    SignerKeyFile path -> eitherDecodeFileStrict' path
+    SignerVaultOpened (OpenedVault wallet) -> pure (Right (envelopeOf (walletSignKey wallet)))
+    other -> pure (Left ("a signer that holds no key: " <> show other))

@@ -1,0 +1,404 @@
+#!/usr/bin/env bash
+# The ckeri agent skill names only commands and flags that the built binaries have.
+#   check-ckeri-skill.sh SKILL_DIR CKERI SINGULAR KLI      the check
+#   check-ckeri-skill.sh --self-test SKILL_DIR CKERI SINGULAR KLI   the check, and controls that it can fail
+#
+# Every `ckeri ...`, `singular ...` and `kli ...` statement in SKILL.md and references/*.md (fenced blocks, continuation lines joined, and inline code) is read:
+# its command words must be commands of the binary (ckeri's from `ckeri --help`, `ckeri registry COMMAND` from the usage that command prints, singular's
+# from `singular --help`, kli's from `kli --help`, the demo shell's keripy 1.3.5), and each --flag of the statement must be in that command's own help. Every other --flag in the skill (prose, tables) must be a
+# flag of some command of the three binaries. The check refuses to pass when it found no statement, or fewer than six distinct commands.
+set -uo pipefail
+
+selftest=0
+if [[ ${1:-} == --self-test ]]; then
+  selftest=1
+  shift
+fi
+skill=${1:?usage: check-ckeri-skill.sh [--self-test] SKILL_DIR CKERI SINGULAR KLI}
+ckeri=${2:?}
+singular=${3:?}
+kli=${4:?}
+work=$(mktemp -d)
+trap 'chmod -R u+w "$work" 2>/dev/null; rm -rf "$work"' EXIT
+
+# the help of a command is read once for the whole run, controls included (each control runs this script again and shares the directory)
+cache=${CKERI_SKILL_CHECK_CACHE:-$work/cache}
+export CKERI_SKILL_CHECK_CACHE=$cache
+mkdir -p "$cache"
+help_of() { # help_of BINARY WORDS...: the help text, whatever the exit status
+  local bin=$1 file
+  shift
+  file=$cache/$(printf '%s' "$bin $*" | sha1sum | cut -c1-20)
+  [[ -f $file ]] || XDG_STATE_HOME=$work/state "$bin" "$@" --help >"$file" 2>&1 || true
+  cat "$file"
+}
+flags_in() { grep -oE -- '--[a-z][a-z0-9-]*' | sort -u; }
+
+frontmatter() { # the SKILL.md frontmatter must parse as YAML, name the folder (or SKILL_NAME) and give a description
+  local dir=$1 f=$1/SKILL.md name desc
+  name=$(yq --front-matter=extract -r .name "$f" 2>&1) || {
+    echo "FAIL SKILL.md: the frontmatter is not valid YAML: $name" >&2
+    return 1
+  }
+  desc=$(yq --front-matter=extract -r .description "$f" 2>&1) || {
+    echo "FAIL SKILL.md: the frontmatter is not valid YAML: $desc" >&2
+    return 1
+  }
+  [[ $name == "${SKILL_NAME:-$(basename "$dir")}" ]] || {
+    echo "FAIL SKILL.md: the frontmatter name '$name' is not the folder name" >&2
+    return 1
+  }
+  [[ ${#desc} -gt 60 ]] || {
+    echo "FAIL SKILL.md: the frontmatter description is empty or too short" >&2
+    return 1
+  }
+  echo "frontmatter: valid YAML, name $name, description ${#desc} characters"
+}
+frontmatter "$skill" || exit 1
+
+# the command words each binary has
+ckeri_top=$(help_of "$ckeri" | sed -n '/^Available commands:/,/^$/p' | awk 'NR>1 && NF {print $1}')
+singular_cmds=$(help_of "$singular" | sed -n '/^All commands:/,/^$/p' | sed 1d | sed -E 's/^ *singular //; s/  .*//' | sed -E 's/ +$//' | grep -v '^$')
+# the registry commands are the ones the program's own list names for it; each must answer with its own usage
+registry_subs=$(help_of "$ckeri" | sed -nE 's/^ +registry +Operate a registry: ([^;]*);.*/\1/p' | tr -d ',')
+for sub in $registry_subs; do
+  help_of "$ckeri" registry "$sub" | grep -q "^Usage: ckeri registry $sub" || {
+    echo "FAIL: ckeri registry $sub has no usage of its own" >&2
+    exit 1
+  }
+done
+[[ -n $registry_subs ]] || {
+  echo "FAIL: ckeri's help names no registry command" >&2
+  exit 1
+}
+[[ -n $ckeri_top && -n $singular_cmds ]] || {
+  echo "FAIL: the help of the binaries gave no command list"
+  exit 1
+}
+
+# kli's commands (the names under "command" of its help; a group lists its own the same way)
+kli_names() { sed -n '/^  command$/,$p' | sed 1d | awk 'NF {print $1}'; }
+kli_top=$(help_of "$kli" | kli_names)
+kli_subs() { help_of "$kli" "$1" | kli_names; }
+[[ -n $kli_top ]] || {
+  echo "FAIL: the help of kli gave no command list"
+  exit 1
+}
+# the allowed flags of a command path ("ckeri status", "ckeri registry fold", "singular wallet sign"), read from its own help
+declare -A allowed
+allowed_for() { # allowed_for BIN-NAME WORDS...
+  local name=$1 key bin
+  shift
+  key="$name $*"
+  if [[ -z ${allowed[$key]+x} ]]; then
+    case $name in ckeri) bin=$ckeri ;; kli) bin=$kli ;; *) bin=$singular ;; esac
+    allowed[$key]=$(help_of "$bin" "$@" | flags_in | tr '\n' ' ')
+  fi
+  printf '%s' "${allowed[$key]}"
+}
+
+usage_of() { # usage_of BIN WORDS...: the usage block of the command's own --help, on one line
+  local bin=$1
+  shift
+  help_of "$bin" "$@" | awk '/^Usage:/{u=1} u&&/^$/{exit} u{printf "%s ", $0}' | sed -E 's/ +/ /g'
+}
+normalise_tokens() { # normalise_tokens: from the global array tokens, drop shell redirections (N>file, N>>file, N<file, N>&M, N<&M, >file, <file, &>file, and a separate target word) and cut the line at a pipe, a list separator or a comment
+  local t skip=0 norm=()
+  for t in "${tokens[@]}"; do
+    if [[ $skip -eq 1 ]]; then
+      skip=0
+      continue
+    fi
+    case $t in
+      '|' | '||' | '&&' | ';' | '#'*) break ;;
+      '<'[A-Za-z_-]*'>') norm+=("$t") ;; # a placeholder such as <address>
+      [0-9]'>' | [0-9]'>>' | [0-9]'<' | '>' | '>>' | '<' | '&>' | '&>>') skip=1 ;;
+      [0-9]'>&'* | [0-9]'<&'* | '>&'* | '<&'* | [0-9]'>>'?* | [0-9]'>'?* | [0-9]'<'?* | '&>>'?* | '&>'?* | '>>'?* | '>'?* | '<'?*) ;;
+      *) norm+=("$t") ;;
+    esac
+  done
+  tokens=("${norm[@]}")
+}
+
+walk_operands() { # walk_operands BIN PATH-WORDS... -- TOKENS...: print why the tokens after the command path do not fit the command's own usage, or nothing
+  local bin=$1 usage flat valued many declared count=0 t name
+  shift
+  local path=()
+  while [[ $1 != -- ]]; do
+    path+=("$1")
+    shift
+  done
+  shift
+  usage=$(usage_of "$bin" "${path[@]}")
+  flat=$usage
+  # the options that take a value: an option name followed by an uppercase value word in the usage
+  valued=" $(grep -oE -- '--[a-z][a-z0-9-]* [A-Z][A-Za-z0-9_.#-]*' <<<"$usage" | awk '{print $1}' | tr '\n' ' ')"
+  # the operands: uppercase words of the usage outside every option group and option value
+  while :; do
+    local prev=$flat
+    flat=$(sed -E 's/\[[^][]*--[^][]*\]//g' <<<"$flat")
+    [[ $flat != "$prev" ]] || break
+  done
+  flat=$(sed -E 's/--[a-z][a-z0-9-]* [A-Z][A-Za-z0-9_.#-]*//g; s/--[a-z][a-z0-9-]*//g' <<<"$flat")
+  declared=$(grep -oE '[A-Z][A-Z0-9_]+(\.\.\.)?' <<<"$flat" | grep -c . || true)
+  many=0
+  grep -qE '[A-Z][A-Z0-9_]+\.\.\.' <<<"$flat" && many=1
+  while [[ $# -gt 0 ]]; do
+    t=$1
+    shift
+    case $t in
+      --*=*) ;;
+      --*)
+        name=$t
+        name=${name#\"}
+        if [[ $valued == *" $name "* ]]; then shift || true; fi
+        ;;
+      '|'* | '>'* | '<'* | '&'* | ';'* | '#'* | [0-9]'<'* | [0-9]'>'*) break ;;
+      *) count=$((count + 1)) ;;
+    esac
+  done
+  if [[ $many -eq 0 && $count -gt $declared ]]; then
+    echo "takes $declared operand(s) and the line gives $count"
+  fi
+}
+
+# every statement of the skill, one per line, after the name of the file
+statements() {
+  local f
+  for f in "$skill"/SKILL.md "$skill"/references/*.md; do
+    [[ -f $f ]] || continue
+    awk -v file="$(basename "$f")" '
+      /^```/ { fence = !fence; if (!fence && buf != "") { print file "\t" buf; buf = "" } ; next }
+      fence {
+        line = $0
+        if (line ~ /\\$/) { sub(/\\$/, "", line); buf = buf " " line; next }
+        buf = buf " " line
+        print file "\t" buf; buf = ""
+        next
+      }
+      {
+        rest = $0
+        while (match(rest, /`[^`]+`/)) {
+          print file "\t" substr(rest, RSTART + 1, RLENGTH - 2)
+          rest = substr(rest, RSTART + RLENGTH)
+        }
+      }' "$f"
+  done
+}
+
+failures=0
+checked=0
+declare -A seen_commands
+fail() {
+  echo "FAIL $*" >&2
+  failures=$((failures + 1))
+}
+
+while IFS=$'\t' read -r file statement; do
+  # normalise the way the guides spell the binaries
+  statement=${statement//\"\$ckeri\"/ckeri}
+  statement=${statement//\$ckeri/ckeri}
+  statement=${statement//\"\$singular\"/singular}
+  statement=${statement//\$singular/singular}
+  read -ra tokens <<<"$statement"
+  normalise_tokens
+  [[ ${#tokens[@]} -gt 0 ]] || continue
+  bin=${tokens[0]}
+  [[ $bin == ckeri || $bin == singular || $bin == kli ]] || continue
+  words=()
+  for t in "${tokens[@]:1}"; do
+    [[ $t == -* || $t == "<"*">" ]] && break
+    words+=("$t")
+  done
+  checked=$((checked + 1))
+  path=("${words[@]}")
+  if [[ $bin == kli ]]; then
+    # kli is keripy's: the first word must be one of its commands and, for a group (oobi), the second one of the group's; each flag is in the leaf's own help
+    [[ ${#words[@]} -gt 0 ]] || continue
+    grep -qxF "${words[0]}" <<<"$kli_top" || {
+      fail "$file: kli has no command '${words[0]}': $statement"
+      continue
+    }
+    path=("${words[0]}")
+    if [[ ${#words[@]} -gt 1 ]] && grep -qxF "${words[1]}" <<<"$(kli_subs "${words[0]}")"; then
+      path+=("${words[1]}")
+    elif [[ -n $(kli_subs "${words[0]}") ]]; then
+      fail "$file: kli ${words[0]} has no command '${words[1]:-}': $statement"
+      continue
+    fi
+    seen_commands["kli ${path[*]}"]=1
+    allow=$(allowed_for kli "${path[@]}")
+    for t in "${tokens[@]:1}"; do
+      if [[ $t =~ ^\"?(--[a-z][a-z0-9-]*) ]]; then
+        flag=${BASH_REMATCH[1]}
+        [[ " $allow " == *" $flag "* ]] || fail "$file: 'kli ${path[*]}' has no flag $flag: $statement"
+      fi
+    done
+    continue
+  fi
+  if [[ $bin == ckeri ]]; then
+    [[ ${#path[@]} -gt 0 ]] || {
+      [[ $statement == *--* ]] || continue
+      path=()
+    }
+    if [[ ${#path[@]} -gt 0 ]]; then
+      grep -qxF "${path[0]}" <<<"$ckeri_top" || {
+        fail "$file: ckeri has no command '${path[0]}': $statement"
+        continue
+      }
+      if [[ ${path[0]} == registry && ${#path[@]} -gt 1 ]]; then
+        [[ " $registry_subs " == *" ${path[1]} "* ]] || {
+          fail "$file: ckeri registry has no command '${path[1]}': $statement"
+          continue
+        }
+        path=("${path[0]}" "${path[1]}")
+      else
+        path=("${path[0]}")
+      fi
+    fi
+  else
+    # singular: the whole path must be a listed command; a bare group word is accepted only when it is all the statement says
+    found=""
+    for n in 3 2 1; do
+      [[ ${#path[@]} -ge $n ]] || continue
+      candidate="${path[*]:0:$n}"
+      if grep -qxF "$candidate" <<<"$singular_cmds"; then
+        found=$candidate
+        break
+      fi
+    done
+    if [[ -z $found && ${#path[@]} -eq 1 ]] && grep -qE "^${path[0]} " <<<"$singular_cmds"; then found=${path[0]}; fi
+    if [[ -z $found && ${#path[@]} -gt 0 ]]; then
+      fail "$file: singular has no command '${path[*]}': $statement"
+      continue
+    fi
+    read -ra path <<<"$found"
+  fi
+  # the rest of the line is walked against the leaf's own usage (options, their values, declared operands)
+  if [[ ${#path[@]} -gt 0 ]] && { [[ $bin == singular ]] && grep -qxF "${path[*]}" <<<"$singular_cmds" || [[ $bin == ckeri ]]; }; then
+    why=$(walk_operands "$([[ $bin == ckeri ]] && echo "$ckeri" || echo "$singular")" "${path[@]}" -- "${tokens[@]:$((1 + ${#path[@]}))}")
+    if [[ -n $why ]]; then
+      fail "$file: '$bin ${path[*]}' $why: $statement"
+      continue
+    fi
+  fi
+  seen_commands["$bin ${path[*]:-}"]=1
+  allow=$(allowed_for "$bin" "${path[@]}")
+  for t in "${tokens[@]:1}"; do
+    if [[ $t =~ ^\"?(--[a-z][a-z0-9-]*) ]]; then
+      flag=${BASH_REMATCH[1]}
+      [[ " $allow " == *" $flag "* ]] || fail "$file: '$bin ${path[*]:-}' has no flag $flag: $statement"
+    fi
+  done
+done < <(statements)
+
+# a flag anywhere in the skill must belong to some command of the two binaries
+# (inline code spans, and lines of a code block, that start with `nix ` are another program's command line and are not judged; a nix flag on a ckeri or singular line is still refused)
+union=""
+union+=" $(allowed_for ckeri)"
+while IFS= read -r c; do
+  [[ -n $c && $c != registry ]] || continue
+  union+=" $(allowed_for ckeri "$c")"
+done <<<"$ckeri_top"
+for sub in $registry_subs; do union+=" $(allowed_for ckeri registry "$sub")"; done
+while IFS= read -r c; do
+  [[ -n $c ]] || continue
+  read -ra p <<<"$c"
+  union+=" $(allowed_for singular "${p[@]}")"
+done <<<"$singular_cmds"
+union+=" $(allowed_for singular)"
+while IFS= read -r c; do
+  [[ -n $c ]] || continue
+  union+=" $(allowed_for kli "$c")"
+  while IFS= read -r s; do
+    [[ -n $s ]] || continue
+    union+=" $(allowed_for kli "$c" "$s")"
+  done <<<"$(kli_subs "$c")"
+done <<<"$kli_top"
+for f in "$skill"/SKILL.md "$skill"/references/*.md; do
+  [[ -f $f ]] || continue
+  # shellcheck disable=SC2016
+  while IFS= read -r flag; do
+    [[ " $union " == *" $flag "* ]] || fail "$(basename "$f"): the flag $flag is a flag of no ckeri or singular command"
+  done < <(sed -E 's/`nix [^`]*`//g' <"$f" | sed -E '/^nix /d' | flags_in)
+done
+
+distinct=${#seen_commands[@]}
+echo "statements read: $checked; distinct commands: $distinct (${!seen_commands[*]})"
+if [[ $checked -eq 0 || $distinct -lt 6 ]]; then
+  echo "FAIL: the check found $checked statements and $distinct distinct commands: it would pass on nothing" >&2
+  exit 1
+fi
+if [[ $failures -ne 0 ]]; then
+  echo "$failures failure(s)" >&2
+  exit 1
+fi
+
+if [[ $selftest -eq 1 ]]; then
+  # the check can fail: a copy of the skill with one invented flag, and one with an invented command, must each be refused, naming it
+  copy=$work/control-frontmatter/$(basename "$skill")
+  mkdir -p "$copy"
+  cp -r "$skill"/. "$copy"/
+  chmod -R u+w "$copy"
+  sed -i -E '/^description: >-$/{N;s/^description: >-\n  (.*)$/description: \1: x/}' "$copy/SKILL.md"
+  if bash "$0" "$copy" "$ckeri" "$singular" "$kli" >"$work/control.out" 2>&1; then
+    echo "FAIL: the control 'broken-frontmatter' passed: the check cannot fail" >&2
+    exit 1
+  fi
+  grep -qF "not valid YAML" "$work/control.out" || {
+    echo "FAIL: the control 'broken-frontmatter' failed for another reason" >&2
+    cat "$work/control.out" >&2
+    exit 1
+  }
+  echo "control broken-frontmatter: refused, naming the YAML error"
+  for control in "invented-flag:\`ckeri registry fold --frobnicate\`:--frobnicate" \
+    "invented-subcommand:\`ckeri registry frobnicate\`:frobnicate" \
+    "nix-flag-on-a-program-line:\`ckeri status --ignore-environment\`:--ignore-environment" \
+    "capitalised-registry-word:\`ckeri registry History\`:History" \
+    "nested-unknown-singular:\`singular wallet frobnicate\`:frobnicate" \
+    "extra-word-after-ckeri-leaf:\`ckeri registry fold history\`:history" \
+    "extra-word-after-singular-leaf:\`singular registry inspect history\`:history" \
+    "capitalised-command-word:\`singular wallet History\`:History" \
+    "redirection-hides-extra-word:\`singular registry inspect --key my-key 2>/dev/null history\`:history" \
+    "extra-word-after-option:\`singular registry inspect --key my-key history\`:history" \
+    "capitalised-extra-word:\`singular registry inspect History\`:History" \
+    "extra-bundle-operand:\`singular wallet sign --vault v.vault bundle.json extra\`:extra" \
+    "invented-singular-flag:\`singular submit --frobnicate-witnesses\`:--frobnicate-witnesses" \
+    "invented-kli-flag:\`kli incept --frobnicate-witnesses\`:--frobnicate-witnesses" \
+    "invented-kli-command:\`kli frobnicate --name x\`:frobnicate"; do
+    name=${control%%:*}
+    rest=${control#*:}
+    line=${rest%:*}
+    needle=${rest##*:}
+    copy=$work/control-$name/$(basename "$skill")
+    mkdir -p "$copy"
+    cp -r "$skill"/. "$copy"/
+    chmod -R u+w "$copy"
+    printf '\n%s\n' "$line" >>"$copy/SKILL.md"
+    if bash "$0" "$copy" "$ckeri" "$singular" "$kli" >"$work/control.out" 2>&1; then
+      echo "FAIL: the control '$name' passed: the check cannot fail" >&2
+      exit 1
+    fi
+    grep -qF -- "$needle" "$work/control.out" || {
+      echo "FAIL: the control '$name' failed without naming $needle" >&2
+      cat "$work/control.out" >&2
+      exit 1
+    }
+    echo "control $name: refused, naming $needle"
+  done
+fi
+if [[ $selftest -eq 1 ]]; then
+  copy=$work/control-operand/$(basename "$skill")
+  mkdir -p "$copy"
+  cp -r "$skill"/. "$copy"/
+  chmod -R u+w "$copy"
+  # shellcheck disable=SC2016
+  printf '\n`singular wallet sign --vault v.vault bundle.json` and `singular submit --witnesses w.json --koios-url http://x --network-magic 42 bundle.json` and `singular registry inspect --key my-key 2>/dev/null` and `singular wallet sign --vault v.vault 3<passphrase bundle.json 2>&1`\n' >>"$copy/SKILL.md"
+  bash "$0" "$copy" "$ckeri" "$singular" "$kli" >"$work/control.out" 2>&1 || {
+    echo "FAIL: a valid operand after wallet sign and submit was refused" >&2
+    cat "$work/control.out" >&2
+    exit 1
+  }
+  echo "control operand-after-leaf: accepted (the valid bundle lines of wallet sign and submit)"
+fi
+echo "ok: every ckeri, singular and kli command and flag of the skill is in the built help"

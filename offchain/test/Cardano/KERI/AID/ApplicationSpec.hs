@@ -15,11 +15,9 @@ module Cardano.KERI.AID.ApplicationSpec (spec) where
 import Cardano.KERI.AID.Application
 import Cardano.KERI.AID.Application.StateTemplate (stateTemplate)
 import Cardano.KERI.AID.Migration.Types (canonicalCborData)
-import Codec.Serialise (deserialise)
 import Data.ByteArray.Encoding (Base (Base16), convertFromBase, convertToBase)
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
-import Data.ByteString.Lazy qualified as BSL
 import Data.Containers.ListUtils (nubOrd)
 import PlutusCore.Data (Data (..))
 import Test.Hspec (Spec, describe, it, shouldBe, shouldNotBe, shouldSatisfy)
@@ -30,10 +28,6 @@ unhex = either error id . convertFromBase Base16
 
 hexOf :: ByteString -> ByteString
 hexOf = convertToBase Base16
-
--- | The Data a Lean vector carries as canonical CBOR.
-dataOfVector :: ByteString -> Data
-dataOfVector = deserialise . BSL.fromStrict . unhex
 
 -- | The registry of the Lean vectors: the abstract state policy and the registry's name.
 vectorRegistry :: RegistryIdentity
@@ -51,47 +45,12 @@ vectorSeed =
         , outputIndex = 0
         }
 
--- | The checkpoint address the approvals commit: a script credential with no stake credential.
-vectorHoldingAddress :: PlutusAddress
-vectorHoldingAddress =
-    unstakedAddress (ScriptCredential (unhex "bcc1c6cbd0d5dadfe4e9eef3f8fd02070c11161b20252a2f34393e43"))
-
--- | An approval vector: its name, key, datum, deposit, datum hash and approval name.
-data ApprovalVector = ApprovalVector
-    { avName :: String
-    , avKey :: ByteString
-    , avDatum :: ByteString
-    , avDeposit :: Integer
-    , avDatumHash :: ByteString
-    , avApproval :: ByteString
-    }
-
-approvalVectors :: [ApprovalVector]
-approvalVectors =
-    [ ApprovalVector
-        { avName = "approval"
-        , avKey = unhex "454d4d6351746f714f6b41434c767973774a54465855516d52625a68577434414c6a6a68587a4c4768723550"
-        , avDatum = "d87a9fd8799f582c454d4d6351746f714f6b41434c767973774a54465855516d52625a68577434414c6a6a68587a4c47687235500000d87980d879800a581d604d52575c61666b70757a7f84898e93989da2a7acb1b6bbc0c5cacfd4d87980d8799f9f58201f262d343b424950575e656c737a81888f969da4abb2b9c0c7ced5dce3eaf1f8ffd8799f01ff9f58203e454c535a61686f767d848b9299a0a7aeb5bcc3cad1d8dfe6edf4fb02091017ffd8799f01ff8000ffffff"
-        , avDeposit = 15
-        , avDatumHash = unhex "0600c5de826967d04aef7aa9d986b5dc8be700398efb7239480083b399048c6e"
-        , avApproval = unhex "16df829c60f09d10b2ca9e94790ec5123c2d45a17c69e9a66800544620334784"
-        }
-    , ApprovalVector
-        { avName = "approval-other-deposit"
-        , avKey = unhex "454d4d6351746f714f6b41434c767973774a54465855516d52625a68577434414c6a6a68587a4c4768723550"
-        , avDatum = "d87a9fd8799f582c454d4d6351746f714f6b41434c767973774a54465855516d52625a68577434414c6a6a68587a4c47687235500000d87980d879800a581d604d52575c61666b70757a7f84898e93989da2a7acb1b6bbc0c5cacfd4d87980d8799f9f58201f262d343b424950575e656c737a81888f969da4abb2b9c0c7ced5dce3eaf1f8ffd8799f01ff9f58203e454c535a61686f767d848b9299a0a7aeb5bcc3cad1d8dfe6edf4fb02091017ffd8799f01ff8000ffffff"
-        , avDeposit = 16
-        , avDatumHash = unhex "0600c5de826967d04aef7aa9d986b5dc8be700398efb7239480083b399048c6e"
-        , avApproval = unhex "abd4ba9461adbba96c3190a5a3fc9220f660dc0d28b7a1dbd8cf2cbd262ec6e0"
-        }
-    , ApprovalVector
-        { avName = "approval-other-aid"
-        , avKey = unhex "4545426a795463564847555a4872523178337775784f7862727a48305f63476641594a4a51484d453350776f"
-        , avDatum = "d87a9fd8799f582c4545426a795463564847555a4872523178337775784f7862727a48305f63476641594a4a51484d453350776f0000d87980d879800a581d604d52575c61666b70757a7f84898e93989da2a7acb1b6bbc0c5cacfd4d87980d8799f9f58201f262d343b424950575e656c737a81888f969da4abb2b9c0c7ced5dce3eaf1f8ffd8799f01ff9f58203e454c535a61686f767d848b9299a0a7aeb5bcc3cad1d8dfe6edf4fb02091017ffd8799f01ff8000ffffff"
-        , avDeposit = 15
-        , avDatumHash = unhex "64663b92795e9684fc729721f4c59913a1d75aaadd71c8c5ddaf7f191b932ae1"
-        , avApproval = unhex "88c1f0f2bc435f053b72b40e56af1cbeadcb625a75f1427fc1e021ed3b4dedc7"
-        }
+-- | The keys of the Lean approval vectors: two registrations of one key and one of another.
+vectorKeys :: [ByteString]
+vectorKeys =
+    [ unhex "454d4d6351746f714f6b41434c767973774a54465855516d52625a68577434414c6a6a68587a4c4768723550"
+    , unhex "454d4d6351746f714f6b41434c767973774a54465855516d52625a68577434414c6a6a68587a4c4768723550"
+    , unhex "4545426a795463564847555a4872523178337775784f7862727a48305f63476641594a4a51484d453350776f"
     ]
 
 spec :: Spec
@@ -99,25 +58,8 @@ spec = describe "KERI's application on the public registry" $ do
     describe "token names agree with the Lean preimages" $ do
         it "the state token is named from the seed" $
             stateTokenName vectorSeed `shouldBe` registryName vectorRegistry
-        it "the configuration token is named from the registry" $
-            configurationTokenName vectorRegistry
-                `shouldBe` unhex "bbb895f9594c6a51a81fae044cfbc4549f82e213e22808b7f5bcf557260d535c"
-        mapM_
-            ( \v ->
-                it ("the approval of the vector " <> avName v) $ do
-                    let datum = dataOfVector (avDatum v)
-                    initialDatumHash datum `shouldBe` avDatumHash v
-                    registrationApprovalName
-                        vectorRegistry
-                        (avKey v)
-                        vectorHoldingAddress
-                        datum
-                        (avDeposit v)
-                        `shouldBe` avApproval v
-            )
-            approvalVectors
         it "a registry's active token is named by the registry and the key" $
-            map (activeTokenName vectorRegistry . avKey) approvalVectors
+            map (activeTokenName vectorRegistry) vectorKeys
                 `shouldSatisfy` \names ->
                     length (nubOrd names) == 2
         it "the active token of a key is another asset than the registry's own" $
@@ -208,15 +150,6 @@ spec = describe "KERI's application on the public registry" $ do
                     [ Constr 0 [B (registryStatePolicy vectorRegistry), B (registryName vectorRegistry)]
                     , B "key"
                     ]
-        it "the registry's change numbers the termination 1, after the registration 0" $
-            stateSpendData vectorSeed [Terminate vectorSeed "key" [I 9]]
-                `shouldBe` Constr
-                    0
-                    [ Constr 0 [B (outputTransactionId vectorSeed), I 0]
-                    , List [Constr 1 [Constr 0 [B (outputTransactionId vectorSeed), I 0], B "key", List [I 9]]]
-                    ]
-        it "the terminal leaf is not the active one" $
-            terminalLeaf `shouldNotBe` activeLeaf
 
 -- | The termination approvals of @lean/application-vectors.json@: name, key, preimage, approval name.
 terminationApprovalVectors :: [(String, ByteString, ByteString, ByteString)]

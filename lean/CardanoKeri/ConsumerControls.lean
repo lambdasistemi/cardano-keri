@@ -45,7 +45,7 @@ def completionIdentity (j : Journey) : Except String SingularApplicationHeld.Fol
     throw "terminal-money-disagreement"
   pure observation
 
-def fieldQueries (j : Journey) : List (String × Wire.Query) := Id.run do
+def fieldQueries (j : Journey) (immediate : Registered) : List (String × Wire.Query) := Id.run do
   let r := j.registration
   let anchor : Wire.Query := ⟨tables r.checkpoint, context,
     ⟨context.network, some context.release, some context.checkpointCredential⟩, cp, 6, r.holding⟩
@@ -57,7 +57,12 @@ def fieldQueries (j : Journey) : List (String × Wire.Query) := Id.run do
     ("positive-anchor", anchor),
     ("maturity-minus-one", { anchor with now := 5 }),
     ("maturity-plus-one", { anchor with now := 7 }),
-    ("zero-w-birth", { anchor with params.W := 0, now := 1 }),
+    ("zero-w-birth", { anchor with
+      context := immediateContext
+      environment := ⟨immediateContext.network, some immediateContext.release, some immediateContext.checkpointCredential⟩,
+      tables := tablesFor immediateContext immediate.checkpoint 711, holding := immediate.holding,
+      params := (economicsOf immediateContext.release).checkpoint, now := 1 }),
+    ("same-release-w-substitution", {anchor with params.W := 0, now := 1}),
     ("wrong-policy", holding [(⟨active.policy + 1, active.name⟩, 1)]),
     ("wrong-name", holding [(⟨active.policy, active.name + 1⟩, 1)]),
     ("missing-token", holding []), ("quantity-zero", holding [(active, 0)]),
@@ -114,6 +119,13 @@ def terminalControls (j : Journey) : Except String (List (String × Bool)) := do
     ("repeat-completion-refused", (advance j.terminal (.complete context.aid j.completion)).toOption.isNone),
     ("pending-rotation-refused", (advance j.booked (.local context.aid 38 (.rotate 11 .keep 7))).toOption.isNone)]
 
+
+-- A second registry can select another tip under the same release.
+#guard configBinding interpretation context abstractRegistry
+  { S.cfg with
+    applicationPolicy := context.release.applicationPolicy
+    activePolicy := context.release.statePolicy
+    minimumTip := 2 }
 
 def genesisControls (j : Journey) : List (String × Bool) :=
   let q := j.input

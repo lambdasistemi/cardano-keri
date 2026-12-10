@@ -1,5 +1,7 @@
 # Consumer checklist
 
+[Read a registry checkpoint](registry-journey.md#read-the-checkpoint) to locate the output those checks apply to.
+
 A treasury wants to pay Alice using the key state from its chosen registry.
 It must reject a convincing checkpoint from another registry, another AID or
 another network, as well as a checkpoint that is frozen, poisoned, too young

@@ -4,170 +4,66 @@
 Module      : Cardano.KERI.CLI
 Description : Production @ckeri@ command composition
 
-The top-level 'Instructions' parser/dispatcher. Six commands
-(@deploy@\/@manifest verify@\/@register@\/@advance@\/@freeze@\/@top-up@\/@board@) are
-unchanged, reusing "Cardano.KERI.Deployment.CLI"'s existing settings/parsers/
-runners; only @status@ is new, routed through the #177 backend seam
-("Cardano.KERI.CLI.Backend") via the same 'resolveBackend' dispatch table
-'Cardano.KERI.CLI.Backend.DispatchSpec' exercises.
+The top-level 'Instructions' parser/dispatcher: the two reads, @status@ and
+@checkpoint@, which read the registry through the ledger provider, and the
+five registry commands, which Singular's reader reads before opt-env-conf.
 -}
 module Cardano.KERI.CLI (
     Instructions (..),
     runInstructions,
+    runInstructionsWith,
+    parseInstructionsFor,
+    sharedReadArgs,
+    registryRefusalLines,
+    registryRefusalOutcome,
 ) where
 
 import Cardano.KERI.CLI.Backend (
-    BackendCommonSettings (..),
-    BackendSettings (..),
-    CheckpointListView (..),
-    CheckpointSettings (..),
-    CheckpointView (..),
-    ListSettings (..),
-    PayerSettings (..),
-    PayerView (..),
-    QueryBackend (..),
-    backendCommonSettings,
-    backendSettingsParser,
-    checkpointSettingsParser,
-    listSettingsParser,
-    payerSettingsParser,
-    renderBackendError,
-    renderCheckpointListView,
-    renderCheckpointView,
-    renderPayerView,
-    renderStatusView,
-    resolveBackend,
-    runBackendCheckpointByAid,
-    runBackendListCheckpoints,
-    runBackendPayerUtxos,
-    runBackendStatus,
-    selectCommonBackend,
+    ReadSettings (..),
+    readSettingsParser,
  )
-import Cardano.KERI.CLI.Backend.Endpoint (mkEndpointBackend)
-import Cardano.KERI.CLI.Backend.Koios (mkKoiosBackend)
-import Cardano.KERI.CLI.Backend.Local (openLocalBackend)
-import Cardano.KERI.Deployment.CLI (
-    AdvanceSettings,
-    BoardInstructions (..),
-    DeploySettings,
-    FreezeSettings,
-    RegisterSettings,
-    TopUpSettings,
-    advanceSettingsParser,
-    boardPostSettingsParser,
-    boardRetireSettingsParser,
-    boardUpdateSettingsParser,
-    deploySettingsParser,
-    deploySettingsParserWithOut,
-    freezeSettingsParser,
-    registerSettingsParser,
-    runAdvance,
-    runBoard,
-    runDeploy,
-    runFreeze,
-    runRegister,
-    runTopUp,
-    topUpSettingsParser,
- )
-import Cardano.KERI.Deployment.EndpointBoardManifest (
-    EndpointBoardManifest,
-    readEndpointBoardManifest,
- )
-import Cardano.KERI.Deployment.Manifest (Manifest, readManifest)
-import Cardano.KERI.Deployment.RegistryBookingCommand (
-    RegistryFoldSettings,
-    RegistryRegisterSettings,
-    RegistryReturnSettings,
-    registryFoldSettingsParser,
-    registryRegisterSettingsParser,
-    registryReturnSettingsParser,
-    runRegistryFold,
-    runRegistryRegister,
-    runRegistryReturn,
- )
-import Cardano.KERI.Deployment.RegistryCommand (
+import Cardano.KERI.CLI.SharedSettings (sharedSettingsArgs)
+import Cardano.KERI.Deployment.Registry.Command.Advance (RegistryAdvanceSettings, runRegistryAdvance)
+import Cardano.KERI.Deployment.Registry.Command.Common (RegistryResolver, productionResolver)
+import Cardano.KERI.Deployment.Registry.Command.Deploy (
     RegistryDeploySettings,
-    registryDeploySettingsParser,
     runRegistryDeploy,
  )
-import Cardano.KERI.Deployment.Verify (
-    BoardListSettings,
-    VerifySettings,
-    boardListSettingsParser,
-    runBoardList,
-    runVerify,
-    verifySettingsParser,
+import Cardano.KERI.Deployment.Registry.Command.Fold (RegistryFoldSettings, runRegistryFold)
+import Cardano.KERI.Deployment.Registry.Command.Line (
+    RegistryRequest (..),
+    RegistrySettings (..),
+    readRegistryRequestIn,
+    refusalExit,
+    refusalLines,
+    registrySettingsOf,
  )
-import Control.Exception (IOException, try)
-import Data.Text qualified as T
+import Cardano.KERI.Deployment.Registry.Command.Read (KoiosReadOpener, RegistryReadFlags (..), RegistryReadMode (..), openRegistryKoiosRead, registryReadFlagsParser, registryReadMode, runRegistryReadbackOver)
+import Cardano.KERI.Deployment.Registry.Command.Register (RegistryRegisterSettings, runRegistryRegister)
+import Cardano.KERI.Deployment.Registry.Command.Return (RegistryReturnSettings, runRegistryReturn)
+import Data.List (intercalate)
+import Data.List.NonEmpty (NonEmpty (..))
 import OptEnvConf qualified as Opt
-import System.Exit (exitFailure)
+import OptEnvConf.Args (parseArgs)
+import OptEnvConf.Capability (allCapabilities)
+import OptEnvConf.EnvMap qualified as EnvMap
+import OptEnvConf.Error (ParseError (..), ParseErrorMessage (..))
+import OptEnvConf.Run (runParserOn)
+import Singular.CLI.Command (CLIError)
+import System.Environment (getEnvironment)
+import System.Exit (ExitCode, exitFailure)
 import System.IO (hPutStrLn, stderr)
 
 data Instructions
-    = Deploy !DeploySettings
-    | ManifestVerify !VerifySettings
-    | Register !RegisterSettings
-    | Advance !AdvanceSettings
-    | Freeze !FreezeSettings
-    | TopUp !TopUpSettings
-    | Status !BackendSettings
-    | List !ListSettings
-    | Checkpoint !CheckpointSettings
-    | Payer !PayerSettings
-    | Board !BoardCommand
+    = Status !ReadSettings !RegistryReadFlags
+    | Checkpoint !ReadSettings !RegistryReadFlags
     | RegistryDeploy !RegistryDeploySettings
     | RegistryRegister !RegistryRegisterSettings
+    | RegistryAdvance !RegistryAdvanceSettings
     | RegistryFold !RegistryFoldSettings
     | RegistryReturn !RegistryReturnSettings
-
-{- | #240: this repository's own combined board command sum -- the write
-four ("Cardano.KERI.Deployment.CLI") and the read-only \"list\"
-("Cardano.KERI.Deployment.Verify") were one type before this ticket
-(EDGE-240-04 now forbids that: 'BoardListSettings' carries a Koios token,
-so write-composition cannot type it, let alone dispatch it). Composed here,
-exactly as the top-level 'Instructions'\/'Opt.HasParser' block just above
-already composes the top-level command list from several modules' leaf
-parsers/runners -- this is the same composition, one level deeper, not a
-new mechanism.
--}
-data BoardCommand
-    = BoardWrite !BoardInstructions
-    | BoardList !BoardListSettings
-
-runBoardCommand :: BoardCommand -> IO ()
-runBoardCommand = \case
-    BoardWrite instructions -> runBoard instructions
-    BoardList settings -> runBoardList settings
-
-boardCommandParser :: Opt.Parser BoardCommand
-boardCommandParser =
-    Opt.commands
-        [ Opt.command
-            "deploy"
-            "Publish the frozen endpoint-board reference script"
-            ( BoardWrite . BoardDeploy
-                <$> Opt.subConfig
-                    "deploy"
-                    (deploySettingsParserWithOut "deploy/preprod/board-manifest.json")
-            )
-        , Opt.command
-            "list"
-            "List the exact verified current endpoint catalog"
-            (BoardList <$> Opt.subConfig "list" boardListSettingsParser)
-        , Opt.command
-            "post"
-            "Post one witness-signed endpoint record"
-            (BoardWrite . BoardPost <$> Opt.subConfig "post" boardPostSettingsParser)
-        , Opt.command
-            "update"
-            "Spend and recreate one owned endpoint record"
-            (BoardWrite . BoardUpdate <$> Opt.subConfig "update" boardUpdateSettingsParser)
-        , Opt.command
-            "retire"
-            "Burn one owned marker and refund its complete deposit"
-            (BoardWrite . BoardRetire <$> Opt.subConfig "retire" boardRetireSettingsParser)
-        ]
+    | -- | the page a registry request for help or for the version asks for, printed as it stands
+      RegistryHelp !String
 
 instance Opt.HasParser Instructions where
     settingsParser =
@@ -182,227 +78,108 @@ instance Opt.HasParser Instructions where
             )
             $ Opt.commands
                 [ Opt.command
-                    "deploy"
-                    "Publish the M1 V1 reference scripts"
-                    (Deploy <$> Opt.subConfig "deploy" deploySettingsParser)
-                , Opt.command
-                    "manifest"
-                    "Operate on a release manifest"
-                    ( Opt.commands
-                        [ Opt.command
-                            "verify"
-                            "Rebuild and verify source, hashes, and live references"
-                            ( ManifestVerify
-                                <$> Opt.subConfig
-                                    "manifest"
-                                    (Opt.subConfig "verify" verifySettingsParser)
-                            )
-                        ]
-                    )
-                , Opt.command
-                    "register"
-                    "Register a kli inception KEL on preprod"
-                    (Register <$> Opt.subConfig "register" registerSettingsParser)
-                , Opt.command
-                    "advance"
-                    "Advance a live checkpoint from a witnessed kli rotation"
-                    (Advance <$> Opt.subConfig "advance" advanceSettingsParser)
-                , Opt.command
-                    "freeze"
-                    "Freeze a live checkpoint on the controller's own later witnessed rotation"
-                    (Freeze <$> Opt.subConfig "freeze" freezeSettingsParser)
-                , Opt.command
-                    "top-up"
-                    "Add at least one premium to the pool of a live checkpoint, once per key state"
-                    (TopUp <$> Opt.subConfig "top-up" topUpSettingsParser)
-                , Opt.command
                     "status"
-                    "Report an AID's checkpoint from a selected backend"
-                    (Status <$> Opt.subConfig "status" backendSettingsParser)
-                , Opt.command
-                    "list"
-                    "List live checkpoints from a selected backend"
-                    (List <$> Opt.subConfig "list" listSettingsParser)
+                    "Report an AID's checkpoint from the registry"
+                    (Opt.subConfig "status" (Status <$> readSettingsParser <*> registryReadFlagsParser))
                 , Opt.command
                     "checkpoint"
-                    "Report one checkpoint from a selected backend"
-                    (Checkpoint <$> Opt.subConfig "checkpoint" checkpointSettingsParser)
-                , Opt.command
-                    "payer"
-                    "List current payer UTxOs from a selected backend"
-                    (Payer <$> Opt.subConfig "payer" payerSettingsParser)
-                , Opt.command
-                    "board"
-                    "Operate the current on-chain endpoint catalog"
-                    (Board <$> Opt.subConfig "board" boardCommandParser)
+                    "Report one checkpoint from the registry"
+                    (Opt.subConfig "checkpoint" (Checkpoint <$> readSettingsParser <*> registryReadFlagsParser))
                 , Opt.command
                     "registry"
-                    "Operate a registry of the current design"
-                    ( Opt.subConfig
-                        "registry"
-                        ( Opt.commands
-                            [ Opt.command
-                                "deploy"
-                                "Create a fresh registry: publish its scripts and create it from a seed"
-                                ( RegistryDeploy
-                                    <$> Opt.subConfig "deploy" registryDeploySettingsParser
-                                )
-                            , Opt.command
-                                "register"
-                                "Book a registration in a registry created by registry deploy"
-                                ( RegistryRegister
-                                    <$> Opt.subConfig "register" registryRegisterSettingsParser
-                                )
-                            , Opt.command
-                                "fold"
-                                "Fold a booked registration into the registry, on a snapshot of its keys"
-                                ( RegistryFold
-                                    <$> Opt.subConfig "fold" registryFoldSettingsParser
-                                )
-                            , Opt.command
-                                "return"
-                                "Return a booked request after its deadline: the refund address it names is paid, the returner keeps the tip"
-                                ( RegistryReturn
-                                    <$> Opt.subConfig "return" registryReturnSettingsParser
-                                )
-                            ]
-                        )
-                    )
+                    "Operate a registry: deploy, register, advance, fold, return; each is read by Singular's reader, see ckeri registry <command>"
+                    (Opt.checkMapIO (\() -> pure (Left "ckeri registry <command> is read by Singular's reader before opt-env-conf; this entry only lists it")) (pure ()))
                 ]
 
 runInstructions :: Instructions -> IO ()
-runInstructions = \case
-    Deploy settings -> runDeploy settings
-    ManifestVerify settings -> runVerify settings
-    Register settings -> runRegister settings
-    Advance settings -> runAdvance settings
-    Freeze settings -> runFreeze settings
-    TopUp settings -> runTopUp settings
-    Status settings -> runBackendStatusCLI settings
-    List settings -> runBackendListCLI settings
-    Checkpoint settings -> runBackendCheckpointCLI settings
-    Payer settings -> runBackendPayerCLI settings
-    Board command -> runBoardCommand command
+runInstructions = runInstructionsWith openRegistryKoiosRead productionResolver
+
+-- | The commands, with the way the registry's provider is opened and the way its deployment is derived from the chain given.
+runInstructionsWith :: KoiosReadOpener -> RegistryResolver -> Instructions -> IO ()
+runInstructionsWith opener resolver = \case
+    Status settings flags -> readRegistry opener resolver flags settings
+    Checkpoint settings flags -> readRegistry opener resolver flags settings
     RegistryDeploy settings -> runRegistryDeploy settings
     RegistryRegister settings -> runRegistryRegister settings
+    RegistryAdvance settings -> runRegistryAdvance settings
     RegistryFold settings -> runRegistryFold settings
     RegistryReturn settings -> runRegistryReturn settings
+    RegistryHelp page -> putStr page
 
-{- | Select exactly one backend (FR-5) and render its answer or its closed
-error. Checkpoint\/board manifest loading is deferred into the local\/Koios
-constructor closures alone: the installed @--endpoint@ shortcut needs
-neither file and must not require a checkout to run (NOTE-032).
+{- | The registry is read through the ledger provider, by the identifier as
+signed. Both entry points, @status@ and @checkpoint@, come here. A line that
+names no registry is refused by 'registryReadMode'.
 -}
-runBackendStatusCLI :: BackendSettings -> IO ()
-runBackendStatusCLI settings = do
-    backend <- resolveConfiguredBackend (backendCommonSettings settings)
-    result <- runBackendStatus backend (backendAid settings)
-    case result of
-        Left err -> dieConcisely (T.unpack (renderBackendError err))
-        Right view -> putStrLn (T.unpack (renderStatusView view))
-
-runBackendListCLI :: ListSettings -> IO ()
-runBackendListCLI (ListSettings settings) = do
-    backend <- resolveConfiguredBackend settings
-    result <- runBackendListCheckpoints backend
-    case result of
-        Left err -> dieConcisely (T.unpack (renderBackendError err))
-        Right (freshness, checkpoints) ->
-            putStrLn $
-                T.unpack $
-                    renderCheckpointListView
-                        CheckpointListView
-                            { clvSource = qbSourceLabel backend
-                            , clvFreshness = freshness
-                            , clvCheckpoints = checkpoints
-                            }
-
-runBackendCheckpointCLI :: CheckpointSettings -> IO ()
-runBackendCheckpointCLI (CheckpointSettings aid settings) = do
-    backend <- resolveConfiguredBackend settings
-    result <- runBackendCheckpointByAid backend aid
-    case result of
-        Left err -> dieConcisely (T.unpack (renderBackendError err))
-        Right (freshness, checkpoint) ->
-            putStrLn $
-                T.unpack $
-                    renderCheckpointView
-                        CheckpointView
-                            { cvSource = qbSourceLabel backend
-                            , cvFreshness = freshness
-                            , cvAid = aid
-                            , cvCheckpoint = checkpoint
-                            }
-
-runBackendPayerCLI :: PayerSettings -> IO ()
-runBackendPayerCLI (PayerSettings address settings) = do
-    backend <- resolveConfiguredBackend settings
-    result <- runBackendPayerUtxos backend address
-    case result of
-        Left err -> dieConcisely (T.unpack (renderBackendError err))
-        Right (freshness, utxos) ->
-            putStrLn $
-                T.unpack $
-                    renderPayerView
-                        PayerView
-                            { pvSource = qbSourceLabel backend
-                            , pvFreshness = freshness
-                            , pvAddress = address
-                            , pvUtxos = utxos
-                            }
-
-resolveConfiguredBackend :: BackendCommonSettings -> IO QueryBackend
-resolveConfiguredBackend settings =
-    case selectCommonBackend settings of
-        Left err -> dieConcisely (T.unpack (renderBackendError err))
-        Right selected ->
-            resolveBackend
-                ( \store -> do
-                    (manifest, boardManifest) <- loadManifests settings
-                    openLocalBackend manifest boardManifest store
-                )
-                (pure . mkEndpointBackend)
-                ( \url token -> do
-                    (manifest, boardManifest) <- loadManifests settings
-                    pure (mkKoiosBackend manifest boardManifest url token)
-                )
-                selected
-
--- | Read and validate both manifests, dying concisely on either failure.
-loadManifests :: BackendCommonSettings -> IO (Manifest, EndpointBoardManifest)
-loadManifests settings = do
-    manifest <-
-        loadConfiguredManifest
-            "--manifest"
-            (commonBackendManifest settings)
-            readManifest
-    boardManifest <-
-        loadConfiguredManifest
-            "--board-manifest"
-            (commonBackendBoardManifest settings)
-            readEndpointBoardManifest
-    pure (manifest, boardManifest)
-
-loadConfiguredManifest ::
-    String ->
-    FilePath ->
-    (FilePath -> IO (Either String manifest)) ->
-    IO manifest
-loadConfiguredManifest option path readConfiguredManifest = do
-    result <- try @IOException (readConfiguredManifest path)
-    case result of
-        Left _ ->
-            dieConcisely $
-                "cannot open "
-                    <> option
-                    <> " path "
-                    <> path
-                    <> "; pass "
-                    <> option
-                    <> " with a readable path"
-        Right decoded -> either dieConcisely pure decoded
+readRegistry :: KoiosReadOpener -> RegistryResolver -> RegistryReadFlags -> ReadSettings -> IO ()
+readRegistry opener resolver flags settings =
+    case registryReadMode flags of
+        Left refusal -> dieConcisely refusal
+        Right (ReadRegistry token blueprint magic) ->
+            runRegistryReadbackOver resolver opener flags{rrNetworkMagic = Just magic} token blueprint (readKoiosUrl settings) (readAid settings)
 
 dieConcisely :: String -> IO a
 dieConcisely message = do
     hPutStrLn stderr ("ckeri: " <> message)
     exitFailure
+
+{- | The one entry that reads a command line into 'Instructions', shared by the shipped command and the tests. A line of
+the five registry commands (@registry deploy|register|advance|fold|return@) is read by Singular's reader with ckeri's
+declaration, outside opt-env-conf: its refusal comes back as one error carrying the text the reader prints, behind the program
+name, with the usage and the hint. Every other line is read by opt-env-conf as it always was.
+-}
+parseInstructionsFor :: [String] -> IO (Either (NonEmpty ParseError) Instructions)
+parseInstructionsFor args = case args of
+    "registry" : _ -> do
+        environment <- getEnvironment
+        request <- readRegistryRequestIn environment args
+        pure (registryInstructions args request)
+    _ -> do
+        environment <- getEnvironment
+        shared <- sharedReadArgs args
+        case shared of
+            Left errors -> pure (Left errors)
+            Right readArgs ->
+                runParserOn
+                    allCapabilities
+                    Nothing
+                    (Opt.settingsParser :: Opt.Parser Instructions)
+                    (parseArgs readArgs)
+                    (EnvMap.parse environment)
+                    Nothing
+
+{- | The arguments opt-env-conf reads for a line: for @checkpoint@ and @status@ the line with the settings Singular's reader gives (the variables
+@SINGULAR_*@ and the file @singular.json@, @--config@ or @SINGULAR_CONFIG@) added as flags and @CKERI_BLUEPRINT@ as the blueprint's last resort; for every other line, the
+line. A refusal of the shared reading (a file that cannot be used, a passphrase in it, a setting that conflicts) is said as the registry commands' refusals
+are, and ends with status 2.
+-}
+sharedReadArgs :: [String] -> IO (Either (NonEmpty ParseError) [String])
+sharedReadArgs args = do
+    environment <- getEnvironment
+    shared <- sharedSettingsArgs environment args
+    pure $ case shared of
+        Left err -> Left (ParseError Nothing (ParseErrorCheckFailed False (intercalate "\n" (refusalLines args err))) :| [])
+        Right readArgs -> Right readArgs
+
+-- | A registry command line, read by the shared reader: the command's settings, or the refusal as the reader prints it.
+registryInstructions :: [String] -> Either CLIError RegistryRequest -> Either (NonEmpty ParseError) Instructions
+registryInstructions args request = case request of
+    Left err -> refused err
+    Right (AskedHelp page) -> Right (RegistryHelp page)
+    Right (RunLine line) -> either refused (Right . instructionOf) (registrySettingsOf line)
+  where
+    refused err = Left (ParseError Nothing (ParseErrorCheckFailed False (intercalate "\n" (refusalLines args err))) :| [])
+    instructionOf = \case
+        DeploySettingsOf s -> RegistryDeploy s
+        RegisterSettingsOf s -> RegistryRegister s
+        AdvanceSettingsOf s -> RegistryAdvance s
+        FoldSettingsOf s -> RegistryFold s
+        ReturnSettingsOf s -> RegistryReturn s
+
+-- | What a refused registry command line ends with: the exit status of a refused line and the lines it prints, as 'registryInstructions' carried them.
+registryRefusalOutcome :: NonEmpty ParseError -> (ExitCode, [String])
+registryRefusalOutcome errors =
+    (refusalExit, concat [lines text | ParseError _ (ParseErrorCheckFailed _ text) <- foldr (:) [] errors])
+
+-- | The lines a refused registry command line prints.
+registryRefusalLines :: NonEmpty ParseError -> [String]
+registryRefusalLines = snd . registryRefusalOutcome

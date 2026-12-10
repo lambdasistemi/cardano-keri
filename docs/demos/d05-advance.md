@@ -25,7 +25,7 @@ The intended positive observation is: A connected D-04 registration is followed 
 
 ## Preprod operator play
 
-Start from the same AID registered through D-04's connected preprod transaction. Rotate it with keripy `kli rotate`, export the new CESR stream, submit `ckeri advance --network preprod --aid ... --kel rotation.cesr --store /path/to/follower-store`, and read the next key state with `ckeri status --aid AID --backend local --store /path/to/follower-store`. Submit stale and unauthorized evidence as named negative controls. The [deployed V1 advance guide](../user/rotate-preprod-identity.md) shows an earlier, narrower preprod journey; that release predates the registry coupling required here. No D-05 cast is attached until the connected D-04 prerequisite and refusal receipts exist.
+Export the signed rotation and run `ckeri registry advance --rotation-export` against the deployment that supplied the checkpoint. For the planned preprod recording, capture the predecessor, confirmed successor and refusal of a stale event. The [worked private-chain journey](../user/registry-journey.md) supplies the full commands and deployment inputs.
 
 ## Presenter path: 10–15 minutes when runnable
 

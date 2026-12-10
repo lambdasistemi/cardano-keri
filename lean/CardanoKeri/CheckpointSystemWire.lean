@@ -42,7 +42,10 @@ structure Machine where
   -- The markers ever opened, for serialization of the open commitments by marker.
   commitments : List Marker := []
 
-def Machine.init (d : Deployment) : Machine := ⟨CertifiedSys.init d, [], []⟩
+def Machine.init (d : Deployment) (policy : JointWitnessRotation.Policy) : Machine :=
+  ⟨CertifiedSys.init d (.joint policy), [], []⟩
+
+def Machine.initAbandoned (d : Deployment) : Machine := ⟨CertifiedSys.init d, [], []⟩
 
 def execute (machine : Machine) (p : Params) (env : SystemEnv) (command : Command) :
     Except String (Machine × Option Flow × Option CardanoKeri.Registry.Flow) := do
@@ -105,7 +108,7 @@ def cell (name : String) (p : Params) (table : EvidenceTable) (machine : Machine
         ("checkpointFlow", toJson flow), ("registryFlow", toJson registryFlow)])], next)
   (CardanoKeri.Registry.TraceWire.exactJson (Json.mkObj [
     ("name", toJson name), ("params", toJson p), ("env", toJson (table.map fun (aid, evidence) =>
-      (aid, (toJson evidence).setObjVal! "writers" (toJson evidence.writers)))),
+      (aid, (evidence.toWire aid).setObjVal! "writers" (toJson evidence.writers)))),
     ("input", stateJson machine), ("command", toJson command), ("result", result)]), next)
 
 end CardanoKeri.Checkpoint.SystemWire

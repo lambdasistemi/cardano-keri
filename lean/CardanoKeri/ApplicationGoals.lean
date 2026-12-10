@@ -624,17 +624,17 @@ theorem configuration_refuses_retraction (i : Interpretation) (release : Publish
     createConfiguration i release registry seed output o = false := by
   simp [createConfiguration, hc, parametersValid, positive]
 
-/-- **A booking validates everything KERI validates about a registration.**
-Given an accepted booking of a request output.
-When it is booked.
+/-- **The booking helper checks the supplied registration.**
+Given a caller-supplied request output that passes the booking helper.
+When its registration is decoded.
 Then the request decodes to a registration of a `state(A_keri)` registry,
 whose configuration record is read by reference; the holding address is the
 checkpoint validator's credential the record names, which is not the
 application credential; the deposit is at least the registry's minimum ADA
 plus its deposit; the output holds exactly the deposit, the registration cost
 and the minimum tip; the deadline is the booking's upper bound plus the
-processing time; one approval of the payload is minted; the request's key has
-its inception evidence; and the initial datum the request carries is exactly
+processing time. The mint contains one approval and one attestation for the
+output index, application, initial datum and deposit. The initial datum is
 the initial state of the request's key. -/
 theorem booking_inversion (i : Interpretation) (env : Env) (rp : CardanoKeri.Registry.Params)
     (cp : CardanoKeri.Checkpoint.Params) (release : PublishedRelease) (o : Observation)
@@ -651,7 +651,7 @@ theorem booking_inversion (i : Interpretation) (env : Env) (rp : CardanoKeri.Reg
       data.processDeadline = data.bookedAt + c.parameters.processTime ∧
       SingularApplicationHeld.Assets.mintQty o.assets
         (registrationAsset i.hash i.code release data) = 1 ∧
-      env.inception data.key = true ∧
+      SingularApplicationHeld.Assets.mintQty o.assets (env.bookingAsset release output.reference.index data) = 1 ∧
       initialStateDatum i rp cp data data.initialDatum = true := by
   unfold bookRegistration at ok
   split at ok
@@ -667,17 +667,15 @@ theorem booking_inversion (i : Interpretation) (env : Env) (rp : CardanoKeri.Reg
     · contradiction
   · contradiction
 
-/-- **A booking for a key without inception evidence is refused.**
-Given a request output decoding to a registration whose key has no inception
-evidence.
-When it is booked.
-Then the booking is refused: no approval is minted for it, so there is no
-request to fold. -/
+/-- **The booking helper refuses a missing attestation.**
+Given a supplied output decoding to a registration, with a net mint other
+than +1 for its booking attestation, when the booking helper checks the
+output, then it refuses the request. -/
 theorem booking_refuses_missing_inception (i : Interpretation) (env : Env)
     (rp : CardanoKeri.Registry.Params) (cp : CardanoKeri.Checkpoint.Params)
     (release : PublishedRelease) (o : Observation) {output : ObservedOutput}
     {data : RegistrationData} (hd : decoded i.decode output = some (.registration data))
-    (missing : env.inception data.key = false) :
+    (missing : SingularApplicationHeld.Assets.mintQty o.assets (env.bookingAsset release output.reference.index data) ≠ 1) :
     bookRegistration i env rp cp release o output = false := by
   cases h : bookRegistration i env rp cp release o output
   · rfl
@@ -685,8 +683,7 @@ theorem booking_refuses_missing_inception (i : Interpretation) (env : Env)
       booking_inversion i env rp cp release o h
     rw [hd] at hd'
     cases hd'
-    rw [missing] at evidence
-    contradiction
+    exact (missing evidence).elim
 
 /-- **A booking names only a registry of `state(A_keri)`.**
 Given a request output decoding to a registration that names a registry whose
@@ -1041,10 +1038,6 @@ theorem approval_binds (i : Interpretation) (d₁ d₂ : Deployment)
   have seed := encoding _ (by simp [approvalDomain]) _ (by simp [approvalDomain]) stateCode
   simp only [Preimage.state.injEq] at seed
   exact ⟨policy, statePolicy, seed, keys _ _ key, address, datum, deposit⟩
-
-/-- The deployment a consumer's relying context names. -/
-def Deployment.ofContext (c : CardanoKeri.ConsumerIdentity.Context) : Deployment :=
-  ⟨c.release, c.seed⟩
 
 /-- **The network is outside the approval.**
 Given two relying contexts with the same release and registry seed and any
@@ -1408,14 +1401,14 @@ theorem request_matches_economic (p : ApplicationParameters) (data : Registratio
 
 /-- **The KERI carrier floor is the economic one.**
 Given an economic registration booking whose carrier is the committed deposit
-and whose declared tip is the economic tip.
+and whose declared tip equals the configured minimum.
 When the economic registration shape is read.
 Then it holds exactly when the deposit is at least the registry's minimum ADA
 plus its deposit. -/
 theorem carrier_floor_matches_economic (rp : CardanoKeri.Registry.Params)
-    (b : Singular.RegistrationBooking) (data : RegistrationData)
-    (carrier : b.request.carrierAda = data.deposit) (tip : b.request.declaredTip = rp.tip) :
-    CardanoKeri.Registry.registrationShape rp b ↔ rp.Mc + rp.D ≤ data.deposit := by
+    (cfg : Singular.Config) (b : Singular.RegistrationBooking) (data : RegistrationData)
+    (carrier : b.request.carrierAda = data.deposit) (tip : b.request.declaredTip = cfg.minimumTip) :
+    CardanoKeri.Registry.registrationShape rp cfg b ↔ rp.Mc + rp.D ≤ data.deposit := by
   simp [CardanoKeri.Registry.registrationShape, carrier, tip]
 
 
@@ -1505,6 +1498,7 @@ theorem termination_booking_inversion (i : Interpretation) (env : Env)
   simp only [action] at aok
   split at aok
   · rename_i input output named hout
+    replace aok := (Bool.and_eq_true_iff.mp aok).2
     unfold bookTermination at aok
     split at aok
     · rename_i c hc
@@ -1682,18 +1676,22 @@ theorem pending_released_only_into_booking (i : Interpretation) (env : Env)
 /-! ## The money of a termination -/
 
 /-- **The booking splits the minimum ADA as the economic booking does.**
-Given the registry's economic parameters, whose tip is the configuration
-record's minimum tip, and any external booking fee.
+Given release amounts, a configuration whose minimum tip and termination carrier
+fit in the pending checkpoint, and any external booking fee. The registry creator
+discharges this premise when building the creation transaction through RegistryDeploy
+and Registry. Any booker can check it against the authenticated reference input and
+the applied release amounts. No validator enforces the bound today; the configuration
+mint does not receive the carrier amounts.
 When a termination booking spends the pending output's minimum ADA `Mc` and
 places a request of `terminationLovelace`.
 Then the request holds what the economic booking puts into the request
 (`Samaritan.reap`), and what the booker keeps, `Mc` less the request, is the
 economic premium `Mc - Mr - tip`. -/
 theorem termination_booking_matches_reap (rp : CardanoKeri.Registry.Params)
-    (p : ApplicationParameters) (tip : rp.tip = p.minimumTip) (fee : Nat) :
-    terminationLovelace rp p = (CardanoKeri.Samaritan.reap ⟨rp.Mc, rp.Mr, rp.tip, fee, rp.hFund⟩).intoRequest ∧
+    (p : ApplicationParameters) (funded : rp.Mr + p.minimumTip ≤ rp.Mc) (fee : Nat) :
+    terminationLovelace rp p = (CardanoKeri.Samaritan.reap ⟨rp.Mc, rp.Mr, p.minimumTip, fee, funded⟩).intoRequest ∧
       rp.Mc - terminationLovelace rp p =
-        (CardanoKeri.Samaritan.reap ⟨rp.Mc, rp.Mr, rp.tip, fee, rp.hFund⟩).premium := by
+        (CardanoKeri.Samaritan.reap ⟨rp.Mc, rp.Mr, p.minimumTip, fee, funded⟩).premium := by
   refine ⟨?_, ?_⟩ <;> simp only [terminationLovelace, CardanoKeri.Samaritan.reap] <;> omega
 
 /-- **The terminating fold donates what the economic fold donates.**
@@ -1889,11 +1887,11 @@ theorem registration_fold_refused_for_terminal_key (i : Interpretation) (env : E
 
 /-! ## The inception evidence -/
 
-/-- **An accepted transaction books only keys with inception evidence.**
+/-- **Each accepted booking requires its indexed attestation.**
 Given a transaction the KERI application accepts, one of whose actions books
 the registration held by an output.
 When that output's registration data is read.
-Then its key has its inception evidence. -/
+Then the transaction mints +1 for that indexed output's booking claim. -/
 theorem accepted_booking_has_inception (i : Interpretation) (env : Env)
     (rp : CardanoKeri.Registry.Params) (cp : CardanoKeri.Checkpoint.Params)
     (release : PublishedRelease) (o : Observation)
@@ -1901,15 +1899,37 @@ theorem accepted_booking_has_inception (i : Interpretation) (env : Env)
     {data : RegistrationData} (booked : Action.bookRegistration index ∈ o.actions)
     (ho : o.outputs[index]? = some output)
     (hd : decoded i.decode output = some (.registration data)) :
-    env.inception data.key = true := by
+    SingularApplicationHeld.Assets.mintQty o.assets (env.bookingAsset release index data) = 1 := by
   simp only [accepted, Bool.and_eq_true] at ok
   have aok := List.all_eq_true.mp ok.1.1.1.2 _ booked
-  simp only [action, ho] at aok
+  simp only [action, ho, Bool.and_eq_true, beq_iff_eq] at aok
   obtain ⟨d, _, hd', _, _, _, _, _, _, _, _, _, evidence, _⟩ :=
-    booking_inversion i env rp cp release o aok
+    booking_inversion i env rp cp release o aok.2
   rw [hd] at hd'
   cases hd'
-  exact evidence
+  simpa [aok.1.2] using evidence
+
+/-- Given one accepted transaction booking two distinct output positions,
+when both requests are decoded, then both precisely named attestations occur
+at +1 in its mint field. Under collision freedom for these two preimages the
+assets are distinct even when the requests have identical contents. -/
+theorem two_bookings_need_two_attestations {i env rp cp release o}
+    (ok : accepted i env rp cp release o = true) {a b : Nat} (distinct : a ≠ b)
+    {x y : ObservedOutput} {dx dy : RegistrationData}
+    (ax : Action.bookRegistration a ∈ o.actions) (by' : Action.bookRegistration b ∈ o.actions)
+    (hx : o.outputs[a]? = some x) (hy : o.outputs[b]? = some y)
+    (rx : decoded i.decode x = some (.registration dx)) (ry : decoded i.decode y = some (.registration dy))
+    (names : Attestation.FaithfulNames env.bookingPolicy
+      (.book release.applicationPolicy a dx.initialDatum dx.deposit)
+      (.book release.applicationPolicy b dy.initialDatum dy.deposit)) :
+    Assets.mintQty o.assets (env.bookingAsset release a dx) = 1 ∧
+    Assets.mintQty o.assets (env.bookingAsset release b dy) = 1 ∧
+    env.bookingAsset release a dx ≠ env.bookingAsset release b dy := by
+  refine ⟨accepted_booking_has_inception i env rp cp release o ok ax hx rx,
+    accepted_booking_has_inception i env rp cp release o ok by' hy ry, ?_⟩
+  intro equality
+  have same := names (congrArg TokenId.name equality)
+  exact distinct (Attestation.Claim.book.inj same).2.1
 
 /-- **No registration approval without inception evidence.**
 Given a transaction the KERI application accepts that mints a positive
@@ -1918,8 +1938,8 @@ address, initial-datum hash, deposit), and that no other preimage hashes to
 that approval's name.
 When the application's mint is read.
 Then one of its actions books an output whose registration data has exactly
-that payload, and the key has its inception evidence: an approval exists only
-for a key whose inception was shown when it was booked. -/
+that payload. The transaction mints one attestation for that booking's
+application, output index, initial datum and deposit. -/
 theorem registration_approval_requires_inception (i : Interpretation) (env : Env)
     (rp : CardanoKeri.Registry.Params) (cp : CardanoKeri.Checkpoint.Params)
     (release : PublishedRelease) (o : Observation)
@@ -1935,7 +1955,7 @@ theorem registration_approval_requires_inception (i : Interpretation) (env : Env
       decoded i.decode output = some (.registration booked) ∧
       booked.registry = data.registry ∧ booked.key = data.key ∧
       booked.holdingAddress = data.holdingAddress ∧ booked.initialDatum = data.initialDatum ∧
-      booked.deposit = data.deposit ∧ env.inception data.key = true := by
+      booked.deposit = data.deposit ∧ SingularApplicationHeld.Assets.mintQty o.assets (env.bookingAsset release index booked) = 1 := by
   have justified := accepted_mint_is_justified i env rp cp release o ok
     (asset := registrationAsset i.hash i.code release data) rfl
   rw [justified] at minted
@@ -1965,7 +1985,7 @@ theorem registration_approval_requires_inception (i : Interpretation) (env : Env
         obtain ⟨registry, key, address, datum, deposit⟩ := pre
         have evidence := accepted_booking_has_inception i env rp cp release o ok amem ho hd
         exact ⟨index, output, booked, amem, ho, hd, registry, key, address, datum, deposit,
-          key ▸ evidence⟩
+          evidence⟩
       · simp at emem
     · simp at emem
   | bookTermination ref index r k =>

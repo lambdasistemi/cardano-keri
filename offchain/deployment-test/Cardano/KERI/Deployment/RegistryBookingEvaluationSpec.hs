@@ -1,6 +1,5 @@
 {-# LANGUAGE DataKinds #-}
 {-# LANGUAGE OverloadedStrings #-}
-{-# LANGUAGE TypeApplications #-}
 
 {- |
 Module      : Cardano.KERI.Deployment.RegistryBookingEvaluationSpec
@@ -27,91 +26,77 @@ module Cardano.KERI.Deployment.RegistryBookingEvaluationSpec (spec) where
 
 import Cardano.KERI.AID.Application (Action (..), actionData)
 import Cardano.KERI.AID.Checkpoint.Wire (bookingAttestationIssueData)
-import Cardano.KERI.AID.E2E.Datum (mkInlineDatum)
 import Cardano.KERI.Deployment.KEL (InceptionExport (..))
+import Cardano.KERI.Deployment.LedgerEvaluation (
+    Judgement (..),
+    Purpose (..),
+    acceptedAt,
+    accepts,
+    evaluated,
+    judge,
+    mintOf,
+    negative,
+    onPolicy,
+    parameters,
+    purposeOf,
+    refusedAt,
+    setUpFailureAt,
+    withMint,
+ )
 import Cardano.KERI.Deployment.RefusalAt (Verdict (..), evaluationRefusedAt, renderEvaluationFailure, requireRefusedAt, verdictAt)
 import Cardano.KERI.Deployment.Registry (RegistryScripts (..), registryInitialFloor, registryMinimumDeposit)
+import Cardano.KERI.Deployment.Registry.Transaction.Balance (mintingIndex)
+import Cardano.KERI.Deployment.Registry.Transaction.Registration (Booking (..), deliveredHolding)
+import Cardano.KERI.Deployment.Registry.Transaction.Return (burnAttestations, returnRequests, returnRequestsBurning)
+import Cardano.KERI.Deployment.Registry.Transaction.Types (Payer (..), RegistryDeployment (..), RegistryReferences (..), ValidityPlan (..), applicationPolicyId, attestationPolicyId, statePolicyId)
 import Cardano.KERI.Deployment.RegistryBookingShapeSpec (
     Scenario (..),
     applicationBytes,
     claimsOf,
     double,
+    firstRecord,
+    foldChain,
     foldOf,
     publish,
     redeemerOf,
     scenarioWith,
     single,
  )
-import Cardano.KERI.Deployment.RegistryTransactions
 import Cardano.KERI.Deployment.RegistryTransactionsSpec (
     afterTx,
     built,
+    interval,
     outputAt,
     pricedParameters,
     producedBy,
     terms,
+    walletOf,
  )
 import Cardano.KERI.Deployment.Script (Observers (..), ScriptArtifact (..))
-import Cardano.Ledger.Alonzo.Plutus.Evaluate (TransactionScriptFailure (..), evalTxExUnits)
 import Cardano.Ledger.Alonzo.Scripts (AsIx (..))
 import Cardano.Ledger.Alonzo.TxWits (Redeemers (..))
 import Cardano.Ledger.Api.Scripts.Data (Data (..), Datum (..), binaryDataToData)
 import Cardano.Ledger.Api.Tx (bodyTxL, witsTxL)
-import Cardano.Ledger.Api.Tx.Body (inputsTxBodyL, mintTxBodyL, outputsTxBodyL, referenceInputsTxBodyL, treasuryDonationTxBodyL)
-import Cardano.Ledger.Api.Tx.Out (TxOut, coinTxOutL, datumTxOutL)
+import Cardano.Ledger.Api.Tx.Body (inputsTxBodyL, outputsTxBodyL, referenceInputsTxBodyL, treasuryDonationTxBodyL, vldtTxBodyL)
+import Cardano.Ledger.Api.Tx.Out (TxOut, addrTxOutL, coinTxOutL, datumTxOutL)
 import Cardano.Ledger.Api.Tx.Wits (rdmrsTxWitsL)
-import Cardano.Ledger.BaseTypes (natVersion)
-import Cardano.Ledger.Binary (decodeFull')
 import Cardano.Ledger.Coin (Coin (..))
 import Cardano.Ledger.Conway (ConwayEra)
 import Cardano.Ledger.Conway.Scripts (ConwayPlutusPurpose (..))
-import Cardano.Ledger.Core (PParams)
-import Cardano.Ledger.Mary.Value (AssetName (..), MultiAsset (..), PolicyID (..))
-import Cardano.Ledger.State (UTxO (..))
+import Cardano.Ledger.Mary.Value (AssetName (..), PolicyID (..))
 import Cardano.Ledger.TxIn (TxIn)
-import Cardano.Node.Client.Ledger (ConwayTx)
-import Cardano.Slotting.EpochInfo (fixedEpochInfo)
-import Cardano.Slotting.Slot (EpochSize (..))
-import Cardano.Slotting.Time (SystemStart (..), mkSlotLength)
-import Control.Monad (void)
-import Data.ByteString qualified as BS
+import Cardano.Slotting.Slot (SlotNo (..))
 import Data.ByteString.Short qualified as SBS
-import Data.Either (isRight)
 import Data.Foldable (toList)
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
 import Data.Sequence.Strict qualified as StrictSeq
 import Data.Set qualified as Set
-import Data.Time.Clock.POSIX (posixSecondsToUTCTime)
 import Data.Word (Word32)
 import Lens.Micro ((%~), (&), (.~), (^.))
-import Paths_cardano_keri (getDataFileName)
 import PlutusCore.Data qualified as PLC
+import Singular.Registry.TxBuilder.Internal (mkInlineDatum)
 import Test.Hspec (Spec, anyIOException, describe, it, shouldBe, shouldNotBe, shouldSatisfy, shouldThrow)
-
--- | The preprod protocol parameters of the node the protocol major 11 runs on.
-parameters :: IO (PParams ConwayEra)
-parameters = do
-    path <- getDataFileName "deployment-test/fixtures/koios/preprod-protocol-parameters.cbor"
-    bytes <- BS.readFile path
-    either (fail . show) pure (decodeFull' (natVersion @11) bytes)
-
-{- | Slot 1,000 is the instant the specs' interval starts at, and a slot is a
-second.
--}
-systemStart :: SystemStart
-systemStart = SystemStart (posixSecondsToUTCTime (fromIntegral ((1_700_000_000 :: Integer) - 1_000)))
-
--- | Every purpose of the transaction as the ledger answers it: the typed failure it gives, not its text.
-evaluated ::
-    PParams ConwayEra ->
-    Map TxIn (TxOut ConwayEra) ->
-    ConwayTx ->
-    Answers
-evaluated params utxo tx =
-    Map.map
-        void
-        (evalTxExUnits params tx (UTxO utxo) (fixedEpochInfo (EpochSize 432_000) (mkSlotLength 1)) systemStart)
 
 -- | What the ledger resolves the transaction's inputs and references against.
 chainOf :: Scenario -> Map TxIn (TxOut ConwayEra)
@@ -128,93 +113,6 @@ chainOf s =
   where
     references = scReferences s
 
--- | The ledger's answer for each purpose of a transaction: its typed script failure, or acceptance.
-type Answers = Map (ConwayPlutusPurpose AsIx ConwayEra) (Either (TransactionScriptFailure ConwayEra) ())
-
-accepts :: Answers -> Bool
-accepts answers = not (Map.null answers) && all isRight (Map.elems answers)
-
--- | A purpose an edit is meant to be refused at, or must leave accepted.
-data Purpose = Minting PolicyID | SpendingOf TxIn
-
-purposeOf :: ConwayTx -> Purpose -> ConwayPlutusPurpose AsIx ConwayEra
-purposeOf tx = \case
-    Minting policy -> ConwayMinting (AsIx (mintingIndex policy (tx ^. bodyTxL . mintTxBodyL)))
-    SpendingOf ref -> ConwaySpending (AsIx (fromIntegral (Set.findIndex ref (tx ^. bodyTxL . inputsTxBodyL))))
-
-{- | Whether the script of the purpose ran and failed: the ledger's typed validation failure at that
-purpose. A failure of the set-up, of the translation of the transaction, of balancing or of another
-purpose is not one.
--}
-refusedAt :: ConwayTx -> Answers -> Purpose -> Bool
-refusedAt tx answers purpose = verdictAt answers (purposeOf tx purpose) == ExecutedFailure
-
--- | Whether the ledger failed the purpose without running its script: a failure of the set-up or of the translation.
-setUpFailureAt :: ConwayTx -> Answers -> Purpose -> Bool
-setUpFailureAt tx answers purpose = verdictAt answers (purposeOf tx purpose) == NotExecuted
-
-acceptedAt :: ConwayTx -> Answers -> Purpose -> Bool
-acceptedAt tx answers purpose = Map.lookup (purposeOf tx purpose) answers == Just (Right ())
-
-{- | What a negative control found: the untouched transaction accepted; the edit applied; each purpose
-it is meant to be refused at refused by an executed script; each purpose it must leave accepted accepted.
--}
-data Judgement = Judgement
-    { positiveAccepted :: Bool
-    , editApplied :: Bool
-    , refusedAsMeant :: Bool
-    , keptAsMeant :: Bool
-    }
-    deriving stock (Eq, Show)
-
-judge ::
-    (Eq a) =>
-    PParams ConwayEra ->
-    Map TxIn (TxOut ConwayEra) ->
-    ConwayTx ->
-    -- | the edit
-    (ConwayTx -> ConwayTx) ->
-    -- | what the edit is meant to change, read from the transaction
-    (ConwayTx -> a) ->
-    -- | the purposes it is meant to be refused at
-    [Purpose] ->
-    -- | the purposes that stay accepted
-    [Purpose] ->
-    Judgement
-judge params utxo original edit changed refusedPurposes keptPurposes =
-    Judgement
-        { positiveAccepted = accepts (evaluated params utxo original)
-        , editApplied = changed tampered /= changed original
-        , refusedAsMeant = all (refusedAt original answers) refusedPurposes
-        , keptAsMeant = all (acceptedAt original answers) keptPurposes
-        }
-  where
-    tampered = edit original
-    answers = evaluated params utxo tampered
-
--- | A negative control that cannot pass for the wrong reason: every part of the judgement holds.
-negative ::
-    (Eq a) =>
-    PParams ConwayEra ->
-    Map TxIn (TxOut ConwayEra) ->
-    ConwayTx ->
-    (ConwayTx -> ConwayTx) ->
-    (ConwayTx -> a) ->
-    [Purpose] ->
-    [Purpose] ->
-    IO ()
-negative params utxo original edit changed refusedPurposes keptPurposes =
-    judge params utxo original edit changed refusedPurposes keptPurposes
-        `shouldBe` Judgement{positiveAccepted = True, editApplied = True, refusedAsMeant = True, keptAsMeant = True}
-
--- | The mint of a transaction, edited.
-withMint :: (Map PolicyID (Map AssetName Integer) -> Map PolicyID (Map AssetName Integer)) -> ConwayTx -> ConwayTx
-withMint edit tx = tx & bodyTxL . mintTxBodyL %~ (\(MultiAsset assets) -> MultiAsset (edit assets))
-
--- | One policy's tokens in a mint, edited.
-onPolicy :: PolicyID -> (Map AssetName Integer -> Map AssetName Integer) -> Map PolicyID (Map AssetName Integer) -> Map PolicyID (Map AssetName Integer)
-onPolicy policy edit = Map.adjust edit policy
-
 -- | The refund address of a request datum, made an address no checkpoint can record: a pointer stake part.
 pointerRefund :: PLC.Data -> PLC.Data
 pointerRefund = \case
@@ -222,9 +120,6 @@ pointerRefund = \case
         | (before, PLC.Constr 0 [payment, _] : after) <- splitAt 3 fields ->
             PLC.Constr 1 [PLC.Constr 0 (before <> [PLC.Constr 0 [payment, PLC.Constr 0 [PLC.Constr 1 [PLC.I 1, PLC.I 2, PLC.I 3]]]] <> after)]
     other -> other
-
-mintOf :: ConwayTx -> MultiAsset
-mintOf tx = tx ^. bodyTxL . mintTxBodyL
 
 spec :: Spec
 spec = describe "#559 the booking transaction, evaluated by the ledger" $ do
@@ -392,12 +287,12 @@ spec = describe "#559 the booking transaction, evaluated by the ledger" $ do
             params <- parameters
             s <- scenarioWith publish single
             tx <- foldOf s
-            foldNegative params s tx (bodyTxL . outputsTxBodyL %~ onFirst (coinTxOutL %~ (<> Coin 1))) outputsOfTx
+            foldNegative params s tx (bodyTxL . outputsTxBodyL %~ onHolding s (coinTxOutL %~ (<> Coin 1))) outputsOfTx
         it "is refused at the application when the holding carries another datum" $ do
             params <- parameters
             s <- scenarioWith publish single
             tx <- foldOf s
-            foldNegative params s tx (bodyTxL . outputsTxBodyL %~ onFirst (datumTxOutL .~ mkInlineDatum (PLC.B "another datum"))) outputsOfTx
+            foldNegative params s tx (bodyTxL . outputsTxBodyL %~ onHolding s (datumTxOutL .~ mkInlineDatum (PLC.B "another datum"))) outputsOfTx
         it "is refused at the application when it donates nothing to the treasury" $ do
             params <- parameters
             s <- scenarioWith publish single
@@ -430,6 +325,37 @@ spec = describe "#559 the booking transaction, evaluated by the ledger" $ do
                 mintOf
                 [Minting policy]
                 []
+    describe "the return of a booked request after its deadline" $ do
+        it "is accepted by the application's spend of the request and its mint of the burn of the approval" $ do
+            params <- parameters
+            s <- scenarioWith publish single
+            tx <- returnOf s returnValidity
+            let answers = evaluated params (returnChain s) tx
+            Map.size answers `shouldBe` 2
+            answers `shouldSatisfy` accepts
+        it "is accepted when it also burns the attestation its booking left in change, by the application and the attestation policy" $ do
+            params <- parameters
+            s <- scenarioWith publish single
+            tx <- returnBurningOf s returnValidity
+            let answers = evaluated params (foldChain s) tx
+            Map.size answers `shouldBe` 3
+            answers `shouldSatisfy` accepts
+        it "is refused by the application's spend when the refund goes to another address" $ do
+            params <- parameters
+            s <- scenarioWith publish single
+            tx <- returnOf s returnValidity
+            returnNegative params s tx (bodyTxL . outputsTxBodyL %~ onFirst (addrTxOutL .~ payerAddress (walletOf 0x11))) outputsOfTx
+        it "is refused by the application's spend when the refund is one lovelace short" $ do
+            params <- parameters
+            s <- scenarioWith publish single
+            tx <- returnOf s returnValidity
+            returnNegative params s tx (bodyTxL . outputsTxBodyL %~ onFirst (coinTxOutL %~ (\(Coin c) -> Coin (c - 1)))) outputsOfTx
+        it "is refused by the application's spend when the interval starts before the deadline" $ do
+            params <- parameters
+            s <- scenarioWith publish single
+            early <- returnOf s (returnValidity{lowerSlot = SlotNo 1_030, lowerPosixMs = upperPosixMs interval + 5_000})
+            tx <- returnOf s returnValidity
+            returnNegative params s tx (const early) (\t -> t ^. bodyTxL . vldtTxBodyL)
     describe "a refusal counts only when the intended script ran and failed" $ do
         -- one representative control per kind of refusal in this slice: the mint of the booking, the guards of
         -- the deposit and the refund, the application's spend of a fold, the burn. A transaction that fails in
@@ -585,6 +511,43 @@ spec = describe "#559 the booking transaction, evaluated by the ledger" $ do
 
     statePolicyIdOf = statePolicyId
 
+    -- the request's return validity: past the deadline of the booking
+    returnValidity =
+        interval
+            { lowerSlot = SlotNo 1_625
+            , upperSlot = SlotNo 1_650
+            , lowerPosixMs = upperPosixMs interval + 600_000
+            , upperPosixMs = upperPosixMs interval + 625_000
+            }
+
+    -- the return of the first request of a scenario, paid by a wallet other than the one the refund goes to, so that the change cannot make up a refund that is wrong
+    returner = walletOf 0x12
+
+    returnOf s validity = fst <$> built (returnRequests pricedParameters (scRegistry s) (scReferences s) returner (returned s) validity (payerAddress (scPayer s)) Map.empty)
+
+    -- what the ledger resolves the return against
+    returnChain s = Map.fromList (payerFunds returner) <> foldChain s
+
+    returnBurningOf s validity = do
+        let booking = scBooking s
+            held = outputAt booking (length (scRecords s))
+        fst <$> built (returnRequestsBurning pricedParameters (scRegistry s) (scReferences s) (afterTx (scPayer s) booking) (returned s) validity (payerAddress (scPayer s)) [held] Map.empty)
+
+    returned s = case scRecords s of
+        record : _ -> Booking (outputAt (scBooking s) 0) record interval
+        [] -> error "a scenario with a request"
+
+    -- an edit of the return: applied, refused by the application's spend of the request (the window and the money routed are judged there), the burn of the approval left accepted
+    returnNegative params s tx edit changed = do
+        let request = fst (outputAt (scBooking s) 0)
+            application = Minting (applicationPolicyId (scRegistry s))
+            tampered = tx & edit
+            answers = evaluated params (returnChain s) tampered
+        evaluated params (returnChain s) tx `shouldSatisfy` accepts
+        changed tampered `shouldNotBe` changed tx
+        refusedAt tx answers (SpendingOf request) `shouldBe` True
+        acceptedAt tx answers application `shouldBe` True
+
     burning = do
         s <- scenarioWith publish double
         let booking = scBooking s
@@ -612,12 +575,14 @@ replaceRedeemer ::
 replaceRedeemer position new (Redeemers redeemers) =
     Redeemers (Map.adjust (\(_, units) -> (Data new, units)) (ConwayMinting (AsIx position)) redeemers)
 
--- | What the ledger resolves a fold against: the registry's references and state and the booking's outputs.
-foldChain :: Scenario -> Map TxIn (TxOut ConwayEra)
-foldChain s = Map.fromList (toList (producedBy (scBooking s))) <> chainOf s
-
 -- | An edit of the first of a sequence.
 onFirst :: (a -> a) -> StrictSeq.StrictSeq a -> StrictSeq.StrictSeq a
 onFirst edit outputs = case toList outputs of
     first : rest -> StrictSeq.fromList (edit first : rest)
     [] -> outputs
+
+{- | An edit of the output a fold pays the registration's holding to: the one equal to the holding the registry commits to.
+Singular's fold does not put the holding first, so it is found by what it is.
+-}
+onHolding :: Scenario -> (TxOut ConwayEra -> TxOut ConwayEra) -> StrictSeq.StrictSeq (TxOut ConwayEra) -> StrictSeq.StrictSeq (TxOut ConwayEra)
+onHolding s edit = fmap (\out -> if out == deliveredHolding (scRegistry s) (firstRecord s) then edit out else out)

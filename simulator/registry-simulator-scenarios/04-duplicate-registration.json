@@ -7,8 +7,7 @@
   "params": {
     "D": 10,
     "Mc": 4,
-    "Mr": 2,
-    "tip": 1
+    "Mr": 2
   },
   "config": {
     "activePolicy": 8,
@@ -37,9 +36,6 @@
     "42": "Alice, request refund address"
   },
   "env": {
-    "inception": [
-      11
-    ],
     "convictions": [
       {
         "comparison": {
@@ -109,7 +105,8 @@
               "cuts": [],
               "adds": [],
               "witnessThreshold": 0,
-              "extension": []
+              "extension": [],
+              "eventDigest": "writer/11/1"
             }
           },
           "rival": {
@@ -137,7 +134,8 @@
               "cuts": [],
               "adds": [],
               "witnessThreshold": 0,
-              "extension": []
+              "extension": [],
+              "eventDigest": "sibling/11/1"
             },
             "structureVerified": true,
             "signatures": [
@@ -167,7 +165,8 @@
                   "cuts": [],
                   "adds": [],
                   "witnessThreshold": 0,
-                  "extension": []
+                  "extension": [],
+                  "eventDigest": "sibling/11/1"
                 },
                 "verified": true
               }
@@ -178,6 +177,89 @@
         "output": {
           "index": 0,
           "tx": 105
+        }
+      }
+    ],
+    "bookings": [
+      {
+        "identity": 100,
+        "assets": {
+          "spent": [],
+          "outputs": [],
+          "mint": [
+            [
+              {
+                "policy": 51,
+                "name": 11929519872
+              },
+              1
+            ]
+          ],
+          "invoked": [
+            51
+          ]
+        }
+      },
+      {
+        "identity": 300,
+        "assets": {
+          "spent": [],
+          "outputs": [],
+          "mint": [
+            [
+              {
+                "policy": 51,
+                "name": 11929519872
+              },
+              1
+            ]
+          ],
+          "invoked": [
+            51
+          ]
+        }
+      }
+    ],
+    "convictionTransactions": [
+      {
+        "output": {
+          "index": 0,
+          "tx": 105
+        },
+        "observation": {
+          "input": {
+            "tx": 103,
+            "index": 0
+          },
+          "transaction": {
+            "spent": [
+              {
+                "tx": 103,
+                "index": 0
+              }
+            ],
+            "outputs": [],
+            "invoked": [
+              52,
+              53
+            ],
+            "mint": [
+              [
+                {
+                  "policy": 52,
+                  "name": 54002556
+                },
+                1
+              ],
+              [
+                {
+                  "policy": 53,
+                  "name": 54002556
+                },
+                1
+              ]
+            ]
+          }
         }
       }
     ]

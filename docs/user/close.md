@@ -1,4 +1,4 @@
-# Close your preprod identity checkpoint
+# Historical V1 close on preprod
 
 !!! note "What ships, and the accepted design"
     This page describes the M1 code as deployed on preprod. The accepted design of 2026-09-02/03 (decisions D-036 to D-040, modelled in `lean/CardanoKeri/Checkpoint.lean` and playable in the [checkpoint simulation](../simulator/index.html)) changes the lifecycle it describes: an identity is **active** (one checkpoint UTxO: live, poisoned or frozen), in **pending conviction** custody, or **convicted** (terminal after the associated Registry fold). There is no pause, no withdraw and no unbonded checkpoint on chain. There is no owner exit: no close, no parking and no revival; a checkpoint is alive until it is convicted ([#493](https://github.com/lambdasistemi/cardano-keri/issues/493)). The `ckeri` built from this repository no longer offers `close`: this page records the close of the M1 V1 release (`ckeri` 0.4.0) on preprod, authorized by the current keys alone, which the accepted design does not keep.
@@ -16,8 +16,8 @@ There is no successor checkpoint datum or token. Closing one checkpoint does
 not revoke the sovereign KERI identifier and does not prevent its controller
 from registering again later.
 
-Start with the exported KLI KEL and an ACTIVE checkpoint created as described
-in [Register your identity](register-preprod-identity.md).
+Start with the exported KLI KEL and an ACTIVE V1 checkpoint of the historical release;
+the V1 registration that created it is recorded in the [historical V1 deployment](m1-preprod-deployment.md). A registry has no owner close: a checkpoint of the current generation stays alive until it is convicted.
 
 ## Prepare the controller message
 
@@ -35,7 +35,6 @@ $ ckeri close \
     --aid E... \
     --kel controller.cesr \
     --to addr_test1... \
-    --manifest deploy/preprod/m1-manifest.json \
     --signing-package close-package
 signing package: close-package/close-message.cbor
 preimage sha256: <sha256>
@@ -51,8 +50,10 @@ review surface.
 ## Sign with the current KLI controller
 
 Keripy 1.3.5's text-signing command cannot preserve arbitrary binary CBOR.
-The repository helper loads the existing KLI habitat and signs the exact
-package bytes without exporting the controller's private key:
+The repository helper `scripts/kli-sign-close.py` loaded the existing KLI habitat and
+signed the exact package bytes without exporting the controller's private key. It was
+removed from the tree together with `ckeri close`; the commit before its removal
+(`51d99ee1e^`) holds it:
 
 ```console
 $ scripts/kli-sign-close.py \
@@ -87,20 +88,13 @@ $ ckeri close \
     --aid E... \
     --kel controller.cesr \
     --to addr_test1refund... \
-    --manifest deploy/preprod/m1-manifest.json \
     --controller-signatures controller-signatures.cesr
 close txid: <settled-close-txid>
 refunded: 1007 tADA to addr_test1refund...
-$ ckeri status --aid E... --backend koios \
-    --manifest deploy/preprod/m1-manifest.json \
-    --board-manifest deploy/preprod/board-manifest.json
-state NOT REGISTERED (closed at <settled-close-txid>) aid E...
 ```
 
 The command returns only after Koios proves the exact Close burn, spend, and
-asset-free full-value refund output. `status` uses the latest mint/burn
-history before any temporarily stale ACTIVE UTxO row, so a proved close is
-not misreported during index convergence.
+asset-free full-value refund output.
 
 All `ckeri` configuration is parsed by `opt-env-conf`. Options, environment
 variables such as `CKERI_TO`, `CKERI_KEL`, and `CKERI_CHANGE_ADDRESS`, and

@@ -20,6 +20,12 @@ use cage_context.{out_ref, seed_tx_id}
 use cardano/address.{from_script, with_delegation_key}
 use cardano/assets.{from_asset, from_lovelace, merge}
 use cardano/transaction.{Transaction}
+use cardano_keri/testing/registry_fixture.{
+  Nothing, OtherKey, OtherRegistryName, OtherStatePolicy, QuantityTwo,
+  RetiredRegisterToken, application_policy, holding, registry_name,
+  representative, staked, state_policy, with_input_token, with_successor_address,
+  with_successor_token,
+}
 use checkpoint_observer
 use checkpoint_register
 use deposit_fixture
@@ -27,12 +33,6 @@ use freeze_fixture.{
   Freeze, advance_hash, d_reg, enforcement_hash, entitlement_hash, floor_frozen,
   floor_unfrozen, freeze_bond, freeze_redeemer, mc, network_id, policy, premium,
   spent, spent_ref, token_value, unit, v1_data,
-}
-use registry_fixture.{
-  Nothing, OtherKey, OtherRegistryName, OtherStatePolicy, QuantityTwo,
-  RetiredRegisterToken, application_policy, holding, registry_name,
-  representative, staked, state_policy, with_input_token, with_successor_address,
-  with_successor_token,
 }
 use topup_fixture.{
   Bond, Deposit, Keep, Parts, Rotation, TopUp, base, change, eight_data, flag,
@@ -612,7 +612,9 @@ test the_top_up_redeemer_is_the_fifth_spend_constructor_with_its_amount() {
 }
 
 test the_freeze_redeemer_keeps_its_constructor() {
-  expect checkpoint_register.Freeze { hunter_output_index } = freeze_redeemer(1)
+  expect checkpoint_register.Freeze { hunter_output_index, .. } = freeze_redeemer(
+    1,
+  )
   hunter_output_index == 1
 }
 

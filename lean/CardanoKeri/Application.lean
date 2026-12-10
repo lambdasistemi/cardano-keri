@@ -1,4 +1,5 @@
 import SingularApplicationHeld.Client
+import CardanoKeri.Attestation
 import CardanoKeri.Registry
 import CardanoKeri.ConsumerIdentity
 
@@ -91,7 +92,7 @@ address a checkpoint datum records for a request's refund address (its ledger
 bytes on the chain the transaction runs on; `none` when no payable refund can
 carry it). All are inputs here;
 their concrete choices live with the vectors. At genesis the deployer supplies
-the seed and published configuration. At booking the controller supplies the
+the seed and published configuration. At booking whoever books supplies the
 request, initial datum and inception evidence. The mint derives names, decodes
 the configuration and checkpoint, and converts the refund address. The Singular
 folder burns approvals and delivers public holdings. A returner spends an
@@ -105,14 +106,19 @@ structure Interpretation where
   decodeConfiguration : Nat → Option Configuration
   decodeCheckpoint : Nat → Option CardanoKeri.ConsumerIdentity.DecodedDatum
   refundTo : Nat → Option CardanoKeri.Checkpoint.Addr
+  /-- At registration and termination booking, the application mint checks the terms
+  used in the transaction against the economics of the release it runs. -/
+  economicsOf : CardanoKeri.ReleaseEconomicsOf
 
-/-- The opaque KERI premise the economic model already uses: the key has its
-inception evidence. A booking mints an approval only for such a key; no other
-action reads it. In the controller's registration booking the application mint
-checks the controller signatures and witness receipts on the inception event
-against the initial datum. The folder obtains the approved request on chain. -/
+/-- The booking application is configured with the inception policy and the
+claim digest. Signature and receipt verification belong to that policy in the
+booking transaction. -/
 structure Env where
-  inception : Key → Bool
+  bookingPolicy : Attestation.Policy
+
+def Env.bookingAsset (env : Env) (release : PublishedRelease) (index : Nat)
+    (data : RegistrationData) : TokenId :=
+  env.bookingPolicy.asset (.book release.applicationPolicy index data.initialDatum data.deposit)
 
 /-- One KERI registry deployment: the published release of `A_keri` and the
 seed its registry state was created from. -/
@@ -120,6 +126,10 @@ structure Deployment where
   release : PublishedRelease
   seed : OutRef
   deriving Repr, DecidableEq
+
+/-- The deployment a consumer's relying context names. -/
+def Deployment.ofContext (c : CardanoKeri.ConsumerIdentity.Context) : Deployment :=
+  ⟨c.release, c.seed⟩
 
 /-- The registry this deployment names: the state asset of its seed. -/
 def Deployment.registry (i : Interpretation) (d : Deployment) : TokenId :=
@@ -283,7 +293,7 @@ def bookRegistration (i : Interpretation) (env : Env) (rp : CardanoKeri.Registry
       rp.Mc + rp.D ≤ data.deposit &&
       output.lovelace == requestLovelace c.parameters data &&
       bookingClock c.parameters data o.interval &&
-      env.inception data.key &&
+      SingularApplicationHeld.Assets.mintQty o.assets (env.bookingAsset release output.reference.index data) == 1 &&
       initialStateDatum i rp cp data data.initialDatum &&
       SingularApplicationHeld.Assets.mintQty o.assets (registrationAsset i.hash i.code release data) == 1
     | none => false
@@ -443,13 +453,15 @@ def action (i : Interpretation) (env : Env) (rp : CardanoKeri.Registry.Params)
     | some output => createConfiguration i release registry seed output o
     | none => false
   | .bookRegistration index => match o.outputs[index]? with
-    | some output => bookRegistration i env rp cp release o output
+    | some output => decide (i.economicsOf release = ⟨rp, cp⟩) &&
+      output.reference.index == index && bookRegistration i env rp cp release o output
     | none => false
   | .foldTermination ref registry key => match namedInput o ref with
     | some input => spendTermination i release o input registry key
     | none => false
   | .bookTermination ref index registry key => match namedInput o ref, o.outputs[index]? with
-    | some input, some output => bookTermination i rp release o input output registry key
+    | some input, some output => decide (i.economicsOf release = ⟨rp, cp⟩) &&
+      bookTermination i rp release o input output registry key
     | _, _ => false
   | a@(.foldRegistration ref _) | a@(.returnRegistration ref) => match namedInput o ref with
     | some input => match decoded i.decode input with

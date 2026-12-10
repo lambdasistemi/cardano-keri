@@ -1,0 +1,32 @@
+name = "lambdasistemi/cardano-keri-test-release"
+version = "0.0.0"
+compiler = "v1.1.23"
+plutus = "v3"
+description = "A test-only release of the example consumer, with a short waiting time, for the local-chain specifications. Not a part of the shipped blueprint."
+
+[repository]
+user = "lambdasistemi"
+project = "cardano-keri"
+platform = "github"
+
+[[dependencies]]
+name = "aiken-lang/stdlib"
+version = "v2.2.0"
+source = "github"
+
+[[dependencies]]
+name = "cardano-foundation/cardano-mpfs-onchain"
+version = "v0.1.0"
+source = "github"
+
+[[dependencies]]
+name = "aiken-lang/merkle-patricia-forestry"
+version = "v2.1.0"
+source = "github"
+
+[[dependencies]]
+name = "singular/registry"
+version = "0.0.0"
+source = "github"
+
+[config]

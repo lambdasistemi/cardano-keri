@@ -1,5 +1,7 @@
 # Follow one identity
 
+To run the registration and rotation on a private test chain, use the [registry command walkthrough](../user/registry-journey.md).
+
 Alice wants a treasury to recognize her identity after she replaces her keys.
 Her KERI **AID** (Autonomic Identifier) stays the same; her signed **key event
 log** records which keys may act for it. Cardano holds a **checkpoint** of that
@@ -325,7 +327,6 @@ Use these references when crossing those boundaries:
 |---|---|
 | Which behavior is deployed V1, and which belongs to the current model? | [Architecture overview](overview.md) |
 | Which validator or observer owns each transaction check? | [Identity Operations](identity-ops.md) and [Observer Architecture](observer-architecture.md) |
-| How does a service find and follow checkpoint outputs? | [The follower](../user/follower.md) |
 | What must the consuming application verify? | [Consumer checklist](../user/consumer-checklist.md) |
 | How do requests become unique registry entries? | [The Registry as an MPFS Instance](../design/registry-as-mpfs.md) |
 

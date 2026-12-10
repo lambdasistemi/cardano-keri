@@ -134,7 +134,8 @@ def refusedCases : List Refused :=
 /-! ## The consumer reading a vector -/
 
 def contextFor (aid : String) : Except String Context :=
-  ConsumerIdentity.Bytes.Vectors.context ⟨policyHex, txHex, 0, aid⟩
+  return { (← ConsumerIdentity.Bytes.Vectors.context ⟨policyHex, txHex, 0, aid⟩) with
+    release.applicationPolicy := 11, release.applicationCredential := 12, checkpointCredential := 14 }
 
 def environment (c : Context) : Environment :=
   { network := c.network, release := some c.release, checkpointCredential := some c.checkpointCredential }
@@ -145,7 +146,9 @@ def holding (c : Context) (bytes : List Nat) : AH.ObservedOutput :=
 
 /-- The consumer predicate on a genuine holding carrying these datum bytes. -/
 def accepts (c : Context) (bytes : List Nat) (now : Slot) : Bool :=
-  consumableHoldingB interpretation c (environment c) params now (holding c bytes)
+  let installed : ConsumerIdentity.Interpretation :=
+    ⟨interpretation, fun _ => ⟨CardanoKeri.Registry.Scenarios.p, params⟩⟩
+  consumableForReleaseB installed c (environment c) now (holding c bytes)
 
 /-! ## Rendering -/
 

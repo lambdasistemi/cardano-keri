@@ -4,7 +4,7 @@
  * is fetched, and no signature is produced here. */
 import { toInternal, toWire, equal, singularTag, applicationName, readyTag, rootOf, known } from './registry-economic-core.mjs';
 import { decodeInput } from './registry-wire.mjs';
-const emptyEnv = { inception: [], convictions: [] };
+const emptyEnv = { bookings: [], convictionTransactions: [], convictions: [] };
 const sum = values => values.reduce((a, b) => a + b, 0n);
 const sub = (a, b) => a > b ? a - b : 0n;
 const nat = value => { const n = toInternal(value); if (typeof n !== 'bigint' || n < 0n) throw Error('invalid-fixture-nat'); return n; };
@@ -30,8 +30,8 @@ function transaction(s, members, inputs, outputs, validity, fee, donation, signe
 export function registrationAction(params, state, aidValue, referenceValue, timeValue = 0, poolValue = 0) {
   const [p, s] = prepare(params, state), aid = nat(aidValue), reference = nat(referenceValue), time = nat(timeValue), pool0 = nat(poolValue);
   const request = { reference: { tx: reference, index: 0n }, registryId: s.config.registryId, key: aid, refundAddress: 42n,
-    destination: aid + 100n, submittedAt: time + 1n, registrationCost: s.config.registrationCost ?? 0n, declaredTip: p.tip, carrierAda: p.Mc + p.D + pool0, datum: aid + 700n,
-    contents: { lovelace: p.Mc + p.D + pool0 + p.tip + (s.config.registrationCost ?? 0n), applicationTags: [], trieReadyTags: [], otherAssets: [] } };
+    destination: aid + 100n, submittedAt: time + 1n, registrationCost: s.config.registrationCost ?? 0n, declaredTip: s.config.maxFee, carrierAda: p.Mc + p.D + pool0, datum: aid + 700n,
+    contents: { lovelace: p.Mc + p.D + pool0 + s.config.maxFee + (s.config.registrationCost ?? 0n), applicationTags: [], trieReadyTags: [], otherAssets: [] } };
   const approval = { policy: s.config.applicationPolicy, edge: 'insertActive', key: aid, owner: 42n, destination: request.destination, assetName: applicationName(request), signatures: [] };
   request.contents.applicationTags = [approval]; request.contents.trieReadyTags = [readyTag(s.config, request, 'registration')];
   return toWire({ bookRegistration: { booking: { request, interval: { lower: time, upper: time + 1n }, trieReadyTagsMinted: request.contents.trieReadyTags, applicationTagsMinted: [approval] } } });
@@ -40,8 +40,8 @@ export function terminationAction(params, state, aidValue, referenceValue, booke
   const [p, s] = prepare(params, state), aid = nat(aidValue), reference = nat(referenceValue), booker = nat(bookerValue), fee = nat(feeValue);
   const carrier = s.carriers.find(c => c.aid === aid); if (!carrier) throw Error('fixture-carrier-missing');
   const request = { reference: { tx: reference, index: 0n }, registryId: s.config.registryId, key: aid, destination: carrier.original.output,
-    declaredTip: p.tip, carrierAda: p.Mr, singularTags: [singularTag(s.config, aid)], refundAddress: null, submittedAt: null,
-    contents: { lovelace: p.Mr + p.tip, applicationTags: [], trieReadyTags: [], otherAssets: [] } };
+    declaredTip: s.config.maxFee, carrierAda: p.Mr, singularTags: [singularTag(s.config, aid)], refundAddress: null, submittedAt: null,
+    contents: { lovelace: p.Mr + s.config.maxFee, applicationTags: [], trieReadyTags: [], otherAssets: [] } };
   request.contents.trieReadyTags = [readyTag(s.config, request, 'termination')];
   return toWire({ bookTermination: { aid, booker, fee, booking: { pendingReference: carrier.pendingSpend?.reference ?? {tx: 105n, index: 0n}, position: carrier.pendingSpend?.position ?? {epoch: 1n, sn: 1n}, request, custodyInputs: [carrier.original], trieReadyTagsMinted: request.contents.trieReadyTags } } });
 }

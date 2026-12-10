@@ -28,6 +28,8 @@ module Cardano.KERI.Deployment.RegistryDeploySpec (
     testTerms,
     newChain,
     chainRuntime,
+    chainRuntimeUnder,
+    freeOutputs,
     deployOn,
     loadTestBlueprint,
     pricedParameters,
@@ -35,40 +37,32 @@ module Cardano.KERI.Deployment.RegistryDeploySpec (
 ) where
 
 import Cardano.Crypto.Hash (hashFromBytes, hashToBytes)
-import Cardano.KERI.AID.Application (
-    ApplicationParameters (..),
-    OutputReference (..),
-    RegistryIdentity (..),
-    configurationTokenName,
-    stateTokenName,
- )
+import Cardano.KERI.AID.Application (ApplicationParameters (..), OutputReference (..), RegistryIdentity (..))
 import Cardano.KERI.AID.Application.StateTemplate (stateTemplate)
 import Cardano.KERI.AID.Consumer (Release (..))
-import Cardano.KERI.AID.E2E.Datum (mkInlineDatum)
 import Cardano.KERI.AID.Release (ReleaseIdentity (..))
+import Cardano.KERI.Deployment.AdvanceAttestationScripts (AdvanceAttestation (..))
+import Cardano.KERI.Deployment.Koios.Runtime (providerDown)
 import Cardano.KERI.Deployment.Registry (
+    AttestedRegistry (..),
     RegistryScripts (..),
     RegistryTerms (..),
+    deriveAttestedRegistryScripts,
     deriveRegistryScripts,
  )
-import Cardano.KERI.Deployment.RegistryChain (RegistryRuntime (..), ValidityEnd (..))
-import Cardano.KERI.Deployment.RegistryDeploy
-import Cardano.KERI.Deployment.RegistryFiles (ReferenceRecord (..), ScriptReference (..))
-import Cardano.KERI.Deployment.RegistryTransactions (
-    outputReferenceOf,
- )
-import Cardano.KERI.Deployment.Script (
-    Blueprint (..),
-    CheckpointTerms (..),
-    Observers (..),
-    ScriptArtifact (..),
-    loadBlueprint,
-    mkCageScript,
-    scriptHashBytes,
- )
+import Cardano.KERI.Deployment.Registry.Chain (Loaded (..), Refusal (..), RegistryRuntime (..), ValidityEnd (..), generationBlueprint, loadDeployment)
+import Cardano.KERI.Deployment.Registry.Command.Common (renderTxIn)
+import Cardano.KERI.Deployment.Registry.Deploy
+import Cardano.KERI.Deployment.Registry.Files (ReferenceRecord (..), ScriptReference (..))
+import Cardano.KERI.Deployment.Registry.Transaction.Deploy (publishReferenceScript)
+import Cardano.KERI.Deployment.Registry.Transaction.Types (Payer (..), RegistryDeployment (..), configurationTokenName, outputReferenceOf, scriptOfProgram)
+import Cardano.KERI.Deployment.RegistryTestSupport (seedName, settleByScript)
+import Cardano.KERI.Deployment.Script (Blueprint (..), CheckpointTerms (..), Observers (..), ScriptArtifact (..), loadBlueprint)
 import Cardano.KERI.Deployment.SingularFunding (singularFundingRules)
 import Cardano.KERI.Deployment.TransactionRuntime (
     TransactionRuntime (..),
+    renderTransactionId,
+    signWithPaymentKey,
     transactionId,
  )
 import Cardano.KERI.Deployment.TransactionRuntime.Fixtures (testPParams)
@@ -77,6 +71,7 @@ import Cardano.Ledger.Alonzo.PParams (ppPricesL)
 import Cardano.Ledger.Alonzo.Plutus.Evaluate (TransactionScriptFailure (UnknownTxIn))
 import Cardano.Ledger.Alonzo.Scripts (Prices (..))
 import Cardano.Ledger.Alonzo.TxWits (Redeemers (..))
+import Cardano.Ledger.Api.PParams (ppCoinsPerUTxOByteL)
 import Cardano.Ledger.Api.Scripts.Data (Data (..), Datum (..), binaryDataToData)
 import Cardano.Ledger.Api.Tx (bodyTxL, estimateMinFeeTx, witsTxL)
 import Cardano.Ledger.Api.Tx.Body (
@@ -105,15 +100,15 @@ import Cardano.Ledger.BaseTypes (
     TxIx (..),
     boundRational,
  )
-import Cardano.Ledger.Coin (Coin (..))
+import Cardano.Ledger.Coin (Coin (..), CoinPerByte (..), compactCoinOrError)
 import Cardano.Ledger.Conway (ConwayEra)
 import Cardano.Ledger.Conway.PParams (ppMinFeeRefScriptCostPerByteL)
 import Cardano.Ledger.Conway.TxCert (
     ConwayDelegCert (ConwayRegCert),
     ConwayTxCert (ConwayTxCertDeleg),
  )
-import Cardano.Ledger.Core (PParams, Script, ppMaxTxSizeL)
-import Cardano.Ledger.Credential (Credential (KeyHashObj, ScriptHashObj), StakeReference (StakeRefNull))
+import Cardano.Ledger.Core (PParams, Script, ppMaxTxSizeL, sizeTxF)
+import Cardano.Ledger.Credential (Credential (KeyHashObj, ScriptHashObj), StakeReference (StakeRefBase, StakeRefNull))
 import Cardano.Ledger.Hashes (KeyHash (..), ScriptHash (..), extractHash, unsafeMakeSafeHash)
 import Cardano.Ledger.Mary.Value (AssetName (..), MaryValue (..), MultiAsset (..), PolicyID (..))
 import Cardano.Ledger.Plutus.ExUnits (ExUnits (..))
@@ -121,26 +116,30 @@ import Cardano.Ledger.TxIn (TxId (..), TxIn (..), unTxId)
 import Cardano.Node.Client.Ledger (ConwayTx)
 import Cardano.Node.Client.Provider (EvaluateTxResult)
 import Cardano.Node.Client.Submitter (SubmitResult (..))
-import Control.Exception (throwIO)
-import Control.Monad (forM_, when)
+import Control.Exception (SomeException, throwIO, try)
+import Control.Monad (forM, forM_, when)
+import Data.Aeson (Value, object, (.=))
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
+import Data.ByteString.Char8 qualified as BC
 import Data.ByteString.Short qualified as SBS
-import Data.Either (isRight)
+import Data.Either (fromLeft, isRight)
 import Data.Foldable (toList)
 import Data.IORef (IORef, atomicModifyIORef', modifyIORef', newIORef, readIORef)
-import Data.List (isInfixOf)
+import Data.List (intercalate, isInfixOf)
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (fromJust, isJust, listToMaybe)
 import Data.Ratio ((%))
 import Data.Set (Set)
 import Data.Set qualified as Set
+import Data.Text qualified as T
 import Data.Word (Word8)
 import Lens.Micro ((&), (.~), (^.))
 import PlutusCore.Data qualified as PLC
-import System.Environment (getEnv)
-import Test.Hspec (Spec, beforeAll, describe, expectationFailure, it, shouldBe, shouldSatisfy)
+import Singular.Registry.TxBuilder.Internal (mkInlineDatum, scriptHashBytes)
+import System.Environment (getEnv, lookupEnv)
+import Test.Hspec (Spec, beforeAll, describe, it, shouldBe, shouldSatisfy)
 
 -- ---------------------------------------------------------------------
 -- A chain that keeps its outputs
@@ -262,7 +261,19 @@ holds, a submission is accepted when it spends what exists and balances, and
 the faults say what goes wrong.
 -}
 chainRuntime :: Faults -> IORef Chain -> RegistryRuntime
-chainRuntime faults chainRef =
+chainRuntime = chainRuntimeWith chainParameters
+
+-- | The protocol parameters of a node whose ledger asks nothing of an output for its size.
+freeOutputs :: PParams ConwayEra
+freeOutputs = pricedParameters & ppCoinsPerUTxOByteL .~ CoinPerByte (compactCoinOrError (Coin 0))
+
+-- | The same runtime, over a node that answers other protocol parameters.
+chainRuntimeUnder :: PParams ConwayEra -> Faults -> IORef Chain -> RegistryRuntime
+chainRuntimeUnder = chainRuntimeWith . const
+
+-- | The runtime of a node that answers the protocol parameters the chain gives.
+chainRuntimeWith :: (Chain -> PParams ConwayEra) -> Faults -> IORef Chain -> RegistryRuntime
+chainRuntimeWith parameters faults chainRef =
     RegistryRuntime
         { rtNetwork = Testnet
         , rtUtxosAt = \address -> do
@@ -277,34 +288,34 @@ chainRuntime faults chainRef =
             touch
             chain <- readIORef chainRef
             pure (Map.restrictKeys (chainOutputs chain) wanted)
-        , rtTransactions =
-            TransactionRuntime
-                { trQueryProtocolParams = touch >> (chainParameters <$> readIORef chainRef)
-                , trEvaluate = \tx -> do
-                    touch
-                    n <- atomicModifyIORef' chainRef (\c -> (c{chainEvaluations = chainEvaluations c + 1}, chainEvaluations c))
-                    let Redeemers purposes = tx ^. witsTxL . rdmrsTxWitsL
-                        honest = Map.map (const (Right (ExUnits 1_000_000 400_000_000))) purposes
-                    pure (distortEvaluation faults n honest)
-                , trSign = \tx -> touch >> pure (Right tx)
-                , trSubmit = \tx -> do
-                    touch
-                    submit tx
-                , trObserve = \txId -> do
-                    touch
-                    n <- atomicModifyIORef' chainRef (\c -> (c{chainObservations = chainObservations c + 1}, chainObservations c))
-                    when (Just n == failObservationAt faults) $
-                        throwIO (userError ("transaction not seen settled: " <> show txId))
-                }
-        , rtRewardRegistered = \account -> do
-            touch
-            Set.member account . chainRegistered <$> readIORef chainRef
+        , rtTransactions = transactions
         , rtObserve = fail "a deployment reads no time"
         , rtNowMs = fail "a deployment reads no time"
         , rtValidityEnd = pure EndNotSet
         , rtFunding = singularFundingRules
+        , rtProviderDown = providerDown
+        , rtSettle = settleByScript transactions
         }
   where
+    transactions =
+        TransactionRuntime
+            { trQueryProtocolParams = touch >> (parameters <$> readIORef chainRef)
+            , trEvaluate = \tx -> do
+                touch
+                n <- atomicModifyIORef' chainRef (\c -> (c{chainEvaluations = chainEvaluations c + 1}, chainEvaluations c))
+                let Redeemers purposes = tx ^. witsTxL . rdmrsTxWitsL
+                    honest = Map.map (const (Right (ExUnits 1_000_000 400_000_000))) purposes
+                pure (distortEvaluation faults n honest)
+            , trSign = \tx -> touch >> pure (Right tx)
+            , trSubmit = \tx -> do
+                touch
+                submit tx
+            , trObserve = \txId -> do
+                touch
+                n <- atomicModifyIORef' chainRef (\c -> (c{chainObservations = chainObservations c + 1}, chainObservations c))
+                when (Just n == failObservationAt faults) $
+                    throwIO (userError ("transaction not seen settled: " <> show txId))
+            }
     touch = modifyIORef' chainRef (\c -> c{chainCalls = chainCalls c + 1})
     submit tx = do
         modifyIORef' chainRef (\c -> c{chainReportedAtSubmission = length (chainReported c) : chainReportedAtSubmission c})
@@ -338,7 +349,7 @@ referenceCarrier blueprint = do
     scripts <-
         either fail pure $
             deriveRegistryScripts stateTemplate testTerms (outputReferenceOf expectedSeedIn) blueprint
-    pure (mkCageScript (artifactProgram (scriptsApplication scripts)))
+    pure (scriptOfProgram (artifactProgram (scriptsApplication scripts)))
 
 -- | The reward account of the registration observer, the same for every registry deployed with these terms.
 lifecycleAccount :: Blueprint -> IO AccountAddress
@@ -362,7 +373,7 @@ registrationsOf tx =
 -- | Why the chain refuses a transaction, if it does.
 refusal :: Chain -> ConwayTx -> Maybe ByteString
 refusal chain tx
-    | not (all (`Map.member` chainOutputs chain) inputs) = Just "an input is not unspent"
+    | not (null unspent) = Just (BC.pack ("an input is not unspent: " <> intercalate ", " (map renderTxIn unspent)))
     | inputsCoin /= outputsCoin + paid + donation + deposits = Just "the transaction does not balance"
     | any (`Set.member` chainRegistered chain) (Set.toList (registrationsOf tx)) = Just "the credential is already registered"
     | paid < minimumFee = Just "the fee is below the minimum"
@@ -370,6 +381,7 @@ refusal chain tx
     | otherwise = Nothing
   where
     inputs = toList (tx ^. bodyTxL . inputsTxBodyL)
+    unspent = filter (`Map.notMember` chainOutputs chain) inputs
     valueOf out = let Coin c = out ^. coinTxOutL in c
     inputsCoin = sum [valueOf out | ref <- inputs, Just out <- [Map.lookup ref (chainOutputs chain)]]
     outputsCoin = sum (map valueOf (toList (tx ^. bodyTxL . outputsTxBodyL)))
@@ -406,8 +418,23 @@ testTerms =
                 , bookingWidth = 5_000
                 }
         , registryMinimumAda = 2_000_000
+        , registryMaxEquivocators = Nothing
         , registryTerminationCarrier = 1_500_000
         }
+
+-- | A payment key in the shape of a key file, to sign fixture transactions with: nothing on the in-memory chain checks it.
+paymentKeyEnvelope :: Value
+paymentKeyEnvelope =
+    object
+        [ "type" .= ("PaymentSigningKeyShelley_ed25519" :: String)
+        , "description" .= ("Payment Signing Key" :: String)
+        , "cborHex" .= ("5820" <> concat (replicate 32 "ab") :: String)
+        ]
+
+loadAttestedBlueprint :: IO Blueprint
+loadAttestedBlueprint = do
+    path <- getEnv "KERI_ATTESTED_BLUEPRINT"
+    loadBlueprint path >>= either fail pure
 
 loadTestBlueprint :: IO Blueprint
 loadTestBlueprint = do
@@ -584,16 +611,16 @@ spec = describe "#351 deploying a registry" $ do
             holdsScript (recordHashProof record) (observerHashProof observers) `shouldBe` True
             holdsScript (recordCheckpoint record) (scriptsCheckpoint scripts) `shouldBe` True
             fmap (^. referenceScriptTxOutL) (outputAt' (scriptOutput (recordState record)))
-                `shouldBe` Just (SJust (mkCageScript (scriptsStateProgram scripts)))
+                `shouldBe` Just (SJust (scriptOfProgram (scriptsStateProgram scripts)))
             scriptHash (recordState record) `shouldBe` scriptsStateHash scripts
             fmap datumOf (outputAt' (recordTemplate record)) `shouldBe` Just (Just (PLC.B stateTemplate'))
             -- the state output holds the state token in an empty state
             let registry = scriptsRegistry scripts
                 stateOut = outputAt' (recordRegistryState record)
             fmap holdsTokenOf stateOut
-                `shouldBe` Just [(statePolicyBytes scripts, stateTokenName (riSeed (deployedIdentity result)), 1)]
+                `shouldBe` Just [(statePolicyBytes scripts, seedName (riSeed (deployedIdentity result)), 1)]
             fmap datumOf stateOut `shouldBe` Just (Just (PLC.Constr 0 [PLC.B (BS.replicate 32 0)]))
-            registryName registry `shouldBe` stateTokenName (riSeed (deployedIdentity result))
+            registryName registry `shouldBe` seedName (riSeed (deployedIdentity result))
             -- the configuration record carries the terms in the order of the Lean parameters, its retraction window zero
             let configurationDatum =
                     PLC.Constr
@@ -645,7 +672,7 @@ spec = describe "#351 deploying a registry" $ do
                 attestation = recordAttestation record
                 hashProof = observerHashProof (scriptsObservers scripts)
                 attestationAt = txInOfOutputReference (scriptOutput attestation)
-                swapped = Map.adjust (referenceScriptTxOutL .~ SJust (mkCageScript (artifactProgram hashProof))) attestationAt outputsNow
+                swapped = Map.adjust (referenceScriptTxOutL .~ SJust (scriptOfProgram (artifactProgram hashProof))) attestationAt outputsNow
             carriesProgram outputsNow attestation (scriptsAttestation scripts) `shouldBe` True
             -- the record's hash is the attestation's, and the output carries another program
             Map.lookup attestationAt swapped `shouldSatisfy` (/= Map.lookup attestationAt outputsNow)
@@ -746,6 +773,45 @@ spec = describe "#351 deploying a registry" $ do
             (outcome, chain) <- runOn noFaults blueprint bad walletOutputs
             outcome `shouldBe` Left (DeployFailure [] Nothing allSteps (TermsRefused [DepositBelowFloor]))
             chainCalls chain `shouldBe` 0
+        it "refuses a premium that cannot fund its own output, zero or one lovelace below the ledger's minimum, naming both, before any transaction" $ do
+            blueprint <- loadTestBlueprint
+            let required = largestPremiumOutputMinimum
+            -- the minimum is the ledger's for the output, found here from the fixture parameters and not from the code under test
+            required `shouldSatisfy` (> 0)
+            required `shouldSatisfy` (< termsPremium (registryCheckpointTerms testTerms))
+            forM_ [0, required - 1] $ \supplied -> do
+                let low = testTerms{registryCheckpointTerms = (registryCheckpointTerms testTerms){termsPremium = supplied}}
+                (outcome, chain) <- runOn noFaults blueprint low walletOutputs
+                outcome `shouldBe` Left (DeployFailure [] Nothing allSteps (TermsRefused [PremiumBelowOutputMinimum supplied required]))
+                chainSubmissions chain `shouldBe` 0
+        it "refuses a zero premium although the node's ledger asks nothing of an output, naming both amounts, before any output is asked for" $ do
+            blueprint <- loadTestBlueprint
+            let zero = testTerms{registryCheckpointTerms = (registryCheckpointTerms testTerms){termsPremium = 0}}
+            chainRef <- newIORef (newChain walletOutputs)
+            outcome <- deployRegistry (chainRuntimeUnder freeOutputs noFaults chainRef) (\_ -> pure ()) (requestFor blueprint zero)
+            outcome `shouldBe` Left (DeployFailure [] Nothing allSteps (TermsRefused [PremiumBelowOutputMinimum 0 1]))
+            chain <- readIORef chainRef
+            -- the protocol parameters were the only thing asked: no wallet output, no submission
+            chainCalls chain `shouldBe` 1
+            chainSubmissions chain `shouldBe` 0
+        it "admits a premium of one lovelace where the node's ledger asks nothing of an output" $ do
+            blueprint <- loadTestBlueprint
+            let one = testTerms{registryCheckpointTerms = (registryCheckpointTerms testTerms){termsPremium = 1}}
+            chainRef <- newIORef (newChain walletOutputs)
+            outcome <- try @SomeException (deployRegistry (chainRuntimeUnder freeOutputs noFaults chainRef) (\_ -> pure ()) (requestFor blueprint one))
+            -- the terms are admitted: whatever stops the deployment later (the chain of the fixture applying its own
+            -- minimum refuses a transaction at the write), is no refusal of them
+            let refusedTerms = case outcome of
+                    Right (Left failure) | TermsRefused _ <- failureCause failure -> True
+                    _ -> False
+            refusedTerms `shouldBe` False
+        it "admits a premium of exactly the ledger's minimum for its output, and the lovelace above it" $ do
+            blueprint <- loadTestBlueprint
+            forM_ [largestPremiumOutputMinimum, largestPremiumOutputMinimum + 1] $ \supplied -> do
+                let at = testTerms{registryCheckpointTerms = (registryCheckpointTerms testTerms){termsPremium = supplied}}
+                (outcome, chain) <- runOn noFaults blueprint at walletOutputs
+                _ <- expectDeployed outcome
+                chainSubmissions chain `shouldSatisfy` (> 0)
         it "refuses terms that name another network than the node's" $ do
             blueprint <- loadTestBlueprint
             let other = testTerms{registryCheckpointTerms = (registryCheckpointTerms testTerms){termsNetwork = 1}}
@@ -769,40 +835,303 @@ spec = describe "#351 deploying a registry" $ do
                 Right _ -> fail "scripts were derived from an empty blueprint"
             chainSubmissions chain `shouldBe` 0
 
+    describe "joint-witness genesis" $ do
+        let deployProtected = do
+                blueprint <- loadAttestedBlueprint
+                chain <- newIORef (newChain (walletOutputs <> moreFunds))
+                result <- deployOn noFaults chain (requestFor blueprint testTerms{registryMaxEquivocators = Just 1}) >>= expectDeployed
+                pure (blueprint, chain, result)
+        it "publishes the protected change policy for the seed created from one fundable output" $ do
+            blueprint <- loadAttestedBlueprint
+            let funding = txInOf 0xa5 2
+                terms = testTerms{registryMaxEquivocators = Just 1}
+            chainRef <- newIORef (newChain [(funding, mkBasicTxOut walletAddress (inject (ada 5_000)))])
+            result <- deployOn noFaults chainRef (requestFor blueprint terms) >>= expectDeployed
+            chain <- readIORef chainRef
+            let identity = deployedIdentity result
+                record = deployedRecord result
+                OutputReference templateTx _ = recordTemplate record
+            riSeed identity `shouldBe` OutputReference templateTx 1
+            map landedStep (deployedLanded result) `shouldBe` attestedSteps
+            protected <- either fail pure (deriveAttestedRegistryScripts stateTemplate terms (riSeed identity) blueprint)
+            reference <- maybe (fail "missing change policy reference") pure (recordChangePolicy record)
+            carriesProgram (chainOutputs chain) reference (attestationChange (attestedPolicies protected)) `shouldBe` True
+        it "commits the chosen bound to the inline datum at genesis" $ do
+            (_, chainRef, result) <- deployProtected
+            chain <- readIORef chainRef
+            let reference = txInOfOutputReference (recordConfiguration (deployedRecord result))
+                config = Map.lookup reference (chainOutputs chain) >>= datumOf
+            case config of
+                Just (PLC.Constr 2 [_, PLC.Constr 1 [PLC.B checkpoint], PLC.I bound]) -> do
+                    checkpoint `shouldBe` riCheckpointValidator (deployedIdentity result)
+                    bound `shouldBe` 1
+                other -> fail ("expected a protected configuration, received " <> show other)
+        it "authenticates the recorded bound when loading a deployment" $ do
+            (blueprint, chainRef, result) <- deployProtected
+            let load candidate = loadDeployment (chainRuntime noFaults chainRef) blueprint candidate (deployedRecord result)
+                identity = deployedIdentity result
+            load identity >>= (\result' -> isRight result' `shouldBe` True)
+            load identity{riMaxEquivocators = Just 0} >>= (\result' -> isRight result' `shouldBe` False)
+        it "fits every signed publication and the genesis in a transaction" $ do
+            (_, chainRef, _) <- deployProtected
+            chain <- readIORef chainRef
+            signed <- traverse (either (fail . show) pure . signWithPaymentKey paymentKeyEnvelope) (chainAccepted chain)
+            [tx ^. sizeTxF | tx <- signed, tx ^. sizeTxF > 16_384] `shouldBe` []
+
+    describe "a deployment of the attested generation" $ do
+        it "publishes the two policies before the checkpoint's reference script, creates the registry, and registers no stake credential" $ do
+            attested <- getEnv "KERI_HISTORICAL_ATTESTED_BLUEPRINT" >>= loadBlueprint >>= either fail pure
+            chainRef <- newIORef (newChain (walletOutputs <> moreFunds))
+            outcome <- deployOn noFaults chainRef (requestFor attested testTerms)
+            outcomeOf <- expectDeployed outcome
+            map landedStep (deployedLanded outcomeOf) `shouldBe` attestedSteps
+            chain <- readIORef chainRef
+            length (chainAccepted chain) `shouldBe` length attestedSteps
+            forM_ (chainAccepted chain) $ \tx -> registrationsOf tx `shouldBe` Set.empty
+            chainRegistered chain `shouldBe` Set.empty
+            -- the record and the identity name the generation's scripts, the hashes of the derivation of the identity
+            registry <-
+                either fail pure $
+                    deriveAttestedRegistryScripts stateTemplate testTerms (riSeed (deployedIdentity outcomeOf)) attested
+            let scripts = attestedScripts registry
+                policies = attestedPolicies registry
+                record = deployedRecord outcomeOf
+                hashOf = scriptHashBytes . artifactScriptHash
+            riCheckpointValidator (deployedIdentity outcomeOf) `shouldBe` hashOf (scriptsCheckpoint scripts)
+            fmap scriptHash (recordFactPolicy record) `shouldBe` Just (hashOf (attestationFact policies))
+            fmap scriptHash (recordChangePolicy record) `shouldBe` Just (hashOf (attestationChange policies))
+            scriptHash (recordCheckpoint record) `shouldBe` hashOf (scriptsCheckpoint scripts)
+            -- each published output holds the reference script the record names
+            forM_
+                [ (recordFactPolicy record, attestationFact policies)
+                , (recordChangePolicy record, attestationChange policies)
+                ]
+                $ \(reference, artifact) -> do
+                    ScriptReference (OutputReference transaction index) hash <- maybe (fail "the record names no policy") pure reference
+                    let ref = TxIn (TxId (unsafeMakeSafeHash (fromJust (hashFromBytes transaction)))) (TxIx (fromInteger index))
+                    hash `shouldBe` hashOf artifact
+                    fmap (^. referenceScriptTxOutL) (Map.lookup ref (chainOutputs chain))
+                        `shouldBe` Just (SJust (scriptOfProgram (artifactProgram artifact)))
+        it "records the signed sizes of its publications, each under the transaction size limit and each paying the fee its signed size costs, beside the deployed generation's" $ do
+            attested <- getEnv "KERI_HISTORICAL_ATTESTED_BLUEPRINT" >>= loadBlueprint >>= either fail pure
+            deployedBlueprint <- loadTestBlueprint
+            let sizesOn blueprint = do
+                    chainRef <- newIORef (newChain (walletOutputs <> moreFunds))
+                    _ <- deployOn noFaults chainRef (requestFor blueprint testTerms) >>= expectDeployed
+                    chain <- readIORef chainRef
+                    -- the in-memory runtime hands transactions back unsigned: each is signed here, by the code a
+                    -- deployment signs with, with a payment key of this fixture, and measured as it is serialised
+                    signed <- forM (reverse (chainAccepted chain)) $ \tx ->
+                        either (fail . show) pure (signWithPaymentKey paymentKeyEnvelope tx)
+                    forM_ signed $ \tx -> do
+                        let Coin paid = tx ^. bodyTxL . feeTxBodyL
+                            -- the signed transaction carries its witness: no allowance for one more
+                            Coin required = estimateMinFeeTx pricedParameters tx 0 0 0
+                        paid `shouldSatisfy` (>= required)
+                    pure [tx ^. sizeTxF | tx <- signed]
+            attestedSizes <- sizesOn attested
+            deployedSizes <- sizesOn deployedBlueprint
+            -- one size per step, in order: the template, the booking attestation, the application, the state script, the
+            -- hash proof, the fact policy, the change policy, the checkpoint validator, the genesis
+            attestedSizes `shouldBe` [8_245, 16_360, 11_349, 8_036, 9_329, 11_711, 14_119, 10_703, 1_123]
+            deployedSizes `shouldBe` [8_245, 9_511, 11_106, 8_036, 8_982, 9_207, 1_123]
+            -- the transaction size limit of the networks (16,384 bytes), which the in-memory chain does not enforce
+            all (<= 16_384) (attestedSizes <> deployedSizes) `shouldBe` True
+        it "publishes every script a registry of either generation can reach within the transaction size limit, those the deployment publishes and those it does not" $ do
+            attested <- getEnv "KERI_HISTORICAL_ATTESTED_BLUEPRINT" >>= loadBlueprint >>= either fail pure
+            deployedBlueprint <- loadTestBlueprint
+            let reference = OutputReference (BS.replicate 32 0x77) 0
+                payer = Payer walletAddress (walletOutputs <> moreFunds) singularFundingRules
+                production = fromIntegral (pricedParameters ^. ppMaxTxSizeL) :: Integer
+                -- the publication of one script as a reference script, signed as a deployment signs, as it is serialised
+                publicationOf program = do
+                    tx <- either (fail . show) pure (publishReferenceScript Nothing pricedParameters payer (Coin 40_000_000) (scriptOfProgram program))
+                    signed <- either (fail . show) pure (signWithPaymentKey paymentKeyEnvelope tx)
+                    pure (signed ^. sizeTxF)
+                measured = traverse (\(name, program) -> (,) name <$> publicationOf program)
+                common :: RegistryScripts -> [(String, SBS.ShortByteString)]
+                common scripts =
+                    [ ("booking attestation", artifactProgram (scriptsAttestation scripts))
+                    , ("application", artifactProgram (scriptsApplication scripts))
+                    , ("state", scriptsStateProgram scripts)
+                    , ("checkpoint", artifactProgram (scriptsCheckpoint scripts))
+                    ]
+                observersOf :: RegistryScripts -> [String] -> [(String, SBS.ShortByteString)]
+                observersOf scripts names =
+                    [ (name, artifactProgram (pick (scriptsObservers scripts)))
+                    | (name, pick) <-
+                        [ ("hash proof", observerHashProof)
+                        , ("lifecycle observer", observerLifecycle)
+                        , ("advance observer", observerAdvance)
+                        , ("enforcement observer", observerEnforcement)
+                        , ("entitlement observer", observerEntitlement)
+                        ]
+                    , name `elem` names
+                    ]
+            old <- either fail pure (deriveRegistryScripts stateTemplate testTerms reference deployedBlueprint)
+            new <- either fail pure (deriveAttestedRegistryScripts stateTemplate testTerms reference attested)
+            let scripts = attestedScripts new
+                policies = attestedPolicies new
+                -- the deployed generation's checkpoint reads the advance observer's withdrawal: it reaches all five observers
+                deployedReach = common old <> observersOf old ["hash proof", "lifecycle observer", "advance observer", "enforcement observer", "entitlement observer"]
+                -- the attested generation's checkpoint applies the change policy and the enforcement and entitlement observers:
+                -- the advance observer is applied by no script of it
+                attestedReach =
+                    common scripts
+                        <> observersOf scripts ["hash proof", "lifecycle observer", "enforcement observer", "entitlement observer"]
+                        <> [("fact policy", artifactProgram (attestationFact policies)), ("change policy", artifactProgram (attestationChange policies))]
+            -- the ceiling is the production one (the parameters' own, 16,384) and nothing can raise it: a control may name a lower limit,
+            -- to show which script the assertion below stops at, and a higher one is of no effect
+            override <- fmap read <$> lookupEnv "KERI_PUBLICATION_LIMIT"
+            let limit = maybe production (min production) override
+            -- a control may add to the attested inventory the one script of the generation that is not reachable and does not fit
+            -- (the advance observer of its blueprint), to show that the assertion stops at it
+            extra <- lookupEnv "KERI_PUBLICATION_EXTRA"
+            let oversized = [("advance observer, unreachable", artifactProgram (observerAdvance (scriptsObservers scripts))) | extra == Just "attested-advance-observer"]
+            deployedSizes <- measured deployedReach
+            attestedSizes <- measured (attestedReach <> oversized)
+            [ (generation, name, size)
+              | (generation, sizes) <- [("historical" :: String, deployedSizes), ("attested", attestedSizes)]
+              , (name, size) <- sizes
+              , toInteger size > limit
+              ]
+                `shouldBe` []
+            deployedSizes
+                `shouldBe` [ ("booking attestation", 9_511)
+                           , ("application", 11_106)
+                           , ("state", 8_036)
+                           , ("checkpoint", 9_207)
+                           , ("hash proof", 8_982)
+                           , ("lifecycle observer", 7_939)
+                           , ("advance observer", 15_960)
+                           , ("enforcement observer", 6_821)
+                           , ("entitlement observer", 4_651)
+                           ]
+            attestedSizes
+                `shouldBe` [ ("booking attestation", 16_360)
+                           , ("application", 11_349)
+                           , ("state", 8_036)
+                           , ("checkpoint", 10_703)
+                           , ("hash proof", 9_329)
+                           , ("lifecycle observer", 14_299)
+                           , ("enforcement observer", 13_092)
+                           , ("entitlement observer", 4_777)
+                           , ("fact policy", 11_711)
+                           , ("change policy", 14_119)
+                           ]
+            -- the advance observer of the attested derivation is unreachable: no script of the generation carries its hash, as
+            -- the deployed checkpoint carries the one of its own (the control that the search can find a hash)
+            let carries hash program = hash `BS.isInfixOf` SBS.fromShort program
+                advanceHash registry = scriptHashBytes (artifactScriptHash (observerAdvance (scriptsObservers registry)))
+            map (carries (advanceHash scripts) . snd) attestedReach `shouldBe` map (const False) attestedReach
+            carries (advanceHash old) (artifactProgram (scriptsCheckpoint old)) `shouldBe` True
+        it "is the deployed generation's seven steps with the two policies published before the checkpoint" $
+            attestedSteps
+                `shouldBe` takeWhile (/= PublishCheckpoint) allSteps
+                    <> [PublishFactPolicy, PublishChangePolicy]
+                    <> dropWhile (/= PublishCheckpoint) allSteps
+        it "is read back by the registry commands' loader from the files it wrote, and not over the other generation's blueprint" $ do
+            attested <- getEnv "KERI_HISTORICAL_ATTESTED_BLUEPRINT" >>= loadBlueprint >>= either fail pure
+            deployedBlueprint <- loadTestBlueprint
+            chainRef <- newIORef (newChain (walletOutputs <> moreFunds))
+            outcome <- deployOn noFaults chainRef (requestFor attested testTerms)
+            outcomeOf <- expectDeployed outcome
+            let identity = deployedIdentity outcomeOf
+                record = deployedRecord outcomeOf
+                runtime = chainRuntime noFaults chainRef
+            loaded <- loadDeployment runtime attested identity record
+            case loaded of
+                Right found -> do
+                    isJust (loadedPolicyReferences found) `shouldBe` True
+                    isJust (deploymentPolicies (loadedDeployment found)) `shouldBe` True
+                Left refused -> fail ("the loader refused the attested deployment: " <> show refused)
+            -- the generation is the record's: it names the attestation policies, so the attested blueprint is the one chosen
+            generationBlueprint record [deployedBlueprint, attested] `shouldBe` Just attested
+            generationBlueprint record [deployedBlueprint] `shouldBe` Nothing
+            -- the other generation's blueprint derives another checkpoint validator: refused, with the way out named
+            crossed <- loadDeployment runtime deployedBlueprint identity record
+            case crossed of
+                Left (DeploymentDisagrees reason) -> do
+                    reason `shouldSatisfy` ("checkpoint-validator" `isInfixOf`)
+                    reason `shouldSatisfy` ("--blueprint" `isInfixOf`)
+                other -> fail ("expected a refusal naming the checkpoint validator, got " <> show (either show (const "loaded") other))
+            -- a record that names no policies, with the attested blueprint and identity: refused
+            bare <- loadDeployment runtime attested identity record{recordFactPolicy = Nothing, recordChangePolicy = Nothing}
+            fromLeft (DeploymentDisagrees "loaded") bare
+                `shouldBe` DeploymentDisagrees "the blueprint is of the attested generation, and the record names no attestation policies"
+            -- the hashes of the record beside a reference to an output that does not carry the policy's script: a
+            -- scriptless output (the configuration record) and the other policy's output, for each of the two
+            factReference <- maybe (fail "the record names no fact policy") pure (recordFactPolicy record)
+            changeReference <- maybe (fail "the record names no change policy") pure (recordChangePolicy record)
+            let refusedAs name expected altered = do
+                    result <- loadDeployment runtime attested identity altered
+                    (name, fromLeft (DeploymentDisagrees "loaded") result) `shouldBe` (name :: String, DeploymentDisagrees expected)
+                notCarrying which = "the output at the " <> which <> " policy reference does not carry the " <> which <> " policy's reference script"
+            refusedAs "fact at a scriptless output" (notCarrying "fact") record{recordFactPolicy = Just factReference{scriptOutput = recordConfiguration record}}
+            refusedAs "fact at the change policy's output" (notCarrying "fact") record{recordFactPolicy = Just factReference{scriptOutput = scriptOutput changeReference}}
+            refusedAs "change at a scriptless output" (notCarrying "change") record{recordChangePolicy = Just changeReference{scriptOutput = recordConfiguration record}}
+            refusedAs "change at the fact policy's output" (notCarrying "change") record{recordChangePolicy = Just changeReference{scriptOutput = scriptOutput factReference}}
+            -- a record naming other policies than the blueprint derives: refused
+            other <- loadDeployment runtime attested identity record{recordFactPolicy = fmap (\r -> r{scriptHash = BS.replicate 28 0}) (recordFactPolicy record)}
+            fromLeft (DeploymentDisagrees "loaded") other
+                `shouldBe` DeploymentDisagrees "the record names other attestation policies than the blueprint derives"
+        it "reads the deployed generation back over its own blueprint, and refuses it over the attested generation's, as the attested one is refused over the deployed" $ do
+            attested <- getEnv "KERI_HISTORICAL_ATTESTED_BLUEPRINT" >>= loadBlueprint >>= either fail pure
+            deployedBlueprint <- loadTestBlueprint
+            chainRef <- newIORef (newChain (walletOutputs <> moreFunds))
+            outcome <- deployOn noFaults chainRef (requestFor deployedBlueprint testTerms)
+            outcomeOf <- expectDeployed outcome
+            let identity = deployedIdentity outcomeOf
+                record = deployedRecord outcomeOf
+                runtime = chainRuntime noFaults chainRef
+            -- the positive check of this generation: its own blueprint loads it, with no policies
+            loaded <- loadDeployment runtime deployedBlueprint identity record
+            case loaded of
+                Right found -> do
+                    isJust (loadedPolicyReferences found) `shouldBe` False
+                    isJust (deploymentPolicies (loadedDeployment found)) `shouldBe` False
+                Left refused -> fail ("the loader refused the deployed deployment: " <> show refused)
+            -- the other generation's blueprint derives another checkpoint validator and another application: refused, with the way out named
+            crossed <- loadDeployment runtime attested identity record
+            case crossed of
+                Left (DeploymentDisagrees reason) -> do
+                    reason `shouldSatisfy` ("checkpoint-validator" `isInfixOf`)
+                    reason `shouldSatisfy` ("application" `isInfixOf`)
+                    reason `shouldSatisfy` ("--blueprint" `isInfixOf`)
+                other -> fail ("expected a refusal naming the scripts that differ, got " <> show (either show (const "loaded") other))
+            -- the generation is the record's: a record that names no policies is not loaded over the attested blueprint, and the
+            -- blueprint of the record's generation is the one chosen from the two
+            generationBlueprint record [attested, deployedBlueprint] `shouldBe` Just deployedBlueprint
+            generationBlueprint record [attested] `shouldBe` Nothing
     describe "a deployment that stops" $ do
-        it "names what landed and what did not, when the node refuses the n-th transaction, for every n" $ do
+        it "stops at the node's refusal of the n-th transaction, for every n: the n before it landed and were reported, one submission more is made, and nothing after it" $ do
             blueprint <- loadTestBlueprint
             forM_ (zip [0 ..] allSteps) $ \(n, step) -> do
-                (outcome, chain) <- runOn noFaults{rejectSubmissionAt = Just n} blueprint testTerms walletOutputs
+                chainRef <- newIORef (newChain walletOutputs)
+                outcome <- try @SomeException (deployOn noFaults{rejectSubmissionAt = Just n} chainRef (requestFor blueprint testTerms))
+                chain <- readIORef chainRef
                 case outcome of
+                    Left stopped -> show stopped `shouldSatisfy` ((T.unpack (stepName step) <> " refused by the node") `isInfixOf`)
                     Right _ -> fail "a refused transaction was not reported"
-                    Left failure -> do
-                        failureStoppedAt failure `shouldBe` Just step
-                        map landedStep (failureLanded failure) `shouldBe` take n allSteps
-                        failureNotLanded failure `shouldBe` drop n allSteps
-                        case failureCause failure of
-                            SubmissionRefused _ reason -> reason `shouldBe` "the node refuses this transaction"
-                            other -> expectationFailure ("another cause: " <> show other)
-                        map landedTransaction (failureLanded failure)
-                            `shouldBe` map transactionId (reverse (chainAccepted chain))
                 -- nothing is retried or resubmitted: one submission each, and the refused one
                 chainSubmissions chain `shouldBe` n + 1
                 length (chainAccepted chain) `shouldBe` n
-        it "reports a transaction it cannot see settle as uncertain, and does not submit another" $ do
+                map landedStep (reverse (chainReported chain)) `shouldBe` take n allSteps
+                map landedTransaction (reverse (chainReported chain)) `shouldBe` map transactionId (reverse (chainAccepted chain))
+        it "stops at a transaction the node took and whose settlement was not seen, for every n: it is named as accepted and never resubmitted, and no further step is built or sent" $ do
             blueprint <- loadTestBlueprint
-            forM_ (zip [0 ..] allSteps) $ \(n, step) -> do
-                (outcome, chain) <- runOn noFaults{failObservationAt = Just n} blueprint testTerms walletOutputs
+            forM_ (zip [0 ..] allSteps) $ \(n, _) -> do
+                chainRef <- newIORef (newChain walletOutputs)
+                outcome <- try @SomeException (deployOn noFaults{failObservationAt = Just n} chainRef (requestFor blueprint testTerms))
+                chain <- readIORef chainRef
+                unconfirmed <- maybe (fail "nothing was accepted") (pure . transactionId) (listToMaybe (chainAccepted chain))
                 case outcome of
+                    Left stopped -> show stopped `shouldSatisfy` ((T.unpack (renderTransactionId unconfirmed) <> " was accepted by the node, but waiting for its confirmation failed") `isInfixOf`)
                     Right _ -> fail "an unobserved transaction was not reported"
-                    Left failure -> do
-                        failureStoppedAt failure `shouldBe` Just step
-                        map landedStep (failureLanded failure) `shouldBe` take n allSteps
-                        uncertainId <- maybe (fail "nothing was accepted") (pure . transactionId) (listToMaybe (chainAccepted chain))
-                        case failureCause failure of
-                            NotObserved txId _ -> txId `shouldBe` uncertainId
-                            other -> fail ("expected the transaction reported as not observed, got " <> show other)
                 chainSubmissions chain `shouldBe` n + 1
                 length (chainAccepted chain) `shouldBe` n + 1
+                -- the unconfirmed transaction is not reported as landed
+                length (chainReported chain) `shouldBe` n
         it "stops by name, before the genesis, when the seed was spent after the deployment began" $ do
             blueprint <- loadTestBlueprint
             -- after the n-th accepted transaction something else spends the seed
@@ -894,6 +1223,18 @@ moreFunds =
 -- Small helpers
 -- ---------------------------------------------------------------------
 
+{- | The ledger's minimum for an output that pays a premium to the payee that makes it largest: a base address of two
+script credentials, holding lovelace alone. Found here from the fixture parameters by settling the size the minimum
+itself makes the output.
+-}
+largestPremiumOutputMinimum :: Integer
+largestPremiumOutputMinimum = settle (settle (settle 0))
+  where
+    largest = Addr Testnet (ScriptHashObj (scriptHashOf 0x01)) (StakeRefBase (ScriptHashObj (scriptHashOf 0x02)))
+    settle coin =
+        let Coin least = getMinCoinTxOut pricedParameters (mkBasicTxOut largest (inject (Coin coin)) :: TxOut ConwayEra)
+         in max coin least
+
 expectDeployed :: Either DeployFailure Deployed -> IO Deployed
 expectDeployed = either (fail . ("the deployment stopped: " <>) . show) pure
 
@@ -941,7 +1282,7 @@ carriesProgram :: Map TxIn (TxOut ConwayEra) -> ScriptReference -> ScriptArtifac
 carriesProgram outputs reference artifact =
     case Map.lookup (txInOfOutputReference (scriptOutput reference)) outputs of
         Just out ->
-            out ^. referenceScriptTxOutL == SJust (mkCageScript (artifactProgram artifact))
+            out ^. referenceScriptTxOutL == SJust (scriptOfProgram (artifactProgram artifact))
                 && scriptHash reference == scriptHashBytes (artifactScriptHash artifact)
         Nothing -> False
 

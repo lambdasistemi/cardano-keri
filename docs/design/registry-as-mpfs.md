@@ -19,16 +19,7 @@ remains historical; its replaced lifecycle and economic claims are not current g
 The model imports the public Singular commit
 `d69ab005c3b710aeebf033d3c5cd08c56feb5643`, tree
 `2979dcfc58b092313b0ce7fa0493722539b9ea65`, under Lean 4.27.0.
-The pinned sources define the imported generic booking, economic fold and
-rejection judgments. KERI owns its request lifecycle: until a request's
-deadline only a fold spends it; from the deadline anyone returns it through
-`Registry.returnRequests`, which refines the imported rejection with the
-deadline, registration-only and balance guards. The KERI application accepts only a registry configured with `retractTime = 0` (`configuration_refuses_retraction`), so no retraction window exists. Public upstream requirements include
-[registration](https://github.com/lambdasistemi/singular/issues/742),
-[termination](https://github.com/lambdasistemi/singular/issues/743),
-[reading](https://github.com/lambdasistemi/singular/issues/744) and
-[integration](https://github.com/lambdasistemi/singular/issues/747).
-The executable model pin and those product requirements are distinct evidence.
+Singular defines the [shared fold](https://lambdasistemi.github.io/singular/docs/folding-requests/) and [permanent termination](https://lambdasistemi.github.io/singular/docs/retirement/). KERI requires `retractTime = 0`. Until the booking deadline a fold can consume the approved registration. From the deadline, `Registry.returnRequests` checks the registration and refund balance. Termination has its own custody and payment rules.
 
 `Registry.Sys.toWorld` projects KERI carriers and pending entries to the
 imported `Singular.World`. Registration booking and termination booking invoke
@@ -46,11 +37,17 @@ flowchart TD
   Booked -->|Matching consuming fold| Retired[Retired key and burned token]
 ```
 
-A reachable conviction establishes KERI duplicity for the rival actually
-presented. A valid sibling at the same position with different content passes
-the evidence comparison. The convictor must also reveal the matching open
-commitment and mint the attestation for this spend. The Singular folder
+In the Lean model, a reachable conviction establishes duplicity for the rival
+the convictor presents. Given authenticated openings of both signed bodies, a
+valid sibling at the same position passes the comparison when its own digest
+differs from the live writer’s. A second decoding of the same body has the
+same digest. Production validators still need to establish these openings. The convictor must also reveal the matching open
+commitment and mint one enforcement token and one entitlement token for this spend. The Singular folder
 processes the resulting request.
+
+| Evidence at the conviction spend | Guarantee |
+| --- | --- |
+| Authenticated openings of the live writer and the valid rival | Their own event digests identify their signed bodies. A different digest at the same position passes the conflict test. The booking, by the controller or a benefactor, or the submitter’s advance must establish the installed writer identity. The convictor supplies the rival’s evidence. The on-chain writer-digest mechanism remains open. |
 
 ## The machine (`Registry.lean`)
 
@@ -70,7 +67,9 @@ receipt, the complete booking and the original carrier metadata.
 | Complete termination | A reachable pending entry and accepted consuming fold | `fold` consumes that request | Remove that pending entry, burn its active token and retire its key. Unconsumed entries remain whole. |
 | Registration return | A booked registration that was not folded, a transaction whose whole validity interval starts at or after the request's deadline (booking validity upper bound plus the processing window), and an accepted imported rejection | `returnRequests` accepts, with no signature; before the deadline it refuses, and a pending termination is never a member | The refund address receives at least the contents less the declared tip; only the returned registrations leave the pool and all other custody is unchanged. |
 
-Only registration booking reads `Env.inception`. At conviction, `Env.pendingSpend`
+Registration booking reads `Env.inception` from the mint indexed by the
+request’s transaction. The controller's application mint must read the ledger
+transaction that creates the request at that output index. At conviction, `Env.pendingSpend`
 reads the observed spend for the carrier’s AID. It checks that the tip names
 that AID and that the rival passes the checkpoint comparison. The resulting
 receipt identifies the pending output by transaction and index and records
@@ -81,6 +80,31 @@ bond and pool payments at that spend.
 provenance. It does not prove equality with the complete serialized, evolving
 Checkpoint datum or a current ledger output reference. At booking, `bookTermination` compares the request’s pending reference,
 AID, epoch and sequence number with the receipt on the carrier.
+
+### Technical premise: discovery of booked requests
+
+The registration journey in `lean/CardanoKeri/RegistryLifecycleExamples.lean`
+(`registration_journey`) supplies the unspent booking (`registrationUnspent`)
+and the fold transaction directly. How a folder obtains that booking is not
+stated by the model; it is a premise of the technical layer, declared here.
+
+- The provider returns the unspent outputs that carry the approval policy of the
+  registry's application. `ckeri registry fold` without `--pending` hands that
+  read to Singular's own discovery (`attemptFold` with no named request, which
+  calls `discoverPending`), and the folder selects the requests to fold among
+  the answer as Singular does: greatest take first, the first request of a key,
+  the largest batch that fits. With `--pending`, Singular folds exactly the
+  requests named.
+- Completeness of the provider's answer costs liveness only, never safety. The
+  validator checks every input a fold is given, so a provider that omits a
+  request leaves it unspent, to be folded later or returned after its deadline.
+- The pinned Singular model (`SingularApplicationHeld`, revision
+  `d69ab005c3b710aeebf033d3c5cd08c56feb5643`) states no discovery and nothing
+  that conflicts: it declares provider completeness external
+  (`Statements.lean`, `public_fold_constructed`: "Actual provider completeness
+  ... remain external"; `History.lean`: "complete UTxO ... correspondence remain
+  external debts"; `Client.lean`: `pendingAuthentic` is a "public role/data
+  check, not complete-provider certification").
 
 ## What registration guarantees
 
@@ -186,7 +210,7 @@ lifecycle (advance, conviction, freeze, top-up in the source tree; the model add
 checkpoint and economic models state; the application never spends it. The one
 exception is the pending output a conviction leaves there: only a termination
 booking releases it, as the next section shows.
-The constitution assigns the application's validation of a request, the inception first, to the controller's booking mint, and the fold to the application-ignorant Singular folder. The application mint verifies the inception and the delivered initial state at the booking, through an attestation minted in the same transaction (`Application.bookRegistration`); the fold consumes the admitted request and reads no inception evidence. The evidence is local: no deployed registry runs it yet.
+The constitution assigns the application's validation of a request, the inception first, to the mint of the booking, whether the controller or a benefactor books, and the fold to the application-ignorant Singular folder. The application mint verifies the inception and the delivered initial state at the booking, through an attestation minted in the same transaction (`Application.bookRegistration`); the fold consumes the admitted request and reads no inception evidence. The evidence is local: no deployed registry runs it yet.
 
 - **The configuration record.** Each registry's genesis transaction mints one
   configuration record at the application address, holding the registration
@@ -195,7 +219,8 @@ The constitution assigns the application's validation of a request, the inceptio
   `state(A_keri)` gets none (`configuration_refuses_foreign_registry`,
   `configuration_refuses_retraction`).
 - **Booking.** The booking reads the record by reference and mints exactly one
-  registration approval, and only for a key that has its inception evidence.
+  registration approval. The same transaction must mint one booking attestation
+  named for the application policy, request output index, initial datum and deposit.
   The approval commits the registry, the AID's key, the
   checkpoint validator's credential from the record as the holding address
   (never the application address), the hash of the initial checkpoint datum
@@ -247,9 +272,9 @@ The constitution assigns the application's validation of a request, the inceptio
   checkpoint that skips the juvenility window
   or claims a key state the KEL never reached (`fold_delivers_initial_state`,
   `delivered_initial_state`). The
-  key material in the datum is pinned by the committed datum hash, not by this
-  rule: the model states the inception evidence as one fact of the key, and
-  the validator must check that the key material is the inception's. One transaction folds at most one registration request in the on-chain
+  booking attestation binds the initial datum. Verification that its key
+  material comes from the signed inception is a premise discharged by the
+  booking evidence policy in the controller’s transaction. One transaction folds at most one registration request in the on-chain
   realization; that is a declared limit of the realization, not of the model.
 - **A genuine checkpoint.** What a fold delivers for a booked request is a
   genuine checkpoint: at the checkpoint validator, not the application address;
@@ -418,8 +443,10 @@ output and places the termination request at index 0. Choosing the registration
 output, the rotation output or a different request reference loses the
 correspondence. The economic entry records output 105#0, identifier 11,
 epoch 1 and sequence 1 (`economic_entry_for_rotated_checkpoint`).
-The example supplies the abstract attestation for transaction 105, whose
-observed mint field is empty. Ledger correspondence remains open under #576.
+Transaction 105 mints the enforcement and entitlement attestations for the
+checkpoint it spends at 103#0. Both tokens leave in ordinary change at
+105#2. Transaction 200 reads the pending checkpoint at 105#0. These are
+observed transactions in the Lean history.
 Lean refuses conviction at inception. Validator evidence for this refusal
 remains outstanding.
 

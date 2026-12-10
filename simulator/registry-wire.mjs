@@ -58,7 +58,12 @@ const rejection = record({ transaction: economicTx, stateReference: ref, members
 const carrier = record({ ...fields('aid token minAda'), original: holding, pendingSpend: option(spend) });
 const payload = record({ ...fields('aid token booker bookingFee'), original: holding, spend });
 const sys = record({ ...fields('gen treasury nextToken'), config, trie: list(pair(nat, leaf)), carriers: list(carrier), registrations: list(regBooking), terminations: list(record({ booking: termBooking, payload })), bindings: list(pair(nat, nat)) });
-const params = record(fields('D tip Mc Mr'));
+// Older v3 traces also carried a release tip. Only the authenticated config prices requests.
+const releaseParams = record(fields('D Mc Mr'), {tip: nat});
+const params = (value, path) => {
+  const {D, Mc, Mr} = releaseParams(value, path);
+  return {D, Mc, Mr};
+};
 const flag = (x, p) => typeof x === 'boolean' ? x : error(p);
 const fraction = record(fields('numerator denominator'));
 const weight = variant({key: record({weight: fraction}), group: record({weight: fraction, members: list(fraction)})});
@@ -67,6 +72,7 @@ const keys = list(list(nat));
 const keyMaterial = record({curKeys: keys, curThreshold: threshold, nextKeys: keys, nextThreshold: threshold,
   witnesses: keys, toad: integer});
 const content = record({...fields('aid sn priorDigest witnessThreshold'),
+  eventDigest: (x, p) => typeof x === 'string' ? x : error(p),
   kind: enumeration(['inception', 'rotation', 'interaction', 'delegatedInception', 'delegatedRotation']),
   keys: list(nat), threshold, nextKeys: list(nat), nextThreshold: threshold,
   cuts: list(nat), adds: list(nat), extension: list(nat)});
@@ -76,7 +82,16 @@ const signature = record({signer: nat, event: content, verified: flag});
 const tip = record({...fields('aid epoch sn'), keys: keyMaterial, previous: option(predecessor), writer: content});
 const rival = record({event: content, structureVerified: flag, signatures: list(signature), receipts: list(signature)});
 const conviction = record({output: ref, comparison: record({tip, rival})});
-const env = record({ inception: list(nat), convictions: list(conviction) });
+const assetView = record({spent: list(ref), outputs: list(record({assets: list(pair(token, nat))})),
+  mint: list(pair(token, integer)), invoked: list(nat)});
+const observedSpend = record({input: ref, transaction: assetView});
+const production = record({output: ref, observation: observedSpend});
+const env = record({bookings: list(record({identity: nat, assets: assetView})),
+  convictionTransactions: list(production), convictions: list(conviction)});
+const advance = record({kind: enumeration(['advance','freeze','convict']), ...fields('epoch sn next'),
+  observation: observedSpend});
+const mints = record({advances: list(advance), convictions: list(production)});
+export const validateMints = value => toWire(mints(toInternal(value), 'mintTransactions'));
 const action = variant({
   bookRegistration: record({ booking: regBooking }), convictCkpt: record(fields('aid')),
   bookTermination: record({ ...fields('aid booker fee'), booking: localBooking }),
@@ -85,7 +100,7 @@ const action = variant({
 });
 export function decodeInput(p, e, s, a) {
   const result = [params(toInternal(p), 'params'), env(toInternal(e), 'env'), sys(toInternal(s), 'state'), action(toInternal(a), 'action')];
-  if (result[0].D === 0n || result[0].Mr + result[0].tip > result[0].Mc) error('params.proofs');
+  if (result[0].D === 0n) error('params.proofs');
   return result;
 }
 export const validateState = state => toWire(sys(toInternal(state), 'state'));
@@ -93,7 +108,7 @@ export const validateConfig = value => toWire(config(toInternal(value), 'config'
 export const validateEnv = value => toWire(env(toInternal(value), 'env'));
 export const validateParams = value => {
   const p=params(toInternal(value),'params');
-  if(p.D===0n||p.Mr+p.tip>p.Mc)error('params.proofs');
+  if(p.D===0n)error('params.proofs');
   return toWire(p);
 };
 export const validateRival = value => toWire(rival(toInternal(value), 'rival'));

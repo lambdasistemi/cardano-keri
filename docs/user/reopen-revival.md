@@ -1,5 +1,7 @@
 # No owner exit
 
+The [V1 preprod recording](../demos/preprod-v1-baseline.md) shows the older close operation.
+
 !!! note "What ships, and the accepted design"
     `ckeri` no longer offers `close`; the close the M1 V1 release made by
     the **current** keys is recorded on

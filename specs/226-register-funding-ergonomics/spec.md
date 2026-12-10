@@ -1,5 +1,7 @@
 # Story 226: first-run funding wall — two plain UTxOs required, nowhere said why
 
+> Feature removed in #622: the historical V1 command this specification describes no longer exists. Kept as design history.
+
 **Created**: 2026-08-03
 **Status**: Draft
 **Input**: ckeri 0.2.0 funded-lifecycle experiment on preprod (feedback F1).

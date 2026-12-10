@@ -1,4 +1,7 @@
-# The M1 preprod deployment
+# Historical V1 deployment on preprod
+
+!!! note "The flat commands were removed"
+    The historical V1 commands `ckeri deploy`, `register`, `advance`, `freeze` and `top-up` were removed in #622. This page keeps the record of the V1 release. A current registry is deployed with `ckeri registry deploy`; see [the registry guide](registry-journey.md).
 
 !!! note "What ships, and the accepted design"
     Unless a paragraph below is marked as preprod or `main` today, it
@@ -53,11 +56,7 @@ before the manifest was written.
 
 The machine-readable facts are in `deploy/preprod/m1-manifest.json`. The
 original publication capture is preserved in
-`deploy/preprod/m1-acceptance.txt`. The current transaction-path acceptance
-capture, `deploy/preprod/m1-board-deploy-verify-acceptance.txt`, performs a
-verify-only pass: it compares all five manifest script hashes and references
-with live Koios results and confirms the endpoint-board reference and current
-catalog without publishing replacement scripts.
+`deploy/preprod/m1-acceptance.txt`.
 
 ### Acceptance evidence boundary
 
@@ -77,94 +76,12 @@ fail. The live journey and this closure-level, demonstrated-able-to-fail
 control are the combined proof for the installed transaction path. No primary
 journey transaction was resubmitted for that packaging repair.
 
-## Verify from a checkout
-
-From the repository root at the manifest's source commit, build the
-flake-owned binary and verify the release:
-
-```console
-$ nix run ./offchain#ckeri -- \
-    manifest verify \
-    --manifest deploy/preprod/m1-manifest.json \
-    --source-repo .
-```
-
-`ckeri` hashes the immutable blueprint, rebuilds the five applied scripts,
-checks that the checkout's tracked `onchain/` tree matches the manifest source
-commit, and queries the independent public chain index. Success ends with:
-
-```text
-manifest verify: OK — rebuilt from source; all hashes and on-chain references are live
-```
-
-A changed source tree, blueprint, parameter, hash, byte length, transaction
-ID, output index, spent reference, or unavailable verification boundary makes
-the command fail non-zero.
-
-The checkout must be at source commit
-`50a582064ddfde15ebfa3649c6b6fea8d39fc697`. Later on-chain development
-deliberately changes the current blueprint, so the standing CI tripwire uses
-`scripts/check-m1-manifest-live.sh` to create a detached checkout at that
-immutable commit before rebuilding and querying preprod.
-
-## Configuration
-
-`ckeri` uses `opt-env-conf` exclusively. Every operational setting has a
-command-line option, a `CKERI_*` environment variable, and a YAML key. The
-YAML file itself is selected with `--config-file` or
-`CKERI_CONFIG_FILE`. For example:
-
-```yaml
-deploy:
-  network: preprod
-  network-magic: 1
-  node-socket: /code/cardano-preprod/ipc/node.socket
-  funding-address: addr_test1...
-  signing-key-file: /home/operator/.secrets/cardano-keri-preprod/payment.skey
-  source-repo: .
-  out: deploy/preprod/m1-manifest.json
-  timeout-seconds: 1200
-
-manifest:
-  verify:
-    manifest: deploy/preprod/m1-manifest.json
-    source-repo: .
-    koios-url: https://preprod.koios.rest/api/v1
-```
-
-Set `KOIOS_TOKEN` to send an `Authorization: Bearer` header for either
-`deploy` settlement polling or `manifest verify`. The token also has
-`--koios-token` and `koios-token` YAML surfaces, but the environment variable
-is preferred so the value does not enter shell history or a committed file.
-When the setting is absent, `ckeri` deliberately uses anonymous Koios
-requests so third parties can verify the release without project secrets.
-The repository CI reads `KOIOS_TOKEN` from its encrypted Actions secret.
-
-Run `ckeri deploy --help` or `ckeri manifest verify --help` for the complete
-option, environment, and YAML documentation. The payment key is an
-operator-side secret; it is read only by `deploy` and never belongs in a
-configuration file committed to this repository.
-
-Every mutating command derives the payment address from the signing-key
-envelope and requires its payment credential to match the configured funding
-address. It enumerates candidate out-refs through Koios, resolves those exact
-inputs against the node socket, builds and signs with the Cardano API, submits
-through local transaction submission, then waits for the exact effect through
-Koios. No external transaction CLI is required. Fragmented funding is valid:
-the selector may aggregate several spend inputs while reserving a separate
-collateral input.
-
 ## Trust and availability boundary
 
 - The source commit and blueprint digest make the release reproducible; they
   do not make later source changes part of this release.
-- The deployment submits through a synced preprod node. Verification uses
-  Koios as an independent read boundary and fails closed if that boundary is
-  unavailable or inconsistent. A Koios token changes API authorization and
-  rate limits, not the hashes or chain facts being checked.
-- Reference scripts are immutable while their UTxOs remain unspent. Spending
-  one makes this manifest fail verification and requires an explicit new
-  release.
+- The deployment submits through a synced preprod node.
+- Reference scripts are immutable while their UTxOs remain unspent.
 - The deployment payment key controls only its remaining test ada. It does not
   upgrade or administer the published programs.
 - Preprod settlement proves integration behavior, not mainnet economics,

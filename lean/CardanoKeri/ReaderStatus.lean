@@ -169,7 +169,7 @@ def replay (folds : List (List KeyChange)) : Option Singular.Trie :=
 
 /-- The holding observation establishes, at the asked point and for the
 identifier's representative asset, exactly these holders. -/
-def HoldersAt (i : Interpretation) (c : Context) (ev : Evidence)
+def HoldersAt (i : IdentityInterpretation) (c : Context) (ev : Evidence)
     (holders : List AH.ObservedOutput) : Prop :=
   ∃ h, ev.holding = some h ∧ h.point = ev.point ∧ h.asset = representativeAsset i c ∧
     h.holders = holders
@@ -177,21 +177,21 @@ def HoldersAt (i : Interpretation) (c : Context) (ev : Evidence)
 /-- The history observation establishes this leaf for the identifier's key: it
 is a complete history of the identifier's registry through the asked point,
 its replay succeeds, and the replayed members read this leaf at the key. -/
-def LeafAt (i : Interpretation) (c : Context) (ev : Evidence) (leaf : Singular.Leaf) : Prop :=
+def LeafAt (i : IdentityInterpretation) (c : Context) (ev : Evidence) (leaf : Singular.Leaf) : Prop :=
   ∃ h members, ev.history = some h ∧ h.point = ev.point ∧ h.registry = registryAsset i c ∧
     h.complete = true ∧ replay h.folds = some members ∧
     Singular.trieGet members (i.keyOf c.aid) = leaf
 
 /-- A live checkpoint of the identifier: at the checkpoint credential, holding
 the representative asset exactly once, with a live datum of the identifier. -/
-def LiveCheckpoint (i : Interpretation) (c : Context) (o : AH.ObservedOutput) (l : Live) : Prop :=
+def LiveCheckpoint (i : IdentityInterpretation) (c : Context) (o : AH.ObservedOutput) (l : Live) : Prop :=
   o.credential = c.checkpointCredential ∧ AH.quantity o (representativeAsset i c) = 1 ∧
     decoded i c o = some ⟨c.aid, .present l⟩
 
 /-- The convicted checkpoint of the identifier: at the checkpoint credential,
 holding the representative asset exactly once, with a pending-termination
 datum of the identifier. -/
-def ConvictedCheckpoint (i : Interpretation) (c : Context) (o : AH.ObservedOutput) (h : Hash) :
+def ConvictedCheckpoint (i : IdentityInterpretation) (c : Context) (o : AH.ObservedOutput) (h : Hash) :
     Prop :=
   o.credential = c.checkpointCredential ∧ AH.quantity o (representativeAsset i c) = 1 ∧
     decoded i c o = some ⟨c.aid, .terminationPending h⟩
@@ -199,7 +199,7 @@ def ConvictedCheckpoint (i : Interpretation) (c : Context) (o : AH.ObservedOutpu
 /-- The termination request of the identifier's key: the application's
 credential, an empty datum, exactly the representative asset and the
 termination approval of the registry and key. -/
-def TerminationRequest (i : Interpretation) (c : Context) (o : AH.ObservedOutput) : Prop :=
+def TerminationRequest (i : IdentityInterpretation) (c : Context) (o : AH.ObservedOutput) : Prop :=
   SingularApplicationHeld.terminationShape .none i.hash i.code c.release o
     (registryAsset i c) (i.keyOf c.aid) = true
 
@@ -221,7 +221,7 @@ holds does not refute itself and, when it is of the identifier's registry
 through the asked point, admits the identifier's key active. A holder exists
 only while the key is active, so a history that does not admit it contradicts
 every holder. -/
-def HistoryAllowsHolder (i : Interpretation) (c : Context) (ev : Evidence) : Prop :=
+def HistoryAllowsHolder (i : IdentityInterpretation) (c : Context) (ev : Evidence) : Prop :=
   ∀ h, ev.history = some h → ¬ RefutesItself h ∧
     (h.point = ev.point → h.registry = registryAsset i c →
       AdmitsActive h.complete (i.keyOf c.aid) h.folds)
@@ -232,11 +232,11 @@ def BrokenHistory (ev : Evidence) : Prop :=
 
 /-- The holding observation does not show a holder: it is not established, or
 it shows none. -/
-def NoHolderSeen (i : Interpretation) (c : Context) (ev : Evidence) : Prop :=
+def NoHolderSeen (i : IdentityInterpretation) (c : Context) (ev : Evidence) : Prop :=
   ∀ holders, HoldersAt i c ev holders → holders = []
 
 /-- The evidence decides a status. No rule decides `unavailable`. -/
-inductive Decides (i : Interpretation) (c : Context) (ev : Evidence) : Status → Prop where
+inductive Decides (i : IdentityInterpretation) (c : Context) (ev : Evidence) : Status → Prop where
   | active {o : AH.ObservedOutput} {l : Live} :
       authenticatedContext c ev.environment → HoldersAt i c ev [o] → LiveCheckpoint i c o l →
       HistoryAllowsHolder i c ev → Decides i c ev .active
@@ -255,7 +255,7 @@ inductive Decides (i : Interpretation) (c : Context) (ev : Evidence) : Status �
 
 /-- The reader's answer: the status the evidence decides, or `unavailable`
 when it decides none. -/
-def Answers (i : Interpretation) (c : Context) (ev : Evidence) (status : Status) : Prop :=
+def Answers (i : IdentityInterpretation) (c : Context) (ev : Evidence) (status : Status) : Prop :=
   Decides i c ev status ∨ (status = .unavailable ∧ ∀ s, ¬ Decides i c ev s)
 
 /-! ## The classifier -/
@@ -271,7 +271,7 @@ inductive Custody where
   deriving Repr, DecidableEq
 
 /-- The checkpoint form of an output, if it has one. -/
-def checkpointCustody (i : Interpretation) (c : Context) (o : AH.ObservedOutput) : Option Custody :=
+def checkpointCustody (i : IdentityInterpretation) (c : Context) (o : AH.ObservedOutput) : Option Custody :=
   if o.credential = c.checkpointCredential ∧ AH.quantity o (representativeAsset i c) = 1 then
     match decoded i c o with
     | some ⟨aid, .present l⟩ => if aid = c.aid then some (.live l) else none
@@ -280,26 +280,26 @@ def checkpointCustody (i : Interpretation) (c : Context) (o : AH.ObservedOutput)
   else none
 
 /-- The output is the termination request of the identifier's key. -/
-def requestShape (i : Interpretation) (c : Context) (o : AH.ObservedOutput) : Bool :=
+def requestShape (i : IdentityInterpretation) (c : Context) (o : AH.ObservedOutput) : Bool :=
   SingularApplicationHeld.terminationShape .none i.hash i.code c.release o
     (registryAsset i c) (i.keyOf c.aid)
 
 /-- The custody one holder shows: a live checkpoint, the convicted checkpoint,
 the termination request, or nothing the reader recognises. -/
-def custodyOf (i : Interpretation) (c : Context) (o : AH.ObservedOutput) : Custody :=
+def custodyOf (i : IdentityInterpretation) (c : Context) (o : AH.ObservedOutput) : Custody :=
   match checkpointCustody i c o with
   | some custody => custody
   | none => if requestShape i c o then .request else .inconsistent
 
 /-- The custody a complete set of holders shows: none, the form of the one
 holder, or inconsistent when two or more outputs hold the asset. -/
-def holdersCustody (i : Interpretation) (c : Context) : List AH.ObservedOutput → Custody
+def holdersCustody (i : IdentityInterpretation) (c : Context) : List AH.ObservedOutput → Custody
   | [] => .absent
   | [o] => custodyOf i c o
   | _ :: _ :: _ => .inconsistent
 
 /-- The custody the evidence establishes at the asked point. -/
-def holdingCustody (i : Interpretation) (c : Context) (ev : Evidence) : Custody :=
+def holdingCustody (i : IdentityInterpretation) (c : Context) (ev : Evidence) : Custody :=
   match ev.holding with
   | none => .notEstablished
   | some h =>
@@ -308,7 +308,7 @@ def holdingCustody (i : Interpretation) (c : Context) (ev : Evidence) : Custody 
 
 /-- The leaf the evidence establishes at the asked point: the replay of a
 complete history of the identifier's registry, read at the identifier's key. -/
-def establishedLeaf (i : Interpretation) (c : Context) (ev : Evidence) : Option Singular.Leaf :=
+def establishedLeaf (i : IdentityInterpretation) (c : Context) (ev : Evidence) : Option Singular.Leaf :=
   match ev.history with
   | none => none
   | some h =>
@@ -345,7 +345,7 @@ def refutesItself (h : HistoryObservation) : Bool :=
   (replayFrom (if h.complete then [] else presupposed h.folds.flatten) h.folds).isNone
 
 /-- The history does not refuse a holder, executable. -/
-def historyAdmitsHolder (i : Interpretation) (c : Context) (ev : Evidence) : Bool :=
+def historyAdmitsHolder (i : IdentityInterpretation) (c : Context) (ev : Evidence) : Bool :=
   match ev.history with
   | none => true
   | some h =>
@@ -367,14 +367,14 @@ def verdict : Custody → Bool → Option Singular.Leaf → Status
   | _, _, _ => .unavailable
 
 /-- The reader's answer, executable. -/
-def classify (i : Interpretation) (c : Context) (ev : Evidence) : Status :=
+def classify (i : IdentityInterpretation) (c : Context) (ev : Evidence) : Status :=
   if authenticatedContextB c ev.environment then
     verdict (holdingCustody i c ev) (historyAdmitsHolder i c ev) (establishedLeaf i c ev)
   else .unavailable
 
 /-- The output an answer of active or pending termination rests on: the one
 holder. Every other answer names none. -/
-def holder (i : Interpretation) (c : Context) (ev : Evidence) : Option AH.ObservedOutput :=
+def holder (i : IdentityInterpretation) (c : Context) (ev : Evidence) : Option AH.ObservedOutput :=
   match classify i c ev, ev.holding with
   | .active, some h => h.holders.head?
   | .pendingTermination, some h => h.holders.head?
@@ -389,7 +389,7 @@ lifecycle state of every identifier. The reader's answer is stated against
 both. -/
 
 /-- Every unspent output of a world holding the identifier's representative asset. -/
-def holdersIn (i : Interpretation) (c : Context) (world : SingularApplicationHeld.CandidateWorld) :
+def holdersIn (i : IdentityInterpretation) (c : Context) (world : SingularApplicationHeld.CandidateWorld) :
     List AH.ObservedOutput :=
   world.unspent.filter fun o => decide (0 < AH.quantity o (representativeAsset i c))
 
@@ -460,7 +460,7 @@ inductive RegistryFolds (hash : AH.Hash) (code : AH.Codec)
 
 /-- The holders the evidence establishes are the world's holders. An
 observation that is not established is faithful to every world. -/
-def FaithfulHolders (i : Interpretation) (c : Context)
+def FaithfulHolders (i : IdentityInterpretation) (c : Context)
     (world : SingularApplicationHeld.CandidateWorld) (ev : Evidence) : Prop :=
   ∀ holders, HoldersAt i c ev holders → holders = holdersIn i c world
 
@@ -468,7 +468,7 @@ def FaithfulHolders (i : Interpretation) (c : Context)
 the asked point is that registry's history in the world: the registry was
 created, and the folds are its folds, in order. Nothing is asked here of a
 history that is absent, incomplete, at another point or of another registry. -/
-def FaithfulHistory (i : Interpretation) (c : Context)
+def FaithfulHistory (i : IdentityInterpretation) (c : Context)
     (commit : SingularApplicationHeld.TrieCommit)
     (world : SingularApplicationHeld.CandidateWorld) (ev : Evidence) : Prop :=
   ∀ h, ev.history = some h → h.point = ev.point → h.registry = registryAsset i c →
@@ -478,7 +478,7 @@ def FaithfulHistory (i : Interpretation) (c : Context)
 
 /-- Evidence faithful to a world of the registry's history: both of its
 observations are. -/
-structure Faithful (i : Interpretation) (c : Context)
+structure Faithful (i : IdentityInterpretation) (c : Context)
     (commit : SingularApplicationHeld.TrieCommit)
     (world : SingularApplicationHeld.CandidateWorld) (ev : Evidence) : Prop where
   holders : FaithfulHolders i c world ev
@@ -488,7 +488,7 @@ structure Faithful (i : Interpretation) (c : Context)
 that decides it: an unspent live checkpoint, an unspent convicted checkpoint or
 termination request, the terminal leaf, the unknown leaf. A world warrants no
 `unavailable`: that outcome is about the evidence. -/
-def Warrants (i : Interpretation) (c : Context) (world : SingularApplicationHeld.CandidateWorld)
+def Warrants (i : IdentityInterpretation) (c : Context) (world : SingularApplicationHeld.CandidateWorld)
     (registry : SingularApplicationHeld.PublicRegistry) : Status → Prop
   | .active => ∃ o l, o ∈ world.unspent ∧ LiveCheckpoint i c o l
   | .pendingTermination => ∃ o, o ∈ world.unspent ∧
@@ -515,7 +515,7 @@ state without an output; once the termination is booked, the termination
 request the booking placed, at the reference the system's pending association
 records; otherwise the one checkpoint output that realizes the state
 (`ConsumerIdentity.realizesState`). -/
-def holdersRealize (i : Interpretation) (c : Context) (p : Params)
+def holdersRealize (i : IdentityInterpretation) (c : Context) (p : Params)
     (rp : CardanoKeri.Registry.Params) (s : Sys) (holders : List AH.ObservedOutput) : Prop :=
   match s.states c.aid with
   | .absent | .convicted => holders = []
@@ -530,7 +530,7 @@ holders it establishes realize the identifier's lifecycle state and the leaf
 its history establishes is the registry leaf of the identifier's lifecycle leaf. This is a
 refinement premise, as `realizesState` is: it does not prove that an observer
 is correct. -/
-structure Realizes (i : Interpretation) (c : Context) (p : Params)
+structure Realizes (i : IdentityInterpretation) (c : Context) (p : Params)
     (rp : CardanoKeri.Registry.Params) (s : Sys) (ev : Evidence) : Prop where
   holders : ∀ holders, HoldersAt i c ev holders → holdersRealize i c p rp s holders
   leaf : ∀ leaf, LeafAt i c ev leaf → leaf = registryLeaf (s.leaves c.aid)

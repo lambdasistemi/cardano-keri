@@ -1,0 +1,127 @@
+#!/usr/bin/env node
+// The nested-weight rows of INV-BIND: icp events whose `kt` and `nt` hold a group of keys (`{"1/2":["1/2","1/2"]}`), each
+// on its exact bytes, judged by the registration binder against a datum holding the same nested weights. A row is
+// accepted only when the event is byte-for-byte what the datum spells; the refused rows each change one thing the
+// spelling fixes. The fixture is for both sides of the wire; the Aiken tests are generated from it.
+//
+//   node scripts/inv-bind-nested-weight-rows.mjs            # write the fixture and the tests
+//   node scripts/inv-bind-nested-weight-rows.mjs --check    # exit 1 when either drifts
+import { createHash } from 'node:crypto';
+import { readFileSync, writeFileSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const fixtures = join(root, 'offchain/test/keri-fixtures/fixtures');
+const fixtureTarget = join(fixtures, 'inv_bind_nested_weight.json');
+const testTarget = join(root, 'onchain/lib/cardano_keri/checkpoint/inv_bind_nested_weight_rows_tests.ak');
+
+const baseRow = JSON.parse(readFileSync(join(fixtures, 'inv_bind_grammar_frozen.json'), 'utf8')).rows.find((r) => r.id === 'OBJ-1');
+const base = JSON.parse(Buffer.from(baseRow.raw_hex, 'hex').toString('utf8'));
+
+// the two datums: the group first, then a key; a key, then the group
+const group = '{"1/2":["1/2","1/2"]}';
+const datums = {
+  A: { clause: `[${group},"1/2"]`, aiken: 'group_then_key' },
+  B: { clause: `["1/2",${group}]`, aiken: 'key_then_group' },
+};
+const rows = [
+  { id: 'NEST-1', datum: 'A', kt: datums.A.clause, nt: datums.A.clause, expected: 'accept', note: 'a group then a key, current and next' },
+  { id: 'NEST-2', datum: 'B', kt: datums.B.clause, nt: datums.B.clause, expected: 'accept', note: 'a key then a group, current and next' },
+  { id: 'NEST-3', datum: 'A', kt: '[{"1/2":["1/2","1/2"]},"1/2"]'.replace(':[', ': ['), nt: datums.A.clause, expected: 'refuse', note: 'a space after the colon is not the compact spelling' },
+  { id: 'NEST-4', datum: 'A', kt: '[{"1/2":["1/2","1/4"]},"1/2"]', nt: datums.A.clause, expected: 'refuse', note: 'a member of another weight' },
+  { id: 'NEST-5', datum: 'A', kt: '[{"1/4":["1/2","1/2"]},"1/2"]', nt: datums.A.clause, expected: 'refuse', note: 'an outer weight of another value' },
+  { id: 'NEST-6', datum: 'A', kt: '["1/2","1/2","1/2"]', nt: datums.A.clause, expected: 'refuse', note: 'the group spelled flat' },
+  { id: 'NEST-7', datum: 'A', kt: datums.B.clause, nt: datums.A.clause, expected: 'refuse', note: 'the key and the group in the other order' },
+  { id: 'NEST-8', datum: 'A', kt: datums.A.clause, nt: '[{"1/2":["1/2","2/4"]},"1/2"]', expected: 'refuse', note: 'an unreduced member in the next threshold' },
+  { id: 'NEST-9', datum: 'A', kt: '[{"1/2":["1/2"]},"1/2"]', nt: datums.A.clause, expected: 'refuse', note: 'a group with one member fewer' },
+  { id: 'NEST-10', datum: 'A', kt: '[["1/2","1/2"],"1/2"]', nt: datums.A.clause, expected: 'refuse', note: 'the group spelled as a bare array of its members' },
+  { id: 'NEST-11', datum: 'A', kt: datums.A.clause, nt: '[{"1/2":["1/2","1/2"]},"1/2"', expected: 'refuse', note: 'a threshold that is not closed' },
+  { id: 'NEST-12', datum: 'A', kt: datums.A.clause, nt: datums.B.clause, expected: 'refuse', note: 'the next threshold in the other order' },
+];
+const event = (kt, nt) => {
+  const text = (size) =>
+    `{"v":"KERI10JSON${size.toString(16).padStart(6, '0')}_","t":"icp","d":"${base.d}","i":"${base.i}","s":"0","kt":${kt},"k":${JSON.stringify(base.k)},"nt":${nt},"n":${JSON.stringify(base.n)},"bt":"0","b":[],"c":[],"a":[]}`;
+  const size = Buffer.byteLength(text(0));
+  return Buffer.from(text(size), 'utf8');
+};
+const fixtureRows = rows.map((r) => {
+  const bytes = event(r.kt, r.nt);
+  return { id: r.id, datum: r.datum, expected: r.expected, note: r.note, length: bytes.length, raw_hex: bytes.toString('hex'), sha256: createHash('sha256').update(bytes).digest('hex') };
+});
+const fixture = JSON.stringify({
+  note: 'icp events with nested weights (a group of keys in a weighted clause), bound against a datum holding the same weights; accepted only when the event is what the datum spells, byte for byte',
+  datums: { A: { cur_threshold: 'clause [group(1/2: 1/2, 1/2), key 1/2]', next_threshold: 'the same' }, B: { cur_threshold: 'clause [key 1/2, group(1/2: 1/2, 1/2)]', next_threshold: 'the same' } },
+  rows: fixtureRows,
+}, null, 2) + '\n';
+
+const name = (id) => 'nested_' + id.toLowerCase().replace(/[^a-z0-9]+/g, '_');
+const header = [
+  '//// INV-BIND: the nested-weight rows, the events of `inv_bind_nested_weight.json` bound by the registration binder against',
+  '//// a datum holding the same nested weights, by the production binding and by the reference reading. A row is accepted',
+  '//// only when the event is byte-for-byte what the datum spells.',
+  '//// Generated by scripts/inv-bind-nested-weight-rows.mjs: do not edit.',
+  '',
+  'use cardano_keri/checkpoint/binding_reference.{InceptionBound, inception_axis}',
+  'use cardano_keri/checkpoint/datum.{KeyStateView}',
+  'use cardano_keri/checkpoint/inv_bind_frozen_binders_tests.{base_datum, spelling}',
+  'use cardano_keri/checkpoint/registration.{',
+  '  R6EventNotCanonical, RegistrationEvidence, RegistrationInvalid,',
+  '  RegistrationValid, event_binding,',
+  '}',
+  'use cardano_keri/checkpoint/registration_vectors as vec',
+  'use cardano_keri/checkpoint/threshold.{Fraction, Group, Weight, Weighted}',
+  '',
+  'const half: Fraction = Fraction { num: 1, den: 2 }',
+  '',
+  'fn group_then_key() -> KeyStateView {',
+  '  let clause = Weighted(',
+  '    [[Group { outer: half, members: [half, half] }, Weight { num: 1, den: 2 }]],',
+  '  )',
+  '  KeyStateView { ..base_datum(), cur_threshold: clause, next_threshold: clause }',
+  '}',
+  '',
+  'fn key_then_group() -> KeyStateView {',
+  '  let clause = Weighted(',
+  '    [[Weight { num: 1, den: 2 }, Group { outer: half, members: [half, half] }]],',
+  '  )',
+  '  KeyStateView { ..base_datum(), cur_threshold: clause, next_threshold: clause }',
+  '}',
+  '',
+  'fn evidence(bytes: ByteArray) -> RegistrationEvidence {',
+  '  RegistrationEvidence { ..vec.pos_2key_evidence, event_bytes: bytes }',
+  '}',
+  '',
+  'fn binds(datum: KeyStateView, bytes: ByteArray) -> Bool {',
+  '  let production = event_binding(datum, spelling(), evidence(bytes))',
+  '  let reference = inception_axis(datum, spelling(), bytes)',
+  '  production == RegistrationValid && reference == InceptionBound',
+  '}',
+  '',
+  'fn refused(datum: KeyStateView, bytes: ByteArray) -> Bool {',
+  '  let production = event_binding(datum, spelling(), evidence(bytes))',
+  '  let reference = inception_axis(datum, spelling(), bytes)',
+  '  production == RegistrationInvalid(R6EventNotCanonical) && reference != InceptionBound',
+  '}',
+  '',
+].join('\n');
+const tests = fixtureRows.map((r) => {
+  const n = name(r.id);
+  const datum = datums[r.datum].aiken + '()';
+  const bytes = `pub const ${n}_bytes: ByteArray =\n  #"${r.raw_hex}"\n`;
+  const body = r.expected === 'accept'
+    ? `test ${n}_binds() {\n  binds(${datum}, ${n}_bytes)\n}\n`
+    : `test ${n}_is_refused() {\n  refused(${datum}, ${n}_bytes)\n}\n`;
+  return bytes + '\n' + body;
+});
+const text = header + '\n' + tests.join('\n') + `// ${rows.length} named cases\n`;
+if (process.argv.includes('--check')) {
+  if (readFileSync(fixtureTarget, 'utf8') !== fixture || readFileSync(testTarget, 'utf8') !== text) {
+    console.error('the nested-weight rows drift from their generator');
+    process.exit(1);
+  }
+  console.log('the nested-weight rows match their generator (' + rows.length + ' cases)');
+} else {
+  writeFileSync(fixtureTarget, fixture);
+  writeFileSync(testTarget, text);
+}

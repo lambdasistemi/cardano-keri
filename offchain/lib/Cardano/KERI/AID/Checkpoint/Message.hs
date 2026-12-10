@@ -28,11 +28,10 @@ The advance additionally carries the __incoming-set witness rule__ (#115):
 wit_cut) ++ wit_add@, survivors first in spent order, then adds in add
 order) and requires the created datum's witnesses to equal it exactly.
 
-'AdvanceMessage'\/'advanceDomain'\/'advanceMessage' are retained only for
-'Cardano.KERI.Deployment.Advance.mkAdvancePackage' (offchain\/deployment,
-out of #219 phase-1 scope) — dead to 'advanceEqualities' since #219, which
-takes the spent context and successor datum directly. Tracked fast-follow
-deletion after #181.
+'AdvanceMessage'\/'advanceDomain'\/'advanceMessage' are retained only for the
+negative case of the pre-#219 preimage ('Cardano.KERI.AID.Checkpoint.AdvanceSpec'):
+dead to 'advanceEqualities' since #219, which takes the spent context and
+successor datum directly.
 -}
 module Cardano.KERI.AID.Checkpoint.Message (
     -- * Frozen constants
@@ -54,9 +53,6 @@ module Cardano.KERI.AID.Checkpoint.Message (
 import Cardano.KERI.AID.Blake3.Checkpoint (
     blake3Hash,
  )
-import Cardano.KERI.AID.CESR (
-    qb64Verkey,
- )
 import Cardano.KERI.AID.Checkpoint.Datum (
     CesrAid,
     DatumError,
@@ -69,6 +65,7 @@ import Cardano.KERI.AID.Checkpoint.Datum (
 import Cardano.KERI.AID.Checkpoint.Threshold (
     Threshold,
     evaluate,
+    satisfied,
  )
 import Control.Monad (
     unless,
@@ -88,6 +85,9 @@ import Data.List (
     nub,
  )
 import Data.Text.Encoding qualified as TE
+import KERI.CESR (
+    qb64Verkey,
+ )
 import PlutusCore.Data (
     Data (..),
  )
@@ -397,10 +397,11 @@ advanceEqualities sc new witCut witAdd (RevealedSuccessorSigners controlled) = d
     let revealed = filter (`elem` cdCurKeys new) controlled
         revealedDigests = map (blake3Hash . qb64Verkey) revealed
     unless
-        ( evaluate
-            (scNextThreshold sc)
-            (length (scNextKeys sc))
-            (positionsIn (scNextKeys sc) revealedDigests)
+        ( not (null (scNextKeys sc))
+            && satisfied
+                (scNextThreshold sc)
+                (length (scNextKeys sc))
+                (positionsIn (scNextKeys sc) revealedDigests)
         )
         (Left Eq6PriorNextQuorumUnsatisfied)
     -- eq7 (W3): the created datum's witnesses equal the derived incoming

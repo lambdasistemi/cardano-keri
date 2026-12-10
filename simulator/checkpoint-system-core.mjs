@@ -5,6 +5,7 @@
  * Local Checkpoint integers retain that simulator's explicit safe-Number bound.
  * Registry values use exact wire integers. Schema errors are not model refusals. */
 import * as C from './checkpoint-simulator-core.mjs';
+import { nextRuleFits } from './checkpoint-conviction.mjs';
 import * as R from './registry-simulator-core.mjs';
 import * as W from './registry-wire.mjs';
 import * as E from './registry-economic-core.mjs';
@@ -120,7 +121,8 @@ function validateWriterTable(table) {
   }
   function content(e) {
     fields(e, ['aid','sn','kind','priorDigest','keys','threshold','nextKeys','nextThreshold',
-      'cuts','adds','witnessThreshold','extension'], 'event');
+      'cuts','adds','witnessThreshold','extension','eventDigest'], 'event');
+    if (typeof e.eventDigest !== 'string') invalid();
     if (!['inception','rotation','interaction','delegatedInception','delegatedRotation'].includes(e.kind)) invalid();
     for (const k of ['aid','sn','priorDigest','witnessThreshold']) integer(e[k]);
     for (const k of ['keys','nextKeys','cuts','adds','extension']) list(e[k], integer);
@@ -140,7 +142,20 @@ function validateWriterTable(table) {
     list(s.signatures, signature);
     list(s.receipts, signature);
   }
-  fields(table, ['inceptions','rotations'], 'writers');
+  const hasPrefixes = own(table, 'prefixes');
+  fields(table, hasPrefixes ? ['inceptions', 'rotations', 'prefixes'] : ['inceptions', 'rotations'], 'writers');
+  if (hasPrefixes) {
+    const {codes, digests} = table.prefixes;
+    fields(table.prefixes, ['codes', 'digests'], 'prefixes');
+    for (const [entries, key, value] of [
+      [codes, integer, code => { if (typeof code !== 'string') invalid(); }],
+      [digests, content, integer],
+    ]) list(entries, pair => {
+      if (!Array.isArray(pair) || pair.length !== 2) invalid();
+      key(pair[0]);
+      value(pair[1]);
+    });
+  }
   list(table.inceptions, row => {
     fields(row, ['aid','datum','signed','witnesses'], 'inception-row');
     integer(row.aid);
@@ -157,13 +172,28 @@ function validateWriterTable(table) {
   });
 }
 
-function inceptionWriter(writers, aid, datum) {
+function inceptionWriter(writers, aid, datum, maxEquivocators) {
   const row = writers.inceptions.find(r => E.equal(r.aid, aid) && E.equal(r.datum, datum));
   require(row, 'checkpoint-inception-writer-mismatch');
   const {signed, witnesses} = row;
   const e = signed.event;
   const receipts = C.verifiedSigners(e, signed.receipts);
-  require(E.equal(e.aid, aid) && e.sn === 0 && e.kind === 'inception' && signed.structureVerified &&
+  // Existing traces without a decoder table use transferable basic identifiers.
+  const code = writers.prefixes ? writers.prefixes.codes.find(([id]) => E.equal(id, aid))?.[1] : 'D';
+  const basic = E.equal(e.keys, [aid]) && e.threshold.count?.required === 1;
+  let bound = false;
+  if (['D', '1AAB', '1AAD', '1AAJ'].includes(code)) bound = basic;
+  if (['B', '1AAA', '1AAC', '1AAI'].includes(code))
+    bound = basic && !e.nextKeys.length && !witnesses.length && !e.extension.length;
+  if (['E', 'F', 'G', 'H', 'I', '0D', '0E', '0F', '0G'].includes(code)) {
+    const digest = writers.prefixes.digests.find(([body]) => body.eventDigest === e.eventDigest && E.equal(body, e));
+    bound = digest !== undefined && E.equal(digest[1], aid);
+  }
+  require((maxEquivocators === undefined || (e.witnessThreshold > 0 && e.witnessThreshold <= witnesses.length)) &&
+    bound && nextRuleFits(e.nextThreshold, e.nextKeys.length) &&
+    E.equal(e.aid, aid) && e.sn === 0 && e.kind === 'inception' && signed.structureVerified &&
+    e.priorDigest === 0 && e.cuts.length === 0 && e.adds.length === 0 &&
+    C.admittedWeights(e.threshold) && C.admittedWeights(e.nextThreshold) &&
     e.keys.length > 0 && new Set(e.keys).size === e.keys.length &&
     new Set(witnesses).size === witnesses.length &&
     C.thresholdSatisfied(e.threshold, e.keys, C.verifiedSigners(e, signed.signatures)) &&
@@ -194,7 +224,15 @@ function matchesWriter(aid, epoch, datum, tip) {
     E.equal(keys.witnesses, singletonKeys(datum.witnesses)) && E.equal(keys.toad, last.witnessThreshold);
 }
 
-function rotationWriter(writers, row, action) {
+function acceptsRotation(prior, signed, maxEquivocators) {
+  if (!C.rotationValid(prior, signed)) return false;
+  if (maxEquivocators === undefined) return true;
+  const signers = C.verifiedSigners(signed.event, signed.receipts);
+  const outgoing = prior.witnesses.filter(w => signers.includes(w)).length;
+  return BigInt(outgoing) * 2n > BigInt(prior.witnesses.length) + BigInt(maxEquivocators);
+}
+
+function rotationWriter(writers, row, action, maxEquivocators) {
   const kind = C.actionKind(action);
   if (kind !== 'rotate' && kind !== 'freeze') return row.writer;
   const target = action[kind]["sn'"];
@@ -203,7 +241,7 @@ function rotationWriter(writers, row, action) {
   const next = writers.rotations.find(r => E.equal(r.aid, row.aid) && r.epoch === live.epoch &&
     r.sn === live.sn && r.signed.event.sn === target);
   const prior = commitments(row.writerDatum);
-  require(last.sn === live.sn && next && C.rotationValid(prior, next.signed), 'checkpoint-rotation-writer-mismatch');
+  require(last.sn === live.sn && next && acceptsRotation(prior, next.signed, maxEquivocators), 'checkpoint-rotation-writer-mismatch');
   return kind === 'freeze' ? row.writer : {rotation: {previous: row.writer, event: next.signed}};
 }
 
@@ -233,13 +271,13 @@ function transition(p,table,state,command) {
     const world={registry:{config:before.config,trie:before.trie,held:before.carriers.map(c=>c.original)},pending:before.registrations,terminations:before.terminations.map(e=>e.booking),treasury:before.treasury};
     const selected=E.foldMembers(world,tx).some(m=>m.kind==='registration'&&E.equal(m.booking,a.booking));
     require(selected&&E.equal(a.booking.request.key,a.aid)&&E.equal(output.singularTags,[E.singularTag(E.toInternal(receipt.before.config),E.toInternal(a.aid))])&&E.equal(output.output.address,a.booking.request.destination)&&E.equal(output.output.datumValue,a.booking.request.datum)&&E.equal(output.output.lovelace,a.booking.request.carrierAda),'checkpoint-registration-delivery-mismatch');
-    const writer = inceptionWriter(writers, a.aid, a.booking.request.datum);
+    const writer = inceptionWriter(writers, a.aid, a.booking.request.datum, state.maxEquivocators);
     const origin={inception:writer,...a.context,registered:receipt.state,token:binding[1],registrationRef:a.booking.request.reference,carrierRef:{tx:receipt.transaction.identity,index:a.index}};
     next={aid:a.aid,leaf:C.leafOf(local.state),state:local.state,origin,writer,writerDatum:{writer:writer.inception.event.event,witnesses:writer.inception.witnesses,previous:null},conviction:null,pending:null};checkpointFlow=local.flow;registryFlow=receipt.flow;
   } else if(kind==='local') {
     require(C.actionKind(a.action)!=='register','checkpoint-registration-receipt-required');
     const local=localStep(p,env,a.action,a.now,row.state,a.aid);
-    const writer = rotationWriter(writers, row, a.action);
+    const writer = rotationWriter(writers, row, a.action, state.maxEquivocators);
     let conviction = null;
     // a conviction also reveals its commitment: open, for this AID and this deployment, then burnt
     if(C.actionKind(a.action)==='convict') {
@@ -280,7 +318,7 @@ function transition(p,table,state,command) {
 const sessions=new WeakSet();
 function freeze(value) {if(value&&typeof value==='object'&&!Object.isFrozen(value)){Object.values(value).forEach(freeze);Object.freeze(value);}return value;}
 function session(value) {const copy=freeze(structuredClone(value));sessions.add(copy);return copy;}
-export function newSystem(params,env,deployment) {
+export function newSystem(params,env,deployment,maxEquivocators) {
   fields(params,['D','B','P','W'],'params');
   if (C.validateParams(params) || !Array.isArray(env)) throw Error('invalid-system-wire:checkpoint-context');
   for (const pair of env) {
@@ -289,11 +327,14 @@ export function newSystem(params,env,deployment) {
     nat(aid, 'evidence-aid');
     const {writers, ...local} = evidence;
     if (writers !== undefined) validateWriterTable(writers);
-    fields(local, ['rotationTo','depositAuthorized','quorum','duplicityAt'], 'env');
+    fields(local, ['mintTransactions','rotationTo','depositAuthorized','quorum','duplicityAt'], 'env');
     if (C.validateEnv(local)) throw Error('invalid-system-wire:checkpoint-context');
   }
   localNat(deployment,'deployment');
-  return session({params,env,state:{deployment,commitments:[],aids:[]},records:[]});
+  if (maxEquivocators !== undefined) nat(maxEquivocators, 'maxEquivocators');
+  const state = {deployment, commitments: [], aids: []};
+  if (maxEquivocators !== undefined) state.maxEquivocators = maxEquivocators;
+  return session({params,env,state,records:[]});
 }
 export function attemptSystem(current,command) {
   if(!sessions.has(current))throw Error('system-session-must-start-at-init');
@@ -302,7 +343,7 @@ export function attemptSystem(current,command) {
   const record={input:current.state,command,result};
   return {record,session:session({...current,state:result.ok?.state??current.state,records:[...current.records,record]})};
 }
-export function replaySystem(params,env,deployment,commands) {return commands.reduce((s,c)=>attemptSystem(s,c).session,newSystem(params,env,deployment));}
+export function replaySystem(params,env,deployment,commands,maxEquivocators) {return commands.reduce((s,c)=>attemptSystem(s,c).session,newSystem(params,env,deployment,maxEquivocators));}
 export function checkSystemCorpus(corpus) {
   if(corpus.schema!=='cardano-keri.checkpoint.system'||corpus.version!==3||corpus.traces.length!==10)throw Error('system-corpus-schema/roster');
   let cells=0,accepted=0,refused=0;

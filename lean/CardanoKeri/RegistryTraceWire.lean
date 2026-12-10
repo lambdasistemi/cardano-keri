@@ -1,3 +1,4 @@
+import CardanoKeri.AttestationFixtures
 import CardanoKeri.RegistryScenarioFixtures
 import Lean
 
@@ -27,29 +28,30 @@ deriving instance ToJson, FromJson for CardanoKeri.Registry.Action
 namespace CardanoKeri.Registry.TraceWire
 
 instance : ToJson Params where
-  toJson p := Json.mkObj [("D", toJson p.D), ("tip", toJson p.tip),
+  toJson p := Json.mkObj [("D", toJson p.D),
     ("Mc", toJson p.Mc), ("Mr", toJson p.Mr)]
 
 instance : FromJson Params where
   fromJson? j := do
     let D ← j.getObjValAs? Nat "D"
-    let tip ← j.getObjValAs? Nat "tip"
     let Mc ← j.getObjValAs? Nat "Mc"
     let Mr ← j.getObjValAs? Nat "Mr"
     if hD : 0 < D then
-      if hFund : Mr + tip ≤ Mc then pure { D, tip, Mc, Mr, hD, hFund }
-      else throw "Mr + tip must not exceed Mc"
+      pure { D, Mc, Mr, hD }
     else throw "D must be positive"
 
 structure EnvTable where
-  inception : List Nat := []
+  bookings : List Attestation.MintObservation := []
+  convictionTransactions : List Attestation.Production := []
   convictions : List Conviction := []
   deriving ToJson, FromJson
 
 def EnvTable.toEnv (table : EnvTable) : Env := {
-  inception := fun aid => table.inception.contains aid
+  bookingPolicy := Attestation.Fixtures.bookingPolicy
+  bookingTx := fun tx => (table.bookings.find? (·.identity == tx)).map (·.assets)
   presentedConviction := fun aid => table.convictions.find? (fun observed => observed.comparison.tip.aid == aid)
-  attestationMinted := fun observed => table.convictions.contains observed }
+  convictionReads := ⟨CardanoKeri.Attestation.Fixtures.policies, fun ref =>
+    (table.convictionTransactions.find? (·.output == ref)).map (·.observation)⟩ }
 
 partial def exactJson (j : Json) : Json := match j with
   | .num _ => match j.getInt? with

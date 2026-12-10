@@ -28,6 +28,7 @@ use cardano/transaction.{
   InlineDatum, Output, OutputReference, Transaction, Withdraw,
 }
 use cardano_keri/checkpoint/advance.{AdvanceEvidence}
+use cardano_keri/checkpoint/attest_support.{change_mint}
 use cardano_keri/checkpoint/datum.{
   CheckpointDatumV2, KeyMaterial, Live, TerminationPending,
 }
@@ -36,13 +37,14 @@ use cardano_keri/checkpoint/message.{qb64_aid}
 use cardano_keri/checkpoint/observer.{
   ObserverClaim, ObserverEnvelope, observe_advance,
 }
+use cardano_keri/checkpoint/spelling_fixture.{qualified_keys}
 use cardano_keri/checkpoint/threshold.{Threshold, Unweighted}
+use cardano_keri/testing/registry_fixture.{active_name_of_key, state_policy}
 use freeze_fixture.{
   Parts, advance_hash, floor_frozen, floor_unfrozen, from_parts, hunter_pkh,
   keys_of, live, live_marked, mc, network_id, paid, parts, policy, premium,
   rotated, rotation, spent, spent_ref, token_value, unevidenced, unit, v2_data,
 }
-use registry_fixture.{active_name_of_key, state_policy}
 
 /// A deposit or keep Advance ready to run: the applied network, the spent
 /// output, the spend redeemer, the observer's envelope and the transaction.
@@ -74,7 +76,7 @@ pub fn bond_deposit(signatures: List<(Int, ByteArray)>) -> Data {
 /// `Advance { payee_output_index, bond }`: spend constructor zero.
 pub fn advance_redeemer(payee_output_index: Int, bond: Data) -> Data {
   let index: Data = payee_output_index
-  builtin.constr_data(0, [index, bond])
+  builtin.constr_data(0, [index, bond, builtin.i_data(0)])
 }
 
 /// The signatures of a case of the connected rotation, by name.
@@ -98,7 +100,7 @@ fn vector_asset(f: vec.Facts) -> ByteArray {
 
 fn vector_spent_keys() -> KeyMaterial {
   KeyMaterial {
-    cur_keys: vec.old_keys,
+    cur_keys: qualified_keys(vec.old_keys),
     cur_threshold: Unweighted(2),
     next_keys: vec.new_keys,
     next_threshold: Unweighted(2),
@@ -109,7 +111,7 @@ fn vector_spent_keys() -> KeyMaterial {
 
 fn vector_new_keys(threshold: Threshold) -> KeyMaterial {
   KeyMaterial {
-    cur_keys: vec.new_keys,
+    cur_keys: qualified_keys(vec.new_keys),
     cur_threshold: threshold,
     next_keys: vec.new_keys,
     next_threshold: Unweighted(2),
@@ -206,8 +208,6 @@ pub fn vector_case(
     interval.everything,
     0,
   )
-  let credential = Script(advance_hash)
-  let envelope: Data = observed
   Case {
     network: f.network_id,
     own_ref,
@@ -215,8 +215,7 @@ pub fn vector_case(
     observed,
     tx: Transaction {
       ..base,
-      withdrawals: [Pair(credential, 0)],
-      redeemers: [Pair(Withdraw(credential), envelope)],
+      mint: merge(base.mint, change_mint(advance_hash, observed.claim, 0)),
     },
   }
 }
@@ -296,12 +295,9 @@ pub fn connected_tx(
     interval.everything,
     0,
   )
-  let credential = Script(advance_hash)
-  let redeemer: Data = observed
   Transaction {
     ..base,
-    withdrawals: [Pair(credential, 0)],
-    redeemers: [Pair(Withdraw(credential), redeemer)],
+    mint: merge(base.mint, change_mint(advance_hash, observed.claim, 0)),
   }
 }
 

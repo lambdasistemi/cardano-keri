@@ -1,5 +1,16 @@
 # Identity operations
 
+```mermaid
+sequenceDiagram
+    participant A as Controller
+    participant R as Current registry
+    participant F as Folder
+    A->>R: Book signed inception and initial datum
+    F->>R: Fold approved request and deliver checkpoint
+    A->>R: Advance checkpoint with signed rotation
+```
+
+
 Every operation, one by one: what the earlier deployed validators (version 1) did, and what the M1 return replaces it with.
 
 !!! abstract "Where this page stands"
@@ -139,6 +150,104 @@ afterwards.
     oracle that settles it. The two rules disagree exactly on rotations that
     cut or add witnesses — that is, on witness replacement after a compromise.
 
+!!! note "A stated limit: the size of a denominator in a threshold"
+    The attested generation admits a weight of any denominator within the 1,024-byte event cap (answer A-013), and the chain
+    refuses none for its size. Reading a long denominator costs memory and steps, so a very long one does not fit a transaction.
+    The builder checks the units a transaction would declare against the limits of a transaction before it submits, and
+    refuses when they are over. The limits are measured on the local chain, in whole transactions, for the largest eligible event
+    shapes (two keys, the weight 1 beside a zero weight over the denominator, no next keys, no witnesses), against 16.5 million
+    units of memory and 10 billion steps. The builder declares 10% above the units a transaction used, and the sum of those
+    declarations must fit.
+
+    Three different figures are given, and they are not the same thing:
+
+    | operation | limit the builder states (conservative) | largest settlement observed | fits at the units it used | largest admitted |
+    |---|---|---|---|---|
+    | the booking of an inception | 673 denominator digits | 674 digits | all 717 digits (15.6 million of 16.5 million memory) | 717 digits |
+    | the attested advance of a rotation | 556 denominator digits | 564 digits | 658 to 664 digits, by keys and run | 664 digits |
+
+    The stated limit is the lowest count measured to settle with the margin, in any run; it is a summary, not a rule, and the
+    builder gates by the units a transaction would declare and not by a digit count. The observed settlements are the largest that
+    settled in some run. The raw range is the count of digits that fit before the margin is added: the cost depends on the bytes of the event
+    and not only on their count (the same digit count cost about 12 thousand units of memory less in a second run with the same keys,
+    and 631 digits cost less than 630 with one set of keys), so the cutoff is a range across keys and runs. Every digit count from 540
+    to 664 was evaluated one by one with two sets of keys; the verdicts within each run were contiguous. The memory dimension is the
+    one that was over in every measured refusal; the steps stayed within their limit.
+
+    The digits counted are those of the denominator as an integer. The text of a weight in the signed event may be longer, because
+    leading zeros, spaces and signs are part of the signed text: the refusal states both the decimal digits of the integer and the bytes
+    of the longest threshold text as signed.
+
+    A booking refused for the units it would declare stops before it is submitted, but after the hash-proof premint it needs has
+    settled: the premint's fee is spent and its proof output stays with the controller, and the refusal says so. A refusal of the
+    command before the premint (for example, an identity already registered) spends nothing. The conviction of a rival rotation reads
+    the same denominator with the same reader; it has not been run whole at these sizes, so no limit is stated for it (an estimate
+    from the cost of its reader alone puts it near 15 million of the 16.5 million units of memory at the largest size).
+
+    The installed `ckeri registry advance` command reports the same refusal for a rotation, with the rotation limit (a refusal for the
+    units the advance would declare, naming the dimension, the integer digits and the signed text bytes of the longest denominator, and
+    that the advance was not submitted and nothing was spent). What has been tested is the wording, by unit examples, and the budget check
+    around the library's attested advance on a devnet. The installed command itself has not been run past its writer-evidence step on a
+    devnet: it reads the events that wrote the live checkpoint from a Koios provider, and a node socket shows no transaction history, so a
+    devnet run stops at `writer-evidence-missing` before the budget check.
+
+### Under the accepted design
+
+Registration becomes a **request** against the registry: it identifies the AID and carries the bonds and a refund address chosen by whoever pays. The constitution requires the controller's booking to validate the inception evidence, and the application mint now does: it verifies the inception at the booking, through an attestation minted in the same transaction. The registry's folder applies the request in a batch, needs nothing from the controller and reads no inception evidence. This does not require the
+raw inception to be stored in the request: the
+[attestation](follow-one-identity.md#the-booking-shows-the-inception-the-fold-shows-nothing)
+authenticates the inception's validity and its initial key state. An identifier may be booked more than once; registry admission supplies checkpoint
+uniqueness. The evidence is local: no deployed registry runs it yet.
+The registry's fold checks that the AID has **no leaf**, inserts one, and delivers the checkpoint holding the booking committed. The persistent
+leaf prevents a second first-registration of the AID, and there is no revival:
+a registered identity stays live until it is convicted. See
+[the registration guarantee](follow-one-identity.md#what-registration-guarantees)
+for the atomic mint/insertion obligation and the model's evidence limits.
+
+The new checkpoint's juvenile window starts at `born_at`, the booking's validity upper bound, which can precede the fold: it is unconsumable until `born_at + W`, and a fold that lands after that has no juvenile period left. That window is
+what bounds the stale-key registration above — anyone can advance the
+checkpoint onward with the controller's later public rotations, and the moment
+that happens the checkpoint's operative key state is the controller's; the refund address chosen at registration does not change, and a conviction pays the bond still held and the remaining pool to it.
+
+## Advance
+
+### Shipped today
+
+Advance moves one KERI rotation into the checkpoint. Anyone may relay it
+because the public event and its receipts determine the only valid successor.
+
+The transaction consumes exactly one current checkpoint and creates exactly
+one successor with the same quantity-one token, the same complete value, the
+Cardano sequence increased by one, and the event's keys, thresholds, next
+commitments, witnesses and `toad`.
+
+The heavy checks run in `observer_advance`. They require:
+
+1. the event to continue from the stored prior event;
+2. revealed keys to match the stored next-key commitments;
+3. both KERI controller thresholds to pass — the event's own and the
+   previously committed next threshold;
+4. signatures to cover the exact rotation bytes;
+5. witness receipts to cover the exact event bytes; and
+6. witness-set changes to satisfy the **incoming** witness threshold.
+
+When incoming `toad` is greater than zero, elapsed time and controller
+signatures never replace the required receipts. This prevents a controller from
+activating an unpublished Cardano-first branch and repairing the KERI history
+afterwards.
+
+`ixn`, `dip` and `drt` are rejected: advance requires the type span to read
+`rot`.
+
+!!! warning "An unsettled parity question"
+    The validator tallies receipts against the **new** witness set and the
+    **new** `toad`. Whether `keripy` does the same, or tallies against the
+    parent's set, is not established. Epic
+    [#320](https://github.com/lambdasistemi/cardano-keri/issues/320) builds the
+    oracle that settles it. The two rules disagree exactly on rotations that
+    cut or add witnesses — that is, on witness replacement after a compromise.
+
+
 ### Under the accepted design
 
 The predicate is unchanged. What is added is everything around it:
@@ -208,7 +317,7 @@ Freeze survives, with a different job. It is not a punishment for lag — the
 party who can prove a later witnessed rotation can simply **land** it, which leaves the checkpoint fresh and costs the owner at most the premium from the pool, so paying for the
 freeze instead would pay for the harmful move.
 
-Instead a hunter freezes only when the owner's **pool is short** and the checkpoint is neither frozen nor poisoned: it presents exactly the advance evidence, and `B` goes to the payee the freeze names. The datum changes only its frozen bit to true, so the old keys stay. A depositing rotation clears the bit and restores `B`. There is no deadline, no claim, no thaw window: the owner comes back by
+Instead a hunter freezes only when the owner's **pool is short** and the checkpoint is neither frozen nor poisoned: the hunter presents a later witnessed rotation with a freeze attestation for the spent checkpoint, and `B` goes to the payee the freeze names. The datum changes only its frozen bit to true, so the old keys stay. A depositing rotation clears the bit and restores `B`. There is no deadline, no claim, no thaw window: the owner comes back by
 a rotation with `deposit`, which restores `B`.
 
 There is no ARMED, no FROZEN role address, no recorded hunter in the datum, and
@@ -249,7 +358,7 @@ exposes no command for it.
 
 ### Under the accepted design
 
-A different comparison and a different effect. The conviction reveals a commitment opened beforehand, within its window and naming this identifier, deployment and key state, together with a rival rotation valid against the same previous commitments; the commitment's payee takes `D_reg` in full, and the freeze bond still held (none when frozen) and the pool go to the refund address. The checkpoint becomes a pending termination: the output and the token stay, consumers refuse it, and there is **no local transition out** — no rotate, no poison, no freeze, no top-up (D-030, D-031). A termination booking then moves the pending output into the termination request, and only the fold that consumes that request burns the token and retires the key.
+The transaction producing the conviction output must mint both the enforcement and entitlement attestations for the spent checkpoint. The conviction reveals a commitment opened beforehand, within its window and naming this identifier, deployment and key state, together with a rival rotation valid against the same previous commitments; the commitment's payee takes `D_reg` in full, and the freeze bond still held (none when frozen) and the pool go to the refund address. The checkpoint becomes a pending termination: the output and the token stay, consumers refuse it, and there is **no local transition out** — no rotate, no poison, no freeze, no top-up (D-030, D-031). A termination booking then moves the pending output into the termination request, and only the fold that consumes that request burns the token and retires the key.
 
 Terminality is not severity. KERI has no event that un-duplicates an
 identifier: superseding recovery is a rotation over an interaction, by rule and

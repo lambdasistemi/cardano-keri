@@ -59,7 +59,8 @@ A step with no `action` is a slot or evidence move. `action: poison` is a string
 ## Registry fields
 
 - **id**, **slug**, **story**, **narrative**.
-- **params**: `D`, `tip`, `Mc`, `Mr`, `process`, `retract`, `W`, `far`.
+- **params** contains the release amounts `D`, `Mc` and `Mr`.
+- **config.maxFee** is Singular’s wire encoding of the registry’s minimum tip.
 - **plugin**, **actors** (address → name), **env** (evidence tables).
 - **step**: `now`, `actor`, `as`, `action`, optional `expect`, `exhibits`, `note`.
 - **fork**: `id`, `at`, `title`, optional `env`, `expectFinal`, then `step:` items.
@@ -204,9 +205,10 @@ story: "Alice posts a registration request"
 narrative: "Anyone holding Alice's public inception creates a request UTxO at the cage: her AID, her refund address as owner, the bond D and the tip. Nothing contends; the registry is untouched."
 params:
   D: 1000
-  tip: 2
   Mc: 4
   Mr: 1
+config:
+  maxFee: 2
   process: 10
   retract: 10
   W: 5

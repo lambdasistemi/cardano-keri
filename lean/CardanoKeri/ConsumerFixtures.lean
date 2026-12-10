@@ -11,7 +11,7 @@ namespace R
 export CardanoKeri.Registry (Sys bookRegistration bindingAt)
 end R
 namespace S
-export CardanoKeri.Registry.Scenarios (p cfg env registration foldTransaction)
+export CardanoKeri.Registry.Scenarios (p cfg env registrationAt foldTransaction)
 end S
 
 -- The registry fixture's deposit `D = 10` is this deposit plus freeze bond. -/
@@ -24,12 +24,27 @@ def evidence : TraceWire.EnvTable := {
   writers := TraceWire.WriterTable.fixture 11 711 ((List.range 12).map fun n => (n, n, n + 1)) }
 def ce : Env := evidence.toEnv 11
 def registryEnvironment : CardanoKeri.Registry.TraceWire.EnvTable := {
-  inception := [11, 12, 13]
+  bookings := CardanoKeri.Attestation.Fixtures.bookingTransactions [⟨100, 0, 711, 17⟩, ⟨300, 0, 711, 14⟩, ⟨101, 0, 712, 14⟩]
+  convictionTransactions := ([11, 12] : List Nat).map (fun aid =>
+    ⟨⟨105 + (aid - 11), 0⟩, CardanoKeri.Attestation.Fixtures.convictionSpend ⟨103 + (aid - 11), 0⟩⟩)
   convictions := [CardanoKeri.Registry.Scenarios.convictionFixture 11 8 8, CardanoKeri.Registry.Scenarios.convictionFixture 12 1 1, CardanoKeri.Registry.Scenarios.convictionFixture 13 1 1] }
 def context : Context := {
   network := 0
   release := { applicationPolicy := 7, applicationCredential := 110, stateProgram := 88, statePolicy := 8 },
   seed := ⟨91, 0⟩, aid := 11, checkpointCredential := 111 }
+/-- A second release with no waiting period, applied at its own checkpoint credential. -/
+def immediateContext : Context := { context with
+  release := ⟨17, 120, 98, 18⟩,
+  checkpointCredential := 121 }
+
+/-- The two release fixtures differ in their waiting time. -/
+def economicsOf (release : AH.PublishedRelease) : CardanoKeri.ReleaseEconomics :=
+  ⟨S.p, if release = immediateContext.release then {cp with W := 0} else cp⟩
+
+def resolveEconomics (release : AH.PublishedRelease) : Option CardanoKeri.ReleaseEconomics :=
+  if release = context.release ∨ release = immediateContext.release then some (economicsOf release)
+  else none
+
 def fixtureCodec : AH.Codec
   | .state seed => [0, seed.tx, seed.index]
   | .active registry key => [1, registry.policy, registry.name, key]
@@ -41,7 +56,8 @@ def interpretation : Interpretation := {
   hash := fun xs => xs.foldl (fun acc n => acc * 1000003 + n + 1) 0
   code := fixtureCodec
   keyOf := id
-  decode := fun release raw => if release == context.release && raw == 711 then
+  economicsOf := economicsOf
+  decode := fun release raw => if (release == context.release || release == immediateContext.release) && raw == 711 then
     some ⟨11, .present ⟨0, 0, false, false, 1, 42, 3, false⟩⟩ else none }
 def abstractRegistry (r : Singular.TokenId) : Nat :=
   if r == registryAsset interpretation context then 9 else r.name + 100
@@ -49,9 +65,18 @@ def abstractRegistry (r : Singular.TokenId) : Nat :=
 def commit : SingularApplicationHeld.TrieCommit := List.length
 
 def inputFor (context : Context) : Except String RegistrationInput := do
-  let initial := CardanoKeri.Registry.Sys.init S.cfg
-  let booking := S.registration initial 11 100 3
-  let (_, booked) ← R.bookRegistration S.p registryEnvironment.toEnv initial booking
+  let config := { S.cfg with
+    applicationPolicy := context.release.applicationPolicy
+    activePolicy := context.release.statePolicy }
+  let terms := context.economics interpretation
+  let initial := CardanoKeri.Registry.Sys.init config
+  let booking := S.registrationAt initial context.aid 100 3 context.checkpointCredential
+  let attested := CardanoKeri.Attestation.Fixtures.bookingTx
+    [.book config.applicationPolicy booking.request.reference.index 711 booking.request.carrierAda]
+  let env := { registryEnvironment.toEnv with
+    bookingTx := fun tx => if tx == booking.request.reference.tx then some attested
+      else registryEnvironment.toEnv.bookingTx tx }
+  let (_, booked) ← R.bookRegistration terms.registry env initial booking
   let (u, tx) ← S.foldTransaction booked [booking.request.reference] 2 1 1
   let registry := registryAsset interpretation context
   let active := representativeAsset interpretation context
@@ -90,8 +115,8 @@ def inputFor (context : Context) : Except String RegistrationInput := do
     changes := [.register booking.request.reference 11 1 booking.request.carrierAda],
     signers := [], interval := ⟨2, 3⟩, fee := tx.transaction.fee, donation := tx.transaction.donation }
   pure {
-    registryParams := S.p, registryEnv := registryEnvironment.toEnv, configuration := S.cfg,
-    checkpointParams := cp, checkpointEnv := ce, now := 1, refund := 42, pool := 3,
+    registryParams := terms.registry, registryEnv := env, configuration := config,
+    checkpointParams := terms.checkpoint, checkpointEnv := ce, now := 1, refund := 42, pool := 3,
     genesisTx := genesisTx, genesisOutputs := [genesisOutput], booking := booking,
     unspent := u, economicTx := tx, fullFold := fullFold, holdingIndex := 1 }
 

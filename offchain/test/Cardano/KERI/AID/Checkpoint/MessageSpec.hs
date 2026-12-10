@@ -5,9 +5,6 @@ module Cardano.KERI.AID.Checkpoint.MessageSpec (
 import Cardano.KERI.AID.Blake3.Checkpoint (
     blake3Hash,
  )
-import Cardano.KERI.AID.CESR (
-    qb64Verkey,
- )
 import Cardano.KERI.AID.Checkpoint.Datum (
     DatumError (..),
     KeyStateView (..),
@@ -61,6 +58,9 @@ import Data.Text (
 import Data.Text qualified as T
 import Data.Word (
     Word8,
+ )
+import KERI.CESR (
+    qb64Verkey,
  )
 import Numeric (
     readHex,
@@ -366,7 +366,7 @@ spec = do
     -- Frozen domain constants
     -- ------------------------------------------------------
     describe "frozen domain constants" $ do
-        it "advanceDomain (retained only for mkAdvancePackage, #219) is the adv/v1 literal" $
+        it "advanceDomain (retained for the pre-#219 preimage negative case) is the adv/v1 literal" $
             advanceDomain `shouldBe` ("cardano-keri/checkpoint/adv/v1" :: ByteString)
         it "checkpointAssetDomainTag is the 32-byte asset/v1 tag" $
             checkpointAssetDomainTag

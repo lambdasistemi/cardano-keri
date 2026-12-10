@@ -11,13 +11,15 @@ open Lean (Json toJson)
 open CardanoKeri.Checkpoint SystemWire
 
 /-- Every naming lookup needed by the fixed consumer is recorded explicitly. -/
-def tables (st : State) (raw : Nat := 711) : Wire.Tables :=
+def tablesFor (context : Context) (st : State) (raw : Nat) : Wire.Tables :=
   let domain : List AH.Preimage := [.state context.seed,
     .active (registryAsset interpretation context) (interpretation.keyOf context.aid)]
   { keys := [(context.aid, interpretation.keyOf context.aid)]
     codes := domain.map fun p => (p, interpretation.code p)
     hashes := domain.map fun p => (interpretation.code p, interpretation.hash (interpretation.code p))
     datums := [(context.release, raw, ⟨context.aid, st⟩)] }
+
+def tables (st : State) (raw : Nat := 711) : Wire.Tables := tablesFor context st raw
 
 /-- The termination request a booking places: at the application's
 credential, with an empty datum, holding the representative asset and the
@@ -58,7 +60,7 @@ def snapshot (name : String) (initial : AH.ObservedOutput) (machine : Machine)
   Json.mkObj [("name", toJson name), ("now", toJson now),
     ("system", stateJson machine), ("holding", toJson (observe initial st pending serial)),
     ("logicalAsset", toJson (heldRepresentative interpretation context st)),
-    ("consumer", Wire.cell name (query initial st pending serial now))]
+    ("consumer", Wire.cell resolveEconomics name (query initial st pending serial now))]
 
 /-- What a reader answers from the holders alone at one frame. -/
 def readerAnswer (holders : List AH.ObservedOutput) : ReaderStatus.Status :=
@@ -119,7 +121,7 @@ def deployment : CardanoKeri.Checkpoint.Deployment := 21
 
 def journey : Except String Journey := do
   let (q, r) ← run
-  let registered ← advance (Machine.init deployment) (registrationCommand q)
+  let registered ← advance (Machine.initAbandoned deployment) (registrationCommand q)
   unless decide (registered.certified.state.states context.aid = r.checkpoint) do throw "registration-state-disagreement"
   let some origin := registered.certified.state.origins context.aid | throw "registration-origin-missing"
   unless decide (origin.registered = r.after) && origin.token == r.origin.token &&
@@ -127,7 +129,7 @@ def journey : Except String Journey := do
     throw "registration-origin-disagreement"
   let start := [snapshot "registered-juvenile" r.holding registered 0 5,
     snapshot "registered-mature" r.holding registered 0 6]
-  let firstEvent := (SystemWire.cell "register" cp [(context.aid, evidence)] (Machine.init deployment) (registrationCommand q)).1
+  let firstEvent := (SystemWire.cell "register" cp [(context.aid, evidence)] (Machine.initAbandoned deployment) (registrationCommand q)).1
   let (frames, live, serial, events) ← localSteps.foldlM (fun (frames, machine, serial, events) (name, now, action) => do
     let next ← advance machine (.local context.aid now action)
     unless heldRepresentative interpretation context (next.certified.state.states context.aid) ==

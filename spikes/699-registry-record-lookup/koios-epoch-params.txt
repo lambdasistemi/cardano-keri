@@ -1,0 +1,5 @@
+fetched_utc: 2026-12-09T03:16:03Z
+tip: [{"hash":"20c0d2bc0c02e850b2d85c32ccfc9781ab686f3d3a611023d1b02c1ba226a994","epoch_no":672,"era":"Conway","abs_slot":205219825,"epoch_slot":279025,"block_height":14305019,"block_no":14305019,"block_time":1796786116}]
+url: https://api.koios.rest/api/v1/epoch_params?_epoch_no=672&select=epoch_no,max_tx_size,max_tx_ex_mem,max_tx_ex_steps,protocol_major,protocol_minor
+response:
+[{"epoch_no":672,"max_tx_size":16384,"max_tx_ex_mem":16500000,"max_tx_ex_steps":10000000000,"protocol_major":11,"protocol_minor":0}]

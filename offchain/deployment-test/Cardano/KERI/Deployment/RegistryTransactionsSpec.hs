@@ -21,8 +21,10 @@ module Cardano.KERI.Deployment.RegistryTransactionsSpec (
     -- * What the specs of the booking share
     terms,
     deployment,
+    attestedDeployment,
     deposit,
     walletOf,
+    walletAddress,
     afterTx,
     outputAt,
     outputsOf,
@@ -42,30 +44,15 @@ module Cardano.KERI.Deployment.RegistryTransactionsSpec (
     registrySeedIn,
 ) where
 
-import Cardano.Crypto.Hash (hashFromBytes, hashToBytes)
-import Cardano.KERI.AID.Application (
-    ApplicationParameters (..),
-    Change (..),
-    Credential (..),
-    HeldDatum (..),
-    OutputReference (..),
-    RegistrationData (..),
-    RegistryIdentity (..),
-    activeLeaf,
-    activeTokenName,
-    configurationTokenName,
-    heldDatumData,
-    registrationApprovalName,
-    stateDatumData,
-    stateSpendData,
-    stateTokenName,
-    unstakedAddress,
- )
+import Cardano.Crypto.Hash (hashFromBytes)
+import Cardano.KERI.AID.Application (ApplicationParameters (..), Credential (..), HeldDatum (..), OutputReference (..), RegistrationData (..), RegistryIdentity (..), heldDatumData, unstakedAddress)
 import Cardano.KERI.AID.Application.StateTemplate (stateTemplate)
 import Cardano.KERI.AID.Checkpoint.Datum (
     CheckpointDatum (..),
     CheckpointDatumV2 (..),
+    KeyMaterial (..),
     KeyStateView (..),
+    QualifiedIdentity (..),
     keyMaterialOf,
  )
 import Cardano.KERI.AID.Checkpoint.Registration (
@@ -73,33 +60,31 @@ import Cardano.KERI.AID.Checkpoint.Registration (
     proofTokenName,
  )
 import Cardano.KERI.AID.Checkpoint.Wire (asPlcData, bookingAttestationBurnData)
-import Cardano.KERI.AID.E2E.Datum (mkInlineDatum)
-import Cardano.KERI.AID.E2E.MpfProof (prove)
-import Cardano.KERI.AID.E2E.MpfTrie qualified as Trie
 import Cardano.KERI.Deployment.KEL (
     InceptionExport (..),
     parseInceptionExport,
  )
+import Cardano.KERI.Deployment.ReferenceInception (futureCaseExport, prefixCaseExport, referenceExport)
 import Cardano.KERI.Deployment.Registry (
+    AttestedRegistry (..),
     RegistryScripts (..),
     RegistryTerms (..),
+    deriveAttestedRegistryScripts,
     deriveRegistryScripts,
     registryInitialFloor,
  )
-import Cardano.KERI.Deployment.RegistryTransactions
-import Cardano.KERI.Deployment.Script (
-    CheckpointTerms (..),
-    Observers (..),
-    ScriptArtifact (..),
-    loadBlueprint,
-    mkCageScript,
-    scriptHashBytes,
- )
+import Cardano.KERI.Deployment.Registry.Transaction.Balance (Funding (..), fundings, mintingIndex)
+import Cardano.KERI.Deployment.Registry.Transaction.Deploy (createConfiguration, publishReferenceScript, publishTemplate)
+import Cardano.KERI.Deployment.Registry.Transaction.Register (bookRegistrations, mintHashProof)
+import Cardano.KERI.Deployment.Registry.Transaction.Registration (BookedRequest (..), Booking (..), approval, deliveredHolding, inceptionProofName, registeredFacts, registrationRecord, requestLovelace)
+import Cardano.KERI.Deployment.Registry.Transaction.Return (returnRequests, returnRequestsBurning)
+import Cardano.KERI.Deployment.Registry.Transaction.Types (Budgets, BuiltTransaction, Payer (..), RegistryDeployment (..), RegistryReferences (..), RegistryTransactionError (..), ValidityPlan (..), activeTokenName, attestationName, configurationTokenName, registrationApprovalName, scriptOfProgram)
+import Cardano.KERI.Deployment.RegistryTestSupport (seedName)
+import Cardano.KERI.Deployment.Script (CheckpointTerms (..), Observers (..), ScriptArtifact (..), loadBlueprint)
 import Cardano.KERI.Deployment.SingularFunding (singularFundingRules)
 import Cardano.KERI.Deployment.TransactionRuntime.Fixtures (testPParams)
 import Cardano.Ledger.Address (
     Addr (..),
-    Withdrawals (..),
     serialiseAddr,
  )
 import Cardano.Ledger.Allegra.Scripts (ValidityInterval (..))
@@ -121,7 +106,6 @@ import Cardano.Ledger.Api.Tx.Body (
     referenceInputsTxBodyL,
     treasuryDonationTxBodyL,
     vldtTxBodyL,
-    withdrawalsTxBodyL,
  )
 import Cardano.Ledger.Api.Tx.Out (
     addrTxOutL,
@@ -150,7 +134,6 @@ import Cardano.Ledger.Credential (
 import Cardano.Ledger.Hashes (
     KeyHash (..),
     ScriptHash (..),
-    extractHash,
     unsafeMakeSafeHash,
  )
 import Cardano.Ledger.Mary.Value (
@@ -163,20 +146,23 @@ import Cardano.Ledger.Plutus.ExUnits (ExUnits (..))
 import Cardano.Ledger.TxIn (TxId (..), TxIn (..))
 import Cardano.Node.Client.Ledger (ConwayTx)
 import Cardano.Node.Client.Provider (SlotNo (..))
-import Control.Monad (void)
+import Control.Monad (forM_, void)
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
 import Data.ByteString.Short qualified as SBS
 import Data.Foldable (toList)
+import Data.List (stripPrefix)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (fromJust, listToMaybe)
 import Data.Ratio ((%))
 import Data.Set qualified as Set
+import Data.Text qualified as T
 import Data.Text.Encoding qualified as Text
 import Data.Word (Word8)
 import Lens.Micro ((&), (.~), (^.))
 import Paths_cardano_keri (getDataFileName)
 import PlutusCore.Data qualified as PLC
+import Singular.Registry.TxBuilder.Internal (mkInlineDatum, scriptHashBytes)
 import System.Environment (getEnv)
 import Test.Hspec (Spec, describe, expectationFailure, it, shouldBe, shouldNotBe, shouldSatisfy)
 
@@ -199,6 +185,7 @@ terms =
                 , bookingWidth = 100_000
                 }
         , registryMinimumAda = 2_000_000
+        , registryMaxEquivocators = Nothing
         , registryTerminationCarrier = 1_000_000
         }
 
@@ -211,7 +198,17 @@ deployment = do
     blueprint <- loadBlueprint path >>= either fail pure
     scripts <-
         either fail pure (deriveRegistryScripts stateTemplate terms seed blueprint)
-    pure (RegistryDeployment Mainnet terms scripts)
+    pure (RegistryDeployment Mainnet terms scripts Nothing)
+
+{- | The registry of the attested generation over the same terms and seed, derived from the current source build: the
+scripts the reader sits inside, with the two attestation policies of its checkpoint.
+-}
+attestedDeployment :: IO RegistryDeployment
+attestedDeployment = do
+    path <- getEnv "KERI_ATTESTED_BLUEPRINT"
+    blueprint <- loadBlueprint path >>= either fail pure
+    attested <- either fail pure (deriveAttestedRegistryScripts stateTemplate terms seed blueprint)
+    pure (RegistryDeployment Mainnet terms (attestedScripts attested) (Just (attestedPolicies attested)))
 
 -- | The deposit the request commits: the registry's floor and a pool beyond it.
 deposit :: Integer
@@ -357,14 +354,32 @@ interval =
         , upperPosixMs = 1_700_000_025_000
         }
 
+{- | An export by fixture file name; a name of the form @reference:ID@ is the
+independent reference inception of that id, built through the same decoder.
+-}
 load :: FilePath -> IO InceptionExport
-load name = do
-    path <- getDataFileName ("deployment-test/fixtures/" <> name)
-    stream <- BS.readFile path
-    either fail pure (parseInceptionExport stream)
+load name
+    | Just reference <- stripPrefix "reference:" name = referenceExport (T.pack reference)
+    | Just label <- stripPrefix "case:" name = prefixCaseExport (T.pack label)
+    | Just label <- stripPrefix "future:" name = futureCaseExport (T.pack label)
+    | otherwise = do
+        path <- getDataFileName ("deployment-test/fixtures/" <> name)
+        stream <- BS.readFile path
+        either fail pure (parseInceptionExport stream)
 
 spec :: Spec
 spec = do
+    describe "the order the outputs of a payer are spent in" $
+        it "breaks a tie of equal amounts by output reference: of two ada-only outputs either of which suffices, the lower funds and collateralises the transaction, in whatever order they arrive" $ do
+            let equal = mkBasicTxOut (walletAddress 7) (inject (ada 20))
+                lower = (txIn 0x11, equal)
+                higher = (txIn 0x22, equal)
+                firstFunding funds = case fundings singularFundingRules [] funds of
+                    funding : _ -> funding
+                    [] -> error "a payer of two outputs has a funding"
+            forM_ [[lower, higher], [higher, lower]] $ \arrival -> do
+                map fst (fundingInputs (firstFunding arrival)) `shouldBe` [fst lower]
+                fst (fundingCollateral (firstFunding arrival)) `shouldBe` fst lower
     describe "the lovelace of a request" $
         it "is the deposit, the registration cost and the minimum tip" $ do
             let parametersOf cost tip =
@@ -477,9 +492,9 @@ spec = do
                 owner = walletOf 0x10
                 folder = walletOf 0x40
                 refund = payerAddress owner
-                stateScript = mkCageScript (scriptsStateProgram scripts)
+                stateScript = scriptOfProgram (scriptsStateProgram scripts)
                 applicationScript =
-                    mkCageScript (artifactProgram (scriptsApplication scripts))
+                    scriptOfProgram (artifactProgram (scriptsApplication scripts))
                 application = artifactScriptHash (scriptsApplication scripts)
                 state = scriptHashOf (scriptsStateHash scripts)
                 hashProof = artifactScriptHash (observerHashProof (scriptsObservers scripts))
@@ -533,7 +548,7 @@ spec = do
             mintOf genesis
                 `shouldBe` Map.unionWith
                     (<>)
-                    (token state (stateTokenName seed) 1)
+                    (token state (seedName seed) 1)
                     (token application (configurationTokenName (scriptsRegistry scripts)) 1)
             -- the hash proof of the booking, preminted first, and the booking that burns it
             bookingProofTx <- built (mintHashProof pricedParameters registry owner4 export interval)
@@ -571,57 +586,6 @@ spec = do
             datumOf (snd requestOut) `shouldBe` Just (heldDatumData (Registration record))
             let knownAfterBooking = knownBeforeBooking <> producedBy booking
                 folder1 = folder
-            -- the fold: no evidence, no proof, no withdrawal
-            let key = requestKey record
-                foldPlan =
-                    FoldPlan
-                        { foldRequest = requestOut
-                        , foldBooked = record
-                        , foldRegistered = []
-                        , foldTerminated = []
-                        , foldState = outputAt genesis 0
-                        , foldValidity = interval
-                        , foldPayer = folder1
-                        }
-                knownForFold = knownAfterBooking
-            (foldTx, foldPurposes) <-
-                built (foldRegistration pricedParameters registry references foldPlan Map.empty)
-            let tree = Trie.build [(key, activeLeaf)]
-                newRoot = Trie.rootOf tree
-                foldInputs = foldTx ^. bodyTxL . inputsTxBodyL
-                stateSpend =
-                    ConwaySpending
-                        (AsIx (fromIntegral (Set.findIndex (fst (outputAt genesis 0)) foldInputs)))
-                Redeemers redeemers = foldTx ^. witsTxL . rdmrsTxWitsL
-            paysItsWay knownForFold foldTx `shouldBe` True
-            Set.size foldPurposes `shouldBe` 4
-            Map.size redeemers `shouldBe` 4
-            firstOutput foldTx `shouldBe` deliveredHolding registry record
-            datumOf (outputsOf foldTx !! 1) `shouldBe` Just (stateDatumData newRoot)
-            (foldTx ^. bodyTxL . treasuryDonationTxBodyL)
-                `shouldBe` Coin (registrationCost (registryParameters terms))
-            mintOf foldTx
-                `shouldBe` Map.unionsWith
-                    (<>)
-                    [ token application (approval record) (-1)
-                    , token state (activeTokenName (scriptsRegistry scripts) key) 1
-                    ]
-            Map.lookup stateSpend (Map.map fst redeemers)
-                `shouldBe` Just
-                    ( Data
-                        ( stateSpendData
-                            seed
-                            [ Register
-                                { changeRequest = reference (fst requestOut)
-                                , changeKey = key
-                                , changeHolding = 0
-                                , changeDeposit = deposit
-                                , changeProof = map asPlcData (prove tree key)
-                                }
-                            ]
-                        )
-                    )
-            Map.null (let Withdrawals w = foldTx ^. bodyTxL . withdrawalsTxBodyL in w) `shouldBe` True
             -- a second request, booked and returned after its deadline
             secondProofTx <- built (mintHashProof pricedParameters registry owner5 export interval)
             (second, _) <-
@@ -656,7 +620,7 @@ spec = do
                         refund
                         Map.empty
                     )
-            paysItsWay (knownForFold <> producedBy secondProofTx <> producedBy second) returnTx
+            paysItsWay (knownAfterBooking <> producedBy secondProofTx <> producedBy second) returnTx
                 `shouldBe` True
             firstOutput returnTx ^. addrTxOutL `shouldBe` refund
             firstOutput returnTx ^. coinTxOutL
@@ -743,7 +707,7 @@ spec = do
                 pure tx
         it "never take an output that carries a reference script or a datum as funding or as collateral" $ do
             registry <- deployment
-            let script = mkCageScript (artifactProgram (scriptsApplication (deploymentScripts registry)))
+            let script = scriptOfProgram (artifactProgram (scriptsApplication (deploymentScripts registry)))
                 address = walletAddress 0x50
                 carrying =
                     [ (txIn 0x61, mkBasicTxOut address (inject (ada 9_000)) & referenceScriptTxOutL .~ SJust script)
@@ -910,9 +874,6 @@ spec = do
         it "is refused for a seed other than the one its registry is derived from" $ do
             (_, _, genesis) <- genesisWith (txIn 0x92)
             void genesis `shouldBe` Left SeedIsNotTheRegistrys
-  where
-    reference (TxIn (TxId safeHash) (TxIx ix)) =
-        OutputReference (hashToBytes (extractHash safeHash)) (fromIntegral ix)
 
 -- | The facts a registration writes for an export: live at sequence number and epoch 0, born at the interval's bound.
 initialFacts :: InceptionExport -> Addr -> CheckpointDatumV2
@@ -926,7 +887,7 @@ initialFacts export refund =
         , lvBornAt = upperPosixMs interval
         , lvRefundTo = serialiseAddr refund
         , lvToppedUp = False
-        , lvKeys = keyMaterialOf (inceptionDatum export)
+        , lvKeys = (keyMaterialOf (inceptionDatum export)){kmCurKeys = qiCurKeys (inceptionQualified export)}
         }
 
 {- | The booking of one request, the hash proof of whose inception an earlier premint

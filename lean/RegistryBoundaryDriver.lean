@@ -7,7 +7,9 @@ open Lean CardanoKeri.Registry CardanoKeri.Registry.Scenarios CardanoKeri.Regist
 namespace RegistryBoundary
 
 def evidence : EnvTable := {
-  inception := [11, 12, 13, 9007199254740993]
+  bookings := CardanoKeri.Attestation.Fixtures.bookingTransactions [⟨100, 0, 711, 14⟩, ⟨101, 0, 712, 14⟩, ⟨102, 0, 713, 14⟩, ⟨9007199254740995, 0, 9007199254741693, 14⟩]
+  convictionTransactions := ([11, 12] : List Nat).map (fun aid =>
+    ⟨⟨105 + (aid - 11), 0⟩, CardanoKeri.Attestation.Fixtures.convictionSpend ⟨103 + (aid - 11), 0⟩⟩)
   convictions := [11, 12].map (fun aid => CardanoKeri.Registry.Scenarios.convictionFixture aid 1 1) }
 
 def appendCell (s : Sys) (name : String) (action : Action) : Json := cell name p evidence s action
@@ -19,6 +21,8 @@ def syncOutputs (tx : Singular.EconomicTransaction) (f : Singular.EconomicOutput
 def bookingCells : List Json :=
   let s := Sys.init cfg
   let b := registration s 11 100
+  let other := Sys.init { cfg with minimumTip := 2 }
+  let repriced := registration other 11 100
   [ ("registration-valid", b),
     ("registration-carrier", { b with request.carrierAda := 13 }),
     ("registration-tip", { b with request.declaredTip := 0 }),
@@ -39,7 +43,10 @@ def bookingCells : List Json :=
     ("registration-too-wide", { b with interval := ⟨0, 2⟩, request.submittedAt := 2 }),
     ("registration-large-nat", registration s 9007199254740993 9007199254740995)
   ].map (fun (name, booking) => appendCell s name (.bookRegistration booking)) ++
-  [ cell "registration-missing-inception" p {} s (.bookRegistration b) ]
+  [ appendCell other "registration-configured-tip" (.bookRegistration repriced),
+    appendCell other "registration-stale-tip" (.bookRegistration b),
+    appendCell s "registration-above-minimum-tip" (.bookRegistration repriced),
+    cell "registration-missing-inception" p {} s (.bookRegistration b) ]
 
 def foldCells (s : Sys) (refs : List Singular.OutRef) : Except String (List Json) := do
   let (u, tx) ← foldTransaction s refs 2 1 1
@@ -100,6 +107,10 @@ def foldCells (s : Sys) (refs : List Singular.OutRef) : Except String (List Json
 
 def terminationCells (s : Sys) : Except String (List Json) := do
   let b ← termination s 11 200
+  let atBound := { s with config.minimumTip := p.Mc - p.Mr }
+  let beyond := { s with config.minimumTip := p.Mc - p.Mr + 1 }
+  let exact ← termination atBound 11 200
+  let short ← termination beyond 11 200
   let run := fun name b => appendCell s name (.bookTermination 11 7 1 b)
   pure ([ ("termination-valid", b),
     ("termination-carrier", { b with request.carrierAda := 3 }),
@@ -111,7 +122,10 @@ def terminationCells (s : Sys) : Except String (List Json) := do
     ("termination-ready-tag", { b with trieReadyTagsMinted := [] }),
     ("termination-refund", { b with request.refundAddress := some 7 }),
     ("termination-clock", { b with request.submittedAt := some 10 })
-    ].map (fun (name, b) => run name b))
+    ].map (fun (name, b) => run name b) ++ [
+      appendCell atBound "termination-configured-tip-exact-funding" (.bookTermination 11 7 1 exact),
+      appendCell atBound "termination-stale-tip" (.bookTermination 11 7 1 b),
+      appendCell beyond "termination-configured-tip-above-funding" (.bookTermination 11 7 1 short)])
 
 /-- Return neighbors keep an actually booked starting state: one input
 changed per row. Malformed observations are candidate transactions, never

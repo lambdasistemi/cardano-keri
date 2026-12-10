@@ -1,0 +1,38 @@
+# Book an identifier (register)
+
+Sources: `docs/user/registry-journey.md` "Book the registration and fold the public request"; `docs/user/register-on-a-local-devnet.md`; the usage `ckeri registry register` prints when it is refused for a missing setting (the registry commands have no help text).
+
+**Signs and spends.** Two transactions from the controller's wallet: a premint of the hash proof, then the booking, which locks the request (deposit, registration cost, minimum tip) at the application's address. The deposit is released to the checkpoint when someone folds, or back to the refund address when the request is returned after its deadline. Say that a booking is two transactions, with each one's fee, before the person runs the command, so that the two lines of the receipt are not a surprise; and say the spend sentence of `SKILL.md` ("If your booking is folded, your 77 test ADA stays in the checkpoint, and the guides describe no way for you to take it back.") first.
+
+## Before
+
+- `singular.json` (written by `demo-settings` in the demo, or by hand from those keys elsewhere (`references/config.md`)): `koios-url`, `network-magic`, `state-token`, and `blueprint` only when it is not the demo shell's own. The person's own notes, not a file of the skill: the controller's vault file (`--vault`) and the signed export of the identifier (`--kli-export`, the file `kli export --files` wrote).
+- The export holds the identifier's signed inception **with a witnessed tally and enough verified receipts**: an export without them is refused (`kli-export-invalid`, `refusals-and-exit-codes.md`).
+- The **deadline**: the folder must fold before booking upper bound plus the registry's process time. Tell the person when the clock starts: when the booking lands.
+
+## Command
+
+```bash
+"$ckeri" registry register --koios-url "$KOIOS_URL" --network-time "$NETWORK_TIME" --network-magic 42 \
+  --blueprint "$BLUEPRINT" --state-token "$STATE_TOKEN" \
+  --vault "$CONTROLLER_VAULT" --passphrase-fd 3 \
+  --kli-export "$INCEPTION_EXPORT" \
+  3<"$PASSPHRASE_FILE"
+```
+
+Optional: `--deposit LOVELACE` names a larger deposit than the default, which is the registry's floor (`registry-journey.md`). **A deposit under the floor is refused by the command, before anything is staged, naming the amount asked and the floor** (`demo-452.md`, row c). **Where the money of a booking goes:** of the request (deposit + registration cost + minimum tip), the minimum ADA, the checkpoint deposit and the freeze bond stay in the checkpoint; everything of the deposit above those three is the pool, which pays one premium to the relayer of each rotation landed; the registration cost goes to the treasury at the fold; the tip goes to the wallet that folds (or returns) the request. The floor is minimum ADA 2,000,000 + deposit 50,000,000 + freeze bond 5,000,000 + one premium 2,000,000 = 59,000,000 (`depositFloorTotal`, `Registry.hs`), so at the floor the pool pays one relayer, and after that a newer rotation lets anyone freeze the checkpoint and take the bond. **The demo books with `--deposit 77000000`** (a pool of 20,000,000, ten premiums): the table, with the code that fixes each figure, is in `demo-452.md`, step 4.
+
+## Prints
+
+A JSON receipt (`registry-journey.md`): `outcome` `success`, **`booking-output`** (`TXID#INDEX`, the request reference: keep it), `booking-transaction`, `booking-fee`, `premint-transaction`, `premint-fee`, `deadline-ms` (the instant the request's deadline is), `validity-interval-ms`, and a `note` that the command checks the registry's checkpoint address only: it cannot see a terminal key or another pending booking of this identity; the fold is where a duplicate is stopped. A second booking of an identifier that is not yet registered is therefore accepted (that is how the demo's duplicate is made).
+
+## Exit codes and refusals
+
+- Registered already: `already registered in this registry: the active token of KEY stands at the checkpoint validator's address`, before any transaction, exit 10.
+- Deposit under the floor: `deposit-below-floor: the requested deposit of N lovelace is below the registry's initial floor of M lovelace (minimum ADA … + checkpoint deposit … + freeze bond … + one premium …); nothing was staged, signed or sent`, exit 10.
+- An export that cannot be read or lacks its receipts: `kli-export-invalid`.
+Full list: `refusals-and-exit-codes.md`.
+
+## Check after
+
+The receipt's `booking-output` matches `^[0-9a-f]{64}#[0-9]+$`. Record it and the `deadline-ms`. Next: `journey-fold.md` before the deadline.

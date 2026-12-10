@@ -6,6 +6,982 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## Unreleased
+## 0.6.0
+
+### Added
+
+- the advance summary shows the output it spent, the fold summary the requests it folded and skipped
+- demo-settings writes singular.json from typed flags, ls and cat are in the shell, and every command the runbook types inside it must be one the shell holds
+- the writes end through the summary with the keys a person keeps
+- the skill check reads the kli commands and flags the runbook names, from the demo shell's own kli
+- kli of keripy 1.3.5 in the demo shell, with the preprod witness pool named once and the passcode asked at a hidden prompt
+
+### Fixed
+
+- a refused booking keeps what its premint settled at the top of the receipt
+- a booking refused after its window keeps the fields it planned under expected
+- demo-settings creates singular.json exclusively, so nothing that exists is overwritten at the moment of writing
+- kli init of the shell loads the three witness introductions, from an empty home
+- the Singular sources are read only for checkpoint and status
+- the shell's blueprint is the last resort only for a line that names a registry
+- checkpoint and status read the settings the registry commands read, from one singular.json
+- the passcode of kli is handed to keripy in the process after the command line is parsed, never through the argument list
+- on a terminal the commands show each transaction as it is built, signed, submitted and confirmed
+- the demo shell names the current build's blueprint
+- the registry commands ask for the vault passphrase at the terminal, show their progress there, and take the blueprint from the environment
+
+### Documentation
+
+- step 4 says the deadline is shown by the booking's summary, as the other steps now say
+- the recovery of a failed inception ends with the export of the new alias, and steps 5 and 6 are sent together
+- long values are pasted, each in a code block of its own, the entry line included
+- only a success receipt names a request, and what step 4 can say of a booking that may not have landed
+- step 3 shows the export file with ls, which the shell now holds
+- the settings file is written by demo-settings, with no editor and no heredoc
+- step 0 says where the organisers' written go comes from and when it is needed
+- the deploy line is the preprod one, and every wait of a booking or a fold follows its terms
+- step 3 shows kli init resolving the three witnesses, and the recovery when kli incept finds no endpoint for a witness
+- the demo runbook reads the summary the writes end with
+- the legacy settings of checkpoint and status are said once, as kept, and step 11 states only what was observed
+- checkpoint and status read singular.json, so the settings page loses its limit and step 11 of the runbook is the short line
+- the setup says which lines each way of working runs, and every wait comes from the registry's own terms
+- the per-command form names the project folder, the witness count is tied to the threshold, and a person given a registry skips the deploy
+- the funding step gives the amounts each wallet lost over a measured local journey
+- the settings page names the Singular commands it means, and the runbook says its commands are typed at a terminal
+- the checkpoint read in the runbook waits for the settings change of ckeri checkpoint, and no typed command holds a store path
+- the demo from an empty home on preprod, one command per step, with one settings file
+- a recorded rehearsal of the registration demonstration
+- the lessons of the third registration rehearsal
+
+### Testing
+
+- the refused booking's result keys are under expected, what the premint settled stays at the top
+- a booking refused after its window was formed carries none of a booking's result keys at the top of its receipt
+- the commands the runbook types inside the shell are read from its sentences as well as its blocks, and a lookup that could not run fails
+- the keys each write names for its summary are the runbook's and the receipt's own
+- with standard output a terminal the receipt is a summary and a file
+- a command outside checkpoint, status and the registry commands answers as it does with no file, whatever singular.json or SINGULAR_CONFIG holds
+- CKERI_BLUEPRINT, which the packaged command always sets, does not turn a read of the first deployment into a registry read
+- a legacy YAML file or CKERI_KOIOS_URL alone still gives checkpoint and status their koios URL (S3 kept working)
+- the examples of #661 run the built ckeri checkpoint and status, and every failure says what the command printed
+- checkpoint and status read the settings the registry commands read, and one singular.json serves every command
+- the terminal examples run a program through runUnderTerminal, a name the version-remnant census does not read as an applier
+- no screen reaches the framework, and each run captures its own streams
+- the built command at a terminal, and the blueprint from the environment
+
+### Maintenance
+
+- pin Singular to 7d2baa05 (a wait that gave up ends as a timeout receipt, a receipt at a terminal is a summary)
+- pin Singular to 507f23dc (each transaction of a vault run is shown)
+
+## 0.5.0
+
+### Added
+
+- a qualified read is verified only when every link holds and the live output holds the token
+- link a checkpoint only when its output holds the identifier's registry-bound token
+- print the fold's chain point and the checkpoint's token
+- say that no request can be folded when every request found is refused
+- refuse a deposit under the registry's floor before anything is staged
+- remove the historical V1 commands deploy, register, advance, freeze and top-up
+- registry fold finds the booked request on the chain when none is named
+- play protected handovers with the creator’s exact bound
+- replay protected exports and bind verification to the installed writer
+- enforce the deployment witness bound on connected histories
+- bind new registry deployments to the creator’s witness fault bound
+- read the witness policy from the authenticated registry record (#629)
+- record the witness fault bound at registry creation (#629)
+- require the spent witness quorum for protected advances (#629)
+- enforce witnessed inception at protected booking (#629)
+- qualify registry histories under a fixed witness fault bound
+- require joint witness confirmation for registry rotations
+- registry commands parse --bundle FILE (GREEN)
+- each generation has its own identities, the generation is the record's, a rotation declares its next rule as an inception does
+- a weight may be a group of keys, with vectors and nested threshold rows
+- the reader of a rotation body takes text that is well-formed UTF-8
+- the datum of a booking keeps the signed numerator and denominator of the future weights, and the codec reads them back
+- the future declaration of an inception follows the model's fitsNextKeys, by rational value
+- ckeri status and ckeri checkpoint read the rebuilt registry by the identifier as signed
+- the checkpoint of a booked identifier read back through a ledger provider, with its evidence chain
+- the booked identifier and current keys keep their signed qualified spelling; model-admitted empty and zero futures; one construction path for fixtures
+- offset-free registration evidence, one decoder-based construction path
+- one string syntax at the top level and in the anchors
+- the decoder reads a complete event object and its anchor array
+- the prefix binding of an inception, and the anchors of a decoded event
+- the bytes-only decoder of KERI establishment events, with the own SAID by prefix kind
+- the consumer vectors project the model's schema version 2, and the conformance table is regenerated
+- the batch donates the registration costs to the treasury
+- the fold, return, booking and genesis return the excess collateral at the final fee
+- fund and collateralise from one ada-only output, as Singular does
+- fold named requests from public history, with no state file
+- the KERI application for Singular's fold
+- replay the registry's state from public history
+- book, fold, return and burn against the attested booking
+- a registration is validated when it is booked, and the fold reads nothing of KERI's
+- read evidence tokens from observed mint fields
+- ckeri registry deploy, register and return run through Koios
+- require evidence attestations in the checkpoint transaction mint
+- compare signed rivals against their carried predecessor
+- the reader answers a status from established evidence
+- the observation agrees exactly with the bookings, and the datum is read as the codec reads it
+- the reader recognises a booked termination request
+- replay the committed rival through checkpoint retirement
+- trace a terminal fold to its checkpoint conviction
+- replay the economic conviction and its pending output
+- trace the booked observation to its producing conviction
+- derive pending economic custody from the observed conviction
+- bind the conviction comparison to the authenticated writer
+- judge checkpoint conviction by the committed rival and spent tip
+- replay the native termination booking receipt
+- retain the pending input in economic bookings
+- prove the live writer matches the consumed checkpoint position
+- read the native checkpoint position from the termination mint
+- the booking envelope encoder and the identities of the booking model
+- trace a pending checkpoint to its conviction in the same history
+- a registration is validated when it is booked
+- compare a decoded rival with the spent checkpoint keys
+- a signed transaction is handed to Koios, resent only as the same bytes when no answer came
+- the registry commands sign with a Singular wallet vault
+- a conviction's commitment names the identifier, the deployment and the key state
+- the registry simulator asks for the inception evidence at the booking
+- the application vectors encode the booking's checks
+- a registration is validated when it is booked; a fold delivers what was approved
+- the Koios instance decides settlement by the transaction's first output
+- the associated system shows what a reader answers
+- vectors of the reader's status, with their check
+- state what a reader answers about an identifier
+- ckeri registry return pays a request back after its deadline, and a short deposit is refused at the node
+- Singular's provider libraries are dependencies, and the Koios instance reads the chain
+- the identity read answers a live holding or unavailable
+- ckeri registry register books and ckeri registry fold folds
+- ckeri registry deploy creates a fresh registry
+- the follower and the indexer read the registry's holdings
+- the registration builders live in the library
+- one release identity, shared by deployment and readers
+- a commitment follows the key state and names its deployment
+- a commitment names the key state and the deployment
+- a conviction reveals its commitment
+- a conviction pays only the payee of a commitment opened beforehand
+- the consumer predicate in the library, checked against the Lean vectors
+- controls are submitted as well as evaluated; docs for the termination journey and the identities of this generation
+- codecs, registry derivation and builders for a convicted identity's termination
+- book a convicted identity's termination, release its pending output into it, fold it
+- the application books a convicted identity's termination
+- a second registration of a registered AID cannot be folded
+- the devnet registers by genesis, booking, fold and return
+- a registry's scripts and wire records derive from one set of terms
+- the deployment derivation applies the checkpoint validator to a registry
+- the checkpoint validator recognises registry-delivered checkpoints
+- KERI application books, folds and returns registrations
+- the consumer predicate checks the checkpoint validator's address
+- a fold delivers exactly the initial checkpoint state
+- the delivered checkpoint lives at its own validator
+- configuration parameters must be naturals
+- KERI application validator creates the registry configuration record
+- state KERI's application on Singular's application-held model
+- request lifecycle vectors at each time boundary
+- play the registration request lifecycle
+- spend a registration request only by its fold until the deadline, then return it
+- top up a live checkpoint once per key state, by at least one premium
+- play the bounded top-up
+- allow one top-up per key state, of at least one premium
+- restore the freeze bond with a deposit rotation the new keys authorize
+- freeze a live checkpoint on its controller's later witnessed rotation
+- the deposit intent and its signed bytes
+- remove the version 1 checkpoint datum wire and the tombstone layer
+- remove the older checkpoint validator from the blueprint readers and the entitlement evidence
+- delete the older combined checkpoint validator and the version 1 datum
+- the pending termination datum carries no key material
+- the pending termination datum carries no key material
+- the advance pays the premium and the e2e runs the version 2 lifecycle
+- the version 2 checkpoint datum wire, its readers and the premium parameter
+- MigrateOut reads the version 2 checkpoint
+- Convict writes the pending termination and pays out
+- Advance rotates the version 2 checkpoint and pays the premium
+- Register writes the version 2 live checkpoint
+- carry no key material in the pending-termination datum
+- delete the freeze action of the bounty commitment
+- remove the two-step freeze and the migration entry
+- fix the refund address at registration
+- the version 2 checkpoint datum and the output's value in Aiken
+- the checkpoint output holds the amounts its state says
+- run the example consumer on the Lean datum decoder
+- decode the version 2 checkpoint datum as the Lean decoder
+- checkpoint datum vectors with a drift check
+- the version 2 checkpoint datum and the consumer's decoder
+- the consumer compares a datum's facts, not its pool
+- no owner exit in the stories, pages and gates
+- no owner exit — a checkpoint is alive until convicted
+- example contract on the concrete identity bytes
+- concrete identity bytes in Aiken
+- example consumer validator backed by the predicate
+- the consumer predicate in Aiken
+- concrete consumer identity bytes
+- bind holdings to the intended registry identity
+- validate concrete rotation duplicity
+- pin the repaired Singular public library (#478)
+- add headless backends
+- issue 365 semantic-atom campaign GREEN 79/79 atoms 20/20 theorems
+- add scenario DSL
+- expose Registry transition inversions
+- add checkpoint step inversions
+- the checkpoint simulator follows the third slice — active, parked with the hash, convicted; the reap and the revival; stories that end where their meaning lands
+- the third slice's mutation campaign (40/40) and the trace driver for the new machine
+- the third slice proved — 74 theorems, no sorry
+- third slice statements re-cut after the statement audit — the close names its payee (D-039), keep-shaped stated from the deposit and the close alone
+- third slice statements — active, parked with the hash, convicted; the reap and the revival; deposit as the unfreeze (D-039, D-040)
+- the shipped-slice audit's six findings — four theorems (the empty message is free, the reopen actor, the SysStep partition, a withdrawal is observable), one checker row per Lean declaration read off the goals file, atom identities per story, the campaign at 31/31
+- the template's game hooks — the punchline and its toast, the coda control, the HUD, the leaf's rooms, the story spotlight, refusals grouped by reason, collectible lamps, a challenge
+- the page plays like a game — autoplay stops on the punchline with a recap, a fixed HUD, the states as a hub, the story's next move glows, refusals grouped by reason, player copy, theorem collectibles, the steal-the-1000 challenge, phone layout
+- the second slice proved — 58 theorems, no sorry, standard axioms; the mutation campaign re-run on the new model with 26 mutants, 24 red for the right reason and two named survivors; the page lists the kills per lamp
+- the registry page on the checkpoint page's template — the tree of the play, where we are, the glossary, what can happen next by stakeholder, the scene with its fx, the lamps, the drawers
+- the casual reviewer's findings — story 1 lands first, the three pots and the state ladder next to the lamp, refusal reasons written out, one notation for the sequence number, no internal cell ids in prose, the missing theorem numbers named, an unknown redeemer no longer throws in the scene, toad glossed
+- T7 in free play, lamps that name their theorem, strict entry validation, a three-slot boundary grid
+- the play as a tree — trunk, forks, continuations; the smoke takes a branch and comes back
+- stories as trees, exact Nat on results, properties over the batch accumulator, R14 at any position
+- R14 as an executable property; story 9 exhibits it
+- status leaves, checkpoints that come and go, reap and revive; R1-R14, generic cage divergence, samaritan link; simulator, stories, gates and docs rebuilt on the new machine
+- no close (ruling 2026-09-03); plugin-parametric cage with the permissioning divergence; samaritan value theorems
+- the registry simulator, core embedded byte-for-byte, scenario and trace gates
+- the second slice's statements re-cut after the audit — reopen is proof-bearing, the consumer has a decidable mirror, T5 over the whole intent message, T6d tied to the action, T8b as the partition; the simulator follows with a story and two controls
+- every tree node names the action beside the actor
+- the simulator follows the second Lean slice — signed intents, close by the next keys, the closed tombstone and reopen, the registry leaf
+- second slice statements — close by the next keys, the closed tombstone and reopen, the registry leaf, signed intents (D-036, D-037, D-038)
+- stakeholders by what they hold, and the two branches the Lean allows today (Q-001)
+- permissionless moves under every actor, each move tagged with the Lean actor it needs
+- where we are and what can happen next lead the page; the tree is drawn; the scene folds
+- the page is one scene — every entity drawn, every flow animated, plays as trees walked like an editor
+- scenarios are trees — a trunk and its forks, folded by the driver and replayed by the core
+- the page parses Nats exactly, passes the corpus to its checkers and names the Lean cell behind T7
+- T7 as Lean-cell parity, the multi-AID system level with T8 on every transition, structural T9, and the gates that prove each can fail
+- the trace driver folds the fifteen scenario files and emits Lean's verdict on every story step
+- trace gate, shared suite slice, gate self-tests and README
+- the checkpoint page, its build and the docs copy
+- checkpoint trace driver and its corpus
+- core transcription of stepFn with T1-T16 as executable properties
+- determine S2 witness mode with a measured inline control
+- split S0 staging into premint plus burn
+- repair S0 skeletons for reachable measurement
+- add S0 family size skeletons
+- prove board migration continuity field by field
+- enforce atomic migration continuity
+- split the entitlement observer and bind both observers in the register
+- enforce lean checkpoint migration family
+- bind migration value continuity and replay to the real input
+- enforce checkpoint migration family
+- add migration parity types
+- enforce one-use OOBI authorization
+- add canonical OOBI authorization codec
+- add standalone bounty commitment component
+- route every write build read through the local ChainQuery interpreter
+- add atomic chain-query algebra
+- compose the live in-process transaction path, retire cardano-cli
+- migrate advance, close, and board transactions off cardano-cli
+- migrate Registration off cardano-cli
+- migrate Publisher off cardano-cli
+- add shared build and signing kernel
+- add coherent in-process runtime seam
+- Stage D dual-head bump with identity consistency check
+
+### Fixed
+
+- serialize the planner runs
+- classify the whole history and replace a leftover release branch
+- do not submit a conviction whose interval the tip has reached the end of
+- settle a conviction inside the span of its reservation
+- keep the registry deploy example's deadline at 300 seconds
+- every protocol-11 group runs on a chain whose forecast admits the wide validity window
+- the handover journey runs on a chain whose forecast admits the wide validity window
+- plan the commitment opening with the wide window and wait for its eligibility slot
+- plan every body on the checkpoint genesis with the wide window unless a named domain term caps it
+- plan the attestation story's honest booking and its mutation from one wide attempt-local plan
+- plan every positive registration booking and fold through the attempt-local planner
+- give the wide validity window only to registration bookings and folds, and bind phase timing to the attempt
+- run the validity-window examples on a genesis whose forecast admits a window wider than runner stalls
+- classify the hosted, coloured hspec summary in local-write-path-check
+- register the bundle-inspection library in the public-surface compiler environment
+- keep the manifest verify help assertions; state what the historical pages keep
+- keep the names of named-mode refusals; check the booked output spent; lint
+- construct a connected funded installation from replay
+- enforce witness eligibility in checkpoint installation
+- read the registry tip from its configuration
+- the devnet journeys run on the attested registry; the earlier generation's journeys are removed
+- the live keripy admission corpus is generated for the December wire: qualified spellings, five-field and reconstructed evidence, nested weights; the exceptions of the basic prefix and the abandonment are retired, the canonical spelling of a number threshold is named
+- the booking examples run over the registry of the attested generation, whose scripts hold the reader the builders write for
+- the deposit mutation of the signing keys names the keys the checkpoint now derives
+- the publication ceiling cannot be raised by configuration; the four entry points are told apart by the generation they load
+- the blueprint of the record's generation is read first and the other only when the record needs it; the publication gate names the script it stops at
+- the conformance table binds the evaluator's zero refusal and the nested next clauses
+- the standalone census judges groups against two inventories fixed in its specification, and a control runs it over the projection, the full blueprint and three altered ones
+- the census classifies the groups the projected blueprint holds, and the projection's header and readme state what it keeps
+- the blueprint of the deployed generation is the projection of its sources, and a check rebuilds the sources and compares
+- a threshold authorizes as the model's satisfied rule says: a numeric zero never does and a weighted rule spans exactly the keys
+- the grammar regeneration check reports every preparation and comparison failure itself and keeps its generators in the scratch copy
+- the checks of the grammar corpora and of the ckeri closure report their own failures
+- the command-line check fails closed when a tool it needs is missing, and its tools are declared
+- the grammar generators write separate corpora, and a check regenerates both orders byte for byte
+- drop imports the repair no longer uses (#382)
+- the delayed trial runs one fixed schedule, and a control retries only for the failures it expects (#382)
+- only the sole expiry of a validity interval is retried; an expiry beside other failures is not (#382)
+- tell an expired validity interval from a domain rejection and retry only that, over a fresh interval (#382)
+- verify the published prefix sources independently of report metadata
+- the deposit mutation check edits the observer and the signer extraction where they are now
+- the advance and freeze observer is published only when it fits the budget; operations that need it report why they wait
+- check each weighted next clause at inception booking
+- the freeze corpus generator emits the spend and both attestation policies it is checked against
+- the registry read flags are command-line flags only
+- the freeze mutation check edits the rotation evidence test where the observer now has it
+- the checkpoint move takes the funding rules of main
+- use the transaction mint for registration bookings, folds and returns
+- E7 compares the signed and datum future weights pair for pair
+- a blueprint that cannot be read is named, not an uncaught exception, in the readback of the rebuilt registry
+- prove commitment timing for the supplied closing event
+- apply the zero signing rule at the shared rotation admission boundary
+- validate declared next thresholds and witness changes on rotations
+- the tokens a builder's body leaves go to an output of their own and the change holds lovelace alone
+- read a request by the application's payment credential
+- enforce the keripy signing weight ceiling on checkpoint events
+- preserve authenticated checkpoint conflicts by event digest
+- restore the public weight well-formedness equations
+- constrain inception fields and declared threshold denominators
+- replay recorded checkpoint mints for the selected identifier
+- bind both checkpoint spends to their input data and value
+- distinguish evidence burns from checkpoint cleanup
+- describe the two accepted checkpoint spends
+- retain complete let expressions and attributed theorem stories
+- align commitment vectors with the spent-tip comparison
+- load the checkpoint writer in the model mutation campaign
+- replay booked facts and identifier-specific evidence
+- select local authorization by checkpoint identifier
+- bind registered checkpoint facts to their booking
+- the bounty vector drift steps carry the tools their scripts call
+- story 8 no longer says a fold is refused for missing inception evidence
+- the pending-termination controls target the convicted checkpoint's frame
+- the request's initial datum is the datum itself; the application accepts the fold the Singular client builds
+- the story of an honest history says what its theorem states
+- the consumer journey shows the booked termination request
+- a history that refutes itself contradicts, complete or not
+- a broken history contradicts, and each answer rests on one source
+- count a commitment's wait from the opening transaction's validity bound
+- list a system state's open commitments by marker
+- a datum that is not a constructor is no pending termination
+- the registry's scripts refuse a negative premium and a network no address header names
+- the registry's scripts take their minimum ADA from the library and refuse terms no transaction could satisfy
+- preprod transcript checks read the recorded checkpoint outputs without decoding
+- the premium is optional in a manifest and an advance needs it
+- a convicted checkpoint is no active checkpoint to any reader
+- the split checkpoint declares six parameters
+- the theorem-story census reads mutual blocks
+- remove ckeri close — a checkpoint is alive until convicted
+- remove the owner exit — a checkpoint is alive until convicted
+- compare the vector table without diff
+- declare Node runtime for Lean traceability
+- retain parked outputs and bind retirement to registry folds
+- preserve qualified Lean theorem coverage
+- normalize the pinned Singular Git checkout
+- use the guarded auxiliary Lean working directory (#478)
+- fetch the frozen Lean base commit when the checkout is shallow
+- commit the deployed m8 blueprint instead of recompiling it to a pinned hash
+- repair registry custody stories and corpus generation
+- keep the lock assertion on the full CI recipe
+- bind portable mutation evidence
+- audit-1 cold-acceptance repair + terminal merged-base campaign GREEN
+- a fabricated violation per checker row, the vacuity pass, and the template check as gate steps (audit F-002, F-003)
+- the mutation campaign's runner emits its own control and discounts, and writes the receipt from its run (audit F-001)
+- a trunk's end is an ending — › and ⇥ stop there; a fork off the end is entered through its chip
+- the dead-control mutant's needle follows the › listener; the self-test runs to 23/23 again
+- bounded play loops so a dead › control reds instead of hanging the self-test; the other-world node and the region label
+- every reconciliation row is one atomic claim whose text sits in the part of the constructor its kind names
+- a state is exactly one Lean constructor, and the corpus verifier validates its results too
+- the trace gate builds the driver's Lean imports before running it, and proves it cold
+- the reconciliation table anchors every clause inside a Lean declaration with a semantic tie
+- every entry point validates the complete state and evidence table before evaluating anything
+- exact Nat at every boundary, refused by name and never rounded
+- page self-test reads the last accepted step; gate runs the page in self-test mode
+- repair changelog generation and the silent planner skip
+- bump MPF proof verification to v2.1.0 (#307)
+- adopt S0-only deployment classification
+- bind TxB evidence files in Nix tests
+- emit exact measured-source and trace-level lines
+- accept measured source commit distinct from HEAD
+- apply predecessor policy in derivation
+- compare independently sourced continuity fields
+- make witness anchor cwd-independent
+- derive the register version-remnant census from syntax trees
+- align register deployment arity
+- parameterize commitment lifetime
+- bound phase-2 collateral loss
+- recover deployed board validator artifact
+- make the public-surface enumeration fail closed instead of silently skipping
+- close the public surface over formatting and nesting, and guard the callback slot
+- derive the eager-rejection property over the whole public export surface
+- retire the unsafe public snapshot runners instead of avoiding them
+- preserve the inline datum, and state the deferred disposition honestly
+- fail closed on an undecodable checkpoint output, in one shared decode
+- layout-independent Cabal-parser boundary check (A-011)
+- repair vacuous no-cli guard's stale CLI path (#240)
+- retire stale write-verb Koios assertions in check-ckeri-cli.sh (#240)
+- stop rewriting acceptance evidence
+- restore acceptance checker coverage
+- remove cardano-cli from packaged closure
+- strengthen Registration migration proofs
+- rename the multi-address payer scan away from the merged API
+- list the shared transaction fixtures in deployment-tests
+- keep transaction checks lockfile-clean
+- scope the S2 advance-family record out of this run
+- re-measure the observer-advance size pin after rebasing onto main
+- name missing query manifest inputs
+
+### Changed
+
+- the register and fold commands take their resolver and their write
+- the builders take Singular's funding rules from the callers that depend on Singular
+- the balanced body takes the public builder's final-fee collateral
+- classify the replayed keys with Singular's own capability
+- an observed output carries its datum form
+- the registry commands of the new design have their own component, and the write tier cannot import a provider
+- the registry commands reach the chain through one runtime
+- the blaster follows the spend-only checkpoint validator
+- remove what the registration and migration retirement left unused
+- delete the declared test decoder and what only it used
+- remove the owner exit from the checkpoint core and offers
+- read hexadecimal digits with the character helpers
+- apply 4 behavior-preserving hlint hints (A-009)
+- authenticate advance events from the KEL
+
+### Documentation
+
+- the findings of the recorded rehearsal
+- the demo shell names a missing executable; the probe gives script a shell; the rehearsal-2 wording
+- the demo shell probe says why it fails and no longer relies on typed-ahead input
+- repairs from the first rehearsal
+- the demo shell job provides the tools of its probe script
+- the demo shell probes are a script the hosted job calls
+- the hosted probe controls follow the shell's two hooks
+- the demo shell sets its PATH last, after the person's own startup file
+- the demo shell holds seven executables and prints nothing on entering
+- leave another program's command line out of the flag rule
+- publish the demo shell entry with the environment cleared; probe it against a caller executable
+- publish the demo shell through its subdirectory reference, put only the runbook's executables on its PATH, order the return steps
+- an agent skill for the ckeri command line, its demo shell and a check that it names only what the built programs have
+- link directly to preprod transaction records
+- record the witnessed preprod rotation and refund
+- declare the discovery of booked requests as a technical premise
+- explain protected prefix verification and removed-witness exports
+- identify the connected installation model
+- bind registry identities to the witness policy model
+- bind registry identities to the configured-tip model
+- state the Lean model revision of main on the identities page
+- the identities page lists each generation in rows of its own, generated
+- the identities page states the latest model revision
+- the rendered conformance row states the numeric-zero booking coverage gap
+- the identities page names the new Lean revision
+- record the carried prefix model revision
+- bind the prefix conformance report to the carried source
+- the identities page names the new Lean revision
+- the conformance table of this checkout names its advance successor check
+- the identities page states the hashes and sizes of the reader's validators
+- the conformance mapping names the same-transaction booking claim of main's application model
+- refresh the registry model revision
+- refresh validator references after carrying main
+- record the rival rotation model inventory revision
+- regenerate validator conformance for rival rotation admission
+- the Lean model revision of this generation
+- update the conformance inventory revision
+- count enforcement gaps and require their disposition
+- record the model-folder revision for the conformance table
+- generate the December and January validator conformance table
+- pin shared signing and witness admission
+- pin the zero signing threshold proof and controls
+- pin the verified rotation controls
+- record the rotation admission model revision
+- narration clip for the changed paragraph
+- restate the trust-model residual paragraph without the stale-key scenario
+- state the deposit authorization row by the successor keys and the submitter's selection
+- correct the two trust-model rows on the deposit authorization and the refund address
+- narration clips for the changed paragraphs
+- align the design and architecture pages with the accepted model
+- clarify checkpoint payees, retirement and consumer guarantees
+- align checkpoint consumption, signing and timing with Lean
+- align the freeze table, diagram and guides with the checkpoint datum
+- describe and narrate the frozen checkpoint datum
+- bind booking and conviction stories to their observed outputs
+- describe the booking and checkpoint attestation reads
+- state the inception refusal in the player and trust model
+- bind conviction guidance to the verified rival comparison
+- record the decision to check rival validity in #573
+- qualify the checkpoint conviction in both overviews
+- trace the economic receipt to the spent checkpoint
+- bind the complete theorem story inventory
+- cite the corrected commitment vector revision
+- record the verified theorem story revision
+- refresh the model revision after the mutation campaign repair
+- replay the duplicate registration with the native carrier state
+- bind registry identities to the scoped authorization fixture
+- distinguish the checkpoint comparison from KERI duplicity
+- distinguish spent-tip acceptance from KERI duplicity
+- cite the pending position controls
+- update the verified registry model revision
+- record the application guard verification revision
+- bind registry identities to the booking receipt model
+- trace the booking receipt back to the checkpoint writer
+- record the revision checked by the registration controls
+- name the parties supplying seal-walk and credential evidence
+- refresh the model reference after comparison checks
+- identify the revision of the checkpoint model
+- explain who supplies the booking and checkpoint evidence
+- identify the roles supplying checkpoint and registry inputs
+- the identities page names the model revision of the dispositions record
+- the registry design page states the checks of a registration where the model makes them
+- the dispositions record says what a KERI fold keeps beside the client's fold
+- the identities page names the model revision of the added controls
+- the registration pages say the model's rule, as a rule the code does not have yet
+- the identities page names the corrected model revision
+- the reader's page states each theorem with its premises
+- the constitution states that roles meet only on the chain
+- the identities page names the model revision that validates at the booking
+- the booking shows the inception; the fold shows nothing
+- the library's correspondence covers datums the ledger admits
+- a history that refutes itself contradicts, complete or not
+- one observation suffices, and a broken history contradicts
+- the query endpoint pages point at a locally run service
+- what a reader answers about an identifier
+- the query endpoint and follower pages describe the registry reader
+- the follower declares what it observes and when a read is unavailable
+- the identities page lists the model revision after the rebase
+- the identities page lists the model revision and the validators' gap
+- a withheld conviction can be included by another producer, with no guarantee
+- keep the commitment lifecycle diagram inside the page
+- state when a conviction's commitment becomes usable
+- a conviction's commitment names the key state and the deployment
+- who a conviction pays
+- the node's part in a consumer reading is to settle or refuse
+- the narration of the consumer identity page follows the page
+- the consumer example is read against the checkpoints a registration, a freeze and a conviction leave
+- retiring a convicted identity on the registry design page
+- the identities page says what the observed runs showed, and that nothing checks it
+- the identities page claims only what the runs show
+- the identities page checks its whole table and states the journey's terms
+- the identities of this generation, checked against their derivation
+- the booking interval is no wider than the booking width, and the devnet step says what it runs
+- the checkpoint validator recognises registry-delivered checkpoints and registration is book, fold, return
+- the freeze spend index follows the retired migration index
+- the delivered checkpoint lives at the checkpoint validator
+- describe KERI's application on the public registry
+- describe the registration request lifecycle
+- the deposit intent
+- the refund address stays with whoever paid the registration
+- the checkpoint output's value
+- name what CI runs and how the big-number row is bound
+- narration clips of the consumer identity page
+- name the real datum decoder and the raw-bytes boundary
+- the checkpoint datum on the consumer identity page
+- ckeri no longer offers close or reopen
+- there is no owner exit
+- record the dispositions of removed and changed statements
+- pin the vector table link to its model commit
+- describe the concrete identity bytes
+- describe the Singular package boundary of the KERI libraries
+- pin historical preprod demo script link
+- refresh rotation evidence narration
+- bind registration approval to the full holding address
+- map KERI integration to the Singular redesign
+- top-bar controls are borderless icons; narration speed moves to the top bar
+- keep the page index for the player small
+- restamp companions after the diagram edits
+- narration audio from the speech companions of every published page
+- an inline site icon instead of the theme's missing image files
+- do not track Python bytecode
+- fit diagrams to the reading column (wrapped labels, top-to-bottom fallback, wider column) and fix label collisions
+- redraw the two lifecycle diagrams as flowcharts that fit the page at natural size
+- narration control is a speaker icon; clips are fetched by digest-versioned URL from the page index
+- keep the theme templates outside the checked docs tree
+- pin the diagram renderer to the version the old theme bundled and rename a reserved participant name
+- version theme assets by content and render each diagram independently
+- move the site to the Terminal theme with palette toggle, client-side diagrams and per-section narration playback
+- keep the hunter reference link intact in the conformance review
+- define the remaining first mentions in tables and notes
+- define the project words at first mention and retire "the M1 return" as a name
+- align the simulator glossary and speech companions with the words record
+- add the decision record for the project's words
+- open the planning record for the project words ticket
+- plan major demo releases and indexer readbacks
+- disclose compact cast command labels
+- give every later card a preprod recording path
+- record keripy and ckeri preprod V1 baseline
+- rehearse checkpoint close and story fixtures
+- bind identity rehearsals to Lean sources
+- add dated Cardano KERI demo plays
+- the mutation campaign, executed — five mutants, all red at target
+- the obligation record — proved, stated, and owed with owners
+- plan the registry lifecycle repair for #408
+- first-seen is every observer's order, terminal conviction is our policy, six programs on preprod
+- link the KERI specification from every story page
+- point the registry's upstream at singular, not cardano-mpfs-onchain
+- make the review's evidence links pass the fragment check
+- record the operator's view on retained targets
+- watcher conformance review and the Lean invariants plan
+- prove the delegation statements D1–D18; all 71 statements proved
+- prove the credential statements C1–C20 and H11, H12
+- prove the mirror statements M1–M13
+- invariant-review repair: edge links, registry anchors, certificate re-validation, B3, renewal
+- repair statements after audit: actor binding, approval order, premises, dependencies
+- unproven statements for ACDC admission, the revocation mirror and delegation
+- refine statement models and generate the HTML reference
+- derive checkpoint contract from Lean
+- historical rotations are replayed at registration
+- delegation and the TEL are independent
+- credential verification against the checkpoint
+- teach identity architecture with playable scenarios (#389)
+- extend issue 383 to portable receipts
+- record executable gate v6 supersession
+- freeze issue 383 gate-executability mandate
+- finish frozen-tree audit findings report
+- update audit planning boundary
+- record audit planning handoff
+- plan hash-bound audit report
+- the user guide rewritten from the stories, with the simulation on every page
+- mandate alignment to A-001 additive freeze
+- freeze semantic atom mutation mandate
+- freeze user-guide mandate and slice plan
+- drop a fragment lychee cannot resolve
+- partial rewrite before the third design slice
+- delete the enforcement-economy pages
+- identity operations, overview and system rewritten
+- the hunter, the trust model and the user journey rewritten
+- the entry pages rewritten to the M1 return
+- freeze lifecycle deletion mandate
+- define scenario DSL mandate
+- freeze checkpoint inversion mandate
+- define Registry inversion mandate
+- the lifecycle pages say what ships and what the accepted design (D-036 to D-040) changes
+- ruling 11 — who is paid under the slot leader; the copied early reap as a branch of story 11 (Q-R6); starving the queue and the phase-1 budget
+- the axiom receipt names the axiom-free theorem and totals 62, taken on a clean build
+- the two simulations at the top of the home page and a Simulations section in the nav
+- the rulings verbatim in the design note; the open questions carry the constraint and the attack
+- publish the registry page with R14 (missed in 581fd93)
+- design note naming every Lean predicate, nav entries, simulator README
+- the two Q-001 branches say the ruling — D-038, every non-keep bond option signed by the keys the rotation reveals; the Lean follows
+- record the delegated-AID feasibility evaluation
+- specify MPF v2.1 proof bump (#307)
+- report duplicity as a fact, not a recovered verdict
+- state current-key compromise and correct conviction terminality
+- bind the mandate to gate v1.2
+- land the projection-fidelity design record (#300) (#301)
+- freeze the S2-without-B witness-mode mandate
+- mark S0 size gate complete
+- correct S0 provenance and arithmetic
+- name S2 co-residency witness handoff
+- record Tx-B co-residency as unresolved
+- record S0 two-transaction family sizes
+- record S0 family size measurements
+- record S0 family size measurements
+- record S0 family size measurements
+- freeze S0 size-failfast mandate
+- define live entitlement E2E wiring
+- stamp the delivered S254-2 board tasks
+- distinguish target script identity
+- stamp T254-004 and record the three-counter budget
+- insert register arity repair slice
+- pin revised entitlement component
+- defer sibling authentication schemas
+- cut speculative migration metadata
+- record entitlement slice ruling
+- align the #271 dependency with the entitlement ruling
+- define validator migration mandate
+- amend component contract after YAGNI audit
+- separate target board planners
+- slim board authorization lifecycle contract
+- split standalone commitment delivery
+- instantiate campaign ledger, record the unconfirmed-reveal residual
+- define bounty entitlement mandate
+- instantiate board campaign ledger
+- define board OOBI binding contract
+- state KERI projection constitution
+- seed lane for #272 projection constitution
+- define bounded collateral mandate
+- define GHC-derived public surface guard
+- correct board proof path fence
+- plan reproducible board validator
+- define ChainQuery-only write routing
+- define local-only write tier
+- specify chain query algebra
+- state cardano-cli-free transaction path
+- recut deploy and register migration
+- record PR #243's merge and open Slice A6 (rebase onto main)
+- record the E2E blueprint FOD staleness finding and Slice A4
+- record the pre-commit vector-drift gate substitution
+- record the emergent CLI-permissionlessness finding
+- record the cross-fence AdvanceMessage leftover ruling
+- spec, plan, and tasks for the permissionless advance path
+- add the Why Cardano page
+- correct how cardano-backer anchors
+- record deploy checkout input
+- plan installed status manifest diagnostics
+
+### Testing
+
+- fixtures for a large history and a leftover release branch
+- a qualified read is not verified when the checkpoint output lacks the identifier's token
+- a checkpoint whose output holds another token is not linked, and the fold's point is never omitted
+- the readback prints the fold's chain point and the checkpoint's token
+- a fold with only unfoldable requests says that no request can be folded
+- a deposit under the registry's floor is refused by the command before the premint
+- the five historical V1 commands are refused as unrecognised (RED)
+- positive spent evidence for the booked output; guide wording
+- the folder's own vault, numeric provider counts and typed read failure in the RED
+- the folder finds the booked request on the chain (RED)
+- resolve protected writers from the producing transactions
+- refuse witnessless enrollment in a protected session
+- check the entire supplied protected export before booking
+- refuse historical registries for qualified prefix verification
+- settle a protected registry handover on a local node
+- require the creator’s witness fault bound on deployment
+- bind signed inception tallies and receipt bytes to Lean (#629)
+- exercise signed witness histories and require the registry configuration (#629)
+- require registry genesis to record a natural fault bound (#629)
+- bind rotation and freeze to predecessor receipts (#629)
+- require witnessed inception at protected booking (#629)
+- the return that ends the booking journey is held to the reconciliation check, and the check is shown to fail without it
+- the next command reconciles exactly the earlier bundle, and the validity controls reach their own failures
+- the registry journeys read the receipts of the commands and the chain they run on
+- the next deploy command reconciles a deployment that Singular's submit sent
+- the deployment journeys check the nine validity ends from the receipt and the saved bodies
+- deploy's valid-line control checks the client-refusal receipt at standard output
+- the timing measurement waits on protocol 11 and on a launcher that forges at its timing
+- a wallet answer is exactly one JSON array of exact rows
+- the registry journeys run on Singular's chain with Koios flags and the public-history fold
+- wallet reads are validated row by row before any reference is formed
+- the external deployment check reads native envelopes, one receipt, two lookups and unsigned bodies
+- the deployment journey's checks cannot be satisfied by a wrong command or a wrong answer
+- the external signer's deployment must write its bundle and submit nothing
+- the packaged signer gate (v6) follows the shared reader: deploy terms, ckeri wording, confirm-timeout and retired variables by name, registry in help
+- ten assertions of the signer spec follow the reader's refusal of a main-network address
+- the typed signer is read from the five settings records, by name
+- the deploy entry of the signer spec no longer names the release's terms
+- the frozen signer spec reads command lines through the production entry
+- the shared release verdict is applied on every evaluation (RED)
+- the indexer takes the release's waiting time, refuses a shorter window and keeps a longer one (RED)
+- the consumer's release-facing read of the shipped waiting time (RED)
+- a test release of the example consumer, outside the shipped blueprint (RED)
+- the release's waiting time is 300 seconds (RED)
+- the example consumer refuses a waiting time that is not the release's (RED)
+- the release's waiting time W is 100 slots (RED)
+- the terms the release fixes (RED)
+- the reader binds the tracing request it validates (RED)
+- the release fixes the deposit, the freeze bond, the premium and the termination carrier (RED)
+- the packaged gate covers the address-network refusal at exit 2 in the reader's words
+- the packaged CLI gate fails wrong outputs and has its own admission control
+- the packaged CLI gate checks complete public output for all five commands (RED)
+- typed Signer at the production boundaries; retired fold options by diagnostic (RED)
+- the supplied-state fold is retired; the fold replays public history only (RED)
+- the five commands take Singular's flags and hand its Signer to the Koios opener (RED)
+- the entries take Singular's shared signer selection (RED)
+- the five entries choose a bundle signer and keep one network rule (RED)
+- one test-network rule for every key source (RED)
+- the registry commands choose a signer with a bundle, at the command entry (RED)
+- the registry commands take --bundle FILE (RED)
+- the rotation journeys move key states through the attested fact and change policies
+- bind each named exception to its engine and verdict
+- run the admission corpus in the flake checks
+- the recorded identifiers and sizes of the attested generation are those of the merged tree
+- the signed sizes recorded for the attested generation include nested weights
+- a registration is booked and folded into the attested registry on a node, and its checkpoint is advanced with the published fact and change references
+- the registry of the attested generation is deployed on a node, and its fact policy, change policy and checkpoint validator are read back from the outputs the node settled
+- the version-remnant census declares the attested derivation of the policies and the checkpoint
+- the version-remnant census declares the attested derivation of the policies and the checkpoint
+- the checkpoint hash of the attested registry follows its change policy
+- delay only every K-th submission, so that a transient stall can be injected (#382)
+- inject a pre-submit delay to reproduce the expired validity interval (#382)
+- the version-remnant census counts the registry derivation spec and the declarations that main has moved
+- the packaged environment does not choose the registry a read command reads
+- the signed sizes of the genesis follow the genesis of main
+- strict receipt checks for the ordinary corpus
+- ordinary admission corpus against keripy 1.3.5
+- the attestation boundary commits the production qualified datum
+- E7 compares the signed and datum future pairs as pairs, red on 1caa217a
+- the builder datum of a weighted future declaration carries the signed numerator and denominator and the codec reads it back, red on d28302df
+- the builder-created datum of the weighted future rows, against the signed weights and the datum a fixture would hold
+- the local link attempts the same signed registration again after the checkpoint settled, and keeps what the chain and the wallet held
+- the local link keeps what the facade serves of each fold, the delivered datum included
+- the local link no longer states a validator branch it does not trace
+- the local link records the parameters in effect of its fixture
+- the anchor-size sweep adds the sizes between eight seals and the length bound of the decoder
+- a matched empty and sealed pair of inceptions and an anchor-size sweep, whose future declaration books
+- the provisional local link continues past a refused identity and takes its identities from the caller
+- the weighted future declarations of draft #600 on keripy's signed inceptions, red on the builder at 78ac1b53
+- a provisional local link of the December builder with a validator candidate
+- the reference inceptions through the offset-free builder, the datum and sequence controls, and the legacy predicate kept for the vector generator
+- the string validity of the top-level members of an event
+- the event object and anchor grammar rows on shared bytes
+- the prefix binding of an inception over keripy's fifteen cases
+- the establishment event decoder, and the own SAID by prefix kind
+- the hand-written consumer tests follow the model's schema version 2 clock
+- replay distinct closing slots from the open commitment
+- bind zero signing threshold refusal to rotations and every signer subset
+- give the two-weight denominator controls two next keys
+- a booking leaves its payer an output of lovelace alone
+- the collateral of a balanced body at the boundaries of the rule
+- the installed commands' transactions are dumped with the reference scripts free and charged
+- the four omitted collateral returns, at the final fee
+- the installed registry commands' transactions, written down for comparison between builds
+- every registry command from a wallet of one output
+- write down the transactions the registry builders make
+- a request with a stake reference at the application's credential
+- the treasury donation is its own example
+- bind the application's references and payment credential
+- the KERI application read by Singular's fold
+- repair the replay checks against the recorded booking and foreign history
+- replay the registry's state from public history
+- build the booking without its attestation and bind the node's refusal
+- a booking without its attestation, refused by the local node
+- regenerate the connected booking birth slot
+- check browser queries against the complete consumer corpus
+- replay registry and application controls against the attestation reads
+- bind booking vector cases to their transaction mints
+- distinguish conviction refusal at a funded inception
+- bind the story inventory to the signed rival fixture
+- sign the distinct rival used by the booking comparison control
+- exercise reachable rival conflicts and measure inline writer data
+- the client fold's registry successor is output 0, as the Lean row orders it
+- bind theorem stories to the corrected system fixture
+- exercise refusal controls with their theorem sources
+- rebuild mutation subjects from their import closures
+- isolate authorization and booking observation controls
+- name the datum with key material no codec reads
+- regenerate the application rows
+- the client fold carries the registry's state pair and the evidence of a row is the Lean's flag
+- a booking's observation names exactly the requests it books
+- check all pending receipt fields through the datum codec
+- exercise the application pending-input read at each guard
+- witness a termination mint from public registry genesis
+- reword the booking test comments
+- require matching checkpoint and registry bond totals at registration
+- the application row vectors follow the booking model
+- bind the connected value vector to the booking time
+- exercise the spent-tip comparison on a witnessed rotation
+- distinguish booking and authorization mutations
+- bind consumer observations to the scoped system model
+- a registration is validated when it is booked
+- the Koios reads are checked against answers recorded from preprod
+- mutants that put a guard back at the fold and attack the pending-request invariant; a balanced witness of the client's fold
+- the mutant ledgers follow the booking, and a row isolates the registry's deposit floor
+- mutant campaign for the reader's status
+- trace and system fixtures for the key state and the deployment
+- commitment vectors for the key state and the deployment
+- commitment vectors for the conviction and the system steps
+- the consumer spec's module doc names the predicate it checks against
+- a journey that never hands the consumer a stage fails, and the journeys keep their titles
+- the consumer's context is read from the devnet's registry
+- the consumer example reads the checkpoints a registration, a freeze and a conviction leave
+- the checkpoint program's applied length and the identities page follow the release arm
+- a fourth party folds the termination
+- the termination journey prints the transactions it submits
+- the carrier refusal is tested at its boundary
+- execution units of the termination booking, the release and the terminating fold
+- termination booking, release and terminating fold rows
+- the second fold's rejection is exactly the failures of a consumed input
+- the journey reads the second fold's rejection as a whole set, and the pages tell the second-registration story
+- a second registration of a registered AID cannot be folded, and the identities page matches its derivation
+- the story bindings record the edited application source
+- the deploy entry examples wait for registry-aware deployment
+- the checkpoint's minimum ADA is one number for the validator, the observer and the application floors
+- the follower live leg waits for the follower to read the registry's active token
+- the bytes the deployed builders emit are pinned
+- checkpoints are recognised by the registry's active asset
+- mutation campaign for the initial state and the closed mint
+- mutation campaign for the checkpoint validator holding
+- classify the KERI application in the blueprint group census
+- the configuration parameters are naturals
+- isolate one guard per refusal in the application tests
+- specify creation of the registry configuration record
+- mutation campaign for KERI's application
+- checked vectors of the deposit intent
+- the holding carries the version 2 checkpoint datum
+- a checkpoint datum under outer constructor 0 is refused
+- a manifest of a generation without a premium parses as written
+- the advance observer's applied program pin follows the version 2 datum
+- a convicted checkpoint is no active checkpoint to any reader
+- a mint under the policy and a refund met by the convictor's own output are refused
+- the register evidence applies the premium
+- an observation of another input is refused for rotation, conviction and exit
+- registration evidence without signatures and keys the event lacks are refused
+- version 1 and pending refusals differ from the accepted transaction only in the input
+- the register-only checkpoint program writes and reads the version 2 datum
+- pin the second armed datum version to its previous encoding
+- feed each refused freeze shape as the previous validator accepted it
+- re-derive the compiled advance observer length
+- refuse the two-step freeze and the migration entry
+- re-derive the compiled observer sizes after the version 2 datum work
+- a version 2 checkpoint datum is not read as version 1
+- checked vectors of the checkpoint output's value
+- name the right theorem on the refused rows verdict tests
+- name the Lean theorem each datum decoder test exhibits
+- check that the built datum serialises to the row's bytes
+- vectors and properties for the version 2 checkpoint datum decoder
+- ckeri refuses close and reopen
+- connected run on the concrete identity bytes
+- vectors and checks for the concrete identity bytes
+- exclude the consumer spec from the version-remnant horizon
+- classify the consumer example and seeding policy
+- connected spec for the example consumer on a local chain
+- corpus replay and clause properties for the consumer predicate
+- RED semantic runner inventory without atom coverage
+- the stories' clauses reconciled with the Lean's decision sites, both ways
+- overflow at the bound, a fabricated violation per lamp, fork cells, replay-only and cold controls
+- distinctive story steps, the clause reconciliation table and the stories
+- fifteen story scenarios, the scenario gate and a minimal DOM
+- isolate S0 Blake3 reachability
+- wire live entitlement commitments
+- pend live freeze/convict stories on #271 entitlement wiring (#280)
+- cover both inventory uniqueness call sites
+- expose migration continuity gaps
+- close migration proof gaps
+- prove migration safety properties
+- prove bounty payees are unauthenticated at base
+- prove register deployment arity mismatch
+- reproduce the audit findings at the transaction boundary
+- freeze the checkpoint migration RED bundle
+- derive public guard from GHC export data
+- freeze the S262-1 RED proof bundle
+- observe the inline datum and the deferred-invariant disposition
+- complete non-degenerate entrypoint proof for the local write path
+- RED proof bundle for local write-path S240-1
+- prove CLI composition is absent
+- freeze advance close board migration proofs
+- give testPParams a real key deposit
+
+### Maintenance
+
+- open joint witness conformance work for #629
+- refresh consumer bindings for the reviewed Lean sources
+- pin cardano-tx-tools at the revision with signing and the donation
+- each rehearsal records the helpers and the environment it resolved
+- the one-output rehearsal lists settled transactions by identifier first
+- the rehearsal reads each settled transaction's funding and collateral from its bytes
+- the one-output rehearsal records the payer's outputs before each command and each transaction as the chain holds it
+- the rehearsal also shows the refused transaction, the closed window and the return
+- keep the protocol parameters of the epoch the rehearsal ended in
+- the rehearsal of the fold and its helpers live under scripts/local-chain
+- keep the protocol parameters of the rehearsal's chain
+- keep the chain's account of every transaction of the rehearsal
+- bind guard coverage to the regenerated corpus
+- the consumer bindings follow the restated registration theorems
+- the reviewed contracts, the story bindings and the registry checks follow the booking
+- remove the close capture script
+- repin Singular to merged public main
+- pin public Singular dependency to a84b2537
+- retire superseded lifecycle machine
+- open the validator-migration lane
+- add a PR description template (#275)
+- stamp the accepted local write tier tasks
+- correct the flake invocation census
+- define flake-lock enforcement contract
+- lock declared deployPreprod input (pre-existing main defect)
+- stamp Slice 4 tasks complete
+- stamp Slice 3 tasks complete
+- stamp Slice 2C and deposit-oracle tasks complete
+
 ## 0.4.0
 
 ### Added

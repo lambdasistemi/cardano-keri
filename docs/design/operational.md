@@ -30,6 +30,17 @@ Consequences:
 This is ordinary Cardano UTxO contention. It scales by identity rather than
 globally.
 
+
+```mermaid
+sequenceDiagram
+    participant P as V1 publisher
+    participant C as Cardano
+    participant W as V1 writer
+    P->>C: Publish reference scripts
+    C-->>P: Return output references for the manifest
+    W->>C: Spend the checkpoint using those references
+```
+
 ## Transaction and script size
 
 The protocol-11 development network uses:
@@ -142,8 +153,7 @@ refund right. Commercial relayers need an off-chain payment arrangement.
 
 ## Current deployment boundary
 
-The settled stories run on an ephemeral private development network. A
-production deployment still needs:
+Private development-network runs measure the local validator generation. The [September V1 preprod recording](../demos/preprod-v1-baseline.md) captures a public test-network registration and close under older scripts. A mainnet deployment still needs the following work.
 
 - final validator parameters and economic analysis;
 - durable reference-script publication;

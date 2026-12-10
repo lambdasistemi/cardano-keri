@@ -9,6 +9,7 @@ import Cardano.KERI.AID.Checkpoint.Advance (
  )
 import Cardano.KERI.AID.Checkpoint.Datum (
     KeyStateView (..),
+    spellingOfView,
  )
 import Cardano.KERI.AID.Checkpoint.Registration (
     DeploymentContext (..),
@@ -16,13 +17,15 @@ import Cardano.KERI.AID.Checkpoint.Registration (
     registrationPredicate,
  )
 import Cardano.KERI.AID.Checkpoint.Threshold (Threshold (..))
-import Cardano.KERI.Deployment.CLI (registerPreflight)
 import Cardano.KERI.Deployment.KEL (
     InceptionExport (..),
     RotationExport (..),
+    StreamEvent (..),
+    jointRotationOverWriter,
     parseInceptionExport,
-    parseIndexedSignatureLines,
     parseRotationExport,
+    replayJointWriter,
+    streamEvents,
  )
 import Data.ByteString qualified as BS
 import Data.Either (isLeft)
@@ -62,25 +65,29 @@ spec =
                 `shouldSatisfyLength` 3
             predicateAccepts parsed
 
-        it "refuses witnessed registration until explicitly acknowledged" $ do
-            parsed <- load "kli-export-2-of-5.cesr"
-            registerPreflight "preprod" 1 False False 0 [] parsed
-                `shouldSatisfy` isLeft
-            registerPreflight "preprod" 1 True False 0 [] parsed
-                `shouldBe` Right ()
+        it "reads the controlled handover exported with removed-witness receipt couples" $ do
+            path <- getDataFileName "deployment-test/fixtures/keripy-joint-handover.cesr"
+            stream <- BS.readFile path
+            fmap (map (length . streamReceipts)) (streamEvents stream) `shouldBe` Right [5, 1, 3]
+            fmap (map (length . streamReceiptCouples)) (streamEvents stream) `shouldBe` Right [0, 4, 0]
 
-        it "refuses duplicate, ambiguous, and non-preprod registration" $ do
-            parsed <- load "kli-export-single.cesr"
-            registerPreflight "preprod" 1 False False 1 [] parsed
-                `shouldSatisfy` isLeft
-            registerPreflight "preprod" 1 False False 2 [] parsed
-                `shouldSatisfy` isLeft
-            registerPreflight "preprod" 1 False True 1 [] parsed
-                `shouldBe` Right ()
-            registerPreflight "preprod" 1 False True 2 [] parsed
-                `shouldBe` Right ()
-            registerPreflight "preview" 2 False False 0 [] parsed
-                `shouldSatisfy` isLeft
+        it "qualifies a full keripy handover and advances using the replacement roster" $ do
+            path <- getDataFileName "deployment-test/fixtures/keripy-joint-handover.cesr"
+            bytes <- BS.readFile path
+            events <- either fail pure (streamEvents bytes)
+            case events of
+                [opening, handover, second] -> do
+                    let writer = [streamRaw opening, streamRaw handover]
+                    start <- either (fail . show) pure (replayJointWriter 1 [streamRaw opening] events)
+                    first <- either (fail . show) pure (jointRotationOverWriter 1 start [streamRaw opening] bytes)
+                    map fst (rotationOutgoingReceipts first) `shouldBe` [0, 1, 2, 3]
+                    next <- either (fail . show) pure (jointRotationOverWriter 1 (rotationDatum first) writer bytes)
+                    map fst (rotationOutgoingReceipts next) `shouldBe` [0, 1, 2]
+                    fmap cdNativeSn (replayJointWriter 1 (writer <> [streamRaw second]) events) `shouldBe` Right 2
+                    let missing = handover{streamReceiptCouples = []}
+                    replayJointWriter 1 writer [opening, missing, second] `shouldSatisfy` isLeft
+                    replayJointWriter 1 writer [opening, second] `shouldSatisfy` isLeft
+                _ -> expectationFailure "expected the inception and two rotations"
 
         describe "witnessed rotation" $ do
             it "consumes the second message from a genuine keripy 1.3.5 export" $ do
@@ -99,36 +106,8 @@ spec =
                 aeWitReceipts (rotationEvidence parsed) `shouldSatisfyLength` 3
                 aeWitCut (rotationEvidence parsed) `shouldSatisfyLength` 0
                 aeWitAdd (rotationEvidence parsed) `shouldSatisfyLength` 0
-                fieldAt
-                    (aeEventBytes $ rotationEvidence parsed)
-                    (aeOffT $ rotationEvidence parsed)
-                    3
-                    `shouldBe` "rot"
-                fieldAt
-                    (aeEventBytes $ rotationEvidence parsed)
-                    (aeOffI $ rotationEvidence parsed)
-                    44
+                BS.take 44 (BS.drop 91 (aeEventBytes $ rotationEvidence parsed))
                     `shouldBe` "EDujsIfURabzXyyBulukdlPkG_BX9d4px6VEQFMd33zT"
-
-            it "decodes bare indexed CESR controller-signature lines" $ do
-                path <-
-                    getDataFileName
-                        "deployment-test/fixtures/kli-export-2-of-5-rotation.cesr"
-                bytes <- BS.readFile path
-                let afterCounter =
-                        BS.drop 4 $
-                            snd $
-                                BS.breakSubstring "-AAFA" bytes
-                    token = BS.take 88 afterCounter
-                signatures <-
-                    either
-                        fail
-                        pure
-                        (parseIndexedSignatureLines $ token <> "\n")
-                map fst signatures `shouldBe` [0]
-                map (BS.length . snd) signatures `shouldBe` [64]
-                parseIndexedSignatureLines ("1. " <> token)
-                    `shouldSatisfy` isLeft
 
 load :: FilePath -> IO InceptionExport
 load name = do
@@ -148,9 +127,6 @@ loadRotation name = do
         pure
         (parseRotationExport bytes)
 
-fieldAt :: BS.ByteString -> Int -> Int -> BS.ByteString
-fieldAt bytes offset size = BS.take size (BS.drop offset bytes)
-
 predicateAccepts :: InceptionExport -> IO ()
 predicateAccepts parsed =
     registrationPredicate
@@ -159,6 +135,7 @@ predicateAccepts parsed =
             , dcDReg = 1_000_000_000
             }
         (inceptionDatum parsed)
+        (spellingOfView (inceptionDatum parsed))
         1_007_000_000
         (inceptionEvidence parsed)
         `shouldBe` Right ()

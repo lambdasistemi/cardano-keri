@@ -1,4 +1,5 @@
-import CardanoKeri.CheckpointEventHistory
+import CardanoKeri.WitnessPolicy
+import CardanoKeri.InceptionPrefixOpening
 import CardanoKeri.Registry
 
 /-! Checkpoint lifecycle: alive until convicted, then explicit pending termination.
@@ -18,8 +19,8 @@ abbrev Value := Nat
 
 abbrev AID := Nat
 
-/-- The deployer fixes the two positive bonds, relay premium and waiting time
-when publishing the checkpoint validator. Booking checks the locked bonds and
+/-- The release fixes the two positive bonds, relay premium and waiting time
+of its checkpoint validator. Booking checks the locked bonds and
 pool, checkpoint spends account for them, and the consuming party checks age
 with the validity time of its consuming transaction. -/
 structure Params where
@@ -33,6 +34,7 @@ structure Params where
   W : Nat
   hD : 0 < D
   hB : 0 < B
+  deriving DecidableEq
 
 inductive BondOp where
   | keep
@@ -41,14 +43,14 @@ inductive BondOp where
 
 /-- Evidence at one checkpoint spend. For keep, deposit and freeze, the party
 relaying the later rotation supplies its public event, signatures and receipts
-to the checkpoint observer. For deposit, the controller additionally signs the
+to the advance minting policy. For deposit, the controller additionally signs the
 spend-bound intent with the successor keys. For poison, the controller presents
 the current-key quorum in the modeled poison spend. For conviction, the
 convictor presents one rival. The conviction mint checks it against the
 previous commitments carried in the spent tip. The separate two-event read serves the KERI conformance question. -/
 structure Env where
 
-  rotationTo : Epoch → Seq → Seq → Bool
+  advanceReads : Attestation.AdvanceReads
 
   -- The keys of epoch `e` signed the deposit of the rotation that opens `e`.
   depositAuthorized : Epoch → Bool
@@ -58,7 +60,7 @@ structure Env where
   -- The conviction mint decodes the spent active datum and the rival in
   -- the same checkpoint transaction. Signature verification is a primitive.
   presentedSpend : Epoch → Seq → Option Registry.Conviction := fun _ _ => none
-  attestationMinted : Registry.Conviction → Bool := fun _ => false
+  convictionReads : Attestation.ConvictionReads
   keyReads : KeyReads := ⟨fun _ => none, fun _ => none⟩
 
   -- A history reader can independently evaluate the KERI two-event definition.
@@ -66,11 +68,18 @@ structure Env where
 
   convictionRival : Epoch → Seq → Option CardanoKeri.Duplicity.SignedEvent
 
-  -- The registration observer reads the identified inception from the event
-  -- and datum admitted at booking. The advance observer reads the signed
+  -- The booking policy reads the identified inception from the event
+  -- and datum admitted at booking. The advance policy reads the signed
   -- rotation presented for the spent identifier and the proposed successor.
-  inceptionWriter : AID → Nat → Option (Duplicity.SignedEvent × List Nat) := fun _ _ => none
+  inceptionBytes : AID → Nat → Option (List UInt8) := fun _ _ => none
+  inceptionOpening : Application.InceptionPrefix.OpeningReads := {}
   rotationWriter : AID → Epoch → Seq → Seq → Option Duplicity.SignedEvent := fun _ _ _ _ => none
+
+def Env.rotationTo (env : Env) := env.advanceReads.attested .advance
+def Env.freezeTo (env : Env) := env.advanceReads.attested .freeze
+
+def Env.attestationMinted (env : Env) (observed : Registry.Conviction) : Bool :=
+  env.convictionReads.attested observed.output
 
 /-- The convictor mints the attestation in this transaction for this
 specific output and claim. A held or previously burned token supplies no mint. -/
@@ -88,13 +97,35 @@ def Env.comparison (env : Env) (epoch : Epoch) (sn : Seq) :=
   (env.convictionSpend epoch sn).map Registry.Conviction.comparison
 
 def Env.initialHistory (env : Env) (aid : AID) (datum : Option Nat) : Option EventHistory :=
-  match datum with
-  | none => none
-  | some raw => match env.inceptionWriter aid raw with
-    | none => none
-    | some (event, witnesses) =>
-      let history := EventHistory.inception event witnesses
-      if history.authenticated aid then some history else none
+  do
+    let raw ← datum
+    let bytes ← env.inceptionBytes aid raw
+    let e ← env.inceptionOpening.decodeEvidence bytes
+    let k ← Application.InceptionPrefix.kindOf env.inceptionOpening.prefixCode aid
+    if env.inceptionOpening.accepts bytes aid e k then return .inception e.signed e.witnesses
+    else none
+
+/-- Given an installed registration writer, opening its booked datum recovers
+the bytes, the signed inception and the public prefix check on those bytes. -/
+theorem Env.initialHistory_opening {env : Env} {aid datum history}
+    (installed : env.initialHistory aid datum = some history) :
+    ∃ raw bytes e k, datum = some raw ∧ env.inceptionBytes aid raw = some bytes ∧
+      env.inceptionOpening.decodeEvidence bytes = some e ∧
+      Application.InceptionPrefix.kindOf env.inceptionOpening.prefixCode aid = some k ∧
+      inceptionWrites aid e.signed e.witnesses = true ∧
+      env.inceptionOpening.binding bytes aid e k = true ∧ history = .inception e.signed e.witnesses := by
+  cases datum with
+  | none => simp [Env.initialHistory] at installed
+  | some raw =>
+    cases hb : env.inceptionBytes aid raw <;> simp [Env.initialHistory, hb] at installed
+    rename_i bytes
+    cases he : env.inceptionOpening.decodeEvidence bytes <;> simp [he] at installed
+    rename_i e
+    cases hk : Application.InceptionPrefix.kindOf env.inceptionOpening.prefixCode aid <;>
+      simp [hk] at installed
+    rename_i k
+    have fields := Bool.and_eq_true_iff.mp installed.1
+    exact ⟨raw, bytes, e, k, rfl, hb, he, rfl, fields.1, fields.2, installed.2.symm⟩
 
 /-- The checkpoint spend selects its identifier before consulting any evidence.
 A rotation relayer or a hunter supplies the witnessed event for that identifier.
@@ -111,9 +142,9 @@ def Env.duplicityAt (env : Env) (epoch : Epoch) (sn : Seq) : Bool :=
 def Env.acceptsRival (env : Env) (epoch : Epoch) (sn : Seq) : Bool :=
   ((env.comparison epoch sn).map (fun c => c.acceptsAt epoch sn)).getD false
 
-/-- The commitment binds the decoded observer evidence for one rival. The
+/-- The commitment binds the decoded conviction evidence for one rival. The
 wire offsets and canonical encoding of the complete evidence digest are
-technical representation obligations of the enforcement observer. -/
+technical representation obligations of the enforcement policy. -/
 abbrev Evidence := CheckpointConviction.Rival
 
 def Env.evidenceAt (env : Env) (aid : AID) (epoch : Epoch) (sn : Seq) : Option Evidence := do
@@ -352,7 +383,7 @@ inductive Step (p : Params) (env : Env) : Action → Slot → State → Flow →
       Step p env .poison now (.present l) {} (.present { l with poisoned := true })
 
   | freeze {l : Live} (now : Slot) (sn' : Seq) (payee : Addr)
-      (hev : env.rotationTo l.epoch l.sn sn' = true) (hsn : l.sn < sn')
+      (hev : env.freezeTo l.epoch l.sn sn' = true) (hsn : l.sn < sn')
       (hpool : l.pool < p.P) (hb : l.frozen = false) (hclean : l.poisoned = false) :
       Step p env (.freeze sn' payee) now (.present l)
         { hunter := some { addr := payee, b := p.B } }
@@ -405,7 +436,7 @@ def stepFn (p : Params) (env : Env) (a : Action) (now : Slot) (s : State) : Opti
         some ({}, .present { l with poisoned := true })
       else none
   | .freeze sn' payee, .present l =>
-      if env.rotationTo l.epoch l.sn sn' = true ∧ l.sn < sn' ∧ l.pool < p.P ∧ l.frozen = false ∧
+      if env.freezeTo l.epoch l.sn sn' = true ∧ l.sn < sn' ∧ l.pool < p.P ∧ l.frozen = false ∧
          l.poisoned = false then
         some ({ hunter := some { addr := payee, b := p.B } }, .present { l with frozen := true })
       else none
@@ -510,6 +541,8 @@ structure PendingAssociation where
 -- These associations are model state, not data chosen at completion. A system
 -- is one deployment, named by `deployment`.
 structure Sys where
+  /- Creation fixes this field. Abandoned fixtures retain their original semantics. -/
+  witnessProfile : WitnessProfile := .abandoned
   deployment : Deployment
   leaves : AID → Leaf
   states : AID → State
@@ -522,8 +555,8 @@ structure Sys where
   -- Historical observation of the producing spend while the carrier is pending.
   convictions : AID → Option Registry.Conviction := fun _ => none
 
-def Sys.init (d : Deployment) : Sys :=
-  { deployment := d, leaves := fun _ => .absent, states := fun _ => .absent,
+def Sys.init (d : Deployment) (profile : WitnessProfile := .abandoned) : Sys :=
+  { witnessProfile := profile, deployment := d, leaves := fun _ => .absent, states := fun _ => .absent,
     origins := fun _ => none, pending := fun _ => none, commitments := fun _ => none, writers := fun _ => none }
 
 /-- Only a live checkpoint exposes establishment data. The retained writer
@@ -597,6 +630,14 @@ instance (p : Params) (rp : CardanoKeri.Registry.Params) (b : Singular.Registrat
     (now : Slot) (refund : Addr) (pool : Value) : Decidable (BookedFacts p rp b now refund pool) :=
   inferInstanceAs (Decidable (_ ∧ _ ∧ _ ∧ _))
 
+def Sys.initialHistory (s : Sys) (env : Env) (aid : AID) (datum : Option Nat) : Option EventHistory :=
+  (env.initialHistory aid datum).filter (s.witnessProfile.inception aid)
+
+/-- Given an installed inception, the booking datum also passed the ordinary opening. -/
+theorem Sys.initialHistory_opened {s : Sys} {env aid datum h}
+    (ok : s.initialHistory env aid datum = some h) : env.initialHistory aid datum = some h :=
+  (Option.filter_eq_some_iff.mp ok).1
+
 -- Registration is the only event that creates an origin. Existing ordinary
 -- local operations preserve the already stored origin/pending map.
 def RegistrationEvent (p : Params) (env : SystemEnv) (s s' : Sys) : Prop :=
@@ -606,7 +647,7 @@ def RegistrationEvent (p : Params) (env : SystemEnv) (s s' : Sys) : Prop :=
     s.leaves aid = .absent ∧ s.origins aid = none ∧
     Step p (env aid) (.register refund pool0) now (s.states aid) f st ∧
     DeliveredOrigin receipt b aid origin ∧ (BookedFacts p rp b now refund pool0 ∧
-      (env aid).initialHistory aid b.request.datum = some origin.inception) ∧
+      s.initialHistory (env aid) aid b.request.datum = some origin.inception) ∧
     s' = s.installOrigin aid st origin
 
 /-- Given a system registration, when its delivered holding is installed, then
@@ -627,6 +668,23 @@ theorem registration_installs_booked_facts {p : Params} {env : SystemEnv} {s s' 
   cases step
   exact ⟨aid, origin, rp, re, cfg, receipt, booking, ⟨0, 0, false, false, now, refund, pool, false⟩, delivered,
     by simp [Sys.installOrigin], by simp [Sys.installOrigin, Sys.set], facts.1⟩
+
+/-- Given a system registration, when the delivered origin is installed and
+its public identifier is basic, its recorded inception has that sole signing
+key and numeric signing threshold one. -/
+theorem registration_basic_sole_key {p env s s'} (event : RegistrationEvent p env s s') :
+    ∃ aid origin, s.origins aid = none ∧ s'.origins aid = some origin ∧
+      ∀ transferable, Application.InceptionPrefix.kindOf (env aid).inceptionOpening.prefixCode aid =
+        some (.basic transferable) → origin.inception.writer.event.keys = [aid] ∧
+          origin.inception.writer.event.threshold = .count 1 := by
+  obtain ⟨aid, _, _, _, _, st, _, _, _, _, _, origin, _, fresh, _, _, facts, rfl⟩ := event
+  obtain ⟨_, _, e, k, _, _, _, kind, _, bound, history⟩ := Env.initialHistory_opening (Sys.initialHistory_opened facts.2)
+  refine ⟨aid, origin, fresh, by simp [Sys.installOrigin], ?_⟩
+  intro transferable basic
+  rw [basic] at kind
+  cases kind
+  simp [Application.InceptionPrefix.OpeningReads.binding] at bound
+  simpa [history, EventHistory.writer] using bound.1
 
 /-- The commitment an action reveals: a conviction reveals the one it carries. -/
 def Action.revealed : Action → Option Commitment
@@ -681,7 +739,7 @@ def Sys.rotationHistory (s : Sys) (env : Env) (aid : AID) (sn : Seq) : Option Ev
     match env.rotationWriter aid live.epoch live.sn sn with
     | some event =>
       if previous.epoch == live.epoch && previous.writer.event.sn == live.sn &&
-          event.event.sn == sn && Duplicity.rotationValid previous.datum.commitments event then
+          event.event.sn == sn && s.witnessProfile.rotation previous.datum.commitments event then
         some (.rotation previous event)
       else none
     | none => none
@@ -708,18 +766,23 @@ def Sys.localWriter (s : Sys) (env : Env) (aid : AID) : Action → Option (Optio
 
 -- A local step of one checkpoint. A conviction also reveals its commitment in
 -- the same transaction: the commitment must be open, and its marker is burnt.
-def LocalEvent (p : Params) (env : SystemEnv) (s s' : Sys) : Prop :=
-  ∃ (aid : AID) (a : Action) (now : Slot) (f : Flow) (st : State),
+def LocalEventAt (p : Params) (env : SystemEnv) (s s' : Sys) (aid : AID) (a : Action) (now : Slot) : Prop :=
+  ∃ (f : Flow) (st : State),
     (∀ refund pool0, a ≠ .register refund pool0) ∧
     Step p (env aid) a now (s.states aid) f st ∧
     (s.revealOpen aid a ∧ (s.localWriter (env aid) aid a).isSome = true) ∧
     s' = (s.set aid st (s.localWriter (env aid) aid a).join (st.producingSpend (env aid))).retireRevealed a
 
+def LocalEvent (p : Params) (env : SystemEnv) (s s' : Sys) : Prop :=
+  ∃ aid a now, LocalEventAt p env s s' aid a now
+
 /-- The identity and key-state evidence required by a local action. A deposit
 uses the keys of the new epoch. Freeze, like keep, relays a witnessed rotation. -/
 def Action.authorizedFor (a : Action) (env : SystemEnv) (aid : AID) (s : State) : Prop :=
   match a, s with
-  | .rotate target .keep _, .present l | .freeze target _, .present l =>
+  | .freeze target _, .present l =>
+    (env aid).freezeTo l.epoch l.sn target = true
+  | .rotate target .keep _, .present l =>
     (env aid).rotationTo l.epoch l.sn target = true
   | .rotate target .deposit _, .present l =>
     (env aid).rotationTo l.epoch l.sn target = true ∧
@@ -752,18 +815,24 @@ def OpenEvent (s s' : Sys) : Prop :=
 
 /-- Revealing a commitment without a conviction, inside its window: the payee
 signs and takes the deposit back. -/
-def RevealEvent (s s' : Sys) : Prop :=
-  ∃ (c : Commitment) (now : Slot), s.commitments c.marker = some c ∧
+def RevealEventAt (s s' : Sys) (c : Commitment) (now : Slot) : Prop :=
+  s.commitments c.marker = some c ∧
     c.eligibleAfter ≤ now ∧ now ≤ c.expiresAt ∧ s' = s.retire c.marker
+
+def RevealEvent (s s' : Sys) : Prop :=
+  ∃ c now, RevealEventAt s s' c now
 
 /-- Sweeping an expired commitment: strictly after its window, whoever signs takes
 the deposit, and no checkpoint is touched. -/
-def SweepEvent (s s' : Sys) : Prop :=
-  ∃ (c : Commitment) (now : Slot), s.commitments c.marker = some c ∧
+def SweepEventAt (s s' : Sys) (c : Commitment) (now : Slot) : Prop :=
+  s.commitments c.marker = some c ∧
     c.expiresAt < now ∧ s' = s.retire c.marker
 
+def SweepEvent (s s' : Sys) : Prop :=
+  ∃ c now, SweepEventAt s s' c now
+
 /-- A certificate presents two projections of the earlier spend. Compare their
-ledger outpoint and full observer evidence before associating the histories.
+ledger outpoint and full conviction evidence before associating the histories.
 The termination mint itself only spends the named pending output. -/
 def bookingSharesConviction (s : Sys) (aid : AID) (origin : Origin) (ref : Singular.OutRef) : Bool :=
   match s.convictions aid with
@@ -820,8 +889,24 @@ inductive SysStep (p : Params) (env : SystemEnv) : Sys → Sys → Prop where
   | reveal {s s' : Sys} : RevealEvent s s' → SysStep p env s s'
   | sweep {s s' : Sys} : SweepEvent s s' → SysStep p env s s'
 
+/-- Given any certificate edge, the next state keeps the deployment and its
+creation-time witness profile, including when a commitment is revealed. -/
+theorem SysStep.registry_preserved {p env s t} (step : SysStep p env s t) :
+    t.deployment = s.deployment ∧ t.witnessProfile = s.witnessProfile := by
+  cases step with
+  | register ev => obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, rfl⟩ := ev; exact ⟨rfl, rfl⟩
+  | «local» ev =>
+    obtain ⟨_, action, _, _, _, _, _, _, rfl⟩ := ev
+    unfold Sys.retireRevealed
+    cases action.revealed <;> exact ⟨rfl, rfl⟩
+  | book ev => obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, rfl⟩ := ev; exact ⟨rfl, rfl⟩
+  | complete ev => obtain ⟨_, _, _, _, rfl⟩ := ev; exact ⟨rfl, rfl⟩
+  | openCommitment ev => obtain ⟨_, _, _, rfl⟩ := ev; exact ⟨rfl, rfl⟩
+  | reveal ev => obtain ⟨_, _, _, _, _, rfl⟩ := ev; exact ⟨rfl, rfl⟩
+  | sweep ev => obtain ⟨_, _, _, _, rfl⟩ := ev; exact ⟨rfl, rfl⟩
+
 inductive SysReach (p : Params) (env : SystemEnv) : Sys → Prop where
-  | init (d : Deployment) : SysReach p env (Sys.init d)
+  | init (d : Deployment) (profile : WitnessProfile := .abandoned) : SysReach p env (Sys.init d profile)
   | step {s s' : Sys} : SysReach p env s → SysStep p env s s' → SysReach p env s'
 
 end CardanoKeri.Checkpoint

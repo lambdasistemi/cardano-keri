@@ -113,7 +113,7 @@ provider=(--koios-url "$URL" --network-time "$TIME_DIR")
 
 # ---- 1. deploy and book ---------------------------------------------------------------------------
 cd "$WORK"
-"$CKERI" registry deploy "${common[@]}" "${provider[@]}" --funding-address "$BOOKER" --vault "$WORK/booker.vault" \
+"$CKERI" registry deploy --max-equivocators 1 "${common[@]}" "${provider[@]}" --funding-address "$BOOKER" --vault "$WORK/booker.vault" \
     --release-identity-out "$WORK/release-identity.json" --reference-record-out "$WORK/reference-outputs.json" \
     --registration-cost 1000000 --minimum-tip 500000 --process-time 90000 --booking-width 5000 \
     --deposit 1000000000 --freeze-bond 5000000 --premium 2000000 --minimum-ada 2000000 --termination-carrier 1500000 \
@@ -127,7 +127,7 @@ book() { # book <name> <export> -> prints the booking output
         --kli-export "$FIXTURES/$2" >"$WORK/register-$1.out" 2>"$WORK/register-$1.err" || fail "registry register $1 (see register-$1.err)"
     sed -n 's/^booking-output: //p' "$WORK/register-$1.out"
 }
-REQUEST_A=$(book single kli-export-single.cesr)
+REQUEST_A=$(book handover keripy-joint-handover.cesr)
 REQUEST_B=$(book multi kli-export-2-of-5.cesr)
 [[ -n "$REQUEST_A" && -n "$REQUEST_B" ]] || fail "register reported no booking output"
 log "ok: booked $REQUEST_A and $REQUEST_B"
@@ -219,14 +219,14 @@ log "ok: exclusion control: a transaction the node refused is not in the public 
 # A request whose deadline has passed is out of time: the named fold refuses it from the provider's tip alone,
 # before anything is signed, and the return, which is for exactly that case, pays the refund. A registry of its own
 # holds the request, so that no key of the first registry stands in the way of the window being what refuses it.
-"$CKERI" registry deploy "${common[@]}" "${provider[@]}" --funding-address "$BOOKER" --vault "$WORK/booker.vault" \
+"$CKERI" registry deploy --max-equivocators 1 "${common[@]}" "${provider[@]}" --funding-address "$BOOKER" --vault "$WORK/booker.vault" \
     --release-identity-out "$WORK/release-identity-2.json" --reference-record-out "$WORK/reference-outputs-2.json" \
     --registration-cost 1000000 --minimum-tip 500000 --process-time 90000 --booking-width 5000 \
     --deposit 1000000000 --freeze-bond 5000000 --premium 2000000 --minimum-ada 2000000 --termination-carrier 1500000 \
     >"$WORK/deploy-2.out" 2>"$WORK/deploy-2.err" || fail "the second registry's deploy (deploy-2.err)"
 "$CKERI" registry register "${common[@]}" "${provider[@]}" --funding-address "$BOOKER" --vault "$WORK/booker.vault" \
     --release-identity "$WORK/release-identity-2.json" --reference-record "$WORK/reference-outputs-2.json" \
-    --kli-export "$FIXTURES/kli-export-single.cesr" >"$WORK/register-closed.out" 2>"$WORK/register-closed.err" || fail "the booking of the request that will be out of time (register-closed.err)"
+    --kli-export "$FIXTURES/keripy-joint-handover.cesr" >"$WORK/register-closed.out" 2>"$WORK/register-closed.err" || fail "the booking of the request that will be out of time (register-closed.err)"
 REQUEST_C=$(sed -n 's/^booking-output: //p' "$WORK/register-closed.out")
 [[ -n "$REQUEST_C" ]] || fail "register reported no booking output for the request to be returned"
 log "ok: booked $REQUEST_C in a second registry; its deadline is ninety seconds on"

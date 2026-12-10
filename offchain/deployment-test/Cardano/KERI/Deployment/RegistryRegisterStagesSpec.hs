@@ -13,11 +13,11 @@ evaluator named and attributes it to no policy the command cannot know it to be.
 module Cardano.KERI.Deployment.RegistryRegisterStagesSpec (spec) where
 
 import Cardano.Crypto.Hash (hashFromBytes)
+import Cardano.KERI.Deployment.Registry.Chain (Observation (..), Refusal (..), RegistryRuntime (..), SubmitError (..))
+import Cardano.KERI.Deployment.Registry.Command.Register (renderRegisterFailure)
+import Cardano.KERI.Deployment.Registry.Register
 import Cardano.KERI.Deployment.RegistryBookingChain
-import Cardano.KERI.Deployment.RegistryBookingCommand (renderRegisterFailure)
-import Cardano.KERI.Deployment.RegistryChain (Observation (..), Refusal (..), RegistryRuntime (..), SubmitError (..))
 import Cardano.KERI.Deployment.RegistryDeploySpec (Faults (..), noFaults)
-import Cardano.KERI.Deployment.RegistryRegister
 import Cardano.KERI.Deployment.TransactionRuntime (renderTransactionId, transactionId)
 import Cardano.Ledger.Alonzo.Plutus.Evaluate (TransactionScriptFailure (UnknownTxIn))
 import Cardano.Ledger.Alonzo.Scripts (AsIx (..))
@@ -113,6 +113,6 @@ spec = describe "#559 what register says of the stage it stopped at" $ around_ w
                     message `shouldSatisfy` (("minting purpose " <> show purpose <> ":") `isInfixOf`)
                     let said = renderRegisterFailure failure
                     said `shouldSatisfy` any (("minting purpose " <> show purpose <> ":") `isInfixOf`)
-                    said `shouldSatisfy` any ("the node's evaluation refused the booking" `isInfixOf`)
+                    said `shouldSatisfy` any ("the local evaluation refused the booking" `isInfixOf`)
                     said `shouldSatisfy` (not . any ("the application's" `isInfixOf`))
                 other -> expectationFailure ("not an evaluation refusal after the premint: " <> show other)

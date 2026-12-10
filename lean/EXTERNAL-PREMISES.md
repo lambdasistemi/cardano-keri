@@ -4,14 +4,14 @@ A theorem about an accepted transaction can depend on evidence that Lean treats 
 
 | Model input | Who uses it and where |
 | --- | --- |
-| `Application.Env.inception` and `Registry.Env.inception` | The controller presents the inception event with signatures and receipts in the registration booking. The application mint admits the initial datum before issuing its approval. The Singular folder reads that approval and the public holding instructions. |
+| Booking attestation in the application and registry | The controller presents the inception event with signatures and receipts in the registration booking. The booking evidence policy checks these in the controller’s booking transaction. The application mint requires its +1 asset for the request index, initial datum and committed deposit before issuing the approval. The Singular folder reads that approval and the public holding instructions. |
 | `Application.Interpretation.hash`, `code`, `keyOf` | Genesis derives the registry identity from the deployer's seed. The application mint derives approval names during booking and their burns during processing or return. Each policy computes its names over the transaction's preimages. |
 | `decode`, `decodeConfiguration`, `decodeCheckpoint`, `refundTo` | The controller's booking mint decodes the request, referenced configuration and initial datum, including the refund address. At termination booking the booker spends the pending holding and the policy reads its key. The folder and returner spend public requests and the application verifies their outputs. |
-| `Registry.Params` and `Checkpoint.Params` | The deployer fixes the amounts in the published scripts. Registration checks both positive checkpoint bonds, the carrier, the chosen pool and the minimum tip. Termination booking checks the smaller request carrier and its funding. A relay or freeze spends the checkpoint under the premium and bond schedule. The relying party's consuming transaction checks the waiting period against its validity time. Positivity and funding bounds restrict the modeled deployment. |
-| `SystemEnv`, local `rotationTo` | The party submitting a keep or deposit rotation, or a hunter submitting a freeze, supplies the later witnessed rotation for the identifier of the input. The checkpoint observer checks its event, controller signatures and witness receipts. Public witnesses are a source the submitting party may consult itself. |
-| `depositAuthorized`, `Observed`, `ReadsDeposit`, `Verify` | The scoped lifecycle lookup is a Boolean. Its concrete correspondence is a hypothesis of `ReadsDeposit`. At the deposit spend the successor keys sign the deposit intent. The observer derives the identifier, spent reference, network, policy, sequence, epoch and amount from the transaction and validates the indexed signatures. The transfer-refusal theorem requires an actual contributing signature and its stated threshold assumptions. |
+| `Registry.Params` and `Checkpoint.Params` | The release fixes the checkpoint amounts and waiting period. The registry creator writes the minimum tip in the configuration at genesis. Registration and termination bookings read that authenticated configuration by reference. The creator's deployment checks that the termination carrier plus this tip fits in the pending checkpoint before building genesis (`RegistryDeploy.refuseTerms`, `Registry.deriveFoundation`). Any later booker can check this funding premise from the configuration and the applied release amounts. No validator enforces the bound. The configuration mint does not receive the carrier amounts. The funded reap decomposition assumes the bound. |
+| `SystemEnv`, local `rotationTo` | The party submitting a keep or deposit rotation, or a hunter submitting a freeze, supplies the later witnessed rotation for the identifier of the input. The advance policy checks the event, controller signatures and witness receipts in that spend. Keep and deposit require the same advance-kind asset for the spent output. Freeze requires the freeze kind under the same policy. Public witnesses are a source the submitting party may consult itself. |
+| `depositAuthorized`, `Observed`, `ReadsDeposit`, `Verify` | The scoped lifecycle lookup is a Boolean. Its concrete correspondence is a hypothesis of `ReadsDeposit`. At the deposit spend the successor keys sign the deposit intent. The checkpoint spending script verifies these signatures separately from the advance policy. A valid advance token alone cannot authorize a deposit. The checkpoint spending script derives the identifier, spent reference, network, policy, sequence, epoch and amount from the transaction and validates the indexed signatures. The transfer-refusal theorem requires an actual contributing signature and its stated threshold assumptions. |
 | `quorum` for poison | The scoped lifecycle lookup is a Boolean. In the modeled poison spend the controller presents the current-key quorum for the spent identifier. The current validator has no poison spend. |
-| Conviction inputs and `attestationMinted` | The convictor presents one signed rival and mints the conviction attestation in the transaction spending the checkpoint. The checkpoint policy requires the mint for the conviction kind, its script and the specific output and claim of this spend (#576). The ledger supplies the mint observation. The two environments select that observation by its transaction and output index. The signature results, key-digest openings, binding to complete event bytes and authentication of the spent writer are technical inputs. The predicate checks the rival’s own signing and receipt rules against the previous commitments carried in the spent datum. |
+| Conviction enforcement and entitlement | The convictor supplies the signed rival and the mature commitment in the transaction spending the checkpoint. The enforcement policy verifies the rival and the entitlement policy verifies the reservation. The checkpoint requires +1 under each distinct policy, with the conviction kind, its relying script and the spent input reference. The custody history binds the decoded read for the indexed pending output to the actual spend's input, script and mint. |
 | Commitment opening and reveal | The opener submits the marker, bounded opening interval, deposit and commitment. The commitment program checks the opening. The revealer supplies the opening data and nonce, signs and presents the commitment input, and the conviction transaction checks the applicable window and bindings. An expired commitment is spent by the sweeper. |
 | Application deployment and public transaction views | The deployer publishes the release, seed and configuration. The controller, folder or returner submits its own funding and transaction. The ledger supplies spent and referenced outputs, validity bounds, mint, fee, donation and signatures to the validators. For the fold income result, the folder's ordinary input and output destinations must actually satisfy the named routing hypotheses. |
 | Consumer context, interpretation and environment | At a consuming transaction the relying contract fixes the network, release, registry seed, AID and checkpoint credential, derives the asset and checks the reference output and decoded datum. For an independent read there is no transaction. The reader must authenticate the expected deployment, resolve its chain view and apply its own freshness requirement. |
@@ -19,24 +19,56 @@ A theorem about an accepted transaction can depend on evidence that Lean treats 
 | Realized checkpoint inputs and public history | The termination booker consumes the pending carrier. A theorem about what preceded it requires the reader to establish that the input belongs to the proved history. Receipt replay checks the supplied prefix and actual model steps. It cannot establish the completeness or freshness of a provider's ledger view. |
 | Seal walk, TEL digest, delegation event digest and credential policy | In the statements models the presenter supplies the event and receipts for the consuming seal walk. A delegation certificate minter supplies the child event and the approval walk. At credential admission the presenter supplies the chain and seal walks, and the verifier supplies its root, schemas, link predicates, depth, witness floor and freshness policy. A relying-party read has no transaction and the reader establishes this context independently. |
 
-The registration observer reads the signed inception and initial witness list from
+The booking evidence policy reads the signed inception and initial witness list from
 the same admitted datum. `Env.inceptionWriter aid datum` models that joint read
-(`checkpoint/observer.ak` 65–111 and `checkpoint/registration.ak` 310–352,
-363–410). At an advance, `Env.rotationWriter` reads the proposed signed event
+(the original registration predicate is in `checkpoint/observer.ak` 65–111 and `checkpoint/registration.ak` 310–352, 363–410). At an advance, `Env.rotationWriter` reads the proposed signed event
 for the spent identifier and position (`checkpoint/observer.ak` 121–158,
 214–231). The system computes the preceding keys and witnesses from the installed
-history. Signature verification, opening key digests, binding witness data to
-the bytes and verifying the prior digest remain interpretation obligations of
-the decoded model. The chain-to-bytes correspondence has no proof here.
+history. Signature verification, opening key digests and binding witness data to the
+signed bytes are interpretation obligations of the decoded model. The immediate
+prior link has the separate, undischarged premise described below.
 
 The decoded writer datum carries the current writer, its established witnesses
 and one previous commitment set. A rotation copies the current next keys,
 threshold and witnesses into the successor. An inception carries no previous
 set. The proof history may grow while this datum retains only one predecessor.
-Comparing complete event content requires an authenticated opening of the event
-that wrote the spent checkpoint, including seals and witness changes. The
-binding of that opening to the spent input and the concrete representation of
-the additional datum fields belong to the datum and validator correspondence.
+The checkpoint carries the current writer’s own KERI event digest (`d`).
+A rotation’s signed prior link (`p`) names its claimed immediately preceding event.
+The conflict comparison uses the installed digest and the rival’s digest.
+
+The controller’s registration booking and the submitter’s keep or deposit
+advance must bind the installed SAID to the exact signed inception or rotation
+bytes, including seals. At conviction the enforcement policy must check the
+convictor’s hash proof of the rival’s signed bytes and read the writer digest
+from the spent checkpoint. KERI SAID derivation uses its prescribed digest-field
+substitution and serialization. `opened_digest_conflict_iff_signed_bytes_differ`
+names both openings and the collision-resistance premise for these two bodies.
+The old content comparison also needs a single decoder of the signed bytes
+for all twelve fields, including the extension. For otherwise eligible rivals,
+`accepts_iff_old_conflict_or_collapsed_bodies` preserves every old conflict and
+characterizes the extra case when different signed bodies decode alike.
+`digest_conflict_iff_faithful_old_conflict` gives exact agreement when that old
+opening distinguishes the two byte strings. Verified signatures and receipts
+must refer to the actual signed body of the event being graded. Lean checks decoded transitions under these premises. Production authentication
+of the complete writer opening at registration and advance remains open.
+
+For an ordinary rotation the relayer or convictor presents the signed next
+threshold. Its width must fit the number of next digests, every weighted clause
+must total at least one, and each nested member list must independently total
+at least one. A numeric next threshold of zero permits abandonment. Cuts must
+belong to the previous witness list and additions must be new to it. The
+result requires a positive receipt threshold exactly when witnesses remain.
+Both the writer and the rival use this rotation judgment. [keripy rotation construction](https://github.com/WebOfTrust/keripy/blob/95c1ba6ccb7abe07428494a7843224daddb1af6a/src/keri/core/eventing.py#L857-L907)
+and [weighted threshold construction](https://github.com/WebOfTrust/keripy/blob/95c1ba6ccb7abe07428494a7843224daddb1af6a/src/keri/core/coring.py#L4026-L4062).
+
+Ordinary inception has no signed prior link, cuts or adds. The controller's
+booking decoder must detect even an empty forbidden field before projecting it
+to the empty decoded value. For registration, advance and rival grading,
+keripy’s event profile requires positive denominators and individual weights
+at most one in both threshold fields. This ceiling extends to group outer and
+member weights and is stricter than KERI 1.1 line 1419. Preserve signed
+fraction spellings. The model checks the decoded bounds. Production raw event
+parsing and complete wire equivalence with keripy remain separate obligations.
 
 The decoded conviction tip uses the complete KERI threshold type for the
 current keys and next commitments, including nested weighted groups. It can
@@ -45,22 +77,130 @@ verification-key and commitment encoders must round trip through their
 respective reads. The existing V2 datum codec covers counts and flat weights.
 The writer must be available in public chain data to the convictor. An inline
 opening can include it directly. A digest requires public event bytes and an
-authenticated injective opening, including seals. The convictor binds this
+binding to those exact signed bytes, including seals, with collision resistance on the compared pair. The convictor binds this
 opening to the spent input in the conviction transaction. A faithful production
-wire representation remains open. `MeasureCheckpointWriter.lean` measures an
-illustrative inline layout with the model's Plutus Data serializer. The
+wire representation remains open. `MeasureCheckpointWriter.lean` measures a
+previous illustrative inline layout, which omitted the writer’s own digest, with the model's Plutus Data serializer. The
 one-key live examples occupy 220 bytes at inception and 313 after either of
 two rotations. The grouped example with 64 seal bytes occupies 412. List
 lengths are variable. Transaction size and validator budgets remain unmeasured.
 
-At conviction, `Env.convictionSpend` requires the attestation minted for the
-observed output and comparison. A prior holding supplies no mint at use.
-In the connected example, transaction 105 has an empty mint field and the
-checkpoint environment supplies the abstract attestation for every claim.
-Binding that predicate to the ledger mint field remains open under #576.
-`rotated_conviction_is_duplicity` concludes duplicity for the actual rival.
-`inception_conviction_refused` establishes refusal for a reachable inception in
-Lean. Validator evidence at a never-rotated checkpoint is still outstanding.
+## A rotation’s immediate prior link
+
+For an ordinary rotation, `Duplicity.rotationValid` consumes
+`SignedEvent.structureVerified`. Its interpretation assumes that the signed
+field `p` equals the digest of the event immediately before the rotation in
+the key event log. Neither the advance policy when a submitter advances the
+checkpoint nor the conviction policy when a convictor presents a rival
+discharges that premise on chain. The carried predecessor contains the last
+establishment’s commitments. An interaction can be the immediate predecessor.
+
+The chain checks signatures against the pre-committed next keys and their
+threshold, the rotation’s own signing threshold, and receipts against the
+resulting witness set and threshold. The signatures and receipts cover the
+signed value of `p`. An honest witness running keripy checks the link against
+its log before issuing a receipt. That external check stands in for the missing
+on-chain check only if the required receipts include such a witness. With a
+zero witness threshold or a colluding quorum there is no such assurance.
+
+`Checkpoint.reachable_writer_authenticated` and
+`Checkpoint.stored_rotation_valid` establish the decoded advance result.
+`Checkpoint.rotated_duplicity_iff_rival_valid`,
+`Checkpoint.rotated_conviction_is_duplicity` and
+`Checkpoint.conviction_establishes_duplicity` give the corresponding
+comparison and conviction results. Interpreting these results as validity in a
+well-formed KERI log requires the prior-link premise for each relevant
+rotation. A chain reader cannot infer that log history or which interactions
+the installed rotation ratifies. The security impact is open.
+[Design discussion](../docs/design/key-compromise.md#the-unchecked-link-to-the-previous-event)
+and [Lean correspondence register, entry 17](https://github.com/lambdasistemi/cardano-keri/issues/435).
+
+The offline measurement *Measuring an interaction link beside a rotation*
+(27 November 2026, SHA-256
+`0d44ae4dc169493e3a5149eae975e170836aef4138ead181f3f2b994e84ccd16`)
+combined separately evaluated link-walk and two-key rotation scripts. For
+314–316-byte interactions the estimate fits one BLAKE3 link beside the rotation,
+or 29 links using BLAKE2b-256, SHA3-256 or SHA2-256. The 100-link BLAKE3
+estimate is 41.870605 ADA in 21 transactions including the rotation. It assumes
+published reference scripts and authenticated intermediate results. The cost of
+authenticating those results and the integrated transaction were unmeasured.
+
+## Mint observations
+
+`Attestation.NetMintField` names the ledger premise that each asset has one net
+quantity. The public Singular transaction view represents the field as a list.
+`Assets.mintQty` sums the entries for the exact policy and name. The relying
+script requires the sum to be +1, so a canceled mint and burn cannot serve.
+`Attestation.InvokesMintPolicies` records that a nonzero net quantity invokes
+that policy in the same transaction. Holding an asset in an input, in a
+continuing output or in change supplies no mint. Burning a token later requires
+no new signature or receipt evidence. A cleanup that only spends ordinary
+holdings and creates ordinary change retains every checkpoint UTxO.
+
+The application booking reads its own ordered outputs and mint directly.
+The economic registry instead asks `bookingTx` for the mint indexed by the
+request's creating transaction. At booking the controller's application mint
+must read that ledger transaction and its actual request at the stated index.
+The registry's booking, reachability and fold-admission results inherit this
+projection. In the connected example the indexed mint equals transaction
+100's mint and the request is its output zero.
+
+At a local checkpoint step the relayer (rotation), hunter (freeze) or
+convictor supplies the transaction consuming the live checkpoint.
+`Step`, `LocalEvent` and their system-history consequences use a decoded
+environment. Reading one of these as a ledger fact requires matching the
+selected input, its script and the observed mint to the executing spend. At
+conviction the selected pending output must also be the indexed output that
+spend creates. The registry's economic conviction read requires the same
+correspondence. `AdvanceAt` takes the matching named input and advance
+correspondence as hypotheses. `CarrierHistory.spend` additionally relates a
+ledger transition and its created output to the executed step. The connected
+examples establish these matches for the rotation in 103 and conviction in
+105. A free-standing local trace alone supplies only the projected read.
+
+The application can check multiple indexed bookings in one transaction.
+For two checkpoint inputs, `two_checkpoint_spends_need_two_attestations`
+assumes both local steps accept and each input carries its own decoded
+state, active token and lovelace. It proves the two distinct mint entries
+under the stated naming premise. A joint ledger history producing and
+spending both checkpoints remains open. The system's local transition
+updates one identifier per event.
+
+A transaction whose entire mint field is negative supplies no fresh claim.
+A top-up checks the pool contribution and the existing top-up flag regardless
+of evidence reads. Releasing a pending checkpoint still requires the
+termination approval. Burns under a distinct policy leave that check intact.
+A cleanup preserves the outputs of a checkpoint script when it consumes and
+creates none there. Burns may also accompany changes to checkpoints.
+
+Each relying script is parameterized by its published attestation policy.
+The booking claim binds the application policy, output index in this
+transaction, initial datum and committed lovelace. The advance, freeze and
+conviction claims bind their kind, the relying checkpoint script and the
+reference of the input actually consumed. The pending output index selects the
+conviction transaction's observation. Including the creating transaction's
+own hash in a booking claim is unnecessary. The claim digest and the distinct
+policy identifiers belong to the deployment. `FaithfulNames` states the
+collision assumption for the particular two preimages being distinguished.
+
+`Policy.authorizes` takes the evidence verification for this transaction and
+claim as an input. For booking the controller supplies inception signatures and
+receipts to the booking policy. For advance the relayer, or the hunter for a
+freeze, supplies the witnessed rotation to the advance policy. For deposit the
+checkpoint additionally verifies the deposit intent signed by the successor
+keys. The convictor supplies the rival and the commitment to the separate
+enforcement and entitlement policies. A positive mint requires a verified
+claim, a nonempty name and exactly +1. The burn branch permits only negative
+entries of its policy without evidence. The earlier hash proof in a booking
+has its own lifetime.
+
+In the connected custody example, transaction 105 consumes 103#0 and creates
+the pending checkpoint at 105#0. Its mint contains both conviction attestations
+and both appear in ordinary change. This is a checked ledger observation inside
+Lean. Production policy execution, faithful bytes, the deployed scripts and a
+settled local-chain conviction remain implementation obligations. The
+never-rotated refusal is proved in Lean; on-chain validator evidence remains
+outstanding.
 
 For the custody proof, the ledger supplies the spending inputs, transaction
 identity, output indices and UTxO changes at every observed step. A reader
@@ -101,3 +241,42 @@ The system proof follows the association through intervening events to its
 booking and the earlier conviction. A reader must supply a faithful path from
 deployment. Acceptance of the earlier spent-tip comparison is the conclusion
 about evidence that the recorded leaf supports.
+
+## Ordinary inception prefix at booking
+
+The controller supplies the signed inception and its attachments in the booking
+transaction. The inception attestation policy reads them for the request at the
+specified output index. In `Application.InceptionPrefix.Reads`, `decodeEvidence`
+decodes the event, the original witness list and the seals from that body and
+checks the attachments against its exact signed bytes. A valid structure includes
+verification of the event's own SAID. Qualified keys and AIDs retain their CESR
+codes when interpreted as model identities. The CESR decoder supplies the hard
+code of the full qualified identifier. For a self-addressing identifier,
+`deriveIdentifier` computes the qualified digest of the prescribed serialization
+using the identifier's own code. The event SAID and identifier can use different
+digest codes. [keripy 1.3.5 digest derivation](https://github.com/WebOfTrust/keripy/blob/95c1ba6ccb7abe07428494a7843224daddb1af6a/src/keri/core/serdering.py#L745-L770)
+
+The booking policy opens the writer in the committed initial datum using the
+same evidence. The technical implementation of `openTip` must verify the
+datum's commitment against that opening. Lean compares the opened writer, AID,
+keys, thresholds and witnesses and runs the signature and witness quorum checks.
+For a basic prefix it checks the sole qualified key and the numeric threshold
+one. A non-transferable basic prefix also requires empty next commitments,
+witnesses and seals. A transferable basic prefix permits empty next commitments.
+The numeric signing threshold must be positive. The next threshold's width
+must fit the signed list of next digests. A weighted declaration must have at
+least one clause. Each clause and each nested group of members must reach
+one. For example, two `1/3` weights in a single clause fail, and two signed
+`2/4` weights satisfy it. A numeric zero is permitted for the next declaration. [keripy 1.3.5 threshold construction](https://github.com/WebOfTrust/keripy/blob/95c1ba6ccb7abe07428494a7843224daddb1af6a/src/keri/core/eventing.py#L694-L716)
+
+System registration reads the booking evidence indexed by the identifier and
+initial datum through `Env.inceptionBytes`. Its issuer and system readers both
+apply `OpeningReads.accepts` to the same decoded fields. `admitted_initial_history`
+states the correspondence when both readers open the same indexed bytes with
+the same public decoders. The simulator interprets prefix codes and
+digests from finite public read tables. Its historical traces use synthetic
+transferable basic identifiers.
+
+After the fold, the reader decodes the kind from the AID of the delivered datum.
+[keripy 1.3.5 prefix classes](https://github.com/WebOfTrust/keripy/blob/95c1ba6ccb7abe07428494a7843224daddb1af6a/src/keri/core/coring.py#L610-L683)
+and [inception checks](https://github.com/WebOfTrust/keripy/blob/95c1ba6ccb7abe07428494a7843224daddb1af6a/src/keri/core/serdering.py#L1564-L1610).

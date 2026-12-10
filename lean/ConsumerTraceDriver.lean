@@ -11,7 +11,7 @@ def main (args : List String) : IO Unit := do
     let input ← (← IO.getStdin).getLine
     let result := do
       let q : Wire.Query ← Lean.fromJson? (← Json.parse input)
-      Wire.execute q
+      Wire.execute resolveEconomics q
     IO.println (match result with
       | .ok verdict => Json.mkObj [("ok", toJson verdict)]
       | .error reason => Json.mkObj [("error", toJson reason)]).compress
@@ -26,12 +26,16 @@ def main (args : List String) : IO Unit := do
   for (name, passed) in checks do
     unless passed do throw (IO.userError ("CONTROL-FAILED " ++ name))
   let rival ← IO.ofExcept (rivalQuery j)
-  let queries := fieldQueries j ++ [("genuine-rival-registry", rival)]
+  let immediateInput ← IO.ofExcept (inputFor immediateContext)
+  let immediate ← IO.ofExcept (registerJoint interpretation immediateContext
+    (fun r => if r = registryAsset interpretation immediateContext then 9 else r.name + 100)
+    commit immediateInput)
+  let queries := fieldQueries j immediate ++ [("genuine-rival-registry", rival)]
   for (name, query) in queries do
     let expected : Except String Bool :=
       if name.startsWith "table-" then .error "incomplete-or-ambiguous-interpretation"
       else .ok (["positive-anchor", "maturity-plus-one", "zero-w-birth"].contains name)
-    let agrees := match Wire.execute query, expected with
+    let agrees := match Wire.execute resolveEconomics query, expected with
       | .ok a, .ok b => a == b
       | .error a, .error b => a == b
       | _, _ => false
@@ -55,5 +59,5 @@ def main (args : List String) : IO Unit := do
     ("registryMap", toJson ([registryAsset interpretation context,
       registryAsset interpretation { context with seed.tx := 92 }].map fun r => (r, abstractRegistry r))),
     ("namingDomain", toJson (identityDomain interpretation context { context with seed.tx := 92 })),
-    ("checks", toJson checks), ("fields", toJson (queries.map fun (name, q) => Wire.cell name q)),
+    ("checks", toJson checks), ("fields", toJson (queries.map fun (name, q) => Wire.cell resolveEconomics name q)),
     ("associationEvents", toJson association), ("events", toJson j.events), ("journey", toJson j.frames)])).compress

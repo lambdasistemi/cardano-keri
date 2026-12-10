@@ -240,7 +240,7 @@ def aidOfCesr (text : String) : AID := pack (utf8 text)
 
 /-- The concrete interpretation. The datum decoder stays an input. -/
 def interpretation (decode : AH.PublishedRelease → Nat → Option DecodedDatum) :
-    Interpretation where
+    IdentityInterpretation where
   hash := hash
   code := code
   keyOf := keyOf

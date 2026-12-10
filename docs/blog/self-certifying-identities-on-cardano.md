@@ -1,5 +1,7 @@
 # Self-certifying identities on Cardano: from design to settled stories
 
+For commands that connect these ideas to a checkpoint, follow the [current registry walkthrough](../user/registry-journey.md).
+
 !!! note "What ships, and the accepted design"
     Unless a paragraph below is marked as preprod or `main` today, it
     describes the accepted design (D-036 to D-040). In that design an

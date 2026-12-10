@@ -5,6 +5,7 @@
   "sources": {
     "lean/CardanoKeri/AbandonmentExamples.lean": "72eab457ec9bd5c40829bc7c95d29ad20acdd528204e3903f8d406b7553f954d",
     "lean/CardanoKeri/Application.lean": "c2984b966d31062e1efa45b3a2619688e5285f7df5502730a6cdb132714fd911",
+    "lean/CardanoKeri/ApplicationCreationChecks.lean": "8a329f7378454f676171f02a364397ab6848f317becaafbf5482c4d20b723ab4",
     "lean/CardanoKeri/ApplicationCreationGoals.lean": "757e1da7ac5ef71167ef50409ced91e4909a87da85f3c25207c17db40836121f",
     "lean/CardanoKeri/ApplicationCustodyExample.lean": "0c27e4e2ec6fcaa13c2dcdda3f191ab7923283370bf8086d0a9c2907d05f48f5",
     "lean/CardanoKeri/ApplicationCustodyHistory.lean": "e76a75285f359a8b35b6468bae0e07a8442ac867aae59ff9641ed37ca5dac380",

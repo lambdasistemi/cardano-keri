@@ -47,6 +47,7 @@ import CardanoKeri.InceptionPrefix
 import CardanoKeri.ApplicationCustodyHistory
 import CardanoKeri.ApplicationCustodyExample
 import CardanoKeri.ApplicationVectors
+import CardanoKeri.ApplicationCreationChecks
 import CardanoKeri.ReaderStatus
 import CardanoKeri.ReaderStatusGoals
 import CardanoKeri.ReaderStatusVectors

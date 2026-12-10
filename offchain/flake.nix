@@ -764,37 +764,36 @@
             # needs are copied verbatim from the release blueprint, as Singular's own reference application merges
             # its registry blueprint; a definition both documents carry must agree (a display title may differ), and a
             # validator title both carry is refused, so the merge can fail.
-            blueprint = pkgs.runCommand "keri-plutus-blueprint-silent-merged"
-              {
-                nativeBuildInputs = [ pkgs.jq ];
-                keri = keriBlueprint;
-                singular = inputs.singularBlueprint.packages.${system}.open-datum-blueprint;
-              }
-              ''
-                set -euo pipefail
-                state_title="singular_state.singular_state.spend"
-                jq -e --arg t "$state_title" '[.validators[] | select(.title == $t)] | length == 1' "$singular" > /dev/null
-                if jq -e --arg t "$state_title" '[.validators[] | select(.title == $t)] | length > 0' "$keri" > /dev/null; then
-                  echo "keri-blueprint: the state validator is already in this repository's blueprint" >&2
-                  exit 1
-                fi
-                differing="$(jq -r -n --slurpfile k "$keri" --slurpfile s "$singular" '
-                  ($k[0].definitions | keys[]) as $name
-                  | select($s[0].definitions | has($name))
-                  | select(($k[0].definitions[$name] | del(.title)) != ($s[0].definitions[$name] | del(.title)))
-                  | $name')"
-                if [ -n "$differing" ]; then
-                  echo "keri-blueprint: definitions that differ between the blueprints:" >&2
-                  printf '%s\n' "$differing" >&2
-                  exit 1
-                fi
-                jq -s --arg t "$state_title" '
-                  .[0] as $k | .[1] as $s
-                  | $k
-                  | .validators = (($k.validators + [$s.validators[] | select(.title == $t)]) | sort_by(.title))
-                  | .definitions = ($s.definitions * $k.definitions)
-                ' "$keri" "$singular" > "$out"
-              '';
+            blueprint = pkgs.runCommand "keri-plutus-blueprint-silent-merged" {
+              nativeBuildInputs = [ pkgs.jq ];
+              keri = keriBlueprint;
+              singular =
+                inputs.singularBlueprint.packages.${system}.open-datum-blueprint;
+            } ''
+              set -euo pipefail
+              state_title="singular_state.singular_state.spend"
+              jq -e --arg t "$state_title" '[.validators[] | select(.title == $t)] | length == 1' "$singular" > /dev/null
+              if jq -e --arg t "$state_title" '[.validators[] | select(.title == $t)] | length > 0' "$keri" > /dev/null; then
+                echo "keri-blueprint: the state validator is already in this repository's blueprint" >&2
+                exit 1
+              fi
+              differing="$(jq -r -n --slurpfile k "$keri" --slurpfile s "$singular" '
+                ($k[0].definitions | keys[]) as $name
+                | select($s[0].definitions | has($name))
+                | select(($k[0].definitions[$name] | del(.title)) != ($s[0].definitions[$name] | del(.title)))
+                | $name')"
+              if [ -n "$differing" ]; then
+                echo "keri-blueprint: definitions that differ between the blueprints:" >&2
+                printf '%s\n' "$differing" >&2
+                exit 1
+              fi
+              jq -s --arg t "$state_title" '
+                .[0] as $k | .[1] as $s
+                | $k
+                | .validators = (($k.validators + [$s.validators[] | select(.title == $t)]) | sort_by(.title))
+                | .definitions = ($s.definitions * $k.definitions)
+              ' "$keri" "$singular" > "$out"
+            '';
             # #699: the blueprint of the registry-record lookup spike (`spikes/699-registry-record-lookup`), compiled by the repository's pinned
             # aiken from its tracked sources and the standard library vendored above. A measurement fixture: no shipped script depends on it.
             recordLookupBlueprint = pkgs.stdenvNoCC.mkDerivation {
@@ -2348,9 +2347,8 @@
             }
           else
             project.shell;
-          devShells.default = project.shell.overrideAttrs (_previous: {
-            KERI_ATTESTED_BLUEPRINT = keriBlueprintPath;
-          });
+          devShells.default = project.shell.overrideAttrs
+            (_previous: { KERI_ATTESTED_BLUEPRINT = keriBlueprintPath; });
         };
     };
 }

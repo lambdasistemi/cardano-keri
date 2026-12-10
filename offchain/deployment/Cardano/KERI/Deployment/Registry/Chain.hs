@@ -1,5 +1,4 @@
 {-# LANGUAGE LambdaCase #-}
-{-# LANGUAGE TupleSections #-}
 
 {- |
 Module      : Cardano.KERI.Deployment.Registry.Chain

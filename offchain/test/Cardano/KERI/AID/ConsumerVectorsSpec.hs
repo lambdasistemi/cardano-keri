@@ -330,7 +330,7 @@ identityRows =
         , irActiveName = "542fe83716d40b0b645dcfc994c6ac1f172ac79c20887e01cca7d856c109a818"
         , irAssetPolicy = "70757a7f84898e93989da2a7acb1b6bbc0c5cacfd4d9dee3e8edf2f7"
         }
-    ,     IdentityRow
+    , IdentityRow
         { irId = "other-aid-same-registry"
         , irStatePolicy = "70757a7f84898e93989da2a7acb1b6bbc0c5cacfd4d9dee3e8edf2f7"
         , irApplicationPolicy = "282d32373c41464b50555a5f64696e73787d82878c91969ba0a5aaaf"
@@ -341,7 +341,7 @@ identityRows =
         , irActiveName = "2465a9eabd2bfd1b65cb5885d51d267eaee96d8fb0401269bf5936ff16abe28f"
         , irAssetPolicy = "70757a7f84898e93989da2a7acb1b6bbc0c5cacfd4d9dee3e8edf2f7"
         }
-    ,     IdentityRow
+    , IdentityRow
         { irId = "non-transferable-aid"
         , irStatePolicy = "70757a7f84898e93989da2a7acb1b6bbc0c5cacfd4d9dee3e8edf2f7"
         , irApplicationPolicy = "282d32373c41464b50555a5f64696e73787d82878c91969ba0a5aaaf"
@@ -352,7 +352,7 @@ identityRows =
         , irActiveName = "29aae021c3514f8b2df93fbd9211427d30bd32416b44ce0c79bdae3f8493cb51"
         , irAssetPolicy = "70757a7f84898e93989da2a7acb1b6bbc0c5cacfd4d9dee3e8edf2f7"
         }
-    ,     IdentityRow
+    , IdentityRow
         { irId = "rival-seed-output-index"
         , irStatePolicy = "70757a7f84898e93989da2a7acb1b6bbc0c5cacfd4d9dee3e8edf2f7"
         , irApplicationPolicy = "282d32373c41464b50555a5f64696e73787d82878c91969ba0a5aaaf"
@@ -363,7 +363,7 @@ identityRows =
         , irActiveName = "ff2e8c9af47dfa9a121f352a3dae33657149da3da6f011322376ba60dcf25b95"
         , irAssetPolicy = "70757a7f84898e93989da2a7acb1b6bbc0c5cacfd4d9dee3e8edf2f7"
         }
-    ,     IdentityRow
+    , IdentityRow
         { irId = "rival-seed-transaction"
         , irStatePolicy = "70757a7f84898e93989da2a7acb1b6bbc0c5cacfd4d9dee3e8edf2f7"
         , irApplicationPolicy = "282d32373c41464b50555a5f64696e73787d82878c91969ba0a5aaaf"
@@ -374,7 +374,7 @@ identityRows =
         , irActiveName = "2e7edf496e76b8c72a66edf31b59e7f1d2bb24d4122c32bc143e91b4efc757aa"
         , irAssetPolicy = "70757a7f84898e93989da2a7acb1b6bbc0c5cacfd4d9dee3e8edf2f7"
         }
-    ,     IdentityRow
+    , IdentityRow
         { irId = "other-state-policy"
         , irStatePolicy = "70757a7f84898e93989da2a7acb1b6bbc0c5cacfd4d9dee3e8edf2f6"
         , irApplicationPolicy = "282d32373c41464b50555a5f64696e73787d82878c91969ba0a5aaaf"
@@ -385,7 +385,7 @@ identityRows =
         , irActiveName = "8b2543a1420c20709a182427d61dd9f727c455eb14f50ea5ed0587be7bc2e116"
         , irAssetPolicy = "70757a7f84898e93989da2a7acb1b6bbc0c5cacfd4d9dee3e8edf2f6"
         }
-    ,     IdentityRow
+    , IdentityRow
         { irId = "other-application"
         , irStatePolicy = "70757a7f84898e93989da2a7acb1b6bbc0c5cacfd4d9dee3e8edf2f7"
         , irApplicationPolicy = "282d32373c41464b50555a5f64696e73787d82878c91969ba0a5aaae"
@@ -396,7 +396,7 @@ identityRows =
         , irActiveName = "a9abc5821a33cd8ebd1a0a5abe5a723455083bf01aa8985f21d70a4a9df31c38"
         , irAssetPolicy = "70757a7f84898e93989da2a7acb1b6bbc0c5cacfd4d9dee3e8edf2f7"
         }
-    ,     IdentityRow
+    , IdentityRow
         { irId = "seed-output-index-24"
         , irStatePolicy = "70757a7f84898e93989da2a7acb1b6bbc0c5cacfd4d9dee3e8edf2f7"
         , irApplicationPolicy = "282d32373c41464b50555a5f64696e73787d82878c91969ba0a5aaaf"
@@ -407,7 +407,7 @@ identityRows =
         , irActiveName = "6f7e32857a6eb3de6313c1fc3665a9067296a55b318e51d69e89a401686ccf00"
         , irAssetPolicy = "70757a7f84898e93989da2a7acb1b6bbc0c5cacfd4d9dee3e8edf2f7"
         }
-    ,     IdentityRow
+    , IdentityRow
         { irId = "seed-output-index-256"
         , irStatePolicy = "70757a7f84898e93989da2a7acb1b6bbc0c5cacfd4d9dee3e8edf2f7"
         , irApplicationPolicy = "282d32373c41464b50555a5f64696e73787d82878c91969ba0a5aaaf"

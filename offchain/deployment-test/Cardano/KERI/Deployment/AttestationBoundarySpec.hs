@@ -24,7 +24,6 @@ one thing:
 -}
 module Cardano.KERI.Deployment.AttestationBoundarySpec (spec) where
 
-import Cardano.KERI.Deployment.RegistryTestSupport (registryScriptsOf)
 import Cardano.KERI.AID.Application (
     Action (..),
     ApplicationParameters (..),
@@ -73,6 +72,7 @@ import Cardano.KERI.Deployment.Registry (
     RegistryTerms (..),
     deriveAttestedRegistryScripts,
  )
+import Cardano.KERI.Deployment.RegistryTestSupport (registryScriptsOf)
 import Cardano.KERI.Deployment.Script (
     CheckpointTerms (..),
     Observers (..),

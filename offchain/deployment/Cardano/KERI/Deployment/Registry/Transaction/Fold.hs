@@ -46,7 +46,6 @@ import Cardano.KERI.Deployment.Registry.Transaction.Balance (
     tokenValue,
  )
 import Cardano.KERI.Deployment.Registry.Transaction.Registration (approval, deliveredHolding)
-import Cardano.KERI.Deployment.Script (scriptHashBytes)
 import Cardano.KERI.Deployment.Registry.Transaction.Types (
     Budgets,
     BuiltTransaction,
@@ -65,6 +64,7 @@ import Cardano.KERI.Deployment.Registry.Transaction.Types (
     statePolicyId,
     validityOf,
  )
+import Cardano.KERI.Deployment.Script (scriptHashBytes)
 import Cardano.Ledger.Alonzo.Scripts (AsIx (..))
 import Cardano.Ledger.Alonzo.TxBody (scriptIntegrityHashTxBodyL)
 import Cardano.Ledger.Alonzo.TxWits (TxDats (..))

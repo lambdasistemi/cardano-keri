@@ -35,9 +35,9 @@ module Cardano.KERI.Deployment.ScriptArityFixture (
     isRight,
 ) where
 
-import Cardano.KERI.Deployment.RegistryFixture (fixtureApplicationPolicy, fixtureRegistry, releaseScripts)
 import Cardano.KERI.Deployment.AdvanceAttestationScripts (AdvanceAttestation (..), deriveAdvanceAttestation)
-import Cardano.KERI.Deployment.Script (scriptHashBytes, Blueprint (..), RegistryIdentity (..), ScriptArtifact (..), Validator (..), applyCommitmentParams, applyParams, deriveBoardScript, loadBlueprint, scriptHashText, v1CheckpointVersion, v1CommitmentParameters, v1FreezeBond, v1NetworkDiscriminator, v1Premium, v1RegistrationBond)
+import Cardano.KERI.Deployment.RegistryFixture (fixtureApplicationPolicy, fixtureRegistry, releaseScripts)
+import Cardano.KERI.Deployment.Script (Blueprint (..), RegistryIdentity (..), ScriptArtifact (..), Validator (..), applyCommitmentParams, applyParams, deriveBoardScript, loadBlueprint, scriptHashBytes, scriptHashText, v1CheckpointVersion, v1CommitmentParameters, v1FreezeBond, v1NetworkDiscriminator, v1Premium, v1RegistrationBond)
 import Data.Aeson qualified as Aeson
 import Data.Aeson.Key qualified as Key
 import Data.Aeson.KeyMap qualified as KeyMap

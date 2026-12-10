@@ -1,5 +1,4 @@
 {-# LANGUAGE OverloadedStrings #-}
-{-# LANGUAGE TypeApplications #-}
 
 {- |
 Module      : Cardano.KERI.Deployment.RegistryTokenFixture
@@ -31,7 +30,7 @@ import Cardano.KERI.AID.Release (ReleaseIdentity (..))
 import Cardano.KERI.Deployment.Registry (RegistryTerms (..))
 import Cardano.KERI.Deployment.RegistryDeploySpec (testTerms)
 import Cardano.KERI.Deployment.ReleaseTerms (releaseCheckpointTerms, releaseMinimumAda, releaseTerminationCarrier)
-import Cardano.KERI.Deployment.Script (loadBlueprint)
+import Cardano.KERI.Deployment.Script (loadBlueprint, scriptHashBytes)
 import Cardano.Ledger.Coin (Coin (..))
 import Cardano.Ledger.Conway (ConwayEra)
 import Cardano.Ledger.TxIn (TxIn (..))
@@ -61,7 +60,6 @@ import Data.Map.Strict qualified as Map
 import Data.Maybe (fromMaybe)
 import Data.Set qualified as Set
 import Lens.Micro ((^.))
-import Cardano.KERI.Deployment.Script (scriptHashBytes)
 import Singular.Provider.Koios.Wire (assetNameHex, policyHex, renderAddress, txIdHex)
 import Singular.Registry.LedgerProvider (Asset)
 import Test.Hspec (expectationFailure)

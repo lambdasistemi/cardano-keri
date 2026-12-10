@@ -51,6 +51,7 @@ import Data.Aeson.KeyMap qualified as KeyMap
 import Data.ByteString qualified as BS
 import Data.ByteString.Lazy qualified as BSL
 import Data.ByteString.Short qualified as SBS
+import Data.Either (fromRight)
 import Data.Foldable (toList)
 import Data.List (nub)
 import Data.Map.Strict qualified as Map
@@ -178,7 +179,7 @@ registerAritySpec = beforeAll withFixture $
                 -- program is applied somewhere else would keep an unchecked
                 -- deployment identity out of every control above.
                 let rawTitles = fixtureTitles fixture
-                    classified = either (const projectedInventory) id (inventoryOf rawTitles)
+                    classified = fromRight projectedInventory (inventoryOf rawTitles)
                 -- Set equality both ways, over the RAW title list: a new group
                 -- in the blueprint is unclassified and fails, a classification
                 -- whose group has gone is stale and fails, and a duplicated

@@ -43,13 +43,14 @@ import Cardano.KERI.Deployment.ReleaseTerms (releaseCheckpointTerms, releaseMini
 import Cardano.KERI.Deployment.Script (Blueprint, CheckpointTerms (..), Observers (..), ScriptArtifact (..), scriptHashBytes)
 import Cardano.Ledger.Address (Addr (..))
 import Cardano.Ledger.Api.Tx.Out (TxOut, addrTxOutL, referenceScriptTxOutL, valueTxOutL)
-import Cardano.Ledger.Credential (Credential (..), StakeReference (..))
 import Cardano.Ledger.BaseTypes (StrictMaybe (..), TxIx (..))
 import Cardano.Ledger.Conway (ConwayEra)
 import Cardano.Ledger.Core (hashScript)
+import Cardano.Ledger.Credential (Credential (..), StakeReference (..))
 import Cardano.Ledger.Hashes (ScriptHash (..), extractHash)
 import Cardano.Ledger.Mary.Value (AssetName (..), MaryValue (..), MultiAsset (..), PolicyID (..))
 import Cardano.Ledger.TxIn (TxId (..), TxIn (..))
+import Control.Monad (guard)
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
 import Data.ByteString.Short qualified as SBS
@@ -57,15 +58,13 @@ import Data.List (sortOn)
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (isJust, listToMaybe)
-import Control.Monad (guard)
 import Lens.Micro ((^.))
 import Numeric.Natural (Natural)
 import Singular.Registry.Evidence (Evidenced (..), NoWitness)
 import Singular.Registry.LedgerProvider (Asset, OutputQuery (..), ReadFailure, Session (..))
 import Singular.State.Records (decodeLocatorDatum)
 
-{- | What the derivation asks the chain, each question one public read: the live outputs that hold an asset, and the live outputs that carry a reference script.
--}
+-- | What the derivation asks the chain, each question one public read: the live outputs that hold an asset, and the live outputs that carry a reference script.
 data DerivationAccess = DerivationAccess
     { daHolding :: Asset -> IO [(TxIn, TxOut ConwayEra)]
     , daCarrying :: ScriptHash -> IO [(TxIn, TxOut ConwayEra)]
@@ -77,8 +76,9 @@ data DerivationRefusal
       RegistryUnresolved String
     | -- | the registry is not of the generation of the blueprint: the checkpoint validator the blueprint, the terms and the seed give (first: the blueprint's own reason when it cannot build a registry with the chain's witness fault bound, the second) is not the one the configuration record names (third)
       RegistryPredatesAttestation (Either String ByteString) (Maybe Natural) ByteString
-    | -- | what the chain shows is not a registry of this application: the locator does not open the token's name, or records another application than
-      -- the blueprint and the configuration record give, or the configuration record is not from the locator's transaction or not at the application's address
+    | {- | what the chain shows is not a registry of this application: the locator does not open the token's name, or records another application than
+      the blueprint and the configuration record give, or the configuration record is not from the locator's transaction or not at the application's address
+      -}
       RegistryRefused String
     | -- | a published output of the deployment is not found, or is not the script it must be
       ReferenceMissing String

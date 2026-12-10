@@ -11,7 +11,6 @@ module E2E.Registry.Termination (
 ) where
 
 import Cardano.KERI.AID.Application (Action (..), ApplicationParameters (..), Change (..), RegistrationData (..), RegistryIdentity (..), SpendAction (..), StateMint (..), actionData, activeLeaf, activeTokenName, spendActionData, stateDatumData, stateMintData, stateSpendData, terminalLeaf, terminationApprovalName)
-import Cardano.KERI.AID.E2E.Script (scriptHashBytes)
 import Cardano.KERI.AID.Checkpoint.Datum (CheckpointDatum (..), CheckpointDatumV2 (..))
 import Cardano.KERI.AID.Checkpoint.FreezeBond (Role (..))
 import Cardano.KERI.AID.Checkpoint.Wire (asPlcData, releaseSpendRedeemerData)
@@ -24,6 +23,7 @@ import Cardano.KERI.AID.E2E.FoldGuard (
 import Cardano.KERI.AID.E2E.MpfProof (prove)
 import Cardano.KERI.AID.E2E.MpfTrie qualified as Registry
 import Cardano.KERI.AID.E2E.Rejection (consumedInputAlone, refuseExpiry, refuseExpiryBeside)
+import Cardano.KERI.AID.E2E.Script (scriptHashBytes)
 import Cardano.KERI.Deployment.KEL (InceptionExport (..))
 import Cardano.KERI.Deployment.Registry (RegistryTerms (..))
 import Cardano.KERI.Deployment.Registry.Transaction.Balance (mintingIndex, redeemerMap, scriptExUnits, tokenValue)

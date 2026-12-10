@@ -34,7 +34,7 @@ devnet --evidence-dir "$PWD/evidence" \
   --fund-address "$BOB_ADDRESS:4:500000000" > fixture.json
 ```
 
-Start it with epochs of 500 slots, not the default 100: deploy publishes nine bodies in a row, and with 100-slot epochs the second body is refused as expired. Give `devnet` a copy of Singular's `genesis-protocol-11` directory whose `shelley-genesis.json` has `"epochLength": 500` and nothing else changed, with `E2E_GENESIS_DIR_PROTOCOL_11=DIR` in its environment (the flake's `pv11LongEpochGenesis` is that copy).
+Start it with epochs of 500 slots, not the default 100: deploy publishes eight bodies in a row, and with 100-slot epochs the second body is refused as expired. Give `devnet` a copy of Singular's `genesis-protocol-11` directory whose `shelley-genesis.json` has `"epochLength": 500` and nothing else changed, with `E2E_GENESIS_DIR_PROTOCOL_11=DIR` in its environment (the flake's `pv11LongEpochGenesis` is that copy).
 
 Read `providerUrl`, `networkTimeDirectory` and `privateProbeSocket` from `fixture.json`. If the fixture starts on an earlier protocol, run `scripts/local-chain/enact-pv11.sh` from this checkout in the node environment with that private socket as its argument. Wait for `time-manifest.json` in the network-time directory to report `protocolMajor` 11. The [private-chain fixture procedure](https://github.com/lambdasistemi/cardano-keri/blob/main/scripts/local-chain/link-dec9.sh) gives the funding and protocol checks.
 

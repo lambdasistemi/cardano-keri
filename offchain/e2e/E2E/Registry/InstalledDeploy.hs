@@ -104,7 +104,7 @@ import Data.Foldable (toList)
 import Data.IORef (newIORef, readIORef, writeIORef)
 import Data.List (isInfixOf, isSuffixOf, nub, sort)
 import Data.Map.Strict qualified as Map
-import Data.Maybe (fromMaybe)
+import Data.Maybe (fromMaybe, isJust)
 import Data.Set qualified as Set
 import Data.Text qualified as Text
 import Data.Time.Clock.POSIX (getPOSIXTime, utcTimeToPOSIXSeconds)
@@ -120,9 +120,9 @@ import Singular.Reader qualified as Reader
 import Singular.Registry.ContractTable qualified as Table
 import Singular.Registry.Evidence (Evidenced (..), NoWitness)
 import Singular.Registry.LedgerProvider (Asset, OutputQuery (..), ReadFailure, Session (..))
+import Singular.Registry.StateToken (parseStateToken)
 import Singular.Registry.TrieState qualified as Trie
 import Singular.State.Preimage qualified as Preimage
-import Singular.Registry.StateToken (parseStateToken)
 import System.Directory qualified as Dir
 import System.Environment (getEnvironment, lookupEnv, setEnv, unsetEnv)
 import System.Exit (ExitCode (..))
@@ -434,7 +434,7 @@ attestedDeployJourney _startedAt socket lsq ltxs = do
         fail ("the derived release identity is not the deployed one:\n" <> show derivedIdentity <> "\n" <> show identity)
     unless (derivedRecord == record) $
         fail ("the derived reference record is not the deployed one:\n" <> show derivedRecord <> "\n" <> show record)
-    dbg ("derived from the state token alone: the release identity and all nine references, equal to the deployment's")
+    dbg "derived from the state token alone: the release identity and all nine references, equal to the deployment's"
     singularReadsTheRegistry opened token identity
     attested <-
         either fail pure (deriveAttestedRegistryScripts terms (Rel.riSeed identity) blueprint)
@@ -974,5 +974,5 @@ singularReadsTheRegistry opened (policy@(PolicyID statePolicy), name) identity =
         other -> fail ("the registry has not exactly one configuration record: " <> show (length other))
     dbg "Singular's reader accepts the registry's locator and recognises its state; KERI's decoder reads its configuration record"
   where
-    isJustRoot = maybe False (const True)
+    isJustRoot = isJust
     scriptHashBytesOf (ScriptHash h) = h

@@ -82,7 +82,6 @@ module Cardano.KERI.Deployment.RegistryBookingChain (
     removeOutput,
 ) where
 
-import Cardano.KERI.Deployment.RegistryTestSupport (registryScriptsOf)
 import Cardano.Crypto.Hash (hashFromBytes, hashToBytes)
 import Cardano.KERI.AID.Application (
     RegistrationData,
@@ -118,6 +117,7 @@ import Cardano.KERI.Deployment.RegistryDeploySpec (
     walletAddress,
     walletOutputs,
  )
+import Cardano.KERI.Deployment.RegistryTestSupport (registryScriptsOf)
 import Cardano.KERI.Deployment.Script (Blueprint, loadBlueprint)
 import Cardano.KERI.Deployment.SingularFunding (singularFundingRules)
 import Cardano.KERI.Deployment.TransactionRuntime (TransactionRuntime (..), renderTransactionId, transactionId)

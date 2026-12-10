@@ -43,7 +43,6 @@ import Cardano.KERI.Deployment.Script (
     applyEnforcementParams,
     computeScriptHash,
     deriveCommitmentFamily,
-   
     extractCompiledCodeExact,
     loadBlueprint,
     scriptHashBytes,

@@ -44,7 +44,6 @@ module Cardano.KERI.Deployment.RegistryTransactionsSpec (
     registrySeedIn,
 ) where
 
-import Cardano.KERI.Deployment.RegistryTestSupport (registryScriptsOf)
 import Cardano.Crypto.Hash (hashFromBytes, hashToBytes)
 import Cardano.KERI.AID.Application (
     ApplicationParameters (..),
@@ -100,6 +99,7 @@ import Cardano.KERI.Deployment.Registry.Transaction.Register (bookRegistrations,
 import Cardano.KERI.Deployment.Registry.Transaction.Registration (BookedRequest (..), Booking (..), approval, deliveredHolding, inceptionProofName, registeredFacts, registrationRecord, requestLovelace)
 import Cardano.KERI.Deployment.Registry.Transaction.Return (returnRequests, returnRequestsBurning)
 import Cardano.KERI.Deployment.Registry.Transaction.Types (Budgets, BuiltTransaction, Payer (..), RegistryDeployment (..), RegistryReferences (..), RegistryTransactionError (..), ValidityPlan (..), attestationName)
+import Cardano.KERI.Deployment.RegistryTestSupport (registryScriptsOf)
 import Cardano.KERI.Deployment.Script (
     CheckpointTerms (..),
     Observers (..),

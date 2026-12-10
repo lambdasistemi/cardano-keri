@@ -43,30 +43,29 @@ import Cardano.KERI.Deployment.Script (Blueprint (..), Validator (..), loadBluep
 import Cardano.KERI.TestSupport.Capture (capturing)
 import Cardano.Ledger.Address (Addr (..))
 import Cardano.Ledger.Api.Tx.Out (TxOut, addrTxOutL, datumTxOutL)
-import Cardano.Ledger.Conway (ConwayEra)
 import Cardano.Ledger.BaseTypes (Network (..), TxIx (..))
+import Cardano.Ledger.Conway (ConwayEra)
 import Cardano.Ledger.Credential (Credential (..), StakeReference (..))
 import Cardano.Ledger.Hashes (ScriptHash (..), unsafeMakeSafeHash)
 import Cardano.Ledger.Mary.Value (AssetName (..), PolicyID (..))
 import Cardano.Ledger.TxIn (TxId (..), TxIn (..))
-import Lens.Micro ((&), (.~), (^.))
-import Data.ByteArray.Encoding (Base (Base16), convertToBase)
-import Data.ByteString qualified as BS
-import Data.ByteString.Short qualified as SBS
-import Data.Text.Encoding qualified as TE
 import Control.Exception (SomeException, fromException, try)
 import Control.Monad (forM_)
-import Data.Aeson qualified as Aeson
 import Data.Aeson (Value (..))
+import Data.Aeson qualified as Aeson
 import Data.Aeson.KeyMap qualified as KeyMap
+import Data.ByteArray.Encoding (Base (Base16), convertToBase)
+import Data.ByteString qualified as BS
 import Data.ByteString.Lazy.Char8 qualified as BLC
-import System.IO.Temp (writeSystemTempFile)
+import Data.ByteString.Short qualified as SBS
 import Data.Foldable (toList)
 import Data.IORef (modifyIORef', newIORef, readIORef)
 import Data.List (isInfixOf)
 import Data.Maybe (fromMaybe, isJust, listToMaybe)
 import Data.Text (Text)
 import Data.Text qualified as T
+import Data.Text.Encoding qualified as TE
+import Lens.Micro ((&), (.~), (^.))
 import Paths_cardano_keri (getDataFileName)
 import Singular.CLI.FlagGroup (Signer (..))
 import Singular.Provider.Koios.Wire (decodeUtxos)
@@ -75,7 +74,7 @@ import System.Environment (getEnv)
 import System.Exit (ExitCode (..))
 import System.FilePath ((</>))
 import System.IO (hPutStrLn, stderr, stdout)
-import System.IO.Temp (withSystemTempDirectory)
+import System.IO.Temp (withSystemTempDirectory, writeSystemTempFile)
 import Test.Hspec
 
 -- | The two kinds of registry the deployment creates, each as a world of the mock chain.

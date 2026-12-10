@@ -13,7 +13,6 @@ apply the compiled programs from them directly.
 -}
 module Cardano.KERI.Deployment.RegistryScriptsSpec (spec) where
 
-import Cardano.KERI.Deployment.RegistryTestSupport (registryScriptsOf)
 import Cardano.KERI.AID.Application (
     ApplicationParameters (..),
     OutputReference (..),
@@ -24,13 +23,14 @@ import Cardano.KERI.AID.Application (
 import Cardano.KERI.Deployment.AdvanceAttestationScripts (AdvanceAttestation (..))
 import Cardano.KERI.Deployment.Registry (
     AttestedRegistry (..),
-    deriveAttestedRegistryScripts,
     RegistryScripts (..),
     RegistryTerms (..),
+    deriveAttestedRegistryScripts,
     registryCreationPolicy,
     registryInitialFloor,
     registryMinimumDeposit,
  )
+import Cardano.KERI.Deployment.RegistryTestSupport (registryScriptsOf)
 import Cardano.KERI.Deployment.Script (
     Blueprint (..),
     CheckpointTerms (..),
@@ -50,11 +50,11 @@ import Data.Aeson.KeyMap qualified as KeyMap
 import Data.Aeson.Types qualified as Aeson
 import Data.ByteArray.Encoding (Base (Base16), convertToBase)
 import Data.ByteString qualified as BS
-import Data.Text.Encoding qualified as T
 import Data.ByteString.Short qualified as SBS
-import Data.Either (fromLeft, isLeft, isRight)
+import Data.Either (fromLeft, fromRight, isLeft, isRight)
 import Data.Text (Text)
 import Data.Text qualified as T
+import Data.Text.Encoding qualified as T
 import PlutusCore.Data (Data (..))
 import System.Environment (getEnv)
 import Test.Hspec (Spec, describe, it, shouldBe, shouldNotBe, shouldSatisfy)
@@ -264,7 +264,7 @@ spec = describe "a registry's scripts" $ do
     it "the release constant is the hash Singular's own identity file records for its parameterless state script, and the blueprint's state validator names it" $ do
         identityPath <- getEnv "KERI_SINGULAR_SCRIPT_IDENTITY"
         identity <- either fail pure . Aeson.eitherDecodeStrict =<< BS.readFile identityPath
-        let hashes = [hash | Aeson.Object entry <- either (const []) id (Aeson.parseEither (Aeson..: "validators") (identity :: Aeson.Object)), Aeson.String title <- maybe [] pure (KeyMap.lookup "title" entry), title == "singular_state.singular_state.spend", Aeson.String hash <- maybe [] pure (KeyMap.lookup "hash" entry)]
+        let hashes = [hash | Aeson.Object entry <- fromRight [] (Aeson.parseEither (Aeson..: "validators") (identity :: Aeson.Object)), Aeson.String title <- maybe [] pure (KeyMap.lookup "title" entry), title == "singular_state.singular_state.spend", Aeson.String hash <- maybe [] pure (KeyMap.lookup "hash" entry)]
         hashes `shouldBe` [T.decodeUtf8 (convertToBase Base16 stateScriptHash)]
         blueprint <- getEnv "KERI_ATTESTED_BLUEPRINT" >>= loadBlueprint >>= either fail pure
         [vHash v | v <- validators blueprint, vTitle v == "singular_state.singular_state.spend"] `shouldBe` hashes

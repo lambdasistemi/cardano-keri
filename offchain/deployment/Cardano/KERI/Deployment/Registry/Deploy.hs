@@ -1,6 +1,5 @@
 {-# LANGUAGE NumericUnderscores #-}
 {-# LANGUAGE OverloadedStrings #-}
-{-# LANGUAGE TupleSections #-}
 
 {- |
 Module      : Cardano.KERI.Deployment.Registry.Deploy
@@ -546,8 +545,8 @@ deployRegistry runtime onLanded request = do
         let derivedFor seed =
                 either
                     (stop Nothing . ScriptsRefused)
-                    pure
-                    ((\attested -> (attestedScripts attested, Just (attestedPolicies attested))) <$> deriveAttestedRegistryScripts terms (outputReferenceOf seed) (requestBlueprint request))
+                    (\attested -> pure (attestedScripts attested, Just (attestedPolicies attested)))
+                    (deriveAttestedRegistryScripts terms (outputReferenceOf seed) (requestBlueprint request))
         (scripts0, policies0) <- derivedFor candidate
         let observers0 = scriptsObservers scripts0
             lovelace = requestReferenceLovelace request

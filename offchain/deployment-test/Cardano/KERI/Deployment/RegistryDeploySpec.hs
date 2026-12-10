@@ -36,7 +36,6 @@ module Cardano.KERI.Deployment.RegistryDeploySpec (
     chargedParameters,
 ) where
 
-import Cardano.KERI.Deployment.RegistryTestSupport (registryScriptsOf)
 import Cardano.Crypto.Hash (hashFromBytes, hashToBytes)
 import Cardano.KERI.AID.Application (
     ApplicationParameters (..),
@@ -62,6 +61,7 @@ import Cardano.KERI.Deployment.Registry.Deploy
 import Cardano.KERI.Deployment.Registry.Files (ReferenceRecord (..), ScriptReference (..))
 import Cardano.KERI.Deployment.Registry.Transaction.Deploy (publishReferenceScript)
 import Cardano.KERI.Deployment.Registry.Transaction.Types (Payer (..), RegistryDeployment (..), outputReferenceOf)
+import Cardano.KERI.Deployment.RegistryTestSupport (registryScriptsOf)
 import Cardano.KERI.Deployment.Script (
     Blueprint (..),
     CheckpointTerms (..),

@@ -12,30 +12,11 @@ refused neighbours that differ from it by one thing, each refused at a named pur
 -}
 module Cardano.KERI.Deployment.RegistryDeployEvaluationSpec (spec) where
 
+import Cardano.Crypto.Hash (hashFromBytes)
 import Cardano.KERI.AID.Application (OutputReference (..), RegistryIdentity (..), SpendAction (..), StateMint (..), locatorTokenName, outputReferenceData, spendActionData, stateDatumData, stateMintData)
 import Cardano.KERI.AID.Checkpoint.Datum (blake2b_256)
-import Cardano.KERI.AID.Migration.Types (canonicalCborData)
-import Cardano.Crypto.Hash (hashFromBytes)
-import Cardano.Ledger.Address (Addr (..))
-import Cardano.Ledger.Alonzo.Scripts (AsIx (..))
-import Cardano.Ledger.Alonzo.TxWits (Redeemers (..))
-import Cardano.Ledger.Api.Tx (mkBasicTx, witsTxL)
-import Cardano.Ledger.Api.Tx.Body (mintTxBodyL, mkBasicTxBody, referenceInputsTxBodyL)
-import Cardano.Ledger.Api.Tx.Out (addrTxOutL, valueTxOutL)
-import Cardano.Ledger.Api.Tx.Wits (rdmrsTxWitsL)
-import Cardano.Ledger.Conway.Scripts (ConwayPlutusPurpose (..))
-import Cardano.Ledger.Credential (Credential (..), StakeReference (..))
-import Cardano.Ledger.Hashes (ScriptHash (..))
-import Cardano.Ledger.Mary.Value (MaryValue (..), MultiAsset (..), PolicyID)
-import Cardano.Ledger.Plutus.ExUnits (ExUnits (..))
-import Cardano.Ledger.Plutus.Data qualified as Ledger
-import Cardano.KERI.Deployment.Script (scriptHashBytes)
-import Control.Monad (forM_)
-import Data.ByteString (ByteString)
-import Data.Maybe (fromMaybe)
-import PlutusCore.Data (Data (..))
-import PlutusCore.Data qualified as Plutus
 import Cardano.KERI.AID.E2E.Datum (mkInlineDatum)
+import Cardano.KERI.AID.Migration.Types (canonicalCborData)
 import Cardano.KERI.Deployment.LedgerEvaluation (
     Purpose (..),
     accepts,
@@ -52,21 +33,36 @@ import Cardano.KERI.Deployment.Registry.Transaction.Fold (registryRootOf)
 import Cardano.KERI.Deployment.Registry.Transaction.Types (Payer (..), RegistryDeployment, applicationPolicyId, registryOf, seedOf, statePolicyId)
 import Cardano.KERI.Deployment.RegistryBookingShapeSpec (genesisOf)
 import Cardano.KERI.Deployment.RegistryTransactionsSpec (attestedDeployment, outputAt, producedBy, walletOf)
-import Cardano.Ledger.Api.Tx (bodyTxL)
-import Cardano.Ledger.Api.Tx.Body (inputsTxBodyL, outputsTxBodyL)
-import Cardano.Ledger.Api.Tx.Out (TxOut, datumTxOutL)
+import Cardano.KERI.Deployment.Script (scriptHashBytes)
+import Cardano.Ledger.Address (Addr (..))
+import Cardano.Ledger.Alonzo.Scripts (AsIx (..))
+import Cardano.Ledger.Alonzo.TxWits (Redeemers (..))
+import Cardano.Ledger.Api.Tx (bodyTxL, mkBasicTx, witsTxL)
+import Cardano.Ledger.Api.Tx.Body (inputsTxBodyL, mintTxBodyL, mkBasicTxBody, outputsTxBodyL, referenceInputsTxBodyL)
+import Cardano.Ledger.Api.Tx.Out (TxOut, addrTxOutL, datumTxOutL, valueTxOutL)
+import Cardano.Ledger.Api.Tx.Wits (rdmrsTxWitsL)
 import Cardano.Ledger.Conway (ConwayEra)
-import Cardano.Ledger.Mary.Value (AssetName (..))
+import Cardano.Ledger.Conway.Scripts (ConwayPlutusPurpose (..))
+import Cardano.Ledger.Credential (Credential (..), StakeReference (..))
+import Cardano.Ledger.Hashes (ScriptHash (..))
+import Cardano.Ledger.Mary.Value (AssetName (..), MaryValue (..), MultiAsset (..), PolicyID)
+import Cardano.Ledger.Plutus.Data qualified as Ledger
+import Cardano.Ledger.Plutus.ExUnits (ExUnits (..))
 import Cardano.Ledger.TxIn (TxIn)
 import Cardano.Node.Client.Ledger (ConwayTx)
+import Control.Monad (forM_)
+import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
 import Data.ByteString.Short qualified as SBS
 import Data.Foldable (toList)
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
+import Data.Maybe (fromMaybe)
 import Data.Sequence.Strict qualified as StrictSeq
 import Data.Set qualified as Set
 import Lens.Micro ((%~), (&), (.~), (^.))
+import PlutusCore.Data (Data (..))
+import PlutusCore.Data qualified as Plutus
 import Test.Hspec (Spec, describe, it, shouldBe, shouldSatisfy)
 
 -- | The registry, its genesis, and what the ledger resolves the genesis against: the two scripts, the seed and the wallet's outputs.
@@ -203,30 +199,30 @@ spec = describe "#559 the genesis of a registry, evaluated by the ledger" $ do
                 (\t -> map (^. addrTxOutL) (toList (t ^. bodyTxL . outputsTxBodyL)))
                 [Minting (applicationPolicyId registry)]
                 []
-        describe "is never spent, whatever the redeemer (configuration-record-unspendable)" $
-            forM_
+        describe "is never spent, whatever the redeemer (configuration-record-unspendable)"
+            $ forM_
                 [ ("a fold of a registration", spendActionData (FoldRegistration 0))
                 , ("a return", spendActionData ReturnRegistration)
                 , ("a fold of a termination", spendActionData (FoldTermination (RegistryIdentity (BS.replicate 28 1) (BS.replicate 32 2)) "key"))
                 , ("a redeemer of no action", Plutus.List [])
                 , ("a redeemer of an unknown constructor", Constr 9 [])
                 ]
-                $ \(name, redeemer) ->
-                    it ("by " <> name) $ do
-                        (_, genesisTx, applicationRef) <- genesisParts
-                        params <- parameters
-                        let (record, _) = outputAt genesisTx 2
-                            tx =
-                                mkBasicTx
-                                    ( mkBasicTxBody
-                                        & inputsTxBodyL .~ Set.singleton record
-                                        & referenceInputsTxBodyL .~ Set.singleton (fst applicationRef)
-                                    )
-                                    & witsTxL . rdmrsTxWitsL .~ Redeemers (Map.singleton (ConwaySpending (AsIx 0)) (Ledger.Data redeemer, ExUnits 1_000_000 1_000_000_000))
-                            known = Map.fromList (applicationRef : producedBy genesisTx)
-                        -- the application's spend ran and failed; without its script the same spend is a failure of the set-up, so the refusal is the script's
-                        refusedAt tx (evaluated params known tx) (SpendingOf record) `shouldBe` True
-                        refusedAt tx (evaluated params (Map.delete (fst applicationRef) known) tx) (SpendingOf record) `shouldBe` False
+            $ \(name, redeemer) ->
+                it ("by " <> name) $ do
+                    (_, genesisTx, applicationRef) <- genesisParts
+                    params <- parameters
+                    let (record, _) = outputAt genesisTx 2
+                        tx =
+                            mkBasicTx
+                                ( mkBasicTxBody
+                                    & inputsTxBodyL .~ Set.singleton record
+                                    & referenceInputsTxBodyL .~ Set.singleton (fst applicationRef)
+                                )
+                                & witsTxL . rdmrsTxWitsL .~ Redeemers (Map.singleton (ConwaySpending (AsIx 0)) (Ledger.Data redeemer, ExUnits 1_000_000 1_000_000_000))
+                        known = Map.fromList (applicationRef : producedBy genesisTx)
+                    -- the application's spend ran and failed; without its script the same spend is a failure of the set-up, so the refusal is the script's
+                    refusedAt tx (evaluated params known tx) (SpendingOf record) `shouldBe` True
+                    refusedAt tx (evaluated params (Map.delete (fst applicationRef) known) tx) (SpendingOf record) `shouldBe` False
 
 -- | The registry, its genesis and the output that publishes the application's script.
 genesisParts :: IO (RegistryDeployment, ConwayTx, (TxIn, TxOut ConwayEra))

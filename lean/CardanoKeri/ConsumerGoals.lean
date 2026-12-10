@@ -212,6 +212,25 @@ theorem different_seeds_distinct (i : IdentityInterpretation) (c d : Context)
     exact seeds (SingularApplicationHeld.Preimage.state.inj preimages)
   exact ⟨registries, different_registries_distinct i c d registries encoding collision⟩
 
+/-- CI27. Given different application policies for the same seed, arbitrary releases and
+AIDs, with separate finite encoding and collision premises containing both State and
+Active preimages; when deriving full registry/active identities; then both registry and
+representative assets differ: a registry's name commits to the application it is opened
+with. No global hash injectivity is assumed. -/
+theorem different_applications_distinct (i : IdentityInterpretation) (c d : Context)
+    (applications : c.release.applicationPolicy ≠ d.release.applicationPolicy)
+    (encoding : AH.FiniteEncoding i.code (identityDomain i c d))
+    (collision : AH.FiniteCollisionFree i.hash i.code (identityDomain i c d)) :
+    registryAsset i c ≠ registryAsset i d ∧
+    representativeAsset i c ≠ representativeAsset i d := by
+  have registries : registryAsset i c ≠ registryAsset i d := by
+    intro same
+    have names := congrArg Singular.TokenId.name same
+    have codes := collision _ (by simp [identityDomain]) _ (by simp [identityDomain]) names
+    have preimages := encoding _ (by simp [identityDomain]) _ (by simp [identityDomain]) codes
+    exact applications (SingularApplicationHeld.Preimage.state.inj preimages).2
+  exact ⟨registries, different_registries_distinct i c d registries encoding collision⟩
+
 /-- CI16. Given a consistent rival seed's singleton active asset, any quantity,
 and explicit finite encoding/collision premises; when checked against the
 consumer's original fixed context; then refuse. Rival self-consistency never

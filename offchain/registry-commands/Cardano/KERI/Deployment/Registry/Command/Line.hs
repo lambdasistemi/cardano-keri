@@ -278,7 +278,7 @@ askedFor environment args = case readInvocationFrom ckeriBinary decide isJust (n
         | any ((== "--version") . fst) flags = Right (Just (identityLine ckeriProgram shown <> "\n"))
         | otherwise = Right Nothing
 
-{- | The blueprint of a line that names none by flag, by SINGULAR_BLUEPRINT or by the configuration file is the file CKERI_BLUEPRINT names, as `ckeri manifest verify` reads it: the
+{- | The blueprint of a line that names none by flag, by SINGULAR_BLUEPRINT or by the configuration file is the file CKERI_BLUEPRINT names: the
 sources of Singular's reader come first, so a setting already given is never replaced, and the packaged command's own default of that variable stays the last resort.
 -}
 withEnvironmentBlueprint :: [(String, String)] -> RegistryLine -> RegistryLine
@@ -333,7 +333,7 @@ ckeriProgram =
                 }
     notes =
         [ "With --vault the passphrase is asked for at the terminal, once, with the echo off; --passphrase-fd N reads it from a descriptor, for scripts."
-        , "--blueprint is the compiled validators (plutus.json) of the release; when it is not given the variable CKERI_BLUEPRINT names it, as for ckeri verify."
+        , "--blueprint is the compiled validators (plutus.json) of the release; when it is not given the variable CKERI_BLUEPRINT names it."
         ]
     summary = \case
         Deploy -> "Create a fresh registry"

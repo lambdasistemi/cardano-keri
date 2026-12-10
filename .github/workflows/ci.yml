@@ -513,13 +513,19 @@ jobs:
       - name: The skill names only commands and flags of the built ckeri and singular
         working-directory: offchain
         run: nix build --quiet --no-write-lock-file .#checks.x86_64-linux.ckeri-skill
-      # The demo shell, entered in the form the skill publishes (see AGENTS.md) on the checked-out tree: exactly its seven executables, none of the caller's,
+      # The demo shell, entered in the form the skill publishes (see AGENTS.md) on the checked-out tree: exactly its executables, none of the caller's,
       # nothing printed on entering, also with a startup file of the person that adds a directory to the PATH; each probe has a control that makes it fail.
       # The probes and their controls are in the script.
-      - name: The demo shell holds exactly its seven executables and none of the caller's
+      - name: The demo shell holds exactly its executables and none of the caller's, entered with nix develop and with nix shell
         env:
           TERM: dumb
         run: nix shell github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#bash github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#coreutils github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#gnugrep github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#gnused github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#gnutar github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#git github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#util-linux github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#gawk --command bash scripts/check-demo-shell.sh "$PWD"
+      # #711: the new form (nix shell of the package demo) entered several times in a row from new folders and several at once, so that an intermittent failure turns the job red; its control
+      # (a package without ckeri) must fail every entry.
+      - name: The new demo form finds its programs on every entry
+        env:
+          TERM: dumb
+        run: nix shell github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#bash github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#coreutils github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#gnugrep github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#gnused github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#gnutar github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#git github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#util-linux github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#gawk --command bash scripts/check-demo-entries.sh "$PWD"
 
   devshell:
     name: Dev shell

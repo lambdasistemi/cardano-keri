@@ -299,9 +299,9 @@
           ckeri-exe = project.hsPkgs.cardano-keri.components.exes.ckeri;
           cli-tests-exe =
             project.hsPkgs.cardano-keri.components.tests.cli-tests;
-          # #621: the refusals of the offline bundle inspector, one at a time.
-          bundle-inspection-tests-exe =
-            project.hsPkgs.cardano-keri.components.tests.bundle-inspection-tests;
+          # #621: the controls of the bundle check, and the window and the counts of the staging.
+          bundle-staging-tests-exe =
+            project.hsPkgs.cardano-keri.components.tests.bundle-staging-tests;
 
           # writeShellApplication gives each runner a strict PATH — every
           # binary it calls must be listed in runtimeInputs.
@@ -353,15 +353,15 @@
             ${unit-tests-runner}/bin/unit-tests
             touch $out
           '';
-          bundle-inspection-tests-runner = pkgs.writeShellApplication {
-            name = "bundle-inspection-tests";
+          bundle-staging-tests-runner = pkgs.writeShellApplication {
+            name = "bundle-staging-tests";
             text = ''
-              exec ${bundle-inspection-tests-exe}/bin/bundle-inspection-tests "$@"
+              exec ${bundle-staging-tests-exe}/bin/bundle-staging-tests "$@"
             '';
           };
-          bundle-inspection-tests-check =
-            pkgs.runCommand "bundle-inspection-tests-check" { } ''
-              ${bundle-inspection-tests-runner}/bin/bundle-inspection-tests
+          bundle-staging-tests-check =
+            pkgs.runCommand "bundle-staging-tests-check" { } ''
+              ${bundle-staging-tests-runner}/bin/bundle-staging-tests
               touch $out
             '';
           keriBlueprintPath =
@@ -926,9 +926,9 @@
             cardanoNode = inputs.cardano-node.packages.${system}.cardano-node;
             e2eExe = project.hsPkgs.cardano-keri.components.tests.e2e-tests;
             ckeriExe = project.hsPkgs.cardano-keri.components.exes.ckeri;
-            # the test helper that inspects an unsigned bundle against the chain before it is signed (not a product command)
-            inspectorExe =
-              project.hsPkgs.cardano-keri.components.exes.ckeri-inspect-bundle;
+            # the test helper that writes a copy of an unsigned bundle with one thing wrong, for Singular's bundle check to refuse (not a product command)
+            bundleControlExe =
+              project.hsPkgs.cardano-keri.components.exes.ckeri-bundle-control;
             deploymentTestsExe =
               project.hsPkgs.cardano-keri.components.tests.deployment-tests;
             # the source census and the register identity emission: an executable of their own, run with the same blueprint wiring
@@ -1161,11 +1161,11 @@
               export KERI_SINGULAR_DEVNET="${
                 inputs.singularDevnet.packages.${system}.devnet
               }/bin/devnet"
-              # the external route of the registry journey: Singular's own offline signing and submission, and the helper that inspects a bundle before it is signed
+              # the external route of the registry journey: Singular's own offline signing and submission, and the helper that violates a bundle for its check
               export KERI_SINGULAR="${
                 inputs.singularDevnet.packages.${system}.singular
               }/bin/singular"
-              export KERI_INSPECT_BUNDLE="${inspectorExe}/bin/ckeri-inspect-bundle"
+              export KERI_BUNDLE_CONTROL="${bundleControlExe}/bin/ckeri-bundle-control"
               export KERI_SINGULAR_GENESIS_DIR="${inputs.singularDevnet}/e2e-test/genesis"
               export KERI_HISTORICAL_ATTESTED_BLUEPRINT="${
                 ./attested-generation/plutus.json
@@ -1485,7 +1485,7 @@
                   ${
                     inputs.singularBlueprint.packages.${system}.open-datum-blueprint
                   } \
-                  ${inspectorExe}/bin/ckeri-inspect-bundle
+                  ${bundleControlExe}/bin/ckeri-bundle-control
               '';
             };
             # Independent discovery and the first public register after a registry was deployed through the external route; see the script.
@@ -1508,7 +1508,7 @@
                   ${ckeriExe}/bin/ckeri \
                   ${blueprint} \
                   ${./deployment-test/fixtures/keripy-joint-handover.cesr} \
-                  ${inspectorExe}/bin/ckeri-inspect-bundle
+                  ${bundleControlExe}/bin/ckeri-bundle-control
               '';
             };
             # Flake-owned reproducible sweep: same strict-PATH app as `runner`
@@ -2178,7 +2178,7 @@
           };
           checks = {
             unit-tests = unit-tests-check;
-            bundle-inspection-tests = bundle-inspection-tests-check;
+            bundle-staging-tests = bundle-staging-tests-check;
             backend-check = backend-check-check;
             query-algebra = query-algebra-check;
             singular-pin-agreement = singular-pin-agreement-check;

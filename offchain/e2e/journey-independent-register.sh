@@ -2,7 +2,7 @@
 # Independent discovery of the DEPLOYMENT and of the BOOKED REQUEST by the state token, and the first public register and fold, after a registry was deployed through the external route. The folder is given the
 # registry's state token, the provider and its own wallet and nothing else: `ckeri registry fold` without `--pending` finds the booking on the chain through Singular's discovery (cardano-keri issue 631
 # https://github.com/lambdasistemi/cardano-keri/issues/631; premise: docs/design/registry-as-mpfs.md, "Technical premise: discovery of booked requests"):
-#   journey-independent-register.sh DEVNET SINGULAR CKERI BLUEPRINT WITNESSED_EXPORT INSPECTOR
+#   journey-independent-register.sh DEVNET SINGULAR CKERI BLUEPRINT WITNESSED_EXPORT BUNDLE_CONTROL
 # DEVNET is Singular's `devnet` launcher (started at protocol version 11, the version the register commands run at), SINGULAR its command, CKERI the packaged
 # command, BLUEPRINT the compiled validators, WITNESSED_EXPORT the controller's signed export of a witnessed inception.
 #   1. a registry is deployed, by the key file route (signed in the run) and by the external route (staged for an address, signed offline from a vault, sent by Singular)
@@ -14,16 +14,16 @@
 #      registrant's receipt), a second fold by the same role finds nothing and refuses without a submission (the control), and a fourth reads the registry back by the token alone: the answer must show the identity registered on the chain (a
 #      checkpoint output the provider holds unspent, complete links, the booking transaction the registration made), which a status echoing the asked identifier cannot satisfy;
 #      the same read before the fold (the absent state, "checkpoint: none") is the negative control and is refused by the same predicate
-#   Before the external deployment is signed the owner inspects its bodies against the live chain (INSPECTOR, the test helper ckeri-inspect-bundle) and the window is judged again
+#   Before the external deployment is signed the owner checks its bodies against the live chain with Singular's bundle-check (BUNDLE_CONTROL, the test helper ckeri-bundle-control, writes the violated copies it must refuse) and the window is judged again
 #   immediately before signing; the signer is invoked only when it holds (journey-guards.sh, tested on its own by test-journey-guards.sh)
 # Every number the journey asserts is the command's own answer; the provider's own record of what it forwarded to the node is the count of submissions.
 set -uo pipefail
-devnet=${1:?usage: journey-independent-register.sh DEVNET SINGULAR CKERI BLUEPRINT WITNESSED_EXPORT INSPECTOR}
+devnet=${1:?usage: journey-independent-register.sh DEVNET SINGULAR CKERI BLUEPRINT WITNESSED_EXPORT BUNDLE_CONTROL}
 singular=${2:?}
 ckeri=${3:?}
 blueprint=${4:?}
 witnessed_export=${5:?}
-inspector=${6:?usage: journey-independent-register.sh DEVNET SINGULAR CKERI BLUEPRINT WITNESSED_EXPORT INSPECTOR}
+bundle_control=${6:?usage: journey-independent-register.sh DEVNET SINGULAR CKERI BLUEPRINT WITNESSED_EXPORT BUNDLE_CONTROL}
 failed=0
 fail() {
   printf 'FAIL %s\n' "$*" >&2
@@ -138,17 +138,23 @@ wait_for_staging_phase() {
   fail "the tip never reached the first long-bound phase $first of $epoch_length within the time its epochs allow"
   exit "$failed"
 }
-# inspect_staged BUNDLE: the owner's check before signing, as the other journeys make it: the helper (reads the live chain, opens no key, sends nothing) passes every body of the bundle in order,
-# and four deliberate violations of it are each refused at the check they name
+# inspect_staged BUNDLE: the owner's check before signing, as the other journeys make it: Singular's bundle check (reads the live chain, opens no key, sends nothing) passes every body of the bundle in order,
+# and four deliberate violations of it (copies of the bundle written by the helper) are each refused at the check the helper names, at the violated body and at no earlier one
 inspect_staged() {
-  local bundle=$1 report=$work/deploy.inspection.json name
-  "$inspector" --bundle "$bundle" --koios-url "$url" --report "$report" >"$report.stdout" 2>"$report.stderr" ||
-    { fail "the pre-signing inspection refused the staged bundle: $(head -c 300 "$report.stdout") $(head -c 200 "$report.stderr")"; return 1; }
+  local bundle=$1 report=$work/deploy.inspection.json name said position must violated=$work/deploy.violated.json
+  "$singular" bundle-check "${provider[@]}" --receipt "$report" "$bundle" >"$report.stdout" 2>"$report.stderr" ||
+    { fail "the pre-signing check refused the staged bundle: $(head -c 300 "$report.stdout") $(head -c 200 "$report.stderr")"; return 1; }
   [[ $(jq -r '.transactions[].identity' "$report" 2>/dev/null) == "$(jq -r '.transactions[].identity' "$bundle")" ]] && jq -e '.passed == true' "$report" >/dev/null 2>&1 ||
-    { fail "the inspection report does not pass every body of the bundle in its order"; return 1; }
-  for name in fee-zero validity-expired outputs-unproved payer-unknown; do
-    "$inspector" --bundle "$bundle" --koios-url "$url" --control "$name" >"$work/control-$name.json" 2>"$work/control-$name.err" ||
-      { fail "the inspection control $name was not refused as named: $(head -c 300 "$work/control-$name.json")"; return 1; }
+    { fail "the check report does not pass every body of the bundle in its order"; return 1; }
+  for name in fee-zero validity-expired input-invented payer-unknown; do
+    said=$("$bundle_control" "$name" "$bundle" "$violated" 2>"$work/control-$name.err") ||
+      { fail "the control $name could not be written: $said $(head -c 200 "$work/control-$name.err")"; return 1; }
+    position=$(jq -r '.position' <<<"$said")
+    must=$(jq -r '."must-fail"' <<<"$said")
+    "$singular" bundle-check "${provider[@]}" "$violated" >"$work/control-$name.json" 2>"$work/control-$name.err"
+    [[ $? -eq 1 ]] &&
+      jq -e --argjson k "$position" --arg must "$must" '(.transactions[$k - 1].checks | map(select(.verdict == "failed") | .check) | index($must)) != null and ([.transactions[:$k - 1][].checks[] | select(.verdict == "failed")] | length == 0)' "$work/control-$name.json" >/dev/null 2>&1 ||
+      { fail "the control $name was not refused at $must in body $position: $(head -c 300 "$work/control-$name.json")"; return 1; }
   done
   return 0
 }

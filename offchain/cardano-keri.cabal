@@ -289,13 +289,14 @@ library deployment-koios
     Cardano.KERI.Deployment.Registry.Window
     Cardano.KERI.Deployment.SingularFunding
 
--- What a wallet owner checks in the unsigned bundle of a registry command before signing it (#621): each transaction against the live
--- parameters, the tip and the outputs it names. A test and acceptance tool: no command of the product depends on it.
-library bundle-inspection
+-- What the journeys that stage a registry command's bundle for an external signer need beside `singular bundle-check`: the violations a bundle file can carry
+-- (each of which one check must refuse) and the judgement of the slots and the submission counts of the staging. A test and acceptance tool: no command of
+-- the product depends on it.
+library bundle-staging
   import:           warnings
   visibility:       public
   default-language: GHC2021
-  hs-source-dirs:   bundle-inspection
+  hs-source-dirs:   bundle-staging
   build-depends:
     , aeson
     , base                              >=4.18 && <5
@@ -304,55 +305,45 @@ library bundle-inspection
     , cardano-ledger-allegra
     , cardano-ledger-alonzo
     , cardano-ledger-api
-    , cardano-ledger-conway
     , cardano-ledger-core
-    , cardano-ledger-mary
     , cardano-tx-tools:tx-build
     , containers
     , microlens
     , singular-registry:local-services
     , text
 
-  exposed-modules:  Cardano.KERI.Deployment.BundleInspection
+  exposed-modules:
+    Cardano.KERI.Deployment.BundleControl
+    Cardano.KERI.Deployment.StagingWindow
 
--- The inspection above, on the bundle a command wrote and the chain it is for; prints a report and exits 1 when a check fails.
-executable ckeri-inspect-bundle
+-- Writes a copy of a bundle with one violation applied, for the journeys to hand to `singular bundle-check`.
+executable ckeri-bundle-control
   import:           warnings
   default-language: GHC2021
-  hs-source-dirs:   bundle-inspection/inspect-bundle
+  hs-source-dirs:   bundle-staging/bundle-control
   main-is:          Main.hs
   build-depends:
     , aeson
     , base
     , bytestring
-    , cardano-keri:bundle-inspection
-    , cardano-ledger-api
-    , cardano-ledger-core
-    , cardano-tx-tools:tx-build
-    , containers
-    , microlens
-    , singular-registry
-    , singular-registry:koios-http
+    , cardano-keri:bundle-staging
     , singular-registry:local-services
-    , singular-registry:registry-cli
     , text
 
-  ghc-options:      -threaded
-
--- The refusals of the inspection, one at a time, each beside a passing companion (#621).
-test-suite bundle-inspection-tests
+-- The controls against the checks of `singular bundle-check`, and the window and the counts of the staging, each refusal beside a passing companion.
+test-suite bundle-staging-tests
   import:           warnings
   type:             exitcode-stdio-1.0
   default-language: GHC2021
-  hs-source-dirs:   bundle-inspection-test
+  hs-source-dirs:   bundle-staging-test
   main-is:          Main.hs
-  other-modules:    Cardano.KERI.Deployment.BundleInspectionSpec
+  other-modules:    Cardano.KERI.Deployment.StagingWindowSpec
   build-depends:
     , aeson
     , base
     , bytestring
     , cardano-crypto-class
-    , cardano-keri:bundle-inspection
+    , cardano-keri:bundle-staging
     , cardano-ledger-allegra
     , cardano-ledger-alonzo
     , cardano-ledger-api
@@ -362,8 +353,12 @@ test-suite bundle-inspection-tests
     , cardano-strict-containers
     , cardano-tx-tools:tx-build
     , containers
-    , hspec                           >=2.11 && <2.12
+    , hspec                             >=2.11 && <2.12
     , microlens
+    , plutus-core
+    , singular-registry
+    , singular-registry:local-services
+    , singular-registry:registry-cli
     , text
     , vector
 
@@ -1032,7 +1027,7 @@ test-suite e2e-tests
     , bytestring
     , cardano-crypto-class
     , cardano-keri
-    , cardano-keri:bundle-inspection
+    , cardano-keri:bundle-staging
     , cardano-keri:deployment
     , cardano-keri:deployment-koios
     , cardano-keri:registry-builders

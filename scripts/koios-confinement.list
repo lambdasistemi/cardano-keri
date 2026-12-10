@@ -19,7 +19,6 @@ allowed|offchain/registry-commands/Cardano/KERI/Deployment/Registry/Command/Line
 waiting|offchain/cardano-keri.cabal|the libraries deployment-koios and chain-query-koios and the registry runtime modules named Koios.* stay until their sites are ported or retired; the singular-registry:koios-http dependency is provider construction
 >     , cardano-keri:deployment-koios
 >     , singular-registry:koios-http
->     , singular-registry:koios-http
 >     Cardano.KERI.Deployment.Koios.RegistryRuntime
 >     Cardano.KERI.Deployment.Koios.Runtime
 >   exposed-modules:  Cardano.KERI.ChainQuery.Koios
@@ -214,16 +213,6 @@ waiting|offchain/registry-commands/Cardano/KERI/Deployment/Registry/Command/Read
 > openRegistryKoiosRead access use = do
 > runRegistryReadbackOver :: RegistryResolver -> KoiosReadOpener -> RegistryReadFlags -> Asset -> FilePath -> Text -> Text -> IO ()
 > type KoiosReadOpener = KoiosAccess -> (Acquirer -> IO ()) -> IO ()
-
-waiting|offchain/bundle-inspection/inspect-bundle/Main.hs|waiting on upstream: a spent output told from an unknown one, with its content (singular 853, https://github.com/lambdasistemi/singular/issues/853)
->     go _ _ _ _ [] = Left "usage: ckeri-inspect-bundle --bundle FILE --koios-url URL [--report FILE | --control NAME] | --list-controls"
->     go b _ r c ("--koios-url" : u : rest) = go b (Just u) r c rest
->     let client = Koios defaultClientConfig transport
-> @ckeri-inspect-bundle --bundle FILE --koios-url URL [--report FILE]@ reads the bundle, reads the chain through Singular's Koios client
-> import Singular.Provider.Koios.Client (Koios (..), defaultClientConfig)
-> import Singular.Provider.Koios.Client qualified as Client
-> import Singular.Provider.Koios.Http (defaultHttpConfig, newHttpTransport)
-> import Singular.Provider.Koios.Wire qualified as Wire
 
 waiting|offchain/cli/Cardano/KERI/CLI.hs|wires the readback opener to the Koios runtime
 >             runRegistryReadbackOver resolver opener flags{rrNetworkMagic = Just magic} token blueprint (readKoiosUrl settings) (readAid settings)

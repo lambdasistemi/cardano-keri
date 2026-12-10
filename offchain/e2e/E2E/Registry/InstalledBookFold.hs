@@ -31,7 +31,6 @@ import Cardano.KERI.AID.E2E.Datum (extractDatum)
 import Cardano.KERI.AID.E2E.Rejection (refuseExpiry)
 import Cardano.KERI.AID.E2E.Script (loadBlueprint)
 import Cardano.KERI.AID.Release qualified as Rel
-import Cardano.KERI.Deployment.BundleInspection (postSubmitCountRefusals, preSigningCountRefusals, receiptStatedBodies, stagesLongBound, windowRefusals)
 import Cardano.KERI.Deployment.KEL (InceptionExport (..), RotationExport (..), parseInceptionExport, parseRotationExport)
 import Cardano.KERI.Deployment.Koios.RegistryRuntime (KoiosOpened (..), openKoios, renderKoiosStartFailure)
 import Cardano.KERI.Deployment.RefusalAt (Verdict (..), purposeName, requireRefusedAt, verdictAt)
@@ -49,6 +48,7 @@ import Cardano.KERI.Deployment.Registry.Transaction.Types (ValidityPlan (..))
 import Cardano.KERI.Deployment.Registry.Transaction.Types qualified as Tx
 import Cardano.KERI.Deployment.Registry.Write (registryToken)
 import Cardano.KERI.Deployment.Script (CheckpointTerms (..))
+import Cardano.KERI.Deployment.StagingWindow (postSubmitCountRefusals, preSigningCountRefusals, receiptStatedBodies, stagesLongBound, windowRefusals)
 import Cardano.Ledger.Address (Addr (..))
 import Cardano.Ledger.Alonzo.PParams (ppCostModelsL, ppMaxTxExUnitsL)
 import Cardano.Ledger.Alonzo.Scripts (AsIx (..), costModelsValid, getCostModelParams)
@@ -498,8 +498,8 @@ data ExternalWorld = ExternalWorld
     -- ^ @--koios-url URL --network-magic N --network-time DIR@, as the commands take them
     , worldSingular :: FilePath
     -- ^ the @singular@ command of the pinned Singular: offline signing and submission
-    , worldInspector :: FilePath
-    -- ^ the test helper that inspects an unsigned bundle against the chain before it is signed
+    , worldBundleControl :: FilePath
+    -- ^ the test helper that writes a copy of a bundle with one thing wrong, for Singular's bundle check to refuse
     , worldSubmissions :: IO Int
     -- ^ how many submissions the provider has forwarded to the node so far, from the provider's own record
     , worldTipSlot :: IO Integer
@@ -672,9 +672,6 @@ externalStep run world lovelaceOf label args signer = do
     let stem = map (\c -> if c `elem` (" /:" :: String) then '-' else c) label
         bundlePath = worldWork world </> (stem <> ".bundle")
         witnessDir = worldWork world </> (stem <> ".witnesses")
-        koios = case worldProvider world of
-            "--koios-url" : url : _ -> url
-            _ -> ""
     addressText <- either fail pure (testAddressText (offlineAddress signer))
     before <- lovelaceOf (offlineAddress signer)
     sentBefore <- worldSubmissions world
@@ -699,16 +696,14 @@ externalStep run world lovelaceOf label args signer = do
     forM_ (zip [1 :: Int ..] transactions) $ \(position, tx) ->
         unless (null (tx ^. witsTxL . addrTxWitsL) && null (tx ^. witsTxL . bootAddrTxWitsL)) $
             fail (label <> ": the staged body " <> show position <> " carries a signing witness before anything was signed")
-    -- the owner's check, before signing: every body against the live parameters, the tip and the outputs it names
-    (inspected, report, inspectionErr) <- Proc.readProcessWithExitCode (worldInspector world) ["--bundle", bundlePath, "--koios-url", koios] ""
-    unless (inspected == ExitSuccess) $ fail (label <> ": the pre-signing inspection refused the bundle: " <> take 30_000 report <> inspectionErr)
-    -- nothing has left for the provider's node: the submissions it forwarded are as many as before the command ran, after the staging and the inspection
+    -- the owner's check, before signing: Singular's own check of every body against the live parameters, the tip and the outputs it names (it reads, opens no key, sends nothing)
+    (checked, report, checkErr) <- Proc.readProcessWithExitCode (worldSingular world) (["bundle-check"] <> worldProvider world <> [bundlePath]) ""
+    unless (checked == ExitSuccess) $ fail (label <> ": the pre-signing check refused the bundle: " <> take 30_000 report <> checkErr)
+    -- nothing has left for the provider's node: the submissions it forwarded are as many as before the command ran, after the staging and the check
     sentStaged <- worldSubmissions world
-    -- the inspection can fail: violated copies are refused at the check they name, for the reason they name
-    forM_ ["fee-zero", "validity-expired", "outputs-unproved", "payer-unknown"] $ \control -> do
-        (refusedCode, refusedOut, _) <- Proc.readProcessWithExitCode (worldInspector world) ["--bundle", bundlePath, "--koios-url", koios, "--control", control] ""
-        unless (refusedCode == ExitSuccess) $ fail (label <> ": the control " <> control <> " was not refused as named: " <> take 600 refusedOut)
-    -- and again immediately before signing, now that the inspection and its controls are done: the signing, the submit start and the margin are still covered
+    -- the check can fail: a copy of the bundle with one thing wrong is refused at the check it names, at the violated body and at no earlier one
+    forM_ ["fee-zero", "validity-expired", "input-invented", "payer-unknown"] $ \control -> refusedAtItsCheck world label bundlePath control
+    -- and again immediately before signing, now that the check and its controls are done: the signing, the submit start and the margin are still covered
     assertWindow world label "before signing" receiptValue bundle [("signing", windowSigningSlots), ("submit start", windowSubmitStartSlots), ("margin", windowMarginSlots)]
     -- the count again, after every probe and immediately before signing: still the count before the command ran
     sentSigning <- worldSubmissions world
@@ -792,7 +787,7 @@ externalSetup socket lsq ltxs = do
     assertGenesisAdmitsValidityWindow "E2E_GENESIS_DIR_PROTOCOL_11"
     blueprintPath <- resolveAttestedBlueprintPath
     singularBinary <- requiredEnvironment "KERI_SINGULAR"
-    inspectorBinary <- requiredEnvironment "KERI_INSPECT_BUNDLE"
+    controlBinary <- requiredEnvironment "KERI_BUNDLE_CONTROL"
     keptEvidence <- lookupEnv "KERI_EXTERNAL_EVIDENCE"
     let provider = mkN2CProvider lsq
         terms = bookingJourneyTerms{registryMaxEquivocators = Just 1}
@@ -813,7 +808,7 @@ externalSetup socket lsq ltxs = do
     sealVaultOf terminationFolderKey returnerVaultFile externalPassphrase
     providerFlags <- providerArgsFor socket
     inherited <- getEnvironment
-    let world = ExternalWorld workDir providerFlags singularBinary inspectorBinary (submissionCount socket) (withinSecs 30 "chain tip" (queryLedgerSnapshot provider) >>= \snapshot -> let SlotNo n = ledgerTipSlot snapshot in pure (fromIntegral n)) keptEvidence
+    let world = ExternalWorld workDir providerFlags singularBinary controlBinary (submissionCount socket) (withinSecs 30 "chain tip" (queryLedgerSnapshot provider) >>= \snapshot -> let SlotNo n = ledgerTipSlot snapshot in pure (fromIntegral n)) keptEvidence
         node = providerFlags <> ["--blueprint", blueprintPath]
         term name value = [name, show (value :: Integer)]
         deployArgs =
@@ -1585,3 +1580,32 @@ spellingExportJourney _startMs socket lsq ltxs = do
 -- ---------------------------------------------------------------------
 -- The largest denominators the 1,024-byte event cap admits, in whole transactions
 -- ---------------------------------------------------------------------
+
+{- | One control of the bundle check: a copy of the bundle with the named thing wrong, written by the test helper beside the bundle, is checked by Singular's own
+command. It must exit 1, the check the helper names must be among the failed ones of the violated body, and every body before it must pass.
+-}
+refusedAtItsCheck :: ExternalWorld -> String -> FilePath -> String -> IO ()
+refusedAtItsCheck world label bundlePath control = do
+    let violatedPath = takeDirectory bundlePath </> ("violated-" <> control <> ".json")
+        failWith reason = fail (label <> ": the control " <> control <> " " <> reason)
+    (written, said, writeErr) <- Proc.readProcessWithExitCode (worldBundleControl world) [control, bundlePath, violatedPath] ""
+    unless (written == ExitSuccess) $ failWith ("could not be written: " <> take 400 said <> take 400 writeErr)
+    (mustFail, position) <- case eitherDecodeStrict' (B8.pack said) of
+        Right (Object o)
+            | Just (String check) <- KeyMap.lookup "must-fail" o
+            , Just (Number n) <- KeyMap.lookup "position" o ->
+                pure (check, round n :: Int)
+        _ -> failWith ("named no check and position: " <> take 400 said)
+    (code, report, checkErr) <- Proc.readProcessWithExitCode (worldSingular world) (["bundle-check"] <> worldProvider world <> [violatedPath]) ""
+    unless (code == ExitFailure 1) $ failWith ("was not refused by exit 1 but by " <> show code <> ": " <> take 600 report <> take 400 checkErr)
+    transactions <- case eitherDecodeStrict' (B8.pack report) of
+        Right (Object o) | Just (Array txs) <- KeyMap.lookup "transactions" o -> pure (toList txs)
+        _ -> failWith ("was refused without a report of its transactions: " <> take 600 report)
+    let failedChecks tx = case tx of
+            Object o | Just (Array checks) <- KeyMap.lookup "checks" o -> [name | Object c <- toList checks, Just (String "failed") <- [KeyMap.lookup "verdict" c], Just (String name) <- [KeyMap.lookup "check" c]]
+            _ -> []
+    unless (length transactions >= position && position >= 1) $ failWith ("was refused at a position the report does not hold: " <> show position)
+    unless (mustFail `elem` failedChecks (transactions !! (position - 1))) $
+        failWith ("was not refused at " <> Text.unpack mustFail <> " in body " <> show position <> ": " <> take 600 report)
+    unless (all (null . failedChecks) (take (position - 1) transactions)) $
+        failWith ("failed a check before body " <> show position <> ": " <> take 600 report)

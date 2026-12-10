@@ -1,42 +1,70 @@
 #!/usr/bin/env bash
-# Every file of the vendored library `retired-singular/` equals, byte for byte, the file of the
-# same module in Singular at the revision they were retired from, up to one mechanical rename:
-# the module prefix `Singular.` of a vendored module is `SingularRetired.`, in the file path and
-# in the `import` lines between the vendored files.
+# The vendored library `retired-singular/` holds exactly the 21 files below, and each equals,
+# byte for byte, the file of the same path in Singular at the revision they were retired from, up
+# to one mechanical rename: on a line that starts with `import SingularRetired.` the prefix is
+# `Singular.` upstream. The vendored tree has `SingularRetired/` for `Singular/`.
 #
 #   check-retired-singular.sh <vendored directory> <Singular source at the retirement revision>
 #
-# The check proves it can refuse: in copies it changes a byte inside a proof, a `namespace` line,
-# adds an import the upstream file did not have, and removes a file, and requires each to fail.
+# The set is a fixed list, not whatever the directory holds: another file of any kind, a missing
+# file or a substituted one is refused. The check proves it can refuse: in copies it changes a
+# byte inside a proof, changes a `namespace` line, adds an import the upstream file did not have,
+# removes a file, substitutes another upstream file for one of the list and adds a stray file,
+# and requires each to fail.
 set -euo pipefail
 vendored=$1
 upstream=$2
-expected_files=21
 work=$(mktemp -d)
 trap 'rm -rf -- "$work"' EXIT
 
-# compare <vendored root> <upstream root>: 0 when every vendored file is upstream's file under the
-# rename, and the vendored set is exactly the expected number of files.
+# The paths below `lean/Singular/` in Singular, and below `SingularRetired/` here.
+paths=(
+  Lemmas/EconomicFold.lean
+  Lemmas/EconomicRejection.lean
+  Lemmas/FoldCarrierValue.lean
+  Lemmas/FoldConservation.lean
+  Lemmas/FoldFacts.lean
+  Lemmas/FoldInputValue.lean
+  Lemmas/FoldPending.lean
+  Lemmas/FoldRoutingFacts.lean
+  Lemmas/FoldSums.lean
+  Lemmas/FoldSupply.lean
+  Lemmas/FoldWitnessAdmission.lean
+  Lemmas/FoldWitness.lean
+  Lemmas/FoldWitnessObservation.lean
+  Lemmas/FoldWitnessRegistry.lean
+  Lemmas/FoldWitnessRouting.lean
+  Lemmas/FoldWitnessTransaction.lean
+  Lemmas/Refunds.lean
+  Statements/Booking.lean
+  Statements/FoldAccounting.lean
+  Statements/FoldTermination.lean
+  Statements/Termination.lean
+)
+
+# compare <vendored root> <upstream root>: 0 when the vendored tree holds exactly the listed files
+# and each is upstream's under the rename.
 compare() {
-  local root=$1 source=$2 count=0 file relative expected
-  while IFS= read -r file; do
-    relative=${file#"$root"/SingularRetired/}
-    expected="$source/lean/Singular/$relative"
-    [[ -f "$expected" ]] || { echo "no upstream file for $file" >&2; return 1; }
-    sed -E 's/^import SingularRetired\./import Singular./' "$file" | cmp -s - "$expected" || {
-      echo "differs from upstream: $file" >&2; return 1; }
-    count=$((count + 1))
-  done < <(find "$root/SingularRetired" -name '*.lean' | sort)
-  [[ $count -eq $expected_files ]] || { echo "expected $expected_files vendored files, found $count" >&2; return 1; }
-  # Nothing but the vendored tree sits beside it.
-  [[ -z "$(find "$root" -mindepth 1 -maxdepth 1 ! -name SingularRetired)" ]] || {
-    echo "unexpected entries beside SingularRetired" >&2; return 1; }
+  local root=$1 source=$2 relative
+  local listed found
+  listed=$(printf 'SingularRetired/%s\n' "${paths[@]}" | sort)
+  found=$(cd "$root" && find . -mindepth 1 ! -type d | sed 's#^\./##' | sort)
+  [[ "$listed" == "$found" ]] || {
+    echo "vendored file set differs from the fixed list of ${#paths[@]}:" >&2
+    diff <(echo "$listed") <(echo "$found") >&2 || true
+    return 1; }
+  for relative in "${paths[@]}"; do
+    [[ -f "$source/lean/Singular/$relative" ]] || { echo "no upstream file for $relative" >&2; return 1; }
+    sed -E 's/^import SingularRetired\./import Singular./' "$root/SingularRetired/$relative" \
+      | cmp -s - "$source/lean/Singular/$relative" || {
+      echo "differs from upstream: $relative" >&2; return 1; }
+  done
 }
 
 compare "$vendored" "$upstream"
-echo "retired-singular: $expected_files files equal upstream under the module-prefix rename"
+echo "retired-singular: ${#paths[@]} files, the fixed list, equal upstream under the module-prefix rename"
 
-# refused <label> <mutate command run on a copy of the vendored tree>: the comparison must fail on it
+# refused <label> <mutation run inside the vendored SingularRetired directory of a copy> <expected message>
 refused() {
   local label=$1 mutate=$2 copy
   copy="$work/$label"
@@ -62,4 +90,11 @@ refused extra-import \
   'sed -i "1i import SingularRetired.Lemmas.Refunds" Lemmas/EconomicFold.lean' 'differs from upstream'
 # A missing file.
 refused missing-file \
-  'rm -- "$(find . -name "*.lean" | sort | sed -n 1p)"' 'expected 21 vendored files'
+  'rm -- Lemmas/EconomicFold.lean' 'differs from the fixed list'
+# Another unchanged upstream file in place of one of the list: the file count is the same and every
+# file present equals its upstream original.
+refused substituted-file \
+  'rm -- Lemmas/EconomicFold.lean; cp "'"$upstream"'/lean/Singular/Lemmas/State.lean" Lemmas/State.lean' 'differs from the fixed list'
+# A stray file of another kind beside the list.
+refused stray-file \
+  'echo notes > Lemmas/README.txt' 'differs from the fixed list'

@@ -338,17 +338,17 @@ creationSpec = describe "the creating transaction of a token, read through the s
             pure (koiosDerivationAccess (KoiosOpened (runtimeOf noFaults world) (\body -> Right <$> body session)))
         stream next = pure (Right (HistoryStream next))
         -- a stream whose second block is not to be read: reading it fails the example
-        oneBlock txs = \_ _ -> stream (pure (Right (Just (block 5 txs, HistoryStream (ioError (userError "the second block was read"))))))
+        oneBlock txs _ _ = stream (pure (Right (Just (block 5 txs, HistoryStream (ioError (userError "the second block was read"))))))
     it "is the transaction of the identifier asked in the first block, and only that block is read" $ do
         access <- accessOver (oneBlock [other, created])
         found <- daCreation access asset (txIdTx created)
         fmap historicalId found `shouldBe` Just (txIdTx created)
     it "is nothing when the first block holds no transaction of that identifier" $ do
         access <- accessOver (oneBlock [other])
-        (fmap historicalId <$> daCreation access asset (txIdTx created)) >>= (`shouldBe` Nothing)
+        daCreation access asset (txIdTx created) >>= (`shouldBe` Nothing) . fmap historicalId
     it "is nothing when the asset has no history" $ do
         access <- accessOver (\_ _ -> stream (pure (Right Nothing)))
-        (fmap historicalId <$> daCreation access asset (txIdTx created)) >>= (`shouldBe` Nothing)
+        daCreation access asset (txIdTx created) >>= (`shouldBe` Nothing) . fmap historicalId
     it "stops the run, naming the failure, when the history cannot be started" $ do
         access <- accessOver (\_ _ -> pure (Left (Provider.HistoryReadFailure (Provider.BackendReadFailure "the history is not served"))))
         daCreation access asset (txIdTx created) `shouldThrow` (\failure -> "the history is not served" `isInfixOf` show (failure :: IOException))

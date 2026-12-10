@@ -52,7 +52,6 @@ import Cardano.Ledger.Mary.Value (AssetName (..), PolicyID (..))
 import Cardano.Ledger.TxIn (TxId (..), TxIn (..))
 import Data.ByteString (ByteString)
 import Data.ByteString.Short qualified as SBS
-import Data.Foldable (toList)
 import Data.Functor ((<&>))
 import Data.List (find, sortOn)
 import Data.Map.Strict (Map)
@@ -212,7 +211,7 @@ koiosDerivationAccess :: KoiosOpened -> DerivationAccess
 koiosDerivationAccess opened =
     DerivationAccess
         { daMintRecord = \asset -> inSession (`mintRecord` asset)
-        , daCreation = \asset creating -> creationIn opened asset creating
+        , daCreation = creationIn opened
         , daOutputs = rtOutputs (openedRuntime opened) . Set.fromList
         , daCarrying = \hash -> inSession (\session -> outputs session (CarryingReferenceScript hash))
         }
@@ -245,4 +244,4 @@ creationIn opened asset creating =
                 nextBlock stream <&> \case
                     Left failure -> Left failure
                     Right Nothing -> Right Nothing
-                    Right (Just (block, _)) -> Right (find ((== creating) . historicalId) (toList (blockTransactions block)))
+                    Right (Just (block, _)) -> Right (find ((== creating) . historicalId) (blockTransactions block))

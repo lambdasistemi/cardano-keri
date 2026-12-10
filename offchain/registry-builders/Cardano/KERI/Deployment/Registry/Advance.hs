@@ -287,12 +287,19 @@ data WriterMissing
       NoProducingTransaction !String
     | -- | the producing transaction is shown and does not carry the signed bytes of the event
       WriterEvidenceAbsent !String
-    | -- | the provider could not be reached, or failed at its backend, on a read of a history: nothing is said of what the chain shows
-      WriterProviderDown !String
+    | -- | the provider could not be reached, or failed at its backend, on a read of a history: the answer it replaces is kept inside, since nothing is said of what the chain shows
+      WriterProviderDown !WriterMissing
     deriving stock (Eq, Show)
+
+-- | What a missing writer says, without the words of its kind.
+missingText :: WriterMissing -> String
+missingText = \case
+    NoProducingTransaction why -> why
+    WriterEvidenceAbsent why -> why
+    WriterProviderDown inner -> missingText inner
 
 renderWriterMissing :: WriterMissing -> String
 renderWriterMissing = \case
     NoProducingTransaction why -> "no producing transaction found: " <> why
     WriterEvidenceAbsent why -> "the signed bytes of the writing event are absent: " <> why
-    WriterProviderDown why -> "the provider could not be read: " <> why
+    WriterProviderDown inner -> "the provider could not be read: " <> missingText inner

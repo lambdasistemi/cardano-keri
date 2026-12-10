@@ -513,7 +513,7 @@ verifyInstalledWriter deployment session configuration readback claimed tip = ru
         throwE "the live checkpoint output does not hold the identifier's registry-bound token"
     unless (checkpoint ^. addrTxOutL == checkpointAddress deployment && (inlineDatumOf checkpoint >>= checkpointDatumFromData >>= datumKeyState) == Just tip) $
         throwE "the replayed writer differs from the installed checkpoint datum"
-    installed <- lift (writerOf deployment session (readbackIdentifier readback) ref) >>= either (throwE . show) pure
+    installed <- lift (writerOf deployment session (readbackIdentifier readback) ref) >>= either (throwE . readText) pure
     unless (installed == claimed) (throwE "the claimed event bytes differ from the installed writer")
 
 {- | The signed events that wrote a checkpoint output, oldest first, as the chain carries them: the walk of the
@@ -614,7 +614,7 @@ writerOf deployment session identifier checkpoint@(TxIn creating _) =
     nubBytes = foldr (\x seen -> if x `elem` seen then seen else x : seen) []
     openingOf tx = either (Left . stopMissing) Right <$> proofOpeningOf tx
     stopMissing = \case
-        ProofDown why -> WriterProviderDown why
+        ProofDown why -> WriterProviderDown (WriterEvidenceAbsent why)
         ProofAbsent why -> WriterEvidenceAbsent why
     hashProofPolicy = PolicyID (artifactScriptHash (observerHashProof (scriptsObservers (deploymentScripts deployment))))
     -- the opening of the hash proof a transaction explicitly relies on: of the proof outputs it spends, the one whose own
@@ -626,8 +626,9 @@ writerOf deployment session identifier checkpoint@(TxIn creating _) =
             found <- mapM (uncurry consumed) spentProofs
             pure $ case rights found of
                 [bytes] -> Right bytes
-                -- no history opened the event: the provider is what is said to be down only when it is the reason of every one that was needed and none of them was read
-                [] | stops <- lefts found, not (null stops), all isDown stops -> Left (ProofDown (unwords (nubBytesText (map stopText stops))))
+                -- no history opened the event: when a history that could hold the opening could not be read the provider is what is said to be down, whatever the histories that were read
+                -- showed; an answered history that cannot serve this identifier does not turn an outage into an absence
+                [] | stops <- lefts found, any isDown stops -> Left (ProofDown (unwords (nubBytesText (map stopText stops))))
                 [] -> Left (ProofAbsent (unwords (nubBytesText (map stopText (lefts found)))))
                 _ -> Left (ProofAbsent "more than one hash proof the transaction spends opens an event of this identifier")
     -- the lineage of the consumed proof output: through every transfer, each of which spends the output that held the
@@ -682,6 +683,12 @@ writerOf deployment session identifier checkpoint@(TxIn creating _) =
                         _ -> Left "the transaction that made the proof output carries no two-field opening."
     nubBytesText = foldr (\x seen -> if x `elem` seen then seen else x : seen) []
 
+-- | What a reader of the readback is told of a writer that is missing: an outage of the provider is said as the answer it replaces, as it was before the outage was told apart.
+readText :: WriterMissing -> String
+readText = \case
+    WriterProviderDown inner -> show inner
+    other -> show other
+
 -- | Why no opening was found in the history of a proof the booking spends: the provider could not give the history, or the history does not show an opening.
 data ProofStop = ProofDown String | ProofAbsent String
 
@@ -698,11 +705,16 @@ stopText = \case
 -- | The answer of the writer for a link that could not be followed: an outage of the provider is said as such; every other trouble is a transaction the provider does not show.
 missingFor :: Link -> LinkFailure -> WriterMissing
 missingFor link failure = case failure of
-    ProviderUnreachable{} -> WriterProviderDown (renderLinkTrouble link failure)
+    ProviderUnreachable{} -> WriterProviderDown (NoProducingTransaction (renderLinkTrouble link failure))
     _ -> NoProducingTransaction (renderLinkTrouble link failure)
 
 renderLinkTrouble :: Link -> LinkFailure -> String
-renderLinkTrouble link failure = show link <> ": " <> show failure
+renderLinkTrouble link failure = show link <> ": " <> show (asRefused failure)
+  where
+    -- an outage of the provider is worded as the refusal of the read, as every reader of this text has always had it
+    asRefused = \case
+        ProviderUnreachable at why -> ProviderRefused at why
+        other -> other
 
 -- | The datum with the frozen flag set, and with the top-up mark set: what a Freeze and a TopUp leave of a live datum.
 frozenOf, markedOf :: CheckpointDatumV2 -> CheckpointDatumV2

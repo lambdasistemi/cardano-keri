@@ -118,7 +118,7 @@ runRegistryAdvanceWith resolver writer settings = finishCommand "registry advanc
                     , advanceWriter = \ref ->
                         openedAcquire koios (\acquired -> writerOf deployment acquired identifier ref) >>= \case
                             Left failure
-                                | providerDown (toException failure) -> pure (Left (WriterProviderDown ("the provider could not be read: " <> show failure)))
+                                | providerDown (toException failure) -> pure (Left (WriterProviderDown (NoProducingTransaction ("the provider could not be read: " <> show failure))))
                                 | otherwise -> pure (Left (NoProducingTransaction ("the provider could not be read: " <> show failure)))
                             Right found -> pure found
                     , advancePayer = payer

@@ -96,7 +96,7 @@ address a checkpoint datum records for a request's refund address (its ledger
 bytes on the chain the transaction runs on; `none` when no payable refund can
 carry it). All are inputs here;
 their concrete choices live with the vectors. At genesis the deployer supplies
-the seed and published configuration. At booking the controller supplies the
+the seed and published configuration. At booking whoever books supplies the
 request, initial datum and inception evidence. The mint derives names, decodes
 the configuration and checkpoint, and converts the refund address. The Singular
 folder burns approvals and delivers public holdings. A returner spends an
@@ -123,7 +123,7 @@ structure Interpretation where
 
 /-- The booking application is configured with the inception policy and the
 claim digest. Signature and receipt verification belong to that policy in the
-controller's booking transaction. -/
+booking transaction. -/
 structure Env where
   bookingPolicy : Attestation.Policy
 

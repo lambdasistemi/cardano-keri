@@ -47,7 +47,7 @@ processes the resulting request.
 
 | Evidence at the conviction spend | Guarantee |
 | --- | --- |
-| Authenticated openings of the live writer and the valid rival | Their own event digests identify their signed bodies. A different digest at the same position passes the conflict test. The controller’s booking or the submitter’s advance must establish the installed writer identity. The convictor supplies the rival’s evidence. The on-chain writer-digest mechanism remains open. |
+| Authenticated openings of the live writer and the valid rival | Their own event digests identify their signed bodies. A different digest at the same position passes the conflict test. The booking, by the controller or a benefactor, or the submitter’s advance must establish the installed writer identity. The convictor supplies the rival’s evidence. The on-chain writer-digest mechanism remains open. |
 
 ## The machine (`Registry.lean`)
 
@@ -210,7 +210,7 @@ lifecycle (advance, conviction, freeze, top-up in the source tree; the model add
 checkpoint and economic models state; the application never spends it. The one
 exception is the pending output a conviction leaves there: only a termination
 booking releases it, as the next section shows.
-The constitution assigns the application's validation of a request, the inception first, to the controller's booking mint, and the fold to the application-ignorant Singular folder. The application mint verifies the inception and the delivered initial state at the booking, through an attestation minted in the same transaction (`Application.bookRegistration`); the fold consumes the admitted request and reads no inception evidence. The evidence is local: no deployed registry runs it yet.
+The constitution assigns the application's validation of a request, the inception first, to the mint of the booking, whether the controller or a benefactor books, and the fold to the application-ignorant Singular folder. The application mint verifies the inception and the delivered initial state at the booking, through an attestation minted in the same transaction (`Application.bookRegistration`); the fold consumes the admitted request and reads no inception evidence. The evidence is local: no deployed registry runs it yet.
 
 - **The configuration record.** Each registry's genesis transaction mints one
   configuration record at the application address, holding the registration

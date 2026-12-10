@@ -1,7 +1,7 @@
 # Historical V1 deployment on preprod
 
 !!! note "The flat commands were removed"
-    The historical V1 commands `ckeri deploy`, `register`, `advance`, `freeze` and `top-up` were removed in #622. This page keeps the record of the V1 release. The verification instructions below are for the historical checkout at the manifest's source commit, where the binary built from that checkout verifies the release; `ckeri manifest verify` on the current tree refuses to rebuild the V1 scripts, because the current checkpoint validator is applied to a registry (registry-aware deployment, [#356](https://github.com/lambdasistemi/cardano-keri/issues/356)). A current registry is deployed with `ckeri registry deploy`; see [the registry guide](registry-journey.md).
+    The historical V1 commands `ckeri deploy`, `register`, `advance`, `freeze` and `top-up` were removed in #622. This page keeps the record of the V1 release. A current registry is deployed with `ckeri registry deploy`; see [the registry guide](registry-journey.md).
 
 !!! note "What ships, and the accepted design"
     Unless a paragraph below is marked as preprod or `main` today, it
@@ -56,11 +56,7 @@ before the manifest was written.
 
 The machine-readable facts are in `deploy/preprod/m1-manifest.json`. The
 original publication capture is preserved in
-`deploy/preprod/m1-acceptance.txt`. The current transaction-path acceptance
-capture, `deploy/preprod/m1-board-deploy-verify-acceptance.txt`, performs a
-verify-only pass: it compares all five manifest script hashes and references
-with live Koios results and confirms the endpoint-board reference and current
-catalog without publishing replacement scripts.
+`deploy/preprod/m1-acceptance.txt`.
 
 ### Acceptance evidence boundary
 
@@ -80,75 +76,12 @@ fail. The live journey and this closure-level, demonstrated-able-to-fail
 control are the combined proof for the installed transaction path. No primary
 journey transaction was resubmitted for that packaging repair.
 
-## Verify from a checkout
-
-From the repository root at the manifest's source commit (a historical checkout: on the current tree the command refuses, as the note above says), build the
-flake-owned binary and verify the release:
-
-```console
-$ nix run ./offchain#ckeri -- \
-    manifest verify \
-    --manifest deploy/preprod/m1-manifest.json \
-    --source-repo .
-```
-
-`ckeri` hashes the immutable blueprint, rebuilds the five applied scripts,
-checks that the checkout's tracked `onchain/` tree matches the manifest source
-commit, and queries the independent public chain index. Success ends with:
-
-```text
-manifest verify: OK — rebuilt from source; all hashes and on-chain references are live
-```
-
-A changed source tree, blueprint, parameter, hash, byte length, transaction
-ID, output index, spent reference, or unavailable verification boundary makes
-the command fail non-zero.
-
-The checkout must be at source commit
-`50a582064ddfde15ebfa3649c6b6fea8d39fc697`. Later on-chain development
-deliberately changes the current blueprint, so the standing CI tripwire uses
-`scripts/check-m1-manifest-live.sh` to create a detached checkout at that
-immutable commit before rebuilding and querying preprod.
-
-## Configuration
-
-`ckeri` uses `opt-env-conf` exclusively. Every operational setting has a
-command-line option, a `CKERI_*` environment variable, and a YAML key. The
-YAML file itself is selected with `--config-file` or
-`CKERI_CONFIG_FILE`. For example:
-
-```yaml
-
-manifest:
-  verify:
-    manifest: deploy/preprod/m1-manifest.json
-    source-repo: .
-    koios-url: https://preprod.koios.rest/api/v1
-```
-
-Set `KOIOS_TOKEN` to send an `Authorization: Bearer` header for
-`manifest verify`. The token also has
-`--koios-token` and `koios-token` YAML surfaces, but the environment variable
-is preferred so the value does not enter shell history or a committed file.
-When the setting is absent, `ckeri` deliberately uses anonymous Koios
-requests so third parties can verify the release without project secrets.
-The repository CI reads `KOIOS_TOKEN` from its encrypted Actions secret.
-
-Run `ckeri manifest verify --help` for the complete
-option, environment, and YAML documentation.
-
-
 ## Trust and availability boundary
 
 - The source commit and blueprint digest make the release reproducible; they
   do not make later source changes part of this release.
-- The deployment submits through a synced preprod node. Verification uses
-  Koios as an independent read boundary and fails closed if that boundary is
-  unavailable or inconsistent. A Koios token changes API authorization and
-  rate limits, not the hashes or chain facts being checked.
-- Reference scripts are immutable while their UTxOs remain unspent. Spending
-  one makes this manifest fail verification and requires an explicit new
-  release.
+- The deployment submits through a synced preprod node.
+- Reference scripts are immutable while their UTxOs remain unspent.
 - The deployment payment key controls only its remaining test ada. It does not
   upgrade or administer the published programs.
 - Preprod settlement proves integration behavior, not mainnet economics,

@@ -17,7 +17,6 @@ module Cardano.KERI.Deployment.RegistryAdvanceSpec (spec) where
 
 import Cardano.Crypto.Hash (hashFromBytes)
 import Cardano.KERI.AID.Application (RegistryIdentity (..))
-import Cardano.KERI.AID.CESR (Primitive (..), parsePrimitive)
 import Cardano.KERI.AID.Checkpoint.Datum (
     CheckpointDatum (..),
     CheckpointDatumV2 (..),
@@ -93,6 +92,7 @@ import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Data.Word (Word8)
+import KERI.CESR (Primitive (..), parsePrimitive)
 import Lens.Micro ((&), (.~), (^.))
 import Paths_cardano_keri (getDataFileName)
 import PlutusCore.Data qualified as PLC

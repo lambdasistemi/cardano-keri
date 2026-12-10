@@ -19,25 +19,24 @@ import Cardano.KERI.Deployment.Registry.Command.Register (RegistryRegisterSettin
 import Cardano.KERI.Deployment.Registry.Deploy (Deployed (..))
 import Cardano.KERI.Deployment.Registry.Files (writeDeploymentFiles)
 import Cardano.KERI.Deployment.RegistryBookingChain
-import Cardano.KERI.Deployment.RegistryCommandSpec (capturing)
 import Cardano.KERI.Deployment.RegistryDeploySpec (Faults (..), noFaults, walletAddress)
 import Cardano.KERI.Deployment.RegistryTestSupport (Reached (..), Scripted, receiptField, scriptedWriter, testKeyFile, testPayer, testProvider)
 import Cardano.KERI.Deployment.RegistryTokenFixture (worldResolver, worldToken)
 import Cardano.KERI.Deployment.TransactionRuntime (renderTransactionId, transactionId)
+import Cardano.KERI.TestSupport.Capture (runCaptured)
 import Cardano.Ledger.Address (Addr (..), serialiseAddr)
 import Cardano.Ledger.BaseTypes (Network (Testnet), TxIx (..))
 import Cardano.Ledger.Credential (Credential (..), StakeReference (StakeRefNull))
 import Cardano.Ledger.Keys (DSIGN, KeyRole (Payment), VKey (..), hashKey)
 import Cardano.Ledger.TxIn (TxIn (..))
 import Codec.Binary.Bech32 qualified as Bech32
-import Control.Exception (try)
 import Control.Monad (forM_)
 import Data.Aeson (Value, object, (.=))
 import Data.Bifunctor qualified as Bi
 import Data.ByteArray.Encoding (Base (Base16), convertFromBase)
 import Data.ByteString qualified as BS
 import Data.ByteString.Char8 qualified as B8
-import Data.Either (fromLeft, isLeft, isRight)
+import Data.Either (isLeft, isRight)
 import Data.IORef (modifyIORef', newIORef, readIORef)
 import Data.List (isInfixOf)
 import Data.Maybe (isJust)
@@ -49,7 +48,6 @@ import System.Directory (createDirectory, listDirectory, withCurrentDirectory)
 import System.Environment (getEnv)
 import System.Exit (ExitCode (..))
 import System.FilePath ((</>))
-import System.IO (stderr, stdout)
 import System.IO.Temp (withSystemTempDirectory)
 import Test.Hspec
 
@@ -110,12 +108,6 @@ openerOver faults world payer = do
         , reverse <$> readIORef reached
         )
 
--- | Run an action, and give its exit, what it printed and what it printed as an error.
-runCaptured :: IO () -> IO (ExitCode, String, String)
-runCaptured action = do
-    ((outcome, out), err) <- capturing stderr (capturing stdout (try @ExitCode action))
-    pure (fromLeft ExitSuccess outcome, out, err)
-
 -- | What the world's clock charges for each signing through its runtime (RegistryBookingChain, `transactionsOf`).
 signingCharge :: Integer
 signingCharge = 500
@@ -142,11 +134,21 @@ spec = describe "#351 ckeri registry register and ckeri registry fold" $ around_
                 code `shouldBe` ExitFailure 1
                 submissionsMade world `shouldReturn` initialSubmissions
                 receipts <- either fail pure (incompleteHandovers bytes)
-                forM_ receipts $ \offered -> do
+                let refusals =
+                        [ "receipt-quorum: the witnesses' receipts verified are fewer than the rotation's threshold"
+                        , "joint-witness: rotation 1 requires 4 distinct predecessor receipts; verified 0"
+                        , "joint-witness: rotation 1 requires 4 distinct predecessor receipts; verified 0"
+                        ]
+                length receipts `shouldBe` length refusals
+                forM_ (zip receipts refusals) $ \(offered, refusal) -> do
                     BS.writeFile path offered
                     (refused, _, reason) <- runCaptured (runRegistryRegisterWith (worldResolver world) (scriptedWriter opener) settings)
                     refused `shouldBe` ExitFailure 1
-                    reason `shouldSatisfy` (\message -> "joint-witness" `isInfixOf` message || "receipt-quorum" `isInfixOf` message)
+                    lines reason
+                        `shouldBe` [ "ckeri: not for mainnet"
+                                   , "ckeri: kli-export-invalid: " <> path <> ": " <> refusal
+                                   , "nothing was submitted; nothing was spent"
+                                   ]
                     submissionsMade world `shouldReturn` initialSubmissions
                 BS.writeFile path bytes
                 (ok, out, err) <- runCaptured (runRegistryRegisterWith (worldResolver world) (scriptedWriter opener) settings)

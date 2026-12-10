@@ -45,7 +45,6 @@ import Cardano.Crypto.DSIGN (
 import Cardano.Crypto.DSIGN.Ed25519 (Ed25519DSIGN)
 import Cardano.Crypto.Seed (mkSeedFromBytes)
 import Cardano.KERI.AID.Blake3.Checkpoint (blake3Hash)
-import Cardano.KERI.AID.CESR (qb64Verkey)
 import Cardano.KERI.AID.Checkpoint.FixtureLoader (
     arrayField,
     decodeHex,
@@ -68,6 +67,7 @@ import Data.Foldable (toList)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
+import KERI.CESR (qb64Verkey)
 import Test.Hspec (Spec, beforeAll, describe, it, shouldBe)
 
 -- | One expected sub-fixture of the registration family.

@@ -1,6 +1,6 @@
 {- |
 Module      : Cardano.KERI.AID.Migration.Types
-Description : Shared validator-migration wire contract, #254 (MOD-254-PROTOCOL)
+Description : Shared validator-migration wire contract
 
 Protocol data only: the program generation, the immediate predecessor origin,
 the migration target, the migration role vocabulary, and every input the later
@@ -186,7 +186,7 @@ migrationDomain = TE.encodeUtf8 "cardano-keri/migration/v1"
 {- | Which live lifecycle position a migration moves.  The terminal burn state
 is deliberately absent: it is an end state, not something that can be
 migrated, so it is unrepresentable rather than merely unused.  @Board@ is the
-board-side position; its state and inventory rules belong to S254-2.
+board-side position; its state and inventory rules belong to the board-side rules, not to this module.
 -}
 data MigrationRole
     = CheckpointActive
@@ -199,7 +199,7 @@ data MigrationRole
     | Board
     deriving stock (Show, Eq)
 
-{- | The exact predecessor a migration consumes (DAT-254-PREDECESSOR): the
+{- | The exact predecessor a migration consumes: the
 minting policy that holds it and the output being spent.
 
 There is no program generation here and no stored back-pointer.  The successor
@@ -215,7 +215,7 @@ data MigrationPredecessor = MigrationPredecessor
     }
     deriving stock (Show, Eq)
 
-{- | Where a migration lands (DAT-254-TARGET).  The refund address is optional
+{- | Where a migration lands.  The refund address is optional
 and legacy-only: it names where value from a retired generation is returned,
 and is absent for every target with no legacy remainder.
 -}
@@ -231,8 +231,8 @@ data MigrationTarget = MigrationTarget
     }
     deriving stock (Show, Eq)
 
-{- | Every input the later canonical authorization message is built from
-(DAT-254-AUTHORIZATION).  No redirectable caller field is omitted: the domain
+{- | Every input the later canonical authorization message is built from.
+No redirectable caller field is omitted: the domain
 and network pin the protocol and chain, the origin pins the exact spent
 predecessor, the role and state pin what is being moved, the target pins where
 it lands including any refund, and the indexed signatures carry the controller
@@ -241,7 +241,7 @@ evidence.
 @maSourceState@ is the source generation's own projected state, carried
 verbatim as its canonical Plutus-Data serialization.  This layer never
 interprets, copies, or summarises it — a field-by-field restatement would be
-exactly the lossy alternate representation INV-254-IDENTITY forbids, and would
+exactly the lossy alternate representation the identity rule forbids, and would
 bind this module to checkpoint or board content.  A later version-specific
 validator decodes it with its own frozen codec.
 

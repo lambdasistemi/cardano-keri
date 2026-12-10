@@ -15,7 +15,6 @@ proof's own token and bound to its name.
 module Cardano.KERI.Deployment.RegistryWriterEvidenceSpec (spec) where
 
 import Cardano.KERI.AID.Application (OutputReference (..))
-import Cardano.KERI.AID.CESR (aidDigest)
 import Cardano.KERI.AID.Checkpoint.Advance (AdvanceEvidence (..))
 import Cardano.KERI.AID.Checkpoint.AdvanceAttestation (advanceEnvelopeData, changeIssueData)
 import Cardano.KERI.AID.Checkpoint.Datum (CheckpointDatum (..), CheckpointDatumV2 (..), checkpointDatumFromData)
@@ -61,6 +60,7 @@ import Data.List (isInfixOf)
 import Data.Map.Strict qualified as Map
 import Data.Sequence.Strict qualified as StrictSeq
 import Data.Set qualified as Set
+import KERI.CESR (aidDigest)
 import Lens.Micro ((%~), (&), (.~))
 import PlutusCore.Data qualified as PLC
 import Singular.Registry.LedgerProvider (HistoricalTransaction (..), HistoryFailure (..), ReadFailure (..))

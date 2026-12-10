@@ -30,9 +30,9 @@ module Cardano.KERI.AID.Checkpoint.AdvanceAttestation (
 ) where
 
 import Cardano.KERI.AID.Checkpoint.Datum (blake2b_256, canonicalCbor)
-import Cardano.KERI.AID.Checkpoint.Qualified (keyPayload)
 import Cardano.KERI.AID.Checkpoint.Wire (signatureListData)
 import Data.ByteString (ByteString)
+import KERI.CESR.Qualified (keyPayload)
 import PlutusCore.Data (Data (..))
 import PlutusTx.Builtins.Internal (BuiltinData (..))
 

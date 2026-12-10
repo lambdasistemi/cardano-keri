@@ -311,11 +311,6 @@ hex = T.unpack . Inspect.hex
 dieZero :: String -> IO a
 dieZero message = hPutStrLn stderr ("ckeri: " <> message) >> hPutStrLn stderr zeroSpend >> exitFailure
 
-{- | Read the two files of a registry, of either version, at the entry point of a command. A record of the
-earlier development form is read and refused here, by name and in plain words, before a provider is opened:
-this version builds no transaction for it.
--}
-
 {- | How a command that acts on a registry gets the deployment its token names: the release identity and the references, from the primary blueprint
 and the token alone. The production resolver reads the chain; a test hands in the registry it knows.
 -}

@@ -43,25 +43,13 @@ check_no_loss() {
   local top_help command_name command_help
   top_help=$(capture_help "$binary")
 
-  for command_name in status list checkpoint payer; do
+  for command_name in status checkpoint; do
     has_top_level_command "$command_name" <<<"$top_help" \
       || fail "packaged ckeri is missing retained top-level capability '$command_name'"
     command_help=$(capture_help "$binary" "$command_name")
-    require_help_option "$command_name" "$command_help" "--backend"
-    require_help_option "$command_name" "$command_help" "CKERI_BACKEND"
-    require_help_option "$command_name" "$command_help" "${command_name}.backend"
-    case "$command_name" in
-      status|checkpoint)
-        require_help_option "$command_name" "$command_help" "--aid"
-        require_help_option "$command_name" "$command_help" "CKERI_AID"
-        require_help_option "$command_name" "$command_help" "${command_name}.aid"
-        ;;
-      payer)
-        require_help_option "$command_name" "$command_help" "--address"
-        require_help_option "$command_name" "$command_help" "CKERI_ADDRESS"
-        require_help_option "$command_name" "$command_help" "payer.address"
-        ;;
-    esac
+    require_help_option "$command_name" "$command_help" "--aid"
+    require_help_option "$command_name" "$command_help" "CKERI_AID"
+    require_help_option "$command_name" "$command_help" "${command_name}.aid"
   done
 }
 
@@ -73,7 +61,7 @@ check_no_leak() {
   top_help=$(capture_help "$binary")
   combined=$top_help
 
-  for command_name in status list checkpoint payer; do
+  for command_name in status checkpoint; do
     if has_top_level_command "$command_name" <<<"$top_help"; then
       command_help=$(capture_help "$binary" "$command_name")
       combined+=$'\n'
@@ -109,13 +97,7 @@ case "${1:-}" in
     printf 'Usage: ckeri COMMAND\nCommands:\n%s\n%s\n' "$top_commands" "$extra"
     ;;
   status|checkpoint)
-    printf 'Usage: ckeri %s --aid AID --backend BACKEND\nenv: CKERI_AID\nenv: CKERI_BACKEND\nconfig: %s.aid %s.backend\n' "$1" "$1" "$1"
-    ;;
-  list)
-    printf 'Usage: ckeri list --backend BACKEND\nenv: CKERI_BACKEND\nconfig: list.backend\n'
-    ;;
-  payer)
-    printf 'Usage: ckeri payer --address ADDRESS --backend BACKEND\nenv: CKERI_ADDRESS\nenv: CKERI_BACKEND\nconfig: payer.address payer.backend\n'
+    printf 'Usage: ckeri %s --aid AID\nenv: CKERI_AID\nconfig: %s.aid\n' "$1" "$1"
     ;;
   *)
     exit 2
@@ -154,13 +136,13 @@ self_test() {
   loss="$self_test_fixture_dir/loss-ckeri"
   leak="$self_test_fixture_dir/leak-ckeri"
 
-  write_fake "$good" $'  status  status\n  list  list\n  checkpoint  checkpoint\n  payer  payer'
-  write_fake "$loss" $'  status  status\n  list  list\n  checkpoint  checkpoint'
-  write_fake "$leak" $'  status  status\n  list  list\n  checkpoint  checkpoint\n  payer  payer\n  help  shell help\n  quit  quit shell' 'ckeri> verbs: completion history progress:'
+  write_fake "$good" $'  status  status\n  checkpoint  checkpoint'
+  write_fake "$loss" $'  status  status'
+  write_fake "$leak" $'  status  status\n  checkpoint  checkpoint\n  help  shell help\n  quit  quit shell' 'ckeri> verbs: completion history progress:'
 
   check_no_loss "$good"
   check_no_leak "$good"
-  expect_failure "missing retained top-level capability 'payer'" "$0" --no-loss "$loss"
+  expect_failure "missing retained top-level capability 'checkpoint'" "$0" --no-loss "$loss"
   expect_failure "excluded REPL affordance leaked as top-level command 'help'" "$0" --no-leak "$leak"
   echo "follower-capability self-test: PASS (no-loss and no-leak controls both rejected their mutation)"
 }

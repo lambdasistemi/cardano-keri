@@ -1,25 +1,24 @@
 {- |
 Module      : Cardano.KERI.ChainQuery.Koios
-Description : Concrete Koios HTTP client and interpreter (#257 MOD-257-KOIOS)
+Description : Concrete Koios HTTP client and interpreter
 
 Owns the legacy Koios HTTP client, endpoint response decoding,
 configuration, operation translation, and the explicit
-sequential\/non-atomic consistency claim (RQ-257-05). Per A-001 (ruling on
-Q-001), 'koiosInterpreter' is the sole resolver of a Koios registration
+sequential\/non-atomic consistency claim. 'koiosInterpreter' is the sole resolver of a Koios registration
 snapshot: 'decodeExtendedUtxoJson' captures every ledger-relevant field
 Koios's own @_extended=true@ responses already carry (verified against the
 real Koios OpenAPI @utxo_infos@ schema — @address@, @value@, @datum_hash@,
 @inline_datum@, @reference_script@ \{hash,size,type,bytes\}, @asset_list@),
 and "Cardano.KERI.ChainQuery.LedgerOutput" reconstructs the exact ledger
 output — no N2C fallback. Never calls a local or future interpreter as
-fallback (INV-257-PROVIDER).
+fallback.
 
-Types and functions here that predate #257 (@ChainReference@\/@ChainAssetUtxo@
+Types and functions here that predate the chain-query algebra (@ChainReference@\/@ChainAssetUtxo@
 minus the reference-script field, @authorizeKoiosRequest@,
 @queryReferenceScripts@\/@queryAddressUtxos@\/@queryAssetUtxos@\/
 @queryAssetHistory@\/@queryTransactionInfo@) are moved unchanged from the
 former @Cardano.KERI.Deployment.ChainIndex@. @queryScriptRedeemers@ and
-@queryTransactionUtxos@ are dropped: T257-S1-05 confirmed zero call sites
+@queryTransactionUtxos@ are dropped: they had zero call sites
 anywhere in the tree besides their own definitions and test fixtures.
 'queryTip' is extended to also decode the block hash Koios's @/tip@ response
 already carries (previously unparsed), giving the watermark operation an
@@ -44,9 +43,8 @@ module Cardano.KERI.ChainQuery.Koios (
     queryTip,
     queryTransactionInfo,
     queryUtxoInfo,
-    matchesReference,
 
-    -- * Extended-response decode (A-001)
+    -- * Extended-response decode
     decodeExtendedUtxoJson,
     koiosReferenceScripts,
 
@@ -57,21 +55,12 @@ module Cardano.KERI.ChainQuery.Koios (
     koiosCurrentCheckpoint,
     koiosLiveCheckpoints,
     isTerminationPendingUtxo,
-    queryActiveCheckpoint,
-    resolveActiveCheckpoint,
     latestMintingTransaction,
-
-    -- * Board catalog discovery (moved from the former
-
-    -- @Cardano.KERI.Deployment.EndpointBoard.queryBoardCatalog@)
-    koiosBoardCatalog,
-    queryBoardCatalog,
 
     -- * Interpreter
     koiosInterpreter,
 ) where
 
-import Cardano.KERI.AID.CESR (Primitive (..), parsePrimitive)
 import Cardano.KERI.AID.Checkpoint.Datum (
     KeyStateView (..),
     checkpointDatumFromData,
@@ -84,8 +73,6 @@ import Cardano.KERI.ChainQuery.Interpreter (ChainQueryInterpreter, chainQueryInt
 import Cardano.KERI.ChainQuery.PlutusJson (plutusDataFromJson)
 import Cardano.KERI.ChainQuery.Types (
     ActiveCheckpoint (..),
-    BoardEntry (..),
-    BoardLocator (..),
     ChainAsset (..),
     ChainAssetUtxo (..),
     ChainQueryError (..),
@@ -96,16 +83,9 @@ import Cardano.KERI.ChainQuery.Types (
     QuerySource (SourceKoios),
     SnapshotConsistency (LegacySequential),
     parseExtendedChainAssetUtxo,
-    validBoardLocator,
     validCheckpointLocator,
     validPayerAddresses,
     validReferenceHashes,
- )
-import Cardano.KERI.Deployment.EndpointBoard (resolveBoardCatalog)
-import Cardano.KERI.Deployment.Manifest (
-    CheckpointInfo (..),
-    Manifest (..),
-    Reference (..),
  )
 import Control.Monad (unless)
 import Data.Aeson (
@@ -127,6 +107,7 @@ import Data.Ord (comparing)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
+import KERI.CESR (Primitive (..), parsePrimitive)
 import Network.HTTP.Simple (
     Request,
     getResponseBody,
@@ -181,7 +162,7 @@ instance Show KoiosToken where
     show _ = "KoiosToken <redacted>"
 
 {- | Decode one Koios extended UTxO response object into the promoted
-'ChainAssetUtxo' view (A-001), fail-closed. The 'FromJSON'\/'Parser' machinery
+'ChainAssetUtxo' view, fail-closed. The 'FromJSON'\/'Parser' machinery
 this wraps lives in "Cardano.KERI.ChainQuery.Types"
 ('parseExtendedChainAssetUtxo') solely to avoid orphan instances.
 -}
@@ -325,7 +306,7 @@ queryTransactionInfo baseUrl token txIds = do
     getResponseBody <$> httpJSON (authorizeKoiosRequest token request)
 
 {- | Extended UTxO information for exact @tx_hash#tx_index@ references
-(Koios @POST \/utxo_info@, @_extended=true@) — the second step of the A-001
+(Koios @POST \/utxo_info@, @_extended=true@) — the second step of the
 two-call reference-output resolution, resolving @reference_script_utxos@'s
 minimal identity into a fully decodable extended row.
 -}
@@ -345,12 +326,6 @@ queryUtxoInfo baseUrl token refs = do
   where
     renderRef (txId, index) = txId <> "#" <> T.pack (show index)
 
-matchesReference :: Text -> Reference -> (Text, Text, Int) -> Bool
-matchesReference scriptHash reference (candidateHash, candidateTxId, candidateIndex) =
-    candidateHash == scriptHash
-        && candidateTxId == referenceTxId reference
-        && candidateIndex == referenceIndex reference
-
 integerTextField :: Object -> Key -> Parser Integer
 integerTextField objectValue field = do
     spelling <- objectValue .: field
@@ -365,7 +340,7 @@ endpoint baseUrl path =
 
 {- | Discover each requested reference script's current @tx_hash#tx_index@
 via 'queryReferenceScripts', then fully resolve it via 'queryUtxoInfo'
-(A-001's two-Koios-call, no-N2C resolution).
+(the two-Koios-call, no-N2C resolution).
 -}
 koiosReferenceScripts :: Text -> Maybe KoiosToken -> [Text] -> IO (Either ChainQueryError [ChainReference])
 koiosReferenceScripts _baseUrl _token [] = pure (Right [])
@@ -392,35 +367,14 @@ assembleReferences discovered extended = traverse assembleOne discovered
             _ ->
                 Left (ProviderFailure ("utxo_info returned duplicate rows for " <> txId))
 
-koiosBoardCatalog :: Text -> Maybe KoiosToken -> BoardLocator -> IO (Either ChainQueryError [BoardEntry])
-koiosBoardCatalog baseUrl token locator =
-    case validBoardLocator locator of
-        Left err -> pure (Left err)
-        Right () -> do
-            utxos <- queryAddressUtxos baseUrl token (boardLocatorAddress locator)
-            pure $
-                first (DecodingFailure . T.pack) $
-                    resolveBoardCatalog (boardLocatorPolicyId locator) (boardLocatorAddress locator) utxos
-
-{- | @Text@\/@Text@-shaped, IO-throwing compatibility wrapper for the
-pre-#257 caller ("Cardano.KERI.CLI.Backend.Koios", the #176\/#177
-status-endpoint backend — a different write verb, untouched by #257's
-registration migration). Moved here unchanged (module relocation only)
-from the former @Cardano.KERI.Deployment.EndpointBoard.queryBoardCatalog@.
--}
-queryBoardCatalog :: Text -> Maybe KoiosToken -> Text -> Text -> IO [BoardEntry]
-queryBoardCatalog baseUrl token policy markerAddress =
-    koiosBoardCatalog baseUrl token (BoardLocator policy markerAddress)
-        >>= either (fail . show) pure
-
 {- | The current checkpoint UTxO for one AID (Koios @asset_utxos@ filtered
 to the checkpoint's derived asset name). More than one live output is
-reported ambiguous, never silently narrowed (INV-257-PROVIDER).
+reported ambiguous, never silently narrowed.
 
-Known simplification versus the pre-#257 @queryActiveCheckpoint@: the
+Known simplification versus the earlier @queryActiveCheckpoint@: the
 escrow-floor cross-check against @DeploymentParameters@ is not repeated
 here, since 'CheckpointLocator' carries only the policy and address per
-the frozen data-model (DAT-257-CHECKPOINT-LOCATOR) — identity and datum
+the frozen data-model — identity and datum
 validation are unchanged.
 -}
 koiosCurrentCheckpoint ::
@@ -438,28 +392,6 @@ koiosCurrentCheckpoint baseUrl token locator aid =
                         first (DecodingFailure . T.pack) $
                             Just <$> resolveActiveCheckpointOne locator aid assetName utxo
                     _ -> Left (AmbiguousCurrentState "more than one live checkpoint output for this AID")
-
-{- | Manifest-shaped, IO-throwing compatibility wrapper for the pre-#257
-callers (advance\/close paths in "Cardano.KERI.Deployment.CLI" — write
-verbs #240, not #257, will migrate later). Moved here unchanged (module
-relocation only) from the former
-@Cardano.KERI.Deployment.CheckpointIndex.queryActiveCheckpoint@.
--}
-queryActiveCheckpoint :: Text -> Maybe KoiosToken -> Manifest -> Text -> IO ActiveCheckpoint
-queryActiveCheckpoint baseUrl token manifest aid = do
-    result <-
-        koiosCurrentCheckpoint
-            baseUrl
-            token
-            CheckpointLocator
-                { checkpointLocatorPolicyId = checkpointPolicyId (manifestCheckpoint manifest)
-                , checkpointLocatorAddress = checkpointAddressBech32 (manifestCheckpoint manifest)
-                }
-            aid
-    case result of
-        Left err -> fail (show err)
-        Right Nothing -> fail "checkpoint is not registered"
-        Right (Just active) -> pure active
 
 {- | Every currently live checkpoint at the checkpoint address (Koios
 @address_utxos@, decoding each output; a malformed decode fails closed).
@@ -533,33 +465,6 @@ resolveActiveCheckpointOne locator aid assetName utxo = do
             , activeCheckpointFacts = facts
             }
 
-{- | Manifest\/list-shaped compatibility wrapper for the pre-#257 caller
-("Cardano.KERI.CLI.Backend.Koios", the #176\/#177 status-endpoint backend —
-a different write verb, untouched by #257's registration migration). Moved
-here unchanged (module relocation only) from the former
-@Cardano.KERI.Deployment.CheckpointIndex.resolveActiveCheckpoint@.
--}
-resolveActiveCheckpoint ::
-    Manifest -> Text -> Text -> [ChainAssetUtxo] -> Either String ActiveCheckpoint
-resolveActiveCheckpoint _ _ _ [] =
-    Left "checkpoint is not registered"
-resolveActiveCheckpoint manifest aid assetName [utxo]
-    | isTerminationPendingUtxo utxo = Left "checkpoint is not registered"
-    | otherwise =
-        resolveActiveCheckpointOne
-            CheckpointLocator
-                { checkpointLocatorPolicyId = checkpointPolicyId (manifestCheckpoint manifest)
-                , checkpointLocatorAddress = checkpointAddressBech32 (manifestCheckpoint manifest)
-                }
-            aid
-            assetName
-            utxo
-resolveActiveCheckpoint _ _ _ matches =
-    Left $
-        "checkpoint lookup is ambiguous: "
-            <> show (length matches)
-            <> " live outputs"
-
 assetQuantity :: Text -> Text -> [ChainAsset] -> Integer
 assetQuantity policyId assetName =
     sum
@@ -596,7 +501,7 @@ latestMintingTransaction policy assetName histories =
                             transactions
         _ -> Left "Koios returned ambiguous checkpoint asset history"
 
-{- | The Koios interpreter (RQ-257-05): every operation Koios can answer
+{- | The Koios interpreter: every operation Koios can answer
 translates to its existing HTTP calls, and the result is labelled
 'LegacySequential' — several independent calls, never a shared-snapshot
 claim.
@@ -607,8 +512,6 @@ koiosInterpreter baseUrl token =
         (koiosCurrentCheckpoint baseUrl token)
         (koiosLiveCheckpoints baseUrl token)
         (koiosReferenceScripts baseUrl token)
-        (koiosBoardCatalog baseUrl token)
-        (\_locator -> pure (Left (koiosDoesNotAnswer "boardCatalogWithOutputs")))
         ( \addresses ->
             case validPayerAddresses addresses of
                 Left err -> pure (Left err)
@@ -627,18 +530,18 @@ koiosInterpreter baseUrl token =
         SourceKoios
         LegacySequential
 
-{- | #262 RQ-262-06\/MOD-262-KOIOS: how this interpreter accounts for the two
+{- | How this interpreter accounts for the two
 build-phase operation families it does not answer.
 
 Explicitly, per operation, with the operation's own name in the failure --
 never a default handler, never a fall-through to another interpreter, and
-never an HTTP attempt. RQ-257-05 already established 'UnsupportedOperation'
-as one legitimate answer an interpreter may give; what \#262 requires is that
+never an HTTP attempt. 'UnsupportedOperation' is already
+one legitimate answer an interpreter may give; what \#262 requires is that
 the answer be a decision this module made, visible at the construction site
 above, rather than the absence of a decision.
 
 These two families exist to serve write composition, and write composition
-never selects Koios (EDGE-240-04\/MOD-262-KOIOS: "never participates in write
+never selects Koios (it "never participates in write
 composition"). Answering them from Koios's own endpoints would be
 implementable and pointless: it would add a provider-reachable route to
 exactly the acquisition path \#240 removed one from.

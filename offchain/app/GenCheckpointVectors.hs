@@ -78,7 +78,7 @@ greps for.
 -}
 vectors :: [Vec]
 vectors =
-    -- Threshold canonical CBOR (Slice 5 mirror).
+    -- Threshold canonical CBOR (mirror).
     [ Vec
         "golden_threshold_integer"
         "threshold: integer m-of-n (Unweighted 3)"

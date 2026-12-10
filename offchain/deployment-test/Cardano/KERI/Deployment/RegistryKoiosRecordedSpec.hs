@@ -19,8 +19,8 @@ import Cardano.KERI.Deployment.KoiosReadsSpec (recordedTipStart, riggedRecorded,
 import Cardano.KERI.Deployment.Registry.Chain (RegistryRuntime (..), ValidityEnd (..))
 import Cardano.KERI.Deployment.Registry.Command.Deploy
 import Cardano.KERI.Deployment.Registry.Write (DeployRun (..))
-import Cardano.KERI.Deployment.RegistryCommandSpec (capturing)
 import Cardano.KERI.Deployment.RegistryTestSupport (testKeyFile, testProvider)
+import Cardano.KERI.TestSupport.Capture (capturing)
 import Cardano.Ledger.Api.Tx (bodyTxL)
 import Cardano.Ledger.Api.Tx.Body (inputsTxBodyL)
 import Cardano.Ledger.Api.Tx.Out (TxOut, coinTxOutL, referenceScriptTxOutL)

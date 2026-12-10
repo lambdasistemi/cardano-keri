@@ -4,7 +4,7 @@ Description : Indexer-neutral in-process transaction runtime capability
 Copyright   : (c) Paolo Veronelli, 2026
 License     : Apache-2.0
 
-#181 Slice 1: an indexer-neutral capability binding protocol-parameter
+An indexer-neutral capability binding protocol-parameter
 query, script evaluation, signing, pure transaction-id derivation, local
 submission, and settlement observation to one caller-supplied transaction
 evolution. This module owns only the call order and fail-closed control
@@ -102,10 +102,9 @@ import Cardano.Ledger.Mary.Value (MaryValue (..), MultiAsset (..))
 import Cardano.Ledger.Plutus.ExUnits (ExUnits, pointWiseExUnits)
 import Cardano.Ledger.TxIn (TxId, TxIn, unTxId)
 
--- cardano-node-clients is new relative to pair base 8bc604e: this Slice 1
--- runtime module deliberately introduces it for 'ConwayTx',
+-- This runtime module imports cardano-node-clients for 'ConwayTx',
 -- 'EvaluateTxResult', and 'SubmitResult', the shared in-process query/
--- submission types the higher #177 composition layer will supply.
+-- submission types the composition layer above it supplies.
 import Cardano.Node.Client.Ledger (ConwayTx)
 import Cardano.Node.Client.Provider (EvaluateTxResult)
 import Cardano.Node.Client.Submitter (SubmitResult (..))
@@ -579,8 +578,7 @@ adaptEvaluation TransactionRuntime{trEvaluate} tx =
 
 {- | Production record wrapper over 'runTransactionBuildGeneric'. This is the
 script-free entry point: it adds no collateral resolution and no collateral
-gate, so a body carrying no redeemer keeps absent Conway collateral fields
-(DATA-INV-232-06).
+gate, so a body carrying no redeemer keeps absent Conway collateral fields.
 -}
 runTransactionBuild ::
     BuildOptions ->
@@ -640,7 +638,7 @@ operation's own funding address as the destination of the unused remainder.
 
 The product maximum is deliberately not a field: it is fixed for every ckeri
 Plutus transaction by 'maximumCollateralLovelace' and is not
-caller-configurable (DAT-232-COLLATERAL-CONTRACT).
+caller-configurable.
 -}
 data CollateralContract = CollateralContract
     { collateralInput :: !(TxIn, TxOut ConwayEra)
@@ -652,15 +650,14 @@ data CollateralContract = CollateralContract
 
 {- | The absolute ceiling on what one ckeri Plutus transaction may lose to a
 phase-2 script failure: 5,000,000 lovelace (5 ADA), independent of the
-wallet's UTxO layout (RQ-232-02, DATA-INV-232-02).
+wallet's UTxO layout.
 -}
 maximumCollateralLovelace :: Coin
 maximumCollateralLovelace = Coin 5_000_000
 
 {- | Every way a converged body can fail to prove a bounded phase-2 loss.
 Each case names the violated property and carries the lovelace or identity it
-disagreed about, so no rejection collapses into an unnamed failure
-(DAT-232-COLLATERAL-FAILURE).
+disagreed about, so no rejection collapses into an unnamed failure.
 -}
 data CollateralSafetyError
     = -- | The exact protocol requirement itself exceeds the product ceiling.
@@ -793,7 +790,7 @@ validateCollateralSafety pparams contract tx
                 minimumReturn = getMinCoinTxOut pparams returnOutput
 
 {- | @ceiling (fee * p / 100)@ for the snapshot's collateral percentage @p@ —
-the exact amount the Conway ledger requires (DATA-INV-232-01). Derived here
+the exact amount the Conway ledger requires. Derived here
 from the protocol snapshot rather than accepted from the balancer's own
 output, so a body whose declared total disagrees is refused.
 -}
@@ -825,8 +822,8 @@ clampedDifference (Coin left) (Coin right) = Coin (max 0 (left - right))
 prove its collateral safety, and only then sign, submit, and observe it.
 
 It owns the collateral resolution option and the explicit funding-address
-return instruction, so no operation module constructs either independently
-(MOD-232-WRITES, EDGE-232-03). 'runTransactionBuild' remains the script-free
+return instruction, so no operation module constructs either independently.
+'runTransactionBuild' remains the script-free
 entry point for Publisher.
 -}
 runPlutusTransactionBuild ::

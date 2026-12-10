@@ -17,23 +17,17 @@ allowed|offchain/registry-commands/Cardano/KERI/Deployment/Registry/Command/Line
 >     , "CKERI_KOIOS_URL"
 
 waiting|offchain/cardano-keri.cabal|the libraries deployment-koios and chain-query-koios and the registry runtime modules named Koios.* stay until their sites are ported or retired; the singular-registry:koios-http dependency is provider construction
->     , cardano-keri:chain-query-koios
 >     , cardano-keri:deployment-koios
 >     , singular-registry:koios-http
 >     , singular-registry:koios-http
->     Cardano.KERI.CLI.Backend.Koios
 >     Cardano.KERI.Deployment.Koios.RegistryRuntime
 >     Cardano.KERI.Deployment.Koios.Runtime
 >   exposed-modules:  Cardano.KERI.ChainQuery.Koios
 >   hs-source-dirs:   deployment-koios
 >   hs-source-dirs:   query-koios
-> -- #257: the concrete Koios interpreter (MOD-257-KOIOS). Owns the legacy
 > -- It alone holds the dependency on Singular's Koios client and local-services
-> -- Koios HTTP client, endpoint response decoding, configuration, operation
 > -- The Koios instance of the registry runtime: its reads and its settlement.
-> -- `deployment` (Koios/manifest/endpoint-board reuse) and `indexer` (the local
-> -- resolved domain values (EDGE-257-01); no Koios, RocksDB, node runtime, or
-> -- tier ("indexer"), never "chain-query-koios"/http-conduit
+> -- resolved domain values; no Koios, RocksDB, node runtime, or
 > library chain-query-koios
 > library deployment-koios
 
@@ -242,59 +236,26 @@ waiting|offchain/bundle-inspection/inspect-bundle/Main.hs|waiting on upstream: a
 > import Singular.Provider.Koios.Http (defaultHttpConfig, newHttpTransport)
 > import Singular.Provider.Koios.Wire qualified as Wire
 
-waiting|offchain/cli/Cardano/KERI/CLI.hs|wires the readback opener to the Koios runtime; the old status backend line goes with pull request 691
->                     pure (mkKoiosBackend manifest boardManifest url token)
->                 Right (SelectedKoios url Nothing) ->
->             "registry-read-needs-the-provider: the rebuilt registry is read through the ledger provider (--koios-url, with --koios-token-file); --endpoint, --store, --backend local or endpoint and --koios-token do not apply"
->     KoiosReadOpener -> RegistryResolver -> RegistryReadFlags -> BackendCommonSettings -> T.Text -> IO () -> IO ()
-> (EDGE-240-04 now forbids that: 'BoardListSettings' carries a Koios token,
-> error. Checkpoint\/board manifest loading is deferred into the local\/Koios
-> import Cardano.KERI.CLI.Backend.Koios (mkKoiosBackend)
+waiting|offchain/cli/Cardano/KERI/CLI.hs|wires the readback opener to the Koios runtime
+>             runRegistryReadbackOver resolver opener flags{rrNetworkMagic = Just magic} token blueprint (readKoiosUrl settings) (readAid settings)
 > import Cardano.KERI.Deployment.Registry.Command.Read (KoiosReadOpener, RegistryReadFlags (..), RegistryReadMode (..), openRegistryKoiosRead, registryReadFlagsParser, registryReadMode, runRegistryReadbackOver)
+> readRegistry :: KoiosReadOpener -> RegistryResolver -> RegistryReadFlags -> ReadSettings -> IO ()
 > runInstructions = runInstructionsWith openRegistryKoiosRead productionResolver
 > runInstructionsWith :: KoiosReadOpener -> RegistryResolver -> Instructions -> IO ()
 
-waiting|offchain/cli/Cardano/KERI/CLI/Backend.hs|the old status backend, edited by pull request 691
->                         , Opt.metavar "local|endpoint|koios"
->                     , Opt.conf "koios-token"
->                     , Opt.conf "koios-url"
->                     , Opt.env "CKERI_KOIOS_URL"
->                     , Opt.env "KOIOS_TOKEN"
->                     , Opt.help "Koios API base URL"
->                     , Opt.help "Optional Koios bearer token"
->                     , Opt.long "koios-token"
->                     , Opt.long "koios-url"
->             , backendKoiosToken = commonBackendKoiosToken common
->             , backendKoiosUrl = commonBackendKoiosUrl common
->             KoiosToken . T.pack
->         (Just BackendKoios, Just _, _) -> crossFlag "koios" "--endpoint"
->         (Just BackendKoios, Nothing, Nothing) -> Right (koiosSelection settings)
->         (Just BackendKoios, _, Just _) -> crossFlag "koios" "--store"
->         (Nothing, Nothing, Just _) -> missingFlag "koios (the default)" "--backend local"
->         (Nothing, Nothing, Nothing) -> Right (koiosSelection settings)
->         , commonBackendKoiosToken = backendKoiosToken settings
->         , commonBackendKoiosUrl = backendKoiosUrl settings
->         Opt.withDefault "https://preprod.koios.rest/api/v1" $
->     "koios" -> pure BackendKoios
->     (Text -> Maybe KoiosToken -> IO QueryBackend) ->
->     , backendKoiosToken :: !(Maybe KoiosToken)
->     , backendKoiosUrl :: !Text
->     , commonBackendKoiosToken :: !(Maybe KoiosToken)
->     , commonBackendKoiosUrl :: !Text
->     SelectedKoios (commonBackendKoiosUrl settings) (commonBackendKoiosToken settings)
->     SelectedKoios url token -> openKoios url token
->     commonBackendKoiosToken <-
->     commonBackendKoiosUrl <-
->     other -> fail ("unknown backend " <> show other <> "; expected local, endpoint, or koios")
->     | SelectedKoios !Text !(Maybe KoiosToken)
-> data Backend = BackendLocal | BackendEndpoint | BackendKoios
-> import Cardano.KERI.ChainQuery.Koios (KoiosToken (..))
-> koiosSelection :: BackendCommonSettings -> SelectedBackend
-> koiosSelection settings =
-> resolveBackend openLocal openEndpoint openKoios = \case
-> the default is @koios@. A flag for a backend other than the one selected is
+allowed|offchain/cli/Cardano/KERI/CLI/Backend.hs|the --koios-url setting of the read commands, its environment variable and default, and the settings field carrying it
+>                 , Opt.conf "koios-url"
+>                 , Opt.env "CKERI_KOIOS_URL"
+>                 , Opt.help "Koios API base URL"
+>                 , Opt.long "koios-url"
+>     , readKoiosUrl :: !Text
+>     Opt.withDefault "https://preprod.koios.rest/api/v1" $
+> -- | What a read of the registry is given: the identifier and the Koios base URL.
+> koiosUrlSetting :: Opt.Parser Text
+> koiosUrlSetting =
+> readSettingsParser = ReadSettings <$> aidSetting <*> koiosUrlSetting
 
-waiting|offchain/query/Cardano/KERI/ChainQuery/Types.hs|the Koios query source and the extended-output decoder stay with the query-koios interpreter, which waits for the rebase on refactor/683
+waiting|offchain/query/Cardano/KERI/ChainQuery/Types.hs|the Koios query source and the extended-output decoder stay with the query-koios interpreter
 >     | SourceKoios
 > "Cardano.KERI.ChainQuery.Koios" can wrap parse failure as a
 > "Cardano.KERI.ChainQuery.Koios") solely to avoid orphan instances: these
@@ -302,34 +263,25 @@ waiting|offchain/query/Cardano/KERI/ChainQuery/Types.hs|the Koios query source a
 > 'snapshotWatermark' share one store transaction. For Koios,
 > ("policy_id", "tx_hash", "reference_script", ...) are still Koios's own
 > interpreter (local or Koios) is ever given the chance to answer it.
-> naming convention (A-001) — 'Cardano.KERI.ChainQuery.Koios.decodeExtendedUtxoJson'
+> naming convention — 'Cardano.KERI.ChainQuery.Koios.decodeExtendedUtxoJson'
 > {- | Reference-script identity and bytes as an extended Koios UTxO view
 
 waiting|offchain/query/Cardano/KERI/ChainQuery/PlutusJson.hs|renders the JSON shape Koios uses, for the query-koios interpreter, which waits for the rebase on refactor/683
 > Koios interpreter to reconstruct one from an extended UTxO response's
 > {- | Render Plutus 'Data' as the detailed JSON shape Koios's @inline_datum@
 
-pending-removal|offchain/cli/Cardano/KERI/CLI/Backend/Koios.hs|old status backend, deleted by pull request 691
-
-pending-removal|offchain/cli/Cardano/KERI/Deployment/Verify.hs|manifest verify, deleted by pull request 691
-
-pending-removal|offchain/write-composition/Cardano/KERI/Deployment/CLI.hs|write composition, deleted by pull request 691
-
-waiting|offchain/query-koios/Cardano/KERI/ChainQuery/Koios.hs|the Koios query interpreter: not ported until refactor/683 lands its smaller module and this branch is rebased on it; its asset mint/burn history, absolute slot of a transaction, tip refusal and reference-script cardinality check are gaps or differ in failure outcome; the functions 683 removes are never ported
+waiting|offchain/query-koios/Cardano/KERI/ChainQuery/Koios.hs|the Koios query interpreter, kept on the query-koios library; its asset mint/burn history, absolute slot of a transaction, tip refusal and reference-script cardinality check are gaps or differ in failure outcome
 >                 [] -> Left (ProviderFailure "Koios returned no tip")
 >                 _ -> Left (ProviderFailure "Koios returned multiple tip rows")
 >                 then pure (Left (ProviderFailure "Koios did not return exactly one reference per requested hash"))
 >         ( "the Koios interpreter does not answer the "
->         (\_locator -> pure (Left (koiosDoesNotAnswer "boardCatalogWithOutputs")))
 >         (\_locator -> pure (Left (koiosDoesNotAnswer "outputAt")))
->         (koiosBoardCatalog baseUrl token)
 >         (koiosCurrentCheckpoint baseUrl token)
 >         (koiosLiveCheckpoints baseUrl token)
 >         (koiosReferenceScripts baseUrl token)
 >         Just (KoiosToken token) ->
 >         SourceKoios
 >         _ -> Left "Koios returned ambiguous checkpoint asset history"
->         koiosCurrentCheckpoint
 >     -- * Koios-response-only types
 >     KoiosToken (..),
 >     Maybe KoiosToken ->
@@ -345,8 +297,6 @@ waiting|offchain/query-koios/Cardano/KERI/ChainQuery/Koios.hs|the Koios query in
 >     getResponseBody <$> httpJSON (authorizeKoiosRequest token request)
 >     getResponseBody <$> httpJSON (authorizeKoiosRequest token request)
 >     getResponseBody <$> httpJSON (authorizeKoiosRequest token request)
->     koiosBoardCatalog baseUrl token (BoardLocator policy markerAddress)
->     koiosBoardCatalog,
 >     koiosCurrentCheckpoint,
 >     koiosInterpreter,
 >     koiosLiveCheckpoints,
@@ -354,24 +304,20 @@ waiting|offchain/query-koios/Cardano/KERI/ChainQuery/Koios.hs|the Koios query in
 >     map scriptUtxoTriple . getResponseBody <$> httpJSON (authorizeKoiosRequest token request)
 >     show _ = "KoiosToken <redacted>"
 > 'queryTip' is extended to also decode the block hash Koios's @/tip@ response
-> ("Cardano.KERI.CLI.Backend.Koios", the #176\/#177 status-endpoint backend —
-> (A-001's two-Koios-call, no-N2C resolution).
-> (Koios @POST \/utxo_info@, @_extended=true@) — the second step of the A-001
+> (Koios @POST \/utxo_info@, @_extended=true@) — the second step of the
+> (the two-Koios-call, no-N2C resolution).
 > -- | Koios API bearer token whose 'Show' instance never reveals the secret.
 > -- | One or more transactions' absolute slots (Koios @POST \/tx_info@).
 > -- | The observed chain tip (Koios @GET \/tip@, a singleton array).
-> Description : Concrete Koios HTTP client and interpreter (#257 MOD-257-KOIOS)
+> Description : Concrete Koios HTTP client and interpreter
 > Koios's own @_extended=true@ responses already carry (verified against the
 > Module      : Cardano.KERI.ChainQuery.Koios
 > Owns the legacy Koios HTTP client, endpoint response decoding,
-> Q-001), 'koiosInterpreter' is the sole resolver of a Koios registration
 > authorizeKoiosRequest :: Maybe KoiosToken -> Request -> Request
 > authorizeKoiosRequest maybeToken request =
 > composition"). Answering them from Koios's own endpoints would be
 > instance Show KoiosToken where
 > its block header hash, so 'koiosInterpreter's watermark operation is an
-> koiosBoardCatalog :: Text -> Maybe KoiosToken -> BoardLocator -> IO (Either ChainQueryError [BoardEntry])
-> koiosBoardCatalog baseUrl token locator =
 > koiosCurrentCheckpoint ::
 > koiosCurrentCheckpoint baseUrl token locator aid =
 > koiosDoesNotAnswer :: Text -> ChainQueryError
@@ -385,22 +331,17 @@ waiting|offchain/query-koios/Cardano/KERI/ChainQuery/Koios.hs|the Koios query in
 > koiosReferenceScripts baseUrl token hashes =
 > minus the reference-script field, @authorizeKoiosRequest@,
 > module Cardano.KERI.ChainQuery.Koios (
-> never selects Koios (EDGE-240-04\/MOD-262-KOIOS: "never participates in write
+> never selects Koios (it "never participates in write
 > newtype KoiosToken = KoiosToken Text
-> pre-#257 caller ("Cardano.KERI.CLI.Backend.Koios", the #176\/#177
-> queryActiveCheckpoint :: Text -> Maybe KoiosToken -> Manifest -> Text -> IO ActiveCheckpoint
-> queryBoardCatalog :: Text -> Maybe KoiosToken -> Text -> Text -> IO [BoardEntry]
 > queryTip :: Text -> Maybe KoiosToken -> IO [ChainTip]
 > queryTransactionInfo :: Text -> Maybe KoiosToken -> [Text] -> IO [ChainTransactionInfo]
 > queryUtxoInfo :: Text -> Maybe KoiosToken -> [(Text, Int)] -> IO [ChainAssetUtxo]
 > real Koios OpenAPI @utxo_infos@ schema — @address@, @value@, @datum_hash@,
-> {- | #262 RQ-262-06\/MOD-262-KOIOS: how this interpreter accounts for the two
+> sequential\/non-atomic consistency claim. 'koiosInterpreter' is the sole resolver of a Koios registration
 > {- | Decode one Koios extended UTxO response object into the promoted
 > {- | Every currently live checkpoint at the checkpoint address (Koios
 > {- | One transaction's absolute slot (Koios @POST \/tx_info@'s
-> {- | The Koios interpreter (RQ-257-05): every operation Koios can answer
+> {- | The Koios interpreter: every operation Koios can answer
 > {- | The current checkpoint UTxO for one AID (Koios @asset_utxos@ filtered
 > {- | The observed chain tip (Koios @GET \/tip@): both its absolute slot and
 
-pending-line|offchain/cli/Cardano/KERI/CLI/SharedSettings.hs|the old status-backend flag, removed by pull request 691
->     , "--koios-token"

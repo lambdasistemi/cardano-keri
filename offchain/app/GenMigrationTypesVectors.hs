@@ -1,6 +1,6 @@
 {- |
 Module      : Main
-Description : Shared migration-type parity vector generator for #254 S254-1A
+Description : Shared migration-type parity vector generator for the migration types
 
 The single Haskell computation that produces every byte string the Aiken
 migration parity suite asserts against, reusing

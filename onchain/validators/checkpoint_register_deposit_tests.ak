@@ -24,6 +24,9 @@ use cardano_keri/checkpoint/attest_support.{
 }
 use cardano_keri/checkpoint/datum.{CheckpointDatumV2}
 use cardano_keri/checkpoint/observer.{ObserverClaim, ObserverEnvelope}
+use cardano_keri/testing/registry_fixture.{
+  application_policy, registry_name, representative, state_policy,
+}
 use checkpoint_register
 use deposit_fixture.{
   Case, advance_envelope, advance_redeemer, bond_deposit, bond_keep,
@@ -36,9 +39,6 @@ use freeze_fixture.{
   floor_unfrozen, forged, freeze_bond, from_parts, hunter_pkh, other_hunter_pkh,
   paid, parts, premium, rotation, spent, token_value, under_receipted,
   under_signed, unevidenced, unit,
-}
-use registry_fixture.{
-  application_policy, registry_name, representative, state_policy,
 }
 
 // The validators are called here: a fixture module cannot import them.

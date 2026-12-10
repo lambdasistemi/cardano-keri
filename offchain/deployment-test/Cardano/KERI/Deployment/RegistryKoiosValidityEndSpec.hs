@@ -43,8 +43,8 @@ import Lens.Micro ((^.))
 import Singular.CLI.Receipt (OutcomeClass (..), exitCodeOf)
 import Singular.Provider.Koios.Client qualified as Client
 import Singular.Provider.Koios.Wire qualified as Wire
-import Singular.Registry.LedgerProvider (Network (..))
-import Singular.Registry.NetworkTime (NetworkTime, NetworkTimeManifest (..), slotStartMs)
+import Singular.Registry.LedgerProvider (Network (..), ReadFailure (..))
+import Singular.Registry.NetworkTime (NetworkTime, NetworkTimeFailure (..), NetworkTimeManifest (..), slotStartMs)
 import Singular.Registry.TimeSource (TimeSource (..))
 import System.Directory (doesFileExist)
 import System.Environment (lookupEnv, setEnv, unsetEnv)
@@ -285,7 +285,7 @@ timeSourceSpec = describe "the network time of a command" $ do
     it "is refused for another network when no directory is given: no time is made up" $
         withTimeVariable Nothing $ do
             resolved <- resolveTimeSource 42 Nothing
-            either (const True) (const False) resolved `shouldBe` True
+            either Just (const Nothing) resolved `shouldBe` Just (NetworkTimeRefusal (UnknownTimeNetwork 42))
 
 -- | An action with the variable set, or removed, and the variable as it was afterwards.
 withTimeVariable :: Maybe FilePath -> IO a -> IO a

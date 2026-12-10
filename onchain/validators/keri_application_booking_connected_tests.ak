@@ -13,10 +13,6 @@ use aiken/builtin
 use aiken/collection/list
 use aiken/primitive/bytearray
 use booking_attestation
-use booking_attestation_fixture.{
-  attestation_redeemer, booking_for, booking_of, booking_of_request, first,
-  issued, second, single,
-}
 use cardano/transaction.{OutputReference, Transaction}
 use cardano_keri/application/action.{Action, SpendAction}
 use cardano_keri/application/configuration_vectors as cfg
@@ -24,14 +20,20 @@ use cardano_keri/application/held.{RegistrationData}
 use cardano_keri/application/row_vectors as rows
 use cardano_keri/checkpoint/datum.{Live}
 use cardano_keri/checkpoint/message.{qb64_aid}
-use keri_application
-use keri_application_booking_fixture.{redeeming}
-use keri_application_connected.{
+use cardano_keri/testing/booking_attestation_fixture.{
+  attestation_redeemer, booking_for, booking_of, booking_of_request, first,
+  issued, second, single,
+}
+use cardano_keri/testing/keri_application_booking_fixture.{redeeming}
+use cardano_keri/testing/keri_application_connected.{
   booking_floor, connected_fold, connected_request_of, d_reg, floor,
   hash_proof_policy, keys_of, refund_hash,
 }
-use keri_application_requests as requests
-use keri_application_requests.{Fold, attestation_policy, fold_tx}
+use cardano_keri/testing/keri_application_requests as requests
+use cardano_keri/testing/keri_application_requests.{
+  Fold, attestation_policy, fold_tx,
+}
+use keri_application
 
 /// The attestation policy over the transaction's own redeemer: the script
 /// accepting, or failing.

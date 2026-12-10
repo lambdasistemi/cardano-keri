@@ -26,10 +26,6 @@ module Cardano.KERI.AID.Checkpoint.Enforcement (
     convictPredicate,
 ) where
 
-import Cardano.KERI.AID.CESR (
-    qb64Aid,
-    qb64Verkey,
- )
 import Cardano.KERI.AID.Checkpoint.Datum (
     CesrAid,
     KeyDigest,
@@ -37,7 +33,6 @@ import Cardano.KERI.AID.Checkpoint.Datum (
     Verkey,
  )
 import Cardano.KERI.AID.Checkpoint.EventScan (anchorAfter)
-import Cardano.KERI.AID.Checkpoint.Qualified (digestPayload)
 import Cardano.KERI.AID.Checkpoint.Registration (
     hex6,
     listJson,
@@ -64,6 +59,11 @@ import Data.ByteString (
 import Data.ByteString qualified as BS
 import Data.IntSet qualified as IntSet
 import Data.Maybe (fromMaybe, isJust)
+import KERI.CESR (
+    qb64Aid,
+    qb64Verkey,
+ )
+import KERI.CESR.Qualified (digestPayload)
 import PlutusCore.Data (
     Data (..),
  )
@@ -108,8 +108,8 @@ data EnforcementEvidence = EnforcementEvidence
 
 {- | The Aiken @EnforcementEvidence@ record: @Constr 0@ of 19 fields.
 
-The encoder lives here, beside the type whose wire shape it is, because #254
-S254-E made it load-bearing beyond transaction building: the canonical
+The encoder lives here, beside the type whose wire shape it is, because the
+entitlement layer made it load-bearing beyond transaction building: the canonical
 enforcement evidence digest is @blake2b_256@ over exactly these bytes, and a
 second copy of the field order would be a second thing to keep in step.
 "Cardano.KERI.AID.Checkpoint.Wire" still exposes it as

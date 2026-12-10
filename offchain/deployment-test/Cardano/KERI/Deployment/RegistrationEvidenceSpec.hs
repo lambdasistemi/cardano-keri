@@ -12,7 +12,6 @@ require the named refusal.
 -}
 module Cardano.KERI.Deployment.RegistrationEvidenceSpec (spec) where
 
-import Cardano.KERI.AID.CESR (qb64Aid)
 import Cardano.KERI.AID.Checkpoint.Datum (
     CheckpointDatum (..),
     CheckpointDatumV2 (..),
@@ -56,6 +55,7 @@ import Data.ByteString qualified as BS
 import Data.Either (isLeft)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
+import KERI.CESR (qb64Aid)
 import PlutusCore.Data (Data (..))
 import Test.Hspec (Spec, describe, it, shouldBe, shouldSatisfy)
 

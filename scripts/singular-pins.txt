@@ -1,0 +1,10 @@
+# The two Singular commits this repository is built against, and how they relate.
+# scripts/check-singular-pins.sh reads every place that carries either of them (it edits none) and fails when a place carries another commit, when this
+# statement and the places differ, or when the relation below does not hold in Singular's history. A pin is moved by moving the place and this line together.
+#
+# The Aiken package and the Lean model are bound to this commit (lean/lake-manifest.json, aiken-singular-consumer/flake.nix, onchain/stage-dependencies.sh, the vectors).
+aiken-lean d69ab005c3b710aeebf033d3c5cd08c56feb5643
+# The Haskell code is built against this commit (offchain/cabal.project, offchain/flake.nix).
+haskell    7d2baa05343f1dbd8b46176dc84f86729654118e
+# The Haskell commit contains the Aiken and Lean commit: what the Aiken and Lean side is bound to is part of what the Haskell side is built against.
+relation   aiken-lean-is-an-ancestor-of-haskell

@@ -53,6 +53,7 @@ import Cardano.Ledger.Conway.Scripts (ConwayPlutusPurpose (..))
 import Cardano.Ledger.Mary.Value (AssetName (..), MaryValue (..), MultiAsset (..), PolicyID (..))
 import Cardano.Ledger.TxIn (TxIn (..))
 import Cardano.Node.Client.Ledger (ConwayTx)
+import Control.Monad (forM_)
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
 import Data.ByteString.Short qualified as SBS
@@ -191,6 +192,7 @@ spec = describe "the signed bytes that wrote a checkpoint, from the chain, bound
                     other -> fail ("the inline evidence of the fixture: " <> show (fmap length other))
                 raw <- maybe (fail "a raw identifier") pure (aidDigest identifier)
                 let name = AssetName (SBS.toShort (proofTokenName event raw))
+                    name2 = AssetName (SBS.toShort "another proof")
                     opening = if variation == WrongOpening then "not the event" else event
                     quantity = if variation == Burning then -1 else 1
                     made = maker deployment name quantity opening raw
@@ -218,8 +220,15 @@ spec = describe "the signed bytes that wrote a checkpoint, from the chain, bound
                         UnshownMaker -> (TxIn (historicalId (wFold w)) (TxIx 8), proofOutput deployment name)
                         MakerWithoutThatOutput -> (TxIn (txIdTx made) (TxIx 5), proofOutput deployment name)
                         _ -> outputAt made 0
+                    -- a booking can spend several hash proofs: a second one, of another token, whose history the provider may not serve
+                    otherProof = (TxIn (historicalId (wFold w)) (TxIx 9), proofOutput deployment name2)
+                    spentProofs = case variation of
+                        OneDownAfter -> [consumedProof, otherProof]
+                        OneDownBefore -> [otherProof, consumedProof]
+                        BothDown -> [consumedProof, otherProof]
+                        _ -> [consumedProof]
                     booking0 = blanked (historicalTx (wBooking w))
-                    booking' = (wBooking w){historicalTx = if variation == MissingClaim then unclaimed (historicalTx (wBooking w)) else booking0, spentOutputs = [consumedProof]}
+                    booking' = (wBooking w){historicalTx = if variation == MissingClaim then unclaimed (historicalTx (wBooking w)) else booking0, spentOutputs = spentProofs}
                     minters = case variation of
                         UnshownMaker -> [historical other []]
                         NoHistory -> []
@@ -233,6 +242,8 @@ spec = describe "the signed bytes that wrote a checkpoint, from the chain, bound
                         _ -> [historical made []]
                     shown asset
                         | variation == ProviderDown && asset == (proofPolicy deployment, name) = Left (HistoryReadFailure (BackendReadFailure "the provider is down"))
+                        | variation `elem` [OneDownAfter, OneDownBefore, BothDown] && asset == (proofPolicy deployment, name2) = Left (HistoryReadFailure (BackendReadFailure "the provider is down"))
+                        | variation == BothDown && asset == (proofPolicy deployment, name) = Left (HistoryReadFailure (BackendReadFailure "the provider is down"))
                         | asset == (proofPolicy deployment, name) = Right minters
                         | otherwise = shownBy w [wFold w] [booking', wFold w] asset
                 written <- writerOf deployment (providerOf [wHolding w] shown) identifier (fst (wHolding w))
@@ -317,6 +328,17 @@ spec = describe "the signed bytes that wrote a checkpoint, from the chain, bound
             deployment <- attestedOf w
             (_, written, _) <- scenarioWith w deployment ProviderDown
             written `shouldSatisfy` either (\case WriterProviderDown why -> "the provider is down" `isInfixOf` why; _ -> False) (const False)
+        forM_ [("after", OneDownAfter), ("before", OneDownBefore)] $ \(order, variation) ->
+            it ("is recovered from the proof whose history is served when the history of another proof the booking spends is down, as it is when the other is served (the down one is " <> order <> ")") $ do
+                w <- worldOf "reference:I02"
+                deployment <- attestedOf w
+                (event, written) <- scenario w deployment variation
+                written `shouldBe` Right [event]
+        it "is the provider that is down when no history of the proofs the booking spends can be read" $ do
+            w <- worldOf "reference:I02"
+            deployment <- attestedOf w
+            (_, written) <- scenario w deployment BothDown
+            written `shouldSatisfy` either (\case WriterProviderDown _ -> True; _ -> False) (const False)
         it "is refused when the history of the proof's token shows nothing" $ do
             w <- worldOf "reference:I02"
             deployment <- attestedOf w
@@ -334,7 +356,7 @@ spec = describe "the signed bytes that wrote a checkpoint, from the chain, bound
             writerOf deployment (providerOf [wHolding w] (shownBy w [wFold w] [emptiedBooking, wFold w])) identifier (fst (wHolding w))
                 >>= (`shouldSatisfy` absent)
 
-data ProofCase = Honest | WrongOpening | Burning | UnshownMaker | MakerWithoutThatOutput | ElsewhereOutput | NoHistory | MissingClaim | Transferred1 | Transferred2 | NoIssuance | BrokenLineage | TransferredBy Int | Cycle | CycleControl | ProviderDown
+data ProofCase = Honest | WrongOpening | Burning | UnshownMaker | MakerWithoutThatOutput | ElsewhereOutput | NoHistory | MissingClaim | Transferred1 | Transferred2 | NoIssuance | BrokenLineage | TransferredBy Int | Cycle | CycleControl | ProviderDown | OneDownAfter | OneDownBefore | BothDown
     deriving stock (Eq)
 
 -- | A refusal that names the live checkpoint, the last output reached and says why.

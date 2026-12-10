@@ -63,7 +63,7 @@ import Singular.CLI.FlagGroup (Signer (..))
 import Singular.CLI.Live (receipt)
 import Singular.CLI.Receipt (OutcomeClass (..))
 import Singular.CLI.Steps (creationToken)
-import Singular.CLI.Trace (Trace)
+import Singular.CLI.Trace (Trace, TraceRequest)
 import Singular.Registry.Address (renderRegistryAddress)
 import Singular.Registry.ProviderSettings (ProviderSettings (..))
 import Singular.Registry.StateToken (renderStateToken)
@@ -75,6 +75,7 @@ data RegistryDeploySettings = RegistryDeploySettings
     , rdProvider :: !ProviderSettings
     , rdSigner :: !Signer
     , rdConfirmTimeout :: !(Maybe Int)
+    , rdTrace :: !TraceRequest
     , rdReferenceLovelace :: !(Maybe Integer)
     , rdReleaseIdentityOut :: !FilePath
     , rdReferenceRecordOut :: !FilePath
@@ -116,7 +117,7 @@ runRegistryDeploy = runRegistryDeployWith productionDeployWriter
 
 -- | The deploy command over the write it is given: the packaged command is this with the production one.
 runRegistryDeployWith :: DeployWriter -> RegistryDeploySettings -> IO ()
-runRegistryDeployWith writer settings = finishCommand "registry deploy" $ \tracer -> do
+runRegistryDeployWith writer settings = finishCommand (rdTrace settings) "registry deploy" $ \tracer -> do
     opened <- preflight $ do
         refuseTakenBundleOf (rdSigner settings)
         hPutStrLn stderr "ckeri: not for mainnet"

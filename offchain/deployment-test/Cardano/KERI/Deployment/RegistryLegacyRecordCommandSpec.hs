@@ -30,6 +30,7 @@ import Data.Text (Text)
 import Data.Text qualified as T
 import Paths_cardano_keri (getDataFileName)
 import Singular.CLI.FlagGroup (Signer (..))
+import Singular.CLI.Trace (noTraceRequest)
 import System.Directory (createDirectory, withCurrentDirectory)
 import System.Environment (getEnv)
 import System.Exit (ExitCode (..))
@@ -75,6 +76,7 @@ registerOver world work = do
                     , rgBlueprint = blueprint
                     , rgSigner = SignerKeyFile testKeyFile
                     , rgConfirmTimeout = Nothing
+                    , rgTrace = noTraceRequest
                     , rgRegistry = worldToken world
                     , rgKliExport = export
                     , rgDeposit = Nothing
@@ -93,6 +95,7 @@ returnOver world work = do
                     , rnBlueprint = blueprint
                     , rnSigner = SignerKeyFile testKeyFile
                     , rnConfirmTimeout = Nothing
+                    , rnTrace = noTraceRequest
                     , rnRegistry = worldToken world
                     , rnRequest = requestOf
                     }
@@ -110,6 +113,7 @@ foldOver world work = do
                     , rfBlueprint = blueprint
                     , rfSigner = SignerKeyFile testKeyFile
                     , rfConfirmTimeout = Nothing
+                    , rfTrace = noTraceRequest
                     , rfRegistry = worldToken world
                     , rfPending = [requestOf]
                     }

@@ -47,6 +47,7 @@ import Data.Text qualified as T
 import Lens.Micro ((.~), (^.))
 import Singular.CLI.FlagGroup (Signer (..))
 import Singular.CLI.Receipt (OutcomeClass (..), exitCodeOf)
+import Singular.CLI.Trace (noTraceRequest)
 import Singular.Registry.TxBuilder.Internal (mkInlineDatum)
 import System.Directory (createDirectory, listDirectory, withCurrentDirectory)
 import System.Environment (getEnv)
@@ -86,6 +87,7 @@ withSetup world request action = withSystemTempDirectory "registry-return-comman
             , rnBlueprint = blueprint
             , rnSigner = SignerKeyFile testKeyFile
             , rnConfirmTimeout = Nothing
+            , rnTrace = noTraceRequest
             , rnRegistry = worldToken world
             , rnRequest = T.pack (requestText request)
             }

@@ -44,6 +44,7 @@ import Data.Text qualified as T
 import Paths_cardano_keri (getDataFileName)
 import Singular.CLI.FlagGroup (Signer (..))
 import Singular.CLI.Receipt (OutcomeClass (..), exitCodeOf)
+import Singular.CLI.Trace (noTraceRequest)
 import System.Directory (createDirectory, listDirectory, withCurrentDirectory)
 import System.Environment (getEnv)
 import System.Exit (ExitCode (..))
@@ -82,6 +83,7 @@ withSetup world action = withSystemTempDirectory "registry-booking-command" $ \s
                     , rgBlueprint = blueprint
                     , rgSigner = SignerKeyFile testKeyFile
                     , rgConfirmTimeout = Nothing
+                    , rgTrace = noTraceRequest
                     , rgRegistry = worldToken world
                     , rgKliExport = export
                     , rgDeposit = Nothing
@@ -92,6 +94,7 @@ withSetup world action = withSystemTempDirectory "registry-booking-command" $ \s
                     , rfBlueprint = blueprint
                     , rfSigner = SignerKeyFile testKeyFile
                     , rfConfirmTimeout = Nothing
+                    , rfTrace = noTraceRequest
                     , rfRegistry = worldToken world
                     , rfPending = []
                     }

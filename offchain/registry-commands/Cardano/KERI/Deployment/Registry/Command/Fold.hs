@@ -68,6 +68,7 @@ import Lens.Micro ((^.))
 import Singular.CLI.Failure (failWithFields)
 import Singular.CLI.FlagGroup (Signer (..))
 import Singular.CLI.Receipt (OutcomeClass (..))
+import Singular.CLI.Trace (TraceRequest)
 import Singular.Registry.LedgerProvider (Asset)
 import Singular.Registry.ProviderSettings (ProviderSettings (..))
 import System.IO (hPutStrLn, stderr)
@@ -78,6 +79,7 @@ data RegistryFoldSettings = RegistryFoldSettings
     , rfProvider :: !ProviderSettings
     , rfSigner :: !Signer
     , rfConfirmTimeout :: !(Maybe Int)
+    , rfTrace :: !TraceRequest
     , rfRegistry :: !Asset
     , rfPending :: ![Text]
     }
@@ -92,7 +94,7 @@ runRegistryFold = runRegistryFoldWith productionResolver productionWriter
 
 -- | The fold command over the resolver and the write it is given: the packaged command is this with the production ones.
 runRegistryFoldWith :: RegistryResolver -> RegistryWriter -> RegistryFoldSettings -> IO ()
-runRegistryFoldWith resolver writer settings = finishCommand "registry fold" $ \tracer -> do
+runRegistryFoldWith resolver writer settings = finishCommand (rfTrace settings) "registry fold" $ \tracer -> do
     (opened, blueprint, identity, record, pendings) <- preflight $ do
         refuseTakenBundleOf (rfSigner settings)
         hPutStrLn stderr "ckeri: not for mainnet"

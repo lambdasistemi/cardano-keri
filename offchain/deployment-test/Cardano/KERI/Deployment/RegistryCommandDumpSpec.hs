@@ -47,6 +47,7 @@ import Data.Set qualified as Set
 import Data.Text qualified as T
 import Lens.Micro ((^.))
 import Paths_cardano_keri (getDataFileName)
+import Singular.CLI.Trace (noTraceRequest)
 import System.Directory (withCurrentDirectory)
 import System.Environment (getEnv, lookupEnv)
 import System.Exit (ExitCode (..))
@@ -158,6 +159,7 @@ attestedLeg label parameters = do
                                 , raBlueprint = attested
                                 , raSigner = rfSigner fold
                                 , raConfirmTimeout = rfConfirmTimeout fold
+                                , raTrace = noTraceRequest
                                 , raRegistry = rfRegistry fold
                                 , raAid = "EDujsIfURabzXyyBulukdlPkG_BX9d4px6VEQFMd33zT"
                                 , raRotationExport = rotation
@@ -211,6 +213,7 @@ commandsUnder label parameters = do
                             , rnProvider = rfProvider fold
                             , rnSigner = rfSigner fold
                             , rnConfirmTimeout = rfConfirmTimeout fold
+                            , rnTrace = noTraceRequest
                             , rnRegistry = rfRegistry fold
                             , rnRequest = T.pack thirdRequest
                             }

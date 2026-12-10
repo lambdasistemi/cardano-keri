@@ -40,6 +40,7 @@ import Lens.Micro ((&), (.~), (^.))
 import Singular.CLI.Failure (failWith)
 import Singular.CLI.FlagGroup (Signer (..))
 import Singular.CLI.Receipt (OutcomeClass (..))
+import Singular.CLI.Trace (noTraceRequest)
 import System.Environment (getEnv)
 import System.Exit (ExitCode (..))
 import System.FilePath ((</>))
@@ -141,6 +142,7 @@ deployOver reads' = do
                                 , rdBlueprint = blueprint
                                 , rdSigner = SignerKeyFile testKeyFile
                                 , rdConfirmTimeout = Nothing
+                                , rdTrace = noTraceRequest
                                 , rdReferenceLovelace = Nothing
                                 , rdReleaseIdentityOut = directory </> "release-identity.json"
                                 , rdReferenceRecordOut = directory </> "reference-outputs.json"

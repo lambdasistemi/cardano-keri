@@ -65,6 +65,7 @@ import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Singular.CLI.FlagGroup (Signer (..))
 import Singular.CLI.Receipt (OutcomeClass (..))
+import Singular.CLI.Trace (TraceRequest)
 import Singular.Registry.LedgerProvider (Asset)
 import Singular.Registry.ProviderSettings (ProviderSettings (..))
 import System.IO (hPutStrLn, stderr)
@@ -75,6 +76,7 @@ data RegistryAdvanceSettings = RegistryAdvanceSettings
     , raProvider :: !ProviderSettings
     , raSigner :: !Signer
     , raConfirmTimeout :: !(Maybe Int)
+    , raTrace :: !TraceRequest
     , raRegistry :: !Asset
     , raAid :: !Text
     , raRotationExport :: !FilePath
@@ -89,7 +91,7 @@ runRegistryAdvance = runRegistryAdvanceWith productionResolver productionWriter
 
 -- | The advance command over the resolver and the write it is given: the packaged command is this with the production ones.
 runRegistryAdvanceWith :: RegistryResolver -> RegistryWriter -> RegistryAdvanceSettings -> IO ()
-runRegistryAdvanceWith resolver writer settings = finishCommand "registry advance" $ \tracer -> do
+runRegistryAdvanceWith resolver writer settings = finishCommand (raTrace settings) "registry advance" $ \tracer -> do
     (opened, blueprint, identity, record, export, deployment) <- preflight $ do
         refuseTakenBundleOf (raSigner settings)
         hPutStrLn stderr "ckeri: not for mainnet"

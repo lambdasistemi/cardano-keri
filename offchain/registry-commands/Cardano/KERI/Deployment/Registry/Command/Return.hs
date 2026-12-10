@@ -65,6 +65,7 @@ import Data.Text (Text)
 import Data.Text qualified as T
 import Singular.CLI.FlagGroup (Signer (..))
 import Singular.CLI.Receipt (OutcomeClass (..))
+import Singular.CLI.Trace (TraceRequest)
 import Singular.Registry.LedgerProvider (Asset)
 import Singular.Registry.ProviderSettings (ProviderSettings (..))
 import System.IO (hPutStrLn, stderr)
@@ -75,6 +76,7 @@ data RegistryReturnSettings = RegistryReturnSettings
     , rnProvider :: !ProviderSettings
     , rnSigner :: !Signer
     , rnConfirmTimeout :: !(Maybe Int)
+    , rnTrace :: !TraceRequest
     , rnRegistry :: !Asset
     , rnRequest :: !Text
     }
@@ -88,7 +90,7 @@ runRegistryReturn = runRegistryReturnWith productionResolver productionWriter
 
 -- | The return command over the resolver and the write it is given: the packaged command is this with the production ones.
 runRegistryReturnWith :: RegistryResolver -> RegistryWriter -> RegistryReturnSettings -> IO ()
-runRegistryReturnWith resolver writer settings = finishCommand "registry return" $ \tracer -> do
+runRegistryReturnWith resolver writer settings = finishCommand (rnTrace settings) "registry return" $ \tracer -> do
     (opened, blueprint, identity, record, request) <- preflight $ do
         refuseTakenBundleOf (rnSigner settings)
         hPutStrLn stderr "ckeri: not for mainnet"

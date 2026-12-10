@@ -19,7 +19,12 @@ The built command's own streams, statuses and files are observed in "Cardano.KER
 module Cardano.KERI.CLI.RegistryHonoursSpec (spec) where
 
 import Cardano.KERI.CLI (Instructions (..), parseInstructionsFor)
-import Cardano.KERI.Deployment.Registry.Command.Line (Verb (..), ckeriProgram, verbName)
+import Cardano.KERI.Deployment.Registry.Command.Advance (RegistryAdvanceSettings (..))
+import Cardano.KERI.Deployment.Registry.Command.Deploy (RegistryDeploySettings (..))
+import Cardano.KERI.Deployment.Registry.Command.Fold (RegistryFoldSettings (..))
+import Cardano.KERI.Deployment.Registry.Command.Line (RegistrySettings (..), Verb (..), ckeriProgram, readRegistryLine, registrySettingsOf, verbName)
+import Cardano.KERI.Deployment.Registry.Command.Register (RegistryRegisterSettings (..))
+import Cardano.KERI.Deployment.Registry.Command.Return (RegistryReturnSettings (..))
 import Cardano.KERI.Deployment.Registry.Write (withCommandTracing)
 import Cardano.KERI.TestSupport.PipeWatch (withWatchedPipe)
 import Control.Exception (bracket, evaluate)
@@ -31,7 +36,7 @@ import Data.Version (showVersion)
 import OptEnvConf.Error (ParseError)
 import Paths_cardano_keri (version)
 import Singular.CLI.Options (Leaf (..), Node (..), Program (..))
-import Singular.CLI.Trace (Ended (..), Event (..), How (..), Trace (..), TxEvent (..))
+import Singular.CLI.Trace (Ended (..), Event (..), How (..), Trace (..), TraceFormat (..), TraceLevel (..), TraceRequest (..), TraceSink (..), TxEvent (..), noTraceRequest)
 import System.Directory (doesFileExist)
 import System.Environment (lookupEnv, setEnv, unsetEnv)
 import System.FilePath ((</>))
@@ -77,6 +82,15 @@ describeRead = \case
     Right instruction
         | runsSomething instruction -> "an instruction that runs a command"
         | otherwise -> "a request that runs nothing"
+
+-- | The trace request a command's settings carry.
+traceOf :: RegistrySettings -> TraceRequest
+traceOf = \case
+    DeploySettingsOf s -> rdTrace s
+    RegisterSettingsOf s -> rgTrace s
+    AdvanceSettingsOf s -> raTrace s
+    FoldSettingsOf s -> rfTrace s
+    ReturnSettingsOf s -> rnTrace s
 
 -- | Read a line to its instruction, the reading of every source it names done before the answer is given: a file is read when what it holds is asked for.
 parseForced :: [String] -> IO (Either (NonEmpty ParseError) Instructions)
@@ -130,6 +144,13 @@ spec = describe "#682 the registry command line honours what it accepts" $ do
                 let pipe = directory </> "config.json"
                 (_, opened) <- withWatchedPipe pipe (parseForced (complete Fold <> ["--config", pipe]))
                 opened `shouldBe` True
+    describe "the trace the line asks for reaches the settings of the command" $
+        forM_ [minBound .. maxBound :: Verb] $ \verb ->
+            it ("registry " <> verbName verb <> ": the request of --trace, --trace-to and --trace-format, and none when the line asks for none") $ do
+                let asked = TraceRequest (Just TraceHow) [ToFile "events.jsonl"] (Just JsonFormat)
+                    traceOfLine args = traceOf <$> (readRegistryLine args >>= registrySettingsOf)
+                traceOfLine (complete verb <> ["--trace", "how", "--trace-to", "file:events.jsonl", "--trace-format", "json"]) `shouldBe` Right asked
+                traceOfLine (complete verb) `shouldBe` Right noTraceRequest
     describe "the group" $ do
         it "reads --help to nothing that runs" $ do
             result <- parseInstructionsFor ["registry", "--help"]
@@ -145,7 +166,7 @@ spec = describe "#682 the registry command line honours what it accepts" $ do
             filter ("verify" `isInfixOf`) declaredNotes `shouldBe` []
     describe "the phase log SINGULAR_LOG names" $ do
         let build = Trace [] (How (Tx (TxBuilt "register" 1.5 Done)))
-            runWith path = withVariable "SINGULAR_LOG" path (withCommandTracing (\tracer -> traceWith tracer build))
+            runWith path = withVariable "SINGULAR_LOG" path (withCommandTracing noTraceRequest (\tracer -> traceWith tracer build))
         it "receives the transaction mechanics the command traces, one line for each" $
             withSystemTempDirectory "registry-honours-log" $ \directory -> do
                 let logFile = directory </> "phase.log"

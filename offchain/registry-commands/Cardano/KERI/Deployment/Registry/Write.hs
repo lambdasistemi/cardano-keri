@@ -57,7 +57,7 @@ import Data.Either (fromRight)
 import Data.Foldable (toList)
 import Data.IORef (IORef, atomicModifyIORef', newIORef, readIORef)
 import Data.List (partition)
-import Data.Maybe (isJust)
+import Data.Maybe (isJust, isNothing)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Lens.Micro ((^.))
@@ -69,10 +69,11 @@ import Singular.CLI.Promise (matchesOutput, renderPromise)
 import Singular.CLI.Receipt (OutcomeClass (..))
 import Singular.CLI.Session (StagedRun (..), WriteContext (..), confirmedTx, expecting, koiosEnv, submitBuilt)
 import Singular.CLI.Steps (observeOutput, stateWrite)
-import Singular.CLI.Trace (Trace, TraceLevel (..), TraceRequest (..), noTraceRequest, withTracing)
+import Singular.CLI.Trace (Trace, TraceLevel (..), TraceRequest (..), withTracing)
 import Singular.Registry.ChainedView (StagedTransaction)
 import Singular.Registry.LedgerProvider (Asset)
 import Singular.Registry.ProviderSettings (ProviderSettings)
+import System.Environment (lookupEnv)
 import System.Exit (exitWith)
 import System.IO (hIsTerminalDevice, stderr)
 
@@ -135,22 +136,23 @@ writeRegistry tracer command opened provider confirmTimeout token body = do
 textFields :: [(Text, Text)] -> [(Text, Value)]
 textFields fields = [(label, toJSON value) | (label, value) <- fields]
 
-{- | Run a command with the tracing Singular's own commands run with: on standard error when it is a terminal, each transaction of the command as it is built, signed, submitted and
-confirmed, and the command's end; and nothing when it is not. The tracer is the one Singular composes ('withTracing'), over the standard error of the process. The commands of
-this program have no protocol events of their own, so the terminal level is the one that shows the transactions (Singular's default shows only the protocol events). The receipt on
-standard output and the exit status are as they were.
+{- | Run a command with the tracing Singular's own commands run with, as Singular's binary composes it: the request of the command line (the flags @--trace@, @--trace-to@ and @--trace-format@), the process's
+standard error, whether it is a terminal, and the phase log @SINGULAR_LOG@ names. With no level asked for, a terminal gets the level that shows each transaction of the command as it is built, signed,
+submitted and confirmed, and the command's end, because the commands of this program have no protocol events of their own and Singular's default level shows only those; a level that is asked for,
+including @off@, is the level used. The receipt on standard output and the exit status are as they were.
 -}
-withCommandTracing :: (Tracer IO Trace -> IO a) -> IO a
-withCommandTracing body = do
+withCommandTracing :: TraceRequest -> (Tracer IO Trace -> IO a) -> IO a
+withCommandTracing request body = do
     terminal <- fromRight False <$> try @IOException (hIsTerminalDevice stderr)
-    withTracing (Just stderr) terminal Nothing (if terminal then noTraceRequest{requestLevel = Just TraceHow} else noTraceRequest) body
+    phaseLog <- lookupEnv "SINGULAR_LOG"
+    withTracing (Just stderr) terminal (phaseLog >>= \path -> if null path then Nothing else Just path) (if terminal && isNothing (requestLevel request) then request{requestLevel = Just TraceHow} else request) body
 
 {- | Run a command to its receipt: the tracing of 'withCommandTracing', the receipt Singular's write of the command makes (or the failure it ends in) printed on
 standard output, and the exit status of its class. Every step of the command that can refuse is inside it, so every refusal leaves the same way.
 -}
-finishCommand :: Text -> (Tracer IO Trace -> IO Value) -> IO ()
-finishCommand command body = do
-    code <- withCommandTracing $ \tracer -> finishNaming (resultKeysOf command) tracer command Nothing (body tracer)
+finishCommand :: TraceRequest -> Text -> (Tracer IO Trace -> IO Value) -> IO ()
+finishCommand request command body = do
+    code <- withCommandTracing request $ \tracer -> finishNaming (resultKeysOf command) tracer command Nothing (body tracer)
     exitWith code
 
 -- | What a command that sent nothing says: the check it can make, and that it cost nothing.

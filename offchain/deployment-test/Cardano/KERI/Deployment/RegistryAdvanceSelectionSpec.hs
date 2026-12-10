@@ -56,6 +56,7 @@ import Cardano.KERI.Deployment.RegistryTestSupport (receiptField, scriptedFoldWr
 import Cardano.KERI.Deployment.RegistryTokenFixture (recordedAnswers, releaseWorld, worldResolverWith, worldToken)
 import Singular.CLI.FlagGroup (Signer (..))
 import Singular.CLI.Receipt (OutcomeClass (..), exitCodeOf)
+import Singular.CLI.Trace (noTraceRequest)
 import Singular.Registry.StateToken (renderStateToken)
 import System.Posix.Files (fileMode, getSymbolicLinkStatus, setFdMode)
 import Test.Hspec
@@ -96,6 +97,7 @@ run pairing = withSystemTempDirectory "advance-selection" $ \scratch -> do
                 , raBlueprint = blueprint
                 , raSigner = SignerKeyFile testKeyFile
                 , raConfirmTimeout = Nothing
+                , raTrace = noTraceRequest
                 , raRegistry = worldToken world
                 , raAid = "EEnwnQUz696trMrSNOKKH9b2CKz5xTF-fgCquWHuiLgA"
                 , raRotationExport = exportFile

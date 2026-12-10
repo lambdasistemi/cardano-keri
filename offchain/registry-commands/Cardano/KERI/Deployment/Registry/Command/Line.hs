@@ -372,6 +372,7 @@ registrySettingsOf line = case lineVerb line of
                 <*> pure (lineProvider line)
                 <*> pure (lineSigner line)
                 <*> pure (lineConfirmTimeout line)
+                <*> pure (lineTrace line)
                 <*> optionalInteger "--reference-lovelace"
                 <*> pure (withDefault "release-identity.json" (value "--release-identity-out"))
                 <*> pure (withDefault "reference-outputs.json" (value "--reference-record-out"))
@@ -388,6 +389,7 @@ registrySettingsOf line = case lineVerb line of
                 <*> pure (lineProvider line)
                 <*> pure (lineSigner line)
                 <*> pure (lineConfirmTimeout line)
+                <*> pure (lineTrace line)
                 <*> lineRegistry line
                 <*> required "--kli-export"
                 <*> optionalInteger "--deposit"
@@ -398,6 +400,7 @@ registrySettingsOf line = case lineVerb line of
                 <*> pure (lineProvider line)
                 <*> pure (lineSigner line)
                 <*> pure (lineConfirmTimeout line)
+                <*> pure (lineTrace line)
                 <*> lineRegistry line
                 <*> fmap T.pack (required "--aid")
                 <*> required "--rotation-export"
@@ -408,6 +411,7 @@ registrySettingsOf line = case lineVerb line of
                 <*> pure (lineProvider line)
                 <*> pure (lineSigner line)
                 <*> pure (lineConfirmTimeout line)
+                <*> pure (lineTrace line)
                 <*> lineRegistry line
                 <*> pure (map T.pack (mapMaybe (\(name, v) -> if name == "--pending" then v else Nothing) (lineFlags line)))
     Return ->
@@ -417,6 +421,7 @@ registrySettingsOf line = case lineVerb line of
                 <*> pure (lineProvider line)
                 <*> pure (lineSigner line)
                 <*> pure (lineConfirmTimeout line)
+                <*> pure (lineTrace line)
                 <*> lineRegistry line
                 <*> fmap T.pack (required "--request")
   where

@@ -59,6 +59,7 @@ import Data.Maybe (listToMaybe)
 import Data.Text qualified as T
 import Singular.CLI.FlagGroup (Signer (..))
 import Singular.CLI.Receipt (OutcomeClass (..), exitCodeOf)
+import Singular.CLI.Trace (noTraceRequest)
 import Singular.Registry.LedgerProvider (OutputQuery (..), Session (..))
 
 import Singular.State.Fold (Application (..), FoldFailure (..), SkipReason (..), SkippedHolder (..))
@@ -108,6 +109,7 @@ foldWith named = withSystemTempDirectory "fold-discovery" $ \scratch -> do
                 , rfProvider = testProvider 42
                 , rfSigner = SignerKeyFile testKeyFile
                 , rfConfirmTimeout = Nothing
+                , rfTrace = noTraceRequest
                 , rfRegistry = worldToken world
                 , rfPending = map renderReference wanted
                 }
@@ -259,6 +261,7 @@ foldCommandOver scratch blueprint world chain txs payer named = do
                 , rfProvider = testProvider 42
                 , rfSigner = SignerKeyFile testKeyFile
                 , rfConfirmTimeout = Nothing
+                , rfTrace = noTraceRequest
                 , rfRegistry = worldToken world
                 , rfPending = map renderReference named
                 }

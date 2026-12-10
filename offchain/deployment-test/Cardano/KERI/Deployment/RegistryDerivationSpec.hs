@@ -55,6 +55,7 @@ import Lens.Micro ((&), (.~))
 import Paths_cardano_keri (getDataFileName)
 import Singular.CLI.FlagGroup (Signer (..))
 import Singular.CLI.Receipt (OutcomeClass (..), exitCodeOf)
+import Singular.CLI.Trace (noTraceRequest)
 import Singular.Provider.Koios.Wire (AssetInfo (..), TxCbor (..), TxInfo (..), decodeAssetInfos, decodeTxCbors, decodeTxInfos)
 import Singular.Registry.LedgerProvider (AcquireFailure (..), MintRecord (..), ReadFailure (..))
 import Singular.Registry.StateToken (renderStateToken)
@@ -113,6 +114,7 @@ commands =
                             , rgBlueprint = blueprint
                             , rgSigner = SignerKeyFile testKeyFile
                             , rgConfirmTimeout = Nothing
+                            , rgTrace = noTraceRequest
                             , rgRegistry = worldToken world
                             , rgKliExport = export
                             , rgDeposit = Nothing
@@ -132,6 +134,7 @@ commands =
                                 , rfBlueprint = blueprint
                                 , rfSigner = SignerKeyFile testKeyFile
                                 , rfConfirmTimeout = Nothing
+                                , rfTrace = noTraceRequest
                                 , rfRegistry = worldToken world
                                 , rfPending = [requestOf]
                                 }
@@ -149,6 +152,7 @@ commands =
                                 , rnBlueprint = blueprint
                                 , rnSigner = SignerKeyFile testKeyFile
                                 , rnConfirmTimeout = Nothing
+                                , rnTrace = noTraceRequest
                                 , rnRegistry = worldToken world
                                 , rnRequest = requestOf
                                 }
@@ -167,6 +171,7 @@ commands =
                             , raBlueprint = blueprint
                             , raSigner = SignerKeyFile testKeyFile
                             , raConfirmTimeout = Nothing
+                            , raTrace = noTraceRequest
                             , raRegistry = worldToken world
                             , raAid = "EEnwnQUz696trMrSNOKKH9b2CKz5xTF-fgCquWHuiLgA"
                             , raRotationExport = export

@@ -78,6 +78,7 @@ import Singular.CLI.Passphrase (
     renderPassphraseRefusal,
  )
 import Singular.CLI.Receipt (OutcomeClass (..), exitCodeOf)
+import Singular.CLI.Trace (noTraceRequest)
 import Singular.CLI.Vault (
     VaultRefusal (..),
     createVaultFile,
@@ -259,6 +260,7 @@ runners =
                     , rdBlueprint = unreadable directory "blueprint"
                     , rdSigner = signerOf given
                     , rdConfirmTimeout = Nothing
+                    , rdTrace = noTraceRequest
                     , rdReferenceLovelace = Nothing
                     , rdReleaseIdentityOut = unreadable directory "identity"
                     , rdReferenceRecordOut = unreadable directory "record"
@@ -279,6 +281,7 @@ runners =
                     , rgBlueprint = unreadable directory "blueprint"
                     , rgSigner = signerOf given
                     , rgConfirmTimeout = Nothing
+                    , rgTrace = noTraceRequest
                     , rgRegistry = trapToken
                     , rgKliExport = unreadable directory "export"
                     , rgDeposit = Nothing
@@ -293,6 +296,7 @@ runners =
                     , rfBlueprint = unreadable directory "blueprint"
                     , rfSigner = signerOf given
                     , rfConfirmTimeout = Nothing
+                    , rfTrace = noTraceRequest
                     , rfRegistry = trapToken
                     , rfPending = ["00000000000000000000000000000000000000000000000000000000000000aa#0"]
                     }
@@ -306,6 +310,7 @@ runners =
                     , rnBlueprint = unreadable directory "blueprint"
                     , rnSigner = signerOf given
                     , rnConfirmTimeout = Nothing
+                    , rnTrace = noTraceRequest
                     , rnRegistry = trapToken
                     , rnRequest = ""
                     }
@@ -373,6 +378,7 @@ withBooking world action = withSystemTempDirectory "registry-vault" $ \scratch -
             , rgBlueprint = blueprint
             , rgSigner = SignerKeyFile testKeyFile
             , rgConfirmTimeout = Nothing
+            , rgTrace = noTraceRequest
             , rgRegistry = worldToken world
             , rgKliExport = export
             , rgDeposit = Nothing

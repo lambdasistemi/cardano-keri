@@ -58,6 +58,7 @@ import Data.Text.Encoding qualified as TE
 import Paths_cardano_keri (getDataFileName)
 import Singular.CLI.FlagGroup (Signer (..))
 import Singular.CLI.Receipt (OutcomeClass (..), exitCodeOf)
+import Singular.CLI.Trace (noTraceRequest)
 import Singular.Registry.LedgerProvider (AcquireFailure (..), HistoryFailure (..), ReadFailure (..), Session (..))
 import System.Directory (withCurrentDirectory)
 import System.Environment (getEnv, lookupEnv)
@@ -180,6 +181,7 @@ spec = describe "the receipt and the exit status of each registry command, succe
                                     , rnProvider = rfProvider fold
                                     , rnSigner = rfSigner fold
                                     , rnConfirmTimeout = rfConfirmTimeout fold
+                                    , rnTrace = noTraceRequest
                                     , rnRegistry = rfRegistry fold
                                     , rnRequest = T.pack secondBooking
                                     }
@@ -216,6 +218,7 @@ spec = describe "the receipt and the exit status of each registry command, succe
                                     , rnProvider = rfProvider fold
                                     , rnSigner = rfSigner fold
                                     , rnConfirmTimeout = rfConfirmTimeout fold
+                                    , rnTrace = noTraceRequest
                                     , rnRegistry = rfRegistry fold
                                     , rnRequest = "not-a-reference"
                                     }
@@ -251,6 +254,7 @@ spec = describe "the receipt and the exit status of each registry command, succe
                                     , raBlueprint = attested
                                     , raSigner = rfSigner fold
                                     , raConfirmTimeout = rfConfirmTimeout fold
+                                    , raTrace = noTraceRequest
                                     , raRegistry = rfRegistry fold
                                     , raAid = "EDujsIfURabzXyyBulukdlPkG_BX9d4px6VEQFMd33zT"
                                     , raRotationExport = rotation
@@ -274,6 +278,7 @@ spec = describe "the receipt and the exit status of each registry command, succe
                                     , raBlueprint = attested
                                     , raSigner = rfSigner fold
                                     , raConfirmTimeout = rfConfirmTimeout fold
+                                    , raTrace = noTraceRequest
                                     , raRegistry = rfRegistry fold
                                     , raAid = "EDujsIfURabzXyyBulukdlPkG_BX9d4px6VEQFMd33zT"
                                     , raRotationExport = "no-such-rotation.cesr"
@@ -324,6 +329,7 @@ spec = describe "the receipt and the exit status of each registry command, succe
                                 , rnProvider = rfProvider fold
                                 , rnSigner = rfSigner fold
                                 , rnConfirmTimeout = rfConfirmTimeout fold
+                                , rnTrace = noTraceRequest
                                 , rnRegistry = rfRegistry fold
                                 , rnRequest = T.replicate 32 "ab" <> "#0"
                                 }
@@ -346,6 +352,7 @@ spec = describe "the receipt and the exit status of each registry command, succe
                                 , raBlueprint = attested
                                 , raSigner = rfSigner fold
                                 , raConfirmTimeout = rfConfirmTimeout fold
+                                , raTrace = noTraceRequest
                                 , raRegistry = rfRegistry fold
                                 , raAid = "EDujsIfURabzXyyBulukdlPkG_BX9d4px6VEQFMd33zT"
                                 , raRotationExport = rotation
@@ -427,6 +434,7 @@ spec = describe "the receipt and the exit status of each registry command, succe
                                     , raBlueprint = attested
                                     , raSigner = rfSigner fold
                                     , raConfirmTimeout = rfConfirmTimeout fold
+                                    , raTrace = noTraceRequest
                                     , raRegistry = rfRegistry fold
                                     , raAid = "EDujsIfURabzXyyBulukdlPkG_BX9d4px6VEQFMd33zT"
                                     , raRotationExport = rotation

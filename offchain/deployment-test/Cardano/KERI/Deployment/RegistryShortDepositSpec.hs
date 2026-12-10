@@ -47,6 +47,7 @@ import Paths_cardano_keri (getDataFileName)
 import Singular.CLI.FlagGroup (Signer (..))
 import Singular.CLI.Live (receipt)
 import Singular.CLI.Receipt (OutcomeClass (..), exitCodeOf)
+import Singular.CLI.Trace (noTraceRequest)
 import System.Directory (createDirectory, withCurrentDirectory)
 import System.Environment (getEnv)
 import System.Exit (ExitCode (..))
@@ -128,6 +129,7 @@ spec = describe "#452 a booking whose deposit is below the registry's floor is r
                                 , rgBlueprint = blueprint
                                 , rgSigner = SignerKeyFile testKeyFile
                                 , rgConfirmTimeout = Nothing
+                                , rgTrace = noTraceRequest
                                 , rgRegistry = worldToken world
                                 , rgKliExport = export
                                 , rgDeposit = Just deposit
@@ -189,6 +191,7 @@ spec = describe "#452 a booking whose deposit is below the registry's floor is r
                                 , rgBlueprint = blueprint
                                 , rgSigner = signer
                                 , rgConfirmTimeout = Nothing
+                                , rgTrace = noTraceRequest
                                 , rgRegistry = worldToken world
                                 , rgKliExport = export
                                 , rgDeposit = Just deposit

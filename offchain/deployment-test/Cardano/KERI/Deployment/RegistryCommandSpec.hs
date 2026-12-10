@@ -51,6 +51,7 @@ import Data.Set qualified as Set
 import Data.Text qualified as T
 import Singular.CLI.FlagGroup (Signer (..))
 import Singular.CLI.Receipt (OutcomeClass (..), exitCodeOf)
+import Singular.CLI.Trace (noTraceRequest)
 import System.Directory (createDirectory, createDirectoryIfMissing, doesDirectoryExist, listDirectory, withCurrentDirectory)
 import System.Environment (getEnv)
 import System.Exit (ExitCode (..))
@@ -68,6 +69,7 @@ settingsIn blueprint directory =
         , rdBlueprint = blueprint
         , rdSigner = SignerKeyFile testKeyFile
         , rdConfirmTimeout = Nothing
+        , rdTrace = noTraceRequest
         , rdReferenceLovelace = Nothing
         , rdReleaseIdentityOut = directory </> "release-identity.json"
         , rdReferenceRecordOut = directory </> "reference-outputs.json"

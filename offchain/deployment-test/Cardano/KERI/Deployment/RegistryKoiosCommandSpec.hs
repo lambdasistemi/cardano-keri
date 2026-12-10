@@ -65,6 +65,7 @@ import Data.Text qualified as T
 import Paths_cardano_keri (getDataFileName)
 import Singular.CLI.FlagGroup (Signer (..))
 import Singular.CLI.Receipt (OutcomeClass (..), exitCodeOf)
+import Singular.CLI.Trace (noTraceRequest)
 import Singular.Registry.ProviderSettings (ProviderSettings (..))
 import System.Directory (createDirectory, withCurrentDirectory)
 import System.Environment (getEnv)
@@ -168,6 +169,7 @@ withRegister use = do
                     , rgBlueprint = blueprint
                     , rgSigner = SignerKeyFile testKeyFile
                     , rgConfirmTimeout = Nothing
+                    , rgTrace = noTraceRequest
                     , rgRegistry = worldToken world
                     , rgKliExport = export
                     , rgDeposit = Nothing
@@ -197,6 +199,7 @@ withReturn atDeadline use = do
                     , rnBlueprint = blueprint
                     , rnSigner = SignerKeyFile testKeyFile
                     , rnConfirmTimeout = Nothing
+                    , rnTrace = noTraceRequest
                     , rnRegistry = worldToken world
                     , rnRequest = T.pack (requestText request)
                     }
@@ -226,6 +229,7 @@ withDeploy use = do
                     , rdBlueprint = blueprint
                     , rdSigner = SignerKeyFile testKeyFile
                     , rdConfirmTimeout = Nothing
+                    , rdTrace = noTraceRequest
                     , rdReferenceLovelace = Nothing
                     , rdReleaseIdentityOut = out </> "release-identity.json"
                     , rdReferenceRecordOut = out </> "reference-outputs.json"

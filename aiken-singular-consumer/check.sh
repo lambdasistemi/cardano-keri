@@ -30,7 +30,7 @@ export HOME="$work/home" NO_COLOR=1
 mkdir -p "$HOME"
 fail() { echo "FAIL: $*" >&2; exit 1; }
 
-expected=d69ab005c3b710aeebf033d3c5cd08c56feb5643
+expected=9607477bd9f70a24d04d847bb428f80e3c19f13b
 compatibility_root=singular_compatibility
 retained_module=cardano_keri/checkpoint/registration_tests
 

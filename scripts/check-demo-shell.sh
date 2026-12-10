@@ -13,6 +13,7 @@
 #      deployed generation's file the hash differs.
 #   2. the interactive form, driven through a pseudo-terminal, with a fixture HOME whose .bashrc prepends and appends the marker directory, prints nothing and runs the measurement at the first prompt:
 #      those executables, marker not found. Control: on a copy without the shellHook line the marker is found.
+# The same executables are also entered as the package `demo` through `nix shell --ignore-env --keep-env-var HOME --keep-env-var TERM` (the form of AGENTS.md, #711): probes 8 to 10 at the end, each with its controls.
 set -Eeuo pipefail
 # every failing path says what failed: an unexpected failure names the line and the command, a failed assertion says what it saw
 trap 'echo "check-demo-shell: failed at line $LINENO: $BASH_COMMAND" >&2' ERR
@@ -121,8 +122,8 @@ echo "control 1: on the copy without the postHook and shellHook lines, entered w
 # where ckeri should be; the shell of the tree prints nothing (probe 1).
 cp -r "$work/copy" "$work/copy3"
 cp "$repo/offchain/flake.nix" "$work/copy3/offchain/flake.nix"
-sed -i '/\/bin\/ckeri \$out\/bin\/ckeri$/d' "$work/copy3/offchain/flake.nix"
-if grep -q '/bin/ckeri \$out/bin/ckeri$' "$work/copy3/offchain/flake.nix"; then
+sed -i '/ln -s \${demoCkeri} \$out\/bin\/ckeri$/d' "$work/copy3/offchain/flake.nix"
+if grep -q 'ln -s \${demoCkeri} \$out/bin/ckeri$' "$work/copy3/offchain/flake.nix"; then
   die "control: the ckeri link was not removed from the copy"
 fi
 rc=0
@@ -154,7 +155,7 @@ echo "control 4: on a copy that does not export CKERI_BLUEPRINT it is empty insi
 # control 5: on a copy that exports the deployed generation's file the hash differs, so the probe tells the two apart
 cp -r "$work/copy" "$work/copy5"
 cp "$repo/offchain/flake.nix" "$work/copy5/offchain/flake.nix"
-sed -i 's/demoBlueprint = e2eWiring.blueprint;/demoBlueprint = keriDeployedBlueprintPath;/' "$work/copy5/offchain/flake.nix"
+sed -i 's/demoBlueprint = e2eWiring.blueprint or null;/demoBlueprint = keriDeployedBlueprintPath;/' "$work/copy5/offchain/flake.nix"
 grep -q 'demoBlueprint = keriDeployedBlueprintPath;' "$work/copy5/offchain/flake.nix" || die "control: the copy was not changed to the deployed generation's file"
 other=$(shell_blueprint "path:$work/copy5?dir=offchain#demo")
 [ -f "$other" ] && [ "$(sha256sum <"$other" | cut -d' ' -f1)" != "$want" ] || die "control: a copy exporting the deployed generation's file has the current build's hash ('$other'), so probe 3 cannot tell them apart"
@@ -295,3 +296,145 @@ printf '{}\n' >singular.json
 LOOKTHENWRITE
 if settings_atomic_probe "path:$work/copy10?dir=offchain#demo" >/dev/null 2>&1; then die "control: a demo-settings that looks and then writes passed probe 7, so it cannot fail"; fi
 echo "control 10: a demo-settings that looks and then writes is found"
+# ---- the new form (#711): the person's commands run through `nix shell` of the package `demo`, so nix builds the PATH itself, with no setup script and no hook
+# The form is the one of AGENTS.md: --ignore-env, --keep-env-var HOME, --keep-env-var TERM, the reference of the repository, #demo; here on the checked-out tree.
+# Probes: 8 the PATH, the environment and the programs (per-command), 9 the blueprint (by content hash and by a command whose result depends on it), 10 the interactive entry.
+# Each has a control that makes it fail; the controls on copies of the flake are in the order of the probes.
+shell_form=(nix shell --quiet --no-write-lock-file --ignore-env --keep-env-var HOME --keep-env-var TERM)
+caller_variable=DEMO_CALLER_VARIABLE
+# new_form_probe REFERENCE [NIX-SHELL-FLAGS...]: enter the new form from a caller PATH with the marker and a caller variable; prints what the entry found, empty when it passed
+new_form_probe() {
+  local reference=$1 rc=0
+  shift
+  PATH="$marker_dir:$PATH" DEMO_CALLER_VARIABLE=1 "${shell_form[@]}" "$@" "$reference" --command bash -c '
+    set -eu
+    count=$1; version=$2; shift 2
+    n=0
+    IFS=:
+    for d in $PATH; do for f in "$d"/*; do [ -e "$f" ] && n=$((n + 1)); done; done
+    unset IFS
+    [ "$n" -eq "$count" ] || { echo "the PATH holds $n executables, not the $count of the package: $PATH" >&2; exit 1; }
+    for x in "$@"; do command -v "$x" > /dev/null || { echo "missing $x" >&2; exit 1; }; done
+    if command -v demo-marker-executable > /dev/null; then echo "an executable of the caller is visible" >&2; exit 1; fi
+    if [ -n "${DEMO_CALLER_VARIABLE+x}" ]; then echo "a variable of the caller is visible" >&2; exit 1; fi
+    for name in $(compgen -e); do
+      case $name in HOME|TERM|PATH|PWD|OLDPWD|SHLVL|_) ;; *) echo "the variable $name crossed into the form" >&2; exit 1 ;; esac
+    done
+    ckeri --help > /dev/null
+    singular --help > /dev/null
+    [ "$(kli version)" = "$version" ] || { echo "kli version printed: $(kli version)" >&2; exit 1; }
+  ' bash "$count" "$keripy_version" "${executables[@]}" 2>"$work/form.stderr" || rc=$?
+  grep -v '^warning:' "$work/form.stderr" >"$work/form.filtered" || true
+  if [ "$rc" -ne 0 ] || [ -s "$work/form.filtered" ]; then
+    echo "exit $rc: $(cat "$work/form.filtered")"
+  fi
+}
+# a copy of the tree with the flake of the working tree, to be changed by one control
+control_copy() { # control_copy NAME
+  cp -r "$work/copy" "$work/$1"
+  cp "$repo/offchain/flake.nix" "$work/$1/offchain/flake.nix"
+}
+# changed_copy NAME SED-EXPRESSION DESCRIPTION: the copy whose flake has the change, and the proof that the change applied
+changed_copy() {
+  control_copy "$1"
+  sed -i "$2" "$work/$1/offchain/flake.nix"
+  if cmp -s "$repo/offchain/flake.nix" "$work/$1/offchain/flake.nix"; then die "control: the copy $1 was not changed ($3)"; fi
+}
+failure=$(new_form_probe "git+file://$repo?dir=offchain#demo")
+[ -z "$failure" ] || die "probe 8: the new form failed: $failure"
+echo "probe 8: nix shell of the package holds $count executables and nothing of the caller's (no marker, no caller variable, only HOME and TERM crossed), ckeri and singular answer, kli prints $keripy_version, nothing on standard error"
+# control 11: without --ignore-env the caller's marker and variable are visible, so the probe fails
+rc=0
+failure=$(PATH="$marker_dir:$PATH" DEMO_CALLER_VARIABLE=1 nix shell --quiet --no-write-lock-file "git+file://$repo?dir=offchain#demo" --command bash -c 'command -v demo-marker-executable > /dev/null && [ -n "${DEMO_CALLER_VARIABLE+x}" ] && echo both-visible' 2>/dev/null) || rc=$?
+[ "$failure" = both-visible ] || die "control: the entry without --ignore-env did not show the caller's marker and variable ('$failure', exit $rc), so probe 8 cannot fail on them"
+echo "control 11: without --ignore-env the caller's marker and variable are visible"
+# control 12: a package without one of its executables, and a package with one more, fail the probe
+changed_copy copy12 '/ln -s \${demoSettings} \$out\/bin\/demo-settings$/d' "the demo-settings link"
+failure=$(new_form_probe "path:$work/copy12?dir=offchain#demo")
+[ -n "$failure" ] || die "control: a package without demo-settings passed probe 8, so it cannot fail"
+echo "control 12: a package without demo-settings fails probe 8 ($failure)"
+changed_copy copy12b 's|^\( *\)ln -s \${pkgs.coreutils}/bin/rm \$out/bin/rm$|&\n\1ln -s ${pkgs.coreutils}/bin/wc $out/bin/wc|' "an extra link"
+failure=$(new_form_probe "path:$work/copy12b?dir=offchain#demo")
+[ -n "$failure" ] || die "control: a package with one more executable passed probe 8, so the count cannot fail"
+echo "control 12b: a package with one more executable fails probe 8 ($failure)"
+# no hook to skip: the package of a copy without postHook and shellHook (the devShell's only hooks) gives the same result, and the package derivation holds none
+changed_copy copy13 '/demo-hook-begin/,/demo-hook-end/d; /^ *postHook = "export PATH=/d' "the hooks"
+failure=$(new_form_probe "path:$work/copy13?dir=offchain#demo")
+[ -z "$failure" ] || die "probe 8: without postHook and shellHook the new form failed, so it depends on a hook: $failure"
+echo "probe 8b: with the postHook and shellHook of the devShell removed the new form gives the same result"
+
+# ---- probe 9: the blueprint a ckeri command without --blueprint uses is the current build's
+# by content hash: the default the package's ckeri names, read from inside the form with cat, hashed here; by behaviour: a registry deploy line that reaches the blueprint is refused on the
+# deployed generation's file ("not found in production blueprint") and goes on to the provider on the current build's (here an unreachable one: "node-unavailable").
+deploy_line=(registry deploy --wallet-address addr_test1vp5d9e7k0xrqdeupuw6qsu9zmn28jvsez7j9elk8kfau8jsyw83gm --bundle "$work/deploy.bundle" --koios-url http://127.0.0.1:1 --network-magic 1 --registration-cost 1000000 --minimum-tip 500000 --process-time 360000 --booking-width 210000 --minimum-ada 2000000 --max-equivocators 1)
+form_default_blueprint() { # form_default_blueprint REFERENCE: the file the package's ckeri names as its default blueprint, empty when it names none
+  "${shell_form[@]}" "$1" --command bash -c 'cat "$(command -v ckeri)"' 2>/dev/null | sed -n 's|.*CKERI_BLUEPRINT:-\(/nix/store/[^}"]*\)}.*|\1|p' | head -n 1
+}
+form_outcome() { # form_outcome REFERENCE [ckeri-argument...]: the outcome the deploy line reaches inside the form, then ":" and the reason's first words
+  local reference=$1
+  shift
+  "${shell_form[@]}" "$reference" --command ckeri "${deploy_line[@]}" "$@" 2>/dev/null | sed -n 's/^ *"outcome": "\(.*\)",$/\1/p; s/^ *"reason": "\(scripts-refused: booking-attestation[^"]*\)".*$/ \1/p' | tr -d '\n' || true
+}
+named=$(form_default_blueprint "git+file://$repo?dir=offchain#demo")
+[ -f "$named" ] || die "probe 9: the default blueprint the package's ckeri names is '$named', not a file"
+got=$(sha256sum <"$named" | cut -d' ' -f1)
+[ "$got" = "$want" ] || die "probe 9: the package's ckeri names a blueprint of hash $got, the current build's is $want"
+echo "probe 9: the package's ckeri names the current build's blueprint (sha256 $got)"
+outcome=$(form_outcome "git+file://$repo?dir=offchain#demo")
+[ "$outcome" = node-unavailable ] || die "probe 9: the deploy line without --blueprint reached '$outcome', expected node-unavailable (the current build's blueprint, provider unreachable)"
+echo "probe 9b: a deploy line without --blueprint inside the form is read against the current build's blueprint (reaches the provider: $outcome)"
+# the person's explicit settings keep working: --blueprint, and CKERI_BLUEPRINT set inside the form
+deployed=$repo/offchain/deployed-generation/plutus.json
+[ -f "$deployed" ] || die "probe 9: the deployed generation's blueprint is not at $deployed"
+outcome=$(form_outcome "git+file://$repo?dir=offchain#demo" --blueprint "$deployed")
+case $outcome in *"not found in production blueprint"*) ;; *) die "probe 9: --blueprint of the deployed generation was not honoured inside the form ('$outcome')" ;; esac
+outcome=$("${shell_form[@]}" "git+file://$repo?dir=offchain#demo" --command bash -c 'export CKERI_BLUEPRINT="$1"; shift; ckeri "$@"' bash "$deployed" "${deploy_line[@]}" 2>/dev/null | sed -n 's/^ *"reason": "\(.*\)",\{0,1\}$/\1/p' | head -n 1 || true)
+case $outcome in *"not found in production blueprint"*) ;; *) die "probe 9: CKERI_BLUEPRINT set inside the form was not honoured ('$outcome')" ;; esac
+echo "probe 9c: --blueprint and CKERI_BLUEPRINT given by the person still win over the default"
+# controls 13 and 14: a package whose default is the deployed generation's file (changed blueprint, then no wrapper at all) fails both halves of the probe
+changed_copy copy14 's/demoBlueprint = e2eWiring.blueprint or null;/demoBlueprint = keriDeployedBlueprintPath;/' "the blueprint of the package"
+other=$(form_default_blueprint "path:$work/copy14?dir=offchain#demo")
+[ -f "$other" ] && [ "$(sha256sum <"$other" | cut -d' ' -f1)" != "$want" ] || die "control: a package that names the deployed generation's blueprint has the current build's hash ('$other'), so probe 9 cannot fail"
+outcome=$(form_outcome "path:$work/copy14?dir=offchain#demo")
+case $outcome in *"not found in production blueprint"*) ;; *) die "control: a package that names the deployed generation's blueprint did not reach the refusal of the deployed generation ('$outcome'), so probe 9b cannot fail" ;; esac
+echo "control 13: a package that names the deployed generation's blueprint differs by hash and is refused ('$outcome')"
+changed_copy copy15 's|ln -s \${demoCkeri} \$out/bin/ckeri$|ln -s ${e2eWiring.ckeriRunner}/bin/ckeri $out/bin/ckeri|' "the ckeri link"
+other=$(form_default_blueprint "path:$work/copy15?dir=offchain#demo")
+[ "$(sha256sum <"$other" | cut -d' ' -f1)" != "$want" ] || die "control: the packaged ckeri without the wrapper names the current build's blueprint ('$other'), so probe 9 cannot fail"
+outcome=$(form_outcome "path:$work/copy15?dir=offchain#demo")
+case $outcome in *"not found in production blueprint"*) ;; *) die "control: the packaged ckeri without the wrapper did not reach the refusal of the deployed generation ('$outcome')" ;; esac
+echo "control 14: the packaged ckeri without the package's wrapper uses the deployed generation's blueprint, as before this change"
+
+# ---- probe 10: the interactive form: `nix shell ... --command bash --noprofile --norc`
+# The person's ~/.bashrc is not read (--norc); the bash is the one with line editing. The fixture HOME's .bashrc prepends and appends the marker directory; the measurement is run at the first prompt
+# through PROMPT_COMMAND, which this harness (not the form) lets through with one more --keep-env-var, because a terminal discards input typed before the shell starts.
+interactive_measure=$work/measure-interactive.sh
+cat >"$interactive_measure" <<EOS
+$(measure_command "$work/result-interactive" | sed '$d')
+if [[ \$- == *i* ]] && bind -P > /dev/null 2>&1; then edit=edit; else edit=noedit; fi
+echo "\$n \$found \$edit" > "$work/result-interactive"
+exit
+EOS
+printf 'export PATH="%s:$PATH:%s"\n' "$marker_dir" "$marker_dir" >"$fixture_home/.bashrc"
+interactive_entry() { # interactive_entry REFERENCE BASH-ARGUMENTS: the measurement of one interactive entry, the transcript beside it; fails when there is no measurement
+  local reference=$1 session=$work/session-interactive.log status=0
+  shift
+  rm -f "$work/result-interactive"
+  HOME="$fixture_home" SHELL="$(command -v bash)" TERM=dumb PROMPT_COMMAND=". '$interactive_measure'" script -qec "nix shell --quiet --no-write-lock-file --ignore-env --keep-env-var HOME --keep-env-var TERM --keep-env-var PROMPT_COMMAND '$reference' --command bash $*" /dev/null >"$session" 2>&1 </dev/null || status=$?
+  [ -s "$work/result-interactive" ] || die "probe 10: the interactive session made no measurement (script exited $status); its transcript: $(cat "$session")"
+  cat "$work/result-interactive"
+}
+measured=$(interactive_entry "git+file://$repo?dir=offchain#demo" --noprofile --norc)
+[ "$measured" = "$count absent edit" ] || die "probe 10: the interactive entry measured '$measured', expected '$count absent edit' (executables on the PATH, the caller's marker, line editing); transcript: $(cat "$work/session-interactive.log")"
+printed=$(tr -d '\r' <"$work/session-interactive.log" | grep -v '^warning:' || true)
+[ -z "$printed" ] || die "probe 10: the interactive entry printed '$printed'"
+echo "probe 10: the interactive entry has $count executables, no marker, line editing, and prints nothing, with a startup file that adds the marker directory"
+# control 15: without --noprofile --norc the person's startup file is read and the marker is found
+measured=$(interactive_entry "git+file://$repo?dir=offchain#demo")
+case $measured in *" found "*) ;; *) die "control: bash without --norc did not read the fixture startup file ('$measured'), so probe 10 cannot fail on the marker" ;; esac
+echo "control 15: without --noprofile --norc the startup file is read and the marker is found ('$measured')"
+# control 16: a package whose bash has no line editing fails the probe
+changed_copy copy16 's|ln -s \${pkgs.bashInteractive}/bin/bash \$out/bin/bash|ln -s ${pkgs.bashNonInteractive}/bin/bash $out/bin/bash|' "the bash of the package"
+measured=$(interactive_entry "path:$work/copy16?dir=offchain#demo" --noprofile --norc)
+[ "$measured" = "$count absent noedit" ] || die "control: a package with a bash without line editing measured '$measured', so probe 10 cannot fail on line editing"
+echo "control 16: a package whose bash has no line editing measures '$measured'"

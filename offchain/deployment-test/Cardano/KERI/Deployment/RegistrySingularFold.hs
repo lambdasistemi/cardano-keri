@@ -86,7 +86,7 @@ foldedWithChainOver world runtime chain txs report payer named = do
 foldedThroughSession :: World -> RegistryRuntime -> Session NoWitness IO -> (Attempt -> IO ()) -> Addr -> [TxIn] -> IO (Either NamedFoldStop NamedFoldDone)
 foldedThroughSession world runtime session report payer named =
     foldNamed
-        (KoiosOpened runtime (\_ -> fail "a transaction was read") (\act -> Right <$> act session))
+        (KoiosOpened runtime (\act -> Right <$> act session))
         report
         NamedFoldInput
             { namedBlueprint = worldBlueprint world
@@ -158,7 +158,7 @@ foldedUnderIdentity world change request = do
     let runtime = runtimeOf noFaults world
     session <- sessionOf runtime chain txs
     foldNamed
-        (KoiosOpened runtime (\_ -> fail "a transaction was read") (\act -> Right <$> act session))
+        (KoiosOpened runtime (\act -> Right <$> act session))
         (\_ -> pure ())
         NamedFoldInput
             { namedBlueprint = worldBlueprint world

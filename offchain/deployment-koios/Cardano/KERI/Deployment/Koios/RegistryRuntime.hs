@@ -35,21 +35,17 @@ import Cardano.KERI.Deployment.TransactionRuntime (
     signWithSignKey,
  )
 import Cardano.Ledger.BaseTypes (Network (Testnet))
-import Cardano.Ledger.TxIn (TxId)
 import Cardano.Node.Client.Ledger (ConwayTx)
 import Control.Exception (throwIO)
-import Control.Monad ((>=>))
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Time.Clock.POSIX (getPOSIXTime)
 import Data.Word (Word32)
 import Singular.CLI.FlagGroup (OpenedVault (..), Signer (..))
 import Singular.Provider.Koios.Client (FailureReason (..), Koios (..), defaultClientConfig)
-import Singular.Provider.Koios.Client qualified as Client
 import Singular.Provider.Koios.Http (HttpConfig (..), defaultHttpConfig, newHttpTransport)
 import Singular.Provider.Koios.Provider (koiosProvider)
 import Singular.Provider.Koios.Runtime (newIORuntime)
-import Singular.Provider.Koios.Wire qualified as Wire
 import Singular.Registry.ChainedView (StagedTransaction (..))
 import Singular.Registry.Evidence (NoWitness)
 import Singular.Registry.LedgerProvider (AcquireFailure, Acquisition (..), LedgerProvider (..), Network (..), ReadFailure (..), Session)
@@ -128,8 +124,6 @@ command that builds with Singular's fold needs beside the runtime that signs.
 -}
 data KoiosOpened = KoiosOpened
     { openedRuntime :: !RegistryRuntime
-    , openedTransactions :: [TxId] -> IO [(TxId, ConwayTx)]
-    -- ^ the transactions the provider holds under these identifiers, as the provider's client reads them whole; one that is unknown is left out
     , openedAcquire :: forall a. (Session NoWitness IO -> IO a) -> IO (Either AcquireFailure a)
     -- ^ a session of the latest chain state, for the length of the action
     }
@@ -170,7 +164,7 @@ openKoios stagedNow access = do
                                         , partWindow = latest validityEndIn
                                         }
                             pure
-                                (Right KoiosOpened{openedRuntime = runtime, openedTransactions = Client.txCbor client >=> either (throwIO . userError . show) (pure . map (\t -> (Wire.txCborId t, Wire.txCborTx t))), openedAcquire = acquire provider (Latest (Network magic))})
+                                (Right KoiosOpened{openedRuntime = runtime, openedAcquire = acquire provider (Latest (Network magic))})
   where
     clock = (\t -> floor (t * 1_000)) <$> getPOSIXTime
 

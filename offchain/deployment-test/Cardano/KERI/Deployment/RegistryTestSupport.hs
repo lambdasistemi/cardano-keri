@@ -166,7 +166,6 @@ scriptedWriter script = scriptedFoldWriter (\reached use -> script reached (\(ru
     withoutSession runtime =
         KoiosOpened
             { openedRuntime = runtime
-            , openedTransactions = \_ -> fail "a transaction was read through the provider"
             , openedAcquire = \_ -> fail "a session was acquired"
             }
 

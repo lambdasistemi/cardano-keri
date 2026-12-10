@@ -100,7 +100,7 @@ foldWith named = withSystemTempDirectory "fold-discovery" $ \scratch -> do
                 { outputs = \query -> modifyIORef' asked (<> [query]) >> outputs served query
                 }
         runtime = runtimeOf noFaults world
-        script _ use = use (KoiosOpened runtime (\_ -> fail "a transaction was read") (\act -> Right <$> act recording)) walletAddress
+        script _ use = use (KoiosOpened runtime (\act -> Right <$> act recording)) walletAddress
         wanted = named [first', second']
         settings =
             RegistryFoldSettings
@@ -251,7 +251,7 @@ foldCommandOver :: FilePath -> FilePath -> World -> Chain -> [ConwayTx] -> Addr 
 foldCommandOver scratch blueprint world chain txs payer named = do
     let runtime = runtimeOf noFaults world
     session <- sessionOf runtime chain txs
-    let koios = KoiosOpened runtime (\_ -> fail "a transaction was read") (\act -> Right <$> act session)
+    let koios = KoiosOpened runtime (\act -> Right <$> act session)
         script _ use = use koios payer
         settings =
             RegistryFoldSettings

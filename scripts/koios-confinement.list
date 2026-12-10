@@ -31,12 +31,12 @@ waiting|offchain/cardano-keri.cabal|the libraries deployment-koios and chain-que
 > library chain-query-koios
 > library deployment-koios
 
-waiting|offchain/deployment-koios/Cardano/KERI/Deployment/Koios/RegistryRuntime.hs|waiting on upstream: the transaction body by id (singular 852, https://github.com/lambdasistemi/singular/issues/852); also holds the provider construction and the staged overlay awaiting its port
+waiting|offchain/deployment-koios/Cardano/KERI/Deployment/Koios/RegistryRuntime.hs|provider construction (the transport, the token file, the pinned network time) and the Koios access the commands open beside the write context; the access waits on its port to a session over a node connection (singular 857, https://github.com/lambdasistemi/singular/issues/857)
 >                                                 signer -> signerKey (fromIntegral (koiosNetworkMagic access)) signer >>= \key -> pure (Right (signWithSignKey key tx))
 >                                             case koiosSigningKey access of
 >                                         { partReads = overlayReads (map stagedBody <$> stagedNow) (koiosReads (chainedOver stagedNow latest) clock)
 >                                     KoiosParts
->                                 (Right KoiosOpened{openedRuntime = runtime, openedTransactions = Client.txCbor client >=> either (throwIO . userError . show) (pure . map (\t -> (Wire.txCborId t, Wire.txCborTx t))), openedAcquire = acquire provider (Latest (Network magic))})
+>                                 (Right KoiosOpened{openedRuntime = runtime, openedAcquire = acquire provider (Latest (Network magic))})
 >                                 koiosRegistryRuntime
 >                             (defaultHttpConfig (koiosUrl access)){httpTokenFile = koiosTokenFile access}
 >                             let client = Koios defaultClientConfig live
@@ -72,11 +72,9 @@ waiting|offchain/deployment-koios/Cardano/KERI/Deployment/Koios/RegistryRuntime.
 > data KoiosStartFailure
 > import Cardano.KERI.Deployment.Koios.Runtime (Acquire, KoiosFailure (..), KoiosReads (..), chainedOver, checkingAddresses, koiosReads, overlayReads, wholeAnswers)
 > import Singular.Provider.Koios.Client (FailureReason (..), Koios (..), defaultClientConfig)
-> import Singular.Provider.Koios.Client qualified as Client
 > import Singular.Provider.Koios.Http (HttpConfig (..), defaultHttpConfig, newHttpTransport)
 > import Singular.Provider.Koios.Provider (koiosProvider)
 > import Singular.Provider.Koios.Runtime (newIORuntime)
-> import Singular.Provider.Koios.Wire qualified as Wire
 > koiosRegistryRuntime :: KoiosParts -> IO RegistryRuntime
 > koiosRegistryRuntime parts = do
 > module Cardano.KERI.Deployment.Koios.RegistryRuntime (
@@ -108,9 +106,9 @@ waiting|offchain/deployment-koios/Cardano/KERI/Deployment/Koios/Runtime.hs|waiti
 > module Cardano.KERI.Deployment.Koios.Runtime (
 > overlayReads :: IO [ConwayTx] -> KoiosReads -> KoiosReads
 
-waiting|offchain/deployment-koios/Cardano/KERI/Deployment/Registry/Derivation.hs|waiting on upstream: the transaction body by id (singular 852, https://github.com/lambdasistemi/singular/issues/852) and the exact live references (singular 851, https://github.com/lambdasistemi/singular/issues/851)
+waiting|offchain/deployment-koios/Cardano/KERI/Deployment/Registry/Derivation.hs|reads only through the session of the opened instance (the transaction body is no longer read); the lines name that instance, which goes with its port to a session over a node connection (singular 857, https://github.com/lambdasistemi/singular/issues/857)
 >     koiosDerivationAccess,
-> (Singular's Koios client), the live outputs under references, and the live outputs that carry a reference script.
+> creationIn :: KoiosOpened -> Asset -> TxId -> IO (Maybe HistoricalTransaction)
 > import Cardano.KERI.Deployment.Koios.RegistryRuntime (KoiosOpened (..))
 > koiosDerivationAccess :: KoiosOpened -> DerivationAccess
 > koiosDerivationAccess opened =

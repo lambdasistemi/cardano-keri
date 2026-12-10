@@ -116,7 +116,7 @@ foldByCommand world directory settings payer requestRef = do
     history <- accepted world
     let runtime = runtimeOf noFaults world
     session <- sessionOf runtime chain history
-    let koios = KoiosOpened runtime (\_ -> fail "a transaction was read") (\act -> Right <$> act session)
+    let koios = KoiosOpened runtime (\act -> Right <$> act session)
         script _ use = use koios payer
     void . withCurrentDirectory directory $
         succeeds "fold" (runRegistryFoldWith (worldResolver world) (scriptedFoldWriter script) settings{rfPending = [T.pack requestRef]})
@@ -144,7 +144,7 @@ attestedLeg label parameters = do
         history <- accepted world
         let runtime = runtimeOf noFaults world
         session <- sessionOf runtime chain history
-        let koios = KoiosOpened runtime (\_ -> fail "a transaction was read") (\act -> Right <$> act session)
+        let koios = KoiosOpened runtime (\act -> Right <$> act session)
             script _ use = use koios walletAddress
         _ <-
             marked world marks "advance" $

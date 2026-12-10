@@ -32,16 +32,17 @@ import Cardano.KERI.Deployment.Registry.Derivation (DerivationAccess (..), Deriv
 import Cardano.KERI.Deployment.Registry.Files (ReferenceRecord (..), ScriptReference (..))
 import Cardano.KERI.Deployment.RegistryBookingChain
 import Cardano.KERI.Deployment.RegistryTestSupport (scriptedFoldWriter, testKeyFile, testProvider)
-import Cardano.KERI.Deployment.RegistryTokenFixture (recordedAnswers, releaseWorld, trapResolver, trapToken, worldDerivationAccess, worldToken)
+import Cardano.KERI.Deployment.RegistryTokenFixture (historicalIn, recordedAnswers, releaseWorld, trapResolver, trapToken, worldDerivationAccess, worldToken)
 import Cardano.KERI.Deployment.Script (Blueprint, loadBlueprint)
 import Cardano.KERI.TestSupport.Capture (capturing)
 import Cardano.Ledger.Hashes (ScriptHash (..))
-import Control.Exception (SomeException, fromException, try)
+import Control.Exception (IOException, SomeException, fromException, try)
 import Control.Monad (forM_)
 import Data.Aeson (Value (..))
 import Data.Aeson.KeyMap qualified as KeyMap
 import Data.IORef (modifyIORef', newIORef, readIORef)
 import Data.List (isInfixOf)
+import Data.Map.Strict qualified as Map
 import Data.Maybe (fromMaybe, isJust, listToMaybe)
 import Data.Text (Text)
 import Data.Text qualified as T
@@ -187,6 +188,7 @@ spec = describe "#621 the deployment a registry's state token names is derived f
             it "derives the same registry from the recorded Koios answers the packaged gate replays, read by Koios's own wire decoders" $ do
                 world <- newWorld'
                 chain <- worldDerivationAccess world
+                transactions' <- accepted world
                 answers <- recordedAnswers world "addr_test1vzyg8ndhzscnk7krsfrvrhvddlplsp8320qlr3x28ptphgqlxnx9d"
                 let rows key decode = case answers of
                         Object o | Just value <- KeyMap.lookup key o -> either (fail . show) pure (decode value)
@@ -197,7 +199,7 @@ spec = describe "#621 the deployment a registry's state token names is derived f
                 let replayed =
                         chain
                             { daMintRecord = \_ -> pure (listToMaybe [MintRecord (assetInfoMintingTx info) (map fst (txInfoInputs tx)) (assetInfoSupply info) | info <- infos, tx <- transactions, txInfoId tx == assetInfoMintingTx info])
-                            , daTransaction = \txId -> pure (listToMaybe [txCborTx cbor | cbor <- cbors, txCborId cbor == txId])
+                            , daCreation = \_ txId -> pure (historicalIn transactions' <$> listToMaybe [txCborTx cbor | cbor <- cbors, txCborId cbor == txId])
                             }
                 derived <- deriveDeployment replayed (worldBlueprint world) (worldToken world)
                 derived `shouldBe` Right (deployedIdentity (worldDeployed world), deployedRecord (worldDeployed world))
@@ -211,9 +213,21 @@ spec = describe "#621 the deployment a registry's state token names is derived f
             it "refuses a registry whose creating transaction the chain cannot give, by name (R1)" $ do
                 world <- newWorld'
                 access <- worldDerivationAccess world
-                derived <- deriveDeployment access{daTransaction = \_ -> pure Nothing} (worldBlueprint world) (worldToken world)
+                derived <- deriveDeployment access{daCreation = \_ _ -> pure Nothing} (worldBlueprint world) (worldToken world)
                 derived `shouldSatisfy` \case
                     Left (RegistryUnresolved _) -> True
+                    _ -> False
+            it "stops the run, naming the read, when the history of the token cannot be read: the wrong-blueprint refusal does not mask it, nor does it become an answer of the chain" $ do
+                world <- newWorld'
+                access <- worldDerivationAccess world
+                deriveDeployment access{daCreation = \_ _ -> ioError (userError "the provider could not be read: the history stopped")} (worldBlueprint world) (worldToken world)
+                    `shouldThrow` (\failure -> "the history stopped" `isInfixOf` show (failure :: IOException))
+            it "refuses a template output the chain no longer holds live, by name (reference-missing)" $ do
+                world <- newWorld'
+                access <- worldDerivationAccess world
+                derived <- deriveDeployment access{daOutputs = \_ -> pure Map.empty} (worldBlueprint world) (worldToken world)
+                derived `shouldSatisfy` \case
+                    Left (ReferenceMissing why) -> "template" `isInfixOf` why
                     _ -> False
             it "refuses a published script the chain does not carry, by name (reference-missing)" $ do
                 world <- newWorld'

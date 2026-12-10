@@ -259,7 +259,6 @@ countingWriter staged runtime command _opened _provider _timeout _token body = d
         koios =
             KoiosOpened
                 { openedRuntime = counting
-                , openedTransactions = \_ -> pure []
                 , openedAcquire = \_ -> fail "a session was acquired"
                 }
     code <- finish nullTracer command Nothing $ do

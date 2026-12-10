@@ -156,7 +156,7 @@ import Singular.Provider.Koios.Wire (
 import Singular.Provider.Koios.Wire qualified as Wire
 import Singular.Registry.ChainedView (StagedTransaction (..))
 import Singular.Registry.Evidence (Evidenced (..), NoWitness, SessionBinding (..), SessionId (..))
-import Singular.Registry.LedgerProvider (HistoricalTransaction (..), HistoryBlock (..), HistoryStream (..), LedgerProvider (..), OutputQuery (..), Session (..), SubmitResult (..))
+import Singular.Registry.LedgerProvider (LedgerProvider (..), OutputQuery (..), Session (..), SubmitResult (..))
 import Singular.Registry.LedgerProvider qualified as Provider (HistoryFailure (..), Network (..), ReadFailure (..))
 import Singular.Registry.NetworkTime (
     NetworkTime,

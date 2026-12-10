@@ -1,5 +1,5 @@
-import Singular.Statements.FoldAccounting
-import Singular.Statements.FoldTermination
+import SingularRetired.Statements.FoldAccounting
+import SingularRetired.Statements.FoldTermination
 import CardanoKeri.Attestation
 import CardanoKeri.PendingSpend
 import CardanoKeri.CheckpointConviction

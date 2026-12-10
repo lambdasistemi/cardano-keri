@@ -5,7 +5,7 @@ package «cardano-keri-lean»
 
 require singular from git
   "https://github.com/lambdasistemi/singular.git" @
-  "d69ab005c3b710aeebf033d3c5cd08c56feb5643"
+  "9607477bd9f70a24d04d847bb428f80e3c19f13b"
 
 @[default_target]
 lean_lib CardanoKeri
@@ -27,4 +27,14 @@ lean_lib SingularApplicationHeld where
     `SingularApplicationHeld.Proofs, `SingularApplicationHeld.DeliveryProofs,
     `SingularApplicationHeld.MintedProofs, `SingularApplicationHeld.History,
     `SingularApplicationHeld.HistoryProofs, `SingularApplicationHeld.HistorySupplyProofs,
-    `SingularApplicationHeld.HistoryClaims]
+    `SingularApplicationHeld.HistoryClaims,
+    `SingularApplicationHeld.Statements, `SingularApplicationHeld.PublicProofs,
+    `SingularApplicationHeld.StateApplicationProofs, `SingularApplicationHeld.StateApplicationStatements]
+
+/-- The old-model theorems the registry layer imports, as they stood at Singular
+`d69ab005c`. Singular retired them in `36309e316`; their definitions are unchanged
+upstream. Each file is byte-for-byte the file at that commit. -/
+lean_lib SingularRetired where
+  srcDir := "retired-singular"
+  roots := #[`SingularRetired]
+  globs := #[.submodules `SingularRetired]

@@ -1,5 +1,5 @@
-import Singular.Statements.FoldAccounting
-import Singular.Statements.FoldTermination
+import SingularRetired.Statements.FoldAccounting
+import SingularRetired.Statements.FoldTermination
 
 /-! Convicted-carrier booking and actual imported fold accounting.
 Only booking a convicted carrier uses this split. -/

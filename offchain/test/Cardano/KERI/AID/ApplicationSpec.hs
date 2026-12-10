@@ -40,7 +40,7 @@ vectorRegistry :: RegistryIdentity
 vectorRegistry =
     RegistryIdentity
         { registryStatePolicy = unhex "70757a7f84898e93989da2a7acb1b6bbc0c5cacfd4d9dee3e8edf2f7"
-        , registryName = unhex "f89522d53ec5d471859825a00c59836263130e8cc4a59015a944371049139daf"
+        , registryName = unhex "7b8197b34cbeeb160d47930d62be410a0e9f0f60ff95f3109afffd0c7982e3e4"
         }
 
 -- | The seed of the vectors' registry.
@@ -50,6 +50,10 @@ vectorSeed =
         { outputTransactionId = unhex "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f"
         , outputIndex = 0
         }
+
+-- | The application policy of the vectors' registry: KERI's application in the Lean scenario.
+vectorApplication :: ByteString
+vectorApplication = unhex "282d32373c41464b50555a5f64696e73787d82878c91969ba0a5aaaf"
 
 -- | The checkpoint address the approvals commit: a script credential with no stake credential.
 vectorHoldingAddress :: PlutusAddress
@@ -74,7 +78,7 @@ approvalVectors =
         , avDatum = "d87a9fd8799f582c454d4d6351746f714f6b41434c767973774a54465855516d52625a68577434414c6a6a68587a4c47687235500000d87980d879800a581d604d52575c61666b70757a7f84898e93989da2a7acb1b6bbc0c5cacfd4d87980d8799f9f58201f262d343b424950575e656c737a81888f969da4abb2b9c0c7ced5dce3eaf1f8ffd8799f01ff9f58203e454c535a61686f767d848b9299a0a7aeb5bcc3cad1d8dfe6edf4fb02091017ffd8799f01ff8000ffffff"
         , avDeposit = 15
         , avDatumHash = unhex "0600c5de826967d04aef7aa9d986b5dc8be700398efb7239480083b399048c6e"
-        , avApproval = unhex "16df829c60f09d10b2ca9e94790ec5123c2d45a17c69e9a66800544620334784"
+        , avApproval = unhex "1ba56cda311fa61aff3101d3e1229e2edea3eb072bb2a35b055118dd516602ad"
         }
     , ApprovalVector
         { avName = "approval-other-deposit"
@@ -82,7 +86,7 @@ approvalVectors =
         , avDatum = "d87a9fd8799f582c454d4d6351746f714f6b41434c767973774a54465855516d52625a68577434414c6a6a68587a4c47687235500000d87980d879800a581d604d52575c61666b70757a7f84898e93989da2a7acb1b6bbc0c5cacfd4d87980d8799f9f58201f262d343b424950575e656c737a81888f969da4abb2b9c0c7ced5dce3eaf1f8ffd8799f01ff9f58203e454c535a61686f767d848b9299a0a7aeb5bcc3cad1d8dfe6edf4fb02091017ffd8799f01ff8000ffffff"
         , avDeposit = 16
         , avDatumHash = unhex "0600c5de826967d04aef7aa9d986b5dc8be700398efb7239480083b399048c6e"
-        , avApproval = unhex "abd4ba9461adbba96c3190a5a3fc9220f660dc0d28b7a1dbd8cf2cbd262ec6e0"
+        , avApproval = unhex "aa757443d483788323296d71dd8f36483b2aa6f43498cfb0f95923e41478437a"
         }
     , ApprovalVector
         { avName = "approval-other-aid"
@@ -90,18 +94,20 @@ approvalVectors =
         , avDatum = "d87a9fd8799f582c4545426a795463564847555a4872523178337775784f7862727a48305f63476641594a4a51484d453350776f0000d87980d879800a581d604d52575c61666b70757a7f84898e93989da2a7acb1b6bbc0c5cacfd4d87980d8799f9f58201f262d343b424950575e656c737a81888f969da4abb2b9c0c7ced5dce3eaf1f8ffd8799f01ff9f58203e454c535a61686f767d848b9299a0a7aeb5bcc3cad1d8dfe6edf4fb02091017ffd8799f01ff8000ffffff"
         , avDeposit = 15
         , avDatumHash = unhex "64663b92795e9684fc729721f4c59913a1d75aaadd71c8c5ddaf7f191b932ae1"
-        , avApproval = unhex "88c1f0f2bc435f053b72b40e56af1cbeadcb625a75f1427fc1e021ed3b4dedc7"
+        , avApproval = unhex "d784269d9066e0c9da1ea4f892ed69f8348a827b12174476d13554acbaba8a65"
         }
     ]
 
 spec :: Spec
 spec = describe "KERI's application on the public registry" $ do
     describe "token names agree with the Lean preimages" $ do
-        it "the state token is named from the seed" $
-            stateTokenName vectorSeed `shouldBe` registryName vectorRegistry
+        it "the state token is named from the seed and the application" $
+            stateTokenName vectorSeed vectorApplication `shouldBe` registryName vectorRegistry
+        it "another application opens another state token from the same seed" $
+            stateTokenName vectorSeed (BS.replicate 28 0x09) `shouldNotBe` registryName vectorRegistry
         it "the configuration token is named from the registry" $
             configurationTokenName vectorRegistry
-                `shouldBe` unhex "bbb895f9594c6a51a81fae044cfbc4549f82e213e22808b7f5bcf557260d535c"
+                `shouldBe` unhex "eb090298115d144145c6d09adc3e4f0d2ee70453c16a460d166b0e1d7f8ff4ce"
         mapM_
             ( \v ->
                 it ("the approval of the vector " <> avName v) $ do
@@ -209,10 +215,11 @@ spec = describe "KERI's application on the public registry" $ do
                     , B "key"
                     ]
         it "the registry's change numbers the termination 1, after the registration 0" $
-            stateSpendData vectorSeed [Terminate vectorSeed "key" [I 9]]
+            stateSpendData vectorSeed vectorApplication [Terminate vectorSeed "key" [I 9]]
                 `shouldBe` Constr
                     0
                     [ Constr 0 [B (outputTransactionId vectorSeed), I 0]
+                    , B vectorApplication
                     , List [Constr 1 [Constr 0 [B (outputTransactionId vectorSeed), I 0], B "key", List [I 9]]]
                     ]
         it "the terminal leaf is not the active one" $
@@ -224,13 +231,13 @@ terminationApprovalVectors =
     [
         ( "termination-approval"
         , "454d4d6351746f714f6b41434c767973774a54465855516d52625a68577434414c6a6a68587a4c4768723550"
-        , "d87d9fd8799f581c70757a7f84898e93989da2a7acb1b6bbc0c5cacfd4d9dee3e8edf2f75820f89522d53ec5d471859825a00c59836263130e8cc4a59015a944371049139dafff582c454d4d6351746f714f6b41434c767973774a54465855516d52625a68577434414c6a6a68587a4c4768723550ff"
-        , "f6c31cc2f07f593bb390663e06b102672674b37bd1335e38efde44dea2ec286d"
+        , "d87d9fd8799f581c70757a7f84898e93989da2a7acb1b6bbc0c5cacfd4d9dee3e8edf2f758207b8197b34cbeeb160d47930d62be410a0e9f0f60ff95f3109afffd0c7982e3e4ff582c454d4d6351746f714f6b41434c767973774a54465855516d52625a68577434414c6a6a68587a4c4768723550ff"
+        , "eafbebaa935de3fdd978786f4ce55ffc3c593342f16e39e5e4893ad2d139fc2f"
         )
     ,
         ( "termination-approval-other-aid"
         , "4545426a795463564847555a4872523178337775784f7862727a48305f63476641594a4a51484d453350776f"
-        , "d87d9fd8799f581c70757a7f84898e93989da2a7acb1b6bbc0c5cacfd4d9dee3e8edf2f75820f89522d53ec5d471859825a00c59836263130e8cc4a59015a944371049139dafff582c4545426a795463564847555a4872523178337775784f7862727a48305f63476641594a4a51484d453350776fff"
-        , "5c8237dc612fd2ca3bef06a4c60d7a427bc380c41e0b461645f1694e4aece4ea"
+        , "d87d9fd8799f581c70757a7f84898e93989da2a7acb1b6bbc0c5cacfd4d9dee3e8edf2f758207b8197b34cbeeb160d47930d62be410a0e9f0f60ff95f3109afffd0c7982e3e4ff582c4545426a795463564847555a4872523178337775784f7862727a48305f63476641594a4a51484d453350776fff"
+        , "e9463c39701acca85057428cb7cbec689f51e016dcc29fd1ff0c761a032462fb"
         )
     ]

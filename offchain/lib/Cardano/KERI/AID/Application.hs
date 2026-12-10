@@ -133,10 +133,11 @@ roleName :: Data -> ByteString
 roleName = blake2b_256 . canonicalCborData
 
 {- | The name of the state token of the registry created by spending @seed@
-(preimage constructor 0).
+and opened with @application@, the application's own policy (preimage
+constructor 0).
 -}
-stateTokenName :: OutputReference -> ByteString
-stateTokenName seed = roleName (Constr 0 [outputReferenceData seed])
+stateTokenName :: OutputReference -> ByteString -> ByteString
+stateTokenName seed application = roleName (Constr 0 [outputReferenceData seed, B application])
 
 {- | The name of the token that stands for @key@ in the registry (preimage
 constructor 1): the asset the representative asset of the Lean identity is.
@@ -316,15 +317,15 @@ stateDatumData root = Constr 0 [B root]
 
 -- | The redeemer of the state policy.
 data StateMint
-    = -- | The genesis of the registry named from the seed.
-      Genesis !OutputReference
+    = -- | The genesis of the registry named from the seed and the application.
+      Genesis !OutputReference !ByteString
     | -- | A mint that belongs to a fold.
       Folded
     deriving stock (Eq, Show)
 
 stateMintData :: StateMint -> Data
 stateMintData = \case
-    Genesis seed -> Constr 0 [outputReferenceData seed]
+    Genesis seed application -> Constr 0 [outputReferenceData seed, B application]
     Folded -> Constr 1 []
 
 -- | A change a fold folds into the state: a registration or a termination.
@@ -344,10 +345,10 @@ data Change
       Terminate !OutputReference !ByteString ![Data]
     deriving stock (Eq, Show)
 
--- | The redeemer of the state output: the seed that names the registry and the changes.
-stateSpendData :: OutputReference -> [Change] -> Data
-stateSpendData seed changes =
-    Constr 0 [outputReferenceData seed, List (map changeData changes)]
+-- | The redeemer of the state output: the seed and the application that name the registry, and the changes.
+stateSpendData :: OutputReference -> ByteString -> [Change] -> Data
+stateSpendData seed application changes =
+    Constr 0 [outputReferenceData seed, B application, List (map changeData changes)]
   where
     changeData (Register request key holding deposit proof) =
         Constr

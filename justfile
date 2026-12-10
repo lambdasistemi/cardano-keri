@@ -562,7 +562,7 @@ check-flake-lock-guard:
 # --self-test) exercises the exact code this recipe runs, not a copy of it;
 # the guard's own INV-259-ASSERT caller-presence check requires this exact
 # invocation to remain in this recipe.
-ci: check-flake-lock-guard ci-release-scripts check-singular-lean check-singular-aiken check-consumer-vectors check-consumer-identity-vectors check-reader-corpus-copy check-inv-bind-grammar-rows check-inv-bind-frozen-rows check-inv-bind-nested-weight-rows check-nested-weight-vectors check-threshold-spelling-rows check-rival-binder-rows check-largest-denominator-row check-rotation-width-vectors check-link9-exports check-link2-exports check-joint-witness-vectors check-empty-next-inceptions check-checkpoint-datum-vectors check-checkpoint-writer-vectors check-checkpoint-freeze-vectors check-freeze-mutants check-deposit-mutants check-checkpoint-deposit-vectors check-checkpoint-deposit-corpus check-application-configuration-vectors check-application-vectors check-identities ci-onchain ci-blake3 mpf-proof-check ci-offchain check-offered-interface check-deployed-blueprint check-census-inventories check-january-591-vectors
+ci: check-flake-lock-guard ci-release-scripts check-singular-lean check-singular-aiken check-consumer-vectors check-consumer-identity-vectors check-reader-corpus-copy check-inv-bind-grammar-rows check-inv-bind-frozen-rows check-inv-bind-nested-weight-rows check-nested-weight-vectors check-threshold-spelling-rows check-rival-binder-rows check-largest-denominator-row check-rotation-width-vectors check-link9-exports check-link2-exports check-joint-witness-vectors check-empty-next-inceptions check-checkpoint-datum-vectors check-checkpoint-writer-vectors check-checkpoint-freeze-vectors check-freeze-mutants check-deposit-mutants check-checkpoint-deposit-vectors check-checkpoint-deposit-corpus check-application-configuration-vectors check-application-vectors check-identities ci-onchain ci-blake3 mpf-proof-check ci-offchain check-offered-interface check-census-inventories check-january-591-vectors
     ./scripts/check-flake-lock-guard.sh --assert-lock-unchanged
 
 # #478: clean exact-compiler build and public proposition controls, identical to CI.
@@ -691,30 +691,9 @@ check-consumer-design:
 check-identities:
     nix shell github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#bash github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#coreutils github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#diffutils github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#gnugrep github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#gnused github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#gawk github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#git --command bash scripts/check-identities.sh
 
-# The committed blueprint of the deployed generation is the projection of the blueprint of the sources it was deployed from; the same command as the hosted step.
-check-deployed-blueprint:
-    ./scripts/check-deployed-blueprint.sh
-
 # The standalone census judges a blueprint against inventories fixed in its specification: the projection and the full blueprint pass, a lost or a restored group fails.
 check-census-inventories:
     ./scripts/check-census-inventories.sh
-
-# The documented explicit invocation of `ckeri registry advance`, through the installed packaged ckeri of this revision, over
-# the attested blueprint of the same revision (the flake output plutus-blueprint, a file) and a local replay of recorded chain
-# answers of a registry of each generation: matching inputs get past the decision of the registry's generation, every mismatch is
-# refused by name with nothing submitted, and what the reader can refuse it refuses before any request.
-# Accepted residue: an interruption between the check making its temporary workspace (mktemp -d) and installing its cleanup can
-# leave one empty temporary directory behind; the workspace is otherwise removed on success, failure and interruption.
-check-advance-blueprint:
-    ckeri="$(nix build --quiet --no-link --no-write-lock-file --print-out-paths ./offchain#ckeri)" \
-        && blueprint="$(nix build --quiet --no-link --no-write-lock-file --print-out-paths ./offchain#plutus-blueprint)" \
-        && tests="$(nix build --quiet --no-link --no-write-lock-file --print-out-paths ./offchain#deployment-tests)" \
-        && ./scripts/check-ckeri-advance-blueprint.sh "$ckeri/bin/ckeri" "$blueprint" "$tests/bin/deployment-tests"
-
-# The cleanup of the packaged check: its own trap is run against stand-ins, after a failure of the producer and after an
-# interruption (INT, TERM, HUP) at the producer and at the installed command; no workspace and no provider is left.
-check-advance-blueprint-trap:
-    nix shell github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#perl --command ./scripts/test-check-ckeri-advance-blueprint-trap.sh
 
 # The shared checks of the journeys that sign outside the run (the window of a staged bundle, the strict staging phase, the chain-derived readback), with no
 # chain: every refusal beside its companion, the signer a stand-in that records whether it was invoked, and the same test run against mutants of the library.

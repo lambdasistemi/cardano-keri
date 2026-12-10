@@ -31,7 +31,6 @@ module Cardano.KERI.Deployment.Registry.Deploy (
     Step (..),
     stepName,
     allSteps,
-    attestedSteps,
     Landed (..),
     DeployError (..),
     DeployFailure (..),
@@ -66,7 +65,6 @@ import Cardano.KERI.Deployment.Registry (
     RegistryScripts (..),
     RegistryTerms (..),
     deriveAttestedRegistryScripts,
-    deriveRegistryScripts,
  )
 import Cardano.KERI.Deployment.Registry.Chain (
     RegistryRuntime (..),
@@ -89,7 +87,6 @@ import Cardano.KERI.Deployment.Script (
     CheckpointTerms (..),
     Observers (..),
     ScriptArtifact (..),
-    blueprintIsAttested,
     mkCageScript,
     scriptHashBytes,
  )
@@ -188,23 +185,12 @@ data Step
     | CreateRegistry
     deriving stock (Eq, Show, Enum, Bounded)
 
--- | Every step of the deployed generation, in order.
-allSteps :: [Step]
-allSteps =
-    [ PublishAttestation
-    , PublishApplication
-    , PublishState
-    , PublishHashProof
-    , PublishCheckpoint
-    , CreateRegistry
-    ]
-
-{- | Every step of the attested generation, in order: the two policies whose change attestation the
+{- | Every step of a deployment, in order: the two policies whose change attestation the
 checkpoint requires are published before the checkpoint's own reference script. No step registers a
 stake credential, withdraws or certifies anything.
 -}
-attestedSteps :: [Step]
-attestedSteps =
+allSteps :: [Step]
+allSteps =
     [ PublishAttestation
     , PublishApplication
     , PublishState
@@ -430,12 +416,11 @@ deployRegistry runtime onLanded request = do
                     { failureLanded = landed
                     , failureStoppedAt = step
                     , failureNotLanded =
-                        [s | s <- stepsOf (requestBlueprint request), s `notElem` map landedStep landed]
+                        [s | s <- allSteps, s `notElem` map landedStep landed]
                     , failureCause = cause
                     }
   where
     terms = requestTerms request
-    stepsOf blueprint = if blueprintIsAttested blueprint then attestedSteps else allSteps
     transactions = rtTransactions runtime
     network = rtNetwork runtime
     payerAddress' = requestPayer request
@@ -558,16 +543,11 @@ deployRegistry runtime onLanded request = do
         -- with once the seed is set aside: the first publication then makes the seed, as public
         -- Singular's chained seed does, and the registry is created from it
         let chained = null [ref | (ref, out) <- wallet0, ref /= candidate, isFundable out]
-        -- the generation is the blueprint's: the attested one derives the two policies and a checkpoint that
-        -- requires their change attestation, the deployed one the checkpoint that reads the observer's withdrawal
         let derivedFor seed =
                 either
                     (stop Nothing . ScriptsRefused)
                     pure
-                    ( if blueprintIsAttested (requestBlueprint request)
-                        then (\attested -> (attestedScripts attested, Just (attestedPolicies attested))) <$> deriveAttestedRegistryScripts terms (outputReferenceOf seed) (requestBlueprint request)
-                        else (,Nothing) <$> deriveRegistryScripts terms (outputReferenceOf seed) (requestBlueprint request)
-                    )
+                    ((\attested -> (attestedScripts attested, Just (attestedPolicies attested))) <$> deriveAttestedRegistryScripts terms (outputReferenceOf seed) (requestBlueprint request))
         (scripts0, policies0) <- derivedFor candidate
         let observers0 = scriptsObservers scripts0
             lovelace = requestReferenceLovelace request

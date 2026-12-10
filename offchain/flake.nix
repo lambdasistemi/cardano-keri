@@ -367,21 +367,6 @@
           keriBlueprintPath =
             if (e2eWiring ? blueprint) then "${e2eWiring.blueprint}" else "";
 
-          # #576 R2: the blueprint above is the CURRENT source build, whose
-          # checkpoint is of the attested generation (it requires the change
-          # attestation in the mint field). The observer-era derivations
-          # (deriveV1Scripts, deriveRegistryScripts, the registry deployment),
-          # the builders and their journeys are of the DEPLOYED generation, and
-          # run against the blueprint of that generation: the committed build
-          # of the sources at 8fdfcf6c (the last commit before the two-policy
-          # advance), whose checkpoint reads the advance observer's withdrawal.
-          # `KERI_CHECKPOINT_BLUEPRINT` is that one; `KERI_ATTESTED_BLUEPRINT`
-          # is the current source build. The observer-era derivation refuses
-          # the attested blueprint (`attestedBlueprintRefusal`), so the CLI,
-          # whose default is the current build, cannot publish the wrong
-          # generation.
-          keriDeployedBlueprintPath = "${./deployed-generation/plutus.json}";
-
           # One strict-PATH app that proves the focused cli-tests suite passes
           # AND the packaged `ckeri` binary's read surface holds (`status`,
           # `checkpoint`) and the first deployment's commands and flags are
@@ -975,15 +960,9 @@
               name = "ckeri";
               runtimeInputs = [ ckeriExe pkgs.cacert pkgs.git ];
               text = ''
-                # #576 R2: the default is the blueprint of the DEPLOYED generation,
-                # which the registry commands and their identities are of; the
-                # current source build is of the attested generation, which the
-                # observer-era derivations refuse until a deployment path
-                # publishes it. `--blueprint` and CKERI_BLUEPRINT override.
-                export CKERI_BLUEPRINT="''${CKERI_BLUEPRINT:-${keriDeployedBlueprintPath}}"
-                export KERI_HISTORICAL_ATTESTED_BLUEPRINT="${
-                  ./attested-generation/plutus.json
-                }"
+                # the default is the current source build, which carries the state validator of the Singular release;
+                # `--blueprint` and CKERI_BLUEPRINT override.
+                export CKERI_BLUEPRINT="''${CKERI_BLUEPRINT:-${keriBlueprintPath}}"
                 export SSL_CERT_FILE="''${SSL_CERT_FILE:-${pkgs.cacert}/etc/ssl/certs/ca-bundle.crt}"
                 exec ${ckeriExe}/bin/ckeri "$@"
               '';
@@ -992,16 +971,13 @@
               name = "deployment-tests";
               runtimeInputs = [ deploymentTestsExe ];
               text = ''
-                export KERI_CHECKPOINT_BLUEPRINT="${keriDeployedBlueprintPath}"
                 export KERI_ATTESTED_BLUEPRINT="${blueprint}"
                 export KERI_CKERI_EXE="${ckeriExe}/bin/ckeri"
                 export KERI_SINGULAR_DEVNET="${
                   inputs.singularDevnet.packages.${system}.devnet
                 }/bin/devnet"
                 export KERI_SINGULAR_GENESIS_DIR="${inputs.singularDevnet}/e2e-test/genesis"
-                export KERI_HISTORICAL_ATTESTED_BLUEPRINT="${
-                  ./attested-generation/plutus.json
-                }"
+                export KERI_SINGULAR_SCRIPT_IDENTITY="${aikenSingularRegistry}/onchain/script-identity.json"
                 exec ${deploymentTestsExe}/bin/deployment-tests "$@"
               '';
             };
@@ -1034,17 +1010,12 @@
                 pkgs.diffutils
               ];
               text = ''
-                # the blueprint of the deployed generation, unless a control names another to be judged
-                export KERI_CHECKPOINT_BLUEPRINT="''${KERI_CHECKPOINT_BLUEPRINT:-${keriDeployedBlueprintPath}}"
                 export KERI_ATTESTED_BLUEPRINT="${blueprint}"
                 export KERI_CKERI_EXE="${ckeriExe}/bin/ckeri"
                 export KERI_SINGULAR_DEVNET="${
                   inputs.singularDevnet.packages.${system}.devnet
                 }/bin/devnet"
                 export KERI_SINGULAR_GENESIS_DIR="${inputs.singularDevnet}/e2e-test/genesis"
-                export KERI_HISTORICAL_ATTESTED_BLUEPRINT="${
-                  ./attested-generation/plutus.json
-                }"
                 exec ${deploymentCensusExe}/bin/deployment-census "$@"
               '';
             };
@@ -1192,7 +1163,6 @@
             registryEnvironment = ''
               export E2E_GENESIS_DIR="${inputs.cardano-node-clients}/e2e-test/genesis"
               export KERI_CAGE_BLUEPRINT="${blueprint}"
-              export KERI_CHECKPOINT_BLUEPRINT="${keriDeployedBlueprintPath}"
               export KERI_TEST_RELEASE_BLUEPRINT="${testReleaseBlueprint}"
               export KERI_ATTESTED_BLUEPRINT="${blueprint}"
               export KERI_SINGULAR_DEVNET="${
@@ -1204,13 +1174,9 @@
               }/bin/singular"
               export KERI_INSPECT_BUNDLE="${inspectorExe}/bin/ckeri-inspect-bundle"
               export KERI_SINGULAR_GENESIS_DIR="${inputs.singularDevnet}/e2e-test/genesis"
-              export KERI_HISTORICAL_ATTESTED_BLUEPRINT="${
-                ./attested-generation/plutus.json
-              }"
             '';
             cageEnvironment = ''
               export KERI_CAGE_BLUEPRINT="${blueprint}"
-              export KERI_CHECKPOINT_BLUEPRINT="${keriDeployedBlueprintPath}"
             '';
             # The shards, in the order the local aggregate runs them. `genesis` is E2E_GENESIS_DIR, `protocol11` is E2E_GENESIS_DIR_PROTOCOL_11; a shard without them keeps the
             # environment's stock genesis. Every protocol-11 group runs on the chain whose forecast admits the wide validity window (wideWindowGenesis), the checkpoint
@@ -1484,14 +1450,10 @@
                 # the second condition: set to 1 only on evidence that the shared launcher forges blocks at this timing (it forges none today: handoffs/singular-devnet-timing-report.md)
                 export KERI_LAUNCHER_FORGES_AT_TIMING="0"
                 export KERI_CAGE_BLUEPRINT="${blueprint}"
-                export KERI_CHECKPOINT_BLUEPRINT="${keriDeployedBlueprintPath}"
                 export KERI_ATTESTED_BLUEPRINT="${blueprint}"
                 export KERI_SINGULAR_DEVNET="${
                   inputs.singularDevnet.packages.${system}.devnet
                 }/bin/devnet"
-                export KERI_HISTORICAL_ATTESTED_BLUEPRINT="${
-                  ./attested-generation/plutus.json
-                }"
                 cd "${inputs.cardano-node-clients}"
                 exec e2e-tests --fail-on=empty --match "#351 measurement" "$@"
               '';
@@ -1564,7 +1526,6 @@
                 # cage boundary sweep; only the checkpoint runner is widened.
                 export E2E_GENESIS_DIR="${cageGenesis}"
                 export KERI_CAGE_BLUEPRINT="${blueprint}"
-                export KERI_CHECKPOINT_BLUEPRINT="${keriDeployedBlueprintPath}"
                 export KERI_CAGE_SWEEP=1
                 export KERI_CAGE_SWEEP_OUT="''${KERI_CAGE_SWEEP_OUT:-$PWD/e2e/sweep-boundary.md}"
                 exec e2e-tests --match "sweeps batch size" "$@"
@@ -1842,10 +1803,7 @@
                   # not from this recipe: the census binary is wired to the same
                   # live blueprint as the deployment suite and emits what it
                   # would publish.
-                  # The blueprint is the pinned one whatever the caller exports:
-                  # the wrapper takes a caller's KERI_CHECKPOINT_BLUEPRINT for the
-                  # census controls, and this recipe is not one of them.
-                  identity="$(KERI_CHECKPOINT_BLUEPRINT=${keriDeployedBlueprintPath} \
+                  identity="$(\
                     KERI_REGISTER_IDENTITY=1 \
                     ${e2eWiring.derivedControls}/bin/s254r-derived-controls)"
 
@@ -2391,10 +2349,7 @@
           else
             project.shell;
           devShells.default = project.shell.overrideAttrs (_previous: {
-            KERI_CHECKPOINT_BLUEPRINT = keriDeployedBlueprintPath;
             KERI_ATTESTED_BLUEPRINT = keriBlueprintPath;
-            KERI_HISTORICAL_ATTESTED_BLUEPRINT =
-              "${./attested-generation/plutus.json}";
           });
         };
     };

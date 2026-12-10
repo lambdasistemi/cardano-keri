@@ -25,7 +25,7 @@ module Cardano.KERI.Deployment.Registry.Derivation (
 ) where
 
 import Cardano.Crypto.Hash (hashFromBytes, hashToBytes)
-import Cardano.KERI.AID.Application (configurationRecord, configurationTokenName, locatorTokenName, stateTokenName, RegistryIdentity (..))
+import Cardano.KERI.AID.Application (RegistryIdentity (..), configurationCheckpoint, configurationRecord, configurationTokenName, locatorTokenName, stateTokenName)
 import Cardano.KERI.AID.E2E.Datum (rawInlineData)
 import Cardano.KERI.AID.Release (ReleaseIdentity)
 import Cardano.KERI.Deployment.AdvanceAttestationScripts (AdvanceAttestation (..))
@@ -35,13 +35,12 @@ import Cardano.KERI.Deployment.Registry (
     RegistryScripts (..),
     RegistryTerms (..),
     deriveAttestedRegistryScripts,
-    deriveRegistryScripts,
  )
 import Cardano.KERI.Deployment.Registry.Deploy (releaseIdentityOf)
 import Cardano.KERI.Deployment.Registry.Files (ReferenceRecord (..), ScriptReference (..))
 import Cardano.KERI.Deployment.Registry.Transaction.Types (outputReferenceOf)
 import Cardano.KERI.Deployment.ReleaseTerms (releaseCheckpointTerms, releaseMinimumAda, releaseTerminationCarrier)
-import Cardano.KERI.Deployment.Script (Blueprint, CheckpointTerms (..), Observers (..), ScriptArtifact (..), blueprintIsAttested, scriptHashBytes)
+import Cardano.KERI.Deployment.Script (Blueprint, CheckpointTerms (..), Observers (..), ScriptArtifact (..), scriptHashBytes)
 import Cardano.Ledger.Address (Addr (..))
 import Cardano.Ledger.Api.Tx.Out (TxOut, addrTxOutL, referenceScriptTxOutL, valueTxOutL)
 import Cardano.Ledger.Credential (Credential (..), StakeReference (..))
@@ -76,7 +75,7 @@ data DerivationAccess = DerivationAccess
 data DerivationRefusal
     = -- | the chain does not resolve the token: no locator or no configuration record
       RegistryUnresolved String
-    | -- | the registry is not of the generation of the blueprint: the state policy the blueprint, the terms and the seed give (first: the blueprint's own reason when it cannot build a registry with the chain's witness fault bound, the second) is not the token's (third)
+    | -- | the registry is not of the generation of the blueprint: the checkpoint validator the blueprint, the terms and the seed give (first: the blueprint's own reason when it cannot build a registry with the chain's witness fault bound, the second) is not the one the configuration record names (third)
       RegistryPredatesAttestation (Either String ByteString) (Maybe Natural) ByteString
     | -- | what the chain shows is not a registry of this application: the locator does not open the token's name, or records another application than
       -- the blueprint and the configuration record give, or the configuration record is not from the locator's transaction or not at the application's address
@@ -96,8 +95,8 @@ renderDerivationRefusal = \case
         "registry-predates-attestation: the blueprint given with --blueprint ("
             <> blueprintFilePlaceholder
             <> ") "
-            <> either (\why -> "derives no state policy for a registry whose witness fault bound is F = " <> maybe "none" show bound <> " (the chain's configuration record): " <> why) (\policy -> "derives state policy " <> hex policy) derived
-            <> " while the token's state policy is "
+            <> either (\why -> "derives no checkpoint validator for a registry whose witness fault bound is F = " <> maybe "none" show bound <> " (the chain's configuration record): " <> why) (\validator -> "derives checkpoint validator " <> hex validator) derived
+            <> " while the registry's configuration record names checkpoint validator "
             <> hex expected
             <> ". Either that blueprint is not the one this registry was deployed with (pass the matching one with --blueprint), or the registry was deployed by another release, which this version does not act on. Nothing was built or sent."
     RegistryRefused why -> "registry-refused: " <> why
@@ -128,9 +127,9 @@ deriveDeployment access blueprint (PolicyID statePolicyHash, AssetName tokenName
                                 pure (Left (RegistryRefused "the configuration record is not from the transaction that created the locator"))
                             | not (placedAt application configuration) ->
                                 pure (Left (RegistryRefused "the configuration record is not at the application's address, unstaked"))
-                            | otherwise -> case rawInlineData configuration >>= configurationRecord of
-                                Nothing -> pure (Left (RegistryUnresolved "the output that holds the configuration token carries no configuration record"))
-                                Just parameters -> derived genesisId (outputReferenceOf seed) application (fromIntegral configurationIx) parameters
+                            | otherwise -> case (rawInlineData configuration >>= configurationRecord, rawInlineData configuration >>= configurationCheckpoint) of
+                                (Just parameters, Just checkpoint) -> derived genesisId (outputReferenceOf seed) application (fromIntegral configurationIx) parameters checkpoint
+                                _ -> pure (Left (RegistryUnresolved "the output that holds the configuration token carries no configuration record"))
   where
     registry = RegistryIdentity (scriptHashBytes statePolicyHash) (SBS.fromShort tokenName)
 
@@ -143,22 +142,24 @@ deriveDeployment access blueprint (PolicyID statePolicyHash, AssetName tokenName
     -- the record is at the application's own address, as the Aiken validator requires of a configuration record
     placedAt application out = paymentScript out == Just application && stakeless out
 
-    derived genesisId seed application configurationIx parameters = do
+    derived genesisId seed application configurationIx parameters checkpoint = do
         let terms = termsOf parameters
-            scripts = if blueprintIsAttested blueprint then fmap attestedFor (attestedOf terms seed) else fmap (,Nothing) (plain terms seed)
+            scripts = fmap attestedFor (attestedOf terms seed)
         case scripts of
-            -- a blueprint that cannot build the registry the chain shows (its configuration record names a witness fault bound): the deployed generation has no joint-witness
-            -- registry to build, and the pinned historical attested generation lacks the validators of one. That is the same fact as a state policy that differs, not an
+            -- a blueprint that cannot build the registry the chain shows (its configuration record names a witness fault bound): it lacks the validators of a
+            -- joint-witness registry. That is the same fact as a checkpoint validator that differs, not an
             -- unresolved token, and the reason given is the blueprint's own
             Left why
                 | isJust (registryMaxEquivocators terms) ->
-                    pure (Left (RegistryPredatesAttestation (Left why) (registryMaxEquivocators terms) (scriptHashBytes statePolicyHash)))
+                    pure (Left (RegistryPredatesAttestation (Left why) (registryMaxEquivocators terms) checkpoint))
             Left why -> pure (Left (RegistryUnresolved ("the scripts of the registry cannot be derived: " <> why)))
             Right (registryScripts, policies)
                 | scriptsStateHash registryScripts /= scriptHashBytes statePolicyHash ->
-                    pure (Left (RegistryPredatesAttestation (Right (scriptsStateHash registryScripts)) (registryMaxEquivocators terms) (scriptHashBytes statePolicyHash)))
+                    pure (Left (RegistryRefused "the registry's state policy is not the state script of the release the blueprint carries"))
                 | scriptHashBytes (artifactScriptHash (scriptsApplication registryScripts)) /= application ->
                     pure (Left (RegistryRefused "the locator records another application than the blueprint and the configuration record give"))
+                | scriptHashBytes (artifactScriptHash (scriptsCheckpoint registryScripts)) /= checkpoint ->
+                    pure (Left (RegistryPredatesAttestation (Right (scriptHashBytes (artifactScriptHash (scriptsCheckpoint registryScripts)))) (registryMaxEquivocators terms) checkpoint))
                 | otherwise -> do
                     found <- discover registryScripts policies
                     pure $ fmap (build terms registryScripts policies genesisId configurationIx) found
@@ -171,7 +172,6 @@ deriveDeployment access blueprint (PolicyID statePolicyHash, AssetName tokenName
             , registryMinimumAda = releaseMinimumAda
             , registryTerminationCarrier = releaseTerminationCarrier
             }
-    plain terms seed = deriveRegistryScripts terms seed blueprint
     attestedOf terms seed = deriveAttestedRegistryScripts terms seed blueprint
     attestedFor a = (attestedScripts a, Just (attestedPolicies a))
 
@@ -239,10 +239,12 @@ failed read is a failure of the run, not an answer of the chain.
 koiosDerivationAccess :: KoiosOpened -> DerivationAccess
 koiosDerivationAccess opened =
     DerivationAccess
-        { daHolding = \asset -> inSession (\session -> outputs session (HoldingAsset asset))
+        { daHolding = \asset -> filter (holds asset . snd) <$> inSession (\session -> outputs session (HoldingAsset asset))
         , daCarrying = \hash -> inSession (\session -> outputs session (CarryingReferenceScript hash))
         }
   where
+    -- what the provider answers is kept only if it holds the asset asked for
+    holds (policy, name) out = Map.findWithDefault 0 name (Map.findWithDefault Map.empty policy (heldAssets out)) > 0
     inSession :: (Session NoWitness IO -> IO (Either ReadFailure (Evidenced NoWitness a))) -> IO a
     inSession read' =
         openedAcquire opened read' >>= \case

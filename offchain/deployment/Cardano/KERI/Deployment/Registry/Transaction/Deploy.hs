@@ -257,7 +257,7 @@ createConfiguration end parameters deployment references payer seedUtxo configur
         [ (ConwayMinting (AsIx stateIx), stateMintData (Genesis (seedOf deployment) (scriptHashBytes (applicationHash deployment))), scriptExUnits)
         ,
             ( ConwayMinting (AsIx appIx)
-            , List [actionData (CreateConfiguration (seedOf deployment) 1)]
+            , List [actionData (CreateConfiguration (seedOf deployment) (fromIntegral (length [stateOut, locatorOut])))]
             , scriptExUnits
             )
         ]

@@ -19,7 +19,6 @@ module Cardano.KERI.Deployment.Registry (
     depositFloorTotal,
     registryMinimumDeposit,
     registryInitialFloor,
-    deriveRegistryScripts,
     registryCreationPolicy,
     AttestedRegistry (..),
     deriveAttestedRegistryScripts,
@@ -49,7 +48,6 @@ import Cardano.KERI.Deployment.Script (
     blueprintIsAttested,
     computeScriptHash,
     deriveBookingAttestation,
-    deriveCheckpointScript,
     deriveObserverScripts,
     mkAppliedArtifact,
     requireValidator,
@@ -58,7 +56,7 @@ import Cardano.KERI.Deployment.Script (
 import Control.Monad (unless)
 import Data.ByteString (ByteString)
 import Data.ByteString.Short qualified as SBS
-import Data.Maybe (isJust, isNothing)
+import Data.Maybe (isJust)
 import Numeric.Natural (Natural)
 import PlutusCore.Data (Data (..))
 
@@ -144,39 +142,10 @@ wallet read and without a seed.
 registryCreationPolicy :: RegistryTerms -> Blueprint -> Either String ByteString
 registryCreationPolicy terms blueprint = baseStateHash <$> deriveFoundationBase terms blueprint
 
-{- | Derive the scripts of the registry created by spending @seed@, from the
-terms and the blueprint.
-
-Terms the checkpoint validator or the registration observer would refuse for
-every transaction are refused here, one refusal for each precondition they hold
-on an applied parameter: a deposit or a freeze bond below its floor, a
-negative premium, a network that no address header can name. Otherwise a fold
-the application accepts would lock its deposit.
--}
-deriveRegistryScripts ::
-    RegistryTerms ->
-    OutputReference ->
-    Blueprint ->
-    Either String RegistryScripts
-deriveRegistryScripts terms seed blueprint = do
-    unless (isNothing (registryMaxEquivocators terms)) $
-        Left "a joint-witness registry requires the protected attestation policies"
-    foundation <- deriveFoundation terms seed blueprint
-    checkpoint <-
-        deriveCheckpointScript
-            (registryCheckpointTerms terms)
-            (foundationRegistry foundation)
-            (foundationApplicationPolicy foundation)
-            (foundationObservers foundation)
-            blueprint
-    pure (withCheckpoint foundation checkpoint)
-
-{- | The registry of the attested generation: its scripts, whose checkpoint requires
-the change attestation in the mint field, and the two policies that mint it. The
-scripts other than the checkpoint are those of 'deriveRegistryScripts' over the same
-terms and seed; the observers are the deployed generation's, of which the
-enforcement and entitlement hashes are the checkpoint's parameters and the advance
-observer is unused.
+{- | The registry's scripts, whose checkpoint requires the change attestation in the mint
+field, and the two policies that mint it. The observers are the ones of the
+blueprint, of which the enforcement and entitlement hashes are the checkpoint's
+parameters and the advance observer is unused.
 -}
 data AttestedRegistry = AttestedRegistry
     { attestedScripts :: !RegistryScripts
@@ -184,9 +153,15 @@ data AttestedRegistry = AttestedRegistry
     }
     deriving stock (Eq, Show)
 
-{- | Derive the registry of the attested generation from a blueprint that carries
-the two policies. The same terms are refused as 'deriveRegistryScripts' refuses, and a
-blueprint of the deployed generation is refused: it has no change policy to apply.
+{- | Derive the registry created by spending @seed@ from the terms and a blueprint that
+carries the two policies.
+
+Terms the checkpoint validator or the registration observer would refuse for
+every transaction are refused here, one refusal for each precondition they hold
+on an applied parameter: a deposit or a freeze bond below its floor, a
+negative premium, a network that no address header can name. Otherwise a fold
+the application accepts would lock its deposit. A blueprint without the change
+policy is refused: there is none to apply the checkpoint to.
 -}
 deriveAttestedRegistryScripts ::
     RegistryTerms ->
@@ -195,7 +170,7 @@ deriveAttestedRegistryScripts ::
     Either String AttestedRegistry
 deriveAttestedRegistryScripts terms seed blueprint = do
     unless (blueprintIsAttested blueprint) $
-        Left "this blueprint is of the deployed generation: it carries no change policy to apply the checkpoint to"
+        Left "this blueprint carries no change policy to apply the checkpoint to"
     foundation <- deriveFoundation terms seed blueprint
     policies <- case registryMaxEquivocators terms of
         Nothing -> deriveAdvanceAttestation blueprint

@@ -35,6 +35,7 @@ module Cardano.KERI.AID.Application (
     HeldDatum (..),
     configurationParameters,
     configurationRecord,
+    configurationCheckpoint,
     heldDatumData,
 
     -- * The operations of the application
@@ -391,4 +392,12 @@ configurationRecord :: Data -> Maybe (ApplicationParameters, Maybe Natural)
 configurationRecord = \case
     Constr 0 [Constr 0 [I cost, I tip, I process, I 0, I width], _] -> Just (ApplicationParameters cost tip process width, Nothing)
     Constr 2 [Constr 0 [I cost, I tip, I process, I 0, I width], _, I bound] | bound >= 0 -> Just (ApplicationParameters cost tip process width, Just (fromInteger bound))
+    _ -> Nothing
+
+{- | The checkpoint validator a configuration record names: the script credential its datum carries, in either form of the record.
+-}
+configurationCheckpoint :: Data -> Maybe ByteString
+configurationCheckpoint = \case
+    Constr 0 [_, Constr 1 [B checkpoint]] -> Just checkpoint
+    Constr 2 [_, Constr 1 [B checkpoint], I bound] | bound >= 0 -> Just checkpoint
     _ -> Nothing

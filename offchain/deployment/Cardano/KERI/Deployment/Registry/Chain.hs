@@ -88,7 +88,6 @@ import Cardano.KERI.Deployment.Registry (
     RegistryScripts (..),
     RegistryTerms (..),
     deriveAttestedRegistryScripts,
-    deriveRegistryScripts,
  )
 import Cardano.KERI.Deployment.Registry.Files (ReferenceRecord (..), ScriptReference (..))
 import Cardano.KERI.Deployment.Registry.Transaction.Deploy (matchesJointConfiguration)
@@ -333,18 +332,14 @@ termsOfIdentity identity =
         , registryTerminationCarrier = riTerminationCarrier identity
         }
 
-{- | The deployment an identity names, derived from the blueprint of its generation: the attested
-generation's from a blueprint that carries the change policy, the deployed generation's from one that
-does not. The checkpoint validator the identity names is the check that the blueprint is of the identity's
-generation.
+{- | The deployment an identity names, derived from the blueprint that carries the change policy. The
+checkpoint validator the identity names is the check that the blueprint is the identity's.
 -}
 deriveDeployment :: Blueprint -> ReleaseIdentity -> Either Refusal RegistryDeployment
 deriveDeployment blueprint identity = do
     (scripts, policies) <-
         first (DeploymentDisagrees . ("the scripts cannot be derived from the identity: " <>)) $
-            if blueprintIsAttested blueprint
-                then (\attested -> (attestedScripts attested, Just (attestedPolicies attested))) <$> deriveAttestedRegistryScripts terms (riSeed identity) blueprint
-                else (,Nothing) <$> deriveRegistryScripts terms (riSeed identity) blueprint
+            (\attested -> (attestedScripts attested, Just (attestedPolicies attested))) <$> deriveAttestedRegistryScripts terms (riSeed identity) blueprint
     let release = riRelease identity
         application = scriptHashBytes (artifactScriptHash (scriptsApplication scripts))
         disagreements =

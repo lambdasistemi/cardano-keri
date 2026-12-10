@@ -691,8 +691,16 @@ def checkReleaseEconomics : Except String Unit := do
 def intervalJson (x : Interval) : Json :=
   Json.mkObj [("lower", toJson x.lower), ("upper", toJson x.upper)]
 
+/-- An output: its payment credential and ADA, and its stake credential when it has one. -/
 def outputJson (x : ObservedOutput) : Json :=
-  Json.mkObj [("address", toJson (hexOf x.credential)), ("lovelace", toJson x.lovelace)]
+  Json.mkObj ([("address", toJson (hexOf x.credential)), ("lovelace", toJson x.lovelace)] ++
+    (match x.stakingCredential with
+      | some stake => [("stakeCredential", toJson (hexOf stake))]
+      | none => []))
+
+/-- The creation actions a transaction lists. -/
+def creationCount (o : Observation) : Nat :=
+  (o.actions.filter fun a => match a with | .createConfiguration _ _ => true | _ => false).length
 
 def mintJson (o : Observation) : Json :=
   Json.arr (o.assets.mint.map fun (t, q) => Json.mkObj [("policy", toJson (hexOf t.policy)),
@@ -700,13 +708,14 @@ def mintJson (o : Observation) : Json :=
 
 def row (c : Case) : Json :=
   let o := c.observation
-  Json.mkObj [("id", toJson c.id), ("note", toJson c.note), ("kind", toJson c.kind),
+  Json.mkObj ([("id", toJson c.id), ("note", toJson c.note), ("kind", toJson c.kind),
     ("validity", intervalJson o.interval), ("donation", toJson o.donation),
     ("inputs", Json.arr (o.inputs.map outputJson).toArray),
     ("outputs", Json.arr (o.outputs.map outputJson).toArray),
     ("referenced", toJson (o.referenceInputs.length)),
-    ("mint", mintJson o),
-    ("verdict", toJson (verdict c))]
+    ("mint", mintJson o)] ++
+    (if c.kind == "configuration" then [("creations", toJson (creationCount o))] else []) ++
+    [("verdict", toJson (verdict c))])
 
 /-- The approval of an AID, with every byte it is derived from. -/
 def approvalRow (id note aid : String) (deposit : Nat) : Json :=

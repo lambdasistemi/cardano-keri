@@ -113,7 +113,7 @@ registration and its approval.
 | Fifteen compatibility tests | New tests importing KERI and Singular together, over the generated KERI registration vectors | The published interface accepts real KERI values and commits to every field of the registration approval |
 | Sixty-four retained registration tests | The existing KERI registration tests, run unchanged inside the consumer | The legacy KERI registration predicate still compiles and holds next to the Singular package |
 
-Reusing the legacy registration predicate is not the redesigned application. When this experiment was run, the approval policy that Singular's fold consumes did not exist, so no test here shows that KERI and Singular agree on a registration as a whole; the application mint of the source tree (`onchain/lib/cardano_keri/application/`, issues #348 and #350, closed) is that policy. The constitution places the inception check in the controller's booking; the model and the validators still check it at the fold, and issue #559 is the outstanding repair.
+Reusing the legacy registration predicate is not the redesigned application. When this experiment was run, the approval policy that Singular's fold consumes did not exist, so no test here shows that KERI and Singular agree on a registration as a whole; the application mint of the source tree (`onchain/lib/cardano_keri/application/`, issues #348 and #350, closed) is that policy. The constitution places the inception check in the booking, whether the controller or a benefactor books; the model and the validators still check it at the fold, and issue #559 is the outstanding repair.
 
 The 12 October 2026 local probe passed two compatibility tests and the same
 sixty-four registration tests. Those two probe tests were never committed and

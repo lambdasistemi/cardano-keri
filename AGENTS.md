@@ -18,7 +18,8 @@ of this applies to previously merged and released work.
 Roles meet only on the chain (principle XII): no step performed by one role
 may depend on anything another role hands over off chain, and there are no
 layer-two mechanics. Everything the application validates about a request is
-validated when the controller books, by the application mint. The folder is a
+validated at booking, whether the controller or a benefactor books, by the
+application mint. The folder is a
 role of the Singular registry and is completely ignorant of this application;
 `ckeri` wraps Singular's fold with an application adapter and holds no fold
 logic of its own. A premise the model leaves opaque names the transaction and

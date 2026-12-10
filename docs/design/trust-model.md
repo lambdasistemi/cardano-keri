@@ -380,7 +380,7 @@ stateDiagram-v2
   Swept --> [*]: marker burnt, deposit to whoever signs
 ```
 
-At registration the controller's booking transaction mints an inception
+At registration the booking transaction, the controller's or a benefactor's, mints an inception
 attestation for its request. A rotation or freeze requires one fresh token
 named for its own purpose, checkpoint script and input. A depositing
 rotation uses the same advance token as a plain rotation. The spending

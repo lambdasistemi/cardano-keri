@@ -27,11 +27,13 @@ use aiken/collection/dict
 use aiken/collection/list
 use cardano/address.{Script}
 use cardano/assets.{AssetName, PolicyId, quantity_of, tokens}
-use cardano/transaction.{Transaction}
+use cardano/transaction.{OutputReference, Transaction}
 use cardano_keri/application/action.{
   Action, BookRegistration, BookTermination, CreateConfiguration,
 }
-use cardano_keri/application/configuration.{create_configuration}
+use cardano_keri/application/configuration.{
+  create_configuration, opened_registry,
+}
 use cardano_keri/application/registration.{
   book_registration, registration_approval, registration_at,
 }
@@ -41,10 +43,19 @@ use cardano_keri/application/termination.{
 use singular_state/preimage.{configuration_token_name}
 
 /// The asset an action brings into being, when it does.
-fn birth(action: Action, tx: Transaction) -> Option<AssetName> {
+fn birth(
+  state_hash: PolicyId,
+  application_policy: PolicyId,
+  action: Action,
+  tx: Transaction,
+) -> Option<AssetName> {
   when action is {
-    CreateConfiguration { registry, .. } ->
-      Some(configuration_token_name(registry))
+    CreateConfiguration { seed, .. } ->
+      Some(
+        configuration_token_name(
+          opened_registry(state_hash, application_policy, seed),
+        ),
+      )
     BookRegistration { output_index } ->
       when registration_at(tx.outputs, output_index) is {
         Some((_, data)) -> Some(registration_approval(data))
@@ -53,6 +64,19 @@ fn birth(action: Action, tx: Transaction) -> Option<AssetName> {
     BookTermination { registry, key, .. } ->
       Some(termination_approval(registry, key))
   }
+}
+
+/// Model `creationsOf`: the creations of the registry a seed opens.
+fn creations_of(actions: List<Action>, seed: OutputReference) -> Int {
+  list.count(
+    actions,
+    fn(action) {
+      when action is {
+        CreateConfiguration { seed: created, .. } -> created == seed
+        _ -> False
+      }
+    },
+  )
 }
 
 /// Model `bookedOnce`: each booked output is booked once.
@@ -83,26 +107,28 @@ fn action_accepted(
   attestation_policy: PolicyId,
   initial_floor: Int,
   network_id: Int,
-  state_template_hash: ByteArray,
+  state_hash: PolicyId,
   minimum_deposit: Int,
   checkpoint_minimum_ada: Int,
   termination_carrier: Int,
   application_policy: PolicyId,
+  actions: List<Action>,
   tx: Transaction,
   action: Action,
 ) -> Bool {
   when action is {
-    CreateConfiguration { registry, seed, output_index } ->
+    CreateConfiguration { seed, output_index } ->
       when list.at(tx.outputs, output_index) is {
-        Some(output) ->
-          create_configuration(
-            state_template_hash,
-            application_policy,
-            registry,
-            seed,
-            output,
-            tx,
-          )
+        Some(output) -> and {
+            creations_of(actions, seed) == 1,
+            create_configuration(
+              state_hash,
+              application_policy,
+              seed,
+              output,
+              tx,
+            ),
+          }
         None -> False
       }
     BookRegistration { output_index } ->
@@ -184,7 +210,7 @@ pub fn application_mint(
   attestation_policy: PolicyId,
   initial_floor: Int,
   network_id: Int,
-  state_template_hash: ByteArray,
+  state_hash: PolicyId,
   minimum_deposit: Int,
   checkpoint_minimum_ada: Int,
   termination_carrier: Int,
@@ -201,11 +227,12 @@ pub fn application_mint(
           attestation_policy,
           initial_floor,
           network_id,
-          state_template_hash,
+          state_hash,
           minimum_deposit,
           checkpoint_minimum_ada,
           termination_carrier,
           application_policy,
+          actions,
           tx,
           action,
         )
@@ -213,7 +240,10 @@ pub fn application_mint(
     ),
     accounted(
       application_policy,
-      list.filter_map(actions, fn(action) { birth(action, tx) }),
+      list.filter_map(
+        actions,
+        fn(action) { birth(state_hash, application_policy, action, tx) },
+      ),
       tx,
     ),
   }

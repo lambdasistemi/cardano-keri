@@ -37,7 +37,7 @@ use cardano_keri/application/action.{
 }
 use cardano_keri/application/clock.{fold_window, return_window}
 use cardano_keri/application/configuration.{
-  Record, configuration_of, parameters_valid,
+  Record, configuration_of, configuration_unspendable, parameters_valid,
 }
 use cardano_keri/application/held.{
   ApplicationParameters, Registration, RegistrationData, address_of, held_datum,
@@ -334,6 +334,7 @@ pub fn application_spend(
     Some(spent) ->
       when spent.output.address.payment_credential is {
         Script(application_policy) -> and {
+            configuration_unspendable(application_policy, tx.inputs),
             when held_datum(spent.output) is {
               Some(Registration { registration }) ->
                 spend_registration(

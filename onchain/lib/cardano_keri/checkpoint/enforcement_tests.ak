@@ -37,17 +37,17 @@ test wire_binding_accepts_offset_bearing_fixtures() {
   ) == EnforcementBindingValid(vec.fork_witnessed_convict_evidence)
 }
 
-test ee0_rejects_empty_and_over_1024_event_bytes() {
+test ee0_rejects_empty_and_over_2048_event_bytes() {
   let empty = EnforcementEvidence { ..vec.fork_convict_wire, event_bytes: #"" }
   let oversized = EnforcementEvidence {
     ..vec.fork_convict_wire,
     event_bytes: list.foldr(
-      [1, 2, 3, 4, 5],
+      [1, 2, 3, 4, 5, 6],
       #"",
       fn(_, acc) { bytearray.concat(acc, vec.fork_convict_wire.event_bytes) },
     ),
   }
-  expect bytearray.length(oversized.event_bytes) > 1024
+  expect bytearray.length(oversized.event_bytes) > 2048
   bind_enforcement_evidence(vec.fork_convict_tip.cesr_aid, empty) == EnforcementBindingInvalid(
     EE0EventBytesLength,
   ) && bind_enforcement_evidence(vec.fork_convict_tip.cesr_aid, oversized) == EnforcementBindingInvalid(

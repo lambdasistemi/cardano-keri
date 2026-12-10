@@ -13,6 +13,7 @@ module Cardano.KERI.AID.Checkpoint.EventDecoder (
     DecodedEstablishmentEvent (..),
     decodeEstablishmentEvent,
     decodeSaidPreimage,
+    maxEventSize,
 ) where
 
 import Data.ByteString (ByteString)
@@ -35,7 +36,7 @@ data EventVariant
 
 -- | Closed total-parse rejection.
 data EventDecodeError
-    = -- | Length is not in 1–1024.
+    = -- | Length is not in 1–2,048.
       ErrLengthBound
     | -- | Version prefix is not @KERI10JSON......_@.
       ErrVersionPrefix
@@ -107,6 +108,7 @@ decodeEstablishmentEvent ::
 decodeEstablishmentEvent raw = do
     let n = BS.length raw
     checkBound n
+    checkLead n raw
     fields <- parseObject raw
     case fields of
         (vName, vVal, _) : rest
@@ -121,9 +123,26 @@ decodeSaidPreimage ::
 decodeSaidPreimage raw =
     deeSaidPreimage <$> decodeEstablishmentEvent raw
 
+{- | The inclusive upper bound of the size of an establishment event: two BLAKE3 chunks. The twin of the Aiken constant
+@max_event_size@; the generated vectors keep the two equal.
+-}
+maxEventSize :: Int
+maxEventSize = 2048
+
+{- | The two checks the Aiken reader makes before it reads any field, in its order: the version prefix with its six hexadecimal
+digits, and the declared size. A refusal here is the same refusal on both sides.
+-}
+checkLead :: Int -> ByteString -> Either EventDecodeError ()
+checkLead n raw
+    | BS.take 16 raw /= "{\"v\":\"KERI10JSON" = Left ErrVersionPrefix
+    | BS.take 2 (BS.drop 22 raw) /= "_\"" = Left ErrVersionPrefix
+    | otherwise = do
+        size <- parseHex6 (BS.take 6 (BS.drop 16 raw))
+        if size /= n then Left ErrVersionSize else Right ()
+
 checkBound :: Int -> Either EventDecodeError ()
 checkBound n
-    | n >= 1 && n <= 1024 = Right ()
+    | n >= 1 && n <= maxEventSize = Right ()
     | otherwise = Left ErrLengthBound
 
 checkVersion :: Int -> ByteString -> Either EventDecodeError ()

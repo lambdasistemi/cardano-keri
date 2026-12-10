@@ -146,12 +146,12 @@ spec = describe "#351 ckeri registry deploy" $ do
                 -- each landed id is printed, with its step, in the order it landed
                 sequence_
                     [ line `shouldSatisfy` ((renderStep step <> ": " <> txid) `isInfixOf`)
-                    | (step, txid, line) <- zip3 attestedSteps landedIds printed
+                    | (step, txid, line) <- zip3 currentSteps landedIds printed
                     ]
                 -- and before the next transaction is submitted: at the n-th submission n are already printed
                 submissionsSeen <- readIORef printedAtSubmission
-                reverse submissionsSeen `shouldBe` [0 .. length attestedSteps - 1]
-                length (filter (": " `isInfixOf`) printed) `shouldSatisfy` (>= length attestedSteps)
+                reverse submissionsSeen `shouldBe` [0 .. length currentSteps - 1]
+                length (filter (": " `isInfixOf`) printed) `shouldSatisfy` (>= length currentSteps)
                 out `shouldSatisfy` (not . ("credential" `isInfixOf`))
                 out `shouldSatisfy` ("not deployed by this command" `isInfixOf`)
                 err `shouldSatisfy` ("not for mainnet" `isInfixOf`)
@@ -323,11 +323,11 @@ spec = describe "#351 ckeri registry deploy" $ do
                 outcome `shouldBe` (Left (ExitFailure 1) :: Either ExitCode ())
                 chain <- readIORef chainRef
                 let landedIds = reverse (map (T.unpack . renderTransactionId . transactionId) (chainAccepted chain))
-                length landedIds `shouldBe` (length attestedSteps - 1)
+                length landedIds `shouldBe` (length currentSteps - 1)
                 err `shouldSatisfy` (("seed-spent: the registry's seed " <> concat (replicate 32 "a3") <> "#4 was spent before the genesis") `isInfixOf`)
                 sequence_
                     [ err `shouldSatisfy` (("landed: " <> renderStep step <> " " <> txid) `isInfixOf`)
-                    | (step, txid) <- zip attestedSteps landedIds
+                    | (step, txid) <- zip currentSteps landedIds
                     ]
                 err `shouldSatisfy` ("not landed: create-registry" `isInfixOf`)
                 listDirectory directory `shouldBe'` []
@@ -358,3 +358,9 @@ treeOf root = do
                 pure (entry : below)
             )
             entries
+
+{- | The steps of a deployment from the current blueprint: the attested generation's, with the publication of the chunk-certificate
+policy after the proof policy's.
+-}
+currentSteps :: [Step]
+currentSteps = withChunkCertificate attestedSteps

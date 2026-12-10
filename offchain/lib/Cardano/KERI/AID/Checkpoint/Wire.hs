@@ -285,21 +285,23 @@ registrationEvidenceData RegistrationEvidence{..} =
         , signatureListData reWitReceipts
         ]
 
-{- | The hash-proof mint redeemer of an inception: @Constr 0 [event bytes, raw
-@i@]@. The raw identifier is the 32 bytes decoded from the signed @i@ (the
-digest of a self-addressing prefix, the key of a basic one); the proof token is
-named over exactly these two values and recomputed by the booking.
+{- | The hash-proof mint redeemer of an inception of at most 1,024 bytes: @Constr 0
+[event bytes, raw @i@, []]@. The raw identifier is the 32 bytes decoded from the
+signed @i@ (the digest of a self-addressing prefix, the key of a basic one); the
+proof token is named over the first two values and recomputed by the booking.
+The third field holds the claimed chunk values of an event over 1,024 bytes and
+is empty here: one chunk is hashed in the transaction.
 -}
 hashProofMintData :: ByteString -> ByteString -> Data
 hashProofMintData eventBytes rawIdentifier =
-    Constr 0 [B eventBytes, B rawIdentifier]
+    Constr 0 [B eventBytes, B rawIdentifier, List []]
 
-{- | The hash-proof burn redeemer: the two-field shape with empty fields. The burn
+{- | The hash-proof burn redeemer: the three-field shape with empty fields. The burn
 branch reads nothing after the constructor boundary; the booking recomputes
 the name from its own evidence.
 -}
 hashProofBurnData :: Data
-hashProofBurnData = Constr 0 [B "", B ""]
+hashProofBurnData = Constr 0 [B "", B "", List []]
 
 -- | Aiken tuples are Data lists, not record-shaped constructors.
 signatureListData :: [(Int, ByteString)] -> Data

@@ -32,6 +32,7 @@ import Cardano.KERI.AID.Checkpoint.Datum (
     KeyStateView (..),
     Verkey,
  )
+import Cardano.KERI.AID.Checkpoint.EventDecoder (maxEventSize)
 import Cardano.KERI.AID.Checkpoint.EventScan (anchorAfter)
 import Cardano.KERI.AID.Checkpoint.Registration (
     hex6,
@@ -182,7 +183,7 @@ bindEnforcementEvidence ::
     EnforcementEvidence ->
     Either EnforcementBindingError EventEvidence
 bindEnforcementEvidence aid e = do
-    unless (n >= 1 && n <= 1024) (Left EE0EventBytesLength)
+    unless (n >= 1 && n <= maxEventSize) (Left EE0EventBytesLength)
     unless tOk (Left EE1EventTypeMismatch)
     unless dOk (Left EE4SaidMismatch)
     unless iOk (Left EE2AidMismatch)

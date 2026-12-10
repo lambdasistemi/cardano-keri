@@ -20,6 +20,11 @@ module Cardano.KERI.AID.Blake3.Checkpoint (
     blake3Hash,
     blake3Verify,
 
+    -- * Chunk and tree values
+    chunkChainingValue,
+    parentChainingValue,
+    parentRootDigest,
+
     -- * PlutusData types
     CheckpointDatum (..),
     CheckpointRedeemer (..),
@@ -156,6 +161,51 @@ finishFromCheckpoint cvBytes input offset =
 blake3Hash :: ByteString -> ByteString
 blake3Hash input = finishFromCheckpoint initialChainingValue input 0
 
+{- | The chaining value of one chunk of 1 to 1,024 bytes at a chunk counter, as a non-root node of a tree: the last block carries
+the chunk-end flag and no root flag. The 32 bytes a tree combines, in the wire representation.
+-}
+chunkChainingValue :: Word64 -> ByteString -> ByteString
+chunkChainingValue counter input
+    | BS.null input || BS.length input > fromIntegral chunkLenInteger =
+        error "chunkChainingValue: a chunk holds 1 to 1024 bytes"
+    | otherwise = cvToBytes (go (cvFromBytes initialChainingValue) 0)
+  where
+    inputLength = fromIntegral (BS.length input) :: Integer
+    go cv offset
+        | remaining <= blockLenInteger =
+            compressChainingValue
+                cv
+                (blockWordsAt input offset)
+                counter
+                (fromIntegral remaining)
+                (startFlag offset .|. flagChunkEnd)
+        | otherwise =
+            go
+                ( compressChainingValue
+                    cv
+                    (blockWordsAt input offset)
+                    counter
+                    blockLen
+                    (startFlag offset)
+                )
+                (offset + blockLenInteger)
+      where
+        remaining = inputLength - offset
+
+-- | The chaining value of the parent of two child values: a non-root node of a tree.
+parentChainingValue :: ByteString -> ByteString -> ByteString
+parentChainingValue left right =
+    cvToBytes (take 8 (parentOutput flagParent left right))
+
+-- | The digest of the parent of the last two child values: the root of a tree.
+parentRootDigest :: ByteString -> ByteString -> ByteString
+parentRootDigest left right =
+    cvToBytes (take 8 (parentOutput (flagParent .|. flagRoot) left right))
+
+parentOutput :: Word32 -> ByteString -> ByteString -> [Word32]
+parentOutput flags left right =
+    compressOutput (cvFromBytes initialChainingValue) (cvFromBytes left <> cvFromBytes right) 0 blockLen flags
+
 -- | Verify a one-chunk BLAKE3 hash-mode digest.
 blake3Verify :: ByteString -> ByteString -> Bool
 blake3Verify input expected = blake3Hash input == expected
@@ -197,6 +247,9 @@ flagChunkEnd = 2
 
 flagRoot :: Word32
 flagRoot = 8
+
+flagParent :: Word32
+flagParent = 4
 
 startFlag :: Integer -> Word32
 startFlag 0 = flagChunkStart

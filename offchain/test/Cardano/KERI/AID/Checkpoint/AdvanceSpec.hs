@@ -66,6 +66,7 @@ import Cardano.KERI.AID.Checkpoint.Message (
     SpentCheckpoint (..),
     deriveAidAssetName,
  )
+import Cardano.KERI.AID.Checkpoint.PaddedEvent (padAnchor)
 import Cardano.KERI.AID.Checkpoint.Threshold (
     Threshold (..),
     Weight (..),
@@ -395,6 +396,18 @@ eventBindingNegatives =
             refuses _ d q ev = eventBinding d q ev `shouldBe` Left AEEventNotCanonical
         it "the honest rotation is bound" $ \fx ->
             withCase fx "adv_wit_2key" $ \c -> honest c `shouldBe` Right ()
+        it "binds the honest rotation stretched to every size up to the 2,048-byte bound" $ \fx ->
+            withCase fx "adv_wit_2key" $ \c ->
+                mapM_
+                    ( \size ->
+                        eventBinding (acCreated c) (spellingOfView (acCreated c)) (acEvidence c){aeEventBytes = padAnchor size (acRaw c)}
+                            `shouldBe` Right ()
+                    )
+                    [1025, 1500, 2048]
+        it "refuses the honest rotation stretched to 2,049 bytes" $ \fx ->
+            withCase fx "adv_wit_2key" $ \c ->
+                eventBinding (acCreated c) (spellingOfView (acCreated c)) (acEvidence c){aeEventBytes = padAnchor 2049 (acRaw c)}
+                    `shouldBe` Left AEEventNotCanonical
         it "undecodable bytes are not the canonical rotation" $ \fx ->
             withCase fx "adv_wit_2key" $ \c ->
                 refuses c (acCreated c) (spellingOfView (acCreated c)) (acEvidence c){aeEventBytes = "rot"}

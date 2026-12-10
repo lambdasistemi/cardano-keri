@@ -337,8 +337,8 @@ checkReference r = do
     qb64Aid (inceptionDigest export) `shouldBe` TE.encodeUtf8 (refSaid r)
     proofTokenName (reEventBytes evidence) (cdCesrAid datum) `shouldBe` refProofName r
     hashProofMintData (reEventBytes evidence) (cdCesrAid datum)
-        `shouldBe` Constr 0 [B (fst (refMint r)), B (snd (refMint r))]
-    hashProofBurnData `shouldBe` Constr 0 [B "", B ""]
+        `shouldBe` Constr 0 [B (fst (refMint r)), B (snd (refMint r)), List []]
+    hashProofBurnData `shouldBe` Constr 0 [B "", B "", List []]
     registrationEvidenceData evidence
         `shouldBe` Constr
             0

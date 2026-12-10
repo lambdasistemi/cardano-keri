@@ -659,11 +659,17 @@ writerOf deployment session identifier checkpoint@(TxIn creating _) =
                 Just position
                     | (Map.lookup hashProofPolicy minted >>= Map.lookup name) /= Just 1 -> Left "the transaction that made the proof output does not issue its token: the quantity is not +1."
                     | otherwise -> case Map.lookup (ConwayMinting (AsIx (fromIntegral position))) redeemers of
-                        Just (Data (PLC.Constr 0 [PLC.B bytes, PLC.B openedFor]), _)
+                        Just (Data (PLC.Constr 0 (PLC.B bytes : PLC.B openedFor : claimed)), _)
+                            | not (premintShape claimed) -> Left "the opening of the proof has fields beyond the claimed chunk values."
                             | openedFor /= rawIdentifier -> Left "the opening of the proof is of another identifier."
                             | proofTokenName bytes openedFor /= SBS.fromShort shortName -> Left "the opening of the proof does not bind the proof's name."
                             | otherwise -> Right bytes
-                        _ -> Left "the transaction that made the proof output carries no two-field opening."
+                        _ -> Left "the transaction that made the proof output carries no opening of the event and the identifier."
+    -- the third field of the premint redeemer holds the claimed chunk values, empty for an event of one chunk; a premint of an earlier generation has two fields
+    premintShape = \case
+        [] -> True
+        [PLC.List _] -> True
+        _ -> False
     nubBytesText = foldr (\x seen -> if x `elem` seen then seen else x : seen) []
 
 renderLinkTrouble :: Link -> LinkFailure -> String

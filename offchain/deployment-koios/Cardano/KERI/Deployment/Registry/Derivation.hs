@@ -168,6 +168,7 @@ deriveDeployment access blueprint token@(PolicyID statePolicyHash, AssetName tok
                 , ("checkpoint validator", artifactScriptHash (scriptsCheckpoint scripts))
                 , ("state", statePolicyHash)
                 ]
+                    <> [("chunk certificate", artifactScriptHash certificate) | Just certificate <- [observerChunkCertificate (scriptsObservers scripts)]]
                     <> [("fact policy", artifactScriptHash (attestationFact attested)) | Just attested <- [policies]]
                     <> [("change policy", artifactScriptHash (attestationChange attested)) | Just attested <- [policies]]
             templateOutput = fst <$> find (\(_, out) -> rawInlineData out == Just (B (scriptsTemplate scripts))) (Map.toList refs)
@@ -190,6 +191,7 @@ deriveDeployment access blueprint token@(PolicyID statePolicyHash, AssetName tok
             , recordState = ScriptReference (outputReferenceOf (found Map.! "state")) (scriptsStateHash scripts)
             , recordAttestation = published "booking attestation" (artifactScriptHash (scriptsAttestation scripts))
             , recordHashProof = published "hash proof" (artifactScriptHash (observerHashProof (scriptsObservers scripts)))
+            , recordChunkCertificate = published "chunk certificate" . artifactScriptHash <$> observerChunkCertificate (scriptsObservers scripts)
             , recordCheckpoint = published "checkpoint validator" (artifactScriptHash (scriptsCheckpoint scripts))
             , recordFactPolicy = published "fact policy" . artifactScriptHash . attestationFact <$> policies
             , recordChangePolicy = published "change policy" . artifactScriptHash . attestationChange <$> policies

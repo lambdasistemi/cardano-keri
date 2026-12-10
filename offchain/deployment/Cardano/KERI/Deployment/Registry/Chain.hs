@@ -97,6 +97,7 @@ import Cardano.KERI.Deployment.Registry.Transaction.Types (Budgets, BuiltTransac
 import Cardano.KERI.Deployment.Script (
     Blueprint,
     CheckpointTerms (..),
+    Observers (..),
     ScriptArtifact (..),
     blueprintIsAttested,
     mkCageScript,
@@ -459,7 +460,7 @@ not a record of the other.
 -}
 checkRecordGeneration :: RegistryDeployment -> ReferenceRecord -> Either Refusal ()
 checkRecordGeneration deployment record =
-    case (deploymentPolicies deployment, recordFactPolicy record, recordChangePolicy record) of
+    checkCertificate >> case (deploymentPolicies deployment, recordFactPolicy record, recordChangePolicy record) of
         (Nothing, Nothing, Nothing) -> Right ()
         (Just policies, Just fact, Just change)
             | scriptHash fact == hashOf (attestationFact policies) && scriptHash change == hashOf (attestationChange policies) -> Right ()
@@ -468,6 +469,14 @@ checkRecordGeneration deployment record =
         (Just _, _, _) -> Left (DeploymentDisagrees "the blueprint is of the attested generation, and the record names no attestation policies")
   where
     hashOf = scriptHashBytes . artifactScriptHash
+    -- the record names the chunk-certificate policy the blueprint derives, or none when it derives none
+    checkCertificate = case (observerChunkCertificate (scriptsObservers (deploymentScripts deployment)), recordChunkCertificate record) of
+        (Nothing, Nothing) -> Right ()
+        (Just artifact, Just reference)
+            | scriptHash reference == hashOf artifact -> Right ()
+            | otherwise -> Left (DeploymentDisagrees "the record names another chunk-certificate policy than the blueprint derives")
+        (Just _, Nothing) -> Left (DeploymentDisagrees "the blueprint derives a chunk-certificate policy, and the record names none")
+        (Nothing, Just _) -> Left (DeploymentDisagrees "the record names a chunk-certificate policy, and the blueprint derives none")
 
 -- | The input an output reference of a record names.
 txInOfReference :: OutputReference -> TxIn

@@ -32,6 +32,8 @@ module Cardano.KERI.Deployment.Registry.Deploy (
     stepName,
     allSteps,
     attestedSteps,
+    stepsFor,
+    withChunkCertificate,
     Landed (..),
     DeployError (..),
     DeployFailure (..),
@@ -92,6 +94,7 @@ import Cardano.KERI.Deployment.Script (
     Observers (..),
     ScriptArtifact (..),
     blueprintIsAttested,
+    extractCompiledCodeExact,
     mkCageScript,
     scriptHashBytes,
  )
@@ -149,7 +152,7 @@ import Data.IORef (modifyIORef', newIORef, readIORef)
 import Data.List (find, sortOn)
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
-import Data.Maybe (fromMaybe)
+import Data.Maybe (fromMaybe, isJust)
 import Data.Set (Set)
 import Data.Set qualified as Set
 import Data.Text (Text)
@@ -164,6 +167,7 @@ stepName = \case
     PublishApplication -> "publish-application"
     PublishState -> "publish-state-script"
     PublishHashProof -> "publish-hash-proof"
+    PublishChunkCertificate -> "publish-chunk-certificate"
     PublishFactPolicy -> "publish-fact-policy"
     PublishChangePolicy -> "publish-change-policy"
     PublishCheckpoint -> "publish-checkpoint-validator"
@@ -186,6 +190,8 @@ data Step
     | PublishApplication
     | PublishState
     | PublishHashProof
+    | -- | the chunk-certificate policy the hash-proof policy is applied to, of a blueprint that has it
+      PublishChunkCertificate
     | -- | the fact policy of the attested generation
       PublishFactPolicy
     | -- | the change policy of the attested generation
@@ -222,6 +228,21 @@ attestedSteps =
     , PublishCheckpoint
     , CreateRegistry
     ]
+
+-- | The steps of a generation with the publication of the chunk-certificate policy after the hash-proof policy's.
+withChunkCertificate :: [Step] -> [Step]
+withChunkCertificate = concatMap (\step -> if step == PublishHashProof then [step, PublishChunkCertificate] else [step])
+
+{- | The steps the deployment of a blueprint takes, in order: those of its generation, with the publication of the chunk-certificate
+policy after the hash-proof policy when the blueprint has the policy.
+-}
+stepsFor :: Blueprint -> [Step]
+stepsFor blueprint
+    | hasCertificate = withChunkCertificate base
+    | otherwise = base
+  where
+    base = if blueprintIsAttested blueprint then attestedSteps else allSteps
+    hasCertificate = isJust (extractCompiledCodeExact "chunk_certificate.chunk_certificate.mint" blueprint)
 
 -- | A transaction that settled, with what it cost and what it leaves locked.
 data Landed = Landed
@@ -443,7 +464,7 @@ deployRegistry runtime onLanded request = do
                     }
   where
     terms = requestTerms request
-    stepsOf blueprint = if blueprintIsAttested blueprint then attestedSteps else allSteps
+    stepsOf = stepsFor
     transactions = rtTransactions runtime
     network = rtNetwork runtime
     payerAddress' = requestPayer request
@@ -592,6 +613,9 @@ deployRegistry runtime onLanded request = do
                             , mkCageScript (artifactProgram (observerHashProof observers0))
                             , mkCageScript (artifactProgram (scriptsCheckpoint scripts0))
                             ]
+                                <> [ mkCageScript (artifactProgram certificate)
+                                   | Just certificate <- [observerChunkCertificate observers0]
+                                   ]
                                 <> [ mkCageScript (artifactProgram artifact)
                                    | Just attested <- [policies0]
                                    , artifact <- [attestationFact attested, attestationChange attested]
@@ -643,6 +667,10 @@ deployRegistry runtime onLanded request = do
         hashProofIn <-
             publishedScript PublishHashProof $
                 mkCageScript (artifactProgram (observerHashProof observers))
+        certificateIn <-
+            traverse
+                (publishedScript PublishChunkCertificate . mkCageScript . artifactProgram)
+                (observerChunkCertificate observers)
         policyIns <- case policies of
             Nothing -> pure Nothing
             Just attested -> do
@@ -703,6 +731,8 @@ deployRegistry runtime onLanded request = do
                         published attestationIn (artifactScriptHash (scriptsAttestation scripts))
                     , recordHashProof =
                         published hashProofIn (artifactScriptHash (observerHashProof observers))
+                    , recordChunkCertificate =
+                        published <$> certificateIn <*> (artifactScriptHash <$> observerChunkCertificate observers)
                     , recordCheckpoint =
                         published checkpointIn (artifactScriptHash (scriptsCheckpoint scripts))
                     , recordFactPolicy =

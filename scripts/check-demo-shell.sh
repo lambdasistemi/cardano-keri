@@ -362,6 +362,32 @@ changed_copy copy13 '/demo-hook-begin/,/demo-hook-end/d; /^ *postHook = "export 
 failure=$(new_form_probe "path:$work/copy13?dir=offchain#demo")
 [ -z "$failure" ] || die "probe 8: without postHook and shellHook the new form failed, so it depends on a hook: $failure"
 echo "probe 8b: with the postHook and shellHook of the devShell removed the new form gives the same result"
+# probe 8c: with a socket on standard input. A call made by an agent tool or a remote shell has one, and the bash of nixpkgs then takes the call for one of rshd or sshd and reads
+# /etc/bashrc, which sets the login PATH: the cause of the "ckeri: command not found" of the demo shell, in the nix develop shell and in this form alike. The package's bash is started with
+# --norc, which keeps it from doing so. The socket is made by perl (a tool of the check).
+cat >"$work/socket-stdin.pl" <<'PERL'
+use Socket;
+socketpair(my $a, my $b, AF_UNIX, SOCK_STREAM, 0) or die "socketpair: $!";
+open(STDIN, "<&", $b) or die "stdin: $!";
+exec @ARGV or die "exec: $!";
+PERL
+socket_path() { # socket_path FLAKE-REFERENCE nix-shell|nix-develop: the PATH a `bash -c` finds inside the entry when standard input is a socket
+  if [ "$2" = nix-develop ]; then
+    perl "$work/socket-stdin.pl" nix develop --quiet --no-write-lock-file --ignore-environment --keep HOME --keep TERM "$1" --command bash -c 'printf "%s" "$PATH"' 2>/dev/null
+  else
+    perl "$work/socket-stdin.pl" "${shell_form[@]}" "$1" --command bash -c 'printf "%s" "$PATH"' 2>/dev/null
+  fi
+}
+for kind in nix-shell nix-develop; do
+  seen=$(socket_path "git+file://$repo?dir=offchain#demo" "$kind")
+  [[ $seen == /nix/store/*-ckeri-demo-bin/bin ]] || die "probe 8c: with a socket on standard input the PATH inside the $kind entry is '$seen', not the package's"
+done
+echo "probe 8c: with a socket on standard input the PATH inside the nix shell entry and the nix develop entry is the package's"
+# control 18: a package whose bash is the plain one of nixpkgs has the login PATH instead
+changed_copy copy18 's|ln -s \${demoBash}/bin/bash \$out/bin/bash|ln -s ${pkgs.bashInteractive}/bin/bash $out/bin/bash|' "the bash of the package"
+seen=$(socket_path "path:$work/copy18?dir=offchain#demo" nix-shell)
+[[ $seen != /nix/store/*-ckeri-demo-bin/bin ]] || die "control: a package with the plain bash had the package's PATH with a socket on standard input ('$seen'), so probe 8c cannot fail"
+echo "control 18: a package with the plain bash of nixpkgs has this PATH with a socket on standard input: ${seen:0:80}"
 
 # ---- probe 9: the blueprint a ckeri command without --blueprint uses is the current build's
 # by content hash: the default the package's ckeri names, read from inside the form with cat, hashed here; by behaviour: a registry deploy line that reaches the blueprint is refused on the

@@ -2138,6 +2138,12 @@
                 export CKERI_BLUEPRINT="''${CKERI_BLUEPRINT:-${demoBlueprint}}"
                 exec ${e2eWiring.ckeriRunner}/bin/ckeri "$@"
               '';
+              # The bash of nixpkgs reads /etc/bashrc, which sets the login PATH, when a `bash -c` finds a socket on its standard input (it takes the call for one of rshd or sshd;
+              # an agent tool or a remote shell gives it one): the demo PATH is then replaced and a command is not found. --norc keeps it from doing that; the wrapper is a binary, because
+              # a script would run under that same bash before it could pass the flag.
+              demoBash = pkgs.runCommand "ckeri-demo-bash" {
+                nativeBuildInputs = [ pkgs.makeBinaryWrapper ];
+              } "makeBinaryWrapper ${pkgs.bashInteractive}/bin/bash $out/bin/bash --add-flags --norc";
             in pkgs.runCommand "ckeri-demo-bin" { } ''
               mkdir -p $out/bin
               ln -s ${demoCkeri} $out/bin/ckeri
@@ -2153,7 +2159,7 @@
               ln -s ${pkgs.coreutils}/bin/cat $out/bin/cat
               ln -s ${pkgs.coreutils}/bin/ls $out/bin/ls
               ln -s ${pkgs.coreutils}/bin/sleep $out/bin/sleep
-              ln -s ${pkgs.bashInteractive}/bin/bash $out/bin/bash
+              ln -s ${demoBash}/bin/bash $out/bin/bash
               # nix develop's own entry script makes its build directory and removes it on exit; the runbook calls neither
               ln -s ${pkgs.coreutils}/bin/mktemp $out/bin/mktemp
               ln -s ${pkgs.coreutils}/bin/rm $out/bin/rm

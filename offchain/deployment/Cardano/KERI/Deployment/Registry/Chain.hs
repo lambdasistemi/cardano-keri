@@ -75,8 +75,7 @@ module Cardano.KERI.Deployment.Registry.Chain (
 ) where
 
 import Cardano.Crypto.Hash (hashFromBytes)
-import Cardano.KERI.AID.Application (OutputReference (..), stateTokenName)
-import Cardano.KERI.AID.Application.StateTemplate (stateTemplate)
+import Cardano.KERI.AID.Application (OutputReference (..), RegistryIdentity (..))
 import Cardano.KERI.AID.Checkpoint.Datum (QualifiedIdentity (..))
 import Cardano.KERI.AID.Consumer (Release (..))
 import Cardano.KERI.AID.Release (ReleaseIdentity (..))
@@ -93,7 +92,7 @@ import Cardano.KERI.Deployment.Registry (
  )
 import Cardano.KERI.Deployment.Registry.Files (ReferenceRecord (..), ScriptReference (..))
 import Cardano.KERI.Deployment.Registry.Transaction.Deploy (matchesJointConfiguration)
-import Cardano.KERI.Deployment.Registry.Transaction.Types (Budgets, BuiltTransaction, FundingRules, Payer (..), RegistryDeployment (..), RegistryReferences (..), RegistryTransactionError, ValidityPlan (..), stateAddress, statePolicyId)
+import Cardano.KERI.Deployment.Registry.Transaction.Types (Budgets, BuiltTransaction, FundingRules, Payer (..), RegistryDeployment (..), RegistryReferences (..), RegistryTransactionError, ValidityPlan (..), registryOf, stateAddress, statePolicyId)
 import Cardano.KERI.Deployment.Script (
     Blueprint,
     CheckpointTerms (..),
@@ -344,8 +343,8 @@ deriveDeployment blueprint identity = do
     (scripts, policies) <-
         first (DeploymentDisagrees . ("the scripts cannot be derived from the identity: " <>)) $
             if blueprintIsAttested blueprint
-                then (\attested -> (attestedScripts attested, Just (attestedPolicies attested))) <$> deriveAttestedRegistryScripts stateTemplate terms (riSeed identity) blueprint
-                else (,Nothing) <$> deriveRegistryScripts stateTemplate terms (riSeed identity) blueprint
+                then (\attested -> (attestedScripts attested, Just (attestedPolicies attested))) <$> deriveAttestedRegistryScripts terms (riSeed identity) blueprint
+                else (,Nothing) <$> deriveRegistryScripts terms (riSeed identity) blueprint
     let release = riRelease identity
         application = scriptHashBytes (artifactScriptHash (scriptsApplication scripts))
         disagreements =
@@ -482,7 +481,7 @@ findStateOutput rt deployment = do
     pure (find (holdsStateToken . snd) candidates)
   where
     policy = statePolicyId deployment
-    name = AssetName (SBS.toShort (stateTokenName (scriptsSeed (deploymentScripts deployment))))
+    name = AssetName (SBS.toShort (registryName (registryOf deployment)))
     holdsStateToken out = case out ^. valueTxOutL of
         MaryValue _ (MultiAsset assets) -> (Map.lookup policy assets >>= Map.lookup name) == Just 1
 

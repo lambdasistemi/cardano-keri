@@ -64,7 +64,6 @@ library
 
   exposed-modules:
     Cardano.KERI.AID.Application
-    Cardano.KERI.AID.Application.StateTemplate
     Cardano.KERI.AID.Blake3.Checkpoint
     Cardano.KERI.AID.Cage.Sign
     Cardano.KERI.AID.Cage.Types

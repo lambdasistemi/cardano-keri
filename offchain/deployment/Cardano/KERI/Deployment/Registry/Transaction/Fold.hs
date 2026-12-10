@@ -18,6 +18,7 @@ import Cardano.KERI.AID.Application (
     ApplicationParameters (..),
     Change (..),
     RegistrationData (..),
+    RegistryIdentity (..),
     SpendAction (..),
     StateMint (..),
     activeLeaf,
@@ -26,7 +27,6 @@ import Cardano.KERI.AID.Application (
     stateDatumData,
     stateMintData,
     stateSpendData,
-    stateTokenName,
     terminalLeaf,
  )
 import Cardano.KERI.AID.Checkpoint.Wire (asPlcData)
@@ -46,6 +46,7 @@ import Cardano.KERI.Deployment.Registry.Transaction.Balance (
     tokenValue,
  )
 import Cardano.KERI.Deployment.Registry.Transaction.Registration (approval, deliveredHolding)
+import Cardano.KERI.Deployment.Script (scriptHashBytes)
 import Cardano.KERI.Deployment.Registry.Transaction.Types (
     Budgets,
     BuiltTransaction,
@@ -54,6 +55,7 @@ import Cardano.KERI.Deployment.Registry.Transaction.Types (
     RegistryReferences (..),
     RegistryTransactionError (..),
     ValidityPlan (..),
+    applicationHash,
     applicationPolicyId,
     outputReferenceOf,
     parametersOf,
@@ -140,7 +142,7 @@ foldRegistration parameters deployment references plan budgets = do
             (stateAddress deployment)
             ( MaryValue
                 (stateOutBefore ^. coinTxOutL)
-                (tokenValue (statePolicyId deployment) (stateTokenName (seedOf deployment)) 1)
+                (tokenValue (statePolicyId deployment) (registryName (registryOf deployment)) 1)
             )
             & datumTxOutL .~ mkInlineDatum (stateDatumData newRoot)
     cost = registrationCost (parametersOf deployment)
@@ -167,6 +169,7 @@ foldRegistration parameters deployment references plan budgets = do
                     ( ConwaySpending (AsIx (spendingIndex stateIn inputs))
                     , stateSpendData
                         (seedOf deployment)
+                        (scriptHashBytes (applicationHash deployment))
                         [ Register
                             { changeRequest = outputReferenceOf requestIn
                             , changeKey = key

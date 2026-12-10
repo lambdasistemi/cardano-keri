@@ -7,7 +7,7 @@ Module      : Cardano.KERI.Deployment.Registry.Deploy
 Description : Create a fresh registry on a network, step by step
 
 A deployment is a fixed sequence of transactions paid by one wallet: publish the
-state template and the five scripts a booking reads by reference (the booking
+five scripts a booking reads by reference (the booking
 attestation policy, which comes before the application it is a parameter of, the
 application, the state script, the hash-proof policy and the checkpoint
 validator), then create the registry from a seed. No stake credential is
@@ -55,12 +55,10 @@ import Cardano.KERI.AID.Application (
     OutputReference (..),
     configurationTokenName,
  )
-import Cardano.KERI.AID.Application.StateTemplate (stateTemplate)
 import Cardano.KERI.AID.Checkpoint.FreezeBond (freezeBondValid)
 import Cardano.KERI.AID.Checkpoint.Registration (validRegistrationDeposit)
 import Cardano.KERI.AID.Checkpoint.Value (checkpointMinAda)
 import Cardano.KERI.AID.Consumer (Release (..))
-import Cardano.KERI.AID.E2E.Datum (mkInlineDatum)
 import Cardano.KERI.AID.Release (ReleaseIdentity (..))
 import Cardano.KERI.Deployment.AdvanceAttestationScripts (AdvanceAttestation (..))
 import Cardano.KERI.Deployment.Registry (
@@ -84,7 +82,7 @@ import Cardano.KERI.Deployment.Registry.Files (
  )
 import Cardano.KERI.Deployment.Registry.Transaction.Balance (isFundable, isPlainFunding)
 import Cardano.KERI.Deployment.Registry.Transaction.Checkpoint (premiumOutputMinimum)
-import Cardano.KERI.Deployment.Registry.Transaction.Deploy (createConfiguration, publishReferenceScript, publishTemplate, publishTemplateAndSeed)
+import Cardano.KERI.Deployment.Registry.Transaction.Deploy (createConfiguration, publishReferenceScript, publishReferenceScriptAndSeed)
 import Cardano.KERI.Deployment.Registry.Transaction.Types (FundingRules, Payer (..), RegistryDeployment (..), RegistryTransactionError (..), applicationPolicyId, outputReferenceOf)
 import Cardano.KERI.Deployment.Script (
     Blueprint,
@@ -113,7 +111,6 @@ import Cardano.Ledger.Api.Tx.Body (
 import Cardano.Ledger.Api.Tx.Out (
     TxOut,
     coinTxOutL,
-    datumTxOutL,
     getMinCoinTxOut,
     mkBasicTxOut,
     referenceScriptTxOutL,
@@ -154,12 +151,10 @@ import Data.Set (Set)
 import Data.Set qualified as Set
 import Data.Text (Text)
 import Lens.Micro ((&), (.~), (^.))
-import PlutusCore.Data (Data (..))
 
 -- | The journal step a transaction of the deployment is named for: what the command prints and Singular's journal records.
 stepName :: Step -> Text
 stepName = \case
-    PublishTemplate -> "publish-state-template"
     PublishAttestation -> "publish-booking-attestation"
     PublishApplication -> "publish-application"
     PublishState -> "publish-state-script"
@@ -181,8 +176,7 @@ data DeployRequest = DeployRequest
 
 -- | The transactions of a deployment, in the order they are submitted.
 data Step
-    = PublishTemplate
-    | PublishAttestation
+    = PublishAttestation
     | PublishApplication
     | PublishState
     | PublishHashProof
@@ -197,8 +191,7 @@ data Step
 -- | Every step of the deployed generation, in order.
 allSteps :: [Step]
 allSteps =
-    [ PublishTemplate
-    , PublishAttestation
+    [ PublishAttestation
     , PublishApplication
     , PublishState
     , PublishHashProof
@@ -212,8 +205,7 @@ stake credential, withdraws or certifies anything.
 -}
 attestedSteps :: [Step]
 attestedSteps =
-    [ PublishTemplate
-    , PublishAttestation
+    [ PublishAttestation
     , PublishApplication
     , PublishState
     , PublishHashProof
@@ -563,7 +555,7 @@ deployRegistry runtime onLanded request = do
         wallet0 <- onNode Nothing (rtUtxosAt runtime payerAddress')
         (candidate, _) <- maybe (stop Nothing NoSeedOutput) pure (chooseSeed (rtFunding runtime) wallet0)
         -- a wallet whose only output of lovelace alone is the seed candidate has nothing to pay the publications
-        -- with once the seed is set aside: the publication of the template then makes the seed, as public
+        -- with once the seed is set aside: the first publication then makes the seed, as public
         -- Singular's chained seed does, and the registry is created from it
         let chained = null [ref | (ref, out) <- wallet0, ref /= candidate, isFundable out]
         -- the generation is the blueprint's: the attested one derives the two policies and a checkpoint that
@@ -573,8 +565,8 @@ deployRegistry runtime onLanded request = do
                     (stop Nothing . ScriptsRefused)
                     pure
                     ( if blueprintIsAttested (requestBlueprint request)
-                        then (\attested -> (attestedScripts attested, Just (attestedPolicies attested))) <$> deriveAttestedRegistryScripts stateTemplate terms (outputReferenceOf seed) (requestBlueprint request)
-                        else (,Nothing) <$> deriveRegistryScripts stateTemplate terms (outputReferenceOf seed) (requestBlueprint request)
+                        then (\attested -> (attestedScripts attested, Just (attestedPolicies attested))) <$> deriveAttestedRegistryScripts terms (outputReferenceOf seed) (requestBlueprint request)
+                        else (,Nothing) <$> deriveRegistryScripts terms (outputReferenceOf seed) (requestBlueprint request)
                     )
         (scripts0, policies0) <- derivedFor candidate
         let observers0 = scriptsObservers scripts0
@@ -583,42 +575,44 @@ deployRegistry runtime onLanded request = do
         -- less than the six published outputs must hold, nothing is submitted
         checkParams <- onNode Nothing (trQueryProtocolParams transactions)
         let holders =
-                templateHolder payerAddress' (scriptsTemplate scripts0)
-                    : [ scriptHolder payerAddress' script
-                      | script <-
-                            [ mkCageScript (artifactProgram (scriptsAttestation scripts0))
-                            , mkCageScript (artifactProgram (scriptsApplication scripts0))
-                            , mkCageScript (scriptsStateProgram scripts0)
-                            , mkCageScript (artifactProgram (observerHashProof observers0))
-                            , mkCageScript (artifactProgram (scriptsCheckpoint scripts0))
-                            ]
-                                <> [ mkCageScript (artifactProgram artifact)
-                                   | Just attested <- [policies0]
-                                   , artifact <- [attestationFact attested, attestationChange attested]
-                                   ]
-                      ]
+                [ scriptHolder payerAddress' script
+                | script <-
+                    [ mkCageScript (artifactProgram (scriptsAttestation scripts0))
+                    , mkCageScript (artifactProgram (scriptsApplication scripts0))
+                    , mkCageScript (scriptsStateProgram scripts0)
+                    , mkCageScript (artifactProgram (observerHashProof observers0))
+                    , mkCageScript (artifactProgram (scriptsCheckpoint scripts0))
+                    ]
+                        <> [ mkCageScript (artifactProgram artifact)
+                           | Just attested <- [policies0]
+                           , artifact <- [attestationFact attested, attestationChange attested]
+                           ]
+                ]
             needed = sum [fromMaybe (minimumHolding checkParams holder) lovelace | holder <- holders]
             held
                 | chained = sum [coinOf out | (_, out) <- wallet0, isFundable out] - seedMinimumLovelace
                 | otherwise = sum [coinOf out | (ref, out) <- wallet0, ref /= candidate, isFundable out]
         when (held < needed) $
             stop Nothing (FundsBelowRequirement needed held)
-        let templateLovelace params =
-                Coin (fromMaybe (minimumHolding params (templateHolder payerAddress' (scriptsTemplate scripts0))) lovelace)
-        (templateIn, seedIn) <-
+        let attestationScript = mkCageScript (artifactProgram (scriptsAttestation scripts0))
+        (attestationIn, seedIn) <-
             if chained
                 then do
                     published <-
-                        publication landedRef [] PublishTemplate $ \params payer end ->
-                            publishTemplateAndSeed end params payer (templateLovelace params) (Coin seedMinimumLovelace) (scriptsTemplate scripts0)
+                        publication landedRef [] PublishAttestation $ \params payer end ->
+                            publishReferenceScriptAndSeed
+                                end
+                                params
+                                payer
+                                (Coin (fromMaybe (minimumHolding params (scriptHolder payerAddress' attestationScript)) lovelace))
+                                (Coin seedMinimumLovelace)
+                                attestationScript
                     pure (published, case published of TxIn created _ -> TxIn created (TxIx 1))
                 else do
-                    templateIn <-
-                        publication landedRef [candidate] PublishTemplate $ \params payer end ->
-                            publishTemplate end params payer (templateLovelace params) (scriptsTemplate scripts0)
-                    pure (templateIn, candidate)
+                    published <- publishScript landedRef [candidate] lovelace PublishAttestation attestationScript
+                    pure (published, candidate)
         -- The protected change policy is applied to the registry identity,
-        -- which becomes known when the template transaction creates its seed.
+        -- which becomes known when the first publication creates its seed.
         -- Its provisional hash was used only to size the funding requirement.
         let seedIndependentPolicies = fmap $ \attested ->
                 ( artifactScriptHash (attestationFact attested)
@@ -628,13 +622,10 @@ deployRegistry runtime onLanded request = do
                 )
         (scripts, policies) <- if chained then derivedFor seedIn else pure (scripts0, policies0)
         unless (seedFreeHashes scripts == seedFreeHashes scripts0 && seedIndependentPolicies policies == seedIndependentPolicies policies0) $
-            stop (Just PublishTemplate) (ScriptsRefused "the scripts the first publications carry depend on the seed")
+            stop (Just PublishAttestation) (ScriptsRefused "the scripts the first publications carry depend on the seed")
         let deployment = RegistryDeployment network terms scripts policies
             observers = scriptsObservers scripts
             publishedScript = publishScript landedRef [seedIn] lovelace
-        attestationIn <-
-            publishedScript PublishAttestation $
-                mkCageScript (artifactProgram (scriptsAttestation scripts))
         applicationIn <-
             publishedScript PublishApplication $
                 mkCageScript (artifactProgram (scriptsApplication scripts))
@@ -657,7 +648,7 @@ deployRegistry runtime onLanded request = do
             onNode (Just CreateRegistry) $
                 rtOutputs
                     runtime
-                    (Set.fromList [seedIn, templateIn, applicationIn, stateIn])
+                    (Set.fromList [seedIn, applicationIn, stateIn])
         seedOut <-
             maybe
                 (stop (Just CreateRegistry) (SeedSpent (outputReferenceOf seedIn)))
@@ -671,7 +662,7 @@ deployRegistry runtime onLanded request = do
                         (pure . (,) ref)
                         (Map.lookup ref found)
                 )
-                [templateIn, applicationIn, stateIn]
+                [applicationIn, stateIn]
         genesisTx <-
             budgeted landedRef [seedIn] CreateRegistry $ \params funds budgets end ->
                 createConfiguration
@@ -694,7 +685,6 @@ deployRegistry runtime onLanded request = do
             record =
                 ReferenceRecord
                     { recordNetwork = discriminator
-                    , recordTemplate = outputReferenceOf templateIn
                     , recordApplication =
                         published applicationIn (artifactScriptHash (scriptsApplication scripts))
                     , recordState =
@@ -768,11 +758,6 @@ scriptHolder :: Addr -> Script ConwayEra -> TxOut ConwayEra
 scriptHolder address script =
     mkBasicTxOut address (inject (Coin 0)) & referenceScriptTxOutL .~ SJust script
 
--- | The output that holds the state template as its inline datum.
-templateHolder :: Addr -> ByteString -> TxOut ConwayEra
-templateHolder address template =
-    mkBasicTxOut address (inject (Coin 0)) & datumTxOutL .~ mkInlineDatum (B template)
-
 {- | The least lovelace the ledger lets an output like this one hold: its
 minimum, found again for the size the minimum itself makes it.
 -}
@@ -819,10 +804,9 @@ lockedBy tx =
 {- | What the scripts published before the seed is known are, by their hashes: the registry the seed names
 reaches none of them.
 -}
-seedFreeHashes :: RegistryScripts -> (ByteString, ScriptHash, ScriptHash, ByteString, ScriptHash)
+seedFreeHashes :: RegistryScripts -> (ScriptHash, ScriptHash, ByteString, ScriptHash)
 seedFreeHashes scripts =
-    ( scriptsTemplate scripts
-    , artifactScriptHash (scriptsAttestation scripts)
+    ( artifactScriptHash (scriptsAttestation scripts)
     , artifactScriptHash (scriptsApplication scripts)
     , scriptsStateHash scripts
     , artifactScriptHash (observerHashProof (scriptsObservers scripts))

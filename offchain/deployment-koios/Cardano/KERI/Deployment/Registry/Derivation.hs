@@ -6,11 +6,11 @@
 Module      : Cardano.KERI.Deployment.Registry.Derivation
 Description : The deployment of a registry, derived from its state token and the chain
 
-A role that did not deploy a registry names it as Singular names one, by its state token, and reads the rest from public chain state: the
-creating transaction of the token (Singular's mint record, the spent inputs of which hold the seed the token's name was made from), that
-transaction's body (its reference inputs are the template, the application and the state script; its outputs hold the registry state and the
-configuration record, whose datum gives the application parameters), the terms the release fixes, and the other published scripts by the hash of
-the script each carries. The release identity and the reference record are built in memory, the same values the two files held.
+A role that did not deploy a registry names it as Singular names one, by its state token, and reads the rest from public chain state by asset, as
+Singular's reader does: the registry's locator (its datum gives the seed and the application the token's name opens), the application's configuration
+record (from the locator's transaction, at the application's address, its datum gives the application parameters), the terms the release fixes, and the
+published scripts by the hash of the script each carries; the reference inputs of the transaction that created the registry are read for nothing
+else. The release identity and the reference record are built in memory, the same values the two files held.
 
 Everything is read through 'DerivationAccess', so that the same derivation runs over the live provider and over recorded answers, and a refusal is
 a value produced by what the chain says, before any transaction is built or sent.
@@ -24,9 +24,8 @@ module Cardano.KERI.Deployment.Registry.Derivation (
     koiosDerivationAccess,
 ) where
 
-import Cardano.Crypto.Hash (hashToBytes)
-import Cardano.KERI.AID.Application (configurationRecord, stateTokenName)
-import Cardano.KERI.AID.Application.StateTemplate (stateTemplate)
+import Cardano.Crypto.Hash (hashFromBytes, hashToBytes)
+import Cardano.KERI.AID.Application (configurationRecord, configurationTokenName, locatorTokenName, stateTokenName, RegistryIdentity (..))
 import Cardano.KERI.AID.E2E.Datum (rawInlineData)
 import Cardano.KERI.AID.Release (ReleaseIdentity)
 import Cardano.KERI.Deployment.AdvanceAttestationScripts (AdvanceAttestation (..))
@@ -38,53 +37,50 @@ import Cardano.KERI.Deployment.Registry (
     deriveAttestedRegistryScripts,
     deriveRegistryScripts,
  )
-import Cardano.KERI.Deployment.Registry.Chain (RegistryRuntime (..))
 import Cardano.KERI.Deployment.Registry.Deploy (releaseIdentityOf)
 import Cardano.KERI.Deployment.Registry.Files (ReferenceRecord (..), ScriptReference (..))
 import Cardano.KERI.Deployment.Registry.Transaction.Types (outputReferenceOf)
 import Cardano.KERI.Deployment.ReleaseTerms (releaseCheckpointTerms, releaseMinimumAda, releaseTerminationCarrier)
 import Cardano.KERI.Deployment.Script (Blueprint, CheckpointTerms (..), Observers (..), ScriptArtifact (..), blueprintIsAttested, scriptHashBytes)
-import Cardano.Ledger.Api.Tx (bodyTxL)
-import Cardano.Ledger.Api.Tx.Body (outputsTxBodyL, referenceInputsTxBodyL)
-import Cardano.Ledger.Api.Tx.Out (TxOut, referenceScriptTxOutL)
+import Cardano.Ledger.Address (Addr (..))
+import Cardano.Ledger.Api.Tx.Out (TxOut, addrTxOutL, referenceScriptTxOutL, valueTxOutL)
+import Cardano.Ledger.Credential (Credential (..), StakeReference (..))
 import Cardano.Ledger.BaseTypes (StrictMaybe (..), TxIx (..))
 import Cardano.Ledger.Conway (ConwayEra)
 import Cardano.Ledger.Core (hashScript)
-import Cardano.Ledger.Hashes (ScriptHash, extractHash)
-import Cardano.Ledger.Mary.Value (AssetName (..), PolicyID (..))
+import Cardano.Ledger.Hashes (ScriptHash (..), extractHash)
+import Cardano.Ledger.Mary.Value (AssetName (..), MaryValue (..), MultiAsset (..), PolicyID (..))
 import Cardano.Ledger.TxIn (TxId (..), TxIn (..))
-import Cardano.Node.Client.Ledger (ConwayTx)
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
 import Data.ByteString.Short qualified as SBS
-import Data.Foldable (toList)
-import Data.List (find, sortOn)
+import Data.List (sortOn)
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (isJust, listToMaybe)
-import Data.Set qualified as Set
+import Control.Monad (guard)
 import Lens.Micro ((^.))
 import Numeric.Natural (Natural)
-import PlutusCore.Data (Data (..))
 import Singular.Registry.Evidence (Evidenced (..), NoWitness)
-import Singular.Registry.LedgerProvider (Asset, MintRecord (..), OutputQuery (..), ReadFailure, Session (..))
+import Singular.Registry.LedgerProvider (Asset, OutputQuery (..), ReadFailure, Session (..))
+import Singular.State.Records (decodeLocatorDatum)
 
-{- | What the derivation asks the chain, each question one public read: Singular's mint record of an asset, a transaction by its identifier
-(Singular's Koios client), the live outputs under references, and the live outputs that carry a reference script.
+{- | What the derivation asks the chain, each question one public read: the live outputs that hold an asset, and the live outputs that carry a reference script.
 -}
 data DerivationAccess = DerivationAccess
-    { daMintRecord :: Asset -> IO (Maybe MintRecord)
-    , daTransaction :: TxId -> IO (Maybe ConwayTx)
-    , daOutputs :: [TxIn] -> IO (Map TxIn (TxOut ConwayEra))
+    { daHolding :: Asset -> IO [(TxIn, TxOut ConwayEra)]
     , daCarrying :: ScriptHash -> IO [(TxIn, TxOut ConwayEra)]
     }
 
 -- | Why a registry's deployment cannot be derived, before anything is built.
 data DerivationRefusal
-    = -- | the chain does not resolve the token: no mint record, no input that made its name, no creating transaction or no configuration record
+    = -- | the chain does not resolve the token: no locator or no configuration record
       RegistryUnresolved String
     | -- | the registry is not of the generation of the blueprint: the state policy the blueprint, the terms and the seed give (first: the blueprint's own reason when it cannot build a registry with the chain's witness fault bound, the second) is not the token's (third)
       RegistryPredatesAttestation (Either String ByteString) (Maybe Natural) ByteString
+    | -- | what the chain shows is not a registry of this application: the locator does not open the token's name, or records another application than
+      -- the blueprint and the configuration record give, or the configuration record is not from the locator's transaction or not at the application's address
+      RegistryRefused String
     | -- | a published output of the deployment is not found, or is not the script it must be
       ReferenceMissing String
     deriving stock (Eq, Show)
@@ -104,29 +100,50 @@ renderDerivationRefusal = \case
             <> " while the token's state policy is "
             <> hex expected
             <> ". Either that blueprint is not the one this registry was deployed with (pass the matching one with --blueprint), or the registry was deployed by another release, which this version does not act on. Nothing was built or sent."
+    RegistryRefused why -> "registry-refused: " <> why
     ReferenceMissing why -> "reference-missing: " <> why
 
--- | The release identity and the reference record of the registry the token names, from the blueprint and what the chain says.
+{- | The release identity and the reference record of the registry the token names, from the blueprint and what the chain says. The chain is read
+by asset, in the order Singular's reader reads it: the locator, then the configuration record (it must come from the locator's transaction and sit
+at the application's address), then the scripts published for the registry.
+-}
 deriveDeployment :: DerivationAccess -> Blueprint -> Asset -> IO (Either DerivationRefusal (ReleaseIdentity, ReferenceRecord))
-deriveDeployment access blueprint token@(PolicyID statePolicyHash, AssetName tokenName) = do
-    minted <- daMintRecord access token
-    case minted of
-        Nothing -> pure (Left (RegistryUnresolved "the chain holds no mint record of the state token"))
-        Just record -> case [input | input <- mintSpentInputs record, stateTokenName (outputReferenceOf input) == SBS.fromShort tokenName] of
-            [] -> pure (Left (RegistryUnresolved "no input of the transaction that minted the token is the seed its name was made from"))
-            seedInput : _ -> do
-                created <- daTransaction access (mintTransaction record)
-                case created of
-                    Nothing -> pure (Left (RegistryUnresolved "the chain holds no transaction that minted the token"))
-                    Just genesis -> from genesis (mintTransaction record) seedInput
+deriveDeployment access blueprint (PolicyID statePolicyHash, AssetName tokenName) = do
+    locators <- daHolding access (PolicyID statePolicyHash, AssetName (SBS.toShort (locatorTokenName registry)))
+    case locators of
+        [] -> pure (Left (RegistryUnresolved "no output holds the registry's locator"))
+        _ : _ : _ -> pure (Left (RegistryUnresolved "more than one output holds the registry's locator"))
+        [(TxIn genesisId _, locator)] -> case recognizedLocator locator of
+            Nothing -> pure (Left (RegistryUnresolved "the output that holds the locator is not a locator: it is not the state script's, unstaked, holding only the locator token, with a locator datum"))
+            Just (seed, application)
+                | stateTokenName (outputReferenceOf seed) application /= SBS.fromShort tokenName ->
+                    pure (Left (RegistryRefused "the locator's seed and application do not open the token's name"))
+                | otherwise -> do
+                    configurations <- daHolding access (applicationPolicy application, AssetName (SBS.toShort (configurationTokenName registry)))
+                    case configurations of
+                        [] -> pure (Left (RegistryUnresolved "no output holds the registry's configuration token"))
+                        _ : _ : _ -> pure (Left (RegistryUnresolved "more than one output holds the registry's configuration token"))
+                        [(TxIn configurationTx (TxIx configurationIx), configuration)]
+                            | configurationTx /= genesisId ->
+                                pure (Left (RegistryRefused "the configuration record is not from the transaction that created the locator"))
+                            | not (placedAt application configuration) ->
+                                pure (Left (RegistryRefused "the configuration record is not at the application's address, unstaked"))
+                            | otherwise -> case rawInlineData configuration >>= configurationRecord of
+                                Nothing -> pure (Left (RegistryUnresolved "the output that holds the configuration token carries no configuration record"))
+                                Just parameters -> derived genesisId (outputReferenceOf seed) application (fromIntegral configurationIx) parameters
   where
-    from genesis genesisId seedInput =
-        case listToMaybe [(index, parameters) | (index, out) <- zip [0 :: Integer ..] (toList (genesis ^. bodyTxL . outputsTxBodyL)), Just datum <- [rawInlineData out], Just parameters <- [configurationRecord datum]] of
-            Nothing -> pure (Left (RegistryUnresolved "the creating transaction holds no configuration record"))
-            Just (configurationIx, parameters) ->
-                derived genesis genesisId (outputReferenceOf seedInput) configurationIx parameters
+    registry = RegistryIdentity (scriptHashBytes statePolicyHash) (SBS.fromShort tokenName)
 
-    derived genesis genesisId seed configurationIx parameters = do
+    -- the locator as the state script holds it: its address, no stake credential, only its token and a locator datum
+    recognizedLocator out = do
+        guard (paymentScript out == Just (scriptHashBytes statePolicyHash) && stakeless out)
+        guard (heldAssets out == Map.singleton (PolicyID statePolicyHash) (Map.singleton (AssetName (SBS.toShort (locatorTokenName registry))) 1))
+        rawInlineData out >>= decodeLocatorDatum
+    applicationPolicy bytes = PolicyID (maybe (error "an application policy is 28 bytes") ScriptHash (hashFromBytes bytes))
+    -- the record is at the application's own address, as the Aiken validator requires of a configuration record
+    placedAt application out = paymentScript out == Just application && stakeless out
+
+    derived genesisId seed application configurationIx parameters = do
         let terms = termsOf parameters
             scripts = if blueprintIsAttested blueprint then fmap attestedFor (attestedOf terms seed) else fmap (,Nothing) (plain terms seed)
         case scripts of
@@ -140,9 +157,10 @@ deriveDeployment access blueprint token@(PolicyID statePolicyHash, AssetName tok
             Right (registryScripts, policies)
                 | scriptsStateHash registryScripts /= scriptHashBytes statePolicyHash ->
                     pure (Left (RegistryPredatesAttestation (Right (scriptsStateHash registryScripts)) (registryMaxEquivocators terms) (scriptHashBytes statePolicyHash)))
+                | scriptHashBytes (artifactScriptHash (scriptsApplication registryScripts)) /= application ->
+                    pure (Left (RegistryRefused "the locator records another application than the blueprint and the configuration record give"))
                 | otherwise -> do
-                    refs <- daOutputs access (toList (genesis ^. bodyTxL . referenceInputsTxBodyL))
-                    found <- discover registryScripts policies refs
+                    found <- discover registryScripts policies
                     pure $ fmap (build terms registryScripts policies genesisId configurationIx) found
 
     termsOf (parameters, bound) =
@@ -153,13 +171,12 @@ deriveDeployment access blueprint token@(PolicyID statePolicyHash, AssetName tok
             , registryMinimumAda = releaseMinimumAda
             , registryTerminationCarrier = releaseTerminationCarrier
             }
-    plain terms seed = deriveRegistryScripts stateTemplate terms seed blueprint
-    attestedOf terms seed = deriveAttestedRegistryScripts stateTemplate terms seed blueprint
+    plain terms seed = deriveRegistryScripts terms seed blueprint
+    attestedOf terms seed = deriveAttestedRegistryScripts terms seed blueprint
     attestedFor a = (attestedScripts a, Just (attestedPolicies a))
 
-    -- every published output of the deployment: the template among the creating transaction's reference inputs (it carries no script, so no
-    -- script-hash query can name it), the other scripts by the hash of the script each carries
-    discover scripts policies refs = do
+    -- every published script of the deployment, by the hash of the script each output carries
+    discover scripts policies = do
         let observers = scriptsObservers scripts
             wanted =
                 [ ("application", artifactScriptHash (scriptsApplication scripts))
@@ -170,22 +187,19 @@ deriveDeployment access blueprint token@(PolicyID statePolicyHash, AssetName tok
                 ]
                     <> [("fact policy", artifactScriptHash (attestationFact attested)) | Just attested <- [policies]]
                     <> [("change policy", artifactScriptHash (attestationChange attested)) | Just attested <- [policies]]
-            templateOutput = fst <$> find (\(_, out) -> rawInlineData out == Just (B (scriptsTemplate scripts))) (Map.toList refs)
         carried <- traverse (\(role, hash) -> (,) role . fmap fst . listToMaybe . sort' . filter (carries hash . snd) <$> daCarrying access hash) wanted
-        pure $ case (templateOutput, [role | (role, Nothing) <- carried]) of
-            (Nothing, _) -> Left (ReferenceMissing "the template: no reference input of the creating transaction holds the state template as its datum")
-            (_, missing : _) -> Left (ReferenceMissing ("the published script of the " <> missing <> " is not found among the outputs that carry it"))
-            (Just template, []) -> Right (template, Map.fromList [(role, ref) | (role, Just ref) <- carried])
+        pure $ case [role | (role, Nothing) <- carried] of
+            missing : _ -> Left (ReferenceMissing ("the published script of the " <> missing <> " is not found among the outputs that carry it"))
+            [] -> Right (Map.fromList [(role, ref) | (role, Just ref) <- carried])
     sort' = sortOn fst
     carries hash out = case out ^. referenceScriptTxOutL of
         SJust script -> hashScript script == hash
         SNothing -> False
 
-    build terms scripts policies genesisId configurationIx (template, found) =
+    build terms scripts policies genesisId configurationIx found =
         ( releaseIdentityOf terms scripts
         , ReferenceRecord
             { recordNetwork = termsNetwork (registryCheckpointTerms terms)
-            , recordTemplate = outputReferenceOf template
             , recordApplication = published "application" (artifactScriptHash (scriptsApplication scripts))
             , recordState = ScriptReference (outputReferenceOf (found Map.! "state")) (scriptsStateHash scripts)
             , recordAttestation = published "booking attestation" (artifactScriptHash (scriptsAttestation scripts))
@@ -201,6 +215,23 @@ deriveDeployment access blueprint token@(PolicyID statePolicyHash, AssetName tok
       where
         published role hash = ScriptReference (outputReferenceOf (found Map.! role)) (scriptHashBytes hash)
 
+-- | The script credential of the output's payment address.
+paymentScript :: TxOut ConwayEra -> Maybe ByteString
+paymentScript out = case out ^. addrTxOutL of
+    Addr _ (ScriptHashObj hash) _ -> Just (scriptHashBytes hash)
+    _ -> Nothing
+
+-- | The output's address has no stake credential.
+stakeless :: TxOut ConwayEra -> Bool
+stakeless out = case out ^. addrTxOutL of
+    Addr _ _ StakeRefNull -> True
+    _ -> False
+
+-- | What the output holds besides its lovelace.
+heldAssets :: TxOut ConwayEra -> Map PolicyID (Map AssetName Integer)
+heldAssets out = case out ^. valueTxOutL of
+    MaryValue _ (MultiAsset assets) -> assets
+
 {- | The derivation's reads over the live provider of an opened instance: Singular's mint record and its outputs-carrying-a-script query through a
 session of the latest chain state, a transaction through the provider's client, and the outputs under references through the runtime's own read. A
 failed read is a failure of the run, not an answer of the chain.
@@ -208,9 +239,7 @@ failed read is a failure of the run, not an answer of the chain.
 koiosDerivationAccess :: KoiosOpened -> DerivationAccess
 koiosDerivationAccess opened =
     DerivationAccess
-        { daMintRecord = \asset -> inSession (`mintRecord` asset)
-        , daTransaction = \txId -> lookup txId <$> openedTransactions opened [txId]
-        , daOutputs = rtOutputs (openedRuntime opened) . Set.fromList
+        { daHolding = \asset -> inSession (\session -> outputs session (HoldingAsset asset))
         , daCarrying = \hash -> inSession (\session -> outputs session (CarryingReferenceScript hash))
         }
   where

@@ -74,7 +74,7 @@ registryToken identity = do
             (Left "the release's state policy is not a script hash")
             (Right . ScriptHash)
             (hashFromBytes (rlStatePolicy (riRelease identity)))
-    Right (PolicyID hash, AssetName (SBS.toShort (stateTokenName (riSeed identity))))
+    Right (PolicyID hash, AssetName (SBS.toShort (stateTokenName (riSeed identity) (rlApplicationPolicy (riRelease identity)))))
 
 {- | Hand a built transaction to Singular's submit core under a journal step, and read its first output back against what it must hold: the
 transaction as it left (signed, or unsigned when a staged run keeps it), laid over the later reads of this run when the run is staged. An

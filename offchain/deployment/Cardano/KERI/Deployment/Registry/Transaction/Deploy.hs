@@ -4,12 +4,11 @@
 Module      : Cardano.KERI.Deployment.Registry.Transaction.Deploy
 Description : The transactions that publish and create a registry
 
-Publish the state template and the reference scripts, and create the registry's configuration and state.
+Publish the reference scripts, and create the registry's locator, configuration and state.
 -}
 module Cardano.KERI.Deployment.Registry.Transaction.Deploy (
-    publishTemplate,
     publishReferenceScript,
-    publishTemplateAndSeed,
+    publishReferenceScriptAndSeed,
     matchesJointConfiguration,
     createConfiguration,
 ) where
@@ -23,6 +22,8 @@ import Cardano.KERI.AID.Application (
     actionData,
     configurationTokenName,
     heldDatumData,
+    locatorDatumData,
+    locatorTokenName,
     stateDatumData,
     stateMintData,
     stateTokenName,
@@ -98,33 +99,11 @@ import Cardano.Node.Client.Provider (SlotNo)
 import Cardano.Tx.Balance (BalanceResult (..), balanceTx, computeScriptIntegrity)
 import Control.Monad (when)
 import Data.Bifunctor (first)
-import Data.ByteString (ByteString)
 import Data.Sequence.Strict qualified as StrictSeq
 import Data.Set qualified as Set
 import Lens.Micro ((&), (.~), (^.))
 import PlutusCore.Data (Data (..))
 import PlutusCore.Data qualified as PLC
-
-{- | Publish the template of the state script: an output holding the given
-lovelace whose inline datum is the template bytes, referenced by the genesis.
--}
-publishTemplate ::
-    -- | the exclusive upper slot of the transaction
-    Maybe SlotNo ->
-    PParams ConwayEra ->
-    Payer ->
-    -- | the lovelace of the published output
-    Coin ->
-    ByteString ->
-    Either RegistryTransactionError ConwayTx
-publishTemplate end parameters payer lovelace template =
-    publishOutput
-        end
-        parameters
-        payer
-        ( mkBasicTxOut (payerAddress payer) (inject lovelace)
-            & datumTxOutL .~ mkInlineDatum (B template)
-        )
 
 -- | Publish a script as a reference script of an output holding the given lovelace.
 publishReferenceScript ::
@@ -153,12 +132,12 @@ publishOutput ::
     Either RegistryTransactionError ConwayTx
 publishOutput end parameters payer output = publishOutputs end parameters payer [output]
 
-{- | The publication of the template that also creates the output the registry will be created
+{- | The publication of a reference script that also creates the output the registry will be created
 from, for a wallet that holds one output of lovelace alone: it is the output after the
-template's, so the wallet keeps the change to pay for the rest, as public Singular's chained
+script's, so the wallet keeps the change to pay for the rest, as public Singular's chained
 seed does. The seed holds the given lovelace.
 -}
-publishTemplateAndSeed ::
+publishReferenceScriptAndSeed ::
     -- | the exclusive upper slot of the transaction
     Maybe SlotNo ->
     PParams ConwayEra ->
@@ -167,15 +146,15 @@ publishTemplateAndSeed ::
     Coin ->
     -- | the lovelace of the seed
     Coin ->
-    ByteString ->
+    Script ConwayEra ->
     Either RegistryTransactionError ConwayTx
-publishTemplateAndSeed end parameters payer lovelace seedLovelace template =
+publishReferenceScriptAndSeed end parameters payer lovelace seedLovelace script =
     publishOutputs
         end
         parameters
         payer
         [ mkBasicTxOut (payerAddress payer) (inject lovelace)
-            & datumTxOutL .~ mkInlineDatum (B template)
+            & referenceScriptTxOutL .~ SJust script
         , mkBasicTxOut (payerAddress payer) (inject seedLovelace)
         ]
 
@@ -222,8 +201,8 @@ matchesJointConfiguration deployment output =
     MaryValue _ assets = output ^. valueTxOutL
 
 {- | The genesis of the registry: spend the seed, mint the state token into an
-empty state and the configuration token into the configuration record, with the
-template and the two scripts by reference. The seed is the output the
+empty state, the locator token into the locator and the configuration token into
+the configuration record, with the application and the state script by reference. The seed is the output the
 registry's identity is derived from: any other is refused. The payer's outputs
 fund what the seed does not cover and one of them is the collateral.
 -}
@@ -232,7 +211,7 @@ createConfiguration ::
     Maybe SlotNo ->
     PParams ConwayEra ->
     RegistryDeployment ->
-    -- | the template and the two reference scripts the genesis reads
+    -- | the two reference scripts the genesis reads
     [(TxIn, TxOut ConwayEra)] ->
     Payer ->
     -- | the seed output
@@ -246,16 +225,25 @@ createConfiguration end parameters deployment references payer seedUtxo configur
         Left SeedIsNotTheRegistrys
     firstFunded budgets (fundings (payerRules payer) [fst seedUtxo] (payerFunds payer)) attempt
   where
-    stateName = stateTokenName (seedOf deployment)
+    stateName = stateTokenName (seedOf deployment) (scriptHashBytes (applicationHash deployment))
+    locatorName = locatorTokenName (registryOf deployment)
     configName = configurationTokenName (registryOf deployment)
     stateMinted = tokenValue (statePolicyId deployment) stateName 1
     configMinted = tokenValue (applicationPolicyId deployment) configName 1
-    minted = stateMinted <> configMinted
+    locatorMinted = tokenValue (statePolicyId deployment) locatorName 1
+    minted = stateMinted <> locatorMinted <> configMinted
     stateOut =
         mkBasicTxOut
             (stateAddress deployment)
             (MaryValue (Coin recordLovelace) stateMinted)
             & datumTxOutL .~ mkInlineDatum (stateDatumData emptyRoot)
+    locatorOut =
+        mkBasicTxOut
+            (stateAddress deployment)
+            (MaryValue (Coin recordLovelace) locatorMinted)
+            & datumTxOutL
+                .~ mkInlineDatum
+                    (locatorDatumData (seedOf deployment) (scriptHashBytes (applicationHash deployment)))
     configOut =
         mkBasicTxOut
             (applicationAddress deployment)
@@ -266,10 +254,10 @@ createConfiguration end parameters deployment references payer seedUtxo configur
     stateIx = fromIntegral (mintingIndex (statePolicyId deployment) minted)
     appIx = fromIntegral (mintingIndex (applicationPolicyId deployment) minted)
     purposes =
-        [ (ConwayMinting (AsIx stateIx), stateMintData (Genesis (seedOf deployment)), scriptExUnits)
+        [ (ConwayMinting (AsIx stateIx), stateMintData (Genesis (seedOf deployment) (scriptHashBytes (applicationHash deployment))), scriptExUnits)
         ,
             ( ConwayMinting (AsIx appIx)
-            , List [actionData (CreateConfiguration (registryOf deployment) (seedOf deployment) 1)]
+            , List [actionData (CreateConfiguration (seedOf deployment) 1)]
             , scriptExUnits
             )
         ]
@@ -281,7 +269,7 @@ createConfiguration end parameters deployment references payer seedUtxo configur
                 parameters
                 references
                 spent
-                [stateOut, configOut]
+                [stateOut, locatorOut, configOut]
                 (payerAddress payer)
                 funding
                 ( mkBasicTx

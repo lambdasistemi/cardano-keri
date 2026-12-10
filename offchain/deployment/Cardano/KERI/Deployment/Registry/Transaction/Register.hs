@@ -9,6 +9,7 @@ Book a registration and premint the hash proof the fold burns.
 module Cardano.KERI.Deployment.Registry.Transaction.Register (
     bookRegistrations,
     mintHashProof,
+    premintHashProof,
 ) where
 
 import Cardano.KERI.AID.Application (Action (..), HeldDatum (..), actionData, heldDatumData)
@@ -16,7 +17,7 @@ import Cardano.KERI.AID.Blake3.Checkpoint (blake3Hash)
 import Cardano.KERI.AID.Checkpoint.Datum (KeyStateView (..))
 import Cardano.KERI.AID.Checkpoint.EventDecoder (decodeSaidPreimage)
 import Cardano.KERI.AID.Checkpoint.Registration (RegistrationEvidence (..))
-import Cardano.KERI.AID.Checkpoint.Wire (bookingAttestationIssueData, hashProofMintData)
+import Cardano.KERI.AID.Checkpoint.Wire (bookingAttestationIssueData, hashProofMintDataOver)
 import Cardano.KERI.AID.E2E.Datum (mkInlineDatum)
 import Cardano.KERI.Deployment.KEL (InceptionExport (..))
 import Cardano.KERI.Deployment.Registry.Transaction.Balance (
@@ -34,6 +35,7 @@ import Cardano.KERI.Deployment.Registry.Transaction.Balance (
     scriptExUnits,
     tokenValue,
  )
+import Cardano.KERI.Deployment.Registry.Transaction.Certificate (ChunkCertificate (..), certificateName, certificatePolicyId, chunkCertificatesOf, mintingTransaction)
 import Cardano.KERI.Deployment.Registry.Transaction.Registration (
     BookedRequest (..),
     approval,
@@ -59,23 +61,20 @@ import Cardano.KERI.Deployment.Registry.Transaction.Types (
     parametersOf,
     validityOf,
  )
-import Cardano.KERI.Deployment.Script (ScriptArtifact (..), mkCageScript, scriptHashBytes)
+import Cardano.KERI.Deployment.Script (ScriptArtifact (..), scriptHashBytes)
 import Cardano.Ledger.Alonzo.Scripts (AsIx (..))
 import Cardano.Ledger.Alonzo.TxBody (scriptIntegrityHashTxBodyL)
 import Cardano.Ledger.Alonzo.TxWits (Redeemers (..), TxDats (..))
 import Cardano.Ledger.Api.Scripts.Data qualified as Ledger
 import Cardano.Ledger.Api.Tx (mkBasicTx, witsTxL)
 import Cardano.Ledger.Api.Tx.Body (
-    collateralInputsTxBodyL,
-    inputsTxBodyL,
     mintTxBodyL,
     mkBasicTxBody,
-    outputsTxBodyL,
     referenceInputsTxBodyL,
     vldtTxBodyL,
  )
-import Cardano.Ledger.Api.Tx.Out (datumTxOutL, mkBasicTxOut)
-import Cardano.Ledger.Api.Tx.Wits (rdmrsTxWitsL, scriptTxWitsL)
+import Cardano.Ledger.Api.Tx.Out (TxOut, datumTxOutL, mkBasicTxOut, valueTxOutL)
+import Cardano.Ledger.Api.Tx.Wits (rdmrsTxWitsL)
 import Cardano.Ledger.Coin (Coin (..))
 import Cardano.Ledger.Conway (ConwayEra)
 import Cardano.Ledger.Conway.Scripts (ConwayPlutusPurpose (..))
@@ -88,11 +87,9 @@ import Cardano.Ledger.Mary.Value (
     filterMultiAsset,
  )
 import Cardano.Ledger.Plutus.Language (Language (PlutusV3))
+import Cardano.Ledger.TxIn (TxIn)
 import Cardano.Node.Client.Ledger (ConwayTx)
 import Cardano.Tx.Balance (
-    BalanceResult (..),
-    CollateralUtxos (..),
-    balanceTxWith,
     computeScriptIntegrity,
  )
 import Control.Monad (forM_, unless, when)
@@ -100,9 +97,8 @@ import Data.Bifunctor (first)
 import Data.ByteString.Short qualified as SBS
 import Data.List (tails)
 import Data.Map.Strict qualified as Map
-import Data.Sequence.Strict qualified as StrictSeq
 import Data.Set qualified as Set
-import Lens.Micro ((&), (.~))
+import Lens.Micro ((&), (.~), (^.))
 import PlutusCore.Data (Data (..))
 
 {- | The booking transaction of requests over a validity interval: it spends and burns the
@@ -208,10 +204,8 @@ bookRegistrations parameters deployment references payer requests validity diffe
                 )
         pure (built, purposeSet purposes)
 
-{- | The hash-proof mint of an inception, paid to a party: the evidence the fold
-burns, valid over the given interval. The signed bytes must hash, with the SAID
-value dressed as keripy dresses it for the prefix kind, to the event's own SAID.
-The redeemer is the exact bytes and the raw identifier; no position is supplied.
+{- | The hash-proof mint of an inception of at most 1,024 bytes, paid to a party, over the units a caller has not measured: the premint
+of 'premintHashProof' with no certificate.
 -}
 mintHashProof ::
     PParams ConwayEra ->
@@ -220,51 +214,66 @@ mintHashProof ::
     InceptionExport ->
     ValidityPlan ->
     Either RegistryTransactionError ConwayTx
-mintHashProof parameters deployment payer export validity = do
+mintHashProof parameters deployment payer export validity =
+    fst <$> premintHashProof parameters deployment payer export [] validity Map.empty
+
+{- | The premint of an inception: the evidence the fold burns, valid over the given interval, paid to a party. The signed bytes must
+hash, with the SAID value dressed as keripy dresses it for the prefix kind, to the event's own SAID. The redeemer is the exact bytes,
+the raw identifier and, for an event over 1,024 bytes, the claimed value of each chunk of the digest preimage; no position is supplied.
+Each chunk's certificate is read by reference from the output given, which must hold the token the chunk and its value name; the
+outputs that hold them do not fund the transaction. The units of the script are those a caller measured, or a placeholder to measure by.
+-}
+premintHashProof ::
+    PParams ConwayEra ->
+    RegistryDeployment ->
+    Payer ->
+    InceptionExport ->
+    [(ChunkCertificate, (TxIn, TxOut ConwayEra))] ->
+    ValidityPlan ->
+    Budgets ->
+    Either RegistryTransactionError BuiltTransaction
+premintHashProof parameters deployment payer export certified validity budgets = do
     if either (const False) ((== inceptionDigest export) . blake3Hash) (decodeSaidPreimage raw)
         then Right ()
         else Left InceptionDoesNotBindItsDigest
-    firstFunded Map.empty (fundings (payerRules payer) [] (payerFunds payer)) (const attempt)
+    needed <- chunkCertificatesOf export
+    when (map fst certified /= needed) $
+        Left (CertificatesDoNotMatchTheEvent "the certificates given are not one for each chunk of the event's digest preimage, in order")
+    forM_ certified $ \(certificate, (ref, out)) ->
+        case certificatePolicyId deployment of
+            Just certificates | holdsToken certificates (certificateName certificate) out -> Right ()
+            Just _ -> Left (CertificatesDoNotMatchTheEvent ("the output " <> show ref <> " does not hold the certificate of chunk " <> show (certificateIndex certificate)))
+            Nothing -> Left NoChunkCertificatePolicy
+    built <- firstFunded budgets (fundings (payerRules payer) (map (fst . snd) certified) (payerFunds payer)) attempt
+    pure (built, Set.singleton purpose)
   where
     artifact = hashProofArtifact deployment
     policy = PolicyID (artifactScriptHash artifact)
     minted = MultiAsset (Map.singleton policy (Map.singleton proofName 1))
     proofOut = mkBasicTxOut (payerAddress payer) (MaryValue (Coin hashProofLovelace) minted)
-    redeemers =
-        Redeemers $
-            Map.singleton
-                (ConwayMinting (AsIx 0))
-                (Ledger.Data hashProofRedeemer, hashProofExUnits)
+    purpose = ConwayMinting (AsIx 0)
     evidence = inceptionEvidence export
     raw = reEventBytes evidence
     aid = cdCesrAid (inceptionDatum export)
     proofName = AssetName (SBS.toShort (inceptionProofName export))
-    hashProofRedeemer = hashProofMintData raw aid
-    attempt funding =
-        balancedTx
-            <$> first
-                (BalanceRefused . show)
-                ( balanceTxWith
-                    parameters
-                    (fundingInputs funding)
-                    (CollateralUtxos [fundingCollateral funding])
-                    []
-                    (payerAddress payer)
-                    Nothing
-                    ( mkBasicTx
-                        ( mkBasicTxBody
-                            & inputsTxBodyL .~ Set.fromList (map fst (fundingInputs funding))
-                            & outputsTxBodyL .~ StrictSeq.singleton proofOut
-                            & mintTxBodyL .~ minted
-                            & collateralInputsTxBodyL .~ Set.singleton (fst (fundingCollateral funding))
-                            & vldtTxBodyL .~ validityOf validity
-                            & scriptIntegrityHashTxBodyL
-                                .~ computeScriptIntegrity (Set.singleton PlutusV3) parameters redeemers (TxDats mempty)
-                        )
-                        & witsTxL . scriptTxWitsL
-                            .~ Map.singleton
-                                (artifactScriptHash artifact)
-                                (mkCageScript (artifactProgram artifact))
-                        & witsTxL . rdmrsTxWitsL .~ redeemers
+    -- present at quantity one or more, as the policy reads it: a wallet may hold two copies of a certificate re-minted by a retried run in one output
+    holdsToken certificates name out =
+        let MaryValue _ (MultiAsset assets) = out ^. valueTxOutL
+         in maybe False (>= 1) (Map.lookup certificates assets >>= Map.lookup (AssetName (SBS.toShort name)))
+    attempt measured =
+        mintingTransaction
+            parameters
+            payer
+            validity
+            artifact
+            minted
+            proofOut
+            [reference | (_, reference) <- certified]
+            ( Redeemers
+                ( Map.singleton
+                    purpose
+                    ( Ledger.Data (hashProofMintDataOver raw aid [certificateValue certificate | (certificate, _) <- certified])
+                    , Map.findWithDefault hashProofExUnits purpose measured
                     )
                 )
+            )

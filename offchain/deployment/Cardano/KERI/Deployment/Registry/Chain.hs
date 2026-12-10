@@ -65,6 +65,7 @@ module Cardano.KERI.Deployment.Registry.Chain (
 
     -- * Transactions
     transactBudgeted,
+    transactMeasured,
     transactPlain,
     transactBuilt,
 
@@ -169,6 +170,8 @@ data RegistryRuntime = RegistryRuntime
     -- ^ the upper slot a transaction built now carries, read once for each build
     , rtFunding :: !FundingRules
     -- ^ how the seed, the funding and the collateral are chosen: Singular's, handed in by the caller that depends on it
+    , rtStaged :: !Bool
+    -- ^ whether the run only stages its transactions for an external signer: none is signed or sent, so none has settled
     , rtSettle :: !(Maybe (Text -> ConwayTx -> IO ConwayTx))
     {- ^ when given, the way a built transaction leaves a deployment: the journal step it is named for and the transaction, answered with the transaction as it
     left (signed, or unsigned when a staged run keeps it for an external signer). Singular's write path: it signs, journals, hands over and confirms (or stages),
@@ -693,7 +696,18 @@ transactBudgeted ::
     (Attempt -> IO ()) ->
     (PParams ConwayEra -> Payer -> Budgets -> Either RegistryTransactionError BuiltTransaction) ->
     IO (Either SubmitError ConwayTx)
-transactBudgeted rt payerAddress onAttempt build = runExceptT $ do
+transactBudgeted rt payerAddress onAttempt build = fmap fst <$> transactMeasured rt payerAddress onAttempt build
+
+{- | A transaction built, evaluated by the node, rebuilt at the units that evaluation measured with the margin, and settled: it and the units
+the evaluation measured, as the node gave them, for each purpose.
+-}
+transactMeasured ::
+    RegistryRuntime ->
+    Addr ->
+    (Attempt -> IO ()) ->
+    (PParams ConwayEra -> Payer -> Budgets -> Either RegistryTransactionError BuiltTransaction) ->
+    IO (Either SubmitError (ConwayTx, ExUnits))
+transactMeasured rt payerAddress onAttempt build = runExceptT $ do
     let transactions = rtTransactions rt
     params <- node (trQueryProtocolParams transactions)
     funds <- node (rtUtxosAt rt payerAddress)
@@ -714,7 +728,8 @@ transactBudgeted rt payerAddress onAttempt build = runExceptT $ do
     (final, finalExpected) <- built budgets
     when (finalExpected /= expected) $
         throwE (PurposesDiffer "the purposes changed under the measured budgets")
-    settle rt onAttempt final
+    signed <- settle rt onAttempt final
+    pure (signed, foldr addUnits (ExUnits 0 0) (Map.elems measured))
 
 transactPlain ::
     RegistryRuntime ->

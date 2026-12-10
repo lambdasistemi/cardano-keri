@@ -322,6 +322,7 @@ chainRuntimeWith parameters faults chainRef =
         , rtNowMs = fail "a deployment reads no time"
         , rtValidityEnd = pure EndNotSet
         , rtFunding = singularFundingRules
+        , rtStaged = False
         , rtSettle = Nothing
         }
   where

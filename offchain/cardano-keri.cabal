@@ -203,6 +203,7 @@ library deployment
     Cardano.KERI.Deployment.Registry.Return
     Cardano.KERI.Deployment.Registry.Snapshot
     Cardano.KERI.Deployment.Registry.Transaction.Balance
+    Cardano.KERI.Deployment.Registry.Transaction.Certificate
     Cardano.KERI.Deployment.Registry.Transaction.Checkpoint
     Cardano.KERI.Deployment.Registry.Transaction.Deploy
     Cardano.KERI.Deployment.Registry.Transaction.Fold
@@ -517,6 +518,7 @@ test-suite deployment-tests
     Cardano.KERI.Deployment.RegistryBookingEvaluationSpec
     Cardano.KERI.Deployment.RegistryBookingShapeSpec
     Cardano.KERI.Deployment.RegistryBudgetSpec
+    Cardano.KERI.Deployment.RegistryChunkCertificateSpec
     Cardano.KERI.Deployment.RegistryCollateralSpec
     Cardano.KERI.Deployment.RegistryCommandDumpSpec
     Cardano.KERI.Deployment.RegistryCommandSpec
@@ -984,7 +986,7 @@ test-suite e2e-tests
 
   type:             exitcode-stdio-1.0
   default-language: GHC2021
-  hs-source-dirs:   e2e
+  hs-source-dirs:   e2e deployment-test
   main-is:          e2e-main.hs
   autogen-modules:  Paths_cardano_keri
   other-modules:
@@ -996,6 +998,7 @@ test-suite e2e-tests
     Cardano.KERI.AID.E2E.Rejection
     Cardano.KERI.AID.E2E.Script
     Cardano.KERI.AID.E2E.Wire
+    Cardano.KERI.Deployment.KelFixtures
     Cardano.Node.Client.Balance
     CheckpointE2ESpec
     CheckpointTxBuilder

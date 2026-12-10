@@ -198,6 +198,7 @@ koiosRegistryRuntime parts = do
             , rtNowMs = partClock parts
             , rtValidityEnd = partWindow parts
             , rtFunding = singularFundingRules
+            , rtStaged = False
             , rtSettle = Nothing
             }
 

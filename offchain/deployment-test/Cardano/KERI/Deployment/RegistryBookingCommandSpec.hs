@@ -172,8 +172,8 @@ spec = describe "#351 ckeri registry register and ckeri registry fold" $ around_
                 out `shouldSatisfy` ("validity-interval-slots: 10000..10005" `isInfixOf`)
                 out `shouldSatisfy` ("validity-interval-ms: 1800010000000..1800010005000" `isInfixOf`)
                 out `shouldSatisfy` ("deadline-ms: 1800010095000" `isInfixOf`)
-                -- the premint is signed first: half a second of the chain's clock less is left than for a booking alone
-                out `shouldSatisfy` ("time-left-ms: 93400" `isInfixOf`)
+                -- the premint is signed first, twice (to be evaluated, then declared at what it measured): a second of the chain's clock less is left than for a booking alone
+                out `shouldSatisfy` ("time-left-ms: 92900" `isInfixOf`)
                 out `shouldSatisfy` (("premint-transaction: " <> premintText) `isInfixOf`)
                 out `shouldSatisfy` (("proof-output: " <> premintText <> "#0") `isInfixOf`)
                 out `shouldSatisfy` (("booking-transaction: " <> txText) `isInfixOf`)

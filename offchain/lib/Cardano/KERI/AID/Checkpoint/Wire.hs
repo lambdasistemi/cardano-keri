@@ -28,6 +28,7 @@ module Cardano.KERI.AID.Checkpoint.Wire (
     registerObserverRedeemerData,
     registrationEvidenceData,
     hashProofMintData,
+    hashProofMintDataOver,
     hashProofBurnData,
     signatureListData,
     asPlcData,
@@ -293,8 +294,14 @@ The third field holds the claimed chunk values of an event over 1,024 bytes and
 is empty here: one chunk is hashed in the transaction.
 -}
 hashProofMintData :: ByteString -> ByteString -> Data
-hashProofMintData eventBytes rawIdentifier =
-    Constr 0 [B eventBytes, B rawIdentifier, List []]
+hashProofMintData eventBytes rawIdentifier = hashProofMintDataOver eventBytes rawIdentifier []
+
+{- | The hash-proof mint redeemer with the claimed chunk values of an event over 1,024 bytes, one 32-byte value per chunk of the digest
+preimage, in order: @Constr 0 [event bytes, raw @i@, values]@.
+-}
+hashProofMintDataOver :: ByteString -> ByteString -> [ByteString] -> Data
+hashProofMintDataOver eventBytes rawIdentifier values =
+    Constr 0 [B eventBytes, B rawIdentifier, List (map B values)]
 
 {- | The hash-proof burn redeemer: the three-field shape with empty fields. The burn
 branch reads nothing after the constructor boundary; the booking recomputes

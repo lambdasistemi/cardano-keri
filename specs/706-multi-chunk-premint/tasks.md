@@ -12,11 +12,11 @@
 
 ## Step 2: builders-and-ckeri
 
-- [ ] certificate-transaction-builder
-- [ ] premint-builder-extended with evaluated or pinned units
-- [ ] ckeri-register-drives-certificates; refusal above the bound before spending
-- [ ] ckeri-advance-at-the-bound
-- [ ] devnet-journey: 1,050-byte group registered, rotated, advanced
+- [x] certificate-transaction-builder
+- [x] premint-builder-extended with evaluated or pinned units
+- [x] ckeri-register-drives-certificates; refusal above the bound before spending
+- [x] ckeri-advance-at-the-bound
+- [x] devnet-journey: 1,050-byte group registered, rotated, advanced
 
 ## Step 3: preprod-acceptance-and-costs
 

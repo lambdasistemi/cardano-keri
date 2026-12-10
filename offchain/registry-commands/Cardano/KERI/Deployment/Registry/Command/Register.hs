@@ -19,7 +19,7 @@ module Cardano.KERI.Deployment.Registry.Command.Register (
 
 import Cardano.KERI.AID.Application (ApplicationParameters (..))
 import Cardano.KERI.AID.Release (ReleaseIdentity (..))
-import Cardano.KERI.Deployment.Registry.Chain (Boundary (..), SubmitError (..))
+import Cardano.KERI.Deployment.Registry.Chain (Boundary (..), RegistryRuntime (..), SubmitError (..))
 import Cardano.KERI.Deployment.Registry.Command.Common (
     ProofCustody (..),
     RegistryResolver,
@@ -51,13 +51,17 @@ import Cardano.KERI.Deployment.Registry.Register (
     RegisterEvent (..),
     RegisterFailure (..),
     RegisterRequest (..),
+    RegisterStep (..),
+    SettledCertificate (..),
     registerRegistration,
  )
 import Cardano.KERI.Deployment.Registry.Transaction.Types (ValidityPlan (..))
 import Cardano.KERI.Deployment.Registry.Write (fieldsOfLines, refusedWithPlanned)
 import Cardano.KERI.Deployment.TransactionRuntime (renderTransactionId)
+import Cardano.Ledger.Plutus.ExUnits (ExUnits (..))
 import Cardano.Node.Client.Provider (SlotNo (..))
 import Data.IORef (modifyIORef', newIORef, readIORef)
+import Data.List (intercalate)
 import Data.Text qualified as T
 import Singular.CLI.FlagGroup (Signer (..))
 import Singular.Registry.LedgerProvider (Asset)
@@ -111,7 +115,12 @@ runRegistryRegisterWith resolver writer settings = do
         fields <- fieldsOfLines . (note <>) <$> readIORef reported
         case outcome of
             Right _ -> pure fields
-            Left failure -> refusedWithPlanned ["premint-transaction", "premint-fee", "proof-output"] (unlines (renderRegisterFailureFor TheProvider failure)) fields
+            -- a run that only stages its transactions settled none: whatever it built is what it planned, and nothing was spent
+            Left failure
+                | rtStaged runtime ->
+                    refusedWithPlanned [] (unlines (renderRegisterFailureFor TheProvider failure <> ["the transactions built before the refusal were only staged for the signer: none was signed or sent"])) fields
+                | otherwise ->
+                    refusedWithPlanned (["premint-transaction", "premint-fee", "proof-output", "premint-evaluated-units"] <> [label | (label, _) <- fields, "certificate-" `T.isPrefixOf` label]) (unlines (renderRegisterFailureFor TheProvider failure)) fields
 
 {- | Book a registration over the openers given: the Koios one is the one used, and the reports name the
 provider. The writer of the final failure report is given: each line of it goes through the writer, which
@@ -156,10 +165,18 @@ printRegisterEvent counterpart intended event = mapM_ putStrLn (registerEventLin
 -- | What a booking reports as it happens, line by line: the lines of the old report and, as a receipt's fields, the same labels.
 registerEventLines :: Counterpart -> Integer -> RegisterEvent -> [String]
 registerEventLines counterpart intended = \case
-    PremintSettledForBooking{eventTransaction = txId, eventProof = proof, eventFee = fee} ->
+    CertificateSettled settled ->
+        let label field = "certificate-" <> show (settledChunk settled) <> "-" <> field <> ": "
+         in [ label "transaction" <> T.unpack (renderTransactionId (settledTransaction settled))
+            , label "output" <> renderTxIn (settledOutput settled)
+            , label "fee" <> show (settledFee settled)
+            , label "evaluated-units" <> renderUnits (settledEvaluated settled)
+            ]
+    PremintSettledForBooking{eventTransaction = txId, eventProof = proof, eventFee = fee, eventEvaluated = units} ->
         [ "premint-transaction: " <> T.unpack (renderTransactionId txId)
         , "proof-output: " <> renderTxIn proof
         , "premint-fee: " <> show fee
+        , "premint-evaluated-units: " <> renderUnits units
         ]
     BookingWindow{eventPlan = plan, eventDeadline = deadline} ->
         let slots (SlotNo n) = show n
@@ -173,19 +190,61 @@ registerEventLines counterpart intended = \case
         [ forCounterpart counterpart ("handing booking " <> T.unpack (renderTransactionId txId) <> " to the node")
         , "time-left-ms: " <> show left
         ]
-    BookingSettled{eventTransaction = txId, eventOutput = output, eventFee = fee} ->
+    BookingSettled{eventTransaction = txId, eventOutput = output, eventFee = fee, eventEvaluated = units} ->
         [ "booking-transaction: " <> T.unpack (renderTransactionId txId)
         , "booking-output: " <> renderTxIn output
         , "booking-fee: " <> show fee
+        , "booking-evaluated-units: " <> renderUnits units
         ]
+
+-- | What a step before the booking is called where a transaction is said not to have been submitted.
+stepKind :: RegisterStep -> String
+stepKind = \case
+    CertificateStep index -> "certificate of chunk " <> show index
+    PremintStep -> "premint"
+
+-- | What a step before the booking is called in a refusal.
+stepName :: RegisterStep -> String
+stepName = \case
+    CertificateStep index -> "the certificate of chunk " <> show index
+    PremintStep -> "the premint of the hash proof"
+
+-- | The units the node measured for a transaction: its memory and its steps, as the limits are stated.
+renderUnits :: ExUnits -> String
+renderUnits (ExUnits memory steps) = show memory <> " memory, " <> show steps <> " steps"
 
 renderRegisterFailure :: RegisterFailure -> [String]
 renderRegisterFailure = renderRegisterFailureFor TheNode
 
 -- | The report of a failed booking, as it reads for the other end of the chain.
 renderRegisterFailureFor :: Counterpart -> RegisterFailure -> [String]
-renderRegisterFailureFor counterpart =
+renderRegisterFailureFor counterpart = \case
+    -- the certificates of the chunks settled before the stop: their fees are spent, and what the stop says of the rest stays true except that nothing was spent
+    RegisterAfterCertificates settled inner ->
+        map (forCounterpart counterpart) (certificatesLanded settled) <> filter (/= zeroSpend) (renderRegisterFailureFor counterpart inner)
+    failure -> renderStopFor counterpart failure
+  where
+    certificatesLanded settled =
+        [ "the chunk certificates settled: "
+            <> intercalate
+                ", "
+                [ "chunk " <> show (settledChunk c) <> " in " <> T.unpack (renderTransactionId (settledTransaction c)) <> " (output " <> renderTxIn (settledOutput c) <> ")"
+                | c <- settled
+                ]
+            <> "; their fees are spent and the certificates stay with the controller"
+        ]
+
+-- | The report of one stop that is not preceded by certificates.
+renderStopFor :: Counterpart -> RegisterFailure -> [String]
+renderStopFor counterpart =
     map (forCounterpart counterpart) . \case
+        RegisterAfterCertificates _ inner -> renderStopFor counterpart inner
+        RegisterStepStopped step failure ->
+            renderSubmitFailure "registry register" (stepKind step) False failure <> [zeroSpend | knownNothingSpent failure]
+        RegisterStepEvaluationRefused step message ->
+            [ "ckeri: registry register stopped, " <> phrase NodeEvaluation <> ": the node's evaluation refused " <> stepName step <> ": " <> evidence message
+            , zeroSpend
+            ]
         RegisterRefused refusal ->
             ["ckeri: registry register " <> phrase Command <> ": " <> renderRefusal refusal, zeroSpend]
         -- the evaluation of a transaction refused it, at the redeemer purpose the evaluator named: the command did not pre-empt it

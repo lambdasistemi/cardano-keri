@@ -11,9 +11,10 @@ application's booking rule refuses the deposit; the command refuses it earlier, 
 so that nothing is staged, signed or sent, on the key-file route and on the vault route alike (both run the same booking). The validator is unchanged: its own
 refusal is shown by the ledger evaluation of "Cardano.KERI.Deployment.RegistryBookingEvaluationSpec".
 -}
-module Cardano.KERI.Deployment.RegistryShortDepositSpec (spec) where
+module Cardano.KERI.Deployment.RegistryShortDepositSpec (spec, groupSpec) where
 
 import Cardano.KERI.AID.Application (RegistrationData (..))
+import Cardano.KERI.Deployment.KelFixtures qualified as KelFixtures
 import Cardano.KERI.Deployment.Koios.RegistryRuntime (KoiosOpened (..))
 import Cardano.KERI.Deployment.NodeSocketRuntime (RegistryOpener)
 import Cardano.KERI.Deployment.Registry (RegistryTerms (..), registryInitialFloor, registryMinimumDeposit)
@@ -39,6 +40,7 @@ import Control.Tracer (nullTracer)
 import Data.Aeson (Value (..), decode)
 import Data.Aeson.Key qualified as Key
 import Data.Aeson.KeyMap qualified as KeyMap
+import Data.ByteString qualified as BS
 import Data.ByteString.Lazy.Char8 qualified as BLC
 import Data.Either (fromLeft, isLeft)
 import Data.IORef (IORef, modifyIORef', newIORef, readIORef)
@@ -112,7 +114,8 @@ spec = describe "#452 a booking whose deposit is below the registry's floor is r
             outcome <- booked runtime (registerRequestOf world export){registerDeposit = Just initialFloor}
             registered <- either (fail . show) pure outcome
             requestDeposit (registeredRecord registered) `shouldBe` initialFloor
-            askedOf >>= (`shouldBe` 1) . length
+            -- the premint is asked of the node, then the booking
+            askedOf >>= (`shouldBe` 2) . length
     describe "the command" $ do
         let run faults deposit = do
                 world <- newWorld 1_000
@@ -222,7 +225,7 @@ spec = describe "#452 a booking whose deposit is below the registry's floor is r
                         stagedBodies `shouldBe` 0
                         sent `shouldBe` 0
                 it "a booking refused after its window was formed carries the would-be booking's result keys under expected and not at the top of its receipt; what the premint settled stays at the top; a success keeps them at the top" $ do
-                    (refusedCode, refusedOut, _, _, _) <- throughWith noFaults{distortEvaluation = \_ _ -> Map.empty} route Nothing initialFloor
+                    (refusedCode, refusedOut, _, _, _) <- throughWith noFaults{distortEvaluation = \_ answer -> if Map.size answer > 1 then Map.empty else answer} route Nothing initialFloor
                     (_, bookedOut, _, _, _) <- through route Nothing initialFloor
                     let topOf out = case decode (BLC.pack out) of
                             Just (Object o) -> Just (map (T.unpack . Key.toText) (KeyMap.keys o))
@@ -268,3 +271,72 @@ countingWriter staged runtime command _opened _provider _timeout _token body = d
         fields <- body koios counting walletAddress
         pure (receipt command Success fields)
     exitWith code
+
+{- | A registration of the 1,050-byte group whose booking the node's evaluation refuses, through the command as the package composes it: the
+certificates and the premint were built before. With a signing run they settled and the receipt says so; with a run that only stages, they
+were never signed or sent, and the receipt says that instead: nothing settled, nothing spent.
+-}
+groupSpec :: Spec
+groupSpec = describe "#706 a booking refused for its units after the certificates and the premint were built" $ around_ withinOneMinute $ do
+    let refuseBooking = noFaults{distortEvaluation = \_ answer -> if Map.size answer > 1 then Map.empty else answer}
+        throughGroup staging = do
+            world <- newJointWorld 1 1_000
+            staged <- newIORef 0
+            withSystemTempDirectory "registry-group-staging" $ \scratch -> do
+                blueprint <- getEnv "KERI_ATTESTED_BLUEPRINT"
+                let work = scratch </> "work"
+                    identityFile = scratch </> "release-identity.json"
+                    recordFile = scratch </> "reference-outputs.json"
+                    exportFile = scratch </> "group.cesr"
+                createDirectory work
+                written <- writeDeploymentFiles identityFile recordFile (deployedIdentity (worldDeployed world)) (deployedRecord (worldDeployed world))
+                either (fail . show) pure written
+                -- the export of the group: its inception with the signatures of its members and the receipts of its twelve witnesses
+                BS.writeFile exportFile (KelFixtures.stream [KelFixtures.inception (KelFixtures.Inception [1, 2, 3] (KelFixtures.Count 2) [4, 5, 6] (KelFixtures.Count 2) [20 .. 31] 9 [])])
+                let settings =
+                        RegistryRegisterSettings
+                            { rgProvider = testProvider 42
+                            , rgBlueprint = blueprint
+                            , rgSigner = SignerKeyFile testKeyFile
+                            , rgConfirmTimeout = Nothing
+                            , rgRegistry = worldToken world
+                            , rgKliExport = exportFile
+                            , rgDeposit = Just initialFloor
+                            }
+                    runtime = (runtimeOf refuseBooking world){rtStaged = staging}
+                ((outcome, out), err) <-
+                    capturing stderr . capturing stdout . withCurrentDirectory work . try @ExitCode $
+                        runRegistryRegisterWith (worldResolver world) (countingWriter staged runtime) settings
+                stagedBodies <- readIORef staged
+                pure (fromLeft ExitSuccess outcome, out, err, stagedBodies)
+        topKeys out = case decode (BLC.pack out) of
+            Just (Object o) -> map (T.unpack . Key.toText) (KeyMap.keys o)
+            _ -> []
+        plannedKeys out = case decode (BLC.pack out) of
+            Just (Object o) | Just (Object planned) <- KeyMap.lookup "expected" o -> map (T.unpack . Key.toText) (KeyMap.keys planned)
+            _ -> []
+        -- every field of each transaction the run built: its transaction, its output, its fee and the units the node measured for it
+        evidence =
+            ["certificate-" <> show index <> "-" <> field | index <- [0 :: Int, 1], field <- ["transaction", "output", "fee", "evaluated-units"]]
+                <> ["premint-transaction", "proof-output", "premint-fee", "premint-evaluated-units"]
+    it "settled by the signing run: the certificates and the premint stand at the top of the receipt, and the refusal says their fees are spent" $ do
+        (code, out, _, bodies) <- throughGroup False
+        code `shouldBe` exitCodeOf ClientRefusal
+        bodies `shouldBe` 3
+        forM_ evidence $ \key -> do
+            -- settled: at the top of the receipt, none of it among what was planned
+            topKeys out `shouldSatisfy` (key `elem`)
+            plannedKeys out `shouldSatisfy` (key `notElem`)
+        out `shouldSatisfy` ("the chunk certificates settled" `isInfixOf`)
+        out `shouldSatisfy` (not . ("only staged" `isInfixOf`))
+    it "only staged by the run that keeps them for an external signer: none is at the top of the receipt as settled, and the refusal says nothing was signed or sent" $ do
+        (code, out, _, bodies) <- throughGroup True
+        code `shouldBe` exitCodeOf ClientRefusal
+        bodies `shouldBe` 3
+        forM_ evidence $ \key -> do
+            topKeys out `shouldSatisfy` (key `notElem`)
+            plannedKeys out `shouldSatisfy` (key `elem`)
+        out `shouldSatisfy` ("only staged for the signer: none was signed or sent" `isInfixOf`)
+        out `shouldSatisfy` (not . ("chunk certificates settled" `isInfixOf`))
+        out `shouldSatisfy` (not . ("premint of the hash proof settled" `isInfixOf`))
+        out `shouldSatisfy` (zeroLine `isInfixOf`)

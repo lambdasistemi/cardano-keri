@@ -26,6 +26,7 @@ import CheckpointTxBuilder (
     registryDeployJourney,
     registryExternalAdvanceJourney,
     registryExternalJourney,
+    registryGroupJourney,
     spellingExportJourney,
     stagedFacadeDevnetStarted,
  )
@@ -52,6 +53,10 @@ spec = do
         it
             "stages the advance of a registered key for the payer's address with nothing sent, passes the pre-signing inspection, signs offline, has Singular send it, and finds the successor the rotation writes at the active token of the rotated key state"
             (stagedFacadeDevnetStarted True 1_800 registryExternalAdvanceJourney)
+    describe "#706 ckeri registry register of an event over 1,024 bytes through chunk certificates, then fold, rotation and advance" $
+        it
+            "registers a 2-of-3 group of twelve witnesses (1,050 bytes) as two certificates, the premint and the booking, all signed offline, refuses an event over 2,048 bytes before any transaction, folds it, and advances the checkpoint by the group's rotation"
+            (stagedFacadeDevnetStarted True 1_800 registryGroupJourney)
     describe "#553 ckeri registry fold signed with a wallet vault, through the installed command" $
         it
             "runs the registry journey with the folds signed from a vault made by the code of singular, the passphrase on descriptor 0, and refuses a vault the passphrase does not open with nothing spent"

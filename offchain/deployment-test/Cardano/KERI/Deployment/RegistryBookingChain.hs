@@ -318,6 +318,7 @@ runtimeOfUnder faults world readRef =
         , rtNowMs = clockNow world
         , rtValidityEnd = pure EndNotSet
         , rtFunding = singularFundingRules
+        , rtStaged = False
         , rtSettle = Nothing
         }
 

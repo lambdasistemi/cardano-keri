@@ -17,7 +17,7 @@ import Cardano.KERI.Deployment.Registry.Chain (Observation (..), Refusal (..), R
 import Cardano.KERI.Deployment.Registry.Command.Register (renderRegisterFailure)
 import Cardano.KERI.Deployment.Registry.Register
 import Cardano.KERI.Deployment.RegistryBookingChain
-import Cardano.KERI.Deployment.RegistryDeploySpec (Faults (..), noFaults)
+import Cardano.KERI.Deployment.RegistryDeploySpec (Chain (..), Faults (..), noFaults)
 import Cardano.KERI.Deployment.TransactionRuntime (renderTransactionId, transactionId)
 import Cardano.Ledger.Alonzo.Plutus.Evaluate (TransactionScriptFailure (UnknownTxIn))
 import Cardano.Ledger.Alonzo.Scripts (AsIx (..))
@@ -27,7 +27,7 @@ import Cardano.Ledger.Hashes (unsafeMakeSafeHash)
 import Cardano.Ledger.TxIn (TxId (..), TxIn (..))
 import Control.Monad (forM_)
 import Data.ByteString qualified as BS
-import Data.IORef (atomicModifyIORef', newIORef)
+import Data.IORef (atomicModifyIORef', newIORef, readIORef)
 import Data.List (isInfixOf)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (fromJust)
@@ -100,12 +100,14 @@ spec = describe "#559 what register says of the stage it stopped at" $ around_ w
         it ("names minting purpose " <> show purpose <> " when the evaluation refuses that purpose, and attributes it to no policy") $ do
             world <- newWorld 1_000
             export <- loadExport "kli-export-single.cesr"
+            -- the premint is evaluated too, now: the refusal is of the booking's evaluation, the second one of the run
+            firstEvaluation <- chainEvaluations <$> readIORef (worldChain world)
             let missing = TxIn (TxId (unsafeMakeSafeHash (fromJust (hashFromBytes (BS.replicate 32 0xee))))) (TxIx 0)
                 refusingOnly =
                     noFaults
-                        { distortEvaluation = \_ ->
+                        { distortEvaluation = \n ->
                             Map.mapWithKey
-                                (\p answer -> if p == ConwayMinting (AsIx (fromInteger purpose)) then Left (UnknownTxIn missing) else answer)
+                                (\p answer -> if n == firstEvaluation + 1 && p == ConwayMinting (AsIx (fromInteger purpose)) then Left (UnknownTxIn missing) else answer)
                         }
             outcome <- registerRegistration (runtimeOf refusingOnly world) (\_ -> pure ()) (registerRequestOf world export)
             case outcome of

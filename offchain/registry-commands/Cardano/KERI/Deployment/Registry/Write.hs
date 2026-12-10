@@ -47,6 +47,7 @@ import Data.Either (fromRight)
 import Data.Foldable (toList)
 import Data.IORef (IORef, atomicModifyIORef', newIORef)
 import Data.List (partition)
+import Data.Maybe (isJust)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Lens.Micro ((^.))
@@ -115,7 +116,7 @@ writeRegistry command opened provider confirmTimeout token body = do
             koios <- either (failWith ClientRefusal . renderKoiosStartFailure) pure started
             counter <- newIORef 1
             payer <- either (failWith ClientRefusal) pure (decodePaymentAddress (openedPayer opened))
-            fields <- body wc koios ((openedRuntime koios){rtSettle = Just (leaveThrough wc koios counter)}) payer
+            fields <- body wc koios ((openedRuntime koios){rtStaged = isJust (wcStaged wc), rtSettle = Just (leaveThrough wc koios counter)}) payer
             -- the reconciliation of the earlier run, as Singular's own write reports it, stays in the receipt
             pure (receipt command Success (("reconciled", reconciled) : fields))
     exitWith code

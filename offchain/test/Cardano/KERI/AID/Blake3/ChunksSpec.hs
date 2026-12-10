@@ -83,11 +83,17 @@ spec = describe "BLAKE3 chunk values and certificate names" $ do
             chunkCertificateName 0 "z" (BS.replicate 32 9)
                 `shouldNotBe` chunkCertificateName 1 "z" (BS.replicate 32 9)
   where
-    eventSpec (label, path) = it ("combines to the digest keripy wrote: " <> label) $ do
-        raw <- getDataFileName path >>= BS.readFile
-        decoded <- either (fail . show) pure (decodeEstablishmentEvent raw)
-        digest <- either fail pure (digestRaw (TE.decodeUtf8 (deeSaid decoded)))
-        let chunks = cut (deeSaidPreimage decoded)
-            values = zipWith chunkValue [0 ..] chunks
-        length chunks `shouldBe` 2
-        rootFromChunkValues values `shouldBe` digest
+    eventSpec (label, path) = do
+        it ("hashes to the digest keripy wrote, whole: " <> label) $ do
+            raw <- getDataFileName path >>= BS.readFile
+            decoded <- either (fail . show) pure (decodeEstablishmentEvent raw)
+            digest <- either fail pure (digestRaw (TE.decodeUtf8 (deeSaid decoded)))
+            blake3Hash (deeSaidPreimage decoded) `shouldBe` digest
+        it ("combines to the digest keripy wrote: " <> label) $ do
+            raw <- getDataFileName path >>= BS.readFile
+            decoded <- either (fail . show) pure (decodeEstablishmentEvent raw)
+            digest <- either fail pure (digestRaw (TE.decodeUtf8 (deeSaid decoded)))
+            let chunks = cut (deeSaidPreimage decoded)
+                values = zipWith chunkValue [0 ..] chunks
+            length chunks `shouldBe` 2
+            rootFromChunkValues values `shouldBe` digest

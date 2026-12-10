@@ -308,6 +308,9 @@ spec = describe "#351 how far a signed transaction got" $ around_ withinOneMinut
                         RegisterRefused _ -> (0, Nothing)
                         RegisterRefusedAfterPremint{} -> (1, Nothing)
                         RegisterStoppedAfterPremint{} -> (1, Nothing)
+                        RegisterAfterCertificates{} -> (0, Nothing)
+                        RegisterStepEvaluationRefused{} -> (0, Nothing)
+                        RegisterStepStopped{} -> (0, Nothing)
                 case (calls !! (i - 1), stop) of
                     (ReadCall, Just (NodeFailed _)) -> (label, landed, zeroLine `elem` said) `shouldBe` (label, base + premints, premints == 0)
                     (SubmitCall, Just (HandoffUnconfirmed _ _)) -> (label, landed) `shouldBe` (label, base + premints + (if late then 1 else 0))

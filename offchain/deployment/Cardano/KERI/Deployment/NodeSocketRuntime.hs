@@ -134,6 +134,7 @@ withNodeRuntime rules connection access use = case naSigningKey access of
                 , rtNowMs = clockMs
                 , rtValidityEnd = pure EndNotSet
                 , rtFunding = rules
+                , rtStaged = False
                 , rtSettle = Nothing
                 }
 

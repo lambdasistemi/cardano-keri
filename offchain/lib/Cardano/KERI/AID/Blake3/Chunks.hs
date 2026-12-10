@@ -16,8 +16,7 @@ module Cardano.KERI.AID.Blake3.Chunks (
 
 import Cardano.KERI.AID.Blake3.Checkpoint (
     chunkChainingValue,
-    parentChainingValue,
-    parentRootDigest,
+    rootFromChunkValues,
  )
 import Cardano.KERI.AID.Checkpoint.Datum (blake2b_256)
 import Data.Bits (shiftR)
@@ -33,18 +32,6 @@ chunkSize = 1024
 -- | The chaining value of one chunk of 1 to 1,024 bytes at a chunk counter: the 32 bytes a tree combines, not a digest.
 chunkValue :: Word64 -> ByteString -> ByteString
 chunkValue = chunkChainingValue
-
-{- | The digest combined from the chunk values of two or more chunks, in order: neighbours are paired from the left, an unmatched
-right edge advances one level, and the last pair is the root.
--}
-rootFromChunkValues :: [ByteString] -> ByteString
-rootFromChunkValues = \case
-    [left, right] -> parentRootDigest left right
-    left : right : rest -> rootFromChunkValues (parentChainingValue left right : nextLevel rest)
-    _ -> error "rootFromChunkValues: a tree needs two or more chunk values"
-  where
-    nextLevel (left : right : rest) = parentChainingValue left right : nextLevel rest
-    nextLevel nodes = nodes
 
 {- | The name of the certificate for a chunk: @blake2b_256(index ‖ chunk ‖ value)@, the index as eight big-endian bytes and the
 value as the 32 bytes of 'chunkValue'.

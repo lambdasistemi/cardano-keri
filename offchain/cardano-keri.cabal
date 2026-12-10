@@ -442,6 +442,7 @@ library test-support
   exposed-modules:
     Cardano.KERI.TestSupport.Capture
     Cardano.KERI.TestSupport.ChainQuery
+    Cardano.KERI.TestSupport.PipeWatch
 
 -- The `ckeri` command line: `status` and `checkpoint`, which read the
 -- registry through the ledger provider, composed with the registry commands.
@@ -676,6 +677,7 @@ test-suite cli-tests
     , base
     , cardano-keri:cli
     , cardano-keri:registry-commands
+    , cardano-keri:test-support
     , contra-tracer
     , directory
     , filepath

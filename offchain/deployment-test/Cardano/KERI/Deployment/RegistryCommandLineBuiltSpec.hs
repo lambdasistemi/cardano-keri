@@ -17,8 +17,14 @@ files the command leaves.
 -}
 module Cardano.KERI.Deployment.RegistryCommandLineBuiltSpec (spec) where
 
+import Cardano.KERI.TestSupport.PipeWatch (withWatchedPipe)
 import Control.Monad (forM_)
+import Data.Aeson (Value (..), decodeStrict)
+import Data.Aeson.Key qualified as Key
+import Data.Aeson.KeyMap qualified as KeyMap
+import Data.ByteString.Char8 qualified as B8
 import Data.List (isInfixOf, isPrefixOf)
+import Data.Text qualified as T
 import Data.Version (showVersion)
 import Paths_cardano_keri (version)
 import System.Directory (doesDirectoryExist, listDirectory)
@@ -26,7 +32,6 @@ import System.Environment (lookupEnv)
 import System.Exit (ExitCode (..))
 import System.FilePath ((</>))
 import System.IO.Temp (withSystemTempDirectory)
-import System.Posix.Files (createNamedPipe, ownerReadMode, ownerWriteMode, unionFileModes)
 import System.Process (CreateProcess (..), proc, readCreateProcessWithExitCode)
 import System.Timeout (timeout)
 import Test.Hspec
@@ -68,12 +73,12 @@ data Ran = Ran
     { ranStatus :: ExitCode
     , ranOut :: String
     , ranErr :: String
-    , ranFiles :: [FilePath]
-    -- ^ every file the folder holds afterwards, relative to it, the key file excluded
+    , ranFiles :: [(FilePath, String)]
+    -- ^ every file the folder holds afterwards, relative to it, with its contents, the key file excluded
     }
 
 said :: Ran -> String
-said r = "exit " <> show (ranStatus r) <> "; standard output: " <> show (ranOut r) <> "; standard error: " <> show (ranErr r) <> "; files: " <> show (ranFiles r)
+said r = "exit " <> show (ranStatus r) <> "; standard output: " <> show (ranOut r) <> "; standard error: " <> show (ranErr r) <> "; files: " <> show (map fst (ranFiles r))
 
 builtCommand :: IO FilePath
 builtCommand = lookupEnv "KERI_CKERI_EXE" >>= maybe (fail "KERI_CKERI_EXE names the built ckeri these examples run, and it is not set") pure
@@ -93,7 +98,15 @@ runIn variables prepare args = withSystemTempDirectory "registry-line-built" $ \
             (proc exe args){cwd = Just dir, env = Just ([("HOME", dir)] <> variables)}
             ""
     files <- filesUnder dir ""
-    pure (Ran status out err (filter (/= "payment.skey") files))
+    contents <- mapM (\file -> (,) file . B8.unpack <$> B8.readFile (dir </> file)) (filter (/= "payment.skey") files)
+    pure (Ran status out err contents)
+
+-- | Run the built command in a given folder with nothing but HOME, at most thirty seconds.
+inFolder :: FilePath -> [String] -> IO (Maybe (ExitCode, String, String))
+inFolder dir args = do
+    exe <- builtCommand
+    writeFile (dir </> "payment.skey") keyFile
+    timeout 30_000_000 (readCreateProcessWithExitCode (proc exe args){cwd = Just dir, env = Just [("HOME", dir)]} "")
 
 filesUnder :: FilePath -> FilePath -> IO [FilePath]
 filesUnder root relative = do
@@ -106,6 +119,17 @@ check ok message = if ok then pure () else expectationFailure message
 -- | The identity line the help pages and the version answer open with: the program, the package's version, the commit.
 identity :: String
 identity = "ckeri " <> showVersion version <> " (commit unknown)"
+
+-- | The event a line of a JSON trace names, and the outcome it carries, if any.
+eventOf :: String -> (Maybe String, Maybe String)
+eventOf line = case decodeStrict (B8.pack line) of
+    Just (Object o) -> (textOf "event" o, textOf "outcome" o)
+    _ -> (Nothing, Nothing)
+  where
+    textOf key o = case KeyMap.lookup (Key.fromString key) o of
+        Just (String t) -> Just (show' t)
+        _ -> Nothing
+    show' = T.unpack
 
 spec :: Spec
 spec = describe "#682 the built ckeri registry honours the help, the version and the trace its command line accepts" $ do
@@ -136,18 +160,17 @@ spec = describe "#682 the built ckeri registry honours the help, the version and
         it "is printed whatever the variables of the settings hold: an empty network-time directory, a configuration variable naming a missing file" $ do
             ran <- runIn [("SINGULAR_NETWORK_TIME", ""), ("SINGULAR_CONFIG", "/no-such-file.json")] (const (pure ())) ["registry", "fold", "--help"]
             check (ranStatus ran == ExitSuccess && ("Usage: ckeri registry fold" `isInfixOf` ranOut ran)) ("the variables of the settings stopped the help: " <> said ran)
-        it "does not wait for a configuration file nobody writes: a named pipe is not opened" $
+        it "never opens a configuration file: the named pipe in its place is not read, and the help is printed without waiting for it" $
             withSystemTempDirectory "registry-line-pipe" $ \dir -> do
-                exe <- builtCommand
-                createNamedPipe (dir </> "config.json") (ownerReadMode `unionFileModes` ownerWriteMode)
-                finished <-
-                    timeout 30_000_000 $
-                        readCreateProcessWithExitCode
-                            (proc exe ["registry", "fold", "--config", "config.json", "--help"]){cwd = Just dir, env = Just [("HOME", dir)]}
-                            ""
+                (finished, opened) <- withWatchedPipe (dir </> "config.json") (inFolder dir ["registry", "fold", "--config", "config.json", "--help"])
+                check (not opened) "the help opened the configuration file for reading"
                 case finished of
-                    Nothing -> expectationFailure "the help waited for a configuration file nobody writes (no answer in 30 seconds)"
+                    Nothing -> expectationFailure "the help waited for a configuration file (no answer in 30 seconds)"
                     Just (status, out, _) -> check (status == ExitSuccess && ("Usage: ckeri registry fold" `isInfixOf` out)) ("the help was not printed: " <> show (status, out))
+        it "control: a line that is run reads the configuration file, and the named pipe shows it" $
+            withSystemTempDirectory "registry-line-pipe" $ \dir -> do
+                (_, opened) <- withWatchedPipe (dir </> "config.json") (inFolder dir (["registry", "fold", "--config", "config.json"] <> commandComplete foldCommand "."))
+                check opened "the pipe was not opened for reading by a run line, so it cannot show that a help request did not open it"
 
     describe "the group" $ do
         it "prints its page, with the five commands, for --help" $ do
@@ -168,11 +191,16 @@ spec = describe "#682 the built ckeri registry honours the help, the version and
         it "control: a refusing registry fold with no trace flag writes no trace file and prints its receipt" $ do
             ran <- runIn [] (const (pure ())) (["registry", "fold"] <> commandComplete foldCommand ".")
             check (ranStatus ran /= ExitSuccess && ("client-refusal" `isInfixOf` ranOut ran)) ("the line did not end in the refusal the examples below rely on: " <> said ran)
-            check (not (any ("trace" `isInfixOf`) (ranFiles ran))) ("a trace file appeared with no trace flag: " <> said ran)
+            check (null (ranFiles ran)) ("a trace file appeared with no trace flag: " <> said ran)
         it "--trace how --trace-to file:PATH --trace-format json appends the command's events to PATH" $ do
             ran <- runIn [] (const (pure ())) (["registry", "fold"] <> commandComplete foldCommand "." <> ["--trace", "how", "--trace-to", "file:trace.jsonl", "--trace-format", "json"])
             check (ranStatus ran /= ExitSuccess && ("client-refusal" `isInfixOf` ranOut ran)) ("the receipt changed: " <> said ran)
-            check ("trace.jsonl" `elem` ranFiles ran) ("no trace file was written: " <> said ran)
+            case lookup "trace.jsonl" (ranFiles ran) of
+                Nothing -> expectationFailure ("no trace file was written: " <> said ran)
+                Just contents -> do
+                    let events = map eventOf (lines contents)
+                    check (map fst events == [Just "command-started", Just "refused", Just "command-ended"]) ("the trace file does not hold the events of the command: " <> show contents)
+                    check (map snd (drop 2 events) == [Just "client-refusal"]) ("the end of the command does not say its outcome: " <> show contents)
         it "--trace how alone shows each command's end on standard error, and --trace off shows nothing" $ do
             loud <- runIn [] (const (pure ())) (["registry", "fold"] <> commandComplete foldCommand "." <> ["--trace", "how"])
             check ("registry fold client-refusal" `isInfixOf` ranErr loud) ("the trace did not reach standard error: " <> said loud)

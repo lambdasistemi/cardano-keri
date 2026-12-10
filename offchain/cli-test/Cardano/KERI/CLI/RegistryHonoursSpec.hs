@@ -21,11 +21,14 @@ module Cardano.KERI.CLI.RegistryHonoursSpec (spec) where
 import Cardano.KERI.CLI (Instructions (..), parseInstructionsFor)
 import Cardano.KERI.Deployment.Registry.Command.Line (Verb (..), ckeriProgram, verbName)
 import Cardano.KERI.Deployment.Registry.Write (withCommandTracing)
-import Control.Exception (bracket)
+import Cardano.KERI.TestSupport.PipeWatch (withWatchedPipe)
+import Control.Exception (bracket, evaluate)
 import Control.Monad (forM_)
 import Control.Tracer (traceWith)
 import Data.List (isInfixOf)
+import Data.List.NonEmpty (NonEmpty)
 import Data.Version (showVersion)
+import OptEnvConf.Error (ParseError)
 import Paths_cardano_keri (version)
 import Singular.CLI.Options (Leaf (..), Node (..), Program (..))
 import Singular.CLI.Trace (Ended (..), Event (..), How (..), Trace (..), TxEvent (..))
@@ -68,12 +71,19 @@ runsSomething = \case
     _ -> False
 
 -- | What the line reads to, for a failure to say.
-describeRead :: Either a Instructions -> String
+describeRead :: Either (NonEmpty ParseError) Instructions -> String
 describeRead = \case
     Left _ -> "a refusal"
     Right instruction
         | runsSomething instruction -> "an instruction that runs a command"
         | otherwise -> "a request that runs nothing"
+
+-- | Read a line to its instruction, the reading of every source it names done before the answer is given: a file is read when what it holds is asked for.
+parseForced :: [String] -> IO (Either (NonEmpty ParseError) Instructions)
+parseForced args = do
+    result <- parseInstructionsFor args
+    _ <- evaluate (length (describeRead result))
+    pure result
 
 -- | The notes every declared command carries, in one text.
 declaredNotes :: [String]
@@ -108,6 +118,18 @@ spec = describe "#682 the registry command line honours what it accepts" $ do
                     forM_ [missing, notJson] $ \file -> do
                         result <- parseInstructionsFor (complete verb <> ["--config", file, flag])
                         (file, describeRead result) `shouldBe` (file, "a request that runs nothing")
+    describe "a request for help opens no configuration file" $ do
+        forM_ ["--help", "-h", "--version"] $ \flag ->
+            it (flag <> ": the named pipe the line names as its configuration is not read") $
+                withSystemTempDirectory "registry-honours-pipe" $ \directory -> do
+                    let pipe = directory </> "config.json"
+                    (result, opened) <- withWatchedPipe pipe (parseForced (complete Fold <> ["--config", pipe, flag]))
+                    (describeRead result, opened) `shouldBe` ("a request that runs nothing", False)
+        it "control: a line that is run reads the configuration file, and the named pipe shows it" $
+            withSystemTempDirectory "registry-honours-pipe" $ \directory -> do
+                let pipe = directory </> "config.json"
+                (_, opened) <- withWatchedPipe pipe (parseForced (complete Fold <> ["--config", pipe]))
+                opened `shouldBe` True
     describe "the group" $ do
         it "reads --help to nothing that runs" $ do
             result <- parseInstructionsFor ["registry", "--help"]

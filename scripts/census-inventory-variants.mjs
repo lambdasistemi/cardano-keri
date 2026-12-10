@@ -3,19 +3,22 @@
 // without the example consumer, and the projection with the seeding policy of the full blueprint restored.
 //
 // The projection keeps the validators of the modules below with the definitions they reference and no description text: the groups the
-// census names as the ones a registry publishes or applies, the commitment program, the endpoint board program and the example consumer.
+// census names as the ones a registry publishes or applies (the attestation policies, the state validator of the release among them), the commitment program, the endpoint board program and the example consumer.
 import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
 const keptModules = [
+  'advance_attestation',
   'booking_attestation',
   'bounty_commitment',
   'consumer_identity_example',
   'checkpoint_observer',
   'checkpoint_register',
   'endpoint_board',
+  'event_attestation',
   'hash_proof',
   'keri_application',
+  'singular_state',
 ];
 const moduleOf = (title) => title.split('.')[0];
 const withoutDescriptions = (node) => {

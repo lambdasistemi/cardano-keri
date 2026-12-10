@@ -464,7 +464,7 @@ groupBoundaries =
     ]
 
 {- | The two inventories of validator groups a blueprint may hold, each fixed here and none derived from the artifact under
-test: the groups of the projection of the full blueprint (the modules a registry publishes or applies, the commitment
+test: the groups of the projection of the full blueprint (the modules a registry publishes or applies, the state validator of the release, the commitment
 program, the endpoint board and the example consumer), and the groups of the full blueprint (every classified group). A blueprint passes the census when its
 groups are exactly one of the two: a group lost from either, or a group of the other restored to the projection, is a
 disagreement in both directions of 'groupCensus'.
@@ -482,6 +482,10 @@ projectedInventory =
     , "booking_attestation.booking_attestation"
     , "booking_attestation.witnessed_booking"
     , "keri_application.keri_application"
+    , "advance_attestation.advance_attestation"
+    , "advance_attestation.joint_advance"
+    , "event_attestation.event_attestation"
+    , "singular_state.singular_state"
     , "consumer_identity_example.consumer_identity_example"
     ]
 

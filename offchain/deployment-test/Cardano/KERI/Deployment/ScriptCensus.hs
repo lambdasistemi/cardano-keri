@@ -574,7 +574,7 @@ declaredApplications =
     [ CensusRow deploymentScriptPath "applyCommitmentParams" 1
     , CensusRow deploymentScriptPath "applyDataArgs" 3
     , CensusRow deploymentScriptPath "applyProgram" 1
-    , CensusRow deploymentScriptPath "mkAppliedArtifact" 9
+    , CensusRow deploymentScriptPath "mkAppliedArtifact" 8
     , CensusRow (registryBuildersModule "AdvanceAttestationScripts") "mkAppliedArtifact" 3
     , CensusRow (registryBuildersModule "Registry") "mkAppliedArtifact" 1
     , CensusRow cageBuilderPath "applyParams" 1

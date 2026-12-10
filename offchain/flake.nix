@@ -1004,7 +1004,7 @@
                 pkgs.diffutils
               ];
               text = ''
-                export KERI_ATTESTED_BLUEPRINT="${blueprint}"
+                export KERI_ATTESTED_BLUEPRINT="''${KERI_ATTESTED_BLUEPRINT:-${blueprint}}"
                 export KERI_CKERI_EXE="${ckeriExe}/bin/ckeri"
                 export KERI_SINGULAR_DEVNET="${
                   inputs.singularDevnet.packages.${system}.devnet

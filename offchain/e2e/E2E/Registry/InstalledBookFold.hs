@@ -195,13 +195,13 @@ requireReconciled label out = case eitherDecodeStrict' (B8.pack out) of
     Right (Object receipt) | Just (Object _) <- KeyMap.lookup "reconciled" receipt -> pure ()
     _ -> fail (label <> ": the success receipt does not keep the reconciliation of the earlier run: " <> take 300 out)
 
-{- | What a command says of a refusal: its standard error, and the reason of the receipt it printed when it ended as Singular's write ends. The
-needles of the journeys are looked for in both.
+{- | What a command says of a refusal: its standard error, and the reason and the sentence about what was spent (the field spend) of the receipt it printed when it
+ended as Singular's write ends. The needles of the journeys are looked for in all of them.
 -}
 withReceiptReason :: String -> String -> String
 withReceiptReason out err =
     err <> case eitherDecodeStrict' (B8.pack out) of
-        Right (Object receipt) | Just (String reason) <- KeyMap.lookup "reason" receipt -> "\n" <> Text.unpack reason
+        Right (Object receipt) -> concat ["\n" <> Text.unpack said | key <- ["reason", "spend"], Just (String said) <- [KeyMap.lookup key receipt]]
         _ -> ""
 
 -- | An output reference printed as @<transaction id>#<index>@.

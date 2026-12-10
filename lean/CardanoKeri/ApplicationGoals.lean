@@ -2078,7 +2078,8 @@ theorem processing_is_fold_window {data : RegistrationData} {interval : Interval
 
 /-- A transaction that folds one registration request, delivering its committed
 holding at output 1 and reading the registry's configuration record, is
-accepted by KERI's application. The shape is the one the upstream client
+accepted by KERI's application. The request datum decodes as a request, so by the interpretation's
+`decodersDisjoint` it is not a configuration record, which the application never spends. The shape is the one the upstream client
 builds for one request (`public_fold_accepted`). -/
 theorem single_fold_accepted {i : Interpretation} {env : Env} {rp : CardanoKeri.Registry.Params}
     {cp : CardanoKeri.Checkpoint.Params} {release : PublishedRelease} {o : Observation}
@@ -2159,8 +2160,12 @@ ordinary funding input under the upstream client's own premises for a fold of
 that one request (`PublicFoldPremises`: the registry's state is genuine, the
 key is not yet registered, the references are distinct, the validity interval
 is in the request's processing phase); the application and the state policy
-distinct and the registry's state not at the application address; and what
-KERI's adapter adds: the registry's configuration record with valid
+distinct and the registry's state not at the application address; the registry opened
+with KERI's own application (its application policy is the release's, as a KERI
+creation makes it, `opened`); the interpretation's guarantee that a raw datum is never
+both a request and a configuration record (`decodersDisjoint`, what the `HeldDatum`
+sum type guarantees on chain), so that the request the fold spends is not a record the
+application refuses to spend; and what KERI's adapter adds: the registry's configuration record with valid
 parameters, read by reference, and a treasury donation of at least its
 registration cost.
 When the upstream client builds the fold from the registry and the request

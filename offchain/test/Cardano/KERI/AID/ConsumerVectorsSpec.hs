@@ -83,6 +83,7 @@ import Test.Hspec (
 data IdentityRow = IdentityRow
     { irId :: String
     , irStatePolicy :: String
+    , irApplicationPolicy :: String
     , irSeedTransaction :: String
     , irSeedIndex :: Integer
     , irAid :: String
@@ -124,12 +125,13 @@ checkpointCredential = ScriptCredential (BS.replicate 28 0xcc)
 
 -- | The identity row of an AID text (the three AIDs of the base registry).
 identityOf :: String -> IdentityRow
-identityOf aid = case [r | r <- identityRows, irAid r == aid, irSeedIndex r == 0, irSeedTransaction r == baseSeed, irStatePolicy r == basePolicy] of
+identityOf aid = case [r | r <- identityRows, irAid r == aid, irSeedIndex r == 0, irSeedTransaction r == baseSeed, irStatePolicy r == basePolicy, irApplicationPolicy r == baseApplication] of
     (r : _) -> r
     [] -> error ("no identity row for " <> aid)
   where
     baseSeed = "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f"
     basePolicy = "70757a7f84898e93989da2a7acb1b6bbc0c5cacfd4d9dee3e8edf2f7"
+    baseApplication = "282d32373c41464b50555a5f64696e73787d82878c91969ba0a5aaaf"
 
 -- | The relying context of an identity row.
 contextOf :: IdentityRow -> Context
@@ -138,7 +140,7 @@ contextOf r =
         { cxNetwork = 0
         , cxRelease =
             Release
-                { rlApplicationPolicy = BS.replicate 28 0xa1
+                { rlApplicationPolicy = unhex (irApplicationPolicy r)
                 , rlApplicationCredential = BS.replicate 28 0xa2
                 , rlStateProgram = BS.replicate 28 0xa3
                 , rlStatePolicy = unhex (irStatePolicy r)
@@ -320,81 +322,100 @@ identityRows =
     [ IdentityRow
         { irId = "transferable-aid"
         , irStatePolicy = "70757a7f84898e93989da2a7acb1b6bbc0c5cacfd4d9dee3e8edf2f7"
+        , irApplicationPolicy = "282d32373c41464b50555a5f64696e73787d82878c91969ba0a5aaaf"
         , irSeedTransaction = "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f"
         , irSeedIndex = 0
         , irAid = "EMMcQtoqOkACLvyswJTFXUQmRbZhWt4ALjjhXzLGhr5P"
-        , irStateName = "f89522d53ec5d471859825a00c59836263130e8cc4a59015a944371049139daf"
-        , irActiveName = "866d8e0d3205af393ae4f5e03038e60e6206b1efbfd88ab34d13b6c9cb9cfde8"
+        , irStateName = "7b8197b34cbeeb160d47930d62be410a0e9f0f60ff95f3109afffd0c7982e3e4"
+        , irActiveName = "542fe83716d40b0b645dcfc994c6ac1f172ac79c20887e01cca7d856c109a818"
         , irAssetPolicy = "70757a7f84898e93989da2a7acb1b6bbc0c5cacfd4d9dee3e8edf2f7"
         }
-    , IdentityRow
+    ,     IdentityRow
         { irId = "other-aid-same-registry"
         , irStatePolicy = "70757a7f84898e93989da2a7acb1b6bbc0c5cacfd4d9dee3e8edf2f7"
+        , irApplicationPolicy = "282d32373c41464b50555a5f64696e73787d82878c91969ba0a5aaaf"
         , irSeedTransaction = "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f"
         , irSeedIndex = 0
         , irAid = "EEBjyTcVHGUZHrR1x3wuxOxbrzH0_cGfAYJJQHME3Pwo"
-        , irStateName = "f89522d53ec5d471859825a00c59836263130e8cc4a59015a944371049139daf"
-        , irActiveName = "07758b6c783532bf93bb2dbeeef28a8287716447662dd60a13b3357799e53110"
+        , irStateName = "7b8197b34cbeeb160d47930d62be410a0e9f0f60ff95f3109afffd0c7982e3e4"
+        , irActiveName = "2465a9eabd2bfd1b65cb5885d51d267eaee96d8fb0401269bf5936ff16abe28f"
         , irAssetPolicy = "70757a7f84898e93989da2a7acb1b6bbc0c5cacfd4d9dee3e8edf2f7"
         }
-    , IdentityRow
+    ,     IdentityRow
         { irId = "non-transferable-aid"
         , irStatePolicy = "70757a7f84898e93989da2a7acb1b6bbc0c5cacfd4d9dee3e8edf2f7"
+        , irApplicationPolicy = "282d32373c41464b50555a5f64696e73787d82878c91969ba0a5aaaf"
         , irSeedTransaction = "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f"
         , irSeedIndex = 0
         , irAid = "BPbeCTEUzPz5UEX4J9Mk8JST2bZV3phvCQ8hWs0diM14"
-        , irStateName = "f89522d53ec5d471859825a00c59836263130e8cc4a59015a944371049139daf"
-        , irActiveName = "fda241c4049323fa652a76f3d500e7828b49acdd1eca2a112adfa5265653fc80"
+        , irStateName = "7b8197b34cbeeb160d47930d62be410a0e9f0f60ff95f3109afffd0c7982e3e4"
+        , irActiveName = "29aae021c3514f8b2df93fbd9211427d30bd32416b44ce0c79bdae3f8493cb51"
         , irAssetPolicy = "70757a7f84898e93989da2a7acb1b6bbc0c5cacfd4d9dee3e8edf2f7"
         }
-    , IdentityRow
+    ,     IdentityRow
         { irId = "rival-seed-output-index"
         , irStatePolicy = "70757a7f84898e93989da2a7acb1b6bbc0c5cacfd4d9dee3e8edf2f7"
+        , irApplicationPolicy = "282d32373c41464b50555a5f64696e73787d82878c91969ba0a5aaaf"
         , irSeedTransaction = "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f"
         , irSeedIndex = 1
         , irAid = "EMMcQtoqOkACLvyswJTFXUQmRbZhWt4ALjjhXzLGhr5P"
-        , irStateName = "137d838233aa11f5c452b27faba772d541440f2a8aabb0357f565d5fe182002c"
-        , irActiveName = "2f55cee243abd69ae7276f2478fffb5dbac67bd0146e90bfa8432b59cc04be15"
+        , irStateName = "f31f0a2956dc216aa9d25e072c4298543fa74fc1195c2cedeb841971654a2fba"
+        , irActiveName = "ff2e8c9af47dfa9a121f352a3dae33657149da3da6f011322376ba60dcf25b95"
         , irAssetPolicy = "70757a7f84898e93989da2a7acb1b6bbc0c5cacfd4d9dee3e8edf2f7"
         }
-    , IdentityRow
+    ,     IdentityRow
         { irId = "rival-seed-transaction"
         , irStatePolicy = "70757a7f84898e93989da2a7acb1b6bbc0c5cacfd4d9dee3e8edf2f7"
+        , irApplicationPolicy = "282d32373c41464b50555a5f64696e73787d82878c91969ba0a5aaaf"
         , irSeedTransaction = "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1e"
         , irSeedIndex = 0
         , irAid = "EMMcQtoqOkACLvyswJTFXUQmRbZhWt4ALjjhXzLGhr5P"
-        , irStateName = "187d076638ea18d91c192c59092396bb7bf9c0f302ead97cf65751af0e878bcc"
-        , irActiveName = "d934a32be44496f7452cbae58775ce251138a942e121dbcc80e1f2883a9969a9"
+        , irStateName = "4b92c380d5f24c503123bd9b21f80901e43d5fb9bf18106f878610c5d3f92919"
+        , irActiveName = "2e7edf496e76b8c72a66edf31b59e7f1d2bb24d4122c32bc143e91b4efc757aa"
         , irAssetPolicy = "70757a7f84898e93989da2a7acb1b6bbc0c5cacfd4d9dee3e8edf2f7"
         }
-    , IdentityRow
+    ,     IdentityRow
         { irId = "other-state-policy"
         , irStatePolicy = "70757a7f84898e93989da2a7acb1b6bbc0c5cacfd4d9dee3e8edf2f6"
+        , irApplicationPolicy = "282d32373c41464b50555a5f64696e73787d82878c91969ba0a5aaaf"
         , irSeedTransaction = "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f"
         , irSeedIndex = 0
         , irAid = "EMMcQtoqOkACLvyswJTFXUQmRbZhWt4ALjjhXzLGhr5P"
-        , irStateName = "f89522d53ec5d471859825a00c59836263130e8cc4a59015a944371049139daf"
-        , irActiveName = "66b57382eb1f585288faa37a7a7ee4591ede1f8a2cc0d289be96140e19e73ce9"
+        , irStateName = "7b8197b34cbeeb160d47930d62be410a0e9f0f60ff95f3109afffd0c7982e3e4"
+        , irActiveName = "8b2543a1420c20709a182427d61dd9f727c455eb14f50ea5ed0587be7bc2e116"
         , irAssetPolicy = "70757a7f84898e93989da2a7acb1b6bbc0c5cacfd4d9dee3e8edf2f6"
         }
-    , IdentityRow
+    ,     IdentityRow
+        { irId = "other-application"
+        , irStatePolicy = "70757a7f84898e93989da2a7acb1b6bbc0c5cacfd4d9dee3e8edf2f7"
+        , irApplicationPolicy = "282d32373c41464b50555a5f64696e73787d82878c91969ba0a5aaae"
+        , irSeedTransaction = "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f"
+        , irSeedIndex = 0
+        , irAid = "EMMcQtoqOkACLvyswJTFXUQmRbZhWt4ALjjhXzLGhr5P"
+        , irStateName = "8528d3512143da45a41fb1c13628cbdd0e34a6935d77098d3cf2120634549520"
+        , irActiveName = "a9abc5821a33cd8ebd1a0a5abe5a723455083bf01aa8985f21d70a4a9df31c38"
+        , irAssetPolicy = "70757a7f84898e93989da2a7acb1b6bbc0c5cacfd4d9dee3e8edf2f7"
+        }
+    ,     IdentityRow
         { irId = "seed-output-index-24"
         , irStatePolicy = "70757a7f84898e93989da2a7acb1b6bbc0c5cacfd4d9dee3e8edf2f7"
+        , irApplicationPolicy = "282d32373c41464b50555a5f64696e73787d82878c91969ba0a5aaaf"
         , irSeedTransaction = "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f"
         , irSeedIndex = 24
         , irAid = "EMMcQtoqOkACLvyswJTFXUQmRbZhWt4ALjjhXzLGhr5P"
-        , irStateName = "9d417daf68fb27a72855350afe1b3720d6f1fe33a72f470a3c6d422e84d2230d"
-        , irActiveName = "5f5c9b01bac42f5f47a57e27f2d3b11bde6e741926d034b8b380cbcf35f6bbc5"
+        , irStateName = "6f3cfcbaf79a81591871c3667750131671603ffa201edbf65231e81c585d6f11"
+        , irActiveName = "6f7e32857a6eb3de6313c1fc3665a9067296a55b318e51d69e89a401686ccf00"
         , irAssetPolicy = "70757a7f84898e93989da2a7acb1b6bbc0c5cacfd4d9dee3e8edf2f7"
         }
-    , IdentityRow
+    ,     IdentityRow
         { irId = "seed-output-index-256"
         , irStatePolicy = "70757a7f84898e93989da2a7acb1b6bbc0c5cacfd4d9dee3e8edf2f7"
+        , irApplicationPolicy = "282d32373c41464b50555a5f64696e73787d82878c91969ba0a5aaaf"
         , irSeedTransaction = "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f"
         , irSeedIndex = 256
         , irAid = "EMMcQtoqOkACLvyswJTFXUQmRbZhWt4ALjjhXzLGhr5P"
-        , irStateName = "dc4d6b04df49082c68c31bee1f1c79f1d50bd845678b3db5c311da83a45a38f0"
-        , irActiveName = "1917168024281cff5941cd308be5d1b9b2bd35c54937153fe3dbc884759270b2"
+        , irStateName = "a1ba46bdd87a26985ff6777d1b732d9ae4796e18e144cb0fefb2995d5939d651"
+        , irActiveName = "69d57a2300b1d37db9d27e10ac9c2d62e20de0fcfe6e60dc5c828128d62c0405"
         , irAssetPolicy = "70757a7f84898e93989da2a7acb1b6bbc0c5cacfd4d9dee3e8edf2f7"
         }
     ]

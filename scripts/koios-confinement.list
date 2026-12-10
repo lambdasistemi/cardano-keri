@@ -16,18 +16,15 @@ allowed|offchain/registry-commands/Cardano/KERI/Deployment/Registry/Command/Line
 >     , "CKERI_KOIOS_TOKEN_FILE"
 >     , "CKERI_KOIOS_URL"
 
-waiting|offchain/cardano-keri.cabal|the libraries deployment-koios and chain-query-koios and the registry runtime modules named Koios.* stay until their sites are ported or retired; the singular-registry:koios-http dependency is provider construction
+waiting|offchain/cardano-keri.cabal|the library deployment-koios and the registry runtime modules named Koios.* stay until their sites are ported or retired; the singular-registry:koios-http dependency is provider construction
 >     , cardano-keri:deployment-koios
 >     , singular-registry:koios-http
 >     Cardano.KERI.Deployment.Koios.RegistryRuntime
 >     Cardano.KERI.Deployment.Koios.Runtime
->   exposed-modules:  Cardano.KERI.ChainQuery.Koios
 >   hs-source-dirs:   deployment-koios
->   hs-source-dirs:   query-koios
 > -- #257: provider-neutral builder component. No Koios, RocksDB, node runtime, or
 > -- It alone holds the dependency on Singular's Koios client and local-services
 > -- The Koios instance of the registry runtime: its reads and its settlement.
-> library chain-query-koios
 > library deployment-koios
 
 waiting|offchain/deployment-koios/Cardano/KERI/Deployment/Koios/RegistryRuntime.hs|provider construction (the transport, the token file, the pinned network time) and the Koios access the commands open beside the write context; the access waits on its port to a session over a node connection (singular 857, https://github.com/lambdasistemi/singular/issues/857)
@@ -116,7 +113,7 @@ waiting|offchain/deployment-koios/Cardano/KERI/Deployment/Registry/FoldNamed.hs|
 >     KoiosOpened ->
 > import Cardano.KERI.Deployment.Koios.RegistryRuntime (KoiosOpened (..))
 
-waiting|offchain/registry-commands/Cardano/KERI/Deployment/Registry/Provider.hs|the runtime is opened beside the write context (waits on its port to the session and on singular 851-853 and 389)
+waiting|offchain/registry-commands/Cardano/KERI/Deployment/Registry/Provider.hs|the runtime is opened beside the write context (waits on its port to a session over a node connection (singular 857) and on the refusal of a partial unpaged answer (singular 389))
 >         , koiosFundingAddress = openedPayer opened
 >         , koiosNetworkMagic = fromIntegral (providerMagic settings)
 >         , koiosNetworkTime = providerTimeDirectory settings
@@ -146,7 +143,7 @@ waiting|offchain/registry-commands/Cardano/KERI/Deployment/Registry/Write.hs|ope
 > import Cardano.KERI.Deployment.Registry.Provider (koiosAccessOf)
 > import Singular.CLI.Session (StagedRun (..), WriteContext (..), confirmedTx, expecting, koiosEnv, submitBuilt)
 
-waiting|offchain/registry-commands/Cardano/KERI/Deployment/Registry/Command/Common.hs|the resolver opens the Koios runtime (waits on its port to the session and on singular 851-853 and 389)
+waiting|offchain/registry-commands/Cardano/KERI/Deployment/Registry/Command/Common.hs|the resolver opens the Koios runtime (waits on its port to a session over a node connection (singular 857) and on the refusal of a partial unpaged answer (singular 389))
 >         Left failure -> pure (Left (renderKoiosStartFailure failure))
 >         Right opened -> resolverOverAccess (koiosDerivationAccess opened) access blueprint token
 >     KoiosAccess (..),
@@ -186,7 +183,7 @@ waiting|offchain/registry-commands/Cardano/KERI/Deployment/Registry/Command/Regi
 >     (identity, record) <- resolveRegistryFor resolver "register" (rgBlueprint settings) (koiosAccessOf (rgProvider settings) opened) primary (rgRegistry settings)
 >     koiosAccessOf,
 
-waiting|offchain/registry-commands/Cardano/KERI/Deployment/Registry/Command/Read.hs|opens the Koios runtime for the readback; also carries the --koios-token-file setting (waits on its port to the session and on singular 851-853 and 389)
+waiting|offchain/registry-commands/Cardano/KERI/Deployment/Registry/Command/Read.hs|opens the Koios runtime for the readback; also carries the --koios-token-file setting (waits on its port to a session over a node connection (singular 857) and on the refusal of a partial unpaged answer (singular 389))
 >                 , koiosFundingAddress = ""
 >                 , koiosNetworkMagic = fromMaybe 1 (rrNetworkMagic flags)
 >                 , koiosNetworkTime = rrNetworkTime flags
@@ -233,93 +230,13 @@ allowed|offchain/cli/Cardano/KERI/CLI/Backend.hs|the --koios-url setting of the 
 > koiosUrlSetting =
 > readSettingsParser = ReadSettings <$> aidSetting <*> koiosUrlSetting
 
-waiting|offchain/query/Cardano/KERI/ChainQuery/Types.hs|the Koios query source and the extended-output decoder stay with the query-koios interpreter
+waiting|offchain/query/Cardano/KERI/ChainQuery/Types.hs|the label of a snapshot a provider-backed interpreter answers (read by the query algebra's tests); it is renamed with the provider-backed interpreter that will answer it
 >     | SourceKoios
-> "Cardano.KERI.ChainQuery.Koios" can wrap parse failure as a
-> "Cardano.KERI.ChainQuery.Koios") solely to avoid orphan instances: these
-> "Cardano.KERI.ChainQuery.Koios"). This module owns no HTTP client, no
 > 'snapshotWatermark' share one store transaction. For Koios,
-> ("policy_id", "tx_hash", "reference_script", ...) are still Koios's own
 > interpreter (local or Koios) is ever given the chance to answer it.
-> naming convention — 'Cardano.KERI.ChainQuery.Koios.decodeExtendedUtxoJson'
 > {- | Reference-script identity and bytes as an extended Koios UTxO view
 
-waiting|offchain/query/Cardano/KERI/ChainQuery/PlutusJson.hs|renders the JSON shape Koios uses, for the query-koios interpreter, which waits for the rebase on refactor/683
+waiting|offchain/query/Cardano/KERI/ChainQuery/PlutusJson.hs|the JSON shape of a Plutus datum as ledger tools print it, kept for the reconstruction of a ledger output from the query view (LedgerOutput); its comments name the provider that first used it
 > Koios interpreter to reconstruct one from an extended UTxO response's
 > {- | Render Plutus 'Data' as the detailed JSON shape Koios's @inline_datum@
-
-waiting|offchain/query-koios/Cardano/KERI/ChainQuery/Koios.hs|the Koios query interpreter, kept on the query-koios library; its asset mint/burn history, absolute slot of a transaction, tip refusal and reference-script cardinality check are gaps or differ in failure outcome
->                 [] -> Left (ProviderFailure "Koios returned no tip")
->                 _ -> Left (ProviderFailure "Koios returned multiple tip rows")
->                 then pure (Left (ProviderFailure "Koios did not return exactly one reference per requested hash"))
->         ( "the Koios interpreter does not answer the "
->         (\_locator -> pure (Left (koiosDoesNotAnswer "outputAt")))
->         (koiosCurrentCheckpoint baseUrl token)
->         (koiosLiveCheckpoints baseUrl token)
->         (koiosReferenceScripts baseUrl token)
->         Just (KoiosToken token) ->
->         SourceKoios
->         _ -> Left "Koios returned ambiguous checkpoint asset history"
->     -- * Koios-response-only types
->     KoiosToken (..),
->     Maybe KoiosToken ->
->     Maybe KoiosToken ->
->     Maybe KoiosToken ->
->     Maybe KoiosToken ->
->     QuerySource (SourceKoios),
->     Text -> Maybe KoiosToken -> CheckpointLocator -> Text -> IO (Either ChainQueryError (Maybe ActiveCheckpoint))
->     authorizeKoiosRequest,
->     getResponseBody <$> httpJSON (authorizeKoiosRequest token initial)
->     getResponseBody <$> httpJSON (authorizeKoiosRequest token initial)
->     getResponseBody <$> httpJSON (authorizeKoiosRequest token request)
->     getResponseBody <$> httpJSON (authorizeKoiosRequest token request)
->     getResponseBody <$> httpJSON (authorizeKoiosRequest token request)
->     getResponseBody <$> httpJSON (authorizeKoiosRequest token request)
->     koiosCurrentCheckpoint,
->     koiosInterpreter,
->     koiosLiveCheckpoints,
->     koiosReferenceScripts,
->     map scriptUtxoTriple . getResponseBody <$> httpJSON (authorizeKoiosRequest token request)
->     show _ = "KoiosToken <redacted>"
-> 'queryTip' is extended to also decode the block hash Koios's @/tip@ response
-> (Koios @POST \/utxo_info@, @_extended=true@) — the second step of the
-> (the two-Koios-call, no-N2C resolution).
-> -- | Koios API bearer token whose 'Show' instance never reveals the secret.
-> -- | One or more transactions' absolute slots (Koios @POST \/tx_info@).
-> -- | The observed chain tip (Koios @GET \/tip@, a singleton array).
-> Description : Concrete Koios HTTP client and interpreter
-> Koios's own @_extended=true@ responses already carry (verified against the
-> Module      : Cardano.KERI.ChainQuery.Koios
-> Owns the legacy Koios HTTP client, endpoint response decoding,
-> authorizeKoiosRequest :: Maybe KoiosToken -> Request -> Request
-> authorizeKoiosRequest maybeToken request =
-> composition"). Answering them from Koios's own endpoints would be
-> instance Show KoiosToken where
-> its block header hash, so 'koiosInterpreter's watermark operation is an
-> koiosCurrentCheckpoint ::
-> koiosCurrentCheckpoint baseUrl token locator aid =
-> koiosDoesNotAnswer :: Text -> ChainQueryError
-> koiosDoesNotAnswer operation =
-> koiosInterpreter :: Text -> Maybe KoiosToken -> ChainQueryInterpreter IO
-> koiosInterpreter baseUrl token =
-> koiosLiveCheckpoints :: Text -> Maybe KoiosToken -> CheckpointLocator -> IO (Either ChainQueryError [ActiveCheckpoint])
-> koiosLiveCheckpoints baseUrl token locator =
-> koiosReferenceScripts :: Text -> Maybe KoiosToken -> [Text] -> IO (Either ChainQueryError [ChainReference])
-> koiosReferenceScripts _baseUrl _token [] = pure (Right [])
-> koiosReferenceScripts baseUrl token hashes =
-> minus the reference-script field, @authorizeKoiosRequest@,
-> module Cardano.KERI.ChainQuery.Koios (
-> never selects Koios (it "never participates in write
-> newtype KoiosToken = KoiosToken Text
-> queryTip :: Text -> Maybe KoiosToken -> IO [ChainTip]
-> queryTransactionInfo :: Text -> Maybe KoiosToken -> [Text] -> IO [ChainTransactionInfo]
-> queryUtxoInfo :: Text -> Maybe KoiosToken -> [(Text, Int)] -> IO [ChainAssetUtxo]
-> real Koios OpenAPI @utxo_infos@ schema — @address@, @value@, @datum_hash@,
-> sequential\/non-atomic consistency claim. 'koiosInterpreter' is the sole resolver of a Koios registration
-> {- | Decode one Koios extended UTxO response object into the promoted
-> {- | Every currently live checkpoint at the checkpoint address (Koios
-> {- | One transaction's absolute slot (Koios @POST \/tx_info@'s
-> {- | The Koios interpreter: every operation Koios can answer
-> {- | The current checkpoint UTxO for one AID (Koios @asset_utxos@ filtered
-> {- | The observed chain tip (Koios @GET \/tip@): both its absolute slot and
 

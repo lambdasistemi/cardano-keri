@@ -4,7 +4,6 @@ import Cardano.KERI.Deployment.AdvanceAttestationBoundarySpec qualified as Advan
 import Cardano.KERI.Deployment.AttestationBoundarySpec qualified as AttestationBoundarySpec
 import Cardano.KERI.Deployment.AttestedRegistrySpec qualified as AttestedRegistrySpec
 import Cardano.KERI.Deployment.BountyEntitlementSpec qualified as BountyEntitlementSpec
-import Cardano.KERI.Deployment.ChainIndexSpec qualified as ChainIndexSpec
 import Cardano.KERI.Deployment.KELSpec qualified as KELSpec
 import Cardano.KERI.Deployment.KoiosReadsSpec qualified as KoiosReadsSpec
 import Cardano.KERI.Deployment.KoiosRegistryRuntimeSpec qualified as KoiosRegistryRuntimeSpec
@@ -66,7 +65,6 @@ main = suite
 
 suite :: IO ()
 suite = hspec $ do
-    ChainIndexSpec.spec
     SpellingExportSpec.spec
     RegistryBudgetSpec.spec
     KELSpec.spec

@@ -464,11 +464,6 @@
                   fail "chain-query algebra module absent (T257-S1-01): operation surface, interpreter values, settlement, and registration program are not yet implemented"
               fi
 
-              # The concrete Koios interpreter.
-              if [[ ! -f query-koios/Cardano/KERI/ChainQuery/Koios.hs ]]; then
-                  fail "chain-query-koios interpreter module absent (T257-S1-03): Koios operation translation and sequential consistency are not yet implemented"
-              fi
-
               # The query algebra must own no HTTP/store-handle/provider-configuration
               # responsibility (mechanical boundary check, modules-model.md).
               if [[ -d query ]] && rg -n 'Network\.HTTP|Database\.KV|rocksdb' query --glob '*.hs' -g '!*Spec.hs'; then

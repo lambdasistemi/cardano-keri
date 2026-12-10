@@ -362,28 +362,6 @@ test-suite bundle-staging-tests
     , text
     , vector
 
--- #257: the concrete Koios interpreter. Owns the legacy
--- Koios HTTP client, endpoint response decoding, configuration, operation
--- translation, and the explicit sequential/non-atomic consistency claim.
--- Depends downstream on chain-query.
-library chain-query-koios
-  import:           warnings
-  visibility:       public
-  default-language: GHC2021
-  hs-source-dirs:   query-koios
-  build-depends:
-    , aeson
-    , base                      >=4.18 && <5
-    , bytestring                >=0.11 && <0.13
-    , cardano-keri
-    , cardano-keri:chain-query
-    , http-conduit
-    , keri-event-log
-    , memory                    >=0.18 && <0.19
-    , text
-
-  exposed-modules:  Cardano.KERI.ChainQuery.Koios
-
 -- The registry commands of the new design (`registry deploy | register |
 -- fold | return`). They may reach the ledger provider.
 library registry-commands
@@ -509,7 +487,6 @@ test-suite deployment-tests
     Cardano.KERI.Deployment.AttestationBoundarySpec
     Cardano.KERI.Deployment.AttestedRegistrySpec
     Cardano.KERI.Deployment.BountyEntitlementSpec
-    Cardano.KERI.Deployment.ChainIndexSpec
     Cardano.KERI.Deployment.KelFixtures
     Cardano.KERI.Deployment.KELSpec
     Cardano.KERI.Deployment.KoiosReadsSpec
@@ -590,7 +567,6 @@ test-suite deployment-tests
     , cardano-crypto-class
     , cardano-keri
     , cardano-keri:chain-query
-    , cardano-keri:chain-query-koios
     , cardano-keri:cli
     , cardano-keri:deployment
     , cardano-keri:deployment-koios
@@ -617,7 +593,6 @@ test-suite deployment-tests
     , filepath
     , hinotify
     , hspec                                        >=2.11 && <2.12
-    , http-conduit
     , http-types
     , keri-event-log
     , memory                                       >=0.18 && <0.19
@@ -715,29 +690,19 @@ test-suite chain-query-tests
   main-is:          Main.hs
   other-modules:
     Cardano.KERI.ChainQuery.InterpreterSpec
-    Cardano.KERI.ChainQuery.Koios.DecodeSpec
     Cardano.KERI.ChainQuery.ProgramSpec
     Cardano.KERI.ChainQuery.RegistrationWiringSpec
     Cardano.KERI.ChainQuery.SettlementSpec
 
   build-depends:
-    , aeson
     , base
     , bech32
     , bytestring
-    , cardano-crypto-class
     , cardano-keri:chain-query
-    , cardano-keri:chain-query-koios
     , cardano-keri:test-support
-    , cardano-ledger-alonzo
-    , cardano-ledger-api
-    , cardano-ledger-conway
-    , cardano-ledger-core
-    , cardano-ledger-mary
-    , hspec                           >=2.11 && <2.12
-    , hspec-core                      >=2.11 && <2.12
-    , memory                          >=0.18 && <0.19
-    , microlens
+    , hspec                      >=2.11 && <2.12
+    , hspec-core                 >=2.11 && <2.12
+    , memory                     >=0.18 && <0.19
     , text
 
 test-suite unit-tests

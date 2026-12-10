@@ -215,10 +215,11 @@ spec = describe "#351 ckeri registry return" $ around_ withinOneMinute $ do
             (world, request, _) <- returnable True
             withSetup world request $ \directory settings -> do
                 (opener, reachedBy) <- openerOver noFaults world folderAddress
-                (code, _, err) <- withCurrentDirectory directory (runCaptured (runRegistryReturnWith (worldResolver world) (scriptedWriter opener) settings{rnRequest = "not-a-reference"}))
-                code `shouldBe` ExitFailure 1
-                err `shouldSatisfy` ("request-reference-invalid" `isInfixOf`)
-                err `shouldSatisfy` (zeroLine `isInfixOf`)
+                (code, out, err) <- withCurrentDirectory directory (runCaptured (runRegistryReturnWith (worldResolver world) (scriptedWriter opener) settings{rnRequest = "not-a-reference"}))
+                code `shouldBe` exitCodeOf ClientRefusal
+                fmap ("request-reference-invalid" `isInfixOf`) (receiptField "reason" out) `shouldBe` Just True
+                receiptField "spend" out `shouldBe` Just zeroLine
+                err `shouldSatisfy` (not . ("request-reference-invalid" `isInfixOf`))
                 reachedBy >>= (`shouldBe` [])
   where
     unsafeTxId n = TxId (unsafeMakeSafeHash (fromJust (hashFromBytes (BS.replicate 32 n))))

@@ -131,7 +131,7 @@ spec = describe "#351 ckeri registry register and ckeri registry fold" $ around_
                 -- A partial final attachment cannot certify the claimed tip.
                 BS.writeFile path (BS.init bytes)
                 (code, _, _) <- runCaptured (runRegistryRegisterWith (worldResolver world) (scriptedWriter opener) settings)
-                code `shouldBe` ExitFailure 1
+                code `shouldBe` exitCodeOf ClientRefusal
                 submissionsMade world `shouldReturn` initialSubmissions
                 receipts <- either fail pure (incompleteHandovers bytes)
                 let refusals =
@@ -142,13 +142,12 @@ spec = describe "#351 ckeri registry register and ckeri registry fold" $ around_
                 length receipts `shouldBe` length refusals
                 forM_ (zip receipts refusals) $ \(offered, refusal) -> do
                     BS.writeFile path offered
-                    (refused, _, reason) <- runCaptured (runRegistryRegisterWith (worldResolver world) (scriptedWriter opener) settings)
-                    refused `shouldBe` ExitFailure 1
-                    lines reason
-                        `shouldBe` [ "ckeri: not for mainnet"
-                                   , "ckeri: kli-export-invalid: " <> path <> ": " <> refusal
-                                   , "nothing was submitted; nothing was spent"
-                                   ]
+                    (refused, out, err) <- runCaptured (runRegistryRegisterWith (worldResolver world) (scriptedWriter opener) settings)
+                    refused `shouldBe` exitCodeOf ClientRefusal
+                    -- the refusal is the receipt: its reason names the cause, the zero spend is a field of its own, and standard error holds only the banner
+                    receiptField "reason" out `shouldBe` Just ("kli-export-invalid: " <> path <> ": " <> refusal)
+                    receiptField "spend" out `shouldBe` Just "nothing was submitted; nothing was spent"
+                    lines err `shouldBe` ["ckeri: not for mainnet"]
                     submissionsMade world `shouldReturn` initialSubmissions
                 BS.writeFile path bytes
                 (ok, out, err) <- runCaptured (runRegistryRegisterWith (worldResolver world) (scriptedWriter opener) settings)
@@ -212,10 +211,11 @@ spec = describe "#351 ckeri registry register and ckeri registry fold" $ around_
             world <- newWorld 1_000
             withSetup world $ \setup -> do
                 (opener, reachedBy) <- openerOver noFaults world walletAddress
-                (code, _, err) <-
+                (code, out, err) <-
                     runCaptured (runRegistryRegisterWith (worldResolver world) (scriptedWriter opener) (setupRegister setup){rgKliExport = setupDirectory setup </> "missing.cesr"})
-                code `shouldBe` ExitFailure 1
-                err `shouldSatisfy` ("kli-export-invalid" `isInfixOf`)
+                code `shouldBe` exitCodeOf ClientRefusal
+                fmap ("kli-export-invalid" `isInfixOf`) (receiptField "reason" out) `shouldBe` Just True
+                err `shouldSatisfy` (not . ("kli-export-invalid" `isInfixOf`))
                 reachedBy >>= (`shouldBe` [])
 
     describe "a request reference" $ do

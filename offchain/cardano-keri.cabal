@@ -23,6 +23,7 @@ data-files:
   deployment-test/fixtures/*.cesr
   deployment-test/fixtures/compiled/*.cesr
   deployment-test/fixtures/compiled/SHA256SUMS
+  deployment-test/fixtures/golden-receipts/*.json
   deployment-test/fixtures/koios/*.cbor
   deployment-test/fixtures/koios/*.json
   deployment-test/fixtures/koios-recorded/*.json
@@ -523,6 +524,7 @@ test-suite deployment-tests
     Cardano.KERI.Deployment.RegistryFoldV3Spec
     Cardano.KERI.Deployment.RegistryFutureDatumSpec
     Cardano.KERI.Deployment.RegistryGenerationRoutingSpec
+    Cardano.KERI.Deployment.RegistryGoldenReceiptSpec
     Cardano.KERI.Deployment.RegistryKoiosCommandSpec
     Cardano.KERI.Deployment.RegistryKoiosRecordedSpec
     Cardano.KERI.Deployment.RegistryKoiosValidityEndSpec
@@ -560,6 +562,7 @@ test-suite deployment-tests
 
   build-depends:
     , aeson
+    , aeson-pretty
     , async
     , base
     , bech32

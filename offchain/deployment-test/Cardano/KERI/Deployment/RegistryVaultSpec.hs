@@ -48,7 +48,7 @@ import Cardano.KERI.Deployment.Registry.Command.Return (RegistryReturnSettings (
 import Cardano.KERI.Deployment.Registry.Write (resultKeysOf)
 import Cardano.KERI.Deployment.RegistryBookingChain
 import Cardano.KERI.Deployment.RegistryDeploySpec (noFaults, walletAddress)
-import Cardano.KERI.Deployment.RegistryTestSupport (Reached (..), Scripted, scriptedDeployWriter, scriptedWriter, testKeyFile, testProvider)
+import Cardano.KERI.Deployment.RegistryTestSupport (Reached (..), Scripted, receiptField, scriptedDeployWriter, scriptedWriter, testKeyFile, testProvider)
 import Cardano.KERI.Deployment.RegistryTokenFixture (trapResolver, trapToken, worldResolver, worldToken)
 import Cardano.KERI.Deployment.TransactionRuntime (TransactionRuntime (..), signWithPaymentKey)
 import Cardano.KERI.TestSupport.Capture (runCaptured)
@@ -77,6 +77,7 @@ import Singular.CLI.Passphrase (
     publicNetworks,
     renderPassphraseRefusal,
  )
+import Singular.CLI.Receipt (OutcomeClass (..), exitCodeOf)
 import Singular.CLI.Vault (
     VaultRefusal (..),
     createVaultFile,
@@ -340,10 +341,13 @@ working directory, and no passphrase was printed.
 -}
 refusedWith :: Runner -> String -> Outcome -> Expectation
 refusedWith runner cause outcome = do
-    (runnerName runner, outcomeCode outcome) `shouldBe` (runnerName runner, ExitFailure 1)
-    (runnerName runner, outcomeErr outcome) `shouldSatisfy` (\(_, err) -> cause `isInfixOf` err)
-    (runnerName runner, outcomeErr outcome) `shouldSatisfy` (\(_, err) -> commandBoundary `isInfixOf` err)
-    (runnerName runner, outcomeErr outcome) `shouldSatisfy` (\(_, err) -> zeroLine `isInfixOf` err)
+    (runnerName runner, outcomeCode outcome) `shouldBe` (runnerName runner, exitCodeOf ClientRefusal)
+    -- the refusal is the receipt on standard output: its reason names the cause and where it was made, and the zero spend is a field of its own
+    let reason = receiptField "reason" (outcomeOut outcome)
+    (runnerName runner, fmap (cause `isInfixOf`) reason) `shouldBe` (runnerName runner, Just True)
+    (runnerName runner, fmap (commandBoundary `isInfixOf`) reason) `shouldBe` (runnerName runner, Just True)
+    (runnerName runner, receiptField "spend" (outcomeOut outcome)) `shouldBe` (runnerName runner, Just zeroLine)
+    (runnerName runner, outcomeErr outcome) `shouldSatisfy` (\(_, err) -> not (cause `isInfixOf` err))
     (runnerName runner, outcomeReached outcome) `shouldBe` (runnerName runner, [])
     (runnerName runner, outcomeDirectory outcome) `shouldBe` (runnerName runner, [])
     -- every file the command is given is one nobody may read: a read of any would be an error that names it
@@ -931,10 +935,11 @@ terminalSpec = describe "#659 the built ckeri at a terminal" $ beforeAll termina
             descriptor <- descriptorHolding passphrase
             ran <- runBuilt NoTerminal [] (foldLine dir ["--vault", vault, "--passphrase-fd", show descriptor]) Nothing dir
             let secrets = [passphrase]
-            -- the refusal of the missing blueprint is the command's own, on standard error after the banner; standard output holds nothing
-            claim secrets "standard output is not empty" (ranStdout ran) null
-            claim secrets "standard error is not the banner then the refusal" (ranStderr ran) (== unlines [bannerLine, "ckeri: blueprint-unreadable: " <> dir <> "/no-such-blueprint.json: no such file", zeroLine])
-            ranStatus ran `shouldBe` ExitFailure 1
+            -- the refusal of the missing blueprint is Singular.s receipt on standard output, with the status of its class; standard error holds the banner alone
+            claim secrets "the receipt does not name the blueprint" (maybe "" id (receiptField "reason" (ranStdout ran))) (== ("blueprint-unreadable: " <> dir <> "/no-such-blueprint.json: no such file"))
+            claim secrets "the receipt does not say that nothing was spent" (maybe "" id (receiptField "spend" (ranStdout ran))) (== zeroLine)
+            claim secrets "standard error is not the banner alone" (ranStderr ran) (== unlines [bannerLine])
+            ranStatus ran `shouldBe` exitCodeOf ClientRefusal
             neverShownOn secrets ran
     it "T5: --blueprint is optional when CKERI_BLUEPRINT names the file" $ \_ ->
         withSystemTempDirectory "registry-terminal" $ \dir -> do

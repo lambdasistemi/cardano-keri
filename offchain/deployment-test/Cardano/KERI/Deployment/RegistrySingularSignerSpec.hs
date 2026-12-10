@@ -44,7 +44,7 @@ import Cardano.KERI.Deployment.Registry.Command.Return (RegistryReturnSettings (
 import Cardano.KERI.Deployment.Registry.Deploy (Deployed (..))
 import Cardano.KERI.Deployment.Registry.Write (DeployWriter, registryToken)
 import Cardano.KERI.Deployment.RegistryBookingChain (World (..), newWorld)
-import Cardano.KERI.Deployment.RegistryTestSupport (Reached (..), scriptedDeployWriter, scriptedFoldWriter)
+import Cardano.KERI.Deployment.RegistryTestSupport (Reached (..), receiptField, scriptedDeployWriter, scriptedFoldWriter)
 import Cardano.KERI.Deployment.RegistryVaultSpec (
     descriptorHolding,
     envelopeOf,
@@ -390,9 +390,10 @@ spec = describe "the five commands take Singular's flags and hand Singular's Sig
                         either (const False) (const True) parsed `shouldBe` True
                         ran <- runScripted strange
                         ranSeen ran `shouldBe` []
-                        ranCode ran `shouldBe` ExitFailure 1
-                        ranErr ran `shouldSatisfy` isInfixOf "registry-unresolved"
-                        ranErr ran `shouldSatisfy` isInfixOf "is not the fixture's"
+                        ranCode ran `shouldBe` ExitFailure 10
+                        fmap (isInfixOf "registry-unresolved") (receiptField "reason" (ranOut ran)) `shouldBe` Just True
+                        fmap (isInfixOf "is not the fixture's") (receiptField "reason" (ranOut ran)) `shouldBe` Just True
+                        ranErr ran `shouldSatisfy` (not . isInfixOf "registry-unresolved")
         describe "the typed signer at the Koios opener (production parsing, real boundary)" $ do
             it "RED: --wallet-skey: Singular's Signer, SignerKeyFile <path>, with the provider inputs" $
                 withFixture $ \fx -> do

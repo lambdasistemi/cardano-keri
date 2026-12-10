@@ -52,7 +52,7 @@ import System.Posix.Types (Fd)
 
 import System.IO.Temp (withSystemTempDirectory)
 
-import Cardano.KERI.Deployment.RegistryTestSupport (scriptedFoldWriter, testKeyFile, testProvider)
+import Cardano.KERI.Deployment.RegistryTestSupport (receiptField, scriptedFoldWriter, testKeyFile, testProvider)
 import Cardano.KERI.Deployment.RegistryTokenFixture (recordedAnswers, releaseWorld, worldResolverWith, worldToken)
 import Singular.CLI.FlagGroup (Signer (..))
 import Singular.CLI.Receipt (OutcomeClass (..), exitCodeOf)
@@ -116,12 +116,12 @@ spec = describe "the registry advance command over a blueprint and a reference r
         length asked `shouldSatisfy` (>= 7)
     describe "refuses by name, before any reference output is read" $ do
         let refusedWith reason pairing = do
-                (code, _, err, asked) <- run pairing
-                (code, reason `isInfixOf` err, asked) `shouldBe` (ExitFailure 1, True, [])
+                (code, out, _, asked) <- run pairing
+                (code, maybe False (reason `isInfixOf`) (receiptField "reason" out), asked) `shouldBe` (exitCodeOf ClientRefusal, True, [])
         it "the packaged default blueprint, of the deployed generation, beside the record of an attested registry: it names the checkpoint validator and --blueprint" $ do
-            (code, _, err, asked) <- run (Pairing Attested DeployedBlueprint id)
-            code `shouldBe` ExitFailure 1
-            forM_ ["checkpoint-validator", "--blueprint"] $ \named -> (named, named `isInfixOf` err) `shouldBe` (named, True)
+            (code, out, _, asked) <- run (Pairing Attested DeployedBlueprint id)
+            code `shouldBe` exitCodeOf ClientRefusal
+            forM_ ["checkpoint-validator", "--blueprint"] $ \named -> (named, maybe False (named `isInfixOf`) (receiptField "reason" out)) `shouldBe` (named, True)
             asked `shouldBe` []
         it "the attested blueprint beside the identity and the record of a registry of the deployed generation: the identity names other scripts" $
             refusedWith "the blueprint derives other scripts than the identity names" (Pairing Deployed' AttestedBlueprint id)

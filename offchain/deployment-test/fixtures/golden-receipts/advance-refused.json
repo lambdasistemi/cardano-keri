@@ -1,0 +1,9 @@
+{
+    "exit": 10,
+    "receipt": {
+        "command": "registry advance",
+        "outcome": "client-refusal",
+        "reason": "rotation-export-invalid: no-such-rotation.cesr: no-such-rotation.cesr: withBinaryFile: does not exist (No such file or directory)",
+        "spend": "nothing was submitted; nothing was spent"
+    }
+}

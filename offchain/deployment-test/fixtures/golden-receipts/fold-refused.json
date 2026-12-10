@@ -1,0 +1,9 @@
+{
+    "exit": 10,
+    "receipt": {
+        "command": "registry fold",
+        "outcome": "client-refusal",
+        "reason": "request-reference-invalid: not-a-reference is not <transaction id>#<index>, an index from 0 to 65535",
+        "spend": "nothing was submitted; nothing was spent"
+    }
+}

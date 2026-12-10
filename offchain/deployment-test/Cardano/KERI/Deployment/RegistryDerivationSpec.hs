@@ -18,27 +18,30 @@ What the retired record-file examples protected is held here, for each command's
   the policy it derives and the token's) and the two possibilities, without telling the operator to redeploy as the only remedy;
 * a published script that is missing is refused by name, @reference-missing@.
 -}
-module Cardano.KERI.Deployment.RegistryDerivationSpec (spec, commands, Ran (..)) where
+module Cardano.KERI.Deployment.RegistryDerivationSpec (spec, commands, Ran (..), ranSaid) where
 
 import Cardano.Crypto.Hash (hashFromBytes)
 import Cardano.KERI.AID.Release (ReleaseIdentity (..))
+import Cardano.KERI.Deployment.Koios.RegistryRuntime (KoiosOpened (..))
+import Cardano.KERI.Deployment.Koios.Runtime (SessionFailure (..))
 import Cardano.KERI.Deployment.Registry.Command.Advance (RegistryAdvanceSettings (..), runRegistryAdvanceWith)
 import Cardano.KERI.Deployment.Registry.Command.Common (RegistryResolver, RegistryWriter, resolverOverAccess)
 import Cardano.KERI.Deployment.Registry.Command.Fold (RegistryFoldSettings (..), runRegistryFoldWith)
 import Cardano.KERI.Deployment.Registry.Command.Register (RegistryRegisterSettings (..), runRegistryRegisterWith)
 import Cardano.KERI.Deployment.Registry.Command.Return (RegistryReturnSettings (..), runRegistryReturnWith)
 import Cardano.KERI.Deployment.Registry.Deploy (Deployed (..))
-import Cardano.KERI.Deployment.Registry.Derivation (DerivationAccess (..), DerivationRefusal (..), deriveDeployment)
+import Cardano.KERI.Deployment.Registry.Derivation (DerivationAccess (..), DerivationRefusal (..), deriveDeployment, koiosDerivationAccess)
 import Cardano.KERI.Deployment.Registry.Files (ReferenceRecord (..), ScriptReference (..))
 import Cardano.KERI.Deployment.RegistryBookingChain
-import Cardano.KERI.Deployment.RegistryTestSupport (scriptedFoldWriter, testKeyFile, testProvider)
+import Cardano.KERI.Deployment.RegistryDeploySpec (noFaults)
+import Cardano.KERI.Deployment.RegistryTestSupport (receiptField, scriptedFoldWriter, testKeyFile, testProvider)
 import Cardano.KERI.Deployment.RegistryTokenFixture (historicalIn, recordedAnswers, releaseWorld, trapResolver, trapToken, worldDerivationAccess, worldToken)
 import Cardano.KERI.Deployment.Script (Blueprint, loadBlueprint)
 import Cardano.KERI.TestSupport.Capture (capturing)
 import Cardano.Ledger.Api.Tx.Out (datumTxOutL)
 import Cardano.Ledger.Hashes (ScriptHash (..))
 import Cardano.Ledger.Plutus.Data (Datum (NoDatum))
-import Control.Exception (IOException, SomeException, fromException, try)
+import Control.Exception (IOException, SomeException, fromException, throwIO, try)
 import Control.Monad (forM_)
 import Data.Aeson (Value (..))
 import Data.Aeson.KeyMap qualified as KeyMap
@@ -51,8 +54,9 @@ import Data.Text qualified as T
 import Lens.Micro ((&), (.~))
 import Paths_cardano_keri (getDataFileName)
 import Singular.CLI.FlagGroup (Signer (..))
+import Singular.CLI.Receipt (OutcomeClass (..), exitCodeOf)
 import Singular.Provider.Koios.Wire (AssetInfo (..), TxCbor (..), TxInfo (..), decodeAssetInfos, decodeTxCbors, decodeTxInfos)
-import Singular.Registry.LedgerProvider (MintRecord (..))
+import Singular.Registry.LedgerProvider (AcquireFailure (..), MintRecord (..), ReadFailure (..))
 import Singular.Registry.StateToken (renderStateToken)
 import System.Directory (createDirectory, withCurrentDirectory)
 import System.Environment (getEnv)
@@ -73,18 +77,23 @@ generations =
 -- | What a command did over some chain answers: its exit, its two outputs, how many times it opened a provider.
 data Ran = Ran
     { ranCode :: ExitCode
+    , ranOut :: String
     , ranErr :: String
     , ranOpened :: Int
     }
+
+-- | What the command said of a refusal in its receipt: the reason, and the field that says that nothing was spent.
+ranSaid :: Ran -> String
+ranSaid ran = maybe "" id (receiptField "reason" (ranOut ran)) <> "\n" <> maybe "" id (receiptField "spend" (ranOut ran))
 
 counting :: (RegistryWriter -> IO ()) -> FilePath -> IO Ran
 counting command work = do
     opened <- newIORef (0 :: Int)
     let writer = scriptedFoldWriter (\_ _ -> modifyIORef' opened (+ 1) >> fail "the provider was opened")
-    ((outcome, _), err) <-
+    ((outcome, out), err) <-
         capturing stderr (capturing stdout (withCurrentDirectory work (try @SomeException (command writer))))
     count <- readIORef opened
-    pure Ran{ranCode = either (fromMaybe (ExitFailure 1) . fromException) (const ExitSuccess) outcome, ranErr = err, ranOpened = count}
+    pure Ran{ranCode = either (fromMaybe (ExitFailure 1) . fromException) (const ExitSuccess) outcome, ranOut = out, ranErr = err, ranOpened = count}
 
 requestOf :: Text
 requestOf = T.replicate 32 "ab" <> "#0"
@@ -327,75 +336,101 @@ spec = describe "#621 the deployment a registry's state token names is derived f
                 access <- worldDerivationAccess world
                 path <- getEnv "KERI_CHECKPOINT_BLUEPRINT"
                 ran <- run (resolverOverAccess access{daMintRecord = \_ -> pure Nothing}) world path
-                ranCode ran `shouldBe` ExitFailure 1
-                ranErr ran `shouldSatisfy` ("registry-unresolved" `isInfixOf`)
-                ranErr ran `shouldSatisfy` ("nothing was submitted; nothing was spent" `isInfixOf`)
+                ranCode ran `shouldBe` exitCodeOf ClientRefusal
+                ranSaid ran `shouldSatisfy` ("registry-unresolved" `isInfixOf`)
+                ranSaid ran `shouldSatisfy` ("nothing was submitted; nothing was spent" `isInfixOf`)
+                ranOpened ran `shouldBe` 0
+            it (operation <> ": a provider that cannot be read while the registry is resolved is node-unavailable: a receipt and exit 12, with the provider never opened for the write") $ do
+                world <- releaseWorld Nothing "KERI_CHECKPOINT_BLUEPRINT"
+                path <- getEnv "KERI_CHECKPOINT_BLUEPRINT"
+                let unreachable = KoiosOpened{openedRuntime = runtimeOf noFaults world, openedAcquire = \_ -> pure (Left (AcquisitionReadFailure (BackendReadFailure "connection refused")))}
+                ran <- run (resolverOverAccess (koiosDerivationAccess unreachable)) world path
+                ranCode ran `shouldBe` exitCodeOf NodeUnavailable
+                receiptField "outcome" (ranOut ran) `shouldBe` Just "node-unavailable"
+                ranSaid ran `shouldSatisfy` ("connection refused" `isInfixOf`)
+                ranSaid ran `shouldSatisfy` ("nothing was submitted; nothing was spent" `isInfixOf`)
+                ranOpened ran `shouldBe` 0
+            it (operation <> ": a published output that the provider cannot read at the template fetch is node-unavailable: a receipt and exit 12") $ do
+                world <- releaseWorld Nothing "KERI_CHECKPOINT_BLUEPRINT"
+                access <- worldDerivationAccess world
+                path <- getEnv "KERI_CHECKPOINT_BLUEPRINT"
+                ran <- run (resolverOverAccess access{daOutputs = \_ -> throwIO (ProviderReadFailed (BackendReadFailure "connection refused"))}) world path
+                ranCode ran `shouldBe` exitCodeOf NodeUnavailable
+                receiptField "outcome" (ranOut ran) `shouldBe` Just "node-unavailable"
+                ranOpened ran `shouldBe` 0
+            it (operation <> ": the same fetch answering that the output is not there is the chain.s answer, a client refusal by name") $ do
+                world <- releaseWorld Nothing "KERI_CHECKPOINT_BLUEPRINT"
+                access <- worldDerivationAccess world
+                path <- getEnv "KERI_CHECKPOINT_BLUEPRINT"
+                ran <- run (resolverOverAccess access{daOutputs = \_ -> pure Map.empty}) world path
+                ranCode ran `shouldBe` exitCodeOf ClientRefusal
+                ranSaid ran `shouldSatisfy` ("reference-missing" `isInfixOf`)
                 ranOpened ran `shouldBe` 0
             it (operation <> ": a protected registry (F = 1) over the deployed generation's blueprint is refused as another generation, by name, with the blueprint and what the chain shows, before the provider is opened and with nothing spent") $ do
                 world <- releaseWorld (Just 1) "KERI_ATTESTED_BLUEPRINT"
                 access <- worldDerivationAccess world
                 deployedPath <- getEnv "KERI_CHECKPOINT_BLUEPRINT"
                 ran <- run (resolverOverAccess access) world deployedPath
-                ranCode ran `shouldBe` ExitFailure 1
+                ranCode ran `shouldBe` exitCodeOf ClientRefusal
                 forM_ ["registry-predates-attestation", "--blueprint", deployedPath, "derives no state policy for a registry whose witness fault bound is F = 1", "while the token's state policy is " <> policyOf world, "pass the matching one", "which this version does not act on"] $ \said ->
-                    (said, said `isInfixOf` ranErr ran) `shouldBe` (said, True)
+                    (said, said `isInfixOf` ranSaid ran) `shouldBe` (said, True)
                 -- what the blueprint cannot derive is not printed as if it were a policy: the ordinary shape's words are absent
-                ranErr ran `shouldSatisfy` (not . ("derives state policy" `isInfixOf`))
-                ranErr ran `shouldSatisfy` (not . ("deployed again" `isInfixOf`))
-                ranErr ran `shouldSatisfy` (not . ("registry-unresolved" `isInfixOf`))
-                ranErr ran `shouldSatisfy` (not . ("<blueprint-file>" `isInfixOf`))
-                ranErr ran `shouldSatisfy` ("nothing was submitted; nothing was spent" `isInfixOf`)
+                ranSaid ran `shouldSatisfy` (not . ("derives state policy" `isInfixOf`))
+                ranSaid ran `shouldSatisfy` (not . ("deployed again" `isInfixOf`))
+                ranSaid ran `shouldSatisfy` (not . ("registry-unresolved" `isInfixOf`))
+                ranSaid ran `shouldSatisfy` (not . ("<blueprint-file>" `isInfixOf`))
+                ranSaid ran `shouldSatisfy` ("nothing was submitted; nothing was spent" `isInfixOf`)
                 ranOpened ran `shouldBe` 0
             it (operation <> ": a protected registry (F = 1) over the pinned historical attested blueprint is refused as another generation, by name, with the reason the blueprint gives, the token's policy, and that nothing was built or sent, before the provider is opened") $ do
                 world <- releaseWorld (Just 1) "KERI_ATTESTED_BLUEPRINT"
                 access <- worldDerivationAccess world
                 historicalPath <- getEnv "KERI_HISTORICAL_ATTESTED_BLUEPRINT"
                 ran <- run (resolverOverAccess access) world historicalPath
-                ranCode ran `shouldBe` ExitFailure 1
+                ranCode ran `shouldBe` exitCodeOf ClientRefusal
                 forM_ ["registry-predates-attestation", "--blueprint", historicalPath, "derives no state policy for a registry whose witness fault bound is F = 1", "compiled code not found", "while the token's state policy is " <> policyOf world, "pass the matching one", "which this version does not act on", "Nothing was built or sent."] $ \said ->
-                    (said, said `isInfixOf` ranErr ran) `shouldBe` (said, True)
+                    (said, said `isInfixOf` ranSaid ran) `shouldBe` (said, True)
                 forM_ ["registry-unresolved", "deployed again", "<blueprint-file>", "derives state policy"] $ \absent ->
-                    (absent, absent `isInfixOf` ranErr ran) `shouldBe` (absent, False)
-                ranErr ran `shouldSatisfy` ("nothing was submitted; nothing was spent" `isInfixOf`)
+                    (absent, absent `isInfixOf` ranSaid ran) `shouldBe` (absent, False)
+                ranSaid ran `shouldSatisfy` ("nothing was submitted; nothing was spent" `isInfixOf`)
                 ranOpened ran `shouldBe` 0
             it (operation <> ": a protected registry (F = 1) over the attested blueprint passes the selection and asks for the provider (the companion)") $ do
                 world <- releaseWorld (Just 1) "KERI_ATTESTED_BLUEPRINT"
                 access <- worldDerivationAccess world
                 attestedPath <- getEnv "KERI_ATTESTED_BLUEPRINT"
                 ran <- run (resolverOverAccess access) world attestedPath
-                if ranOpened ran == 1 then pure () else expectationFailure ("the provider was not asked for; the command said: " <> ranErr ran)
-                ranErr ran `shouldSatisfy` (not . ("registry-predates-attestation" `isInfixOf`))
-                ranErr ran `shouldSatisfy` (not . ("registry-unresolved" `isInfixOf`))
+                if ranOpened ran == 1 then pure () else expectationFailure ("the provider was not asked for; the command said: " <> ranSaid ran)
+                ranSaid ran `shouldSatisfy` (not . ("registry-predates-attestation" `isInfixOf`))
+                ranSaid ran `shouldSatisfy` (not . ("registry-unresolved" `isInfixOf`))
             it (operation <> ": a registry of the other generation is refused, by name and in plain words, before the provider is opened and with nothing spent (R2)") $ do
                 world <- releaseWorld Nothing "KERI_ATTESTED_BLUEPRINT"
                 access <- worldDerivationAccess world
                 deployedPath <- getEnv "KERI_CHECKPOINT_BLUEPRINT"
                 ran <- run (resolverOverAccess access) world deployedPath
-                ranCode ran `shouldBe` ExitFailure 1
-                ranErr ran `shouldSatisfy` ("registry-predates-attestation" `isInfixOf`)
+                ranCode ran `shouldBe` exitCodeOf ClientRefusal
+                ranSaid ran `shouldSatisfy` ("registry-predates-attestation" `isInfixOf`)
                 forM_ ["--blueprint", deployedPath, "derives state policy", "while the token's state policy is " <> policyOf world, "pass the matching one", "which this version does not act on", "Nothing was built or sent."] $ \said ->
-                    (said, said `isInfixOf` ranErr ran) `shouldBe` (said, True)
-                ranErr ran `shouldSatisfy` (not . ("derives no state policy" `isInfixOf`))
-                ranErr ran `shouldSatisfy` (not . ("<blueprint-file>" `isInfixOf`))
-                ranErr ran `shouldSatisfy` (not . ("deployed again" `isInfixOf`))
-                ranErr ran `shouldSatisfy` ("nothing was submitted; nothing was spent" `isInfixOf`)
+                    (said, said `isInfixOf` ranSaid ran) `shouldBe` (said, True)
+                ranSaid ran `shouldSatisfy` (not . ("derives no state policy" `isInfixOf`))
+                ranSaid ran `shouldSatisfy` (not . ("<blueprint-file>" `isInfixOf`))
+                ranSaid ran `shouldSatisfy` (not . ("deployed again" `isInfixOf`))
+                ranSaid ran `shouldSatisfy` ("nothing was submitted; nothing was spent" `isInfixOf`)
                 ranOpened ran `shouldBe` 0
             it (operation <> ": a blueprint that cannot be read is refused by name before the chain is asked and with nothing spent") $ do
                 world <- releaseWorld Nothing "KERI_ATTESTED_BLUEPRINT"
                 ran <- run (trapResolver "the resolver was asked although the blueprint cannot be read") world "/nonexistent/plutus.json"
-                ranCode ran `shouldBe` ExitFailure 1
-                ranErr ran `shouldSatisfy` ("blueprint-unreadable" `isInfixOf`)
-                ranErr ran `shouldSatisfy` ("/nonexistent/plutus.json" `isInfixOf`)
-                ranErr ran `shouldSatisfy` ("nothing was submitted; nothing was spent" `isInfixOf`)
+                ranCode ran `shouldBe` exitCodeOf ClientRefusal
+                ranSaid ran `shouldSatisfy` ("blueprint-unreadable" `isInfixOf`)
+                ranSaid ran `shouldSatisfy` ("/nonexistent/plutus.json" `isInfixOf`)
+                ranSaid ran `shouldSatisfy` ("nothing was submitted; nothing was spent" `isInfixOf`)
                 ranOpened ran `shouldBe` 0
             it (operation <> ": a registry the chain resolves goes on and asks for the provider (the companion)") $ do
                 world <- releaseWorld Nothing "KERI_ATTESTED_BLUEPRINT"
                 access <- worldDerivationAccess world
                 path <- getEnv "KERI_ATTESTED_BLUEPRINT"
                 ran <- run (resolverOverAccess access) world path
-                if ranOpened ran == 1 then pure () else expectationFailure ("the provider was not asked for; the command said: " <> ranErr ran)
-                ranErr ran `shouldSatisfy` (not . ("registry-unresolved" `isInfixOf`))
-                ranErr ran `shouldSatisfy` (not . ("registry-predates-attestation" `isInfixOf`))
+                if ranOpened ran == 1 then pure () else expectationFailure ("the provider was not asked for; the command said: " <> ranSaid ran)
+                ranSaid ran `shouldSatisfy` (not . ("registry-unresolved" `isInfixOf`))
+                ranSaid ran `shouldSatisfy` (not . ("registry-predates-attestation" `isInfixOf`))
 
 -- | The script hash a published reference names.
 scriptHashOf :: ScriptReference -> ScriptHash

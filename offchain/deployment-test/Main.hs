@@ -31,6 +31,7 @@ import Cardano.KERI.Deployment.RegistryFoldSpec qualified as RegistryFoldSpec
 import Cardano.KERI.Deployment.RegistryFoldV3Spec qualified as RegistryFoldV3Spec
 import Cardano.KERI.Deployment.RegistryFutureDatumSpec qualified as RegistryFutureDatumSpec
 import Cardano.KERI.Deployment.RegistryGenerationRoutingSpec qualified as RegistryGenerationRoutingSpec
+import Cardano.KERI.Deployment.RegistryGoldenReceiptSpec qualified as RegistryGoldenReceiptSpec
 import Cardano.KERI.Deployment.RegistryKoiosCommandSpec qualified as RegistryKoiosCommandSpec
 import Cardano.KERI.Deployment.RegistryKoiosRecordedSpec qualified as RegistryKoiosRecordedSpec
 import Cardano.KERI.Deployment.RegistryKoiosValidityEndSpec qualified as RegistryKoiosValidityEndSpec
@@ -104,6 +105,7 @@ suite = hspec $ do
     RegistryOneOutputSpec.spec
     RegistryCollateralSpec.spec
     RegistryCommandDumpSpec.spec
+    RegistryGoldenReceiptSpec.spec
     RegistryTransactionDumpSpec.spec
     RegistryFoldV3Spec.spec
     RegistryAttemptSpec.spec

@@ -5,12 +5,10 @@
 Module      : Cardano.KERI.Deployment.Koios.Runtime
 Description : The read side of the Koios instance of 'RegistryRuntime'
 
-The reads of a registry runtime over Koios: the outputs at an address, the
-outputs under exact references, the protocol parameters, one observation of
-the chain's time, and the evaluation of a transaction. Every call goes through
-Singular's Koios client, which pages and decodes an answer whole or stops with
-one named failure; time and evaluation use Singular's network time and local
-evaluation. Nothing here submits, signs or waits for a transaction.
+The reads of a registry runtime over a session of the latest chain state: the outputs at an address,
+the outputs under exact references (one read of each), the protocol parameters, one observation of
+the chain's time, and the evaluation of a transaction. Every read is the session's: the provider it
+is a session of decides what answers it and how it fails. Nothing here submits, signs or waits for a transaction.
 -}
 module Cardano.KERI.Deployment.Koios.Runtime (
     KoiosReads (..),
@@ -32,15 +30,13 @@ import Cardano.Ledger.Api.Tx.Out (TxOut, addrTxOutL)
 import Cardano.Ledger.BaseTypes (TxIx (..))
 import Cardano.Ledger.Conway (ConwayEra)
 import Cardano.Ledger.Core (PParams)
-import Cardano.Ledger.TxIn (TxId, TxIn (..))
+import Cardano.Ledger.TxIn (TxIn (..))
 import Cardano.Node.Client.Ledger (ConwayTx)
 import Cardano.Node.Client.Provider (EvaluateTxResult, SlotNo)
 import Control.Exception (Exception, throwIO)
-import Control.Monad (forM_, unless, when, (>=>))
+import Control.Monad (when, (>=>))
 import Data.Aeson (Value (..), decodeStrict')
-import Data.Containers.ListUtils (nubOrd)
 import Data.Foldable (toList)
-import Data.List.NonEmpty qualified as NE
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (listToMaybe)
@@ -48,12 +44,10 @@ import Data.Set (Set)
 import Data.Set qualified as Set
 import Data.Text qualified as T
 import Lens.Micro ((^.))
-import Singular.Provider.Koios.Client (ClientFailure, Koios (..))
 import Singular.Provider.Koios.Client qualified as Client
-import Singular.Provider.Koios.Wire qualified as Wire
 import Singular.Registry.ChainedView (StagedTransaction, chainedSession)
 import Singular.Registry.Evidence (Evidenced (..), NoWitness)
-import Singular.Registry.LedgerProvider (AcquireFailure, OutputQuery (..), ReadFailure, Session (..), TipObservation (..))
+import Singular.Registry.LedgerProvider (AcquireFailure, OutputQuery (..), ReadFailure (..), Session (..), TipObservation (..))
 import Singular.Registry.LocalEvaluation (EvaluationFailure)
 import Singular.Registry.NetworkTime (NetworkTimeFailure)
 import Singular.Registry.SessionServices (ServiceFailure (..), evaluateTx, observedHorizon, slotStart)
@@ -73,20 +67,10 @@ data KoiosReads = KoiosReads
 
 -- | Why a read stopped, in Singular's terms where Singular decided it.
 data KoiosFailure
-    = -- | a call of the client stopped, with its class
-      KoiosCallFailed !ClientFailure
-    | -- | Koios names an unspent reference and its transaction has no such output
-      OutputMissingFromTransaction !TxIn
-    | -- | the tip's block time and the start of the tip's slot in the pinned network time, in milliseconds
+    = -- | the tip's block time and the start of the tip's slot in the pinned network time, in milliseconds
       TipTimeDisagrees !Integer !Integer
     | -- | an output the answer holds is at another address than the one asked: the output and the address it is at
       OutputAtAnotherAddress !TxIn !Addr
-    | -- | the spent-or-not answer states one reference both spent and unspent
-      ContradictorySpentStatus !TxIn
-    | -- | the spent-or-not answer names a reference that was not asked
-      UnaskedReference !TxIn
-    | -- | the answer for a transaction holds an output of another one: the transaction asked and the output
-      OutputOfAnotherTransaction !TxId !TxIn
     | -- | the pinned network time refuses
       NetworkTimeRefused !NetworkTimeFailure
     | -- | the evaluation cannot start: an input is missing or conflicts
@@ -99,21 +83,19 @@ data KoiosFailure
 
 instance Exception KoiosFailure
 
-{- | The reads over a client and the way to a session of the latest chain state, and a reading of the machine's clock in POSIX milliseconds. The
-outputs at an address, the protocol parameters, the observation and the evaluation of a transaction are the session's; the outputs under exact
-references are the client's own.
+{- | The reads over the way to a session of the latest chain state, and a reading of the machine's clock in POSIX milliseconds. Every read is the
+session's: the outputs at an address, the outputs under exact references, the protocol parameters, the observation and the evaluation of a
+transaction.
 -}
-koiosReads :: Koios IO -> Acquire -> IO Integer -> KoiosReads
-koiosReads given acquire' clock =
+koiosReads :: Acquire -> IO Integer -> KoiosReads
+koiosReads acquire' clock =
     KoiosReads
         { readUtxosAt = outputsAt acquire'
-        , readOutputs = outputsUnder client
+        , readOutputs = outputsOf acquire'
         , readProtocolParameters = acquire' (fact . protocolParameters)
         , readObservation = observe acquire' clock
         , readEvaluation = \tx -> acquire' (\session -> served (evaluateTx session tx))
         }
-  where
-    client = given{Client.koiosTransport = wholeAnswers (Client.koiosTransport given)}
 
 {- | The exact-reference read of a staged run: what the provider holds under the references, with the transactions the run has staged and not
 sent laid over it. A staged transaction's outputs are readable by reference and the outputs its inputs spend are not. The other reads of a staged run
@@ -139,9 +121,6 @@ overlayReads staged base =
             ]
         , Set.fromList [ref | tx <- txs, ref <- toList (tx ^. bodyTxL . inputsTxBodyL)]
         )
-
-answered :: IO (Either ClientFailure a) -> IO a
-answered call = call >>= either (throwIO . KoiosCallFailed) pure
 
 {- | An unpaged answer that signals it is partial is refused. The client checks
 the range of every page it asks for and no more, so a partial answer to a call it
@@ -214,41 +193,20 @@ checkingAddresses session =
             pure reply
         }
 
-{- | The outputs under references, whole or refused. One call says which are
-unspent, one more gives the outputs of the transactions that made them. A row
-for a reference that was not asked, a reference stated both spent and unspent,
-an output the answer for a transaction does not place in that transaction and an
-unspent reference with no output all refuse the read.
+{- | The outputs under exact references: one read of each, in one session, in the order of the references. A reference the session names as missing is
+absent from the answer (a spent output and one that never existed are not told apart, and neither is an output the provider names for a transaction that
+lacks it); every other failure of a read stops the whole read.
 -}
-outputsUnder :: Koios IO -> Set TxIn -> IO (Map TxIn (TxOut ConwayEra))
-outputsUnder client wanted = case NE.nonEmpty (Set.toAscList wanted) of
-    Nothing -> pure Map.empty
-    Just references -> do
-        rows <- answered (Client.utxoInfo client references)
-        forM_ rows $ \row ->
-            unless (Wire.utxoInfoReference row `Set.member` wanted) $
-                throwIO (UnaskedReference (Wire.utxoInfoReference row))
-        let statuses = Map.fromListWith (<>) [(Wire.utxoInfoReference row, [Wire.utxoInfoSpent row]) | row <- rows]
-        forM_ (Map.toAscList statuses) $ \(reference, stated) ->
-            when (or stated && not (and stated)) $
-                throwIO (ContradictorySpentStatus reference)
-        let unspent = Map.keys (Map.filter (not . or) statuses)
-        case NE.nonEmpty (nubOrd [producer | TxIn producer _ <- unspent]) of
-            Nothing -> pure Map.empty
-            Just producers -> do
-                transactions <- answered (Client.txInfo client (NE.toList producers))
-                forM_ transactions $ \transaction ->
-                    forM_ (Wire.txInfoOutputs transaction) $ \(reference@(TxIn producer _), _) ->
-                        when (producer /= Wire.txInfoId transaction) $
-                            throwIO (OutputOfAnotherTransaction (Wire.txInfoId transaction) reference)
-                let made = Map.fromList (concatMap Wire.txInfoOutputs transactions)
-                Map.fromList
-                    <$> traverse
-                        ( \reference -> case Map.lookup reference made of
-                            Just output -> pure (reference, output)
-                            Nothing -> throwIO (OutputMissingFromTransaction reference)
-                        )
-                        unspent
+outputsOf :: Acquire -> Set TxIn -> IO (Map TxIn (TxOut ConwayEra))
+outputsOf acquire' wanted
+    | Set.null wanted = pure Map.empty
+    | otherwise = acquire' $ \session -> Map.fromList . concat <$> traverse (live session) (Set.toAscList wanted)
+  where
+    live session reference =
+        outputs session (AtTxIn reference) >>= \case
+            Left (MissingOutput _) -> pure []
+            Left failure -> throwIO (ProviderReadFailed failure)
+            Right found -> pure (value found)
 
 {- | One observation: the machine's clock is read first and once, then one session of the latest chain state gives the
 tip, every slot start and the horizon, the last two from the session's pinned network time. The tip's block time, which a

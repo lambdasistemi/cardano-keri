@@ -34,7 +34,7 @@ waiting|offchain/cardano-keri.cabal|the libraries deployment-koios and chain-que
 waiting|offchain/deployment-koios/Cardano/KERI/Deployment/Koios/RegistryRuntime.hs|waiting on upstream: the transaction body by id (singular 852, https://github.com/lambdasistemi/singular/issues/852); also holds the provider construction and the staged overlay awaiting its port
 >                                                 signer -> signerKey (fromIntegral (koiosNetworkMagic access)) signer >>= \key -> pure (Right (signWithSignKey key tx))
 >                                             case koiosSigningKey access of
->                                         { partReads = overlayReads (map stagedBody <$> stagedNow) (koiosReads client (chainedOver stagedNow latest) clock)
+>                                         { partReads = overlayReads (map stagedBody <$> stagedNow) (koiosReads (chainedOver stagedNow latest) clock)
 >                                     KoiosParts
 >                                 (Right KoiosOpened{openedRuntime = runtime, openedTransactions = Client.txCbor client >=> either (throwIO . userError . show) (pure . map (\t -> (Wire.txCborId t, Wire.txCborTx t))), openedAcquire = acquire provider (Latest (Network magic))})
 >                                 koiosRegistryRuntime
@@ -87,34 +87,25 @@ waiting|offchain/deployment-koios/Cardano/KERI/Deployment/Koios/RegistryRuntime.
 > renderKoiosStartFailure = \case
 > {- | The Koios provider over a client: Singular's provider, with the client's answers taken whole or refused. The answer of a call that is not paged
 
-waiting|offchain/deployment-koios/Cardano/KERI/Deployment/Koios/Runtime.hs|waiting on upstream: exact live references that return the live ones and name the missing ones (singular 851, https://github.com/lambdasistemi/singular/issues/851) and the refusal of a partial unpaged answer (singular 389, https://github.com/lambdasistemi/singular/issues/389)
+waiting|offchain/deployment-koios/Cardano/KERI/Deployment/Koios/Runtime.hs|waiting on upstream: the refusal of a partial unpaged answer (singular 389, https://github.com/lambdasistemi/singular/issues/389); the module and its names are Koios's until the runtime is renamed with its last Koios-specific site
 >         let koiosStart = toInteger (observedBlockTime tip) * 1_000
 >         when (koiosStart /= start - start `mod` 1_000) (throwIO (TipTimeDisagrees koiosStart start))
->       KoiosCallFailed !ClientFailure
 >     -- ^ every output Koios holds at an address
 >     -- ^ the outputs Koios holds unspent under these references
 >     KoiosFailure (..),
 >     KoiosReads
 >     KoiosReads (..),
->     client = given{Client.koiosTransport = wholeAnswers (Client.koiosTransport given)}
 >     koiosReads,
->     | -- | Koios names an unspent reference and its transaction has no such output
 > -- | The reads of a runtime over Koios.
 > Description : The read side of the Koios instance of 'RegistryRuntime'
 > Module      : Cardano.KERI.Deployment.Koios.Runtime
-> Singular's Koios client, which pages and decodes an answer whole or stops with
-> The reads of a registry runtime over Koios: the outputs at an address, the
-> answered call = call >>= either (throwIO . KoiosCallFailed) pure
 > data KoiosFailure
 > data KoiosReads = KoiosReads
-> import Singular.Provider.Koios.Client (ClientFailure, Koios (..))
 > import Singular.Provider.Koios.Client qualified as Client
-> import Singular.Provider.Koios.Wire qualified as Wire
 > instance Exception KoiosFailure
-> koiosReads :: Koios IO -> Acquire -> IO Integer -> KoiosReads
-> koiosReads given acquire' clock =
+> koiosReads :: Acquire -> IO Integer -> KoiosReads
+> koiosReads acquire' clock =
 > module Cardano.KERI.Deployment.Koios.Runtime (
-> outputsUnder :: Koios IO -> Set TxIn -> IO (Map TxIn (TxOut ConwayEra))
 > overlayReads :: IO [ConwayTx] -> KoiosReads -> KoiosReads
 
 waiting|offchain/deployment-koios/Cardano/KERI/Deployment/Registry/Derivation.hs|waiting on upstream: the transaction body by id (singular 852, https://github.com/lambdasistemi/singular/issues/852) and the exact live references (singular 851, https://github.com/lambdasistemi/singular/issues/851)

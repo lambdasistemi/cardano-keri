@@ -161,7 +161,7 @@ openKoios stagedNow access = do
                             runtime <-
                                 koiosRegistryRuntime
                                     KoiosParts
-                                        { partReads = overlayReads (map stagedBody <$> stagedNow) (koiosReads client (chainedOver stagedNow latest) clock)
+                                        { partReads = overlayReads (map stagedBody <$> stagedNow) (koiosReads (chainedOver stagedNow latest) clock)
                                         , partSign = \tx ->
                                             case koiosSigningKey access of
                                                 SignerExternal{} -> pure (Right tx)

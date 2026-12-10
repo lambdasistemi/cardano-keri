@@ -205,7 +205,10 @@ pub fn opened_registry(
 /// transaction of that registry: the seed is spent once, the state script mints
 /// the registry's state token once, the configuration token is minted once, and
 /// the parameters are valid. That the state script is invoked is the same fact
-/// as its token being minted.
+/// as its token being minted. The transaction carries one creation for the
+/// registry because the configuration token is minted once here and the mint
+/// accounting of `application/mint` equates the quantity minted with the
+/// number of creations.
 pub fn create_configuration(
   state_hash: PolicyId,
   application_policy: PolicyId,

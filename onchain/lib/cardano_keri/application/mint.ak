@@ -27,7 +27,7 @@ use aiken/collection/dict
 use aiken/collection/list
 use cardano/address.{Script}
 use cardano/assets.{AssetName, PolicyId, quantity_of, tokens}
-use cardano/transaction.{OutputReference, Transaction}
+use cardano/transaction.{Transaction}
 use cardano_keri/application/action.{
   Action, BookRegistration, BookTermination, CreateConfiguration,
 }
@@ -66,19 +66,6 @@ fn birth(
   }
 }
 
-/// Model `creationsOf`: the creations of the registry a seed opens.
-fn creations_of(actions: List<Action>, seed: OutputReference) -> Int {
-  list.count(
-    actions,
-    fn(action) {
-      when action is {
-        CreateConfiguration { seed: created, .. } -> created == seed
-        _ -> False
-      }
-    },
-  )
-}
-
 /// Model `bookedOnce`: each booked output is booked once.
 fn booked_once(actions: List<Action>) -> Bool {
   distinct(
@@ -112,23 +99,14 @@ fn action_accepted(
   checkpoint_minimum_ada: Int,
   termination_carrier: Int,
   application_policy: PolicyId,
-  actions: List<Action>,
   tx: Transaction,
   action: Action,
 ) -> Bool {
   when action is {
     CreateConfiguration { seed, output_index } ->
       when list.at(tx.outputs, output_index) is {
-        Some(output) -> and {
-            creations_of(actions, seed) == 1,
-            create_configuration(
-              state_hash,
-              application_policy,
-              seed,
-              output,
-              tx,
-            ),
-          }
+        Some(output) ->
+          create_configuration(state_hash, application_policy, seed, output, tx)
         None -> False
       }
     BookRegistration { output_index } ->
@@ -232,7 +210,6 @@ pub fn application_mint(
           checkpoint_minimum_ada,
           termination_carrier,
           application_policy,
-          actions,
           tx,
           action,
         )

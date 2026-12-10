@@ -64,7 +64,7 @@ allowed|offchain/deployment-koios/Cardano/KERI/Deployment/Koios/RegistryRuntime.
 > data KoiosOpened = KoiosOpened
 > data KoiosParts = KoiosParts
 > data KoiosStartFailure
-> import Cardano.KERI.Deployment.Koios.Runtime (Acquire, SessionFailure (..), SessionReads (..), chainedOver, providerDown, checkingAddresses, overlayReads, sessionReads, wholeAnswers)
+> import Cardano.KERI.Deployment.Koios.Runtime (Acquire, SessionFailure (..), SessionReads (..), chainedOver, checkingAddresses, overlayReads, providerDown, sessionReads, wholeAnswers)
 > import Singular.Provider.Koios.Client (FailureReason (..), Koios (..), defaultClientConfig)
 > import Singular.Provider.Koios.Http (HttpConfig (..), defaultHttpConfig, newHttpTransport)
 > import Singular.Provider.Koios.Provider (koiosProvider)

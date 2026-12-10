@@ -4,13 +4,13 @@
   "singular": "9607477bd9f70a24d04d847bb428f80e3c19f13b",
   "sources": {
     "lean/CardanoKeri/AbandonmentExamples.lean": "72eab457ec9bd5c40829bc7c95d29ad20acdd528204e3903f8d406b7553f954d",
-    "lean/CardanoKeri/Application.lean": "c2984b966d31062e1efa45b3a2619688e5285f7df5502730a6cdb132714fd911",
-    "lean/CardanoKeri/ApplicationCreationChecks.lean": "8a329f7378454f676171f02a364397ab6848f317becaafbf5482c4d20b723ab4",
-    "lean/CardanoKeri/ApplicationCreationGoals.lean": "757e1da7ac5ef71167ef50409ced91e4909a87da85f3c25207c17db40836121f",
-    "lean/CardanoKeri/ApplicationCustodyExample.lean": "0c27e4e2ec6fcaa13c2dcdda3f191ab7923283370bf8086d0a9c2907d05f48f5",
+    "lean/CardanoKeri/Application.lean": "3953f47a8eaa882ff5f3ebcec7ccfc944eeea8572b451ec94576a3d92e802638",
+    "lean/CardanoKeri/ApplicationCreationChecks.lean": "c799446b7b448c9181517b04f33cd4e0737adc08b28bfcf7889a4ff69930de1c",
+    "lean/CardanoKeri/ApplicationCreationGoals.lean": "3c0635eef2fd19c5a3791d0255a917ee4c01ff797c585a24c054ec02d1751057",
+    "lean/CardanoKeri/ApplicationCustodyExample.lean": "7d0cfd54a4a9bf964c9bd181a325671bd57d693f68f365b2ff0f24f596759f20",
     "lean/CardanoKeri/ApplicationCustodyHistory.lean": "e76a75285f359a8b35b6468bae0e07a8442ac867aae59ff9641ed37ca5dac380",
-    "lean/CardanoKeri/ApplicationGoals.lean": "bda0a9067dfb9c2aa773b4933a4536a0223b9166efe8a3cf0d8edcf29e9efe48",
-    "lean/CardanoKeri/ApplicationVectors.lean": "69abbeea39c40d1aec3c46fb848ad6db4c2c8170bcf50d4c1c66532f8faa3a07",
+    "lean/CardanoKeri/ApplicationGoals.lean": "914cbd32003f975c3ab7054d7aece4ed97a1c5c1dc703cbfbfffb9b30b3535a0",
+    "lean/CardanoKeri/ApplicationVectors.lean": "67106511f6f901814ac18b3e633cd9cb9445053825e5d741b8be60025add9a27",
     "lean/CardanoKeri/Attestation.lean": "1433e93bd2f2cdf7517b2fb72379bc4d30004e5a5173da34384642ceb46485db",
     "lean/CardanoKeri/AttestationFixtures.lean": "e0b60e59b19892ea2dff87d8f8f502e9b203ae217db197f980d6fe89db07f3fc",
     "lean/CardanoKeri/AttestationGoals.lean": "e3fb6f8dcf1655ac431a6e70b04203205c4439defe2b768e7fda0e29232a986e",
@@ -96,9 +96,37 @@
       "storySha256": "02a9d7f12ef739e3d5a6ea0ac161783f75842f8e0d1cc80b7469191afe70e7f8"
     },
     {
+      "declaration": "CardanoKeri.Application.configurationDatum_none_of_decoded",
+      "path": "lean/CardanoKeri/Application.lean",
+      "line": 221,
+      "statement": "theorem configurationDatum_none_of_decoded (i : Interpretation) {output : ObservedOutput}\n    {d : ApplicationDatum} (h : decoded i.decode output = some d) :\n    configurationDatum i output = none",
+      "statementSha256": "1d3979afd6d9799d9a6f71eb3c08b1a5fe7b467a6f66b71af90212dc9293d5f4",
+      "sourceStory": "A datum a request decoder reads is not a configuration record.",
+      "story": {
+        "given": "(i : Interpretation) {output : ObservedOutput}\n    {d : ApplicationDatum} (h : decoded i.decode output = some d)",
+        "when": "Evaluate the KERI application judgement on the application-held observation, booking, spend or approval named by this theorem.",
+        "then": "configurationDatum i output = none"
+      },
+      "storySha256": "368985008e0ce6918f567110633f033805d2e7680857bffcc3538718683703af"
+    },
+    {
+      "declaration": "CardanoKeri.Application.CreationChecks.overlapping_is_not_disjoint",
+      "path": "lean/CardanoKeri/ApplicationCreationChecks.lean",
+      "line": 68,
+      "statement": "theorem overlapping_is_not_disjoint :\n    ¬ ∀ raw, i.decode raw ≠ none → overlapping raw = none",
+      "statementSha256": "b6b7ecaef4ee85062776b720e899ffcf6150c62557a8a45acabcbe4ea40858d0",
+      "sourceStory": "",
+      "story": {
+        "given": "No additional local parameters; use the definitions in this module.",
+        "when": "Evaluate the KERI application judgement on the application-held observation, booking, spend or approval named by this theorem.",
+        "then": "¬ ∀ raw, i.decode raw ≠ none → overlapping raw = none"
+      },
+      "storySha256": "f17a795be912788c1ea32abc60b9ea36396f3af48c566393c12d25e33990f2c6"
+    },
+    {
       "declaration": "CardanoKeri.Application.creation_registry_is_derived_from_seed",
       "path": "lean/CardanoKeri/ApplicationCreationGoals.lean",
-      "line": 25,
+      "line": 26,
       "statement": "theorem creation_registry_is_derived_from_seed (i : Interpretation) (release : PublishedRelease)\n    (seed : OutRef) :\n    openedRegistry i release seed =\n      ⟨release.statePolicy, i.hash (i.code (.state seed release.applicationPolicy))⟩",
       "statementSha256": "d2da31e6bf2ea8b9d7b5ca89ad87f665fd5ee9348e84abc64cd7ffae0311c428",
       "sourceStory": "**The registry is derived from the seed.**\nGiven a release and a seed.\nWhen the registry a creation of that seed opens is read.\nThen it is the state token of the release's state script named from the seed and the\nrelease's own application policy (`State { seed, application }`); the creation action\nnames a seed and an output index and carries no registry.",
@@ -112,7 +140,7 @@
     {
       "declaration": "CardanoKeri.Application.creation_inversion",
       "path": "lean/CardanoKeri/ApplicationCreationGoals.lean",
-      "line": 40,
+      "line": 41,
       "statement": "theorem creation_inversion (i : Interpretation) (release : PublishedRelease) (seed : OutRef)\n    (output : ObservedOutput) (o : Observation)\n    (ok : createConfiguration i release seed output o = true) :\n    o.assets.spent.count seed = 1 ∧ o.assets.invoked.contains release.statePolicy = true ∧\n    SingularApplicationHeld.Assets.mintQty o.assets (openedRegistry i release seed) = 1 ∧\n    SingularApplicationHeld.Assets.mintQty o.assets\n      (configurationAsset i release (openedRegistry i release seed)) = 1 ∧\n    creationsOf seed o = 1 ∧\n    output.credential = release.applicationCredential ∧ output.stakingCredential = none ∧\n    (∃ c, configurationDatum i output = some c ∧ parametersValid c.parameters = true) ∧\n    exactAssets output [(configurationAsset i release (openedRegistry i release seed), 1)] = true",
       "statementSha256": "872717e5231114c2b988f9088e5327f00d4a16a86aa4b6db6e1ac2a4084edb22",
       "sourceStory": "**What an accepted creation establishes.**\nGiven a creation the KERI application accepts, for a seed and an output.\nWhen it is read.\nThen the seed is spent exactly once; the state script runs; the state token of the\nregistry the seed opens (named from the seed and the application's own policy) is\nminted exactly once; the application's configuration token of that registry is\nminted exactly once; the transaction carries exactly one creation for that seed; and\nthe output is a configuration record of that registry: at the application address,\nwith no stake credential, with a configuration datum of valid parameters, holding\nexactly that one token.",
@@ -126,7 +154,7 @@
     {
       "declaration": "CardanoKeri.Application.creation_refuses_unminted_state",
       "path": "lean/CardanoKeri/ApplicationCreationGoals.lean",
-      "line": 64,
+      "line": 65,
       "statement": "theorem creation_refuses_unminted_state (i : Interpretation) (release : PublishedRelease)\n    (seed : OutRef) (output : ObservedOutput) (o : Observation)\n    (unminted : SingularApplicationHeld.Assets.mintQty o.assets (openedRegistry i release seed) ≠ 1) :\n    createConfiguration i release seed output o = false",
       "statementSha256": "4575da326b56a7eda6f344ee12b6a8fd1faa756a7acf040f42659149ea4982cd",
       "sourceStory": "**A creation whose state token is not minted exactly once is refused.**\nGiven a creation in whose transaction the state token of the registry the seed opens\nis not minted exactly once.\nWhen the creation is judged.\nThen it is refused.",
@@ -140,7 +168,7 @@
     {
       "declaration": "CardanoKeri.Application.creation_refuses_other_opening",
       "path": "lean/CardanoKeri/ApplicationCreationGoals.lean",
-      "line": 79,
+      "line": 80,
       "statement": "theorem creation_refuses_other_opening (i : Interpretation) (release : PublishedRelease)\n    (seed : OutRef) (output : ObservedOutput) (o : Observation)\n    (seed' : OutRef) (application' : Nat)\n    (_other : (seed', application') ≠ (seed, release.applicationPolicy))\n    (_minted : SingularApplicationHeld.Assets.mintQty o.assets\n      (stateAsset i.hash i.code release seed' application') = 1)\n    (genuineAbsent : SingularApplicationHeld.Assets.mintQty o.assets (openedRegistry i release seed) = 0) :\n    createConfiguration i release seed output o = false",
       "statementSha256": "089d2542e473998cf4a71634bd036d82b27e1beb6eeab155b1a9d76ef4872517",
       "sourceStory": "**A state token named from another application, or another seed, is refused.**\nGiven a creation whose transaction mints a state token under the state script named\nfrom any seed and application other than this seed and the release's own application,\nand does not mint the one this seed and application name.\nWhen the creation is judged.\nThen it is refused: the name must open the spent seed and the application's own\npolicy.",
@@ -154,7 +182,7 @@
     {
       "declaration": "CardanoKeri.Application.creation_refuses_foreign_state_policy",
       "path": "lean/CardanoKeri/ApplicationCreationGoals.lean",
-      "line": 94,
+      "line": 95,
       "statement": "theorem creation_refuses_foreign_state_policy (i : Interpretation) (release : PublishedRelease)\n    (seed : OutRef) (output : ObservedOutput) (o : Observation) (foreign : TokenId)\n    (_sameName : foreign.name = (openedRegistry i release seed).name)\n    (_otherPolicy : foreign.policy ≠ release.statePolicy)\n    (_minted : SingularApplicationHeld.Assets.mintQty o.assets foreign = 1)\n    (genuineAbsent : SingularApplicationHeld.Assets.mintQty o.assets (openedRegistry i release seed) = 0) :\n    createConfiguration i release seed output o = false",
       "statementSha256": "7a8738c837f82ca386af3e10e669dd5aa2af1b298d071f2897339bf9d217a1a8",
       "sourceStory": "**A state token minted only under another policy is refused.**\nGiven a creation whose transaction mints a token under a policy other than the\nrelease's state script, with the name the seed opens, and not the state token itself.\nWhen the creation is judged.\nThen it is refused.",
@@ -168,7 +196,7 @@
     {
       "declaration": "CardanoKeri.Application.creation_refuses_stake_credential",
       "path": "lean/CardanoKeri/ApplicationCreationGoals.lean",
-      "line": 107,
+      "line": 108,
       "statement": "theorem creation_refuses_stake_credential (i : Interpretation) (release : PublishedRelease)\n    (seed : OutRef) (output : ObservedOutput) (o : Observation)\n    (staked : output.stakingCredential ≠ none) :\n    createConfiguration i release seed output o = false",
       "statementSha256": "5277a0b4052d7a1acab574a8bdf1e1c40c03c5fa985ee1acebcf45b9af613648",
       "sourceStory": "**A staked configuration record is refused.**\nGiven a creation whose configuration output carries a stake credential.\nWhen the creation is judged.\nThen it is refused.",
@@ -182,7 +210,7 @@
     {
       "declaration": "CardanoKeri.Application.creation_refuses_other_configuration_quantity",
       "path": "lean/CardanoKeri/ApplicationCreationGoals.lean",
-      "line": 120,
+      "line": 121,
       "statement": "theorem creation_refuses_other_configuration_quantity (i : Interpretation)\n    (release : PublishedRelease) (seed : OutRef) (output : ObservedOutput) (o : Observation)\n    (quantity : SingularApplicationHeld.Assets.mintQty o.assets\n      (configurationAsset i release (openedRegistry i release seed)) ≠ 1) :\n    createConfiguration i release seed output o = false",
       "statementSha256": "506718b945bbb2023339ddb6befde1b2a63fc62cdc1c66c5b82808e7b33476fe",
       "sourceStory": "**The configuration token is minted exactly once.**\nGiven a creation whose transaction mints the application's configuration token of\nthe registry the seed opens in any quantity other than one, such as two.\nWhen the creation is judged.\nThen it is refused.",
@@ -196,7 +224,7 @@
     {
       "declaration": "CardanoKeri.Application.creation_refuses_second_creation",
       "path": "lean/CardanoKeri/ApplicationCreationGoals.lean",
-      "line": 134,
+      "line": 135,
       "statement": "theorem creation_refuses_second_creation (i : Interpretation) (release : PublishedRelease)\n    (seed : OutRef) (output : ObservedOutput) (o : Observation)\n    (twice : 1 < creationsOf seed o) :\n    createConfiguration i release seed output o = false",
       "statementSha256": "1d594563299fbfb09ec8ca9e947108bd3b79c61283445642a4b9b7f40abcf60c",
       "sourceStory": "**Two creations for one registry are refused.**\nGiven a transaction whose actions create the configuration record of the same\nseed's registry more than once.\nWhen any of its creations is judged.\nThen it is refused: a registry gets one configuration record.",
@@ -210,7 +238,7 @@
     {
       "declaration": "CardanoKeri.Application.configuration_refuses_retraction",
       "path": "lean/CardanoKeri/ApplicationCreationGoals.lean",
-      "line": 147,
+      "line": 148,
       "statement": "theorem configuration_refuses_retraction (i : Interpretation) (release : PublishedRelease)\n    (seed : OutRef) {output : ObservedOutput} (o : Observation)\n    {c : Configuration} (hc : configurationDatum i output = some c)\n    (positive : c.parameters.retractTime ≠ 0) :\n    createConfiguration i release seed output o = false",
       "statementSha256": "dcb7008cba1bcb421fb7b25c35e09aa6779728de2e29c2ee6d686a77899db213",
       "sourceStory": "**A configuration record has no retraction window.**\nGiven a configuration record whose parameters have a positive `retractTime`.\nWhen it is created.\nThen the creation is refused.",
@@ -224,7 +252,7 @@
     {
       "declaration": "CardanoKeri.Application.configuration_record_unspendable",
       "path": "lean/CardanoKeri/ApplicationCreationGoals.lean",
-      "line": 159,
+      "line": 160,
       "statement": "theorem configuration_record_unspendable (i : Interpretation) (env : Env)\n    (rp : CardanoKeri.Registry.Params) (cp : CardanoKeri.Checkpoint.Params)\n    (release : PublishedRelease) (o : Observation) (record : ObservedOutput)\n    (member : record ∈ o.inputs) (atApplication : record.credential = release.applicationCredential)\n    {c : Configuration} (isRecord : configurationDatum i record = some c) :\n    accepted i env rp cp release o = false",
       "statementSha256": "e28d7bb646132f3645231c3c3aa25a0ab7d6a3f8884e4e57a8d7103bd824f100",
       "sourceStory": "**A configuration record is never spent.**\nGiven a transaction with an input at the application address whose datum is a\nconfiguration record, whatever actions and redeemers the transaction carries.\nWhen the KERI application judges it.\nThen it is refused.",
@@ -238,7 +266,7 @@
     {
       "declaration": "CardanoKeri.Application.fold_refuses_locator",
       "path": "lean/CardanoKeri/ApplicationCreationGoals.lean",
-      "line": 180,
+      "line": 182,
       "statement": "theorem fold_refuses_locator (i : Interpretation) (commit : TrieCommit) (release : PublishedRelease)\n    (observation : FoldObservation) (locator : ObservedOutput) (seed : OutRef) (application : Nat)\n    (member : locator ∈ observation.spentOutputs) (atState : locator.credential = release.statePolicy)\n    (isLocator : locator.datum = .locator seed application) :\n    SingularApplicationHeld.fold .none i.hash i.code commit release observation = false",
       "statementSha256": "7ac8d8fda46d00488e5ad18b23da9a72a904b0968fb01bb8bf39537965b10c09",
       "sourceStory": "**A KERI fold that also spends the locator is refused.**\nGiven a fold of a registry that spends, besides the registry's state output, an output\nat the state script whose datum is a locator.\nWhen the state script judges the fold.\nThen it is refused: a fold never spends a locator, so the opening a registry's name\ncommits to stays readable for the life of the registry.",
@@ -252,7 +280,7 @@
     {
       "declaration": "CardanoKeri.Application.createRegistry_writes_locator",
       "path": "lean/CardanoKeri/ApplicationCreationGoals.lean",
-      "line": 195,
+      "line": 197,
       "statement": "theorem createRegistry_writes_locator (i : ConsumerIdentity.Interpretation)\n    (c : ConsumerIdentity.Context) (abstractRegistry : TokenId → Nat) (cfg : Config)\n    (commit : TrieCommit) (tx : SingularApplicationHeld.Assets.TxView)\n    (outputs : List ObservedOutput) (result : ConsumerIdentity.CreatedRegistry)\n    (accepted : ConsumerIdentity.createRegistry i c abstractRegistry cfg commit tx outputs = .ok result) :\n    (∃ locator ∈ outputs,\n      locatorShape c.release (locatorAsset i.hash i.code (ConsumerIdentity.registryAsset i c)) locator = true ∧\n      locator.datum = .locator c.seed c.release.applicationPolicy) ∧\n    SingularApplicationHeld.Assets.mintQty tx\n      (configurationToken i.hash i.code c.release.applicationPolicy\n        (ConsumerIdentity.registryAsset i c)) = 1",
       "statementSha256": "4bdc5e85b45f5ac4e74dcb43f9fc6a4d3840a08e817a064f1c2196d463c507bb",
       "sourceStory": "**A registry created through the consumer's bridge has its locator and its configuration\ntoken.**\nGiven a registry the consumer's bridge created from a genesis observation.\nWhen the genesis outputs are read.\nThen one output holds the locator of the registry: alone with its token, at the state script,\nwith no stake credential, with the datum that records the context's seed and its release's\napplication; and the configuration token of the application for that registry is minted once.",
@@ -266,7 +294,7 @@
     {
       "declaration": "CardanoKeri.Application.registry_named_by_context_was_opened_by_it",
       "path": "lean/CardanoKeri/ApplicationCreationGoals.lean",
-      "line": 230,
+      "line": 232,
       "statement": "theorem registry_named_by_context_was_opened_by_it (i : ConsumerIdentity.IdentityInterpretation)\n    (c : ConsumerIdentity.Context) (commit : TrieCommit) (world : CandidateWorld)\n    (reachable : CandidateReachable i.hash i.code commit c.release world)\n    (registry : PublicRegistry) (member : registry ∈ world.registries)\n    (named : registry.identity = ConsumerIdentity.registryAsset i c)\n    (encoding : FiniteEncoding i.code\n      [.state registry.seed registry.application, .state c.seed c.release.applicationPolicy])\n    (collision : FiniteCollisionFree i.hash i.code\n      [.state registry.seed registry.application, .state c.seed c.release.applicationPolicy]) :\n    registry.seed = c.seed ∧ registry.application = c.release.applicationPolicy",
       "statementSha256": "0d4a71a3543b290f1f9225b363b0c34f54874fb8e5099d8f31b994c87efa9506",
       "sourceStory": "**A registry the consumer's context names was opened with the context's seed and\napplication.**\nGiven a reachable public history, a registry in it whose identity is the one the consumer's\ncontext names, and the finite encoding and collision premises over the two State preimages of\nthe registry's genesis and of the context.\nWhen the registry's genesis is read from the history's genesis log.\nThen that genesis spent the context's seed and was opened with the context's release's\napplication: the locator a reader finds by asset records exactly the opening the name\ncommits to, and a locator that opens another seed or application is not this registry's.",
@@ -278,9 +306,51 @@
       "storySha256": "f50169b94c0c4907b7eafea162d5629966591c404d5ba190c013982d0edad9fe"
     },
     {
+      "declaration": "CardanoKeri.Application.reader_refuses_locator_opening_another_seed",
+      "path": "lean/CardanoKeri/ApplicationCreationGoals.lean",
+      "line": 269,
+      "statement": "theorem reader_refuses_locator_opening_another_seed (i : Interpretation) (commit : TrieCommit)\n    (request : ReaderRequest) (observed : ReaderObservation) (release : PublishedRelease)\n    (seed seed' : OutRef) (locator : ObservedOutput)\n    (named : request.registry = Deployment.registry i ⟨release, seed⟩)\n    (_network : observed.network = .complete request.network)\n    (_release : observed.release = some release)\n    (_policy : request.registry.policy = release.statePolicy)\n    (_outputs : observed.activeOutputs = .complete [])\n    (_locator : observed.locator = .complete [locator])\n    (_recognised : recognizeReaderLocator i.hash i.code release request.registry locator = true)\n    (_opening : locatorOpening locator = some (seed', release.applicationPolicy))\n    (other : seed' ≠ seed)\n    (encoding : FiniteEncoding i.code\n      [.state seed' release.applicationPolicy, .state seed release.applicationPolicy])\n    (collision : FiniteCollisionFree i.hash i.code\n      [.state seed' release.applicationPolicy, .state seed release.applicationPolicy]) :\n    readKey i.hash i.code commit i.decode request observed =\n      .refused (.locatorOpeningMismatch request.registry)",
+      "statementSha256": "7631cdb21c644e4e6456acd8e314833df74ff11b495118a4557c736bf66a82a5",
+      "sourceStory": "**The reader refuses a locator that opens another seed.**\nGiven a reader request for the registry a deployment names, a complete observation whose one\nlocator is recognised and records an opening of another seed under the release's application,\nand the finite encoding and collision premises over the two State preimages.\nWhen the reader reads the observation.\nThen it refuses it: the locator does not open the registry name.",
+      "story": {
+        "given": "(i : Interpretation) (commit : TrieCommit)\n    (request : ReaderRequest) (observed : ReaderObservation) (release : PublishedRelease)\n    (seed seed' : OutRef) (locator : ObservedOutput)\n    (named : request.registry = Deployment.registry i ⟨release, seed⟩)\n    (_network : observed.network = .complete request.network)\n    (_release : observed.release = some release)\n    (_policy : request.registry.policy = release.statePolicy)\n    (_outputs : observed.activeOutputs = .complete [])\n    (_locator : observed.locator = .complete [locator])\n    (_recognised : recognizeReaderLocator i.hash i.code release request.registry locator = true)\n    (_opening : locatorOpening locator = some (seed', release.applicationPolicy))\n    (other : seed' ≠ seed)\n    (encoding : FiniteEncoding i.code\n      [.state seed' release.applicationPolicy, .state seed release.applicationPolicy])\n    (collision : FiniteCollisionFree i.hash i.code\n      [.state seed' release.applicationPolicy, .state seed release.applicationPolicy])",
+        "when": "Evaluate the KERI application judgement on the application-held observation, booking, spend or approval named by this theorem.",
+        "then": "readKey i.hash i.code commit i.decode request observed =\n      .refused (.locatorOpeningMismatch request.registry)"
+      },
+      "storySha256": "731ef2b7947ef61f764a6dd67ca85abde1cfb4a5bdb068fc2637e18630be4732"
+    },
+    {
+      "declaration": "CardanoKeri.Application.reader_refuses_locator_of_another_application",
+      "path": "lean/CardanoKeri/ApplicationCreationGoals.lean",
+      "line": 302,
+      "statement": "theorem reader_refuses_locator_of_another_application (i : Interpretation) (commit : TrieCommit)\n    (request : ReaderRequest) (observed : ReaderObservation) (release : PublishedRelease)\n    (locator : ObservedOutput) (seed : OutRef) (application : Nat)\n    (network : observed.network = .complete request.network)\n    (published : observed.release = some release)\n    (policy : request.registry.policy = release.statePolicy)\n    (outputs : observed.activeOutputs = .complete [])\n    (found : observed.locator = .complete [locator])\n    (recognised : recognizeReaderLocator i.hash i.code release request.registry locator = true)\n    (opening : locatorOpening locator = some (seed, application))\n    (foreign : application ≠ release.applicationPolicy) :\n    readKey i.hash i.code commit i.decode request observed =\n      .refused (.locatorForeignApplication application release.applicationPolicy)",
+      "statementSha256": "ee077b193c82ca7c8449e10a1879f78f8c9673be611235f3d14734590c68fb72",
+      "sourceStory": "**The reader refuses a locator of another application.**\nGiven a complete observation whose one locator is recognised and records an opening under an\napplication other than the release's.\nWhen the reader reads the observation.\nThen it refuses it, whatever the rest of the evidence says.",
+      "story": {
+        "given": "(i : Interpretation) (commit : TrieCommit)\n    (request : ReaderRequest) (observed : ReaderObservation) (release : PublishedRelease)\n    (locator : ObservedOutput) (seed : OutRef) (application : Nat)\n    (network : observed.network = .complete request.network)\n    (published : observed.release = some release)\n    (policy : request.registry.policy = release.statePolicy)\n    (outputs : observed.activeOutputs = .complete [])\n    (found : observed.locator = .complete [locator])\n    (recognised : recognizeReaderLocator i.hash i.code release request.registry locator = true)\n    (opening : locatorOpening locator = some (seed, application))\n    (foreign : application ≠ release.applicationPolicy)",
+        "when": "Evaluate the KERI application judgement on the application-held observation, booking, spend or approval named by this theorem.",
+        "then": "readKey i.hash i.code commit i.decode request observed =\n      .refused (.locatorForeignApplication application release.applicationPolicy)"
+      },
+      "storySha256": "bd57281558a4e052a1e3d3669cc17ffd7bd037a2f60985afb9e277e40bdcab28"
+    },
+    {
+      "declaration": "CardanoKeri.Application.reader_refuses_configuration_of_another_transaction",
+      "path": "lean/CardanoKeri/ApplicationCreationGoals.lean",
+      "line": 323,
+      "statement": "theorem reader_refuses_configuration_of_another_transaction (i : Interpretation)\n    (commit : TrieCommit) (request : ReaderRequest) (observed : ReaderObservation)\n    (release : PublishedRelease) (locator configuration : ObservedOutput) (seed : OutRef)\n    (network : observed.network = .complete request.network)\n    (published : observed.release = some release)\n    (policy : request.registry.policy = release.statePolicy)\n    (outputs : observed.activeOutputs = .complete [])\n    (found : observed.locator = .complete [locator])\n    (recognised : recognizeReaderLocator i.hash i.code release request.registry locator = true)\n    (opening : locatorOpening locator = some (seed, release.applicationPolicy))\n    (opened : stateAsset i.hash i.code release seed release.applicationPolicy = request.registry)\n    (configured : observed.configuration = .complete [configuration])\n    (shape : recognizeReaderConfiguration i.hash i.code release request.registry configuration = true)\n    (other : configuration.reference.tx ≠ locator.reference.tx) :\n    readKey i.hash i.code commit i.decode request observed =\n      .refused (.configurationOtherTransaction locator.reference.tx configuration.reference.tx)",
+      "statementSha256": "4f6b9d2a310f9e403950e162f930e23c076d343ebb5d731e4f47e333bb9b2c2f",
+      "sourceStory": "**The reader refuses a configuration not created in the locator's transaction.**\nGiven a complete observation whose locator opens the registry and whose one recognised\nconfiguration was created in another transaction than the locator.\nWhen the reader reads the observation.\nThen it refuses it.",
+      "story": {
+        "given": "(i : Interpretation)\n    (commit : TrieCommit) (request : ReaderRequest) (observed : ReaderObservation)\n    (release : PublishedRelease) (locator configuration : ObservedOutput) (seed : OutRef)\n    (network : observed.network = .complete request.network)\n    (published : observed.release = some release)\n    (policy : request.registry.policy = release.statePolicy)\n    (outputs : observed.activeOutputs = .complete [])\n    (found : observed.locator = .complete [locator])\n    (recognised : recognizeReaderLocator i.hash i.code release request.registry locator = true)\n    (opening : locatorOpening locator = some (seed, release.applicationPolicy))\n    (opened : stateAsset i.hash i.code release seed release.applicationPolicy = request.registry)\n    (configured : observed.configuration = .complete [configuration])\n    (shape : recognizeReaderConfiguration i.hash i.code release request.registry configuration = true)\n    (other : configuration.reference.tx ≠ locator.reference.tx)",
+        "when": "Evaluate the KERI application judgement on the application-held observation, booking, spend or approval named by this theorem.",
+        "then": "readKey i.hash i.code commit i.decode request observed =\n      .refused (.configurationOtherTransaction locator.reference.tx configuration.reference.tx)"
+      },
+      "storySha256": "0b4f251ed5c50a17dd0a6fcb3ac1875021549f4f44b54bee8666026716b9409d"
+    },
+    {
       "declaration": "CardanoKeri.Application.Custody.Examples.genesisLedger",
       "path": "lean/CardanoKeri/ApplicationCustodyExample.lean",
-      "line": 287,
+      "line": 294,
       "statement": "private theorem genesisLedger : ValidLedger initWorld genesisWorld openObs",
       "statementSha256": "ab27eb99468e62c0c7787662117ec91c6622b08ae5c05b1cf2c006ca71b74c65",
       "sourceStory": "Given the seed and its value, when genesis creates the state and configuration, then the ledger accounts for both outputs.",
@@ -294,7 +364,7 @@
     {
       "declaration": "CardanoKeri.Application.Custody.Examples.regLedger",
       "path": "lean/CardanoKeri/ApplicationCustodyExample.lean",
-      "line": 290,
+      "line": 297,
       "statement": "private theorem regLedger : ValidLedger genesisWorld requestWorld regObs",
       "statementSha256": "02ad70fe3d107888be2565a2b772695c2d54697e27299b33f92f4595a4875014",
       "sourceStory": "Given the funded controller, when registration is booked, then its input value and minted approval reach the request.",
@@ -308,7 +378,7 @@
     {
       "declaration": "CardanoKeri.Application.Custody.Examples.neutral",
       "path": "lean/CardanoKeri/ApplicationCustodyExample.lean",
-      "line": 311,
+      "line": 318,
       "statement": "private theorem neutral {before after : CandidateWorld} (past : Reach before)\n    (tx : Transaction before after)\n    (mint : policyDelta tx.observation.assets release.statePolicy [] = true)\n    (noStateInput : ∀ input ∈ tx.observation.inputs, input.credential ≠ release.statePolicy)\n    (untouched : ∀ r ∈ before.registries, r.state.reference ∉ tx.observation.assets.spent)\n    (registries : after.registries = before.registries) (domain : after.domain = before.domain)\n    (log : after.genesisLog = before.genesisLog) :\n    Reach after",
       "statementSha256": "deba5774ff3708410544dc7082074ec266a812b339c89cd8b652f4973badae70",
       "sourceStory": "Given a reachable public world, when a valid ledger step preserves the registry state and mints no state-policy asset, then the successor is reachable.",
@@ -322,7 +392,7 @@
     {
       "declaration": "CardanoKeri.Application.Custody.Examples.publicHistory",
       "path": "lean/CardanoKeri/ApplicationCustodyExample.lean",
-      "line": 322,
+      "line": 329,
       "statement": "private theorem publicHistory : Reach convictionWorld",
       "statementSha256": "c0724c16c9cd594ff6c9804302bae09ff63535fa55da86955c0ca44723f9d448",
       "sourceStory": "Given the funded initial world, when genesis, booking, fold and checkpoint spends run, then the pre-booking world is reachable under the public registry model.",
@@ -336,7 +406,7 @@
     {
       "declaration": "CardanoKeri.Application.Custody.Examples.history",
       "path": "lean/CardanoKeri/ApplicationCustodyExample.lean",
-      "line": 339,
+      "line": 346,
       "statement": "private theorem history : HistoryPremises i.hash i.code commit release convictionWorld registry1 11",
       "statementSha256": "9e4428817c336354733dee4393192fe93794e52ceac74a2f1955b0da074be27e",
       "sourceStory": "Given that execution and its finite naming table, when identifier 11 is queried, then the registry has the required history and unambiguous names.",
@@ -350,7 +420,7 @@
     {
       "declaration": "CardanoKeri.Application.Custody.Examples.namedApproval",
       "path": "lean/CardanoKeri/ApplicationCustodyExample.lean",
-      "line": 353,
+      "line": 360,
       "statement": "private theorem namedApproval (preimage : Preimage)\n    (same : i.hash (i.code preimage) = i.hash (i.code target)) : preimage = target",
       "statementSha256": "5318287fdaa2084a568c4b9db87308914a562db0486be9a1284f606d38beb76e",
       "sourceStory": "Given the example naming table, when a preimage has the name of the termination approval, then it is the exact termination preimage.",
@@ -364,7 +434,7 @@
     {
       "declaration": "CardanoKeri.Application.Custody.Examples.registeredPath",
       "path": "lean/CardanoKeri/ApplicationCustodyExample.lean",
-      "line": 367,
+      "line": 374,
       "statement": "private theorem registeredPath : CarrierHistory p env i active 11 startEdges registered foldWorld carrier",
       "statementSha256": "b73e83db3a97df3119675c71f339ae39019cd4cc3fd9b8c896ef2a166f75d960",
       "sourceStory": "Given the accepted registration, when its fold delivers the new holding, then the carrier history starts at that indexed output.",
@@ -378,7 +448,7 @@
     {
       "declaration": "CardanoKeri.Application.Custody.Examples.rotatedPath",
       "path": "lean/CardanoKeri/ApplicationCustodyExample.lean",
-      "line": 376,
+      "line": 383,
       "statement": "private theorem rotatedPath : CarrierHistory p env i active 11 rotationEdges rotated advancedWorld advanced",
       "statementSha256": "77b6437fcc6b04083a63dbcd5591577323b6136f292045e2453dc2bce34e8d06",
       "sourceStory": "Given the registered holding, when the signed advance is paid, then its successor output is the next carrier in the history.",
@@ -392,7 +462,7 @@
     {
       "declaration": "CardanoKeri.Application.Custody.Examples.pendingPath",
       "path": "lean/CardanoKeri/ApplicationCustodyExample.lean",
-      "line": 383,
+      "line": 390,
       "statement": "private theorem pendingPath : CarrierHistory p env i active 11 convictionEdges pending convictionWorld convicted",
       "statementSha256": "94023c8baf493ae62db1c617ecb3b9c50dc2776b538ba27b0c4f02bea60868a7",
       "sourceStory": "Given the rotated holding, when the commitment opens and its conviction spends the holding, then the carrier history ends at the pending output.",
@@ -406,7 +476,7 @@
     {
       "declaration": "CardanoKeri.Application.Custody.Examples.witnessed_termination_booking",
       "path": "lean/CardanoKeri/ApplicationCustodyExample.lean",
-      "line": 393,
+      "line": 400,
       "statement": "theorem witnessed_termination_booking :\n    namedInput bookObs convicted.reference = some convicted ∧\n    checkpointDatum i convicted = some ⟨11, .terminationPending rotatedLive.hash⟩ ∧\n    (committed, pending, convicted) ∈ convictionEdges ∧\n    ConvictionEdge p env 11 rotatedLive.hash committed pending",
       "statementSha256": "e7cf776cc12120d979644101c0cd4033d4b07f3c0217f7349419299043cc3d2c",
       "sourceStory": "Given the public genesis, registration, rotation, commitment and conviction\nabove, when the application mints the termination approval, then it spends\nthe output created by that conviction at the rotated position.",
@@ -420,7 +490,7 @@
     {
       "declaration": "CardanoKeri.Application.Custody.Examples.economic_booking_reads_rotated_position",
       "path": "lean/CardanoKeri/ApplicationCustodyExample.lean",
-      "line": 427,
+      "line": 434,
       "statement": "theorem economic_booking_reads_rotated_position :\n    Registry.bookTermination rp registryPending 11 7 bookingTx.fee termination =\n      .ok ({ premium := some (7, 1), intoRequest := 3, bookingFee := 1 }, registryBooked) ∧\n    bookingTx.bookingSpend i release rp rid termination convicted.reference = some nativeReceipt ∧\n    ∃ request before after, bookingTx.creates request ∧ request.reference = termination.request.reference ∧\n      namedInput bookObs nativeReceipt.reference = some convicted ∧\n      nativeReceipt.reference = convicted.reference ∧ nativeReceipt.aid = termination.request.key ∧\n      checkpointDatum i convicted = some ⟨nativeReceipt.aid, .terminationPending nativeReceipt.position⟩ ∧\n      (before, after, convicted) ∈ convictionEdges ∧\n      ConvictionEdge p env nativeReceipt.aid nativeReceipt.position before after ∧\n      ∃ writer, before.writers nativeReceipt.aid = some writer ∧ writer.authenticated nativeReceipt.aid = true ∧\n        writer.epoch = nativeReceipt.position.epoch ∧ writer.writer.event.sn = nativeReceipt.position.sn",
       "statementSha256": "fc1c6494f151b5587ab1b4c4f66f47a6a1bb60aa787cb1a1c19dac3207630e0a",
       "sourceStory": "Given the registered carrier has rotated and entered pending termination,\nwhen the booker pays the fee and places the economic request, then the\napplication receipt reads the rotated position from the spent output. Both\nthe economic booking and the mint succeed for this request reference.",
@@ -434,7 +504,7 @@
     {
       "declaration": "CardanoKeri.Application.Custody.Examples.economic_entry_for_rotated_checkpoint",
       "path": "lean/CardanoKeri/ApplicationCustodyExample.lean",
-      "line": 457,
+      "line": 464,
       "statement": "theorem economic_entry_for_rotated_checkpoint :\n    bookingTx.economicBooking i release rp rid termination convicted.reference = some termination ∧\n    ∃ entry source target, Registry.pendingAt registryBooked termination.request.reference = some entry ∧\n      entry.booking = termination.toTerminationBooking ∧ entry.payload.spend.reference = convicted.reference ∧\n      entry.payload.spend.aid = 11 ∧\n      checkpointDatum i convicted = some ⟨entry.payload.spend.aid, .terminationPending entry.payload.spend.position⟩ ∧\n      (source, target, convicted) ∈ convictionEdges ∧\n      ConvictionEdge p env entry.payload.spend.aid entry.payload.spend.position source target",
       "statementSha256": "decd1ec96669e2612cc5345ec84dc72c5721cb55cf507e1dce49c30aa9a10d9b",
       "sourceStory": "Given the public registration, rotation and conviction, when the observed\nmint books the economic request, its stored receipt is for the pending output\nat 105#0 and the authenticated writer at epoch one and sequence one.",
@@ -448,7 +518,7 @@
     {
       "declaration": "CardanoKeri.Application.Custody.Examples.rotated_booking_compares_its_writer",
       "path": "lean/CardanoKeri/ApplicationCustodyExample.lean",
-      "line": 473,
+      "line": 480,
       "statement": "theorem rotated_booking_compares_its_writer :\n    ∃ writer comparison, committed.writers 11 = some writer ∧ writer.authenticated 11 = true ∧\n      (env 11).comparison 1 1 = some comparison ∧\n      (env 11).keyReads.matches 11 writer comparison.tip = true ∧\n      comparison.tip.epoch = 1 ∧ comparison.tip.sn = 1 ∧\n      CheckpointConviction.accepts comparison.tip comparison.rival = true",
       "statementSha256": "6ebb75d36574d78155e62fd294d1d8c688a003d2524b2cd85a54df6339e5d620",
       "sourceStory": "Given the public history ending at the rotated checkpoint, when its\nconviction spends that state, then its accepted comparison uses the\nauthenticated writer and native position of the produced pending carrier.",
@@ -462,7 +532,7 @@
     {
       "declaration": "CardanoKeri.Application.Custody.Examples.witnessed_shared_conviction",
       "path": "lean/CardanoKeri/ApplicationCustodyExample.lean",
-      "line": 485,
+      "line": 492,
       "statement": "theorem witnessed_shared_conviction :\n    ∃ observed before after, (before, after, convicted) ∈ convictionEdges ∧\n      ConvictionEdge p env 11 association.keyState before after ∧\n      (env 11).convictionSpend association.keyState.epoch association.keyState.sn = some observed ∧\n      association.origin.environment.conviction 11 = some observed ∧ observed.output = convicted.reference ∧\n      association.entry.payload.spend = ⟨convicted.reference, 11, association.keyState⟩ ∧\n      Registry.ConvictionOrigin association.origin.parameters association.origin.environment\n        association.origin.configuration 11 association.entry.payload.token\n        (some association.entry.payload.spend) association.entry.payload.original",
       "statementSha256": "d8e0ff1e1da890f98643107068ef8bf278285abcf2024cf2cabd711867221581",
       "sourceStory": "Given the public carrier after rotation, when the termination request is\nbooked, the economic and checkpoint histories identify the same comparison\nand the same indexed pending output created by the earlier conviction.",
@@ -476,7 +546,7 @@
     {
       "declaration": "CardanoKeri.Application.Custody.Examples.witnessed_terminal_fold",
       "path": "lean/CardanoKeri/ApplicationCustodyExample.lean",
-      "line": 499,
+      "line": 506,
       "statement": "theorem witnessed_terminal_fold :\n    Registry.pendingAt completionReceipt.before association.reference = some association.entry ∧\n    Singular.inputsContainReference completionReceipt.transaction.transaction.inputs association.reference = true ∧\n    Registry.pendingAt completionReceipt.after association.reference = none ∧\n    Singular.trieGet completionReceipt.after.trie 11 = .known .terminal ∧\n    ∃ observed source target, (source, target) ∈ [(pending, booked), (committed, pending),\n      (rotated, committed), (registered, rotated), (Sys.init deployment, registered)] ∧\n      ConvictionEdge p env 11 association.keyState source target ∧\n      (env 11).convictionSpend association.keyState.epoch association.keyState.sn = some observed ∧\n      association.origin.environment.conviction 11 = some observed ∧\n      association.entry.payload.spend = ⟨observed.output, 11, association.keyState⟩ ∧\n      CheckpointConviction.accepts observed.comparison.tip observed.comparison.rival = true",
       "statementSha256": "7fbe2fa4a159ec11ff3904a59f425f16003d1a6abc72f48be1d0138855e35ba8",
       "sourceStory": "Given the registered, rotated and convicted AID 11, when the fold consumes\nrequest 200#0, it records the terminal leaf and the consumed entry traces\nto the accepted comparison which produced pending output 105#0.",
@@ -490,7 +560,7 @@
     {
       "declaration": "CardanoKeri.Application.Custody.Examples.rotated_journey_establishes_duplicity",
       "path": "lean/CardanoKeri/ApplicationCustodyExample.lean",
-      "line": 531,
+      "line": 538,
       "statement": "theorem rotated_journey_establishes_duplicity :\n    ∃ previous writer, ∃ (observed : Registry.Conviction),\n      committed.writers 11 = some (.rotation previous writer) ∧\n      (env 11).presentedSpend 1 1 = some observed ∧ (env 11).attestationMinted observed = true ∧\n      observed.comparison.tip.previous = some previous.predecessor ∧\n      Duplicity.duplicityAt 1 1 ⟨previous.epoch + 1, previous.predecessor, writer⟩\n        observed.comparison.rival = true",
       "statementSha256": "c150092581b44aec5a1438ffefa0807c9479cb5b4a168b60e4e46c5332b7d59a",
       "sourceStory": "Registration, advance and commitment opening reach the checkpoint consumed\nby transaction 105. The mint field records both conviction attestations and the submitter receives them in change.",
@@ -1919,29 +1989,43 @@
       "declaration": "CardanoKeri.Application.single_fold_accepted",
       "path": "lean/CardanoKeri/ApplicationGoals.lean",
       "line": 2083,
-      "statement": "theorem single_fold_accepted {i : Interpretation} {env : Env} {rp : CardanoKeri.Registry.Params}\n    {cp : CardanoKeri.Checkpoint.Params} {release : PublishedRelease} {o : Observation}\n    {state request ordinary record holding : ObservedOutput} {data : RegistrationData}\n    {c : Configuration}\n    (inputs : o.inputs = [state, request, ordinary])\n    (spent : o.assets.spent = [state.reference, request.reference, ordinary.reference])\n    (mint : o.assets.mint = [(activeAsset i.hash i.code data.registry data.key, 1),\n      (registrationAsset i.hash i.code release data, -1)])\n    (actions : o.actions = [.foldRegistration request.reference 1])\n    (placed : o.outputs[1]? = some holding)\n    (atAddress : holding.address = data.holdingAddress)\n    (datum : holding.datum = .application data.initialDatum)\n    (lovelace : holding.lovelace = data.deposit)\n    (token : holding.assets = [(activeAsset i.hash i.code data.registry data.key, 1)])\n    (requestNotRecord : configurationDatum i request = none)\n    (referenced : o.referenceInputs = [record.reference]) (records : o.referenceOutputs = [record])\n    (distinct : [state.reference, request.reference, ordinary.reference].Nodup)\n    (stateElsewhere : state.credential ≠ release.applicationCredential)\n    (ordinaryElsewhere : ordinary.credential ≠ release.applicationCredential)\n    (policies : release.applicationPolicy ≠ data.registry.policy)\n    (hd : decoded i.decode request = some (.registration data))\n    (shape : registrationShape .none i.hash i.code release request data = true)\n    (window : foldWindow data o.interval = true)\n    (recordShape : configurationShape i release data.registry record = true)\n    (recordDatum : configurationDatum i record = some c)\n    (valid : parametersValid c.parameters = true)\n    (donated : c.parameters.registrationCost ≤ o.donation) :\n    accepted i env rp cp release o = true ∧ delivered i data holding o = true",
-      "statementSha256": "fac8a9d0ffe3d6b71b473cf91e2befbbd4fa7d3a8dd24f2592669a7c777a2a45",
+      "statement": "theorem single_fold_accepted {i : Interpretation} {env : Env} {rp : CardanoKeri.Registry.Params}\n    {cp : CardanoKeri.Checkpoint.Params} {release : PublishedRelease} {o : Observation}\n    {state request ordinary record holding : ObservedOutput} {data : RegistrationData}\n    {c : Configuration}\n    (inputs : o.inputs = [state, request, ordinary])\n    (spent : o.assets.spent = [state.reference, request.reference, ordinary.reference])\n    (mint : o.assets.mint = [(activeAsset i.hash i.code data.registry data.key, 1),\n      (registrationAsset i.hash i.code release data, -1)])\n    (actions : o.actions = [.foldRegistration request.reference 1])\n    (placed : o.outputs[1]? = some holding)\n    (atAddress : holding.address = data.holdingAddress)\n    (datum : holding.datum = .application data.initialDatum)\n    (lovelace : holding.lovelace = data.deposit)\n    (token : holding.assets = [(activeAsset i.hash i.code data.registry data.key, 1)])\n    (referenced : o.referenceInputs = [record.reference]) (records : o.referenceOutputs = [record])\n    (distinct : [state.reference, request.reference, ordinary.reference].Nodup)\n    (stateElsewhere : state.credential ≠ release.applicationCredential)\n    (ordinaryElsewhere : ordinary.credential ≠ release.applicationCredential)\n    (policies : release.applicationPolicy ≠ data.registry.policy)\n    (hd : decoded i.decode request = some (.registration data))\n    (shape : registrationShape .none i.hash i.code release request data = true)\n    (window : foldWindow data o.interval = true)\n    (recordShape : configurationShape i release data.registry record = true)\n    (recordDatum : configurationDatum i record = some c)\n    (valid : parametersValid c.parameters = true)\n    (donated : c.parameters.registrationCost ≤ o.donation) :\n    accepted i env rp cp release o = true ∧ delivered i data holding o = true",
+      "statementSha256": "653f30f43d6ff2d308cc475b7ba9e69bc0246a621b29b097e402dd0577f9f962",
       "sourceStory": "A transaction that folds one registration request, delivering its committed\nholding at output 1 and reading the registry's configuration record, is\naccepted by KERI's application. The shape is the one the upstream client\nbuilds for one request (`public_fold_accepted`).",
       "story": {
-        "given": "{i : Interpretation} {env : Env} {rp : CardanoKeri.Registry.Params}\n    {cp : CardanoKeri.Checkpoint.Params} {release : PublishedRelease} {o : Observation}\n    {state request ordinary record holding : ObservedOutput} {data : RegistrationData}\n    {c : Configuration}\n    (inputs : o.inputs = [state, request, ordinary])\n    (spent : o.assets.spent = [state.reference, request.reference, ordinary.reference])\n    (mint : o.assets.mint = [(activeAsset i.hash i.code data.registry data.key, 1),\n      (registrationAsset i.hash i.code release data, -1)])\n    (actions : o.actions = [.foldRegistration request.reference 1])\n    (placed : o.outputs[1]? = some holding)\n    (atAddress : holding.address = data.holdingAddress)\n    (datum : holding.datum = .application data.initialDatum)\n    (lovelace : holding.lovelace = data.deposit)\n    (token : holding.assets = [(activeAsset i.hash i.code data.registry data.key, 1)])\n    (requestNotRecord : configurationDatum i request = none)\n    (referenced : o.referenceInputs = [record.reference]) (records : o.referenceOutputs = [record])\n    (distinct : [state.reference, request.reference, ordinary.reference].Nodup)\n    (stateElsewhere : state.credential ≠ release.applicationCredential)\n    (ordinaryElsewhere : ordinary.credential ≠ release.applicationCredential)\n    (policies : release.applicationPolicy ≠ data.registry.policy)\n    (hd : decoded i.decode request = some (.registration data))\n    (shape : registrationShape .none i.hash i.code release request data = true)\n    (window : foldWindow data o.interval = true)\n    (recordShape : configurationShape i release data.registry record = true)\n    (recordDatum : configurationDatum i record = some c)\n    (valid : parametersValid c.parameters = true)\n    (donated : c.parameters.registrationCost ≤ o.donation)",
+        "given": "{i : Interpretation} {env : Env} {rp : CardanoKeri.Registry.Params}\n    {cp : CardanoKeri.Checkpoint.Params} {release : PublishedRelease} {o : Observation}\n    {state request ordinary record holding : ObservedOutput} {data : RegistrationData}\n    {c : Configuration}\n    (inputs : o.inputs = [state, request, ordinary])\n    (spent : o.assets.spent = [state.reference, request.reference, ordinary.reference])\n    (mint : o.assets.mint = [(activeAsset i.hash i.code data.registry data.key, 1),\n      (registrationAsset i.hash i.code release data, -1)])\n    (actions : o.actions = [.foldRegistration request.reference 1])\n    (placed : o.outputs[1]? = some holding)\n    (atAddress : holding.address = data.holdingAddress)\n    (datum : holding.datum = .application data.initialDatum)\n    (lovelace : holding.lovelace = data.deposit)\n    (token : holding.assets = [(activeAsset i.hash i.code data.registry data.key, 1)])\n    (referenced : o.referenceInputs = [record.reference]) (records : o.referenceOutputs = [record])\n    (distinct : [state.reference, request.reference, ordinary.reference].Nodup)\n    (stateElsewhere : state.credential ≠ release.applicationCredential)\n    (ordinaryElsewhere : ordinary.credential ≠ release.applicationCredential)\n    (policies : release.applicationPolicy ≠ data.registry.policy)\n    (hd : decoded i.decode request = some (.registration data))\n    (shape : registrationShape .none i.hash i.code release request data = true)\n    (window : foldWindow data o.interval = true)\n    (recordShape : configurationShape i release data.registry record = true)\n    (recordDatum : configurationDatum i record = some c)\n    (valid : parametersValid c.parameters = true)\n    (donated : c.parameters.registrationCost ≤ o.donation)",
         "when": "Evaluate the KERI application judgement on the application-held observation, booking, spend or approval named by this theorem.",
         "then": "accepted i env rp cp release o = true ∧ delivered i data holding o = true"
       },
-      "storySha256": "11f51c07d242b3c059adc9e8c2f2dafc7876d4e6039d7b8e0626c87e6febc593"
+      "storySha256": "72e87e1c3a8fbe734a14789b0a8736a2dc06a0f9762bdfc2166ca1dbd85a2942"
     },
     {
       "declaration": "CardanoKeri.Application.public_fold_accepted",
       "path": "lean/CardanoKeri/ApplicationGoals.lean",
-      "line": 2174,
-      "statement": "theorem public_fold_accepted (i : Interpretation) (env : Env) (rp : CardanoKeri.Registry.Params)\n    (cp : CardanoKeri.Checkpoint.Params) (release : PublishedRelease) (commit : TrieCommit)\n    {booking : Observation} {request record : ObservedOutput} {data : RegistrationData}\n    {c : Configuration} (registry : PublicRegistry) (funding : FoldFunding) (donation : Nat)\n    (booked : bookRegistration i env rp cp release booking request = true)\n    (hb : decoded i.decode request = some (.registration data))\n    (premises : PublicFoldPremises i.hash i.code commit i.decode release registry\n      [.registration request data] funding)\n    (policies : release.applicationPolicy ≠ release.statePolicy)\n    (stateElsewhere : registry.state.credential ≠ release.applicationCredential)\n    (opened : registry.application = release.applicationPolicy)\n    (requestNotRecord : configurationDatum i request = none)\n    (recordShape : configurationShape i release data.registry record = true)\n    (recordDatum : configurationDatum i record = some c)\n    (valid : parametersValid c.parameters = true)\n    (donated : c.parameters.registrationCost ≤ donation) :\n    accepted i env rp cp release (adapted\n      (buildFold i.hash i.code commit release registry [.registration request data] funding)\n      record donation) = true ∧\n    ∃ holding, (adapted\n        (buildFold i.hash i.code commit release registry [.registration request data] funding)\n        record donation).outputs[1]? = some holding ∧\n      holding.address = data.holdingAddress ∧\n      holding.datum = .application data.initialDatum ∧\n      holding.lovelace = data.deposit ∧\n      quantity holding (activeAsset i.hash i.code data.registry data.key) = 1 ∧\n      writesInitialState i rp cp data holding = true",
-      "statementSha256": "b97671dbd12728281b882d10a38be2f4cf34a321951ecf063c4788f57feea555",
+      "line": 2175,
+      "statement": "theorem public_fold_accepted (i : Interpretation) (env : Env) (rp : CardanoKeri.Registry.Params)\n    (cp : CardanoKeri.Checkpoint.Params) (release : PublishedRelease) (commit : TrieCommit)\n    {booking : Observation} {request record : ObservedOutput} {data : RegistrationData}\n    {c : Configuration} (registry : PublicRegistry) (funding : FoldFunding) (donation : Nat)\n    (booked : bookRegistration i env rp cp release booking request = true)\n    (hb : decoded i.decode request = some (.registration data))\n    (premises : PublicFoldPremises i.hash i.code commit i.decode release registry\n      [.registration request data] funding)\n    (policies : release.applicationPolicy ≠ release.statePolicy)\n    (stateElsewhere : registry.state.credential ≠ release.applicationCredential)\n    (opened : registry.application = release.applicationPolicy)\n    (recordShape : configurationShape i release data.registry record = true)\n    (recordDatum : configurationDatum i record = some c)\n    (valid : parametersValid c.parameters = true)\n    (donated : c.parameters.registrationCost ≤ donation) :\n    accepted i env rp cp release (adapted\n      (buildFold i.hash i.code commit release registry [.registration request data] funding)\n      record donation) = true ∧\n    ∃ holding, (adapted\n        (buildFold i.hash i.code commit release registry [.registration request data] funding)\n        record donation).outputs[1]? = some holding ∧\n      holding.address = data.holdingAddress ∧\n      holding.datum = .application data.initialDatum ∧\n      holding.lovelace = data.deposit ∧\n      quantity holding (activeAsset i.hash i.code data.registry data.key) = 1 ∧\n      writesInitialState i rp cp data holding = true",
+      "statementSha256": "389b42810f91bd1a61fcb5069fe537781b86b00dc691a1e01cc20434e20baebe",
       "sourceStory": "**KERI's application accepts the fold the Singular client builds.**\nGiven a request booked by an accepted booking; the public registry and an\nordinary funding input under the upstream client's own premises for a fold of\nthat one request (`PublicFoldPremises`: the registry's state is genuine, the\nkey is not yet registered, the references are distinct, the validity interval\nis in the request's processing phase); the application and the state policy\ndistinct and the registry's state not at the application address; and what\nKERI's adapter adds: the registry's configuration record with valid\nparameters, read by reference, and a treasury donation of at least its\nregistration cost.\nWhen the upstream client builds the fold from the registry and the request\n(`SingularApplicationHeld.buildFold`) and the adapter adds those to it\n(`adapted`).\nThen KERI's application accepts the transaction, and the holding the client\nplaced at output 1 is the approved one: at the committed address, carrying the\nrequest's initial datum, holding exactly the deposit and the one new active\ntoken, and it writes the initial checkpoint state of the request's key. The\nfolder supplies no inception evidence, no datum and no file: every field of\nthe holding is the request's data.",
       "story": {
-        "given": "(i : Interpretation) (env : Env) (rp : CardanoKeri.Registry.Params)\n    (cp : CardanoKeri.Checkpoint.Params) (release : PublishedRelease) (commit : TrieCommit)\n    {booking : Observation} {request record : ObservedOutput} {data : RegistrationData}\n    {c : Configuration} (registry : PublicRegistry) (funding : FoldFunding) (donation : Nat)\n    (booked : bookRegistration i env rp cp release booking request = true)\n    (hb : decoded i.decode request = some (.registration data))\n    (premises : PublicFoldPremises i.hash i.code commit i.decode release registry\n      [.registration request data] funding)\n    (policies : release.applicationPolicy ≠ release.statePolicy)\n    (stateElsewhere : registry.state.credential ≠ release.applicationCredential)\n    (opened : registry.application = release.applicationPolicy)\n    (requestNotRecord : configurationDatum i request = none)\n    (recordShape : configurationShape i release data.registry record = true)\n    (recordDatum : configurationDatum i record = some c)\n    (valid : parametersValid c.parameters = true)\n    (donated : c.parameters.registrationCost ≤ donation)",
+        "given": "(i : Interpretation) (env : Env) (rp : CardanoKeri.Registry.Params)\n    (cp : CardanoKeri.Checkpoint.Params) (release : PublishedRelease) (commit : TrieCommit)\n    {booking : Observation} {request record : ObservedOutput} {data : RegistrationData}\n    {c : Configuration} (registry : PublicRegistry) (funding : FoldFunding) (donation : Nat)\n    (booked : bookRegistration i env rp cp release booking request = true)\n    (hb : decoded i.decode request = some (.registration data))\n    (premises : PublicFoldPremises i.hash i.code commit i.decode release registry\n      [.registration request data] funding)\n    (policies : release.applicationPolicy ≠ release.statePolicy)\n    (stateElsewhere : registry.state.credential ≠ release.applicationCredential)\n    (opened : registry.application = release.applicationPolicy)\n    (recordShape : configurationShape i release data.registry record = true)\n    (recordDatum : configurationDatum i record = some c)\n    (valid : parametersValid c.parameters = true)\n    (donated : c.parameters.registrationCost ≤ donation)",
         "when": "Evaluate the KERI application judgement on the application-held observation, booking, spend or approval named by this theorem.",
         "then": "accepted i env rp cp release (adapted\n      (buildFold i.hash i.code commit release registry [.registration request data] funding)\n      record donation) = true ∧\n    ∃ holding, (adapted\n        (buildFold i.hash i.code commit release registry [.registration request data] funding)\n        record donation).outputs[1]? = some holding ∧\n      holding.address = data.holdingAddress ∧\n      holding.datum = .application data.initialDatum ∧\n      holding.lovelace = data.deposit ∧\n      quantity holding (activeAsset i.hash i.code data.registry data.key) = 1 ∧\n      writesInitialState i rp cp data holding = true"
       },
-      "storySha256": "cac7e598770958f59d6fa567b908e50b303b83f029c9d9573860176de5d34903"
+      "storySha256": "c3f1dabc829f0f9c16bf8c0e8f1098f1d014dfec662fe0a116e69e867064fb20"
+    },
+    {
+      "declaration": "CardanoKeri.Application.Vectors.decoders_disjoint",
+      "path": "lean/CardanoKeri/ApplicationVectors.lean",
+      "line": 224,
+      "statement": "theorem decoders_disjoint : ∀ raw, decode raw ≠ none → decodeConfiguration raw = none",
+      "statementSha256": "78fec0c416dbce01643e0246cb687cf8a0338acf73a8644e1dc96597292ff1a0",
+      "sourceStory": "The fixture datums that decode as requests and as configuration records are different\nnumbers: no raw datum is read as both.",
+      "story": {
+        "given": "No additional local parameters; use the definitions in this module.",
+        "when": "Evaluate the KERI application judgement on the application-held observation, booking, spend or approval named by this theorem.",
+        "then": "∀ raw, decode raw ≠ none → decodeConfiguration raw = none"
+      },
+      "storySha256": "7560851dc48e43e791bafbd92beed781baf8eea1680b569ecb5275d91f5ec293"
     },
     {
       "declaration": "CardanoKeri.Attestation.minted_iff",

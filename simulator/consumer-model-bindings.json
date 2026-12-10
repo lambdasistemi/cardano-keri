@@ -15,7 +15,7 @@
     "lean/CardanoKeri/ConsumerWire.lean": "96efe71d02bfbafb035c5407113aae8d6330f21b7ebcaee7bc6e5b663d960e23",
     "lean/ConsumerTraceDriver.lean": "63ee6ed8c353a28f6f5c59ca28b7bc97fd85f7171fd075bfecb898f8e385f4bf",
     "lean/lake-manifest.json": "9e905250f9ef6679ac0588b759617035420cfe787ddb57af3b7bebcf0e62eaa0",
-    "lean/lakefile.lean": "1204da2fdb99b2c6e30e798e088a2723912286681cf851ee965de421135a697c",
+    "lean/lakefile.lean": "50102ae21e829fe3130da611543b70b700ae0dc7bcd02b1c7b5f11aba5fd7507",
     "simulator/consumer-cli.mjs": "d679c03ad4cdba6eb7ba798831c65a0b7874e35a95d578eafbf895e1fe25fb36",
     "simulator/consumer-core.mjs": "83c623e203ff8cc6a7b695731904c5abc10ede4d0553ae55d87d0bba8004b4f1",
     "simulator/consumer-corpus.json": "24c9356950d2a219a6252f61f967fa933a7afcc08a47af8b1c17bcf814cfb23b",

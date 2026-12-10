@@ -5,6 +5,6 @@
 # The Aiken package and the Lean model are bound to this commit (lean/lake-manifest.json, aiken-singular-consumer/flake.nix, onchain/stage-dependencies.sh, the vectors).
 aiken-lean d69ab005c3b710aeebf033d3c5cd08c56feb5643
 # The Haskell code is built against this commit (offchain/cabal.project, offchain/flake.nix).
-haskell    7d2baa05343f1dbd8b46176dc84f86729654118e
+haskell    1475d69c1484ebab9301f2406ab6dc19753858fa
 # The Haskell commit contains the Aiken and Lean commit: what the Aiken and Lean side is bound to is part of what the Haskell side is built against.
 relation   aiken-lean-is-an-ancestor-of-haskell

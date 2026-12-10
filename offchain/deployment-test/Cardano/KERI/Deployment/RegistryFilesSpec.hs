@@ -218,7 +218,7 @@ spec = describe "#351 the reference-output record and the deployment's two files
             -- version 1 is a record of its own kind, with its own fields: a current document that claims it lacks them
             decodeStoredRecord
                 (reencode (alter ["schema_version"] (const (Just (Number 1))) (documentOf (recordOf 1))))
-                `shouldBe` Left (RecordMissingField "registration_observer")
+                `shouldBe` Left (RecordMissingField "template")
             decodeReferenceRecord
                 (reencode (alter ["schema_version"] (const (Just (Number 4))) (documentOf (recordOf 1))))
                 `shouldBe` Left (RecordUnknownSchemaVersion 4)

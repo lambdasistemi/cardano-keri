@@ -6,11 +6,7 @@
 # to the projection, must fail.
 set -euo pipefail
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
-revision=811be82cf0fa3a6d7bce24e2e33ee2aaf2e03eab
-if ! git -C "$root" cat-file -e "$revision^{commit}" 2>/dev/null; then
-  git -C "$root" fetch --quiet origin "$revision"
-fi
-full=$(nix build --no-link --print-out-paths --no-write-lock-file "git+file://$root?rev=$revision&dir=offchain#plutus-blueprint")
+full=$(cd "$root/offchain" && nix build --quiet --no-link --print-out-paths --no-write-lock-file .#plutus-blueprint)
 control=$(cd "$root/offchain" && nix build --quiet --no-write-lock-file --no-link --print-out-paths .#s254r-derived-controls)/bin/s254r-derived-controls
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT

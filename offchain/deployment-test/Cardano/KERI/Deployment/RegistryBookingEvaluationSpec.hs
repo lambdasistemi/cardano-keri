@@ -56,6 +56,7 @@ import Cardano.KERI.Deployment.RegistryBookingShapeSpec (
     claimsOf,
     double,
     foldOf,
+    genesisOf,
     publish,
     redeemerOf,
     scenarioWith,
@@ -82,6 +83,7 @@ import Cardano.Ledger.Api.Tx.Wits (rdmrsTxWitsL)
 import Cardano.Ledger.Coin (Coin (..))
 import Cardano.Ledger.Conway (ConwayEra)
 import Cardano.Ledger.Conway.Scripts (ConwayPlutusPurpose (..))
+import Cardano.Node.Client.Ledger (ConwayTx)
 import Cardano.Ledger.Mary.Value (AssetName (..), PolicyID (..))
 import Cardano.Ledger.TxIn (TxIn)
 import Cardano.Slotting.Slot (SlotNo (..))
@@ -296,6 +298,24 @@ spec = describe "#559 the booking transaction, evaluated by the ledger" $ do
             s <- scenarioWith publish single
             tx <- foldOf s
             foldNegative params s tx (bodyTxL . treasuryDonationTxBodyL .~ Coin 0) (\t -> t ^. bodyTxL . treasuryDonationTxBodyL)
+        it "is refused by the state script when it also spends the registry's locator (fold-refuses-locator)" $ do
+            params <- parameters
+            s <- scenarioWith publish single
+            tx <- foldOf s
+            (genesisTx, _, _) <- genesisOf (scRegistry s) (walletOf 0x10)
+            let (locatorRef, locatorOut) = outputAt genesisTx 1
+                stateRef = fst (scState s)
+                chain = Map.insert locatorRef locatorOut (foldChain s)
+                tampered = withExtraSpend locatorRef stateRef tx
+                answers = evaluated params chain tampered
+            -- the control: the same fold without the locator is accepted, and the locator is an output of the registry's own genesis
+            evaluated params (foldChain s) tx `shouldSatisfy` accepts
+            Set.member locatorRef (tampered ^. bodyTxL . inputsTxBodyL) `shouldBe` True
+            Set.member locatorRef (tx ^. bodyTxL . inputsTxBodyL) `shouldBe` False
+            -- a state script ran and refused: at the state output the fold decides, at the locator it also spends, or at both
+            refusedAt tampered answers (SpendingOf stateRef) || refusedAt tampered answers (SpendingOf locatorRef) `shouldBe` True
+            -- the application's spend of the request is not where the fold is refused
+            acceptedAt tampered answers (SpendingOf (fst (outputAt (scBooking s) 0))) `shouldBe` True
         it "is refused at the application when the configuration record is not read" $ do
             params <- parameters
             s <- scenarioWith publish single
@@ -576,6 +596,26 @@ replaceRedeemer position new (Redeemers redeemers) =
 -- | What the ledger resolves a fold against: the registry's references and state and the booking's outputs.
 foldChain :: Scenario -> Map TxIn (TxOut ConwayEra)
 foldChain s = Map.fromList (toList (producedBy (scBooking s))) <> chainOf s
+
+{- | The transaction spending one more input, with the redeemer of the input it is modelled on, and every spending redeemer
+re-indexed to the enlarged set of inputs: a fold that also spends an output of the state script.
+-}
+withExtraSpend :: TxIn -> TxIn -> ConwayTx -> ConwayTx
+withExtraSpend extra like tx =
+    tx
+        & bodyTxL . inputsTxBodyL .~ inputs'
+        & witsTxL . rdmrsTxWitsL .~ Redeemers (Map.fromList (reindexed <> [(ConwaySpending (indexOf extra), v) | Just v <- [Map.lookup (ConwaySpending (AsIx (fromIntegral (Set.findIndex like inputs)))) declared]]))
+  where
+    inputs = tx ^. bodyTxL . inputsTxBodyL
+    inputs' = Set.insert extra inputs
+    Redeemers declared = tx ^. witsTxL . rdmrsTxWitsL
+    indexOf ref = AsIx (fromIntegral (Set.findIndex ref inputs'))
+    reindexed =
+        [ case purpose of
+            ConwaySpending (AsIx i) -> (ConwaySpending (indexOf (Set.elemAt (fromIntegral i) inputs)), v)
+            other -> (other, v)
+        | (purpose, v) <- Map.toList declared
+        ]
 
 -- | An edit of the first of a sequence.
 onFirst :: (a -> a) -> StrictSeq.StrictSeq a -> StrictSeq.StrictSeq a

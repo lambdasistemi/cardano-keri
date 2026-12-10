@@ -270,14 +270,14 @@ spec = describe "#351 ckeri registry deploy" $ do
             withSystemTempDirectory "registry-command" $ \directory -> do
                 chainRef <- newIORef (newChain walletOutputs)
                 let settings = settingsIn blueprintPath directory
-                    faults = noFaults{rejectSubmissionAt = Just 3}
+                    faults = noFaults{rejectSubmissionAt = Just 2}
                     opener _ use = use (chainRuntime faults chainRef, walletAddress)
                 ((outcome, out), err) <-
                     capturing stderr (capturing stdout (try (runRegistryDeployOver (koiosStyle opener) settings)))
                 outcome `shouldBe` (Left (ExitFailure 1) :: Either ExitCode ())
                 chain <- readIORef chainRef
                 let landedIds = reverse (map (T.unpack . renderTransactionId . transactionId) (chainAccepted chain))
-                length landedIds `shouldBe` 3
+                length landedIds `shouldBe` 2
                 sequence_
                     [ err `shouldSatisfy` (("landed: " <> renderStep step <> " " <> txid) `isInfixOf`)
                     | (step, txid) <- zip allSteps landedIds
@@ -285,7 +285,7 @@ spec = describe "#351 ckeri registry deploy" $ do
                 err `shouldSatisfy` ("stopped at: publish-state-script" `isInfixOf`)
                 sequence_
                     [ err `shouldSatisfy` (("not landed: " <> renderStep step) `isInfixOf`)
-                    | step <- drop 3 allSteps
+                    | step <- drop 2 allSteps
                     ]
                 -- what landed was printed as it landed, and stays on the output of a failed deployment
                 sequence_

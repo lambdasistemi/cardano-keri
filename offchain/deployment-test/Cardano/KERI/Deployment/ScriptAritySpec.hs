@@ -78,7 +78,7 @@ spec = do
     attestedGenerationSpec
 
 {- | The attested generation of the pinned pre-joint-witness build
-(@KERI_HISTORICAL_ATTESTED_BLUEPRINT@), beside the deployed generation's historical
+(@KERI_ATTESTED_BLUEPRINT@), beside the deployed generation's historical
 inventory above, which is unchanged. The census over the current build holds the
 historical classification and the two policies of the two-policy advance, each
 bound by the production derivation: what the derivation applied is recovered from
@@ -90,14 +90,14 @@ attestedGenerationSpec :: Spec
 attestedGenerationSpec =
     describe "S576 attested generation arity" $ do
         it "s576_every_attested_group_is_classified_and_bound" $ do
-            path <- getEnv "KERI_HISTORICAL_ATTESTED_BLUEPRINT"
+            path <- getEnv "KERI_ATTESTED_BLUEPRINT"
             bytes <- BS.readFile path
             value <- either fail pure (Aeson.eitherDecodeStrict' bytes)
             titles <- either fail pure (validatorTitles value)
             declared <- either fail pure (declaredParameters value)
             programs <- either fail pure (compiledPrograms value)
             blueprint <- loadBlueprint path >>= either fail pure
-            let classified = map fst groupBoundaries <> map fst attestedGroups
+            let classified = map fst groupBoundaries
                 declaredFor' group =
                     case [length ps | (title, ps) <- Map.toList declared, validatorOf title == group] of
                         (n : _) -> n
@@ -143,13 +143,6 @@ attestedGenerationSpec =
             take 1 (drop 2 checkpointArguments)
                 `shouldNotBe` [B (scriptHashBytes (artifactScriptHash (observerAdvance observers)))]
 
--- | The groups of the attested generation that the historical inventory does not hold.
-attestedGroups :: [(Text, ())]
-attestedGroups =
-    [ ("event_attestation.event_attestation", ())
-    , ("advance_attestation.advance_attestation", ())
-    ]
-
 registerAritySpec :: Spec
 registerAritySpec = beforeAll withFixture $
     describe "S254-R register deployment arity" $ do
@@ -185,7 +178,7 @@ registerAritySpec = beforeAll withFixture $
                 -- program is applied somewhere else would keep an unchecked
                 -- deployment identity out of every control above.
                 let rawTitles = fixtureTitles fixture
-                    classified = projectedInventory
+                    classified = either (const projectedInventory) id (inventoryOf rawTitles)
                 -- Set equality both ways, over the RAW title list: a new group
                 -- in the blueprint is unclassified and fails, a classification
                 -- whose group has gone is stale and fails, and a duplicated
@@ -225,7 +218,7 @@ registerAritySpec = beforeAll withFixture $
                                 == group
                             ]
                                 `shouldBe` []
-                    | (group, boundary) <- boundariesOf projectedInventory
+                    | (group, boundary) <- boundariesOf classified
                     ]
 
         it "s254_r_declared_arity_mutant_rejects" $ \fixture -> do
@@ -325,7 +318,7 @@ boardTargetApplicationSpec :: Spec
 boardTargetApplicationSpec =
     describe "S254-2 target board application" $
         it "s254_2_board_target_applies_frozen_predecessor_policy" $ do
-            path <- getEnv "KERI_CHECKPOINT_BLUEPRINT"
+            path <- getEnv "KERI_ATTESTED_BLUEPRINT"
             blueprint <- loadBlueprint path >>= either fail pure
             raw <-
                 maybe

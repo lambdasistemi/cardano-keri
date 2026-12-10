@@ -17,6 +17,9 @@ import Cardano.KERI.AID.Application (
     PlutusAddress (..),
     RegistrationData (..),
     RegistryIdentity (..),
+    configurationCheckpoint,
+    configurationParameters,
+    configurationRecord,
     heldDatumData,
  )
 import Cardano.KERI.Deployment.Registry.Request
@@ -57,6 +60,30 @@ spec = describe "#351 reading a booked request back" $ do
         registrationOfDatum
             (heldDatumData (Configuration (ApplicationParameters 1_000_000 500_000 90_000 5_000) (ScriptCredential (BS.replicate 28 0x15))))
             `shouldBe` Nothing
+    describe "datum-categories-disjoint: a raw datum is never both a registration request and a configuration (the HeldDatum codec)" $ do
+        let configurations =
+                [ Configuration (ApplicationParameters 1_000_000 500_000 90_000 5_000) (ScriptCredential (BS.replicate 28 0x15))
+                , JointConfiguration (ApplicationParameters 1_000_000 500_000 90_000 5_000) (ScriptCredential (BS.replicate 28 0x15)) 2
+                ]
+            requests = [Registration (record n refund holding) | (n, refund, holding) <- [(1, keyAddress, scriptAddress), (2, stakedAddress, scriptAddress), (3, scriptAddress, keyAddress), (200, keyAddress, stakedAddress)]]
+        it "no registration datum decodes as a configuration, in either form of the record" $
+            mapM_
+                ( \held -> do
+                    configurationRecord (heldDatumData held) `shouldBe` Nothing
+                    configurationParameters (heldDatumData held) `shouldBe` Nothing
+                    configurationCheckpoint (heldDatumData held) `shouldBe` Nothing
+                )
+                requests
+        it "no configuration datum decodes as a registration request, and each decodes as a configuration" $
+            mapM_
+                ( \held -> do
+                    registrationOfDatum (heldDatumData held) `shouldBe` Nothing
+                    fmap fst (configurationRecord (heldDatumData held)) `shouldSatisfy` (/= Nothing)
+                    configurationCheckpoint (heldDatumData held) `shouldBe` Just (BS.replicate 28 0x15)
+                )
+                configurations
+        it "the control: a registration decodes as a registration, so the refusals above are of the decoders and not of the data" $
+            mapM_ (\held -> registrationOfDatum (heldDatumData held) `shouldSatisfy` (/= Nothing)) requests
     it "reads what is not a request's datum as none" $
         mapM_
             (\datum -> registrationOfDatum datum `shouldBe` Nothing)

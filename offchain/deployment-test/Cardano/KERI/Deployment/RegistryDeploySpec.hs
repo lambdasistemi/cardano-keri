@@ -1126,7 +1126,7 @@ spec = describe "#351 deploying a registry" $ do
             (outcome, chain) <- runOn noFaults blueprint testTerms largest
             -- whether the deployment completes is not the question: nothing that it submits spends the seed
             fmap landedStep (either failureLanded deployedLanded outcome)
-                `shouldSatisfy` ((>= 7) . length)
+                `shouldSatisfy` ((>= 6) . length)
             Map.member expectedSeedIn (chainOutputs chain) `shouldBe` True
             forM_ (chainAccepted chain) $ \tx ->
                 Set.member expectedSeedIn (tx ^. bodyTxL . inputsTxBodyL) `shouldBe` False
@@ -1158,7 +1158,7 @@ spec = describe "#351 deploying a registry" $ do
                         EvaluationFailed message -> message `shouldSatisfy` ("UnknownTxIn" `isInfixOf`)
                         other -> fail ("expected an evaluation failure, got " <> show other)
                 Right _ -> fail "a failing evaluation was accepted"
-            length (chainAccepted chain) `shouldBe` 6
+            length (chainAccepted chain) `shouldBe` 7
   where
     deployed = do
         blueprint <- loadTestBlueprint

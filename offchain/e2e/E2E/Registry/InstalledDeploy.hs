@@ -28,7 +28,7 @@ module E2E.Registry.InstalledDeploy (
 import Cardano.Crypto.DSIGN (SignKeyDSIGN, rawSerialiseSignKeyDSIGN)
 import Cardano.Crypto.DSIGN.Ed25519 (Ed25519DSIGN)
 import Cardano.Crypto.Hash (hashFromBytes, hashToBytes)
-import Cardano.KERI.AID.Application (ApplicationParameters (..), OutputReference (..), RegistrationData (..), configurationTokenName, stateDatumData, stateTokenName)
+import Cardano.KERI.AID.Application (ApplicationParameters (..), OutputReference (..), RegistrationData (..), RegistryIdentity (..), configurationRecord, configurationTokenName, stateDatumData)
 import Cardano.KERI.AID.Checkpoint.Datum (CheckpointDatum (..), rotatedLive)
 import Cardano.KERI.AID.Checkpoint.Deposit (BondOption (..))
 import Cardano.KERI.AID.Checkpoint.FreezeBond (Role (..))
@@ -41,7 +41,7 @@ import Cardano.KERI.AID.E2E.Script (ScriptArtifact (..), loadBlueprint, mkCageSc
 import Cardano.KERI.AID.Release qualified as Rel
 import Cardano.KERI.Deployment.AdvanceAttestationScripts (AdvanceAttestation (..))
 import Cardano.KERI.Deployment.KEL (InceptionExport (..), RotationExport (..), parseInceptionExport)
-import Cardano.KERI.Deployment.Koios.RegistryRuntime (KoiosAccess (..), openKoios, renderKoiosStartFailure)
+import Cardano.KERI.Deployment.Koios.RegistryRuntime (KoiosAccess (..), KoiosOpened (..), openKoios, renderKoiosStartFailure)
 import Cardano.KERI.Deployment.Registry (AttestedRegistry (..), RegistryScripts (..), RegistryTerms (..), deriveAttestedRegistryScripts)
 import Cardano.KERI.Deployment.Registry.Advance (planAdvanceFor)
 import Cardano.KERI.Deployment.Registry.Derivation (deriveDeployment, koiosDerivationAccess, renderDerivationRefusal)
@@ -65,7 +65,7 @@ import Cardano.Ledger.Binary (decCBOR, decodeFullAnnotator, serialize)
 import Cardano.Ledger.Coin (Coin (..), unCoin)
 import Cardano.Ledger.Conway (ConwayEra)
 import Cardano.Ledger.Core (bodyTxL, eraProtVerHigh)
-import Cardano.Ledger.Hashes (extractHash, unsafeMakeSafeHash)
+import Cardano.Ledger.Hashes (ScriptHash (..), extractHash, unsafeMakeSafeHash)
 import Cardano.Ledger.Mary.Value (MultiAsset (..), PolicyID (..))
 import Cardano.Ledger.TxIn (TxId (..), TxIn (..))
 import Cardano.Node.Client.E2E.Devnet (withCardanoNode)
@@ -116,7 +116,12 @@ import Lens.Micro ((&), (.~), (^.))
 import Paths_cardano_keri (getDataFileName)
 import PlutusCore.Data (Data (..))
 import Singular.CLI.FlagGroup (Signer (..))
-import Singular.Registry.LedgerProvider (Asset)
+import Singular.Reader qualified as Reader
+import Singular.Registry.ContractTable qualified as Table
+import Singular.Registry.Evidence (Evidenced (..), NoWitness)
+import Singular.Registry.LedgerProvider (Asset, OutputQuery (..), ReadFailure, Session (..))
+import Singular.Registry.TrieState qualified as Trie
+import Singular.State.Preimage qualified as Preimage
 import Singular.Registry.StateToken (parseStateToken)
 import System.Directory qualified as Dir
 import System.Environment (getEnvironment, lookupEnv, setEnv, unsetEnv)
@@ -430,6 +435,7 @@ attestedDeployJourney _startedAt socket lsq ltxs = do
     unless (derivedRecord == record) $
         fail ("the derived reference record is not the deployed one:\n" <> show derivedRecord <> "\n" <> show record)
     dbg ("derived from the state token alone: the release identity and all nine references, equal to the deployment's")
+    singularReadsTheRegistry opened token identity
     attested <-
         either fail pure (deriveAttestedRegistryScripts terms (Rel.riSeed identity) blueprint)
     let policies = attestedPolicies attested
@@ -911,3 +917,62 @@ stateTokenOfReceipt out = case eitherDecodeStrict' (B8.pack out) of
 requestText :: TxIn -> String
 requestText (TxIn (TxId safeHash) (TxIx index)) =
     B8.unpack (convertToBase Base16 (hashToBytes (extractHash safeHash))) <> "#" <> show index
+
+{- | Singular's own reader code over the registry the deployment created, read by asset as it reads: the locator, the configuration and the
+state. Singular's reader accepts the locator (the state script's address, the locator token alone, the seed and the application the name
+opens) and stops at the configuration, whose layout is KERI's own: it recognises only the five-term record of its reference application,
+so the answer is the configuration it cannot recognise, not a refusal of the locator. The state is recognised by Singular's recogniser,
+and the configuration by KERI's decoder. Each is shown able to fail: another application in the release makes the reader refuse the
+locator, and no state output makes it find no state.
+-}
+singularReadsTheRegistry :: KoiosOpened -> Asset -> Rel.ReleaseIdentity -> IO ()
+singularReadsTheRegistry opened (policy@(PolicyID statePolicy), name) identity = do
+    let release = Rel.riRelease identity
+        registry = Trie.RegistryIdentity (Trie.StatePolicyId (hashToBytes (scriptHashBytesOf statePolicy))) name
+        applicationHash = PolicyID (ScriptHash (fromMaybe (error "28 bytes") (hashFromBytes (Consumer.rlApplicationPolicy release))))
+        identityOf applicationBytes =
+            Table.ApplicationIdentity
+                { Table.appliedStatePolicy = Consumer.rlStatePolicy release
+                , Table.applicationPolicy = applicationBytes
+                , Table.applicationScript = Consumer.rlApplicationCredential release
+                , Table.singularReleases = []
+                , Table.applicationReleases = []
+                }
+        acquire :: (Session NoWitness IO -> IO (Either ReadFailure (Evidenced NoWitness a))) -> IO a
+        acquire read' =
+            openedAcquire opened read' >>= \case
+                Left failure -> fail ("the provider could not be read: " <> show failure)
+                Right (Left failure) -> fail ("the provider could not be read: " <> show failure)
+                Right (Right evidenced) -> pure (value evidenced)
+        holding asset = acquire (\session -> outputs session (HoldingAsset asset))
+    network <- acquire servedNetwork
+    locator <- holding (policy, Preimage.locatorTokenName registry)
+    configuration <- holding (applicationHash, Preimage.configurationTokenName registry)
+    state <- holding (policy, name)
+    let request = Reader.ReaderRequest{Reader.requestedNetwork = network, Reader.readerRegistry = registry, Reader.readerKey = BS.replicate 44 0x45}
+        observation applicationBytes =
+            Reader.ReaderObservation
+                { Reader.observedNetwork = Reader.Complete network
+                , Reader.observedRelease = Just (identityOf applicationBytes)
+                , Reader.observedActiveOutputs = Reader.Complete []
+                , Reader.observedLocator = Reader.Complete locator
+                , Reader.observedConfiguration = Reader.Complete configuration
+                , Reader.observedState = Reader.Complete state
+                , Reader.observedTrie = Reader.ReadMissing
+                }
+    case Reader.readNeutralKey request (observation (Consumer.rlApplicationPolicy release)) of
+        Reader.Unavailable Reader.ConfigurationRead Reader.ConfigurationNotRecognized -> pure ()
+        other -> fail ("Singular's reader did not accept the locator and stop at the configuration it does not recognise: " <> show other)
+    case Reader.readNeutralKey request (observation (BS.replicate 28 0x0f)) of
+        Reader.Refused (Reader.LocatorForeignApplication _ _) -> pure ()
+        other -> fail ("the control failed: another application did not make Singular's reader refuse the locator: " <> show other)
+    case state of
+        [pair] -> unless (isJustRoot (Reader.recognizeReaderState (identityOf (Consumer.rlApplicationPolicy release)) registry pair)) $ fail "Singular's reader does not recognise the registry's state"
+        other -> fail ("the registry has not exactly one state output: " <> show (length other))
+    case configuration of
+        [(_, out)] -> unless (fmap fst (rawInlineData out >>= configurationRecord) == Just (Rel.riApplicationParameters identity)) $ fail "KERI's decoder does not read the registry's configuration record"
+        other -> fail ("the registry has not exactly one configuration record: " <> show (length other))
+    dbg "Singular's reader accepts the registry's locator and recognises its state; KERI's decoder reads its configuration record"
+  where
+    isJustRoot = maybe False (const True)
+    scriptHashBytesOf (ScriptHash h) = h

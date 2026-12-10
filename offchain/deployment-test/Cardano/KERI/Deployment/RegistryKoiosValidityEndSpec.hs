@@ -433,7 +433,7 @@ endsSpec provider = do
         ranCode ran `shouldBe` ExitSuccess
         -- the first era ends at slot 2,000, the instant 2,000 s; the instant an hour after the tip's start is 5,100 s,
         -- in the second era, whose slots last two seconds: slot 2,000 + (5,100 - 2,000) / 2
-        map upperOf (ranHanded ran) `shouldBe` [Just (3_550 + 5 * toInteger n) | n <- [0 .. 8 :: Int]]
+        map upperOf (ranHanded ran) `shouldBe` [Just (3_550 + 5 * toInteger n) | n <- [0 .. 7 :: Int]]
         map upperOf (ranHanded ran) `shouldNotBe` [Just (tipOfBuild standard{setStartSlot = 1_500} n + 3_600) | n <- [0 .. 7]]
     it "refuses the first publication by name, and hands over nothing, when no window from the tip is usable" $ do
         ran <- run provider standard{setNetwork = hourSlotNetwork, setStartSlot = 1_000}
@@ -446,7 +446,7 @@ endsSpec provider = do
         ran <- run provider standard{setNoWindowFrom = Just 2}
         ranCode ran `shouldBe` ExitFailure 1
         ranErr ran `shouldSatisfy` ("no-usable-window" `isInfixOf`)
-        ranErr ran `shouldSatisfy` ("stopped at: publish-application" `isInfixOf`)
+        ranErr ran `shouldSatisfy` ("stopped at: publish-state-script" `isInfixOf`)
         length (ranHanded ran) `shouldBe` 2
         let landed = [line | line <- lines (ranErr ran), "landed: " `isPrefixOf` line]
         length landed `shouldBe` 2

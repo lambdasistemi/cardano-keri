@@ -10,7 +10,13 @@ fn agrees(size: Int) -> Bool {
 }
 
 test single_chunk_compatibility() {
-  and { agrees(1), agrees(44), agrees(300), agrees(1023), agrees(1024) }
+  and {
+    agrees(1),
+    agrees(44),
+    agrees(300),
+    agrees(1023),
+    agrees(1024),
+  }
 }
 
 fn first(bytes: ByteArray) -> ByteArray {
@@ -33,7 +39,9 @@ test gleif_chunk_composition() {
 test separate_chunks_match_one_shot() {
   let bytes = input(2049)
   let last = stream.chunk_cv(builtin.slice_bytearray(2048, 1, bytes), 2)
-  stream.root_from_chunks([first(bytes), second(bytes, 1), last]) == stream.hash(bytes)
+  stream.root_from_chunks([first(bytes), second(bytes, 1), last]) == stream.hash(
+    bytes,
+  )
 }
 
 test wrong_chunk_index() {

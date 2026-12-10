@@ -4,8 +4,7 @@ Description : Provider-neutral chain-query domain types
 
 The result, locator, watermark, provenance, and consistency types shared by
 every 'Cardano.KERI.ChainQuery.Program.ChainQuery' operation and by both
-interpreters ("Cardano.KERI.Indexer.ChainQuery" and
-"Cardano.KERI.ChainQuery.Koios"). This module owns no HTTP client, no
+interpreters ("Cardano.KERI.Indexer.ChainQuery" and any provider-backed one). This module owns no HTTP client, no
 RocksDB\/store handle, no node runtime, and no executable setting — it is the
 nearest stable upstream owner of types that transaction builders and both
 interpreters must agree on.
@@ -47,21 +46,11 @@ module Cardano.KERI.ChainQuery.Types (
     ActiveCheckpoint (..),
 
     -- * Extended-response decode
-    parseExtendedChainAssetUtxo,
 ) where
 
 import Cardano.KERI.AID.Checkpoint.Datum (CheckpointDatumV2, KeyStateView)
 import Codec.Binary.Bech32 qualified as Bech32
-import Data.Aeson (
-    FromJSON (..),
-    Object,
-    Value,
-    withObject,
-    (.:),
-    (.:?),
- )
-import Data.Aeson.Key (Key)
-import Data.Aeson.Types (Parser)
+import Data.Aeson (Value)
 import Data.ByteArray.Encoding (Base (Base16), convertFromBase)
 import Data.ByteString qualified as BS
 import Data.Char (isDigit)
@@ -72,7 +61,6 @@ import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Data.Word (Word16, Word64)
 import KERI.CESR (Primitive (SelfAddressing), parsePrimitive)
-import Text.Read (readMaybe)
 
 {- | Named failure of a 'Cardano.KERI.ChainQuery.Program.ChainQuery'
 operation. Every variant preserves source identity and never triggers a
@@ -100,7 +88,7 @@ data ChainQueryError
 -- | Which provider actually answered a program.
 data QuerySource
     = SourceLocal
-    | SourceKoios
+    | SourceProvider
     deriving stock (Show, Eq)
 
 {- | Whether a snapshot's rows and watermark share one atomic observation.
@@ -132,7 +120,7 @@ data ColdOr a
 
 {- | Every successful 'Cardano.KERI.ChainQuery.Program.ChainQuery' program
 result. For local results, 'snapshotValue' and
-'snapshotWatermark' share one store transaction. For Koios,
+'snapshotWatermark' share one store transaction. For a provider's sequential reads,
 'snapshotConsistency' prevents an atomic interpretation.
 -}
 data QuerySnapshot value = QuerySnapshot
@@ -173,7 +161,7 @@ runs EAGERLY, the moment an operation is built from a concrete argument --
 literal or derived from any real earlier result -- never enumerating
 possible continuations. An operation whose argument fails this check never
 becomes a 'Cardano.KERI.ChainQuery.Program.ChainQueryF' node, so no
-interpreter (local or Koios) is ever given the chance to answer it.
+interpreter (local or provider-backed) is ever given the chance to answer it.
 -}
 validCheckpointLocator :: CheckpointLocator -> Either ChainQueryError ()
 validCheckpointLocator locator
@@ -296,7 +284,7 @@ data ChainAsset = ChainAsset
     }
     deriving stock (Show, Eq)
 
-{- | Reference-script identity and bytes as an extended Koios UTxO view
+{- | Reference-script identity and bytes as a provider's extended output view
 reports them (every reference-script byte needed to
 construct the exact builder input is decoded).
 -}
@@ -352,64 +340,3 @@ data ActiveCheckpoint = ActiveCheckpoint
     -- ^ the version 2 datum the output carries
     }
     deriving stock (Show, Eq)
-
-{- Extended-response JSON decoding lives here (not in
-"Cardano.KERI.ChainQuery.Koios") solely to avoid orphan instances: these
-types are owned by this module, and 'FromJSON' is owned by @aeson@, so
-Haskell requires the instance to sit with one of the two. The field names
-("policy_id", "tx_hash", "reference_script", ...) are still Koios's own
-naming convention — 'Cardano.KERI.ChainQuery.Koios.decodeExtendedUtxoJson'
-is the fail-closed entry point callers should use.
--}
-
-instance FromJSON ChainAsset where
-    parseJSON = withObject "ChainAsset" $ \o ->
-        ChainAsset
-            <$> o .: "policy_id"
-            <*> o .: "asset_name"
-            <*> integerTextField o "quantity"
-
-instance FromJSON ChainReferenceScript where
-    parseJSON = withObject "ChainReferenceScript" $ \o ->
-        ChainReferenceScript
-            <$> o .: "hash"
-            <*> o .: "type"
-            <*> o .: "bytes"
-
-instance FromJSON ChainAssetUtxo where
-    parseJSON = parseExtendedChainAssetUtxo
-
-{- | Exposed directly (not only via the 'FromJSON' instance) so
-"Cardano.KERI.ChainQuery.Koios" can wrap parse failure as a
-'ChainQueryError' with 'Data.Aeson.Types.parseEither'.
--}
-parseExtendedChainAssetUtxo :: Value -> Parser ChainAssetUtxo
-parseExtendedChainAssetUtxo = withObject "ChainAssetUtxo" $ \o -> do
-    inline <- o .:? "inline_datum"
-    chainAssetInlineDatum <-
-        joinMaybe
-            <$> traverse
-                (withObject "InlineDatum" (.:? "value"))
-                inline
-    chainAssetReferenceScript <- o .:? "reference_script"
-    ChainAssetUtxo
-        <$> o .: "tx_hash"
-        <*> o .: "tx_index"
-        <*> o .: "address"
-        <*> integerTextField o "value"
-        <*> o .: "asset_list"
-        <*> pure chainAssetInlineDatum
-        <*> pure chainAssetReferenceScript
-
-integerTextField :: Object -> Key -> Parser Integer
-integerTextField objectValue field = do
-    spelling <- objectValue .: field
-    maybe
-        (fail $ "expected decimal integer string in " <> show field)
-        pure
-        (readMaybe $ T.unpack spelling)
-
-joinMaybe :: Maybe (Maybe a) -> Maybe a
-joinMaybe = \case
-    Nothing -> Nothing
-    Just value -> value

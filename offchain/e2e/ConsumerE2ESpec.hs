@@ -165,10 +165,6 @@ import Cardano.KERI.AID.Consumer (
     representativeAsset,
     representativeQuantity,
  )
-import Cardano.KERI.AID.E2E.Datum (
-    mkInlineDatum,
-    rawInlineData,
- )
 import Cardano.KERI.AID.E2E.Script (
     applyDataArgs,
     cageScriptAddr,
@@ -179,6 +175,8 @@ import Cardano.KERI.AID.E2E.Script (
  )
 import Cardano.KERI.AID.Migration.Types (canonicalCborData)
 import Cardano.KERI.Deployment.Script (Blueprint)
+import Singular.Registry.TxBuilder.Internal (mkInlineDatum)
+import Singular.State.Assemble (inlineDatumOf)
 
 import CheckpointTxBuilder (
     CheckpointEnv (..),
@@ -979,7 +977,7 @@ observedOutput out =
                 | (PolicyID policy, byName) <- Map.toList assets
                 , (AssetName name, quantity) <- Map.toList byName
                 ]
-        , ooDatum = maybe DatumAbsent (DatumInline . canonicalCborData) (rawInlineData out)
+        , ooDatum = maybe DatumAbsent (DatumInline . canonicalCborData) (inlineDatumOf out)
         }
 
 -- | The identifier and the birth of a checkpoint the chain holds, live.

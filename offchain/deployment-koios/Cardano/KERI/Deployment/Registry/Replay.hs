@@ -16,23 +16,12 @@ the transaction it was found at, before anything is paid.
 module Cardano.KERI.Deployment.Registry.Replay (
     RegistryState (..),
     ReplayStop (..),
-    FoldFromHistoryStop (..),
     replayRegistryState,
     renderReplayStop,
-    singularIdentity,
-    foldFromHistory,
 ) where
 
-import Cardano.KERI.AID.Application qualified as KERI
-import Cardano.KERI.Deployment.Registry (RegistryScripts (..))
-import Cardano.KERI.Deployment.Registry.Chain (Loaded (..), Refusal (..), RegistryRuntime, findStateOutput, loadDeployment, tryNode)
-import Cardano.KERI.Deployment.Registry.Fold (FoldCause (..), FoldDone, FoldEvent, FoldInput (..), FoldStopped (..), foldBookedRequest)
-import Cardano.KERI.Deployment.Registry.Snapshot (Snapshot (..))
-import Cardano.KERI.Deployment.Registry.Transaction.Types (RegistryDeployment (..))
-import Cardano.Ledger.Mary.Value (AssetName (..))
 import Cardano.Ledger.TxIn (TxId, TxIn (..))
 import Data.ByteString (ByteString)
-import Data.ByteString.Short qualified as SBS
 import Singular.Registry.Evidence (NoWitness)
 import Singular.Registry.Ledger (Root (..))
 import Singular.Registry.LedgerProvider (Session (..))
@@ -42,7 +31,6 @@ import Singular.Registry.TrieState (
     PublicLineage (..),
     RegistryIdentity (..),
     StatePoint (..),
-    StatePolicyId (..),
     TrieFailure (..),
     TrieSelection (..),
     TrieState (..),
@@ -50,9 +38,7 @@ import Singular.Registry.TrieState (
     trieLineage,
     trieRoot,
  )
-import Singular.State.Assemble (inlineDatumOf)
 import Singular.State.Lineage (registryTrieState)
-import Singular.State.Records (decodeStateDatum)
 
 -- | The registry as the public history of its state token shows it.
 data RegistryState = RegistryState
@@ -114,52 +100,3 @@ replayRegistryState session identity output root =
 -- | The stop as one line, as Singular's failure shows it.
 renderReplayStop :: ReplayStop -> String
 renderReplayStop (ReplayStop failure) = show failure
-
--- | Why a fold from history stopped.
-data FoldFromHistoryStop
-    = -- | the replay stopped; nothing was signed or handed over
-      HistoryRefused !ReplayStop
-    | FoldStoppedAfterReplay !FoldStopped
-    deriving stock (Eq, Show)
-
-{- | Fold a booked request on the registry's state rebuilt from public history, in place of a
-supplied file. The live state output and its root are read from the node, the history through the
-session; the replay runs first, and nothing is signed or handed over when it stops. The fold then
-checks again, as it always did, that the state it builds on is the one the chain holds.
--}
-foldFromHistory ::
-    Session NoWitness IO ->
-    RegistryRuntime ->
-    (FoldEvent -> IO ()) ->
-    FoldInput ->
-    IO (Either FoldFromHistoryStop FoldDone)
-foldFromHistory session runtime report input =
-    tryNode (loadDeployment runtime (foldBlueprint input) (foldIdentity input) (foldRecord input)) >>= \case
-        Left failure -> stopped (FoldNodeFailed (show failure))
-        Right (Left refusal) -> stopped (FoldRefused refusal)
-        Right (Right loaded) -> do
-            let deployment = loadedDeployment loaded
-            tryNode (findStateOutput runtime deployment) >>= \case
-                Left failure -> stopped (FoldNodeFailed (show failure))
-                Right Nothing -> stopped (FoldRefused (StaleOrUnavailableRegistryState Nothing))
-                Right (Just (stateIn, stateOut)) -> case inlineDatumOf stateOut >>= decodeStateDatum of
-                    Nothing -> stopped (FoldRefused (StaleOrUnavailableRegistryState Nothing))
-                    Just root ->
-                        replayRegistryState session (singularIdentity (scriptsRegistry (deploymentScripts deployment))) stateIn root >>= \case
-                            Left stop -> pure (Left (HistoryRefused stop))
-                            Right state ->
-                                either (Left . FoldStoppedAfterReplay) Right
-                                    <$> foldBookedRequest runtime report input{foldSnapshot = snapshotOf state}
-  where
-    stopped cause = pure (Left (FoldStoppedAfterReplay (FoldStopped cause Nothing Nothing)))
-    snapshotOf state =
-        Snapshot
-            { snapshotSuppliedBy = "the replay of the state token's public history"
-            , snapshotActive = replayActive state
-            , snapshotTerminal = replayTerminal state
-            }
-
--- | The registry as Singular names it.
-singularIdentity :: KERI.RegistryIdentity -> RegistryIdentity
-singularIdentity (KERI.RegistryIdentity policy name) =
-    RegistryIdentity (StatePolicyId policy) (AssetName (SBS.toShort name))

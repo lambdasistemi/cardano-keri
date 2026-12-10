@@ -1,5 +1,4 @@
 {-# LANGUAGE DataKinds #-}
-{-# LANGUAGE LambdaCase #-}
 {-# LANGUAGE NumericUnderscores #-}
 {-# LANGUAGE OverloadedStrings #-}
 {-# LANGUAGE TypeApplications #-}
@@ -25,42 +24,35 @@ import Cardano.Crypto.Hash (hashFromBytes)
 import Cardano.Crypto.Seed (mkSeedFromBytes)
 import Cardano.KERI.Deployment.Koios.RegistryRuntime (
     KoiosAccess (..),
+    KoiosOpened (..),
     KoiosParts (..),
     KoiosStartFailure (..),
     koiosRegistryRuntime,
-    openKoiosRuntime,
+    openKoios,
  )
-import Cardano.KERI.Deployment.Koios.Runtime (KoiosFailure (..), KoiosReads (..))
-import Cardano.KERI.Deployment.Koios.Settlement (Refusal (..), Settlement (..), Unsettlement (..), renderUnsettlement)
-import Cardano.KERI.Deployment.Koios.Submission (Handoff (..), HandoffFailure (..), HandoffResult (..), renderHandoff)
+import Cardano.KERI.Deployment.Koios.Runtime (SessionFailure (..), SessionReads (..))
 import Cardano.KERI.Deployment.KoiosStandIn (Reply (..), Seen (..), answering, withStandIn)
 import Cardano.KERI.Deployment.Registry.Chain (Observation (..), RegistryRuntime (..), ValidityEnd (..))
 import Cardano.KERI.Deployment.RegistryDeploySpec (walletAddress)
-import Cardano.KERI.Deployment.TransactionRuntime (TransactionRuntime (..), renderTransactionId, transactionId)
-import Cardano.Ledger.Address (AccountAddress (..), AccountId (..))
+import Cardano.KERI.Deployment.TransactionRuntime (TransactionRuntime (..))
 import Cardano.Ledger.Alonzo.Scripts (AsIx (..))
 import Cardano.Ledger.Api.PParams (ppTxFeeFixedL)
 import Cardano.Ledger.Api.Tx (mkBasicTx)
 import Cardano.Ledger.Api.Tx.Body (feeTxBodyL, mkBasicTxBody)
 import Cardano.Ledger.Api.Tx.Out (mkBasicTxOut)
 import Cardano.Ledger.BaseTypes (Network (..), TxIx (..))
-import Cardano.Ledger.Binary (serialize')
 import Cardano.Ledger.Coin (Coin (..))
 import Cardano.Ledger.Conway (ConwayEra)
 import Cardano.Ledger.Conway.Scripts (ConwayPlutusPurpose (..))
-import Cardano.Ledger.Core (PParams, emptyPParams, eraProtVerHigh)
-import Cardano.Ledger.Credential (Credential (..))
-import Cardano.Ledger.Hashes (ScriptHash (..), unsafeMakeSafeHash)
+import Cardano.Ledger.Core (PParams, emptyPParams)
+import Cardano.Ledger.Hashes (unsafeMakeSafeHash)
 import Cardano.Ledger.Mary.Value (MaryValue (..), MultiAsset (..))
 import Cardano.Ledger.Plutus.ExUnits (ExUnits (..))
 import Cardano.Ledger.TxIn (TxId (..), TxIn (..))
 import Cardano.Node.Client.Ledger (ConwayTx)
 import Cardano.Node.Client.Provider (EvaluateTxResult, SlotNo (..))
-import Cardano.Node.Client.Submitter (SubmitResult (..))
-import Control.Exception (SomeException, try)
-import Control.Monad (forM_)
+import Control.Exception (try)
 import Data.ByteString qualified as BS
-import Data.ByteString.Char8 qualified as B8
 import Data.IORef (IORef, modifyIORef', newIORef, readIORef, writeIORef)
 import Data.List (isInfixOf)
 import Data.Map.Strict qualified as Map
@@ -70,8 +62,7 @@ import Data.Text (Text)
 import Data.Text qualified as T
 import Lens.Micro ((&), (.~))
 import Singular.CLI.FlagGroup (Signer (..))
-import Singular.Provider.Koios.Client (FailureReason (..))
-import Singular.Registry.Confirmation (ConfirmationFailure (..))
+import Singular.Registry.LedgerProvider (ReadFailure (..))
 import Singular.Registry.Signing (SignedTx, signTx, signedTx)
 import System.IO.Temp (withSystemTempDirectory)
 import Test.Hspec
@@ -79,8 +70,6 @@ import Test.Hspec
 spec :: Spec
 spec = describe "the Koios instance of the registry runtime" $ do
     routingSpec
-    handoffSpec
-    settlementSpec
     openedSpec
 
 -- ---------------------------------------------------------------------
@@ -95,12 +84,8 @@ signedWithFee :: Integer -> SignedTx
 signedWithFee fee =
     signTx testKey (mkBasicTx (mkBasicTxBody & feeTxBodyL .~ Coin fee) :: ConwayTx)
 
-firstTx, secondTx :: ConwayTx
+firstTx :: ConwayTx
 firstTx = signedTx (signedWithFee 170_000)
-secondTx = signedTx (signedWithFee 180_000)
-
-bytesOf :: ConwayTx -> BS.ByteString
-bytesOf = serialize' (eraProtVerHigh @ConwayEra)
 
 txIdOfByte :: Int -> TxId
 txIdOfByte b = TxId (unsafeMakeSafeHash (fromJust (hashFromBytes (BS.replicate 32 (fromIntegral b)))))
@@ -135,11 +120,11 @@ sentinelEvaluation :: EvaluateTxResult ConwayEra
 sentinelEvaluation = Map.fromList [(ConwaySpending (AsIx 3), Right (ExUnits 5 6))]
 
 -- | Parts that note which one was called, and answer a sentinel of their own.
-scripted :: Log -> Handoff -> Settlement -> KoiosParts
-scripted ref handoff settlement =
+scripted :: Log -> KoiosParts
+scripted ref =
     KoiosParts
         { partReads =
-            KoiosReads
+            SessionReads
                 { readUtxosAt = \address -> do
                     noted ref "reads:utxos-at"
                     pure [(reference 1 0, mkBasicTxOut address (MaryValue (Coin 11_000_000) (MultiAsset Map.empty)))]
@@ -149,12 +134,8 @@ scripted ref handoff settlement =
                 , readProtocolParameters = noted ref "reads:parameters" >> pure sentinelParameters
                 , readObservation = noted ref "reads:observation" >> pure sentinelObservation
                 , readEvaluation = \_ -> noted ref "reads:evaluation" >> pure sentinelEvaluation
-                , readRewardRegistered = \_ -> noted ref "reads:reward" >> pure True
                 }
         , partSign = \tx -> noted ref "sign" >> pure (Right tx)
-        , partHandoff = \_ -> noted ref "handoff" >> pure handoff
-        , partSettle = \tx -> noted ref ("settle " <> show (transactionId tx)) >> pure (Right settlement)
-        , partReport = \_ -> noted ref "report"
         , partClock = noted ref "clock" >> pure 1_700_000_009_000
         , partWindow = pure EndNotSet
         }
@@ -163,7 +144,7 @@ routingSpec :: Spec
 routingSpec = describe "every field of the runtime" $ do
     it "reaches the part that reads it and no other, and answers what that part answered" $ do
         ref <- newIORef []
-        runtime <- koiosRegistryRuntime (scripted ref (Handoff (transactionId firstTx) 1 Accepted) Settled)
+        runtime <- koiosRegistryRuntime (scripted ref)
         rtNetwork runtime `shouldBe` Testnet
         found <- rtUtxosAt runtime walletAddress
         map fst found `shouldBe` [reference 1 0]
@@ -172,10 +153,6 @@ routingSpec = describe "every field of the runtime" $ do
         held <- rtOutputs runtime (Set.fromList [reference 2 0, reference 3 1])
         Map.keys held `shouldBe` [reference 2 0, reference 3 1]
         readIORef ref >>= (`shouldBe` ["reads:outputs 2"])
-        writeIORef ref []
-        registered <- rtRewardRegistered runtime (AccountAddress Testnet (AccountId (ScriptHashObj (ScriptHash (fromJust (hashFromBytes (BS.replicate 28 4)))))))
-        registered `shouldBe` True
-        readIORef ref >>= (`shouldBe` ["reads:reward"])
         writeIORef ref []
         observed <- rtObserve runtime
         observed `shouldBe` sentinelObservation
@@ -198,147 +175,16 @@ routingSpec = describe "every field of the runtime" $ do
         readIORef ref >>= (`shouldBe` ["sign"])
 
 -- ---------------------------------------------------------------------
--- The handoff
--- ---------------------------------------------------------------------
-
--- | Hand one transaction over and say what the runtime gave back or threw, with what the parts did.
-handedOver :: Handoff -> IO (Either String (Either BS.ByteString TxId), [String])
-handedOver handoff = do
-    ref <- newIORef []
-    runtime <- koiosRegistryRuntime (scripted ref handoff Settled)
-    outcome <- try @SomeException (trSubmit (rtTransactions runtime) firstTx)
-    performed <- readIORef ref
-    pure (either (Left . show) (Right . summary) outcome, performed)
-
--- | What a submission came to: the refusal text, or the id it was submitted under.
-summary :: SubmitResult -> Either BS.ByteString TxId
-summary = \case
-    Submitted submitted -> Right submitted
-    Rejected reason -> Left reason
-
-handoffSpec :: Spec
-handoffSpec = describe "the handoff" $ do
-    let txId = transactionId firstTx
-    it "is given the signed transaction as its own serialization, and an accepted one is submitted under its id" $ do
-        seen <- newIORef []
-        ref <- newIORef []
-        let parts = (scripted ref (Handoff txId 1 Accepted) Settled){partHandoff = \signed -> modifyIORef' seen (<> [signedTx signed]) >> pure (Handoff txId 1 Accepted)}
-        runtime <- koiosRegistryRuntime parts
-        outcome <- trSubmit (rtTransactions runtime) firstTx
-        summary outcome `shouldBe` Right txId
-        handed <- readIORef seen
-        map bytesOf handed `shouldBe` [bytesOf firstTx]
-
-    it "reports every handoff it makes, the accepted one too, before it answers" $ do
-        (_, performed) <- handedOver (Handoff txId 3 Accepted)
-        performed `shouldBe` ["handoff", "report"]
-
-    it "is a refusal, with the provider's text, when the first attempt was refused" $ do
-        (outcome, _) <- handedOver (Handoff txId 1 (Refused "BadInputsUTxO"))
-        outcome `shouldBe` Right (Left (B8.pack "BadInputsUTxO"))
-
-    it "is not a refusal when an earlier attempt got no answer: it may have been delivered, so the command is told so" $ do
-        let handoff = Handoff txId 2 (Refused "BadInputsUTxO")
-        (outcome, performed) <- handedOver handoff
-        outcome `shouldBe` Left (T.unpack (renderHandoff handoff))
-        T.unpack (renderHandoff handoff) `shouldSatisfy` ("an earlier attempt got no answer: may or may not have reached the provider; check it before spending again" `isInfixOf`)
-        performed `shouldBe` ["handoff", "report"]
-
-    it "decides what it answers from the handoff alone: a report that cannot be written changes nothing"
-        $ forM_
-            [ (Handoff txId 1 Accepted, Right (Right txId))
-            , (Handoff txId 1 (Refused "BadInputsUTxO"), Right (Left (B8.pack "BadInputsUTxO")))
-            , (Handoff txId 2 (Refused "BadInputsUTxO"), Left (T.unpack (renderHandoff (Handoff txId 2 (Refused "BadInputsUTxO")))))
-            , (Handoff txId 3 NoAnswer, Left (T.unpack (renderHandoff (Handoff txId 3 NoAnswer))))
-            ]
-        $ \(handoff, expected) -> do
-            ref <- newIORef []
-            runtime <- koiosRegistryRuntime ((scripted ref handoff Settled){partReport = \_ -> ioError (userError "cannot encode character")})
-            outcome <- try @SomeException (trSubmit (rtTransactions runtime) firstTx)
-            either (Left . show) (Right . summary) outcome `shouldBe` expected
-
-    it "is told as unknown, with the attempts, when no attempt was answered" $
-        forM_ [1, 3, 5] $ \attempts -> do
-            let handoff = Handoff txId attempts NoAnswer
-            (outcome, _) <- handedOver handoff
-            outcome `shouldBe` Left (T.unpack (renderHandoff handoff))
-            T.unpack (renderHandoff handoff)
-                `shouldSatisfy` ((show attempts <> " attempt") `isInfixOf`)
-
-    it "is told as unknown when the provider answered something that is neither an acceptance nor a refusal"
-        $ forM_
-            [ Handoff txId 1 (Failed (AnsweredUnusably (ServerFailing 500 "internal error")))
-            , Handoff txId 1 (Failed (AcceptedAnotherTransaction (txIdOfByte 9)))
-            ]
-        $ \handoff -> do
-            (outcome, _) <- handedOver handoff
-            outcome `shouldBe` Left (T.unpack (renderHandoff handoff))
-
--- ---------------------------------------------------------------------
--- The settlement
--- ---------------------------------------------------------------------
-
-observedAfter :: Settlement -> [ConwayTx] -> TxId -> IO (Either String (), [String])
-observedAfter settlement handed wanted = do
-    ref <- newIORef []
-    runtime <- koiosRegistryRuntime (scripted ref (Handoff (transactionId firstTx) 1 Accepted) settlement)
-    forM_ handed $ \tx -> trSubmit (rtTransactions runtime) tx
-    writeIORef ref []
-    outcome <- try @SomeException (trObserve (rtTransactions runtime) wanted)
-    performed <- readIORef ref
-    pure (either (Left . show) Right outcome, performed)
-
-settlementSpec :: Spec
-settlementSpec = describe "the settlement of a transaction handed over" $ do
-    let first = transactionId firstTx
-        second = transactionId secondTx
-        unsettled =
-            Unsettlement
-                { unsettledTransaction = first
-                , unsettledBy = ConfirmationNoOutput first
-                , unsettledDeadlineMs = 1_700_000_120_000
-                , unsettledBoundSeconds = Just 150
-                }
-    it "is read of the transaction as it was handed over, the first of two, whichever was handed over last" $ do
-        (outcome, performed) <- observedAfter Settled [firstTx, secondTx] first
-        outcome `shouldBe` Right ()
-        performed `shouldBe` ["settle " <> show first]
-        (other, performedOther) <- observedAfter Settled [firstTx, secondTx] second
-        other `shouldBe` Right ()
-        performedOther `shouldBe` ["settle " <> show second]
-
-    it "ends in the report of the settlement, the time to look again at, and the bound as it is" $ do
-        (outcome, _) <- observedAfter (NotSettled unsettled) [firstTx] first
-        case outcome of
-            Left message -> do
-                message `shouldSatisfy` (T.unpack (renderUnsettlement unsettled) `isInfixOf`)
-                message `shouldSatisfy` ("look again after 1700000120000 ms since the epoch" `isInfixOf`)
-                message `shouldSatisfy` ("may or may not have reached the provider; check it before spending again" `isInfixOf`)
-                message `shouldSatisfy` ("may run a few seconds after" `isInfixOf`)
-            Right () -> expectationFailure "an unsettled transaction was observed"
-
-    it "is refused by name when the settlement refuses the transaction" $ do
-        let refusal = TransactionWithoutValidityEnd first
-        ref <- newIORef []
-        runtime <- koiosRegistryRuntime ((scripted ref (Handoff first 1 Accepted) Settled){partSettle = \_ -> pure (Left refusal)})
-        _ <- trSubmit (rtTransactions runtime) firstTx
-        outcome <- try @SomeException (trObserve (rtTransactions runtime) first)
-        either show (const "observed") outcome `shouldSatisfy` ("TransactionWithoutValidityEnd" `isInfixOf`)
-
-    it "is refused by name, and nothing is read, for a transaction that was never handed over" $ do
-        (outcome, performed) <- observedAfter Settled [firstTx] second
-        performed `shouldBe` []
-        case outcome of
-            Left message -> message `shouldSatisfy` (T.unpack (renderTransactionId second) `isInfixOf`)
-            Right () -> expectationFailure "a transaction never handed over was observed"
-
--- ---------------------------------------------------------------------
 -- The instance built from an access, over a loopback stand-in
 -- ---------------------------------------------------------------------
 
 -- | An answer of no rows that states its total, as the service does.
 emptyPage :: Reply
 emptyPage = Reply 0 200 [("Content-Range", "*/0")] "[]" False
+
+-- | The runtime of an access, as the commands open it.
+openKoiosRuntime :: KoiosAccess -> IO (Either KoiosStartFailure RegistryRuntime)
+openKoiosRuntime access = fmap openedRuntime <$> openKoios (pure []) access
 
 accessAt :: Text -> Maybe FilePath -> KoiosAccess
 accessAt url token =
@@ -360,7 +206,7 @@ openedSpec = describe "the instance built from an access" $ do
                     token = "test-token-0123456789abcdef-0123456789abcdef"
                     access = accessAt url (Just tokenFile)
                 writeFile tokenFile (token <> "\n")
-                opened <- openKoiosRuntime (\_ -> pure ()) access
+                opened <- openKoiosRuntime access
                 runtime <- either (fail . show) pure opened
                 found <- rtUtxosAt runtime walletAddress
                 found `shouldBe` []
@@ -372,7 +218,7 @@ openedSpec = describe "the instance built from an access" $ do
 
     it "is refused by name, before any request, for a network whose time is not pinned" $
         withStandIn (\_ _ -> answering 200 "[]") $ \url seen -> do
-            opened <- openKoiosRuntime (\_ -> pure ()) ((accessAt url Nothing){koiosNetworkMagic = 42})
+            opened <- openKoiosRuntime ((accessAt url Nothing){koiosNetworkMagic = 42})
             case opened of
                 Left (NetworkNotPinned 42) -> pure ()
                 Left other -> expectationFailure ("another refusal: " <> show other)
@@ -383,7 +229,7 @@ openedSpec = describe "the instance built from an access" $ do
     it "is refused by name, before any request, when the token file cannot be read" $
         withSystemTempDirectory "koios-registry-runtime" $ \scratch ->
             withStandIn (\_ _ -> answering 200 "[]") $ \url seen -> do
-                opened <- openKoiosRuntime (\_ -> pure ()) (accessAt url (Just (scratch <> "/no-token-here")))
+                opened <- openKoiosRuntime (accessAt url (Just (scratch <> "/no-token-here")))
                 case opened of
                     Left (TokenUnreadable message) -> T.unpack message `shouldSatisfy` ("no-token-here" `isInfixOf`)
                     Left other -> expectationFailure ("another refusal: " <> show other)
@@ -393,9 +239,9 @@ openedSpec = describe "the instance built from an access" $ do
 
     it "reads an answer the service marks as partial as a named failure, not as a whole one" $
         withStandIn (\_ _ -> answering 206 "[]") $ \url _ -> do
-            runtime <- openKoiosRuntime (\_ -> pure ()) (accessAt url Nothing) >>= either (fail . show) pure
-            outcome <- try @KoiosFailure (rtUtxosAt runtime walletAddress)
+            runtime <- openKoiosRuntime (accessAt url Nothing) >>= either (fail . show) pure
+            outcome <- try @SessionFailure (rtUtxosAt runtime walletAddress)
             case outcome of
-                Left (KoiosCallFailed _) -> pure ()
+                Left (ProviderReadFailed (BackendReadFailure said)) | "CallAddressUtxos" `isInfixOf` T.unpack said && "IncompletePage" `isInfixOf` T.unpack said -> pure ()
                 Left other -> expectationFailure ("another failure: " <> show other)
                 Right found -> expectationFailure ("a partial answer was read as whole: " <> show (length found))

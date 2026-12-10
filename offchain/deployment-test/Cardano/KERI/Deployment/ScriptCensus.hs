@@ -167,6 +167,13 @@ deploymentModule :: String -> FilePath
 deploymentModule name =
     "offchain/deployment/Cardano/KERI/Deployment/" <> name <> ".hs"
 
+{- | A module of the registry builders, by its module name: the registry's scripts, terms and record files moved there from the deployment library, with the
+builders, and the census follows them.
+-}
+registryBuildersModule :: String -> FilePath
+registryBuildersModule name =
+    "offchain/registry-builders/Cardano/KERI/Deployment/" <> name <> ".hs"
+
 -- | The single declared production applier outside the deployment directory.
 cageBuilderPath :: FilePath
 cageBuilderPath = "offchain/e2e/CageTxBuilder.hs"
@@ -237,14 +244,14 @@ cannot be shown to matter is indistinguishable from a suppression.
 -}
 data ScanConfig = ScanConfig
     { scanRoot :: FilePath
-    , scanHorizonRoot :: FilePath
+    , scanHorizonRoots :: [FilePath]
     , scanHorizonExtras :: [FilePath]
     , scanExclusions :: [FilePath]
     }
 
 {- | The censused horizon at this candidate.
 
-@offchain/deployment@ enters by directory walk, so a new production deployment
+@offchain/deployment@ and @offchain/registry-builders@ enter by directory walk, so a new production deployment
 module is covered automatically and cannot rot out of the horizon.  The Cage
 builder is hand-declared because it is the one production applier outside that
 directory, and a hand-declared path is guarded twice: it must exist, and the
@@ -262,7 +269,7 @@ defaultScanConfig :: FilePath -> ScanConfig
 defaultScanConfig root =
     ScanConfig
         { scanRoot = root
-        , scanHorizonRoot = "offchain/deployment"
+        , scanHorizonRoots = ["offchain/deployment", "offchain/registry-builders"]
         , scanHorizonExtras = [cageBuilderPath, registryScriptsSpecPath]
         , scanExclusions =
             [ "offchain/deployment-test/Cardano/KERI/Deployment/ScriptAritySpec.hs"
@@ -327,7 +334,8 @@ to report success while observing less than it claims.
 -}
 resolveHorizon :: ScanConfig -> IO (Either String [FilePath])
 resolveHorizon config = do
-    walked <- haskellFiles (scanRoot config) (scanHorizonRoot config)
+    perRoot <- mapM (haskellFiles (scanRoot config)) (scanHorizonRoots config)
+    let walked = concat perRoot
     missingExtras <- absentPaths (scanHorizonExtras config)
     staleExclusions <- absentPaths (scanExclusions config)
     let horizon = sort (nub (walked <> scanHorizonExtras config))
@@ -338,8 +346,8 @@ resolveHorizon config = do
                 Left ("declared horizon paths absent: " <> show missingExtras)
             | not (null staleExclusions) ->
                 Left ("declared exclusions absent: " <> show staleExclusions)
-            | null walked ->
-                Left ("no modules under " <> scanHorizonRoot config)
+            | any null perRoot ->
+                Left ("no modules under one of " <> show (scanHorizonRoots config))
             | null kept ->
                 Left "every horizon module is excluded"
             | otherwise -> Right kept
@@ -567,8 +575,8 @@ declaredApplications =
     , CensusRow deploymentScriptPath "applyDataArgs" 3
     , CensusRow deploymentScriptPath "applyProgram" 1
     , CensusRow deploymentScriptPath "mkAppliedArtifact" 9
-    , CensusRow (deploymentModule "AdvanceAttestationScripts") "mkAppliedArtifact" 3
-    , CensusRow (deploymentModule "Registry") "mkAppliedArtifact" 1
+    , CensusRow (registryBuildersModule "AdvanceAttestationScripts") "mkAppliedArtifact" 3
+    , CensusRow (registryBuildersModule "Registry") "mkAppliedArtifact" 1
     , CensusRow cageBuilderPath "applyParams" 1
     , CensusRow registryScriptsSpecPath "applyDataArgs" 4
     ]
@@ -584,14 +592,11 @@ without amending this table fails the control.
 -}
 declaredVersions :: [CensusRow]
 declaredVersions =
-    [ CensusRow (deploymentModule "AdvanceAttestationScripts") "v1CheckpointVersion" 3
-    , CensusRow (deploymentModule "Registry/Files") "RecordUnknownSchemaVersion" 2
-    , CensusRow (deploymentModule "Registry/Files") "legacySchemaVersion" 4
-    , CensusRow (deploymentModule "Registry/Files") "recordSchemaVersion" 6
-    , CensusRow (deploymentModule "Registry/Files") "version" 4
-    , CensusRow (deploymentModule "Registry/Snapshot") "SnapshotUnknownSchemaVersion" 2
-    , CensusRow (deploymentModule "Registry/Snapshot") "schemaVersion" 5
-    , CensusRow (deploymentModule "Registry/Snapshot") "version" 3
+    [ CensusRow (registryBuildersModule "AdvanceAttestationScripts") "v1CheckpointVersion" 3
+    , CensusRow (registryBuildersModule "Registry/Files") "RecordUnknownSchemaVersion" 2
+    , CensusRow (registryBuildersModule "Registry/Files") "legacySchemaVersion" 4
+    , CensusRow (registryBuildersModule "Registry/Files") "recordSchemaVersion" 6
+    , CensusRow (registryBuildersModule "Registry/Files") "version" 4
     , CensusRow deploymentScriptPath "v1CheckpointVersion" 7
     , CensusRow deploymentScriptPath "version" 8
     , CensusRow deploymentScriptPath "versionTag" 2
@@ -907,7 +912,7 @@ selfTestLegs =
     , SelfTestLeg "declared-extra-absent" $ \_ config ->
         pure (Right config{scanHorizonExtras = ["offchain/e2e/Absent.hs"]})
     , SelfTestLeg "vacuous-horizon" $ \_ config ->
-        pure (Right config{scanHorizonRoot = "offchain/no-such-horizon"})
+        pure (Right config{scanHorizonRoots = ["offchain/no-such-horizon"]})
     , SelfTestLeg "undeclared-applier-surface" $ \tree config -> do
         present <- doesDirectoryExist (tree </> "offchain")
         if not present

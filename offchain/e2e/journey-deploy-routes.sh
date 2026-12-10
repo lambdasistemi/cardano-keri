@@ -17,8 +17,8 @@ devnet=${1:?usage: journey-deploy-routes.sh DEVNET SINGULAR CKERI BLUEPRINT SING
 singular=${2:?}
 ckeri=${3:?}
 blueprint=${4:?}
-singular_blueprint=${5:?usage: journey-deploy-routes.sh DEVNET SINGULAR CKERI BLUEPRINT SINGULAR_BLUEPRINT INSPECTOR}
-inspector=${6:?usage: journey-deploy-routes.sh DEVNET SINGULAR CKERI BLUEPRINT SINGULAR_BLUEPRINT INSPECTOR}
+singular_blueprint=${5:?usage: journey-deploy-routes.sh DEVNET SINGULAR CKERI BLUEPRINT SINGULAR_BLUEPRINT BUNDLE_CONTROL}
+bundle_control=${6:?usage: journey-deploy-routes.sh DEVNET SINGULAR CKERI BLUEPRINT SINGULAR_BLUEPRINT BUNDLE_CONTROL}
 failed=0
 fail() {
   printf 'FAIL %s\n' "$*" >&2
@@ -239,14 +239,14 @@ native_envelopes() {
   jq -e --argjson n "$2" '(.transactions | type == "array" and length == $n) and all(.transactions[]; .envelope | type == "object" and (.type | IN("Unwitnessed Tx ConwayEra", "Tx ConwayEra")) and (.description | type == "string") and (.cborHex | type == "string" and test("^([0-9a-f][0-9a-f])+$")))' "$1" >/dev/null 2>&1
 }
 
-# inspection_acceptance BUNDLE REPORT IDENTITIES: the helper's exit is 0 and its report names the nine bodies in the bundle's order, each with the ten checks in
-# order, every one passed, and the provider reads it used (the tip, the live parameters, the transactions and the outputs the bodies name). The result is 0 only
+# inspection_acceptance BUNDLE REPORT IDENTITIES: Singular's bundle check exits 0 and its report names the nine bodies in the bundle's order, each with the ten checks in
+# order, every one passed, and the provider reads it made (the tip, the live parameters, the outputs the bodies name, where the outputs it does not find sit). The result is 0 only
 # then; inspection_failure names the first thing that does not hold.
 inspection_failure=
 inspection_acceptance() {
   local bundle=$1 report=$2 identities=$3 code
   inspection_failure=
-  "$inspector" --bundle "$bundle" --koios-url "$url" --report "$report" >"$report.stdout" 2>"$report.stderr"
+  "$singular" bundle-check "${provider[@]}" --receipt "$report" "$bundle" >"$report.stdout" 2>"$report.stderr"
   code=$?
   [[ -z ${inspection_evidence:-} ]] || cp "$report" "$report.stdout" "$report.stderr" "$inspection_evidence/" 2>/dev/null
   [[ $code -eq 0 ]] || { inspection_failure="exit $code: $(jq -r '[.transactions[]? | .checks[]? | select(.verdict == "failed") | "\(.check): \(.detail)"] | first // empty' "$report" 2>/dev/null) $(head -c 200 "$report.stderr")"; return 1; }
@@ -254,18 +254,28 @@ inspection_acceptance() {
   [[ $(jq -r '.transactions[].identity' "$report" 2>/dev/null) == "$identities" ]] || { inspection_failure="the report's identities are not the bundle's, in its order"; return 1; }
   jq -e 'all(.transactions[]; [.checks[].check] == ["inputs-resolved","inputs-unspent","minimum-fee","script-integrity","signed-size","execution-budget","collateral","balance","payer","validity"] and all(.checks[]; .verdict == "passed"))' "$report" >/dev/null 2>&1 ||
     { inspection_failure="a transaction lacks one of the ten checks or one does not pass"; return 1; }
-  jq -e '(.["provider-reads"] | map(split(":")[0])) as $r | ["tip","cli_protocol_params","tx_info","utxo_info"] | all(. as $n | $r | index($n) != null)' "$report" >/dev/null 2>&1 ||
-    { inspection_failure="the report does not record the provider reads used"; return 1; }
+  # the reads the report names: the tip, the parameters, and the outputs the bodies name (at least one, read from the chain: a report that resolved none judged nothing against the chain)
+  jq -e '.["provider-reads"] as $r | ($r | any(startswith("tip: slot"))) and ($r | any(startswith("protocol parameters"))) and ($r | any(test("^[1-9][0-9]* output references? named by the bodies")))' "$report" >/dev/null 2>&1 ||
+    { inspection_failure="the report does not record the reads of the tip, the parameters and at least one output the bodies name"; return 1; }
   return 0
 }
 
-# inspection_controls BUNDLE: each control of the helper (a deliberate violation applied in memory) is refused at the check it names; at least ten controls exist
+# inspection_controls BUNDLE: each control of the helper (a copy of the bundle with one thing wrong) is refused by Singular's bundle check at the check the helper names: exit 1, that check
+# among the failed ones of the violated body, every body before it passed; at least ten controls exist
 inspection_controls() {
-  local bundle=$1 name n=0
+  local bundle=$1 name n=0 violated="$work/violated.json" said position must code
   inspection_failure=
-  for name in $("$inspector" --list-controls); do
-    "$inspector" --bundle "$bundle" --koios-url "$url" --control "$name" >"$work/control-$name.json" 2>"$work/control-$name.err" ||
-      { inspection_failure="control $name: $(head -c 300 "$work/control-$name.json") $(head -c 200 "$work/control-$name.err")"; return 1; }
+  for name in $("$bundle_control" --list); do
+    said=$("$bundle_control" "$name" "$bundle" "$violated" 2>"$work/control-$name.err") ||
+      { inspection_failure="control $name could not be written: $said $(head -c 200 "$work/control-$name.err")"; return 1; }
+    position=$(jq -r '.position' <<<"$said")
+    must=$(jq -r '."must-fail"' <<<"$said")
+    "$singular" bundle-check "${provider[@]}" "$violated" >"$work/control-$name.json" 2>"$work/control-$name.err"
+    code=$?
+    [[ $code -eq 1 ]] ||
+      { inspection_failure="control $name: the check exited $code, not 1: $(head -c 300 "$work/control-$name.json") $(head -c 200 "$work/control-$name.err")"; return 1; }
+    jq -e --argjson k "$position" --arg must "$must" '(.transactions[$k - 1].checks | map(select(.verdict == "failed") | .check) | index($must)) != null and ([.transactions[:$k - 1][].checks[] | select(.verdict == "failed")] | length == 0)' "$work/control-$name.json" >/dev/null 2>&1 ||
+      { inspection_failure="control $name: $must is not among the failed checks of body $position, or an earlier body failed: $(head -c 300 "$work/control-$name.json")"; return 1; }
     [[ -z ${inspection_evidence:-} ]] || cp "$work/control-$name.json" "$inspection_evidence/"
     n=$((n + 1))
   done
@@ -317,7 +327,7 @@ external_acceptance() {
   req "the bundle holds nine native envelopes (objects of type, description and hexadecimal cborHex)" $?
   unsigned_envelopes "$bundle"
   req "every envelope is unsigned before test signing: decoded, it carries no key witness" $?
-  # Before anything is signed the owner checks every body against the chain it is for (the test helper ckeri-inspect-bundle): the live parameters, the tip and
+  # Before anything is signed the owner checks every body against the chain it is for (Singular bundle-check, with the test helper ckeri-bundle-control for its controls): the live parameters, the tip and
   # the outputs the bodies name. The helper reads, opens no key and sends nothing; the checks below it (nothing sent, wallet unchanged, no artifact) still hold.
   if [[ ${inspect_real:-} == 1 ]]; then
     inspection_acceptance "$bundle" "$dir.inspection.json" "$identities"

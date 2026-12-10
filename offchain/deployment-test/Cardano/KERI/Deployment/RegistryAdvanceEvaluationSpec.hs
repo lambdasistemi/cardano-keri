@@ -15,7 +15,7 @@ purpose whose script judges it, by the ledger's typed failure.
 -}
 module Cardano.KERI.Deployment.RegistryAdvanceEvaluationSpec (spec) where
 
-import Cardano.KERI.AID.Application (OutputReference (..), activeTokenName)
+import Cardano.KERI.AID.Application (OutputReference (..))
 import Cardano.KERI.AID.Application.StateTemplate (stateTemplate)
 import Cardano.KERI.AID.Checkpoint.AdvanceAttestation (
     advanceAttestationName,
@@ -33,7 +33,6 @@ import Cardano.KERI.AID.Checkpoint.Deposit (
     depositIntentPreimage,
  )
 import Cardano.KERI.AID.Checkpoint.Wire (advanceAttestedSpendRedeemerData, freezeAttestedSpendRedeemerData)
-import Cardano.KERI.AID.E2E.Datum (mkInlineDatum, rawInlineData)
 import Cardano.KERI.Deployment.AdvanceAttestationScripts (AdvanceAttestation (..))
 import Cardano.KERI.Deployment.AdvanceVectors (
     JanuaryExpectation (..),
@@ -69,16 +68,9 @@ import Cardano.KERI.Deployment.Registry (
  )
 import Cardano.KERI.Deployment.Registry.Transaction.Balance (tokenValue)
 import Cardano.KERI.Deployment.Registry.Transaction.Checkpoint (AttestedReferences (..), CheckpointMove (..), advanceAttested, freezeAttested, premiumOutputMinimum)
-import Cardano.KERI.Deployment.Registry.Transaction.Types (Payer (..), RegistryDeployment (..), RegistryTransactionError (..), checkpointAddress, outputReferenceOf, statePolicyId)
+import Cardano.KERI.Deployment.Registry.Transaction.Types (Payer (..), RegistryDeployment (..), RegistryTransactionError (..), activeTokenName, checkpointAddress, outputReferenceOf, scriptOfProgram, statePolicyId)
 import Cardano.KERI.Deployment.RegistryTransactionsSpec (built, terms, txIn, walletAddress, walletOf)
-import Cardano.KERI.Deployment.Script (
-    CheckpointTerms (..),
-    ScriptArtifact (..),
-    blueprintIsAttested,
-    loadBlueprint,
-    mkCageScript,
-    scriptHashBytes,
- )
+import Cardano.KERI.Deployment.Script (CheckpointTerms (..), ScriptArtifact (..), blueprintIsAttested, loadBlueprint)
 import Cardano.Ledger.Address (Addr, Withdrawals (..))
 import Cardano.Ledger.Alonzo.PParams (ppMaxTxExUnitsL)
 import Cardano.Ledger.Alonzo.TxWits (Redeemers (..))
@@ -108,6 +100,8 @@ import Data.Sequence.Strict qualified as StrictSeq
 import Data.Set qualified as Set
 import Lens.Micro ((%~), (&), (.~), (^.))
 import PlutusCore.Data qualified as PLC
+import Singular.Registry.TxBuilder.Internal (mkInlineDatum, scriptHashBytes)
+import Singular.State.Assemble (inlineDatumOf)
 import System.Environment (getEnv)
 import Test.Hspec (Spec, describe, expectationFailure, it, shouldBe, shouldSatisfy)
 
@@ -145,7 +139,7 @@ worldWith vector registryTerms = do
         carrying n program =
             ( txIn n
             , mkBasicTxOut (payerAddress owner) (MaryValue (Coin 20_000_000) mempty)
-                & referenceScriptTxOutL .~ SJust (mkCageScript program)
+                & referenceScriptTxOutL .~ SJust (scriptOfProgram program)
             )
     seeds <- loadSeeds
     params <- parameters
@@ -483,7 +477,7 @@ spec = describe "#576 the checkpoint's moves of the attested generation, evaluat
                 accepts (answers w move tx) `shouldBe` True
                 case toList (tx ^. bodyTxL . outputsTxBodyL) of
                     successor : _ -> do
-                        rawInlineData successor `shouldBe` Just (vectorNew v)
+                        inlineDatumOf successor `shouldBe` Just (vectorNew v)
                         nextCommitment (vectorNew v) `shouldBe` Just (expectedNextKeys expected, expectedNextThreshold expected)
                     [] -> fail "the transaction has no output"
                 -- the predecessor's commitments are what the signed inception declared
@@ -647,7 +641,7 @@ spec = describe "#576 the checkpoint's moves of the attested generation, evaluat
     unCoinOf (Coin c) = c
     withFirst f = StrictSeq.fromList . (\case o : rest -> f o : rest; [] -> []) . toList
     firstDatum t = case toList (t ^. bodyTxL . outputsTxBodyL) of
-        o : _ -> rawInlineData o
+        o : _ -> inlineDatumOf o
         [] -> Nothing
     unfrozenFlag = \case
         PLC.Constr 1 [PLC.Constr 0 fields] -> PLC.Constr 1 [PLC.Constr 0 [if i == (4 :: Int) then PLC.Constr 0 [] else f | (i, f) <- zip [0 ..] fields]]
@@ -662,7 +656,7 @@ spec = describe "#576 the checkpoint's moves of the attested generation, evaluat
 -- | The shape of a transaction a builder wrote for a move: the mint, the references, the outputs and no withdrawal.
 shape :: World -> CheckpointMove -> PLC.Data -> Integer -> ConwayTx -> IO ()
 shape w move expectedSpend expectedPayment tx = do
-    spentDatum <- maybe (fail "the spent output holds no inline datum") pure (rawInlineData (snd (moveSpent move)))
+    spentDatum <- maybe (fail "the spent output holds no inline datum") pure (inlineDatumOf (snd (moveSpent move)))
     let deployment = worldDeployment w
         MultiAsset minted = mintOf tx
         checkpointHashBytes = scriptHashBytes (artifactScriptHash (scriptsCheckpoint (deploymentScripts deployment)))
@@ -699,7 +693,7 @@ shape w move expectedSpend expectedPayment tx = do
     case toList (tx ^. bodyTxL . outputsTxBodyL) of
         successor : payment : _ -> do
             (successor ^. addrTxOutL) `shouldBe` checkpointAddress deployment
-            rawInlineData successor `shouldBe` Just (moveSuccessor move)
+            inlineDatumOf successor `shouldBe` Just (moveSuccessor move)
             assetsOfOutput successor `shouldBe` assetsOfOutput (snd (moveSpent move))
             -- the payment is the second output: to the recipient asked for, of the amount asked for, nothing else, and
             -- not to the payer

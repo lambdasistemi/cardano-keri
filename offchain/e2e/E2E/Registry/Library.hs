@@ -20,16 +20,16 @@ module E2E.Registry.Library (
     bookingMinted,
 ) where
 
-import Cardano.KERI.AID.Application (ApplicationParameters (..), RegistrationData (..), stateDatumData)
+import Cardano.KERI.AID.Application (ApplicationParameters (..), RegistrationData (..))
 import Cardano.KERI.AID.Checkpoint.Datum (CheckpointDatum (..))
 import Cardano.KERI.AID.Checkpoint.FreezeBond (Role (..))
-import Cardano.KERI.AID.E2E.Datum (extractDatum, rawInlineData)
+import Cardano.KERI.AID.E2E.Datum (extractDatum)
 import Cardano.KERI.AID.E2E.FoldGuard (FoldRefusal (..))
+import Cardano.KERI.AID.E2E.RegistrationFold (registryProof, registryRootOf)
 import Cardano.KERI.AID.E2E.Rejection (consumedInputAlone, refuseExpiryBeside)
 import Cardano.KERI.Deployment.KEL (InceptionExport (..))
 import Cardano.KERI.Deployment.Registry (RegistryTerms (..))
 import Cardano.KERI.Deployment.Registry.Transaction.Balance (mintingIndex, tokenValue)
-import Cardano.KERI.Deployment.Registry.Transaction.Fold (registryProof, registryRootOf)
 import Cardano.KERI.Deployment.Registry.Transaction.Registration (Booking (..))
 import Cardano.KERI.Deployment.Registry.Transaction.Registration qualified as Tx
 import Cardano.KERI.Deployment.Registry.Transaction.Return qualified as Tx
@@ -65,6 +65,8 @@ import E2E.Checkpoint.Builders
 import E2E.Checkpoint.Devnet
 import E2E.Checkpoint.Scenarios
 import Lens.Micro ((^.))
+import Singular.State.Assemble (inlineDatumOf)
+import Singular.State.Records (stateDatum)
 
 consumerParty :: Party
 consumerParty = Party consumerAddress consumerKey
@@ -182,7 +184,7 @@ registryJourney env = do
     unless (extractDatum checkpointOut == Just (V2 (checkpointFacts checkpoint))) $
         fail "the delivered checkpoint does not carry the initial datum of the request"
     (_, stateAfter) <- currentState env
-    unless (rawInlineData stateAfter == Just (stateDatumData (snd (registryProof [] [] key)))) $
+    unless (inlineDatumOf stateAfter == Just (stateDatum (snd (registryProof [] [] key)))) $
         fail "the registry's root is not the root of the one registered key"
     dbg ("delivered checkpoint " <> show checkpointIn)
     -- a second identity, booked and left unfolded
@@ -324,7 +326,7 @@ duplicateRegistrationJourney env (heldIn, heldOut) heldKey fixture = do
     unless (upperPosixMs (bookingValidity firstBooking) < lowerPosixMs firstValidity) $
         fail "the first fold did not come after its booking"
     (_, stateAfter) <- currentState env
-    let rootAfter = stateDatumData (registryRoot [heldKey, newKey])
+    let rootAfter = stateDatum (registryRoot [heldKey, newKey])
         unchangedAfter what = do
             -- both checkpoints and the registry's root are as the first fold left them
             held <-
@@ -336,9 +338,9 @@ duplicateRegistrationJourney env (heldIn, heldOut) heldKey fixture = do
                 )
                 $ fail ("a checkpoint changed after " <> what)
             (_, stateNow) <- currentState env
-            unless (rawInlineData stateNow == Just rootAfter) $
+            unless (inlineDatumOf stateNow == Just rootAfter) $
                 fail ("the registry's root changed after " <> what)
-    unless (rawInlineData stateAfter == Just rootAfter) $
+    unless (inlineDatumOf stateAfter == Just rootAfter) $
         fail "the registry's root is not the root of its two keys"
     -- the second fold, built against the state the first consumed, is refused by the ledger
     retryExpired "second fold against a consumed state" $ do

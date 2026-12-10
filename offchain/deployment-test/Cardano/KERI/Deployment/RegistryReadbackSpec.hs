@@ -40,12 +40,11 @@ module Cardano.KERI.Deployment.RegistryReadbackSpec (
     rows,
 ) where
 
-import Cardano.KERI.AID.Application (OutputReference (..), RegistrationData (..), activeTokenName)
+import Cardano.KERI.AID.Application (OutputReference (..), RegistrationData (..))
 import Cardano.KERI.AID.Application.StateTemplate (stateTemplate)
 import Cardano.KERI.AID.Checkpoint.Datum (CheckpointDatum (..), CheckpointDatumV2 (..), KeyMaterial (..), checkpointDatumFromData, checkpointDatumToData)
 import Cardano.KERI.AID.Checkpoint.Deposit (BondOption (..))
 import Cardano.KERI.AID.Checkpoint.Wire (advanceAttestedSpendRedeemerData, advanceSpendRedeemerData, freezeAttestedSpendRedeemerData, freezeSpendRedeemerData, topUpSpendRedeemerData)
-import Cardano.KERI.AID.E2E.Datum (mkInlineDatum, rawInlineData)
 import Cardano.KERI.Deployment.KEL (InceptionExport (..), inceptionFromEvent)
 import Cardano.KERI.Deployment.ReferenceInception (Reference (..), loadReferences, pick, respell)
 import Cardano.KERI.Deployment.Registry (AttestedRegistry (..), RegistryScripts (..), deriveAttestedRegistryScripts)
@@ -64,25 +63,25 @@ import Cardano.KERI.Deployment.Registry.Readback (
     writerOf,
  )
 import Cardano.KERI.Deployment.Registry.Transaction.Registration (approval)
-import Cardano.KERI.Deployment.Registry.Transaction.Types (RegistryDeployment (..), applicationPolicyId, deploymentScripts, statePolicyId)
+import Cardano.KERI.Deployment.Registry.Transaction.Types (RegistryDeployment (..), activeTokenName, applicationPolicyId, deploymentScripts, statePolicyId)
 import Cardano.KERI.Deployment.RegistryBookingShapeSpec (
     Scenario (..),
     foldAt,
     scenarioOf,
  )
-import Cardano.KERI.Deployment.RegistryTransactionsSpec (deposit, load, outputAt, producedBy)
+import Cardano.KERI.Deployment.RegistryTransactionsSpec (deposit, load, outputAt, outputsOf, producedBy)
 import Cardano.KERI.Deployment.Script (loadBlueprint)
 import Cardano.Ledger.Alonzo.Scripts (AsIx (..), ExUnits (..))
 import Cardano.Ledger.Alonzo.TxWits (Redeemers (..))
 import Cardano.Ledger.Api.Scripts.Data (Data (..))
 import Cardano.Ledger.Api.Tx (mkBasicTx, txIdTx, witsTxL)
 import Cardano.Ledger.Api.Tx.Body (inputsTxBodyL, mkBasicTxBody, outputsTxBodyL)
-import Cardano.Ledger.Api.Tx.Out (TxOut, datumTxOutL)
+import Cardano.Ledger.Api.Tx.Out (TxOut, datumTxOutL, valueTxOutL)
 import Cardano.Ledger.Api.Tx.Wits (rdmrsTxWitsL)
 import Cardano.Ledger.BaseTypes (TxIx (..))
 import Cardano.Ledger.Conway (ConwayEra)
 import Cardano.Ledger.Conway.Scripts (ConwayPlutusPurpose (..))
-import Cardano.Ledger.Mary.Value (AssetName (..), PolicyID)
+import Cardano.Ledger.Mary.Value (AssetName (..), MaryValue (..), MultiAsset (..), PolicyID)
 import Cardano.Ledger.Plutus.Data (Datum (NoDatum))
 import Cardano.Ledger.TxIn (TxIn (..))
 import Cardano.Node.Client.Ledger (ConwayTx)
@@ -97,7 +96,7 @@ import Data.Sequence.Strict qualified as StrictSeq
 import Data.Set qualified as Set
 import Data.Text.Encoding qualified as TE
 import KERI.CESR (qb64Aid)
-import Lens.Micro ((%~), (&), (.~))
+import Lens.Micro ((%~), (&), (.~), (^.))
 import PlutusCore.Data qualified as PLC
 import Singular.Registry.Evidence (Evidenced (..), NoWitness, SessionBinding (..), SessionId (..))
 import Singular.Registry.LedgerProvider (
@@ -110,6 +109,8 @@ import Singular.Registry.LedgerProvider (
     ReadFailure (..),
     Session (..),
  )
+import Singular.Registry.TxBuilder.Internal (mkInlineDatum)
+import Singular.State.Assemble (inlineDatumOf)
 import System.Environment (getEnv)
 import Test.Hspec (Spec, describe, it, shouldBe, shouldReturn, shouldSatisfy)
 
@@ -137,12 +138,21 @@ worldAt shapes position = do
         record = scRecords s !! position
         registry = scRegistry s
         scripts = deploymentScripts registry
+        active = (statePolicyId registry, AssetName (SBS.toShort (activeTokenName (scriptsRegistry scripts) (requestKey record))))
+        -- Singular's fold does not put the holding first: it is the output that carries the key's active token
+        holdsActive :: TxOut ConwayEra -> Bool
+        holdsActive out =
+            let MaryValue _ (MultiAsset assets) = out ^. valueTxOutL
+             in (Map.lookup (fst active) assets >>= Map.lookup (snd active)) == Just 1
+    holdingIndex <- case [ix | (ix, out) <- zip [0 ..] (outputsOf foldTx), holdsActive out] of
+        [ix] -> pure ix
+        other -> fail ("not one output carrying the active token: " <> show (length other))
     pure
         World
             { wScenario = s
             , wBooking = historical booking []
             , wFold = historical foldTx [outputAt booking position]
-            , wHolding = outputAt foldTx 0
+            , wHolding = outputAt foldTx holdingIndex
             , wActive =
                 ( statePolicyId registry
                 , AssetName (SBS.toShort (activeTokenName (scriptsRegistry scripts) (requestKey record)))
@@ -408,6 +418,19 @@ spec = describe "the checkpoint of a booked identifier, read through a ledger pr
             deployment <- attestedOf w
             written <- writerOf deployment (providerOf [wHolding w] (shownBy w [] [wBooking w, wFold w])) "BKCapfR6Z1mAL_lV-NwtKhSlyZ0jvpf4ZBJ_-Tg0VaTw" (fst (wHolding w))
             written `shouldSatisfy` either (\case NoProducingTransaction _ -> True; _ -> False) (const False)
+        it "is the provider that is down, not a transaction that is missing, when the history of the active token cannot be given" $ do
+            w <- worldOf "case:B empty"
+            deployment <- attestedOf w
+            written <- writerOf deployment (providerOf [wHolding w] (\_ -> Left (HistoryReadFailure (BackendReadFailure "the provider is down")))) "BKCapfR6Z1mAL_lV-NwtKhSlyZ0jvpf4ZBJ_-Tg0VaTw" (fst (wHolding w))
+            written `shouldSatisfy` either (\case WriterProviderDown _ -> True; _ -> False) (const False)
+        it "is the provider that is down, not a transaction that is missing, when the history of the booking cannot be given" $ do
+            w <- worldOf "case:B empty"
+            deployment <- attestedOf w
+            let shown asset
+                    | asset == wApproval w = Left (HistoryReadFailure (BackendReadFailure "the provider is down"))
+                    | otherwise = shownBy w [wFold w] [] asset
+            written <- writerOf deployment (providerOf [wHolding w] shown) "BKCapfR6Z1mAL_lV-NwtKhSlyZ0jvpf4ZBJ_-Tg0VaTw" (fst (wHolding w))
+            written `shouldSatisfy` either (\case WriterProviderDown _ -> True; _ -> False) (const False)
         it "names the missing evidence when an advance does not carry the signed bytes of its rotation" $ do
             (w, shown, latest) <- movedWorld [advanceTo Attested 1]
             deployment <- attestedOf w
@@ -480,8 +503,8 @@ spec = describe "the checkpoint of a booked identifier, read through a ledger pr
                         else shownBy w [wFold w] [] asset
             )
             ( \case
-                Left (AtBookingTransaction, ProviderRefused AtBookingTransaction _) -> pure ()
-                other -> fail ("a refused history of the approval was expected: " <> show other)
+                Left (AtBookingTransaction, ProviderUnreachable AtBookingTransaction _) -> pure ()
+                other -> fail ("an unreachable provider was expected for the history of the approval: " <> show other)
             )
     describe "the evidence is not one complete inception" $ do
         it "names the evidence of the booking, not the signed identifier, and supplies no digest" $ do
@@ -585,7 +608,7 @@ topsUp = Move (Just (topUpAction 5)) (Edit (\l -> l{lvToppedUp = True}))
 movedWorld :: [Move] -> IO (World, [HistoricalTransaction], (TxIn, TxOut ConwayEra))
 movedWorld moves = do
     w <- worldOf "case:B empty"
-    let baseLive = case rawInlineData (snd (wHolding w)) >>= checkpointDatumFromData of
+    let baseLive = case inlineDatumOf (snd (wHolding w)) >>= checkpointDatumFromData of
             Just (V2 live@Live{}) -> live
             _ -> error "the fold leaves a live datum"
         step (acc, spent) move =
@@ -602,7 +625,7 @@ movedTx base (Move action leaves) (ref, out) =
     mkBasicTx (mkBasicTxBody & inputsTxBodyL .~ Set.singleton ref & outputsTxBodyL .~ StrictSeq.fromList [moved])
         & witsTxL . rdmrsTxWitsL .~ Redeemers (maybe Map.empty (\a -> Map.singleton (ConwaySpending (AsIx 0)) (Data a, ExUnits 0 0)) action)
   where
-    moved = case (leaves, rawInlineData out >>= checkpointDatumFromData) of
+    moved = case (leaves, inlineDatumOf out >>= checkpointDatumFromData) of
         (Edit change, Just (V2 live@Live{})) -> out & datumTxOutL .~ mkInlineDatum (checkpointDatumToData (V2 (change live)))
         (Edit change, _) -> out & datumTxOutL .~ mkInlineDatum (checkpointDatumToData (V2 (change base)))
         (Absent, _) -> out & datumTxOutL .~ NoDatum

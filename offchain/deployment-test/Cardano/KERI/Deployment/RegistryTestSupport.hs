@@ -1,3 +1,4 @@
+{-# LANGUAGE LambdaCase #-}
 {-# LANGUAGE OverloadedStrings #-}
 
 {- |
@@ -13,30 +14,69 @@ module Cardano.KERI.Deployment.RegistryTestSupport (
     testProvider,
     testKeyFile,
     testPayer,
-    koiosStyle,
+    seedName,
+    seedInputOf,
+    Reached (..),
+    Scripted,
+    scriptedWriter,
+    scriptedFoldWriter,
+    scriptedDeployWriter,
+    settleByScript,
+    receiptField,
+    receiptList,
 ) where
 
 import Cardano.Crypto.DSIGN (Ed25519DSIGN, SignKeyDSIGN)
 import Cardano.Crypto.DSIGN.Class (rawDeserialiseSignKeyDSIGN, rawSerialiseSignKeyDSIGN)
-import Cardano.KERI.Deployment.Koios.RegistryRuntime (KoiosAccess (..))
-import Cardano.KERI.Deployment.NodeSocketRuntime (KeySource (..), NodeAccess (..), RegistryOpener)
-import Cardano.KERI.Deployment.Registry.Provider (Openers (..))
-import Data.Aeson (Value, encode, object, (.=))
+import Cardano.KERI.AID.Application (OutputReference)
+import Cardano.KERI.Deployment.Koios.RegistryRuntime (KoiosOpened (..))
+import Cardano.KERI.Deployment.Registry (seedInput, stateTokenName)
+import Cardano.KERI.Deployment.Registry.Chain (RegistryRuntime (..))
+import Cardano.KERI.Deployment.Registry.Command.Common (RegistryWriter)
+import Cardano.KERI.Deployment.Registry.KeySource (OpenedSigner (..))
+import Cardano.KERI.Deployment.Registry.Write (DeployRun (..), DeployWriter)
+import Cardano.KERI.Deployment.TransactionRuntime (TransactionRuntime (..), renderTransactionId, transactionId)
+import Cardano.Ledger.Address (Addr)
+import Cardano.Ledger.TxIn (TxIn)
+import Cardano.Node.Client.Ledger (ConwayTx)
+import Cardano.Node.Client.Submitter (SubmitResult (..))
+import Control.Exception (SomeAsyncException, SomeException, fromException, throwIO, try)
+import Data.Aeson (Value (..), decode, encode, object, (.=))
+import Data.Aeson.Key qualified as Key
+import Data.Aeson.KeyMap qualified as KeyMap
 import Data.ByteArray.Encoding (Base (Base16), convertToBase)
+import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
 import Data.ByteString.Char8 qualified as B8
 import Data.ByteString.Lazy qualified as BL
+import Data.Foldable (toList)
+import Data.IORef (newIORef, readIORef, writeIORef)
 import Data.Maybe (fromJust)
 import Data.Text (Text)
 import Data.Text qualified as T
-import Singular.CLI.FlagGroup (OpenedVault (..), Signer (..))
+import Data.Text.Encoding (decodeUtf8With, encodeUtf8)
+import Data.Text.Encoding.Error (lenientDecode)
+import Singular.CLI.Failure (failWith)
+import Singular.CLI.FlagGroup (Signer (..))
+import Singular.CLI.Live (receipt)
+import Singular.CLI.Receipt (OutcomeClass (..))
+import Singular.Registry.LedgerProvider (Asset)
 import Singular.Registry.ProviderSettings (ProviderSettings (..))
-import Singular.Registry.Wallet (Wallet (..), bech32Address, walletFromSignKey, walletSignKey)
+import Singular.Registry.Wallet (Wallet (..), bech32Address, walletFromSignKey)
 import System.Directory (getTemporaryDirectory)
 import System.FilePath ((</>))
 import System.IO.Unsafe (unsafePerformIO)
 
--- | Provider settings of a network magic: a Koios URL no command connects to in these specs.
+{- | Provider settings of a network magic: a Koios URL no command connects to in these specs.
+| The name of the state token of the registry a seed creates, for a seed a test knows to be an output.
+-}
+seedName :: OutputReference -> ByteString
+seedName seed = either (error . ("the seed of a test registry: " <>)) id (stateTokenName seed)
+
+-- | The ledger input a test registry's seed names.
+seedInputOf :: OutputReference -> TxIn
+seedInputOf seed = either (error . ("the seed of a test registry: " <>)) id (seedInput seed)
+
 testProvider :: Int -> ProviderSettings
 testProvider magic =
     ProviderSettings
@@ -74,32 +114,99 @@ testKeyFile = unsafePerformIO $ do
     pure path
 {-# NOINLINE testKeyFile #-}
 
-{- | A scripted opener of a simulated chain, presented as the Koios opener the commands take: what it is handed is the node-style
-access the specs always scripted against, made from the Koios access the command built. The node field and the fold field of
-the openers are never reached.
--}
-koiosStyle :: RegistryOpener -> Openers
-koiosStyle open =
-    Openers
-        { openersNode = \_ _ -> fail "a node-socket opener was reached: the registry commands run on Koios"
-        , openersKoios = open . nodeAccessOf
-        , openersKoiosFold = \_ _ -> fail "the fold opener was not scripted by this spec"
-        }
-
-nodeAccessOf :: KoiosAccess -> NodeAccess
-nodeAccessOf access =
-    NodeAccess
-        { naNetworkMagic = koiosNetworkMagic access
-        , naNodeSocket = ""
-        , naFundingAddress = koiosFundingAddress access
-        , naSigningKey = case koiosSigningKey access of
-            SignerKeyFile path -> KeyFile path
-            SignerVaultOpened (OpenedVault wallet) -> KeyEnvelope (envelopeOfKey (walletSignKey wallet))
-            _ -> KeyFile ""
-        , naTimeoutSeconds = 600
-        , naNetworkTime = koiosNetworkTime access
-        }
-
 -- | The address of the spec payer on the test magic 42: the payer a command derives from 'testKeyFile'.
 testPayer :: Text
 testPayer = T.pack (bech32Address (walletAddr (walletFromSignKey 42 payerKey)))
+
+-- | What a scripted write was handed by the command: the command's name, the signer as it was opened, the provider, the payer's address, the confirmation time and the registry's token.
+data Reached = Reached
+    { reachedCommand :: Text
+    , reachedSigner :: Signer
+    , reachedProvider :: ProviderSettings
+    , reachedPayer :: Text
+    , reachedTimeout :: Maybe Int
+    , reachedToken :: Asset
+    }
+    deriving stock (Eq, Show)
+
+{- | How a spec hands a command a chain: what the write was handed, and the use the command makes of the runtime and the paying address it is given. The shape the specs
+scripted their openers in, now taken by 'scriptedWriter' and not by a command.
+-}
+type Scripted = Reached -> ((RegistryRuntime, Addr) -> IO ()) -> IO ()
+
+{- | The way a transaction leaves a scripted write: signed, handed over and observed through the transactions of the runtime the spec gives, as a write of the registry does through
+Singular's submit core. A transaction the chain refuses is a ledger refusal, worded as that core words it (journalledSubmit: the step, "refused by the node", the reason). A transaction the node took whose observation then fails is named as accepted and left unresolved, never resubmitted, in the class that core gives it.
+-}
+settleByScript :: TransactionRuntime IO -> Text -> ConwayTx -> IO ConwayTx
+settleByScript transactions name tx = do
+    signed <- trSign transactions tx >>= either (failWith ClientRefusal . ("signing-refused: " <>) . show) pure
+    submitted <- trSubmit transactions signed
+    case submitted of
+        Rejected reason -> failWith LedgerRefusal (T.unpack name <> " refused by the node: " <> show (decodeUtf8With lenientDecode reason))
+        Submitted _ ->
+            try @SomeException (trObserve transactions (transactionId signed)) >>= \case
+                Right () -> pure signed
+                Left failure
+                    | Just (cancellation :: SomeAsyncException) <- fromException failure -> throwIO cancellation
+                    | otherwise ->
+                        -- as Singular's submit core words an accepted transaction whose confirmation wait failed: named, journalled unresolved, never resubmitted
+                        failWith Partial (T.unpack (renderTransactionId (transactionId signed)) <> " was accepted by the node, but waiting for its confirmation failed (" <> show failure <> "); it is journalled unresolved and never resubmitted")
+
+{- | Singular's write as a test gives it to a command: the body runs over the runtime the script gives, whose transactions leave through 'settleByScript', and the receipt is made, printed
+and exited with by Singular's own @finish@, from the failure or the fields the body gives, as the packaged write does. A script that does not run the use leaves the command at once, as a
+write whose provider could not be opened does not reach the body.
+-}
+scriptedWriter :: Scripted -> RegistryWriter
+scriptedWriter script = scriptedFoldWriter (\reached use -> script reached (\(runtime, payer) -> use (withoutSession runtime) payer))
+  where
+    withoutSession runtime =
+        KoiosOpened
+            { openedRuntime = runtime
+            , openedAcquire = \_ -> fail "a session was acquired"
+            }
+
+-- | The same for a command that reads the chain as a session too: the script gives the whole 'KoiosOpened'.
+scriptedFoldWriter :: (Reached -> (KoiosOpened -> Addr -> IO ()) -> IO ()) -> RegistryWriter
+scriptedFoldWriter script _tracer command opened provider confirmTimeout token body = do
+    answered <- newIORef Nothing
+    script (Reached command (openedSigner opened) provider (openedPayer opened) confirmTimeout token) $ \koios payer -> do
+        let settling = (openedRuntime koios){rtSettle = settleByScript (rtTransactions (openedRuntime koios))}
+            -- a run signed by an external signer stages its transactions and sends none
+            staged = case openedSigner opened of
+                SignerExternal{} -> True
+                _ -> False
+        fields <- body staged koios{openedRuntime = settling} settling payer
+        writeIORef answered (Just (receipt command Success fields))
+    -- a script that does not run the use leaves the command at once, as a write whose provider could not be opened does not reach the body
+    readIORef answered >>= maybe (pure (receipt command Success [])) pure
+
+{- | The write of a deployment as a test gives it: the body runs over the runtime the script gives, unstaged, with nothing to reconcile. What the body answers is what the command prints. A
+script that does not run the use ends the command with a refusal that says so.
+-}
+scriptedDeployWriter :: Scripted -> DeployWriter
+scriptedDeployWriter script _tracer opened provider confirmTimeout token body = do
+    answered <- newIORef Nothing
+    script (Reached "registry deploy" (openedSigner opened) provider (openedPayer opened) confirmTimeout token) $ \(runtime, payer) -> do
+        let settling = runtime{rtSettle = settleByScript (rtTransactions runtime)}
+        body DeployRun{deployStaged = False, deployReconciled = Null, deployRuntime = settling, deployPayer = payer}
+            >>= writeIORef answered . Just
+    readIORef answered >>= maybe (failWith ClientRefusal "the script did not run the deployment") pure
+
+{- | The text a receipt printed gives under a label at its top: what a command that ends in Singular's receipt says of one value it made, as the labelled lines of the retired
+report said it.
+-}
+receiptField :: String -> String -> Maybe String
+receiptField label printed = case decode (BL.fromStrict (encodeUtf8 (T.pack printed))) of
+    Just (Object fields) | Just (String text) <- KeyMap.lookup (Key.fromString label) fields -> Just (T.unpack text)
+    _ -> Nothing
+
+-- | The texts a receipt printed gives under a label at its top, for a field that is a list of texts; none when any entry is not text.
+receiptList :: String -> String -> Maybe [String]
+receiptList label printed = case decode (BL.fromStrict (encodeUtf8 (T.pack printed))) of
+    Just (Object fields) | Just (Array items) <- KeyMap.lookup (Key.fromString label) fields -> traverse textOf (toList items)
+    _ -> Nothing
+  where
+    -- an entry that is not text refuses the whole list: a receipt with an extra null is not the receipt asked for
+    textOf = \case
+        String text -> Just (T.unpack text)
+        _ -> Nothing

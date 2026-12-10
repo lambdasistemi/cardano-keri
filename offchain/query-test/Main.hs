@@ -3,7 +3,7 @@ Module      : Main
 Description : Focused #257 chain-query algebra proof runner
 
 Runs the complete #257 focused proof: operation surface, the interpreter
-semantics, settlement, Koios extended-response self-resolution
+semantics, settlement
 and registration wiring. The
 explicit example-count floor turns Hspec's otherwise-successful
 zero-selection result into a failure, so a stale matcher or an omitted spec
@@ -12,7 +12,6 @@ cannot satisfy the gate.
 module Main (main) where
 
 import Cardano.KERI.ChainQuery.InterpreterSpec qualified as InterpreterSpec
-import Cardano.KERI.ChainQuery.Koios.DecodeSpec qualified as KoiosDecodeSpec
 import Cardano.KERI.ChainQuery.ProgramSpec qualified as ProgramSpec
 import Cardano.KERI.ChainQuery.RegistrationWiringSpec qualified as RegistrationWiringSpec
 import Cardano.KERI.ChainQuery.SettlementSpec qualified as SettlementSpec
@@ -40,5 +39,4 @@ spec = do
     ProgramSpec.spec
     InterpreterSpec.spec
     SettlementSpec.spec
-    KoiosDecodeSpec.spec
     RegistrationWiringSpec.spec

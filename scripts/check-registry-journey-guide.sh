@@ -123,7 +123,7 @@ while IFS= read -r line; do
   elif [[ $line == *'"$ckeri" checkpoint'* ]]; then
     [[ $st_rc -eq 1 && $st_out == *"blueprint-unreadable"* ]] || { problems=$((problems + 1)); printf '     new: not the expected downstream refusal (blueprint-unreadable): exit %s: %s\n' "$st_rc" "$(printf '%s' "$st_out" | head -c 200 | tr '\n' ' ')"; }
   else
-    [[ $st_rc -eq 1 && $st_out == *"before any transaction: cannot read the vault file"* ]] || { problems=$((problems + 1)); printf '     new: not the expected downstream refusal (missing vault): exit %s: %s\n' "$st_rc" "$(printf '%s' "$st_out" | head -c 200 | tr '\n' ' ')"; }
+    [[ $st_rc -eq 10 && $st_out == *"before any transaction: cannot read the vault file"* ]] || { problems=$((problems + 1)); printf '     new: not the expected downstream refusal (missing vault): exit %s: %s\n' "$st_rc" "$(printf '%s' "$st_out" | head -c 200 | tr '\n' ' ')"; }
   fi
 done <"$work/new.statements"
 [[ $n -ge 6 && $problems -eq 0 ]]
@@ -133,7 +133,7 @@ run_statement new "$fold_line --release-identity $work/release.json"
 [[ $st_calls -eq 1 && $st_rc -eq 2 && $st_out == *"--release-identity is not a flag ckeri reads"* ]]
 check "CONTROL: the guide's fold with a retired flag appended REACHES the same packaged reader and exits 2: '--release-identity is not a flag ckeri reads'" $?
 run_statement new "$fold_line"
-[[ $st_calls -eq 1 && $st_rc -eq 1 && $st_out == *"registry fold refused by the command, before any transaction: cannot read the vault file $work/bob.vault"* ]]
+[[ $st_calls -eq 1 && $st_rc -eq 10 && $st_out == *"registry fold refused by the command, before any transaction: cannot read the vault file $work/bob.vault"* ]]
 check "the guide's fold, as written (it names no --pending), reaches the packaged fold and stops at the expected missing-Bob-vault refusal before any transaction" $?
 if [[ -n $old_guide ]]; then
   statement_files "$old_guide" old
@@ -227,7 +227,7 @@ check "no retired flag reaches the fold or the registration" $?
 mapfile -t fold_argv <"$work/fold.args"
 packaged_out=$(cd "$work" && "$ckeri_bin" "${fold_argv[@]}" 3</dev/null 2>&1)
 packaged_rc=$?
-[[ ${#fold_argv[@]} -gt 4 && $packaged_rc -eq 1 && $packaged_out == *"registry fold refused by the command, before any transaction: cannot read the vault file $work/bob.vault"* ]]
+[[ ${#fold_argv[@]} -gt 4 && $packaged_rc -eq 10 && $packaged_out == *"registry fold refused by the command, before any transaction: cannot read the vault file $work/bob.vault"* ]]
 check "the fold arguments the replay captured, handed to the packaged ckeri, reach its reader and stop at the missing Bob vault before any transaction" $?
 # the successor reference of the closing read differs from the advance receipt's: the replay fails AT the closing block
 replay "$guide" mismatch differs

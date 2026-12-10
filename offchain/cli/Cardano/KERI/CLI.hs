@@ -31,9 +31,9 @@ import Cardano.KERI.Deployment.Registry.Command.Deploy (
  )
 import Cardano.KERI.Deployment.Registry.Command.Fold (RegistryFoldSettings, runRegistryFold)
 import Cardano.KERI.Deployment.Registry.Command.Line (
-    RegistryLine,
+    RegistryRequest (..),
     RegistrySettings (..),
-    readRegistryLineIn,
+    readRegistryRequestIn,
     refusalExit,
     refusalLines,
     registrySettingsOf,
@@ -62,6 +62,8 @@ data Instructions
     | RegistryAdvance !RegistryAdvanceSettings
     | RegistryFold !RegistryFoldSettings
     | RegistryReturn !RegistryReturnSettings
+    | -- | the page a registry request for help or for the version asks for, printed as it stands
+      RegistryHelp !String
 
 instance Opt.HasParser Instructions where
     settingsParser =
@@ -102,6 +104,7 @@ runInstructionsWith opener resolver = \case
     RegistryAdvance settings -> runRegistryAdvance settings
     RegistryFold settings -> runRegistryFold settings
     RegistryReturn settings -> runRegistryReturn settings
+    RegistryHelp page -> putStr page
 
 {- | The registry is read through the ledger provider, by the identifier as
 signed. Both entry points, @status@ and @checkpoint@, come here. A line that
@@ -128,8 +131,8 @@ parseInstructionsFor :: [String] -> IO (Either (NonEmpty ParseError) Instruction
 parseInstructionsFor args = case args of
     "registry" : _ -> do
         environment <- getEnvironment
-        line <- readRegistryLineIn environment args
-        pure (registryInstructions args line)
+        request <- readRegistryRequestIn environment args
+        pure (registryInstructions args request)
     _ -> do
         environment <- getEnvironment
         shared <- sharedReadArgs args
@@ -158,10 +161,14 @@ sharedReadArgs args = do
         Right readArgs -> Right readArgs
 
 -- | A registry command line, read by the shared reader: the command's settings, or the refusal as the reader prints it.
-registryInstructions :: [String] -> Either CLIError RegistryLine -> Either (NonEmpty ParseError) Instructions
-registryInstructions args line = case line >>= registrySettingsOf of
-    Left err -> Left (ParseError Nothing (ParseErrorCheckFailed False (intercalate "\n" (refusalLines args err))) :| [])
-    Right settings -> Right $ case settings of
+registryInstructions :: [String] -> Either CLIError RegistryRequest -> Either (NonEmpty ParseError) Instructions
+registryInstructions args request = case request of
+    Left err -> refused err
+    Right (AskedHelp page) -> Right (RegistryHelp page)
+    Right (RunLine line) -> either refused (Right . instructionOf) (registrySettingsOf line)
+  where
+    refused err = Left (ParseError Nothing (ParseErrorCheckFailed False (intercalate "\n" (refusalLines args err))) :| [])
+    instructionOf = \case
         DeploySettingsOf s -> RegistryDeploy s
         RegisterSettingsOf s -> RegistryRegister s
         AdvanceSettingsOf s -> RegistryAdvance s

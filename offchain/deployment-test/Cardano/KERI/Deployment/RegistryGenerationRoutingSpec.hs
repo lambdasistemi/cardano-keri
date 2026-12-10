@@ -17,13 +17,13 @@ answers through the real derivation (no resolver stands for the generation):
 module Cardano.KERI.Deployment.RegistryGenerationRoutingSpec (spec) where
 
 import Cardano.KERI.Deployment.Registry.Command.Common (resolverOverAccess)
-import Cardano.KERI.Deployment.RegistryDerivationSpec (Ran (..), commands)
+import Cardano.KERI.Deployment.RegistryDerivationSpec (Ran (..), commands, ranSaid)
 import Cardano.KERI.Deployment.RegistryTokenFixture (releaseWorld, worldDerivationAccess)
 import Control.Exception (bracket)
 import Control.Monad (forM_)
 import Data.List (isInfixOf)
+import Singular.CLI.Receipt (OutcomeClass (..), exitCodeOf)
 import System.Environment (getEnv, lookupEnv, setEnv, unsetEnv)
-import System.Exit (ExitCode (..))
 import Test.Hspec
 
 -- | The variable the retired fallback read: the commands must not read it, whatever it holds.
@@ -60,8 +60,8 @@ spec = describe "the generation of a registry is the chain's" $
                         chain <- worldDerivationAccess world
                         own <- getEnv (genOwn generation)
                         run (resolverOverAccess chain) world own
-                    (variable, "registry-predates-attestation" `isInfixOf` ranErr ran) `shouldBe` (variable, False)
-                    (variable, retired `isInfixOf` ranErr ran) `shouldBe` (variable, False)
+                    (variable, "registry-predates-attestation" `isInfixOf` ranSaid ran) `shouldBe` (variable, False)
+                    (variable, retired `isInfixOf` ranSaid ran) `shouldBe` (variable, False)
                     (variable, ranOpened ran) `shouldBe` (variable, 1)
             it ("a registry of the " <> genName generation <> " generation over the other generation's blueprint is refused by name, and the retired variable does not rescue it") $
                 forM_ [False, True] $ \rescue -> do
@@ -72,6 +72,6 @@ spec = describe "the generation of a registry is the chain's" $
                         own <- getEnv (genOwn generation)
                         -- the variable names the blueprint the registry does derive from: the rescue the earlier commands performed
                         withRetiredVariable (if rescue then Just own else Nothing) (run (resolverOverAccess chain) world other)
-                    (rescue, ranCode ran) `shouldBe` (rescue, ExitFailure 1)
-                    (rescue, "registry-predates-attestation" `isInfixOf` ranErr ran) `shouldBe` (rescue, True)
+                    (rescue, ranCode ran) `shouldBe` (rescue, exitCodeOf ClientRefusal)
+                    (rescue, "registry-predates-attestation" `isInfixOf` ranSaid ran) `shouldBe` (rescue, True)
                     (rescue, ranOpened ran) `shouldBe` (rescue, 0)

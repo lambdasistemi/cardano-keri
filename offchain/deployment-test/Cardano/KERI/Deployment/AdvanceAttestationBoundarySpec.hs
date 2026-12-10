@@ -29,13 +29,7 @@ thing, for each of the three programs:
 -}
 module Cardano.KERI.Deployment.AdvanceAttestationBoundarySpec (spec) where
 
-import Cardano.KERI.AID.Application (
-    ApplicationParameters (..),
-    Credential (..),
-    OutputReference (..),
-    RegistryIdentity (..),
-    activeTokenName,
- )
+import Cardano.KERI.AID.Application (ApplicationParameters (..), Credential (..), OutputReference (..), RegistryIdentity (..))
 import Cardano.KERI.AID.Application.StateTemplate (stateTemplate)
 import Cardano.KERI.AID.Checkpoint.AdvanceAttestation (
     advanceAttestationName,
@@ -83,16 +77,9 @@ import Cardano.KERI.Deployment.Registry (
     RegistryTerms (..),
     deriveRegistryScripts,
  )
+import Cardano.KERI.Deployment.Registry.Transaction.Types (activeTokenName)
 import Cardano.KERI.Deployment.RegistryFixture (fixtureApplicationPolicy, fixtureRegistry)
-import Cardano.KERI.Deployment.Script (
-    CheckpointTerms (..),
-    ScriptArtifact (..),
-    attestedBlueprintRefusal,
-    blueprintIsAttested,
-    deriveV1Scripts,
-    loadBlueprint,
-    scriptHashBytes,
- )
+import Cardano.KERI.Deployment.Script (CheckpointTerms (..), ScriptArtifact (..), attestedBlueprintRefusal, blueprintIsAttested, deriveV1Scripts, loadBlueprint)
 import Crypto.Hash (Digest, SHA256, hash)
 import Data.Aeson (Value (..), eitherDecodeFileStrict)
 import Data.ByteArray.Encoding (Base (Base16), convertToBase)
@@ -108,6 +95,7 @@ import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Paths_cardano_keri (getDataFileName)
 import PlutusCore.Data (Data (..))
+import Singular.Registry.TxBuilder.Internal (scriptHashBytes)
 import System.Environment (getEnv)
 import Test.Hspec (Spec, describe, it, shouldBe, shouldSatisfy)
 

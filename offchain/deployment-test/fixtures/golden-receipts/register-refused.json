@@ -1,0 +1,9 @@
+{
+    "exit": 10,
+    "receipt": {
+        "command": "registry register",
+        "outcome": "client-refusal",
+        "reason": "kli-export-invalid: no-such-export.cesr: no-such-export.cesr: withBinaryFile: does not exist (No such file or directory)",
+        "spend": "nothing was submitted; nothing was spent"
+    }
+}

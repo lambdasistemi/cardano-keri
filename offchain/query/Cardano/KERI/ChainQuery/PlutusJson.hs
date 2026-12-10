@@ -8,8 +8,7 @@ unchanged from the former
 (re-exported there for every existing caller). Used by the local
 interpreter to decode an inline datum's already-JSON-rendered value
 (matching @Cardano.KERI.Indexer.Board@'s established pattern) and by the
-Koios interpreter to reconstruct one from an extended UTxO response's
-@inline_datum.value@ field.
+reconstruction of a ledger output from the query view.
 -}
 module Cardano.KERI.ChainQuery.PlutusJson (
     plutusDataJson,
@@ -24,7 +23,7 @@ import Data.Text (Text)
 import Data.Text.Encoding qualified as TE
 import PlutusCore.Data (Data (..))
 
-{- | Render Plutus 'Data' as the detailed JSON shape Koios's @inline_datum@
+{- | Render Plutus 'Data' as the detailed JSON shape ledger tools print for an inline datum
 and this package's own manifests share.
 -}
 plutusDataJson :: Data -> Value

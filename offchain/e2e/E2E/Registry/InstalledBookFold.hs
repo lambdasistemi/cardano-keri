@@ -19,7 +19,7 @@ module E2E.Registry.InstalledBookFold (
 
 import Cardano.Crypto.DSIGN (SignKeyDSIGN)
 import Cardano.Crypto.DSIGN.Ed25519 (Ed25519DSIGN)
-import Cardano.KERI.AID.Application (Action (..), ApplicationParameters (..), OutputReference (..), RegistrationData (..), actionData, stateDatumData)
+import Cardano.KERI.AID.Application (Action (..), ApplicationParameters (..), OutputReference (..), RegistrationData (..), actionData)
 import Cardano.KERI.AID.Checkpoint.Advance (AdvanceEvidence (..))
 import Cardano.KERI.AID.Checkpoint.Datum (CheckpointDatum (..), KeyStateView (..), datumKeyState, rotatedLive)
 import Cardano.KERI.AID.Checkpoint.Deposit (BondOption (..))
@@ -27,16 +27,16 @@ import Cardano.KERI.AID.Checkpoint.FreezeBond (Role (..))
 import Cardano.KERI.AID.Checkpoint.Registration (RegistrationEvidence (..))
 import Cardano.KERI.AID.Checkpoint.Wire (advanceEvidenceData, asPlcData)
 import Cardano.KERI.AID.Consumer qualified as Consumer
-import Cardano.KERI.AID.E2E.Datum (extractDatum, rawInlineData)
+import Cardano.KERI.AID.E2E.Datum (extractDatum)
 import Cardano.KERI.AID.E2E.Rejection (refuseExpiry)
-import Cardano.KERI.AID.E2E.Script (loadBlueprint, scriptHashBytes)
+import Cardano.KERI.AID.E2E.Script (loadBlueprint)
 import Cardano.KERI.AID.Release qualified as Rel
-import Cardano.KERI.Deployment.BundleInspection (postSubmitCountRefusals, preSigningCountRefusals, receiptStatedBodies, stagesLongBound, windowRefusals)
 import Cardano.KERI.Deployment.KEL (InceptionExport (..), RotationExport (..), parseInceptionExport, parseRotationExport)
 import Cardano.KERI.Deployment.Koios.RegistryRuntime (KoiosOpened (..), openKoios, renderKoiosStartFailure)
 import Cardano.KERI.Deployment.RefusalAt (Verdict (..), purposeName, requireRefusedAt, verdictAt)
 import Cardano.KERI.Deployment.Registry (RegistryTerms (..), registryInitialFloor, registryMinimumDeposit)
 import Cardano.KERI.Deployment.Registry.Advance (planAdvanceFor)
+import Cardano.KERI.Deployment.Registry.Chain (RegistryRuntime (..))
 import Cardano.KERI.Deployment.Registry.Deploy qualified as Deploy
 import Cardano.KERI.Deployment.Registry.Files qualified as Files
 import Cardano.KERI.Deployment.Registry.Request (registrationOfOutput)
@@ -48,6 +48,7 @@ import Cardano.KERI.Deployment.Registry.Transaction.Types (ValidityPlan (..))
 import Cardano.KERI.Deployment.Registry.Transaction.Types qualified as Tx
 import Cardano.KERI.Deployment.Registry.Write (registryToken)
 import Cardano.KERI.Deployment.Script (CheckpointTerms (..))
+import Cardano.KERI.Deployment.StagingWindow (postSubmitCountRefusals, preSigningCountRefusals, receiptStatedBodies, stagesLongBound, windowRefusals)
 import Cardano.Ledger.Address (Addr (..))
 import Cardano.Ledger.Alonzo.PParams (ppCostModelsL, ppMaxTxExUnitsL)
 import Cardano.Ledger.Alonzo.Scripts (AsIx (..), costModelsValid, getCostModelParams)
@@ -76,6 +77,7 @@ import Cardano.Ledger.TxIn (TxIn (..))
 import Cardano.Node.Client.E2E.Setup (addKeyWitness, genesisAddr, genesisSignKey)
 import Cardano.Node.Client.Ledger (ConwayTx)
 import Cardano.Node.Client.N2C.Provider (mkN2CProvider)
+import Cardano.Node.Client.N2C.Submitter (mkN2CSubmitter)
 import Cardano.Node.Client.N2C.Types (LSQChannel, LTxSChannel)
 import Cardano.Node.Client.Provider (
     LedgerSnapshot (..),
@@ -118,6 +120,9 @@ import Singular.CLI.Passphrase (mkPassphrase)
 import Singular.CLI.Vault (VaultRefusal (..), createVaultFile, renderVaultRefusal, sealVault, vaultWorkFactor)
 import Singular.Registry.Bundle (Bundle (..), BundleTransaction (..), checkBundle, decodeBundle, decodeTransactionEnvelope)
 import Singular.Registry.StateToken (renderStateToken)
+import Singular.Registry.TxBuilder.Internal (scriptHashBytes)
+import Singular.State.Assemble (inlineDatumOf)
+import Singular.State.Records (stateDatum)
 import System.Directory qualified as Dir
 import System.Environment (getEnvironment, lookupEnv)
 import System.Exit (ExitCode (..))
@@ -190,13 +195,13 @@ requireReconciled label out = case eitherDecodeStrict' (B8.pack out) of
     Right (Object receipt) | Just (Object _) <- KeyMap.lookup "reconciled" receipt -> pure ()
     _ -> fail (label <> ": the success receipt does not keep the reconciliation of the earlier run: " <> take 300 out)
 
-{- | What a command says of a refusal: its standard error, and the reason of the receipt it printed when it ended as Singular's write ends. The
-needles of the journeys are looked for in both.
+{- | What a command says of a refusal: its standard error, and the reason and the sentence about what was spent (the field spend) of the receipt it printed when it
+ended as Singular's write ends. The needles of the journeys are looked for in all of them.
 -}
 withReceiptReason :: String -> String -> String
 withReceiptReason out err =
     err <> case eitherDecodeStrict' (B8.pack out) of
-        Right (Object receipt) | Just (String reason) <- KeyMap.lookup "reason" receipt -> "\n" <> Text.unpack reason
+        Right (Object receipt) -> concat ["\n" <> Text.unpack said | key <- ["reason", "spend"], Just (String said) <- [KeyMap.lookup key receipt]]
         _ -> ""
 
 -- | An output reference printed as @<transaction id>#<index>@.
@@ -362,10 +367,10 @@ registryBookingJourney foldKey _startMs socket lsq ltxs = do
     -- a direct node read of what the fold delivered
     unless (delivered ^. addrTxOutL == roleAddress env0 Active) $ fail "the delivered checkpoint is not at the checkpoint validator's address"
     unless (unCoin (delivered ^. coinTxOutL) == requestDeposit firstBooking) $ fail "the delivered checkpoint does not hold the committed deposit"
-    unless (rawInlineData delivered == Just (requestInitialDatum firstBooking)) $ fail "the delivered checkpoint does not carry the committed datum"
+    unless (inlineDatumOf delivered == Just (requestInitialDatum firstBooking)) $ fail "the delivered checkpoint does not carry the committed datum"
     unless (holdsRegistrationToken env0 export delivered) $ fail "the delivered checkpoint does not hold the active token"
     stateOutputs <- withinSecs 30 "query the registry state" (queryUTxOs provider (Tx.stateAddress (deploymentOf env0)))
-    unless (any (\(_, out) -> rawInlineData out == Just (stateDatumData (registryRoot [key]))) stateOutputs) $
+    unless (any (\(_, out) -> inlineDatumOf out == Just (stateDatum (registryRoot [key]))) stateOutputs) $
         fail "the registry's root is not the root of the one registered key"
     -- a vault the passphrase on descriptor 0 does not open: Singular's own refusal, before any transaction
     when (foldKey == FoldWithVault) $
@@ -493,8 +498,8 @@ data ExternalWorld = ExternalWorld
     -- ^ @--koios-url URL --network-magic N --network-time DIR@, as the commands take them
     , worldSingular :: FilePath
     -- ^ the @singular@ command of the pinned Singular: offline signing and submission
-    , worldInspector :: FilePath
-    -- ^ the test helper that inspects an unsigned bundle against the chain before it is signed
+    , worldBundleControl :: FilePath
+    -- ^ the test helper that writes a copy of a bundle with one thing wrong, for Singular's bundle check to refuse
     , worldSubmissions :: IO Int
     -- ^ how many submissions the provider has forwarded to the node so far, from the provider's own record
     , worldTipSlot :: IO Integer
@@ -667,9 +672,6 @@ externalStep run world lovelaceOf label args signer = do
     let stem = map (\c -> if c `elem` (" /:" :: String) then '-' else c) label
         bundlePath = worldWork world </> (stem <> ".bundle")
         witnessDir = worldWork world </> (stem <> ".witnesses")
-        koios = case worldProvider world of
-            "--koios-url" : url : _ -> url
-            _ -> ""
     addressText <- either fail pure (testAddressText (offlineAddress signer))
     before <- lovelaceOf (offlineAddress signer)
     sentBefore <- worldSubmissions world
@@ -694,16 +696,14 @@ externalStep run world lovelaceOf label args signer = do
     forM_ (zip [1 :: Int ..] transactions) $ \(position, tx) ->
         unless (null (tx ^. witsTxL . addrTxWitsL) && null (tx ^. witsTxL . bootAddrTxWitsL)) $
             fail (label <> ": the staged body " <> show position <> " carries a signing witness before anything was signed")
-    -- the owner's check, before signing: every body against the live parameters, the tip and the outputs it names
-    (inspected, report, inspectionErr) <- Proc.readProcessWithExitCode (worldInspector world) ["--bundle", bundlePath, "--koios-url", koios] ""
-    unless (inspected == ExitSuccess) $ fail (label <> ": the pre-signing inspection refused the bundle: " <> take 30_000 report <> inspectionErr)
-    -- nothing has left for the provider's node: the submissions it forwarded are as many as before the command ran, after the staging and the inspection
+    -- the owner's check, before signing: Singular's own check of every body against the live parameters, the tip and the outputs it names (it reads, opens no key, sends nothing)
+    (checked, report, checkErr) <- Proc.readProcessWithExitCode (worldSingular world) (["bundle-check"] <> worldProvider world <> [bundlePath]) ""
+    unless (checked == ExitSuccess) $ fail (label <> ": the pre-signing check refused the bundle: " <> take 30_000 report <> checkErr)
+    -- nothing has left for the provider's node: the submissions it forwarded are as many as before the command ran, after the staging and the check
     sentStaged <- worldSubmissions world
-    -- the inspection can fail: violated copies are refused at the check they name, for the reason they name
-    forM_ ["fee-zero", "validity-expired", "outputs-unproved", "payer-unknown"] $ \control -> do
-        (refusedCode, refusedOut, _) <- Proc.readProcessWithExitCode (worldInspector world) ["--bundle", bundlePath, "--koios-url", koios, "--control", control] ""
-        unless (refusedCode == ExitSuccess) $ fail (label <> ": the control " <> control <> " was not refused as named: " <> take 600 refusedOut)
-    -- and again immediately before signing, now that the inspection and its controls are done: the signing, the submit start and the margin are still covered
+    -- the check can fail: a copy of the bundle with one thing wrong is refused at the check it names, at the violated body and at no earlier one
+    forM_ ["fee-zero", "validity-expired", "input-invented", "payer-unknown"] $ \control -> refusedAtItsCheck world label bundlePath control
+    -- and again immediately before signing, now that the check and its controls are done: the signing, the submit start and the margin are still covered
     assertWindow world label "before signing" receiptValue bundle [("signing", windowSigningSlots), ("submit start", windowSubmitStartSlots), ("margin", windowMarginSlots)]
     -- the count again, after every probe and immediately before signing: still the count before the command ran
     sentSigning <- worldSubmissions world
@@ -787,7 +787,7 @@ externalSetup socket lsq ltxs = do
     assertGenesisAdmitsValidityWindow "E2E_GENESIS_DIR_PROTOCOL_11"
     blueprintPath <- resolveAttestedBlueprintPath
     singularBinary <- requiredEnvironment "KERI_SINGULAR"
-    inspectorBinary <- requiredEnvironment "KERI_INSPECT_BUNDLE"
+    controlBinary <- requiredEnvironment "KERI_BUNDLE_CONTROL"
     keptEvidence <- lookupEnv "KERI_EXTERNAL_EVIDENCE"
     let provider = mkN2CProvider lsq
         terms = bookingJourneyTerms{registryMaxEquivocators = Just 1}
@@ -808,7 +808,7 @@ externalSetup socket lsq ltxs = do
     sealVaultOf terminationFolderKey returnerVaultFile externalPassphrase
     providerFlags <- providerArgsFor socket
     inherited <- getEnvironment
-    let world = ExternalWorld workDir providerFlags singularBinary inspectorBinary (submissionCount socket) (withinSecs 30 "chain tip" (queryLedgerSnapshot provider) >>= \snapshot -> let SlotNo n = ledgerTipSlot snapshot in pure (fromIntegral n)) keptEvidence
+    let world = ExternalWorld workDir providerFlags singularBinary controlBinary (submissionCount socket) (withinSecs 30 "chain tip" (queryLedgerSnapshot provider) >>= \snapshot -> let SlotNo n = ledgerTipSlot snapshot in pure (fromIntegral n)) keptEvidence
         node = providerFlags <> ["--blueprint", blueprintPath]
         term name value = [name, show (value :: Integer)]
         deployArgs =
@@ -903,9 +903,9 @@ registryExternalJourney _startMs socket lsq ltxs = do
         [one] -> pure one
         found -> fail ("the checkpoint address holds " <> show (length found) <> " outputs with the active token, not one")
     unless (unCoin (delivered ^. coinTxOutL) == requestDeposit firstBooking) $ fail "the delivered checkpoint does not hold the committed deposit"
-    unless (rawInlineData delivered == Just (requestInitialDatum firstBooking)) $ fail "the delivered checkpoint does not carry the committed datum"
+    unless (inlineDatumOf delivered == Just (requestInitialDatum firstBooking)) $ fail "the delivered checkpoint does not carry the committed datum"
     stateOutputs <- withinSecs 30 "query the registry state" (queryUTxOs provider (Tx.stateAddress (deploymentOf env0)))
-    unless (any (\(_, out) -> rawInlineData out == Just (stateDatumData (registryRoot [key]))) stateOutputs) $
+    unless (any (\(_, out) -> inlineDatumOf out == Just (stateDatum (registryRoot [key]))) stateOutputs) $
         fail "the registry's root is not the root of the one registered key"
     -- after the deadline of the second booking a third wallet returns it, signed offline: the refund address receives everything but the tip
     secondOutput <- read' secondRef
@@ -964,7 +964,7 @@ registryExternalAdvanceJourney _startMs socket lsq ltxs = do
     _ <- step "fold of the joint handover identity, external" (foldArgs ref) (setupFolder setup)
     deliveredAt <- activeToken (inceptionDatum inception)
     let delivered = snd deliveredAt
-    unless (rawInlineData delivered == Just (requestInitialDatum booking)) $ fail "the delivered checkpoint does not carry the committed datum"
+    unless (inlineDatumOf delivered == Just (requestInitialDatum booking)) $ fail "the delivered checkpoint does not carry the committed datum"
     facts <- case extractDatum delivered of
         Just (V2 f) -> pure f
         _ -> fail "the delivered checkpoint carries no version 2 datum"
@@ -1450,8 +1450,17 @@ spellingExportJourney _startMs socket lsq ltxs = do
     historicalBlueprint <- loadBlueprint blueprintPath >>= either fail pure
     payerText <- either fail pure (testAddressText genesisAddr)
     access <- facadeKoiosAccess socket payerText (SignerKeyFile payerKeyFile)
-    opened <- openKoios (\_ -> pure ()) access >>= either (fail . renderKoiosStartFailure) pure
-    deployed <- Deploy.deployRegistry (openedRuntime opened) (const (pure ())) (Deploy.DeployRequest terms historicalBlueprint genesisAddr Nothing) >>= either (fail . show) pure
+    opened <- openKoios (pure []) access >>= either (fail . renderKoiosStartFailure) pure
+    -- Test support, built by the Build Gate and run by no hosted job (the journey is excluded in flake.nix, issue 642): the commands write through Singular's submit core, and this journey deploys the witnessless
+    -- historical generation in process (the command deploys joint-witness registries only). Each transaction is signed with the payer's key, submitted
+    -- through the journey's node channel and refused, not passed, unless its first output is seen on the node within the journey's usual wait.
+    let settleOnDevnet label tx = do
+            let step = Text.unpack label
+            txId <- submitWith (mkN2CSubmitter ltxs) genesisSignKey step tx
+            seen <- pollOutput provider txId [0] (const True)
+            maybe (fail (step <> ": the transaction " <> show txId <> " was not seen on the node")) (const (pure (addKeyWitness genesisSignKey tx))) seen
+        runtime = (openedRuntime opened){rtSettle = settleOnDevnet}
+    deployed <- Deploy.deployRegistry runtime (const (pure ())) (Deploy.DeployRequest terms historicalBlueprint genesisAddr Nothing) >>= either (fail . show) pure
     Files.writeDeploymentFiles identityFile recordFile (Deploy.deployedIdentity deployed) (Deploy.deployedRecord deployed) >>= either (fail . show) pure
     tok <- either fail (pure . Text.unpack . renderStateToken) (registryToken (Deploy.deployedIdentity deployed))
     let registerArgsFor = registerArgsForTok tok
@@ -1478,7 +1487,7 @@ spellingExportJourney _startMs socket lsq ltxs = do
             foldOut <- succeeds ("fold of " <> name) (foldArgs (requestText ref))
             holding <- checkpointOutputOf env0 provider foldOut
             delivered <- read' holding
-            unless (rawInlineData delivered == Just (requestInitialDatum booking)) $ fail (name <> ": the delivered checkpoint does not carry the committed datum")
+            unless (inlineDatumOf delivered == Just (requestInitialDatum booking)) $ fail (name <> ": the delivered checkpoint does not carry the committed datum")
             unless (holdsCheckpointToken env0 (inceptionDatum export) delivered) $ fail (name <> ": the delivered checkpoint does not hold the active token")
             -- the datum the node holds names the thresholds the export signs
             case extractDatum delivered of
@@ -1571,3 +1580,32 @@ spellingExportJourney _startMs socket lsq ltxs = do
 -- ---------------------------------------------------------------------
 -- The largest denominators the 1,024-byte event cap admits, in whole transactions
 -- ---------------------------------------------------------------------
+
+{- | One control of the bundle check: a copy of the bundle with the named thing wrong, written by the test helper beside the bundle, is checked by Singular's own
+command. It must exit 1, the check the helper names must be among the failed ones of the violated body, and every body before it must pass.
+-}
+refusedAtItsCheck :: ExternalWorld -> String -> FilePath -> String -> IO ()
+refusedAtItsCheck world label bundlePath control = do
+    let violatedPath = takeDirectory bundlePath </> ("violated-" <> control <> ".json")
+        failWith reason = fail (label <> ": the control " <> control <> " " <> reason)
+    (written, said, writeErr) <- Proc.readProcessWithExitCode (worldBundleControl world) [control, bundlePath, violatedPath] ""
+    unless (written == ExitSuccess) $ failWith ("could not be written: " <> take 400 said <> take 400 writeErr)
+    (mustFail, position) <- case eitherDecodeStrict' (B8.pack said) of
+        Right (Object o)
+            | Just (String check) <- KeyMap.lookup "must-fail" o
+            , Just (Number n) <- KeyMap.lookup "position" o ->
+                pure (check, round n :: Int)
+        _ -> failWith ("named no check and position: " <> take 400 said)
+    (code, report, checkErr) <- Proc.readProcessWithExitCode (worldSingular world) (["bundle-check"] <> worldProvider world <> [violatedPath]) ""
+    unless (code == ExitFailure 1) $ failWith ("was not refused by exit 1 but by " <> show code <> ": " <> take 600 report <> take 400 checkErr)
+    transactions <- case eitherDecodeStrict' (B8.pack report) of
+        Right (Object o) | Just (Array txs) <- KeyMap.lookup "transactions" o -> pure (toList txs)
+        _ -> failWith ("was refused without a report of its transactions: " <> take 600 report)
+    let failedChecks tx = case tx of
+            Object o | Just (Array checks) <- KeyMap.lookup "checks" o -> [name | Object c <- toList checks, Just (String "failed") <- [KeyMap.lookup "verdict" c], Just (String name) <- [KeyMap.lookup "check" c]]
+            _ -> []
+    unless (length transactions >= position && position >= 1) $ failWith ("was refused at a position the report does not hold: " <> show position)
+    unless (mustFail `elem` failedChecks (transactions !! (position - 1))) $
+        failWith ("was not refused at " <> Text.unpack mustFail <> " in body " <> show position <> ": " <> take 600 report)
+    unless (all (null . failedChecks) (take (position - 1) transactions)) $
+        failWith ("failed a check before body " <> show position <> ": " <> take 600 report)

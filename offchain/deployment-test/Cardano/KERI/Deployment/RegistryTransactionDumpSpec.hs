@@ -17,11 +17,10 @@ module Cardano.KERI.Deployment.RegistryTransactionDumpSpec (spec) where
 
 import Cardano.KERI.AID.Application (RegistrationData (..))
 import Cardano.KERI.Deployment.Registry.Deploy (Deployed (..))
-import Cardano.KERI.Deployment.Registry.Fold
 import Cardano.KERI.Deployment.Registry.Return
-import Cardano.KERI.Deployment.Registry.Snapshot (Snapshot (..))
 import Cardano.KERI.Deployment.RegistryBookingChain
 import Cardano.KERI.Deployment.RegistryDeploySpec (noFaults)
+import Cardano.KERI.Deployment.RegistrySingularFold (foldedOrFail)
 import Cardano.KERI.Deployment.TransactionRuntime (renderTransactionId, transactionId)
 import Cardano.Ledger.Api.Tx (bodyTxL)
 import Cardano.Ledger.Api.Tx.Body (feeTxBodyL, inputsTxBodyL, outputsTxBodyL)
@@ -30,7 +29,6 @@ import Cardano.Ledger.Binary (serialize')
 import Cardano.Ledger.Coin (Coin (..))
 import Cardano.Ledger.Conway (ConwayEra)
 import Cardano.Ledger.Core (eraProtVerHigh)
-import Cardano.Ledger.TxIn (TxIn)
 import Cardano.Node.Client.Ledger (ConwayTx)
 import Control.Monad (void)
 import Data.ByteString qualified as BS
@@ -40,17 +38,6 @@ import Data.Text qualified as T
 import Lens.Micro ((^.))
 import System.Environment (lookupEnv)
 import Test.Hspec
-
-inputOf :: World -> TxIn -> Snapshot -> FoldInput
-inputOf world request snapshot =
-    FoldInput
-        { foldBlueprint = worldBlueprint world
-        , foldIdentity = deployedIdentity (worldDeployed world)
-        , foldRecord = deployedRecord (worldDeployed world)
-        , foldRequestOutput = request
-        , foldSnapshot = snapshot
-        , foldPayerAddress = folderAddress
-        }
 
 line :: Int -> ConwayTx -> String
 line index tx =
@@ -78,9 +65,8 @@ spec = describe "#558 the transactions the registry builders make from fixed inp
         (third, thirdRecord) <- bookDirectly world single
         let runtime = runtimeOf noFaults world
             silent = const (pure ())
-        foldedFirst <- foldBookedRequest runtime silent (inputOf world first' (Snapshot "the empty registry" [] []))
-        done <- either (fail . show) pure foldedFirst
-        void . either (fail . show) pure =<< foldBookedRequest runtime silent (inputOf world second' (doneSnapshot done))
+        void (foldedOrFail world first')
+        void (foldedOrFail world second')
         let slotMs = worldSlotMs world
         setTip world ((requestProcessDeadline thirdRecord - originMs + slotMs - 1) `div` slotMs)
         void . either (fail . show) pure

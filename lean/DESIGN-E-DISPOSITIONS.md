@@ -23,3 +23,13 @@ behaviour are in `lean/CardanoKeri/ApplicationCreationGoals.lean` and `ConsumerG
 | `delivered_credential` | Renamed `delivered_address`: a delivered holding is at the committed full address. |
 | `fold_delivers_to_checkpoint_validator` | Names the delivered holding's address as well as its credential. |
 | `mint_without_booking_refused` | The creation action carries a seed and no registry. |
+
+## Added to the interpretation
+
+`Interpretation.decodersDisjoint`: a raw application datum never decodes both as a registration
+request or live holding and as a configuration record. The application datum is one sum type
+on chain, so the statement is a fact of the validators; the model needs it because it keeps the
+two decoders apart. It replaces the per-request premise that the fold and return theorems
+carried for the new rule that a configuration record is never spent. Singular's model has no
+such premise: its record is a datum category of its own (`OutputDatum.configuration`), while
+KERI's records and requests are both raw application datums told apart by decoders.

@@ -4,22 +4,24 @@ Sources: the help of `singular submit` ("Output and exit status"), the help of `
 
 ## Exit codes of a write
 
-`ckeri registry` writes run through Singular's write path and end with the exit status of the outcome class their receipt names (the help of `singular submit`):
+`ckeri registry` writes run through Singular's write path and end with the exit status of the outcome class their receipt names (the help of `singular submit`).
 
-| status | class | meaning |
+**The class is on the screen, so the exit status is never asked for.** At a terminal every write prints, as the first line of its summary (under the progress lines, before `reason:` and `receipt:`), `registry <command> <class> (<seconds> s)`, for instance `registry deploy success (20.7 s)` or `registry fold client-refusal (5.8 s)`; the class on that line is the exit status in words, as the table gives it (read from the source of Singular's receipt, where the class names and their statuses are one table, and observed on successes and on refusals). The advisor reads that line from the pasted output and never asks the person for `echo $?`. When the output is not a terminal (piped or redirected) the whole receipt is printed as JSON instead, and its `outcome` field names the same class. Other outcomes are text too: a command line the parser refused (status 2) prints the usage and a line starting `ckeri:`, and `ckeri checkpoint`, `ckeri status` and the `singular wallet` commands print their refusal as a line starting `ckeri:` or `singular:` (status 1). The one outcome that prints nothing is the success of `singular wallet sign`: it writes one `.witness` file per transaction and says nothing, so the check is `ls` of the directory named by `--out` (the help of `singular wallet sign`; the signing step itself is in `journey-external-signing.md`).
+
+| status | class on the summary line | meaning |
 |---|---|---|
-| 0 | success | done |
-| 2 | command line refused | a flag or a value was refused by the parser: read the usage it printed |
-| 10 | refused before anything was sent | the command refused by name; nothing was staged, signed or sent (the usual refusal) |
-| 11 | refused by the ledger | the chain's ledger refused a transaction |
-| 12 | node unavailable | the provider could not be reached or answered with an error |
-| 13 | timeout | |
-| 14 | stale state | |
-| 15 | partial | something was sent and the run stopped: nothing is sent again by the command; follow `koios-recovery.md` |
-| 16 | another writer | |
-| 17 | proof missing | |
-| 18 | proof inconsistent | |
-| 19 | waiting for signatures | the bundle was staged for an outside signer (`journey-external-signing.md`): expected, not an error |
+| 0 | `success` | done |
+| 2 | (no summary line: the usage is printed) | a flag or a value was refused by the parser: read the usage it printed |
+| 10 | `client-refusal` | the command refused by name; nothing was staged, signed or sent (the usual refusal) |
+| 11 | `ledger-refusal` | the chain's ledger refused a transaction |
+| 12 | `node-unavailable` | the provider could not be reached or answered with an error |
+| 13 | `timeout` | |
+| 14 | `stale-state` | |
+| 15 | `partial` | something was sent and the run stopped: nothing is sent again by the command; follow `koios-recovery.md` |
+| 16 | `concurrent-writer` | another writer |
+| 17 | `proof-missing` | |
+| 18 | `proof-inconsistent` | |
+| 19 | `waiting-for-signatures` | the bundle was staged for an outside signer (`journey-external-signing.md`): expected, not an error |
 
 `singular wallet sign`: 0 success, 1 bundle refused, 2 command line refused. `ckeri checkpoint` and `status` print a refusal and exit 1 when they cannot read.
 
@@ -27,14 +29,14 @@ Sources: the help of `singular submit` ("Output and exit status"), the help of `
 
 | text (verbatim part) | command | meaning and what to do | observed |
 |---|---|---|---|
-| `ckeri: missing --state-token` + usage | any registry command | the flag was left out; give `state_token` from the config | exit 2 |
-| `cannot read the vault file PATH: it does not exist` | any write with `--vault` | wrong path; check the config's vault path | before any transaction, exit 10 |
+| `ckeri: missing --state-token` + usage | any registry command | the flag was left out and `singular.json` has no `state-token` key; give the flag, or add the key | exit 2 |
+| `cannot read the vault file PATH: it does not exist` | any write with `--vault` | wrong path; check the vault file the person noted for that role (it is on the command line) | before any transaction, exit 10 |
 | `koios-network-not-pinned: network magic 42 has no pinned network time; Koios is used on preprod, network magic 1` | `ckeri checkpoint` / `status` | `--network-time DIR` was left out on the local chain | exit 1 |
 | `kli-export-invalid: PATH: joint-witness: inception requires a witnessed tally and enough verified receipts` | register | the inception export has no witnessed tally or too few verified receipts: use the export with its receipts | before any transaction |
 | `already registered in this registry: the active token of KEY stands at the checkpoint validator's address` | register | the identifier is registered; nothing to book | before any transaction, exit 10 |
 | `deposit-below-floor: the requested deposit of N lovelace is below the registry's initial floor of M lovelace (minimum ADA … + checkpoint deposit … + freeze bond … + one premium …); nothing was staged, signed or sent` | register | `--deposit` is under the floor: omit it (the default is the floor) or give at least M | before any transaction, exit 10 |
 | `KeyAlreadyRegistered "KEY"` after `registry fold refused before anything was submitted:` | fold | the identifier is registered: this request can never be folded | before submission, exit 10 |
-| `no request can be folded: N request(s) …` + `skipped: TXID#INDEX UnfoldableRequest (KeyAlreadyRegistered "KEY")` | fold | requests exist and none can be folded; do not retry | before submission, exit 10 |
+| `no request can be folded: N request(s) …` + `skipped: TXID#INDEX UnfoldableRequest (KeyAlreadyRegistered "KEY")` | fold | requests exist and none can be folded; do not retry; a line `skipped: TXID#INDEX NotAcceptedByApplication` is another registry's request at the same script address, not the person's: leave it alone | before submission, exit 10 |
 | `there is nothing to fold yet: Koios lists a new request up to about two minutes after it is booked, so retry then or name the request with --pending` | fold | the discovery found no request: retry after a short wait, or name it | before submission, exit 10 |
 | a fold after the deadline | fold | refused by the application, even when everything else is as it was (`register-on-a-local-devnet.md`, "A late fold is refused") | on evaluation or ledger |
 | `deadline-not-reached: the request's deadline is N ms … the request can be returned from N ms` | return | too early: wait for the instant named | before any transaction, exit 10 |
@@ -44,6 +46,35 @@ Sources: the help of `singular submit` ("Output and exit status"), the help of `
 | `qualified-prefix: not verified: …` | checkpoint with `--qualified-export` | a link failed or the live output lacks the identifier's token | exit 1 |
 | `a bundle … refused by name` (`singular wallet sign`) | wallet sign | the bundle's identities, deadlines or signers disagree with its transactions, or the vault's address is not among the signers: nothing was written | exit 1 |
 | a body "the tip has expired" (`singular submit`) | submit | the bundle's window ended: rebuild (stage again) | before the first send |
+
+## The provider's request limit (`RateLimited`)
+
+Source: a preprod run of 8 December, where from the evening on the reads of the public Koios stopped this way (its answers were HTTP 429 with the text `Exceeded Tier Limit`, a used-up daily allowance), and the code of `deployment-koios` that raises it.
+
+**What the person sees.** The chain service refused the command's reads because of its request limit (the command asked five times before it gave up: `failureAttempts = 5`). Three forms of the same stop:
+
+1. **On the tag, today, for the reads a command makes through the checkpoint derivation** (observed on `registry fold` without `--pending` and on `registry return`): no summary line, no class, no receipt and no sentence about what was submitted, only
+
+   ```
+   ckeri: Uncaught exception ghc-internal:GHC.Internal.IO.Exception.IOException:
+   user error (the provider could not be read: BackendReadFailure "ClientFailure {failureCall = CallAssetInfo, failureAttempts = 5, failureReason = RateLimited Nothing}")
+   HasCallStack backtrace:
+     ioError, called at deployment-koios/Cardano/KERI/Deployment/RegistryDerivation.hs:221:37 in …
+   ```
+
+   This output does **not** say whether anything was submitted, and prints no `receipt:` line: read it as "unknown", never as "nothing was sent".
+2. **On the tag, for a read that comes earlier** (observed on `registry fold` without `--pending`, once): the summary exists, with the class `client-refusal` (exit 10), `reason: ckeri: registry fold stopped, the provider could not be read: BackendReadFailure "ClientFailure {failureCall = CallCliProtocolParams, failureAttempts = 5, failureReason = RateLimited Nothing}"`, then `nothing was submitted; nothing was spent` and a `receipt:` line. This one states that nothing was sent, and the receipt is the proof.
+3. **If a later build ends this failure as an outcome of its own** it reads `registry <command> node-unavailable (… s)`, exit 12, with the same `BackendReadFailure` reason. When that line appears, name it first: it is the form the program is meant to print, and its class (`node-unavailable`: the provider could not be reached or answered with an error) is the meaning. What is described in 1 is what the tag prints today.
+
+**What it is not.** Not a refusal of the person's command, not a wrong flag, not a lack of funds, and nothing in the person's files is wrong. The provider is the one that stopped.
+
+**The rule: never a blind retry.** Do not give the same command again, and do not give a wait-and-retry of your own (a wait-and-retry is nobody's documented fix: a daily allowance does not come back in minutes, and every retry spends more of it).
+
+1. **Find out whether anything was submitted before anything is run again.**
+   - A **write that prints a summary** (form 2 and 3): its `receipt:` file says what it did; read the outcome line and the `reason:` and trust the sentence `nothing was submitted; nothing was spent` where it is there.
+   - A **command with no summary** (form 1, observed on `registry fold` and `registry return`): there is no receipt of this run. For a failure of a submission the rule of `koios-recovery.md` applies and nothing is built, staged or signed anew. For the booking, fold and return steps of the demo the answer is on the chain: the **checkpoint read** (`ckeri checkpoint --aid <AID>`, step 11) for a booking or a fold, and the **fold's own listing** (`ckeri registry fold --vault folder.vault`, step 7) for a request still waiting; for a return, the refund appears in the returner's and the refund address's balances (the explorer page of step 1). Each of these reads needs the provider too: while it answers `RateLimited` the question is not answered.
+2. **Run the same command again only when the check shows that nothing was sent, and only once the provider answers again.** The test that the provider answers is one read that signs nothing (`ckeri checkpoint --aid <AID>`): it prints its report, or the provider's refusal again.
+3. **If the provider stays refused, stop** and tell the organisers: say which step stopped, paste the output as it is, and say that nothing further was run. The record of that step is "not observed". Do not try another provider or another address, and do not change anything else.
 
 ## Where a refusal is observed
 

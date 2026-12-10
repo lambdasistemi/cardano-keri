@@ -25,13 +25,23 @@ module Cardano.KERI.Deployment.KoiosReadsSpec (spec, riggedRecorded, recordedTip
 
 import Cardano.Crypto.Hash (hashFromBytes, hashToBytes)
 import Cardano.Crypto.Hash qualified as Hash
-import Cardano.KERI.Deployment.KoiosRuntime (
+import Cardano.KERI.Deployment.Koios.Runtime (
     KoiosFailure (..),
     KoiosReads (..),
     evaluateLocally,
     koiosReads,
  )
 import Cardano.KERI.Deployment.KoiosSettlementSpec (jsonBytes, okJson)
+import Cardano.KERI.Deployment.Registry.Chain (
+    Observation (..),
+    Refusal (..),
+    RegistryRuntime (..),
+    bookingWindow,
+    foldWindow,
+ )
+import Cardano.KERI.Deployment.Registry.Register (registerRegistration)
+import Cardano.KERI.Deployment.Registry.Transaction.Deploy (publishReferenceScript)
+import Cardano.KERI.Deployment.Registry.Transaction.Types (Payer (..), ValidityPlan (..))
 import Cardano.KERI.Deployment.RegistryBookingChain (
     World (..),
     loadExport,
@@ -39,16 +49,7 @@ import Cardano.KERI.Deployment.RegistryBookingChain (
     registerRequestOf,
     runtimeOf,
  )
-import Cardano.KERI.Deployment.RegistryChain (
-    Observation (..),
-    Refusal (..),
-    RegistryRuntime (..),
-    bookingWindow,
-    foldWindow,
- )
 import Cardano.KERI.Deployment.RegistryDeploySpec (Chain (..), noFaults)
-import Cardano.KERI.Deployment.RegistryRegister (registerRegistration)
-import Cardano.KERI.Deployment.RegistryTransactions (Payer (..), ValidityPlan (..), publishReferenceScript)
 import Cardano.KERI.Deployment.SingularFunding (singularFundingRules)
 import Cardano.KERI.Deployment.TestNetworkTime (TestNetwork (..), testNetworkTime)
 import Cardano.KERI.Deployment.TransactionRuntime (TransactionRuntime (..), transactionId)

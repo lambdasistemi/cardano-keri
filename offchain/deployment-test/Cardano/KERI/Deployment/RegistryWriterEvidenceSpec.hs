@@ -15,7 +15,6 @@ proof's own token and bound to its name.
 module Cardano.KERI.Deployment.RegistryWriterEvidenceSpec (spec) where
 
 import Cardano.KERI.AID.Application (OutputReference (..))
-import Cardano.KERI.AID.CESR (aidDigest)
 import Cardano.KERI.AID.Checkpoint.Advance (AdvanceEvidence (..))
 import Cardano.KERI.AID.Checkpoint.AdvanceAttestation (advanceEnvelopeData, changeIssueData)
 import Cardano.KERI.AID.Checkpoint.Datum (CheckpointDatum (..), CheckpointDatumV2 (..), checkpointDatumFromData)
@@ -24,9 +23,10 @@ import Cardano.KERI.AID.Checkpoint.Wire (advanceEvidenceData, hashProofMintData)
 import Cardano.KERI.AID.E2E.Datum (rawInlineData)
 import Cardano.KERI.Deployment.AdvanceAttestationScripts (AdvanceAttestation (..))
 import Cardano.KERI.Deployment.Registry (RegistryScripts (..))
-import Cardano.KERI.Deployment.RegistryAdvance (WriterMissing (..))
+import Cardano.KERI.Deployment.Registry.Advance (WriterMissing (..))
+import Cardano.KERI.Deployment.Registry.Readback (writerOf)
+import Cardano.KERI.Deployment.Registry.Transaction.Types (RegistryDeployment (..), deploymentScripts, outputReferenceOf, payerAddress)
 import Cardano.KERI.Deployment.RegistryBookingShapeSpec (Scenario (..))
-import Cardano.KERI.Deployment.RegistryReadback (writerOf)
 import Cardano.KERI.Deployment.RegistryReadbackSpec (
     Form (..),
     World (..),
@@ -38,7 +38,6 @@ import Cardano.KERI.Deployment.RegistryReadbackSpec (
     shownBy,
     worldOf,
  )
-import Cardano.KERI.Deployment.RegistryTransactions (RegistryDeployment (..), deploymentScripts, outputReferenceOf, payerAddress)
 import Cardano.KERI.Deployment.RegistryTransactionsSpec (outputAt, walletOf)
 import Cardano.KERI.Deployment.Script (Observers (..), ScriptArtifact (..), scriptHashBytes)
 import Cardano.Ledger.Alonzo.Scripts (AsIx (..), ExUnits (..))
@@ -62,6 +61,7 @@ import Data.List (isInfixOf)
 import Data.Map.Strict qualified as Map
 import Data.Sequence.Strict qualified as StrictSeq
 import Data.Set qualified as Set
+import KERI.CESR (aidDigest)
 import Lens.Micro ((%~), (&), (.~))
 import PlutusCore.Data qualified as PLC
 import Singular.Registry.LedgerProvider (HistoricalTransaction (..), HistoryFailure (..), ReadFailure (..))

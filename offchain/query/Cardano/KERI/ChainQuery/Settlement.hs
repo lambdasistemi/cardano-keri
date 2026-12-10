@@ -2,12 +2,12 @@
 
 {- |
 Module      : Cardano.KERI.ChainQuery.Settlement
-Description : Post-submit settlement observation (#257 DAT-257-SETTLEMENT)
+Description : Post-submit settlement observation
 
-Settlement is a separate temporal capability (INV-257-SETTLEMENT): its
+Settlement is a separate temporal capability: its
 signature is not a 'Cardano.KERI.ChainQuery.Program.ChainQuery' operation,
 polling may be sequential, and it makes no snapshot-consistency claim. It is
-absent from the free operation functor (DATA-INV-257-05).
+absent from the free operation functor.
 
 'observeSettlement's retry loop is moved verbatim (matching semantics
 exactly, including "a zero-second timeout still performs one real probe")
@@ -45,8 +45,7 @@ data SettlementTimeoutPolicy = SettlementTimeoutPolicy
     }
     deriving stock (Show, Eq)
 
-{- | A provider-specific one-shot probe (DAT-257-SETTLEMENT: "provider-specific
-construction"). Injected by the caller; 'observeSettlement' itself is
+{- | A provider-specific one-shot probe. Injected by the caller; 'observeSettlement' itself is
 provider-neutral and knows nothing about how the probe is constructed.
 -}
 newtype SettlementObserver effect = SettlementObserver

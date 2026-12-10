@@ -13,17 +13,17 @@ with their scripts taken off, from which the command does spend.
 -}
 module Cardano.KERI.Deployment.RegistryKoiosRecordedSpec (spec) where
 
+import Cardano.KERI.Deployment.Koios.RegistryRuntime (KoiosParts (..), koiosRegistryRuntime)
+import Cardano.KERI.Deployment.Koios.Runtime (KoiosReads (..))
+import Cardano.KERI.Deployment.Koios.Settlement (Settlement (..))
+import Cardano.KERI.Deployment.Koios.Submission (Handoff (..), HandoffResult (..))
 import Cardano.KERI.Deployment.KoiosReadsSpec (recordedTipStart, riggedRecorded, walletAddress)
-import Cardano.KERI.Deployment.KoiosRegistryRuntime (KoiosParts (..), koiosRegistryRuntime)
-import Cardano.KERI.Deployment.KoiosRuntime (KoiosReads (..))
-import Cardano.KERI.Deployment.KoiosSettlement (Settlement (..))
-import Cardano.KERI.Deployment.KoiosSubmission (Handoff (..), HandoffResult (..))
-import Cardano.KERI.Deployment.RegistryChain (ValidityEnd (..))
-import Cardano.KERI.Deployment.RegistryCommand
-import Cardano.KERI.Deployment.RegistryCommandSpec (capturing)
-import Cardano.KERI.Deployment.RegistryProvider
+import Cardano.KERI.Deployment.Registry.Chain (ValidityEnd (..))
+import Cardano.KERI.Deployment.Registry.Command.Deploy
+import Cardano.KERI.Deployment.Registry.Provider
 import Cardano.KERI.Deployment.RegistryTestSupport (testKeyFile, testProvider)
 import Cardano.KERI.Deployment.TransactionRuntime (transactionId)
+import Cardano.KERI.TestSupport.Capture (capturing)
 import Cardano.Ledger.Address (AccountAddress)
 import Cardano.Ledger.Api.Tx (bodyTxL)
 import Cardano.Ledger.Api.Tx.Body (inputsTxBodyL)

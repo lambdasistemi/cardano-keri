@@ -39,12 +39,12 @@ use cardano_keri/checkpoint/observer.{
 }
 use cardano_keri/checkpoint/spelling_fixture.{qualified_keys}
 use cardano_keri/checkpoint/threshold.{Threshold, Unweighted}
+use cardano_keri/testing/registry_fixture.{active_name_of_key, state_policy}
 use freeze_fixture.{
   Parts, advance_hash, floor_frozen, floor_unfrozen, from_parts, hunter_pkh,
   keys_of, live, live_marked, mc, network_id, paid, parts, policy, premium,
   rotated, rotation, spent, spent_ref, token_value, unevidenced, unit, v2_data,
 }
-use registry_fixture.{active_name_of_key, state_policy}
 
 /// A deposit or keep Advance ready to run: the applied network, the spent
 /// output, the spend redeemer, the observer's envelope and the transaction.

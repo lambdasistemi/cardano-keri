@@ -24,7 +24,7 @@ module Cardano.KERI.Deployment.KoiosSettlementSpec (
 ) where
 
 import Cardano.Crypto.Hash (hashFromBytes)
-import Cardano.KERI.Deployment.KoiosSettlement (
+import Cardano.KERI.Deployment.Koios.Settlement (
     Refusal (..),
     Settlement (..),
     Unsettlement (..),

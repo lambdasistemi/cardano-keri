@@ -1,13 +1,13 @@
 # Fold a booked request
 
-Sources: `docs/user/registry-journey.md`; `docs/user/register-on-a-local-devnet.md`; `ckeri registry fold --help`.
+Sources: `docs/user/registry-journey.md`; `docs/user/register-on-a-local-devnet.md`; the usage `ckeri registry fold` prints when it is refused for a missing setting (the registry commands have no help text).
 
-**Signs and spends.** One transaction from the **folder's own wallet**, which is not the controller's: it spends the request, inserts the identifier into the registry, delivers the checkpoint with its active token and pays the folder's fee, and pays the registration cost; the folder keeps the request's tip (observed in the demo run: `demo-452.md`, step 3).
+**Signs and spends.** One transaction from the **folder's own wallet**, which is not the controller's: it spends the request, inserts the identifier into the registry, delivers the checkpoint with its active token and pays the folder's fee, and pays the registration cost; the folder keeps the request's tip (observed in the demo run: `demo-452.md`, step 6).
 
 ## Before
 
 - The folder has a vault of its own with funds; the controller's credentials are not used.
-- `config`: provider, `blueprint`, `state_token`, `vaults.folder`.
+- `singular.json` (written by `demo-settings` in the demo, or by hand from those keys elsewhere (`references/config.md`)): `koios-url`, `network-magic`, `state-token`, and `blueprint` only when it is not the demo shell's own. The person's own note, not a file of the skill: the folder's vault file (`--vault`).
 - It is before the request's deadline. A fold after it is refused (`register-on-a-local-devnet.md`, "A late fold is refused").
 
 ## Command
@@ -28,7 +28,7 @@ A JSON receipt: `outcome` `success`, `fold-transaction`, `fold-fee`, `fold-outpu
 ## Refusals (all before anything is submitted, exit 10)
 
 - The key is already registered: `KeyAlreadyRegistered` with the key; with `--pending` naming the second booking of a registered identifier the line reads `registry fold refused before anything was submitted: KeyAlreadyRegistered "KEY"`, then `left: 1`.
-- Requests were found and none can be folded: `no request can be folded: N request(s) …` then one `skipped: TXID#INDEX UnfoldableRequest (KeyAlreadyRegistered "KEY")` line per request and `left: 0`. A retry changes nothing for those requests.
+- Requests were found and none can be folded: `no request can be folded: N request(s) …` then one `skipped: TXID#INDEX UnfoldableRequest (KeyAlreadyRegistered "KEY")` line per request and `left: 0`. A retry changes nothing for those requests. On preprod the list may also name requests of other registries at the same script address, each as `skipped: TXID#INDEX NotAcceptedByApplication` (the count in the first line includes them): they are not the person's, nothing is done about them, and the advisor says so (`demo-452.md`, step 7).
 - Nothing found at all: `there is nothing to fold yet: Koios lists a new request up to about two minutes after it is booked, so retry then or name the request with --pending`.
 Each ends with `nothing was submitted; nothing was spent`. Full list: `refusals-and-exit-codes.md`.
 

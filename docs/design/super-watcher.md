@@ -45,7 +45,7 @@ flowchart LR
 ```
 
 The hunter seeds its own watcher from the witness OOBIs published on the
-[endpoint board](../user/discovery-endpoint-board.md), so discovery itself does
+endpoint board, so discovery itself does
 not require asking anybody.
 
 ## What a hunter could do in version 1

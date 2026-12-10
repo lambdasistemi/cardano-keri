@@ -1,6 +1,6 @@
 # Return an expired request
 
-Sources: `docs/user/register-on-a-local-devnet.md` ("An unfolded request comes back", the table of the three steps); `ckeri registry return --help`. The demo run supplies the printed fields (`demo-452.md`).
+Sources: `docs/user/register-on-a-local-devnet.md` ("An unfolded request comes back", the table of the three steps); the usage `ckeri registry return` prints when it is refused for a missing setting (the registry commands have no help text). The demo run supplies the printed fields (`demo-452.md`).
 
 **Signs and spends.** One transaction from the returner's wallet, which may be any wallet. After the request's deadline anyone may return it: the request's refund address is paid everything but the tip, the returner keeps the tip, and a return that pays another address is refused.
 
@@ -8,7 +8,7 @@ Sources: `docs/user/register-on-a-local-devnet.md` ("An unfolded request comes b
 
 - The request reference: the `booking-output` (`TXID#INDEX`) of the booking's receipt.
 - The deadline has passed. Before it, the command refuses (below) and spends nothing: that refusal is itself a check.
-- `config`: provider, `blueprint`, `state_token`, the returner's vault.
+- `singular.json` (written by `demo-settings` in the demo, or by hand from those keys elsewhere (`references/config.md`)): `koios-url`, `network-magic`, `state-token`, and `blueprint` only when it is not the demo shell's own. The person's own note, not a file of the skill: the returner's vault file (`--vault`).
 
 ## Command
 

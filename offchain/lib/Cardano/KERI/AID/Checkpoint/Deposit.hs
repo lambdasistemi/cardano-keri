@@ -33,7 +33,6 @@ module Cardano.KERI.AID.Checkpoint.Deposit (
     depositVerdict,
 ) where
 
-import Cardano.KERI.AID.CESR (aidDigest)
 import Cardano.KERI.AID.Checkpoint.Advance (
     AdvanceEvidence,
     AdvancePredicateError,
@@ -47,7 +46,6 @@ import Cardano.KERI.AID.Checkpoint.Datum (
     qualifiedSpellingOf,
  )
 import Cardano.KERI.AID.Checkpoint.Freeze (freezeSpentView)
-import Cardano.KERI.AID.Checkpoint.Qualified (keyPayloads)
 import Cardano.KERI.AID.Checkpoint.Threshold (Threshold, evaluate)
 import Cardano.KERI.AID.Checkpoint.Value (heldValue, withValue)
 import Cardano.KERI.AID.Ed25519 (verifyEd25519)
@@ -56,6 +54,8 @@ import Data.Bifunctor (first)
 import Data.ByteString (ByteString)
 import Data.ByteString.Char8 qualified as BC
 import Data.IntSet qualified as IntSet
+import KERI.CESR (aidDigest)
+import KERI.CESR.Qualified (keyPayloads)
 import PlutusCore.Data (Data (..))
 import PlutusTx.Builtins (serialiseData)
 import PlutusTx.Builtins.Internal (BuiltinByteString (..), BuiltinData (..))

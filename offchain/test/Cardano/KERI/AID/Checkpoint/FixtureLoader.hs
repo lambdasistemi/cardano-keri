@@ -27,10 +27,6 @@ module Cardano.KERI.AID.Checkpoint.FixtureLoader (
     digestRaw,
 ) where
 
-import Cardano.KERI.AID.CESR (
-    Primitive (..),
-    parsePrimitive,
- )
 import Data.Aeson (Value (..), eitherDecodeFileStrict)
 import Data.Aeson.Key qualified as K
 import Data.Aeson.KeyMap qualified as KM
@@ -41,6 +37,10 @@ import Data.Foldable (toList)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
+import KERI.CESR (
+    Primitive (..),
+    parsePrimitive,
+ )
 import Paths_cardano_keri (getDataFileName)
 
 -- | Load a committed fixture by basename under @test/keri-fixtures/fixtures@.

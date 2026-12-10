@@ -1,12 +1,16 @@
 //// A protected registry enrolls only from a witnessed inception.
 
 use booking_attestation
-use booking_attestation_fixture.{Inception, attestation_redeemer, booking_of}
 use cardano/transaction.{Transaction}
 use cardano_keri/application/configuration_vectors as cfg
 use cardano_keri/checkpoint/registration_vectors as vec
-use keri_application_connected.{d_reg, hash_proof_policy}
-use keri_application_requests.{attestation_policy, joint_config_input, registry}
+use cardano_keri/testing/booking_attestation_fixture.{
+  Inception, attestation_redeemer, booking_of,
+}
+use cardano_keri/testing/keri_application_connected.{d_reg, hash_proof_policy}
+use cardano_keri/testing/keri_application_requests.{
+  attestation_policy, joint_config_input, registry,
+}
 
 fn attest(tx: Transaction) -> Bool {
   booking_attestation.witnessed_booking.mint(

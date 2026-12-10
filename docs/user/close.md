@@ -35,7 +35,6 @@ $ ckeri close \
     --aid E... \
     --kel controller.cesr \
     --to addr_test1... \
-    --manifest deploy/preprod/m1-manifest.json \
     --signing-package close-package
 signing package: close-package/close-message.cbor
 preimage sha256: <sha256>
@@ -51,8 +50,10 @@ review surface.
 ## Sign with the current KLI controller
 
 Keripy 1.3.5's text-signing command cannot preserve arbitrary binary CBOR.
-The repository helper loads the existing KLI habitat and signs the exact
-package bytes without exporting the controller's private key:
+The repository helper `scripts/kli-sign-close.py` loaded the existing KLI habitat and
+signed the exact package bytes without exporting the controller's private key. It was
+removed from the tree together with `ckeri close`; the commit before its removal
+(`51d99ee1e^`) holds it:
 
 ```console
 $ scripts/kli-sign-close.py \
@@ -87,20 +88,13 @@ $ ckeri close \
     --aid E... \
     --kel controller.cesr \
     --to addr_test1refund... \
-    --manifest deploy/preprod/m1-manifest.json \
     --controller-signatures controller-signatures.cesr
 close txid: <settled-close-txid>
 refunded: 1007 tADA to addr_test1refund...
-$ ckeri status --aid E... --backend koios \
-    --manifest deploy/preprod/m1-manifest.json \
-    --board-manifest deploy/preprod/board-manifest.json
-state NOT REGISTERED (closed at <settled-close-txid>) aid E...
 ```
 
 The command returns only after Koios proves the exact Close burn, spend, and
-asset-free full-value refund output. `status` uses the latest mint/burn
-history before any temporarily stale ACTIVE UTxO row, so a proved close is
-not misreported during index convergence.
+asset-free full-value refund output.
 
 All `ckeri` configuration is parsed by `opt-env-conf`. Options, environment
 variables such as `CKERI_TO`, `CKERI_KEL`, and `CKERI_CHANGE_ADDRESS`, and

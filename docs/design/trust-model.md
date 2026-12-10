@@ -171,7 +171,7 @@ An application that needs protection against KEL outages sets a longer wait of
 its own, on top of the release's `W` and sized to the outage it is willing to
 tolerate, and monitors KERI itself. The longer wait only adds to the release's: a
 consumer cannot ask for less than `W`. How to ask for one is in the [consumer
-guide](consumer-identity.md) and the [query endpoint](../user/query-endpoint.md).
+guide](consumer-identity.md).
 
 ### Scale
 

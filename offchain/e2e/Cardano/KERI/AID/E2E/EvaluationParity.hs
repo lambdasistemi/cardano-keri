@@ -13,7 +13,7 @@ given as they are; the caller compares them.
 -}
 module Cardano.KERI.AID.E2E.EvaluationParity (evaluationsOf, writeDevnetTimeSource) where
 
-import Cardano.KERI.Deployment.KoiosRuntime (evaluateLocally)
+import Cardano.KERI.Deployment.Koios.Runtime (evaluateLocally)
 import Cardano.Ledger.Api.PParams (ppProtocolVersionL)
 import Cardano.Ledger.BaseTypes (ProtVer (..))
 import Cardano.Ledger.Binary (getVersion)

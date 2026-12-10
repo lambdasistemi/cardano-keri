@@ -21,13 +21,13 @@ import Cardano.Crypto.Hash (hashFromBytes)
 import Cardano.KERI.AID.Application (HeldDatum (..), PlutusAddress (..), RegistrationData (..), heldDatumData)
 import Cardano.KERI.AID.Application qualified as App
 import Cardano.KERI.AID.E2E.Datum (mkInlineDatum)
+import Cardano.KERI.Deployment.Registry.Chain
+import Cardano.KERI.Deployment.Registry.Command.Return (renderReturnStopped)
+import Cardano.KERI.Deployment.Registry.Deploy (Deployed (..))
+import Cardano.KERI.Deployment.Registry.Return
+import Cardano.KERI.Deployment.Registry.Transaction.Types (ValidityPlan (..), ledgerAddressOf, plutusAddressOf)
 import Cardano.KERI.Deployment.RegistryBookingChain
-import Cardano.KERI.Deployment.RegistryBookingCommand (renderReturnStopped)
-import Cardano.KERI.Deployment.RegistryChain
-import Cardano.KERI.Deployment.RegistryDeploy (Deployed (..))
 import Cardano.KERI.Deployment.RegistryDeploySpec (Chain (..), Faults (..), noFaults, walletAddress)
-import Cardano.KERI.Deployment.RegistryReturn
-import Cardano.KERI.Deployment.RegistryTransactions (ValidityPlan (..), ledgerAddressOf, plutusAddressOf)
 import Cardano.KERI.Deployment.TransactionRuntime (TransactionRuntime (..), renderTransactionId, transactionId)
 import Cardano.Ledger.Address (Addr (..))
 import Cardano.Ledger.Allegra.Scripts (ValidityInterval (..))

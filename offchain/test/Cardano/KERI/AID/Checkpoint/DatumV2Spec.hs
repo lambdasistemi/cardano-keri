@@ -11,10 +11,6 @@ module Cardano.KERI.AID.Checkpoint.DatumV2Spec (
     spec,
 ) where
 
-import Cardano.KERI.AID.CESR (
-    aidDigest,
-    qb64Aid,
- )
 import Cardano.KERI.AID.Checkpoint.Datum (
     CheckpointDatum (..),
     CheckpointDatumV2 (..),
@@ -27,7 +23,6 @@ import Cardano.KERI.AID.Checkpoint.Datum (
     datumKeyState,
     datumV2WellFormed,
  )
-import Cardano.KERI.AID.Checkpoint.Qualified (codeD, qualify)
 import Cardano.KERI.AID.Checkpoint.Threshold (
     Threshold (..),
     Weight (..),
@@ -41,6 +36,11 @@ import Data.ByteString (
  )
 import Data.ByteString qualified as BS
 import Data.ByteString.Char8 qualified as BC
+import KERI.CESR (
+    aidDigest,
+    qb64Aid,
+ )
+import KERI.CESR.Qualified (codeD, qualify)
 import PlutusCore.Data (Data (..))
 import Test.Hspec (
     Spec,

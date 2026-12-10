@@ -41,16 +41,18 @@ module Cardano.KERI.Deployment.RegistryVaultSpec (
 import Cardano.Crypto.DSIGN (Ed25519DSIGN, SignKeyDSIGN)
 import Cardano.Crypto.DSIGN.Class (rawDeserialiseSignKeyDSIGN, rawSerialiseSignKeyDSIGN)
 import Cardano.KERI.Deployment.NodeSocketRuntime (KeySource (..), NodeAccess (..), RegistryOpener, keySourceEnvelope)
+import Cardano.KERI.Deployment.Registry.Chain (RegistryRuntime (..))
+import Cardano.KERI.Deployment.Registry.Command.Deploy
+import Cardano.KERI.Deployment.Registry.Command.Fold (RegistryFoldSettings (..), runRegistryFoldOver)
+import Cardano.KERI.Deployment.Registry.Command.Register (RegistryRegisterSettings (..), runRegistryRegisterOver)
+import Cardano.KERI.Deployment.Registry.Command.Return (RegistryReturnSettings (..), runRegistryReturnOver)
+import Cardano.KERI.Deployment.Registry.Write (resultKeysOf)
 import Cardano.KERI.Deployment.RegistryBookingChain
-import Cardano.KERI.Deployment.RegistryBookingCommand
-import Cardano.KERI.Deployment.RegistryChain (RegistryRuntime (..))
-import Cardano.KERI.Deployment.RegistryCommand
-import Cardano.KERI.Deployment.RegistryCommandSpec (capturing)
 import Cardano.KERI.Deployment.RegistryDeploySpec (noFaults, walletAddress)
 import Cardano.KERI.Deployment.RegistryTestSupport (koiosStyle, testKeyFile, testProvider)
 import Cardano.KERI.Deployment.RegistryTokenFixture (trapResolver, trapToken, worldResolver, worldToken)
-import Cardano.KERI.Deployment.RegistryWrite (resultKeysOf)
 import Cardano.KERI.Deployment.TransactionRuntime (TransactionRuntime (..), signWithPaymentKey)
+import Cardano.KERI.TestSupport.Capture (runCaptured)
 import Cardano.Ledger.Address (Addr)
 import Control.Concurrent (threadDelay)
 import Control.Exception (IOException, bracket, finally, try)
@@ -62,7 +64,7 @@ import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
 import Data.ByteString.Char8 qualified as B8
 import Data.ByteString.Lazy qualified as BL
-import Data.Either (fromLeft, isLeft, isRight)
+import Data.Either (isLeft, isRight)
 import Data.IORef (modifyIORef', newIORef, readIORef, writeIORef)
 import Data.List (intercalate, isInfixOf, isPrefixOf, isSuffixOf, sortOn)
 import Data.Maybe (fromJust, isNothing)
@@ -89,7 +91,7 @@ import System.Environment (getEnv, getEnvironment, lookupEnv, setEnv, unsetEnv)
 import System.Exit (ExitCode (..))
 import System.FilePath (takeDirectory, takeFileName, (</>))
 import System.INotify (Event (..), EventVariety (..), addWatch, initINotify, killINotify)
-import System.IO (BufferMode (NoBuffering), hClose, hPutStrLn, hSetBinaryMode, hSetBuffering, stderr, stdout)
+import System.IO (BufferMode (NoBuffering), hClose, hPutStrLn, hSetBinaryMode, hSetBuffering, stderr)
 import System.IO.Error (isPermissionError)
 import System.IO.Temp (withSystemTempDirectory)
 import System.Posix.Files (createNamedPipe, setFileMode)
@@ -236,11 +238,6 @@ runIn directory command = do
     reached <- reachedBy
     leftBehind <- listDirectory directory
     pure (Outcome code out err reached leftBehind)
-
-runCaptured :: IO () -> IO (ExitCode, String, String)
-runCaptured action = do
-    ((outcome, out), err) <- capturing stderr (capturing stdout (try @ExitCode action))
-    pure (fromLeft ExitSuccess outcome, out, err)
 
 -- | Four commands, none with a file it could read: every path they are given names a named pipe nobody writes to, so a command that reads one before it refuses never ends.
 runners :: [Runner]

@@ -25,8 +25,6 @@ import Cardano.KERI.ChainQuery.Interpreter (
  )
 import Cardano.KERI.ChainQuery.Program (
     ChainQuery,
-    boardCatalog,
-    boardCatalogWithOutputs,
     currentCheckpoint,
     liveCheckpoints,
     outputAt,
@@ -35,7 +33,6 @@ import Cardano.KERI.ChainQuery.Program (
     storeWatermark,
  )
 import Cardano.KERI.ChainQuery.Types (
-    BoardLocator (..),
     ChainQueryError (..),
     ChainWatermark (..),
     CheckpointLocator (..),
@@ -45,12 +42,13 @@ import Cardano.KERI.ChainQuery.Types (
     QuerySource (..),
     SnapshotConsistency (..),
  )
+import Cardano.KERI.TestSupport.ChainQuery (loggingInterpreter)
 import Codec.Binary.Bech32 qualified as Bech32
 import Data.ByteArray.Encoding (Base (Base16), convertToBase)
 import Data.ByteString qualified as BS
 import Data.Foldable (for_)
 import Data.Functor (void)
-import Data.IORef (IORef, modifyIORef', newIORef, readIORef)
+import Data.IORef (newIORef, readIORef)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
@@ -109,8 +107,6 @@ spec = describe "Cardano.KERI.ChainQuery.Interpreter" $ do
             ambiguousInterpreter =
                 chainQueryInterpreter
                     (\_ _ -> pure (Left (AmbiguousCurrentState "two live checkpoints")))
-                    (\_ -> pure (Right []))
-                    (\_ -> pure (Right []))
                     (\_ -> pure (Right []))
                     (\_ -> pure (Right []))
                     (\_ -> pure (Right []))
@@ -223,8 +219,6 @@ checks, which is precisely how the repaired defect survived.
 rejectableFamilies :: [(String, ChainQuery (Either ChainQueryError ()))]
 rejectableFamilies =
     [ ("outputAt", void' (outputAt invalidOutputLocator))
-    , ("boardCatalogWithOutputs", void' (boardCatalogWithOutputs invalidBoardLocator))
-    , ("boardCatalog", void' (boardCatalog invalidBoardLocator))
     , ("currentCheckpoint", void' (currentCheckpoint invalidCheckpointLocator testAid))
     , ("currentCheckpoint (malformed AID)", void' (currentCheckpoint testLocator "not-an-aid"))
     , ("liveCheckpoints", void' (liveCheckpoints invalidCheckpointLocator))
@@ -240,10 +234,6 @@ void' = fmap void
 invalidOutputLocator :: OutputLocator
 invalidOutputLocator =
     OutputLocator{outputLocatorTxId = T.replicate 64 "A", outputLocatorIndex = 0}
-
-invalidBoardLocator :: BoardLocator
-invalidBoardLocator =
-    BoardLocator{boardLocatorPolicyId = "not-a-policy-id", boardLocatorAddress = "not-an-address"}
 
 invalidCheckpointLocator :: CheckpointLocator
 invalidCheckpointLocator =
@@ -267,26 +257,6 @@ newtype SnapshotRunners = SnapshotRunners
 
 productionRunners :: SnapshotRunners
 productionRunners = SnapshotRunners{runProductionSnapshot = runChainQueryResultSnapshot}
-
-{- | A call-logging interpreter: every handler records its own name. Total,
-so an unexpected invocation shows up as an extra log entry rather than an
-exception that could be confused with unrelated breakage.
--}
-loggingInterpreter :: IORef [String] -> ChainQueryInterpreter IO
-loggingInterpreter calls =
-    chainQueryInterpreter
-        (\_ _ -> observed "currentCheckpoint" (Right Nothing))
-        (\_ -> observed "liveCheckpoints" (Right []))
-        (\_ -> observed "referenceScripts" (Right []))
-        (\_ -> observed "boardCatalog" (Right []))
-        (\_ -> observed "boardCatalogWithOutputs" (Right []))
-        (\_ -> observed "payerUtxos" (Right []))
-        (\_ -> observed "outputAt" (Left (UnsupportedOperation "unexpected test effect")))
-        (observed "storeWatermark" (Right Cold))
-        SourceLocal
-        AtomicLocal
-  where
-    observed label result = modifyIORef' calls (<> [label]) >> pure result
 
 shouldReturnList :: IO [String] -> [String] -> IO ()
 shouldReturnList action expected = action >>= (`shouldBe` expected)
@@ -330,8 +300,6 @@ fakeInterpreter ::
 fakeInterpreter source consistency watermark =
     chainQueryInterpreter
         (\_ _ -> pure (Right Nothing))
-        (\_ -> pure (Right []))
-        (\_ -> pure (Right []))
         (\_ -> pure (Right []))
         (\_ -> pure (Right []))
         (\_ -> pure (Right []))

@@ -25,6 +25,7 @@ module Cardano.KERI.Deployment.RegistryBookingShapeSpec (
     publish,
     scenarioWith,
     scenarioOf,
+    genesisOf,
     single,
     double,
     claimsOf,
@@ -54,7 +55,13 @@ import Cardano.KERI.AID.Checkpoint.Wire (
 import Cardano.KERI.AID.E2E.Datum (mkInlineDatum)
 import Cardano.KERI.Deployment.KEL (InceptionExport (..))
 import Cardano.KERI.Deployment.Registry (RegistryScripts (..), RegistryTerms (..))
-import Cardano.KERI.Deployment.RegistryTransactions
+import Cardano.KERI.Deployment.Registry.Transaction.Balance (mintingIndex)
+import Cardano.KERI.Deployment.Registry.Transaction.Deploy (createConfiguration)
+import Cardano.KERI.Deployment.Registry.Transaction.Fold (FoldPlan (..), foldRegistration)
+import Cardano.KERI.Deployment.Registry.Transaction.Register (bookRegistrations, mintHashProof)
+import Cardano.KERI.Deployment.Registry.Transaction.Registration (BookedRequest (..), approval, deliveredHolding, holdsExactlyApproval, inceptionProofName, registrationRecord)
+import Cardano.KERI.Deployment.Registry.Transaction.Return (burnAttestations)
+import Cardano.KERI.Deployment.Registry.Transaction.Types (Payer (..), RegistryDeployment (..), RegistryReferences (..), RegistryTransactionError (..), applicationPolicyId, attestationPolicyId)
 import Cardano.KERI.Deployment.RegistryTransactionsSpec (
     ada,
     afterTx,
@@ -107,6 +114,7 @@ import Data.ByteString.Short qualified as SBS
 import Data.Foldable (toList)
 import Data.Map.Strict qualified as Map
 import Data.Set qualified as Set
+import Data.Word (Word8)
 import Lens.Micro ((&), (.~), (^.))
 import PlutusCore.Data qualified as PLC
 import Test.Hspec (Spec, describe, it, shouldBe, shouldNotBe, shouldSatisfy)
@@ -140,23 +148,27 @@ type Setup = RegistryDeployment -> Payer -> IO (RegistryReferences, Payer, (TxIn
 scenarioOf :: [(FilePath, Integer)] -> IO Scenario
 scenarioOf = scenarioWith publish
 
--- | The registry's scripts as published outputs, and the configuration record and the state its genesis writes.
-publish :: Setup
-publish registry owner = do
+{- | The registry's scripts as published outputs, and the configuration record and the state its genesis writes.
+| A script of the registry, published as the reference script of an output of the holder.
+-}
+carrying :: Payer -> Word8 -> SBS.ShortByteString -> (TxIn, TxOut ConwayEra)
+carrying owner n program =
+    ( txIn n
+    , mkBasicTxOut (payerAddress owner) (inject (ada 20)) & referenceScriptTxOutL .~ SJust (mkCageScript program)
+    )
+
+-- | The genesis of the registry as the builder writes it, with what it reads (the template and the application and state scripts) and the seed it spends.
+genesisOf :: RegistryDeployment -> Payer -> IO (ConwayTx, [(TxIn, TxOut ConwayEra)], (TxIn, TxOut ConwayEra))
+genesisOf registry owner = do
     let scripts = deploymentScripts registry
         holder = payerAddress owner
-        carrying n program =
-            ( txIn n
-            , mkBasicTxOut holder (inject (ada 20)) & referenceScriptTxOutL .~ SJust (mkCageScript program)
-            )
         template =
             ( txIn 0xa1
             , mkBasicTxOut holder (inject (ada 20)) & datumTxOutL .~ mkInlineDatum (PLC.B (scriptsTemplate scripts))
             )
-        application = carrying 0x81 (artifactProgram (scriptsApplication scripts))
-        state = carrying 0x82 (scriptsStateProgram scripts)
-        attestation = carrying 0x84 (artifactProgram (scriptsAttestation scripts))
-        hashProof = carrying 0x85 (artifactProgram (observerHashProof (scriptsObservers scripts)))
+        application = carrying owner 0x81 (artifactProgram (scriptsApplication scripts))
+        state = carrying owner 0x82 (scriptsStateProgram scripts)
+        seedOut = (registrySeedIn, mkBasicTxOut holder (inject (ada 200)))
     (genesis, _) <-
         built
             ( createConfiguration
@@ -165,10 +177,21 @@ publish registry owner = do
                 registry
                 [template, application, state]
                 owner
-                (registrySeedIn, mkBasicTxOut holder (inject (ada 200)))
+                seedOut
                 (registryParameters terms)
                 Map.empty
             )
+    pure (genesis, [template, application, state], seedOut)
+
+publish :: Setup
+publish registry owner = do
+    let scripts = deploymentScripts registry
+    (genesis, readOutputs, _) <- genesisOf registry owner
+    let (application, state) = case readOutputs of
+            [_, a, s] -> (a, s)
+            _ -> error "the genesis reads three outputs"
+        attestation = carrying owner 0x84 (artifactProgram (scriptsAttestation scripts))
+        hashProof = carrying owner 0x85 (artifactProgram (observerHashProof (scriptsObservers scripts)))
     pure
         ( RegistryReferences
             { referenceApplication = application

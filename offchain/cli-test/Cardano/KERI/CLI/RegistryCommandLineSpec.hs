@@ -11,7 +11,7 @@ usage and hint lines each verb's refusal ends with, bound to golden files genera
 -}
 module Cardano.KERI.CLI.RegistryCommandLineSpec (spec) where
 
-import Cardano.KERI.Deployment.RegistryCommandLine
+import Cardano.KERI.Deployment.Registry.Command.Line
 import Control.Monad (forM_)
 import Data.Either (isLeft)
 import Data.List (isInfixOf)

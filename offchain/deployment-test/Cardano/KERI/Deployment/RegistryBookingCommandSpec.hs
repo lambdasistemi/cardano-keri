@@ -14,17 +14,19 @@ module Cardano.KERI.Deployment.RegistryBookingCommandSpec (spec, Setup (..), wit
 
 import Cardano.Crypto.DSIGN.Class (deriveVerKeyDSIGN, rawDeserialiseSignKeyDSIGN)
 import Cardano.KERI.Deployment.NodeSocketRuntime
+import Cardano.KERI.Deployment.Registry.Chain (Observation (..), Refusal (..), RegistryRuntime (..), foldWindow)
+import Cardano.KERI.Deployment.Registry.Command.Common (parseRequestReference)
+import Cardano.KERI.Deployment.Registry.Command.Fold (RegistryFoldSettings (..))
+import Cardano.KERI.Deployment.Registry.Command.Register (RegistryRegisterSettings (..), runRegistryRegisterOver)
+import Cardano.KERI.Deployment.Registry.Deploy (Deployed (..))
+import Cardano.KERI.Deployment.Registry.Files (writeDeploymentFiles)
+import Cardano.KERI.Deployment.Registry.Transaction.Types (ValidityPlan (..))
 import Cardano.KERI.Deployment.RegistryBookingChain
-import Cardano.KERI.Deployment.RegistryBookingCommand
-import Cardano.KERI.Deployment.RegistryChain (Observation (..), Refusal (..), RegistryRuntime (..), foldWindow)
-import Cardano.KERI.Deployment.RegistryCommandSpec (capturing, capturingLive)
-import Cardano.KERI.Deployment.RegistryDeploy (Deployed (..))
 import Cardano.KERI.Deployment.RegistryDeploySpec (Faults (..), noFaults, walletAddress)
-import Cardano.KERI.Deployment.RegistryFiles (writeDeploymentFiles)
 import Cardano.KERI.Deployment.RegistryTestSupport (koiosStyle, testKeyFile, testPayer, testProvider)
 import Cardano.KERI.Deployment.RegistryTokenFixture (worldResolver, worldToken)
-import Cardano.KERI.Deployment.RegistryTransactions (ValidityPlan (..))
 import Cardano.KERI.Deployment.TransactionRuntime (TransactionRuntime (..), renderTransactionId, transactionId)
+import Cardano.KERI.TestSupport.Capture (capturingLive, runCaptured)
 import Cardano.Ledger.Address (Addr (..), serialiseAddr)
 import Cardano.Ledger.BaseTypes (Network (Testnet), TxIx (..))
 import Cardano.Ledger.Credential (Credential (..), StakeReference (StakeRefNull))
@@ -40,7 +42,7 @@ import Data.Bifunctor qualified as Bi
 import Data.ByteArray.Encoding (Base (Base16), convertFromBase)
 import Data.ByteString qualified as BS
 import Data.ByteString.Char8 qualified as B8
-import Data.Either (fromLeft, isLeft, isRight)
+import Data.Either (isLeft, isRight)
 import Data.IORef (modifyIORef', newIORef, readIORef)
 import Data.List (isInfixOf)
 import Data.Text qualified as T
@@ -111,12 +113,6 @@ openerOver faults world payer = do
         , reverse <$> readIORef reached
         )
 
--- | Run an action, and give its exit, what it printed and what it printed as an error.
-runCaptured :: IO () -> IO (ExitCode, String, String)
-runCaptured action = do
-    ((outcome, out), err) <- capturing stderr (capturing stdout (try @ExitCode action))
-    pure (fromLeft ExitSuccess outcome, out, err)
-
 requestText :: TxIn -> String
 requestText (TxIn txId (TxIx ix)) = T.unpack (renderTransactionId txId) <> "#" <> show ix
 
@@ -139,11 +135,21 @@ spec = describe "#351 ckeri registry register and ckeri registry fold" $ around_
                 code `shouldBe` ExitFailure 1
                 submissionsMade world `shouldReturn` initialSubmissions
                 receipts <- either fail pure (incompleteHandovers bytes)
-                forM_ receipts $ \offered -> do
+                let refusals =
+                        [ "receipt-quorum: the witnesses' receipts verified are fewer than the rotation's threshold"
+                        , "joint-witness: rotation 1 requires 4 distinct predecessor receipts; verified 0"
+                        , "joint-witness: rotation 1 requires 4 distinct predecessor receipts; verified 0"
+                        ]
+                length receipts `shouldBe` length refusals
+                forM_ (zip receipts refusals) $ \(offered, refusal) -> do
                     BS.writeFile path offered
                     (refused, _, reason) <- runCaptured (runRegistryRegisterOver (hPutStrLn stderr) (worldResolver world) (koiosStyle opener) settings)
                     refused `shouldBe` ExitFailure 1
-                    reason `shouldSatisfy` (\message -> "joint-witness" `isInfixOf` message || "receipt-quorum" `isInfixOf` message)
+                    lines reason
+                        `shouldBe` [ "ckeri: not for mainnet"
+                                   , "ckeri: kli-export-invalid: " <> path <> ": " <> refusal
+                                   , "nothing was submitted; nothing was spent"
+                                   ]
                     submissionsMade world `shouldReturn` initialSubmissions
                 BS.writeFile path bytes
                 (ok, out, err) <- runCaptured (runRegistryRegisterOver (hPutStrLn stderr) (worldResolver world) (koiosStyle opener) settings)

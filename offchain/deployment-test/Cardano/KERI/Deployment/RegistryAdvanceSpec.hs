@@ -17,7 +17,6 @@ module Cardano.KERI.Deployment.RegistryAdvanceSpec (spec) where
 
 import Cardano.Crypto.Hash (hashFromBytes)
 import Cardano.KERI.AID.Application (RegistryIdentity (..), activeTokenName)
-import Cardano.KERI.AID.CESR (Primitive (..), parsePrimitive)
 import Cardano.KERI.AID.Checkpoint.Datum (
     CheckpointDatum (..),
     CheckpointDatumV2 (..),
@@ -49,16 +48,17 @@ import Cardano.KERI.Deployment.KelFixtures
 import Cardano.KERI.Deployment.LedgerEvaluation (Purpose (..), acceptedAt, accepts, purposeOf, refusedAt)
 import Cardano.KERI.Deployment.LedgerEvaluation qualified as Evaluation
 import Cardano.KERI.Deployment.Registry (RegistryScripts (..))
-import Cardano.KERI.Deployment.RegistryAdvance
+import Cardano.KERI.Deployment.Registry.Advance
+import Cardano.KERI.Deployment.Registry.Chain (RegistryRuntime (..), ValidityEnd (..), deriveRecordedDeployment)
+import Cardano.KERI.Deployment.Registry.Command.Advance (renderAdvanceFailure)
+import Cardano.KERI.Deployment.Registry.Deploy (Deployed (..))
+import Cardano.KERI.Deployment.Registry.Fold (FoldInput (..), foldBookedRequest)
+import Cardano.KERI.Deployment.Registry.Register (Registered (..), registerRegistration)
+import Cardano.KERI.Deployment.Registry.Snapshot (Snapshot (..))
+import Cardano.KERI.Deployment.Registry.Transaction.Checkpoint (AttestedReferences (..), CheckpointMove (..), advanceAttested)
+import Cardano.KERI.Deployment.Registry.Transaction.Types (Payer (..), RegistryDeployment (..))
 import Cardano.KERI.Deployment.RegistryBookingChain
-import Cardano.KERI.Deployment.RegistryBookingCommand (renderAdvanceFailure)
-import Cardano.KERI.Deployment.RegistryChain (RegistryRuntime (..), ValidityEnd (..), deriveRecordedDeployment)
-import Cardano.KERI.Deployment.RegistryDeploy (Deployed (..))
 import Cardano.KERI.Deployment.RegistryDeploySpec (Chain (..), noFaults, walletAddress)
-import Cardano.KERI.Deployment.RegistryFold (FoldInput (..), foldBookedRequest)
-import Cardano.KERI.Deployment.RegistryRegister (Registered (..), registerRegistration)
-import Cardano.KERI.Deployment.RegistrySnapshot (Snapshot (..))
-import Cardano.KERI.Deployment.RegistryTransactions (AttestedReferences (..), CheckpointMove (..), Payer (..), RegistryDeployment (..), advanceAttested)
 import Cardano.KERI.Deployment.RegistryTransactionsSpec (built, txIn, walletOf)
 import Cardano.KERI.Deployment.Script (ScriptArtifact (..), mkCageScript)
 import Cardano.KERI.Deployment.TransactionRuntime (TransactionRuntime (..))
@@ -94,6 +94,7 @@ import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Data.Word (Word8)
+import KERI.CESR (Primitive (..), parsePrimitive)
 import Lens.Micro ((&), (.~), (^.))
 import Paths_cardano_keri (getDataFileName)
 import PlutusCore.Data qualified as PLC

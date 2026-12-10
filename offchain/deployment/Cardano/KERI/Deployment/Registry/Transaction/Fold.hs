@@ -1,0 +1,249 @@
+{-# LANGUAGE DataKinds #-}
+
+{- |
+Module      : Cardano.KERI.Deployment.Registry.Transaction.Fold
+Description : The transaction that folds a booked request into the registry
+
+Fold a booked request into the registry, with the trie root and proof helpers the fold builds on.
+-}
+module Cardano.KERI.Deployment.Registry.Transaction.Fold (
+    FoldPlan (..),
+    foldRegistration,
+    emptyRoot,
+    registryRootOf,
+    registryProof,
+) where
+
+import Cardano.KERI.AID.Application (
+    ApplicationParameters (..),
+    Change (..),
+    RegistrationData (..),
+    SpendAction (..),
+    StateMint (..),
+    activeLeaf,
+    activeTokenName,
+    spendActionData,
+    stateDatumData,
+    stateMintData,
+    stateSpendData,
+    stateTokenName,
+    terminalLeaf,
+ )
+import Cardano.KERI.AID.Checkpoint.Wire (asPlcData)
+import Cardano.KERI.AID.E2E.Datum (mkInlineDatum, rawInlineData)
+import Cardano.KERI.AID.E2E.FoldGuard (FoldRefusal (..), foldRefusal)
+import Cardano.KERI.AID.E2E.MpfProof (prove)
+import Cardano.KERI.AID.E2E.MpfTrie qualified as Trie
+import Cardano.KERI.Deployment.Registry.Transaction.Balance (
+    Funding (..),
+    balanced,
+    firstFunded,
+    fundings,
+    mintingIndex,
+    purposeSet,
+    redeemerMap,
+    scriptExUnits,
+    tokenValue,
+ )
+import Cardano.KERI.Deployment.Registry.Transaction.Registration (approval, deliveredHolding)
+import Cardano.KERI.Deployment.Registry.Transaction.Types (
+    Budgets,
+    BuiltTransaction,
+    Payer (..),
+    RegistryDeployment (..),
+    RegistryReferences (..),
+    RegistryTransactionError (..),
+    ValidityPlan (..),
+    applicationPolicyId,
+    outputReferenceOf,
+    parametersOf,
+    registryOf,
+    seedOf,
+    stateAddress,
+    statePolicyId,
+    validityOf,
+ )
+import Cardano.Ledger.Alonzo.Scripts (AsIx (..))
+import Cardano.Ledger.Alonzo.TxBody (scriptIntegrityHashTxBodyL)
+import Cardano.Ledger.Alonzo.TxWits (TxDats (..))
+import Cardano.Ledger.Api.Tx (mkBasicTx, witsTxL)
+import Cardano.Ledger.Api.Tx.Body (
+    mintTxBodyL,
+    mkBasicTxBody,
+    referenceInputsTxBodyL,
+    treasuryDonationTxBodyL,
+    vldtTxBodyL,
+ )
+import Cardano.Ledger.Api.Tx.Out (TxOut, coinTxOutL, datumTxOutL, mkBasicTxOut)
+import Cardano.Ledger.Api.Tx.Wits (rdmrsTxWitsL)
+import Cardano.Ledger.Coin (Coin (..))
+import Cardano.Ledger.Conway (ConwayEra)
+import Cardano.Ledger.Conway.Scripts (ConwayPlutusPurpose (..))
+import Cardano.Ledger.Core (PParams)
+import Cardano.Ledger.Mary.Value (MaryValue (..))
+import Cardano.Ledger.Plutus.Language (Language (PlutusV3))
+import Cardano.Ledger.TxIn (TxIn (..))
+import Cardano.Tx.Balance (computeScriptIntegrity, spendingIndex)
+import Data.ByteString (ByteString)
+import Data.ByteString qualified as BS
+import Data.Set qualified as Set
+import Lens.Micro ((&), (.~), (^.))
+import PlutusCore.Data (Data (..))
+import PlutusCore.Data qualified as PLC
+
+{- | The fold of a booked request into the registry by a party: the state script inserts
+the key, the application burns the approval and the holding is delivered to the
+checkpoint address with the committed datum and exactly the committed deposit. The
+fold shows no evidence, spends no hash proof and withdraws nothing: the booking
+has already attested the inception.
+-}
+data FoldPlan = FoldPlan
+    { foldRequest :: !(TxIn, TxOut ConwayEra)
+    -- ^ the booked request the fold spends
+    , foldBooked :: !RegistrationData
+    -- ^ the record the request holds
+    , foldRegistered :: ![ByteString]
+    -- ^ the keys the registry already holds as active
+    , foldTerminated :: ![ByteString]
+    -- ^ the keys the registry holds as terminal, as the caller recorded them
+    , foldState :: !(TxIn, TxOut ConwayEra)
+    -- ^ the registry state output the fold spends
+    , foldValidity :: !ValidityPlan
+    , foldPayer :: !Payer
+    }
+
+{- | Fold a booked request into the registry. Nothing is computed for a request
+whose key the registry holds, or when the keys given are not the registry the
+state output holds: the refusal is returned by name.
+-}
+foldRegistration ::
+    PParams ConwayEra ->
+    RegistryDeployment ->
+    RegistryReferences ->
+    FoldPlan ->
+    Budgets ->
+    Either RegistryTransactionError BuiltTransaction
+foldRegistration parameters deployment references plan budgets = do
+    foldGuard (foldRegistered plan) (foldTerminated plan) key (snd (foldState plan))
+    firstFunded budgets (fundings (payerRules (foldPayer plan)) [] (payerFunds (foldPayer plan))) attempt
+  where
+    (requestIn, _) = foldRequest plan
+    record = foldBooked plan
+    (stateIn, stateOutBefore) = foldState plan
+    key = requestKey record
+    active = activeTokenName (registryOf deployment) key
+    minted =
+        tokenValue (applicationPolicyId deployment) (approval record) (-1)
+            <> tokenValue (statePolicyId deployment) active 1
+    stateOut =
+        mkBasicTxOut
+            (stateAddress deployment)
+            ( MaryValue
+                (stateOutBefore ^. coinTxOutL)
+                (tokenValue (statePolicyId deployment) (stateTokenName (seedOf deployment)) 1)
+            )
+            & datumTxOutL .~ mkInlineDatum (stateDatumData newRoot)
+    cost = registrationCost (parametersOf deployment)
+    (proofSteps, newRoot) = registryProof (foldRegistered plan) (foldTerminated plan) key
+    resolved =
+        [ referenceConfiguration references
+        , referenceApplication references
+        , referenceState references
+        ]
+
+    attempt chosen funding = do
+        let spent =
+                [foldRequest plan, foldState plan]
+                    <> fundingInputs funding
+            inputs = Set.fromList (map fst spent)
+            mintIx policy = fromIntegral (mintingIndex policy minted)
+            purposes =
+                [
+                    ( ConwaySpending (AsIx (spendingIndex requestIn inputs))
+                    , spendActionData (FoldRegistration 0)
+                    , scriptExUnits
+                    )
+                ,
+                    ( ConwaySpending (AsIx (spendingIndex stateIn inputs))
+                    , stateSpendData
+                        (seedOf deployment)
+                        [ Register
+                            { changeRequest = outputReferenceOf requestIn
+                            , changeKey = key
+                            , changeHolding = 0
+                            , changeDeposit = requestDeposit record
+                            , changeProof = proofSteps
+                            }
+                        ]
+                    , scriptExUnits
+                    )
+                , (ConwayMinting (AsIx (mintIx (applicationPolicyId deployment))), List [], scriptExUnits)
+                , (ConwayMinting (AsIx (mintIx (statePolicyId deployment))), stateMintData Folded, scriptExUnits)
+                ]
+            redeemers = redeemerMap chosen purposes
+        built <-
+            balanced
+                parameters
+                resolved
+                spent
+                [deliveredHolding deployment record, stateOut]
+                (payerAddress (foldPayer plan))
+                funding
+                ( mkBasicTx
+                    ( mkBasicTxBody
+                        & mintTxBodyL .~ minted
+                        & treasuryDonationTxBodyL .~ Coin cost
+                        & referenceInputsTxBodyL .~ Set.fromList (map fst resolved)
+                        & vldtTxBodyL .~ validityOf (foldValidity plan)
+                        & scriptIntegrityHashTxBodyL
+                            .~ computeScriptIntegrity (Set.singleton PlutusV3) parameters redeemers (TxDats mempty)
+                    )
+                    & witsTxL . rdmrsTxWitsL .~ redeemers
+                )
+        pure (built, purposeSet purposes)
+
+{- | What the builder checks before it computes anything for a fold: the
+request's key is not one the registry holds, and the keys it was given are
+the registry the chain holds (their root is the state output's datum).
+-}
+foldGuard ::
+    [ByteString] ->
+    [ByteString] ->
+    ByteString ->
+    TxOut ConwayEra ->
+    Either RegistryTransactionError ()
+foldGuard registered terminated key stateOut =
+    case foldRefusal registered terminated key of
+        Just refusal -> Left (FoldRefused refusal)
+        Nothing
+            | rawInlineData stateOut /= Just (stateDatumData (registryRootOf registered terminated)) ->
+                Left (FoldRefused KeysAreNotTheRegistry)
+            | otherwise -> Right ()
+
+-- | The registry's empty root.
+emptyRoot :: ByteString
+emptyRoot = BS.replicate 32 0
+
+-- | The root of a registry holding the given active and terminal keys.
+registryRootOf :: [ByteString] -> [ByteString] -> ByteString
+registryRootOf [] [] = emptyRoot
+registryRootOf active terminated =
+    Trie.rootOf
+        ( Trie.build
+            ([(held, activeLeaf) | held <- active] <> [(held, terminalLeaf) | held <- terminated])
+        )
+
+{- | The proof that a key is absent from the registry that holds the keys, and
+the root after it is inserted: the registry binds every key to the active leaf.
+-}
+registryProof :: [ByteString] -> [ByteString] -> ByteString -> ([PLC.Data], ByteString)
+registryProof registered terminated key =
+    ( map asPlcData (prove tree key)
+    , Trie.rootOf tree
+    )
+  where
+    tree =
+        Trie.build
+            ( [(held, activeLeaf) | held <- registered <> [key]]
+                <> [(held, terminalLeaf) | held <- terminated]
+            )

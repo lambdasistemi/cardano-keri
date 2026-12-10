@@ -19,7 +19,7 @@ import Cardano.KERI.AID.Application (
     RegistryIdentity (..),
     heldDatumData,
  )
-import Cardano.KERI.Deployment.RegistryRequest
+import Cardano.KERI.Deployment.Registry.Request
 import Data.ByteString qualified as BS
 import PlutusCore.Data (Data (..))
 import Test.Hspec

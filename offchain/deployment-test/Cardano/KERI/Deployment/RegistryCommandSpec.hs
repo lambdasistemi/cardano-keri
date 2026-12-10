@@ -10,15 +10,16 @@ in a directory of its own: what it prints, what it writes, what it leaves
 alone. Every term it deploys with is one of its settings, and a failed
 deployment is told in words that name what landed and what did not.
 -}
-module Cardano.KERI.Deployment.RegistryCommandSpec (spec, capturing, capturingLive, settingsIn) where
+module Cardano.KERI.Deployment.RegistryCommandSpec (spec, settingsIn) where
 
 import Cardano.Crypto.Hash (hashFromBytes)
 import Cardano.KERI.AID.Application (ApplicationParameters (..), OutputReference (..))
 import Cardano.KERI.ChainQuery.ReleaseIdentity (decodeReleaseIdentity)
 import Cardano.KERI.Deployment.Registry (RegistryTerms (..))
-import Cardano.KERI.Deployment.RegistryChain (RegistryRuntime (..))
-import Cardano.KERI.Deployment.RegistryCommand
-import Cardano.KERI.Deployment.RegistryDeploy
+import Cardano.KERI.Deployment.Registry.Chain (RegistryRuntime (..))
+import Cardano.KERI.Deployment.Registry.Command.Deploy
+import Cardano.KERI.Deployment.Registry.Deploy
+import Cardano.KERI.Deployment.Registry.Files (decodeReferenceRecord, readDeploymentFiles)
 import Cardano.KERI.Deployment.RegistryDeploySpec (
     Chain (..),
     Faults (..),
@@ -33,34 +34,30 @@ import Cardano.KERI.Deployment.RegistryDeploySpec (
     walletAddress,
     walletOutputs,
  )
-import Cardano.KERI.Deployment.RegistryFiles (decodeReferenceRecord, readDeploymentFiles)
 import Cardano.KERI.Deployment.RegistryTestSupport (koiosStyle, testKeyFile, testProvider)
 import Cardano.KERI.Deployment.ReleaseTerms (releaseDeposit, releaseFreezeBond, releasePremium, releaseTerminationCarrier)
 import Cardano.KERI.Deployment.Script (CheckpointTerms (..))
 import Cardano.KERI.Deployment.TransactionRuntime (TransactionRuntime (..), renderTransactionId, transactionId)
+import Cardano.KERI.TestSupport.Capture (capturing, capturingLive)
 import Cardano.Ledger.Hashes (unsafeMakeSafeHash)
 import Cardano.Ledger.TxIn (TxId (..))
-import Control.Exception (IOException, bracket, finally, try)
+import Control.Exception (finally, try)
 import Control.Monad (forM_)
 import Data.ByteString qualified as BS
-import Data.ByteString.Char8 qualified as B8
 import Data.IORef (modifyIORef', newIORef, readIORef)
 import Data.List (isInfixOf, sort)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (fromJust)
 import Data.Set qualified as Set
 import Data.Text qualified as T
-import GHC.IO.Handle (hDuplicate, hDuplicateTo)
 import Singular.CLI.FlagGroup (Signer (..))
 import System.Directory (createDirectory, createDirectoryIfMissing, doesDirectoryExist, listDirectory, withCurrentDirectory)
 import System.Environment (getEnv)
 import System.Exit (ExitCode (..))
 import System.FilePath ((</>))
-import System.IO (BufferMode (..), Handle, hClose, hFlush, hSetBuffering, stderr, stdout)
-import System.IO.Error (isEOFError)
-import System.IO.Temp (withSystemTempDirectory, withSystemTempFile)
+import System.IO (stderr, stdout)
+import System.IO.Temp (withSystemTempDirectory)
 import System.Posix.Files (createSymbolicLink, setFileMode)
-import System.Posix.IO.ByteString qualified as Posix
 import System.Posix.User (getEffectiveUserID)
 import Test.Hspec (Spec, describe, it, pendingWith, shouldBe, shouldReturn, shouldSatisfy)
 
@@ -81,24 +78,6 @@ settingsIn blueprint directory =
         , rdMinimumAda = 2_000_000
         , rdMaxEquivocators = 1
         }
-
--- | Run an action with what it prints on a handle, and give both.
-capturing :: Handle -> IO a -> IO (a, String)
-capturing handle action = capturingLive handle (const action)
-
--- | Like 'capturing', and the action is given a way to read what has been printed so far.
-capturingLive :: Handle -> (IO String -> IO a) -> IO (a, String)
-capturingLive handle action =
-    withSystemTempFile "captured" $ \path file -> do
-        saved <- hDuplicate handle
-        outcome <-
-            bracket
-                (hFlush handle >> hDuplicateTo file handle >> hSetBuffering handle (BlockBuffering Nothing))
-                (\_ -> hFlush handle >> hDuplicateTo saved handle >> hClose saved >> hSetBuffering handle LineBuffering)
-                (const (action (readRaw path)))
-        hClose file
-        text <- readFile path
-        length text `seq` pure (outcome, text)
 
 spec :: Spec
 spec = describe "#351 ckeri registry deploy" $ do
@@ -379,14 +358,3 @@ treeOf root = do
                 pure (entry : below)
             )
             entries
-
-{- | What a file holds now, read without the file lock a handle writing to it
-holds against another handle of this process.
--}
-readRaw :: FilePath -> IO String
-readRaw path =
-    bracket (Posix.openFd (B8.pack path) Posix.ReadOnly Posix.defaultFileFlags) Posix.closeFd $ \fd ->
-        let go chunks = do
-                chunk <- either (\e -> if isEOFError e then pure BS.empty else ioError e) pure =<< try @IOException (Posix.fdRead fd 65_536)
-                if BS.null chunk then pure (BS.concat (reverse chunks)) else go (chunk : chunks)
-         in B8.unpack <$> go []

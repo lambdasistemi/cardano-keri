@@ -3,7 +3,7 @@
 
 {- |
 Module      : Main
-Description : Haskell source of the S254-E entitlement parity vectors
+Description : Haskell source of the entitlement parity vectors
 
 The sole source of every committed value in
 @onchain\/lib\/cardano_keri\/checkpoint\/entitlement_vectors.ak@.  Aiken
@@ -23,7 +23,7 @@ entitlement layer the component deliberately left open — the canonical digest
 over the COMPLETE actual enforcement payload, and the verdict the shared
 matcher returns over it.
 
-That is exactly the seam @DATA-INV-271-02@ leaves to S254-E, and it is where a
+That is exactly the seam the commitment leaves to the entitlement layer, and it is where a
 silent disagreement would be worst: the commitment is opened over a digest one
 language computes and settled against a digest the other recomputes.
 

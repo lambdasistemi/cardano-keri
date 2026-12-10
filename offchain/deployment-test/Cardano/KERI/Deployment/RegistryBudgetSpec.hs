@@ -18,9 +18,8 @@ import Test.Hspec (Spec, describe, it, shouldBe, shouldSatisfy)
 import Cardano.Crypto.Hash (hashFromBytes)
 import Cardano.KERI.AID.Checkpoint.Threshold (Threshold (..), Weight (..), largestDenominatorDigits)
 import Cardano.KERI.AID.Checkpoint.ThresholdSpelling (longestThresholdText)
-import Cardano.KERI.Deployment.RegistryAdvance (AdvanceFailure (..))
-import Cardano.KERI.Deployment.RegistryBookingCommand (renderAdvanceFailure, renderRegisterFailure)
-import Cardano.KERI.Deployment.RegistryChain (
+import Cardano.KERI.Deployment.Registry.Advance (AdvanceFailure (..))
+import Cardano.KERI.Deployment.Registry.Chain (
     BudgetOver (..),
     DenominatorNote (..),
     SubmitError (..),
@@ -29,7 +28,9 @@ import Cardano.KERI.Deployment.RegistryChain (
     explainBudget,
     rotationDenominatorLimit,
  )
-import Cardano.KERI.Deployment.RegistryRegister (RegisterFailure (..))
+import Cardano.KERI.Deployment.Registry.Command.Advance (renderAdvanceFailure)
+import Cardano.KERI.Deployment.Registry.Command.Register (renderRegisterFailure)
+import Cardano.KERI.Deployment.Registry.Register (RegisterFailure (..))
 import Cardano.Ledger.BaseTypes (TxIx (..))
 import Cardano.Ledger.Hashes (unsafeMakeSafeHash)
 import Cardano.Ledger.TxIn (TxId (..), TxIn (..))

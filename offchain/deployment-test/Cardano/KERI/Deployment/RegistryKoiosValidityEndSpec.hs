@@ -16,10 +16,11 @@ its identifier and the possibility that it is included, whatever the chain holds
 -}
 module Cardano.KERI.Deployment.RegistryKoiosValidityEndSpec (spec) where
 
-import Cardano.KERI.Deployment.KoiosSettlement (koiosSettlement)
+import Cardano.KERI.Deployment.Koios.Settlement (koiosSettlement)
 import Cardano.KERI.Deployment.KoiosSettlementSpec (jsonBytes, okJson, pageAnswer)
 import Cardano.KERI.Deployment.KoiosStandIn (withStandIn)
-import Cardano.KERI.Deployment.RegistryChain (Observation (..), RegistryRuntime (..), ValidityEnd (..))
+import Cardano.KERI.Deployment.Registry.Chain (Observation (..), RegistryRuntime (..), ValidityEnd (..))
+import Cardano.KERI.Deployment.Registry.Window (installNodeWindow, koiosValidityEnd, resolveTimeSource)
 import Cardano.KERI.Deployment.RegistryKoiosCommandSpec (
     Case (..),
     Hooks (..),
@@ -31,7 +32,6 @@ import Cardano.KERI.Deployment.RegistryKoiosCommandSpec (
     wireWith,
     withDeploy,
  )
-import Cardano.KERI.Deployment.RegistryWindow (installNodeWindow, koiosValidityEnd, resolveTimeSource)
 import Cardano.KERI.Deployment.TestNetworkTime (TestNetwork (..), testNetworkTime, testTimeSource, writeTimeSource)
 import Cardano.Ledger.Allegra.Scripts (ValidityInterval (..))
 import Cardano.Ledger.Api.Tx (bodyTxL, txIdTx)
@@ -57,8 +57,8 @@ import Lens.Micro ((%~), (&), (.~), (^.))
 import Singular.Provider.Koios.Client qualified as Client
 import Singular.Provider.Koios.Wire qualified as Wire
 import Singular.Registry.Confirmation (ConfirmationRuntime (..))
-import Singular.Registry.LedgerProvider (Network (..))
-import Singular.Registry.NetworkTime (NetworkTime, NetworkTimeManifest (..), slotStartMs)
+import Singular.Registry.LedgerProvider (Network (..), ReadFailure (..))
+import Singular.Registry.NetworkTime (NetworkTime, NetworkTimeFailure (..), NetworkTimeManifest (..), slotStartMs)
 import Singular.Registry.TimeSource (TimeSource (..))
 import Singular.Registry.Wait (WaitFailure (..), WaitStage (..))
 import System.Directory (doesFileExist)
@@ -481,7 +481,7 @@ timeSourceSpec = describe "the network time of a command" $ do
     it "is refused for another network when no directory is given: no time is made up" $
         withTimeVariable Nothing $ do
             resolved <- resolveTimeSource 42 Nothing
-            either (const True) (const False) resolved `shouldBe` True
+            either Just (const Nothing) resolved `shouldBe` Just (NetworkTimeRefusal (UnknownTimeNetwork 42))
     it "gives the node's window the directory the node command is given" $
         withSystemTempDirectory "network-time" $ \directory -> do
             writeTimeSource directory longNetwork

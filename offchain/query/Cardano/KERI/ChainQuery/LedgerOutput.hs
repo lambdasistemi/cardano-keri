@@ -3,9 +3,9 @@
 
 {- |
 Module      : Cardano.KERI.ChainQuery.LedgerOutput
-Description : Pure, provider-neutral reconstruction of ledger outputs (A-001)
+Description : Pure, provider-neutral reconstruction of ledger outputs
 
-Per A-001 (ruling on Q-001): the selected snapshot interpreter is the sole,
+The selected snapshot interpreter is the sole,
 fully-resolving authority for a registration phase's reference and payer
 rows — never N2C. This module is the shared, pure (no HTTP, no store
 handle) reconstruction any interpreter's already-decoded 'ChainAssetUtxo'\/
@@ -13,8 +13,7 @@ handle) reconstruction any interpreter's already-decoded 'ChainAssetUtxo'\/
 'Cardano.Ledger.Core.TxOut' a transaction builder consumes. Conversion is
 total and fail-closed: a malformed address, value, datum, or a
 reference-script whose decoded bytes do not hash to the requested script
-hash returns 'ChainQueryError', never a partial or invented value
-(DATA-INV-257-01).
+hash returns 'ChainQueryError', never a partial or invented value.
 -}
 module Cardano.KERI.ChainQuery.LedgerOutput (
     chainAssetUtxoToLedgerOutput,
@@ -56,7 +55,7 @@ import Data.Text.Encoding qualified as TE
 import Data.Word (Word16)
 import Lens.Micro ((&), (.~))
 
-{- | DAT-257-ASSET-OUTPUT: reconstruct a payer row. Any reference script the
+{- | Reconstruct a payer row. Any reference script the
 output happens to carry is still decoded and attached (fail-closed on
 malformed bytes) but its hash is not cross-checked against a request,
 since none is named here.
@@ -64,7 +63,7 @@ since none is named here.
 chainAssetUtxoToLedgerOutput :: ChainAssetUtxo -> Either ChainQueryError (TxIn, TxOut ConwayEra)
 chainAssetUtxoToLedgerOutput = convertOutput Nothing
 
-{- | DAT-257-REFERENCE: reconstruct a reference row whose decoded script
+{- | Reconstruct a reference row whose decoded script
 bytes must hash to the requested script hash.
 -}
 chainReferenceToLedgerOutput :: ChainReference -> Either ChainQueryError (TxIn, TxOut ConwayEra)

@@ -113,6 +113,13 @@ structure Interpretation where
   /-- At registration and termination booking, the application mint checks the terms
   used in the transaction against the economics of the release it runs. -/
   economicsOf : CardanoKeri.ReleaseEconomicsOf
+  /-- A raw application datum is one constructor of one sum type (`HeldDatum`): it never
+  decodes both as a registration request or a live holding and as a configuration record. This
+  is the model's statement of what the datum type guarantees on chain
+  (`onchain/lib/cardano_keri/application/held.ak`), where Singular's reference application
+  recognises a record by the same datum. The record is therefore never an input that a
+  request decoder also accepts. -/
+  decodersDisjoint : ∀ raw, decode raw ≠ none → decodeConfiguration raw = none
 
 /-- The booking application is configured with the inception policy and the
 claim digest. Signature and receipt verification belong to that policy in the
@@ -184,9 +191,14 @@ structure Observation where
 
 /-! ## The configuration record -/
 
+/-- The configuration a datum decodes to under a given configuration decoder. -/
+def configurationDatumBy (decodeConfiguration : Nat → Option Configuration)
+    (output : ObservedOutput) : Option Configuration :=
+  match output.datum with | .application raw => decodeConfiguration raw | _ => none
+
 /-- The configuration an output's datum decodes to. -/
 def configurationDatum (i : Interpretation) (output : ObservedOutput) : Option Configuration :=
-  match output.datum with | .application raw => i.decodeConfiguration raw | _ => none
+  configurationDatumBy i.decodeConfiguration output
 
 /-- A configuration record of `registry`: at the application address with no stake
 credential, with a configuration datum and exactly its own token. -/
@@ -204,6 +216,14 @@ def configurationOf (i : Interpretation) (release : PublishedRelease) (registry 
       configurationShape i release registry c && o.referenceInputs.contains c.reference) with
   | some c => configurationDatum i c
   | none => none
+
+/-- A datum a request decoder reads is not a configuration record. -/
+theorem configurationDatum_none_of_decoded (i : Interpretation) {output : ObservedOutput}
+    {d : ApplicationDatum} (h : decoded i.decode output = some d) :
+    configurationDatum i output = none := by
+  cases hdat : output.datum <;> simp only [decoded, configurationDatum, configurationDatumBy, hdat] at h ⊢
+  case application raw => exact i.decodersDisjoint raw (by simp [h])
+  all_goals first | rfl | simp at h
 
 /-- A KERI registry has no retraction window. -/
 def parametersValid (p : ApplicationParameters) : Bool := p.retractTime == 0
@@ -601,9 +621,14 @@ def inputsCovered (release : PublishedRelease) (o : Observation) : Bool :=
 /-- A configuration record is never spent, by any action or redeemer: no input at
 the application address carries a configuration datum. This is an explicit
 refusal, not a consequence of no action naming the input. -/
-def recordsUnspent (i : Interpretation) (release : PublishedRelease) (o : Observation) : Bool :=
+def recordsUnspentBy (decodeConfiguration : Nat → Option Configuration)
+    (release : PublishedRelease) (o : Observation) : Bool :=
   o.inputs.all fun input =>
-    !(input.credential == release.applicationCredential && (configurationDatum i input).isSome)
+    !(input.credential == release.applicationCredential &&
+      (configurationDatumBy decodeConfiguration input).isSome)
+
+def recordsUnspent (i : Interpretation) (release : PublishedRelease) (o : Observation) : Bool :=
+  recordsUnspentBy i.decodeConfiguration release o
 
 /-- The application accepts a transaction. -/
 def accepted (i : Interpretation) (env : Env) (rp : CardanoKeri.Registry.Params)

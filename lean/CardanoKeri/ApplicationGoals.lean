@@ -2094,7 +2094,6 @@ theorem single_fold_accepted {i : Interpretation} {env : Env} {rp : CardanoKeri.
     (datum : holding.datum = .application data.initialDatum)
     (lovelace : holding.lovelace = data.deposit)
     (token : holding.assets = [(activeAsset i.hash i.code data.registry data.key, 1)])
-    (requestNotRecord : configurationDatum i request = none)
     (referenced : o.referenceInputs = [record.reference]) (records : o.referenceOutputs = [record])
     (distinct : [state.reference, request.reference, ordinary.reference].Nodup)
     (stateElsewhere : state.credential ≠ release.applicationCredential)
@@ -2137,7 +2136,9 @@ theorem single_fold_accepted {i : Interpretation} {env : Env} {rp : CardanoKeri.
   refine ⟨?_, hdel⟩
   simp only [accepted, Bool.and_eq_true]
   refine ⟨⟨⟨⟨⟨?_, ?_⟩, ?_⟩, ?_⟩, ?_⟩, ?_⟩
-  · simp [recordsUnspent, inputs, stateElsewhere, ordinaryElsewhere, requestNotRecord]
+  · have notRecord := configurationDatum_none_of_decoded i hd
+    unfold configurationDatum at notRecord
+    simp [recordsUnspent, recordsUnspentBy, inputs, stateElsewhere, ordinaryElsewhere, notRecord]
   · simp [inputsCovered, inputs, actions, Action.input?, stateElsewhere, ordinaryElsewhere]
   · simp [actions, action, named, hd, spend]
   · simp [moneyRouted, requiredRefunds, requiredTreasury, Action.treasuryDue, actions,
@@ -2182,7 +2183,6 @@ theorem public_fold_accepted (i : Interpretation) (env : Env) (rp : CardanoKeri.
     (policies : release.applicationPolicy ≠ release.statePolicy)
     (stateElsewhere : registry.state.credential ≠ release.applicationCredential)
     (opened : registry.application = release.applicationPolicy)
-    (requestNotRecord : configurationDatum i request = none)
     (recordShape : configurationShape i release data.registry record = true)
     (recordDatum : configurationDatum i record = some c)
     (valid : parametersValid c.parameters = true)
@@ -2216,7 +2216,7 @@ theorem public_fold_accepted (i : Interpretation) (env : Env) (rp : CardanoKeri.
     (holding := ⟨⟨funding.transactionId, 1⟩, data.holdingAddress.paymentCredential, data.deposit,
       .application data.initialDatum, [(activeAsset i.hash i.code data.registry data.key, 1)],
       data.holdingAddress.stakingCredential⟩)
-    rfl rfl (by rw [sameRegistry]; rfl) rfl rfl rfl rfl rfl rfl requestNotRecord rfl rfl
+    rfl rfl (by rw [sameRegistry]; rfl) rfl rfl rfl rfl rfl rfl rfl rfl
     (by simpa using distinct) stateElsewhere ordinaryElsewhere
     (by rw [statePolicy]; exact policies) hb (booking_shape booked hb)
     (processing_is_fold_window phase) recordShape recordDatum valid donated

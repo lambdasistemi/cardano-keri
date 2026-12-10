@@ -29,6 +29,8 @@ lean_lib SingularApplicationHeld where
     `SingularApplicationHeld.HistoryProofs, `SingularApplicationHeld.HistorySupplyProofs,
     `SingularApplicationHeld.HistoryClaims,
     `SingularApplicationHeld.Statements, `SingularApplicationHeld.PublicProofs,
+    `SingularApplicationHeld.Reader, `SingularApplicationHeld.ReaderProofs,
+    `SingularApplicationHeld.ReaderStatements,
     `SingularApplicationHeld.StateApplicationProofs, `SingularApplicationHeld.StateApplicationStatements]
 
 /-- The old-model theorems the registry layer imports, as they stood at Singular

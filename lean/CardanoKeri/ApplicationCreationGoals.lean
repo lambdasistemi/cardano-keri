@@ -1,6 +1,7 @@
 import CardanoKeri.ApplicationGoals
 import CardanoKeri.ConsumerGoals
 import SingularApplicationHeld.StateApplicationStatements
+import SingularApplicationHeld.ReaderStatements
 
 /-! The creation of a KERI registry under design E, as statements.
 
@@ -167,6 +168,7 @@ theorem configuration_record_unspendable (i : Interpretation) (env : Env)
   · exfalso
     simp only [accepted, Bool.and_eq_true] at h
     have unspent := List.all_eq_true.mp h.1.1.1.1.1 record member
+    unfold configurationDatum at isRecord
     simp [atApplication, isRecord] at unspent
 
 /-! ## The fold, the locator and the reader -/
@@ -248,5 +250,94 @@ theorem registry_named_by_context_was_opened_by_it (i : ConsumerIdentity.Identit
   have opened := encoding _ (by simp) _ (by simp) (collision _ (by simp) _ (by simp) names)
   injection opened with seeds applications
   exact ⟨seeds, applications⟩
+
+/-! ## The reader finds a registry by its assets
+
+Singular's reader reads the locator by asset, then the configuration, then the state. Under
+KERI's release and interpretation it refuses a locator whose recorded opening does not hash
+to the registry's name, a locator of another application, and a configuration that was not
+created in the locator's transaction. These are Singular's reader statements
+(`ReaderStatements`) instantiated at KERI's hash, codec and request decoder; the first adds the
+step from a name that differs to a seed that differs. -/
+
+/-- **The reader refuses a locator that opens another seed.**
+Given a reader request for the registry a deployment names, a complete observation whose one
+locator is recognised and records an opening of another seed under the release's application,
+and the finite encoding and collision premises over the two State preimages.
+When the reader reads the observation.
+Then it refuses it: the locator does not open the registry name. -/
+theorem reader_refuses_locator_opening_another_seed (i : Interpretation) (commit : TrieCommit)
+    (request : ReaderRequest) (observed : ReaderObservation) (release : PublishedRelease)
+    (seed seed' : OutRef) (locator : ObservedOutput)
+    (named : request.registry = Deployment.registry i ⟨release, seed⟩)
+    (_network : observed.network = .complete request.network)
+    (_release : observed.release = some release)
+    (_policy : request.registry.policy = release.statePolicy)
+    (_outputs : observed.activeOutputs = .complete [])
+    (_locator : observed.locator = .complete [locator])
+    (_recognised : recognizeReaderLocator i.hash i.code release request.registry locator = true)
+    (_opening : locatorOpening locator = some (seed', release.applicationPolicy))
+    (other : seed' ≠ seed)
+    (encoding : FiniteEncoding i.code
+      [.state seed' release.applicationPolicy, .state seed release.applicationPolicy])
+    (collision : FiniteCollisionFree i.hash i.code
+      [.state seed' release.applicationPolicy, .state seed release.applicationPolicy]) :
+    readKey i.hash i.code commit i.decode request observed =
+      .refused (.locatorOpeningMismatch request.registry) := by
+  have mismatch : stateAsset i.hash i.code release seed' release.applicationPolicy ≠ request.registry := by
+    intro same
+    rw [named] at same
+    have names := congrArg TokenId.name same
+    have opened := encoding _ (by simp) _ (by simp) (collision _ (by simp) _ (by simp) names)
+    injection opened with seeds _
+    exact other seeds
+  exact ReaderStatements.locator_opening_mismatch i.hash i.code commit i.decode request observed
+    release locator seed' _network _release _policy _outputs _locator _recognised _opening mismatch
+
+/-- **The reader refuses a locator of another application.**
+Given a complete observation whose one locator is recognised and records an opening under an
+application other than the release's.
+When the reader reads the observation.
+Then it refuses it, whatever the rest of the evidence says. -/
+theorem reader_refuses_locator_of_another_application (i : Interpretation) (commit : TrieCommit)
+    (request : ReaderRequest) (observed : ReaderObservation) (release : PublishedRelease)
+    (locator : ObservedOutput) (seed : OutRef) (application : Nat)
+    (network : observed.network = .complete request.network)
+    (published : observed.release = some release)
+    (policy : request.registry.policy = release.statePolicy)
+    (outputs : observed.activeOutputs = .complete [])
+    (found : observed.locator = .complete [locator])
+    (recognised : recognizeReaderLocator i.hash i.code release request.registry locator = true)
+    (opening : locatorOpening locator = some (seed, application))
+    (foreign : application ≠ release.applicationPolicy) :
+    readKey i.hash i.code commit i.decode request observed =
+      .refused (.locatorForeignApplication application release.applicationPolicy) :=
+  ReaderStatements.locator_foreign_application i.hash i.code commit i.decode request observed
+    release locator seed application network published policy outputs found recognised opening foreign
+
+/-- **The reader refuses a configuration not created in the locator's transaction.**
+Given a complete observation whose locator opens the registry and whose one recognised
+configuration was created in another transaction than the locator.
+When the reader reads the observation.
+Then it refuses it. -/
+theorem reader_refuses_configuration_of_another_transaction (i : Interpretation)
+    (commit : TrieCommit) (request : ReaderRequest) (observed : ReaderObservation)
+    (release : PublishedRelease) (locator configuration : ObservedOutput) (seed : OutRef)
+    (network : observed.network = .complete request.network)
+    (published : observed.release = some release)
+    (policy : request.registry.policy = release.statePolicy)
+    (outputs : observed.activeOutputs = .complete [])
+    (found : observed.locator = .complete [locator])
+    (recognised : recognizeReaderLocator i.hash i.code release request.registry locator = true)
+    (opening : locatorOpening locator = some (seed, release.applicationPolicy))
+    (opened : stateAsset i.hash i.code release seed release.applicationPolicy = request.registry)
+    (configured : observed.configuration = .complete [configuration])
+    (shape : recognizeReaderConfiguration i.hash i.code release request.registry configuration = true)
+    (other : configuration.reference.tx ≠ locator.reference.tx) :
+    readKey i.hash i.code commit i.decode request observed =
+      .refused (.configurationOtherTransaction locator.reference.tx configuration.reference.tx) :=
+  ReaderStatements.configuration_other_transaction i.hash i.code commit i.decode request observed
+    release locator configuration seed network published policy outputs found recognised opening
+    opened configured shape other
 
 end CardanoKeri.Application

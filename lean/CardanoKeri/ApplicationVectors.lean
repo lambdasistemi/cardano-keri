@@ -219,10 +219,33 @@ def configurations : List (Nat × Configuration) := [
 def decodeConfiguration (raw : Nat) : Option Configuration :=
   (configurations.find? (·.1 == raw)).map (·.2)
 
+/-- The fixture datums that decode as requests and as configuration records are different
+numbers: no raw datum is read as both. -/
+theorem decoders_disjoint : ∀ raw, decode raw ≠ none → decodeConfiguration raw = none := by
+  have keys : ∀ r ∈ requests.map (·.1), r ∉ configurations.map (·.1) := by decide
+  intro raw h
+  have inRequests : raw ∈ requests.map (·.1) := by
+    unfold decode at h
+    cases found : requests.find? (·.1 == raw) with
+    | none => simp [found] at h
+    | some entry =>
+      have member := List.mem_of_find?_eq_some found
+      have same := List.find?_some found
+      simp only [beq_iff_eq] at same
+      exact List.mem_map.mpr ⟨entry, member, same⟩
+  unfold decodeConfiguration
+  cases found : configurations.find? (·.1 == raw) with
+  | none => rfl
+  | some entry =>
+    have member := List.mem_of_find?_eq_some found
+    have same := List.find?_some found
+    simp only [beq_iff_eq] at same
+    exact absurd (List.mem_map.mpr ⟨entry, member, same⟩) (keys raw inRequests)
+
 def interpretation : Interpretation :=
   ⟨CardanoKeri.ConsumerIdentity.Bytes.hash, approvalCode,
    CardanoKeri.ConsumerIdentity.Bytes.keyOf, decode, decodeConfiguration,
-   CheckpointDatum.decode release, refundTo, economicsOf⟩
+   CheckpointDatum.decode release, refundTo, economicsOf, decoders_disjoint⟩
 
 def i : Interpretation := interpretation
 

@@ -1,5 +1,6 @@
 import CardanoKeri.ApplicationVectors
 import CardanoKeri.ConsumerFixtures
+import SingularApplicationHeld.Reader
 
 /-! Executed checks of the design E creation rows, on concrete fixtures.
 
@@ -53,12 +54,23 @@ With a decoder that also reads the request's datum as a configuration, a fold of
 is a spend of what the decoder calls a record: refused. With the ordinary decoder the same
 fold is accepted. -/
 
-private def overlapping : Interpretation :=
-  { i with decodeConfiguration := fun raw =>
-      if raw == 9001 then i.decodeConfiguration 8001 else i.decodeConfiguration raw }
+/-- A configuration decoder that also reads the request datum 9001 as a record. Every
+`Interpretation` carries `decodersDisjoint`, so this decoder cannot be one; it is a bare function. -/
+private def overlapping : Nat → Option Configuration := fun raw =>
+  if raw == 9001 then i.decodeConfiguration 8001 else i.decodeConfiguration raw
 
 #guard accepts i (fold 15)
-#guard !accepts overlapping (fold 15)
+#guard recordsUnspentBy i.decodeConfiguration release (fold 15)
+-- without the premise the fold of an admitted request spends what the decoder calls a record
+#guard !recordsUnspentBy overlapping release (fold 15)
+-- and the premise excludes exactly that decoder: the request datum 9001 decodes as a request
+#guard (i.decode 9001).isSome && (overlapping 9001).isSome
+theorem overlapping_is_not_disjoint :
+    ¬ ∀ raw, i.decode raw ≠ none → overlapping raw = none := by
+  intro disjoint
+  have request : i.decode 9001 ≠ none := by decide
+  have record : overlapping 9001 ≠ none := by decide
+  exact record (disjoint 9001 request)
 
 /-! ### A fold never spends a locator -/
 
@@ -91,5 +103,34 @@ open CardanoKeri.ConsumerIdentity CardanoKeri.ConsumerIdentity.Witness in
   | .ok q => !bridged { q.genesisTx with mint := q.genesisTx.mint.take 1 }
       (q.genesisOutputs.take 1) q.configuration
   | .error _ => false
+
+/-! ### The reader finds the registry by its assets -/
+
+private def readerRequest : ReaderRequest :=
+  ⟨0, registry, CardanoKeri.ConsumerIdentity.Bytes.aidOfCesr CardanoKeri.ConsumerIdentity.Bytes.Vectors.aidE⟩
+private def locatorAt (opens : OutRef) (application : Nat) : ObservedOutput :=
+  ⟨⟨41, 1⟩, release.statePolicy, 1, .locator opens application,
+    [(locatorAsset i.hash i.code registry, 1)], none⟩
+private def recordIn (tx : Nat) : ObservedOutput :=
+  ⟨⟨tx, 8⟩, release.applicationPolicy, 1, .configuration parameters,
+    [(configurationToken i.hash i.code release.applicationPolicy registry, 1)], none⟩
+private def observing (locator record : ObservedOutput) : ReaderObservation :=
+  ⟨.complete 0, some release, .complete [], .complete [locator], .complete [record],
+    .complete [publicRegistry.state], .complete []⟩
+private def read (observed : ReaderObservation) : ReaderAnswer :=
+  readKey i.hash i.code commit i.decode readerRequest observed
+
+-- a locator that opens this seed and this application, with the record from its transaction
+#guard read (observing (locatorAt seed release.applicationPolicy) (recordIn 41)) ==
+  .neverRegistered ⟨publicRegistry.state, []⟩
+-- a locator that records another seed: the opening does not hash to the registry name
+#guard read (observing (locatorAt ⟨999, 0⟩ release.applicationPolicy) (recordIn 41)) ==
+  .refused (.locatorOpeningMismatch registry)
+-- a locator that records another application
+#guard read (observing (locatorAt seed (release.applicationPolicy + 1)) (recordIn 41)) ==
+  .refused (.locatorForeignApplication (release.applicationPolicy + 1) release.applicationPolicy)
+-- a record created in another transaction than the locator
+#guard read (observing (locatorAt seed release.applicationPolicy) (recordIn 77)) ==
+  .refused (.configurationOtherTransaction 41 77)
 
 end CardanoKeri.Application.CreationChecks

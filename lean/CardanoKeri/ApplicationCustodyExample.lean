@@ -35,6 +35,13 @@ private def i : Interpretation where
   keyOf := id
   decode := fun raw => if raw == 700 then some (.registration data) else none
   decodeConfiguration := fun raw => if raw == 701 then some ⟨⟨2, 1, 5, 0, 1⟩, 111⟩ else none
+  decodersDisjoint := by
+    intro raw h
+    by_cases h700 : raw == 700
+    · have : raw = 700 := by simpa using h700
+      subst this
+      decide
+    · simp [h700] at h
   decodeCheckpoint := fun raw => match raw with
     | 777 => some ⟨11, (State.present live).datumFacts⟩
     | 778 => some ⟨11, (State.present rotatedLive).datumFacts⟩

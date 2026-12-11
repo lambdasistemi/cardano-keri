@@ -38,6 +38,7 @@ import Cardano.KERI.AID.Checkpoint.Registration (
     InceptionError (..),
     RegistrationError (..),
     RegistrationEvidence (..),
+    eventBinding,
     proofTokenName,
     qb64WitnessVerkey,
     registrationDepositFloor,
@@ -49,6 +50,15 @@ import Cardano.KERI.AID.Checkpoint.Threshold (
     Threshold (..),
     ThresholdError (..),
     Weight (..),
+ )
+import Cardano.KERI.Deployment.TraitCorpus (
+    Sweep (..),
+    TraitCase (..),
+    TraitCorpus (..),
+    sweepEvent,
+    sweepOf,
+    sweepOracle,
+    traitCorpus,
  )
 import Control.Monad (unless)
 import Data.Aeson (
@@ -65,6 +75,7 @@ import Data.ByteArray.Encoding (
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
 import Data.ByteString.Char8 qualified as BC
+import Data.Either (isRight)
 import Data.Foldable (toList)
 import Data.List (intercalate)
 import Data.Text (Text)
@@ -120,7 +131,14 @@ main = do
         r7k = orDie (regCase fx "reg_7key")
         scenarios = buildScenarios wit wgt dip drt r2k r7k
     mapM_ assertVerdict scenarios
-    let rendered = render wit wgt scenarios
+    root <- BS.readFile (dir <> "/gleif-root.icp")
+    corpus <- either (\err -> error ("trait corpus: " <> err)) pure (traitCorpus root)
+    mapM_ (assertTraitVerdict corpus) (corpusCases corpus)
+    sweep <- maybe (error "the Root has no c field") pure (sweepOf root)
+    mapM_ (assertSweepVerdict corpus sweep) (sweepValues sweep)
+    unless (spellingOf (corpusDatum corpus) == corpusSpelling corpus) $
+        error "the validator tests spell the Root as the corpus does not"
+    let rendered = render wit wgt scenarios <> renderTraits corpus <> renderSweep corpus sweep
     case out of
         Just path -> writeFile path rendered
         Nothing -> putStr rendered
@@ -965,3 +983,86 @@ spellingOf d =
         { qsAid = qb64Aid (cdCesrAid d)
         , qsCurKeys = map qb64Verkey (cdCurKeys d)
         }
+
+-- ---------------------------------------------------------
+-- Configuration traits: one real inception, each spelling of its list
+-- ---------------------------------------------------------
+
+-- | The honesty gate of the trait cases: the Haskell binding returns the verdict the corpus declares.
+assertTraitVerdict :: TraitCorpus -> TraitCase -> IO ()
+assertTraitVerdict corpus c =
+    unless (actual == tcVerdict c) . error $
+        "trait case "
+            <> tcLabel c
+            <> ": Haskell verdict "
+            <> show actual
+            <> " /= declared "
+            <> show (tcVerdict c)
+  where
+    actual =
+        eventBinding
+            (corpusDatum corpus)
+            (corpusSpelling corpus)
+            (RegistrationEvidence (tcEvent c) [] [])
+
+renderTraits :: TraitCorpus -> String
+renderTraits corpus =
+    unlines $
+        [ ""
+        , "/// One inception's datum and every spelling of its configuration traits; the event bytes carry the list as signed."
+        , "pub type TraitCase {"
+        , "  label: ByteArray,"
+        , "  event: ByteArray,"
+        , "  verdict: RegistrationVerdict,"
+        , "}"
+        , ""
+        , "pub const trait_datum: KeyStateView ="
+        , "  " <> renderDatum (corpusDatum corpus)
+        , ""
+        , "pub const trait_cases: List<TraitCase> = ["
+        ]
+            <> [ "  TraitCase { label: \""
+                    <> tcLabel c
+                    <> "\", event: "
+                    <> hexLit (tcEvent c)
+                    <> ", verdict: "
+                    <> renderVerdict (tcVerdict c)
+                    <> " },"
+               | c <- corpusCases corpus
+               ]
+            <> ["]"]
+
+-- | Whether the Haskell binding admits one value of the sweep.
+sweepAdmits :: TraitCorpus -> Sweep -> ByteString -> Bool
+sweepAdmits corpus sweep value =
+    isRight
+        ( eventBinding
+            (corpusDatum corpus)
+            (corpusSpelling corpus)
+            (RegistrationEvidence (sweepEvent sweep value) [] [])
+        )
+
+-- | The honesty gate of the sweep: the Haskell binding admits exactly what the grammar describes.
+assertSweepVerdict :: TraitCorpus -> Sweep -> ByteString -> IO ()
+assertSweepVerdict corpus sweep value =
+    unless (sweepAdmits corpus sweep value == sweepOracle value) . error $
+        "sweep value "
+            <> show value
+            <> ": the Haskell binding and the grammar disagree"
+
+renderSweep :: TraitCorpus -> Sweep -> String
+renderSweep corpus sweep =
+    unlines $
+        [ ""
+        , "/// The event of the sweep up to and including the `c` key, and from the `a` key on; every value is read between them."
+        , "pub const sweep_head: ByteArray = " <> hexLit (sweepHead sweep)
+        , ""
+        , "pub const sweep_tail: ByteArray = " <> hexLit (sweepTail sweep)
+        , ""
+        , "/// Every short value of the `c` field and whether the Haskell binding admits the event that carries it."
+        , "pub const sweep_values: List<(ByteArray, Bool)> = ["
+        ]
+            <> [ "  (" <> hexLit v <> ", " <> (if sweepAdmits corpus sweep v then "True" else "False") <> "),"
+               | v <- sweepValues sweep
+               ]
+            <> ["]"]

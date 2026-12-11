@@ -269,6 +269,16 @@ least one clause. Each clause and each nested group of members must reach
 one. For example, two `1/3` weights in a single clause fail, and two signed
 `2/4` weights satisfy it. A numeric zero is permitted for the next declaration. [keripy 1.3.5 threshold construction](https://github.com/WebOfTrust/keripy/blob/95c1ba6ccb7abe07428494a7843224daddb1af6a/src/keri/core/eventing.py#L694-L716)
 
+The configuration traits of an inception (its `c` list, for example `EO`, `DND`,
+`NB`) are part of the signed bytes and of the event's own digest, and are not
+part of the model's event content. The registry binds them as signed: the
+booking's binding reads the list from the event bytes, and the registry does not
+interpret it. A list that is not a list of strings is refused like any other
+spelling of the inception that is not the canonical one. A trait that would
+restrict later events (establishment only, do not delegate) is not enforced by
+the registry; a reader that relies on such a trait reads it from the event
+bytes, which the event digest fixes.
+
 System registration reads the booking evidence indexed by the identifier and
 initial datum through `Env.inceptionBytes`. Its issuer and system readers both
 apply `OpeningReads.accepts` to the same decoded fields. `admitted_initial_history`

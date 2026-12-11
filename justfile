@@ -289,7 +289,7 @@ check-rival-evidence-mutants: stage-onchain
 
 # The vendored model outputs of the conviction tests equal a fresh Lean run (specs/573-conviction/model/PIN.md).
 check-conviction-model-pin:
-    nix shell --no-write-lock-file path:./lean#lean github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#bash github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#coreutils github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#gnugrep --command bash scripts/check-conviction-model-pin.sh
+    nix shell --no-write-lock-file path:./lean#lean github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#bash github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#coreutils github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#diffutils github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#gnugrep --command bash scripts/check-conviction-model-pin.sh
 
 # Drift check of the rival label regression tests (D09, D10) against their retained rows.
 check-rival-label-tests:

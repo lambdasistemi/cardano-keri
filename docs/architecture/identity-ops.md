@@ -83,6 +83,8 @@ the supplied KERI AID* — and grants no identity authority.
 7. mints exactly one AID-derived checkpoint token; and
 8. creates exactly one output holding the token and the required escrow.
 
+The registry binds an inception's configuration traits (its `c` list, for example `EO`, `DND` or `NB`) as signed and does not interpret them: the check that the datum projects the event reads the list from the event bytes, the datum carries no trait, and no rule of the registry reads one.
+
 The checkpoint and observer programs are delivered by reference; the evidence
 is **not** duplicated in the mint redeemer. See
 [Observer architecture](observer-architecture.md#registrations-premint-fact-token).

@@ -59,7 +59,7 @@ import Cardano.KERI.AID.Checkpoint.Datum (
     keyStateInceptionWellFormed,
  )
 import Cardano.KERI.AID.Checkpoint.EventDecoder (maxEventSize)
-import Cardano.KERI.AID.Checkpoint.EventScan (anchorAfter)
+import Cardano.KERI.AID.Checkpoint.EventScan (anchorAfter, valueEnd)
 import Cardano.KERI.AID.Checkpoint.Threshold (
     Threshold (..),
     Weight (..),
@@ -293,7 +293,7 @@ eventBinding ::
 eventBinding d q e
     | size < 1 || size > maxEventSize = Left R6EventNotCanonical
     | isNothing (digestPayload said) = Left R6EventNotCanonical
-    | otherwise = case afterSequence >>= \start -> spelledFrom raw start ",\"kt\":" (cdCurThreshold d) middle (cdNextThreshold d) beforeToad (cdToad d) afterToad of
+    | otherwise = case afterSequence >>= \start -> spelledFrom raw start ",\"kt\":" (cdCurThreshold d) middle (cdNextThreshold d) beforeToad (cdToad d) afterToad >>= anchorStart of
         Nothing -> Left R6EventNotCanonical
         Just n
             | n >= size -> Left R6EventNotCanonical
@@ -325,8 +325,30 @@ eventBinding d q e
         BS.concat
             [ ",\"b\":"
             , listJson (map qb64WitnessVerkey (cdWitnesses d))
-            , ",\"c\":[],\"a\":"
+            , ",\"c\":"
             ]
+    -- the configuration traits are read as signed: a list of strings, and the anchor field right after it
+    anchorStart n = traitsAfter raw n >>= \m -> if BS.isPrefixOf ",\"a\":" (BS.drop m raw) then Just (m + 5) else Nothing
+
+{- | The position after the list of strings at @pos@: the configuration traits of an inception, which the binding takes as signed
+and does not interpret. A string is read as the anchor scanner reads one; anything else in the list is not a trait.
+-}
+traitsAfter :: ByteString -> Int -> Maybe Int
+traitsAfter raw pos
+    | byteAt pos /= 91 = Nothing
+    | BS.isPrefixOf "[]" (BS.drop pos raw) = Just (pos + 2)
+    | otherwise = items (pos + 1)
+  where
+    byteAt i
+        | i >= 0 && i < BS.length raw = fromIntegral (BS.index raw i) :: Int
+        | otherwise = -1
+    items start
+        | byteAt start /= 34 || end < 0 = Nothing
+        | byteAt end == 44 = items (end + 1)
+        | byteAt end == 93 = Just (end + 1)
+        | otherwise = Nothing
+      where
+        end = valueEnd raw start
 
 {- | The identifier fits its derivation code. A digest identifier is the event's own digest. A key identifier is the
 sole current key, signing alone; a non-transferable one also leaves nothing to rotate to, witness or anchor.

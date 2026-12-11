@@ -511,6 +511,7 @@ test-suite deployment-tests
     Cardano.KERI.Deployment.RecordedHistory
     Cardano.KERI.Deployment.ReferenceInception
     Cardano.KERI.Deployment.RegistrationEvidenceSpec
+    Cardano.KERI.Deployment.RegistrationTraitsSpec
     Cardano.KERI.Deployment.RegistryAdvanceEvaluationSpec
     Cardano.KERI.Deployment.RegistryAdvanceSelectionSpec
     Cardano.KERI.Deployment.RegistryAdvanceSpec
@@ -567,6 +568,7 @@ test-suite deployment-tests
     Cardano.KERI.Deployment.ScriptAritySpec
     Cardano.KERI.Deployment.SpellingExportSpec
     Cardano.KERI.Deployment.TestNetworkTime
+    Cardano.KERI.Deployment.TraitCorpus
     Cardano.KERI.Deployment.TransactionRuntime.Fixtures
     Cardano.KERI.Deployment.TransactionRuntimeSpec
     Cardano.KERI.Deployment.WalletHoldingSpec
@@ -862,15 +864,17 @@ executable gen-enforcement-vectors
 executable gen-registration-vectors
   import:           warnings
   default-language: GHC2021
-  hs-source-dirs:   app
+  hs-source-dirs:   app deployment-test
   main-is:          GenRegistrationVectors.hs
+  other-modules:    Cardano.KERI.Deployment.TraitCorpus
   build-depends:
     , aeson
     , base
     , bytestring
     , cardano-keri
+    , cardano-keri:deployment
     , keri-event-log
-    , memory          >=0.18 && <0.19
+    , memory                   >=0.18 && <0.19
     , text
 
 executable gen-advance-vectors

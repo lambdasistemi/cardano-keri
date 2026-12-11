@@ -10,6 +10,7 @@ import Cardano.KERI.Deployment.KoiosReadsSpec qualified as KoiosReadsSpec
 import Cardano.KERI.Deployment.KoiosRegistryRuntimeSpec qualified as KoiosRegistryRuntimeSpec
 import Cardano.KERI.Deployment.ReadSettingsBuiltSpec qualified as ReadSettingsBuiltSpec
 import Cardano.KERI.Deployment.RegistrationEvidenceSpec qualified as RegistrationEvidenceSpec
+import Cardano.KERI.Deployment.RegistrationTraitsSpec qualified as RegistrationTraitsSpec
 import Cardano.KERI.Deployment.RegistryAdvanceEvaluationSpec qualified as RegistryAdvanceEvaluationSpec
 import Cardano.KERI.Deployment.RegistryAdvanceSelectionSpec qualified as RegistryAdvanceSelectionSpec
 import Cardano.KERI.Deployment.RegistryAdvanceSpec qualified as RegistryAdvanceSpec
@@ -73,6 +74,7 @@ suite = hspec $ do
     RegistryBudgetSpec.spec
     KELSpec.spec
     RegistrationEvidenceSpec.spec
+    RegistrationTraitsSpec.spec
     RegistryReadbackSpec.spec
     RegistryReadbackCommandSpec.spec
     RegistryFutureDatumSpec.spec

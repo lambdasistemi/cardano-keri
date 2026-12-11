@@ -13,7 +13,7 @@ As a benefactor, I register the GLEIF Root identifier `EDP1vHcw_wc4M__Fj53-cJaBn
 ## Requirements
 
 - **traits-bound-as-signed**: the booking's event binding takes the `c` list from the event bytes instead of fixing it at empty. The binding moves in both layers together: `onchain/lib/cardano_keri/checkpoint/registration.ak` and `offchain/lib/Cardano/KERI/AID/Checkpoint/Registration.hs`. The registry carries no trait in the datum and interprets none.
-- **malformed-traits-refused-alike**: a `c` value that is not a JSON list of strings the event reader admits is refused, at the same byte and with the same verdict in both layers.
+- **malformed-traits-refused-alike**: a `c` value that is not a JSON list of strings the event reader admits is refused with the same verdict in both layers (neither binding reports where it stops reading; the two layers are compared on their verdicts).
 - **vectors-generated**: generated cross-layer vectors (constitution II) cover:
   - `"c":["EO"]` accepted;
   - `"c":["EO","DND"]` accepted;

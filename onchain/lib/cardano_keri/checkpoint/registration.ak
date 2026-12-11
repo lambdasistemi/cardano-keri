@@ -18,13 +18,13 @@ use cardano_keri/checkpoint/datum.{
   key_state_inception_well_formed,
 }
 use cardano_keri/checkpoint/event_bound.{max_event_size}
-use cardano_keri/checkpoint/event_decoder.{AnchorItem, anchor_after}
+use cardano_keri/checkpoint/event_decoder.{AnchorItem, KindString, anchor_after}
 use cardano_keri/checkpoint/message.{qb64_aid}
 use cardano_keri/checkpoint/qualified.{code_b, code_d, code_e, digest_payload}
 use cardano_keri/checkpoint/threshold.{
   Group, Threshold, Unweighted, Weight, Weighted, evaluate,
 }
-use cardano_keri/checkpoint/threshold_spelling.{counted, spelled_from}
+use cardano_keri/checkpoint/threshold_spelling.{counted, has_at, spelled_from}
 
 // ---------------------------------------------------------
 // Deployment context (mirrors the S2 `DeploymentContext`)
@@ -300,12 +300,13 @@ pub fn event_binding(
 ) -> RegistrationVerdict {
   let raw = e.event_bytes
   let size = bytearray.length(raw)
-  if size < 1 || size > max_event_size {
-    RegistrationInvalid(R6EventNotCanonical)
+  let refused = RegistrationInvalid(R6EventNotCanonical)
+  if size > max_event_size {
+    refused
   } else {
     let said = builtin.slice_bytearray(40, 44, raw)
     when digest_payload(said) is {
-      None -> RegistrationInvalid(R6EventNotCanonical)
+      None -> refused
       Some(_) -> {
         let lead = "{\"v\":\"KERI10JSON"
           |> bytearray.concat(hex6(size))
@@ -324,11 +325,11 @@ pub fn event_binding(
           |> bytearray.concat(
               list_json(list.map(d.witnesses, qb64_witness_verkey)),
             )
-          |> bytearray.concat(",\"c\":[],\"a\":")
+          |> bytearray.concat(",\"c\":")
         // the sequence number, the thresholds and the witness threshold are read as signed: any spelling keripy admits
         // that denotes the datum's value
         when counted(raw, 0, lead, 0) is {
-          None -> RegistrationInvalid(R6EventNotCanonical)
+          None -> refused
           Some(after_s) ->
             when
               spelled_from(
@@ -343,22 +344,31 @@ pub fn event_binding(
                 after_toad,
               )
             is {
-              None -> RegistrationInvalid(R6EventNotCanonical)
-              Some(n) ->
-                if n >= size {
-                  RegistrationInvalid(R6EventNotCanonical)
-                } else {
-                  when anchor_after(raw, n) is {
-                    None -> RegistrationInvalid(R6EventNotCanonical)
-                    Some((anchor, end)) ->
-                      if end + 1 != size || builtin.index_bytearray(raw, end) != 125 {
-                        RegistrationInvalid(R6EventNotCanonical)
-                      } else if prefix_binding(d, q, said, anchor) {
-                        RegistrationValid
-                      } else {
-                        RegistrationInvalid(R6PrefixMismatch)
+              None -> refused
+              // the configuration traits are read as signed: a list of strings, and the anchor field right after it
+              Some(after_key) ->
+                when anchor_after(raw, after_key) is {
+                  None -> refused
+                  Some((traits, after_traits)) ->
+                    if list.all(traits, fn(trait) { trait.kind == KindString }) && has_at(
+                      raw,
+                      after_traits,
+                      ",\"a\":",
+                    ) {
+                      when anchor_after(raw, after_traits + 5) is {
+                        None -> refused
+                        Some((anchor, end)) ->
+                          if bytearray.drop(raw, end) != "}" {
+                            refused
+                          } else if prefix_binding(d, q, said, anchor) {
+                            RegistrationValid
+                          } else {
+                            RegistrationInvalid(R6PrefixMismatch)
+                          }
                       }
-                  }
+                    } else {
+                      refused
+                    }
                 }
             }
         }

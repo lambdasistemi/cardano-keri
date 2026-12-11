@@ -216,17 +216,18 @@ export function burnRefusal(params, ev, view, e, bu) {
   if (!bu.tokenBurned) return REFUSALS.tokenKept;
   const why = burnAuthRefusal(params, ev, view, e, bu.destination);
   if (why !== null) return why;
-  if (bu.donation !== Math.floor(e.deposit / 2)) return REFUSALS.donationNotHalf;
-  if (bu.toWriter !== Math.floor(e.deposit / 2)) return REFUSALS.writerNotPaidHalf;
+  if (BigInt(bu.donation) !== halfOf(e.deposit)) return REFUSALS.donationNotHalf;
+  if (BigInt(bu.toWriter) !== halfOf(e.deposit)) return REFUSALS.writerNotPaidHalf;
   return null;
 }
 
+export const halfOf = amount => BigInt(amount) / 2n;
 const addEntry = (board, o) => ({ entries: [...board.entries, { ref: board.next, kind: o.kind, name: o.name, datum: o.datum, deposit: o.paid }], next: board.next + 1 });
 
 export function boardStep(params, ev, view, board, move) {
   if (move.kind === 'mint') {
     if (move.outs.length === 0) return { error: REFUSALS.emptyMint };
-    need(isNat(board.next + move.outs.length), 'board.counter');
+    need(BigInt(board.next) + BigInt(move.outs.length) <= BigInt(Number.MAX_SAFE_INTEGER), 'board.counter');
     const why = mintRefusal(params, ev, view, move.outs);
     if (why !== null) return { error: why };
     return { ok: move.outs.reduce(addEntry, board) };
@@ -322,7 +323,7 @@ export function validateParams(p) {
 export function validateEvidence(ev) {
   need(isObj(ev) && keysOf(ev) === 'burnVerifies,txSigned,verifies,witnessSigned', 'evidence');
   for (const e of ev.verifies) { need(isObj(e) && keysOf(e) === 'datum,key' && isNat(e.key), 'evidence.verifies'); validateDatum(e.datum, 'evidence.verifies.datum'); }
-  for (const e of ev.burnVerifies) need(isObj(e) && keysOf(e) === 'key,withdrawal' && isNat(e.key) && isObj(e.withdrawal) && keysOf(e.withdrawal) === 'date,destination,ref', 'evidence.burnVerifies');
+  for (const e of ev.burnVerifies) need(isObj(e) && keysOf(e) === 'key,withdrawal' && isNat(e.key) && isObj(e.withdrawal) && keysOf(e.withdrawal) === 'date,destination,ref' && isNat(e.withdrawal.ref) && typeof e.withdrawal.date === 'string' && typeof e.withdrawal.destination === 'string', 'evidence.burnVerifies');
   need(ev.txSigned.every(k => typeof k === 'string'), 'evidence.txSigned');
   ev.witnessSigned.forEach(d => validateDatum(d, 'evidence.witnessSigned'));
 }

@@ -1,4 +1,4 @@
-const { stepWorld, parseDt, instantOf, instantText, renderAtOffset, canonical, equal, REFUSALS, REFUSAL_NAMES, checkCorpus, normalizeEvidence, mergeEvidence, emptyEvidence, entryOf, checkpointOf, withdrawalOf, thresholdWellFormed } = Core;
+const { isNat, halfOf, stepWorld, parseDt, instantOf, instantText, renderAtOffset, canonical, equal, REFUSALS, REFUSAL_NAMES, checkCorpus, normalizeEvidence, mergeEvidence, emptyEvidence, entryOf, checkpointOf, withdrawalOf, thresholdWellFormed } = Core;
 const { STEP_ROWS, STATIC_ROWS, stepProperties, staticProperties, resolvedCells } = Props;
 const $ = id => document.getElementById(id);
 function h(tag, attrs, ...kids) {
@@ -33,7 +33,7 @@ const natural = (text, what, ceiling = Number.MAX_SAFE_INTEGER) => {
   const t = String(text).trim();
   if (!/^\d+$/.test(t)) throw new Error(what + ' must be a natural number written in digits');
   const n = Number(t);
-  if (!Number.isSafeInteger(n) || String(n) !== t.replace(/^0+(?=\d)/, '')) throw new Error(what + ' cannot be held exactly: the largest number this page keeps exactly is ' + Number.MAX_SAFE_INTEGER);
+  if (!isNat(n) || String(n) !== t.replace(/^0+(?=\d)/, '')) throw new Error(what + ' cannot be held exactly: the largest number this page keeps exactly is ' + Number.MAX_SAFE_INTEGER);
   if (n > ceiling) throw new Error(what + ' is at most ' + ceiling + ' here');
   return n;
 };
@@ -310,7 +310,7 @@ function renderMoney() {
   const m = n.record.move, ok = n.record.result.ok, d = n.record.params.deposit;
   box.classList.add(ok ? 'ok' : 'no');
   if (!ok) { box.textContent = 'Where the deposit goes: nowhere. The step is refused, nothing moves.'; return; }
-  if (m.kind === 'mint') box.textContent = `Where the deposit goes: ${m.outs.length} output${m.outs.length === 1 ? '' : 's'} at the board address, each holding the deposit of ${d} lovelace (${m.outs.length * d} in all). It stays there while the entry lives.`;
+  if (m.kind === 'mint') box.textContent = `Where the deposit goes: ${m.outs.length} output${m.outs.length === 1 ? '' : 's'} at the board address, each holding the deposit of ${d} lovelace (${(BigInt(m.outs.length) * BigInt(d)).toString()} in all). It stays there while the entry lives.`;
   else if (m.kind === 'update') box.textContent = `Where the deposit goes: it stays with the entry (${d} lovelace). The writer pays the transaction fee and any extra minimum ADA a longer URL needs, outside the model.`;
   else if (m.kind === 'burn') box.textContent = `Where the deposit goes: ${m.burn.donation} lovelace to the treasury as the transaction's donation, ${m.burn.toWriter} lovelace to the writer at ${m.burn.destination}.`;
   else box.textContent = 'Where the deposit goes: nothing is paid. This happens outside the board; the board only reads the checkpoint.';
@@ -348,7 +348,7 @@ function fillFromEntry() {
     $('act-entrykind').value = e.kind; $('act-target').value = e.datum.target; $('act-writer').value = e.datum.writer; $('act-oobi').value = e.datum.oobi;
     $('act-token').value = e.name; $('act-paid').value = String(e.deposit);
   }
-  if (kind === 'burn' && e) { $('act-donation').value = String(Math.floor(e.deposit / 2)); $('act-towriter').value = String(Math.floor(e.deposit / 2)); }
+  if (kind === 'burn' && e) { $('act-donation').value = String(halfOf(e.deposit)); $('act-towriter').value = String(halfOf(e.deposit)); }
 }
 function renderForm() {
   const refSel = $('act-ref'), load = $('act-load');

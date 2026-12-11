@@ -115,6 +115,8 @@ export function checkBoundaries(C = Core) {
     () => stepWorld(P, E, at(0), { kind: 'mint', outs: [{ ...out, paid: -2 }] }),
     () => stepWorld(P, E, { board: { entries: [{ ref: 0, kind: 'address', name: 'x', datum: out.datum, deposit: 2 }, { ref: 0, kind: 'address', name: 'x', datum: out.datum, deposit: 2 }], next: 2 }, view: [] }, { kind: 'mint', outs: [] }),
   ];
+  const withRef = ref => ({ ...E, burnVerifies: [{ key: 1, withdrawal: { ref, date: 'd', destination: 'x' } }] });
+  for (const ref of [-1, 0.5, Number.MAX_SAFE_INTEGER + 1]) numeric.push(() => stepWorld(P, withRef(ref), at(0), { kind: 'mint', outs: [] }));
   numeric.forEach((f, i) => assert.throws(f, /invalid-input/, `numeric boundary ${i}`));
   const okOut = { ...out, name: 'a-1', datum: { ...out.datum, key: 'k', date: '2026-12-11T10:00:00.000000+00:00' } };
   const near = stepWorld({ ...P, rule: 'namedKey' }, { ...E, txSigned: ['k'] }, at(Number.MAX_SAFE_INTEGER - 2), { kind: 'mint', outs: [okOut, okOut] });
@@ -193,6 +195,21 @@ export function checkPage(html, exhaustive = true) {
   $('sw-deposit').value = '-4'; fire(w, $('sw-deposit'), 'change');
   assert.equal(OB.app.params.deposit, 2000000, 'a negative deposit is not applied');
   $('sw-deposit').value = '2000000'; fire(w, $('sw-deposit'), 'change');
+  /* a computed amount keeps every digit */
+  $('sw-deposit').value = '9007199254740986'; fire(w, $('sw-deposit'), 'change');
+  assert.equal(OB.app.params.deposit, 9007199254740986, 'a large even deposit is held exactly');
+  $('btn-reset').click();
+  $('sw-deposit').value = '9007199254740986'; fire(w, $('sw-deposit'), 'change');
+  $('act-kind').value = 'mint'; fire(w, $('act-kind'), 'change');
+  $('act-load').value = '0'; fire(w, $('act-load'), 'change');
+  $('act-paid').value = '9007199254740986'; fire(w, $('act-paid'), 'input');
+  $('act-copies').value = '3'; fire(w, $('act-copies'), 'input');
+  $('act-submit').click();
+  assert.equal(OB.cur().world.board.entries.length, 3, 'three large outputs are minted');
+  assert(/27021597764222958/.test($('money').textContent), 'the batch total keeps every digit: ' + $('money').textContent);
+  $('act-copies').value = '1'; fire(w, $('act-copies'), 'input');
+  $('sw-deposit').value = '2000000'; fire(w, $('sw-deposit'), 'change');
+  $('act-paid').value = '2000000'; fire(w, $('act-paid'), 'input');
   /* free play with typed values */
   $('btn-reset').click();
   assert.equal(OB.app.nodes.length, 1);
@@ -307,13 +324,15 @@ async function selftest(page) {
   writeFileSync(join(temp, 'lax-core.mjs'), lax);
   const laxCore = await import(pathToFileURL(join(temp, 'lax-core.mjs')).href);
   assert.throws(() => checkBoundaries(laxCore), /numeric boundary|refs stay|Expected|AssertionError/, 'a core that rounds or lets the counter run away is seen');
+  assert(page.includes('(BigInt(m.outs.length) * BigInt(d)).toString()'), 'batch total mutation target');
+  assert.throws(() => checkPage(page.replace('(BigInt(m.outs.length) * BigInt(d)).toString()', '(m.outs.length * d)'), false), /every digit/, 'a batch total computed as a float');
   const dupRows = STEP_ROWS.find(r => r.name === 'reachable_entries_have_distinct_identities');
   const dupCell = cells.find(c => dupRows.ant(c));
   assert(dupRows.concl(dupCell) && !dupRows.concl(dupRows.fab(dupCell)), 'duplicate references are caught');
   assert.throws(() => checkPage(page.replace('id="hist-next"', 'id="removed-next"'), false), /null|missing page id/, 'missing player control');
   const handler = "$('act-submit').addEventListener('click', submitPending);";
   assert(page.includes(handler), 'submit mutation target');
-  assert.throws(() => checkPage(page.replace(handler, "$('act-submit').addEventListener('click', () => {});"), false), /mint accepted|board/, 'disabled submit control');
+  assert.throws(() => checkPage(page.replace(handler, "$('act-submit').addEventListener('click', () => {});"), false), /mint accepted|board|large outputs/, 'disabled submit control');
   const missingOption = "h('option', { value: MISSING }";
   assert(page.includes(missingOption), 'missing-option mutation target');
   assert.throws(() => checkPage(page.replace(missingOption, "h('option', { value: String(Math.max(...cur().world.board.entries.map(e => e.ref), 0)) }"), false), /shares no value|refused as missing/, 'a missing-entry choice that names a live entry');

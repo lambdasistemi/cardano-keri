@@ -18,7 +18,7 @@ const live = c => (isUpdate(c) || isBurn(c) ? entryOf(c.world.board, c.move.ref)
 const after = c => c.result.ok;
 const withResult = (c, result) => ({ ...c, result });
 const flip = c => (acc(c) ? withResult(c, { error: REFUSALS.emptyMint }) : withResult(c, { ok: c.world }));
-const half = n => Math.floor(n / 2);
+const half = n => BigInt(n) / 2n;
 const outStructure = (p, o) => (o.kind !== 'witnessRecord' || p.witnessRecords) && hasPrefix(o.name, prefixOf(p, o.datum.target)) && parseDt(o.datum.date) !== null && o.paid === p.deposit && o.atBoard;
 const ownerCheck = (c, kind, d) => {
   const ev = c.evidence;
@@ -35,7 +35,7 @@ const burnAuthorized = (c, e, dest) => {
 };
 const fixedFields = (e, o) => o.kind === e.kind && o.name === e.name && o.datum.target === e.datum.target && o.datum.writer === e.datum.writer && o.datum.key === e.datum.key;
 const withEntries = (w, f) => ({ ...w, board: { ...w.board, entries: f(w.board.entries) } });
-const touchedRefs = c => (isMint(c) ? c.move.outs.map((_, i) => c.world.board.next + i) : [c.move.ref]);
+const touchedRefs = c => (isMint(c) ? c.move.outs.map((_, i) => Number(BigInt(c.world.board.next) + BigInt(i))) : [c.move.ref]);
 const reachableWorld = c => ({ board: c.world.board, p: c.params });
 const prefixOK = (p, e) => hasPrefix(e.name, prefixOf(p, e.datum.target));
 
@@ -74,7 +74,7 @@ export const STEP_ROWS = [
     concl: c => (acc(c) === (outStructure(c.params, c.move.outs[0]) && ownerCheck(c, c.move.outs[0].kind, c.move.outs[0].datum))) && ((outRefusal(c.params, c.evidence, c.world.view, c.move.outs[0]) === null) === acc(c)),
     fab: flip },
   { name: 'mint_adds_exactly_its_outputs', ant: c => isMint(c) && acc(c),
-    concl: c => after(c).board.next === c.world.board.next + c.move.outs.length && after(c).board.entries.length === c.world.board.entries.length + c.move.outs.length && equal(after(c).board.entries.slice(0, c.world.board.entries.length), c.world.board.entries) && after(c).board.entries.slice(c.world.board.entries.length).every((e, i) => e.ref === c.world.board.next + i && equal(e.datum, c.move.outs[i].datum) && e.name === c.move.outs[i].name && e.kind === c.move.outs[i].kind && e.deposit === c.move.outs[i].paid),
+    concl: c => BigInt(after(c).board.next) === BigInt(c.world.board.next) + BigInt(c.move.outs.length) && after(c).board.entries.length === c.world.board.entries.length + c.move.outs.length && equal(after(c).board.entries.slice(0, c.world.board.entries.length), c.world.board.entries) && after(c).board.entries.slice(c.world.board.entries.length).every((e, i) => e.ref === c.world.board.next + i && equal(e.datum, c.move.outs[i].datum) && e.name === c.move.outs[i].name && e.kind === c.move.outs[i].kind && e.deposit === c.move.outs[i].paid),
     fab: c => withResult(c, { ok: { ...after(c), board: { ...after(c).board, entries: after(c).board.entries.slice(0, -1) } } }) },
   { name: 'mint_is_all_or_nothing', ant: c => isMint(c) && c.move.outs.length > 1 && c.move.outs.some(o => outRefusal(c.params, c.evidence, c.world.view, o) !== null),
     concl: c => !acc(c), fab: c => withResult(c, { ok: c.world }) },
@@ -118,15 +118,15 @@ export const STEP_ROWS = [
       return (r2.ok !== undefined) === acc(c) && r2.error === err(c);
     }, fab: flip },
   { name: 'burn_accepted_exactly_when_the_writer_authorizes_and_the_split_is_even', ant: isBurn,
-    concl: c => { const e = live(c); const b = c.move.burn; return acc(c) === (e !== null && e.kind === 'address' && b.tokenBurned && burnAuthorized(c, e, b.destination) && b.donation === half(e.deposit) && b.toWriter === half(e.deposit)) && (!acc(c) || entryOf(after(c).board, c.move.ref) === null); },
+    concl: c => { const e = live(c); const b = c.move.burn; return acc(c) === (e !== null && e.kind === 'address' && b.tokenBurned && burnAuthorized(c, e, b.destination) && BigInt(b.donation) === half(e.deposit) && BigInt(b.toWriter) === half(e.deposit)) && (!acc(c) || entryOf(after(c).board, c.move.ref) === null); },
     fab: flip },
-  { name: 'burn_splits_the_deposit_in_half', ant: c => isBurn(c) && acc(c), concl: c => c.move.burn.donation === half(live(c).deposit) && c.move.burn.toWriter === half(live(c).deposit),
+  { name: 'burn_splits_the_deposit_in_half', ant: c => isBurn(c) && acc(c), concl: c => BigInt(c.move.burn.donation) === half(live(c).deposit) && BigInt(c.move.burn.toWriter) === half(live(c).deposit),
     fab: c => ({ ...c, move: { ...c.move, burn: { ...c.move.burn, toWriter: c.move.burn.toWriter + 1 } } }) },
-  { name: 'burn_pays_out_exactly_the_deposit', ant: c => isBurn(c) && acc(c), concl: c => c.move.burn.donation + c.move.burn.toWriter === c.params.deposit,
+  { name: 'burn_pays_out_exactly_the_deposit', ant: c => isBurn(c) && acc(c), concl: c => BigInt(c.move.burn.donation) + BigInt(c.move.burn.toWriter) === BigInt(c.params.deposit),
     fab: c => ({ ...c, move: { ...c.move, burn: { ...c.move.burn, donation: c.move.burn.donation - 2 } } }) },
   refusalRow('burn_that_keeps_the_token_refused', c => isBurn(c) && live(c) !== null && live(c).kind === 'address' && !c.move.burn.tokenBurned, REFUSALS.tokenKept),
-  refusalRow('burn_with_the_donation_not_half_refused', c => isBurn(c) && live(c) !== null && live(c).kind === 'address' && c.move.burn.tokenBurned && burnAuthRefusal(c.params, c.evidence, c.world.view, live(c), c.move.burn.destination) === null && c.move.burn.donation !== half(live(c).deposit), REFUSALS.donationNotHalf),
-  refusalRow('burn_paying_the_writer_other_than_half_refused', c => isBurn(c) && live(c) !== null && live(c).kind === 'address' && c.move.burn.tokenBurned && burnAuthRefusal(c.params, c.evidence, c.world.view, live(c), c.move.burn.destination) === null && c.move.burn.donation === half(live(c).deposit) && c.move.burn.toWriter !== half(live(c).deposit), REFUSALS.writerNotPaidHalf),
+  refusalRow('burn_with_the_donation_not_half_refused', c => isBurn(c) && live(c) !== null && live(c).kind === 'address' && c.move.burn.tokenBurned && burnAuthRefusal(c.params, c.evidence, c.world.view, live(c), c.move.burn.destination) === null && BigInt(c.move.burn.donation) !== half(live(c).deposit), REFUSALS.donationNotHalf),
+  refusalRow('burn_paying_the_writer_other_than_half_refused', c => isBurn(c) && live(c) !== null && live(c).kind === 'address' && c.move.burn.tokenBurned && burnAuthRefusal(c.params, c.evidence, c.world.view, live(c), c.move.burn.destination) === null && BigInt(c.move.burn.donation) === half(live(c).deposit) && BigInt(c.move.burn.toWriter) !== half(live(c).deposit), REFUSALS.writerNotPaidHalf),
   { name: 'burn_by_someone_else_refused', ant: c => isBurn(c) && live(c) !== null && live(c).kind === 'address' && c.move.burn.tokenBurned && !burnAuthorized(c, live(c), c.move.burn.destination),
     concl: c => AUTH_NAMES.includes(err(c)), fab: flip },
   { name: 'burn_with_only_the_publication_evidence_refused', ant: c => isBurn(c) && live(c) !== null && live(c).kind === 'address' && c.params.rule === 'introduction' && c.move.burn.tokenBurned && c.evidence.verifies.some(e => equal(e.datum, live(c).datum)) && c.evidence.burnVerifies.every(e => !equal(e.withdrawal, withdrawalOf(live(c), c.move.burn.destination))),

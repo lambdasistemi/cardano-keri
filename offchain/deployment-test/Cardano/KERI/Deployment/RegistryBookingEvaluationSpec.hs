@@ -24,6 +24,7 @@ by one thing, each applied to the transaction the builder wrote:
 -}
 module Cardano.KERI.Deployment.RegistryBookingEvaluationSpec (spec) where
 
+import Cardano.Crypto.Hash (hashFromBytes)
 import Cardano.KERI.AID.Application (Action (..), actionData)
 import Cardano.KERI.AID.Checkpoint.Wire (bookingAttestationIssueData)
 import Cardano.KERI.Deployment.KEL (InceptionExport (..))
@@ -81,17 +82,21 @@ import Cardano.Ledger.Api.Tx (bodyTxL, witsTxL)
 import Cardano.Ledger.Api.Tx.Body (inputsTxBodyL, outputsTxBodyL, referenceInputsTxBodyL, treasuryDonationTxBodyL, vldtTxBodyL)
 import Cardano.Ledger.Api.Tx.Out (TxOut, addrTxOutL, coinTxOutL, datumTxOutL)
 import Cardano.Ledger.Api.Tx.Wits (rdmrsTxWitsL)
+import Cardano.Ledger.BaseTypes (TxIx (..))
 import Cardano.Ledger.Coin (Coin (..))
 import Cardano.Ledger.Conway (ConwayEra)
 import Cardano.Ledger.Conway.Scripts (ConwayPlutusPurpose (..))
+import Cardano.Ledger.Hashes (unsafeMakeSafeHash)
 import Cardano.Ledger.Mary.Value (AssetName (..), PolicyID (..))
-import Cardano.Ledger.TxIn (TxIn)
+import Cardano.Ledger.TxIn (TxId (..), TxIn (..))
 import Cardano.Node.Client.Ledger (ConwayTx)
 import Cardano.Slotting.Slot (SlotNo (..))
+import Data.ByteString qualified as BS
 import Data.ByteString.Short qualified as SBS
 import Data.Foldable (toList)
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
+import Data.Maybe (fromMaybe)
 import Data.Sequence.Strict qualified as StrictSeq
 import Data.Set qualified as Set
 import Data.Word (Word32)
@@ -318,6 +323,24 @@ spec = describe "#559 the booking transaction, evaluated by the ledger" $ do
             refusedAt tampered answers (SpendingOf stateRef) || refusedAt tampered answers (SpendingOf locatorRef) `shouldBe` True
             -- the application's spend of the request is not where the fold is refused
             acceptedAt tampered answers (SpendingOf (fst (outputAt (scBooking s) 0))) `shouldBe` True
+        it "is refused by the application's spend of the request when the fold also spends the configuration record (configuration-record-unspendable: the explicit branch, whatever the record's own purpose says)" $ do
+            params <- parameters
+            s <- scenarioWith publish single
+            tx <- foldOf s
+            (genesisTx, _, _) <- genesisOf (scRegistry s) (walletOf 0x10)
+            let (_, configurationOut) = outputAt genesisTx 2
+                -- a record of the registry as a further output the fold spends: the record of the registry the fold reads by reference stays a reference only
+                configurationRef = TxIn (TxId (unsafeMakeSafeHash (fromMaybe (error "32 bytes") (hashFromBytes (BS.replicate 32 0x5d))))) (TxIx 0)
+                request = fst (outputAt (scBooking s) 0)
+                chain = Map.insert configurationRef configurationOut (foldChain s)
+                tampered = withExtraSpend configurationRef request tx
+                answers = evaluated params chain tampered
+            -- the control: the same fold without the record is accepted, and the record is an output of the registry's own genesis
+            evaluated params (foldChain s) tx `shouldSatisfy` accepts
+            Set.member configurationRef (tampered ^. bodyTxL . inputsTxBodyL) `shouldBe` True
+            Set.member configurationRef (tx ^. bodyTxL . inputsTxBodyL) `shouldBe` False
+            -- the request's own spend is refused for the record the fold also spends, and this is not the record's own refusal
+            refusedAt tampered answers (SpendingOf request) `shouldBe` True
         it "is refused at the application when the configuration record is not read" $ do
             params <- parameters
             s <- scenarioWith publish single

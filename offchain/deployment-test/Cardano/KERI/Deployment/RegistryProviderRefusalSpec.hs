@@ -82,6 +82,10 @@ zeroSpendWords = "nothing was submitted; nothing was spent"
 rateLimited :: Call -> ReadFailure
 rateLimited call = BackendReadFailure (T.pack (show ClientFailure{failureCall = call, failureAttempts = 5, failureReason = RateLimited Nothing}))
 
+-- | What Singular's provider makes of a 503 from the service: the client failure, whatever the body says, shown as the text of the read failure.
+serverFailingWith :: String -> ReadFailure
+serverFailingWith body = BackendReadFailure (T.pack (show ClientFailure{failureCall = CallAssetInfo, failureAttempts = 5, failureReason = ServerFailing 503 (T.pack body)}))
+
 -- | A provider that is not reachable, as Singular words it.
 unreachable :: ReadFailure
 unreachable = BackendReadFailure "connection refused"
@@ -388,6 +392,11 @@ spec = describe "#717 a provider that refuses a read before anything is submitte
                 ran <- overProvider (SessionRefuses (BackendReadFailure "the asset RateLimited is not served")) operation
                 endsNodeUnavailable ran
                 doesNotSayLimit ran
+            it (operation <> ": a server failure whose body quotes the limit is said as it is") $ do
+                ran <- overProvider (SessionRefuses (serverFailingWith "{\"detail\":\"ClientFailure {failureReason = RateLimited Nothing}\"}")) operation
+                endsNodeUnavailable ran
+                doesNotSayLimit ran
+                ranSaid ran `shouldSatisfy` ("ServerFailing 503" `isInfixOf`)
     describe "a stop after a transaction of the run was sent is never node-unavailable" $
         forM_ [("the network differs", toException (ProviderNotAcquired wrongNetwork)), ("the request limit", limited), ("the provider fails at its backend", toException (ProviderReadFailed unreachable))] $ \(label, failure) -> do
             it ("deploy, " <> label <> " after a step settled: a client refusal") $

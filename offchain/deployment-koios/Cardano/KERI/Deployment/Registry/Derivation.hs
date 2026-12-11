@@ -35,6 +35,7 @@ import Cardano.KERI.Deployment.Registry (
     RegistryScripts (..),
     RegistryTerms (..),
     deriveAttestedRegistryScripts,
+    registryApplicationPolicy,
  )
 import Cardano.KERI.Deployment.Registry.Deploy (releaseIdentityOf)
 import Cardano.KERI.Deployment.Registry.Files (ReferenceRecord (..), ScriptReference (..))
@@ -124,7 +125,7 @@ deriveDeployment access blueprint (PolicyID statePolicyHash, AssetName tokenName
             Just (seed, application)
                 | stateTokenNameOfInput seed application /= SBS.fromShort tokenName ->
                     pure (Left (RegistryRefused "the locator's seed and application do not open the token's name"))
-                | foreignApplication seed application ->
+                | foreignApplication application ->
                     pure (Left (RegistryRefused "the locator records another application than the one the blueprint derives for this registry: a registry of another application of the same state script"))
                 | otherwise -> do
                     configurations <- daHolding access (applicationPolicy application, AssetName (SBS.toShort (configurationTokenName registry)))
@@ -157,12 +158,12 @@ deriveDeployment access blueprint (PolicyID statePolicyHash, AssetName tokenName
         inlineDatumOf out >>= decodeLocatorDatum
     applicationPolicy bytes = PolicyID (maybe (error "an application policy is 28 bytes") ScriptHash (hashFromBytes bytes))
     -- the application policies the blueprint derives for the registry a seed opens: the application depends on the terms only through whether the registry is
-    -- protected, so both are derived, and a locator naming neither is of another application (Singular's reader refuses it before it reads a configuration)
-    foreignApplication seed application =
-        case traverse (\bound -> applicationOf <$> deriveAttestedRegistryScripts (termsOf (ApplicationParameters 0 0 0 0, bound)) (outputReferenceOf seed) blueprint) [Nothing, Just 0] of
-            Right known -> application `notElem` known
-            Left _ -> False
-    applicationOf = scriptHashBytes . artifactScriptHash . scriptsApplication . attestedScripts
+    -- protected, so both are derived, each on its own (a blueprint without the joint-witness validators still gives the application), and a locator
+    -- naming none of those that derive is of another application (Singular's reader refuses it before it reads a configuration)
+    foreignApplication application =
+        case [known | bound <- [Nothing, Just 0], Right known <- [registryApplicationPolicy (termsOf (ApplicationParameters 0 0 0 0, bound)) blueprint]] of
+            [] -> False
+            known -> application `notElem` known
     -- the state output is read as Singular's reader reads it: where the registry stands now, not where its genesis put it
     registryTrie = Trie.RegistryIdentity (Trie.StatePolicyId (scriptHashBytes statePolicyHash)) (AssetName tokenName)
     stateIdentity application =

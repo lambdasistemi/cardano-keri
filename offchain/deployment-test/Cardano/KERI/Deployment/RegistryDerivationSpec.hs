@@ -273,25 +273,29 @@ spec = describe "#621 the deployment a registry's state token names is derived f
             refusedBy word derived = case derived of
                 Left (RegistryRefused why) -> (word, word `isInfixOf` why) `shouldBe` (word, True)
                 other -> expectationFailure ("expected registry-refused naming " <> word <> ", got " <> show other)
-        it "refuses a locator of another application before it reads any configuration (the foreign application of Singular's reader)" $ do
-            world <- world'
-            access <- worldDerivationAccess world
-            asked <- newIORef []
-            [(locatorRef, locatorOut)] <- daHolding access (locatorAsset world)
-            let seedRef = riSeed (deployedIdentity (worldDeployed world))
-                foreignApplication = BS.replicate 28 0x0f
-                foreignName = SBS.toShort (stateTokenNameOfInput (txInOfReference seedRef) foreignApplication)
-                (statePolicy, _) = worldToken world
-                foreignToken = (statePolicy, AssetName foreignName)
-                foreignLocatorName = AssetName (SBS.toShort (locatorTokenName (RegistryIdentity (let PolicyID (ScriptHash h) = statePolicy in hashToBytes h) (SBS.fromShort foreignName))))
-                foreignLocator =
-                    locatorOut
-                        & datumTxOutL .~ mkInlineDatum (locatorDatumData seedRef foreignApplication)
-                        & valueTxOutL %~ (\(MaryValue coin (MultiAsset assets)) -> MaryValue coin (MultiAsset (Map.map (Map.mapKeys (const foreignLocatorName)) assets)))
-                answering asset = modifyIORef' asked (<> [asset]) >> pure [(locatorRef, foreignLocator) | asset == (statePolicy, foreignLocatorName)]
-            derived <- deriveDeployment access{daHolding = answering} (worldBlueprint world) foreignToken
-            refusedBy "another application" derived
-            readIORef asked >>= (`shouldBe` [(statePolicy, foreignLocatorName)])
+            foreignLocatorRefusedOver blueprintOf = do
+                world <- world'
+                access <- worldDerivationAccess world
+                asked <- newIORef []
+                [(locatorRef, locatorOut)] <- daHolding access (locatorAsset world)
+                let seedRef = riSeed (deployedIdentity (worldDeployed world))
+                    foreignApplication = BS.replicate 28 0x0f
+                    foreignName = SBS.toShort (stateTokenNameOfInput (txInOfReference seedRef) foreignApplication)
+                    (statePolicy, _) = worldToken world
+                    foreignToken = (statePolicy, AssetName foreignName)
+                    foreignLocatorName = AssetName (SBS.toShort (locatorTokenName (RegistryIdentity (let PolicyID (ScriptHash h) = statePolicy in hashToBytes h) (SBS.fromShort foreignName))))
+                    foreignLocator =
+                        locatorOut
+                            & datumTxOutL .~ mkInlineDatum (locatorDatumData seedRef foreignApplication)
+                            & valueTxOutL %~ (\(MaryValue coin (MultiAsset assets)) -> MaryValue coin (MultiAsset (Map.map (Map.mapKeys (const foreignLocatorName)) assets)))
+                    answering asset = modifyIORef' asked (<> [asset]) >> pure [(locatorRef, foreignLocator) | asset == (statePolicy, foreignLocatorName)]
+                derived <- deriveDeployment access{daHolding = answering} (blueprintOf (worldBlueprint world)) foreignToken
+                refusedBy "another application" derived
+                readIORef asked >>= (`shouldBe` [(statePolicy, foreignLocatorName)])
+        it "refuses a locator of another application before it reads any configuration (the foreign application of Singular's reader)" $
+            foreignLocatorRefusedOver id
+        it "refuses a foreign locator over a blueprint without the joint-witness validators: a missing joint entry does not disable the refusal, and no configuration is asked" $
+            foreignLocatorRefusedOver (withoutTitle jointTitle)
         it "refuses a locator whose seed does not open the token's name" $ do
             world <- world'
             access <- worldDerivationAccess world

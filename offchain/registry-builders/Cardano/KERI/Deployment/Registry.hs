@@ -20,6 +20,7 @@ module Cardano.KERI.Deployment.Registry (
     registryMinimumDeposit,
     registryInitialFloor,
     registryCreationPolicy,
+    registryApplicationPolicy,
     AttestedRegistry (..),
     deriveAttestedRegistryScripts,
     seedInput,
@@ -274,6 +275,14 @@ deriveFoundation terms seed blueprint = do
             , foundationSeed = seed
             , foundationRegistry = registry
             }
+
+{- | The hash of the application policy the terms and the blueprint give. It
+is derived from the foundation alone, before any advance attestation: a
+blueprint that lacks the joint-witness validators still gives it.
+-}
+registryApplicationPolicy :: RegistryTerms -> Blueprint -> Either String ByteString
+registryApplicationPolicy terms blueprint =
+    scriptHashBytes . artifactScriptHash . baseApplication <$> deriveFoundationBase terms blueprint
 
 -- | The part of the foundation derived from the terms and the blueprint alone; the terms are checked here.
 deriveFoundationBase ::

@@ -778,7 +778,7 @@ spec = describe "#351 deploying a registry" $ do
             blueprint <- loadTestBlueprint
             let bad = testTerms{registryCheckpointTerms = (registryCheckpointTerms testTerms){termsDeposit = 1}}
             (outcome, chain) <- runOn noFaults blueprint bad walletOutputs
-            outcome `shouldBe` Left (DeployFailure [] Nothing allSteps (TermsRefused [DepositBelowFloor]))
+            outcome `shouldBe` Left (DeployFailure [] Nothing (stepsFor blueprint) (TermsRefused [DepositBelowFloor]))
             chainCalls chain `shouldBe` 0
         it "refuses a premium that cannot fund its own output, zero or one lovelace below the ledger's minimum, naming both, before any transaction" $ do
             blueprint <- loadTestBlueprint
@@ -789,14 +789,14 @@ spec = describe "#351 deploying a registry" $ do
             forM_ [0, required - 1] $ \supplied -> do
                 let low = testTerms{registryCheckpointTerms = (registryCheckpointTerms testTerms){termsPremium = supplied}}
                 (outcome, chain) <- runOn noFaults blueprint low walletOutputs
-                outcome `shouldBe` Left (DeployFailure [] Nothing allSteps (TermsRefused [PremiumBelowOutputMinimum supplied required]))
+                outcome `shouldBe` Left (DeployFailure [] Nothing (stepsFor blueprint) (TermsRefused [PremiumBelowOutputMinimum supplied required]))
                 chainSubmissions chain `shouldBe` 0
         it "refuses a zero premium although the node's ledger asks nothing of an output, naming both amounts, before any output is asked for" $ do
             blueprint <- loadTestBlueprint
             let zero = testTerms{registryCheckpointTerms = (registryCheckpointTerms testTerms){termsPremium = 0}}
             chainRef <- newIORef (newChain walletOutputs)
             outcome <- deployRegistry (chainRuntimeUnder freeOutputs noFaults chainRef) (\_ -> pure ()) (requestFor blueprint zero)
-            outcome `shouldBe` Left (DeployFailure [] Nothing allSteps (TermsRefused [PremiumBelowOutputMinimum 0 1]))
+            outcome `shouldBe` Left (DeployFailure [] Nothing (stepsFor blueprint) (TermsRefused [PremiumBelowOutputMinimum 0 1]))
             chain <- readIORef chainRef
             -- the protocol parameters were the only thing asked: no wallet output, no submission
             chainCalls chain `shouldBe` 1
@@ -823,12 +823,12 @@ spec = describe "#351 deploying a registry" $ do
             blueprint <- loadTestBlueprint
             let other = testTerms{registryCheckpointTerms = (registryCheckpointTerms testTerms){termsNetwork = 1}}
             (outcome, chain) <- runOn noFaults blueprint other walletOutputs
-            outcome `shouldBe` Left (DeployFailure [] Nothing allSteps (NetworkDisagrees 1))
+            outcome `shouldBe` Left (DeployFailure [] Nothing (stepsFor blueprint) (NetworkDisagrees 1))
             chainSubmissions chain `shouldBe` 0
         it "stops by name when the wallet holds no output to create the registry from" $ do
             blueprint <- loadTestBlueprint
             (outcome, chain) <- runOn noFaults blueprint testTerms (take 2 walletOutputs)
-            outcome `shouldBe` Left (DeployFailure [] Nothing allSteps NoSeedOutput)
+            outcome `shouldBe` Left (DeployFailure [] Nothing (stepsFor blueprint) NoSeedOutput)
             chainSubmissions chain `shouldBe` 0
         it "stops by name when the scripts cannot be derived from the blueprint, before any transaction" $ do
             (outcome, chain) <- runOn noFaults (Blueprint []) testTerms walletOutputs

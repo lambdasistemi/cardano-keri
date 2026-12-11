@@ -20,7 +20,7 @@
 
 ## Step 3: preprod-acceptance-and-costs
 
-- [ ] preprod-deploy-new-registry
-- [ ] preprod-group-register-rotate-advance
+- [x] preprod-deploy-new-registry
+- [x] preprod-group-register-rotate-advance
 - [ ] preprod-gleif-root-register
-- [ ] measurements-page with transaction ids
+- [x] measurements-page with transaction ids

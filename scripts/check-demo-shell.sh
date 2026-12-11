@@ -122,8 +122,8 @@ echo "control 1: on the copy without the postHook and shellHook lines, entered w
 # where ckeri should be; the shell of the tree prints nothing (probe 1).
 cp -r "$work/copy" "$work/copy3"
 cp "$repo/offchain/flake.nix" "$work/copy3/offchain/flake.nix"
-sed -i '/ln -s \${demoCkeri} \$out\/bin\/ckeri$/d' "$work/copy3/offchain/flake.nix"
-if grep -q 'ln -s \${demoCkeri} \$out/bin/ckeri$' "$work/copy3/offchain/flake.nix"; then
+sed -i '/ln -s \${e2eWiring.ckeriRunner}\/bin\/ckeri \$out\/bin\/ckeri$/d' "$work/copy3/offchain/flake.nix"
+if grep -q 'ln -s \${e2eWiring.ckeriRunner}/bin/ckeri \$out/bin/ckeri$' "$work/copy3/offchain/flake.nix"; then
   die "control: the ckeri link was not removed from the copy"
 fi
 rc=0

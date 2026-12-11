@@ -775,7 +775,7 @@ registryDeployJourney timing startedAt socket lsq ltxs = do
         fail "the delivered checkpoint does not carry the initial datum of the request"
     unless (holdsRegistrationToken env fixture checkpointOut) $
         fail "the delivered checkpoint does not hold the active token of its AID"
-    (_, stateAfter) <- stateAfterFold env
+    (_, stateAfter) <- currentState env
     unless (inlineDatumOf stateAfter == Just (stateDatum (snd (registryProof [] [] key)))) $
         fail "the registry's root is not the root of the one registered key"
     deployerFolded <- walletLovelace provider genesisAddr

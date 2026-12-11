@@ -51,19 +51,31 @@ const MUTANTS = [
   ['WB-32', 'the instant ignores the second', '((d.hour * 60 + d.minute) * 60 + d.second) * 1000000', '((d.hour * 60 + d.minute) * 60) * 1000000'],
 ];
 
-function theoremAt(goalsText, line) {
-  const lines = goalsText.split('\n');
-  let name = null;
+function declarationAt(source, line) {
+  const lines = source.split('\n');
+  let found = null;
   for (let i = 0; i < Math.min(line, lines.length); i++) {
-    const m = lines[i].match(/^(?:theorem|def) (\w+)/);
-    if (m) name = m[1];
+    const m = lines[i].match(/^(theorem|def|structure|inductive|abbrev|instance) (\w+)/);
+    if (m) found = { kind: m[1], name: m[2] };
   }
-  return name;
+  return found;
 }
 
-function errorsOf(text, file) {
+function errorsOf(text) {
   const out = [];
-  for (const m of text.matchAll(/(?:error: )?(CardanoKeri\/\w+\.lean):(\d+):\d+:(?: error)?[^\n]*/g)) if (/error/.test(m[0])) out.push({ file: m[1], line: +m[2], message: m[0] });
+  for (const m of text.matchAll(/(?:error: )?(CardanoKeri\/\w+\.lean):(\d+):\d+:(?: error)?[^\n]*/g)) if (/error/.test(m[0])) out.push({ file: m[1], line: +m[2] });
+  return out;
+}
+
+const stemOf = file => file.replace(/^CardanoKeri\//, '').replace(/\.lean$/, '').replace(/Variant$/, '');
+
+function qualified(text, variantSource) {
+  const out = new Set();
+  for (const e of errorsOf(text)) {
+    const source = /GoalsVariant\.lean$/.test(e.file) ? variantSource : readFileSync(join(LEAN, e.file), 'utf8');
+    const d = declarationAt(source, e.line);
+    out.add(stemOf(e.file) + ':' + (d ? d.kind + ' ' + d.name : 'outside any declaration'));
+  }
   return out;
 }
 
@@ -83,24 +95,14 @@ function evaluate(full = false) {
   const calendar = run(['build', 'CardanoKeri.WitnessBoardCalendar']);
   const identifier = run(['build', 'CardanoKeri.WitnessBoardIdentifier']);
   const support = run(['build', 'CardanoKeri.WitnessBoardSupport']);
-  const calText = calendar.stdout + calendar.stderr;
-  const idText = identifier.stdout + identifier.stderr;
   const goalsText = readFileSync(GOALS, 'utf8');
   const variantPath = join(LEAN, 'CardanoKeri/WitnessBoardGoalsVariant.lean');
-  let variant;
-  if (full) { variant = run(['build', 'CardanoKeri.WitnessBoardGoals']); writeFileSync(variantPath, goalsText); }
-  else { writeFileSync(variantPath, variantGoals(goalsText)); variant = run(['env', 'lean', 'CardanoKeri/WitnessBoardGoalsVariant.lean']); }
-  const varText = variant.stdout + variant.stderr;
+  let variant, variantSource;
+  if (full) { variant = run(['build', 'CardanoKeri.WitnessBoardGoals']); variantSource = goalsText; }
+  else { variantSource = variantGoals(goalsText); writeFileSync(variantPath, variantSource); variant = run(['env', 'lean', 'CardanoKeri/WitnessBoardGoalsVariant.lean']); }
   const failing = new Set();
-  const calendarSource = readFileSync(join(LEAN, 'CardanoKeri/WitnessBoardCalendar.lean'), 'utf8');
-  for (const e of errorsOf(calText)) failing.add('calendar:' + theoremAt(calendarSource, e.line));
-  const supportSource = readFileSync(join(LEAN, 'CardanoKeri/WitnessBoardSupport.lean'), 'utf8');
-  for (const e of errorsOf(support.stdout + support.stderr)) failing.add('support:' + theoremAt(supportSource, e.line));
-  const identifierSource = readFileSync(join(LEAN, 'CardanoKeri/WitnessBoardIdentifier.lean'), 'utf8');
-  for (const e of errorsOf(idText)) failing.add('identifier:' + theoremAt(identifierSource, e.line));
-  const variantSource = readFileSync(variantPath, 'utf8');
-  for (const e of errorsOf(varText)) failing.add(theoremAt(variantSource, e.line));
-  return { failing: [...failing].sort(), calendarExit: calendar.status, identifierExit: identifier.status, goalsExit: variant.status };
+  for (const r of [calendar, identifier, support, variant]) for (const q of qualified(r.stdout + r.stderr, variantSource)) failing.add(q);
+  return { failing: [...failing].sort(), calendarExit: calendar.status, identifierExit: identifier.status, supportExit: support.status, goalsExit: variant.status, goalsElaboratedBy: full ? 'lake build of the whole file' : 'lean on the file with four proofs replaced' };
 }
 
 const original = readFileSync(MODEL, 'utf8');

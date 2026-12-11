@@ -67,12 +67,18 @@ const currentPath = () => forwardPath(0).length && pathFromRoot(app.cursor);
 function pathFromRoot(id) { const up = pathTo(id); return [...up, ...forwardPath(id).slice(1)]; }
 const cur = () => node(app.cursor).session;
 
-function attempt(session, action, signer, note) {
-  const key = action.key, record = action.record;
-  let evidence = session.evidence;
-  const other = signer === 'other' ? (session.knownKeys.find(k => k !== key) ?? 'anotherkey') : null;
-  if (signer === 'own') evidence = [...evidence, { key, record }];
-  else if (signer === 'other') evidence = [...evidence, { key: other, record }];
+function signedAs(action, signer) {
+  if (signer === 'given') return { action, fact: null };
+  const key = action.key;
+  if (signer === 'none') return { action: { ...action, record: { ...action.record, signature: 'unsigned' } }, fact: null };
+  const other = signer === 'other' ? (allKeys().find(k => k !== key) ?? 'anotherkey') : key;
+  const record = { ...action.record, signature: 'signed by ' + shortKey(other) };
+  return { action: { ...action, record }, fact: { key: other, record } };
+}
+function attempt(session, given, signer, note) {
+  const { action, fact } = signedAs(given, signer);
+  const key = action.key;
+  const evidence = fact === null ? session.evidence : [...session.evidence, fact];
   const cell = { label: note, evidence, board: session.board, action, result: stepFn(evidence, session.board, action) };
   const board = cell.result.ok ?? session.board;
   const knownKeys = session.knownKeys.includes(key) ? session.knownKeys : [...session.knownKeys, key];
@@ -81,7 +87,7 @@ function attempt(session, action, signer, note) {
 function pushMove(action, signer, note, who) {
   const { cell, session } = attempt(cur(), action, signer, note);
   const parent = node(app.cursor);
-  const existing = parent.children.map(node).find(c => c.record && equal(c.record.action, action) && equal(c.record.evidence, cell.evidence));
+  const existing = parent.children.map(node).find(c => c.record && equal(c.record.action, cell.action) && equal(c.record.evidence, cell.evidence));
   if (existing) { goTo(existing.id); return existing; }
   const n = addChild(app.cursor, { session, record: cell, who: who ?? `${action.kind} ${shortKey(action.key)}`, say: note, kind: 'move' });
   goTo(n.id);

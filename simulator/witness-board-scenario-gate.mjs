@@ -145,7 +145,9 @@ const fabOracles = {
   one_instant_at_two_offsets: o => ({ ...o, instantOf: t => { const d = o.parseDt(t); return d === null ? null : o.instantOf(t.slice(0, 26) + '+00:00') ; } }),
   text_order_and_instant_order_disagree: o => ({ ...o, instantOf: t => { const d = o.parseDt(t); return d === null ? null : o.instantOf(t.slice(0, 26) + '+00:00'); } }),
   text_order_is_instant_order_at_utc: o => ({ ...o, instantOf: t => { const i = o.instantOf(t); return i === null ? null : -i; } }),
-  parsed_date_is_in_range: o => ({ ...o, parseDt: t => (t.includes('-13-') ? { month: 13, day: 1, hour: 0, minute: 0, second: 0, micro: 0, offsetHour: 0, offsetMinute: 0, negative: false, year: 2026 } : o.parseDt(t)) }),
+  parsed_date_is_in_range: [o => ({ ...o, parseDt: t => (t.includes('-13-') ? { month: 13, day: 1, hour: 0, minute: 0, second: 0, micro: 0, offsetHour: 0, offsetMinute: 0, negative: false, year: 2026 } : o.parseDt(t)) }),
+    o => ({ ...o, parseDt: t => (t.startsWith('2026-04-31') ? { month: 4, day: 31, hour: 10, minute: 0, second: 0, micro: 0, offsetHour: 0, offsetMinute: 0, negative: false, year: 2026 } : o.parseDt(t)) }),
+    o => ({ ...o, parseDt: t => (t.startsWith('2026-02-29') ? { month: 2, day: 29, hour: 10, minute: 0, second: 0, micro: 0, offsetHour: 0, offsetMinute: 0, negative: false, year: 2026 } : o.parseDt(t)) })],
   every_range_check_refuses: o => ({ ...o, parseDt: t => o.parseDt(t) ?? { year: 1, month: 1, day: 1, hour: 0, minute: 0, second: 0, micro: 0, offsetHour: 0, offsetMinute: 0, negative: false } }),
   every_other_form_is_malformed: o => ({ ...o, parseDt: t => o.parseDt(t) ?? { year: 1, month: 1, day: 1, hour: 0, minute: 0, second: 0, micro: 0, offsetHour: 0, offsetMinute: 0, negative: false } }),
   every_refusal_name_is_reachable: o => ({ ...o, refusalsSeen: new Set([...o.refusalsSeen].filter(n => n !== 'not newer')) }),
@@ -195,6 +197,16 @@ export function checkPage(html, exhaustive = true) {
   assert(/^B/.test($('act-eid').value), 'observed record loaded');
   $('act-signer').value = 'none'; $('act-signer').dispatchEvent(new w.Event('change'));
   assert(/signature does not verify/.test($('act-verdict').textContent), 'an unsigned record is refused');
+  $('act-kind').value = 'update'; $('act-kind').dispatchEvent(new w.Event('change'));
+  $('act-signer').value = 'own'; $('act-signer').dispatchEvent(new w.Event('change'));
+  $('act-submit').click();
+  assert.equal(WB.node(WB.app.cursor).record?.result.error, 'not on board', 'an update of an absent key is refused');
+  $('act-kind').value = 'enter'; $('act-kind').dispatchEvent(new w.Event('change'));
+  $('act-signer').value = 'other'; $('act-signer').dispatchEvent(new w.Event('change'));
+  assert(/signature does not verify/.test($('act-verdict').textContent), 'the choice "made by another key" is what is evaluated, whatever was tried before');
+  $('act-submit').click();
+  assert.equal(WB.node(WB.app.cursor).record.result.error, 'signature does not verify', 'submitting with another key signature is refused');
+  assert.equal(WB.cur().board.length, 0);
   $('act-signer').value = 'own'; $('act-signer').dispatchEvent(new w.Event('change'));
   assert(/would be accepted/.test($('act-verdict').textContent), 'a signed record of a new key');
   $('act-submit').click();
@@ -219,6 +231,8 @@ export function checkPage(html, exhaustive = true) {
   return { stories: stories.length, controls: 'picker/tree/playbar/form/dates/theme' };
 }
 
+const parseTexts = c => Core.parseDt(c.board[0].record.dt) !== null && Core.parseDt(c.action.record.dt) !== null;
+
 function selftest(page) {
   const corpus = JSON.parse(read('witness-board-corpus.json'));
   const cells = allCells(corpus);
@@ -237,12 +251,19 @@ function selftest(page) {
     assert(exhibiting.every(c => row.concl(c)), `row ${row.name}: a real cell does not hold`);
     assert(exhibiting.some(c => { const lie = row.fab(c); return row.ant(lie) && !row.concl(lie); }), `row ${row.name}: the fabricated violation is not caught`);
   }
+  const accepted = cells.find(c => c.action.kind === 'update' && c.result.ok && c.board.length === 1 && parseTexts(c));
+  assert(accepted, 'an accepted update over one entry');
+  const noInstant = { ...accepted, board: [{ key: accepted.board[0].key, record: { ...accepted.board[0].record, dt: 'garbage' } }] };
+  for (const name of ['accepted_update_is_valid_and_later', 'every_accepted_step_is_a_guarded_case']) {
+    const row = STEP_ROWS.find(r => r.name === name);
+    assert(row.ant(noInstant) && !row.concl(noInstant), `row ${name}: an acceptance over a current record with no instant is not caught`);
+  }
   const real = realOracle(corpus);
   for (const row of STATIC_ROWS) {
-    const fab = fabOracles[row.name];
-    assert(fab, `static row ${row.name}: no fabricated control`);
+    const fabs = [].concat(fabOracles[row.name] ?? []);
+    assert(fabs.length, `static row ${row.name}: no fabricated control`);
     assert(row.check(real).holds, `static row ${row.name}: real oracle`);
-    assert(!row.check(fab(real)).holds, `static row ${row.name}: the fabricated violation is not caught`);
+    fabs.forEach((fab, i) => assert(!row.check(fab(real)).holds, `static row ${row.name}: fabricated violation ${i} is not caught`));
   }
   const source = readRoot('lean/CardanoKeri/WitnessBoard.lean');
   assert.equal(reconcileRefusals(source).length, 0);
@@ -267,7 +288,7 @@ function selftest(page) {
   assert.throws(() => checkPage(page.replace('id="hist-next"', 'id="removed-next"'), false), /null|missing page id/, 'missing player control');
   const handler = "$('act-submit').addEventListener('click', submitPending);";
   assert(page.includes(handler), 'submit mutation target');
-  assert.throws(() => checkPage(page.replace(handler, "$('act-submit').addEventListener('click', () => {});"), false), /enter accepted/, 'disabled submit control');
+  assert.throws(() => checkPage(page.replace(handler, "$('act-submit').addEventListener('click', () => {});"), false), /absent key is refused/, 'disabled submit control');
   const picker = "picker.addEventListener('change', () => {";
   assert(page.includes(picker), 'picker mutation target');
   assert.throws(() => checkPage(page.replace(picker, "picker.addEventListener('change', () => { return;"), true), /story|picker|ring|census/i, 'dead story picker');

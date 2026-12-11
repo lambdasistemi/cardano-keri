@@ -1,4 +1,4 @@
-import { parseDt, instantOf, instantOfParsed, renderAtOffset, recordRefusal, verifies, entryOf, witnessId, keyOfId, stepFn, REFUSALS, REFUSAL_NAMES, equal, canonical } from './witness-board-core.mjs';
+import { daysInMonth, parseDt, instantOf, instantOfParsed, renderAtOffset, recordRefusal, verifies, entryOf, witnessId, keyOfId, stepFn, REFUSALS, REFUSAL_NAMES, equal, canonical } from './witness-board-core.mjs';
 
 const names = Object.values(REFUSALS);
 const isEnter = c => c.action.kind === 'enter';
@@ -17,6 +17,9 @@ const withAfter = (c, board) => ({ ...c, result: { ok: board } });
 const changedEntry = (c, patch) => withAfter(c, [{ key: c.action.key, record: { ...c.action.record, ...patch } }, ...c.board.filter(e => e.key !== c.action.key)]);
 const earlierThanAll = record => ({ ...record, dt: '0000-01-01T00:00:00.000000+00:00' });
 
+const both = ([a, b]) => a !== null && b !== null;
+const later = c => { const t = instants(c); return both(t) && t[0] < t[1]; };
+const notLater = c => { const t = instants(c); return both(t) && t[1] <= t[0]; };
 const verdict = result => (result.ok ? 'accepted' : result.error);
 function alternateText(record) {
   const i = instantOf(record.dt);
@@ -48,12 +51,12 @@ export const STEP_ROWS = [
   { name: 'enter_with_malformed_date_refused', ant: c => isEnter(c) && !present(c) && verifies(c.evidence, c.action.key, c.action.record) && c.action.record.eid === witnessId(c.action.key) && parseDt(c.action.record.dt) === null,
     concl: c => c.result.error === REFUSALS.malformedDate, fab: flipOk },
   { name: 'update_off_board_refused', ant: c => !isEnter(c) && !present(c), concl: c => c.result.error === REFUSALS.notOnBoard, fab: flipOk },
-  { name: 'newer_instant_replaces', ant: c => { if (isEnter(c) || !present(c) || !validRecord(c)) return false; const [a, b] = instants(c); return a < b; },
+  { name: 'newer_instant_replaces', ant: c => !isEnter(c) && present(c) && validRecord(c) && later(c),
     concl: c => equal(c.result.ok, replaced(c)), fab: sameBoard },
-  { name: 'older_or_same_instant_refused', ant: c => { if (isEnter(c) || !present(c) || !validRecord(c)) return false; const [a, b] = instants(c); return b <= a; },
+  { name: 'older_or_same_instant_refused', ant: c => !isEnter(c) && present(c) && validRecord(c) && notLater(c),
     concl: c => c.result.error === REFUSALS.notNewer, fab: flipOk },
   { name: 'accepted_update_is_valid_and_later', ant: c => !isEnter(c) && c.result.ok !== undefined,
-    concl: c => { const [a, b] = instants(c); return present(c) && validRecord(c) && a < b && equal(c.result.ok, replaced(c)); }, fab: sameBoard },
+    concl: c => present(c) && validRecord(c) && later(c) && equal(c.result.ok, replaced(c)), fab: sameBoard },
   { name: 'update_with_invalid_record_refused', ant: c => !isEnter(c) && present(c) && !validRecord(c),
     concl: c => c.result.error === recordRefusal(c.evidence, c.action.key, c.action.record), fab: flipOk },
   { name: 'outcome_depends_on_the_instant_only',
@@ -69,7 +72,7 @@ export const STEP_ROWS = [
     fab: c => { const o = c.board.find(e => e.key !== c.action.key); return withAfter(c, c.result.ok.map(e => (e.key === o.key ? { key: e.key, record: { ...e.record, url: e.record.url + 'x' } } : e))); } },
   { name: 'every_accepted_step_is_a_guarded_case', ant: c => c.result.ok !== undefined,
     concl: c => isEnter(c) ? (!present(c) && validRecord(c) && equal(c.result.ok, consed(c)))
-      : (present(c) && validRecord(c) && (() => { const [a, b] = instants(c); return a < b; })() && equal(c.result.ok, replaced(c))),
+      : (present(c) && validRecord(c) && later(c) && equal(c.result.ok, replaced(c))),
     fab: c => withAfter(c, []) },
   { name: 'record_refusal_follows_guard_order', ant: c => (isEnter(c) && !present(c)) || (!isEnter(c) && present(c)),
     concl: c => {
@@ -87,7 +90,7 @@ export const STEP_ROWS = [
     concl: c => new Set(c.result.ok.map(e => e.key)).size === c.result.ok.length,
     fab: c => withAfter(c, [{ key: c.action.key, record: c.action.record }, { key: c.action.key, record: c.action.record }, ...c.board]) },
   { name: 'instant_never_decreases_along_a_run', ant: c => c.result.ok !== undefined && c.board.length > 0,
-    concl: c => c.board.every(e => { const n = entryOf(c.result.ok, e.key); return n !== null && (equal(n, e.record) || instantOf(e.record.dt) < instantOf(n.dt)); }),
+    concl: c => c.board.every(e => { const n = entryOf(c.result.ok, e.key); if (n === null) return false; if (equal(n, e.record)) return true; const a = instantOf(e.record.dt), b = instantOf(n.dt); return a !== null && b !== null && a < b; }),
     fab: c => withAfter(c, c.result.ok.map((e, i) => (i === c.result.ok.findIndex(x => c.board.some(b => b.key === x.key)) ? { key: e.key, record: earlierThanAll(e.record) } : e))) },
 ];
 
@@ -103,7 +106,7 @@ const PINNED_FORMS = [
   '2026-12-11T10:00:00.000000', '2026-12-11T10:0x:00.000000+00:00', '2026-12-11T10:00:00.000000+0000',
   '2026-12-11T10:00:00.000000*00:00', '2026/12/11T10:00:00.000000+00:00', '2026-12-11T10:00:00.000000+00:00 ', ''];
 const isUtc = d => d !== null && d.negative === false && d.offsetHour === 0 && d.offsetMinute === 0;
-const inRange = d => d.month >= 1 && d.month <= 12 && d.day >= 1 && d.hour <= 23 && d.minute <= 59 && d.second <= 59 && d.micro < 1000000 && d.offsetHour <= 23 && d.offsetMinute <= 59;
+const inRange = d => d.month >= 1 && d.month <= 12 && d.day >= 1 && d.day <= daysInMonth(d.year, d.month) && d.hour <= 23 && d.minute <= 59 && d.second <= 59 && d.micro < 1000000 && d.offsetHour <= 23 && d.offsetMinute <= 59;
 
 export const STATIC_ROWS = [
   { name: 'unix_epoch_is_719528_days', check: o => ({ exhibited: true, holds: o.instantOf('1970-01-01T00:00:00.000000+00:00') === 719528n * 86400000000n }) },

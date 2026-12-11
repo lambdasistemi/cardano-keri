@@ -1,0 +1,195 @@
+{
+ "id": 7,
+ "slug": "update-by-another-writer-is-refused",
+ "title": "An update by another writer is refused",
+ "goal": "The Root's entry can be changed only by the Root. The issuer cannot sign for it, and cannot take it over.",
+ "switches": {
+  "rule": "introduction",
+  "deposit": 2000000,
+  "witnessRecords": false,
+  "prefixLength": 6
+ },
+ "view": [
+  {
+   "aid": "EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS",
+   "checkpoint": {
+    "keys": [
+     1
+    ],
+    "threshold": {
+     "kind": "count",
+     "required": 1
+    },
+    "live": true
+   }
+  },
+  {
+   "aid": "EGpdFYdBkhbMBqTkUGaYeHmu0cX0EgxohGXwY6uLa2d2",
+   "checkpoint": {
+    "keys": [
+     2,
+     3
+    ],
+    "threshold": {
+     "kind": "weighted",
+     "clauses": [
+      [
+       {
+        "key": [
+         1,
+         1
+        ]
+       },
+       {
+        "key": [
+         1,
+         2
+        ]
+       }
+      ]
+     ]
+    },
+    "live": true
+   }
+  }
+ ],
+ "evidence": {},
+ "steps": [
+  {
+   "note": "The Root mints its entry.",
+   "move": {
+    "kind": "mint",
+    "outs": [
+     {
+      "kind": "address",
+      "name": "EINmHd-01",
+      "datum": {
+       "target": "EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS",
+       "oobi": "http://65.21.253.212:5623/oobi/EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS/controller",
+       "writer": "EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS",
+       "date": "2026-12-11T10:00:00.000000+00:00",
+       "key": null
+      },
+      "paid": 2000000,
+      "atBoard": true
+     }
+    ]
+   },
+   "evidence": {
+    "verifies": [
+     {
+      "key": 1,
+      "datum": {
+       "target": "EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS",
+       "oobi": "http://65.21.253.212:5623/oobi/EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS/controller",
+       "writer": "EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS",
+       "date": "2026-12-11T10:00:00.000000+00:00",
+       "key": null
+      }
+     }
+    ]
+   },
+   "expect": {
+    "ok": true
+   }
+  },
+  {
+   "note": "The issuer signs a record that still names the Root as writer: its keys are not the Root's.",
+   "move": {
+    "kind": "update",
+    "ref": 0,
+    "out": {
+     "kind": "address",
+     "name": "EINmHd-01",
+     "datum": {
+      "target": "EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS",
+      "oobi": "https://witness-0.dev.idw-sandboxes.cf-deployments.org/oobi/EGpdFYdBkhbMBqTkUGaYeHmu0cX0EgxohGXwY6uLa2d2/witness",
+      "writer": "EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS",
+      "date": "2026-12-12T09:00:00.000000+00:00",
+      "key": null
+     },
+     "paid": 2000000,
+     "atBoard": true
+    }
+   },
+   "evidence": {
+    "verifies": [
+     {
+      "key": 2,
+      "datum": {
+       "target": "EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS",
+       "oobi": "https://witness-0.dev.idw-sandboxes.cf-deployments.org/oobi/EGpdFYdBkhbMBqTkUGaYeHmu0cX0EgxohGXwY6uLa2d2/witness",
+       "writer": "EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS",
+       "date": "2026-12-12T09:00:00.000000+00:00",
+       "key": null
+      }
+     }
+    ]
+   },
+   "expect": {
+    "refused": "signers do not satisfy the checkpoint's threshold"
+   }
+  }
+ ],
+ "forks": [
+  {
+   "id": "take-over",
+   "title": "the issuer writes itself in as the writer",
+   "at": 1,
+   "steps": [
+    {
+     "note": "The record names the issuer as writer: the writer of an entry is fixed.",
+     "move": {
+      "kind": "update",
+      "ref": 0,
+      "out": {
+       "kind": "address",
+       "name": "EINmHd-01",
+       "datum": {
+        "target": "EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS",
+        "oobi": "https://witness-0.dev.idw-sandboxes.cf-deployments.org/oobi/EGpdFYdBkhbMBqTkUGaYeHmu0cX0EgxohGXwY6uLa2d2/witness",
+        "writer": "EGpdFYdBkhbMBqTkUGaYeHmu0cX0EgxohGXwY6uLa2d2",
+        "date": "2026-12-12T09:00:00.000000+00:00",
+        "key": null
+       },
+       "paid": 2000000,
+       "atBoard": true
+      }
+     },
+     "evidence": {
+      "verifies": [
+       {
+        "key": 2,
+        "datum": {
+         "target": "EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS",
+         "oobi": "https://witness-0.dev.idw-sandboxes.cf-deployments.org/oobi/EGpdFYdBkhbMBqTkUGaYeHmu0cX0EgxohGXwY6uLa2d2/witness",
+         "writer": "EGpdFYdBkhbMBqTkUGaYeHmu0cX0EgxohGXwY6uLa2d2",
+         "date": "2026-12-12T09:00:00.000000+00:00",
+         "key": null
+        }
+       }
+      ]
+     },
+     "expect": {
+      "refused": "writer changed"
+     }
+    }
+   ]
+  }
+ ],
+ "clauses": [
+  {
+   "id": "update-by-another-writer-is-refused.update_by_an_unauthenticated_writer_refused",
+   "tie": {
+    "theorem": "update_by_an_unauthenticated_writer_refused"
+   }
+  },
+  {
+   "id": "update-by-another-writer-is-refused.update_cannot_change_target_or_writer",
+   "tie": {
+    "theorem": "update_cannot_change_target_or_writer"
+   }
+  }
+ ],
+ "punchline": null
+}

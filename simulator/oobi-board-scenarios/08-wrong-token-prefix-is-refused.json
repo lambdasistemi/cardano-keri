@@ -1,0 +1,192 @@
+{
+ "id": 8,
+ "slug": "wrong-token-prefix-is-refused",
+ "title": "A mint whose token name does not start with the target prefix is refused",
+ "goal": "A hunter finds entries by the prefix of a target. A token that does not start with it would hide the entry.",
+ "switches": {
+  "rule": "introduction",
+  "deposit": 2000000,
+  "witnessRecords": false,
+  "prefixLength": 6
+ },
+ "view": [
+  {
+   "aid": "EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS",
+   "checkpoint": {
+    "keys": [
+     1
+    ],
+    "threshold": {
+     "kind": "count",
+     "required": 1
+    },
+    "live": true
+   }
+  }
+ ],
+ "evidence": {},
+ "steps": [
+  {
+   "note": "A token named for its target is accepted.",
+   "move": {
+    "kind": "mint",
+    "outs": [
+     {
+      "kind": "address",
+      "name": "EINmHd-01",
+      "datum": {
+       "target": "EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS",
+       "oobi": "http://65.21.253.212:5623/oobi/EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS/controller",
+       "writer": "EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS",
+       "date": "2026-12-11T10:00:00.000000+00:00",
+       "key": null
+      },
+      "paid": 2000000,
+      "atBoard": true
+     }
+    ]
+   },
+   "evidence": {
+    "verifies": [
+     {
+      "key": 1,
+      "datum": {
+       "target": "EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS",
+       "oobi": "http://65.21.253.212:5623/oobi/EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS/controller",
+       "writer": "EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS",
+       "date": "2026-12-11T10:00:00.000000+00:00",
+       "key": null
+      }
+     }
+    ]
+   },
+   "expect": {
+    "ok": true
+   }
+  },
+  {
+   "note": "A token named for another target is refused.",
+   "move": {
+    "kind": "mint",
+    "outs": [
+     {
+      "kind": "address",
+      "name": "EDP1vH-02",
+      "datum": {
+       "target": "EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS",
+       "oobi": "http://65.21.253.212:5623/oobi/EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS/controller",
+       "writer": "EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS",
+       "date": "2026-12-11T10:00:00.000000+00:00",
+       "key": null
+      },
+      "paid": 2000000,
+      "atBoard": true
+     }
+    ]
+   },
+   "evidence": {
+    "verifies": [
+     {
+      "key": 1,
+      "datum": {
+       "target": "EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS",
+       "oobi": "http://65.21.253.212:5623/oobi/EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS/controller",
+       "writer": "EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS",
+       "date": "2026-12-11T10:00:00.000000+00:00",
+       "key": null
+      }
+     }
+    ]
+   },
+   "expect": {
+    "refused": "token name does not start with the target prefix"
+   }
+  }
+ ],
+ "forks": [
+  {
+   "id": "elsewhere",
+   "title": "an output away from the board address",
+   "at": 1,
+   "steps": [
+    {
+     "note": "The output is not at the board address: a hunter's one query would not find it.",
+     "move": {
+      "kind": "mint",
+      "outs": [
+       {
+        "kind": "address",
+        "name": "EINmHd-02",
+        "datum": {
+         "target": "EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS",
+         "oobi": "http://65.21.253.212:5623/oobi/EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS/controller",
+         "writer": "EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS",
+         "date": "2026-12-11T10:00:00.000000+00:00",
+         "key": null
+        },
+        "paid": 2000000,
+        "atBoard": false
+       }
+      ]
+     },
+     "evidence": {
+      "verifies": [
+       {
+        "key": 1,
+        "datum": {
+         "target": "EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS",
+         "oobi": "http://65.21.253.212:5623/oobi/EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS/controller",
+         "writer": "EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS",
+         "date": "2026-12-11T10:00:00.000000+00:00",
+         "key": null
+        }
+       }
+      ]
+     },
+     "expect": {
+      "refused": "output not at the board address"
+     }
+    }
+   ]
+  },
+  {
+   "id": "nothing",
+   "title": "a mint of nothing",
+   "at": 1,
+   "steps": [
+    {
+     "note": "A mint with no output is refused.",
+     "move": {
+      "kind": "mint",
+      "outs": []
+     },
+     "evidence": {},
+     "expect": {
+      "refused": "nothing to mint"
+     }
+    }
+   ]
+  }
+ ],
+ "clauses": [
+  {
+   "id": "wrong-token-prefix-is-refused.mint_with_wrong_token_prefix_refused",
+   "tie": {
+    "theorem": "mint_with_wrong_token_prefix_refused"
+   }
+  },
+  {
+   "id": "wrong-token-prefix-is-refused.mint_off_the_board_address_refused",
+   "tie": {
+    "theorem": "mint_off_the_board_address_refused"
+   }
+  },
+  {
+   "id": "wrong-token-prefix-is-refused.mint_of_nothing_refused",
+   "tie": {
+    "theorem": "mint_of_nothing_refused"
+   }
+  }
+ ],
+ "punchline": null
+}

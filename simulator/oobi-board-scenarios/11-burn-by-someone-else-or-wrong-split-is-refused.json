@@ -1,0 +1,259 @@
+{
+ "id": 11,
+ "slug": "burn-by-someone-else-or-wrong-split-is-refused",
+ "title": "A burn by someone else, or with the wrong split, is refused",
+ "goal": "The publication of an entry does not authorize its burn, and the split of the deposit is exact.",
+ "switches": {
+  "rule": "introduction",
+  "deposit": 2000000,
+  "witnessRecords": false,
+  "prefixLength": 6
+ },
+ "view": [
+  {
+   "aid": "EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS",
+   "checkpoint": {
+    "keys": [
+     1
+    ],
+    "threshold": {
+     "kind": "count",
+     "required": 1
+    },
+    "live": true
+   }
+  }
+ ],
+ "evidence": {},
+ "steps": [
+  {
+   "note": "The Root mints its entry.",
+   "move": {
+    "kind": "mint",
+    "outs": [
+     {
+      "kind": "address",
+      "name": "EINmHd-01",
+      "datum": {
+       "target": "EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS",
+       "oobi": "http://65.21.253.212:5623/oobi/EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS/controller",
+       "writer": "EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS",
+       "date": "2026-12-11T10:00:00.000000+00:00",
+       "key": null
+      },
+      "paid": 2000000,
+      "atBoard": true
+     }
+    ]
+   },
+   "evidence": {
+    "verifies": [
+     {
+      "key": 1,
+      "datum": {
+       "target": "EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS",
+       "oobi": "http://65.21.253.212:5623/oobi/EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS/controller",
+       "writer": "EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS",
+       "date": "2026-12-11T10:00:00.000000+00:00",
+       "key": null
+      }
+     }
+    ]
+   },
+   "expect": {
+    "ok": true
+   }
+  },
+  {
+   "note": "Someone holding only the published introduction tries to burn: it is not a withdrawal.",
+   "move": {
+    "kind": "burn",
+    "ref": 0,
+    "burn": {
+     "tokenBurned": true,
+     "donation": 1000000,
+     "toWriter": 1000000,
+     "destination": "addr_test1qz-writer-destination"
+    }
+   },
+   "evidence": {
+    "verifies": [
+     {
+      "key": 1,
+      "datum": {
+       "target": "EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS",
+       "oobi": "http://65.21.253.212:5623/oobi/EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS/controller",
+       "writer": "EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS",
+       "date": "2026-12-11T10:00:00.000000+00:00",
+       "key": null
+      }
+     }
+    ]
+   },
+   "expect": {
+    "refused": "signers do not satisfy the checkpoint's threshold"
+   }
+  },
+  {
+   "note": "The Root authorizes the withdrawal, but the treasury donation is nothing.",
+   "move": {
+    "kind": "burn",
+    "ref": 0,
+    "burn": {
+     "tokenBurned": true,
+     "donation": 0,
+     "toWriter": 1000000,
+     "destination": "addr_test1qz-writer-destination"
+    }
+   },
+   "evidence": {
+    "burnVerifies": [
+     {
+      "key": 1,
+      "withdrawal": {
+       "ref": 0,
+       "date": "2026-12-11T10:00:00.000000+00:00",
+       "destination": "addr_test1qz-writer-destination"
+      }
+     }
+    ]
+   },
+   "expect": {
+    "refused": "treasury donation is not half the deposit"
+   }
+  },
+  {
+   "note": "The Root authorizes and pays the right halves.",
+   "move": {
+    "kind": "burn",
+    "ref": 0,
+    "burn": {
+     "tokenBurned": true,
+     "donation": 1000000,
+     "toWriter": 1000000,
+     "destination": "addr_test1qz-writer-destination"
+    }
+   },
+   "evidence": {
+    "burnVerifies": [
+     {
+      "key": 1,
+      "withdrawal": {
+       "ref": 0,
+       "date": "2026-12-11T10:00:00.000000+00:00",
+       "destination": "addr_test1qz-writer-destination"
+      }
+     }
+    ]
+   },
+   "expect": {
+    "ok": true
+   }
+  }
+ ],
+ "forks": [
+  {
+   "id": "kept",
+   "title": "the token is kept",
+   "at": 1,
+   "steps": [
+    {
+     "note": "A removal that keeps the board token is not a burn.",
+     "move": {
+      "kind": "burn",
+      "ref": 0,
+      "burn": {
+       "tokenBurned": false,
+       "donation": 1000000,
+       "toWriter": 1000000,
+       "destination": "addr_test1qz-writer-destination"
+      }
+     },
+     "evidence": {
+      "burnVerifies": [
+       {
+        "key": 1,
+        "withdrawal": {
+         "ref": 0,
+         "date": "2026-12-11T10:00:00.000000+00:00",
+         "destination": "addr_test1qz-writer-destination"
+        }
+       }
+      ]
+     },
+     "expect": {
+      "refused": "the board token is not burned"
+     }
+    }
+   ]
+  },
+  {
+   "id": "more",
+   "title": "the writer takes more than half",
+   "at": 1,
+   "steps": [
+    {
+     "note": "The writer's payment is half of the deposit, no more.",
+     "move": {
+      "kind": "burn",
+      "ref": 0,
+      "burn": {
+       "tokenBurned": true,
+       "donation": 1000000,
+       "toWriter": 2000000,
+       "destination": "addr_test1qz-writer-destination"
+      }
+     },
+     "evidence": {
+      "burnVerifies": [
+       {
+        "key": 1,
+        "withdrawal": {
+         "ref": 0,
+         "date": "2026-12-11T10:00:00.000000+00:00",
+         "destination": "addr_test1qz-writer-destination"
+        }
+       }
+      ]
+     },
+     "expect": {
+      "refused": "writer is not paid half the deposit"
+     }
+    }
+   ]
+  }
+ ],
+ "clauses": [
+  {
+   "id": "burn-by-someone-else-or-wrong-split-is-refused.burn_by_someone_else_refused",
+   "tie": {
+    "theorem": "burn_by_someone_else_refused"
+   }
+  },
+  {
+   "id": "burn-by-someone-else-or-wrong-split-is-refused.burn_with_only_the_publication_evidence_refused",
+   "tie": {
+    "theorem": "burn_with_only_the_publication_evidence_refused"
+   }
+  },
+  {
+   "id": "burn-by-someone-else-or-wrong-split-is-refused.burn_with_the_donation_not_half_refused",
+   "tie": {
+    "theorem": "burn_with_the_donation_not_half_refused"
+   }
+  },
+  {
+   "id": "burn-by-someone-else-or-wrong-split-is-refused.burn_that_keeps_the_token_refused",
+   "tie": {
+    "theorem": "burn_that_keeps_the_token_refused"
+   }
+  },
+  {
+   "id": "burn-by-someone-else-or-wrong-split-is-refused.burn_paying_the_writer_other_than_half_refused",
+   "tie": {
+    "theorem": "burn_paying_the_writer_other_than_half_refused"
+   }
+  }
+ ],
+ "punchline": null
+}

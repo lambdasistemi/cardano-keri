@@ -1,0 +1,216 @@
+{
+ "id": 4,
+ "slug": "writer-updates-with-a-later-date",
+ "title": "The writer updates its entry with a later date and a new OOBI",
+ "goal": "The entry is replaced in place when the new date is a later instant; its identity, token and deposit do not change.",
+ "switches": {
+  "rule": "introduction",
+  "deposit": 2000000,
+  "witnessRecords": false,
+  "prefixLength": 6
+ },
+ "view": [
+  {
+   "aid": "EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS",
+   "checkpoint": {
+    "keys": [
+     1
+    ],
+    "threshold": {
+     "kind": "count",
+     "required": 1
+    },
+    "live": true
+   }
+  }
+ ],
+ "evidence": {},
+ "steps": [
+  {
+   "note": "The Root mints its entry.",
+   "move": {
+    "kind": "mint",
+    "outs": [
+     {
+      "kind": "address",
+      "name": "EINmHd-01",
+      "datum": {
+       "target": "EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS",
+       "oobi": "http://65.21.253.212:5623/oobi/EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS/controller",
+       "writer": "EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS",
+       "date": "2026-12-11T10:00:00.000000+00:00",
+       "key": null
+      },
+      "paid": 2000000,
+      "atBoard": true
+     }
+    ]
+   },
+   "evidence": {
+    "verifies": [
+     {
+      "key": 1,
+      "datum": {
+       "target": "EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS",
+       "oobi": "http://65.21.253.212:5623/oobi/EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS/controller",
+       "writer": "EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS",
+       "date": "2026-12-11T10:00:00.000000+00:00",
+       "key": null
+      }
+     }
+    ]
+   },
+   "expect": {
+    "ok": true
+   }
+  },
+  {
+   "note": "The Root replaces its OOBI with a witness OOBI, a day later.",
+   "move": {
+    "kind": "update",
+    "ref": 0,
+    "out": {
+     "kind": "address",
+     "name": "EINmHd-01",
+     "datum": {
+      "target": "EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS",
+      "oobi": "http://102.37.159.99:5623/oobi/EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS/witness",
+      "writer": "EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS",
+      "date": "2026-12-12T09:00:00.000000+00:00",
+      "key": null
+     },
+     "paid": 2000000,
+     "atBoard": true
+    }
+   },
+   "evidence": {
+    "verifies": [
+     {
+      "key": 1,
+      "datum": {
+       "target": "EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS",
+       "oobi": "http://102.37.159.99:5623/oobi/EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS/witness",
+       "writer": "EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS",
+       "date": "2026-12-12T09:00:00.000000+00:00",
+       "key": null
+      }
+     }
+    ]
+   },
+   "expect": {
+    "ok": true
+   }
+  }
+ ],
+ "forks": [
+  {
+   "id": "other-oobi",
+   "title": "another OOBI, the same instant",
+   "at": 2,
+   "steps": [
+    {
+     "note": "A different OOBI is not a reason: the instant must be later.",
+     "move": {
+      "kind": "update",
+      "ref": 0,
+      "out": {
+       "kind": "address",
+       "name": "EINmHd-01",
+       "datum": {
+        "target": "EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS",
+        "oobi": "http://102.37.159.99:5623/oobi/EDP1vHcw_wc4M__Fj53-cJaBnZZASd-aMTaSyWEQ-PC2/witness",
+        "writer": "EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS",
+        "date": "2026-12-12T09:00:00.000000+00:00",
+        "key": null
+       },
+       "paid": 2000000,
+       "atBoard": true
+      }
+     },
+     "evidence": {
+      "verifies": [
+       {
+        "key": 1,
+        "datum": {
+         "target": "EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS",
+         "oobi": "http://102.37.159.99:5623/oobi/EDP1vHcw_wc4M__Fj53-cJaBnZZASd-aMTaSyWEQ-PC2/witness",
+         "writer": "EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS",
+         "date": "2026-12-12T09:00:00.000000+00:00",
+         "key": null
+        }
+       }
+      ]
+     },
+     "expect": {
+      "refused": "not a later instant"
+     }
+    }
+   ]
+  },
+  {
+   "id": "missing",
+   "title": "an entry that is not there",
+   "at": 1,
+   "steps": [
+    {
+     "note": "Entry nine does not exist: there is nothing to replace.",
+     "move": {
+      "kind": "update",
+      "ref": 9,
+      "out": {
+       "kind": "address",
+       "name": "EINmHd-01",
+       "datum": {
+        "target": "EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS",
+        "oobi": "http://102.37.159.99:5623/oobi/EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS/witness",
+        "writer": "EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS",
+        "date": "2026-12-12T09:00:00.000000+00:00",
+        "key": null
+       },
+       "paid": 2000000,
+       "atBoard": true
+      }
+     },
+     "evidence": {
+      "verifies": [
+       {
+        "key": 1,
+        "datum": {
+         "target": "EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS",
+         "oobi": "http://102.37.159.99:5623/oobi/EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS/witness",
+         "writer": "EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS",
+         "date": "2026-12-12T09:00:00.000000+00:00",
+         "key": null
+        }
+       }
+      ]
+     },
+     "expect": {
+      "refused": "no such entry"
+     }
+    }
+   ]
+  }
+ ],
+ "clauses": [
+  {
+   "id": "writer-updates-with-a-later-date.later_instant_replaces",
+   "tie": {
+    "theorem": "later_instant_replaces"
+   }
+  },
+  {
+   "id": "writer-updates-with-a-later-date.accepted_update_keeps_what_is_fixed_and_moves_the_instant",
+   "tie": {
+    "theorem": "accepted_update_keeps_what_is_fixed_and_moves_the_instant"
+   }
+  },
+  {
+   "id": "writer-updates-with-a-later-date.update_of_a_missing_entry_refused",
+   "tie": {
+    "theorem": "update_of_a_missing_entry_refused"
+   }
+  }
+ ],
+ "punchline": null
+}

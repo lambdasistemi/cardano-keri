@@ -1,0 +1,155 @@
+{
+ "id": 2,
+ "slug": "benefactor-mints-for-another-target",
+ "title": "A booked benefactor mints an entry for a target it does not control",
+ "goal": "A wallet that has its own checkpoint publishes a witness OOBI for the GLEIF Root. The entry is its own, not the Root's.",
+ "switches": {
+  "rule": "introduction",
+  "deposit": 2000000,
+  "witnessRecords": false,
+  "prefixLength": 6
+ },
+ "view": [
+  {
+   "aid": "EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS",
+   "checkpoint": {
+    "keys": [
+     1
+    ],
+    "threshold": {
+     "kind": "count",
+     "required": 1
+    },
+    "live": true
+   }
+  },
+  {
+   "aid": "EFMPf5HdMA3Wd09_Rq3hNjgRFw1XKhHeuIW6Noqhszd3",
+   "checkpoint": {
+    "keys": [
+     4,
+     5,
+     6
+    ],
+    "threshold": {
+     "kind": "count",
+     "required": 2
+    },
+    "live": true
+   }
+  }
+ ],
+ "evidence": {},
+ "steps": [
+  {
+   "note": "The wallet writes an entry for the GLEIF Root with a witness OOBI; two of its three keys sign.",
+   "move": {
+    "kind": "mint",
+    "outs": [
+     {
+      "kind": "address",
+      "name": "EINmHd-02",
+      "datum": {
+       "target": "EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS",
+       "oobi": "http://102.37.159.99:5623/oobi/EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS/witness",
+       "writer": "EFMPf5HdMA3Wd09_Rq3hNjgRFw1XKhHeuIW6Noqhszd3",
+       "date": "2026-12-11T10:00:00.000000+00:00",
+       "key": null
+      },
+      "paid": 2000000,
+      "atBoard": true
+     }
+    ]
+   },
+   "evidence": {
+    "verifies": [
+     {
+      "key": 4,
+      "datum": {
+       "target": "EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS",
+       "oobi": "http://102.37.159.99:5623/oobi/EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS/witness",
+       "writer": "EFMPf5HdMA3Wd09_Rq3hNjgRFw1XKhHeuIW6Noqhszd3",
+       "date": "2026-12-11T10:00:00.000000+00:00",
+       "key": null
+      }
+     },
+     {
+      "key": 5,
+      "datum": {
+       "target": "EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS",
+       "oobi": "http://102.37.159.99:5623/oobi/EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS/witness",
+       "writer": "EFMPf5HdMA3Wd09_Rq3hNjgRFw1XKhHeuIW6Noqhszd3",
+       "date": "2026-12-11T10:00:00.000000+00:00",
+       "key": null
+      }
+     }
+    ]
+   },
+   "expect": {
+    "ok": true
+   }
+  }
+ ],
+ "forks": [
+  {
+   "id": "one-key",
+   "title": "one key of two-of-three",
+   "at": 0,
+   "steps": [
+    {
+     "note": "One key of a two-of-three checkpoint is not enough.",
+     "move": {
+      "kind": "mint",
+      "outs": [
+       {
+        "kind": "address",
+        "name": "EINmHd-02",
+        "datum": {
+         "target": "EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS",
+         "oobi": "http://102.37.159.99:5623/oobi/EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS/witness",
+         "writer": "EFMPf5HdMA3Wd09_Rq3hNjgRFw1XKhHeuIW6Noqhszd3",
+         "date": "2026-12-11T10:00:00.000000+00:00",
+         "key": null
+        },
+        "paid": 2000000,
+        "atBoard": true
+       }
+      ]
+     },
+     "evidence": {
+      "verifies": [
+       {
+        "key": 4,
+        "datum": {
+         "target": "EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS",
+         "oobi": "http://102.37.159.99:5623/oobi/EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS/witness",
+         "writer": "EFMPf5HdMA3Wd09_Rq3hNjgRFw1XKhHeuIW6Noqhszd3",
+         "date": "2026-12-11T10:00:00.000000+00:00",
+         "key": null
+        }
+       }
+      ]
+     },
+     "expect": {
+      "refused": "signers do not satisfy the checkpoint's threshold"
+     }
+    }
+   ]
+  }
+ ],
+ "clauses": [
+  {
+   "id": "benefactor-mints-for-another-target.mint_accepted_exactly_when_every_output_is_valid",
+   "tie": {
+    "theorem": "mint_accepted_exactly_when_every_output_is_valid"
+   }
+  },
+  {
+   "id": "benefactor-mints-for-another-target.one_key_of_a_two_of_two_checkpoint_is_refused",
+   "tie": {
+    "theorem": "one_key_of_a_two_of_two_checkpoint_is_refused"
+   }
+  }
+ ],
+ "punchline": null
+}

@@ -1,0 +1,284 @@
+{
+ "id": 3,
+ "slug": "three-entries-in-one-step",
+ "title": "A writer mints three entries for three targets in one step",
+ "goal": "One transaction publishes three OOBIs. The step is all or nothing, and each entry gets its own identity.",
+ "switches": {
+  "rule": "introduction",
+  "deposit": 2000000,
+  "witnessRecords": false,
+  "prefixLength": 6
+ },
+ "view": [
+  {
+   "aid": "EFMPf5HdMA3Wd09_Rq3hNjgRFw1XKhHeuIW6Noqhszd3",
+   "checkpoint": {
+    "keys": [
+     4,
+     5,
+     6
+    ],
+    "threshold": {
+     "kind": "count",
+     "required": 2
+    },
+    "live": true
+   }
+  }
+ ],
+ "evidence": {},
+ "steps": [
+  {
+   "note": "Three outputs, three targets, one step.",
+   "move": {
+    "kind": "mint",
+    "outs": [
+     {
+      "kind": "address",
+      "name": "EINmHd-03",
+      "datum": {
+       "target": "EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS",
+       "oobi": "http://102.37.159.99:5623/oobi/EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS/witness",
+       "writer": "EFMPf5HdMA3Wd09_Rq3hNjgRFw1XKhHeuIW6Noqhszd3",
+       "date": "2026-12-11T10:00:00.000000+00:00",
+       "key": null
+      },
+      "paid": 2000000,
+      "atBoard": true
+     },
+     {
+      "kind": "address",
+      "name": "EDP1vH-03",
+      "datum": {
+       "target": "EDP1vHcw_wc4M__Fj53-cJaBnZZASd-aMTaSyWEQ-PC2",
+       "oobi": "http://102.37.159.99:5623/oobi/EDP1vHcw_wc4M__Fj53-cJaBnZZASd-aMTaSyWEQ-PC2/witness",
+       "writer": "EFMPf5HdMA3Wd09_Rq3hNjgRFw1XKhHeuIW6Noqhszd3",
+       "date": "2026-12-11T10:00:00.000000+00:00",
+       "key": null
+      },
+      "paid": 2000000,
+      "atBoard": true
+     },
+     {
+      "kind": "address",
+      "name": "EGpdFY-03",
+      "datum": {
+       "target": "EGpdFYdBkhbMBqTkUGaYeHmu0cX0EgxohGXwY6uLa2d2",
+       "oobi": "https://keria.dev.idw-sandboxes.cf-deployments.org/oobi/EGpdFYdBkhbMBqTkUGaYeHmu0cX0EgxohGXwY6uLa2d2",
+       "writer": "EFMPf5HdMA3Wd09_Rq3hNjgRFw1XKhHeuIW6Noqhszd3",
+       "date": "2026-12-11T10:00:00.000000+00:00",
+       "key": null
+      },
+      "paid": 2000000,
+      "atBoard": true
+     }
+    ]
+   },
+   "evidence": {
+    "verifies": [
+     {
+      "key": 4,
+      "datum": {
+       "target": "EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS",
+       "oobi": "http://102.37.159.99:5623/oobi/EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS/witness",
+       "writer": "EFMPf5HdMA3Wd09_Rq3hNjgRFw1XKhHeuIW6Noqhszd3",
+       "date": "2026-12-11T10:00:00.000000+00:00",
+       "key": null
+      }
+     },
+     {
+      "key": 4,
+      "datum": {
+       "target": "EDP1vHcw_wc4M__Fj53-cJaBnZZASd-aMTaSyWEQ-PC2",
+       "oobi": "http://102.37.159.99:5623/oobi/EDP1vHcw_wc4M__Fj53-cJaBnZZASd-aMTaSyWEQ-PC2/witness",
+       "writer": "EFMPf5HdMA3Wd09_Rq3hNjgRFw1XKhHeuIW6Noqhszd3",
+       "date": "2026-12-11T10:00:00.000000+00:00",
+       "key": null
+      }
+     },
+     {
+      "key": 4,
+      "datum": {
+       "target": "EGpdFYdBkhbMBqTkUGaYeHmu0cX0EgxohGXwY6uLa2d2",
+       "oobi": "https://keria.dev.idw-sandboxes.cf-deployments.org/oobi/EGpdFYdBkhbMBqTkUGaYeHmu0cX0EgxohGXwY6uLa2d2",
+       "writer": "EFMPf5HdMA3Wd09_Rq3hNjgRFw1XKhHeuIW6Noqhszd3",
+       "date": "2026-12-11T10:00:00.000000+00:00",
+       "key": null
+      }
+     },
+     {
+      "key": 5,
+      "datum": {
+       "target": "EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS",
+       "oobi": "http://102.37.159.99:5623/oobi/EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS/witness",
+       "writer": "EFMPf5HdMA3Wd09_Rq3hNjgRFw1XKhHeuIW6Noqhszd3",
+       "date": "2026-12-11T10:00:00.000000+00:00",
+       "key": null
+      }
+     },
+     {
+      "key": 5,
+      "datum": {
+       "target": "EDP1vHcw_wc4M__Fj53-cJaBnZZASd-aMTaSyWEQ-PC2",
+       "oobi": "http://102.37.159.99:5623/oobi/EDP1vHcw_wc4M__Fj53-cJaBnZZASd-aMTaSyWEQ-PC2/witness",
+       "writer": "EFMPf5HdMA3Wd09_Rq3hNjgRFw1XKhHeuIW6Noqhszd3",
+       "date": "2026-12-11T10:00:00.000000+00:00",
+       "key": null
+      }
+     },
+     {
+      "key": 5,
+      "datum": {
+       "target": "EGpdFYdBkhbMBqTkUGaYeHmu0cX0EgxohGXwY6uLa2d2",
+       "oobi": "https://keria.dev.idw-sandboxes.cf-deployments.org/oobi/EGpdFYdBkhbMBqTkUGaYeHmu0cX0EgxohGXwY6uLa2d2",
+       "writer": "EFMPf5HdMA3Wd09_Rq3hNjgRFw1XKhHeuIW6Noqhszd3",
+       "date": "2026-12-11T10:00:00.000000+00:00",
+       "key": null
+      }
+     }
+    ]
+   },
+   "expect": {
+    "ok": true
+   }
+  }
+ ],
+ "forks": [
+  {
+   "id": "one-bad",
+   "title": "one output has the wrong prefix",
+   "at": 0,
+   "steps": [
+    {
+     "note": "One output carries another target's prefix: nothing is minted.",
+     "move": {
+      "kind": "mint",
+      "outs": [
+       {
+        "kind": "address",
+        "name": "EINmHd-03",
+        "datum": {
+         "target": "EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS",
+         "oobi": "http://102.37.159.99:5623/oobi/EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS/witness",
+         "writer": "EFMPf5HdMA3Wd09_Rq3hNjgRFw1XKhHeuIW6Noqhszd3",
+         "date": "2026-12-11T10:00:00.000000+00:00",
+         "key": null
+        },
+        "paid": 2000000,
+        "atBoard": true
+       },
+       {
+        "kind": "address",
+        "name": "ZZZZZZ-03",
+        "datum": {
+         "target": "EDP1vHcw_wc4M__Fj53-cJaBnZZASd-aMTaSyWEQ-PC2",
+         "oobi": "http://102.37.159.99:5623/oobi/EDP1vHcw_wc4M__Fj53-cJaBnZZASd-aMTaSyWEQ-PC2/witness",
+         "writer": "EFMPf5HdMA3Wd09_Rq3hNjgRFw1XKhHeuIW6Noqhszd3",
+         "date": "2026-12-11T10:00:00.000000+00:00",
+         "key": null
+        },
+        "paid": 2000000,
+        "atBoard": true
+       },
+       {
+        "kind": "address",
+        "name": "EGpdFY-03",
+        "datum": {
+         "target": "EGpdFYdBkhbMBqTkUGaYeHmu0cX0EgxohGXwY6uLa2d2",
+         "oobi": "https://keria.dev.idw-sandboxes.cf-deployments.org/oobi/EGpdFYdBkhbMBqTkUGaYeHmu0cX0EgxohGXwY6uLa2d2",
+         "writer": "EFMPf5HdMA3Wd09_Rq3hNjgRFw1XKhHeuIW6Noqhszd3",
+         "date": "2026-12-11T10:00:00.000000+00:00",
+         "key": null
+        },
+        "paid": 2000000,
+        "atBoard": true
+       }
+      ]
+     },
+     "evidence": {
+      "verifies": [
+       {
+        "key": 4,
+        "datum": {
+         "target": "EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS",
+         "oobi": "http://102.37.159.99:5623/oobi/EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS/witness",
+         "writer": "EFMPf5HdMA3Wd09_Rq3hNjgRFw1XKhHeuIW6Noqhszd3",
+         "date": "2026-12-11T10:00:00.000000+00:00",
+         "key": null
+        }
+       },
+       {
+        "key": 4,
+        "datum": {
+         "target": "EDP1vHcw_wc4M__Fj53-cJaBnZZASd-aMTaSyWEQ-PC2",
+         "oobi": "http://102.37.159.99:5623/oobi/EDP1vHcw_wc4M__Fj53-cJaBnZZASd-aMTaSyWEQ-PC2/witness",
+         "writer": "EFMPf5HdMA3Wd09_Rq3hNjgRFw1XKhHeuIW6Noqhszd3",
+         "date": "2026-12-11T10:00:00.000000+00:00",
+         "key": null
+        }
+       },
+       {
+        "key": 4,
+        "datum": {
+         "target": "EGpdFYdBkhbMBqTkUGaYeHmu0cX0EgxohGXwY6uLa2d2",
+         "oobi": "https://keria.dev.idw-sandboxes.cf-deployments.org/oobi/EGpdFYdBkhbMBqTkUGaYeHmu0cX0EgxohGXwY6uLa2d2",
+         "writer": "EFMPf5HdMA3Wd09_Rq3hNjgRFw1XKhHeuIW6Noqhszd3",
+         "date": "2026-12-11T10:00:00.000000+00:00",
+         "key": null
+        }
+       },
+       {
+        "key": 5,
+        "datum": {
+         "target": "EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS",
+         "oobi": "http://102.37.159.99:5623/oobi/EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS/witness",
+         "writer": "EFMPf5HdMA3Wd09_Rq3hNjgRFw1XKhHeuIW6Noqhszd3",
+         "date": "2026-12-11T10:00:00.000000+00:00",
+         "key": null
+        }
+       },
+       {
+        "key": 5,
+        "datum": {
+         "target": "EDP1vHcw_wc4M__Fj53-cJaBnZZASd-aMTaSyWEQ-PC2",
+         "oobi": "http://102.37.159.99:5623/oobi/EDP1vHcw_wc4M__Fj53-cJaBnZZASd-aMTaSyWEQ-PC2/witness",
+         "writer": "EFMPf5HdMA3Wd09_Rq3hNjgRFw1XKhHeuIW6Noqhszd3",
+         "date": "2026-12-11T10:00:00.000000+00:00",
+         "key": null
+        }
+       },
+       {
+        "key": 5,
+        "datum": {
+         "target": "EGpdFYdBkhbMBqTkUGaYeHmu0cX0EgxohGXwY6uLa2d2",
+         "oobi": "https://keria.dev.idw-sandboxes.cf-deployments.org/oobi/EGpdFYdBkhbMBqTkUGaYeHmu0cX0EgxohGXwY6uLa2d2",
+         "writer": "EFMPf5HdMA3Wd09_Rq3hNjgRFw1XKhHeuIW6Noqhszd3",
+         "date": "2026-12-11T10:00:00.000000+00:00",
+         "key": null
+        }
+       }
+      ]
+     },
+     "expect": {
+      "refused": "token name does not start with the target prefix"
+     }
+    }
+   ]
+  }
+ ],
+ "clauses": [
+  {
+   "id": "three-entries-in-one-step.mint_adds_exactly_its_outputs",
+   "tie": {
+    "theorem": "mint_adds_exactly_its_outputs"
+   }
+  },
+  {
+   "id": "three-entries-in-one-step.mint_is_all_or_nothing",
+   "tie": {
+    "theorem": "mint_is_all_or_nothing"
+   }
+  }
+ ],
+ "punchline": null
+}

@@ -1,0 +1,172 @@
+{
+ "id": 6,
+ "slug": "same-instant-another-offset-is-refused",
+ "title": "An update with the same instant at another offset is refused",
+ "goal": "Dates are compared as instants, so 10:00 UTC and 11:00 at +01:00 are the same moment. Text order is never used.",
+ "switches": {
+  "rule": "introduction",
+  "deposit": 2000000,
+  "witnessRecords": false,
+  "prefixLength": 6
+ },
+ "view": [
+  {
+   "aid": "EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS",
+   "checkpoint": {
+    "keys": [
+     1
+    ],
+    "threshold": {
+     "kind": "count",
+     "required": 1
+    },
+    "live": true
+   }
+  }
+ ],
+ "evidence": {},
+ "steps": [
+  {
+   "note": "The Root mints at 10:00 UTC.",
+   "move": {
+    "kind": "mint",
+    "outs": [
+     {
+      "kind": "address",
+      "name": "EINmHd-01",
+      "datum": {
+       "target": "EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS",
+       "oobi": "http://65.21.253.212:5623/oobi/EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS/controller",
+       "writer": "EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS",
+       "date": "2026-12-11T10:00:00.000000+00:00",
+       "key": null
+      },
+      "paid": 2000000,
+      "atBoard": true
+     }
+    ]
+   },
+   "evidence": {
+    "verifies": [
+     {
+      "key": 1,
+      "datum": {
+       "target": "EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS",
+       "oobi": "http://65.21.253.212:5623/oobi/EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS/controller",
+       "writer": "EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS",
+       "date": "2026-12-11T10:00:00.000000+00:00",
+       "key": null
+      }
+     }
+    ]
+   },
+   "expect": {
+    "ok": true
+   }
+  },
+  {
+   "note": "The same instant written at +01:00 is not later.",
+   "move": {
+    "kind": "update",
+    "ref": 0,
+    "out": {
+     "kind": "address",
+     "name": "EINmHd-01",
+     "datum": {
+      "target": "EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS",
+      "oobi": "http://102.37.159.99:5623/oobi/EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS/witness",
+      "writer": "EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS",
+      "date": "2026-12-11T11:00:00.000000+01:00",
+      "key": null
+     },
+     "paid": 2000000,
+     "atBoard": true
+    }
+   },
+   "evidence": {
+    "verifies": [
+     {
+      "key": 1,
+      "datum": {
+       "target": "EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS",
+       "oobi": "http://102.37.159.99:5623/oobi/EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS/witness",
+       "writer": "EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS",
+       "date": "2026-12-11T11:00:00.000000+01:00",
+       "key": null
+      }
+     }
+    ]
+   },
+   "expect": {
+    "refused": "not a later instant"
+   }
+  }
+ ],
+ "forks": [
+  {
+   "id": "sorts-earlier",
+   "title": "a date that sorts earlier but is later",
+   "at": 1,
+   "steps": [
+    {
+     "note": "09:30 at -04:00 is 13:30 UTC: it sorts before the text 10:00, but it is a later instant, so it is accepted.",
+     "move": {
+      "kind": "update",
+      "ref": 0,
+      "out": {
+       "kind": "address",
+       "name": "EINmHd-01",
+       "datum": {
+        "target": "EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS",
+        "oobi": "http://102.37.159.99:5623/oobi/EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS/witness",
+        "writer": "EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS",
+        "date": "2026-12-11T09:30:00.000000-04:00",
+        "key": null
+       },
+       "paid": 2000000,
+       "atBoard": true
+      }
+     },
+     "evidence": {
+      "verifies": [
+       {
+        "key": 1,
+        "datum": {
+         "target": "EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS",
+         "oobi": "http://102.37.159.99:5623/oobi/EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS/witness",
+         "writer": "EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS",
+         "date": "2026-12-11T09:30:00.000000-04:00",
+         "key": null
+        }
+       }
+      ]
+     },
+     "expect": {
+      "ok": true
+     }
+    }
+   ]
+  }
+ ],
+ "clauses": [
+  {
+   "id": "same-instant-another-offset-is-refused.outcome_depends_on_the_instant_only",
+   "tie": {
+    "theorem": "outcome_depends_on_the_instant_only"
+   }
+  },
+  {
+   "id": "same-instant-another-offset-is-refused.one_instant_at_two_offsets",
+   "tie": {
+    "theorem": "one_instant_at_two_offsets"
+   }
+  },
+  {
+   "id": "same-instant-another-offset-is-refused.text_order_and_instant_order_disagree",
+   "tie": {
+    "theorem": "text_order_and_instant_order_disagree"
+   }
+  }
+ ],
+ "punchline": null
+}

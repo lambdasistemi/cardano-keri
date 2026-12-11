@@ -1,6 +1,4 @@
 #!/usr/bin/env node
-/* Stories, guarantees, refusal reconciliation, the page and the self-test controls for the
- * witness board. The separate trace gate performs fresh Lean generation and cold-copy replay. */
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, writeFileSync, mkdtempSync, cpSync } from 'node:fs';
 import { join } from 'node:path';

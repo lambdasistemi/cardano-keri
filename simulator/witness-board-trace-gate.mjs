@@ -1,8 +1,4 @@
 #!/usr/bin/env node
-/* Fresh complete Lean results, committed/embedded equality and actual replay through the
- * core and through the page's own inlined core. --selftest also checks corrupt corpora, a
- * live guard mutation of the core and a cold source copy. Compile or setup failures never
- * count as semantic controls. */
 import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync, mkdtempSync, cpSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';

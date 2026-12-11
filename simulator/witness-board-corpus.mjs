@@ -1,5 +1,3 @@
-/* Fresh Lean generation shared by the build and the replay gate. The caller owns resource
- * limits. Expected story outcomes never enter the Lean evaluator. */
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';

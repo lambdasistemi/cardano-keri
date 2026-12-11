@@ -1,7 +1,4 @@
 #!/usr/bin/env node
-/* Renders lean/WITNESS-BOARD-MUTANTS.md from the RESULT lines of one or more runs of
- * witness-board-mutants.mjs: node witness-board-mutants-ledger.mjs run1.log [run2.log ...]
- * A later run replaces an earlier row of the same id. */
 import { readFileSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { dirname, join } from 'node:path';

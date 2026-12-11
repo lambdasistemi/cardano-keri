@@ -444,7 +444,7 @@
 </main>
 <pre id="selftest-out" hidden></pre>
 <script>
-/* Source bindings: {"witness-board-core.mjs":"634597ca8a3df1f15582cd12bcb3f78cee8c1e0b2a040f17d7c27330a975cf35","witness-board-properties.mjs":"37f5b203fc110d79aec65b963b4a96bf07a9d1d37a88f6d9c8ae6875a6cb772e","witness-board-page.mjs":"9205f6d38b394d62e6c15f764458cdf5883c36e92dabad0a2c9ceda681281bca","witness-board-page-template.html":"c25e90e3d66fff3364d168980a2120fdccca7dcdac594fe41f36dd93bac74fad"} */
+/* Source bindings: {"witness-board-core.mjs":"634597ca8a3df1f15582cd12bcb3f78cee8c1e0b2a040f17d7c27330a975cf35","witness-board-properties.mjs":"37f5b203fc110d79aec65b963b4a96bf07a9d1d37a88f6d9c8ae6875a6cb772e","witness-board-page.mjs":"5e9d77e76b331686bcfa4cf6d4e27d4d307ca377ffd92d314948665ad2b3b966","witness-board-page-template.html":"c25e90e3d66fff3364d168980a2120fdccca7dcdac594fe41f36dd93bac74fad"} */
 'use strict';
 /* @@MODULE:Core@@ sha256=634597ca8a3df1f15582cd12bcb3f78cee8c1e0b2a040f17d7c27330a975cf35 */
 const Core = (() => {
@@ -946,7 +946,6 @@ const REASONS = {
   'not newer': "The record's instant is not later than the current record's. The board compares instants, not text.",
 };
 
-/* ---- the lean index: every cell the Lean produced, keyed by its inputs ---- */
 const LEAN_INDEX = new Map();
 for (const c of allCells(BOARD_CORPUS)) LEAN_INDEX.set(canonical({ e: c.evidence, b: c.board, a: c.action }), c.result);
 function leanVerdict(cell) {
@@ -954,7 +953,6 @@ function leanVerdict(cell) {
   return found === undefined ? { found: false } : { found: true, agrees: equal(found, cell.result) };
 }
 
-/* ---- sessions and the tree ------------------------------------------------ */
 const app = { nodes: [], cursor: 0, story: null, punch: null, playing: false, timer: null, broken: {}, seen: new Set() };
 const node = id => app.nodes[id];
 function newTree(session, say) {

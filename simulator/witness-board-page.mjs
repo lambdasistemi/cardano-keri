@@ -39,7 +39,6 @@ const REASONS = {
   'not newer': "The record's instant is not later than the current record's. The board compares instants, not text.",
 };
 
-/* ---- the lean index: every cell the Lean produced, keyed by its inputs ---- */
 const LEAN_INDEX = new Map();
 for (const c of allCells(BOARD_CORPUS)) LEAN_INDEX.set(canonical({ e: c.evidence, b: c.board, a: c.action }), c.result);
 function leanVerdict(cell) {
@@ -47,7 +46,6 @@ function leanVerdict(cell) {
   return found === undefined ? { found: false } : { found: true, agrees: equal(found, cell.result) };
 }
 
-/* ---- sessions and the tree ------------------------------------------------ */
 const app = { nodes: [], cursor: 0, story: null, punch: null, playing: false, timer: null, broken: {}, seen: new Set() };
 const node = id => app.nodes[id];
 function newTree(session, say) {

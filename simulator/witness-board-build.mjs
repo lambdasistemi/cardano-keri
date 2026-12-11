@@ -1,7 +1,4 @@
 #!/usr/bin/env node
-/* Deterministic, dependency-free inlining of the board core, its properties, the stories,
- * the Lean corpus and the page script into the page template. Fresh Lean generation is a
- * separate trace gate. */
 import { readFileSync, writeFileSync, readdirSync, mkdirSync, existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';

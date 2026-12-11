@@ -13,8 +13,8 @@ declaration qualified by its file; the unedited tree is the control.
   what the run observed in `OobiBoardGoals.lean`; "other declaration" is a failing declaration of
   another module.
 - No run yet: every row is pending.
-- Runner SHA-256: `2dfb3fa9ad1ecbc4345846e543a4067c5971d55cfafe84e99a7c0e16ea0fc8e2`
-- Goals SHA-256 at this page: `2c4328c04605e003a3331ae8ca14a8f5b574ba0d048d9c1055f83945bbdc11b5`
+- Runner SHA-256: `677ff7fba95e2408d07475a9ed6a0db305f5274fb48f5660a8a96a82927b028e`
+- Goals SHA-256 at this page: `0ea3799fa2cca404345c918227c2ffdbbb224cedaca8911d1d89183a22d998ec`
 - Limits: a finite list of single edits; mutants of the proof lemmas, of the JSON driver and of
   the simulator are outside it (the simulator has its own controls in
   `simulator/oobi-board-*-gate.mjs --selftest`). Equivalent mutants are possible.
@@ -49,22 +49,32 @@ declaration qualified by its file; the unedited tree is the control.
 | OB-26 | an update replaces every entry | `other_entries_untouched` | pending | pending | pending |
 | OB-27 | an update resets the deposit of its entry | `accepted_update_keeps_what_is_fixed_and_moves_the_instant` | pending | pending | pending |
 | OB-28 | a witness record may be burned | `burn_of_a_witness_record_refused` | pending | pending | pending |
-| OB-29 | the writer is not authenticated on a burn | `burn_by_someone_else_refused` | pending | pending | pending |
-| OB-30 | a burn may pay the writer more than half | `burn_with_the_wrong_split_refused` | pending | pending | pending |
-| OB-31 | a burn may pay the treasury less than half | `burn_with_the_wrong_split_refused` | pending | pending | pending |
-| OB-32 | a burn splits the deposit rounded up | `burn_splits_the_deposit_in_half` | pending | pending | pending |
+| OB-29 | the writer is not authorized on a burn | `burn_by_someone_else_refused` | pending | pending | pending |
+| OB-30 | a burn may pay the writer less than half | `burn_paying_the_writer_other_than_half_refused` | pending | pending | pending |
+| OB-31 | a burn may donate less than half to the treasury | `burn_with_the_donation_not_half_refused` | pending | pending | pending |
+| OB-32 | a burn may keep the board token | `burn_that_keeps_the_token_refused` | pending | pending | pending |
 | OB-33 | a burn leaves the entry on the board | `burned_entry_is_gone` | pending | pending | pending |
 | OB-34 | a burn removes every other entry | `other_entries_untouched` | pending | pending | pending |
 | OB-35 | a witness record may be about another identifier | `writer_is_authenticated_exactly_when_the_selected_rule_accepts` | pending | pending | pending |
 | OB-36 | a witness record needs no signature of its witness | `anyone_posts_a_signed_witness_record` | pending | pending | pending |
 | OB-37 | a writer that is not live is authenticated | `writer_is_authenticated_exactly_when_the_selected_rule_accepts` | pending | pending | pending |
 | OB-38 | a writer with no checkpoint is authenticated | `writer_is_authenticated_exactly_when_the_selected_rule_accepts` | pending | pending | pending |
-| OB-39 | an introduction signed by no key is authenticated | `mint_by_an_unauthenticated_writer_refused` | pending | pending | pending |
+| OB-39 | an introduction signed by no key is authenticated | `fewer_distinct_keys_than_the_threshold_refused` | pending | pending | pending |
 | OB-40 | the named key is not required to sign | `writer_is_authenticated_exactly_when_the_selected_rule_accepts` | pending | pending | pending |
 | OB-41 | a datum that names no key is authenticated under the named-key rule | `writer_is_authenticated_exactly_when_the_selected_rule_accepts` | pending | pending | pending |
 | OB-42 | a rotation keeps the old keys | `old_keys_cannot_authenticate_after_rotation` | pending | pending | pending |
 | OB-43 | a board step changes the view | `board_steps_never_change_the_view` | pending | pending | pending |
 | OB-44 | an environment move changes the board | `environment_moves_never_change_the_board` | pending | pending | pending |
+| OB-45 | the signing threshold is ignored | `fewer_distinct_keys_than_the_threshold_refused` | pending | pending | pending |
+| OB-46 | a checkpoint with threshold zero is spoken for with no signature | `fewer_distinct_keys_than_the_threshold_refused` | pending | pending | pending |
+| OB-47 | one key listed twice counts twice | `one_key_listed_twice_counts_once` | pending | pending | pending |
+| OB-48 | a burn reads the evidence that published the entry | `burn_reads_no_publication_evidence` | pending | pending | pending |
+| OB-49 | a withdrawal does not name the payment destination | `a_withdrawal_authorizes_only_this_entry_this_date_and_this_destination` | pending | pending | pending |
+| OB-50 | a withdrawal does not name the entry | `a_withdrawal_authorizes_only_this_entry_this_date_and_this_destination` | pending | pending | pending |
+| OB-51 | a withdrawal does not name the date of the datum | `a_withdrawal_authorizes_only_this_entry_this_date_and_this_destination` | pending | pending | pending |
+| OB-52 | the treasury donation is not checked on a burn | `burn_with_the_donation_not_half_refused` | pending | pending | pending |
+| OB-53 | the payment to the writer is not checked on a burn | `burn_paying_the_writer_other_than_half_refused` | pending | pending | pending |
+| OB-54 | a rotation keeps the old threshold | `old_keys_cannot_authenticate_after_rotation` | pending | pending | pending |
 | OB-D01 | month lower bound 0 | `every_range_check_refuses` | pending | pending | pending |
 | OB-D02 | month upper bound 13 | `every_range_check_refuses` | pending | pending | pending |
 | OB-D03 | day lower bound 0 | `every_range_check_refuses` | pending | pending | pending |
@@ -80,9 +90,11 @@ declaration qualified by its file; the unedited tree is the control.
 | OB-D13 | any character in the place of T | `every_other_form_is_malformed` | pending | pending | pending |
 | OB-D14 | any character in the place of the offset sign | `every_other_form_is_malformed` | pending | pending | pending |
 | OB-D15 | any character in the place of the offset colon | `every_other_form_is_malformed` | pending | pending | pending |
-| OB-D16 | March starts one day late in a common year | `every_range_check_refuses` | pending | pending | pending |
+| OB-D16 | March starts one day late in a common year | `every_month_starts_one_day_after_the_one_before_it_ends` | pending | pending | pending |
 | OB-D17 | the century count of the year formula is off by one | `text_order_is_instant_order_at_utc` | pending | pending | pending |
 | OB-D18 | the offset is not applied to the instant | `one_instant_at_two_offsets` | pending | pending | pending |
 | OB-D19 | the offset sign of the instant is inverted | `one_instant_at_two_offsets` | pending | pending | pending |
 | OB-D20 | the instant ignores the fraction | `text_order_is_instant_order_at_utc` | pending | pending | pending |
 | OB-D21 | the instant ignores the second | `text_order_is_instant_order_at_utc` | pending | pending | pending |
+| OB-D22 | the digit range starts below 0 | `every_other_form_is_malformed` | pending | pending | pending |
+| OB-D23 | the digit range ends above 9 | `every_other_form_is_malformed` | pending | pending | pending |

@@ -20,7 +20,7 @@ stated for every value of them (R7): the writer rule, the deposit, whether witne
 address records are an entry kind, and the function that gives a target's token-name
 prefix. That function is opaque: the model never restates the hash.
 
-The writer's checkpoint is a minimal view, from identifier to current keys and live
+The writer's checkpoint is a minimal view, from identifier to current keys, signing threshold and live
 status, read by the board's steps and written by none of them. An `EnvMove` is an action
 of the environment outside the board, such as the writer rotating its keys.
 
@@ -30,8 +30,8 @@ restated); fees and minimum ADA (an entry's value is its deposit; the writer pay
 and any extra minimum ADA a longer URL needs); the output reference of the recreated
 output of an update (the model keeps the identity of the entry across it); what an OOBI
 serves and the hunter's ranking (checked off chain against the checkpoint); the identity
-registry and its checkpoints, beyond the current keys and live status of a writer; the odd
-deposit, which is open: the model takes the deposit as even (`Params.WellFormed`). -/
+registry and its checkpoints, beyond the current keys, signing threshold and live status of a writer; the odd
+deposit, which is open: the model takes the deposit as even, by construction of\n`Params`; the writer's half of a burn under the introduction rule goes to a destination that\nthe writer's signed withdrawal names (a single field of `Burn`), and under the second rule to\nwhatever the signed transaction pays. -/
 open Lean
 
 namespace CardanoKeri.OobiBoard
@@ -71,16 +71,15 @@ def Kind.name : Kind → String
 
 /-- The open points of the specification as parameters of the model (R7): the writer rule,
 the deposit in lovelace, whether witness address records are an entry kind (off by
-default), and the token-name prefix of a target, which is opaque. -/
+default), and the token-name prefix of a target, which is opaque. The deposit is even
+by construction: how an odd deposit splits on a burn is an open question, so no
+parameter record has one. -/
 structure Params where
   rule : WriterRule
   deposit : Nat
+  deposit_even : deposit % 2 = 0
   witnessRecords : Bool
   prefixOf : Aid → String
-
-/-- A parameter record is well formed when the deposit is even, so that the two halves of
-a burn add up to it. The odd deposit is an open question. -/
-def Params.WellFormed (p : Params) : Prop := p.deposit % 2 = 0
 
 /-- The datum of an entry: the target the OOBI is about, the OOBI, the writer, the date
 text and, under the second writer rule, the Cardano key named as the writer's. -/
@@ -148,35 +147,78 @@ def Board.replace (b : Board) (r : EntryId) (d : Datum) : Board :=
 def Board.remove (b : Board) (r : EntryId) : Board :=
   ⟨b.entries.filter fun e => e.ref ≠ r, b.next⟩
 
+/-- What a burn transaction does, as a validator observes it: whether the board token is
+burned, the amount of the transaction's treasury donation (the donation field of the
+transaction, never an ordinary output), the amount paid to the writer and the destination
+that payment goes to. -/
+structure Burn where
+  tokenBurned : Bool
+  donation : Nat
+  toWriter : Nat
+  destination : String
+  deriving DecidableEq, Repr
+
 /-- The board's moves: mint one or many entries in one step, update an entry in place
-with the recreated output, burn an entry with the two payments the transaction makes. -/
+with the recreated output, burn an entry as the transaction observes it. -/
 inductive Action where
   | mint (outs : List Out)
   | update (ref : EntryId) (out : Out)
-  | burn (ref : EntryId) (toWriter toTreasury : Nat)
+  | burn (ref : EntryId) (burn : Burn)
   deriving DecidableEq, Repr
 
+/-- What a writer signs to withdraw an entry under the introduction rule: the entry, the
+date its datum carries at that moment and the destination of the writer's half. It is
+a different message from the datum that published the entry, so the publication evidence
+never authorizes a burn, and after an update it no longer matches. -/
+structure Withdrawal where
+  ref : EntryId
+  date : String
+  destination : String
+  deriving DecidableEq, Repr
+
+/-- The withdrawal message of an entry with a payment destination. -/
+def Entry.withdrawal (e : Entry) (destination : String) : Withdrawal :=
+  ⟨e.ref, e.datum.date, destination⟩
+
 /-- What a validator verifies over bytes, taken as given and never restated: whether a
-signature by a key over a datum was presented and verifies (the signed introduction),
-whether the transaction carries a key's signature, and whether a record carries its
-witness's own signature. -/
+signature by a key over a datum was presented and verifies (the signed introduction that
+publishes), whether a signature by a key over a withdrawal verifies (the writer's
+authorization of a burn), whether the transaction carries a key's signature, and whether
+a record carries its witness's own signature. -/
 structure Evidence where
   verifies : Key → Datum → Bool
+  burnVerifies : Key → Withdrawal → Bool
   txSigned : Key → Bool
   witnessSigned : Datum → Bool
 
-/-- The evidence of three finite tables. -/
-def Evidence.ofTables (verified : List (Key × Datum)) (signers : List Key)
-    (witness : List Datum) : Evidence :=
-  ⟨fun k d => decide ((k, d) ∈ verified), fun k => decide (k ∈ signers),
-    fun d => decide (d ∈ witness)⟩
+/-- The evidence of four finite tables. -/
+def Evidence.ofTables (verified : List (Key × Datum)) (burnVerified : List (Key × Withdrawal))
+    (signers : List Key) (witness : List Datum) : Evidence :=
+  ⟨fun k d => decide ((k, d) ∈ verified), fun k w => decide ((k, w) ∈ burnVerified),
+    fun k => decide (k ∈ signers), fun d => decide (d ∈ witness)⟩
 
-/-- The checkpoint of a writer as the board reads it: its current keys and whether it is
-live. -/
+/-- The checkpoint of a writer as the board reads it: its current keys, the number of
+distinct current keys whose signatures an introduction needs (its signing threshold) and
+whether it is live. -/
 structure Checkpoint where
   keys : List Key
+  threshold : Nat
   live : Bool
   deriving DecidableEq, Repr, ToJson, FromJson
+
+/-- The distinct keys of a list, in order of last occurrence. -/
+def dedup : List Key → List Key
+  | [] => []
+  | k :: ks => if k ∈ dedup ks then dedup ks else k :: dedup ks
+
+/-- The number of distinct keys of a list whose signature is present. -/
+def signing (keys : List Key) (ok : Key → Bool) : Nat :=
+  ((dedup keys).filter ok).length
+
+/-- Whether the present signatures meet a checkpoint's threshold. The threshold is at
+least one signature: a checkpoint cannot be spoken for with none. -/
+def Checkpoint.met (c : Checkpoint) (ok : Key → Bool) : Bool :=
+  decide (max 1 c.threshold ≤ signing c.keys ok)
 
 /-- The writers' checkpoints: identifier to checkpoint. -/
 abbrev View := List (Aid × Checkpoint)
@@ -186,18 +228,18 @@ def View.get (v : View) (a : Aid) : Option Checkpoint :=
   (v.find? (fun e => e.1 == a)).map (·.2)
 
 /-- What the environment outside the board does to the view: an identifier is booked with
-keys, rotates to new keys, or stops being live. -/
+keys and a threshold, rotates to new keys and a new threshold, or stops being live. -/
 inductive EnvMove where
-  | book (a : Aid) (keys : List Key)
-  | rotate (a : Aid) (keys : List Key)
+  | book (a : Aid) (keys : List Key) (threshold : Nat)
+  | rotate (a : Aid) (keys : List Key) (threshold : Nat)
   | retire (a : Aid)
   deriving DecidableEq, Repr
 
 /-- The view after an environment move. -/
 def View.apply (v : View) : EnvMove → View
-  | .book a ks => if (v.get a).isSome then v else (a, ⟨ks, true⟩) :: v
-  | .rotate a ks => v.map fun e => if e.1 == a then (a, ⟨ks, e.2.live⟩) else e
-  | .retire a => v.map fun e => if e.1 == a then (a, ⟨e.2.keys, false⟩) else e
+  | .book a ks t => if (v.get a).isSome then v else (a, ⟨ks, t, true⟩) :: v
+  | .rotate a ks t => v.map fun e => if e.1 == a then (a, ⟨ks, t, e.2.live⟩) else e
+  | .retire a => v.map fun e => if e.1 == a then (a, ⟨e.2.keys, e.2.threshold, false⟩) else e
 
 /-- The named refusals (R6), in the order their guards are checked. -/
 inductive Refusal where
@@ -208,7 +250,7 @@ inductive Refusal where
   | notAtBoard
   | unknownWriter
   | writerNotLive
-  | introductionNotSigned
+  | belowThreshold
   | noNamedKey
   | namedKeyDidNotSign
   | recordNotOfItsWitness
@@ -222,7 +264,9 @@ inductive Refusal where
   | depositChanged
   | notNewer
   | witnessRecordBurnOpen
-  | wrongSplit
+  | tokenKept
+  | donationNotHalf
+  | writerNotPaidHalf
   deriving DecidableEq, Repr
 
 /-- The text of a refusal name. -/
@@ -234,7 +278,7 @@ def Refusal.name : Refusal → String
   | .notAtBoard => "output not at the board address"
   | .unknownWriter => "writer has no checkpoint"
   | .writerNotLive => "writer is not live"
-  | .introductionNotSigned => "introduction not signed by a current key"
+  | .belowThreshold => "signed by fewer current keys than the threshold"
   | .noNamedKey => "no Cardano key named in the datum"
   | .namedKeyDidNotSign => "the named key did not sign"
   | .recordNotOfItsWitness => "record is not of its own witness"
@@ -248,7 +292,9 @@ def Refusal.name : Refusal → String
   | .depositChanged => "deposit changed"
   | .notNewer => "not a later instant"
   | .witnessRecordBurnOpen => "burn of a witness record is open"
-  | .wrongSplit => "deposit not split in half"
+  | .tokenKept => "the board token is not burned"
+  | .donationNotHalf => "treasury donation is not half the deposit"
+  | .writerNotPaidHalf => "writer is not paid half the deposit"
 
 /-- Whether a name starts with a prefix. -/
 def hasPrefix (name pre : String) : Bool := pre.toList.isPrefixOf name.toList
@@ -260,11 +306,28 @@ def newerThan (cur next : String) : Bool :=
   | some c, some n => decide (c < n)
   | _, _ => false
 
+/-- The refusal of a writer's introduction, if any: the writer's checkpoint must exist,
+be live, and have its threshold met by distinct current keys whose signatures are present. -/
+def introductionRefusal (v : View) (writer : Aid) (ok : Key → Bool) : Option Refusal :=
+  match v.get writer with
+  | none => some .unknownWriter
+  | some c =>
+      if c.live = false then some .writerNotLive
+      else if c.met ok then none
+      else some .belowThreshold
+
+/-- The refusal of the second writer rule, if any: the datum must name a Cardano key and
+the transaction must carry its signature. -/
+def namedKeyRefusal (ev : Evidence) (key : Option Key) : Option Refusal :=
+  match key with
+  | none => some .noNamedKey
+  | some k => if ev.txSigned k then none else some .namedKeyDidNotSign
+
 /-- The refusal of the writer's authentication for a datum of a kind, if any (R1, R2, R3).
 An address entry follows the selected writer rule: a signed introduction checked against
-the keys of the writer's live checkpoint, or the signature of the Cardano key named in the
-datum. A witness record is about its own witness and carries that witness's own signature;
-anyone may post it. -/
+the writer's live checkpoint and its threshold, or the signature of the Cardano key named
+in the datum. A witness record is about its own witness and carries that witness's own
+signature; anyone may post it. -/
 def authRefusal (p : Params) (ev : Evidence) (v : View) (kind : Kind) (d : Datum) :
     Option Refusal :=
   match kind with
@@ -274,17 +337,19 @@ def authRefusal (p : Params) (ev : Evidence) (v : View) (kind : Kind) (d : Datum
       else none
   | .address =>
       match p.rule with
-      | .introduction =>
-          match v.get d.writer with
-          | none => some .unknownWriter
-          | some c =>
-              if c.live = false then some .writerNotLive
-              else if c.keys.any (fun k => ev.verifies k d) then none
-              else some .introductionNotSigned
-      | .namedKey =>
-          match d.key with
-          | none => some .noNamedKey
-          | some k => if ev.txSigned k then none else some .namedKeyDidNotSign
+      | .introduction => introductionRefusal v d.writer (fun k => ev.verifies k d)
+      | .namedKey => namedKeyRefusal ev d.key
+
+/-- The refusal of the writer's authorization of a withdrawal, if any (R3). Evidence that
+authorized a publication is never read here: under the introduction rule the signatures
+must be over the withdrawal of this entry with this destination, and under the named-key
+rule the named key must sign the burn transaction. -/
+def burnAuthRefusal (p : Params) (ev : Evidence) (v : View) (e : Entry) (destination : String) :
+    Option Refusal :=
+  match p.rule with
+  | .introduction =>
+      introductionRefusal v e.datum.writer (fun k => ev.burnVerifies k (e.withdrawal destination))
+  | .namedKey => namedKeyRefusal ev e.datum.key
 
 /-- The refusal of one output of a mint, if any (R1). -/
 def outRefusal (p : Params) (ev : Evidence) (v : View) (o : Out) : Option Refusal :=
@@ -318,15 +383,20 @@ def updateRefusal (p : Params) (ev : Evidence) (v : View) (e : Entry) (o : Out) 
     | some why => some why
     | none => if newerThan e.datum.date o.datum.date then none else some .notNewer
 
-/-- The refusal of a burn of an entry with two payments, if any (R3). -/
-def burnRefusal (p : Params) (ev : Evidence) (v : View) (e : Entry) (toWriter toTreasury : Nat) :
+/-- The refusal of a burn of an entry as the transaction observes it, if any (R3): the
+board token is burned, the writer authorized the withdrawal, the treasury donation is half
+the deposit and the writer is paid the other half. -/
+def burnRefusal (p : Params) (ev : Evidence) (v : View) (e : Entry) (bu : Burn) :
     Option Refusal :=
   if e.kind = .witnessRecord then some .witnessRecordBurnOpen
+  else if bu.tokenBurned = false then some .tokenKept
   else
-    match authRefusal p ev v e.kind e.datum with
+    match burnAuthRefusal p ev v e bu.destination with
     | some why => some why
     | none =>
-        if toWriter = e.deposit / 2 ∧ toTreasury = e.deposit / 2 then none else some .wrongSplit
+        if bu.donation ≠ e.deposit / 2 then some .donationNotHalf
+        else if bu.toWriter ≠ e.deposit / 2 then some .writerNotPaidHalf
+        else none
 
 /-- The functional step of the board: the next board or the named refusal. It reads the
 view and never changes it. A step that names entries changes those and no others (R4). -/
@@ -344,11 +414,11 @@ def stepFn (p : Params) (ev : Evidence) (v : View) (b : Board) : Action → Exce
           match updateRefusal p ev v e o with
           | some why => .error why
           | none => .ok (b.replace r o.datum)
-  | .burn r toWriter toTreasury =>
+  | .burn r bu =>
       match b.get r with
       | none => .error .noSuchEntry
       | some e =>
-          match burnRefusal p ev v e toWriter toTreasury with
+          match burnRefusal p ev v e bu with
           | some why => .error why
           | none => .ok (b.remove r)
 
@@ -357,7 +427,7 @@ update or a burn is about (R4). -/
 def touched (b : Board) : Action → List EntryId
   | .mint outs => (Board.fresh b.next outs).map (·.ref)
   | .update r _ => [r]
-  | .burn r _ _ => [r]
+  | .burn r _ => [r]
 
 /-- The refusal of a step, if it is refused. -/
 def refusalOf : Except Refusal Board → Option Refusal

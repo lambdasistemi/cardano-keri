@@ -94,10 +94,62 @@ theorem every_other_form_is_malformed :
     parseDt "2026-12-11T10:00:00.000000*00:00" = none ∧
     parseDt "2026/12/11T10:00:00.000000+00:00" = none ∧
     parseDt "2026-12-11T10:00:00.000000+00:00 " = none ∧
+    parseDt "2026-12-11T10:00:00.00000/+00:00" = none ∧
+    parseDt "2026-12-11T10:00:00.00000:+00:00" = none ∧
+    parseDt "202/-12-11T10:00:00.000000+00:00" = none ∧
     parseDt "" = none := by
   decide
 
+/-- Given the last day of each month of a common year, of a leap year and of a year, when
+each is compared with the first day of the next month at the same time, then the two
+instants are exactly one day apart: every month starts where the one before ends (R5). -/
+theorem every_month_starts_one_day_after_the_one_before_it_ends :
+    ∀ pair ∈ ([("2026-01-31", "2026-02-01"), ("2026-02-28", "2026-03-01"),
+      ("2026-03-31", "2026-04-01"), ("2026-04-30", "2026-05-01"), ("2026-05-31", "2026-06-01"),
+      ("2026-06-30", "2026-07-01"), ("2026-07-31", "2026-08-01"), ("2026-08-31", "2026-09-01"),
+      ("2026-09-30", "2026-10-01"), ("2026-10-31", "2026-11-01"), ("2026-11-30", "2026-12-01"),
+      ("2026-12-31", "2027-01-01"), ("2028-02-28", "2028-02-29"), ("2028-02-29", "2028-03-01"),
+      ("1900-02-28", "1900-03-01"), ("2000-02-28", "2000-02-29")] : List (String × String)),
+      (instantOf (pair.1 ++ "T00:00:00.000000+00:00")).map (· + 86400000000)
+        = instantOf (pair.2 ++ "T00:00:00.000000+00:00") := by
+  decide
+
 /-! ### The writer -/
+
+/-- Given a live checkpoint of two distinct keys with a threshold of two, when a datum names
+its writer, then a signature of one key is refused `signed by fewer current keys than the
+threshold` and the signatures of both are accepted (R1, R2, R3, R7). -/
+theorem one_key_of_a_two_of_two_checkpoint_is_refused :
+    authRefusal (exampleParams .introduction false)
+        (Evidence.ofTables [("k1", exampleDatum "EAAA" "EAAA" exampleDate)] [] [] [])
+        [("EAAA", ⟨["k1", "k2"], 2, true⟩)] .address (exampleDatum "EAAA" "EAAA" exampleDate)
+      = some .belowThreshold ∧
+    authRefusal (exampleParams .introduction false)
+        (Evidence.ofTables [("k1", exampleDatum "EAAA" "EAAA" exampleDate),
+          ("k2", exampleDatum "EAAA" "EAAA" exampleDate)] [] [] [])
+        [("EAAA", ⟨["k1", "k2"], 2, true⟩)] .address (exampleDatum "EAAA" "EAAA" exampleDate)
+      = none := by
+  decide
+
+/-- Given a checkpoint that lists one key twice with a threshold of two, when that key signs,
+then the datum is refused: the same key counts once (R1, R7). -/
+theorem one_key_listed_twice_counts_once :
+    authRefusal (exampleParams .introduction false)
+        (Evidence.ofTables [("k1", exampleDatum "EAAA" "EAAA" exampleDate)] [] [] [])
+        [("EAAA", ⟨["k1", "k1"], 2, true⟩)] .address (exampleDatum "EAAA" "EAAA" exampleDate)
+      = some .belowThreshold := by
+  decide
+
+/-- Given the introduction rule and a live checkpoint, when fewer distinct keys of the
+checkpoint than its threshold, and than one, have signed a datum that names the writer, then
+the datum is refused `signed by fewer current keys than the threshold` (R1, R2, R3, R7). -/
+theorem fewer_distinct_keys_than_the_threshold_refused (p : Params)
+    (rule : p.rule = .introduction) (ev : Evidence) (v : View) (d : Datum) (c : Checkpoint)
+    (present : v.get d.writer = some c) (live : c.live = true)
+    (few : ∀ ks : List Key, ks.Nodup → (∀ k ∈ ks, k ∈ c.keys ∧ ev.verifies k d = true) →
+      ks.length < max 1 c.threshold) :
+    authRefusal p ev v .address d = some .belowThreshold := by
+  sorry
 
 /-- Given a parameter record, a view, a kind and a datum, when the writer is checked, then
 there is no refusal exactly when the datum is authenticated under the selected rule: a
@@ -149,14 +201,14 @@ theorem reachable_witness_record_only_when_switched_on (p : Params) (w : World)
 
 /-- Given an accepted step, when the writers it names are read, then each is authenticated
 for its datum under the selected rule: every minted output, the recreated output of an
-update (checked as the entry's kind), and the datum of a burned entry (invariant "entry
+update (checked as the entry's kind), and the withdrawal of a burned entry (invariant "entry
 written by its writer"; R1, R2, R3). -/
 theorem accepted_step_names_an_authenticated_writer (p : Params) (ev : Evidence) (v : View)
     (b b' : Board) (a : Action) (h : stepFn p ev v b a = .ok b') :
     match a with
     | .mint outs => ∀ o ∈ outs, Authenticated p ev v o.kind o.datum
     | .update r o => ∃ e, b.get r = some e ∧ Authenticated p ev v e.kind o.datum
-    | .burn r _ _ => ∃ e, b.get r = some e ∧ Authenticated p ev v e.kind e.datum := by
+    | .burn r bu => ∃ e, b.get r = some e ∧ BurnAuthorized p ev v e bu.destination := by
   sorry
 
 /-! ### Minting (R1) -/
@@ -276,15 +328,15 @@ theorem anyone_posts_a_signed_witness_record (p : Params) (ev : Evidence) (v : V
     stepFn p ev v b (.mint [o]) = .ok (b.addAll [o]) := by
   sorry
 
-/-- Given two outputs for one target and one writer under one token name, when they are
-minted in one step, then both entries live side by side under two identities: the board
-does not keep one entry per key (story 12; R1, R4). -/
-theorem two_entries_for_one_pair_live_side_by_side (p : Params) (ev : Evidence) (v : View)
-    (b b' : Board) (o₁ o₂ : Out)
+/-- Given a reachable world and two outputs for one target and one writer under one token
+name, when they are minted in one step, then both entries live side by side under two
+identities: the board does not keep one entry per key (story 12; R1, R4). -/
+theorem two_entries_for_one_pair_live_side_by_side (p : Params) (w : World)
+    (reach : Reach p w) (ev : Evidence) (b' : Board) (o₁ o₂ : Out)
     (same : o₁.name = o₂.name ∧ o₁.datum.target = o₂.datum.target
       ∧ o₁.datum.writer = o₂.datum.writer)
-    (h : stepFn p ev v b (.mint [o₁, o₂]) = .ok b') :
-    ∃ e₁ e₂, b'.get b.next = some e₁ ∧ b'.get (b.next + 1) = some e₂
+    (h : stepFn p ev w.view w.board (.mint [o₁, o₂]) = .ok b') :
+    ∃ e₁ e₂, b'.get w.board.next = some e₁ ∧ b'.get (w.board.next + 1) = some e₂
       ∧ e₁.ref ≠ e₂.ref ∧ e₁.name = e₂.name ∧ e₁.datum.target = e₂.datum.target
       ∧ e₁.datum.writer = e₂.datum.writer ∧ e₁.datum = o₁.datum ∧ e₂.datum = o₂.datum := by
   sorry
@@ -406,76 +458,137 @@ theorem outcome_depends_on_the_instant_only (p : Params) (ev : Evidence) (v : Vi
 
 /-! ### Burning (R3) -/
 
-/-- Given a burn, when it is accepted, then it names a live address entry whose writer is
-authenticated and the two payments are each half of the entry's deposit, and the entry is
+/-- Given a burn, when it is accepted, then it names a live address entry, the board token
+is burned, the writer authorized the withdrawal of this entry, the transaction's treasury
+donation is half of the entry's deposit, the writer is paid the other half, and the entry is
 gone (R3). -/
-theorem burn_accepted_exactly_when_the_writer_is_authenticated_and_the_split_is_even
-    (p : Params) (ev : Evidence) (v : View) (b b' : Board) (r : EntryId)
-    (toWriter toTreasury : Nat) :
-    stepFn p ev v b (.burn r toWriter toTreasury) = .ok b' ↔
-      ∃ e, b.get r = some e ∧ e.kind = .address ∧ Authenticated p ev v e.kind e.datum
-        ∧ toWriter = e.deposit / 2 ∧ toTreasury = e.deposit / 2 ∧ b' = b.remove r := by
+theorem burn_accepted_exactly_when_the_writer_authorizes_and_the_split_is_even
+    (p : Params) (ev : Evidence) (v : View) (b b' : Board) (r : EntryId) (bu : Burn) :
+    stepFn p ev v b (.burn r bu) = .ok b' ↔
+      ∃ e, b.get r = some e ∧ e.kind = .address ∧ bu.tokenBurned = true
+        ∧ BurnAuthorized p ev v e bu.destination
+        ∧ bu.donation = e.deposit / 2 ∧ bu.toWriter = e.deposit / 2 ∧ b' = b.remove r := by
   sorry
 
-/-- Given an accepted burn of an entry, when the payments are read, then the writer and the
-treasury each receive half of the entry's deposit (invariant "burn splits the deposit";
-R3). -/
+/-- Given an accepted burn of an entry, when the payments are read, then the treasury
+donation and the payment to the writer are each half of the entry's deposit (invariant
+"burn splits the deposit"; R3). -/
 theorem burn_splits_the_deposit_in_half (p : Params) (ev : Evidence) (v : View)
-    (b b' : Board) (r : EntryId) (toWriter toTreasury : Nat)
-    (h : stepFn p ev v b (.burn r toWriter toTreasury) = .ok b') :
-    ∃ e, b.get r = some e ∧ toWriter = e.deposit / 2 ∧ toTreasury = e.deposit / 2 := by
+    (b b' : Board) (r : EntryId) (bu : Burn)
+    (h : stepFn p ev v b (.burn r bu) = .ok b') :
+    ∃ e, b.get r = some e ∧ bu.donation = e.deposit / 2 ∧ bu.toWriter = e.deposit / 2 := by
   sorry
 
-/-- Given a reachable world, a well-formed parameter record and an accepted burn, when the
-two payments are added, then they are exactly the deposit: nothing is kept back and nothing
-is created (invariant "burn splits the deposit"; R3, R7). -/
-theorem burn_pays_out_exactly_the_deposit (p : Params) (hp : p.WellFormed) (w : World)
-    (reach : Reach p w) (ev : Evidence) (b' : Board) (r : EntryId) (toWriter toTreasury : Nat)
-    (h : stepFn p ev w.view w.board (.burn r toWriter toTreasury) = .ok b') :
-    toWriter + toTreasury = p.deposit := by
+/-- Given a reachable world and an accepted burn, when the donation and the payment to the
+writer are added, then they are exactly the deposit: nothing is kept back and nothing is
+created (invariant "burn splits the deposit"; R3, R7). -/
+theorem burn_pays_out_exactly_the_deposit (p : Params) (w : World) (reach : Reach p w)
+    (ev : Evidence) (b' : Board) (r : EntryId) (bu : Burn)
+    (h : stepFn p ev w.view w.board (.burn r bu) = .ok b') :
+    bu.donation + bu.toWriter = p.deposit := by
   sorry
 
-/-- Given a burn of an entry whose writer is authenticated that pays the writer or the
-treasury other than half of the deposit, when it is made, then it is refused `deposit not
-split in half` (story 11; invariant "burn splits the deposit"; R3). -/
-theorem burn_with_the_wrong_split_refused (p : Params) (ev : Evidence) (v : View)
-    (b : Board) (r : EntryId) (toWriter toTreasury : Nat) (e : Entry)
+/-- Given a burn that does not burn the board token, when it is made, then it is refused
+`the board token is not burned`: the entry cannot be withdrawn while its token stays (R3). -/
+theorem burn_that_keeps_the_token_refused (p : Params) (ev : Evidence) (v : View) (b : Board)
+    (r : EntryId) (bu : Burn) (e : Entry) (present : b.get r = some e)
+    (address : e.kind = .address) (kept : bu.tokenBurned = false) :
+    stepFn p ev v b (.burn r bu) = .error .tokenKept := by
+  sorry
+
+/-- Given a burn of an address entry that burns the token, is authorized by the writer and
+whose treasury donation is not half of the deposit, when it is made, then it is refused
+`treasury donation is not half the deposit`: the treasury half paid as an ordinary output is
+no donation (story 11; invariant "burn splits the deposit"; R3). -/
+theorem burn_with_the_donation_not_half_refused (p : Params) (ev : Evidence) (v : View)
+    (b : Board) (r : EntryId) (bu : Burn) (e : Entry) (present : b.get r = some e)
+    (address : e.kind = .address) (burned : bu.tokenBurned = true)
+    (writer : burnAuthRefusal p ev v e bu.destination = none)
+    (wrong : bu.donation ≠ e.deposit / 2) :
+    stepFn p ev v b (.burn r bu) = .error .donationNotHalf := by
+  sorry
+
+/-- Given the same case with the right donation and a payment to the writer that is not half
+of the deposit, when the burn is made, then it is refused `writer is not paid half the
+deposit` (story 11; invariant "burn splits the deposit"; R3). -/
+theorem burn_paying_the_writer_other_than_half_refused (p : Params) (ev : Evidence)
+    (v : View) (b : Board) (r : EntryId) (bu : Burn) (e : Entry)
     (present : b.get r = some e) (address : e.kind = .address)
-    (writer : authRefusal p ev v e.kind e.datum = none)
-    (wrong : toWriter ≠ e.deposit / 2 ∨ toTreasury ≠ e.deposit / 2) :
-    stepFn p ev v b (.burn r toWriter toTreasury) = .error .wrongSplit := by
+    (burned : bu.tokenBurned = true) (writer : burnAuthRefusal p ev v e bu.destination = none)
+    (donated : bu.donation = e.deposit / 2) (wrong : bu.toWriter ≠ e.deposit / 2) :
+    stepFn p ev v b (.burn r bu) = .error .writerNotPaidHalf := by
   sorry
 
-/-- Given a burn of an address entry whose writer is refused by the selected rule, when it
-is made with any payments, then it is refused with that name: only the writer burns
-(story 11; invariant "only the writer burns"; R3). -/
+/-- Given a burn of an address entry that burns the token whose writer did not authorize the
+withdrawal, when it is made with any payments, then it is refused with that name: only the
+writer burns (story 11; invariant "only the writer burns"; R3). -/
 theorem burn_by_someone_else_refused (p : Params) (ev : Evidence) (v : View) (b : Board)
-    (r : EntryId) (toWriter toTreasury : Nat) (e : Entry) (present : b.get r = some e)
-    (address : e.kind = .address) (why : Refusal)
-    (refused : authRefusal p ev v e.kind e.datum = some why) :
-    stepFn p ev v b (.burn r toWriter toTreasury) = .error why := by
+    (r : EntryId) (bu : Burn) (e : Entry) (present : b.get r = some e)
+    (address : e.kind = .address) (burned : bu.tokenBurned = true) (why : Refusal)
+    (refused : burnAuthRefusal p ev v e bu.destination = some why) :
+    stepFn p ev v b (.burn r bu) = .error why := by
   sorry
 
-/-- Given a witness record, when it is burned with any payments, then the step is refused
-`burn of a witness record is open`: the question of who may burn it is not decided (R3,
-R6). -/
+/-- Given a burn that burns the token whose evidence holds only the signatures that published
+the entry, under the introduction rule, when it is made, then it is refused: the evidence of
+a publication never authorizes a burn (story 11; R3). -/
+theorem burn_with_only_the_publication_evidence_refused (p : Params)
+    (rule : p.rule = .introduction) (ev : Evidence) (v : View) (b : Board) (r : EntryId)
+    (bu : Burn) (e : Entry) (present : b.get r = some e) (address : e.kind = .address)
+    (burned : bu.tokenBurned = true) (published : ∀ k, ev.burnVerifies k (e.withdrawal bu.destination) = false) :
+    ∃ why, stepFn p ev v b (.burn r bu) = .error why := by
+  sorry
+
+/-- Given two evidences that agree on the withdrawal signatures and on the transaction's
+signatures, when a burn is made, then the outcome is the same whatever the evidence says of
+signatures over datums and of witnesses: a burn reads no publication evidence (R3). -/
+theorem burn_reads_no_publication_evidence (p : Params) (ev ev' : Evidence) (v : View)
+    (b : Board) (r : EntryId) (bu : Burn)
+    (withdrawal : ev.burnVerifies = ev'.burnVerifies) (transaction : ev.txSigned = ev'.txSigned) :
+    stepFn p ev v b (.burn r bu) = stepFn p ev' v b (.burn r bu) := by
+  sorry
+
+/-- Given a signature of a live one-key checkpoint over the withdrawal of an entry with a
+destination, when the withdrawal is checked, then it is authorized for that entry, that date
+of its datum and that destination, and for no other entry, no other date and no other
+destination: a withdrawal signed before an update does not survive it (R3). -/
+theorem a_withdrawal_authorizes_only_this_entry_this_date_and_this_destination :
+    burnAuthRefusal (exampleParams .introduction false)
+      (Evidence.ofTables [] [("k1", exampleEntry.withdrawal "addrW")] [] [])
+      [("EAAA", ⟨["k1"], 1, true⟩)] exampleEntry "addrW" = none ∧
+    burnAuthRefusal (exampleParams .introduction false)
+      (Evidence.ofTables [] [("k1", exampleEntry.withdrawal "addrW")] [] [])
+      [("EAAA", ⟨["k1"], 1, true⟩)] exampleEntry "addrElsewhere" = some .belowThreshold ∧
+    burnAuthRefusal (exampleParams .introduction false)
+      (Evidence.ofTables [] [("k1", exampleEntry.withdrawal "addrW")] [] [])
+      [("EAAA", ⟨["k1"], 1, true⟩)] { exampleEntry with ref := 1 } "addrW"
+        = some .belowThreshold ∧
+    burnAuthRefusal (exampleParams .introduction false)
+      (Evidence.ofTables [] [("k1", exampleEntry.withdrawal "addrW")] [] [])
+      [("EAAA", ⟨["k1"], 1, true⟩)]
+      { exampleEntry with datum := { exampleEntry.datum with date := "2026-12-12T10:00:00.000000+00:00" } }
+        "addrW" = some .belowThreshold := by
+  decide
+
+/-- Given a burn of a witness record, when it is made with any observation, then the step is
+refused `burn of a witness record is open`: the question of who may burn it is not decided
+(R3, R6). -/
 theorem burn_of_a_witness_record_refused (p : Params) (ev : Evidence) (v : View)
-    (b : Board) (r : EntryId) (toWriter toTreasury : Nat) (e : Entry)
+    (b : Board) (r : EntryId) (bu : Burn) (e : Entry)
     (present : b.get r = some e) (record : e.kind = .witnessRecord) :
-    stepFn p ev v b (.burn r toWriter toTreasury) = .error .witnessRecordBurnOpen := by
+    stepFn p ev v b (.burn r bu) = .error .witnessRecordBurnOpen := by
   sorry
 
 /-- Given an identity that is not live, when a burn names it, then the step is refused `no
 such entry` (R3). -/
 theorem burn_of_a_missing_entry_refused (p : Params) (ev : Evidence) (v : View) (b : Board)
-    (r : EntryId) (toWriter toTreasury : Nat) (h : b.get r = none) :
-    stepFn p ev v b (.burn r toWriter toTreasury) = .error .noSuchEntry := by
+    (r : EntryId) (bu : Burn) (h : b.get r = none) :
+    stepFn p ev v b (.burn r bu) = .error .noSuchEntry := by
   sorry
 
 /-- Given an accepted burn, when the board is read, then the entry is gone (R3). -/
 theorem burned_entry_is_gone (p : Params) (ev : Evidence) (v : View) (b b' : Board)
-    (r : EntryId) (toWriter toTreasury : Nat)
-    (h : stepFn p ev v b (.burn r toWriter toTreasury) = .ok b') : b'.get r = none := by
+    (r : EntryId) (bu : Burn) (h : stepFn p ev v b (.burn r bu) = .ok b') : b'.get r = none := by
   sorry
 
 /-! ### Other entries, instants and checkpoints (R4) -/
@@ -510,21 +623,23 @@ theorem environment_moves_never_change_the_board (p : Params) (ev : Evidence) (w
     (m : EnvMove) (h : worldFn p ev w (.env m) = .ok w') : w'.board = w.board := by
   sorry
 
-/-- Given the introduction rule and a live writer, when the writer rotates to keys none of
-which signed a datum, then that datum, which named the writer, is refused `introduction not
-signed by a current key`: the old keys can no longer update (story 13; R7). -/
+/-- Given the introduction rule and a live writer, when the writer rotates to keys and a
+threshold, none of those keys having signed a datum that names the writer, then that datum
+is refused `signed by fewer current keys than the threshold`: the old keys can no longer
+update (story 13; R7). -/
 theorem old_keys_cannot_authenticate_after_rotation (p : Params)
     (rule : p.rule = .introduction) (ev : Evidence) (v : View) (a : Aid) (c : Checkpoint)
-    (present : v.get a = some c) (live : c.live = true) (ks : List Key) (d : Datum)
+    (present : v.get a = some c) (live : c.live = true) (ks : List Key) (t : Nat) (d : Datum)
     (named : d.writer = a) (unsigned : ∀ k ∈ ks, ev.verifies k d = false) :
-    authRefusal p ev (v.apply (.rotate a ks)) .address d = some .introductionNotSigned := by
+    authRefusal p ev (v.apply (.rotate a ks t)) .address d = some .belowThreshold := by
   sorry
 
 /-! ### Inversions -/
 
 /-- Every accepted step is a guarded case: a mint of at least one output each of which
 passes, an update of a live entry that passes every check, or a burn of a live address
-entry whose writer is authenticated and whose payments are halves. -/
+entry that burns its token, whose writer authorized the withdrawal and whose donation and payment to the
+writer are halves. -/
 theorem every_accepted_step_is_a_guarded_case (p : Params) (ev : Evidence) (v : View)
     (b b' : Board) (a : Action) (h : stepFn p ev v b a = .ok b') :
     (∃ outs, a = .mint outs ∧ outs ≠ [] ∧ (∀ o ∈ outs, outRefusal p ev v o = none)
@@ -532,9 +647,9 @@ theorem every_accepted_step_is_a_guarded_case (p : Params) (ev : Evidence) (v : 
     (∃ r o e c n, a = .update r o ∧ b.get r = some e ∧ updateRefusal p ev v e o = none
         ∧ instantOf e.datum.date = some c ∧ instantOf o.datum.date = some n ∧ c < n
         ∧ b' = b.replace r o.datum) ∨
-    (∃ r tw tt e, a = .burn r tw tt ∧ b.get r = some e ∧ e.kind = .address
-        ∧ Authenticated p ev v e.kind e.datum ∧ tw = e.deposit / 2 ∧ tt = e.deposit / 2
-        ∧ b' = b.remove r) := by
+    (∃ r bu e, a = .burn r bu ∧ b.get r = some e ∧ e.kind = .address ∧ bu.tokenBurned = true
+        ∧ BurnAuthorized p ev v e bu.destination ∧ bu.donation = e.deposit / 2
+        ∧ bu.toWriter = e.deposit / 2 ∧ b' = b.remove r) := by
   sorry
 
 /-- Every refusal is reached: for each of the named refusals there are parameters, evidence,

@@ -135,25 +135,25 @@ refusingProvider refusing world =
 -- | The derivation of the registry over a provider that refuses, at the entry point of one command.
 overProvider :: Refusing -> String -> IO Ran
 overProvider refusing operation = do
-    world <- releaseWorld Nothing "KERI_CHECKPOINT_BLUEPRINT"
-    path <- getEnv "KERI_CHECKPOINT_BLUEPRINT"
+    world <- releaseWorld Nothing "KERI_ATTESTED_BLUEPRINT"
+    path <- getEnv "KERI_ATTESTED_BLUEPRINT"
     run <- maybe (fail ("no such command: " <> operation)) pure (lookup operation commands)
     run (resolverOverAccess (koiosDerivationAccess (refusingProvider refusing world))) world path
 
--- | The reference outputs of the deployment read over a provider that refuses the read, at the entry point of one command.
+-- | The outputs that hold the registry's assets read over a provider that refuses the read, at the entry point of one command.
 overOutputs :: SomeException -> String -> IO Ran
 overOutputs failure operation = do
-    world <- releaseWorld Nothing "KERI_CHECKPOINT_BLUEPRINT"
+    world <- releaseWorld Nothing "KERI_ATTESTED_BLUEPRINT"
     access <- worldDerivationAccess world
-    path <- getEnv "KERI_CHECKPOINT_BLUEPRINT"
+    path <- getEnv "KERI_ATTESTED_BLUEPRINT"
     run <- maybe (fail ("no such command: " <> operation)) pure (lookup operation commands)
-    run (resolverOverAccess access{daOutputs = \_ -> throwIO failure}) world path
+    run (resolverOverAccess access{daHolding = \_ -> throwIO failure}) world path
 
 -- | The same over a pseudo terminal for the length of the command: what the person sees is in 'ranOut'.
 atTerminal :: Refusing -> String -> IO Ran
 atTerminal refusing operation = do
-    world <- releaseWorld Nothing "KERI_CHECKPOINT_BLUEPRINT"
-    path <- getEnv "KERI_CHECKPOINT_BLUEPRINT"
+    world <- releaseWorld Nothing "KERI_ATTESTED_BLUEPRINT"
+    path <- getEnv "KERI_ATTESTED_BLUEPRINT"
     run <- maybe (fail ("no such command: " <> operation)) pure (lookup operation (commandsRunning onTerminal))
     withSystemTempDirectory "state" $ \state ->
         withStateIn state (run (resolverOverAccess (koiosDerivationAccess (refusingProvider refusing world))) world path)
@@ -315,7 +315,7 @@ spec = describe "#717 a provider that refuses a read before anything is submitte
                 overProvider (AcquiringFails (AcquisitionReadFailure (rateLimited CallAssetInfo))) operation >>= \ran -> endsNodeUnavailable ran >> saysLimit ran
             it (operation <> ": a read inside the session") $
                 overProvider (SessionRefuses (rateLimited CallAssetInfo)) operation >>= \ran -> endsNodeUnavailable ran >> saysLimit ran
-            it (operation <> ": the reference outputs of the deployment") $
+            it (operation <> ": the outputs that hold the registry's assets") $
                 overOutputs (toException (ProviderReadFailed (rateLimited CallUtxoInfo))) operation >>= \ran -> endsNodeUnavailable ran >> saysLimit ran
             it (operation <> ": at a terminal the person sees the summary line of the class and the reason") $ do
                 ran <- atTerminal (SessionRefuses (rateLimited CallAssetInfo)) operation
@@ -340,7 +340,7 @@ spec = describe "#717 a provider that refuses a read before anything is submitte
                     ran <- atWrite operation (refusingAny fired (toException (ProviderNotAcquired failure)))
                     readIORef fired `shouldReturn` True
                     endsNodeUnavailable ran >> doesNotSayLimit ran
-    describe "M3a: the reference outputs that are read after the mint record" $
+    describe "M3a: the outputs that hold the registry's assets, the first read of the derivation" $
         forM_ operations $ \operation -> do
             it (operation <> ": the provider fails at its backend") $
                 overOutputs (toException (ProviderReadFailed unreachable)) operation >>= endsNodeUnavailable

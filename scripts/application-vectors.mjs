@@ -38,7 +38,7 @@
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { SUFFIX_HEAD, SUFFIX_TAIL, aiken, blake2b, compileState, concat, hex, isHex, root, unhex } from './application-support.mjs';
+import { aiken, blake2b, concat, hex, isHex, root, stateName, stateScriptHash, unhex } from './application-support.mjs';
 
 const inPath = resolve(root, 'lean/application-vectors.json');
 const rowsPath = resolve(root, 'onchain/lib/cardano_keri/application/row_vectors.ak');
@@ -140,18 +140,16 @@ const generate = () => {
 
   // --- the real registry names ---------------------------------------------------
   const seed = a0.input.seed;
-  const applications = [unhex(appPolicy), scriptHash(9), scriptHash(2), unhex(lower.applicationPolicy)];
-  const { applied } = compileState(applications);
-  const states = applied.map((a, k) => {
-    const script = concat(Uint8Array.of(3), a.code);
-    if (hex(blake2b(script, 28)) !== a.hash) throw new Error(`application ${k}: the hash of the applied script differs from the blueprint`);
-    return unhex(a.hash);
-  });
-  void SUFFIX_HEAD; void SUFFIX_TAIL;
+  // The state script takes no parameter: every registry of the release is under one hash. The state
+  // token of a registry is named from its seed and its application.
+  const state = stateScriptHash();
   const registryName = unhex(cfg.registryName);
-  const keri = { policy: states[0], name: registryName };
-  const foreign = { policy: states[1], name: registryName };
-  const lowerRegistry = { policy: states[3], name: unhex(lower.registryName) };
+  if (hex(stateName(seed, unhex(appPolicy))) !== cfg.registryName) throw new Error('the registry name is not the state name of the seed and the application');
+  if (hex(stateName(seed, unhex(lower.applicationPolicy))) !== lower.registryName) throw new Error('the lower-floor registry name is not the state name of the seed and its application');
+  const keri = { policy: state, name: registryName };
+  // The registry of a request that names another state policy, as the Lean rows have it.
+  const foreign = { policy: scriptHash(9), name: registryName };
+  const lowerRegistry = { policy: state, name: unhex(lower.registryName) };
   const keyE = unhex(a0.key);
   const keyE2 = unhex(a2.key);
   const datumE = a0.input.initialDatum;
@@ -323,7 +321,7 @@ const generate = () => {
   add('termination-booking-foreign-registry', 'termination-booking', `${TB}registry: requests.foreign_registry(), actions: [${bookTermination(0, 'requests.foreign_registry()')}] }`, tbShape());
   add('termination-booking-two-approvals', 'termination-booking', `${TB}mint: 2 }`, tbShape());
   add('termination-booked-twice', 'termination-booking', `${TB}copies: 2, booker_lovelace: 0, mint: 2, actions: [${bookTermination(0)}, ${bookTermination(1)}] }`, tbShape({ outputs: [[3, 'app'], [3, 'app']] }));
-  const configurationIds = ['configuration-created', 'configuration-with-retraction', 'configuration-foreign-registry'];
+  const configurationIds = ['configuration-created', 'configuration-with-retraction', 'configuration-foreign-application', 'configuration-staked', 'configuration-minted-twice', 'configuration-created-twice'];
   if (spec.length + configurationIds.length !== data.rows.length) throw new Error(`the Lean vectors have ${data.rows.length} rows, this script knows ${spec.length + configurationIds.length}`);
 
   // A fold and a return read no evidence: the row without it is the row with it, verdict and shape.
@@ -543,11 +541,11 @@ pub fn lower_registry() -> RegistryIdentity {
 }
 
 pub fn keri_registry() -> RegistryIdentity {
-  RegistryIdentity { policy: cfg.state_policy, name: cfg.registry_name }
+  RegistryIdentity { policy: cfg.state_hash, name: cfg.registry_name }
 }
 
 pub fn foreign_registry() -> RegistryIdentity {
-  RegistryIdentity { policy: cfg.foreign_state_policy, name: cfg.registry_name }
+  RegistryIdentity { policy: #"${hex(scriptHash(9))}", name: cfg.registry_name }
 }
 
 /// The request the Lean fixture number \`raw\` decodes to.
@@ -887,7 +885,7 @@ fn run_mint(initial_floor: Int, actions: List<Action>, tx: Transaction) -> Bool 
 
 fn run_mint_for(policy: ByteArray, minimum_deposit: Int, initial_floor: Int, actions: List<Action>, tx: Transaction) -> Bool {
   keri_application.keri_application.mint(
-    cfg.state_template_hash,
+    cfg.state_hash,
     rows.attestation_hash,
     minimum_deposit,
     initial_floor,
@@ -906,7 +904,7 @@ fn run_spend(
   tx: Transaction,
 ) -> Bool {
   keri_application.keri_application.spend(
-    cfg.state_template_hash,
+    cfg.state_hash,
     rows.attestation_hash,
     rows.minimum_deposit,
     rows.initial_floor,

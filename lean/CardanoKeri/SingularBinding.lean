@@ -1,4 +1,4 @@
-import Singular
+import Singular.Model
 
 namespace CardanoKeri
 

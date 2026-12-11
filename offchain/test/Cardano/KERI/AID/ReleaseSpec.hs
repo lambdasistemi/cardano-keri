@@ -216,7 +216,7 @@ spec = describe "Cardano.KERI.AID.Release" $ do
                     registryIdentityOf ri
                         === RegistryIdentity
                             (rlStatePolicy (riRelease ri))
-                            (stateTokenName (riSeed ri))
+                            (stateTokenName (riSeed ri) (rlApplicationPolicy (riRelease ri)))
         it "derives the consumer's representative asset, for any AID" $
             property $
                 forAll genReleaseIdentity $ \ri ->

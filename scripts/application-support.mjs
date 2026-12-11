@@ -2,8 +2,7 @@
 // scripts/application-vectors.mjs: byte helpers, an independent BLAKE2b, and the
 // compiled public `singular_state` script applied to a policy.
 import { execFileSync } from 'node:child_process';
-import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -80,43 +79,28 @@ export const blake2b = (bytes, outlen) => {
 if (hex(blake2b(new Uint8Array(0), 32)) !== '0e5751c026e543b2e8ab2eb06099daa1d1e5df47778f7787faab45cdf12fe3a8') throw new Error('blake2b-256 self-check failed');
 if (hex(blake2b(new Uint8Array(0), 28)) !== '836cc68931c2e4e3e838602eca1902591d216837bafddfe6f0c8cb07') throw new Error('blake2b-224 self-check failed');
 
-// --- the compiled public state script and its application --------------------
+// --- the public state script and the names it opens -------------------------
 export const aiken = (cwd, ...args) => execFileSync('aiken', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
 
-// The script of `singular_state` applied to a policy: the unapplied script's
-// bytes with the first term tag rewritten, a fixed prefix; then the parameter
-// as a flat byte string (chunk length 30, the CBOR bytes 0x58 0x1c and the 28
-// policy bytes, end of chunks) and the end-of-program filler. The prefix is
-// derived from the first application and checked against every other one.
-export const SUFFIX_HEAD = unhex('1e581c');
-export const SUFFIX_TAIL = unhex('0001');
-
-export const compileState = (policies) => {
-  if (!existsSync(join(stagedSingular, 'aiken.toml'))) {
+// The hash of the `singular_state` script of the pinned Singular release. The script takes no
+// parameter, so the hash is one constant of the release, recorded in the release's script
+// identity record (the compiler of this project does not reproduce it: a script hash depends on
+// the compiler and options the release was built with).
+export const stateScriptHash = () => {
+  if (!existsSync(join(stagedSingular, 'script-identity.json'))) {
     throw new Error('the Singular package is not staged: run `bash onchain/stage-dependencies.sh` first');
   }
-  const work = mkdtempSync(join(tmpdir(), 'application-state-'));
-  try {
-    // Only the state script and the libraries it uses: the rest of the package
-    // is not part of that script's compilation.
-    cpSync(join(stagedSingular, 'lib'), join(work, 'lib'), { recursive: true });
-    cpSync(join(stagedSingular, 'validators/singular_state.ak'), join(work, 'validators/singular_state.ak'));
-    const toml = readFileSync(join(stagedSingular, 'aiken.toml'), 'utf8')
-      .replace(/\[\[dependencies\]\]\nname = "aiken-lang\/fuzz"\nversion = "[^"]*"\nsource = "github"\n\n/, '');
-    if (/fuzz/.test(toml)) throw new Error('the staged package manifest changed shape');
-    writeFileSync(join(work, 'aiken.toml'), toml);
-    aiken(work, 'build', '-t', 'silent');
-    const blueprint = JSON.parse(readFileSync(join(work, 'plutus.json'), 'utf8'));
-    const mint = blueprint.validators.find((v) => v.title === 'singular_state.singular_state.mint');
-    if (!mint || mint.parameters.length !== 1) throw new Error('singular_state.mint is not a one-parameter validator');
-    const applied = policies.map((policy) => {
-      aiken(work, 'blueprint', 'apply', '-i', 'plutus.json', '-o', 'applied.json', '-m', 'singular_state', '-v', 'singular_state', `581c${hex(policy)}`);
-      const v = JSON.parse(readFileSync(join(work, 'applied.json'), 'utf8')).validators.find((x) => x.title === 'singular_state.singular_state.mint');
-      return { code: unhex(v.compiledCode), hash: v.hash };
-    });
-    return { unapplied: mint.compiledCode, applied };
-  } finally {
-    rmSync(work, { recursive: true, force: true });
+  const identity = JSON.parse(readFileSync(join(stagedSingular, 'script-identity.json'), 'utf8'));
+  const state = identity.validators.filter((v) => v.title.startsWith('singular_state.singular_state.'));
+  if (state.length === 0 || state.some((v) => v.parameters !== 0 || !isHex(v.hash, 28) || v.hash !== state[0].hash)) {
+    throw new Error('the script identity record of the release does not hold one parameterless state script');
   }
+  return unhex(state[0].hash);
 };
 
+// The Plutus Data of `State { seed, application }`, constructor 0 of the Singular preimage sum: the
+// hash of this serialisation is the name of the state token of the registry opened from `seed`
+// with `application`.
+export const statePreimage = (seed, application) => concat(
+  unhex('d8799fd8799f5820'), unhex(seed.transactionId), Uint8Array.of(seed.outputIndex), unhex('ff581c'), application, unhex('ff'));
+export const stateName = (seed, application) => blake2b(statePreimage(seed, application), 32);

@@ -60,6 +60,8 @@ Entry (pasted as written; it clears the person's environment, keeps `HOME` and `
 nix shell --ignore-env --keep-env-var HOME --keep-env-var TERM 'github:lambdasistemi/cardano-keri?dir=offchain#demo' --command bash --noprofile --norc
 ```
 
+A registry created before design E (the 9 December demo's) is read with the tag's own shell, `nix develop --ignore-environment --keep HOME --keep TERM 'github:lambdasistemi/cardano-keri/demo-2026-12-09?dir=offchain#demo'`; the current entry does not read it.
+
 Then, inside it, the check:
 
 ```sh

@@ -86,7 +86,6 @@ allowed|offchain/deployment-koios/Cardano/KERI/Deployment/Koios/Runtime.hs|provi
 
 waiting|offchain/deployment-koios/Cardano/KERI/Deployment/Registry/Derivation.hs|the derivation reads through the session of the opened instance; the lines name that instance, which goes when the commands open a node session (singular 857, https://github.com/lambdasistemi/singular/issues/857)
 >     koiosDerivationAccess,
-> creationIn :: KoiosOpened -> Asset -> TxId -> IO (Maybe HistoricalTransaction)
 > import Cardano.KERI.Deployment.Koios.RegistryRuntime (KoiosOpened (..))
 > import Cardano.KERI.Deployment.Koios.Runtime (ProviderUnreadable (..), providerOutage)
 > koiosDerivationAccess :: KoiosOpened -> DerivationAccess

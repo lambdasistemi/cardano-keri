@@ -35,9 +35,7 @@ use cardano_keri/testing/keri_application_connected.{
   booking_floor, checkpoint_min_ada, connected_fold, connected_request, d_reg,
   floor, freeze_bond, hash_proof_policy, observer_floor, premium,
 }
-use cardano_keri/testing/keri_application_fixture.{
-  creation, genesis, keri, template_input,
-}
+use cardano_keri/testing/keri_application_fixture.{creation, genesis, keri}
 use cardano_keri/testing/keri_application_requests.{
   Booking, Fold, application, booking, booking_tx, checkpoint_hash, fold,
   fold_tx, holding_output, pending_reference, reference, registry, return_tx,
@@ -71,7 +69,7 @@ fn run_mint_with(
   tx: Transaction,
 ) -> Bool {
   keri_application.keri_application.mint(
-    cfg.state_template_hash,
+    cfg.state_hash,
     rows.attestation_hash,
     minimum_deposit,
     initial_floor,
@@ -94,7 +92,7 @@ fn run_spend_with(
   tx: Transaction,
 ) -> Bool {
   keri_application.keri_application.spend(
-    cfg.state_template_hash,
+    cfg.state_hash,
     rows.attestation_hash,
     rows.minimum_deposit,
     initial_floor,
@@ -176,7 +174,7 @@ test measure_termination_fold() {
   let tx = termination_tx(termination())
   let none: List<Action> = []
   keri_application.keri_application.spend(
-    cfg.state_template_hash,
+    cfg.state_hash,
     rows.attestation_hash,
     rows.minimum_deposit,
     rows.initial_floor,
@@ -257,28 +255,22 @@ test the_deployment_floors_are_the_checkpoint_programs_numbers() {
   booking_floor == checkpoint_min_ada + d_reg + freeze_bond && floor == booking_floor + premium && observer_floor == checkpoint_min_ada + d_reg
 }
 
-// ---- the configuration record's genesis (reads and hashes the template) -------------------
+// ---- the configuration record's genesis ------------------------------------------------------
 
-fn genesis_with_template() -> (Transaction, Action) {
+fn genesis_of_keri() -> (Transaction, Action) {
   let d = keri()
-  (
-    Transaction {
-      ..genesis(d),
-      reference_inputs: [template_input(cfg.state_template)],
-    },
-    creation(d, 0),
-  )
+  (Transaction { ..genesis(d) }, creation(d, 0))
 }
 
 test measure_genesis_build() {
-  let (tx, action) = genesis_with_template()
+  let (tx, action) = genesis_of_keri()
   list.length(tx.outputs) == 1 && action == action
 }
 
 test measure_genesis() {
-  let (tx, action) = genesis_with_template()
+  let (tx, action) = genesis_of_keri()
   keri_application.keri_application.mint(
-    cfg.state_template_hash,
+    cfg.state_hash,
     rows.attestation_hash,
     rows.minimum_deposit,
     rows.initial_floor,

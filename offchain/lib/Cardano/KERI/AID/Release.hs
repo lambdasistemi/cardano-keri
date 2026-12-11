@@ -103,4 +103,4 @@ registryIdentityOf :: ReleaseIdentity -> RegistryIdentity
 registryIdentityOf ri =
     RegistryIdentity
         (rlStatePolicy (riRelease ri))
-        (stateTokenName (riSeed ri))
+        (stateTokenName (riSeed ri) (rlApplicationPolicy (riRelease ri)))

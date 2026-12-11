@@ -10,7 +10,7 @@
 #      same entry, made without --ignore-environment, must find the marker.
 #   3. the blueprint the shell exports as CKERI_BLUEPRINT is the current build's (compared by the content hash of the file, not by its path), so that a registry command
 #      without --blueprint is of the generation just deployed in the shell. Controls: on a copy that does not export it the variable is empty; on a copy that exports the
-#      deployed generation's file the hash differs.
+#      another blueprint's file the hash differs.
 #   2. the interactive form, driven through a pseudo-terminal, with a fixture HOME whose .bashrc prepends and appends the marker directory, prints nothing and runs the measurement at the first prompt:
 #      those executables, marker not found. Control: on a copy without the shellHook line the marker is found.
 # The same executables are also entered as the package `demo` through `nix shell --ignore-env --keep-env-var HOME --keep-env-var TERM` (the form of AGENTS.md, #711): probes 8 to 10 at the end, each with its controls.
@@ -122,8 +122,8 @@ echo "control 1: on the copy without the postHook and shellHook lines, entered w
 # where ckeri should be; the shell of the tree prints nothing (probe 1).
 cp -r "$work/copy" "$work/copy3"
 cp "$repo/offchain/flake.nix" "$work/copy3/offchain/flake.nix"
-sed -i '/ln -s \${demoCkeri} \$out\/bin\/ckeri$/d' "$work/copy3/offchain/flake.nix"
-if grep -q 'ln -s \${demoCkeri} \$out/bin/ckeri$' "$work/copy3/offchain/flake.nix"; then
+sed -i '/ln -s \${e2eWiring.ckeriRunner}\/bin\/ckeri \$out\/bin\/ckeri$/d' "$work/copy3/offchain/flake.nix"
+if grep -q 'ln -s \${e2eWiring.ckeriRunner}/bin/ckeri \$out/bin/ckeri$' "$work/copy3/offchain/flake.nix"; then
   die "control: the ckeri link was not removed from the copy"
 fi
 rc=0
@@ -152,14 +152,14 @@ sed -i 's/ CKERI_BLUEPRINT=\${demoBlueprint}//; /export CKERI_BLUEPRINT=/d' "$wo
 if grep -q 'CKERI_BLUEPRINT=' "$work/copy4/offchain/flake.nix"; then die "control: the export of CKERI_BLUEPRINT was not removed from the copy"; fi
 [ -z "$(shell_blueprint "path:$work/copy4?dir=offchain#demo")" ] || die "control: a copy of the shell that does not export CKERI_BLUEPRINT has it set, so probe 3 cannot fail"
 echo "control 4: on a copy that does not export CKERI_BLUEPRINT it is empty inside the shell"
-# control 5: on a copy that exports the deployed generation's file the hash differs, so the probe tells the two apart
+# control 5: on a copy that exports another blueprint's file (the release blueprint of Singular) the hash differs, so the probe tells the two apart
 cp -r "$work/copy" "$work/copy5"
 cp "$repo/offchain/flake.nix" "$work/copy5/offchain/flake.nix"
-sed -i 's/demoBlueprint = e2eWiring.blueprint or null;/demoBlueprint = keriDeployedBlueprintPath;/' "$work/copy5/offchain/flake.nix"
-grep -q 'demoBlueprint = keriDeployedBlueprintPath;' "$work/copy5/offchain/flake.nix" || die "control: the copy was not changed to the deployed generation's file"
+sed -i 's/demoBlueprint = e2eWiring.blueprint or null;/demoBlueprint = inputs.singularBlueprint.packages.${system}.open-datum-blueprint;/' "$work/copy5/offchain/flake.nix"
+grep -q 'demoBlueprint = inputs.singularBlueprint.packages.\${system}.open-datum-blueprint;' "$work/copy5/offchain/flake.nix" || die "control: the copy was not changed to another blueprint's file"
 other=$(shell_blueprint "path:$work/copy5?dir=offchain#demo")
-[ -f "$other" ] && [ "$(sha256sum <"$other" | cut -d' ' -f1)" != "$want" ] || die "control: a copy exporting the deployed generation's file has the current build's hash ('$other'), so probe 3 cannot tell them apart"
-echo "control 5: on a copy that exports the deployed generation's file the hash differs from the current build's"
+[ -f "$other" ] && [ "$(sha256sum <"$other" | cut -d' ' -f1)" != "$want" ] || die "control: a copy exporting another blueprint's file has the current build's hash ('$other'), so probe 3 cannot tell them apart"
+echo "control 5: on a copy that exports another blueprint's file (the release blueprint of Singular) the hash differs from the current build's"
 # control 6: the version check can fail. The entry of probe 1 asked for another version says so and exits non-zero.
 rc=0
 nix develop --quiet --no-write-lock-file --ignore-environment --keep HOME --keep TERM "git+file://$repo?dir=offchain#demo" --command bash -c '[ "$(kli version)" = "$1" ]' bash "Library version: 0.0.0" 2>/dev/null || rc=$?
@@ -391,10 +391,10 @@ echo "control 18: a package with the plain bash of nixpkgs has this PATH with a 
 
 # ---- probe 9: the blueprint a ckeri command without --blueprint uses is the current build's
 # by content hash: the default the package's ckeri names, read from inside the form with cat, hashed here; by behaviour: a registry deploy line that reaches the blueprint is refused on the
-# deployed generation's file ("not found in production blueprint") and goes on to the provider on the current build's (here an unreachable one: "node-unavailable").
+# another blueprint's file ("not found in production blueprint") and goes on to the provider on the current build's (here an unreachable one: "node-unavailable").
 deploy_line=(registry deploy --wallet-address addr_test1vp5d9e7k0xrqdeupuw6qsu9zmn28jvsez7j9elk8kfau8jsyw83gm --bundle "$work/deploy.bundle" --koios-url http://127.0.0.1:1 --network-magic 1 --registration-cost 1000000 --minimum-tip 500000 --process-time 360000 --booking-width 210000 --minimum-ada 2000000 --max-equivocators 1)
 form_default_blueprint() { # form_default_blueprint REFERENCE: the file the package's ckeri names as its default blueprint, empty when it names none
-  "${shell_form[@]}" "$1" --command bash -c 'cat "$(command -v ckeri)"' 2>/dev/null | sed -n 's|.*CKERI_BLUEPRINT:-\(/nix/store/[^}"]*\)}.*|\1|p' | head -n 1
+  "${shell_form[@]}" "$1" --command bash -c 'cat "$(command -v ckeri)"' 2>/dev/null | sed -n 's|.*CKERI_BLUEPRINT:-\(/[^}"]*\)}.*|\1|p' | head -n 1
 }
 form_outcome() { # form_outcome REFERENCE [ckeri-argument...]: the outcome the deploy line reaches inside the form, then ":" and the reason's first words
   local reference=$1
@@ -410,26 +410,22 @@ outcome=$(form_outcome "git+file://$repo?dir=offchain#demo")
 [ "$outcome" = node-unavailable ] || die "probe 9: the deploy line without --blueprint reached '$outcome', expected node-unavailable (the current build's blueprint, provider unreachable)"
 echo "probe 9b: a deploy line without --blueprint inside the form is read against the current build's blueprint (reaches the provider: $outcome)"
 # the person's explicit settings keep working: --blueprint, and CKERI_BLUEPRINT set inside the form
-deployed=$repo/offchain/deployed-generation/plutus.json
-[ -f "$deployed" ] || die "probe 9: the deployed generation's blueprint is not at $deployed"
+# another blueprint: the current build's without the booking attestation validators, which ckeri refuses by name
+deployed=$work/other-blueprint.json
+perl -MJSON::PP -0777 -e 'my $blueprint = decode_json(<STDIN>); @{$blueprint->{validators}} = grep { index($_->{title}, "booking_attestation.") != 0 } @{$blueprint->{validators}}; print JSON::PP->new->utf8->canonical->encode($blueprint)' <"$current" >"$deployed"
+[ "$(sha256sum <"$deployed" | cut -d' ' -f1)" != "$want" ] || die "control: the blueprint without the booking attestation validators has the current build's hash"
 outcome=$(form_outcome "git+file://$repo?dir=offchain#demo" --blueprint "$deployed")
-case $outcome in *"not found in production blueprint"*) ;; *) die "probe 9: --blueprint of the deployed generation was not honoured inside the form ('$outcome')" ;; esac
+case $outcome in *"not found in production blueprint"*) ;; *) die "probe 9: --blueprint of another blueprint was not honoured inside the form ('$outcome')" ;; esac
 outcome=$("${shell_form[@]}" "git+file://$repo?dir=offchain#demo" --command bash -c 'export CKERI_BLUEPRINT="$1"; shift; ckeri "$@"' bash "$deployed" "${deploy_line[@]}" 2>/dev/null | sed -n 's/^ *"reason": "\(.*\)",\{0,1\}$/\1/p' | head -n 1 || true)
 case $outcome in *"not found in production blueprint"*) ;; *) die "probe 9: CKERI_BLUEPRINT set inside the form was not honoured ('$outcome')" ;; esac
 echo "probe 9c: --blueprint and CKERI_BLUEPRINT given by the person still win over the default"
-# controls 13 and 14: a package whose default is the deployed generation's file (changed blueprint, then no wrapper at all) fails both halves of the probe
-changed_copy copy14 's/demoBlueprint = e2eWiring.blueprint or null;/demoBlueprint = keriDeployedBlueprintPath;/' "the blueprint of the package"
+# control 13: a package whose default is another blueprint's file fails both halves of the probe
+changed_copy copy14 "s|CKERI_BLUEPRINT:-[$][{]keriBlueprintPath[}]|CKERI_BLUEPRINT:-$deployed|" "the default blueprint of the packaged ckeri"
 other=$(form_default_blueprint "path:$work/copy14?dir=offchain#demo")
-[ -f "$other" ] && [ "$(sha256sum <"$other" | cut -d' ' -f1)" != "$want" ] || die "control: a package that names the deployed generation's blueprint has the current build's hash ('$other'), so probe 9 cannot fail"
+[ -f "$other" ] && [ "$(sha256sum <"$other" | cut -d' ' -f1)" != "$want" ] || die "control: a package that names another blueprint has the current build's hash ('$other'), so probe 9 cannot fail"
 outcome=$(form_outcome "path:$work/copy14?dir=offchain#demo")
-case $outcome in *"not found in production blueprint"*) ;; *) die "control: a package that names the deployed generation's blueprint did not reach the refusal of the deployed generation ('$outcome'), so probe 9b cannot fail" ;; esac
-echo "control 13: a package that names the deployed generation's blueprint differs by hash and is refused ('$outcome')"
-changed_copy copy15 's|ln -s \${demoCkeri} \$out/bin/ckeri$|ln -s ${e2eWiring.ckeriRunner}/bin/ckeri $out/bin/ckeri|' "the ckeri link"
-other=$(form_default_blueprint "path:$work/copy15?dir=offchain#demo")
-[ "$(sha256sum <"$other" | cut -d' ' -f1)" != "$want" ] || die "control: the packaged ckeri without the wrapper names the current build's blueprint ('$other'), so probe 9 cannot fail"
-outcome=$(form_outcome "path:$work/copy15?dir=offchain#demo")
-case $outcome in *"not found in production blueprint"*) ;; *) die "control: the packaged ckeri without the wrapper did not reach the refusal of the deployed generation ('$outcome')" ;; esac
-echo "control 14: the packaged ckeri without the package's wrapper uses the deployed generation's blueprint, as before this change"
+case $outcome in *"not found in production blueprint"*) ;; *) die "control: a package that names another blueprint did not reach the refusal of that blueprint ('$outcome'), so probe 9b cannot fail" ;; esac
+echo "control 13: a package that names another blueprint differs by hash and is refused ('$outcome')"
 
 # ---- probe 10: the interactive form: `nix shell ... --command bash --noprofile --norc`
 # The person's ~/.bashrc is not read (--norc); the bash is the one with line editing. The fixture HOME's .bashrc prepends and appends the marker directory; the measurement is run at the first prompt

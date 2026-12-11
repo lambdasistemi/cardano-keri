@@ -28,8 +28,7 @@ module E2E.Registry.InstalledDeploy (
 import Cardano.Crypto.DSIGN (SignKeyDSIGN, rawSerialiseSignKeyDSIGN)
 import Cardano.Crypto.DSIGN.Ed25519 (Ed25519DSIGN)
 import Cardano.Crypto.Hash (hashFromBytes, hashToBytes)
-import Cardano.KERI.AID.Application (ApplicationParameters (..), OutputReference (..), RegistrationData (..))
-import Cardano.KERI.AID.Application.StateTemplate (stateTemplate)
+import Cardano.KERI.AID.Application (ApplicationParameters (..), OutputReference (..), RegistrationData (..), RegistryIdentity (..), configurationRecord)
 import Cardano.KERI.AID.Checkpoint.Datum (CheckpointDatum (..), rotatedLive)
 import Cardano.KERI.AID.Checkpoint.Deposit (BondOption (..))
 import Cardano.KERI.AID.Checkpoint.FreezeBond (Role (..))
@@ -43,7 +42,7 @@ import Cardano.KERI.AID.E2E.Script (ScriptArtifact (..), loadBlueprint)
 import Cardano.KERI.AID.Release qualified as Rel
 import Cardano.KERI.Deployment.AdvanceAttestationScripts (AdvanceAttestation (..))
 import Cardano.KERI.Deployment.KEL (InceptionExport (..), RotationExport (..), parseInceptionExport)
-import Cardano.KERI.Deployment.Koios.RegistryRuntime (KoiosAccess (..), openKoios, renderKoiosStartFailure)
+import Cardano.KERI.Deployment.Koios.RegistryRuntime (KoiosAccess (..), KoiosOpened (..), openKoios, renderKoiosStartFailure)
 import Cardano.KERI.Deployment.Registry (AttestedRegistry (..), RegistryScripts (..), RegistryTerms (..), deriveAttestedRegistryScripts)
 import Cardano.KERI.Deployment.Registry.Advance (planAdvanceFor)
 import Cardano.KERI.Deployment.Registry.Derivation (deriveDeployment, koiosDerivationAccess, renderDerivationRefusal)
@@ -60,13 +59,13 @@ import Cardano.Ledger.Address (Addr (..), serialiseAddr)
 import Cardano.Ledger.Allegra.Scripts (ValidityInterval (..))
 import Cardano.Ledger.Api.Tx (mkBasicTx, txIdTx)
 import Cardano.Ledger.Api.Tx.Body (mintTxBodyL, mkBasicTxBody, referenceInputsTxBodyL, vldtTxBodyL)
-import Cardano.Ledger.Api.Tx.Out (addrTxOutL, coinTxOutL, datumTxOutL, referenceScriptTxOutL)
+import Cardano.Ledger.Api.Tx.Out (addrTxOutL, coinTxOutL, referenceScriptTxOutL)
 import Cardano.Ledger.BaseTypes (Network (Testnet), StrictMaybe (SJust, SNothing), TxIx (..))
 import Cardano.Ledger.Binary (decCBOR, decodeFullAnnotator, serialize)
 import Cardano.Ledger.Coin (Coin (..), unCoin)
 import Cardano.Ledger.Conway (ConwayEra)
 import Cardano.Ledger.Core (bodyTxL, eraProtVerHigh)
-import Cardano.Ledger.Hashes (extractHash, unsafeMakeSafeHash)
+import Cardano.Ledger.Hashes (ScriptHash (..), extractHash, unsafeMakeSafeHash)
 import Cardano.Ledger.Mary.Value (MultiAsset (..), PolicyID (..))
 import Cardano.Ledger.TxIn (TxId (..), TxIn (..))
 import Cardano.Node.Client.E2E.Devnet (withCardanoNode)
@@ -105,7 +104,7 @@ import Data.Foldable (toList)
 import Data.IORef (newIORef, readIORef, writeIORef)
 import Data.List (isInfixOf, isSuffixOf, nub, sort)
 import Data.Map.Strict qualified as Map
-import Data.Maybe (fromMaybe)
+import Data.Maybe (fromMaybe, isJust)
 import Data.Set qualified as Set
 import Data.Text qualified as Text
 import Data.Time.Clock.POSIX (getPOSIXTime, utcTimeToPOSIXSeconds)
@@ -115,12 +114,16 @@ import E2E.Checkpoint.Devnet
 import E2E.Checkpoint.Scenarios
 import Lens.Micro ((&), (.~), (^.))
 import Paths_cardano_keri (getDataFileName)
-import PlutusCore.Data (Data (..))
 import Singular.CLI.FlagGroup (Signer (..))
-import Singular.Registry.LedgerProvider (Asset)
+import Singular.Reader qualified as Reader
+import Singular.Registry.ContractTable qualified as Table
+import Singular.Registry.Evidence (Evidenced (..), NoWitness)
+import Singular.Registry.LedgerProvider (Asset, OutputQuery (..), ReadFailure, Session (..))
 import Singular.Registry.StateToken (parseStateToken)
-import Singular.Registry.TxBuilder.Internal (mkInlineDatum, scriptHashBytes)
+import Singular.Registry.TrieState qualified as Trie
+import Singular.Registry.TxBuilder.Internal (scriptHashBytes)
 import Singular.State.Assemble (inlineDatumOf)
+import Singular.State.Preimage qualified as Preimage
 import Singular.State.Records (stateDatum)
 import System.Directory qualified as Dir
 import System.Environment (getEnvironment, lookupEnv, setEnv, unsetEnv)
@@ -424,7 +427,7 @@ attestedDeployJourney _startedAt socket lsq ltxs = do
             >>= either (fail . show) pure
     blueprint <- loadBlueprint blueprintPath >>= either fail pure
     -- a role that deployed nothing and holds none of the deployment's files names the registry by the state token the deploy printed and by the
-    -- pinned blueprint, and reads the rest from the chain: the identity and the ten references must be those the files hold
+    -- pinned blueprint, and reads the rest from the chain: the identity and the nine references must be those the files hold
     token <- stateTokenOfReceipt out
     access <- derivationKoiosAccess socket
     opened <- openKoios (pure []) access >>= either (fail . renderKoiosStartFailure) pure
@@ -433,9 +436,10 @@ attestedDeployJourney _startedAt socket lsq ltxs = do
         fail ("the derived release identity is not the deployed one:\n" <> show derivedIdentity <> "\n" <> show identity)
     unless (derivedRecord == record) $
         fail ("the derived reference record is not the deployed one:\n" <> show derivedRecord <> "\n" <> show record)
-    dbg ("derived from the state token alone: the release identity and all ten references, equal to the deployment's: " <> show (Files.recordTemplate derivedRecord))
+    dbg "derived from the state token alone: the release identity and all nine references, equal to the deployment's"
+    singularReadsTheRegistry opened token identity
     attested <-
-        either fail pure (deriveAttestedRegistryScripts stateTemplate terms (Rel.riSeed identity) blueprint)
+        either fail pure (deriveAttestedRegistryScripts terms (Rel.riSeed identity) blueprint)
     let policies = attestedPolicies attested
         scripts = attestedScripts attested
     factRef <- maybe (fail "the record names no fact policy") pure (Files.recordFactPolicy record)
@@ -476,7 +480,6 @@ attestedDeployJourney _startedAt socket lsq ltxs = do
             found <- withinSecs 30 (label <> ": query") (queryUTxOByTxIn provider (Set.singleton ix))
             out' <- requireJust (label <> ": the output the record names is not on the node") (Map.lookup ix found)
             pure (ix, out')
-    templateOut <- resolveOutput "template" (Files.recordTemplate record)
     applicationRef <- resolveRef "application" (Files.recordApplication record)
     stateRef <- resolveRef "state" (Files.recordState record)
     attestationRef <- resolveRef "booking attestation" (Files.recordAttestation record)
@@ -485,7 +488,6 @@ attestedDeployJourney _startedAt socket lsq ltxs = do
     let env =
             env0
                 { envWideValiditySlots = checkpointValiditySlots
-                , envTemplateOutput = Just templateOut
                 , envApplicationReference = Just applicationRef
                 , envStateReference = Just stateRef
                 , envAttestationReference = Just attestationRef
@@ -502,6 +504,14 @@ attestedDeployJourney _startedAt socket lsq ltxs = do
     delivered <-
         pollOutput (envProvider env) foldTxId [0] (holdsCheckpointToken env (inceptionDatum opening))
             >>= requireJust "the delivered checkpoint did not settle"
+    -- the registry derived again after the fold: the state it points at is the one holding the state token now, not the genesis state the fold consumed
+    (_, derivedAfterFold) <- deriveDeployment (koiosDerivationAccess opened) blueprint token >>= either (fail . renderDerivationRefusal) pure
+    let stateAfterFold = Files.recordRegistryState derivedAfterFold
+    unless (stateAfterFold /= Files.recordRegistryState record && derivedAfterFold == record{Files.recordRegistryState = stateAfterFold}) $
+        fail ("the derivation after the fold does not point at the folded state, or changed something else:\n" <> show derivedAfterFold)
+    foldedState <- withinSecs 30 "query the folded state" (queryUTxOByTxIn provider (Set.singleton (txInOfReference stateAfterFold)))
+    unless (maybe False (holdsRegistryToken env (registryName (registryIdentity env))) (Map.lookup (txInOfReference stateAfterFold) foldedState)) $
+        fail "the state the derivation points at after the fold does not hold the state token"
     (move, rotation) <-
         either (fail . show) pure $
             planAdvanceFor (Rel.riMaxEquivocators identity) bytes [reEventBytes (inceptionEvidence opening)] (envOwner env) delivered
@@ -607,10 +617,10 @@ registryDeployJourney timing startedAt socket lsq ltxs = do
     dbg ("ckeri registry deploy stderr:\n" <> err)
     unless (code == ExitSuccess) $
         fail ("ckeri registry deploy failed: " <> show code)
-    -- every transaction the command made carries a finite end: the ten identities of Singular's receipt, the bodies Singular saved under them, and
+    -- every transaction the command made carries a finite end: the nine identities of Singular's receipt, the bodies Singular saved under them, and
     -- the validity upper bound each body states (the check refuses a missing, mismatched or unbounded one: see 'validityControls')
     ends <- deploymentValidityEnds (scratch </> "state") out
-    dbg ("the ten validity ends: " <> show ends)
+    dbg ("the nine validity ends: " <> show ends)
     listing <- sort <$> Dir.listDirectory workDir
     decoysAfter <- directoryTree (workDir </> "deploy")
     unless (decoysAfter == decoysBefore) $
@@ -656,7 +666,6 @@ registryDeployJourney timing startedAt socket lsq ltxs = do
             out' <- requireJust (label <> ": the output the record names is not on the chain") (Map.lookup ix found)
             pure (ix, out')
         scriptReference label sref = resolve label (Files.scriptOutput sref)
-    templateOut <- resolve "template" (Files.recordTemplate record)
     applicationRef <- scriptReference "application" (Files.recordApplication record)
     stateRef <- scriptReference "state" (Files.recordState record)
     attestationRef <- scriptReference "booking attestation" (Files.recordAttestation record)
@@ -664,8 +673,6 @@ registryDeployJourney timing startedAt socket lsq ltxs = do
     checkpointRef <- scriptReference "checkpoint validator" (Files.recordCheckpoint record)
     configurationOut <- resolve "configuration" (Files.recordConfiguration record)
     stateOut <- resolve "registry state" (Files.recordRegistryState record)
-    unless (snd templateOut ^. datumTxOutL == mkInlineDatum (B (scriptsTemplate scripts))) $
-        fail "the template output does not hold the state template"
     forM_
         [ ("application", applicationRef, envApplicationScript env0)
         , ("state", stateRef, envStateScript env0)
@@ -676,14 +683,13 @@ registryDeployJourney timing startedAt socket lsq ltxs = do
         $ \(label, (_, out'), script) ->
             unless (out' ^. referenceScriptTxOutL == SJust script) $
                 fail (label <> ": the output the record names does not hold the script")
-    unless (holdsRegistryToken env0 (seedName (registrySeed env0)) (snd stateOut)) $
+    unless (holdsRegistryToken env0 (registryName (registryIdentity env0)) (snd stateOut)) $
         fail "the registry state output does not hold the state token"
     unless (hasAsset (applicationPolicy env0) (configurationTokenName (registryIdentity env0)) (snd configurationOut)) $
         fail "the configuration record does not hold the configuration token"
     let env =
             env0
                 { envWideValiditySlots = if timing == HostedTiming then checkpointValiditySlots else envWideValiditySlots env0
-                , envTemplateOutput = Just templateOut
                 , envApplicationReference = Just applicationRef
                 , envStateReference = Just stateRef
                 , envAttestationReference = Just attestationRef
@@ -809,7 +815,7 @@ registryDeployJourney timing startedAt socket lsq ltxs = do
 -- The installed commands book and fold
 -- ---------------------------------------------------------------------
 
-{- | The finite validity ends of the ten transactions of a deployment, from the receipt the command printed (one JSON document, the identities
+{- | The finite validity ends of the nine transactions of a deployment, from the receipt the command printed (one JSON document, the identities
 of its transactions) and the bodies Singular saved under those identities in the journal below the state root: each body must decode, be
 the transaction its identity names, and state a validity upper bound.
 -}
@@ -826,7 +832,7 @@ deploymentValidityEnds stateRoot out = do
         pure (identity, tx)
     either fail pure (validityEnds bodies)
 
--- | The ten distinct identities the receipt of a successful deployment names: every publication, the chunk-certificate policy included.
+-- | The nine distinct identities the receipt of a successful deployment names: every publication, the chunk-certificate policy included.
 receiptTransactionIds :: String -> Either String [String]
 receiptTransactionIds out = do
     value <- Bifunctor.first ("the deployment's output is not one JSON document: " <>) (eitherDecodeStrict' (B8.pack out))
@@ -838,8 +844,8 @@ receiptTransactionIds out = do
     ids <- case KeyMap.lookup "transactions" receipt of
         Just (Array xs) -> traverse (\case String s -> Right (Text.unpack s); _ -> Left "a transaction identity is not text") (toList xs)
         _ -> Left "the receipt names no transactions"
-    unless (length ids == 10 && nub ids == ids && all (\i -> length i == 64 && all (`elem` ("0123456789abcdef" :: String)) i) ids) $
-        Left ("the receipt does not name ten distinct 64-hex identities: " <> show ids)
+    unless (length ids == 9 && nub ids == ids && all (\i -> length i == 64 && all (`elem` ("0123456789abcdef" :: String)) i) ids) $
+        Left ("the receipt does not name nine distinct 64-hex identities: " <> show ids)
     Right ids
 
 -- | A saved body: hexadecimal text of a complete transaction.
@@ -862,22 +868,22 @@ validityEnds = traverse one
     identityOf tx = takeWhile (/= '#') (requestText (TxIn (txIdTx tx) (TxIx 0)))
 
 {- | The check of the validity ends, shown to refuse what it must: with the bodies of the real deployment it accepts them and refuses a receipt
-of eight identities or of repeated ones, a body under another identity, a body without an upper bound, a bound of slot zero, an undecodable body
+of seven identities or of repeated ones, a body under another identity, a body without an upper bound, a bound of slot zero, an undecodable body
 and a body that is not hexadecimal. Run before the deployment, on a transaction built here.
 -}
 validityControls :: IO ()
 validityControls = do
     let identityOf tx = takeWhile (/= '#') (requestText (TxIn (txIdTx tx) (TxIx 0)))
         bounded slot = (mkBasicTx mkBasicTxBody :: ConwayTx) & bodyTxL . vldtTxBodyL .~ ValidityInterval SNothing (SJust (SlotNo slot))
-        good = [bounded n | n <- [1 .. 10]]
+        good = [bounded n | n <- [1 .. 9]]
         named = [(identityOf tx, tx) | tx <- good]
         refuses label = either (const (pure ())) (\_ -> fail ("the validity check accepted " <> label))
         receiptOf ids = "{\"outcome\":\"success\",\"transactions\":" <> show ids <> "}"
         sameIds = map fst named
-    unless (validityEnds named == Right [1 .. 10]) $ fail "the validity check refused ten bounded bodies"
-    unless (receiptTransactionIds (receiptOf sameIds) == Right sameIds) $ fail "the receipt check refused ten distinct identities"
-    refuses "a receipt of nine identities" (receiptTransactionIds (receiptOf (take 9 sameIds)))
-    refuses "a receipt of repeated identities" (receiptTransactionIds (receiptOf (take 9 sameIds <> [sameIds !! 8])))
+    unless (validityEnds named == Right [1 .. 9]) $ fail "the validity check refused nine bounded bodies"
+    unless (receiptTransactionIds (receiptOf sameIds) == Right sameIds) $ fail "the receipt check refused nine distinct identities"
+    refuses "a receipt of eight identities" (receiptTransactionIds (receiptOf (take 8 sameIds)))
+    refuses "a receipt of repeated identities" (receiptTransactionIds (receiptOf (take 8 sameIds <> [sameIds !! 7])))
     refuses "a receipt of a failure" (receiptTransactionIds ("{\"outcome\":\"partial\",\"transactions\":" <> show sameIds <> "}"))
     refuses "two JSON documents" (receiptTransactionIds (receiptOf sameIds <> receiptOf sameIds))
     refuses "a body under another identity" (validityEnds ((fst (named !! 1), bounded 1) : drop 1 named))
@@ -921,3 +927,62 @@ stateTokenOfReceipt out = case eitherDecodeStrict' (B8.pack out) of
 requestText :: TxIn -> String
 requestText (TxIn (TxId safeHash) (TxIx index)) =
     B8.unpack (convertToBase Base16 (hashToBytes (extractHash safeHash))) <> "#" <> show index
+
+{- | Singular's own reader code over the registry the deployment created, read by asset as it reads: the locator, the configuration and the
+state. Singular's reader accepts the locator (the state script's address, the locator token alone, the seed and the application the name
+opens) and stops at the configuration, whose layout is KERI's own: it recognises only the five-term record of its reference application,
+so the answer is the configuration it cannot recognise, not a refusal of the locator. The state is recognised by Singular's recogniser,
+and the configuration by KERI's decoder. Each is shown able to fail: another application in the release makes the reader refuse the
+locator, and no state output makes it find no state.
+-}
+singularReadsTheRegistry :: KoiosOpened -> Asset -> Rel.ReleaseIdentity -> IO ()
+singularReadsTheRegistry opened (policy@(PolicyID statePolicy), name) identity = do
+    let release = Rel.riRelease identity
+        registry = Trie.RegistryIdentity (Trie.StatePolicyId (hashToBytes (scriptHashBytesOf statePolicy))) name
+        applicationHash = PolicyID (ScriptHash (fromMaybe (error "28 bytes") (hashFromBytes (Consumer.rlApplicationPolicy release))))
+        identityOf applicationBytes =
+            Table.ApplicationIdentity
+                { Table.appliedStatePolicy = Consumer.rlStatePolicy release
+                , Table.applicationPolicy = applicationBytes
+                , Table.applicationScript = Consumer.rlApplicationCredential release
+                , Table.singularReleases = []
+                , Table.applicationReleases = []
+                }
+        acquire :: (Session NoWitness IO -> IO (Either ReadFailure (Evidenced NoWitness a))) -> IO a
+        acquire read' =
+            openedAcquire opened read' >>= \case
+                Left failure -> fail ("the provider could not be read: " <> show failure)
+                Right (Left failure) -> fail ("the provider could not be read: " <> show failure)
+                Right (Right evidenced) -> pure (value evidenced)
+        holding asset = acquire (\session -> outputs session (HoldingAsset asset))
+    network <- acquire servedNetwork
+    locator <- holding (policy, Preimage.locatorTokenName registry)
+    configuration <- holding (applicationHash, Preimage.configurationTokenName registry)
+    state <- holding (policy, name)
+    let request = Reader.ReaderRequest{Reader.requestedNetwork = network, Reader.readerRegistry = registry, Reader.readerKey = BS.replicate 44 0x45}
+        observation applicationBytes =
+            Reader.ReaderObservation
+                { Reader.observedNetwork = Reader.Complete network
+                , Reader.observedRelease = Just (identityOf applicationBytes)
+                , Reader.observedActiveOutputs = Reader.Complete []
+                , Reader.observedLocator = Reader.Complete locator
+                , Reader.observedConfiguration = Reader.Complete configuration
+                , Reader.observedState = Reader.Complete state
+                , Reader.observedTrie = Reader.ReadMissing
+                }
+    case Reader.readNeutralKey request (observation (Consumer.rlApplicationPolicy release)) of
+        Reader.Unavailable Reader.ConfigurationRead Reader.ConfigurationNotRecognized -> pure ()
+        other -> fail ("Singular's reader did not accept the locator and stop at the configuration it does not recognise: " <> show other)
+    case Reader.readNeutralKey request (observation (BS.replicate 28 0x0f)) of
+        Reader.Refused (Reader.LocatorForeignApplication _ _) -> pure ()
+        other -> fail ("the control failed: another application did not make Singular's reader refuse the locator: " <> show other)
+    case state of
+        [pair] -> unless (isJustRoot (Reader.recognizeReaderState (identityOf (Consumer.rlApplicationPolicy release)) registry pair)) $ fail "Singular's reader does not recognise the registry's state"
+        other -> fail ("the registry has not exactly one state output: " <> show (length other))
+    case configuration of
+        [(_, out)] -> unless (fmap fst (inlineDatumOf out >>= configurationRecord) == Just (Rel.riApplicationParameters identity)) $ fail "KERI's decoder does not read the registry's configuration record"
+        other -> fail ("the registry has not exactly one configuration record: " <> show (length other))
+    dbg "Singular's reader accepts the registry's locator and recognises its state; KERI's decoder reads its configuration record"
+  where
+    isJustRoot = isJust
+    scriptHashBytesOf (ScriptHash h) = h

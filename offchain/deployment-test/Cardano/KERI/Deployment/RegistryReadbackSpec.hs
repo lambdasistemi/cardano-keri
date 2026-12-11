@@ -41,7 +41,6 @@ module Cardano.KERI.Deployment.RegistryReadbackSpec (
 ) where
 
 import Cardano.KERI.AID.Application (OutputReference (..), RegistrationData (..))
-import Cardano.KERI.AID.Application.StateTemplate (stateTemplate)
 import Cardano.KERI.AID.Checkpoint.Datum (CheckpointDatum (..), CheckpointDatumV2 (..), KeyMaterial (..), checkpointDatumFromData, checkpointDatumToData)
 import Cardano.KERI.AID.Checkpoint.Deposit (BondOption (..))
 import Cardano.KERI.AID.Checkpoint.Wire (advanceAttestedSpendRedeemerData, advanceSpendRedeemerData, freezeAttestedSpendRedeemerData, freezeSpendRedeemerData, topUpSpendRedeemerData)
@@ -646,5 +645,5 @@ attestedOf :: World -> IO RegistryDeployment
 attestedOf w = do
     blueprint <- getEnv "KERI_ATTESTED_BLUEPRINT" >>= loadBlueprint >>= either fail pure
     let registry = scRegistry (wScenario w)
-    attested <- either fail pure (deriveAttestedRegistryScripts stateTemplate (deploymentTerms registry) (OutputReference (BS.replicate 32 0x77) 3) blueprint)
+    attested <- either fail pure (deriveAttestedRegistryScripts (deploymentTerms registry) (OutputReference (BS.replicate 32 0x77) 3) blueprint)
     pure registry{deploymentPolicies = Just (attestedPolicies attested)}

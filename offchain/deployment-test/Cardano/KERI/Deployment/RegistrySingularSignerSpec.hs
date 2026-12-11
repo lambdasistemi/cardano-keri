@@ -120,7 +120,7 @@ mainnetRefusal = "--wallet-address " <> T.unpack mainnetPayer <> " is a main-net
 withFixture :: (Fixture -> IO a) -> IO a
 withFixture action = do
     world <- newWorld 1_000
-    blueprint <- getEnvOrFail "KERI_CHECKPOINT_BLUEPRINT"
+    blueprint <- getEnvOrFail "KERI_ATTESTED_BLUEPRINT"
     attested <- getEnvOrFail "KERI_ATTESTED_BLUEPRINT"
     withSystemTempDirectory "registry-bundle-entry" $ \scratch -> do
         let work = scratch </> "work"

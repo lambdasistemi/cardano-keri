@@ -22,7 +22,7 @@ import Cardano.KERI.Deployment.Script (
 import Cardano.KERI.Deployment.ScriptArityFixture (appliedArguments)
 import PlutusCore.Data (Data (..))
 import System.Environment (getEnv)
-import Test.Hspec (Spec, describe, it, shouldBe, shouldNotBe)
+import Test.Hspec (Spec, describe, it, shouldBe)
 
 deriveFrom :: String -> IO (Observers, FilePath)
 deriveFrom variable = do
@@ -55,13 +55,3 @@ spec = describe "the chunk-certificate policy in the deployment" $ do
         certificate <- maybe (fail "no chunk-certificate artifact") pure (observerChunkCertificate observers)
         arguments <- premintArguments "KERI_ATTESTED_BLUEPRINT" observers
         arguments `shouldBe` [B (scriptHashBytes (artifactScriptHash certificate))]
-    it "leaves the deployed generation's premint parameter-free and derives no certificate policy" $ do
-        (observers, _) <- deriveFrom "KERI_CHECKPOINT_BLUEPRINT"
-        fmap artifactName (observerChunkCertificate observers) `shouldBe` Nothing
-        arguments <- premintArguments "KERI_CHECKPOINT_BLUEPRINT" observers
-        arguments `shouldBe` []
-    it "gives the current premint another identity than the deployed generation's" $ do
-        (current, _) <- deriveFrom "KERI_ATTESTED_BLUEPRINT"
-        (deployed, _) <- deriveFrom "KERI_CHECKPOINT_BLUEPRINT"
-        artifactScriptHash (observerHashProof current)
-            `shouldNotBe` artifactScriptHash (observerHashProof deployed)

@@ -17,11 +17,11 @@ use cardano_keri/checkpoint/message.{deriveAidAssetName, qb64_aid}
 use singular_state/preimage.{RegistryIdentity, active_token_name}
 
 pub fn registry() -> RegistryIdentity {
-  RegistryIdentity { policy: cfg.state_policy, name: cfg.registry_name }
+  RegistryIdentity { policy: cfg.state_hash, name: cfg.registry_name }
 }
 
 pub fn state_policy() -> PolicyId {
-  cfg.state_policy
+  cfg.state_hash
 }
 
 /// The application policy the registry's state policy is computed from: the
@@ -41,7 +41,7 @@ pub fn active_name(digest: ByteArray) -> AssetName {
 
 /// `quantity` of the representative asset of the AID with digest `digest`.
 pub fn representative(digest: ByteArray, quantity: Int) -> Value {
-  from_asset(cfg.state_policy, active_name(digest), quantity)
+  from_asset(cfg.state_hash, active_name(digest), quantity)
 }
 
 /// The active name of the key `key` (an AID's qualified text), in the registry.
@@ -93,10 +93,10 @@ pub fn holding(
       )
     OtherRegistryName ->
       from_asset(
-        cfg.state_policy,
+        cfg.state_hash,
         active_token_name(
           RegistryIdentity {
-            policy: cfg.state_policy,
+            policy: cfg.state_hash,
             name: cfg.configuration_name,
           },
           qb64_aid(digest),

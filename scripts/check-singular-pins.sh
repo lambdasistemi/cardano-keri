@@ -220,15 +220,15 @@ self_test() {
   echo "singular $stated_haskell" > "$copy/extra/new-pin.txt"
   refused "an unlisted place" "extra/new-pin.txt"
 
-  # The relation is stated wrongly: the two groups swapped, so the aiken-lean commit is the newer one.
+  # The relation is stated wrongly: the Haskell commit is one that does not contain the aiken-lean commit (an older commit of Singular, d69ab005c, the pin before design E).
   fresh_copy swapped
-  sed -i "s/^aiken-lean .*/aiken-lean $stated_haskell/;s/^haskell .*/haskell $stated_aiken_lean/" "$copy/$statement_name"
-  # the places no longer agree with the swapped statement, so the relation is asked directly
+  sed -i "s/^haskell .*/haskell d69ab005c3b710aeebf033d3c5cd08c56feb5643/" "$copy/$statement_name"
+  # the places no longer agree with the altered statement, so the relation is asked directly
   if (check_relation "$copy" "$repository") > "$work/swapped.log" 2>&1; then
-    fail "control: the relation held for the swapped groups"
+    fail "control: the relation held for a Haskell commit that does not contain the aiken-lean commit"
   fi
-  grep -Fq 'is not an ancestor of the haskell revision' "$work/swapped.log" || fail "control: the swapped groups were refused for another reason"
-  echo "ok   control: the relation is refused for swapped groups"
+  grep -Fq 'is not an ancestor of the haskell revision' "$work/swapped.log" || fail "control: the older Haskell commit was refused for another reason"
+  echo "ok   control: the relation is refused for a Haskell commit that does not contain the aiken-lean commit"
 }
 
 repository=https://github.com/lambdasistemi/singular

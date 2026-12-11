@@ -1772,8 +1772,9 @@ theorem applyFold_of_accepted (hash : AH.Hash) (code : AH.Codec)
     simpa using conditions.1.1.1.1.1.1.1.1.2
   unfold applyFold
   rw [if_neg (by simp [nonempty])]
-  exact applyChanges_of_accepted hash code release observation observation.changes
-    observation.before.trie observation.after.trie result
+  exact applyChanges_of_accepted hash code
+    (SingularApplicationHeld.withApplication release observation.before.application) observation
+    observation.changes observation.before.trie observation.after.trie result
 
 /-! ## The registry's folds along its history -/
 
@@ -1788,10 +1789,7 @@ theorem fold_keeps_identity (hash : AH.Hash) (code : AH.Codec)
     (observation : SingularApplicationHeld.FoldObservation)
     (accepted : SingularApplicationHeld.fold .none hash code commit release observation = true) :
     observation.after.identity = observation.before.identity := by
-  have conditions := accepted
-  simp only [SingularApplicationHeld.fold, SingularApplicationHeld.Proofs.applyGuard_none,
-    Bool.and_eq_true] at conditions
-  exact SingularApplicationHeld.Proofs.token_eq _ _ conditions.1.1.1.1.1.1.1.1.1.1.1.2
+  exact (SingularApplicationHeld.Proofs.fold_identity hash code commit release observation accepted).2.1
 
 /-- Given the folds of a registry along a history; when the history is read
 without them; then it is a reachable history of the public registry model. -/
@@ -1803,15 +1801,18 @@ theorem registryFolds_reachable (hash : AH.Hash) (code : AH.Codec)
     SingularApplicationHeld.CandidateReachable hash code commit release world := by
   induction history with
   | initial outputs unique noOwnAssets => exact .initial outputs unique noOwnAssets
-  | genesis _ seed view inputs outputs registry fee donation ledger accepted created seedBinding
-      statePresent recognized emptyTrie newRegistry registries domain ih =>
-    exact .genesis ih seed view inputs outputs registry fee donation ledger accepted created
-      seedBinding statePresent recognized emptyTrie newRegistry registries domain
-  | fold _ observation ledger present accepted registries domain ih =>
-    exact .fold ih observation ledger present accepted registries domain
-  | neutral _ view inputs outputs fee donation ledger noOwnMint stateUntouched registries domain ih =>
-    exact .neutral ih view inputs outputs fee donation ledger noOwnMint stateUntouched registries
-      domain
+  | genesis _ seed application view inputs outputs registry fee donation ledger accepted
+      noStateInput created seedBinding applicationBinding statePresent configurationPresent
+      recognized emptyTrie newRegistry registries domain log ih =>
+    exact .genesis ih seed application view inputs outputs registry fee donation ledger accepted
+      noStateInput created seedBinding applicationBinding statePresent configurationPresent
+      recognized emptyTrie newRegistry registries domain log
+  | fold _ observation ledger present accepted registries domain log ih =>
+    exact .fold ih observation ledger present accepted registries domain log
+  | neutral _ view inputs outputs fee donation ledger noOwnMint noStateInput stateUntouched
+      registries domain log ih =>
+    exact .neutral ih view inputs outputs fee donation ledger noOwnMint noStateInput stateUntouched
+      registries domain log
 
 /-- Given a reachable history of the public registry model and any registry
 identity; when the registry's folds along the history are asked for; then
@@ -1824,18 +1825,21 @@ theorem reachable_has_registryFolds (hash : AH.Hash) (code : AH.Codec)
     ∃ folds, RegistryFolds hash code commit release identity world folds := by
   induction reachable with
   | initial outputs unique noOwnAssets => exact ⟨[], .initial outputs unique noOwnAssets⟩
-  | genesis _ seed view inputs outputs registry fee donation ledger accepted created seedBinding
-      statePresent recognized emptyTrie newRegistry registries domain ih =>
+  | genesis _ seed application view inputs outputs registry fee donation ledger accepted
+      noStateInput created seedBinding applicationBinding statePresent configurationPresent
+      recognized emptyTrie newRegistry registries domain log ih =>
     obtain ⟨folds, history⟩ := ih
-    exact ⟨folds, .genesis history seed view inputs outputs registry fee donation ledger accepted
-      created seedBinding statePresent recognized emptyTrie newRegistry registries domain⟩
-  | fold _ observation ledger present accepted registries domain ih =>
+    exact ⟨folds, .genesis history seed application view inputs outputs registry fee donation
+      ledger accepted noStateInput created seedBinding applicationBinding statePresent
+      configurationPresent recognized emptyTrie newRegistry registries domain log⟩
+  | fold _ observation ledger present accepted registries domain log ih =>
     obtain ⟨folds, history⟩ := ih
-    exact ⟨_, .fold history observation ledger present accepted registries domain⟩
-  | neutral _ view inputs outputs fee donation ledger noOwnMint stateUntouched registries domain ih =>
+    exact ⟨_, .fold history observation ledger present accepted registries domain log⟩
+  | neutral _ view inputs outputs fee donation ledger noOwnMint noStateInput stateUntouched
+      registries domain log ih =>
     obtain ⟨folds, history⟩ := ih
-    exact ⟨folds, .neutral history view inputs outputs fee donation ledger noOwnMint stateUntouched
-      registries domain⟩
+    exact ⟨folds, .neutral history view inputs outputs fee donation ledger noOwnMint noStateInput
+      stateUntouched registries domain log⟩
 
 /-- Given the folds of a registry along a history in whose world the registry
 does not exist; when they are read; then there are none: a registry has no
@@ -1848,14 +1852,15 @@ theorem no_folds_before_creation (hash : AH.Hash) (code : AH.Codec)
     (absent : identity ∉ world.registries.map (·.identity)) : folds = [] := by
   induction history with
   | initial => rfl
-  | genesis _ seed view inputs outputs registry fee donation ledger accepted created seedBinding
-      statePresent recognized emptyTrie newRegistry registries domain ih =>
+  | genesis _ seed application view inputs outputs registry fee donation ledger accepted
+      noStateInput created seedBinding applicationBinding statePresent configurationPresent
+      recognized emptyTrie newRegistry registries domain log ih =>
     apply ih
     intro member
     apply absent
     rw [registries, List.map_append]
     exact List.mem_append_left _ member
-  | @fold before after folds _ observation ledger present accepted registries domain ih =>
+  | @fold before after folds _ observation ledger present accepted registries domain log ih =>
     have afterIdentity := fold_keeps_identity hash code commit release observation accepted
     have same : after.registries.map (·.identity) = before.registries.map (·.identity) := by
       rw [registries, List.map_map]
@@ -1871,7 +1876,8 @@ theorem no_folds_before_creation (hash : AH.Hash) (code : AH.Codec)
       absent (List.mem_map.mpr ⟨observation.before, present, equal⟩)
     rw [if_neg other]
     exact ih absent
-  | neutral _ view inputs outputs fee donation ledger noOwnMint stateUntouched registries domain ih =>
+  | neutral _ view inputs outputs fee donation ledger noOwnMint noStateInput stateUntouched
+      registries domain log ih =>
     rw [registries] at absent
     exact ih absent
 
@@ -1891,8 +1897,9 @@ theorem registry_members_are_replayed (hash : AH.Hash) (code : AH.Codec)
   | initial =>
     intro registry member
     simp at member
-  | @genesis before after folds previous seed view inputs outputs registry fee donation ledger
-      accepted created seedBinding statePresent recognized emptyTrie newRegistry registries domain ih =>
+  | @genesis before after folds previous seed application view inputs outputs registry fee
+      donation ledger accepted noStateInput created seedBinding applicationBinding statePresent
+      configurationPresent recognized emptyTrie newRegistry registries domain log ih =>
     intro candidate member named
     rw [registries] at member
     rcases List.mem_append.mp member with old | added
@@ -1903,7 +1910,7 @@ theorem registry_members_are_replayed (hash : AH.Hash) (code : AH.Codec)
         (named ▸ newRegistry)
       rw [none, emptyTrie]
       rfl
-  | @fold before after folds previous observation ledger present accepted registries domain ih =>
+  | @fold before after folds previous observation ledger present accepted registries domain log ih =>
     intro candidate member named
     rw [registries] at member
     obtain ⟨earlier, earlierMember, same⟩ := List.mem_map.mp member
@@ -1923,7 +1930,8 @@ theorem registry_members_are_replayed (hash : AH.Hash) (code : AH.Codec)
         exact tokenId_beq_self identity
       rw [if_neg other]
       exact ih earlier earlierMember named
-  | neutral _ view inputs outputs fee donation ledger noOwnMint stateUntouched registries domain ih =>
+  | neutral _ view inputs outputs fee donation ledger noOwnMint noStateInput stateUntouched
+      registries domain log ih =>
     intro candidate member named
     rw [registries] at member
     exact ih candidate member named

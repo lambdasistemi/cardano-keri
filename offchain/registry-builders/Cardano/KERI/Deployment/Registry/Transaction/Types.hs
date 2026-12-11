@@ -29,6 +29,7 @@ module Cardano.KERI.Deployment.Registry.Transaction.Types (
     statePolicyId,
     activeTokenName,
     configurationTokenName,
+    locatorTokenName,
     singularIdentity,
     stateTokenNameOfInput,
     singularProofStep,
@@ -342,9 +343,13 @@ scriptOfProgram = scriptFromBytes "a script of the registry"
 terminationApprovalName :: RegistryIdentity -> ByteString -> ByteString
 terminationApprovalName registry key = nameBytes (Singular.approvalName (Singular.terminationPreimage key (singularIdentity registry)))
 
--- | The name of the state token of the registry created by spending the input, as Singular names it.
-stateTokenNameOfInput :: TxIn -> ByteString
-stateTokenNameOfInput = nameBytes . Singular.stateTokenName
+-- | The name of the state token of the registry created by spending the input and opened with the application, as Singular names it.
+stateTokenNameOfInput :: TxIn -> ByteString -> ByteString
+stateTokenNameOfInput seed application = nameBytes (Singular.stateTokenName seed application)
+
+-- | The name of the token of the registry's locator, as Singular names it.
+locatorTokenName :: RegistryIdentity -> ByteString
+locatorTokenName registry = nameBytes (Singular.locatorTokenName (singularIdentity registry))
 
 -- | The name of the token of the registry's configuration record, as Singular names it.
 configurationTokenName :: RegistryIdentity -> ByteString

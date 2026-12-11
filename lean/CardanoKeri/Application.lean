@@ -76,6 +76,10 @@ on one chain only. This is a declared technical boundary of the model. -/
 namespace CardanoKeri.Application
 open Singular SingularApplicationHeld
 
+/-- The address of a validator credential, with no stake credential: the address the
+checkpoint validator's holdings sit at. -/
+def checkpointAddress (credential : Nat) : Address := ⟨credential, none⟩
+
 /-- KERI's configuration record of a registry: the upstream request
 parameters and the credential of the checkpoint validator, where a fold
 delivers the registry's checkpoints. -/
@@ -109,6 +113,13 @@ structure Interpretation where
   /-- At registration and termination booking, the application mint checks the terms
   used in the transaction against the economics of the release it runs. -/
   economicsOf : CardanoKeri.ReleaseEconomicsOf
+  /-- A raw application datum is one constructor of one sum type (`HeldDatum`): it never
+  decodes both as a registration request or a live holding and as a configuration record. This
+  is the model's statement of what the datum type guarantees on chain
+  (`onchain/lib/cardano_keri/application/held.ak`), where Singular's reference application
+  recognises a record by the same datum. The record is therefore never an input that a
+  request decoder also accepts. -/
+  decodersDisjoint : ∀ raw, decode raw ≠ none → decodeConfiguration raw = none
 
 /-- The booking application is configured with the inception policy and the
 claim digest. Signature and receipt verification belong to that policy in the
@@ -131,9 +142,15 @@ structure Deployment where
 def Deployment.ofContext (c : CardanoKeri.ConsumerIdentity.Context) : Deployment :=
   ⟨c.release, c.seed⟩
 
-/-- The registry this deployment names: the state asset of its seed. -/
+/-- The registry a creation opens: the state token named from the spent seed and
+the application's own policy (`State { seed, application }`), under the one state
+script of the release. The creation action does not supply it. -/
+def openedRegistry (i : Interpretation) (release : PublishedRelease) (seed : OutRef) : TokenId :=
+  stateAsset i.hash i.code release seed release.applicationPolicy
+
+/-- The registry this deployment names: the one its seed opens with its release's application. -/
 def Deployment.registry (i : Interpretation) (d : Deployment) : TokenId :=
-  stateAsset i.hash i.code d.release d.seed
+  openedRegistry i d.release d.seed
 
 /-- The token of a registry's configuration record, under the application policy. -/
 def configurationAsset (i : Interpretation) (release : PublishedRelease) (registry : TokenId) :
@@ -143,13 +160,13 @@ def configurationAsset (i : Interpretation) (release : PublishedRelease) (regist
 /-- The registration approval KERI mints for an AID of a deployment. The
 network is not an argument: see the module note. -/
 def approval (i : Interpretation) (d : Deployment) (aid : CardanoKeri.Checkpoint.AID)
-    (address datum deposit : Nat) : TokenId :=
+    (address : Address) (datum deposit : Nat) : TokenId :=
   registrationApproval i.hash i.code d.release (d.registry i) (i.keyOf aid) address datum deposit
 
 /-- The application's operations, each naming the output it creates or the
 input it spends. -/
 inductive Action where
-  | createConfiguration (registry : TokenId) (seed : OutRef) (index : Nat)
+  | createConfiguration (seed : OutRef) (index : Nat)
   | bookRegistration (index : Nat)
   | foldRegistration (input : OutRef) (holding : Nat)
   | returnRegistration (input : OutRef)
@@ -174,15 +191,21 @@ structure Observation where
 
 /-! ## The configuration record -/
 
+/-- The configuration a datum decodes to under a given configuration decoder. -/
+def configurationDatumBy (decodeConfiguration : Nat → Option Configuration)
+    (output : ObservedOutput) : Option Configuration :=
+  match output.datum with | .application raw => decodeConfiguration raw | _ => none
+
 /-- The configuration an output's datum decodes to. -/
 def configurationDatum (i : Interpretation) (output : ObservedOutput) : Option Configuration :=
-  match output.datum with | .application raw => i.decodeConfiguration raw | _ => none
+  configurationDatumBy i.decodeConfiguration output
 
-/-- A configuration record of `registry`: at the application address, with a
-configuration datum and exactly its own token. -/
+/-- A configuration record of `registry`: at the application address with no stake
+credential, with a configuration datum and exactly its own token. -/
 def configurationShape (i : Interpretation) (release : PublishedRelease) (registry : TokenId)
     (output : ObservedOutput) : Bool :=
   output.credential == release.applicationCredential &&
+  output.stakingCredential == none &&
   (configurationDatum i output).isSome &&
   exactAssets output [(configurationAsset i release registry, 1)]
 
@@ -194,23 +217,40 @@ def configurationOf (i : Interpretation) (release : PublishedRelease) (registry 
   | some c => configurationDatum i c
   | none => none
 
+/-- A datum a request decoder reads is not a configuration record. -/
+theorem configurationDatum_none_of_decoded (i : Interpretation) {output : ObservedOutput}
+    {d : ApplicationDatum} (h : decoded i.decode output = some d) :
+    configurationDatum i output = none := by
+  cases hdat : output.datum <;> simp only [decoded, configurationDatum, configurationDatumBy, hdat] at h ⊢
+  case application raw => exact i.decodersDisjoint raw (by simp [h])
+  all_goals first | rfl | simp at h
+
 /-- A KERI registry has no retraction window. -/
 def parametersValid (p : ApplicationParameters) : Bool := p.retractTime == 0
 
-/-- The configuration record is created in the genesis transaction of a
-registry whose state policy is `state(A_keri)`: the seed is spent once, the
-state policy runs and mints the registry's state token once, and the record
-holds valid parameters. -/
-def createConfiguration (i : Interpretation) (release : PublishedRelease) (registry : TokenId)
+/-- The creations of the registry `seed` opens that a transaction carries. -/
+def creationsOf (seed : OutRef) (o : Observation) : Nat :=
+  (o.actions.filter fun a => match a with
+    | .createConfiguration s _ => decide (s = seed)
+    | _ => false).length
+
+/-- The configuration record is created in the genesis transaction of the registry
+the seed opens (`openedRegistry`): the seed is spent once, the state script runs
+and mints the registry's state token once, the configuration token is minted
+once, the transaction carries one creation for that registry, and the record holds
+valid parameters, sits at the application address with no stake credential and
+holds only that token. The registry is derived from the seed and the release's
+application, never supplied. -/
+def createConfiguration (i : Interpretation) (release : PublishedRelease)
     (seed : OutRef) (output : ObservedOutput) (o : Observation) : Bool :=
+  let registry := openedRegistry i release seed
   configurationShape i release registry output &&
   (match configurationDatum i output with | some c => parametersValid c.parameters | none => false) &&
-  registry.policy == release.statePolicy &&
-  registry.name == i.hash (i.code (.state seed)) &&
   o.assets.spent.count seed == 1 &&
   o.assets.invoked.contains release.statePolicy &&
   SingularApplicationHeld.Assets.mintQty o.assets registry == 1 &&
-  SingularApplicationHeld.Assets.mintQty o.assets (configurationAsset i release registry) == 1
+  SingularApplicationHeld.Assets.mintQty o.assets (configurationAsset i release registry) == 1 &&
+  creationsOf seed o == 1
 
 /-! ## The initial checkpoint state -/
 
@@ -288,7 +328,7 @@ def bookRegistration (i : Interpretation) (env : Env) (rp : CardanoKeri.Registry
     | some c =>
       registrationShape .none i.hash i.code release output data &&
       data.registry.policy == release.statePolicy &&
-      data.holdingAddress == c.checkpointCredential &&
+      data.holdingAddress == checkpointAddress c.checkpointCredential &&
       c.checkpointCredential != release.applicationCredential &&
       rp.Mc + rp.D ≤ data.deposit &&
       output.lovelace == requestLovelace c.parameters data &&
@@ -309,7 +349,7 @@ upstream client builds from them satisfies it (`public_holding_delivered`). -/
 def delivered (i : Interpretation) (data : RegistrationData)
     (holding : ObservedOutput) (o : Observation) : Bool :=
   let active := activeAsset i.hash i.code data.registry data.key
-  holding.credential == data.holdingAddress &&
+  holding.address == data.holdingAddress &&
   decide (holding.datum = .application data.initialDatum) &&
   holding.lovelace == data.deposit &&
   quantity holding active == 1 &&
@@ -449,8 +489,8 @@ def namedInput (o : Observation) (ref : OutRef) : Option ObservedOutput :=
 /-- One action. -/
 def action (i : Interpretation) (env : Env) (rp : CardanoKeri.Registry.Params)
     (cp : CardanoKeri.Checkpoint.Params) (release : PublishedRelease) (o : Observation) : Action → Bool
-  | .createConfiguration registry seed index => match o.outputs[index]? with
-    | some output => createConfiguration i release registry seed output o
+  | .createConfiguration seed index => match o.outputs[index]? with
+    | some output => createConfiguration i release seed output o
     | none => false
   | .bookRegistration index => match o.outputs[index]? with
     | some output => decide (i.economicsOf release = ⟨rp, cp⟩) &&
@@ -528,7 +568,7 @@ termination approval it books, the approval of the request it folds or
 returns, or the termination approval it burns. -/
 def Action.justifies (i : Interpretation) (release : PublishedRelease) (o : Observation) :
     Action → List (TokenId × Int)
-  | .createConfiguration registry _ _ => [(configurationAsset i release registry, 1)]
+  | .createConfiguration seed _ => [(configurationAsset i release (openedRegistry i release seed), 1)]
   | .bookRegistration index => match o.outputs[index]? with
     | some output => match decoded i.decode output with
       | some (.registration data) => [(registrationAsset i.hash i.code release data, 1)]
@@ -578,10 +618,22 @@ def inputsCovered (release : PublishedRelease) (o : Observation) : Bool :=
   o.inputs.all fun input => input.credential != release.applicationCredential ||
     o.actions.any fun a => decide (a.input? = some input.reference)
 
+/-- A configuration record is never spent, by any action or redeemer: no input at
+the application address carries a configuration datum. This is an explicit
+refusal, not a consequence of no action naming the input. -/
+def recordsUnspentBy (decodeConfiguration : Nat → Option Configuration)
+    (release : PublishedRelease) (o : Observation) : Bool :=
+  o.inputs.all fun input =>
+    !(input.credential == release.applicationCredential &&
+      (configurationDatumBy decodeConfiguration input).isSome)
+
+def recordsUnspent (i : Interpretation) (release : PublishedRelease) (o : Observation) : Bool :=
+  recordsUnspentBy i.decodeConfiguration release o
+
 /-- The application accepts a transaction. -/
 def accepted (i : Interpretation) (env : Env) (rp : CardanoKeri.Registry.Params)
     (cp : CardanoKeri.Checkpoint.Params) (release : PublishedRelease) (o : Observation) : Bool :=
-  inputsCovered release o && o.actions.all (action i env rp cp release o) && moneyRouted i release o &&
+  recordsUnspent i release o && inputsCovered release o && o.actions.all (action i env rp cp release o) && moneyRouted i release o &&
     mintClosed i release o && bookedOnce o
 
 /-! ## The fold the Singular client builds -/

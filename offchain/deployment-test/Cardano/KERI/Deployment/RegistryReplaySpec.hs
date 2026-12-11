@@ -163,7 +163,7 @@ spec = describe "#558 the registry's state rebuilt from the public history of it
                 let world = sceneWorld scene
                 Just (stateIn, stateOut) <- stateOutputOf world
                 let root' = registryRootOf [sceneSecondKey scene] [sceneFirstKey scene]
-                    ending = terminatingFold (seedOf world) (stateIn, stateOut) (sceneFirstRequest scene) (sceneFirstKey scene) root'
+                    ending = terminatingFold (seedOf world) (applicationPolicyOf world) (stateIn, stateOut) (sceneFirstRequest scene) (sceneFirstKey scene) root'
                 prior <- historyOf world
                 pure (scene, prior, ending, root')
         it "classifies the terminated key terminal and the other active, and rebuilds the root of both" $ do
@@ -408,7 +408,7 @@ spec = describe "#558 the registry's state rebuilt from the public history of it
             let minted = [(n, q) | tx <- bookingTxs, (n, q) <- mintedUnder appPolicy tx, q > 0]
             foldBoth scene
             -- the state token: Singular's name of the seed against the asset the deployment minted
-            singularName (Singular.stateTokenName (seedOf world)) `shouldBe` registryName registry
+            singularName (Singular.stateTokenName (seedOf world) appPolicy) `shouldBe` registryName registry
             Just (_, stateOut) <- stateOutputOf world
             heldNames (registryStatePolicy registry) stateOut `shouldBe` [(registryName registry, 1)]
             -- the active token of each key, and the approval the booking minted, against the holding the fold delivered

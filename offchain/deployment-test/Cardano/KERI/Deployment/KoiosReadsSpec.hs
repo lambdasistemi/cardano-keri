@@ -25,10 +25,9 @@ module Cardano.KERI.Deployment.KoiosReadsSpec (spec, riggedRecorded, recordedTip
 
 import Cardano.Crypto.Hash (hashFromBytes, hashToBytes)
 import Cardano.Crypto.Hash qualified as Hash
-import Cardano.KERI.Deployment.Koios.RegistryRuntime (KoiosOpened (..), acquireLatest, openProvider)
+import Cardano.KERI.Deployment.Koios.RegistryRuntime (acquireLatest, openProvider)
 import Cardano.KERI.Deployment.Koios.Runtime (
     Acquire,
-    ProviderUnreadable (..),
     SessionFailure (..),
     SessionReads (..),
     chainedOver,
@@ -42,7 +41,6 @@ import Cardano.KERI.Deployment.Registry.Chain (
     txInOfReference,
  )
 import Cardano.KERI.Deployment.Registry.Deploy (Deployed (..))
-import Cardano.KERI.Deployment.Registry.Derivation (DerivationAccess (..), koiosDerivationAccess)
 import Cardano.KERI.Deployment.Registry.Files (ReferenceRecord (..), ScriptReference (..))
 import Cardano.KERI.Deployment.Registry.Register (RegisterFailure (..), registerRegistration)
 import Cardano.KERI.Deployment.Registry.Transaction.Deploy (publishReferenceScript)
@@ -72,7 +70,7 @@ import Cardano.Ledger.Api.PParams (
     ppTxFeeFixedL,
     ppTxFeePerByteL,
  )
-import Cardano.Ledger.Api.Tx (bodyTxL, mkBasicTx, txIdTx)
+import Cardano.Ledger.Api.Tx (bodyTxL, mkBasicTx)
 import Cardano.Ledger.Api.Tx.Body (inputsTxBodyL, mkBasicTxBody, outputsTxBodyL)
 import Cardano.Ledger.Api.Tx.Out (TxOut, coinTxOutL, datumTxOutL, mkBasicTxOut, referenceScriptTxOutL, valueTxOutL)
 import Cardano.Ledger.BaseTypes (Network (..), ProtVer (..), StrictMaybe (..), TxIx (..), natVersion)
@@ -93,7 +91,7 @@ import Cardano.Node.Client.Provider (EvaluateTxResult, SlotNo (..))
 import Cardano.Slotting.EpochInfo (fixedEpochInfo)
 import Cardano.Slotting.Slot (EpochNo (..), EpochSize (..))
 import Cardano.Slotting.Time (SystemStart (..), mkSlotLength)
-import Control.Exception (IOException, try)
+import Control.Exception (try)
 import Control.Monad (forM_)
 import Control.Tracer (nullTracer)
 import Data.Aeson (Value (..), eitherDecodeStrict', encode, object, withObject, (.!=), (.:), (.:?), (.=))
@@ -158,7 +156,7 @@ import Singular.Provider.Koios.Wire (
 import Singular.Provider.Koios.Wire qualified as Wire
 import Singular.Registry.ChainedView (StagedTransaction (..))
 import Singular.Registry.Evidence (Evidenced (..), NoWitness, SessionBinding (..), SessionId (..))
-import Singular.Registry.LedgerProvider (HistoricalTransaction (..), HistoryBlock (..), HistoryStream (..), LedgerProvider (..), OutputQuery (..), Session (..), SubmitResult (..))
+import Singular.Registry.LedgerProvider (LedgerProvider (..), OutputQuery (..), Session (..), SubmitResult (..))
 import Singular.Registry.LedgerProvider qualified as Provider (HistoryFailure (..), Network (..), ReadFailure (..))
 import Singular.Registry.NetworkTime (
     NetworkTime,
@@ -189,7 +187,6 @@ spec :: Spec
 spec = describe "the Koios reads of a registry runtime" $ do
     outputsAtAddressSpec
     outputsUnderReferencesSpec
-    creationSpec
     protocolParametersSpec
     observationSpec
     subSecondSpec
@@ -352,43 +349,6 @@ exactReads chainNow = do
         acquired :: Acquire
         acquired body = modifyIORef' sessions (+ 1) >> body session
     pure (sessionReads acquired (pure 0), asked, sessions)
-
--- ---------------------------------------------------------------------
--- The creating transaction of a token
--- ---------------------------------------------------------------------
-
-creationSpec :: Spec
-creationSpec = describe "the creating transaction of a token, read through the session" $ do
-    let asset = (PolicyID (ScriptHash (fromJust (hashFromBytes (BS.replicate 28 0xaa)))), AssetName (SBS.toShort "state"))
-        created = spendingInputs [reference 0x11 0]
-        other = spendingInputs [reference 0x22 0]
-        historical tx = HistoricalTransaction{historicalId = txIdTx tx, historicalCbor = BS.empty, historicalTx = tx, spentOutputs = [], referenceOutputs = [], createdOutputs = [], scriptValid = True}
-        block height txs = HistoryBlock{blockHeight = height, blockTransactions = NE.fromList (map historical txs)}
-        accessOver history' = do
-            time <- preprodTime
-            parameters <- preprodParameters
-            world <- newAttestedWorld 1_000
-            let session = (stubSession parameters time (const (Left (Provider.BackendReadFailure "no outputs")))){history = history'}
-            pure (koiosDerivationAccess (KoiosOpened (runtimeOf noFaults world) (\body -> Right <$> body session)))
-        stream next = pure (Right (HistoryStream next))
-        -- a stream whose second block is not to be read: reading it fails the example
-        oneBlock txs _ _ = stream (pure (Right (Just (block 5 txs, HistoryStream (ioError (userError "the second block was read"))))))
-    it "is the transaction of the identifier asked in the first block, and only that block is read" $ do
-        access <- accessOver (oneBlock [other, created])
-        found <- daCreation access asset (txIdTx created)
-        fmap historicalId found `shouldBe` Just (txIdTx created)
-    it "is nothing when the first block holds no transaction of that identifier" $ do
-        access <- accessOver (oneBlock [other])
-        daCreation access asset (txIdTx created) >>= (`shouldBe` Nothing) . fmap historicalId
-    it "is nothing when the asset has no history" $ do
-        access <- accessOver (\_ _ -> stream (pure (Right Nothing)))
-        daCreation access asset (txIdTx created) >>= (`shouldBe` Nothing) . fmap historicalId
-    it "stops the run, naming the failure, when the history cannot be started" $ do
-        access <- accessOver (\_ _ -> pure (Left (Provider.HistoryReadFailure (Provider.BackendReadFailure "the history is not served"))))
-        daCreation access asset (txIdTx created) `shouldThrow` (\(ProviderUnreadable why) -> "the history is not served" `isInfixOf` why)
-    it "stops the run, naming the failure, when its first block cannot be read" $ do
-        access <- accessOver (\_ _ -> stream (pure (Left (Provider.HistoryOrderMismatch 3 2))))
-        daCreation access asset (txIdTx created) `shouldThrow` (\failure -> "HistoryOrderMismatch" `isInfixOf` show (failure :: IOException))
 
 -- ---------------------------------------------------------------------
 -- The protocol parameters

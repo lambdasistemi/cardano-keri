@@ -6,7 +6,9 @@
 
 use aiken/collection/list
 use aiken/primitive/bytearray
-use cardano/address.{Address, from_script, from_verification_key}
+use cardano/address.{
+  Address, Inline, Pointer, VerificationKey, from_script, from_verification_key,
+}
 use cardano/assets.{AssetName, PolicyId, Value, add, from_lovelace}
 use cardano/transaction.{
   Datum, InlineDatum, Input, NoDatum, Output, OutputReference, Transaction,
@@ -27,12 +29,14 @@ pub type Deployment {
   configuration_name: AssetName,
 }
 
-/// KERI's application of the Lean scenario and its own registry.
+/// KERI's application of the Lean scenario and the registry the seed opens
+/// with it: the state token of the release's state script, named from the seed
+/// and the application.
 pub fn keri() -> Deployment {
   Deployment {
     application: vectors.application_policy,
     registry: RegistryIdentity {
-      policy: vectors.state_policy,
+      policy: vectors.state_hash,
       name: vectors.registry_name,
     },
     seed: vectors.seed,
@@ -41,28 +45,28 @@ pub fn keri() -> Deployment {
 }
 
 /// The same scenario for another application: its own application policy and
-/// the state policy of its own registry.
+/// the registry the same seed opens with it.
 pub fn other_application() -> Deployment {
   Deployment {
     application: vectors.foreign_application_policy,
     registry: RegistryIdentity {
-      policy: vectors.foreign_state_policy,
-      name: vectors.registry_name,
+      policy: vectors.state_hash,
+      name: vectors.foreign_registry_name,
     },
     seed: vectors.seed,
     configuration_name: vectors.foreign_configuration_name,
   }
 }
 
-/// A registry that is not KERI's: the registry of `singular_state` applied to
-/// another application, with its configuration record created under KERI's
+/// A registry that is not KERI's: the registry the seed opens with another
+/// application, with its configuration record created under KERI's
 /// application. Everything else about the transaction is perfect.
 pub fn foreign_registry() -> Deployment {
   Deployment {
     application: vectors.application_policy,
     registry: RegistryIdentity {
-      policy: vectors.foreign_state_policy,
-      name: vectors.registry_name,
+      policy: vectors.state_hash,
+      name: vectors.foreign_registry_name,
     },
     seed: vectors.seed,
     configuration_name: vectors.foreign_configuration_name,
@@ -160,24 +164,6 @@ pub fn record_of(
   )
 }
 
-/// The output a deployment publishes the state script's template at: any
-/// address, the template in its inline datum; the application authenticates it by
-/// its hash.
-pub fn template_input(template: ByteArray) -> Input {
-  Input {
-    output_reference: OutputReference {
-      transaction_id: #"7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e",
-      output_index: 0,
-    },
-    output: Output {
-      address: key_address(),
-      value: from_lovelace(2_000_000),
-      datum: InlineDatum(template),
-      reference_script: None,
-    },
-  }
-}
-
 /// The perfect genesis transaction of a deployment: the seed is spent once,
 /// the state token is minted once, the configuration token is minted once, and
 /// the record sits at the application address.
@@ -196,9 +182,52 @@ pub fn genesis(deployment: Deployment) -> Transaction {
 }
 
 pub fn creation(deployment: Deployment, output_index: Int) -> Action {
-  CreateConfiguration {
-    registry: deployment.registry,
-    seed: deployment.seed,
-    output_index,
+  CreateConfiguration { seed: deployment.seed, output_index }
+}
+
+/// A stake credential, as a record that carries one would have.
+pub fn stake_key() -> Address {
+  Address {
+    payment_credential: VerificationKey(
+      #"0102030405060708090a0b0c0d0e0f101112131415161718191a1b1c",
+    ),
+    stake_credential: Some(
+      Inline(
+        VerificationKey(
+          #"1d1e1f202122232425262728292a2b2c2d2e2f303132333435363738",
+        ),
+      ),
+    ),
   }
+}
+
+/// The configuration record of a deployment, with a stake credential in its address.
+pub fn staked_record(deployment: Deployment) -> Output {
+  let unstaked = record_of(deployment, parameters())
+  Output {
+    ..unstaked,
+    address: Address {
+      ..application_address(deployment.application),
+      stake_credential: stake_key().stake_credential,
+    },
+  }
+}
+
+/// The same, with a pointer stake credential.
+pub fn staked_record_by_pointer(deployment: Deployment) -> Output {
+  let unstaked = record_of(deployment, parameters())
+  Output {
+    ..unstaked,
+    address: Address {
+      ..application_address(deployment.application),
+      stake_credential: Some(
+        Pointer { slot_number: 1, transaction_index: 2, certificate_index: 3 },
+      ),
+    },
+  }
+}
+
+/// The perfect genesis of the deployment with its record replaced.
+pub fn with_record(output: Output) -> Transaction {
+  Transaction { ..genesis(keri()), outputs: [output] }
 }

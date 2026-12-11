@@ -17,6 +17,7 @@ use cardano_keri/consumer_identity_bytes as bytes
 /// `aidOfCesr` of the qualified CESR text, whose UTF-8 bytes are `key`.
 pub type IdentityVector {
   state_policy: ByteArray,
+  application_policy: ByteArray,
   seed: OutputReference,
   aid: Int,
   state_preimage: ByteArray,
@@ -27,13 +28,14 @@ pub type IdentityVector {
   asset: Token,
 }
 
-/// The relying contract's fixed context for a vector: the state policy, the
-/// seed and the AID. The other release fields do not take part in naming.
+/// The relying contract's fixed context for a vector: the application policy,
+/// the state policy, the seed and the AID. The other release fields do not
+/// take part in naming.
 pub fn context_of(v: IdentityVector) -> Context {
   Context {
     network: 0,
     release: PublishedRelease {
-      application_policy: #"cccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+      application_policy: v.application_policy,
       application_credential: Script(
         #"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
       ),
@@ -48,9 +50,9 @@ pub fn context_of(v: IdentityVector) -> Context {
   }
 }
 
-/// `code (State seed)` is the vector's state preimage.
+/// `code (State seed application)` is the vector's state preimage.
 pub fn state_preimage_ok(v: IdentityVector) -> Bool {
-  bytes.code(StatePreimage { seed: v.seed }) == v.state_preimage
+  bytes.code(StatePreimage { seed: v.seed, application: v.application_policy }) == v.state_preimage
 }
 
 /// The registry name is the hash of the state preimage, alone and as the

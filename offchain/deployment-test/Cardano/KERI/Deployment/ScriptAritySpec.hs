@@ -8,7 +8,7 @@ Description : #254 S254-R permanent deployment arity and version-remnant control
 Every artifact the deployment derivation publishes must apply exactly the
 arguments its blueprint entry declares.  This module is the permanent control
 for that class, written for the defect recorded in A-007: the combined register
-declared eight applied parameters while @deriveV1Scripts@ applied nine, so the
+declared eight applied parameters while @releaseScripts@ applied nine, so the
 ninth argument occupied the slot the ledger fills with the script context and
 the derived hash, policy id and address were identities of a program that could
 not settle a transaction.
@@ -43,21 +43,21 @@ import Cardano.KERI.Deployment.AdvanceAttestationScripts (
     deriveAdvanceAttestation,
     deriveAttestedCheckpoint,
  )
-import Cardano.KERI.Deployment.RegistryFixture (fixtureApplicationPolicy, fixtureRegistry)
-import Cardano.KERI.Deployment.Script (Observers (..), ScriptArtifact (..), deployedCheckpointTerms, deriveBoardScript, deriveObserverScripts, deriveV1Scripts, extractCompiledCodeExact, loadBlueprint, mkAppliedArtifact, v1CheckpointVersion)
+import Cardano.KERI.Deployment.RegistryFixture (fixtureApplicationPolicy, fixtureRegistry, releaseScripts)
+import Cardano.KERI.Deployment.Script (Observers (..), ScriptArtifact (..), deployedCheckpointTerms, deriveBoardScript, deriveObserverScripts, extractCompiledCodeExact, loadBlueprint, mkAppliedArtifact, scriptHashBytes, v1CheckpointVersion)
 import Cardano.KERI.Deployment.ScriptArityFixture
 import Data.Aeson qualified as Aeson
 import Data.Aeson.KeyMap qualified as KeyMap
 import Data.ByteString qualified as BS
 import Data.ByteString.Lazy qualified as BSL
 import Data.ByteString.Short qualified as SBS
+import Data.Either (fromRight)
 import Data.Foldable (toList)
 import Data.List (nub)
 import Data.Map.Strict qualified as Map
 import Data.Text (Text)
 import Data.Text qualified as T
 import PlutusCore.Data (Data (..))
-import Singular.Registry.TxBuilder.Internal (scriptHashBytes)
 import System.Environment (getEnv)
 import System.IO (hClose)
 import System.IO.Temp (withSystemTempFile)
@@ -79,7 +79,7 @@ spec = do
     attestedGenerationSpec
 
 {- | The attested generation of the pinned pre-joint-witness build
-(@KERI_HISTORICAL_ATTESTED_BLUEPRINT@), beside the deployed generation's historical
+(@KERI_ATTESTED_BLUEPRINT@), beside the deployed generation's historical
 inventory above, which is unchanged. The census over the current build holds the
 historical classification and the two policies of the two-policy advance, each
 bound by the production derivation: what the derivation applied is recovered from
@@ -91,14 +91,14 @@ attestedGenerationSpec :: Spec
 attestedGenerationSpec =
     describe "S576 attested generation arity" $ do
         it "s576_every_attested_group_is_classified_and_bound" $ do
-            path <- getEnv "KERI_HISTORICAL_ATTESTED_BLUEPRINT"
+            path <- getEnv "KERI_ATTESTED_BLUEPRINT"
             bytes <- BS.readFile path
             value <- either fail pure (Aeson.eitherDecodeStrict' bytes)
             titles <- either fail pure (validatorTitles value)
             declared <- either fail pure (declaredParameters value)
             programs <- either fail pure (compiledPrograms value)
             blueprint <- loadBlueprint path >>= either fail pure
-            let classified = map fst groupBoundaries <> map fst attestedGroups
+            let classified = map fst groupBoundaries
                 declaredFor' group =
                     case [length ps | (title, ps) <- Map.toList declared, validatorOf title == group] of
                         (n : _) -> n
@@ -144,13 +144,6 @@ attestedGenerationSpec =
             take 1 (drop 2 checkpointArguments)
                 `shouldNotBe` [B (scriptHashBytes (artifactScriptHash (observerAdvance observers)))]
 
--- | The groups of the attested generation that the historical inventory does not hold.
-attestedGroups :: [(Text, ())]
-attestedGroups =
-    [ ("event_attestation.event_attestation", ())
-    , ("advance_attestation.advance_attestation", ())
-    ]
-
 registerAritySpec :: Spec
 registerAritySpec = beforeAll withFixture $
     describe "S254-R register deployment arity" $ do
@@ -186,7 +179,7 @@ registerAritySpec = beforeAll withFixture $
                 -- program is applied somewhere else would keep an unchecked
                 -- deployment identity out of every control above.
                 let rawTitles = fixtureTitles fixture
-                    classified = projectedInventory
+                    classified = fromRight projectedInventory (inventoryOf rawTitles)
                 -- Set equality both ways, over the RAW title list: a new group
                 -- in the blueprint is unclassified and fails, a classification
                 -- whose group has gone is stale and fails, and a duplicated
@@ -226,7 +219,7 @@ registerAritySpec = beforeAll withFixture $
                                 == group
                             ]
                                 `shouldBe` []
-                    | (group, boundary) <- boundariesOf projectedInventory
+                    | (group, boundary) <- boundariesOf classified
                     ]
 
         it "s254_r_declared_arity_mutant_rejects" $ \fixture -> do
@@ -257,7 +250,7 @@ registerAritySpec = beforeAll withFixture $
             -- The production leg.  The blueprint declaration is left exactly
             -- as the live toolchain produced it; only the application plan is
             -- mutated, and it is routed through the same constructor
-            -- `deriveV1Scripts` publishes every artifact through.  A parallel
+            -- `releaseScripts` publishes every artifact through.  A parallel
             -- test-only applier would prove nothing about what ships.
             validator <- blueprintValidator fixture registerTitle
             let publish plan =
@@ -326,7 +319,7 @@ boardTargetApplicationSpec :: Spec
 boardTargetApplicationSpec =
     describe "S254-2 target board application" $
         it "s254_2_board_target_applies_frozen_predecessor_policy" $ do
-            path <- getEnv "KERI_CHECKPOINT_BLUEPRINT"
+            path <- getEnv "KERI_ATTESTED_BLUEPRINT"
             blueprint <- loadBlueprint path >>= either fail pure
             raw <-
                 maybe
@@ -467,7 +460,7 @@ reDerive ::
 reDerive fixture mutate =
     withMutatedBlueprint fixture mutate $ \path -> do
         blueprint <- loadBlueprint path
-        pure (blueprint >>= deriveV1Scripts fixtureRegistry fixtureApplicationPolicy)
+        pure (blueprint >>= releaseScripts fixtureRegistry fixtureApplicationPolicy)
 
 -- | The register's declared parameter count after a mutation.
 declaredCountAfter ::

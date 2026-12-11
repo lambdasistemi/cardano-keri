@@ -17,7 +17,7 @@
 # refused: a check that cannot fail proves nothing.
 set -euo pipefail
 
-rows=37
+rows=27
 
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 page=${1:-$root/docs/architecture/registry-identities.md}
@@ -100,7 +100,7 @@ awk '
 cmp -s "$page" "$work/c-char.md" && { echo "character control left the page as it was" >&2; exit 1; }
 refused "one character of a stated hash" "$work/c-char.md" "$derived"
 
-# a stale value of each kind of row of the attested generation: a policy identifier, the checkpoint
+# a stale value of each kind of row of the registry: a policy identifier, the checkpoint
 # validator's hash and the applied sizes, each changed on a copy of the page
 stale_row() {
   local label=$1 out=$2
@@ -119,19 +119,19 @@ stale_row() {
   return 0
 }
 for label in \
-  "Attested booking attestation policy hash" "Attested booking attestation program bytes" \
-  "Attested application script hash" "Attested application program bytes" \
-  "Attested state script hash" "Attested state script program bytes" \
-  "Attested reference registry name" \
-  "Attested fact policy hash" "Attested fact policy program bytes" \
-  "Attested change policy hash" "Attested change policy program bytes" \
-  "Attested checkpoint validator script hash" "Attested checkpoint validator program bytes"; do
+  "Booking attestation policy hash" "Booking attestation program bytes" \
+  "Application script hash" "Application program bytes" \
+  "State script hash" "State script program bytes" \
+  "Reference registry name" \
+  "Fact policy hash" "Fact policy program bytes" \
+  "Change policy hash" "Change policy program bytes" \
+  "Checkpoint validator script hash" "Checkpoint validator program bytes"; do
   stale_row "$label" "$work/c-stale.md"
   refused "a stale '$label'" "$work/c-stale.md" "$derived"
 done
-# the derived side moved while the page did not: the page is stale against the attested derivation
-sed 's/^\(Attested change policy hash\)|.*/\1|0000000000000000000000000000000000000000000000000000000000/' "$derived" > "$work/d-attested.txt"
-refused "an attested derived value that moved" "$page" "$work/d-attested.txt"
+# the derived side moved while the page did not: the page is stale against the derivation
+sed 's/^\(Change policy hash\)|.*/\1|0000000000000000000000000000000000000000000000000000000000/' "$derived" > "$work/d-moved.txt"
+refused "a derived value that moved" "$page" "$work/d-moved.txt"
 
 # a stated row deleted
 grep -v '^| State script hash |' "$page" > "$work/c-deleted.md"

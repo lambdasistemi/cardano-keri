@@ -29,8 +29,12 @@ thing, for each of the three programs:
 -}
 module Cardano.KERI.Deployment.AdvanceAttestationBoundarySpec (spec) where
 
-import Cardano.KERI.AID.Application (ApplicationParameters (..), Credential (..), OutputReference (..), RegistryIdentity (..))
-import Cardano.KERI.AID.Application.StateTemplate (stateTemplate)
+import Cardano.KERI.AID.Application (
+    ApplicationParameters (..),
+    Credential (..),
+    OutputReference (..),
+    RegistryIdentity (..),
+ )
 import Cardano.KERI.AID.Checkpoint.AdvanceAttestation (
     advanceAttestationName,
     changeBurnData,
@@ -47,8 +51,6 @@ import Cardano.KERI.AID.Checkpoint.Wire (
  )
 import Cardano.KERI.Deployment.AdvanceAttestationScripts (
     AdvanceAttestation (..),
-    deriveAdvanceAttestation,
-    deriveAttestedCheckpoint,
  )
 import Cardano.KERI.Deployment.AdvanceVectors (
     Seeds (..),
@@ -73,23 +75,24 @@ import Cardano.KERI.Deployment.LedgerContext (
     value,
  )
 import Cardano.KERI.Deployment.Registry (
+    AttestedRegistry (..),
     RegistryScripts (..),
     RegistryTerms (..),
-    deriveRegistryScripts,
+    deriveAttestedRegistryScripts,
  )
 import Cardano.KERI.Deployment.Registry.Transaction.Types (activeTokenName)
-import Cardano.KERI.Deployment.RegistryFixture (fixtureApplicationPolicy, fixtureRegistry)
-import Cardano.KERI.Deployment.Script (CheckpointTerms (..), ScriptArtifact (..), attestedBlueprintRefusal, blueprintIsAttested, deriveV1Scripts, loadBlueprint)
-import Crypto.Hash (Digest, SHA256, hash)
+import Cardano.KERI.Deployment.Script (
+    CheckpointTerms (..),
+    ScriptArtifact (..),
+    loadBlueprint,
+ )
 import Data.Aeson (Value (..), eitherDecodeFileStrict)
 import Data.ByteArray.Encoding (Base (Base16), convertToBase)
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
 import Data.ByteString.Short qualified as SBS
-import Data.Either (isRight)
-import Data.Foldable (for_, toList)
-import Data.List (sort)
-import Data.Maybe (fromMaybe, isJust, isNothing)
+import Data.Foldable (for_)
+import Data.Maybe (fromMaybe, isJust)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
@@ -133,47 +136,29 @@ data World = World
     , worldCheckpoint :: ScriptArtifact
     }
 
-{- | The registry, its application and the observers come from the deployed
-generation's blueprint (@KERI_CHECKPOINT_BLUEPRINT@); the two policies and the
-checkpoint that requires their attestation from the pinned pre-joint-witness build
-(@KERI_HISTORICAL_ATTESTED_BLUEPRINT@). The programs the registry's identity depends on are
-the same in both builds (see the examples of the two generations).
+{- | The registry, its application and observers, the two policies and the checkpoint that requires their attestation, all
+from the current blueprint (@KERI_ATTESTED_BLUEPRINT@).
 -}
 world :: IO World
 world = do
-    deployed <- getEnv "KERI_CHECKPOINT_BLUEPRINT" >>= loadBlueprint >>= either fail pure
-    blueprint <- getEnv "KERI_HISTORICAL_ATTESTED_BLUEPRINT" >>= loadBlueprint >>= either fail pure
-    scripts <-
+    blueprint <- getEnv "KERI_ATTESTED_BLUEPRINT" >>= loadBlueprint >>= either fail pure
+    attested <-
         either
             fail
             pure
-            ( deriveRegistryScripts
-                stateTemplate
+            ( deriveAttestedRegistryScripts
                 terms
                 (OutputReference (BS.replicate 32 0x77) 0)
-                deployed
-            )
-    attestation <- either fail pure (deriveAdvanceAttestation blueprint)
-    checkpoint <-
-        either
-            fail
-            pure
-            ( deriveAttestedCheckpoint
-                (registryCheckpointTerms terms)
-                (scriptsRegistry scripts)
-                (hashOf (scriptsApplication scripts))
-                attestation
-                (scriptsObservers scripts)
                 blueprint
             )
     vector <- loadVector
     pure
         World
             { worldVector = vector
-            , worldRegistry = scriptsRegistry scripts
-            , worldFact = attestationFact attestation
-            , worldChange = attestationChange attestation
-            , worldCheckpoint = checkpoint
+            , worldRegistry = scriptsRegistry (attestedScripts attested)
+            , worldFact = attestationFact (attestedPolicies attested)
+            , worldChange = attestationChange (attestedPolicies attested)
+            , worldCheckpoint = scriptsCheckpoint (attestedScripts attested)
             }
 
 hashOf :: ScriptArtifact -> ByteString
@@ -382,19 +367,6 @@ unsigned fact = case fact of
     dropFirst (List (_ : xs)) = List xs
     dropFirst other = other
 
--- | The titles of a blueprint's validators with their compiled code.
-validatorCodes :: FilePath -> IO [(Text, Maybe Text)]
-validatorCodes path = do
-    top <- eitherDecodeFileStrict path >>= either fail pure
-    entries <- either fail pure (field "validators" top >>= asArray)
-    either fail pure (traverse entry entries)
-  where
-    asArray (Array xs) = Right (toList xs)
-    asArray _ = Left "not an array"
-    entry v = do
-        title <- field "title" v >>= asText
-        pure (title, either (const Nothing) Just (field "compiledCode" v >>= asText))
-
 -- ---------------------------------------------------------------------------
 -- The names and the redeemers, against the independent generator
 -- ---------------------------------------------------------------------------
@@ -560,70 +532,11 @@ mintBoth a b claimsA claimsB =
 
 spec :: Spec
 spec = describe "the two-policy advance, as the ledger evaluates it" $ do
-    describe "the two generations" $ do
-        it "tells the attested blueprint from the deployed generation's, and the observer-era derivations refuse the attested one" $ do
-            deployed <- getEnv "KERI_CHECKPOINT_BLUEPRINT" >>= loadBlueprint >>= either fail pure
-            attested <- getEnv "KERI_HISTORICAL_ATTESTED_BLUEPRINT" >>= loadBlueprint >>= either fail pure
-            blueprintIsAttested deployed `shouldBe` False
-            blueprintIsAttested attested `shouldBe` True
-            let registry = deriveRegistryScripts stateTemplate terms (OutputReference (BS.replicate 32 0x77) 0)
-            -- the controls: the deployed generation derives, by the same functions
-            deriveV1Scripts fixtureRegistry fixtureApplicationPolicy deployed `shouldSatisfy` isRight
-            registry deployed `shouldSatisfy` isRight
-            -- the attested blueprint reaches neither the registry derivation (the path
-            -- the registry deployment and the command line publish through) nor the
-            -- historical publication inventory
-            deriveV1Scripts fixtureRegistry fixtureApplicationPolicy attested `shouldBe` Left attestedBlueprintRefusal
-            registry attested `shouldBe` Left attestedBlueprintRefusal
-        it "binds the deployed generation's blueprint to the build recorded in its README" $ do
-            path <- getEnv "KERI_CHECKPOINT_BLUEPRINT"
-            bytes <- BS.readFile path
-            show (hash bytes :: Digest SHA256)
-                `shouldBe` "3f3203b1338ef778ed4418f78d30f59c39618dd3de631c57cd507873518a6436"
-        it "each is the set of programs its own sources compile to: the programs the reader changes are those recorded, and none is asked to equal the other generation's" $ do
-            deployed <- getEnv "KERI_CHECKPOINT_BLUEPRINT" >>= validatorCodes
-            attested <- getEnv "KERI_HISTORICAL_ATTESTED_BLUEPRINT" >>= validatorCodes
-            -- the booking attestation, the application, the hash proof and the four observers read the datum with the reader, and
-            -- the checkpoint is the attested one
-            sort [title | (title, code) <- attested, Just code' <- [lookup title deployed], code /= code']
-                `shouldBe` [ "booking_attestation.booking_attestation.else"
-                           , "booking_attestation.booking_attestation.mint"
-                           , "checkpoint_observer.observer_advance.else"
-                           , "checkpoint_observer.observer_advance.publish"
-                           , "checkpoint_observer.observer_advance.withdraw"
-                           , "checkpoint_observer.observer_enforcement.else"
-                           , "checkpoint_observer.observer_enforcement.publish"
-                           , "checkpoint_observer.observer_enforcement.withdraw"
-                           , "checkpoint_observer.observer_entitlement.else"
-                           , "checkpoint_observer.observer_entitlement.publish"
-                           , "checkpoint_observer.observer_entitlement.withdraw"
-                           , "checkpoint_observer.observer_lifecycle.else"
-                           , "checkpoint_observer.observer_lifecycle.publish"
-                           , "checkpoint_observer.observer_lifecycle.withdraw"
-                           , "checkpoint_register.checkpoint_register.else"
-                           , "checkpoint_register.checkpoint_register.spend"
-                           , "hash_proof.hash_proof.else"
-                           , "hash_proof.hash_proof.mint"
-                           , "keri_application.keri_application.else"
-                           , "keri_application.keri_application.mint"
-                           , "keri_application.keri_application.spend"
-                           ]
-            -- the deployed blueprint holds a projection of its sources: the programs of whole modules it leaves out are
-            -- neither compared nor counted; every other program the attested blueprint adds is one of the two policies
-            let moduleOf = T.takeWhile (/= '.')
-                deployedModules = map (moduleOf . fst) deployed
-                added = [title | (title, _) <- attested, isNothing (lookup title deployed), moduleOf title `elem` deployedModules || "_attestation." `T.isInfixOf` title]
-            sort added
-                `shouldBe` [ "advance_attestation.advance_attestation.else"
-                           , "advance_attestation.advance_attestation.mint"
-                           , "event_attestation.event_attestation.else"
-                           , "event_attestation.event_attestation.mint"
-                           ]
-            [title | (title, _) <- deployed, isNothing (lookup title attested)] `shouldBe` []
+    describe "the programs" $ do
         it "applies to programs of the measured sizes" $ do
             w <- world
             let size = SBS.length . artifactProgram
-            (size (worldFact w), size (worldChange w), size (worldCheckpoint w)) `shouldBe` (11_461, 13_869, 10_453)
+            (size (worldFact w), size (worldChange w), size (worldCheckpoint w)) `shouldBe` (11_461, 13_403, 10_453)
     describe "the names and the redeemers" $ do
         it "name a signed fact of exactly the nine-field record and no other shape" $ do
             v <- loadVector

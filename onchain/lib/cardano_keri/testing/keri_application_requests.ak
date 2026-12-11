@@ -48,7 +48,7 @@ pub fn application() -> PolicyId {
 }
 
 pub fn registry() -> RegistryIdentity {
-  RegistryIdentity { policy: cfg.state_policy, name: cfg.registry_name }
+  RegistryIdentity { policy: cfg.state_hash, name: cfg.registry_name }
 }
 
 pub fn foreign_registry() -> RegistryIdentity {

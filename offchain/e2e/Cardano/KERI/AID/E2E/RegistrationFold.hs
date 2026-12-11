@@ -22,7 +22,7 @@ module Cardano.KERI.AID.E2E.RegistrationFold (
     registryProof,
 ) where
 
-import Cardano.KERI.AID.Application (ApplicationParameters (..), OutputReference, RegistrationData (..), SpendAction (..), spendActionData)
+import Cardano.KERI.AID.Application (ApplicationParameters (..), OutputReference, RegistrationData (..), RegistryIdentity (..), SpendAction (..), spendActionData)
 import Cardano.KERI.AID.E2E.FoldGuard (FoldRefusal (..), foldRefusal)
 import Cardano.KERI.AID.E2E.MpfProof (prove)
 import Cardano.KERI.AID.E2E.MpfTrie qualified as Trie
@@ -39,7 +39,7 @@ import Cardano.KERI.Deployment.Registry.Transaction.Balance (
     tokenValue,
  )
 import Cardano.KERI.Deployment.Registry.Transaction.Registration (approval, deliveredHolding)
-import Cardano.KERI.Deployment.Registry.Transaction.Types (Budgets, BuiltTransaction, Payer (..), RegistryDeployment (..), RegistryReferences (..), RegistryTransactionError, ValidityPlan (..), activeTokenName, applicationPolicyId, parametersOf, registryOf, seedOf, singularProofStep, stateAddress, statePolicyId, validityOf)
+import Cardano.KERI.Deployment.Registry.Transaction.Types (Budgets, BuiltTransaction, Payer (..), RegistryDeployment (..), RegistryReferences (..), RegistryTransactionError, ValidityPlan (..), activeTokenName, applicationHash, applicationPolicyId, parametersOf, registryOf, seedOf, singularProofStep, stateAddress, statePolicyId, validityOf)
 import Cardano.Ledger.Alonzo.Scripts (AsIx (..))
 import Cardano.Ledger.Alonzo.TxBody (scriptIntegrityHashTxBodyL)
 import Cardano.Ledger.Alonzo.TxWits (TxDats (..))
@@ -66,7 +66,7 @@ import Data.ByteString (ByteString)
 import Data.Set qualified as Set
 import Lens.Micro ((&), (.~), (^.))
 import PlutusCore.Data (Data (..))
-import Singular.Registry.TxBuilder.Internal (emptyRoot, leafActive, leafTerminal, mkInlineDatum)
+import Singular.Registry.TxBuilder.Internal (emptyRoot, leafActive, leafTerminal, mkInlineDatum, scriptHashBytes)
 import Singular.Registry.Types qualified as Singular
 import Singular.State.Assemble (inlineDatumOf)
 import Singular.State.Records (Change (..), foldRedeemer, foldedRedeemer, stateDatum)
@@ -125,7 +125,7 @@ foldRegistration parameters deployment references plan budgets = do
             (stateAddress deployment)
             ( MaryValue
                 (stateOutBefore ^. coinTxOutL)
-                (tokenValue (statePolicyId deployment) (seedName (seedOf deployment)) 1)
+                (tokenValue (statePolicyId deployment) (registryName (registryOf deployment)) 1)
             )
             & datumTxOutL .~ mkInlineDatum (stateDatum newRoot)
     cost = registrationCost (parametersOf deployment)
@@ -152,6 +152,7 @@ foldRegistration parameters deployment references plan budgets = do
                     ( ConwaySpending (AsIx (spendingIndex stateIn inputs))
                     , foldRedeemer
                         (seedTxIn (seedOf deployment))
+                        (scriptHashBytes (applicationHash deployment))
                         [ Register
                             { changeRequest = requestIn
                             , changeKey = key
@@ -229,10 +230,8 @@ registryProof registered terminated key =
                 <> [(held, leafTerminal) | held <- terminated]
             )
 
--- | The name of the state token of the registry a seed creates, for a seed known to be an output.
-seedName :: OutputReference -> ByteString
-seedName seed = either (error . ("the seed of the registry: " <>)) id (Registry.stateTokenName seed)
-
--- | The input a seed names, for a seed known to be an output.
+{- | The name of the state token of the registry a seed creates, for a seed known to be an output.
+| The input a seed names, for a seed known to be an output.
+-}
 seedTxIn :: OutputReference -> TxIn
 seedTxIn seed = either (error . ("the seed of the registry: " <>)) id (Registry.seedInput seed)

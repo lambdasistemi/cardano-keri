@@ -16,10 +16,15 @@ const money=c=>{
  equal(f.outputs.map(x=>x.lovelace),e.outputs.map(x=>x.output.lovelace))&&equal(f.interval,t.validity)&&equal(f.fee,t.fee)&&equal(f.donation,t.donation);
 };
 const genesis=c=>{
- const q=cell(c,'positive-anchor').query,b=c.registrationFold.before;
- return equal(b.seed,q.context.seed)&&equal(c.genesis.spent,[q.context.seed])&&
- equal(c.genesis.mint,[[b.identity,1]])&&equal(c.genesis.invoked,[q.context.release.statePolicy])&&
- c.genesisOutputs.length===1&&equal(c.genesisOutputs[0],b.state)&&b.trie.length===0;
+ const q=cell(c,'positive-anchor').query,b=c.registrationFold.before,g=c.genesis,o=c.genesisOutputs,rel=q.context.release;
+ // Design E: the one state-script mint is the state token and the locator; the configuration token is minted once;
+ // the locator sits alone at the state script, unstaked, recording the seed and the application.
+ return equal(b.seed,q.context.seed)&&b.application===rel.applicationPolicy&&equal(g.spent,[q.context.seed])&&
+ g.mint.length===3&&equal(g.mint[0],[b.identity,1])&&g.mint.every(([,n])=>n===1)&&g.mint[1][0].policy===rel.statePolicy&&g.mint[2][0].policy===rel.applicationPolicy&&
+ equal(g.invoked,[rel.statePolicy,rel.applicationPolicy])&&
+ o.length===3&&equal(o[0],b.state)&&o[1].credential===rel.statePolicy&&o[1].stakingCredential===null&&
+ equal(o[1].datum,{locator:{seed:q.context.seed,application:rel.applicationPolicy}})&&equal(o[1].assets,[[g.mint[1][0],1]])&&
+ equal(o[2].assets,[[g.mint[2][0],1]])&&b.trie.length===0;
 };
 const origin=c=>c.journey.every(f=>equal(f.system.aids[0].origin,c.journey[0].system.aids[0].origin));
 const registration=c=>{
@@ -50,6 +55,7 @@ add('CI12','retained_custody_refused',c=>refused(c,'termination-pending'),flip('
 add('CI13','different_encoded_keys_distinct',c=>!equal(cell(c,'other-aid-token').query.holding.assets[0][0],a(c)),c=>{cell(c,'other-aid-token').query.holding.assets[0][0]=a(c);});
 add('CI14','different_registries_distinct',c=>!equal(cell(c,'rival-registry-policy').query.holding.assets[0][0],a(c)),c=>{cell(c,'rival-registry-policy').query.holding.assets[0][0]=a(c);});
 add('CI15','different_seeds_distinct',c=>['rival-seed-transaction','rival-seed-index'].every(n=>!equal(cell(c,n).query.holding.assets[0][0],a(c))),c=>{cell(c,'rival-seed-index').query.holding.assets[0][0]=a(c);});
+add('CI27','different_applications_distinct',c=>!equal(cell(c,'rival-application').query.holding.assets[0][0],a(c))&&refused(c,'rival-application'),c=>{cell(c,'rival-application').query.holding.assets[0][0]=a(c);});
 add('CI16','rival_seed_refused',c=>refused(c,'genuine-rival-registry'),flip('genuine-rival-registry'));
 add('CI17','local_step_retains_exact_asset',c=>c.journey.filter(f=>f.holding).every(f=>equal(f.logicalAsset,a(c))&&quantity(f.holding,a(c))===1n),c=>{frame(c,'mature').holding.assets=[];});
 add('CI18','completion_refuses_consumer',c=>{const f=c.journey.at(-1);return f.holding===null&&f.logicalAsset===null&&f.system.aids[0].state==='convicted'&&refused(c,f.name);},c=>{c.journey.at(-1).holding=c.journey[1].holding;});

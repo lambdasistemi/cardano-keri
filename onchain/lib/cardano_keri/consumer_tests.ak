@@ -589,7 +589,10 @@ fn expected_representative(c: Context) -> Token {
       #"00",
       bytearray.concat(
         c.seed.transaction_id,
-        bytearray.from_int_big_endian(c.seed.output_index, 8),
+        bytearray.concat(
+          bytearray.from_int_big_endian(c.seed.output_index, 8),
+          c.release.application_policy,
+        ),
       ),
     ),
   )
@@ -651,6 +654,13 @@ test ci13_ci14_ci15_names_separate_keys_registries_and_seeds() {
       state_policy: flip_byte(c.release.state_policy),
     },
   }
+  let other_application = Context {
+    ..c,
+    release: PublishedRelease {
+      ..c.release,
+      application_policy: flip_byte(c.release.application_policy),
+    },
+  }
   let other_seed_index = Context { ..c, seed: seed(c.seed.transaction_id, 4) }
   let other_seed_tx = Context {
     ..c,
@@ -664,8 +674,15 @@ test ci13_ci14_ci15_names_separate_keys_registries_and_seeds() {
     test_interpretation.hash,
     test_interpretation.code,
     other_seed_index,
+  ) && registry_asset(test_interpretation.hash, test_interpretation.code, c) != registry_asset(
+    test_interpretation.hash,
+    test_interpretation.code,
+    other_application,
   ) && list.all(
-    [other_aid, other_registry, other_seed_index, other_seed_tx],
+    [
+      other_aid, other_registry, other_application, other_seed_index,
+      other_seed_tx,
+    ],
     fn(d) {
       representative_of(c) != representative_of(d) && representative_of(d) == expected_representative(
         d,

@@ -13,7 +13,7 @@ written out from the field order of the Aiken records.
 module Cardano.KERI.AID.ApplicationSpec (spec) where
 
 import Cardano.KERI.AID.Application
-import Cardano.KERI.AID.Application.StateTemplate (stateTemplate)
+import Cardano.KERI.AID.Checkpoint.Datum (blake2b_256)
 import Cardano.KERI.AID.Migration.Types (canonicalCborData)
 import Data.ByteArray.Encoding (Base (Base16), convertFromBase, convertToBase)
 import Data.ByteString (ByteString)
@@ -34,7 +34,7 @@ vectorRegistry :: RegistryIdentity
 vectorRegistry =
     RegistryIdentity
         { registryStatePolicy = unhex "70757a7f84898e93989da2a7acb1b6bbc0c5cacfd4d9dee3e8edf2f7"
-        , registryName = unhex "f89522d53ec5d471859825a00c59836263130e8cc4a59015a944371049139daf"
+        , registryName = unhex "7b8197b34cbeeb160d47930d62be410a0e9f0f60ff95f3109afffd0c7982e3e4"
         }
 
 -- | The seed of the vectors' registry.
@@ -44,6 +44,10 @@ vectorSeed =
         { outputTransactionId = unhex "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f"
         , outputIndex = 0
         }
+
+-- | The application policy of the vectors' registry: KERI's application in the Lean scenario.
+vectorApplication :: ByteString
+vectorApplication = unhex "282d32373c41464b50555a5f64696e73787d82878c91969ba0a5aaaf"
 
 -- | The keys of the Lean approval vectors: two registrations of one key and one of another.
 vectorKeys :: [ByteString]
@@ -56,8 +60,10 @@ vectorKeys =
 spec :: Spec
 spec = describe "KERI's application on the public registry" $ do
     describe "token names agree with the Lean preimages" $ do
-        it "the state token is named from the seed" $
-            stateTokenName vectorSeed `shouldBe` registryName vectorRegistry
+        it "the state token is named from the seed and the application" $
+            stateTokenName vectorSeed vectorApplication `shouldBe` registryName vectorRegistry
+        it "another application opens another state token from the same seed" $
+            stateTokenName vectorSeed (BS.replicate 28 0x09) `shouldNotBe` registryName vectorRegistry
         it "a registry's active token is named by the registry and the key" $
             map (activeTokenName vectorRegistry) vectorKeys
                 `shouldSatisfy` \names ->
@@ -65,13 +71,17 @@ spec = describe "KERI's application on the public registry" $ do
         it "the active token of a key is another asset than the registry's own" $
             activeTokenName vectorRegistry (BS.replicate 44 0x45)
                 `shouldNotBe` registryName vectorRegistry
-    describe "the state policy" $ do
-        it "is the hash the pinned compiler computes for the application of the vectors" $
-            hexOf (statePolicy stateTemplate (unhex "282d32373c41464b50555a5f64696e73787d82878c91969ba0a5aaaf"))
-                `shouldBe` "12f48ebdf08f7e210fd3907ad1e5206b377cfae7483f0d8875cbf30d"
-        it "moves with one byte of the template (the control can fail)" $
-            statePolicy (BS.cons 0 (BS.drop 1 stateTemplate)) (BS.replicate 28 1)
-                `shouldNotBe` statePolicy stateTemplate (BS.replicate 28 1)
+    describe "the state script of the release" $ do
+        it "is one constant: the hash of Singular's parameterless state script" $
+            hexOf stateScriptHash
+                `shouldBe` "f2eda709c815f04752ac946de58c53fe40801a34cfff99c6614b687a"
+        it "the locator is named from the registry, as a role of its own (preimage constructor 5)" $ do
+            locatorTokenName vectorRegistry
+                `shouldBe` blake2b_256 (canonicalCborData (Constr 5 [registryIdentityData vectorRegistry]))
+            locatorTokenName vectorRegistry `shouldNotBe` registryName vectorRegistry
+        it "the locator datum is constructor 1: the seed and the application" $
+            locatorDatumData vectorSeed vectorApplication
+                `shouldBe` Constr 1 [Constr 0 [B (outputTransactionId vectorSeed), I 0], B vectorApplication]
     describe "the records of the application address" $ do
         it "the configuration record is constructor 0: parameters, then the checkpoint credential" $
             hexOf
@@ -106,15 +116,10 @@ spec = describe "KERI's application on the public registry" $ do
                 )
                 `shouldBe` "d87a9fd8799fd8799f581c0101010101010101010101010101010101010101010101010101010158200202020202020202020202020202020202020202020202020202020202020202ff436b6579581c03030303030303030303030303030303030303030303030303030303d8799fd8799f581c04040404040404040404040404040404040404040404040404040404ffd87a80ffd8799fd87a9f581c05050505050505050505050505050505050505050505050505050505ffd87a80ff070f0a1414ffff"
     describe "the operations" $ do
-        it "the mint redeemer numbers the creation of a configuration 0 and a booking 1" $ do
+        it "the mint redeemer numbers the creation of a configuration 0 (the seed and the index: no registry) and a booking 1" $ do
             actionData (BookRegistration 3) `shouldBe` Constr 1 [I 3]
-            actionData (CreateConfiguration vectorRegistry vectorSeed 2)
-                `shouldBe` Constr
-                    0
-                    [ Constr 0 [B (registryStatePolicy vectorRegistry), B (registryName vectorRegistry)]
-                    , Constr 0 [B (outputTransactionId vectorSeed), I 0]
-                    , I 2
-                    ]
+            actionData (CreateConfiguration vectorSeed 2)
+                `shouldBe` Constr 0 [Constr 0 [B (outputTransactionId vectorSeed), I 0], I 2]
         it "the spend redeemer numbers the fold 0 and the return 1" $ do
             spendActionData (FoldRegistration 0) `shouldBe` Constr 0 [I 0]
             spendActionData ReturnRegistration `shouldBe` Constr 1 []
@@ -157,13 +162,13 @@ terminationApprovalVectors =
     [
         ( "termination-approval"
         , "454d4d6351746f714f6b41434c767973774a54465855516d52625a68577434414c6a6a68587a4c4768723550"
-        , "d87d9fd8799f581c70757a7f84898e93989da2a7acb1b6bbc0c5cacfd4d9dee3e8edf2f75820f89522d53ec5d471859825a00c59836263130e8cc4a59015a944371049139dafff582c454d4d6351746f714f6b41434c767973774a54465855516d52625a68577434414c6a6a68587a4c4768723550ff"
-        , "f6c31cc2f07f593bb390663e06b102672674b37bd1335e38efde44dea2ec286d"
+        , "d87d9fd8799f581c70757a7f84898e93989da2a7acb1b6bbc0c5cacfd4d9dee3e8edf2f758207b8197b34cbeeb160d47930d62be410a0e9f0f60ff95f3109afffd0c7982e3e4ff582c454d4d6351746f714f6b41434c767973774a54465855516d52625a68577434414c6a6a68587a4c4768723550ff"
+        , "eafbebaa935de3fdd978786f4ce55ffc3c593342f16e39e5e4893ad2d139fc2f"
         )
     ,
         ( "termination-approval-other-aid"
         , "4545426a795463564847555a4872523178337775784f7862727a48305f63476641594a4a51484d453350776f"
-        , "d87d9fd8799f581c70757a7f84898e93989da2a7acb1b6bbc0c5cacfd4d9dee3e8edf2f75820f89522d53ec5d471859825a00c59836263130e8cc4a59015a944371049139dafff582c4545426a795463564847555a4872523178337775784f7862727a48305f63476641594a4a51484d453350776fff"
-        , "5c8237dc612fd2ca3bef06a4c60d7a427bc380c41e0b461645f1694e4aece4ea"
+        , "d87d9fd8799f581c70757a7f84898e93989da2a7acb1b6bbc0c5cacfd4d9dee3e8edf2f758207b8197b34cbeeb160d47930d62be410a0e9f0f60ff95f3109afffd0c7982e3e4ff582c4545426a795463564847555a4872523178337775784f7862727a48305f63476641594a4a51484d453350776fff"
+        , "e9463c39701acca85057428cb7cbec689f51e016dcc29fd1ff0c761a032462fb"
         )
     ]

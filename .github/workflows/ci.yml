@@ -417,6 +417,12 @@ jobs:
           set -o pipefail
           nix shell --no-write-lock-file .#lean --command lake build 2>&1 | tee build.log
           ! grep -q "uses 'sorry'" build.log
+      # The old-model theorems the registry layer imports are vendored from Singular at the
+      # revision that still carried them; each file must equal upstream's under the module-prefix
+      # rename, and the check refuses a one-byte mutant and a missing file.
+      - name: Vendored Singular theorems equal upstream
+        working-directory: lean
+        run: nix build --no-write-lock-file -L .#checks.x86_64-linux.retired-singular
       # Retirement-ledger + clean-build/compiled-absence/proof-trust enforcement.
       # Validates the 21-row RETIRED ledger against the frozen base, rejects
       # retired imports as unknown modules, and checks live axioms.
@@ -583,8 +589,6 @@ jobs:
         run: nix shell github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#bash github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#coreutils github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#gnugrep github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#gnused github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#gawk github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#git --command bash scripts/check-bounty-entitlement-vectors.sh
       - name: Identities page matches its derivation
         run: nix shell github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#bash github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#coreutils github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#diffutils github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#gnugrep github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#gnused github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#gawk github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#git --command bash scripts/check-identities.sh
-      - name: Deployed generation blueprint is the projection of its sources
-        run: ./scripts/check-deployed-blueprint.sh
       - name: The standalone census holds the projected and the full inventories and refuses a lost or restored group
         run: ./scripts/check-census-inventories.sh
 

@@ -253,7 +253,7 @@ withDeploy use = do
 -- | A working directory with the two deployment files of a world, and where to find the rest.
 withFiles :: World -> (FilePath -> FilePath -> IO a) -> IO a
 withFiles world action = withSystemTempDirectory "registry-koios-command" $ \scratch -> do
-    blueprint <- getEnv "KERI_CHECKPOINT_BLUEPRINT"
+    blueprint <- getEnv "KERI_ATTESTED_BLUEPRINT"
     let work = scratch </> "work"
         identityFile = scratch </> "release-identity.json"
         recordFile = scratch </> "reference-outputs.json"

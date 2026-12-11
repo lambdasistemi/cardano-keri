@@ -30,11 +30,11 @@ fail() { echo "FAIL: $*" >&2; exit 1; }
 binding_axioms_ok() {
   grep -Fxq "'CardanoKeri.singular_step_binding' depends on axioms: [propext, Quot.sound]" "$1"
 }
-expected=d69ab005c3b710aeebf033d3c5cd08c56feb5643
+expected=9607477bd9f70a24d04d847bb428f80e3c19f13b
 [[ "$singular_revision" == "$expected" ]] || fail 'wrong dependency revision'
 [[ -f "$singular_source/lakefile.toml" ]] || fail 'missing dependency source'
 [[ "$(git -c safe.directory="$singular_source" -C "$singular_source" rev-parse HEAD)" == "$expected" ]] || fail 'checkout differs from dependency pin'
-[[ "$(git -c safe.directory="$singular_source" -C "$singular_source" rev-parse 'HEAD^{tree}')" == 2979dcfc58b092313b0ce7fa0493722539b9ea65 ]] || fail 'wrong dependency tree'
+[[ "$(git -c safe.directory="$singular_source" -C "$singular_source" rev-parse 'HEAD^{tree}')" == 7887796694dbe3617021e588dff27b8da5050a6a ]] || fail 'wrong dependency tree'
 [[ "$(cat "$source_root/lean-toolchain")" == leanprover/lean4:v4.27.0 ]] || fail 'wrong consumer toolchain'
 [[ "$(cat "$singular_source/lean-toolchain")" == leanprover/lean4:v4.27.0 ]] || fail 'wrong dependency toolchain'
 lean --version | tee "$receipt_dir/compiler.txt"
@@ -47,7 +47,7 @@ jq -e --arg rev "$expected" '
 ' "$source_root/lake-manifest.json" >/dev/null || fail 'invalid or missing dependency lock'
 cp "$source_root/lake-manifest.json" "$receipt_dir/lake-manifest.json"
 cp "$source_root/flake.lock" "$receipt_dir/flake.lock"
-printf 'consumer=%s\nsingular.commit=%s\nsingular.github.narHash=%s\nsingular.git.tree=2979dcfc58b092313b0ce7fa0493722539b9ea65\nsingular.checkout.hash=%s\n' \
+printf 'consumer=%s\nsingular.commit=%s\nsingular.github.narHash=%s\nsingular.git.tree=7887796694dbe3617021e588dff27b8da5050a6a\nsingular.checkout.hash=%s\n' \
   "$consumer_revision" "$singular_revision" "$singular_nar_hash" "$SINGULAR_CHECKOUT_HASH" > "$receipt_dir/identities.txt"
 {
   jq -r '.nodes.nixpkgs.locked | "compiler.nixpkgs.commit=\(.rev)\ncompiler.nixpkgs.narHash=\(.narHash)"' \
@@ -56,7 +56,7 @@ printf 'consumer=%s\nsingular.commit=%s\nsingular.github.narHash=%s\nsingular.gi
   sha256sum "$source_root/lakefile.lean" "$source_root/lake-manifest.json" \
     "$source_root/flake.lock" "$source_root/CardanoKeri/SingularBinding.lean" \
     "$source_root/SingularDependencyProbe.lean" "$singular_source/lean/Singular/Model.lean" \
-    "$singular_source/lean/Singular.lean"
+    "$singular_source/lakefile.toml"
 } >> "$receipt_dir/identities.txt"
 # Only source files enter the work directory; no cached .olean products.
 cp -r "$source_root"/. "$work/consumer/"

@@ -135,7 +135,7 @@ printed key out = maybe (fail ("the command did not print " <> key)) pure (recei
 spec :: Spec
 spec = describe "the receipt and the exit status of each registry command, success and refusal" $ do
     describe "deploy" $ do
-        it "a deployment: Singular's receipt of the ten steps, exit 0" $
+        it "a deployment: Singular's receipt of the nine steps, exit 0" $
             withSystemTempDirectory "golden-deploy" $ \directory -> do
                 blueprintPath <- getEnv "KERI_ATTESTED_BLUEPRINT"
                 chainRef <- newIORef ((newChain walletOutputs){chainParameters = pricedParameters})

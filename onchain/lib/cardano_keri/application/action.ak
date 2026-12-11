@@ -20,13 +20,10 @@ use singular_state/preimage.{RegistryIdentity}
 
 /// An operation that brings an output into being, listed in the mint redeemer.
 pub type Action {
-  /// Create the configuration record of `registry` in the output at
-  /// `output_index`, in the transaction that spends `seed`.
-  CreateConfiguration {
-    registry: RegistryIdentity,
-    seed: OutputReference,
-    output_index: Int,
-  }
+  /// Create the configuration record of the registry that spending `seed`
+  /// opens, in the output at `output_index`. The registry is derived from the
+  /// seed and the application: the action does not carry it.
+  CreateConfiguration { seed: OutputReference, output_index: Int }
   /// Book the registration held by the output at `output_index`.
   BookRegistration { output_index: Int }
   /// Book the termination of `key` in `registry`: the output at `output_index`

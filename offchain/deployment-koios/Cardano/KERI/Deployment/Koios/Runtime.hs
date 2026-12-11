@@ -119,13 +119,22 @@ providerOutage failure
     said = Just (show failure)
     backendRead = \case
         BackendReadFailure reason
-            | "failureReason = RateLimited" `T.isInfixOf` reason -> Just "the provider refused the read because of its request limit"
+            | requestLimited reason -> Just "the provider refused the read because of its request limit"
             | otherwise -> said
         _ -> Nothing
     backendAcquire = \case
         AcquisitionReadFailure read' -> backendRead read'
         WrongNetwork{} -> said
         PointNotSupported{} -> said
+
+{- | Whether the text of a backend failure is the client's failure whose reason is the request limit: the reason is the field after the attempts, the first one of the text,
+and a body the service sent that quotes the words is not it.
+-}
+requestLimited :: T.Text -> Bool
+requestLimited reason =
+    "ClientFailure {" `T.isPrefixOf` reason
+        && case T.breakOn ", failureReason = " reason of
+            (_, rest) -> "RateLimited" `T.isPrefixOf` T.drop (T.length ", failureReason = ") rest
 
 -- | Whether the failure of a call is the provider being down: 'providerOutage' says it.
 providerDown :: SomeException -> Bool

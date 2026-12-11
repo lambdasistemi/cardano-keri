@@ -15,7 +15,7 @@ module Cardano.KERI.Deployment.RegistryOneOutputSpec (spec) where
 import Cardano.Crypto.Hash (hashFromBytes)
 import Cardano.KERI.AID.Application (RegistrationData (..))
 import Cardano.KERI.Deployment.Registry.Command.Fold (renderNamedStop)
-import Cardano.KERI.Deployment.Registry.Deploy (DeployRequest (..), Deployed (..))
+import Cardano.KERI.Deployment.Registry.Deploy (DeployRequest (..), Deployed (..), stepsFor)
 import Cardano.KERI.Deployment.Registry.Return
 import Cardano.KERI.Deployment.RegistryBookingChain
 import Cardano.KERI.Deployment.RegistryDeploySpec (Chain (..), deployOn, loadTestBlueprint, newChain, noFaults, pricedParameters, testTerms)
@@ -157,7 +157,7 @@ spec = describe "#558 a wallet of exactly one ada-only output runs every registr
                     , requestReferenceLovelace = Nothing
                     }
         deployed <- either (fail . show) pure outcome
-        length (deployedLanded deployed) `shouldBe` 8
+        length (deployedLanded deployed) `shouldBe` length (stepsFor blueprint)
         chain <- readIORef chainRef
         let landed = reverse (chainAccepted chain)
         forM_ landed $ \tx ->

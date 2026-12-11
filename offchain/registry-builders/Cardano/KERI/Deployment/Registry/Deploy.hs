@@ -422,12 +422,11 @@ deployRegistry runtime onLanded request = do
                     { failureLanded = landed
                     , failureStoppedAt = step
                     , failureNotLanded =
-                        [s | s <- allSteps, s `notElem` map landedStep landed]
+                        [s | s <- stepsFor (requestBlueprint request), s `notElem` map landedStep landed]
                     , failureCause = cause
                     }
   where
     terms = requestTerms request
-    stepsOf = stepsFor
     transactions = rtTransactions runtime
     network = rtNetwork runtime
     payerAddress' = requestPayer request

@@ -22,7 +22,7 @@ import Cardano.KERI.Deployment.Script (
 import Cardano.KERI.Deployment.ScriptArityFixture (appliedArguments)
 import PlutusCore.Data (Data (..))
 import System.Environment (getEnv)
-import Test.Hspec (Spec, describe, it, shouldBe, shouldBe)
+import Test.Hspec (Spec, describe, it, shouldBe)
 
 deriveFrom :: String -> IO (Observers, FilePath)
 deriveFrom variable = do

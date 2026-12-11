@@ -1069,7 +1069,7 @@ spec = describe "#351 deploying a registry" $ do
                 -- nothing is retried or resubmitted: one submission each, and the refused one
                 chainSubmissions chain `shouldBe` n + 1
                 length (chainAccepted chain) `shouldBe` n
-                map landedStep (reverse (chainReported chain)) `shouldBe` take n allSteps
+                map landedStep (reverse (chainReported chain)) `shouldBe` take n (stepsFor blueprint)
                 map landedTransaction (reverse (chainReported chain)) `shouldBe` map transactionId (reverse (chainAccepted chain))
         it "stops at a transaction the node took and whose settlement was not seen, for every n: it is named as accepted and never resubmitted, and no further step is built or sent" $ do
             blueprint <- loadTestBlueprint

@@ -5,9 +5,9 @@
         "outcome": "success",
         "reconciled": null,
         "referenceRecord": "<directory>/reference-outputs.json",
-        "registry": "singular_devnet17tk6wzwgzhcyw54vj3k7trznleqgqx35ellen3npfd5853e3nth7zhjak7323guk8064lm265myuvjtrjzlypvke3jh4ydyzmk65tn",
+        "registry": "singular_devnet17tk6wzwgzhcyw54vj3k7trznleqgqx35ellen3npfd585exfma0gtzl6z67r9kualzgpggmd6nvh6xvuz2tjl0uhy9tpdz8j0nhagu",
         "releaseIdentity": "<directory>/release-identity.json",
-        "stateToken": "f2eda709c815f04752ac946de58c53fe40801a34cfff99c6614b687a.47319aefe15e5db7a2a8a3963bf55fed5aa6c9c6496390be40b2d98caf523482",
+        "stateToken": "f2eda709c815f04752ac946de58c53fe40801a34cfff99c6614b687a.64c9df5e858bfa16bc32db9df89014236dd4d97d199c12972fbf9721561688f2",
         "steps": [
             "publish-booking-attestation",
             "publish-application",
@@ -20,15 +20,15 @@
             "create-registry"
         ],
         "transactions": [
-            "942918ebbd918e0642a3570aee23c73a429c116a992f76992de74c327e66a7d7",
-            "d941f70d6f3297bf95c7e36a87b11b60b8e0ec44fca92fa04f6ec9e4374c8e88",
-            "0b6b1e52b29a77a7143a493589c4da0b7e16750e775ad2923ad86208a160aaa0",
-            "2be1e3a1744b20bb0aa8bc89eeb63071d0a5d224b34d694099952b7c1b8027c5",
-            "b8fa7341c5121ba07bad9810e12a8f3db18b9a250192c6c9966cdf649882457a",
-            "41f51143946a966a4e0c9e3045bd30868fd4adc92178bc27dcf04bdd869d890e",
-            "d63be541d224bd6a9ba86c881da7a7dffa00ed57bb513bffe5a20e722d5d32c4",
-            "00fb42635017125dd9f1d238d4f52720cb4fe8def9a2da732608f45568a58bc3",
-            "95fe42809dfee46c98667578747fd2a92dc0483117c6300a25da67a61fbc799b"
+            "c652b493a1bc03bff81e62866008711ec5ddd751277252779083c143856047c6",
+            "c4510884fdc7ec3837cd2d8b76e14296362e30cb70b23168b4f4c5ac42581041",
+            "1c1a15c230782d75e1e1d844059008eef04828e150f4e2a7e183c86bdca584d2",
+            "8b4ace3e15573022c2f2522275e6ec5de36e3af0a91f11747fc1f1b03a512280",
+            "69e909c35ee278cb328fea62f789b716712fa4eac7af9232dbe08f009d5dfd84",
+            "c61b48484686014c9661e90a3c11053661ce3ac6d6ab4e5938fe441b02a7fd82",
+            "76b075ec299c97219740c7ef6a9b974fb2aae3ed792e76c4c092092f0facf445",
+            "2a941d69f1cf017bdb737cc124a7df9b37433c53dc407fe3458a39104af7a629",
+            "264ab5f8dfecaae7f39816576794ced5a8dc934994a9ab5b99cdebb94f0ecfc9"
         ]
     }
 }

@@ -536,7 +536,7 @@ spec = describe "the two-policy advance, as the ledger evaluates it" $ do
         it "applies to programs of the measured sizes" $ do
             w <- world
             let size = SBS.length . artifactProgram
-            (size (worldFact w), size (worldChange w), size (worldCheckpoint w)) `shouldBe` (11_461, 13_736, 10_453)
+            (size (worldFact w), size (worldChange w), size (worldCheckpoint w)) `shouldBe` (11_461, 13_403, 10_453)
     describe "the names and the redeemers" $ do
         it "name a signed fact of exactly the nine-field record and no other shape" $ do
             v <- loadVector

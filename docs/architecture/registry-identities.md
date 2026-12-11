@@ -85,20 +85,20 @@ version: only registries created by this deployment are.
 | Booking width (milliseconds) | `5000` |
 | Checkpoint minimum ADA (lovelace) | `2000000` |
 | Termination request carrier (lovelace) | `1500000` |
-| Booking attestation policy hash | `007f1c3bbb7e878a0cd219e9bb62167574d31be2c349ecbecb97d2f5` |
-| Booking attestation program bytes | `16154` |
-| Application script hash | `eab585a5f2de4bbb432ada9b63d9641dbd3dd5b9224971a2564fdd15` |
+| Booking attestation policy hash | `44871085438f04cd51521ff47eab7862d7f24413bdf77a25ba32eb13` |
+| Booking attestation program bytes | `15822` |
+| Application script hash | `ed4886fb366fa3171ad26aad950b72e89a24f5006546b7180b4b6e59` |
 | Application program bytes | `11533` |
 | State script hash | `f2eda709c815f04752ac946de58c53fe40801a34cfff99c6614b687a` |
 | State script program bytes | `8281` |
 | Application and state script across two seeds | `the same` |
 | Fact policy hash | `af4e57a8c1e04310655ecb3129aab7e1b4dd099da5a2793bd312f248` |
 | Fact policy program bytes | `11461` |
-| Change policy hash | `4db446d503a997467e6d726460e51b2151aa852b945cb64541fa4b2b` |
-| Change policy program bytes | `13736` |
-| Checkpoint validator script hash | `194e4b3bc08ffc832b0dfba8db9ef14c70fc3deb793a4334c006a587` |
+| Change policy hash | `028a337ff5a9613a67a224a120d93fa5d564b9b2ed9d7b61903064ba` |
+| Change policy program bytes | `13403` |
+| Checkpoint validator script hash | `5b3a5bbb5666bf270bc493f60c241f51c066b20793579bbf42537fc2` |
 | Checkpoint validator program bytes | `10453` |
-| Reference registry name | `7f5a89045417fa072a72dba0dfc04a732d15a8e739e07ddd1c8d2a1feb47e244` |
+| Reference registry name | `6a037e35cc9cdeca4bb06e89963efc8316aa50a4d4c07b286fbbcf1846220eca` |
 <!-- identities:end -->
 
 

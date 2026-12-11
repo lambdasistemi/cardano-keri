@@ -950,7 +950,7 @@ spec = describe "#351 deploying a registry" $ do
             attestedSizes <- sizesOn attested
             -- one size per step, in order: the booking attestation, the application, the state script, the
             -- hash proof, the fact policy, the change policy, the checkpoint validator, the genesis
-            attestedSizes `shouldBe` [16_351, 11_783, 8_531, 10_335, 8_298, 11_711, 13_986, 10_703, 1_271]
+            attestedSizes `shouldBe` [16_072, 11_783, 8_531, 10_335, 8_298, 11_711, 13_653, 10_703, 1_271]
             -- the ceiling of a publication: the transaction size limit of the networks (16,384 bytes), which the in-memory chain does not enforce, less the margin a later small change to a script may use
             all ((<= publicationCeiling) . toInteger) attestedSizes `shouldBe` True
         it "publishes every script a registry can reach within the transaction size limit, those the deployment publishes and those it does not" $ do
@@ -1007,16 +1007,16 @@ spec = describe "#351 deploying a registry" $ do
               ]
                 `shouldBe` []
             attestedSizes
-                `shouldBe` [ ("booking attestation", 16_351)
+                `shouldBe` [ ("booking attestation", 16_072)
                            , ("application", 11_783)
                            , ("state", 8_531)
                            , ("checkpoint", 10_703)
                            , ("hash proof", 10_335)
-                           , ("lifecycle observer", 14_299)
-                           , ("enforcement observer", 13_092)
+                           , ("lifecycle observer", 13_993)
+                           , ("enforcement observer", 12_760)
                            , ("entitlement observer", 4_777)
                            , ("fact policy", 11_711)
-                           , ("change policy", 13_986)
+                           , ("change policy", 13_653)
                            ]
             -- the advance observer is unreachable: no script of the registry carries its hash
             let carries hash program = hash `BS.isInfixOf` SBS.fromShort program

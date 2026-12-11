@@ -82,7 +82,7 @@ data Run = Run
 -- | The command over a registry with two booked, unfolded requests, given the references it is told to fold.
 foldWith :: ([TxIn] -> [TxIn]) -> IO (Run, [TxIn])
 foldWith named = withSystemTempDirectory "fold-discovery" $ \scratch -> do
-    blueprint <- getEnv "KERI_CHECKPOINT_BLUEPRINT"
+    blueprint <- getEnv "KERI_ATTESTED_BLUEPRINT"
     world <- newWorld 1_000
     single <- loadExport "kli-export-single.cesr"
     multi <- loadExport "kli-export-2-of-5.cesr"
@@ -229,7 +229,7 @@ of the requests that cannot be folded are returned.
 -}
 completedFold :: Bool -> IO (ExitCode, String, [TxIn])
 completedFold withDuplicate = withSystemTempDirectory "fold-completed" $ \scratch -> do
-    blueprint <- getEnv "KERI_CHECKPOINT_BLUEPRINT"
+    blueprint <- getEnv "KERI_ATTESTED_BLUEPRINT"
     world <- newWorld 1_000
     single <- loadExport "kli-export-single.cesr"
     duplicates <-
@@ -278,7 +278,7 @@ is now. Returns the exit and the receipt of the second fold, the registry state 
 -}
 secondFold :: Bool -> IO (ExitCode, String, TxIn, Int, Int)
 secondFold stale = withSystemTempDirectory "fold-stale" $ \scratch -> do
-    blueprint <- getEnv "KERI_CHECKPOINT_BLUEPRINT"
+    blueprint <- getEnv "KERI_ATTESTED_BLUEPRINT"
     world <- newWorld 1_000
     single <- loadExport "kli-export-single.cesr"
     multi <- loadExport "kli-export-2-of-5.cesr"

@@ -1352,7 +1352,7 @@ writeSettlementEvidence env directory label submission = do
                 ]
         assetsText (MaryValue _ (MultiAsset assets)) =
             show [(hexOf (scriptHashBytes policyHash), hexOf (SBS.fromShort name), quantity) | (PolicyID policyHash, names) <- Map.toList assets, (AssetName name, quantity) <- Map.toList names]
-    blueprint <- lookupEnv "KERI_CHECKPOINT_BLUEPRINT"
+    blueprint <- lookupEnv "KERI_ATTESTED_BLUEPRINT"
     writeFile
         (directory </> label <> ".txt")
         ( unlines $
@@ -1406,7 +1406,7 @@ were not changed for the journey (@spelling-exports.sha256@).
 -}
 spellingExportJourney :: Integer -> FilePath -> LSQChannel -> LTxSChannel -> IO ()
 spellingExportJourney _startMs socket lsq ltxs = do
-    blueprintPath <- lookupEnv "KERI_HISTORICAL_ATTESTED_BLUEPRINT" >>= maybe (fail "historical attested blueprint missing") pure
+    blueprintPath <- lookupEnv "KERI_ATTESTED_BLUEPRINT" >>= maybe (fail "the current blueprint is missing") pure
     let provider = mkN2CProvider lsq
         terms = bookingJourneyTerms
         timeoutSeconds = 300 :: Int

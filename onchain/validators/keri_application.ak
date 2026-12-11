@@ -15,11 +15,10 @@
 //// `application/mint` and `application/spend`.
 ////
 //// ## Assumptions
-//// The first parameter is the BLAKE2b-256 of the compiled public `singular_state`
-//// script up to its parameter (the template), so the hash of this validator
-//// commits to the state script of its registry; the template itself is published
-//// once, in the inline datum of an output a genesis transaction references. The
-//// second is the policy of the booking attestation, whose token in the mint field of
+//// The first parameter is the hash of the public `singular_state` script of the
+//// Singular release: the script takes no parameter, so the hash is one constant
+//// and the hash of this validator commits to the state script of its registry.
+//// The second is the policy of the booking attestation, whose token in the mint field of
 //// a booking witnesses the inception of its key. The third is the registry's minimum ADA plus its deposit: the least
 //// deposit a booking commits. The fourth is what a fold's holding must hold, the
 //// registry's minimum ADA, the checkpoint deposit, the freeze bond and one
@@ -42,7 +41,7 @@ use cardano_keri/application/mint.{application_mint}
 use cardano_keri/application/spend.{application_spend}
 
 validator keri_application(
-  state_template_hash: ByteArray,
+  state_hash: PolicyId,
   attestation_policy: PolicyId,
   minimum_deposit: Int,
   initial_floor: Int,
@@ -55,7 +54,7 @@ validator keri_application(
       attestation_policy,
       initial_floor,
       network_id,
-      state_template_hash,
+      state_hash,
       minimum_deposit,
       checkpoint_minimum_ada,
       termination_carrier,

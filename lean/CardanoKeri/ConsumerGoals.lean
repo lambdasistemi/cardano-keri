@@ -1,6 +1,7 @@
 import CardanoKeri.ConsumerIdentity
 import CardanoKeri.RegistryAdapterFacts
 import CardanoKeri.CheckpointCompletionGoals
+import SingularApplicationHeld.StateApplicationStatements
 
 /-! Exact consumer identity and bounded registration correspondence laws.
 The independently reviewed statement surface is CI01–CI26. -/
@@ -209,7 +210,26 @@ theorem different_seeds_distinct (i : IdentityInterpretation) (c d : Context)
     have names := congrArg Singular.TokenId.name same
     have codes := collision _ (by simp [identityDomain]) _ (by simp [identityDomain]) names
     have preimages := encoding _ (by simp [identityDomain]) _ (by simp [identityDomain]) codes
-    exact seeds (SingularApplicationHeld.Preimage.state.inj preimages)
+    exact seeds (SingularApplicationHeld.Preimage.state.inj preimages).1
+  exact ⟨registries, different_registries_distinct i c d registries encoding collision⟩
+
+/-- CI27. Given different application policies for the same seed, arbitrary releases and
+AIDs, with separate finite encoding and collision premises containing both State and
+Active preimages; when deriving full registry/active identities; then both registry and
+representative assets differ: a registry's name commits to the application it is opened
+with. No global hash injectivity is assumed. -/
+theorem different_applications_distinct (i : IdentityInterpretation) (c d : Context)
+    (applications : c.release.applicationPolicy ≠ d.release.applicationPolicy)
+    (encoding : AH.FiniteEncoding i.code (identityDomain i c d))
+    (collision : AH.FiniteCollisionFree i.hash i.code (identityDomain i c d)) :
+    registryAsset i c ≠ registryAsset i d ∧
+    representativeAsset i c ≠ representativeAsset i d := by
+  have registries : registryAsset i c ≠ registryAsset i d := by
+    intro same
+    have names := congrArg Singular.TokenId.name same
+    have codes := collision _ (by simp [identityDomain]) _ (by simp [identityDomain]) names
+    have preimages := encoding _ (by simp [identityDomain]) _ (by simp [identityDomain]) codes
+    exact applications (SingularApplicationHeld.Preimage.state.inj preimages).2
   exact ⟨registries, different_registries_distinct i c d registries encoding collision⟩
 
 /-- CI16. Given a consistent rival seed's singleton active asset, any quantity,
@@ -298,14 +318,14 @@ theorem createRegistry_exact (i : Interpretation) (c : Context)
     (result : CreatedRegistry)
     (accepted : createRegistry i c abstractRegistry cfg commit tx outputs = .ok result) :
     configBinding i c abstractRegistry cfg = true ∧
-    SingularApplicationHeld.genesis .none i.hash i.code commit c.release c.seed tx outputs = true ∧
+    SingularApplicationHeld.genesis .none i.hash i.code commit c.release c.seed c.release.applicationPolicy tx outputs = true ∧
     result.full.identity = registryAsset i c ∧ result.full.seed = c.seed ∧
     result.full.trie = [] ∧ result.full.state ∈ outputs ∧
     0 < AH.quantity result.full.state (registryAsset i c) ∧
     result.economic = CardanoKeri.Registry.Sys.init cfg := by
   cases hb : configBinding i c abstractRegistry cfg <;>
     simp [createRegistry, hb, bind, Except.bind, pure, Except.pure] at accepted
-  cases hg : SingularApplicationHeld.genesis .none i.hash i.code commit c.release c.seed tx outputs <;>
+  cases hg : SingularApplicationHeld.genesis .none i.hash i.code commit c.release c.seed c.release.applicationPolicy tx outputs <;>
     simp [hg] at accepted
   cases hf : outputs.find? (fun o => AH.quantity o (registryAsset i c) > 0) with
   | none => simp [hf] at accepted
@@ -324,12 +344,12 @@ theorem createRegistry_complete (i : Interpretation) (c : Context)
     (commit : SingularApplicationHeld.TrieCommit)
     (tx : SingularApplicationHeld.Assets.TxView) (outputs : List AH.ObservedOutput)
     (binding : configBinding i c abstractRegistry cfg = true)
-    (genesis : SingularApplicationHeld.genesis .none i.hash i.code commit c.release c.seed tx outputs = true) :
+    (genesis : SingularApplicationHeld.genesis .none i.hash i.code commit c.release c.seed c.release.applicationPolicy tx outputs = true) :
     ∃ result, createRegistry i c abstractRegistry cfg commit tx outputs = .ok result := by
   have nonempty : (outputs.filter fun o => AH.quantity o (registryAsset i c) > 0).length = 1 := by
-    simp [SingularApplicationHeld.genesis, SingularApplicationHeld.applyGuard,
-      registryAsset] at genesis ⊢
-    exact genesis.1.2.1
+    have written := SingularApplicationHeld.StateApplicationStatements.genesis_writes_state_and_locator
+      i.hash i.code commit c.release c.seed c.release.applicationPolicy tx outputs genesis
+    simpa [registryAsset] using written.2.2.2.2.1
   cases found : outputs.find? (fun o => AH.quantity o (registryAsset i c) > 0) with
   | none =>
     have empty : outputs.filter (fun o => AH.quantity o (registryAsset i c) > 0) = [] := by

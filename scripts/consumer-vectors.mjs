@@ -72,7 +72,7 @@ const only = (o, what) => {
 };
 const preimage = (p) => {
   const c = only(p, 'preimage');
-  if (c === 'state') return rec('StatePreimage', [['seed', ref(p.state.seed)]]);
+  if (c === 'state') return rec('StatePreimage', [['seed', ref(p.state.seed)], ['application', policy(p.state.application)]]);
   if (c === 'active') {
     return rec('ActivePreimage', [
       ['registry', token(p.active.registry)],
@@ -183,7 +183,7 @@ const render = (n, indent, col, tail) => {
 // --- module ------------------------------------------------------------
 const corpus = JSON.parse(readFileSync(corpusPath, 'utf8'));
 if (corpus.schema !== 'cardano-keri.consumer.identity' || corpus.version !== 2) throw new Error('corpus schema');
-if (corpus.fields.length !== 36) throw new Error(`expected 36 fields queries, found ${corpus.fields.length}`);
+if (corpus.fields.length !== 37) throw new Error(`expected 37 fields queries, found ${corpus.fields.length}`);
 
 const ident = (rowName) => {
   const id = rowName.replace(/-/g, '_');

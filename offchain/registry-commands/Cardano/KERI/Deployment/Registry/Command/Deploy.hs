@@ -27,7 +27,6 @@ module Cardano.KERI.Deployment.Registry.Command.Deploy (
 
 import Cardano.Crypto.Hash (hashFromBytes)
 import Cardano.KERI.AID.Application (ApplicationParameters (..), OutputReference (..))
-import Cardano.KERI.AID.Application.StateTemplate (stateTemplate)
 import Cardano.KERI.Deployment.Registry (RegistryTerms (..), registryCreationPolicy)
 import Cardano.KERI.Deployment.Registry.Command.Common (loadPrimaryBlueprint, openSignerFor, orRefuse)
 import Cardano.KERI.Deployment.Registry.Deploy (
@@ -131,7 +130,7 @@ writeDeployment writer tracer opened settings = do
     writable <- checkFilesWritable (rdReleaseIdentityOut settings) (rdReferenceRecordOut settings)
     either (failWith ClientRefusal . renderFilesError) pure writable
     let terms = registryTermsOf settings
-    policy <- either (failWith ClientRefusal . ("scripts-refused: " <>)) pure (registryCreationPolicy stateTemplate terms blueprint)
+    policy <- either (failWith ClientRefusal . ("scripts-refused: " <>)) pure (registryCreationPolicy terms blueprint)
     hash <- maybe (failWith ClientRefusal "scripts-refused: the registry's state policy is not a script hash") (pure . ScriptHash) (hashFromBytes policy)
     outcomeRef <- newIORef Nothing
     receiptValue <- writer tracer opened (rdProvider settings) (rdConfirmTimeout settings) (creationToken hash) $ \run -> do

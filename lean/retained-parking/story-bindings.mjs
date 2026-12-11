@@ -50,7 +50,7 @@ export function collect(){
     }
   }
   assert(rows.length>200,'empty or truncated theorem census');assert.equal(new Set(rows.map(r=>r.declaration)).size,rows.length,'duplicate declaration');
-  return {version:1,scope:'Current lifecycle and transport theorem source stories with complete formal binders and conclusions; no production correspondence claim',singular:'d69ab005c3b710aeebf033d3c5cd08c56feb5643',sources,rows};
+  return {version:1,scope:'Current lifecycle and transport theorem source stories with complete formal binders and conclusions; no production correspondence claim',singular:'9607477bd9f70a24d04d847bb428f80e3c19f13b',sources,rows};
 }
 const target=path.join(import.meta.dirname,'theorem-stories.json'),current=collect();
 if(process.argv.includes('--write'))fs.writeFileSync(target,JSON.stringify(current,null,2)+'\n');

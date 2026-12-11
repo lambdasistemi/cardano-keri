@@ -2,7 +2,7 @@
 
 Sources: `docs/user/registry-journey.md` "Deploy"; the usage `ckeri registry deploy` prints when it is refused for a missing setting (the registry commands have no help text).
 
-**Signs and spends.** Publishes the registry's scripts and creates the registry: nine transactions signed by the deployer's wallet (`registry-journey.md`: "script publication, the checkpoint deposit, fees and collateral"). Do not run it for a registry that exists already: the demo registry on preprod exists, the deployment owner names its state token.
+**Signs and spends.** Publishes the registry's scripts and creates the registry: eight transactions signed by the deployer's wallet (`registry-journey.md`: "script publication, the checkpoint deposit, fees and collateral"). Do not run it for a registry that exists already: the demo registry on preprod exists, the deployment owner names its state token.
 
 ## Before
 

@@ -39,7 +39,7 @@ spec = do
             (stagedFacadeDevnetStarted True 300 (registryDeployJourney HostedTiming . Just))
     describe "#629 protected registry installation and handover" $
         it
-            "deploys a joint-witness registry, books and folds a witnessed inception and advances its checkpoint through a full handover"
+            "deploys a joint-witness registry (its locator is read by Singular's reader and its configuration by KERI's decoder), books and folds a witnessed inception and advances its checkpoint through a full handover"
             (stagedFacadeDevnetStarted True 600 attestedDeployJourney)
     describe "#351 ckeri registry register and fold, then return a request after its deadline, through the installed command" $
         it

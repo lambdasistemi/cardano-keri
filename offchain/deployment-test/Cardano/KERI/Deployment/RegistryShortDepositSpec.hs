@@ -118,7 +118,7 @@ spec = describe "#452 a booking whose deposit is below the registry's floor is r
         let run faults deposit = do
                 world <- newWorld 1_000
                 withSystemTempDirectory "registry-short-deposit" $ \scratch -> do
-                    blueprint <- getEnv "KERI_CHECKPOINT_BLUEPRINT"
+                    blueprint <- getEnv "KERI_ATTESTED_BLUEPRINT"
                     export <- getDataFileName "deployment-test/fixtures/kli-export-single.cesr"
                     let work = scratch </> "work"
                         identityFile = scratch </> "release-identity.json"
@@ -175,7 +175,7 @@ spec = describe "#452 a booking whose deposit is below the registry's floor is r
                 maybe (pure ()) ($ world) plant
                 staged <- newIORef 0
                 withSystemTempDirectory "registry-short-deposit-command" $ \scratch -> do
-                    blueprint <- getEnv "KERI_CHECKPOINT_BLUEPRINT"
+                    blueprint <- getEnv "KERI_ATTESTED_BLUEPRINT"
                     export <- getDataFileName "deployment-test/fixtures/kli-export-single.cesr"
                     let work = scratch </> "work"
                         identityFile = scratch </> "release-identity.json"

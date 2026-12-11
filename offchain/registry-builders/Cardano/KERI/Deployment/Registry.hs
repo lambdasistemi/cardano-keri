@@ -3,10 +3,10 @@ Module      : Cardano.KERI.Deployment.Registry
 Description : The scripts of one registry, derived from one set of terms
 
 A registry's scripts depend on each other: the application is applied to the
-registration observer, to the amounts of the deposit and to the minimum ADA and
-the termination carrier, the state script to the application, the checkpoint
-validator to the state script, the registry's name, the same amounts and the
-application's policy. This module derives all of them from one
+state script's hash (one constant of the Singular release), the registration
+observer, the amounts of the deposit, the minimum ADA and the termination
+carrier; the checkpoint validator to the state script, the registry's name, the
+same amounts and the application's policy. This module derives all of them from one
 'RegistryTerms' and one seed, in that order, so the amounts the checkpoint
 validator and the application each carry cannot disagree: no entry point takes
 them separately.
@@ -19,8 +19,8 @@ module Cardano.KERI.Deployment.Registry (
     depositFloorTotal,
     registryMinimumDeposit,
     registryInitialFloor,
-    deriveRegistryScripts,
     registryCreationPolicy,
+    registryApplicationPolicy,
     AttestedRegistry (..),
     deriveAttestedRegistryScripts,
     seedInput,
@@ -28,14 +28,11 @@ module Cardano.KERI.Deployment.Registry (
 ) where
 
 import Cardano.Crypto.Hash (hashFromBytes)
-import Cardano.Crypto.Hash.Blake2b (Blake2b_256)
-import Cardano.Crypto.Hash.Class (digest)
 import Cardano.KERI.AID.Application (
     ApplicationParameters (..),
     OutputReference (..),
     RegistryIdentity (..),
-    statePolicy,
-    stateProgram,
+    stateScriptHash,
  )
 import Cardano.KERI.AID.Checkpoint.FreezeBond (freezeBondValid)
 import Cardano.KERI.AID.Checkpoint.Registration (validRegistrationDeposit)
@@ -46,7 +43,17 @@ import Cardano.KERI.Deployment.AdvanceAttestationScripts (
     deriveAttestedCheckpoint,
     deriveJointAdvanceAttestation,
  )
-import Cardano.KERI.Deployment.Script (Blueprint, CheckpointTerms (..), Observers (..), ScriptArtifact (..), blueprintIsAttested, deriveBookingAttestation, deriveCheckpointScript, deriveObserverScripts, mkAppliedArtifact, requireValidator)
+import Cardano.KERI.Deployment.Script (
+    Blueprint,
+    CheckpointTerms (..),
+    Observers (..),
+    ScriptArtifact (..),
+    blueprintIsAttested,
+    deriveBookingAttestation,
+    deriveObserverScripts,
+    mkAppliedArtifact,
+    requireValidator,
+ )
 import Cardano.Ledger.BaseTypes (TxIx (..))
 import Cardano.Ledger.Hashes (unsafeMakeSafeHash)
 import Cardano.Ledger.Mary.Value (AssetName (..))
@@ -55,8 +62,7 @@ import Control.Monad (unless)
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
 import Data.ByteString.Short qualified as SBS
-import Data.Maybe (isJust, isNothing)
-import Data.Proxy (Proxy (..))
+import Data.Maybe (isJust)
 import Numeric.Natural (Natural)
 import PlutusCore.Data (Data (..))
 import Singular.Registry.TxBuilder.Internal (computeScriptHash, scriptHashBytes)
@@ -89,8 +95,6 @@ data RegistryScripts = RegistryScripts
     , scriptsAttestation :: !ScriptArtifact
     -- ^ the booking attestation policy the application is applied to
     , scriptsApplication :: !ScriptArtifact
-    , scriptsTemplate :: !ByteString
-    -- ^ the state script up to its parameter, published at genesis
     , scriptsStateProgram :: !SBS.ShortByteString
     , scriptsStateHash :: !ByteString
     , scriptsSeed :: !OutputReference
@@ -139,47 +143,17 @@ checkpoint's own floor.
 registryInitialFloor :: RegistryTerms -> Integer
 registryInitialFloor = depositFloorTotal . depositFloor
 
-{- | The state policy of the registry a deployment will create, from the release alone: the state template, the terms and the blueprint. It is the
+{- | The state policy of the registry a deployment will create, from the release alone: the terms and the blueprint. It is the
 policy under which the creation is journalled before any seed is chosen, the same policy every seed of the release gives. It is derived without any
 wallet read and without a seed.
 -}
-registryCreationPolicy :: ByteString -> RegistryTerms -> Blueprint -> Either String ByteString
-registryCreationPolicy template terms blueprint = baseStateHash <$> deriveFoundationBase template terms blueprint
+registryCreationPolicy :: RegistryTerms -> Blueprint -> Either String ByteString
+registryCreationPolicy terms blueprint = baseStateHash <$> deriveFoundationBase terms blueprint
 
-{- | Derive the scripts of the registry created by spending @seed@, from the
-state template, the terms and the blueprint.
-
-Terms the checkpoint validator or the registration observer would refuse for
-every transaction are refused here, one refusal for each precondition they hold
-on an applied parameter: a deposit or a freeze bond below its floor, a
-negative premium, a network that no address header can name. Otherwise a fold
-the application accepts would lock its deposit.
--}
-deriveRegistryScripts ::
-    ByteString ->
-    RegistryTerms ->
-    OutputReference ->
-    Blueprint ->
-    Either String RegistryScripts
-deriveRegistryScripts template terms seed blueprint = do
-    unless (isNothing (registryMaxEquivocators terms)) $
-        Left "a joint-witness registry requires the protected attestation policies"
-    foundation <- deriveFoundation template terms seed blueprint
-    checkpoint <-
-        deriveCheckpointScript
-            (registryCheckpointTerms terms)
-            (foundationRegistry foundation)
-            (foundationApplicationPolicy foundation)
-            (foundationObservers foundation)
-            blueprint
-    pure (withCheckpoint foundation checkpoint)
-
-{- | The registry of the attested generation: its scripts, whose checkpoint requires
-the change attestation in the mint field, and the two policies that mint it. The
-scripts other than the checkpoint are those of 'deriveRegistryScripts' over the same
-terms and seed; the observers are the deployed generation's, of which the
-enforcement and entitlement hashes are the checkpoint's parameters and the advance
-observer is unused.
+{- | The registry's scripts, whose checkpoint requires the change attestation in the mint
+field, and the two policies that mint it. The observers are the ones of the
+blueprint, of which the enforcement and entitlement hashes are the checkpoint's
+parameters and the advance observer is unused.
 -}
 data AttestedRegistry = AttestedRegistry
     { attestedScripts :: !RegistryScripts
@@ -187,20 +161,25 @@ data AttestedRegistry = AttestedRegistry
     }
     deriving stock (Eq, Show)
 
-{- | Derive the registry of the attested generation from a blueprint that carries
-the two policies. The same terms are refused as 'deriveRegistryScripts' refuses, and a
-blueprint of the deployed generation is refused: it has no change policy to apply.
+{- | Derive the registry created by spending @seed@ from the terms and a blueprint that
+carries the two policies.
+
+Terms the checkpoint validator or the registration observer would refuse for
+every transaction are refused here, one refusal for each precondition they hold
+on an applied parameter: a deposit or a freeze bond below its floor, a
+negative premium, a network that no address header can name. Otherwise a fold
+the application accepts would lock its deposit. A blueprint without the change
+policy is refused: there is none to apply the checkpoint to.
 -}
 deriveAttestedRegistryScripts ::
-    ByteString ->
     RegistryTerms ->
     OutputReference ->
     Blueprint ->
     Either String AttestedRegistry
-deriveAttestedRegistryScripts template terms seed blueprint = do
+deriveAttestedRegistryScripts terms seed blueprint = do
     unless (blueprintIsAttested blueprint) $
-        Left "this blueprint is of the deployed generation: it carries no change policy to apply the checkpoint to"
-    foundation <- deriveFoundation template terms seed blueprint
+        Left "this blueprint carries no change policy to apply the checkpoint to"
+    foundation <- deriveFoundation terms seed blueprint
     policies <- case registryMaxEquivocators terms of
         Nothing -> deriveAdvanceAttestation blueprint
         Just _ -> deriveJointAdvanceAttestation (foundationApplicationPolicy foundation) (foundationRegistry foundation) blueprint
@@ -219,7 +198,6 @@ data Foundation = Foundation
     { foundationObservers :: !Observers
     , foundationAttestation :: !ScriptArtifact
     , foundationApplication :: !ScriptArtifact
-    , foundationTemplate :: !ByteString
     , foundationStateProgram :: !SBS.ShortByteString
     , foundationStateHash :: !ByteString
     , foundationSeed :: !OutputReference
@@ -236,7 +214,6 @@ withCheckpoint foundation checkpoint =
         { scriptsObservers = foundationObservers foundation
         , scriptsAttestation = foundationAttestation foundation
         , scriptsApplication = foundationApplication foundation
-        , scriptsTemplate = foundationTemplate foundation
         , scriptsStateProgram = foundationStateProgram foundation
         , scriptsStateHash = foundationStateHash foundation
         , scriptsSeed = foundationSeed foundation
@@ -270,20 +247,19 @@ seedInput (OutputReference transaction index)
         Nothing -> Left ("seed-transaction-id-malformed: the seed's transaction id is " <> show (BS.length transaction) <> " bytes, not 32")
         Just hash -> Right (TxIn (TxId (unsafeMakeSafeHash hash)) (TxIx (fromInteger index)))
 
--- | The name of the state token of the registry created by spending the seed, as Singular names it; refused for a seed no output can be.
-stateTokenName :: OutputReference -> Either String ByteString
-stateTokenName seed = (\input -> let AssetName name = Singular.stateTokenName input in SBS.fromShort name) <$> seedInput seed
+-- | The name of the state token of the registry created by spending the seed, and opened with the application, as Singular names it; refused for a seed no output can be.
+stateTokenName :: OutputReference -> ByteString -> Either String ByteString
+stateTokenName seed application = (\input -> let AssetName name = Singular.stateTokenName input application in SBS.fromShort name) <$> seedInput seed
 
 -- | The foundation of a registry created by spending @seed@: the seed names the registry, and nothing else of it.
 deriveFoundation ::
-    ByteString ->
     RegistryTerms ->
     OutputReference ->
     Blueprint ->
     Either String Foundation
-deriveFoundation template terms seed blueprint = do
-    base <- deriveFoundationBase template terms blueprint
-    name <- stateTokenName seed
+deriveFoundation terms seed blueprint = do
+    base <- deriveFoundationBase terms blueprint
+    name <- stateTokenName seed (scriptHashBytes (artifactScriptHash (baseApplication base)))
     let registry =
             RegistryIdentity
                 { registryStatePolicy = baseStateHash base
@@ -294,20 +270,26 @@ deriveFoundation template terms seed blueprint = do
             { foundationObservers = baseObservers base
             , foundationAttestation = baseAttestation base
             , foundationApplication = baseApplication base
-            , foundationTemplate = template
             , foundationStateProgram = baseStateProgram base
             , foundationStateHash = baseStateHash base
             , foundationSeed = seed
             , foundationRegistry = registry
             }
 
--- | The part of the foundation derived from the state template, the terms and the blueprint alone; the terms are checked here.
+{- | The hash of the application policy the terms and the blueprint give. It
+is derived from the foundation alone, before any advance attestation: a
+blueprint that lacks the joint-witness validators still gives it.
+-}
+registryApplicationPolicy :: RegistryTerms -> Blueprint -> Either String ByteString
+registryApplicationPolicy terms blueprint =
+    scriptHashBytes . artifactScriptHash . baseApplication <$> deriveFoundationBase terms blueprint
+
+-- | The part of the foundation derived from the terms and the blueprint alone; the terms are checked here.
 deriveFoundationBase ::
-    ByteString ->
     RegistryTerms ->
     Blueprint ->
     Either String FoundationBase
-deriveFoundationBase template terms blueprint = do
+deriveFoundationBase terms blueprint = do
     let checkpointTerms = registryCheckpointTerms terms
     unless (validRegistrationDeposit (termsDeposit checkpointTerms)) $
         Left "the registration deposit is below its floor: the observer refuses every registration"
@@ -321,6 +303,7 @@ deriveFoundationBase template terms blueprint = do
         Left "the application's minimum ADA is not the checkpoint validator's: no pending output could match it"
     unless (registryTerminationCarrier terms >= 0 && registryTerminationCarrier terms + minimumTip (registryParameters terms) <= registryMinimumAda terms) $
         Left "the termination carrier and the tip exceed the minimum ADA: a booking would leave the booker a negative premium"
+    (program, stateHash) <- deriveStateScript blueprint
     observers <- deriveObserverScripts checkpointTerms blueprint
     attestation <- deriveBookingAttestation (isJust (registryMaxEquivocators terms)) checkpointTerms observers blueprint
     (applicationValidator, applicationProgram) <-
@@ -333,7 +316,7 @@ deriveFoundationBase template terms blueprint = do
             "keri-application"
             "validator-and-minting-policy"
             applicationValidator
-            [ B (digest (Proxy @Blake2b_256) template)
+            [ B stateHash
             , B (scriptHashBytes (artifactScriptHash attestation))
             , I (registryMinimumDeposit terms)
             , I (registryInitialFloor terms)
@@ -342,12 +325,6 @@ deriveFoundationBase template terms blueprint = do
             , I (registryTerminationCarrier terms)
             ]
             applicationProgram
-    let applicationPolicy = scriptHashBytes (artifactScriptHash application)
-        program = SBS.toShort (stateProgram template applicationPolicy)
-        stateHash = scriptHashBytes (computeScriptHash program)
-    if stateHash == statePolicy template applicationPolicy
-        then pure ()
-        else Left "the state script's hash is not the state policy of the application"
     pure
         FoundationBase
             { baseObservers = observers
@@ -356,3 +333,19 @@ deriveFoundationBase template terms blueprint = do
             , baseStateProgram = program
             , baseStateHash = stateHash
             }
+
+{- | The state script of the Singular release, read from the blueprint: it takes
+no parameter, so its hash is the one constant of the release ('stateScriptHash')
+and a blueprint whose script hashes to anything else is refused.
+-}
+deriveStateScript :: Blueprint -> Either String (SBS.ShortByteString, ByteString)
+deriveStateScript blueprint = do
+    (_, program) <-
+        requireValidator
+            blueprint
+            "singular_state.singular_state.spend"
+            "singular-state"
+    let hash = scriptHashBytes (computeScriptHash program)
+    unless (hash == stateScriptHash) $
+        Left "the blueprint's state script is not the one of the Singular release the application is built against"
+    pure (program, hash)

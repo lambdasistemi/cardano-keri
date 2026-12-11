@@ -266,18 +266,18 @@ spec = describe "#351 ckeri registry deploy" $ do
             withSystemTempDirectory "registry-command" $ \directory -> do
                 chainRef <- newIORef (newChain walletOutputs)
                 let settings = settingsIn blueprintPath directory
-                    faults = noFaults{rejectSubmissionAt = Just 3}
+                    faults = noFaults{rejectSubmissionAt = Just 2}
                     opener _ use = use (chainRuntime faults chainRef, walletAddress)
                 ((outcome, out), _) <-
                     capturing stderr (capturing stdout (try (runRegistryDeployWith (scriptedDeployWriter opener) settings)))
                 outcome `shouldBe` (Left (exitCodeOf LedgerRefusal) :: Either ExitCode ())
                 chain <- readIORef chainRef
                 let landedIds = reverse (map (T.unpack . renderTransactionId . transactionId) (chainAccepted chain))
-                length landedIds `shouldBe` 3
-                -- the refused fourth transaction is the one more submission, and none follows it
-                chainSubmissions chain `shouldBe` 4
+                length landedIds `shouldBe` 2
+                -- the refused third transaction is the one more submission, and none follows it
+                chainSubmissions chain `shouldBe` 3
                 -- the write's own classification of a definite ledger rejection, as Singular's submit core words it, for the step that was refused
-                out `shouldSatisfy` ((renderStep (currentSteps !! 3) <> " refused by the node") `isInfixOf`)
+                out `shouldSatisfy` ((renderStep (currentSteps !! 2) <> " refused by the node") `isInfixOf`)
                 listDirectory directory `shouldBe'` []
 
     describe "what a stopped deployment tells" $ do
@@ -285,13 +285,13 @@ spec = describe "#351 ckeri registry deploy" $ do
             let seedRef = OutputReference (BS.replicate 32 0xa3) 4
                 seedSpent =
                     DeployFailure
-                        { failureLanded = [Landed PublishTemplate (transactionIdOf 1) 170_000 5_000_000 0 Nothing]
+                        { failureLanded = [Landed PublishAttestation (transactionIdOf 1) 170_000 5_000_000 0 Nothing]
                         , failureStoppedAt = Just CreateRegistry
                         , failureNotLanded = drop 1 allSteps
                         , failureCause = SeedSpent seedRef
                         }
                 text = unlines (renderFailure seedSpent)
-            text `shouldSatisfy` (("landed: publish-state-template " <> hexOf 1) `isInfixOf`)
+            text `shouldSatisfy` (("landed: publish-booking-attestation " <> hexOf 1) `isInfixOf`)
             text `shouldSatisfy` ("stopped at: create-registry" `isInfixOf`)
             text `shouldSatisfy` ("not landed: create-registry" `isInfixOf`)
             text `shouldSatisfy` (("seed-spent: the registry's seed " <> concat (replicate 32 "a3") <> "#4 was spent") `isInfixOf`)
@@ -338,4 +338,4 @@ treeOf root = do
 policy after the proof policy's.
 -}
 currentSteps :: [Step]
-currentSteps = withChunkCertificate attestedSteps
+currentSteps = withChunkCertificate allSteps

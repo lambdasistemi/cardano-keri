@@ -1,6 +1,6 @@
 //// Compatibility of the reusable KERI Aiken libraries with the published
 //// Singular registry package (`singular/registry`, public Singular commit
-//// d69ab005c3b710aeebf033d3c5cd08c56feb5643, issues #742 and #743).
+//// 9607477bd9f70a24d04d847bb428f80e3c19f13b, issues #742 and #743).
 ////
 //// Each test imports the KERI checkpoint namespaces and the Singular
 //// `singular_state` namespaces together and exercises the values Singular
@@ -25,8 +25,9 @@ use cardano_keri/checkpoint/datum_v2_vectors as v2
 use cardano_keri/checkpoint/registration_vectors as vec
 use singular_state/fold.{
   Register, approval_for, change_approval, registration_deposit,
-  registration_placement, registry_identity,
+  registration_placement,
 }
+use singular_state/genesis.{registry_identity}
 use singular_state/preimage.{
   RegistrationApproval, RegistryIdentity, active_token_name, approval_name,
   configuration_token_name, state_token_name, termination_preimage,
@@ -67,7 +68,7 @@ const request: OutputReference =
   }
 
 fn registry() -> RegistryIdentity {
-  registry_identity(state_policy, seed)
+  registry_identity(state_policy, seed, application_policy)
 }
 
 /// The identifier a checkpoint datum is about, as the key it registers.
@@ -201,7 +202,7 @@ test witnessed_approval_admits_its_own_change() {
 test registry_is_committed() {
   !admits_witnessed_approval(
     approval_of(
-      registry_identity(other_state_policy, seed),
+      registry_identity(other_state_policy, seed, application_policy),
       aid_of(held()),
       held(),
       holding_address(owner_stake_key),
@@ -275,7 +276,11 @@ test deposit_is_committed() {
 
 test active_token_is_named_per_registry_and_key() {
   let key = aid_of(held())
-  let other_registry = registry_identity(other_state_policy, seed)
+  let other_registry = registry_identity(
+    other_state_policy,
+    seed,
+    application_policy,
+  )
   and {
     active_token_name(registry(), key) != active_token_name(other_registry, key),
     active_token_name(registry(), key) != active_token_name(
@@ -288,7 +293,7 @@ test active_token_is_named_per_registry_and_key() {
 test role_names_of_one_key_never_coincide() {
   let key = aid_of(held())
   let names = [
-    state_token_name(seed),
+    state_token_name(seed, application_policy),
     active_token_name(registry(), key),
     configuration_token_name(registry()),
     approval_name(termination_preimage(key, registry())),
@@ -297,11 +302,14 @@ test role_names_of_one_key_never_coincide() {
   list.length(list.unique(names)) == list.length(names)
 }
 
-test registry_identity_is_the_state_token_of_its_seed() {
+test registry_identity_is_the_state_token_of_its_seed_and_application() {
   registry() == RegistryIdentity {
     policy: state_policy,
-    name: state_token_name(seed),
-  }
+    name: state_token_name(seed, application_policy),
+  } && state_token_name(seed, application_policy) != state_token_name(
+    seed,
+    other_state_policy,
+  )
 }
 
 // ---------------------------------------------------------

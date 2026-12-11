@@ -17,29 +17,47 @@ import Cardano.KERI.AID.Application (
     ApplicationParameters (..),
     OutputReference (..),
     RegistryIdentity (..),
-    statePolicy,
+    stateScriptHash,
+    stateTokenName,
  )
-import Cardano.KERI.AID.Application.StateTemplate (stateTemplate)
-import Cardano.KERI.AID.Checkpoint.Datum (blake2b_256)
+import Cardano.KERI.Deployment.AdvanceAttestationScripts (AdvanceAttestation (..))
 import Cardano.KERI.Deployment.Registry (
+    AttestedRegistry (..),
     RegistryScripts (..),
     RegistryTerms (..),
-    deriveRegistryScripts,
+    deriveAttestedRegistryScripts,
     registryCreationPolicy,
     registryInitialFloor,
     registryMinimumDeposit,
  )
-import Cardano.KERI.Deployment.Script (Blueprint (..), CheckpointTerms (..), Observers (..), ScriptArtifact (..), Validator (..), applyCheckpointParams, applyDataArgs, deriveV1Scripts, loadBlueprint, observerArtifacts, requireValidator)
+import Cardano.KERI.Deployment.RegistryTestSupport (registryScriptsOf)
+import Cardano.KERI.Deployment.Script (
+    Blueprint (..),
+    CheckpointTerms (..),
+    Observers (..),
+    ScriptArtifact (..),
+    Validator (..),
+    applyCheckpointParams,
+    applyDataArgs,
+    loadBlueprint,
+    observerArtifacts,
+    requireValidator,
+ )
 import Cardano.KERI.Deployment.Script qualified as Script
+import Data.Aeson qualified as Aeson
+import Data.Aeson.KeyMap qualified as KeyMap
+import Data.Aeson.Types qualified as Aeson
+import Data.ByteArray.Encoding (Base (Base16), convertToBase)
 import Data.ByteString qualified as BS
 import Data.ByteString.Short qualified as SBS
-import Data.Either (fromLeft)
+import Data.Either (fromLeft, fromRight, isLeft, isRight)
 import Data.Text (Text)
 import Data.Text qualified as T
+import Data.Text.Encoding qualified as T
 import PlutusCore.Data (Data (..))
 import Singular.Registry.TxBuilder.Internal (scriptHashBytes)
 import System.Environment (getEnv)
-import Test.Hspec (Spec, describe, it, shouldBe, shouldNotBe)
+import Test.Hspec (Spec, describe, it, shouldBe, shouldNotBe, shouldSatisfy)
 
 -- | The numbers of the Aiken connected scenario.
 connectedTerms :: RegistryTerms
@@ -67,16 +85,22 @@ connectedTerms =
 seedOf :: Integer -> OutputReference
 seedOf = OutputReference (BS.replicate 32 0x77)
 
+derivedAttestedWith :: RegistryTerms -> OutputReference -> IO AttestedRegistry
+derivedAttestedWith terms seed = do
+    path <- getEnv "KERI_ATTESTED_BLUEPRINT"
+    blueprint <- loadBlueprint path >>= either fail pure
+    either fail pure (deriveAttestedRegistryScripts terms seed blueprint)
+
 derivedWith :: RegistryTerms -> OutputReference -> IO RegistryScripts
 derivedWith terms seed = do
-    path <- getEnv "KERI_CHECKPOINT_BLUEPRINT"
+    path <- getEnv "KERI_ATTESTED_BLUEPRINT"
     blueprint <- loadBlueprint path >>= either fail pure
-    either fail pure (deriveRegistryScripts stateTemplate terms seed blueprint)
+    either fail pure (registryScriptsOf terms seed blueprint)
 
 -- | A compiled program of the blueprint, by title.
 programOf :: Text -> IO (Script.Validator, SBS.ShortByteString)
 programOf title = do
-    path <- getEnv "KERI_CHECKPOINT_BLUEPRINT"
+    path <- getEnv "KERI_ATTESTED_BLUEPRINT"
     blueprint <- loadBlueprint path >>= either fail pure
     either fail pure (requireValidator blueprint title title)
 
@@ -108,14 +132,15 @@ spec = describe "a registry's scripts" $ do
         registryMinimumDeposit connectedTerms `shouldBe` 1_007_000_000
         registryInitialFloor connectedTerms `shouldBe` 1_009_000_000
     it "the application carries the floors and the checkpoint the amounts, as written out" $ do
-        scripts <- derivedWith connectedTerms (seedOf 0)
+        attested <- derivedAttestedWith connectedTerms (seedOf 0)
+        let scripts = attestedScripts attested
         (_, applicationProgram) <- programOf "keri_application.keri_application.mint"
         (_, checkpointProgram) <- programOf "checkpoint_register.checkpoint_register.spend"
         let observers = scriptsObservers scripts
             hashOf = scriptHashBytes . artifactScriptHash
         artifactProgram (scriptsApplication scripts)
             `shouldBe` applyDataArgs
-                [ B (blake2b_256 stateTemplate)
+                [ B stateScriptHash
                 , B (hashOf (scriptsAttestation scripts))
                 , I 1_007_000_000
                 , I 1_009_000_000
@@ -128,7 +153,7 @@ spec = describe "a registry's scripts" $ do
             `shouldBe` applyDataArgs
                 ( applyCheckpointParams
                     (scriptsRegistry scripts)
-                    (hashOf (observerAdvance observers))
+                    (hashOf (attestationChange (attestedPolicies attested)))
                     (hashOf (observerEnforcement observers))
                     (hashOf (observerEntitlement observers))
                     0
@@ -154,7 +179,7 @@ spec = describe "a registry's scripts" $ do
         let hashOf = scriptHashBytes . artifactScriptHash
             applicationWith attestation =
                 applyDataArgs
-                    [ B (blake2b_256 stateTemplate)
+                    [ B stateScriptHash
                     , B attestation
                     , I 1_007_000_000
                     , I 1_009_000_000
@@ -173,39 +198,9 @@ spec = describe "a registry's scripts" $ do
         -- the policy the application is applied to is not the registration observer
         attestationOf base
             `shouldNotBe` hashOf (observerLifecycle (scriptsObservers base))
-    it "the historical V1 derivation neither needs nor lists the booking attestation policy" $ do
-        scripts <- derivedWith connectedTerms (seedOf 0)
-        path <- getEnv "KERI_CHECKPOINT_BLUEPRINT"
-        current <- loadBlueprint path >>= either fail pure
-        let legacy =
-                current
-                    { validators =
-                        filter
-                            (not . T.isPrefixOf "booking_attestation." . vTitle)
-                            (validators current)
-                    }
-            application = scriptHashBytes (artifactScriptHash (scriptsApplication scripts))
-            derive = deriveV1Scripts (scriptsRegistry scripts) application
-        -- the control: the legacy blueprint lacks the entry, the current one has it
-        any (T.isPrefixOf "booking_attestation." . vTitle) (validators current) `shouldBe` True
-        any (T.isPrefixOf "booking_attestation." . vTitle) (validators legacy) `shouldBe` False
-        before <- either fail pure (derive legacy)
-        after <- either fail pure (derive current)
-        map artifactName before
-            `shouldBe` [ "hash-proof"
-                       , "observer-lifecycle"
-                       , "observer-advance"
-                       , "observer-enforcement"
-                       , "observer-entitlement"
-                       , "checkpoint-register"
-                       ]
-        -- the entry being available moves nothing of the historical inventory
-        after `shouldBe` before
-        map artifactName (observerArtifacts (scriptsObservers scripts))
-            `shouldBe` take 5 (map artifactName after)
     it "the new release still requires the policy, and lists it beside the observers" $ do
         scripts <- derivedWith connectedTerms (seedOf 0)
-        path <- getEnv "KERI_CHECKPOINT_BLUEPRINT"
+        path <- getEnv "KERI_ATTESTED_BLUEPRINT"
         current <- loadBlueprint path >>= either fail pure
         let legacy =
                 current
@@ -214,7 +209,7 @@ spec = describe "a registry's scripts" $ do
                             (not . T.isPrefixOf "booking_attestation." . vTitle)
                             (validators current)
                     }
-        fromLeft "derived" (deriveRegistryScripts stateTemplate connectedTerms (seedOf 0) legacy)
+        fromLeft "derived" (registryScriptsOf connectedTerms (seedOf 0) legacy)
             `shouldBe` "booking-attestation compiled code not found in production blueprint"
         artifactName (scriptsAttestation scripts) `shouldBe` "booking-attestation"
         ("booking-attestation" `elem` map artifactName (observerArtifacts (scriptsObservers scripts)))
@@ -233,9 +228,9 @@ spec = describe "a registry's scripts" $ do
             `shouldNotBe` artifactScriptHash (scriptsCheckpoint bond)
         registryInitialFloor (withBond 6_000_000 connectedTerms) `shouldBe` 1_010_000_000
     it "terms the validator or the observer would refuse for every transaction are refused" $ do
-        path <- getEnv "KERI_CHECKPOINT_BLUEPRINT"
+        path <- getEnv "KERI_ATTESTED_BLUEPRINT"
         blueprint <- loadBlueprint path >>= either fail pure
-        let derive = deriveRegistryScripts stateTemplate
+        let derive = registryScriptsOf
             refusal terms =
                 either Just (const Nothing) (derive terms (seedOf 0) blueprint)
             depositRefusal = Just "the registration deposit is below its floor: the observer refuses every registration"
@@ -266,18 +261,42 @@ spec = describe "a registry's scripts" $ do
             `shouldBe` registryStatePolicy (scriptsRegistry second)
         artifactScriptHash (scriptsCheckpoint first)
             `shouldNotBe` artifactScriptHash (scriptsCheckpoint second)
-    it "the registry's state policy is the hash of the template applied to the application" $ do
+    it "the release constant is the hash Singular's own identity file records for its parameterless state script, and the blueprint's state validator names it" $ do
+        identityPath <- getEnv "KERI_SINGULAR_SCRIPT_IDENTITY"
+        identity <- either fail pure . Aeson.eitherDecodeStrict =<< BS.readFile identityPath
+        let hashes = [hash | Aeson.Object entry <- fromRight [] (Aeson.parseEither (Aeson..: "validators") (identity :: Aeson.Object)), Aeson.String title <- maybe [] pure (KeyMap.lookup "title" entry), title == "singular_state.singular_state.spend", Aeson.String hash <- maybe [] pure (KeyMap.lookup "hash" entry)]
+        hashes `shouldBe` [T.decodeUtf8 (convertToBase Base16 stateScriptHash)]
+        blueprint <- getEnv "KERI_ATTESTED_BLUEPRINT" >>= loadBlueprint >>= either fail pure
+        [vHash v | v <- validators blueprint, vTitle v == "singular_state.singular_state.spend"] `shouldBe` hashes
+    it "the registry's state policy is the one constant of the Singular release, whatever the application" $ do
         scripts <- derivedWith connectedTerms (seedOf 0)
-        let applicationPolicy = scriptHashBytes (artifactScriptHash (scriptsApplication scripts))
-        registryStatePolicy (scriptsRegistry scripts)
-            `shouldBe` statePolicy stateTemplate applicationPolicy
-    it "the creation policy is derived from the release alone: the state policy of every seed, and another release's is another" $ do
-        path <- getEnv "KERI_CHECKPOINT_BLUEPRINT"
+        other <- derivedWith (withDeposit 900_000_000 connectedTerms) (seedOf 0)
+        registryStatePolicy (scriptsRegistry scripts) `shouldBe` stateScriptHash
+        scriptsStateHash scripts `shouldBe` stateScriptHash
+        scriptHashBytes (artifactScriptHash (scriptsApplication scripts))
+            `shouldNotBe` scriptHashBytes (artifactScriptHash (scriptsApplication other))
+        registryStatePolicy (scriptsRegistry other) `shouldBe` stateScriptHash
+    it "the registry's name is opened by the seed and the application's own policy" $ do
+        scripts <- derivedWith connectedTerms (seedOf 0)
+        registryName (scriptsRegistry scripts)
+            `shouldBe` stateTokenName (seedOf 0) (scriptHashBytes (artifactScriptHash (scriptsApplication scripts)))
+    it "a blueprint whose state script is not the release's is refused, and so is one that carries none" $ do
+        path <- getEnv "KERI_ATTESTED_BLUEPRINT"
+        blueprint <- loadBlueprint path >>= either fail pure
+        let titled = (== "singular_state.singular_state.spend") . vTitle
+            altered v = v{vCompiledCode = fmap (T.map (\c -> if c == '0' then '1' else '0')) (vCompiledCode v)}
+            withState f = blueprint{validators = map (\v -> if titled v then f v else v) (validators blueprint)}
+        registryScriptsOf connectedTerms (seedOf 0) blueprint `shouldSatisfy` isRight
+        registryScriptsOf connectedTerms (seedOf 0) (withState altered) `shouldSatisfy` isLeft
+        registryScriptsOf connectedTerms (seedOf 0) blueprint{validators = filter (not . titled) (validators blueprint)}
+            `shouldSatisfy` isLeft
+    it "the creation policy is derived from the release alone: the state script's one constant, whatever the seed and the terms" $ do
+        path <- getEnv "KERI_ATTESTED_BLUEPRINT"
         blueprint <- loadBlueprint path >>= either fail pure
         first <- derivedWith connectedTerms (seedOf 0)
         second <- derivedWith connectedTerms (seedOf 1)
-        let created terms = registryCreationPolicy stateTemplate terms blueprint
+        let created terms = registryCreationPolicy terms blueprint
         created connectedTerms `shouldBe` Right (registryStatePolicy (scriptsRegistry first))
         created connectedTerms `shouldBe` Right (registryStatePolicy (scriptsRegistry second))
-        created (withBond 6_000_000 connectedTerms) `shouldNotBe` created connectedTerms
+        created (withBond 6_000_000 connectedTerms) `shouldBe` created connectedTerms
         created (withDeposit 4_999_999 connectedTerms) `shouldBe` Left "the registration deposit is below its floor: the observer refuses every registration"

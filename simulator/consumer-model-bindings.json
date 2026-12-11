@@ -1,25 +1,25 @@
 {
   "version": 1,
-  "singular": "d69ab005c3b710aeebf033d3c5cd08c56feb5643",
+  "singular": "9607477bd9f70a24d04d847bb428f80e3c19f13b",
   "sources": {
     "lean/CardanoKeri/Checkpoint.lean": "213cf08c16ea229781e26840333209607cbcd5bba7c89f677135fdfb1dfa9f51",
     "lean/CardanoKeri/CheckpointSystemEvidence.lean": "39cab6290ba3e89d08466128108aaa1ba5806dcb1aefe519f64478cce63e7118",
-    "lean/CardanoKeri/ConsumerBytes.lean": "aada35948da9b281a26757824e3a3d29a21a35ed3c9e66bfff082ef82df23a2b",
-    "lean/CardanoKeri/ConsumerBytesGoals.lean": "4822023b95c0a3ed0f99b5ee09784e5beb3700582611a80f867defc35cbcdae4",
-    "lean/CardanoKeri/ConsumerBytesVectors.lean": "1141795ec4d9a48bcddb92d452ab9aebda17ba6921cb67b62613f9222619916d",
-    "lean/CardanoKeri/ConsumerControls.lean": "d158ddaf64f5f844dbb63cbf2765c6b767c08db62eb730b6767054d3af8e77a9",
-    "lean/CardanoKeri/ConsumerFixtures.lean": "9dce5ea79d611f6744235622af939cc477cf071628043e5207a566d328b83d27",
-    "lean/CardanoKeri/ConsumerGoals.lean": "9b32f02c7c5e51f7984c56fd82e0cbb8d6fd662519e5237498d1f0177723429a",
-    "lean/CardanoKeri/ConsumerIdentity.lean": "3f79ff3090960bfb353832e928368067ead93cdf321cb691e7548a15dc1b7987",
-    "lean/CardanoKeri/ConsumerJourney.lean": "219b358f52048ccc618f9e2b14780ed0fe7804dd9a0281615b28085e1f969f55",
-    "lean/CardanoKeri/ConsumerWire.lean": "ea007542dd908c821e79925fdaa925bbc08427777f6aa34cf85b2c1baba90046",
+    "lean/CardanoKeri/ConsumerBytes.lean": "2d60c53ac1829f67f603ff2d0af65234a7950fe0dcdec37b76e73a008cd4f9e4",
+    "lean/CardanoKeri/ConsumerBytesGoals.lean": "1bca0a6a29fd73d7608e50af903fcef60f2f4993efedee197678419bb8b363c5",
+    "lean/CardanoKeri/ConsumerBytesVectors.lean": "b471496e0a6dbfb36801c1ac1bad8a59d5448337ed4bf45fd9bb4c9d7b319799",
+    "lean/CardanoKeri/ConsumerControls.lean": "75be3e38f4c5f0a857978b399234e9d8a09da2cf002b87296ff84362187b03be",
+    "lean/CardanoKeri/ConsumerFixtures.lean": "bf0ec53bc3088ceea2b759b5ffdff7412947c20cfa380efdaae47226599e172f",
+    "lean/CardanoKeri/ConsumerGoals.lean": "d4705e6381ce270e1dee43c9700c0d2a2c640caeb6bc797690368760094930ff",
+    "lean/CardanoKeri/ConsumerIdentity.lean": "70d337192616dda6db065e2292dbc4fc72f79984d0e622d613fa7adffaf64189",
+    "lean/CardanoKeri/ConsumerJourney.lean": "757543c8a65ee7a498d22d572168f7f5ef851e5d3ca9382bc938ce981dff7bc6",
+    "lean/CardanoKeri/ConsumerWire.lean": "96efe71d02bfbafb035c5407113aae8d6330f21b7ebcaee7bc6e5b663d960e23",
     "lean/ConsumerTraceDriver.lean": "63ee6ed8c353a28f6f5c59ca28b7bc97fd85f7171fd075bfecb898f8e385f4bf",
-    "lean/lake-manifest.json": "ef13f1c22115496b001a180312413f19cb8324750104a49fe249d7e470a10590",
-    "lean/lakefile.lean": "554ac681b2b23be1a781753b370caed924d9a8936be527b3c1fc0712fb1f753a",
+    "lean/lake-manifest.json": "9e905250f9ef6679ac0588b759617035420cfe787ddb57af3b7bebcf0e62eaa0",
+    "lean/lakefile.lean": "50102ae21e829fe3130da611543b70b700ae0dc7bcd02b1c7b5f11aba5fd7507",
     "simulator/consumer-cli.mjs": "d679c03ad4cdba6eb7ba798831c65a0b7874e35a95d578eafbf895e1fe25fb36",
-    "simulator/consumer-core.mjs": "70cad7ddec66181c2a00d6365700b02cec4bb172fffa07a64a792e6a42055186",
-    "simulator/consumer-corpus.json": "9333282d6941c03126dbcb948c214cd7ba51df2ee40a9d4418fd754aa8a7b895",
-    "simulator/consumer-properties.mjs": "2e74b39206dba2784b6660cc1b816ad8ac0695d5f872b40b71bdf8d16fa96d7b"
+    "simulator/consumer-core.mjs": "83c623e203ff8cc6a7b695731904c5abc10ede4d0553ae55d87d0bba8004b4f1",
+    "simulator/consumer-corpus.json": "24c9356950d2a219a6252f61f967fa933a7afcc08a47af8b1c17bcf814cfb23b",
+    "simulator/consumer-properties.mjs": "abf7507b889b2090af08cf418246bf389f16aa53dec0ad2d21bba69dac895ae3"
   },
   "properties": [
     {
@@ -98,6 +98,11 @@
       "statementSha256": "7cf30123c458d0e965b5555771e4dc26f0b8ed124d6de63223083ea283a1db5a"
     },
     {
+      "id": "CI27",
+      "declaration": "CardanoKeri.ConsumerIdentity.different_applications_distinct",
+      "statementSha256": "497a75265a05e0ffe2d91661b1bdb25d5ac29696d45b0e1734ae6295a21007b9"
+    },
+    {
       "id": "CI16",
       "declaration": "CardanoKeri.ConsumerIdentity.rival_seed_refused",
       "statementSha256": "13a677bbf1d9f13b3d9139b0d7e7c678d702197eb4c7095f5ea7757dc6db3542"
@@ -125,12 +130,12 @@
     {
       "id": "CI21",
       "declaration": "CardanoKeri.ConsumerIdentity.createRegistry_exact",
-      "statementSha256": "f4c396b350a58f3b5204edf0452f66310479cb1a170296a60fdd91ed2a8e37d4"
+      "statementSha256": "da8d795dd97a70adf6e81f9d230adac09ae59739d5592c729f9feb7be78218e5"
     },
     {
       "id": "CI22",
       "declaration": "CardanoKeri.ConsumerIdentity.createRegistry_complete",
-      "statementSha256": "51f4cecff2bb0e95e2f3acf7b30af98539a63dfbf45e7ff5bbaee9ff95f840e9"
+      "statementSha256": "8bc6a72c5d443f7e46e35b8a73e6bab66d822fdf90007d452cc1d007f2edef24"
     },
     {
       "id": "CI23",
@@ -169,6 +174,7 @@
       "other-aid-token",
       "rival-seed-transaction",
       "rival-seed-index",
+      "rival-application",
       "rival-registry-policy",
       "wrong-network",
       "unknown-release",
@@ -218,6 +224,11 @@
       "genesis-wrong-seed",
       "genesis-no-invocation",
       "genesis-wrong-mint",
+      "genesis-no-locator",
+      "genesis-locator-staked",
+      "genesis-locator-other-application",
+      "genesis-no-configuration-mint",
+      "genesis-configuration-minted-twice",
       "genesis-no-output",
       "genesis-double-output",
       "genesis-wrong-credential",

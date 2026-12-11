@@ -25,17 +25,17 @@
     "singular": {
       "flake": false,
       "locked": {
-        "lastModified": 1793190526,
-        "narHash": "sha256-vV5/4mW4O4NwAsr8rAyTZUhH3pvqlBmsAJQIHUqTVfA=",
+        "lastModified": 1796892083,
+        "narHash": "sha256-RCF8hZTN4+GK4UJupcHft2iG75HBTdPV4FuoHwu0lgU=",
         "owner": "lambdasistemi",
         "repo": "singular",
-        "rev": "d69ab005c3b710aeebf033d3c5cd08c56feb5643",
+        "rev": "9607477bd9f70a24d04d847bb428f80e3c19f13b",
         "type": "github"
       },
       "original": {
         "owner": "lambdasistemi",
         "repo": "singular",
-        "rev": "d69ab005c3b710aeebf033d3c5cd08c56feb5643",
+        "rev": "9607477bd9f70a24d04d847bb428f80e3c19f13b",
         "type": "github"
       }
     }

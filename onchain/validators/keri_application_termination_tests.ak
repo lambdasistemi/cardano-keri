@@ -36,7 +36,7 @@ fn accepts(tx: Transaction) -> Bool {
 
 fn run_mint(actions: List<Action>, tx: Transaction) -> Bool {
   keri_application.keri_application.mint(
-    cfg.state_template_hash,
+    cfg.state_hash,
     rows.attestation_hash,
     rows.minimum_deposit,
     rows.initial_floor,
@@ -55,7 +55,7 @@ fn run_spend(
   tx: Transaction,
 ) -> Bool {
   keri_application.keri_application.spend(
-    cfg.state_template_hash,
+    cfg.state_hash,
     rows.attestation_hash,
     rows.minimum_deposit,
     rows.initial_floor,

@@ -158,86 +158,50 @@ fn continuation(raw: ByteArray, pos: Int, low: Int, high: Int) -> Bool {
   b >= low && b <= high
 }
 
+fn is_continuation(b: Int) -> Bool {
+  b >= 128 && b <= 191
+}
+
 // The position after the one UTF-8 sequence that starts at `pos` (RFC 3629: no overlong form, no surrogate, nothing
-// above U+10FFFF), or -1.
-fn utf8_end(raw: ByteArray, pos: Int) -> Int {
+// above U+10FFFF), or -1. The lead byte fixes the range of the first continuation byte and how many ordinary ones follow it.
+pub fn utf8_end(raw: ByteArray, pos: Int) -> Int {
   let b0 = byte_at(raw, pos)
   if b0 >= 0 && b0 < 128 {
     pos + 1
-  } else if b0 >= 194 && b0 <= 223 {
-    if continuation(raw, pos + 1, 128, 191) {
-      pos + 2
-    } else {
-      -1
-    }
-  } else if b0 == 224 {
-    if continuation(raw, pos + 1, 160, 191) && continuation(
-      raw,
-      pos + 2,
-      128,
-      191,
-    ) {
-      pos + 3
-    } else {
-      -1
-    }
-  } else if b0 == 237 {
-    if continuation(raw, pos + 1, 128, 159) && continuation(
-      raw,
-      pos + 2,
-      128,
-      191,
-    ) {
-      pos + 3
-    } else {
-      -1
-    }
-  } else if b0 >= 225 && b0 <= 239 {
-    if continuation(raw, pos + 1, 128, 191) && continuation(
-      raw,
-      pos + 2,
-      128,
-      191,
-    ) {
-      pos + 3
-    } else {
-      -1
-    }
-  } else if b0 == 240 {
-    if continuation(raw, pos + 1, 144, 191) && continuation(
-      raw,
-      pos + 2,
-      128,
-      191,
-    ) && continuation(raw, pos + 3, 128, 191) {
-      pos + 4
-    } else {
-      -1
-    }
-  } else if b0 >= 241 && b0 <= 243 {
-    if continuation(raw, pos + 1, 128, 191) && continuation(
-      raw,
-      pos + 2,
-      128,
-      191,
-    ) && continuation(raw, pos + 3, 128, 191) {
-      pos + 4
-    } else {
-      -1
-    }
-  } else if b0 == 244 {
-    if continuation(raw, pos + 1, 128, 143) && continuation(
-      raw,
-      pos + 2,
-      128,
-      191,
-    ) && continuation(raw, pos + 3, 128, 191) {
-      pos + 4
-    } else {
-      -1
-    }
-  } else {
+  } else if b0 < 194 || b0 > 244 {
     -1
+  } else {
+    let low = if b0 == 224 {
+      160
+    } else if b0 == 240 {
+      144
+    } else {
+      128
+    }
+    let high = if b0 == 237 {
+      159
+    } else if b0 == 244 {
+      143
+    } else {
+      191
+    }
+    let rest = if b0 < 224 {
+      0
+    } else if b0 < 240 {
+      1
+    } else {
+      2
+    }
+    if continuation(raw, pos + 1, low, high) && all_bytes(
+      raw,
+      pos + 2,
+      pos + 2 + rest,
+      is_continuation,
+    ) {
+      pos + 2 + rest
+    } else {
+      -1
+    }
   }
 }
 

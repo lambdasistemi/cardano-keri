@@ -15,6 +15,7 @@ module Cardano.KERI.Deployment.RegistryTestSupport (
     testKeyFile,
     testPayer,
     seedName,
+    registryScriptsOf,
     seedInputOf,
     Reached (..),
     Scripted,
@@ -30,11 +31,12 @@ import Cardano.Crypto.DSIGN (Ed25519DSIGN, SignKeyDSIGN)
 import Cardano.Crypto.DSIGN.Class (rawDeserialiseSignKeyDSIGN, rawSerialiseSignKeyDSIGN)
 import Cardano.KERI.AID.Application (OutputReference)
 import Cardano.KERI.Deployment.Koios.RegistryRuntime (KoiosOpened (..))
-import Cardano.KERI.Deployment.Registry (seedInput, stateTokenName)
+import Cardano.KERI.Deployment.Registry (AttestedRegistry (..), RegistryScripts, RegistryTerms, deriveAttestedRegistryScripts, seedInput, stateTokenName)
 import Cardano.KERI.Deployment.Registry.Chain (RegistryRuntime (..))
 import Cardano.KERI.Deployment.Registry.Command.Common (RegistryWriter)
 import Cardano.KERI.Deployment.Registry.KeySource (OpenedSigner (..))
 import Cardano.KERI.Deployment.Registry.Write (DeployRun (..), DeployWriter)
+import Cardano.KERI.Deployment.Script (Blueprint)
 import Cardano.KERI.Deployment.TransactionRuntime (TransactionRuntime (..), renderTransactionId, transactionId)
 import Cardano.Ledger.Address (Addr)
 import Cardano.Ledger.TxIn (TxIn)
@@ -67,16 +69,15 @@ import System.Directory (getTemporaryDirectory)
 import System.FilePath ((</>))
 import System.IO.Unsafe (unsafePerformIO)
 
-{- | Provider settings of a network magic: a Koios URL no command connects to in these specs.
-| The name of the state token of the registry a seed creates, for a seed a test knows to be an output.
--}
-seedName :: OutputReference -> ByteString
-seedName seed = either (error . ("the seed of a test registry: " <>)) id (stateTokenName seed)
+-- | The name of the state token of the registry a seed and an application create, for a seed a test knows to be an output.
+seedName :: OutputReference -> ByteString -> ByteString
+seedName seed application = either (error . ("the seed of a test registry: " <>)) id (stateTokenName seed application)
 
 -- | The ledger input a test registry's seed names.
 seedInputOf :: OutputReference -> TxIn
 seedInputOf seed = either (error . ("the seed of a test registry: " <>)) id (seedInput seed)
 
+-- | Provider settings of a network magic: a Koios URL no command connects to in these specs.
 testProvider :: Int -> ProviderSettings
 testProvider magic =
     ProviderSettings
@@ -210,3 +211,9 @@ receiptList label printed = case decode (BL.fromStrict (encodeUtf8 (T.pack print
     textOf = \case
         String text -> Just (T.unpack text)
         _ -> Nothing
+
+{- | The scripts of the registry the seed opens, from the terms and the blueprint: the registry of a deployment, without the two policies that
+publish its change attestation.
+-}
+registryScriptsOf :: RegistryTerms -> OutputReference -> Blueprint -> Either String RegistryScripts
+registryScriptsOf terms seed blueprint = attestedScripts <$> deriveAttestedRegistryScripts terms seed blueprint

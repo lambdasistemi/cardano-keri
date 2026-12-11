@@ -1,6 +1,6 @@
 import CardanoKeri.Registry
 import CardanoKeri.Samaritan
-import Singular.Lemmas.Refunds
+import SingularRetired.Lemmas.Refunds
 
 /-! Exact retained-output registry contracts over actual imported execution. -/
 namespace CardanoKeri.Registry

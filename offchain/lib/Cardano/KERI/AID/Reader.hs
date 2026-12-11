@@ -64,7 +64,7 @@ import Data.List (nub)
 -- | The registry's own asset: its state policy and the name its seed gives the state token.
 registryAsset :: Context -> (ByteString, ByteString)
 registryAsset Context{cxRelease, cxSeed} =
-    (rlStatePolicy cxRelease, stateTokenName cxSeed)
+    (rlStatePolicy cxRelease, stateTokenName cxSeed (rlApplicationPolicy cxRelease))
 
 {- | The approval of the termination of the identifier's key in the context's
 registry: the release's application policy and the name the registry derives

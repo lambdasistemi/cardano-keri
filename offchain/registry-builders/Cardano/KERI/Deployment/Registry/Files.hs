@@ -7,8 +7,7 @@ Description : The two files a registry deployment writes
 A deployment of a registry leaves two files. The release identity is the
 document of "Cardano.KERI.ChainQuery.ReleaseIdentity": everything a program
 needs to follow and read the registry. The reference-output record says where
-the deployment published what its transactions read by reference: the state
-template, the application, the state script, the booking attestation policy, the
+the deployment published what its transactions read by reference: the application, the state script, the booking attestation policy, the
 hash-proof policy and the checkpoint validator, and the registry's
 configuration record. It holds only facts a reader can rebuild from the chain:
 output references, script hashes, transaction ids and the network. It names no
@@ -91,8 +90,6 @@ transaction ids are 32 bytes, the hashes 28.
 data ReferenceRecord = ReferenceRecord
     { recordNetwork :: !Integer
     -- ^ the network discriminator the deployment ran on: 0 or 1
-    , recordTemplate :: !OutputReference
-    -- ^ the output whose inline datum is the state template
     , recordApplication :: !ScriptReference
     , recordState :: !ScriptReference
     , recordAttestation :: !ScriptReference
@@ -167,7 +164,7 @@ data ReferenceRecordError
     deriving stock (Eq, Show)
 
 recordSchemaVersion :: Integer
-recordSchemaVersion = 2
+recordSchemaVersion = 3
 
 -- | The version of the records an earlier design wrote: read, never written.
 legacySchemaVersion :: Integer
@@ -179,7 +176,6 @@ encodeReferenceRecord record =
     BL.toStrict . Aeson.encode . object $
         [ "schema_version" .= recordSchemaVersion
         , "network" .= recordNetwork record
-        , "template" .= outputValue (recordTemplate record)
         , "application" .= scriptValue (recordApplication record)
         , "state" .= scriptValue (recordState record)
         , "booking_attestation" .= scriptValue (recordAttestation record)
@@ -227,8 +223,7 @@ decodeStoredRecord bytes = do
         then
             fmap CurrentRecord $
                 ReferenceRecord network
-                    <$> outputAt [] root "template"
-                    <*> scriptAt root "application"
+                    <$> scriptAt root "application"
                     <*> scriptAt root "state"
                     <*> scriptAt root "booking_attestation"
                     <*> scriptAt root "hash_proof"

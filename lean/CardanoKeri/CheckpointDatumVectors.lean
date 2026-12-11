@@ -134,7 +134,7 @@ def refusedCases : List Refused :=
 /-! ## The consumer reading a vector -/
 
 def contextFor (aid : String) : Except String Context :=
-  return { (← ConsumerIdentity.Bytes.Vectors.context ⟨policyHex, txHex, 0, aid⟩) with
+  return { (← ConsumerIdentity.Bytes.Vectors.context ⟨policyHex, ConsumerIdentity.Bytes.Vectors.applicationHex, txHex, 0, aid⟩) with
     release.applicationPolicy := 11, release.applicationCredential := 12, checkpointCredential := 14 }
 
 def environment (c : Context) : Environment :=

@@ -24,8 +24,9 @@ const mutations=[
  ['age','consumable(toWire(params),toWire(q.now),toWire(decoded.state))',"consumable({...toWire(params),W:0},toWire(q.now),toWire(decoded.state))",'maturity-minus-one'],
  ['pending','const ok=!failure&&lifecycle.ok','const ok=!failure','termination-pending'],
  ['terminal','const ok=!failure&&lifecycle.ok','const ok=!failure','terminal-datum'],
- ['seed-transaction','statePreimage={state:{seed:c.seed}}','statePreimage={state:{seed:{...c.seed,tx:0n}}}','positive-anchor'],
- ['seed-index','statePreimage={state:{seed:c.seed}}','statePreimage={state:{seed:{...c.seed,index:1n}}}','positive-anchor'],
+ ['seed-transaction','statePreimage={state:{seed:c.seed,application:c.release.applicationPolicy}}','statePreimage={state:{seed:{...c.seed,tx:0n},application:c.release.applicationPolicy}}','positive-anchor'],
+ ['seed-index','statePreimage={state:{seed:c.seed,application:c.release.applicationPolicy}}','statePreimage={state:{seed:{...c.seed,index:1n},application:c.release.applicationPolicy}}','positive-anchor'],
+ ['application','statePreimage={state:{seed:c.seed,application:c.release.applicationPolicy}}','statePreimage={state:{seed:c.seed,application:c.release.applicationPolicy+1n}}','positive-anchor'],
 ];
 const results=[];
 for(const [id,needle,replacement,target]of [['baseline',null,null,'positive-anchor'],...mutations]){

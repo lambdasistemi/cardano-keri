@@ -17,7 +17,7 @@
     "lean/lean-toolchain": "d55ca0039a5479db5b38919d005b2c427b89b3be4f0184a20f2f4eae931f5bdb",
     "lean/lake-manifest.json": "ef13f1c22115496b001a180312413f19cb8324750104a49fe249d7e470a10590"
   },
-  "publicSingularCommit": "d69ab005c3b710aeebf033d3c5cd08c56feb5643",
+  "publicSingularCommit": "9607477bd9f70a24d04d847bb428f80e3c19f13b",
   "toolchain": {
     "declared": "leanprover/lean4:v4.27.0",
     "note": "Complete local and associated-system results are regenerated and replayed by the simulator trace gates. No production correspondence is claimed."

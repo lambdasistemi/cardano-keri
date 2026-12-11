@@ -48,7 +48,7 @@ pub fn hash(code: ByteArray) -> AssetName {
 pub fn code(preimage: Preimage) -> ByteArray {
   serialise_data(
     when preimage is {
-      StatePreimage { seed } ->
+      StatePreimage { seed, application } ->
         constr_data(
           0,
           [
@@ -56,6 +56,7 @@ pub fn code(preimage: Preimage) -> ByteArray {
               0,
               [b_data(seed.transaction_id), i_data(seed.output_index)],
             ),
+            b_data(application),
           ],
         )
       ActivePreimage { registry, key } ->

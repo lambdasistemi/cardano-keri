@@ -32,8 +32,8 @@ import Cardano.KERI.AID.Checkpoint.BountyCommitment (
     commitMinAge,
     parametersWellFormed,
  )
-import Cardano.KERI.Deployment.RegistryFixture (fixtureApplicationPolicy, fixtureRegistry)
-import Cardano.KERI.Deployment.Script (Blueprint (..), ScriptArtifact (..), Validator (..), applyAdvanceParams, applyCommitmentParams, applyDataArgs, applyEnforcementParams, deriveCommitmentFamily, deriveV1Scripts, extractCompiledCodeExact, loadBlueprint, v1CheckpointVersion, v1CommitDeposit, v1CommitmentLifetime, v1CommitmentParameters, v1NetworkDiscriminator, validatorParameterCount)
+import Cardano.KERI.Deployment.RegistryFixture (fixtureApplicationPolicy, fixtureRegistry, releaseScripts)
+import Cardano.KERI.Deployment.Script (Blueprint (..), ScriptArtifact (..), Validator (..), applyAdvanceParams, applyCommitmentParams, applyDataArgs, applyEnforcementParams, deriveCommitmentFamily, extractCompiledCodeExact, loadBlueprint, v1CheckpointVersion, v1CommitDeposit, v1CommitmentLifetime, v1CommitmentParameters, v1NetworkDiscriminator, validatorParameterCount)
 import Data.ByteString qualified as BS
 import Data.ByteString.Short qualified as SBS
 import Data.Text (Text)
@@ -205,7 +205,7 @@ reachSpec = describe "family reaches the deployed register" $ do
         withBlueprint $ \blueprint -> do
             family <- either fail pure (deriveCommitmentFamily blueprint)
             program <- requireProgram blueprint enforcementTitle
-            artifacts <- either fail pure (deriveV1Scripts fixtureRegistry fixtureApplicationPolicy blueprint)
+            artifacts <- either fail pure (releaseScripts fixtureRegistry fixtureApplicationPolicy blueprint)
             enforcement <- requireArtifact artifacts "observer-enforcement"
             artifactScriptHash enforcement
                 `shouldBe` computeScriptHash
@@ -252,7 +252,7 @@ reachSpec = describe "family reaches the deployed register" $ do
         -- The register pins the enforcement observer by hash, so a changed
         -- commitment family reaches the deployed checkpoint policy itself.
         withBlueprint $ \blueprint -> do
-            artifacts <- either fail pure (deriveV1Scripts fixtureRegistry fixtureApplicationPolicy blueprint)
+            artifacts <- either fail pure (releaseScripts fixtureRegistry fixtureApplicationPolicy blueprint)
             enforcement <- requireArtifact artifacts "observer-enforcement"
             register <- requireArtifact artifacts "checkpoint-register"
             program <- requireProgram blueprint registerTitle
@@ -276,7 +276,7 @@ registerTitle = "checkpoint_register.checkpoint_register.spend"
 
 withBlueprint :: (Blueprint -> IO ()) -> IO ()
 withBlueprint action = do
-    path <- getEnv "KERI_CHECKPOINT_BLUEPRINT"
+    path <- getEnv "KERI_ATTESTED_BLUEPRINT"
     blueprint <- loadBlueprint path >>= either fail pure
     action blueprint
 

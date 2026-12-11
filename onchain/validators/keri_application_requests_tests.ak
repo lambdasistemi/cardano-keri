@@ -34,7 +34,6 @@ use cardano_keri/application/held.{Configuration, RegistrationData}
 use cardano_keri/application/registration.{registration_approval}
 use cardano_keri/application/row_vectors as rows
 use cardano_keri/checkpoint/datum.{Live}
-use cardano_keri/testing/keri_application_fixture.{template_input}
 use cardano_keri/testing/keri_application_requests.{
   Booking, Fold, Return, Termination, active_of, app_address, application,
   approval_of, attestation_policy, booking, booking_tx, checkpoint_address,
@@ -52,7 +51,7 @@ use singular_state/preimage.{
 
 fn run_mint(actions: List<Action>, tx: Transaction) -> Bool {
   keri_application.keri_application.mint(
-    cfg.state_template_hash,
+    cfg.state_hash,
     rows.attestation_hash,
     rows.minimum_deposit,
     rows.initial_floor,
@@ -71,7 +70,7 @@ fn run_spend(
   tx: Transaction,
 ) -> Bool {
   keri_application.keri_application.spend(
-    cfg.state_template_hash,
+    cfg.state_hash,
     rows.attestation_hash,
     rows.minimum_deposit,
     rows.initial_floor,
@@ -99,7 +98,6 @@ fn genesis_with(datum: Data) -> (Transaction, Action) {
   let registry_name = cfg.registry_name
   let tx = Transaction {
     ..transaction.placeholder,
-    reference_inputs: [template_input(cfg.state_template)],
     inputs: [
       Input {
         output_reference: cfg.seed,
@@ -122,19 +120,12 @@ fn genesis_with(datum: Data) -> (Transaction, Action) {
     ],
     mint: mint_of(
       [
-        (cfg.state_policy, registry_name, 1),
+        (cfg.state_hash, registry_name, 1),
         (application(), singular_state_configuration_name(), 1),
       ],
     ),
   }
-  (
-    tx,
-    CreateConfiguration {
-      registry: registry(),
-      seed: cfg.seed,
-      output_index: 0,
-    },
-  )
+  (tx, CreateConfiguration { seed: cfg.seed, output_index: 0 })
 }
 
 fn singular_state_configuration_name() -> ByteArray {
@@ -1728,5 +1719,34 @@ test refunds_to_two_addresses_are_owed_separately() {
       ..both,
       outputs: [pay(rows.refund_address, 17), pay(rows.spender_address, 17)],
     },
+  )
+}
+
+// ---- a configuration record is never spent, beside a fold either -----------------
+
+fn spent_record() -> Input {
+  Input {
+    ..config_input(51, registry(), cfg.checkpoint_credential),
+    output_reference: reference(51),
+  }
+}
+
+/// The fold handler of the request judges the whole transaction's inputs: the
+/// fold accepted alone is refused when it also spends the registry's
+/// configuration record.
+test a_valid_fold_that_also_spends_a_configuration_record_is_refused() {
+  let alone = fold_tx(fold())
+  let beside = fold_tx(Fold { ..fold(), extra_inputs: [spent_record()] })
+  and {
+    run_spend(FoldRegistration { holding_index: 0 }, reference(60), alone),
+    !run_spend(FoldRegistration { holding_index: 0 }, reference(60), beside),
+  }
+}
+
+test the_record_beside_a_fold_is_refused_whatever_the_redeemer_of_the_request() {
+  let beside = fold_tx(Fold { ..fold(), extra_inputs: [spent_record()] })
+  list.all(
+    keri_application_requests.possible_actions(),
+    fn(action) { !run_spend(action, reference(60), beside) },
   )
 }

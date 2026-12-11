@@ -120,7 +120,7 @@ live in `Statements/*Helpers.lean`.
 ## Pinned Singular dependency (#381; successor to #478)
 
 KERI pins public Singular main commit
-`d69ab005c3b710aeebf033d3c5cd08c56feb5643`,
+`9607477bd9f70a24d04d847bb428f80e3c19f13b`,
 Git tree `2979dcfc58b092313b0ce7fa0493722539b9ea65`. This merged commit has
 the same source tree as the previously pinned branch commit. Both projects declare
 `leanprover/lean4:v4.27.0`. `lakefile.lean` and `lake-manifest.json` pin the
@@ -162,7 +162,7 @@ successful skipped required status. Repository branch protection is unchanged.
 `Singular.canonicalRequest .updateActive`, **then** it returns
 `.error "edge-inadmissible"`. This is the pinned model's excluded-edge
 boundary (`allowed`, `canonicalRequest`, `refusal`, `step` in
-[`Singular/Model/Fold.lean`](https://github.com/lambdasistemi/singular/blob/d69ab005c3b710aeebf033d3c5cd08c56feb5643/lean/Singular/Model/Fold.lean)).
+[`Singular/Model/Fold.lean`](https://github.com/lambdasistemi/singular/blob/9607477bd9f70a24d04d847bb428f80e3c19f13b/lean/Singular/Model/Fold.lean)).
 The proof uses `rfl`; its axiom closure is exactly `propext` and `Quot.sound`,
 already used by upstream `step` and allowed by KERI's trust policy.
 `SingularDependencyProbe.lean` executes that request on an empty fixture and

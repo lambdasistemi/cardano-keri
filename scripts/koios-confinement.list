@@ -64,7 +64,7 @@ allowed|offchain/deployment-koios/Cardano/KERI/Deployment/Koios/RegistryRuntime.
 > data KoiosOpened = KoiosOpened
 > data KoiosParts = KoiosParts
 > data KoiosStartFailure
-> import Cardano.KERI.Deployment.Koios.Runtime (Acquire, SessionFailure (..), SessionReads (..), chainedOver, checkingAddresses, overlayReads, providerDown, sessionReads, wholeAnswers)
+> import Cardano.KERI.Deployment.Koios.Runtime (Acquire, SessionFailure (..), SessionReads (..), chainedOver, checkingAddresses, overlayReads, providerOutage, sessionReads, wholeAnswers)
 > import Singular.Provider.Koios.Client (FailureReason (..), Koios (..), defaultClientConfig)
 > import Singular.Provider.Koios.Http (HttpConfig (..), defaultHttpConfig, newHttpTransport)
 > import Singular.Provider.Koios.Provider (koiosProvider)
@@ -88,14 +88,14 @@ waiting|offchain/deployment-koios/Cardano/KERI/Deployment/Registry/Derivation.hs
 >     koiosDerivationAccess,
 > creationIn :: KoiosOpened -> Asset -> TxId -> IO (Maybe HistoricalTransaction)
 > import Cardano.KERI.Deployment.Koios.RegistryRuntime (KoiosOpened (..))
-> import Cardano.KERI.Deployment.Koios.Runtime (ProviderUnreadable (..), providerDown)
+> import Cardano.KERI.Deployment.Koios.Runtime (ProviderUnreadable (..), providerOutage)
 > koiosDerivationAccess :: KoiosOpened -> DerivationAccess
 > koiosDerivationAccess opened =
 
 waiting|offchain/deployment-koios/Cardano/KERI/Deployment/Registry/FoldNamed.hs|submits and observes through the opened instance; waits on Singular 857 (a session over a node connection, https://github.com/lambdasistemi/singular/issues/857): until it exists the command opens its provider session through Koios, named here
 >     KoiosOpened ->
 > import Cardano.KERI.Deployment.Koios.RegistryRuntime (KoiosOpened (..))
-> import Cardano.KERI.Deployment.Koios.Runtime (providerDown)
+> import Cardano.KERI.Deployment.Koios.Runtime (providerOutage)
 
 waiting|offchain/registry-commands/Cardano/KERI/Deployment/Registry/Provider.hs|the access the command opens; waits on Singular 857 (a session over a node connection, https://github.com/lambdasistemi/singular/issues/857): until it exists the command opens its provider session through Koios, named here
 >         , koiosFundingAddress = openedPayer opened
@@ -124,7 +124,7 @@ waiting|offchain/registry-commands/Cardano/KERI/Deployment/Registry/Write.hs|ope
 >     stateWrite (koiosEnv tracer) Nothing token "registry deploy" (WriteSettings provider (openedSigner opened) confirmTimeout) $ \wc reconciled -> do
 >     stateWrite (koiosEnv tracer) Nothing token command writeSettings $ \wc reconciled -> do
 > import Cardano.KERI.Deployment.Koios.RegistryRuntime (KoiosOpened (..), openKoios, renderKoiosStartFailure)
-> import Cardano.KERI.Deployment.Koios.Runtime (ProviderUnreadable (..), providerDown)
+> import Cardano.KERI.Deployment.Koios.Runtime (ProviderUnreadable (..), providerOutage)
 > import Cardano.KERI.Deployment.Registry.Provider (koiosAccessOf)
 > import Singular.CLI.Session (StagedRun (..), WriteContext (..), confirmedTx, expecting, koiosEnv, submitBuilt)
 
@@ -158,7 +158,7 @@ waiting|offchain/registry-commands/Cardano/KERI/Deployment/Registry/Command/Adva
 >     koiosAccessOf,
 >     writer tracer "registry advance" opened (raProvider settings) (raConfirmTimeout settings) (raRegistry settings) $ \_ koios runtime payer -> do
 > import Cardano.KERI.Deployment.Koios.RegistryRuntime (KoiosOpened (..))
-> import Cardano.KERI.Deployment.Koios.Runtime (providerDown)
+> import Cardano.KERI.Deployment.Koios.Runtime (providerOutage)
 
 waiting|offchain/registry-commands/Cardano/KERI/Deployment/Registry/Command/Return.hs|the command runs over the opened instance; waits on Singular 857 (a session over a node connection, https://github.com/lambdasistemi/singular/issues/857): until it exists the command opens its provider session through Koios, named here
 >         (identity, record) <- resolveRegistryFor resolver "return" (rnBlueprint settings) (koiosAccessOf (rnProvider settings) opened) primary (rnRegistry settings) >>= orRefuse
@@ -217,4 +217,4 @@ allowed|offchain/cli/Cardano/KERI/CLI/Backend.hs|the --koios-url setting of the 
 
 
 waiting|offchain/deployment-koios/Cardano/KERI/Deployment/Registry/Readback.hs|the readback tells a backend failure of the provider's history from a transaction the provider does not show, by the failure Singular names; waits on Singular 857 (a session failure of Singular's own)
-> import Cardano.KERI.Deployment.Koios.Runtime (providerDown)
+> import Cardano.KERI.Deployment.Koios.Runtime (providerOutage)

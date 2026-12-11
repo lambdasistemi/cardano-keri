@@ -34,7 +34,7 @@ import Cardano.KERI.Deployment.Registry.Command.Return (RegistryReturnSettings (
 import Cardano.KERI.Deployment.Registry.Deploy (Deployed (..))
 import Cardano.KERI.Deployment.Registry.Derivation (DerivationAccess (..), DerivationRefusal (..), deriveDeployment, koiosDerivationAccess)
 import Cardano.KERI.Deployment.Registry.Files (ReferenceRecord (..), ScriptReference (..))
-import Cardano.KERI.Deployment.Registry.Transaction.Types (configurationTokenName, locatorTokenName, outputReferenceOf)
+import Cardano.KERI.Deployment.Registry.Transaction.Types (configurationTokenName, locatorTokenName, outputReferenceOf, stateTokenNameOfInput)
 import Cardano.KERI.Deployment.RegistryBookingChain
 import Cardano.KERI.Deployment.RegistryDeploySpec (noFaults)
 import Cardano.KERI.Deployment.RegistrySingularFold (foldedOrFail)
@@ -43,12 +43,12 @@ import Cardano.KERI.Deployment.RegistryTokenFixture (holdsAsset, recordedAnswers
 import Cardano.KERI.Deployment.Script (Blueprint (..), Validator (..), loadBlueprint)
 import Cardano.KERI.TestSupport.Capture (capturing)
 import Cardano.Ledger.Address (Addr (..))
-import Cardano.Ledger.Api.Tx.Out (TxOut, addrTxOutL, datumTxOutL)
+import Cardano.Ledger.Api.Tx.Out (TxOut, addrTxOutL, datumTxOutL, valueTxOutL)
 import Cardano.Ledger.BaseTypes (Network (..), TxIx (..))
 import Cardano.Ledger.Conway (ConwayEra)
 import Cardano.Ledger.Credential (Credential (..), StakeReference (..))
 import Cardano.Ledger.Hashes (ScriptHash (..), unsafeMakeSafeHash)
-import Cardano.Ledger.Mary.Value (AssetName (..), PolicyID (..))
+import Cardano.Ledger.Mary.Value (AssetName (..), MaryValue (..), MultiAsset (..), PolicyID (..))
 import Cardano.Ledger.Plutus.Data (Datum (NoDatum))
 import Cardano.Ledger.TxIn (TxId (..), TxIn (..))
 import Control.Exception (SomeException, fromException, try)
@@ -63,11 +63,12 @@ import Data.ByteString.Short qualified as SBS
 import Data.Foldable (toList)
 import Data.IORef (modifyIORef', newIORef, readIORef)
 import Data.List (isInfixOf)
+import Data.Map.Strict qualified as Map
 import Data.Maybe (fromMaybe, isJust, listToMaybe)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
-import Lens.Micro ((&), (.~), (^.))
+import Lens.Micro ((%~), (&), (.~), (^.))
 import Paths_cardano_keri (getDataFileName)
 import Singular.CLI.FlagGroup (Signer (..))
 import Singular.CLI.Receipt (OutcomeClass (..), exitCodeOf)
@@ -272,6 +273,25 @@ spec = describe "#621 the deployment a registry's state token names is derived f
             refusedBy word derived = case derived of
                 Left (RegistryRefused why) -> (word, word `isInfixOf` why) `shouldBe` (word, True)
                 other -> expectationFailure ("expected registry-refused naming " <> word <> ", got " <> show other)
+        it "refuses a locator of another application before it reads any configuration (the foreign application of Singular's reader)" $ do
+            world <- world'
+            access <- worldDerivationAccess world
+            asked <- newIORef []
+            [(locatorRef, locatorOut)] <- daHolding access (locatorAsset world)
+            let seedRef = riSeed (deployedIdentity (worldDeployed world))
+                foreignApplication = BS.replicate 28 0x0f
+                foreignName = SBS.toShort (stateTokenNameOfInput (txInOfReference seedRef) foreignApplication)
+                (statePolicy, _) = worldToken world
+                foreignToken = (statePolicy, AssetName foreignName)
+                foreignLocatorName = AssetName (SBS.toShort (locatorTokenName (RegistryIdentity (let PolicyID (ScriptHash h) = statePolicy in hashToBytes h) (SBS.fromShort foreignName))))
+                foreignLocator =
+                    locatorOut
+                        & datumTxOutL .~ mkInlineDatum (locatorDatumData seedRef foreignApplication)
+                        & valueTxOutL %~ (\(MaryValue coin (MultiAsset assets)) -> MaryValue coin (MultiAsset (Map.map (Map.mapKeys (const foreignLocatorName)) assets)))
+                answering asset = modifyIORef' asked (<> [asset]) >> pure [(locatorRef, foreignLocator) | asset == (statePolicy, foreignLocatorName)]
+            derived <- deriveDeployment access{daHolding = answering} (worldBlueprint world) foreignToken
+            refusedBy "another application" derived
+            readIORef asked >>= (`shouldBe` [(statePolicy, foreignLocatorName)])
         it "refuses a locator whose seed does not open the token's name" $ do
             world <- world'
             access <- worldDerivationAccess world

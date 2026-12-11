@@ -410,10 +410,10 @@ outcome=$(form_outcome "git+file://$repo?dir=offchain#demo")
 [ "$outcome" = node-unavailable ] || die "probe 9: the deploy line without --blueprint reached '$outcome', expected node-unavailable (the current build's blueprint, provider unreachable)"
 echo "probe 9b: a deploy line without --blueprint inside the form is read against the current build's blueprint (reaches the provider: $outcome)"
 # the person's explicit settings keep working: --blueprint, and CKERI_BLUEPRINT set inside the form
-# another blueprint: the current build's without the application validator, which ckeri refuses by name
+# another blueprint: the current build's without the booking attestation validators, which ckeri refuses by name
 deployed=$work/other-blueprint.json
-jq '.validators |= map(select(.title | startswith("keri_application.") | not))' "$current" >"$deployed"
-[ "$(sha256sum <"$deployed" | cut -d' ' -f1)" != "$want" ] || die "control: the blueprint without the application validator has the current build's hash"
+jq '.validators |= map(select(.title | startswith("booking_attestation.") | not))' "$current" >"$deployed"
+[ "$(sha256sum <"$deployed" | cut -d' ' -f1)" != "$want" ] || die "control: the blueprint without the booking attestation validators has the current build's hash"
 outcome=$(form_outcome "git+file://$repo?dir=offchain#demo" --blueprint "$deployed")
 case $outcome in *"not found in production blueprint"*) ;; *) die "probe 9: --blueprint of another blueprint was not honoured inside the form ('$outcome')" ;; esac
 outcome=$("${shell_form[@]}" "git+file://$repo?dir=offchain#demo" --command bash -c 'export CKERI_BLUEPRINT="$1"; shift; ckeri "$@"' bash "$deployed" "${deploy_line[@]}" 2>/dev/null | sed -n 's/^ *"reason": "\(.*\)",\{0,1\}$/\1/p' | head -n 1 || true)

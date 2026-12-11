@@ -279,6 +279,18 @@ advanceAcquiring failure = do
                             }
         pure Ran{ranCode = code, ranOut = out, ranErr = err, ranOpened = 1}
 
+-- | Every read of the runtime is refused: the refusal is noted when the first of them fires.
+refusingAny :: IORef Bool -> SomeException -> RegistryRuntime -> RegistryRuntime
+refusingAny fired failure runtime =
+    runtime
+        { rtUtxosAt = \_ -> refuse
+        , rtOutputs = \_ -> refuse
+        , rtObserve = refuse
+        }
+  where
+    refuse :: IO a
+    refuse = writeIORef fired True >> throwIO failure
+
 -- | The read of the funds of the paying wallet is refused, the other reads are the chain's: the refusal is noted when it fires.
 refusingWallet :: IORef Bool -> SomeException -> RegistryRuntime -> RegistryRuntime
 refusingWallet fired failure runtime =
@@ -308,9 +320,9 @@ spec = describe "#717 a provider that refuses a read before anything is submitte
                 screen `shouldSatisfy` any (("registry " <> operation <> " node-unavailable (") `isPrefixOf`)
                 screen `shouldSatisfy` any (\l -> "reason: " `isPrefixOf` l && limitWords `isInfixOf` l)
         forM_ writeOperations $ \operation ->
-            it (operation <> " at the write: the first read of the wallet") $ do
+            it (operation <> " at the write: the first read") $ do
                 fired <- newIORef False
-                ran <- atWrite operation (refusingWallet fired limited)
+                ran <- atWrite operation (refusingAny fired limited)
                 readIORef fired `shouldReturn` True
                 endsNodeUnavailable ran >> saysLimit ran
     describe "M2: an acquisition that fails because the network differs or the point is not supported" $
@@ -319,9 +331,9 @@ spec = describe "#717 a provider that refuses a read before anything is submitte
                 it (operation <> ": " <> label) $
                     overProvider (AcquiringFails failure) operation >>= \ran -> endsNodeUnavailable ran >> doesNotSayLimit ran
             forM_ writeOperations $ \operation ->
-                it (operation <> " at the write: the session of the first read of the wallet cannot be acquired, " <> label) $ do
+                it (operation <> " at the write: the session of the first read cannot be acquired, " <> label) $ do
                     fired <- newIORef False
-                    ran <- atWrite operation (refusingWallet fired (toException (ProviderNotAcquired failure)))
+                    ran <- atWrite operation (refusingAny fired (toException (ProviderNotAcquired failure)))
                     readIORef fired `shouldReturn` True
                     endsNodeUnavailable ran >> doesNotSayLimit ran
     describe "M3a: the reference outputs that are read after the mint record" $
@@ -330,11 +342,11 @@ spec = describe "#717 a provider that refuses a read before anything is submitte
                 overOutputs (toException (ProviderReadFailed unreachable)) operation >>= endsNodeUnavailable
             it (operation <> " at the write: the reference outputs of the deployment") $
                 atWrite operation (\runtime -> runtime{rtOutputs = \_ -> throwIO (ProviderReadFailed unreachable)}) >>= endsNodeUnavailable
-    describe "the first read of the wallet at the write, the provider failing at its backend" $
+    describe "the first read at the write, the provider failing at its backend" $
         forM_ writeOperations $ \operation ->
             it operation $ do
                 fired <- newIORef False
-                ran <- atWrite operation (refusingWallet fired (toException (ProviderReadFailed unreachable)))
+                ran <- atWrite operation (refusingAny fired (toException (ProviderReadFailed unreachable)))
                 readIORef fired `shouldReturn` True
                 endsNodeUnavailable ran
     describe "M3b: advance, the acquisition of the session for the history of the writer" $ do

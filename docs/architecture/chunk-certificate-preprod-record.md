@@ -203,20 +203,124 @@ No rotation was made for it.
 }
 ```
 
-## 4. The GLEIF Root inception: refused at booking
+## 4. The GLEIF Root inception
 
 The 1,181-byte inception of the GLEIF Root (`EDP1vHcw_wc4M__Fj53-cJaBnZZASd-aMTaSyWEQ-PC2`), as GLEIF's public witness serves it
 (`http://65.21.253.212:5623/oobi/EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS/controller`, the answer also holds the log of the
 identifier delegated by the Root), with its receipts. The event carries the configuration trait `"c":["EO"]`.
-The registration was refused at booking and is waiting on a ruling. Nothing was submitted and nothing was spent.
 
-`ckeri registry register --vault folder.vault --passphrase-fd 3 --koios-token-file TOKEN_FILE --kli-export EDP1vHcw_wc4M__Fj53-cJaBnZZASd-aMTaSyWEQ-PC2-kel.cesr --deposit 77000000`
+Before the booking read the configuration list as signed, `ckeri` refused it at booking, with nothing submitted and nothing spent:
+`writer-unreadable: ... R6EventNotCanonical`. These runs use a registry deployed with the scripts that read the list as signed
+and `ckeri 0.6.0` built from the same sources. One wallet, the funding wallet, signed every transaction below; its key is named by path only.
+
+### Deploy a registry with the new scripts
+
+`ckeri registry deploy --wallet-skey KEY_FILE --koios-token-file TOKEN_FILE --registration-cost 1000000 --minimum-tip 500000 --process-time 360000 --booking-width 210000 --minimum-ada 2000000 --max-equivocators 1`
+
+State token: `b0ccf477f9d2c2f7989f9047918568e4dbc7292962c5c2d3d364b540.5ee78b2d02418c4420d44621e2ef1f41d37dfcff6990bce81ffa6a01651a80fb`.
+Ten transactions, all included:
+
+| Step | Transaction |
+|---|---|
+| Publish the state template | `f2e77a13785571b30794cde59d3bc178392fe3f5ebf8e4da63b415b87de61d79` |
+| Publish the booking attestation | `228bfb33c50314289c302b01882a059b4b0c33d6b8403042d0d0777ddcc7363f` |
+| Publish the application | `f48d855700f487b4dcbc78d3703070d5f00043b625fd05a25fd51bb0649b6baa` |
+| Publish the state script | `2bdfac5f2326db875cea1e0bcceac50564956a39b87549fc3c070ac58e94feac` |
+| Publish the hash proof | `6516825166f7a02fc43ca07dd7ca024054f10f97fb4f8a07857bf3ef6843223f` |
+| Publish the chunk certificate policy | `a9ece2e8e00782d0758d850bb7ae08990d0755f19c5ad5efd9b46bb3aac4d39a` |
+| Publish the fact policy | `f6b6fa1414f694db3398e92f28c1915c2d072351ed6f7fbc226cf96d66a6d71c` |
+| Publish the change policy | `c8b72193a06a9c9c5a8fec451c06a754f79237f9deb6e821be1a5b7787ab55be` |
+| Publish the checkpoint validator | `068973e692f9b725edeb9b7b9628f7ff75cdc2d507e3adc19dcb74e58e5c68e3` |
+| Create the registry | `7effd7a59da617820c8614cdbe37da8c2c609b7d35bfe3ae57a55200900e4c5e` |
+
+### Register the Root (four transactions: two certificates, the premint, the booking)
+
+`ckeri registry register --wallet-skey KEY_FILE --koios-token-file TOKEN_FILE --kli-export EDP1vHcw_wc4M__Fj53-cJaBnZZASd-aMTaSyWEQ-PC2-kel.cesr --deposit 77000000`
 
 ```json
 {
+  "actual-width-ms": "210000",
+  "booking-evaluated-units": "15033563 memory, 5727451048 steps",
+  "booking-fee": "2345266",
+  "booking-output": "238c35b76886bd857d1c5316179a72864f29a054399521c37aaf72b2d776b7b1#0",
+  "booking-transaction": "238c35b76886bd857d1c5316179a72864f29a054399521c37aaf72b2d776b7b1",
+  "certificate-0-evaluated-units": "10097898 memory, 5450429907 steps",
+  "certificate-0-fee": "1652773",
+  "certificate-0-output": "9d32f5ad5577c0723f68178ae0f9f50c7f33ffa743558f36ce427b1ab8f58c9c#0",
+  "certificate-0-transaction": "9d32f5ad5577c0723f68178ae0f9f50c7f33ffa743558f36ce427b1ab8f58c9c",
+  "certificate-1-evaluated-units": "1939450 memory, 1051899660 steps",
+  "certificate-1-fee": "746641",
+  "certificate-1-output": "d534581f1cc0531990349b99187abb878d1327872ee7b78e64d1070727f50a4d#0",
+  "certificate-1-transaction": "d534581f1cc0531990349b99187abb878d1327872ee7b78e64d1070727f50a4d",
   "command": "registry register",
-  "outcome": "client-refusal",
-  "reason": "kli-export-invalid: EDP1vHcw_wc4M__Fj53-cJaBnZZASd-aMTaSyWEQ-PC2-kel.cesr: writer-unreadable: the signed bytes that wrote the live checkpoint are not events this reader reads: R6EventNotCanonical",
-  "spend": "nothing was submitted; nothing was spent"
+  "deadline-ms": "1796974134000",
+  "intended-width-ms": "210000",
+  "outcome": "success",
+  "premint-evaluated-units": "1633853 memory, 649714103 steps",
+  "premint-fee": "839359",
+  "premint-transaction": "284a046df99bd42c979ff540b72fd6521c55aaf6bd1b2a33a4ac71bccce50c59",
+  "proof-output": "284a046df99bd42c979ff540b72fd6521c55aaf6bd1b2a33a4ac71bccce50c59#0",
+  "time-left-ms": "558158",
+  "validity-interval-ms": "1796973564000..1796973774000",
+  "validity-interval-slots": "141290364..141290574"
 }
 ```
+
+### Fold
+
+`ckeri registry fold --wallet-skey KEY_FILE --koios-token-file TOKEN_FILE --pending 238c35b76886bd857d1c5316179a72864f29a054399521c37aaf72b2d776b7b1#0`
+
+```json
+{
+  "command": "registry fold",
+  "fold-fee": "755171",
+  "fold-outputs": [
+    "a3ce7bd1cb6f2712251256b41937e9be20bd99c3757b78b6fc15fba5b70ce09d#0",
+    "a3ce7bd1cb6f2712251256b41937e9be20bd99c3757b78b6fc15fba5b70ce09d#1",
+    "a3ce7bd1cb6f2712251256b41937e9be20bd99c3757b78b6fc15fba5b70ce09d#2"
+  ],
+  "fold-transaction": "a3ce7bd1cb6f2712251256b41937e9be20bd99c3757b78b6fc15fba5b70ce09d",
+  "folded": [
+    {
+      "key": "45445031764863775f7763344d5f5f466a35332d634a61426e5a5a4153642d614d546153795745512d504332",
+      "kind": "registration",
+      "output": "238c35b76886bd857d1c5316179a72864f29a054399521c37aaf72b2d776b7b1#0"
+    }
+  ],
+  "left": "0",
+  "outcome": "success",
+  "registry-state": "rebuilt from the public history of its state token",
+  "skipped": []
+}
+```
+
+### Read the checkpoint back
+
+`ckeri checkpoint --koios-token-file TOKEN_FILE --aid EDP1vHcw_wc4M__Fj53-cJaBnZZASd-aMTaSyWEQ-PC2`
+
+```text
+source: https://preprod.koios.rest/api/v1
+identifier: EDP1vHcw_wc4M__Fj53-cJaBnZZASd-aMTaSyWEQ-PC2
+current-key: DFkI8OSUd9fnmdDM7wz9o6GT_pJIvw1K_S21AKZg4VwK
+current-key: DA-vW9ynSkvOWv5e7idtikLANdS6pGO2IHJy7v0rypvE
+current-key: DLWJrsKIHrrn1Q1jy2oEi8Bmv6aEcwuyIqgngVf2nNwu
+current-key: DD6JYvXBsVAmEtirgwKPQBHFwVQfX4f_CZQmBsOh_1hT
+current-key: DOOyxiELz2xqQCebeimJC4PW9Xv_5xgRkW7q_TC2lToN
+current-key: DGoS9UZrs0u2jiCMlMGAG5xpUwQQ66NyqEoxmq8OiFUT
+current-key: DBaAts7zYaRUNMkWIgWN5TL85cp61mHk_wlWzsIM-cc_
+checkpoint-output: a3ce7bd1cb6f2712251256b41937e9be20bd99c3757b78b6fc15fba5b70ce09d#1
+checkpoint-token-policy: b0ccf477f9d2c2f7989f9047918568e4dbc7292962c5c2d3d364b540
+checkpoint-token-name: 2ffdbea00379e60226c5df26f65448c0aeba475354aac3340d02bc60e93d0086
+fold-transaction: a3ce7bd1cb6f2712251256b41937e9be20bd99c3757b78b6fc15fba5b70ce09d
+fold-chain-point: slot 141290484 block cee39637f5d1973c7a2fca3f29da0aa48196497684ab22edbc07c06a3ddb65d3
+pending-output: 238c35b76886bd857d1c5316179a72864f29a054399521c37aaf72b2d776b7b1#0
+booking-transaction: 238c35b76886bd857d1c5316179a72864f29a054399521c37aaf72b2d776b7b1
+booking-output-index: 0
+inception-digest: EDP1vHcw_wc4M__Fj53-cJaBnZZASd-aMTaSyWEQ-PC2
+links: complete
+```
+
+### Transactions that did not give a registry
+
+- The deployment first stopped before any transaction: its funds check counted 35,000,000 lovelace of the funding wallet, which held one output of 3,636,967,889 lovelace and smaller ones. That output was split into three of 1,000,000,000 lovelace and a change output, by `cardano-cli` (`492e6a850d1f9bdd570704d2c4510dfe56226bede06e49318cb99880b8e7afdc`, 307 bytes, fee 200,000 lovelace).
+- A deployment with the first form of the new scripts landed its first publication (the state template, `c54b6ddbcce55b1954e54693b9c449dc4107c9670c7ac55fc079484dedf752a3`, 8,247 bytes, fee 518,249 lovelace) and then the node refused the publication of the booking attestation: 16,486 bytes against the limit of 16,384. Its registry was abandoned; the lovelace of that publication and the fee are spent, and nothing else was submitted. The scripts were shortened (the booking attestation is 16,076 bytes, against 16,023 before the traits and 16,190 in the form that was refused) and the deployment above was made from the shorter scripts.

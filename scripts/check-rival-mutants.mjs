@@ -42,7 +42,7 @@
 // than degrade. Every run must also select exactly the tests written in
 // the rival modules of the checkpoint directory (every file whose name starts with `rival`); a different count is an
 // error. RIVAL_MUTANT_COMPILE_ONLY=1 only checks that every edit applies once and compiles (no verdict).
-import { cpSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { availableParallelism, tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
@@ -139,8 +139,13 @@ const countTests = (file) => (readFileSync(join(onchain, file), 'utf8').match(/^
 // every module the filter `checkpoint/rival` selects: each file of the checkpoint directory whose name starts with `rival`
 const expectedChecks = readdirSync(join(onchain, 'lib/cardano_keri/checkpoint')).filter((f) => f.startsWith('rival') && f.endsWith('.ak')).map((f) => countTests(`lib/cardano_keri/checkpoint/${f}`)).reduce((a, b) => a + b, 0);
 
+// `script -qec <command>` runs the command through $SHELL, and a runner's user may have a shell that refuses ("This account is
+// currently not available."), so the shell is resolved here and never inherited: the bash on the PATH, else the system sh.
+const realShell = [...(process.env.PATH ?? '').split(':').map((d) => join(d, 'bash')), '/bin/sh'].find((f) => { try { return statSync(f).isFile(); } catch { return false; } });
+if (!realShell) { console.error('no bash on the PATH and no /bin/sh'); process.exit(2); }
+
 const aiken = (cwd, filter) => new Promise((done) => {
-  const child = spawn('script', ['-qec', `aiken check -m '${filter}'`, '/dev/null'], { cwd });
+  const child = spawn('script', ['-qec', `aiken check -m '${filter}'`, '/dev/null'], { cwd, env: { ...process.env, SHELL: realShell } });
   let out = '';
   child.stdout.on('data', (chunk) => { out += chunk; });
   child.on('close', (status) => {

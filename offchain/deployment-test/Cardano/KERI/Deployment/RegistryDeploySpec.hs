@@ -139,6 +139,7 @@ import Data.Set qualified as Set
 import Data.Text qualified as T
 import Data.Word (Word8)
 import Lens.Micro ((&), (.~), (^.))
+import Numeric.Natural (Natural)
 import PlutusCore.Data qualified as PLC
 import Singular.Registry.TxBuilder.Internal (mkInlineDatum, scriptHashBytes)
 import System.Environment (getEnv, lookupEnv)
@@ -953,75 +954,57 @@ spec = describe "#351 deploying a registry" $ do
             attestedSizes `shouldBe` [16_072, 11_783, 8_531, 10_335, 8_298, 11_711, 13_653, 10_703, 1_271]
             -- the ceiling of a publication: the transaction size limit of the networks (16,384 bytes), which the in-memory chain does not enforce, less the margin a later small change to a script may use
             all ((<= publicationCeiling) . toInteger) attestedSizes `shouldBe` True
-        it "publishes every script a registry can reach within the transaction size limit, those the deployment publishes and those it does not" $ do
+        let expectedAttested =
+                [ ("booking attestation", 16_072)
+                , ("application", 11_783)
+                , ("state", 8_531)
+                , ("checkpoint", 10_703)
+                , ("hash proof", 10_335)
+                , ("lifecycle observer", 13_993)
+                , ("enforcement observer", 12_760)
+                , ("entitlement observer", 4_777)
+                , ("fact policy", 11_711)
+                , ("change policy", 13_653)
+                ]
+            -- the same scripts of a protected registry (joint witness confirmation): its change policy is the joint one
+            expectedProtected = map (\(name, size) -> if name == "change policy" then ("joint change policy", 15_571) else (name, size)) expectedAttested
+        forM_ [("a registry", Nothing, expectedAttested), ("a protected registry", Just 1, expectedProtected)] $ \(label, bound, expected) ->
+            it ("publishes every script " <> label <> " can reach within the transaction size limit, those the deployment publishes and those it does not") $ do
+                attested <- getEnv "KERI_ATTESTED_BLUEPRINT" >>= loadBlueprint >>= either fail pure
+                reachable <- reachableScripts attested bound
+                -- the ceiling is the production one (the parameters' own, 16,384, less the margin) and nothing can raise it: a control may name a lower limit,
+                -- to show which script the assertion below stops at, and a higher one is of no effect
+                override <- fmap read <$> lookupEnv "KERI_PUBLICATION_LIMIT"
+                let limit = maybe publicationCeiling (min publicationCeiling) override
+                -- a control may add to the attested inventory the one script of the generation that is not reachable and does not fit
+                -- (the advance observer of its blueprint), to show that the assertion stops at it
+                extra <- lookupEnv "KERI_PUBLICATION_EXTRA"
+                let oversized = [("advance observer, unreachable", artifactProgram (observerAdvance (scriptsObservers (reachableRegistry reachable)))) | extra == Just "attested-advance-observer"]
+                sizes <- measuredPublications (map (\(name, program) -> (name, program)) (reachableScriptsOf reachable <> oversized))
+                gateRefuses limit sizes `shouldBe` []
+                sizes `shouldBe` expected
+                -- the size and the margin of each, for the receipt
+                forM_ sizes $ \(name, size) -> putStrLn ("publication of " <> label <> ": " <> name <> " " <> show size <> " bytes, margin " <> show (publicationCeiling - toInteger size) <> " under the ceiling, " <> show (16_384 - toInteger size) <> " under the limit")
+                -- the advance observer is unreachable: no script of the registry carries its hash
+                let carries hash program = hash `BS.isInfixOf` SBS.fromShort program
+                    advanceHash = scriptHashBytes (artifactScriptHash (observerAdvance (scriptsObservers (reachableRegistry reachable))))
+                map (carries advanceHash . snd) (reachableScriptsOf reachable) `shouldBe` map (const False) (reachableScriptsOf reachable)
+        it "the gate stops at the protected change policy once a change brings it within the margin of the limit, and at no other script" $ do
             attested <- getEnv "KERI_ATTESTED_BLUEPRINT" >>= loadBlueprint >>= either fail pure
-            let reference = OutputReference (BS.replicate 32 0x77) 0
-                payer = Payer walletAddress (walletOutputs <> moreFunds) singularFundingRules
-                production = publicationCeiling
-                -- the publication of one script as a reference script, signed as a deployment signs, as it is serialised
-                publicationOf program = do
-                    tx <- either (fail . show) pure (publishReferenceScript Nothing pricedParameters payer (Coin 40_000_000) (scriptOfProgram program))
-                    signed <- either (fail . show) pure (signWithPaymentKey paymentKeyEnvelope tx)
-                    pure (signed ^. sizeTxF)
-                measured = traverse (\(name, program) -> (,) name <$> publicationOf program)
-                common :: RegistryScripts -> [(String, SBS.ShortByteString)]
-                common scripts =
-                    [ ("booking attestation", artifactProgram (scriptsAttestation scripts))
-                    , ("application", artifactProgram (scriptsApplication scripts))
-                    , ("state", scriptsStateProgram scripts)
-                    , ("checkpoint", artifactProgram (scriptsCheckpoint scripts))
-                    ]
-                observersOf :: RegistryScripts -> [String] -> [(String, SBS.ShortByteString)]
-                observersOf scripts names =
-                    [ (name, artifactProgram (pick (scriptsObservers scripts)))
-                    | (name, pick) <-
-                        [ ("hash proof", observerHashProof)
-                        , ("lifecycle observer", observerLifecycle)
-                        , ("advance observer", observerAdvance)
-                        , ("enforcement observer", observerEnforcement)
-                        , ("entitlement observer", observerEntitlement)
-                        ]
-                    , name `elem` names
-                    ]
-            new <- either fail pure (deriveAttestedRegistryScripts testTerms reference attested)
-            let scripts = attestedScripts new
-                policies = attestedPolicies new
-                -- the checkpoint applies the change policy and the enforcement and entitlement observers:
-                -- the advance observer is applied by no script of it
-                attestedReach =
-                    common scripts
-                        <> observersOf scripts ["hash proof", "lifecycle observer", "enforcement observer", "entitlement observer"]
-                        <> [("fact policy", artifactProgram (attestationFact policies)), ("change policy", artifactProgram (attestationChange policies))]
-            -- the ceiling is the production one (the parameters' own, 16,384, less the margin) and nothing can raise it: a control may name a lower limit,
-            -- to show which script the assertion below stops at, and a higher one is of no effect
-            override <- fmap read <$> lookupEnv "KERI_PUBLICATION_LIMIT"
-            let limit = maybe production (min production) override
-            -- a control may add to the attested inventory the one script of the generation that is not reachable and does not fit
-            -- (the advance observer of its blueprint), to show that the assertion stops at it
-            extra <- lookupEnv "KERI_PUBLICATION_EXTRA"
-            let oversized = [("advance observer, unreachable", artifactProgram (observerAdvance (scriptsObservers scripts))) | extra == Just "attested-advance-observer"]
-            attestedSizes <- measured (attestedReach <> oversized)
-            [ (name, size)
-              | (name, size) <- attestedSizes
-              , toInteger size > limit
-              ]
-                `shouldBe` []
-            attestedSizes
-                `shouldBe` [ ("booking attestation", 16_072)
-                           , ("application", 11_783)
-                           , ("state", 8_531)
-                           , ("checkpoint", 10_703)
-                           , ("hash proof", 10_335)
-                           , ("lifecycle observer", 13_993)
-                           , ("enforcement observer", 12_760)
-                           , ("entitlement observer", 4_777)
-                           , ("fact policy", 11_711)
-                           , ("change policy", 13_653)
-                           ]
-            -- the advance observer is unreachable: no script of the registry carries its hash
-            let carries hash program = hash `BS.isInfixOf` SBS.fromShort program
-                advanceHash registry = scriptHashBytes (artifactScriptHash (observerAdvance (scriptsObservers registry)))
-            map (carries (advanceHash scripts) . snd) attestedReach `shouldBe` map (const False) attestedReach
+            reachable <- reachableScripts attested (Just 1)
+            sizes <- measuredPublications (reachableScriptsOf reachable)
+            gateRefuses publicationCeiling sizes `shouldBe` []
+            let Just jointProgram = lookup "joint change policy" (reachableScriptsOf reachable)
+                Just current = lookup "joint change policy" sizes
+                -- the program grown until its signed publication is one byte inside the margin
+                grow bytes = jointProgram <> SBS.pack (replicate bytes 0)
+                inside = fromInteger (publicationCeiling - toInteger current) + 1
+                reaching = fromInteger (publicationCeiling - toInteger current)
+            grownSizes <- measuredPublications [("joint change policy", grow inside)]
+            map fst (gateRefuses publicationCeiling grownSizes) `shouldBe` ["joint change policy"]
+            -- one byte less and it is at the ceiling: the gate holds, which shows the refusal above is the margin and not the program
+            atCeiling <- measuredPublications [("joint change policy", grow reaching)]
+            gateRefuses publicationCeiling atCeiling `shouldBe` []
         it "is read back by the registry commands' loader from the files it wrote" $ do
             attested <- getEnv "KERI_ATTESTED_BLUEPRINT" >>= loadBlueprint >>= either fail pure
             chainRef <- newIORef (newChain (walletOutputs <> moreFunds))
@@ -1256,3 +1239,52 @@ publicationMargin = 128
 -- | The size a signed publication may reach: the limit of the parameters, less the margin.
 publicationCeiling :: Integer
 publicationCeiling = fromIntegral (pricedParameters ^. ppMaxTxSizeL) - publicationMargin
+
+-- | The scripts a registry can reach, as a deployment derives them, with the registry they are of.
+data Reachable = Reachable
+    { reachableRegistry :: RegistryScripts
+    , reachableScriptsOf :: [(String, SBS.ShortByteString)]
+    }
+
+{- | Every script a registry reaches, those the deployment publishes and those it does not, of the ordinary registry or of one that requires
+joint witness confirmation (the bound names the protected one).
+-}
+reachableScripts :: Blueprint -> Maybe Natural -> IO Reachable
+reachableScripts blueprint bound = do
+    let reference = OutputReference (BS.replicate 32 0x77) 0
+    new <- either fail pure (deriveAttestedRegistryScripts testTerms{registryMaxEquivocators = bound} reference blueprint)
+    let scripts = attestedScripts new
+        policies = attestedPolicies new
+        observer name pick = (name, artifactProgram (pick (scriptsObservers scripts)))
+    -- the checkpoint applies the change policy and the enforcement and entitlement observers:
+    -- the advance observer is applied by no script of it
+    pure
+        Reachable
+            { reachableRegistry = scripts
+            , reachableScriptsOf =
+                [ ("booking attestation", artifactProgram (scriptsAttestation scripts))
+                , ("application", artifactProgram (scriptsApplication scripts))
+                , ("state", scriptsStateProgram scripts)
+                , ("checkpoint", artifactProgram (scriptsCheckpoint scripts))
+                , observer "hash proof" observerHashProof
+                , observer "lifecycle observer" observerLifecycle
+                , observer "enforcement observer" observerEnforcement
+                , observer "entitlement observer" observerEntitlement
+                , ("fact policy", artifactProgram (attestationFact policies))
+                , (if isJust bound then "joint change policy" else "change policy", artifactProgram (attestationChange policies))
+                ]
+            }
+
+-- | The signed size of the publication of each script as a reference script, signed as a deployment signs, as it is serialised.
+measuredPublications :: [(String, SBS.ShortByteString)] -> IO [(String, Int)]
+measuredPublications = traverse (\(name, program) -> (,) name <$> publicationOf program)
+  where
+    payer = Payer walletAddress (walletOutputs <> moreFunds) singularFundingRules
+    publicationOf program = do
+        tx <- either (fail . show) pure (publishReferenceScript Nothing pricedParameters payer (Coin 40_000_000) (scriptOfProgram program))
+        signed <- either (fail . show) pure (signWithPaymentKey paymentKeyEnvelope tx)
+        pure (fromIntegral (signed ^. sizeTxF))
+
+-- | The publications a signed size puts above the ceiling: the gate.
+gateRefuses :: Integer -> [(String, Int)] -> [(String, Int)]
+gateRefuses ceiling' sizes = [(name, size) | (name, size) <- sizes, toInteger size > ceiling']

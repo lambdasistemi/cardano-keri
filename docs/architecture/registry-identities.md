@@ -72,7 +72,7 @@ version: only registries created by this deployment are.
 <!-- identities:begin -->
 | What | Value |
 |---|---|
-| Lean model revision | `bff7927b77198dea833f1e09c5cac23d3ce61e69` |
+| Lean model revision | `2361089e04078ce05ffdd888cf0fbfa2de8b4779` |
 | Public Singular commit | `9607477bd9f70a24d04d847bb428f80e3c19f13b` |
 | Aiken compiler | `1.1.23` |
 | Network discriminator | `0` |
@@ -85,9 +85,9 @@ version: only registries created by this deployment are.
 | Booking width (milliseconds) | `5000` |
 | Checkpoint minimum ADA (lovelace) | `2000000` |
 | Termination request carrier (lovelace) | `1500000` |
-| Booking attestation policy hash | `39aea312cd07af07f6c9d84283c43c5c3c921252ec2ebead7b535773` |
-| Booking attestation program bytes | `16101` |
-| Application script hash | `073cea457c2910fe63460ff9d7d9d02bbac1dcfea5c31d5ccb1422eb` |
+| Booking attestation policy hash | `007f1c3bbb7e878a0cd219e9bb62167574d31be2c349ecbecb97d2f5` |
+| Booking attestation program bytes | `16154` |
+| Application script hash | `eab585a5f2de4bbb432ada9b63d9641dbd3dd5b9224971a2564fdd15` |
 | Application program bytes | `11533` |
 | State script hash | `f2eda709c815f04752ac946de58c53fe40801a34cfff99c6614b687a` |
 | State script program bytes | `8281` |
@@ -96,9 +96,9 @@ version: only registries created by this deployment are.
 | Fact policy program bytes | `11461` |
 | Change policy hash | `4db446d503a997467e6d726460e51b2151aa852b945cb64541fa4b2b` |
 | Change policy program bytes | `13736` |
-| Checkpoint validator script hash | `928ee4c15a386aae23fa782d3e59d8c7f1dbda4009c22f3b27fcaf02` |
+| Checkpoint validator script hash | `194e4b3bc08ffc832b0dfba8db9ef14c70fc3deb793a4334c006a587` |
 | Checkpoint validator program bytes | `10453` |
-| Reference registry name | `1396083f09d7c32db70c81356af3878b7ccae648236ead4c759603f323313e4a` |
+| Reference registry name | `7f5a89045417fa072a72dba0dfc04a732d15a8e739e07ddd1c8d2a1feb47e244` |
 <!-- identities:end -->
 
 

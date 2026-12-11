@@ -53,3 +53,5 @@ import CardanoKeri.ReaderStatusGoals
 import CardanoKeri.ReaderStatusVectors
 import CardanoKeri.JointWitnessRotation
 import CardanoKeri.JointWitnessSystemStories
+import CardanoKeri.OobiBoard
+import CardanoKeri.OobiBoardGoals

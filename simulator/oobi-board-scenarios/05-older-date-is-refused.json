@@ -1,0 +1,152 @@
+{
+ "id": 5,
+ "slug": "older-date-is-refused",
+ "title": "An update with an older date is refused",
+ "goal": "A replayed older record cannot take the entry back in time.",
+ "switches": {
+  "rule": "introduction",
+  "deposit": 2000000,
+  "witnessRecords": false,
+  "prefixLength": 6
+ },
+ "view": [
+  {
+   "aid": "EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS",
+   "checkpoint": {
+    "keys": [
+     1
+    ],
+    "threshold": {
+     "kind": "count",
+     "required": 1
+    },
+    "live": true
+   }
+  }
+ ],
+ "evidence": {},
+ "steps": [
+  {
+   "note": "The Root mints, then updates to a later date.",
+   "move": {
+    "kind": "mint",
+    "outs": [
+     {
+      "kind": "address",
+      "name": "EINmHd-01",
+      "datum": {
+       "target": "EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS",
+       "oobi": "http://65.21.253.212:5623/oobi/EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS/controller",
+       "writer": "EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS",
+       "date": "2026-12-11T10:00:00.000000+00:00",
+       "key": null
+      },
+      "paid": 2000000,
+      "atBoard": true
+     }
+    ]
+   },
+   "evidence": {
+    "verifies": [
+     {
+      "key": 1,
+      "datum": {
+       "target": "EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS",
+       "oobi": "http://65.21.253.212:5623/oobi/EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS/controller",
+       "writer": "EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS",
+       "date": "2026-12-11T10:00:00.000000+00:00",
+       "key": null
+      }
+     }
+    ]
+   },
+   "expect": {
+    "ok": true
+   }
+  },
+  {
+   "note": "The update to the later date.",
+   "move": {
+    "kind": "update",
+    "ref": 0,
+    "out": {
+     "kind": "address",
+     "name": "EINmHd-01",
+     "datum": {
+      "target": "EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS",
+      "oobi": "http://102.37.159.99:5623/oobi/EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS/witness",
+      "writer": "EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS",
+      "date": "2026-12-12T09:00:00.000000+00:00",
+      "key": null
+     },
+     "paid": 2000000,
+     "atBoard": true
+    }
+   },
+   "evidence": {
+    "verifies": [
+     {
+      "key": 1,
+      "datum": {
+       "target": "EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS",
+       "oobi": "http://102.37.159.99:5623/oobi/EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS/witness",
+       "writer": "EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS",
+       "date": "2026-12-12T09:00:00.000000+00:00",
+       "key": null
+      }
+     }
+    ]
+   },
+   "expect": {
+    "ok": true
+   }
+  },
+  {
+   "note": "An older record, signed by the Root, is offered.",
+   "move": {
+    "kind": "update",
+    "ref": 0,
+    "out": {
+     "kind": "address",
+     "name": "EINmHd-01",
+     "datum": {
+      "target": "EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS",
+      "oobi": "http://102.37.159.99:5623/oobi/EDP1vHcw_wc4M__Fj53-cJaBnZZASd-aMTaSyWEQ-PC2/witness",
+      "writer": "EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS",
+      "date": "2026-12-10T10:00:00.000000+00:00",
+      "key": null
+     },
+     "paid": 2000000,
+     "atBoard": true
+    }
+   },
+   "evidence": {
+    "verifies": [
+     {
+      "key": 1,
+      "datum": {
+       "target": "EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS",
+       "oobi": "http://102.37.159.99:5623/oobi/EDP1vHcw_wc4M__Fj53-cJaBnZZASd-aMTaSyWEQ-PC2/witness",
+       "writer": "EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS",
+       "date": "2026-12-10T10:00:00.000000+00:00",
+       "key": null
+      }
+     }
+    ]
+   },
+   "expect": {
+    "refused": "not a later instant"
+   }
+  }
+ ],
+ "forks": [],
+ "clauses": [
+  {
+   "id": "older-date-is-refused.older_or_same_instant_refused",
+   "tie": {
+    "theorem": "older_or_same_instant_refused"
+   }
+  }
+ ],
+ "punchline": null
+}

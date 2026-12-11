@@ -1,0 +1,226 @@
+{
+ "id": 10,
+ "slug": "writer-burns-its-entry",
+ "title": "The writer burns its entry",
+ "goal": "Half of the deposit returns to the writer and half goes to the treasury as the transaction's donation. The writer signs the withdrawal of this entry, for this destination.",
+ "switches": {
+  "rule": "introduction",
+  "deposit": 2000000,
+  "witnessRecords": false,
+  "prefixLength": 6
+ },
+ "view": [
+  {
+   "aid": "EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS",
+   "checkpoint": {
+    "keys": [
+     1
+    ],
+    "threshold": {
+     "kind": "count",
+     "required": 1
+    },
+    "live": true
+   }
+  }
+ ],
+ "evidence": {},
+ "steps": [
+  {
+   "note": "The Root mints its entry.",
+   "move": {
+    "kind": "mint",
+    "outs": [
+     {
+      "kind": "address",
+      "name": "EINmHd-01",
+      "datum": {
+       "target": "EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS",
+       "oobi": "http://65.21.253.212:5623/oobi/EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS/controller",
+       "writer": "EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS",
+       "date": "2026-12-11T10:00:00.000000+00:00",
+       "key": null
+      },
+      "paid": 2000000,
+      "atBoard": true
+     }
+    ]
+   },
+   "evidence": {
+    "verifies": [
+     {
+      "key": 1,
+      "datum": {
+       "target": "EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS",
+       "oobi": "http://65.21.253.212:5623/oobi/EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS/controller",
+       "writer": "EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS",
+       "date": "2026-12-11T10:00:00.000000+00:00",
+       "key": null
+      }
+     }
+    ]
+   },
+   "expect": {
+    "ok": true
+   }
+  },
+  {
+   "note": "The Root burns it: the token is burned, one million lovelace is donated, one million is paid to its destination.",
+   "move": {
+    "kind": "burn",
+    "ref": 0,
+    "burn": {
+     "tokenBurned": true,
+     "donation": 1000000,
+     "toWriter": 1000000,
+     "destination": "addr_test1qz-writer-destination"
+    }
+   },
+   "evidence": {
+    "burnVerifies": [
+     {
+      "key": 1,
+      "withdrawal": {
+       "ref": 0,
+       "date": "2026-12-11T10:00:00.000000+00:00",
+       "destination": "addr_test1qz-writer-destination"
+      }
+     }
+    ]
+   },
+   "expect": {
+    "ok": true
+   }
+  }
+ ],
+ "forks": [
+  {
+   "id": "missing",
+   "title": "an entry that is not there",
+   "at": 1,
+   "steps": [
+    {
+     "note": "Entry nine does not exist: there is nothing to burn.",
+     "move": {
+      "kind": "burn",
+      "ref": 9,
+      "burn": {
+       "tokenBurned": true,
+       "donation": 1000000,
+       "toWriter": 1000000,
+       "destination": "addr_test1qz-writer-destination"
+      }
+     },
+     "evidence": {
+      "burnVerifies": [
+       {
+        "key": 1,
+        "withdrawal": {
+         "ref": 9,
+         "date": "2026-12-11T10:00:00.000000+00:00",
+         "destination": "addr_test1qz-writer-destination"
+        }
+       }
+      ]
+     },
+     "expect": {
+      "refused": "no such entry"
+     }
+    }
+   ]
+  },
+  {
+   "id": "after-update",
+   "title": "a withdrawal signed before an update",
+   "at": 1,
+   "steps": [
+    {
+     "note": "The Root updates the entry; its date changes.",
+     "move": {
+      "kind": "update",
+      "ref": 0,
+      "out": {
+       "kind": "address",
+       "name": "EINmHd-01",
+       "datum": {
+        "target": "EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS",
+        "oobi": "http://102.37.159.99:5623/oobi/EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS/witness",
+        "writer": "EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS",
+        "date": "2026-12-12T09:00:00.000000+00:00",
+        "key": null
+       },
+       "paid": 2000000,
+       "atBoard": true
+      }
+     },
+     "evidence": {
+      "verifies": [
+       {
+        "key": 1,
+        "datum": {
+         "target": "EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS",
+         "oobi": "http://102.37.159.99:5623/oobi/EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS/witness",
+         "writer": "EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS",
+         "date": "2026-12-12T09:00:00.000000+00:00",
+         "key": null
+        }
+       }
+      ]
+     },
+     "expect": {
+      "ok": true
+     }
+    },
+    {
+     "note": "The withdrawal signed for the old date no longer matches the entry.",
+     "move": {
+      "kind": "burn",
+      "ref": 0,
+      "burn": {
+       "tokenBurned": true,
+       "donation": 1000000,
+       "toWriter": 1000000,
+       "destination": "addr_test1qz-writer-destination"
+      }
+     },
+     "evidence": {
+      "burnVerifies": [
+       {
+        "key": 1,
+        "withdrawal": {
+         "ref": 0,
+         "date": "2026-12-11T10:00:00.000000+00:00",
+         "destination": "addr_test1qz-writer-destination"
+        }
+       }
+      ]
+     },
+     "expect": {
+      "refused": "signers do not satisfy the checkpoint's threshold"
+     }
+    }
+   ]
+  }
+ ],
+ "clauses": [
+  {
+   "id": "writer-burns-its-entry.burn_splits_the_deposit_in_half",
+   "tie": {
+    "theorem": "burn_splits_the_deposit_in_half"
+   }
+  },
+  {
+   "id": "writer-burns-its-entry.a_withdrawal_authorizes_only_this_entry_this_date_and_this_destination",
+   "tie": {
+    "theorem": "a_withdrawal_authorizes_only_this_entry_this_date_and_this_destination"
+   }
+  },
+  {
+   "id": "writer-burns-its-entry.burn_of_a_missing_entry_refused",
+   "tie": {
+    "theorem": "burn_of_a_missing_entry_refused"
+   }
+  }
+ ],
+ "punchline": null
+}

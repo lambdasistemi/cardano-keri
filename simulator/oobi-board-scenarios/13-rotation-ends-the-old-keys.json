@@ -1,0 +1,203 @@
+{
+ "id": 13,
+ "slug": "rotation-ends-the-old-keys",
+ "title": "The writer rotates its keys; the old keys can no longer update",
+ "goal": "Under the signed-introduction rule the writer is checked against its checkpoint as it is now.",
+ "switches": {
+  "rule": "introduction",
+  "deposit": 2000000,
+  "witnessRecords": false,
+  "prefixLength": 6
+ },
+ "view": [
+  {
+   "aid": "EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS",
+   "checkpoint": {
+    "keys": [
+     1
+    ],
+    "threshold": {
+     "kind": "count",
+     "required": 1
+    },
+    "live": true
+   }
+  }
+ ],
+ "evidence": {},
+ "steps": [
+  {
+   "note": "The Root mints with its first key.",
+   "move": {
+    "kind": "mint",
+    "outs": [
+     {
+      "kind": "address",
+      "name": "EINmHd-01",
+      "datum": {
+       "target": "EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS",
+       "oobi": "http://65.21.253.212:5623/oobi/EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS/controller",
+       "writer": "EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS",
+       "date": "2026-12-11T10:00:00.000000+00:00",
+       "key": null
+      },
+      "paid": 2000000,
+      "atBoard": true
+     }
+    ]
+   },
+   "evidence": {
+    "verifies": [
+     {
+      "key": 1,
+      "datum": {
+       "target": "EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS",
+       "oobi": "http://65.21.253.212:5623/oobi/EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS/controller",
+       "writer": "EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS",
+       "date": "2026-12-11T10:00:00.000000+00:00",
+       "key": null
+      }
+     }
+    ]
+   },
+   "expect": {
+    "ok": true
+   }
+  },
+  {
+   "note": "The Root rotates to a new key (outside the board).",
+   "move": {
+    "kind": "rotate",
+    "aid": "EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS",
+    "keys": [
+     11
+    ],
+    "threshold": {
+     "kind": "count",
+     "required": 1
+    }
+   },
+   "evidence": {},
+   "expect": {
+    "ok": true
+   }
+  },
+  {
+   "note": "An update signed by the old key is refused.",
+   "move": {
+    "kind": "update",
+    "ref": 0,
+    "out": {
+     "kind": "address",
+     "name": "EINmHd-01",
+     "datum": {
+      "target": "EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS",
+      "oobi": "http://102.37.159.99:5623/oobi/EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS/witness",
+      "writer": "EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS",
+      "date": "2026-12-12T09:00:00.000000+00:00",
+      "key": null
+     },
+     "paid": 2000000,
+     "atBoard": true
+    }
+   },
+   "evidence": {
+    "verifies": [
+     {
+      "key": 1,
+      "datum": {
+       "target": "EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS",
+       "oobi": "http://102.37.159.99:5623/oobi/EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS/witness",
+       "writer": "EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS",
+       "date": "2026-12-12T09:00:00.000000+00:00",
+       "key": null
+      }
+     }
+    ]
+   },
+   "expect": {
+    "refused": "signers do not satisfy the checkpoint's threshold"
+   }
+  },
+  {
+   "note": "The same update signed by the new key is accepted.",
+   "move": {
+    "kind": "update",
+    "ref": 0,
+    "out": {
+     "kind": "address",
+     "name": "EINmHd-01",
+     "datum": {
+      "target": "EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS",
+      "oobi": "http://102.37.159.99:5623/oobi/EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS/witness",
+      "writer": "EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS",
+      "date": "2026-12-12T09:00:00.000000+00:00",
+      "key": null
+     },
+     "paid": 2000000,
+     "atBoard": true
+    }
+   },
+   "evidence": {
+    "verifies": [
+     {
+      "key": 11,
+      "datum": {
+       "target": "EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS",
+       "oobi": "http://102.37.159.99:5623/oobi/EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS/witness",
+       "writer": "EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS",
+       "date": "2026-12-12T09:00:00.000000+00:00",
+       "key": null
+      }
+     }
+    ]
+   },
+   "expect": {
+    "ok": true
+   }
+  }
+ ],
+ "forks": [
+  {
+   "id": "bad-roster",
+   "title": "a rotation to a repeated key",
+   "at": 1,
+   "steps": [
+    {
+     "note": "The registry would not admit a roster with a key twice; neither does the board's view.",
+     "move": {
+      "kind": "rotate",
+      "aid": "EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS",
+      "keys": [
+       11,
+       11
+      ],
+      "threshold": {
+       "kind": "count",
+       "required": 2
+      }
+     },
+     "evidence": {},
+     "expect": {
+      "refused": "a checkpoint lists a key twice"
+     }
+    }
+   ]
+  }
+ ],
+ "clauses": [
+  {
+   "id": "rotation-ends-the-old-keys.old_keys_cannot_authenticate_after_rotation",
+   "tie": {
+    "theorem": "old_keys_cannot_authenticate_after_rotation"
+   }
+  },
+  {
+   "id": "rotation-ends-the-old-keys.rotation_refuses_a_roster_the_registry_would_not_admit",
+   "tie": {
+    "theorem": "rotation_refuses_a_roster_the_registry_would_not_admit"
+   }
+  }
+ ],
+ "punchline": null
+}

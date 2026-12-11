@@ -73,7 +73,9 @@ or complete consumer transaction authorization.
 | `checkpoint-system-checks.mjs`, `checkpoint-system-page-checks.mjs` | Full system corpus, schema/property controls and actual page actions |
 | `registry-model-surface.json`, `registry-guard-coverage.json` | Source-bound decision/reason inventories and coverage dispositions |
 | `*-clauses.json` | Reader clauses bound to declarations, complete premises and observations |
-| `page-template/`, `registry-page-template.html` | Presentation templates; generated copies must remain identical |
+| `oobi-board-core.mjs`, `oobi-board-properties.mjs` | The OOBI board: exact transcription of the Lean step functions and one executable row per theorem |
+| `oobi-board-build.mjs`, `oobi-board-corpus.mjs`, `oobi-board-*-gate.mjs`, `oobi-board-scenarios/` | The OOBI board page, its fresh corpus from `lean/OobiBoardDriver.lean`, its gates and its fifteen stories |
+| `page-template/`, `registry-page-template.html`, `oobi-board-page-template.html` | Presentation templates; generated copies must remain identical |
 | `../lean/retained-parking/` | Current compiling model-mutation manifests, runtime subjects and exact contract checks |
 
 Safe JSON integers are numbers; larger model naturals are decimal strings in
@@ -96,6 +98,7 @@ node simulator/checkpoint-simulator-trace-gate.mjs --selftest
 node simulator/registry-simulator-trace-gate.mjs --selftest
 node simulator/checkpoint-system-checks.mjs
 node simulator/checkpoint-system-page-checks.mjs
+bash scripts/check-oobi-board.sh
 node simulator/checkpoint-system-trace-gate.mjs --selftest
 node scripts/check-architecture-scenarios.mjs --selftest
 ```

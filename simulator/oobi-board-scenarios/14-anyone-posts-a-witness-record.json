@@ -1,0 +1,158 @@
+{
+ "id": 14,
+ "slug": "anyone-posts-a-witness-record",
+ "title": "With witness records on, anyone posts a witness's own signed record",
+ "goal": "A witness has no checkpoint here: its own signature on the record is the authority, and anyone may pay to post it.",
+ "switches": {
+  "rule": "introduction",
+  "deposit": 2000000,
+  "witnessRecords": true,
+  "prefixLength": 6
+ },
+ "view": [],
+ "evidence": {},
+ "steps": [
+  {
+   "note": "Someone posts the record the witness signed.",
+   "move": {
+    "kind": "mint",
+    "outs": [
+     {
+      "kind": "witnessRecord",
+      "name": "BBilc4-01",
+      "datum": {
+       "target": "BBilc4-L3tFUnfM_wJr4S4OJanAv_VmF_dJNN6vkf2Ha",
+       "oobi": "http://witnesses:5642/oobi/BBilc4-L3tFUnfM_wJr4S4OJanAv_VmF_dJNN6vkf2Ha/controller",
+       "writer": "BBilc4-L3tFUnfM_wJr4S4OJanAv_VmF_dJNN6vkf2Ha",
+       "date": "2026-12-11T10:00:00.000000+00:00",
+       "key": null
+      },
+      "paid": 2000000,
+      "atBoard": true
+     }
+    ]
+   },
+   "evidence": {
+    "witnessSigned": [
+     {
+      "target": "BBilc4-L3tFUnfM_wJr4S4OJanAv_VmF_dJNN6vkf2Ha",
+      "oobi": "http://witnesses:5642/oobi/BBilc4-L3tFUnfM_wJr4S4OJanAv_VmF_dJNN6vkf2Ha/controller",
+      "writer": "BBilc4-L3tFUnfM_wJr4S4OJanAv_VmF_dJNN6vkf2Ha",
+      "date": "2026-12-11T10:00:00.000000+00:00",
+      "key": null
+     }
+    ]
+   },
+   "expect": {
+    "ok": true
+   }
+  },
+  {
+   "note": "The witness updates its record with a later date; its signature is needed again.",
+   "move": {
+    "kind": "update",
+    "ref": 0,
+    "out": {
+     "kind": "witnessRecord",
+     "name": "BBilc4-01",
+     "datum": {
+      "target": "BBilc4-L3tFUnfM_wJr4S4OJanAv_VmF_dJNN6vkf2Ha",
+      "oobi": "http://102.37.159.99:5623/oobi/EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS/witness",
+      "writer": "BBilc4-L3tFUnfM_wJr4S4OJanAv_VmF_dJNN6vkf2Ha",
+      "date": "2026-12-12T09:00:00.000000+00:00",
+      "key": null
+     },
+     "paid": 2000000,
+     "atBoard": true
+    }
+   },
+   "evidence": {
+    "witnessSigned": [
+     {
+      "target": "BBilc4-L3tFUnfM_wJr4S4OJanAv_VmF_dJNN6vkf2Ha",
+      "oobi": "http://102.37.159.99:5623/oobi/EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS/witness",
+      "writer": "BBilc4-L3tFUnfM_wJr4S4OJanAv_VmF_dJNN6vkf2Ha",
+      "date": "2026-12-12T09:00:00.000000+00:00",
+      "key": null
+     }
+    ]
+   },
+   "expect": {
+    "ok": true
+   }
+  }
+ ],
+ "forks": [
+  {
+   "id": "unsigned",
+   "title": "a record the witness did not sign",
+   "at": 0,
+   "steps": [
+    {
+     "note": "Without the witness's signature the record is refused.",
+     "move": {
+      "kind": "mint",
+      "outs": [
+       {
+        "kind": "witnessRecord",
+        "name": "BBilc4-01",
+        "datum": {
+         "target": "BBilc4-L3tFUnfM_wJr4S4OJanAv_VmF_dJNN6vkf2Ha",
+         "oobi": "http://witnesses:5642/oobi/BBilc4-L3tFUnfM_wJr4S4OJanAv_VmF_dJNN6vkf2Ha/controller",
+         "writer": "BBilc4-L3tFUnfM_wJr4S4OJanAv_VmF_dJNN6vkf2Ha",
+         "date": "2026-12-11T10:00:00.000000+00:00",
+         "key": null
+        },
+        "paid": 2000000,
+        "atBoard": true
+       }
+      ]
+     },
+     "evidence": {},
+     "expect": {
+      "refused": "the witness did not sign the record"
+     }
+    }
+   ]
+  },
+  {
+   "id": "burn",
+   "title": "burning a witness record",
+   "at": 1,
+   "steps": [
+    {
+     "note": "Who may burn a witness record is not decided: the burn is refused.",
+     "move": {
+      "kind": "burn",
+      "ref": 0,
+      "burn": {
+       "tokenBurned": true,
+       "donation": 1000000,
+       "toWriter": 1000000,
+       "destination": "addr_test1qz-writer-destination"
+      }
+     },
+     "evidence": {},
+     "expect": {
+      "refused": "burn of a witness record is open"
+     }
+    }
+   ]
+  }
+ ],
+ "clauses": [
+  {
+   "id": "anyone-posts-a-witness-record.anyone_posts_a_signed_witness_record",
+   "tie": {
+    "theorem": "anyone_posts_a_signed_witness_record"
+   }
+  },
+  {
+   "id": "anyone-posts-a-witness-record.burn_of_a_witness_record_refused",
+   "tie": {
+    "theorem": "burn_of_a_witness_record_refused"
+   }
+  }
+ ],
+ "punchline": null
+}

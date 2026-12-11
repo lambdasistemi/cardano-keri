@@ -136,11 +136,41 @@ The four transactions of the registration cost 4,974,768 lovelace in fees. Each 
 
 The four transactions of the registration cost 4,987,873 lovelace in fees.
 
-### The GLEIF Root inception
+### Registering the GLEIF Root's 1,181-byte inception: four transactions
 
-The registration of the GLEIF Root's 1,181-byte inception (`EDP1vHcw_wc4M__Fj53-cJaBnZZASd-aMTaSyWEQ-PC2`) was refused at booking for its configuration trait
-`"c":["EO"]` and is waiting on a ruling. Nothing was submitted and nothing was spent; the refusal is in the [preprod record](chunk-certificate-preprod-record.md#4-the-gleif-root-inception-refused-at-booking).
-It has no transaction and no cost here.
+`EDP1vHcw_wc4M__Fj53-cJaBnZZASd-aMTaSyWEQ-PC2`, booked and folded by one wallet, on a registry deployed with the scripts that read the configuration list (`"c":["EO"]`) as signed.
+Seven weighted keys, five witnesses with a threshold of four, and five receipts.
+
+| Transaction | Id | Bytes | Fee (lovelace) | Declared memory | Declared steps | Evaluated memory | Evaluated steps |
+|---|---|---:|---:|---:|---:|---:|---:|
+| Certificate, chunk 0 (1,024 bytes) | `9d32f5ad5577c0723f68178ae0f9f50c7f33ffa743558f36ce427b1ab8f58c9c` | 9,641 | 1,652,773 | 11,107,688 | 5,995,472,898 | 10,097,898 | 5,450,429,907 |
+| Certificate, chunk 1 (157 bytes) | `d534581f1cc0531990349b99187abb878d1327872ee7b78e64d1070727f50a4d` | 8,744 | 746,641 | 2,133,395 | 1,157,089,626 | 1,939,450 | 1,051,899,660 |
+| Premint (two certificates by reference) | `284a046df99bd42c979ff540b72fd6521c55aaf6bd1b2a33a4ac71bccce50c59` | 12,017 | 839,359 | 1,797,239 | 714,685,514 | 1,633,853 | 649,714,103 |
+| Booking | `238c35b76886bd857d1c5316179a72864f29a054399521c37aaf72b2d776b7b1` | 4,030 | 2,345,266 | 16,536,921 | 6,300,196,154 | 15,033,563 | 5,727,451,048 |
+| Fold | `a3ce7bd1cb6f2712251256b41937e9be20bd99c3757b78b6fc15fba5b70ce09d` | 2,076 | 755,171 | 2,246,165 | 1,216,051,007 | not reported | not reported |
+
+The four transactions of the registration cost 5,584,039 lovelace in fees. The booking is the largest: 16.5 M of the 17.5 M memory a transaction may declare (94.5%), because the event has seven weighted keys and five receipts to verify.
+The checkpoint was read back from the chain: see the [preprod record](chunk-certificate-preprod-record.md#4-the-gleif-root-inception).
+
+### Deploying the registry that holds the Root
+
+Ten transactions, 6,418,199 lovelace in fees, with the scripts as they are after the configuration traits are read as signed.
+
+| Transaction | Id | Bytes | Fee (lovelace) | Declared memory | Declared steps | Evaluated memory | Evaluated steps |
+|---|---|---:|---:|---:|---:|---:|---:|
+| Publish the state template | `f2e77a13785571b30794cde59d3bc178392fe3f5ebf8e4da63b415b87de61d79` | 8,247 | 518,249 | none | none | no script runs | no script runs |
+| Publish the booking attestation | `228bfb33c50314289c302b01882a059b4b0c33d6b8403042d0d0777ddcc7363f` | 16,372 | 875,749 | none | none | no script runs | no script runs |
+| Publish the application | `f48d855700f487b4dcbc78d3703070d5f00043b625fd05a25fd51bb0649b6baa` | 11,877 | 677,969 | none | none | no script runs | no script runs |
+| Publish the state script | `2bdfac5f2326db875cea1e0bcceac50564956a39b87549fc3c070ac58e94feac` | 8,038 | 509,053 | none | none | no script runs | no script runs |
+| Publish the hash proof | `6516825166f7a02fc43ca07dd7ca024054f10f97fb4f8a07857bf3ef6843223f` | 10,337 | 610,209 | none | none | no script runs | no script runs |
+| Publish the chunk certificate policy | `a9ece2e8e00782d0758d850bb7ae08990d0755f19c5ad5efd9b46bb3aac4d39a` | 8,300 | 520,581 | none | none | no script runs | no script runs |
+| Publish the fact policy | `f6b6fa1414f694db3398e92f28c1915c2d072351ed6f7fbc226cf96d66a6d71c` | 11,713 | 670,753 | none | none | no script runs | no script runs |
+| Publish the change policy | `c8b72193a06a9c9c5a8fec451c06a754f79237f9deb6e821be1a5b7787ab55be` | 15,876 | 853,925 | none | none | no script runs | no script runs |
+| Publish the checkpoint validator | `068973e692f9b725edeb9b7b9628f7ff75cdc2d507e3adc19dcb74e58e5c68e3` | 10,705 | 626,401 | none | none | no script runs | no script runs |
+| Create the registry | `7effd7a59da617820c8614cdbe37da8c2c609b7d35bfe3ae57a55200900e4c5e` | 1,124 | 555,310 | 687,223 | 272,608,816 | not reported | not reported |
+
+Reading the configuration list as signed made the booking attestation script 53 bytes longer (16,076 bytes against 16,023), and its publication is now 16,372 bytes, 12 bytes under the limit.
+A first form of the change, 167 bytes longer, made that publication 16,486 bytes and the node refused it; it is in the [preprod record](chunk-certificate-preprod-record.md#transactions-that-did-not-give-a-registry).
 
 ### Deploying the registry
 
@@ -163,12 +193,12 @@ The registry these runs used was deployed with this branch's scripts, including 
 
 | | Largest on preprod | Limit | Share |
 |---|---|---:|---:|
-| Transaction size | 16,319 bytes (publishing the booking attestation) | 16,384 | 99.6% |
-| Declared memory | 11,888,288 (advance) | 17,500,000 | 67.9% |
-| Declared steps | 5,995,472,898 (certificate of a full chunk) | 10,000,000,000 | 60.0% |
+| Transaction size | 16,372 bytes (publishing the booking attestation of the registry that holds the Root) | 16,384 | 99.9% |
+| Declared memory | 16,536,921 (booking of the GLEIF Root) | 17,500,000 | 94.5% |
+| Declared steps | 6,300,196,154 (booking of the GLEIF Root) | 10,000,000,000 | 63.0% |
 
-The transaction of the registration of a 1,050-byte inception that comes closest to the size limit is the premint, at 11,882 bytes. The publication of the
-booking attestation, 16,319 bytes, is a script publication that comes before any registration.
+The transaction of a registration that comes closest to the size limit is the premint of the Root's inception, at 12,017 bytes. The publication of the
+booking attestation, 16,372 bytes, is a script publication that comes before any registration.
 
 ### Transactions per registration
 
@@ -176,5 +206,6 @@ booking attestation, 16,319 bytes, is a script publication that comes before any
 |---|---:|
 | 1,050-byte group inception (two chunks) | 4: two certificates, the premint, the booking |
 | 1,050-byte inception booked by a benefactor | 4: the same |
+| 1,181-byte GLEIF Root inception (two chunks, seven weighted keys) | 4: the same |
 | Then, for each: the fold | 1 |
 | Then, for the group: the advance after its rotation | 1 |

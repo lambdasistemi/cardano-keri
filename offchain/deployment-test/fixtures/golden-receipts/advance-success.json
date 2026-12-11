@@ -2,9 +2,9 @@
     "exit": 0,
     "receipt": {
         "advance-fee": "651899",
-        "advance-transaction": "f887a8d474c1471b03dce080bf21d606de732ba1c768223febe6440158f29e5a",
-        "checkpoint-output": "f887a8d474c1471b03dce080bf21d606de732ba1c768223febe6440158f29e5a#0",
-        "checkpoint-spent": "f4781af9be2f156df7f1682bdadfbff0edda11e25eddcb90c84117dc564c0179#1",
+        "advance-transaction": "0e755c9b8c5bbeadd618b5dd9d5a724b7978f6b6887d03557f3ac4cc217db217",
+        "checkpoint-output": "0e755c9b8c5bbeadd618b5dd9d5a724b7978f6b6887d03557f3ac4cc217db217#0",
+        "checkpoint-spent": "9963c2b8ab87d0b967193c946a54c2d79a777d42bfcde2e93fee9e71acbd05a1#1",
         "command": "registry advance",
         "outcome": "success",
         "sequence": "0 -> 1"

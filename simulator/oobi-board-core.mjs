@@ -226,6 +226,7 @@ const addEntry = (board, o) => ({ entries: [...board.entries, { ref: board.next,
 export function boardStep(params, ev, view, board, move) {
   if (move.kind === 'mint') {
     if (move.outs.length === 0) return { error: REFUSALS.emptyMint };
+    need(isNat(board.next + move.outs.length), 'board.counter');
     const why = mintRefusal(params, ev, view, move.outs);
     if (why !== null) return { error: why };
     return { ok: move.outs.reduce(addEntry, board) };
@@ -261,6 +262,7 @@ export function worldStep(params, ev, world, move) {
 
 /* ---- shapes ---------------------------------------------------------------- */
 const SHAPE = 'invalid-input';
+export const isNat = n => Number.isSafeInteger(n) && n >= 0;
 const keysOf = o => Object.keys(o).sort().join(',');
 const isObj = v => v && typeof v === 'object' && !Array.isArray(v);
 const need = (cond, where) => { if (!cond) throw new Error(`${SHAPE}/${where}`); };
@@ -272,14 +274,14 @@ export function validateDatum(d, where = 'datum') {
 export function validateOut(o, where = 'out') {
   need(isObj(o) && keysOf(o) === 'atBoard,datum,kind,name,paid', where);
   need(o.kind === 'address' || o.kind === 'witnessRecord', `${where}.kind`);
-  need(typeof o.name === 'string' && Number.isInteger(o.paid) && o.paid >= 0 && typeof o.atBoard === 'boolean', where);
+  need(typeof o.name === 'string' && isNat(o.paid) && o.paid >= 0 && typeof o.atBoard === 'boolean', where);
   validateDatum(o.datum, `${where}.datum`);
 }
 export function validateThreshold(t, where = 'threshold') {
   need(isObj(t), where);
-  if (t.kind === 'count') { need(keysOf(t) === 'kind,required' && Number.isInteger(t.required) && t.required >= 0, where); return; }
+  if (t.kind === 'count') { need(keysOf(t) === 'kind,required' && isNat(t.required) && t.required >= 0, where); return; }
   need(t.kind === 'weighted' && keysOf(t) === 'clauses,kind' && Array.isArray(t.clauses), where);
-  const fr = f => Array.isArray(f) && f.length === 2 && f.every(n => Number.isInteger(n) && n >= 0);
+  const fr = f => Array.isArray(f) && f.length === 2 && f.every(n => isNat(n) && n >= 0);
   for (const c of t.clauses) {
     need(Array.isArray(c), where);
     for (const w of c) need(isObj(w) && ((keysOf(w) === 'key' && fr(w.key)) || (keysOf(w) === 'group,members' && fr(w.group) && Array.isArray(w.members) && w.members.every(fr))), where);
@@ -288,38 +290,39 @@ export function validateThreshold(t, where = 'threshold') {
 export function validateMove(m) {
   need(isObj(m), 'move');
   if (m.kind === 'mint') { need(keysOf(m) === 'kind,outs' && Array.isArray(m.outs), 'move'); m.outs.forEach((o, i) => validateOut(o, `move.outs[${i}]`)); return; }
-  if (m.kind === 'update') { need(keysOf(m) === 'kind,out,ref' && Number.isInteger(m.ref), 'move'); validateOut(m.out, 'move.out'); return; }
+  if (m.kind === 'update') { need(keysOf(m) === 'kind,out,ref' && isNat(m.ref), 'move'); validateOut(m.out, 'move.out'); return; }
   if (m.kind === 'burn') {
-    need(keysOf(m) === 'burn,kind,ref' && Number.isInteger(m.ref) && isObj(m.burn) && keysOf(m.burn) === 'destination,donation,toWriter,tokenBurned', 'move');
-    need(typeof m.burn.tokenBurned === 'boolean' && Number.isInteger(m.burn.donation) && Number.isInteger(m.burn.toWriter) && typeof m.burn.destination === 'string', 'move.burn');
+    need(keysOf(m) === 'burn,kind,ref' && isNat(m.ref) && isObj(m.burn) && keysOf(m.burn) === 'destination,donation,toWriter,tokenBurned', 'move');
+    need(typeof m.burn.tokenBurned === 'boolean' && isNat(m.burn.donation) && isNat(m.burn.toWriter) && typeof m.burn.destination === 'string', 'move.burn');
     return;
   }
   if (m.kind === 'retire') { need(keysOf(m) === 'aid,kind' && typeof m.aid === 'string', 'move'); return; }
-  need((m.kind === 'book' || m.kind === 'rotate') && keysOf(m) === 'aid,keys,kind,threshold' && typeof m.aid === 'string' && Array.isArray(m.keys) && m.keys.every(Number.isInteger), 'move');
+  need((m.kind === 'book' || m.kind === 'rotate') && keysOf(m) === 'aid,keys,kind,threshold' && typeof m.aid === 'string' && Array.isArray(m.keys) && m.keys.every(isNat), 'move');
   validateThreshold(m.threshold, 'move.threshold');
 }
 export function validateWorld(w, where = 'world') {
   need(isObj(w) && keysOf(w) === 'board,view', where);
-  need(isObj(w.board) && keysOf(w.board) === 'entries,next' && Array.isArray(w.board.entries) && Number.isInteger(w.board.next), `${where}.board`);
+  need(isObj(w.board) && keysOf(w.board) === 'entries,next' && Array.isArray(w.board.entries) && isNat(w.board.next), `${where}.board`);
+  need(new Set(w.board.entries.map(e => e.ref)).size === w.board.entries.length && w.board.entries.every(e => e.ref < w.board.next), `${where}.board.refs`);
   w.board.entries.forEach((e, i) => {
-    need(isObj(e) && keysOf(e) === 'datum,deposit,kind,name,ref' && Number.isInteger(e.ref) && Number.isInteger(e.deposit) && typeof e.name === 'string' && (e.kind === 'address' || e.kind === 'witnessRecord'), `${where}.board.entries[${i}]`);
+    need(isObj(e) && keysOf(e) === 'datum,deposit,kind,name,ref' && isNat(e.ref) && isNat(e.deposit) && typeof e.name === 'string' && (e.kind === 'address' || e.kind === 'witnessRecord'), `${where}.board.entries[${i}]`);
     validateDatum(e.datum, `${where}.board.entries[${i}].datum`);
   });
   need(Array.isArray(w.view), `${where}.view`);
   w.view.forEach((e, i) => {
     need(isObj(e) && keysOf(e) === 'aid,checkpoint' && typeof e.aid === 'string' && isObj(e.checkpoint) && keysOf(e.checkpoint) === 'keys,live,threshold', `${where}.view[${i}]`);
-    need(Array.isArray(e.checkpoint.keys) && e.checkpoint.keys.every(Number.isInteger) && typeof e.checkpoint.live === 'boolean', `${where}.view[${i}]`);
+    need(Array.isArray(e.checkpoint.keys) && e.checkpoint.keys.every(isNat) && typeof e.checkpoint.live === 'boolean', `${where}.view[${i}]`);
     validateThreshold(e.checkpoint.threshold, `${where}.view[${i}].threshold`);
   });
 }
 export function validateParams(p) {
   need(isObj(p) && keysOf(p) === 'deposit,prefixLength,rule,witnessRecords', 'params');
-  need((p.rule === 'introduction' || p.rule === 'namedKey') && Number.isInteger(p.deposit) && p.deposit >= 0 && p.deposit % 2 === 0 && Number.isInteger(p.prefixLength) && p.prefixLength >= 0 && typeof p.witnessRecords === 'boolean', 'params');
+  need((p.rule === 'introduction' || p.rule === 'namedKey') && isNat(p.deposit) && p.deposit >= 0 && p.deposit % 2 === 0 && isNat(p.prefixLength) && p.prefixLength >= 0 && typeof p.witnessRecords === 'boolean', 'params');
 }
 export function validateEvidence(ev) {
   need(isObj(ev) && keysOf(ev) === 'burnVerifies,txSigned,verifies,witnessSigned', 'evidence');
-  for (const e of ev.verifies) { need(isObj(e) && keysOf(e) === 'datum,key' && Number.isInteger(e.key), 'evidence.verifies'); validateDatum(e.datum, 'evidence.verifies.datum'); }
-  for (const e of ev.burnVerifies) need(isObj(e) && keysOf(e) === 'key,withdrawal' && Number.isInteger(e.key) && isObj(e.withdrawal) && keysOf(e.withdrawal) === 'date,destination,ref', 'evidence.burnVerifies');
+  for (const e of ev.verifies) { need(isObj(e) && keysOf(e) === 'datum,key' && isNat(e.key), 'evidence.verifies'); validateDatum(e.datum, 'evidence.verifies.datum'); }
+  for (const e of ev.burnVerifies) need(isObj(e) && keysOf(e) === 'key,withdrawal' && isNat(e.key) && isObj(e.withdrawal) && keysOf(e.withdrawal) === 'date,destination,ref', 'evidence.burnVerifies');
   need(ev.txSigned.every(k => typeof k === 'string'), 'evidence.txSigned');
   ev.witnessSigned.forEach(d => validateDatum(d, 'evidence.witnessSigned'));
 }

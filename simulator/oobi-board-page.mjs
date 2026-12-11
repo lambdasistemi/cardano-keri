@@ -29,6 +29,16 @@ function s(tag, attrs, ...kids) {
 const clear = el => { el.replaceChildren(); return el; };
 const put = (el, ...kids) => { el.append(...kids.flat().filter(k => k !== null && k !== undefined && k !== false)); return el; };
 const short = aid => (aid.length > 12 ? aid.slice(0, 6) + '…' : aid);
+const natural = (text, what, ceiling = Number.MAX_SAFE_INTEGER) => {
+  const t = String(text).trim();
+  if (!/^\d+$/.test(t)) throw new Error(what + ' must be a natural number written in digits');
+  const n = Number(t);
+  if (!Number.isSafeInteger(n) || String(n) !== t.replace(/^0+(?=\d)/, '')) throw new Error(what + ' cannot be held exactly: the largest number this page keeps exactly is ' + Number.MAX_SAFE_INTEGER);
+  if (n > ceiling) throw new Error(what + ' is at most ' + ceiling + ' here');
+  return n;
+};
+const MISSING = 'missing';
+const refOf = () => ($('act-ref').value === MISSING ? cur().world.board.next : natural($('act-ref').value, 'the entry'));
 const cardanoKey = writer => 'cardano-key-' + Array.from(writer).slice(0, 6).join('');
 const DEFAULT_SWITCHES = BOARD_LEAN_CORPUS.switches[0];
 const FREE_VIEW = BOARD_LEAN_CORPUS.worlds.find(w => w.board.entries.length === 0 && w.view.length === 4)?.view ?? [];
@@ -333,8 +343,7 @@ function showFields() {
 }
 function fillFromEntry() {
   const kind = $('act-kind').value;
-  const ref = Number($('act-ref').value);
-  const e = entryOf(cur().world.board, ref);
+  const e = $('act-ref').value === MISSING ? null : entryOf(cur().world.board, Number($('act-ref').value));
   if (kind === 'update' && e) {
     $('act-entrykind').value = e.kind; $('act-target').value = e.datum.target; $('act-writer').value = e.datum.writer; $('act-oobi').value = e.datum.oobi;
     $('act-token').value = e.name; $('act-paid').value = String(e.deposit);
@@ -344,9 +353,9 @@ function fillFromEntry() {
 function renderForm() {
   const refSel = $('act-ref'), load = $('act-load');
   const keepRef = refSel.value;
-  clear(refSel).append(...cur().world.board.entries.map(e => h('option', { value: String(e.ref) }, `#${e.ref} ${short(e.datum.target)} · ${e.name}`)), h('option', { value: '9' }, '#9 (no such entry)'));
+  clear(refSel).append(...cur().world.board.entries.map(e => h('option', { value: String(e.ref) }, `#${e.ref} ${short(e.datum.target)} · ${e.name}`)), h('option', { value: MISSING }, `#${cur().world.board.next} (no such entry)`));
   const optionValues = [...refSel.options].map(o => o.value);
-  refSel.value = keepRef && keepRef !== '9' && optionValues.includes(keepRef) ? keepRef : optionValues[0];
+  refSel.value = keepRef && keepRef !== MISSING && optionValues.includes(keepRef) ? keepRef : optionValues[0];
   if (!load.childNodes.length) {
     load.append(h('option', { value: '' }, '(none)'));
     OBSERVED.forEach((r, i) => load.append(h('option', { value: String(i) }, `${short(r.target)} · ${r.oobi}`)));
@@ -363,8 +372,8 @@ function loadObserved() {
 }
 function parseThreshold(text) {
   const parts = text.split(',').map(x => x.trim()).filter(x => x !== '');
-  if (parts.length === 1 && /^\d+$/.test(parts[0])) return { kind: 'count', required: Number(parts[0]) };
-  return { kind: 'weighted', clauses: [parts.map(p => { const [n, d] = p.includes('/') ? p.split('/').map(Number) : [Number(p), 1]; return { key: [n, d] }; })] };
+  if (parts.length === 1 && /^\d+$/.test(parts[0])) return { kind: 'count', required: natural(parts[0], 'the threshold') };
+  return { kind: 'weighted', clauses: [parts.map(p => { const [n, d] = p.includes('/') ? p.split('/') : [p, '1']; return { key: [natural(n, 'a weight'), natural(d, 'a weight')] }; })] };
 }
 function currentMove() {
   const kind = $('act-kind').value;
@@ -372,14 +381,14 @@ function currentMove() {
   const keyOf = writer => (rule === 'namedKey' ? cardanoKey(writer) : null);
   if (kind === 'mint' || kind === 'update') {
     const target = $('act-target').value, writer = $('act-writer').value;
-    const entry = kind === 'update' ? entryOf(cur().world.board, Number($('act-ref').value)) : null;
-    const out = { kind: $('act-entrykind').value, name: $('act-token').value, datum: { target, oobi: $('act-oobi').value, writer, date: $('act-date').value, key: entry ? entry.datum.key : keyOf(writer) }, paid: Number($('act-paid').value), atBoard: $('act-atboard').checked };
-    if (kind === 'update') return { kind, ref: Number($('act-ref').value), out };
-    return { kind, outs: Array.from({ length: Math.max(0, Number($('act-copies').value) || 0) }, () => out) };
+    const entry = kind === 'update' ? entryOf(cur().world.board, refOf()) : null;
+    const out = { kind: $('act-entrykind').value, name: $('act-token').value, datum: { target, oobi: $('act-oobi').value, writer, date: $('act-date').value, key: entry ? entry.datum.key : keyOf(writer) }, paid: natural($('act-paid').value, 'the value paid'), atBoard: $('act-atboard').checked };
+    if (kind === 'update') return { kind, ref: refOf(), out };
+    return { kind, outs: Array.from({ length: natural($('act-copies').value, 'the number of copies', 1000) }, () => out) };
   }
-  if (kind === 'burn') return { kind, ref: Number($('act-ref').value), burn: { tokenBurned: $('act-burned').checked, donation: Number($('act-donation').value), toWriter: Number($('act-towriter').value), destination: $('act-destination').value } };
+  if (kind === 'burn') return { kind, ref: refOf(), burn: { tokenBurned: $('act-burned').checked, donation: natural($('act-donation').value, 'the treasury donation'), toWriter: natural($('act-towriter').value, 'the payment to the writer'), destination: $('act-destination').value } };
   if (kind === 'retire') return { kind, aid: $('act-aid').value };
-  return { kind, aid: $('act-aid').value, keys: $('act-keys').value.split(',').map(x => x.trim()).filter(x => x !== '').map(Number), threshold: parseThreshold($('act-threshold').value) };
+  return { kind, aid: $('act-aid').value, keys: $('act-keys').value.split(',').map(x => x.trim()).filter(x => x !== '').map(x => natural(x, 'a key')), threshold: parseThreshold($('act-threshold').value) };
 }
 function renderWhy() {
   const kind = $('act-kind').value, box = clear($('act-why'));
@@ -392,7 +401,7 @@ function renderWhy() {
   if (kind === 'mint' || kind === 'update') {
     const text = $('act-date').value, parsed = parseDt(text);
     box.append(h('div', { class: 'tiny' }, 'date: ' + (parsed === null ? 'no parse' : instantLine(text))));
-    const own = kind === 'update' ? entryOf(cur().world.board, Number($('act-ref').value)) : null;
+    const own = kind === 'update' ? ($('act-ref').value === MISSING ? null : entryOf(cur().world.board, Number($('act-ref').value))) : null;
     if (own && parsed !== null) {
       const a = instantOf(own.datum.date), b = instantOf(text);
       box.append(h('div', { class: 'tiny' }, `current entry: ${own.datum.date}. Compared as instants the new date is ${b > a ? 'later' : b < a ? 'earlier' : 'the same'}; as text it sorts ${text > own.datum.date ? 'after' : text < own.datum.date ? 'before' : 'equal to'} the current one.`));
@@ -409,7 +418,8 @@ function defaultsFor(kind) {
   $('act-paid').value = $('act-paid').value || String(app.params.deposit);
 }
 function submitPending() {
-  const move = currentMove();
+  let move;
+  try { move = currentMove(); } catch (e) { put(clear($('act-why')), h('div', { class: 'cmp no', id: 'act-verdict' }, 'The move cannot be read: ' + e.message)); return; }
   const extra = evidenceFor(cur(), move, $('act-signer').value);
   pushMove(move, extra, `typed move: ${moveLabel(move)}`, null);
 }
@@ -455,7 +465,7 @@ function renderDates() {
   box.append(h('div', { class: 'cmp ' + (agree ? 'ok' : 'no'), id: 'dt-verdict' }, `As text: ${byText}. As instants: ${byInstant}. ${agree ? 'The orders agree here.' : 'The orders disagree: the board uses the instants.'}`));
 }
 function renderSwitchNote() {
-  $('sw-note').textContent = `Prefix of a target in a token name: its first ${app.params.prefixLength} characters (a stand-in: the model leaves the hash opaque). Changing a switch replays the current play under the new value.`;
+  $('sw-note').textContent = (app.story ? `This story set the switches to its own values (${app.story.switches.rule === 'introduction' ? 'signed introduction' : 'named key'}, deposit ${app.story.switches.deposit}, witness records ${app.story.switches.witnessRecords ? 'on' : 'off'}); change them to replay it under others. ` : '') + `Prefix of a target in a token name: its first ${app.params.prefixLength} characters (a stand-in: the model leaves the hash opaque). Changing a switch replays the current play under the new value.`;
 }
 function render() {
   renderTree(); renderPlaybar(); renderWhere(); renderNarration(); renderMoney(); renderBranches(); renderForm(); renderWhy(); renderLedger(); renderEvidence(); renderDates(); renderSwitchNote();
@@ -537,8 +547,9 @@ function wire() {
   $('btn-reset').addEventListener('click', () => { stopPlay(); picker.value = 'free'; startFresh(); defaultsFor('mint'); render(); });
   $('sw-rule').addEventListener('change', () => setSwitch({ rule: $('sw-rule').value }));
   $('sw-deposit').addEventListener('change', () => {
-    const v = Number($('sw-deposit').value);
-    if (!Number.isInteger(v) || v < 0 || v % 2 !== 0) { $('sw-note').textContent = 'The deposit must be an even number of lovelace: how an odd deposit splits on a burn is not decided, so the model has none.'; $('sw-deposit').value = String(app.params.deposit); return; }
+    let v;
+    try { v = natural($('sw-deposit').value, 'The deposit'); if (v % 2 !== 0) throw new Error('The deposit must be an even number of lovelace: how an odd deposit splits on a burn is not decided, so the model has none.'); }
+    catch (e) { $('sw-note').textContent = e.message; $('sw-deposit').value = String(app.params.deposit); return; }
     setSwitch({ deposit: v });
   });
   $('sw-witness').addEventListener('change', () => setSwitch({ witnessRecords: $('sw-witness').checked }));

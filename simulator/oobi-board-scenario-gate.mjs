@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, writeFileSync, mkdtempSync, cpSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
+import { pathToFileURL } from 'node:url';
 import { execFileSync } from 'node:child_process';
 import { HERE, ROOT } from './oobi-board-corpus.mjs';
 import * as Core from './oobi-board-core.mjs';
@@ -87,7 +88,8 @@ function storiesAgreeWithCorpus(stories, corpus) {
   return problems;
 }
 
-export function checkBoundaries() {
+export function checkBoundaries(C = Core) {
+  const stepWorld = C.stepWorld;
   const P = { rule: 'introduction', deposit: 2, witnessRecords: false, prefixLength: 4 };
   const E = { burnVerifies: [], txSigned: [], verifies: [], witnessSigned: [] };
   const W = { board: { entries: [], next: 0 }, view: [] };
@@ -102,11 +104,26 @@ export function checkBoundaries() {
     () => stepWorld(P, E, W, { kind: 'mint', outs: [{ kind: 'address', name: 'x', datum: { target: 'a', oobi: 'b', writer: 'c', date: 'd' }, paid: 2, atBoard: true }] }),
   ];
   bad.forEach((f, i) => assert.throws(f, /invalid-input/, `boundary ${i}`));
+  const out = { kind: 'address', name: 'x', datum: { target: 'a', oobi: 'o', writer: 'w', date: 'd', key: null }, paid: 2, atBoard: true };
+  const at = next => ({ board: { entries: [], next }, view: [] });
+  const numeric = [
+    () => stepWorld(P, E, at(-1), { kind: 'mint', outs: [out] }),
+    () => stepWorld(P, E, at(1.5), { kind: 'mint', outs: [out] }),
+    () => stepWorld(P, E, at(Number.MAX_SAFE_INTEGER), { kind: 'mint', outs: [out] }),
+    () => stepWorld(P, E, at(Number.MAX_SAFE_INTEGER - 1), { kind: 'mint', outs: [out, out, out] }),
+    () => stepWorld({ ...P, deposit: Number.MAX_SAFE_INTEGER + 1 }, E, at(0), { kind: 'mint', outs: [] }),
+    () => stepWorld(P, E, at(0), { kind: 'mint', outs: [{ ...out, paid: -2 }] }),
+    () => stepWorld(P, E, { board: { entries: [{ ref: 0, kind: 'address', name: 'x', datum: out.datum, deposit: 2 }, { ref: 0, kind: 'address', name: 'x', datum: out.datum, deposit: 2 }], next: 2 }, view: [] }, { kind: 'mint', outs: [] }),
+  ];
+  numeric.forEach((f, i) => assert.throws(f, /invalid-input/, `numeric boundary ${i}`));
+  const okOut = { ...out, name: 'a-1', datum: { ...out.datum, key: 'k', date: '2026-12-11T10:00:00.000000+00:00' } };
+  const near = stepWorld({ ...P, rule: 'namedKey' }, { ...E, txSigned: ['k'] }, at(Number.MAX_SAFE_INTEGER - 2), { kind: 'mint', outs: [okOut, okOut] });
+  assert.deepEqual(near.ok.board.entries.map(e => e.ref), [Number.MAX_SAFE_INTEGER - 2, Number.MAX_SAFE_INTEGER - 1], 'refs stay distinct and exact up to the largest safe counter');
   assert.deepEqual(stepWorld(P, E, W, { kind: 'mint', outs: [] }), { error: REFUSALS.emptyMint });
   assert.deepEqual(stepWorld(P, E, W, { kind: 'burn', ref: 0, burn: { tokenBurned: true, donation: 1, toWriter: 1, destination: 'd' } }), { error: REFUSALS.noSuchEntry });
   assert.equal(Core.instantText('0000-01-01T00:00:00.000000+01:00'), '-3600000000');
   assert(Core.instantOf('9999-12-31T23:59:59.999999-23:59') > BigInt(Number.MAX_SAFE_INTEGER), 'instants exceed the exact Number range and stay exact');
-  return bad.length + 3;
+  return bad.length + numeric.length + 4;
 }
 
 const fire = (w, el, type) => el.dispatchEvent(new w.Event(type));
@@ -169,6 +186,13 @@ export function checkPage(html, exhaustive = true) {
   assert.equal(OB.app.params.witnessRecords, false, 'the witness switch');
   $('hist-first').click(); $('hist-next').click();
   assert.equal(OB.node(OB.app.cursor).record.result.error, REFUSALS.witnessRecordsOff, 'witness records switched off');
+  /* a deposit the page cannot hold exactly is refused with a message, not replaced */
+  $('sw-deposit').value = '9007199254740993'; fire(w, $('sw-deposit'), 'change');
+  assert.equal(OB.app.params.deposit, 2000000, 'an inexact deposit is not applied');
+  assert(/cannot be held exactly/.test($('sw-note').textContent), 'the inexact deposit is explained');
+  $('sw-deposit').value = '-4'; fire(w, $('sw-deposit'), 'change');
+  assert.equal(OB.app.params.deposit, 2000000, 'a negative deposit is not applied');
+  $('sw-deposit').value = '2000000'; fire(w, $('sw-deposit'), 'change');
   /* free play with typed values */
   $('btn-reset').click();
   assert.equal(OB.app.nodes.length, 1);
@@ -205,6 +229,26 @@ export function checkPage(html, exhaustive = true) {
   assert(/disagree/.test($('dt-verdict').textContent), 'text and instant orders disagree');
   $('dt-input').value = '2026-12-11t09:30:00.000000-04:00'; fire(w, $('dt-input'), 'input');
   assert(/malformed/.test($('dt-readout').textContent), 'a malformed text is named');
+  /* the missing-entry choice names an entry that is not there, after ten mints */
+  $('btn-reset').click();
+  $('act-kind').value = 'mint'; fire(w, $('act-kind'), 'change');
+  $('act-signer').value = 'all'; fire(w, $('act-signer'), 'change');
+  $('act-load').value = '0'; fire(w, $('act-load'), 'change');
+  $('act-copies').value = '10'; fire(w, $('act-copies'), 'input');
+  $('act-submit').click();
+  assert.equal(OB.cur().world.board.entries.length, 10, 'ten copies are minted');
+  $('act-kind').value = 'update'; fire(w, $('act-kind'), 'change');
+  const missing = [...$('act-ref').options].find(o => /no such entry/.test(o.textContent));
+  assert(missing, 'the missing-entry choice is offered');
+  assert(![...$('act-ref').options].some(o => o !== missing && o.value === missing.value), 'it shares no value with a live choice');
+  $('act-ref').value = missing.value; fire(w, $('act-ref'), 'change');
+  $('act-date').value = '2999-01-01T00:00:00.000000+00:00'; fire(w, $('act-date'), 'input');
+  $('act-submit').click();
+  assert.equal(OB.node(OB.app.cursor).record.result.error, REFUSALS.noSuchEntry, 'the missing-entry choice is refused as missing');
+  assert.equal(OB.cur().world.board.entries.length, 10, 'no live entry changed');
+  $('act-copies').value = '99999999999999999999'; fire(w, $('act-copies'), 'input');
+  $('act-kind').value = 'mint'; fire(w, $('act-kind'), 'change');
+  assert(/cannot be read/.test($('act-why').textContent), 'a number the page cannot hold is refused with a message');
   const theme = d.documentElement.dataset.theme;
   $('btn-theme').click();
   assert.notEqual(d.documentElement.dataset.theme, theme);
@@ -212,7 +256,7 @@ export function checkPage(html, exhaustive = true) {
   return { stories: stories.length, controls: 'picker/tree/playbar/switches/form/dates/theme' };
 }
 
-function selftest(page) {
+async function selftest(page) {
   const corpus = JSON.parse(read('oobi-board-corpus.json'));
   const cells = resolvedCells(corpus);
   const temp = mkdtempSync(join(process.env.TMPDIR || tmpdir(), 'oobi-board-scenario-'));
@@ -257,10 +301,25 @@ function selftest(page) {
   const wrongStory = structuredClone(stories[4]);
   wrongStory.steps[2].expect = { ok: true };
   assert(!checkScenario(wrongStory).ok, 'a wrong expectation is seen');
+  const coreSource = readFileSync(join(HERE, 'oobi-board-core.mjs'), 'utf8');
+  const lax = coreSource.replace('export const isNat = n => Number.isSafeInteger(n) && n >= 0;', 'export const isNat = n => Number.isInteger(n);').replace("need(isNat(board.next + move.outs.length), 'board.counter');", '');
+  assert.notEqual(lax, coreSource, 'the lax core differs');
+  writeFileSync(join(temp, 'lax-core.mjs'), lax);
+  const laxCore = await import(pathToFileURL(join(temp, 'lax-core.mjs')).href);
+  assert.throws(() => checkBoundaries(laxCore), /numeric boundary|refs stay|Expected|AssertionError/, 'a core that rounds or lets the counter run away is seen');
+  const dupRows = STEP_ROWS.find(r => r.name === 'reachable_entries_have_distinct_identities');
+  const dupCell = cells.find(c => dupRows.ant(c));
+  assert(dupRows.concl(dupCell) && !dupRows.concl(dupRows.fab(dupCell)), 'duplicate references are caught');
   assert.throws(() => checkPage(page.replace('id="hist-next"', 'id="removed-next"'), false), /null|missing page id/, 'missing player control');
   const handler = "$('act-submit').addEventListener('click', submitPending);";
   assert(page.includes(handler), 'submit mutation target');
   assert.throws(() => checkPage(page.replace(handler, "$('act-submit').addEventListener('click', () => {});"), false), /mint accepted|board/, 'disabled submit control');
+  const missingOption = "h('option', { value: MISSING }";
+  assert(page.includes(missingOption), 'missing-option mutation target');
+  assert.throws(() => checkPage(page.replace(missingOption, "h('option', { value: String(Math.max(...cur().world.board.entries.map(e => e.ref), 0)) }"), false), /shares no value|refused as missing/, 'a missing-entry choice that names a live entry');
+  const inexact = "natural($('sw-deposit').value, 'The deposit')";
+  assert(page.includes(inexact), 'deposit mutation target');
+  assert.throws(() => checkPage(page.replace(inexact, "Number($('sw-deposit').value)"), false), /inexact|exactly|applied/, 'a deposit rounded through a float');
   const sw = "$('sw-rule').addEventListener('change', () => setSwitch({ rule: $('sw-rule').value }));";
   assert(page.includes(sw), 'switch mutation target');
   assert.throws(() => checkPage(page.replace(sw, "$('sw-rule').addEventListener('change', () => {});"), false), /rule switch|named-key/, 'dead rule switch');
@@ -313,6 +372,6 @@ try {
   console.log(execFileSync(process.execPath, [join(HERE, 'oobi-board-build.mjs'), '--check'], { encoding: 'utf8' }).trim());
   const page = read('oobi-board.html');
   console.log(JSON.stringify(checkPage(page)));
-  if (process.argv.includes('--selftest')) selftest(page);
+  if (process.argv.includes('--selftest')) await selftest(page);
   console.log(JSON.stringify({ ok: true, stories: stories.length, rows: THEOREM_NAMES.length, stepRows: STEP_ROWS.length, staticRows: STATIC_ROWS.length, cells: all.length, boundaries, exhibited: coverage.exhibited }));
 } catch (error) { console.error(error.stack); process.exitCode = 1; }

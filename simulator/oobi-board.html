@@ -503,9 +503,9 @@
 </main>
 <pre id="selftest-out" hidden></pre>
 <script>
-/* Source bindings: {"oobi-board-core.mjs":"e6e9c2fdf51e1826eef14ef4b8fbf06cf5f093e132c60f9932b12ad2a49c45c5","oobi-board-properties.mjs":"ab9ca3669094b49fa99e8a81e353e42cb8080cb37565db08d5216208d3932071","oobi-board-page.mjs":"744c11b7cf56b839a8647539d7480e688f121073e5e6edab8766daddeceda55f","oobi-board-page-template.html":"1f0f31181b53592d53f08c4288b1b628db8303f3d15eb89d98401ba1490e16c2"} */
+/* Source bindings: {"oobi-board-core.mjs":"2384c0af48b05b727e311dac571b16299826323009d74d1613be480bdfec3179","oobi-board-properties.mjs":"ab9ca3669094b49fa99e8a81e353e42cb8080cb37565db08d5216208d3932071","oobi-board-page.mjs":"a348b75a058c6cda8c092db68b1276ff7fec5d1da33ca1efbc35a0c9ec54476e","oobi-board-page-template.html":"1f0f31181b53592d53f08c4288b1b628db8303f3d15eb89d98401ba1490e16c2"} */
 'use strict';
-/* @@MODULE:Core@@ sha256=e6e9c2fdf51e1826eef14ef4b8fbf06cf5f093e132c60f9932b12ad2a49c45c5 */
+/* @@MODULE:Core@@ sha256=2384c0af48b05b727e311dac571b16299826323009d74d1613be480bdfec3179 */
 const Core = (() => {
 const SCHEMA = 'cardano-keri.oobi-board.corpus';
 const VERSION = 1;
@@ -735,6 +735,7 @@ const addEntry = (board, o) => ({ entries: [...board.entries, { ref: board.next,
 function boardStep(params, ev, view, board, move) {
   if (move.kind === 'mint') {
     if (move.outs.length === 0) return { error: REFUSALS.emptyMint };
+    need(isNat(board.next + move.outs.length), 'board.counter');
     const why = mintRefusal(params, ev, view, move.outs);
     if (why !== null) return { error: why };
     return { ok: move.outs.reduce(addEntry, board) };
@@ -770,6 +771,7 @@ function worldStep(params, ev, world, move) {
 
 /* ---- shapes ---------------------------------------------------------------- */
 const SHAPE = 'invalid-input';
+const isNat = n => Number.isSafeInteger(n) && n >= 0;
 const keysOf = o => Object.keys(o).sort().join(',');
 const isObj = v => v && typeof v === 'object' && !Array.isArray(v);
 const need = (cond, where) => { if (!cond) throw new Error(`${SHAPE}/${where}`); };
@@ -781,14 +783,14 @@ function validateDatum(d, where = 'datum') {
 function validateOut(o, where = 'out') {
   need(isObj(o) && keysOf(o) === 'atBoard,datum,kind,name,paid', where);
   need(o.kind === 'address' || o.kind === 'witnessRecord', `${where}.kind`);
-  need(typeof o.name === 'string' && Number.isInteger(o.paid) && o.paid >= 0 && typeof o.atBoard === 'boolean', where);
+  need(typeof o.name === 'string' && isNat(o.paid) && o.paid >= 0 && typeof o.atBoard === 'boolean', where);
   validateDatum(o.datum, `${where}.datum`);
 }
 function validateThreshold(t, where = 'threshold') {
   need(isObj(t), where);
-  if (t.kind === 'count') { need(keysOf(t) === 'kind,required' && Number.isInteger(t.required) && t.required >= 0, where); return; }
+  if (t.kind === 'count') { need(keysOf(t) === 'kind,required' && isNat(t.required) && t.required >= 0, where); return; }
   need(t.kind === 'weighted' && keysOf(t) === 'clauses,kind' && Array.isArray(t.clauses), where);
-  const fr = f => Array.isArray(f) && f.length === 2 && f.every(n => Number.isInteger(n) && n >= 0);
+  const fr = f => Array.isArray(f) && f.length === 2 && f.every(n => isNat(n) && n >= 0);
   for (const c of t.clauses) {
     need(Array.isArray(c), where);
     for (const w of c) need(isObj(w) && ((keysOf(w) === 'key' && fr(w.key)) || (keysOf(w) === 'group,members' && fr(w.group) && Array.isArray(w.members) && w.members.every(fr))), where);
@@ -797,38 +799,39 @@ function validateThreshold(t, where = 'threshold') {
 function validateMove(m) {
   need(isObj(m), 'move');
   if (m.kind === 'mint') { need(keysOf(m) === 'kind,outs' && Array.isArray(m.outs), 'move'); m.outs.forEach((o, i) => validateOut(o, `move.outs[${i}]`)); return; }
-  if (m.kind === 'update') { need(keysOf(m) === 'kind,out,ref' && Number.isInteger(m.ref), 'move'); validateOut(m.out, 'move.out'); return; }
+  if (m.kind === 'update') { need(keysOf(m) === 'kind,out,ref' && isNat(m.ref), 'move'); validateOut(m.out, 'move.out'); return; }
   if (m.kind === 'burn') {
-    need(keysOf(m) === 'burn,kind,ref' && Number.isInteger(m.ref) && isObj(m.burn) && keysOf(m.burn) === 'destination,donation,toWriter,tokenBurned', 'move');
-    need(typeof m.burn.tokenBurned === 'boolean' && Number.isInteger(m.burn.donation) && Number.isInteger(m.burn.toWriter) && typeof m.burn.destination === 'string', 'move.burn');
+    need(keysOf(m) === 'burn,kind,ref' && isNat(m.ref) && isObj(m.burn) && keysOf(m.burn) === 'destination,donation,toWriter,tokenBurned', 'move');
+    need(typeof m.burn.tokenBurned === 'boolean' && isNat(m.burn.donation) && isNat(m.burn.toWriter) && typeof m.burn.destination === 'string', 'move.burn');
     return;
   }
   if (m.kind === 'retire') { need(keysOf(m) === 'aid,kind' && typeof m.aid === 'string', 'move'); return; }
-  need((m.kind === 'book' || m.kind === 'rotate') && keysOf(m) === 'aid,keys,kind,threshold' && typeof m.aid === 'string' && Array.isArray(m.keys) && m.keys.every(Number.isInteger), 'move');
+  need((m.kind === 'book' || m.kind === 'rotate') && keysOf(m) === 'aid,keys,kind,threshold' && typeof m.aid === 'string' && Array.isArray(m.keys) && m.keys.every(isNat), 'move');
   validateThreshold(m.threshold, 'move.threshold');
 }
 function validateWorld(w, where = 'world') {
   need(isObj(w) && keysOf(w) === 'board,view', where);
-  need(isObj(w.board) && keysOf(w.board) === 'entries,next' && Array.isArray(w.board.entries) && Number.isInteger(w.board.next), `${where}.board`);
+  need(isObj(w.board) && keysOf(w.board) === 'entries,next' && Array.isArray(w.board.entries) && isNat(w.board.next), `${where}.board`);
+  need(new Set(w.board.entries.map(e => e.ref)).size === w.board.entries.length && w.board.entries.every(e => e.ref < w.board.next), `${where}.board.refs`);
   w.board.entries.forEach((e, i) => {
-    need(isObj(e) && keysOf(e) === 'datum,deposit,kind,name,ref' && Number.isInteger(e.ref) && Number.isInteger(e.deposit) && typeof e.name === 'string' && (e.kind === 'address' || e.kind === 'witnessRecord'), `${where}.board.entries[${i}]`);
+    need(isObj(e) && keysOf(e) === 'datum,deposit,kind,name,ref' && isNat(e.ref) && isNat(e.deposit) && typeof e.name === 'string' && (e.kind === 'address' || e.kind === 'witnessRecord'), `${where}.board.entries[${i}]`);
     validateDatum(e.datum, `${where}.board.entries[${i}].datum`);
   });
   need(Array.isArray(w.view), `${where}.view`);
   w.view.forEach((e, i) => {
     need(isObj(e) && keysOf(e) === 'aid,checkpoint' && typeof e.aid === 'string' && isObj(e.checkpoint) && keysOf(e.checkpoint) === 'keys,live,threshold', `${where}.view[${i}]`);
-    need(Array.isArray(e.checkpoint.keys) && e.checkpoint.keys.every(Number.isInteger) && typeof e.checkpoint.live === 'boolean', `${where}.view[${i}]`);
+    need(Array.isArray(e.checkpoint.keys) && e.checkpoint.keys.every(isNat) && typeof e.checkpoint.live === 'boolean', `${where}.view[${i}]`);
     validateThreshold(e.checkpoint.threshold, `${where}.view[${i}].threshold`);
   });
 }
 function validateParams(p) {
   need(isObj(p) && keysOf(p) === 'deposit,prefixLength,rule,witnessRecords', 'params');
-  need((p.rule === 'introduction' || p.rule === 'namedKey') && Number.isInteger(p.deposit) && p.deposit >= 0 && p.deposit % 2 === 0 && Number.isInteger(p.prefixLength) && p.prefixLength >= 0 && typeof p.witnessRecords === 'boolean', 'params');
+  need((p.rule === 'introduction' || p.rule === 'namedKey') && isNat(p.deposit) && p.deposit >= 0 && p.deposit % 2 === 0 && isNat(p.prefixLength) && p.prefixLength >= 0 && typeof p.witnessRecords === 'boolean', 'params');
 }
 function validateEvidence(ev) {
   need(isObj(ev) && keysOf(ev) === 'burnVerifies,txSigned,verifies,witnessSigned', 'evidence');
-  for (const e of ev.verifies) { need(isObj(e) && keysOf(e) === 'datum,key' && Number.isInteger(e.key), 'evidence.verifies'); validateDatum(e.datum, 'evidence.verifies.datum'); }
-  for (const e of ev.burnVerifies) need(isObj(e) && keysOf(e) === 'key,withdrawal' && Number.isInteger(e.key) && isObj(e.withdrawal) && keysOf(e.withdrawal) === 'date,destination,ref', 'evidence.burnVerifies');
+  for (const e of ev.verifies) { need(isObj(e) && keysOf(e) === 'datum,key' && isNat(e.key), 'evidence.verifies'); validateDatum(e.datum, 'evidence.verifies.datum'); }
+  for (const e of ev.burnVerifies) need(isObj(e) && keysOf(e) === 'key,withdrawal' && isNat(e.key) && isObj(e.withdrawal) && keysOf(e.withdrawal) === 'date,destination,ref', 'evidence.burnVerifies');
   need(ev.txSigned.every(k => typeof k === 'string'), 'evidence.txSigned');
   ev.witnessSigned.forEach(d => validateDatum(d, 'evidence.witnessSigned'));
 }
@@ -930,7 +933,7 @@ function checkScenario(scenario) {
   return { ok: reasons.length === 0, problems: reasons };
 }
 
-return { SCHEMA, VERSION, REFUSALS, REFUSAL_NAMES, canonical, equal, daysInMonth, parseDt, instantOfParsed, instantOf, instantText, renderAtOffset, weightWidth, clauseWidth, thresholdSatisfied, thresholdAdmitted, thresholdWidth, thresholdWellFormed, rosterRefusal, hasPrefix, newerThan, checkpointOf, entryOf, withdrawalOf, introductionRefusal, namedKeyRefusal, authRefusal, burnAuthRefusal, outRefusal, mintRefusal, updateRefusal, burnRefusal, boardStep, ENV_KINDS, viewApply, envRefusal, worldStep, validateDatum, validateOut, validateThreshold, validateMove, validateWorld, validateParams, validateEvidence, emptyEvidence, mergeEvidence, normalizeEvidence, stepWorld, resolveCell, checkCell, checkDates, storyCells, allCells, checkCorpus, replayScenario, checkScenario };
+return { SCHEMA, VERSION, REFUSALS, REFUSAL_NAMES, canonical, equal, daysInMonth, parseDt, instantOfParsed, instantOf, instantText, renderAtOffset, weightWidth, clauseWidth, thresholdSatisfied, thresholdAdmitted, thresholdWidth, thresholdWellFormed, rosterRefusal, hasPrefix, newerThan, checkpointOf, entryOf, withdrawalOf, introductionRefusal, namedKeyRefusal, authRefusal, burnAuthRefusal, outRefusal, mintRefusal, updateRefusal, burnRefusal, boardStep, ENV_KINDS, viewApply, envRefusal, worldStep, isNat, validateDatum, validateOut, validateThreshold, validateMove, validateWorld, validateParams, validateEvidence, emptyEvidence, mergeEvidence, normalizeEvidence, stepWorld, resolveCell, checkCell, checkDates, storyCells, allCells, checkCorpus, replayScenario, checkScenario };
 })();
 /* @@MODULE:Core:END@@ */
 
@@ -1191,6 +1194,16 @@ function s(tag, attrs, ...kids) {
 const clear = el => { el.replaceChildren(); return el; };
 const put = (el, ...kids) => { el.append(...kids.flat().filter(k => k !== null && k !== undefined && k !== false)); return el; };
 const short = aid => (aid.length > 12 ? aid.slice(0, 6) + '…' : aid);
+const natural = (text, what, ceiling = Number.MAX_SAFE_INTEGER) => {
+  const t = String(text).trim();
+  if (!/^\d+$/.test(t)) throw new Error(what + ' must be a natural number written in digits');
+  const n = Number(t);
+  if (!Number.isSafeInteger(n) || String(n) !== t.replace(/^0+(?=\d)/, '')) throw new Error(what + ' cannot be held exactly: the largest number this page keeps exactly is ' + Number.MAX_SAFE_INTEGER);
+  if (n > ceiling) throw new Error(what + ' is at most ' + ceiling + ' here');
+  return n;
+};
+const MISSING = 'missing';
+const refOf = () => ($('act-ref').value === MISSING ? cur().world.board.next : natural($('act-ref').value, 'the entry'));
 const cardanoKey = writer => 'cardano-key-' + Array.from(writer).slice(0, 6).join('');
 const DEFAULT_SWITCHES = BOARD_LEAN_CORPUS.switches[0];
 const FREE_VIEW = BOARD_LEAN_CORPUS.worlds.find(w => w.board.entries.length === 0 && w.view.length === 4)?.view ?? [];
@@ -1495,8 +1508,7 @@ function showFields() {
 }
 function fillFromEntry() {
   const kind = $('act-kind').value;
-  const ref = Number($('act-ref').value);
-  const e = entryOf(cur().world.board, ref);
+  const e = $('act-ref').value === MISSING ? null : entryOf(cur().world.board, Number($('act-ref').value));
   if (kind === 'update' && e) {
     $('act-entrykind').value = e.kind; $('act-target').value = e.datum.target; $('act-writer').value = e.datum.writer; $('act-oobi').value = e.datum.oobi;
     $('act-token').value = e.name; $('act-paid').value = String(e.deposit);
@@ -1506,9 +1518,9 @@ function fillFromEntry() {
 function renderForm() {
   const refSel = $('act-ref'), load = $('act-load');
   const keepRef = refSel.value;
-  clear(refSel).append(...cur().world.board.entries.map(e => h('option', { value: String(e.ref) }, `#${e.ref} ${short(e.datum.target)} · ${e.name}`)), h('option', { value: '9' }, '#9 (no such entry)'));
+  clear(refSel).append(...cur().world.board.entries.map(e => h('option', { value: String(e.ref) }, `#${e.ref} ${short(e.datum.target)} · ${e.name}`)), h('option', { value: MISSING }, `#${cur().world.board.next} (no such entry)`));
   const optionValues = [...refSel.options].map(o => o.value);
-  refSel.value = keepRef && keepRef !== '9' && optionValues.includes(keepRef) ? keepRef : optionValues[0];
+  refSel.value = keepRef && keepRef !== MISSING && optionValues.includes(keepRef) ? keepRef : optionValues[0];
   if (!load.childNodes.length) {
     load.append(h('option', { value: '' }, '(none)'));
     OBSERVED.forEach((r, i) => load.append(h('option', { value: String(i) }, `${short(r.target)} · ${r.oobi}`)));
@@ -1525,8 +1537,8 @@ function loadObserved() {
 }
 function parseThreshold(text) {
   const parts = text.split(',').map(x => x.trim()).filter(x => x !== '');
-  if (parts.length === 1 && /^\d+$/.test(parts[0])) return { kind: 'count', required: Number(parts[0]) };
-  return { kind: 'weighted', clauses: [parts.map(p => { const [n, d] = p.includes('/') ? p.split('/').map(Number) : [Number(p), 1]; return { key: [n, d] }; })] };
+  if (parts.length === 1 && /^\d+$/.test(parts[0])) return { kind: 'count', required: natural(parts[0], 'the threshold') };
+  return { kind: 'weighted', clauses: [parts.map(p => { const [n, d] = p.includes('/') ? p.split('/') : [p, '1']; return { key: [natural(n, 'a weight'), natural(d, 'a weight')] }; })] };
 }
 function currentMove() {
   const kind = $('act-kind').value;
@@ -1534,14 +1546,14 @@ function currentMove() {
   const keyOf = writer => (rule === 'namedKey' ? cardanoKey(writer) : null);
   if (kind === 'mint' || kind === 'update') {
     const target = $('act-target').value, writer = $('act-writer').value;
-    const entry = kind === 'update' ? entryOf(cur().world.board, Number($('act-ref').value)) : null;
-    const out = { kind: $('act-entrykind').value, name: $('act-token').value, datum: { target, oobi: $('act-oobi').value, writer, date: $('act-date').value, key: entry ? entry.datum.key : keyOf(writer) }, paid: Number($('act-paid').value), atBoard: $('act-atboard').checked };
-    if (kind === 'update') return { kind, ref: Number($('act-ref').value), out };
-    return { kind, outs: Array.from({ length: Math.max(0, Number($('act-copies').value) || 0) }, () => out) };
+    const entry = kind === 'update' ? entryOf(cur().world.board, refOf()) : null;
+    const out = { kind: $('act-entrykind').value, name: $('act-token').value, datum: { target, oobi: $('act-oobi').value, writer, date: $('act-date').value, key: entry ? entry.datum.key : keyOf(writer) }, paid: natural($('act-paid').value, 'the value paid'), atBoard: $('act-atboard').checked };
+    if (kind === 'update') return { kind, ref: refOf(), out };
+    return { kind, outs: Array.from({ length: natural($('act-copies').value, 'the number of copies', 1000) }, () => out) };
   }
-  if (kind === 'burn') return { kind, ref: Number($('act-ref').value), burn: { tokenBurned: $('act-burned').checked, donation: Number($('act-donation').value), toWriter: Number($('act-towriter').value), destination: $('act-destination').value } };
+  if (kind === 'burn') return { kind, ref: refOf(), burn: { tokenBurned: $('act-burned').checked, donation: natural($('act-donation').value, 'the treasury donation'), toWriter: natural($('act-towriter').value, 'the payment to the writer'), destination: $('act-destination').value } };
   if (kind === 'retire') return { kind, aid: $('act-aid').value };
-  return { kind, aid: $('act-aid').value, keys: $('act-keys').value.split(',').map(x => x.trim()).filter(x => x !== '').map(Number), threshold: parseThreshold($('act-threshold').value) };
+  return { kind, aid: $('act-aid').value, keys: $('act-keys').value.split(',').map(x => x.trim()).filter(x => x !== '').map(x => natural(x, 'a key')), threshold: parseThreshold($('act-threshold').value) };
 }
 function renderWhy() {
   const kind = $('act-kind').value, box = clear($('act-why'));
@@ -1554,7 +1566,7 @@ function renderWhy() {
   if (kind === 'mint' || kind === 'update') {
     const text = $('act-date').value, parsed = parseDt(text);
     box.append(h('div', { class: 'tiny' }, 'date: ' + (parsed === null ? 'no parse' : instantLine(text))));
-    const own = kind === 'update' ? entryOf(cur().world.board, Number($('act-ref').value)) : null;
+    const own = kind === 'update' ? ($('act-ref').value === MISSING ? null : entryOf(cur().world.board, Number($('act-ref').value))) : null;
     if (own && parsed !== null) {
       const a = instantOf(own.datum.date), b = instantOf(text);
       box.append(h('div', { class: 'tiny' }, `current entry: ${own.datum.date}. Compared as instants the new date is ${b > a ? 'later' : b < a ? 'earlier' : 'the same'}; as text it sorts ${text > own.datum.date ? 'after' : text < own.datum.date ? 'before' : 'equal to'} the current one.`));
@@ -1571,7 +1583,8 @@ function defaultsFor(kind) {
   $('act-paid').value = $('act-paid').value || String(app.params.deposit);
 }
 function submitPending() {
-  const move = currentMove();
+  let move;
+  try { move = currentMove(); } catch (e) { put(clear($('act-why')), h('div', { class: 'cmp no', id: 'act-verdict' }, 'The move cannot be read: ' + e.message)); return; }
   const extra = evidenceFor(cur(), move, $('act-signer').value);
   pushMove(move, extra, `typed move: ${moveLabel(move)}`, null);
 }
@@ -1617,7 +1630,7 @@ function renderDates() {
   box.append(h('div', { class: 'cmp ' + (agree ? 'ok' : 'no'), id: 'dt-verdict' }, `As text: ${byText}. As instants: ${byInstant}. ${agree ? 'The orders agree here.' : 'The orders disagree: the board uses the instants.'}`));
 }
 function renderSwitchNote() {
-  $('sw-note').textContent = `Prefix of a target in a token name: its first ${app.params.prefixLength} characters (a stand-in: the model leaves the hash opaque). Changing a switch replays the current play under the new value.`;
+  $('sw-note').textContent = (app.story ? `This story set the switches to its own values (${app.story.switches.rule === 'introduction' ? 'signed introduction' : 'named key'}, deposit ${app.story.switches.deposit}, witness records ${app.story.switches.witnessRecords ? 'on' : 'off'}); change them to replay it under others. ` : '') + `Prefix of a target in a token name: its first ${app.params.prefixLength} characters (a stand-in: the model leaves the hash opaque). Changing a switch replays the current play under the new value.`;
 }
 function render() {
   renderTree(); renderPlaybar(); renderWhere(); renderNarration(); renderMoney(); renderBranches(); renderForm(); renderWhy(); renderLedger(); renderEvidence(); renderDates(); renderSwitchNote();
@@ -1699,8 +1712,9 @@ function wire() {
   $('btn-reset').addEventListener('click', () => { stopPlay(); picker.value = 'free'; startFresh(); defaultsFor('mint'); render(); });
   $('sw-rule').addEventListener('change', () => setSwitch({ rule: $('sw-rule').value }));
   $('sw-deposit').addEventListener('change', () => {
-    const v = Number($('sw-deposit').value);
-    if (!Number.isInteger(v) || v < 0 || v % 2 !== 0) { $('sw-note').textContent = 'The deposit must be an even number of lovelace: how an odd deposit splits on a burn is not decided, so the model has none.'; $('sw-deposit').value = String(app.params.deposit); return; }
+    let v;
+    try { v = natural($('sw-deposit').value, 'The deposit'); if (v % 2 !== 0) throw new Error('The deposit must be an even number of lovelace: how an odd deposit splits on a burn is not decided, so the model has none.'); }
+    catch (e) { $('sw-note').textContent = e.message; $('sw-deposit').value = String(app.params.deposit); return; }
     setSwitch({ deposit: v });
   });
   $('sw-witness').addEventListener('change', () => setSwitch({ witnessRecords: $('sw-witness').checked }));

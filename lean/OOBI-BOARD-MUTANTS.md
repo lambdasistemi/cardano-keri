@@ -13,8 +13,8 @@ declaration qualified by its file; the unedited tree is the control.
   what the run observed in `OobiBoardGoals.lean`; "other declaration" is a failing declaration of
   another module.
 - No run yet: every row is pending.
-- Runner SHA-256: `d6810e0def0f48b4819641facbe4b55039a64031c07f282576728edc0e3fc93a`
-- Goals SHA-256 at this page: `0fe78f1a1dbec91e1d135e685868f62bc4b2613aa1a8232240292dfe09e83094`
+- Runner SHA-256: `bb287c98c5dc5dbdd1fae0d8b864b08a189ecf7418c7c01e7b0a42612888a1c1`
+- Goals SHA-256 at this page: `755a9e62fd43c5d42ff09841424978b05fe1f3b2868ccaa4167e05c1fa445405`
 - Limits: a finite list of single edits; mutants of the proof lemmas, of the JSON driver and of
   the simulator are outside it (the simulator has its own controls in
   `simulator/oobi-board-*-gate.mjs --selftest`). Equivalent mutants are possible.
@@ -75,6 +75,15 @@ declaration qualified by its file; the unedited tree is the control.
 | OB-52 | the treasury donation is not checked on a burn | `burn_with_the_donation_not_half_refused` | pending | pending | pending |
 | OB-53 | the payment to the writer is not checked on a burn | `burn_paying_the_writer_other_than_half_refused` | pending | pending | pending |
 | OB-54 | a rotation keeps the old threshold | `old_keys_cannot_authenticate_after_rotation` | pending | pending | pending |
+| OB-55 | a roster with a repeated key is booked | `booking_refuses_a_roster_the_registry_would_not_admit` | pending | pending | pending |
+| OB-56 | a roster with no key is booked | `booking_refuses_a_roster_the_registry_would_not_admit` | pending | pending | pending |
+| OB-57 | a count of zero is booked | `booking_refuses_a_roster_the_registry_would_not_admit` | pending | pending | pending |
+| OB-58 | a count above the number of keys is booked | `booking_refuses_a_roster_the_registry_would_not_admit` | pending | pending | pending |
+| OB-59 | a weighted rule that is not admitted is booked | `booking_refuses_a_roster_the_registry_would_not_admit` | pending | pending | pending |
+| OB-60 | a weighted rule whose clauses do not partition the keys is booked | `booking_refuses_a_roster_the_registry_would_not_admit` | pending | pending | pending |
+| OB-61 | a weight above one is booked | `booking_refuses_a_roster_the_registry_would_not_admit` | pending | pending | pending |
+| OB-62 | a rotation to a roster the registry would not admit is accepted | `rotation_refuses_a_roster_the_registry_would_not_admit` | pending | pending | pending |
+| OB-63 | a booking of a roster the registry would not admit is accepted | `booking_refuses_a_roster_the_registry_would_not_admit` | pending | pending | pending |
 | OB-D01 | month lower bound 0 | `every_range_check_refuses` | pending | pending | pending |
 | OB-D02 | month upper bound 13 | `every_range_check_refuses` | pending | pending | pending |
 | OB-D03 | day lower bound 0 | `every_range_check_refuses` | pending | pending | pending |

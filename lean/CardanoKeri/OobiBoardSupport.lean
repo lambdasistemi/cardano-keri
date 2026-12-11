@@ -509,9 +509,11 @@ theorem worldFn_board_ok (p : Params) (ev : Evidence) (w w' : World) (a : Action
   except_map_ok _ _ _
 
 theorem worldFn_env_ok (p : Params) (ev : Evidence) (w w' : World) (m : EnvMove) :
-    worldFn p ev w (.env m) = .ok w' ↔ w' = { w with view := w.view.apply m } := by
-  unfold worldFn
-  simp [eq_comm]
+    worldFn p ev w (.env m) = .ok w' ↔
+      ∃ v', w.view.step m = .ok v' ∧ w' = { w with view := v' } := by
+  cases hs : w.view.step m with
+  | error why => simp [worldFn, hs]
+  | ok v' => simp [worldFn, hs, eq_comm]
 
 theorem good_world_step (p : Params) (ev : Evidence) (w w' : World) (m : Move)
     (g : Good p w.board) (h : worldFn p ev w m = .ok w') : Good p w'.board := by
@@ -520,12 +522,12 @@ theorem good_world_step (p : Params) (ev : Evidence) (w w' : World) (m : Move)
     obtain ⟨b', hb, rfl⟩ := (worldFn_board_ok p ev w w' a).1 h
     exact good_step p ev w.view w.board b' a g hb
   | env m =>
-    rw [(worldFn_env_ok p ev w w' m).1 h]
+    obtain ⟨v', _, rfl⟩ := (worldFn_env_ok p ev w w' m).1 h
     exact g
 
 theorem reach_good (p : Params) (w : World) (h : Reach p w) : Good p w.board := by
   induction h with
-  | start v => exact ⟨by simp [Board.empty], by simp [Board.empty], by simp [Board.empty]⟩
+  | start v _ => exact ⟨by simp [Board.empty], by simp [Board.empty], by simp [Board.empty]⟩
   | step w w' ev m _ hs ih => exact good_world_step p ev w w' m ih hs
 
 /-- A parameter record for the examples: the given writer rule and witness-record switch,
@@ -665,7 +667,7 @@ theorem world_gone (p : Params) (ev : Evidence) (w w' : World) (m : Move) (r : E
     obtain ⟨b', hb, rfl⟩ := (worldFn_board_ok p ev w w' a).1 h
     exact step_gone p ev w.view w.board b' a hb r gone
   | env m =>
-    rw [(worldFn_env_ok p ev w w' m).1 h]
+    obtain ⟨v', _, rfl⟩ := (worldFn_env_ok p ev w w' m).1 h
     exact gone
 
 theorem run_good (p : Params) (w w' : World) (ms : List (Evidence × Move))
@@ -693,7 +695,8 @@ theorem run_climb (p : Params) (w w' : World) (ms : List (Evidence × Move))
     cases m with
     | env em =>
       have hb : w2.board = w1.board := by
-        rw [(worldFn_env_ok p ev w1 w2 em).1 hs]
+        obtain ⟨v', _, rfl⟩ := (worldFn_env_ok p ev w1 w2 em).1 hs
+        rfl
       have g2 : Good p w2.board := by rw [hb]; exact g
       exact ih g2 e (by rw [hb]; exact he) he' same
     | board a =>
@@ -931,5 +934,73 @@ theorem threshold_unsatisfied_by_no_signer (t : Duplicity.Threshold) (keys : Lis
       rw [clauseSum_unsigned c _ (fun b hb => hsigned b (List.mem_of_mem_take hb))]
       have hz : Duplicity.Fraction.atLeastOne ⟨0, 1⟩ = false := by decide
       simp [hz]
+
+theorem rosterRefusal_none_iff (keys : List KeriKey) (t : Duplicity.Threshold) :
+    rosterRefusal keys t = none ↔
+      keys.isEmpty = false ∧ keys.Nodup ∧ thresholdWellFormed t keys.length = true := by
+  unfold rosterRefusal
+  by_cases h1 : keys.isEmpty = true
+  · simp [h1]
+  · have h1' : keys.isEmpty = false := by simpa using h1
+    by_cases h2 : keys.Nodup
+    · by_cases h3 : thresholdWellFormed t keys.length = false
+      · simp [h1', h2, h3]
+      · have h3' : thresholdWellFormed t keys.length = true := by simpa using h3
+        simp [h1', h2, h3']
+    · simp [h1', h2]
+
+theorem view_step_ok (v v' : View) (m : EnvMove) :
+    v.step m = .ok v' ↔ m.refusal = none ∧ v' = v.apply m := by
+  unfold View.step
+  cases h : m.refusal with
+  | some why => simp
+  | none => simp [eq_comm]
+
+theorem admitted_apply (v : View) (m : EnvMove) (adm : v.Admitted) (ok : m.refusal = none) :
+    (v.apply m).Admitted := by
+  cases m with
+  | retire a =>
+    intro e he
+    unfold View.apply at he
+    obtain ⟨x, hx, rfl⟩ := List.mem_map.1 he
+    by_cases hxa : x.1 == a
+    · simp only [hxa, if_true]
+      exact adm x hx
+    · simp only [hxa]
+      exact adm x hx
+  | rotate a ks t =>
+    obtain ⟨n1, n2, n3⟩ := (rosterRefusal_none_iff ks t).1 ok
+    intro e he
+    unfold View.apply at he
+    obtain ⟨x, hx, rfl⟩ := List.mem_map.1 he
+    by_cases hxa : x.1 == a
+    · simp only [hxa, if_true]
+      exact ⟨n1, n2, n3⟩
+    · simp only [hxa]
+      exact adm x hx
+  | book a ks t =>
+    obtain ⟨n1, n2, n3⟩ := (rosterRefusal_none_iff ks t).1 ok
+    unfold View.apply
+    by_cases hs : (v.get a).isSome = true
+    · simp only [hs, if_true]
+      exact adm
+    · simp only [hs]
+      intro e he
+      rcases List.mem_cons.1 he with rfl | he
+      · exact ⟨n1, n2, n3⟩
+      · exact adm e he
+
+theorem reach_admitted (p : Params) (w : World) (h : Reach p w) : w.view.Admitted := by
+  induction h with
+  | start v adm => exact adm
+  | step w w' ev m _ hs ih =>
+    cases m with
+    | board a =>
+      obtain ⟨b', _, rfl⟩ := (worldFn_board_ok p ev w w' a).1 hs
+      exact ih
+    | env em =>
+      obtain ⟨v', hv, rfl⟩ := (worldFn_env_ok p ev w w' em).1 hs
+      obtain ⟨hr, rfl⟩ := (view_step_ok _ _ _).1 hv
+      exact admitted_apply _ _ ih hr
 
 end CardanoKeri.OobiBoard

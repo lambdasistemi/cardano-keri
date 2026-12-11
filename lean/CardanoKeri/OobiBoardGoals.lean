@@ -116,6 +116,17 @@ theorem every_month_starts_one_day_after_the_one_before_it_ends :
 
 /-! ### The writer -/
 
+/-- Given a parameter record, a view, a kind and a datum, when the writer is checked, then
+there is no refusal exactly when the datum is authenticated under the selected rule: a
+witness record about its own witness carries that witness's signature; an address entry
+carries, under the introduction rule, signatures of the keys of its writer's live checkpoint
+that satisfy the checkpoint's threshold, and under the named-key rule, the signature of the
+key it names (R1, R2, R3, R7). -/
+theorem writer_is_authenticated_exactly_when_the_selected_rule_accepts
+    (p : Params) (ev : Evidence) (v : View) (kind : Kind) (d : Datum) :
+    authRefusal p ev v kind d = none ↔ Authenticated p ev v kind d := by
+  exact authRefusal_none_iff p ev v kind d
+
 /-- Given a live checkpoint of two keys with a count threshold of two, when a datum names its
 writer, then a signature of one key is refused `signers do not satisfy the checkpoint's
 threshold` and the signatures of both are accepted (R1, R2, R3, R7). -/
@@ -153,7 +164,11 @@ theorem signers_that_do_not_satisfy_the_threshold_refused (p : Params)
     (present : v.get d.writer = some c) (live : c.live = true)
     (few : c.threshold.satisfied c.keys (c.keys.filter (fun k => ev.verifies k d)) = false) :
     authRefusal p ev v .address d = some .belowThreshold := by
-  sorry
+  unfold authRefusal
+  rw [rule]
+  simp only [introductionRefusal, present, live]
+  have : c.met (fun k => ev.verifies k d) = false := few
+  simp [this]
 
 /-! ### Entries found, written and kept (R1, R2, R3, R7) -/
 
@@ -162,20 +177,20 @@ prefix of its datum's target (invariant "entry found by its target"; R1). -/
 theorem reachable_entry_found_by_its_target (p : Params) (w : World) (reach : Reach p w)
     (e : Entry) (h : e ∈ w.board.entries) :
     hasPrefix e.name (p.prefixOf e.datum.target) = true := by
-  sorry
+  exact ((reach_good p w reach).1 e h).1
 
 /-- Given a reachable world, when an entry is read, then its date is well formed
 (invariant "malformed date refused"; R1, R2). -/
 theorem reachable_entry_date_is_well_formed (p : Params) (w : World) (reach : Reach p w)
     (e : Entry) (h : e ∈ w.board.entries) :
     (parseDt e.datum.date).isSome = true := by
-  sorry
+  exact ((reach_good p w reach).1 e h).2.1
 
 /-- Given a reachable world, when an entry is read, then it holds the deposit (invariant
 "deposit kept while the entry lives"; R1, R2). -/
 theorem reachable_entry_holds_the_deposit (p : Params) (w : World) (reach : Reach p w)
     (e : Entry) (h : e ∈ w.board.entries) : e.deposit = p.deposit := by
-  sorry
+  exact ((reach_good p w reach).1 e h).2.2.1
 
 /-- Given a reachable world, when its entries are listed, then no identity appears twice and
 every identity is below the next one to give: two entries are never confused, whatever their
@@ -183,14 +198,14 @@ token names, targets and writers. -/
 theorem reachable_entries_have_distinct_identities (p : Params) (w : World)
     (reach : Reach p w) :
     (w.board.entries.map (·.ref)).Nodup ∧ ∀ e ∈ w.board.entries, e.ref < w.board.next := by
-  sorry
+  exact ⟨(reach_good p w reach).2.1, (reach_good p w reach).2.2⟩
 
 /-- Given a reachable world, when an entry is a witness record, then the witness-record
 switch is on and the record is about its own witness (R7). -/
 theorem reachable_witness_record_only_when_switched_on (p : Params) (w : World)
     (reach : Reach p w) (e : Entry) (h : e ∈ w.board.entries) (kind : e.kind = .witnessRecord) :
     p.witnessRecords = true ∧ e.datum.target = e.datum.writer := by
-  sorry
+  exact ((reach_good p w reach).1 e h).2.2.2 kind
 
 /-- Given an accepted step, when the writers it names are read, then each is authenticated
 for its datum under the selected rule: every minted output, the recreated output of an
@@ -202,7 +217,17 @@ theorem accepted_step_names_an_authenticated_writer (p : Params) (ev : Evidence)
     | .mint outs => ∀ o ∈ outs, Authenticated p ev v o.kind o.datum
     | .update r o => ∃ e, b.get r = some e ∧ Authenticated p ev v e.kind o.datum
     | .burn r bu => ∃ e, b.get r = some e ∧ BurnAuthorized p ev v e bu.destination := by
-  sorry
+  cases a with
+  | mint outs =>
+    obtain ⟨_, hall, _⟩ := (mint_ok_iff p ev v b b' outs).1 h
+    intro o ho
+    exact ((outRefusal_none_iff p ev v o).1 (hall o ho)).2.2.2.2.2
+  | update r o =>
+    obtain ⟨e, hg, hu, _⟩ := (update_ok_iff p ev v b b' r o).1 h
+    exact ⟨e, hg, ((updateRefusal_none_iff p ev v e o).1 hu).2.2.2.2.2.2.2.2.1⟩
+  | burn r bu =>
+    obtain ⟨e, hg, hu, _⟩ := (burn_ok_iff p ev v b b' r bu).1 h
+    exact ⟨e, hg, ((burnRefusal_none_iff p ev v e bu).1 hu).2.2.1⟩
 
 /-! ### Minting (R1) -/
 
@@ -212,7 +237,7 @@ theorem mint_accepted_exactly_when_every_output_is_valid (p : Params) (ev : Evid
     (v : View) (b b' : Board) (outs : List Out) :
     stepFn p ev v b (.mint outs) = .ok b' ↔
       outs ≠ [] ∧ (∀ o ∈ outs, outRefusal p ev v o = none) ∧ b' = b.addAll outs := by
-  sorry
+  exact mint_ok_iff p ev v b b' outs
 
 /-- Given an output, when it is checked, then it has no refusal exactly when it is a witness
 record only with the switch on, its token name starts with its target's prefix, its date is
@@ -226,7 +251,7 @@ theorem output_is_valid_exactly_when_every_check_holds (p : Params) (ev : Eviden
       ∧ (parseDt o.datum.date).isSome = true
       ∧ o.paid = p.deposit ∧ o.atBoard = true
       ∧ Authenticated p ev v o.kind o.datum := by
-  sorry
+  exact outRefusal_none_iff p ev v o
 
 /-- Given an accepted mint, when the board is read, then it has the entries it had and, after
 them, one entry per output under consecutive new identities, and the next identity moves
@@ -234,7 +259,7 @@ past them (R1, R4). -/
 theorem mint_adds_exactly_its_outputs (b : Board) (outs : List Out) :
     (b.addAll outs).entries = b.entries ++ Board.fresh b.next outs
       ∧ (b.addAll outs).next = b.next + outs.length := by
-  sorry
+  exact addAll_entries b outs
 
 /-- Given several outputs of which one is refused, when they are minted in one step, then
 the step is refused and the board is the one it was: all or nothing (R1). -/
@@ -242,12 +267,19 @@ theorem mint_is_all_or_nothing (p : Params) (ev : Evidence) (v : View) (b : Boar
     (outs : List Out) (o : Out) (member : o ∈ outs) (why : Refusal)
     (refused : outRefusal p ev v o = some why) :
     ∃ why', stepFn p ev v b (.mint outs) = .error why' := by
-  sorry
+  cases hs : stepFn p ev v b (.mint outs) with
+  | error why' => exact ⟨why', rfl⟩
+  | ok b' =>
+    exfalso
+    obtain ⟨_, hall, _⟩ := (mint_ok_iff p ev v b b' outs).1 hs
+    have := hall o member
+    rw [refused] at this
+    cases this
 
 /-- Given no output, when a mint is made, then it is refused `nothing to mint` (R1, R6). -/
 theorem mint_of_nothing_refused (p : Params) (ev : Evidence) (v : View) (b : Board) :
     stepFn p ev v b (.mint []) = .error .emptyMint := by
-  sorry
+  simp [stepFn]
 
 /-- Given an output whose token name does not start with its target's prefix, when it is
 minted, then the step is refused `token name does not start with the target prefix`
@@ -256,7 +288,7 @@ theorem mint_with_wrong_token_prefix_refused (p : Params) (ev : Evidence) (v : V
     (b : Board) (o : Out) (switch : o.kind = .witnessRecord → p.witnessRecords = true)
     (wrong : hasPrefix o.name (p.prefixOf o.datum.target) = false) :
     stepFn p ev v b (.mint [o]) = .error .wrongTokenPrefix := by
-  sorry
+  exact mint_single_refused p ev v b o _ (outRefusal_of_prefix p ev v o switch wrong)
 
 /-- Given an output with the right prefix whose date has no parse, when it is minted, then
 the step is refused `malformed date` (story 15, invariant "malformed date refused"; R1). -/
@@ -265,7 +297,7 @@ theorem mint_with_malformed_date_refused (p : Params) (ev : Evidence) (v : View)
     (prefixed : hasPrefix o.name (p.prefixOf o.datum.target) = true)
     (malformed : parseDt o.datum.date = none) :
     stepFn p ev v b (.mint [o]) = .error .malformedDate := by
-  sorry
+  exact mint_single_refused p ev v b o _ (outRefusal_of_date p ev v o switch prefixed malformed)
 
 /-- Given a well-formed output that does not pay the deposit, when it is minted, then the
 step is refused `deposit not paid` (story 9, invariant "deposit kept while the entry
@@ -275,7 +307,7 @@ theorem mint_without_the_deposit_refused (p : Params) (ev : Evidence) (v : View)
     (prefixed : hasPrefix o.name (p.prefixOf o.datum.target) = true)
     (dated : (parseDt o.datum.date).isSome = true) (unpaid : o.paid ≠ p.deposit) :
     stepFn p ev v b (.mint [o]) = .error .depositNotPaid := by
-  sorry
+  exact mint_single_refused p ev v b o _ (outRefusal_of_deposit p ev v o switch prefixed dated unpaid)
 
 /-- Given a well-formed output that pays the deposit but sits elsewhere than at the board
 address, when it is minted, then the step is refused `output not at the board address`
@@ -286,7 +318,8 @@ theorem mint_off_the_board_address_refused (p : Params) (ev : Evidence) (v : Vie
     (dated : (parseDt o.datum.date).isSome = true) (paid : o.paid = p.deposit)
     (elsewhere : o.atBoard = false) :
     stepFn p ev v b (.mint [o]) = .error .notAtBoard := by
-  sorry
+  exact mint_single_refused p ev v b o _
+    (outRefusal_of_board p ev v o switch prefixed dated paid elsewhere)
 
 /-- Given a well-formed output at the board address that pays the deposit and whose writer
 is refused by the selected rule, when it is minted, then the step is refused with that
@@ -299,14 +332,15 @@ theorem mint_by_an_unauthenticated_writer_refused (p : Params) (ev : Evidence) (
     (atBoard : o.atBoard = true) (why : Refusal)
     (refused : authRefusal p ev v o.kind o.datum = some why) :
     stepFn p ev v b (.mint [o]) = .error why := by
-  sorry
+  exact mint_single_refused p ev v b o _
+    (outRefusal_of_auth p ev v o switch prefixed dated paid atBoard why refused)
 
 /-- Given a witness record while the switch is off, when it is minted, then the step is
 refused `witness records are off` (R7). -/
 theorem witness_record_refused_when_switched_off (p : Params) (ev : Evidence) (v : View)
     (b : Board) (o : Out) (kind : o.kind = .witnessRecord) (off : p.witnessRecords = false) :
     stepFn p ev v b (.mint [o]) = .error .witnessRecordsOff := by
-  sorry
+  exact mint_single_refused p ev v b o _ (outRefusal_of_switch p ev v o kind off)
 
 /-- Given a witness record about its own witness, with the switch on and every other
 check passed, when anyone posts it, then it is accepted whatever the writer rule, whatever
@@ -319,7 +353,12 @@ theorem anyone_posts_a_signed_witness_record (p : Params) (ev : Evidence) (v : V
     (dated : (parseDt o.datum.date).isSome = true) (paid : o.paid = p.deposit)
     (atBoard : o.atBoard = true) :
     stepFn p ev v b (.mint [o]) = .ok (b.addAll [o]) := by
-  sorry
+  refine (mint_ok_iff p ev v b _ [o]).2 ⟨by simp, ?_, rfl⟩
+  intro o' ho'
+  have : o' = o := by simpa using ho'
+  subst this
+  refine (outRefusal_none_iff p ev v o').2 ⟨fun _ => on, prefixed, dated, paid, atBoard, ?_⟩
+  exact Or.inl ⟨kind, own, signed⟩
 
 /-- Given a reachable world and two outputs for one target and one writer under one token
 name, when they are minted in one step, then both entries live side by side under two
@@ -347,7 +386,7 @@ theorem update_is_valid_exactly_when_every_check_holds (p : Params) (ev : Eviden
       ∧ o.datum.writer = e.datum.writer ∧ o.datum.key = e.datum.key
       ∧ (parseDt o.datum.date).isSome = true ∧ o.paid = e.deposit ∧ o.atBoard = true
       ∧ Authenticated p ev v e.kind o.datum ∧ newerThan e.datum.date o.datum.date = true := by
-  sorry
+  exact updateRefusal_none_iff p ev v e o
 
 /-- Given an update, when it is accepted, then it names a live entry, passes every check and
 replaces the entry's datum in place (R2). -/
@@ -355,14 +394,14 @@ theorem update_accepted_exactly_when_the_entry_is_live_and_every_check_holds
     (p : Params) (ev : Evidence) (v : View) (b b' : Board) (r : EntryId) (o : Out) :
     stepFn p ev v b (.update r o) = .ok b' ↔
       ∃ e, b.get r = some e ∧ updateRefusal p ev v e o = none ∧ b' = b.replace r o.datum := by
-  sorry
+  exact update_ok_iff p ev v b b' r o
 
 /-- Given an identity that is not live, when an update names it, then the step is refused
 `no such entry` (R2). -/
 theorem update_of_a_missing_entry_refused (p : Params) (ev : Evidence) (v : View) (b : Board)
     (r : EntryId) (o : Out) (h : b.get r = none) :
     stepFn p ev v b (.update r o) = .error .noSuchEntry := by
-  sorry
+  simp [stepFn, h]
 
 /-- Given an entry and a recreated output that keeps its kind, token, target, writer and
 named key, pays its deposit, sits at the board address, has its writer authenticated and
@@ -377,7 +416,14 @@ theorem later_instant_replaces (p : Params) (ev : Evidence) (v : View) (b : Boar
     (hc : instantOf e.datum.date = some c) (hn : instantOf o.datum.date = some n)
     (later : c < n) :
     stepFn p ev v b (.update r o) = .ok (b.replace r o.datum) := by
-  sorry
+  have hparse : (parseDt o.datum.date).isSome = true := by
+    unfold instantOf at hn
+    cases hp : parseDt o.datum.date <;> simp_all
+  refine (update_ok_iff p ev v b _ r o).2 ⟨e, present, ?_, rfl⟩
+  exact (updateRefusal_none_iff p ev v e o).2
+    ⟨same.1, same.2.1, same.2.2.1, same.2.2.2.1, same.2.2.2.2, hparse, paid, atBoard,
+      (authRefusal_none_iff p ev v e.kind o.datum).1 writer,
+      (newerThan_iff _ _).2 ⟨c, n, hc, hn, later⟩⟩
 
 /-- Given the same case with an instant that is earlier or the same, when the writer
 updates, then the step is refused `not a later instant` (story 5, story 6, invariant
@@ -391,7 +437,27 @@ theorem older_or_same_instant_refused (p : Params) (ev : Evidence) (v : View) (b
     (hc : instantOf e.datum.date = some c) (hn : instantOf o.datum.date = some n)
     (notLater : n ≤ c) :
     stepFn p ev v b (.update r o) = .error .notNewer := by
-  sorry
+  have hparse : (parseDt o.datum.date).isSome = true := by
+    unfold instantOf at hn
+    cases hp : parseDt o.datum.date <;> simp_all
+  have hnot : newerThan e.datum.date o.datum.date = false := by
+    unfold newerThan
+    rw [hc, hn]
+    simp [Int.not_lt.2 notLater]
+  have h1 : ¬ (o.kind ≠ e.kind) := by simp [same.1]
+  have h2 : ¬ (o.name ≠ e.name) := by simp [same.2.1]
+  have h3 : ¬ (o.datum.target ≠ e.datum.target) := by simp [same.2.2.1]
+  have h4 : ¬ (o.datum.writer ≠ e.datum.writer ∨ o.datum.key ≠ e.datum.key) := by
+    simp [same.2.2.2.1, same.2.2.2.2]
+  have h5 : ¬ ((parseDt o.datum.date).isNone = true) := by
+    cases hp : parseDt o.datum.date <;> simp_all
+  have h6 : ¬ (o.paid ≠ e.deposit) := by simp [paid]
+  have h7 : ¬ (o.atBoard = false) := by simp [atBoard]
+  have key : updateRefusal p ev v e o = some .notNewer := by
+    unfold updateRefusal
+    rw [if_neg h1, if_neg h2, if_neg h3, if_neg h4, if_neg h5, if_neg h6, if_neg h7, writer]
+    simp [hnot]
+  exact update_refused p ev v b r o e _ present key
 
 /-- Given an entry and an update whose writer is refused by the selected rule, when the
 update is made, then the step is refused with that name, whatever else the update changes
@@ -404,7 +470,19 @@ theorem update_by_an_unauthenticated_writer_refused (p : Params) (ev : Evidence)
     (paid : o.paid = e.deposit) (atBoard : o.atBoard = true) (why : Refusal)
     (refused : authRefusal p ev v e.kind o.datum = some why) :
     stepFn p ev v b (.update r o) = .error why := by
-  sorry
+  have h1 : ¬ (o.kind ≠ e.kind) := by simp [same.1]
+  have h2 : ¬ (o.name ≠ e.name) := by simp [same.2.1]
+  have h3 : ¬ (o.datum.target ≠ e.datum.target) := by simp [same.2.2.1]
+  have h4 : ¬ (o.datum.writer ≠ e.datum.writer ∨ o.datum.key ≠ e.datum.key) := by
+    simp [same.2.2.2.1, same.2.2.2.2]
+  have h5 : ¬ ((parseDt o.datum.date).isNone = true) := by
+    cases hp : parseDt o.datum.date <;> simp_all
+  have h6 : ¬ (o.paid ≠ e.deposit) := by simp [paid]
+  have h7 : ¬ (o.atBoard = false) := by simp [atBoard]
+  have key : updateRefusal p ev v e o = some why := by
+    unfold updateRefusal
+    rw [if_neg h1, if_neg h2, if_neg h3, if_neg h4, if_neg h5, if_neg h6, if_neg h7, refused]
+  exact update_refused p ev v b r o e _ present key
 
 /-- Given an update that changes the target, the writer or the named key, when it is made,
 then it is refused `target changed` or `writer changed` (invariant "target and writer
@@ -416,7 +494,26 @@ theorem update_cannot_change_target_or_writer (p : Params) (ev : Evidence) (v : 
       ∨ o.datum.key ≠ e.datum.key) :
     stepFn p ev v b (.update r o) = .error .targetChanged
       ∨ stepFn p ev v b (.update r o) = .error .writerChanged := by
-  sorry
+  by_cases ht : o.datum.target ≠ e.datum.target
+  · left
+    have h1 : ¬ (o.kind ≠ e.kind) := by simp [kind]
+    have h2 : ¬ (o.name ≠ e.name) := by simp [name]
+    have key : updateRefusal p ev v e o = some .targetChanged := by
+      unfold updateRefusal
+      rw [if_neg h1, if_neg h2, if_pos ht]
+    exact update_refused p ev v b r o e _ present key
+  · right
+    have h1 : ¬ (o.kind ≠ e.kind) := by simp [kind]
+    have h2 : ¬ (o.name ≠ e.name) := by simp [name]
+    have hw : o.datum.writer ≠ e.datum.writer ∨ o.datum.key ≠ e.datum.key := by
+      rcases changed with h | h | h
+      · exact absurd h ht
+      · exact Or.inl h
+      · exact Or.inr h
+    have key : updateRefusal p ev v e o = some .writerChanged := by
+      unfold updateRefusal
+      rw [if_neg h1, if_neg h2, if_neg ht, if_pos hw]
+    exact update_refused p ev v b r o e _ present key
 
 /-- Given an accepted update, when its entry is read, then the entry has the same identity,
 kind, token name, target, writer, named key and deposit as before, and a datum whose date
@@ -429,7 +526,17 @@ theorem accepted_update_keeps_what_is_fixed_and_moves_the_instant (p : Params)
       ∧ e'.name = e.name ∧ e'.datum.target = e.datum.target ∧ e'.datum.writer = e.datum.writer
       ∧ e'.datum.key = e.datum.key ∧ e'.deposit = e.deposit
       ∧ instantOf e.datum.date = some c ∧ instantOf e'.datum.date = some n ∧ c < n := by
-  sorry
+  obtain ⟨e, hg, hu, rfl⟩ := (update_ok_iff p ev v b b' r o).1 h
+  obtain ⟨hk, hn, ht, hw, hky, _, hpaid, _, _, hnew⟩ := (updateRefusal_none_iff p ev v e o).1 hu
+  obtain ⟨c, n, hc, hn', hlt⟩ := (newerThan_iff _ _).1 hnew
+  refine ⟨e, { e with datum := o.datum }, c, n, hg, get_replace b r o.datum e hg, rfl, ?_, ?_,
+    ?_, ?_, ?_, ?_, hc, hn', hlt⟩
+  · rfl
+  · rfl
+  · exact ht
+  · exact hw
+  · exact hky
+  · rfl
 
 /-- Given two outputs that differ only in the text of the date, when both texts denote one
 instant and the signatures verify alike, then minting and updating with either give the
@@ -461,7 +568,13 @@ theorem burn_accepted_exactly_when_the_writer_authorizes_and_the_split_is_even
       ∃ e, b.get r = some e ∧ e.kind = .address ∧ bu.tokenBurned = true
         ∧ BurnAuthorized p ev v e bu.destination
         ∧ bu.donation = e.deposit / 2 ∧ bu.toWriter = e.deposit / 2 ∧ b' = b.remove r := by
-  sorry
+  rw [burn_ok_iff]
+  constructor
+  · rintro ⟨e, hg, hu, hb⟩
+    obtain ⟨a1, a2, a3, a4, a5⟩ := (burnRefusal_none_iff p ev v e bu).1 hu
+    exact ⟨e, hg, a1, a2, a3, a4, a5, hb⟩
+  · rintro ⟨e, hg, a1, a2, a3, a4, a5, hb⟩
+    exact ⟨e, hg, (burnRefusal_none_iff p ev v e bu).2 ⟨a1, a2, a3, a4, a5⟩, hb⟩
 
 /-- Given an accepted burn of an entry, when the payments are read, then the treasury
 donation and the payment to the writer are each half of the entry's deposit (invariant
@@ -470,7 +583,9 @@ theorem burn_splits_the_deposit_in_half (p : Params) (ev : Evidence) (v : View)
     (b b' : Board) (r : EntryId) (bu : Burn)
     (h : stepFn p ev v b (.burn r bu) = .ok b') :
     ∃ e, b.get r = some e ∧ bu.donation = e.deposit / 2 ∧ bu.toWriter = e.deposit / 2 := by
-  sorry
+  obtain ⟨e, hg, hu, _⟩ := (burn_ok_iff p ev v b b' r bu).1 h
+  obtain ⟨_, _, _, a4, a5⟩ := (burnRefusal_none_iff p ev v e bu).1 hu
+  exact ⟨e, hg, a4, a5⟩
 
 /-- Given a reachable world and an accepted burn, when the donation and the payment to the
 writer are added, then they are exactly the deposit: nothing is kept back and nothing is
@@ -479,7 +594,12 @@ theorem burn_pays_out_exactly_the_deposit (p : Params) (w : World) (reach : Reac
     (ev : Evidence) (b' : Board) (r : EntryId) (bu : Burn)
     (h : stepFn p ev w.view w.board (.burn r bu) = .ok b') :
     bu.donation + bu.toWriter = p.deposit := by
-  sorry
+  obtain ⟨e, hg, hu, _⟩ := (burn_ok_iff p ev w.view w.board b' r bu).1 h
+  obtain ⟨_, _, _, a4, a5⟩ := (burnRefusal_none_iff p ev w.view e bu).1 hu
+  have hm := (get_some hg).1
+  have hd := ((reach_good p w reach).1 e hm).2.2.1
+  have he := p.deposit_even
+  omega
 
 /-- Given a burn that does not burn the board token, when it is made, then it is refused
 `the board token is not burned`: the entry cannot be withdrawn while its token stays (R3). -/
@@ -487,7 +607,10 @@ theorem burn_that_keeps_the_token_refused (p : Params) (ev : Evidence) (v : View
     (r : EntryId) (bu : Burn) (e : Entry) (present : b.get r = some e)
     (address : e.kind = .address) (kept : bu.tokenBurned = false) :
     stepFn p ev v b (.burn r bu) = .error .tokenKept := by
-  sorry
+  have key : burnRefusal p ev v e bu = some .tokenKept := by
+    unfold burnRefusal
+    rw [if_neg (by rw [address]; simp), if_pos kept]
+  exact burn_refused p ev v b r bu e _ present key
 
 /-- Given a burn of an address entry that burns the token, is authorized by the writer and
 whose treasury donation is not half of the deposit, when it is made, then it is refused
@@ -499,7 +622,11 @@ theorem burn_with_the_donation_not_half_refused (p : Params) (ev : Evidence) (v 
     (writer : burnAuthRefusal p ev v e bu.destination = none)
     (wrong : bu.donation ≠ e.deposit / 2) :
     stepFn p ev v b (.burn r bu) = .error .donationNotHalf := by
-  sorry
+  have key : burnRefusal p ev v e bu = some .donationNotHalf := by
+    unfold burnRefusal
+    rw [if_neg (by rw [address]; simp), if_neg (by simp [burned]), writer]
+    simp [wrong]
+  exact burn_refused p ev v b r bu e _ present key
 
 /-- Given the same case with the right donation and a payment to the writer that is not half
 of the deposit, when the burn is made, then it is refused `writer is not paid half the
@@ -510,7 +637,11 @@ theorem burn_paying_the_writer_other_than_half_refused (p : Params) (ev : Eviden
     (burned : bu.tokenBurned = true) (writer : burnAuthRefusal p ev v e bu.destination = none)
     (donated : bu.donation = e.deposit / 2) (wrong : bu.toWriter ≠ e.deposit / 2) :
     stepFn p ev v b (.burn r bu) = .error .writerNotPaidHalf := by
-  sorry
+  have key : burnRefusal p ev v e bu = some .writerNotPaidHalf := by
+    unfold burnRefusal
+    rw [if_neg (by rw [address]; simp), if_neg (by simp [burned]), writer]
+    simp [donated, wrong]
+  exact burn_refused p ev v b r bu e _ present key
 
 /-- Given a burn of an address entry that burns the token whose writer did not authorize the
 withdrawal, when it is made with any payments, then it is refused with that name: only the
@@ -520,7 +651,10 @@ theorem burn_by_someone_else_refused (p : Params) (ev : Evidence) (v : View) (b 
     (address : e.kind = .address) (burned : bu.tokenBurned = true) (why : Refusal)
     (refused : burnAuthRefusal p ev v e bu.destination = some why) :
     stepFn p ev v b (.burn r bu) = .error why := by
-  sorry
+  have key : burnRefusal p ev v e bu = some why := by
+    unfold burnRefusal
+    rw [if_neg (by rw [address]; simp), if_neg (by simp [burned]), refused]
+  exact burn_refused p ev v b r bu e _ present key
 
 /-- Given a burn that burns the token whose evidence holds only the signatures that published
 the entry, under the introduction rule, when it is made, then it is refused: the evidence of
@@ -530,7 +664,26 @@ theorem burn_with_only_the_publication_evidence_refused (p : Params)
     (bu : Burn) (e : Entry) (present : b.get r = some e) (address : e.kind = .address)
     (burned : bu.tokenBurned = true) (published : ∀ k, ev.burnVerifies k (e.withdrawal bu.destination) = false) :
     ∃ why, stepFn p ev v b (.burn r bu) = .error why := by
-  sorry
+  cases hs : stepFn p ev v b (.burn r bu) with
+  | error why => exact ⟨why, rfl⟩
+  | ok b' =>
+    exfalso
+    obtain ⟨e', hg, hu, _⟩ := (burn_ok_iff p ev v b b' r bu).1 hs
+    rw [present] at hg
+    cases hg
+    obtain ⟨_, _, hauth, _⟩ := (burnRefusal_none_iff p ev v e bu).1 hu
+    obtain ⟨_, hrule⟩ := hauth
+    rcases hrule with ⟨_, hmeet⟩ | ⟨hkey, _⟩
+    · obtain ⟨c, _, _, hm⟩ := hmeet
+      have hmeet' : c.threshold.satisfied c.keys
+          (c.keys.filter (fun k => ev.burnVerifies k (e.withdrawal bu.destination))) = true := hm
+      have hnone : c.keys.filter (fun k => ev.burnVerifies k (e.withdrawal bu.destination)) = [] := by
+        apply List.filter_eq_nil_iff.2
+        intro k _
+        simp [published k]
+      rw [hnone, threshold_unsatisfied_by_no_signer] at hmeet'
+      cases hmeet'
+    · rw [rule] at hkey; cases hkey
 
 /-- Given two evidences that agree on the withdrawal signatures and on the transaction's
 signatures, when a burn is made, then the outcome is the same whatever the evidence says of
@@ -539,7 +692,11 @@ theorem burn_reads_no_publication_evidence (p : Params) (ev ev' : Evidence) (v :
     (b : Board) (r : EntryId) (bu : Burn)
     (withdrawal : ev.burnVerifies = ev'.burnVerifies) (transaction : ev.txSigned = ev'.txSigned) :
     stepFn p ev v b (.burn r bu) = stepFn p ev' v b (.burn r bu) := by
-  sorry
+  have hb : ∀ e, burnRefusal p ev v e bu = burnRefusal p ev' v e bu := by
+    intro e
+    unfold burnRefusal burnAuthRefusal namedKeyRefusal
+    rw [withdrawal, transaction]
+  simp only [stepFn, hb]
 
 /-- Given a signature of a live one-key checkpoint over the withdrawal of an entry with a
 destination, when the withdrawal is checked, then it is authorized for that entry, that date
@@ -570,19 +727,27 @@ theorem burn_of_a_witness_record_refused (p : Params) (ev : Evidence) (v : View)
     (b : Board) (r : EntryId) (bu : Burn) (e : Entry)
     (present : b.get r = some e) (record : e.kind = .witnessRecord) :
     stepFn p ev v b (.burn r bu) = .error .witnessRecordBurnOpen := by
-  sorry
+  have key : burnRefusal p ev v e bu = some .witnessRecordBurnOpen := by
+    unfold burnRefusal
+    rw [if_pos record]
+  exact burn_refused p ev v b r bu e _ present key
 
 /-- Given an identity that is not live, when a burn names it, then the step is refused `no
 such entry` (R3). -/
 theorem burn_of_a_missing_entry_refused (p : Params) (ev : Evidence) (v : View) (b : Board)
     (r : EntryId) (bu : Burn) (h : b.get r = none) :
     stepFn p ev v b (.burn r bu) = .error .noSuchEntry := by
-  sorry
+  simp [stepFn, h]
 
 /-- Given an accepted burn, when the board is read, then the entry is gone (R3). -/
 theorem burned_entry_is_gone (p : Params) (ev : Evidence) (v : View) (b b' : Board)
     (r : EntryId) (bu : Burn) (h : stepFn p ev v b (.burn r bu) = .ok b') : b'.get r = none := by
-  sorry
+  obtain ⟨e, hg, hu, rfl⟩ := (burn_ok_iff p ev v b b' r bu).1 h
+  unfold Board.get Board.remove
+  apply List.find?_eq_none.2
+  intro x hx
+  have := (List.mem_filter.1 hx).2
+  simpa using this
 
 /-! ### Other entries, instants and checkpoints (R4) -/
 
@@ -592,7 +757,7 @@ no others (invariant "other entries untouched"; R4). -/
 theorem other_entries_untouched (p : Params) (ev : Evidence) (v : View) (b b' : Board)
     (a : Action) (h : stepFn p ev v b a = .ok b') (e : Entry) (other : e.ref ∉ touched b a) :
     e ∈ b'.entries ↔ e ∈ b.entries := by
-  sorry
+  exact frame p ev v b b' a h e other
 
 /-- Given a reachable world and a run of accepted moves, when an entry is live at the start
 and an entry of its identity is live at the end, then the date of the end entry is the same
@@ -602,19 +767,74 @@ theorem instant_never_decreases_along_a_run (p : Params) (w w' : World)
     (reach : Reach p w) (ms : List (Evidence × Move)) (run : Run p w ms w')
     (e : Entry) (live : e ∈ w.board.entries) (e' : Entry) (later : e' ∈ w'.board.entries)
     (same : e'.ref = e.ref) : Climb e.datum.date e'.datum.date := by
-  sorry
+  exact run_climb p w w' ms run (reach_good p w reach) e live e' later same
 
 /-- Given an accepted board step, when the view is read, then it is the one the step found:
 the board touches no checkpoint (invariant "no checkpoint changes"). -/
 theorem board_steps_never_change_the_view (p : Params) (ev : Evidence) (w w' : World)
     (a : Action) (h : worldFn p ev w (.board a) = .ok w') : w'.view = w.view := by
-  sorry
+  obtain ⟨b', _, rfl⟩ := (worldFn_board_ok p ev w w' a).1 h
+  rfl
 
 /-- Given an environment move, when the board is read, then it is the one the move found:
 what the writer does outside the board does not edit the board. -/
 theorem environment_moves_never_change_the_board (p : Params) (ev : Evidence) (w w' : World)
     (m : EnvMove) (h : worldFn p ev w (.env m) = .ok w') : w'.board = w.board := by
-  sorry
+  obtain ⟨v', _, rfl⟩ := (worldFn_env_ok p ev w w' m).1 h
+  rfl
+
+/-- Given a reachable world, when its writers' view is read, then it holds only admitted
+checkpoints: each a non-empty roster of distinct keys with a threshold well formed for it,
+as the registry admits a current rule (`threshold.ak`, `well_formed`) (R7). -/
+theorem reachable_view_holds_only_admitted_checkpoints (p : Params) (w : World)
+    (reach : Reach p w) : w.view.Admitted := by
+  exact reach_admitted p w reach
+
+/-- Given a reachable world and a writer with a checkpoint, when its keys are read, then no
+key appears twice: a key contributes once to the threshold, whichever rule applies (R7). -/
+theorem reachable_checkpoint_has_distinct_keys (p : Params) (w : World) (reach : Reach p w)
+    (a : Aid) (c : Checkpoint) (h : w.view.get a = some c) : c.keys.Nodup := by
+  have hadm := reach_admitted p w reach
+  unfold View.get at h
+  cases hf : List.find? (fun e => e.1 == a) w.view with
+  | none => rw [hf] at h; simp at h
+  | some x =>
+    rw [hf] at h
+    have hc : x.2 = c := by simpa using h
+    have hm := List.mem_of_find?_eq_some hf
+    have := (hadm x hm).2.1
+    rw [hc] at this
+    exact this
+
+/-- Given the registry's rules for a current threshold, when a writer is booked with a roster
+that has a repeated key, no key, a count of zero or above the number of keys, a clause
+partition that does not match the keys or a clause that totals less than one, then the
+environment move is refused with its name; and a roster of distinct keys with a count in
+range, or with clauses that partition the keys and total at least one, is booked (R7). -/
+theorem booking_refuses_a_roster_the_registry_would_not_admit :
+    refusalOf (View.step [] (.book "EAAA" [1, 1] (.count 2))) = some .duplicateKey ∧
+    refusalOf (View.step [] (.book "EAAA" [] (.count 1))) = some .emptyRoster ∧
+    refusalOf (View.step [] (.book "EAAA" [1, 2] (.count 0))) = some .thresholdNotWellFormed ∧
+    refusalOf (View.step [] (.book "EAAA" [1, 2] (.count 3))) = some .thresholdNotWellFormed ∧
+    refusalOf (View.step [] (.book "EAAA" [1, 2] (.weighted [[.key ⟨1, 1⟩]])))
+      = some .thresholdNotWellFormed ∧
+    refusalOf (View.step [] (.book "EAAA" [1, 2] (.weighted [[.key ⟨1, 4⟩, .key ⟨1, 4⟩]])))
+      = some .thresholdNotWellFormed ∧
+    refusalOf (View.step [] (.book "EAAA" [1] (.weighted [[.key ⟨3, 2⟩]])))
+      = some .thresholdNotWellFormed ∧
+    (View.step [] (.book "EAAA" [1, 2] (.count 2))).toOption = some [("EAAA", ⟨[1, 2], .count 2, true⟩)] ∧
+    (View.step [] (.book "EAAA" [1, 2] (.weighted [[.key ⟨1, 1⟩, .key ⟨1, 2⟩]]))).toOption
+      = some [("EAAA", ⟨[1, 2], .weighted [[.key ⟨1, 1⟩, .key ⟨1, 2⟩]], true⟩)] := by
+  decide
+
+/-- Given a writer with a checkpoint, when it rotates to a roster the registry would not
+admit, then the rotation is refused with its name and the view is unchanged (R7). -/
+theorem rotation_refuses_a_roster_the_registry_would_not_admit :
+    refusalOf (View.step [("EAAA", (⟨[1, 2], .count 2, true⟩ : Checkpoint))]
+      (.rotate "EAAA" [3, 3] (.count 2))) = some .duplicateKey ∧
+    (View.step [("EAAA", (⟨[1, 2], .count 2, true⟩ : Checkpoint))]
+      (.rotate "EAAA" [3, 4] (.count 2))).toOption = some [("EAAA", ⟨[3, 4], .count 2, true⟩)] := by
+  decide
 
 /-- Given the introduction rule and a live writer, when the writer rotates to keys and a
 threshold, none of those keys having signed a datum that names the writer, then that datum
@@ -647,10 +867,11 @@ theorem every_accepted_step_is_a_guarded_case (p : Params) (ev : Evidence) (v : 
   sorry
 
 /-- Every refusal is reached: for each of the named refusals there are parameters, evidence,
-a reachable world and a step refused with exactly that name. -/
+a reachable world and a move, a board step or an environment move, refused with exactly
+that name. -/
 theorem every_refusal_name_is_reachable :
-    ∀ why : Refusal, ∃ (p : Params) (ev : Evidence) (w : World) (a : Action),
-      Reach p w ∧ refusalOf (stepFn p ev w.view w.board a) = some why := by
+    ∀ why : Refusal, ∃ (p : Params) (ev : Evidence) (w : World) (m : Move),
+      Reach p w ∧ refusalOf (worldFn p ev w m) = some why := by
   sorry
 
 /-- Refusal names are distinct, so a refusal is told apart by its name (R6). -/

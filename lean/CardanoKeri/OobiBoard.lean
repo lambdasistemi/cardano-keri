@@ -240,6 +240,17 @@ def View.apply (v : View) : EnvMove → View
   | .rotate a ks t => v.map fun e => if e.1 == a then (a, ⟨ks, t, e.2.live⟩) else e
   | .retire a => v.map fun e => if e.1 == a then (a, ⟨e.2.keys, e.2.threshold, false⟩) else e
 
+/-- Whether a threshold is well formed for a roster of `n` keys, as the registry admits a
+current rule (`onchain/lib/cardano_keri/checkpoint/threshold.ak`, `well_formed`, rules 4
+to 12): a count lies between one and the number of keys; weighted clauses are admitted
+(`Threshold.admitted`: no empty clause, positive denominators, every nested group
+earnable, every clause totalling at least one), no weight exceeds one, and the widths of
+the clauses add up to the number of keys. -/
+def thresholdWellFormed (t : Duplicity.Threshold) (n : Nat) : Bool :=
+  match t with
+  | .count m => decide (1 ≤ m ∧ m ≤ n)
+  | .weighted _ => t.admitted && t.weightsAtMostOne && decide (t.width = n)
+
 /-- The named refusals (R6), in the order their guards are checked. -/
 inductive Refusal where
   | witnessRecordsOff
@@ -266,6 +277,9 @@ inductive Refusal where
   | tokenKept
   | donationNotHalf
   | writerNotPaidHalf
+  | emptyRoster
+  | duplicateKey
+  | thresholdNotWellFormed
   deriving DecidableEq, Repr
 
 /-- The text of a refusal name. -/
@@ -294,6 +308,38 @@ def Refusal.name : Refusal → String
   | .tokenKept => "the board token is not burned"
   | .donationNotHalf => "treasury donation is not half the deposit"
   | .writerNotPaidHalf => "writer is not paid half the deposit"
+  | .emptyRoster => "a checkpoint has no keys"
+  | .duplicateKey => "a checkpoint lists a key twice"
+  | .thresholdNotWellFormed => "the threshold is not well formed for the keys"
+
+/-- The refusal of a roster of keys and a threshold, if any: the registry admits only a
+non-empty roster of distinct keys with a well-formed threshold (rules 1, 2, 4 to 12; the key
+width of rule 3 is bytes, outside the model). -/
+def rosterRefusal (keys : List KeriKey) (t : Duplicity.Threshold) : Option Refusal :=
+  if keys.isEmpty then some .emptyRoster
+  else if ¬ keys.Nodup then some .duplicateKey
+  else if thresholdWellFormed t keys.length = false then some .thresholdNotWellFormed
+  else none
+
+/-- The refusal of an environment move, if any: booking or rotating to a roster the
+registry would not admit. The writers' view is an abstraction of registry checkpoints, so
+it holds only admitted ones. -/
+def EnvMove.refusal : EnvMove → Option Refusal
+  | .book _ ks t => rosterRefusal ks t
+  | .rotate _ ks t => rosterRefusal ks t
+  | .retire _ => none
+
+/-- The view after an environment move, or the refusal of the move. -/
+def View.step (v : View) (m : EnvMove) : Except Refusal View :=
+  match m.refusal with
+  | some why => .error why
+  | none => .ok (v.apply m)
+
+/-- A view holds only admitted checkpoints: a non-empty roster of distinct keys with a
+well-formed threshold. -/
+def View.Admitted (v : View) : Prop :=
+  ∀ e ∈ v, e.2.keys.isEmpty = false ∧ e.2.keys.Nodup
+    ∧ thresholdWellFormed e.2.threshold e.2.keys.length = true
 
 /-- Whether a name starts with a prefix. -/
 def hasPrefix (name pre : String) : Bool := pre.toList.isPrefixOf name.toList
@@ -428,8 +474,8 @@ def touched (b : Board) : Action → List EntryId
   | .update r _ => [r]
   | .burn r _ => [r]
 
-/-- The refusal of a step, if it is refused. -/
-def refusalOf : Except Refusal Board → Option Refusal
+/-- The refusal of a step or of a move, if it is refused. -/
+def refusalOf {α : Type} : Except Refusal α → Option Refusal
   | .error why => some why
   | .ok _ => none
 
@@ -445,15 +491,20 @@ inductive Move where
   | env (m : EnvMove)
   deriving DecidableEq, Repr
 
-/-- The functional step of the world. A board step leaves the view as it was. -/
+/-- The functional step of the world. A board step leaves the view as it was; an
+environment move is refused when it would book or rotate to a checkpoint the registry would
+not admit. -/
 def worldFn (p : Params) (ev : Evidence) (w : World) : Move → Except Refusal World
   | .board a => (stepFn p ev w.view w.board a).map fun b => { w with board := b }
-  | .env m => .ok { w with view := w.view.apply m }
+  | .env m =>
+      match w.view.step m with
+      | .error why => .error why
+      | .ok v => .ok { w with view := v }
 
-/-- Reachable worlds: an empty board with any view, and any world a step accepts from a
+/-- Reachable worlds: an empty board with any admitted view, and any world a step accepts from a
 reachable world, with any evidence. The function is the machine. -/
 inductive Reach (p : Params) : World → Prop where
-  | start (v : View) : Reach p ⟨Board.empty, v⟩
+  | start (v : View) (admitted : v.Admitted) : Reach p ⟨Board.empty, v⟩
   | step (w w' : World) (ev : Evidence) (m : Move) :
       Reach p w → worldFn p ev w m = .ok w' → Reach p w'
 

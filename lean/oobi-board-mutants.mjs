@@ -1,0 +1,95 @@
+#!/usr/bin/env node
+import { readFileSync, writeFileSync } from 'node:fs';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { join, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const LEAN = dirname(fileURLToPath(import.meta.url));
+const FILES = {
+  model: join(LEAN, 'CardanoKeri/OobiBoard.lean'),
+  date: join(LEAN, 'CardanoKeri/OobiBoardDate.lean'),
+};
+const GOALS = join(LEAN, 'CardanoKeri/OobiBoardGoals.lean');
+const LAKE = process.env.LAKE_BIN || 'lake';
+const run = (args, cwd = LEAN) => spawnSync(LAKE, args, { cwd, encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 });
+
+export const MUTANTS = [
+  ['OB-01', 'a mint of no output is accepted', 'model', 'if outs.isEmpty then .error .emptyMint', 'if false then .error .emptyMint', 'mint_of_nothing_refused'],
+  ['OB-02', 'the witness-record switch is ignored on a mint', 'model', 'if o.kind = .witnessRecord ∧ p.witnessRecords = false then some .witnessRecordsOff', 'if false then some .witnessRecordsOff', 'witness_record_refused_when_switched_off'],
+  ['OB-03', 'the token-name prefix is not checked on a mint', 'model', 'else if hasPrefix o.name (p.prefixOf o.datum.target) = false then some .wrongTokenPrefix', 'else if false then some .wrongTokenPrefix', 'mint_with_wrong_token_prefix_refused'],
+  ['OB-04', 'the token-name prefix is taken from the writer, not the target', 'model', 'hasPrefix o.name (p.prefixOf o.datum.target) = false', 'hasPrefix o.name (p.prefixOf o.datum.writer) = false', 'output_is_valid_exactly_when_every_check_holds'],
+  ['OB-05', 'the date is not checked on a mint', 'model', 'else if (parseDt o.datum.date).isNone then some .malformedDate\n  else if o.paid ≠ p.deposit', 'else if false then some .malformedDate\n  else if o.paid ≠ p.deposit', 'mint_with_malformed_date_refused'],
+  ['OB-06', 'the deposit is not checked on a mint', 'model', 'else if o.paid ≠ p.deposit then some .depositNotPaid', 'else if false then some .depositNotPaid', 'mint_without_the_deposit_refused'],
+  ['OB-07', 'a mint that pays more than the deposit is accepted', 'model', 'else if o.paid ≠ p.deposit then some .depositNotPaid', 'else if o.paid < p.deposit then some .depositNotPaid', 'output_is_valid_exactly_when_every_check_holds'],
+  ['OB-08', 'the board address is not checked on a mint', 'model', 'else if o.atBoard = false then some .notAtBoard\n  else authRefusal', 'else if false then some .notAtBoard\n  else authRefusal', 'mint_off_the_board_address_refused'],
+  ['OB-09', 'the writer is not authenticated on a mint', 'model', '  else authRefusal p ev v o.kind o.datum', '  else none', 'mint_by_an_unauthenticated_writer_refused'],
+  ['OB-10', 'a mint checks its first output only', 'model', '      | none => mintRefusal p ev v os', '      | none => none', 'mint_is_all_or_nothing'],
+  ['OB-11', 'a mint does not move the next identity', 'model', 'o.paid⟩], b.next + 1⟩', 'o.paid⟩], b.next⟩', 'reachable_entries_have_distinct_identities'],
+  ['OB-12', 'an update of an identity that is not live is accepted', 'model', '      | none => .error .noSuchEntry\n      | some e =>\n          match updateRefusal', '      | none => .ok b\n      | some e =>\n          match updateRefusal', 'update_of_a_missing_entry_refused'],
+  ['OB-13', 'an update may change the kind', 'model', 'if o.kind ≠ e.kind then some .kindChanged', 'if false then some .kindChanged', 'update_is_valid_exactly_when_every_check_holds'],
+  ['OB-14', 'an update may change the token name', 'model', 'else if o.name ≠ e.name then some .tokenChanged', 'else if false then some .tokenChanged', 'update_is_valid_exactly_when_every_check_holds'],
+  ['OB-15', 'an update may change the target', 'model', 'else if o.datum.target ≠ e.datum.target then some .targetChanged', 'else if false then some .targetChanged', 'update_cannot_change_target_or_writer'],
+  ['OB-16', 'an update may change the writer', 'model', 'else if o.datum.writer ≠ e.datum.writer ∨ o.datum.key ≠ e.datum.key then', 'else if o.datum.key ≠ e.datum.key then', 'update_cannot_change_target_or_writer'],
+  ['OB-17', 'an update may change the named key', 'model', 'else if o.datum.writer ≠ e.datum.writer ∨ o.datum.key ≠ e.datum.key then', 'else if o.datum.writer ≠ e.datum.writer then', 'update_cannot_change_target_or_writer'],
+  ['OB-18', 'the date is not checked on an update', 'model', 'else if (parseDt o.datum.date).isNone then some .malformedDate\n  else if o.paid ≠ e.deposit', 'else if false then some .malformedDate\n  else if o.paid ≠ e.deposit', 'update_is_valid_exactly_when_every_check_holds'],
+  ['OB-19', 'an update may change the deposit', 'model', 'else if o.paid ≠ e.deposit then some .depositChanged', 'else if false then some .depositChanged', 'update_is_valid_exactly_when_every_check_holds'],
+  ['OB-20', 'the board address is not checked on an update', 'model', 'else if o.atBoard = false then some .notAtBoard\n  else\n    match', 'else if false then some .notAtBoard\n  else\n    match', 'update_is_valid_exactly_when_every_check_holds'],
+  ['OB-21', 'the writer is not authenticated on an update', 'model', 'match authRefusal p ev v e.kind o.datum with', 'match (none : Option Refusal) with', 'update_by_an_unauthenticated_writer_refused'],
+  ['OB-22', 'an update authenticates the old datum, not the new one', 'model', 'match authRefusal p ev v e.kind o.datum with', 'match authRefusal p ev v e.kind e.datum with', 'update_by_an_unauthenticated_writer_refused'],
+  ['OB-23', 'an update with the same instant is accepted', 'model', '| some c, some n => decide (c < n)', '| some c, some n => decide (c ≤ n)', 'older_or_same_instant_refused'],
+  ['OB-24', 'an update is accepted when its text sorts later', 'model', '| some c, some n => decide (c < n)', '| some _, some _ => decide (cur < next)', 'later_instant_replaces'],
+  ['OB-25', 'a stale update is refused with another name', 'model', 'else some .notNewer', 'else some .depositChanged', 'older_or_same_instant_refused'],
+  ['OB-26', 'an update replaces every entry', 'model', 'if e.ref = r then { e with datum := d } else e', 'if true then { e with datum := d } else e', 'other_entries_untouched'],
+  ['OB-27', 'an update resets the deposit of its entry', 'model', '{ e with datum := d }', '{ e with datum := d, deposit := 0 }', 'accepted_update_keeps_what_is_fixed_and_moves_the_instant'],
+  ['OB-28', 'a witness record may be burned', 'model', 'if e.kind = .witnessRecord then some .witnessRecordBurnOpen', 'if false then some .witnessRecordBurnOpen', 'burn_of_a_witness_record_refused'],
+  ['OB-29', 'the writer is not authenticated on a burn', 'model', '    match authRefusal p ev v e.kind e.datum with\n    | some why => some why\n    | none =>\n        if toWriter', '    match (none : Option Refusal) with\n    | some why => some why\n    | none =>\n        if toWriter', 'burn_by_someone_else_refused'],
+  ['OB-30', 'a burn may pay the writer more than half', 'model', 'if toWriter = e.deposit / 2 ∧ toTreasury = e.deposit / 2 then', 'if e.deposit / 2 ≤ toWriter ∧ toTreasury = e.deposit / 2 then', 'burn_with_the_wrong_split_refused'],
+  ['OB-31', 'a burn may pay the treasury less than half', 'model', 'if toWriter = e.deposit / 2 ∧ toTreasury = e.deposit / 2 then', 'if toWriter = e.deposit / 2 ∧ toTreasury ≤ e.deposit / 2 then', 'burn_with_the_wrong_split_refused'],
+  ['OB-32', 'a burn splits the deposit rounded up', 'model', 'if toWriter = e.deposit / 2 ∧ toTreasury = e.deposit / 2 then', 'if toWriter = (e.deposit + 1) / 2 ∧ toTreasury = (e.deposit + 1) / 2 then', 'burn_splits_the_deposit_in_half'],
+  ['OB-33', 'a burn leaves the entry on the board', 'model', '| none => .ok (b.remove r)', '| none => .ok b', 'burned_entry_is_gone'],
+  ['OB-34', 'a burn removes every other entry', 'model', '⟨b.entries.filter fun e => e.ref ≠ r, b.next⟩', '⟨b.entries.filter fun e => e.ref = r, b.next⟩', 'other_entries_untouched'],
+  ['OB-35', 'a witness record may be about another identifier', 'model', 'if d.target ≠ d.writer then some .recordNotOfItsWitness', 'if false then some .recordNotOfItsWitness', 'writer_is_authenticated_exactly_when_the_selected_rule_accepts'],
+  ['OB-36', 'a witness record needs no signature of its witness', 'model', 'else if ev.witnessSigned d = false then some .witnessDidNotSign', 'else if false then some .witnessDidNotSign', 'anyone_posts_a_signed_witness_record'],
+  ['OB-37', 'a writer that is not live is authenticated', 'model', 'if c.live = false then some .writerNotLive', 'if false then some .writerNotLive', 'writer_is_authenticated_exactly_when_the_selected_rule_accepts'],
+  ['OB-38', 'a writer with no checkpoint is authenticated', 'model', '| none => some .unknownWriter', '| none => none', 'writer_is_authenticated_exactly_when_the_selected_rule_accepts'],
+  ['OB-39', 'an introduction signed by no key is authenticated', 'model', 'else if c.keys.any (fun k => ev.verifies k d) then none', 'else if true then none', 'mint_by_an_unauthenticated_writer_refused'],
+  ['OB-40', 'the named key is not required to sign', 'model', '| some k => if ev.txSigned k then none else some .namedKeyDidNotSign', '| some k => none', 'writer_is_authenticated_exactly_when_the_selected_rule_accepts'],
+  ['OB-41', 'a datum that names no key is authenticated under the named-key rule', 'model', '| none => some .noNamedKey', '| none => none', 'writer_is_authenticated_exactly_when_the_selected_rule_accepts'],
+  ['OB-42', 'a rotation keeps the old keys', 'model', '(a, ⟨ks, e.2.live⟩)', '(a, ⟨e.2.keys ++ ks, e.2.live⟩)', 'old_keys_cannot_authenticate_after_rotation'],
+  ['OB-43', 'a board step changes the view', 'model', '.map fun b => { w with board := b }', '.map fun b => { w with board := b, view := [] }', 'board_steps_never_change_the_view'],
+  ['OB-44', 'an environment move changes the board', 'model', '.ok { w with view := w.view.apply m }', '.ok { w with view := w.view.apply m, board := Board.empty }', 'environment_moves_never_change_the_board'],
+  ['OB-D01', 'month lower bound 0', 'date', '1 ≤ mo ∧', '0 ≤ mo ∧', 'every_range_check_refuses'],
+  ['OB-D02', 'month upper bound 13', 'date', 'mo ≤ 12', 'mo ≤ 13', 'every_range_check_refuses'],
+  ['OB-D03', 'day lower bound 0', 'date', '1 ≤ d ∧', '0 ≤ d ∧', 'every_range_check_refuses'],
+  ['OB-D04', 'day upper bound 31 for every month', 'date', 'd ≤ daysInMonth y mo', 'd ≤ 31', 'every_range_check_refuses'],
+  ['OB-D05', 'hour upper bound 24', 'date', '∧ h ≤ 23', '∧ h ≤ 24', 'every_range_check_refuses'],
+  ['OB-D06', 'minute upper bound 60', 'date', 'mi ≤ 59', 'mi ≤ 60', 'every_range_check_refuses'],
+  ['OB-D07', 'second upper bound 60', 'date', '∧ s ≤ 59', '∧ s ≤ 60', 'every_range_check_refuses'],
+  ['OB-D08', 'offset hour upper bound 24', 'date', '∧ oh ≤ 23', '∧ oh ≤ 24', 'every_range_check_refuses'],
+  ['OB-D09', 'offset minute upper bound 60', 'date', 'om ≤ 59', 'om ≤ 60', 'every_range_check_refuses'],
+  ['OB-D10', 'the century rule of the leap year dropped', 'date', '(y % 100 != 0 || y % 400 == 0)', 'true', 'every_range_check_refuses'],
+  ['OB-D11', 'the 400-year rule of the leap year dropped', 'date', '(y % 100 != 0 || y % 400 == 0)', '(y % 100 != 0)', 'every_range_check_refuses'],
+  ['OB-D12', 'the sign - is read as +', 'date', "else if sg = '-' then some true", "else if sg = '-' then some false", 'one_instant_at_two_offsets'],
+  ['OB-D13', 'any character in the place of T', 'date', "'-', d1, d2, 'T', h1", "'-', d1, d2, _, h1", 'every_other_form_is_malformed'],
+  ['OB-D14', 'any character in the place of the offset sign', 'date', "else if sg = '-' then some true else none", "else if sg = '-' then some true else some false", 'every_other_form_is_malformed'],
+  ['OB-D15', 'any character in the place of the offset colon', 'date', "o1, o2, ':', p1, p2]", 'o1, o2, _, p1, p2]', 'every_other_form_is_malformed'],
+  ['OB-D16', 'March starts one day late in a common year', 'date', '| 3 => if leap then 60 else 59', '| 3 => if leap then 60 else 60', 'every_range_check_refuses'],
+  ['OB-D17', 'the century count of the year formula is off by one', 'date', '(y + 99) / 100', '(y + 100) / 100', 'text_order_is_instant_order_at_utc'],
+  ['OB-D18', 'the offset is not applied to the instant', 'date', ': Int) - d.offsetMicros', ': Int) - 0', 'one_instant_at_two_offsets'],
+  ['OB-D19', 'the offset sign of the instant is inverted', 'date', '(if d.negative then -1 else 1)', '(if d.negative then 1 else -1)', 'one_instant_at_two_offsets'],
+  ['OB-D20', 'the instant ignores the fraction', 'date', ' + d.micro : Nat)', ' + 0 : Nat)', 'text_order_is_instant_order_at_utc'],
+  ['OB-D21', 'the instant ignores the second', 'date', '((d.hour * 60 + d.minute) * 60 + d.second) * 1000000', '((d.hour * 60 + d.minute) * 60) * 1000000', 'text_order_is_instant_order_at_utc'],
+];
+
+if (import.meta.url === `file://${process.argv[1]}`) {
+  const ledger = process.argv.includes('--needles');
+  if (ledger) {
+    let bad = 0;
+    for (const [id, , file, needle] of MUTANTS) {
+      const n = readFileSync(FILES[file], 'utf8').split(needle).length - 1;
+      if (n !== 1) { console.log(id, 'NEEDLE-' + n); bad++; }
+    }
+    console.log(bad === 0 ? 'every needle applies once' : bad + ' needles do not apply once');
+    process.exit(bad === 0 ? 0 : 1);
+  }
+}

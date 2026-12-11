@@ -98,11 +98,17 @@ function evaluate(full = false) {
   const goalsText = readFileSync(GOALS, 'utf8');
   const variantPath = join(LEAN, 'CardanoKeri/WitnessBoardGoalsVariant.lean');
   let variant, variantSource;
-  if (full) { variant = run(['build', 'CardanoKeri.WitnessBoardGoals']); variantSource = goalsText; }
-  else { variantSource = variantGoals(goalsText); writeFileSync(variantPath, variantSource); variant = run(['env', 'lean', 'CardanoKeri/WitnessBoardGoalsVariant.lean']); }
+  variantSource = variantGoals(goalsText);
+  writeFileSync(variantPath, variantSource);
+  variant = run(['env', 'lean', 'CardanoKeri/WitnessBoardGoalsVariant.lean']);
   const failing = new Set();
   for (const r of [calendar, identifier, support, variant]) for (const q of qualified(r.stdout + r.stderr, variantSource)) failing.add(q);
-  return { failing: [...failing].sort(), calendarExit: calendar.status, identifierExit: identifier.status, supportExit: support.status, goalsExit: variant.status, goalsElaboratedBy: full ? 'lake build of the whole file' : 'lean on the file with four proofs replaced' };
+  let whole = null;
+  if (full) {
+    whole = run(['build', 'CardanoKeri.WitnessBoardGoals']);
+    for (const q of qualified(whole.stdout + whole.stderr, goalsText)) failing.add(q);
+  }
+  return { failing: [...failing].sort(), calendarExit: calendar.status, identifierExit: identifier.status, supportExit: support.status, goalsExit: variant.status, wholeFileExit: whole ? whole.status : null };
 }
 
 const original = readFileSync(MODEL, 'utf8');
@@ -119,7 +125,7 @@ try {
     writeFileSync(MODEL, original.replace(needle, replacement));
     const r = evaluate(!!full);
     const verdict = r.setup ? 'SETUP-FAILURE' : (r.failing.length ? 'KILLED' : 'SURVIVED');
-    results.push({ id, what, needleCount: count, verdict, failing: r.failing ?? [], setup: r.setup });
+    results.push({ id, what, needleCount: count, whole: !!full, verdict, failing: r.failing ?? [], setup: r.setup });
     console.log(id, verdict, JSON.stringify(r.failing ?? r.setup));
   }
 } finally {

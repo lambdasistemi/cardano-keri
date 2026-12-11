@@ -24,7 +24,7 @@ const body = ids.map(id => {
   const lemmas = failing.filter(x => !/^WitnessBoardGoals:/.test(x)).map(x => x.replace(/^WitnessBoard/, ''));
   const other = failing.filter(x => /^WitnessBoardGoals:/.test(x) && !/^WitnessBoardGoals:theorem /.test(x));
   const killed = r.verdict === 'KILLED' && (goals.length + lemmas.length) > 0;
-  return `| ${id} | ${r.what} | ${cell(goals)} | ${cell(lemmas)} | ${cell(other)} | ${killed ? 'killed' : r.verdict} |`;
+  return `| ${r.whole ? id + '*' : id} | ${r.what} | ${cell(goals)} | ${cell(lemmas)} | ${cell(other)} | ${killed ? 'killed' : r.verdict} |`;
 });
 const killed = ids.filter(id => { const r = rows.get(id); return r.verdict === 'KILLED' && (r.failing ?? []).some(x => /^WitnessBoardGoals:theorem /.test(x) || !/^WitnessBoardGoals:/.test(x)); }).length;
 writeFileSync(join(LEAN, 'WITNESS-BOARD-MUTANTS.md'), `# Witness board mutant ledger
@@ -41,11 +41,11 @@ names each failing declaration qualified by its file.
   that file and the error is inside that theorem; an error in a lemma module is listed under
   "lemma module", and the theorems of the goals file that rest on that lemma do not build then.
   An edit that does not apply, or a model that does not build, is not counted.
-- Goals elaboration: for most mutants the goals file is elaborated with four proofs replaced
-  (\`text_order_is_instant_order_at_utc\`, \`parsed_date_is_in_range\`, \`witness_identifier_round_trips\`,
-  \`observed_witness_identifiers_round_trip\`), because their proofs rest on lemma modules or take about a
-  minute; mutants marked * build the whole file. When a lemma module fails, the whole-file
-  build does not elaborate the goals file, and the row lists the lemma only.
+- Goals elaboration: the goals file is elaborated with four proofs replaced
+  (`text_order_is_instant_order_at_utc`, `parsed_date_is_in_range`, `witness_identifier_round_trips`,
+  `observed_witness_identifiers_round_trip`), because their proofs rest on lemma modules or take about a
+  minute. Mutants marked * also build the whole file; when a lemma module fails, the whole-file
+  build does not elaborate the goals file, and only the variant file speaks for the theorems.
 - Ended by: the finite list of ${ids.length} edits was exhausted. Killed: ${killed} of the ${ids.length} edits run.
 - Control: the unmutated tree builds with no failing declaration (the control can report a
   survivor, so a clean run is information).

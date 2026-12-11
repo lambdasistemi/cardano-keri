@@ -95,10 +95,12 @@ instance Show ProviderUnreadable where
 
 instance Exception ProviderUnreadable
 
-{- | Whether the failure of a call is the provider being unreachable or failing at its backend, and the words that say it: Singular's own backend failure of a read, of
+{- | Whether the failure of a call is the provider being unreachable, failing at its backend or unable to give the session asked for, and the words that say it: Singular's own backend failure of a read, of
 the acquisition of a session or of a history, as it comes raw or through the failures of the sessions of this library, and the derivation's statement of it. A read
 the provider refused because of its request limit says so in plain words; every other failure is said as it is shown. Every other failure of a call, the chain's own
-answers among them (an output that is not there, a conflicting output, a network that differs, a time that disagrees), is not the provider being down.
+answers among them (an output that is not there, a conflicting output, a time that disagrees), is not the provider being down. The acquisition of a session that fails
+because the network differs from the one asked for, or because the provider does not support the point asked for, is the provider not giving the session: it is down
+for the command that asked, whatever the reason.
 -}
 providerOutage :: SomeException -> Maybe String
 providerOutage failure
@@ -122,9 +124,10 @@ providerOutage failure
         _ -> Nothing
     backendAcquire = \case
         AcquisitionReadFailure read' -> backendRead read'
-        _ -> Nothing
+        WrongNetwork{} -> said
+        PointNotSupported{} -> said
 
--- | Whether the failure of a call is the provider being unreachable or failing at its backend: 'providerOutage' says it.
+-- | Whether the failure of a call is the provider being down: 'providerOutage' says it.
 providerDown :: SomeException -> Bool
 providerDown = isJust . providerOutage
 

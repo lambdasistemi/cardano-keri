@@ -145,7 +145,7 @@ const aiken = (cwd, filter) => new Promise((done) => {
   child.stdout.on('data', (chunk) => { out += chunk; });
   child.on('close', (status) => {
     const text = out.replace(/\x1b\[[0-9;]*[A-Za-z]/g, '');
-    done({ status, failed: [...text.matchAll(/FAIL \[[^\]]*\] (\S+)/g)].map((m) => m[1]), checks: /Summary (\d+) checks/.exec(text)?.[1] });
+    done({ status, text, failed: [...text.matchAll(/FAIL \[[^\]]*\] (\S+)/g)].map((m) => m[1]), checks: /Summary (\d+) checks/.exec(text)?.[1] });
   });
 });
 
@@ -160,7 +160,7 @@ async function run(edit) {
     cpSync(onchain, copy, { recursive: true });
     if (edit.from !== undefined) writeFileSync(join(copy, RIVAL), source.replace(edit.from, () => edit.to));
     const compiled = await aiken(copy, 'checkpoint/__no_such_test__');
-    if (compiled.status !== 0) return { error: 'does not compile' };
+    if (compiled.status !== 0) return { error: 'does not compile', detail: compiled.text };
     if (process.env.RIVAL_MUTANT_COMPILE_ONLY === '1') return { failed: [], checks: 'not run', status: 0, compileOnly: true };
     const tests = await aiken(copy, 'checkpoint/rival');
     if (Number(tests.checks) !== expectedChecks) return { error: `selected ${tests.checks} tests, expected ${expectedChecks}` };
@@ -182,9 +182,15 @@ await Promise.all(Array.from({ length: WORKERS }, async () => {
 }));
 
 let bad = 0;
+let printedDetail = false;
 jobs.forEach((job, i) => {
   const r = results[i];
   let verdict;
+  if (r.detail && !printedDetail) {
+    // the compiler's own words, once: the first copy that fails to compile (the unmutated one when the toolchain or the staged tree is at fault)
+    printedDetail = true;
+    console.log(`compiler output of ${job.name}:\n${r.detail.split('\n').filter((l) => l.trim()).slice(-40).join('\n')}\n--`);
+  }
   if (r.error) verdict = `ERROR ${r.error}`;
   else if (r.compileOnly) verdict = 'COMPILES';
   else if (job.control) verdict = r.status === 0 && r.failed.length === 0 ? 'PASSES (control ok)' : `FAILS (control broken: ${r.failed.join(', ')})`;

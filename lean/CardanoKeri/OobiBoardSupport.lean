@@ -26,12 +26,11 @@ def Gone (r : EntryId) (b : Board) : Prop :=
   r < b.next ∧ r ∉ b.entries.map (·.ref)
 
 
-/-- A writer is spoken for through a view when its checkpoint is live and at least the
-threshold, and at least one, of distinct keys of the checkpoint have their signature
-present. -/
-def IntroSigned (v : View) (writer : Aid) (ok : Key → Bool) : Prop :=
-  ∃ c, v.get writer = some c ∧ c.live = true ∧
-    ∃ ks : List Key, ks.Nodup ∧ (∀ k ∈ ks, k ∈ c.keys ∧ ok k = true) ∧ max 1 c.threshold ≤ ks.length
+/-- A writer is spoken for through a view when its checkpoint is live and the keys of the
+checkpoint whose signature is present satisfy its threshold, as the repository evaluates
+it (`CardanoKeri.Duplicity.Threshold.satisfied`). -/
+def IntroSigned (v : View) (writer : Aid) (ok : KeriKey → Bool) : Prop :=
+  ∃ c, v.get writer = some c ∧ c.live = true ∧ c.met ok = true
 
 /-- A datum names a Cardano key whose signature the transaction carries. -/
 def NamedKeySigned (ev : Evidence) (key : Option Key) : Prop :=
@@ -112,61 +111,7 @@ theorem addAll_entries (b : Board) (outs : List Out) :
       simp [Board.add]
       omega
 
-theorem mem_dedup (ks : List Key) (k : Key) : k ∈ dedup ks ↔ k ∈ ks := by
-  induction ks with
-  | nil => simp [dedup]
-  | cons x xs ih =>
-    simp only [dedup]
-    by_cases h : x ∈ dedup xs
-    · rw [if_pos h]
-      constructor
-      · intro hk; exact List.mem_cons_of_mem _ (ih.1 hk)
-      · intro hk
-        rcases List.mem_cons.1 hk with rfl | hk
-        · exact h
-        · exact ih.2 hk
-    · rw [if_neg h]
-      simp [ih]
-
-theorem nodup_dedup (ks : List Key) : (dedup ks).Nodup := by
-  induction ks with
-  | nil => simp [dedup]
-  | cons x xs ih =>
-    simp only [dedup]
-    by_cases h : x ∈ dedup xs
-    · rw [if_pos h]; exact ih
-    · rw [if_neg h]; exact List.nodup_cons.2 ⟨h, ih⟩
-
-theorem length_le_of_nodup_subset : ∀ (ks l : List Key), ks.Nodup → (∀ k ∈ ks, k ∈ l) →
-    ks.length ≤ l.length
-  | [], l, _, _ => by simp
-  | k :: ks, l, nd, sub => by
-    rw [List.nodup_cons] at nd
-    have hk : k ∈ l := sub k (List.mem_cons_self ..)
-    have h2 := length_le_of_nodup_subset ks (l.erase k) nd.2 (fun x hx => by
-      have hne : x ≠ k := fun h => nd.1 (h ▸ hx)
-      exact (List.mem_erase_of_ne hne).2 (sub x (List.mem_cons_of_mem _ hx)))
-    rw [List.length_erase_of_mem hk] at h2
-    have : 0 < l.length := List.length_pos_of_mem hk
-    simp only [List.length_cons]
-    omega
-
-theorem met_iff (c : Checkpoint) (ok : Key → Bool) :
-    c.met ok = true ↔ ∃ ks : List Key, ks.Nodup ∧ (∀ k ∈ ks, k ∈ c.keys ∧ ok k = true)
-      ∧ max 1 c.threshold ≤ ks.length := by
-  unfold Checkpoint.met signing
-  rw [decide_eq_true_iff]
-  constructor
-  · intro h
-    refine ⟨(dedup c.keys).filter ok, (nodup_dedup _).filter _, fun k hk => ?_, h⟩
-    have := List.mem_filter.1 hk
-    exact ⟨(mem_dedup _ _).1 this.1, by simpa using this.2⟩
-  · rintro ⟨ks, nd, hk, hl⟩
-    refine Nat.le_trans hl (length_le_of_nodup_subset ks _ nd fun k hmem => ?_)
-    obtain ⟨h1, h2⟩ := hk k hmem
-    exact List.mem_filter.2 ⟨(mem_dedup _ _).2 h1, by simpa using h2⟩
-
-theorem introductionRefusal_none_iff (v : View) (w : Aid) (ok : Key → Bool) :
+theorem introductionRefusal_none_iff (v : View) (w : Aid) (ok : KeriKey → Bool) :
     introductionRefusal v w ok = none ↔ IntroSigned v w ok := by
   unfold introductionRefusal IntroSigned
   cases hg : v.get w with
@@ -176,14 +121,8 @@ theorem introductionRefusal_none_iff (v : View) (w : Aid) (ok : Key → Bool) :
     · simp [hl]
     · have hl' : c.live = true := by simpa using hl
       by_cases hm : c.met ok = true
-      · simp [hl, hm, hl', (met_iff c ok).1 hm]
-      · simp only [hl, hm, if_false, Bool.false_eq_true, reduceCtorEq]
-        constructor
-        · intro h; cases h
-        · rintro ⟨c', hc', _, hks⟩
-          have : c' = c := Option.some.inj hc'.symm
-          subst this
-          exact absurd ((met_iff c' ok).2 hks) hm
+      · simp [hl, hm, hl']
+      · simp [hl, hm, hl']
 
 theorem namedKeyRefusal_none_iff (ev : Evidence) (key : Option Key) :
     namedKeyRefusal ev key = none ↔ NamedKeySigned ev key := by
@@ -604,5 +543,393 @@ def exampleDate : String := "2026-12-11T10:00:00.000000+00:00"
 /-- An address entry of the examples. -/
 def exampleEntry : Entry :=
   ⟨0, .address, "EAAA00", exampleDatum "EAAA" "EAAA" exampleDate, 2000000⟩
+theorem newerThan_iff (cur next : String) :
+    newerThan cur next = true ↔
+      ∃ c n, instantOf cur = some c ∧ instantOf next = some n ∧ c < n := by
+  unfold newerThan
+  cases hc : instantOf cur <;> cases hn : instantOf next <;> simp
+
+theorem climb_trans {d d' d'' : String} (h1 : Climb d d') (h2 : Climb d' d'') : Climb d d'' := by
+  rcases h1 with rfl | ⟨c, n, hc, hn, hlt⟩
+  · exact h2
+  · rcases h2 with rfl | ⟨c2, n2, hc2, hn2, hlt2⟩
+    · exact Or.inr ⟨c, n, hc, hn, hlt⟩
+    · rw [hn] at hc2
+      cases hc2
+      exact Or.inr ⟨c, n2, hc, hn2, Int.lt_trans hlt hlt2⟩
+
+theorem frame (p : Params) (ev : Evidence) (v : View) (b b' : Board) (a : Action)
+    (h : stepFn p ev v b a = .ok b') (e : Entry) (other : e.ref ∉ touched b a) :
+    e ∈ b'.entries ↔ e ∈ b.entries := by
+  cases a with
+  | mint outs =>
+    obtain ⟨_, _, rfl⟩ := (mint_ok_iff p ev v b b' outs).1 h
+    rw [(addAll_entries b outs).1, List.mem_append]
+    constructor
+    · intro hm
+      rcases hm with hm | hm
+      · exact hm
+      · exact absurd (List.mem_map.2 ⟨e, hm, rfl⟩) other
+    · exact Or.inl
+  | update r o =>
+    obtain ⟨e0, hg, hu, rfl⟩ := (update_ok_iff p ev v b b' r o).1 h
+    have hne : e.ref ≠ r := fun hr => other (by simp [touched, hr])
+    constructor
+    · intro hm
+      rcases mem_replace hm with ⟨hx, _⟩ | ⟨y, hy, hyr, rfl⟩
+      · exact hx
+      · exact absurd hyr.symm (fun h => hne (by simpa using h.symm))
+    · intro hm
+      unfold Board.replace
+      exact List.mem_map.2 ⟨e, hm, by simp [hne]⟩
+  | burn r bu =>
+    obtain ⟨e0, hg, hu, rfl⟩ := (burn_ok_iff p ev v b b' r bu).1 h
+    have hne : e.ref ≠ r := fun hr => other (by simp [touched, hr])
+    unfold Board.remove
+    constructor
+    · intro hm; exact (List.mem_filter.1 hm).1
+    · intro hm; exact List.mem_filter.2 ⟨hm, by simpa using hne⟩
+
+theorem step_climb (p : Params) (ev : Evidence) (v : View) (b b' : Board) (a : Action)
+    (g : Good p b) (h : stepFn p ev v b a = .ok b') (e : Entry) (he : e ∈ b.entries) :
+    (∃ e' ∈ b'.entries, e'.ref = e.ref ∧ Climb e.datum.date e'.datum.date)
+      ∨ ∃ bu, a = .burn e.ref bu := by
+  by_cases hr : e.ref ∈ touched b a
+  · cases a with
+    | mint outs =>
+      exfalso
+      obtain ⟨x, hx, hxr⟩ := List.mem_map.1 hr
+      have h1 := (fresh_ref_range b.next outs x hx).1
+      have h2 := g.2.2 e he
+      have h3 : x.ref = e.ref := hxr
+      rw [h3] at h1
+      exact absurd h2 (Nat.not_lt.2 h1)
+    | update r o =>
+      have hr' : e.ref = r := by simpa [touched] using hr
+      obtain ⟨e0, hg, hu, rfl⟩ := (update_ok_iff p ev v b b' r o).1 h
+      obtain ⟨hem, her⟩ := get_some hg
+      have hee : e = e0 := eq_of_ref_eq g.2.1 he hem (by rw [hr', her])
+      subst hee
+      obtain ⟨_, _, _, _, _, _, _, _, _, hn⟩ := (updateRefusal_none_iff p ev v e o).1 hu
+      obtain ⟨c, n, hc, hn', hlt⟩ := (newerThan_iff _ _).1 hn
+      left
+      refine ⟨{ e with datum := o.datum }, ?_, rfl, Or.inr ⟨c, n, hc, hn', hlt⟩⟩
+      unfold Board.replace
+      exact List.mem_map.2 ⟨e, he, by simp [hr']⟩
+    | burn r bu =>
+      have hr' : e.ref = r := by simpa [touched] using hr
+      right
+      exact ⟨bu, by rw [hr']⟩
+  · left
+    exact ⟨e, (frame p ev v b b' a h e hr).2 he, rfl, Or.inl rfl⟩
+
+theorem step_gone (p : Params) (ev : Evidence) (v : View) (b b' : Board) (a : Action)
+    (h : stepFn p ev v b a = .ok b') (r : EntryId) (gone : Gone r b) : Gone r b' := by
+  obtain ⟨hlt, hnot⟩ := gone
+  cases a with
+  | mint outs =>
+    obtain ⟨_, _, rfl⟩ := (mint_ok_iff p ev v b b' outs).1 h
+    obtain ⟨he, hn⟩ := addAll_entries b outs
+    refine ⟨Nat.lt_of_lt_of_le hlt (by rw [hn]; exact Nat.le_add_right _ _), ?_⟩
+    rw [he, List.map_append, List.mem_append, fresh_refs, List.mem_range'_1]
+    intro hm
+    rcases hm with hm | hm
+    · exact hnot hm
+    · exact Nat.lt_irrefl _ (Nat.lt_of_lt_of_le hlt hm.1)
+  | update r' o =>
+    obtain ⟨e0, hg, hu, rfl⟩ := (update_ok_iff p ev v b b' r' o).1 h
+    refine ⟨hlt, ?_⟩
+    rw [replace_refs]; exact hnot
+  | burn r' bu =>
+    obtain ⟨e0, hg, hu, rfl⟩ := (burn_ok_iff p ev v b b' r' bu).1 h
+    refine ⟨hlt, ?_⟩
+    intro hm
+    obtain ⟨x, hx, hxr⟩ := List.mem_map.1 hm
+    exact hnot (List.mem_map.2 ⟨x, (List.mem_filter.1 hx).1, hxr⟩)
+
+theorem burn_gone (p : Params) (ev : Evidence) (v : View) (b b' : Board) (r : EntryId)
+    (bu : Burn) (g : Good p b) (h : stepFn p ev v b (.burn r bu) = .ok b') (e : Entry)
+    (he : e ∈ b.entries) (hr : e.ref = r) : Gone e.ref b' := by
+  obtain ⟨e0, hg, hu, rfl⟩ := (burn_ok_iff p ev v b b' r bu).1 h
+  refine ⟨g.2.2 e he, ?_⟩
+  intro hm
+  obtain ⟨x, hx, hxr⟩ := List.mem_map.1 hm
+  have := (List.mem_filter.1 hx).2
+  simp only [decide_eq_true_eq] at this
+  exact this (by rw [hxr, hr])
+
+theorem world_gone (p : Params) (ev : Evidence) (w w' : World) (m : Move) (r : EntryId)
+    (h : worldFn p ev w m = .ok w') (gone : Gone r w.board) : Gone r w'.board := by
+  cases m with
+  | board a =>
+    obtain ⟨b', hb, rfl⟩ := (worldFn_board_ok p ev w w' a).1 h
+    exact step_gone p ev w.view w.board b' a hb r gone
+  | env m =>
+    rw [(worldFn_env_ok p ev w w' m).1 h]
+    exact gone
+
+theorem run_good (p : Params) (w w' : World) (ms : List (Evidence × Move))
+    (run : Run p w ms w') (g : Good p w.board) : Good p w'.board := by
+  induction run with
+  | nil => exact g
+  | cons w1 w2 w3 ev m ms hs _ ih => exact ih (good_world_step p ev w1 w2 m g hs)
+
+theorem run_gone (p : Params) (w w' : World) (ms : List (Evidence × Move))
+    (run : Run p w ms w') (r : EntryId) (gone : Gone r w.board) : Gone r w'.board := by
+  induction run with
+  | nil => exact gone
+  | cons w1 w2 w3 ev m ms hs _ ih => exact ih (world_gone p ev w1 w2 m r hs gone)
+
+theorem run_climb (p : Params) (w w' : World) (ms : List (Evidence × Move))
+    (run : Run p w ms w') (g : Good p w.board) (e : Entry) (he : e ∈ w.board.entries)
+    (e' : Entry) (he' : e' ∈ w'.board.entries) (same : e'.ref = e.ref) :
+    Climb e.datum.date e'.datum.date := by
+  induction run generalizing e with
+  | nil =>
+    have := eq_of_ref_eq g.2.1 he' he same
+    subst this
+    exact Or.inl rfl
+  | cons w1 w2 w3 ev m ms hs hrun ih =>
+    cases m with
+    | env em =>
+      have hb : w2.board = w1.board := by
+        rw [(worldFn_env_ok p ev w1 w2 em).1 hs]
+      have g2 : Good p w2.board := by rw [hb]; exact g
+      exact ih g2 e (by rw [hb]; exact he) he' same
+    | board a =>
+      obtain ⟨b', hb, rfl⟩ := (worldFn_board_ok p ev w1 w2 a).1 hs
+      have g2 := good_step p ev w1.view w1.board b' a g hb
+      rcases step_climb p ev w1.view w1.board b' a g hb e he with ⟨e1, he1, hr1, hc1⟩ | ⟨bu, ha⟩
+      · exact climb_trans hc1 (ih g2 e1 he1 he' (same.trans hr1.symm))
+      · subst ha
+        exfalso
+        have hgone := burn_gone p ev w1.view w1.board b' e.ref bu g hb e he rfl
+        have := run_gone p _ _ _ hrun e.ref hgone
+        exact this.2 (by rw [← same]; exact List.mem_map.2 ⟨e', he', rfl⟩)
+
+theorem outRefusal_of_switch (p : Params) (ev : Evidence) (v : View) (o : Out)
+    (kind : o.kind = .witnessRecord) (off : p.witnessRecords = false) :
+    outRefusal p ev v o = some .witnessRecordsOff := by
+  unfold outRefusal
+  rw [if_pos ⟨kind, off⟩]
+
+theorem outRefusal_of_prefix (p : Params) (ev : Evidence) (v : View) (o : Out)
+    (switch : o.kind = .witnessRecord → p.witnessRecords = true)
+    (wrong : hasPrefix o.name (p.prefixOf o.datum.target) = false) :
+    outRefusal p ev v o = some .wrongTokenPrefix := by
+  unfold outRefusal
+  have h1 : ¬ (o.kind = .witnessRecord ∧ p.witnessRecords = false) := by
+    rintro ⟨hk, hw⟩
+    have := switch hk
+    rw [hw] at this
+    cases this
+  rw [if_neg h1, if_pos wrong]
+
+theorem outRefusal_of_date (p : Params) (ev : Evidence) (v : View) (o : Out)
+    (switch : o.kind = .witnessRecord → p.witnessRecords = true)
+    (prefixed : hasPrefix o.name (p.prefixOf o.datum.target) = true)
+    (malformed : parseDt o.datum.date = none) :
+    outRefusal p ev v o = some .malformedDate := by
+  unfold outRefusal
+  have h1 : ¬ (o.kind = .witnessRecord ∧ p.witnessRecords = false) := by
+    rintro ⟨hk, hw⟩
+    have := switch hk
+    rw [hw] at this
+    cases this
+  have h2 : ¬ (hasPrefix o.name (p.prefixOf o.datum.target) = false) := by rw [prefixed]; simp
+  rw [if_neg h1, if_neg h2, if_pos (by rw [malformed]; rfl)]
+
+theorem outRefusal_of_deposit (p : Params) (ev : Evidence) (v : View) (o : Out)
+    (switch : o.kind = .witnessRecord → p.witnessRecords = true)
+    (prefixed : hasPrefix o.name (p.prefixOf o.datum.target) = true)
+    (dated : (parseDt o.datum.date).isSome = true) (unpaid : o.paid ≠ p.deposit) :
+    outRefusal p ev v o = some .depositNotPaid := by
+  unfold outRefusal
+  have h1 : ¬ (o.kind = .witnessRecord ∧ p.witnessRecords = false) := by
+    rintro ⟨hk, hw⟩
+    have := switch hk
+    rw [hw] at this
+    cases this
+  have h2 : ¬ (hasPrefix o.name (p.prefixOf o.datum.target) = false) := by rw [prefixed]; simp
+  have h3 : ¬ ((parseDt o.datum.date).isNone = true) := by
+    cases hp : parseDt o.datum.date <;> simp_all
+  rw [if_neg h1, if_neg h2, if_neg h3, if_pos unpaid]
+
+theorem outRefusal_of_board (p : Params) (ev : Evidence) (v : View) (o : Out)
+    (switch : o.kind = .witnessRecord → p.witnessRecords = true)
+    (prefixed : hasPrefix o.name (p.prefixOf o.datum.target) = true)
+    (dated : (parseDt o.datum.date).isSome = true) (paid : o.paid = p.deposit)
+    (elsewhere : o.atBoard = false) :
+    outRefusal p ev v o = some .notAtBoard := by
+  unfold outRefusal
+  have h1 : ¬ (o.kind = .witnessRecord ∧ p.witnessRecords = false) := by
+    rintro ⟨hk, hw⟩
+    have := switch hk
+    rw [hw] at this
+    cases this
+  have h2 : ¬ (hasPrefix o.name (p.prefixOf o.datum.target) = false) := by rw [prefixed]; simp
+  have h3 : ¬ ((parseDt o.datum.date).isNone = true) := by
+    cases hp : parseDt o.datum.date <;> simp_all
+  have h4 : ¬ (o.paid ≠ p.deposit) := by simpa using paid
+  rw [if_neg h1, if_neg h2, if_neg h3, if_neg h4, if_pos elsewhere]
+
+theorem outRefusal_of_auth (p : Params) (ev : Evidence) (v : View) (o : Out)
+    (switch : o.kind = .witnessRecord → p.witnessRecords = true)
+    (prefixed : hasPrefix o.name (p.prefixOf o.datum.target) = true)
+    (dated : (parseDt o.datum.date).isSome = true) (paid : o.paid = p.deposit)
+    (atBoard : o.atBoard = true) (why : Refusal)
+    (refused : authRefusal p ev v o.kind o.datum = some why) :
+    outRefusal p ev v o = some why := by
+  unfold outRefusal
+  have h1 : ¬ (o.kind = .witnessRecord ∧ p.witnessRecords = false) := by
+    rintro ⟨hk, hw⟩
+    have := switch hk
+    rw [hw] at this
+    cases this
+  have h2 : ¬ (hasPrefix o.name (p.prefixOf o.datum.target) = false) := by rw [prefixed]; simp
+  have h3 : ¬ ((parseDt o.datum.date).isNone = true) := by
+    cases hp : parseDt o.datum.date <;> simp_all
+  have h4 : ¬ (o.paid ≠ p.deposit) := by simpa using paid
+  have h5 : ¬ (o.atBoard = false) := by rw [atBoard]; simp
+  rw [if_neg h1, if_neg h2, if_neg h3, if_neg h4, if_neg h5, refused]
+
+theorem mint_single_refused (p : Params) (ev : Evidence) (v : View) (b : Board) (o : Out)
+    (why : Refusal) (h : outRefusal p ev v o = some why) :
+    stepFn p ev v b (.mint [o]) = .error why := by
+  simp [stepFn, mintRefusal, h]
+
+theorem update_refused (p : Params) (ev : Evidence) (v : View) (b : Board) (r : EntryId)
+    (o : Out) (e : Entry) (why : Refusal) (present : b.get r = some e)
+    (h : updateRefusal p ev v e o = some why) : stepFn p ev v b (.update r o) = .error why := by
+  simp [stepFn, present, h]
+
+theorem burn_refused (p : Params) (ev : Evidence) (v : View) (b : Board) (r : EntryId)
+    (bu : Burn) (e : Entry) (why : Refusal) (present : b.get r = some e)
+    (h : burnRefusal p ev v e bu = some why) : stepFn p ev v b (.burn r bu) = .error why := by
+  simp [stepFn, present, h]
+
+theorem get_replace (b : Board) (r : EntryId) (d : Datum) (e : Entry) (h : b.get r = some e) :
+    (b.replace r d).get r = some { e with datum := d } := by
+  obtain ⟨_, her⟩ := get_some h
+  unfold Board.get Board.replace at *
+  simp only [List.find?_map]
+  have hf : ((fun x : Entry => x.ref == r) ∘
+      fun e : Entry => if e.ref = r then { e with datum := d } else e) = fun x => x.ref == r := by
+    funext x
+    by_cases hx : x.ref = r <;> simp [hx]
+  rw [hf, h]
+  simp [her]
+
+theorem view_get_rotate (v : View) (a : Aid) (c : Checkpoint) (ks : List KeriKey)
+    (t : Duplicity.Threshold)
+    (h : v.get a = some c) : (v.apply (.rotate a ks t)).get a = some ⟨ks, t, c.live⟩ := by
+  unfold View.get View.apply at *
+  simp only [List.find?_map] at *
+  have hf : ((fun x : Aid × Checkpoint => x.1 == a) ∘
+      fun e : Aid × Checkpoint => if e.1 == a then (a, ⟨ks, t, e.2.live⟩) else e)
+        = fun x => x.1 == a := by
+    funext x
+    by_cases hx : x.1 = a
+    · simp [hx]
+    · simp [hx]
+  rw [hf]
+  cases hfind : List.find? (fun x : Aid × Checkpoint => x.1 == a) v with
+  | none => rw [hfind] at h; simp at h
+  | some x =>
+    rw [hfind] at h
+    have hx : x.1 = a := by simpa using List.find?_some hfind
+    have hc : x.2 = c := by simpa using h
+    simp [hx, hc]
+
+theorem refusalOf_mint_single (p : Params) (ev : Evidence) (v : View) (b : Board) (o : Out) :
+    refusalOf (stepFn p ev v b (.mint [o])) = outRefusal p ev v o := by
+  cases h : outRefusal p ev v o with
+  | some why => rw [mint_single_refused p ev v b o why h]; rfl
+  | none =>
+    have : stepFn p ev v b (.mint [o]) = .ok (b.addAll [o]) :=
+      (mint_ok_iff p ev v b _ [o]).2 ⟨by simp, by simpa using h, rfl⟩
+    rw [this]; rfl
+
+theorem refusalOf_update (p : Params) (ev : Evidence) (v : View) (b : Board) (r : EntryId)
+    (o : Out) :
+    refusalOf (stepFn p ev v b (.update r o)) =
+      (match b.get r with
+        | none => some .noSuchEntry
+        | some e => updateRefusal p ev v e o) := by
+  cases hg : b.get r with
+  | none => simp [stepFn, hg, refusalOf]
+  | some e =>
+    cases hu : updateRefusal p ev v e o with
+    | some why => simp [stepFn, hg, hu, refusalOf]
+    | none => simp [stepFn, hg, hu, refusalOf]
+
+theorem weightedSum_unsigned (ws : List Duplicity.Fraction) (signed : List Bool)
+    (h : ∀ b ∈ signed, b = false) : Duplicity.weightedSum ws signed = ⟨0, 1⟩ := by
+  unfold Duplicity.weightedSum
+  suffices key : ∀ (ws : List Duplicity.Fraction) (signed : List Bool)
+      (total : Duplicity.Fraction), (∀ b ∈ signed, b = false) →
+      (ws.zip signed).foldl (fun total x => if x.2 then total.add x.1 else total) total = total by
+    exact key ws signed _ h
+  intro ws
+  induction ws with
+  | nil => intro signed total _; simp
+  | cons w ws ih =>
+    intro signed total hs
+    cases signed with
+    | nil => simp
+    | cons b bs =>
+      have hb : b = false := hs b (by simp)
+      simp [List.zip_cons_cons, hb, ih bs total (fun x hx => hs x (by simp [hx]))]
+
+theorem clauseSum_unsigned (c : List Duplicity.Weight) : ∀ (signed : List Bool),
+    (∀ b ∈ signed, b = false) → Duplicity.clauseSum c signed = ⟨0, 1⟩ := by
+  induction c with
+  | nil => intro signed _; simp [Duplicity.clauseSum]
+  | cons w ws ih =>
+    intro signed h
+    cases w with
+    | key f =>
+      simp only [Duplicity.clauseSum]
+      have hh : signed.headD false = false := by cases signed <;> simp_all
+      rw [hh]
+      simp only [Bool.false_eq_true, if_false]
+      rw [ih _ (fun b hb => h b (List.mem_of_mem_drop hb))]
+      rfl
+    | group f ms =>
+      simp only [Duplicity.clauseSum]
+      rw [weightedSum_unsigned ms (signed.take ms.length)
+        (fun b hb => h b (List.mem_of_mem_take hb))]
+      have hz : Duplicity.Fraction.atLeastOne ⟨0, 1⟩ = false := by decide
+      rw [hz]
+      simp only [Bool.false_eq_true, if_false]
+      rw [ih _ (fun b hb => h b (List.mem_of_mem_drop hb))]
+      rfl
+
+theorem threshold_unsatisfied_by_no_signer (t : Duplicity.Threshold) (keys : List KeriKey) :
+    t.satisfied keys [] = false := by
+  have hsigned : ∀ b ∈ keys.map (fun k => ([] : List Nat).contains k), b = false := by
+    intro b hb
+    obtain ⟨k, _, rfl⟩ := List.mem_map.1 hb
+    simp
+  cases t with
+  | count n =>
+    unfold Duplicity.Threshold.satisfied
+    have : (List.filter id (keys.map (fun k => ([] : List Nat).contains k))) = [] := by
+      apply List.filter_eq_nil_iff.2
+      intro b hb
+      simp [hsigned b hb]
+    simp only [this]
+    simp
+    intro h1 h2
+    omega
+  | weighted clauses =>
+    unfold Duplicity.Threshold.satisfied
+    cases clauses with
+    | nil => simp
+    | cons c cs =>
+      simp only [Duplicity.clausesSatisfied, Duplicity.clausesAuthorized]
+      rw [clauseSum_unsigned c _ (fun b hb => hsigned b (List.mem_of_mem_take hb))]
+      have hz : Duplicity.Fraction.atLeastOne ⟨0, 1⟩ = false := by decide
+      simp [hz]
 
 end CardanoKeri.OobiBoard

@@ -1,5 +1,6 @@
 import Lean.Data.Json
 import CardanoKeri.OobiBoardDate
+import CardanoKeri.Duplicity
 
 /-! The OOBI board: addresses for identifiers, held on chain as entries (requirements R1
 to R7 and the invariants of `specs/722-oobi-board/spec.md`, issue 722).
@@ -39,8 +40,12 @@ namespace CardanoKeri.OobiBoard
 /-- A KERI identifier, as text. -/
 abbrev Aid := String
 
-/-- A public key, as text. -/
+/-- A Cardano key, as text: the key a datum names under the second writer rule. -/
 abbrev Key := String
+
+/-- The identity of a KERI key as the repository's threshold evaluation takes it
+(`CardanoKeri.Duplicity.Threshold.satisfied`): an abstract natural number. -/
+abbrev KeriKey := Nat
 
 /-- The name of a board token, as text. -/
 abbrev TokenName := String
@@ -186,39 +191,33 @@ publishes), whether a signature by a key over a withdrawal verifies (the writer'
 authorization of a burn), whether the transaction carries a key's signature, and whether
 a record carries its witness's own signature. -/
 structure Evidence where
-  verifies : Key → Datum → Bool
-  burnVerifies : Key → Withdrawal → Bool
+  verifies : KeriKey → Datum → Bool
+  burnVerifies : KeriKey → Withdrawal → Bool
   txSigned : Key → Bool
   witnessSigned : Datum → Bool
 
 /-- The evidence of four finite tables. -/
-def Evidence.ofTables (verified : List (Key × Datum)) (burnVerified : List (Key × Withdrawal))
+def Evidence.ofTables (verified : List (KeriKey × Datum))
+    (burnVerified : List (KeriKey × Withdrawal))
     (signers : List Key) (witness : List Datum) : Evidence :=
   ⟨fun k d => decide ((k, d) ∈ verified), fun k w => decide ((k, w) ∈ burnVerified),
     fun k => decide (k ∈ signers), fun d => decide (d ∈ witness)⟩
 
-/-- The checkpoint of a writer as the board reads it: its current keys, the number of
-distinct current keys whose signatures an introduction needs (its signing threshold) and
-whether it is live. -/
+/-- The checkpoint of a writer as the board reads it: its current keys in order, its
+signing threshold in the repository's own form (a count, or weighted clauses) and whether
+it is live. -/
 structure Checkpoint where
-  keys : List Key
-  threshold : Nat
+  keys : List KeriKey
+  threshold : Duplicity.Threshold
   live : Bool
   deriving DecidableEq, Repr, ToJson, FromJson
 
-/-- The distinct keys of a list, in order of last occurrence. -/
-def dedup : List Key → List Key
-  | [] => []
-  | k :: ks => if k ∈ dedup ks then dedup ks else k :: dedup ks
-
-/-- The number of distinct keys of a list whose signature is present. -/
-def signing (keys : List Key) (ok : Key → Bool) : Nat :=
-  ((dedup keys).filter ok).length
-
-/-- Whether the present signatures meet a checkpoint's threshold. The threshold is at
-least one signature: a checkpoint cannot be spoken for with none. -/
-def Checkpoint.met (c : Checkpoint) (ok : Key → Bool) : Bool :=
-  decide (max 1 c.threshold ≤ signing c.keys ok)
+/-- Whether the keys whose signature is present satisfy a checkpoint's threshold, as the
+repository's rule evaluates it over the current keys in order (`Threshold.satisfied`): a
+key counts once however many times it signs, and a weighted rule counts weights, so one
+key of a checkpoint may carry the rule alone and another may not. -/
+def Checkpoint.met (c : Checkpoint) (ok : KeriKey → Bool) : Bool :=
+  c.threshold.satisfied c.keys (c.keys.filter ok)
 
 /-- The writers' checkpoints: identifier to checkpoint. -/
 abbrev View := List (Aid × Checkpoint)
@@ -230,8 +229,8 @@ def View.get (v : View) (a : Aid) : Option Checkpoint :=
 /-- What the environment outside the board does to the view: an identifier is booked with
 keys and a threshold, rotates to new keys and a new threshold, or stops being live. -/
 inductive EnvMove where
-  | book (a : Aid) (keys : List Key) (threshold : Nat)
-  | rotate (a : Aid) (keys : List Key) (threshold : Nat)
+  | book (a : Aid) (keys : List KeriKey) (threshold : Duplicity.Threshold)
+  | rotate (a : Aid) (keys : List KeriKey) (threshold : Duplicity.Threshold)
   | retire (a : Aid)
   deriving DecidableEq, Repr
 
@@ -278,7 +277,7 @@ def Refusal.name : Refusal → String
   | .notAtBoard => "output not at the board address"
   | .unknownWriter => "writer has no checkpoint"
   | .writerNotLive => "writer is not live"
-  | .belowThreshold => "signed by fewer current keys than the threshold"
+  | .belowThreshold => "signers do not satisfy the checkpoint's threshold"
   | .noNamedKey => "no Cardano key named in the datum"
   | .namedKeyDidNotSign => "the named key did not sign"
   | .recordNotOfItsWitness => "record is not of its own witness"
@@ -307,8 +306,8 @@ def newerThan (cur next : String) : Bool :=
   | _, _ => false
 
 /-- The refusal of a writer's introduction, if any: the writer's checkpoint must exist,
-be live, and have its threshold met by distinct current keys whose signatures are present. -/
-def introductionRefusal (v : View) (writer : Aid) (ok : Key → Bool) : Option Refusal :=
+be live, and have its threshold satisfied by the current keys whose signatures are present. -/
+def introductionRefusal (v : View) (writer : Aid) (ok : KeriKey → Bool) : Option Refusal :=
   match v.get writer with
   | none => some .unknownWriter
   | some c =>

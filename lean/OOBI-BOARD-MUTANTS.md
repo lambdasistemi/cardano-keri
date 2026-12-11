@@ -13,8 +13,8 @@ declaration qualified by its file; the unedited tree is the control.
   what the run observed in `OobiBoardGoals.lean`; "other declaration" is a failing declaration of
   another module.
 - No run yet: every row is pending.
-- Runner SHA-256: `677ff7fba95e2408d07475a9ed6a0db305f5274fb48f5660a8a96a82927b028e`
-- Goals SHA-256 at this page: `0ea3799fa2cca404345c918227c2ffdbbb224cedaca8911d1d89183a22d998ec`
+- Runner SHA-256: `d6810e0def0f48b4819641facbe4b55039a64031c07f282576728edc0e3fc93a`
+- Goals SHA-256 at this page: `0fe78f1a1dbec91e1d135e685868f62bc4b2613aa1a8232240292dfe09e83094`
 - Limits: a finite list of single edits; mutants of the proof lemmas, of the JSON driver and of
   the simulator are outside it (the simulator has its own controls in
   `simulator/oobi-board-*-gate.mjs --selftest`). Equivalent mutants are possible.
@@ -59,15 +59,15 @@ declaration qualified by its file; the unedited tree is the control.
 | OB-36 | a witness record needs no signature of its witness | `anyone_posts_a_signed_witness_record` | pending | pending | pending |
 | OB-37 | a writer that is not live is authenticated | `writer_is_authenticated_exactly_when_the_selected_rule_accepts` | pending | pending | pending |
 | OB-38 | a writer with no checkpoint is authenticated | `writer_is_authenticated_exactly_when_the_selected_rule_accepts` | pending | pending | pending |
-| OB-39 | an introduction signed by no key is authenticated | `fewer_distinct_keys_than_the_threshold_refused` | pending | pending | pending |
+| OB-39 | an introduction signed by no key is authenticated | `signers_that_do_not_satisfy_the_threshold_refused` | pending | pending | pending |
 | OB-40 | the named key is not required to sign | `writer_is_authenticated_exactly_when_the_selected_rule_accepts` | pending | pending | pending |
 | OB-41 | a datum that names no key is authenticated under the named-key rule | `writer_is_authenticated_exactly_when_the_selected_rule_accepts` | pending | pending | pending |
 | OB-42 | a rotation keeps the old keys | `old_keys_cannot_authenticate_after_rotation` | pending | pending | pending |
 | OB-43 | a board step changes the view | `board_steps_never_change_the_view` | pending | pending | pending |
 | OB-44 | an environment move changes the board | `environment_moves_never_change_the_board` | pending | pending | pending |
-| OB-45 | the signing threshold is ignored | `fewer_distinct_keys_than_the_threshold_refused` | pending | pending | pending |
-| OB-46 | a checkpoint with threshold zero is spoken for with no signature | `fewer_distinct_keys_than_the_threshold_refused` | pending | pending | pending |
-| OB-47 | one key listed twice counts twice | `one_key_listed_twice_counts_once` | pending | pending | pending |
+| OB-45 | the signing threshold is ignored: one signing key suffices | `one_key_of_a_two_of_two_checkpoint_is_refused` | pending | pending | pending |
+| OB-46 | the weights of a threshold are counted as signatures | `the_heavy_key_of_a_weighted_checkpoint_speaks_for_it_and_the_light_key_does_not` | pending | pending | pending |
+| OB-47 | every key of the checkpoint counts as signing | `one_key_of_a_two_of_two_checkpoint_is_refused` | pending | pending | pending |
 | OB-48 | a burn reads the evidence that published the entry | `burn_reads_no_publication_evidence` | pending | pending | pending |
 | OB-49 | a withdrawal does not name the payment destination | `a_withdrawal_authorizes_only_this_entry_this_date_and_this_destination` | pending | pending | pending |
 | OB-50 | a withdrawal does not name the entry | `a_withdrawal_authorizes_only_this_entry_this_date_and_this_destination` | pending | pending | pending |

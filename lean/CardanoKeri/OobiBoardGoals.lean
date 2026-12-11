@@ -116,50 +116,43 @@ theorem every_month_starts_one_day_after_the_one_before_it_ends :
 
 /-! ### The writer -/
 
-/-- Given a live checkpoint of two distinct keys with a threshold of two, when a datum names
-its writer, then a signature of one key is refused `signed by fewer current keys than the
+/-- Given a live checkpoint of two keys with a count threshold of two, when a datum names its
+writer, then a signature of one key is refused `signers do not satisfy the checkpoint's
 threshold` and the signatures of both are accepted (R1, R2, R3, R7). -/
 theorem one_key_of_a_two_of_two_checkpoint_is_refused :
     authRefusal (exampleParams .introduction false)
-        (Evidence.ofTables [("k1", exampleDatum "EAAA" "EAAA" exampleDate)] [] [] [])
-        [("EAAA", ⟨["k1", "k2"], 2, true⟩)] .address (exampleDatum "EAAA" "EAAA" exampleDate)
+        (Evidence.ofTables [(1, exampleDatum "EAAA" "EAAA" exampleDate)] [] [] [])
+        [("EAAA", ⟨[1, 2], .count 2, true⟩)] .address (exampleDatum "EAAA" "EAAA" exampleDate)
       = some .belowThreshold ∧
     authRefusal (exampleParams .introduction false)
-        (Evidence.ofTables [("k1", exampleDatum "EAAA" "EAAA" exampleDate),
-          ("k2", exampleDatum "EAAA" "EAAA" exampleDate)] [] [] [])
-        [("EAAA", ⟨["k1", "k2"], 2, true⟩)] .address (exampleDatum "EAAA" "EAAA" exampleDate)
+        (Evidence.ofTables [(1, exampleDatum "EAAA" "EAAA" exampleDate),
+          (2, exampleDatum "EAAA" "EAAA" exampleDate)] [] [] [])
+        [("EAAA", ⟨[1, 2], .count 2, true⟩)] .address (exampleDatum "EAAA" "EAAA" exampleDate)
       = none := by
   decide
 
-/-- Given a checkpoint that lists one key twice with a threshold of two, when that key signs,
-then the datum is refused: the same key counts once (R1, R7). -/
-theorem one_key_listed_twice_counts_once :
+/-- Given a live checkpoint of two keys weighted one and one half, when a datum names its
+writer, then the signature of the first key alone is accepted and the signature of the
+second key alone is refused: the threshold counts weights, not signatures (R1, R2, R3, R7). -/
+theorem the_heavy_key_of_a_weighted_checkpoint_speaks_for_it_and_the_light_key_does_not :
     authRefusal (exampleParams .introduction false)
-        (Evidence.ofTables [("k1", exampleDatum "EAAA" "EAAA" exampleDate)] [] [] [])
-        [("EAAA", ⟨["k1", "k1"], 2, true⟩)] .address (exampleDatum "EAAA" "EAAA" exampleDate)
-      = some .belowThreshold := by
+        (Evidence.ofTables [(1, exampleDatum "EAAA" "EAAA" exampleDate)] [] [] [])
+        [("EAAA", ⟨[1, 2], .weighted [[.key ⟨1, 1⟩, .key ⟨1, 2⟩]], true⟩)] .address
+        (exampleDatum "EAAA" "EAAA" exampleDate) = none ∧
+    authRefusal (exampleParams .introduction false)
+        (Evidence.ofTables [(2, exampleDatum "EAAA" "EAAA" exampleDate)] [] [] [])
+        [("EAAA", ⟨[1, 2], .weighted [[.key ⟨1, 1⟩, .key ⟨1, 2⟩]], true⟩)] .address
+        (exampleDatum "EAAA" "EAAA" exampleDate) = some .belowThreshold := by
   decide
 
-/-- Given the introduction rule and a live checkpoint, when fewer distinct keys of the
-checkpoint than its threshold, and than one, have signed a datum that names the writer, then
-the datum is refused `signed by fewer current keys than the threshold` (R1, R2, R3, R7). -/
-theorem fewer_distinct_keys_than_the_threshold_refused (p : Params)
+/-- Given the introduction rule and a live checkpoint, when the keys whose signature is
+present do not satisfy its threshold, then a datum that names the writer is refused
+`signers do not satisfy the checkpoint's threshold` (R1, R2, R3, R7). -/
+theorem signers_that_do_not_satisfy_the_threshold_refused (p : Params)
     (rule : p.rule = .introduction) (ev : Evidence) (v : View) (d : Datum) (c : Checkpoint)
     (present : v.get d.writer = some c) (live : c.live = true)
-    (few : ∀ ks : List Key, ks.Nodup → (∀ k ∈ ks, k ∈ c.keys ∧ ev.verifies k d = true) →
-      ks.length < max 1 c.threshold) :
+    (few : c.threshold.satisfied c.keys (c.keys.filter (fun k => ev.verifies k d)) = false) :
     authRefusal p ev v .address d = some .belowThreshold := by
-  sorry
-
-/-- Given a parameter record, a view, a kind and a datum, when the writer is checked, then
-there is no refusal exactly when the datum is authenticated under the selected rule: a
-witness record about its own witness carries that witness's signature; an address entry
-carries, under the introduction rule, a signature of a current key of its writer's live
-checkpoint, and under the named-key rule, the signature of the key it names (R1, R2, R3,
-R7). -/
-theorem writer_is_authenticated_exactly_when_the_selected_rule_accepts
-    (p : Params) (ev : Evidence) (v : View) (kind : Kind) (d : Datum) :
-    authRefusal p ev v kind d = none ↔ Authenticated p ev v kind d := by
   sorry
 
 /-! ### Entries found, written and kept (R1, R2, R3, R7) -/
@@ -554,18 +547,18 @@ of its datum and that destination, and for no other entry, no other date and no 
 destination: a withdrawal signed before an update does not survive it (R3). -/
 theorem a_withdrawal_authorizes_only_this_entry_this_date_and_this_destination :
     burnAuthRefusal (exampleParams .introduction false)
-      (Evidence.ofTables [] [("k1", exampleEntry.withdrawal "addrW")] [] [])
-      [("EAAA", ⟨["k1"], 1, true⟩)] exampleEntry "addrW" = none ∧
+      (Evidence.ofTables [] [(1, exampleEntry.withdrawal "addrW")] [] [])
+      [("EAAA", ⟨[1], .count 1, true⟩)] exampleEntry "addrW" = none ∧
     burnAuthRefusal (exampleParams .introduction false)
-      (Evidence.ofTables [] [("k1", exampleEntry.withdrawal "addrW")] [] [])
-      [("EAAA", ⟨["k1"], 1, true⟩)] exampleEntry "addrElsewhere" = some .belowThreshold ∧
+      (Evidence.ofTables [] [(1, exampleEntry.withdrawal "addrW")] [] [])
+      [("EAAA", ⟨[1], .count 1, true⟩)] exampleEntry "addrElsewhere" = some .belowThreshold ∧
     burnAuthRefusal (exampleParams .introduction false)
-      (Evidence.ofTables [] [("k1", exampleEntry.withdrawal "addrW")] [] [])
-      [("EAAA", ⟨["k1"], 1, true⟩)] { exampleEntry with ref := 1 } "addrW"
+      (Evidence.ofTables [] [(1, exampleEntry.withdrawal "addrW")] [] [])
+      [("EAAA", ⟨[1], .count 1, true⟩)] { exampleEntry with ref := 1 } "addrW"
         = some .belowThreshold ∧
     burnAuthRefusal (exampleParams .introduction false)
-      (Evidence.ofTables [] [("k1", exampleEntry.withdrawal "addrW")] [] [])
-      [("EAAA", ⟨["k1"], 1, true⟩)]
+      (Evidence.ofTables [] [(1, exampleEntry.withdrawal "addrW")] [] [])
+      [("EAAA", ⟨[1], .count 1, true⟩)]
       { exampleEntry with datum := { exampleEntry.datum with date := "2026-12-12T10:00:00.000000+00:00" } }
         "addrW" = some .belowThreshold := by
   decide
@@ -625,11 +618,12 @@ theorem environment_moves_never_change_the_board (p : Params) (ev : Evidence) (w
 
 /-- Given the introduction rule and a live writer, when the writer rotates to keys and a
 threshold, none of those keys having signed a datum that names the writer, then that datum
-is refused `signed by fewer current keys than the threshold`: the old keys can no longer
+is refused `signers do not satisfy the checkpoint's threshold`: the old keys can no longer
 update (story 13; R7). -/
 theorem old_keys_cannot_authenticate_after_rotation (p : Params)
     (rule : p.rule = .introduction) (ev : Evidence) (v : View) (a : Aid) (c : Checkpoint)
-    (present : v.get a = some c) (live : c.live = true) (ks : List Key) (t : Nat) (d : Datum)
+    (present : v.get a = some c) (live : c.live = true) (ks : List KeriKey)
+    (t : Duplicity.Threshold) (d : Datum)
     (named : d.writer = a) (unsigned : ∀ k ∈ ks, ev.verifies k d = false) :
     authRefusal p ev (v.apply (.rotate a ks t)) .address d = some .belowThreshold := by
   sorry

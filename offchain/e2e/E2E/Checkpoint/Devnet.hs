@@ -1319,7 +1319,7 @@ genesisRegistry env = do
         pollOutput (envProvider env) txId [0] (holdsRegistryToken env stateName)
             >>= requireJust (label <> ": the state output did not settle")
     configUtxo <-
-        pollOutput (envProvider env) txId [1] (hasAsset (applicationPolicy env) configName)
+        pollOutput (envProvider env) txId [2] (hasAsset (applicationPolicy env) configName)
             >>= requireJust (label <> ": the configuration record did not settle")
     dbg (label <> ": state " <> show (fst stateUtxo) <> " configuration " <> show (fst configUtxo))
     dbg

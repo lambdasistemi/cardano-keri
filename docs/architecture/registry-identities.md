@@ -77,7 +77,7 @@ blueprint of the other generation is refused when they are read back.
 <!-- identities:begin -->
 | What | Value |
 |---|---|
-| Lean model revision | `17007a2561cff3f937a72d108417df38205d588a` |
+| Lean model revision | `090569baf44c86dca61f53a5fe4d69837494d399` |
 | Public Singular commit | `d69ab005c3b710aeebf033d3c5cd08c56feb5643` |
 | Aiken compiler | `1.1.23` |
 | Network discriminator | `0` |

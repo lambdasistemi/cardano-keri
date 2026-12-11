@@ -39,7 +39,7 @@ import Cardano.KERI.Deployment.RegistryCommandSpec (settingsIn)
 import Cardano.KERI.Deployment.RegistryDeploySpec (Chain (..), chainRuntime, newChain, noFaults, pricedParameters, walletAddress, walletOutputs)
 import Cardano.KERI.Deployment.RegistryDerivationSpec (Ran (..), commands, commandsRunning, ranSaid)
 import Cardano.KERI.Deployment.RegistrySingularFold (sessionOf)
-import Cardano.KERI.Deployment.RegistryTestSupport (receiptField, scriptedFoldWriter, scriptedWriter, settleByScript, testKeyFile)
+import Cardano.KERI.Deployment.RegistryTestSupport (receiptField, scriptedDeployWriter, scriptedFoldWriter, scriptedWriter, settleByScript, testKeyFile)
 import Cardano.KERI.Deployment.RegistryTokenFixture (releaseWorld, worldDerivationAccess, worldResolver)
 import Cardano.KERI.TestSupport.Capture (capturing)
 import Cardano.Ledger.BaseTypes (TxIx (..))
@@ -50,7 +50,7 @@ import Control.Monad (forM_)
 import Data.Aeson (Value (..))
 import Data.ByteString qualified as BS
 import Data.ByteString.Char8 qualified as BC
-import Data.IORef (newIORef, readIORef, writeIORef)
+import Data.IORef (IORef, newIORef, readIORef, writeIORef)
 import Data.List (isInfixOf, isPrefixOf)
 import Data.Maybe (fromJust, fromMaybe)
 import Data.Text qualified as T
@@ -191,6 +191,12 @@ ranWith command world = withSetup world $ \setup -> do
 -- | One command at its write, over a runtime that is told how to fail, for the four commands that read a deployment.
 atWrite :: String -> (RegistryRuntime -> RegistryRuntime) -> IO Ran
 atWrite operation tweak = case operation of
+    "deploy" -> withSystemTempDirectory "refusal-deploy" $ \directory -> do
+        blueprintPath <- getEnv "KERI_ATTESTED_BLUEPRINT"
+        chainRef <- newIORef ((newChain walletOutputs){chainParameters = pricedParameters})
+        let opener _ use = use (tweak (chainRuntime noFaults chainRef), walletAddress)
+        (code, out, err) <- withCurrentDirectory directory (runCaptured (runRegistryDeployWith (scriptedDeployWriter opener) (settingsIn blueprintPath directory)))
+        pure Ran{ranCode = code, ranOut = out, ranErr = err, ranOpened = 1}
     "advance" -> do
         attested <- getEnv "KERI_ATTESTED_BLUEPRINT"
         world <- newAttestedWorld 1_000
@@ -273,18 +279,21 @@ advanceAcquiring failure = do
                             }
         pure Ran{ranCode = code, ranOut = out, ranErr = err, ranOpened = 1}
 
--- | The reads of the runtime that are refused, as the runtime raises them.
-refuseAll :: ReadFailure -> RegistryRuntime -> RegistryRuntime
-refuseAll failure runtime =
-    runtime
-        { rtUtxosAt = \_ -> throwIO (ProviderReadFailed failure)
-        , rtOutputs = \_ -> throwIO (ProviderReadFailed failure)
-        , rtObserve = throwIO (ProviderReadFailed failure)
-        }
+-- | The read of the funds of the paying wallet is refused, the other reads are the chain's: the refusal is noted when it fires.
+refusingWallet :: IORef Bool -> SomeException -> RegistryRuntime -> RegistryRuntime
+refusingWallet fired failure runtime =
+    runtime{rtUtxosAt = \address -> if address == walletAddress then writeIORef fired True >> throwIO failure else rtUtxosAt runtime address}
+
+-- | The commands that read the wallet at their write, deploy included.
+writeOperations :: [String]
+writeOperations = "deploy" : operations
+
+limited :: SomeException
+limited = toException (ProviderReadFailed (rateLimited CallAddressUtxos))
 
 spec :: Spec
 spec = describe "#717 a provider that refuses a read before anything is submitted ends the command as node-unavailable" $ do
-    describe "M1: a read refused because of the request limit is said in plain words" $
+    describe "M1: a read refused because of the request limit is said in plain words" $ do
         forM_ operations $ \operation -> do
             it (operation <> ": the acquisition of the session") $
                 overProvider (AcquiringFails (AcquisitionReadFailure (rateLimited CallAssetInfo))) operation >>= \ran -> endsNodeUnavailable ran >> saysLimit ran
@@ -298,19 +307,36 @@ spec = describe "#717 a provider that refuses a read before anything is submitte
                 ranCode ran `shouldBe` exitCodeOf NodeUnavailable
                 screen `shouldSatisfy` any (("registry " <> operation <> " node-unavailable (") `isPrefixOf`)
                 screen `shouldSatisfy` any (\l -> "reason: " `isPrefixOf` l && limitWords `isInfixOf` l)
-            it (operation <> " at the write: the wallet and the node, at the first read") $
-                atWrite operation (refuseAll (rateLimited CallAddressUtxos)) >>= \ran -> endsNodeUnavailable ran >> saysLimit ran
+        forM_ writeOperations $ \operation ->
+            it (operation <> " at the write: the first read of the wallet") $ do
+                fired <- newIORef False
+                ran <- atWrite operation (refusingWallet fired limited)
+                readIORef fired `shouldReturn` True
+                endsNodeUnavailable ran >> saysLimit ran
     describe "M2: an acquisition that fails because the network differs or the point is not supported" $
-        forM_ operations $ \operation ->
-            forM_ [("the network differs", wrongNetwork), ("the point is not supported", unsupportedPoint)] $ \(label, failure) ->
+        forM_ [("the network differs", wrongNetwork), ("the point is not supported", unsupportedPoint)] $ \(label, failure) -> do
+            forM_ operations $ \operation ->
                 it (operation <> ": " <> label) $
                     overProvider (AcquiringFails failure) operation >>= \ran -> endsNodeUnavailable ran >> doesNotSayLimit ran
+            forM_ writeOperations $ \operation ->
+                it (operation <> " at the write: the session of the first read of the wallet cannot be acquired, " <> label) $ do
+                    fired <- newIORef False
+                    ran <- atWrite operation (refusingWallet fired (toException (ProviderNotAcquired failure)))
+                    readIORef fired `shouldReturn` True
+                    endsNodeUnavailable ran >> doesNotSayLimit ran
     describe "M3a: the reference outputs that are read after the mint record" $
         forM_ operations $ \operation -> do
             it (operation <> ": the provider fails at its backend") $
                 overOutputs (toException (ProviderReadFailed unreachable)) operation >>= endsNodeUnavailable
             it (operation <> " at the write: the reference outputs of the deployment") $
                 atWrite operation (\runtime -> runtime{rtOutputs = \_ -> throwIO (ProviderReadFailed unreachable)}) >>= endsNodeUnavailable
+    describe "the first read of the wallet at the write, the provider failing at its backend" $
+        forM_ writeOperations $ \operation ->
+            it operation $ do
+                fired <- newIORef False
+                ran <- atWrite operation (refusingWallet fired (toException (ProviderReadFailed unreachable)))
+                readIORef fired `shouldReturn` True
+                endsNodeUnavailable ran
     describe "M3b: advance, the acquisition of the session for the history of the writer" $ do
         it "the provider fails at its backend" $
             advanceAcquiring (AcquisitionReadFailure unreachable) >>= endsNodeUnavailable
@@ -321,10 +347,16 @@ spec = describe "#717 a provider that refuses a read before anything is submitte
         it "the point is not supported" $
             advanceAcquiring unsupportedPoint >>= endsNodeUnavailable
     describe "M3c: register, the read of the wallet and of the checkpoint address" $ do
-        it "the wallet read is refused by the provider's request limit" $
-            atWrite "register" (\runtime -> runtime{rtUtxosAt = \_ -> throwIO (ProviderReadFailed (rateLimited CallAddressUtxos))}) >>= \ran -> endsNodeUnavailable ran >> saysLimit ran
-        it "only the checkpoint address read is refused" $
-            atWrite "register" (\runtime -> runtime{rtUtxosAt = \address -> if address == walletAddress then rtUtxosAt runtime address else throwIO (ProviderReadFailed unreachable)}) >>= endsNodeUnavailable
+        it "the wallet read is refused by the provider's request limit, the checkpoint address being readable" $ do
+            fired <- newIORef False
+            ran <- atWrite "register" (refusingWallet fired limited)
+            readIORef fired `shouldReturn` True
+            endsNodeUnavailable ran >> saysLimit ran
+        it "the checkpoint address read is refused, the wallet being readable" $ do
+            fired <- newIORef False
+            ran <- atWrite "register" (\runtime -> runtime{rtUtxosAt = \address -> if address == walletAddress then rtUtxosAt runtime address else writeIORef fired True >> throwIO (ProviderReadFailed unreachable)})
+            readIORef fired `shouldReturn` True
+            endsNodeUnavailable ran
     describe "other failures keep their class" $ do
         forM_ operations $ \operation -> do
             it (operation <> ": an output the chain does not hold is a client refusal that never speaks of a request limit") $ do
@@ -340,34 +372,44 @@ spec = describe "#717 a provider that refuses a read before anything is submitte
                 endsNodeUnavailable ran
                 doesNotSayLimit ran
                 ranSaid ran `shouldSatisfy` ("connection refused" `isInfixOf`)
+            it (operation <> ": a backend failure whose text only mentions the limit is said as it is") $ do
+                ran <- overProvider (SessionRefuses (BackendReadFailure "the asset RateLimited is not served")) operation
+                endsNodeUnavailable ran
+                doesNotSayLimit ran
     describe "a stop after a transaction of the run was sent is never node-unavailable" $
-        forM_ [("the network differs", toException wrongNetwork), ("the request limit", toException (ProviderReadFailed (rateLimited CallAddressUtxos)))] $ \(label, failure) -> do
+        forM_ [("the network differs", toException (ProviderNotAcquired wrongNetwork)), ("the request limit", limited), ("the provider fails at its backend", toException (ProviderReadFailed unreachable))] $ \(label, failure) -> do
             it ("deploy, " <> label <> " after a step settled: a client refusal") $
                 withSystemTempDirectory "refusal-deploy-after" $ \directory -> do
                     blueprintPath <- getEnv "KERI_ATTESTED_BLUEPRINT"
-                    chainRef <- newIORefChain
+                    chainRef <- newIORef ((newChain walletOutputs){chainParameters = pricedParameters})
                     settled <- newIORef False
+                    fired <- newIORef False
                     let base = chainRuntime noFaults chainRef
                         runtime =
                             base
-                                { rtUtxosAt = \address -> readIORef settled >>= \gone -> if gone then throwIO failure else rtUtxosAt base address
+                                { rtUtxosAt = \address -> readIORef settled >>= \gone -> if gone then writeIORef fired True >> throwIO failure else rtUtxosAt base address
                                 , rtSettle = \name tx -> settleByScript (rtTransactions base) name tx <* writeIORef settled True
                                 }
                         writer _ _ _ _ _ body = body DeployRun{deployStaged = False, deployReconciled = Null, deployRuntime = runtime, deployPayer = walletAddress}
                     (code, out, _) <- withCurrentDirectory directory (runCaptured (runRegistryDeployWith writer (settingsIn blueprintPath directory)))
+                    -- the send happened and the refusal fired after it
+                    readIORef settled `shouldReturn` True
+                    readIORef fired `shouldReturn` True
                     code `shouldBe` exitCodeOf ClientRefusal
                     receiptField "outcome" out `shouldBe` Just "client-refusal"
             it ("register, " <> label <> " after the premint was signed and sent: a client refusal") $ do
                 world <- newWorld 1_000
                 withSetup world $ \setup -> do
                     countBefore <- length <$> accepted world
+                    fired <- newIORef False
                     let base = runtimeOf noFaults world
                         afterPremint = (> countBefore) . length <$> accepted world
-                        runtime = base{rtUtxosAt = \address -> afterPremint >>= \gone -> if gone then throwIO failure else rtUtxosAt base address}
+                        runtime = base{rtUtxosAt = \address -> afterPremint >>= \gone -> if gone then writeIORef fired True >> throwIO failure else rtUtxosAt base address}
                         opener _ use = use (runtime, walletAddress)
                         settings = (setupRegister setup){rgSigner = SignerKeyFile testKeyFile}
                     (code, out, _) <- withCurrentDirectory (setupDirectory setup) (runCaptured (runRegistryRegisterWith (worldResolver world) (scriptedWriter opener) settings))
+                    -- the premint was sent and the refusal fired after it
+                    (> countBefore) . length <$> accepted world `shouldReturn` True
+                    readIORef fired `shouldReturn` True
                     code `shouldBe` exitCodeOf ClientRefusal
                     receiptField "outcome" out `shouldBe` Just "client-refusal"
-  where
-    newIORefChain = newIORef ((newChain walletOutputs){chainParameters = pricedParameters})

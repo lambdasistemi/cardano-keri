@@ -78,7 +78,7 @@ async function selftest(fresh, page) {
   await mutate('withdrawal does not name the destination', '({ ref: e.ref, date: e.datum.date, destination })', "({ ref: e.ref, date: e.datum.date, destination: '' })", 'c');
   await mutate('burn authorized by the publication evidence', 'k => evBurnVerifies(ev, k, withdrawalOf(e, destination))', 'k => evVerifies(ev, k, e.datum)', 'd');
   await mutate('roster not checked', 'if (new Set(keys).size !== keys.length) return REFUSALS.duplicateKey;', '', 'e');
-  await mutate('donation not checked', 'if (bu.donation !== Math.floor(e.deposit / 2)) return REFUSALS.donationNotHalf;', '', 'f');
+  await mutate('donation not checked', 'if (BigInt(bu.donation) !== halfOf(e.deposit)) return REFUSALS.donationNotHalf;', '', 'f');
   await mutate('token kept accepted', 'if (!bu.tokenBurned) return REFUSALS.tokenKept;', '', 'g');
   await mutate('board step changes the view', "return r.ok ? { ok: { board: r.ok, view: world.view } } : r;", "return r.ok ? { ok: { board: r.ok, view: [] } } : r;", 'h');
 }

@@ -6,7 +6,7 @@
 use aiken/collection/list
 use cardano_keri/checkpoint/message.{next_key_digest}
 use cardano_keri/checkpoint/threshold.{
-  Threshold, Unweighted, Weight, Weighted, evaluate,
+  Fraction, Group, Threshold, Unweighted, Weight, Weighted, evaluate,
 }
 
 /// What the previous establishment committed to (Lean `Predecessor`). The
@@ -54,33 +54,122 @@ pub type Tip {
 // Thresholds
 // ---------------------------------------------------------
 
-/// Every individual weight at most one (the keripy ceiling, Lean
+/// The fractions a weight carries: its own, or a group's outer one and then its members'.
+fn fractions(weight: Weight) -> List<Fraction> {
+  when weight is {
+    Weight { num, den } -> [Fraction { num, den }]
+    Group { outer, members } -> [outer, ..members]
+  }
+}
+
+/// The weight a clause counts at the top level (Lean `Weight.outer`): a key's own, a group's outer one.
+fn outer_of(weight: Weight) -> Fraction {
+  when weight is {
+    Weight { num, den } -> Fraction { num, den }
+    Group { outer, .. } -> outer
+  }
+}
+
+/// The key positions a weight consumes (Lean `Weight.width`): one for a key, one per member of a group.
+fn weight_width(weight: Weight) -> Int {
+  when weight is {
+    Weight { .. } -> 1
+    Group { members, .. } -> list.length(members)
+  }
+}
+
+/// The key positions the clauses consume (Lean `Threshold.width` of a weighted rule).
+fn width(clauses: List<List<Weight>>) -> Int {
+  list.foldl(
+    clauses,
+    0,
+    fn(clause, total) {
+      list.foldl(clause, total, fn(weight, sum) { sum + weight_width(weight) })
+    },
+  )
+}
+
+/// Whether the fractions total at least one, exactly (Lean `sumAtLeastOne`: `Fraction.add` from zero, then
+/// `Fraction.atLeastOne`).
+fn sum_at_least_one(fractions: List<Fraction>) -> Bool {
+  let (num, den) = list.foldl(
+    fractions,
+    (0, 1),
+    fn(f, total) {
+      let (n, d) = total
+      (n * f.den + f.num * d, d * f.den)
+    },
+  )
+  den > 0 && num >= den
+}
+
+/// A group can earn its outer weight only when its members total at least one; a key always can (Lean
+/// `Weight.earnable`).
+fn earnable(weight: Weight) -> Bool {
+  when weight is {
+    Weight { .. } -> True
+    Group { members, .. } -> sum_at_least_one(members)
+  }
+}
+
+/// The admission of one clause, which no signer touches (Lean `clauseAdmitted`): every group of it can earn its outer
+/// weight, then the clause's top-level weights, a group counted by its outer weight, total at least one. A clause with
+/// no weight, a group with no member and a fraction with a zero denominator fail one of these two totals, so Lean's
+/// separate `Weight.wellFormed` and non-empty tests add nothing here.
+fn clause_admitted(clause: List<Weight>) -> Bool {
+  list.all(clause, earnable) && sum_at_least_one(list.map(clause, outer_of))
+}
+
+/// A weighted rule is admitted when it has a clause and each clause is admitted; a count is admitted here (its range
+/// is tested against the keys where it is satisfied). Lean `Threshold.admitted`.
+pub fn admitted(threshold: Threshold) -> Bool {
+  when threshold is {
+    Unweighted(_) -> True
+    Weighted(clauses) ->
+      !list.is_empty(clauses) && list.all(clauses, clause_admitted)
+  }
+}
+
+/// Every individual weight at most one, a group's outer weight and each of its members alike (the keripy ceiling, Lean
 /// `Threshold.weightsAtMostOne`). A count has no weights.
-fn weights_at_most_one(threshold: Threshold) -> Bool {
+pub fn weights_at_most_one(threshold: Threshold) -> Bool {
   when threshold is {
     Unweighted(_) -> True
     Weighted(clauses) ->
       list.all(
         clauses,
-        fn(clause) { list.all(clause, fn(w) { w.num <= w.den }) },
+        fn(clause) {
+          list.all(
+            clause,
+            fn(weight) { list.all(fractions(weight), fn(f) { f.num <= f.den }) },
+          )
+        },
       )
   }
 }
 
-/// Every denominator of a declared rule positive (Lean
+/// Every denominator of a declared rule positive, a group's outer weight and each of its members alike (Lean
 /// `Threshold.positiveDenominators`).
-fn positive_denominators(threshold: Threshold) -> Bool {
+pub fn positive_denominators(threshold: Threshold) -> Bool {
   when threshold is {
     Unweighted(_) -> True
     Weighted(clauses) ->
-      list.all(clauses, fn(clause) { list.all(clause, fn(w) { w.den > 0 }) })
+      list.all(
+        clauses,
+        fn(clause) {
+          list.all(
+            clause,
+            fn(weight) { list.all(fractions(weight), fn(f) { f.den > 0 }) },
+          )
+        },
+      )
   }
 }
 
-/// Lean `Threshold.satisfied`: a count of at least one is met by that many
-/// signers (a count of zero is never satisfied, #596); a weighted
-/// rule needs a nonempty list of nonempty clauses with positive denominators
-/// that partition the keys, each clause summing to at least one.
+/// Lean `Threshold.satisfied`: a count of at least one is met by that many signers (a count of zero is never
+/// satisfied); a weighted rule is satisfied when it is admitted and `evaluate` finds its signers authorizing it
+/// (clauses that partition exactly the keys, each clause's signed contributions totalling at least one). `evaluate`
+/// alone is not enough: it does not refuse a rule whose group cannot earn its outer weight.
 pub fn satisfied(
   threshold: Threshold,
   key_count: Int,
@@ -89,45 +178,17 @@ pub fn satisfied(
   when threshold is {
     Unweighted(m) ->
       m >= 1 && m <= key_count && evaluate(threshold, key_count, signed)
-    Weighted(clauses) ->
-      !list.is_empty(clauses) && list.all(
-        clauses,
-        fn(clause) {
-          !list.is_empty(clause) && list.all(clause, fn(w) { w.den > 0 })
-        },
-      ) && list.foldl(
-        clauses,
-        0,
-        fn(clause, width) { width + list.length(clause) },
-      ) == key_count && evaluate(threshold, key_count, signed)
+    Weighted(_) -> admitted(threshold) && evaluate(threshold, key_count, signed)
   }
 }
 
-/// Whether the weights of one clause total at least one, exactly (Lean
-/// `sumAtLeastOne` over `Fraction.add` from zero).
-fn clause_total_at_least_one(clause: List<Weight>) -> Bool {
-  let (num, den) = list.foldl(
-    clause,
-    (0, 1),
-    fn(w, total) {
-      let (n, d) = total
-      (n * w.den + w.num * d, d * w.den)
-    },
-  )
-  den > 0 && num >= den
-}
-
-/// A declared next rule fits the next keys it declares (Lean
-/// `Threshold.fitsNextKeys`, #595): its width is at most the key count and a
-/// weighted rule is a nonempty list of clauses each totalling at least one. A
-/// count of zero over no keys (abandonment) fits.
-fn fits_next_keys(threshold: Threshold, key_count: Int) -> Bool {
+/// A declared next rule fits the next keys it declares (Lean `Threshold.fitsNextKeys`): its width, a group counting
+/// its members, is at most the key count, and a weighted rule is admitted. A count of zero over no keys (abandonment)
+/// fits.
+pub fn fits_next_keys(threshold: Threshold, key_count: Int) -> Bool {
   when threshold is {
     Unweighted(m) -> m >= 0 && m <= key_count
-    Weighted(clauses) ->
-      list.foldl(clauses, 0, fn(clause, width) { width + list.length(clause) }) <= key_count && !list.is_empty(
-        clauses,
-      ) && list.all(clauses, clause_total_at_least_one)
+    Weighted(clauses) -> width(clauses) <= key_count && admitted(threshold)
   }
 }
 

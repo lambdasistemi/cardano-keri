@@ -178,9 +178,13 @@ afterwards.
     leading zeros, spaces and signs are part of the signed text: the refusal states both the decimal digits of the integer and the bytes
     of the longest threshold text as signed.
 
-    A booking refused for the units it would declare stops before it is submitted, but after the hash-proof premint it needs has
-    settled: the premint's fee is spent and its proof output stays with the controller, and the refusal says so. A refusal of the
-    command before the premint (for example, an identity already registered) spends nothing. The conviction of a rival rotation reads
+    A booking refused for the units it would declare is refused before it is submitted. The receipt of a refused `ckeri registry register`
+    says which of its earlier transactions settled and which were only staged: the fields of the certificates (`certificate-N-transaction`,
+    `certificate-N-output`, `certificate-N-fee`, `certificate-N-evaluated-units`), of the premint (`premint-transaction`, `premint-fee`,
+    `proof-output`, `premint-evaluated-units`) stand at the top of the receipt for the transactions that settled, and under its `expected`
+    field for those that were only staged. The cost of the booking and of the advance grows with the anchor of the event, so an event
+    whose anchor is longer than about 1,100 bytes is refused by cost at the booking: the limit is measured and stated on the
+    [costs page](chunk-certificate-costs.md#what-the-binding-cost-limits), not a rule of the model. The conviction of a rival rotation reads
     the same denominator with the same reader; it has not been run whole at these sizes, so no limit is stated for it (an estimate
     from the cost of its reader alone puts it near 15 million of the 16.5 million units of memory at the largest size).
 

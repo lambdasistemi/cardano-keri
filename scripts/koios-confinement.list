@@ -115,7 +115,7 @@ waiting|offchain/registry-commands/Cardano/KERI/Deployment/Registry/Provider.hs|
 
 waiting|offchain/registry-commands/Cardano/KERI/Deployment/Registry/Write.hs|opens the instance beside Singular's write context; waits on Singular 857 (a session over a node connection, https://github.com/lambdasistemi/singular/issues/857): until it exists the command opens its provider session through Koios, named here
 >                 , deployRuntime = (openedRuntime koios){rtSettle = leaveThrough wc counter}
->         fields <- body (isJust (wcStaged wc)) koios ((openedRuntime koios){rtSettle = leaveThrough wc counter}) payer
+>         fields <- body (isJust (wcStaged wc)) koios ((openedRuntime koios){rtStaged = isJust (wcStaged wc), rtSettle = leaveThrough wc counter}) payer
 >         koios <- either (failWith ClientRefusal . renderKoiosStartFailure) pure started
 >         koios <- either (failWith ClientRefusal . renderKoiosStartFailure) pure started
 >         started <- openKoios (stagedSoFar wc) (koiosAccessOf provider opened)

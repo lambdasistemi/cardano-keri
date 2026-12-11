@@ -22,6 +22,7 @@ import Cardano.KERI.AID.Release (ReleaseIdentity (..))
 import Cardano.KERI.CLI (Instructions (..), runInstructionsWith)
 import Cardano.KERI.Deployment.AdvanceAttestationScripts (AdvanceAttestation (..))
 import Cardano.KERI.Deployment.KEL (InceptionExport (..), StreamEvent (..), parseInceptionExport, replayJointExport, streamEvents)
+import Cardano.KERI.Deployment.Registry (RegistryScripts (..))
 import Cardano.KERI.Deployment.Registry.Advance (AdvanceRequest (..), Advanced (..), WriterMissing (..), advanceRegistration)
 import Cardano.KERI.Deployment.Registry.Chain (RegistryRuntime (..), deriveRecordedDeployment, txInOfReference)
 import Cardano.KERI.Deployment.Registry.Command.Common (RegistryResolver)
@@ -60,7 +61,8 @@ import Cardano.KERI.Deployment.RegistryReadbackSpec (
 import Cardano.KERI.Deployment.RegistrySingularFold (foldedOrFail)
 import Cardano.KERI.Deployment.RegistryTokenFixture (trapResolver)
 import Cardano.KERI.Deployment.RegistryTransactionsSpec (producedBy)
-import Cardano.KERI.Deployment.Script (ScriptArtifact (..), loadBlueprint)
+import Cardano.KERI.Deployment.Script (Observers (..), ScriptArtifact (..), loadBlueprint)
+import Cardano.KERI.Deployment.Script qualified as Script
 import Cardano.KERI.Deployment.TransactionRuntime (renderTransactionId)
 import Cardano.KERI.TestSupport.Capture (capturing)
 import Cardano.Ledger.Api.Tx (bodyTxL)
@@ -595,6 +597,7 @@ withFiles w use = do
                 , recordState = ScriptReference (OutputReference (BS.replicate 32 0x63) 0) (rlStatePolicy (riRelease identity))
                 , recordAttestation = reference 0x64
                 , recordHashProof = reference 0x65
+                , recordChunkCertificate = ScriptReference (OutputReference (BS.replicate 32 0x6c) 0) . Script.scriptHashBytes . artifactScriptHash <$> observerChunkCertificate (scriptsObservers (deploymentScripts registry))
                 , recordCheckpoint = ScriptReference (OutputReference (BS.replicate 32 0x66) 0) (riCheckpointValidator identity)
                 , recordFactPolicy = ScriptReference (OutputReference (BS.replicate 32 0x6a) 0) . scriptHashBytes . artifactScriptHash . attestationFact <$> deploymentPolicies registry
                 , recordChangePolicy = ScriptReference (OutputReference (BS.replicate 32 0x6b) 0) . scriptHashBytes . artifactScriptHash . attestationChange <$> deploymentPolicies registry

@@ -29,6 +29,7 @@ data-files:
   deployment-test/fixtures/koios-recorded/*.json
   deployment-test/fixtures/registry-v1/*.json
   deployment-test/fixtures/spelling-exports.sha256
+  test/keri-fixtures/fixtures/*.icp
   test/keri-fixtures/fixtures/*.json
 
 common warnings
@@ -67,6 +68,7 @@ library
     Cardano.KERI.AID.Application
     Cardano.KERI.AID.Application.StateTemplate
     Cardano.KERI.AID.Blake3.Checkpoint
+    Cardano.KERI.AID.Blake3.Chunks
     Cardano.KERI.AID.Cage.Sign
     Cardano.KERI.AID.Cage.Types
     Cardano.KERI.AID.Checkpoint.Advance
@@ -234,6 +236,7 @@ library registry-builders
     Cardano.KERI.Deployment.Registry.Request
     Cardano.KERI.Deployment.Registry.Return
     Cardano.KERI.Deployment.Registry.Transaction.Balance
+    Cardano.KERI.Deployment.Registry.Transaction.Certificate
     Cardano.KERI.Deployment.Registry.Transaction.Checkpoint
     Cardano.KERI.Deployment.Registry.Transaction.Deploy
     Cardano.KERI.Deployment.Registry.Transaction.Register
@@ -495,6 +498,7 @@ test-suite deployment-tests
     Cardano.KERI.Deployment.AttestationBoundarySpec
     Cardano.KERI.Deployment.AttestedRegistrySpec
     Cardano.KERI.Deployment.BountyEntitlementSpec
+    Cardano.KERI.Deployment.ChunkCertificateDeploymentSpec
     Cardano.KERI.Deployment.KelFixtures
     Cardano.KERI.Deployment.KELSpec
     Cardano.KERI.Deployment.KoiosReadsSpec
@@ -517,6 +521,7 @@ test-suite deployment-tests
     Cardano.KERI.Deployment.RegistryBookingEvaluationSpec
     Cardano.KERI.Deployment.RegistryBookingShapeSpec
     Cardano.KERI.Deployment.RegistryBudgetSpec
+    Cardano.KERI.Deployment.RegistryChunkCertificateSpec
     Cardano.KERI.Deployment.RegistryCollateralSpec
     Cardano.KERI.Deployment.RegistryCommandDumpSpec
     Cardano.KERI.Deployment.RegistryCommandLineBuiltSpec
@@ -746,6 +751,7 @@ test-suite unit-tests
   other-modules:
     Cardano.KERI.AID.ApplicationSpec
     Cardano.KERI.AID.Blake3.CheckpointSpec
+    Cardano.KERI.AID.Blake3.ChunksSpec
     Cardano.KERI.AID.Cage.MpfProofMirrorSpec
     Cardano.KERI.AID.Cage.SignSpec
     Cardano.KERI.AID.Cage.TypesSpec
@@ -762,6 +768,7 @@ test-suite unit-tests
     Cardano.KERI.AID.Checkpoint.DepositVectors
     Cardano.KERI.AID.Checkpoint.EnforcementSpec
     Cardano.KERI.AID.Checkpoint.EntitlementSpec
+    Cardano.KERI.AID.Checkpoint.EventBoundSpec
     Cardano.KERI.AID.Checkpoint.EventDecoderCountsSpec
     Cardano.KERI.AID.Checkpoint.FixtureLoader
     Cardano.KERI.AID.Checkpoint.FreezeBondSpec
@@ -778,6 +785,7 @@ test-suite unit-tests
     Cardano.KERI.AID.Checkpoint.Keri68OracleSpec
     Cardano.KERI.AID.Checkpoint.MessageSpec
     Cardano.KERI.AID.Checkpoint.NineFieldDatumSpec
+    Cardano.KERI.AID.Checkpoint.PaddedEvent
     Cardano.KERI.AID.Checkpoint.RegistrationFixturesSpec
     Cardano.KERI.AID.Checkpoint.RegistrationSpec
     Cardano.KERI.AID.Checkpoint.ThresholdSpec
@@ -820,6 +828,17 @@ executable gen-checkpoint-vectors
   default-language: GHC2021
   hs-source-dirs:   app
   main-is:          GenCheckpointVectors.hs
+  build-depends:
+    , base
+    , bytestring
+    , cardano-keri
+    , memory        >=0.18 && <0.19
+
+executable gen-multi-chunk-vectors
+  import:           warnings
+  default-language: GHC2021
+  hs-source-dirs:   app
+  main-is:          GenMultiChunkVectors.hs
   build-depends:
     , base
     , bytestring
@@ -967,7 +986,7 @@ test-suite e2e-tests
 
   type:             exitcode-stdio-1.0
   default-language: GHC2021
-  hs-source-dirs:   e2e
+  hs-source-dirs:   e2e deployment-test
   main-is:          e2e-main.hs
   autogen-modules:  Paths_cardano_keri
   other-modules:
@@ -981,6 +1000,7 @@ test-suite e2e-tests
     Cardano.KERI.AID.E2E.Rejection
     Cardano.KERI.AID.E2E.Script
     Cardano.KERI.AID.E2E.Wire
+    Cardano.KERI.Deployment.KelFixtures
     Cardano.Node.Client.Balance
     CheckpointE2ESpec
     CheckpointTxBuilder

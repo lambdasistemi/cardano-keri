@@ -13,6 +13,7 @@ use aiken/collection/list
 use aiken/crypto.{verify_ed25519_signature}
 use aiken/primitive/bytearray
 use cardano_keri/checkpoint/datum.{KeyStateView}
+use cardano_keri/checkpoint/event_bound.{max_event_size}
 use cardano_keri/checkpoint/event_decoder.{anchor_after}
 use cardano_keri/checkpoint/message.{
   AdvanceError, AdvanceInvalid, AdvanceValid, RevealedSuccessorSigners,
@@ -72,7 +73,7 @@ fn event_binding_holds(
 ) -> Bool {
   let raw = e.event_bytes
   let size = bytearray.length(raw)
-  if size < 1 || size > 1024 {
+  if size < 1 || size > max_event_size {
     False
   } else {
     let said = builtin.slice_bytearray(40, 44, raw)

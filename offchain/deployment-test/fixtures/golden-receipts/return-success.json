@@ -6,10 +6,10 @@
         "outcome": "success",
         "refund-address": "addr_test1vqg3zyg3zyg3zyg3zyg3zyg3zyg3zyg3zyg3zyg3zyg3zygxrcya6",
         "refund-lovelace": "1010000000",
-        "refund-output": "f44014239bd6475442aa0893a8044c302e5fea562f7eb40a2dc7afe4539e4e81#0",
+        "refund-output": "79c40feaa279be9a5f5d45e8b34a58c90146a4eb6dd1419c5e185cad07e3e495#0",
         "return-fee": "371201",
-        "return-request": "33f6940b84be6d16609ca24edb3d3e979d74310d90513d3d5af949617ebaa1e3#0",
-        "return-transaction": "f44014239bd6475442aa0893a8044c302e5fea562f7eb40a2dc7afe4539e4e81",
+        "return-request": "dbb0c4db86b18ee8283498f7319a66bbe285739f302a4e751c0ac95735e0b58b#0",
+        "return-transaction": "79c40feaa279be9a5f5d45e8b34a58c90146a4eb6dd1419c5e185cad07e3e495",
         "tip-lovelace": "500000",
         "validity-interval-ms": "1800010095000..1800010100000",
         "validity-interval-slots": "10095..10100"

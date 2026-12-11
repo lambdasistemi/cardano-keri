@@ -117,6 +117,7 @@ koiosRegistryRuntime parts = do
             , rtValidityEnd = partWindow parts
             , rtFunding = singularFundingRules
             , rtProviderDown = providerDown
+            , rtStaged = False
             , rtSettle = \_ _ -> leavesThroughTheWrite ()
             }
 

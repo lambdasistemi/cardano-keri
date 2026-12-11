@@ -607,10 +607,10 @@ registryDeployJourney timing startedAt socket lsq ltxs = do
     dbg ("ckeri registry deploy stderr:\n" <> err)
     unless (code == ExitSuccess) $
         fail ("ckeri registry deploy failed: " <> show code)
-    -- every transaction the command made carries a finite end: the nine identities of Singular's receipt, the bodies Singular saved under them, and
+    -- every transaction the command made carries a finite end: the ten identities of Singular's receipt, the bodies Singular saved under them, and
     -- the validity upper bound each body states (the check refuses a missing, mismatched or unbounded one: see 'validityControls')
     ends <- deploymentValidityEnds (scratch </> "state") out
-    dbg ("the nine validity ends: " <> show ends)
+    dbg ("the ten validity ends: " <> show ends)
     listing <- sort <$> Dir.listDirectory workDir
     decoysAfter <- directoryTree (workDir </> "deploy")
     unless (decoysAfter == decoysBefore) $
@@ -809,7 +809,7 @@ registryDeployJourney timing startedAt socket lsq ltxs = do
 -- The installed commands book and fold
 -- ---------------------------------------------------------------------
 
-{- | The finite validity ends of the nine transactions of a deployment, from the receipt the command printed (one JSON document, the identities
+{- | The finite validity ends of the ten transactions of a deployment, from the receipt the command printed (one JSON document, the identities
 of its transactions) and the bodies Singular saved under those identities in the journal below the state root: each body must decode, be
 the transaction its identity names, and state a validity upper bound.
 -}
@@ -826,7 +826,7 @@ deploymentValidityEnds stateRoot out = do
         pure (identity, tx)
     either fail pure (validityEnds bodies)
 
--- | The nine distinct identities the receipt of a successful deployment names.
+-- | The ten distinct identities the receipt of a successful deployment names: every publication, the chunk-certificate policy included.
 receiptTransactionIds :: String -> Either String [String]
 receiptTransactionIds out = do
     value <- Bifunctor.first ("the deployment's output is not one JSON document: " <>) (eitherDecodeStrict' (B8.pack out))
@@ -838,8 +838,8 @@ receiptTransactionIds out = do
     ids <- case KeyMap.lookup "transactions" receipt of
         Just (Array xs) -> traverse (\case String s -> Right (Text.unpack s); _ -> Left "a transaction identity is not text") (toList xs)
         _ -> Left "the receipt names no transactions"
-    unless (length ids == 9 && nub ids == ids && all (\i -> length i == 64 && all (`elem` ("0123456789abcdef" :: String)) i) ids) $
-        Left ("the receipt does not name nine distinct 64-hex identities: " <> show ids)
+    unless (length ids == 10 && nub ids == ids && all (\i -> length i == 64 && all (`elem` ("0123456789abcdef" :: String)) i) ids) $
+        Left ("the receipt does not name ten distinct 64-hex identities: " <> show ids)
     Right ids
 
 -- | A saved body: hexadecimal text of a complete transaction.
@@ -869,15 +869,15 @@ validityControls :: IO ()
 validityControls = do
     let identityOf tx = takeWhile (/= '#') (requestText (TxIn (txIdTx tx) (TxIx 0)))
         bounded slot = (mkBasicTx mkBasicTxBody :: ConwayTx) & bodyTxL . vldtTxBodyL .~ ValidityInterval SNothing (SJust (SlotNo slot))
-        good = [bounded n | n <- [1 .. 9]]
+        good = [bounded n | n <- [1 .. 10]]
         named = [(identityOf tx, tx) | tx <- good]
         refuses label = either (const (pure ())) (\_ -> fail ("the validity check accepted " <> label))
         receiptOf ids = "{\"outcome\":\"success\",\"transactions\":" <> show ids <> "}"
         sameIds = map fst named
-    unless (validityEnds named == Right [1 .. 9]) $ fail "the validity check refused nine bounded bodies"
-    unless (receiptTransactionIds (receiptOf sameIds) == Right sameIds) $ fail "the receipt check refused nine distinct identities"
-    refuses "a receipt of eight identities" (receiptTransactionIds (receiptOf (take 8 sameIds)))
-    refuses "a receipt of repeated identities" (receiptTransactionIds (receiptOf (take 8 sameIds <> [sameIds !! 7])))
+    unless (validityEnds named == Right [1 .. 10]) $ fail "the validity check refused ten bounded bodies"
+    unless (receiptTransactionIds (receiptOf sameIds) == Right sameIds) $ fail "the receipt check refused ten distinct identities"
+    refuses "a receipt of nine identities" (receiptTransactionIds (receiptOf (take 9 sameIds)))
+    refuses "a receipt of repeated identities" (receiptTransactionIds (receiptOf (take 9 sameIds <> [sameIds !! 8])))
     refuses "a receipt of a failure" (receiptTransactionIds ("{\"outcome\":\"partial\",\"transactions\":" <> show sameIds <> "}"))
     refuses "two JSON documents" (receiptTransactionIds (receiptOf sameIds <> receiptOf sameIds))
     refuses "a body under another identity" (validityEnds ((fst (named !! 1), bounded 1) : drop 1 named))

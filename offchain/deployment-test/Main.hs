@@ -4,6 +4,7 @@ import Cardano.KERI.Deployment.AdvanceAttestationBoundarySpec qualified as Advan
 import Cardano.KERI.Deployment.AttestationBoundarySpec qualified as AttestationBoundarySpec
 import Cardano.KERI.Deployment.AttestedRegistrySpec qualified as AttestedRegistrySpec
 import Cardano.KERI.Deployment.BountyEntitlementSpec qualified as BountyEntitlementSpec
+import Cardano.KERI.Deployment.ChunkCertificateDeploymentSpec qualified as ChunkCertificateDeploymentSpec
 import Cardano.KERI.Deployment.KELSpec qualified as KELSpec
 import Cardano.KERI.Deployment.KoiosReadsSpec qualified as KoiosReadsSpec
 import Cardano.KERI.Deployment.KoiosRegistryRuntimeSpec qualified as KoiosRegistryRuntimeSpec
@@ -18,6 +19,7 @@ import Cardano.KERI.Deployment.RegistryBookingCommandSpec qualified as RegistryB
 import Cardano.KERI.Deployment.RegistryBookingEvaluationSpec qualified as RegistryBookingEvaluationSpec
 import Cardano.KERI.Deployment.RegistryBookingShapeSpec qualified as RegistryBookingShapeSpec
 import Cardano.KERI.Deployment.RegistryBudgetSpec qualified as RegistryBudgetSpec
+import Cardano.KERI.Deployment.RegistryChunkCertificateSpec qualified as RegistryChunkCertificateSpec
 import Cardano.KERI.Deployment.RegistryCollateralSpec qualified as RegistryCollateralSpec
 import Cardano.KERI.Deployment.RegistryCommandDumpSpec qualified as RegistryCommandDumpSpec
 import Cardano.KERI.Deployment.RegistryCommandLineBuiltSpec qualified as RegistryCommandLineBuiltSpec
@@ -85,6 +87,7 @@ suite = hspec $ do
     RegistryAdvanceSelectionSpec.spec
     RegistryFoldDiscoverySpec.spec
     RegistryAdvanceSpec.spec
+    RegistryAdvanceSpec.boundSpec
     RegistryWriterEvidenceSpec.spec
     RegistryFilesSpec.spec
     RegistryProviderSpec.spec
@@ -97,6 +100,8 @@ suite = hspec $ do
     RegistryReturnSpec.spec
     RegistryReturnCommandSpec.spec
     RegistryShortDepositSpec.spec
+    RegistryShortDepositSpec.groupSpec
+    RegistryChunkCertificateSpec.spec
     RegistryRegisterSpec.spec
     RegistryRegisterStagesSpec.spec
     WalletHoldingSpec.spec
@@ -126,4 +131,5 @@ suite = hspec $ do
     ReadSettingsBuiltSpec.spec
     RegistryCommandLineBuiltSpec.spec
     ScriptAritySpec.spec
+    ChunkCertificateDeploymentSpec.spec
     TransactionRuntimeSpec.spec

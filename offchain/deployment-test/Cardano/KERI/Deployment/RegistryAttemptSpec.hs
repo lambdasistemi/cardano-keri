@@ -136,6 +136,9 @@ spec = describe "#351 how far a signed transaction got" $ around_ withinOneMinut
                         RegisterRefused _ -> (0, Nothing)
                         RegisterRefusedAfterPremint{} -> (1, Nothing)
                         RegisterStoppedAfterPremint{} -> (1, Nothing)
+                        RegisterAfterCertificates{} -> (0, Nothing)
+                        RegisterStepEvaluationRefused{} -> (0, Nothing)
+                        RegisterStepStopped{} -> (0, Nothing)
                 case stop of
                     Just (NodeFailed _) -> (label, landed, zeroLine `elem` said) `shouldBe` (label, base + premints, premints == 0)
                     other -> expectationFailure (show label <> ": " <> show other)

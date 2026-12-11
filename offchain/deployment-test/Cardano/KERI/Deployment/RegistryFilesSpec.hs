@@ -51,6 +51,7 @@ recordOf n =
         , recordState = script 0x30 2
         , recordAttestation = script 0x40 3
         , recordHashProof = script 0x50 4
+        , recordChunkCertificate = Nothing
         , recordCheckpoint = script 0x60 5
         , recordFactPolicy = Nothing
         , recordChangePolicy = Nothing

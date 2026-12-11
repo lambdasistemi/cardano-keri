@@ -36,11 +36,13 @@ import Cardano.KERI.AID.Checkpoint.FixtureLoader (
     textField,
     verkeyRaw,
  )
+import Cardano.KERI.AID.Checkpoint.PaddedEvent (padAnchor)
 import Cardano.KERI.AID.Checkpoint.Registration (
     DeploymentContext (..),
     InceptionError (..),
     RegistrationError (..),
     RegistrationEvidence (..),
+    eventBinding,
     proofTokenName,
     qb64WitnessVerkey,
     registrationDepositFloor,
@@ -297,6 +299,18 @@ positives =
             \fx -> withCase fx "reg_witnessed" $ \c ->
                 (runReg c, runReg c)
                     `shouldBe` (Right (), Right ())
+        it "binds the honest inception stretched to every size up to the 2,048-byte bound" $ \fx ->
+            withCase fx "reg_witnessed" $ \c ->
+                mapM_
+                    ( \size ->
+                        eventBinding (rcDatum c) (spellingOfView (rcDatum c)) (rcEvidence c){reEventBytes = padAnchor size (rcRaw c)}
+                            `shouldBe` Right ()
+                    )
+                    [1025, 1500, 2048]
+        it "refuses the honest inception stretched to 2,049 bytes" $ \fx ->
+            withCase fx "reg_witnessed" $ \c ->
+                eventBinding (rcDatum c) (spellingOfView (rcDatum c)) (rcEvidence c){reEventBytes = padAnchor 2049 (rcRaw c)}
+                    `shouldBe` Left R6EventNotCanonical
         it "deposit boundary: exactly min_ada + d_reg passes" $
             \fx -> withCase fx "reg_witnessed" $ \c ->
                 regPred

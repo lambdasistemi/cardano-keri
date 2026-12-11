@@ -327,11 +327,11 @@ spec = describe "#559 the booking transaction of interface v3" $ do
             tx <- built (mintHashProof pricedParameters registry (walletOf 0x10) export interval)
             let hashProofPolicy = PolicyID (artifactScriptHash (observerHashProof (scriptsObservers (deploymentScripts registry))))
             case redeemerOf tx hashProofPolicy of
-                Just (PLC.Constr 0 [PLC.B event, PLC.B raw]) -> do
+                Just (PLC.Constr 0 [PLC.B event, PLC.B raw, PLC.List []]) -> do
                     event `shouldBe` reEventBytes (inceptionEvidence export)
                     signedNext `BS.isInfixOf` event `shouldBe` True
                     raw `shouldBe` cdCesrAid (inceptionDatum export)
-                other -> fail ("the premint redeemer is not the two-field opening: " <> show other)
+                other -> fail ("the premint redeemer is not the opening with no claimed chunk values: " <> show other)
         it "carries the literal signed event in the booking's Issue redeemer, at the output position of the request" $ do
             s <- scenarioOf grouped
             let registry = scRegistry s
@@ -560,7 +560,7 @@ shapeTests shapes = do
         redeemerOf (scBooking s) (applicationPolicyId registry)
             `shouldBe` Just (PLC.List [actionData (BookRegistration position) | (position, _, _) <- claims])
         redeemerOf (scBooking s) hashProofPolicy
-            `shouldBe` Just (PLC.Constr 0 [PLC.B "", PLC.B ""])
+            `shouldBe` Just (PLC.Constr 0 [PLC.B "", PLC.B "", PLC.List []])
     it "pays the approvals with the requests, the attestations to an output of their own and the rest to change that holds lovelace alone, and no output holds a hash proof" $ do
         s <- scenarioOf shapes
         let registry = scRegistry s

@@ -316,6 +316,7 @@ runtimeOfUnder faults world readRef =
         , rtValidityEnd = pure EndNotSet
         , rtFunding = singularFundingRules
         , rtProviderDown = providerDown
+        , rtStaged = False
         , rtSettle = settleByScript transactions
         }
   where

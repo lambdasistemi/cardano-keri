@@ -994,8 +994,9 @@ spec = describe "#351 deploying a registry" $ do
             reachable <- reachableScripts attested (Just 1)
             sizes <- measuredPublications (reachableScriptsOf reachable)
             gateRefuses publicationCeiling sizes `shouldBe` []
-            let Just jointProgram = lookup "joint change policy" (reachableScriptsOf reachable)
-                Just current = lookup "joint change policy" sizes
+            jointProgram <- maybe (fail "no joint change policy among the reachable scripts") pure (lookup "joint change policy" (reachableScriptsOf reachable))
+            current <- maybe (fail "no joint change policy among the measured publications") pure (lookup "joint change policy" sizes)
+            let
                 -- the program grown until its signed publication is one byte inside the margin
                 grow bytes = jointProgram <> SBS.pack (replicate bytes 0)
                 inside = fromInteger (publicationCeiling - toInteger current) + 1

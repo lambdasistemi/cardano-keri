@@ -20,6 +20,10 @@ use hash_proof.{HashProofRedeemer}
 const policy: PolicyId =
   #"4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a"
 
+/// The certificate policy the premint is applied to: the single-chunk path never reads it.
+const certificate_policy: PolicyId =
+  #"5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c"
+
 // ---------------------------------------------------------------------
 // ~300 B class — the committed keripy honest_2key icp (393 B)
 // ---------------------------------------------------------------------
@@ -31,7 +35,11 @@ const honest2_aid: ByteArray =
   #"82c7ebac162d209cdc4e98bd76774ad09ee3ad4983abc4936e71b699653ad3e5"
 
 const honest2_redeemer: HashProofRedeemer =
-  HashProofRedeemer { input_bytes: honest2_bytes, cesr_aid: honest2_aid }
+  HashProofRedeemer {
+    input_bytes: honest2_bytes,
+    cesr_aid: honest2_aid,
+    values: [],
+  }
 
 // ---------------------------------------------------------------------
 // GEDA-scale vector (966 B: the 393 B event with a filler anchor)
@@ -45,7 +53,7 @@ const geda_aid: ByteArray =
   #"230d9db9fd848037ef9ce740977cb627dff132b1fc5ed7cc7f6171cc5dea1254"
 
 const geda_redeemer: HashProofRedeemer =
-  HashProofRedeemer { input_bytes: geda_bytes, cesr_aid: geda_aid }
+  HashProofRedeemer { input_bytes: geda_bytes, cesr_aid: geda_aid, values: [] }
 
 // ---------------------------------------------------------------------
 // 1024 B single-chunk boundary (the same construction)
@@ -59,7 +67,11 @@ const boundary_aid: ByteArray =
   #"c490fd0d864ce501815fb35d00db7a05a1ffde0e25eda45b9fea05eaf2b25fa5"
 
 const boundary_redeemer: HashProofRedeemer =
-  HashProofRedeemer { input_bytes: boundary_bytes, cesr_aid: boundary_aid }
+  HashProofRedeemer {
+    input_bytes: boundary_bytes,
+    cesr_aid: boundary_aid,
+    values: [],
+  }
 
 // ---------------------------------------------------------------------
 // one honest mint transaction per size tier (consts: construction not
@@ -90,17 +102,27 @@ const tx_1024: Transaction =
 // honest_2key, 393 B: 7 compressed blake3 blocks + the H2a span checks +
 // the H3 blake2b name recomputation.
 test measure_hash_proof_mint_393b() {
-  hash_proof.hash_proof.mint(honest2_redeemer, policy, tx_393)
+  hash_proof.hash_proof.mint(
+    certificate_policy,
+    honest2_redeemer,
+    policy,
+    tx_393,
+  )
 }
 
 // GEDA-scale, 966 B: 16 compressed blocks.
 test measure_hash_proof_mint_966b() {
-  hash_proof.hash_proof.mint(geda_redeemer, policy, tx_966)
+  hash_proof.hash_proof.mint(certificate_policy, geda_redeemer, policy, tx_966)
 }
 
 // 1024 B single-chunk boundary: 16 compressed blocks over the full chunk —
 // the top of the H1 tier (spike #88: the blake3 core alone measured
 // 54.3% cpu / 71.7% mem of the mainnet budget here).
 test measure_hash_proof_mint_1024b() {
-  hash_proof.hash_proof.mint(boundary_redeemer, policy, tx_1024)
+  hash_proof.hash_proof.mint(
+    certificate_policy,
+    boundary_redeemer,
+    policy,
+    tx_1024,
+  )
 }

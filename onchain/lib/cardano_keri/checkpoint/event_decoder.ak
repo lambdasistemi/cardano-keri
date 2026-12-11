@@ -17,6 +17,7 @@
 
 use aiken/builtin
 use aiken/primitive/bytearray
+use cardano_keri/checkpoint/event_bound.{max_event_size}
 
 pub type EventVariant {
   VariantIcp
@@ -24,7 +25,7 @@ pub type EventVariant {
 }
 
 pub type EventDecodeError {
-  /// The length is not in 1 to 1,024.
+  /// The length is not in 1 to 2,048.
   ErrLengthBound
   /// The version string is not `KERI10JSON`, six hexadecimal digits and `_`.
   ErrVersionPrefix
@@ -603,7 +604,7 @@ fn blank(raw: ByteArray, start: Int) -> ByteArray {
 /// Decode one establishment event from its exact signed bytes.
 pub fn decode_establishment_event(raw: ByteArray) -> EventDecodeVerdict {
   let length = bytearray.length(raw)
-  if length < 1 || length > 1024 {
+  if length < 1 || length > max_event_size {
     DecodeErr(ErrLengthBound)
   } else if !has_at(raw, 0, "{\"v\":\"KERI10JSON") || !hex_run(raw, 16, 6) || !has_at(
     raw,

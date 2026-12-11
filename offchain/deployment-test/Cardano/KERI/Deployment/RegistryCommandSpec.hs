@@ -133,7 +133,7 @@ spec = describe "#351 ckeri registry deploy" $ do
                 chain <- readIORef chainRef
                 let landedIds = reverse (map (T.unpack . renderTransactionId . transactionId) (chainAccepted chain))
                 -- each landed id is reported, with its step, in the order it landed
-                receiptList "steps" out `shouldBe` Just (map renderStep attestedSteps)
+                receiptList "steps" out `shouldBe` Just (map renderStep currentSteps)
                 receiptList "transactions" out `shouldBe` Just landedIds
                 out `shouldSatisfy` (not . ("credential" `isInfixOf`))
                 err `shouldSatisfy` ("not for mainnet" `isInfixOf`)
@@ -162,7 +162,7 @@ spec = describe "#351 ckeri registry deploy" $ do
                     chain <- readIORef chainRef
                     pure (outcome, out, chainAccepted chain)
                 -- the precondition: the deployment succeeded and produced every one of its transactions
-                completed (outcome, _, landed) = outcome == Left ExitSuccess && length landed == length attestedSteps
+                completed (outcome, _, landed) = outcome == Left ExitSuccess && length landed == length currentSteps
             forM_ [True, False] $ \preRegistered -> do
                 ran@(_, out, landed) <- deploying preRegistered noFaults
                 completed ran `shouldBe` True
@@ -277,7 +277,7 @@ spec = describe "#351 ckeri registry deploy" $ do
                 -- the refused fourth transaction is the one more submission, and none follows it
                 chainSubmissions chain `shouldBe` 4
                 -- the write's own classification of a definite ledger rejection, as Singular's submit core words it, for the step that was refused
-                out `shouldSatisfy` ((renderStep (attestedSteps !! 3) <> " refused by the node") `isInfixOf`)
+                out `shouldSatisfy` ((renderStep (currentSteps !! 3) <> " refused by the node") `isInfixOf`)
                 listDirectory directory `shouldBe'` []
 
     describe "what a stopped deployment tells" $ do
@@ -308,11 +308,11 @@ spec = describe "#351 ckeri registry deploy" $ do
                 outcome `shouldBe` (Left (exitCodeOf ClientRefusal) :: Either ExitCode ())
                 chain <- readIORef chainRef
                 let landedIds = reverse (map (T.unpack . renderTransactionId . transactionId) (chainAccepted chain))
-                length landedIds `shouldBe` (length attestedSteps - 1)
+                length landedIds `shouldBe` (length currentSteps - 1)
                 out `shouldSatisfy` (("seed-spent: the registry's seed " <> concat (replicate 32 "a3") <> "#4 was spent before the genesis") `isInfixOf`)
                 sequence_
                     [ out `shouldSatisfy` (("landed: " <> renderStep step <> " " <> txid) `isInfixOf`)
-                    | (step, txid) <- zip attestedSteps landedIds
+                    | (step, txid) <- zip currentSteps landedIds
                     ]
                 out `shouldSatisfy` ("not landed: create-registry" `isInfixOf`)
                 listDirectory directory `shouldBe'` []
@@ -333,3 +333,9 @@ treeOf root = do
                 pure (entry : below)
             )
             entries
+
+{- | The steps of a deployment from the current blueprint: the attested generation's, with the publication of the chunk-certificate
+policy after the proof policy's.
+-}
+currentSteps :: [Step]
+currentSteps = withChunkCertificate attestedSteps

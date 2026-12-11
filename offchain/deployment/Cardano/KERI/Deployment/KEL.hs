@@ -36,8 +36,10 @@ import Cardano.KERI.AID.Checkpoint.Datum (
  )
 import Cardano.KERI.AID.Checkpoint.EventDecoder (
     DecodedEstablishmentEvent (..),
+    EventDecodeError (ErrLengthBound),
     EventVariant (..),
     decodeEstablishmentEvent,
+    maxEventSize,
  )
 import Cardano.KERI.AID.Checkpoint.InceptionPrefix (
     PrefixKind,
@@ -264,6 +266,7 @@ parseRotationExport stream = do
     when (BS.null afterInception) $
         Left "KEL export has no rotation after inception"
     (raw, attachments, trailing) <- splitMessage afterInception
+    unless (BS.length raw <= maxEventSize) $ Left (rotationLengthRefusal raw)
     unless (BS.all isAsciiWhitespace trailing) $
         Left "KEL export has unsupported messages after the first rotation"
     event <- eitherDecodeStrict' raw
@@ -610,6 +613,8 @@ jointStep bound old event = do
 rotationState :: KeyStateView -> ByteString -> Either RotationRefusal (KeyStateView, RotationEvent)
 rotationState old raw = do
     let malformed = first RotationMalformed
+    -- the on-chain advance refuses a rotation over the bound: so does the planning, before any move is built
+    unless (BS.length raw <= maxEventSize) $ Left (RotationMalformed (rotationLengthRefusal raw))
     rotation <- malformed (eitherDecodeStrict' raw)
     let sequenceNumber = rotationSequence rotation
     unless (cdNativeSn old < sequenceNumber) $ Left (RotationNotLater (cdNativeSn old) sequenceNumber)
@@ -695,3 +700,8 @@ installedDigests = \case
             let sn = headerSequence header
             pure (digest, sn)
         pure ((inceptionDigest inception, 0) : later)
+
+-- | What a rotation over the size bound of an establishment event is refused with: the length error the decoders give an inception, and the sizes.
+rotationLengthRefusal :: ByteString -> String
+rotationLengthRefusal raw =
+    show ErrLengthBound <> ": the rotation is " <> show (BS.length raw) <> " bytes, over the bound of " <> show maxEventSize

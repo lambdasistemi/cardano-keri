@@ -200,6 +200,20 @@ gen-advance-vectors:
 check-advance-vectors: gen-advance-vectors
     git diff --exit-code onchain/lib/cardano_keri/checkpoint/advance_vectors.ak
 
+# Regenerate the committed Aiken vectors of the chunk certificates, the multi-chunk
+# premint and the 2,048-byte event bound (#706) from the two committed public
+# inceptions via GenMultiChunkVectors.hs. OFFLINE. The Haskell BLAKE3 chunk values,
+# tree roots, certificate names and event decoder are the source of truth.
+gen-multi-chunk-vectors:
+    mkdir -p onchain/lib/cardano_keri/checkpoint
+    cd offchain && nix develop --quiet --no-write-lock-file -c bash -c 'cabal update --project-file=cabal.project.devshell && cabal run -v0 -O0 --project-file=cabal.project.devshell gen-multi-chunk-vectors -- test/keri-fixtures/fixtures ../onchain/lib/cardano_keri/checkpoint/multi_chunk_vectors.ak'
+    cd onchain && nix shell github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#aiken --command aiken fmt lib/cardano_keri/checkpoint/multi_chunk_vectors.ak
+
+# Drift check: regenerate the multi-chunk vectors and fail if the committed copy
+# diverges from a fresh regenerate.
+check-multi-chunk-vectors: gen-multi-chunk-vectors
+    git diff --exit-code onchain/lib/cardano_keri/checkpoint/multi_chunk_vectors.ak
+
 # Regenerate the isolated #116 freeze-bond parity vectors from the Haskell
 # model. The generator is the sole source of wire bytes, role constants,
 # parameter verdicts, and raw deadline-boundary verdicts.
@@ -582,7 +596,7 @@ ci-onchain: format-check-onchain check-onchain measure-enforcement measure-hash-
 ci-blake3: compiler-check-blake3 format-check-blake3 check-blake3
 
 # Offchain CI gate (mirrors the Offchain + Dev shell jobs)
-ci-offchain: build-offchain unit deployment-unit query-algebra-check backend-check check-keripy-admission check-ckeri-cli check-register-acceptance check-advance-acceptance check-close-acceptance hlint format-check-offchain devshell-offchain check-checkpoint-vectors check-enforcement-vectors check-registration-vectors check-advance-vectors check-freeze-bond-vectors check-freeze-vectors check-deposit-vectors check-migration-types-vectors check-bounty-commitment-vectors check-bounty-entitlement-vectors check-grammar-regeneration check-lean-traceability check-blaster-identity-consistency check-version-remnant-sweep
+ci-offchain: build-offchain unit deployment-unit query-algebra-check backend-check check-keripy-admission check-ckeri-cli check-register-acceptance check-advance-acceptance check-close-acceptance hlint format-check-offchain devshell-offchain check-checkpoint-vectors check-enforcement-vectors check-registration-vectors check-advance-vectors check-multi-chunk-vectors check-freeze-bond-vectors check-freeze-vectors check-deposit-vectors check-migration-types-vectors check-bounty-commitment-vectors check-bounty-entitlement-vectors check-grammar-regeneration check-lean-traceability check-blaster-identity-consistency check-version-remnant-sweep
 
 # #259: shared flake-lock guard — declared/locked reconciliation, justfile +
 # workflow invocation guarding, and caller parity (INV-259-PARITY: required

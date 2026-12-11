@@ -57,6 +57,7 @@ import Test.Hspec (
     it,
     runIO,
     shouldBe,
+    shouldNotBe,
  )
 import Text.Read (readMaybe)
 
@@ -90,13 +91,20 @@ spec = describe "Enforcement - convict over the keripy fixtures" $ do
                     bindEnforcementEvidence aid wire `shouldBe` Right decoded
                 )
 
-        it "EE0: rejects empty and over-1024-byte signature targets" $
+        it "EE0: rejects empty and over-2048-byte signature targets" $
             withBuilt (wireSetup fork "rot_conflict" "rot_conflict_sigs" Nothing) $
                 \(aid, wire, _) -> do
                     bindEnforcementEvidence aid wire{eneEventBytes = ""}
                         `shouldBe` Left EE0EventBytesLength
-                    bindEnforcementEvidence aid wire{eneEventBytes = BS.replicate 1025 0}
+                    bindEnforcementEvidence aid wire{eneEventBytes = BS.replicate 2049 0}
                         `shouldBe` Left EE0EventBytesLength
+                    -- sizes up to the bound pass the size check: the bytes are not an event, so the binder stops later
+                    mapM_
+                        ( \size ->
+                            bindEnforcementEvidence aid wire{eneEventBytes = BS.replicate size 0}
+                                `shouldNotBe` Left EE0EventBytesLength
+                        )
+                        [1025, 2048]
 
         it "EE1-EE9: rejects each misdirected scalar/list offset axis in order" $
             withBuilt (wireSetup fork "rot_conflict" "rot_conflict_sigs" Nothing) $

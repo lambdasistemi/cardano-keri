@@ -368,7 +368,8 @@ evaluationSpec = describe "an evaluation that refuses a booking on a provider" $
                     base
                         { rtTransactions =
                             (rtTransactions base)
-                                { trEvaluate = fmap (Map.map (const (Left (UnknownTxIn missing)))) . trEvaluate (rtTransactions base)
+                                { -- the premint is evaluated too: only the booking, the transaction of several purposes, is refused
+                                  trEvaluate = fmap (\answer -> if Map.size answer > 1 then Map.map (const (Left (UnknownTxIn missing))) answer else answer) . trEvaluate (rtTransactions base)
                                 }
                         }
             wired <- wireWith plainHooks refusing' (casePayer c)

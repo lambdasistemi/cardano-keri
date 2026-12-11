@@ -14,6 +14,7 @@ use aiken/collection/list
 use aiken/crypto.{verify_ed25519_signature}
 use aiken/primitive/bytearray
 use cardano_keri/checkpoint/datum.{KeyStateView}
+use cardano_keri/checkpoint/event_bound.{max_event_size}
 use cardano_keri/checkpoint/event_decoder.{anchor_after}
 use cardano_keri/checkpoint/message.{next_key_digest, qb64_aid, qb64_verkey}
 use cardano_keri/checkpoint/qualified.{digest_payload}
@@ -115,7 +116,7 @@ pub fn bind_enforcement_evidence(
 ) -> EnforcementBindingVerdict {
   let raw = evidence.event_bytes
   let size = bytearray.length(raw)
-  if size < 1 || size > 1024 {
+  if size < 1 || size > max_event_size {
     EnforcementBindingInvalid(EE0EventBytesLength)
   } else {
     let at_t = lit_end(

@@ -58,6 +58,7 @@ import Cardano.KERI.AID.Checkpoint.Datum (
     blake2b_256,
     keyStateInceptionWellFormed,
  )
+import Cardano.KERI.AID.Checkpoint.EventDecoder (maxEventSize)
 import Cardano.KERI.AID.Checkpoint.EventScan (anchorAfter)
 import Cardano.KERI.AID.Checkpoint.Threshold (
     Threshold (..),
@@ -290,7 +291,7 @@ eventBinding ::
     RegistrationEvidence ->
     Either RegistrationError ()
 eventBinding d q e
-    | size < 1 || size > 1024 = Left R6EventNotCanonical
+    | size < 1 || size > maxEventSize = Left R6EventNotCanonical
     | isNothing (digestPayload said) = Left R6EventNotCanonical
     | otherwise = case afterSequence >>= \start -> spelledFrom raw start ",\"kt\":" (cdCurThreshold d) middle (cdNextThreshold d) beforeToad (cdToad d) afterToad of
         Nothing -> Left R6EventNotCanonical

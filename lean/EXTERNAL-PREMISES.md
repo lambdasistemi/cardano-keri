@@ -277,6 +277,34 @@ the same public decoders. The simulator interprets prefix codes and
 digests from finite public read tables. Its historical traces use synthetic
 transferable basic identifiers.
 
+The model puts no size limit on the signed inception: `decodeEvidence` and
+`deriveIdentifier` are functions of the event bytes alone. The implementation
+does. A registration, a booking, an advance and an enforcement refuse an event
+above 2,048 bytes (two BLAKE3 chunks) with the length error. This bound is a
+technical limit of the transaction budget, not a rule of the model: an
+inception above it is registrable by no deployed program, and raising the bound
+changes no theorem. The earlier bound, 1,024 bytes (one chunk), is replaced.
+
+An event over 1,024 bytes has its BLAKE3 digest computed as a tree of
+1,024-byte chunks, one chunk per transaction. A transaction that computes a
+chunk's chaining value mints one certificate token whose asset name is
+`blake2b_256(index ‖ chunk ‖ value)`, the index as eight big-endian bytes and
+the value as the 32 bytes just computed; the certificate policy mints nothing
+else and permits every burn. The premint cuts the digest preimage into chunks
+itself and requires, for each chunk, a certificate for (index, chunk, claimed
+value) in a reference input or burned in its own transaction, and the digest
+combined from the claimed values to equal the event's own digest. A forged
+certificate needs two different (index, chunk, value) triples with one
+BLAKE2b-256 name: a collision. That is the collision-freedom premise of the
+finite-encoding and collision-freedom row of the table above, extended by name to the names of certificate
+tokens. The certificates are public chain data any role can read, so nothing
+passes between roles off chain.
+
+The booking and advance bindings of an event cost memory in proportion to the length of its anchor, about 14,150 per byte
+measured, against a limit of 17.5 million per transaction. An event whose anchor is longer than about 1,100 bytes is
+therefore refused by cost at booking and advance, below the size bound. This is a measured limit of the implementation, not a
+rule of the model; `docs/architecture/chunk-certificate-costs.md` gives the numbers and the command that prints them.
+
 After the fold, the reader decodes the kind from the AID of the delivered datum.
 [keripy 1.3.5 prefix classes](https://github.com/WebOfTrust/keripy/blob/95c1ba6ccb7abe07428494a7843224daddb1af6a/src/keri/core/coring.py#L610-L683)
 and [inception checks](https://github.com/WebOfTrust/keripy/blob/95c1ba6ccb7abe07428494a7843224daddb1af6a/src/keri/core/serdering.py#L1564-L1610).

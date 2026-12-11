@@ -294,6 +294,7 @@ chainRuntimeWith parameters faults chainRef =
         , rtValidityEnd = pure EndNotSet
         , rtFunding = singularFundingRules
         , rtProviderDown = providerDown
+        , rtStaged = False
         , rtSettle = settleByScript transactions
         }
   where
@@ -852,10 +853,22 @@ spec = describe "#351 deploying a registry" $ do
                 record = deployedRecord result
                 OutputReference templateTx _ = recordTemplate record
             riSeed identity `shouldBe` OutputReference templateTx 1
-            map landedStep (deployedLanded result) `shouldBe` attestedSteps
+            map landedStep (deployedLanded result) `shouldBe` stepsFor blueprint
             protected <- either fail pure (deriveAttestedRegistryScripts stateTemplate terms (riSeed identity) blueprint)
             reference <- maybe (fail "missing change policy reference") pure (recordChangePolicy record)
             carriesProgram (chainOutputs chain) reference (attestationChange (attestedPolicies protected)) `shouldBe` True
+        it "publishes the chunk-certificate policy and the proof policy as reference scripts, each in a transaction within the limit" $ do
+            (blueprint, chainRef, result) <- deployProtected
+            chain <- readIORef chainRef
+            protected <- either fail pure (deriveAttestedRegistryScripts stateTemplate testTerms{registryMaxEquivocators = Just 1} (riSeed (deployedIdentity result)) blueprint)
+            let record = deployedRecord result
+                observers = scriptsObservers (attestedScripts protected)
+            certificateReference <- maybe (fail "the record names no chunk-certificate policy") pure (recordChunkCertificate record)
+            certificate <- maybe (fail "the blueprint derives no chunk-certificate policy") pure (observerChunkCertificate observers)
+            carriesProgram (chainOutputs chain) certificateReference certificate `shouldBe` True
+            carriesProgram (chainOutputs chain) (recordHashProof record) (observerHashProof observers) `shouldBe` True
+            signed <- traverse (either (fail . show) pure . signWithPaymentKey paymentKeyEnvelope) (chainAccepted chain)
+            [tx ^. sizeTxF | tx <- signed, tx ^. sizeTxF > 16_384] `shouldBe` []
         it "commits the chosen bound to the inline datum at genesis" $ do
             (_, chainRef, result) <- deployProtected
             chain <- readIORef chainRef

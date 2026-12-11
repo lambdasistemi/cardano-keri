@@ -21,6 +21,10 @@ use hash_proof.{HashProofRedeemer}
 const policy: PolicyId =
   #"4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a"
 
+/// The certificate policy the premint is applied to: the single-chunk path never reads it.
+const certificate_policy: PolicyId =
+  #"5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c"
+
 // ---------------------------------------------------------------------
 // honest_2key — committed keripy icp, 393 B tier (S1 bundle honest_2key.json)
 // ---------------------------------------------------------------------
@@ -35,7 +39,11 @@ const honest2_aid: ByteArray =
   #"82c7ebac162d209cdc4e98bd76774ad09ee3ad4983abc4936e71b699653ad3e5"
 
 const honest2_redeemer: HashProofRedeemer =
-  HashProofRedeemer { input_bytes: honest2_bytes, cesr_aid: honest2_aid }
+  HashProofRedeemer {
+    input_bytes: honest2_bytes,
+    cesr_aid: honest2_aid,
+    values: [],
+  }
 
 const honest2_name: ByteArray = proof_token_name(honest2_bytes, honest2_aid)
 
@@ -57,6 +65,7 @@ const witnessed_redeemer: HashProofRedeemer =
   HashProofRedeemer {
     input_bytes: vec.pos_witnessed_evidence.event_bytes,
     cesr_aid: vec.pos_witnessed_datum.cesr_aid,
+    values: [],
   }
 
 // ---------------------------------------------------------------------
@@ -73,7 +82,11 @@ const boundary_aid: ByteArray =
   #"c490fd0d864ce501815fb35d00db7a05a1ffde0e25eda45b9fea05eaf2b25fa5"
 
 const boundary_redeemer: HashProofRedeemer =
-  HashProofRedeemer { input_bytes: boundary_bytes, cesr_aid: boundary_aid }
+  HashProofRedeemer {
+    input_bytes: boundary_bytes,
+    cesr_aid: boundary_aid,
+    values: [],
+  }
 
 const boundary_name: ByteArray = proof_token_name(boundary_bytes, boundary_aid)
 
@@ -100,7 +113,11 @@ const oversize_aid: ByteArray =
   #"21a25250788d904f32fa7fcfc594c244a2202757d02ae3cd53a662dd2a8973cf"
 
 const oversize_redeemer: HashProofRedeemer =
-  HashProofRedeemer { input_bytes: oversize_bytes, cesr_aid: oversize_aid }
+  HashProofRedeemer {
+    input_bytes: oversize_bytes,
+    cesr_aid: oversize_aid,
+    values: [],
+  }
 
 // ---------------------------------------------------------------------
 // helpers
@@ -115,7 +132,7 @@ fn mint_only(name: ByteArray, qty: Int) -> Transaction {
 /// Redeemer content is ignored on the burn branch; an all-zero one keeps
 /// that claim honest in every burn test.
 const burn_redeemer: HashProofRedeemer =
-  HashProofRedeemer { input_bytes: #"", cesr_aid: #"" }
+  HashProofRedeemer { input_bytes: #"", cesr_aid: #"", values: [] }
 
 // ---------------------------------------------------------------------
 // honest mints (H1-H3) — the three size tiers
@@ -123,6 +140,7 @@ const burn_redeemer: HashProofRedeemer =
 
 test accept_mint_honest_2key_393b() {
   hash_proof.hash_proof.mint(
+    certificate_policy,
     honest2_redeemer,
     policy,
     mint_only(honest2_name, 1),
@@ -134,6 +152,7 @@ test accept_mint_honest_2key_393b() {
 /// composes with the S5 R5 lookup.
 test accept_mint_reg_witnessed_533b() {
   hash_proof.hash_proof.mint(
+    certificate_policy,
     witnessed_redeemer,
     policy,
     mint_only(vec.witnessed_proof_name, 1),
@@ -142,6 +161,7 @@ test accept_mint_reg_witnessed_533b() {
 
 test accept_mint_boundary_1024b() {
   hash_proof.hash_proof.mint(
+    certificate_policy,
     boundary_redeemer,
     policy,
     mint_only(boundary_name, 1),
@@ -153,14 +173,24 @@ test accept_mint_boundary_1024b() {
 // ---------------------------------------------------------------------
 
 test accept_burn_single() {
-  hash_proof.hash_proof.mint(burn_redeemer, policy, mint_only(honest2_name, -1))
+  hash_proof.hash_proof.mint(
+    certificate_policy,
+    burn_redeemer,
+    policy,
+    mint_only(honest2_name, -1),
+  )
 }
 
 /// Every entry strictly negative — batch burns are permitted.
 test accept_burn_batch() {
   let value = from_asset(policy, honest2_name, -1)
     |> merge(from_asset(policy, vec.witnessed_proof_name, -2))
-  hash_proof.hash_proof.mint(burn_redeemer, policy, mint_context([], [], value))
+  hash_proof.hash_proof.mint(
+    certificate_policy,
+    burn_redeemer,
+    policy,
+    mint_context([], [], value),
+  )
 }
 
 // ---------------------------------------------------------------------
@@ -169,6 +199,7 @@ test accept_burn_batch() {
 
 test reject_oversize_1271b() fail {
   hash_proof.hash_proof.mint(
+    certificate_policy,
     oversize_redeemer,
     policy,
     mint_only(proof_token_name(oversize_bytes, oversize_aid), 1),
@@ -181,6 +212,7 @@ test reject_short_aid() fail {
   let aid = bytearray.take(honest2_aid, 31)
   let redeemer = HashProofRedeemer { ..honest2_redeemer, cesr_aid: aid }
   hash_proof.hash_proof.mint(
+    certificate_policy,
     redeemer,
     policy,
     mint_only(proof_token_name(honest2_bytes, aid), 1),
@@ -192,6 +224,7 @@ test reject_long_aid() fail {
   let aid = bytearray.concat(honest2_aid, #"00")
   let redeemer = HashProofRedeemer { ..honest2_redeemer, cesr_aid: aid }
   hash_proof.hash_proof.mint(
+    certificate_policy,
     redeemer,
     policy,
     mint_only(proof_token_name(honest2_bytes, aid), 1),
@@ -209,6 +242,7 @@ test reject_wrong_aid() fail {
     cesr_aid: honest2_wrong_aid,
   }
   hash_proof.hash_proof.mint(
+    certificate_policy,
     redeemer,
     policy,
     mint_only(proof_token_name(honest2_bytes, honest2_wrong_aid), 1),
@@ -222,6 +256,7 @@ test reject_tampered_bytes() fail {
     input_bytes: honest2_tampered,
   }
   hash_proof.hash_proof.mint(
+    certificate_policy,
     redeemer,
     policy,
     mint_only(proof_token_name(honest2_tampered, honest2_aid), 1),
@@ -236,6 +271,7 @@ test reject_multi_name_mint() fail {
   let value = from_asset(policy, honest2_name, 1)
     |> merge(from_asset(policy, vec.witnessed_proof_name, 1))
   hash_proof.hash_proof.mint(
+    certificate_policy,
     honest2_redeemer,
     policy,
     mint_context([], [], value),
@@ -244,6 +280,7 @@ test reject_multi_name_mint() fail {
 
 test reject_extra_quantity() fail {
   hash_proof.hash_proof.mint(
+    certificate_policy,
     honest2_redeemer,
     policy,
     mint_only(honest2_name, 2),
@@ -253,6 +290,7 @@ test reject_extra_quantity() fail {
 /// Valid redeemer pair, but the minted name is another pair's name.
 test reject_crossed_pair_name() fail {
   hash_proof.hash_proof.mint(
+    certificate_policy,
     honest2_redeemer,
     policy,
     mint_only(vec.witnessed_proof_name, 1),
@@ -265,6 +303,7 @@ test reject_mint_with_extra_burn_entry() fail {
   let value = from_asset(policy, honest2_name, 1)
     |> merge(from_asset(policy, vec.witnessed_proof_name, -1))
   hash_proof.hash_proof.mint(
+    certificate_policy,
     honest2_redeemer,
     policy,
     mint_context([], [], value),
@@ -278,7 +317,12 @@ test reject_mint_with_extra_burn_entry() fail {
 test reject_burn_branch_positive() fail {
   let value = from_asset(policy, honest2_name, -1)
     |> merge(from_asset(policy, vec.witnessed_proof_name, 1))
-  hash_proof.hash_proof.mint(burn_redeemer, policy, mint_context([], [], value))
+  hash_proof.hash_proof.mint(
+    certificate_policy,
+    burn_redeemer,
+    policy,
+    mint_context([], [], value),
+  )
 }
 
 // ---------------------------------------------------------------------
@@ -287,9 +331,11 @@ test reject_burn_branch_positive() fail {
 
 test accept_mint_key_identifier() {
   hash_proof.hash_proof.mint(
+    certificate_policy,
     HashProofRedeemer {
       input_bytes: key_prefix_bytes,
       cesr_aid: key_prefix_aid,
+      values: [],
     },
     policy,
     mint_only(proof_token_name(key_prefix_bytes, key_prefix_aid), 1),
@@ -299,7 +345,12 @@ test accept_mint_key_identifier() {
 /// The same event under the digest of the identifier of another: the payload must be the key's.
 test reject_key_identifier_digest_payload() fail {
   hash_proof.hash_proof.mint(
-    HashProofRedeemer { input_bytes: key_prefix_bytes, cesr_aid: honest2_aid },
+    certificate_policy,
+    HashProofRedeemer {
+      input_bytes: key_prefix_bytes,
+      cesr_aid: honest2_aid,
+      values: [],
+    },
     policy,
     mint_only(proof_token_name(key_prefix_bytes, honest2_aid), 1),
   )
@@ -308,7 +359,8 @@ test reject_key_identifier_digest_payload() fail {
 test reject_bytes_that_are_not_an_event() fail {
   let junk = "not an event"
   hash_proof.hash_proof.mint(
-    HashProofRedeemer { input_bytes: junk, cesr_aid: honest2_aid },
+    certificate_policy,
+    HashProofRedeemer { input_bytes: junk, cesr_aid: honest2_aid, values: [] },
     policy,
     mint_only(proof_token_name(junk, honest2_aid), 1),
   )
@@ -318,7 +370,8 @@ test reject_bytes_that_are_not_an_event() fail {
 test reject_rotation_event() fail {
   let rot = adv.pos_adv_wit_2key_evidence.event_bytes
   hash_proof.hash_proof.mint(
-    HashProofRedeemer { input_bytes: rot, cesr_aid: honest2_aid },
+    certificate_policy,
+    HashProofRedeemer { input_bytes: rot, cesr_aid: honest2_aid, values: [] },
     policy,
     mint_only(proof_token_name(rot, honest2_aid), 1),
   )
@@ -343,7 +396,12 @@ const b_key_aid: ByteArray =
 
 test accept_mint_b_key_identifier() {
   hash_proof.hash_proof.mint(
-    HashProofRedeemer { input_bytes: b_key_bytes, cesr_aid: b_key_aid },
+    certificate_policy,
+    HashProofRedeemer {
+      input_bytes: b_key_bytes,
+      cesr_aid: b_key_aid,
+      values: [],
+    },
     policy,
     mint_only(proof_token_name(b_key_bytes, b_key_aid), 1),
   )
@@ -352,9 +410,11 @@ test accept_mint_b_key_identifier() {
 /// The payload is the honest one and the digest is right over the dressed preimage; only the field is not closed.
 test reject_unclosed_identifier_field() fail {
   hash_proof.hash_proof.mint(
+    certificate_policy,
     HashProofRedeemer {
       input_bytes: unclosed_identifier_bytes,
       cesr_aid: honest2_aid,
+      values: [],
     },
     policy,
     mint_only(proof_token_name(unclosed_identifier_bytes, honest2_aid), 1),

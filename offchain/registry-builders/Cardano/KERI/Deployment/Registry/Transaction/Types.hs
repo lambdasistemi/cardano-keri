@@ -178,6 +178,12 @@ data RegistryTransactionError
       NotAnAttestedDeployment
     | -- | the move cannot be built from what it was given: the spent output holds no live checkpoint datum, the successor is none, or the evidence does not carry the fact
       CheckpointMoveRefused !String
+    | -- | a chunk of 0 bytes or of more than 1,024 bytes has no certificate: its length
+      ChunkOutOfBounds !Int
+    | -- | the deployment derives no chunk-certificate policy: an event over 1,024 bytes cannot be certified
+      NoChunkCertificatePolicy
+    | -- | the certificates given are not those the event needs, or an output given does not hold its certificate
+      CertificatesDoNotMatchTheEvent !String
     deriving stock (Eq, Show)
 
 applicationHash :: RegistryDeployment -> ScriptHash

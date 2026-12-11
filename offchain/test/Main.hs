@@ -2,6 +2,7 @@ module Main (main) where
 
 import Cardano.KERI.AID.ApplicationSpec qualified as ApplicationSpec
 import Cardano.KERI.AID.Blake3.CheckpointSpec qualified as CheckpointSpec
+import Cardano.KERI.AID.Blake3.ChunksSpec qualified as ChunksSpec
 import Cardano.KERI.AID.CESRSpec qualified as CESRSpec
 import Cardano.KERI.AID.Cage.MpfProofMirrorSpec qualified as MpfProofMirrorSpec
 import Cardano.KERI.AID.Cage.SignSpec qualified as SignSpec
@@ -16,6 +17,7 @@ import Cardano.KERI.AID.Checkpoint.DeployedGenerationSpec qualified as DeployedG
 import Cardano.KERI.AID.Checkpoint.DepositSpec qualified as DepositSpec
 import Cardano.KERI.AID.Checkpoint.EnforcementSpec qualified as EnforcementSpec
 import Cardano.KERI.AID.Checkpoint.EntitlementSpec qualified as EntitlementSpec
+import Cardano.KERI.AID.Checkpoint.EventBoundSpec qualified as EventBoundSpec
 import Cardano.KERI.AID.Checkpoint.EventDecoderCountsSpec qualified as EventDecoderCountsSpec
 import Cardano.KERI.AID.Checkpoint.FreezeBondSpec qualified as FreezeBondSpec
 import Cardano.KERI.AID.Checkpoint.FreezeSpec qualified as FreezeSpec
@@ -77,6 +79,8 @@ main = hspec $ do
     InvBindPrefixSpec.spec
     InvBindSpec.spec
     EventDecoderCountsSpec.spec
+    EventBoundSpec.spec
+    ChunksSpec.spec
     InvBindTopStringsSpec.spec
     FreezeBondSpec.spec
     FreezeSpec.spec

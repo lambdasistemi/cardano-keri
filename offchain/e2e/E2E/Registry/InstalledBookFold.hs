@@ -12,6 +12,7 @@ module E2E.Registry.InstalledBookFold (
     registryBookingJourney,
     registryExternalJourney,
     registryExternalAdvanceJourney,
+    registryGroupJourney,
     bookingSettlementsJourney,
     bookingRefusedWithoutAttestationJourney,
     spellingExportJourney,
@@ -32,6 +33,7 @@ import Cardano.KERI.AID.E2E.Rejection (refuseExpiry)
 import Cardano.KERI.AID.E2E.Script (loadBlueprint)
 import Cardano.KERI.AID.Release qualified as Rel
 import Cardano.KERI.Deployment.KEL (InceptionExport (..), RotationExport (..), parseInceptionExport, parseRotationExport)
+import Cardano.KERI.Deployment.KelFixtures qualified as KelFixtures
 import Cardano.KERI.Deployment.Koios.RegistryRuntime (KoiosOpened (..), openKoios, renderKoiosStartFailure)
 import Cardano.KERI.Deployment.RefusalAt (Verdict (..), purposeName, requireRefusedAt, verdictAt)
 import Cardano.KERI.Deployment.Registry (RegistryTerms (..), registryInitialFloor, registryMinimumDeposit)
@@ -53,10 +55,10 @@ import Cardano.Ledger.Address (Addr (..))
 import Cardano.Ledger.Alonzo.PParams (ppCostModelsL, ppMaxTxExUnitsL)
 import Cardano.Ledger.Alonzo.Scripts (AsIx (..), costModelsValid, getCostModelParams)
 import Cardano.Ledger.Alonzo.TxBody (scriptIntegrityHashTxBodyL)
-import Cardano.Ledger.Alonzo.TxWits (TxDats (..))
+import Cardano.Ledger.Alonzo.TxWits (Redeemers (..), TxDats (..))
 import Cardano.Ledger.Api.PParams (ppProtocolVersionL)
 import Cardano.Ledger.Api.Tx (txIdTx, witsTxL)
-import Cardano.Ledger.Api.Tx.Body (feeTxBodyL, mintTxBodyL, outputsTxBodyL, referenceInputsTxBodyL)
+import Cardano.Ledger.Api.Tx.Body (feeTxBodyL, inputsTxBodyL, mintTxBodyL, outputsTxBodyL, referenceInputsTxBodyL)
 import Cardano.Ledger.Api.Tx.Out (TxOut, addrTxOutL, coinTxOutL, referenceScriptTxOutL, valueTxOutL)
 import Cardano.Ledger.Api.Tx.Wits (addrTxWitsL, bootAddrTxWitsL, rdmrsTxWitsL)
 import Cardano.Ledger.BaseTypes (ProtVer (..), StrictMaybe (SJust), TxIx (..))
@@ -1580,6 +1582,119 @@ spellingExportJourney _startMs socket lsq ltxs = do
 -- ---------------------------------------------------------------------
 -- The largest denominators the 1,024-byte event cap admits, in whole transactions
 -- ---------------------------------------------------------------------
+
+{- | A 2-of-3 group with twelve witnesses registers through the installed commands, the external route signing every transaction: the
+inception is 1,050 bytes, two chunks, so the registration is two certificates, the premint and the booking, four bodies of one
+bundle. The group's events are made here from seeds the test holds, the signatures of its members and the receipts of its witnesses
+over the exact bytes; nothing of the chain is seeded. The fold delivers the checkpoint, the group rotates to its next keys and the
+rotation advances the checkpoint. The size and the declared units of every transaction of the journey are printed.
+-}
+registryGroupJourney :: Integer -> FilePath -> LSQChannel -> LTxSChannel -> IO ()
+registryGroupJourney _startMs socket lsq ltxs = do
+    setup <- externalSetup socket lsq ltxs
+    let icp = KelFixtures.inception (KelFixtures.Inception [1, 2, 3] (KelFixtures.Count 2) [4, 5, 6] (KelFixtures.Count 2) [20 .. 31] 9 [])
+        rot =
+            KelFixtures.rotation
+                KelFixtures.Rotation
+                    { KelFixtures.rotAid = KelFixtures.madeAid icp
+                    , KelFixtures.rotSn = 1
+                    , KelFixtures.rotPrior = KelFixtures.madeDigest icp
+                    , KelFixtures.rotKeys = [4, 5, 6]
+                    , KelFixtures.rotThreshold = KelFixtures.Count 2
+                    , KelFixtures.rotNext = [7, 8, 9]
+                    , KelFixtures.rotNextThreshold = KelFixtures.Count 2
+                    , KelFixtures.rotCuts = []
+                    , KelFixtures.rotAdds = []
+                    , KelFixtures.rotToad = 9
+                    , KelFixtures.rotSigners = [4, 5]
+                    , KelFixtures.rotWitnesses = [20 .. 31]
+                    }
+        exportBytes = KelFixtures.stream [icp, rot]
+        exportPath = setupScratch setup </> "group.cesr"
+        oversizedPath = setupScratch setup </> "group-oversized.cesr"
+        oversized = KelFixtures.inception (KelFixtures.Inception [1, 2, 3] (KelFixtures.Count 2) [4, 5, 6] (KelFixtures.Count 2) [20 .. 53] 9 [])
+    BS.writeFile exportPath exportBytes
+    BS.writeFile oversizedPath (KelFixtures.madeMessage oversized)
+    inception <- either fail pure (parseInceptionExport exportBytes)
+    unless (BS.length (reEventBytes (inceptionEvidence inception)) == 1_050) $
+        fail ("the group inception is not 1,050 bytes: " <> show (BS.length (reEventBytes (inceptionEvidence inception))))
+    let provider = setupProvider setup
+        env0 = setupEnv setup
+        step = setupStep setup
+        node = setupNode setup
+        files = setupFiles setup
+        registerArgs path = ["registry", "register"] <> node <> files <> ["--kli-export", path]
+        -- the folder is given nothing of the registerer: the registry's state token and the chain are all it has, and it finds the booked request itself
+        foldArgs = ["registry", "fold"] <> node <> files
+        advanceArgs = ["registry", "advance"] <> node <> files <> ["--aid", Text.unpack (inceptionAid inception), "--rotation-export", exportPath]
+        activeToken datum = do
+            outputs <- withinSecs 30 "query the checkpoint address" (queryUTxOs provider (roleAddress env0 Active))
+            case [held | held@(_, out) <- outputs, holdsCheckpointToken env0 datum out] of
+                [one] -> pure one
+                found -> fail ("the checkpoint address holds " <> show (length found) <> " outputs with the active token of that key state, not one")
+        measured label transactions =
+            forM_ (zip [1 :: Int ..] transactions) $ \(position, tx) -> do
+                let Redeemers redeemers = tx ^. witsTxL . rdmrsTxWitsL
+                    units = [(purposeName purpose, memory, steps) | (purpose, (_, ExUnits memory steps)) <- Map.toList redeemers]
+                    size = BSL.length (serialize (eraProtVerLow @ConwayEra) tx)
+                putStrLn ("measure: " <> label <> " transaction " <> show position <> ": " <> show size <> " bytes, declared " <> show units)
+    -- an event above the bound is refused before any transaction, with the length error, and nothing is spent. The invocation is the one of
+    -- the real registration (the signer's address and a bundle to stage in), so only the event's length differs from a run that stages;
+    -- that control is shown first: the same invocation over the group stages and exits 19, nothing sent
+    do
+        addressText <- either fail pure (testAddressText genesisAddr)
+        let signed path bundle = registerArgs path <> ["--wallet-address", addressText, "--bundle", bundle]
+            controlBundle = setupScratch setup </> "control.bundle"
+            refusedBundle = setupScratch setup </> "oversized.bundle"
+        before <- walletLovelace provider genesisAddr
+        (stagedCode, stagedOut, stagedErr) <- runRefused setup "staging" (signed exportPath controlBundle)
+        unless (stagedCode == ExitFailure 19) $ fail ("the control invocation does not stage: " <> show stagedCode <> " " <> stagedErr <> take 3000 stagedOut)
+        (code, refusedOut, err) <- runRefused setup "oversized" (signed oversizedPath refusedBundle)
+        -- the refusal is Singular's receipt on standard output (the class of its exit status), the reason in it
+        unless (code /= ExitSuccess && code /= ExitFailure 19 && "ErrLengthBound" `isInfixOf` (err <> refusedOut)) $
+            fail ("the event over 2,048 bytes is not refused with the length error: " <> show code <> " " <> err <> take 1500 refusedOut)
+        written <- Dir.doesFileExist refusedBundle
+        when written $ fail "the refusal of an event over 2,048 bytes staged a bundle"
+        after <- walletLovelace provider genesisAddr
+        unless (before == after) $ fail "the refusal of an event over 2,048 bytes spent lovelace"
+    -- before anything is booked the same fold has nothing to find, and says so: discovery names no request it was not given
+    do
+        addressText <- either fail pure (testAddressText genesisAddr)
+        (foldCode, foldOut, foldErr) <- runRefused setup "empty-fold" (foldArgs <> ["--wallet-address", addressText, "--bundle", setupScratch setup </> "empty-fold.bundle"])
+        unless (foldCode /= ExitSuccess && foldCode /= ExitFailure 19 && "nothing to fold" `isInfixOf` (foldErr <> foldOut)) $
+            fail ("the fold of an empty registry did not say there is nothing to fold: " <> show foldCode <> " " <> foldErr <> take 1500 foldOut)
+    registered <- step "registration of the 1,050-byte group, external" (registerArgs exportPath) (setupPayer setup)
+    unless (length registered == 4) $ fail ("the registration stages " <> show (length registered) <> " transactions, not two certificates, the premint and the booking")
+    measured "registration" registered
+    (ref, booking) <- bookedIn "registration of the 1,050-byte group" registered
+    unless (requestKey booking == checkpointKey env0 inception) $ fail "the booked request is not the group's identity"
+    folded <- step "fold of the 1,050-byte group, external, discovering the request itself" foldArgs (setupFolder setup)
+    -- the fold took the request the registration booked: discovery found it, and nothing named it
+    unless (any (\tx -> ref `Set.member` (tx ^. bodyTxL . inputsTxBodyL)) folded) $ fail "the fold did not spend the booked request"
+    measured "fold" folded
+    deliveredAt <- activeToken (inceptionDatum inception)
+    unless (inlineDatumOf (snd deliveredAt) == Just (requestInitialDatum booking)) $ fail "the delivered checkpoint does not carry the committed datum"
+    facts <- case extractDatum (snd deliveredAt) of
+        Just (V2 f) -> pure f
+        _ -> fail "the delivered checkpoint carries no version 2 datum"
+    (_, rotation) <-
+        either (fail . show) pure $
+            planAdvanceFor (Just 1) exportBytes [reEventBytes (inceptionEvidence inception)] (envOwner env0) deliveredAt
+    successorFacts <- requireJust "the checkpoint cannot be advanced by the group's rotation" (rotatedLive facts (rotationDatum rotation))
+    advanced <- step "advance of the 1,050-byte group by its rotation, external" advanceArgs (setupPayer setup)
+    unless (length advanced == 1) $ fail ("the advance stages " <> show (length advanced) <> " transactions, not one")
+    measured "advance" advanced
+    successor <- snd <$> activeToken (rotationDatum rotation)
+    unless (extractDatum successor == Just (V2 successorFacts)) $ fail "the successor the node holds is not the datum the rotation writes"
+    Dir.removeDirectoryRecursive (setupScratch setup)
+  where
+    -- each control runs under a state root of its own below the example's scratch: a control that stages leaves a pending bundle in the journal it runs in, and the
+    -- steps of the journey must find their own journal clean
+    runRefused setup name args = do
+        inherited <- getEnvironment
+        Proc.readCreateProcessWithExitCode
+            (Proc.proc "ckeri" args){Proc.cwd = Just (setupScratch setup </> "work"), Proc.env = Just (("XDG_STATE_HOME", setupScratch setup </> ("state-control-" <> name)) : filter ((/= "XDG_STATE_HOME") . fst) inherited)}
+            ""
 
 {- | One control of the bundle check: a copy of the bundle with the named thing wrong, written by the test helper beside the bundle, is checked by Singular's own
 command. It must exit 1, the check the helper names must be among the failed ones of the violated body, and every body before it must pass.

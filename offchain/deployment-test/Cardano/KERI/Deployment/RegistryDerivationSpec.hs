@@ -49,6 +49,7 @@ import Cardano.Ledger.Conway (ConwayEra)
 import Cardano.Ledger.Credential (Credential (..), StakeReference (..))
 import Cardano.Ledger.Hashes (ScriptHash (..), unsafeMakeSafeHash)
 import Cardano.Ledger.Mary.Value (AssetName (..), PolicyID (..))
+import Cardano.Ledger.Plutus.Data (Datum (NoDatum))
 import Cardano.Ledger.TxIn (TxId (..), TxIn (..))
 import Control.Exception (SomeException, fromException, try)
 import Control.Monad (forM_)
@@ -322,13 +323,20 @@ spec = describe "#621 the deployment a registry's state token names is derived f
             derived `shouldSatisfy` \case
                 Left (RegistryUnresolved why) -> "state token" `isInfixOf` why
                 _ -> False
+        it "refuses a state answer at the state script's address with the state token and no inline datum (the state Singular's reader refuses)" $ do
+            world <- world'
+            access <- worldDerivationAccess world
+            let withoutDatum :: (TxIn, TxOut ConwayEra) -> (TxIn, TxOut ConwayEra)
+                withoutDatum (ref, out) = (ref, out & datumTxOutL .~ NoDatum)
+            derived <- deriveDeployment (altering (worldToken world) withoutDatum access) (worldBlueprint world) (worldToken world)
+            refusedBy "Singular's reader recognises" derived
         it "refuses a state output that is not at the state script's address" $ do
             world <- world'
             access <- worldDerivationAccess world
             let moved :: (TxIn, TxOut ConwayEra) -> (TxIn, TxOut ConwayEra)
                 moved (ref, out) = (ref, out & addrTxOutL .~ Addr Testnet (ScriptHashObj (ScriptHash (fromMaybe (error "28 bytes") (hashFromBytes (BS.replicate 28 0x0e))))) StakeRefNull)
             derived <- deriveDeployment (altering (worldToken world) moved access) (worldBlueprint world) (worldToken world)
-            refusedBy "not at the state script's address" derived
+            refusedBy "Singular's reader recognises" derived
         it "the control: the unaltered answers derive the registry" $ do
             world <- world'
             access <- worldDerivationAccess world

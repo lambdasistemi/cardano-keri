@@ -62,8 +62,11 @@ import Data.Text qualified as T
 import Lens.Micro ((^.))
 import Numeric.Natural (Natural)
 import Singular.CLI.Inspect qualified as Inspect
+import Singular.Reader qualified as Reader
+import Singular.Registry.ContractTable qualified as Table
 import Singular.Registry.Evidence (Evidenced (..), NoWitness)
 import Singular.Registry.LedgerProvider (Asset, OutputQuery (..), ReadFailure, Session (..))
+import Singular.Registry.TrieState qualified as Trie
 import Singular.Registry.TxBuilder.Internal (scriptHashBytes)
 import Singular.State.Assemble (inlineDatumOf)
 import Singular.State.Records (decodeLocatorDatum)
@@ -138,8 +141,8 @@ deriveDeployment access blueprint (PolicyID statePolicyHash, AssetName tokenName
                                         [] -> pure (Left (RegistryUnresolved "no output holds the registry's state token"))
                                         _ : _ : _ -> pure (Left (RegistryUnresolved "more than one output holds the registry's state token"))
                                         [(stateRef, state)]
-                                            | not (recognizedState state) ->
-                                                pure (Left (RegistryRefused "the output that holds the state token is not at the state script's address, unstaked"))
+                                            | Nothing <- Reader.recognizeReaderState (stateIdentity application) registryTrie (stateRef, state) ->
+                                                pure (Left (RegistryRefused "the output that holds the state token is not a state Singular's reader recognises: the state script's address, unstaked, the state token alone, an inline root"))
                                             | otherwise -> derived genesisId stateRef (outputReferenceOf seed) application (fromIntegral configurationIx) parameters checkpoint
                                 _ -> pure (Left (RegistryUnresolved "the output that holds the configuration token carries no configuration record"))
   where
@@ -151,8 +154,16 @@ deriveDeployment access blueprint (PolicyID statePolicyHash, AssetName tokenName
         guard (heldAssets out == Map.singleton (PolicyID statePolicyHash) (Map.singleton (AssetName (SBS.toShort (locatorTokenName registry))) 1))
         inlineDatumOf out >>= decodeLocatorDatum
     applicationPolicy bytes = PolicyID (maybe (error "an application policy is 28 bytes") ScriptHash (hashFromBytes bytes))
-    -- the state output is the one the state script holds, unstaked: where the registry stands now, not where its genesis put it
-    recognizedState out = paymentScript out == Just (scriptHashBytes statePolicyHash) && stakeless out
+    -- the state output is read as Singular's reader reads it: where the registry stands now, not where its genesis put it
+    registryTrie = Trie.RegistryIdentity (Trie.StatePolicyId (scriptHashBytes statePolicyHash)) (AssetName tokenName)
+    stateIdentity application =
+        Table.ApplicationIdentity
+            { Table.appliedStatePolicy = scriptHashBytes statePolicyHash
+            , Table.applicationPolicy = application
+            , Table.applicationScript = application
+            , Table.singularReleases = []
+            , Table.applicationReleases = []
+            }
     -- the record is at the application's own address, as the Aiken validator requires of a configuration record
     placedAt application out = paymentScript out == Just application && stakeless out
 

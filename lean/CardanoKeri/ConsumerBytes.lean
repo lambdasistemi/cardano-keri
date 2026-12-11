@@ -19,8 +19,11 @@ byte strings and `Nat`, so empty strings and leading zero bytes keep their
 identity. Integers (output index, deposit) are plain `Nat`.
 
 The holding address of a registration approval carries the address's own
-Plutus Data serialisation, spliced as is; that role is outside the consumer
-statements and its separation is not claimed here.
+Plutus Data serialisation, spliced as is (the payment credential number of an
+address without a stake credential is that serialisation); that role is outside
+the consumer statements and its separation is not claimed here. The state name
+commits to the application: the `State` preimage carries the application
+policy's 28 bytes after the seed, and the locator is constructor 5.
 
 The datum decoder stays an interpretation input. The collision freedom of
 BLAKE2b-256 over the finite identity domain stays an explicit assumption: a
@@ -134,13 +137,23 @@ def outRef (o : Singular.OutRef) : List Nat :=
 def registry (t : Singular.TokenId) : List Nat :=
   constr 0 [bstr (unpack t.policy), bstr (unpack t.name)]
 
+/-- The bytes a holding address contributes to an approval preimage. An address
+without a stake credential contributes its payment credential's own
+serialisation; a staked address appends its stake reference after a separator
+byte, so it is distinct from every unstaked one. -/
+def addressBytes (a : AH.Address) : List Nat :=
+  match a.stakingCredential with
+  | none => unpack a.paymentCredential
+  | some s => unpack a.paymentCredential ++ [0xff] ++ unpack s
+
 /-- The Plutus Data serialisation of Singular's `Preimage`. -/
 def code : AH.Codec
-  | .state seed => constr 0 [outRef seed]
+  | .state seed application => constr 0 [outRef seed, bstr (unpack application)]
+  | .locator r => constr 5 [registry r]
   | .active r key => constr 1 [registry r, bstr (unpack key)]
   | .applicationConfiguration r => constr 2 [registry r]
   | .registrationApproval r key address datum deposit =>
-      constr 3 [registry r, bstr (unpack key), unpack address, bstr (unpack datum), int deposit]
+      constr 3 [registry r, bstr (unpack key), addressBytes address, bstr (unpack datum), int deposit]
   | .terminationApproval r key => constr 4 [registry r, bstr (unpack key)]
 
 /-! ## BLAKE2b-256 (RFC 7693) -/

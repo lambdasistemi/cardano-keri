@@ -12,7 +12,7 @@ open CardanoKeri.Checkpoint SystemWire
 
 /-- Every naming lookup needed by the fixed consumer is recorded explicitly. -/
 def tablesFor (context : Context) (st : State) (raw : Nat) : Wire.Tables :=
-  let domain : List AH.Preimage := [.state context.seed,
+  let domain : List AH.Preimage := [.state context.seed context.release.applicationPolicy,
     .active (registryAsset interpretation context) (interpretation.keyOf context.aid)]
   { keys := [(context.aid, interpretation.keyOf context.aid)]
     codes := domain.map fun p => (p, interpretation.code p)

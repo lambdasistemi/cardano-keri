@@ -33,7 +33,7 @@ all naming lookups performed for the fixed consumer context, plus unambiguous
 keys in each finite table. It deliberately does not assert hash injectivity. -/
 def Tables.covers (t : Tables) (c : Context) : Bool :=
   let i := t.interpretation
-  let domain : List AH.Preimage := [.state c.seed, .active (registryAsset i c) (i.keyOf c.aid)]
+  let domain : List AH.Preimage := [.state c.seed c.release.applicationPolicy, .active (registryAsset i c) (i.keyOf c.aid)]
   !t.keys.isEmpty && !t.codes.isEmpty && !t.hashes.isEmpty &&
   decide (t.keys.map (·.1)).Nodup && decide (t.codes.map (·.1)).Nodup &&
   decide (t.hashes.map (·.1)).Nodup &&

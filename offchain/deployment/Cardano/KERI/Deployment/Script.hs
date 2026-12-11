@@ -47,11 +47,8 @@ module Cardano.KERI.Deployment.Script (
     deriveObserverScripts,
     deriveAttestationScript,
     deriveBookingAttestation,
-    deriveCheckpointScript,
     blueprintIsAttested,
-    attestedBlueprintRefusal,
     observerArtifacts,
-    deriveV1Scripts,
     requireValidator,
     boardAddress,
     checkpointAddress,
@@ -532,7 +529,7 @@ requireValidator blueprint title name =
 
 {- | The booking attestation policy of a release that books through it: applied
 to the hash-proof policy and the registration deposit of the terms. It is no part
-of the historical observers ('deriveObserverScripts', 'deriveV1Scripts'), which a
+of the observers ('deriveObserverScripts'), which a
 blueprint compiled before the policy existed still derives.
 -}
 deriveAttestationScript ::
@@ -651,74 +648,12 @@ deriveObserverScripts terms blueprint = do
   where
     require = requireValidator blueprint
 
-{- | Whether a blueprint is of the attested generation: its checkpoint reads the
-attestation of a change policy from the transaction's mint field, and the change
-policy is one of its validators. The deployed generation's checkpoint reads the
-withdrawal of the advance observer instead; the two are told apart by that
-validator, and no deployed identity has it.
+{- | Whether a blueprint carries the change policy the checkpoint reads the attestation of from the
+transaction's mint field.
 -}
 blueprintIsAttested :: Blueprint -> Bool
 blueprintIsAttested blueprint =
     isJust (extractValidatorExact "advance_attestation.advance_attestation.mint" blueprint)
-
-{- | Why the observer-era derivations refuse a blueprint of the attested generation:
-they would link its checkpoint to the advance observer's hash, a program that
-checkpoint does not consult, and publish it.
--}
-attestedBlueprintRefusal :: String
-attestedBlueprintRefusal =
-    "this blueprint is of the attested generation: its checkpoint requires the "
-        <> "change attestation in the mint field, and the observer-era derivation would "
-        <> "link it to the advance observer. It is derived by deriveAttestedCheckpoint; "
-        <> "no deployment path publishes that generation yet"
-
--- | Apply the checkpoint validator to a registry, the policy of its application, the observers and the terms.
-deriveCheckpointScript ::
-    CheckpointTerms ->
-    RegistryIdentity ->
-    ByteString ->
-    Observers ->
-    Blueprint ->
-    Either String ScriptArtifact
-deriveCheckpointScript terms registry applicationPolicy observers blueprint = do
-    if blueprintIsAttested blueprint then Left attestedBlueprintRefusal else Right ()
-    (checkpointValidator, checkpointProgram) <-
-        requireValidator
-            blueprint
-            "checkpoint_register.checkpoint_register.spend"
-            "checkpoint-register"
-    mkAppliedArtifact
-        "checkpoint-register"
-        "validator-and-minting-policy"
-        checkpointValidator
-        ( applyCheckpointParams
-            registry
-            (scriptHashBytes (artifactScriptHash (observerAdvance observers)))
-            (scriptHashBytes (artifactScriptHash (observerEnforcement observers)))
-            (scriptHashBytes (artifactScriptHash (observerEntitlement observers)))
-            (termsNetwork terms)
-            (termsDeposit terms)
-            (termsFreezeBond terms)
-            (termsPremium terms)
-            applicationPolicy
-        )
-        checkpointProgram
-
-{- | The scripts of the deployed generation's terms applied to a registry and to
-the policy of its application: the observers and the checkpoint validator.
--}
-deriveV1Scripts ::
-    RegistryIdentity -> ByteString -> Blueprint -> Either String [ScriptArtifact]
-deriveV1Scripts registry applicationPolicy blueprint = do
-    observers <- deriveObserverScripts deployedCheckpointTerms blueprint
-    checkpoint <-
-        deriveCheckpointScript
-            deployedCheckpointTerms
-            registry
-            applicationPolicy
-            observers
-            blueprint
-    pure (observerArtifacts observers <> [checkpoint])
 
 {- | Derive the endpoint-board successor applied to its accepted predecessor.
 

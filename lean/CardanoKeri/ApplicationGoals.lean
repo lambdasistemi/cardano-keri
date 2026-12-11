@@ -101,7 +101,7 @@ theorem registration_spend_is_fold_or_return (i : Interpretation) (env : Env)
           returnWindow data o.interval = true ∧
           input.lovelace - c.parameters.minimumTip ≤ paidTo o.outputs data.refundAddress)) := by
   simp only [accepted, Bool.and_eq_true] at ok
-  obtain ⟨⟨⟨⟨covered, actions⟩, money⟩, _⟩, _⟩ := ok
+  obtain ⟨⟨⟨⟨⟨_, covered⟩, actions⟩, money⟩, _⟩, _⟩ := ok
   have cover := List.all_eq_true.mp covered input mem
   simp only [Bool.or_eq_true, bne_iff_ne, ne_eq, atApplication, not_true_eq_false, false_or,
     List.any_eq_true, decide_eq_true_eq] at cover
@@ -243,7 +243,7 @@ theorem termination_only_by_fold (i : Interpretation) (env : Env)
       SingularApplicationHeld.Assets.mintQty o.assets (activeAsset i.hash i.code registry key) = -1 ∧
       o.assets.invoked.contains registry.policy = true := by
   simp only [accepted, Bool.and_eq_true] at ok
-  obtain ⟨⟨⟨⟨covered, actions⟩, _⟩, _⟩, _⟩ := ok
+  obtain ⟨⟨⟨⟨⟨_, covered⟩, actions⟩, _⟩, _⟩, _⟩ := ok
   have cover := List.all_eq_true.mp covered input mem
   simp only [Bool.or_eq_true, bne_iff_ne, ne_eq, atApplication, not_true_eq_false, false_or,
     List.any_eq_true, decide_eq_true_eq] at cover
@@ -405,10 +405,10 @@ theorem accepted_books_once (i : Interpretation) (env : Env)
 /-- Every action but a booking or a configuration creation justifies only burns. -/
 theorem justifies_burns_only {i : Interpretation} {release : PublishedRelease} {o : Observation}
     {a : Action} (notBooking : a.booking? = none)
-    (notConfiguration : ∀ registry seed index, a ≠ .createConfiguration registry seed index)
+    (notConfiguration : ∀ seed index, a ≠ .createConfiguration seed index)
     {entry : TokenId × Int} (mem : entry ∈ a.justifies i release o) : entry.2 ≤ 0 := by
   cases a with
-  | createConfiguration registry seed index => exact absurd rfl (notConfiguration registry seed index)
+  | createConfiguration seed index => exact absurd rfl (notConfiguration seed index)
   | bookRegistration => simp [Action.booking?] at notBooking
   | foldTermination => simp [Action.justifies] at mem; simp [mem]
   | bookTermination => simp [Action.booking?] at notBooking
@@ -431,7 +431,7 @@ theorem mint_without_booking_refused (i : Interpretation) (env : Env)
     (rp : CardanoKeri.Registry.Params) (cp : CardanoKeri.Checkpoint.Params)
     (release : PublishedRelease) (o : Observation)
     (noBooking : ∀ a ∈ o.actions, a.booking? = none)
-    (noConfiguration : ∀ registry seed index, Action.createConfiguration registry seed index ∉ o.actions)
+    (noConfiguration : ∀ seed index, Action.createConfiguration seed index ∉ o.actions)
     {asset : TokenId} (policy : asset.policy = release.applicationPolicy)
     (minted : 0 < SingularApplicationHeld.Assets.mintQty o.assets asset) :
     accepted i env rp cp release o = false := by
@@ -445,7 +445,7 @@ theorem mint_without_booking_refused (i : Interpretation) (env : Env)
       simp only [List.mem_map, List.mem_filter, List.mem_flatMap] at hx
       obtain ⟨entry, ⟨⟨a, amem, emem⟩, _⟩, rfl⟩ := hx
       exact justifies_burns_only (noBooking a amem)
-        (fun registry seed index heq => noConfiguration registry seed index (heq ▸ amem)) emem
+        (fun seed index heq => noConfiguration seed index (heq ▸ amem)) emem
     omega
 
 /-- **A booked output is booked once.**
@@ -602,28 +602,6 @@ theorem initialStateDatum_is_registration {i : Interpretation} {rp : CardanoKeri
 
 /-! ## Booking -/
 
-
-/-- **No configuration record for a foreign registry.**
-Given a registry whose state policy is not `state(A_keri)`.
-When its configuration record is created.
-Then the creation is refused, so no booking can read one. -/
-theorem configuration_refuses_foreign_registry (i : Interpretation) (release : PublishedRelease)
-    {registry : TokenId} (seed : OutRef) (output : ObservedOutput) (o : Observation)
-    (foreign : registry.policy ≠ release.statePolicy) :
-    createConfiguration i release registry seed output o = false := by
-  simp [createConfiguration, foreign]
-
-/-- **A configuration record has no retraction window.**
-Given a configuration record whose parameters have a positive `retractTime`.
-When it is created.
-Then the creation is refused. -/
-theorem configuration_refuses_retraction (i : Interpretation) (release : PublishedRelease)
-    {registry : TokenId} (seed : OutRef) {output : ObservedOutput} (o : Observation)
-    {c : Configuration} (hc : configurationDatum i output = some c)
-    (positive : c.parameters.retractTime ≠ 0) :
-    createConfiguration i release registry seed output o = false := by
-  simp [createConfiguration, hc, parametersValid, positive]
-
 /-- **The booking helper checks the supplied registration.**
 Given a caller-supplied request output that passes the booking helper.
 When its registration is decoded.
@@ -643,7 +621,7 @@ theorem booking_inversion (i : Interpretation) (env : Env) (rp : CardanoKeri.Reg
     ∃ data c, decoded i.decode output = some (.registration data) ∧
       configurationOf i release data.registry o = some c ∧
       data.registry.policy = release.statePolicy ∧
-      data.holdingAddress = c.checkpointCredential ∧
+      data.holdingAddress = checkpointAddress c.checkpointCredential ∧
       c.checkpointCredential ≠ release.applicationCredential ∧
       rp.Mc + rp.D ≤ data.deposit ∧
       output.lovelace = data.deposit + c.parameters.registrationCost + c.parameters.minimumTip ∧
@@ -714,14 +692,15 @@ theorem booking_refuses_application_holding (i : Interpretation) (env : Env)
     (release : PublishedRelease) (o : Observation)
     {output : ObservedOutput} {data : RegistrationData}
     (hd : decoded i.decode output = some (.registration data))
-    (atApplication : data.holdingAddress = release.applicationCredential) :
+    (atApplication : data.holdingAddress.paymentCredential = release.applicationCredential) :
     bookRegistration i env rp cp release o output = false := by
   cases h : bookRegistration i env rp cp release o output
   · rfl
   · obtain ⟨d, _, hd', _, _, address, distinct, _⟩ := booking_inversion i env rp cp release o h
     rw [hd] at hd'
     cases hd'
-    exact absurd (address.symm.trans atApplication) distinct
+    rw [address] at atApplication
+    exact absurd atApplication distinct
 
 /-- **A booking that commits another holding address than the checkpoint
 validator's is refused.**
@@ -735,7 +714,7 @@ theorem booking_refuses_other_holding (i : Interpretation) (env : Env)
     {data : RegistrationData} {c : Configuration}
     (hd : decoded i.decode output = some (.registration data))
     (hc : configurationOf i release data.registry o = some c)
-    (other : data.holdingAddress ≠ c.checkpointCredential) :
+    (other : data.holdingAddress ≠ checkpointAddress c.checkpointCredential) :
     bookRegistration i env rp cp release o output = false := by
   cases h : bookRegistration i env rp cp release o output
   · rfl
@@ -962,12 +941,17 @@ Then the spend is refused. -/
 theorem fold_refuses_other_address (i : Interpretation) (release : PublishedRelease)
     (o : Observation) {ref : OutRef} {index : Nat} {input holding : ObservedOutput}
     {data : RegistrationData} (hh : o.outputs[index]? = some holding)
-    (other : holding.credential ≠ data.holdingAddress) :
+    (other : holding.address ≠ data.holdingAddress) :
     spendRegistration i release o (.foldRegistration ref index) input data = false := by
+  have notDelivered : delivered i data holding o = false := by
+    cases h : delivered i data holding o
+    · rfl
+    · simp only [delivered, Bool.and_eq_true, beq_iff_eq] at h
+      exact absurd h.1.1.1.1 other
   unfold spendRegistration
   split
   · rfl
-  · simp [hh, delivered, other]
+  · simp [hh, notDelivered]
 
 
 /-- **The two windows are the upstream processing and cleanup phases.**
@@ -1002,10 +986,10 @@ theorem booking_no_retraction {p : ApplicationParameters} {data : RegistrationDa
 
 /-- The preimages two KERI approvals and their registries are drawn from. -/
 def approvalDomain (i : Interpretation) (d₁ d₂ : Deployment) (aid₁ aid₂ : CardanoKeri.Checkpoint.AID)
-    (a₁ a₂ h₁ h₂ dep₁ dep₂ : Nat) : List Preimage :=
+    (a₁ a₂ : Address) (h₁ h₂ dep₁ dep₂ : Nat) : List Preimage :=
   [.registrationApproval (d₁.registry i) (i.keyOf aid₁) a₁ h₁ dep₁,
    .registrationApproval (d₂.registry i) (i.keyOf aid₂) a₂ h₂ dep₂,
-   .state d₁.seed, .state d₂.seed]
+   .state d₁.seed d₁.release.applicationPolicy, .state d₂.seed d₂.release.applicationPolicy]
 
 /-- **The approval binds the registry, the key, the holding and the deposit.**
 Given the finite encoding and collision-freedom premises over the preimages
@@ -1017,7 +1001,7 @@ policy `state(A_keri)` and the same registry seed (so the same registry name),
 and the two approvals name the same AID, holding address, initial datum hash
 and deposit. -/
 theorem approval_binds (i : Interpretation) (d₁ d₂ : Deployment)
-    (aid₁ aid₂ : CardanoKeri.Checkpoint.AID) (a₁ a₂ h₁ h₂ dep₁ dep₂ : Nat)
+    (aid₁ aid₂ : CardanoKeri.Checkpoint.AID) (a₁ a₂ : Address) (h₁ h₂ dep₁ dep₂ : Nat)
     (encoding : FiniteEncoding i.code (approvalDomain i d₁ d₂ aid₁ aid₂ a₁ a₂ h₁ h₂ dep₁ dep₂))
     (collision : FiniteCollisionFree i.hash i.code
       (approvalDomain i d₁ d₂ aid₁ aid₂ a₁ a₂ h₁ h₂ dep₁ dep₂))
@@ -1032,12 +1016,12 @@ theorem approval_binds (i : Interpretation) (d₁ d₂ : Deployment)
   have pre := encoding _ (by simp [approvalDomain]) _ (by simp [approvalDomain]) code
   simp only [Preimage.registrationApproval.injEq] at pre
   obtain ⟨registry, key, address, datum, deposit⟩ := pre
-  simp only [Deployment.registry, stateAsset, TokenId.mk.injEq] at registry
+  simp only [Deployment.registry, openedRegistry, stateAsset, TokenId.mk.injEq] at registry
   obtain ⟨statePolicy, stateName⟩ := registry
   have stateCode := collision _ (by simp [approvalDomain]) _ (by simp [approvalDomain]) stateName
   have seed := encoding _ (by simp [approvalDomain]) _ (by simp [approvalDomain]) stateCode
   simp only [Preimage.state.injEq] at seed
-  exact ⟨policy, statePolicy, seed, keys _ _ key, address, datum, deposit⟩
+  exact ⟨policy, statePolicy, seed.1, keys _ _ key, address, datum, deposit⟩
 
 /-- **The network is outside the approval.**
 Given two relying contexts with the same release and registry seed and any
@@ -1048,7 +1032,7 @@ Then the two approvals are the same token: the network is bound by the chain
 the transaction runs on, not by the approval (the declared boundary). -/
 theorem approval_ignores_network (i : Interpretation)
     (c c' : CardanoKeri.ConsumerIdentity.Context) (release : c.release = c'.release)
-    (seed : c.seed = c'.seed) (aid : CardanoKeri.Checkpoint.AID) (address datumHash deposit : Nat) :
+    (seed : c.seed = c'.seed) (aid : CardanoKeri.Checkpoint.AID) (address : Address) (datumHash deposit : Nat) :
     approval i (.ofContext c) aid address datumHash deposit =
       approval i (.ofContext c') aid address datumHash deposit := by
   simp [Deployment.ofContext, release, seed]
@@ -1056,9 +1040,9 @@ theorem approval_ignores_network (i : Interpretation)
 /-! ## Where the checkpoint lives -/
 
 /-- A delivered holding sits at the committed holding address. -/
-theorem delivered_credential {i : Interpretation} {data : RegistrationData}
+theorem delivered_address {i : Interpretation} {data : RegistrationData}
     {holding : ObservedOutput} {o : Observation} (h : delivered i data holding o = true) :
-    holding.credential = data.holdingAddress := by
+    holding.address = data.holdingAddress := by
   simp only [delivered, Bool.and_eq_true, beq_iff_eq] at h
   exact h.1.1.1.1
 
@@ -1127,7 +1111,7 @@ theorem fold_delivers_to_checkpoint_validator (i : Interpretation) (env : Env)
     ∃ c holding, configurationOf i release data.registry booking = some c ∧
       o.outputs[index]? = some holding ∧ delivered i data holding o = true ∧
       holding.credential = c.checkpointCredential ∧
-      holding.credential = data.holdingAddress ∧
+      holding.address = data.holdingAddress ∧
       holding.credential ≠ release.applicationCredential := by
   obtain ⟨input', data', holding, named', hd', hh, hdel⟩ :=
     fold_delivers_committed i env rp cp release o ok folded
@@ -1138,8 +1122,11 @@ theorem fold_delivers_to_checkpoint_validator (i : Interpretation) (env : Env)
   obtain ⟨d, c, hb', hc, _, address, distinct, _⟩ := booking_inversion i env rp cp release booking booked
   rw [hb] at hb'
   cases hb'
-  have cred := delivered_credential hdel
-  exact ⟨c, holding, hc, hh, hdel, cred.trans address, cred, by rw [cred, address]; exact distinct⟩
+  have cred := delivered_address hdel
+  have credential : holding.credential = c.checkpointCredential := by
+    simpa [checkpointAddress] using
+      congrArg SingularApplicationHeld.Address.paymentCredential (cred.trans address)
+  exact ⟨c, holding, hc, hh, hdel, credential, cred, by rw [credential]; exact distinct⟩
 
 /-- **No input at the application address is a checkpoint.**
 Given a transaction the KERI application accepts, and one of its inputs at the
@@ -1300,8 +1287,11 @@ theorem delivered_is_genuine (i : Interpretation) (env : Env) (rp : CardanoKeri.
   cases hc'
   simp only [delivered, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at hdel
   obtain ⟨⟨⟨⟨atAddress, datum⟩, lovelace⟩, quantity⟩, _⟩ := hdel
-  refine ⟨atAddress.trans address, ?_, policy, quantity, datum, lovelace⟩
-  rw [atAddress, address]
+  have credential : holding.credential = c.checkpointCredential := by
+    simpa [checkpointAddress] using
+      congrArg SingularApplicationHeld.Address.paymentCredential (atAddress.trans address)
+  refine ⟨credential, ?_, policy, quantity, datum, lovelace⟩
+  rw [credential]
   exact distinct
 
 /-- **Until its deadline a booked request is spent only by delivering a
@@ -1533,7 +1523,7 @@ theorem termination_approval_requires_booking (i : Interpretation) (env : Env)
   obtain ⟨entry, ⟨⟨a, amem, emem⟩, same⟩, rfl⟩ := hx
   have same := SingularApplicationHeld.Proofs.token_eq _ _ same
   cases a with
-  | createConfiguration r seed index =>
+  | createConfiguration seed index =>
     simp only [Action.justifies, List.mem_singleton] at emem
     subst emem
     simp only [configurationAsset, terminationApproval, TokenId.mk.injEq] at same
@@ -1781,8 +1771,8 @@ theorem terminal_key_permanent (h : Hash) (c : Codec) (t : TrieCommit)
     have own : world.identity.policy = release.statePolicy := by
       rw [(HistoryProofs.registry_identity h c t release before reachable world member).1]; rfl
     rcases transaction with created | neutral
-    · obtain ⟨seed, inputs, outputs, registry, fee, donation, _, accepted, identity, _, _, _, _,
-        fresh, registries, domainEq⟩ := created
+    · obtain ⟨seed, application, inputs, outputs, registry, fee, donation, _, accepted, _, identity,
+        _, _, _, _, _, _, fresh, registries, domainEq, _⟩ := created
       refine ⟨?_, ?_⟩
       · intro successor mem same
         rw [registries] at mem
@@ -1792,11 +1782,11 @@ theorem terminal_key_permanent (h : Hash) (c : Codec) (t : TrieCommit)
         · simp only [List.mem_singleton] at new
           subst new
           exact absurd (List.mem_map.mpr ⟨world, member, same.symm⟩) fresh
-      · have zero := HistoryProofs.genesis_active_zero h c t release seed view outputs
+      · have zero := HistoryProofs.genesis_active_zero h c t release seed application view outputs
           (after.domain ++ [.active world.identity key]) world.identity key
-          (by simp [domainEq]) (by simp) encoding collision own accepted
+          (by simp [domainEq]) (by simp [domainEq, identity]) (by simp) encoding collision own accepted
         omega
-    · obtain ⟨inputs, outputs, fee, donation, _, noMint, _, registries, _⟩ := neutral
+    · obtain ⟨inputs, outputs, fee, donation, _, noMint, _, _, registries, _, _⟩ := neutral
       refine ⟨?_, ?_⟩
       · intro successor mem same
         rw [registries] at mem
@@ -1965,7 +1955,7 @@ theorem registration_approval_requires_inception (i : Interpretation) (env : Env
   obtain ⟨entry, ⟨⟨a, amem, emem⟩, same⟩, rfl⟩ := hx
   have same := SingularApplicationHeld.Proofs.token_eq _ _ same
   cases a with
-  | createConfiguration r seed index =>
+  | createConfiguration seed index =>
     simp only [Action.justifies, List.mem_singleton] at emem
     subst emem
     simp only [configurationAsset, registrationAsset, registrationApproval,
@@ -2088,7 +2078,8 @@ theorem processing_is_fold_window {data : RegistrationData} {interval : Interval
 
 /-- A transaction that folds one registration request, delivering its committed
 holding at output 1 and reading the registry's configuration record, is
-accepted by KERI's application. The shape is the one the upstream client
+accepted by KERI's application. The request datum decodes as a request, so by the interpretation's
+`decodersDisjoint` it is not a configuration record, which the application never spends. The shape is the one the upstream client
 builds for one request (`public_fold_accepted`). -/
 theorem single_fold_accepted {i : Interpretation} {env : Env} {rp : CardanoKeri.Registry.Params}
     {cp : CardanoKeri.Checkpoint.Params} {release : PublishedRelease} {o : Observation}
@@ -2100,7 +2091,7 @@ theorem single_fold_accepted {i : Interpretation} {env : Env} {rp : CardanoKeri.
       (registrationAsset i.hash i.code release data, -1)])
     (actions : o.actions = [.foldRegistration request.reference 1])
     (placed : o.outputs[1]? = some holding)
-    (atAddress : holding.credential = data.holdingAddress)
+    (atAddress : holding.address = data.holdingAddress)
     (datum : holding.datum = .application data.initialDatum)
     (lovelace : holding.lovelace = data.deposit)
     (token : holding.assets = [(activeAsset i.hash i.code data.registry data.key, 1)])
@@ -2137,13 +2128,18 @@ theorem single_fold_accepted {i : Interpretation} {env : Env} {rp : CardanoKeri.
       (activeAsset i.hash i.code data.registry data.key) = 1 := by
     simp [SingularApplicationHeld.Assets.mintQty, mint, differ']
   have hdel : delivered i data holding o = true := by
-    simp [delivered, atAddress, datum, lovelace, quantity, token, minted]
+    have atAddress' : (⟨holding.credential, holding.stakingCredential⟩ : Address) = data.holdingAddress :=
+      atAddress
+    simp [delivered, atAddress', datum, lovelace, quantity, token, minted]
   have spend : spendRegistration i release o (.foldRegistration request.reference 1) request data =
       true := by
     simp [spendRegistration, hc, valid, shape, burned, window, placed, hdel]
   refine ⟨?_, hdel⟩
   simp only [accepted, Bool.and_eq_true]
-  refine ⟨⟨⟨⟨?_, ?_⟩, ?_⟩, ?_⟩, ?_⟩
+  refine ⟨⟨⟨⟨⟨?_, ?_⟩, ?_⟩, ?_⟩, ?_⟩, ?_⟩
+  · have notRecord := configurationDatum_none_of_decoded i hd
+    unfold configurationDatum at notRecord
+    simp [recordsUnspent, recordsUnspentBy, inputs, stateElsewhere, ordinaryElsewhere, notRecord]
   · simp [inputsCovered, inputs, actions, Action.input?, stateElsewhere, ordinaryElsewhere]
   · simp [actions, action, named, hd, spend]
   · simp [moneyRouted, requiredRefunds, requiredTreasury, Action.treasuryDue, actions,
@@ -2164,8 +2160,12 @@ ordinary funding input under the upstream client's own premises for a fold of
 that one request (`PublicFoldPremises`: the registry's state is genuine, the
 key is not yet registered, the references are distinct, the validity interval
 is in the request's processing phase); the application and the state policy
-distinct and the registry's state not at the application address; and what
-KERI's adapter adds: the registry's configuration record with valid
+distinct and the registry's state not at the application address; the registry opened
+with KERI's own application (its application policy is the release's, as a KERI
+creation makes it, `opened`); the interpretation's guarantee that a raw datum is never
+both a request and a configuration record (`decodersDisjoint`, what the `HeldDatum`
+sum type guarantees on chain), so that the request the fold spends is not a record the
+application refuses to spend; and what KERI's adapter adds: the registry's configuration record with valid
 parameters, read by reference, and a treasury donation of at least its
 registration cost.
 When the upstream client builds the fold from the registry and the request
@@ -2187,6 +2187,7 @@ theorem public_fold_accepted (i : Interpretation) (env : Env) (rp : CardanoKeri.
       [.registration request data] funding)
     (policies : release.applicationPolicy ≠ release.statePolicy)
     (stateElsewhere : registry.state.credential ≠ release.applicationCredential)
+    (opened : registry.application = release.applicationPolicy)
     (recordShape : configurationShape i release data.registry record = true)
     (recordDatum : configurationDatum i record = some c)
     (valid : parametersValid c.parameters = true)
@@ -2197,12 +2198,16 @@ theorem public_fold_accepted (i : Interpretation) (env : Env) (rp : CardanoKeri.
     ∃ holding, (adapted
         (buildFold i.hash i.code commit release registry [.registration request data] funding)
         record donation).outputs[1]? = some holding ∧
-      holding.credential = data.holdingAddress ∧
+      holding.address = data.holdingAddress ∧
       holding.datum = .application data.initialDatum ∧
       holding.lovelace = data.deposit ∧
       quantity holding (activeAsset i.hash i.code data.registry data.key) = 1 ∧
       writesInitialState i rp cp data holding = true := by
-  obtain ⟨_, _, _, _, identity, _, _, _, ordinaryElsewhere, _, distinct, _, each⟩ := premises
+  obtain ⟨identity₀, seed₀, application₀, state₀, trie₀⟩ := registry
+  simp only at opened
+  subst opened
+  let registry : PublicRegistry := ⟨identity₀, seed₀, release.applicationPolicy, state₀, trie₀⟩
+  obtain ⟨_, _, _, _, identity, _, _, _, ordinaryElsewhere, _, distinct, _, each, _, _⟩ := premises
   obtain ⟨sameRegistry, _, _, phase⟩ := each _ (List.mem_singleton.mpr rfl)
   have sameRegistry : data.registry = registry.identity := sameRegistry
   obtain ⟨d, _, hd', _, statePolicy, _⟩ := booking_inversion i env rp cp release booking booked
@@ -2213,8 +2218,9 @@ theorem public_fold_accepted (i : Interpretation) (env : Env) (rp : CardanoKeri.
     (o := adapted (buildFold i.hash i.code commit release registry [.registration request data]
       funding) record donation)
     (state := registry.state) (request := request) (ordinary := funding.ordinaryInput)
-    (holding := ⟨⟨funding.transactionId, 1⟩, data.holdingAddress, data.deposit,
-      .application data.initialDatum, [(activeAsset i.hash i.code data.registry data.key, 1)]⟩)
+    (holding := ⟨⟨funding.transactionId, 1⟩, data.holdingAddress.paymentCredential, data.deposit,
+      .application data.initialDatum, [(activeAsset i.hash i.code data.registry data.key, 1)],
+      data.holdingAddress.stakingCredential⟩)
     rfl rfl (by rw [sameRegistry]; rfl) rfl rfl rfl rfl rfl rfl rfl rfl
     (by simpa using distinct) stateElsewhere ordinaryElsewhere
     (by rw [statePolicy]; exact policies) hb (booking_shape booked hb)

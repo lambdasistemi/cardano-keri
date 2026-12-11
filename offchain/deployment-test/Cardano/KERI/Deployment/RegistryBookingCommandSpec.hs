@@ -61,7 +61,7 @@ data Setup = Setup
 
 withSetup :: World -> (Setup -> IO a) -> IO a
 withSetup world action = withSystemTempDirectory "registry-booking-command" $ \scratch -> do
-    blueprint <- getEnv "KERI_CHECKPOINT_BLUEPRINT"
+    blueprint <- getEnv "KERI_ATTESTED_BLUEPRINT"
     export <- getDataFileName "deployment-test/fixtures/kli-export-single.cesr"
     let work = scratch </> "work"
         identityFile = scratch </> "release-identity.json"

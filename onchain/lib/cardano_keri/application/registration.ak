@@ -13,7 +13,7 @@
 ////
 //// ## Dependencies
 //// `application/clock`, `application/configuration` and `application/held`;
-//// `application/state_policy`; `singular_state/preimage` for the approval
+//// `singular_state/preimage` for the approval
 //// preimage and the names; the Aiken standard library.
 ////
 //// ## Assumptions

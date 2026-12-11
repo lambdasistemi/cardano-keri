@@ -22,13 +22,13 @@ def completionIdentity (j : Journey) : Except String SingularApplicationHeld.Fol
   let spent := inputs.map fun item =>
     if item.1 == before.state.reference then before.state else
     SingularApplicationHeld.ObservedOutput.mk item.1 42 item.2.output.lovelace .empty
-      (if item.1 == j.booking.request.reference then [(active, 1), (approval, 1)] else [])
+      (if item.1 == j.booking.request.reference then [(active, 1), (approval, 1)] else []) none
   let trie := Singular.trieSet before.trie context.aid (.known .terminal)
   let outputs := tx.outputs.zipIdx.map fun (eo, index) =>
     SingularApplicationHeld.ObservedOutput.mk ⟨tx.identity, index⟩
       (if index == 0 then context.release.statePolicy else eo.output.address.getD 42)
       eo.output.lovelace (if index == 0 then .root (commit trie) else .empty)
-      (if index == 0 then [(registry, 1)] else [])
+      (if index == 0 then [(registry, 1)] else []) none
   let some state := outputs[0]? | throw "terminal-state-output-missing"
   let observation : SingularApplicationHeld.FoldObservation := {
     before, after := { before with state, trie },
@@ -70,6 +70,7 @@ def fieldQueries (j : Journey) (immediate : Registered) : List (String × Wire.Q
     ("other-aid-token", rival { context with aid := 12 }),
     ("rival-seed-transaction", rival { context with seed.tx := 92 }),
     ("rival-seed-index", rival { context with seed.index := 1 }),
+    ("rival-application", rival { context with release.applicationPolicy := 70 }),
     ("rival-registry-policy", rival { context with release.statePolicy := 9 }),
     ("wrong-network", { anchor with environment.network := 1 }),
     ("unknown-release", { anchor with environment.release := none }),
@@ -140,6 +141,15 @@ def genesisControls (j : Journey) : List (String × Bool) :=
     ("genesis-wrong-seed", refuses q.configuration { tx with spent := [⟨92, 0⟩] } os),
     ("genesis-no-invocation", refuses q.configuration { tx with invoked := [] } os),
     ("genesis-wrong-mint", refuses q.configuration { tx with mint := [] } os),
+    ("genesis-no-locator", refuses q.configuration tx (os.take 1 ++ os.drop 2)),
+    ("genesis-locator-staked", refuses q.configuration tx
+      (os.zipIdx.map fun (o, k) => if k == 1 then { o with stakingCredential := some 5 } else o)),
+    ("genesis-locator-other-application", refuses q.configuration tx
+      (os.zipIdx.map fun (o, k) => if k == 1 then
+        { o with datum := .locator context.seed (context.release.applicationPolicy + 1) } else o)),
+    ("genesis-no-configuration-mint", refuses q.configuration { tx with mint := tx.mint.take 2 } os),
+    ("genesis-configuration-minted-twice", refuses q.configuration
+      { tx with mint := tx.mint.take 2 ++ (tx.mint.drop 2).map fun (a, n) => (a, n * 2) } os),
     ("genesis-no-output", refuses q.configuration tx []),
     ("genesis-double-output", refuses q.configuration tx (os ++ os)),
     ("genesis-wrong-credential", refuses q.configuration tx (change fun o => { o with credential := 90 })),

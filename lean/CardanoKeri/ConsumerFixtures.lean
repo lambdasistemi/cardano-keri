@@ -46,11 +46,13 @@ def resolveEconomics (release : AH.PublishedRelease) : Option CardanoKeri.Releas
   else none
 
 def fixtureCodec : AH.Codec
-  | .state seed => [0, seed.tx, seed.index]
+  | .state seed application => [0, seed.tx, seed.index, application]
+  | .locator registry => [5, registry.policy, registry.name]
   | .active registry key => [1, registry.policy, registry.name, key]
   | .applicationConfiguration registry => [2, registry.policy, registry.name]
   | .registrationApproval registry key address datum deposit =>
-    [3, registry.policy, registry.name, key, address, datum, deposit]
+    [3, registry.policy, registry.name, key, address.paymentCredential,
+      (address.stakingCredential.map (· + 1)).getD 0, datum, deposit]
   | .terminationApproval registry key => [4, registry.policy, registry.name, key]
 def interpretation : Interpretation := {
   hash := fun xs => xs.foldl (fun acc n => acc * 1000003 + n + 1) 0
@@ -81,19 +83,30 @@ def inputFor (context : Context) : Except String RegistrationInput := do
   let registry := registryAsset interpretation context
   let active := representativeAsset interpretation context
   let approval := SingularApplicationHeld.registrationApproval interpretation.hash interpretation.code
-    context.release registry 11 booking.request.destination 711 booking.request.carrierAda
+    context.release registry 11 ⟨booking.request.destination, none⟩ 711 booking.request.carrierAda
   let some stateInput := u.find? (fun item => item.2.output.role == .state)
     | throw "fixture-no-economic-state"
+  let locator := SingularApplicationHeld.locatorAsset interpretation.hash interpretation.code registry
+  let configuration := SingularApplicationHeld.configurationToken interpretation.hash
+    interpretation.code context.release.applicationPolicy registry
   let genesisOutput : AH.ObservedOutput := {
     reference := stateInput.1, credential := context.release.statePolicy,
     lovelace := stateInput.2.output.lovelace, datum := .root (commit []), assets := [(registry, 1)] }
+  let locatorOutput : AH.ObservedOutput := {
+    reference := ⟨stateInput.1.tx, 7⟩, credential := context.release.statePolicy, lovelace := 2,
+    datum := .locator context.seed context.release.applicationPolicy, assets := [(locator, 1)] }
+  let recordOutput : AH.ObservedOutput := {
+    reference := ⟨stateInput.1.tx, 8⟩, credential := context.release.applicationCredential,
+    lovelace := 2, datum := .application 712, assets := [(configuration, 1)] }
   let genesisTx : SingularApplicationHeld.Assets.TxView := {
-    spent := [context.seed], outputs := [⟨genesisOutput.assets⟩],
-    mint := [(registry, 1)], invoked := [context.release.statePolicy] }
+    spent := [context.seed],
+    outputs := [⟨genesisOutput.assets⟩, ⟨locatorOutput.assets⟩, ⟨recordOutput.assets⟩],
+    mint := [(registry, 1), (locator, 1), (configuration, 1)],
+    invoked := [context.release.statePolicy, context.release.applicationPolicy] }
   let fullInputs := (u.filter fun item => Singular.inputsContainReference tx.transaction.inputs item.1).map fun item =>
     if item.1 == stateInput.1 then genesisOutput else
     SingularApplicationHeld.ObservedOutput.mk item.1 42 item.2.output.lovelace .empty
-      (if item.1 == booking.request.reference then [(approval, 1)] else [])
+      (if item.1 == booking.request.reference then [(approval, 1)] else []) none
   let nextTrie := Singular.trieSet [] 11 (.known .active)
   let fullOutputs := tx.outputs.zipIdx.map fun (eo, index) =>
     SingularApplicationHeld.ObservedOutput.mk ⟨tx.identity, index⟩
@@ -101,10 +114,11 @@ def inputFor (context : Context) : Except String RegistrationInput := do
       eo.output.lovelace
       (if index == 0 then .root (commit nextTrie) else
         if index == 1 then .application 711 else .empty)
-      (if index == 0 then [(registry, 1)] else if index == 1 then [(active, 1)] else [])
+      (if index == 0 then [(registry, 1)] else if index == 1 then [(active, 1)] else []) none
   let some stateAfter := fullOutputs[0]? | throw "fixture-state-output-missing"
   let before : SingularApplicationHeld.PublicRegistry := {
-    identity := registry, seed := context.seed, state := genesisOutput, trie := [] }
+    identity := registry, seed := context.seed, application := context.release.applicationPolicy,
+    state := genesisOutput, trie := [] }
   let fullFold : SingularApplicationHeld.FoldObservation := {
     before := before, after := { before with state := stateAfter, trie := nextTrie },
     assets := {
@@ -117,7 +131,7 @@ def inputFor (context : Context) : Except String RegistrationInput := do
   pure {
     registryParams := terms.registry, registryEnv := env, configuration := config,
     checkpointParams := terms.checkpoint, checkpointEnv := ce, now := 1, refund := 42, pool := 3,
-    genesisTx := genesisTx, genesisOutputs := [genesisOutput], booking := booking,
+    genesisTx := genesisTx, genesisOutputs := [genesisOutput, locatorOutput, recordOutput], booking := booking,
     unspent := u, economicTx := tx, fullFold := fullFold, holdingIndex := 1 }
 
 def input : Except String RegistrationInput := inputFor context

@@ -35,8 +35,9 @@ module Cardano.KERI.Deployment.ScriptArityFixture (
     isRight,
 ) where
 
-import Cardano.KERI.Deployment.RegistryFixture (fixtureApplicationPolicy, fixtureRegistry)
-import Cardano.KERI.Deployment.Script (Blueprint (..), RegistryIdentity (..), ScriptArtifact (..), Validator (..), applyCommitmentParams, applyParams, deriveBoardScript, deriveV1Scripts, loadBlueprint, scriptHashText, v1CheckpointVersion, v1CommitmentParameters, v1FreezeBond, v1NetworkDiscriminator, v1Premium, v1RegistrationBond)
+import Cardano.KERI.Deployment.AdvanceAttestationScripts (AdvanceAttestation (..), deriveAdvanceAttestation)
+import Cardano.KERI.Deployment.RegistryFixture (fixtureApplicationPolicy, fixtureRegistry, releaseScripts)
+import Cardano.KERI.Deployment.Script (Blueprint (..), RegistryIdentity (..), ScriptArtifact (..), Validator (..), applyCommitmentParams, applyParams, deriveBoardScript, loadBlueprint, scriptHashBytes, scriptHashText, v1CheckpointVersion, v1CommitmentParameters, v1FreezeBond, v1NetworkDiscriminator, v1Premium, v1RegistrationBond)
 import Data.Aeson qualified as Aeson
 import Data.Aeson.Key qualified as Key
 import Data.Aeson.KeyMap qualified as KeyMap
@@ -74,9 +75,11 @@ data Fixture = Fixture
     , fixtureValidators :: Map Text Validator
     -- ^ blueprint title to the production module's own parse of the entry
     , fixtureArtifacts :: [ScriptArtifact]
-    -- ^ every artifact @deriveV1Scripts@ publishes
+    -- ^ every artifact @releaseScripts@ publishes
     , fixtureBoard :: ScriptArtifact
     -- ^ the parameter-free endpoint board, from its own derivation
+    , fixtureChangePolicy :: ByteString
+    -- ^ the hash of the change policy the checkpoint validator is applied to in the place of an observer
     }
 
 -- | The blueprint entry the whole slice is about.
@@ -86,14 +89,15 @@ registerTitle = "checkpoint_register.checkpoint_register.spend"
 -- | Load the live blueprint and derive everything the deployment publishes.
 withFixture :: IO Fixture
 withFixture = do
-    path <- getEnv "KERI_CHECKPOINT_BLUEPRINT"
+    path <- getEnv "KERI_ATTESTED_BLUEPRINT"
     bytes <- BS.readFile path
     value <- either fail pure (Aeson.eitherDecodeStrict' bytes)
     titles <- either fail pure (validatorTitles value)
     declared <- either fail pure (declaredParameters value)
     programs <- either fail pure (compiledPrograms value)
     blueprint <- loadBlueprint path >>= either fail pure
-    artifacts <- either fail pure (deriveV1Scripts fixtureRegistry fixtureApplicationPolicy blueprint)
+    artifacts <- either fail pure (releaseScripts fixtureRegistry fixtureApplicationPolicy blueprint)
+    policies <- either fail pure (deriveAdvanceAttestation blueprint)
     predecessor <- either fail pure (decodeHex deployedBoardPolicyId)
     board <-
         either
@@ -113,6 +117,7 @@ withFixture = do
                     ]
             , fixtureArtifacts = artifacts
             , fixtureBoard = board
+            , fixtureChangePolicy = scriptHashBytes (artifactScriptHash (attestationChange policies))
             }
 
 {- | The exact argument list an artifact carries, recovered from its bytes.
@@ -299,13 +304,12 @@ down, once, in the fixture both sides read.
 -}
 expectedRegisterArguments :: Fixture -> IO [Data]
 expectedRegisterArguments fixture = do
-    advance <- policyOf "observer-advance"
     enforcement <- policyOf "observer-enforcement"
     entitlement <- policyOf "observer-entitlement"
     pure
         [ B (registryStatePolicy fixtureRegistry)
         , B (registryName fixtureRegistry)
-        , B advance
+        , B (fixtureChangePolicy fixture)
         , B enforcement
         , B entitlement
         , I v1NetworkDiscriminator
@@ -422,17 +426,51 @@ groupBoundaries =
     ,
         ( "keri_application.keri_application"
         , Unapplied
-            "KERI application: its seven parameters (the hash of the compiled \
-            \singular_state script template, the booking attestation policy, \
+            "KERI application: its seven parameters (the hash of the singular_state \
+            \script of the Singular release, the booking attestation policy, \
             \the booking floor, the fold floor, the network, the minimum ADA \
             \and the termination carrier) are applied by the registry \
             \derivation"
         )
+    ,
+        ( "booking_attestation.witnessed_booking"
+        , Unapplied
+            "the booking attestation policy of a protected registry: applied by the \
+            \registry derivation, no deployment identity of its own"
+        )
+    ,
+        ( "advance_attestation.advance_attestation"
+        , Unapplied
+            "the change policy: applied by the registry derivation, which also \
+            \binds the checkpoint validator to its hash"
+        )
+    ,
+        ( "advance_attestation.joint_advance"
+        , Unapplied
+            "the change policy of a protected registry: applied by the registry \
+            \derivation"
+        )
+    ,
+        ( "event_attestation.event_attestation"
+        , Unapplied "the fact policy: applied by the registry derivation"
+        )
+    ,
+        ( "chunk_certificate.chunk_certificate"
+        , Unapplied
+            "the chunk-certificate policy: it takes no parameter, its hash is the argument the hash-proof policy is applied to by the registry derivation"
+        )
+    ,
+        ( "singular_state.singular_state"
+        , Unapplied
+            "the state validator of the Singular release: it takes no parameter, \
+            \its hash is the registry's state policy and the one the application \
+            \is applied to"
+        )
     ]
 
-{- | The two inventories of validator groups a blueprint of the deployed generation may hold, each fixed here and none
-derived from the artifact under test: the groups of the projection committed in @offchain/deployed-generation@, and
-the groups of the full blueprint of the same sources (every classified group). A blueprint passes the census when its
+{- | The two inventories of validator groups a blueprint may hold, each fixed here and none derived from the artifact under
+test: the groups of the projection of the full blueprint (the modules a registry publishes or applies, the state validator of the release, the commitment
+program, the endpoint board and the example consumer), and the groups of the full blueprint (every classified group). A blueprint passes the census when its
 groups are exactly one of the two: a group lost from either, or a group of the other restored to the projection, is a
 disagreement in both directions of 'groupCensus'.
 -}
@@ -447,7 +485,13 @@ projectedInventory =
     , "checkpoint_register.checkpoint_register"
     , "endpoint_board.endpoint_board"
     , "booking_attestation.booking_attestation"
+    , "booking_attestation.witnessed_booking"
     , "keri_application.keri_application"
+    , "advance_attestation.advance_attestation"
+    , "advance_attestation.joint_advance"
+    , "event_attestation.event_attestation"
+    , "chunk_certificate.chunk_certificate"
+    , "singular_state.singular_state"
     , "consumer_identity_example.consumer_identity_example"
     ]
 

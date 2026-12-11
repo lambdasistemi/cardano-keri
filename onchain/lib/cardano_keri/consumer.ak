@@ -51,7 +51,7 @@ pub type Environment {
 
 /// Lean `Preimage`, the two constructors the predicate uses.
 pub type Preimage {
-  StatePreimage { seed: OutputReference }
+  StatePreimage { seed: OutputReference, application: PolicyId }
   ActivePreimage { registry: Token, key: ByteArray }
 }
 
@@ -112,11 +112,18 @@ pub type DecodeFn =
   fn(PublishedRelease, Data) -> Option<DecodedDatum>
 
 /// Lean `registryAsset`: the release's state policy and the hash of the
-/// code of the State preimage of the seed.
+/// code of the State preimage of the seed and the release's application.
 pub fn registry_asset(hash: HashFn, code: CodeFn, c: Context) -> Token {
   Token {
     policy: c.release.state_policy,
-    name: hash(code(StatePreimage { seed: c.seed })),
+    name: hash(
+      code(
+        StatePreimage {
+          seed: c.seed,
+          application: c.release.application_policy,
+        },
+      ),
+    ),
   }
 }
 

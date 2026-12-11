@@ -9,9 +9,18 @@ fixed stand-in, never a deployed identity.
 module Cardano.KERI.Deployment.RegistryFixture (
     fixtureRegistry,
     fixtureApplicationPolicy,
+    releaseScripts,
 ) where
 
-import Cardano.KERI.Deployment.Script (RegistryIdentity (..))
+import Cardano.KERI.Deployment.AdvanceAttestationScripts (deriveAdvanceAttestation, deriveAttestedCheckpoint)
+import Cardano.KERI.Deployment.Script (
+    Blueprint,
+    RegistryIdentity (..),
+    ScriptArtifact,
+    deployedCheckpointTerms,
+    deriveObserverScripts,
+    observerArtifacts,
+ )
 import Data.ByteString qualified as BS
 
 {- | The policy of an application, fixed filler bytes: the checkpoint validator is
@@ -27,3 +36,13 @@ fixtureRegistry =
         { registryStatePolicy = BS.replicate 28 0x5a
         , registryName = BS.replicate 32 0x5b
         }
+
+{- | The scripts of the release applied to a registry and to the policy of its application: the observers and the
+checkpoint validator, which is applied to the change policy in the place of the advance observer.
+-}
+releaseScripts :: RegistryIdentity -> BS.ByteString -> Blueprint -> Either String [ScriptArtifact]
+releaseScripts registry applicationPolicy blueprint = do
+    observers <- deriveObserverScripts deployedCheckpointTerms blueprint
+    policies <- deriveAdvanceAttestation blueprint
+    checkpoint <- deriveAttestedCheckpoint deployedCheckpointTerms registry applicationPolicy policies observers blueprint
+    pure (observerArtifacts observers <> [checkpoint])

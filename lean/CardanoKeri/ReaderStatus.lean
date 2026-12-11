@@ -408,26 +408,34 @@ inductive RegistryFolds (hash : AH.Hash) (code : AH.Codec)
       (unique : (outputs.map (·.reference)).Nodup)
       (noOwnAssets : ∀ output ∈ outputs,
         ∀ asset ∈ SingularApplicationHeld.assetSupport [output], asset.policy ≠ release.statePolicy) :
-      RegistryFolds hash code commit release identity ⟨[], outputs, [], []⟩ []
+      RegistryFolds hash code commit release identity ⟨[], outputs, [], [], []⟩ []
   | genesis {before after : SingularApplicationHeld.CandidateWorld}
       {folds : List (List KeyChange)}
       (history : RegistryFolds hash code commit release identity before folds)
-      (seed : Singular.OutRef) (view : SingularApplicationHeld.Assets.TxView)
+      (seed : Singular.OutRef) (application : Nat)
+      (view : SingularApplicationHeld.Assets.TxView)
       (inputs outputs : List AH.ObservedOutput)
       (registry : SingularApplicationHeld.PublicRegistry) (fee donation : Nat)
       (ledger : SingularApplicationHeld.LedgerObservationCorrespondence before after view inputs
         outputs fee donation)
-      (accepted : SingularApplicationHeld.genesis .none hash code commit release seed view outputs
-        = true)
-      (created : registry.identity = AH.stateAsset hash code release seed)
+      (accepted : SingularApplicationHeld.genesis .none hash code commit release seed application
+        view outputs = true)
+      (noStateInput : ∀ input ∈ inputs, input.credential ≠ release.statePolicy)
+      (created : registry.identity = AH.stateAsset hash code release seed application)
       (seedBinding : registry.seed = seed)
+      (applicationBinding : registry.application = application)
       (statePresent : registry.state ∈ outputs)
+      (configurationPresent : ∃ output ∈ outputs,
+        AH.quantity output (SingularApplicationHeld.configurationToken hash code application
+          registry.identity) > 0)
       (recognized : SingularApplicationHeld.recognizeState .none hash code release seed
-        registry.state = true)
+        application registry.state = true)
       (emptyTrie : registry.trie = [])
       (newRegistry : registry.identity ∉ before.registries.map (·.identity))
       (registries : after.registries = before.registries ++ [registry])
-      (domain : after.domain = before.domain ++ [.state seed]) :
+      (domain : after.domain = before.domain ++
+        [.state seed application, .locator registry.identity])
+      (log : after.genesisLog = before.genesisLog ++ [⟨seed, application, view, outputs⟩]) :
       RegistryFolds hash code commit release identity after folds
   | fold {before after : SingularApplicationHeld.CandidateWorld}
       {folds : List (List KeyChange)}
@@ -441,7 +449,8 @@ inductive RegistryFolds (hash : AH.Hash) (code : AH.Codec)
       (registries : after.registries = before.registries.map fun registry =>
         if registry.identity == observation.before.identity then observation.after else registry)
       (domain : after.domain = before.domain ++
-        observation.changes.flatMap (SingularApplicationHeld.changePreimages observation)) :
+        observation.changes.flatMap (SingularApplicationHeld.changePreimages observation))
+      (log : after.genesisLog = before.genesisLog) :
       RegistryFolds hash code commit release identity after
         (if observation.before.identity = identity then
           folds ++ [observation.changes.map KeyChange.of] else folds)
@@ -453,9 +462,11 @@ inductive RegistryFolds (hash : AH.Hash) (code : AH.Codec)
       (ledger : SingularApplicationHeld.LedgerObservationCorrespondence before after view inputs
         outputs fee donation)
       (noOwnMint : SingularApplicationHeld.policyDelta view release.statePolicy [] = true)
+      (noStateInput : ∀ input ∈ inputs, input.credential ≠ release.statePolicy)
       (stateUntouched : ∀ registry ∈ before.registries, registry.state.reference ∉ view.spent)
       (registries : after.registries = before.registries)
-      (domain : after.domain = before.domain) :
+      (domain : after.domain = before.domain)
+      (log : after.genesisLog = before.genesisLog) :
       RegistryFolds hash code commit release identity after folds
 
 /-- The holders the evidence establishes are the world's holders. An

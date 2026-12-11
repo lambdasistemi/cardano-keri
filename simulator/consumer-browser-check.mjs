@@ -54,6 +54,6 @@ try{
    const overflow=await page.locator('#consumer-player').evaluate(e=>e.scrollWidth>e.clientWidth+2);assert.equal(overflow,false,`${size} panel overflow`);
   }
  }
- assert.equal(await page.locator('#consumer-properties').evaluate(e=>e.textContent.split('\n').length),26);assert.deepEqual(errors,[]);
+ assert.equal(await page.locator('#consumer-properties').evaluate(e=>e.textContent.split('\n').length),27);assert.deepEqual(errors,[]);
  console.log(JSON.stringify({pageReplay:replay,journeyControls:corpus.journey.length,candidateControls:options.length,countControls:2,editedHolding:true,fixedContext:true,themes:2,viewports:2,pageErrors:errors}));
 }finally{await browser.close();await new Promise(r=>server.close(r));}

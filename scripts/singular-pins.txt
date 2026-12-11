@@ -3,8 +3,8 @@
 # statement and the places differ, or when the relation below does not hold in Singular's history. A pin is moved by moving the place and this line together.
 #
 # The Aiken package and the Lean model are bound to this commit (lean/lake-manifest.json, aiken-singular-consumer/flake.nix, onchain/stage-dependencies.sh, the vectors).
-aiken-lean d69ab005c3b710aeebf033d3c5cd08c56feb5643
+aiken-lean 9607477bd9f70a24d04d847bb428f80e3c19f13b
 # The Haskell code is built against this commit (offchain/cabal.project, offchain/flake.nix).
-haskell    1475d69c1484ebab9301f2406ab6dc19753858fa
+haskell    9607477bd9f70a24d04d847bb428f80e3c19f13b
 # The Haskell commit contains the Aiken and Lean commit: what the Aiken and Lean side is bound to is part of what the Haskell side is built against.
 relation   aiken-lean-is-an-ancestor-of-haskell

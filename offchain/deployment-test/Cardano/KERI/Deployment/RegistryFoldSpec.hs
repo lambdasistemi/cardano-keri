@@ -18,6 +18,7 @@ submitted and what the fold stopped with.
 module Cardano.KERI.Deployment.RegistryFoldSpec (spec) where
 
 import Cardano.KERI.AID.Application (RegistrationData (..))
+import Cardano.KERI.AID.Consumer (Release (..))
 import Cardano.KERI.AID.Release (ReleaseIdentity (..))
 import Cardano.KERI.Deployment.RecordedHistory (terminatingFold)
 import Cardano.KERI.Deployment.Registry.Chain (Refusal (..), txInOfReference)
@@ -149,7 +150,7 @@ spec = describe "#351 folding a booked registration" $ around_ withinOneMinute $
             let key = keyOf export
                 seed = txInOfReference (riSeed (deployedIdentity (worldDeployed world)))
                 -- a terminating fold built by the test, as the replay specs build theirs: it is not a fold of the registry's own
-                ending = terminatingFold seed (stateIn, stateOut) firstRef key (registryRootOf [] [key])
+                ending = terminatingFold seed (rlApplicationPolicy (riRelease (deployedIdentity (worldDeployed world)))) (stateIn, stateOut) firstRef key (registryRootOf [] [key])
                 endingOut = TxIn (txIdTx ending) (TxIx 0)
                 terminated = chain{chainOutputs = Map.insert endingOut (snd (outputAt ending 0)) (Map.delete stateIn (chainOutputs chain))}
                 inTerminatedView ref = foldedWithChain world terminated (txs <> [ending]) folderAddress [ref]

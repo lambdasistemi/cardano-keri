@@ -16,8 +16,8 @@
 # `aiken-singular-consumer/flake.nix` pins the same commit.
 set -euo pipefail
 
-revision=d69ab005c3b710aeebf033d3c5cd08c56feb5643
-nar_hash='sha256-vV5/4mW4O4NwAsr8rAyTZUhH3pvqlBmsAJQIHUqTVfA='
+revision=9607477bd9f70a24d04d847bb428f80e3c19f13b
+nar_hash='sha256-RCF8hZTN4+GK4UJupcHft2iG75HBTdPV4FuoHwu0lgU='
 
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 target=$(realpath "${1:-$here}")

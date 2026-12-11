@@ -46,7 +46,6 @@ recordOf :: Word8 -> ReferenceRecord
 recordOf n =
     ReferenceRecord
         { recordNetwork = fromIntegral (n `mod` 2)
-        , recordTemplate = out 0x10 0
         , recordApplication = script 0x20 1
         , recordState = script 0x30 2
         , recordAttestation = script 0x40 3
@@ -107,7 +106,7 @@ schemaLeaves =
     sort $
         ["schema_version", "network", "genesis"]
             <> [ field <> "." <> leaf
-               | field <- ["template", "configuration", "registry_state"]
+               | field <- ["configuration", "registry_state"]
                , leaf <- ["transaction_id", "index"]
                ]
             <> [ field <> ".output." <> leaf
@@ -216,14 +215,18 @@ spec = describe "#351 the reference-output record and the deployment's two files
             valueAt ["booking_attestation", "script_hash"] document
                 `shouldSatisfy` (/= valueAt ["hash_proof", "script_hash"] document)
         it "carries a schema version, and a reader of another version refuses it by name" $ do
-            valueAt ["schema_version"] (documentOf (recordOf 1)) `shouldBe` Just (Number 2)
+            valueAt ["schema_version"] (documentOf (recordOf 1)) `shouldBe` Just (Number 3)
             -- version 1 is a record of its own kind, with its own fields: a current document that claims it lacks them
             decodeStoredRecord
                 (reencode (alter ["schema_version"] (const (Just (Number 1))) (documentOf (recordOf 1))))
-                `shouldBe` Left (RecordMissingField "registration_observer")
+                `shouldBe` Left (RecordMissingField "template")
             decodeReferenceRecord
-                (reencode (alter ["schema_version"] (const (Just (Number 3))) (documentOf (recordOf 1))))
-                `shouldBe` Left (RecordUnknownSchemaVersion 3)
+                (reencode (alter ["schema_version"] (const (Just (Number 4))) (documentOf (recordOf 1))))
+                `shouldBe` Left (RecordUnknownSchemaVersion 4)
+            -- the record of the earlier design (version 2, with the template of the state script) is refused by name
+            decodeReferenceRecord
+                (reencode (alter ["schema_version"] (const (Just (Number 2))) (documentOf (recordOf 1))))
+                `shouldBe` Left (RecordUnknownSchemaVersion 2)
         it "refuses a document that is not JSON, and one that is not an object" $ do
             case decodeReferenceRecord "not json" of
                 Left (RecordNotJson _) -> pure ()
@@ -245,7 +248,6 @@ spec = describe "#351 the reference-output record and the deployment's two files
                     , ("hash_proof.script_hash", 28)
                     , ("checkpoint_validator.script_hash", 28)
                     , ("genesis", 32)
-                    , ("template.transaction_id", 32)
                     , ("configuration.transaction_id", 32)
                     , ("registry_state.transaction_id", 32)
                     , ("application.output.transaction_id", 32)
@@ -265,8 +267,6 @@ spec = describe "#351 the reference-output record and the deployment's two files
         it "refuses a negative output index, a network that is neither 0 nor 1, and a field of the wrong type" $ do
             let withValue path value =
                     reencode (alter (T.splitOn "." path) (const (Just value)) (documentOf (recordOf 2)))
-            decodeReferenceRecord (withValue "template.index" (Number (-1)))
-                `shouldBe` Left (RecordNegativeIndex "template.index")
             decodeReferenceRecord (withValue "application.output.index" (Number (-3)))
                 `shouldBe` Left (RecordNegativeIndex "application.output.index")
             decodeReferenceRecord (withValue "network" (Number 2))
@@ -323,14 +323,14 @@ spec = describe "#351 the reference-output record and the deployment's two files
         it "is refused by the current reader by name, and its observer is never read as the attestation" $ do
             record <- legacyFixture
             decodeReferenceRecord record `shouldBe` Left RecordPredatesAttestation
-            -- the same document called version 2 has no booking attestation: the observer is not taken for it
-            let renumbered = reencode (alter ["schema_version"] (const (Just (Number 2))) (jsonOf record))
+            -- the same document called version 3 has no booking attestation: the observer is not taken for it
+            let renumbered = reencode (alter ["schema_version"] (const (Just (Number 3))) (jsonOf record))
             decodeStoredRecord renumbered `shouldBe` Left (RecordMissingField "booking_attestation")
-        it "is a record no function writes: what is written is version 2, and reads back as the current record" $
+        it "is a record no function writes: what is written is version 3, and reads back as the current record" $
             mapM_
                 ( \n -> do
                     let written = encodeReferenceRecord (recordOf n)
-                    valueAt ["schema_version"] (jsonOf written) `shouldBe` Just (Number 2)
+                    valueAt ["schema_version"] (jsonOf written) `shouldBe` Just (Number 3)
                     decodeStoredRecord written `shouldBe` Right (CurrentRecord (recordOf n))
                 )
                 [0, 1, 2]

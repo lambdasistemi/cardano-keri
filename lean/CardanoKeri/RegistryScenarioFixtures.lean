@@ -1,7 +1,7 @@
 import CardanoKeri.AttestationFixtures
 import CardanoKeri.DuplicityExamples
 import CardanoKeri.Registry
-import Singular.Lemmas.FoldWitnessTransaction
+import SingularRetired.Lemmas.FoldWitnessTransaction
 
 /-! Transaction fixtures for executable registry journeys.
 These assemble model transactions; the imported judgments decide acceptance.

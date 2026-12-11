@@ -136,7 +136,7 @@ the AID's qualified CESR text.
 representativeAsset :: Context -> (ByteString, ByteString)
 representativeAsset Context{cxRelease, cxSeed, cxAid} =
     ( policy
-    , activeTokenName (RegistryIdentity policy (stateTokenName cxSeed)) cxAid
+    , activeTokenName (RegistryIdentity policy (stateTokenName cxSeed (rlApplicationPolicy cxRelease))) cxAid
     )
   where
     policy = rlStatePolicy cxRelease

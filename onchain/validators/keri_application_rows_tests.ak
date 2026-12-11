@@ -103,7 +103,7 @@ fn run_mint_for(
   tx: Transaction,
 ) -> Bool {
   keri_application.keri_application.mint(
-    cfg.state_template_hash,
+    cfg.state_hash,
     rows.attestation_hash,
     minimum_deposit,
     initial_floor,
@@ -122,7 +122,7 @@ fn run_spend(
   tx: Transaction,
 ) -> Bool {
   keri_application.keri_application.spend(
-    cfg.state_template_hash,
+    cfg.state_hash,
     rows.attestation_hash,
     rows.minimum_deposit,
     rows.initial_floor,
@@ -164,7 +164,7 @@ test row_booking() {
     [
       (
         #"282d32373c41464b50555a5f64696e73787d82878c91969ba0a5aaaf",
-        #"16df829c60f09d10b2ca9e94790ec5123c2d45a17c69e9a66800544620334784",
+        #"1ba56cda311fa61aff3101d3e1229e2edea3eb072bb2a35b055118dd516602ad",
         1,
       ),
       (
@@ -186,7 +186,7 @@ test row_booking_foreign_registry() {
     [
       (
         #"282d32373c41464b50555a5f64696e73787d82878c91969ba0a5aaaf",
-        #"a89fd69294d64a503cbe3cc2c47ea4c6e16704071886edce731e5fee01b99a38",
+        #"58583fe0f522806a037b1cecdb0e596c24f1992d330bdb644c2797e2dfb8aa0d",
         1,
       ),
       (
@@ -212,7 +212,7 @@ test row_booking_short_deposit() {
     [
       (
         #"282d32373c41464b50555a5f64696e73787d82878c91969ba0a5aaaf",
-        #"625103c5e72491e845679c9ffe6ecfbed980bd1aef463a208b44303de574324e",
+        #"35adb17040b73d72234feee414bffcba5c53d9531567253dd651b47eba2668fb",
         1,
       ),
       (
@@ -234,7 +234,7 @@ test row_booking_one_lovelace_more() {
     [
       (
         #"282d32373c41464b50555a5f64696e73787d82878c91969ba0a5aaaf",
-        #"16df829c60f09d10b2ca9e94790ec5123c2d45a17c69e9a66800544620334784",
+        #"1ba56cda311fa61aff3101d3e1229e2edea3eb072bb2a35b055118dd516602ad",
         1,
       ),
       (
@@ -256,7 +256,7 @@ test row_booking_one_lovelace_less() {
     [
       (
         #"282d32373c41464b50555a5f64696e73787d82878c91969ba0a5aaaf",
-        #"16df829c60f09d10b2ca9e94790ec5123c2d45a17c69e9a66800544620334784",
+        #"1ba56cda311fa61aff3101d3e1229e2edea3eb072bb2a35b055118dd516602ad",
         1,
       ),
       (
@@ -278,7 +278,7 @@ test row_booking_other_holding_address() {
     [
       (
         #"282d32373c41464b50555a5f64696e73787d82878c91969ba0a5aaaf",
-        #"bca8adb0ed8646d7184cd50fba85f51987e8c1b9a0762fbd2ee49dcf3a74ab14",
+        #"9bfefbd2561cff125c80af0e4b9c14f30d24eae9e1e70ccb574ee72af991f8a3",
         1,
       ),
       (
@@ -300,7 +300,7 @@ test row_booking_application_holding() {
     [
       (
         #"282d32373c41464b50555a5f64696e73787d82878c91969ba0a5aaaf",
-        #"e91c3032dc6440fd5012de46cbc1baa929db7594c7b8f103b6afa3168ab6eca3",
+        #"9ee0d17442d5aaab754101e5bd8a440c0c2595fd009c24edc82704b0009b0ae3",
         1,
       ),
       (
@@ -326,7 +326,7 @@ test row_booking_checkpoint_is_application() {
     [
       (
         #"282d32373c41464b50555a5f64696e73787d82878c91969ba0a5aaaf",
-        #"e91c3032dc6440fd5012de46cbc1baa929db7594c7b8f103b6afa3168ab6eca3",
+        #"9ee0d17442d5aaab754101e5bd8a440c0c2595fd009c24edc82704b0009b0ae3",
         1,
       ),
       (
@@ -348,7 +348,7 @@ test row_booking_wrong_deadline() {
     [
       (
         #"282d32373c41464b50555a5f64696e73787d82878c91969ba0a5aaaf",
-        #"16df829c60f09d10b2ca9e94790ec5123c2d45a17c69e9a66800544620334784",
+        #"1ba56cda311fa61aff3101d3e1229e2edea3eb072bb2a35b055118dd516602ad",
         1,
       ),
       (
@@ -370,7 +370,7 @@ test row_booking_without_configuration() {
     [
       (
         #"282d32373c41464b50555a5f64696e73787d82878c91969ba0a5aaaf",
-        #"16df829c60f09d10b2ca9e94790ec5123c2d45a17c69e9a66800544620334784",
+        #"1ba56cda311fa61aff3101d3e1229e2edea3eb072bb2a35b055118dd516602ad",
         1,
       ),
       (
@@ -392,7 +392,7 @@ test row_booking_two_approvals() {
     [
       (
         #"282d32373c41464b50555a5f64696e73787d82878c91969ba0a5aaaf",
-        #"16df829c60f09d10b2ca9e94790ec5123c2d45a17c69e9a66800544620334784",
+        #"1ba56cda311fa61aff3101d3e1229e2edea3eb072bb2a35b055118dd516602ad",
         2,
       ),
       (
@@ -422,7 +422,7 @@ test row_booking_one_payload_twice() {
     [
       (
         #"282d32373c41464b50555a5f64696e73787d82878c91969ba0a5aaaf",
-        #"16df829c60f09d10b2ca9e94790ec5123c2d45a17c69e9a66800544620334784",
+        #"1ba56cda311fa61aff3101d3e1229e2edea3eb072bb2a35b055118dd516602ad",
         2,
       ),
       (
@@ -455,7 +455,7 @@ test row_booking_twice() {
     [
       (
         #"282d32373c41464b50555a5f64696e73787d82878c91969ba0a5aaaf",
-        #"16df829c60f09d10b2ca9e94790ec5123c2d45a17c69e9a66800544620334784",
+        #"1ba56cda311fa61aff3101d3e1229e2edea3eb072bb2a35b055118dd516602ad",
         1,
       ),
       (
@@ -477,7 +477,7 @@ test row_approval_without_booking() {
     [
       (
         #"282d32373c41464b50555a5f64696e73787d82878c91969ba0a5aaaf",
-        #"16df829c60f09d10b2ca9e94790ec5123c2d45a17c69e9a66800544620334784",
+        #"1ba56cda311fa61aff3101d3e1229e2edea3eb072bb2a35b055118dd516602ad",
         1,
       ),
       (
@@ -499,7 +499,7 @@ test row_booking_without_inception_evidence() {
     [
       (
         #"282d32373c41464b50555a5f64696e73787d82878c91969ba0a5aaaf",
-        #"16df829c60f09d10b2ca9e94790ec5123c2d45a17c69e9a66800544620334784",
+        #"1ba56cda311fa61aff3101d3e1229e2edea3eb072bb2a35b055118dd516602ad",
         1,
       ),
     ],
@@ -516,7 +516,7 @@ test row_booking_advanced_sequence() {
     [
       (
         #"282d32373c41464b50555a5f64696e73787d82878c91969ba0a5aaaf",
-        #"c70462b37651e24b9229d37ba49dcbb09ae63b59105eccaa3325433d64aecc0c",
+        #"3dc3f8bc78d44f85b89bc1a82b032af9b17efd12f1f4765c6b3552539b96bded",
         1,
       ),
       (
@@ -538,7 +538,7 @@ test row_booking_advanced_epoch() {
     [
       (
         #"282d32373c41464b50555a5f64696e73787d82878c91969ba0a5aaaf",
-        #"43d17f523ad91dc77d7e6542a63fd80460648cd8fde27943daf62d8d92691766",
+        #"eb4b50dcfcef58ee83d3f15f32690488d6da7549649e9c234f28914dca056269",
         1,
       ),
       (
@@ -560,7 +560,7 @@ test row_booking_poisoned() {
     [
       (
         #"282d32373c41464b50555a5f64696e73787d82878c91969ba0a5aaaf",
-        #"6a462f3ff10e1da88e5ce1eba112bf3662da2bfed4a1deeda44da82267d92b8f",
+        #"861e98b634db5c76a702de4b7d59e2f45071db2f5132034565e230eb012885ae",
         1,
       ),
       (
@@ -582,7 +582,7 @@ test row_booking_frozen() {
     [
       (
         #"282d32373c41464b50555a5f64696e73787d82878c91969ba0a5aaaf",
-        #"af76d60732fbd2bb8129d28809d1b3fbc0b8688983950d35c1b54fc2e8c882b9",
+        #"9964c950464af352a3b27ac2f449306b3d2b1947019624786dd536acea24d43b",
         1,
       ),
       (
@@ -604,7 +604,7 @@ test row_booking_topped_up() {
     [
       (
         #"282d32373c41464b50555a5f64696e73787d82878c91969ba0a5aaaf",
-        #"96d55ba583cd2520cde291fbf8be7bbeec66ead001ff25820337f587b385d971",
+        #"a020aff9bbb6b04f7ae671577b489f229cab3653222345805777bc4c592ad511",
         1,
       ),
       (
@@ -626,7 +626,7 @@ test row_booking_born_later() {
     [
       (
         #"282d32373c41464b50555a5f64696e73787d82878c91969ba0a5aaaf",
-        #"e1aef59feeab6ff80fd3b315b93dd4dfc1ac15de2cefa326a259996b59e4c415",
+        #"6a3ba2daf5ac989b3b06e68967e4d96130ddb945f2a895efb1815927c63328f8",
         1,
       ),
       (
@@ -648,7 +648,7 @@ test row_booking_other_refund() {
     [
       (
         #"282d32373c41464b50555a5f64696e73787d82878c91969ba0a5aaaf",
-        #"2969d4cd2ea5a399ba31b62d906f3b00535a365a139db6e9e12f836e4110826b",
+        #"4921b919febc218cd993cf6b369d943d321833baaa228920e3c0dc4f76fa95d7",
         1,
       ),
       (
@@ -670,7 +670,7 @@ test row_booking_pending_termination() {
     [
       (
         #"282d32373c41464b50555a5f64696e73787d82878c91969ba0a5aaaf",
-        #"69bcf9a113fb4561b18233d7d7f3f925bd1fbc77bd0ffb00034610d6aa98582a",
+        #"00cf79c4c2c231d463ad895cebba377a353e4cd571d0f4b47ad27030cdeab349",
         1,
       ),
       (
@@ -692,7 +692,7 @@ test row_booking_other_aid() {
     [
       (
         #"282d32373c41464b50555a5f64696e73787d82878c91969ba0a5aaaf",
-        #"35d1294d4d4932cd1c316e6121f0fc259a42d4b426946838d659955f42de392c",
+        #"7b9d6caf02a7bc37243e89baecf17931946c51ac75d3ddd12911e09aca20b56c",
         1,
       ),
       (
@@ -718,7 +718,7 @@ test row_booking_pool_below_premium() {
     [
       (
         #"282d32373c41464b50555a5f64696e73787d82878c91969ba0a5aaaf",
-        #"c5785eb02358e713a8999531e06f6717ce057b298ff660ca624b65144445a01d",
+        #"ef82f436c094f6282b1d6a7637fa58991cbd2f3776b88117b9c64a61e1e36cbe",
         1,
       ),
       (
@@ -740,7 +740,7 @@ test row_booking_unrecorded_refund() {
     [
       (
         #"282d32373c41464b50555a5f64696e73787d82878c91969ba0a5aaaf",
-        #"16df829c60f09d10b2ca9e94790ec5123c2d45a17c69e9a66800544620334784",
+        #"1ba56cda311fa61aff3101d3e1229e2edea3eb072bb2a35b055118dd516602ad",
         1,
       ),
       (
@@ -773,7 +773,7 @@ test row_booking_below_registry_floor() {
       [
         (
           #"0c11161b20252a2f34393e43484d52575c61666b70757a7f84898e93",
-          #"e4bf439be0fba5f28d233c21707f117fd901cd9022afc8a427fd3b62708d2f62",
+          #"398a3eb1142d739886579dff304124f33e6f318abbe8fe22926105c7a2d79ef4",
           1,
         ),
         (
@@ -815,7 +815,7 @@ test row_booking_at_lower_release_registry_floor() {
       [
         (
           #"0c11161b20252a2f34393e43484d52575c61666b70757a7f84898e93",
-          #"e4da4dabcd62378091db2e1a86b2720c376b054cf109246a339763242766a76b",
+          #"aed142da3c0b6517d4b975f580724c5f9c0b9881f8755e0da2a98a8d9cfd03b4",
           1,
         ),
         (
@@ -846,12 +846,12 @@ test row_fold_at_deadline() {
     [
       (
         #"282d32373c41464b50555a5f64696e73787d82878c91969ba0a5aaaf",
-        #"16df829c60f09d10b2ca9e94790ec5123c2d45a17c69e9a66800544620334784",
+        #"1ba56cda311fa61aff3101d3e1229e2edea3eb072bb2a35b055118dd516602ad",
         -1,
       ),
       (
         #"70757a7f84898e93989da2a7acb1b6bbc0c5cacfd4d9dee3e8edf2f7",
-        #"866d8e0d3205af393ae4f5e03038e60e6206b1efbfd88ab34d13b6c9cb9cfde8",
+        #"542fe83716d40b0b645dcfc994c6ac1f172ac79c20887e01cca7d856c109a818",
         1,
       ),
     ],
@@ -868,12 +868,12 @@ test row_fold_donating_more() {
     [
       (
         #"282d32373c41464b50555a5f64696e73787d82878c91969ba0a5aaaf",
-        #"16df829c60f09d10b2ca9e94790ec5123c2d45a17c69e9a66800544620334784",
+        #"1ba56cda311fa61aff3101d3e1229e2edea3eb072bb2a35b055118dd516602ad",
         -1,
       ),
       (
         #"70757a7f84898e93989da2a7acb1b6bbc0c5cacfd4d9dee3e8edf2f7",
-        #"866d8e0d3205af393ae4f5e03038e60e6206b1efbfd88ab34d13b6c9cb9cfde8",
+        #"542fe83716d40b0b645dcfc994c6ac1f172ac79c20887e01cca7d856c109a818",
         1,
       ),
     ],
@@ -890,12 +890,12 @@ test row_fold_after_deadline() {
     [
       (
         #"282d32373c41464b50555a5f64696e73787d82878c91969ba0a5aaaf",
-        #"16df829c60f09d10b2ca9e94790ec5123c2d45a17c69e9a66800544620334784",
+        #"1ba56cda311fa61aff3101d3e1229e2edea3eb072bb2a35b055118dd516602ad",
         -1,
       ),
       (
         #"70757a7f84898e93989da2a7acb1b6bbc0c5cacfd4d9dee3e8edf2f7",
-        #"866d8e0d3205af393ae4f5e03038e60e6206b1efbfd88ab34d13b6c9cb9cfde8",
+        #"542fe83716d40b0b645dcfc994c6ac1f172ac79c20887e01cca7d856c109a818",
         1,
       ),
     ],
@@ -912,12 +912,12 @@ test row_fold_holding_one_more() {
     [
       (
         #"282d32373c41464b50555a5f64696e73787d82878c91969ba0a5aaaf",
-        #"16df829c60f09d10b2ca9e94790ec5123c2d45a17c69e9a66800544620334784",
+        #"1ba56cda311fa61aff3101d3e1229e2edea3eb072bb2a35b055118dd516602ad",
         -1,
       ),
       (
         #"70757a7f84898e93989da2a7acb1b6bbc0c5cacfd4d9dee3e8edf2f7",
-        #"866d8e0d3205af393ae4f5e03038e60e6206b1efbfd88ab34d13b6c9cb9cfde8",
+        #"542fe83716d40b0b645dcfc994c6ac1f172ac79c20887e01cca7d856c109a818",
         1,
       ),
     ],
@@ -934,12 +934,12 @@ test row_fold_holding_one_less() {
     [
       (
         #"282d32373c41464b50555a5f64696e73787d82878c91969ba0a5aaaf",
-        #"16df829c60f09d10b2ca9e94790ec5123c2d45a17c69e9a66800544620334784",
+        #"1ba56cda311fa61aff3101d3e1229e2edea3eb072bb2a35b055118dd516602ad",
         -1,
       ),
       (
         #"70757a7f84898e93989da2a7acb1b6bbc0c5cacfd4d9dee3e8edf2f7",
-        #"866d8e0d3205af393ae4f5e03038e60e6206b1efbfd88ab34d13b6c9cb9cfde8",
+        #"542fe83716d40b0b645dcfc994c6ac1f172ac79c20887e01cca7d856c109a818",
         1,
       ),
     ],
@@ -956,12 +956,12 @@ test row_fold_donation_short() {
     [
       (
         #"282d32373c41464b50555a5f64696e73787d82878c91969ba0a5aaaf",
-        #"16df829c60f09d10b2ca9e94790ec5123c2d45a17c69e9a66800544620334784",
+        #"1ba56cda311fa61aff3101d3e1229e2edea3eb072bb2a35b055118dd516602ad",
         -1,
       ),
       (
         #"70757a7f84898e93989da2a7acb1b6bbc0c5cacfd4d9dee3e8edf2f7",
-        #"866d8e0d3205af393ae4f5e03038e60e6206b1efbfd88ab34d13b6c9cb9cfde8",
+        #"542fe83716d40b0b645dcfc994c6ac1f172ac79c20887e01cca7d856c109a818",
         1,
       ),
     ],
@@ -978,12 +978,12 @@ test row_fold_other_datum() {
     [
       (
         #"282d32373c41464b50555a5f64696e73787d82878c91969ba0a5aaaf",
-        #"16df829c60f09d10b2ca9e94790ec5123c2d45a17c69e9a66800544620334784",
+        #"1ba56cda311fa61aff3101d3e1229e2edea3eb072bb2a35b055118dd516602ad",
         -1,
       ),
       (
         #"70757a7f84898e93989da2a7acb1b6bbc0c5cacfd4d9dee3e8edf2f7",
-        #"866d8e0d3205af393ae4f5e03038e60e6206b1efbfd88ab34d13b6c9cb9cfde8",
+        #"542fe83716d40b0b645dcfc994c6ac1f172ac79c20887e01cca7d856c109a818",
         1,
       ),
     ],
@@ -1000,12 +1000,12 @@ test row_fold_approval_kept() {
     [
       (
         #"282d32373c41464b50555a5f64696e73787d82878c91969ba0a5aaaf",
-        #"16df829c60f09d10b2ca9e94790ec5123c2d45a17c69e9a66800544620334784",
+        #"1ba56cda311fa61aff3101d3e1229e2edea3eb072bb2a35b055118dd516602ad",
         0,
       ),
       (
         #"70757a7f84898e93989da2a7acb1b6bbc0c5cacfd4d9dee3e8edf2f7",
-        #"866d8e0d3205af393ae4f5e03038e60e6206b1efbfd88ab34d13b6c9cb9cfde8",
+        #"542fe83716d40b0b645dcfc994c6ac1f172ac79c20887e01cca7d856c109a818",
         1,
       ),
     ],
@@ -1028,12 +1028,12 @@ test row_fold_one_payload_twice() {
     [
       (
         #"282d32373c41464b50555a5f64696e73787d82878c91969ba0a5aaaf",
-        #"16df829c60f09d10b2ca9e94790ec5123c2d45a17c69e9a66800544620334784",
+        #"1ba56cda311fa61aff3101d3e1229e2edea3eb072bb2a35b055118dd516602ad",
         -2,
       ),
       (
         #"70757a7f84898e93989da2a7acb1b6bbc0c5cacfd4d9dee3e8edf2f7",
-        #"866d8e0d3205af393ae4f5e03038e60e6206b1efbfd88ab34d13b6c9cb9cfde8",
+        #"542fe83716d40b0b645dcfc994c6ac1f172ac79c20887e01cca7d856c109a818",
         1,
       ),
     ],
@@ -1053,12 +1053,12 @@ test row_fold_at_application_address() {
     [
       (
         #"282d32373c41464b50555a5f64696e73787d82878c91969ba0a5aaaf",
-        #"16df829c60f09d10b2ca9e94790ec5123c2d45a17c69e9a66800544620334784",
+        #"1ba56cda311fa61aff3101d3e1229e2edea3eb072bb2a35b055118dd516602ad",
         -1,
       ),
       (
         #"70757a7f84898e93989da2a7acb1b6bbc0c5cacfd4d9dee3e8edf2f7",
-        #"866d8e0d3205af393ae4f5e03038e60e6206b1efbfd88ab34d13b6c9cb9cfde8",
+        #"542fe83716d40b0b645dcfc994c6ac1f172ac79c20887e01cca7d856c109a818",
         1,
       ),
     ],
@@ -1079,12 +1079,12 @@ test row_fold_at_committed_other_address() {
     [
       (
         #"282d32373c41464b50555a5f64696e73787d82878c91969ba0a5aaaf",
-        #"bca8adb0ed8646d7184cd50fba85f51987e8c1b9a0762fbd2ee49dcf3a74ab14",
+        #"9bfefbd2561cff125c80af0e4b9c14f30d24eae9e1e70ccb574ee72af991f8a3",
         -1,
       ),
       (
         #"70757a7f84898e93989da2a7acb1b6bbc0c5cacfd4d9dee3e8edf2f7",
-        #"866d8e0d3205af393ae4f5e03038e60e6206b1efbfd88ab34d13b6c9cb9cfde8",
+        #"542fe83716d40b0b645dcfc994c6ac1f172ac79c20887e01cca7d856c109a818",
         1,
       ),
     ],
@@ -1101,12 +1101,12 @@ test row_fold_other_commitment_to_checkpoint() {
     [
       (
         #"282d32373c41464b50555a5f64696e73787d82878c91969ba0a5aaaf",
-        #"bca8adb0ed8646d7184cd50fba85f51987e8c1b9a0762fbd2ee49dcf3a74ab14",
+        #"9bfefbd2561cff125c80af0e4b9c14f30d24eae9e1e70ccb574ee72af991f8a3",
         -1,
       ),
       (
         #"70757a7f84898e93989da2a7acb1b6bbc0c5cacfd4d9dee3e8edf2f7",
-        #"866d8e0d3205af393ae4f5e03038e60e6206b1efbfd88ab34d13b6c9cb9cfde8",
+        #"542fe83716d40b0b645dcfc994c6ac1f172ac79c20887e01cca7d856c109a818",
         1,
       ),
     ],
@@ -1127,12 +1127,12 @@ test row_fold_committed_datum_not_initial() {
     [
       (
         #"282d32373c41464b50555a5f64696e73787d82878c91969ba0a5aaaf",
-        #"c70462b37651e24b9229d37ba49dcbb09ae63b59105eccaa3325433d64aecc0c",
+        #"3dc3f8bc78d44f85b89bc1a82b032af9b17efd12f1f4765c6b3552539b96bded",
         -1,
       ),
       (
         #"70757a7f84898e93989da2a7acb1b6bbc0c5cacfd4d9dee3e8edf2f7",
-        #"866d8e0d3205af393ae4f5e03038e60e6206b1efbfd88ab34d13b6c9cb9cfde8",
+        #"542fe83716d40b0b645dcfc994c6ac1f172ac79c20887e01cca7d856c109a818",
         1,
       ),
     ],
@@ -1149,12 +1149,12 @@ test row_fold_without_inception_evidence() {
     [
       (
         #"282d32373c41464b50555a5f64696e73787d82878c91969ba0a5aaaf",
-        #"16df829c60f09d10b2ca9e94790ec5123c2d45a17c69e9a66800544620334784",
+        #"1ba56cda311fa61aff3101d3e1229e2edea3eb072bb2a35b055118dd516602ad",
         -1,
       ),
       (
         #"70757a7f84898e93989da2a7acb1b6bbc0c5cacfd4d9dee3e8edf2f7",
-        #"866d8e0d3205af393ae4f5e03038e60e6206b1efbfd88ab34d13b6c9cb9cfde8",
+        #"542fe83716d40b0b645dcfc994c6ac1f172ac79c20887e01cca7d856c109a818",
         1,
       ),
     ],
@@ -1178,12 +1178,12 @@ test row_fold_built_by_singular_client() {
     [
       (
         #"70757a7f84898e93989da2a7acb1b6bbc0c5cacfd4d9dee3e8edf2f7",
-        #"866d8e0d3205af393ae4f5e03038e60e6206b1efbfd88ab34d13b6c9cb9cfde8",
+        #"542fe83716d40b0b645dcfc994c6ac1f172ac79c20887e01cca7d856c109a818",
         1,
       ),
       (
         #"282d32373c41464b50555a5f64696e73787d82878c91969ba0a5aaaf",
-        #"16df829c60f09d10b2ca9e94790ec5123c2d45a17c69e9a66800544620334784",
+        #"1ba56cda311fa61aff3101d3e1229e2edea3eb072bb2a35b055118dd516602ad",
         -1,
       ),
     ],
@@ -1208,12 +1208,12 @@ test row_fold_built_by_singular_client_no_donation() {
     [
       (
         #"70757a7f84898e93989da2a7acb1b6bbc0c5cacfd4d9dee3e8edf2f7",
-        #"866d8e0d3205af393ae4f5e03038e60e6206b1efbfd88ab34d13b6c9cb9cfde8",
+        #"542fe83716d40b0b645dcfc994c6ac1f172ac79c20887e01cca7d856c109a818",
         1,
       ),
       (
         #"282d32373c41464b50555a5f64696e73787d82878c91969ba0a5aaaf",
-        #"16df829c60f09d10b2ca9e94790ec5123c2d45a17c69e9a66800544620334784",
+        #"1ba56cda311fa61aff3101d3e1229e2edea3eb072bb2a35b055118dd516602ad",
         -1,
       ),
     ],
@@ -1238,12 +1238,12 @@ test row_fold_built_by_singular_client_no_record() {
     [
       (
         #"70757a7f84898e93989da2a7acb1b6bbc0c5cacfd4d9dee3e8edf2f7",
-        #"866d8e0d3205af393ae4f5e03038e60e6206b1efbfd88ab34d13b6c9cb9cfde8",
+        #"542fe83716d40b0b645dcfc994c6ac1f172ac79c20887e01cca7d856c109a818",
         1,
       ),
       (
         #"282d32373c41464b50555a5f64696e73787d82878c91969ba0a5aaaf",
-        #"16df829c60f09d10b2ca9e94790ec5123c2d45a17c69e9a66800544620334784",
+        #"1ba56cda311fa61aff3101d3e1229e2edea3eb072bb2a35b055118dd516602ad",
         -1,
       ),
     ],
@@ -1270,7 +1270,7 @@ test row_return_at_deadline() {
     [
       (
         #"282d32373c41464b50555a5f64696e73787d82878c91969ba0a5aaaf",
-        #"16df829c60f09d10b2ca9e94790ec5123c2d45a17c69e9a66800544620334784",
+        #"1ba56cda311fa61aff3101d3e1229e2edea3eb072bb2a35b055118dd516602ad",
         -1,
       ),
     ],
@@ -1287,7 +1287,7 @@ test row_return_without_inception_evidence() {
     [
       (
         #"282d32373c41464b50555a5f64696e73787d82878c91969ba0a5aaaf",
-        #"16df829c60f09d10b2ca9e94790ec5123c2d45a17c69e9a66800544620334784",
+        #"1ba56cda311fa61aff3101d3e1229e2edea3eb072bb2a35b055118dd516602ad",
         -1,
       ),
     ],
@@ -1304,7 +1304,7 @@ test row_return_straddling_deadline() {
     [
       (
         #"282d32373c41464b50555a5f64696e73787d82878c91969ba0a5aaaf",
-        #"16df829c60f09d10b2ca9e94790ec5123c2d45a17c69e9a66800544620334784",
+        #"1ba56cda311fa61aff3101d3e1229e2edea3eb072bb2a35b055118dd516602ad",
         -1,
       ),
     ],
@@ -1324,7 +1324,7 @@ test row_return_refund_reduced() {
     [
       (
         #"282d32373c41464b50555a5f64696e73787d82878c91969ba0a5aaaf",
-        #"16df829c60f09d10b2ca9e94790ec5123c2d45a17c69e9a66800544620334784",
+        #"1ba56cda311fa61aff3101d3e1229e2edea3eb072bb2a35b055118dd516602ad",
         -1,
       ),
     ],
@@ -1344,7 +1344,7 @@ test row_return_refund_redirected() {
     [
       (
         #"282d32373c41464b50555a5f64696e73787d82878c91969ba0a5aaaf",
-        #"16df829c60f09d10b2ca9e94790ec5123c2d45a17c69e9a66800544620334784",
+        #"1ba56cda311fa61aff3101d3e1229e2edea3eb072bb2a35b055118dd516602ad",
         -1,
       ),
     ],
@@ -1401,12 +1401,12 @@ test row_fold_with_unnamed_request() {
     [
       (
         #"282d32373c41464b50555a5f64696e73787d82878c91969ba0a5aaaf",
-        #"16df829c60f09d10b2ca9e94790ec5123c2d45a17c69e9a66800544620334784",
+        #"1ba56cda311fa61aff3101d3e1229e2edea3eb072bb2a35b055118dd516602ad",
         -1,
       ),
       (
         #"70757a7f84898e93989da2a7acb1b6bbc0c5cacfd4d9dee3e8edf2f7",
-        #"866d8e0d3205af393ae4f5e03038e60e6206b1efbfd88ab34d13b6c9cb9cfde8",
+        #"542fe83716d40b0b645dcfc994c6ac1f172ac79c20887e01cca7d856c109a818",
         1,
       ),
     ],

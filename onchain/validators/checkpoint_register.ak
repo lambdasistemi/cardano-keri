@@ -73,8 +73,8 @@ pub type SpendRedeemer {
 pub const checkpoint_min_ada: Int = 2_000_000
 
 validator checkpoint_register(
-  /// The state policy of the registry whose checkpoints these are, and the
-  /// registry's name: together the registry identity the active token of an
+  /// The state policy of the registry whose checkpoints these are (the hash of
+  /// the Singular state script of the release) and the registry's name: together the registry identity the active token of an
   /// AID is named in.
   state_policy: PolicyId,
   registry_name: ByteArray,

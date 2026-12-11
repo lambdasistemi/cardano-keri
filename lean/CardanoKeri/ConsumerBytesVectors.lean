@@ -37,6 +37,7 @@ def qualifiedAid (text : String) : Bool :=
 
 structure Input where
   statePolicy : String
+  applicationPolicy : String
   transactionId : String
   outputIndex : Nat
   aid : String
@@ -46,16 +47,20 @@ structure Case where
   note : String
   input : Input
 
-def release (statePolicy : Nat) : AH.PublishedRelease :=
-  { applicationPolicy := 1, applicationCredential := 2, stateProgram := 3, statePolicy := statePolicy }
+def release (statePolicy applicationPolicy : Nat) : AH.PublishedRelease :=
+  { applicationPolicy := applicationPolicy, applicationCredential := 2, stateProgram := 3,
+    statePolicy := statePolicy }
 
 def context (i : Input) : Except String Context := do
   unless qualifiedAid i.aid do throw s!"not-a-qualified-aid {i.aid}"
   let policy ← ofHex i.statePolicy
   let tx ← ofHex i.transactionId
+  let application ← ofHex i.applicationPolicy
   unless policy.length == 28 do throw s!"state-policy-not-28-bytes {i.statePolicy}"
+  unless application.length == 28 do
+    throw s!"application-policy-not-28-bytes {i.applicationPolicy}"
   unless tx.length == 32 do throw s!"transaction-id-not-32-bytes {i.transactionId}"
-  pure { network := 0, release := release (ofBytes policy), seed := ⟨ofBytes tx, i.outputIndex⟩,
+  pure { network := 0, release := release (ofBytes policy) (ofBytes application), seed := ⟨ofBytes tx, i.outputIndex⟩,
          aid := aidOfCesr i.aid, checkpointCredential := 4 }
 
 /-- The fixture decoder: the application datum `711` decodes to `aid` with a
@@ -92,13 +97,17 @@ structure Derived where
 def derive (c : Context) : Derived :=
   let i := concrete c
   let registryId := registryAsset i c
-  let stateP := code (.state c.seed)
+  let stateP := code (.state c.seed c.release.applicationPolicy)
   let activeP := code (.active registryId (keyOf c.aid))
   { key := unpack (keyOf c.aid), statePreimage := stateP, stateName := unpack registryId.name,
     activePreimage := activeP, activeName := unpack (representativeAsset i c).name,
     asset := representativeAsset i c }
 
 def policyHex : String := "70757a7f84898e93989da2a7acb1b6bbc0c5cacfd4d9dee3e8edf2f7"
+/-- The application policy the vectors open registries with: 28 bytes. -/
+def applicationHex : String := "282d32373c41464b50555a5f64696e73787d82878c91969ba0a5aaaf"
+/-- Another application policy: the same registry seed opens a different registry. -/
+def otherApplicationHex : String := "282d32373c41464b50555a5f64696e73787d82878c91969ba0a5aaae"
 def txHex : String := "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f"
 def aidE : String := "EMMcQtoqOkACLvyswJTFXUQmRbZhWt4ALjjhXzLGhr5P"
 def aidE2 : String := "EEBjyTcVHGUZHrR1x3wuxOxbrzH0_cGfAYJJQHME3Pwo"
@@ -106,24 +115,27 @@ def aidB : String := "BPbeCTEUzPz5UEX4J9Mk8JST2bZV3phvCQ8hWs0diM14"
 
 def cases : List Case := [
   ⟨"transferable-aid", "a transferable AID (code E) in the base registry",
-    ⟨policyHex, txHex, 0, aidE⟩⟩,
+    ⟨policyHex, applicationHex, txHex, 0, aidE⟩⟩,
   ⟨"other-aid-same-registry", "another AID in the same registry: the same state name, another active name",
-    ⟨policyHex, txHex, 0, aidE2⟩⟩,
+    ⟨policyHex, applicationHex, txHex, 0, aidE2⟩⟩,
   ⟨"non-transferable-aid", "a non-transferable AID (code B) in the base registry",
-    ⟨policyHex, txHex, 0, aidB⟩⟩,
+    ⟨policyHex, applicationHex, txHex, 0, aidB⟩⟩,
   ⟨"rival-seed-output-index", "the same AID in a registry created from another output of the same transaction",
-    ⟨policyHex, txHex, 1, aidE⟩⟩,
+    ⟨policyHex, applicationHex, txHex, 1, aidE⟩⟩,
   ⟨"rival-seed-transaction", "the same AID in a registry created from another transaction",
-    ⟨policyHex, "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1e", 0, aidE⟩⟩,
+    ⟨policyHex, applicationHex, "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1e", 0, aidE⟩⟩,
   ⟨"other-state-policy", "the same AID and seed under another state policy (another release)",
-    ⟨"70757a7f84898e93989da2a7acb1b6bbc0c5cacfd4d9dee3e8edf2f6", txHex, 0, aidE⟩⟩,
+    ⟨"70757a7f84898e93989da2a7acb1b6bbc0c5cacfd4d9dee3e8edf2f6", applicationHex, txHex, 0, aidE⟩⟩,
+  ⟨"other-application", "the same AID and seed under another application policy: another state name",
+    ⟨policyHex, otherApplicationHex, txHex, 0, aidE⟩⟩,
   ⟨"seed-output-index-24", "an output index needing one following byte",
-    ⟨policyHex, txHex, 24, aidE⟩⟩,
+    ⟨policyHex, applicationHex, txHex, 24, aidE⟩⟩,
   ⟨"seed-output-index-256", "an output index needing two following bytes",
-    ⟨policyHex, txHex, 256, aidE⟩⟩]
+    ⟨policyHex, applicationHex, txHex, 256, aidE⟩⟩]
 
 def renderInput (i : Input) : Json := Json.mkObj [
   ("statePolicy", toJson i.statePolicy),
+  ("applicationPolicy", toJson i.applicationPolicy),
   ("seed", Json.mkObj [("transactionId", toJson i.transactionId), ("outputIndex", toJson i.outputIndex)]),
   ("aid", toJson i.aid)]
 
@@ -146,10 +158,10 @@ def table : Except String Json := do
       "input (state policy, seed, AID) the registry key, the serialised State and Active preimages, " ++
       "their names and the representative asset a genuine holding carries.")),
     ("model", toJson "lean/CardanoKeri/ConsumerBytes.lean"),
-    ("singular", toJson "d69ab005c3b710aeebf033d3c5cd08c56feb5643"),
+    ("singular", toJson "9607477bd9f70a24d04d847bb428f80e3c19f13b"),
     ("layout", Json.mkObj [
       ("key", toJson "the AID's qualified CESR text bytes (UTF-8)"),
-      ("statePreimage", toJson "Plutus Data serialisation of State { seed: OutputReference { transaction_id, output_index } }"),
+      ("statePreimage", toJson "Plutus Data serialisation of State { seed: OutputReference { transaction_id, output_index }, application: the application policy }"),
       ("activePreimage", toJson "Plutus Data serialisation of Active { registry: RegistryIdentity { policy: state policy, name: stateName }, key }"),
       ("name", toJson "BLAKE2b-256 of the preimage"),
       ("asset", toJson "policy: the state policy; name: activeName")]),
@@ -168,8 +180,8 @@ def str (j : Json) (path : List String) : Except String String := do
 def inputOf (row : Json) : Except String Input := do
   let n ← field row ["input", "seed", "outputIndex"]
   let index : Nat ← Lean.fromJson? n
-  pure ⟨← str row ["input", "statePolicy"], ← str row ["input", "seed", "transactionId"], index,
-        ← str row ["input", "aid"]⟩
+  pure ⟨← str row ["input", "statePolicy"], ← str row ["input", "applicationPolicy"],
+        ← str row ["input", "seed", "transactionId"], index, ← str row ["input", "aid"]⟩
 
 /-- Recompute every derived field of a committed row from its inputs, and run
 the consumer predicate: the committed asset is accepted under the row's
@@ -198,6 +210,7 @@ def inputMutations (c : Context) : List (String × Context) :=
   let txt := unpack c.aid
   let otherAid := pack (editLast (fun b => if b == 65 then 66 else 65) txt)
   [("statePolicy", { c with release := { c.release with statePolicy := flip c.release.statePolicy } }),
+   ("applicationPolicy", { c with release := { c.release with applicationPolicy := flip c.release.applicationPolicy } }),
    ("seed.transactionId", { c with seed := { c.seed with tx := flip c.seed.tx } }),
    ("seed.outputIndex", { c with seed := { c.seed with index := c.seed.index + 1 } }),
    ("aid", { c with aid := otherAid })]
@@ -286,14 +299,16 @@ def preimageOf (role : String) (i : Json) : Except String AH.Preimage := do
   match role with
   | "state" =>
     let index : Nat ← Lean.fromJson? (← field i ["seed", "outputIndex"])
-    pure (.state ⟨ofBytes (← ofHex (← str i ["seed", "transactionId"])), index⟩)
+    pure (.state ⟨ofBytes (← ofHex (← str i ["seed", "transactionId"])), index⟩
+      (ofBytes (← ofHex (← str i ["application"]))))
+  | "locator" => pure (.locator (← registryOf i))
   | "active" => pure (.active (← registryOf i) (ofBytes (← ofHex (← str i ["key"]))))
   | "configuration" => pure (.applicationConfiguration (← registryOf i))
   | "termination-approval" => pure (.terminationApproval (← registryOf i) (ofBytes (← ofHex (← str i ["key"]))))
   | "registration-approval" =>
     let some deposit := (← str i ["deposit"]).toNat? | throw "bad deposit"
     pure (.registrationApproval (← registryOf i) (ofBytes (← ofHex (← str i ["key"])))
-      (ofBytes (← addressData (← field i ["holdingAddress"])))
+      ⟨ofBytes (← addressData (← field i ["holdingAddress"])), none⟩
       (ofBytes (← ofHex (← str i ["datumHash"]))) deposit)
   | other => throw s!"unknown role {other}"
 

@@ -66,7 +66,6 @@ library
 
   exposed-modules:
     Cardano.KERI.AID.Application
-    Cardano.KERI.AID.Application.StateTemplate
     Cardano.KERI.AID.Blake3.Checkpoint
     Cardano.KERI.AID.Blake3.Chunks
     Cardano.KERI.AID.Cage.Sign
@@ -496,7 +495,6 @@ test-suite deployment-tests
     Cardano.KERI.Deployment.AdvanceAttestationBoundarySpec
     Cardano.KERI.Deployment.AdvanceVectors
     Cardano.KERI.Deployment.AttestationBoundarySpec
-    Cardano.KERI.Deployment.AttestedRegistrySpec
     Cardano.KERI.Deployment.BountyEntitlementSpec
     Cardano.KERI.Deployment.ChunkCertificateDeploymentSpec
     Cardano.KERI.Deployment.KelFixtures
@@ -537,7 +535,6 @@ test-suite deployment-tests
     Cardano.KERI.Deployment.RegistryFoldSpec
     Cardano.KERI.Deployment.RegistryFoldV3Spec
     Cardano.KERI.Deployment.RegistryFutureDatumSpec
-    Cardano.KERI.Deployment.RegistryGenerationRoutingSpec
     Cardano.KERI.Deployment.RegistryGoldenReceiptSpec
     Cardano.KERI.Deployment.RegistryKoiosCommandSpec
     Cardano.KERI.Deployment.RegistryKoiosRecordedSpec
@@ -657,12 +654,13 @@ executable deployment-census
     , base
     , bytestring
     , cardano-keri:deployment
+    , cardano-keri:registry-builders
     , containers
     , crypton
     , directory
     , filepath
-    , ghc-lib-parser           >=9.12.3 && <9.13
-    , memory                   >=0.18   && <0.19
+    , ghc-lib-parser                  >=9.12.3 && <9.13
+    , memory                          >=0.18   && <0.19
     , plutus-core
     , plutus-ledger-api
     , temporary

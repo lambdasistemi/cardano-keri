@@ -6,8 +6,8 @@
 # Singular's own `wallet create`.
 #   key file and vault: exit 0, exactly the two files, exactly ten distinct references named by the record, and for each of them the provider
 #     answers 200 with one row of exactly that transaction id and index that is not spent.
-#   external signer (an address and a new bundle file): Singular's native staged exit (19) and receipt (waiting for signatures, the nine bodies
-#     of the deployment in order), a bundle file whose nine identities are the receipt's in the same order and which Singular's own signing
+#   external signer (an address and a new bundle file): Singular's native staged exit (19) and receipt (waiting for signatures, the eight bodies
+#     of the deployment in order), a bundle file whose eight identities are the receipt's in the same order and which Singular's own signing
 #     decodes (it refuses identities that are not those of the bodies), nothing sent (the provider's own exchange log holds no submission), no
 #     transaction of the bundle on the chain, no record files. The command's present refusal is baseline evidence only and satisfies none of it.
 # Controls, run first on the same chain: the checks refuse an empty bundle with exit 17, corrupt bytes with exit 0, unrelated text with exit 42
@@ -143,7 +143,7 @@ reconciled_landed() {
   jq -e --arg hash "$2" '.reconciled.bundles | type == "array" and ([.[] | select(.hash == $hash)] | length == 1) and ([.[] | select(.hash == $hash)][0].state == "landed")' "$1" >/dev/null 2>&1
 }
 
-# validity_ends RECEIPT ROOT: the receipt (exactly one JSON document, a success) names nine distinct 64-hex transaction identities; for each there is
+# validity_ends RECEIPT ROOT: the receipt (exactly one JSON document, a success) names eight distinct 64-hex transaction identities; for each there is
 # exactly one body saved under ROOT (Singular's journal keeps it as <identity>.cbor.hex), cardano-cli decodes it, its transaction id is the identity, and it
 # states a finite validity upper bound (a positive slot). Anything else fails closed.
 validity_ends() {
@@ -151,7 +151,7 @@ validity_ends() {
   validity_failure=
   command -v cardano-cli >/dev/null 2>&1 || { validity_failure=tool; return 1; }
   [[ $(jq -s 'length' "$receipt" 2>/dev/null) == 1 ]] || { validity_failure=receipt-documents; return 1; }
-  ids=$(jq -er 'select(.outcome == "success") | .transactions | if length == 9 and (unique | length) == 9 and all(.[]; type == "string" and test("\\A[0-9a-f]{64}\\z")) then .[] else error("nine distinct identities") end' "$receipt" 2>/dev/null) || { validity_failure=receipt-identities; return 1; }
+  ids=$(jq -er 'select(.outcome == "success") | .transactions | if length == 8 and (unique | length) == 8 and all(.[]; type == "string" and test("\\A[0-9a-f]{64}\\z")) then .[] else error("eight distinct identities") end' "$receipt" 2>/dev/null) || { validity_failure=receipt-identities; return 1; }
   for id in $ids; do
     files=$(find "$root" -type f -path "*/submissions/$id.cbor.hex" 2>/dev/null)
     [[ $(printf '%s\n' "$files" | grep -c .) == 1 ]] || { validity_failure=body-saved; return 1; }
@@ -168,7 +168,7 @@ validity_ends() {
 # is answered by exactly the output the record names. Reports what each role found, and fails closed on any other answer.
 fresh_role_discovery() {
   local label=$1 dir=$2 role hash txid ix answer found missing=0
-  for role in template application booking_attestation hash_proof checkpoint_validator fact_policy change_policy state; do
+  for role in application booking_attestation hash_proof checkpoint_validator fact_policy change_policy state; do
     hash=$(jq -r --arg r "$role" '.[$r] | if type == "object" then (.script_hash // empty) else empty end' "$dir/reference-outputs.json")
     txid=$(jq -r --arg r "$role" '.[$r] | if type == "object" then (.output.transaction_id // .transaction_id // empty) else empty end' "$dir/reference-outputs.json")
     ix=$(jq -r --arg r "$role" '.[$r] | if type == "object" then (.output.index // .index // empty) else empty end' "$dir/reference-outputs.json")
@@ -239,7 +239,7 @@ native_envelopes() {
   jq -e --argjson n "$2" '(.transactions | type == "array" and length == $n) and all(.transactions[]; .envelope | type == "object" and (.type | IN("Unwitnessed Tx ConwayEra", "Tx ConwayEra")) and (.description | type == "string") and (.cborHex | type == "string" and test("^([0-9a-f][0-9a-f])+$")))' "$1" >/dev/null 2>&1
 }
 
-# inspection_acceptance BUNDLE REPORT IDENTITIES: Singular's bundle check exits 0 and its report names the nine bodies in the bundle's order, each with the ten checks in
+# inspection_acceptance BUNDLE REPORT IDENTITIES: Singular's bundle check exits 0 and its report names the eight bodies in the bundle's order, each with the ten checks in
 # order, every one passed, and the provider reads it made (the tip, the live parameters, the outputs the bodies name, where the outputs it does not find sit). The result is 0 only
 # then; inspection_failure names the first thing that does not hold.
 inspection_failure=
@@ -250,7 +250,7 @@ inspection_acceptance() {
   code=$?
   [[ -z ${inspection_evidence:-} ]] || cp "$report" "$report.stdout" "$report.stderr" "$inspection_evidence/" 2>/dev/null
   [[ $code -eq 0 ]] || { inspection_failure="exit $code: $(jq -r '[.transactions[]? | .checks[]? | select(.verdict == "failed") | "\(.check): \(.detail)"] | first // empty' "$report" 2>/dev/null) $(head -c 200 "$report.stderr")"; return 1; }
-  jq -e '.passed == true and (.transactions | length == 9)' "$report" >/dev/null 2>&1 || { inspection_failure="the report does not pass nine transactions"; return 1; }
+  jq -e '.passed == true and (.transactions | length == 8)' "$report" >/dev/null 2>&1 || { inspection_failure="the report does not pass eight transactions"; return 1; }
   [[ $(jq -r '.transactions[].identity' "$report" 2>/dev/null) == "$identities" ]] || { inspection_failure="the report's identities are not the bundle's, in its order"; return 1; }
   jq -e 'all(.transactions[]; [.checks[].check] == ["inputs-resolved","inputs-unspent","minimum-fee","script-integrity","signed-size","execution-budget","collateral","balance","payer","validity"] and all(.checks[]; .verdict == "passed"))' "$report" >/dev/null 2>&1 ||
     { inspection_failure="a transaction lacks one of the ten checks or one does not pass"; return 1; }
@@ -307,13 +307,13 @@ external_acceptance() {
   jq -e '.outcome == "waiting-for-signatures" and .command == "registry deploy"' "$receipt" >/dev/null 2>&1
   req "the receipt on standard output is Singular's staged receipt of registry deploy" $?
   identities=$(jq -r '.bundle.transactions[]?.identity' "$receipt" 2>/dev/null)
-  [[ $(printf '%s\n' "$identities" | grep -cE '^[0-9a-f]{64}$') == 9 && $(printf '%s\n' "$identities" | sort -u | grep -c .) == 9 ]]
-  req "the receipt names nine distinct 64-hex body identities" $?
+  [[ $(printf '%s\n' "$identities" | grep -cE '^[0-9a-f]{64}$') == 8 && $(printf '%s\n' "$identities" | sort -u | grep -c .) == 8 ]]
+  req "the receipt names eight distinct 64-hex body identities" $?
   [[ -s $bundle ]] && jq -e . "$bundle" >/dev/null 2>&1
   req "the bundle file exists and is a document" $?
   bundle_ids=$(jq -r '.transactions[]?.identity // empty' "$bundle" 2>/dev/null)
   [[ -n $identities && $identities == "$bundle_ids" ]]
-  req "the bundle's nine identities are the receipt's, in the same order" $?
+  req "the bundle's eight identities are the receipt's, in the same order" $?
   if [[ -n ${inspect_real:-} ]]; then
     # every body bound to its identity and the window after staging covering the inspection too: a failure ends the acceptance here, before any inspection, any signing, any witness
     window_check "$receipt" "$bundle" "$staging_need" "after staging (inspection $inspection_slots + signing $signing_slots + submit start $submit_start_slots + margin $margin_slots)"
@@ -323,15 +323,15 @@ external_acceptance() {
     fi
     staged_tip=$window_tip
   fi
-  native_envelopes "$bundle" 9
-  req "the bundle holds nine native envelopes (objects of type, description and hexadecimal cborHex)" $?
+  native_envelopes "$bundle" 8
+  req "the bundle holds eight native envelopes (objects of type, description and hexadecimal cborHex)" $?
   unsigned_envelopes "$bundle"
   req "every envelope is unsigned before test signing: decoded, it carries no key witness" $?
   # Before anything is signed the owner checks every body against the chain it is for (Singular bundle-check, with the test helper ckeri-bundle-control for its controls): the live parameters, the tip and
   # the outputs the bodies name. The helper reads, opens no key and sends nothing; the checks below it (nothing sent, wallet unchanged, no artifact) still hold.
   if [[ ${inspect_real:-} == 1 ]]; then
     inspection_acceptance "$bundle" "$dir.inspection.json" "$identities"
-    req "the pre-signing inspection of the nine bodies against the live chain holds ($inspection_failure)" $?
+    req "the pre-signing inspection of the eight bodies against the live chain holds ($inspection_failure)" $?
     inspection_controls "$bundle"
     req "every refusal control of the inspection is refused at its own check ($inspection_failure)" $?
   fi
@@ -355,8 +355,8 @@ external_acceptance() {
   req "Singular's signing decodes the bundle and its bodies carry the identities it names" $sign_code
   witnessed=$(ls "$witness_dir" 2>/dev/null | sed 's/\.witness$//' | sort | tr '\n' ' ')
   [[ -n $identities && $witnessed == "$(printf '%s\n' "$identities" | sort | tr '\n' ' ')" ]]
-  req "the witness files are named by exactly the nine identities" $?
-  # nothing was sent: the provider's own log holds no submission, and the wallet's outputs and the nine bodies are as before
+  req "the witness files are named by exactly the eight identities" $?
+  # nothing was sent: the provider's own log holds no submission, and the wallet's outputs and the eight bodies are as before
   [[ $before_sends =~ ^[0-9]+$ && $(sends) == "$before_sends" ]]
   req "the provider's exchange log holds no submission since the command started" $?
   after_utxos=$(wallet_lookup "$vault_address" "${after_lookup_base:-$url}") || lookups=1
@@ -454,7 +454,7 @@ control_validity() {
     fail "control: the fixture identity lists were not made"
     return 1
   }
-  for i in 0 1 2 3 4 5 6 7 8; do
+  for i in 0 1 2 3 4 5 6 7; do
     for kind in good unbounded; do
       dir=$fix/$kind
       body=$fix/$kind-$i.txbody
@@ -490,15 +490,15 @@ control_validity() {
   }
   receipt_of "$fix/ids-good" success "$fix/receipt-good.json" || return 1
   validity_ends "$fix/receipt-good.json" "$good" || {
-    fail "control: nine bounded bodies were refused at '$validity_failure'"
+    fail "control: eight bounded bodies were refused at '$validity_failure'"
     c=1
   }
   # bodies that decode and are the transactions they are named for, with no upper bound: refused at the bound and at no earlier check
   receipt_of "$fix/ids-unbounded" success "$fix/receipt-unbounded.json" || return 1
-  refuses_at validity-bound "nine bodies that decode and have no upper bound" "$fix/receipt-unbounded.json" "$unbounded"
-  head -8 "$fix/ids-good" >"$fix/ids-eight"
-  receipt_of "$fix/ids-eight" success "$fix/receipt-eight.json" || return 1
-  refuses_at receipt-identities "a receipt of eight identities" "$fix/receipt-eight.json" "$good"
+  refuses_at validity-bound "eight bodies that decode and have no upper bound" "$fix/receipt-unbounded.json" "$unbounded"
+  head -7 "$fix/ids-good" >"$fix/ids-seven"
+  receipt_of "$fix/ids-seven" success "$fix/receipt-seven.json" || return 1
+  refuses_at receipt-identities "a receipt of seven identities" "$fix/receipt-seven.json" "$good"
   receipt_of "$fix/ids-good" partial "$fix/receipt-partial.json" || return 1
   refuses_at receipt-identities "a receipt of a failure" "$fix/receipt-partial.json" "$good"
   cat "$fix/receipt-good.json" "$fix/receipt-good.json" >"$fix/receipt-two.json" || return 1
@@ -523,7 +523,7 @@ control_validity() {
   }
   return $c
 }
-control_validity && ok "the validity check accepts nine bounded bodies and refuses, each at its own check: nine decodable bodies with no upper bound, eight identities, a failure receipt, two documents, a decodable body that is another transaction, a body that is not hexadecimal and a missing body; the restored bodies are accepted again"
+control_validity && ok "the validity check accepts eight bounded bodies and refuses, each at its own check: eight decodable bodies with no upper bound, seven identities, a failure receipt, two documents, a decodable body that is another transaction, a body that is not hexadecimal and a missing body; the restored bodies are accepted again"
 
 # the reconciliation check: the expected bundle landed, and nothing less
 control_reconciled() {
@@ -592,7 +592,7 @@ control_wallet_rows() {
 }
 control_wallet_rows && ok "the wallet row validation accepts the provider's native rows and refuses null, negative, fractional, string, short, uppercase, non-hex, missing and non-object rows, one invalid row among valid ones, an empty set and a non-array"
 
-# The valid case and one control for each requirement the first three controls cannot reach. A fixture command stages nine unsigned bodies built
+# The valid case and one control for each requirement the first three controls cannot reach. A fixture command stages eight unsigned bodies built
 # by cardano-cli in Singular's native bundle shape, with the receipt that names them in order; the acceptance must accept it unchanged, and each
 # variant must be refused for its own reason and no other: a second JSON document on standard output, a failed wallet lookup after the command,
 # a key witness already on one envelope.
@@ -608,7 +608,7 @@ control_fixture() {
     return 1
   }
   : >"$fix/transactions.jsonl"
-  for i in 0 1 2 3 4 5 6 7 8; do
+  for i in 0 1 2 3 4 5 6 7; do
     cardano-cli conway transaction build-raw --tx-in "$(printf 'a%.0s' {1..64})#$i" --tx-out "$vault_address+5000000" --fee 200000 --out-file "$fix/$i.txbody" >/dev/null 2>&1 &&
       id=$(cardano-cli conway transaction txid --tx-body-file "$fix/$i.txbody" --output-text) || {
       fail "control: fixture body $i was not built"
@@ -696,8 +696,8 @@ check() {
   [[ $proved == 10 ]] && ok "$label: both files written, and the provider proves each of the ten distinct references unspent"
   jq -e '(.reconciled | type == "object") and has("steps") and has("transactions")' "$receipt" >/dev/null 2>&1 && ok "$label: the success receipt carries the reconciliation of the earlier run, the steps and the transactions" ||
     fail "$label: the success receipt drops the reconciliation Singular's create carries"
-  validity_ends "$receipt" "$XDG_STATE_HOME" && ok "$label: the receipt's nine identities each have a saved body that is that transaction and states a finite validity upper bound" ||
-    fail "$label: the receipt's nine transactions do not each have a saved body with a finite validity upper bound"
+  validity_ends "$receipt" "$XDG_STATE_HOME" && ok "$label: the receipt's eight identities each have a saved body that is that transaction and states a finite validity upper bound" ||
+    fail "$label: the receipt's eight transactions do not each have a saved body with a finite validity upper bound"
 }
 
 mkdir "$work/key" "$work/vault"
@@ -713,7 +713,7 @@ if [[ $code -eq 0 ]]; then check "the vault route" "$work/vault" "$work/vault.ou
 
 inspect_real=1 external_acceptance "$ckeri" "$work/external"
 unmet=$?
-if [[ $unmet -eq 0 ]]; then ok "the external route: the staged exit and receipt, nine ordered bodies decoded by Singular, nothing sent, nothing else written"; else failed=$((failed + unmet)); fi
+if [[ $unmet -eq 0 ]]; then ok "the external route: the staged exit and receipt, eight ordered bodies decoded by Singular, nothing sent, nothing else written"; else failed=$((failed + unmet)); fi
 
 # The guards of the signing, exercised on this run's own receipt and bundle (the real ones, $work/external.receipt and $work/external.bundle), each refusal beside its companion; the signer is
 # a stand-in that records whether it was invoked, so a refusal is shown to precede any signing. A short window after staging, a depleted budget before signing, and a body without its
@@ -746,8 +746,8 @@ if [[ $unmet -eq 0 ]]; then
   early=$?
   if [[ $early -eq 19 ]] && [[ $(jq -s 'length' "$work/next-early.out" 2>/dev/null) == 1 ]] &&
     [[ $(jq -r '.pendingBundle.awaited[]?.identity' "$work/next-early.out" 2>/dev/null) == "$(jq -r '.bundle.transactions[].identity' "$work/external.out")" ]] &&
-    [[ $(jq '.pendingBundle.awaited | length' "$work/next-early.out" 2>/dev/null) == 9 && ! -e $work/next-early.bundle ]]; then
-    ok "next command before the bundle is sent: names the pending bundle, the same nine identities in the same order, and builds and stages nothing (exit 19)"
+    [[ $(jq '.pendingBundle.awaited | length' "$work/next-early.out" 2>/dev/null) == 8 && ! -e $work/next-early.bundle ]]; then
+    ok "next command before the bundle is sent: names the pending bundle, the same eight identities in the same order, and builds and stages nothing (exit 19)"
   else
     fail "next command before the bundle is sent: exit $early, $(head -c 300 "$work/next-early.out" | tr '\n' ' ')"
   fi

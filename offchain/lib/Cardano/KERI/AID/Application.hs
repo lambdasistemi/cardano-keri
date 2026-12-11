@@ -23,6 +23,7 @@ module Cardano.KERI.AID.Application (
     -- * Token names
     stateTokenName,
     activeTokenName,
+    locatorTokenName,
     terminationApprovalName,
 
     -- * The records of the application address
@@ -31,6 +32,7 @@ module Cardano.KERI.AID.Application (
     HeldDatum (..),
     configurationParameters,
     configurationRecord,
+    configurationCheckpoint,
     heldDatumData,
 
     -- * The operations of the application
@@ -40,8 +42,8 @@ module Cardano.KERI.AID.Application (
     spendActionData,
 
     -- * The registry's state script
-    stateProgram,
-    statePolicy,
+    stateScriptHash,
+    locatorDatumData,
 
     -- * Plutus Data shared by the encoders
     addressData,
@@ -49,12 +51,11 @@ module Cardano.KERI.AID.Application (
     outputReferenceData,
 ) where
 
-import Cardano.Crypto.Hash.Blake2b (Blake2b_224)
-import Cardano.Crypto.Hash.Class (digest)
 import Cardano.KERI.AID.Checkpoint.Datum (blake2b_256)
 import Cardano.KERI.AID.Migration.Types (canonicalCborData)
+import Data.ByteArray.Encoding (Base (Base16), convertFromBase)
 import Data.ByteString (ByteString)
-import Data.Proxy (Proxy (..))
+import Data.ByteString.Char8 qualified as BS8
 import Numeric.Natural (Natural)
 import PlutusCore.Data (Data (..))
 
@@ -123,10 +124,11 @@ roleName :: Data -> ByteString
 roleName = blake2b_256 . canonicalCborData
 
 {- | The name of the state token of the registry created by spending @seed@
-(preimage constructor 0).
+and opened with @application@, the application's own policy (preimage
+constructor 0).
 -}
-stateTokenName :: OutputReference -> ByteString
-stateTokenName seed = roleName (Constr 0 [outputReferenceData seed])
+stateTokenName :: OutputReference -> ByteString -> ByteString
+stateTokenName seed application = roleName (Constr 0 [outputReferenceData seed, B application])
 
 {- | The name of the token that stands for @key@ in the registry (preimage
 constructor 1): the asset the representative asset of the Lean identity is.
@@ -219,7 +221,7 @@ data Action
     = {- | Create the configuration record of the registry in the output at the
       index, in the transaction that spends the seed.
       -}
-      CreateConfiguration !RegistryIdentity !OutputReference !Integer
+      CreateConfiguration !OutputReference !Integer
     | -- | Book the registration held by the output at the index.
       BookRegistration !Integer
     | {- | Book the termination of the key in the registry: the output at the
@@ -241,8 +243,8 @@ data SpendAction
 
 actionData :: Action -> Data
 actionData = \case
-    CreateConfiguration registry seed index ->
-        Constr 0 [registryIdentityData registry, outputReferenceData seed, I index]
+    CreateConfiguration seed index ->
+        Constr 0 [outputReferenceData seed, I index]
     BookRegistration index -> Constr 1 [I index]
     BookTermination pending index registry key ->
         Constr 2 [outputReferenceData pending, I index, registryIdentityData registry, B key]
@@ -257,19 +259,27 @@ spendActionData = \case
 -- The registry's state script
 -- ---------------------------------------------------------
 
-{- | The program of the state script applied to the application policy: the
-template, the flat encoding of the parameter and the end of the program.
+{- | The hash of the public state script of the Singular release: the script takes
+no parameter, so this is one constant, the policy of every registry's state
+token and the payment credential of its state address.
 -}
-stateProgram :: ByteString -> ByteString -> ByteString
-stateProgram template applicationPolicy =
-    template <> "\x1e\x58\x1c" <> applicationPolicy <> "\x00\x01"
+stateScriptHash :: ByteString
+stateScriptHash =
+    either error id $
+        convertFromBase Base16 (BS8.pack "f2eda709c815f04752ac946de58c53fe40801a34cfff99c6614b687a")
 
-{- | The policy of the registry state of an application: the hash of the state
-program, which is also the credential of the state address.
+{- | The name of the locator token of a registry (preimage constructor 5): the
+token that records the seed and the application the registry was opened with.
 -}
-statePolicy :: ByteString -> ByteString -> ByteString
-statePolicy template applicationPolicy =
-    digest (Proxy @Blake2b_224) ("\x03" <> stateProgram template applicationPolicy)
+locatorTokenName :: RegistryIdentity -> ByteString
+locatorTokenName registry = roleName (Constr 5 [registryIdentityData registry])
+
+{- | The datum of the locator output: the seed and the application the registry
+was opened with (constructor 1).
+-}
+locatorDatumData :: OutputReference -> ByteString -> Data
+locatorDatumData seed application =
+    Constr 1 [outputReferenceData seed, B application]
 
 {- | The parameters a registry's configuration record carries, read back from its datum: the inverse of the datum 'heldDatumData' writes for a
 configuration. Anything else is not a configuration.
@@ -284,4 +294,11 @@ configurationRecord :: Data -> Maybe (ApplicationParameters, Maybe Natural)
 configurationRecord = \case
     Constr 0 [Constr 0 [I cost, I tip, I process, I 0, I width], _] -> Just (ApplicationParameters cost tip process width, Nothing)
     Constr 2 [Constr 0 [I cost, I tip, I process, I 0, I width], _, I bound] | bound >= 0 -> Just (ApplicationParameters cost tip process width, Just (fromInteger bound))
+    _ -> Nothing
+
+-- | The checkpoint validator a configuration record names: the script credential its datum carries, in either form of the record.
+configurationCheckpoint :: Data -> Maybe ByteString
+configurationCheckpoint = \case
+    Constr 0 [_, Constr 1 [B checkpoint]] -> Just checkpoint
+    Constr 2 [_, Constr 1 [B checkpoint], I bound] | bound >= 0 -> Just checkpoint
     _ -> Nothing

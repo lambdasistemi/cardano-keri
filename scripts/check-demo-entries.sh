@@ -102,8 +102,8 @@ mkdir "$work/copy"
 (cd "$repo" && git archive HEAD) | tar -x -C "$work/copy"
 cp "$repo/offchain/flake.nix" "$work/copy/offchain/flake.nix"
 cp -r "$work/copy" "$work/copy-bash"
-sed -i '/ln -s \${demoCkeri} \$out\/bin\/ckeri$/d' "$work/copy/offchain/flake.nix"
-if grep -q 'ln -s \${demoCkeri} \$out/bin/ckeri$' "$work/copy/offchain/flake.nix"; then die "control: the ckeri link was not removed from the copy"; fi
+sed -i '/ln -s \${e2eWiring.ckeriRunner}\/bin\/ckeri \$out\/bin\/ckeri$/d' "$work/copy/offchain/flake.nix"
+if grep -q 'ln -s \${e2eWiring.ckeriRunner}/bin/ckeri \$out/bin/ckeri$' "$work/copy/offchain/flake.nix"; then die "control: the ckeri link was not removed from the copy"; fi
 failed=$(repetition "path:$work/copy?dir=offchain#demo" controlnockeri 2>/dev/null)
 [ "$failed" -eq "$total" ] || die "control: a package without its ckeri link failed $failed of $total entries, not all, so the repetition cannot be trusted to turn red"
 boundary_holds controlnockeri socket 'missing ckeri on the PATH /nix/store/'

@@ -12,6 +12,7 @@ const record = (x, fields) => x && !Array.isArray(x) && typeof x === 'object' &&
   Object.keys(x).length === fields.length && fields.every(f => Object.hasOwn(x, f));
 const releaseValid = r => record(r, ['applicationPolicy', 'applicationCredential', 'stateProgram', 'statePolicy']) && Object.values(r).every(nat);
 const refValid = r => record(r, ['tx', 'index']) && nat(r.tx) && nat(r.index);
+const addressValid = a => record(a, ['paymentCredential', 'stakingCredential']) && nat(a.paymentCredential) && (a.stakingCredential === null || nat(a.stakingCredential));
 const assetValid = a => record(a, ['policy', 'name']) && nat(a.policy) && nat(a.name);
 const pairs = (xs, f, g) => Array.isArray(xs) && xs.every(p => Array.isArray(p) && p.length === 2 && f(p[0]) && g(p[1]));
 const bytesValid = xs => Array.isArray(xs) && xs.every(nat); // model naturals, not bytes
@@ -25,12 +26,13 @@ const fixtureReleases = [
 
 function preimageValid(p) {
   if (!p || typeof p !== 'object' || Object.keys(p).length !== 1) return false;
-  if (p.state) return record(p.state, ['seed']) && refValid(p.state.seed);
+  if (p.state) return record(p.state, ['seed', 'application']) && refValid(p.state.seed) && nat(p.state.application);
+  if (p.locator) return record(p.locator, ['registry']) && assetValid(p.locator.registry);
   if (p.active) return record(p.active, ['registry', 'key']) && assetValid(p.active.registry) && nat(p.active.key);
   if (p.applicationConfiguration) return record(p.applicationConfiguration, ['registry']) && assetValid(p.applicationConfiguration.registry);
   if (p.registrationApproval) {
     const r=p.registrationApproval;
-    return record(r,['registry','key','holdingAddress','initialDatum','deposit']) && assetValid(r.registry) && ['key','holdingAddress','initialDatum','deposit'].every(k=>nat(r[k]));
+    return record(r,['registry','key','holdingAddress','initialDatum','deposit']) && assetValid(r.registry) && addressValid(r.holdingAddress) && ['key','initialDatum','deposit'].every(k=>nat(r[k]));
   }
   if (p.terminationApproval) return record(p.terminationApproval,['registry','key']) && assetValid(p.terminationApproval.registry) && nat(p.terminationApproval.key);
   return false;
@@ -49,7 +51,7 @@ function validate(q) {
   if(!record(c,['aid','network','release','seed','checkpointCredential'])||!nat(c.aid)||!nat(c.network)||!releaseValid(c.release)||!refValid(c.seed)||!nat(c.checkpointCredential))throw Error('invalid-context');
   if(!record(e,['network','release','checkpointCredential'])||!nat(e.network)||(e.release!==null&&!releaseValid(e.release))||(e.checkpointCredential!==null&&!nat(e.checkpointCredential)))throw Error('invalid-environment');
   if(!nat(q.now)||validateParams(toWire(q.params)))throw Error('invalid-params-or-time');
-  if(!record(o,['reference','credential','lovelace','datum','assets'])||!refValid(o.reference)||!nat(o.credential)||!nat(o.lovelace)||!datumValid(o.datum)||!pairs(o.assets,assetValid,nat))throw Error('invalid-holding');
+  if(!record(o,['reference','credential','lovelace','datum','assets','stakingCredential'])||!refValid(o.reference)||!nat(o.credential)||!nat(o.lovelace)||!datumValid(o.datum)||!pairs(o.assets,assetValid,nat)||(o.stakingCredential!==null&&!nat(o.stakingCredential)))throw Error('invalid-holding');
   if(!record(t,['keys','codes','hashes','datums'])||!pairs(t.keys,nat,nat)||!pairs(t.codes,preimageValid,bytesValid)||!pairs(t.hashes,bytesValid,nat)||
     !pairs(t.datums,releaseValid,v=>Array.isArray(v)&&v.length===2&&nat(v[0])&&record(v[1],['aid','state'])&&nat(v[1].aid)&&!validateState(toWire(v[1].state))))throw Error('invalid-interpretation');
 }
@@ -57,7 +59,7 @@ export function consumerVerdict(input) {
   try {
     const q=toInternal(input);validate(q);
     const {tables:t,context:c,environment:e,holding:o}=q;
-    const key=lookup(t.keys,c.aid),statePreimage={state:{seed:c.seed}},stateCode=lookup(t.codes,statePreimage);
+    const key=lookup(t.keys,c.aid),statePreimage={state:{seed:c.seed,application:c.release.applicationPolicy}},stateCode=lookup(t.codes,statePreimage);
     const stateName=stateCode===undefined?undefined:lookup(t.hashes,stateCode);
     const registry=stateName===undefined?undefined:{policy:c.release.statePolicy,name:stateName};
     const activePreimage=registry&&key!==undefined?{active:{registry,key}}:undefined;
@@ -82,7 +84,7 @@ export function executeConsumer(query) {const r=consumerVerdict(query);return r.
 export function checkConsumerCorpus(corpus) {
   if(corpus.schema!=='cardano-keri.consumer.identity'||corpus.version!==2||!corpus.fields?.length||!corpus.journey?.length||!corpus.checks?.length)throw Error('consumer-corpus-schema');
   // Fixed approved fixture census: reject truncation even when all remaining cells pass.
-  if(corpus.fields.length!==36||corpus.journey.length!==17||corpus.checks.length!==46||corpus.events?.length!==19)throw Error('consumer-corpus-roster');
+  if(corpus.fields.length!==37||corpus.journey.length!==17||corpus.checks.length!==51||corpus.events?.length!==19)throw Error('consumer-corpus-roster');
   if(!unique(corpus.checks.map(c=>c[0]))||!unique(corpus.events.map(c=>c.name)))throw Error('consumer-duplicate-control');
   const cells=[...corpus.fields,...corpus.journey.map(frame=>frame.consumer)];
   if(!unique(corpus.fields.map(c=>c.name))||!unique(corpus.journey.map(c=>c.name)))throw Error('consumer-duplicate-case');

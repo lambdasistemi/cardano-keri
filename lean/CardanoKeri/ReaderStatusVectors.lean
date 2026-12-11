@@ -38,7 +38,7 @@ def release (statePolicy : Nat) : AH.PublishedRelease :=
 /-- The context of every row: the base registry of the identity vectors and
 their transferable identifier, with a full release and checkpoint credential. -/
 def contextFor (aid : String) : Except String Context := do
-  let base ← ConsumerIdentity.Bytes.Vectors.context ⟨policyHex, txHex, 0, aid⟩
+  let base ← ConsumerIdentity.Bytes.Vectors.context ⟨policyHex, ConsumerIdentity.Bytes.Vectors.applicationHex, txHex, 0, aid⟩
   pure { base with release := release base.release.statePolicy,
                    checkpointCredential := pack (hash28 4) }
 
@@ -99,7 +99,7 @@ def cases : Except String (List Case) := do
   let c ← contextFor aidE
   let other ← contextFor aidE2
   let third ← contextFor aidB
-  let rival ← ConsumerIdentity.Bytes.Vectors.context ⟨policyHex, txHex, 1, aidE⟩
+  let rival ← ConsumerIdentity.Bytes.Vectors.context ⟨policyHex, ConsumerIdentity.Bytes.Vectors.applicationHex, txHex, 1, aidE⟩
   let live ← checkpointOutput c c.aid (.present mature) 1
   let frozen ← checkpointOutput c c.aid (.present { mature with frozen := true }) 1
   let poisoned ← checkpointOutput c c.aid (.present { mature with poisoned := true }) 1
@@ -290,6 +290,8 @@ def datumJson : SingularApplicationHeld.OutputDatum → Json
   | .empty => toJson "empty"
   | .root r => Json.mkObj [("root", natJson r)]
   | .configuration _ => toJson "configuration"
+  | .locator seed application => Json.mkObj [("locator", Json.mkObj [
+      ("seed", referenceJson seed), ("application", hexJson (unpack application))])]
 
 def outputJson (o : AH.ObservedOutput) : Json := Json.mkObj [
   ("reference", referenceJson o.reference), ("credential", hexJson (unpack o.credential)),
@@ -370,7 +372,7 @@ def table : Except String Json := do
     ("model", toJson "lean/CardanoKeri/ReaderStatus.lean"),
     ("identity", toJson "lean/consumer-identity-vectors.json: state policy, seed and the representative asset of the identifier"),
     ("datums", toJson "lean/checkpoint-datum-vectors.json: the version 2 checkpoint datum layout"),
-    ("singular", toJson "d69ab005c3b710aeebf033d3c5cd08c56feb5643"),
+    ("singular", toJson "9607477bd9f70a24d04d847bb428f80e3c19f13b"),
     ("layout", Json.mkObj [
       ("point", toJson "the identity of a chain point; compared for equality only, never ordered or subtracted"),
       ("holding", toJson "null when not established; otherwise every unspent output holding the named asset at the named point"),

@@ -19,7 +19,7 @@ The table is checked: a hosted step recomputes every row and fails when a row
 differs, is missing or is extra, so no value here is a stale literal.
 
 The terms are the ones the devnet journey creates its registry with: the
-deployed generation's amounts for the deposit, the freeze bond, the premium and
+release's amounts for the deposit, the freeze bond, the premium and
 the network, a short processing window so that a journey can pass a request's
 deadline, and the two numbers of a termination: the minimum ADA a checkpoint
 output holds, which a convicted checkpoint's pending output holds exactly, and
@@ -35,7 +35,8 @@ The checkpoint validator is
 also applied to the application's policy, which is how it knows the termination
 approvals that release a pending output.
 
-The application and the state script are the same for every seed, and the
+The application and the state script are the same for every seed (the state script
+is the one parameterless script of the pinned Singular release, applied to nothing), and the
 checkpoint validator is not: it is applied to the registry's own identity, which
 the seed fixes. The derivation checks both for two reference seeds and stops
 unless they hold, and the checkpoint validator's rows are those of the first
@@ -59,26 +60,20 @@ application mint of these scripts verifies the inception at the booking, through
 an attestation minted in the same transaction. The evidence is local: no
 deployed registry runs it yet.
 
-The two generations are listed in rows of their own. The rows without a heading are the deployed generation's,
-whose blueprint is committed as `offchain/deployed-generation/plutus.json`: its identities are the ones recorded when it
-was deployed, so registries deployed with it stay readable by their own codecs. The rows headed Attested are the
-registry of the attested generation over the same terms and the same reference seed, derived from the build pinned in `offchain/attested-generation/plutus.json`: its booking attestation, application, state script, fact policy, change policy and checkpoint validator are the
-programs its own sources compile to, with the reader inside the booking attestation and the application, and none of
-their identities is asked to equal the deployed generation's. The registry's name follows from the terms and the seed, and
-is the same. The checkpoint validator requires the attestation of the change policy in the transaction's mint field,
-which the fact policy and the change policy mint. The commands that read a registry take its generation from its
-reference record, which names the attestation policies of the attested generation and none for the deployed one. A deployment given the attested
-blueprint (`ckeri registry deploy --blueprint <it>`; the default blueprint of
-`ckeri` is the deployed generation's) publishes the reference scripts of the fact
-policy and the change policy before the checkpoint validator's, and the release
-identity and the reference record it writes name this generation's scripts; a
-blueprint of the other generation is refused when they are read back.
+The rows are the registry of the current build over the same terms and the same reference seed: its
+booking attestation, application, state script, fact policy, change policy and checkpoint validator. The
+blueprint is the repository's own validators together with the state validator of the pinned Singular
+release (the flake's `plutus-blueprint`, which is also the default blueprint of `ckeri`). The registry's
+name follows from the seed and the application's policy. The checkpoint validator requires the attestation
+of the change policy in the transaction's mint field, which the fact policy and the change policy mint. A
+registry created by an earlier design, whose state script was applied to its application, is not read by this
+version: only registries created by this deployment are.
 
 <!-- identities:begin -->
 | What | Value |
 |---|---|
 | Lean model revision | `090569baf44c86dca61f53a5fe4d69837494d399` |
-| Public Singular commit | `d69ab005c3b710aeebf033d3c5cd08c56feb5643` |
+| Public Singular commit | `9607477bd9f70a24d04d847bb428f80e3c19f13b` |
 | Aiken compiler | `1.1.23` |
 | Network discriminator | `0` |
 | Registration deposit (lovelace) | `50000000` |
@@ -90,31 +85,22 @@ blueprint of the other generation is refused when they are read back.
 | Booking width (milliseconds) | `5000` |
 | Checkpoint minimum ADA (lovelace) | `2000000` |
 | Termination request carrier (lovelace) | `1500000` |
-| Booking attestation policy hash | `5c0a8ab691d1248b501774ea9180598c4f23dc3e1581539771644ba8` |
-| Booking attestation program bytes | `9261` |
-| Application script hash | `12ba63193f014633b561db575e6a612afce926a9d124fb6a5e81e022` |
-| Application program bytes | `10856` |
-| State script hash | `9cfbf578f94f27e59ac0320cdb03ab07bc024e037c487159e26d6081` |
-| State script program bytes | `7786` |
+| Booking attestation policy hash | `44871085438f04cd51521ff47eab7862d7f24413bdf77a25ba32eb13` |
+| Booking attestation program bytes | `15822` |
+| Application script hash | `ed4886fb366fa3171ad26aad950b72e89a24f5006546b7180b4b6e59` |
+| Application program bytes | `11533` |
+| State script hash | `f2eda709c815f04752ac946de58c53fe40801a34cfff99c6614b687a` |
+| State script program bytes | `8281` |
 | Application and state script across two seeds | `the same` |
-| Checkpoint validator script hash | `5a4ee6c88daa3edab48c41fe62c8f6f31c1ba48903606634acc91e5d` |
-| Checkpoint validator program bytes | `8957` |
-| Reference registry name | `a060e76604c811bc4f47264e86a593a4539d57e251709f83af18ad5789d6c0b3` |
-| Attested booking attestation policy hash | `e96b5466979d1923c1c614ee21f2f7abb673324e9cba2e03b5648c2b` |
-| Attested booking attestation program bytes | `16110` |
-| Attested application script hash | `1c41db346200d62d63fd48cc1e87f6fa599cb6c4aeaf9c66ad8c7691` |
-| Attested application program bytes | `11099` |
-| Attested state script hash | `5caba9e9159687ea10322e3cb827dd1bf7f52226c4572c089ee96111` |
-| Attested state script program bytes | `7786` |
-| Attested application and state script across two seeds | `the same` |
-| Attested reference registry name | `a060e76604c811bc4f47264e86a593a4539d57e251709f83af18ad5789d6c0b3` |
-| Attested fact policy hash | `af4e57a8c1e04310655ecb3129aab7e1b4dd099da5a2793bd312f248` |
-| Attested fact policy program bytes | `11461` |
-| Attested change policy hash | `ae83620fe6249918d8d8b6ea3e1f23d048bd403dc2ef7e3da4e6bf57` |
-| Attested change policy program bytes | `13869` |
-| Attested checkpoint validator script hash | `60c85ff8d4800e857ed97d441a3649ee3869b7b5830260a8843b4f79` |
-| Attested checkpoint validator program bytes | `10453` |
+| Fact policy hash | `af4e57a8c1e04310655ecb3129aab7e1b4dd099da5a2793bd312f248` |
+| Fact policy program bytes | `11461` |
+| Change policy hash | `028a337ff5a9613a67a224a120d93fa5d564b9b2ed9d7b61903064ba` |
+| Change policy program bytes | `13403` |
+| Checkpoint validator script hash | `5b3a5bbb5666bf270bc493f60c241f51c066b20793579bbf42537fc2` |
+| Checkpoint validator program bytes | `10453` |
+| Reference registry name | `6a037e35cc9cdeca4bb06e89963efc8316aa50a4d4c07b286fbbcf1846220eca` |
 <!-- identities:end -->
+
 
 ## How each value is produced
 
@@ -123,8 +109,7 @@ blueprint of the other generation is refused when they are read back.
 | Lean model revision: the last commit that changed `lean/` | `git log -1 --no-merges --format=%H -- lean` (needs the full history) |
 | Public Singular commit | the `revision=` line of `onchain/stage-dependencies.sh` |
 | Aiken compiler | the compiler the blueprint records, which the pinned compiler wrote when it built the blueprint from the sources |
-| Terms, script hashes and program bytes of the deployed generation | `bash scripts/registry-identities.sh`, over the blueprint committed as `offchain/deployed-generation/plutus.json` |
-| The rows headed Attested: the booking attestation, the application, the state script, the fact policy, the change policy and the checkpoint validator of the attested generation | the same command, over the pinned pre-joint-witness build, with the same devnet terms and the all-zero reference seed |
+| Terms, script hashes and program bytes | `bash scripts/registry-identities.sh`, over the blueprint the flake builds (`.#plutus-blueprint` of `offchain`), with the same devnet terms and the all-zero reference seed |
 | The whole table against the page | `bash scripts/check-identities.sh` |
 
 `scripts/registry-identities.sh` compiles the scripts from the tracked sources
@@ -139,21 +124,21 @@ flowchart LR
   O --> B[Booking attestation policy]
   B --> A[Application validator]
   T --> A
-  A --> S[State script]
+  S[State script] --> A
   S --> C[Checkpoint validator]
   Seed[Seed output] --> C
   T --> C
 ```
 
-The booking attestation policy is applied to the hash-proof policy and the registration deposit; the application to that policy and the amounts of the deposit; the
-state script to the application; the checkpoint validator to the state script,
+The booking attestation policy is applied to the hash-proof policy and the registration deposit; the application to the state script's hash, that policy and the amounts of the deposit; the
+state script to nothing; the checkpoint validator to the state script,
 the registry's name (which the seed fixes) and the same amounts. One set of
 terms feeds all three, so the amounts cannot disagree.
 
 ## The identity of a devnet registry, printed by each run
 
 A registry on the devnet is created by spending one seed output, which fixes
-its name; its state policy follows from the application. Every transaction of
+its name; its state policy is the state script's hash, one constant of the release. Every transaction of
 the journey has an identifier that depends on the transaction's contents. The
 run derives all of them and prints them. The registry identity (state policy and
 name) and the genesis transaction were the same in every run observed so far (the

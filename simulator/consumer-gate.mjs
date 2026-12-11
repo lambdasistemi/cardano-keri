@@ -23,7 +23,7 @@ for(const row of CONSUMER_PROPERTIES){const forged=structuredClone(corpus);row.b
 const bindingPath=path.join(import.meta.dirname,'consumer-model-bindings.json'),bindings=consumerBindings(corpus);
 if(process.argv.includes('--write'))fs.writeFileSync(bindingPath,JSON.stringify(bindings,null,2)+'\n');
 else assert.deepEqual(JSON.parse(fs.readFileSync(bindingPath)),bindings,'consumer source/story/roster binding drift');
-const replay=JSON.parse(execFileSync(process.execPath,[path.join(import.meta.dirname,'consumer-cli.mjs'),'replay',target],{encoding:'utf8'}));assert.equal(replay.properties.length,26);
+const replay=JSON.parse(execFileSync(process.execPath,[path.join(import.meta.dirname,'consumer-cli.mjs'),'replay',target],{encoding:'utf8'}));assert.equal(replay.properties.length,27);
 const anchor=corpus.fields.find(c=>c.name==='positive-anchor');assert(anchor?.result.ok,'missing positive anchor');
 for(const [name,change]of [
   ['result',c=>c.fields[0].result.ok=!c.fields[0].result.ok],
@@ -42,4 +42,4 @@ if(process.argv.includes('--selftest')){
  execFileSync(lake,['build','CardanoKeri.ConsumerControls'],{cwd:path.join(cold,'lean'),encoding:'utf8',maxBuffer:128*1024*1024});
  const rebuilt=execFileSync(lake,['env','lean','--run','ConsumerTraceDriver.lean'],{cwd:path.join(cold,'lean'),encoding:'utf8',maxBuffer:128*1024*1024});fs.writeFileSync(path.join(cold,'rebuilt.json'),rebuilt);assert(equal(JSON.parse(rebuilt),corpus),'cold complete consumer corpus');console.log('PASS cold consumer rebuild; receipts '+cold);
 }
-console.log(JSON.stringify({...result,corpusSha256:createHash('sha256').update(raw).digest('hex'),corruptionControls:4,properties:properties.length,propertyFalsifiers:26,genericQueries:6,cliReplay:true}));
+console.log(JSON.stringify({...result,corpusSha256:createHash('sha256').update(raw).digest('hex'),corruptionControls:4,properties:properties.length,propertyFalsifiers:27,genericQueries:6,cliReplay:true}));

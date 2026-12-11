@@ -332,8 +332,8 @@ grep -qF -- 'release-identity-out" cannot come from a file' <<<"$own_refused"
 printf '{"type":"PaymentSigningKeyShelley_ed25519","description":"","cborHex":"5820%s"}\n' \
   "$(printf 'ab%.0s' $(seq 1 32))" >"$workspace/none.skey"
 printf '{}\n' >"$workspace/request.json"
-cp "$worktree/offchain/deployed-generation/plutus.json" "$workspace/override-plutus.json"
-cp "$worktree/offchain/deployed-generation/plutus.json" "$workspace/flag-plutus.json"
+printf '{"validators":[]}\n' >"$workspace/override-plutus.json"
+printf '{"validators":[]}\n' >"$workspace/flag-plutus.json"
 return_args=(
   registry return --network-magic 1 --koios-url http://koios.invalid/api/v1
   --wallet-skey "$workspace/none.skey"
@@ -426,7 +426,7 @@ refused "an open that failed with EACCES passed" \
   bash -c "$(declare -f blueprints_opened only_opened failed_open_tracer); workspace='$workspace'; tracer=(failed_open_tracer); only_opened '$workspace/override-plutus.json' \"\$@\"" _ \
   "$ckeri" "${return_args[@]}" --blueprint "$workspace/override-plutus.json"
 if [[ "$(id -u)" != 0 ]]; then
-  cp "$worktree/offchain/deployed-generation/plutus.json" "$workspace/denied-plutus.json"
+  printf '{"validators":[]}\n' >"$workspace/denied-plutus.json"
   chmod 000 "$workspace/denied-plutus.json"
   refused "a blueprint the process could not read passed" \
     only_opened "$workspace/denied-plutus.json" \

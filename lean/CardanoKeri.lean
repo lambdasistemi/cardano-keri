@@ -41,11 +41,13 @@ import CardanoKeri.CheckpointDepositGoals
 import CardanoKeri.CheckpointDepositVectors
 import CardanoKeri.Application
 import CardanoKeri.ApplicationGoals
+import CardanoKeri.ApplicationCreationGoals
 import CardanoKeri.ReleaseEconomicsGoals
 import CardanoKeri.InceptionPrefix
 import CardanoKeri.ApplicationCustodyHistory
 import CardanoKeri.ApplicationCustodyExample
 import CardanoKeri.ApplicationVectors
+import CardanoKeri.ApplicationCreationChecks
 import CardanoKeri.ReaderStatus
 import CardanoKeri.ReaderStatusGoals
 import CardanoKeri.ReaderStatusVectors

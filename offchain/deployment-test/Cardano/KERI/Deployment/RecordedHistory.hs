@@ -181,7 +181,7 @@ withFoldRedeemer edit tx = tx & witsTxL . rdmrsTxWitsL .~ Redeemers (Map.map cha
   where
     Redeemers declared = tx ^. witsTxL . rdmrsTxWitsL
     change (datum, units) = case decodeFoldRedeemer (getPlutusData datum) of
-        Just (seed, changes) -> (Ledger.Data (foldRedeemer seed (edit changes)), units)
+        Just (seed, application, changes) -> (Ledger.Data (foldRedeemer seed application (edit changes)), units)
         Nothing -> (datum, units)
 
 {- | A fold that terminates a key: it spends the state output, carries the fold redeemer with one
@@ -191,6 +191,8 @@ the replay a genuine active-to-terminal edge; it is not the installed fold and n
 terminatingFold ::
     -- | the seed that names the registry
     TxIn ->
+    -- | the application that opens its name
+    ByteString ->
     -- | the state output it spends, and what it holds
     (TxIn, TxOut ConwayEra) ->
     -- | the request the termination consumes
@@ -200,7 +202,7 @@ terminatingFold ::
     -- | the root after the termination
     ByteString ->
     ConwayTx
-terminatingFold seed (stateIn, stateOut) request key root =
+terminatingFold seed application (stateIn, stateOut) request key root =
     mkBasicTx
         ( mkBasicTxBody
             & inputsTxBodyL .~ Set.singleton stateIn
@@ -210,7 +212,7 @@ terminatingFold seed (stateIn, stateOut) request key root =
             .~ Redeemers
                 ( Map.singleton
                     (ConwaySpending (AsIx 0))
-                    (Ledger.Data (foldRedeemer seed [Terminate request key []]), ExUnits 0 0)
+                    (Ledger.Data (foldRedeemer seed application [Terminate request key []]), ExUnits 0 0)
                 )
   where
     inline = mkInlineDatum (stateDatum root)

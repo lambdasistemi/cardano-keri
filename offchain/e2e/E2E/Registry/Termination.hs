@@ -10,7 +10,7 @@ module E2E.Registry.Termination (
     terminationJourney,
 ) where
 
-import Cardano.KERI.AID.Application (Action (..), ApplicationParameters (..), RegistrationData (..), SpendAction (..), actionData, spendActionData)
+import Cardano.KERI.AID.Application (Action (..), ApplicationParameters (..), RegistrationData (..), RegistryIdentity (..), SpendAction (..), actionData, spendActionData)
 import Cardano.KERI.AID.Checkpoint.Datum (CheckpointDatum (..), CheckpointDatumV2 (..))
 import Cardano.KERI.AID.Checkpoint.FreezeBond (Role (..))
 import Cardano.KERI.AID.Checkpoint.Wire (releaseSpendRedeemerData)
@@ -24,6 +24,7 @@ import Cardano.KERI.AID.E2E.MpfProof (prove)
 import Cardano.KERI.AID.E2E.MpfTrie qualified as Registry
 import Cardano.KERI.AID.E2E.RegistrationFold (registryRootOf)
 import Cardano.KERI.AID.E2E.Rejection (consumedInputAlone, refuseExpiry, refuseExpiryBeside)
+import Cardano.KERI.AID.E2E.Script (scriptHashBytes)
 import Cardano.KERI.Deployment.KEL (InceptionExport (..))
 import Cardano.KERI.Deployment.Registry (RegistryTerms (..))
 import Cardano.KERI.Deployment.Registry.Transaction.Balance (mintingIndex, redeemerMap, scriptExUnits, tokenValue)
@@ -288,7 +289,7 @@ buildTerminationFoldTx env plan budgets = do
                 (stateAddress env)
                 ( MaryValue
                     (stateOutBefore ^. coinTxOutL)
-                    (tokenValue (statePolicyId env) (seedName (registrySeed env)) 1)
+                    (tokenValue (statePolicyId env) (registryName (registryIdentity env)) 1)
                 )
                 & datumTxOutL .~ mkInlineDatum (stateDatum newRoot)
         changeCoin =
@@ -309,6 +310,7 @@ buildTerminationFoldTx env plan budgets = do
                 ( ConwaySpending (AsIx (spendingIndex stateIn inputs))
                 , foldRedeemer
                     (txInOfReference (registrySeed env))
+                    (scriptHashBytes (envApplicationHash env))
                     [Terminate requestIn key proofSteps]
                 , scriptExUnits
                 )

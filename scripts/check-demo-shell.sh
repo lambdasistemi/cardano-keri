@@ -420,7 +420,7 @@ outcome=$("${shell_form[@]}" "git+file://$repo?dir=offchain#demo" --command bash
 case $outcome in *"not found in production blueprint"*) ;; *) die "probe 9: CKERI_BLUEPRINT set inside the form was not honoured ('$outcome')" ;; esac
 echo "probe 9c: --blueprint and CKERI_BLUEPRINT given by the person still win over the default"
 # control 13: a package whose default is another blueprint's file fails both halves of the probe
-changed_copy copy14 's/demoBlueprint = e2eWiring.blueprint or null;/demoBlueprint = inputs.singularBlueprint.packages.\${system}.open-datum-blueprint;/' "the blueprint of the package"
+changed_copy copy14 's/CKERI_BLUEPRINT:-\${keriBlueprintPath}/CKERI_BLUEPRINT:-${inputs.singularBlueprint.packages.\${system}.open-datum-blueprint}/' "the default blueprint of the packaged ckeri"
 other=$(form_default_blueprint "path:$work/copy14?dir=offchain#demo")
 [ -f "$other" ] && [ "$(sha256sum <"$other" | cut -d' ' -f1)" != "$want" ] || die "control: a package that names another blueprint has the current build's hash ('$other'), so probe 9 cannot fail"
 outcome=$(form_outcome "path:$work/copy14?dir=offchain#demo")

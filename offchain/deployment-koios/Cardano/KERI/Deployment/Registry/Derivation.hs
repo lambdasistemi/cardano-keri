@@ -8,7 +8,7 @@ Description : The deployment of a registry, derived from its state token and the
 
 A role that did not deploy a registry names it as Singular names one, by its state token, and reads the rest from public chain state by asset, as
 Singular's reader does: the registry's locator (its datum gives the seed and the application the token's name opens), the application's configuration
-record (from the locator's transaction, at the application's address, its datum gives the application parameters), the terms the release fixes, and the
+record (from the locator's transaction, at the application's address, its datum gives the application parameters), the state output the state token is in now (the genesis state before any fold, the folded one after), the terms the release fixes, and the
 published scripts by the hash of the script each carries; the reference inputs of the transaction that created the registry are read for nothing
 else. The release identity and the reference record are built in memory, the same values the two files held.
 
@@ -108,7 +108,7 @@ renderDerivationRefusal = \case
 
 {- | The release identity and the reference record of the registry the token names, from the blueprint and what the chain says. The chain is read
 by asset, in the order Singular's reader reads it: the locator, then the configuration record (it must come from the locator's transaction and sit
-at the application's address), then the scripts published for the registry.
+at the application's address), then the state output that holds the state token, then the scripts published for the registry.
 -}
 deriveDeployment :: DerivationAccess -> Blueprint -> Asset -> IO (Either DerivationRefusal (ReleaseIdentity, ReferenceRecord))
 deriveDeployment access blueprint (PolicyID statePolicyHash, AssetName tokenName) = do
@@ -132,7 +132,15 @@ deriveDeployment access blueprint (PolicyID statePolicyHash, AssetName tokenName
                             | not (placedAt application configuration) ->
                                 pure (Left (RegistryRefused "the configuration record is not at the application's address, unstaked"))
                             | otherwise -> case (inlineDatumOf configuration >>= configurationRecord, inlineDatumOf configuration >>= configurationCheckpoint) of
-                                (Just parameters, Just checkpoint) -> derived genesisId (outputReferenceOf seed) application (fromIntegral configurationIx) parameters checkpoint
+                                (Just parameters, Just checkpoint) -> do
+                                    states <- daHolding access (PolicyID statePolicyHash, AssetName tokenName)
+                                    case states of
+                                        [] -> pure (Left (RegistryUnresolved "no output holds the registry's state token"))
+                                        _ : _ : _ -> pure (Left (RegistryUnresolved "more than one output holds the registry's state token"))
+                                        [(stateRef, state)]
+                                            | not (recognizedState state) ->
+                                                pure (Left (RegistryRefused "the output that holds the state token is not at the state script's address, unstaked"))
+                                            | otherwise -> derived genesisId stateRef (outputReferenceOf seed) application (fromIntegral configurationIx) parameters checkpoint
                                 _ -> pure (Left (RegistryUnresolved "the output that holds the configuration token carries no configuration record"))
   where
     registry = RegistryIdentity (scriptHashBytes statePolicyHash) (SBS.fromShort tokenName)
@@ -143,10 +151,12 @@ deriveDeployment access blueprint (PolicyID statePolicyHash, AssetName tokenName
         guard (heldAssets out == Map.singleton (PolicyID statePolicyHash) (Map.singleton (AssetName (SBS.toShort (locatorTokenName registry))) 1))
         inlineDatumOf out >>= decodeLocatorDatum
     applicationPolicy bytes = PolicyID (maybe (error "an application policy is 28 bytes") ScriptHash (hashFromBytes bytes))
+    -- the state output is the one the state script holds, unstaked: where the registry stands now, not where its genesis put it
+    recognizedState out = paymentScript out == Just (scriptHashBytes statePolicyHash) && stakeless out
     -- the record is at the application's own address, as the Aiken validator requires of a configuration record
     placedAt application out = paymentScript out == Just application && stakeless out
 
-    derived genesisId seed application configurationIx parameters checkpoint = do
+    derived genesisId stateRef seed application configurationIx parameters checkpoint = do
         let terms = termsOf parameters
             scripts = fmap attestedFor (attestedOf terms seed)
         case scripts of
@@ -166,7 +176,7 @@ deriveDeployment access blueprint (PolicyID statePolicyHash, AssetName tokenName
                     pure (Left (RegistryPredatesAttestation (Right (scriptHashBytes (artifactScriptHash (scriptsCheckpoint registryScripts)))) (registryMaxEquivocators terms) checkpoint))
                 | otherwise -> do
                     found <- discover registryScripts policies
-                    pure $ fmap (build terms registryScripts policies genesisId configurationIx) found
+                    pure $ fmap (build terms registryScripts policies genesisId stateRef configurationIx) found
 
     termsOf (parameters, bound) =
         RegistryTerms
@@ -200,7 +210,7 @@ deriveDeployment access blueprint (PolicyID statePolicyHash, AssetName tokenName
         SJust script -> hashScript script == hash
         SNothing -> False
 
-    build terms scripts policies genesisId configurationIx found =
+    build terms scripts policies genesisId stateRef configurationIx found =
         ( releaseIdentityOf terms scripts
         , ReferenceRecord
             { recordNetwork = termsNetwork (registryCheckpointTerms terms)
@@ -212,7 +222,7 @@ deriveDeployment access blueprint (PolicyID statePolicyHash, AssetName tokenName
             , recordFactPolicy = published "fact policy" . artifactScriptHash . attestationFact <$> policies
             , recordChangePolicy = published "change policy" . artifactScriptHash . attestationChange <$> policies
             , recordConfiguration = outputReferenceOf (TxIn genesisId (TxIx (fromInteger configurationIx)))
-            , recordRegistryState = outputReferenceOf (TxIn genesisId (TxIx 0))
+            , recordRegistryState = outputReferenceOf stateRef
             , recordGenesis = hashToBytes (extractHash (unTxId genesisId))
             }
         )

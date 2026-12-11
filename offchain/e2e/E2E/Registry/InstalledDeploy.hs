@@ -504,6 +504,14 @@ attestedDeployJourney _startedAt socket lsq ltxs = do
     delivered <-
         pollOutput (envProvider env) foldTxId [0] (holdsCheckpointToken env (inceptionDatum opening))
             >>= requireJust "the delivered checkpoint did not settle"
+    -- the registry derived again after the fold: the state it points at is the one holding the state token now, not the genesis state the fold consumed
+    (_, derivedAfterFold) <- deriveDeployment (koiosDerivationAccess opened) blueprint token >>= either (fail . renderDerivationRefusal) pure
+    let stateAfterFold = Files.recordRegistryState derivedAfterFold
+    unless (stateAfterFold /= Files.recordRegistryState record && derivedAfterFold == record{Files.recordRegistryState = stateAfterFold}) $
+        fail ("the derivation after the fold does not point at the folded state, or changed something else:\n" <> show derivedAfterFold)
+    foldedState <- withinSecs 30 "query the folded state" (queryUTxOByTxIn provider (Set.singleton (txInOfReference stateAfterFold)))
+    unless (maybe False (holdsRegistryToken env (registryName (registryIdentity env))) (Map.lookup (txInOfReference stateAfterFold) foldedState)) $
+        fail "the state the derivation points at after the fold does not hold the state token"
     (move, rotation) <-
         either (fail . show) pure $
             planAdvanceFor (Rel.riMaxEquivocators identity) bytes [reEventBytes (inceptionEvidence opening)] (envOwner env) delivered
@@ -767,7 +775,7 @@ registryDeployJourney timing startedAt socket lsq ltxs = do
         fail "the delivered checkpoint does not carry the initial datum of the request"
     unless (holdsRegistrationToken env fixture checkpointOut) $
         fail "the delivered checkpoint does not hold the active token of its AID"
-    (_, stateAfter) <- currentState env
+    (_, stateAfter) <- stateAfterFold env
     unless (inlineDatumOf stateAfter == Just (stateDatum (snd (registryProof [] [] key)))) $
         fail "the registry's root is not the root of the one registered key"
     deployerFolded <- walletLovelace provider genesisAddr

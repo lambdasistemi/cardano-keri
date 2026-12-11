@@ -25,6 +25,7 @@ import Cardano.KERI.AID.Application (RegistryIdentity (..), locatorDatumData)
 import Cardano.KERI.AID.Consumer (Release (..))
 import Cardano.KERI.AID.Release (ReleaseIdentity (..))
 import Cardano.KERI.Deployment.Koios.RegistryRuntime (KoiosOpened (..))
+import Cardano.KERI.Deployment.Registry.Chain (txInOfReference)
 import Cardano.KERI.Deployment.Registry.Command.Advance (RegistryAdvanceSettings (..), runRegistryAdvanceWith)
 import Cardano.KERI.Deployment.Registry.Command.Common (RegistryResolver, RegistryWriter, resolverOverAccess)
 import Cardano.KERI.Deployment.Registry.Command.Fold (RegistryFoldSettings (..), runRegistryFoldWith)
@@ -36,6 +37,7 @@ import Cardano.KERI.Deployment.Registry.Files (ReferenceRecord (..), ScriptRefer
 import Cardano.KERI.Deployment.Registry.Transaction.Types (configurationTokenName, locatorTokenName, outputReferenceOf)
 import Cardano.KERI.Deployment.RegistryBookingChain
 import Cardano.KERI.Deployment.RegistryDeploySpec (noFaults)
+import Cardano.KERI.Deployment.RegistrySingularFold (foldedOrFail)
 import Cardano.KERI.Deployment.RegistryTestSupport (receiptField, scriptedFoldWriter, testKeyFile, testProvider)
 import Cardano.KERI.Deployment.RegistryTokenFixture (holdsAsset, recordedAnswers, releaseWorld, trapResolver, trapToken, worldDerivationAccess, worldToken)
 import Cardano.KERI.Deployment.Script (Blueprint (..), Validator (..), loadBlueprint)
@@ -214,6 +216,17 @@ spec = describe "#621 the deployment a registry's state token names is derived f
                 access <- worldDerivationAccess world
                 derived <- deriveDeployment access (worldBlueprint world) (worldToken world)
                 derived `shouldBe` Right (deployedIdentity (worldDeployed world), deployedRecord (worldDeployed world))
+            it "derives the registry after a fold has consumed its genesis state output: the state it points at is the folded one, the rest is as deployed (reader-by-asset)" $ do
+                world <- newWorld'
+                export <- loadExport (if isJust (riMaxEquivocators (deployedIdentity (worldDeployed world))) then "keripy-joint-handover.cesr" else "kli-export-single.cesr")
+                (request, _) <- bookDirectly world export
+                _ <- foldedOrFail world request
+                Just (stateIn, _) <- stateOutputOf world
+                let deployed = deployedRecord (worldDeployed world)
+                stateIn `shouldNotBe` txInOfReference (recordRegistryState deployed)
+                access <- worldDerivationAccess world
+                derived <- deriveDeployment access (worldBlueprint world) (worldToken world)
+                derived `shouldBe` Right (deployedIdentity (worldDeployed world), deployed{recordRegistryState = outputReferenceOf stateIn})
             it "derives the same registry from the recorded Koios answers the packaged gate replays, read by Koios's own wire decoders" $ do
                 world <- newWorld'
                 chain <- worldDerivationAccess world
@@ -247,7 +260,7 @@ spec = describe "#621 the deployment a registry's state token names is derived f
                 derived `shouldSatisfy` \case
                     Left (ReferenceMissing _) -> True
                     _ -> False
-    describe "the registry is read by asset: locator, then configuration, then the scripts; what the chain shows must be this application's registry (design E)" $ do
+    describe "the registry is read by asset: locator, then configuration, then state, then the scripts; what the chain shows must be this application's registry (design E)" $ do
         let world' = releaseWorld Nothing "KERI_ATTESTED_BLUEPRINT"
             identityOf world = let (PolicyID (ScriptHash policy), AssetName name) = worldToken world in RegistryIdentity (hashToBytes policy) (SBS.fromShort name)
             releaseOf = riRelease . deployedIdentity . worldDeployed
@@ -302,6 +315,20 @@ spec = describe "#621 the deployment a registry's state token names is derived f
                     other -> (ref, out & addrTxOutL .~ other)
             derived <- deriveDeployment (altering (configurationAsset world) staked access) (worldBlueprint world) (worldToken world)
             refusedBy "not at the application's address" derived
+        it "refuses a registry whose state token no output holds, by name" $ do
+            world <- world'
+            access <- worldDerivationAccess world
+            derived <- deriveDeployment access{daHolding = \asked -> if asked == worldToken world then pure [] else daHolding access asked} (worldBlueprint world) (worldToken world)
+            derived `shouldSatisfy` \case
+                Left (RegistryUnresolved why) -> "state token" `isInfixOf` why
+                _ -> False
+        it "refuses a state output that is not at the state script's address" $ do
+            world <- world'
+            access <- worldDerivationAccess world
+            let moved :: (TxIn, TxOut ConwayEra) -> (TxIn, TxOut ConwayEra)
+                moved (ref, out) = (ref, out & addrTxOutL .~ Addr Testnet (ScriptHashObj (ScriptHash (fromMaybe (error "28 bytes") (hashFromBytes (BS.replicate 28 0x0e))))) StakeRefNull)
+            derived <- deriveDeployment (altering (worldToken world) moved access) (worldBlueprint world) (worldToken world)
+            refusedBy "not at the state script's address" derived
         it "the control: the unaltered answers derive the registry" $ do
             world <- world'
             access <- worldDerivationAccess world

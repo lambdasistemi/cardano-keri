@@ -180,6 +180,8 @@ data World = World
     -- ^ how many slots past the tip the node can convert
     , worldDeployed :: !Deployed
     , worldBlueprint :: !Blueprint
+    , worldTerms :: !RegistryTerms
+    -- ^ the terms the registry of the world was deployed with: its bookings are made under them
     }
 
 -- | The wallet of the party that folds: it is not the wallet of the one that books.
@@ -271,7 +273,7 @@ newWorldWith terms blueprint slotMs = do
     horizon <- newIORef 1_000_000
     elapsed <- newIORef 0
     observations <- newIORef 0
-    pure (World chainRef tip slotMs elapsed observations horizon deployed blueprint)
+    pure (World chainRef tip slotMs elapsed observations horizon deployed blueprint terms)
 
 setTip :: World -> Integer -> IO ()
 setTip world = writeIORef (worldTip world)
@@ -458,7 +460,7 @@ bookFrom world payerAddress export = do
                 , Tx.lowerPosixMs = slotStart (worldSlotMs world) tip
                 , Tx.upperPosixMs = slotStart (worldSlotMs world) (tip + 5)
                 }
-        request = Tx.registrationRecord deployment payerAddress (registryInitialFloor testTerms) export validity
+        request = Tx.registrationRecord deployment payerAddress (registryInitialFloor (worldTerms world)) export validity
     let transactions = rtTransactions (chainRuntime noFaults (worldChain world))
         submit label tx =
             trSubmit transactions tx >>= \case
@@ -835,8 +837,8 @@ worldDeployment :: World -> IO Tx.RegistryDeployment
 worldDeployment world = do
     scripts <-
         either fail pure $
-            registryScriptsOf testTerms (riSeed (deployedIdentity (worldDeployed world))) (worldBlueprint world)
-    pure (Tx.RegistryDeployment Testnet testTerms scripts Nothing)
+            registryScriptsOf (worldTerms world) (riSeed (deployedIdentity (worldDeployed world))) (worldBlueprint world)
+    pure (Tx.RegistryDeployment Testnet (worldTerms world) scripts Nothing)
 
 -- | The outputs the registry's transactions read by reference, as the chain holds them now.
 worldReferences :: World -> IO Tx.RegistryReferences

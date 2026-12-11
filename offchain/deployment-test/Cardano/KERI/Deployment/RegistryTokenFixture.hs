@@ -135,7 +135,8 @@ recordedAnswers world = do
         applicationPolicy = PolicyID (ScriptHash (fromMaybe (error "the application policy") (hashFromBytes (rlApplicationPolicy (riRelease (deployedIdentity (worldDeployed world)))))))
     locator <- daHolding access (PolicyID statePolicy, AssetName (SBS.toShort (locatorTokenName registry)))
     configuration <- daHolding access (applicationPolicy, AssetName (SBS.toShort (configurationTokenName registry)))
-    pure (object ["asset_utxos" .= map (uncurry row) (locator <> configuration)])
+    state <- daHolding access (worldToken world)
+    pure (object ["asset_utxos" .= map (uncurry row) (locator <> configuration <> state)])
   where
     hex bytes = TE.decodeUtf8 (convertToBase Base16 (bytes :: BS.ByteString))
     row (TxIn txid (TxIx ix)) out =

@@ -13,7 +13,7 @@ refused neighbours that differ from it by one thing, each refused at a named pur
 module Cardano.KERI.Deployment.RegistryDeployEvaluationSpec (spec) where
 
 import Cardano.Crypto.Hash (hashFromBytes)
-import Cardano.KERI.AID.Application (OutputReference (..), RegistryIdentity (..), SpendAction (..), outputReferenceData, spendActionData)
+import Cardano.KERI.AID.Application (Action (..), OutputReference (..), RegistryIdentity (..), SpendAction (..), actionData, outputReferenceData, spendActionData)
 import Cardano.KERI.AID.Checkpoint.Datum (blake2b_256)
 import Cardano.KERI.AID.Migration.Types (canonicalCborData)
 import Cardano.KERI.Deployment.LedgerEvaluation (
@@ -177,7 +177,7 @@ spec = describe "#559 the genesis of a registry, evaluated by the ledger" $ do
                 [Minting (statePolicyId registry)]
                 []
     describe "the configuration record (design E)" $ do
-        it "is refused by the application when the genesis mints two configuration tokens (configuration-minted-once)" $ do
+        it "is refused by the application when the genesis mints two configuration tokens for one creation (configuration-minted-once: the mint accounting)" $ do
             (registry, tx, chain, _) <- genesis
             params <- parameters
             negative
@@ -186,6 +186,17 @@ spec = describe "#559 the genesis of a registry, evaluated by the ledger" $ do
                 tx
                 (withMint (onPolicy (applicationPolicyId registry) (Map.map (* 2))))
                 mintOf
+                [Minting (applicationPolicyId registry)]
+                []
+        it "is refused by the application when the genesis creates the configuration twice for one registry, two valid records of one token each, the accounting satisfied (configuration-minted-once: the quantity guard)" $ do
+            (registry, tx, chain, _) <- genesis
+            params <- parameters
+            negative
+                params
+                chain
+                tx
+                (withTwoCreations registry)
+                (\t -> (mintOf t, length (t ^. bodyTxL . outputsTxBodyL)))
                 [Minting (applicationPolicyId registry)]
                 []
         it "is refused by the application when the record has a stake credential (configuration-record-unstaked)" $ do
@@ -232,6 +243,25 @@ genesisParts = do
     case readOutputs of
         application : _ -> pure (registry, tx, application)
         [] -> fail "the genesis reads no script"
+
+{- | The genesis with the configuration record created a second time for the same registry: a copy of the record in a further output, one token more
+minted, and one more creation action naming that output, so that the mint accounting (the quantity minted is the number of births) is satisfied and
+the quantity guard of the creation is the refusal.
+-}
+withTwoCreations :: RegistryDeployment -> ConwayTx -> ConwayTx
+withTwoCreations registry tx =
+    tx
+        & bodyTxL . outputsTxBodyL %~ (\outputs -> outputs <> StrictSeq.fromList (take 1 (drop 2 (toList outputs))))
+        & bodyTxL . mintTxBodyL %~ (\(MultiAsset assets) -> MultiAsset (onPolicy (applicationPolicyId registry) (Map.map (* 2)) assets))
+        & witsTxL . rdmrsTxWitsL .~ Redeemers (Map.adjust replace purpose declared)
+  where
+    Redeemers declared = tx ^. witsTxL . rdmrsTxWitsL
+    purpose = purposeOf tx (Minting (applicationPolicyId registry))
+    created = fromIntegral (length (tx ^. bodyTxL . outputsTxBodyL))
+    replace (_, units) =
+        ( Ledger.Data (List [actionData (CreateConfiguration (seedOf registry) 2), actionData (CreateConfiguration (seedOf registry) created)])
+        , units
+        )
 
 -- | The purpose of the state policy's mint in a genesis.
 stateMintPurpose :: RegistryDeployment -> ConwayTx -> ConwayPlutusPurpose AsIx ConwayEra

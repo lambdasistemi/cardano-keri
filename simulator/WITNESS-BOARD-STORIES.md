@@ -21,7 +21,7 @@ trunk of steps and forks that depart from it. Every step is run by the Lean driv
 
 ## Observed records
 
-The records of stories 1 to 4 and 9 are taken from decoded replies seen on the network: six
+The records of stories 1 to 4 and 9 are taken from decoded replies seen on the network: five
 GLEIF Root witnesses, six Cardano Foundation sandbox witnesses and six witnesses on the
 preprod board. Their `eid`, `scheme`, `url` and `dt` are the observed values; a signature is
 an evidence flag (a record verifies against its key or it does not) because the model does

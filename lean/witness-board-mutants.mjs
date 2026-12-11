@@ -43,6 +43,11 @@ const MUTANTS = [
   ['WB-29', 'the century count of the year formula is off by one', '(y + 99) / 100', '(y + 100) / 100'],
   ['WB-30', 'the offset sign of the instant is inverted', '(if d.negative then -1 else 1)', '(if d.negative then 1 else -1)'],
   ['WB-31', 'the instant ignores the fraction', ' + d.micro : Nat)', ' + 0 : Nat)'],
+  ['WB-33', 'the derivation code of the identifier is D', "String.ofList ('B' ::", "String.ofList ('D' ::", true],
+  ['WB-34', 'the key bytes are not pre-padded before the base64 encoding', '(encodeGroups (0 :: bs)).tail.map', '(encodeGroups (bs ++ [0])).take 43 |>.map', true],
+  ['WB-35', 'the last two characters of the alphabet are + and /', '0123456789-_".toList', '0123456789+/".toList', true],
+  ['WB-36', 'a key text of any length has an identifier', 'if k.length = 64 then hexBytes k.toList else none', 'hexBytes k.toList', true],
+  ['WB-37', 'upper-case hexadecimal digits are read', "else if 'a' ≤ c ∧ c ≤ 'f' then some (c.toNat - 87) else none", "else if 'a' ≤ c ∧ c ≤ 'f' then some (c.toNat - 87) else if 'A' ≤ c ∧ c ≤ 'F' then some (c.toNat - 55) else none", true],
   ['WB-32', 'the instant ignores the second', '((d.hour * 60 + d.minute) * 60 + d.second) * 1000000', '((d.hour * 60 + d.minute) * 60) * 1000000'],
 ];
 
@@ -63,8 +68,8 @@ function errorsOf(text, file) {
 }
 
 function variantGoals(goals) {
-  let g = goals.replace('import CardanoKeri.WitnessBoardCalendar', 'import CardanoKeri.WitnessBoard');
-  for (const name of ['text_order_is_instant_order_at_utc', 'parsed_date_is_in_range']) {
+  let g = goals.replace('import CardanoKeri.WitnessBoardCalendar\nimport CardanoKeri.WitnessBoardIdentifier\nimport CardanoKeri.WitnessBoardSupport', 'import CardanoKeri.WitnessBoardSupport');
+  for (const name of ['text_order_is_instant_order_at_utc', 'parsed_date_is_in_range', 'witness_identifier_round_trips', 'observed_witness_identifiers_round_trip']) {
     const re = new RegExp('(theorem ' + name + '[\\s\\S]*?:= by\\n)[\\s\\S]*?(\\n\\n)', 'm');
     if (!re.test(g)) throw new Error('variant: theorem not found ' + name);
     g = g.replace(re, '$1  sorry$2');
@@ -72,22 +77,30 @@ function variantGoals(goals) {
   return g;
 }
 
-function evaluate() {
+function evaluate(full = false) {
   const model = run(['build', 'CardanoKeri.WitnessBoard']);
   if (model.status !== 0) return { setup: (model.stdout + model.stderr).slice(-2000) };
   const calendar = run(['build', 'CardanoKeri.WitnessBoardCalendar']);
+  const identifier = run(['build', 'CardanoKeri.WitnessBoardIdentifier']);
+  const support = run(['build', 'CardanoKeri.WitnessBoardSupport']);
   const calText = calendar.stdout + calendar.stderr;
+  const idText = identifier.stdout + identifier.stderr;
   const goalsText = readFileSync(GOALS, 'utf8');
   const variantPath = join(LEAN, 'CardanoKeri/WitnessBoardGoalsVariant.lean');
-  writeFileSync(variantPath, variantGoals(goalsText));
-  const variant = run(['env', 'lean', 'CardanoKeri/WitnessBoardGoalsVariant.lean']);
+  let variant;
+  if (full) { variant = run(['build', 'CardanoKeri.WitnessBoardGoals']); writeFileSync(variantPath, goalsText); }
+  else { writeFileSync(variantPath, variantGoals(goalsText)); variant = run(['env', 'lean', 'CardanoKeri/WitnessBoardGoalsVariant.lean']); }
   const varText = variant.stdout + variant.stderr;
   const failing = new Set();
   const calendarSource = readFileSync(join(LEAN, 'CardanoKeri/WitnessBoardCalendar.lean'), 'utf8');
   for (const e of errorsOf(calText)) failing.add('calendar:' + theoremAt(calendarSource, e.line));
+  const supportSource = readFileSync(join(LEAN, 'CardanoKeri/WitnessBoardSupport.lean'), 'utf8');
+  for (const e of errorsOf(support.stdout + support.stderr)) failing.add('support:' + theoremAt(supportSource, e.line));
+  const identifierSource = readFileSync(join(LEAN, 'CardanoKeri/WitnessBoardIdentifier.lean'), 'utf8');
+  for (const e of errorsOf(idText)) failing.add('identifier:' + theoremAt(identifierSource, e.line));
   const variantSource = readFileSync(variantPath, 'utf8');
   for (const e of errorsOf(varText)) failing.add(theoremAt(variantSource, e.line));
-  return { failing: [...failing].sort(), calendarExit: calendar.status, goalsExit: variant.status };
+  return { failing: [...failing].sort(), calendarExit: calendar.status, identifierExit: identifier.status, goalsExit: variant.status };
 }
 
 const original = readFileSync(MODEL, 'utf8');
@@ -97,12 +110,12 @@ try {
   const control = evaluate();
   console.log('CONTROL', JSON.stringify(control));
   if (control.setup || control.failing.length) throw new Error('control is not clean');
-  for (const [id, what, needle, replacement] of MUTANTS) {
+  for (const [id, what, needle, replacement, full] of MUTANTS) {
     if (only.length && !only.includes(id)) continue;
     const count = original.split(needle).length - 1;
     if (count !== 1) { results.push({ id, what, verdict: 'NEEDLE-' + count }); console.log(id, 'NEEDLE-' + count); continue; }
     writeFileSync(MODEL, original.replace(needle, replacement));
-    const r = evaluate();
+    const r = evaluate(!!full);
     const verdict = r.setup ? 'SETUP-FAILURE' : (r.failing.length ? 'KILLED' : 'SURVIVED');
     results.push({ id, what, needleCount: count, verdict, failing: r.failing ?? [], setup: r.setup });
     console.log(id, verdict, JSON.stringify(r.failing ?? r.setup));

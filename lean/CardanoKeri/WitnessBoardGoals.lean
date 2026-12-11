@@ -1,204 +1,12 @@
 import CardanoKeri.WitnessBoardCalendar
+import CardanoKeri.WitnessBoardIdentifier
+import CardanoKeri.WitnessBoardSupport
 
 /-! Guarantees of the witness board (`CardanoKeri.WitnessBoard`), one theorem per
 invariant row of `specs/720-witness-board/spec.md`, then the inversions. Each
 comment is a story: Given, When, Then. Requirement ids R1 to R7 are those of the
 specification. The ledger of single-guard mutants is `lean/WITNESS-BOARD-MUTANTS.md`. -/
 namespace CardanoKeri.WitnessBoard
-
-/-! ### Support -/
-
-theorem get_cons (k k' : WitnessKey) (r : Record) (b : Board) :
-    Board.get ((k, r) :: b) k' = if k = k' then some r else Board.get b k' := by
-  unfold Board.get
-  by_cases h : k = k' <;> simp [h]
-
-theorem get_nil (k : WitnessKey) : Board.get [] k = none := by
-  simp [Board.get]
-
-theorem get_replace (b : Board) (k k' : WitnessKey) (r : Record) :
-    Board.get (Board.replace b k r) k' =
-      if k = k' then (if (Board.get b k).isSome then some r else none) else Board.get b k' := by
-  induction b with
-  | nil => simp [Board.replace, get_nil]
-  | cons e t ih =>
-    obtain ⟨ek, er⟩ := e
-    unfold Board.replace at *
-    simp only [List.map_cons, beq_iff_eq] at *
-    by_cases h1 : ek = k
-    · subst h1
-      simp only [if_true]
-      by_cases h2 : ek = k'
-      · subst h2; simp [get_cons]
-      · simp [get_cons, h2, ih]
-    · simp only [h1, if_false]
-      by_cases h2 : ek = k'
-      · subst h2; simp [get_cons, Ne.symm h1]
-      · by_cases h3 : k = k'
-        · subst h3
-          simp [get_cons, h1, ih]
-        · simp [get_cons, h3, ih]
-
-theorem get_isSome_iff_mem (b : Board) (k : WitnessKey) :
-    (Board.get b k).isSome = true ↔ k ∈ b.map Prod.fst := by
-  induction b with
-  | nil => simp [get_nil]
-  | cons e t ih =>
-    obtain ⟨ek, er⟩ := e
-    rw [get_cons]
-    by_cases h : ek = k
-    · simp [h]
-    · simp [h, ih, Ne.symm h]
-
-theorem keys_replace (b : Board) (k : WitnessKey) (r : Record) :
-    (Board.replace b k r).map Prod.fst = b.map Prod.fst := by
-  induction b with
-  | nil => simp [Board.replace]
-  | cons e t ih =>
-    obtain ⟨ek, er⟩ := e
-    unfold Board.replace at *
-    simp only [List.map_cons, beq_iff_eq] at *
-    by_cases h : ek = k
-    · subst h; simp [ih]
-    · simp [h, ih]
-
-theorem recordRefusal_none_iff (ev : Evidence) (k : WitnessKey) (r : Record) :
-    recordRefusal ev k r = none ↔
-      ev.verifies k r = true ∧ r.eid = witnessId k ∧ (parseDt r.dt).isSome = true := by
-  cases hv : ev.verifies k r <;> by_cases he : r.eid = witnessId k <;> cases hp : parseDt r.dt <;>
-    simp [recordRefusal, hv, he, hp]
-
-theorem enter_eq (ev : Evidence) (b : Board) (k : WitnessKey) (r : Record) :
-    stepFn ev b (.enter k r) = (if (b.get k).isSome then .error .alreadyOnBoard
-      else match recordRefusal ev k r with
-        | some why => .error why
-        | none => .ok ((k, r) :: b)) := rfl
-
-theorem update_eq (ev : Evidence) (b : Board) (k : WitnessKey) (r : Record) :
-    stepFn ev b (.update k r) = (match b.get k with
-      | none => .error .notOnBoard
-      | some cur =>
-          match recordRefusal ev k r with
-          | some why => .error why
-          | none => if newerThan cur r then .ok (b.replace k r) else .error .notNewer) := rfl
-
-theorem newerThan_iff (cur r : Record) :
-    newerThan cur r = true ↔ ∃ c n, instantOf cur.dt = some c ∧ instantOf r.dt = some n ∧ c < n := by
-  unfold newerThan
-  cases hc : instantOf cur.dt <;> cases hn : instantOf r.dt <;> simp
-
-theorem update_ok_iff (ev : Evidence) (b b' : Board) (k : WitnessKey) (r : Record) :
-    stepFn ev b (.update k r) = .ok b' ↔
-      ∃ cur, b.get k = some cur ∧ recordRefusal ev k r = none ∧ newerThan cur r = true ∧
-        b' = b.replace k r := by
-  unfold stepFn
-  cases hg : Board.get b k with
-  | none => simp [hg]
-  | some cur =>
-    cases hr : recordRefusal ev k r with
-    | some why => simp [hg, hr]
-    | none =>
-      by_cases hn : newerThan cur r = true
-      · simp [hg, hr, hn]
-        exact eq_comm
-      · simp [hg, hr, hn]
-
-theorem enter_ok_iff (ev : Evidence) (b b' : Board) (k : WitnessKey) (r : Record) :
-    stepFn ev b (.enter k r) = .ok b' ↔
-      b.get k = none ∧ recordRefusal ev k r = none ∧ b' = (k, r) :: b := by
-  unfold stepFn
-  cases hg : Board.get b k with
-  | some cur => simp [hg]
-  | none =>
-    cases hr : recordRefusal ev k r with
-    | some why => simp [hg, hr]
-    | none => simp [hg, hr, eq_comm]
-
-def Good (ev : Evidence) (b : Board) : Prop :=
-  (∀ k r, Board.get b k = some r →
-    ev.verifies k r = true ∧ r.eid = witnessId k ∧ (parseDt r.dt).isSome = true) ∧
-  (b.map Prod.fst).Nodup
-
-theorem good_step (ev : Evidence) (b b' : Board) (a : Action) (g : Good ev b)
-    (h : stepFn ev b a = .ok b') : Good ev b' := by
-  cases a with
-  | enter k r =>
-    obtain ⟨hg, hr, rfl⟩ := (enter_ok_iff ev b b' k r).1 h
-    have hv := (recordRefusal_none_iff ev k r).1 hr
-    refine ⟨fun k' r' hk => ?_, ?_⟩
-    · rw [get_cons] at hk
-      by_cases e : k = k'
-      · subst e; simp at hk; subst hk; exact hv
-      · simp [e] at hk; exact g.1 k' r' hk
-    · have hn : k ∉ b.map Prod.fst := by
-        intro hm
-        have := (get_isSome_iff_mem b k).2 hm
-        simp [hg] at this
-      rw [List.map_cons, List.nodup_cons]
-      exact ⟨hn, g.2⟩
-  | update k r =>
-    obtain ⟨cur, hg, hr, _, rfl⟩ := (update_ok_iff ev b b' k r).1 h
-    have hv := (recordRefusal_none_iff ev k r).1 hr
-    refine ⟨fun k' r' hk => ?_, ?_⟩
-    · rw [get_replace] at hk
-      by_cases e : k = k'
-      · subst e; simp [hg] at hk; subst hk; exact hv
-      · simp [e] at hk; exact g.1 k' r' hk
-    · rw [keys_replace]; exact g.2
-
-theorem reach_good (ev : Evidence) (b : Board) (h : Reach ev b) : Good ev b := by
-  induction h with
-  | empty => exact ⟨fun k r hk => by simp [get_nil] at hk, by simp⟩
-  | step b b' a _ hs ih => exact good_step ev b b' a ih hs
-
-def Climb (r r' : Record) : Prop :=
-  r' = r ∨ ∃ c n, instantOf r.dt = some c ∧ instantOf r'.dt = some n ∧ c < n
-
-theorem climb_trans {r r' r'' : Record} (h1 : Climb r r') (h2 : Climb r' r'') : Climb r r'' := by
-  rcases h1 with rfl | ⟨c, n, hc, hn, hlt⟩
-  · exact h2
-  · rcases h2 with rfl | ⟨c2, n2, hc2, hn2, hlt2⟩
-    · exact Or.inr ⟨c, n, hc, hn, hlt⟩
-    · rw [hn] at hc2
-      cases hc2
-      exact Or.inr ⟨c, n2, hc, hn2, Int.lt_trans hlt hlt2⟩
-
-theorem step_climb (ev : Evidence) (b b' : Board) (a : Action) (h : stepFn ev b a = .ok b')
-    (k : WitnessKey) (r : Record) (hk : Board.get b k = some r) :
-    ∃ r', Board.get b' k = some r' ∧ Climb r r' := by
-  cases a with
-  | enter k0 r0 =>
-    obtain ⟨hg, _, rfl⟩ := (enter_ok_iff ev b b' k0 r0).1 h
-    rw [get_cons]
-    by_cases e : k0 = k
-    · subst e; simp [hg] at hk
-    · exact ⟨r, by simp [e, hk], Or.inl rfl⟩
-  | update k0 r0 =>
-    obtain ⟨cur, hg, _, hn, rfl⟩ := (update_ok_iff ev b b' k0 r0).1 h
-    rw [get_replace]
-    by_cases e : k0 = k
-    · subst e
-      rw [hg] at hk
-      cases hk
-      exact ⟨r0, by simp [hg], Or.inr ((newerThan_iff _ _).1 hn)⟩
-    · exact ⟨r, by simp [e, hk], Or.inl rfl⟩
-
-theorem run_climb (ev : Evidence) (b b' : Board) (as : List Action) (run : Run ev b as b')
-    (g : Good ev b) (k : WitnessKey) (r : Record) (hk : Board.get b k = some r) :
-    ∃ r', Board.get b' k = some r' ∧ Climb r r' := by
-  induction run generalizing r with
-  | nil => exact ⟨r, hk, Or.inl rfl⟩
-  | cons b b' b'' a as hs _ ih =>
-    obtain ⟨r1, h1, c1⟩ := step_climb ev b b' a hs k r hk
-    obtain ⟨r2, h2, c2⟩ := ih (good_step ev b b' a g hs) r1 h1
-    exact ⟨r2, h2, climb_trans c1 c2⟩
-
-def exKey : WitnessKey := "AAAA"
-def exRecord : Record :=
-  ⟨"BAAAA", "http", "http://a.example:5631", "2026-12-11T10:00:00.000000+00:00", "sig"⟩
-def allSigned : Evidence := ⟨fun _ _ => true⟩
-def noneSigned : Evidence := ⟨fun _ _ => false⟩
-
 
 /-! ### The date: grammar and instant -/
 
@@ -208,13 +16,15 @@ theorem unix_epoch_is_719528_days :
     instantOf "1970-01-01T00:00:00.000000+00:00" = some (719528 * 86400000000) := by
   decide
 
-/-- Given two texts of one instant at different offsets, when both are parsed, then
-their instants are equal (R5). -/
+/-- Given two texts of one instant at different offsets, one positive and one negative,
+when both are parsed, then their instants are equal (R5). -/
 theorem one_instant_at_two_offsets :
     instantOf "2026-12-11T10:00:00.000000+00:00"
       = instantOf "2026-12-11T11:00:00.000000+01:00" ∧
+    instantOf "2026-12-11T10:00:00.000000+00:00"
+      = instantOf "2026-12-11T09:00:00.000000-01:00" ∧
     (instantOf "2026-12-11T10:00:00.000000+00:00").isSome = true := by
-  exact ⟨by decide, by decide⟩
+  exact ⟨by decide, by decide, by decide⟩
 
 /-- Given a text that sorts before another, when its offset puts it later, then text
 order and instant order disagree: `09:30` at `-04:00` is `13:30` UTC, later than `10:00`
@@ -286,6 +96,71 @@ theorem every_other_form_is_malformed :
     parseDt "" = none := by
   decide
 
+/-! ### The witness identifier -/
+
+/-- The witnesses observed on the network: the key (the 32 public key bytes in lowercase
+hexadecimal) and the identifier each one is known by. Five GLEIF Root witnesses, six
+Cardano Foundation sandbox witnesses and six preprod witnesses. -/
+def observedWitnesses : List (String × String) := [
+  ("392adf92d453adf19c599f8658d8611634ca690283b828c9e0b1377d2db2f992",
+   "BDkq35LUU63xnFmfhljYYRY0ymkCg7goyeCxN30tsvmS"),
+  ("b9af2d2b759834a1592ebb68934fe20055061b4e737604bbc4b2b6a552b327f0",
+   "BLmvLSt1mDShWS67aJNP4gBVBhtOc3YEu8SytqVSsyfw"),
+  ("7c73f020d2fe637102103141ed6ac5d108cd2eb6e47a18804320aa3647fe0d97",
+   "BHxz8CDS_mNxAhAxQe1qxdEIzS625HoYgEMgqjZH_g2X"),
+  ("6609c0f0338f2260b22a4eec663d66c0537a8509addce3236c3fe4df8d97a806",
+   "BGYJwPAzjyJgsipO7GY9ZsBTeoUJrdzjI2w_5N-Nl6gG"),
+  ("597a9375339f398456e32904eb5452247644ed8d66447798aad990d45a65e768",
+   "BFl6k3UznzmEVuMpBOtUUiR2RO2NZkR3mKrZkNRaZedo"),
+  ("0c4af6e0777972a23f1290d5015b53ec323ad878bc7d4537ee4cb08cee0bec8a",
+   "BAxK9uB3eXKiPxKQ1QFbU-wyOth4vH1FN-5MsIzuC-yK"),
+  ("68d2117d12e1fd4907cdf1705d3da11ee3f6b0a731faab7c4c1cb623f03cd5db",
+   "BGjSEX0S4f1JB83xcF09oR7j9rCnMfqrfEwctiPwPNXb"),
+  ("692b972f25206f67b65647682aab3853daff1129250b1ea74d5659cf627465e1",
+   "BGkrly8lIG9ntlZHaCqrOFPa_xEpJQsep01WWc9idGXh"),
+  ("fe0104c47e955a2f6481b40c831643b156fcabb3f5d4b5a732ea6ded8183f0a2",
+   "BP4BBMR-lVovZIG0DIMWQ7FW_Kuz9dS1pzLqbe2Bg_Ci"),
+  ("b3ac7e09ab3d530946a1e844d3e818eca0a72afd35a52bab2680717bff8ee9ba",
+   "BLOsfgmrPVMJRqHoRNPoGOygpyr9NaUrqyaAcXv_jum6"),
+  ("09bb991d2b15391f648c104e7aff07fab99d4d581a374eb6b156739ba729a014",
+   "BAm7mR0rFTkfZIwQTnr_B_q5nU1YGjdOtrFWc5unKaAU"),
+  ("18a5738f8bded1549df33fc09af84b83896a702ffd5985fdd24d37abe47f61da",
+   "BBilc4-L3tFUnfM_wJr4S4OJanAv_VmF_dJNN6vkf2Ha"),
+  ("bb244532275e733159a1aa7294b2320a349d86da956f7d7066444abcf7cdaa4c",
+   "BLskRTInXnMxWaGqcpSyMgo0nYbalW99cGZESrz3zapM"),
+  ("828abaf070a660d50380ecf84a4be5bb7d3aa3f358f8dad8b8a015864dd987d7",
+   "BIKKuvBwpmDVA4Ds-EpL5bt9OqPzWPja2LigFYZN2YfX"),
+  ("cdf924df177894847e9c68a639f98ebeed007084e7be3d7f43a86e130b0a8ac4",
+   "BM35JN8XeJSEfpxopjn5jr7tAHCE5749f0OobhMLCorE"),
+  ("88f5e6ee55d756e46ed031300ee070d25971ac7eed381a04c2ec427307a581cf",
+   "BIj15u5V11bkbtAxMA7gcNJZcax-7TgaBMLsQnMHpYHP"),
+  ("5dab6535bbf73e085e87184509e38ec3aebc5510bfea6d09ff1896d77b3dfb0c",
+   "BF2rZTW79z4IXocYRQnjjsOuvFUQv-ptCf8Yltd7PfsM")]
+
+/-- Given a key text that has an identifier, when the identifier is decoded, then the key
+text comes back: the identifier names exactly one key. -/
+theorem witness_identifier_round_trips (k id : String) (h : witnessId k = some id) :
+    keyOfId id = some k := by
+  exact witnessId_round_trip k id h
+
+/-- Given every witness observed on the network, when its key is encoded and its
+identifier decoded, then each gives the other: the encoding is the one the protocol
+uses. -/
+theorem observed_witness_identifiers_round_trip :
+    ∀ p ∈ observedWitnesses, witnessId p.1 = some p.2 ∧ keyOfId p.2 = some p.1 := by
+  decide +kernel
+
+/-- Given a key text that is not exactly 64 lowercase hexadecimal digits (too short, too
+long, upper case, a non-digit), when its identifier is asked for, then there is none, so
+no record can name it. -/
+theorem key_text_that_is_not_32_hex_bytes_has_no_identifier :
+    witnessId "18a5738f" = none ∧
+    witnessId "18a5738f8bded1549df33fc09af84b83896a702ffd5985fdd24d37abe47f61da00" = none ∧
+    witnessId "18A5738F8BDED1549DF33FC09AF84B83896A702FFD5985FDD24D37ABE47F61DA" = none ∧
+    witnessId "18a5738f8bded1549df33fc09af84b83896a702ffd5985fdd24d37abe47f61dg" = none ∧
+    witnessId "" = none := by
+  decide
+
 /-! ### Entries -/
 
 /-- Given a reachable board, when an entry is read, then its record verifies against
@@ -299,7 +174,7 @@ theorem reachable_entry_verified_by_its_key (ev : Evidence) (b : Board)
 identifier (invariant "entry describes its witness"; R1, R3). -/
 theorem reachable_entry_describes_its_witness (ev : Evidence) (b : Board)
     (reach : Reach ev b) (k : WitnessKey) (r : Record) (h : b.get k = some r) :
-    r.eid = witnessId k := by
+    witnessId k = some r.eid := by
   exact ((reach_good ev b reach).1 k r h).2.1
 
 /-- Given a reachable board, when an entry is read, then its date is well formed
@@ -339,7 +214,7 @@ key's own identifier and a well-formed date, and the converse holds (R1). -/
 theorem record_is_valid_exactly_when_signed_named_and_dated (ev : Evidence) (k : WitnessKey)
     (r : Record) :
     recordRefusal ev k r = none ↔
-      ev.verifies k r = true ∧ r.eid = witnessId k ∧ (parseDt r.dt).isSome = true := by
+      ev.verifies k r = true ∧ witnessId k = some r.eid ∧ (parseDt r.dt).isSome = true := by
   exact recordRefusal_none_iff ev k r
 
 /-- Given a key not on the board and a record signed by another key, when the witness
@@ -354,7 +229,7 @@ theorem enter_with_unverified_signature_refused (ev : Evidence) (b : Board) (k :
 step is refused `names another witness` (R1). -/
 theorem enter_naming_another_witness_refused (ev : Evidence) (b : Board) (k : WitnessKey)
     (r : Record) (absent : b.get k = none) (signed : ev.verifies k r = true)
-    (other : r.eid ≠ witnessId k) :
+    (other : witnessId k ≠ some r.eid) :
     stepFn ev b (.enter k r) = .error .otherWitness := by
   rw [enter_eq]
   simp [absent, recordRefusal, signed, other]
@@ -364,7 +239,7 @@ enters, then the step is refused `malformed date` (the specification row "malfor
 refused"; R1). -/
 theorem enter_with_malformed_date_refused (ev : Evidence) (b : Board) (k : WitnessKey)
     (r : Record) (absent : b.get k = none) (signed : ev.verifies k r = true)
-    (named : r.eid = witnessId k) (malformed : parseDt r.dt = none) :
+    (named : witnessId k = some r.eid) (malformed : parseDt r.dt = none) :
     stepFn ev b (.enter k r) = .error .malformedDate := by
   rw [enter_eq]
   simp [absent, recordRefusal, signed, named, malformed]
@@ -525,8 +400,8 @@ theorem refusal_names_are_distinct (x y : Refusal) (h : x.name = y.name) : x = y
 refused by the first failing guard in the order signature, identifier, date. -/
 theorem record_refusal_follows_guard_order (ev : Evidence) (k : WitnessKey) (r : Record) :
     (ev.verifies k r = false → recordRefusal ev k r = some .badSignature) ∧
-    (ev.verifies k r = true → r.eid ≠ witnessId k → recordRefusal ev k r = some .otherWitness) ∧
-    (ev.verifies k r = true → r.eid = witnessId k → parseDt r.dt = none →
+    (ev.verifies k r = true → witnessId k ≠ some r.eid → recordRefusal ev k r = some .otherWitness) ∧
+    (ev.verifies k r = true → witnessId k = some r.eid → parseDt r.dt = none →
       recordRefusal ev k r = some .malformedDate) := by
   refine ⟨fun h => ?_, fun h1 h2 => ?_, fun h1 h2 h3 => ?_⟩
   · simp [recordRefusal, h]

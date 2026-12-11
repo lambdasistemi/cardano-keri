@@ -20,14 +20,71 @@ open Lean
 
 namespace CardanoKeri.WitnessBoard
 
-/-- The witness public key as the unpadded base64url text of its 32 bytes. One named
+/-- The witness public key as the lowercase hexadecimal text of its 32 bytes. One named
 type, so a board keyed by witness and scheme changes this definition and its users
 only. -/
 abbrev WitnessKey := String
 
-/-- The non-transferable KERI prefix of a witness key: the derivation code `B` and the
-key text. R1 requires the record's `eid` to be this identifier. -/
-def witnessId (k : WitnessKey) : String := "B" ++ k
+/-- The value of a lowercase hexadecimal digit. -/
+def hexVal (c : Char) : Option Nat :=
+  if '0' ≤ c ∧ c ≤ '9' then some (c.toNat - 48)
+  else if 'a' ≤ c ∧ c ≤ 'f' then some (c.toNat - 87) else none
+
+/-- The bytes of a hexadecimal text of even length. -/
+def hexBytes : List Char → Option (List Nat)
+  | [] => some []
+  | [_] => none
+  | a :: b :: rest => do
+      let x ← hexVal a
+      let y ← hexVal b
+      let r ← hexBytes rest
+      pure ((x * 16 + y) :: r)
+
+/-- The 32 bytes of a key text, when it is exactly 64 lowercase hexadecimal digits. -/
+def keyBytes (k : WitnessKey) : Option (List Nat) :=
+  if k.length = 64 then hexBytes k.toList else none
+
+/-- The lowercase hexadecimal text of bytes. -/
+def hexOf (bs : List Nat) : String :=
+  String.ofList (bs.flatMap fun b => ["0123456789abcdef".toList.getD (b / 16) '0',
+    "0123456789abcdef".toList.getD (b % 16) '0'])
+
+/-- The base64url alphabet. -/
+def b64Alphabet : List Char := "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_".toList
+
+/-- Four six-bit values for each group of three bytes. -/
+def encodeGroups : List Nat → List Nat
+  | x :: y :: z :: rest => [x / 4, (x % 4) * 16 + y / 16, (y % 16) * 4 + z / 64, z % 64] ++ encodeGroups rest
+  | _ => []
+
+/-- Three bytes for each group of four six-bit values. -/
+def decodeGroups : List Nat → List Nat
+  | a :: b :: c :: d :: rest => [a * 4 + b / 16, (b % 16) * 16 + c / 4, (c % 4) * 64 + d] ++ decodeGroups rest
+  | _ => []
+
+/-- The non-transferable KERI prefix of a witness key, as CESR fixed-size encoding makes
+it: the 32 key bytes are pre-padded with one zero byte, written in base64url, and the
+padding character is replaced by the derivation code `B`. A text that is not 64 lowercase
+hexadecimal digits has no identifier. R1 requires the record's `eid` to be this
+identifier. -/
+def witnessId (k : WitnessKey) : Option String :=
+  (keyBytes k).map fun bs =>
+    String.ofList ('B' :: (encodeGroups (0 :: bs)).tail.map fun i => b64Alphabet.getD i 'A')
+
+/-- The key of a witness identifier: the inverse of `witnessId`. An identifier that is not
+`B` and 43 base64url characters, or whose padding byte is not zero, has no key. -/
+def keyOfId (id : String) : Option WitnessKey :=
+  match id.toList with
+  | 'B' :: rest =>
+      if rest.length = 43 then
+        match rest.mapM fun c => b64Alphabet.findIdx? (· == c) with
+        | some idx =>
+            match decodeGroups (0 :: idx) with
+            | 0 :: bs => some (hexOf bs)
+            | _ => none
+        | none => none
+      else none
+  | _ => none
 
 /-- A signed location record (KERI `rpy` on `/loc/scheme`): the witness `eid`, the
 `scheme`, the `url` (empty withdraws an address), the signed `dt`, and the signature. -/
@@ -196,7 +253,7 @@ def Refusal.name : Refusal → String
 /-- Whether a record satisfies R1 for a key: signature, identifier, date. -/
 def recordRefusal (ev : Evidence) (k : WitnessKey) (r : Record) : Option Refusal :=
   if ev.verifies k r = false then some .badSignature
-  else if r.eid ≠ witnessId k then some .otherWitness
+  else if witnessId k ≠ some r.eid then some .otherWitness
   else if (parseDt r.dt).isNone then some .malformedDate
   else none
 

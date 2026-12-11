@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Mutation controls for the listed clauses of the conviction predicate (draft
 // #582, Lean `rotationValid` and `CheckpointConviction.accepts`), over the flat
-// decoded domain the rival tests exercise. The list is not an exhaustive
+// decoded domain the rival tests exercise, nested groups included. The list is not an exhaustive
 // decomposition of the predicate: a clause with no entry is not claimed.
 //
 //   nix shell github:NixOS/nixpkgs/<pin>#aiken github:NixOS/nixpkgs/<pin>#nodejs \
@@ -20,9 +20,14 @@
 // place (its text must occur exactly once).
 //
 // Excluded as equivalent, with the reason: `toad <= |witnesses|` (the receipted
-// witnesses are a subset of the witnesses, so the receipted bound implies it)
-// and `clauses` nonempty in the weighted rule (an empty clause list has width
-// zero, which the partition check against the nonempty key list refuses).
+// witnesses are a subset of the witnesses, so the receipted bound implies it).
+// The count rule (at least one, at most the key count, that many signers) and the partition of the keys by the
+// clauses and the positive denominators of a weighted rule's clauses are checked by `threshold.evaluate`, shared and exercised through the
+// `satisfied` rows, not by a line of rival.ak; before the rule was group-aware rival.ak
+// repeated both, and the two mutants of those repeats are no longer listed. Lean's
+// `Weight.wellFormed` is likewise not a separate line here: an empty group, a group
+// member or an outer weight with a zero denominator already fails the member total or the
+// clause total (see `clause_admitted`).
 // Equivalent since the corrected rule (#595, #596, #598) and no longer listed: the
 // nonempty checks of the previous commitments and of the rival keys (a count of
 // zero is never satisfied and a weighted rule must partition the keys), and the
@@ -35,8 +40,9 @@
 // The compiler prints no diagnostics without a terminal, so the harness needs
 // `script` (util-linux) to name the failed tests, and stops without it rather
 // than degrade. Every run must also select exactly the tests written in
-// rival_tests.ak, rival_vectors.ak and rival_evidence_tests.ak; a different count is an error.
-import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+// the rival modules of the checkpoint directory (every file whose name starts with `rival`); a different count is an
+// error. RIVAL_MUTANT_COMPILE_ONLY=1 only checks that every edit applies once and compiles (no verdict).
+import { cpSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { availableParallelism, tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
@@ -52,6 +58,10 @@ const drop = (line) => ({ from: `${line}\n`, to: '' });
 const predicateMutants = [
   { name: 'rotation-kind', clause: 'kind = rotation', ...drop('    rival.is_rotation,') },
   { name: 'structure-verified', clause: 'structureVerified', ...drop('    rival.structure_ok,') },
+  { name: 'previous-weights-natural', clause: 'Fraction fields are Nat (representation boundary): the previous next rule', ...drop('    numerators_are_natural(previous.next_threshold),') },
+  { name: 'rival-weights-natural', clause: 'Fraction fields are Nat: the rival signing rule', ...drop('    numerators_are_natural(rival.threshold),') },
+  { name: 'rival-next-weights-natural', clause: 'Fraction fields are Nat: the declared next rule', ...drop('    numerators_are_natural(rival.next_threshold),') },
+  { name: 'numerators-natural', clause: 'Fraction numerators are Nat, a group outer weight and a member alike', from: 'fn(f) { f.num >= 0 }', to: 'fn(_) { True }' },
   { name: 'previous-weights-at-most-one', clause: 'prior.nextThreshold.weightsAtMostOne', ...drop('    weights_at_most_one(previous.next_threshold),') },
   { name: 'rival-weights-at-most-one', clause: 'event.threshold.weightsAtMostOne', ...drop('    weights_at_most_one(rival.threshold),') },
   { name: 'rival-next-weights-at-most-one', clause: 'event.nextThreshold.weightsAtMostOne', ...drop('    weights_at_most_one(rival.next_threshold),') },
@@ -72,19 +82,26 @@ const predicateMutants = [
   { name: 'previous-quorum-from-signers-not-revealed-keys', clause: 'signers.filter exposed.contains', from: 'list.filter(rival.keys, fn(key) { list.has(rival.signers, key) }),\n        next_key_digest,', to: 'rival.keys,\n        next_key_digest,' },
   { name: 'previous-threshold-met', clause: 'prior.nextThreshold.satisfied', from: '      satisfied(\n        previous.next_threshold,', to: '      satisfied(\n        Unweighted(0),' },
   { name: 'own-threshold-met', clause: 'event.threshold.satisfied', from: '    satisfied(\n      rival.threshold,', to: '    satisfied(\n      Unweighted(0),' },
-  { name: 'count-is-natural-and-bounded', clause: 'count n: n <= keys.length', from: 'm >= 1 && m <= key_count && evaluate(threshold, key_count, signed)', to: 'evaluate(threshold, key_count, signed)' },
-  { name: 'count-evaluates-signers', clause: 'a count is met by that many distinct signing positions', from: 'm >= 1 && m <= key_count && evaluate(threshold, key_count, signed)', to: 'm >= 1 && m <= key_count' },
-  { name: 'zero-count-never-satisfied', clause: 'count 0 is never satisfied (#596)', from: 'm >= 1 && m <= key_count && evaluate(threshold, key_count, signed)', to: 'm >= 0 && m <= key_count && evaluate(threshold, key_count, signed)' },
   { name: 'next-rule-fits-checked', clause: 'fitsNextKeys (#595)', ...drop('    fits_next_keys(rival.next_threshold, rival.next_key_count),') },
   { name: 'next-count-fits-keys', clause: 'fitsNextKeys count width (#595)', from: 'Unweighted(m) -> m >= 0 && m <= key_count', to: 'Unweighted(m) -> m >= 0' },
-  { name: 'next-weighted-width-fits-keys', clause: 'fitsNextKeys weighted width (#595)', from: ' <= key_count && !list.is_empty(', to: ' >= 0 && !list.is_empty(' },
-  { name: 'next-weighted-clauses-total-one', clause: 'fitsNextKeys clause totals (#595)', from: ') && list.all(clauses, clause_total_at_least_one)', to: ') && True' },
+  { name: 'next-weighted-width-fits-keys', clause: 'fitsNextKeys weighted width (#595)', from: 'Weighted(clauses) -> width(clauses) <= key_count && admitted(threshold)', to: 'Weighted(clauses) -> admitted(threshold)' },
+  { name: 'next-weighted-rule-admitted', clause: 'fitsNextKeys: every group earnable, clause totals (#595)', from: 'Weighted(clauses) -> width(clauses) <= key_count && admitted(threshold)', to: 'Weighted(clauses) -> width(clauses) <= key_count' },
+  { name: 'next-width-counts-group-members', clause: 'fitsNextKeys: width counts the members of a group', from: 'fn(weight, sum) { sum + weight_width(weight) }', to: 'fn(_, sum) { sum + 1 }' },
   { name: 'cuts-are-members', clause: 'cuts are prior witnesses (#598)', ...drop('    list.all(rival.cuts, fn(w) { list.has(previous.witnesses, w) }),') },
   { name: 'adds-are-new', clause: 'adds are not prior witnesses (#598)', ...drop('    list.all(rival.adds, fn(w) { !list.has(previous.witnesses, w) }),') },
   { name: 'nonempty-set-needs-threshold', clause: 'nonempty resulting set has positive receipt threshold (#598)', ...drop('    list.is_empty(witnesses) || rival.toad > 0,') },
-  { name: 'weighted-clauses-partition-keys', clause: 'clauseWidth sum == keys.length', from: ') == key_count && evaluate(threshold, key_count, signed)', to: ') >= 0 && evaluate(threshold, key_count, signed)' },
-  { name: 'weighted-denominators-positive', clause: 'Weight.wellFormed', from: '!list.is_empty(clause) && list.all(clause, fn(w) { w.den > 0 })', to: '!list.is_empty(clause)' },
-  { name: 'weight-ceiling', clause: 'weightsAtMostOne', from: 'list.all(clause, fn(w) { w.num <= w.den })', to: 'list.all(clause, fn(_) { True })' },
+  { name: 'weight-ceiling', clause: 'weightsAtMostOne', from: 'fn(weight) { list.all(fractions(weight), fn(f) { f.num <= f.den }) }', to: 'fn(_) { True }' },
+  { name: 'member-weight-ceiling', clause: 'weightsAtMostOne of the members of a group', from: 'fn(weight) { list.all(fractions(weight), fn(f) { f.num <= f.den }) }', to: 'fn(weight) { list.all([outer_of(weight)], fn(f) { f.num <= f.den }) }' },
+  { name: 'outer-weight-ceiling-and-denominator', clause: 'weightsAtMostOne and positiveDenominators of the outer weight of a group', from: 'Group { outer, members } -> [outer, ..members]', to: 'Group { members, .. } -> members' },
+  { name: 'member-denominators-positive', clause: 'positiveDenominators of the members of a group', from: 'fn(weight) { list.all(fractions(weight), fn(f) { f.den > 0 }) }', to: 'fn(weight) { list.all([outer_of(weight)], fn(f) { f.den > 0 }) }' },
+  { name: 'denominators-positive', clause: 'positiveDenominators', from: 'fn(weight) { list.all(fractions(weight), fn(f) { f.den > 0 }) }', to: 'fn(_) { True }' },
+  { name: 'group-width-counts-members', clause: 'Weight.width of a group is its member count', from: 'Group { members, .. } -> list.length(members)', to: 'Group { .. } -> 1' },
+  { name: 'group-must-be-earnable', clause: 'Weight.earnable', from: 'Group { members, .. } -> sum_at_least_one(members)', to: 'Group { .. } -> True' },
+  { name: 'outer-weights-total-one', clause: 'clauseAdmitted: the outer weights total at least one', from: 'list.all(clause, earnable) && sum_at_least_one(list.map(clause, outer_of))', to: 'list.all(clause, earnable)' },
+  { name: 'groups-counted-by-outer-weight', clause: 'Weight.outer', from: 'Group { outer, .. } -> outer', to: 'Group { members, .. } -> Fraction { num: list.length(members), den: 1 }' },
+  { name: 'admission-needs-a-clause', clause: 'clausesAdmitted: a clause exists', from: '!list.is_empty(clauses) && list.all(clauses, clause_admitted)', to: 'list.all(clauses, clause_admitted)' },
+  { name: 'satisfied-is-admitted', clause: 'clausesSatisfied = clausesAdmitted && clausesAuthorized', from: 'admitted(threshold) && evaluate(threshold, key_count, signed)', to: 'evaluate(threshold, key_count, signed)' },
+  { name: 'satisfied-is-authorized', clause: 'clausesAuthorized', from: 'admitted(threshold) && evaluate(threshold, key_count, signed)', to: 'admitted(threshold)' },
   { name: 'never-rotated-refused', clause: 'previous = none', from: '    None -> False', to: '    None -> True' },
   { name: 'rotated-epoch', clause: 'epoch != 0', ...drop('        tip.epoch != 0,') },
   { name: 'tip-identifier', clause: 'tip.aid = rival.aid', ...drop('        tip.aid == rival.aid,') },
@@ -119,7 +136,8 @@ if (spawnSync('script', ['--version'], { encoding: 'utf8' }).status !== 0) {
   process.exit(2);
 }
 const countTests = (file) => (readFileSync(join(onchain, file), 'utf8').match(/^test /gm) ?? []).length;
-const expectedChecks = ['rival_tests', 'rival_vectors', 'rival_evidence_tests'].map((m) => countTests(`lib/cardano_keri/checkpoint/${m}.ak`)).reduce((a, b) => a + b, 0);
+// every module the filter `checkpoint/rival` selects: each file of the checkpoint directory whose name starts with `rival`
+const expectedChecks = readdirSync(join(onchain, 'lib/cardano_keri/checkpoint')).filter((f) => f.startsWith('rival') && f.endsWith('.ak')).map((f) => countTests(`lib/cardano_keri/checkpoint/${f}`)).reduce((a, b) => a + b, 0);
 
 const aiken = (cwd, filter) => new Promise((done) => {
   const child = spawn('script', ['-qec', `aiken check -m '${filter}'`, '/dev/null'], { cwd });
@@ -143,6 +161,7 @@ async function run(edit) {
     if (edit.from !== undefined) writeFileSync(join(copy, RIVAL), source.replace(edit.from, () => edit.to));
     const compiled = await aiken(copy, 'checkpoint/__no_such_test__');
     if (compiled.status !== 0) return { error: 'does not compile' };
+    if (process.env.RIVAL_MUTANT_COMPILE_ONLY === '1') return { failed: [], checks: 'not run', status: 0, compileOnly: true };
     const tests = await aiken(copy, 'checkpoint/rival');
     if (Number(tests.checks) !== expectedChecks) return { error: `selected ${tests.checks} tests, expected ${expectedChecks}` };
     if (tests.status !== 0 && tests.failed.length === 0) return { error: 'the run failed and names no failed test' };
@@ -167,9 +186,10 @@ jobs.forEach((job, i) => {
   const r = results[i];
   let verdict;
   if (r.error) verdict = `ERROR ${r.error}`;
+  else if (r.compileOnly) verdict = 'COMPILES';
   else if (job.control) verdict = r.status === 0 && r.failed.length === 0 ? 'PASSES (control ok)' : `FAILS (control broken: ${r.failed.join(', ')})`;
   else verdict = r.failed.length > 0 ? `KILLED by ${r.failed.length} (${r.failed[0]})` : (r.status === 0 ? 'SURVIVES' : 'ERROR no test failed but the run did');
-  if (r.error || (job.control ? !verdict.startsWith('PASSES') : !verdict.startsWith('KILLED'))) bad++;
+  if (r.error || (!r.compileOnly && (job.control ? !verdict.startsWith('PASSES') : !verdict.startsWith('KILLED')))) bad++;
   console.log(`${job.name}${job.clause ? ` [${job.clause}]` : ''}: ${verdict}`);
 });
 console.log(`${jobs.length - 2} listed edits over ${expectedChecks} selected tests, ${bad} not killed or broken`);

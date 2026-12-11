@@ -187,20 +187,17 @@ pub fn numerators_are_natural(threshold: Threshold) -> Bool {
   }
 }
 
-/// Lean `Threshold.satisfied`: a count of at least one is met by that many signers (a count of zero is never
-/// satisfied); a weighted rule is satisfied when it is admitted and `evaluate` finds its signers authorizing it
-/// (clauses that partition exactly the keys, each clause's signed contributions totalling at least one). `evaluate`
-/// alone is not enough: it does not refuse a rule whose group cannot earn its outer weight.
+/// Lean `Threshold.satisfied`: the rule is admitted and `evaluate` finds its signers authorizing it. `evaluate` is
+/// the model's authorization: a count of at least one and at most the key count is met by that many distinct signing
+/// positions (a count of zero never is); a weighted rule needs clauses that partition exactly the keys, each clause's
+/// signed contributions totalling at least one, a group counted by its outer weight once its signed members total one.
+/// `evaluate` alone is not enough: it does not refuse a rule whose group cannot earn its outer weight.
 pub fn satisfied(
   threshold: Threshold,
   key_count: Int,
   signed: List<Int>,
 ) -> Bool {
-  when threshold is {
-    Unweighted(m) ->
-      m >= 1 && m <= key_count && evaluate(threshold, key_count, signed)
-    Weighted(_) -> admitted(threshold) && evaluate(threshold, key_count, signed)
-  }
+  admitted(threshold) && evaluate(threshold, key_count, signed)
 }
 
 /// A declared next rule fits the next keys it declares (Lean `Threshold.fitsNextKeys`): its width, a group counting

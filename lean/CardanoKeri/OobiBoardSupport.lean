@@ -1003,4 +1003,49 @@ theorem reach_admitted (p : Params) (w : World) (h : Reach p w) : w.view.Admitte
       obtain ⟨hr, rfl⟩ := (view_step_ok _ _ _).1 hv
       exact admitted_apply _ _ ih hr
 
+namespace Examples
+
+def d0 : Datum := exampleDatum "EAAA" "EAAA" exampleDate
+
+def view0 : View := [("EAAA", ⟨[1], .count 1, true⟩), ("EBBB", ⟨[2], .count 1, false⟩)]
+
+theorem view0_admitted : view0.Admitted := by
+  unfold View.Admitted view0
+  decide
+
+def pI : Params := exampleParams .introduction true
+
+def pK : Params := exampleParams .namedKey true
+
+def pOff : Params := exampleParams .introduction false
+
+def oGood : Out := ⟨.address, "EAAA01", d0, 2000000, true⟩
+
+def oWitness : Out := ⟨.witnessRecord, "EAAA01", d0, 2000000, true⟩
+
+def e0 : Entry := ⟨0, .address, "EAAA01", d0, 2000000⟩
+
+def ew : Entry := ⟨0, .witnessRecord, "EAAA01", d0, 2000000⟩
+
+def ev0 : Evidence :=
+  Evidence.ofTables [(1, d0)] [(1, e0.withdrawal "dest")] ["ck"] [d0]
+
+def evNone : Evidence := Evidence.ofTables [] [] [] []
+
+def w0 : World := ⟨Board.empty, view0⟩
+
+def w1 : World := ⟨⟨[e0], 1⟩, view0⟩
+
+def w2 : World := ⟨⟨[ew], 1⟩, view0⟩
+
+theorem reach_w0 (p : Params) : Reach p w0 := Reach.start view0 view0_admitted
+
+theorem reach_w1 : Reach pI w1 :=
+  Reach.step w0 w1 ev0 (.board (.mint [oGood])) (reach_w0 pI) (by rfl)
+
+theorem reach_w2 : Reach pI w2 :=
+  Reach.step w0 w2 ev0 (.board (.mint [oWitness])) (reach_w0 pI) (by rfl)
+
+end Examples
+
 end CardanoKeri.OobiBoard

@@ -371,7 +371,17 @@ theorem two_entries_for_one_pair_live_side_by_side (p : Params) (w : World)
     ∃ e₁ e₂, b'.get w.board.next = some e₁ ∧ b'.get (w.board.next + 1) = some e₂
       ∧ e₁.ref ≠ e₂.ref ∧ e₁.name = e₂.name ∧ e₁.datum.target = e₂.datum.target
       ∧ e₁.datum.writer = e₂.datum.writer ∧ e₁.datum = o₁.datum ∧ e₂.datum = o₂.datum := by
-  sorry
+  obtain ⟨_, _, rfl⟩ := (mint_ok_iff p ev w.view w.board b' [o₁, o₂]).1 h
+  have g' := good_mint p ev w.view w.board _ [o₁, o₂] (reach_good p w reach) h
+  obtain ⟨he, _⟩ := addAll_entries w.board [o₁, o₂]
+  have m1 : (⟨w.board.next, o₁.kind, o₁.name, o₁.datum, o₁.paid⟩ : Entry)
+      ∈ (w.board.addAll [o₁, o₂]).entries := by
+    rw [he]; simp [Board.fresh]
+  have m2 : (⟨w.board.next + 1, o₂.kind, o₂.name, o₂.datum, o₂.paid⟩ : Entry)
+      ∈ (w.board.addAll [o₁, o₂]).entries := by
+    rw [he]; simp [Board.fresh]
+  exact ⟨_, _, get_of_mem m1 g'.2.1, get_of_mem m2 g'.2.1,
+    show w.board.next ≠ w.board.next + 1 by omega, same.1, same.2.1, same.2.2, rfl, rfl⟩
 
 /-! ### Updating (R2, R4, R5) -/
 
@@ -554,7 +564,41 @@ theorem outcome_depends_on_the_instant_only (p : Params) (ev : Evidence) (v : Vi
       ∧ instantOf o₁.datum.date = instantOf o₂.datum.date) :
     refusalOf (stepFn p ev v b (.mint [o₁])) = refusalOf (stepFn p ev v b (.mint [o₂])) ∧
     refusalOf (stepFn p ev v b (.update r o₁)) = refusalOf (stepFn p ev v b (.update r o₂)) := by
-  sorry
+  obtain ⟨k1, k2, k3, k4, k5, k6, k7, k8⟩ := same
+  obtain ⟨sg, ws⟩ := signed
+  obtain ⟨hs, hi⟩ := instant
+  have hp1 : (parseDt o₁.datum.date).isSome = true := by
+    unfold instantOf at hs
+    cases hp : parseDt o₁.datum.date <;> simp_all
+  have hp2 : (parseDt o₂.datum.date).isSome = true := by
+    have h2 : (instantOf o₂.datum.date).isSome = true := hi ▸ hs
+    unfold instantOf at h2
+    cases hp : parseDt o₂.datum.date <;> simp_all
+  have n1 : (parseDt o₁.datum.date).isNone = false := by
+    cases hp : parseDt o₁.datum.date <;> simp_all
+  have n2 : (parseDt o₂.datum.date).isNone = false := by
+    cases hp : parseDt o₂.datum.date <;> simp_all
+  have hf : (fun k => ev.verifies k o₁.datum) = fun k => ev.verifies k o₂.datum := funext sg
+  have hauth : ∀ kind, authRefusal p ev v kind o₁.datum = authRefusal p ev v kind o₂.datum := by
+    intro kind
+    unfold authRefusal introductionRefusal namedKeyRefusal
+    rw [k5, k7, k8, ws, hf]
+  have hout : outRefusal p ev v o₁ = outRefusal p ev v o₂ := by
+    unfold outRefusal
+    rw [k1, k2, k3, k4, k5, n1, n2, hauth o₂.kind]
+  have hupd : ∀ e, updateRefusal p ev v e o₁ = updateRefusal p ev v e o₂ := by
+    intro e
+    have hnew : newerThan e.datum.date o₁.datum.date = newerThan e.datum.date o₂.datum.date := by
+      unfold newerThan
+      rw [hi]
+    unfold updateRefusal
+    rw [k1, k5, k7, k8, k2, k3, k4, n1, n2, hauth e.kind, hnew]
+  constructor
+  · rw [refusalOf_mint_single, refusalOf_mint_single, hout]
+  · rw [refusalOf_update, refusalOf_update]
+    cases b.get r with
+    | none => rfl
+    | some e => exact hupd e
 
 /-! ### Burning (R3) -/
 
@@ -846,7 +890,16 @@ theorem old_keys_cannot_authenticate_after_rotation (p : Params)
     (t : Duplicity.Threshold) (d : Datum)
     (named : d.writer = a) (unsigned : ∀ k ∈ ks, ev.verifies k d = false) :
     authRefusal p ev (v.apply (.rotate a ks t)) .address d = some .belowThreshold := by
-  sorry
+  have hnil : ks.filter (fun k => ev.verifies k d) = [] :=
+    List.filter_eq_nil_iff.2 (fun k hk => by simp [unsigned k hk])
+  have hmet : (⟨ks, t, true⟩ : Checkpoint).met (fun k => ev.verifies k d) = false := by
+    unfold Checkpoint.met
+    simp only [hnil]
+    exact threshold_unsatisfied_by_no_signer t ks
+  unfold authRefusal
+  rw [rule]
+  simp only [introductionRefusal, named, view_get_rotate v a c ks t present, live, hmet]
+  simp
 
 /-! ### Inversions -/
 
@@ -864,7 +917,19 @@ theorem every_accepted_step_is_a_guarded_case (p : Params) (ev : Evidence) (v : 
     (∃ r bu e, a = .burn r bu ∧ b.get r = some e ∧ e.kind = .address ∧ bu.tokenBurned = true
         ∧ BurnAuthorized p ev v e bu.destination ∧ bu.donation = e.deposit / 2
         ∧ bu.toWriter = e.deposit / 2 ∧ b' = b.remove r) := by
-  sorry
+  cases a with
+  | mint outs =>
+    obtain ⟨hne, hall, hb⟩ := (mint_ok_iff p ev v b b' outs).1 h
+    exact Or.inl ⟨outs, rfl, hne, hall, hb⟩
+  | update r o =>
+    obtain ⟨e, hg, hu, hb⟩ := (update_ok_iff p ev v b b' r o).1 h
+    have hn := ((updateRefusal_none_iff p ev v e o).1 hu).2.2.2.2.2.2.2.2.2
+    obtain ⟨c, n, hc, hn', hlt⟩ := (newerThan_iff _ _).1 hn
+    exact Or.inr (Or.inl ⟨r, o, e, c, n, rfl, hg, hu, hc, hn', hlt, hb⟩)
+  | burn r bu =>
+    obtain ⟨e, hg, hu, hb⟩ := (burn_ok_iff p ev v b b' r bu).1 h
+    obtain ⟨a1, a2, a3, a4, a5⟩ := (burnRefusal_none_iff p ev v e bu).1 hu
+    exact Or.inr (Or.inr ⟨r, bu, e, rfl, hg, a1, a2, a3, a4, a5, hb⟩)
 
 /-- Every refusal is reached: for each of the named refusals there are parameters, evidence,
 a reachable world and a move, a board step or an environment move, refused with exactly
@@ -872,11 +937,48 @@ that name. -/
 theorem every_refusal_name_is_reachable :
     ∀ why : Refusal, ∃ (p : Params) (ev : Evidence) (w : World) (m : Move),
       Reach p w ∧ refusalOf (worldFn p ev w m) = some why := by
-  sorry
+  open Examples in
+  intro why
+  cases why
+  · exact ⟨pOff, ev0, w0, .board (.mint [oWitness]), reach_w0 _, by decide⟩
+  · exact ⟨pI, ev0, w0, .board (.mint [{ oGood with name := "ZZZZ01" }]), reach_w0 _, by decide⟩
+  · exact ⟨pI, ev0, w0, .board (.mint [{ oGood with datum := { d0 with date := "x" } }]),
+      reach_w0 _, by decide⟩
+  · exact ⟨pI, ev0, w0, .board (.mint [{ oGood with paid := 1 }]), reach_w0 _, by decide⟩
+  · exact ⟨pI, ev0, w0, .board (.mint [{ oGood with atBoard := false }]), reach_w0 _, by decide⟩
+  · exact ⟨pI, ev0, w0, .board (.mint [{ oGood with datum := { d0 with writer := "EZZZ" } }]),
+      reach_w0 _, by decide⟩
+  · exact ⟨pI, ev0, w0, .board (.mint [{ oGood with datum := { d0 with writer := "EBBB" } }]),
+      reach_w0 _, by decide⟩
+  · exact ⟨pI, evNone, w0, .board (.mint [oGood]), reach_w0 _, by decide⟩
+  · exact ⟨pK, ev0, w0, .board (.mint [oGood]), reach_w0 _, by decide⟩
+  · exact ⟨pK, evNone, w0, .board (.mint [{ oGood with datum := { d0 with key := some "ck" } }]),
+      reach_w0 _, by decide⟩
+  · exact ⟨pI, ev0, w0,
+      .board (.mint [{ oWitness with datum := { d0 with writer := "EBBB" } }]),
+      reach_w0 _, by decide⟩
+  · exact ⟨pI, evNone, w0, .board (.mint [oWitness]), reach_w0 _, by decide⟩
+  · exact ⟨pI, ev0, w0, .board (.mint []), reach_w0 _, by decide⟩
+  · exact ⟨pI, ev0, w0, .board (.update 0 oGood), reach_w0 _, by decide⟩
+  · exact ⟨pI, ev0, w1, .board (.update 0 { oGood with kind := .witnessRecord }), reach_w1, by decide⟩
+  · exact ⟨pI, ev0, w1, .board (.update 0 { oGood with name := "EAAA02" }), reach_w1, by decide⟩
+  · exact ⟨pI, ev0, w1,
+      .board (.update 0 { oGood with datum := { d0 with target := "EXXX" } }), reach_w1, by decide⟩
+  · exact ⟨pI, ev0, w1,
+      .board (.update 0 { oGood with datum := { d0 with writer := "EBBB" } }), reach_w1, by decide⟩
+  · exact ⟨pI, ev0, w1, .board (.update 0 { oGood with paid := 5 }), reach_w1, by decide⟩
+  · exact ⟨pI, ev0, w1, .board (.update 0 oGood), reach_w1, by decide⟩
+  · exact ⟨pI, ev0, w2, .board (.burn 0 ⟨true, 1000000, 1000000, "dest"⟩), reach_w2, by decide⟩
+  · exact ⟨pI, ev0, w1, .board (.burn 0 ⟨false, 1000000, 1000000, "dest"⟩), reach_w1, by decide⟩
+  · exact ⟨pI, ev0, w1, .board (.burn 0 ⟨true, 0, 1000000, "dest"⟩), reach_w1, by decide⟩
+  · exact ⟨pI, ev0, w1, .board (.burn 0 ⟨true, 1000000, 0, "dest"⟩), reach_w1, by decide⟩
+  · exact ⟨pI, ev0, w0, .env (.book "EZ" [] (.count 1)), reach_w0 _, by decide⟩
+  · exact ⟨pI, ev0, w0, .env (.book "EZ" [1, 1] (.count 2)), reach_w0 _, by decide⟩
+  · exact ⟨pI, ev0, w0, .env (.book "EZ" [1, 2] (.count 3)), reach_w0 _, by decide⟩
 
 /-- Refusal names are distinct, so a refusal is told apart by its name (R6). -/
 theorem refusal_names_are_distinct (x y : Refusal) (h : x.name = y.name) : x = y := by
-  sorry
+  cases x <;> cases y <;> first | rfl | (exfalso; revert h; decide)
 
 /-- An output is refused by the first failing check in the order switch, token prefix, date,
 deposit, board address, writer. -/
@@ -893,7 +995,10 @@ theorem output_refusal_follows_guard_order (p : Params) (ev : Evidence) (v : Vie
       hasPrefix o.name (p.prefixOf o.datum.target) = true →
       (parseDt o.datum.date).isSome = true → o.paid ≠ p.deposit →
       outRefusal p ev v o = some .depositNotPaid) := by
-  sorry
+  exact ⟨fun hk hw => outRefusal_of_switch p ev v o hk hw,
+    fun s w => outRefusal_of_prefix p ev v o s w,
+    fun s pr d => outRefusal_of_date p ev v o s pr d,
+    fun s pr d u => outRefusal_of_deposit p ev v o s pr d u⟩
 
 end CardanoKeri.OobiBoard
 

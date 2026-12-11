@@ -114,3 +114,126 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     process.exit(bad === 0 ? 0 : 1);
   }
 }
+
+const SOURCES = {
+  model: 'CardanoKeri/OobiBoard.lean',
+  date: 'CardanoKeri/OobiBoardDate.lean',
+  calendar: 'CardanoKeri/OobiBoardCalendar.lean',
+  support: 'CardanoKeri/OobiBoardSupport.lean',
+  goals: 'CardanoKeri/OobiBoardGoals.lean',
+};
+const modOf = file => 'CardanoKeri.' + file.replace(/^CardanoKeri\//, '').replace(/\.lean$/, '');
+const stemOf = file => file.replace(/^CardanoKeri\//, '').replace(/\.lean$/, '');
+const read = file => readFileSync(join(LEAN, file), 'utf8');
+const write = (file, text) => writeFileSync(join(LEAN, file), text);
+
+function failuresOf(text) {
+  const out = [];
+  for (const m of text.matchAll(/error: (CardanoKeri\/\w+\.lean):(\d+):\d+:/g)) out.push({ file: m[1], line: +m[2] });
+  return out;
+}
+
+function declarationAt(source, line) {
+  const lines = source.split('\n');
+  let found = null;
+  for (let i = 0; i < Math.min(line, lines.length); i++) {
+    const m = lines[i].match(/^(theorem|def|structure|inductive|abbrev|instance) (\w+)/);
+    if (m) found = { kind: m[1], name: m[2], start: i };
+  }
+  return found;
+}
+
+function sorried(source, failing) {
+  const lines = source.split('\n');
+  const spans = new Map();
+  for (const f of failing) {
+    const d = declarationAt(source, f.line);
+    if (!d || d.kind !== 'theorem') return null;
+    spans.set(d.start, d);
+  }
+  const edits = [...spans.keys()].sort((a, b) => b - a);
+  for (const start of edits) {
+    let end = start + 1;
+    while (end < lines.length && !/^(theorem|def|structure|inductive|abbrev|instance|namespace|end|\/--|\/-!|open|#print|set_option)/.test(lines[end])) end++;
+    let k = start;
+    while (k < end && !/:=\s*(by\b.*)?$/.test(lines[k])) k++;
+    if (k >= end) return null;
+    lines.splice(k, end - k, lines[k].slice(0, lines[k].search(/:=\s*(by\b.*)?$/)) + ':= by', '  sorry', '');
+  }
+  return lines.join('\n');
+}
+
+function qualifiedFailures(text) {
+  const out = new Set();
+  const unresolved = [];
+  for (const f of failuresOf(text)) {
+    const d = declarationAt(read(f.file), f.line);
+    out.add(stemOf(f.file) + ':' + (d ? d.kind + ' ' + d.name : 'outside any declaration'));
+  }
+  return [...out];
+}
+
+function evaluate() {
+  const failing = new Set();
+  const backups = new Map();
+  const save = file => { if (!backups.has(file)) backups.set(file, read(file)); };
+  try {
+    for (const key of ['date', 'model']) {
+      const r = run(['build', modOf(SOURCES[key])]);
+      if (r.status !== 0) {
+        const q = qualifiedFailures(r.stdout + r.stderr);
+        if (q.length === 0) return { setup: (r.stdout + r.stderr).slice(-1500) };
+        return { setup: 'the edited ' + key + ' module does not build: ' + q.join(', ') };
+      }
+    }
+    for (const key of ['calendar', 'support']) {
+      const r = run(['build', modOf(SOURCES[key])]);
+      if (r.status === 0) continue;
+      const text = r.stdout + r.stderr;
+      const fails = failuresOf(text).filter(f => f.file === SOURCES[key]);
+      if (failuresOf(text).some(f => f.file !== SOURCES[key])) {
+        for (const q of qualifiedFailures(text)) failing.add(q);
+        return { setup: 'a module that the lemma module imports fails: ' + [...failing].join(', ') };
+      }
+      for (const q of qualifiedFailures(text)) failing.add(q);
+      save(SOURCES[key]);
+      const variant = sorried(read(SOURCES[key]), fails);
+      if (variant === null) return { setup: 'a failing declaration of ' + key + ' is not a theorem', failing: [...failing] };
+      write(SOURCES[key], variant);
+      const r2 = run(['build', modOf(SOURCES[key])]);
+      if (r2.status !== 0) return { setup: 'the variant of ' + key + ' does not build', failing: [...failing] };
+    }
+    const g = run(['build', modOf(SOURCES.goals)]);
+    if (g.status !== 0) for (const q of qualifiedFailures(g.stdout + g.stderr)) failing.add(q);
+    return { failing: [...failing].sort() };
+  } finally {
+    for (const [file, text] of backups) write(file, text);
+  }
+}
+
+if (import.meta.url === `file://${process.argv[1]}` && !process.argv.includes('--needles')) {
+  const only = process.argv.slice(2).filter(a => !a.startsWith('--'));
+  const originals = { model: read(SOURCES.model), date: read(SOURCES.date) };
+  const results = [];
+  try {
+    const control = evaluate();
+    console.log('CONTROL', JSON.stringify(control));
+    if (control.setup || control.failing.length) throw new Error('control is not clean');
+    for (const [id, what, file, needle, replacement] of MUTANTS) {
+      if (only.length && !only.includes(id)) continue;
+      const count = originals[file].split(needle).length - 1;
+      if (count !== 1) { results.push({ id, what, verdict: 'NEEDLE-' + count }); console.log(id, 'NEEDLE-' + count); continue; }
+      write(SOURCES[file], originals[file].replace(needle, replacement));
+      let r;
+      try { r = evaluate(); } finally { write(SOURCES[file], originals[file]); }
+      const verdict = r.setup ? 'SETUP-FAILURE' : (r.failing.length ? 'KILLED' : 'SURVIVED');
+      results.push({ id, what, verdict, failing: r.failing ?? [], setup: r.setup });
+      console.log(id, verdict, JSON.stringify(r.failing ?? r.setup));
+    }
+  } finally {
+    write(SOURCES.model, originals.model);
+    write(SOURCES.date, originals.date);
+    run(['build', modOf(SOURCES.goals)]);
+  }
+  console.log('RESULT ' + JSON.stringify(results));
+}

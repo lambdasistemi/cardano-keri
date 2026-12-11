@@ -166,6 +166,27 @@ pub fn positive_denominators(threshold: Threshold) -> Bool {
   }
 }
 
+/// Every numerator of a rule a natural number. The model's `Fraction` fields are `Nat`, so a negative one has no
+/// model state and is refused where the decoded rule enters `rotation_valid`; this is a representation boundary below
+/// the model (Aiken's `Int` can be negative), not a row of the model. Without it a group with signed members -1/2, 1
+/// and 1/2 passes the ceiling, the denominators, earnability and the signed total. A negative denominator is refused
+/// by `positive_denominators` and by `evaluate`.
+pub fn numerators_are_natural(threshold: Threshold) -> Bool {
+  when threshold is {
+    Unweighted(_) -> True
+    Weighted(clauses) ->
+      list.all(
+        clauses,
+        fn(clause) {
+          list.all(
+            clause,
+            fn(weight) { list.all(fractions(weight), fn(f) { f.num >= 0 }) },
+          )
+        },
+      )
+  }
+}
+
 /// Lean `Threshold.satisfied`: a count of at least one is met by that many signers (a count of zero is never
 /// satisfied); a weighted rule is satisfied when it is admitted and `evaluate` finds its signers authorizing it
 /// (clauses that partition exactly the keys, each clause's signed contributions totalling at least one). `evaluate`
@@ -294,6 +315,9 @@ pub fn rotation_valid(previous: Previous, rival: Rotation) -> Bool {
     rival.is_rotation,
     rival.structure_ok,
     fits_next_keys(rival.next_threshold, rival.next_key_count),
+    numerators_are_natural(previous.next_threshold),
+    numerators_are_natural(rival.threshold),
+    numerators_are_natural(rival.next_threshold),
     weights_at_most_one(previous.next_threshold),
     weights_at_most_one(rival.threshold),
     weights_at_most_one(rival.next_threshold),

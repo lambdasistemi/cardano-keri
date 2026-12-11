@@ -5,6 +5,7 @@
 //// `CheckpointConviction.accepts`, and the guards of
 //// CheckpointRivalValidityControls.lean lines 44–64).
 
+use aiken/collection/list
 use cardano_keri/checkpoint/rival.{
   Previous, Rotation, Tip, conviction_accepts, rotation_valid,
 }
@@ -12,7 +13,9 @@ use cardano_keri/checkpoint/rival_vectors.{
   aid_of, commitment_of, key_of, previous_of, rotation_of,
   row_partial_other_committed_key, row_rival_witness_change, tip_of,
 }
-use cardano_keri/checkpoint/threshold.{Threshold, Unweighted, Weight, Weighted}
+use cardano_keri/checkpoint/threshold.{
+  Fraction, Group, Threshold, Unweighted, Weight, Weighted,
+}
 
 // The base case is the model's row `partial-other-committed-key`: the rival
 // reveals the other committed key, is receipted by the previous witness, and
@@ -457,5 +460,116 @@ test the_589_t15_threshold_is_refused_wherever_the_rival_reads_it() {
       Rotation { ..two_keys, threshold: halves, next_threshold: t15 },
     ),
     !rotation_valid(previous, Rotation { ..two_keys, threshold: halves }),
+  }
+}
+
+// A representation boundary below the model, not a row of it: the model's `Fraction` fields are `Nat`, so a rule with a
+// negative numerator or denominator has no model state and is refused wherever the decoded rule enters the rotation (the
+// rival's signing rule, the predecessor's next rule, the declared next rule). Nothing else is wrong with the rules
+// below: the group of members -1/2, 1 and 1/2 totals one, passes the ceiling, the denominators and the earnability,
+// and the keys 1, 1 and -1 total one when all sign; the same rotation with natural members is the control.
+fn three_keys() -> List<ByteArray> {
+  [key_of(1), key_of(2), key_of(3)]
+}
+
+fn judged(
+  previous_rule: Threshold,
+  own_rule: Threshold,
+  next_rule: Threshold,
+) -> Bool {
+  let previous = Previous {
+    aid: aid_of(7),
+    sn: 0,
+    next_keys: list.map([1, 2, 3], commitment_of),
+    next_threshold: previous_rule,
+    witnesses: [],
+  }
+  let rival = Rotation {
+    aid: aid_of(7),
+    sn: 1,
+    is_rotation: True,
+    structure_ok: True,
+    keys: three_keys(),
+    next_key_count: 3,
+    threshold: own_rule,
+    next_threshold: next_rule,
+    cuts: [],
+    adds: [],
+    toad: 0,
+    signers: three_keys(),
+    receipts: [],
+    event_digest: "rival",
+  }
+  rotation_valid(previous, rival)
+}
+
+fn natural_group() -> Threshold {
+  Weighted(
+    [
+      [
+        Group {
+          outer: Fraction { num: 1, den: 1 },
+          members: [
+            Fraction { num: 1, den: 2 },
+            Fraction { num: 1, den: 1 },
+            Fraction { num: 1, den: 2 },
+          ],
+        },
+      ],
+    ],
+  )
+}
+
+fn negative_member() -> Threshold {
+  Weighted(
+    [
+      [
+        Group {
+          outer: Fraction { num: 1, den: 1 },
+          members: [
+            Fraction { num: -1, den: 2 },
+            Fraction { num: 1, den: 1 },
+            Fraction { num: 1, den: 2 },
+          ],
+        },
+      ],
+    ],
+  )
+}
+
+fn negative_key() -> Threshold {
+  Weighted(
+    [
+      [
+        Weight { num: 1, den: 1 },
+        Weight { num: 1, den: 1 },
+        Weight { num: -1, den: 1 },
+      ],
+    ],
+  )
+}
+
+test natural_weights_in_every_rule_are_admitted() {
+  judged(natural_group(), natural_group(), natural_group())
+}
+
+test a_negative_weight_in_the_rival_signing_rule_is_refused() {
+  and {
+    !judged(natural_group(), negative_member(), natural_group()),
+    !judged(natural_group(), negative_key(), natural_group()),
+  }
+}
+
+test a_negative_weight_in_the_predecessors_next_rule_is_refused() {
+  and {
+    !judged(negative_member(), natural_group(), natural_group()),
+    !judged(negative_key(), natural_group(), natural_group()),
+  }
+}
+
+test a_negative_weight_in_the_declared_next_rule_is_refused() {
+  and {
+    !judged(natural_group(), natural_group(), negative_member()),
+    !judged(natural_group(), natural_group(), negative_key()),
   }
 }

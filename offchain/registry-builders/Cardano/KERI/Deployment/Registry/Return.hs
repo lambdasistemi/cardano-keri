@@ -139,7 +139,7 @@ returnBookedRequest rt report input = do
         -- what failed is said: the report of an event is not a read of the node
         Left failure
             | Just (ReportWriteFailed message) <- fromException failure -> Left (ReturnStopped (ReturnReportFailed message) attempt)
-            | rtProviderDown rt failure -> Left (ReturnStopped (ReturnNodeDown (show failure)) attempt)
+            | Just said <- rtProviderOutage rt failure -> Left (ReturnStopped (ReturnNodeDown said) attempt)
             | otherwise -> Left (ReturnStopped (ReturnNodeFailed (show failure)) attempt)
   where
     -- a failure to write the report of an event is not a failure of the node: it ends the run as the report's

@@ -23,7 +23,7 @@ module Cardano.KERI.Deployment.Registry.FoldNamed (
 
 import Cardano.KERI.AID.Release (ReleaseIdentity)
 import Cardano.KERI.Deployment.Koios.RegistryRuntime (KoiosOpened (..))
-import Cardano.KERI.Deployment.Koios.Runtime (providerDown)
+import Cardano.KERI.Deployment.Koios.Runtime (providerOutage)
 import Cardano.KERI.Deployment.Registry (RegistryScripts (..))
 import Cardano.KERI.Deployment.Registry.Application (keriApplication)
 import Cardano.KERI.Deployment.Registry.Chain (
@@ -125,7 +125,7 @@ foldNamed opened onAttempt input =
 
     -- a read that failed: the provider that cannot be used is told apart from every other failure of the read
     readFailed failure
-        | providerDown failure = NamedProviderDown (show failure)
+        | Just said <- providerOutage failure = NamedProviderDown said
         | otherwise = NamedReadFailed (show failure)
 
     built loaded = do
@@ -137,7 +137,7 @@ foldNamed opened onAttempt input =
         case outcome of
             Left failure -> pure (Left (readFailed failure))
             Right (Left failure)
-                | providerDown (toException failure) -> pure (Left (NamedProviderDown (show failure)))
+                | Just said <- providerOutage (toException failure) -> pure (Left (NamedProviderDown said))
                 | otherwise -> pure (Left (NamedNotAcquired (show failure)))
             Right (Right (Left refusal)) ->
                 pure (Left (refusedStop refusal))

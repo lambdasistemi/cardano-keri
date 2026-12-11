@@ -18,7 +18,7 @@ module Cardano.KERI.Deployment.Registry.Command.Advance (
 ) where
 
 import Cardano.KERI.Deployment.Koios.RegistryRuntime (KoiosOpened (..))
-import Cardano.KERI.Deployment.Koios.Runtime (providerDown)
+import Cardano.KERI.Deployment.Koios.Runtime (providerOutage)
 import Cardano.KERI.Deployment.Registry.Advance (
     AdvanceEvent (..),
     AdvanceFailure (..),
@@ -120,7 +120,7 @@ runRegistryAdvanceWith resolver writer settings = finishCommand (raTrace setting
                     , advanceWriter = \ref ->
                         openedAcquire koios (\acquired -> writerOf deployment acquired identifier ref) >>= \case
                             Left failure
-                                | providerDown (toException failure) -> pure (Left (WriterProviderDown (NoProducingTransaction ("the provider could not be read: " <> show failure))))
+                                | Just said <- providerOutage (toException failure) -> pure (Left (WriterProviderDown (NoProducingTransaction ("the provider could not be read: " <> said))))
                                 | otherwise -> pure (Left (NoProducingTransaction ("the provider could not be read: " <> show failure)))
                             Right found -> pure found
                     , advancePayer = payer

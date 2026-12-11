@@ -18,7 +18,7 @@ What the retired record-file examples protected is held here, for each command's
   the policy it derives and the token's) and the two possibilities, without telling the operator to redeploy as the only remedy;
 * a published script that is missing is refused by name, @reference-missing@.
 -}
-module Cardano.KERI.Deployment.RegistryDerivationSpec (spec, commands, Ran (..), ranSaid) where
+module Cardano.KERI.Deployment.RegistryDerivationSpec (spec, commands, commandsRunning, Ran (..), ranSaid) where
 
 import Cardano.Crypto.Hash (hashFromBytes, hashToBytes)
 import Cardano.KERI.AID.Application (RegistryIdentity (..), locatorDatumData)
@@ -117,12 +117,16 @@ requestOf = T.replicate 32 "ab" <> "#0"
 
 -- | The four commands, each at its own entry point, over a resolver and a registry token, with the blueprint the world was deployed with.
 commands :: [(String, RegistryResolver -> World -> Blueprint' -> IO Ran)]
-commands =
+commands = commandsRunning counting
+
+-- | The same four commands, each run by the given runner of a command over a working directory.
+commandsRunning :: ((RegistryWriter -> IO ()) -> FilePath -> IO Ran) -> [(String, RegistryResolver -> World -> Blueprint' -> IO Ran)]
+commandsRunning running =
     [
         ( "register"
         , \resolver world blueprint -> inDirectory $ \work -> do
             export <- getDataFileName (if isJust (riMaxEquivocators (deployedIdentity (worldDeployed world))) then "deployment-test/fixtures/keripy-joint-handover.cesr" else "deployment-test/fixtures/kli-export-single.cesr")
-            counting
+            running
                 ( \writer ->
                     runRegistryRegisterWith resolver writer $
                         RegistryRegisterSettings
@@ -142,7 +146,7 @@ commands =
         ( "fold"
         , \resolver world blueprint ->
             inDirectory $
-                counting
+                running
                     ( \writer ->
                         runRegistryFoldWith resolver writer $
                             RegistryFoldSettings
@@ -160,7 +164,7 @@ commands =
         ( "return"
         , \resolver world blueprint ->
             inDirectory $
-                counting
+                running
                     ( \writer ->
                         runRegistryReturnWith resolver writer $
                             RegistryReturnSettings
@@ -179,7 +183,7 @@ commands =
         , \resolver world blueprint -> inDirectory $ \work -> do
             let export = work </> "rotation.cesr"
             writeFile export "the export is read only after the deployment is resolved"
-            counting
+            running
                 ( \writer ->
                     runRegistryAdvanceWith resolver writer $
                         RegistryAdvanceSettings

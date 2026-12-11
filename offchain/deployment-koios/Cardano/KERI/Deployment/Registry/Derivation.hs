@@ -29,7 +29,7 @@ import Cardano.KERI.AID.Application (ApplicationParameters (..), RegistryIdentit
 import Cardano.KERI.AID.Release (ReleaseIdentity)
 import Cardano.KERI.Deployment.AdvanceAttestationScripts (AdvanceAttestation (..))
 import Cardano.KERI.Deployment.Koios.RegistryRuntime (KoiosOpened (..))
-import Cardano.KERI.Deployment.Koios.Runtime (ProviderUnreadable (..), providerDown)
+import Cardano.KERI.Deployment.Koios.Runtime (ProviderUnreadable (..), providerOutage)
 import Cardano.KERI.Deployment.Registry (
     AttestedRegistry (..),
     RegistryScripts (..),
@@ -297,8 +297,6 @@ hex = T.unpack . Inspect.hex
 provider's backend, so that the command that ran the derivation can say that the provider is unavailable.
 -}
 unreadable :: (Exception e) => e -> IO a
-unreadable failure
-    | providerDown (toException failure) = throwIO (ProviderUnreadable why)
-    | otherwise = ioError (userError why)
-  where
-    why = "the provider could not be read: " <> show failure
+unreadable failure = case providerOutage (toException failure) of
+    Just said -> throwIO (ProviderUnreadable ("the provider could not be read: " <> said))
+    Nothing -> ioError (userError ("the provider could not be read: " <> show failure))

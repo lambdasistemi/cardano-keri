@@ -142,8 +142,8 @@ data RegistryRuntime = RegistryRuntime
     -- ^ the upper slot a transaction built now carries, read once for each build
     , rtFunding :: !FundingRules
     -- ^ how the seed, the funding and the collateral are chosen: Singular's, handed in by the caller that depends on it
-    , rtProviderDown :: SomeException -> Bool
-    {- ^ whether the failure of a call of this runtime is the provider being unreachable, or failing at its backend: the cause that is told apart from the
+    , rtProviderOutage :: SomeException -> Maybe String
+    {- ^ whether the failure of a call of this runtime is the provider being unreachable, or failing at its backend, and the words that say it: the cause that is told apart from the
     rest, because it is the provider that cannot be used and not the command that is refused
     -}
     , rtStaged :: !Bool
@@ -512,9 +512,7 @@ node rt action = ExceptT (tryNode action <&> first (nodeFailure rt))
 
 -- | A failed call of the node, as the failure of a step: the provider that could not be used is told apart from every other failure of the call.
 nodeFailure :: RegistryRuntime -> SomeException -> SubmitError
-nodeFailure rt failure
-    | rtProviderDown rt failure = NodeDown (show failure)
-    | otherwise = NodeFailed (show failure)
+nodeFailure rt failure = maybe (NodeFailed (show failure)) NodeDown (rtProviderOutage rt failure)
 
 {- | Run a call of the node and give its failure as a value: a connection that ended, a query
 that timed out, a refusal. A cancellation (the process being interrupted, a thread killed) is

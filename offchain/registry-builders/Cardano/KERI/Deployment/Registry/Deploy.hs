@@ -444,7 +444,7 @@ deployRegistry runtime onLanded request = do
 
     onNode :: Maybe Step -> IO a -> IO a
     onNode step action =
-        try @SomeException action >>= either (stop step . (\failure -> if rtProviderDown runtime failure then NodeDown (show failure) else NodeFailed (show failure))) pure
+        try @SomeException action >>= either (stop step . (\failure -> maybe (NodeFailed (show failure)) NodeDown (rtProviderOutage runtime failure))) pure
 
     -- the wallet as the node holds it now, without the seed
     spendable step withheld = do

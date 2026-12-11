@@ -49,7 +49,7 @@ import Cardano.KERI.AID.Checkpoint.EventDecoder (
  )
 import Cardano.KERI.AID.Checkpoint.Registration (proofTokenName)
 import Cardano.KERI.Deployment.AdvanceAttestationScripts (AdvanceAttestation (..))
-import Cardano.KERI.Deployment.Koios.Runtime (providerDown)
+import Cardano.KERI.Deployment.Koios.Runtime (providerOutage)
 import Cardano.KERI.Deployment.Registry (RegistryScripts (..), RegistryTerms (registryMaxEquivocators))
 import Cardano.KERI.Deployment.Registry.Advance (WriterMissing (..))
 import Cardano.KERI.Deployment.Registry.Request (registrationOfOutput)
@@ -316,7 +316,7 @@ transactionsOf session link asset =
   where
     refused :: HistoryFailure -> Either (Link, LinkFailure) a
     refused failure
-        | providerDown (toException failure) = Left (link, ProviderUnreachable link (show failure))
+        | Just said <- providerOutage (toException failure) = Left (link, ProviderUnreachable link said)
         | otherwise = Left (link, ProviderRefused link (show failure))
     collect acc stream =
         nextBlock stream >>= \case

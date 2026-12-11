@@ -46,7 +46,7 @@ import Cardano.KERI.AID.Application (
 import Cardano.KERI.AID.Consumer (Release (..))
 import Cardano.KERI.AID.Release (ReleaseIdentity (..))
 import Cardano.KERI.Deployment.AdvanceAttestationScripts (AdvanceAttestation (..))
-import Cardano.KERI.Deployment.Koios.Runtime (providerDown)
+import Cardano.KERI.Deployment.Koios.Runtime (providerOutage)
 import Cardano.KERI.Deployment.Registry (
     AttestedRegistry (..),
     RegistryScripts (..),
@@ -296,7 +296,7 @@ chainRuntimeWith parameters faults chainRef =
         , rtNowMs = fail "a deployment reads no time"
         , rtValidityEnd = pure EndNotSet
         , rtFunding = singularFundingRules
-        , rtProviderDown = providerDown
+        , rtProviderOutage = providerOutage
         , rtStaged = False
         , rtSettle = settleByScript transactions
         }

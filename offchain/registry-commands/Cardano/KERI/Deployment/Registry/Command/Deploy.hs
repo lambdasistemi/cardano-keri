@@ -43,7 +43,7 @@ import Cardano.KERI.Deployment.Registry.Deploy (
 import Cardano.KERI.Deployment.Registry.Files (FilesError (..), checkFilesWritable, writeDeploymentFiles)
 import Cardano.KERI.Deployment.Registry.KeySource (OpenedSigner (..), refuseTakenBundleOf)
 import Cardano.KERI.Deployment.Registry.Provider (evidence, inProviderWords)
-import Cardano.KERI.Deployment.Registry.Write (DeployRun (..), DeployWriter, finishCommand, preflight, productionDeployWriter, registryToken, stopClass)
+import Cardano.KERI.Deployment.Registry.Write (DeployRun (..), DeployWriter, finishCommand, preflight, productionDeployWriter, registryToken, stopClass, zeroSpend)
 import Cardano.KERI.Deployment.ReleaseTerms (releaseCheckpointTerms, releaseTerminationCarrier)
 import Cardano.KERI.Deployment.TransactionRuntime (renderTransactionId)
 import Cardano.Ledger.BaseTypes (TxIx (..))
@@ -57,7 +57,7 @@ import Data.ByteString.Char8 qualified as B8
 import Data.IORef (newIORef, readIORef, writeIORef)
 import Data.Text qualified as T
 import Numeric.Natural (Natural)
-import Singular.CLI.Failure (failWith)
+import Singular.CLI.Failure (failWith, failWithFields)
 import Singular.CLI.FlagGroup (Signer (..))
 import Singular.CLI.Live (receipt)
 import Singular.CLI.Receipt (OutcomeClass (..))
@@ -147,7 +147,16 @@ writeDeployment writer tracer opened settings = do
                     , requestPayer = payer
                     , requestReferenceLovelace = rdReferenceLovelace settings
                     }
-        deployed <- either (\failure -> failWith (deployStopClass (deployStaged run) failure) (unlines (renderFailure failure))) pure outcome
+        deployed <-
+            either
+                ( \failure ->
+                    let said = unlines (renderFailure failure)
+                     in case deployStopClass (deployStaged run) failure of
+                            NodeUnavailable -> failWithFields NodeUnavailable said [("spend", toJSON zeroSpend)]
+                            class' -> failWith class' said
+                )
+                pure
+                outcome
         -- the two files are written when the whole deployment settled: here for the key file, whose steps settled one by one; after
         -- the run for the vault, which signs and sends the staged bodies at its end; never for the external signer, whose run only stages
         writeIORef outcomeRef (Just deployed)

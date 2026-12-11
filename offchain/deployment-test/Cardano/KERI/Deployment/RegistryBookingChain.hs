@@ -85,7 +85,7 @@ import Cardano.Crypto.Hash (hashFromBytes, hashToBytes)
 import Cardano.KERI.AID.Application (RegistrationData, RegistryIdentity (..))
 import Cardano.KERI.AID.Checkpoint.Datum (CheckpointDatumV2 (..), liveOfKeyState)
 import Cardano.KERI.AID.Consumer (Release (..))
-import Cardano.KERI.Deployment.Koios.Runtime (providerDown)
+import Cardano.KERI.Deployment.Koios.Runtime (providerOutage)
 
 import Cardano.KERI.AID.E2E.MpfTrie qualified as Trie
 import Cardano.KERI.AID.Release (ReleaseIdentity (..))
@@ -316,7 +316,7 @@ runtimeOfUnder faults world readRef =
         , rtNowMs = clockNow world
         , rtValidityEnd = pure EndNotSet
         , rtFunding = singularFundingRules
-        , rtProviderDown = providerDown
+        , rtProviderOutage = providerOutage
         , rtStaged = False
         , rtSettle = settleByScript transactions
         }

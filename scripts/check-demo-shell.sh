@@ -394,7 +394,7 @@ echo "control 18: a package with the plain bash of nixpkgs has this PATH with a 
 # another blueprint's file ("not found in production blueprint") and goes on to the provider on the current build's (here an unreachable one: "node-unavailable").
 deploy_line=(registry deploy --wallet-address addr_test1vp5d9e7k0xrqdeupuw6qsu9zmn28jvsez7j9elk8kfau8jsyw83gm --bundle "$work/deploy.bundle" --koios-url http://127.0.0.1:1 --network-magic 1 --registration-cost 1000000 --minimum-tip 500000 --process-time 360000 --booking-width 210000 --minimum-ada 2000000 --max-equivocators 1)
 form_default_blueprint() { # form_default_blueprint REFERENCE: the file the package's ckeri names as its default blueprint, empty when it names none
-  "${shell_form[@]}" "$1" --command bash -c 'cat "$(command -v ckeri)"' 2>/dev/null | sed -n 's|.*CKERI_BLUEPRINT:-\(/nix/store/[^}"]*\)}.*|\1|p' | head -n 1
+  "${shell_form[@]}" "$1" --command bash -c 'cat "$(command -v ckeri)"' 2>/dev/null | sed -n 's|.*CKERI_BLUEPRINT:-\(/[^}"]*\)}.*|\1|p' | head -n 1
 }
 form_outcome() { # form_outcome REFERENCE [ckeri-argument...]: the outcome the deploy line reaches inside the form, then ":" and the reason's first words
   local reference=$1

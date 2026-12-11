@@ -15,6 +15,7 @@ module Cardano.KERI.Deployment.Koios.Runtime (
     SessionFailure (..),
     ProviderUnreadable (..),
     providerDown,
+    providerOutage,
     sessionReads,
     overlayReads,
     wholeAnswers,
@@ -40,7 +41,7 @@ import Data.Aeson (Value (..), decodeStrict')
 import Data.Foldable (toList)
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
-import Data.Maybe (listToMaybe)
+import Data.Maybe (isJust, listToMaybe)
 import Data.Set (Set)
 import Data.Set qualified as Set
 import Data.Text qualified as T
@@ -94,30 +95,38 @@ instance Show ProviderUnreadable where
 
 instance Exception ProviderUnreadable
 
-{- | Whether the failure of a call is the provider being unreachable or failing at its backend: Singular's own backend failure of a read, of the acquisition of a session or
-of a history, as it comes raw or through the failures of the sessions of this library, and the derivation's statement of it. Every other failure, the chain's own answers
-among them (an output that is not there, a network that differs, a time that disagrees), is not.
+{- | Whether the failure of a call is the provider being unreachable or failing at its backend, and the words that say it: Singular's own backend failure of a read, of
+the acquisition of a session or of a history, as it comes raw or through the failures of the sessions of this library, and the derivation's statement of it. A read
+the provider refused because of its request limit says so in plain words; every other failure is said as it is shown. Every other failure of a call, the chain's own
+answers among them (an output that is not there, a conflicting output, a network that differs, a time that disagrees), is not the provider being down.
 -}
-providerDown :: SomeException -> Bool
-providerDown failure
+providerOutage :: SomeException -> Maybe String
+providerOutage failure
     | Just sessionFailure <- fromException failure = case sessionFailure of
         ProviderReadFailed read' -> backendRead read'
         ProviderNotAcquired acquired -> backendAcquire acquired
-        _ -> False
+        _ -> Nothing
     | Just read' <- fromException failure = backendRead read'
     | Just acquired <- fromException failure = backendAcquire acquired
     | Just history <- fromException failure = case history of
         HistoryReadFailure read' -> backendRead read'
-        _ -> False
-    | Just (ProviderUnreadable _) <- fromException failure = True
-    | otherwise = False
+        _ -> Nothing
+    | Just (ProviderUnreadable _) <- fromException failure = said
+    | otherwise = Nothing
   where
+    said = Just (show failure)
     backendRead = \case
-        BackendReadFailure _ -> True
-        _ -> False
+        BackendReadFailure reason
+            | "failureReason = RateLimited" `T.isInfixOf` reason -> Just "the provider refused the read because of its request limit"
+            | otherwise -> said
+        _ -> Nothing
     backendAcquire = \case
         AcquisitionReadFailure read' -> backendRead read'
-        _ -> False
+        _ -> Nothing
+
+-- | Whether the failure of a call is the provider being unreachable or failing at its backend: 'providerOutage' says it.
+providerDown :: SomeException -> Bool
+providerDown = isJust . providerOutage
 
 {- | The reads over the way to a session of the latest chain state, and a reading of the machine's clock in POSIX milliseconds. Every read is the
 session's: the outputs at an address, the outputs under exact references, the protocol parameters, the observation and the evaluation of a

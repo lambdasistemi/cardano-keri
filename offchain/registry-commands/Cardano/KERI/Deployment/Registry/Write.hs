@@ -36,7 +36,7 @@ import Cardano.Crypto.Hash (hashFromBytes)
 import Cardano.KERI.AID.Consumer (Release (..))
 import Cardano.KERI.AID.Release (ReleaseIdentity (..))
 import Cardano.KERI.Deployment.Koios.RegistryRuntime (KoiosOpened (..), openKoios, renderKoiosStartFailure)
-import Cardano.KERI.Deployment.Koios.Runtime (ProviderUnreadable (..), providerDown)
+import Cardano.KERI.Deployment.Koios.Runtime (ProviderUnreadable (..), providerOutage)
 import Cardano.KERI.Deployment.LiveRuntime (decodePaymentAddress)
 import Cardano.KERI.Deployment.Registry (stateTokenName)
 import Cardano.KERI.Deployment.Registry.Chain (RegistryRuntime (..))
@@ -48,7 +48,7 @@ import Cardano.Ledger.Api.Tx.Body (outputsTxBodyL)
 import Cardano.Ledger.Hashes (ScriptHash (..))
 import Cardano.Ledger.Mary.Value (AssetName (..), PolicyID (..))
 import Cardano.Node.Client.Ledger (ConwayTx)
-import Control.Exception (IOException, SomeAsyncException, SomeException, catch, fromException, throwIO, try)
+import Control.Exception (IOException, SomeAsyncException, catch, fromException, throwIO, try)
 import Control.Tracer (Tracer)
 import Data.Aeson (Value (..), toJSON)
 import Data.Aeson.Key qualified as Key
@@ -173,17 +173,16 @@ Singular's node-unavailable, with nothing spent; every other failure keeps its o
 -}
 preflight :: IO a -> IO a
 preflight action =
-    action `catch` \failure ->
-        if isAsync failure || not (providerDown failure)
-            then throwIO failure
-            else failWithFields NodeUnavailable (reasonOf failure) [("spend", toJSON zeroSpend)]
+    action `catch` \failure -> case providerOutage failure of
+        Just said | not (isAsync failure) -> failWithFields NodeUnavailable (reasonOf failure said) [("spend", toJSON zeroSpend)]
+        _ -> throwIO failure
   where
     isAsync failure = case fromException failure of
         Just (_ :: SomeAsyncException) -> True
         Nothing -> False
-    reasonOf failure = case fromException failure of
+    reasonOf failure said = case fromException failure of
         Just (ProviderUnreadable why) -> why
-        Nothing -> show (failure :: SomeException)
+        Nothing -> said
 
 {- | The class a command's stop ends in when its cause may be the provider being down: node-unavailable when the provider is down and nothing of this run was
 sent to the node; a client refusal otherwise, which Singular's write makes partial, naming what was sent, when its journal records a send.

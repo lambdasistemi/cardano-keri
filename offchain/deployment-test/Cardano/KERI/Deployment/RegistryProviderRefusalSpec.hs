@@ -287,8 +287,8 @@ advanceAcquiring failure = do
 refusingAny :: IORef Bool -> SomeException -> RegistryRuntime -> RegistryRuntime
 refusingAny fired failure runtime =
     runtime
-        { rtUtxosAt = \_ -> refuse
-        , rtOutputs = \_ -> refuse
+        { rtUtxosAt = const refuse
+        , rtOutputs = const refuse
         , rtObserve = refuse
         }
   where

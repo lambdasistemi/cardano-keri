@@ -529,7 +529,6 @@ test-suite deployment-tests
     Cardano.KERI.Deployment.RegistryDeployEvaluationSpec
     Cardano.KERI.Deployment.RegistryDeploySpec
     Cardano.KERI.Deployment.RegistryDerivationSpec
-    Cardano.KERI.Deployment.RegistryProviderRefusalSpec
     Cardano.KERI.Deployment.RegistryEncodersSpec
     Cardano.KERI.Deployment.RegistryFilesSpec
     Cardano.KERI.Deployment.RegistryFixture
@@ -544,6 +543,7 @@ test-suite deployment-tests
     Cardano.KERI.Deployment.RegistryKoiosValidityEndSpec
     Cardano.KERI.Deployment.RegistryLegacyRecordCommandSpec
     Cardano.KERI.Deployment.RegistryOneOutputSpec
+    Cardano.KERI.Deployment.RegistryProviderRefusalSpec
     Cardano.KERI.Deployment.RegistryProviderSpec
     Cardano.KERI.Deployment.RegistryReadbackCommandSpec
     Cardano.KERI.Deployment.RegistryReadbackSpec

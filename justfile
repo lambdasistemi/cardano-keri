@@ -287,6 +287,10 @@ check-rival-bytes-vectors: gen-rival-bytes-vectors
 check-rival-evidence-mutants: stage-onchain
     nix shell github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#aiken github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#nodejs github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#util-linux --command node scripts/check-rival-mutants.mjs evidence
 
+# The vendored model outputs of the conviction tests equal a fresh Lean run (specs/573-conviction/model/PIN.md).
+check-conviction-model-pin:
+    nix shell --no-write-lock-file path:./lean#lean github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#bash github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#coreutils github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#gnugrep --command bash scripts/check-conviction-model-pin.sh
+
 # Drift check of the rival label regression tests (D09, D10) against their retained rows.
 check-rival-label-tests:
     nix shell github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#nodejs --command node scripts/check-rival-label-tests.mjs
@@ -613,7 +617,7 @@ check-flake-lock-guard:
 # --self-test) exercises the exact code this recipe runs, not a copy of it;
 # the guard's own INV-259-ASSERT caller-presence check requires this exact
 # invocation to remain in this recipe.
-ci: check-flake-lock-guard ci-release-scripts check-singular-lean check-singular-aiken check-consumer-vectors check-consumer-identity-vectors check-reader-corpus-copy check-inv-bind-grammar-rows check-inv-bind-frozen-rows check-inv-bind-nested-weight-rows check-nested-weight-vectors check-threshold-spelling-rows check-rival-binder-rows check-largest-denominator-row check-rotation-width-vectors check-link9-exports check-link2-exports check-joint-witness-vectors check-empty-next-inceptions check-checkpoint-datum-vectors check-checkpoint-writer-vectors check-checkpoint-freeze-vectors check-freeze-mutants check-rival-vectors check-rival-mutants check-rival-bytes-vectors check-rival-evidence-mutants check-rival-label-tests check-deposit-mutants check-checkpoint-deposit-vectors check-checkpoint-deposit-corpus check-application-configuration-vectors check-application-vectors check-identities ci-onchain ci-blake3 mpf-proof-check ci-offchain check-offered-interface check-deployed-blueprint check-census-inventories check-january-591-vectors
+ci: check-flake-lock-guard ci-release-scripts check-singular-lean check-singular-aiken check-consumer-vectors check-consumer-identity-vectors check-reader-corpus-copy check-inv-bind-grammar-rows check-inv-bind-frozen-rows check-inv-bind-nested-weight-rows check-nested-weight-vectors check-threshold-spelling-rows check-rival-binder-rows check-largest-denominator-row check-rotation-width-vectors check-link9-exports check-link2-exports check-joint-witness-vectors check-empty-next-inceptions check-checkpoint-datum-vectors check-checkpoint-writer-vectors check-checkpoint-freeze-vectors check-freeze-mutants check-conviction-model-pin check-rival-vectors check-rival-mutants check-rival-bytes-vectors check-rival-evidence-mutants check-rival-label-tests check-deposit-mutants check-checkpoint-deposit-vectors check-checkpoint-deposit-corpus check-application-configuration-vectors check-application-vectors check-identities ci-onchain ci-blake3 mpf-proof-check ci-offchain check-offered-interface check-deployed-blueprint check-census-inventories check-january-591-vectors
     ./scripts/check-flake-lock-guard.sh --assert-lock-unchanged
 
 # #478: clean exact-compiler build and public proposition controls, identical to CI.

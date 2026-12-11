@@ -379,4 +379,22 @@ test ${id}() {
 const body = header + all.map(rowConst).join('') + countTest + all.map(rowTests).join('') + maskTests.join('')
   + thresholdConsts.join('') + thresholdTests.join('') + exampleTests.join('');
 
+// Completeness over every exported item of every path, counted on what was emitted and derived only from the
+// exports: each rotation row is a conviction test and, unless the model gives no rotation verdict, a rotation test;
+// each signing mask, each threshold check (admitted, ceiling, denominators, every next-key fit, every signer
+// subset) and each theorem conjunct is a test; one more test counts the rows. A case dropped by any emitter after
+// the validation of the exports' lengths changes the count.
+const emittedTests = (body.match(/^test /gm) ?? []).length;
+const exported = {
+  rotations: all.reduce((n, r) => n + 1 + (r.expectedRotationValid === null ? 0 : 1), 0),
+  masks: signingCases.reduce((n, c) => n + 2 ** c.keyCount, 0),
+  thresholds: groupDoc.thresholds.reduce((n, r) => n + 3 + r.fits.length + r.satisfied.length, 0),
+  examples: groupDoc.examples.length,
+  rowCount: 1,
+};
+const exportedTests = Object.values(exported).reduce((a, b) => a + b, 0);
+if (emittedTests !== exportedTests) throw new Error(`emitted ${emittedTests} tests of ${exportedTests} exported (${JSON.stringify(exported)})`);
+const emittedConsts = (body.match(/^pub const row_/gm) ?? []).length;
+if (emittedConsts !== expectedRows) throw new Error(`emitted ${emittedConsts} rows of ${expectedRows} exported`);
+
 writeFileSync(out, body);

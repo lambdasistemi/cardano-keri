@@ -129,6 +129,7 @@ nix develop --quiet --no-write-lock-file "$repo_root/offchain/test/keri-fixtures
   python "$lean_root/check-inception-prefix.py" "$tmp_root/inception-prefix.json"
 lake_run env lean CheckpointRivalValidityControls.lean
 lake_run env lean RotationAdmissionChecks.lean
+lake_run env lean ThresholdGroupChecks.lean
 
 git -C "$repo_root" diff HEAD --check
 node "$lean_root/retained-parking/story-bindings.mjs"

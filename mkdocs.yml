@@ -115,6 +115,7 @@ nav:
       - The identities of this generation: architecture/registry-identities.md
       - Observer Architecture: architecture/observer-architecture.md
       - Costs of events over 1,024 bytes: architecture/chunk-certificate-costs.md
+      - Preprod record of events over 1,024 bytes: architecture/chunk-certificate-preprod-record.md
       - System Architecture: architecture/system.md
       - Value Authorization: architecture/value-auth.md
       - Veridian Bridge: architecture/veridian-bridge.md

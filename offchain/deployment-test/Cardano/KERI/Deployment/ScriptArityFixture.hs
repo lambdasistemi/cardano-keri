@@ -455,6 +455,11 @@ groupBoundaries =
         , Unapplied "the fact policy: applied by the registry derivation"
         )
     ,
+        ( "chunk_certificate.chunk_certificate"
+        , Unapplied
+            "the chunk-certificate policy: it takes no parameter, its hash is the argument the hash-proof policy is applied to by the registry derivation"
+        )
+    ,
         ( "singular_state.singular_state"
         , Unapplied
             "the state validator of the Singular release: it takes no parameter, \
@@ -485,6 +490,7 @@ projectedInventory =
     , "advance_attestation.advance_attestation"
     , "advance_attestation.joint_advance"
     , "event_attestation.event_attestation"
+    , "chunk_certificate.chunk_certificate"
     , "singular_state.singular_state"
     , "consumer_identity_example.consumer_identity_example"
     ]

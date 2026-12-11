@@ -320,6 +320,12 @@ applyAttestationParams :: ByteString -> Integer -> [Data]
 applyAttestationParams proofPolicy registrationBond =
     [B proofPolicy, I registrationBond]
 
+{- | Apply the argument of the registration proof policy: the policy id of the chunk certificates it accepts, when the blueprint has them.
+A blueprint compiled before the certificates existed has a parameter-free proof policy.
+-}
+applyHashProofParams :: Maybe ByteString -> [Data]
+applyHashProofParams = maybe [] (\certificatePolicy -> [B certificatePolicy])
+
 applyAdvanceParams :: Integer -> [Data]
 applyAdvanceParams version =
     [I version]
@@ -493,6 +499,8 @@ policy and the four observers. None of them depends on a registry.
 -}
 data Observers = Observers
     { observerHashProof :: !ScriptArtifact
+    , observerChunkCertificate :: !(Maybe ScriptArtifact)
+    -- ^ The chunk-certificate policy the registration proof policy is applied to; absent from a blueprint compiled before it existed.
     , observerLifecycle :: !ScriptArtifact
     , observerAdvance :: !ScriptArtifact
     , observerEnforcement :: !ScriptArtifact
@@ -552,12 +560,25 @@ deriveObserverScripts ::
 deriveObserverScripts terms blueprint = do
     (hashProofValidator, hashProofProgram) <-
         require "hash_proof.hash_proof.mint" "hash-proof"
+    chunkCertificate <-
+        case extractValidatorExact "chunk_certificate.chunk_certificate.mint" blueprint of
+            Nothing -> pure Nothing
+            Just (certificateValidator, certificateProgram) ->
+                Just
+                    <$> mkAppliedArtifact
+                        "chunk-certificate"
+                        "minting-policy"
+                        certificateValidator
+                        []
+                        certificateProgram
     hashProof <-
         mkAppliedArtifact
             "hash-proof"
             "minting-policy"
             hashProofValidator
-            []
+            ( applyHashProofParams
+                (scriptHashBytes . artifactScriptHash <$> chunkCertificate)
+            )
             hashProofProgram
     let hashProofHash = artifactScriptHash hashProof
     (lifecycleValidator, lifecycleProgram) <-
@@ -618,6 +639,7 @@ deriveObserverScripts terms blueprint = do
     pure
         Observers
             { observerHashProof = hashProof
+            , observerChunkCertificate = chunkCertificate
             , observerLifecycle = lifecycle
             , observerAdvance = advance
             , observerEnforcement = enforcement

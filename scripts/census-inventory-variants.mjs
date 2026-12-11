@@ -14,6 +14,7 @@ const keptModules = [
   'consumer_identity_example',
   'checkpoint_observer',
   'checkpoint_register',
+  'chunk_certificate',
   'endpoint_board',
   'event_attestation',
   'hash_proof',

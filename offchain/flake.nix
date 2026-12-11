@@ -1220,7 +1220,10 @@
               };
               registry-register-fold = {
                 # The registry journey runs on its own, and the shard fails when its selection matches no example: a renamed journey cannot be skipped without this job going red.
-                matches = [ "#351 ckeri registry register and fold" ];
+                matches = [
+                  "#351 ckeri registry register and fold"
+                  "#706 ckeri registry register of an event over 1,024 bytes"
+                ];
                 protocol11 = wideWindowGenesis;
               };
               registry-external-booking = {
@@ -2285,6 +2288,12 @@
             e2e-sweep = {
               type = "app";
               program = "${e2eWiring.sweepRunner}/bin/e2e-sweep";
+            };
+            # Tool, not a guarantee: the registry register-and-fold shard as a program, so that one example of it can be selected (`-- --skip` or `-- --match`) while it is worked on; the hosted job builds the check.
+            e2e-registry-register-fold = {
+              type = "app";
+              program =
+                "${e2eWiring.shardPrograms.registry-register-fold}/bin/e2e-registry-register-fold";
             };
             e2e-registry-timing = {
               type = "app";

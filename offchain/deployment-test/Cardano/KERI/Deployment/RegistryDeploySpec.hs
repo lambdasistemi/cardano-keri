@@ -297,6 +297,7 @@ chainRuntimeWith parameters faults chainRef =
         , rtValidityEnd = pure EndNotSet
         , rtFunding = singularFundingRules
         , rtProviderDown = providerDown
+        , rtStaged = False
         , rtSettle = settleByScript transactions
         }
   where
@@ -510,34 +511,34 @@ spec = describe "#351 deploying a registry" $ do
             fmap fst (chooseSeed singularFundingRules (take 2 walletOutputs)) `shouldBe` Nothing
 
     describe "a deployment that completes" $ beforeAll deployed $ do
-        it "lands the eight transactions in order, the two policies before the checkpoint, the booking attestation policy published before the application, and reports each as it settles" $ \(outcome, chain) -> do
+        it "lands the nine transactions in order, the two policies before the checkpoint, the booking attestation policy published before the application, and reports each as it settles" $ \(outcome, chain) -> do
             result <- expectDeployed outcome
-            map landedStep (deployedLanded result) `shouldBe` allSteps
             map landedStep (deployedLanded result)
-                `shouldBe` [ PublishAttestation
-                           , PublishApplication
-                           , PublishState
-                           , PublishHashProof
-                           , PublishFactPolicy
-                           , PublishChangePolicy
-                           , PublishCheckpoint
-                           , CreateRegistry
-                           ]
+                `shouldBe` withChunkCertificate
+                    [ PublishAttestation
+                    , PublishApplication
+                    , PublishState
+                    , PublishHashProof
+                    , PublishFactPolicy
+                    , PublishChangePolicy
+                    , PublishCheckpoint
+                    , CreateRegistry
+                    ]
             map landedTransaction (deployedLanded result)
                 `shouldBe` map transactionId (reverse (chainAccepted chain))
             reverse (chainReported chain) `shouldBe` deployedLanded result
             -- each is reported before the next is submitted: at the n-th submission n are reported
-            reverse (chainReportedAtSubmission chain) `shouldBe` [0 .. 7]
+            reverse (chainReportedAtSubmission chain) `shouldBe` [0 .. length (deployedLanded result) - 1]
         it "reports what each transaction paid and what it leaves locked, from the transaction itself" $ \(outcome, chain) -> do
             result <- expectDeployed outcome
             let transactions = reverse (chainAccepted chain)
                 outputCoins tx = map coinOf (toList (tx ^. bodyTxL . outputsTxBodyL))
             map landedFee (deployedLanded result) `shouldBe` map fee transactions
             -- a publication locks its one published output; the change is not locked
-            forM_ (take 7 (zip (deployedLanded result) transactions)) $ \(landed, tx) ->
+            forM_ (take (length (deployedLanded result) - 1) (zip (deployedLanded result) transactions)) $ \(landed, tx) ->
                 landedLocked landed `shouldBe` sum (take 1 (outputCoins tx))
             -- the genesis locks its state output, its locator and its configuration record
-            map landedLocked (drop 7 (deployedLanded result))
+            map landedLocked (drop (length (deployedLanded result) - 1) (deployedLanded result))
                 `shouldBe` [sum (take 3 (outputCoins (last transactions)))]
             -- the collateral posted is the lovelace of the outputs a transaction names, as they were when it was built
             let created =
@@ -554,16 +555,16 @@ spec = describe "#351 deploying a registry" $ do
                         , Just out <- [Map.lookup ref created]
                         ]
             map landedCollateral (deployedLanded result) `shouldBe` map collateralValue transactions
-            -- the seven publications name none; the genesis names one
-            map landedCollateral (take 7 (deployedLanded result)) `shouldBe` replicate 7 0
-            forM_ (drop 7 (deployedLanded result)) $ \landed ->
+            -- the eight publications name none; the genesis names one
+            map landedCollateral (take 8 (deployedLanded result)) `shouldBe` replicate 8 0
+            forM_ (drop 8 (deployedLanded result)) $ \landed ->
                 landedCollateral landed `shouldSatisfy` (> 0)
         it "chooses the seed before it derives the scripts, and the genesis spends it as its one input of that kind" $ \(outcome, chain) -> do
             result <- expectDeployed outcome
             riSeed (deployedIdentity result) `shouldBe` outputReferenceOf expectedSeedIn
             let transactions = reverse (chainAccepted chain)
                 spends tx = tx ^. bodyTxL . inputsTxBodyL
-                (beforeGenesis, genesisOnly) = splitAt 7 transactions
+                (beforeGenesis, genesisOnly) = splitAt 8 transactions
             forM_ beforeGenesis $ \tx ->
                 Set.member expectedSeedIn (spends tx) `shouldBe` False
             map (Set.member expectedSeedIn . spends) genesisOnly `shouldBe` [True]
@@ -757,18 +758,18 @@ spec = describe "#351 deploying a registry" $ do
             chainSubmissions chain `shouldBe` 0
 
     describe "a deployment after another on the same network" $ do
-        it "registers no stake credential, before or after another deployment, and lands the same eight steps" $ do
+        it "registers no stake credential, before or after another deployment, and lands the same nine steps" $ do
             blueprint <- loadTestBlueprint
             chainRef <- newIORef (newChain (walletOutputs <> moreFunds))
             firstOutcome <- deployOn noFaults chainRef (requestFor blueprint testTerms)
             secondOutcome <- deployOn noFaults chainRef (requestFor blueprint testTerms)
             first <- expectDeployed firstOutcome
             second <- expectDeployed secondOutcome
-            map landedStep (deployedLanded first) `shouldBe` allSteps
-            map landedStep (deployedLanded second) `shouldBe` allSteps
+            map landedStep (deployedLanded first) `shouldBe` stepsFor blueprint
+            map landedStep (deployedLanded second) `shouldBe` stepsFor blueprint
             riSeed (deployedIdentity first) `shouldSatisfy` (/= riSeed (deployedIdentity second))
             chain <- readIORef chainRef
-            length (chainAccepted chain) `shouldBe` 16
+            length (chainAccepted chain) `shouldBe` 18
             forM_ (chainAccepted chain) $ \tx ->
                 registrationsOf tx `shouldBe` Set.empty
 
@@ -858,10 +859,22 @@ spec = describe "#351 deploying a registry" $ do
                 record = deployedRecord result
                 OutputReference firstPublication _ = scriptOutput (recordAttestation record)
             riSeed identity `shouldBe` OutputReference firstPublication 1
-            map landedStep (deployedLanded result) `shouldBe` allSteps
+            map landedStep (deployedLanded result) `shouldBe` stepsFor blueprint
             protected <- either fail pure (deriveAttestedRegistryScripts terms (riSeed identity) blueprint)
             reference <- maybe (fail "missing change policy reference") pure (recordChangePolicy record)
             carriesProgram (chainOutputs chain) reference (attestationChange (attestedPolicies protected)) `shouldBe` True
+        it "publishes the chunk-certificate policy and the proof policy as reference scripts, each in a transaction within the limit" $ do
+            (blueprint, chainRef, result) <- deployProtected
+            chain <- readIORef chainRef
+            protected <- either fail pure (deriveAttestedRegistryScripts testTerms{registryMaxEquivocators = Just 1} (riSeed (deployedIdentity result)) blueprint)
+            let record = deployedRecord result
+                observers = scriptsObservers (attestedScripts protected)
+            certificateReference <- maybe (fail "the record names no chunk-certificate policy") pure (recordChunkCertificate record)
+            certificate <- maybe (fail "the blueprint derives no chunk-certificate policy") pure (observerChunkCertificate observers)
+            carriesProgram (chainOutputs chain) certificateReference certificate `shouldBe` True
+            carriesProgram (chainOutputs chain) (recordHashProof record) (observerHashProof observers) `shouldBe` True
+            signed <- traverse (either (fail . show) pure . signWithPaymentKey paymentKeyEnvelope) (chainAccepted chain)
+            [tx ^. sizeTxF | tx <- signed, tx ^. sizeTxF > 16_384] `shouldBe` []
         it "commits the chosen bound to the inline datum at genesis" $ do
             (_, chainRef, result) <- deployProtected
             chain <- readIORef chainRef
@@ -890,9 +903,9 @@ spec = describe "#351 deploying a registry" $ do
             chainRef <- newIORef (newChain (walletOutputs <> moreFunds))
             outcome <- deployOn noFaults chainRef (requestFor attested testTerms)
             outcomeOf <- expectDeployed outcome
-            map landedStep (deployedLanded outcomeOf) `shouldBe` allSteps
+            map landedStep (deployedLanded outcomeOf) `shouldBe` stepsFor attested
             chain <- readIORef chainRef
-            length (chainAccepted chain) `shouldBe` length allSteps
+            length (chainAccepted chain) `shouldBe` length (stepsFor attested)
             forM_ (chainAccepted chain) $ \tx -> registrationsOf tx `shouldBe` Set.empty
             chainRegistered chain `shouldBe` Set.empty
             -- the record and the identity name the generation's scripts, the hashes of the derivation of the identity
@@ -937,7 +950,7 @@ spec = describe "#351 deploying a registry" $ do
             attestedSizes <- sizesOn attested
             -- one size per step, in order: the booking attestation, the application, the state script, the
             -- hash proof, the fact policy, the change policy, the checkpoint validator, the genesis
-            attestedSizes `shouldBe` [16_351, 11_783, 8_531, 9_329, 11_711, 13_986, 10_703, 1_271]
+            attestedSizes `shouldBe` [16_351, 11_783, 8_531, 10_335, 8_298, 11_711, 13_986, 10_703, 1_271]
             -- the transaction size limit of the networks (16,384 bytes), which the in-memory chain does not enforce
             all (<= 16_384) attestedSizes `shouldBe` True
         it "publishes every script a registry can reach within the transaction size limit, those the deployment publishes and those it does not" $ do
@@ -998,7 +1011,7 @@ spec = describe "#351 deploying a registry" $ do
                            , ("application", 11_783)
                            , ("state", 8_531)
                            , ("checkpoint", 10_703)
-                           , ("hash proof", 9_329)
+                           , ("hash proof", 10_335)
                            , ("lifecycle observer", 14_299)
                            , ("enforcement observer", 13_092)
                            , ("entitlement observer", 4_777)
@@ -1046,7 +1059,7 @@ spec = describe "#351 deploying a registry" $ do
     describe "a deployment that stops" $ do
         it "stops at the node's refusal of the n-th transaction, for every n: the n before it landed and were reported, one submission more is made, and nothing after it" $ do
             blueprint <- loadTestBlueprint
-            forM_ (zip [0 ..] allSteps) $ \(n, step) -> do
+            forM_ (zip [0 ..] (stepsFor blueprint)) $ \(n, step) -> do
                 chainRef <- newIORef (newChain walletOutputs)
                 outcome <- try @SomeException (deployOn noFaults{rejectSubmissionAt = Just n} chainRef (requestFor blueprint testTerms))
                 chain <- readIORef chainRef
@@ -1060,7 +1073,7 @@ spec = describe "#351 deploying a registry" $ do
                 map landedTransaction (reverse (chainReported chain)) `shouldBe` map transactionId (reverse (chainAccepted chain))
         it "stops at a transaction the node took and whose settlement was not seen, for every n: it is named as accepted and never resubmitted, and no further step is built or sent" $ do
             blueprint <- loadTestBlueprint
-            forM_ (zip [0 ..] allSteps) $ \(n, _) -> do
+            forM_ (zip [0 ..] (stepsFor blueprint)) $ \(n, _) -> do
                 chainRef <- newIORef (newChain walletOutputs)
                 outcome <- try @SomeException (deployOn noFaults{failObservationAt = Just n} chainRef (requestFor blueprint testTerms))
                 chain <- readIORef chainRef
@@ -1086,11 +1099,11 @@ spec = describe "#351 deploying a registry" $ do
                     Left failure -> do
                         failureCause failure `shouldBe` SeedSpent (outputReferenceOf expectedSeedIn)
                         failureStoppedAt failure `shouldBe` Just CreateRegistry
-                        map landedStep (failureLanded failure) `shouldBe` take 7 allSteps
+                        map landedStep (failureLanded failure) `shouldBe` take 8 (stepsFor blueprint)
                         failureNotLanded failure `shouldBe` [CreateRegistry]
                         map landedTransaction (failureLanded failure)
                             `shouldBe` map transactionId (reverse (chainAccepted chain))
-                length (chainAccepted chain) `shouldBe` 7
+                length (chainAccepted chain) `shouldBe` 8
         it "leaves the seed unspent by every publication even when it is the largest output the wallet holds" $ do
             blueprint <- loadTestBlueprint
             -- the seed is the one output of lovelace alone above ten ada: it is also the first the publications would take
@@ -1123,7 +1136,7 @@ spec = describe "#351 deploying a registry" $ do
         it "refuses an evaluation that does not answer for the purposes it declared, without submitting that transaction" $ do
             blueprint <- loadTestBlueprint
             -- the evaluation of the genesis, the one transaction of the deployment that runs a script
-            forM_ [(0 :: Int, CreateRegistry, 7)] $ \(n, step, landedCount) -> do
+            forM_ [(0 :: Int, CreateRegistry, 8)] $ \(n, step, landedCount) -> do
                 (outcome, chain) <- runOn noFaults{distortEvaluation = \k m -> if k == n then Map.empty else m} blueprint testTerms walletOutputs
                 case outcome of
                     Right _ -> fail "an evaluation that answered for nothing was accepted"
@@ -1148,7 +1161,7 @@ spec = describe "#351 deploying a registry" $ do
                         EvaluationFailed message -> message `shouldSatisfy` ("UnknownTxIn" `isInfixOf`)
                         other -> fail ("expected an evaluation failure, got " <> show other)
                 Right _ -> fail "a failing evaluation was accepted"
-            length (chainAccepted chain) `shouldBe` 7
+            length (chainAccepted chain) `shouldBe` 8
   where
     deployed = do
         blueprint <- loadTestBlueprint

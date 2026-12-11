@@ -95,6 +95,8 @@ data ReferenceRecord = ReferenceRecord
     , recordAttestation :: !ScriptReference
     -- ^ the booking attestation policy the application is applied to, distinct from the historical registration observer
     , recordHashProof :: !ScriptReference
+    , recordChunkCertificate :: !(Maybe ScriptReference)
+    -- ^ the chunk-certificate policy the hash-proof policy is applied to; absent from a record whose generation has none
     , recordCheckpoint :: !ScriptReference
     , recordFactPolicy :: !(Maybe ScriptReference)
     -- ^ the fact policy of the attested generation; absent in a record of the deployed generation
@@ -184,6 +186,7 @@ encodeReferenceRecord record =
         , "genesis" .= hex (recordGenesis record)
         ]
             <> ["generation" .= attestedGeneration | isJust (recordFactPolicy record)]
+            <> ["chunk_certificate" .= scriptValue reference | Just reference <- [recordChunkCertificate record]]
             <> ["fact_policy" .= scriptValue reference | Just reference <- [recordFactPolicy record]]
             <> ["change_policy" .= scriptValue reference | Just reference <- [recordChangePolicy record]]
   where
@@ -224,6 +227,7 @@ decodeStoredRecord bytes = do
                     <*> scriptAt root "state"
                     <*> scriptAt root "booking_attestation"
                     <*> scriptAt root "hash_proof"
+                    <*> optionalScriptAt root "chunk_certificate"
                     <*> scriptAt root "checkpoint_validator"
                     <*> optionalScriptAt root "fact_policy"
                     <*> optionalScriptAt root "change_policy"

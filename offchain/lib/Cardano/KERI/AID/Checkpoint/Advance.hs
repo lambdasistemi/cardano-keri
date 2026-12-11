@@ -32,6 +32,7 @@ import Cardano.KERI.AID.Checkpoint.Datum (
     KeyStateView (..),
     Verkey,
  )
+import Cardano.KERI.AID.Checkpoint.EventDecoder (maxEventSize)
 import Cardano.KERI.AID.Checkpoint.EventScan (anchorAfter)
 import Cardano.KERI.AID.Checkpoint.Message (
     AdvanceError,
@@ -157,7 +158,7 @@ eventBinding ::
     AdvanceEvidence ->
     Either AdvanceEventError ()
 eventBinding new q e
-    | size < 1 || size > 1024 = notCanonical
+    | size < 1 || size > maxEventSize = notCanonical
     | otherwise = case counted raw 0 lead (cdNativeSn new) of
         Nothing -> notCanonical
         Just afterSequence

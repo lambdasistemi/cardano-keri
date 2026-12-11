@@ -129,7 +129,7 @@ writeRegistry tracer command opened provider confirmTimeout token body = do
         koios <- either (failWith ClientRefusal . renderKoiosStartFailure) pure started
         counter <- newIORef 1
         payer <- either (failWith ClientRefusal) pure (decodePaymentAddress (openedPayer opened))
-        fields <- body (isJust (wcStaged wc)) koios ((openedRuntime koios){rtSettle = leaveThrough wc counter}) payer
+        fields <- body (isJust (wcStaged wc)) koios ((openedRuntime koios){rtStaged = isJust (wcStaged wc), rtSettle = leaveThrough wc counter}) payer
         -- the reconciliation of the earlier run, as Singular's own write reports it, stays in the receipt
         pure (receipt command Success (("reconciled", reconciled) : fields))
 

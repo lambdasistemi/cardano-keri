@@ -18,7 +18,13 @@ module Cardano.KERI.AID.Blake3.Checkpoint (
     absorbBlocks,
     finishFromCheckpoint,
     blake3Hash,
+    rootFromChunkValues,
     blake3Verify,
+
+    -- * Chunk and tree values
+    chunkChainingValue,
+    parentChainingValue,
+    parentRootDigest,
 
     -- * PlutusData types
     CheckpointDatum (..),
@@ -152,9 +158,74 @@ finishFromCheckpoint cvBytes input offset =
       where
         remaining = inputLength - currentOffset
 
--- | Hash one BLAKE3 chunk in hash mode.
+{- | The BLAKE3 digest of an input of any length, in hash mode: one chunk is hashed whole, a longer input as a tree of 1,024-byte chunks
+whose values combine pairwise to the root (the way the premint's certificates are combined).
+-}
 blake3Hash :: ByteString -> ByteString
-blake3Hash input = finishFromCheckpoint initialChainingValue input 0
+blake3Hash input
+    | BS.length input <= fromIntegral chunkLenInteger = finishFromCheckpoint initialChainingValue input 0
+    | otherwise = rootFromChunkValues (zipWith chunkChainingValue [0 ..] (pieces input))
+  where
+    pieces bytes
+        | BS.null bytes = []
+        | otherwise = BS.take (fromIntegral chunkLenInteger) bytes : pieces (BS.drop (fromIntegral chunkLenInteger) bytes)
+
+{- | The digest combined from the chunk values of two or more chunks, in order: neighbours are paired from the left, an unmatched
+right edge advances one level, and the last pair is the root.
+-}
+rootFromChunkValues :: [ByteString] -> ByteString
+rootFromChunkValues = \case
+    [left, right] -> parentRootDigest left right
+    left : right : rest -> rootFromChunkValues (parentChainingValue left right : nextLevel rest)
+    _ -> error "rootFromChunkValues: a tree needs two or more chunk values"
+  where
+    nextLevel (left : right : rest) = parentChainingValue left right : nextLevel rest
+    nextLevel nodes = nodes
+
+{- | The chaining value of one chunk of 1 to 1,024 bytes at a chunk counter, as a non-root node of a tree: the last block carries
+the chunk-end flag and no root flag. The 32 bytes a tree combines, in the wire representation.
+-}
+chunkChainingValue :: Word64 -> ByteString -> ByteString
+chunkChainingValue counter input
+    | BS.null input || BS.length input > fromIntegral chunkLenInteger =
+        error "chunkChainingValue: a chunk holds 1 to 1024 bytes"
+    | otherwise = cvToBytes (go (cvFromBytes initialChainingValue) 0)
+  where
+    inputLength = fromIntegral (BS.length input) :: Integer
+    go cv offset
+        | remaining <= blockLenInteger =
+            compressChainingValue
+                cv
+                (blockWordsAt input offset)
+                counter
+                (fromIntegral remaining)
+                (startFlag offset .|. flagChunkEnd)
+        | otherwise =
+            go
+                ( compressChainingValue
+                    cv
+                    (blockWordsAt input offset)
+                    counter
+                    blockLen
+                    (startFlag offset)
+                )
+                (offset + blockLenInteger)
+      where
+        remaining = inputLength - offset
+
+-- | The chaining value of the parent of two child values: a non-root node of a tree.
+parentChainingValue :: ByteString -> ByteString -> ByteString
+parentChainingValue left right =
+    cvToBytes (take 8 (parentOutput flagParent left right))
+
+-- | The digest of the parent of the last two child values: the root of a tree.
+parentRootDigest :: ByteString -> ByteString -> ByteString
+parentRootDigest left right =
+    cvToBytes (take 8 (parentOutput (flagParent .|. flagRoot) left right))
+
+parentOutput :: Word32 -> ByteString -> ByteString -> [Word32]
+parentOutput flags left right =
+    compressOutput (cvFromBytes initialChainingValue) (cvFromBytes left <> cvFromBytes right) 0 blockLen flags
 
 -- | Verify a one-chunk BLAKE3 hash-mode digest.
 blake3Verify :: ByteString -> ByteString -> Bool
@@ -197,6 +268,9 @@ flagChunkEnd = 2
 
 flagRoot :: Word32
 flagRoot = 8
+
+flagParent :: Word32
+flagParent = 4
 
 startFlag :: Integer -> Word32
 startFlag 0 = flagChunkStart

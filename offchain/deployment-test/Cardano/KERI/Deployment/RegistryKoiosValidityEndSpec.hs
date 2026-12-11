@@ -215,31 +215,31 @@ spec = describe "#546 registry deploy: every transaction carries public Singular
 
 endsSpec :: Spec
 endsSpec = do
-    it "hands over all eight transactions, each valid until one hour after the tip of its own build, and creates the registry" $ do
+    it "hands over all nine transactions, each valid until one hour after the tip of its own build, and creates the registry" $ do
         ran <- run standard
         ranOut ran `shouldSatisfy` (not . ("stopped" `isInfixOf`))
         ranCode ran `shouldBe` ExitSuccess
-        length (ranHanded ran) `shouldBe` 8
-        map upperOf (ranHanded ran) `shouldBe` [Just (tipOfBuild standard n + 3_600) | n <- [0 .. 7]]
+        length (ranHanded ran) `shouldBe` 9
+        map upperOf (ranHanded ran) `shouldBe` [Just (tipOfBuild standard n + 3_600) | n <- [0 .. 8]]
         length (ranFiles ran) `shouldBe` 2
     it "reads the window again at each build: the ends differ as the tip moves, and no two transactions share one" $ do
         ran <- run standard{setStep = 25}
         ranCode ran `shouldBe` ExitSuccess
         let ends = map upperOf (ranHanded ran)
-        length ends `shouldBe` 8
-        length (distinct ends) `shouldBe` 8
+        length ends `shouldBe` 9
+        length (distinct ends) `shouldBe` 9
     it "is cut by the ledger's horizon where the horizon is near: the last slot the ledger converts, below one hour" $ do
         ran <- run standard{setNetwork = shortNetwork, setStartSlot = 100}
         ranCode ran `shouldBe` ExitSuccess
-        length (ranHanded ran) `shouldBe` 8
-        map upperOf (ranHanded ran) `shouldBe` replicate 8 (Just 499)
+        length (ranHanded ran) `shouldBe` 9
+        map upperOf (ranHanded ran) `shouldBe` replicate 9 (Just 499)
     it "converts the instant an hour after the tip through the network's time: a slot that changes its length inside the hour is not extrapolated" $ do
         ran <- run standard{setNetwork = changingNetwork, setStartSlot = 1_500}
         ranCode ran `shouldBe` ExitSuccess
         -- the first era ends at slot 2,000, the instant 2,000 s; the instant an hour after the tip's start is 5,100 s,
         -- in the second era, whose slots last two seconds: slot 2,000 + (5,100 - 2,000) / 2
-        map upperOf (ranHanded ran) `shouldBe` [Just (3_550 + 5 * toInteger n) | n <- [0 .. 7 :: Int]]
-        map upperOf (ranHanded ran) `shouldNotBe` [Just (tipOfBuild standard{setStartSlot = 1_500} n + 3_600) | n <- [0 .. 7]]
+        map upperOf (ranHanded ran) `shouldBe` [Just (3_550 + 5 * toInteger n) | n <- [0 .. 8 :: Int]]
+        map upperOf (ranHanded ran) `shouldNotBe` [Just (tipOfBuild standard{setStartSlot = 1_500} n + 3_600) | n <- [0 .. 8]]
     it "refuses the first publication by name, and hands over nothing, when no window from the tip is usable" $ do
         ran <- run standard{setNetwork = hourSlotNetwork, setStartSlot = 1_000}
         ranCode ran `shouldBe` exitCodeOf ClientRefusal
@@ -318,10 +318,10 @@ partialTipSpec = describe "a tip the provider answers partially" $ do
             ranOut ran `shouldSatisfy` ("stopped at: publish-booking-attestation" `isInfixOf`)
             length (ranHanded ran) `shouldBe` 0
             length (ranAccepted ran) `shouldBe` 0
-    it "answers a whole tip as it did: the same run with the status 200 hands over its eight transactions" $ do
+    it "answers a whole tip as it did: the same run with the status 200 hands over its nine transactions" $ do
         ran <- run standard
         ranCode ran `shouldBe` ExitSuccess
-        length (ranHanded ran) `shouldBe` 8
+        length (ranHanded ran) `shouldBe` 9
   where
     standardSlot = setStartSlot standard
     partialTips =

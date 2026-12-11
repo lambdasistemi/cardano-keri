@@ -62,6 +62,7 @@ module Cardano.KERI.Deployment.Registry.Chain (
 
     -- * Transactions
     transactBudgeted,
+    transactMeasured,
     transactPlain,
     transactBuilt,
 
@@ -89,7 +90,7 @@ import Cardano.KERI.Deployment.Registry (
 import Cardano.KERI.Deployment.Registry.Files (ReferenceRecord (..), ScriptReference (..))
 import Cardano.KERI.Deployment.Registry.Transaction.Deploy (matchesJointConfiguration)
 import Cardano.KERI.Deployment.Registry.Transaction.Types (Budgets, BuiltTransaction, FundingRules, Payer (..), RegistryDeployment (..), RegistryReferences (..), RegistryTransactionError, ValidityPlan (..), scriptOfProgram)
-import Cardano.KERI.Deployment.Script (Blueprint, CheckpointTerms (..), ScriptArtifact (..), blueprintIsAttested)
+import Cardano.KERI.Deployment.Script (Blueprint, CheckpointTerms (..), Observers (..), ScriptArtifact (..), blueprintIsAttested)
 import Cardano.KERI.Deployment.TransactionRuntime (TransactionRuntime (..), transactionId)
 import Cardano.Ledger.Address (Addr)
 import Cardano.Ledger.Alonzo.PParams (ppMaxTxExUnitsL)
@@ -145,6 +146,8 @@ data RegistryRuntime = RegistryRuntime
     {- ^ whether the failure of a call of this runtime is the provider being unreachable, or failing at its backend: the cause that is told apart from the
     rest, because it is the provider that cannot be used and not the command that is refused
     -}
+    , rtStaged :: !Bool
+    -- ^ whether the run only stages its transactions for an external signer: none is signed or sent, so none has settled
     , rtSettle :: !(Text -> ConwayTx -> IO ConwayTx)
     {- ^ the way a built transaction leaves a deployment: the journal step it is named for and the transaction, answered with the transaction as it
     left (signed, or unsigned when a staged run keeps it for an external signer). Singular's write path: it signs, journals, hands over and confirms (or stages),
@@ -406,7 +409,7 @@ not a record of the other.
 -}
 checkRecordGeneration :: RegistryDeployment -> ReferenceRecord -> Either Refusal ()
 checkRecordGeneration deployment record =
-    case (deploymentPolicies deployment, recordFactPolicy record, recordChangePolicy record) of
+    checkCertificate >> case (deploymentPolicies deployment, recordFactPolicy record, recordChangePolicy record) of
         (Nothing, Nothing, Nothing) -> Right ()
         (Just policies, Just fact, Just change)
             | scriptHash fact == hashOf (attestationFact policies) && scriptHash change == hashOf (attestationChange policies) -> Right ()
@@ -415,6 +418,14 @@ checkRecordGeneration deployment record =
         (Just _, _, _) -> Left (DeploymentDisagrees "the blueprint is of the attested generation, and the record names no attestation policies")
   where
     hashOf = scriptHashBytes . artifactScriptHash
+    -- the record names the chunk-certificate policy the blueprint derives, or none when it derives none
+    checkCertificate = case (observerChunkCertificate (scriptsObservers (deploymentScripts deployment)), recordChunkCertificate record) of
+        (Nothing, Nothing) -> Right ()
+        (Just artifact, Just reference)
+            | scriptHash reference == hashOf artifact -> Right ()
+            | otherwise -> Left (DeploymentDisagrees "the record names another chunk-certificate policy than the blueprint derives")
+        (Just _, Nothing) -> Left (DeploymentDisagrees "the blueprint derives a chunk-certificate policy, and the record names none")
+        (Nothing, Just _) -> Left (DeploymentDisagrees "the record names a chunk-certificate policy, and the blueprint derives none")
 
 -- | The input an output reference of a record names.
 txInOfReference :: OutputReference -> TxIn
@@ -552,7 +563,18 @@ transactBudgeted ::
     (Attempt -> IO ()) ->
     (PParams ConwayEra -> Payer -> Budgets -> Either RegistryTransactionError BuiltTransaction) ->
     IO (Either SubmitError ConwayTx)
-transactBudgeted rt payerAddress onAttempt build = runExceptT $ do
+transactBudgeted rt payerAddress onAttempt build = fmap fst <$> transactMeasured rt payerAddress onAttempt build
+
+{- | A transaction built, evaluated by the node, rebuilt at the units that evaluation measured with the margin, and settled: it and the units
+the evaluation measured, as the node gave them, for each purpose.
+-}
+transactMeasured ::
+    RegistryRuntime ->
+    Addr ->
+    (Attempt -> IO ()) ->
+    (PParams ConwayEra -> Payer -> Budgets -> Either RegistryTransactionError BuiltTransaction) ->
+    IO (Either SubmitError (ConwayTx, ExUnits))
+transactMeasured rt payerAddress onAttempt build = runExceptT $ do
     let transactions = rtTransactions rt
     params <- node rt (trQueryProtocolParams transactions)
     funds <- node rt (rtUtxosAt rt payerAddress)
@@ -573,7 +595,8 @@ transactBudgeted rt payerAddress onAttempt build = runExceptT $ do
     (final, finalExpected) <- built budgets
     when (finalExpected /= expected) $
         throwE (PurposesDiffer "the purposes changed under the measured budgets")
-    settle rt onAttempt final
+    signed <- settle rt onAttempt final
+    pure (signed, foldr addUnits (ExUnits 0 0) (Map.elems measured))
 
 transactPlain ::
     RegistryRuntime ->

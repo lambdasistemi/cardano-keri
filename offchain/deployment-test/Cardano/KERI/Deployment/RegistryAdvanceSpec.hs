@@ -13,7 +13,7 @@ with the library's own datum builder, and the command over a deployed registry o
 outputs. The events are signed by seeds the test holds ("KelFixtures"), so a partial reveal, a later sequence and
 the rotation of a rotation can be written; the matched keripy export and its negative are kept beside them.
 -}
-module Cardano.KERI.Deployment.RegistryAdvanceSpec (spec) where
+module Cardano.KERI.Deployment.RegistryAdvanceSpec (spec, boundSpec) where
 
 import Cardano.Crypto.Hash (hashFromBytes)
 import Cardano.KERI.AID.Application (RegistryIdentity (..))
@@ -970,3 +970,61 @@ advanceSubmittingOver world = do
         other -> fail ("the command submitted " <> show (length other) <> " transactions, not one")
     settled <- readIORef (worldChain world)
     pure (Submitted world live planted advanced tx utxo settled expected)
+
+{- | A rotation that adds witnesses, with its current threshold spelled to a length: two weights of one, the second written as a fraction of
+the given number of digits. The bytes of the event are chosen by the number of witnesses added, the digits of the receipt threshold and the
+spelling, so that a size can be hit exactly. The keys and next commitments are the partial reveal's.
+-}
+shapedRotation :: Int -> Int -> Int -> Made
+shapedRotation count toad spelling =
+    rotation
+        Rotation
+            { rotAid = madeAid base
+            , rotSn = 1
+            , rotPrior = madeDigest base
+            , rotKeys = [0x20, 0x23]
+            , rotThreshold = Raw ("[\"1\",\"" <> weight <> "\"]")
+            , rotNext = [0x30 .. 0x34]
+            , rotNextThreshold = Count 2
+            , rotCuts = []
+            , rotAdds = added
+            , rotToad = toad
+            , rotSigners = [0x20, 0x23]
+            , rotWitnesses = witnesses <> added
+            }
+  where
+    added = take count [0x80 ..]
+    weight = if spelling == 0 then "1" else B8.replicate spelling '1' <> "/" <> B8.replicate spelling '1'
+
+-- | The rotation of exactly this many bytes, found among the shapes: none is a failure of the example, not a guess.
+rotationOfSize :: Int -> IO Made
+rotationOfSize wanted =
+    case [ event
+         | count <- [8 .. 70]
+         , toad <- [2, 10]
+         , spelling <- [0 .. 25]
+         , let event = shapedRotation count toad spelling
+         , BS.length (madeEvent event) == wanted
+         ] of
+        event : _ -> pure event
+        [] -> fail ("no rotation of " <> show wanted <> " bytes is among the shapes")
+
+boundSpec :: Spec
+boundSpec = describe "#706 a rotation of more than 1,024 bytes, up to the bound of 2,048" $ do
+    let advances wanted = do
+            world <- attestedWorld
+            live <- liveOfStream (stream [base])
+            wide <- rotationOfSize wanted
+            BS.length (madeEvent wide) `shouldBe` wanted
+            (move, _) <- either (fail . show) pure (planOver world live (writtenBy [base]) (stream [base, wide]))
+            (_, answers, _, _) <- judgedMove world move
+            answers `shouldSatisfy` accepts
+    it "is planned from its export and the advance it makes is accepted by the ledger's evaluation, just over one chunk" $ advances 1_100
+    it "is planned and accepted at exactly 2,048 bytes, the bound itself" $ advances 2_048
+    it "is refused at 2,049 bytes, one over the bound, with the length error, before any move is planned" $ do
+        world <- attestedWorld
+        live <- liveOfStream (stream [base])
+        tooWide <- rotationOfSize 2_049
+        case planOver world live (writtenBy [base]) (stream [base, tooWide]) of
+            Left refusal -> show refusal `shouldSatisfy` ("ErrLengthBound" `isInfixOf`)
+            Right _ -> expectationFailure "a rotation of 2,049 bytes was planned"

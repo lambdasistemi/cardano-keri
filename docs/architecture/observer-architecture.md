@@ -144,6 +144,48 @@ does not choose the checkpoint keys. Register consumes an input containing the
 token and burns exactly that token while the lifecycle observer checks the
 same event bytes.
 
+### Events over 1,024 bytes: chunk certificates
+
+One BLAKE3 chunk is 1,024 bytes, and a transaction can compute one chunk
+beside its other work. An inception over 1,024 bytes (a group with many
+witnesses, the GLEIF Root at 1,181 bytes) is therefore hashed in several
+transactions, and the size bound of every layer is **2,048 bytes** (two chunks).
+The model has no such limit: this is a declared technical bound
+(`lean/EXTERNAL-PREMISES.md`, "Ordinary inception prefix at booking").
+
+```mermaid
+sequenceDiagram
+    participant R as Registrant
+    participant K as Chunk-certificate<br/>policy
+    participant H as BLAKE3<br/>hash-proof policy
+
+    R->>K: Certificate, chunk 0: index + chunk bytes
+    K-->>R: Mint blake2b_256(index, chunk, value)
+    R->>K: Certificate, chunk 1
+    K-->>R: Mint certificate token
+    R->>H: Premint: inception bytes, identifier, claimed chunk values
+    H->>H: Cut the preimage, find a certificate for each<br/>chunk (reference input or burn), combine, compare to d
+    H-->>R: Mint the same proof token as for a small event
+```
+
+- A certificate transaction computes the chaining value of one chunk itself and
+  mints one token under the certificate policy, named
+  `blake2b_256(index ‖ chunk ‖ value)` (index as eight big-endian bytes). It
+  mints nothing else, refuses an empty chunk and one over 1,024 bytes, and
+  allows every burn.
+- The premint cuts the digest preimage into 1,024-byte chunks itself. For each
+  chunk it requires a certificate for (index, chunk, claimed value) in a
+  reference input or burned in the same transaction, and requires the root
+  combined from the claimed values to equal the event's `d`. A wrong, missing,
+  extra, reordered or misindexed value, a certificate under another policy or
+  for other bytes, is refused. An event of at most 1,024 bytes needs no
+  certificate and no claimed value.
+- The premint token, and the way the booking and the registration observer read
+  and burn it, do not change. The booking does not know which path produced it.
+- A forged certificate needs a BLAKE2b-256 collision, the premise the existing
+  proofs already rest on. Each certificate is public chain data: nothing passes
+  between roles off chain.
+
 The checkpoint mint redeemer is deliberately the bare constructor:
 
 ```text

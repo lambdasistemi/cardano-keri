@@ -17,6 +17,7 @@ use cardano_keri/checkpoint/datum.{
   DatumError, DatumInvalid, DatumValid, KeyStateView,
   key_state_inception_well_formed,
 }
+use cardano_keri/checkpoint/event_bound.{max_event_size}
 use cardano_keri/checkpoint/event_decoder.{AnchorItem, anchor_after}
 use cardano_keri/checkpoint/message.{qb64_aid}
 use cardano_keri/checkpoint/qualified.{code_b, code_d, code_e, digest_payload}
@@ -299,7 +300,7 @@ pub fn event_binding(
 ) -> RegistrationVerdict {
   let raw = e.event_bytes
   let size = bytearray.length(raw)
-  if size < 1 || size > 1024 {
+  if size < 1 || size > max_event_size {
     RegistrationInvalid(R6EventNotCanonical)
   } else {
     let said = builtin.slice_bytearray(40, 44, raw)

@@ -13,41 +13,53 @@ from the code that booked.
 -}
 module Cardano.KERI.Deployment.RegistryRegisterSpec (spec) where
 
+import Cardano.Crypto.Hash (hashFromBytes)
 import Cardano.KERI.AID.Application (
     Credential (..),
     PlutusAddress (..),
     RegistrationData (..),
     RegistryIdentity (..),
  )
+import Cardano.KERI.AID.Blake3.Chunks (chunkCertificateName, chunkValue)
 import Cardano.KERI.AID.Consumer (Release (..))
 import Cardano.KERI.AID.Release (ReleaseIdentity (..))
 import Cardano.KERI.Deployment.Registry.Chain
+import Cardano.KERI.Deployment.Registry.Command.Register (renderRegisterFailure)
 import Cardano.KERI.Deployment.Registry.Deploy (Deployed (..))
 import Cardano.KERI.Deployment.Registry.Files (ReferenceRecord (..), ScriptReference (..))
 import Cardano.KERI.Deployment.Registry.Register
 import Cardano.KERI.Deployment.Registry.Request (registrationOfOutput)
 import Cardano.KERI.Deployment.Registry.Transaction.Types (ValidityPlan (..))
 import Cardano.KERI.Deployment.RegistryBookingChain
+import Cardano.KERI.Deployment.RegistryChunkCertificateSpec (chunksOf, groupInception, mintedBy, redeemersOf)
 import Cardano.KERI.Deployment.RegistryDeploySpec (
+    Chain (..),
     Faults (..),
     noFaults,
+    walletAddress,
  )
-import Cardano.KERI.Deployment.TransactionRuntime (transactionId)
+import Cardano.KERI.Deployment.TransactionRuntime (renderTransactionId, transactionId)
+import Cardano.Ledger.Alonzo.Plutus.Evaluate (TransactionScriptFailure (UnknownTxIn))
 import Cardano.Ledger.Api.Tx (bodyTxL)
-import Cardano.Ledger.Api.Tx.Body (inputsTxBodyL, outputsTxBodyL)
-import Cardano.Ledger.Api.Tx.Out (coinTxOutL)
+import Cardano.Ledger.Api.Tx.Body (inputsTxBodyL, outputsTxBodyL, referenceInputsTxBodyL)
+import Cardano.Ledger.Api.Tx.Out (addrTxOutL, coinTxOutL)
 import Cardano.Ledger.BaseTypes (TxIx (..))
 import Cardano.Ledger.Coin (Coin (..))
-import Cardano.Ledger.TxIn (TxIn (..))
+import Cardano.Ledger.Hashes (unsafeMakeSafeHash)
+import Cardano.Ledger.Plutus.ExUnits (ExUnits (..))
+import Cardano.Ledger.TxIn (TxId (..), TxIn (..))
 import Cardano.Node.Client.N2C.Types (ConnectionLost (..))
 import Cardano.Node.Client.Provider (SlotNo (..))
 import Control.Exception (AsyncException (..), toException, try)
-import Control.Monad (forM_)
+import Control.Monad (forM_, void)
 import Data.ByteString qualified as BS
 import Data.Foldable (toList)
 import Data.IORef (modifyIORef', newIORef, readIORef)
 import Data.List (isInfixOf)
 import Data.Map.Strict qualified as Map
+import Data.Maybe (fromJust)
+import Data.Text qualified as T
+import Data.Word (Word64)
 import Lens.Micro ((^.))
 import Test.Hspec
 
@@ -269,9 +281,11 @@ spec = describe "#351 booking a registration" $ around_ withinOneMinute $ do
             -- evaluation: the node names a failing purpose
             world1 <- newWorld 1_000
             base1 <- submissionsMade world1
+            -- the premint is evaluated too: the node answers nothing to the second evaluation, the booking's
+            firstEvaluation <- chainEvaluations <$> readIORef (worldChain world1)
             outcome1 <-
                 registerRegistration
-                    (runtimeOf noFaults{distortEvaluation = \_ _ -> Map.empty} world1)
+                    (runtimeOf noFaults{distortEvaluation = \n answer -> if n == firstEvaluation + 1 then Map.empty else answer} world1)
                     (\_ -> pure ())
                     (registerRequestOf world1 export)
             case outcome1 of
@@ -284,3 +298,147 @@ spec = describe "#351 booking a registration" $ around_ withinOneMinute $ do
                 `shouldBe` [ "the command, before any transaction"
                            , "the node's evaluation of the transaction"
                            ]
+
+    describe "#706 an event over 1,024 bytes" $ do
+        let certificateOf tx = TxIn (transactionId tx) (TxIx 0)
+            unitsOf tx = [units | (_, units) <- Map.elems (redeemersOf tx)]
+            lastFour transactions = drop (length transactions - 4) transactions
+        it "settles one certificate per chunk, then the premint that reads them, then the booking" $ do
+            world <- newJointWorld 1 1_000
+            export <- groupInception
+            chunks <- chunksOf export
+            sentBefore <- submissionsMade world
+            (outcome, seen) <- booked world (registerRequestOf world export)
+            result <- either (fail . show) pure outcome
+            submissionsMade world >>= (`shouldBe` (sentBefore + 4))
+            transactions <- accepted world
+            case lastFour transactions of
+                [certificate0, certificate1, premint, booking] -> do
+                    -- each certificate transaction mints the one token its chunk is named by
+                    let registry = deployedIdentity (worldDeployed world)
+                    forM_ (zip3 [0 :: Word64 ..] chunks [certificate0, certificate1]) $ \(index, chunk, tx) ->
+                        map (\(_, name, quantity) -> (name, quantity)) (mintedBy tx)
+                            `shouldBe` [(chunkCertificateName index chunk (chunkValue index chunk), 1)]
+                    -- the premint reads both by reference and the booking spends the proof the premint made
+                    toList (premint ^. bodyTxL . referenceInputsTxBodyL) `shouldMatchList` map certificateOf [certificate0, certificate1]
+                    toList (booking ^. bodyTxL . inputsTxBodyL) `shouldSatisfy` elem (certificateOf premint)
+                    registeredPremint result `shouldBe` transactionId premint
+                    registeredTransaction result `shouldBe` transactionId booking
+                    riCheckpointValidator registry `shouldSatisfy` (not . BS.null)
+                    -- reported in the order it happened
+                    [ (settledChunk c, settledTransaction c, settledOutput c)
+                      | CertificateSettled c <- map snd seen
+                      ]
+                        `shouldBe` [ (0, transactionId certificate0, certificateOf certificate0)
+                                   , (1, transactionId certificate1, certificateOf certificate1)
+                                   ]
+                    case map snd seen of
+                        CertificateSettled _ : CertificateSettled _ : PremintSettledForBooking{eventTransaction = premintId} : _ ->
+                            premintId `shouldBe` transactionId premint
+                        other -> expectationFailure ("the events are not certificates, certificates, premint: " <> show other)
+                other -> expectationFailure ("not four transactions: " <> show (length other))
+        it "keeps each certificate with the registering wallet, and leaves them out of what funds the later transactions" $ do
+            world <- newJointWorld 1 1_000
+            export <- groupInception
+            _ <- booked world (registerRequestOf world export)
+            transactions <- accepted world
+            case lastFour transactions of
+                [certificate0, certificate1, premint, booking] -> do
+                    forM_ [certificate0, certificate1] $ \tx ->
+                        (firstOutputOf tx ^. addrTxOutL) `shouldBe` walletAddress
+                    -- the premint and the booking pay their fees from other outputs: neither spends a certificate
+                    forM_ [premint, booking] $ \tx ->
+                        toList (tx ^. bodyTxL . inputsTxBodyL) `shouldSatisfy` all (`notElem` map certificateOf [certificate0, certificate1])
+                other -> expectationFailure ("not four transactions: " <> show (length other))
+        it "declares the premint at the units its evaluation measured, with the margin, for one chunk and for two" $ do
+            forM_ [("one chunk" :: String, loadExport "kli-export-2-of-5.cesr"), ("two chunks", groupInception)] $ \(label, getExport) -> do
+                world <- newJointWorld 1 1_000
+                export <- getExport
+                _ <- booked world (registerRequestOf world export)
+                transactions <- accepted world
+                -- the node's answer in the test world is 1,000,000 memory and 400,000,000 steps for every purpose
+                let premint = last (init transactions)
+                (label, unitsOf premint) `shouldBe` (label, [ExUnits 1_100_000 440_000_000])
+        it "an event of one chunk settles no certificate" $ do
+            world <- newJointWorld 1 1_000
+            export <- loadExport "kli-export-2-of-5.cesr"
+            sentBefore <- submissionsMade world
+            (outcome, seen) <- booked world (registerRequestOf world export)
+            void (either (fail . show) pure outcome)
+            submissionsMade world >>= (`shouldBe` (sentBefore + 2))
+            [c | CertificateSettled c <- map snd seen] `shouldBe` []
+        it "names the certificates and the premint it spent when the booking is refused for its units" $ do
+            world <- newJointWorld 1 1_000
+            export <- groupInception
+            first' <- chainEvaluations <$> readIORef (worldChain world)
+            -- the node's evaluations are, in order, the two certificates, the premint and the booking
+            let refuseBooking n answer = if n == first' + 3 then Map.empty else answer
+            outcome <-
+                registerRegistration
+                    (runtimeOf noFaults{distortEvaluation = refuseBooking} world)
+                    (\_ -> pure ())
+                    (registerRequestOf world export)
+            transactions <- accepted world
+            case (outcome, lastThree transactions) of
+                (Left failure@(RegisterAfterCertificates certificates (RegisterAfterPremint _ _ inner)), [certificate0, certificate1, premint]) -> do
+                    submitBoundary inner `shouldBe` NodeEvaluation
+                    map settledTransaction certificates `shouldBe` map transactionId [certificate0, certificate1]
+                    let rendered = unlines (renderRegisterFailure failure)
+                    forM_ (map transactionId [certificate0, certificate1, premint]) $ \txId ->
+                        T.unpack (renderTransactionId txId) `isInfixOf` rendered `shouldBe` True
+                    "certificate" `isInfixOf` rendered `shouldBe` True
+                    "nothing was spent" `isInfixOf` rendered `shouldBe` False
+                other -> expectationFailure ("not a refusal after the certificates and the premint: " <> show other)
+    describe "#706 an evaluation that refuses a transaction of the registration names that transaction" $ do
+        it "names the certificate and its chunk, never the premint, when the units the node measured for it are over the limit" $ do
+            world <- newJointWorld 1 1_000
+            export <- groupInception
+            first' <- chainEvaluations <$> readIORef (worldChain world)
+            -- the node measures, for the second certificate, far more than a transaction may declare: the builder's own budget check refuses it
+            let overTheLimit n answer = if n == first' + 1 then Map.map (const (Right (ExUnits 90_000_000 90_000_000_000))) answer else answer
+            sent0 <- submissionsMade world
+            outcome <-
+                registerRegistration
+                    (runtimeOf noFaults{distortEvaluation = overTheLimit} world)
+                    (\_ -> pure ())
+                    (registerRequestOf world export)
+            case outcome of
+                Left failure@(RegisterAfterCertificates [_] (RegisterStepStopped (CertificateStep 1) (BudgetExceeded _ _))) -> do
+                    let text = unlines (renderRegisterFailure failure)
+                    text `shouldSatisfy` ("the certificate of chunk 1 was not submitted" `isInfixOf`)
+                    text `shouldSatisfy` (not . ("premint" `isInfixOf`))
+                    text `shouldSatisfy` ("budget-exceeded" `isInfixOf`)
+                other -> expectationFailure ("not a budget refusal of the second certificate: " <> show other)
+            -- the first certificate settled and the second was never submitted
+            submissionsMade world >>= (`shouldBe` (sent0 + 1))
+        -- the node's evaluations of a group registration are, in order: the certificate of chunk 0, of chunk 1, the premint, the booking
+        let missing = TxIn (TxId (unsafeMakeSafeHash (fromJust (hashFromBytes (BS.replicate 32 0xee))))) (TxIx 0)
+            refusedAt position = do
+                world <- newJointWorld 1 1_000
+                export <- groupInception
+                first' <- chainEvaluations <$> readIORef (worldChain world)
+                outcome <-
+                    registerRegistration
+                        (runtimeOf noFaults{distortEvaluation = \n answer -> if n == first' + position then Map.map (const (Left (UnknownTxIn missing))) answer else answer} world)
+                        (\_ -> pure ())
+                        (registerRequestOf world export)
+                case outcome of
+                    Left failure -> pure (failure, unlines (renderRegisterFailure failure))
+                    other -> fail ("not refused: " <> show other)
+            names =
+                [ ("the certificate of chunk 0", 0)
+                , ("the certificate of chunk 1", 1)
+                , ("the premint of the hash proof", 2)
+                , ("the booking", 3)
+                ]
+        forM_ names $ \(name, position) ->
+            it ("says " <> name <> ", and no other, when that evaluation is refused") $ do
+                (_, text) <- refusedAt position
+                text `shouldSatisfy` (("the local evaluation refused " <> name) `isInfixOf`)
+                forM_ [other | (other, _) <- names, other /= name] $ \other ->
+                    text `shouldSatisfy` (not . (("the local evaluation refused " <> other) `isInfixOf`))
+  where
+    lastThree transactions = drop (length transactions - 3) transactions
+    firstOutputOf tx = case toList (tx ^. bodyTxL . outputsTxBodyL) of
+        out : _ -> out
+        [] -> error "a transaction without outputs"

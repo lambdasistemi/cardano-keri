@@ -1,0 +1,166 @@
+{
+ "schema": "cardano-keri.witness-board.story",
+ "version": 1,
+ "id": 8,
+ "slug": "enter-once-update-existing",
+ "title": "A witness on the board cannot enter again; an absent witness cannot be updated",
+ "goal": "Entering is for new keys and updating is for keys already on the board.",
+ "evidence": [
+  {
+   "key": "392adf92d453adf19c599f8658d8611634ca690283b828c9e0b1377d2db2f992",
+   "record": {
+    "eid": "BDkq35LUU63xnFmfhljYYRY0ymkCg7goyeCxN30tsvmS",
+    "scheme": "http",
+    "url": "http://65.21.253.212:5623/",
+    "dt": "2022-12-09T17:16:03.116204+00:00",
+    "signature": "0BDxnZ4yuEn6OFD6h45aeXnOfvm8rbhT7ITfumIhMARDssPAjFENVzgP-IdjzSgydHhqinEnKDtJrDYkptu-Q2EA"
+   }
+  },
+  {
+   "key": "392adf92d453adf19c599f8658d8611634ca690283b828c9e0b1377d2db2f992",
+   "record": {
+    "eid": "BDkq35LUU63xnFmfhljYYRY0ymkCg7goyeCxN30tsvmS",
+    "scheme": "http",
+    "url": "http://65.21.253.212:5623/",
+    "dt": "2024-02-20T22:12:54.737917+00:00",
+    "signature": "0BAywXqhRz_KRDCC-By31zUp54dcGEAuAkDDxSkaiCCXnsSTGrkeZXmG-3XQWdOBRtiWUvWrhCFTrx4sx_SNpEUC"
+   }
+  },
+  {
+   "key": "b9af2d2b759834a1592ebb68934fe20055061b4e737604bbc4b2b6a552b327f0",
+   "record": {
+    "eid": "BLmvLSt1mDShWS67aJNP4gBVBhtOc3YEu8SytqVSsyfw",
+    "scheme": "http",
+    "url": "http://8.210.213.186:5623/",
+    "dt": "2024-02-20T22:12:54.705478+00:00",
+    "signature": "0BCiWoC2N9Ul2vz38gDzuaCFV1JQ4dPzRMKZLS4bVGl4M9j65Td-AtN7LErCVs9VzqgIvx5--mofxowBDLZp7XgK"
+   }
+  }
+ ],
+ "steps": [
+  {
+   "note": "enters",
+   "action": {
+    "kind": "enter",
+    "key": "392adf92d453adf19c599f8658d8611634ca690283b828c9e0b1377d2db2f992",
+    "record": {
+     "eid": "BDkq35LUU63xnFmfhljYYRY0ymkCg7goyeCxN30tsvmS",
+     "scheme": "http",
+     "url": "http://65.21.253.212:5623/",
+     "dt": "2022-12-09T17:16:03.116204+00:00",
+     "signature": "0BDxnZ4yuEn6OFD6h45aeXnOfvm8rbhT7ITfumIhMARDssPAjFENVzgP-IdjzSgydHhqinEnKDtJrDYkptu-Q2EA"
+    }
+   },
+   "expect": {
+    "ok": true
+   }
+  },
+  {
+   "note": "enters again with a newer record",
+   "action": {
+    "kind": "enter",
+    "key": "392adf92d453adf19c599f8658d8611634ca690283b828c9e0b1377d2db2f992",
+    "record": {
+     "eid": "BDkq35LUU63xnFmfhljYYRY0ymkCg7goyeCxN30tsvmS",
+     "scheme": "http",
+     "url": "http://65.21.253.212:5623/",
+     "dt": "2024-02-20T22:12:54.737917+00:00",
+     "signature": "0BAywXqhRz_KRDCC-By31zUp54dcGEAuAkDDxSkaiCCXnsSTGrkeZXmG-3XQWdOBRtiWUvWrhCFTrx4sx_SNpEUC"
+    }
+   },
+   "expect": {
+    "refused": "already on board"
+   }
+  },
+  {
+   "note": "another witness that never entered is updated",
+   "action": {
+    "kind": "update",
+    "key": "b9af2d2b759834a1592ebb68934fe20055061b4e737604bbc4b2b6a552b327f0",
+    "record": {
+     "eid": "BLmvLSt1mDShWS67aJNP4gBVBhtOc3YEu8SytqVSsyfw",
+     "scheme": "http",
+     "url": "http://8.210.213.186:5623/",
+     "dt": "2024-02-20T22:12:54.705478+00:00",
+     "signature": "0BCiWoC2N9Ul2vz38gDzuaCFV1JQ4dPzRMKZLS4bVGl4M9j65Td-AtN7LErCVs9VzqgIvx5--mofxowBDLZp7XgK"
+    }
+   },
+   "expect": {
+    "refused": "not on board"
+   }
+  }
+ ],
+ "forks": [
+  {
+   "id": "update-instead",
+   "at": 1,
+   "title": "The witness updates instead",
+   "steps": [
+    {
+     "note": "updates",
+     "action": {
+      "kind": "update",
+      "key": "392adf92d453adf19c599f8658d8611634ca690283b828c9e0b1377d2db2f992",
+      "record": {
+       "eid": "BDkq35LUU63xnFmfhljYYRY0ymkCg7goyeCxN30tsvmS",
+       "scheme": "http",
+       "url": "http://65.21.253.212:5623/",
+       "dt": "2024-02-20T22:12:54.737917+00:00",
+       "signature": "0BAywXqhRz_KRDCC-By31zUp54dcGEAuAkDDxSkaiCCXnsSTGrkeZXmG-3XQWdOBRtiWUvWrhCFTrx4sx_SNpEUC"
+      }
+     },
+     "expect": {
+      "ok": true
+     }
+    }
+   ]
+  },
+  {
+   "id": "update-unsigned",
+   "at": 1,
+   "title": "An update nobody signed",
+   "steps": [
+    {
+     "note": "an update with a later date that no key signed",
+     "action": {
+      "kind": "update",
+      "key": "392adf92d453adf19c599f8658d8611634ca690283b828c9e0b1377d2db2f992",
+      "record": {
+       "eid": "BDkq35LUU63xnFmfhljYYRY0ymkCg7goyeCxN30tsvmS",
+       "scheme": "http",
+       "url": "http://65.21.253.212:5623/",
+       "dt": "2026-01-01T00:00:00.000000+00:00",
+       "signature": "constructed signature 11"
+      }
+     },
+     "expect": {
+      "refused": "signature does not verify"
+     }
+    }
+   ]
+  }
+ ],
+ "clauses": [
+  {
+   "id": "enter-once-update-existing.enter-twice-refused",
+   "text": "A key on the board cannot enter again.",
+   "tie": {
+    "theorem": "enter_on_board_refused"
+   }
+  },
+  {
+   "id": "enter-once-update-existing.update-absent-refused",
+   "text": "A key not on the board cannot be updated.",
+   "tie": {
+    "theorem": "update_off_board_refused"
+   }
+  },
+  {
+   "id": "enter-once-update-existing.one-entry-per-key",
+   "text": "The board never lists a key twice.",
+   "tie": {
+    "theorem": "reachable_board_has_one_entry_per_key"
+   }
+  }
+ ]
+}

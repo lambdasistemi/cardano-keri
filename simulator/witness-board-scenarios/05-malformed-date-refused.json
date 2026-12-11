@@ -1,0 +1,271 @@
+{
+ "schema": "cardano-keri.witness-board.story",
+ "version": 1,
+ "id": 5,
+ "slug": "malformed-date-refused",
+ "title": "A record with a malformed date is refused",
+ "goal": "Only the date form the protocol shows is accepted; every other text is refused before it can be compared.",
+ "evidence": [
+  {
+   "key": "392adf92d453adf19c599f8658d8611634ca690283b828c9e0b1377d2db2f992",
+   "record": {
+    "eid": "BDkq35LUU63xnFmfhljYYRY0ymkCg7goyeCxN30tsvmS",
+    "scheme": "http",
+    "url": "http://65.21.253.212:5623/",
+    "dt": "2025-10-27T09:46:05.777553+00:00",
+    "signature": "0BDPYu8knrUVUBWwAg1VY0z7hcKZZ9KE7V1ZJD4b3vlfckXffBxJVpc8glE7cv0JGybWe-ApZA-k_0LLPAcJeWoO"
+   }
+  },
+  {
+   "key": "392adf92d453adf19c599f8658d8611634ca690283b828c9e0b1377d2db2f992",
+   "record": {
+    "eid": "BDkq35LUU63xnFmfhljYYRY0ymkCg7goyeCxN30tsvmS",
+    "scheme": "http",
+    "url": "http://65.21.253.212:5623/",
+    "dt": "2025-10-27T09:46:05.777553Z",
+    "signature": "constructed signature 3"
+   }
+  }
+ ],
+ "steps": [
+  {
+   "note": "the date ends in Z",
+   "action": {
+    "kind": "enter",
+    "key": "392adf92d453adf19c599f8658d8611634ca690283b828c9e0b1377d2db2f992",
+    "record": {
+     "eid": "BDkq35LUU63xnFmfhljYYRY0ymkCg7goyeCxN30tsvmS",
+     "scheme": "http",
+     "url": "http://65.21.253.212:5623/",
+     "dt": "2025-10-27T09:46:05.777553Z",
+     "signature": "constructed signature 3"
+    }
+   },
+   "expect": {
+    "refused": "malformed date"
+   }
+  },
+  {
+   "note": "the well-formed record enters",
+   "action": {
+    "kind": "enter",
+    "key": "392adf92d453adf19c599f8658d8611634ca690283b828c9e0b1377d2db2f992",
+    "record": {
+     "eid": "BDkq35LUU63xnFmfhljYYRY0ymkCg7goyeCxN30tsvmS",
+     "scheme": "http",
+     "url": "http://65.21.253.212:5623/",
+     "dt": "2025-10-27T09:46:05.777553+00:00",
+     "signature": "0BDPYu8knrUVUBWwAg1VY0z7hcKZZ9KE7V1ZJD4b3vlfckXffBxJVpc8glE7cv0JGybWe-ApZA-k_0LLPAcJeWoO"
+    }
+   },
+   "expect": {
+    "ok": true
+   }
+  }
+ ],
+ "forks": [
+  {
+   "id": "lower-case-t",
+   "at": 0,
+   "title": "a lower-case t",
+   "steps": [
+    {
+     "note": "the date has a lower-case t",
+     "action": {
+      "kind": "enter",
+      "key": "392adf92d453adf19c599f8658d8611634ca690283b828c9e0b1377d2db2f992",
+      "record": {
+       "eid": "BDkq35LUU63xnFmfhljYYRY0ymkCg7goyeCxN30tsvmS",
+       "scheme": "http",
+       "url": "http://65.21.253.212:5623/",
+       "dt": "2025-10-27t09:46:05.777553+00:00",
+       "signature": "constructed signature 4"
+      }
+     },
+     "expect": {
+      "refused": "malformed date"
+     }
+    }
+   ],
+   "evidence": [
+    {
+     "key": "392adf92d453adf19c599f8658d8611634ca690283b828c9e0b1377d2db2f992",
+     "record": {
+      "eid": "BDkq35LUU63xnFmfhljYYRY0ymkCg7goyeCxN30tsvmS",
+      "scheme": "http",
+      "url": "http://65.21.253.212:5623/",
+      "dt": "2025-10-27t09:46:05.777553+00:00",
+      "signature": "constructed signature 4"
+     }
+    }
+   ]
+  },
+  {
+   "id": "five-fraction-digits",
+   "at": 0,
+   "title": "five fraction digits",
+   "steps": [
+    {
+     "note": "the date has five fraction digits",
+     "action": {
+      "kind": "enter",
+      "key": "392adf92d453adf19c599f8658d8611634ca690283b828c9e0b1377d2db2f992",
+      "record": {
+       "eid": "BDkq35LUU63xnFmfhljYYRY0ymkCg7goyeCxN30tsvmS",
+       "scheme": "http",
+       "url": "http://65.21.253.212:5623/",
+       "dt": "2025-10-27T09:46:05.77755+00:00",
+       "signature": "constructed signature 5"
+      }
+     },
+     "expect": {
+      "refused": "malformed date"
+     }
+    }
+   ],
+   "evidence": [
+    {
+     "key": "392adf92d453adf19c599f8658d8611634ca690283b828c9e0b1377d2db2f992",
+     "record": {
+      "eid": "BDkq35LUU63xnFmfhljYYRY0ymkCg7goyeCxN30tsvmS",
+      "scheme": "http",
+      "url": "http://65.21.253.212:5623/",
+      "dt": "2025-10-27T09:46:05.77755+00:00",
+      "signature": "constructed signature 5"
+     }
+    }
+   ]
+  },
+  {
+   "id": "month-13",
+   "at": 0,
+   "title": "month 13",
+   "steps": [
+    {
+     "note": "the date has month 13",
+     "action": {
+      "kind": "enter",
+      "key": "392adf92d453adf19c599f8658d8611634ca690283b828c9e0b1377d2db2f992",
+      "record": {
+       "eid": "BDkq35LUU63xnFmfhljYYRY0ymkCg7goyeCxN30tsvmS",
+       "scheme": "http",
+       "url": "http://65.21.253.212:5623/",
+       "dt": "2025-13-27T09:46:05.777553+00:00",
+       "signature": "constructed signature 6"
+      }
+     },
+     "expect": {
+      "refused": "malformed date"
+     }
+    }
+   ],
+   "evidence": [
+    {
+     "key": "392adf92d453adf19c599f8658d8611634ca690283b828c9e0b1377d2db2f992",
+     "record": {
+      "eid": "BDkq35LUU63xnFmfhljYYRY0ymkCg7goyeCxN30tsvmS",
+      "scheme": "http",
+      "url": "http://65.21.253.212:5623/",
+      "dt": "2025-13-27T09:46:05.777553+00:00",
+      "signature": "constructed signature 6"
+     }
+    }
+   ]
+  },
+  {
+   "id": "thirtieth-of-february",
+   "at": 0,
+   "title": "the 30th of February",
+   "steps": [
+    {
+     "note": "the date has the 30th of February",
+     "action": {
+      "kind": "enter",
+      "key": "392adf92d453adf19c599f8658d8611634ca690283b828c9e0b1377d2db2f992",
+      "record": {
+       "eid": "BDkq35LUU63xnFmfhljYYRY0ymkCg7goyeCxN30tsvmS",
+       "scheme": "http",
+       "url": "http://65.21.253.212:5623/",
+       "dt": "2025-02-30T09:46:05.777553+00:00",
+       "signature": "constructed signature 7"
+      }
+     },
+     "expect": {
+      "refused": "malformed date"
+     }
+    }
+   ],
+   "evidence": [
+    {
+     "key": "392adf92d453adf19c599f8658d8611634ca690283b828c9e0b1377d2db2f992",
+     "record": {
+      "eid": "BDkq35LUU63xnFmfhljYYRY0ymkCg7goyeCxN30tsvmS",
+      "scheme": "http",
+      "url": "http://65.21.253.212:5623/",
+      "dt": "2025-02-30T09:46:05.777553+00:00",
+      "signature": "constructed signature 7"
+     }
+    }
+   ]
+  },
+  {
+   "id": "leap-second",
+   "at": 0,
+   "title": "second 60",
+   "steps": [
+    {
+     "note": "the date has second 60",
+     "action": {
+      "kind": "enter",
+      "key": "392adf92d453adf19c599f8658d8611634ca690283b828c9e0b1377d2db2f992",
+      "record": {
+       "eid": "BDkq35LUU63xnFmfhljYYRY0ymkCg7goyeCxN30tsvmS",
+       "scheme": "http",
+       "url": "http://65.21.253.212:5623/",
+       "dt": "2025-10-27T09:46:60.777553+00:00",
+       "signature": "constructed signature 8"
+      }
+     },
+     "expect": {
+      "refused": "malformed date"
+     }
+    }
+   ],
+   "evidence": [
+    {
+     "key": "392adf92d453adf19c599f8658d8611634ca690283b828c9e0b1377d2db2f992",
+     "record": {
+      "eid": "BDkq35LUU63xnFmfhljYYRY0ymkCg7goyeCxN30tsvmS",
+      "scheme": "http",
+      "url": "http://65.21.253.212:5623/",
+      "dt": "2025-10-27T09:46:60.777553+00:00",
+      "signature": "constructed signature 8"
+     }
+    }
+   ]
+  }
+ ],
+ "clauses": [
+  {
+   "id": "malformed-date-refused.date-refused",
+   "text": "A date outside the accepted form is refused.",
+   "tie": {
+    "theorem": "enter_with_malformed_date_refused"
+   }
+  },
+  {
+   "id": "malformed-date-refused.refusal-name",
+   "text": "The refusal is named malformed date.",
+   "tie": {
+    "refusal": "malformed date"
+   }
+  },
+  {
+   "id": "malformed-date-refused.other-forms",
+   "text": "Z, lower case, other fraction lengths and leap seconds have no parse.",
+   "tie": {
+    "theorem": "every_other_form_is_malformed"
+   }
+  }
+ ]
+}

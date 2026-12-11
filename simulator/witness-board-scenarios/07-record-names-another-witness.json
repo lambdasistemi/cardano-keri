@@ -1,0 +1,98 @@
+{
+ "schema": "cardano-keri.witness-board.story",
+ "version": 1,
+ "id": 7,
+ "slug": "record-names-another-witness",
+ "title": "A record that names another witness is refused",
+ "goal": "The record signed by a key must describe that key: its identifier is the entry key identifier.",
+ "evidence": [
+  {
+   "key": "392adf92d453adf19c599f8658d8611634ca690283b828c9e0b1377d2db2f992",
+   "record": {
+    "eid": "BLmvLSt1mDShWS67aJNP4gBVBhtOc3YEu8SytqVSsyfw",
+    "scheme": "http",
+    "url": "http://65.21.253.212:5623/",
+    "dt": "2025-10-27T09:46:05.777553+00:00",
+    "signature": "constructed signature 10"
+   }
+  },
+  {
+   "key": "392adf92d453adf19c599f8658d8611634ca690283b828c9e0b1377d2db2f992",
+   "record": {
+    "eid": "BDkq35LUU63xnFmfhljYYRY0ymkCg7goyeCxN30tsvmS",
+    "scheme": "http",
+    "url": "http://65.21.253.212:5623/",
+    "dt": "2025-10-27T09:46:05.777553+00:00",
+    "signature": "0BDPYu8knrUVUBWwAg1VY0z7hcKZZ9KE7V1ZJD4b3vlfckXffBxJVpc8glE7cv0JGybWe-ApZA-k_0LLPAcJeWoO"
+   }
+  }
+ ],
+ "steps": [
+  {
+   "note": "a record signed by this key but naming another witness",
+   "action": {
+    "kind": "enter",
+    "key": "392adf92d453adf19c599f8658d8611634ca690283b828c9e0b1377d2db2f992",
+    "record": {
+     "eid": "BLmvLSt1mDShWS67aJNP4gBVBhtOc3YEu8SytqVSsyfw",
+     "scheme": "http",
+     "url": "http://65.21.253.212:5623/",
+     "dt": "2025-10-27T09:46:05.777553+00:00",
+     "signature": "constructed signature 10"
+    }
+   },
+   "expect": {
+    "refused": "names another witness"
+   }
+  }
+ ],
+ "forks": [
+  {
+   "id": "names-itself",
+   "at": 0,
+   "title": "The record names its own witness",
+   "steps": [
+    {
+     "note": "the record names the witness that signed it",
+     "action": {
+      "kind": "enter",
+      "key": "392adf92d453adf19c599f8658d8611634ca690283b828c9e0b1377d2db2f992",
+      "record": {
+       "eid": "BDkq35LUU63xnFmfhljYYRY0ymkCg7goyeCxN30tsvmS",
+       "scheme": "http",
+       "url": "http://65.21.253.212:5623/",
+       "dt": "2025-10-27T09:46:05.777553+00:00",
+       "signature": "0BDPYu8knrUVUBWwAg1VY0z7hcKZZ9KE7V1ZJD4b3vlfckXffBxJVpc8glE7cv0JGybWe-ApZA-k_0LLPAcJeWoO"
+      }
+     },
+     "expect": {
+      "ok": true
+     }
+    }
+   ]
+  }
+ ],
+ "clauses": [
+  {
+   "id": "record-names-another-witness.other-witness-refused",
+   "text": "A record naming another identifier is refused.",
+   "tie": {
+    "theorem": "enter_naming_another_witness_refused"
+   }
+  },
+  {
+   "id": "record-names-another-witness.refusal-name",
+   "text": "The refusal is named names another witness.",
+   "tie": {
+    "refusal": "names another witness"
+   }
+  },
+  {
+   "id": "record-names-another-witness.entries-describe-witness",
+   "text": "Every entry names its own key.",
+   "tie": {
+    "theorem": "reachable_entry_describes_its_witness"
+   }
+  }
+ ]
+}

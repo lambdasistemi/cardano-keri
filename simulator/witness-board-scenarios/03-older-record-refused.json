@@ -1,0 +1,176 @@
+{
+ "schema": "cardano-keri.witness-board.story",
+ "version": 1,
+ "id": 3,
+ "slug": "older-record-refused",
+ "title": "An older record is refused",
+ "goal": "After the witness has updated, whoever holds an older signed record cannot put it back.",
+ "evidence": [
+  {
+   "key": "392adf92d453adf19c599f8658d8611634ca690283b828c9e0b1377d2db2f992",
+   "record": {
+    "eid": "BDkq35LUU63xnFmfhljYYRY0ymkCg7goyeCxN30tsvmS",
+    "scheme": "http",
+    "url": "http://65.21.253.212:5623/",
+    "dt": "2022-12-09T17:16:03.116204+00:00",
+    "signature": "0BDxnZ4yuEn6OFD6h45aeXnOfvm8rbhT7ITfumIhMARDssPAjFENVzgP-IdjzSgydHhqinEnKDtJrDYkptu-Q2EA"
+   }
+  },
+  {
+   "key": "392adf92d453adf19c599f8658d8611634ca690283b828c9e0b1377d2db2f992",
+   "record": {
+    "eid": "BDkq35LUU63xnFmfhljYYRY0ymkCg7goyeCxN30tsvmS",
+    "scheme": "http",
+    "url": "http://65.21.253.212:5623/",
+    "dt": "2024-02-20T22:12:54.737917+00:00",
+    "signature": "0BAywXqhRz_KRDCC-By31zUp54dcGEAuAkDDxSkaiCCXnsSTGrkeZXmG-3XQWdOBRtiWUvWrhCFTrx4sx_SNpEUC"
+   }
+  },
+  {
+   "key": "392adf92d453adf19c599f8658d8611634ca690283b828c9e0b1377d2db2f992",
+   "record": {
+    "eid": "BDkq35LUU63xnFmfhljYYRY0ymkCg7goyeCxN30tsvmS",
+    "scheme": "http",
+    "url": "http://65.21.253.212:5623/",
+    "dt": "2025-10-27T09:46:05.777553+00:00",
+    "signature": "0BDPYu8knrUVUBWwAg1VY0z7hcKZZ9KE7V1ZJD4b3vlfckXffBxJVpc8glE7cv0JGybWe-ApZA-k_0LLPAcJeWoO"
+   }
+  },
+  {
+   "key": "392adf92d453adf19c599f8658d8611634ca690283b828c9e0b1377d2db2f992",
+   "record": {
+    "eid": "BDkq35LUU63xnFmfhljYYRY0ymkCg7goyeCxN30tsvmS",
+    "scheme": "http",
+    "url": "http://65.21.253.212:5623/",
+    "dt": "2026-12-11T07:23:21.418771+00:00",
+    "signature": "0BDogpyYRG-mp0NUfTsGllUkriTZ184DaArSAmLhm3uR-neoiBrA6hfcU9LAqbWLOoQHfHlxS_Vtfcdrdp2enf8G"
+   }
+  }
+ ],
+ "steps": [
+  {
+   "note": "enters with the oldest record",
+   "action": {
+    "kind": "enter",
+    "key": "392adf92d453adf19c599f8658d8611634ca690283b828c9e0b1377d2db2f992",
+    "record": {
+     "eid": "BDkq35LUU63xnFmfhljYYRY0ymkCg7goyeCxN30tsvmS",
+     "scheme": "http",
+     "url": "http://65.21.253.212:5623/",
+     "dt": "2022-12-09T17:16:03.116204+00:00",
+     "signature": "0BDxnZ4yuEn6OFD6h45aeXnOfvm8rbhT7ITfumIhMARDssPAjFENVzgP-IdjzSgydHhqinEnKDtJrDYkptu-Q2EA"
+    }
+   },
+   "expect": {
+    "ok": true
+   }
+  },
+  {
+   "note": "updates (2025-10-27T09:46:05.777553+00:00)",
+   "action": {
+    "kind": "update",
+    "key": "392adf92d453adf19c599f8658d8611634ca690283b828c9e0b1377d2db2f992",
+    "record": {
+     "eid": "BDkq35LUU63xnFmfhljYYRY0ymkCg7goyeCxN30tsvmS",
+     "scheme": "http",
+     "url": "http://65.21.253.212:5623/",
+     "dt": "2025-10-27T09:46:05.777553+00:00",
+     "signature": "0BDPYu8knrUVUBWwAg1VY0z7hcKZZ9KE7V1ZJD4b3vlfckXffBxJVpc8glE7cv0JGybWe-ApZA-k_0LLPAcJeWoO"
+    }
+   },
+   "expect": {
+    "ok": true
+   }
+  },
+  {
+   "note": "the record of 2024-02-20T22:12:54.737917+00:00 is offered again",
+   "action": {
+    "kind": "update",
+    "key": "392adf92d453adf19c599f8658d8611634ca690283b828c9e0b1377d2db2f992",
+    "record": {
+     "eid": "BDkq35LUU63xnFmfhljYYRY0ymkCg7goyeCxN30tsvmS",
+     "scheme": "http",
+     "url": "http://65.21.253.212:5623/",
+     "dt": "2024-02-20T22:12:54.737917+00:00",
+     "signature": "0BAywXqhRz_KRDCC-By31zUp54dcGEAuAkDDxSkaiCCXnsSTGrkeZXmG-3XQWdOBRtiWUvWrhCFTrx4sx_SNpEUC"
+    }
+   },
+   "expect": {
+    "refused": "not newer"
+   }
+  }
+ ],
+ "forks": [
+  {
+   "id": "same-record-again",
+   "at": 2,
+   "title": "The record already on the board is offered again",
+   "steps": [
+    {
+     "note": "the same record is offered again",
+     "action": {
+      "kind": "update",
+      "key": "392adf92d453adf19c599f8658d8611634ca690283b828c9e0b1377d2db2f992",
+      "record": {
+       "eid": "BDkq35LUU63xnFmfhljYYRY0ymkCg7goyeCxN30tsvmS",
+       "scheme": "http",
+       "url": "http://65.21.253.212:5623/",
+       "dt": "2025-10-27T09:46:05.777553+00:00",
+       "signature": "0BDPYu8knrUVUBWwAg1VY0z7hcKZZ9KE7V1ZJD4b3vlfckXffBxJVpc8glE7cv0JGybWe-ApZA-k_0LLPAcJeWoO"
+      }
+     },
+     "expect": {
+      "refused": "not newer"
+     }
+    }
+   ]
+  },
+  {
+   "id": "oldest-record",
+   "at": 2,
+   "title": "The oldest record is offered",
+   "steps": [
+    {
+     "note": "the oldest record is offered",
+     "action": {
+      "kind": "update",
+      "key": "392adf92d453adf19c599f8658d8611634ca690283b828c9e0b1377d2db2f992",
+      "record": {
+       "eid": "BDkq35LUU63xnFmfhljYYRY0ymkCg7goyeCxN30tsvmS",
+       "scheme": "http",
+       "url": "http://65.21.253.212:5623/",
+       "dt": "2022-12-09T17:16:03.116204+00:00",
+       "signature": "0BDxnZ4yuEn6OFD6h45aeXnOfvm8rbhT7ITfumIhMARDssPAjFENVzgP-IdjzSgydHhqinEnKDtJrDYkptu-Q2EA"
+      }
+     },
+     "expect": {
+      "refused": "not newer"
+     }
+    }
+   ]
+  }
+ ],
+ "clauses": [
+  {
+   "id": "older-record-refused.older-instant-refused",
+   "text": "An earlier or equal instant is refused.",
+   "tie": {
+    "theorem": "older_or_same_instant_refused"
+   }
+  },
+  {
+   "id": "older-record-refused.refusal-name",
+   "text": "The refusal is named not newer.",
+   "tie": {
+    "refusal": "not newer"
+   }
+  },
+  {
+   "id": "older-record-refused.accepted-update-is-later",
+   "text": "The update that was accepted had a later instant.",
+   "tie": {
+    "theorem": "accepted_update_is_valid_and_later"
+   }
+  }
+ ]
+}

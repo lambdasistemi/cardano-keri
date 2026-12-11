@@ -89,6 +89,7 @@ nav:
   - Simulations:
       - The checkpoint: simulator/index.html
       - The registry: simulator/registry/index.html
+      - The witness board: simulator/board/index.html
   - Roadmap: roadmap.md
   - Identity on Cardano:
       - Presentation and PDF: identity-on-cardano/preview.md

@@ -1,0 +1,316 @@
+{
+ "note": "Location records decoded from replies seen on the network. A signature in a GLEIF Root or Cardano Foundation record is the observed Ed25519 signature; a preprod record carries a text flag because its signature was verified when decoded and is not kept.",
+ "gleifRoot": {
+  "BDkq35LUU63xnFmfhljYYRY0ymkCg7goyeCxN30tsvmS": [
+   {
+    "eid": "BDkq35LUU63xnFmfhljYYRY0ymkCg7goyeCxN30tsvmS",
+    "scheme": "http",
+    "url": "http://65.21.253.212:5623/",
+    "dt": "2022-12-09T17:16:03.116204+00:00",
+    "signature": "0BDxnZ4yuEn6OFD6h45aeXnOfvm8rbhT7ITfumIhMARDssPAjFENVzgP-IdjzSgydHhqinEnKDtJrDYkptu-Q2EA"
+   },
+   {
+    "eid": "BDkq35LUU63xnFmfhljYYRY0ymkCg7goyeCxN30tsvmS",
+    "scheme": "http",
+    "url": "http://65.21.253.212:5623/",
+    "dt": "2024-02-20T22:12:54.737917+00:00",
+    "signature": "0BAywXqhRz_KRDCC-By31zUp54dcGEAuAkDDxSkaiCCXnsSTGrkeZXmG-3XQWdOBRtiWUvWrhCFTrx4sx_SNpEUC"
+   },
+   {
+    "eid": "BDkq35LUU63xnFmfhljYYRY0ymkCg7goyeCxN30tsvmS",
+    "scheme": "http",
+    "url": "http://65.21.253.212:5623/",
+    "dt": "2025-10-27T09:46:05.777553+00:00",
+    "signature": "0BDPYu8knrUVUBWwAg1VY0z7hcKZZ9KE7V1ZJD4b3vlfckXffBxJVpc8glE7cv0JGybWe-ApZA-k_0LLPAcJeWoO"
+   },
+   {
+    "eid": "BDkq35LUU63xnFmfhljYYRY0ymkCg7goyeCxN30tsvmS",
+    "scheme": "http",
+    "url": "http://65.21.253.212:5623/",
+    "dt": "2026-12-11T07:23:21.418771+00:00",
+    "signature": "0BDogpyYRG-mp0NUfTsGllUkriTZ184DaArSAmLhm3uR-neoiBrA6hfcU9LAqbWLOoQHfHlxS_Vtfcdrdp2enf8G"
+   }
+  ],
+  "BLmvLSt1mDShWS67aJNP4gBVBhtOc3YEu8SytqVSsyfw": [
+   {
+    "eid": "BLmvLSt1mDShWS67aJNP4gBVBhtOc3YEu8SytqVSsyfw",
+    "scheme": "http",
+    "url": "http://8.210.213.186:5623/",
+    "dt": "2022-12-09T17:16:03.840660+00:00",
+    "signature": "0BA89E8BwW_bIBFjARZSYhTHKaj6Fc19aRXkKvPF-InxvrNEQ-Wy5CZYSjj1jBs6X-pZoK8AFP2dHvgMu6DzJt8G"
+   },
+   {
+    "eid": "BLmvLSt1mDShWS67aJNP4gBVBhtOc3YEu8SytqVSsyfw",
+    "scheme": "http",
+    "url": "http://8.210.213.186:5623/",
+    "dt": "2024-02-20T22:12:54.705478+00:00",
+    "signature": "0BCiWoC2N9Ul2vz38gDzuaCFV1JQ4dPzRMKZLS4bVGl4M9j65Td-AtN7LErCVs9VzqgIvx5--mofxowBDLZp7XgK"
+   },
+   {
+    "eid": "BLmvLSt1mDShWS67aJNP4gBVBhtOc3YEu8SytqVSsyfw",
+    "scheme": "http",
+    "url": "http://8.210.213.186:5623/",
+    "dt": "2026-12-11T07:23:23.126062+00:00",
+    "signature": "0BCpvxKl5zARoa81dfrh_ltwGork1R_A8T4M5f7PrOiCc-oaXow-3P5lIpa5dRTaUrnY1HGtrg19nENitLU8esUA"
+   }
+  ],
+  "BHxz8CDS_mNxAhAxQe1qxdEIzS625HoYgEMgqjZH_g2X": [
+   {
+    "eid": "BHxz8CDS_mNxAhAxQe1qxdEIzS625HoYgEMgqjZH_g2X",
+    "scheme": "http",
+    "url": "http://51.79.54.121:5623/",
+    "dt": "2022-12-09T17:16:03.223961+00:00",
+    "signature": "0BAd0MZFYsGSCmTAPM9CG2VSG1mGchJblpfagHiP-0jcxE-g1we25U4DvWWwbEaRfF_0GDJbVEpgtwq-6TKI5PUG"
+   },
+   {
+    "eid": "BHxz8CDS_mNxAhAxQe1qxdEIzS625HoYgEMgqjZH_g2X",
+    "scheme": "http",
+    "url": "http://51.79.54.121:5623/",
+    "dt": "2024-02-20T22:12:54.589965+00:00",
+    "signature": "0BBK8B5iBOb_LorcWu0AqJNwTy6kkiMp5ZB0Y8T4saRhLCvhkzmmDk1V_PmQVTYz0wQJWGJsEi7JzHwnPzcI1lsC"
+   },
+   {
+    "eid": "BHxz8CDS_mNxAhAxQe1qxdEIzS625HoYgEMgqjZH_g2X",
+    "scheme": "http",
+    "url": "http://51.79.54.121:5623/",
+    "dt": "2026-12-11T07:23:25.069304+00:00",
+    "signature": "0BCcZbpIT_UwyfxYOYxQdgrryWp9XoJj159Avd_nn2Nb0dSq3lb9DitVEWjDTok4SAcbkyr0IW1zQi4TijoTiZUM"
+   }
+  ],
+  "BGYJwPAzjyJgsipO7GY9ZsBTeoUJrdzjI2w_5N-Nl6gG": [
+   {
+    "eid": "BGYJwPAzjyJgsipO7GY9ZsBTeoUJrdzjI2w_5N-Nl6gG",
+    "scheme": "http",
+    "url": "http://102.37.159.99:5623/",
+    "dt": "2026-07-07T21:50:55.628532+00:00",
+    "signature": "0BA5BF3nwQt98BwZWcoJNggV8cK32ZGkB_XH8fO-59eHV9ZYB2KbuxjNqjobO-5mvGMI5wsWV1sL9eggmLmrvMMP"
+   },
+   {
+    "eid": "BGYJwPAzjyJgsipO7GY9ZsBTeoUJrdzjI2w_5N-Nl6gG",
+    "scheme": "http",
+    "url": "http://102.37.159.99:5623/",
+    "dt": "2026-12-11T07:23:26.759392+00:00",
+    "signature": "0BBZ7n6Wfgly4h6BzRP_uHQgGDLyWrG5F9gWFBPcTpuhJUxKVIqCsUVRYgM-JTuOpa1YmzEBn54mi1IfpIGFyEMF"
+   }
+  ],
+  "BFl6k3UznzmEVuMpBOtUUiR2RO2NZkR3mKrZkNRaZedo": [
+   {
+    "eid": "BFl6k3UznzmEVuMpBOtUUiR2RO2NZkR3mKrZkNRaZedo",
+    "scheme": "http",
+    "url": "http://54.233.109.129:5623/",
+    "dt": "2022-12-09T17:16:03.789223+00:00",
+    "signature": "0BC_0YgyeZJwN2Bi4ZO_M5Eao8Md4XWp8keY5trQdzpP4OVn1KcD39r88STLdhxV7i-qlq92tpTBKOrSCRJWkoEG"
+   },
+   {
+    "eid": "BFl6k3UznzmEVuMpBOtUUiR2RO2NZkR3mKrZkNRaZedo",
+    "scheme": "http",
+    "url": "http://54.233.109.129:5623/",
+    "dt": "2024-02-20T22:12:54.714062+00:00",
+    "signature": "0BCUB8fA_WZ5wfxtttkIp-vODDnbxnUPN6tIdJy70v97SkcgXTvG1uFXfr9hXtCBMoToWuhedsE0sDMjeDolygAP"
+   },
+   {
+    "eid": "BFl6k3UznzmEVuMpBOtUUiR2RO2NZkR3mKrZkNRaZedo",
+    "scheme": "http",
+    "url": "http://54.233.109.129:5623/",
+    "dt": "2026-12-11T07:23:28.519344+00:00",
+    "signature": "0BCqtQMfQSd2k49V0leTPBTt-tOYD_bVlQ_SNzWWtm49XVPazCxc6Vi_VnnNqL4pNjz0S8O27d03K2pmy8XVvpQA"
+   }
+  ]
+ },
+ "cardanoFoundationSandbox": {
+  "BAxK9uB3eXKiPxKQ1QFbU-wyOth4vH1FN-5MsIzuC-yK": [
+   {
+    "eid": "BAxK9uB3eXKiPxKQ1QFbU-wyOth4vH1FN-5MsIzuC-yK",
+    "scheme": "https",
+    "url": "https://witness-0.dev.idw-sandboxes.cf-deployments.org",
+    "dt": "2022-01-20T12:57:59.823350+00:00",
+    "signature": "0BDEcCpW7ipJuVyUuXYRNmFlVu5AozuOD2vO6qFbcRArEsSq9iebXymGtMdhOXbEEkV7QW7B63Sw1SzD7VgneIsO"
+   },
+   {
+    "eid": "BAxK9uB3eXKiPxKQ1QFbU-wyOth4vH1FN-5MsIzuC-yK",
+    "scheme": "https",
+    "url": "https://witness-0.dev.idw-sandboxes.cf-deployments.org",
+    "dt": "2026-12-11T07:24:49.282646+00:00",
+    "signature": "0BB0FHXoTVdS4K8iALa5Oqt4RN4xVgQMRgI6QGw6dGQ2YtpH1PtR9ECnOWzy7VuHHmkXv3RIGql7Hu6MM4l3QZ4G"
+   }
+  ],
+  "BGjSEX0S4f1JB83xcF09oR7j9rCnMfqrfEwctiPwPNXb": [
+   {
+    "eid": "BGjSEX0S4f1JB83xcF09oR7j9rCnMfqrfEwctiPwPNXb",
+    "scheme": "https",
+    "url": "https://witness-1.dev.idw-sandboxes.cf-deployments.org",
+    "dt": "2022-01-20T12:57:59.823350+00:00",
+    "signature": "0BCTWB8F7hS6ukjQXcYDNtBALhWDW9Z8QcHfQ_pKZSsxfyGeRl2U8dRySfGNG7NqsLo2SuNrGpbUztdchO0Fs9IP"
+   },
+   {
+    "eid": "BGjSEX0S4f1JB83xcF09oR7j9rCnMfqrfEwctiPwPNXb",
+    "scheme": "https",
+    "url": "https://witness-1.dev.idw-sandboxes.cf-deployments.org",
+    "dt": "2026-12-11T07:24:50.877150+00:00",
+    "signature": "0BAZ_uJHa2GHmGrUaKxKMkBVmOUaeYbL4Y6vneX28KAGyWOBkcAHuOQPbKS-P3OySJR8RLTcGoU-PcFkzNoxhLMK"
+   }
+  ],
+  "BGkrly8lIG9ntlZHaCqrOFPa_xEpJQsep01WWc9idGXh": [
+   {
+    "eid": "BGkrly8lIG9ntlZHaCqrOFPa_xEpJQsep01WWc9idGXh",
+    "scheme": "https",
+    "url": "https://witness-2.dev.idw-sandboxes.cf-deployments.org",
+    "dt": "2022-01-20T12:57:59.823350+00:00",
+    "signature": "0BAlYwBDnM1rljDpk-NvQO6Z8vJPpvuV02ikYVLfBBvFVViyA6Qu4NjGdByWxVfvPPjpw0P0cw92zArkMYd4pUUJ"
+   },
+   {
+    "eid": "BGkrly8lIG9ntlZHaCqrOFPa_xEpJQsep01WWc9idGXh",
+    "scheme": "https",
+    "url": "https://witness-2.dev.idw-sandboxes.cf-deployments.org",
+    "dt": "2026-12-11T07:24:52.558286+00:00",
+    "signature": "0BCtnSUKzj2p-mYeTzKiUmRhz0BCdLaoTk78e7G0DgwwA8PjnorSwG7Os1rRQjV7xrtbDyhoVXQW_HH06MlkCDEL"
+   }
+  ],
+  "BP4BBMR-lVovZIG0DIMWQ7FW_Kuz9dS1pzLqbe2Bg_Ci": [
+   {
+    "eid": "BP4BBMR-lVovZIG0DIMWQ7FW_Kuz9dS1pzLqbe2Bg_Ci",
+    "scheme": "https",
+    "url": "https://witness-3.dev.idw-sandboxes.cf-deployments.org",
+    "dt": "2022-01-20T12:57:59.823350+00:00",
+    "signature": "0BAYQfws0w67ZRyZzhf5YcESxYQuJAmFz6HZUZxLu3HJWr23JW_XZTv_ia-SWGHBxMVfZzsv9FyAck8u65WVYr8N"
+   },
+   {
+    "eid": "BP4BBMR-lVovZIG0DIMWQ7FW_Kuz9dS1pzLqbe2Bg_Ci",
+    "scheme": "https",
+    "url": "https://witness-3.dev.idw-sandboxes.cf-deployments.org",
+    "dt": "2026-12-11T07:24:54.121385+00:00",
+    "signature": "0BArBLSPX9dOvupEX13WP5nPijT19_THomqv3uIY2Wc9v1Ig34U_9dsbPAwfxPB5CC--xgULiDItPouvWF7b8lYB"
+   }
+  ],
+  "BLOsfgmrPVMJRqHoRNPoGOygpyr9NaUrqyaAcXv_jum6": [
+   {
+    "eid": "BLOsfgmrPVMJRqHoRNPoGOygpyr9NaUrqyaAcXv_jum6",
+    "scheme": "https",
+    "url": "https://witness-4.dev.idw-sandboxes.cf-deployments.org",
+    "dt": "2022-01-20T12:57:59.823350+00:00",
+    "signature": "0BCiCF7V0NJ2bKVv6s6ltjfwRNO0IlYKjMSvuprgvE_74TtTAkcXYh4UUdIufTebfGhOPyuCexbvI0HDWff2HS0D"
+   },
+   {
+    "eid": "BLOsfgmrPVMJRqHoRNPoGOygpyr9NaUrqyaAcXv_jum6",
+    "scheme": "https",
+    "url": "https://witness-4.dev.idw-sandboxes.cf-deployments.org",
+    "dt": "2026-12-11T07:24:55.764757+00:00",
+    "signature": "0BCHkwsnOYhQXVS8nkjgKfMBaqLniP8FOof5TimNbngJnXQlwMXzr5GkKWfOvD-ZNUEJQQU1zZvcgWc3O62Q0e4J"
+   }
+  ],
+  "BAm7mR0rFTkfZIwQTnr_B_q5nU1YGjdOtrFWc5unKaAU": [
+   {
+    "eid": "BAm7mR0rFTkfZIwQTnr_B_q5nU1YGjdOtrFWc5unKaAU",
+    "scheme": "https",
+    "url": "https://witness-5.dev.idw-sandboxes.cf-deployments.org",
+    "dt": "2022-01-20T12:57:59.823350+00:00",
+    "signature": "0BCjuTYSbPHp_EUvvSC8FRqO3Fc8Y_dkBeielYg6llbtbLl2ECiEg7vDdwFi6P7x9BF-LYnh1yqcgV0TqH88UjMM"
+   },
+   {
+    "eid": "BAm7mR0rFTkfZIwQTnr_B_q5nU1YGjdOtrFWc5unKaAU",
+    "scheme": "https",
+    "url": "https://witness-5.dev.idw-sandboxes.cf-deployments.org",
+    "dt": "2026-12-11T07:24:57.324125+00:00",
+    "signature": "0BCqG66Hh-OcOV-l9Bcr-pVyjBcLEsCLtx590FMFFDCJ-gw1uj_ZTudUSj-gXJ6JmBXFG_jqhLl11EH5NUsgHOQM"
+   }
+  ]
+ },
+ "preprod": {
+  "BBilc4-L3tFUnfM_wJr4S4OJanAv_VmF_dJNN6vkf2Ha": [
+   {
+    "eid": "BBilc4-L3tFUnfM_wJr4S4OJanAv_VmF_dJNN6vkf2Ha",
+    "scheme": "http",
+    "url": "http://witnesses:5642/",
+    "dt": "2026-12-10T10:02:16.217071+00:00",
+    "signature": "observed on preprod"
+   },
+   {
+    "eid": "BBilc4-L3tFUnfM_wJr4S4OJanAv_VmF_dJNN6vkf2Ha",
+    "scheme": "tcp",
+    "url": "tcp://witnesses:5632/",
+    "dt": "2026-12-10T10:02:16.217839+00:00",
+    "signature": "observed on preprod"
+   }
+  ],
+  "BLskRTInXnMxWaGqcpSyMgo0nYbalW99cGZESrz3zapM": [
+   {
+    "eid": "BLskRTInXnMxWaGqcpSyMgo0nYbalW99cGZESrz3zapM",
+    "scheme": "http",
+    "url": "http://witnesses:5643/",
+    "dt": "2022-01-20T12:57:59.823350+00:00",
+    "signature": "observed on preprod"
+   },
+   {
+    "eid": "BLskRTInXnMxWaGqcpSyMgo0nYbalW99cGZESrz3zapM",
+    "scheme": "tcp",
+    "url": "tcp://witnesses:5633/",
+    "dt": "2022-01-20T12:57:59.823350+00:00",
+    "signature": "observed on preprod"
+   }
+  ],
+  "BIKKuvBwpmDVA4Ds-EpL5bt9OqPzWPja2LigFYZN2YfX": [
+   {
+    "eid": "BIKKuvBwpmDVA4Ds-EpL5bt9OqPzWPja2LigFYZN2YfX",
+    "scheme": "http",
+    "url": "http://witnesses:5644/",
+    "dt": "2022-01-20T12:57:59.823350+00:00",
+    "signature": "observed on preprod"
+   },
+   {
+    "eid": "BIKKuvBwpmDVA4Ds-EpL5bt9OqPzWPja2LigFYZN2YfX",
+    "scheme": "tcp",
+    "url": "tcp://witnesses:5634/",
+    "dt": "2022-01-20T12:57:59.823350+00:00",
+    "signature": "observed on preprod"
+   }
+  ],
+  "BM35JN8XeJSEfpxopjn5jr7tAHCE5749f0OobhMLCorE": [
+   {
+    "eid": "BM35JN8XeJSEfpxopjn5jr7tAHCE5749f0OobhMLCorE",
+    "scheme": "http",
+    "url": "http://witnesses:5645/",
+    "dt": "2022-01-20T12:57:59.823350+00:00",
+    "signature": "observed on preprod"
+   },
+   {
+    "eid": "BM35JN8XeJSEfpxopjn5jr7tAHCE5749f0OobhMLCorE",
+    "scheme": "tcp",
+    "url": "tcp://witnesses:5635/",
+    "dt": "2022-01-20T12:57:59.823350+00:00",
+    "signature": "observed on preprod"
+   }
+  ],
+  "BIj15u5V11bkbtAxMA7gcNJZcax-7TgaBMLsQnMHpYHP": [
+   {
+    "eid": "BIj15u5V11bkbtAxMA7gcNJZcax-7TgaBMLsQnMHpYHP",
+    "scheme": "http",
+    "url": "http://witnesses:5646/",
+    "dt": "2022-01-20T12:57:59.823350+00:00",
+    "signature": "observed on preprod"
+   },
+   {
+    "eid": "BIj15u5V11bkbtAxMA7gcNJZcax-7TgaBMLsQnMHpYHP",
+    "scheme": "tcp",
+    "url": "tcp://witnesses:5636/",
+    "dt": "2022-01-20T12:57:59.823350+00:00",
+    "signature": "observed on preprod"
+   }
+  ],
+  "BF2rZTW79z4IXocYRQnjjsOuvFUQv-ptCf8Yltd7PfsM": [
+   {
+    "eid": "BF2rZTW79z4IXocYRQnjjsOuvFUQv-ptCf8Yltd7PfsM",
+    "scheme": "http",
+    "url": "http://witnesses:5647/",
+    "dt": "2022-01-20T12:57:59.823350+00:00",
+    "signature": "observed on preprod"
+   },
+   {
+    "eid": "BF2rZTW79z4IXocYRQnjjsOuvFUQv-ptCf8Yltd7PfsM",
+    "scheme": "tcp",
+    "url": "tcp://witnesses:5637/",
+    "dt": "2022-01-20T12:57:59.823350+00:00",
+    "signature": "observed on preprod"
+   }
+  ]
+ }
+}

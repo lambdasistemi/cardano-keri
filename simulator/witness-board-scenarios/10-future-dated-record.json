@@ -1,0 +1,144 @@
+{
+ "schema": "cardano-keri.witness-board.story",
+ "version": 1,
+ "id": 10,
+ "slug": "future-dated-record",
+ "title": "A record dated in the future blocks every honest update until a later date is signed",
+ "goal": "The date alone orders records, so a record dated far ahead can only be replaced by one dated later still.",
+ "evidence": [
+  {
+   "key": "392adf92d453adf19c599f8658d8611634ca690283b828c9e0b1377d2db2f992",
+   "record": {
+    "eid": "BDkq35LUU63xnFmfhljYYRY0ymkCg7goyeCxN30tsvmS",
+    "scheme": "http",
+    "url": "http://65.21.253.212:5623/",
+    "dt": "2022-12-09T17:16:03.116204+00:00",
+    "signature": "0BDxnZ4yuEn6OFD6h45aeXnOfvm8rbhT7ITfumIhMARDssPAjFENVzgP-IdjzSgydHhqinEnKDtJrDYkptu-Q2EA"
+   }
+  },
+  {
+   "key": "392adf92d453adf19c599f8658d8611634ca690283b828c9e0b1377d2db2f992",
+   "record": {
+    "eid": "BDkq35LUU63xnFmfhljYYRY0ymkCg7goyeCxN30tsvmS",
+    "scheme": "http",
+    "url": "http://65.21.253.212:5623/",
+    "dt": "2099-01-01T00:00:00.000000+00:00",
+    "signature": "constructed signature 13"
+   }
+  },
+  {
+   "key": "392adf92d453adf19c599f8658d8611634ca690283b828c9e0b1377d2db2f992",
+   "record": {
+    "eid": "BDkq35LUU63xnFmfhljYYRY0ymkCg7goyeCxN30tsvmS",
+    "scheme": "http",
+    "url": "http://65.21.253.212:5623/",
+    "dt": "2026-12-11T07:23:21.418771+00:00",
+    "signature": "0BDogpyYRG-mp0NUfTsGllUkriTZ184DaArSAmLhm3uR-neoiBrA6hfcU9LAqbWLOoQHfHlxS_Vtfcdrdp2enf8G"
+   }
+  },
+  {
+   "key": "392adf92d453adf19c599f8658d8611634ca690283b828c9e0b1377d2db2f992",
+   "record": {
+    "eid": "BDkq35LUU63xnFmfhljYYRY0ymkCg7goyeCxN30tsvmS",
+    "scheme": "http",
+    "url": "http://65.21.253.212:5623/",
+    "dt": "2100-01-01T00:00:00.000000+00:00",
+    "signature": "constructed signature 14"
+   }
+  }
+ ],
+ "steps": [
+  {
+   "note": "enters",
+   "action": {
+    "kind": "enter",
+    "key": "392adf92d453adf19c599f8658d8611634ca690283b828c9e0b1377d2db2f992",
+    "record": {
+     "eid": "BDkq35LUU63xnFmfhljYYRY0ymkCg7goyeCxN30tsvmS",
+     "scheme": "http",
+     "url": "http://65.21.253.212:5623/",
+     "dt": "2022-12-09T17:16:03.116204+00:00",
+     "signature": "0BDxnZ4yuEn6OFD6h45aeXnOfvm8rbhT7ITfumIhMARDssPAjFENVzgP-IdjzSgydHhqinEnKDtJrDYkptu-Q2EA"
+    }
+   },
+   "expect": {
+    "ok": true
+   }
+  },
+  {
+   "note": "a record dated 2099-01-01T00:00:00.000000+00:00",
+   "action": {
+    "kind": "update",
+    "key": "392adf92d453adf19c599f8658d8611634ca690283b828c9e0b1377d2db2f992",
+    "record": {
+     "eid": "BDkq35LUU63xnFmfhljYYRY0ymkCg7goyeCxN30tsvmS",
+     "scheme": "http",
+     "url": "http://65.21.253.212:5623/",
+     "dt": "2099-01-01T00:00:00.000000+00:00",
+     "signature": "constructed signature 13"
+    }
+   },
+   "expect": {
+    "ok": true
+   }
+  },
+  {
+   "note": "the honest record of 2026-12-11T07:23:21.418771+00:00",
+   "action": {
+    "kind": "update",
+    "key": "392adf92d453adf19c599f8658d8611634ca690283b828c9e0b1377d2db2f992",
+    "record": {
+     "eid": "BDkq35LUU63xnFmfhljYYRY0ymkCg7goyeCxN30tsvmS",
+     "scheme": "http",
+     "url": "http://65.21.253.212:5623/",
+     "dt": "2026-12-11T07:23:21.418771+00:00",
+     "signature": "0BDogpyYRG-mp0NUfTsGllUkriTZ184DaArSAmLhm3uR-neoiBrA6hfcU9LAqbWLOoQHfHlxS_Vtfcdrdp2enf8G"
+    }
+   },
+   "expect": {
+    "refused": "not newer"
+   }
+  },
+  {
+   "note": "a record dated 2100-01-01T00:00:00.000000+00:00",
+   "action": {
+    "kind": "update",
+    "key": "392adf92d453adf19c599f8658d8611634ca690283b828c9e0b1377d2db2f992",
+    "record": {
+     "eid": "BDkq35LUU63xnFmfhljYYRY0ymkCg7goyeCxN30tsvmS",
+     "scheme": "http",
+     "url": "http://65.21.253.212:5623/",
+     "dt": "2100-01-01T00:00:00.000000+00:00",
+     "signature": "constructed signature 14"
+    }
+   },
+   "expect": {
+    "ok": true
+   }
+  }
+ ],
+ "forks": [],
+ "clauses": [
+  {
+   "id": "future-dated-record.future-record-accepted",
+   "text": "A well-formed record dated far ahead is accepted like any later record.",
+   "tie": {
+    "step": 1
+   }
+  },
+  {
+   "id": "future-dated-record.honest-update-refused",
+   "text": "An honest record with an earlier date is refused.",
+   "tie": {
+    "theorem": "older_or_same_instant_refused"
+   }
+  },
+  {
+   "id": "future-dated-record.later-date-replaces",
+   "text": "A record dated later still replaces it.",
+   "tie": {
+    "theorem": "newer_instant_replaces"
+   }
+  }
+ ]
+}

@@ -1,0 +1,91 @@
+{
+ "schema": "cardano-keri.witness-board.story",
+ "version": 1,
+ "id": 6,
+ "slug": "signature-of-another-key",
+ "title": "A record signed by another key is refused",
+ "goal": "The key that signed the record must be the entry key.",
+ "evidence": [
+  {
+   "key": "b9af2d2b759834a1592ebb68934fe20055061b4e737604bbc4b2b6a552b327f0",
+   "record": {
+    "eid": "BDkq35LUU63xnFmfhljYYRY0ymkCg7goyeCxN30tsvmS",
+    "scheme": "http",
+    "url": "http://65.21.253.212:5623/",
+    "dt": "2025-10-27T09:46:05.777553+00:00",
+    "signature": "constructed signature 9"
+   }
+  },
+  {
+   "key": "392adf92d453adf19c599f8658d8611634ca690283b828c9e0b1377d2db2f992",
+   "record": {
+    "eid": "BDkq35LUU63xnFmfhljYYRY0ymkCg7goyeCxN30tsvmS",
+    "scheme": "http",
+    "url": "http://65.21.253.212:5623/",
+    "dt": "2025-10-27T09:46:05.777553+00:00",
+    "signature": "0BDPYu8knrUVUBWwAg1VY0z7hcKZZ9KE7V1ZJD4b3vlfckXffBxJVpc8glE7cv0JGybWe-ApZA-k_0LLPAcJeWoO"
+   }
+  }
+ ],
+ "steps": [
+  {
+   "note": "a record signed by another witness is offered under this key",
+   "action": {
+    "kind": "enter",
+    "key": "392adf92d453adf19c599f8658d8611634ca690283b828c9e0b1377d2db2f992",
+    "record": {
+     "eid": "BDkq35LUU63xnFmfhljYYRY0ymkCg7goyeCxN30tsvmS",
+     "scheme": "http",
+     "url": "http://65.21.253.212:5623/",
+     "dt": "2025-10-27T09:46:05.777553+00:00",
+     "signature": "constructed signature 9"
+    }
+   },
+   "expect": {
+    "refused": "signature does not verify"
+   }
+  }
+ ],
+ "forks": [
+  {
+   "id": "signed-by-owner",
+   "at": 0,
+   "title": "The witness signs it itself",
+   "steps": [
+    {
+     "note": "the witness enters its own signed record",
+     "action": {
+      "kind": "enter",
+      "key": "392adf92d453adf19c599f8658d8611634ca690283b828c9e0b1377d2db2f992",
+      "record": {
+       "eid": "BDkq35LUU63xnFmfhljYYRY0ymkCg7goyeCxN30tsvmS",
+       "scheme": "http",
+       "url": "http://65.21.253.212:5623/",
+       "dt": "2025-10-27T09:46:05.777553+00:00",
+       "signature": "0BDPYu8knrUVUBWwAg1VY0z7hcKZZ9KE7V1ZJD4b3vlfckXffBxJVpc8glE7cv0JGybWe-ApZA-k_0LLPAcJeWoO"
+      }
+     },
+     "expect": {
+      "ok": true
+     }
+    }
+   ]
+  }
+ ],
+ "clauses": [
+  {
+   "id": "signature-of-another-key.unverified-refused",
+   "text": "A record that does not verify against the entry key is refused.",
+   "tie": {
+    "theorem": "enter_with_unverified_signature_refused"
+   }
+  },
+  {
+   "id": "signature-of-another-key.refusal-name",
+   "text": "The refusal is named signature does not verify.",
+   "tie": {
+    "refusal": "signature does not verify"
+   }
+  }
+ ]
+}

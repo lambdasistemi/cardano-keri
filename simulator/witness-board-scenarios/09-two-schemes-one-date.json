@@ -1,0 +1,179 @@
+{
+ "schema": "cardano-keri.witness-board.story",
+ "version": 1,
+ "id": 9,
+ "slug": "two-schemes-one-date",
+ "title": "The http and tcp records of one witness carry the same date",
+ "goal": "With one record per witness, the second scheme at the same date is refused; the first to be booked stays on the board (open question 1).",
+ "evidence": [
+  {
+   "key": "bb244532275e733159a1aa7294b2320a349d86da956f7d7066444abcf7cdaa4c",
+   "record": {
+    "eid": "BLskRTInXnMxWaGqcpSyMgo0nYbalW99cGZESrz3zapM",
+    "scheme": "http",
+    "url": "http://witnesses:5643/",
+    "dt": "2022-01-20T12:57:59.823350+00:00",
+    "signature": "observed on preprod"
+   }
+  },
+  {
+   "key": "bb244532275e733159a1aa7294b2320a349d86da956f7d7066444abcf7cdaa4c",
+   "record": {
+    "eid": "BLskRTInXnMxWaGqcpSyMgo0nYbalW99cGZESrz3zapM",
+    "scheme": "tcp",
+    "url": "tcp://witnesses:5633/",
+    "dt": "2022-01-20T12:57:59.823350+00:00",
+    "signature": "observed on preprod"
+   }
+  },
+  {
+   "key": "bb244532275e733159a1aa7294b2320a349d86da956f7d7066444abcf7cdaa4c",
+   "record": {
+    "eid": "BLskRTInXnMxWaGqcpSyMgo0nYbalW99cGZESrz3zapM",
+    "scheme": "tcp",
+    "url": "tcp://witnesses:5633/",
+    "dt": "2022-01-20T12:57:59.823351+00:00",
+    "signature": "constructed signature 12"
+   }
+  },
+  {
+   "key": "18a5738f8bded1549df33fc09af84b83896a702ffd5985fdd24d37abe47f61da",
+   "record": {
+    "eid": "BBilc4-L3tFUnfM_wJr4S4OJanAv_VmF_dJNN6vkf2Ha",
+    "scheme": "http",
+    "url": "http://witnesses:5642/",
+    "dt": "2026-12-10T10:02:16.217071+00:00",
+    "signature": "observed on preprod"
+   }
+  },
+  {
+   "key": "18a5738f8bded1549df33fc09af84b83896a702ffd5985fdd24d37abe47f61da",
+   "record": {
+    "eid": "BBilc4-L3tFUnfM_wJr4S4OJanAv_VmF_dJNN6vkf2Ha",
+    "scheme": "tcp",
+    "url": "tcp://witnesses:5632/",
+    "dt": "2026-12-10T10:02:16.217839+00:00",
+    "signature": "observed on preprod"
+   }
+  }
+ ],
+ "steps": [
+  {
+   "note": "the http record enters (2022-01-20T12:57:59.823350+00:00)",
+   "action": {
+    "kind": "enter",
+    "key": "bb244532275e733159a1aa7294b2320a349d86da956f7d7066444abcf7cdaa4c",
+    "record": {
+     "eid": "BLskRTInXnMxWaGqcpSyMgo0nYbalW99cGZESrz3zapM",
+     "scheme": "http",
+     "url": "http://witnesses:5643/",
+     "dt": "2022-01-20T12:57:59.823350+00:00",
+     "signature": "observed on preprod"
+    }
+   },
+   "expect": {
+    "ok": true
+   }
+  },
+  {
+   "note": "the tcp record has the same date",
+   "action": {
+    "kind": "update",
+    "key": "bb244532275e733159a1aa7294b2320a349d86da956f7d7066444abcf7cdaa4c",
+    "record": {
+     "eid": "BLskRTInXnMxWaGqcpSyMgo0nYbalW99cGZESrz3zapM",
+     "scheme": "tcp",
+     "url": "tcp://witnesses:5633/",
+     "dt": "2022-01-20T12:57:59.823350+00:00",
+     "signature": "observed on preprod"
+    }
+   },
+   "expect": {
+    "refused": "not newer"
+   }
+  }
+ ],
+ "forks": [
+  {
+   "id": "one-microsecond-later",
+   "at": 1,
+   "title": "The tcp record is dated one microsecond later",
+   "steps": [
+    {
+     "note": "the tcp record is dated one microsecond later",
+     "action": {
+      "kind": "update",
+      "key": "bb244532275e733159a1aa7294b2320a349d86da956f7d7066444abcf7cdaa4c",
+      "record": {
+       "eid": "BLskRTInXnMxWaGqcpSyMgo0nYbalW99cGZESrz3zapM",
+       "scheme": "tcp",
+       "url": "tcp://witnesses:5633/",
+       "dt": "2022-01-20T12:57:59.823351+00:00",
+       "signature": "constructed signature 12"
+      }
+     },
+     "expect": {
+      "ok": true
+     }
+    }
+   ]
+  },
+  {
+   "id": "dated-apart-on-preprod",
+   "at": 0,
+   "title": "A preprod witness whose tcp record is dated 768 microseconds after its http record",
+   "steps": [
+    {
+     "note": "the http record enters",
+     "action": {
+      "kind": "enter",
+      "key": "18a5738f8bded1549df33fc09af84b83896a702ffd5985fdd24d37abe47f61da",
+      "record": {
+       "eid": "BBilc4-L3tFUnfM_wJr4S4OJanAv_VmF_dJNN6vkf2Ha",
+       "scheme": "http",
+       "url": "http://witnesses:5642/",
+       "dt": "2026-12-10T10:02:16.217071+00:00",
+       "signature": "observed on preprod"
+      }
+     },
+     "expect": {
+      "ok": true
+     }
+    },
+    {
+     "note": "the tcp record replaces it",
+     "action": {
+      "kind": "update",
+      "key": "18a5738f8bded1549df33fc09af84b83896a702ffd5985fdd24d37abe47f61da",
+      "record": {
+       "eid": "BBilc4-L3tFUnfM_wJr4S4OJanAv_VmF_dJNN6vkf2Ha",
+       "scheme": "tcp",
+       "url": "tcp://witnesses:5632/",
+       "dt": "2026-12-10T10:02:16.217839+00:00",
+       "signature": "observed on preprod"
+      }
+     },
+     "expect": {
+      "ok": true
+     }
+    }
+   ]
+  }
+ ],
+ "clauses": [
+  {
+   "id": "two-schemes-one-date.same-date-refused",
+   "text": "The second scheme at an equal instant is refused.",
+   "tie": {
+    "theorem": "older_or_same_instant_refused"
+   }
+  },
+  {
+   "id": "two-schemes-one-date.refusal-name",
+   "text": "The refusal is named not newer.",
+   "tie": {
+    "refusal": "not newer"
+   }
+  }
+ ]
+}

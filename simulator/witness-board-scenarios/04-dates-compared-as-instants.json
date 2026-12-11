@@ -1,0 +1,124 @@
+{
+ "schema": "cardano-keri.witness-board.story",
+ "version": 1,
+ "id": 4,
+ "slug": "dates-compared-as-instants",
+ "title": "One instant at two offsets; a later instant that sorts earlier",
+ "goal": "The offset is applied before comparing: the same instant written at another offset is refused, and a later instant whose text sorts earlier is accepted.",
+ "evidence": [
+  {
+   "key": "392adf92d453adf19c599f8658d8611634ca690283b828c9e0b1377d2db2f992",
+   "record": {
+    "eid": "BDkq35LUU63xnFmfhljYYRY0ymkCg7goyeCxN30tsvmS",
+    "scheme": "http",
+    "url": "http://65.21.253.212:5623/",
+    "dt": "2025-10-27T09:46:05.777553+00:00",
+    "signature": "0BDPYu8knrUVUBWwAg1VY0z7hcKZZ9KE7V1ZJD4b3vlfckXffBxJVpc8glE7cv0JGybWe-ApZA-k_0LLPAcJeWoO"
+   }
+  },
+  {
+   "key": "392adf92d453adf19c599f8658d8611634ca690283b828c9e0b1377d2db2f992",
+   "record": {
+    "eid": "BDkq35LUU63xnFmfhljYYRY0ymkCg7goyeCxN30tsvmS",
+    "scheme": "http",
+    "url": "http://65.21.253.212:5623/",
+    "dt": "2025-10-27T10:46:05.777553+01:00",
+    "signature": "constructed signature 1"
+   }
+  },
+  {
+   "key": "392adf92d453adf19c599f8658d8611634ca690283b828c9e0b1377d2db2f992",
+   "record": {
+    "eid": "BDkq35LUU63xnFmfhljYYRY0ymkCg7goyeCxN30tsvmS",
+    "scheme": "http",
+    "url": "http://65.21.253.212:5623/",
+    "dt": "2025-10-27T08:50:00.000000-02:00",
+    "signature": "constructed signature 2"
+   }
+  }
+ ],
+ "steps": [
+  {
+   "note": "enters (2025-10-27T09:46:05.777553+00:00)",
+   "action": {
+    "kind": "enter",
+    "key": "392adf92d453adf19c599f8658d8611634ca690283b828c9e0b1377d2db2f992",
+    "record": {
+     "eid": "BDkq35LUU63xnFmfhljYYRY0ymkCg7goyeCxN30tsvmS",
+     "scheme": "http",
+     "url": "http://65.21.253.212:5623/",
+     "dt": "2025-10-27T09:46:05.777553+00:00",
+     "signature": "0BDPYu8knrUVUBWwAg1VY0z7hcKZZ9KE7V1ZJD4b3vlfckXffBxJVpc8glE7cv0JGybWe-ApZA-k_0LLPAcJeWoO"
+    }
+   },
+   "expect": {
+    "ok": true
+   }
+  },
+  {
+   "note": "the same instant written 2025-10-27T10:46:05.777553+01:00",
+   "action": {
+    "kind": "update",
+    "key": "392adf92d453adf19c599f8658d8611634ca690283b828c9e0b1377d2db2f992",
+    "record": {
+     "eid": "BDkq35LUU63xnFmfhljYYRY0ymkCg7goyeCxN30tsvmS",
+     "scheme": "http",
+     "url": "http://65.21.253.212:5623/",
+     "dt": "2025-10-27T10:46:05.777553+01:00",
+     "signature": "constructed signature 1"
+    }
+   },
+   "expect": {
+    "refused": "not newer"
+   }
+  },
+  {
+   "note": "a later instant written 2025-10-27T08:50:00.000000-02:00, a text that sorts before the first",
+   "action": {
+    "kind": "update",
+    "key": "392adf92d453adf19c599f8658d8611634ca690283b828c9e0b1377d2db2f992",
+    "record": {
+     "eid": "BDkq35LUU63xnFmfhljYYRY0ymkCg7goyeCxN30tsvmS",
+     "scheme": "http",
+     "url": "http://65.21.253.212:5623/",
+     "dt": "2025-10-27T08:50:00.000000-02:00",
+     "signature": "constructed signature 2"
+    }
+   },
+   "expect": {
+    "ok": true
+   }
+  }
+ ],
+ "forks": [],
+ "clauses": [
+  {
+   "id": "dates-compared-as-instants.one-instant-two-texts",
+   "text": "Two texts of one instant lead to the same outcome.",
+   "tie": {
+    "theorem": "outcome_depends_on_the_instant_only"
+   }
+  },
+  {
+   "id": "dates-compared-as-instants.offset-applied",
+   "text": "The same instant at +00:00 and +01:00 is one instant.",
+   "tie": {
+    "theorem": "one_instant_at_two_offsets"
+   }
+  },
+  {
+   "id": "dates-compared-as-instants.text-order-differs",
+   "text": "A later instant can sort earlier as text.",
+   "tie": {
+    "theorem": "text_order_and_instant_order_disagree"
+   }
+  },
+  {
+   "id": "dates-compared-as-instants.later-instant-accepted",
+   "text": "The later instant is accepted.",
+   "tie": {
+    "step": 2
+   }
+  }
+ ]
+}

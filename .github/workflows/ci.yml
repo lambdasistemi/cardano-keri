@@ -426,6 +426,16 @@ jobs:
       - name: Exact consumer model and simulator
         run: nix shell --no-write-lock-file path:./lean#lean nixpkgs#nodejs --command bash scripts/check-consumer-design.sh
 
+      - name: Witness board simulator (fresh Lean corpus, replay, stories, guarantees)
+        run: |
+          set -o pipefail
+          nix shell --no-write-lock-file path:./lean#lean nixpkgs#nodejs --command bash -c '
+            set -euo pipefail
+            node simulator/witness-board-build.mjs --check
+            node simulator/witness-board-trace-gate.mjs --selftest
+            node simulator/witness-board-scenario-gate.mjs --selftest
+          '
+
   lean-singular-dependency:
     name: Lean Singular dependency (clean full roots + controls)
     runs-on: nixos

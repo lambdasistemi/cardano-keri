@@ -1,0 +1,510 @@
+{
+ "schema": "cardano-keri.witness-board.story",
+ "version": 1,
+ "id": 1,
+ "slug": "witness-enters",
+ "title": "A GLEIF Root witness enters its record",
+ "goal": "Put the five GLEIF Root witnesses on the board, each with the record it signed itself.",
+ "evidence": [
+  {
+   "key": "392adf92d453adf19c599f8658d8611634ca690283b828c9e0b1377d2db2f992",
+   "record": {
+    "eid": "BDkq35LUU63xnFmfhljYYRY0ymkCg7goyeCxN30tsvmS",
+    "scheme": "http",
+    "url": "http://65.21.253.212:5623/",
+    "dt": "2026-12-11T07:23:21.418771+00:00",
+    "signature": "0BDogpyYRG-mp0NUfTsGllUkriTZ184DaArSAmLhm3uR-neoiBrA6hfcU9LAqbWLOoQHfHlxS_Vtfcdrdp2enf8G"
+   }
+  },
+  {
+   "key": "b9af2d2b759834a1592ebb68934fe20055061b4e737604bbc4b2b6a552b327f0",
+   "record": {
+    "eid": "BLmvLSt1mDShWS67aJNP4gBVBhtOc3YEu8SytqVSsyfw",
+    "scheme": "http",
+    "url": "http://8.210.213.186:5623/",
+    "dt": "2026-12-11T07:23:23.126062+00:00",
+    "signature": "0BCpvxKl5zARoa81dfrh_ltwGork1R_A8T4M5f7PrOiCc-oaXow-3P5lIpa5dRTaUrnY1HGtrg19nENitLU8esUA"
+   }
+  },
+  {
+   "key": "7c73f020d2fe637102103141ed6ac5d108cd2eb6e47a18804320aa3647fe0d97",
+   "record": {
+    "eid": "BHxz8CDS_mNxAhAxQe1qxdEIzS625HoYgEMgqjZH_g2X",
+    "scheme": "http",
+    "url": "http://51.79.54.121:5623/",
+    "dt": "2026-12-11T07:23:25.069304+00:00",
+    "signature": "0BCcZbpIT_UwyfxYOYxQdgrryWp9XoJj159Avd_nn2Nb0dSq3lb9DitVEWjDTok4SAcbkyr0IW1zQi4TijoTiZUM"
+   }
+  },
+  {
+   "key": "6609c0f0338f2260b22a4eec663d66c0537a8509addce3236c3fe4df8d97a806",
+   "record": {
+    "eid": "BGYJwPAzjyJgsipO7GY9ZsBTeoUJrdzjI2w_5N-Nl6gG",
+    "scheme": "http",
+    "url": "http://102.37.159.99:5623/",
+    "dt": "2026-12-11T07:23:26.759392+00:00",
+    "signature": "0BBZ7n6Wfgly4h6BzRP_uHQgGDLyWrG5F9gWFBPcTpuhJUxKVIqCsUVRYgM-JTuOpa1YmzEBn54mi1IfpIGFyEMF"
+   }
+  },
+  {
+   "key": "597a9375339f398456e32904eb5452247644ed8d66447798aad990d45a65e768",
+   "record": {
+    "eid": "BFl6k3UznzmEVuMpBOtUUiR2RO2NZkR3mKrZkNRaZedo",
+    "scheme": "http",
+    "url": "http://54.233.109.129:5623/",
+    "dt": "2026-12-11T07:23:28.519344+00:00",
+    "signature": "0BCqtQMfQSd2k49V0leTPBTt-tOYD_bVlQ_SNzWWtm49XVPazCxc6Vi_VnnNqL4pNjz0S8O27d03K2pmy8XVvpQA"
+   }
+  },
+  {
+   "key": "0c4af6e0777972a23f1290d5015b53ec323ad878bc7d4537ee4cb08cee0bec8a",
+   "record": {
+    "eid": "BAxK9uB3eXKiPxKQ1QFbU-wyOth4vH1FN-5MsIzuC-yK",
+    "scheme": "https",
+    "url": "https://witness-0.dev.idw-sandboxes.cf-deployments.org",
+    "dt": "2026-12-11T07:24:49.282646+00:00",
+    "signature": "0BB0FHXoTVdS4K8iALa5Oqt4RN4xVgQMRgI6QGw6dGQ2YtpH1PtR9ECnOWzy7VuHHmkXv3RIGql7Hu6MM4l3QZ4G"
+   }
+  },
+  {
+   "key": "68d2117d12e1fd4907cdf1705d3da11ee3f6b0a731faab7c4c1cb623f03cd5db",
+   "record": {
+    "eid": "BGjSEX0S4f1JB83xcF09oR7j9rCnMfqrfEwctiPwPNXb",
+    "scheme": "https",
+    "url": "https://witness-1.dev.idw-sandboxes.cf-deployments.org",
+    "dt": "2026-12-11T07:24:50.877150+00:00",
+    "signature": "0BAZ_uJHa2GHmGrUaKxKMkBVmOUaeYbL4Y6vneX28KAGyWOBkcAHuOQPbKS-P3OySJR8RLTcGoU-PcFkzNoxhLMK"
+   }
+  },
+  {
+   "key": "692b972f25206f67b65647682aab3853daff1129250b1ea74d5659cf627465e1",
+   "record": {
+    "eid": "BGkrly8lIG9ntlZHaCqrOFPa_xEpJQsep01WWc9idGXh",
+    "scheme": "https",
+    "url": "https://witness-2.dev.idw-sandboxes.cf-deployments.org",
+    "dt": "2026-12-11T07:24:52.558286+00:00",
+    "signature": "0BCtnSUKzj2p-mYeTzKiUmRhz0BCdLaoTk78e7G0DgwwA8PjnorSwG7Os1rRQjV7xrtbDyhoVXQW_HH06MlkCDEL"
+   }
+  },
+  {
+   "key": "fe0104c47e955a2f6481b40c831643b156fcabb3f5d4b5a732ea6ded8183f0a2",
+   "record": {
+    "eid": "BP4BBMR-lVovZIG0DIMWQ7FW_Kuz9dS1pzLqbe2Bg_Ci",
+    "scheme": "https",
+    "url": "https://witness-3.dev.idw-sandboxes.cf-deployments.org",
+    "dt": "2026-12-11T07:24:54.121385+00:00",
+    "signature": "0BArBLSPX9dOvupEX13WP5nPijT19_THomqv3uIY2Wc9v1Ig34U_9dsbPAwfxPB5CC--xgULiDItPouvWF7b8lYB"
+   }
+  },
+  {
+   "key": "b3ac7e09ab3d530946a1e844d3e818eca0a72afd35a52bab2680717bff8ee9ba",
+   "record": {
+    "eid": "BLOsfgmrPVMJRqHoRNPoGOygpyr9NaUrqyaAcXv_jum6",
+    "scheme": "https",
+    "url": "https://witness-4.dev.idw-sandboxes.cf-deployments.org",
+    "dt": "2026-12-11T07:24:55.764757+00:00",
+    "signature": "0BCHkwsnOYhQXVS8nkjgKfMBaqLniP8FOof5TimNbngJnXQlwMXzr5GkKWfOvD-ZNUEJQQU1zZvcgWc3O62Q0e4J"
+   }
+  },
+  {
+   "key": "09bb991d2b15391f648c104e7aff07fab99d4d581a374eb6b156739ba729a014",
+   "record": {
+    "eid": "BAm7mR0rFTkfZIwQTnr_B_q5nU1YGjdOtrFWc5unKaAU",
+    "scheme": "https",
+    "url": "https://witness-5.dev.idw-sandboxes.cf-deployments.org",
+    "dt": "2026-12-11T07:24:57.324125+00:00",
+    "signature": "0BCqG66Hh-OcOV-l9Bcr-pVyjBcLEsCLtx590FMFFDCJ-gw1uj_ZTudUSj-gXJ6JmBXFG_jqhLl11EH5NUsgHOQM"
+   }
+  },
+  {
+   "key": "18a5738f8bded1549df33fc09af84b83896a702ffd5985fdd24d37abe47f61da",
+   "record": {
+    "eid": "BBilc4-L3tFUnfM_wJr4S4OJanAv_VmF_dJNN6vkf2Ha",
+    "scheme": "http",
+    "url": "http://witnesses:5642/",
+    "dt": "2026-12-10T10:02:16.217071+00:00",
+    "signature": "observed on preprod"
+   }
+  },
+  {
+   "key": "bb244532275e733159a1aa7294b2320a349d86da956f7d7066444abcf7cdaa4c",
+   "record": {
+    "eid": "BLskRTInXnMxWaGqcpSyMgo0nYbalW99cGZESrz3zapM",
+    "scheme": "http",
+    "url": "http://witnesses:5643/",
+    "dt": "2022-01-20T12:57:59.823350+00:00",
+    "signature": "observed on preprod"
+   }
+  },
+  {
+   "key": "828abaf070a660d50380ecf84a4be5bb7d3aa3f358f8dad8b8a015864dd987d7",
+   "record": {
+    "eid": "BIKKuvBwpmDVA4Ds-EpL5bt9OqPzWPja2LigFYZN2YfX",
+    "scheme": "http",
+    "url": "http://witnesses:5644/",
+    "dt": "2022-01-20T12:57:59.823350+00:00",
+    "signature": "observed on preprod"
+   }
+  },
+  {
+   "key": "cdf924df177894847e9c68a639f98ebeed007084e7be3d7f43a86e130b0a8ac4",
+   "record": {
+    "eid": "BM35JN8XeJSEfpxopjn5jr7tAHCE5749f0OobhMLCorE",
+    "scheme": "http",
+    "url": "http://witnesses:5645/",
+    "dt": "2022-01-20T12:57:59.823350+00:00",
+    "signature": "observed on preprod"
+   }
+  },
+  {
+   "key": "88f5e6ee55d756e46ed031300ee070d25971ac7eed381a04c2ec427307a581cf",
+   "record": {
+    "eid": "BIj15u5V11bkbtAxMA7gcNJZcax-7TgaBMLsQnMHpYHP",
+    "scheme": "http",
+    "url": "http://witnesses:5646/",
+    "dt": "2022-01-20T12:57:59.823350+00:00",
+    "signature": "observed on preprod"
+   }
+  },
+  {
+   "key": "5dab6535bbf73e085e87184509e38ec3aebc5510bfea6d09ff1896d77b3dfb0c",
+   "record": {
+    "eid": "BF2rZTW79z4IXocYRQnjjsOuvFUQv-ptCf8Yltd7PfsM",
+    "scheme": "http",
+    "url": "http://witnesses:5647/",
+    "dt": "2022-01-20T12:57:59.823350+00:00",
+    "signature": "observed on preprod"
+   }
+  }
+ ],
+ "steps": [
+  {
+   "note": "http://65.21.253.212:5623/ enters",
+   "action": {
+    "kind": "enter",
+    "key": "392adf92d453adf19c599f8658d8611634ca690283b828c9e0b1377d2db2f992",
+    "record": {
+     "eid": "BDkq35LUU63xnFmfhljYYRY0ymkCg7goyeCxN30tsvmS",
+     "scheme": "http",
+     "url": "http://65.21.253.212:5623/",
+     "dt": "2026-12-11T07:23:21.418771+00:00",
+     "signature": "0BDogpyYRG-mp0NUfTsGllUkriTZ184DaArSAmLhm3uR-neoiBrA6hfcU9LAqbWLOoQHfHlxS_Vtfcdrdp2enf8G"
+    }
+   },
+   "expect": {
+    "ok": true
+   }
+  },
+  {
+   "note": "http://8.210.213.186:5623/ enters",
+   "action": {
+    "kind": "enter",
+    "key": "b9af2d2b759834a1592ebb68934fe20055061b4e737604bbc4b2b6a552b327f0",
+    "record": {
+     "eid": "BLmvLSt1mDShWS67aJNP4gBVBhtOc3YEu8SytqVSsyfw",
+     "scheme": "http",
+     "url": "http://8.210.213.186:5623/",
+     "dt": "2026-12-11T07:23:23.126062+00:00",
+     "signature": "0BCpvxKl5zARoa81dfrh_ltwGork1R_A8T4M5f7PrOiCc-oaXow-3P5lIpa5dRTaUrnY1HGtrg19nENitLU8esUA"
+    }
+   },
+   "expect": {
+    "ok": true
+   }
+  },
+  {
+   "note": "http://51.79.54.121:5623/ enters",
+   "action": {
+    "kind": "enter",
+    "key": "7c73f020d2fe637102103141ed6ac5d108cd2eb6e47a18804320aa3647fe0d97",
+    "record": {
+     "eid": "BHxz8CDS_mNxAhAxQe1qxdEIzS625HoYgEMgqjZH_g2X",
+     "scheme": "http",
+     "url": "http://51.79.54.121:5623/",
+     "dt": "2026-12-11T07:23:25.069304+00:00",
+     "signature": "0BCcZbpIT_UwyfxYOYxQdgrryWp9XoJj159Avd_nn2Nb0dSq3lb9DitVEWjDTok4SAcbkyr0IW1zQi4TijoTiZUM"
+    }
+   },
+   "expect": {
+    "ok": true
+   }
+  },
+  {
+   "note": "http://102.37.159.99:5623/ enters",
+   "action": {
+    "kind": "enter",
+    "key": "6609c0f0338f2260b22a4eec663d66c0537a8509addce3236c3fe4df8d97a806",
+    "record": {
+     "eid": "BGYJwPAzjyJgsipO7GY9ZsBTeoUJrdzjI2w_5N-Nl6gG",
+     "scheme": "http",
+     "url": "http://102.37.159.99:5623/",
+     "dt": "2026-12-11T07:23:26.759392+00:00",
+     "signature": "0BBZ7n6Wfgly4h6BzRP_uHQgGDLyWrG5F9gWFBPcTpuhJUxKVIqCsUVRYgM-JTuOpa1YmzEBn54mi1IfpIGFyEMF"
+    }
+   },
+   "expect": {
+    "ok": true
+   }
+  },
+  {
+   "note": "http://54.233.109.129:5623/ enters",
+   "action": {
+    "kind": "enter",
+    "key": "597a9375339f398456e32904eb5452247644ed8d66447798aad990d45a65e768",
+    "record": {
+     "eid": "BFl6k3UznzmEVuMpBOtUUiR2RO2NZkR3mKrZkNRaZedo",
+     "scheme": "http",
+     "url": "http://54.233.109.129:5623/",
+     "dt": "2026-12-11T07:23:28.519344+00:00",
+     "signature": "0BCqtQMfQSd2k49V0leTPBTt-tOYD_bVlQ_SNzWWtm49XVPazCxc6Vi_VnnNqL4pNjz0S8O27d03K2pmy8XVvpQA"
+    }
+   },
+   "expect": {
+    "ok": true
+   }
+  }
+ ],
+ "forks": [
+  {
+   "id": "cardano-foundation-sandbox",
+   "at": 0,
+   "title": "The six Cardano Foundation sandbox witnesses",
+   "steps": [
+    {
+     "note": "https://witness-0.dev.idw-sandboxes.cf-deployments.org enters",
+     "action": {
+      "kind": "enter",
+      "key": "0c4af6e0777972a23f1290d5015b53ec323ad878bc7d4537ee4cb08cee0bec8a",
+      "record": {
+       "eid": "BAxK9uB3eXKiPxKQ1QFbU-wyOth4vH1FN-5MsIzuC-yK",
+       "scheme": "https",
+       "url": "https://witness-0.dev.idw-sandboxes.cf-deployments.org",
+       "dt": "2026-12-11T07:24:49.282646+00:00",
+       "signature": "0BB0FHXoTVdS4K8iALa5Oqt4RN4xVgQMRgI6QGw6dGQ2YtpH1PtR9ECnOWzy7VuHHmkXv3RIGql7Hu6MM4l3QZ4G"
+      }
+     },
+     "expect": {
+      "ok": true
+     }
+    },
+    {
+     "note": "https://witness-1.dev.idw-sandboxes.cf-deployments.org enters",
+     "action": {
+      "kind": "enter",
+      "key": "68d2117d12e1fd4907cdf1705d3da11ee3f6b0a731faab7c4c1cb623f03cd5db",
+      "record": {
+       "eid": "BGjSEX0S4f1JB83xcF09oR7j9rCnMfqrfEwctiPwPNXb",
+       "scheme": "https",
+       "url": "https://witness-1.dev.idw-sandboxes.cf-deployments.org",
+       "dt": "2026-12-11T07:24:50.877150+00:00",
+       "signature": "0BAZ_uJHa2GHmGrUaKxKMkBVmOUaeYbL4Y6vneX28KAGyWOBkcAHuOQPbKS-P3OySJR8RLTcGoU-PcFkzNoxhLMK"
+      }
+     },
+     "expect": {
+      "ok": true
+     }
+    },
+    {
+     "note": "https://witness-2.dev.idw-sandboxes.cf-deployments.org enters",
+     "action": {
+      "kind": "enter",
+      "key": "692b972f25206f67b65647682aab3853daff1129250b1ea74d5659cf627465e1",
+      "record": {
+       "eid": "BGkrly8lIG9ntlZHaCqrOFPa_xEpJQsep01WWc9idGXh",
+       "scheme": "https",
+       "url": "https://witness-2.dev.idw-sandboxes.cf-deployments.org",
+       "dt": "2026-12-11T07:24:52.558286+00:00",
+       "signature": "0BCtnSUKzj2p-mYeTzKiUmRhz0BCdLaoTk78e7G0DgwwA8PjnorSwG7Os1rRQjV7xrtbDyhoVXQW_HH06MlkCDEL"
+      }
+     },
+     "expect": {
+      "ok": true
+     }
+    },
+    {
+     "note": "https://witness-3.dev.idw-sandboxes.cf-deployments.org enters",
+     "action": {
+      "kind": "enter",
+      "key": "fe0104c47e955a2f6481b40c831643b156fcabb3f5d4b5a732ea6ded8183f0a2",
+      "record": {
+       "eid": "BP4BBMR-lVovZIG0DIMWQ7FW_Kuz9dS1pzLqbe2Bg_Ci",
+       "scheme": "https",
+       "url": "https://witness-3.dev.idw-sandboxes.cf-deployments.org",
+       "dt": "2026-12-11T07:24:54.121385+00:00",
+       "signature": "0BArBLSPX9dOvupEX13WP5nPijT19_THomqv3uIY2Wc9v1Ig34U_9dsbPAwfxPB5CC--xgULiDItPouvWF7b8lYB"
+      }
+     },
+     "expect": {
+      "ok": true
+     }
+    },
+    {
+     "note": "https://witness-4.dev.idw-sandboxes.cf-deployments.org enters",
+     "action": {
+      "kind": "enter",
+      "key": "b3ac7e09ab3d530946a1e844d3e818eca0a72afd35a52bab2680717bff8ee9ba",
+      "record": {
+       "eid": "BLOsfgmrPVMJRqHoRNPoGOygpyr9NaUrqyaAcXv_jum6",
+       "scheme": "https",
+       "url": "https://witness-4.dev.idw-sandboxes.cf-deployments.org",
+       "dt": "2026-12-11T07:24:55.764757+00:00",
+       "signature": "0BCHkwsnOYhQXVS8nkjgKfMBaqLniP8FOof5TimNbngJnXQlwMXzr5GkKWfOvD-ZNUEJQQU1zZvcgWc3O62Q0e4J"
+      }
+     },
+     "expect": {
+      "ok": true
+     }
+    },
+    {
+     "note": "https://witness-5.dev.idw-sandboxes.cf-deployments.org enters",
+     "action": {
+      "kind": "enter",
+      "key": "09bb991d2b15391f648c104e7aff07fab99d4d581a374eb6b156739ba729a014",
+      "record": {
+       "eid": "BAm7mR0rFTkfZIwQTnr_B_q5nU1YGjdOtrFWc5unKaAU",
+       "scheme": "https",
+       "url": "https://witness-5.dev.idw-sandboxes.cf-deployments.org",
+       "dt": "2026-12-11T07:24:57.324125+00:00",
+       "signature": "0BCqG66Hh-OcOV-l9Bcr-pVyjBcLEsCLtx590FMFFDCJ-gw1uj_ZTudUSj-gXJ6JmBXFG_jqhLl11EH5NUsgHOQM"
+      }
+     },
+     "expect": {
+      "ok": true
+     }
+    }
+   ]
+  },
+  {
+   "id": "preprod-board",
+   "at": 0,
+   "title": "The six witnesses of the preprod board",
+   "steps": [
+    {
+     "note": "http://witnesses:5642/ enters",
+     "action": {
+      "kind": "enter",
+      "key": "18a5738f8bded1549df33fc09af84b83896a702ffd5985fdd24d37abe47f61da",
+      "record": {
+       "eid": "BBilc4-L3tFUnfM_wJr4S4OJanAv_VmF_dJNN6vkf2Ha",
+       "scheme": "http",
+       "url": "http://witnesses:5642/",
+       "dt": "2026-12-10T10:02:16.217071+00:00",
+       "signature": "observed on preprod"
+      }
+     },
+     "expect": {
+      "ok": true
+     }
+    },
+    {
+     "note": "http://witnesses:5643/ enters",
+     "action": {
+      "kind": "enter",
+      "key": "bb244532275e733159a1aa7294b2320a349d86da956f7d7066444abcf7cdaa4c",
+      "record": {
+       "eid": "BLskRTInXnMxWaGqcpSyMgo0nYbalW99cGZESrz3zapM",
+       "scheme": "http",
+       "url": "http://witnesses:5643/",
+       "dt": "2022-01-20T12:57:59.823350+00:00",
+       "signature": "observed on preprod"
+      }
+     },
+     "expect": {
+      "ok": true
+     }
+    },
+    {
+     "note": "http://witnesses:5644/ enters",
+     "action": {
+      "kind": "enter",
+      "key": "828abaf070a660d50380ecf84a4be5bb7d3aa3f358f8dad8b8a015864dd987d7",
+      "record": {
+       "eid": "BIKKuvBwpmDVA4Ds-EpL5bt9OqPzWPja2LigFYZN2YfX",
+       "scheme": "http",
+       "url": "http://witnesses:5644/",
+       "dt": "2022-01-20T12:57:59.823350+00:00",
+       "signature": "observed on preprod"
+      }
+     },
+     "expect": {
+      "ok": true
+     }
+    },
+    {
+     "note": "http://witnesses:5645/ enters",
+     "action": {
+      "kind": "enter",
+      "key": "cdf924df177894847e9c68a639f98ebeed007084e7be3d7f43a86e130b0a8ac4",
+      "record": {
+       "eid": "BM35JN8XeJSEfpxopjn5jr7tAHCE5749f0OobhMLCorE",
+       "scheme": "http",
+       "url": "http://witnesses:5645/",
+       "dt": "2022-01-20T12:57:59.823350+00:00",
+       "signature": "observed on preprod"
+      }
+     },
+     "expect": {
+      "ok": true
+     }
+    },
+    {
+     "note": "http://witnesses:5646/ enters",
+     "action": {
+      "kind": "enter",
+      "key": "88f5e6ee55d756e46ed031300ee070d25971ac7eed381a04c2ec427307a581cf",
+      "record": {
+       "eid": "BIj15u5V11bkbtAxMA7gcNJZcax-7TgaBMLsQnMHpYHP",
+       "scheme": "http",
+       "url": "http://witnesses:5646/",
+       "dt": "2022-01-20T12:57:59.823350+00:00",
+       "signature": "observed on preprod"
+      }
+     },
+     "expect": {
+      "ok": true
+     }
+    },
+    {
+     "note": "http://witnesses:5647/ enters",
+     "action": {
+      "kind": "enter",
+      "key": "5dab6535bbf73e085e87184509e38ec3aebc5510bfea6d09ff1896d77b3dfb0c",
+      "record": {
+       "eid": "BF2rZTW79z4IXocYRQnjjsOuvFUQv-ptCf8Yltd7PfsM",
+       "scheme": "http",
+       "url": "http://witnesses:5647/",
+       "dt": "2022-01-20T12:57:59.823350+00:00",
+       "signature": "observed on preprod"
+      }
+     },
+     "expect": {
+      "ok": true
+     }
+    }
+   ]
+  }
+ ],
+ "clauses": [
+  {
+   "id": "witness-enters.signed-record-accepted",
+   "text": "A record signed by the entry key, naming that key and dated in the accepted form, enters.",
+   "tie": {
+    "theorem": "enter_accepted_exactly_when_key_absent_and_record_valid"
+   }
+  },
+  {
+   "id": "witness-enters.every-entry-verified",
+   "text": "Every entry on the board verifies against its key.",
+   "tie": {
+    "theorem": "reachable_entry_verified_by_its_key"
+   }
+  },
+  {
+   "id": "witness-enters.first-enter-accepted",
+   "text": "The first witness enters.",
+   "tie": {
+    "step": 0
+   }
+  }
+ ]
+}

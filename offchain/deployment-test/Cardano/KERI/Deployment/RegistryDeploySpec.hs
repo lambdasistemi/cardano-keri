@@ -874,7 +874,7 @@ spec = describe "#351 deploying a registry" $ do
             carriesProgram (chainOutputs chain) certificateReference certificate `shouldBe` True
             carriesProgram (chainOutputs chain) (recordHashProof record) (observerHashProof observers) `shouldBe` True
             signed <- traverse (either (fail . show) pure . signWithPaymentKey paymentKeyEnvelope) (chainAccepted chain)
-            [tx ^. sizeTxF | tx <- signed, tx ^. sizeTxF > 16_384] `shouldBe` []
+            [tx ^. sizeTxF | tx <- signed, toInteger (tx ^. sizeTxF) > publicationCeiling] `shouldBe` []
         it "commits the chosen bound to the inline datum at genesis" $ do
             (_, chainRef, result) <- deployProtected
             chain <- readIORef chainRef
@@ -895,7 +895,7 @@ spec = describe "#351 deploying a registry" $ do
             (_, chainRef, _) <- deployProtected
             chain <- readIORef chainRef
             signed <- traverse (either (fail . show) pure . signWithPaymentKey paymentKeyEnvelope) (chainAccepted chain)
-            [tx ^. sizeTxF | tx <- signed, tx ^. sizeTxF > 16_384] `shouldBe` []
+            [tx ^. sizeTxF | tx <- signed, toInteger (tx ^. sizeTxF) > publicationCeiling] `shouldBe` []
 
     describe "a deployment of the attested generation" $ do
         it "publishes the two policies before the checkpoint's reference script, creates the registry, and registers no stake credential" $ do
@@ -951,13 +951,13 @@ spec = describe "#351 deploying a registry" $ do
             -- one size per step, in order: the booking attestation, the application, the state script, the
             -- hash proof, the fact policy, the change policy, the checkpoint validator, the genesis
             attestedSizes `shouldBe` [16_351, 11_783, 8_531, 10_335, 8_298, 11_711, 13_986, 10_703, 1_271]
-            -- the transaction size limit of the networks (16,384 bytes), which the in-memory chain does not enforce
-            all (<= 16_384) attestedSizes `shouldBe` True
+            -- the ceiling of a publication: the transaction size limit of the networks (16,384 bytes), which the in-memory chain does not enforce, less the margin a later small change to a script may use
+            all ((<= publicationCeiling) . toInteger) attestedSizes `shouldBe` True
         it "publishes every script a registry can reach within the transaction size limit, those the deployment publishes and those it does not" $ do
             attested <- getEnv "KERI_ATTESTED_BLUEPRINT" >>= loadBlueprint >>= either fail pure
             let reference = OutputReference (BS.replicate 32 0x77) 0
                 payer = Payer walletAddress (walletOutputs <> moreFunds) singularFundingRules
-                production = fromIntegral (pricedParameters ^. ppMaxTxSizeL) :: Integer
+                production = publicationCeiling
                 -- the publication of one script as a reference script, signed as a deployment signs, as it is serialised
                 publicationOf program = do
                     tx <- either (fail . show) pure (publishReferenceScript Nothing pricedParameters payer (Coin 40_000_000) (scriptOfProgram program))
@@ -992,7 +992,7 @@ spec = describe "#351 deploying a registry" $ do
                     common scripts
                         <> observersOf scripts ["hash proof", "lifecycle observer", "enforcement observer", "entitlement observer"]
                         <> [("fact policy", artifactProgram (attestationFact policies)), ("change policy", artifactProgram (attestationChange policies))]
-            -- the ceiling is the production one (the parameters' own, 16,384) and nothing can raise it: a control may name a lower limit,
+            -- the ceiling is the production one (the parameters' own, 16,384, less the margin) and nothing can raise it: a control may name a lower limit,
             -- to show which script the assertion below stops at, and a higher one is of no effect
             override <- fmap read <$> lookupEnv "KERI_PUBLICATION_LIMIT"
             let limit = maybe production (min production) override
@@ -1246,3 +1246,13 @@ charges them, so that a fee follows the reference scripts a transaction resolves
 -}
 chargedParameters :: PParams ConwayEra
 chargedParameters = pricedParameters & ppMinFeeRefScriptCostPerByteL .~ fromJust (boundRational 44)
+
+{- | The bytes a signed publication keeps under the transaction size limit, so that the next small change to a script fails here and not
+at a deployment.
+-}
+publicationMargin :: Integer
+publicationMargin = 128
+
+-- | The size a signed publication may reach: the limit of the parameters, less the margin.
+publicationCeiling :: Integer
+publicationCeiling = fromIntegral (pricedParameters ^. ppMaxTxSizeL) - publicationMargin

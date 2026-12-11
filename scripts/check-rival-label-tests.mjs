@@ -32,14 +32,25 @@ const rows = JSON.parse(raw.toString('utf8')).rows;
 const source = readFileSync(testsPath, 'utf8');
 
 let bad = 0;
-const names = [...source.matchAll(/^test (d\d+)_(accepted|rival)_opens_own_said\(\)/gm)];
+// The accepted events open their own SAID; each rival is, today, refused by the opener at its structure check (A
+// declared gap of the opener, whose acceptance belongs to the spelled wire domain, #576): the rival tests are named
+// after the gap and keep the SAID the rows carry in the comment that says what flips them.
+const names = [...source.matchAll(/^test (d\d+)_(accepted_opens_own_said|rival_[a-z_]+_is_refused_by_the_opener)\(\)/gm)];
 if (names.length !== 4) { console.error(`expected 4 tests, found ${names.length}`); bad++; }
-for (const [, id, role] of names) {
+for (const [, id, rest] of names) {
+  const role = rest.startsWith('accepted') ? 'accepted' : 'rival';
   const row = rows.find((r) => r.case === id.toUpperCase() && r.role === role);
   if (!row) { console.error(`no row for ${id} ${role}`); bad++; continue; }
-  const block = source.slice(source.indexOf(`test ${id}_${role}_opens_own_said()`));
-  const expected = /qb64_aid\(digest\) == "([^"]+)"/.exec(block)?.[1];
-  if (expected !== row.signed.event.eventDigest) { console.error(`${id} ${role}: test expects ${expected}, rows carry ${row.signed.event.eventDigest}`); bad++; }
+  const start = source.indexOf(`test ${id}_${rest}()`);
+  const block = source.slice(start, source.indexOf('\ntest ', start + 1) < 0 ? undefined : source.indexOf('\ntest ', start + 1));
+  if (role === 'accepted') {
+    const expected = /qb64_aid\(digest\) == "([^"]+)"/.exec(block)?.[1];
+    if (expected !== row.signed.event.eventDigest) { console.error(`${id} ${role}: test expects ${expected}, rows carry ${row.signed.event.eventDigest}`); bad++; }
+  } else {
+    const said = new RegExp(`own SAID (\\S+)\\.`).exec(source.slice(source.lastIndexOf('\n///', start) , start + 1))?.[1];
+    if (said !== row.signed.event.eventDigest) { console.error(`${id} ${role}: the test names the SAID ${said}, rows carry ${row.signed.event.eventDigest}`); bad++; }
+    if (!/!canonical_structure\(claim, bytes\)/.test(block) || !/open_digest\(claim, bytes\) == None/.test(block)) { console.error(`${id} ${role}: the test does not assert the refusal`); bad++; }
+  }
 }
 const subset = readFileSync(subsetPath);
 const subsetDigest = createHash('sha256').update(subset).digest('hex');

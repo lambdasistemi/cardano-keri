@@ -66,15 +66,18 @@ structure Dt where
 /-- Proleptic Gregorian leap year. -/
 def isLeap (y : Nat) : Bool := y % 4 == 0 && (y % 100 != 0 || y % 400 == 0)
 
-/-- Days in a month of the proleptic Gregorian calendar. -/
-def daysInMonth (y m : Nat) : Nat :=
+/-- Days in a month of a leap or a common year. -/
+def daysInMonthIn (leap : Bool) (m : Nat) : Nat :=
   match m with
-  | 2 => if isLeap y then 29 else 28
+  | 2 => if leap then 29 else 28
   | 4 => 30
   | 6 => 30
   | 9 => 30
   | 11 => 30
   | _ => 31
+
+/-- Days in a month of the proleptic Gregorian calendar. -/
+def daysInMonth (y m : Nat) : Nat := daysInMonthIn (isLeap y) m
 
 /-- Days from `0000-01-01` to the first day of year `y`. -/
 def daysBeforeYear (y : Nat) : Nat := 365 * y + (y + 3) / 4 - (y + 99) / 100 + (y + 399) / 400

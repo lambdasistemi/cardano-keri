@@ -1,13 +1,12 @@
 #!/usr/bin/env node
 // Generates the Aiken tests of the conviction predicate:
 //   onchain/lib/cardano_keri/checkpoint/rival_vectors.ak
-// from two vendored outputs of the draft Lean model (specs/573-conviction/model,
-// see PIN.md there): the 17 rows of the rival validity vectors and the
-// rotation admission cases (#595 own next threshold, #596 zero signing, #598
-// witness changes). The model is draft #582 at
-// 95d97298200630f4afb376d0e06a77245664966e with #592 at
-// b4f62b653d70653ba022a82fb935ced131b853db on top; each vendored copy is checked
-// against its digest below.
+// from three vendored outputs of the Lean model at main (specs/573-conviction/model,
+// see PIN.md there): the 17 rows of the rival validity vectors, the rotation
+// admission cases (#595 own next threshold, #596 zero signing, #598 witness changes) and
+// the rows of weighted thresholds with nested groups (the group-aware rule, A-017: a weighted
+// rule is admitted before it is authorized; the four DuplicityExamples theorems about groups
+// among them). Each vendored copy is checked against its digest below.
 //
 //   node scripts/rival-vectors.mjs   # write the module; `aiken fmt` then canonicalizes it
 //
@@ -25,13 +24,11 @@
 // Rotation admission cases are judged as a rival of a valid first-seen sibling
 // (the case's own context): the tip is the case's identifier at epoch one and its
 // sequence, carrying the case's predecessor, with the first-seen event's digest.
-// A case whose threshold has a nested group is not representable on chain and is
-// listed in the generated header, not generated.
+// Every exported case becomes a row: a nested group is a `Group` weight, and nothing is skipped
+// (the generated module asserts the count of its rows against the count of the exports).
 // Dropped: the tip's key material (its agreement with the spent datum is a
 // separate layer) and `delegated` (every row has it false; the V1 profile
-// registers non-delegated identifiers only). A nested group threshold has no
-// on-chain representation and stops the generator: that is a recorded gap,
-// not a row to skip.
+// registers non-delegated identifiers only).
 // The expected verdicts are the Lean's, read from the rows; the Aiken code is
 // the thing under test.
 import { createHash } from 'node:crypto';
@@ -45,6 +42,8 @@ const admissionInput = resolve(root, 'specs/573-conviction/model/rotation-admiss
 const admissionSha256 = '397a542b4229ae6684bec0fcbfa418bff6269936f37de3160ca14bc184513d61';
 const out = resolve(root, 'onchain/lib/cardano_keri/checkpoint/rival_vectors.ak');
 const pinnedSha256 = '2f7e5f504119bd8ba7fa2afaf67bff6e34d698ee84c49aa7a374b376e4d150aa';
+const groupInput = resolve(root, 'specs/573-conviction/model/threshold-group-rows.json');
+const groupSha256 = '6555dc89d6ed678d1f621a9706abc8d6b99da130176efcddc26ae2bbfba9e962';
 
 const raw = readFileSync(input);
 if (createHash('sha256').update(raw).digest('hex') !== pinnedSha256) throw new Error('vendored rows differ from the pinned draft');
@@ -59,6 +58,13 @@ const signingCases = admissionDoc.thresholds;
 if (!Array.isArray(signingCases) || signingCases.length !== 4) throw new Error('expected 4 signing cases');
 if (!Array.isArray(admission) || admission.length !== 21) throw new Error(`expected 21 admission cases, found ${admission.length}`);
 
+const groupRaw = readFileSync(groupInput);
+if (createHash('sha256').update(groupRaw).digest('hex') !== groupSha256) throw new Error('vendored group rows differ from the pinned model');
+const groupDoc = JSON.parse(groupRaw.toString('utf8'));
+if (!Array.isArray(groupDoc.thresholds) || groupDoc.thresholds.length !== 24) throw new Error('expected 24 group thresholds');
+if (!Array.isArray(groupDoc.examples) || groupDoc.examples.length !== 13) throw new Error('expected 13 example conjuncts');
+if (!Array.isArray(groupDoc.rotations) || groupDoc.rotations.length !== 34) throw new Error('expected 34 group rotations');
+
 const stable = (v) => JSON.stringify(v, (_, x) => (x && typeof x === 'object' && !Array.isArray(x)
   ? Object.fromEntries(Object.keys(x).sort().map((k) => [k, x[k]])) : x));
 const ints = (xs) => `[${xs.join(', ')}]`;
@@ -66,13 +72,18 @@ const text = (s) => `"${s}"`;
 if (rows.some((r) => /[^A-Za-z0-9 _.\/-]/.test(r.name))) throw new Error('row name spelling');
 const ident = (name) => `row_${name.replace(/[^a-z0-9]+/g, '_')}`;
 
+const fraction = (f) => `Fraction { num: ${f.numerator}, den: ${f.denominator} }`;
+
+function weight(w) {
+  if (w.key) return `Weight { num: ${w.key.weight.numerator}, den: ${w.key.weight.denominator} }`;
+  if (w.group) return `Group { outer: ${fraction(w.group.weight)}, members: [${w.group.members.map(fraction).join(', ')}] }`;
+  throw new Error(`weight shape ${stable(w)}`);
+}
+
 function threshold(t) {
   if (t.count) return `Unweighted(${t.count.required})`;
   if (t.weighted) {
-    const clauses = t.weighted.clauses.map((clause) => `[${clause.map((w) => {
-      if (!w.key) throw new Error('nested group threshold has no on-chain representation');
-      return `Weight { num: ${w.key.weight.numerator}, den: ${w.key.weight.denominator} }`;
-    }).join(', ')}]`);
+    const clauses = t.weighted.clauses.map((clause) => `[${clause.map(weight).join(', ')}]`);
     return `Weighted([${clauses.join(', ')}])`;
   }
   throw new Error(`threshold shape ${stable(t)}`);
@@ -93,24 +104,32 @@ function rival(r) {
   return `RivalIds { aid: ${e.aid}, sn: ${e.sn}, is_rotation: ${e.kind === 'rotation' ? 'True' : 'False'}, structure_ok: ${r.structureVerified ? 'True' : 'False'}, keys: ${ints(e.keys)}, next_key_count: ${e.nextKeys.length}, threshold: ${threshold(e.threshold)}, next_threshold: ${threshold(e.nextThreshold)}, cuts: ${ints(e.cuts)}, adds: ${ints(e.adds)}, toad: ${e.witnessThreshold}, signers: ${ints(bound(r.signatures, e))}, receipts: ${ints(bound(r.receipts, e))}, event_digest: ${text(e.eventDigest)} }`;
 }
 
-// The admission cases as rows of the same shape; those with a nested group are skipped and named.
+// The admission cases as rows of the same shape. A case the generator cannot represent stops it:
+// there is no skip list, so a skipped case is a failure of the generator and of the generated count test.
 const skipped = [];
-const admissionRows = [];
-for (const c of admission) {
-  const row = {
-    name: `adm ${c.name.toLowerCase()}`,
-    input: {
-      tip: { aid: c.rotation.event.aid, epoch: 1, sn: c.rotation.event.sn, previous: c.prior, writer: { eventDigest: c.context.accepted.event.eventDigest } },
-      rival: c.rotation,
-    },
-    expectedRotationValid: c.expected,
-    expectedConvictionAccepted: c.expected,
-  };
-  try { previous(row.input.tip.previous); rival(row.input.rival); } catch (e) { skipped.push(c.name); continue; }
-  admissionRows.push(row);
-}
+const admissionRows = admission.map((c) => ({
+  name: `adm ${c.name.toLowerCase()}`,
+  input: {
+    tip: { aid: c.rotation.event.aid, epoch: 1, sn: c.rotation.event.sn, previous: c.prior, writer: { eventDigest: c.context.accepted.event.eventDigest } },
+    rival: c.rotation,
+  },
+  expectedRotationValid: c.expected,
+  expectedConvictionAccepted: c.expected,
+}));
+// The group rotations carry the tip the model judged them at, and its conviction verdict.
+const groupRows = groupDoc.rotations.map((c) => ({
+  name: `grp ${c.name.toLowerCase()}`,
+  input: {
+    tip: { aid: c.tip.aid, epoch: c.tip.epoch, sn: c.tip.sn, previous: c.tip.previous, writer: { eventDigest: c.tip.writer.eventDigest } },
+    rival: c.rotation,
+  },
+  expectedRotationValid: c.expected,
+  expectedConvictionAccepted: c.accepted,
+}));
+for (const row of [...admissionRows, ...groupRows]) { previous(row.input.tip.previous); rival(row.input.rival); }
+if (skipped.length !== 0) throw new Error(`skipped cases: ${skipped.join(', ')}`);
 
-const header = `//// GENERATED by scripts/rival-vectors.mjs from the vendored outputs of the draft
+const header = `//// GENERATED by scripts/rival-vectors.mjs from the vendored outputs of the
 //// Lean model (checkpoint-rival-validity-vectors.json, sha256 ${pinnedSha256}).
 //// DO NOT EDIT.
 //// \`just check-rival-vectors\` regenerates it and rejects drift.
@@ -119,20 +138,22 @@ const header = `//// GENERATED by scripts/rival-vectors.mjs from the vendored ou
 //// carried into bytes by \`key_of\` and \`commitment_of\`; the tip's key material
 //// and the delegated flag are dropped (see the generator header). The rows are
 //// the oracle: expected verdicts come from the model, never from the code
-//// under test. DRAFT: the model revision is a draft until it lands on main.
+//// under test.
 ////
-//// Model pin: #582 95d97298 with #592 b4f62b65 (specs/573-conviction/model/PIN.md).
-//// Rotation admission cases (sha256 ${admissionSha256}) are rows named \`adm_*\`;
-//// not generated, for a nested group threshold with no on-chain form: ${skipped.join(', ')}.
+//// Model pin: lambdasistemi/cardano-keri main (specs/573-conviction/model/PIN.md).
+//// Rotation admission cases (sha256 ${admissionSha256}) are rows named \`adm_*\`; the rows of
+//// weighted thresholds with nested groups (sha256 ${groupSha256}) are named \`grp_*\` and \`group_*\`.
+//// Every exported case is a row; none is skipped, and a test counts them.
 
 use aiken/builtin
 use aiken/collection/list
 use cardano_keri/checkpoint/message.{next_key_digest}
 use cardano_keri/checkpoint/rival.{
-  Previous, Rotation, Tip, conviction_accepts, rotation_valid, satisfied,
+  Previous, Rotation, Tip, admitted, conviction_accepts, fits_next_keys,
+  positive_denominators, rotation_valid, satisfied, weights_at_most_one,
 }
 use cardano_keri/checkpoint/threshold.{
-  Threshold, Unweighted, Weight, Weighted,
+  Fraction, Group, Threshold, Unweighted, Weight, Weighted,
 }
 
 /// The 32 bytes of a model identity.
@@ -281,7 +302,81 @@ test signing_${c.name.toLowerCase()}_mask_${mask}() {
 });
 if (maskTests.length !== 22) throw new Error(`expected 22 masks, generated ${maskTests.length}`);
 
-const all = [...rows, ...admissionRows];
-const body = header + all.map(rowConst).join('') + all.map(rowTests).join('') + maskTests.join('');
+const all = [...rows, ...admissionRows, ...groupRows];
+const expectedRows = rows.length + admission.length + groupDoc.rotations.length;
+if (all.length !== expectedRows) throw new Error(`generated ${all.length} rows of ${expectedRows} exported`);
+const countTest = `
+pub const every_row: List<Row> = [${all.map((r) => ident(r.name)).join(', ')}]
+
+/// Every exported case is a row: the count is the exports', never the generator's.
+test every_exported_case_is_a_row() {
+  list.length(every_row) == ${expectedRows}
+}
+`;
+
+const identOf = (name) => name.replace(/[^a-z0-9]+/g, '_');
+const bool = (b) => (b ? 'True' : 'False');
+const positions = (xs) => `[${xs.join(', ')}]`;
+const thresholdConsts = groupDoc.thresholds.map((r) => `
+pub const th_${identOf(r.name)}: Threshold =
+  ${threshold(r.threshold)}
+`);
+const thresholdTests = groupDoc.thresholds.flatMap((r) => {
+  const id = identOf(r.name);
+  const th = `th_${id}`;
+  return [
+    `
+test group_${id}_admitted() {
+  admitted(${th}) == ${bool(r.admitted)}
+}
+`,
+    `
+test group_${id}_weights_at_most_one() {
+  weights_at_most_one(${th}) == ${bool(r.weightsAtMostOne)}
+}
+`,
+    `
+test group_${id}_positive_denominators() {
+  positive_denominators(${th}) == ${bool(r.positiveDenominators)}
+}
+`,
+    ...r.fits.map((f) => `
+test group_${id}_fits_${f.keyCount}_next_keys() {
+  fits_next_keys(${th}, ${f.keyCount}) == ${bool(f.fits)}
+}
+`),
+    ...r.satisfied.map((c) => `
+test group_${id}_satisfied_of_${c.keyCount}_signed_${c.signers.join('_') || 'none'}() {
+  satisfied(${th}, ${c.keyCount}, ${positions(c.signers)}) == ${bool(c.satisfied)}
+}
+`),
+  ];
+});
+const exampleTests = groupDoc.examples.map((e) => {
+  const id = `example_${e.theorem_}_${e.conjunct}`;
+  const th = threshold(e.threshold);
+  if (e.check === 'satisfied') {
+    const signed = e.signers.map((s) => e.keys.indexOf(s));
+    if (signed.some((i) => i < 0)) throw new Error(`example ${id}: a signer is not a key`);
+    return `
+test ${id}() {
+  satisfied(${th}, ${e.keyCount}, ${positions(signed)}) == ${bool(e.expected)}
+}
+`;
+  }
+  if (e.check === 'admitted') return `
+test ${id}() {
+  admitted(${th}) == ${bool(e.expected)}
+}
+`;
+  if (e.check === 'fits') return `
+test ${id}() {
+  fits_next_keys(${th}, ${e.keyCount}) == ${bool(e.expected)}
+}
+`;
+  throw new Error(`example check ${e.check}`);
+});
+const body = header + all.map(rowConst).join('') + countTest + all.map(rowTests).join('') + maskTests.join('')
+  + thresholdConsts.join('') + thresholdTests.join('') + exampleTests.join('');
 
 writeFileSync(out, body);

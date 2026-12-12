@@ -203,7 +203,9 @@ theorem unwilling_controller_never_spends {s : State} (reach : Reach s)
     (unwilling : s.willing = false) {acc : Acceptance} (mem : acc ∈ s.accepted)
     {p : Party} {k : Key} (keys : acc.use = .keys p k) :
     p = .attacker ∧ k ∈ s.leaked := by
-  sorry
+  rcases reach_keys reach acc mem p k keys with ⟨-, hw⟩ | h
+  · simp [unwilling] at hw
+  · exact h
 
 /-! ## 3. One attestation, many consumers -/
 
@@ -246,7 +248,15 @@ theorem spend_ignores_holder (s : State) (f : Token → Party) (c : Consumer) (p
     (step s (.spend c p k u a)).toBool =
       (step { s with tokens := s.tokens.map fun t => { t with holder := f t } }
         (.spend c p k u a)).toBool := by
-  sorry
+  apply Except.toBool_congr
+  constructor
+  · rintro ⟨s', h⟩
+    obtain ⟨h1, h2, h3, h4, h5, h6, -⟩ := Inv.spend_ok_iff.mp h
+    exact ⟨_, Inv.spend_ok_iff.mpr ⟨h1, h2, h3, h4, h5, by rw [fresh_holders]; exact h6, rfl⟩⟩
+  · rintro ⟨s', h⟩
+    obtain ⟨h1, h2, h3, h4, h5, h6, -⟩ := Inv.spend_ok_iff.mp h
+    rw [fresh_holders] at h6
+    exact ⟨_, Inv.spend_ok_iff.mpr ⟨h1, h2, h3, h4, h5, h6, rfl⟩⟩
 
 /-- **The same for anchor consumption** (R3). -/
 theorem consume_ignores_holder (s : State) (f : Token → Party) (c : Consumer) (p : Party)
@@ -254,7 +264,16 @@ theorem consume_ignores_holder (s : State) (f : Token → Party) (c : Consumer) 
     (step s (.consume c p view q u a)).toBool =
       (step { s with tokens := s.tokens.map fun t => { t with holder := f t } }
         (.consume c p view q u a)).toBool := by
-  sorry
+  apply Except.toBool_congr
+  constructor
+  · rintro ⟨s', h⟩
+    obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, -⟩ := Inv.consume_ok_iff.mp h
+    exact ⟨_, Inv.consume_ok_iff.mpr ⟨h1, h2, h3, h4, h5, h6, h7, h8,
+      by rw [fresh_holders]; exact h9, rfl⟩⟩
+  · rintro ⟨s', h⟩
+    obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, -⟩ := Inv.consume_ok_iff.mp h
+    rw [fresh_holders] at h9
+    exact ⟨_, Inv.consume_ok_iff.mpr ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, rfl⟩⟩
 
 /-- **An advance moves the checkpoint forward and leaves the tokens** (R3).
 Given an accepted advance to `to`, then the checkpoint is `to`, later than
@@ -381,7 +400,18 @@ theorem stale_checkpoint_starves_a_later_delegation {s : State} {child : Child}
       ∃ j, s.checkpoint < j ∧ j ≤ i ∧ (stateAt s.kel j).isSome)
     (c : Consumer) (p : Party) (view : Seq) (u : Time) (a : Option Attestation) :
     Refused s (.consume c p view (.delegated child) u a) := by
-  sorry
+  refine Except.error_of_not_ok fun s' h => ?_
+  obtain ⟨-, -, -, -, -, hlater, -, hq, -⟩ := Inv.consume_ok_iff.mp h
+  have hq' : ∃ e ∈ s.kel.take (view + 1), Seal.delegate child ∈ e.seals := by
+    simpa [Query.holds, anchors] using hq
+  obtain ⟨e, he, hs⟩ := hq'
+  obtain ⟨i, hi, hei⟩ := List.mem_take_iff_getElem.mp he
+  have hi' := Nat.lt_min.mp hi
+  obtain ⟨j, hj1, hj2, hj3⟩ := after i e (by rw [List.getElem?_eq_getElem hi'.2, hei]) hs
+  have : laterEstablishment s.kel s.checkpoint view = true := by
+    unfold laterEstablishment
+    exact List.any_eq_true.mpr ⟨j, List.mem_range.mpr (Nat.lt_of_le_of_lt hj2 hi'.1), by simp [hj1, hj3]⟩
+  simp [this] at hlater
 
 /-! ## 5. Willing and unwilling, public and private -/
 
@@ -408,7 +438,9 @@ theorem public_witnesses_answer_a_hunter {s : State} (reach : Reach s)
     (pub : s.witnessesPublic = true) {w : Witness} (has : 0 < seenBy s.seen w) :
     ∃ f, factsOf (s.kel.take (seenBy s.seen w)) = some f ∧
       step s (.query .hunter w) = .ok { s with now := s.now + 1, replies := s.replies ++ [⟨.hunter, ⟨w, s.now + 1, f⟩⟩] } := by
-  sorry
+  obtain ⟨f, hf⟩ := factsOf_isSome (l := s.kel.take (seenBy s.seen w))
+    (by rw [stateAt_take_zero has]; exact reach_kel0 reach)
+  exact ⟨f, hf, Inv.query_ok_iff.mpr ⟨(fun h => by cases h), Or.inr pub, f, hf, rfl⟩⟩
 
 /-- **Private witnesses answer no third party** (R7). -/
 theorem private_witnesses_answer_no_third_party {s : State}

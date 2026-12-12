@@ -1170,4 +1170,90 @@ theorem past_stays_past {s s' : State} (reach : Reach s) (h : Steps s s') {i : S
     · exact ih2 j h'
     · exact Nat.lt_of_le_of_lt ih1 h'
 
+
+def Action.consumes : Action → Bool
+  | .spend .. | .consume .. => true
+  | _ => false
+
+/-- What every step keeps or only extends. -/
+structure Mono (a : Action) (s s' : State) : Prop where
+  willing : s'.willing = s.willing
+  leaked : ∀ k ∈ s.leaked, k ∈ s'.leaked
+  compromised : ∀ w ∈ s.compromised, w ∈ s'.compromised
+  replies : ∀ h ∈ s.replies, h ∈ s'.replies
+  now : s.now ≤ s'.now
+  accepted : a.consumes = false → s'.accepted = s.accepted
+  acceptedPrefix : ∀ x ∈ s.accepted, x ∈ s'.accepted
+
+theorem step_mono {s s' : State} {a : Action} (h : step s a = .ok s') : Mono a s s' := by
+  cases a <;> simp only [step, append, bind, Except.bind, pure, Except.pure] at h <;>
+    (repeat' split at h) <;>
+    (first | (simp at h; done) | (injection h with h; subst h; exact ⟨rfl, (fun _ hx => by simp [hx]), (fun _ hx => by simp [hx]), (fun _ hx => by simp [hx]), by simp, by simp [Action.consumes], (fun _ hx => by simp [hx])⟩) | skip)
+
+/-- Every recorded spend was signed by the willing controller or by the attacker with a leaked key. -/
+theorem reach_keys {s : State} (reach : Reach s) :
+    ∀ acc ∈ s.accepted, ∀ p k, acc.use = .keys p k →
+      (p = .controller ∧ s.willing = true) ∨ (p = .attacker ∧ k ∈ s.leaked) := by
+  induction reach with
+  | initial => intro acc hacc; simp [initial] at hacc
+  | @step t u a _ h ih =>
+    have M := step_mono h
+    have old : ∀ acc ∈ t.accepted, ∀ p k, acc.use = .keys p k →
+        (p = .controller ∧ u.willing = true) ∨ (p = .attacker ∧ k ∈ u.leaked) := by
+      intro acc hacc p k hu
+      rcases ih acc hacc p k hu with ⟨h1, h2⟩ | ⟨h1, h2⟩
+      · exact Or.inl ⟨h1, M.willing.trans h2⟩
+      · exact Or.inr ⟨h1, M.leaked k h2⟩
+    intro acc hacc p k hu
+    cases hc : a.consumes
+    · rw [M.accepted hc] at hacc; exact old acc hacc p k hu
+    · cases a with
+      | spend c p' k' u' att =>
+        obtain ⟨-, -, -, hsign, -, -, hu'⟩ := Inv.spend_ok_iff.mp h
+        subst hu'
+        simp only [List.mem_append, List.mem_singleton] at hacc
+        rcases hacc with hacc | rfl
+        · exact old acc hacc p k hu
+        · simp only [Use.keys.injEq] at hu; obtain ⟨rfl, rfl⟩ := hu
+          cases p' <;> simp_all [canSign]
+      | consume c p' view q u' att =>
+        obtain ⟨-, -, -, -, -, -, -, -, -, hu'⟩ := Inv.consume_ok_iff.mp h
+        subst hu'
+        simp only [List.mem_append, List.mem_singleton] at hacc
+        rcases hacc with hacc | rfl
+        · exact old acc hacc p k hu
+        · cases hu
+      | _ => simp [Action.consumes] at hc
+
+
+theorem Except.toBool_congr {ε α : Type} {x y : Except ε α}
+    (h : (∃ v, x = .ok v) ↔ (∃ v, y = .ok v)) : x.toBool = y.toBool := by
+  cases x <;> cases y <;> simp_all [Except.toBool]
+
+theorem fresh_holders (s : State) (f : Token → Party) (c : Consumer) (u : Time)
+    (a : Option Attestation) (l : Attestation → Bool) :
+    fresh { s with tokens := s.tokens.map fun t => { t with holder := f t } } c u a l = fresh s c u a l := by
+  unfold fresh; simp [List.any_map, Function.comp_def, State.checkpointState]
+
+
+theorem reach_kel0 {s : State} (reach : Reach s) : (stateAt s.kel 0).isSome := by
+  induction reach with
+  | initial => rfl
+  | step a _ h ih => exact (step_grows h).isSome ih
+
+theorem factsOf_isSome {l : List Event} (h : (stateAt l 0).isSome) : ∃ f, factsOf l = some f := by
+  have hlen := lt_of_stateAt_isSome h
+  cases hl : latestEstablishment l with
+  | none =>
+    have := latestEstablishment_eq_none.mp hl 0 hlen
+    simp [this] at h
+  | some x =>
+    cases hg : l.getLast? with
+    | none => simp [List.getLast?_eq_none_iff] at hg; simp [hg] at hlen
+    | some last =>
+      exact ⟨{ s := l.length - 1, d := last.said, ee := x.1, k := x.2.key, n := x.2.next, b := x.2.witnesses, bt := x.2.threshold }, by simp [factsOf, hl, hg, bind, Option.bind, pure]⟩
+
+theorem stateAt_take_zero {l : List Event} {n : Nat} (hn : 0 < n) : stateAt (l.take n) 0 = stateAt l 0 := by
+  simp [stateAt, hn]
+
 end CardanoKeri.Freshness

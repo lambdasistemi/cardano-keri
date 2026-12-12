@@ -1256,4 +1256,102 @@ theorem factsOf_isSome {l : List Event} (h : (stateAt l 0).isSome) : ∃ f, fact
 theorem stateAt_take_zero {l : List Event} {n : Nat} (hn : 0 < n) : stateAt (l.take n) 0 = stateAt l 0 := by
   simp [stateAt, hn]
 
+
+theorem stateAt_take_lt {l : List Event} {n j : Nat} (h : j < n) : stateAt (l.take n) j = stateAt l j := by
+  simp [stateAt, h]
+
+theorem countP_not_add {α : Type} (p : α → Bool) (l : List α) :
+    l.countP (fun x => !p x) + l.countP p = l.length := by
+  induction l with
+  | nil => rfl
+  | cons x xs ih => cases hp : p x <;> simp [hp] <;> omega
+
+/-- The key state before the next establishment event after `cp` is the one at `cp`. -/
+theorem latest_before_next {k : List Event} {cp i : Seq} {ks : KeyState} (hks : stateAt k cp = some ks)
+    (next : nextEstablishment k cp = some i) : latestEstablishment (k.take i) = some (cp, ks) := by
+  obtain ⟨hcpi, -, hbet⟩ := nextEstablishment_eq_some.mp next
+  refine latestEstablishment_eq_some.mpr ⟨by rw [stateAt_take_lt hcpi, hks], fun j hj hj' => ?_⟩
+  have hji : j < i := Nat.lt_of_lt_of_le hj' (by simp [Nat.min_le_left])
+  rw [stateAt_take_lt hji]; exact hbet j hj hji
+
+
+theorem nextEst_congr {k k' : List Event} (h : ∀ j, stateAt k' j = stateAt k j) (cp : Seq) :
+    nextEstablishment k' cp = nextEstablishment k cp := by
+  cases hn : nextEstablishment k cp with
+  | some i =>
+    rw [nextEstablishment_eq_some] at hn ⊢
+    obtain ⟨h1, h2, h3⟩ := hn
+    exact ⟨h1, by rw [h]; exact h2, fun j hj hji => by rw [h]; exact h3 j hj hji⟩
+  | none =>
+    cases hn' : nextEstablishment k' cp with
+    | none => rfl
+    | some i =>
+      rw [nextEstablishment_eq_some] at hn'
+      obtain ⟨h1, h2, h3⟩ := hn'
+      have : nextEstablishment k cp = some i :=
+        nextEstablishment_eq_some.mpr ⟨h1, by rw [← h]; exact h2, fun j hj hji => by rw [← h]; exact h3 j hj hji⟩
+      rw [hn] at this; cases this
+
+/-- Every establishment event's key is the next key the one before it committed. -/
+def KeyChain (k : List Event) : Prop :=
+  ∀ cp i ks ks', stateAt k cp = some ks → nextEstablishment k cp = some i → stateAt k i = some ks' →
+    ks'.key = ks.next
+
+theorem KeyChain.congr {k k' : List Event} (h : ∀ j, stateAt k' j = stateAt k j) (kc : KeyChain k) :
+    KeyChain k' := by
+  intro cp i ks ks' h1 h2 h3
+  rw [h] at h1 h3; rw [nextEst_congr h] at h2
+  exact kc cp i ks ks' h1 h2 h3
+
+theorem stateAt_snoc_interaction (k : List Event) (e : Event) (he : e.keyState? = none) (j : Seq) :
+    stateAt (k ++ [e]) j = stateAt k j := by
+  rcases Nat.lt_trichotomy j k.length with h | rfl | h
+  · exact stateAt_append_lt h
+  · rw [stateAt_snoc_last, he, stateAt_ge (Nat.le_refl _)]
+  · rw [stateAt_ge (by simp; nomega), stateAt_ge (Nat.le_of_lt h)]
+
+theorem KeyChain.snoc_rotation {k : List Event} {iL : Seq} {L : KeyState} (kc : KeyChain k)
+    (hL : latestEstablishment k = some (iL, L)) (e : Event) (ks : KeyState)
+    (he : e.keyState? = some ks) (hkey : ks.key = L.next) : KeyChain (k ++ [e]) := by
+  intro cp i c c' h1 h2 h3
+  obtain ⟨hcpi, hi, hbet⟩ := nextEstablishment_eq_some.mp h2
+  have hilen : i < k.length + 1 := by have := lt_of_stateAt_isSome hi; simpa using this
+  have hcp : cp < k.length := Nat.lt_of_lt_of_le hcpi (Nat.le_of_lt_succ hilen)
+  rw [stateAt_append_lt hcp] at h1
+  rcases Nat.lt_or_ge i k.length with hik | hik
+  · rw [stateAt_append_lt hik] at h3
+    refine kc cp i c c' h1 (nextEstablishment_eq_some.mpr ⟨hcpi, by rw [h3]; rfl, fun j hj hji => ?_⟩) h3
+    rw [← stateAt_append_lt (Nat.lt_trans hji hik) (l := [e])]; exact hbet j hj hji
+  · have hieq : i = k.length := Nat.le_antisymm (Nat.le_of_lt_succ hilen) hik
+    subst hieq
+    rw [stateAt_snoc_last, he] at h3; cases h3
+    have hlat : latestEstablishment k = some (cp, c) := latestEstablishment_eq_some.mpr
+      ⟨h1, fun j hj hj' => by rw [← stateAt_append_lt hj' (l := [e])]; exact hbet j hj hj'⟩
+    rw [hL] at hlat; cases hlat; exact hkey
+
+theorem step_keyChain {s s' : State} {a : Action} (h : step s a = .ok s') (kc : KeyChain s.kel) :
+    KeyChain s'.kel := by
+  cases a with
+  | rotate said next ws bt rs =>
+    obtain ⟨i, L, hL, -, -, rfl⟩ := Inv.rotate_ok_iff.mp h
+    exact kc.snoc_rotation hL _ _ rfl rfl
+  | interact said seals rs =>
+    obtain ⟨i, L, hL, -, -, rfl⟩ := Inv.interact_ok_iff.mp h
+    exact kc.congr (stateAt_snoc_interaction _ _ rfl)
+  | receipt i ws =>
+    obtain ⟨e, he, -, -, -, rfl⟩ := Inv.receipt_ok_iff.mp h
+    exact kc.congr (stateAt_set he _)
+  | _ =>
+    simp only [step, bind, Except.bind, pure, Except.pure] at h
+    repeat' split at h
+    all_goals (first | (simp at h; done) | (injection h with h; subst h; exact kc) | skip)
+
+theorem reach_keyChain {s : State} (reach : Reach s) : KeyChain s.kel := by
+  induction reach with
+  | initial =>
+    intro cp i ks ks' h1 h2 h3
+    obtain ⟨hcpi, hi, -⟩ := nextEstablishment_eq_some.mp h2
+    have := lt_of_stateAt_isSome hi; simp [initial] at this; nomega
+  | step a _ h ih => exact step_keyChain h ih
+
 end CardanoKeri.Freshness

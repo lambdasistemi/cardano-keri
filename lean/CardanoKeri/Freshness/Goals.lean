@@ -132,7 +132,21 @@ theorem joint_rotation_lag_bounded {s : State} (reach : Reach s) {cp i : Seq} {t
     (joint : jointBy s.kel s.faultBound i t = true) :
     behindBy s cp i t ≤
       (listedAt s cp).length - outgoingQuorum s.faultBound (listedAt s cp).length := by
-  sorry
+  obtain ⟨ks, hks⟩ := Option.isSome_iff_exists.mp est
+  have hlen := lt_of_stateAt_isSome (nextEstablishment_eq_some.mp next).2.1
+  have hprev := latest_before_next hks next
+  have he : s.kel[i]? = some s.kel[i] := List.getElem?_eq_getElem hlen
+  unfold jointBy at joint; rw [he, hprev] at joint
+  simp only [Bool.and_eq_true, decide_eq_true_eq] at joint
+  unfold behindBy listedAt; rw [he, hks]
+  simp only [Option.map_some, Option.getD_some]
+  split
+  · exact Nat.zero_le _
+  · have := countP_not_add (fun w => (s.kel[i].receiptorsBy t).contains w) ks.witnesses.eraseDups
+    rw [List.countP_eq_length_filter (p := fun w => (s.kel[i].receiptorsBy t).contains w)] at this
+    have j2 : outgoingQuorum s.faultBound ks.witnesses.eraseDups.length ≤
+        (ks.witnesses.eraseDups.filter (fun w => (s.kel[i].receiptorsBy t).contains w)).length := joint.2
+    nomega
 
 /-- **Lagging witnesses satisfy a minimum that does not exceed them** (R10;
 story `four-lagging-witnesses`). There is a reachable state where a rotation
@@ -777,7 +791,19 @@ theorem unfollowable_rotation_is_suspendable {s : State} (reach : Reach s)
     (unjoint : jointAt s.kel s.faultBound i = false) {p : Party}
     (acting : p = .controller → s.willing = true) (obtain : obtains s p (i + 1) = true) :
     ∃ s', Steps s s' ∧ s'.suspended = true ∧ s'.settled = some i := by
-  sorry
+  have I := reach_claimInv reach
+  obtain ⟨ks, hks⟩ := Option.isSome_iff_exists.mp I.cpEst
+  obtain ⟨-, hi, -⟩ := nextEstablishment_eq_some.mp next
+  obtain ⟨ks', hks'⟩ := Option.isSome_iff_exists.mp hi
+  have hkey := reach_keyChain reach _ _ _ _ hks next hks'
+  let s1 : State := { s with now := s.now + 1, claim := some ⟨p, i, s.now + 1, s.bond⟩, stakeHeld := s.bond }
+  have h1 : step s (.suspend p i) = .ok s1 :=
+    Inv.suspend_ok_iff.mpr ⟨acting, alive, none_open, next, ⟨ks, ks', hks, hks', hkey⟩, obtain, rfl⟩
+  have h2 : step s1 (.tick s.window) = .ok { s1 with now := s1.now + s.window } := rfl
+  refine ⟨_, Steps.tail (.settle p) (Steps.tail _ (Steps.tail _ (.refl s) h1) h2)
+    (Inv.settle_ok_iff.mpr ⟨acting, _, rfl, ?_, rfl⟩), rfl, rfl⟩
+  show s.now + 1 + s.window ≤ s.now + 1 + s.window + 1
+  exact Nat.le_succ _
 
 /-- **A committed claim on a rotation that lacks the quorum can always settle**
 (R12, completeness after commitment). Given a reachable state with an open

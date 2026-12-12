@@ -54,9 +54,7 @@ def Story.start (st : Story) : State :=
 
 /-- The registration is one `Reach.initial` admits. -/
 def Story.registered (st : Story) : Bool :=
-  match acceptedBy st.inception st.receipts with
-  | .ok () => true
-  | .error _ => false
+  enrolled st.inception st.receipts st.window st.bond
 
 def Story.final (st : Story) : Except Refusal State := replay st.start st.trunk
 
@@ -97,9 +95,9 @@ def staleKeyPrefix : List Action :=
   [.rotate 101 12 roster3 2 roster3, .tick 5, .leak 10]
 
 /-- An honest reply after the rotation names it. -/
-def honestAfterRotation : Reply := ⟨1, 6, ⟨1, 101, 1, 11, 12, roster3⟩⟩
+def honestAfterRotation : Reply := ⟨1, 6, ⟨1, 101, 1, 11, 12, roster3, 2⟩⟩
 /-- A reply forged with a compromised witness key, naming the stale state. -/
-def forgedStale : Reply := ⟨1, 6, ⟨0, 100, 0, 10, 11, roster3⟩⟩
+def forgedStale : Reply := ⟨1, 6, ⟨0, 100, 0, 10, 11, roster3, 2⟩⟩
 def forgedAttestation : Attestation := ⟨0, 100, 0, 10, 11, 6, 1⟩
 
 def staleKey : Story := { staleKeyBase with
@@ -135,7 +133,7 @@ receipts: the checkpoint advances to the rotation, the claim fails and the
 competitor's bond is paid to the hunter (R12, R13). -/
 def healthyClaimRefuted : Story := { staleKeyBase with
   name := "healthy-checkpoint-claim-refuted"
-  trunk := staleKeyPrefix ++ [.suspend .attacker 1, .refute .hunter]
+  trunk := staleKeyPrefix ++ [.suspend .attacker 1, .refute .hunter 1]
   forks := [
     (.settle .hunter, .noClaim),
     (.spend lenient .attacker 10 7 none, .notCheckpointKey)] }
@@ -163,11 +161,11 @@ def endpointBase : Story where
 def endpointDown : Story := { endpointBase with
   name := "endpoint-down-no-hunter-refutes"
   trunk := [.rotate 201 22 roster3 2 roster3, .suspend .attacker 1, .setPublic false]
-  forks := [(.refute .hunter, .withheld)] }
+  forks := [(.refute .hunter 1, .withheld)] }
 
 def endpointDownControllerRefutes : Story := { endpointBase with
   name := "endpoint-down-controller-refutes"
-  trunk := endpointDown.trunk ++ [.refute .controller]
+  trunk := endpointDown.trunk ++ [.refute .controller 1]
   forks := [(.settle .hunter, .noClaim)] }
 
 /-- The same claim, refuted by advancing past the rotation (R12). -/
@@ -184,7 +182,7 @@ def healthyClaimUnrefuted : Story := { staleKeyBase with
   name := "healthy-checkpoint-suspended-without-a-refuter"
   trunk := staleKeyPrefix ++ [.suspend .attacker 1, .tick 10, .settle .hunter]
   forks := [
-    (.refute .hunter, .noClaim),
+    (.refute .hunter 1, .noClaim),
     (.advance .hunter 1, .suspendedCheckpoint)] }
 
 /-- Later the hunter shows the outgoing-quorum receipts: the checkpoint is
@@ -197,6 +195,27 @@ def healthyLifted : Story := { staleKeyBase with
     (.spend lenient .attacker 10 20 none, .notCheckpointKey),
     (.lift .hunter, .notSuspended)] }
 
+/-- After the window but before anyone settles, the hunter still refutes: the
+settlement transaction, not the deadline, ends refutation (R15). -/
+def lateRefutation : Story := { staleKeyBase with
+  name := "late-refutation-before-settlement"
+  trunk := staleKeyPrefix ++ [.suspend .attacker 1, .tick 10, .refute .hunter 1]
+  forks := [(.settle .hunter, .noClaim)] }
+
+/-- A reply forged with a compromised witness key reports another roster: the
+mint compares it with the checkpoint's and refuses (R9). -/
+def forgedRoster : Story := { staleKeyBase with
+  name := "forged-roster-refused"
+  trunk := staleKeyPrefix ++ [.compromise 1, .forge 1 6 ⟨0, 100, 0, 10, 11, [88], 2⟩]
+  forks := [(.mint .attacker 7 [⟨1, 6, ⟨0, 100, 0, 10, 11, [88], 2⟩⟩], .notCheckpointState)] }
+
+/-- A complete handover receipted by both rosters: outgoing witnesses 1 and 2,
+incoming 4 and 5. The registry follows it (principle XIV, R11). -/
+def handover : Story := { staleKeyBase with
+  name := "handover-with-both-quorums"
+  trunk := [.rotate 101 12 [4, 5, 6] 2 [1, 2, 4, 5], .advance .hunter 1]
+  forks := [(.suspend .hunter 1, .notFollowingRotation)] }
+
 /-! ## 2. Witnesses that lag (R10)
 
 Twelve witnesses with threshold eight. The rotation keeps the roster and
@@ -205,7 +224,7 @@ name the old state. The attacker mints an attestation counting those four; a
 consumer requiring four accepts the leaked key, one requiring five refuses. -/
 
 def roster12 : List Witness := List.range' 1 12
-def laggingFacts : Facts := ⟨0, 500, 0, 50, 51, roster12⟩
+def laggingFacts : Facts := ⟨0, 500, 0, 50, 51, roster12, 8⟩
 def laggingReplies : List Reply := [9, 10, 11, 12].map (reply · 6 laggingFacts)
 def laggingAttestation : Attestation := ⟨0, 500, 0, 50, 51, 6, 4⟩
 
@@ -225,7 +244,7 @@ def lagging : Story where
 /-- The rotation replaces the whole roster: witnesses 1 to 5 are cut and never
 see it. Their five honest stale replies satisfy a consumer requiring all five
 witnesses the checkpoint lists. -/
-def replacedFacts : Facts := ⟨0, 600, 0, 60, 61, [1, 2, 3, 4, 5]⟩
+def replacedFacts : Facts := ⟨0, 600, 0, 60, 61, [1, 2, 3, 4, 5], 4⟩
 def replacedAttestation : Attestation := ⟨0, 600, 0, 60, 61, 6, 5⟩
 
 def replacedRoster : Story where
@@ -249,7 +268,7 @@ def replacedRosterClaimed : Story := { replacedRoster with
   trunk := replacedRoster.trunk ++ [.suspend .hunter 1]
   forks := [
     (.spend fiveWitnesses .attacker 60 7 (some replacedAttestation), .keysRetired),
-    (.refute .hunter, .notJointlyConfirmed),
+    (.refute .hunter 1, .notJointlyConfirmed),
     (.advance .hunter 1, .notJointlyConfirmed),
     (.settle .hunter, .windowOpen)] }
 
@@ -264,6 +283,15 @@ def replacedRosterSuspended : Story := { replacedRoster with
     (.spend lenient .attacker 60 7 none, .suspendedCheckpoint),
     (.consume lenient .hunter 0 (.valid 7) 7 none, .suspendedCheckpoint),
     (.advance .hunter 1, .suspendedCheckpoint)] }
+
+/-- Later the cut witnesses 1 to 3 receipt the handover after all: the outgoing
+quorum is complete and the suspension is lifted (principle XIV: later evidence
+may complete a missing quorum; R15). -/
+def lateReceiptsLift : Story := { replacedRoster with
+  name := "late-receipts-lift-the-suspension"
+  trunk := replacedRoster.trunk ++ [.suspend .hunter 1, .tick 10, .settle .hunter,
+    .receipt 1 [1, 2, 3], .lift .hunter]
+  forks := [(.spend fiveWitnesses .attacker 60 30 (some replacedAttestation), .notCheckpointKey)] }
 
 /-! ## 3. One attestation, two consumers (R3, R4)
 
@@ -281,7 +309,7 @@ def reuseBase : Story where
   trunk := []
   forks := []
 
-def reuseFacts : Facts := ⟨0, 200, 0, 20, 21, roster3⟩
+def reuseFacts : Facts := ⟨0, 200, 0, 20, 21, roster3, 2⟩
 def reuseReplies : List Reply := roster3.map (reply · 0 reuseFacts)
 def reuseAttestation : Attestation := ⟨0, 200, 0, 20, 21, 0, 3⟩
 
@@ -298,7 +326,7 @@ def reuse : Story := { reuseBase with
 
 /-! ## 4. An attestation stops matching once the checkpoint advances (R3, R9) -/
 
-def advancedFacts : Facts := ⟨1, 201, 1, 21, 22, roster3⟩
+def advancedFacts : Facts := ⟨1, 201, 1, 21, 22, roster3, 2⟩
 def advancedReplies : List Reply := [1, 2].map (reply · 6 advancedFacts)
 def advancedAttestation : Attestation := ⟨1, 201, 1, 21, 22, 6, 2⟩
 
@@ -326,7 +354,7 @@ def authorityBase : Story where
   trunk := []
   forks := []
 
-def revokedFacts : Facts := ⟨2, 302, 0, 30, 31, roster5⟩
+def revokedFacts : Facts := ⟨2, 302, 0, 30, 31, roster5, 4⟩
 def revokedReplies : List Reply := [1, 2].map (reply · 15 revokedFacts)
 def revokedAttestation : Attestation := ⟨2, 302, 0, 30, 31, 15, 2⟩
 
@@ -389,7 +417,7 @@ def privateAuthority : Story := { privateBase with
     (.query .hunter 1, .privateWitnesses),
     (.consume anchorLatest .hunter 1 (.valid 7) 102 none, .noAttestation)] }
 
-def publicFacts : Facts := ⟨2, 402, 0, 40, 41, roster3⟩
+def publicFacts : Facts := ⟨2, 402, 0, 40, 41, roster3, 2⟩
 def publicAttestation : Attestation := ⟨2, 402, 0, 40, 41, 102, 2⟩
 
 /-- The witnesses turn public: the hunter reads the revocation and attests it. -/
@@ -405,18 +433,22 @@ def all : List Story :=
   [staleKey, staleKeyHonestReply, staleKeyOneForgery, staleKeyAdvanced, lagging, replacedRoster,
    replacedRosterClaimed, replacedRosterSuspended, healthyClaimOpen, healthyClaimRefuted,
    healthyClaimAdvanced, endpointDown, endpointDownControllerRefutes, healthyLifted,
-   healthyClaimUnrefuted,
+   healthyClaimUnrefuted, lateRefutation, forgedRoster, handover, lateReceiptsLift,
    reuse, advanced, missedRevocation, starvedDelegation, starvedBeforeAdvance, privateAuthority,
    privateTurnsPublic]
 
 #guard all.all Story.registered
 #guard all.all Story.trunkAccepted
 #guard all.all Story.forksHold
-#guard all.length = 22
+#guard all.length = 26
 
 /-! Controls: the checks return `false` on a wrong expectation. -/
 #guard !({ staleKey with forks := [(Action.spend strict .attacker 10 7 none, .tooOld)] }).forksHold
 #guard !({ staleKey with trunk := staleKey.trunk ++ [Action.spend strict .attacker 10 7 none] }).trunkAccepted
 #guard !({ staleKey with receipts := [1] }).registered
+#guard !({ staleKey with window := 0 }).registered
+#guard !({ staleKey with bond := 0 }).registered
+#guard !({ staleKey with inception := ⟨10, 11, [], 0⟩, receipts := [] }).registered
+#guard !({ staleKey with inception := ⟨10, 11, roster3, 0⟩ }).registered
 
 end CardanoKeri.Freshness.Scenarios

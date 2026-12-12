@@ -348,3 +348,17 @@ window; the refutation transaction checks them against the checkpoint's roster
 and the registry's fault bound. A lifter (`Action.lift`) obtains the same
 receipts at any later time and re-posts the freeze bond. The return of an
 unrefuted claim's own bond is not modeled.
+
+Receipts carry the instant they were given (`Event.receipts`). A witness may
+receipt an event after it was made (`Action.receipt`), from the roster that
+accepts it or, for a rotation, from the outgoing roster: later evidence may
+complete a missing quorum (principle XIV). The relayer, refuter or lifter
+obtains those receipts from the witnesses that issued them.
+
+The progress of a suspension claim is an external premise: once its window has
+elapsed, some party submits the settlement transaction. The model states only
+that the settlement is then enabled (`settlement_enabled`); until a settlement
+is submitted, a refutation remains possible and the two race.
+
+Witness publicity is logged with its instant (`State.publicity`), so a promise
+about publicity covers the interval it relies on, not only the final state.

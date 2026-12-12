@@ -51,7 +51,7 @@ names the ruling that licenses it.
   others may never see it. A witness knows the log up to the last event it
   receipted (`State.seen`) and an honest one reports exactly that, dated now.
   A witness the attacker holds signs anything (`Action.forge`).
-* **R11 to R17, principle XIV, the suspension.** The registry advances
+* **R11 to R18, principle XIV, the suspension.** The registry advances
   only through establishment events jointly confirmed by the outgoing quorum
   of the previous roster under its fault bound (`Action.advance`). A genuine
   rotation without that quorum can never be followed, and the witnesses it
@@ -59,14 +59,17 @@ names the ruling that licenses it.
   checkpoint's establishment event, signed by the keys the checkpoint commits
   as next, opens a suspension claim (`Action.suspend`). The
   chain cannot check that the rotation lacks the outgoing quorum, since the
-  suspender chooses the receipts it shows, so the claim locks a bond (R12).
-  Within the window anyone refutes it with the outgoing-quorum receipts over
-  the same rotation, or by advancing past it; the bond is then slashed and
+  suspender chooses the receipts it shows, so the claim locks a stake (R12),
+  held in the checkpoint (R18).
+  Until the claim settles, within the window or after it, anyone refutes it
+  with the outgoing-quorum receipts over the same rotation, or by advancing
+  past it; the stake is then slashed and
   paid to the refuter: the claim is a bet the other hunters can win. From the
   moment the claim is open the checkpoint is refused as keys, since the
   rotation proves them retired (R13); the bet decides only the ending, an
   advance past the rotation or a suspension. An unrefuted claim settles: the
-  checkpoint is suspended, its freeze bond `B` is paid to the suspender, and
+  checkpoint is suspended, its freeze bond `B` is paid to the suspender with
+  its stake returned, and
   every consumer refuses it, as keys and as anchors (R16, R17). A suspension
   is not a conviction: the checkpoint is never retired from the registry by
   it. Whoever later shows the outgoing-quorum receipts over the rotation lifts
@@ -83,25 +86,38 @@ names the ruling that licenses it.
 
 This machine and the compiled checkpoint machine share one object, the
 checkpoint, and are not composed by a theorem in this slice. The
-correspondence, state by state:
+correspondence is a projection, with these known differences:
 
 * `State.checkpoint` is the sequence number of the checkpoint's establishment
-  event: `Checkpoint.Live.sn` (and its key state, `Live.epoch`).
-* `Action.advance` is `Checkpoint.Step.rotate` (keep or deposit) under the
-  joint witness profile (`WitnessProfile.joint`, principle XIV).
+  event, `Checkpoint.Live.sn`. The checkpoint machine also counts key states
+  in a numeric `Live.epoch`, which this machine does not carry: here the key
+  state is read from the log at `checkpoint`.
+* `Action.advance` corresponds to the checkpoint machine's rotation step,
+  which has four constructors (`rotateKeepPaid`, `rotateKeepUnpaid`,
+  `rotateDepositPaid`, `rotateDepositUnpaid`) under the joint witness profile
+  (`WitnessProfile.joint`, principle XIV). Each of them installs one rotation;
+  an advance here may cross several establishment events at once, which the
+  checkpoint machine does as several rotation steps.
 * `State.bondHeld` is `Checkpoint.Live.bHeld p = p.B`, which today holds
   exactly when `Live.frozen = false`.
-* `State.suspended` and `State.claim` have no counterpart yet. The following
-  slice adds them to `Checkpoint.Live` as their own state, beside `frozen`:
-  the evidence variant (the rotation following `Live.sn` signed by the
-  committed next keys, not a witnessed rotation), the suspender's stake, the
-  window, the refutation (outgoing-quorum receipts over that rotation, or a
-  rotation step past it), the settlement (pays `p.B` to the suspender, as the
-  freeze pays the hunter, but only at window close and with no pool
+* Consumption: the checkpoint machine has one consumability predicate,
+  `Checkpoint.consumableState` (not frozen, not poisoned, mature), read by its
+  consumers without distinguishing keys from anchors. Here a spend and an
+  anchor read have separate guards; an open claim refuses keys but not
+  anchors (R13). The consumer context (network, release, registry, the
+  identifier's asset) of `CardanoKeri.ConsumerIdentity` is not modeled here.
+* `State.suspended`, `State.claim` and `State.stakeHeld` have no counterpart
+  yet. The following slice adds them to `Checkpoint.Live` as their own state,
+  beside `frozen`: the evidence variant (the rotation following `Live.sn`
+  signed by the committed next keys, not a witnessed rotation), the
+  suspender's stake held in the checkpoint output, the window, the refutation
+  (outgoing-quorum receipts over that rotation, or a rotation step past it,
+  until settlement), the settlement (pays `p.B` and returns the stake, as the
+  freeze pays the hunter, but only after the window and with no pool
   condition), and the lifting (re-posts `p.B` through `bIn := p.B - bHeld`,
   as a rotation clearing a freeze does, and installs the rotation).
-  `Checkpoint.consumableState` gains the clause that the checkpoint is neither
-  suspended nor under an open claim for keys. `Params.D` is untouched.
+  `consumableState` gains the clauses that the checkpoint is not suspended and,
+  for keys, that no claim is open. `Params.D` is untouched.
 * The duplicity conviction (`Checkpoint.Action.convict`) is unrelated: it
   retires the checkpoint from the registry; a suspension never does.
 
@@ -117,13 +133,13 @@ What this model does not represent, by decision or as a declared premise
 * No cryptography. A key, a digest and a witness are numbers; a signature by a
   witness is the reply's `witness` field; the token name is the attestation
   itself (collision freedom of `blake2b_256`).
-* A witness catches up only by receipting a later event.
+* A witness catches up only by receipting an event.
 * Signing thresholds are collapsed to one key per establishment event.
-* The checkpoint's bonds, poison, freeze and duplicity conviction belong to
-  `CardanoKeri.Checkpoint`; here an advance is what an accepted rotation does
-  to the checkpoint's position. The suspension claim's bond and window and the
-  freeze bond are creation parameters; the return of an unrefuted claim's own
-  bond is not ruled and not modeled.
+* No progress is forced: that someone submits a settlement once a window has
+  elapsed is an external premise; the model states only that it is enabled.
+* The suspension claim's stake and window and the freeze bond are creation
+  parameters (R14), positive at enrollment; their values are not ruled.
+  Settlement returns the stake with `B` (R18).
 -/
 
 namespace CardanoKeri.Freshness
@@ -169,13 +185,15 @@ inductive Body where
   | interaction (seals : List Seal)
   deriving Repr, DecidableEq, ToJson, FromJson
 
-/-- One event of the controller's log, with the instant it was made and the
-witnesses that receipted it then (R10). -/
+/-- One event of the controller's log, with the instant it was made and each
+witness that receipted it with the instant it did (R10); receipts may arrive
+later than the event (principle XIV: later evidence may complete a missing
+quorum). -/
 structure Event where
   said : Digest
   madeAt : Time
   body : Body
-  receipts : List Witness
+  receipts : List (Witness × Time)
   deriving Repr, DecidableEq, ToJson, FromJson
 
 /-- The roles that act in this model (principle XII). The hunter stands for
@@ -190,7 +208,8 @@ inductive Party where
 
 /-- The fields of a key-state reply (keripy `rpy`, route `/ksn/<witness>`)
 that the policy reads (R3): the latest event's sequence number and digest, the
-latest establishment event's sequence number, its key, next key and witnesses. -/
+latest establishment event's sequence number, its key, next key and witnesses
+and their threshold. -/
 structure Facts where
   s : Seq
   d : Digest
@@ -198,6 +217,7 @@ structure Facts where
   k : Key
   n : Key
   b : List Witness
+  bt : Nat
   deriving Repr, DecidableEq, ToJson, FromJson
 
 /-- A dated reply signed by `witness`. -/
@@ -334,6 +354,8 @@ structure State where
   willing : Bool
   /-- The witnesses answer outsiders (R7). Off chain, and it can change. -/
   witnessesPublic : Bool
+  /-- Every change of publicity with its instant, the registration's first (R7). -/
+  publicity : List (Time × Bool)
   /-- The length of the prefix the controller's agent serves to outsiders. -/
   served : Nat
   /-- How much of the log each witness has: one past the last event it
@@ -368,7 +390,8 @@ inductive Refusal where
   | keysRetired
   | notSuspended
   | noClaim
-  | windowClosed
+  | notClaimedRotation
+  | eventNotInLog
   | windowOpen
   | withheld
   | expiredValidity
@@ -397,14 +420,18 @@ inductive Action where
   /-- Time passes. -/
   | tick (by_ : Time)
   /-- The controller rotates, off chain (R1). The new key is the pre-rotated
-  next key; `witnesses` and `threshold` are the new roster, which accepts the
-  event through `receipts` (R10). The event takes the clock to a new instant. -/
+  next key; `witnesses` and `threshold` are the new roster. Receipts may come
+  from the new roster or the outgoing one (joint confirmation needs both); at
+  least `threshold` of the new roster must receipt it (R10, principle XIV). The event takes the clock to a new instant. -/
   | rotate (said : Digest) (next : Key) (witnesses : List Witness) (threshold : Nat)
       (receipts : List Witness)
   /-- The controller anchors seals in an interaction event, off chain (R6),
   accepted by the current roster through `receipts` (R10). The event takes
   the clock to a new instant. -/
   | interact (said : Digest) (seals : List Seal) (receipts : List Witness)
+  /-- Witnesses `ws` receipt the event at `i` late, now; each is one the roster
+  that accepts that event may count (principle XIV, R10, R15). -/
+  | receipt (i : Seq) (ws : List Witness)
   /-- The controller's agent serves the first `upTo` events to outsiders (R7). -/
   | serve (upTo : Nat)
   /-- The witnesses become public or private (R7). -/
@@ -424,10 +451,10 @@ inductive Action where
   event, signed by the keys its next digest commits, and locks the bond: a
   claim that the rotation is not jointly confirmed (R11, R12). -/
   | suspend (party : Party) (rotation : Seq)
-  /-- Within the window, `party` shows the outgoing-quorum receipts over the
-  claimed rotation: the checkpoint advances to it, the claim fails and its bond
-  is paid to the refuter (R12, R13). -/
-  | refute (party : Party)
+  /-- Before the claim settles, `party` shows the outgoing-quorum receipts over
+  the claimed rotation `rotation`: the checkpoint advances to it, the claim
+  fails and its stake is paid to the refuter (R12, R13, R15). -/
+  | refute (party : Party) (rotation : Seq)
   /-- After the window, an unrefuted claim settles: the checkpoint is
   suspended (R12). -/
   | settle (party : Party)
@@ -492,7 +519,8 @@ def keyAt (log : List Event) (τ : Time) : Option Key :=
 def factsOf (log : List Event) : Option Facts := do
   let last ← log.getLast?
   let (ee, ks) ← latestEstablishment log
-  pure { s := log.length - 1, d := last.said, ee, k := ks.key, n := ks.next, b := ks.witnesses }
+  pure { s := log.length - 1, d := last.said, ee, k := ks.key, n := ks.next, b := ks.witnesses,
+         bt := ks.threshold }
 
 /-- How much of the log a witness has. -/
 def seenBy (seen : List (Witness × Nat)) (w : Witness) : Nat :=
@@ -500,7 +528,14 @@ def seenBy (seen : List (Witness × Nat)) (w : Witness) : Nat :=
 
 /-- Record that the witnesses in `ws` now have the first `n` events. -/
 def receive (seen : List (Witness × Nat)) (ws : List Witness) (n : Nat) : List (Witness × Nat) :=
-  ws.map (·, n) ++ seen.filter (fun p => !ws.contains p.1)
+  ws.map (fun w => (w, max n (seenBy seen w))) ++ seen.filter (fun p => !ws.contains p.1)
+
+/-- The witnesses that receipted an event. -/
+def Event.receiptors (e : Event) : List Witness := e.receipts.map (·.1)
+
+/-- The witnesses that had receipted an event by time `t`. -/
+def Event.receiptorsBy (e : Event) (t : Time) : List Witness :=
+  (e.receipts.filter (·.2 ≤ t)).map (·.1)
 
 /-- An event is accepted by a roster: its receipts are distinct witnesses of
 the roster, at least the threshold of them (R10). -/
@@ -508,6 +543,24 @@ def acceptedBy (ks : KeyState) (receipts : List Witness) : Except Refusal Unit :
   unless receipts.all ks.witnesses.contains do throw .unlistedReceipt
   unless receipts.Nodup do throw .duplicateReceipt
   unless ks.threshold ≤ receipts.length do throw .underReceipted
+
+/-- A rotation from roster `prev` to roster `new` is accepted: its receipts are
+distinct witnesses of either roster, and at least the new threshold of them
+belong to the new roster (R10, principle XIV). -/
+def rotationAcceptedBy (prev new : KeyState) (receipts : List Witness) : Except Refusal Unit := do
+  unless receipts.all (fun w => prev.witnesses.contains w || new.witnesses.contains w) do
+    throw .unlistedReceipt
+  unless receipts.Nodup do throw .duplicateReceipt
+  unless new.threshold ≤ (receipts.filter new.witnesses.contains).length do throw .underReceipted
+
+/-- Registration (principle XIV enrollment): a nonempty roster, a threshold
+between one and its size, the inception accepted by it, and a positive
+suspension window and stake (R14). -/
+def enrolled (inception : KeyState) (receipts : List Witness) (window bond : Nat) : Bool :=
+  !inception.witnesses.isEmpty && 0 < inception.threshold &&
+    inception.threshold ≤ inception.witnesses.length &&
+    (match acceptedBy inception receipts with | .ok () => true | .error _ => false) &&
+    0 < window && 0 < bond
 
 def anchors (log : List Event) : List Seal :=
   log.flatMap Event.seals
@@ -532,7 +585,16 @@ def jointAt (log : List Event) (faultBound j : Seq) : Bool :=
   | some e, some (_, prev) =>
     e.keyState?.isSome &&
       outgoingQuorum faultBound prev.witnesses.eraseDups.length ≤
-        (prev.witnesses.eraseDups.filter e.receipts.contains).length
+        (prev.witnesses.eraseDups.filter e.receiptors.contains).length
+  | _, _ => false
+
+/-- The same, counting only receipts given by time `t`. -/
+def jointBy (log : List Event) (faultBound j : Seq) (t : Time) : Bool :=
+  match log[j]?, latestEstablishment (log.take j) with
+  | some e, some (_, prev) =>
+    e.keyState?.isSome &&
+      outgoingQuorum faultBound prev.witnesses.eraseDups.length ≤
+        (prev.witnesses.eraseDups.filter (e.receiptorsBy t).contains).length
   | _, _ => false
 
 /-- Every establishment event after `cp` up to `to` is jointly confirmed. -/
@@ -552,7 +614,18 @@ may still report the log as it stood before it (R10). -/
 def behind (s : State) (cp i : Seq) : Nat :=
   match s.kel[i]? with
   | none => 0
-  | some e => (listedAt s cp).countP (!e.receipts.contains ·)
+  | some e => (listedAt s cp).countP (!e.receiptors.contains ·)
+
+/-- How many witnesses listed at `cp` had not receipted the event at `i` by
+time `t`, when that event had been made by then (R10); none otherwise. -/
+def behindBy (s : State) (cp i : Seq) (t : Time) : Nat :=
+  match s.kel[i]? with
+  | none => 0
+  | some e => if t < e.madeAt then 0 else (listedAt s cp).countP (!(e.receiptorsBy t).contains ·)
+
+/-- Whether the witnesses were public at time `t`, by the publicity log (R7). -/
+def publicAt (s : State) (t : Time) : Bool :=
+  ((s.publicity.filter (·.1 ≤ t)).getLast?.map (·.2)).getD false
 
 /-- For a spend: the witnesses listed at `cp` that did not receipt the next
 establishment event (none if there is none yet). -/
@@ -607,13 +680,22 @@ def fresh (s : State) (c : Consumer) (upper : Time) (a : Option Attestation)
 
 /-! ## The machine -/
 
-def append (s : State) (said : Digest) (body : Body) (roster : KeyState)
+def append (s : State) (said : Digest) (body : Body) (accepted : Except Refusal Unit)
     (receipts : List Witness) : Except Refusal State := do
   if s.kel.any (·.said == said) then throw .saidReused
-  acceptedBy roster receipts
+  accepted
   let t := s.now + 1
-  pure { s with now := t, kel := s.kel ++ [⟨said, t, body, receipts⟩],
+  pure { s with now := t, kel := s.kel ++ [⟨said, t, body, receipts.map (·, t)⟩],
                 seen := receive s.seen receipts (s.kel.length + 1) }
+
+/-- The witnesses whose receipts on the event at `i` count: for a rotation the
+outgoing and the new roster, otherwise the roster in force (R10, principle XIV). -/
+def receiptRoster (log : List Event) (i : Seq) : List Witness :=
+  match log[i]?.bind Event.keyState?, latestEstablishment (log.take i) with
+  | some new, some (_, prev) => prev.witnesses ++ new.witnesses
+  | some new, none => new.witnesses
+  | none, some (_, prev) => if i < log.length then prev.witnesses else []
+  | none, none => []
 
 /-- The bond of an open claim, slashed from its suspender and paid to the
 refuter (R12). -/
@@ -626,14 +708,20 @@ def step (s : State) : Action → Except Refusal State
   | .rotate said next witnesses threshold receipts => do
     let some (_, ks) := latestEstablishment s.kel | throw .notPreRotated
     let new : KeyState := ⟨ks.next, next, witnesses, threshold⟩
-    append s said (.establishment new) new receipts
+    append s said (.establishment new) (rotationAcceptedBy ks new receipts) receipts
   | .interact said seals receipts => do
     let some (_, ks) := latestEstablishment s.kel | throw .notPreRotated
-    append s said (.interaction seals) ks receipts
+    append s said (.interaction seals) (acceptedBy ks receipts) receipts
+  | .receipt i ws => do
+    let some e := s.kel[i]? | throw .eventNotInLog
+    unless ws.all (receiptRoster s.kel i).contains do throw .unlistedReceipt
+    unless ws.Nodup && ws.all (fun w => !e.receiptors.contains w) do throw .duplicateReceipt
+    pure { s with kel := s.kel.set i { e with receipts := e.receipts ++ ws.map (·, s.now) },
+                  seen := receive s.seen ws (i + 1) }
   | .serve upTo => do
     unless upTo ≤ s.kel.length do throw .servedBeyondLog
     pure { s with served := upTo }
-  | .setPublic pub => pure { s with witnessesPublic := pub }
+  | .setPublic pub => pure { s with witnessesPublic := pub, publicity := s.publicity ++ [(s.now, pub)] }
   | .leak key => do
     unless s.kel.any (fun e => (e.keyState?.map (·.key)) == some key) do throw .keyNotInLog
     pure { s with leaked := s.leaked ++ [key] }
@@ -662,10 +750,10 @@ def step (s : State) : Action → Except Refusal State
     unless (stateAt s.kel i).map (·.key) == some ks.next do throw .notCommittedKeys
     unless obtains s p (i + 1) do throw .withheld
     pure { s with claim := some ⟨p, i, s.now, s.bond⟩, stakeHeld := s.bond }
-  | .refute p => do
+  | .refute p i => do
     acts s p
     let some c := s.claim | throw .noClaim
-    unless s.now < c.openedAt + s.window do throw .windowClosed
+    unless i == c.rotation do throw .notClaimedRotation
     unless jointAt s.kel s.faultBound c.rotation do throw .notJointlyConfirmed
     unless obtains s p (c.rotation + 1) do throw .withheld
     pure { s with checkpoint := c.rotation, claim := none, stakeHeld := 0,
@@ -694,7 +782,8 @@ def step (s : State) : Action → Except Refusal State
     unless rs.all (fun x => ks.witnesses.contains x.witness) do throw .unlistedWitness
     unless rs.all (fun x => x.facts == r.facts) do throw .disagreeingReplies
     let f := r.facts
-    unless f.ee == s.checkpoint && f.k == ks.key && f.n == ks.next do throw .notCheckpointState
+    unless f.ee == s.checkpoint && f.k == ks.key && f.n == ks.next && f.b == ks.witnesses &&
+        f.bt == ks.threshold do throw .notCheckpointState
     unless rs.all (fun x => x.dt ≤ upper) do throw .futureDated
     let att : Attestation := ⟨f.s, f.d, f.ee, f.k, f.n, oldest r rest, rs.length⟩
     pure { s with tokens := s.tokens ++ [⟨att, p⟩] }
@@ -734,7 +823,7 @@ freeze bond `freezeBond` (`B`). -/
 def initial (said : Digest) (inception : KeyState) (receipts : List Witness)
     (faultBound window bond freezeBond : Nat) (willing witnessesPublic : Bool) : State where
   now := 0
-  kel := [⟨said, 0, .establishment inception, receipts⟩]
+  kel := [⟨said, 0, .establishment inception, receipts.map (·, 0)⟩]
   checkpoint := 0
   faultBound
   window
@@ -750,6 +839,7 @@ def initial (said : Digest) (inception : KeyState) (receipts : List Witness)
   slashed := []
   willing
   witnessesPublic
+  publicity := [(0, witnessesPublic)]
   served := 1
   seen := receipts.map (·, 1)
   leaked := []
@@ -758,12 +848,12 @@ def initial (said : Digest) (inception : KeyState) (receipts : List Witness)
   tokens := []
   accepted := []
 
-/-- The states reachable from a registration whose inception its own roster
-accepted, through accepted steps. -/
+/-- The states reachable from an enrolled registration (principle XIV, R14),
+through accepted steps. -/
 inductive Reach : State → Prop
   | initial (said : Digest) (inception : KeyState) (receipts : List Witness)
       (faultBound window bond freezeBond : Nat) (willing witnessesPublic : Bool)
-      (accepted : acceptedBy inception receipts = .ok ()) :
+      (enrollment : enrolled inception receipts window bond = true) :
       Reach (initial said inception receipts faultBound window bond freezeBond willing
         witnessesPublic)
   | step {s s' : State} (a : Action) : Reach s → step s a = .ok s' → Reach s'

@@ -452,9 +452,10 @@
    "clauses": [
     {
      "id": "stale-authority-starves-a-delegation.the-chain-checks-1.public_witnesses_let_a_hunter_advance",
-     "text": "with public witnesses a hunter advances the checkpoint",
+     "text": "With public witnesses a hunter advances the checkpoint (the Lean: With public witnesses a hunter advances the checkpoint)",
      "tie": {
-      "theorem": "public_witnesses_let_a_hunter_advance"
+      "theorem": "public_witnesses_let_a_hunter_advance",
+      "step": 8
      }
     }
    ]
@@ -466,14 +467,18 @@
      "id": "stale-authority-starves-a-delegation.fails-closed-1.notCheckpointState",
      "text": "an attestation from before the advance names an older establishment event",
      "tie": {
-      "refusal": "notCheckpointState"
+      "refusal": "notCheckpointState",
+      "fork": "attestation-from-before-the-advance",
+      "step": 0
      }
     },
     {
      "id": "stale-authority-starves-a-delegation.fails-closed-2.beforeCheckpoint",
      "text": "the checkpoint cannot be asked about events before it",
      "tie": {
-      "refusal": "beforeCheckpoint"
+      "refusal": "beforeCheckpoint",
+      "fork": "view-before-the-checkpoint",
+      "step": 0
      }
     }
    ]

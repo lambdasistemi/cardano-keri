@@ -258,9 +258,10 @@
    "clauses": [
     {
      "id": "leaked-old-key-stale-checkpoint.the-chain-checks-1.leaked_key_spends_without_freshness",
-     "text": "a spend is accepted when it is signed by the checkpoint's current key, the key the log retired",
+     "text": "A spend is accepted when it is signed by the checkpoint's current key, the key the log retired (the Lean: A leaked old key spends against a consumer that requires no freshness, and nothing else)",
      "tie": {
-      "theorem": "leaked_key_spends_without_freshness"
+      "theorem": "leaked_key_spends_without_freshness",
+      "step": 3
      }
     }
    ]
@@ -272,14 +273,17 @@
      "id": "leaked-old-key-stale-checkpoint.fails-closed-1.noAttestation",
      "text": "a consumer that requires freshness refuses a spend that presents no attestation",
      "tie": {
-      "refusal": "noAttestation"
+      "refusal": "noAttestation",
+      "step": 4
      }
     },
     {
      "id": "leaked-old-key-stale-checkpoint.fails-closed-2.replyNotHeld",
      "text": "a mint from a reply the minter does not hold is refused",
      "tie": {
-      "refusal": "replyNotHeld"
+      "refusal": "replyNotHeld",
+      "fork": "mint-refused-replyNotHeld",
+      "step": 0
      }
     }
    ]

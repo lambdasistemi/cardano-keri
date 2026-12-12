@@ -214,9 +214,11 @@
    "clauses": [
     {
      "id": "a-suspended-checkpoint-refuses-anchored-content.the-chain-checks-1.no_anchor_while_suspended",
-     "text": "while the checkpoint is suspended no anchored content is accepted",
+     "text": "While the checkpoint is suspended no anchored content is accepted (the Lean: Nor any anchored content)",
      "tie": {
-      "theorem": "no_anchor_while_suspended"
+      "theorem": "no_anchor_while_suspended",
+      "fork": "reading-the-issued-credential",
+      "step": 0
      }
     }
    ]
@@ -226,9 +228,10 @@
    "clauses": [
     {
      "id": "a-suspended-checkpoint-refuses-anchored-content.money-1.settlement_pays_the_freeze_bond",
-     "text": "settlement pays the freeze bond and returns the stake to the suspender",
+     "text": "Settlement pays the freeze bond and returns the stake to the suspender (the Lean: An unrefuted claim pays the freeze bond and returns the stake to its suspender)",
      "tie": {
-      "theorem": "settlement_pays_the_freeze_bond"
+      "theorem": "settlement_pays_the_freeze_bond",
+      "step": 4
      }
     }
    ]
@@ -240,7 +243,9 @@
      "id": "a-suspended-checkpoint-refuses-anchored-content.fails-closed-1.suspendedCheckpoint",
      "text": "a suspended checkpoint is refused by every consumer",
      "tie": {
-      "refusal": "suspendedCheckpoint"
+      "refusal": "suspendedCheckpoint",
+      "fork": "reading-the-issued-credential",
+      "step": 0
      }
     }
    ]

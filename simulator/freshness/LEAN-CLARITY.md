@@ -30,12 +30,13 @@ any of them reopens the candidate: the corpus is regenerated from the driver, an
 | `private_witnesses_drag_without_bound` quantifies over every delay `D` | the row reports the drag it finds; the scenario gate scales the story's own delay over 1, 10³, 10⁶ and 2⁴⁰ and requires the witness each time | the statement |
 | theorem statements that quantify over "every attestation" | a battery: none, every token's (all of them, not a prefix), one naming a later establishment event, and every token with a changed event number | the statements |
 | helper definitions the statements spell out (`namesState`, `namesLatest`, `canSign`, `receiptRoster`) | the rows restate them apart from the machine's own copy, so a change of the machine's helper is seen by the row | the statements |
+| rows beyond 2⁵⁰ | the theorem rows add and ask hypothetical moves (one instant on, one witness asked) in the exact domain; a row is evaluated only where every number of its step is at most 2⁵⁰, and otherwise reports *not evaluated*, which is no verdict and never *broken* (the machine itself stays exact to 2⁵³ − 1) | the simulator's contract |
 | naturals | exact to 2⁵³ − 1. Every field of the state, every field of an action, and every sum the machine computes (`now + 1`, `now + by`, `openedAt + window`, `freezeBond + bond`, `attestedAt + maxAge`, `to + 1`, the outgoing quorum `n + faultBound`) is checked; a value beyond is refused `invalid-nat/<field>` and a state or action that is not a value of the Lean type `invalid-state/<field>`, `invalid-action`. A registration the machine does not admit is refused `not-enrolled`. These four names are the simulator's boundary, not Lean refusals | the simulator's contract |
 | stories 29–33 and several forks | stories the Lean does not have: the log's own bookkeeping, an attestation from before the rotation (story 31), a suspended checkpoint refusing anchored content (32), a claim on the second of two rotations that install the same keys (33), the same keys at a later event (30). Each exists because a mutant of the machine survived without it (see the mutant ledger below). They are folded by the Lean driver like every other story | the mutant ledger |
 | three named consumers beyond `Scenarios.lean` | `generous` (two witnesses, at most 100 old) and two inline consumers in stories 03 and 30 | the stories that need them |
 | cast and vocabulary | Alice (the controller), Hal (a hunter), Mallory (the attacker) are the cast of the existing checkpoint simulator; "time" for the Lean's one clock; the three rooms ("following the log", "a claim is open", "suspended") name combinations of `claim` and `suspended`; the Lean has no such word | prior simulators; the Lean's field names |
 | what each stakeholder holds and wants | the cast's own words: the Lean has parties (`controller`, `hunter`, `attacker`), not stakeholders; what each wants is this simulator's reading of the stories | prior simulators |
-| the tag on each move | five tags read off the guards, each worded as the guard says: a signature (`spend`: `canSign`); the party's own act (the controller's log, the attacker's holdings, a witness's late receipt, and a controller's query of its own witnesses, which `query` admits whether or not the witnesses are public); a public witness endpoint (`query` by anyone but the controller: `privateWitnesses` otherwise); the log the party can obtain (`obtains`: the willing controller, anyone while the witnesses are public, otherwise the prefix the controller served); a reply or a token the party holds (`mint` needs `replyNotHeld`, `burn` needs `noToken`; a controller must also be willing, `acts`). Earlier builds worded the log tag as "only public KERI data" and `burn` as a signed reply; the Lean says neither | `Machine.lean`: `query`, `obtains`, `acts`, `mint`, `burn`, `canSign` |
+| the tag on each move | six tags, each a reading of the guards of the move's branch of `step` (the scenario gate reads the guards from `Machine.lean` and requires the core's tag to agree, and checks every accepted cell of the corpus): a signature (`spend`: `canSign`); the party's own act (the controller's log, the attacker's holdings, a witness's late receipt, and a controller's query of its own witnesses, which `query` admits whether or not the witnesses are public); a public witness endpoint (`query` by anyone but the controller: `privateWitnesses` otherwise); the log the party can obtain (`obtains`: `advance`, `suspend`, `refute`, `lift`, `consume`; the willing controller, anyone while the witnesses are public, otherwise the prefix the controller served); a reply or a token the party holds (`mint`: `replyNotHeld`, `burn`: `noToken`); open to anyone (`settle`: only `acts` and the claim's window; story 25 settles while `obtains` is false). A consumer's attestation is mentioned only when its requirement is `some _` (`fresh`). A controller must also be willing (`acts`) for every move | `Machine.lean`: `step` |
 
 ## 3. Refusals no story reaches
 
@@ -106,7 +107,27 @@ and none after it (run by `gate.mjs --selftest`).
 - **F8, evidence.** The browser receipt (stories played, both themes, console, and the sha256 of the built page equal to the
   docs page of a `mkdocs build --strict` site and to the republished preview) is in `handoffs/receipts/`.
 - **N1, the ledger.** The model branch's ledger correction (`0d558dc6`) is merged: `interact_refusals` is credited to
-  `append-ignores-said` and `accepted-ignores-threshold`, no longer to `unlisted-swapped`.
+  `append-ignores-said` (the reused digest, probe `pSaidInteract`), no longer to `unlisted-swapped`; the threshold edit `accepted-ignores-threshold` is not credited to `interact_refusals` (the unchanged interaction proofs compile under it).
+
+## 4d. Repairs after the second audit (class by class)
+
+Each has a control in `repair-controls-8.mjs` written for the class, red on the head before (`09e4c8ba`) and green after.
+
+- **No lamp turns red from the simulator's own limit.** Every row is evaluated only where every number of its step is at most 2⁵⁰; beyond,
+  it reports *not evaluated* (shown as such on the page). The control sweeps every kind of move from states whose clock stands at the
+  limit and at 2⁵⁰, and requires no broken lamp and a non-empty evaluated set.
+- **Rows judge the recorded post-state.** Every hypothetical move a row makes goes through one function that answers with the recorded
+  result when the move is the one the step recorded from the state it was made from; no row re-executes the recorded move (the control
+  instruments the machine and checks all 918 steps; the three constructive rows, which build a path, are the statement of their
+  theorems and are excluded by name).
+- **The corpus verifier validates every field.** The whole corpus is checked by type and range, field by field; a story flagged
+  unregistered must be a non-enrolment (a valid registration the machine refuses) and must carry no cells; the number of cells replayed
+  must equal the number the corpus holds. The control corrupts every wrapper field with wrong-typed and out-of-range values.
+- **Labels are readings of guards.** See the tag row above; the words about an attestation follow the consumer's requirement.
+- **Ties are judged by the theorem's own row at the story's step.** A refusal or theorem tie names a step of its story; the step must be
+  refused with that name, or its row must find the theorem's antecedent there; a theorem clause carries the Lean's own sentence,
+  `(the Lean: <title>)`. The retired-key clause of story 31 states the minimum and the cutoff; story 5 says its minimum of 4 is below
+  `N − M + compromised = 5`.
 
 ## 5. Open, escalated nothing
 

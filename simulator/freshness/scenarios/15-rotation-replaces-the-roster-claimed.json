@@ -601,9 +601,10 @@
    "clauses": [
     {
      "id": "rotation-replaces-the-roster-claimed.the-chain-checks-1.claim_needs_the_committed_rotation",
-     "text": "the claim names the first rotation after the checkpoint, signed by the keys the checkpoint committed as next",
+     "text": "The claim names the first rotation after the checkpoint, signed by the keys the checkpoint committed as next (the Lean: Only the committed rotation backs a claim)",
      "tie": {
-      "theorem": "claim_needs_the_committed_rotation"
+      "theorem": "claim_needs_the_committed_rotation",
+      "step": 10
      }
     }
    ]
@@ -613,9 +614,10 @@
    "clauses": [
     {
      "id": "rotation-replaces-the-roster-claimed.money-1.stake_held_while_claimed",
-     "text": "the suspender's stake is held in the checkpoint while the claim is open",
+     "text": "The suspender's stake is held in the checkpoint while the claim is open (the Lean: The suspender's stake is held in the checkpoint while its claim is open)",
      "tie": {
-      "theorem": "stake_held_while_claimed"
+      "theorem": "stake_held_while_claimed",
+      "step": 10
      }
     }
    ]
@@ -627,35 +629,45 @@
      "id": "rotation-replaces-the-roster-claimed.fails-closed-1.keysRetired",
      "text": "from the moment the claim is open the retired keys sign for nobody",
      "tie": {
-      "refusal": "keysRetired"
+      "refusal": "keysRetired",
+      "fork": "spend-refused-keysRetired",
+      "step": 0
      }
     },
     {
      "id": "rotation-replaces-the-roster-claimed.fails-closed-2.notJointlyConfirmed",
      "text": "a rotation without the outgoing quorum cannot be refuted or followed",
      "tie": {
-      "refusal": "notJointlyConfirmed"
+      "refusal": "notJointlyConfirmed",
+      "fork": "refute-refused-notJointlyConfirmed",
+      "step": 0
      }
     },
     {
      "id": "rotation-replaces-the-roster-claimed.fails-closed-3.windowOpen",
      "text": "the claim's window has not elapsed",
      "tie": {
-      "refusal": "windowOpen"
+      "refusal": "windowOpen",
+      "fork": "settle-refused-windowOpen",
+      "step": 0
      }
     },
     {
      "id": "rotation-replaces-the-roster-claimed.fails-closed-4.claimOpen",
      "text": "a second claim is refused while one is open",
      "tie": {
-      "refusal": "claimOpen"
+      "refusal": "claimOpen",
+      "fork": "a-second-claim",
+      "step": 0
      }
     },
     {
      "id": "rotation-replaces-the-roster-claimed.fails-closed-5.notClaimedRotation",
      "text": "a refutation names the claimed rotation",
      "tie": {
-      "refusal": "notClaimedRotation"
+      "refusal": "notClaimedRotation",
+      "fork": "refute-another-rotation",
+      "step": 0
      }
     }
    ]

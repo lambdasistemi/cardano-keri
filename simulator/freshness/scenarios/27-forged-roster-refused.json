@@ -299,9 +299,10 @@
    "clauses": [
     {
      "id": "forged-roster-refused.the-chain-checks-1.held_reply_honest_or_forged",
-     "text": "a forged reply needs the key of a witness the attacker holds",
+     "text": "A forged reply needs the key of a witness the attacker holds (the Lean: A held reply is honest or forged)",
      "tie": {
-      "theorem": "held_reply_honest_or_forged"
+      "theorem": "held_reply_honest_or_forged",
+      "step": 4
      }
     }
    ]
@@ -313,14 +314,18 @@
      "id": "forged-roster-refused.fails-closed-1.notCheckpointState",
      "text": "a reply reporting another roster does not match the checkpoint",
      "tie": {
-      "refusal": "notCheckpointState"
+      "refusal": "notCheckpointState",
+      "fork": "mint-refused-notCheckpointState",
+      "step": 0
      }
     },
     {
      "id": "forged-roster-refused.fails-closed-2.unlistedWitness",
      "text": "a reply signed by a witness the checkpoint does not list is refused",
      "tie": {
-      "refusal": "unlistedWitness"
+      "refusal": "unlistedWitness",
+      "fork": "witness-outside-the-roster",
+      "step": 2
      }
     }
    ]

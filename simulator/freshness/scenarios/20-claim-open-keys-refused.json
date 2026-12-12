@@ -169,9 +169,11 @@
    "clauses": [
     {
      "id": "claim-open-keys-refused.the-chain-checks-1.no_spend_while_claimed",
-     "text": "while a claim is open every spend is refused",
+     "text": "While a claim is open every spend is refused (the Lean: From the moment the rotation is shown, the checkpoint's keys sign for nobody)",
      "tie": {
-      "theorem": "no_spend_while_claimed"
+      "theorem": "no_spend_while_claimed",
+      "fork": "spend-refused-keysRetired",
+      "step": 0
      }
     }
    ]
@@ -183,7 +185,9 @@
      "id": "claim-open-keys-refused.fails-closed-1.keysRetired",
      "text": "the retired key is refused from the moment the rotation is shown",
      "tie": {
-      "refusal": "keysRetired"
+      "refusal": "keysRetired",
+      "fork": "spend-refused-keysRetired",
+      "step": 0
      }
     }
    ]

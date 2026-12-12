@@ -38,7 +38,7 @@ async function runMutants(mutants, concurrency = 24) {
 }
 
 export async function scenarioSelftest({ stories, corpus, texts, ev, results, red, allChecks, evaluateAll, core }) {
-  const { checkStories, checkLeanCoverage, checkRows, checkRefusals, checkClauses, checkNarration, checkNat } = await import('./scenario-gate.mjs');
+  const { checkStories, checkLeanCoverage, checkRows, checkRefusals, checkClauses, checkNarration, checkLabels, checkNat } = await import('./scenario-gate.mjs');
   const { goalNames, GOALS } = await import('./suite.mjs');
   const problems = [];
   if (red) problems.push('the production gate is not green: the controls below mean nothing');
@@ -65,18 +65,31 @@ export async function scenarioSelftest({ stories, corpus, texts, ev, results, re
   expectRed('pinned exhibits corrupted', gate(bad(s => { s[0].steps[3].exhibits = ['tick_ok_iff']; })), 'pinned exhibits drifted');
   expectRed('a story without bullets', checkClauses(core, bad(s => { s[0].bullets = []; }), ev, ctx), 'no labelled bullets');
   expectRed('an unknown bullet label', checkClauses(core, bad(s => { s[0].bullets[0].label = 'Anything'; }), ev, ctx), 'is not one of');
-  expectRed('a clause tied to a refusal the story does not meet', checkClauses(core, bad(s => { s[0].bullets[0].clauses[0].tie = { refusal: 'noToken' }; }), ev, ctx), 'no step of the story is refused noToken');
-  expectRed('a clause tied to a theorem the story does not exhibit', checkClauses(core, bad(s => { s[0].bullets[0].clauses[0].tie = { theorem: 'no_spend_while_suspended' }; }), ev, ctx), 'no step of the story exhibits');
+  expectRed('a clause tied to a refusal the story does not meet', checkClauses(core, bad(s => { s[0].bullets[0].clauses[0].tie = { refusal: 'noToken', step: 0 }; }), ev, ctx), 'not refused noToken');
+  expectRed('a clause tied to a theorem the story does not exhibit', checkClauses(core, bad(s => { s[0].bullets[0].clauses[0].tie = { theorem: 'no_spend_while_suspended', step: 3 }; }), ev, ctx), 'does not exhibit no_spend_while_suspended');
   expectRed('a clause tied to a step with another verdict', checkClauses(core, bad(s => { s[0].bullets[0].clauses[0].tie = { step: 0, verdict: 'tooOld' }; }), ev, ctx), 'the step is ok');
   expectRed('a clause id used twice', checkClauses(core, bad(s => { s[0].bullets[0].clauses.push({ ...s[0].bullets[0].clauses[0] }); }), ev, ctx), 'twice');
   expectRed('a clause tied to nothing', checkClauses(core, bad(s => { s[0].bullets[0].clauses[0].tie = {}; }), ev, ctx), 'the tie names nothing');
   expectRed('a clause deleted', checkClauses(core, bad(s => { s[0].bullets[0].clauses.pop(); }), ev, ctx), 'is gone');
   expectRed('a clause copied under another identity', checkClauses(core, bad(s => { const cs = s[0].bullets[0].clauses; cs.push({ ...cs[0], id: cs[0].id + '-copy' }); }), ev, ctx), 'the identity is made from');
-  expectRed('a clause retied to a theorem the story exhibits but the words do not say', checkClauses(core, bad(s => { s[0].bullets[0].clauses[0].tie = { theorem: 'tick_never_refused' }; }), ev, ctx), 'the words say nothing the theorem tick_never_refused says');
+  expectRed('a clause retied to a theorem the story exhibits but the words do not say', checkClauses(core, bad(s => { s[0].bullets[0].clauses[0].tie = { theorem: 'tick_never_refused', step: 1 }; }), ev, ctx), 'the words do not carry the Lean');
   expectRed('a clause reworded', checkClauses(core, bad(s => { s[0].bullets[0].clauses[0].text += ' (and more)'; }), ev, ctx), 'differs from its pin');
   expectRed('the same words under two clauses of a story', checkClauses(core, bad(s => { const cs = s[0].bullets.flatMap(b => b.clauses); cs[1].text = cs[0].text; }), ev, ctx), 'the same words stand');
   expectRed('the clause ledger missing', checkClauses(core, stories, ev, undefined), 'cannot be checked');
   expectRed('a rotation narrated with the key it commits', checkNarration(core, bad(s => { s[5].steps[0].say = s[5].steps[0].say.replace('key 61 takes over, committing key 62 as the next', 'to key 62'); }), ev), 'the narration of a rotation');
+  expectRed('the label of a move read from another guard', checkLabels({ ...core, needsTag: a => (Object.keys(a)[0] === 'settle' ? 'log' : core.needsTag(a)) }, texts.machine, corpus), 'settle: the guards of Machine.lean');
+  expectRed('the words about an attestation not following the consumer', checkLabels({ ...core, presents: a => (Object.keys(a)[0] === 'spend' ? 'a signature, and an attestation minted for the checkpoint' : core.presents(a)) }, texts.machine, corpus), 'the words about an attestation');
+  expectRed('a log label with no accepted cell to check', checkLabels(core, texts.machine, { ...corpus, stories: [], grid: { bases: [], cells: [] } }, ), 'ran on nothing');
+  {
+    // a clause re-tied to an unrelated theorem the step also exhibits, and the clause ledger regenerated as the tool would
+    const { clausesOf } = await import('./suite.mjs');
+    const x = bad(s => { const c = s[0].bullets[0].clauses[0]; c.tie = { ...c.tie, theorem: 'spend_keeps_tokens' }; c.id = c.id.replace('leaked_key_spends_without_freshness', 'spend_keeps_tokens'); });
+    expectRed('a clause re-tied to an unrelated theorem and re-pinned', checkClauses(core, x, ev, { pin: clausesOf(x), titles: texts.titles }), 'the words do not carry the Lean');
+    const y = bad(s => { s[0].bullets[0].clauses[0].tie.step = 0; });
+    expectRed('a clause tied to a step that does not exhibit its theorem', checkClauses(core, y, ev, { pin: clausesOf(y), titles: texts.titles }), 'the step does not exhibit');
+    const z = bad(s => { const c = s[30].bullets.flatMap(b => b.clauses).find(c => c.tie.theorem === 'fresh_spend_signer_was_current'); c.text = c.text.replace(/minimum/g, 'bound'); });
+    expectRed('the retired-key guarantee stated without its minimum', checkClauses(core, z, ev, { pin: clausesOf(z), titles: texts.titles }), 'without its minimum and its cutoff');
+  }
   // --- the observed verdict: a refused spend recorded as accepted must turn its row red
   {
     const { storyRuns } = await import('./suite.mjs');
@@ -188,6 +201,12 @@ export async function traceSelftest({ checkCorpus, freshCorpus, CORPUS, sha256 }
   { const x = c(); x.grid.cells.find(k => k.result.ok && k.result.ok.now !== undefined).result.ok.now = 2 ** 53; expectRed('a success leaving the exact domain', checkCorpus(core, x).problems, 'outside the Lean domain'); }
   { const x = c(); x.grid.bases.push({ state: { ...x.grid.bases[0].state, now: 2 ** 53 }, story: 'extra', after: 0 }); expectRed('an unused malformed grid state', checkCorpus(core, x).problems, 'every base state is checked'); }
   { const x = c(); x.grid.cells.find(k => k.result.err).action = { tick: { by_: 1, extra: 1 } }; expectRed('an action that is not a value of the Lean type', checkCorpus(core, x).problems, 'outside the Lean domain'); }
+  { const x = c(); x.stories[0].registered = 'false'; expectRed('a flag that is a string', checkCorpus(core, x).problems, 'not true or false'); }
+  { const x = c(); const f = x.stories.find(s => s.forks.length).forks[0]; f.after = []; expectRed('a fork offset that is an array', checkCorpus(core, x).problems, 'offset'); }
+  { const x = c(); x.grid.cells[0].base = x.grid.bases.length; expectRed('a grid index past its list', checkCorpus(core, x).problems, 'base index'); }
+  { const x = c(); x.grid.bases[0].after = 2 ** 53; expectRed('an unsafe base offset', checkCorpus(core, x).problems, 'offset'); }
+  { const x = c(); x.stories[0].registered = false; x.stories[0].registration.window = 2 ** 53; expectRed('an unregistered story with an unsafe window', checkCorpus(core, x).problems, 'no non-enrolment'); }
+  { const x = c(); x.stories[0].registered = false; expectRed('an unregistered story that the machine admits', checkCorpus(core, x).problems, 'the machine admits it'); }
   { const init = core.register(c().stories[0].registration).state;
     if (core.replay(init, {}).ok) problems.push('control replay of an object for the action list: stayed GREEN'); else console.log('  red as intended  replay of an object for the action list');
     let threw = false; try { core.initial({ ...c().stories[0].registration, window: 2 ** 53 }); } catch { threw = true; }

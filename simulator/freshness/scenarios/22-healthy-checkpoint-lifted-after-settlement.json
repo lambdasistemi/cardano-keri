@@ -267,9 +267,10 @@
    "clauses": [
     {
      "id": "healthy-checkpoint-lifted-after-settlement.the-chain-checks-1.lifting_follows_the_rotation",
-     "text": "lifting follows the rotation and ends the suspension",
+     "text": "Lifting follows the rotation and ends the suspension (the Lean: Lifting re-posts the freeze bond)",
      "tie": {
-      "theorem": "lifting_follows_the_rotation"
+      "theorem": "lifting_follows_the_rotation",
+      "step": 6
      }
     }
    ]
@@ -279,9 +280,10 @@
    "clauses": [
     {
      "id": "healthy-checkpoint-lifted-after-settlement.money-1.lifting_follows_the_rotation",
-     "text": "the lifter re-posts the freeze bond; the suspender keeps the payout",
+     "text": "The lifter re-posts the freeze bond; the suspender keeps the payout (the Lean: Lifting re-posts the freeze bond)",
      "tie": {
-      "theorem": "lifting_follows_the_rotation"
+      "theorem": "lifting_follows_the_rotation",
+      "step": 6
      }
     }
    ]
@@ -293,14 +295,18 @@
      "id": "healthy-checkpoint-lifted-after-settlement.fails-closed-1.notCheckpointKey",
      "text": "a retired key is not the checkpoint's current key, so it signs for nobody",
      "tie": {
-      "refusal": "notCheckpointKey"
+      "refusal": "notCheckpointKey",
+      "fork": "spend-refused-notCheckpointKey",
+      "step": 0
      }
     },
     {
      "id": "healthy-checkpoint-lifted-after-settlement.fails-closed-2.notSuspended",
      "text": "a checkpoint that is not suspended cannot be lifted",
      "tie": {
-      "refusal": "notSuspended"
+      "refusal": "notSuspended",
+      "fork": "lift-refused-notSuspended",
+      "step": 0
      }
     }
    ]

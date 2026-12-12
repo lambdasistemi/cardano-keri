@@ -208,9 +208,10 @@
    "clauses": [
     {
      "id": "late-refutation-before-settlement.the-chain-checks-1.refuter_saves_a_followable_checkpoint",
-     "text": "after the window and before settlement a refutation still wins",
+     "text": "After the window and before settlement a refutation still wins (the Lean: A refuter saves a checkpoint whose rotation is jointly confirmed, at any time before settlement)",
      "tie": {
-      "theorem": "refuter_saves_a_followable_checkpoint"
+      "theorem": "refuter_saves_a_followable_checkpoint",
+      "step": 4
      }
     }
    ]
@@ -222,7 +223,9 @@
      "id": "late-refutation-before-settlement.fails-closed-1.noClaim",
      "text": "once refuted there is no claim to settle",
      "tie": {
-      "refusal": "noClaim"
+      "refusal": "noClaim",
+      "fork": "settle-refused-noClaim",
+      "step": 0
      }
     }
    ]

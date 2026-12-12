@@ -244,9 +244,10 @@
    "clauses": [
     {
      "id": "healthy-checkpoint-suspended-without-a-refuter.the-chain-checks-1.followable_checkpoint_suspended_without_a_refuter",
-     "text": "without a refuter a healthy checkpoint is suspended",
+     "text": "Without a refuter a healthy checkpoint is suspended (the Lean: Without a refuter a healthy checkpoint is suspended)",
      "tie": {
-      "theorem": "followable_checkpoint_suspended_without_a_refuter"
+      "theorem": "followable_checkpoint_suspended_without_a_refuter",
+      "step": 5
      }
     }
    ]
@@ -256,9 +257,10 @@
    "clauses": [
     {
      "id": "healthy-checkpoint-suspended-without-a-refuter.money-1.settlement_pays_the_freeze_bond",
-     "text": "settlement pays the freeze bond to the suspender",
+     "text": "Settlement pays the freeze bond to the suspender (the Lean: An unrefuted claim pays the freeze bond and returns the stake to its suspender)",
      "tie": {
-      "theorem": "settlement_pays_the_freeze_bond"
+      "theorem": "settlement_pays_the_freeze_bond",
+      "step": 5
      }
     }
    ]
@@ -270,14 +272,18 @@
      "id": "healthy-checkpoint-suspended-without-a-refuter.fails-closed-1.noClaim",
      "text": "after settlement there is no claim to refute",
      "tie": {
-      "refusal": "noClaim"
+      "refusal": "noClaim",
+      "fork": "refute-refused-noClaim",
+      "step": 0
      }
     },
     {
      "id": "healthy-checkpoint-suspended-without-a-refuter.fails-closed-2.suspendedCheckpoint",
      "text": "a suspended checkpoint does not advance",
      "tie": {
-      "refusal": "suspendedCheckpoint"
+      "refusal": "suspendedCheckpoint",
+      "fork": "advance-refused-suspendedCheckpoint",
+      "step": 0
      }
     }
    ]

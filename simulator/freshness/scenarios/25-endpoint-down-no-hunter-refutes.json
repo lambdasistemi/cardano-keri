@@ -148,7 +148,9 @@
      "id": "endpoint-down-no-hunter-refutes.fails-closed-1.withheld",
      "text": "with the endpoint down a hunter cannot obtain the receipts",
      "tie": {
-      "refusal": "withheld"
+      "refusal": "withheld",
+      "fork": "refute-refused-withheld",
+      "step": 0
      }
     }
    ]
@@ -158,9 +160,11 @@
    "clauses": [
     {
      "id": "endpoint-down-no-hunter-refutes.what-limits-it-1.controller_refutes_when_the_endpoint_is_down",
-     "text": "taking down the only public endpoint silences every third party",
+     "text": "Taking down the only public endpoint silences every third party (the Lean: Taking down the only endpoint does not silence the controller)",
      "tie": {
-      "theorem": "controller_refutes_when_the_endpoint_is_down"
+      "theorem": "controller_refutes_when_the_endpoint_is_down",
+      "fork": "refute-refused-withheld",
+      "step": 0
      }
     }
    ]

@@ -453,16 +453,18 @@
    "clauses": [
     {
      "id": "one-attestation-two-maximum-ages.the-chain-checks-1.spend_keeps_tokens",
-     "text": "using an attestation consumes nothing",
+     "text": "Using an attestation consumes nothing (the Lean: Using an attestation consumes nothing)",
      "tie": {
-      "theorem": "spend_keeps_tokens"
+      "theorem": "spend_keeps_tokens",
+      "step": 5
      }
     },
     {
      "id": "one-attestation-two-maximum-ages.the-chain-checks-2.spend_ignores_holder",
-     "text": "whoever holds the token does not matter to a consumer",
+     "text": "Whoever holds the token does not matter to a consumer (the Lean: Who holds a token does not matter to a consumer)",
      "tie": {
-      "theorem": "spend_ignores_holder"
+      "theorem": "spend_ignores_holder",
+      "step": 5
      }
     }
    ]
@@ -474,21 +476,27 @@
      "id": "one-attestation-two-maximum-ages.fails-closed-1.tooOld",
      "text": "the consumer with the smaller maximum age refuses it as too old",
      "tie": {
-      "refusal": "tooOld"
+      "refusal": "tooOld",
+      "fork": "spend-refused-tooOld",
+      "step": 0
      }
     },
     {
      "id": "one-attestation-two-maximum-ages.fails-closed-2.privateWitnesses",
      "text": "private witnesses answer no third party",
      "tie": {
-      "refusal": "privateWitnesses"
+      "refusal": "privateWitnesses",
+      "fork": "query-refused-privateWitnesses",
+      "step": 0
      }
     },
     {
      "id": "one-attestation-two-maximum-ages.fails-closed-3.noToken",
      "text": "only the holder can burn a token",
      "tie": {
-      "refusal": "noToken"
+      "refusal": "noToken",
+      "fork": "only-the-holder-burns",
+      "step": 0
      }
     }
    ]

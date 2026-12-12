@@ -172,9 +172,10 @@
    "clauses": [
     {
      "id": "a-claim-names-the-first-rotation.the-chain-checks-1.open_claim_names_the_committed_rotation",
-     "text": "an open claim names the first establishment event after the checkpoint, signed by the keys it committed as next",
+     "text": "An open claim names the first establishment event after the checkpoint, signed by the keys it committed as next (the Lean: An open claim always names the committed rotation)",
      "tie": {
-      "theorem": "open_claim_names_the_committed_rotation"
+      "theorem": "open_claim_names_the_committed_rotation",
+      "step": 2
      }
     }
    ]
@@ -184,9 +185,10 @@
    "clauses": [
     {
      "id": "a-claim-names-the-first-rotation.money-1.refuted_suspender_loses_the_bond",
-     "text": "the claimant's stake is slashed: it goes to the refuter",
+     "text": "The claimant's stake is slashed: it goes to the refuter (the Lean: Every closing of a claim without a suspension slashes it)",
      "tie": {
-      "theorem": "refuted_suspender_loses_the_bond"
+      "theorem": "refuted_suspender_loses_the_bond",
+      "step": 3
      }
     }
    ]
@@ -198,7 +200,9 @@
      "id": "a-claim-names-the-first-rotation.fails-closed-1.notFollowingRotation",
      "text": "a claim on any later rotation is refused",
      "tie": {
-      "refusal": "notFollowingRotation"
+      "refusal": "notFollowingRotation",
+      "fork": "claim-on-the-second-rotation",
+      "step": 0
      }
     }
    ]

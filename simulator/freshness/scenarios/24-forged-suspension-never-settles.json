@@ -232,9 +232,10 @@
    "clauses": [
     {
      "id": "forged-suspension-never-settles.the-chain-checks-1.refuted_claim_never_settles",
-     "text": "a refuted claim never settles",
+     "text": "A refuted claim never settles (the Lean: A refuted claim never settles)",
      "tie": {
-      "theorem": "refuted_claim_never_settles"
+      "theorem": "refuted_claim_never_settles",
+      "step": 4
      }
     }
    ]
@@ -246,14 +247,18 @@
      "id": "forged-suspension-never-settles.fails-closed-1.noClaim",
      "text": "there is no claim left to settle",
      "tie": {
-      "refusal": "noClaim"
+      "refusal": "noClaim",
+      "fork": "settle-refused-noClaim",
+      "step": 0
      }
     },
     {
      "id": "forged-suspension-never-settles.fails-closed-2.notFollowingRotation",
      "text": "the rotation is no longer the first after the checkpoint",
      "tie": {
-      "refusal": "notFollowingRotation"
+      "refusal": "notFollowingRotation",
+      "fork": "suspend-refused-notFollowingRotation",
+      "step": 0
      }
     }
    ]

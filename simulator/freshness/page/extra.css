@@ -24,3 +24,4 @@
   .bullets { margin-top: 6px; }
 .needs.log { background: var(--ok-bg); color: var(--ok); }
 .needs.held { background: var(--chip); color: var(--muted); border: 1px solid var(--line, currentColor); }
+.needs.open { background: var(--ok-bg); color: var(--ok); }

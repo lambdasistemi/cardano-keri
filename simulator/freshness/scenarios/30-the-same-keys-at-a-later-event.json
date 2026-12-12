@@ -441,16 +441,20 @@
    "clauses": [
     {
      "id": "the-same-keys-at-a-later-event.the-chain-checks-1.mismatched_attestation_refused_by_spend",
-     "text": "an attestation names the establishment event as well as the keys",
+     "text": "An attestation names the establishment event as well as the keys (the Lean: An attestation naming another establishment event is refused by every consumer that requires freshness, as keys)",
      "tie": {
-      "theorem": "mismatched_attestation_refused_by_spend"
+      "theorem": "mismatched_attestation_refused_by_spend",
+      "fork": "old-attestation-same-keys",
+      "step": 0
      }
     },
     {
      "id": "the-same-keys-at-a-later-event.the-chain-checks-2.mismatched_attestation_refused_by_consume",
-     "text": "the same holds for an anchor read",
+     "text": "The same holds for an anchor read (the Lean: The same, as anchors)",
      "tie": {
-      "theorem": "mismatched_attestation_refused_by_consume"
+      "theorem": "mismatched_attestation_refused_by_consume",
+      "fork": "old-attestation-as-an-anchor-read",
+      "step": 1
      }
     }
    ]
@@ -462,7 +466,9 @@
      "id": "the-same-keys-at-a-later-event.fails-closed-1.notCheckpointState",
      "text": "an attestation naming an earlier event is refused though the keys are the same",
      "tie": {
-      "refusal": "notCheckpointState"
+      "refusal": "notCheckpointState",
+      "fork": "old-attestation-same-keys",
+      "step": 0
      }
     }
    ]

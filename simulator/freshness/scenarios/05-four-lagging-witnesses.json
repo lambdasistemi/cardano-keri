@@ -442,9 +442,10 @@
    "clauses": [
     {
      "id": "four-lagging-witnesses.the-chain-checks-1.lagging_witnesses_satisfy_a_low_minimum",
-     "text": "four witnesses that never receipted the rotation answer, honestly, with the old state",
+     "text": "Four witnesses that never receipted the rotation answer, honestly, with the old state The retired-key guarantee needs a minimum above N - M plus the compromised witnesses (here 12 - 7 + 0 = 5); a minimum of 4 is not above it, so that guarantee does not cover this spend (the Lean: Lagging witnesses satisfy a minimum that does not exceed them)",
      "tie": {
-      "theorem": "lagging_witnesses_satisfy_a_low_minimum"
+      "theorem": "lagging_witnesses_satisfy_a_low_minimum",
+      "step": 8
      }
     }
    ]
@@ -456,7 +457,9 @@
      "id": "four-lagging-witnesses.fails-closed-1.tooFewWitnesses",
      "text": "a consumer requiring five witnesses refuses the same spend",
      "tie": {
-      "refusal": "tooFewWitnesses"
+      "refusal": "tooFewWitnesses",
+      "fork": "spend-refused-tooFewWitnesses",
+      "step": 0
      }
     }
    ]

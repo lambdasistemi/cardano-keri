@@ -136,6 +136,10 @@ const stem = w => w.replace(/(ing|ed|es|s)$/, '');
 const contentWords = s => new Set((String(s).toLowerCase().match(/[a-z]{4,}/g) || []).map(stem));
 const shares = (text, other) => { const o = contentWords(other); return [...contentWords(text)].some(w => o.has(w)); };
 const slug = s => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+const squash = s => String(s).replace(/\s+/g, ' ').trim();
+// the step a refusal or theorem tie names: {step, fork?} in the tie
+const stepAt = (st, t) => { const list = t.fork === undefined ? st.steps : (st.forks.find(f => f.id === t.fork) || {}).steps; return list && Number.isInteger(t.step) && list[t.step] ? { step: list[t.step] } : null; };
+const exhibitsAt = (st, ev, t) => { const e = ev.stepExhibits[st.file]; return (t.fork === undefined ? e.trunk[t.step] : (e.forks[t.fork] || [])[t.step]) || []; };
 const tieKey = t => (t.refusal ? t.refusal : t.theorem ? t.theorem : t.step !== undefined ? 'step-' + (t.fork ? t.fork + '-' : '') + t.step : '');
 export function checkClauses(M, stories, ev, ctx) {
   const out = [], ids = new Set();
@@ -149,7 +153,7 @@ export function checkClauses(M, stories, ev, ctx) {
     if (!(st.bullets || []).length) out.push(`${at}: no labelled bullets`);
     for (const l of labels) if (!LABELS.includes(l)) out.push(`${at}: the label ${l} is not one of ${LABELS.join(' / ')}`);
     const branch = id => (id === undefined ? st.steps : (st.forks.find(f => f.id === id) || { steps: null }).steps);
-    const exhibits = new Set([...ev.stepExhibits[st.file].trunk.flat(), ...Object.values(ev.stepExhibits[st.file].forks).flat(2)]);
+    
     const texts = new Set();
     // the pin: every pinned clause present and unchanged, none added
     const want = pin[st.story] || [], have = pinned[st.story] || [];
@@ -164,17 +168,23 @@ export function checkClauses(M, stories, ev, ctx) {
       if (c.id !== want) out.push(`${name}: the identity is made from the story, the label, the position and the tie: ${want}`);
       if (texts.has(c.text)) out.push(`${name}: the same words stand under another clause of the story`);
       texts.add(c.text);
+      // a refusal or a theorem is tied to a step of this story and judged there: the step must be refused with that name, or must
+      // exhibit the theorem (the theorem's own executable row finds its antecedent at the step and its conclusion holds)
+      const where = t.refusal || t.theorem ? stepAt(st, t) : null;
       if (t.refusal) {
         if (!M.LEAN_REFUSALS.includes(t.refusal)) out.push(`${name}: ${t.refusal} is no refusal of the machine`);
+        else if (!where) out.push(`${name}: the tie names no step of the story`);
         else {
-          if (![...st.steps, ...st.forks.flatMap(f => f.steps)].some(s => s.expect === t.refusal)) out.push(`${name}: no step of the story is refused ${t.refusal}`);
+          if (where.step.expect !== t.refusal) out.push(`${name}: the step is ${where.step.expect}, not refused ${t.refusal}`);
           if (!shares(c.text, M.explain(t.refusal) + ' ' + t.refusal.replace(/([A-Z])/g, ' $1'))) out.push(`${name}: the words say nothing the refusal ${t.refusal} says`);
         }
       } else if (t.theorem) {
         if (!M.TH.some(r => r.name === t.theorem)) out.push(`${name}: ${t.theorem} is no declaration`);
+        else if (!where) out.push(`${name}: the tie names no step of the story`);
         else {
-          if (!exhibits.has(t.theorem)) out.push(`${name}: no step of the story exhibits ${t.theorem}`);
-          if (!shares(c.text, (titles[t.theorem] || '') + ' ' + t.theorem.replace(/_/g, ' '))) out.push(`${name}: the words say nothing the theorem ${t.theorem} says`);
+          if (!exhibitsAt(st, ev, t).includes(t.theorem)) out.push(`${name}: the step does not exhibit ${t.theorem}: its row finds no antecedent there`);
+          if (!squash(c.text).includes('(the Lean: ' + squash(titles[t.theorem] || '') + ')')) out.push(`${name}: the words do not carry the Lean's own sentence for ${t.theorem}: (the Lean: ${titles[t.theorem]})`);
+          if (t.theorem === 'fresh_spend_signer_was_current' && !(/minimum/.test(c.text) && /cutoff/.test(c.text))) out.push(`${name}: the retired-key guarantee is stated without its minimum and its cutoff`);
         }
       } else if (t.step !== undefined) {
         const list = branch(t.fork);
@@ -206,6 +216,54 @@ export function checkNarration(M, stories, ev) {
     check(st.steps, sr.trunk.steps, 'trunk step');
     st.forks.forEach((f, fi) => check(f.steps, sr.forks[fi].run.steps.slice(f.after), `fork ${f.id} step`));
   }
+  return out;
+}
+
+// The label on each move (what it needs) is a reading of the guards of its branch of `step` in Machine.lean: the guards are read from
+// the Lean text, the label from the core, and they must agree; and what a label says about the log the party obtains is checked
+// against every accepted cell of the Lean corpus (a move labelled as needing a log the party can obtain was never accepted without it).
+const SAMPLE = { tick: { by_: 1 }, rotate: { said: 1, next: 1, witnesses: [], threshold: 0, receipts: [] }, interact: { said: 1, seals: [], receipts: [] }, receipt: { i: 0, ws: [] }, serve: { upTo: 0 },
+  setPublic: { pub: true }, leak: { key: 1 }, compromise: { w: 1 }, query: { party: 'hunter', w: 1 }, forge: { w: 1, dt: 1, facts: { s: 0, d: 0, ee: 0, k: 0, n: 0, b: [], bt: 0 } },
+  advance: { party: 'hunter', to: 1 }, suspend: { party: 'hunter', rotation: 1 }, refute: { party: 'hunter', rotation: 1 }, settle: { party: 'hunter' }, lift: { party: 'hunter' },
+  mint: { party: 'hunter', upper: 1, replies: [] }, burn: { party: 'hunter', a: { s: 0, d: 0, ee: 0, k: 0, n: 0, attestedAt: 0, count: 1 } },
+  spend: { c: { id: 1, requirement: null, comparison: 'latestEvent' }, party: 'hunter', signer: 1, upper: 1, a: null }, consume: { c: { id: 1, requirement: null, comparison: 'latestEvent' }, party: 'hunter', view: 0, query: { valid: { credential: 1 } }, upper: 1, a: null } };
+export function guardsOf(machineText) {
+  const i = machineText.indexOf('def step'), body = machineText.slice(i);
+  const out = {};
+  for (const part of body.split(/\n  \| \./).slice(1)) {
+    const name = part.split(/[ \n]/)[0];
+    if (!(name in SAMPLE) || name in out) continue;
+    const branch = part.split(/\n(?=def |theorem |lemma |end )/)[0];
+    out[name] = ['obtains', 'canSign', 'privateWitnesses', 'tokens.contains', 'replies.contains', 'acts s', 'fresh s'].filter(k => branch.includes(k));
+  }
+  return out;
+}
+const derivedTag = (kind, g) => (g.includes('canSign') ? 'keys' : g.includes('obtains') ? 'log' : g.includes('privateWitnesses') ? 'public' : g.includes('tokens.contains') || g.includes('replies.contains') ? 'held'
+  : kind === 'settle' ? 'open' : 'own');
+export function checkLabels(M, machineText, corpus) {
+  const out = [], g = guardsOf(machineText);
+  for (const kind of Object.keys(SAMPLE)) {
+    if (!g[kind]) { out.push(`the branch of ${kind} was not found in Machine.lean`); continue; }
+    const want = derivedTag(kind, g[kind]), got = M.needsTag({ [kind]: SAMPLE[kind] });
+    if (want !== got) out.push(`${kind}: the guards of Machine.lean (${g[kind].join(', ') || 'none'}) give the tag ${want}, the core labels it ${got}`);
+    if (g[kind].includes('fresh s')) {
+      const none = M.presents({ [kind]: SAMPLE[kind] }), some = M.presents({ [kind]: { ...SAMPLE[kind], c: { id: 2, requirement: { minCount: 1, maxAge: 1 }, comparison: 'establishment' } } });
+      if (/attestation minted/.test(none) || !/attestation minted/.test(some)) out.push(`${kind}: the words about an attestation do not follow the consumer's requirement`);
+    }
+  }
+  const index = { advance: (b, d) => d.to + 1, suspend: (b, d) => d.rotation + 1, refute: (b, d) => d.rotation + 1, lift: b => (b.settled === null ? null : b.settled + 1), consume: (b, d) => d.view + 1 };
+  const all = [];
+  for (const s of corpus.stories) { let cur = M.register(s.registration).state; s.trunk.forEach(c => { all.push([cur, c]); if (c.result.ok) cur = { ...cur, ...c.result.ok }; }); }
+  corpus.grid.cells.forEach(c => all.push([corpus.grid.bases[c.base].state, c]));
+  let checked = 0;
+  for (const [before, c] of all) {
+    const [k, d] = M.ctorOf(c.action);
+    if (!c.result.ok || !(k in index) || M.needsTag(c.action) !== 'log') continue;
+    const at = index[k](before, d); if (at === null) continue;
+    checked++;
+    if (!M.obtains(before, d.party, at)) out.push(`a ${k} labelled as needing the log the party can obtain was accepted without it`);
+  }
+  if (!checked) out.push('no accepted cell of a log-labelled move was found: the label check ran on nothing');
   return out;
 }
 
@@ -304,6 +362,7 @@ function allChecks(M, stories, corpus, ev, texts) {
     'refusals reconciled with Machine.lean, both ways, and asserted': checkRefusals(M, texts.machine, texts.core, stories),
     'clauses tied to a refusal, a theorem or a step': checkClauses(M, stories, ev, { pin: texts.clausePin, titles: texts.titles }),
     'the narration of a rotation is the event\'s own': checkNarration(M, stories, ev),
+    'the label of each move is a reading of its guards': checkLabels(M, texts.machine, corpus),
     'exact naturals at every entry point': checkNat(M, stories),
     'the drag scaled': checkDrag(M, stories),
   };

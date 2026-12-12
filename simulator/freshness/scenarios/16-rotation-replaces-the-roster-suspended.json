@@ -649,9 +649,10 @@
    "clauses": [
     {
      "id": "rotation-replaces-the-roster-suspended.the-chain-checks-1.suspension_only_by_settlement",
-     "text": "only an unrefuted claim whose window elapsed suspends the checkpoint",
+     "text": "Only an unrefuted claim whose window elapsed suspends the checkpoint (the Lean: A checkpoint is suspended only by a claim that matured unrefuted)",
      "tie": {
-      "theorem": "suspension_only_by_settlement"
+      "theorem": "suspension_only_by_settlement",
+      "step": 12
      }
     }
    ]
@@ -661,9 +662,10 @@
    "clauses": [
     {
      "id": "rotation-replaces-the-roster-suspended.money-1.settlement_pays_the_freeze_bond",
-     "text": "settlement pays the freeze bond and returns the stake to the suspender",
+     "text": "Settlement pays the freeze bond and returns the stake to the suspender (the Lean: An unrefuted claim pays the freeze bond and returns the stake to its suspender)",
      "tie": {
-      "theorem": "settlement_pays_the_freeze_bond"
+      "theorem": "settlement_pays_the_freeze_bond",
+      "step": 12
      }
     }
    ]
@@ -675,7 +677,9 @@
      "id": "rotation-replaces-the-roster-suspended.fails-closed-1.suspendedCheckpoint",
      "text": "a suspended checkpoint is refused by every consumer, as keys and as anchors",
      "tie": {
-      "refusal": "suspendedCheckpoint"
+      "refusal": "suspendedCheckpoint",
+      "fork": "spend-refused-suspendedCheckpoint",
+      "step": 0
      }
     }
    ]
@@ -685,9 +689,10 @@
    "clauses": [
     {
      "id": "rotation-replaces-the-roster-suspended.what-limits-it-1.unfollowable_rotation_ends_in_suspension",
-     "text": "a rotation the registry cannot follow ends in suspension",
+     "text": "A rotation the registry cannot follow ends in suspension (the Lean: A rotation the registry cannot follow ends in suspension)",
      "tie": {
-      "theorem": "unfollowable_rotation_ends_in_suspension"
+      "theorem": "unfollowable_rotation_ends_in_suspension",
+      "step": 12
      }
     }
    ]

@@ -273,7 +273,8 @@ def pAdvancedNeverSettles : Bool :=
   err base (healthy ++ [.suspend .attacker 1, .advance .hunter 1, .tick 20]) (.settle .hunter) .noClaim
 /-- `suspend_refusals`: a second claim is refused as `claimOpen`. -/
 def pClaimOpen : Bool := err base (healthy ++ [.suspend .attacker 1]) (.suspend .hunter 1) .claimOpen
-/-- `acceptedBy_ok_iff`, `interact_ok_iff`: an interaction below threshold is refused. -/
+/-- `acceptedBy_ok_iff`: an interaction below threshold is refused. (The edit inside `acceptedBy`
+reaches `interact` unchanged, so this probe does not bind `interact_ok_iff`.) -/
 def pUnderInteract : Bool := err base [] (.interact 101 [] [1]) .underReceipted
 
 /-- `mint_refusals`: a mint counts only replies held before it. (This edit does not falsify

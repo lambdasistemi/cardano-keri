@@ -5,7 +5,7 @@ is one the Lean did not settle, how it was settled, which outside source settled
 settled by editing the Lean.
 
 Model identities this record and the simulator are bound to (sha256): `Machine.lean` 18bb2a25c75d…, `Goals.lean`
-f5cbfea81283…, `Scenarios.lean` 6189b8131d71…, `FRESHNESS-MUTANTS.md` b4ea1a232dc6…, `mutants.tsv` 0daf171727e5…. A change of
+f5cbfea81283…, `Scenarios.lean` 6189b8131d71…, `FRESHNESS-MUTANTS.md` a1b9ff5977b0…, `mutants.tsv` 0daf171727e5…. A change of
 any of them reopens the candidate: the corpus is regenerated from the driver, and the gates say what moved.
 
 ## 1. Decided by the Lean itself
@@ -36,7 +36,7 @@ any of them reopens the candidate: the corpus is regenerated from the driver, an
 | three named consumers beyond `Scenarios.lean` | `generous` (two witnesses, at most 100 old) and two inline consumers in stories 03 and 30 | the stories that need them |
 | cast and vocabulary | Alice (the controller), Hal (a hunter), Mallory (the attacker) are the cast of the existing checkpoint simulator; "time" for the Lean's one clock; the three rooms ("following the log", "a claim is open", "suspended") name combinations of `claim` and `suspended`; the Lean has no such word | prior simulators; the Lean's field names |
 | what each stakeholder holds and wants | the cast's own words: the Lean has parties (`controller`, `hunter`, `attacker`), not stakeholders; what each wants is this simulator's reading of the stories | prior simulators |
-| the tag on each move | six tags, each a reading of the guards of the move's branch of `step` (the scenario gate reads the guards from `Machine.lean` and requires the core's tag to agree, and checks every accepted cell of the corpus): a signature (`spend`: `canSign`); the party's own act (the controller's log, the attacker's holdings, a witness's late receipt, and a controller's query of its own witnesses, which `query` admits whether or not the witnesses are public); a public witness endpoint (`query` by anyone but the controller: `privateWitnesses` otherwise); the log the party can obtain (`obtains`: `advance`, `suspend`, `refute`, `lift`, `consume`; the willing controller, anyone while the witnesses are public, otherwise the prefix the controller served); a reply or a token the party holds (`mint`: `replyNotHeld`, `burn`: `noToken`); open to anyone (`settle`: only `acts` and the claim's window; story 25 settles while `obtains` is false). A consumer's attestation is mentioned only when its requirement is `some _` (`fresh`). A controller must also be willing (`acts`) for every move | `Machine.lean`: `step` |
+| the tag and the words of each move | made from the guards of the move's branch of `step` and from nothing else: the core lists per action the guards that bear on a label (`ACTION_GUARDS`: `obtains`, `canSign`, `fresh s`, `tokens.contains`, `replies.contains`, `privateWitnesses`, `keyNotInLog`, `witnessNotCompromised`, `acts s`, `servedBeyondLog`, `eventNotInLog`), one reading per guard. The scenario gate reads the same list from `Machine.lean` branch by branch and requires equality; requires the words to carry the reading of every guard the branch has and of none it lacks (an unrelated replacement of a label is red); and checks that every one of the 1,917 accepted cells of the Lean corpus, of all 19 kinds, satisfies what its label says (185 of them are labelled with the log the party can obtain). Readings: `leak` needs a key that appears in the log and nothing else; `compromise` needs nothing; `forge` needs a witness key already taken; `mint` needs witness replies the party holds (the attestation is its result); `settle` needs only the claim's window and a willing controller. A consumer's attestation is mentioned only when its requirement is `some _` | `Machine.lean`: `step` |
 
 ## 3. Refusals no story reaches
 
@@ -125,9 +125,26 @@ Each has a control in `repair-controls-8.mjs` written for the class, red on the 
   must equal the number the corpus holds. The control corrupts every wrapper field with wrong-typed and out-of-range values.
 - **Labels are readings of guards.** See the tag row above; the words about an attestation follow the consumer's requirement.
 - **Ties are judged by the theorem's own row at the story's step.** A refusal or theorem tie names a step of its story; the step must be
-  refused with that name, or its row must find the theorem's antecedent there; a theorem clause carries the Lean's own sentence,
-  `(the Lean: <title>)`. The retired-key clause of story 31 states the minimum and the cutoff; story 5 says its minimum of 4 is below
+  refused with that name, or its row must find the theorem's antecedent there; a theorem clause's claim is the Lean's own title (see 4e). The retired-key clause of story 31 states the minimum and the cutoff; story 5 says its minimum of 4 is below
   `N − M + compromised = 5`.
+
+## 4e. Repairs after the third audit, and what a tie does not establish
+
+- **Every state of the corpus is validated.** The initial state of every story (admitted or not), of every trace and every grid base is
+  checked against the Lean type; the initial state of a story the machine does not admit must still equal what `initial` gives; a grid
+  offset is bounded by the length of the story it names; a Lean fork cell must be an object. Control: `repair-controls-9.mjs`, F4.
+- **Labels.** See the tag row in section 2; the coverage is all 1,917 accepted cells, not a sample.
+- **The party follows the clicked actor.** Choosing an actor (pill, move card, figure of the scene) sets the party of every open move form.
+- **What a tie does and does not establish.** A theorem clause's claim is the Lean's own title, word for word. The tie names a story step;
+  the theorem's own row must find its antecedent there and hold, and for an existential theorem the step must be the one that creates
+  the witness. That is all it establishes. It does **not** establish that our prose beside the claim (the clause's *note*, shown as
+  "here: …") says the same thing: a note is a remark of ours and is not checked. Where a note is a qualification (story 31: the
+  premise of the guarantee, both of its causes, and the case below the premise; story 5: a minimum of 4 is not above N − M + the
+  compromised witnesses = 5; story 25: only this controller's refutation is the subject), it is the page's reading of the Lean's
+  statement, not a checked claim. A clause re-tied to another theorem now shows that theorem's title as its claim.
+- **Title of `fresh_spend_signer_was_current`.** The Lean's bold title names one cause (the rotation lacks the outgoing quorum); the
+  statement has two (the key was current within the maximum age, or that). The title is shown as the Lean's name for the theorem; the
+  note carries the statement's two causes.
 
 ## 5. Open, escalated nothing
 

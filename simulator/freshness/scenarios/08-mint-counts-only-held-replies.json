@@ -300,11 +300,12 @@
    "clauses": [
     {
      "id": "mint-counts-only-held-replies.the-chain-checks-1.willing_controller_attests_privately",
-     "text": "A willing controller attests with witnesses that answer nobody else (the Lean: A willing controller attests with private witnesses)",
+     "text": "A willing controller attests with private witnesses",
      "tie": {
       "theorem": "willing_controller_attests_privately",
       "step": 0
-     }
+     },
+     "note": "a willing controller attests with witnesses that answer nobody else"
     }
    ]
   },

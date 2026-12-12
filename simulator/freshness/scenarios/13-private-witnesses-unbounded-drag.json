@@ -275,11 +275,12 @@
    "clauses": [
     {
      "id": "private-witnesses-unbounded-drag.the-chain-checks-1.private_witnesses_drag_without_bound",
-     "text": "With private witnesses a consumer requiring no freshness accepts a revoked credential after any delay (the Lean: With private witnesses the drag has no bound)",
+     "text": "With private witnesses the drag has no bound",
      "tie": {
       "theorem": "private_witnesses_drag_without_bound",
       "step": 4
-     }
+     },
+     "note": "with private witnesses a consumer requiring no freshness accepts a revoked credential after any delay"
     }
    ]
   },

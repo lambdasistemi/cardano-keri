@@ -550,19 +550,21 @@
    "clauses": [
     {
      "id": "late-receipts-lift-the-suspension.the-chain-checks-1.late_receipts_lift_a_suspension",
-     "text": "Late receipts complete the outgoing quorum and lift the suspension (the Lean: Late receipts can complete the quorum)",
+     "text": "Late receipts can complete the quorum",
      "tie": {
       "theorem": "late_receipts_lift_a_suspension",
       "step": 14
-     }
+     },
+     "note": "late receipts complete the outgoing quorum and lift the suspension"
     },
     {
      "id": "late-receipts-lift-the-suspension.the-chain-checks-2.suspension_lifted_only_by_quorum_receipts",
-     "text": "Only quorum receipts lift a suspension (the Lean: Only the quorum receipts lift a suspension)",
+     "text": "Only the quorum receipts lift a suspension",
      "tie": {
       "theorem": "suspension_lifted_only_by_quorum_receipts",
       "step": 14
-     }
+     },
+     "note": "only quorum receipts lift a suspension"
     }
    ]
   },
@@ -571,11 +573,12 @@
    "clauses": [
     {
      "id": "late-receipts-lift-the-suspension.money-1.lifting_follows_the_rotation",
-     "text": "The lifter re-posts the freeze bond; the payout stays paid (the Lean: Lifting re-posts the freeze bond)",
+     "text": "Lifting re-posts the freeze bond",
      "tie": {
       "theorem": "lifting_follows_the_rotation",
       "step": 14
-     }
+     },
+     "note": "the lifter re-posts the freeze bond; the payout stays paid"
     }
    ]
   },

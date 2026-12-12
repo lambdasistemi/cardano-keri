@@ -299,11 +299,12 @@
    "clauses": [
     {
      "id": "forged-roster-refused.the-chain-checks-1.held_reply_honest_or_forged",
-     "text": "A forged reply needs the key of a witness the attacker holds (the Lean: A held reply is honest or forged)",
+     "text": "A held reply is honest or forged",
      "tie": {
       "theorem": "held_reply_honest_or_forged",
       "step": 4
-     }
+     },
+     "note": "a forged reply needs the key of a witness the attacker holds"
     }
    ]
   },

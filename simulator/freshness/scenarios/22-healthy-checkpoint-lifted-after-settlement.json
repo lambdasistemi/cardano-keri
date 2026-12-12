@@ -263,28 +263,16 @@
  ],
  "bullets": [
   {
-   "label": "The chain checks",
-   "clauses": [
-    {
-     "id": "healthy-checkpoint-lifted-after-settlement.the-chain-checks-1.lifting_follows_the_rotation",
-     "text": "Lifting follows the rotation and ends the suspension (the Lean: Lifting re-posts the freeze bond)",
-     "tie": {
-      "theorem": "lifting_follows_the_rotation",
-      "step": 6
-     }
-    }
-   ]
-  },
-  {
    "label": "Money",
    "clauses": [
     {
      "id": "healthy-checkpoint-lifted-after-settlement.money-1.lifting_follows_the_rotation",
-     "text": "The lifter re-posts the freeze bond; the suspender keeps the payout (the Lean: Lifting re-posts the freeze bond)",
+     "text": "Lifting re-posts the freeze bond",
      "tie": {
       "theorem": "lifting_follows_the_rotation",
       "step": 6
-     }
+     },
+     "note": "lifting follows the rotation and ends the suspension; the lifter re-posts the freeze bond; the suspender keeps the payout"
     }
    ]
   },

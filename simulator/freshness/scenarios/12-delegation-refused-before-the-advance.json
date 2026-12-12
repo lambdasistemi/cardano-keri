@@ -377,11 +377,12 @@
    "clauses": [
     {
      "id": "delegation-refused-before-the-advance.the-chain-checks-1.stale_checkpoint_starves_a_later_delegation",
-     "text": "A stale checkpoint starves a delegation made under newer keys (the Lean: A stale checkpoint starves a delegation made under newer keys)",
+     "text": "A stale checkpoint starves a delegation made under newer keys",
      "tie": {
       "theorem": "stale_checkpoint_starves_a_later_delegation",
       "step": 8
-     }
+     },
+     "note": "a stale checkpoint starves a delegation made under newer keys"
     }
    ]
   },

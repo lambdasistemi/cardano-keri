@@ -160,12 +160,13 @@
    "clauses": [
     {
      "id": "endpoint-down-no-hunter-refutes.what-limits-it-1.controller_refutes_when_the_endpoint_is_down",
-     "text": "Taking down the only public endpoint silences every third party (the Lean: Taking down the only endpoint does not silence the controller)",
+     "text": "Taking down the only endpoint does not silence the controller",
      "tie": {
       "theorem": "controller_refutes_when_the_endpoint_is_down",
       "fork": "refute-refused-withheld",
       "step": 0
-     }
+     },
+     "note": "with the witnesses private and one event served, a hunter's refutation of this claim is refused (withheld) while the controller, with its own witnesses, refutes; the statement is about this controller's refutation, not about every third party"
     }
    ]
   }

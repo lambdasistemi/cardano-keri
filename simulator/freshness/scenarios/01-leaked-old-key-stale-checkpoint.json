@@ -258,11 +258,12 @@
    "clauses": [
     {
      "id": "leaked-old-key-stale-checkpoint.the-chain-checks-1.leaked_key_spends_without_freshness",
-     "text": "A spend is accepted when it is signed by the checkpoint's current key, the key the log retired (the Lean: A leaked old key spends against a consumer that requires no freshness, and nothing else)",
+     "text": "A leaked old key spends against a consumer that requires no freshness, and nothing else",
      "tie": {
       "theorem": "leaked_key_spends_without_freshness",
       "step": 3
-     }
+     },
+     "note": "a spend is accepted when it is signed by the checkpoint's current key, the key the log retired"
     }
    ]
   },

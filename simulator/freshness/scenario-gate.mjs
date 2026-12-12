@@ -183,8 +183,13 @@ export function checkClauses(M, stories, ev, ctx) {
         else if (!where) out.push(`${name}: the tie names no step of the story`);
         else {
           if (!exhibitsAt(st, ev, t).includes(t.theorem)) out.push(`${name}: the step does not exhibit ${t.theorem}: its row finds no antecedent there`);
-          if (!squash(c.text).includes('(the Lean: ' + squash(titles[t.theorem] || '') + ')')) out.push(`${name}: the words do not carry the Lean's own sentence for ${t.theorem}: (the Lean: ${titles[t.theorem]})`);
-          if (t.theorem === 'fresh_spend_signer_was_current' && !(/minimum/.test(c.text) && /cutoff/.test(c.text))) out.push(`${name}: the retired-key guarantee is stated without its minimum and its cutoff`);
+          // the claim of a theorem clause is the Lean's own title, word for word: there is no prose of ours in the claim. The step
+          // creates the witness of an existential theorem (the theorem is not already exhibited one step before). A clause's note is our
+          // remark beside the claim; it is not checked (LEAN-CLARITY.md, section 4e).
+          if (squash(c.text) !== squash(titles[t.theorem] || '')) out.push(`${name}: the claim is not the Lean's own title for ${t.theorem}: ${titles[t.theorem]}`);
+          const th = M.TH.find(r => r.name === t.theorem);
+          if (th && th.kind === 'existential') { const e = ev.stepExhibits[st.file], prev = t.fork === undefined ? (e.trunk[t.step - 1] || []) : (t.step > 0 ? e.forks[t.fork][t.step - 1] : (e.trunk[st.forks.find(f => f.id === t.fork).after - 1] || [])); if (prev.includes(t.theorem)) out.push(`${name}: ${t.theorem} is already exhibited one step earlier: the step does not create its witness`); }
+          if (c.note !== undefined && (typeof c.note !== 'string' || !c.note)) out.push(`${name}: the note is not a sentence`);
         }
       } else if (t.step !== undefined) {
         const list = branch(t.fork);
@@ -219,14 +224,17 @@ export function checkNarration(M, stories, ev) {
   return out;
 }
 
-// The label on each move (what it needs) is a reading of the guards of its branch of `step` in Machine.lean: the guards are read from
-// the Lean text, the label from the core, and they must agree; and what a label says about the log the party obtains is checked
-// against every accepted cell of the Lean corpus (a move labelled as needing a log the party can obtain was never accepted without it).
+// The tag and the words of each move are made from the guards of its branch of `step` in Machine.lean (core: ACTION_GUARDS, one
+// reading per guard). Here the guards are read from the Lean text, branch by branch, and the core's list must equal them; the words
+// must carry the reading of every guard the branch has and of no guard it lacks; and every accepted cell of the Lean corpus, all of
+// them, must satisfy the guards its label names.
 const SAMPLE = { tick: { by_: 1 }, rotate: { said: 1, next: 1, witnesses: [], threshold: 0, receipts: [] }, interact: { said: 1, seals: [], receipts: [] }, receipt: { i: 0, ws: [] }, serve: { upTo: 0 },
   setPublic: { pub: true }, leak: { key: 1 }, compromise: { w: 1 }, query: { party: 'hunter', w: 1 }, forge: { w: 1, dt: 1, facts: { s: 0, d: 0, ee: 0, k: 0, n: 0, b: [], bt: 0 } },
   advance: { party: 'hunter', to: 1 }, suspend: { party: 'hunter', rotation: 1 }, refute: { party: 'hunter', rotation: 1 }, settle: { party: 'hunter' }, lift: { party: 'hunter' },
   mint: { party: 'hunter', upper: 1, replies: [] }, burn: { party: 'hunter', a: { s: 0, d: 0, ee: 0, k: 0, n: 0, attestedAt: 0, count: 1 } },
   spend: { c: { id: 1, requirement: null, comparison: 'latestEvent' }, party: 'hunter', signer: 1, upper: 1, a: null }, consume: { c: { id: 1, requirement: null, comparison: 'latestEvent' }, party: 'hunter', view: 0, query: { valid: { credential: 1 } }, upper: 1, a: null } };
+const REQUIRING = { id: 2, requirement: { minCount: 1, maxAge: 1 }, comparison: 'establishment' };
+const HELPERS = ['obtains', 'canSign', 'acts s', 'fresh s', 'tokens.contains', 'replies.contains'], THROWS = ['privateWitnesses', 'keyNotInLog', 'witnessNotCompromised', 'servedBeyondLog', 'eventNotInLog'];
 export function guardsOf(machineText) {
   const i = machineText.indexOf('def step'), body = machineText.slice(i);
   const out = {};
@@ -234,36 +242,61 @@ export function guardsOf(machineText) {
     const name = part.split(/[ \n]/)[0];
     if (!(name in SAMPLE) || name in out) continue;
     const branch = part.split(/\n(?=def |theorem |lemma |end )/)[0];
-    out[name] = ['obtains', 'canSign', 'privateWitnesses', 'tokens.contains', 'replies.contains', 'acts s', 'fresh s'].filter(k => branch.includes(k));
+    out[name] = [...HELPERS.filter(k => branch.includes(k)), ...THROWS.filter(k => branch.includes('throw .' + k))];
   }
   return out;
 }
-const derivedTag = (kind, g) => (g.includes('canSign') ? 'keys' : g.includes('obtains') ? 'log' : g.includes('privateWitnesses') ? 'public' : g.includes('tokens.contains') || g.includes('replies.contains') ? 'held'
-  : kind === 'settle' ? 'open' : 'own');
+// what every accepted cell of a kind must satisfy for the label to be true
+const SATISFIES = {
+  leak: (b, d) => b.kel.some(e => { const k = M_.keyStateOf(e); return k && k.key === d.key; }),
+  forge: (b, d) => b.compromised.includes(d.w),
+  serve: (b, d) => d.upTo <= b.kel.length,
+  receipt: (b, d) => d.i < b.kel.length,
+  query: (b, d) => d.party === 'controller' || b.witnessesPublic,
+  advance: (b, d) => M_.obtains(b, d.party, d.to + 1),
+  suspend: (b, d) => M_.obtains(b, d.party, d.rotation + 1),
+  refute: (b, d) => M_.obtains(b, d.party, d.rotation + 1),
+  lift: (b, d) => b.settled !== null && M_.obtains(b, d.party, b.settled + 1),
+  consume: (b, d) => M_.obtains(b, d.party, d.view + 1),
+  spend: (b, d) => M_.canSign(b, d.party, d.signer),
+  mint: (b, d) => d.replies.every(r => b.replies.some(x => x.holder === d.party && M_.eq(x.reply, r))),
+  burn: (b, d) => b.tokens.some(x => x.holder === d.party && M_.eq(x.attestation, d.a)),
+  settle: () => true, tick: () => true, rotate: () => true, interact: () => true, setPublic: () => true, compromise: () => true };
+let M_ = null;
 export function checkLabels(M, machineText, corpus) {
-  const out = [], g = guardsOf(machineText);
+  const out = [], g = guardsOf(machineText); M_ = M;
+  const lean = k => (g[k] || []).filter(x => M.LABEL_MARKERS.includes(x));
   for (const kind of Object.keys(SAMPLE)) {
     if (!g[kind]) { out.push(`the branch of ${kind} was not found in Machine.lean`); continue; }
-    const want = derivedTag(kind, g[kind]), got = M.needsTag({ [kind]: SAMPLE[kind] });
-    if (want !== got) out.push(`${kind}: the guards of Machine.lean (${g[kind].join(', ') || 'none'}) give the tag ${want}, the core labels it ${got}`);
-    if (g[kind].includes('fresh s')) {
-      const none = M.presents({ [kind]: SAMPLE[kind] }), some = M.presents({ [kind]: { ...SAMPLE[kind], c: { id: 2, requirement: { minCount: 1, maxAge: 1 }, comparison: 'establishment' } } });
-      if (/attestation minted/.test(none) || !/attestation minted/.test(some)) out.push(`${kind}: the words about an attestation do not follow the consumer's requirement`);
+    const want = lean(kind), have = M.ACTION_GUARDS[kind] || [];
+    if (want.slice().sort().join() !== have.slice().sort().join()) out.push(`${kind}: the guards of Machine.lean are (${want.join(', ') || 'none'}), the core labels it from (${have.join(', ') || 'none'})`);
+    const derived = want.includes('canSign') ? 'keys' : want.includes('obtains') ? 'log' : want.includes('privateWitnesses') ? 'public' : want.includes('tokens.contains') || want.includes('replies.contains') ? 'held' : kind === 'settle' ? 'open' : 'own';
+    if (M.needsTag({ [kind]: SAMPLE[kind] }) !== derived) out.push(`${kind}: the guards give the tag ${derived}, the core labels it ${M.needsTag({ [kind]: SAMPLE[kind] })}`);
+    for (const consumer of [SAMPLE[kind].c ? SAMPLE[kind].c : null, SAMPLE[kind].c ? REQUIRING : null].filter(Boolean)) {
+      const text = M.presents({ [kind]: { ...SAMPLE[kind], c: consumer } }), requires = consumer.requirement !== null;
+      for (const m of M.LABEL_MARKERS) {
+        const has = text.includes(M.GUARD_READING[m]), should = want.includes(m) && (m !== 'fresh s' || requires);
+        if (has !== should) out.push(`${kind}: the words ${should ? 'omit' : 'carry'} the reading of the guard ${m}: "${text.slice(0, 90)}"`);
+      }
+    }
+    if (!SAMPLE[kind].c) {
+      const text = M.presents({ [kind]: SAMPLE[kind] });
+      for (const m of M.LABEL_MARKERS) { const has = text.includes(M.GUARD_READING[m]), should = want.includes(m) && m !== 'fresh s'; if (has !== should) out.push(`${kind}: the words ${should ? 'omit' : 'carry'} the reading of the guard ${m}: "${text.slice(0, 90)}"`); }
     }
   }
-  const index = { advance: (b, d) => d.to + 1, suspend: (b, d) => d.rotation + 1, refute: (b, d) => d.rotation + 1, lift: b => (b.settled === null ? null : b.settled + 1), consume: (b, d) => d.view + 1 };
-  const all = [];
-  for (const s of corpus.stories) { let cur = M.register(s.registration).state; s.trunk.forEach(c => { all.push([cur, c]); if (c.result.ok) cur = { ...cur, ...c.result.ok }; }); }
-  corpus.grid.cells.forEach(c => all.push([corpus.grid.bases[c.base].state, c]));
-  let checked = 0;
-  for (const [before, c] of all) {
-    const [k, d] = M.ctorOf(c.action);
-    if (!c.result.ok || !(k in index) || M.needsTag(c.action) !== 'log') continue;
-    const at = index[k](before, d); if (at === null) continue;
-    checked++;
-    if (!M.obtains(before, d.party, at)) out.push(`a ${k} labelled as needing the log the party can obtain was accepted without it`);
+  if (M.presents({ query: { party: 'controller', w: 1 } }).includes(M.GUARD_READING.privateWitnesses)) out.push('query by the controller is worded as needing a public endpoint');
+  const kinds = {}; let accepted = 0;
+  for (const { before, cell } of M.checkCorpus(corpus).stepsOf) {
+    if (!cell.result.ok) continue;
+    const [k, d] = M.ctorOf(cell.action);
+    accepted++; kinds[k] = kinds[k] || [0, 0]; kinds[k][1]++;
+    if (!SATISFIES[k]) { out.push(`no check of what the label of ${k} says`); continue; }
+    kinds[k][0]++;
+    if (!SATISFIES[k](before, d)) out.push(`an accepted ${k} does not satisfy what its label says`);
   }
-  if (!checked) out.push('no accepted cell of a log-labelled move was found: the label check ran on nothing');
+  if (!accepted) out.push('no accepted cell was found: the label check ran on nothing');
+  for (const [k, [c, n]] of Object.entries(kinds)) if (c !== n) out.push(`${k}: ${c} of ${n} accepted cells were checked`);
+  checkLabels.coverage = { accepted, kinds };
   return out;
 }
 
@@ -345,7 +378,7 @@ export function ledgerPairs(text) {
     const cells = line.split('|').slice(1, -1).map(c => c.trim());
     const first = (cells[0].match(/^`([^`]+)`$/) || [])[1];
     if (!first) continue;
-    const last = cells[cells.length - 1];
+    const last = cells[cells.length - 1].split('(')[0];   // a parenthesis after the edits is a remark of the ledger, not a credit
     const ids = [...last.matchAll(/`([a-z][a-z0-9-]*)`/g)].map(m => m[1]);
     if (/_/.test(first) && cells.length === 5) theorem[first] = ids;
     else if (cells.length === 4) action[first] = { rows: [...cells[1].matchAll(/`([^`]+)`/g), ...cells[2].matchAll(/`([^`]+)`/g)].map(m => m[1]).filter(n => /_(ok_iff|refusals|never_refused)$/.test(n)), ids };

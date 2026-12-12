@@ -72,23 +72,27 @@ export async function scenarioSelftest({ stories, corpus, texts, ev, results, re
   expectRed('a clause tied to nothing', checkClauses(core, bad(s => { s[0].bullets[0].clauses[0].tie = {}; }), ev, ctx), 'the tie names nothing');
   expectRed('a clause deleted', checkClauses(core, bad(s => { s[0].bullets[0].clauses.pop(); }), ev, ctx), 'is gone');
   expectRed('a clause copied under another identity', checkClauses(core, bad(s => { const cs = s[0].bullets[0].clauses; cs.push({ ...cs[0], id: cs[0].id + '-copy' }); }), ev, ctx), 'the identity is made from');
-  expectRed('a clause retied to a theorem the story exhibits but the words do not say', checkClauses(core, bad(s => { s[0].bullets[0].clauses[0].tie = { theorem: 'tick_never_refused', step: 1 }; }), ev, ctx), 'the words do not carry the Lean');
+  expectRed('a clause retied to a theorem the story exhibits but the words do not say', checkClauses(core, bad(s => { s[0].bullets[0].clauses[0].tie = { theorem: 'tick_never_refused', step: 1 }; }), ev, ctx), 'the claim is not the Lean');
   expectRed('a clause reworded', checkClauses(core, bad(s => { s[0].bullets[0].clauses[0].text += ' (and more)'; }), ev, ctx), 'differs from its pin');
   expectRed('the same words under two clauses of a story', checkClauses(core, bad(s => { const cs = s[0].bullets.flatMap(b => b.clauses); cs[1].text = cs[0].text; }), ev, ctx), 'the same words stand');
   expectRed('the clause ledger missing', checkClauses(core, stories, ev, undefined), 'cannot be checked');
   expectRed('a rotation narrated with the key it commits', checkNarration(core, bad(s => { s[5].steps[0].say = s[5].steps[0].say.replace('key 61 takes over, committing key 62 as the next', 'to key 62'); }), ev), 'the narration of a rotation');
-  expectRed('the label of a move read from another guard', checkLabels({ ...core, needsTag: a => (Object.keys(a)[0] === 'settle' ? 'log' : core.needsTag(a)) }, texts.machine, corpus), 'settle: the guards of Machine.lean');
-  expectRed('the words about an attestation not following the consumer', checkLabels({ ...core, presents: a => (Object.keys(a)[0] === 'spend' ? 'a signature, and an attestation minted for the checkpoint' : core.presents(a)) }, texts.machine, corpus), 'the words about an attestation');
+  expectRed('the guards of a move read from another branch', checkLabels({ ...core, ACTION_GUARDS: { ...core.ACTION_GUARDS, settle: ['obtains', 'acts s'] } }, texts.machine, corpus), 'settle: the guards of Machine.lean are');
+  expectRed('the words about an attestation not following the consumer', checkLabels({ ...core, presents: a => (Object.keys(a)[0] === 'spend' ? core.presents(a) + '; ' + core.GUARD_READING['fresh s'] : core.presents(a)) }, texts.machine, corpus), 'carry the reading of the guard fresh s');
+  for (const kind of ['leak', 'mint', 'query', 'burn']) expectRed('an unrelated replacement of the label of ' + kind, checkLabels({ ...core, presents: a => (Object.keys(a)[0] === kind ? 'something unrelated' : core.presents(a)) }, texts.machine, corpus), kind + ': the words omit the reading');
+  expectRed('an accepted move that does not satisfy its label', checkLabels({ ...core, obtains: () => false }, texts.machine, corpus), 'does not satisfy what its label says');
   expectRed('a log label with no accepted cell to check', checkLabels(core, texts.machine, { ...corpus, stories: [], grid: { bases: [], cells: [] } }, ), 'ran on nothing');
   {
     // a clause re-tied to an unrelated theorem the step also exhibits, and the clause ledger regenerated as the tool would
     const { clausesOf } = await import('./suite.mjs');
     const x = bad(s => { const c = s[0].bullets[0].clauses[0]; c.tie = { ...c.tie, theorem: 'spend_keeps_tokens' }; c.id = c.id.replace('leaked_key_spends_without_freshness', 'spend_keeps_tokens'); });
-    expectRed('a clause re-tied to an unrelated theorem and re-pinned', checkClauses(core, x, ev, { pin: clausesOf(x), titles: texts.titles }), 'the words do not carry the Lean');
+    expectRed('a clause re-tied to an unrelated theorem and re-pinned', checkClauses(core, x, ev, { pin: clausesOf(x), titles: texts.titles }), 'the claim is not the Lean');
     const y = bad(s => { s[0].bullets[0].clauses[0].tie.step = 0; });
     expectRed('a clause tied to a step that does not exhibit its theorem', checkClauses(core, y, ev, { pin: clausesOf(y), titles: texts.titles }), 'the step does not exhibit');
-    const z = bad(s => { const c = s[30].bullets.flatMap(b => b.clauses).find(c => c.tie.theorem === 'fresh_spend_signer_was_current'); c.text = c.text.replace(/minimum/g, 'bound'); });
-    expectRed('the retired-key guarantee stated without its minimum', checkClauses(core, z, ev, { pin: clausesOf(z), titles: texts.titles }), 'without its minimum and its cutoff');
+    const z = bad(s => { const c = s[30].bullets.flatMap(b => b.clauses).find(c => c.tie.theorem === 'fresh_spend_signer_was_current'); c.text = 'A consumer accepts a retired key only when its minimum is high enough'; });
+    expectRed('a claim in prose of ours in place of the Lean\'s title', checkClauses(core, z, ev, { pin: clausesOf(z), titles: texts.titles }), 'the claim is not the Lean');
+    const w = bad(s => { const c = s[0].bullets.flatMap(b => b.clauses).find(c => c.tie.theorem === 'leaked_key_spends_without_freshness'); c.tie.step = c.tie.step + 1; });
+    expectRed('an existential clause tied to a step after its witness appeared', checkClauses(core, w, ev, { pin: clausesOf(w), titles: texts.titles }), 'does not create its witness');
   }
   // --- the observed verdict: a refused spend recorded as accepted must turn its row red
   {
@@ -201,6 +205,14 @@ export async function traceSelftest({ checkCorpus, freshCorpus, CORPUS, sha256 }
   { const x = c(); x.grid.cells.find(k => k.result.ok && k.result.ok.now !== undefined).result.ok.now = 2 ** 53; expectRed('a success leaving the exact domain', checkCorpus(core, x).problems, 'outside the Lean domain'); }
   { const x = c(); x.grid.bases.push({ state: { ...x.grid.bases[0].state, now: 2 ** 53 }, story: 'extra', after: 0 }); expectRed('an unused malformed grid state', checkCorpus(core, x).problems, 'every base state is checked'); }
   { const x = c(); x.grid.cells.find(k => k.result.err).action = { tick: { by_: 1, extra: 1 } }; expectRed('an action that is not a value of the Lean type', checkCorpus(core, x).problems, 'outside the Lean domain'); }
+  { const mk = f => { const x = c(); const reg = { ...x.stories[0].registration, window: 0 }; x.stories.push({ story: 'non-enrolled', registration: reg, registered: false, initial: core.initial(reg), trunk: [], forks: [] }); f(x); return x; };
+    if (checkCorpus(core, mk(() => {})).problems.length) problems.push('control a valid non-enrolment story: refused'); else console.log('  a valid non-enrolment story is accepted');
+    expectRed('a non-enrolled initial state past the exact domain', checkCorpus(core, mk(x => { x.stories.at(-1).initial.now = 2 ** 53; })).problems, 'initial state is outside');
+    expectRed('a non-enrolled initial state that is a string', checkCorpus(core, mk(x => { x.stories.at(-1).initial = 'x'; })).problems, 'initial state is outside');
+    expectRed('a non-enrolled initial state the machine does not give', checkCorpus(core, mk(x => { x.stories.at(-1).initial.checkpoint = 1; })).problems, 'initial state differs');
+    const k = c().grid.bases.findIndex(b => c().stories.some(s => s.story === b.story));
+    { const x = c(); x.grid.bases[k].after = Number.MAX_SAFE_INTEGER; expectRed('a grid offset past its own story', checkCorpus(core, x).problems, 'offset'); }
+    { const x = c(); x.leanStories[0].forks[0].cell = null; expectRed('a null Lean fork cell', checkCorpus(core, x).problems, 'not an object'); } }
   { const x = c(); x.stories[0].registered = 'false'; expectRed('a flag that is a string', checkCorpus(core, x).problems, 'not true or false'); }
   { const x = c(); const f = x.stories.find(s => s.forks.length).forks[0]; f.after = []; expectRed('a fork offset that is an array', checkCorpus(core, x).problems, 'offset'); }
   { const x = c(); x.grid.cells[0].base = x.grid.bases.length; expectRed('a grid index past its list', checkCorpus(core, x).problems, 'base index'); }

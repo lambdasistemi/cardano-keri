@@ -267,11 +267,12 @@
    "clauses": [
     {
      "id": "healthy-checkpoint-claim-refuted-by-advance.the-chain-checks-1.advanced_claim_never_settles",
-     "text": "Advancing past the rotation refutes the claim (the Lean: A claim refuted by an advance never settles)",
+     "text": "A claim refuted by an advance never settles",
      "tie": {
       "theorem": "advanced_claim_never_settles",
       "step": 4
-     }
+     },
+     "note": "advancing past the rotation refutes the claim"
     }
    ]
   },
@@ -280,11 +281,12 @@
    "clauses": [
     {
      "id": "healthy-checkpoint-claim-refuted-by-advance.money-1.refuted_suspender_loses_the_bond",
-     "text": "Every closing of a claim without a suspension slashes its stake (the Lean: Every closing of a claim without a suspension slashes it)",
+     "text": "Every closing of a claim without a suspension slashes it",
      "tie": {
       "theorem": "refuted_suspender_loses_the_bond",
       "step": 4
-     }
+     },
+     "note": "every closing of a claim without a suspension slashes its stake"
     }
    ]
   },

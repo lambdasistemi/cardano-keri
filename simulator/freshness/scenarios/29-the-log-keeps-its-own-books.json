@@ -600,11 +600,12 @@
    "clauses": [
     {
      "id": "the-log-keeps-its-own-books.the-chain-checks-1.receipt_ok_iff",
-     "text": "A late receipt records what the witness has seen (the Lean: receipt: accepted exactly when its guards hold, with exactly its effect)",
+     "text": "receipt: accepted exactly when its guards hold, with exactly its effect",
      "tie": {
       "theorem": "receipt_ok_iff",
       "step": 1
-     }
+     },
+     "note": "a late receipt records what the witness has seen"
     }
    ]
   },

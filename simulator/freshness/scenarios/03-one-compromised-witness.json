@@ -608,19 +608,21 @@
    "clauses": [
     {
      "id": "one-compromised-witness.the-chain-checks-1.held_reply_honest_or_forged",
-     "text": "A forged reply needs a witness key the attacker holds (the Lean: A held reply is honest or forged)",
+     "text": "A held reply is honest or forged",
      "tie": {
       "theorem": "held_reply_honest_or_forged",
       "step": 4
-     }
+     },
+     "note": "a forged reply needs a witness key the attacker holds"
     },
     {
      "id": "one-compromised-witness.the-chain-checks-2.minted_attestation_witnessed",
-     "text": "A minted attestation counts the distinct witnesses whose replies it received (the Lean: A minted attestation is backed by distinct listed witnesses)",
+     "text": "A minted attestation is backed by distinct listed witnesses",
      "tie": {
       "theorem": "minted_attestation_witnessed",
       "step": 5
-     }
+     },
+     "note": "a minted attestation counts the distinct witnesses whose replies it received"
     }
    ]
   },

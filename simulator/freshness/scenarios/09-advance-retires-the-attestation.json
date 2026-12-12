@@ -430,20 +430,22 @@
    "clauses": [
     {
      "id": "advance-retires-the-attestation.the-chain-checks-1.mismatched_attestation_refused_by_spend",
-     "text": "The attestation names the checkpoint's establishment event (the Lean: An attestation naming another establishment event is refused by every consumer that requires freshness, as keys)",
+     "text": "An attestation naming another establishment event is refused by every consumer that requires freshness, as keys",
      "tie": {
       "theorem": "mismatched_attestation_refused_by_spend",
       "fork": "spend-refused-notCheckpointState",
       "step": 0
-     }
+     },
+     "note": "the attestation names the checkpoint's establishment event"
     },
     {
      "id": "advance-retires-the-attestation.the-chain-checks-2.attestation_stops_matching_after_advance",
-     "text": "After an advance the same consumer refuses the earlier attestation and accepts the new one (the Lean: After an advance an attestation that was accepted no longer matches)",
+     "text": "After an advance an attestation that was accepted no longer matches",
      "tie": {
       "theorem": "attestation_stops_matching_after_advance",
       "step": 6
-     }
+     },
+     "note": "after an advance the same consumer refuses the earlier attestation and accepts the new one"
     }
    ]
   },

@@ -453,19 +453,21 @@
    "clauses": [
     {
      "id": "one-attestation-two-maximum-ages.the-chain-checks-1.spend_keeps_tokens",
-     "text": "Using an attestation consumes nothing (the Lean: Using an attestation consumes nothing)",
+     "text": "Using an attestation consumes nothing",
      "tie": {
       "theorem": "spend_keeps_tokens",
       "step": 5
-     }
+     },
+     "note": "using an attestation consumes nothing"
     },
     {
      "id": "one-attestation-two-maximum-ages.the-chain-checks-2.spend_ignores_holder",
-     "text": "Whoever holds the token does not matter to a consumer (the Lean: Who holds a token does not matter to a consumer)",
+     "text": "Who holds a token does not matter to a consumer",
      "tie": {
       "theorem": "spend_ignores_holder",
       "step": 5
-     }
+     },
+     "note": "whoever holds the token does not matter to a consumer"
     }
    ]
   },

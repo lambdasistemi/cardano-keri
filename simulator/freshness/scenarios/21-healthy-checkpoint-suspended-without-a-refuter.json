@@ -244,11 +244,12 @@
    "clauses": [
     {
      "id": "healthy-checkpoint-suspended-without-a-refuter.the-chain-checks-1.followable_checkpoint_suspended_without_a_refuter",
-     "text": "Without a refuter a healthy checkpoint is suspended (the Lean: Without a refuter a healthy checkpoint is suspended)",
+     "text": "Without a refuter a healthy checkpoint is suspended",
      "tie": {
       "theorem": "followable_checkpoint_suspended_without_a_refuter",
       "step": 5
-     }
+     },
+     "note": "without a refuter a healthy checkpoint is suspended"
     }
    ]
   },
@@ -257,11 +258,12 @@
    "clauses": [
     {
      "id": "healthy-checkpoint-suspended-without-a-refuter.money-1.settlement_pays_the_freeze_bond",
-     "text": "Settlement pays the freeze bond to the suspender (the Lean: An unrefuted claim pays the freeze bond and returns the stake to its suspender)",
+     "text": "An unrefuted claim pays the freeze bond and returns the stake to its suspender",
      "tie": {
       "theorem": "settlement_pays_the_freeze_bond",
       "step": 5
-     }
+     },
+     "note": "settlement pays the freeze bond to the suspender"
     }
    ]
   },

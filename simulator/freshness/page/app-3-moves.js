@@ -139,7 +139,14 @@ function renderNext() {
       h('span', { class: 'tiny' }, os.slice(0, 4).map(o => shortWho(o.actor) + ' ' + shortVerb(o.action)).join(', ') + (os.length > 4 ? ` and ${os.length - 4} more` : ''))));
   }
 }
-function selectActor(a) { app.actor = a; renderNext(); renderActors(); }
+// Choosing an actor (a pill, a move card, a figure of the scene) makes every open move form act as that actor: the party field of the
+// composer and of the inline form follows the clicked actor, so what is submitted is what was chosen.
+function selectActor(a) {
+  app.actor = a;
+  for (const sel of document.querySelectorAll('#manual-fields select[data-key="party"], #act-fields select[data-key="party"]')) if ([...sel.options].some(o => o.value === a)) sel.value = a;
+  renderNext(); renderActors();
+  if (!$('act-form').hidden) previewForm();
+}
 // a move: follow the branch that already tried it, or open a new one
 // a number the page cannot compute exactly is not a move of the machine: nothing is played, no theorem is read
 const RANGE_WORDS = 'outside the numbers this page computes exactly (0 to ' + Number.MAX_SAFE_INTEGER + '); the Lean has no such limit, so this page decides nothing and no theorem is read';

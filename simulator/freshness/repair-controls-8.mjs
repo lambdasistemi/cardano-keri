@@ -182,9 +182,9 @@ await asyncFinding('F6', 'a clause re-tied to another theorem and re-pinned is a
   }
   const story31 = byName('an-old-attestation-of-the-old-keys') || storyByOrder(31);
   const c31 = story31.bullets.flatMap(b => b.clauses).find(c => c.tie.theorem === 'fresh_spend_signer_was_current');
-  const unqualified = !c31 || !(/minimum/.test(c31.text) && /cutoff/.test(c31.text));
+  const unqualified = !c31 || !(/minimum/.test(c31.text + ' ' + (c31.note || '')) && /cutoff/.test(c31.text + ' ' + (c31.note || '')));
   const story5 = storyByOrder(5), c5 = story5.bullets.flatMap(b => b.clauses).find(c => c.tie.theorem === 'lagging_witnesses_satisfy_a_low_minimum');
-  const claimsBound = !c5 || !/N - M/.test(c5.text);
+  const claimsBound = !c5 || !/N - M/.test(c5.text + ' ' + (c5.note || ''));
   const n = stories.reduce((m, s) => m + s.bullets.flatMap(b => b.clauses).filter(c => c.tie.theorem).length, 0);
   return { defect: accepted.length > 0 || unqualified || claimsBound, detail: `${accepted.length} of ${n * others.length} re-ties accepted after the ledger is regenerated${accepted.length ? ', e.g. ' + accepted[0] : ''}; story 31 states the retired-key guarantee ${unqualified ? 'WITHOUT' : 'with'} its minimum and cutoff; story 5 ${claimsBound ? 'does not say' : 'says'} that its minimum is below the bound` };
 });

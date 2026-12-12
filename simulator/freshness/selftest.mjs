@@ -1,0 +1,183 @@
+// selftest.mjs — proof that the gates can fail, for the right reason: corrupted copies of every input the gates read, and
+// every mutant of the core (the twin of each mutant of lean/freshness-mutants/mutants.tsv). Run through
+// `scenario-gate.mjs --selftest` and `trace-gate.mjs --selftest`.
+import { readFileSync, writeFileSync, mkdirSync, mkdtempSync, rmSync, cpSync, existsSync } from 'node:fs';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { tmpdir } from 'node:os';
+import { MUTANTS, applyMutant } from './mutants.mjs';
+import { MUTANT_LEDGER } from './suite.mjs';
+
+const HERE = dirname(fileURLToPath(import.meta.url));
+const run = promisify(execFile);
+const clone = v => JSON.parse(JSON.stringify(v));
+const WORK = process.env.TMPDIR || tmpdir();
+
+// the mutated copies of the core, one directory each, and what each did to the gates
+async function runMutants(mutants, concurrency = 24) {
+  const root = mkdtempSync(join(WORK, 'freshness-mutants-'));
+  const text = readFileSync(join(HERE, 'core.mjs'), 'utf8');
+  const results = {};
+  const queue = mutants.slice();
+  const worker = async () => {
+    for (let m; (m = queue.shift());) {
+      const dir = join(root, m.id);
+      mkdirSync(dir);
+      writeFileSync(join(dir, 'core.mjs'), applyMutant(text, m));
+      try {
+        const { stdout } = await run('node', [join(HERE, 'mutant-run.mjs'), join(dir, 'core.mjs')], { maxBuffer: 64 * 1024 * 1024 });
+        results[m.id] = JSON.parse(stdout.trim().split('\n').pop());
+      } catch (e) { results[m.id] = { crashed: String(e.message).slice(0, 200), parity: 0, red: [] }; }
+    }
+  };
+  await Promise.all(Array.from({ length: concurrency }, worker));
+  rmSync(root, { recursive: true, force: true });
+  return results;
+}
+
+export async function scenarioSelftest({ stories, corpus, texts, ev, results, red, allChecks, evaluateAll, core }) {
+  const { checkStories, checkLeanCoverage, checkRows, checkRefusals, checkClauses, checkNat } = await import('./scenario-gate.mjs');
+  const { goalNames, GOALS } = await import('./suite.mjs');
+  const problems = [];
+  if (red) problems.push('the production gate is not green: the controls below mean nothing');
+  const expectRed = (name, found, substring) => {
+    if (!found.length) problems.push(`control ${name}: stayed GREEN`);
+    else if (!found.some(p => p.includes(substring))) problems.push(`control ${name}: red for another reason (wanted "${substring}"): ${found[0]}`);
+    else console.log(`  red as intended  ${name}`);
+  };
+  const goals = goalNames(GOALS);
+  // --- the rows
+  expectRed('a row deleted', checkRows({ ...core, TH: core.TH.filter(t => t.name !== 'tick_ok_iff') }, goals, ev, stories), 'tick_ok_iff has no executable row');
+  expectRed('a row renamed', checkRows({ ...core, TH: core.TH.map(t => (t.name === 'tick_ok_iff' ? { ...t, name: 'tick_ok_iff2' } : t)) }, goals, ev, stories), 'tick_ok_iff has no executable row');
+  expectRed('a name dropped from its lamp', checkRows({ ...core, LAMPS: core.LAMPS.map(l => ({ ...l, names: l.names.filter(n => n !== 'tick_ok_iff') })) }, goals, ev, stories), 'tick_ok_iff: listed 0 times');
+  expectRed('a name listed twice', checkRows({ ...core, LAMPS: core.LAMPS.map((l, i) => (i === 0 ? { ...l, names: [...l.names, 'tick_ok_iff'] } : l)) }, goals, ev, stories), 'tick_ok_iff: listed 2 times');
+  expectRed('an existential row with no witness story', checkRows({ ...core, TH: core.TH.map(t => (t.name === 'lagging_witnesses_satisfy_a_low_minimum' ? { ...t, witness: ['leaked-old-key-stale-checkpoint'] } : t)) }, goals, ev, stories), 'not exhibited in its witness stories');
+  const lessEv = clone({ ...ev, runs: undefined });
+  Object.assign(lessEv, { exhibited: Object.fromEntries(Object.entries(ev.exhibited).map(([k, v]) => [k, k === 'no_spend_while_claimed' ? new Set() : v])), failures: ev.failures });
+  expectRed('a theorem no story step exhibits', checkRows(core, goals, lessEv, stories), 'no_spend_while_claimed: no story step exhibits');
+  // --- the stories
+  const bad = f => { const s = clone(stories); f(s); return s; };
+  const gate = (s, e = ev) => checkStories(core, s, corpus, { ...e, runs: ev.runs });
+  expectRed('a pinned verdict corrupted', gate(bad(s => { s[0].steps[0].expect = 'noAttestation'; })), 'pinned noAttestation');
+  expectRed('pinned exhibits corrupted', gate(bad(s => { s[0].steps[3].exhibits = ['tick_ok_iff']; })), 'pinned exhibits drifted');
+  expectRed('a story without bullets', checkClauses(core, bad(s => { s[0].bullets = []; }), ev), 'no labelled bullets');
+  expectRed('an unknown bullet label', checkClauses(core, bad(s => { s[0].bullets[0].label = 'Anything'; }), ev), 'is not one of');
+  expectRed('a clause tied to a refusal the story does not meet', checkClauses(core, bad(s => { s[0].bullets[0].clauses[0].tie = { refusal: 'noToken' }; }), ev), 'no step of the story is refused noToken');
+  expectRed('a clause tied to a theorem the story does not exhibit', checkClauses(core, bad(s => { s[0].bullets[0].clauses[0].tie = { theorem: 'no_spend_while_suspended' }; }), ev), 'no step of the story exhibits');
+  expectRed('a clause tied to a step with another verdict', checkClauses(core, bad(s => { s[0].bullets[0].clauses[0].tie = { step: 0, verdict: 'tooOld' }; }), ev), 'the step is ok');
+  expectRed('a clause id used twice', checkClauses(core, bad(s => { s[0].bullets[0].clauses.push({ ...s[0].bullets[0].clauses[0] }); }), ev), 'twice');
+  expectRed('a clause tied to nothing', checkClauses(core, bad(s => { s[0].bullets[0].clauses[0].tie = {}; }), ev), 'the tie names nothing');
+  // --- the Lean stories
+  expectRed('a Lean story dropped', checkLeanCoverage(corpus, stories.filter(s => s.story !== 'forged-roster-refused')), 'has no story file');
+  expectRed('a Lean fork dropped', checkLeanCoverage(corpus, bad(s => { s.find(x => x.story === 'handover-with-both-quorums').forks = []; })), 'is not played');
+  expectRed('a Lean trunk step changed', checkLeanCoverage(corpus, bad(s => { s[0].steps[0].action.rotate.said = 999; })), 'trunk step 0 differs');
+  // --- the refusals
+  expectRed('a refusal missing from the machine text', checkRefusals(core, texts.machine.replace('  | noToken\n', ''), texts.core, stories), 'noToken');
+  expectRed('a decision site renamed in the machine text', checkRefusals(core, texts.machine.replace('throw .noToken', 'throw .noTokenX'), texts.core, stories), 'noToken: 0 decision sites in Machine.lean, 1 in the core');
+  expectRed('a decision site dropped from the core', checkRefusals(core, texts.machine, texts.core.replace("if (!has(s.tokens, t)) refuse('noToken');", ''), stories), 'noToken: 1 decision sites in Machine.lean, 0 in the core');
+  expectRed('a refusal no story meets', checkRefusals(core, texts.machine, texts.core, bad(s => s.forEach(st => { st.forks = st.forks.filter(f => !f.steps.some(x => x.expect === 'noToken')); }))), 'noToken: no story step is refused with it');
+  // --- the natural numbers: a core that does not validate its inputs, and one that rounds a sum
+  const infra = [
+    ['no-validation', 'const bad = validateState(s) || validateAction(action);', 'const bad = null;', checkNat, 'invalid'],
+    ['successor-unchecked', "const addN = (a, b, field) => { const r = a + b; if (!isNat(r)) throw new Boundary(field); return r; };", 'const addN = (a, b, field) => a + b;', checkNat, 'invalid-nat/now'],
+    ['replay-origin-unchecked', 'const bad = validateState(s);\n  if (bad) return { ok: false, reason: bad, at: -1, state: s };\n  let cur = s;', 'let cur = s;', checkNat, 'replay of an empty list'],
+  ];
+  const text = readFileSync(join(HERE, 'core.mjs'), 'utf8');
+  const scratch = mkdtempSync(join(WORK, 'freshness-infra-'));
+  for (const [id, needle, repl, check, want] of infra) {
+    const n = text.split(needle).length - 1;
+    if (n !== 1) { problems.push(`control ${id}: needle occurs ${n} times`); continue; }
+    const dir = join(scratch, id); mkdirSync(dir);
+    writeFileSync(join(dir, 'core.mjs'), text.replace(needle, () => repl));
+    const M2 = await import(join(dir, 'core.mjs'));
+    expectRed(`the core: ${id}`, check(M2, stories), want);
+  }
+  rmSync(scratch, { recursive: true, force: true });
+  // --- every mutant of the core
+  console.log(`running ${MUTANTS.length} mutants of the core`);
+  const mr = await runMutants(MUTANTS);
+  const { ledgerPairs } = await import('./scenario-gate.mjs');
+  const ledger = ledgerPairs(readFileSync(MUTANT_LEDGER, 'utf8'));
+  let parityRed = 0, anyRed = 0;
+  const rowsKilled = {};
+  for (const m of MUTANTS) {
+    const r = mr[m.id];
+    if (r.crashed) { problems.push(`mutant ${m.id}: crashed: ${r.crashed}`); continue; }
+    if (r.parity > 0) parityRed++;
+    if (r.red.length) anyRed++;
+    if (!r.parity && !r.red.length) problems.push(`mutant ${m.id}: SURVIVED: neither the corpus parity nor any theorem row went red`);
+    for (const n of r.red) (rowsKilled[n] ||= []).push(m.id);
+  }
+  console.log(`  ${MUTANTS.length} mutants: corpus parity red for ${parityRed}, a theorem row red for ${anyRed}, both for ${MUTANTS.filter(m => mr[m.id].parity > 0 && mr[m.id].red.length).length}`);
+  // a mutant of a helper that only the theorems use (the machine never calls it) is seen by the rows alone
+  const SPEC_ONLY = ['joint-by-untimed'];
+  for (const m of MUTANTS) if (mr[m.id] && !mr[m.id].crashed && !(mr[m.id].parity > 0) && !SPEC_ONLY.includes(m.id)) problems.push(`mutant ${m.id}: the Lean corpus does not catch it (parity stayed green)`);
+  // the Lean ledger, both directions: every (theorem, mutant) pair of the ledger is red here, every row is red for some mutant
+  let pairs = 0;
+  for (const [thm, ids] of Object.entries(ledger.theorem)) {
+    for (const id of ids) {
+      if (!mr[id]) { problems.push(`ledger: ${thm} names the mutant ${id}, which the core has no twin of`); continue; }
+      pairs++;
+      if (!mr[id].red.includes(thm)) problems.push(`ledger: the mutant ${id} does not turn the row ${thm} red`);
+    }
+  }
+  for (const [act, { rows, ids }] of Object.entries(ledger.action)) {
+    for (const id of ids) {
+      if (!mr[id]) { problems.push(`ledger: ${act} names the mutant ${id}, which the core has no twin of`); continue; }
+      pairs++;
+      if (!(mr[id].parity > 0) && !mr[id].red.length) problems.push(`ledger: the mutant ${id} of ${act} turns neither the corpus nor any row red`);
+    }
+  }
+  const unkilled = core.TH.map(t => t.name).filter(n => !rowsKilled[n]);
+  for (const n of unkilled) problems.push(`row ${n}: no mutant of the core turns it red (an "exhibits only" row)`);
+  console.log(`  ledger pairs checked ${pairs}; rows turned red by some mutant ${core.TH.length - unkilled.length} of ${core.TH.length}`);
+  if (problems.length) { console.error('RED (selftest):\n  ' + problems.slice(0, 60).join('\n  ') + (problems.length > 60 ? `\n  … ${problems.length - 60} more` : '')); process.exit(1); }
+  console.log('GREEN (selftest): every control red for its intended reason; production GREEN');
+}
+
+export async function traceSelftest({ checkCorpus, freshCorpus, CORPUS, sha256 }) {
+  const core = await import('./core.mjs');
+  const corpus = JSON.parse(readFileSync(CORPUS, 'utf8'));
+  const problems = [];
+  const expectRed = (name, probs, substring) => {
+    if (!probs.length) problems.push(`control ${name}: stayed GREEN`);
+    else if (!probs.some(p => p.includes(substring))) problems.push(`control ${name}: red for another reason (wanted "${substring}"): ${probs[0]}`);
+    else console.log(`  red as intended  ${name}`);
+  };
+  const c = () => clone(corpus);
+  if (checkCorpus(core, corpus).problems.length) problems.push('the production corpus is not green');
+  { const x = c(); x.traces[0].cells.find(k => k.result.ok).result.ok.now += 1; expectRed('a post-state corrupted', checkCorpus(core, x).problems, 'post-state differs'); }
+  { const x = c(); const k = x.grid.cells.find(k => k.result.err); k.result = { err: 'noClaim' === k.result.err ? 'tooOld' : 'noClaim' }; expectRed('a refusal renamed', checkCorpus(core, x).problems, 'the Lean refused'); }
+  { const x = c(); const k = x.grid.cells.find(k => k.result.err); k.result = { ok: {} }; expectRed('a refusal turned into an acceptance', checkCorpus(core, x).problems, 'the Lean accepted'); }
+  { const x = c(); x.grid.cells = []; expectRed('an emptied grid', checkCorpus(core, x).problems, 'no grid'); }
+  { const x = c(); x.traces = []; expectRed('no traces', checkCorpus(core, x).problems, 'no traces'); }
+  { const x = c(); x.leanStories = []; expectRed('no Lean stories', checkCorpus(core, x).problems, 'no leanStories'); }
+  { const x = c(); x.stories[0].initial.now = 5; expectRed('an initial state corrupted', checkCorpus(core, x).problems, 'initial state differs'); }
+  { const x = c(); x.grid.cells = x.grid.cells.filter(k => k.result.err !== 'noToken'); x.traces.forEach(t => { t.cells = t.cells.filter(k => k.result.err !== 'noToken'); });
+    x.leanStories.forEach(s => { s.forks = s.forks.filter(f => f.cell.result.err !== 'noToken'); }); x.stories.forEach(s => s.forks.forEach(f => { f.cells = f.cells.filter(k => k.result.err !== 'noToken'); }));
+    expectRed('a refusal name no cell is refused with', checkCorpus(core, x).problems, 'no corpus cell is refused noToken'); }
+  { const x = c(); x.schema = 'something-else'; expectRed('a wrong schema', checkCorpus(core, x).problems, 'schema'); }
+  { const text = readFileSync(join(HERE, 'core.mjs'), 'utf8'); const dir = mkdtempSync(join(WORK, 'freshness-trace-'));
+    writeFileSync(join(dir, 'core.mjs'), applyMutant(text, MUTANTS.find(m => m.id === 'settle-ignores-window')));
+    const M2 = await import(join(dir, 'core.mjs')); expectRed('a core with a guard removed', checkCorpus(M2, corpus).problems, 'the Lean refused'); rmSync(dir, { recursive: true, force: true }); }
+  // the cold control: a copy of lean/ without .lake and without the built modules fails with the build step removed, and with it is byte-identical
+  const { runDriver, LEAN_DIR } = await import('./lean-run.mjs');
+  const tmp = mkdtempSync(join(WORK, 'freshness-cold-'));
+  const leanCopy = join(tmp, 'lean');
+  cpSync(LEAN_DIR, leanCopy, { recursive: true, filter: p => !/[\\/]\.lake([\\/]|$)/.test(p) });
+  cpSync(join(HERE, '..', 'freshness'), join(tmp, 'simulator', 'freshness'), { recursive: true, filter: p => !/node_modules/.test(p) });
+  const driver = join(tmp, 'simulator', 'freshness', 'FreshnessTraceDriver.lean');
+  let coldFailed = false;
+  try { runDriver({ leanDir: leanCopy, driver, build: false }); } catch { coldFailed = true; }
+  if (!coldFailed) problems.push('the cold control: the driver ran without its modules built');
+  else console.log('  red as intended  the cold copy fails with the build step removed');
+  const withBuild = runDriver({ leanDir: leanCopy, driver, build: true });
+  const fresh = await freshCorpus();
+  if (withBuild !== fresh) problems.push('the cold copy with the build step is not byte-identical with the production output');
+  else console.log('  cold copy with the build step is byte-identical: sha256 ' + sha256(fresh).slice(0, 12));
+  rmSync(tmp, { recursive: true, force: true });
+  if (problems.length) { console.error('RED (selftest):\n  ' + problems.join('\n  ')); process.exit(1); }
+  console.log('GREEN (selftest): every control red for its intended reason; production GREEN');
+}

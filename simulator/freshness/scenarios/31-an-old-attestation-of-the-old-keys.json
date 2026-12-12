@@ -1,0 +1,364 @@
+{
+ "story": "an-old-attestation-of-the-old-keys",
+ "chapter": 1,
+ "order": 31,
+ "title": "An attestation from before the rotation is too old by the time the key leaks",
+ "goal": "Mallory attests the stale keys while they are current, then waits for Alice to rotate and the old key to leak. The attestation is true when minted and too old when used: a consumer with a short window stops her.",
+ "registration": {
+  "said": 900,
+  "inception": {
+   "key": 90,
+   "next": 91,
+   "witnesses": [
+    1,
+    2,
+    3
+   ],
+   "threshold": 2
+  },
+  "receipts": [
+   1,
+   2,
+   3
+  ],
+  "faultBound": 0,
+  "window": 10,
+  "bond": 5,
+  "freezeBond": 50,
+  "willing": false,
+  "witnessesPublic": true
+ },
+ "steps": [
+  {
+   "action": {
+    "query": {
+     "party": "attacker",
+     "w": 1
+    }
+   },
+   "who": "attacker",
+   "say": "Mallory: ask witness 1 for its key state",
+   "expect": "ok",
+   "exhibits": [
+    "current_roster_has_enough_up_to_date",
+    "held_reply_honest_or_forged",
+    "public_witnesses_answer_a_hunter",
+    "query_ok_iff",
+    "unwilling_controller_queries_nothing"
+   ]
+  },
+  {
+   "action": {
+    "query": {
+     "party": "attacker",
+     "w": 2
+    }
+   },
+   "who": "attacker",
+   "say": "Mallory: ask witness 2 for its key state",
+   "expect": "ok",
+   "exhibits": [
+    "current_roster_has_enough_up_to_date",
+    "held_reply_honest_or_forged",
+    "public_witnesses_answer_a_hunter",
+    "query_ok_iff",
+    "unwilling_controller_queries_nothing"
+   ]
+  },
+  {
+   "action": {
+    "query": {
+     "party": "attacker",
+     "w": 3
+    }
+   },
+   "who": "attacker",
+   "say": "Mallory: ask witness 3 for its key state",
+   "expect": "ok",
+   "exhibits": [
+    "current_roster_has_enough_up_to_date",
+    "held_reply_honest_or_forged",
+    "public_witnesses_answer_a_hunter",
+    "query_ok_iff",
+    "unwilling_controller_queries_nothing"
+   ]
+  },
+  {
+   "action": {
+    "mint": {
+     "party": "attacker",
+     "upper": 10,
+     "replies": [
+      {
+       "witness": 1,
+       "dt": 1,
+       "facts": {
+        "s": 0,
+        "d": 900,
+        "ee": 0,
+        "k": 90,
+        "n": 91,
+        "b": [
+         1,
+         2,
+         3
+        ],
+        "bt": 2
+       }
+      },
+      {
+       "witness": 2,
+       "dt": 2,
+       "facts": {
+        "s": 0,
+        "d": 900,
+        "ee": 0,
+        "k": 90,
+        "n": 91,
+        "b": [
+         1,
+         2,
+         3
+        ],
+        "bt": 2
+       }
+      },
+      {
+       "witness": 3,
+       "dt": 3,
+       "facts": {
+        "s": 0,
+        "d": 900,
+        "ee": 0,
+        "k": 90,
+        "n": 91,
+        "b": [
+         1,
+         2,
+         3
+        ],
+        "bt": 2
+       }
+      }
+     ]
+    }
+   },
+   "who": "attacker",
+   "say": "Mallory: mint an attestation from 3 replies (valid until 10)",
+   "expect": "ok",
+   "exhibits": [
+    "current_roster_has_enough_up_to_date",
+    "mint_dates_bounded",
+    "mint_ok_iff",
+    "minted_attestation_witnessed",
+    "public_witnesses_answer_a_hunter",
+    "unwilling_controller_queries_nothing"
+   ]
+  },
+  {
+   "action": {
+    "rotate": {
+     "said": 901,
+     "next": 92,
+     "witnesses": [
+      1,
+      2,
+      3
+     ],
+     "threshold": 2,
+     "receipts": [
+      1,
+      2,
+      3
+     ]
+    }
+   },
+   "who": "controller",
+   "say": "Alice: rotate to key 92, witnesses 1, 2, 3, threshold 2, receipted by 1, 2, 3",
+   "expect": "ok",
+   "exhibits": [
+    "current_roster_has_enough_up_to_date",
+    "joint_rotation_lag_bounded",
+    "public_witnesses_answer_a_hunter",
+    "rotate_ok_iff",
+    "rotationAcceptedBy_ok_iff",
+    "rotationAcceptedBy_refusals",
+    "unwilling_controller_queries_nothing"
+   ]
+  },
+  {
+   "action": {
+    "tick": {
+     "by_": 20
+    }
+   },
+   "who": "clock",
+   "say": "time: time +20",
+   "expect": "ok",
+   "exhibits": [
+    "current_roster_has_enough_up_to_date",
+    "joint_rotation_lag_bounded",
+    "public_witnesses_answer_a_hunter",
+    "public_witnesses_let_a_hunter_advance",
+    "tick_never_refused",
+    "tick_ok_iff",
+    "unwilling_controller_queries_nothing"
+   ]
+  },
+  {
+   "action": {
+    "leak": {
+     "key": 90
+    }
+   },
+   "who": "attacker",
+   "say": "Mallory: key 90 leaks",
+   "expect": "ok",
+   "exhibits": [
+    "current_roster_has_enough_up_to_date",
+    "joint_rotation_lag_bounded",
+    "leak_ok_iff",
+    "one_attestation_two_maximum_ages",
+    "public_witnesses_answer_a_hunter",
+    "public_witnesses_let_a_hunter_advance",
+    "unwilling_controller_queries_nothing"
+   ]
+  },
+  {
+   "action": {
+    "spend": {
+     "c": {
+      "id": 2,
+      "requirement": {
+       "minCount": 2,
+       "maxAge": 3
+      },
+      "comparison": "establishment"
+     },
+     "party": "attacker",
+     "signer": 90,
+     "upper": 40,
+     "a": {
+      "s": 0,
+      "d": 900,
+      "ee": 0,
+      "k": 90,
+      "n": 91,
+      "attestedAt": 1,
+      "count": 3
+     }
+    }
+   },
+   "who": "attacker",
+   "say": "Mallory: spend with key 90 for a consumer requiring 2 witnesses at most 3 old, presenting an attestation dated 1",
+   "expect": "tooOld",
+   "exhibits": [
+    "current_roster_has_enough_up_to_date",
+    "fresh_ok_iff",
+    "fresh_refusals",
+    "joint_rotation_lag_bounded",
+    "one_attestation_two_maximum_ages",
+    "public_witnesses_answer_a_hunter",
+    "public_witnesses_let_a_hunter_advance",
+    "spend_ignores_holder",
+    "spend_ok_iff",
+    "spend_refusals",
+    "unwilling_controller_queries_nothing"
+   ]
+  }
+ ],
+ "forks": [
+  {
+   "id": "a-generous-consumer",
+   "after": 7,
+   "title": "A consumer whose window outlasts the wait accepts: the retired key was current within it",
+   "steps": [
+    {
+     "action": {
+      "spend": {
+       "c": {
+        "id": 8,
+        "requirement": {
+         "minCount": 2,
+         "maxAge": 100
+        },
+        "comparison": "establishment"
+       },
+       "party": "attacker",
+       "signer": 90,
+       "upper": 40,
+       "a": {
+        "s": 0,
+        "d": 900,
+        "ee": 0,
+        "k": 90,
+        "n": 91,
+        "attestedAt": 1,
+        "count": 3
+       }
+      }
+     },
+     "who": "attacker",
+     "say": "Mallory: spend with key 90 for a consumer requiring 2 witnesses at most 100 old, presenting an attestation dated 1",
+     "expect": "ok",
+     "exhibits": [
+      "current_roster_has_enough_up_to_date",
+      "fresh_acceptance_needs_a_token",
+      "fresh_ok_iff",
+      "fresh_refusals",
+      "fresh_spend_signer_was_current",
+      "joint_rotation_lag_bounded",
+      "one_attestation_two_maximum_ages",
+      "public_witnesses_answer_a_hunter",
+      "public_witnesses_let_a_hunter_advance",
+      "spend_ignores_holder",
+      "spend_keeps_tokens",
+      "spend_ok_iff",
+      "unwilling_controller_never_spends",
+      "unwilling_controller_queries_nothing"
+     ]
+    }
+   ]
+  }
+ ],
+ "bullets": [
+  {
+   "label": "The chain checks",
+   "clauses": [
+    {
+     "id": "an-old-attestation-of-the-old-keys.the-chain-checks-1.fresh_spend_signer_was_current",
+     "text": "a retired key is accepted only while the rotation retiring it lacks the outgoing quorum, or within the consumer's window",
+     "tie": {
+      "theorem": "fresh_spend_signer_was_current"
+     }
+    }
+   ]
+  },
+  {
+   "label": "Fails closed",
+   "clauses": [
+    {
+     "id": "an-old-attestation-of-the-old-keys.fails-closed-1.tooOld",
+     "text": "an attestation older than the consumer's maximum age is refused at the transaction's upper bound",
+     "tie": {
+      "refusal": "tooOld"
+     }
+    }
+   ]
+  },
+  {
+   "label": "What limits it",
+   "clauses": [
+    {
+     "id": "an-old-attestation-of-the-old-keys.what-limits-it-1.step-0",
+     "text": "a consumer whose window outlasts the wait accepts the retired key: it was current within that window",
+     "tie": {
+      "fork": "a-generous-consumer",
+      "step": 0,
+      "verdict": "ok"
+     }
+    }
+   ]
+  }
+ ]
+}

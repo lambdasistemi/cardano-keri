@@ -305,10 +305,10 @@
      "action": {
       "spend": {
        "c": {
-        "id": 3,
+        "id": 9,
         "requirement": {
          "minCount": 2,
-         "maxAge": 10
+         "maxAge": 1000
         },
         "comparison": "establishment"
        },
@@ -327,7 +327,7 @@
       }
      },
      "who": "controller",
-     "say": "Alice: spend with key 81 for a consumer requiring 2 witnesses at most 10 old, presenting an attestation dated 4",
+     "say": "Alice: spend with key 81 for a consumer requiring 2 witnesses at most 1000 old, presenting an attestation dated 4",
      "expect": "notCheckpointState",
      "exhibits": [
       "attestation_stops_matching_after_advance",
@@ -388,10 +388,10 @@
      "action": {
       "consume": {
        "c": {
-        "id": 5,
+        "id": 9,
         "requirement": {
          "minCount": 2,
-         "maxAge": 10
+         "maxAge": 1000
         },
         "comparison": "establishment"
        },
@@ -402,7 +402,7 @@
          "credential": 7
         }
        },
-       "upper": 40,
+       "upper": 400,
        "a": {
         "s": 2,
         "d": 802,
@@ -415,7 +415,7 @@
       }
      },
      "who": "controller",
-     "say": "Alice: show the log up to event 4: credential 7 is valid, to a consumer requiring 2 witnesses at most 10 old, presenting an attestation dated 4",
+     "say": "Alice: show the log up to event 4: credential 7 is valid, to a consumer requiring 2 witnesses at most 1000 old, presenting an attestation dated 4",
      "expect": "notCheckpointState",
      "exhibits": [
       "attestation_stops_matching_after_advance",

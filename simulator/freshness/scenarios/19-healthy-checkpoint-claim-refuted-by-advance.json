@@ -212,6 +212,53 @@
      ]
     }
    ]
+  },
+  {
+   "id": "waiting-out-the-window",
+   "after": 5,
+   "title": "Waiting out the window changes nothing: the advance already closed the claim",
+   "steps": [
+    {
+     "action": {
+      "tick": {
+       "by_": 10
+      }
+     },
+     "who": "clock",
+     "say": "time: time +10",
+     "expect": "ok",
+     "exhibits": [
+      "advanced_claim_never_settles",
+      "claim_ends_past_the_rotation_or_suspended",
+      "current_roster_has_enough_up_to_date",
+      "joint_rotation_lag_bounded",
+      "public_witnesses_answer_a_hunter",
+      "tick_never_refused",
+      "tick_ok_iff",
+      "unwilling_controller_queries_nothing"
+     ]
+    },
+    {
+     "action": {
+      "settle": {
+       "party": "hunter"
+      }
+     },
+     "who": "hunter",
+     "say": "Hal: settle the unrefuted claim",
+     "expect": "noClaim",
+     "exhibits": [
+      "advanced_claim_never_settles",
+      "claim_ends_past_the_rotation_or_suspended",
+      "current_roster_has_enough_up_to_date",
+      "joint_rotation_lag_bounded",
+      "public_witnesses_answer_a_hunter",
+      "settle_ok_iff",
+      "settle_refusals",
+      "unwilling_controller_queries_nothing"
+     ]
+    }
+   ]
   }
  ],
  "bullets": [

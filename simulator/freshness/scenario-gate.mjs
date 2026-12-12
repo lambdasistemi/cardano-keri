@@ -100,9 +100,9 @@ export function checkRows(M, goals, ev, stories) {
   const lamped = M.LAMPS.flatMap(l => l.names);
   for (const n of rows) { const c = lamped.filter(x => x === n).length; if (c !== 1) out.push(`${n}: listed ${c} times in the lamps (exactly once)`); }
   for (const n of lamped) if (!rows.includes(n)) out.push(`a lamp lists ${n}, which is no row`);
-  for (const n of rows) if (!ev.exhibited[n].size) out.push(`${n}: no story step exhibits its antecedent`);
-  for (const n of rows) if (![...ev.exhibited[n]].some(l => l.startsWith('story '))) out.push(`${n}: exhibited only by traces or the grid, by no story`);
-  for (const n of rows) if (ev.failures[n].length) out.push(`${n}: red at ${ev.failures[n].slice(0, 2).join(', ')}`);
+  for (const n of rows) if (!(ev.exhibited[n] || new Set()).size) out.push(`${n}: no story step exhibits its antecedent`);
+  for (const n of rows) if (![...(ev.exhibited[n] || [])].some(l => l.startsWith('story '))) out.push(`${n}: exhibited only by traces or the grid, by no story`);
+  for (const n of rows) if ((ev.failures[n] || []).length) out.push(`${n}: red at ${ev.failures[n].slice(0, 2).join(', ')}`);
   out.push(...witnessProblems(M, ev, stories));
   return out;
 }

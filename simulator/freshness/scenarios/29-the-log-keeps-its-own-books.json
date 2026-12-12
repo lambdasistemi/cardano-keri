@@ -568,6 +568,30 @@
      ]
     }
    ]
+  },
+  {
+   "id": "compromising-twice",
+   "after": 7,
+   "title": "A witness key taken twice is taken once more: nothing refuses",
+   "steps": [
+    {
+     "action": {
+      "compromise": {
+       "w": 3
+      }
+     },
+     "who": "attacker",
+     "say": "Mallory: witness 3's key is taken",
+     "expect": "ok",
+     "exhibits": [
+      "compromise_never_refused",
+      "compromise_ok_iff",
+      "current_roster_has_enough_up_to_date",
+      "joint_rotation_lag_bounded",
+      "private_witnesses_answer_no_third_party"
+     ]
+    }
+   ]
   }
  ],
  "bullets": [

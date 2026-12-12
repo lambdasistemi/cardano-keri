@@ -184,7 +184,7 @@
        },
        "party": "attacker",
        "signer": 10,
-       "upper": 100,
+       "upper": 9,
        "a": {
         "s": 0,
         "d": 100,
@@ -192,7 +192,7 @@
         "k": 10,
         "n": 11,
         "attestedAt": 6,
-        "count": 1
+        "count": 2
        }
       }
      },

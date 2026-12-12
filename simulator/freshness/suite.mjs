@@ -83,9 +83,10 @@ export function witnessProblems(M, ev, stories) {
   for (const t of M.TH) {
     if (!t.witness) continue;
     for (const w of t.witness) if (!files.has(w)) out.push(`${t.name}: witness story ${w} does not exist`);
-    const hit = t.witness.some(w => ev.exhibited[t.name].has('story ' + w));
+    const hit = t.witness.some(w => (ev.exhibited[t.name] || new Set()).has('story ' + w));
     if (!hit) out.push(`${t.name}: not exhibited in its witness stories (${t.witness.join(', ')})`);
   }
   return out;
 }
+export const witnessRows = (M, ev, stories) => M.TH.filter(t => t.witness && !t.witness.some(w => (ev.exhibited[t.name] || new Set()).has('story ' + w))).map(t => t.name);
 export { verdictOf };

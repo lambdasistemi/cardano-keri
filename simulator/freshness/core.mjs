@@ -260,7 +260,7 @@ function step(s, action) {
   if (bad) return { ok: false, reason: bad };
   try { return { ok: true, state: stepInner(s, action) }; } catch (e) {
     if (e instanceof Refused) return { ok: false, reason: e.reason };
-    if (e instanceof Boundary) return { ok: false, reason: e.message };
+    if (e instanceof Boundary || e instanceof Shape) return { ok: false, reason: e.message };
     throw e;
   }
 }
@@ -578,10 +578,12 @@ const anchorLatest = { id: 4, requirement: { minCount: 2, maxAge: 5 }, compariso
 const anchorEstablishment = { id: 5, requirement: { minCount: 2, maxAge: 5 }, comparison: 'establishment' };
 const fourWitnesses = { id: 6, requirement: { minCount: 4, maxAge: 10 }, comparison: 'establishment' };
 const fiveWitnesses = { id: 7, requirement: { minCount: 5, maxAge: 10 }, comparison: 'establishment' };
-const CONSUMERS = [lenient, strict, patient, anchorLatest, anchorEstablishment, fourWitnesses, fiveWitnesses];
+// beyond Scenarios.lean: a consumer whose window outlasts the stories' clocks
+const generous = { id: 8, requirement: { minCount: 2, maxAge: 100 }, comparison: 'establishment' };
+const CONSUMERS = [lenient, strict, patient, anchorLatest, anchorEstablishment, fourWitnesses, fiveWitnesses, generous];
 const CONSUMER_WORDS = { 1: 'requires no freshness', 2: '2 witnesses, at most 3 old', 3: '2 witnesses, at most 10 old',
   4: '2 witnesses, at most 5 old, compares the latest event', 5: '2 witnesses, at most 5 old, compares the establishment event only',
-  6: '4 witnesses, at most 10 old', 7: '5 witnesses, at most 10 old' };
+  6: '4 witnesses, at most 10 old', 7: '5 witnesses, at most 10 old', 8: '2 witnesses, at most 100 old' };
 
 /* ---- helpers shared by the rows ---------------------------------------- */
 const Acts = (s, p) => p !== 'controller' || s.willing;
@@ -1151,9 +1153,20 @@ T('followable_checkpoint_suspended_without_a_refuter', 'existential', 'R12', c =
 }, ['healthy-checkpoint-suspended-without-a-refuter']);
 
 // ---- 6. inversions: the exact guards and effect of every action
+// the statements of Goals.lean spell these helpers out; the rows restate them here, apart from the machine's own, so that a
+// changed helper of the machine is seen by the row (a row built from the helper it checks would agree with any change of it)
+const specNamesState = (a, cp, ks) => a.ee === cp && a.k === ks.key && a.n === ks.next;
+const specNamesLatest = (a, log, view) => a.s === view && view < log.length && log[view].said === a.d;
+const specCanSign = (s, p, k) => (p === 'controller' ? s.willing && currentKey(s.kel) === k : p === 'attacker' && s.leaked.includes(k));
+const specReceiptRoster = (log, i) => {
+  const e = i < log.length ? log[i] : null, nw = e ? keyStateOf(e) : null, l = latestEstablishment(log.slice(0, i));
+  if (nw && l) return [...l[1].witnesses, ...nw.witnesses];
+  if (nw) return nw.witnesses;
+  return l && i < log.length ? l[1].witnesses : [];
+};
 // freshOf: the consumer's freshness check on its own, as a refusal name or null
 function freshOf(s, c, upper, a, latest) { try { fresh(s, c, upper, a, latest); return null; } catch (e) { if (e instanceof Refused) return e.reason; throw e; } }
-const latestOf = (s, c, view) => att => (c.comparison === 'establishment' ? true : namesLatest(att, s.kel, view));
+const latestOf = (s, c, view) => att => (c.comparison === 'establishment' ? true : specNamesLatest(att, s.kel, view));
 // the iff of a success theorem: rhs(b, d) is the right-hand side; effect(b, d) the exact post-state
 const IFF = (name, kind, rhs, effect) => T(name, 'inversion', '', withKind(kind, (c, d) => {
   const R = rhs(c.b, d);
@@ -1174,7 +1187,7 @@ T('fresh_ok_iff', 'inversion', '', c => {
   const s = c.b, lat = k === 'spend' ? (() => true) : latestOf(s, d.c, d.view);
   const got = freshOf(s, d.c, d.upper, d.a, lat) === null;
   const r = d.c.requirement, ks = checkpointState(s);
-  const rhs = r === null || (d.a !== null && s.tokens.some(t => eq(t.attestation, d.a)) && !!ks && namesState(d.a, s.checkpoint, ks) && lat(d.a) &&
+  const rhs = r === null || (d.a !== null && s.tokens.some(t => eq(t.attestation, d.a)) && !!ks && specNamesState(d.a, s.checkpoint, ks) && lat(d.a) &&
     r.minCount <= d.a.count && d.upper <= d.a.attestedAt + r.maxAge);
   return { x: true, h: got === rhs };
 });
@@ -1186,7 +1199,7 @@ T('fresh_refusals', 'inversion', '', c => {
   if (a === null) want = 'noAttestation';
   else if (!s.tokens.some(t => eq(t.attestation, a))) want = 'notMinted';
   else if (!ks) want = 'notCheckpointState';
-  else if (!namesState(a, s.checkpoint, ks)) want = 'notCheckpointState';
+  else if (!specNamesState(a, s.checkpoint, ks)) want = 'notCheckpointState';
   else if (!lat(a)) want = 'notLatestEvent';
   else if (a.count < r.minCount) want = 'tooFewWitnesses';
   else if (a.attestedAt + r.maxAge < d.upper) want = 'tooOld';
@@ -1238,14 +1251,14 @@ REF('interact_refusals', 'interact', [
   [b => !latestOrNull(b), 'notPreRotated'],
   [(b, d) => !!latestOrNull(b) && saidUsed(b, d.said), 'saidReused'],
   [(b, d) => !!latestOrNull(b) && !saidUsed(b, d.said) && acceptedBy(latestOrNull(b)[1], d.receipts) !== null, (b, d) => acceptedBy(latestOrNull(b)[1], d.receipts)]]);
-const receiptRhs = (b, d) => d.i < b.kel.length && d.ws.every(w => receiptRoster(b.kel, d.i).includes(w)) && nodup(d.ws) && d.ws.every(w => !receiptors(b.kel[d.i]).includes(w));
+const receiptRhs = (b, d) => d.i < b.kel.length && d.ws.every(w => specReceiptRoster(b.kel, d.i).includes(w)) && nodup(d.ws) && d.ws.every(w => !receiptors(b.kel[d.i]).includes(w));
 IFF('receipt_ok_iff', 'receipt', receiptRhs, (b, d) => { const s = { ...b, now: b.now + 1 }, kel = b.kel.slice();
   kel[d.i] = { ...b.kel[d.i], receipts: [...b.kel[d.i].receipts, ...d.ws.map(w => [w, s.now])] };
   return { ...s, kel, seen: receive(b.seen, d.ws, d.i + 1) }; });
 REF('receipt_refusals', 'receipt', [
   [(b, d) => !(d.i < b.kel.length), 'eventNotInLog'],
-  [(b, d) => d.i < b.kel.length && !d.ws.every(w => receiptRoster(b.kel, d.i).includes(w)), 'unlistedReceipt'],
-  [(b, d) => d.i < b.kel.length && d.ws.every(w => receiptRoster(b.kel, d.i).includes(w)) && (!nodup(d.ws) || d.ws.some(w => receiptors(b.kel[d.i]).includes(w))), 'duplicateReceipt']]);
+  [(b, d) => d.i < b.kel.length && !d.ws.every(w => specReceiptRoster(b.kel, d.i).includes(w)), 'unlistedReceipt'],
+  [(b, d) => d.i < b.kel.length && d.ws.every(w => specReceiptRoster(b.kel, d.i).includes(w)) && (!nodup(d.ws) || d.ws.some(w => receiptors(b.kel[d.i]).includes(w))), 'duplicateReceipt']]);
 IFF('serve_ok_iff', 'serve', (b, d) => d.upTo <= b.kel.length, (b, d) => ({ ...b, served: d.upTo }));
 REF('serve_refusals', 'serve', [[(b, d) => b.kel.length < d.upTo, 'servedBeyondLog']]);
 IFF('setPublic_ok_iff', 'setPublic', () => true, (b, d) => ({ ...b, now: b.now + 1, witnessesPublic: d.pub, publicity: [...b.publicity, [b.now + 1, d.pub]] }));
@@ -1332,16 +1345,16 @@ IFF('burn_ok_iff', 'burn', (b, d) => Acts(b, d.party) && has(b.tokens, { attesta
   (b, d) => ({ ...b, now: b.now + 1, tokens: eraseFirst(b.tokens, { attestation: d.a, holder: d.party }) }));
 REF('burn_refusals', 'burn', [[(b, d) => !Acts(b, d.party), 'unwillingController'], [(b, d) => Acts(b, d.party) && !has(b.tokens, { attestation: d.a, holder: d.party }), 'noToken']]);
 const spendRhs = (b, d) => { const ks = checkpointState(b);
-  return !b.suspended && b.claim === null && b.now + 1 <= d.upper && canSign(b, d.party, d.signer) && !!ks && ks.key === d.signer && freshOf(b, d.c, d.upper, d.a, () => true) === null; };
+  return !b.suspended && b.claim === null && b.now + 1 <= d.upper && specCanSign(b, d.party, d.signer) && !!ks && ks.key === d.signer && freshOf(b, d.c, d.upper, d.a, () => true) === null; };
 IFF('spend_ok_iff', 'spend', spendRhs, (b, d) => ({ ...b, now: b.now + 1, accepted: [...b.accepted, { consumer: d.c, use: { keys: { party: d.party, signer: d.signer } }, time: b.now + 1, upper: d.upper, checkpoint: b.checkpoint, attestation: d.a }] }));
 const s0_ = b => !b.suspended && b.claim === null;
 REF('spend_refusals', 'spend', [
   [b => b.suspended, 'suspendedCheckpoint'],
   [b => !b.suspended && b.claim !== null, 'keysRetired'],
   [(b, d) => s0_(b) && d.upper < b.now + 1, 'expiredValidity'],
-  [(b, d) => s0_(b) && b.now + 1 <= d.upper && !canSign(b, d.party, d.signer), 'cannotSign'],
-  [(b, d) => s0_(b) && b.now + 1 <= d.upper && canSign(b, d.party, d.signer) && !(checkpointState(b) && checkpointState(b).key === d.signer), 'notCheckpointKey'],
-  [(b, d) => s0_(b) && b.now + 1 <= d.upper && canSign(b, d.party, d.signer) && !!checkpointState(b) && checkpointState(b).key === d.signer && freshOf(b, d.c, d.upper, d.a, () => true) !== null,
+  [(b, d) => s0_(b) && b.now + 1 <= d.upper && !specCanSign(b, d.party, d.signer), 'cannotSign'],
+  [(b, d) => s0_(b) && b.now + 1 <= d.upper && specCanSign(b, d.party, d.signer) && !(checkpointState(b) && checkpointState(b).key === d.signer), 'notCheckpointKey'],
+  [(b, d) => s0_(b) && b.now + 1 <= d.upper && specCanSign(b, d.party, d.signer) && !!checkpointState(b) && checkpointState(b).key === d.signer && freshOf(b, d.c, d.upper, d.a, () => true) !== null,
     (b, d) => freshOf(b, d.c, d.upper, d.a, () => true)]]);
 const consumeRhs = (b, d) => Acts(b, d.party) && !b.suspended && b.now + 1 <= d.upper && d.view < b.kel.length && b.checkpoint <= d.view && !laterEstablishment(b.kel, b.checkpoint, d.view) &&
   obtains(b, d.party, d.view + 1) && queryHolds(d.query, b.kel.slice(0, d.view + 1)) && freshOf(b, d.c, d.upper, d.a, latestOf(b, d.c, d.view)) === null;
@@ -1423,5 +1436,5 @@ export { isNat, Boundary, addN, monus, canon, eq, has, eraseDups, nodup, eraseFi
   outgoingQuorum, jointAt, jointBy, jointlyConfirmed, listedAt, compromisedListed, behind, behindBy, publicAt, keysBehind,
   obtains, canSign, namesState, namesLatest, oldest, attestationOf, slashOf, roster, upToDate, receiptRoster, step, initial,
   registered, register, replay, CAST, partyName, actorOf, ACTOR_NAME, describeAction, presents, explain, REFUSAL_WORDS, consumerName, queryName, sealName,
-  lenient, strict, patient, anchorLatest, anchorEstablishment, fourWitnesses, fiveWitnesses, CONSUMERS, CONSUMER_WORDS, TH, LAMPS, theoremReport, runOf, ctxAt,
+  lenient, strict, patient, anchorLatest, anchorEstablishment, fourWitnesses, fiveWitnesses, generous, CONSUMERS, CONSUMER_WORDS, TH, LAMPS, theoremReport, runOf, ctxAt,
   spendBattery, consumeBattery, keysIn, attBattery, Acts };

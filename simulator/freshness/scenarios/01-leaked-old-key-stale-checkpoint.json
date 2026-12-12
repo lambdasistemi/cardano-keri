@@ -1,0 +1,158 @@
+{
+ "story": "leaked-old-key-stale-checkpoint",
+ "chapter": 1,
+ "order": 1,
+ "title": "A leaked key against a stale checkpoint",
+ "goal": "Mallory spends with a key Alice rotated away from. A consumer that requires no freshness accepts it; one that requires fresh witness evidence refuses.",
+ "registration": {
+  "bond": 5,
+  "faultBound": 0,
+  "freezeBond": 50,
+  "inception": {
+   "key": 10,
+   "next": 11,
+   "threshold": 2,
+   "witnesses": [
+    1,
+    2,
+    3
+   ]
+  },
+  "receipts": [
+   1,
+   2,
+   3
+  ],
+  "said": 100,
+  "willing": false,
+  "window": 10,
+  "witnessesPublic": true
+ },
+ "steps": [
+  {
+   "action": {
+    "rotate": {
+     "next": 12,
+     "receipts": [
+      1,
+      2,
+      3
+     ],
+     "said": 101,
+     "threshold": 2,
+     "witnesses": [
+      1,
+      2,
+      3
+     ]
+    }
+   },
+   "who": "controller",
+   "say": "Alice: rotate to key 12, witnesses 1, 2, 3, threshold 2, receipted by 1, 2, 3"
+  },
+  {
+   "action": {
+    "tick": {
+     "by_": 5
+    }
+   },
+   "who": "clock",
+   "say": "time: time +5"
+  },
+  {
+   "action": {
+    "leak": {
+     "key": 10
+    }
+   },
+   "who": "attacker",
+   "say": "Mallory: key 10 leaks"
+  },
+  {
+   "action": {
+    "spend": {
+     "a": null,
+     "c": {
+      "comparison": "latestEvent",
+      "id": 1,
+      "requirement": null
+     },
+     "party": "attacker",
+     "signer": 10,
+     "upper": 100
+    }
+   },
+   "who": "attacker",
+   "say": "Mallory: spend with key 10 for a consumer that requires no freshness"
+  }
+ ],
+ "forks": [
+  {
+   "id": "refused-noAttestation",
+   "after": 4,
+   "lean": true,
+   "title": "the consumer requires freshness and no attestation was presented",
+   "steps": [
+    {
+     "action": {
+      "spend": {
+       "a": null,
+       "c": {
+        "comparison": "establishment",
+        "id": 2,
+        "requirement": {
+         "maxAge": 3,
+         "minCount": 2
+        }
+       },
+       "party": "attacker",
+       "signer": 10,
+       "upper": 100
+      }
+     },
+     "who": "attacker",
+     "say": "Mallory: spend with key 10 for a consumer requiring 2 witnesses at most 3 old",
+     "expect": "noAttestation"
+    }
+   ]
+  },
+  {
+   "id": "refused-replyNotHeld",
+   "after": 4,
+   "lean": true,
+   "title": "the minter does not hold one of the replies it lists",
+   "steps": [
+    {
+     "action": {
+      "mint": {
+       "party": "attacker",
+       "replies": [
+        {
+         "dt": 7,
+         "facts": {
+          "b": [
+           1,
+           2,
+           3
+          ],
+          "bt": 2,
+          "d": 101,
+          "ee": 1,
+          "k": 11,
+          "n": 12,
+          "s": 1
+         },
+         "witness": 1
+        }
+       ],
+       "upper": 100
+      }
+     },
+     "who": "attacker",
+     "say": "Mallory: mint an attestation from 1 reply (valid until 100)",
+     "expect": "replyNotHeld"
+    }
+   ]
+  }
+ ]
+}

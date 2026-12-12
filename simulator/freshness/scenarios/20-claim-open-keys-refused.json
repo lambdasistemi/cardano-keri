@@ -1,0 +1,110 @@
+{
+ "story": "claim-open-keys-refused",
+ "chapter": 6,
+ "order": 20,
+ "title": "While a claim is open the old key signs for nobody",
+ "goal": "Mallory opens a claim; the old key is refused from that moment, before the bet is decided.",
+ "registration": {
+  "bond": 5,
+  "faultBound": 0,
+  "freezeBond": 50,
+  "inception": {
+   "key": 10,
+   "next": 11,
+   "threshold": 2,
+   "witnesses": [
+    1,
+    2,
+    3
+   ]
+  },
+  "receipts": [
+   1,
+   2,
+   3
+  ],
+  "said": 100,
+  "willing": false,
+  "window": 10,
+  "witnessesPublic": true
+ },
+ "steps": [
+  {
+   "action": {
+    "rotate": {
+     "next": 12,
+     "receipts": [
+      1,
+      2,
+      3
+     ],
+     "said": 101,
+     "threshold": 2,
+     "witnesses": [
+      1,
+      2,
+      3
+     ]
+    }
+   },
+   "who": "controller",
+   "say": "Alice: rotate to key 12, witnesses 1, 2, 3, threshold 2, receipted by 1, 2, 3"
+  },
+  {
+   "action": {
+    "tick": {
+     "by_": 5
+    }
+   },
+   "who": "clock",
+   "say": "time: time +5"
+  },
+  {
+   "action": {
+    "leak": {
+     "key": 10
+    }
+   },
+   "who": "attacker",
+   "say": "Mallory: key 10 leaks"
+  },
+  {
+   "action": {
+    "suspend": {
+     "party": "attacker",
+     "rotation": 1
+    }
+   },
+   "who": "attacker",
+   "say": "Mallory: claim a suspension on rotation 1"
+  }
+ ],
+ "forks": [
+  {
+   "id": "refused-keysRetired",
+   "after": 4,
+   "lean": true,
+   "title": "a suspension claim is open: the checkpoint's keys are refused from the moment it was shown",
+   "steps": [
+    {
+     "action": {
+      "spend": {
+       "a": null,
+       "c": {
+        "comparison": "latestEvent",
+        "id": 1,
+        "requirement": null
+       },
+       "party": "attacker",
+       "signer": 10,
+       "upper": 7
+      }
+     },
+     "who": "attacker",
+     "say": "Mallory: spend with key 10 for a consumer that requires no freshness",
+     "expect": "keysRetired"
+    }
+   ]
+  }
+ ]
+}

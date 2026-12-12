@@ -1,0 +1,201 @@
+{
+ "story": "private-witnesses-unbounded-drag",
+ "chapter": 5,
+ "order": 13,
+ "title": "Private witnesses: the drag has no bound",
+ "goal": "The agent serves only the log up to the issuance and withholds the revocation. A hundred instants later the revoked credential is still accepted.",
+ "registration": {
+  "bond": 5,
+  "faultBound": 0,
+  "freezeBond": 50,
+  "inception": {
+   "key": 40,
+   "next": 41,
+   "threshold": 2,
+   "witnesses": [
+    1,
+    2,
+    3
+   ]
+  },
+  "receipts": [
+   1,
+   2,
+   3
+  ],
+  "said": 400,
+  "willing": false,
+  "window": 10,
+  "witnessesPublic": false
+ },
+ "steps": [
+  {
+   "action": {
+    "interact": {
+     "receipts": [
+      1,
+      2,
+      3
+     ],
+     "said": 401,
+     "seals": [
+      {
+       "issue": {
+        "credential": 7
+       }
+      }
+     ]
+    }
+   },
+   "who": "controller",
+   "say": "Alice: anchor issues credential 7, receipted by 1, 2, 3"
+  },
+  {
+   "action": {
+    "serve": {
+     "upTo": 2
+    }
+   },
+   "who": "controller",
+   "say": "Alice: serve the first 2 events to outsiders"
+  },
+  {
+   "action": {
+    "interact": {
+     "receipts": [
+      1,
+      2,
+      3
+     ],
+     "said": 402,
+     "seals": [
+      {
+       "revoke": {
+        "credential": 7
+       }
+      }
+     ]
+    }
+   },
+   "who": "controller",
+   "say": "Alice: anchor revokes credential 7, receipted by 1, 2, 3"
+  },
+  {
+   "action": {
+    "tick": {
+     "by_": 100
+    }
+   },
+   "who": "clock",
+   "say": "time: time +100"
+  },
+  {
+   "action": {
+    "consume": {
+     "a": null,
+     "c": {
+      "comparison": "latestEvent",
+      "id": 1,
+      "requirement": null
+     },
+     "party": "hunter",
+     "query": {
+      "valid": {
+       "credential": 7
+      }
+     },
+     "upper": 103,
+     "view": 1
+    }
+   },
+   "who": "hunter",
+   "say": "Hal: show the log up to event 1: credential 7 is valid, to a consumer that requires no freshness"
+  }
+ ],
+ "forks": [
+  {
+   "id": "refused-withheld",
+   "after": 5,
+   "lean": true,
+   "title": "the party cannot obtain that part of the log: the witnesses are private and the agent has not served it",
+   "steps": [
+    {
+     "action": {
+      "consume": {
+       "a": null,
+       "c": {
+        "comparison": "latestEvent",
+        "id": 1,
+        "requirement": null
+       },
+       "party": "hunter",
+       "query": {
+        "valid": {
+         "credential": 7
+        }
+       },
+       "upper": 104,
+       "view": 2
+      }
+     },
+     "who": "hunter",
+     "say": "Hal: show the log up to event 2: credential 7 is valid, to a consumer that requires no freshness",
+     "expect": "withheld"
+    }
+   ]
+  },
+  {
+   "id": "refused-privateWitnesses",
+   "after": 5,
+   "lean": true,
+   "title": "the witnesses are private: they answer only the controller",
+   "steps": [
+    {
+     "action": {
+      "query": {
+       "party": "hunter",
+       "w": 1
+      }
+     },
+     "who": "hunter",
+     "say": "Hal: ask witness 1 for its key state",
+     "expect": "privateWitnesses"
+    }
+   ]
+  },
+  {
+   "id": "refused-noAttestation",
+   "after": 5,
+   "lean": true,
+   "title": "the consumer requires freshness and no attestation was presented",
+   "steps": [
+    {
+     "action": {
+      "consume": {
+       "a": null,
+       "c": {
+        "comparison": "latestEvent",
+        "id": 4,
+        "requirement": {
+         "maxAge": 5,
+         "minCount": 2
+        }
+       },
+       "party": "hunter",
+       "query": {
+        "valid": {
+         "credential": 7
+        }
+       },
+       "upper": 104,
+       "view": 1
+      }
+     },
+     "who": "hunter",
+     "say": "Hal: show the log up to event 1: credential 7 is valid, to a consumer requiring 2 witnesses at most 5 old, comparing the latest event",
+     "expect": "noAttestation"
+    }
+   ]
+  }
+ ]
+}

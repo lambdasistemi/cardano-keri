@@ -1,0 +1,316 @@
+{
+ "story": "establishment-only-misses-the-revocation",
+ "chapter": 4,
+ "order": 10,
+ "title": "Comparing only the establishment event misses a revocation",
+ "goal": "A credential is revoked in an interaction event. A consumer that compares only the establishment event accepts it; one comparing the latest event refuses.",
+ "registration": {
+  "bond": 5,
+  "faultBound": 0,
+  "freezeBond": 50,
+  "inception": {
+   "key": 30,
+   "next": 31,
+   "threshold": 4,
+   "witnesses": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ]
+  },
+  "receipts": [
+   1,
+   2,
+   3,
+   4,
+   5
+  ],
+  "said": 300,
+  "willing": false,
+  "window": 10,
+  "witnessesPublic": true
+ },
+ "steps": [
+  {
+   "action": {
+    "interact": {
+     "receipts": [
+      1,
+      2,
+      3,
+      4,
+      5
+     ],
+     "said": 301,
+     "seals": [
+      {
+       "issue": {
+        "credential": 7
+       }
+      }
+     ]
+    }
+   },
+   "who": "controller",
+   "say": "Alice: anchor issues credential 7, receipted by 1, 2, 3, 4, 5"
+  },
+  {
+   "action": {
+    "tick": {
+     "by_": 3
+    }
+   },
+   "who": "clock",
+   "say": "time: time +3"
+  },
+  {
+   "action": {
+    "interact": {
+     "receipts": [
+      1,
+      2,
+      3,
+      4,
+      5
+     ],
+     "said": 302,
+     "seals": [
+      {
+       "revoke": {
+        "credential": 7
+       }
+      }
+     ]
+    }
+   },
+   "who": "controller",
+   "say": "Alice: anchor revokes credential 7, receipted by 1, 2, 3, 4, 5"
+  },
+  {
+   "action": {
+    "tick": {
+     "by_": 10
+    }
+   },
+   "who": "clock",
+   "say": "time: time +10"
+  },
+  {
+   "action": {
+    "query": {
+     "party": "hunter",
+     "w": 1
+    }
+   },
+   "who": "hunter",
+   "say": "Hal: ask witness 1 for its key state"
+  },
+  {
+   "action": {
+    "query": {
+     "party": "hunter",
+     "w": 2
+    }
+   },
+   "who": "hunter",
+   "say": "Hal: ask witness 2 for its key state"
+  },
+  {
+   "action": {
+    "mint": {
+     "party": "hunter",
+     "replies": [
+      {
+       "dt": 16,
+       "facts": {
+        "b": [
+         1,
+         2,
+         3,
+         4,
+         5
+        ],
+        "bt": 4,
+        "d": 302,
+        "ee": 0,
+        "k": 30,
+        "n": 31,
+        "s": 2
+       },
+       "witness": 1
+      },
+      {
+       "dt": 17,
+       "facts": {
+        "b": [
+         1,
+         2,
+         3,
+         4,
+         5
+        ],
+        "bt": 4,
+        "d": 302,
+        "ee": 0,
+        "k": 30,
+        "n": 31,
+        "s": 2
+       },
+       "witness": 2
+      }
+     ],
+     "upper": 18
+    }
+   },
+   "who": "hunter",
+   "say": "Hal: mint an attestation from 2 replies (valid until 18)"
+  },
+  {
+   "action": {
+    "consume": {
+     "a": {
+      "attestedAt": 16,
+      "count": 2,
+      "d": 302,
+      "ee": 0,
+      "k": 30,
+      "n": 31,
+      "s": 2
+     },
+     "c": {
+      "comparison": "establishment",
+      "id": 5,
+      "requirement": {
+       "maxAge": 5,
+       "minCount": 2
+      }
+     },
+     "party": "hunter",
+     "query": {
+      "valid": {
+       "credential": 7
+      }
+     },
+     "upper": 21,
+     "view": 1
+    }
+   },
+   "who": "hunter",
+   "say": "Hal: show the log up to event 1: credential 7 is valid, to a consumer requiring 2 witnesses at most 5 old, presenting an attestation dated 16"
+  }
+ ],
+ "forks": [
+  {
+   "id": "refused-notLatestEvent",
+   "after": 8,
+   "lean": true,
+   "title": "the attestation names an older latest event than the log shown",
+   "steps": [
+    {
+     "action": {
+      "consume": {
+       "a": {
+        "attestedAt": 16,
+        "count": 2,
+        "d": 302,
+        "ee": 0,
+        "k": 30,
+        "n": 31,
+        "s": 2
+       },
+       "c": {
+        "comparison": "latestEvent",
+        "id": 4,
+        "requirement": {
+         "maxAge": 5,
+         "minCount": 2
+        }
+       },
+       "party": "hunter",
+       "query": {
+        "valid": {
+         "credential": 7
+        }
+       },
+       "upper": 21,
+       "view": 1
+      }
+     },
+     "who": "hunter",
+     "say": "Hal: show the log up to event 1: credential 7 is valid, to a consumer requiring 2 witnesses at most 5 old, comparing the latest event, presenting an attestation dated 16",
+     "expect": "notLatestEvent"
+    }
+   ]
+  },
+  {
+   "id": "refused-notAnchored",
+   "after": 8,
+   "lean": true,
+   "title": "the log up to that event does not anchor that content",
+   "steps": [
+    {
+     "action": {
+      "consume": {
+       "a": {
+        "attestedAt": 16,
+        "count": 2,
+        "d": 302,
+        "ee": 0,
+        "k": 30,
+        "n": 31,
+        "s": 2
+       },
+       "c": {
+        "comparison": "latestEvent",
+        "id": 4,
+        "requirement": {
+         "maxAge": 5,
+         "minCount": 2
+        }
+       },
+       "party": "hunter",
+       "query": {
+        "valid": {
+         "credential": 7
+        }
+       },
+       "upper": 21,
+       "view": 2
+      }
+     },
+     "who": "hunter",
+     "say": "Hal: show the log up to event 2: credential 7 is valid, to a consumer requiring 2 witnesses at most 5 old, comparing the latest event, presenting an attestation dated 16",
+     "expect": "notAnchored"
+    }
+   ]
+  },
+  {
+   "id": "refused-cannotSign",
+   "after": 8,
+   "lean": true,
+   "title": "that party cannot sign with that key",
+   "steps": [
+    {
+     "action": {
+      "spend": {
+       "a": null,
+       "c": {
+        "comparison": "latestEvent",
+        "id": 1,
+        "requirement": null
+       },
+       "party": "controller",
+       "signer": 30,
+       "upper": 21
+      }
+     },
+     "who": "controller",
+     "say": "Alice: spend with key 30 for a consumer that requires no freshness",
+     "expect": "cannotSign"
+    }
+   ]
+  }
+ ]
+}

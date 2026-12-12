@@ -1,0 +1,327 @@
+{
+ "story": "four-lagging-witnesses",
+ "chapter": 1,
+ "order": 5,
+ "title": "Four lagging witnesses satisfy a low minimum",
+ "goal": "Four of twelve witnesses never receipted the rotation. Their honest, fresh, stale replies satisfy a consumer requiring four, not one requiring five.",
+ "registration": {
+  "bond": 5,
+  "faultBound": 0,
+  "freezeBond": 50,
+  "inception": {
+   "key": 50,
+   "next": 51,
+   "threshold": 8,
+   "witnesses": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12
+   ]
+  },
+  "receipts": [
+   1,
+   2,
+   3,
+   4,
+   5,
+   6,
+   7,
+   8,
+   9,
+   10,
+   11,
+   12
+  ],
+  "said": 500,
+  "willing": false,
+  "window": 10,
+  "witnessesPublic": true
+ },
+ "steps": [
+  {
+   "action": {
+    "rotate": {
+     "next": 52,
+     "receipts": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8
+     ],
+     "said": 501,
+     "threshold": 8,
+     "witnesses": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12
+     ]
+    }
+   },
+   "who": "controller",
+   "say": "Alice: rotate to key 52, witnesses 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, threshold 8, receipted by 1, 2, 3, 4, 5, 6, 7, 8"
+  },
+  {
+   "action": {
+    "tick": {
+     "by_": 5
+    }
+   },
+   "who": "clock",
+   "say": "time: time +5"
+  },
+  {
+   "action": {
+    "leak": {
+     "key": 50
+    }
+   },
+   "who": "attacker",
+   "say": "Mallory: key 50 leaks"
+  },
+  {
+   "action": {
+    "query": {
+     "party": "attacker",
+     "w": 9
+    }
+   },
+   "who": "attacker",
+   "say": "Mallory: ask witness 9 for its key state"
+  },
+  {
+   "action": {
+    "query": {
+     "party": "attacker",
+     "w": 10
+    }
+   },
+   "who": "attacker",
+   "say": "Mallory: ask witness 10 for its key state"
+  },
+  {
+   "action": {
+    "query": {
+     "party": "attacker",
+     "w": 11
+    }
+   },
+   "who": "attacker",
+   "say": "Mallory: ask witness 11 for its key state"
+  },
+  {
+   "action": {
+    "query": {
+     "party": "attacker",
+     "w": 12
+    }
+   },
+   "who": "attacker",
+   "say": "Mallory: ask witness 12 for its key state"
+  },
+  {
+   "action": {
+    "mint": {
+     "party": "attacker",
+     "replies": [
+      {
+       "dt": 7,
+       "facts": {
+        "b": [
+         1,
+         2,
+         3,
+         4,
+         5,
+         6,
+         7,
+         8,
+         9,
+         10,
+         11,
+         12
+        ],
+        "bt": 8,
+        "d": 500,
+        "ee": 0,
+        "k": 50,
+        "n": 51,
+        "s": 0
+       },
+       "witness": 9
+      },
+      {
+       "dt": 8,
+       "facts": {
+        "b": [
+         1,
+         2,
+         3,
+         4,
+         5,
+         6,
+         7,
+         8,
+         9,
+         10,
+         11,
+         12
+        ],
+        "bt": 8,
+        "d": 500,
+        "ee": 0,
+        "k": 50,
+        "n": 51,
+        "s": 0
+       },
+       "witness": 10
+      },
+      {
+       "dt": 9,
+       "facts": {
+        "b": [
+         1,
+         2,
+         3,
+         4,
+         5,
+         6,
+         7,
+         8,
+         9,
+         10,
+         11,
+         12
+        ],
+        "bt": 8,
+        "d": 500,
+        "ee": 0,
+        "k": 50,
+        "n": 51,
+        "s": 0
+       },
+       "witness": 11
+      },
+      {
+       "dt": 10,
+       "facts": {
+        "b": [
+         1,
+         2,
+         3,
+         4,
+         5,
+         6,
+         7,
+         8,
+         9,
+         10,
+         11,
+         12
+        ],
+        "bt": 8,
+        "d": 500,
+        "ee": 0,
+        "k": 50,
+        "n": 51,
+        "s": 0
+       },
+       "witness": 12
+      }
+     ],
+     "upper": 100
+    }
+   },
+   "who": "attacker",
+   "say": "Mallory: mint an attestation from 4 replies (valid until 100)"
+  },
+  {
+   "action": {
+    "spend": {
+     "a": {
+      "attestedAt": 7,
+      "count": 4,
+      "d": 500,
+      "ee": 0,
+      "k": 50,
+      "n": 51,
+      "s": 0
+     },
+     "c": {
+      "comparison": "establishment",
+      "id": 6,
+      "requirement": {
+       "maxAge": 10,
+       "minCount": 4
+      }
+     },
+     "party": "attacker",
+     "signer": 50,
+     "upper": 17
+    }
+   },
+   "who": "attacker",
+   "say": "Mallory: spend with key 50 for a consumer requiring 4 witnesses at most 10 old, presenting an attestation dated 7"
+  }
+ ],
+ "forks": [
+  {
+   "id": "refused-tooFewWitnesses",
+   "after": 9,
+   "lean": true,
+   "title": "the attestation counts fewer witnesses than the consumer requires",
+   "steps": [
+    {
+     "action": {
+      "spend": {
+       "a": {
+        "attestedAt": 7,
+        "count": 4,
+        "d": 500,
+        "ee": 0,
+        "k": 50,
+        "n": 51,
+        "s": 0
+       },
+       "c": {
+        "comparison": "establishment",
+        "id": 7,
+        "requirement": {
+         "maxAge": 10,
+         "minCount": 5
+        }
+       },
+       "party": "attacker",
+       "signer": 50,
+       "upper": 17
+      }
+     },
+     "who": "attacker",
+     "say": "Mallory: spend with key 50 for a consumer requiring 5 witnesses at most 10 old, presenting an attestation dated 7",
+     "expect": "tooFewWitnesses"
+    }
+   ]
+  }
+ ]
+}

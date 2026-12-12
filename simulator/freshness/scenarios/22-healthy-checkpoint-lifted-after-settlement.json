@@ -1,0 +1,155 @@
+{
+ "story": "healthy-checkpoint-lifted-after-settlement",
+ "chapter": 6,
+ "order": 22,
+ "title": "A healthy checkpoint is lifted after settlement",
+ "goal": "Hal shows the quorum receipts, the checkpoint follows the rotation and Hal re-posts the freeze bond; Mallory keeps the payout.",
+ "registration": {
+  "bond": 5,
+  "faultBound": 0,
+  "freezeBond": 50,
+  "inception": {
+   "key": 10,
+   "next": 11,
+   "threshold": 2,
+   "witnesses": [
+    1,
+    2,
+    3
+   ]
+  },
+  "receipts": [
+   1,
+   2,
+   3
+  ],
+  "said": 100,
+  "willing": false,
+  "window": 10,
+  "witnessesPublic": true
+ },
+ "steps": [
+  {
+   "action": {
+    "rotate": {
+     "next": 12,
+     "receipts": [
+      1,
+      2,
+      3
+     ],
+     "said": 101,
+     "threshold": 2,
+     "witnesses": [
+      1,
+      2,
+      3
+     ]
+    }
+   },
+   "who": "controller",
+   "say": "Alice: rotate to key 12, witnesses 1, 2, 3, threshold 2, receipted by 1, 2, 3"
+  },
+  {
+   "action": {
+    "tick": {
+     "by_": 5
+    }
+   },
+   "who": "clock",
+   "say": "time: time +5"
+  },
+  {
+   "action": {
+    "leak": {
+     "key": 10
+    }
+   },
+   "who": "attacker",
+   "say": "Mallory: key 10 leaks"
+  },
+  {
+   "action": {
+    "suspend": {
+     "party": "attacker",
+     "rotation": 1
+    }
+   },
+   "who": "attacker",
+   "say": "Mallory: claim a suspension on rotation 1"
+  },
+  {
+   "action": {
+    "tick": {
+     "by_": 10
+    }
+   },
+   "who": "clock",
+   "say": "time: time +10"
+  },
+  {
+   "action": {
+    "settle": {
+     "party": "hunter"
+    }
+   },
+   "who": "hunter",
+   "say": "Hal: settle the unrefuted claim"
+  },
+  {
+   "action": {
+    "lift": {
+     "party": "hunter"
+    }
+   },
+   "who": "hunter",
+   "say": "Hal: lift the suspension"
+  }
+ ],
+ "forks": [
+  {
+   "id": "refused-notCheckpointKey",
+   "after": 7,
+   "lean": true,
+   "title": "that is not the checkpoint's current key",
+   "steps": [
+    {
+     "action": {
+      "spend": {
+       "a": null,
+       "c": {
+        "comparison": "latestEvent",
+        "id": 1,
+        "requirement": null
+       },
+       "party": "attacker",
+       "signer": 10,
+       "upper": 20
+      }
+     },
+     "who": "attacker",
+     "say": "Mallory: spend with key 10 for a consumer that requires no freshness",
+     "expect": "notCheckpointKey"
+    }
+   ]
+  },
+  {
+   "id": "refused-notSuspended",
+   "after": 7,
+   "lean": true,
+   "title": "the checkpoint is not suspended",
+   "steps": [
+    {
+     "action": {
+      "lift": {
+       "party": "hunter"
+      }
+     },
+     "who": "hunter",
+     "say": "Hal: lift the suspension",
+     "expect": "notSuspended"
+    }
+   ]
+  }
+ ]
+}

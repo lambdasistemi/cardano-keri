@@ -1,0 +1,103 @@
+{
+ "story": "endpoint-down-controller-refutes",
+ "chapter": 6,
+ "order": 26,
+ "title": "The willing controller refutes with her own witnesses",
+ "goal": "Alice refutes on chain with her own receipts and takes Mallory's stake.",
+ "registration": {
+  "bond": 5,
+  "faultBound": 0,
+  "freezeBond": 50,
+  "inception": {
+   "key": 20,
+   "next": 21,
+   "threshold": 2,
+   "witnesses": [
+    1,
+    2,
+    3
+   ]
+  },
+  "receipts": [
+   1,
+   2,
+   3
+  ],
+  "said": 200,
+  "willing": true,
+  "window": 10,
+  "witnessesPublic": true
+ },
+ "steps": [
+  {
+   "action": {
+    "rotate": {
+     "next": 22,
+     "receipts": [
+      1,
+      2,
+      3
+     ],
+     "said": 201,
+     "threshold": 2,
+     "witnesses": [
+      1,
+      2,
+      3
+     ]
+    }
+   },
+   "who": "controller",
+   "say": "Alice: rotate to key 22, witnesses 1, 2, 3, threshold 2, receipted by 1, 2, 3"
+  },
+  {
+   "action": {
+    "suspend": {
+     "party": "attacker",
+     "rotation": 1
+    }
+   },
+   "who": "attacker",
+   "say": "Mallory: claim a suspension on rotation 1"
+  },
+  {
+   "action": {
+    "setPublic": {
+     "pub": false
+    }
+   },
+   "who": "controller",
+   "say": "Alice: witnesses become private"
+  },
+  {
+   "action": {
+    "refute": {
+     "party": "controller",
+     "rotation": 1
+    }
+   },
+   "who": "controller",
+   "say": "Alice: refute the claim on rotation 1"
+  }
+ ],
+ "forks": [
+  {
+   "id": "refused-noClaim",
+   "after": 4,
+   "lean": true,
+   "title": "no suspension claim is open",
+   "steps": [
+    {
+     "action": {
+      "settle": {
+       "party": "hunter"
+      }
+     },
+     "who": "hunter",
+     "say": "Hal: settle the unrefuted claim",
+     "expect": "noClaim"
+    }
+   ]
+  }
+ ]
+}

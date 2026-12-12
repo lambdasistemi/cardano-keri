@@ -1,0 +1,252 @@
+{
+ "story": "stale-authority-starves-a-delegation",
+ "chapter": 4,
+ "order": 11,
+ "title": "A stale authority starves a delegation",
+ "goal": "The stale checkpoint cannot read a delegation made under newer keys until a hunter advances it.",
+ "registration": {
+  "bond": 5,
+  "faultBound": 0,
+  "freezeBond": 50,
+  "inception": {
+   "key": 30,
+   "next": 31,
+   "threshold": 4,
+   "witnesses": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ]
+  },
+  "receipts": [
+   1,
+   2,
+   3,
+   4,
+   5
+  ],
+  "said": 300,
+  "willing": false,
+  "window": 10,
+  "witnessesPublic": true
+ },
+ "steps": [
+  {
+   "action": {
+    "interact": {
+     "receipts": [
+      1,
+      2,
+      3,
+      4,
+      5
+     ],
+     "said": 301,
+     "seals": [
+      {
+       "issue": {
+        "credential": 7
+       }
+      }
+     ]
+    }
+   },
+   "who": "controller",
+   "say": "Alice: anchor issues credential 7, receipted by 1, 2, 3, 4, 5"
+  },
+  {
+   "action": {
+    "tick": {
+     "by_": 3
+    }
+   },
+   "who": "clock",
+   "say": "time: time +3"
+  },
+  {
+   "action": {
+    "interact": {
+     "receipts": [
+      1,
+      2,
+      3,
+      4,
+      5
+     ],
+     "said": 302,
+     "seals": [
+      {
+       "revoke": {
+        "credential": 7
+       }
+      }
+     ]
+    }
+   },
+   "who": "controller",
+   "say": "Alice: anchor revokes credential 7, receipted by 1, 2, 3, 4, 5"
+  },
+  {
+   "action": {
+    "tick": {
+     "by_": 10
+    }
+   },
+   "who": "clock",
+   "say": "time: time +10"
+  },
+  {
+   "action": {
+    "query": {
+     "party": "hunter",
+     "w": 1
+    }
+   },
+   "who": "hunter",
+   "say": "Hal: ask witness 1 for its key state"
+  },
+  {
+   "action": {
+    "query": {
+     "party": "hunter",
+     "w": 2
+    }
+   },
+   "who": "hunter",
+   "say": "Hal: ask witness 2 for its key state"
+  },
+  {
+   "action": {
+    "mint": {
+     "party": "hunter",
+     "replies": [
+      {
+       "dt": 16,
+       "facts": {
+        "b": [
+         1,
+         2,
+         3,
+         4,
+         5
+        ],
+        "bt": 4,
+        "d": 302,
+        "ee": 0,
+        "k": 30,
+        "n": 31,
+        "s": 2
+       },
+       "witness": 1
+      },
+      {
+       "dt": 17,
+       "facts": {
+        "b": [
+         1,
+         2,
+         3,
+         4,
+         5
+        ],
+        "bt": 4,
+        "d": 302,
+        "ee": 0,
+        "k": 30,
+        "n": 31,
+        "s": 2
+       },
+       "witness": 2
+      }
+     ],
+     "upper": 18
+    }
+   },
+   "who": "hunter",
+   "say": "Hal: mint an attestation from 2 replies (valid until 18)"
+  },
+  {
+   "action": {
+    "rotate": {
+     "next": 32,
+     "receipts": [
+      1,
+      2,
+      3,
+      4,
+      5
+     ],
+     "said": 303,
+     "threshold": 4,
+     "witnesses": [
+      1,
+      2,
+      3,
+      4,
+      5
+     ]
+    }
+   },
+   "who": "controller",
+   "say": "Alice: rotate to key 32, witnesses 1, 2, 3, 4, 5, threshold 4, receipted by 1, 2, 3, 4, 5"
+  },
+  {
+   "action": {
+    "interact": {
+     "receipts": [
+      1,
+      2,
+      3,
+      4,
+      5
+     ],
+     "said": 304,
+     "seals": [
+      {
+       "delegate": {
+        "child": 9
+       }
+      }
+     ]
+    }
+   },
+   "who": "controller",
+   "say": "Alice: anchor approves delegate 9, receipted by 1, 2, 3, 4, 5"
+  },
+  {
+   "action": {
+    "advance": {
+     "party": "hunter",
+     "to": 3
+    }
+   },
+   "who": "hunter",
+   "say": "Hal: advance the checkpoint to event 3"
+  },
+  {
+   "action": {
+    "consume": {
+     "a": null,
+     "c": {
+      "comparison": "latestEvent",
+      "id": 1,
+      "requirement": null
+     },
+     "party": "hunter",
+     "query": {
+      "delegated": {
+       "child": 9
+      }
+     },
+     "upper": 22,
+     "view": 4
+    }
+   },
+   "who": "hunter",
+   "say": "Hal: show the log up to event 4: delegate 9 is approved, to a consumer that requires no freshness"
+  }
+ ],
+ "forks": []
+}

@@ -1,0 +1,167 @@
+{
+ "story": "mint-counts-only-held-replies",
+ "chapter": 2,
+ "order": 8,
+ "title": "A mint counts only the replies it receives",
+ "goal": "Alice mints from the replies she holds; a list naming a witness whose reply she does not hold is refused.",
+ "registration": {
+  "bond": 5,
+  "faultBound": 0,
+  "freezeBond": 50,
+  "inception": {
+   "key": 10,
+   "next": 11,
+   "threshold": 2,
+   "witnesses": [
+    1,
+    2,
+    3
+   ]
+  },
+  "receipts": [
+   1,
+   2
+  ],
+  "said": 100,
+  "willing": true,
+  "window": 10,
+  "witnessesPublic": false
+ },
+ "steps": [
+  {
+   "action": {
+    "query": {
+     "party": "controller",
+     "w": 1
+    }
+   },
+   "who": "controller",
+   "say": "Alice: ask witness 1 for its key state"
+  },
+  {
+   "action": {
+    "receipt": {
+     "i": 0,
+     "ws": [
+      3
+     ]
+    }
+   },
+   "who": "witnesses",
+   "say": "the witnesses: witnesses 3 receipt event 0 late"
+  },
+  {
+   "action": {
+    "query": {
+     "party": "controller",
+     "w": 3
+    }
+   },
+   "who": "controller",
+   "say": "Alice: ask witness 3 for its key state"
+  },
+  {
+   "action": {
+    "mint": {
+     "party": "controller",
+     "replies": [
+      {
+       "dt": 1,
+       "facts": {
+        "b": [
+         1,
+         2,
+         3
+        ],
+        "bt": 2,
+        "d": 100,
+        "ee": 0,
+        "k": 10,
+        "n": 11,
+        "s": 0
+       },
+       "witness": 1
+      },
+      {
+       "dt": 3,
+       "facts": {
+        "b": [
+         1,
+         2,
+         3
+        ],
+        "bt": 2,
+        "d": 100,
+        "ee": 0,
+        "k": 10,
+        "n": 11,
+        "s": 0
+       },
+       "witness": 3
+      }
+     ],
+     "upper": 4
+    }
+   },
+   "who": "controller",
+   "say": "Alice: mint an attestation from 2 replies (valid until 4)"
+  }
+ ],
+ "forks": [
+  {
+   "id": "refused-replyNotHeld",
+   "after": 4,
+   "lean": true,
+   "title": "the minter does not hold one of the replies it lists",
+   "steps": [
+    {
+     "action": {
+      "mint": {
+       "party": "controller",
+       "replies": [
+        {
+         "dt": 1,
+         "facts": {
+          "b": [
+           1,
+           2,
+           3
+          ],
+          "bt": 2,
+          "d": 100,
+          "ee": 0,
+          "k": 10,
+          "n": 11,
+          "s": 0
+         },
+         "witness": 1
+        },
+        {
+         "dt": 5,
+         "facts": {
+          "b": [
+           1,
+           2,
+           3
+          ],
+          "bt": 2,
+          "d": 100,
+          "ee": 0,
+          "k": 10,
+          "n": 11,
+          "s": 0
+         },
+         "witness": 2
+        }
+       ],
+       "upper": 5
+      }
+     },
+     "who": "controller",
+     "say": "Alice: mint an attestation from 2 replies (valid until 5)",
+     "expect": "replyNotHeld"
+    }
+   ]
+  }
+ ]
+}

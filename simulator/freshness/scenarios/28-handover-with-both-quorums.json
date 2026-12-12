@@ -1,0 +1,86 @@
+{
+ "story": "handover-with-both-quorums",
+ "chapter": 6,
+ "order": 28,
+ "title": "A complete handover is followed",
+ "goal": "A rotation receipted by both rosters: the registry follows it and no suspension can be claimed.",
+ "registration": {
+  "bond": 5,
+  "faultBound": 0,
+  "freezeBond": 50,
+  "inception": {
+   "key": 10,
+   "next": 11,
+   "threshold": 2,
+   "witnesses": [
+    1,
+    2,
+    3
+   ]
+  },
+  "receipts": [
+   1,
+   2,
+   3
+  ],
+  "said": 100,
+  "willing": false,
+  "window": 10,
+  "witnessesPublic": true
+ },
+ "steps": [
+  {
+   "action": {
+    "rotate": {
+     "next": 12,
+     "receipts": [
+      1,
+      2,
+      4,
+      5
+     ],
+     "said": 101,
+     "threshold": 2,
+     "witnesses": [
+      4,
+      5,
+      6
+     ]
+    }
+   },
+   "who": "controller",
+   "say": "Alice: rotate to key 12, witnesses 4, 5, 6, threshold 2, receipted by 1, 2, 4, 5"
+  },
+  {
+   "action": {
+    "advance": {
+     "party": "hunter",
+     "to": 1
+    }
+   },
+   "who": "hunter",
+   "say": "Hal: advance the checkpoint to event 1"
+  }
+ ],
+ "forks": [
+  {
+   "id": "refused-notFollowingRotation",
+   "after": 2,
+   "lean": true,
+   "title": "that is not the first establishment event after the checkpoint",
+   "steps": [
+    {
+     "action": {
+      "suspend": {
+       "party": "hunter",
+       "rotation": 1
+      }
+     },
+     "who": "hunter",
+     "say": "Hal: claim a suspension on rotation 1",
+     "expect": "notFollowingRotation"
+    }
+   ]
+  }
+ ]
+}

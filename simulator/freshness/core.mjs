@@ -452,6 +452,25 @@ function replay(s, actions) {
 }
 /* @@CORE:model:END@@ */
 
+/* @@CORE:session@@ */
+// A session is a registration and the moves tried from it, accepted or refused; the states and the steps derive from them.
+// Sessions are immutable: every operation returns a new one, so a page can keep a tree of them and rewind.
+function newSession(reg) {
+  const r = register(reg);
+  if (!r.ok) throw new Error('registration refused: ' + r.reason);
+  return { reg, states: [r.state], steps: [] };
+}
+const sessionState = s => s.states[s.states.length - 1];
+function attempt(sess, action) {
+  const b = sessionState(sess), r = step(b, action), after = r.ok ? r.state : b;
+  const st = { b, a: action, r, s: after };
+  const next = { reg: sess.reg, states: [...sess.states, after], steps: [...sess.steps, st] };
+  return { session: next, record: { action, ok: r.ok, reason: r.ok ? null : r.reason, before: b, after, index: sess.steps.length } };
+}
+// the theorem rows at one step of a session
+const rowsAt = (sess, i, deep) => theoremReport({ ...sess.steps[i], run: { states: sess.states, steps: sess.steps }, i, deep: !!deep });
+/* @@CORE:session:END@@ */
+
 /* @@CORE:words@@ */
 /* ---- vocabulary: the cast, the moves, the refusals in plain words ------- */
 // The cast are stakeholders, not permissions: each is "anyone" with something held and something wanted.
@@ -1429,12 +1448,83 @@ function runOf(reg, actions) {
 const ctxAt = (run, i, deep) => ({ ...run.steps[i], run, i, deep: !!deep });
 /* @@CORE:theorems:END@@ */
 
+/* @@CORE:suite@@ */
+// ---- the Lean corpus replayed through this core: every cell, applied and refused ----
+const corpusDiff = (s, diff) => ({ ...s, ...diff });
+function replayCell(s, cell, where) {
+  const r = step(s, cell.action), res = cell.result;
+  if (res.err !== undefined) {
+    if (r.ok) return { problem: where + ': the Lean refused ' + res.err + '; the core accepted', next: s };
+    if (r.reason !== res.err) return { problem: where + ': the Lean refused ' + res.err + '; the core refused ' + r.reason, next: s };
+    return { next: s, refused: res.err };
+  }
+  if (!r.ok) return { problem: where + ': the Lean accepted; the core refused ' + r.reason, next: s };
+  const want = corpusDiff(s, res.ok);
+  if (!eq(want, r.state)) {
+    const keys = [...new Set([...Object.keys(want), ...Object.keys(r.state)])].filter(k => !eq(want[k], r.state[k]));
+    return { problem: where + ': post-state differs in ' + keys.join(', '), next: s };
+  }
+  return { next: r.state, applied: true };
+}
+function checkCorpus(corpus, opts) {
+  const problems = [], seenRefusals = new Set(), stepsOf = [];
+  let cells = 0, applied = 0, refused = 0;
+  const count = r => { cells++; if (r.applied) applied++; if (r.refused) { refused++; seenRefusals.add(r.refused); } };
+  if (corpus.schema !== 'cardano-keri.freshness-trace') problems.push('schema: ' + corpus.schema);
+  for (const k of ['leanStories', 'stories', 'traces']) if (!Array.isArray(corpus[k]) || !corpus[k].length) problems.push('corpus has no ' + k);
+  if (!corpus.grid || !corpus.grid.cells || !corpus.grid.cells.length) problems.push('corpus has no grid');
+  if (problems.length) return { problems, cells, applied, refused, seenRefusals, stepsOf };
+  const story = (st, label) => {
+    const reg = register(st.registration);
+    if (reg.ok !== !!st.registered) problems.push(label + ': registration ' + (reg.ok ? 'admitted' : 'refused') + ' by the core, ' + (st.registered ? 'admitted' : 'refused') + ' by the Lean');
+    if (!reg.ok) return null;
+    if (!eq(reg.state, st.initial)) problems.push(label + ': initial state differs');
+    let cur = reg.state; const states = [cur];
+    st.trunk.forEach((c, i) => { const r = replayCell(cur, c, label + ' trunk ' + i); if (r.problem) problems.push(r.problem); else count(r); stepsOf.push({ before: cur, cell: c }); cur = r.next; states.push(cur); });
+    return states;
+  };
+  for (const st of corpus.leanStories) {
+    const states = story(st, 'lean story ' + st.name);
+    if (!states) continue;
+    const end = states[states.length - 1];
+    st.forks.forEach((f, i) => {
+      const r = replayCell(end, f.cell, 'lean story ' + st.name + ' fork ' + i);
+      if (r.problem) problems.push(r.problem); else count(r);
+      if (f.cell.result.err !== f.expect) problems.push('lean story ' + st.name + ' fork ' + i + ': the Lean\'s own expectation ' + f.expect + ' does not match its refusal ' + JSON.stringify(f.cell.result));
+      stepsOf.push({ before: end, cell: f.cell });
+    });
+  }
+  for (const st of corpus.stories) {
+    const states = story(st, 'story ' + st.story);
+    if (!states) continue;
+    for (const f of st.forks) {
+      let cur = states[f.after];
+      f.cells.forEach((c, i) => { const r = replayCell(cur, c, 'story ' + st.story + ' fork ' + f.id + ' step ' + i); if (r.problem) problems.push(r.problem); else count(r); stepsOf.push({ before: cur, cell: c }); cur = r.next; });
+    }
+  }
+  corpus.traces.forEach((t, ti) => {
+    const reg = register(t.registration);
+    if (!reg.ok || !eq(reg.state, t.initial)) { problems.push('trace ' + ti + ': initial state differs'); return; }
+    let cur = reg.state;
+    t.cells.forEach((c, i) => { const r = replayCell(cur, c, 'trace ' + ti + ' (' + t.story + ', seed ' + t.seed + ') step ' + i); if (r.problem) problems.push(r.problem); else count(r); stepsOf.push({ before: cur, cell: c }); cur = r.next; });
+  });
+  corpus.grid.cells.forEach((c, i) => {
+    const b = corpus.grid.bases[c.base];
+    const r = replayCell(b.state, c, 'grid cell ' + i + ' (base ' + c.base + ': ' + b.story + ' after ' + b.after + ')');
+    if (r.problem) problems.push(r.problem); else count(r);
+    stepsOf.push({ before: b.state, cell: c });
+  });
+  for (const r of LEAN_REFUSALS) if (!seenRefusals.has(r)) problems.push('no corpus cell is refused ' + r + ': the refusal\'s parity is not shown');
+  return { problems, cells, applied, refused, seenRefusals, stepsOf };
+}
+/* @@CORE:suite:END@@ */
+
 export { isNat, Boundary, addN, monus, canon, eq, has, eraseDups, nodup, eraseFirst, range, clone, ctorOf, sortKeys,
   LEAN_REFUSALS, BOUNDARY_REFUSALS, PARTIES, STATE_SCHEMA, ACTION_SCHEMA, validateState, validateAction, validateRegistration,
   keyStateOf, sealsOf, receiptors, receiptorsBy, stateAt, latestEstablishment, nextEstablishment, logAsOf, currentKey, keyAt,
   factsOf, seenBy, receive, acceptedBy, rotationAcceptedBy, enrolled, anchors, queryHolds, laterEstablishment, checkpointState,
   outgoingQuorum, jointAt, jointBy, jointlyConfirmed, listedAt, compromisedListed, behind, behindBy, publicAt, keysBehind,
   obtains, canSign, namesState, namesLatest, oldest, attestationOf, slashOf, roster, upToDate, receiptRoster, step, initial,
-  registered, register, replay, CAST, partyName, actorOf, ACTOR_NAME, describeAction, presents, explain, REFUSAL_WORDS, consumerName, queryName, sealName,
+  registered, register, replay, checkCorpus, replayCell, newSession, sessionState, attempt, rowsAt, CAST, partyName, actorOf, ACTOR_NAME, describeAction, presents, explain, REFUSAL_WORDS, consumerName, queryName, sealName,
   lenient, strict, patient, anchorLatest, anchorEstablishment, fourWitnesses, fiveWitnesses, generous, CONSUMERS, CONSUMER_WORDS, TH, LAMPS, theoremReport, runOf, ctxAt,
   spendBattery, consumeBattery, keysIn, attBattery, Acts };

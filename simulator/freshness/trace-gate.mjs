@@ -29,77 +29,10 @@ const CORPUS = join(HERE, 'corpus.json');
 const sha256 = b => createHash('sha256').update(b).digest('hex');
 const SCHEMA = 'cardano-keri.freshness-trace';
 
-const applyDiff = (s, diff) => ({ ...s, ...diff });
-// replay one cell from `s` with the machine under test; returns {problem?, next}
-function replayCell(M, s, cell, where) {
-  const r = M.step(s, cell.action);
-  const res = cell.result;
-  if (res.err !== undefined) {
-    if (r.ok) return { problem: `${where}: the Lean refused ${res.err}; the core accepted`, next: s };
-    if (r.reason !== res.err) return { problem: `${where}: the Lean refused ${res.err}; the core refused ${r.reason}`, next: s };
-    return { next: s, refused: res.err };
-  }
-  if (!r.ok) return { problem: `${where}: the Lean accepted; the core refused ${r.reason}`, next: s };
-  const want = applyDiff(s, res.ok);
-  if (!M.eq(want, r.state)) {
-    const keys = [...new Set([...Object.keys(want), ...Object.keys(r.state)])].filter(k => !M.eq(want[k], r.state[k]));
-    return { problem: `${where}: post-state differs in ${keys.join(', ')}`, next: s };
-  }
-  return { next: r.state, applied: true };
-}
-
 export function checkCorpus(M, corpus, { properties } = {}) {
-  const problems = [], seenRefusals = new Set();
-  let cells = 0, applied = 0, refused = 0;
-  const count = r => { cells++; if (r.applied) applied++; if (r.refused) { refused++; seenRefusals.add(r.refused); } };
-  const stepsOf = [];
-  if (corpus.schema !== SCHEMA) problems.push('schema: ' + corpus.schema);
-  for (const k of ['leanStories', 'stories', 'traces']) if (!Array.isArray(corpus[k]) || !corpus[k].length) problems.push(`corpus has no ${k}`);
-  if (!corpus.grid || !corpus.grid.cells || !corpus.grid.cells.length) problems.push('corpus has no grid');
-  if (problems.length) return { problems, cells, applied, refused, seenRefusals };
-  const story = (st, label) => {
-    const reg = M.register(st.registration);
-    if (reg.ok !== !!st.registered) problems.push(`${label}: registration ${reg.ok ? 'admitted' : 'refused'} by the core, ${st.registered ? 'admitted' : 'refused'} by the Lean`);
-    if (!reg.ok) return;
-    if (!M.eq(reg.state, st.initial)) problems.push(`${label}: initial state differs`);
-    let cur = reg.state; const states = [cur];
-    st.trunk.forEach((c, i) => { const r = replayCell(M, cur, c, `${label} trunk ${i}`); if (r.problem) problems.push(r.problem); else count(r); cur = r.next; states.push(cur); stepsOf.push({ label: `${label} trunk ${i}`, before: states[i], cell: c, after: cur }); });
-    return states;
-  };
-  for (const st of corpus.leanStories) {
-    const states = story(st, 'lean story ' + st.name);
-    if (!states) continue;
-    const end = states[states.length - 1];
-    st.forks.forEach((f, i) => {
-      const r = replayCell(M, end, f.cell, `lean story ${st.name} fork ${i}`);
-      if (r.problem) problems.push(r.problem); else count(r);
-      if (f.cell.result.err !== f.expect) problems.push(`lean story ${st.name} fork ${i}: the Lean's own expectation ${f.expect} does not match its refusal ${JSON.stringify(f.cell.result)}`);
-      stepsOf.push({ label: `lean story ${st.name} fork ${i}`, before: end, cell: f.cell, after: r.next });
-    });
-  }
-  for (const st of corpus.stories) {
-    const states = story(st, 'story ' + st.story);
-    if (!states) continue;
-    for (const f of st.forks) {
-      let cur = states[f.after];
-      f.cells.forEach((c, i) => { const r = replayCell(M, cur, c, `story ${st.story} fork ${f.id} step ${i}`); if (r.problem) problems.push(r.problem); else count(r); stepsOf.push({ label: `story ${st.story} fork ${f.id} ${i}`, before: cur, cell: c, after: r.next }); cur = r.next; });
-    }
-  }
-  corpus.traces.forEach((t, ti) => {
-    const reg = M.register(t.registration);
-    if (!reg.ok || !M.eq(reg.state, t.initial)) { problems.push(`trace ${ti}: initial state differs`); return; }
-    let cur = reg.state;
-    t.cells.forEach((c, i) => { const r = replayCell(M, cur, c, `trace ${ti} (${t.story}, seed ${t.seed}) step ${i}`); if (r.problem) problems.push(r.problem); else count(r); stepsOf.push({ label: `trace ${ti} step ${i}`, before: cur, cell: c, after: r.next }); cur = r.next; });
-  });
-  corpus.grid.cells.forEach((c, i) => {
-    const b = corpus.grid.bases[c.base];
-    const r = replayCell(M, b.state, c, `grid cell ${i} (base ${c.base}: ${b.story} after ${b.after})`);
-    if (r.problem) problems.push(r.problem); else count(r);
-    stepsOf.push({ label: `grid ${i}`, before: b.state, cell: c, after: r.next });
-  });
-  for (const r of M.LEAN_REFUSALS) if (!seenRefusals.has(r)) problems.push(`no corpus cell is refused ${r}: the refusal's parity is not shown`);
-  if (properties) problems.push(...properties(M, corpus, stepsOf));
-  return { problems, cells, applied, refused, seenRefusals, stepsOf };
+  const r = M.checkCorpus(corpus);
+  if (properties) r.problems.push(...properties(M, corpus, r.stepsOf));
+  return r;
 }
 
 async function freshCorpus(opts) { return runDriver(opts); }

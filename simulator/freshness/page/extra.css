@@ -1,0 +1,22 @@
+  /* the freshness page: what the shared stylesheet above does not know */
+  #scene .wit.taken { stroke: var(--bad); stroke-width: 3; }
+  #scene .wit.full { fill: var(--ok-bg); } #scene .wit.part { fill: var(--warn-bg); } #scene .wit.none { fill: var(--card); stroke-dasharray: 3 3; }
+  #scene .ev rect { fill: var(--card); stroke: var(--line); stroke-width: 1.4; }
+  #scene .ev.est rect { stroke: var(--accent); }
+  #scene .ev.cp rect { fill: var(--accent-bg); stroke-width: 3; }
+  #scene .ev.leaked rect { stroke: var(--bad); stroke-width: 2.5; }
+  #scene .ev text { font-family: var(--mono); font-size: 10px; text-anchor: middle; }
+  #scene .utxo.following { stroke: var(--ok); } #scene .utxo.claimed { stroke: var(--warn); stroke-width: 2.5; } #scene .utxo.suspended { stroke: var(--bad); stroke-width: 3; stroke-dasharray: 8 4; }
+  #scene .state-word.suspended { fill: var(--bad); } #scene .state-word.claimed { fill: var(--warn); }
+  #scene .datum-v { font-size: 11px; }
+  #scene .fx-float.ok { fill: var(--ok); } #scene .fx-float.no { fill: var(--bad); }
+  #scene .wallet-t { font-size: 11px; } #scene .wallet-t.hint { fill: var(--muted); font-size: 10px; }
+  .thm-row { padding: 2px 0; font-size: .8rem; } .thm-row.lit { background: var(--lit); border-radius: 4px; } .thm-row.broken { color: var(--bad); }
+  .thm-row .dot { font-family: var(--mono); display: inline-block; min-width: 1.4ch; }
+  .mover.on { box-shadow: 0 0 0 2px var(--accent-bg); }
+  .act-edit { padding: 0 6px; font-size: .74rem; margin-left: -2px; }
+  #manual-fields { margin-top: 0; border-top: none; padding-top: 0; }
+  #manual-fields textarea { font-family: var(--mono); font-size: .72rem; }
+  #where .state.suspended { color: var(--bad); } #where .state.claimed { color: var(--warn); }
+  #where .sum.b, #where .sum.pool, #where .sum.dreg { white-space: nowrap; }
+  .bullets { margin-top: 6px; }

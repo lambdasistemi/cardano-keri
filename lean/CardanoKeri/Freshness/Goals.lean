@@ -351,7 +351,7 @@ theorem accepted_anchor_holds_on_a_prefix {s : State} (reach : Reach s)
     {acc : Acceptance} (mem : acc ∈ s.accepted) {p : Party} {view : Seq} {q : Query}
     (use : acc.use = .anchor p view q) :
     view < s.kel.length ∧ acc.checkpoint ≤ view ∧ q.holds (s.kel.take (view + 1)) = true := by
-  sorry
+  exact reach_anchors reach acc mem p view q use
 
 /-- **A consumer comparing the latest event reads the whole log as it stood
 within its maximum age** (R5.2, R7; story `establishment-only-misses-the-revocation`).

@@ -1377,4 +1377,65 @@ theorem dragPrefix_reach : Reach dragPrefix :=
   Reach.of_steps (Reach.initial 300 ⟨30, 31, [1, 2, 3], 2⟩ [1, 2, 3] 0 10 5 50 false false (by decide))
     (steps_of_replay dragPrefix_replay)
 
+
+theorem anchors_congr : ∀ {l l' : List Event}, l.map Event.body = l'.map Event.body → anchors l = anchors l'
+  | [], [], _ => rfl
+  | [], _ :: _, h => by simp at h
+  | _ :: _, [], h => by simp at h
+  | e :: l, e' :: l', h => by
+    simp only [List.map_cons, List.cons.injEq] at h
+    have ih := anchors_congr h.2
+    simp only [anchors, List.flatMap_cons] at ih ⊢
+    rw [ih, show e.seals = e'.seals by simp [Event.seals, h.1]]
+
+theorem Grows.take_bodies {k k' : List Event} (g : Grows k k') {n : Nat} (hn : n ≤ k.length) :
+    (k'.take n).map Event.body = (k.take n).map Event.body := by
+  apply List.ext_getElem
+  · have := g.1; simp; nomega
+  · intro j h1 h2
+    simp only [List.getElem_map, List.getElem_take]
+    have hj : j < k.length := by simp at h2; nomega
+    obtain ⟨e', h', -, -, b, -⟩ := g.2 j _ (List.getElem?_eq_getElem hj)
+    rw [List.getElem?_eq_some_iff] at h'
+    obtain ⟨_, h'⟩ := h'
+    rw [h', b]
+
+theorem Query.holds_grows {k k' : List Event} (g : Grows k k') {n : Nat} (hn : n ≤ k.length)
+    (q : Query) : q.holds (k'.take n) = q.holds (k.take n) := by
+  cases q <;> simp [Query.holds, anchors_congr (g.take_bodies hn)]
+
+theorem reach_anchors {s : State} (reach : Reach s) :
+    ∀ acc ∈ s.accepted, ∀ p view q, acc.use = .anchor p view q →
+      view < s.kel.length ∧ acc.checkpoint ≤ view ∧ q.holds (s.kel.take (view + 1)) = true := by
+  induction reach with
+  | initial => intro acc hacc; simp [initial] at hacc
+  | @step t u a _ h ih =>
+    have M := step_mono h
+    have g := step_grows h
+    have old : ∀ acc ∈ t.accepted, ∀ p view q, acc.use = .anchor p view q →
+        view < u.kel.length ∧ acc.checkpoint ≤ view ∧ q.holds (u.kel.take (view + 1)) = true := by
+      intro acc hacc p view q hu
+      obtain ⟨h1, h2, h3⟩ := ih acc hacc p view q hu
+      exact ⟨Nat.lt_of_lt_of_le h1 g.1, h2, by rw [Query.holds_grows g h1]; exact h3⟩
+    intro acc hacc p view q hu
+    cases hc : a.consumes
+    · rw [M.accepted hc] at hacc; exact old acc hacc p view q hu
+    · cases a with
+      | spend c p' k' u' att =>
+        obtain ⟨-, -, -, -, -, -, hu'⟩ := Inv.spend_ok_iff.mp h
+        subst hu'
+        simp only [List.mem_append, List.mem_singleton] at hacc
+        rcases hacc with hacc | rfl
+        · exact old acc hacc p view q hu
+        · cases hu
+      | consume c p' view' q' u' att =>
+        obtain ⟨-, -, -, h1, h2, -, -, h3, -, hu'⟩ := Inv.consume_ok_iff.mp h
+        subst hu'
+        simp only [List.mem_append, List.mem_singleton] at hacc
+        rcases hacc with hacc | rfl
+        · exact old acc hacc p view q hu
+        · simp only [Use.anchor.injEq] at hu; obtain ⟨rfl, rfl, rfl⟩ := hu
+          exact ⟨h1, h2, h3⟩
+      | _ => simp [Action.consumes] at hc
+
 end CardanoKeri.Freshness

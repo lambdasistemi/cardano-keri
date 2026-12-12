@@ -4,17 +4,17 @@
 
 The board is a minting policy of its own and one holding script address, beside the identity
 registry and not inside it. An entry is one output at the board address holding one board token
-and the deposit, with an inline datum (target, OOBI, writer, date).
+and the deposit, with an inline datum (target, OOBI, writer key, date).
 
 | board step | on chain | what is checked there |
 |---|---|---|
-| mint | the board policy mints one or more tokens; each goes to the board address with its datum and the deposit | token name starts with the hash of the datum's target; writer authenticated for the datum; date well-formed; deposit present; output at the board address |
-| update | the entry's output is spent by the holding script and recreated at the same address | writer authenticated; target, writer and token unchanged; same deposit; new date strictly later as an instant |
-| burn | the entry's output is spent and its token burned by the board policy | writer authenticated; half the deposit to the writer; the other half as the transaction's `treasury_donation` |
+| mint | the board policy mints one or more tokens; each goes to the board address with its datum and the deposit | token name starts with the hash of the datum's target; the writer key in the datum signs; date well-formed; deposit present; output at the board address |
+| update | the entry's output is spent by the holding script and recreated at the same address | the writer key signs; target, writer key and token unchanged; same deposit; new date strictly later as an instant |
+| burn | the entry's output is spent and its token burned by the board policy | the writer key signs; half the deposit paid to the writer key; the other half as the transaction's `treasury_donation` |
 | read | a prefix query on the board policy for a target's hash, or one address query for every change since a block height | nothing: a hunter checks what an OOBI serves against the checkpoint |
 
-The board never spends, references for writing, or changes a checkpoint. Under the signed
-introduction rule it reads the writer's checkpoint as a reference input only.
+The board never spends, reads or changes a checkpoint: the writer is a Cardano key named in the
+datum, checked by the transaction's signatures.
 
 ## Departure from Singular (principle XIII)
 
@@ -41,9 +41,8 @@ its fold and its uniqueness are not used.
 - The token-name prefix rule as a function of the target (the hash is a parameter of the model,
   never restated as bytes).
 - The date rule: the accepted date text, the instant it denotes, and the comparison of instants.
-- Writer authentication as a parameter with two alternatives (signed introduction checked against
-  the writer's checkpoint; a Cardano key named in the datum). The signature checks are evidence
-  premises: the model records that a check passed, never restates Ed25519 or CESR.
+- Writer authentication: the Cardano key named in the datum signs the transaction. The signature
+  check is an evidence premise: the model records that it passed, never restates Ed25519.
 - The deposit as a parameter, and its split on burn.
 - Witness address records as an optional entry kind, off by default.
 
@@ -54,13 +53,15 @@ its fold and its uniqueness are not used.
   model treats an entry's value as its deposit.
 - What an OOBI serves, and the hunter's ranking. These are off chain and are checked against the
   checkpoint by the hunter.
-- The identity registry and its checkpoints, beyond the writer's current keys read under the
-  signed introduction rule.
+- The identity registry and its checkpoints.
 
 ## Open points
 
-Each is a parameter of the model and a switch of the simulator, and none is decided here:
+None is decided here. The first two are parameters of the model and switches of the simulator; the
+third is visible in the simulator, where an entry may name any target:
 
-1. How a writer is authenticated.
-2. The size of the deposit.
-3. Whether a witness's own signed address record is a kind of entry that anyone may post.
+1. The size of the deposit (and the split of an odd deposit).
+2. Whether a witness's own signed address record is a kind of entry that anyone may post.
+3. What an entry claims about its target, when the writer key is tied to no checkpoint.
+
+Decided 2026-12-12: the writer is a plain Cardano key named in the datum.

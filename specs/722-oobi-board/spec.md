@@ -10,8 +10,11 @@ come after the model has been played and accepted.
 - **Minted tokens under the board's own policy, not a Singular registry.** Hunters store every
   entry and rank them, so one entry per key is not needed; the board's own token names make
   discovery a prefix query; writers do not take turns on a shared output.
-- **An entry is (target identifier, writer).** The controller's own entry is (target, target).
-- **The value is an OOBI.** The datum is self-contained: target, OOBI, writer, date.
+- **An entry is (target identifier, writer key).**
+- **The writer is a plain Cardano key** (decided 2026-12-12). The datum names the key; the key signs
+  the mint, the update and the burn. There is no signed KERI introduction and no checkpoint is read
+  for the writer. On a burn the writer's half is paid to that key.
+- **The value is an OOBI.** The datum is self-contained: target, OOBI, writer key, date.
 - **Minting is expensive:** the deposit is the price of an entry, paid by every writer.
 - **Burning is painful:** only the writer burns; half the deposit returns to the writer, half goes
   to the treasury (the validator sees `treasury_donation`, Aiken stdlib `cardano/transaction.ak:77`).
@@ -21,8 +24,8 @@ come after the model has been played and accepted.
 - **Small queries for hunters:** every entry at one script address; a self-contained datum; a writer
   can mint many entries in one transaction; the token name starts with a hash of the target, so one
   prefix query finds a target's entries.
-- **The benefactor has no right whatsoever to write in the checkpoint.** The board is where anyone
-  booked publishes an OOBI for an identifier; the checkpoint is untouched by it.
+- **The benefactor has no right whatsoever to write in the checkpoint.** The board is where a writer
+  publishes an OOBI for an identifier; the checkpoint is untouched by it.
 
 Precision taken from the ledger and the design, not added to them:
 
@@ -39,54 +42,54 @@ Precision taken from the ledger and the design, not added to them:
 
 | open point | what the model does meanwhile |
 |---|---|
-| How a writer is authenticated: a signed introduction from its own KERI identifier, checked against its checkpoint, or a Cardano key named in the datum | both are alternatives of one parameter; every step is checked under the selected one, and the simulator switches between them |
 | The size of the deposit | a parameter; the simulator lets it be set |
-| Whether a witness's own signed address record is a kind of entry that anyone may post | an optional entry kind, off by default, switchable in the simulator |
+| Whether a witness's own signed address record is a kind of entry that anyone may post | an optional entry kind, off by default, switchable in the simulator; such a record is authorized by the witness's own signature on it instead of a writer key, and its burn is refused until this is decided |
+| What an entry claims about its target: the writer key is tied to no checkpoint, so an entry may name a target with no checkpoint, and nothing on chain links the writer key to the target's controller | the model accepts such an entry; the simulator shows it |
 
 ## Requirements
 
 | id | requirement |
 |---|---|
-| R1 | Minting an entry is accepted only when its token name starts with the target prefix, its datum names target, OOBI, writer and a well-formed date, the writer is authenticated for that datum under the selected rule, the output sits at the board address and it carries the deposit. Several entries may be minted in one step. |
-| R2 | Updating an entry is accepted only when the writer is authenticated under the selected rule, target and writer and token are unchanged, the output stays at the board address with the same deposit, and the new date is a strictly later instant than the entry's date. |
-| R3 | Burning an entry is accepted only when the writer is authenticated, the token is burned, and the deposit is split: half to the writer, half to the treasury as the transaction's treasury donation. |
+| R1 | Minting an entry is accepted only when its token name starts with the target prefix, its datum names target, OOBI, writer key and a well-formed date, the writer key named in the datum signs the transaction, the output sits at the board address and it carries the deposit. Several entries may be minted in one step. |
+| R2 | Updating an entry is accepted only when the writer key named in the datum signs the transaction, target and writer and token are unchanged, the output stays at the board address with the same deposit, and the new date is a strictly later instant than the entry's date. |
+| R3 | Burning an entry is accepted only when the writer key named in the datum signs the transaction, the token is burned, and the deposit is split: half paid to the writer key, half to the treasury as the transaction's treasury donation. |
 | R4 | A step never changes an entry it does not name. |
 | R5 | Two date texts are compared as the instants they denote. |
 | R6 | Every refusal has a name. |
-| R7 | The open points of the table above are parameters of the model, and every requirement holds under each of their values. |
+| R7 | The deposit and the witness-record kind are parameters of the model, and every requirement holds under each of their values. |
 
 ## Invariants
 
 | name | fails when | holds when |
 |---|---|---|
 | entry found by its target | an entry on the board has a token name without its target's prefix | every token name starts with its datum target's prefix |
-| entry written by its writer | an entry is minted, updated or burned without the writer authenticated | every accepted step names an authenticated writer |
+| entry written by its writer | an entry is minted, updated or burned without the signature of the writer key in its datum | every accepted step is signed by the entry's writer key |
 | later instant replaces | an update with a later instant is refused while the other conditions hold | it is accepted and becomes the entry |
 | older or same instant refused | an update whose instant is earlier or equal is accepted | it is refused |
 | dates compared as instants | two texts of one instant at different offsets lead to different outcomes | the outcome depends on the instant only |
 | malformed date refused | a date outside the accepted grammar enters the board | it is refused |
 | target and writer fixed | an update changes an entry's target, writer or token | they are unchanged |
 | deposit kept while the entry lives | an update changes the deposit, or an entry is minted without it | every live entry holds the deposit |
-| burn splits the deposit | a burn pays the writer more than half, or the treasury less than half | writer and treasury each receive half |
-| only the writer burns | someone other than the writer burns an entry | the burn is refused |
+| burn splits the deposit | a burn pays the writer key more than half, pays the writer's half anywhere else, or gives the treasury less than half | the writer key and the treasury each receive half |
+| only the writer burns | a burn without the writer key's signature is accepted | the burn is refused |
 | other entries untouched | a step changes an entry it does not name | other entries are identical |
 | instant never decreases | along accepted steps an entry's date goes back or stays on an update | it strictly increases on every update |
-| no checkpoint changes | a board step changes a checkpoint | the board touches no checkpoint |
+| no checkpoint changes | a board step reads or changes a checkpoint | the board's state and steps hold no checkpoint |
 
 ## Stories to play
 
-1. A controller mints its own entry (target, target) with its agent OOBI.
-2. A booked benefactor mints an entry for a target it does not control, with a witness OOBI.
+1. A controller mints an entry for its own identifier with its agent OOBI, signed by its Cardano key.
+2. A benefactor mints an entry for a target it does not control, with a witness OOBI.
 3. A writer mints three entries for three targets in one step.
 4. The writer updates its entry with a later date and a new OOBI.
 5. An update with an older date is refused.
 6. An update with the same instant written at a different offset is refused.
-7. An update by another writer is refused.
+7. An update signed by another key is refused.
 8. A mint whose token name does not start with the target prefix is refused.
 9. A mint without the deposit is refused.
 10. The writer burns its entry: half the deposit to the writer, half to the treasury.
 11. A burn by someone else, or with the wrong split, is refused.
 12. Two entries for the same pair live side by side; updating one leaves the other.
-13. The writer rotates its keys; under the signed-introduction rule the old keys can no longer update.
+13. A burn signed by the writer key whose writer half is paid to another key is refused.
 14. With witness records switched on, anyone posts a witness's own signed address record.
 15. A malformed date is refused.

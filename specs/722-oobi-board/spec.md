@@ -1,4 +1,4 @@
-# The OOBI board: a tip line for where identifiers are served, on chain (#722)
+# The OOBI board: a tip line about identifiers, on chain (#722)
 
 Model position: **Outside → Inside.** The Lean model is silent about OOBIs today. This change
 states the board in Lean first (`lean/CardanoKeri/OobiBoard*.lean`) and builds the simulator page
@@ -7,9 +7,11 @@ come after the model has been played and accepted.
 
 ## The design, as agreed on 2026-12-11 and refined on 2026-12-12
 
-- **The board carries no trust.** An entry is an anonymous tip, "the KEL of X is at U", posted by a
-  Cardano key with a deposit. Hunters fetch what a tip points to and verify it themselves (KEL events
-  and receipts are self-verifying); they ignore tips that do not check out. Nothing in the checkpoint
+- **The board carries no trust.** An entry is an anonymous tip: information about an identifier,
+  keyed by the hash of that identifier, posted by a Cardano key with a deposit. Its content is opaque
+  to the board. An OOBI (a URL where the identifier's KEL is served) is one use of it, the one hunters
+  read: they fetch what it points to, verify it themselves (KEL events and receipts are
+  self-verifying) and ignore tips that do not check out. Nothing in the checkpoint
   machinery reads the board, and the board reads no checkpoint.
 - **Minted tokens under the board's own policy, not a Singular registry.** Every entry is its own
   output at one script address; writers do not take turns on a shared output.
@@ -19,15 +21,16 @@ come after the model has been played and accepted.
 - **The writer is a plain Cardano key** named in the datum. It signs the mint, the update and the
   burn. There is no signed KERI introduction.
 - **The chain checks only what it needs itself:** the writer key (to authorize) and the deposit
-  (locked while the entry lives, split on burn). It does not check the URL, its scheme, the date, or
-  that the datum's target matches the token name: the hunter checks those and ignores bad tips. The
-  datum is self-contained for hunters: target, URL, writer key, date.
+  (locked while the entry lives, split on burn). The datum is the writer key and the content; the
+  chain does not interpret the content at all, nor check that it names the identifier whose hash is
+  the token name. For an OOBI tip the content carries the target, the URL and a date, and the hunter
+  checks them.
 - **Minting is expensive:** the deposit is the price of an entry. It is one amount fixed when the
   board is deployed; it covers an entry output's minimum ADA, and a deployment with an odd amount is
   refused, so a burn always splits it into two equal halves.
 - **Update is free for the writer:** the entry's output is spent and recreated at the board address
-  with a new datum, signed by the writer key; the token and the deposit stay. The writer pays the
-  fee and any extra minimum ADA a longer URL needs. The target cannot change: the token name is its
+  with new content, signed by the writer key; the token and the deposit stay. The writer pays the
+  fee and any extra minimum ADA longer content needs. The target cannot change: the token name is its
   hash.
 - **Burning is painful:** only the writer key burns; half the deposit is paid to the writer key, half
   goes to the treasury as the transaction's `treasury_donation` (Aiken stdlib
@@ -48,8 +51,8 @@ Precision taken from the ledger and the design, not added to them:
 
 | id | requirement |
 |---|---|
-| R1 | Minting is accepted only when each new output sits at the board address, holds one board token and exactly the deposit, and the writer key named in its datum signs the transaction. Several entries may be minted in one step. The token name, target, URL and date are not judged. |
-| R2 | Updating an entry is accepted only when its writer key signs the transaction and the recreated output stays at the board address with the same token, the same writer key and the same deposit. The new target, URL and date are not judged. |
+| R1 | Minting is accepted only when each new output sits at the board address, holds one board token and exactly the deposit, and the writer key named in its datum signs the transaction. Several entries may be minted in one step. The token name and the content are not judged. |
+| R2 | Updating an entry is accepted only when its writer key signs the transaction and the recreated output stays at the board address with the same token, the same writer key and the same deposit. The new content is not judged. |
 | R3 | Burning an entry is accepted only when its writer key signs the transaction, the token is burned, half the deposit is paid to the writer key and the other half is the transaction's treasury donation. |
 | R4 | A step never changes an entry it does not name. |
 | R5 | Every refusal has a name. |
@@ -64,7 +67,7 @@ Precision taken from the ledger and the design, not added to them:
 | deposit kept while the entry lives | an entry is minted without exactly the deposit, or an update changes it | every live entry holds the deposit |
 | burn splits the deposit | a burn pays the writer key more or less than half, pays the writer's half anywhere else, or gives the treasury less than half | the writer key and the treasury each receive half |
 | only the writer updates and burns | an update or burn without the writer key's signature is accepted | it is refused |
-| tip content not judged | the outcome of a mint or update depends on the target, URL or date in the datum, or on whether the target matches the token name | only the writer key, the token, the address and the deposit decide |
+| tip content not judged | the outcome of a mint or update depends on the content, or on whether it names the identifier whose hash is the token name | only the writer key, the token, the address and the deposit decide |
 | many tips per target | a mint is refused because an entry with the same token name exists | it is accepted as its own output |
 | other entries untouched | a step changes an entry it does not name | other entries are identical |
 | no checkpoint read or changed | a board step reads or changes a checkpoint | the board's state and steps hold no checkpoint |
@@ -78,8 +81,8 @@ Precision taken from the ledger and the design, not added to them:
 4. The writer updates its tip with a new URL and date; token and deposit stay.
 5. An update signed by another key is refused.
 6. An update that changes the writer key, the token or the deposit is refused.
-7. A tip with a malformed date, a URL with an unknown scheme, or a target that does not match its
-   token name is accepted; the hunter ignores it.
+7. A tip whose content is not an OOBI at all (a malformed date, an unknown scheme, a target that does
+   not match its token name, or free text) is accepted; the hunter ignores it.
 8. A mint without the deposit is refused.
 9. The writer burns its tip: half the deposit to the writer key, half to the treasury.
 10. A burn signed by another key is refused.

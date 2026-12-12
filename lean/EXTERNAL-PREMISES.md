@@ -318,3 +318,20 @@ rule of the model; `docs/architecture/chunk-certificate-costs.md` gives the numb
 After the fold, the reader decodes the kind from the AID of the delivered datum.
 [keripy 1.3.5 prefix classes](https://github.com/WebOfTrust/keripy/blob/95c1ba6ccb7abe07428494a7843224daddb1af6a/src/keri/core/coring.py#L610-L683)
 and [inception checks](https://github.com/WebOfTrust/keripy/blob/95c1ba6ccb7abe07428494a7843224daddb1af6a/src/keri/core/serdering.py#L1564-L1610).
+
+## Checkpoint freshness
+
+The freshness model (`CardanoKeri/Freshness/`, design page
+`docs/design/checkpoint-freshness.md`) takes four facts from outside the chain.
+
+| Premise | Who discharges it, and where |
+| --- | --- |
+| A witness whose key the attacker does not hold reports, when queried, the latest event of the log at that moment and the current time (`Action.query`). | The witness operator, by running an honest witness and keeping its non-transferable key secret, including after the witness is retired from the log. The mint transaction verifies only the signatures, against the witness list the checkpoint holds. A witness that is honest but has not seen an event is not represented, and whether the model must represent it is open. |
+| Witness publicity (`State.witnessesPublic`). | The witnesses' operators, off chain; it can change after registration. A third party (hunter, benefactor, consumer) that obtains replies and events relies on it in its own query, mint and advance transactions. A benefactor checks it before paying for an unwilling identifier's checkpoint. No transaction can check it. |
+| What the controller's agent serves while the witnesses are private (`Action.serve`). | The controller's agent. A third party advancing the checkpoint or presenting anchors uses what it was served, and nothing proves that it was the whole log. |
+| The token name is the digest of the attested facts. | The attestation policy computes `blake2b_256` of the facts at mint; the consumer recomputes it from the facts in its redeemer. The model identifies the token with its facts, which assumes collision freedom for the pair of facts compared. |
+
+The controller's agent obtains the replies of a willing controller's own
+witnesses whatever their publicity (#725, step 1). The consumer never contacts
+a witness: the mint verifies signatures against the witness keys the
+checkpoint already holds, and the consumer reads the token by reference.

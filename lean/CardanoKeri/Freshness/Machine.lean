@@ -1,0 +1,522 @@
+import Lean.Data.Json
+
+/-!
+# Freshness of a checkpoint
+
+STATEMENTS mode: the theorems about this machine live in
+`CardanoKeri/Freshness/Goals.lean` and end in `sorry` on purpose until the
+statement audit. This library builds as `CardanoKeriFreshness`, outside the
+default target, so the zero-`sorry` gate of `lake build` is unaffected.
+
+The operator's rulings R1 to R8 of 2026-12-12 on #725 are the authority
+(`docs/design/checkpoint-freshness.md` quotes them). Each constructor below
+names the ruling that licenses it.
+
+* **R1, the attack.** A key the controller rotated away from keeps signing
+  under a checkpoint never advanced past the rotation. The controller may not
+  know Cardano exists, so "the controller advances" is no defence.
+* **R2, the consumer owns the risk.** Freshness is a parameter of each
+  consumer (`Consumer.requirement`); a consumer that requires none accepts the
+  risk. The checkpoint carries no freshness rule.
+* **R3, the attestation.** One policy (`Action.mint`) verifies witness-signed,
+  dated key-state replies once, against the witness list of the checkpoint, and
+  mints a token whose name is the attested facts (`Attestation`). It records
+  the number of distinct witnesses and the oldest reply date. The mint has an
+  upper validity bound and no reply may be dated after it. Consumers read the
+  token as a reference input, so using it consumes nothing and whoever holds
+  it does not matter; the holder can burn it.
+* **R4, private witnesses for a willing controller.** The controller's agent
+  reaches its own witnesses whatever their publicity (`Action.query` by the
+  controller).
+* **R5, two ways to consume.** As keys (`Action.spend`): a signature by the
+  checkpoint's current key; freshness is compared against the latest
+  establishment event. As anchors (`Action.consume`): content sealed in the
+  log; freshness is compared against the latest event of any kind
+  (`Comparison.latestEvent`). The establishment-only comparison
+  (`Comparison.establishment`) is kept for anchors only so that the model can
+  show what it misses.
+* **R6, a stale authority never makes anything spendable.** An anchor is
+  accepted only from the genuine log; staleness delays (drag) or withholds
+  (starve).
+* **R7, unwilling entities need public witnesses.** A third party obtains
+  events and replies from the witnesses only while they are public
+  (`State.witnessesPublic`); otherwise from the controller's agent, which
+  serves the prefix it chooses (`Action.serve`) and no reply.
+
+What this model does not represent, by decision or as a declared premise
+(`lean/EXTERNAL-PREMISES.md`, section "Checkpoint freshness"):
+
+* One identifier in one registry. Registry and identifier are fixed, so the
+  attestation's facts omit them.
+* No forks. The log is the controller's one genuine log; a new event on a
+  stale prefix is stopped by joint witness confirmation (principle XIV), which
+  is `JointWitnessRotation`'s subject. An advance only installs events of the
+  log.
+* No cryptography. A key, a digest and a witness are numbers; a signature by a
+  witness is the reply's `witness` field; the token name is the attestation
+  itself (collision freedom of `blake2b_256`).
+* A witness whose key the attacker does not hold reports, when queried, the
+  latest event of the log at that moment and the current time (#725 threat
+  model, "honest witnesses do not sign that"). A witness that is honest but
+  has not seen an event is not represented; whether it must be is open.
+* Signing thresholds are collapsed to one key per establishment event.
+* The checkpoint's bonds, poison, freeze and conviction belong to
+  `CardanoKeri.Checkpoint`; here an advance is what an accepted rotation does
+  to the checkpoint's position.
+-/
+
+namespace CardanoKeri.Freshness
+open Lean (ToJson FromJson)
+
+/-- Chain and witness time: one clock. -/
+abbrev Time := Nat
+/-- KERI sequence numbers: the position of an event in the log. -/
+abbrev Seq := Nat
+/-- A controller signing key. -/
+abbrev Key := Nat
+/-- A witness, identified with its non-transferable key. -/
+abbrev Witness := Nat
+/-- An event's self-addressing digest (`d`). -/
+abbrev Digest := Nat
+/-- A credential issued or revoked through the log (a TEL event anchored by a seal). -/
+abbrev Credential := Nat
+/-- A delegated identifier whose event the log approves. -/
+abbrev Child := Nat
+
+/-- The key state an establishment event installs: the current key (`k`),
+the pre-rotated next key (`n`, its digest collapsed to the key) and the
+witness list (`b`). -/
+structure KeyState where
+  key : Key
+  next : Key
+  witnesses : List Witness
+  deriving Repr, DecidableEq, ToJson, FromJson
+
+/-- What an interaction event anchors (R5.2, R6): a delegation approval, or a
+TEL event issuing or revoking a credential. -/
+inductive Seal where
+  | delegate (child : Child)
+  | issue (credential : Credential)
+  | revoke (credential : Credential)
+  deriving Repr, DecidableEq, ToJson, FromJson
+
+inductive Body where
+  /-- Inception or rotation. -/
+  | establishment (state : KeyState)
+  /-- An interaction event; it leaves the keys unchanged (R7). -/
+  | interaction (seals : List Seal)
+  deriving Repr, DecidableEq, ToJson, FromJson
+
+/-- One event of the controller's log, with the instant it was made. -/
+structure Event where
+  said : Digest
+  madeAt : Time
+  body : Body
+  deriving Repr, DecidableEq, ToJson, FromJson
+
+/-- The roles that act in this model (principle XII). The hunter stands for
+every third party: a hunter (#718), a benefactor, a consumer gathering its own
+evidence. The attacker holds leaked controller keys and compromised witness
+keys. -/
+inductive Party where
+  | controller
+  | hunter
+  | attacker
+  deriving Repr, DecidableEq, ToJson, FromJson
+
+/-- The fields of a key-state reply (keripy `rpy`, route `/ksn/<witness>`)
+that the policy reads (R3): the latest event's sequence number and digest, the
+latest establishment event's sequence number, its key, next key and witnesses. -/
+structure Facts where
+  s : Seq
+  d : Digest
+  ee : Seq
+  k : Key
+  n : Key
+  b : List Witness
+  deriving Repr, DecidableEq, ToJson, FromJson
+
+/-- A dated reply signed by `witness`. -/
+structure Reply where
+  witness : Witness
+  dt : Time
+  facts : Facts
+  deriving Repr, DecidableEq, ToJson, FromJson
+
+/-- A reply and the party that obtained it. -/
+structure Held where
+  holder : Party
+  reply : Reply
+  deriving Repr, DecidableEq, ToJson, FromJson
+
+/-- The attested facts (R3); the token's name is their digest. -/
+structure Attestation where
+  s : Seq
+  d : Digest
+  ee : Seq
+  k : Key
+  n : Key
+  /-- The oldest `dt` among the verified replies. -/
+  attestedAt : Time
+  /-- The number of distinct witnesses verified. -/
+  count : Nat
+  deriving Repr, DecidableEq, ToJson, FromJson
+
+/-- A minted attestation token and the party holding it. -/
+structure Token where
+  attestation : Attestation
+  holder : Party
+  deriving Repr, DecidableEq, ToJson, FromJson
+
+/-- What an anchor consumer compares the attestation against (R5, R7). -/
+inductive Comparison where
+  /-- The latest establishment event only (`ee`, `k`, `n`). -/
+  | establishment
+  /-- The latest event of any kind as well (`s`, `d`). -/
+  | latestEvent
+  deriving Repr, DecidableEq, ToJson, FromJson
+
+/-- A consumer's own freshness parameters (R2, R3). -/
+structure Requirement where
+  minCount : Nat
+  maxAge : Time
+  deriving Repr, DecidableEq, ToJson, FromJson
+
+/-- A consuming application, with its hard-coded parameters. `none` requires
+no freshness (R2). A spend always compares the establishment event (R5.1);
+`comparison` is read by anchor consumption only. -/
+structure Consumer where
+  id : Nat
+  requirement : Option Requirement
+  comparison : Comparison
+  deriving Repr, DecidableEq, ToJson, FromJson
+
+/-- What an anchor consumer asks of the log (R5.2). -/
+inductive Query where
+  /-- The log approves the delegated identifier. -/
+  | delegated (child : Child)
+  /-- The credential is issued and not revoked. -/
+  | valid (credential : Credential)
+  deriving Repr, DecidableEq, ToJson, FromJson
+
+/-- How a consumer used the checkpoint. -/
+inductive Use where
+  /-- A spend signed by `signer`, submitted by `party` (R5.1). -/
+  | keys (party : Party) (signer : Key)
+  /-- Content anchored in the log up to `view`, presented by `party` (R5.2). -/
+  | anchor (party : Party) (view : Seq) (query : Query)
+  deriving Repr, DecidableEq, ToJson, FromJson
+
+/-- A consumer's acceptance, recorded with the transaction's time, its upper
+validity bound, the checkpoint's position and the attestation presented. -/
+structure Acceptance where
+  consumer : Consumer
+  use : Use
+  time : Time
+  upper : Time
+  checkpoint : Seq
+  attestation : Option Attestation
+  deriving Repr, DecidableEq, ToJson, FromJson
+
+structure State where
+  now : Time
+  /-- The controller's log; an event's sequence number is its index. -/
+  kel : List Event
+  /-- The sequence number of the establishment event the checkpoint holds. -/
+  checkpoint : Seq
+  /-- The controller acts for Cardano (R4) or never does (R7). -/
+  willing : Bool
+  /-- The witnesses answer outsiders (R7). Off chain, and it can change. -/
+  witnessesPublic : Bool
+  /-- The length of the prefix the controller's agent serves to outsiders. -/
+  served : Nat
+  leaked : List Key
+  compromised : List Witness
+  replies : List Held
+  tokens : List Token
+  accepted : List Acceptance
+  deriving Repr, DecidableEq, ToJson, FromJson
+
+/-- Every named way a step is refused. -/
+inductive Refusal where
+  | unwillingController
+  | saidReused
+  | notPreRotated
+  | servedBeyondLog
+  | keyNotInLog
+  | notOwnWitness
+  | privateWitnesses
+  | witnessNotCompromised
+  | notLaterEstablishment
+  | withheld
+  | expiredValidity
+  | noReplies
+  | replyNotHeld
+  | duplicateWitness
+  | unlistedWitness
+  | disagreeingReplies
+  | notCheckpointState
+  | futureDated
+  | noToken
+  | cannotSign
+  | notCheckpointKey
+  | noAttestation
+  | notMinted
+  | notLatestEvent
+  | tooFewWitnesses
+  | tooOld
+  | beyondLog
+  | beforeCheckpoint
+  | signedByLaterKeys
+  | notAnchored
+  deriving Repr, DecidableEq, ToJson, FromJson
+
+inductive Action where
+  /-- Time passes. -/
+  | tick (by_ : Time)
+  /-- The controller rotates, off chain (R1). The new key is the pre-rotated
+  next key. The event takes the clock to a new instant. -/
+  | rotate (said : Digest) (next : Key) (witnesses : List Witness)
+  /-- The controller anchors seals in an interaction event, off chain (R6).
+  The event takes the clock to a new instant. -/
+  | interact (said : Digest) (seals : List Seal)
+  /-- The controller's agent serves the first `upTo` events to outsiders (R7). -/
+  | serve (upTo : Nat)
+  /-- The witnesses become public or private (R7). -/
+  | setPublic (pub : Bool)
+  /-- A controller key of the log reaches the attacker (R1). -/
+  | leak (key : Key)
+  /-- A witness key reaches the attacker. -/
+  | compromise (w : Witness)
+  /-- `party` obtains `w`'s dated key-state reply (R3, R4, R7). -/
+  | query (party : Party) (w : Witness)
+  /-- The attacker signs any reply with a witness key it holds. -/
+  | forge (w : Witness) (dt : Time) (facts : Facts)
+  /-- `party` advances the checkpoint to a later establishment event (#718). -/
+  | advance (party : Party) (to : Seq)
+  /-- `party` mints an attestation from replies it holds, in a transaction
+  whose upper validity bound is `upper` (R3). -/
+  | mint (party : Party) (upper : Time) (replies : List Reply)
+  /-- The holder burns a token (R3). -/
+  | burn (party : Party) (a : Attestation)
+  /-- A spend against consumer `c`, signed by `signer`, submitted by `party`
+  in a transaction with upper bound `upper`, with an attestation read by
+  reference (R5.1). -/
+  | spend (c : Consumer) (party : Party) (signer : Key) (upper : Time) (a : Option Attestation)
+  /-- `party` presents the log up to `view` to consumer `c`, which answers
+  `query` (R5.2). -/
+  | consume (c : Consumer) (party : Party) (view : Seq) (query : Query) (upper : Time)
+      (a : Option Attestation)
+  deriving Repr, DecidableEq, ToJson, FromJson
+
+/-! ## Reading the log -/
+
+def Event.keyState? (e : Event) : Option KeyState :=
+  match e.body with
+  | .establishment ks => some ks
+  | .interaction _ => none
+
+def Event.seals (e : Event) : List Seal :=
+  match e.body with
+  | .establishment _ => []
+  | .interaction ss => ss
+
+/-- The latest establishment event of a log, with its sequence number. -/
+def latestEstablishment (log : List Event) : Option (Seq × KeyState) :=
+  log.zipIdx.foldl (fun acc (e, i) => match e.keyState? with
+    | some ks => some (i, ks)
+    | none => acc) none
+
+/-- The key state installed by the event at `i`, if it is an establishment event. -/
+def stateAt (log : List Event) (i : Seq) : Option KeyState :=
+  log[i]?.bind Event.keyState?
+
+/-- The log as it stood at time `τ`. -/
+def logAsOf (log : List Event) (τ : Time) : List Event :=
+  log.takeWhile (·.madeAt ≤ τ)
+
+/-- The current key of the log. -/
+def currentKey (log : List Event) : Option Key :=
+  (latestEstablishment log).map (·.2.key)
+
+/-- The current key of the log as it stood at `τ`. -/
+def keyAt (log : List Event) (τ : Time) : Option Key :=
+  currentKey (logAsOf log τ)
+
+/-- The facts an honest witness reports about a log. -/
+def factsOf (log : List Event) : Option Facts := do
+  let last ← log.getLast?
+  let (ee, ks) ← latestEstablishment log
+  pure { s := log.length - 1, d := last.said, ee, k := ks.key, n := ks.next, b := ks.witnesses }
+
+def anchors (log : List Event) : List Seal :=
+  log.flatMap Event.seals
+
+def Query.holds : Query → List Event → Bool
+  | .delegated c, log => (anchors log).contains (.delegate c)
+  | .valid cr, log => (anchors log).contains (.issue cr) && !(anchors log).contains (.revoke cr)
+
+/-- An establishment event lies strictly after `cp` and at or before `view`. -/
+def laterEstablishment (log : List Event) (cp view : Seq) : Bool :=
+  (List.range (view + 1)).any fun i => cp < i && (stateAt log i).isSome
+
+def State.checkpointState (s : State) : Option KeyState := stateAt s.kel s.checkpoint
+
+/-- How many witnesses of the key state at `cp` the attacker holds. -/
+def compromisedListed (s : State) (cp : Seq) : Nat :=
+  match stateAt s.kel cp with
+  | some ks => ks.witnesses.eraseDups.countP (s.compromised.contains ·)
+  | none => 0
+
+/-- Whether `party` can obtain the log up to `upTo` (exclusive): the willing
+controller has its own log; a third party reads the witnesses while they are
+public and otherwise only what the controller's agent serves (R7). -/
+def obtains (s : State) (p : Party) (upTo : Nat) : Bool :=
+  match p with
+  | .controller => s.willing
+  | _ => s.witnessesPublic || upTo ≤ s.served
+
+/-- Who can sign with `k`: the willing controller with its current key, the
+attacker with a leaked key. -/
+def canSign (s : State) (p : Party) (k : Key) : Bool :=
+  match p with
+  | .controller => s.willing && currentKey s.kel == some k
+  | .hunter => false
+  | .attacker => s.leaked.contains k
+
+/-- The attestation names the checkpoint's establishment event. -/
+def Attestation.namesState (a : Attestation) (cp : Seq) (ks : KeyState) : Bool :=
+  a.ee == cp && a.k == ks.key && a.n == ks.next
+
+/-- The attestation names the event at `view` as the latest of any kind. -/
+def Attestation.namesLatest (a : Attestation) (log : List Event) (view : Seq) : Bool :=
+  a.s == view && (log[view]?.map (·.said)) == some a.d
+
+def oldest (r : Reply) (rs : List Reply) : Time :=
+  rs.foldl (fun m x => min m x.dt) r.dt
+
+def acts (s : State) (p : Party) : Except Refusal Unit :=
+  if p == .controller && !s.willing then throw .unwillingController else pure ()
+
+/-- The consumer's freshness check, shared by both ways of consuming. -/
+def fresh (s : State) (c : Consumer) (upper : Time) (a : Option Attestation)
+    (latest : Attestation → Bool) : Except Refusal Unit :=
+  match c.requirement with
+  | none => pure ()
+  | some r => do
+    let some att := a | throw .noAttestation
+    unless s.tokens.any (·.attestation == att) do throw .notMinted
+    let some ks := s.checkpointState | throw .notCheckpointState
+    unless att.namesState s.checkpoint ks do throw .notCheckpointState
+    unless latest att do throw .notLatestEvent
+    unless r.minCount ≤ att.count do throw .tooFewWitnesses
+    unless upper ≤ att.attestedAt + r.maxAge do throw .tooOld
+
+/-! ## The machine -/
+
+def append (s : State) (said : Digest) (body : Body) : Except Refusal State := do
+  if s.kel.any (·.said == said) then throw .saidReused
+  let t := s.now + 1
+  pure { s with now := t, kel := s.kel ++ [⟨said, t, body⟩] }
+
+def step (s : State) : Action → Except Refusal State
+  | .tick by_ => pure { s with now := s.now + by_ }
+  | .rotate said next witnesses => do
+    let some (_, ks) := latestEstablishment s.kel | throw .notPreRotated
+    append s said (.establishment ⟨ks.next, next, witnesses⟩)
+  | .interact said seals => append s said (.interaction seals)
+  | .serve upTo => do
+    unless upTo ≤ s.kel.length do throw .servedBeyondLog
+    pure { s with served := upTo }
+  | .setPublic pub => pure { s with witnessesPublic := pub }
+  | .leak key => do
+    unless s.kel.any (fun e => (e.keyState?.map (·.key)) == some key) do throw .keyNotInLog
+    pure { s with leaked := s.leaked ++ [key] }
+  | .compromise w => pure { s with compromised := s.compromised ++ [w] }
+  | .query p w => do
+    acts s p
+    let some (_, ks) := latestEstablishment s.kel | throw .notOwnWitness
+    unless ks.witnesses.contains w do throw .notOwnWitness
+    unless p == .controller || s.witnessesPublic do throw .privateWitnesses
+    let some facts := factsOf s.kel | throw .notOwnWitness
+    pure { s with replies := s.replies ++ [⟨p, ⟨w, s.now, facts⟩⟩] }
+  | .forge w dt facts => do
+    unless s.compromised.contains w do throw .witnessNotCompromised
+    pure { s with replies := s.replies ++ [⟨.attacker, ⟨w, dt, facts⟩⟩] }
+  | .advance p to => do
+    acts s p
+    unless s.checkpoint < to && (stateAt s.kel to).isSome do throw .notLaterEstablishment
+    unless obtains s p (to + 1) do throw .withheld
+    pure { s with checkpoint := to }
+  | .mint p upper rs => do
+    acts s p
+    unless s.now ≤ upper do throw .expiredValidity
+    let r :: rest := rs | throw .noReplies
+    unless rs.all (fun x => s.replies.contains ⟨p, x⟩) do throw .replyNotHeld
+    unless (rs.map (·.witness)).Nodup do throw .duplicateWitness
+    let some ks := s.checkpointState | throw .notCheckpointState
+    unless rs.all (fun x => ks.witnesses.contains x.witness) do throw .unlistedWitness
+    unless rs.all (fun x => x.facts == r.facts) do throw .disagreeingReplies
+    let f := r.facts
+    unless f.ee == s.checkpoint && f.k == ks.key && f.n == ks.next do throw .notCheckpointState
+    unless rs.all (fun x => x.dt ≤ upper) do throw .futureDated
+    let att : Attestation := ⟨f.s, f.d, f.ee, f.k, f.n, oldest r rest, rs.length⟩
+    pure { s with tokens := s.tokens ++ [⟨att, p⟩] }
+  | .burn p a => do
+    acts s p
+    unless s.tokens.contains ⟨a, p⟩ do throw .noToken
+    pure { s with tokens := s.tokens.erase ⟨a, p⟩ }
+  | .spend c p signer upper a => do
+    unless s.now ≤ upper do throw .expiredValidity
+    unless canSign s p signer do throw .cannotSign
+    let some ks := s.checkpointState | throw .notCheckpointKey
+    unless ks.key == signer do throw .notCheckpointKey
+    fresh s c upper a (fun _ => true)
+    pure { s with accepted := s.accepted ++
+      [⟨c, .keys p signer, s.now, upper, s.checkpoint, a⟩] }
+  | .consume c p view q upper a => do
+    acts s p
+    unless s.now ≤ upper do throw .expiredValidity
+    unless view < s.kel.length do throw .beyondLog
+    unless s.checkpoint ≤ view do throw .beforeCheckpoint
+    if laterEstablishment s.kel s.checkpoint view then throw .signedByLaterKeys
+    unless obtains s p (view + 1) do throw .withheld
+    unless q.holds (s.kel.take (view + 1)) do throw .notAnchored
+    fresh s c upper a (fun att => match c.comparison with
+      | .establishment => true
+      | .latestEvent => att.namesLatest s.kel view)
+    pure { s with accepted := s.accepted ++
+      [⟨c, .anchor p view q, s.now, upper, s.checkpoint, a⟩] }
+
+/-- A registered checkpoint at the controller's inception (made at time 0),
+published to outsiders. -/
+def initial (said : Digest) (inception : KeyState) (willing witnessesPublic : Bool) : State where
+  now := 0
+  kel := [⟨said, 0, .establishment inception⟩]
+  checkpoint := 0
+  willing
+  witnessesPublic
+  served := 1
+  leaked := []
+  compromised := []
+  replies := []
+  tokens := []
+  accepted := []
+
+/-- The states reachable from a registration through accepted steps. -/
+inductive Reach : State → Prop
+  | initial (said : Digest) (inception : KeyState) (willing witnessesPublic : Bool) :
+      Reach (initial said inception willing witnessesPublic)
+  | step {s s' : State} (a : Action) : Reach s → step s a = .ok s' → Reach s'
+
+/-- Accepted steps from one state to another. -/
+inductive Steps : State → State → Prop
+  | refl (s : State) : Steps s s
+  | tail {s t u : State} (a : Action) : Steps s t → step t a = .ok u → Steps s u
+
+/-- Replay a trace from a state. -/
+def replay (s : State) : List Action → Except Refusal State
+  | [] => pure s
+  | a :: rest => do replay (← step s a) rest
+
+end CardanoKeri.Freshness

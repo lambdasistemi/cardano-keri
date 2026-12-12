@@ -567,10 +567,859 @@ const REFUSAL_WORDS = {
 const explain = r => { const base = String(r).split('/')[0]; return REFUSAL_WORDS[base] || String(r); };
 /* @@CORE:words:END@@ */
 
+/* @@CORE:theorems@@ */
+/* ---- the consumers the stories name (Scenarios.lean) -------------------- */
+const lenient = { id: 1, requirement: null, comparison: 'latestEvent' };
+const strict = { id: 2, requirement: { minCount: 2, maxAge: 3 }, comparison: 'establishment' };
+const patient = { id: 3, requirement: { minCount: 2, maxAge: 10 }, comparison: 'establishment' };
+const anchorLatest = { id: 4, requirement: { minCount: 2, maxAge: 5 }, comparison: 'latestEvent' };
+const anchorEstablishment = { id: 5, requirement: { minCount: 2, maxAge: 5 }, comparison: 'establishment' };
+const fourWitnesses = { id: 6, requirement: { minCount: 4, maxAge: 10 }, comparison: 'establishment' };
+const fiveWitnesses = { id: 7, requirement: { minCount: 5, maxAge: 10 }, comparison: 'establishment' };
+const CONSUMERS = [lenient, strict, patient, anchorLatest, anchorEstablishment, fourWitnesses, fiveWitnesses];
+const CONSUMER_WORDS = { 1: 'requires no freshness', 2: '2 witnesses, at most 3 old', 3: '2 witnesses, at most 10 old',
+  4: '2 witnesses, at most 5 old, compares the latest event', 5: '2 witnesses, at most 5 old, compares the establishment event only',
+  6: '4 witnesses, at most 10 old', 7: '5 witnesses, at most 10 old' };
+
+/* ---- helpers shared by the rows ---------------------------------------- */
+const Acts = (s, p) => p !== 'controller' || s.willing;
+const refusedAt = (s, a) => !step(s, a).ok;
+const acceptsAt = (s, a) => step(s, a).ok;
+const NA = { x: false, h: true };
+const keysIn = s => eraseDups([...s.kel.flatMap(e => { const k = keyStateOf(e); return k ? [k.key, k.next] : []; }), 99]);
+const witnessesIn = s => eraseDups([...s.kel.flatMap(e => [...((keyStateOf(e) || { witnesses: [] }).witnesses), ...receiptors(e)]), 99]);
+const attsIn = s => s.tokens.map(t => t.attestation);
+// the attestations a battery presents: none, every token's, and one naming a later establishment event
+const attBattery = s => [null, ...attsIn(s).slice(0, 2), { s: 0, d: 0, ee: s.checkpoint + 1, k: 0, n: 0, attestedAt: s.now, count: 9 },
+  ...attsIn(s).slice(0, 1).map(a => ({ ...a, ee: a.ee + 1 }))];
+function spendBattery(s, consumers) {
+  const out = [];
+  for (const c of consumers) for (const p of PARTIES) for (const k of keysIn(s).slice(0, 4)) for (const u of [s.now + 1, s.now + 40]) for (const a of attBattery(s))
+    out.push({ spend: { c, party: p, signer: k, upper: u, a } });
+  return out;
+}
+function consumeBattery(s, consumers) {
+  const out = [];
+  const qs = [{ valid: { credential: 7 } }, { delegated: { child: 9 } }];
+  for (const c of consumers) for (const p of ['controller', 'hunter']) for (let v = 0; v < Math.min(s.kel.length + 1, 6); v++) for (const q of qs) for (const u of [s.now + 1, s.now + 40]) for (const a of attBattery(s).slice(0, 3))
+    out.push({ consume: { c, party: p, view: v, query: q, upper: u, a } });
+  return out;
+}
+const reassign = (s, p) => ({ ...s, tokens: s.tokens.map(t => ({ ...t, holder: p })) });
+const slashOfState = (p, s) => slashOf(p, s.claim);
+
+/* ---- the theorem rows: one per declaration of Goals.lean ---------------- */
+// A row is evaluated at one step of a run: ctx = { b: state before, a: action, r: result {ok, state|reason}, s: state after
+// (the state before when the step is refused), run: {states, steps}, i: step index, deep: batteries and witnesses }.
+// It returns { x: the antecedent held non-vacuously, h: the consequent holds, n: a note }.
+const TH = [];
+const T = (name, kind, rulings, row, witness) => TH.push({ name, kind, rulings, row, witness: witness || null });
+const kindOfA = a => ctorOf(a)[0];
+const withKind = (kind, f) => c => (kindOfA(c.a) === kind ? f(c, ctorOf(c.a)[1]) : NA);
+
+// ---- 1. the evidence
+function honestReply(s, rep) {
+  const w = rep.witness;
+  for (let n = 1; n <= s.kel.length; n++) {
+    const f = factsOf(s.kel.slice(0, n));
+    if (!f || !eq(f, rep.facts)) continue;
+    if (!s.kel[n - 1].receipts.some(([x, t]) => x === w && t < rep.dt)) continue;
+    if (s.kel.some((ev, i) => ev.receipts.some(([x, t]) => x === w && t < rep.dt) && !(i < n))) continue;
+    if (rep.dt <= s.now) return true;
+  }
+  return false;
+}
+T('held_reply_honest_or_forged', 'invariant', 'R3, R10', c => {
+  if (!c.s.replies.length) return NA;
+  const bad = c.s.replies.filter(h => !(honestReply(c.s, h.reply) || c.s.compromised.includes(h.reply.witness)));
+  return { x: c.s.replies.length > c.b.replies.length, h: !bad.length, n: bad.length ? 'a reply neither honest nor from a compromised witness' : '' };
+});
+function mintedBacked(s, t) {
+  const a = t.attestation, ks = stateAt(s.kel, a.ee);
+  if (!ks || ks.key !== a.k || ks.next !== a.n) return false;
+  const cands = s.replies.filter(h => h.holder === t.holder && ks.witnesses.includes(h.reply.witness) && h.reply.facts.s === a.s && h.reply.facts.d === a.d &&
+    h.reply.facts.ee === a.ee && h.reply.facts.k === a.k && h.reply.facts.n === a.n && eq(h.reply.facts.b, ks.witnesses) && h.reply.facts.bt === ks.threshold &&
+    a.attestedAt <= h.reply.dt).map(h => h.reply);
+  const ws = eraseDups(cands.map(r => r.witness));
+  return 0 < a.count && a.count <= ws.length && cands.some(r => r.dt === a.attestedAt);
+}
+T('minted_attestation_witnessed', 'invariant', 'R3, R9', c => {
+  if (!c.s.tokens.length) return NA;
+  const bad = c.s.tokens.filter(t => !mintedBacked(c.s, t));
+  return { x: c.s.tokens.length > c.b.tokens.length, h: !bad.length };
+});
+T('mint_dates_bounded', 'step', 'R3', withKind('mint', (c, d) => {
+  if (!c.r.ok) return NA;
+  const s = c.b, s2 = c.s, t = s2.tokens[s2.tokens.length - 1];
+  const h = s.now + 1 <= d.upper && eq(s2, { ...s, now: s.now + 1, tokens: [...s.tokens, t] }) && t.holder === d.party &&
+    t.attestation.count === d.replies.length && d.replies.every(r => r.dt <= d.upper && t.attestation.attestedAt <= r.dt) &&
+    d.replies.some(r => r.dt === t.attestation.attestedAt);
+  return { x: true, h };
+}));
+
+// ---- 2. consuming as keys
+const lo = (acc, r) => monus(acc.upper, r.maxAge);
+// the times tau in [lo, hi] at which the log can differ: lo and every event instant in (lo, hi]
+const instants = (s, lo_, hi) => eraseDups([lo_, ...s.kel.map(e => e.madeAt).filter(m => m > lo_ && m <= hi)]).filter(t => t <= hi);
+T('fresh_spend_signer_was_current', 'invariant', 'R1, R2, R5.1, R10, R11, XIV', c => {
+  let x = false, h = true;
+  const fresh_ = c.s.accepted.slice(c.b.accepted.length);
+  for (const acc of c.s.accepted) {
+    const [uk, ud] = ctorOf(acc.use), r = acc.consumer.requirement;
+    if (uk !== 'keys' || !r) continue;
+    const listed = listedAt(c.s, acc.checkpoint);
+    if (!(monus(listed.length, outgoingQuorum(c.s.faultBound, listed.length)) + compromisedListed(c.s, acc.checkpoint) < r.minCount)) continue;
+    if (fresh_.includes(acc)) x = true;
+    const l = lo(acc, r);
+    const cur = instants(c.s, l, acc.time).some(t => keyAt(c.s.kel, t) === ud.signer);
+    const i = nextEstablishment(c.s.kel, acc.checkpoint);
+    const sus = i !== null && c.s.kel[i].madeAt <= l && !jointBy(c.s.kel, c.s.faultBound, i, l);
+    if (!(cur || sus)) h = false;
+  }
+  return { x, h };
+});
+T('joint_rotation_lag_bounded', 'invariant', 'R10, R11, XIV', c => {
+  let x = false, h = true;
+  const times = eraseDups([0, c.s.now + 3, ...c.s.kel.flatMap(e => [e.madeAt, ...e.receipts.map(r => r[1])])]);
+  c.s.kel.forEach((e, cp) => {
+    if (!keyStateOf(e)) return;
+    const i = nextEstablishment(c.s.kel, cp);
+    if (i === null) return;
+    for (const t of times) {
+      if (!jointBy(c.s.kel, c.s.faultBound, i, t)) continue;
+      x = true;
+      const listed = listedAt(c.s, cp);
+      if (!(behindBy(c.s, cp, i, t) <= monus(listed.length, outgoingQuorum(c.s.faultBound, listed.length)))) h = false;
+    }
+  });
+  return { x, h };
+});
+const sameConsumer = (a, b) => eq(a, b);
+function laggingWitness(s) {
+  for (const acc of s.accepted) {
+    const [uk, ud] = ctorOf(acc.use);
+    if (uk !== 'keys' || ud.party !== 'attacker' || !sameConsumer(acc.consumer, fourWitnesses) || !acc.attestation) continue;
+    const k = ud.signer, a = acc.attestation, i = nextEstablishment(s.kel, acc.checkpoint);
+    if (keyAt(s.kel, acc.time) === k || compromisedListed(s, acc.checkpoint) !== 0 || i === null) continue;
+    const ks = stateAt(s.kel, i), ks0 = stateAt(s.kel, acc.checkpoint);
+    if (!(s.kel[i].madeAt < a.attestedAt && behind(s, acc.checkpoint, i) === 4 && ks && ks0 && eq(ks.witnesses, ks0.witnesses) &&
+      ks0.witnesses.length === 12 && ks0.threshold === 8 && ks.threshold === 8)) continue;
+    const r = step(s, { spend: { c: fiveWitnesses, party: 'attacker', signer: k, upper: acc.upper, a } });
+    if (!r.ok && r.reason === 'tooFewWitnesses') return true;
+  }
+  return false;
+}
+T('lagging_witnesses_satisfy_a_low_minimum', 'existential', 'R10', c => (c.deep ? { x: laggingWitness(c.s), h: true } : NA), ['four-lagging-witnesses']);
+function replacedRoster(s) {
+  for (const acc of s.accepted) {
+    const [uk, ud] = ctorOf(acc.use), r = acc.consumer.requirement;
+    if (uk !== 'keys' || ud.party !== 'attacker' || !r) continue;
+    const listed = listedAt(s, acc.checkpoint), i = nextEstablishment(s.kel, acc.checkpoint);
+    if (r.minCount !== listed.length || keyAt(s.kel, acc.time) === ud.signer || compromisedListed(s, acc.checkpoint) !== 0 || i === null) continue;
+    const ks = stateAt(s.kel, i);
+    if (ks && listed.every(w => !ks.witnesses.includes(w)) && behind(s, acc.checkpoint, i) === listed.length && !jointAt(s.kel, s.faultBound, i)) return true;
+  }
+  return false;
+}
+T('replaced_roster_satisfies_any_minimum', 'existential', 'R10, R11', c => (c.deep ? { x: replacedRoster(c.s), h: true } : NA), ['rotation-replaces-the-roster']);
+function leakedWithoutFreshness(s) {
+  if (s.willing) return false;
+  for (const acc of s.accepted) {
+    const [uk, ud] = ctorOf(acc.use);
+    if (acc.consumer.requirement !== null || uk !== 'keys' || ud.party !== 'attacker' || keyAt(s.kel, acc.time) === ud.signer) continue;
+    if (attBattery(s).every(a => refusedAt(s, { spend: { c: strict, party: 'attacker', signer: ud.signer, upper: acc.upper, a } }))) return true;
+  }
+  return false;
+}
+T('leaked_key_spends_without_freshness', 'existential', 'R1, R2', c => (c.deep ? { x: leakedWithoutFreshness(c.s), h: true } : NA), ['leaked-old-key-stale-checkpoint']);
+T('unwilling_controller_never_spends', 'invariant', 'R6', c => {
+  if (c.s.willing) return NA;
+  const keys = c.s.accepted.filter(acc => kindOfUse(acc.use) === 'keys');
+  const bad = keys.filter(acc => { const d = ctorOf(acc.use)[1]; return !(d.party === 'attacker' && c.s.leaked.includes(d.signer)); });
+  return { x: keys.length > c.b.accepted.filter(acc => kindOfUse(acc.use) === 'keys').length, h: !bad.length };
+});
+const kindOfUse = u => ctorOf(u)[0];
+
+// ---- 3. one attestation, many consumers
+function twoAges(s) {
+  for (const t of s.tokens) for (const c1 of CONSUMERS) for (const c2 of CONSUMERS) {
+    if (!c1.requirement || !c2.requirement || c1.requirement.minCount !== c2.requirement.minCount || c1.requirement.maxAge === c2.requirement.maxAge) continue;
+    for (const p of PARTIES) for (const k of keysIn(s).slice(0, 3)) for (const u of eraseDups([s.now + 1, t.attestation.attestedAt + c1.requirement.maxAge, t.attestation.attestedAt + c2.requirement.maxAge])) {
+      if (acceptsAt(s, { spend: { c: c1, party: p, signer: k, upper: u, a: t.attestation } })) {
+        const r = step(s, { spend: { c: c2, party: p, signer: k, upper: u, a: t.attestation } });
+        if (!r.ok && r.reason === 'tooOld') return true;
+      }
+    }
+  }
+  return false;
+}
+T('one_attestation_two_maximum_ages', 'existential', 'R3', c => {
+  if (!c.deep) return NA;
+  return { x: c.run.states.slice(0, c.i + 2).some(twoAges), h: true };
+}, ['one-attestation-two-maximum-ages']);
+const keepsAll = (b, s2) => eq(s2.tokens, b.tokens) && eq(s2.kel, b.kel) && s2.checkpoint === b.checkpoint && s2.now === b.now + 1;
+T('spend_keeps_tokens', 'step', 'R3', withKind('spend', c => (c.r.ok ? { x: true, h: keepsAll(c.b, c.s) } : NA)));
+T('consume_keeps_tokens', 'step', 'R3', withKind('consume', c => (c.r.ok ? { x: true, h: keepsAll(c.b, c.s) } : NA)));
+const holderVariants = s => [reassign(s, 'controller'), reassign(s, 'hunter'), reassign(s, 'attacker')];
+T('spend_ignores_holder', 'universal', 'R3', withKind('spend', c => {
+  if (!c.b.tokens.length) return NA;
+  return { x: true, h: holderVariants(c.b).every(v => step(v, c.a).ok === c.r.ok) };
+}));
+T('consume_ignores_holder', 'universal', 'R3', withKind('consume', c => {
+  if (!c.b.tokens.length) return NA;
+  return { x: true, h: holderVariants(c.b).every(v => step(v, c.a).ok === c.r.ok) };
+}));
+T('advance_moves_checkpoint', 'step', 'R3, #718', withKind('advance', (c, d) => {
+  if (!c.r.ok) return NA;
+  const b = c.b;
+  return { x: true, h: b.checkpoint < d.to && eq(c.s, { ...b, now: b.now + 1, checkpoint: d.to, claim: null, stakeHeld: 0, slashed: [...b.slashed, ...slashOf(d.party, b.claim)] }) };
+}));
+const mismatched = (kind, name) => T(name, 'universal', 'R3', c => {
+  const [k, d] = ctorOf(c.a);
+  const probe = kind === 'spend'
+    ? spendBattery(c.b, [strict, patient]).filter(x => x.spend.a && x.spend.a.ee !== c.b.checkpoint)
+    : consumeBattery(c.b, [strict, anchorLatest]).filter(x => x.consume.a && x.consume.a.ee !== c.b.checkpoint);
+  const x = k === kind && d.c.requirement !== null && d.a !== null && d.a.ee !== c.b.checkpoint;
+  const h = (!x || !c.r.ok) && (c.deep ? probe.every(a => refusedAt(c.b, a)) : true);
+  return x || (c.deep && probe.length) ? { x, h } : NA;
+});
+mismatched('spend', 'mismatched_attestation_refused_by_spend');
+mismatched('consume', 'mismatched_attestation_refused_by_consume');
+function stopsMatching(run, i) {
+  const sts = run.states;
+  for (let j = 0; j <= i + 1; j++) for (let m = j; m <= i + 1; m++) {
+    const s = sts[j], s2 = sts[m];
+    if (!(s.checkpoint < s2.checkpoint)) continue;
+    for (const t of s.tokens) {
+      if (!has(s2.tokens, t)) continue;
+      for (const c of CONSUMERS) {
+        if (!c.requirement) continue;
+        let accepted = false;
+        for (const p of PARTIES) for (const k of keysIn(s).slice(0, 3)) for (const u of [s.now + 1, s.now + 40, t.attestation.attestedAt + c.requirement.maxAge]) {
+          if (acceptsAt(s, { spend: { c, party: p, signer: k, upper: u, a: t.attestation } })) accepted = true;
+        }
+        if (!accepted) continue;
+        const all = PARTIES.every(p => keysIn(s2).slice(0, 4).every(k => [s2.now + 1, s2.now + 40].every(u => refusedAt(s2, { spend: { c, party: p, signer: k, upper: u, a: t.attestation } }))));
+        if (all) return true;
+      }
+    }
+  }
+  return false;
+}
+T('attestation_stops_matching_after_advance', 'existential', 'R3, R9', c => (c.deep ? { x: stopsMatching(c.run, c.i), h: true } : NA), ['advance-retires-the-attestation']);
+
+// ---- 4. consuming as anchors
+const newAnchors = (c, kind) => c.s.accepted.slice(c.b.accepted.length).filter(a => kindOfUse(a.use) === kind);
+T('accepted_anchor_holds_on_a_prefix', 'invariant', 'R6', c => {
+  const all = c.s.accepted.filter(a => kindOfUse(a.use) === 'anchor');
+  if (!all.length) return NA;
+  const bad = all.filter(acc => { const d = ctorOf(acc.use)[1]; return !(d.view < c.s.kel.length && acc.checkpoint <= d.view && queryHolds(d.query, c.s.kel.slice(0, d.view + 1))); });
+  return { x: newAnchors(c, 'anchor').length > 0, h: !bad.length };
+});
+const freshAnchorBound = (s, acc, r) => {
+  const d = ctorOf(acc.use)[1];
+  return behindBy(s, acc.checkpoint, d.view + 1, monus(acc.upper, r.maxAge)) + compromisedListed(s, acc.checkpoint) < r.minCount;
+};
+T('fresh_anchor_reads_the_log_within_age', 'invariant', 'R5.2, R7, R10', c => {
+  let x = false, h = true;
+  for (const acc of c.s.accepted) {
+    const r = acc.consumer.requirement;
+    if (kindOfUse(acc.use) !== 'anchor' || !r || acc.consumer.comparison !== 'latestEvent' || !freshAnchorBound(c.s, acc, r)) continue;
+    if (newAnchors(c, 'anchor').includes(acc)) x = true;
+    const d = ctorOf(acc.use)[1], l = lo(acc, r);
+    if (!instants(c.s, l, acc.time).some(t => eq(c.s.kel.slice(0, d.view + 1), logAsOf(c.s.kel, t)))) h = false;
+  }
+  return { x, h };
+});
+T('fresh_anchor_never_misses_an_old_revocation', 'invariant', 'R7', c => {
+  let x = false, h = true;
+  for (const acc of c.s.accepted) {
+    const r = acc.consumer.requirement, [uk, d] = ctorOf(acc.use);
+    if (uk !== 'anchor' || !r || acc.consumer.comparison !== 'latestEvent' || ctorOf(d.query)[0] !== 'valid' || !freshAnchorBound(c.s, acc, r)) continue;
+    if (newAnchors(c, 'anchor').includes(acc)) x = true;
+    const cr = ctorOf(d.query)[1].credential;
+    for (const e of c.s.kel) if (has(sealsOf(e), { revoke: { credential: cr } }) && !(acc.upper < e.madeAt + r.maxAge)) h = false;
+  }
+  return { x, h };
+});
+function establishmentMisses(s) {
+  for (const acc of s.accepted) {
+    const r = acc.consumer.requirement, [uk, d] = ctorOf(acc.use);
+    if (!r || acc.consumer.comparison !== 'establishment' || uk !== 'anchor' || ctorOf(d.query)[0] !== 'valid') continue;
+    const cr = ctorOf(d.query)[1].credential;
+    if (freshAnchorBound(s, acc, r) && s.kel.some(e => has(sealsOf(e), { revoke: { credential: cr } }) && e.madeAt + r.maxAge < acc.upper)) return true;
+  }
+  return false;
+}
+T('establishment_comparison_misses_a_revocation', 'existential', 'R7', c => (c.deep ? { x: establishmentMisses(c.s), h: true } : NA), ['establishment-only-misses-the-revocation']);
+T('stale_checkpoint_starves_a_later_delegation', 'universal', 'R6', c => {
+  const s = c.s;
+  const children = eraseDups(s.kel.flatMap(e => sealsOf(e).filter(z => ctorOf(z)[0] === 'delegate').map(z => ctorOf(z)[1].child)));
+  const starved = children.filter(ch => s.kel.every((e, i) => !has(sealsOf(e), { delegate: { child: ch } }) ||
+    range(i + 1).some(j => s.checkpoint < j && stateAt(s.kel, j))));
+  if (!starved.length) return NA;
+  let h = true;
+  for (const ch of starved) {
+    const probes = [];
+    for (const cs of CONSUMERS) for (const p of ['controller', 'hunter']) for (let v = 0; v < s.kel.length + 1; v++) for (const a of attBattery(s).slice(0, 2))
+      probes.push({ consume: { c: cs, party: p, view: v, query: { delegated: { child: ch } }, upper: s.now + 40, a } });
+    if (!probes.every(a => refusedAt(s, a))) h = false;
+  }
+  return { x: c.deep || kindOfA(c.a) === 'consume', h };
+});
+
+// ---- 5. willing and unwilling, public and private
+T('public_witnesses_let_a_hunter_advance', 'universal', 'R7, #718, XIV', c => {
+  const s = c.b;
+  if (!(s.witnessesPublic && !s.suspended)) return NA;
+  let x = false, h = true;
+  s.kel.forEach((e, to) => {
+    if (!(s.checkpoint < to && keyStateOf(e) && jointlyConfirmed(s.kel, s.faultBound, s.checkpoint, to))) return;
+    x = true;
+    const r = step(s, { advance: { party: 'hunter', to } });
+    if (!(r.ok && eq(r.state, { ...s, now: s.now + 1, checkpoint: to, claim: null, stakeHeld: 0, slashed: [...s.slashed, ...slashOf('hunter', s.claim)] }))) h = false;
+  });
+  return { x, h };
+});
+T('public_witnesses_answer_a_hunter', 'universal', 'R7, R10', c => {
+  const s = c.b;
+  if (!s.witnessesPublic) return NA;
+  let x = false, h = true;
+  for (const w of witnessesIn(s)) {
+    if (!(0 < seenBy(s.seen, w))) continue;
+    x = true;
+    const f = factsOf(s.kel.slice(0, seenBy(s.seen, w)));
+    const r = step(s, { query: { party: 'hunter', w } });
+    if (!(f && r.ok && eq(r.state, { ...s, now: s.now + 1, replies: [...s.replies, { holder: 'hunter', reply: { witness: w, dt: s.now + 1, facts: f } }] }))) h = false;
+  }
+  return { x, h };
+});
+T('private_witnesses_answer_no_third_party', 'universal', 'R7', c => {
+  const s = c.b;
+  if (s.witnessesPublic) return NA;
+  return { x: true, h: ['hunter', 'attacker'].every(p => witnessesIn(s).every(w => refusedAt(s, { query: { party: p, w } }))) };
+});
+T('unwilling_controller_queries_nothing', 'universal', 'R7', c => {
+  const s = c.b;
+  if (s.willing) return NA;
+  return { x: true, h: witnessesIn(s).every(w => refusedAt(s, { query: { party: 'controller', w } })) };
+});
+T('fresh_acceptance_needs_a_token', 'step', 'R3, R7', c => {
+  const [k, d] = ctorOf(c.a);
+  if (!(k === 'spend' || k === 'consume') || !c.r.ok || d.c.requirement === null) return NA;
+  return { x: true, h: d.a !== null && c.b.tokens.some(t => eq(t.attestation, d.a)) };
+});
+function dragWitness(s) {
+  if (s.willing || s.witnessesPublic) return null;
+  for (const acc of s.accepted) {
+    const [uk, d] = ctorOf(acc.use);
+    if (acc.consumer.requirement !== null || uk !== 'anchor' || ctorOf(d.query)[0] !== 'valid') continue;
+    const cr = ctorOf(d.query)[1].credential;
+    for (const e of s.kel) {
+      if (!has(sealsOf(e), { revoke: { credential: cr } })) continue;
+      let allPrivate = true;
+      for (const t of eraseDups([e.madeAt, acc.time, ...s.publicity.map(p => p[0]).filter(t => t >= e.madeAt && t <= acc.time)])) if (publicAt(s, t)) allPrivate = false;
+      if (allPrivate) return acc.time - e.madeAt;
+    }
+  }
+  return null;
+}
+T('private_witnesses_drag_without_bound', 'existential', 'R7', c => {
+  if (!c.deep) return NA;
+  const d = dragWitness(c.s);
+  return { x: d !== null, h: true, n: d === null ? '' : 'drag ' + d };
+}, ['private-witnesses-unbounded-drag']);
+function attestsPrivately(s) {
+  if (!s.willing) return null;
+  const l = latestEstablishment(s.kel);
+  const ws = upToDate(s);
+  if (!(l && l[0] === s.checkpoint && ws.length)) return null;
+  let cur = s;
+  for (const w of ws) { const r = step(cur, { query: { party: 'controller', w } }); if (!r.ok) return { ok: false, why: 'the controller\'s query was refused: ' + r.reason }; cur = r.state; }
+  const held = cur.replies.slice(cur.replies.length - ws.length).map(h => h.reply);
+  const sm = cur, u = sm.now + 1;
+  const r = step(sm, { mint: { party: 'controller', upper: u, replies: held } });
+  if (!r.ok) return { ok: false, why: 'the mint was refused: ' + r.reason };
+  const att = attestationOf(held[0], held.slice(1));
+  const ok = sm.witnessesPublic === s.witnessesPublic && eq(sm.publicity, s.publicity) && sm.checkpoint === s.checkpoint &&
+    eq(held.map(x => x.witness), ws) && held.every(x => has(sm.replies, { holder: 'controller', reply: x }) && eq(x.facts, held[0].facts)) &&
+    held[0].facts.ee === s.checkpoint && held[0].dt === s.now + 1 && eq(r.state.tokens, [...sm.tokens, { attestation: att, holder: 'controller' }]) &&
+    att.count === ws.length && att.attestedAt === s.now + 1;
+  return { ok, why: ok ? '' : 'the minted attestation is not the one computed from the list received' };
+}
+T('willing_controller_attests_privately', 'progress', 'R4', c => {
+  const w = attestsPrivately(c.b);
+  return w === null ? NA : { x: true, h: w.ok, n: w.why };
+});
+T('current_roster_has_enough_up_to_date', 'invariant', 'R4, R10', c => {
+  const l = latestEstablishment(c.s.kel);
+  if (!l) return NA;
+  return { x: true, h: l[1].threshold <= upToDate(c.s).length };
+});
+
+// ---- 5b. the suspension
+const refusedAll = (s, probes) => probes.every(a => refusedAt(s, a));
+const spendProbes = s => spendBattery(s, [lenient, strict, fourWitnesses]);
+const consumeProbes = s => consumeBattery(s, [lenient, anchorLatest]);
+T('no_spend_while_suspended', 'universal', 'R11, R16', c => (c.b.suspended ? { x: true, h: refusedAll(c.b, spendProbes(c.b).slice(0, c.deep ? 400 : 40)) } : NA));
+T('no_anchor_while_suspended', 'universal', 'R11, R16', c => (c.b.suspended ? { x: true, h: refusedAll(c.b, consumeProbes(c.b).slice(0, c.deep ? 400 : 40)) } : NA));
+T('no_advance_while_suspended', 'universal', 'R15', c => (c.b.suspended ? { x: true, h: PARTIES.every(p => range(c.b.kel.length + 1).every(to => refusedAt(c.b, { advance: { party: p, to } }))) } : NA));
+T('suspension_lifted_only_by_quorum_receipts', 'step', 'R15, XIV', c => {
+  if (!(c.b.suspended && c.r.ok && !c.s.suspended)) return NA;
+  const [k, d] = ctorOf(c.a), i = c.b.settled;
+  return { x: true, h: k === 'lift' && i !== null && jointAt(c.b.kel, c.b.faultBound, i) && c.s.checkpoint === i };
+});
+T('late_receipts_lift_a_suspension', 'existential', 'R15, XIV', c => {
+  if (!c.deep) return NA;
+  const sts = c.run.states;
+  let x = false;
+  for (let j = 0; j <= c.i + 1; j++) for (let m = j; m <= c.i + 1; m++) {
+    const s = sts[j], s2 = sts[m];
+    if (s.suspended && s.settled !== null && !jointAt(s.kel, s.faultBound, s.settled) && !s2.suspended && s2.checkpoint === s.settled) x = true;
+  }
+  return { x, h: true };
+}, ['late-receipts-lift-the-suspension']);
+T('stake_held_while_claimed', 'invariant', 'R18', c => ({ x: !!c.s.claim, h: c.s.stakeHeld === (c.s.claim ? c.s.claim.bond : 0) }));
+T('settlement_pays_the_freeze_bond', 'step', 'R16, R17, R18', withKind('settle', c => {
+  if (!c.r.ok) return NA;
+  const b = c.b, cl = b.claim;
+  return { x: true, h: !!cl && cl.openedAt + b.window <= b.now + 1 && eq(c.s, { ...b, now: b.now + 1, claim: null, stakeHeld: 0, suspended: true, settled: cl.rotation, bondHeld: false,
+    payouts: [...b.payouts, [cl.suspender, b.freezeBond + cl.bond]] }) };
+}));
+T('settlement_enabled', 'universal', 'R12', c => {
+  const b = c.b, cl = b.claim;
+  if (!cl || !(cl.openedAt + b.window <= b.now + 1)) return NA;
+  return { x: true, h: PARTIES.filter(p => Acts(b, p)).every(p => acceptsAt(b, { settle: { party: p } })) };
+});
+T('lifting_follows_the_rotation', 'universal', 'R15, R17', c => {
+  const b = c.b, i = b.settled;
+  if (!b.suspended || i === null || !jointAt(b.kel, b.faultBound, i)) return NA;
+  const ps = PARTIES.filter(p => Acts(b, p) && obtains(b, p, i + 1));
+  if (!ps.length) return NA;
+  return { x: true, h: ps.every(p => { const r = step(b, { lift: { party: p } });
+    return r.ok && eq(r.state, { ...b, now: b.now + 1, checkpoint: i, suspended: false, settled: null, bondHeld: true, reposts: [...b.reposts, [p, b.freezeBond]] }); }) };
+});
+T('no_spend_while_claimed', 'universal', 'R13', c => (c.b.claim ? { x: true, h: refusedAll(c.b, spendProbes(c.b).slice(0, c.deep ? 400 : 40)) } : NA));
+T('claim_ends_past_the_rotation_or_suspended', 'invariant', 'R13', c => {
+  const sts = c.run.states, s2 = c.s;
+  let x = false, h = true;
+  for (let j = 0; j <= c.i; j++) {
+    const cl = sts[j].claim;
+    if (!cl) continue;
+    x = true;
+    if (!(eq(s2.claim, cl) || (s2.suspended && s2.settled === cl.rotation) || cl.rotation <= s2.checkpoint)) h = false;
+  }
+  return { x, h };
+});
+T('claim_needs_the_committed_rotation', 'step', 'R11, R12, R18', withKind('suspend', (c, d) => {
+  if (!c.r.ok) return NA;
+  const b = c.b, i = d.rotation, ks = checkpointState(b), k2 = stateAt(b.kel, i);
+  return { x: true, h: nextEstablishment(b.kel, b.checkpoint) === i && !!ks && !!k2 && k2.key === ks.next && obtains(b, d.party, i + 1) &&
+    eq(c.s, { ...b, now: b.now + 1, claim: { suspender: d.party, rotation: i, openedAt: b.now + 1, bond: b.bond }, stakeHeld: b.bond }) };
+}));
+T('open_claim_names_the_committed_rotation', 'invariant', 'R19', c => {
+  const cl = c.s.claim;
+  if (!cl) return NA;
+  const ks = checkpointState(c.s), k2 = stateAt(c.s.kel, cl.rotation);
+  return { x: !c.b.claim, h: nextEstablishment(c.s.kel, c.s.checkpoint) === cl.rotation && !!ks && !!k2 && k2.key === ks.next };
+});
+T('refuted_claim_never_settles', 'invariant', 'R19', c => {
+  let x = false, h = true;
+  for (let j = 0; j <= c.i; j++) {
+    const st = c.run.steps[j];
+    if (kindOfA(st.a) !== 'refute' || !st.r.ok) continue;
+    x = true;
+    if (c.s.settled === ctorOf(st.a)[1].rotation) h = false;
+  }
+  return { x, h };
+});
+T('advanced_claim_never_settles', 'invariant', 'R19, A-003', c => {
+  let x = false, h = true;
+  for (let j = 0; j <= c.i; j++) {
+    const st = c.run.steps[j];
+    if (kindOfA(st.a) !== 'advance' || !st.r.ok || !st.b.claim) continue;
+    x = true;
+    if (c.s.settled === st.b.claim.rotation) h = false;
+  }
+  return { x, h };
+});
+T('suspension_only_by_settlement', 'step', 'R12', c => {
+  if (!(c.r.ok && !c.b.suspended && c.s.suspended)) return NA;
+  const cl = c.b.claim;
+  return { x: true, h: kindOfA(c.a) === 'settle' && !!cl && cl.openedAt + c.b.window <= c.b.now + 1 && c.s.settled === cl.rotation };
+});
+function suspendableViaSteps(s) {
+  const i = nextEstablishment(s.kel, s.checkpoint);
+  if (s.suspended || s.claim || i === null || jointAt(s.kel, s.faultBound, i)) return null;
+  const ps = PARTIES.filter(p => Acts(s, p) && obtains(s, p, i + 1));
+  if (!ps.length) return null;
+  const p = ps[0];
+  const acts_ = [{ suspend: { party: p, rotation: i } }, { tick: { by_: s.window } }, { settle: { party: p } }];
+  const r = replay(s, acts_);
+  return { ok: r.ok && r.state.suspended && r.state.settled === i, why: r.ok ? '' : 'refused ' + r.reason };
+}
+T('unfollowable_rotation_is_suspendable', 'progress', 'R12', c => { const w = suspendableViaSteps(c.b); return w ? { x: true, h: w.ok, n: w.why } : NA; });
+function settlesViaSteps(s) {
+  const cl = s.claim;
+  if (!cl || jointAt(s.kel, s.faultBound, cl.rotation)) return null;
+  const p = PARTIES.find(q => Acts(s, q));
+  const r = replay(s, [{ tick: { by_: s.window } }, { settle: { party: p } }]);
+  return { ok: r.ok && r.state.suspended && r.state.settled === cl.rotation, why: r.ok ? '' : 'refused ' + r.reason };
+}
+T('committed_unfollowable_claim_settles', 'progress', 'R12', c => { const w = settlesViaSteps(c.b); return w ? { x: true, h: w.ok, n: w.why } : NA; });
+T('unfollowable_claim_stands', 'step', 'R12', c => {
+  const cl = c.b.claim;
+  if (!cl || jointAt(c.b.kel, c.b.faultBound, cl.rotation) || !c.r.ok) return NA;
+  return { x: true, h: eq(c.s.claim, cl) || (c.s.claim === null && c.s.suspended && c.s.settled === cl.rotation) };
+});
+T('refuter_saves_a_followable_checkpoint', 'universal', 'R12, R15', c => {
+  const b = c.b, cl = b.claim;
+  if (!cl || !jointAt(b.kel, b.faultBound, cl.rotation)) return NA;
+  const ps = PARTIES.filter(p => Acts(b, p) && obtains(b, p, cl.rotation + 1));
+  if (!ps.length) return NA;
+  return { x: true, h: !b.suspended && ps.every(p => { const r = step(b, { refute: { party: p, rotation: cl.rotation } });
+    return r.ok && eq(r.state, { ...b, now: b.now + 1, checkpoint: cl.rotation, claim: null, stakeHeld: 0, slashed: [...b.slashed, { suspender: cl.suspender, refuter: p, amount: cl.bond }] }); }) };
+});
+T('refutation_names_the_claim', 'step', 'R12, R15', withKind('refute', (c, d) => (c.r.ok ? { x: true, h: !!c.b.claim && c.b.claim.rotation === d.rotation } : NA)));
+const closing = (c, needDistinct) => {
+  const cl = c.b.claim;
+  if (!cl || !c.r.ok || c.s.claim !== null || c.s.suspended) return null;
+  const [k, d] = ctorOf(c.a);
+  const closer = (k === 'refute' && d.rotation === cl.rotation) || k === 'advance';
+  if (needDistinct && !(closer && d.party !== cl.suspender)) return null;
+  return { cl, k, d, closer };
+};
+T('refuted_claimant_loses_its_stake', 'step', 'R12, R14', c => {
+  const w = closing(c, true);
+  if (!w) return NA;
+  return { x: true, h: eq(c.s.slashed, [...c.b.slashed, { suspender: w.cl.suspender, refuter: w.d.party, amount: w.cl.bond }]) && eq(c.s.payouts, c.b.payouts) && c.s.stakeHeld === 0 };
+});
+T('refuted_suspender_loses_the_bond', 'step', 'R12', c => {
+  const w = closing(c, false);
+  if (!w) return NA;
+  return { x: true, h: w.closer && eq(c.s.slashed, [...c.b.slashed, { suspender: w.cl.suspender, refuter: w.d.party, amount: w.cl.bond }]) };
+});
+T('willing_controller_refutes', 'universal', 'R14, R4', c => {
+  const b = c.b, cl = b.claim;
+  if (!b.willing || !cl || !jointAt(b.kel, b.faultBound, cl.rotation)) return NA;
+  const r = step(b, { refute: { party: 'controller', rotation: cl.rotation } });
+  return { x: true, h: r.ok && !r.state.suspended && eq(r.state.slashed, [...b.slashed, { suspender: cl.suspender, refuter: 'controller', amount: cl.bond }]) };
+});
+function endpointDown(s) {
+  const cl = s.claim;
+  if (s.witnessesPublic || !cl || cl.suspender !== 'attacker' || !jointAt(s.kel, s.faultBound, cl.rotation)) return false;
+  const h = step(s, { refute: { party: 'hunter', rotation: cl.rotation } }), k = step(s, { refute: { party: 'controller', rotation: cl.rotation } });
+  return !h.ok && h.reason === 'withheld' && k.ok && eq(k.state.slashed, [...s.slashed, { suspender: 'attacker', refuter: 'controller', amount: cl.bond }]);
+}
+T('controller_refutes_when_the_endpoint_is_down', 'existential', 'R14', c => (c.deep ? { x: endpointDown(c.b), h: true } : NA),
+  ['endpoint-down-no-hunter-refutes', 'endpoint-down-controller-refutes']);
+function unfollowableEnds(run, i) {
+  const sts = run.states;
+  for (let j = 0; j <= i + 1; j++) for (let m = j; m <= i + 1; m++) {
+    const s = sts[j], s2 = sts[m], nx = nextEstablishment(s.kel, s.checkpoint);
+    if (nx === null || !s2.suspended || s2.settled !== nx) continue;
+    const r = step(s, { advance: { party: 'hunter', to: nx } });
+    if (r.ok || r.reason !== 'notJointlyConfirmed') continue;
+    for (const acc of s.accepted) {
+      const [uk, ud] = ctorOf(acc.use);
+      if (uk === 'keys' && ud.party === 'attacker' && keyAt(s.kel, acc.time) !== ud.signer &&
+        attBattery(s2).every(a => refusedAt(s2, { spend: { c: acc.consumer, party: 'attacker', signer: ud.signer, upper: acc.upper, a } }))) return true;
+    }
+  }
+  return false;
+}
+T('unfollowable_rotation_ends_in_suspension', 'existential', 'R11, R12, XIV', c => (c.deep ? { x: unfollowableEnds(c.run, c.i), h: true } : NA),
+  ['rotation-replaces-the-roster-suspended']);
+function healthyRefuted(s) {
+  const cl = s.claim;
+  if (!cl || cl.suspender !== 'attacker' || !jointAt(s.kel, s.faultBound, cl.rotation)) return false;
+  const r = step(s, { refute: { party: 'hunter', rotation: cl.rotation } });
+  return r.ok && !r.state.suspended && eq(r.state.slashed, [...s.slashed, { suspender: 'attacker', refuter: 'hunter', amount: cl.bond }]);
+}
+T('healthy_claim_refuted_and_slashed', 'existential', 'R12', c => (c.deep ? { x: healthyRefuted(c.b), h: true } : NA), ['healthy-checkpoint-claim-refuted']);
+T('followable_checkpoint_suspended_without_a_refuter', 'existential', 'R12', c => {
+  if (!c.deep) return NA;
+  const sts = c.run.states;
+  let x = false;
+  for (let j = 0; j <= c.i + 1; j++) for (let m = j; m <= c.i + 1; m++) {
+    const cl = sts[j].claim;
+    if (cl && jointAt(sts[j].kel, sts[j].faultBound, cl.rotation) && sts[m].suspended && sts[m].settled === cl.rotation) x = true;
+  }
+  return { x, h: true };
+}, ['healthy-checkpoint-suspended-without-a-refuter']);
+
+// ---- 6. inversions: the exact guards and effect of every action
+// freshOf: the consumer's freshness check on its own, as a refusal name or null
+function freshOf(s, c, upper, a, latest) { try { fresh(s, c, upper, a, latest); return null; } catch (e) { if (e instanceof Refused) return e.reason; throw e; } }
+const latestOf = (s, c, view) => att => (c.comparison === 'establishment' ? true : namesLatest(att, s.kel, view));
+// the iff of a success theorem: rhs(b, d) is the right-hand side; effect(b, d) the exact post-state
+const IFF = (name, kind, rhs, effect) => T(name, 'inversion', '', withKind(kind, (c, d) => {
+  const R = rhs(c.b, d);
+  return { x: true, h: R === c.r.ok && (!c.r.ok || eq(c.s, effect(c.b, d))) };
+}));
+// the refusal theorem: each clause is [antecedent(b, d), name]; a firing clause must be the step's refusal
+const REF = (name, kind, clauses) => T(name, 'inversion', '', withKind(kind, (c, d) => {
+  const fired = clauses.filter(([ant]) => ant(c.b, d));
+  if (!fired.length) return { x: false, h: true };
+  return { x: true, h: !c.r.ok && fired.every(([, nm]) => (typeof nm === 'function' ? nm(c.b, d) : nm) === c.r.reason) };
+}));
+const latestOrNull = s => latestEstablishment(s.kel);
+const saidUsed = (s, said) => s.kel.some(e => e.said === said);
+
+T('fresh_ok_iff', 'inversion', '', c => {
+  const [k, d] = ctorOf(c.a);
+  if (k !== 'spend' && k !== 'consume') return NA;
+  const s = c.b, lat = k === 'spend' ? (() => true) : latestOf(s, d.c, d.view);
+  const got = freshOf(s, d.c, d.upper, d.a, lat) === null;
+  const r = d.c.requirement, ks = checkpointState(s);
+  const rhs = r === null || (d.a !== null && s.tokens.some(t => eq(t.attestation, d.a)) && !!ks && namesState(d.a, s.checkpoint, ks) && lat(d.a) &&
+    r.minCount <= d.a.count && d.upper <= d.a.attestedAt + r.maxAge);
+  return { x: true, h: got === rhs };
+});
+T('fresh_refusals', 'inversion', '', c => {
+  const [k, d] = ctorOf(c.a);
+  if ((k !== 'spend' && k !== 'consume') || d.c.requirement === null) return NA;
+  const s = c.b, lat = k === 'spend' ? (() => true) : latestOf(s, d.c, d.view), r = d.c.requirement, a = d.a, ks = checkpointState(s);
+  let want = null;
+  if (a === null) want = 'noAttestation';
+  else if (!s.tokens.some(t => eq(t.attestation, a))) want = 'notMinted';
+  else if (!ks) want = 'notCheckpointState';
+  else if (!namesState(a, s.checkpoint, ks)) want = 'notCheckpointState';
+  else if (!lat(a)) want = 'notLatestEvent';
+  else if (a.count < r.minCount) want = 'tooFewWitnesses';
+  else if (a.attestedAt + r.maxAge < d.upper) want = 'tooOld';
+  return { x: true, h: freshOf(s, d.c, d.upper, a, lat) === want };
+});
+const acceptedRef = (ks, rs) => (rs.every(w => ks.witnesses.includes(w)) ? (nodup(rs) ? (ks.threshold <= rs.length ? null : 'underReceipted') : 'duplicateReceipt') : 'unlistedReceipt');
+T('acceptedBy_ok_iff', 'inversion', '', c => {
+  const [k, d] = ctorOf(c.a), l = latestOrNull(c.b);
+  if (k !== 'interact' || !l) return NA;
+  return { x: true, h: (acceptedBy(l[1], d.receipts) === null) === (d.receipts.every(w => l[1].witnesses.includes(w)) && nodup(d.receipts) && l[1].threshold <= d.receipts.length) };
+});
+T('acceptedBy_refusals', 'inversion', '', c => {
+  const [k, d] = ctorOf(c.a), l = latestOrNull(c.b);
+  if (k !== 'interact' || !l) return NA;
+  return { x: true, h: acceptedBy(l[1], d.receipts) === acceptedRef(l[1], d.receipts) };
+});
+const rotKs = (b, d) => { const l = latestOrNull(b); return l ? { key: l[1].next, next: d.next, witnesses: d.witnesses, threshold: d.threshold } : null; };
+T('rotationAcceptedBy_ok_iff', 'inversion', '', c => {
+  const [k, d] = ctorOf(c.a), l = latestOrNull(c.b);
+  if (k !== 'rotate' || !l) return NA;
+  const nw = rotKs(c.b, d);
+  const rhs = d.receipts.every(w => l[1].witnesses.includes(w) || nw.witnesses.includes(w)) && nodup(d.receipts) && nw.threshold <= d.receipts.filter(w => nw.witnesses.includes(w)).length;
+  return { x: true, h: (rotationAcceptedBy(l[1], nw, d.receipts) === null) === rhs };
+});
+T('rotationAcceptedBy_refusals', 'inversion', '', c => {
+  const [k, d] = ctorOf(c.a), l = latestOrNull(c.b);
+  if (k !== 'rotate' || !l) return NA;
+  const nw = rotKs(c.b, d), rs = d.receipts;
+  const want = !rs.every(w => l[1].witnesses.includes(w) || nw.witnesses.includes(w)) ? 'unlistedReceipt' : !nodup(rs) ? 'duplicateReceipt'
+    : rs.filter(w => nw.witnesses.includes(w)).length < nw.threshold ? 'underReceipted' : null;
+  return { x: true, h: rotationAcceptedBy(l[1], nw, rs) === want };
+});
+IFF('tick_ok_iff', 'tick', () => true, (b, d) => ({ ...b, now: b.now + d.by_ }));
+T('tick_never_refused', 'inversion', '', withKind('tick', c => ({ x: true, h: c.r.ok })));
+const rotateRhs = (b, d) => { const l = latestOrNull(b); return !!l && !saidUsed(b, d.said) && rotationAcceptedBy(l[1], rotKs(b, d), d.receipts) === null; };
+IFF('rotate_ok_iff', 'rotate', rotateRhs, (b, d) => ({ ...b, now: b.now + 1,
+  kel: [...b.kel, { said: d.said, madeAt: b.now + 1, body: { establishment: { state: rotKs(b, d) } }, receipts: d.receipts.map(w => [w, b.now + 1]) }],
+  seen: receive(b.seen, d.receipts, b.kel.length + 1) }));
+REF('rotate_refusals', 'rotate', [
+  [b => !latestOrNull(b), 'notPreRotated'],
+  [(b, d) => !!latestOrNull(b) && saidUsed(b, d.said), 'saidReused'],
+  [(b, d) => !!latestOrNull(b) && !saidUsed(b, d.said) && rotationAcceptedBy(latestOrNull(b)[1], rotKs(b, d), d.receipts) !== null,
+    (b, d) => rotationAcceptedBy(latestOrNull(b)[1], rotKs(b, d), d.receipts)]]);
+const interactRhs = (b, d) => { const l = latestOrNull(b); return !!l && !saidUsed(b, d.said) && acceptedBy(l[1], d.receipts) === null; };
+IFF('interact_ok_iff', 'interact', interactRhs, (b, d) => ({ ...b, now: b.now + 1,
+  kel: [...b.kel, { said: d.said, madeAt: b.now + 1, body: { interaction: { seals: d.seals } }, receipts: d.receipts.map(w => [w, b.now + 1]) }],
+  seen: receive(b.seen, d.receipts, b.kel.length + 1) }));
+REF('interact_refusals', 'interact', [
+  [b => !latestOrNull(b), 'notPreRotated'],
+  [(b, d) => !!latestOrNull(b) && saidUsed(b, d.said), 'saidReused'],
+  [(b, d) => !!latestOrNull(b) && !saidUsed(b, d.said) && acceptedBy(latestOrNull(b)[1], d.receipts) !== null, (b, d) => acceptedBy(latestOrNull(b)[1], d.receipts)]]);
+const receiptRhs = (b, d) => d.i < b.kel.length && d.ws.every(w => receiptRoster(b.kel, d.i).includes(w)) && nodup(d.ws) && d.ws.every(w => !receiptors(b.kel[d.i]).includes(w));
+IFF('receipt_ok_iff', 'receipt', receiptRhs, (b, d) => { const s = { ...b, now: b.now + 1 }, kel = b.kel.slice();
+  kel[d.i] = { ...b.kel[d.i], receipts: [...b.kel[d.i].receipts, ...d.ws.map(w => [w, s.now])] };
+  return { ...s, kel, seen: receive(b.seen, d.ws, d.i + 1) }; });
+REF('receipt_refusals', 'receipt', [
+  [(b, d) => !(d.i < b.kel.length), 'eventNotInLog'],
+  [(b, d) => d.i < b.kel.length && !d.ws.every(w => receiptRoster(b.kel, d.i).includes(w)), 'unlistedReceipt'],
+  [(b, d) => d.i < b.kel.length && d.ws.every(w => receiptRoster(b.kel, d.i).includes(w)) && (!nodup(d.ws) || d.ws.some(w => receiptors(b.kel[d.i]).includes(w))), 'duplicateReceipt']]);
+IFF('serve_ok_iff', 'serve', (b, d) => d.upTo <= b.kel.length, (b, d) => ({ ...b, served: d.upTo }));
+REF('serve_refusals', 'serve', [[(b, d) => b.kel.length < d.upTo, 'servedBeyondLog']]);
+IFF('setPublic_ok_iff', 'setPublic', () => true, (b, d) => ({ ...b, now: b.now + 1, witnessesPublic: d.pub, publicity: [...b.publicity, [b.now + 1, d.pub]] }));
+T('setPublic_never_refused', 'inversion', '', withKind('setPublic', c => ({ x: true, h: c.r.ok })));
+IFF('leak_ok_iff', 'leak', (b, d) => b.kel.some(e => { const k = keyStateOf(e); return !!k && k.key === d.key; }), (b, d) => ({ ...b, leaked: [...b.leaked, d.key] }));
+REF('leak_refusals', 'leak', [[(b, d) => b.kel.every(e => { const k = keyStateOf(e); return !k || k.key !== d.key; }), 'keyNotInLog']]);
+IFF('compromise_ok_iff', 'compromise', () => true, (b, d) => ({ ...b, compromised: [...b.compromised, d.w] }));
+T('compromise_never_refused', 'inversion', '', withKind('compromise', c => ({ x: true, h: c.r.ok })));
+const queryRhs = (b, d) => Acts(b, d.party) && (d.party === 'controller' || b.witnessesPublic) && factsOf(b.kel.slice(0, seenBy(b.seen, d.w))) !== null;
+IFF('query_ok_iff', 'query', queryRhs, (b, d) => ({ ...b, now: b.now + 1, replies: [...b.replies, { holder: d.party, reply: { witness: d.w, dt: b.now + 1, facts: factsOf(b.kel.slice(0, seenBy(b.seen, d.w))) } }] }));
+REF('query_refusals', 'query', [
+  [(b, d) => !Acts(b, d.party), 'unwillingController'],
+  [(b, d) => Acts(b, d.party) && d.party !== 'controller' && !b.witnessesPublic, 'privateWitnesses'],
+  [(b, d) => Acts(b, d.party) && (d.party === 'controller' || b.witnessesPublic) && factsOf(b.kel.slice(0, seenBy(b.seen, d.w))) === null, 'witnessHasNoLog']]);
+IFF('forge_ok_iff', 'forge', (b, d) => b.compromised.includes(d.w), (b, d) => ({ ...b, replies: [...b.replies, { holder: 'attacker', reply: { witness: d.w, dt: d.dt, facts: d.facts } }] }));
+REF('forge_refusals', 'forge', [[(b, d) => !b.compromised.includes(d.w), 'witnessNotCompromised']]);
+const advanceRhs = (b, d) => Acts(b, d.party) && !b.suspended && b.checkpoint < d.to && !!stateAt(b.kel, d.to) && jointlyConfirmed(b.kel, b.faultBound, b.checkpoint, d.to) && obtains(b, d.party, d.to + 1);
+IFF('advance_ok_iff', 'advance', advanceRhs, (b, d) => ({ ...b, now: b.now + 1, checkpoint: d.to, claim: null, stakeHeld: 0, slashed: [...b.slashed, ...slashOf(d.party, b.claim)] }));
+const advLater = (b, d) => b.checkpoint < d.to && !!stateAt(b.kel, d.to);
+REF('advance_refusals', 'advance', [
+  [(b, d) => !Acts(b, d.party), 'unwillingController'],
+  [(b, d) => Acts(b, d.party) && b.suspended, 'suspendedCheckpoint'],
+  [(b, d) => Acts(b, d.party) && !b.suspended && !advLater(b, d), 'notLaterEstablishment'],
+  [(b, d) => Acts(b, d.party) && !b.suspended && advLater(b, d) && !jointlyConfirmed(b.kel, b.faultBound, b.checkpoint, d.to), 'notJointlyConfirmed'],
+  [(b, d) => Acts(b, d.party) && !b.suspended && advLater(b, d) && jointlyConfirmed(b.kel, b.faultBound, b.checkpoint, d.to) && !obtains(b, d.party, d.to + 1), 'withheld']]);
+const suspendRhs = (b, d) => { const ks = checkpointState(b), k2 = stateAt(b.kel, d.rotation);
+  return Acts(b, d.party) && !b.suspended && b.claim === null && nextEstablishment(b.kel, b.checkpoint) === d.rotation && !!ks && !!k2 && k2.key === ks.next && obtains(b, d.party, d.rotation + 1); };
+IFF('suspend_ok_iff', 'suspend', suspendRhs, (b, d) => ({ ...b, now: b.now + 1, claim: { suspender: d.party, rotation: d.rotation, openedAt: b.now + 1, bond: b.bond }, stakeHeld: b.bond }));
+const sp0 = (b, d) => Acts(b, d.party) && !b.suspended && b.claim === null;
+const nextIs = (b, d) => nextEstablishment(b.kel, b.checkpoint) === d.rotation;
+REF('suspend_refusals', 'suspend', [
+  [(b, d) => !Acts(b, d.party), 'unwillingController'],
+  [(b, d) => Acts(b, d.party) && b.suspended, 'suspendedCheckpoint'],
+  [(b, d) => Acts(b, d.party) && !b.suspended && b.claim !== null, 'claimOpen'],
+  [(b, d) => sp0(b, d) && !nextIs(b, d), 'notFollowingRotation'],
+  [(b, d) => sp0(b, d) && nextIs(b, d) && !checkpointState(b), 'notFollowingRotation'],
+  [(b, d) => sp0(b, d) && nextIs(b, d) && !!checkpointState(b) && !(stateAt(b.kel, d.rotation) && stateAt(b.kel, d.rotation).key === checkpointState(b).next), 'notCommittedKeys'],
+  [(b, d) => sp0(b, d) && nextIs(b, d) && !!checkpointState(b) && !!stateAt(b.kel, d.rotation) && stateAt(b.kel, d.rotation).key === checkpointState(b).next && !obtains(b, d.party, d.rotation + 1), 'withheld']]);
+const refuteRhs = (b, d) => Acts(b, d.party) && b.claim !== null && b.claim.rotation === d.rotation && jointAt(b.kel, b.faultBound, d.rotation) && obtains(b, d.party, d.rotation + 1);
+IFF('refute_ok_iff', 'refute', refuteRhs, (b, d) => ({ ...b, now: b.now + 1, checkpoint: d.rotation, claim: null, stakeHeld: 0, slashed: [...b.slashed, { suspender: b.claim.suspender, refuter: d.party, amount: b.claim.bond }] }));
+REF('refute_refusals', 'refute', [
+  [(b, d) => !Acts(b, d.party), 'unwillingController'],
+  [(b, d) => Acts(b, d.party) && b.claim === null, 'noClaim'],
+  [(b, d) => Acts(b, d.party) && b.claim !== null && b.claim.rotation !== d.rotation, 'notClaimedRotation'],
+  [(b, d) => Acts(b, d.party) && b.claim !== null && b.claim.rotation === d.rotation && !jointAt(b.kel, b.faultBound, d.rotation), 'notJointlyConfirmed'],
+  [(b, d) => Acts(b, d.party) && b.claim !== null && b.claim.rotation === d.rotation && jointAt(b.kel, b.faultBound, d.rotation) && !obtains(b, d.party, d.rotation + 1), 'withheld']]);
+IFF('settle_ok_iff', 'settle', (b, d) => Acts(b, d.party) && b.claim !== null && b.claim.openedAt + b.window <= b.now + 1,
+  (b, d) => ({ ...b, now: b.now + 1, claim: null, stakeHeld: 0, suspended: true, settled: b.claim.rotation, bondHeld: false, payouts: [...b.payouts, [b.claim.suspender, b.freezeBond + b.claim.bond]] }));
+REF('settle_refusals', 'settle', [
+  [(b, d) => !Acts(b, d.party), 'unwillingController'],
+  [(b, d) => Acts(b, d.party) && b.claim === null, 'noClaim'],
+  [(b, d) => Acts(b, d.party) && b.claim !== null && b.now + 1 < b.claim.openedAt + b.window, 'windowOpen']]);
+const liftRhs = (b, d) => Acts(b, d.party) && b.suspended && b.settled !== null && jointAt(b.kel, b.faultBound, b.settled) && obtains(b, d.party, b.settled + 1);
+IFF('lift_ok_iff', 'lift', liftRhs, (b, d) => ({ ...b, now: b.now + 1, checkpoint: b.settled, suspended: false, settled: null, bondHeld: true, reposts: [...b.reposts, [d.party, b.freezeBond]] }));
+REF('lift_refusals', 'lift', [
+  [(b, d) => !Acts(b, d.party), 'unwillingController'],
+  [(b, d) => Acts(b, d.party) && !b.suspended, 'notSuspended'],
+  [(b, d) => Acts(b, d.party) && b.suspended && b.settled === null, 'notSuspended'],
+  [(b, d) => Acts(b, d.party) && b.suspended && b.settled !== null && !jointAt(b.kel, b.faultBound, b.settled), 'notJointlyConfirmed'],
+  [(b, d) => Acts(b, d.party) && b.suspended && b.settled !== null && jointAt(b.kel, b.faultBound, b.settled) && !obtains(b, d.party, b.settled + 1), 'withheld']]);
+const mintFacts = (b, d, ks) => { const f = d.replies[0].facts; return f.ee === b.checkpoint && f.k === ks.key && f.n === ks.next && eq(f.b, ks.witnesses) && f.bt === ks.threshold; };
+const mintRhs = (b, d) => { const ks = checkpointState(b), rs = d.replies;
+  return Acts(b, d.party) && b.now + 1 <= d.upper && rs.length > 0 && rs.every(x => has(b.replies, { holder: d.party, reply: x })) && nodup(rs.map(x => x.witness)) && !!ks &&
+    rs.every(x => ks.witnesses.includes(x.witness)) && rs.every(x => eq(x.facts, rs[0].facts)) && mintFacts(b, d, ks) && rs.every(x => x.dt <= d.upper); };
+IFF('mint_ok_iff', 'mint', mintRhs, (b, d) => ({ ...b, now: b.now + 1, tokens: [...b.tokens, { attestation: { s: d.replies[0].facts.s, d: d.replies[0].facts.d, ee: d.replies[0].facts.ee, k: d.replies[0].facts.k,
+  n: d.replies[0].facts.n, attestedAt: oldest(d.replies[0], d.replies.slice(1)), count: d.replies.length }, holder: d.party }] }));
+const m0 = (b, d) => Acts(b, d.party) && b.now + 1 <= d.upper;
+const m1 = (b, d) => m0(b, d) && d.replies.length > 0 && d.replies.every(x => has(b.replies, { holder: d.party, reply: x }));
+const m2 = (b, d) => m1(b, d) && nodup(d.replies.map(x => x.witness)) && !!checkpointState(b);
+const m3 = (b, d) => m2(b, d) && d.replies.every(x => checkpointState(b).witnesses.includes(x.witness));
+const m4 = (b, d) => m3(b, d) && d.replies.every(x => eq(x.facts, d.replies[0].facts));
+REF('mint_refusals', 'mint', [
+  [(b, d) => !Acts(b, d.party), 'unwillingController'],
+  [(b, d) => Acts(b, d.party) && d.upper < b.now + 1, 'expiredValidity'],
+  [(b, d) => m0(b, d) && d.replies.length === 0, 'noReplies'],
+  [(b, d) => m0(b, d) && d.replies.length > 0 && d.replies.some(x => !has(b.replies, { holder: d.party, reply: x })), 'replyNotHeld'],
+  [(b, d) => m1(b, d) && !nodup(d.replies.map(x => x.witness)), 'duplicateWitness'],
+  [(b, d) => m1(b, d) && nodup(d.replies.map(x => x.witness)) && !checkpointState(b), 'notCheckpointState'],
+  [(b, d) => m2(b, d) && d.replies.some(x => !checkpointState(b).witnesses.includes(x.witness)), 'unlistedWitness'],
+  [(b, d) => m3(b, d) && d.replies.some(x => !eq(x.facts, d.replies[0].facts)), 'disagreeingReplies'],
+  [(b, d) => m4(b, d) && !mintFacts(b, d, checkpointState(b)), 'notCheckpointState'],
+  [(b, d) => m4(b, d) && mintFacts(b, d, checkpointState(b)) && d.replies.some(x => d.upper < x.dt), 'futureDated']]);
+IFF('burn_ok_iff', 'burn', (b, d) => Acts(b, d.party) && has(b.tokens, { attestation: d.a, holder: d.party }),
+  (b, d) => ({ ...b, now: b.now + 1, tokens: eraseFirst(b.tokens, { attestation: d.a, holder: d.party }) }));
+REF('burn_refusals', 'burn', [[(b, d) => !Acts(b, d.party), 'unwillingController'], [(b, d) => Acts(b, d.party) && !has(b.tokens, { attestation: d.a, holder: d.party }), 'noToken']]);
+const spendRhs = (b, d) => { const ks = checkpointState(b);
+  return !b.suspended && b.claim === null && b.now + 1 <= d.upper && canSign(b, d.party, d.signer) && !!ks && ks.key === d.signer && freshOf(b, d.c, d.upper, d.a, () => true) === null; };
+IFF('spend_ok_iff', 'spend', spendRhs, (b, d) => ({ ...b, now: b.now + 1, accepted: [...b.accepted, { consumer: d.c, use: { keys: { party: d.party, signer: d.signer } }, time: b.now + 1, upper: d.upper, checkpoint: b.checkpoint, attestation: d.a }] }));
+const s0_ = b => !b.suspended && b.claim === null;
+REF('spend_refusals', 'spend', [
+  [b => b.suspended, 'suspendedCheckpoint'],
+  [b => !b.suspended && b.claim !== null, 'keysRetired'],
+  [(b, d) => s0_(b) && d.upper < b.now + 1, 'expiredValidity'],
+  [(b, d) => s0_(b) && b.now + 1 <= d.upper && !canSign(b, d.party, d.signer), 'cannotSign'],
+  [(b, d) => s0_(b) && b.now + 1 <= d.upper && canSign(b, d.party, d.signer) && !(checkpointState(b) && checkpointState(b).key === d.signer), 'notCheckpointKey'],
+  [(b, d) => s0_(b) && b.now + 1 <= d.upper && canSign(b, d.party, d.signer) && !!checkpointState(b) && checkpointState(b).key === d.signer && freshOf(b, d.c, d.upper, d.a, () => true) !== null,
+    (b, d) => freshOf(b, d.c, d.upper, d.a, () => true)]]);
+const consumeRhs = (b, d) => Acts(b, d.party) && !b.suspended && b.now + 1 <= d.upper && d.view < b.kel.length && b.checkpoint <= d.view && !laterEstablishment(b.kel, b.checkpoint, d.view) &&
+  obtains(b, d.party, d.view + 1) && queryHolds(d.query, b.kel.slice(0, d.view + 1)) && freshOf(b, d.c, d.upper, d.a, latestOf(b, d.c, d.view)) === null;
+IFF('consume_ok_iff', 'consume', consumeRhs, (b, d) => ({ ...b, now: b.now + 1, accepted: [...b.accepted, { consumer: d.c, use: { anchor: { party: d.party, view: d.view, query: d.query } }, time: b.now + 1, upper: d.upper, checkpoint: b.checkpoint, attestation: d.a }] }));
+const c0 = (b, d) => Acts(b, d.party) && !b.suspended && b.now + 1 <= d.upper;
+const c1 = (b, d) => c0(b, d) && d.view < b.kel.length;
+const c2 = (b, d) => c1(b, d) && b.checkpoint <= d.view;
+const c3 = (b, d) => c2(b, d) && !laterEstablishment(b.kel, b.checkpoint, d.view);
+const c4 = (b, d) => c3(b, d) && obtains(b, d.party, d.view + 1);
+const c5 = (b, d) => c4(b, d) && queryHolds(d.query, b.kel.slice(0, d.view + 1));
+REF('consume_refusals', 'consume', [
+  [(b, d) => !Acts(b, d.party), 'unwillingController'],
+  [(b, d) => Acts(b, d.party) && b.suspended, 'suspendedCheckpoint'],
+  [(b, d) => Acts(b, d.party) && !b.suspended && d.upper < b.now + 1, 'expiredValidity'],
+  [(b, d) => c0(b, d) && b.kel.length <= d.view, 'beyondLog'],
+  [(b, d) => c1(b, d) && d.view < b.checkpoint, 'beforeCheckpoint'],
+  [(b, d) => c2(b, d) && laterEstablishment(b.kel, b.checkpoint, d.view), 'signedByLaterKeys'],
+  [(b, d) => c3(b, d) && !obtains(b, d.party, d.view + 1), 'withheld'],
+  [(b, d) => c4(b, d) && !queryHolds(d.query, b.kel.slice(0, d.view + 1)), 'notAnchored'],
+  [(b, d) => c5(b, d) && freshOf(b, d.c, d.upper, d.a, latestOf(b, d.c, d.view)) !== null, (b, d) => freshOf(b, d.c, d.upper, d.a, latestOf(b, d.c, d.view))]]);
+
+// ---- the lamps: the page's display groups, every declaration listed exactly once
+const LAMPS = [
+  { id: 'evidence', title: 'What a reply and an attestation carry', names: ['held_reply_honest_or_forged', 'minted_attestation_witnessed', 'mint_dates_bounded'] },
+  { id: 'keys', title: 'A retired key against a stale checkpoint', names: ['fresh_spend_signer_was_current', 'joint_rotation_lag_bounded', 'lagging_witnesses_satisfy_a_low_minimum',
+    'replaced_roster_satisfies_any_minimum', 'leaked_key_spends_without_freshness', 'unwilling_controller_never_spends'] },
+  { id: 'consumers', title: 'One attestation, many consumers', names: ['one_attestation_two_maximum_ages', 'spend_keeps_tokens', 'consume_keeps_tokens', 'spend_ignores_holder',
+    'consume_ignores_holder', 'advance_moves_checkpoint', 'mismatched_attestation_refused_by_spend', 'mismatched_attestation_refused_by_consume', 'attestation_stops_matching_after_advance'] },
+  { id: 'anchors', title: 'Content anchored in the log', names: ['accepted_anchor_holds_on_a_prefix', 'fresh_anchor_reads_the_log_within_age', 'fresh_anchor_never_misses_an_old_revocation',
+    'establishment_comparison_misses_a_revocation', 'stale_checkpoint_starves_a_later_delegation'] },
+  { id: 'publicity', title: 'Willing and unwilling, public and private', names: ['public_witnesses_let_a_hunter_advance', 'public_witnesses_answer_a_hunter',
+    'private_witnesses_answer_no_third_party', 'unwilling_controller_queries_nothing', 'fresh_acceptance_needs_a_token', 'private_witnesses_drag_without_bound',
+    'willing_controller_attests_privately', 'current_roster_has_enough_up_to_date'] },
+  { id: 'suspension', title: 'The suspension: its refusals, bond and ending', names: ['no_spend_while_suspended', 'no_anchor_while_suspended', 'no_advance_while_suspended',
+    'suspension_lifted_only_by_quorum_receipts', 'late_receipts_lift_a_suspension', 'stake_held_while_claimed', 'settlement_pays_the_freeze_bond', 'settlement_enabled',
+    'lifting_follows_the_rotation', 'no_spend_while_claimed', 'claim_ends_past_the_rotation_or_suspended', 'claim_needs_the_committed_rotation',
+    'open_claim_names_the_committed_rotation', 'suspension_only_by_settlement'] },
+  { id: 'refutation', title: 'The suspension: refutation, stake and progress', names: ['refuted_claim_never_settles', 'advanced_claim_never_settles', 'unfollowable_rotation_is_suspendable',
+    'committed_unfollowable_claim_settles', 'unfollowable_claim_stands', 'refuter_saves_a_followable_checkpoint', 'refutation_names_the_claim', 'refuted_claimant_loses_its_stake',
+    'refuted_suspender_loses_the_bond', 'willing_controller_refutes', 'controller_refutes_when_the_endpoint_is_down', 'unfollowable_rotation_ends_in_suspension',
+    'healthy_claim_refuted_and_slashed', 'followable_checkpoint_suspended_without_a_refuter'] },
+  { id: 'inversions', title: 'Every guard and effect of every action', names: ['fresh_ok_iff', 'fresh_refusals', 'acceptedBy_ok_iff', 'acceptedBy_refusals', 'rotationAcceptedBy_ok_iff',
+    'rotationAcceptedBy_refusals', 'tick_ok_iff', 'tick_never_refused', 'rotate_ok_iff', 'rotate_refusals', 'interact_ok_iff', 'interact_refusals', 'receipt_ok_iff', 'receipt_refusals',
+    'serve_ok_iff', 'serve_refusals', 'setPublic_ok_iff', 'setPublic_never_refused', 'leak_ok_iff', 'leak_refusals', 'compromise_ok_iff', 'compromise_never_refused', 'query_ok_iff',
+    'query_refusals', 'forge_ok_iff', 'forge_refusals', 'advance_ok_iff', 'advance_refusals', 'suspend_ok_iff', 'suspend_refusals', 'refute_ok_iff', 'refute_refusals', 'settle_ok_iff',
+    'settle_refusals', 'lift_ok_iff', 'lift_refusals', 'mint_ok_iff', 'mint_refusals', 'burn_ok_iff', 'burn_refusals', 'spend_ok_iff', 'spend_refusals', 'consume_ok_iff', 'consume_refusals'] },
+];
+
+// one report per step: every row, keyed by its declaration's exact name, { exhibited, holds, notes, by: [name] }
+function theoremReport(ctx) {
+  const out = {};
+  for (const t of TH) {
+    let r;
+    try { r = t.row(ctx) || NA; } catch (e) { r = { x: false, h: false, n: 'threw: ' + (e && e.message) }; }
+    out[t.name] = { exhibited: !!r.x, holds: !!r.h, notes: r.n || '', by: [t.name] };
+  }
+  return out;
+}
+// the contexts of a run from a registration: states[0] is initial, steps[i] = {b, a, r, s}
+function runOf(reg, actions) {
+  const r0 = register(reg);
+  if (!r0.ok) return null;
+  const states = [r0.state], steps = [];
+  for (const a of actions) {
+    const b = states[states.length - 1], r = step(b, a);
+    const s = r.ok ? r.state : b;
+    steps.push({ b, a, r, s });
+    states.push(s);
+  }
+  return { states, steps };
+}
+const ctxAt = (run, i, deep) => ({ ...run.steps[i], run, i, deep: !!deep });
+/* @@CORE:theorems:END@@ */
+
 export { isNat, Boundary, addN, monus, canon, eq, has, eraseDups, nodup, eraseFirst, range, clone, ctorOf, sortKeys,
   LEAN_REFUSALS, BOUNDARY_REFUSALS, PARTIES, STATE_SCHEMA, ACTION_SCHEMA, validateState, validateAction, validateRegistration,
   keyStateOf, sealsOf, receiptors, receiptorsBy, stateAt, latestEstablishment, nextEstablishment, logAsOf, currentKey, keyAt,
   factsOf, seenBy, receive, acceptedBy, rotationAcceptedBy, enrolled, anchors, queryHolds, laterEstablishment, checkpointState,
   outgoingQuorum, jointAt, jointBy, jointlyConfirmed, listedAt, compromisedListed, behind, behindBy, publicAt, keysBehind,
   obtains, canSign, namesState, namesLatest, oldest, attestationOf, slashOf, roster, upToDate, receiptRoster, step, initial,
-  registered, register, replay, CAST, partyName, actorOf, ACTOR_NAME, describeAction, presents, explain, REFUSAL_WORDS, consumerName, queryName, sealName };
+  registered, register, replay, CAST, partyName, actorOf, ACTOR_NAME, describeAction, presents, explain, REFUSAL_WORDS, consumerName, queryName, sealName,
+  lenient, strict, patient, anchorLatest, anchorEstablishment, fourWitnesses, fiveWitnesses, CONSUMERS, CONSUMER_WORDS, TH, LAMPS, theoremReport, runOf, ctxAt,
+  spendBattery, consumeBattery, keysIn, attBattery, Acts };

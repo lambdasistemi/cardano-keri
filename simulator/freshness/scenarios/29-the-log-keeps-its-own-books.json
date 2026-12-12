@@ -1,0 +1,377 @@
+{
+ "story": "the-log-keeps-its-own-books",
+ "chapter": 7,
+ "order": 29,
+ "title": "The log keeps its own books",
+ "goal": "The controller's log refuses a repeated digest, a rotation without its quorum of receipts, a receipt from a witness the roster does not list, and the like; its witnesses receipt late, never twice.",
+ "registration": {
+  "said": 700,
+  "inception": {
+   "key": 70,
+   "next": 71,
+   "witnesses": [
+    1,
+    2,
+    3
+   ],
+   "threshold": 2
+  },
+  "receipts": [
+   1,
+   2
+  ],
+  "faultBound": 0,
+  "window": 10,
+  "bond": 5,
+  "freezeBond": 50,
+  "willing": true,
+  "witnessesPublic": true
+ },
+ "steps": [
+  {
+   "action": {
+    "interact": {
+     "said": 701,
+     "seals": [
+      {
+       "issue": {
+        "credential": 7
+       }
+      }
+     ],
+     "receipts": [
+      1,
+      2
+     ]
+    }
+   },
+   "who": "controller",
+   "say": "Alice: anchor issues credential 7, receipted by 1, 2"
+  },
+  {
+   "action": {
+    "receipt": {
+     "i": 1,
+     "ws": [
+      3
+     ]
+    }
+   },
+   "who": "witnesses",
+   "say": "the witnesses: witnesses 3 receipt event 1 late"
+  },
+  {
+   "action": {
+    "rotate": {
+     "said": 702,
+     "next": 72,
+     "witnesses": [
+      1,
+      2,
+      3
+     ],
+     "threshold": 2,
+     "receipts": [
+      1,
+      2,
+      3
+     ]
+    }
+   },
+   "who": "controller",
+   "say": "Alice: rotate to key 72, witnesses 1, 2, 3, threshold 2, receipted by 1, 2, 3"
+  },
+  {
+   "action": {
+    "serve": {
+     "upTo": 3
+    }
+   },
+   "who": "controller",
+   "say": "Alice: serve the first 3 events to outsiders"
+  },
+  {
+   "action": {
+    "setPublic": {
+     "pub": false
+    }
+   },
+   "who": "controller",
+   "say": "Alice: witnesses become private"
+  },
+  {
+   "action": {
+    "compromise": {
+     "w": 3
+    }
+   },
+   "who": "attacker",
+   "say": "Mallory: witness 3's key is taken"
+  },
+  {
+   "action": {
+    "tick": {
+     "by_": 2
+    }
+   },
+   "who": "clock",
+   "say": "time: time +2"
+  }
+ ],
+ "forks": [
+  {
+   "id": "digest-already-used",
+   "after": 7,
+   "title": "A digest already in the log is refused",
+   "steps": [
+    {
+     "action": {
+      "rotate": {
+       "said": 701,
+       "next": 73,
+       "witnesses": [
+        1,
+        2,
+        3
+       ],
+       "threshold": 2,
+       "receipts": [
+        1,
+        2,
+        3
+       ]
+      }
+     },
+     "who": "controller",
+     "say": "Alice: rotate to key 73, witnesses 1, 2, 3, threshold 2, receipted by 1, 2, 3",
+     "expect": "saidReused"
+    }
+   ]
+  },
+  {
+   "id": "rotation-without-receipts",
+   "after": 7,
+   "title": "A rotation needs its threshold of receipts",
+   "steps": [
+    {
+     "action": {
+      "rotate": {
+       "said": 703,
+       "next": 73,
+       "witnesses": [
+        1,
+        2,
+        3
+       ],
+       "threshold": 2,
+       "receipts": []
+      }
+     },
+     "who": "controller",
+     "say": "Alice: rotate to key 73, witnesses 1, 2, 3, threshold 2, receipted by none",
+     "expect": "underReceipted"
+    }
+   ]
+  },
+  {
+   "id": "rotation-unlisted-receipt",
+   "after": 7,
+   "title": "A receipt from a witness neither roster lists is refused",
+   "steps": [
+    {
+     "action": {
+      "rotate": {
+       "said": 703,
+       "next": 73,
+       "witnesses": [
+        1,
+        2,
+        3
+       ],
+       "threshold": 2,
+       "receipts": [
+        1,
+        9
+       ]
+      }
+     },
+     "who": "controller",
+     "say": "Alice: rotate to key 73, witnesses 1, 2, 3, threshold 2, receipted by 1, 9",
+     "expect": "unlistedReceipt"
+    }
+   ]
+  },
+  {
+   "id": "rotation-twice-receipted",
+   "after": 7,
+   "title": "The same witness cannot receipt twice",
+   "steps": [
+    {
+     "action": {
+      "rotate": {
+       "said": 703,
+       "next": 73,
+       "witnesses": [
+        1,
+        2,
+        3
+       ],
+       "threshold": 2,
+       "receipts": [
+        1,
+        1
+       ]
+      }
+     },
+     "who": "controller",
+     "say": "Alice: rotate to key 73, witnesses 1, 2, 3, threshold 2, receipted by 1, 1",
+     "expect": "duplicateReceipt"
+    }
+   ]
+  },
+  {
+   "id": "interaction-without-receipts",
+   "after": 7,
+   "title": "An interaction event needs its threshold of receipts",
+   "steps": [
+    {
+     "action": {
+      "interact": {
+       "said": 703,
+       "seals": [],
+       "receipts": []
+      }
+     },
+     "who": "controller",
+     "say": "Alice: anchor nothing, receipted by none",
+     "expect": "underReceipted"
+    }
+   ]
+  },
+  {
+   "id": "receipt-for-a-missing-event",
+   "after": 7,
+   "title": "No receipt for an event the log does not have",
+   "steps": [
+    {
+     "action": {
+      "receipt": {
+       "i": 9,
+       "ws": [
+        1
+       ]
+      }
+     },
+     "who": "witnesses",
+     "say": "the witnesses: witnesses 1 receipt event 9 late",
+     "expect": "eventNotInLog"
+    }
+   ]
+  },
+  {
+   "id": "receipt-from-an-unlisted-witness",
+   "after": 7,
+   "title": "A late receipt from an unlisted witness is refused",
+   "steps": [
+    {
+     "action": {
+      "receipt": {
+       "i": 0,
+       "ws": [
+        9
+       ]
+      }
+     },
+     "who": "witnesses",
+     "say": "the witnesses: witnesses 9 receipt event 0 late",
+     "expect": "unlistedReceipt"
+    }
+   ]
+  },
+  {
+   "id": "receipt-twice",
+   "after": 7,
+   "title": "A witness that already receipted cannot receipt again",
+   "steps": [
+    {
+     "action": {
+      "receipt": {
+       "i": 0,
+       "ws": [
+        1
+       ]
+      }
+     },
+     "who": "witnesses",
+     "say": "the witnesses: witnesses 1 receipt event 0 late",
+     "expect": "duplicateReceipt"
+    }
+   ]
+  },
+  {
+   "id": "serve-beyond-the-log",
+   "after": 7,
+   "title": "The agent cannot serve events the log lacks",
+   "steps": [
+    {
+     "action": {
+      "serve": {
+       "upTo": 99
+      }
+     },
+     "who": "controller",
+     "say": "Alice: serve the first 99 events to outsiders",
+     "expect": "servedBeyondLog"
+    }
+   ]
+  },
+  {
+   "id": "leak-of-a-stranger-key",
+   "after": 7,
+   "title": "Only a key that signed for the identifier can leak",
+   "steps": [
+    {
+     "action": {
+      "leak": {
+       "key": 77
+      }
+     },
+     "who": "attacker",
+     "say": "Mallory: key 77 leaks",
+     "expect": "keyNotInLog"
+    }
+   ]
+  },
+  {
+   "id": "forge-without-the-key",
+   "after": 7,
+   "title": "Mallory cannot forge a witness whose key she does not hold",
+   "steps": [
+    {
+     "action": {
+      "forge": {
+       "w": 2,
+       "dt": 5,
+       "facts": {
+        "s": 0,
+        "d": 700,
+        "ee": 0,
+        "k": 70,
+        "n": 71,
+        "b": [
+         1,
+         2,
+         3
+        ],
+        "bt": 2
+       }
+      }
+     },
+     "who": "attacker",
+     "say": "Mallory: forge witness 2's reply dated 5: log up to event 0, keys 70/71",
+     "expect": "witnessNotCompromised"
+    }
+   ]
+  }
+ ]
+}

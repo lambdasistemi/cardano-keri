@@ -216,6 +216,86 @@
      "expect": "privateWitnesses"
     }
    ]
+  },
+  {
+   "id": "holder-burns-the-token",
+   "after": 6,
+   "title": "Alice burns the token: nothing is left to present",
+   "steps": [
+    {
+     "action": {
+      "burn": {
+       "party": "controller",
+       "a": {
+        "s": 0,
+        "d": 200,
+        "ee": 0,
+        "k": 20,
+        "n": 21,
+        "attestedAt": 1,
+        "count": 3
+       }
+      }
+     },
+     "who": "controller",
+     "say": "Alice: burn the attestation dated 1"
+    },
+    {
+     "action": {
+      "spend": {
+       "c": {
+        "id": 3,
+        "requirement": {
+         "minCount": 2,
+         "maxAge": 10
+        },
+        "comparison": "establishment"
+       },
+       "party": "controller",
+       "signer": 20,
+       "upper": 11,
+       "a": {
+        "s": 0,
+        "d": 200,
+        "ee": 0,
+        "k": 20,
+        "n": 21,
+        "attestedAt": 1,
+        "count": 3
+       }
+      }
+     },
+     "who": "controller",
+     "say": "Alice: spend with key 20 for a consumer requiring 2 witnesses at most 10 old, presenting an attestation dated 1",
+     "expect": "notMinted"
+    }
+   ]
+  },
+  {
+   "id": "only-the-holder-burns",
+   "after": 6,
+   "title": "Only the holder can burn a token",
+   "steps": [
+    {
+     "action": {
+      "burn": {
+       "party": "hunter",
+       "a": {
+        "s": 0,
+        "d": 200,
+        "ee": 0,
+        "k": 20,
+        "n": 21,
+        "attestedAt": 1,
+        "count": 3
+       }
+      }
+     },
+     "who": "hunter",
+     "say": "Hal: burn the attestation dated 1",
+     "expect": "noToken"
+    }
+   ]
   }
  ]
 }

@@ -1,0 +1,247 @@
+{
+ "story": "the-same-keys-at-a-later-event",
+ "chapter": 3,
+ "order": 30,
+ "title": "The same keys at a later event",
+ "goal": "An attestation names the checkpoint's establishment event, not only its keys: after the checkpoint moves to a later event that installs the very same keys, the old attestation no longer serves.",
+ "registration": {
+  "said": 800,
+  "inception": {
+   "key": 80,
+   "next": 81,
+   "witnesses": [
+    1,
+    2,
+    3
+   ],
+   "threshold": 2
+  },
+  "receipts": [
+   1,
+   2,
+   3
+  ],
+  "faultBound": 0,
+  "window": 10,
+  "bond": 5,
+  "freezeBond": 50,
+  "willing": true,
+  "witnessesPublic": true
+ },
+ "steps": [
+  {
+   "action": {
+    "rotate": {
+     "said": 801,
+     "next": 81,
+     "witnesses": [
+      1,
+      2,
+      3
+     ],
+     "threshold": 2,
+     "receipts": [
+      1,
+      2,
+      3
+     ]
+    }
+   },
+   "who": "controller",
+   "say": "Alice: rotate to key 81, witnesses 1, 2, 3, threshold 2, receipted by 1, 2, 3"
+  },
+  {
+   "action": {
+    "rotate": {
+     "said": 802,
+     "next": 81,
+     "witnesses": [
+      1,
+      2,
+      3
+     ],
+     "threshold": 2,
+     "receipts": [
+      1,
+      2,
+      3
+     ]
+    }
+   },
+   "who": "controller",
+   "say": "Alice: rotate to key 81, witnesses 1, 2, 3, threshold 2, receipted by 1, 2, 3"
+  },
+  {
+   "action": {
+    "advance": {
+     "party": "controller",
+     "to": 2
+    }
+   },
+   "who": "controller",
+   "say": "Alice: advance the checkpoint to event 2"
+  },
+  {
+   "action": {
+    "query": {
+     "party": "controller",
+     "w": 1
+    }
+   },
+   "who": "controller",
+   "say": "Alice: ask witness 1 for its key state"
+  },
+  {
+   "action": {
+    "query": {
+     "party": "controller",
+     "w": 2
+    }
+   },
+   "who": "controller",
+   "say": "Alice: ask witness 2 for its key state"
+  },
+  {
+   "action": {
+    "query": {
+     "party": "controller",
+     "w": 3
+    }
+   },
+   "who": "controller",
+   "say": "Alice: ask witness 3 for its key state"
+  },
+  {
+   "action": {
+    "mint": {
+     "party": "controller",
+     "upper": 11,
+     "replies": [
+      {
+       "witness": 1,
+       "dt": 4,
+       "facts": {
+        "s": 2,
+        "d": 802,
+        "ee": 2,
+        "k": 81,
+        "n": 81,
+        "b": [
+         1,
+         2,
+         3
+        ],
+        "bt": 2
+       }
+      },
+      {
+       "witness": 2,
+       "dt": 5,
+       "facts": {
+        "s": 2,
+        "d": 802,
+        "ee": 2,
+        "k": 81,
+        "n": 81,
+        "b": [
+         1,
+         2,
+         3
+        ],
+        "bt": 2
+       }
+      },
+      {
+       "witness": 3,
+       "dt": 6,
+       "facts": {
+        "s": 2,
+        "d": 802,
+        "ee": 2,
+        "k": 81,
+        "n": 81,
+        "b": [
+         1,
+         2,
+         3
+        ],
+        "bt": 2
+       }
+      }
+     ]
+    }
+   },
+   "who": "controller",
+   "say": "Alice: mint an attestation from 3 replies (valid until 11)"
+  },
+  {
+   "action": {
+    "rotate": {
+     "said": 803,
+     "next": 81,
+     "witnesses": [
+      1,
+      2,
+      3
+     ],
+     "threshold": 2,
+     "receipts": [
+      1,
+      2,
+      3
+     ]
+    }
+   },
+   "who": "controller",
+   "say": "Alice: rotate to key 81, witnesses 1, 2, 3, threshold 2, receipted by 1, 2, 3"
+  },
+  {
+   "action": {
+    "advance": {
+     "party": "controller",
+     "to": 3
+    }
+   },
+   "who": "controller",
+   "say": "Alice: advance the checkpoint to event 3"
+  }
+ ],
+ "forks": [
+  {
+   "id": "old-attestation-same-keys",
+   "after": 9,
+   "title": "The attestation names event 2; the checkpoint stands at event 3, with the same keys",
+   "steps": [
+    {
+     "action": {
+      "spend": {
+       "c": {
+        "id": 3,
+        "requirement": {
+         "minCount": 2,
+         "maxAge": 10
+        },
+        "comparison": "establishment"
+       },
+       "party": "controller",
+       "signer": 81,
+       "upper": 14,
+       "a": {
+        "s": 2,
+        "d": 802,
+        "ee": 2,
+        "k": 81,
+        "n": 81,
+        "attestedAt": 4,
+        "count": 3
+       }
+      }
+     },
+     "who": "controller",
+     "say": "Alice: spend with key 81 for a consumer requiring 2 witnesses at most 10 old, presenting an attestation dated 4",
+     "expect": "notCheckpointState"
+    }
+   ]
+  }
+ ]
+}

@@ -311,6 +311,139 @@
      "expect": "cannotSign"
     }
    ]
+  },
+  {
+   "id": "a-fresh-read-of-a-new-credential",
+   "after": 8,
+   "title": "Alice issues a new credential; a hunter attests the log and a consumer comparing the latest event accepts it",
+   "steps": [
+    {
+     "action": {
+      "interact": {
+       "said": 303,
+       "seals": [
+        {
+         "issue": {
+          "credential": 8
+         }
+        }
+       ],
+       "receipts": [
+        1,
+        2,
+        3,
+        4,
+        5
+       ]
+      }
+     },
+     "who": "controller",
+     "say": "Alice: anchor issues credential 8, receipted by 1, 2, 3, 4, 5"
+    },
+    {
+     "action": {
+      "query": {
+       "party": "hunter",
+       "w": 1
+      }
+     },
+     "who": "hunter",
+     "say": "Hal: ask witness 1 for its key state"
+    },
+    {
+     "action": {
+      "query": {
+       "party": "hunter",
+       "w": 2
+      }
+     },
+     "who": "hunter",
+     "say": "Hal: ask witness 2 for its key state"
+    },
+    {
+     "action": {
+      "mint": {
+       "party": "hunter",
+       "upper": 27,
+       "replies": [
+        {
+         "witness": 1,
+         "dt": 21,
+         "facts": {
+          "s": 3,
+          "d": 303,
+          "ee": 0,
+          "k": 30,
+          "n": 31,
+          "b": [
+           1,
+           2,
+           3,
+           4,
+           5
+          ],
+          "bt": 4
+         }
+        },
+        {
+         "witness": 2,
+         "dt": 22,
+         "facts": {
+          "s": 3,
+          "d": 303,
+          "ee": 0,
+          "k": 30,
+          "n": 31,
+          "b": [
+           1,
+           2,
+           3,
+           4,
+           5
+          ],
+          "bt": 4
+         }
+        }
+       ]
+      }
+     },
+     "who": "hunter",
+     "say": "Hal: mint an attestation from 2 replies (valid until 27)"
+    },
+    {
+     "action": {
+      "consume": {
+       "c": {
+        "id": 4,
+        "requirement": {
+         "minCount": 2,
+         "maxAge": 5
+        },
+        "comparison": "latestEvent"
+       },
+       "party": "hunter",
+       "view": 3,
+       "query": {
+        "valid": {
+         "credential": 8
+        }
+       },
+       "upper": 25,
+       "a": {
+        "s": 3,
+        "d": 303,
+        "ee": 0,
+        "k": 30,
+        "n": 31,
+        "attestedAt": 21,
+        "count": 2
+       }
+      }
+     },
+     "who": "hunter",
+     "say": "Hal: show the log up to event 3: credential 8 is valid, to a consumer requiring 2 witnesses at most 5 old, comparing the latest event, presenting an attestation dated 21"
+    }
+   ]
   }
  ]
 }

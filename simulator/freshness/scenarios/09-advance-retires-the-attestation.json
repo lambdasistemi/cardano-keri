@@ -294,6 +294,47 @@
      "expect": "notCheckpointState"
     }
    ]
+  },
+  {
+   "id": "old-attestation-as-anchor",
+   "after": 11,
+   "title": "The attestation from before the advance does not serve an anchor read either",
+   "steps": [
+    {
+     "action": {
+      "consume": {
+       "c": {
+        "id": 5,
+        "requirement": {
+         "minCount": 2,
+         "maxAge": 5
+        },
+        "comparison": "establishment"
+       },
+       "party": "hunter",
+       "view": 1,
+       "query": {
+        "valid": {
+         "credential": 7
+        }
+       },
+       "upper": 40,
+       "a": {
+        "s": 0,
+        "d": 200,
+        "ee": 0,
+        "k": 20,
+        "n": 21,
+        "attestedAt": 1,
+        "count": 3
+       }
+      }
+     },
+     "who": "hunter",
+     "say": "Hal: show the log up to event 1: credential 7 is valid, to a consumer requiring 2 witnesses at most 5 old, presenting an attestation dated 1",
+     "expect": "notAnchored"
+    }
+   ]
   }
  ]
 }

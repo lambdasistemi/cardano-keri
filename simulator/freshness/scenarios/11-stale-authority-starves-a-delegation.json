@@ -248,5 +248,47 @@
    "say": "Hal: show the log up to event 4: delegate 9 is approved, to a consumer that requires no freshness"
   }
  ],
- "forks": []
+ "forks": [
+  {
+   "id": "attestation-from-before-the-advance",
+   "after": 11,
+   "title": "The attestation from before the advance names an older checkpoint event: refused even though the delegation is anchored",
+   "steps": [
+    {
+     "action": {
+      "consume": {
+       "c": {
+        "id": 4,
+        "requirement": {
+         "minCount": 2,
+         "maxAge": 5
+        },
+        "comparison": "latestEvent"
+       },
+       "party": "hunter",
+       "view": 4,
+       "query": {
+        "delegated": {
+         "child": 9
+        }
+       },
+       "upper": 32,
+       "a": {
+        "s": 2,
+        "d": 302,
+        "ee": 0,
+        "k": 30,
+        "n": 31,
+        "attestedAt": 16,
+        "count": 2
+       }
+      }
+     },
+     "who": "hunter",
+     "say": "Hal: show the log up to event 4: delegate 9 is approved, to a consumer requiring 2 witnesses at most 5 old, comparing the latest event, presenting an attestation dated 16",
+     "expect": "notCheckpointState"
+    }
+   ]
+  }
+ ]
 }

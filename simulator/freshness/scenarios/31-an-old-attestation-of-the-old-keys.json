@@ -174,7 +174,7 @@
     }
    },
    "who": "controller",
-   "say": "Alice: rotate to key 92, witnesses 1, 2, 3, threshold 2, receipted by 1, 2, 3",
+   "say": "Alice: rotate: key 91 takes over, committing key 92 as the next; witnesses 1, 2, 3, threshold 2, receipted by 1, 2, 3",
    "expect": "ok",
    "exhibits": [
     "current_roster_has_enough_up_to_date",
@@ -350,7 +350,7 @@
    "label": "What limits it",
    "clauses": [
     {
-     "id": "an-old-attestation-of-the-old-keys.what-limits-it-1.step-0",
+     "id": "an-old-attestation-of-the-old-keys.what-limits-it-1.step-a-generous-consumer-0",
      "text": "a consumer whose window outlasts the wait accepts the retired key: it was current within that window",
      "tie": {
       "fork": "a-generous-consumer",

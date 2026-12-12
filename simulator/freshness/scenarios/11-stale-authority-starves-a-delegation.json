@@ -249,7 +249,7 @@
     }
    },
    "who": "controller",
-   "say": "Alice: rotate to key 32, witnesses 1, 2, 3, 4, 5, threshold 4, receipted by 1, 2, 3, 4, 5",
+   "say": "Alice: rotate: key 31 takes over, committing key 32 as the next; witnesses 1, 2, 3, 4, 5, threshold 4, receipted by 1, 2, 3, 4, 5",
    "expect": "ok",
    "exhibits": [
     "current_roster_has_enough_up_to_date",

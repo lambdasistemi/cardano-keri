@@ -45,6 +45,7 @@ function renderHeader() {
   const s = sessionState(nodeOf(app.cur).session);
   $('slot-now').textContent = String(s.now);
   $('slot-input').value = String(s.now);
+  $('slot-msg').textContent = ''; $('slot-msg').className = 'tiny';
 }
 function renderStoryBar() {
   const st = app.story;

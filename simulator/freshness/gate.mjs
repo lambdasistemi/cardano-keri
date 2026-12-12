@@ -23,8 +23,10 @@ const gates = [
   ['trace-gate', [join(HERE, 'trace-gate.mjs')]],
   ['scenario-gate', [join(HERE, 'scenario-gate.mjs')]],
   ['page-gate', [join(HERE, 'page-gate.mjs')]],
+  ['repair-controls', [join(HERE, 'repair-controls.mjs')]],
   ...(process.argv.includes('--selftest') ? [['trace-gate-selftest', [join(HERE, 'trace-gate.mjs'), '--selftest']], ['scenario-gate-selftest', [join(HERE, 'scenario-gate.mjs'), '--selftest']],
-    ['page-gate-selftest', [join(HERE, 'page-gate.mjs'), '--selftest']]] : []),
+    ['page-gate-selftest', [join(HERE, 'page-gate.mjs'), '--selftest']],
+    ['repair-controls-before-the-repair', [join(HERE, 'repair-controls.mjs'), '--before', '61b3a842']]] : []),
 ];
 if (receipts) mkdirSync(receipts, { recursive: true });
 let red = 0;

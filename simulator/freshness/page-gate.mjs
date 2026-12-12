@@ -37,6 +37,9 @@ export function smoke(html) {
   const nodes = () => d.querySelectorAll('#tree .node').length;
   const cur = () => F.app().cur;
   const check = (name, cond) => { if (!cond) bad('control ' + name + ' has no visible effect'); };
+  // every button drawn has a click handler: a handler moved to another event leaves a button that looks alive and is not
+  const deadButtons = where => { for (const b of d.querySelectorAll('button')) if (!(b._listeners.get('click') || []).length && !b.disabled) bad('the button "' + (b.id || (b.textContent || '').trim().slice(0, 30)) + '" (' + where + ') has no click handler'); };
+  deadButtons('on load');
   // the picker
   const opts = $('story-picker').querySelectorAll('option');
   if (opts.length !== F.STORIES.length + 1) bad(`the picker has ${opts.length} options, expected ${F.STORIES.length + 1}`);
@@ -48,6 +51,22 @@ export function smoke(html) {
   }
   $('story-picker').value = F.STORIES[0].story; ev($('story-picker'), 'change');
   const n0 = nodes();
+  // the coda: from the story's point, the button plays on past it
+  let codas = 0;
+  try {
+    for (const st of F.STORIES) {
+      F.startStory(st.story);
+      const pn = F.app().nodes.get(F.app().trunk[F.app().punch]);
+      if (!pn || !pn.last) continue;
+      codas++;
+      F.goTo(pn.id, { quiet: true }); check('the coda button is offered at the point of ' + st.story, $('btn-coda').classList.contains('on'));
+      $('btn-coda').click(); check('what fails after › in ' + st.story, F.app().playing || F.app().cur !== pn.id); if (F.app().playing) $('btn-play').click();
+      if (codas >= 3) break;
+    }
+    if (!codas) bad('no story has anything after its point: the coda was not exercised');
+    F.startStory(F.STORIES[0].story);
+  } catch (e) { bad('the page raised while its stories were played: ' + String(e && e.message)); return out; }
+  deadButtons('in the first story');
   // the play bar
   $('hist-last').click(); const endId = cur(); check('⇥', !$('hist-last').disabled === false);
   $('hist-first').click(); check('⇤', cur() === F.app().root.id);
@@ -92,6 +111,12 @@ export function smoke(html) {
   check('the numbers', d.querySelectorAll('#datum > div').length >= 15 && $('state-name').textContent !== '');
   check('the hub', d.querySelectorAll('#hub .room').length === 3);
   const c = d.querySelector('#scene [data-obj="actor"][data-key="hunter"]'); c.dispatchEvent(new w.Event('click')); check('an actor of the scene', F.app().actor === 'hunter');
+  // a move past the exact domain: said in words, nothing played, no lamp turned, and the words go when the play moves on
+  F.startStory('__free'); $('slot-input').value = String(Number.MAX_SAFE_INTEGER); ev($('slot-input'), 'change');
+  const nFree = F.app().nodes.size; $('slot-plus1').click();
+  check('a move past the exact domain is refused in words', /exact/.test($('slot-msg').textContent) && F.app().nodes.size === nFree && !d.querySelectorAll('.thm-row.broken').length);
+  $('hist-first').click(); check('the words about the exact domain go with the next move of the play', $('slot-msg').textContent === '');
+  deadButtons('after every move');
   if (w.__errors.length) bad('an exception was raised: ' + errs()[0]);
   return out;
 }
@@ -109,6 +134,10 @@ async function main() {
     const controls = [
       ['a control unwired (the theme button)', "$('btn-theme').addEventListener('click', () => {", "$('btn-theme').addEventListener('mouseover', () => {", 'theme'],
       ['a control unwired (‹)', "$('hist-prev').addEventListener('click'", "$('hist-prev').addEventListener('mouseover'", '‹'],
+      ['a control unwired (what fails after ›)', "$('btn-coda').addEventListener('click'", "$('btn-coda').addEventListener('mouseover'", 'btn-coda'],
+      ['a control unwired (the next button)', "$('hist-next').addEventListener('click'", "$('hist-next').addEventListener('mouseover'", 'hist-next'],
+      ['every row of a step empty', 'if (!node.rows) node.rows = rowsAt(node.session, node.session.steps.length - 1, app.story.story !== FREE);', 'if (!node.rows) node.rows = {};', 'every step shows its pinned theorem rows', 'selftest'],
+      ['a theorem checker thrown (tick_ok_iff)', "IFF('tick_ok_iff', 'tick', () => true,", "IFF('tick_ok_iff', 'tick', () => { throw Error('seeded row'); },", 'every theorem row holds', 'selftest'],
       ['a control unwired (+window)', "$('slot-plusw').addEventListener('click'", "$('slot-plusw').addEventListener('mouseover'", '+window'],
       ['a control unwired (Reset)', "$('btn-reset').addEventListener('click'", "$('btn-reset').addEventListener('mouseover'", 'Reset'],
       ['a control unwired (the move composer)', "$('manual-submit').addEventListener('click'", "$('manual-submit').addEventListener('mouseover'", 'manual move'],
@@ -118,10 +147,11 @@ async function main() {
       ['the scene without its checkpoint', "dataset: { obj: 'checkpoint', key: 'checkpoint' }", "dataset: { obj: 'cp', key: 'checkpoint' }", 'the scene'],
       ['a picker option missing', "sel.append(h('option', { value: FREE }, 'Free play: a fresh registration, every move yours'));", '', 'the picker has'],
     ];
-    for (const [name, needle, repl, want] of controls) {
+    const viaSelftest = h => { const r = selftestOf(h); const lines = r.pre.split('\n').filter(l => /^FAIL/.test(l)); return /^PASS/.test(r.title) && !r.errors.length ? [] : [...lines, ...r.errors, r.title]; };
+    for (const [name, needle, repl, want, via] of controls) {
       const n = html.split(needle).length - 1;
       if (n !== 1) { problems.push(`control ${name}: needle occurs ${n} times`); continue; }
-      const got = smoke(html.replace(needle, () => repl));
+      const got = via === 'selftest' ? viaSelftest(html.replace(needle, () => repl)) : smoke(html.replace(needle, () => repl));
       if (!got.length) problems.push(`control ${name}: stayed GREEN`);
       else if (!got.some(p => p.includes(want))) problems.push(`control ${name}: red for another reason (wanted "${want}"): ${got[0]}`);
       else console.log('  red as intended  ' + name);

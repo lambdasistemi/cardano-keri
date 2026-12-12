@@ -7,12 +7,8 @@ const INTEREST = {
   witnesses: 'receipt the controller\'s events, sometimes late; an honest witness reports exactly what it has receipted',
   clock: 'time passes: attestations age, windows elapse',
 };
-const needsOf = a => {
-  const [k] = ctorOf(a);
-  if (k === 'spend') return { tag: 'keys', text: 'a signature by the key holders' };
-  if (['leak', 'compromise', 'forge', 'rotate', 'interact', 'serve', 'setPublic', 'tick', 'receipt'].includes(k)) return { tag: 'own', text: presents(a) };
-  return { tag: 'public', text: 'only public KERI data' };
-};
+const needsOf = a => ({ tag: needsTag(a), text: presents(a) });
+const NEEDS_WORDS = { keys: 'signature', own: 'own act', public: 'public witness', held: 'held', log: 'log it can obtain' };
 const maxOf = xs => xs.reduce((m, x) => Math.max(m, x), 0);
 const freshDigest = s => { let d = 1000 + s.kel.length; while (s.kel.some(e => e.said === d)) d++; return d; };
 const bestToken = (s, holder) => { const ts = s.tokens.filter(t => !holder || t.holder === holder); return (ts.find(t => t.attestation.ee === s.checkpoint) || ts[0] || { attestation: null }).attestation; };
@@ -23,7 +19,7 @@ const upperFor = (s, c, att) => {
 };
 function offersFor(s) {
   const out = [], seen = new Set();
-  const add = a => { const k = canon(a); if (!seen.has(k)) { seen.add(k); out.push({ action: a, actor: actorOf(a), label: describeAction(a) }); } };
+  const add = a => { const k = canon(a); if (!seen.has(k)) { seen.add(k); out.push({ action: a, actor: actorOf(a), label: describeAction(a, s) }); } };
   const n = s.kel.length, lat = latestEstablishment(s.kel), ks = lat ? lat[1] : null, ros = ks ? ks.witnesses : [];
   const maxKey = maxOf(s.kel.flatMap(e => { const k = keyStateOf(e); return k ? [k.key, k.next] : []; }));
   const maxW = maxOf(s.kel.flatMap(e => [...(keyStateOf(e) ? keyStateOf(e).witnesses : []), ...receiptors(e)]));
@@ -86,7 +82,7 @@ function offersFor(s) {
 }
 function classify(s, extra) {
   const all = offersFor(s);
-  for (const e of extra) if (!all.some(o => eq(o.action, e))) all.push({ action: e, actor: actorOf(e), label: describeAction(e) });
+  for (const e of extra) if (!all.some(o => eq(o.action, e))) all.push({ action: e, actor: actorOf(e), label: describeAction(e, s) });
   const ok = [], no = [];
   for (const o of all) { const r = step(s, o.action); (r.ok ? ok : no).push({ ...o, reason: r.ok ? null : r.reason }); }
   return { ok, no };
@@ -104,7 +100,7 @@ function renderNext() {
     bx.append(h('button', { type: 'button', class: 'branch' + (isNext ? ' on' : ''), dataset: { id: c.id }, onclick: () => { stopPlay(); goTo(c.id); } },
       h('span', { class: isNext ? 'go' : 'fork-t' }, isNext ? '› next' : '⋔ ' + (c.title || 'another branch')),
       h('span', { class: 'who' }, shortWho(c.who)),
-      h('span', { class: 'txt' }, describeAction(c.record.action)),
+      h('span', { class: 'txt' }, describeAction(c.record.action, c.record.before)),
       h('span', { class: 'res ' + (c.record.ok ? 'ok' : 'no') }, c.record.ok ? '✓' : '✗ ' + c.record.reason)));
   });
   const nextAction = storyNext && storyNext.record ? storyNext.record.action : null;
@@ -124,7 +120,7 @@ function renderNext() {
     for (const o of mine) {
       const nd = needsOf(o.action), glow = spot && nextAction && sameAction(o.action, nextAction);
       acts.append(h('button', { type: 'button', class: 'act' + (glow ? ' glow' : ''), dataset: { kind: ctorOf(o.action)[0], actor: a }, title: nd.text, onclick: () => playMove(o.action) },
-        o.label, h('span', { class: 'needs ' + nd.tag }, nd.tag === 'keys' ? 'signature' : nd.tag === 'public' ? 'public data' : 'own act')));
+        o.label, h('span', { class: 'needs ' + nd.tag }, NEEDS_WORDS[nd.tag])));
       acts.append(h('button', { type: 'button', class: 'ghost act-edit', title: 'set the numbers of this move', onclick: () => openForm(o.action) }, '✎'));
     }
     if (!mine.length) acts.append(h('span', { class: 'none' }, 'nothing the machine would accept from here'));
@@ -145,12 +141,19 @@ function renderNext() {
 }
 function selectActor(a) { app.actor = a; renderNext(); renderActors(); }
 // a move: follow the branch that already tried it, or open a new one
+// a number the page cannot compute exactly is not a move of the machine: nothing is played, no theorem is read
+const RANGE_WORDS = 'outside the numbers this page computes exactly (0 to ' + Number.MAX_SAFE_INTEGER + '); the Lean has no such limit, so this page decides nothing and no theorem is read';
+function rangeNote(reason) {
+  const msg = RANGE_WORDS + ' (' + reason + ')';
+  $('slot-msg').textContent = msg; $('slot-msg').className = 'tiny range-note'; toast(cap(msg));
+}
 function playMove(action) {
   stopPlay();
   const node = nodeOf(app.cur);
   const same = node.children.map(nodeOf).find(c => sameAction(c.record.action, action));
   if (same) return goTo(same.id);
   const child = addMove(node, action);
+  if (!child) return rangeNote(app.outside);
   node.last = child.id;
   app.past = true;
   goTo(child.id);
@@ -179,7 +182,7 @@ function previewForm() {
   const a = formAction(); if (!a) return;
   const s = sessionState(nodeOf(app.cur).session), r = step(s, a), why = $('act-why');
   why.className = r.ok ? 'ok' : 'no';
-  why.textContent = r.ok ? 'The machine would accept this.' : `The machine would refuse: ${r.reason} — ${explain(r.reason)}.`;
+  why.textContent = r.ok ? 'The machine would accept this.' : outsideDomain(r.reason) ? cap(RANGE_WORDS) + ` (${r.reason}).` : `The machine would refuse: ${r.reason} — ${explain(r.reason)}.`;
 }
 function wireForm() {
   $('act-fields').addEventListener('input', previewForm);
@@ -194,7 +197,7 @@ function moveSlot(target) {
   const msg = $('slot-msg');
   if (!Number.isSafeInteger(target) || target < 0) { msg.textContent = 'a time is a natural number'; return; }
   if (target < s.now) { msg.textContent = 'time does not run back: use ‹ to go back along the play'; return; }
-  msg.textContent = '';
+  msg.textContent = ''; msg.className = 'tiny';
   if (target === s.now) return;
   playMove({ tick: { by_: target - s.now } });
 }

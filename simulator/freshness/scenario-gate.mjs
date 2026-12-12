@@ -20,7 +20,7 @@ import { fileURLToPath } from 'node:url';
 import { tmpdir } from 'node:os';
 import * as core from './core.mjs';
 import { MUTANTS, applyMutant } from './mutants.mjs';
-import { loadStories, loadCorpus, evaluate, redRows, witnessProblems, goalNames, GOALS, MACHINE, MUTANT_LEDGER, verdictOf } from './suite.mjs';
+import { loadStories, loadCorpus, loadClausePin, clausesOf, titlesOf, evaluate, redRows, witnessProblems, goalNames, GOALS, MACHINE, MUTANT_LEDGER, verdictOf } from './suite.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const LABELS = ['The chain checks', 'Fails closed', 'Money', 'What limits it'];
@@ -127,9 +127,22 @@ export function checkRefusals(M, machineText, coreText, stories) {
   return out;
 }
 
-// the clauses under each story's labelled bullets: each tied to a refusal, a theorem or a step of its own story
-export function checkClauses(M, stories, ev) {
+// A clause is a claim about the machine. It is tied to a refusal, a theorem or a step of its own story, and the tie is
+// semantic in three ways: the clause set of every story is pinned (deleting, adding, retying or rewording a clause is a
+// reviewed change of the pin), the clause says something its tie names (it shares a content word with the refusal's own
+// words, the theorem's title or the step's narration), and the clause's identity is made from its story, its label and its
+// tie, so a copy under another identity is no clause of its own.
+const stem = w => w.replace(/(ing|ed|es|s)$/, '');
+const contentWords = s => new Set((String(s).toLowerCase().match(/[a-z]{4,}/g) || []).map(stem));
+const shares = (text, other) => { const o = contentWords(other); return [...contentWords(text)].some(w => o.has(w)); };
+const slug = s => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+const tieKey = t => (t.refusal ? t.refusal : t.theorem ? t.theorem : t.step !== undefined ? 'step-' + (t.fork ? t.fork + '-' : '') + t.step : '');
+export function checkClauses(M, stories, ev, ctx) {
   const out = [], ids = new Set();
+  const { pin, titles } = ctx || {};
+  if (!pin || !titles) return ['the clause ledger or the theorem titles are missing: the ties cannot be checked'];
+  const pinned = clausesOf(stories);
+  for (const name of Object.keys(pin)) if (!pinned[name]) out.push(`the clause ledger names story ${name}, which does not exist`);
   for (const st of stories) {
     const at = `story ${st.story}`;
     const labels = (st.bullets || []).map(b => b.label);
@@ -137,23 +150,61 @@ export function checkClauses(M, stories, ev) {
     for (const l of labels) if (!LABELS.includes(l)) out.push(`${at}: the label ${l} is not one of ${LABELS.join(' / ')}`);
     const branch = id => (id === undefined ? st.steps : (st.forks.find(f => f.id === id) || { steps: null }).steps);
     const exhibits = new Set([...ev.stepExhibits[st.file].trunk.flat(), ...Object.values(ev.stepExhibits[st.file].forks).flat(2)]);
-    for (const b of st.bullets || []) for (const c of b.clauses || []) {
-      if (!c.id || !c.text || !c.tie) { out.push(`${at}: a clause lacks its id, text or tie`); continue; }
+    const texts = new Set();
+    // the pin: every pinned clause present and unchanged, none added
+    const want = pin[st.story] || [], have = pinned[st.story] || [];
+    for (const w of want) { const h = have.find(x => x.id === w.id); if (!h) out.push(`${at}: the pinned clause ${w.id} is gone`); else if (JSON.stringify(h) !== JSON.stringify(w)) out.push(`${at}: the clause ${w.id} differs from its pin`); }
+    for (const h of have) if (!want.some(w => w.id === h.id)) out.push(`${at}: the clause ${h.id} is not in the clause ledger`);
+    (st.bullets || []).forEach((b, bi) => (b.clauses || []).forEach((c, ci) => {
+      if (!c.id || !c.text || !c.tie) { out.push(`${at}: a clause lacks its id, text or tie`); return; }
       if (ids.has(c.id)) out.push(`${at}: clause id ${c.id} twice`);
       ids.add(c.id);
       const t = c.tie, name = `${at} clause ${c.id}`;
+      const want = `${st.story}.${slug(b.label)}-${ci + 1}.${tieKey(t)}`;
+      if (c.id !== want) out.push(`${name}: the identity is made from the story, the label, the position and the tie: ${want}`);
+      if (texts.has(c.text)) out.push(`${name}: the same words stand under another clause of the story`);
+      texts.add(c.text);
       if (t.refusal) {
         if (!M.LEAN_REFUSALS.includes(t.refusal)) out.push(`${name}: ${t.refusal} is no refusal of the machine`);
-        else if (![...st.steps, ...st.forks.flatMap(f => f.steps)].some(s => s.expect === t.refusal)) out.push(`${name}: no step of the story is refused ${t.refusal}`);
+        else {
+          if (![...st.steps, ...st.forks.flatMap(f => f.steps)].some(s => s.expect === t.refusal)) out.push(`${name}: no step of the story is refused ${t.refusal}`);
+          if (!shares(c.text, M.explain(t.refusal) + ' ' + t.refusal.replace(/([A-Z])/g, ' $1'))) out.push(`${name}: the words say nothing the refusal ${t.refusal} says`);
+        }
       } else if (t.theorem) {
         if (!M.TH.some(r => r.name === t.theorem)) out.push(`${name}: ${t.theorem} is no declaration`);
-        else if (!exhibits.has(t.theorem)) out.push(`${name}: no step of the story exhibits ${t.theorem}`);
+        else {
+          if (!exhibits.has(t.theorem)) out.push(`${name}: no step of the story exhibits ${t.theorem}`);
+          if (!shares(c.text, (titles[t.theorem] || '') + ' ' + t.theorem.replace(/_/g, ' '))) out.push(`${name}: the words say nothing the theorem ${t.theorem} says`);
+        }
       } else if (t.step !== undefined) {
         const list = branch(t.fork);
         if (!list || !list[t.step]) out.push(`${name}: the story has no such step`);
-        else if (list[t.step].expect !== t.verdict) out.push(`${name}: the step is ${list[t.step].expect}, the clause says ${t.verdict}`);
+        else {
+          if (list[t.step].expect !== t.verdict) out.push(`${name}: the step is ${list[t.step].expect}, the clause says ${t.verdict}`);
+          if (!shares(c.text, list[t.step].say)) out.push(`${name}: the words say nothing the step says`);
+        }
       } else out.push(`${name}: the tie names nothing`);
-    }
+    }));
+  }
+  return out;
+}
+
+// the narration of a rotation comes from the event's own fields: the key it installs is the one the log committed, and the
+// next key it commits is the action's own
+export function checkNarration(M, stories, ev) {
+  const out = [];
+  for (const st of stories) {
+    const sr = ev.runs && ev.runs[st.file];
+    if (!sr) continue;
+    const check = (list, steps, where) => list.forEach((s, i) => {
+      if (!M.ctorOf(s.action)[0] || M.ctorOf(s.action)[0] !== 'rotate') return;
+      const want = M.ACTOR_NAME[M.actorOf(s.action)] + ': ' + M.describeAction(s.action, steps[i].b);
+      if (s.say !== want) out.push(`story ${st.story} ${where} ${i}: the narration of a rotation is ${JSON.stringify(s.say)}, the event says ${JSON.stringify(want)}`);
+      const l = M.latestEstablishment(steps[i].b.kel);
+      if (l && !s.say.includes('key ' + l[1].next + ' takes over')) out.push(`story ${st.story} ${where} ${i}: the narration does not name the key the event installs (${l[1].next})`);
+    });
+    check(st.steps, sr.trunk.steps, 'trunk step');
+    st.forks.forEach((f, fi) => check(f.steps, sr.forks[fi].run.steps.slice(f.after), `fork ${f.id} step`));
   }
   return out;
 }
@@ -251,7 +302,8 @@ function allChecks(M, stories, corpus, ev, texts) {
     'every Lean story played, every Lean fork a fork': checkLeanCoverage(corpus, stories),
     'one row per declaration, lamps, exhibits, witnesses': checkRows(M, goalNames(texts.goalsPath), ev, stories),
     'refusals reconciled with Machine.lean, both ways, and asserted': checkRefusals(M, texts.machine, texts.core, stories),
-    'clauses tied to a refusal, a theorem or a step': checkClauses(M, stories, ev),
+    'clauses tied to a refusal, a theorem or a step': checkClauses(M, stories, ev, { pin: texts.clausePin, titles: texts.titles }),
+    'the narration of a rotation is the event\'s own': checkNarration(M, stories, ev),
     'exact naturals at every entry point': checkNat(M, stories),
     'the drag scaled': checkDrag(M, stories),
   };
@@ -267,7 +319,7 @@ const storyRunsCached = (M, s) => storyRuns(M, s);
 async function main() {
   const selftest = process.argv.includes('--selftest');
   const stories = loadStories(), corpus = loadCorpus();
-  const texts = { goalsPath: GOALS, machine: readFileSync(MACHINE, 'utf8'), core: readFileSync(join(HERE, 'core.mjs'), 'utf8') };
+  const texts = { goalsPath: GOALS, machine: readFileSync(MACHINE, 'utf8'), core: readFileSync(join(HERE, 'core.mjs'), 'utf8'), clausePin: loadClausePin(), titles: titlesOf(readFileSync(GOALS, 'utf8')) };
   const ev = evaluateAll(core, corpus, stories);
   const results = allChecks(core, stories, corpus, ev, texts);
   let red = 0;

@@ -1,0 +1,1042 @@
+{
+ "leaked-old-key-stale-checkpoint": [
+  {
+   "id": "leaked-old-key-stale-checkpoint.the-chain-checks-1.leaked_key_spends_without_freshness",
+   "label": "The chain checks",
+   "text": "a spend is accepted when it is signed by the checkpoint's current key, the key the log retired",
+   "tie": {
+    "theorem": "leaked_key_spends_without_freshness"
+   }
+  },
+  {
+   "id": "leaked-old-key-stale-checkpoint.fails-closed-1.noAttestation",
+   "label": "Fails closed",
+   "text": "a consumer that requires freshness refuses a spend that presents no attestation",
+   "tie": {
+    "refusal": "noAttestation"
+   }
+  },
+  {
+   "id": "leaked-old-key-stale-checkpoint.fails-closed-2.replyNotHeld",
+   "label": "Fails closed",
+   "text": "a mint from a reply the minter does not hold is refused",
+   "tie": {
+    "refusal": "replyNotHeld"
+   }
+  },
+  {
+   "id": "leaked-old-key-stale-checkpoint.what-limits-it-1.step-3",
+   "label": "What limits it",
+   "text": "a consumer that requires no freshness accepts the retired key: freshness is the consumer's own parameter",
+   "tie": {
+    "step": 3,
+    "verdict": "ok"
+   }
+  }
+ ],
+ "honest-reply-names-the-rotation": [
+  {
+   "id": "honest-reply-names-the-rotation.the-chain-checks-1.held_reply_honest_or_forged",
+   "label": "The chain checks",
+   "text": "an honest witness reports what it receipted: its reply names the rotation",
+   "tie": {
+    "theorem": "held_reply_honest_or_forged"
+   }
+  },
+  {
+   "id": "honest-reply-names-the-rotation.fails-closed-1.notCheckpointState",
+   "label": "Fails closed",
+   "text": "the mint compares the reply with the checkpoint and refuses the new keys",
+   "tie": {
+    "refusal": "notCheckpointState"
+   }
+  },
+  {
+   "id": "honest-reply-names-the-rotation.fails-closed-2.notMinted",
+   "label": "Fails closed",
+   "text": "an attestation that was never minted is refused",
+   "tie": {
+    "refusal": "notMinted"
+   }
+  }
+ ],
+ "one-compromised-witness": [
+  {
+   "id": "one-compromised-witness.the-chain-checks-1.held_reply_honest_or_forged",
+   "label": "The chain checks",
+   "text": "a forged reply needs a witness key the attacker holds",
+   "tie": {
+    "theorem": "held_reply_honest_or_forged"
+   }
+  },
+  {
+   "id": "one-compromised-witness.the-chain-checks-2.minted_attestation_witnessed",
+   "label": "The chain checks",
+   "text": "a minted attestation counts the distinct witnesses whose replies it received",
+   "tie": {
+    "theorem": "minted_attestation_witnessed"
+   }
+  },
+  {
+   "id": "one-compromised-witness.fails-closed-1.tooFewWitnesses",
+   "label": "Fails closed",
+   "text": "a consumer requiring two witnesses refuses a one-witness attestation",
+   "tie": {
+    "refusal": "tooFewWitnesses"
+   }
+  },
+  {
+   "id": "one-compromised-witness.fails-closed-2.futureDated",
+   "label": "Fails closed",
+   "text": "a reply dated after the mint's upper bound is refused",
+   "tie": {
+    "refusal": "futureDated"
+   }
+  },
+  {
+   "id": "one-compromised-witness.fails-closed-3.disagreeingReplies",
+   "label": "Fails closed",
+   "text": "replies that report different facts are refused",
+   "tie": {
+    "refusal": "disagreeingReplies"
+   }
+  }
+ ],
+ "hunter-advances-past-the-rotation": [
+  {
+   "id": "hunter-advances-past-the-rotation.the-chain-checks-1.advance_moves_checkpoint",
+   "label": "The chain checks",
+   "text": "the advance installs the next establishment event and leaves the tokens as they were",
+   "tie": {
+    "theorem": "advance_moves_checkpoint"
+   }
+  },
+  {
+   "id": "hunter-advances-past-the-rotation.fails-closed-1.notCheckpointKey",
+   "label": "Fails closed",
+   "text": "after the advance the retired key is not the checkpoint's key",
+   "tie": {
+    "refusal": "notCheckpointKey"
+   }
+  }
+ ],
+ "four-lagging-witnesses": [
+  {
+   "id": "four-lagging-witnesses.the-chain-checks-1.lagging_witnesses_satisfy_a_low_minimum",
+   "label": "The chain checks",
+   "text": "four witnesses that never receipted the rotation answer, honestly, with the old state",
+   "tie": {
+    "theorem": "lagging_witnesses_satisfy_a_low_minimum"
+   }
+  },
+  {
+   "id": "four-lagging-witnesses.fails-closed-1.tooFewWitnesses",
+   "label": "Fails closed",
+   "text": "a consumer requiring five witnesses refuses the same spend",
+   "tie": {
+    "refusal": "tooFewWitnesses"
+   }
+  },
+  {
+   "id": "four-lagging-witnesses.what-limits-it-1.step-8",
+   "label": "What limits it",
+   "text": "a minimum that does not exceed the lagging witnesses is satisfied by stale replies",
+   "tie": {
+    "step": 8,
+    "verdict": "ok"
+   }
+  }
+ ],
+ "rotation-replaces-the-roster": [
+  {
+   "id": "rotation-replaces-the-roster.the-chain-checks-1.replaced_roster_satisfies_any_minimum",
+   "label": "The chain checks",
+   "text": "the rotation's roster shares no witness with the checkpoint's, so every listed witness is behind",
+   "tie": {
+    "theorem": "replaced_roster_satisfies_any_minimum"
+   }
+  },
+  {
+   "id": "rotation-replaces-the-roster.fails-closed-1.notJointlyConfirmed",
+   "label": "Fails closed",
+   "text": "the registry cannot follow a rotation that lacks the outgoing quorum",
+   "tie": {
+    "refusal": "notJointlyConfirmed"
+   }
+  },
+  {
+   "id": "rotation-replaces-the-roster.what-limits-it-1.step-9",
+   "label": "What limits it",
+   "text": "no minimum protects a consumer against a rotation that replaces the whole roster",
+   "tie": {
+    "step": 9,
+    "verdict": "ok"
+   }
+  }
+ ],
+ "one-attestation-two-maximum-ages": [
+  {
+   "id": "one-attestation-two-maximum-ages.the-chain-checks-1.spend_keeps_tokens",
+   "label": "The chain checks",
+   "text": "using an attestation consumes nothing",
+   "tie": {
+    "theorem": "spend_keeps_tokens"
+   }
+  },
+  {
+   "id": "one-attestation-two-maximum-ages.the-chain-checks-2.spend_ignores_holder",
+   "label": "The chain checks",
+   "text": "whoever holds the token does not matter to a consumer",
+   "tie": {
+    "theorem": "spend_ignores_holder"
+   }
+  },
+  {
+   "id": "one-attestation-two-maximum-ages.fails-closed-1.tooOld",
+   "label": "Fails closed",
+   "text": "the consumer with the smaller maximum age refuses it as too old",
+   "tie": {
+    "refusal": "tooOld"
+   }
+  },
+  {
+   "id": "one-attestation-two-maximum-ages.fails-closed-2.privateWitnesses",
+   "label": "Fails closed",
+   "text": "private witnesses answer no third party",
+   "tie": {
+    "refusal": "privateWitnesses"
+   }
+  },
+  {
+   "id": "one-attestation-two-maximum-ages.fails-closed-3.noToken",
+   "label": "Fails closed",
+   "text": "only the holder can burn a token",
+   "tie": {
+    "refusal": "noToken"
+   }
+  },
+  {
+   "id": "one-attestation-two-maximum-ages.what-limits-it-1.step-5",
+   "label": "What limits it",
+   "text": "the patient consumer accepts the very attestation the strict one refuses",
+   "tie": {
+    "step": 5,
+    "verdict": "ok"
+   }
+  }
+ ],
+ "mint-counts-only-held-replies": [
+  {
+   "id": "mint-counts-only-held-replies.the-chain-checks-1.willing_controller_attests_privately",
+   "label": "The chain checks",
+   "text": "a willing controller attests with witnesses that answer nobody else",
+   "tie": {
+    "theorem": "willing_controller_attests_privately"
+   }
+  },
+  {
+   "id": "mint-counts-only-held-replies.fails-closed-1.replyNotHeld",
+   "label": "Fails closed",
+   "text": "a list naming a reply the minter does not hold is refused",
+   "tie": {
+    "refusal": "replyNotHeld"
+   }
+  },
+  {
+   "id": "mint-counts-only-held-replies.fails-closed-2.noReplies",
+   "label": "Fails closed",
+   "text": "a mint needs at least one reply",
+   "tie": {
+    "refusal": "noReplies"
+   }
+  },
+  {
+   "id": "mint-counts-only-held-replies.fails-closed-3.duplicateWitness",
+   "label": "Fails closed",
+   "text": "one witness cannot be counted twice",
+   "tie": {
+    "refusal": "duplicateWitness"
+   }
+  }
+ ],
+ "advance-retires-the-attestation": [
+  {
+   "id": "advance-retires-the-attestation.the-chain-checks-1.mismatched_attestation_refused_by_spend",
+   "label": "The chain checks",
+   "text": "the attestation names the checkpoint's establishment event",
+   "tie": {
+    "theorem": "mismatched_attestation_refused_by_spend"
+   }
+  },
+  {
+   "id": "advance-retires-the-attestation.the-chain-checks-2.attestation_stops_matching_after_advance",
+   "label": "The chain checks",
+   "text": "after an advance the same consumer refuses the earlier attestation and accepts the new one",
+   "tie": {
+    "theorem": "attestation_stops_matching_after_advance"
+   }
+  },
+  {
+   "id": "advance-retires-the-attestation.fails-closed-1.notCheckpointState",
+   "label": "Fails closed",
+   "text": "an attestation naming another establishment event is refused",
+   "tie": {
+    "refusal": "notCheckpointState"
+   }
+  }
+ ],
+ "establishment-only-misses-the-revocation": [
+  {
+   "id": "establishment-only-misses-the-revocation.the-chain-checks-1.establishment_comparison_misses_a_revocation",
+   "label": "The chain checks",
+   "text": "a consumer comparing only the establishment event accepts a credential revoked in an interaction event",
+   "tie": {
+    "theorem": "establishment_comparison_misses_a_revocation"
+   }
+  },
+  {
+   "id": "establishment-only-misses-the-revocation.fails-closed-1.notLatestEvent",
+   "label": "Fails closed",
+   "text": "a consumer comparing the latest event refuses the same attestation",
+   "tie": {
+    "refusal": "notLatestEvent"
+   }
+  },
+  {
+   "id": "establishment-only-misses-the-revocation.fails-closed-2.notAnchored",
+   "label": "Fails closed",
+   "text": "a view that includes the revocation does not anchor the credential as valid",
+   "tie": {
+    "refusal": "notAnchored"
+   }
+  },
+  {
+   "id": "establishment-only-misses-the-revocation.fails-closed-3.beyondLog",
+   "label": "Fails closed",
+   "text": "the log has no such event",
+   "tie": {
+    "refusal": "beyondLog"
+   }
+  },
+  {
+   "id": "establishment-only-misses-the-revocation.what-limits-it-1.fresh_anchor_reads_the_log_within_age",
+   "label": "What limits it",
+   "text": "a fresh attestation of the latest event lets a consumer read a new credential",
+   "tie": {
+    "theorem": "fresh_anchor_reads_the_log_within_age"
+   }
+  }
+ ],
+ "stale-authority-starves-a-delegation": [
+  {
+   "id": "stale-authority-starves-a-delegation.the-chain-checks-1.public_witnesses_let_a_hunter_advance",
+   "label": "The chain checks",
+   "text": "with public witnesses a hunter advances the checkpoint",
+   "tie": {
+    "theorem": "public_witnesses_let_a_hunter_advance"
+   }
+  },
+  {
+   "id": "stale-authority-starves-a-delegation.fails-closed-1.notCheckpointState",
+   "label": "Fails closed",
+   "text": "an attestation from before the advance names an older establishment event",
+   "tie": {
+    "refusal": "notCheckpointState"
+   }
+  },
+  {
+   "id": "stale-authority-starves-a-delegation.fails-closed-2.beforeCheckpoint",
+   "label": "Fails closed",
+   "text": "the checkpoint cannot be asked about events before it",
+   "tie": {
+    "refusal": "beforeCheckpoint"
+   }
+  }
+ ],
+ "delegation-refused-before-the-advance": [
+  {
+   "id": "delegation-refused-before-the-advance.the-chain-checks-1.stale_checkpoint_starves_a_later_delegation",
+   "label": "The chain checks",
+   "text": "a stale checkpoint starves a delegation made under newer keys",
+   "tie": {
+    "theorem": "stale_checkpoint_starves_a_later_delegation"
+   }
+  },
+  {
+   "id": "delegation-refused-before-the-advance.fails-closed-1.signedByLaterKeys",
+   "label": "Fails closed",
+   "text": "content signed by later keys is not readable from the stale checkpoint",
+   "tie": {
+    "refusal": "signedByLaterKeys"
+   }
+  },
+  {
+   "id": "delegation-refused-before-the-advance.fails-closed-2.unwillingController",
+   "label": "Fails closed",
+   "text": "an unwilling controller does not advance for Cardano",
+   "tie": {
+    "refusal": "unwillingController"
+   }
+  }
+ ],
+ "private-witnesses-unbounded-drag": [
+  {
+   "id": "private-witnesses-unbounded-drag.the-chain-checks-1.private_witnesses_drag_without_bound",
+   "label": "The chain checks",
+   "text": "with private witnesses a consumer requiring no freshness accepts a revoked credential after any delay",
+   "tie": {
+    "theorem": "private_witnesses_drag_without_bound"
+   }
+  },
+  {
+   "id": "private-witnesses-unbounded-drag.fails-closed-1.withheld",
+   "label": "Fails closed",
+   "text": "the agent withholds the events it did not serve",
+   "tie": {
+    "refusal": "withheld"
+   }
+  },
+  {
+   "id": "private-witnesses-unbounded-drag.fails-closed-2.privateWitnesses",
+   "label": "Fails closed",
+   "text": "private witnesses answer no third party",
+   "tie": {
+    "refusal": "privateWitnesses"
+   }
+  },
+  {
+   "id": "private-witnesses-unbounded-drag.fails-closed-3.noAttestation",
+   "label": "Fails closed",
+   "text": "a consumer requiring freshness accepts nothing without an attestation",
+   "tie": {
+    "refusal": "noAttestation"
+   }
+  }
+ ],
+ "public-witnesses-bound-the-drag": [
+  {
+   "id": "public-witnesses-bound-the-drag.the-chain-checks-1.public_witnesses_answer_a_hunter",
+   "label": "The chain checks",
+   "text": "with public witnesses a hunter obtains honest replies",
+   "tie": {
+    "theorem": "public_witnesses_answer_a_hunter"
+   }
+  },
+  {
+   "id": "public-witnesses-bound-the-drag.fails-closed-1.notAnchored",
+   "label": "Fails closed",
+   "text": "the revoked credential is not anchored as valid",
+   "tie": {
+    "refusal": "notAnchored"
+   }
+  },
+  {
+   "id": "public-witnesses-bound-the-drag.fails-closed-2.notLatestEvent",
+   "label": "Fails closed",
+   "text": "an attestation of an older latest event is refused",
+   "tie": {
+    "refusal": "notLatestEvent"
+   }
+  }
+ ],
+ "rotation-replaces-the-roster-claimed": [
+  {
+   "id": "rotation-replaces-the-roster-claimed.the-chain-checks-1.claim_needs_the_committed_rotation",
+   "label": "The chain checks",
+   "text": "the claim names the first rotation after the checkpoint, signed by the keys the checkpoint committed as next",
+   "tie": {
+    "theorem": "claim_needs_the_committed_rotation"
+   }
+  },
+  {
+   "id": "rotation-replaces-the-roster-claimed.money-1.stake_held_while_claimed",
+   "label": "Money",
+   "text": "the suspender's stake is held in the checkpoint while the claim is open",
+   "tie": {
+    "theorem": "stake_held_while_claimed"
+   }
+  },
+  {
+   "id": "rotation-replaces-the-roster-claimed.fails-closed-1.keysRetired",
+   "label": "Fails closed",
+   "text": "from the moment the claim is open the retired keys sign for nobody",
+   "tie": {
+    "refusal": "keysRetired"
+   }
+  },
+  {
+   "id": "rotation-replaces-the-roster-claimed.fails-closed-2.notJointlyConfirmed",
+   "label": "Fails closed",
+   "text": "a rotation without the outgoing quorum cannot be refuted or followed",
+   "tie": {
+    "refusal": "notJointlyConfirmed"
+   }
+  },
+  {
+   "id": "rotation-replaces-the-roster-claimed.fails-closed-3.windowOpen",
+   "label": "Fails closed",
+   "text": "the claim's window has not elapsed",
+   "tie": {
+    "refusal": "windowOpen"
+   }
+  },
+  {
+   "id": "rotation-replaces-the-roster-claimed.fails-closed-4.claimOpen",
+   "label": "Fails closed",
+   "text": "a second claim is refused while one is open",
+   "tie": {
+    "refusal": "claimOpen"
+   }
+  },
+  {
+   "id": "rotation-replaces-the-roster-claimed.fails-closed-5.notClaimedRotation",
+   "label": "Fails closed",
+   "text": "a refutation names the claimed rotation",
+   "tie": {
+    "refusal": "notClaimedRotation"
+   }
+  }
+ ],
+ "rotation-replaces-the-roster-suspended": [
+  {
+   "id": "rotation-replaces-the-roster-suspended.the-chain-checks-1.suspension_only_by_settlement",
+   "label": "The chain checks",
+   "text": "only an unrefuted claim whose window elapsed suspends the checkpoint",
+   "tie": {
+    "theorem": "suspension_only_by_settlement"
+   }
+  },
+  {
+   "id": "rotation-replaces-the-roster-suspended.money-1.settlement_pays_the_freeze_bond",
+   "label": "Money",
+   "text": "settlement pays the freeze bond and returns the stake to the suspender",
+   "tie": {
+    "theorem": "settlement_pays_the_freeze_bond"
+   }
+  },
+  {
+   "id": "rotation-replaces-the-roster-suspended.fails-closed-1.suspendedCheckpoint",
+   "label": "Fails closed",
+   "text": "a suspended checkpoint is refused by every consumer, as keys and as anchors",
+   "tie": {
+    "refusal": "suspendedCheckpoint"
+   }
+  },
+  {
+   "id": "rotation-replaces-the-roster-suspended.what-limits-it-1.unfollowable_rotation_ends_in_suspension",
+   "label": "What limits it",
+   "text": "a rotation the registry cannot follow ends in suspension",
+   "tie": {
+    "theorem": "unfollowable_rotation_ends_in_suspension"
+   }
+  }
+ ],
+ "late-receipts-lift-the-suspension": [
+  {
+   "id": "late-receipts-lift-the-suspension.the-chain-checks-1.late_receipts_lift_a_suspension",
+   "label": "The chain checks",
+   "text": "late receipts complete the outgoing quorum and lift the suspension",
+   "tie": {
+    "theorem": "late_receipts_lift_a_suspension"
+   }
+  },
+  {
+   "id": "late-receipts-lift-the-suspension.the-chain-checks-2.suspension_lifted_only_by_quorum_receipts",
+   "label": "The chain checks",
+   "text": "only quorum receipts lift a suspension",
+   "tie": {
+    "theorem": "suspension_lifted_only_by_quorum_receipts"
+   }
+  },
+  {
+   "id": "late-receipts-lift-the-suspension.money-1.lifting_follows_the_rotation",
+   "label": "Money",
+   "text": "the lifter re-posts the freeze bond; the payout stays paid",
+   "tie": {
+    "theorem": "lifting_follows_the_rotation"
+   }
+  },
+  {
+   "id": "late-receipts-lift-the-suspension.fails-closed-1.notCheckpointKey",
+   "label": "Fails closed",
+   "text": "a retired key is not the checkpoint's current key, so it signs for nobody",
+   "tie": {
+    "refusal": "notCheckpointKey"
+   }
+  }
+ ],
+ "healthy-checkpoint-claim-refuted": [
+  {
+   "id": "healthy-checkpoint-claim-refuted.the-chain-checks-1.refutation_names_the_claim",
+   "label": "The chain checks",
+   "text": "a refutation names the claimed rotation",
+   "tie": {
+    "theorem": "refutation_names_the_claim"
+   }
+  },
+  {
+   "id": "healthy-checkpoint-claim-refuted.the-chain-checks-2.refuter_saves_a_followable_checkpoint",
+   "label": "The chain checks",
+   "text": "a party that can obtain the receipts refutes a claim on a followable rotation",
+   "tie": {
+    "theorem": "refuter_saves_a_followable_checkpoint"
+   }
+  },
+  {
+   "id": "healthy-checkpoint-claim-refuted.money-1.refuted_claimant_loses_its_stake",
+   "label": "Money",
+   "text": "the claimant's stake is paid to the refuter",
+   "tie": {
+    "theorem": "refuted_claimant_loses_its_stake"
+   }
+  },
+  {
+   "id": "healthy-checkpoint-claim-refuted.fails-closed-1.noClaim",
+   "label": "Fails closed",
+   "text": "once refuted there is no claim to settle",
+   "tie": {
+    "refusal": "noClaim"
+   }
+  }
+ ],
+ "healthy-checkpoint-claim-refuted-by-advance": [
+  {
+   "id": "healthy-checkpoint-claim-refuted-by-advance.the-chain-checks-1.advanced_claim_never_settles",
+   "label": "The chain checks",
+   "text": "advancing past the rotation refutes the claim",
+   "tie": {
+    "theorem": "advanced_claim_never_settles"
+   }
+  },
+  {
+   "id": "healthy-checkpoint-claim-refuted-by-advance.money-1.refuted_suspender_loses_the_bond",
+   "label": "Money",
+   "text": "every closing of a claim without a suspension slashes its stake",
+   "tie": {
+    "theorem": "refuted_suspender_loses_the_bond"
+   }
+  },
+  {
+   "id": "healthy-checkpoint-claim-refuted-by-advance.fails-closed-1.noClaim",
+   "label": "Fails closed",
+   "text": "once refuted there is no claim to settle",
+   "tie": {
+    "refusal": "noClaim"
+   }
+  }
+ ],
+ "claim-open-keys-refused": [
+  {
+   "id": "claim-open-keys-refused.the-chain-checks-1.no_spend_while_claimed",
+   "label": "The chain checks",
+   "text": "while a claim is open every spend is refused",
+   "tie": {
+    "theorem": "no_spend_while_claimed"
+   }
+  },
+  {
+   "id": "claim-open-keys-refused.fails-closed-1.keysRetired",
+   "label": "Fails closed",
+   "text": "the retired key is refused from the moment the rotation is shown",
+   "tie": {
+    "refusal": "keysRetired"
+   }
+  }
+ ],
+ "healthy-checkpoint-suspended-without-a-refuter": [
+  {
+   "id": "healthy-checkpoint-suspended-without-a-refuter.the-chain-checks-1.followable_checkpoint_suspended_without_a_refuter",
+   "label": "The chain checks",
+   "text": "without a refuter a healthy checkpoint is suspended",
+   "tie": {
+    "theorem": "followable_checkpoint_suspended_without_a_refuter"
+   }
+  },
+  {
+   "id": "healthy-checkpoint-suspended-without-a-refuter.money-1.settlement_pays_the_freeze_bond",
+   "label": "Money",
+   "text": "settlement pays the freeze bond to the suspender",
+   "tie": {
+    "theorem": "settlement_pays_the_freeze_bond"
+   }
+  },
+  {
+   "id": "healthy-checkpoint-suspended-without-a-refuter.fails-closed-1.noClaim",
+   "label": "Fails closed",
+   "text": "after settlement there is no claim to refute",
+   "tie": {
+    "refusal": "noClaim"
+   }
+  },
+  {
+   "id": "healthy-checkpoint-suspended-without-a-refuter.fails-closed-2.suspendedCheckpoint",
+   "label": "Fails closed",
+   "text": "a suspended checkpoint does not advance",
+   "tie": {
+    "refusal": "suspendedCheckpoint"
+   }
+  }
+ ],
+ "healthy-checkpoint-lifted-after-settlement": [
+  {
+   "id": "healthy-checkpoint-lifted-after-settlement.the-chain-checks-1.lifting_follows_the_rotation",
+   "label": "The chain checks",
+   "text": "lifting follows the rotation and ends the suspension",
+   "tie": {
+    "theorem": "lifting_follows_the_rotation"
+   }
+  },
+  {
+   "id": "healthy-checkpoint-lifted-after-settlement.money-1.lifting_follows_the_rotation",
+   "label": "Money",
+   "text": "the lifter re-posts the freeze bond; the suspender keeps the payout",
+   "tie": {
+    "theorem": "lifting_follows_the_rotation"
+   }
+  },
+  {
+   "id": "healthy-checkpoint-lifted-after-settlement.fails-closed-1.notCheckpointKey",
+   "label": "Fails closed",
+   "text": "a retired key is not the checkpoint's current key, so it signs for nobody",
+   "tie": {
+    "refusal": "notCheckpointKey"
+   }
+  },
+  {
+   "id": "healthy-checkpoint-lifted-after-settlement.fails-closed-2.notSuspended",
+   "label": "Fails closed",
+   "text": "a checkpoint that is not suspended cannot be lifted",
+   "tie": {
+    "refusal": "notSuspended"
+   }
+  }
+ ],
+ "late-refutation-before-settlement": [
+  {
+   "id": "late-refutation-before-settlement.the-chain-checks-1.refuter_saves_a_followable_checkpoint",
+   "label": "The chain checks",
+   "text": "after the window and before settlement a refutation still wins",
+   "tie": {
+    "theorem": "refuter_saves_a_followable_checkpoint"
+   }
+  },
+  {
+   "id": "late-refutation-before-settlement.fails-closed-1.noClaim",
+   "label": "Fails closed",
+   "text": "once refuted there is no claim to settle",
+   "tie": {
+    "refusal": "noClaim"
+   }
+  }
+ ],
+ "forged-suspension-never-settles": [
+  {
+   "id": "forged-suspension-never-settles.the-chain-checks-1.refuted_claim_never_settles",
+   "label": "The chain checks",
+   "text": "a refuted claim never settles",
+   "tie": {
+    "theorem": "refuted_claim_never_settles"
+   }
+  },
+  {
+   "id": "forged-suspension-never-settles.fails-closed-1.noClaim",
+   "label": "Fails closed",
+   "text": "there is no claim left to settle",
+   "tie": {
+    "refusal": "noClaim"
+   }
+  },
+  {
+   "id": "forged-suspension-never-settles.fails-closed-2.notFollowingRotation",
+   "label": "Fails closed",
+   "text": "the rotation is no longer the first after the checkpoint",
+   "tie": {
+    "refusal": "notFollowingRotation"
+   }
+  }
+ ],
+ "endpoint-down-no-hunter-refutes": [
+  {
+   "id": "endpoint-down-no-hunter-refutes.fails-closed-1.withheld",
+   "label": "Fails closed",
+   "text": "with the endpoint down a hunter cannot obtain the receipts",
+   "tie": {
+    "refusal": "withheld"
+   }
+  },
+  {
+   "id": "endpoint-down-no-hunter-refutes.what-limits-it-1.controller_refutes_when_the_endpoint_is_down",
+   "label": "What limits it",
+   "text": "taking down the only public endpoint silences every third party",
+   "tie": {
+    "theorem": "controller_refutes_when_the_endpoint_is_down"
+   }
+  }
+ ],
+ "endpoint-down-controller-refutes": [
+  {
+   "id": "endpoint-down-controller-refutes.the-chain-checks-1.willing_controller_refutes",
+   "label": "The chain checks",
+   "text": "a willing controller refutes with its own witnesses, whatever their publicity",
+   "tie": {
+    "theorem": "willing_controller_refutes"
+   }
+  },
+  {
+   "id": "endpoint-down-controller-refutes.money-1.refuted_claimant_loses_its_stake",
+   "label": "Money",
+   "text": "the controller takes the attacker's stake",
+   "tie": {
+    "theorem": "refuted_claimant_loses_its_stake"
+   }
+  },
+  {
+   "id": "endpoint-down-controller-refutes.fails-closed-1.noClaim",
+   "label": "Fails closed",
+   "text": "once refuted there is no claim to settle",
+   "tie": {
+    "refusal": "noClaim"
+   }
+  }
+ ],
+ "forged-roster-refused": [
+  {
+   "id": "forged-roster-refused.the-chain-checks-1.held_reply_honest_or_forged",
+   "label": "The chain checks",
+   "text": "a forged reply needs the key of a witness the attacker holds",
+   "tie": {
+    "theorem": "held_reply_honest_or_forged"
+   }
+  },
+  {
+   "id": "forged-roster-refused.fails-closed-1.notCheckpointState",
+   "label": "Fails closed",
+   "text": "a reply reporting another roster does not match the checkpoint",
+   "tie": {
+    "refusal": "notCheckpointState"
+   }
+  },
+  {
+   "id": "forged-roster-refused.fails-closed-2.unlistedWitness",
+   "label": "Fails closed",
+   "text": "a reply signed by a witness the checkpoint does not list is refused",
+   "tie": {
+    "refusal": "unlistedWitness"
+   }
+  }
+ ],
+ "handover-with-both-quorums": [
+  {
+   "id": "handover-with-both-quorums.the-chain-checks-1.public_witnesses_let_a_hunter_advance",
+   "label": "The chain checks",
+   "text": "a handover receipted by both rosters is followed by a hunter with public witnesses",
+   "tie": {
+    "theorem": "public_witnesses_let_a_hunter_advance"
+   }
+  },
+  {
+   "id": "handover-with-both-quorums.fails-closed-1.notFollowingRotation",
+   "label": "Fails closed",
+   "text": "there is no rotation left to claim",
+   "tie": {
+    "refusal": "notFollowingRotation"
+   }
+  }
+ ],
+ "the-log-keeps-its-own-books": [
+  {
+   "id": "the-log-keeps-its-own-books.the-chain-checks-1.receipt_ok_iff",
+   "label": "The chain checks",
+   "text": "a late receipt records what the witness has seen",
+   "tie": {
+    "theorem": "receipt_ok_iff"
+   }
+  },
+  {
+   "id": "the-log-keeps-its-own-books.fails-closed-1.saidReused",
+   "label": "Fails closed",
+   "text": "a digest already in the log is refused",
+   "tie": {
+    "refusal": "saidReused"
+   }
+  },
+  {
+   "id": "the-log-keeps-its-own-books.fails-closed-2.underReceipted",
+   "label": "Fails closed",
+   "text": "a rotation needs its threshold of receipts",
+   "tie": {
+    "refusal": "underReceipted"
+   }
+  },
+  {
+   "id": "the-log-keeps-its-own-books.fails-closed-3.unlistedReceipt",
+   "label": "Fails closed",
+   "text": "receipts from unlisted witnesses are refused",
+   "tie": {
+    "refusal": "unlistedReceipt"
+   }
+  },
+  {
+   "id": "the-log-keeps-its-own-books.fails-closed-4.duplicateReceipt",
+   "label": "Fails closed",
+   "text": "a witness receipts an event once",
+   "tie": {
+    "refusal": "duplicateReceipt"
+   }
+  },
+  {
+   "id": "the-log-keeps-its-own-books.fails-closed-5.eventNotInLog",
+   "label": "Fails closed",
+   "text": "there is no receipt for an event the log does not have",
+   "tie": {
+    "refusal": "eventNotInLog"
+   }
+  },
+  {
+   "id": "the-log-keeps-its-own-books.fails-closed-6.servedBeyondLog",
+   "label": "Fails closed",
+   "text": "the agent serves only events the log has",
+   "tie": {
+    "refusal": "servedBeyondLog"
+   }
+  },
+  {
+   "id": "the-log-keeps-its-own-books.fails-closed-7.keyNotInLog",
+   "label": "Fails closed",
+   "text": "only a key that signed for the identifier can leak",
+   "tie": {
+    "refusal": "keyNotInLog"
+   }
+  },
+  {
+   "id": "the-log-keeps-its-own-books.fails-closed-8.witnessNotCompromised",
+   "label": "Fails closed",
+   "text": "a forged reply needs the witness key",
+   "tie": {
+    "refusal": "witnessNotCompromised"
+   }
+  },
+  {
+   "id": "the-log-keeps-its-own-books.fails-closed-9.witnessHasNoLog",
+   "label": "Fails closed",
+   "text": "a witness that receipted nothing has no key state",
+   "tie": {
+    "refusal": "witnessHasNoLog"
+   }
+  },
+  {
+   "id": "the-log-keeps-its-own-books.fails-closed-10.notLaterEstablishment",
+   "label": "Fails closed",
+   "text": "the checkpoint advances only to a later establishment event",
+   "tie": {
+    "refusal": "notLaterEstablishment"
+   }
+  }
+ ],
+ "the-same-keys-at-a-later-event": [
+  {
+   "id": "the-same-keys-at-a-later-event.the-chain-checks-1.mismatched_attestation_refused_by_spend",
+   "label": "The chain checks",
+   "text": "an attestation names the establishment event as well as the keys",
+   "tie": {
+    "theorem": "mismatched_attestation_refused_by_spend"
+   }
+  },
+  {
+   "id": "the-same-keys-at-a-later-event.the-chain-checks-2.mismatched_attestation_refused_by_consume",
+   "label": "The chain checks",
+   "text": "the same holds for an anchor read",
+   "tie": {
+    "theorem": "mismatched_attestation_refused_by_consume"
+   }
+  },
+  {
+   "id": "the-same-keys-at-a-later-event.fails-closed-1.notCheckpointState",
+   "label": "Fails closed",
+   "text": "an attestation naming an earlier event is refused though the keys are the same",
+   "tie": {
+    "refusal": "notCheckpointState"
+   }
+  }
+ ],
+ "an-old-attestation-of-the-old-keys": [
+  {
+   "id": "an-old-attestation-of-the-old-keys.the-chain-checks-1.fresh_spend_signer_was_current",
+   "label": "The chain checks",
+   "text": "a retired key is accepted only while the rotation retiring it lacks the outgoing quorum, or within the consumer's window",
+   "tie": {
+    "theorem": "fresh_spend_signer_was_current"
+   }
+  },
+  {
+   "id": "an-old-attestation-of-the-old-keys.fails-closed-1.tooOld",
+   "label": "Fails closed",
+   "text": "an attestation older than the consumer's maximum age is refused at the transaction's upper bound",
+   "tie": {
+    "refusal": "tooOld"
+   }
+  },
+  {
+   "id": "an-old-attestation-of-the-old-keys.what-limits-it-1.step-a-generous-consumer-0",
+   "label": "What limits it",
+   "text": "a consumer whose window outlasts the wait accepts the retired key: it was current within that window",
+   "tie": {
+    "fork": "a-generous-consumer",
+    "step": 0,
+    "verdict": "ok"
+   }
+  }
+ ],
+ "a-suspended-checkpoint-refuses-anchored-content": [
+  {
+   "id": "a-suspended-checkpoint-refuses-anchored-content.the-chain-checks-1.no_anchor_while_suspended",
+   "label": "The chain checks",
+   "text": "while the checkpoint is suspended no anchored content is accepted",
+   "tie": {
+    "theorem": "no_anchor_while_suspended"
+   }
+  },
+  {
+   "id": "a-suspended-checkpoint-refuses-anchored-content.money-1.settlement_pays_the_freeze_bond",
+   "label": "Money",
+   "text": "settlement pays the freeze bond and returns the stake to the suspender",
+   "tie": {
+    "theorem": "settlement_pays_the_freeze_bond"
+   }
+  },
+  {
+   "id": "a-suspended-checkpoint-refuses-anchored-content.fails-closed-1.suspendedCheckpoint",
+   "label": "Fails closed",
+   "text": "a suspended checkpoint is refused by every consumer",
+   "tie": {
+    "refusal": "suspendedCheckpoint"
+   }
+  }
+ ],
+ "a-claim-names-the-first-rotation": [
+  {
+   "id": "a-claim-names-the-first-rotation.the-chain-checks-1.open_claim_names_the_committed_rotation",
+   "label": "The chain checks",
+   "text": "an open claim names the first establishment event after the checkpoint, signed by the keys it committed as next",
+   "tie": {
+    "theorem": "open_claim_names_the_committed_rotation"
+   }
+  },
+  {
+   "id": "a-claim-names-the-first-rotation.money-1.refuted_suspender_loses_the_bond",
+   "label": "Money",
+   "text": "the claimant's stake is slashed: it goes to the refuter",
+   "tie": {
+    "theorem": "refuted_suspender_loses_the_bond"
+   }
+  },
+  {
+   "id": "a-claim-names-the-first-rotation.fails-closed-1.notFollowingRotation",
+   "label": "Fails closed",
+   "text": "a claim on any later rotation is refused",
+   "tie": {
+    "refusal": "notFollowingRotation"
+   }
+  }
+ ]
+}

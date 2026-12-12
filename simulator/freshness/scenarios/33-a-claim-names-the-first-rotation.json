@@ -48,7 +48,7 @@
     }
    },
    "who": "controller",
-   "say": "Alice: rotate to key 98, witnesses 1, 2, 3, threshold 2, receipted by 1, 2, 3",
+   "say": "Alice: rotate: key 98 takes over, committing key 98 as the next; witnesses 1, 2, 3, threshold 2, receipted by 1, 2, 3",
    "expect": "ok",
    "exhibits": [
     "current_roster_has_enough_up_to_date",
@@ -79,7 +79,7 @@
     }
    },
    "who": "controller",
-   "say": "Alice: rotate to key 98, witnesses 1, 2, 3, threshold 2, receipted by 1, 2, 3",
+   "say": "Alice: rotate: key 98 takes over, committing key 98 as the next; witnesses 1, 2, 3, threshold 2, receipted by 1, 2, 3",
    "expect": "ok",
    "exhibits": [
     "current_roster_has_enough_up_to_date",
@@ -184,7 +184,7 @@
    "clauses": [
     {
      "id": "a-claim-names-the-first-rotation.money-1.refuted_suspender_loses_the_bond",
-     "text": "the claimant's stake goes to the refuter",
+     "text": "the claimant's stake is slashed: it goes to the refuter",
      "tie": {
       "theorem": "refuted_suspender_loses_the_bond"
      }

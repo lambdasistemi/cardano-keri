@@ -12,9 +12,9 @@ names the mutant of the machine expected to falsify each one.
 Groups:
 
 1. the evidence: what a held reply and a minted attestation carry;
-2. consuming as keys (R1, R2, R5.1);
-3. one attestation, many consumers (R3);
-4. consuming as anchors (R5.2, R6, R7);
+2. consuming as keys (R1, R2, R5.1), with witnesses that lag (R10);
+3. one attestation, many consumers (R3, R9);
+4. consuming as anchors (R5.2, R6, R7, R10);
 5. willing and unwilling controllers, public and private witnesses (R4, R7);
 6. inversions: the exact guards and effect of every action.
 -/
@@ -32,15 +32,25 @@ def Accepts (s : State) (a : Action) : Prop := ∃ s', step s a = .ok s'
 def roster (log : List Event) : List Witness :=
   ((latestEstablishment log).map (·.2.witnesses)).getD []
 
+/-- The distinct witnesses of the current key state that have the whole log. -/
+def upToDate (s : State) : List Witness :=
+  (roster s.kel).eraseDups.filter (seenBy s.seen · == s.kel.length)
+
 /-! ## 1. The evidence -/
 
-/-- **A held reply is honest or forged** (premise of #725, R3).
-Given a reachable state, when a party holds a reply, then either it reports
-exactly the log as it stood at its date, and that date is not in the future,
-or its witness's key is held by the attacker. -/
+/-- **A held reply is honest or forged** (R3, R10).
+Given a reachable state, when a party holds a reply, then either its witness's
+key is held by the attacker, or the reply reports the log up to an event the
+witness receipted by the reply's date, that date is not in the future, and
+the witness receipted no later event by that date: an honest witness can be
+behind the log, never ahead of what it receipted, never wrong about it. -/
 theorem held_reply_honest_or_forged {s : State} (reach : Reach s) {h : Held}
     (mem : h ∈ s.replies) :
-    (factsOf (logAsOf s.kel h.reply.dt) = some h.reply.facts ∧ h.reply.dt ≤ s.now) ∨
+    (∃ n, 0 < n ∧ factsOf (s.kel.take n) = some h.reply.facts ∧
+      (∃ e, s.kel[n - 1]? = some e ∧ h.reply.witness ∈ e.receipts ∧ e.madeAt ≤ h.reply.dt) ∧
+      (∀ i e, s.kel[i]? = some e → h.reply.witness ∈ e.receipts → e.madeAt ≤ h.reply.dt →
+        i < n) ∧
+      h.reply.dt ≤ s.now) ∨
       h.reply.witness ∈ s.compromised := by
   sorry
 
@@ -79,18 +89,56 @@ theorem mint_dates_bounded {s s' : State} {p : Party} {u : Time} {rs : List Repl
 /-! ## 2. Consuming as keys -/
 
 /-- **A consumer that requires freshness accepts only a key current within its
-maximum age** (R1, R2, R5.1; story `leaked-old-key-stale-checkpoint`).
+maximum age** (R1, R2, R5.1, R10; stories `leaked-old-key-stale-checkpoint`,
+`four-lagging-witnesses`).
 Given a reachable state and a recorded spend accepted by a consumer requiring
-at least `minCount` witnesses at most `maxAge` old, when the attacker holds
-fewer than `minCount` of the witness keys listed by the checkpoint's key state
-at that spend, then the signing key was the log's current key at some time
-`τ` no later than the spend and no more than `maxAge` before its upper bound. -/
+at least `minCount` witnesses at most `maxAge` old, when the witnesses listed
+by the checkpoint's key state at that spend that did not receipt the next
+establishment event, plus those whose keys the attacker holds, are fewer than
+`minCount`, then the signing key was the log's current key at some time `τ`
+no later than the spend and no more than `maxAge` before its upper bound. -/
 theorem fresh_spend_signer_was_current {s : State} (reach : Reach s)
     {acc : Acceptance} (mem : acc ∈ s.accepted) {r : Requirement}
     (requires : acc.consumer.requirement = some r) {p : Party} {signer : Key}
     (keys : acc.use = .keys p signer)
-    (honest : compromisedListed s acc.checkpoint < r.minCount) :
+    (bound : keysBehind s acc.checkpoint + compromisedListed s acc.checkpoint < r.minCount) :
     ∃ τ, acc.upper ≤ τ + r.maxAge ∧ τ ≤ acc.time ∧ keyAt s.kel τ = some signer := by
+  sorry
+
+/-- **When the rotation keeps the roster, at most `N - bt` witnesses lag**
+(R10). Given a reachable state, when the next establishment event after `cp`
+keeps the witness list of `cp`, then the listed witnesses that did not receipt
+it are at most the number of distinct listed witnesses less its threshold. -/
+theorem kept_roster_lag_bounded {s : State} (reach : Reach s) {cp i : Seq} {ks ks' : KeyState}
+    (at_cp : stateAt s.kel cp = some ks) (next : nextEstablishment s.kel cp = some i)
+    (at_i : stateAt s.kel i = some ks') (kept : ks'.witnesses = ks.witnesses) :
+    keysBehind s cp ≤ (listedAt s cp).length - ks'.threshold := by
+  sorry
+
+/-- **Lagging witnesses satisfy a minimum that does not exceed them** (R10;
+story `four-lagging-witnesses`). There is a reachable state where a rotation
+that kept a roster of twelve with threshold eight left four witnesses behind,
+no witness key is compromised, a consumer requiring four witnesses accepted
+the attacker's spend with a key that was not current, and a consumer
+requiring five refuses the same spend with the same attestation. -/
+theorem lagging_witnesses_satisfy_a_low_minimum :
+    ∃ s, Reach s ∧ ∃ acc ∈ s.accepted, ∃ k a, acc.use = .keys .attacker k ∧
+      acc.consumer = fourWitnesses ∧ acc.attestation = some a ∧
+      keyAt s.kel acc.time ≠ some k ∧ compromisedListed s acc.checkpoint = 0 ∧
+      keysBehind s acc.checkpoint = 4 ∧
+      step s (.spend fiveWitnesses .attacker k acc.upper (some a)) = .error .tooFewWitnesses := by
+  sorry
+
+/-- **A rotation that replaces the roster leaves every listed witness behind**
+(R10; story `rotation-replaces-the-roster`). There is a reachable state where
+a consumer requiring every witness the checkpoint lists accepted the
+attacker's spend with a key that was not current, with no witness key
+compromised: all the listed witnesses were cut by the rotation. -/
+theorem replaced_roster_satisfies_any_minimum :
+    ∃ s, Reach s ∧ ∃ acc ∈ s.accepted, ∃ r k, acc.use = .keys .attacker k ∧
+      acc.consumer.requirement = some r ∧ r.minCount = (listedAt s acc.checkpoint).length ∧
+      keyAt s.kel acc.time ≠ some k ∧ compromisedListed s acc.checkpoint = 0 ∧
+      keysBehind s acc.checkpoint = (listedAt s acc.checkpoint).length := by
   sorry
 
 /-- **A leaked old key spends against a consumer that requires no freshness,
@@ -215,16 +263,18 @@ theorem accepted_anchor_holds_on_a_prefix {s : State} (reach : Reach s)
 within its maximum age** (R5.2, R7; story `establishment-only-misses-the-revocation`).
 Given a reachable state and an anchor acceptance at `view` by a consumer that
 requires at least `minCount` witnesses at most `maxAge` old and compares the
-latest event, when the attacker holds fewer than `minCount` of the witness
-keys listed by the checkpoint's key state at that acceptance, then the
-presented events are the whole log as it stood at some `τ` no later than the
-acceptance and no more than `maxAge` before its upper bound. -/
+latest event, when the witnesses listed by the checkpoint's key state at that
+acceptance that did not receipt the event after `view`, plus those whose keys
+the attacker holds, are fewer than `minCount`, then the presented events are
+the whole log as it stood at some `τ` no later than the acceptance and no more
+than `maxAge` before its upper bound. -/
 theorem fresh_anchor_reads_the_log_within_age {s : State} (reach : Reach s)
     {acc : Acceptance} (mem : acc ∈ s.accepted) {r : Requirement}
     (requires : acc.consumer.requirement = some r)
     (latest : acc.consumer.comparison = .latestEvent) {p : Party} {view : Seq} {q : Query}
     (use : acc.use = .anchor p view q)
-    (honest : compromisedListed s acc.checkpoint < r.minCount) :
+    (bound : behind s acc.checkpoint (view + 1) + compromisedListed s acc.checkpoint <
+      r.minCount) :
     ∃ τ, acc.upper ≤ τ + r.maxAge ∧ τ ≤ acc.time ∧ s.kel.take (view + 1) = logAsOf s.kel τ := by
   sorry
 
@@ -237,21 +287,22 @@ theorem fresh_anchor_never_misses_an_old_revocation {s : State} (reach : Reach s
     (requires : acc.consumer.requirement = some r)
     (latest : acc.consumer.comparison = .latestEvent) {p : Party} {view : Seq}
     {cr : Credential} (use : acc.use = .anchor p view (.valid cr))
-    (honest : compromisedListed s acc.checkpoint < r.minCount) :
+    (bound : behind s acc.checkpoint (view + 1) + compromisedListed s acc.checkpoint <
+      r.minCount) :
     ∀ e ∈ s.kel, Seal.revoke cr ∈ e.seals → acc.upper < e.madeAt + r.maxAge := by
   sorry
 
 /-- **Comparing only the establishment event misses a revocation in an
 interaction event** (R7; story `establishment-only-misses-the-revocation`).
 There is a reachable state where a consumer requiring freshness and comparing
-only the establishment event, with no witness key compromised beyond its
-minimum, accepted as valid a credential whose revocation was made more than
-its maximum age before the acceptance's upper bound. -/
+only the establishment event, with no lagging or compromised witness beyond
+its minimum, accepted as valid a credential whose revocation was made more
+than its maximum age before the acceptance's upper bound. -/
 theorem establishment_comparison_misses_a_revocation :
     ∃ s, Reach s ∧ ∃ acc ∈ s.accepted, ∃ r, acc.consumer.requirement = some r ∧
       acc.consumer.comparison = .establishment ∧
-      compromisedListed s acc.checkpoint < r.minCount ∧
       ∃ p view cr, acc.use = .anchor p view (.valid cr) ∧
+      behind s acc.checkpoint (view + 1) + compromisedListed s acc.checkpoint < r.minCount ∧
       ∃ e ∈ s.kel, Seal.revoke cr ∈ e.seals ∧ e.madeAt + r.maxAge < acc.upper := by
   sorry
 
@@ -280,13 +331,13 @@ theorem public_witnesses_let_a_hunter_advance {s : State}
     step s (.advance .hunter to) = .ok { s with checkpoint := to } := by
   sorry
 
-/-- **With public witnesses a hunter obtains honest replies** (R7).
-Given a reachable state whose witnesses are public, when `w` is a witness of
-the current key state, then the hunter's query is accepted and adds `w`'s
-reply, dated now and reporting the current log. -/
+/-- **With public witnesses a hunter obtains honest replies** (R7, R10).
+Given a reachable state whose witnesses are public, when `w` has receipted
+some event, then the hunter's query is accepted and adds `w`'s reply, dated
+now and reporting the log up to what `w` has. -/
 theorem public_witnesses_answer_a_hunter {s : State} (reach : Reach s)
-    (pub : s.witnessesPublic = true) {w : Witness} (listed : w ∈ roster s.kel) :
-    ∃ f, factsOf s.kel = some f ∧
+    (pub : s.witnessesPublic = true) {w : Witness} (has : 0 < seenBy s.seen w) :
+    ∃ f, factsOf (s.kel.take (seenBy s.seen w)) = some f ∧
       step s (.query .hunter w) = .ok { s with replies := s.replies ++ [⟨.hunter, ⟨w, s.now, f⟩⟩] } := by
   sorry
 
@@ -328,15 +379,24 @@ theorem private_witnesses_drag_without_bound (D : Time) :
 Given a reachable state of a willing controller whose checkpoint holds the
 log's latest establishment event, then, without any change of publicity or
 checkpoint, it can reach a state holding a token that names the checkpoint,
-counts every distinct witness of the current key state and is dated now. -/
+counts every distinct witness of the current key state that has the whole
+log, and is dated now. -/
 theorem willing_controller_attests_privately {s : State} (reach : Reach s)
     (willing : s.willing = true)
     (current : (latestEstablishment s.kel).map (·.1) = some s.checkpoint)
-    (nonempty : roster s.kel ≠ []) :
+    (nonempty : upToDate s ≠ []) :
     ∃ s', Steps s s' ∧ s'.witnessesPublic = s.witnessesPublic ∧
       s'.checkpoint = s.checkpoint ∧
       ∃ t ∈ s'.tokens, t.holder = .controller ∧ t.attestation.ee = s.checkpoint ∧
-        t.attestation.count = (roster s.kel).eraseDups.length ∧ t.attestation.attestedAt = s.now := by
+        t.attestation.count = (upToDate s).length ∧ t.attestation.attestedAt = s.now := by
+  sorry
+
+/-- **The witnesses that receipted the latest event have the whole log**
+(R4, R10). Given a reachable state, at least the threshold of the current
+roster has the whole log. -/
+theorem current_roster_has_enough_up_to_date {s : State} (reach : Reach s) {i : Seq}
+    {ks : KeyState} (latest : latestEstablishment s.kel = some (i, ks)) :
+    ks.threshold ≤ (upToDate s).length := by
   sorry
 
 /-! ## 6. Inversions -/
@@ -355,18 +415,29 @@ theorem tick_ok_iff {s s' : State} {d : Time} :
     step s (.tick d) = .ok s' ↔ s' = { s with now := s.now + d } := by
   sorry
 
-theorem rotate_ok_iff {s s' : State} {said : Digest} {next : Key} {ws : List Witness} :
-    step s (.rotate said next ws) = .ok s' ↔
-      (s.kel.any (·.said == said)) = false ∧
-      ∃ i ks, latestEstablishment s.kel = some (i, ks) ∧
-        s' = { s with now := s.now + 1,
-                      kel := s.kel ++ [⟨said, s.now + 1, .establishment ⟨ks.next, next, ws⟩⟩] } := by
+theorem acceptedBy_ok_iff {ks : KeyState} {rs : List Witness} :
+    acceptedBy ks rs = .ok () ↔
+      (∀ w ∈ rs, w ∈ ks.witnesses) ∧ rs.Nodup ∧ ks.threshold ≤ rs.length := by
   sorry
 
-theorem interact_ok_iff {s s' : State} {said : Digest} {seals : List Seal} :
-    step s (.interact said seals) = .ok s' ↔
+theorem rotate_ok_iff {s s' : State} {said : Digest} {next : Key} {ws : List Witness}
+    {bt : Nat} {rs : List Witness} :
+    step s (.rotate said next ws bt rs) = .ok s' ↔
       (s.kel.any (·.said == said)) = false ∧
-      s' = { s with now := s.now + 1, kel := s.kel ++ [⟨said, s.now + 1, .interaction seals⟩] } := by
+      ∃ i ks, latestEstablishment s.kel = some (i, ks) ∧
+        acceptedBy ⟨ks.next, next, ws, bt⟩ rs = .ok () ∧
+        s' = { s with now := s.now + 1,
+                      kel := s.kel ++ [⟨said, s.now + 1, .establishment ⟨ks.next, next, ws, bt⟩, rs⟩],
+                      seen := receive s.seen rs (s.kel.length + 1) } := by
+  sorry
+
+theorem interact_ok_iff {s s' : State} {said : Digest} {seals : List Seal} {rs : List Witness} :
+    step s (.interact said seals rs) = .ok s' ↔
+      (s.kel.any (·.said == said)) = false ∧
+      ∃ i ks, latestEstablishment s.kel = some (i, ks) ∧ acceptedBy ks rs = .ok () ∧
+        s' = { s with now := s.now + 1,
+                      kel := s.kel ++ [⟨said, s.now + 1, .interaction seals, rs⟩],
+                      seen := receive s.seen rs (s.kel.length + 1) } := by
   sorry
 
 theorem serve_ok_iff {s s' : State} {n : Nat} :
@@ -389,9 +460,10 @@ theorem compromise_ok_iff {s s' : State} {w : Witness} :
 
 theorem query_ok_iff {s s' : State} {p : Party} {w : Witness} :
     step s (.query p w) = .ok s' ↔
-      (p = .controller → s.willing = true) ∧ w ∈ roster s.kel ∧
+      (p = .controller → s.willing = true) ∧
       (p = .controller ∨ s.witnessesPublic = true) ∧
-      ∃ f, factsOf s.kel = some f ∧ s' = { s with replies := s.replies ++ [⟨p, ⟨w, s.now, f⟩⟩] } := by
+      ∃ f, factsOf (s.kel.take (seenBy s.seen w)) = some f ∧
+        s' = { s with replies := s.replies ++ [⟨p, ⟨w, s.now, f⟩⟩] } := by
   sorry
 
 theorem forge_ok_iff {s s' : State} {w : Witness} {dt : Time} {f : Facts} :

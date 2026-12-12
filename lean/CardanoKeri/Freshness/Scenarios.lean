@@ -25,13 +25,30 @@ def patient : Consumer := ⟨3, some ⟨2, 10⟩, .establishment⟩
 def anchorLatest : Consumer := ⟨4, some ⟨2, 5⟩, .latestEvent⟩
 /-- An anchor consumer comparing only the establishment event: two witnesses, at most 5 old. -/
 def anchorEstablishment : Consumer := ⟨5, some ⟨2, 5⟩, .establishment⟩
+/-- Four witnesses, at most 10 old. -/
+def fourWitnesses : Consumer := ⟨6, some ⟨4, 10⟩, .establishment⟩
+/-- Five witnesses, at most 10 old. -/
+def fiveWitnesses : Consumer := ⟨7, some ⟨5, 10⟩, .establishment⟩
 
 structure Story where
   name : String
-  start : State
+  said : Digest
+  inception : KeyState
+  receipts : List Witness
+  willing : Bool
+  witnessesPublic : Bool
   trunk : List Action
   /-- Steps refused at the trunk's last state, with the refusal each meets. -/
   forks : List (Action × Refusal)
+
+def Story.start (st : Story) : State :=
+  initial st.said st.inception st.receipts st.willing st.witnessesPublic
+
+/-- The registration is one `Reach.initial` admits. -/
+def Story.registered (st : Story) : Bool :=
+  match acceptedBy st.inception st.receipts with
+  | .ok () => true
+  | .error _ => false
 
 def Story.final (st : Story) : Except Refusal State := replay st.start st.trunk
 
@@ -47,183 +64,257 @@ def Story.trunkAccepted (st : Story) : Bool :=
   | .ok _ => true
   | .error _ => false
 
+def reply (w : Witness) (dt : Time) (f : Facts) : Reply := ⟨w, dt, f⟩
+
 /-! ## 1. A leaked old key against a stale checkpoint (R1, R2, R5.1)
 
 A controller that does not know Cardano exists (unwilling) rotates from key 10
 to key 11. Nobody advances the checkpoint. Key 10 leaks. A consumer that
 requires no freshness accepts the attacker's spend; a consumer that requires
-two witnesses at most 3 old refuses it whatever the attacker presents. -/
+two witnesses at most 3 old refuses it. -/
 
-def staleKeyStart : State := initial 100 ⟨10, 11, [1, 2, 3]⟩ false true
+def roster3 : List Witness := [1, 2, 3]
+
+def staleKeyBase : Story where
+  name := ""
+  said := 100
+  inception := ⟨10, 11, roster3, 2⟩
+  receipts := roster3
+  willing := false
+  witnessesPublic := true
+  trunk := []
+  forks := []
 
 def staleKeyPrefix : List Action :=
-  [.rotate 101 12 [1, 2, 3], .tick 5, .leak 10]
+  [.rotate 101 12 roster3 2 roster3, .tick 5, .leak 10]
 
-/-- The attacker's reply from an honest witness names the rotation. -/
-def honestAfterRotation : Reply := ⟨1, 6, ⟨1, 101, 1, 11, 12, [1, 2, 3]⟩⟩
+/-- An honest reply after the rotation names it. -/
+def honestAfterRotation : Reply := ⟨1, 6, ⟨1, 101, 1, 11, 12, roster3⟩⟩
 /-- A reply forged with a compromised witness key, naming the stale state. -/
-def forgedStale : Reply := ⟨1, 6, ⟨0, 100, 0, 10, 11, [1, 2, 3]⟩⟩
+def forgedStale : Reply := ⟨1, 6, ⟨0, 100, 0, 10, 11, roster3⟩⟩
 def forgedAttestation : Attestation := ⟨0, 100, 0, 10, 11, 6, 1⟩
 
-def staleKey : Story where
+def staleKey : Story := { staleKeyBase with
   name := "leaked-old-key-stale-checkpoint"
-  start := staleKeyStart
   trunk := staleKeyPrefix ++ [.spend lenient .attacker 10 7 none]
   forks := [
     (.spend strict .attacker 10 7 none, .noAttestation),
-    (.mint .attacker 7 [honestAfterRotation], .replyNotHeld)]
+    (.mint .attacker 7 [honestAfterRotation], .replyNotHeld)] }
 
-/-- The attacker gets an honest reply: it names the rotation, so the mint refuses. -/
-def staleKeyHonestReply : Story where
+/-- The attacker gets an honest reply: it names the rotation, so the mint refuses (R9). -/
+def staleKeyHonestReply : Story := { staleKeyBase with
   name := "honest-reply-names-the-rotation"
-  start := staleKeyStart
   trunk := staleKeyPrefix ++ [.query .attacker 1]
-  forks := [(.mint .attacker 7 [honestAfterRotation], .notCheckpointState)]
+  forks := [(.mint .attacker 7 [honestAfterRotation], .notCheckpointState)] }
 
 /-- With one witness key the attacker mints a one-witness attestation; the
 strict consumer requires two. -/
-def staleKeyOneForgery : Story where
+def staleKeyOneForgery : Story := { staleKeyBase with
   name := "one-compromised-witness"
-  start := staleKeyStart
   trunk := staleKeyPrefix ++ [.compromise 1, .forge 1 6 forgedStale.facts,
     .mint .attacker 7 [forgedStale]]
-  forks := [(.spend strict .attacker 10 7 (some forgedAttestation), .tooFewWitnesses)]
+  forks := [(.spend strict .attacker 10 7 (some forgedAttestation), .tooFewWitnesses)] }
 
 /-- A hunter advances the checkpoint: key 10 no longer signs for anyone. -/
-def staleKeyAdvanced : Story where
+def staleKeyAdvanced : Story := { staleKeyBase with
   name := "hunter-advances-past-the-rotation"
-  start := staleKeyStart
   trunk := staleKeyPrefix ++ [.advance .hunter 1]
-  forks := [(.spend lenient .attacker 10 7 none, .notCheckpointKey)]
+  forks := [(.spend lenient .attacker 10 7 none, .notCheckpointKey)] }
 
-/-! ## 2. One attestation, two consumers (R3)
+/-! ## 2. Witnesses that lag (R10)
+
+Twelve witnesses with threshold eight. The rotation keeps the roster and
+witnesses 9 to 12 never receipt it. Their honest replies, dated now, still
+name the old state. The attacker mints an attestation counting those four; a
+consumer requiring four accepts the leaked key, one requiring five refuses. -/
+
+def roster12 : List Witness := List.range' 1 12
+def laggingFacts : Facts := ⟨0, 500, 0, 50, 51, roster12⟩
+def laggingReplies : List Reply := [9, 10, 11, 12].map (reply · 6 laggingFacts)
+def laggingAttestation : Attestation := ⟨0, 500, 0, 50, 51, 6, 4⟩
+
+def lagging : Story where
+  name := "four-lagging-witnesses"
+  said := 500
+  inception := ⟨50, 51, roster12, 8⟩
+  receipts := roster12
+  willing := false
+  witnessesPublic := true
+  trunk := [.rotate 501 52 roster12 8 (List.range' 1 8), .tick 5, .leak 50,
+    .query .attacker 9, .query .attacker 10, .query .attacker 11, .query .attacker 12,
+    .mint .attacker 7 laggingReplies,
+    .spend fourWitnesses .attacker 50 7 (some laggingAttestation)]
+  forks := [(.spend fiveWitnesses .attacker 50 7 (some laggingAttestation), .tooFewWitnesses)]
+
+/-- The rotation replaces the whole roster: witnesses 1 to 5 are cut and never
+see it. Their five honest stale replies satisfy a consumer requiring all five
+witnesses the checkpoint lists. -/
+def replacedFacts : Facts := ⟨0, 600, 0, 60, 61, [1, 2, 3, 4, 5]⟩
+def replacedAttestation : Attestation := ⟨0, 600, 0, 60, 61, 6, 5⟩
+
+def replacedRoster : Story where
+  name := "rotation-replaces-the-roster"
+  said := 600
+  inception := ⟨60, 61, [1, 2, 3, 4, 5], 4⟩
+  receipts := [1, 2, 3, 4, 5]
+  willing := false
+  witnessesPublic := true
+  trunk := [.rotate 601 62 [6, 7, 8, 9, 10] 4 [6, 7, 8, 9], .tick 5, .leak 60,
+    .query .attacker 1, .query .attacker 2, .query .attacker 3, .query .attacker 4,
+    .query .attacker 5,
+    .mint .attacker 7 ([1, 2, 3, 4, 5].map (reply · 6 replacedFacts)),
+    .spend fiveWitnesses .attacker 60 7 (some replacedAttestation)]
+  forks := []
+
+/-! ## 3. One attestation, two consumers (R3, R4)
 
 A willing controller with private witnesses obtains three replies through its
 own agent, mints once at time 0 and spends at time 5 with two consumers whose
 maximum ages differ. -/
 
-def reuseStart : State := initial 200 ⟨20, 21, [1, 2, 3]⟩ true false
+def reuseBase : Story where
+  name := ""
+  said := 200
+  inception := ⟨20, 21, roster3, 2⟩
+  receipts := roster3
+  willing := true
+  witnessesPublic := false
+  trunk := []
+  forks := []
 
-def reply (w : Witness) (dt : Time) (f : Facts) : Reply := ⟨w, dt, f⟩
-def reuseFacts : Facts := ⟨0, 200, 0, 20, 21, [1, 2, 3]⟩
-def reuseReplies : List Reply := [1, 2, 3].map (reply · 0 reuseFacts)
+def reuseFacts : Facts := ⟨0, 200, 0, 20, 21, roster3⟩
+def reuseReplies : List Reply := roster3.map (reply · 0 reuseFacts)
 def reuseAttestation : Attestation := ⟨0, 200, 0, 20, 21, 0, 3⟩
 
 def reusePrefix : List Action :=
   [.query .controller 1, .query .controller 2, .query .controller 3,
    .mint .controller 1 reuseReplies, .tick 5]
 
-def reuse : Story where
+def reuse : Story := { reuseBase with
   name := "one-attestation-two-maximum-ages"
-  start := reuseStart
   trunk := reusePrefix ++ [.spend patient .controller 20 6 (some reuseAttestation)]
   forks := [
     (.spend strict .controller 20 6 (some reuseAttestation), .tooOld),
-    (.query .hunter 1, .privateWitnesses)]
+    (.query .hunter 1, .privateWitnesses)] }
 
-/-! ## 3. An attestation stops matching once the checkpoint advances (R3) -/
+/-! ## 4. An attestation stops matching once the checkpoint advances (R3, R9) -/
 
-def advancedFacts : Facts := ⟨1, 201, 1, 21, 22, [1, 2, 3]⟩
+def advancedFacts : Facts := ⟨1, 201, 1, 21, 22, roster3⟩
 def advancedReplies : List Reply := [1, 2].map (reply · 6 advancedFacts)
 def advancedAttestation : Attestation := ⟨1, 201, 1, 21, 22, 6, 2⟩
 
-def advanced : Story where
+def advanced : Story := { reuseBase with
   name := "advance-retires-the-attestation"
-  start := reuseStart
-  trunk := reusePrefix ++ [.rotate 201 22 [1, 2, 3], .advance .controller 1,
+  trunk := reusePrefix ++ [.rotate 201 22 roster3 2 roster3, .advance .controller 1,
     .query .controller 1, .query .controller 2, .mint .controller 6 advancedReplies,
     .spend patient .controller 21 6 (some advancedAttestation)]
-  forks := [(.spend patient .controller 21 6 (some reuseAttestation), .notCheckpointState)]
+  forks := [(.spend patient .controller 21 6 (some reuseAttestation), .notCheckpointState)] }
 
-/-! ## 4. An unwilling authority with public witnesses (R5.2, R6, R7)
+/-! ## 5. An unwilling authority with public witnesses (R5.2, R6, R7)
 
-The authority issues credential 7, revokes it ten instants later in an
-interaction event, rotates, then approves delegate 9. A hunter reads its
-public witnesses. -/
+The authority issues credential 7, revokes it in an interaction event, rotates,
+then approves delegate 9. A hunter reads its public witnesses. -/
 
-def authorityStart : State := initial 300 ⟨30, 31, [1, 2, 3, 4, 5]⟩ false true
+def roster5 : List Witness := [1, 2, 3, 4, 5]
 
-def revokedFacts : Facts := ⟨2, 302, 0, 30, 31, [1, 2, 3, 4, 5]⟩
+def authorityBase : Story where
+  name := ""
+  said := 300
+  inception := ⟨30, 31, roster5, 4⟩
+  receipts := roster5
+  willing := false
+  witnessesPublic := true
+  trunk := []
+  forks := []
+
+def revokedFacts : Facts := ⟨2, 302, 0, 30, 31, roster5⟩
 def revokedReplies : List Reply := [1, 2].map (reply · 15 revokedFacts)
 def revokedAttestation : Attestation := ⟨2, 302, 0, 30, 31, 15, 2⟩
 
 def authorityRevocation : List Action :=
-  [.interact 301 [.issue 7], .tick 3, .interact 302 [.revoke 7], .tick 10,
+  [.interact 301 [.issue 7] roster5, .tick 3, .interact 302 [.revoke 7] roster5, .tick 10,
    .query .hunter 1, .query .hunter 2, .mint .hunter 15 revokedReplies]
 
 /-- The establishment-only consumer accepts a credential revoked ten instants
 earlier: the attestation is young and names the unchanged keys. -/
-def missedRevocation : Story where
+def missedRevocation : Story := { authorityBase with
   name := "establishment-only-misses-the-revocation"
-  start := authorityStart
   trunk := authorityRevocation ++
     [.consume anchorEstablishment .hunter 1 (.valid 7) 16 (some revokedAttestation)]
   forks := [
     (.consume anchorLatest .hunter 1 (.valid 7) 16 (some revokedAttestation), .notLatestEvent),
     (.consume anchorLatest .hunter 2 (.valid 7) 16 (some revokedAttestation), .notAnchored),
-    (.spend lenient .controller 30 16 none, .cannotSign)]
+    (.spend lenient .controller 30 16 none, .cannotSign)] }
 
 /-- The stale checkpoint cannot read the delegation made under the new keys
 (starve) until the hunter advances it. -/
-def starvedDelegation : Story where
+def starvedDelegation : Story := { authorityBase with
   name := "stale-authority-starves-a-delegation"
-  start := authorityStart
-  trunk := authorityRevocation ++ [.rotate 303 32 [1, 2, 3, 4, 5], .interact 304 [.delegate 9],
-    .advance .hunter 3, .consume lenient .hunter 4 (.delegated 9) 17 none]
-  forks := []
+  trunk := authorityRevocation ++ [.rotate 303 32 roster5 4 roster5,
+    .interact 304 [.delegate 9] roster5,
+    .advance .hunter 3, .consume lenient .hunter 4 (.delegated 9) 17 none] }
 
-def starvedBeforeAdvance : Story where
+def starvedBeforeAdvance : Story := { authorityBase with
   name := "delegation-refused-before-the-advance"
-  start := authorityStart
-  trunk := authorityRevocation ++ [.rotate 303 32 [1, 2, 3, 4, 5], .interact 304 [.delegate 9]]
+  trunk := authorityRevocation ++ [.rotate 303 32 roster5 4 roster5,
+    .interact 304 [.delegate 9] roster5]
   forks := [
     (.consume lenient .hunter 4 (.delegated 9) 17 none, .signedByLaterKeys),
-    (.advance .controller 3, .unwillingController)]
+    (.advance .controller 3, .unwillingController)] }
 
-/-! ## 5. The same authority with private witnesses (R7)
+/-! ## 6. The same authority with private witnesses (R7)
 
 Its agent serves the log up to the issuance and withholds the revocation. A
 hundred instants later a consumer requiring no freshness still accepts the
 revoked credential; a consumer requiring freshness accepts nothing, since no
 third party obtains a reply. -/
 
-def privateStart : State := initial 400 ⟨40, 41, [1, 2, 3]⟩ false false
+def privateBase : Story where
+  name := ""
+  said := 400
+  inception := ⟨40, 41, roster3, 2⟩
+  receipts := roster3
+  willing := false
+  witnessesPublic := false
+  trunk := []
+  forks := []
 
-def privateAuthority : Story where
+def privatePrefix : List Action :=
+  [.interact 401 [.issue 7] roster3, .serve 2, .interact 402 [.revoke 7] roster3, .tick 100]
+
+def privateAuthority : Story := { privateBase with
   name := "private-witnesses-unbounded-drag"
-  start := privateStart
-  trunk := [.interact 401 [.issue 7], .serve 2, .interact 402 [.revoke 7], .tick 100,
-    .consume lenient .hunter 1 (.valid 7) 102 none]
+  trunk := privatePrefix ++ [.consume lenient .hunter 1 (.valid 7) 102 none]
   forks := [
     (.consume lenient .hunter 2 (.valid 7) 102 none, .withheld),
     (.query .hunter 1, .privateWitnesses),
-    (.consume anchorLatest .hunter 1 (.valid 7) 102 none, .noAttestation)]
+    (.consume anchorLatest .hunter 1 (.valid 7) 102 none, .noAttestation)] }
 
-def publicFacts : Facts := ⟨2, 402, 0, 40, 41, [1, 2, 3]⟩
+def publicFacts : Facts := ⟨2, 402, 0, 40, 41, roster3⟩
 def publicAttestation : Attestation := ⟨2, 402, 0, 40, 41, 102, 2⟩
 
 /-- The witnesses turn public: the hunter reads the revocation and attests it. -/
-def privateTurnsPublic : Story where
+def privateTurnsPublic : Story := { privateBase with
   name := "public-witnesses-bound-the-drag"
-  start := privateStart
-  trunk := [.interact 401 [.issue 7], .serve 2, .interact 402 [.revoke 7], .tick 100,
-    .setPublic true, .query .hunter 1, .query .hunter 2,
+  trunk := privatePrefix ++ [.setPublic true, .query .hunter 1, .query .hunter 2,
     .mint .hunter 102 ([1, 2].map (reply · 102 publicFacts))]
   forks := [
     (.consume anchorLatest .hunter 2 (.valid 7) 102 (some publicAttestation), .notAnchored),
-    (.consume anchorLatest .hunter 1 (.valid 7) 102 (some publicAttestation), .notLatestEvent)]
+    (.consume anchorLatest .hunter 1 (.valid 7) 102 (some publicAttestation), .notLatestEvent)] }
 
 def all : List Story :=
-  [staleKey, staleKeyHonestReply, staleKeyOneForgery, staleKeyAdvanced, reuse, advanced,
-   missedRevocation, starvedDelegation, starvedBeforeAdvance, privateAuthority,
+  [staleKey, staleKeyHonestReply, staleKeyOneForgery, staleKeyAdvanced, lagging, replacedRoster,
+   reuse, advanced, missedRevocation, starvedDelegation, starvedBeforeAdvance, privateAuthority,
    privateTurnsPublic]
 
+#guard all.all Story.registered
 #guard all.all Story.trunkAccepted
 #guard all.all Story.forksHold
-#guard all.length = 11
+#guard all.length = 13
 
-/-! Controls: the two checks return `false` on a wrong expectation. -/
+/-! Controls: the checks return `false` on a wrong expectation. -/
 #guard !({ staleKey with forks := [(Action.spend strict .attacker 10 7 none, .tooOld)] }).forksHold
 #guard !({ staleKey with trunk := staleKey.trunk ++ [Action.spend strict .attacker 10 7 none] }).trunkAccepted
+#guard !({ staleKey with receipts := [1] }).registered
 
 end CardanoKeri.Freshness.Scenarios

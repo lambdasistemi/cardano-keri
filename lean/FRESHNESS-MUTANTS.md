@@ -2,7 +2,7 @@
 
 The model is `lean/CardanoKeri/Freshness/Machine.lean`, the theorems are in
 `Goals.lean`, the stories in `Scenarios.lean` (library `CardanoKeriFreshness`,
-`lake build CardanoKeriFreshness`). Rulings R1–R8 are quoted in
+`lake build CardanoKeriFreshness`). Rulings R1–R10 are quoted in
 [the design page](../docs/design/checkpoint-freshness.md).
 
 Status of every theorem: **STATED** (proof `sorry`). The mutant column names
@@ -15,10 +15,13 @@ witness).
 
 | Theorem | Ruling | Kind | Witness | Mutant expected to falsify it |
 |---|---|---|---|---|
-| `held_reply_honest_or_forged` | R3, premise | invariant | `honest-reply-names-the-rotation`, `one-compromised-witness` | `forge` without the `witnessNotCompromised` guard |
+| `held_reply_honest_or_forged` | R3, R10 | invariant | `honest-reply-names-the-rotation`, `one-compromised-witness`, `four-lagging-witnesses` | `forge` without the `witnessNotCompromised` guard; `query` reporting the whole log instead of what the witness receipted |
 | `minted_attestation_witnessed` | R3 | invariant | `one-attestation-two-maximum-ages` | `mint` without the `unlistedWitness` guard |
 | `mint_dates_bounded` | R3 | step | `one-attestation-two-maximum-ages` | `mint` without the `futureDated` guard |
-| `fresh_spend_signer_was_current` | R1, R2, R5.1 | invariant | `one-attestation-two-maximum-ages` (the accepted spend) | `fresh` without the `tooOld` guard |
+| `fresh_spend_signer_was_current` | R1, R2, R5.1, R10 | invariant | `one-attestation-two-maximum-ages` (the accepted spend) | `fresh` without the `tooOld` guard; `mint` without the `duplicateWitness` guard |
+| `kept_roster_lag_bounded` | R10 | invariant | `four-lagging-witnesses` | `acceptedBy` without the `underReceipted` guard |
+| `lagging_witnesses_satisfy_a_low_minimum` | R10 | existential | `four-lagging-witnesses` | `query` reporting the whole log instead of what the witness receipted |
+| `replaced_roster_satisfies_any_minimum` | R10 | existential | `rotation-replaces-the-roster` | `receive` also updating the witnesses of the previous roster |
 | `leaked_key_spends_without_freshness` | R1, R2 | existential | `leaked-old-key-stale-checkpoint` | `fresh` refusing a consumer with no requirement |
 | `unwilling_controller_never_spends` | R6 | invariant | `leaked-old-key-stale-checkpoint` | `canSign` for the controller without `willing` |
 | `one_attestation_two_maximum_ages` | R3 | existential | `one-attestation-two-maximum-ages` | `fresh` without the `tooOld` guard |
@@ -36,20 +39,23 @@ witness).
 | `establishment_comparison_misses_a_revocation` | R7 | existential | `establishment-only-misses-the-revocation` | the establishment comparison also checking `namesLatest` |
 | `stale_checkpoint_starves_a_later_delegation` | R6 | universal | `delegation-refused-before-the-advance` | `consume` without the `signedByLaterKeys` guard |
 | `public_witnesses_let_a_hunter_advance` | R7, #718 | universal | `stale-authority-starves-a-delegation` | `obtains` for a third party ignoring publicity |
-| `public_witnesses_answer_a_hunter` | R7 | universal | `honest-reply-names-the-rotation` | `query` refusing every third party |
+| `public_witnesses_answer_a_hunter` | R7, R10 | universal | `honest-reply-names-the-rotation` | `query` refusing every third party |
 | `private_witnesses_answer_no_third_party` | R7 | universal | `private-witnesses-unbounded-drag` | `query` without the `privateWitnesses` guard |
 | `unwilling_controller_queries_nothing` | R7 | universal | `stale-authority-starves-a-delegation` (the controller's refused advance) | `acts` ignoring `willing` |
 | `fresh_acceptance_needs_a_token` | R3, R7 | step | `private-witnesses-unbounded-drag` (`noAttestation`) | `fresh` without the `notMinted` guard |
 | `private_witnesses_drag_without_bound` | R7 | existential | `private-witnesses-unbounded-drag` | `obtains` for a third party ignoring `served` |
 | `willing_controller_attests_privately` | R4 | progress | `one-attestation-two-maximum-ages` | `query` by the controller requiring public witnesses |
-| `fresh_ok_iff` and the fourteen `*_ok_iff` | all | inversion | every story | removing any one guard of the action |
+| `current_roster_has_enough_up_to_date` | R4, R10 | invariant | `one-attestation-two-maximum-ages` | `receive` not updating the receipting witnesses |
+| `fresh_ok_iff`, `acceptedBy_ok_iff` and the fourteen action `*_ok_iff` | all | inversion | every story | removing any one guard of the action |
 
 ## Semantic atoms
 
 | Atom | Class | Where | Theorems that bind it |
 |---|---|---|---|
 | a forged reply needs a compromised witness key | evidence | `forge` | `held_reply_honest_or_forged`, `fresh_spend_signer_was_current` |
-| an honest reply reports the log and the time | evidence | `query` | the same |
+| an honest reply reports what its witness receipted, dated now | evidence | `query`, `receive` | the same, `lagging_witnesses_satisfy_a_low_minimum` |
+| an event needs `bt` distinct receipts of the accepting roster | evidence | `acceptedBy` | `kept_roster_lag_bounded`, `current_roster_has_enough_up_to_date` |
+| the mint reads the checkpoint and attests only that it is right | evidence | `mint` | `minted_attestation_witnessed`, `mint_ok_iff` |
 | replies from distinct witnesses of the checkpoint's list | evidence | `mint` | `minted_attestation_witnessed` |
 | replies name the checkpoint's establishment event | evidence | `mint` | `minted_attestation_witnessed`, `fresh_spend_signer_was_current` |
 | no reply dated after the mint's upper bound | evidence | `mint` | `mint_dates_bounded` |
@@ -65,5 +71,6 @@ witness).
 
 ## Open
 
-- A witness that is honest but has not seen an establishment event is
-  not represented (see the premise in `EXTERNAL-PREMISES.md`).
+- What a consumer is promised when a rotation replaces the witnesses: the
+  cut witnesses stay honest and behind, so the count alone bounds nothing
+  (`replaced_roster_satisfies_any_minimum`).

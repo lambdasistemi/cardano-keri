@@ -1180,7 +1180,25 @@ theorem mint_ok_iff {s s' : State} {p : Party} {u : Time} {rs : List Reply} :
         (∀ x ∈ rs, x.dt ≤ u) ∧
         s' = { s with now := s.now + 1, tokens := s.tokens ++
           [⟨⟨r.facts.s, r.facts.d, r.facts.ee, r.facts.k, r.facts.n, oldest r rest, rs.length⟩, p⟩] } := by
-  sorry
+  constructor
+  · intro h
+    simp only [step, acts, bind, Except.bind, pure, Except.pure] at h
+    repeat' (split at h)
+    all_goals (first | (simp at h; done) | skip)
+    all_goals (injection h with h; subst h)
+    all_goals (refine ⟨by cases p <;> simp_all [Acts], by simp_all, ?_⟩)
+    all_goals (rename_i r rest hheld hnd _ ks hks hw hf hcp hdt)
+    simp only [Bool.and_eq_true, beq_iff_eq] at hcp
+    obtain ⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩ := hcp
+    refine ⟨r, rest, ks, rfl, by simpa using hheld, hnd, hks, by simpa using hw, by simpa using hf,
+      h1, h2, h3, h4, h5, by simpa using hdt, ?_⟩
+    simp [attestationOf]
+  · rintro ⟨hA, hu, r, rest, ks, rfl, hheld, hnd, hks, hw, hf, h1, h2, h3, h4, h5, hdt, rfl⟩
+    simp [step, acts_ok (s := s.next) hA, hu, hnd, hks, hheld, hw, hf, h1, h2, h3, h4, h5, hdt,
+      attestationOf, bind, Except.bind, pure, Except.pure]
+    rw [if_pos (fun x hx => hheld x (List.mem_cons_of_mem _ hx)), if_pos (by simpa using hnd),
+      if_pos (fun x hx => hw x (List.mem_cons_of_mem _ hx)), if_pos (fun x hx => hf x (List.mem_cons_of_mem _ hx)),
+      if_pos (fun x hx => hdt x (List.mem_cons_of_mem _ hx))]
 
 theorem mint_refusals {s : State} {p : Party} {u : Time} {rs : List Reply} :
     (¬ Acts s p → step s (.mint p u rs) = .error .unwillingController) ∧
@@ -1212,7 +1230,68 @@ theorem mint_refusals {s : State} {p : Party} {u : Time} {rs : List Reply} :
       r.facts.ee = s.checkpoint → r.facts.k = ks.key → r.facts.n = ks.next →
       r.facts.b = ks.witnesses → r.facts.bt = ks.threshold → (∃ x ∈ rs, u < x.dt) →
       step s (.mint p u rs) = .error .futureDated) := by
-  sorry
+  refine ⟨fun h => ?_, fun h1 h2 => ?_, fun h1 h2 h3 => ?_, fun h1 h2 h3 h4 => ?_,
+    fun h1 h2 h3 h4 h5 => ?_, fun h1 h2 h3 h4 h5 h6 => ?_, fun ks h1 h2 h3 h4 h5 h6 h7 => ?_,
+    fun ks r rest h0 h1 h2 h3 h4 h5 h6 h7 => ?_, fun ks r rest h0 h1 h2 h3 h4 h5 h6 h7 h8 => ?_,
+    fun ks r rest h0 h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 h11 h12 h13 => ?_⟩
+  · simp [step, acts_refused h, bind, Except.bind]
+  · have : ¬ s.now + 1 ≤ u := Nat.not_le.mpr h2
+    simp [step, acts_ok h1, this, bind, Except.bind]
+  · subst h3; simp [step, acts_ok h1, h2, bind, Except.bind, pure, Except.pure]; rfl
+  · obtain ⟨r, rest, rfl⟩ := List.exists_cons_of_ne_nil h3
+    obtain ⟨x, hx, hn⟩ := h4
+    have hb : ((r :: rest).all fun x => s.replies.contains ⟨p, x⟩) = false :=
+      Bool.eq_false_iff.mpr (fun hc => hn (by simpa using List.all_eq_true.mp hc x hx))
+    have h2' : s.next.now ≤ u := h2
+    simp only [step, acts_ok (s := s.next) h1, h2', State.next_replies, hb, bind, Except.bind, pure,
+      Except.pure, Bool.false_eq_true, ↓reduceIte]
+  · obtain ⟨r, rest, rfl⟩ := List.exists_cons_of_ne_nil h3
+    simp_all [step, acts_ok h1, bind, Except.bind, pure, Except.pure, List.all_eq_true] <;> rfl
+  · obtain ⟨r, rest, rfl⟩ := List.exists_cons_of_ne_nil h3
+    simp_all [step, acts_ok h1, bind, Except.bind, pure, Except.pure, List.all_eq_true] <;> rfl
+  · obtain ⟨r, rest, rfl⟩ := List.exists_cons_of_ne_nil h3
+    obtain ⟨x, hx, hn⟩ := h7
+    have ha : ((r :: rest).all fun x => s.replies.contains ⟨p, x⟩) = true :=
+      List.all_eq_true.mpr (fun x hx => by simpa using h4 x hx)
+    have hb : ((r :: rest).all fun x => ks.witnesses.contains x.witness) = false :=
+      Bool.eq_false_iff.mpr (fun hc => hn (by simpa using List.all_eq_true.mp hc x hx))
+    have h2' : s.next.now ≤ u := h2
+    have h6' : s.next.checkpointState = some ks := h6
+    simp only [step, acts_ok (s := s.next) h1, h2', State.next_replies, ha, h5, h6', hb, bind,
+      Except.bind, pure, Except.pure, Bool.false_eq_true, ↓reduceIte]
+  · subst h0
+    obtain ⟨x, hx, hn⟩ := h7
+    have ha : ((r :: rest).all fun x => s.replies.contains ⟨p, x⟩) = true :=
+      List.all_eq_true.mpr (fun x hx => by simpa using h3 x hx)
+    have hw : ((r :: rest).all fun x => ks.witnesses.contains x.witness) = true :=
+      List.all_eq_true.mpr (fun x hx => by simpa using h6 x hx)
+    have hb : ((r :: rest).all fun x => x.facts == r.facts) = false :=
+      Bool.eq_false_iff.mpr (fun hc => hn (by simpa using List.all_eq_true.mp hc x hx))
+    have h2' : s.next.now ≤ u := h2
+    have h5' : s.next.checkpointState = some ks := h5
+    simp only [step, acts_ok (s := s.next) h1, h2', State.next_replies, ha, h4, h5', hw, hb, bind,
+      Except.bind, pure, Except.pure, Bool.false_eq_true, ↓reduceIte]
+  · subst h0
+    simp_all [step, acts_ok h1, bind, Except.bind, pure, Except.pure, List.all_eq_true] <;>
+      first | rfl | skip
+  · subst h0
+    obtain ⟨x, hx, hn⟩ := h13
+    have ha : ((r :: rest).all fun x => s.replies.contains ⟨p, x⟩) = true :=
+      List.all_eq_true.mpr (fun x hx => by simpa using h3 x hx)
+    have hw : ((r :: rest).all fun x => ks.witnesses.contains x.witness) = true :=
+      List.all_eq_true.mpr (fun x hx => by simpa using h6 x hx)
+    have hf : ((r :: rest).all fun x => x.facts == r.facts) = true :=
+      List.all_eq_true.mpr (fun x hx => by simpa using h7 x hx)
+    have hc : (r.facts.ee == s.next.checkpoint && r.facts.k == ks.key && r.facts.n == ks.next &&
+        r.facts.b == ks.witnesses && r.facts.bt == ks.threshold) = true := by
+      simp [h8, h9, h10, h11, h12]
+    have hb : ((r :: rest).all fun x => decide (x.dt ≤ u)) = false :=
+      Bool.eq_false_iff.mpr (fun hc => Nat.lt_irrefl _
+        (Nat.lt_of_lt_of_le hn (by simpa using List.all_eq_true.mp hc x hx)))
+    have h2' : s.next.now ≤ u := h2
+    have h5' : s.next.checkpointState = some ks := h5
+    simp only [step, acts_ok (s := s.next) h1, h2', State.next_replies, ha, h4, h5', hw, hf, hc, hb,
+      bind, Except.bind, pure, Except.pure, Bool.false_eq_true, ↓reduceIte]
 
 theorem burn_ok_iff {s s' : State} {p : Party} {a : Attestation} :
     step s (.burn p a) = .ok s' ↔
@@ -1283,7 +1362,17 @@ theorem consume_ok_iff {s s' : State} {c : Consumer} {p : Party} {view : Seq} {q
         | .establishment => true
         | .latestEvent => att.namesLatest s.kel view) = .ok () ∧
       s' = { s with now := s.now + 1, accepted := s.accepted ++ [⟨c, .anchor p view q, s.now + 1, u, s.checkpoint, a⟩] } := by
-  sorry
+  constructor
+  · intro h
+    simp only [step, acts, bind, Except.bind, pure, Except.pure] at h
+    repeat' (split at h)
+    all_goals (first | (simp at h; done) | (injection h with h; subst h; cases p <;> simp_all [Acts] <;> assumption) | skip)
+  · rintro ⟨hA, h1, h2, h3, h4, h5, h6, h7, hf, rfl⟩
+    have hf' : (fresh s.next c u a fun att => match c.comparison with
+      | .establishment => true | .latestEvent => att.namesLatest s.next.kel view) = .ok () := hf
+    have h4' : ¬ s.next.kel.length ≤ view := Nat.not_le.mpr h3
+    simp [step, acts_ok (s := s.next) hA, hf', h1, h2, h3, h4, h5, h6, h7, h4', bind, Except.bind, pure, Except.pure]
+    split <;> rename_i heq <;> first | rfl | cases (hf.symm.trans heq)
 
 theorem consume_refusals {s : State} {c : Consumer} {p : Party} {view : Seq} {q : Query}
     {u : Time} {a : Option Attestation} :

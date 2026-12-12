@@ -44,8 +44,10 @@ Precision taken from the ledger and the design, not added to them:
 
 - A minting policy sees only its own transaction. It cannot see whether another entry for the same
   target already exists, so the board holds any number of tips per target, from one writer or many.
-- The writer key and the token of an entry are fixed for its life: the key that minted it is the key
-  that updates and burns it and receives the writer's half.
+- The writer key and the token of an entry are fixed for its life (decided 2026-12-12): the key that
+  minted it is the key that updates and burns it and receives the writer's half. The key is the lock on
+  the deposit and on edits, not ownership; a writer that changes wallet burns the tip and posts it
+  again.
 
 ## Requirements
 

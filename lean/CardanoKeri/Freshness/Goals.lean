@@ -851,7 +851,18 @@ theorem rotate_ok_iff {s s' : State} {said : Digest} {next : Key} {ws : List Wit
                       kel := s.kel ++ [⟨said, s.now + 1, .establishment ⟨ks.next, next, ws, bt⟩,
                         rs.map (·, s.now + 1)⟩],
                       seen := receive s.seen rs (s.kel.length + 1) } := by
-  sorry
+  cases hl : latestEstablishment s.kel with
+  | none => simp [step, hl, bind, Except.bind]
+  | some p =>
+    obtain ⟨i, ks⟩ := p
+    cases hs : s.kel.any (·.said == said) <;>
+      cases ha : rotationAcceptedBy ks ⟨ks.next, next, ws, bt⟩ rs <;>
+      simp [step, append, hl, hs, ha, bind, Except.bind, pure, Except.pure]
+    all_goals first
+      | exact ⟨fun h => h.symm, fun h => h.symm⟩
+      | (constructor
+         · intro h; exact ⟨i, ks, ⟨rfl, rfl⟩, ha, h.symm⟩
+         · intro h; obtain ⟨_, _, ⟨rfl, rfl⟩, _, h⟩ := h; exact h.symm)
 
 theorem rotate_refusals {s : State} {said : Digest} {next : Key} {ws : List Witness}
     {bt : Nat} {rs : List Witness} :
@@ -862,7 +873,8 @@ theorem rotate_refusals {s : State} {said : Digest} {next : Key} {ws : List Witn
     (∀ i ks r, latestEstablishment s.kel = some (i, ks) → (s.kel.any (·.said == said)) = false →
       rotationAcceptedBy ks ⟨ks.next, next, ws, bt⟩ rs = .error r →
       step s (.rotate said next ws bt rs) = .error r) := by
-  sorry
+  refine ⟨fun h => ?_, fun i ks h1 h2 => ?_, fun i ks r h1 h2 h3 => ?_⟩ <;>
+    simp_all [step, append, bind, Except.bind, pure, Except.pure] <;> rfl
 
 theorem interact_ok_iff {s s' : State} {said : Digest} {seals : List Seal} {rs : List Witness} :
     step s (.interact said seals rs) = .ok s' ↔
@@ -871,7 +883,18 @@ theorem interact_ok_iff {s s' : State} {said : Digest} {seals : List Seal} {rs :
         s' = { s with now := s.now + 1,
                       kel := s.kel ++ [⟨said, s.now + 1, .interaction seals, rs.map (·, s.now + 1)⟩],
                       seen := receive s.seen rs (s.kel.length + 1) } := by
-  sorry
+  cases hl : latestEstablishment s.kel with
+  | none => simp [step, hl, bind, Except.bind]
+  | some p =>
+    obtain ⟨i, ks⟩ := p
+    cases hs : s.kel.any (·.said == said) <;>
+      cases ha : acceptedBy ks rs <;>
+      simp [step, append, hl, hs, ha, bind, Except.bind, pure, Except.pure]
+    all_goals first
+      | exact ⟨fun h => h.symm, fun h => h.symm⟩
+      | (constructor
+         · intro h; first | exact ⟨i, ks, ⟨rfl, rfl⟩, ha, h.symm⟩ | exact ⟨i, ks, ⟨rfl, rfl⟩, ha⟩
+         · intro h; obtain ⟨_, _, ⟨rfl, rfl⟩, _, h⟩ := h; exact h.symm)
 
 theorem interact_refusals {s : State} {said : Digest} {seals : List Seal} {rs : List Witness} :
     (latestEstablishment s.kel = none →
@@ -880,7 +903,8 @@ theorem interact_refusals {s : State} {said : Digest} {seals : List Seal} {rs : 
       step s (.interact said seals rs) = .error .saidReused) ∧
     (∀ i ks r, latestEstablishment s.kel = some (i, ks) → (s.kel.any (·.said == said)) = false →
       acceptedBy ks rs = .error r → step s (.interact said seals rs) = .error r) := by
-  sorry
+  refine ⟨fun h => ?_, fun i ks h1 h2 => ?_, fun i ks r h1 h2 h3 => ?_⟩ <;>
+    simp_all [step, append, bind, Except.bind, pure, Except.pure] <;> rfl
 
 theorem receipt_ok_iff {s s' : State} {i : Seq} {ws : List Witness} :
     step s (.receipt i ws) = .ok s' ↔
@@ -888,7 +912,13 @@ theorem receipt_ok_iff {s s' : State} {i : Seq} {ws : List Witness} :
         (∀ w ∈ ws, w ∉ e.receiptors) ∧
         s' = { s with now := s.now + 1, kel := s.kel.set i { e with receipts := e.receipts ++ ws.map (·, s.now + 1) },
                       seen := receive s.seen ws (i + 1) } := by
-  sorry
+  cases he : s.kel[i]? with
+  | none => simp [step, he, bind, Except.bind]
+  | some e =>
+    by_cases h1 : ∀ w ∈ ws, w ∈ receiptRoster s.kel i <;>
+      by_cases h2 : ws.Nodup <;> by_cases h3 : ∀ w ∈ ws, w ∉ e.receiptors <;>
+      simp [step, he, h1, h2, h3, bind, Except.bind, pure, Except.pure, List.all_eq_true]
+    all_goals (try rw [if_pos h1]) <;> (try rw [if_pos h3]) <;> (try rw [if_neg h3]) <;> first | (constructor <;> intro h <;> simp_all) | simp
 
 theorem receipt_refusals {s : State} {i : Seq} {ws : List Witness} :
     (s.kel[i]? = none → step s (.receipt i ws) = .error .eventNotInLog) ∧
@@ -897,7 +927,18 @@ theorem receipt_refusals {s : State} {i : Seq} {ws : List Witness} :
     (∀ e, s.kel[i]? = some e → (∀ w ∈ ws, w ∈ receiptRoster s.kel i) →
       (¬ ws.Nodup ∨ ∃ w ∈ ws, w ∈ e.receiptors) →
       step s (.receipt i ws) = .error .duplicateReceipt) := by
-  sorry
+  refine ⟨fun h => ?_, fun e h1 h2 => ?_, fun e h1 h2 h3 => ?_⟩
+  · simp [step, h, bind, Except.bind]; rfl
+  · obtain ⟨w, hw, hn⟩ := h2
+    have : ¬ ∀ w ∈ ws, w ∈ receiptRoster s.kel i := fun hall => hn (hall w hw)
+    simp [step, h1, bind, Except.bind, List.all_eq_true, this]
+  · have hall : ∀ w ∈ ws, w ∈ receiptRoster s.kel i := h2
+    have : ¬ (ws.Nodup ∧ ∀ w ∈ ws, w ∉ e.receiptors) := by
+      rintro ⟨hn, hr⟩; rcases h3 with h3 | ⟨w, hw, hw'⟩
+      · exact h3 hn
+      · exact hr w hw hw'
+    simp [step, h1, bind, Except.bind, List.all_eq_true, hall, pure, Except.pure] at this ⊢
+    first | rfl | (split <;> simp_all) | simp_all
 
 theorem serve_ok_iff {s s' : State} {n : Nat} :
     step s (.serve n) = .ok s' ↔ n ≤ s.kel.length ∧ s' = { s with served := n } := by

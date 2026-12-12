@@ -1,0 +1,154 @@
+{
+ "id": 7,
+ "slug": "a-tip-that-is-not-an-oobi-is-accepted",
+ "title": "A tip whose content is not an OOBI is accepted",
+ "goal": "The board judges nothing about the content: a malformed date, an unknown scheme, a target that does not match the token name, or free text. The hunter ignores such tips.",
+ "switches": {
+  "deposit": 2000000
+ },
+ "evidence": {},
+ "steps": [
+  {
+   "note": "A tip whose date is no date: accepted.",
+   "move": {
+    "kind": "mint",
+    "outs": [
+     {
+      "name": "hash-of-EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS",
+      "datum": {
+       "writer": "c04b24390f39b6ca846a7745d8997e848640abb1105d86340c698469",
+       "content": "{\"target\":\"EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS\",\"url\":\"http://65.21.253.212:5623/oobi/EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS/controller\",\"date\":\"yesterday\"}"
+      },
+      "tokens": 1,
+      "paid": 2000000,
+      "atBoard": true
+     }
+    ]
+   },
+   "evidence": {
+    "txSigned": [
+     "c04b24390f39b6ca846a7745d8997e848640abb1105d86340c698469"
+    ]
+   },
+   "expect": {
+    "ok": true
+   }
+  }
+ ],
+ "forks": [
+  {
+   "id": "scheme",
+   "title": "an unknown scheme",
+   "at": 0,
+   "steps": [
+    {
+     "note": "A URL with an unknown scheme: accepted.",
+     "move": {
+      "kind": "mint",
+      "outs": [
+       {
+        "name": "hash-of-EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS",
+        "datum": {
+         "writer": "c04b24390f39b6ca846a7745d8997e848640abb1105d86340c698469",
+         "content": "{\"target\":\"EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS\",\"url\":\"ftp://example.invalid/oobi\",\"date\":\"2026-12-11T10:00:00.000000+00:00\"}"
+        },
+        "tokens": 1,
+        "paid": 2000000,
+        "atBoard": true
+       }
+      ]
+     },
+     "evidence": {
+      "txSigned": [
+       "c04b24390f39b6ca846a7745d8997e848640abb1105d86340c698469"
+      ]
+     },
+     "expect": {
+      "ok": true
+     }
+    }
+   ]
+  },
+  {
+   "id": "mismatch",
+   "title": "a target that does not match the token name",
+   "at": 0,
+   "steps": [
+    {
+     "note": "The token name is the hash of another identifier: accepted.",
+     "move": {
+      "kind": "mint",
+      "outs": [
+       {
+        "name": "hash-of-EGpdFYdBkhbMBqTkUGaYeHmu0cX0EgxohGXwY6uLa2d2",
+        "datum": {
+         "writer": "c04b24390f39b6ca846a7745d8997e848640abb1105d86340c698469",
+         "content": "{\"target\":\"EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS\",\"url\":\"http://65.21.253.212:5623/oobi/EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS/controller\",\"date\":\"2026-12-11T10:00:00.000000+00:00\"}"
+        },
+        "tokens": 1,
+        "paid": 2000000,
+        "atBoard": true
+       }
+      ]
+     },
+     "evidence": {
+      "txSigned": [
+       "c04b24390f39b6ca846a7745d8997e848640abb1105d86340c698469"
+      ]
+     },
+     "expect": {
+      "ok": true
+     }
+    }
+   ]
+  },
+  {
+   "id": "text",
+   "title": "free text",
+   "at": 0,
+   "steps": [
+    {
+     "note": "Free text: accepted.",
+     "move": {
+      "kind": "mint",
+      "outs": [
+       {
+        "name": "hash-of-EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS",
+        "datum": {
+         "writer": "c04b24390f39b6ca846a7745d8997e848640abb1105d86340c698469",
+         "content": "free text"
+        },
+        "tokens": 1,
+        "paid": 2000000,
+        "atBoard": true
+       }
+      ]
+     },
+     "evidence": {
+      "txSigned": [
+       "c04b24390f39b6ca846a7745d8997e848640abb1105d86340c698469"
+      ]
+     },
+     "expect": {
+      "ok": true
+     }
+    }
+   ]
+  }
+ ],
+ "clauses": [
+  {
+   "id": "a-tip-that-is-not-an-oobi-is-accepted.outcome_does_not_depend_on_the_content",
+   "tie": {
+    "theorem": "outcome_does_not_depend_on_the_content"
+   }
+  },
+  {
+   "id": "a-tip-that-is-not-an-oobi-is-accepted.output_is_valid_exactly_when_every_check_holds",
+   "tie": {
+    "theorem": "output_is_valid_exactly_when_every_check_holds"
+   }
+  }
+ ],
+ "punchline": null
+}

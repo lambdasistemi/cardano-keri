@@ -1,0 +1,84 @@
+{
+ "id": 1,
+ "slug": "controller-posts-a-tip-for-its-own-identifier",
+ "title": "A controller posts a tip for its own identifier",
+ "goal": "The Cardano Foundation issuer posts its own agent URL. The datum names its Cardano key as the writer, and the transaction carries that key's signature.",
+ "switches": {
+  "deposit": 2000000
+ },
+ "evidence": {},
+ "steps": [
+  {
+   "note": "The issuer posts the tip for its own identifier with its agent URL, signed by its Cardano key.",
+   "move": {
+    "kind": "mint",
+    "outs": [
+     {
+      "name": "hash-of-EGpdFYdBkhbMBqTkUGaYeHmu0cX0EgxohGXwY6uLa2d2",
+      "datum": {
+       "writer": "abe5dff8e38d51688a1c9783fa48da28f4b457d2f080f7f7ebffd68f",
+       "content": "{\"target\":\"EGpdFYdBkhbMBqTkUGaYeHmu0cX0EgxohGXwY6uLa2d2\",\"url\":\"https://keria.dev.idw-sandboxes.cf-deployments.org/oobi/EGpdFYdBkhbMBqTkUGaYeHmu0cX0EgxohGXwY6uLa2d2\",\"date\":\"2026-12-11T10:00:00.000000+00:00\"}"
+      },
+      "tokens": 1,
+      "paid": 2000000,
+      "atBoard": true
+     }
+    ]
+   },
+   "evidence": {
+    "txSigned": [
+     "abe5dff8e38d51688a1c9783fa48da28f4b457d2f080f7f7ebffd68f"
+    ]
+   },
+   "expect": {
+    "ok": true
+   }
+  }
+ ],
+ "forks": [
+  {
+   "id": "unsigned",
+   "title": "the transaction is not signed",
+   "at": 0,
+   "steps": [
+    {
+     "note": "No signature of the writer key is on the transaction: the tip is refused.",
+     "move": {
+      "kind": "mint",
+      "outs": [
+       {
+        "name": "hash-of-EGpdFYdBkhbMBqTkUGaYeHmu0cX0EgxohGXwY6uLa2d2",
+        "datum": {
+         "writer": "abe5dff8e38d51688a1c9783fa48da28f4b457d2f080f7f7ebffd68f",
+         "content": "{\"target\":\"EGpdFYdBkhbMBqTkUGaYeHmu0cX0EgxohGXwY6uLa2d2\",\"url\":\"https://keria.dev.idw-sandboxes.cf-deployments.org/oobi/EGpdFYdBkhbMBqTkUGaYeHmu0cX0EgxohGXwY6uLa2d2\",\"date\":\"2026-12-11T10:00:00.000000+00:00\"}"
+        },
+        "tokens": 1,
+        "paid": 2000000,
+        "atBoard": true
+       }
+      ]
+     },
+     "evidence": {},
+     "expect": {
+      "refused": "the writer key did not sign"
+     }
+    }
+   ]
+  }
+ ],
+ "clauses": [
+  {
+   "id": "controller-posts-a-tip-for-its-own-identifier.only_the_named_writer_key_authenticates",
+   "tie": {
+    "theorem": "only_the_named_writer_key_authenticates"
+   }
+  },
+  {
+   "id": "controller-posts-a-tip-for-its-own-identifier.mint_accepted_exactly_when_every_output_is_valid",
+   "tie": {
+    "theorem": "mint_accepted_exactly_when_every_output_is_valid"
+   }
+  }
+ ],
+ "punchline": null
+}

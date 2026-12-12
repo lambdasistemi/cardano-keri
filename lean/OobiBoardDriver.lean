@@ -2,35 +2,27 @@ import CardanoKeri.OobiBoardSupport
 import Lean
 import Std.Data.HashMap
 
-/-! The OOBI board corpus driver. It executes the model's `stepFn`, `parseDt` and
-`instantOf` on a roster of date texts, a grid of boards, steps and evidence under each value of
-the switches, and every step of every story file, and prints the results as JSON. Expected
-outcomes written in a story file are never read here: every cell is computed. The tables of
-parameters, evidence and boards are shared by the cells that name them. The prefix function of
-the model is opaque; this driver gives it the first characters of the target, as a stand-in. -/
+/-! The OOBI board corpus driver. It executes the model's `stepFn` and `deployFn` on a grid of
+boards, steps and evidence under each deposit, and on every step of every story file, and prints
+the results as JSON. Expected outcomes written in a story file are never read here: every cell is
+computed. The tables of parameters, evidence and boards are shared by the cells that name them. -/
 open Lean CardanoKeri CardanoKeri.OobiBoard
 
 namespace OobiBoardDriver
 
 def jStr (s : String) : Json := Json.str s
 def jNat (n : Nat) : Json := toJson n
-def jInt (n : Int) : Json := Json.str (toString n)
-
-def kindJson : Kind → Json
-  | .address => "address"
-  | .witnessRecord => "witnessRecord"
 
 def datumJson (d : Datum) : Json :=
-  Json.mkObj [("target", jStr d.target), ("oobi", jStr d.oobi), ("writer", jStr d.writer),
-    ("date", jStr d.date)]
+  Json.mkObj [("writer", jStr d.writer), ("content", jStr d.content)]
 
 def outJson (o : Out) : Json :=
-  Json.mkObj [("kind", kindJson o.kind), ("name", jStr o.name), ("datum", datumJson o.datum),
+  Json.mkObj [("name", jStr o.name), ("datum", datumJson o.datum), ("tokens", jNat o.tokens),
     ("paid", jNat o.paid), ("atBoard", toJson o.atBoard)]
 
 def entryJson (e : Entry) : Json :=
-  Json.mkObj [("ref", jNat e.ref), ("kind", kindJson e.kind), ("name", jStr e.name),
-    ("datum", datumJson e.datum), ("deposit", jNat e.deposit)]
+  Json.mkObj [("ref", jNat e.ref), ("name", jStr e.name), ("datum", datumJson e.datum),
+    ("deposit", jNat e.deposit)]
 
 def boardJson (b : Board) : Json :=
   Json.mkObj [("entries", toJson (b.entries.map entryJson)), ("next", jNat b.next)]
@@ -39,43 +31,30 @@ def burnJson (b : Burn) : Json :=
   Json.mkObj [("tokenBurned", toJson b.tokenBurned), ("donation", jNat b.donation),
     ("toWriter", jNat b.toWriter), ("destination", jStr b.destination)]
 
-def actionJson : Action → Json
-  | .mint outs => Json.mkObj [("kind", "mint"), ("outs", toJson (outs.map outJson))]
-  | .update r o => Json.mkObj [("kind", "update"), ("ref", jNat r), ("out", outJson o)]
-  | .burn r bu => Json.mkObj [("kind", "burn"), ("ref", jNat r), ("burn", burnJson bu)]
+/-- A move of a story or of the grid: a board step, or the deployment of a board with a deposit. -/
+inductive Move where
+  | board (a : Action)
+  | deploy (deposit : Nat)
+
+def moveJson : Move → Json
+  | .board (.mint outs) => Json.mkObj [("kind", "mint"), ("outs", toJson (outs.map outJson))]
+  | .board (.update r o) => Json.mkObj [("kind", "update"), ("ref", jNat r), ("out", outJson o)]
+  | .board (.burn r bu) => Json.mkObj [("kind", "burn"), ("ref", jNat r), ("burn", burnJson bu)]
+  | .deploy d => Json.mkObj [("kind", "deploy"), ("deposit", jNat d)]
 
 structure Switches where
   deposit : Nat
-  witnessRecords : Bool
-  prefixLength : Nat
   deriving DecidableEq
 
-def Switches.params (s : Switches) (even : s.deposit % 2 = 0) : Params :=
-  ⟨s.deposit, even, s.witnessRecords, fun a => (a.take s.prefixLength).toString⟩
-
-def switchesJson (s : Switches) : Json :=
-  Json.mkObj [("deposit", jNat s.deposit),
-    ("witnessRecords", toJson s.witnessRecords), ("prefixLength", jNat s.prefixLength)]
+def switchesJson (s : Switches) : Json := Json.mkObj [("deposit", jNat s.deposit)]
 
 structure Tables where
   signers : List String := []
-  witness : List Datum := []
   deriving DecidableEq
 
-def Tables.evidence (t : Tables) : Evidence :=
-  Evidence.ofTables t.signers t.witness
-
-def Tables.append (a b : Tables) : Tables :=
-  ⟨a.signers ++ b.signers, a.witness ++ b.witness⟩
-
-def tablesJson (t : Tables) : Json :=
-  Json.mkObj [
-    ("txSigned", toJson t.signers),
-    ("witnessSigned", toJson (t.witness.map datumJson))]
-
-def resultJson : Except Refusal Board → Json
-  | .ok b => Json.mkObj [("ok", boardJson b)]
-  | .error why => Json.mkObj [("error", jStr why.name)]
+def Tables.evidence (t : Tables) : Evidence := Evidence.ofSigners t.signers
+def Tables.append (a b : Tables) : Tables := ⟨a.signers ++ b.signers⟩
+def tablesJson (t : Tables) : Json := Json.mkObj [("txSigned", toJson t.signers)]
 
 /-! ### Decoding the story files -/
 
@@ -91,36 +70,28 @@ def optL (j : Json) (k : String) : List Json :=
   | .ok (Json.arr xs) => xs.toList
   | _ => []
 
-def parseKind (s : String) : Except String Kind :=
-  match s with
-  | "address" => pure .address
-  | "witnessRecord" => pure .witnessRecord
-  | other => throw s!"unknown kind {other}"
-
 def parseDatum (j : Json) : Except String Datum := do
-  pure ⟨← getS j "target", ← getS j "oobi", ← getS j "writer", ← getS j "date"⟩
+  pure ⟨← getS j "writer", ← getS j "content"⟩
 
 def parseOut (j : Json) : Except String Out := do
-  pure ⟨← parseKind (← getS j "kind"), ← getS j "name", ← parseDatum (← j.getObjVal? "datum"),
-    ← getN j "paid", ← getB j "atBoard"⟩
+  pure ⟨← getS j "name", ← parseDatum (← j.getObjVal? "datum"), ← getN j "tokens", ← getN j "paid",
+    ← getB j "atBoard"⟩
 
 def parseBurn (j : Json) : Except String Burn := do
   pure ⟨← getB j "tokenBurned", ← getN j "donation", ← getN j "toWriter", ← getS j "destination"⟩
 
-def parseAction (j : Json) : Except String Action := do
+def parseMove (j : Json) : Except String Move := do
   match ← getS j "kind" with
-  | "mint" => pure (.mint (← (← getL j "outs").mapM parseOut))
-  | "update" => pure (.update (← getN j "ref") (← parseOut (← j.getObjVal? "out")))
-  | "burn" => pure (.burn (← getN j "ref") (← parseBurn (← j.getObjVal? "burn")))
+  | "mint" => pure (.board (.mint (← (← getL j "outs").mapM parseOut)))
+  | "update" => pure (.board (.update (← getN j "ref") (← parseOut (← j.getObjVal? "out"))))
+  | "burn" => pure (.board (.burn (← getN j "ref") (← parseBurn (← j.getObjVal? "burn"))))
+  | "deploy" => pure (.deploy (← getN j "deposit"))
   | other => throw s!"unknown move kind {other}"
 
 def parseTables (j : Json) : Except String Tables := do
-  let signers ← (optL j "txSigned").mapM fun x => x.getStr?
-  let witness ← (optL j "witnessSigned").mapM parseDatum
-  pure ⟨signers, witness⟩
+  pure ⟨← (optL j "txSigned").mapM fun x => x.getStr?⟩
 
-def parseSwitches (j : Json) : Except String Switches :=
-  do pure ⟨← getN j "deposit", ← getB j "witnessRecords", ← getN j "prefixLength"⟩
+def parseSwitches (j : Json) : Except String Switches := do pure ⟨← getN j "deposit"⟩
 
 /-! ### Cells and the shared tables -/
 
@@ -129,14 +100,20 @@ structure Cell where
   switches : Switches
   evidence : Tables
   board : Board
-  action : Action
+  move : Move
   result : Except Refusal Board
 
-def runCell (label : String) (s : Switches) (e : Tables) (b : Board) (a : Action) :
+/-- A board step under a deposit; a deployment of the deposit of the cell. A step under an odd
+deposit is an error of the file: no board exists with one. -/
+def runCell (label : String) (s : Switches) (e : Tables) (b : Board) (m : Move) :
     Except String Cell :=
-  if h : s.deposit % 2 = 0 then
-    pure ⟨label, s, e, b, a, stepFn (s.params h) e.evidence b a⟩
-  else throw s!"{label}: the deposit {s.deposit} is odd; the model has no odd deposit"
+  match m with
+  | .deploy d =>
+      pure ⟨label, s, e, b, m, (deployFn d).map fun _ => Board.empty⟩
+  | .board a =>
+      if h : s.deposit % 2 = 0 then
+        pure ⟨label, s, e, b, m, stepFn ⟨s.deposit, h⟩ e.evidence b a⟩
+      else throw s!"{label}: the deposit {s.deposit} is odd; a board step needs a deployed board"
 
 structure Index where
   switches : Array Json := #[]
@@ -172,7 +149,7 @@ def Index.cell (ix : Index) (c : Cell) (withLabel : Bool) : Index × Json :=
   let (ix, r) := match c.result with
     | .ok b' => let (ix, i) := ix.board b'; (ix, Json.mkObj [("ok", jNat i)])
     | .error why => (ix, Json.mkObj [("error", jStr why.name)])
-  let fields := [("p", jNat p), ("e", jNat e), ("b", jNat b), ("m", actionJson c.action), ("r", r)]
+  let fields := [("p", jNat p), ("e", jNat e), ("b", jNat b), ("m", moveJson c.move), ("r", r)]
   (ix, Json.mkObj (if withLabel then ("label", jStr c.label) :: fields else fields))
 
 def Cell.after (c : Cell) : Board :=
@@ -180,72 +157,13 @@ def Cell.after (c : Cell) : Board :=
   | .ok b' => b'
   | .error _ => c.board
 
+/-! ### The real targets, writers and URLs of the grid -/
 
-def dtJson (d : Dt) : Json :=
-  Json.mkObj [("year", toJson d.year), ("month", toJson d.month), ("day", toJson d.day),
-    ("hour", toJson d.hour), ("minute", toJson d.minute), ("second", toJson d.second),
-    ("micro", toJson d.micro), ("negative", toJson d.negative),
-    ("offsetHour", toJson d.offsetHour), ("offsetMinute", toJson d.offsetMinute)]
-
-def dateRow (text : String) : Json :=
-  Json.mkObj [("text", toJson text),
-    ("parse", match parseDt text with | none => Json.null | some d => dtJson d),
-    ("instant", match instantOf text with | none => Json.null | some i => Json.str (toString i))]
-
-def pad (width n : Nat) : String :=
-  let s := toString n
-  String.ofList (List.replicate (width - s.length) '0') ++ s
-
-def render (y mo d h mi s f : Nat) (sign : String) (oh om : Nat) : String :=
-  pad 4 y ++ "-" ++ pad 2 mo ++ "-" ++ pad 2 d ++ "T" ++ pad 2 h ++ ":" ++ pad 2 mi ++ ":" ++
-    pad 2 s ++ "." ++ pad 6 f ++ sign ++ pad 2 oh ++ ":" ++ pad 2 om
-
-def baseDate : String := "2026-12-11T10:00:00.000000+00:00"
-
-def dateTexts : List String :=
-  let around : List String :=
-    [0, 1, 2, 12, 13].map (fun mo => render 2026 mo 11 10 0 0 0 "+" 0 0) ++
-    [0, 1, 28, 29, 30, 31, 32].map (fun d => render 2026 12 d 10 0 0 0 "+" 0 0) ++
-    [0, 23, 24].map (fun h => render 2026 12 11 h 0 0 0 "+" 0 0) ++
-    [0, 59, 60].map (fun mi => render 2026 12 11 10 mi 0 0 "+" 0 0) ++
-    [0, 59, 60].map (fun s => render 2026 12 11 10 0 s 0 "+" 0 0) ++
-    [0, 1, 999999].map (fun f => render 2026 12 11 10 0 0 f "+" 0 0) ++
-    [0, 1, 1900, 2000, 2024, 2025, 2026, 2100, 9999].map (fun y => render y 12 11 10 0 0 0 "+" 0 0) ++
-    ["+", "-"].flatMap (fun sg => [(0, 0), (1, 0), (0, 30), (23, 59), (24, 0), (0, 60)].map
-      (fun p => render 2026 12 11 10 0 0 0 sg p.1 p.2)) ++
-    [0, 1900, 2000, 2024, 2026, 2100].flatMap (fun y => [28, 29, 30].map
-      (fun d => render y 2 d 10 0 0 0 "+" 0 0)) ++
-    [(2026, 1, 31), (2026, 4, 30), (2026, 4, 31), (2026, 12, 31), (2024, 3, 1), (2023, 12, 31)].map
-      (fun p => render p.1 p.2.1 p.2.2 23 59 59 999999 "+" 0 0)
-  let clock : List String :=
-    ["2026-12-11T10:00:00.000000+00:00", "2026-12-11T11:00:00.000000+01:00",
-     "2026-12-11T09:30:00.000000-04:00", "2026-12-11T05:30:00.000000-04:30",
-     "1970-01-01T00:00:00.000000+00:00", "0000-01-01T00:00:00.000000+00:00",
-     "0000-01-01T00:00:00.000000+01:00", "9999-12-31T23:59:59.999999-23:59",
-     "2024-02-20T22:12:54.737917+00:00", "2024-02-20T23:12:54.737917+01:00",
-     "2024-02-20T21:13:00.000000-02:00", "2025-10-27T09:46:05.777553+00:00",
-     "2025-10-27T08:50:00.000000-02:00", "2022-12-09T17:16:03.116204+00:00",
-     "2026-12-11T10:00:00.000001+00:00", "2026-12-11T10:00:00.000000-00:00"]
-  let chars := baseDate.toList
-  let broken : List String :=
-    (List.range 32).map (fun i => String.ofList (chars.set i 'x')) ++
-    [String.ofList (chars.take 31), baseDate ++ "0", "", "x", "2026-12-11T10:00:00.000000Z",
-     "2026-12-11t10:00:00.000000+00:00", "2026-12-11T10:00:00.00000+00:00",
-     "2026-12-11T10:00:00.0000000+00:00", "2026-12-11T10:00:00+00:00",
-     "2026-12-11 10:00:00.000000+00:00", "2026-12-11T10:00:00.000000",
-     "2026-12-11T10:00:00.000000+0000", "2026-12-11T10:00:00.000000*00:00",
-     "2026/12/11T10:00:00.000000+00:00", "2026-12-11T10:00:00.000000+00:00 ",
-     "2026-12-11T10:00:00,000000+00:00", "2026-12-11T10:00:00.000000+00:00\n"]
-  baseDate :: (around ++ clock ++ broken).eraseDups
-
-
-/-! ### The real targets, writers and OOBIs of the grid -/
-
-def root : Aid := "EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS"
-def delegator : Aid := "EDP1vHcw_wc4M__Fj53-cJaBnZZASd-aMTaSyWEQ-PC2"
-def cfIssuer : Aid := "EGpdFYdBkhbMBqTkUGaYeHmu0cX0EgxohGXwY6uLa2d2"
-def cfWallet : Aid := "EFMPf5HdMA3Wd09_Rq3hNjgRFw1XKhHeuIW6Noqhszd3"
-def witnessAid : Aid := "BBilc4-L3tFUnfM_wJr4S4OJanAv_VmF_dJNN6vkf2Ha"
+def root : String := "EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS"
+def delegator : String := "EDP1vHcw_wc4M__Fj53-cJaBnZZASd-aMTaSyWEQ-PC2"
+def cfIssuer : String := "EGpdFYdBkhbMBqTkUGaYeHmu0cX0EgxohGXwY6uLa2d2"
+def cfWallet : String := "EFMPf5HdMA3Wd09_Rq3hNjgRFw1XKhHeuIW6Noqhszd3"
+def witnessAid : String := "BBilc4-L3tFUnfM_wJr4S4OJanAv_VmF_dJNN6vkf2Ha"
 
 def rootKey : Key := "c04b24390f39b6ca846a7745d8997e848640abb1105d86340c698469"
 def issuerKey : Key := "abe5dff8e38d51688a1c9783fa48da28f4b457d2f080f7f7ebffd68f"
@@ -253,39 +171,34 @@ def walletKey : Key := "aa54f2d40b1032b5cc9b9891e1b110489aa490fee444f17a848ce327
 def benefactorKey : Key := "5aeca8699ad8217583f25a0c4c77b5668412ef064f5ce43368058f3a"
 def otherKey : Key := "e356472f3c78b4bd1170ccb51984fb7ae2e7e096aa44336ba2ed755a"
 
-def rootOobi : String := "http://65.21.253.212:5623/oobi/" ++ root ++ "/controller"
-def rootWitnessOobi : String := "http://102.37.159.99:5623/oobi/" ++ root ++ "/witness"
-def delegatorOobi : String := "http://102.37.159.99:5623/oobi/" ++ delegator ++ "/witness"
-def cfAgentOobi : String := "https://keria.dev.idw-sandboxes.cf-deployments.org/oobi/" ++ cfIssuer
-def witnessOobi : String := "http://witnesses:5642/oobi/" ++ witnessAid ++ "/controller"
+def rootUrl : String := "http://65.21.253.212:5623/oobi/" ++ root ++ "/controller"
+def rootWitnessUrl : String := "http://102.37.159.99:5623/oobi/" ++ root ++ "/witness"
+def cfAgentUrl : String := "https://keria.dev.idw-sandboxes.cf-deployments.org/oobi/" ++ cfIssuer
+def witnessUrl : String := "http://witnesses:5642/oobi/" ++ witnessAid ++ "/controller"
 
 def dateA : String := "2026-12-11T10:00:00.000000+00:00"
 def dateLater : String := "2026-12-11T10:00:01.000000+00:00"
-def dateSameInstant : String := "2026-12-11T11:00:00.000000+01:00"
-def dateOlder : String := "2026-12-10T10:00:00.000000+00:00"
 
-def datumOf (target writer oobi date : String) : Datum :=
-  ⟨target, oobi, writer, date⟩
+/-- The content of an OOBI tip: the target, a URL and a date, as one text the board never reads. -/
+def oobiContent (target url date : String) : String :=
+  (Json.mkObj [("target", jStr target), ("url", jStr url), ("date", jStr date)]).compress
 
-def outOf (s : Switches) (kind : Kind) (target writer oobi date suffix : String) : Out :=
-  ⟨kind, (target.take s.prefixLength).toString ++ suffix, datumOf target writer oobi date,
-    s.deposit, true⟩
+/-- A stand-in for the full hash of a target as a token name (the model leaves the hash opaque). -/
+def tokenOf (target : String) : TokenName := "hash-of-" ++ target
 
-def addressOut (s : Switches) (target writer oobi date suffix : String) : Out :=
-  outOf s .address target writer oobi date suffix
+def tipOut (s : Switches) (target writer url date : String) : Out :=
+  ⟨tokenOf target, ⟨writer, oobiContent target url date⟩, 1, s.deposit, true⟩
 
-def outTables (o : Out) : Tables :=
-  match o.kind with
-  | .address => { signers := [o.datum.writer] }
-  | .witnessRecord => { witness := [o.datum] }
+def outTables (o : Out) : Tables := { signers := [o.datum.writer] }
 
-def evidenceFor (b : Board) (mode : Nat) (a : Action) : Tables :=
+def evidenceFor (b : Board) (mode : Nat) (m : Move) : Tables :=
   if mode = 1 then {} else
   if mode = 2 then { signers := [otherKey] } else
-  match a with
-  | .mint outs => outs.foldl (fun t o => t.append (outTables o)) {}
-  | .update _ o => outTables o
-  | .burn r _ =>
+  match m with
+  | .deploy _ => {}
+  | .board (.mint outs) => outs.foldl (fun t o => t.append (outTables o)) {}
+  | .board (.update _ o) => outTables o
+  | .board (.burn r _) =>
       match b.get r with
       | some e => { signers := [e.datum.writer] }
       | none => {}
@@ -293,91 +206,78 @@ def evidenceFor (b : Board) (mode : Nat) (a : Action) : Tables :=
 def burnOf (s : Switches) (good : Bool := true) : Burn :=
   ⟨good, s.deposit / 2, s.deposit / 2, rootKey⟩
 
-def mintMoves (s : Switches) : List (String × Action) :=
-  let own := addressOut s root rootKey rootOobi dateA "-01"
-  [("a controller mints its own entry", .mint [own]),
-   ("a benefactor mints an entry for a target it does not control",
-    .mint [addressOut s root benefactorKey rootWitnessOobi dateA "-02"]),
-   ("three entries for three targets in one step", .mint [own,
-      addressOut s cfIssuer rootKey cfAgentOobi dateA "-01",
-      addressOut s cfWallet rootKey cfAgentOobi dateA "-01"]),
-   ("a batch of which one output has the wrong token prefix", .mint [own,
-      { addressOut s cfIssuer rootKey cfAgentOobi dateA "-01" with name := "ZZZZZZ-01" }]),
-   ("a token name without the target prefix", .mint [{ own with name := "ZZZZZZ-01" }]),
-   ("a date outside the accepted grammar",
-    .mint [addressOut s root rootKey rootOobi "2026-12-11 10:00:00" "-01"]),
-   ("an output without the deposit", .mint [{ own with paid := 0 }]),
-   ("an output paying more than the deposit", .mint [{ own with paid := s.deposit + 2 }]),
-   ("an output away from the board address", .mint [{ own with atBoard := false }]),
-   ("a mint of nothing", .mint []),
-   ("a witness posts its own address record",
-    .mint [outOf s .witnessRecord witnessAid witnessAid witnessOobi dateA "-01"]),
-   ("a witness record about another identifier",
-    .mint [outOf s .witnessRecord root witnessAid witnessOobi dateA "-04"]),
-   ("the same pair and token name minted again", .mint [own])]
+def mintMoves (s : Switches) : List (String × Move) :=
+  let own := tipOut s root rootKey rootUrl dateA
+  [("a controller posts a tip for its own identifier", .board (.mint [own])),
+   ("a benefactor posts a tip for another identifier",
+    .board (.mint [tipOut s root benefactorKey rootWitnessUrl dateA])),
+   ("three tips in one step", .board (.mint [own, tipOut s cfIssuer rootKey cfAgentUrl dateA,
+      tipOut s cfWallet rootKey cfAgentUrl dateA])),
+   ("a batch of which one output holds two board tokens", .board (.mint [own,
+      { tipOut s cfIssuer rootKey cfAgentUrl dateA with tokens := 2 }])),
+   ("an output holding no board token", .board (.mint [{ own with tokens := 0 }])),
+   ("a tip whose content is a malformed date",
+    .board (.mint [tipOut s root rootKey rootUrl "2026-12-11 10:00:00"])),
+   ("a tip whose content is an unknown scheme",
+    .board (.mint [tipOut s root rootKey "ftp://example.invalid/oobi" dateA])),
+   ("a tip whose content is free text", .board (.mint [{ own with datum := ⟨rootKey, "free text"⟩ }])),
+   ("a tip whose token name is not the hash of its target",
+    .board (.mint [{ own with name := tokenOf delegator }])),
+   ("an output without the deposit", .board (.mint [{ own with paid := 0 }])),
+   ("an output paying more than the deposit", .board (.mint [{ own with paid := s.deposit + 2 }])),
+   ("an output away from the board address", .board (.mint [{ own with atBoard := false }])),
+   ("a mint of nothing", .board (.mint [])),
+   ("a witness is listed with an ordinary tip",
+    .board (.mint [tipOut s witnessAid benefactorKey witnessUrl dateA])),
+   ("the same token name minted again", .board (.mint [own]))]
 
-def updateMoves (s : Switches) (r : Nat) : List (String × Action) :=
-  let base := addressOut s root rootKey rootOobi dateA "-01"
-  let withDate (d : String) (oobi : String := rootOobi) : Out :=
-    { base with datum := datumOf root rootKey oobi d }
+def updateMoves (s : Switches) (r : Nat) : List (String × Move) :=
+  let base := tipOut s root rootKey rootUrl dateA
+  let withContent (c : String) : Out := { base with datum := ⟨rootKey, c⟩ }
   let tag := s!" (entry {r})"
-  [("the writer updates with a later date and a new OOBI" ++ tag,
-    .update r (withDate dateLater rootWitnessOobi)),
-   ("an update with an older date" ++ tag, .update r (withDate dateOlder)),
-   ("an update with the same instant at another offset" ++ tag,
-    .update r (withDate dateSameInstant)),
-   ("an update with the same text" ++ tag, .update r (withDate dateA)),
-   ("an update with a malformed date" ++ tag, .update r (withDate "yesterday")),
-   ("an update that changes the target" ++ tag,
-    .update r { base with datum := datumOf delegator rootKey rootOobi dateLater }),
+  [("the writer updates with a new URL and date" ++ tag,
+    .board (.update r (withContent (oobiContent root rootWitnessUrl dateLater)))),
+   ("an update with an older date" ++ tag,
+    .board (.update r (withContent (oobiContent root rootUrl "2020-01-01T00:00:00.000000+00:00")))),
+   ("an update with free text" ++ tag, .board (.update r (withContent "free text"))),
    ("an update that changes the writer key" ++ tag,
-    .update r { base with datum := datumOf root walletKey rootOobi dateLater }),
+    .board (.update r { base with datum := ⟨walletKey, base.datum.content⟩ })),
    ("an update that changes the token name" ++ tag,
-    .update r { withDate dateLater with name := "EINmHd-99" }),
-   ("an update that changes the deposit" ++ tag,
-    .update r { withDate dateLater with paid := s.deposit + 2 }),
-   ("an update that changes the kind" ++ tag,
-    .update r { withDate dateLater with kind := .witnessRecord }),
-   ("an update away from the board address" ++ tag,
-    .update r { withDate dateLater with atBoard := false })]
+    .board (.update r { base with name := tokenOf delegator })),
+   ("an update that holds two board tokens" ++ tag, .board (.update r { base with tokens := 2 })),
+   ("an update that changes the deposit" ++ tag, .board (.update r { base with paid := s.deposit + 2 })),
+   ("an update away from the board address" ++ tag, .board (.update r { base with atBoard := false }))]
 
-def burnMoves (s : Switches) (r : Nat) : List (String × Action) :=
+def burnMoves (s : Switches) (r : Nat) : List (String × Move) :=
   let tag := s!" (entry {r})"
-  [("the writer burns its entry" ++ tag, .burn r (burnOf s)),
-   ("a burn that keeps the board token" ++ tag, .burn r (burnOf s false)),
-   ("a burn without the treasury donation" ++ tag, .burn r { burnOf s with donation := 0 }),
+  [("the writer burns its entry" ++ tag, .board (.burn r (burnOf s))),
+   ("a burn that keeps the board token" ++ tag, .board (.burn r (burnOf s false))),
+   ("a burn without the treasury donation" ++ tag, .board (.burn r { burnOf s with donation := 0 })),
    ("a burn paying the writer more than half" ++ tag,
-    .burn r { burnOf s with toWriter := s.deposit }),
-   ("a burn paying the writer less than half" ++ tag, .burn r { burnOf s with toWriter := 0 }),
+    .board (.burn r { burnOf s with toWriter := s.deposit })),
+   ("a burn paying the writer less than half" ++ tag, .board (.burn r { burnOf s with toWriter := 0 })),
    ("a burn paying the writer half to another key" ++ tag,
-    .burn r { burnOf s with destination := otherKey })]
+    .board (.burn r { burnOf s with destination := otherKey }))]
 
-def movesFor (s : Switches) : List (String × Action) :=
+def movesFor (s : Switches) : List (String × Move) :=
   mintMoves s ++ updateMoves s 0 ++ updateMoves s 1 ++ [("an update of an entry that is not there",
-    .update 9 (addressOut s root rootKey rootOobi dateLater "-01"))] ++
-  burnMoves s 0 ++ [("a burn of an entry that is not there", .burn 9 (burnOf s))]
+    .board (.update 9 (tipOut s root rootKey rootUrl dateLater)))] ++
+  burnMoves s 0 ++ [("a burn of an entry that is not there", .board (.burn 9 (burnOf s)))]
 
-def runAll (s : Switches) (b : Board) (steps : List Action) : Except String Board :=
-  steps.foldlM (fun b a => do
-    let c ← runCell "setup" s (evidenceFor b 0 a) b a
+def runAll (s : Switches) (b : Board) (steps : List Move) : Except String Board :=
+  steps.foldlM (fun b m => do
+    let c ← runCell "setup" s (evidenceFor b 0 m) b m
     match c.result with
     | .ok b' => pure b'
     | .error why => throw s!"setup step refused: {why.name}") b
 
 def gridBoards (s : Switches) : Except String (List (String × Board)) := do
-  let own := addressOut s root rootKey rootOobi dateA "-01"
-  let b1 ← runAll s Board.empty [.mint [own]]
-  let b2 ← runAll s Board.empty [.mint [own, own]]
-  let base := [("an empty board", Board.empty), ("one entry", b1),
-    ("two entries of one pair", b2)]
-  if s.witnessRecords then
-    let b3 ← runAll s Board.empty
-      [.mint [outOf s .witnessRecord witnessAid witnessAid witnessOobi dateA "-01"]]
-    pure (base ++ [("a witness record", b3)])
-  else pure base
+  let own := tipOut s root rootKey rootUrl dateA
+  let b1 ← runAll s Board.empty [.board (.mint [own])]
+  let b2 ← runAll s Board.empty [.board (.mint [own, tipOut s root benefactorKey rootWitnessUrl dateA])]
+  pure [("an empty board", Board.empty), ("one entry", b1), ("two entries of one token name", b2)]
 
-def gridSwitches : List Switches :=
-  [⟨2000000, false, 6⟩, ⟨2000000, true, 6⟩, ⟨4000000, true, 6⟩]
+def gridSwitches : List Switches := [⟨2000000⟩, ⟨4000000⟩]
 
 def modeName (m : Nat) : String :=
   match m with
@@ -385,43 +285,48 @@ def modeName (m : Nat) : String :=
   | 1 => "no signature"
   | _ => "another key only"
 
-def relevant (b : Board) : Action → Bool
-  | .update r _ => !b.entries.isEmpty || r = 9
-  | .burn r _ => !b.entries.isEmpty || r = 9
+def relevant (b : Board) : Move → Bool
+  | .board (.update r _) => !b.entries.isEmpty || r = 9
+  | .board (.burn r _) => !b.entries.isEmpty || r = 9
   | _ => true
+
+def deployDeposits : List Nat := [0, 1, 2, 3, 1000000, 1000001, 2000000, 2000001, 4000000]
 
 def gridCells : Except String (List Cell) := do
   let mut cells : List Cell := []
   for s in gridSwitches do
     let boards ← gridBoards s
     for (bname, b) in boards do
-      for (mname, a) in (movesFor s).filter (fun (_, a) => relevant b a) do
+      for (mname, m) in (movesFor s).filter (fun (_, m) => relevant b m) do
         for mode in [0, 1, 2] do
-          let label := s!"witness records {if s.witnessRecords then "on" else "off"}, deposit {s.deposit}; {bname}; {mname}; {modeName mode}"
-          let c ← runCell label s (evidenceFor b mode a) b a
+          let label := s!"deposit {s.deposit}; {bname}; {mname}; {modeName mode}"
+          let c ← runCell label s (evidenceFor b mode m) b m
           cells := cells ++ [c]
+  for d in deployDeposits do
+    let c ← runCell s!"a board deployed with the deposit {d}" ⟨d⟩ {} Board.empty (.deploy d)
+    cells := cells ++ [c]
   pure cells
 
 /-! ### The stories -/
 
 def storyCells (s : Switches) (start : Tables)
-    (steps : List (String × Tables × Action)) (board : Board) :
+    (steps : List (String × Tables × Move)) (board : Board) :
     Except String (List Cell × Board) := do
   let mut b := board
   let mut cells : List Cell := []
-  for (note, extra, a) in steps do
-    let c ← runCell note s (start.append extra) b a
+  for (note, extra, m) in steps do
+    let c ← runCell note s (start.append extra) b m
     cells := cells ++ [c]
     b := c.after
   pure (cells, b)
 
-def parseSteps (xs : List Json) : Except String (List (String × Tables × Action)) :=
+def parseSteps (xs : List Json) : Except String (List (String × Tables × Move)) :=
   xs.mapM fun x => do
     let note := (x.getObjValAs? String "note").toOption.getD ""
     let extra ← match x.getObjVal? "evidence" with
       | .ok e => parseTables e
       | .error _ => pure {}
-    pure (note, extra, ← parseAction (← x.getObjVal? "move"))
+    pure (note, extra, ← parseMove (← x.getObjVal? "move"))
 
 def story (ix0 : Index) (raw : Json) : Except String (Index × Json) := do
   let id ← getN raw "id"
@@ -488,8 +393,7 @@ def main (args : List String) : IO Unit := do
     ix := ix'
     gridJson := gridJson ++ [j]
   IO.println (Json.mkObj [("schema", toJson "cardano-keri.oobi-board.corpus"),
-    ("version", toJson (2 : Nat)),
-    ("dates", toJson (dateTexts.map dateRow)),
+    ("version", toJson (3 : Nat)),
     ("switches", toJson ix.switches), ("evidences", toJson ix.evidences),
     ("boards", toJson ix.boards),
     ("grid", toJson gridJson), ("stories", toJson storiesJson)]).compress

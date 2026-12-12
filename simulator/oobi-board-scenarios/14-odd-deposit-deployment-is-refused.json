@@ -1,0 +1,58 @@
+{
+ "id": 14,
+ "slug": "odd-deposit-deployment-is-refused",
+ "title": "A board deployed with an odd deposit is refused",
+ "goal": "The deposit is one even amount fixed at deployment, so a burn always splits it into two equal halves.",
+ "switches": {
+  "deposit": 2000000
+ },
+ "evidence": {},
+ "steps": [
+  {
+   "note": "A board is deployed with a deposit of three lovelace.",
+   "move": {
+    "kind": "deploy",
+    "deposit": 3
+   },
+   "evidence": {},
+   "expect": {
+    "refused": "the deposit is odd"
+   }
+  }
+ ],
+ "forks": [
+  {
+   "id": "even",
+   "title": "an even deposit",
+   "at": 0,
+   "steps": [
+    {
+     "note": "A board is deployed with the deposit of two million lovelace.",
+     "move": {
+      "kind": "deploy",
+      "deposit": 2000000
+     },
+     "evidence": {},
+     "expect": {
+      "ok": true
+     }
+    }
+   ]
+  }
+ ],
+ "clauses": [
+  {
+   "id": "odd-deposit-deployment-is-refused.odd_deposit_deployment_refused",
+   "tie": {
+    "theorem": "odd_deposit_deployment_refused"
+   }
+  },
+  {
+   "id": "odd-deposit-deployment-is-refused.even_deposit_deployment_accepted",
+   "tie": {
+    "theorem": "even_deposit_deployment_accepted"
+   }
+  }
+ ],
+ "punchline": null
+}

@@ -1,0 +1,180 @@
+{
+ "id": 8,
+ "slug": "mint-without-the-deposit-is-refused",
+ "title": "A mint without the deposit is refused",
+ "goal": "A tip costs the deposit, paid by every writer. Paying less or more, holding no token or sitting elsewhere is refused.",
+ "switches": {
+  "deposit": 2000000
+ },
+ "evidence": {},
+ "steps": [
+  {
+   "note": "The Root key posts its tip and pays the deposit.",
+   "move": {
+    "kind": "mint",
+    "outs": [
+     {
+      "name": "hash-of-EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS",
+      "datum": {
+       "writer": "c04b24390f39b6ca846a7745d8997e848640abb1105d86340c698469",
+       "content": "{\"target\":\"EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS\",\"url\":\"http://65.21.253.212:5623/oobi/EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS/controller\",\"date\":\"2026-12-11T10:00:00.000000+00:00\"}"
+      },
+      "tokens": 1,
+      "paid": 2000000,
+      "atBoard": true
+     }
+    ]
+   },
+   "evidence": {
+    "txSigned": [
+     "c04b24390f39b6ca846a7745d8997e848640abb1105d86340c698469"
+    ]
+   },
+   "expect": {
+    "ok": true
+   }
+  },
+  {
+   "note": "A second tip pays nothing.",
+   "move": {
+    "kind": "mint",
+    "outs": [
+     {
+      "name": "hash-of-EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS",
+      "datum": {
+       "writer": "c04b24390f39b6ca846a7745d8997e848640abb1105d86340c698469",
+       "content": "{\"target\":\"EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS\",\"url\":\"http://65.21.253.212:5623/oobi/EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS/controller\",\"date\":\"2026-12-11T10:00:00.000000+00:00\"}"
+      },
+      "tokens": 1,
+      "paid": 0,
+      "atBoard": true
+     }
+    ]
+   },
+   "evidence": {
+    "txSigned": [
+     "c04b24390f39b6ca846a7745d8997e848640abb1105d86340c698469"
+    ]
+   },
+   "expect": {
+    "refused": "deposit not paid"
+   }
+  }
+ ],
+ "forks": [
+  {
+   "id": "more",
+   "title": "paying more than the deposit",
+   "at": 1,
+   "steps": [
+    {
+     "note": "The output pays exactly the deposit, no more.",
+     "move": {
+      "kind": "mint",
+      "outs": [
+       {
+        "name": "hash-of-EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS",
+        "datum": {
+         "writer": "c04b24390f39b6ca846a7745d8997e848640abb1105d86340c698469",
+         "content": "{\"target\":\"EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS\",\"url\":\"http://65.21.253.212:5623/oobi/EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS/controller\",\"date\":\"2026-12-11T10:00:00.000000+00:00\"}"
+        },
+        "tokens": 1,
+        "paid": 2000002,
+        "atBoard": true
+       }
+      ]
+     },
+     "evidence": {
+      "txSigned": [
+       "c04b24390f39b6ca846a7745d8997e848640abb1105d86340c698469"
+      ]
+     },
+     "expect": {
+      "refused": "deposit not paid"
+     }
+    }
+   ]
+  },
+  {
+   "id": "elsewhere",
+   "title": "an output away from the board address",
+   "at": 1,
+   "steps": [
+    {
+     "note": "The output is not at the board address: a hunter's one query would not find it.",
+     "move": {
+      "kind": "mint",
+      "outs": [
+       {
+        "name": "hash-of-EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS",
+        "datum": {
+         "writer": "c04b24390f39b6ca846a7745d8997e848640abb1105d86340c698469",
+         "content": "{\"target\":\"EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS\",\"url\":\"http://65.21.253.212:5623/oobi/EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS/controller\",\"date\":\"2026-12-11T10:00:00.000000+00:00\"}"
+        },
+        "tokens": 1,
+        "paid": 2000000,
+        "atBoard": false
+       }
+      ]
+     },
+     "evidence": {
+      "txSigned": [
+       "c04b24390f39b6ca846a7745d8997e848640abb1105d86340c698469"
+      ]
+     },
+     "expect": {
+      "refused": "output not at the board address"
+     }
+    }
+   ]
+  },
+  {
+   "id": "no-token",
+   "title": "an output without a board token",
+   "at": 1,
+   "steps": [
+    {
+     "note": "The output holds no board token.",
+     "move": {
+      "kind": "mint",
+      "outs": [
+       {
+        "name": "hash-of-EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS",
+        "datum": {
+         "writer": "c04b24390f39b6ca846a7745d8997e848640abb1105d86340c698469",
+         "content": "{\"target\":\"EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS\",\"url\":\"http://65.21.253.212:5623/oobi/EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS/controller\",\"date\":\"2026-12-11T10:00:00.000000+00:00\"}"
+        },
+        "tokens": 0,
+        "paid": 2000000,
+        "atBoard": true
+       }
+      ]
+     },
+     "evidence": {
+      "txSigned": [
+       "c04b24390f39b6ca846a7745d8997e848640abb1105d86340c698469"
+      ]
+     },
+     "expect": {
+      "refused": "the output does not hold exactly one board token"
+     }
+    }
+   ]
+  }
+ ],
+ "clauses": [
+  {
+   "id": "mint-without-the-deposit-is-refused.mint_without_the_deposit_refused",
+   "tie": {
+    "theorem": "mint_without_the_deposit_refused"
+   }
+  },
+  {
+   "id": "mint-without-the-deposit-is-refused.mint_off_the_board_address_refused",
+   "tie": {
+    "theorem": "mint_off_the_board_address_refused"
+   }
+  }
+ ],
+ "punchline": null
+}

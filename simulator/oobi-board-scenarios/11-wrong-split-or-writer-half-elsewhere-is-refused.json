@@ -1,29 +1,25 @@
 {
  "id": 11,
- "slug": "burn-by-someone-else-or-wrong-split-is-refused",
- "title": "A burn by someone else, or with the wrong split, is refused",
- "goal": "Only the writer key burns, and the split of the deposit is exact.",
+ "slug": "wrong-split-or-writer-half-elsewhere-is-refused",
+ "title": "A burn with the wrong split, or with the writer's half paid to another key, is refused",
+ "goal": "The split of the deposit is exact, and the writer's half must reach the writer key itself.",
  "switches": {
-  "deposit": 2000000,
-  "witnessRecords": false,
-  "prefixLength": 6
+  "deposit": 2000000
  },
  "evidence": {},
  "steps": [
   {
-   "note": "The Root mints its entry.",
+   "note": "The Root key posts its tip.",
    "move": {
     "kind": "mint",
     "outs": [
      {
-      "kind": "address",
-      "name": "EINmHd-01",
+      "name": "hash-of-EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS",
       "datum": {
-       "target": "EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS",
-       "oobi": "http://65.21.253.212:5623/oobi/EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS/controller",
        "writer": "c04b24390f39b6ca846a7745d8997e848640abb1105d86340c698469",
-       "date": "2026-12-11T10:00:00.000000+00:00"
+       "content": "{\"target\":\"EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS\",\"url\":\"http://65.21.253.212:5623/oobi/EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS/controller\",\"date\":\"2026-12-11T10:00:00.000000+00:00\"}"
       },
+      "tokens": 1,
       "paid": 2000000,
       "atBoard": true
      }
@@ -39,28 +35,7 @@
    }
   },
   {
-   "note": "A transaction signed by another key tries to burn: only the writer key may.",
-   "move": {
-    "kind": "burn",
-    "ref": 0,
-    "burn": {
-     "tokenBurned": true,
-     "donation": 1000000,
-     "toWriter": 1000000,
-     "destination": "c04b24390f39b6ca846a7745d8997e848640abb1105d86340c698469"
-    }
-   },
-   "evidence": {
-    "txSigned": [
-     "e356472f3c78b4bd1170ccb51984fb7ae2e7e096aa44336ba2ed755a"
-    ]
-   },
-   "expect": {
-    "refused": "the writer key did not sign"
-   }
-  },
-  {
-   "note": "The Root signs, but the treasury donation is nothing.",
+   "note": "The Root key signs, but the treasury donation is nothing.",
    "move": {
     "kind": "burn",
     "ref": 0,
@@ -81,7 +56,28 @@
    }
   },
   {
-   "note": "The Root signs and pays the right halves.",
+   "note": "The Root key signs and splits exactly, but the writer's half goes to another key.",
+   "move": {
+    "kind": "burn",
+    "ref": 0,
+    "burn": {
+     "tokenBurned": true,
+     "donation": 1000000,
+     "toWriter": 1000000,
+     "destination": "e356472f3c78b4bd1170ccb51984fb7ae2e7e096aa44336ba2ed755a"
+    }
+   },
+   "evidence": {
+    "txSigned": [
+     "c04b24390f39b6ca846a7745d8997e848640abb1105d86340c698469"
+    ]
+   },
+   "expect": {
+    "refused": "the writer's half is not paid to the writer key"
+   }
+  },
+  {
+   "note": "The Root key signs and pays the right halves to itself.",
    "move": {
     "kind": "burn",
     "ref": 0,
@@ -162,33 +158,27 @@
  ],
  "clauses": [
   {
-   "id": "burn-by-someone-else-or-wrong-split-is-refused.burn_by_someone_else_refused",
-   "tie": {
-    "theorem": "burn_by_someone_else_refused"
-   }
-  },
-  {
-   "id": "burn-by-someone-else-or-wrong-split-is-refused.burn_reads_only_the_transaction_signatures",
-   "tie": {
-    "theorem": "burn_reads_only_the_transaction_signatures"
-   }
-  },
-  {
-   "id": "burn-by-someone-else-or-wrong-split-is-refused.burn_with_the_donation_not_half_refused",
+   "id": "wrong-split-or-writer-half-elsewhere-is-refused.burn_with_the_donation_not_half_refused",
    "tie": {
     "theorem": "burn_with_the_donation_not_half_refused"
    }
   },
   {
-   "id": "burn-by-someone-else-or-wrong-split-is-refused.burn_that_keeps_the_token_refused",
+   "id": "wrong-split-or-writer-half-elsewhere-is-refused.burn_paying_the_writer_half_elsewhere_refused",
    "tie": {
-    "theorem": "burn_that_keeps_the_token_refused"
+    "theorem": "burn_paying_the_writer_half_elsewhere_refused"
    }
   },
   {
-   "id": "burn-by-someone-else-or-wrong-split-is-refused.burn_paying_the_writer_other_than_half_refused",
+   "id": "wrong-split-or-writer-half-elsewhere-is-refused.burn_paying_the_writer_other_than_half_refused",
    "tie": {
     "theorem": "burn_paying_the_writer_other_than_half_refused"
+   }
+  },
+  {
+   "id": "wrong-split-or-writer-half-elsewhere-is-refused.burn_that_keeps_the_token_refused",
+   "tie": {
+    "theorem": "burn_that_keeps_the_token_refused"
    }
   }
  ],

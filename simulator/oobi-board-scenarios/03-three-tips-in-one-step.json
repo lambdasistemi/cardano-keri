@@ -1,0 +1,124 @@
+{
+ "id": 3,
+ "slug": "three-tips-in-one-step",
+ "title": "A writer posts three tips in one step",
+ "goal": "One transaction posts three tips. The step is all or nothing, and each entry gets its own identity.",
+ "switches": {
+  "deposit": 2000000
+ },
+ "evidence": {},
+ "steps": [
+  {
+   "note": "Three outputs, three targets, one step, one signature.",
+   "move": {
+    "kind": "mint",
+    "outs": [
+     {
+      "name": "hash-of-EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS",
+      "datum": {
+       "writer": "aa54f2d40b1032b5cc9b9891e1b110489aa490fee444f17a848ce327",
+       "content": "{\"target\":\"EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS\",\"url\":\"http://65.21.253.212:5623/oobi/EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS/controller\",\"date\":\"2026-12-11T10:00:00.000000+00:00\"}"
+      },
+      "tokens": 1,
+      "paid": 2000000,
+      "atBoard": true
+     },
+     {
+      "name": "hash-of-EGpdFYdBkhbMBqTkUGaYeHmu0cX0EgxohGXwY6uLa2d2",
+      "datum": {
+       "writer": "aa54f2d40b1032b5cc9b9891e1b110489aa490fee444f17a848ce327",
+       "content": "{\"target\":\"EGpdFYdBkhbMBqTkUGaYeHmu0cX0EgxohGXwY6uLa2d2\",\"url\":\"https://keria.dev.idw-sandboxes.cf-deployments.org/oobi/EGpdFYdBkhbMBqTkUGaYeHmu0cX0EgxohGXwY6uLa2d2\",\"date\":\"2026-12-11T10:00:00.000000+00:00\"}"
+      },
+      "tokens": 1,
+      "paid": 2000000,
+      "atBoard": true
+     },
+     {
+      "name": "hash-of-EFMPf5HdMA3Wd09_Rq3hNjgRFw1XKhHeuIW6Noqhszd3",
+      "datum": {
+       "writer": "aa54f2d40b1032b5cc9b9891e1b110489aa490fee444f17a848ce327",
+       "content": "{\"target\":\"EFMPf5HdMA3Wd09_Rq3hNjgRFw1XKhHeuIW6Noqhszd3\",\"url\":\"https://keria.dev.idw-sandboxes.cf-deployments.org/oobi/EGpdFYdBkhbMBqTkUGaYeHmu0cX0EgxohGXwY6uLa2d2\",\"date\":\"2026-12-11T10:00:00.000000+00:00\"}"
+      },
+      "tokens": 1,
+      "paid": 2000000,
+      "atBoard": true
+     }
+    ]
+   },
+   "evidence": {
+    "txSigned": [
+     "aa54f2d40b1032b5cc9b9891e1b110489aa490fee444f17a848ce327"
+    ]
+   },
+   "expect": {
+    "ok": true
+   }
+  }
+ ],
+ "forks": [
+  {
+   "id": "one-bad",
+   "title": "one output holds two board tokens",
+   "at": 0,
+   "steps": [
+    {
+     "note": "One output holds two board tokens: nothing is posted.",
+     "move": {
+      "kind": "mint",
+      "outs": [
+       {
+        "name": "hash-of-EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS",
+        "datum": {
+         "writer": "aa54f2d40b1032b5cc9b9891e1b110489aa490fee444f17a848ce327",
+         "content": "{\"target\":\"EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS\",\"url\":\"http://65.21.253.212:5623/oobi/EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS/controller\",\"date\":\"2026-12-11T10:00:00.000000+00:00\"}"
+        },
+        "tokens": 1,
+        "paid": 2000000,
+        "atBoard": true
+       },
+       {
+        "name": "hash-of-EGpdFYdBkhbMBqTkUGaYeHmu0cX0EgxohGXwY6uLa2d2",
+        "datum": {
+         "writer": "aa54f2d40b1032b5cc9b9891e1b110489aa490fee444f17a848ce327",
+         "content": "{\"target\":\"EGpdFYdBkhbMBqTkUGaYeHmu0cX0EgxohGXwY6uLa2d2\",\"url\":\"https://keria.dev.idw-sandboxes.cf-deployments.org/oobi/EGpdFYdBkhbMBqTkUGaYeHmu0cX0EgxohGXwY6uLa2d2\",\"date\":\"2026-12-11T10:00:00.000000+00:00\"}"
+        },
+        "tokens": 2,
+        "paid": 2000000,
+        "atBoard": true
+       }
+      ]
+     },
+     "evidence": {
+      "txSigned": [
+       "aa54f2d40b1032b5cc9b9891e1b110489aa490fee444f17a848ce327"
+      ]
+     },
+     "expect": {
+      "refused": "the output does not hold exactly one board token"
+     }
+    }
+   ]
+  }
+ ],
+ "clauses": [
+  {
+   "id": "three-tips-in-one-step.mint_adds_exactly_its_outputs",
+   "tie": {
+    "theorem": "mint_adds_exactly_its_outputs"
+   }
+  },
+  {
+   "id": "three-tips-in-one-step.mint_is_all_or_nothing",
+   "tie": {
+    "theorem": "mint_is_all_or_nothing"
+   }
+  },
+  {
+   "id": "three-tips-in-one-step.mint_with_not_exactly_one_token_refused",
+   "tie": {
+    "theorem": "mint_with_not_exactly_one_token_refused"
+   }
+  }
+ ],
+ "punchline": null
+}

@@ -1,0 +1,84 @@
+{
+ "id": 13,
+ "slug": "a-witness-is-listed-with-an-ordinary-tip",
+ "title": "A witness is listed with an ordinary tip",
+ "goal": "There is no special kind for a witness: a tip whose target is the witness's identifier lists where it is served.",
+ "switches": {
+  "deposit": 2000000
+ },
+ "evidence": {},
+ "steps": [
+  {
+   "note": "A wallet key posts a tip whose target is the witness's identifier.",
+   "move": {
+    "kind": "mint",
+    "outs": [
+     {
+      "name": "hash-of-BBilc4-L3tFUnfM_wJr4S4OJanAv_VmF_dJNN6vkf2Ha",
+      "datum": {
+       "writer": "5aeca8699ad8217583f25a0c4c77b5668412ef064f5ce43368058f3a",
+       "content": "{\"target\":\"BBilc4-L3tFUnfM_wJr4S4OJanAv_VmF_dJNN6vkf2Ha\",\"url\":\"http://witnesses:5642/oobi/BBilc4-L3tFUnfM_wJr4S4OJanAv_VmF_dJNN6vkf2Ha/controller\",\"date\":\"2026-12-11T10:00:00.000000+00:00\"}"
+      },
+      "tokens": 1,
+      "paid": 2000000,
+      "atBoard": true
+     }
+    ]
+   },
+   "evidence": {
+    "txSigned": [
+     "5aeca8699ad8217583f25a0c4c77b5668412ef064f5ce43368058f3a"
+    ]
+   },
+   "expect": {
+    "ok": true
+   }
+  }
+ ],
+ "forks": [
+  {
+   "id": "unsigned",
+   "title": "the transaction is not signed",
+   "at": 0,
+   "steps": [
+    {
+     "note": "Without the writer key's signature the tip is refused, like any other.",
+     "move": {
+      "kind": "mint",
+      "outs": [
+       {
+        "name": "hash-of-BBilc4-L3tFUnfM_wJr4S4OJanAv_VmF_dJNN6vkf2Ha",
+        "datum": {
+         "writer": "5aeca8699ad8217583f25a0c4c77b5668412ef064f5ce43368058f3a",
+         "content": "{\"target\":\"BBilc4-L3tFUnfM_wJr4S4OJanAv_VmF_dJNN6vkf2Ha\",\"url\":\"http://witnesses:5642/oobi/BBilc4-L3tFUnfM_wJr4S4OJanAv_VmF_dJNN6vkf2Ha/controller\",\"date\":\"2026-12-11T10:00:00.000000+00:00\"}"
+        },
+        "tokens": 1,
+        "paid": 2000000,
+        "atBoard": true
+       }
+      ]
+     },
+     "evidence": {},
+     "expect": {
+      "refused": "the writer key did not sign"
+     }
+    }
+   ]
+  }
+ ],
+ "clauses": [
+  {
+   "id": "a-witness-is-listed-with-an-ordinary-tip.mint_accepted_exactly_when_every_output_is_valid",
+   "tie": {
+    "theorem": "mint_accepted_exactly_when_every_output_is_valid"
+   }
+  },
+  {
+   "id": "a-witness-is-listed-with-an-ordinary-tip.output_is_valid_exactly_when_every_check_holds",
+   "tie": {
+    "theorem": "output_is_valid_exactly_when_every_check_holds"
+   }
+  }
+ ],
+ "punchline": null
+}

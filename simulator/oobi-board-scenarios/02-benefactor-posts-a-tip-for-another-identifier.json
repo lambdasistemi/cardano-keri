@@ -1,0 +1,88 @@
+{
+ "id": 2,
+ "slug": "benefactor-posts-a-tip-for-another-identifier",
+ "title": "A benefactor posts a tip for another identifier",
+ "goal": "A wallet key posts a witness URL for the GLEIF Root. The tip is the wallet key's; nothing ties the key to the Root, and the board asks nothing about it.",
+ "switches": {
+  "deposit": 2000000
+ },
+ "evidence": {},
+ "steps": [
+  {
+   "note": "The wallet key posts a tip about the GLEIF Root with a witness URL and signs the transaction.",
+   "move": {
+    "kind": "mint",
+    "outs": [
+     {
+      "name": "hash-of-EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS",
+      "datum": {
+       "writer": "5aeca8699ad8217583f25a0c4c77b5668412ef064f5ce43368058f3a",
+       "content": "{\"target\":\"EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS\",\"url\":\"http://102.37.159.99:5623/oobi/EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS/witness\",\"date\":\"2026-12-11T10:00:00.000000+00:00\"}"
+      },
+      "tokens": 1,
+      "paid": 2000000,
+      "atBoard": true
+     }
+    ]
+   },
+   "evidence": {
+    "txSigned": [
+     "5aeca8699ad8217583f25a0c4c77b5668412ef064f5ce43368058f3a"
+    ]
+   },
+   "expect": {
+    "ok": true
+   }
+  }
+ ],
+ "forks": [
+  {
+   "id": "another-key",
+   "title": "another key signs",
+   "at": 0,
+   "steps": [
+    {
+     "note": "A different key signs the transaction: the writer key named in the datum did not.",
+     "move": {
+      "kind": "mint",
+      "outs": [
+       {
+        "name": "hash-of-EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS",
+        "datum": {
+         "writer": "5aeca8699ad8217583f25a0c4c77b5668412ef064f5ce43368058f3a",
+         "content": "{\"target\":\"EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS\",\"url\":\"http://102.37.159.99:5623/oobi/EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS/witness\",\"date\":\"2026-12-11T10:00:00.000000+00:00\"}"
+        },
+        "tokens": 1,
+        "paid": 2000000,
+        "atBoard": true
+       }
+      ]
+     },
+     "evidence": {
+      "txSigned": [
+       "e356472f3c78b4bd1170ccb51984fb7ae2e7e096aa44336ba2ed755a"
+      ]
+     },
+     "expect": {
+      "refused": "the writer key did not sign"
+     }
+    }
+   ]
+  }
+ ],
+ "clauses": [
+  {
+   "id": "benefactor-posts-a-tip-for-another-identifier.mint_accepted_exactly_when_every_output_is_valid",
+   "tie": {
+    "theorem": "mint_accepted_exactly_when_every_output_is_valid"
+   }
+  },
+  {
+   "id": "benefactor-posts-a-tip-for-another-identifier.mint_not_signed_by_the_writer_key_refused",
+   "tie": {
+    "theorem": "mint_not_signed_by_the_writer_key_refused"
+   }
+  }
+ ],
+ "punchline": null
+}

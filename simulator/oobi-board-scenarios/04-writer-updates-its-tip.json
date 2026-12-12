@@ -1,0 +1,150 @@
+{
+ "id": 4,
+ "slug": "writer-updates-its-tip",
+ "title": "The writer updates its tip with a new URL and date",
+ "goal": "The entry is replaced in place by new content; its identity, token, writer key and deposit do not change.",
+ "switches": {
+  "deposit": 2000000
+ },
+ "evidence": {},
+ "steps": [
+  {
+   "note": "The Root key posts its tip.",
+   "move": {
+    "kind": "mint",
+    "outs": [
+     {
+      "name": "hash-of-EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS",
+      "datum": {
+       "writer": "c04b24390f39b6ca846a7745d8997e848640abb1105d86340c698469",
+       "content": "{\"target\":\"EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS\",\"url\":\"http://65.21.253.212:5623/oobi/EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS/controller\",\"date\":\"2026-12-11T10:00:00.000000+00:00\"}"
+      },
+      "tokens": 1,
+      "paid": 2000000,
+      "atBoard": true
+     }
+    ]
+   },
+   "evidence": {
+    "txSigned": [
+     "c04b24390f39b6ca846a7745d8997e848640abb1105d86340c698469"
+    ]
+   },
+   "expect": {
+    "ok": true
+   }
+  },
+  {
+   "note": "The Root replaces its URL with a witness URL, a day later.",
+   "move": {
+    "kind": "update",
+    "ref": 0,
+    "out": {
+     "name": "hash-of-EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS",
+     "datum": {
+      "writer": "c04b24390f39b6ca846a7745d8997e848640abb1105d86340c698469",
+      "content": "{\"target\":\"EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS\",\"url\":\"http://102.37.159.99:5623/oobi/EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS/witness\",\"date\":\"2026-12-12T09:00:00.000000+00:00\"}"
+     },
+     "tokens": 1,
+     "paid": 2000000,
+     "atBoard": true
+    }
+   },
+   "evidence": {
+    "txSigned": [
+     "c04b24390f39b6ca846a7745d8997e848640abb1105d86340c698469"
+    ]
+   },
+   "expect": {
+    "ok": true
+   }
+  }
+ ],
+ "forks": [
+  {
+   "id": "free-text",
+   "title": "any new content",
+   "at": 1,
+   "steps": [
+    {
+     "note": "New content that is no OOBI at all is replaced just the same: the board does not read it.",
+     "move": {
+      "kind": "update",
+      "ref": 0,
+      "out": {
+       "name": "hash-of-EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS",
+       "datum": {
+        "writer": "c04b24390f39b6ca846a7745d8997e848640abb1105d86340c698469",
+        "content": "free text"
+       },
+       "tokens": 1,
+       "paid": 2000000,
+       "atBoard": true
+      }
+     },
+     "evidence": {
+      "txSigned": [
+       "c04b24390f39b6ca846a7745d8997e848640abb1105d86340c698469"
+      ]
+     },
+     "expect": {
+      "ok": true
+     }
+    }
+   ]
+  },
+  {
+   "id": "missing",
+   "title": "an entry that is not there",
+   "at": 1,
+   "steps": [
+    {
+     "note": "Entry nine does not exist: there is nothing to replace.",
+     "move": {
+      "kind": "update",
+      "ref": 9,
+      "out": {
+       "name": "hash-of-EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS",
+       "datum": {
+        "writer": "c04b24390f39b6ca846a7745d8997e848640abb1105d86340c698469",
+        "content": "{\"target\":\"EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS\",\"url\":\"http://102.37.159.99:5623/oobi/EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS/witness\",\"date\":\"2026-12-12T09:00:00.000000+00:00\"}"
+       },
+       "tokens": 1,
+       "paid": 2000000,
+       "atBoard": true
+      }
+     },
+     "evidence": {
+      "txSigned": [
+       "c04b24390f39b6ca846a7745d8997e848640abb1105d86340c698469"
+      ]
+     },
+     "expect": {
+      "refused": "no such entry"
+     }
+    }
+   ]
+  }
+ ],
+ "clauses": [
+  {
+   "id": "writer-updates-its-tip.update_with_any_new_content_replaces",
+   "tie": {
+    "theorem": "update_with_any_new_content_replaces"
+   }
+  },
+  {
+   "id": "writer-updates-its-tip.accepted_update_keeps_what_is_fixed",
+   "tie": {
+    "theorem": "accepted_update_keeps_what_is_fixed"
+   }
+  },
+  {
+   "id": "writer-updates-its-tip.update_of_a_missing_entry_refused",
+   "tie": {
+    "theorem": "update_of_a_missing_entry_refused"
+   }
+  }
+ ],
+ "punchline": null
+}

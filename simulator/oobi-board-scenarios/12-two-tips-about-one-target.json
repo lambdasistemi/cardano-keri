@@ -1,0 +1,125 @@
+{
+ "id": 12,
+ "slug": "two-tips-about-one-target",
+ "title": "Two tips about one target live side by side",
+ "goal": "The board does not keep one entry per target: each tip is its own output, two units of one asset, updated and burned on its own.",
+ "switches": {
+  "deposit": 2000000
+ },
+ "evidence": {},
+ "steps": [
+  {
+   "note": "The Root key and the wallet key each post a tip about the Root, under one token name.",
+   "move": {
+    "kind": "mint",
+    "outs": [
+     {
+      "name": "hash-of-EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS",
+      "datum": {
+       "writer": "c04b24390f39b6ca846a7745d8997e848640abb1105d86340c698469",
+       "content": "{\"target\":\"EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS\",\"url\":\"http://65.21.253.212:5623/oobi/EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS/controller\",\"date\":\"2026-12-11T10:00:00.000000+00:00\"}"
+      },
+      "tokens": 1,
+      "paid": 2000000,
+      "atBoard": true
+     },
+     {
+      "name": "hash-of-EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS",
+      "datum": {
+       "writer": "5aeca8699ad8217583f25a0c4c77b5668412ef064f5ce43368058f3a",
+       "content": "{\"target\":\"EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS\",\"url\":\"http://102.37.159.99:5623/oobi/EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS/witness\",\"date\":\"2026-12-11T10:00:00.000000+00:00\"}"
+      },
+      "tokens": 1,
+      "paid": 2000000,
+      "atBoard": true
+     }
+    ]
+   },
+   "evidence": {
+    "txSigned": [
+     "c04b24390f39b6ca846a7745d8997e848640abb1105d86340c698469",
+     "5aeca8699ad8217583f25a0c4c77b5668412ef064f5ce43368058f3a"
+    ]
+   },
+   "expect": {
+    "ok": true
+   }
+  },
+  {
+   "note": "The first tip is updated; the second is left as it was.",
+   "move": {
+    "kind": "update",
+    "ref": 0,
+    "out": {
+     "name": "hash-of-EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS",
+     "datum": {
+      "writer": "c04b24390f39b6ca846a7745d8997e848640abb1105d86340c698469",
+      "content": "{\"target\":\"EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS\",\"url\":\"http://102.37.159.99:5623/oobi/EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS/witness\",\"date\":\"2026-12-12T09:00:00.000000+00:00\"}"
+     },
+     "tokens": 1,
+     "paid": 2000000,
+     "atBoard": true
+    }
+   },
+   "evidence": {
+    "txSigned": [
+     "c04b24390f39b6ca846a7745d8997e848640abb1105d86340c698469"
+    ]
+   },
+   "expect": {
+    "ok": true
+   }
+  }
+ ],
+ "forks": [
+  {
+   "id": "burn-second",
+   "title": "burn the second tip",
+   "at": 2,
+   "steps": [
+    {
+     "note": "The second tip is burned by its own writer key; the first stays.",
+     "move": {
+      "kind": "burn",
+      "ref": 1,
+      "burn": {
+       "tokenBurned": true,
+       "donation": 1000000,
+       "toWriter": 1000000,
+       "destination": "5aeca8699ad8217583f25a0c4c77b5668412ef064f5ce43368058f3a"
+      }
+     },
+     "evidence": {
+      "txSigned": [
+       "5aeca8699ad8217583f25a0c4c77b5668412ef064f5ce43368058f3a"
+      ]
+     },
+     "expect": {
+      "ok": true
+     }
+    }
+   ]
+  }
+ ],
+ "clauses": [
+  {
+   "id": "two-tips-about-one-target.two_tips_for_one_target_live_side_by_side",
+   "tie": {
+    "theorem": "two_tips_for_one_target_live_side_by_side"
+   }
+  },
+  {
+   "id": "two-tips-about-one-target.other_entries_untouched",
+   "tie": {
+    "theorem": "other_entries_untouched"
+   }
+  },
+  {
+   "id": "two-tips-about-one-target.existing_token_name_does_not_prevent_a_mint",
+   "tie": {
+    "theorem": "existing_token_name_does_not_prevent_a_mint"
+   }
+  }
+ ],
+ "punchline": null
+}

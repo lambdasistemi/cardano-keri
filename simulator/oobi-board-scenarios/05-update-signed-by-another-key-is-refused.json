@@ -1,0 +1,102 @@
+{
+ "id": 5,
+ "slug": "update-signed-by-another-key-is-refused",
+ "title": "An update signed by another key is refused",
+ "goal": "The Root's tip can be changed only by the key it names as writer. The issuer's key cannot sign for it.",
+ "switches": {
+  "deposit": 2000000
+ },
+ "evidence": {},
+ "steps": [
+  {
+   "note": "The Root key posts its tip.",
+   "move": {
+    "kind": "mint",
+    "outs": [
+     {
+      "name": "hash-of-EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS",
+      "datum": {
+       "writer": "c04b24390f39b6ca846a7745d8997e848640abb1105d86340c698469",
+       "content": "{\"target\":\"EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS\",\"url\":\"http://65.21.253.212:5623/oobi/EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS/controller\",\"date\":\"2026-12-11T10:00:00.000000+00:00\"}"
+      },
+      "tokens": 1,
+      "paid": 2000000,
+      "atBoard": true
+     }
+    ]
+   },
+   "evidence": {
+    "txSigned": [
+     "c04b24390f39b6ca846a7745d8997e848640abb1105d86340c698469"
+    ]
+   },
+   "expect": {
+    "ok": true
+   }
+  },
+  {
+   "note": "The issuer's key signs an update that still names the Root's key as writer: the transaction does not carry the writer key's signature.",
+   "move": {
+    "kind": "update",
+    "ref": 0,
+    "out": {
+     "name": "hash-of-EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS",
+     "datum": {
+      "writer": "c04b24390f39b6ca846a7745d8997e848640abb1105d86340c698469",
+      "content": "{\"target\":\"EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS\",\"url\":\"http://102.37.159.99:5623/oobi/EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS/witness\",\"date\":\"2026-12-12T09:00:00.000000+00:00\"}"
+     },
+     "tokens": 1,
+     "paid": 2000000,
+     "atBoard": true
+    }
+   },
+   "evidence": {
+    "txSigned": [
+     "abe5dff8e38d51688a1c9783fa48da28f4b457d2f080f7f7ebffd68f"
+    ]
+   },
+   "expect": {
+    "refused": "the writer key did not sign"
+   }
+  }
+ ],
+ "forks": [
+  {
+   "id": "unsigned",
+   "title": "no signature at all",
+   "at": 1,
+   "steps": [
+    {
+     "note": "No signature: refused for the same reason.",
+     "move": {
+      "kind": "update",
+      "ref": 0,
+      "out": {
+       "name": "hash-of-EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS",
+       "datum": {
+        "writer": "c04b24390f39b6ca846a7745d8997e848640abb1105d86340c698469",
+        "content": "{\"target\":\"EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS\",\"url\":\"http://102.37.159.99:5623/oobi/EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS/witness\",\"date\":\"2026-12-12T09:00:00.000000+00:00\"}"
+       },
+       "tokens": 1,
+       "paid": 2000000,
+       "atBoard": true
+      }
+     },
+     "evidence": {},
+     "expect": {
+      "refused": "the writer key did not sign"
+     }
+    }
+   ]
+  }
+ ],
+ "clauses": [
+  {
+   "id": "update-signed-by-another-key-is-refused.update_signed_by_another_key_refused",
+   "tie": {
+    "theorem": "update_signed_by_another_key_refused"
+   }
+  }
+ ],
+ "punchline": null
+}

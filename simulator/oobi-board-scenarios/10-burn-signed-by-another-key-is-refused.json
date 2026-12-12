@@ -1,0 +1,94 @@
+{
+ "id": 10,
+ "slug": "burn-signed-by-another-key-is-refused",
+ "title": "A burn signed by another key is refused",
+ "goal": "Only the writer key burns a tip.",
+ "switches": {
+  "deposit": 2000000
+ },
+ "evidence": {},
+ "steps": [
+  {
+   "note": "The Root key posts its tip.",
+   "move": {
+    "kind": "mint",
+    "outs": [
+     {
+      "name": "hash-of-EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS",
+      "datum": {
+       "writer": "c04b24390f39b6ca846a7745d8997e848640abb1105d86340c698469",
+       "content": "{\"target\":\"EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS\",\"url\":\"http://65.21.253.212:5623/oobi/EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS/controller\",\"date\":\"2026-12-11T10:00:00.000000+00:00\"}"
+      },
+      "tokens": 1,
+      "paid": 2000000,
+      "atBoard": true
+     }
+    ]
+   },
+   "evidence": {
+    "txSigned": [
+     "c04b24390f39b6ca846a7745d8997e848640abb1105d86340c698469"
+    ]
+   },
+   "expect": {
+    "ok": true
+   }
+  },
+  {
+   "note": "A transaction signed by another key tries to burn it, with the right split: refused.",
+   "move": {
+    "kind": "burn",
+    "ref": 0,
+    "burn": {
+     "tokenBurned": true,
+     "donation": 1000000,
+     "toWriter": 1000000,
+     "destination": "c04b24390f39b6ca846a7745d8997e848640abb1105d86340c698469"
+    }
+   },
+   "evidence": {
+    "txSigned": [
+     "e356472f3c78b4bd1170ccb51984fb7ae2e7e096aa44336ba2ed755a"
+    ]
+   },
+   "expect": {
+    "refused": "the writer key did not sign"
+   }
+  }
+ ],
+ "forks": [
+  {
+   "id": "unsigned",
+   "title": "no signature at all",
+   "at": 1,
+   "steps": [
+    {
+     "note": "No signature: refused for the same reason.",
+     "move": {
+      "kind": "burn",
+      "ref": 0,
+      "burn": {
+       "tokenBurned": true,
+       "donation": 1000000,
+       "toWriter": 1000000,
+       "destination": "c04b24390f39b6ca846a7745d8997e848640abb1105d86340c698469"
+      }
+     },
+     "evidence": {},
+     "expect": {
+      "refused": "the writer key did not sign"
+     }
+    }
+   ]
+  }
+ ],
+ "clauses": [
+  {
+   "id": "burn-signed-by-another-key-is-refused.burn_by_someone_else_refused",
+   "tie": {
+    "theorem": "burn_by_someone_else_refused"
+   }
+  }
+ ],
+ "punchline": null
+}

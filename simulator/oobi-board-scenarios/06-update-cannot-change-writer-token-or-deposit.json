@@ -1,0 +1,138 @@
+{
+ "id": 6,
+ "slug": "update-cannot-change-writer-token-or-deposit",
+ "title": "An update that changes the writer key, the token or the deposit is refused",
+ "goal": "The writer key and the token of an entry are fixed for its life, and so is its deposit.",
+ "switches": {
+  "deposit": 2000000
+ },
+ "evidence": {},
+ "steps": [
+  {
+   "note": "The Root key posts its tip.",
+   "move": {
+    "kind": "mint",
+    "outs": [
+     {
+      "name": "hash-of-EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS",
+      "datum": {
+       "writer": "c04b24390f39b6ca846a7745d8997e848640abb1105d86340c698469",
+       "content": "{\"target\":\"EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS\",\"url\":\"http://65.21.253.212:5623/oobi/EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS/controller\",\"date\":\"2026-12-11T10:00:00.000000+00:00\"}"
+      },
+      "tokens": 1,
+      "paid": 2000000,
+      "atBoard": true
+     }
+    ]
+   },
+   "evidence": {
+    "txSigned": [
+     "c04b24390f39b6ca846a7745d8997e848640abb1105d86340c698469"
+    ]
+   },
+   "expect": {
+    "ok": true
+   }
+  },
+  {
+   "note": "The recreated output carries another token name: refused.",
+   "move": {
+    "kind": "update",
+    "ref": 0,
+    "out": {
+     "name": "hash-of-EGpdFYdBkhbMBqTkUGaYeHmu0cX0EgxohGXwY6uLa2d2",
+     "datum": {
+      "writer": "c04b24390f39b6ca846a7745d8997e848640abb1105d86340c698469",
+      "content": "{\"target\":\"EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS\",\"url\":\"http://65.21.253.212:5623/oobi/EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS/controller\",\"date\":\"2026-12-11T10:00:00.000000+00:00\"}"
+     },
+     "tokens": 1,
+     "paid": 2000000,
+     "atBoard": true
+    }
+   },
+   "evidence": {
+    "txSigned": [
+     "c04b24390f39b6ca846a7745d8997e848640abb1105d86340c698469"
+    ]
+   },
+   "expect": {
+    "refused": "token changed"
+   }
+  }
+ ],
+ "forks": [
+  {
+   "id": "writer",
+   "title": "the writer key changes",
+   "at": 1,
+   "steps": [
+    {
+     "note": "The datum names another writer key: the entry cannot be handed over.",
+     "move": {
+      "kind": "update",
+      "ref": 0,
+      "out": {
+       "name": "hash-of-EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS",
+       "datum": {
+        "writer": "aa54f2d40b1032b5cc9b9891e1b110489aa490fee444f17a848ce327",
+        "content": "{\"target\":\"EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS\",\"url\":\"http://65.21.253.212:5623/oobi/EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS/controller\",\"date\":\"2026-12-11T10:00:00.000000+00:00\"}"
+       },
+       "tokens": 1,
+       "paid": 2000000,
+       "atBoard": true
+      }
+     },
+     "evidence": {
+      "txSigned": [
+       "c04b24390f39b6ca846a7745d8997e848640abb1105d86340c698469"
+      ]
+     },
+     "expect": {
+      "refused": "writer changed"
+     }
+    }
+   ]
+  },
+  {
+   "id": "deposit",
+   "title": "the deposit changes",
+   "at": 1,
+   "steps": [
+    {
+     "note": "The recreated output holds more than the deposit: refused.",
+     "move": {
+      "kind": "update",
+      "ref": 0,
+      "out": {
+       "name": "hash-of-EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS",
+       "datum": {
+        "writer": "c04b24390f39b6ca846a7745d8997e848640abb1105d86340c698469",
+        "content": "{\"target\":\"EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS\",\"url\":\"http://65.21.253.212:5623/oobi/EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS/controller\",\"date\":\"2026-12-11T10:00:00.000000+00:00\"}"
+       },
+       "tokens": 1,
+       "paid": 2000002,
+       "atBoard": true
+      }
+     },
+     "evidence": {
+      "txSigned": [
+       "c04b24390f39b6ca846a7745d8997e848640abb1105d86340c698469"
+      ]
+     },
+     "expect": {
+      "refused": "deposit changed"
+     }
+    }
+   ]
+  }
+ ],
+ "clauses": [
+  {
+   "id": "update-cannot-change-writer-token-or-deposit.update_cannot_change_token_writer_or_deposit",
+   "tie": {
+    "theorem": "update_cannot_change_token_writer_or_deposit"
+   }
+  }
+ ],
+ "punchline": null
+}

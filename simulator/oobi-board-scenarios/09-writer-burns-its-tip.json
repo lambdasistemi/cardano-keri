@@ -1,0 +1,110 @@
+{
+ "id": 9,
+ "slug": "writer-burns-its-tip",
+ "title": "The writer burns its tip",
+ "goal": "Half of the deposit is paid to the writer key and half goes to the treasury as the transaction's donation.",
+ "switches": {
+  "deposit": 2000000
+ },
+ "evidence": {},
+ "steps": [
+  {
+   "note": "The Root key posts its tip.",
+   "move": {
+    "kind": "mint",
+    "outs": [
+     {
+      "name": "hash-of-EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS",
+      "datum": {
+       "writer": "c04b24390f39b6ca846a7745d8997e848640abb1105d86340c698469",
+       "content": "{\"target\":\"EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS\",\"url\":\"http://65.21.253.212:5623/oobi/EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS/controller\",\"date\":\"2026-12-11T10:00:00.000000+00:00\"}"
+      },
+      "tokens": 1,
+      "paid": 2000000,
+      "atBoard": true
+     }
+    ]
+   },
+   "evidence": {
+    "txSigned": [
+     "c04b24390f39b6ca846a7745d8997e848640abb1105d86340c698469"
+    ]
+   },
+   "expect": {
+    "ok": true
+   }
+  },
+  {
+   "note": "The Root key burns it: the token is burned, one million lovelace is donated, one million is paid to the Root key.",
+   "move": {
+    "kind": "burn",
+    "ref": 0,
+    "burn": {
+     "tokenBurned": true,
+     "donation": 1000000,
+     "toWriter": 1000000,
+     "destination": "c04b24390f39b6ca846a7745d8997e848640abb1105d86340c698469"
+    }
+   },
+   "evidence": {
+    "txSigned": [
+     "c04b24390f39b6ca846a7745d8997e848640abb1105d86340c698469"
+    ]
+   },
+   "expect": {
+    "ok": true
+   }
+  }
+ ],
+ "forks": [
+  {
+   "id": "missing",
+   "title": "an entry that is not there",
+   "at": 1,
+   "steps": [
+    {
+     "note": "Entry nine does not exist: there is nothing to burn.",
+     "move": {
+      "kind": "burn",
+      "ref": 9,
+      "burn": {
+       "tokenBurned": true,
+       "donation": 1000000,
+       "toWriter": 1000000,
+       "destination": "c04b24390f39b6ca846a7745d8997e848640abb1105d86340c698469"
+      }
+     },
+     "evidence": {
+      "txSigned": [
+       "c04b24390f39b6ca846a7745d8997e848640abb1105d86340c698469"
+      ]
+     },
+     "expect": {
+      "refused": "no such entry"
+     }
+    }
+   ]
+  }
+ ],
+ "clauses": [
+  {
+   "id": "writer-burns-its-tip.burn_splits_the_deposit_in_half",
+   "tie": {
+    "theorem": "burn_splits_the_deposit_in_half"
+   }
+  },
+  {
+   "id": "writer-burns-its-tip.burned_entry_is_gone",
+   "tie": {
+    "theorem": "burned_entry_is_gone"
+   }
+  },
+  {
+   "id": "writer-burns-its-tip.burn_of_a_missing_entry_refused",
+   "tie": {
+    "theorem": "burn_of_a_missing_entry_refused"
+   }
+  }
+ ],
+ "punchline": null
+}

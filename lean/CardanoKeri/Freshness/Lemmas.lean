@@ -2028,4 +2028,208 @@ theorem oldest_eq_first {r : Reply} {rest : List Reply} (h : ∀ x ∈ rest, r.d
   · exact Nat.le_refl _
   · exact h x hx
 
+
+/-- An event of the next log was in the log before, with the same instant, or is the one appended now. -/
+theorem kel_step_back {s s' : State} {a : Action} (h : step s a = .ok s') {j : Nat} {e' : Event}
+    (h1 : s'.kel[j]? = some e') :
+    (∃ e, s.kel[j]? = some e ∧ e.madeAt = e'.madeAt) ∨
+      (j = s.kel.length ∧ s'.kel.length = s.kel.length + 1 ∧ e'.madeAt = s.now + 1 ∧ s'.now = s.now + 1) := by
+  rcases step_kel_cases h with ⟨hk, -, -⟩ | ⟨said, body, rs, hk, -, hn⟩ | ⟨i, e, ws, he, hk, -, -⟩
+  · rw [hk] at h1; exact Or.inl ⟨e', h1, rfl⟩
+  · rw [hk] at h1
+    rcases Nat.lt_or_ge j s.kel.length with hj | hj
+    · rw [List.getElem?_append_left hj] at h1; exact Or.inl ⟨e', h1, rfl⟩
+    · have hl := lt_of_getElem?_some h1
+      simp only [List.length_append, List.length_singleton] at hl
+      have : j = s.kel.length := by nomega
+      subst this
+      simp only [List.getElem?_append_right (Nat.le_refl _), Nat.sub_self, List.getElem?_cons_zero,
+        Option.some.injEq] at h1
+      subst h1; exact Or.inr ⟨rfl, by rw [hk]; simp, rfl, hn⟩
+  · rw [hk] at h1
+    by_cases hij : i = j
+    · subst hij
+      simp only [List.getElem?_set_self (lt_of_getElem?_some he), Option.some.injEq] at h1
+      subst h1; exact Or.inl ⟨e, he, rfl⟩
+    · rw [List.getElem?_set_ne hij] at h1; exact Or.inl ⟨e', h1, rfl⟩
+
+structure TimeInv (s : State) : Prop where
+  mono : ∀ (i j : Nat) (ei ej : Event), s.kel[i]? = some ei → s.kel[j]? = some ej → i < j →
+    ei.madeAt < ej.madeAt
+  past : ∀ (i : Nat) (e : Event), s.kel[i]? = some e → e.madeAt ≤ s.now
+
+theorem timeInv_step {s s' : State} {a : Action} (T : TimeInv s) (h : step s a = .ok s') : TimeInv s' := by
+  have hn := (step_mono h).now
+  refine ⟨fun i j ei ej hi hj hij => ?_, fun i e hi => ?_⟩
+  · rcases kel_step_back h hi with ⟨e0, h0, m0⟩ | ⟨hiL, hlen, -, -⟩
+    · rcases kel_step_back h hj with ⟨e1, h1, m1⟩ | ⟨-, -, m1, -⟩
+      · rw [← m0, ← m1]; exact T.mono i j e0 e1 h0 h1 hij
+      · rw [← m0, m1]; exact Nat.lt_succ_of_le (T.past i e0 h0)
+    · have := lt_of_getElem?_some hj; nomega
+  · rcases kel_step_back h hi with ⟨e0, h0, m0⟩ | ⟨-, -, m0, hn'⟩
+    · rw [← m0]; exact Nat.le_trans (T.past i e0 h0) hn
+    · rw [m0, hn']; exact Nat.le_refl _
+
+theorem reach_timeInv {s : State} (reach : Reach s) : TimeInv s := by
+  induction reach with
+  | initial =>
+    refine ⟨fun i j ei ej hi hj hij => ?_, fun i e hi => ?_⟩
+    · have := lt_of_getElem?_some hj; simp [initial] at this; nomega
+    · have := lt_of_getElem?_some hi; simp only [initial, List.length_singleton] at this hi ⊢
+      have : i = 0 := by nomega
+      subst this; simp at hi; subst hi; exact Nat.le_refl _
+  | step a _ h ih => exact timeInv_step ih h
+
+theorem tw_take {α : Type} (p : α → Bool) : ∀ l : List α, l.takeWhile p = l.take (l.takeWhile p).length
+  | [] => rfl
+  | x :: xs => by
+    simp only [List.takeWhile_cons]
+    split
+    · simp only [List.length_cons, List.take_succ_cons]; rw [← tw_take p xs]
+    · rfl
+
+theorem tw_sat {α : Type} (p : α → Bool) : ∀ (l : List α) (j : Nat) (x : α),
+    j < (l.takeWhile p).length → l[j]? = some x → p x = true
+  | [], _, _, h, _ => by simp at h
+  | y :: ys, j, x, h, hx => by
+    simp only [List.takeWhile_cons] at h
+    split at h
+    · rename_i hy
+      cases j with
+      | zero => simp at hx; rw [← hx]; exact hy
+      | succ j => simp only [List.length_cons] at h; exact tw_sat p ys j x (by nomega) (by simpa using hx)
+    · simp at h
+
+theorem tw_stop {α : Type} (p : α → Bool) : ∀ (l : List α) (x : α),
+    l[(l.takeWhile p).length]? = some x → p x = false
+  | [], _, h => by simp at h
+  | y :: ys, x, h => by
+    simp only [List.takeWhile_cons] at h
+    split at h
+    · simp only [List.length_cons, List.getElem?_cons_succ] at h; exact tw_stop p ys x h
+    · rename_i hy; simp at h; rw [← h]; simpa using hy
+
+theorem logAsOf_char {kel : List Event}
+    (mono : ∀ (i j : Nat) (ei ej : Event), kel[i]? = some ei → kel[j]? = some ej → i < j →
+      ei.madeAt < ej.madeAt) (τ : Time) :
+    ∃ m, logAsOf kel τ = kel.take m ∧ ∀ j e, kel[j]? = some e → (j < m ↔ e.madeAt ≤ τ) := by
+  refine ⟨(kel.takeWhile (fun e => decide (e.madeAt ≤ τ))).length, by unfold logAsOf; exact tw_take _ kel,
+    fun j e hj => ?_⟩
+  constructor
+  · intro h; simpa using tw_sat _ kel j e h hj
+  · intro hτ
+    refine Nat.lt_of_not_le fun hm => ?_
+    have hml : (kel.takeWhile (fun e => decide (e.madeAt ≤ τ))).length < kel.length :=
+      Nat.lt_of_le_of_lt hm (lt_of_getElem?_some hj)
+    have hx := List.getElem?_eq_getElem hml
+    have hstop := tw_stop _ kel _ hx
+    simp only [decide_eq_false_iff_not, Nat.not_le] at hstop
+    rcases Nat.lt_or_eq_of_le hm with hlt | heq
+    · have := mono _ j _ e hx hj hlt; nomega
+    · subst heq; rw [hj] at hx; cases hx; nomega
+
+/-- The replies behind a token, each honest and dated by `time`, or from a compromised witness. -/
+def Backed (s : State) (t : Token) (time : Time) : Prop :=
+  ∃ ks, stateAt s.kel t.attestation.ee = some ks ∧ ∃ rs : List Reply, rs.length = t.attestation.count ∧
+    (rs.map (·.witness)).Nodup ∧ ∀ r ∈ rs, r.witness ∈ ks.witnesses ∧ r.facts.s = t.attestation.s ∧
+      r.facts.ee = t.attestation.ee ∧ t.attestation.attestedAt ≤ r.dt ∧
+      ((HonestAt s r.witness r.dt r.facts ∧ r.dt ≤ time) ∨ r.witness ∈ s.compromised)
+
+theorem HonestAt.dt_le {s : State} {w : Witness} {dt : Time} {f : Facts} (H : HonestAt s w dt f) :
+    dt ≤ s.now := by
+  obtain ⟨_, _, _, _, _, h⟩ := H; exact h
+
+theorem backed_step {s s' : State} {a : Action} (h : step s a = .ok s') {t : Token} {time : Time}
+    (B : Backed s t time) : Backed s' t time := by
+  obtain ⟨ks, hks, rs, hl, hnd, hall⟩ := B
+  refine ⟨ks, (step_grows h).stateAt hks, rs, hl, hnd, fun r hr => ?_⟩
+  obtain ⟨a1, a2, a3, a4, a5⟩ := hall r hr
+  refine ⟨a1, a2, a3, a4, ?_⟩
+  rcases a5 with ⟨H, hd⟩ | hc
+  · exact Or.inl ⟨honestAt_step h H, hd⟩
+  · exact Or.inr ((step_mono h).compromised _ hc)
+
+theorem backed_of {s : State} (reach : Reach s) {t : Token} (ht : t ∈ s.tokens) :
+    Backed s t (s.now + 1) := by
+  obtain ⟨ks, hks, -, -, rs, hl, -, hnd, hall, -⟩ := reach_witnessed reach t ht
+  refine ⟨ks, hks, rs, hl, hnd, fun r hr => ?_⟩
+  obtain ⟨held, hw, hs, -, hee, -, -, -, -, hat⟩ := hall r hr
+  refine ⟨hw, hs, hee, hat, ?_⟩
+  rcases reach_held reach _ held with H | hc
+  · exact Or.inl ⟨H, Nat.le_succ_of_le H.dt_le⟩
+  · exact Or.inr hc
+
+/-- What a recorded acceptance establishes, kept as the state moves on. -/
+def FreshOK (s : State) (acc : Acceptance) : Prop :=
+  acc.time ≤ acc.upper ∧ (∃ e, s.kel[acc.checkpoint]? = some e ∧ e.madeAt ≤ acc.time) ∧
+  (∀ p k, acc.use = .keys p k → ∃ ks, stateAt s.kel acc.checkpoint = some ks ∧ ks.key = k) ∧
+  (∀ p view q, acc.use = .anchor p view q → ∃ e, s.kel[view]? = some e ∧ e.madeAt ≤ acc.time) ∧
+  ∀ r, acc.consumer.requirement = some r → ∃ t, acc.attestation = some t.attestation ∧
+    Backed s t acc.time ∧ t.attestation.ee = acc.checkpoint ∧ r.minCount ≤ t.attestation.count ∧
+    acc.upper ≤ t.attestation.attestedAt + r.maxAge ∧
+    (∀ p view q, acc.use = .anchor p view q → acc.consumer.comparison = .latestEvent →
+      t.attestation.s = view)
+
+theorem freshOK_step {s s' : State} {a : Action} (h : step s a = .ok s') {acc : Acceptance}
+    (F : FreshOK s acc) : FreshOK s' acc := by
+  have g := step_grows h
+  obtain ⟨f1, ⟨e, he, hm⟩, f3, f4, f5⟩ := F
+  refine ⟨f1, ?_, fun p k hu => ?_, fun p view q hu => ?_, fun r hr => ?_⟩
+  · obtain ⟨e', h', -, m', -, -⟩ := g.2 _ e he; exact ⟨e', h', m' ▸ hm⟩
+  · obtain ⟨ks, h1, h2⟩ := f3 p k hu; exact ⟨ks, g.stateAt h1, h2⟩
+  · obtain ⟨e, he, hm⟩ := f4 p view q hu
+    obtain ⟨e', h', -, m', -, -⟩ := g.2 _ e he; exact ⟨e', h', m' ▸ hm⟩
+  · obtain ⟨t, a1, a2, a3⟩ := f5 r hr; exact ⟨t, a1, backed_step h a2, a3⟩
+
+theorem reach_freshOK {s : State} (reach : Reach s) : ∀ acc ∈ s.accepted, FreshOK s acc := by
+  induction reach with
+  | initial => intro acc hacc; simp [initial] at hacc
+  | @step t u a rt hs ih =>
+    have old : ∀ acc ∈ t.accepted, FreshOK u acc := fun acc hacc => freshOK_step hs (ih acc hacc)
+    have T := reach_timeInv rt
+    have evAt : ∀ i, i < t.kel.length → ∃ e, t.kel[i]? = some e ∧ e.madeAt ≤ t.now + 1 := fun i hi =>
+      ⟨_, List.getElem?_eq_getElem hi, Nat.le_succ_of_le (T.past i _ (List.getElem?_eq_getElem hi))⟩
+    intro acc hacc
+    cases hc : a.consumes
+    · rw [(step_mono hs).accepted hc] at hacc; exact old acc hacc
+    · cases a with
+      | spend c p k up att =>
+        obtain ⟨-, -, hup, -, ⟨ks, hks, hkey⟩, hf, hu⟩ := Inv.spend_ok_iff.mp hs
+        subst hu
+        simp only [List.mem_append, List.mem_singleton] at hacc
+        rcases hacc with hacc | rfl
+        · exact old acc hacc
+        have hcpl : t.checkpoint < t.kel.length := lt_of_stateAt_isSome (by
+          show (stateAt t.kel t.checkpoint).isSome; rw [show stateAt t.kel t.checkpoint = some ks from hks]; rfl)
+        refine ⟨hup, evAt _ hcpl, fun p' k' hu' => ?_, (fun _ _ _ hu' => by cases hu'), fun r hr => ?_⟩
+        · simp only [Use.keys.injEq] at hu'; obtain ⟨rfl, rfl⟩ := hu'; exact ⟨ks, hks, hkey⟩
+        · rcases Inv.fresh_ok_iff.mp hf with hn | ⟨r', att', ks', hr', ha, ⟨tk, htk, hta⟩, hks', hnames, -, hmin, hage⟩
+          · simp [hn] at hr
+          · rw [hr] at hr'; cases hr'
+            subst ha; subst hta
+            simp only [Attestation.namesState, Bool.and_eq_true, beq_iff_eq] at hnames
+            exact ⟨tk, rfl, backed_step hs (backed_of rt htk), hnames.1.1, hmin, hage,
+              (fun _ _ _ hu' => by cases hu')⟩
+      | consume c p view q up att =>
+        obtain ⟨-, -, hup, hview, hcp, -, -, -, hf, hu⟩ := Inv.consume_ok_iff.mp hs
+        subst hu
+        simp only [List.mem_append, List.mem_singleton] at hacc
+        rcases hacc with hacc | rfl
+        · exact old acc hacc
+        refine ⟨hup, evAt _ (Nat.lt_of_le_of_lt hcp hview), (fun _ _ hu' => by cases hu'),
+          fun p' view' q' hu' => ?_, fun r hr => ?_⟩
+        · simp only [Use.anchor.injEq] at hu'; obtain ⟨rfl, rfl, rfl⟩ := hu'; exact evAt _ hview
+        · rcases Inv.fresh_ok_iff.mp hf with hn | ⟨r', att', ks', hr', ha, ⟨tk, htk, hta⟩, hks', hnames, hlat, hmin, hage⟩
+          · simp [hn] at hr
+          · rw [hr] at hr'; cases hr'
+            subst ha; subst hta
+            simp only [Attestation.namesState, Bool.and_eq_true, beq_iff_eq] at hnames
+            refine ⟨tk, rfl, backed_step hs (backed_of rt htk), hnames.1.1, hmin, hage,
+              fun p' view' q' hu' hcmp => ?_⟩
+            simp only [Use.anchor.injEq] at hu'; obtain ⟨rfl, rfl, rfl⟩ := hu'
+            simp only at hcmp; rw [hcmp] at hlat
+            simp only [Attestation.namesLatest, Bool.and_eq_true, beq_iff_eq] at hlat
+            exact hlat.1
+      | _ => simp [Action.consumes] at hc
+
 end CardanoKeri.Freshness

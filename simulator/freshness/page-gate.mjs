@@ -86,6 +86,19 @@ export function smoke(html) {
   else { act.click(); check('a move', F.app().nodes.size > before || cur() !== F.app().root.id); }
   const edit = d.querySelector('#next-moves .act-edit');
   if (edit) { edit.click(); check('✎', !$('act-form').hidden && $('act-fields').querySelectorAll('input').length > 0); $('act-cancel').click(); check('Cancel', $('act-form').hidden); edit.click(); const sz = F.app().nodes.size; $('act-submit').click(); check('Submit', $('act-form').hidden && F.app().nodes.size >= sz); }
+  // "Submit at this time" plays the move with the numbers typed: a tick of 7 moves the clock by 7
+  { F.startStory('__free'); const tickCard = d.querySelector('#next-moves .act[data-kind="tick"]'); const ed = tickCard && tickCard.nextSibling;
+    if (!ed || !ed.classList.contains('act-edit')) bad('free play offers no tick to edit'); else { ed.click(); const inp = $('act-fields').querySelector('[data-key="by_"]'); inp.value = '7'; ev(inp, 'input'); const t0 = Number($('slot-now').textContent), c0 = F.app().cur; $('act-submit').click();
+      check('Submit at this time plays the move typed', Number($('slot-now').textContent) === t0 + 7 && F.app().cur !== c0); } }
+  // the party of an open move form follows the actor clicked: in the composer and in the inline form, by a pill, a move card and a figure of the scene
+  { F.startStory('__free'); $('manual-kind').value = 'query'; ev($('manual-kind'), 'change');
+    const party = () => $('manual-fields').querySelector('select[data-key="party"]').value;
+    d.querySelector('#actors .actor[data-actor="hunter"]').click(); check('the composer shows the hunter', party() === 'hunter');
+    d.querySelector('#scene [data-obj="actor"][data-key="attacker"]').dispatchEvent(new w.Event('click')); check('a figure of the scene sets the party of the composer', party() === 'attacker');
+    d.querySelector('#actors .actor[data-actor="hunter"]').click(); d.querySelector('#actors .actor[data-actor="attacker"]').click(); check('a pill sets the party of the composer', party() === 'attacker');
+    d.querySelector('#actors .actor[data-actor="hunter"]').click(); const card = d.querySelector('#next-moves .mover .actor[data-actor="attacker"]'); if (card) { card.click(); check('a move card sets the party of the composer', party() === 'attacker'); }
+    const q = d.querySelector('#next-moves .act[data-kind="query"]'); if (q) { d.querySelector('#actors .actor[data-actor="hunter"]').click(); const e2 = d.querySelector('#next-moves .act[data-kind="query"] + .act-edit'); if (e2) { e2.click(); d.querySelector('#actors .actor[data-actor="attacker"]').click(); const ps = $('act-fields').querySelector('select[data-key="party"]'); check('the inline form follows the actor too', !ps || ps.value === 'attacker'); $('act-cancel').click(); } } }
+  F.startStory(F.STORIES[0].story);
   const unfold = $('unfold'); if (unfold) { unfold.click(); check('show all', d.querySelectorAll('#next-moves .mover:not(.folded)').length >= 2); }
   const pill = d.querySelector('#next-moves .mover .actor[data-actor="attacker"]'); if (pill) { pill.click(); check('an actor card', F.app().actor === 'attacker'); }
   // time
@@ -146,6 +159,10 @@ async function main() {
       ['every row of a step empty', 'if (!node.rows) node.rows = rowsAt(node.session, node.session.steps.length - 1, app.story.story !== FREE);', 'if (!node.rows) node.rows = {};', 'every step shows its pinned theorem rows', 'selftest'],
       ['a theorem checker thrown (tick_ok_iff)', "IFF('tick_ok_iff', 'tick', () => true,", "IFF('tick_ok_iff', 'tick', () => { throw Error('seeded row'); },", 'every theorem row holds', 'selftest'],
       ['rows evaluated at the limit of the exact domain', 'const tooBig = !outside && (bigNat(ctx.b) || bigNat(ctx.a) || bigNat(ctx.s));', 'const tooBig = false;', 'at the limit of the exact domain'],
+      ['Submit at this time without its move', "app.pending = null; playMove(a); });", "app.pending = null; });", 'Submit at this time plays the move typed'],
+      ['Submit at this time without its move (the page self-test)', "app.pending = null; playMove(a); });", "app.pending = null; });", 'plays the move with the numbers typed', 'selftest'],
+      ['an actor click that leaves the party of the form alone', "if ([...sel.options].some(o => o.value === a)) sel.value = a;", "", 'sets the party'],
+      ['an actor click that leaves the party of the form alone (the page self-test)', "if ([...sel.options].some(o => o.value === a)) sel.value = a;", "", 'follows the actor clicked', 'selftest'],
       ['a control unwired (+window)', "$('slot-plusw').addEventListener('click'", "$('slot-plusw').addEventListener('mouseover'", '+window'],
       ['a control unwired (Reset)', "$('btn-reset').addEventListener('click'", "$('btn-reset').addEventListener('mouseover'", 'Reset'],
       ['a control unwired (the move composer)', "$('manual-submit').addEventListener('click'", "$('manual-submit').addEventListener('mouseover'", 'manual move'],

@@ -327,12 +327,13 @@
    "clauses": [
     {
      "id": "an-old-attestation-of-the-old-keys.the-chain-checks-1.fresh_spend_signer_was_current",
-     "text": "A retired key is accepted by a consumer that requires freshness only in two cases, and only when the consumer's minimum exceeds N - M plus the compromised witnesses (here N = 3 listed witnesses, M = 2 the outgoing quorum, none compromised, a minimum of 2 exceeds 1): the key was the log's current key at some instant no more than the maximum age before the transaction's upper bound, or the rotation retiring it, made by the cutoff (the upper bound minus the maximum age), still lacked the outgoing quorum at that cutoff (the Lean: A consumer that requires freshness accepts a retired key only while the rotation retiring it lacks the outgoing quorum)",
+     "text": "A consumer that requires freshness accepts a retired key only while the rotation retiring it lacks the outgoing quorum",
      "tie": {
       "theorem": "fresh_spend_signer_was_current",
       "fork": "a-generous-consumer",
       "step": 0
-     }
+     },
+     "note": "under the premise of the guarantee, that the consumer's minimum exceeds N - M plus the compromised witnesses (here 2 > 3 - 2 + 0), an accepted spend with a retired key has one of two causes: the key was the log's current key at some instant no more than the maximum age before the transaction's upper bound (the case of this fork), or the rotation retiring it, made by the cutoff (the upper bound minus the maximum age), still lacked the outgoing quorum at the cutoff. Below the premise a retired key can be accepted (story 5)"
     }
    ]
   },

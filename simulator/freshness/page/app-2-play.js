@@ -134,7 +134,7 @@ function renderNarration() {
     box.append(h('div', { class: 'say' }, h('div', { class: 'who' }, app.story.story === FREE ? 'free play' : 'the story'), app.story.goal));
     if ((app.story.bullets || []).length) {
       const d = h('details', { class: 'bullets', open: true }, h('summary', { class: 'tiny' }, 'What this story shows'));
-      for (const b of app.story.bullets) d.append(h('div', { class: 'blurb' }, h('b', {}, b.label + ': '), b.clauses.map(c => c.text).join('; ') + '.'));
+      for (const b of app.story.bullets) d.append(h('div', { class: 'blurb' }, h('b', {}, b.label + ': '), b.clauses.map(c => c.text + (c.note ? ' (here: ' + c.note + ')' : '')).join('; ') + '.'));
       box.append(d);
     }
     return;

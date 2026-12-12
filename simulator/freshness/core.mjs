@@ -536,36 +536,46 @@ function describeAction(a, s) {
     default: return 'unknown move';
   }
 }
-// What a move needs, as each guard of `step` in Machine.lean says it (the scenario gate reconciles this table with the guards of every
-// branch of `step`): `canSign` (a signature by a key the party can sign with: spend), `witnessesPublic` (a query by anyone but the
-// controller), `obtains` (the log the party can obtain: advance, suspend, refute, lift, consume), a held reply or token (mint, burn),
-// `fresh` (an attestation, only when the consumer requires one: spend, consume), `acts` (a controller must be willing: every move a
-// party makes). A move with none of these but `acts` (settle) needs nothing else.
+// What a move needs, as the guards of its branch of `step` in Machine.lean say it. ACTION_GUARDS lists, per action, the guards of its
+// branch that bear on a label (the scenario gate reads the same list from Machine.lean, branch by branch, and requires the two to be
+// equal); the tag and the words of a move are made from that list and from nothing else, one reading per guard.
+const LABEL_MARKERS = ['obtains', 'canSign', 'fresh s', 'tokens.contains', 'replies.contains', 'privateWitnesses', 'keyNotInLog', 'witnessNotCompromised', 'acts s', 'servedBeyondLog', 'eventNotInLog'];
+const ACTION_GUARDS = { tick: [], rotate: [], interact: [], receipt: ['eventNotInLog'], serve: ['servedBeyondLog'], setPublic: [], leak: ['keyNotInLog'], compromise: [], query: ['privateWitnesses', 'acts s'],
+  forge: ['witnessNotCompromised'], advance: ['obtains', 'acts s'], suspend: ['obtains', 'acts s'], refute: ['obtains', 'acts s'], settle: ['acts s'], lift: ['obtains', 'acts s'], mint: ['replies.contains', 'acts s'],
+  burn: ['tokens.contains', 'acts s'], spend: ['canSign', 'fresh s'], consume: ['obtains', 'fresh s', 'acts s'] };
+const GUARD_READING = {
+  obtains: 'the log up to the event, which this party can obtain (the willing controller; anyone while the witnesses are public; otherwise only what was served)',
+  canSign: 'a signature by a key the party can sign with',
+  'tokens.contains': 'an attestation token the party holds',
+  'replies.contains': 'witness replies the party holds',
+  privateWitnesses: 'a witness endpoint that answers outsiders (the witnesses must be public)',
+  keyNotInLog: 'a key that appears in the log',
+  witnessNotCompromised: 'a witness key the attacker has already taken',
+  servedBeyondLog: 'a number of events no larger than the log',
+  eventNotInLog: 'an event of the log',
+  'acts s': 'a controller must be willing',
+  'fresh s': 'an attestation minted for the checkpoint' };
+const OWN_WORDS = { tick: 'nothing: the clock moves', rotate: 'the controller\'s own act: its next establishment event', interact: 'the controller\'s own act: an interaction event', setPublic: 'the controller\'s own act',
+  compromise: 'the attacker\'s own act: it takes a witness key; nothing else is required', leak: 'the attacker\'s own act, on', forge: 'the attacker\'s own act, with', receipt: 'a witness\'s late receipt for', serve: 'the controller\'s own act, for', settle: 'nothing beyond the claim\'s window having passed' };
+const CONTROLLER_QUERY = 'its own witnesses answer the willing controller, public or not';
 function needsTag(a) {
-  const [k, d] = ctorOf(a);
-  if (k === 'spend') return 'keys';
-  if (['tick', 'rotate', 'interact', 'serve', 'setPublic', 'leak', 'compromise', 'forge', 'receipt'].includes(k)) return 'own';
-  if (k === 'query') return d.party === 'controller' ? 'own' : 'public';
-  if (['mint', 'burn'].includes(k)) return 'held';
-  if (k === 'settle') return 'open';
-  return 'log';
+  const [k, d] = ctorOf(a), g = ACTION_GUARDS[k] || [];
+  if (g.includes('canSign')) return 'keys';
+  if (g.includes('obtains')) return 'log';
+  if (g.includes('privateWitnesses')) return d.party === 'controller' ? 'own' : 'public';
+  if (g.includes('tokens.contains') || g.includes('replies.contains')) return 'held';
+  return k === 'settle' ? 'open' : 'own';
 }
-const freshWords = d => (d.c && d.c.requirement !== null && d.c.requirement !== undefined ? '; the consumer requires freshness, so an attestation minted for the checkpoint' : '; the consumer requires no freshness, so no attestation');
 function presents(a) {
-  const [k, d] = ctorOf(a);
-  switch (needsTag(a)) {
-    case 'keys': return 'a signature by a key the party can sign with' + freshWords(d);
-    case 'public': return 'a witness endpoint that answers outsiders: the witnesses must be public';
-    case 'held': return k === 'mint' ? 'witness replies the party holds, and an attestation to certify them' : 'an attestation token the party holds';
-    case 'open': return 'nothing beyond the claim\'s window having passed; a controller must be willing';
-    case 'log': return 'the log up to the event, which this party can obtain: the willing controller, anyone while the witnesses are public, otherwise only what was served' + (k === 'consume' ? freshWords(d) : '');
-    default:
-      if (k === 'tick') return 'nothing: the clock moves';
-      if (k === 'query') return 'its own witnesses answer the willing controller, public or not';
-      if (k === 'receipt') return 'a late receipt a witness gives to an event of the log';
-      if (['leak', 'compromise', 'forge'].includes(k)) return 'what the attacker already holds';
-      return 'the controller\'s own off-chain act';
-  }
+  const [k, d] = ctorOf(a), g = ACTION_GUARDS[k] || [];
+  const need = g.filter(x => x !== 'acts s' && !(x === 'fresh s' && !(d.c && d.c.requirement !== null && d.c.requirement !== undefined)) && !(x === 'privateWitnesses' && d.party === 'controller')).map(x => GUARD_READING[x]);
+  let text;
+  if (k === 'query' && d.party === 'controller') text = CONTROLLER_QUERY;
+  else if (k in OWN_WORDS) text = need.length ? OWN_WORDS[k] + ' ' + need.join('; ') : OWN_WORDS[k];
+  else text = need.join('; ') || 'nothing more';
+  if ((k === 'spend' || k === 'consume') && !(d.c && d.c.requirement !== null && d.c.requirement !== undefined)) text += '; the consumer requires no freshness, so no attestation is needed';
+  if (g.includes('acts s')) text += '; a controller must be willing';
+  return text;
 }
 const REFUSAL_WORDS = {
   unwillingController: 'the controller does not act for Cardano: it never signs, queries or submits here',
@@ -1581,12 +1591,13 @@ function corpusShape(corpus) {
     if (!fields(st, want, label)) return;
     str(kind === 'lean' ? st.name : st.story, label + ' name'); bool(st.registered, label + ' registered');
     const okTrunk = list(st.trunk, label + ' trunk'), okForks = list(st.forks, label + ' forks');
+    { const bad = validateState(st.initial); if (bad) out.push(label + ': the initial state is outside the Lean domain (' + bad + '), registered or not'); }
     if (typeof st.registered === 'boolean') {
       reg(st.registration, label, st.registered);
       if (!st.registered && ((okTrunk && st.trunk.length) || (okForks && st.forks.length))) out.push(label + ': unregistered, yet it carries cells that cannot be replayed');
     }
     if (okForks) st.forks.forEach((f, i) => {
-      if (kind === 'lean') { if (fields(f, ['cell', 'expect'], label + ' fork ' + i)) str(f.expect, label + ' fork ' + i + ' expect'); }
+      if (kind === 'lean') { if (fields(f, ['cell', 'expect'], label + ' fork ' + i)) { str(f.expect, label + ' fork ' + i + ' expect'); if (!isObj(f.cell)) out.push(label + ' fork ' + i + ': the cell is not an object'); } }
       else if (fields(f, ['after', 'cells', 'id'], label + ' fork ' + i)) { str(f.id, label + ' fork ' + i + ' id'); nat(f.after, label + ' fork ' + i + ' offset', okTrunk ? st.trunk.length : undefined); list(f.cells, label + ' fork ' + i + ' cells'); }
     });
   };
@@ -1594,11 +1605,13 @@ function corpusShape(corpus) {
   if (list(corpus.stories, 'stories')) corpus.stories.forEach((s, i) => story(s, 'story ' + i, 'mine'));
   if (list(corpus.traces, 'traces')) corpus.traces.forEach((t, i) => {
     if (!fields(t, ['cells', 'initial', 'registration', 'seed', 'story'], 'trace ' + i)) return;
+    { const bad = validateState(t.initial); if (bad) out.push('trace ' + i + ': the initial state is outside the Lean domain (' + bad + ')'); }
     nat(t.seed, 'trace ' + i + ' seed'); str(t.story, 'trace ' + i + ' story'); list(t.cells, 'trace ' + i + ' cells'); reg(t.registration, 'trace ' + i, true);
   });
   if (fields(corpus.grid, ['bases', 'cells'], 'grid')) {
     const okB = list(corpus.grid.bases, 'grid bases'), okC = list(corpus.grid.cells, 'grid cells');
-    if (okB) corpus.grid.bases.forEach((b, i) => { if (fields(b, ['after', 'state', 'story'], 'grid base ' + i)) { nat(b.after, 'grid base ' + i + ' offset'); str(b.story, 'grid base ' + i + ' story'); } });
+    const lengths = new Map(); for (const s of Array.isArray(corpus.stories) ? corpus.stories : []) if (isObj(s) && Array.isArray(s.trunk)) lengths.set(s.story, s.trunk.length);
+    if (okB) corpus.grid.bases.forEach((b, i) => { if (fields(b, ['after', 'state', 'story'], 'grid base ' + i)) { { const bad = validateState(b.state); if (bad) out.push('grid base ' + i + ': ' + bad + ' (every base state is checked, used or not)'); } str(b.story, 'grid base ' + i + ' story'); nat(b.after, 'grid base ' + i + ' offset', lengths.has(b.story) ? lengths.get(b.story) : undefined); if (!lengths.has(b.story) && !/^\(seeded, unreachable\)/.test(String(b.story))) out.push('grid base ' + i + ': names a story the corpus does not have (' + b.story + ')'); } });
     if (okB && okC) corpus.grid.cells.forEach((c, i) => { if (isObj(c)) nat(c.base, 'grid cell ' + i + ' base index', corpus.grid.bases.length - 1); });
   }
   return out;
@@ -1624,7 +1637,7 @@ function checkCorpus(corpus, opts) {
     if (!Array.isArray(st.trunk) || !Array.isArray(st.forks || [])) { problems.push(label + ': the trunk or the forks are not lists'); return null; }
     const reg = register(st.registration);
     if (reg.ok !== st.registered) problems.push(label + ': registration ' + (reg.ok ? 'admitted' : 'refused') + ' by the core, ' + (st.registered ? 'admitted' : 'refused') + ' by the Lean');
-    if (!reg.ok) return null;
+    if (!reg.ok) { if (validateRegistration(st.registration) === null && !eq(initial(st.registration), st.initial)) problems.push(label + ': initial state differs from the machine\'s, though the registration is not admitted'); return null; }
     if (!eq(reg.state, st.initial)) problems.push(label + ': initial state differs');
     let cur = reg.state; const states = [cur];
     st.trunk.forEach((c, i) => { const r = replayCell(cur, c, label + ' trunk ' + i); if (r.problem) problems.push(r.problem); else count(r); stepsOf.push({ before: cur, cell: c }); cur = r.next; states.push(cur); });
@@ -1637,7 +1650,7 @@ function checkCorpus(corpus, opts) {
     st.forks.forEach((f, i) => {
       const r = replayCell(end, f.cell, 'lean story ' + st.name + ' fork ' + i);
       if (r.problem) problems.push(r.problem); else count(r);
-      if (f.cell.result.err !== f.expect) problems.push('lean story ' + st.name + ' fork ' + i + ': the Lean\'s own expectation ' + f.expect + ' does not match its refusal ' + JSON.stringify(f.cell.result));
+      if (((f.cell && f.cell.result) || {}).err !== f.expect) problems.push('lean story ' + st.name + ' fork ' + i + ': the Lean\'s own expectation ' + f.expect + ' does not match its refusal ' + JSON.stringify(f.cell && f.cell.result));
       stepsOf.push({ before: end, cell: f.cell });
     });
   }
@@ -1678,6 +1691,6 @@ export { isNat, Boundary, addN, monus, canon, eq, has, eraseDups, nodup, eraseFi
   factsOf, seenBy, receive, acceptedBy, rotationAcceptedBy, enrolled, anchors, queryHolds, laterEstablishment, checkpointState,
   outgoingQuorum, jointAt, jointBy, jointlyConfirmed, listedAt, compromisedListed, behind, behindBy, publicAt, keysBehind,
   obtains, canSign, namesState, namesLatest, oldest, attestationOf, slashOf, roster, upToDate, receiptRoster, step, initial,
-  registered, register, replay, checkCorpus, replayCell, newSession, sessionState, attempt, rowsAt, outsideDomain, CAST, partyName, actorOf, ACTOR_NAME, describeAction, presents, needsTag, explain, REFUSAL_WORDS, consumerName, queryName, sealName,
+  registered, register, replay, checkCorpus, replayCell, newSession, sessionState, attempt, rowsAt, outsideDomain, CAST, partyName, actorOf, ACTOR_NAME, describeAction, presents, needsTag, ACTION_GUARDS, GUARD_READING, LABEL_MARKERS, CONTROLLER_QUERY, explain, REFUSAL_WORDS, consumerName, queryName, sealName,
   lenient, strict, patient, anchorLatest, anchorEstablishment, fourWitnesses, fiveWitnesses, generous, CONSUMERS, CONSUMER_WORDS, TH, LAMPS, theoremReport, runOf, ctxAt,
   spendBattery, consumeBattery, keysIn, attBattery, Acts };

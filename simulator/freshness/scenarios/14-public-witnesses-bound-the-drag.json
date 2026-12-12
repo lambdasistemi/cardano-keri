@@ -343,11 +343,12 @@
    "clauses": [
     {
      "id": "public-witnesses-bound-the-drag.the-chain-checks-1.public_witnesses_answer_a_hunter",
-     "text": "With public witnesses a hunter obtains honest replies (the Lean: With public witnesses a hunter obtains honest replies)",
+     "text": "With public witnesses a hunter obtains honest replies",
      "tie": {
       "theorem": "public_witnesses_answer_a_hunter",
       "step": 5
-     }
+     },
+     "note": "with public witnesses a hunter obtains honest replies"
     }
    ]
   },

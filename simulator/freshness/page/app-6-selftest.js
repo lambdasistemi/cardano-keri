@@ -56,6 +56,16 @@ function runSelftest() {
     $('hist-last').click(); ok('the end of the branch is reached', !nextOfNode(app.cur) && $('hist-last').disabled);
     $('hist-first').click(); ok('the start is reached', app.cur === app.root.id);
     ok('the lamps are drawn', $('ledger').querySelectorAll('.thm').length === LAMPS.length, String($('ledger').querySelectorAll('.thm').length));
+    // the inline form: "Submit at this time" plays the move with the numbers typed, and the party follows the actor clicked
+    sel.value = FREE; sel.dispatchEvent(new Event('change'));
+    { const card = $('next-moves').querySelector('.act[data-kind="tick"]'), ed = card && card.nextSibling;
+      let played = false;
+      if (ed && ed.classList.contains('act-edit')) { ed.click(); const inp = $('act-fields').querySelector('[data-key="by_"]'); inp.value = '7'; inp.dispatchEvent(new Event('input')); const t0 = Number($('slot-now').textContent), c0 = app.cur; $('act-submit').click(); played = Number($('slot-now').textContent) === t0 + 7 && app.cur !== c0; }
+      ok('"Submit at this time" plays the move with the numbers typed', played);
+      $('manual-kind').value = 'query'; $('manual-kind').dispatchEvent(new Event('change'));
+      $('actors').querySelector('.actor[data-actor="hunter"]').click();
+      const ps = $('manual-fields').querySelector('select[data-key="party"]'); $('scene').querySelector('[data-obj="actor"][data-key="attacker"]').dispatchEvent(new Event('click'));
+      ok('the party of the move form follows the actor clicked in the scene', !!ps && $('manual-fields').querySelector('select[data-key="party"]').value === 'attacker'); }
     ok('the scene draws the checkpoint, the log and the wallets', ['checkpoint', 'log', 'wallet'].every(k => $('scene').querySelector(`[data-obj="${k}"]`)));
   } catch (e) { ok('the self-test ran to its end', false, String(e && e.stack ? e.stack.split('\n').slice(0, 3).join(' | ') : e)); }
   const pre = $('selftest-out'); pre.hidden = false; pre.textContent = out.join('\n');

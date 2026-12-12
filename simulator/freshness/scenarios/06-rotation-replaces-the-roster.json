@@ -397,11 +397,12 @@
    "clauses": [
     {
      "id": "rotation-replaces-the-roster.the-chain-checks-1.replaced_roster_satisfies_any_minimum",
-     "text": "The rotation's roster shares no witness with the checkpoint's, so every listed witness is behind (the Lean: A rotation that replaces the roster leaves every listed witness behind)",
+     "text": "A rotation that replaces the roster leaves every listed witness behind",
      "tie": {
       "theorem": "replaced_roster_satisfies_any_minimum",
       "step": 9
-     }
+     },
+     "note": "the rotation's roster shares no witness with the checkpoint's, so every listed witness is behind"
     }
    ]
   },

@@ -601,11 +601,12 @@
    "clauses": [
     {
      "id": "rotation-replaces-the-roster-claimed.the-chain-checks-1.claim_needs_the_committed_rotation",
-     "text": "The claim names the first rotation after the checkpoint, signed by the keys the checkpoint committed as next (the Lean: Only the committed rotation backs a claim)",
+     "text": "Only the committed rotation backs a claim",
      "tie": {
       "theorem": "claim_needs_the_committed_rotation",
       "step": 10
-     }
+     },
+     "note": "the claim names the first rotation after the checkpoint, signed by the keys the checkpoint committed as next"
     }
    ]
   },
@@ -614,11 +615,12 @@
    "clauses": [
     {
      "id": "rotation-replaces-the-roster-claimed.money-1.stake_held_while_claimed",
-     "text": "The suspender's stake is held in the checkpoint while the claim is open (the Lean: The suspender's stake is held in the checkpoint while its claim is open)",
+     "text": "The suspender's stake is held in the checkpoint while its claim is open",
      "tie": {
       "theorem": "stake_held_while_claimed",
       "step": 10
-     }
+     },
+     "note": "the suspender's stake is held in the checkpoint while the claim is open"
     }
    ]
   },

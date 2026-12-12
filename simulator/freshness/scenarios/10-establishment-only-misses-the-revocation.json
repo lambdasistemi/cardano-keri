@@ -651,11 +651,12 @@
    "clauses": [
     {
      "id": "establishment-only-misses-the-revocation.the-chain-checks-1.establishment_comparison_misses_a_revocation",
-     "text": "A consumer comparing only the establishment event accepts a credential revoked in an interaction event (the Lean: Comparing only the establishment event misses a revocation in an interaction event)",
+     "text": "Comparing only the establishment event misses a revocation in an interaction event",
      "tie": {
       "theorem": "establishment_comparison_misses_a_revocation",
       "step": 7
-     }
+     },
+     "note": "a consumer comparing only the establishment event accepts a credential revoked in an interaction event"
     }
    ]
   },
@@ -696,12 +697,13 @@
    "clauses": [
     {
      "id": "establishment-only-misses-the-revocation.what-limits-it-1.fresh_anchor_reads_the_log_within_age",
-     "text": "A fresh attestation of the latest event lets a consumer read a new credential (the Lean: A consumer comparing the latest event reads the whole log as it stood within its maximum age)",
+     "text": "A consumer comparing the latest event reads the whole log as it stood within its maximum age",
      "tie": {
       "theorem": "fresh_anchor_reads_the_log_within_age",
       "fork": "a-fresh-read-of-a-new-credential",
       "step": 4
-     }
+     },
+     "note": "a fresh attestation of the latest event lets a consumer read a new credential"
     }
    ]
   }

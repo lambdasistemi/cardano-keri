@@ -220,19 +220,21 @@
    "clauses": [
     {
      "id": "healthy-checkpoint-claim-refuted.the-chain-checks-1.refutation_names_the_claim",
-     "text": "A refutation names the claimed rotation (the Lean: A refutation names the claimed rotation)",
+     "text": "A refutation names the claimed rotation",
      "tie": {
       "theorem": "refutation_names_the_claim",
       "step": 4
-     }
+     },
+     "note": "a refutation names the claimed rotation"
     },
     {
      "id": "healthy-checkpoint-claim-refuted.the-chain-checks-2.refuter_saves_a_followable_checkpoint",
-     "text": "A party that can obtain the receipts refutes a claim on a followable rotation (the Lean: A refuter saves a checkpoint whose rotation is jointly confirmed, at any time before settlement)",
+     "text": "A refuter saves a checkpoint whose rotation is jointly confirmed, at any time before settlement",
      "tie": {
       "theorem": "refuter_saves_a_followable_checkpoint",
       "step": 4
-     }
+     },
+     "note": "a party that can obtain the receipts refutes a claim on a followable rotation"
     }
    ]
   },
@@ -241,11 +243,12 @@
    "clauses": [
     {
      "id": "healthy-checkpoint-claim-refuted.money-1.refuted_claimant_loses_its_stake",
-     "text": "The claimant's stake is paid to the refuter (the Lean: A refuted claimant loses its stake to a distinct refuter)",
+     "text": "A refuted claimant loses its stake to a distinct refuter",
      "tie": {
       "theorem": "refuted_claimant_loses_its_stake",
       "step": 4
-     }
+     },
+     "note": "the claimant's stake is paid to the refuter"
     }
    ]
   },

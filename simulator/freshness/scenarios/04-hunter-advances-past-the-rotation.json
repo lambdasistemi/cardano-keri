@@ -161,11 +161,12 @@
    "clauses": [
     {
      "id": "hunter-advances-past-the-rotation.the-chain-checks-1.advance_moves_checkpoint",
-     "text": "The advance installs the next establishment event and leaves the tokens as they were (the Lean: An advance moves the checkpoint forward and leaves the tokens)",
+     "text": "An advance moves the checkpoint forward and leaves the tokens",
      "tie": {
       "theorem": "advance_moves_checkpoint",
       "step": 3
-     }
+     },
+     "note": "the advance installs the next establishment event and leaves the tokens as they were"
     }
    ]
   },

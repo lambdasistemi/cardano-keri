@@ -232,11 +232,12 @@
    "clauses": [
     {
      "id": "forged-suspension-never-settles.the-chain-checks-1.refuted_claim_never_settles",
-     "text": "A refuted claim never settles (the Lean: A refuted claim never settles)",
+     "text": "A refuted claim never settles",
      "tie": {
       "theorem": "refuted_claim_never_settles",
       "step": 4
-     }
+     },
+     "note": "a refuted claim never settles"
     }
    ]
   },

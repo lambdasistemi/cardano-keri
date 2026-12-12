@@ -649,11 +649,12 @@
    "clauses": [
     {
      "id": "rotation-replaces-the-roster-suspended.the-chain-checks-1.suspension_only_by_settlement",
-     "text": "Only an unrefuted claim whose window elapsed suspends the checkpoint (the Lean: A checkpoint is suspended only by a claim that matured unrefuted)",
+     "text": "A checkpoint is suspended only by a claim that matured unrefuted",
      "tie": {
       "theorem": "suspension_only_by_settlement",
       "step": 12
-     }
+     },
+     "note": "only an unrefuted claim whose window elapsed suspends the checkpoint"
     }
    ]
   },
@@ -662,11 +663,12 @@
    "clauses": [
     {
      "id": "rotation-replaces-the-roster-suspended.money-1.settlement_pays_the_freeze_bond",
-     "text": "Settlement pays the freeze bond and returns the stake to the suspender (the Lean: An unrefuted claim pays the freeze bond and returns the stake to its suspender)",
+     "text": "An unrefuted claim pays the freeze bond and returns the stake to its suspender",
      "tie": {
       "theorem": "settlement_pays_the_freeze_bond",
       "step": 12
-     }
+     },
+     "note": "settlement pays the freeze bond and returns the stake to the suspender"
     }
    ]
   },
@@ -689,11 +691,12 @@
    "clauses": [
     {
      "id": "rotation-replaces-the-roster-suspended.what-limits-it-1.unfollowable_rotation_ends_in_suspension",
-     "text": "A rotation the registry cannot follow ends in suspension (the Lean: A rotation the registry cannot follow ends in suspension)",
+     "text": "A rotation the registry cannot follow ends in suspension",
      "tie": {
       "theorem": "unfollowable_rotation_ends_in_suspension",
       "step": 12
-     }
+     },
+     "note": "a rotation the registry cannot follow ends in suspension"
     }
    ]
   }

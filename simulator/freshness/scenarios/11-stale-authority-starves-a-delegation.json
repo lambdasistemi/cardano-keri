@@ -452,11 +452,12 @@
    "clauses": [
     {
      "id": "stale-authority-starves-a-delegation.the-chain-checks-1.public_witnesses_let_a_hunter_advance",
-     "text": "With public witnesses a hunter advances the checkpoint (the Lean: With public witnesses a hunter advances the checkpoint)",
+     "text": "With public witnesses a hunter advances the checkpoint",
      "tie": {
       "theorem": "public_witnesses_let_a_hunter_advance",
       "step": 8
-     }
+     },
+     "note": "with public witnesses a hunter advances the checkpoint"
     }
    ]
   },

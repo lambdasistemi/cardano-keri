@@ -1,4 +1,5 @@
 import CardanoKeri.Freshness.Machine
+import CardanoKeri.Freshness.Scenarios
 
 /-!
 # Proof-side lemmas for the freshness theorems
@@ -760,5 +761,53 @@ theorem consume_refusals {s : State} {c : Consumer} {p : Party} {view : Seq} {q 
   · cases hcmp : c.comparison <;> simp_all [step, acts_ok h1, bind, Except.bind, pure, Except.pure]
 
 end Inv
+
+/-! ## Replayed traces are reachable -/
+
+theorem Steps.head {s t u : State} {a : Action} (h : step s a = .ok t) (rest : Steps t u) :
+    Steps s u := by
+  induction rest with
+  | refl => exact .tail a (.refl s) h
+  | tail b _ hb ih => exact .tail b ih hb
+
+theorem Steps.trans {s t u : State} (h1 : Steps s t) (h2 : Steps t u) : Steps s u := by
+  induction h2 with
+  | refl => exact h1
+  | tail b _ hb ih => exact .tail b ih hb
+
+theorem steps_of_replay {as : List Action} : ∀ {s s' : State}, replay s as = .ok s' → Steps s s' := by
+  induction as with
+  | nil => intro s s' h; cases h; exact .refl s
+  | cons a rest ih =>
+    intro s s' h
+    simp only [replay, bind, Except.bind] at h
+    split at h
+    · cases h
+    · exact Steps.head ‹_› (ih h)
+
+theorem Reach.of_steps {s s' : State} (reach : Reach s) (h : Steps s s') : Reach s' := by
+  induction h with
+  | refl => exact reach
+  | tail a _ hb ih => exact .step a ih hb
+
+namespace Scenarios
+
+/-- The state a story's trunk reaches (its start if the trunk is refused). -/
+def Story.state (st : Story) : State :=
+  match st.final with
+  | .ok s => s
+  | .error _ => st.start
+
+theorem Story.final_ok (st : Story) (acc : st.trunkAccepted = true) : st.final = .ok st.state := by
+  unfold Story.trunkAccepted at acc; unfold Story.state
+  split at acc
+  · rename_i s h; rw [h]
+  · cases acc
+
+theorem Story.reach (st : Story) (reg : st.registered = true) (acc : st.trunkAccepted = true) :
+    Reach st.state :=
+  Reach.of_steps (Reach.initial _ _ _ _ _ _ _ _ _ reg) (steps_of_replay (st.final_ok acc))
+
+end Scenarios
 
 end CardanoKeri.Freshness

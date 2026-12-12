@@ -151,7 +151,11 @@ theorem lagging_witnesses_satisfy_a_low_minimum :
         ks.witnesses = ks0.witnesses ∧ ks0.witnesses.length = 12 ∧ ks0.threshold = 8 ∧
         ks.threshold = 8) ∧
       step s (.spend fiveWitnesses .attacker k acc.upper (some a)) = .error .tooFewWitnesses := by
-  sorry
+  refine ⟨lagging.state, lagging.reach (by decide) (by decide),
+    ⟨fourWitnesses, .keys .attacker 50, 12, 17, 0, some laggingAttestation⟩, by decide, 50,
+    laggingAttestation, rfl, rfl, rfl, by decide, by decide,
+    ⟨1, (lagging.state.kel[1]?).getD ⟨0, 0, .interaction [], []⟩, ⟨51, 52, roster12, 8⟩,
+      ⟨50, 51, roster12, 8⟩, by decide⟩, by rfl⟩
 
 /-- **A rotation that replaces the roster leaves every listed witness behind**
 (R10; story `rotation-replaces-the-roster`). There is a reachable state where
@@ -167,7 +171,10 @@ theorem replaced_roster_satisfies_any_minimum :
         (∀ w ∈ listedAt s acc.checkpoint, w ∉ ks.witnesses) ∧
         behind s acc.checkpoint i = (listedAt s acc.checkpoint).length ∧
         jointAt s.kel s.faultBound i = false := by
-  sorry
+  exact ⟨replacedRoster.state, replacedRoster.reach (by decide) (by decide),
+    ⟨fiveWitnesses, .keys .attacker 60, 13, 17, 0, some replacedAttestation⟩, by decide,
+    ⟨5, 10⟩, 60, rfl, rfl, by decide, by decide, by decide, 1, ⟨61, 62, [6, 7, 8, 9, 10], 4⟩,
+    by decide⟩
 
 /-- **A leaked old key spends against a consumer that requires no freshness,
 and nothing else** (R1, R2; story `leaked-old-key-stale-checkpoint`).
@@ -180,7 +187,14 @@ theorem leaked_key_spends_without_freshness :
     ∃ s, Reach s ∧ s.willing = false ∧ ∃ acc ∈ s.accepted, acc.consumer.requirement = none ∧
       ∃ k, acc.use = .keys .attacker k ∧ keyAt s.kel acc.time ≠ some k ∧
       ∀ a, Refused s (.spend strict .attacker k acc.upper a) := by
-  sorry
+  refine ⟨staleKey.state, staleKey.reach (by decide) (by decide), by decide,
+    ⟨lenient, .keys .attacker 10, 7, 100, 0, none⟩, by decide, rfl, 10, rfl, by decide, fun a => ?_⟩
+  refine Except.error_of_not_ok fun s' h => ?_
+  obtain ⟨-, -, -, -, -, hf, -⟩ := Inv.spend_ok_iff.mp h
+  rcases Inv.fresh_ok_iff.mp hf with hn | ⟨r, att, ks, -, -, ⟨t, ht, -⟩, -⟩
+  · exact absurd hn (by decide)
+  · have : staleKey.state.tokens = [] := by decide
+    rw [this] at ht; cases ht
 
 /-- **An unwilling controller's keys sign no spend** (R6).
 Given a reachable state of an unwilling controller, when a spend is recorded,
@@ -204,7 +218,8 @@ theorem one_attestation_two_maximum_ages :
       c₁.requirement.map (·.maxAge) ≠ c₂.requirement.map (·.maxAge) ∧
       Accepts s (.spend c₁ p k u (some t.attestation)) ∧
       step s (.spend c₂ p k u (some t.attestation)) = .error .tooOld := by
-  sorry
+  exact ⟨reuse.state, reuse.reach (by decide) (by decide), ⟨reuseAttestation, .controller⟩,
+    by decide, patient, strict, .controller, 20, 11, rfl, by decide, ⟨_, rfl⟩, by rfl⟩
 
 /-- **Using an attestation consumes nothing** (R3, read as a reference input).
 Given an accepted spend, then the tokens, the log, the checkpoint and the time
@@ -285,7 +300,12 @@ theorem attestation_stops_matching_after_advance :
       ∃ c p k u, Accepts s (.spend c p k u (some t.attestation)) ∧
       s.checkpoint < s'.checkpoint ∧
       ∀ p' k' u', Refused s' (.spend c p' k' u' (some t.attestation)) := by
-  sorry
+  refine ⟨reuse.state, (match replay reuse.state [.rotate 201 22 roster3 2 roster3, .advance .controller 1] with
+    | .ok s => s | .error _ => reuse.state), reuse.reach (by decide) (by decide),
+    steps_of_replay (as := [.rotate 201 22 roster3 2 roster3, .advance .controller 1]) (by rfl),
+    ⟨reuseAttestation, .controller⟩, by decide, by decide, patient, .controller, 20, 11, ⟨_, rfl⟩,
+    by decide, fun p' k' u' => ?_⟩
+  exact mismatched_attestation_refused_by_spend (r := ⟨2, 10⟩) rfl (by decide) p' k' u'
 
 /-! ## 4. Consuming as anchors -/
 
@@ -345,7 +365,11 @@ theorem establishment_comparison_misses_a_revocation :
       ∃ p view cr, acc.use = .anchor p view (.valid cr) ∧
       behindBy s acc.checkpoint (view + 1) (acc.upper - r.maxAge) + compromisedListed s acc.checkpoint < r.minCount ∧
       ∃ e ∈ s.kel, Seal.revoke cr ∈ e.seals ∧ e.madeAt + r.maxAge < acc.upper := by
-  sorry
+  exact ⟨missedRevocation.state, missedRevocation.reach (by decide) (by decide),
+    ⟨anchorEstablishment, .anchor .hunter 1 (.valid 7), 19, 21, 0, some revokedAttestation⟩,
+    by decide, ⟨2, 5⟩, rfl, rfl, .hunter, 1, 7, rfl, by decide,
+    (missedRevocation.state.kel[2]?).getD ⟨0, 0, .interaction [], []⟩, by decide, by decide,
+    by decide⟩
 
 /-- **A stale checkpoint starves a delegation made under newer keys** (R6;
 story `delegation-refused-before-the-advance`).
@@ -510,7 +534,10 @@ receipts have completed it and the suspension is lifted at that rotation. -/
 theorem late_receipts_lift_a_suspension :
     ∃ s s', Reach s ∧ Steps s s' ∧ s.suspended = true ∧ ∃ i, s.settled = some i ∧
       jointAt s.kel s.faultBound i = false ∧ s'.suspended = false ∧ s'.checkpoint = i := by
-  sorry
+  exact ⟨replacedRosterSuspended.state, lateReceiptsLift.state,
+    replacedRosterSuspended.reach (by decide) (by decide),
+    steps_of_replay (as := [.receipt 1 [1, 2, 3], .lift .hunter]) (by rfl), by decide, 1, by decide,
+    by decide, by decide, by decide⟩
 
 /-- **The suspender's stake is held in the checkpoint while its claim is open**
 (R18). Given a reachable state, then the checkpoint holds exactly the open
@@ -737,7 +764,8 @@ theorem controller_refutes_when_the_endpoint_is_down :
       step s (.refute .hunter c.rotation) = .error .withheld ∧
       ∃ s', step s (.refute .controller c.rotation) = .ok s' ∧
         s'.slashed = s.slashed ++ [⟨.attacker, .controller, c.bond⟩] := by
-  sorry
+  exact ⟨endpointDown.state, endpointDown.reach (by decide) (by decide), by decide,
+    ⟨.attacker, 1, 2, 5⟩, by decide, rfl, by decide, by rfl, _, by rfl, by rfl⟩
 
 /-- **A rotation the registry cannot follow ends in suspension** (R11, R12;
 stories `rotation-replaces-the-roster-claimed`, `-suspended`). There are
@@ -751,7 +779,12 @@ theorem unfollowable_rotation_ends_in_suspension :
       step s (.advance .hunter i) = .error .notJointlyConfirmed ∧
       s'.suspended = true ∧ s'.settled = some i ∧
       ∀ a, Refused s' (.spend acc.consumer .attacker k acc.upper a) := by
-  sorry
+  refine ⟨replacedRoster.state, replacedRosterSuspended.state,
+    replacedRoster.reach (by decide) (by decide),
+    steps_of_replay (as := [.suspend .hunter 1, .tick 10, .settle .hunter]) (by rfl),
+    ⟨fiveWitnesses, .keys .attacker 60, 13, 17, 0, some replacedAttestation⟩, by decide, 60, 1, rfl,
+    by decide, by decide, by rfl, by decide, by decide, fun a => ?_⟩
+  exact no_spend_while_suspended (by decide) _ _ _ _ _
 
 /-- **A competitor's claim against a healthy checkpoint is refuted and pays
 the refuter** (R12; story `healthy-checkpoint-claim-refuted`). There is a
@@ -763,7 +796,8 @@ theorem healthy_claim_refuted_and_slashed :
       jointAt s.kel s.faultBound c.rotation = true ∧
       ∃ s', step s (.refute .hunter c.rotation) = .ok s' ∧ s'.suspended = false ∧
         s'.slashed = s.slashed ++ [⟨.attacker, .hunter, c.bond⟩] := by
-  sorry
+  exact ⟨healthyClaimOpen.state, healthyClaimOpen.reach (by decide) (by decide),
+    ⟨.attacker, 1, 7, 5⟩, by decide, rfl, by decide, _, by rfl, by rfl, by rfl⟩
 
 /-- **Without a refuter a healthy checkpoint is suspended** (R12, the ground as
 worded; story `healthy-checkpoint-suspended-without-a-refuter`). There are
@@ -774,7 +808,10 @@ theorem followable_checkpoint_suspended_without_a_refuter :
     ∃ s s', Reach s ∧ Steps s s' ∧ ∃ c, s.claim = some c ∧
       jointAt s.kel s.faultBound c.rotation = true ∧ s'.suspended = true ∧
       s'.settled = some c.rotation := by
-  sorry
+  exact ⟨healthyClaimOpen.state, healthyClaimUnrefuted.state,
+    healthyClaimOpen.reach (by decide) (by decide),
+    steps_of_replay (as := [.tick 10, .settle .hunter]) (by rfl), ⟨.attacker, 1, 7, 5⟩, by decide,
+    by decide, by decide, by decide⟩
 
 /-! ## 6. Inversions
 

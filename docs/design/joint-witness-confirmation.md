@@ -4,6 +4,20 @@ A verifier can qualify a historical tip by replaying the AID from a witnessed in
 
 ## What the verifier checks
 
+```mermaid
+flowchart TD
+    R[Signed rotation with receipts] --> P[Signed by the keys the previous event committed to]
+    P -->|passes| O["Receipts from floor((N + F) / 2) + 1 of the N previous witnesses"]
+    O -->|passes| I[Receipts meet the new roster's threshold]
+    I -->|passes| A[Checkpoint advances]
+    P -->|fails| X[Refused]
+    O -->|fails| X
+    I -->|fails| X
+```
+
+N is the number of distinct witnesses of the previous roster and F the fault bound the registry's creator fixed at deployment. The same three questions are asked of every rotation when a whole history is qualified.
+
+
 The creator chooses the maximum number of historical witnesses assumed able to sign conflicting rotations, F. For each ordinary rotation, the verifier obtains the N distinct witnesses from the authenticated predecessor. It requires at least floor((N + F) / 2) + 1 of them to have signed the candidate event. It also checks ordinary KERI rotation validity, including the resulting witness tally. Each receipt binds its signer to the same event bytes. A witness in both rosters can count toward both requirements.
 
 For five witnesses and F = 1, the outgoing minimum is four. Even a previous tally of five permits a handover with four outgoing receipts. A new tally of one still requires four outgoing receipts on that rotation. A complete replacement can qualify. If fewer than four former witnesses can supply receipts, a genuine handover can remain ineligible. A history starting with zero witnesses is ineligible from inception.

@@ -1,4 +1,4 @@
-# freshness mutation run 2026-12-12T15:51:36Z machine sha256 da89dd2e70a28956
+# freshness mutation run 2026-12-12T18:03:35Z machine sha256 18bb2a25c75d2b85
 MODEL probes=71 false=0
 forge-any KILLED expected=[pForge] false=[pForge]
 query-whole-log KILLED expected=[pQueryLag] false=[pQueryLag pReplacedAccept]

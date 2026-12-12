@@ -1,22 +1,14 @@
 # Historical V1 deployment on preprod
 
+!!! note "History"
+    This page is a record of an earlier design or deployment, kept as it was written.
+    It does not describe what cardano-keri 0.7.0 does: see [What 0.7.0 does](../what-it-does.md).
+
 !!! note "The flat commands were removed"
     The historical V1 commands `ckeri deploy`, `register`, `advance`, `freeze` and `top-up` were removed in #622. This page keeps the record of the V1 release. A current registry is deployed with `ckeri registry deploy`; see [the registry guide](registry-journey.md).
 
-!!! note "What ships, and the accepted design"
-    Unless a paragraph below is marked as preprod or `main` today, it
-    describes the accepted design (D-036 to D-040). In that design an
-    identity is **active** until it is convicted: there is no owner exit, no
-    parking and no revival. A duplicity proof enters pending custody; its
-    associated Registry fold makes it **convicted** (terminal); there is no
-    withdraw; a `deposit` rotation is the
-    unfreeze; and the **poison**, the owner's own lock on the checkpoint,
-    lasts one epoch and is cleared by rotation. Play the
-    [checkpoint simulation](../simulator/index.html).
-    What ships today is the V1 checkpoint with role addresses.
 
-
-The M1 V1 checkpoint programs are published as reference scripts on Cardano
+The version 1 checkpoint programs are published as reference scripts on Cardano
 preprod. The committed release manifest binds the exact applied programs to
 source commit `50a582064ddfde15ebfa3649c6b6fea8d39fc697`, the immutable
 blueprint, the deployment parameters, and five settled `txid#index`

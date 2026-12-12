@@ -4,8 +4,8 @@ The Lean (`lean/CardanoKeri/Freshness/Machine.lean`, `Goals.lean`, `Scenarios.le
 is one the Lean did not settle, how it was settled, which outside source settled it, or why it stays open. Nothing was
 settled by editing the Lean.
 
-Model identities this record and the simulator are bound to (sha256): `Machine.lean` da89dd2e70a2…, `Goals.lean`
-0fe86e797680…, `Scenarios.lean` 6189b8131d71…, `FRESHNESS-MUTANTS.md` be6a49557f60…, `mutants.tsv` 2596d002ff5f…. A change of
+Model identities this record and the simulator are bound to (sha256): `Machine.lean` 18bb2a25c75d…, `Goals.lean`
+f5cbfea81283…, `Scenarios.lean` 6189b8131d71…, `FRESHNESS-MUTANTS.md` 9600305bdbd4…, `mutants.tsv` 2596d002ff5f…. A change of
 any of them reopens the candidate: the corpus is regenerated from the driver, and the gates say what moved.
 
 ## 1. Decided by the Lean itself

@@ -4,6 +4,17 @@ The receipts of the runs on the public preprod network (network magic 1) behind 
 [Preprod section of the costs page](chunk-certificate-costs.md). They hold addresses and transaction ids only: no key,
 passphrase or provider token. Every transaction id can be looked up on any preprod explorer.
 
+```mermaid
+flowchart LR
+    D[Deploy a registry] --> C[Mint one certificate per chunk]
+    C --> P[Premint the proof token]
+    P --> B[Book the inception]
+    B --> F[Fold]
+    F --> R[Read the checkpoint back]
+```
+
+Each run below follows these steps. The registries of these runs were created with the scripts of the registry design before 0.7.0, which 0.7.0 does not read.
+
 This is a record kept beside the documentation, not a transcript checked by the `m1-register` job: that check pins the version 1
 generation's captured text (`ckeri 0.4.0`) and a transcript of this generation cannot satisfy it without changing what it checks.
 

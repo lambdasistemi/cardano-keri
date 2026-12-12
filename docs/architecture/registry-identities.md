@@ -57,8 +57,7 @@ model.
 For a registration the scripts follow it. The model validates a
 registration when it is booked, and a fold delivers what was approved; the
 application mint of these scripts verifies the inception at the booking, through
-an attestation minted in the same transaction. The evidence is local: no
-deployed registry runs it yet.
+an attestation minted in the same transaction. It runs on local test chains.
 
 The rows are the registry of the current build over the same terms and the same reference seed: its
 booking attestation, application, state script, fact policy, change policy and checkpoint validator. The
@@ -72,7 +71,7 @@ version: only registries created by this deployment are.
 <!-- identities:begin -->
 | What | Value |
 |---|---|
-| Lean model revision | `7ed0d575e4ba2d8b8086ec924d08454c3786c24d` |
+| Lean model revision | `c70610d345b9d01e8b0658ba2d053c731efa08ad` |
 | Public Singular commit | `9607477bd9f70a24d04d847bb428f80e3c19f13b` |
 | Aiken compiler | `1.1.23` |
 | Network discriminator | `0` |

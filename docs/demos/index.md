@@ -1,5 +1,11 @@
 # Dated demo plays
 
+!!! info "Plan"
+    This page describes work that cardano-keri 0.7.0 does not do. It is a plan,
+    not a description of the released system: see [What 0.7.0 does](../what-it-does.md).
+
+The dates below are the original targets. A registration, an independent fold and an advance ran on preprod on 5 December 2026 ([Witnessed rotation on preprod](../preprod-rotation-demo.md), on the registry design before 0.7.0), and the registration of events over 1,024 bytes ran on preprod on 10 and 11 December 2026 ([preprod record](../architecture/chunk-certificate-preprod-record.md)). No page below is closed by those runs.
+
 As an integrator, I want each dated identity demo to show a real preprod result from keripy `kli` and `ckeri`, so that I can inspect the KERI event, Cardano transaction and fresh readback together.
 
 Every dated play targets **Cardano preprod**. Keripy owns the identity and exports CESR; `ckeri` consumes that export, submits the corresponding Cardano transaction and reads its settled state. A cast is attached only after that exact preprod journey has run. An executable Lean row or a Node simulator remains design evidence and is not a demo cast for this path.
@@ -8,20 +14,20 @@ Every dated play targets **Cardano preprod**. Keripy owns the identity and expor
 
 The planned recordings use a synced follower and record its chain point and freshness. This is a recording requirement. Current registry commands take a provider and the public deployment records. A Koios fold uses named requests and their history. [Current registry journey](../user/registry-journey.md)
 
-The [V1 baseline cast](preprod-v1-baseline.md) used the older `ckeri` 0.4.0 Koios path and remains an accurate historical recording. Its Koios-backed manifest verification does not certify an indexer-only future play. The current `ckeri manifest verify` still uses Koios for live references; [#449](https://github.com/lambdasistemi/cardano-keri/issues/449) tracks the indexed verification and board read path. Singular's persistent registry follower is [Singular #107](https://github.com/lambdasistemi/singular/issues/107).
+The [V1 baseline cast](preprod-v1-baseline.md) used the older `ckeri` 0.4.0 Koios path and remains an accurate historical recording. Its Koios-backed manifest verification does not certify an indexer-only future play. Singular's persistent registry follower is [Singular #107](https://github.com/lambdasistemi/singular/issues/107).
 
 ## Planned major release tags
 
 | Milestone | Plays | Planned tag | Tag gate |
 | --- | --- | --- | --- |
-| Singular registry handoff M1 | D-01 | Singular `v1.0.0` | Connected registry replay and released archive. |
-| Singular naming and escrow M2 | D-02 and D-03 in parallel | Singular `v2.0.0` | Connected D-03 acceptance. |
-| Cardano KERI identity core M1 | D-02 mapping, D-04–D-11 | Cardano KERI `v1.0.0` | D-11 cutover, story suite and release artifact. |
-| Cardano KERI credential gate M2 | D-12–D-19 | Cardano KERI `v2.0.0` | D-19 valid and revoked preprod transactions. |
+| Singular registry handoff | the Singular registry handoff play | Singular `v1.0.0` | Connected registry replay and released archive. |
+| Singular naming and escrow | the registry mapping play and the Singular naming play in parallel | Singular `v2.0.0` | Connected acceptance of the Singular naming play. |
+| Cardano KERI identity core | the registry mapping play, the plays from registration to the preprod release journey | Cardano KERI `v1.0.0` | The cutover of the preprod release journey, story suite and release artifact. |
+| Cardano KERI credential gate | the plays from historical issuer keys to the gated transaction target | Cardano KERI `v2.0.0` | Valid and revoked preprod transactions. |
 
 The table records the original scheduling targets. Singular has published [v1.0.0](https://github.com/lambdasistemi/singular/releases/tag/v1.0.0) and [v1.1.0](https://github.com/lambdasistemi/singular/releases/tag/v1.1.0). Consult the [Cardano KERI release record](https://github.com/lambdasistemi/cardano-keri/releases) separately for its binaries.
 
-The [deployed M1 V1 checkpoint](../user/m1-preprod-deployment.md) supports a smaller preprod lifecycle. The [recorded keripy and ckeri baseline](preprod-v1-baseline.md) shows a confirmed registration and signed close. It has no Singular registry mapping or ACDC gate. A V1 transaction therefore cannot close a later card whose story requires those features.
+The [deployed version 1 checkpoint](../user/m1-preprod-deployment.md) supports a smaller preprod lifecycle. The [recorded keripy and ckeri baseline](preprod-v1-baseline.md) shows a confirmed registration and signed close. It has no Singular registry mapping or ACDC gate. A V1 transaction therefore cannot close a later card whose story requires those features.
 
 | Target | Play | Current boundary |
 | --- | --- | --- |

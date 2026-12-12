@@ -1,12 +1,8 @@
 # Watcher conformance review
 
-!!! note "Superseded lifecycle"
-    This dated record describes parking, revival and the owner's close as they
-    stood when it was written. The accepted design has since removed them:
-    there is no owner exit, and a checkpoint is alive until it is convicted
-    ([#493](https://github.com/lambdasistemi/cardano-keri/issues/493)). The
-    text below is kept as written.
-
+!!! note "History"
+    This page is a record of an earlier design or deployment, kept as it was written.
+    It does not describe what cardano-keri 0.7.0 does: see [What 0.7.0 does](../what-it-does.md).
 
 ## The consumer story
 

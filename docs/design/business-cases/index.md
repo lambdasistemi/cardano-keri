@@ -1,17 +1,8 @@
 # Business Cases — Comparison and Factored Core
 
-!!! note "What was deployed, and the accepted design"
-    Unless a paragraph below is marked as preprod or `main` today, it
-    describes the accepted design (D-036 to D-040). In that design an
-    identity is **active** until it is convicted: there is no owner exit, no
-    parking and no revival. A duplicity proof, revealed under a commitment opened beforehand, enters pending custody; its
-    associated Registry fold makes it **convicted** (terminal); there is no
-    withdraw; a `deposit` rotation is the
-    unfreeze; and the **poison**, the owner's own lock on the checkpoint,
-    lasts one epoch and is cleared by rotation. Play the
-    [checkpoint simulation](../../simulator/index.html).
-    What was deployed is the V1 checkpoint with role addresses; the case studies below that cite it say so locally.
-
+!!! info "Plan"
+    This page describes work that cardano-keri 0.7.0 does not do. It is a plan,
+    not a description of the released system: see [What 0.7.0 does](../../what-it-does.md).
 
 !!! tip "Unfamiliar with the finance vocabulary?"
     These pages assume Cardano literacy but **no** financial or institutional

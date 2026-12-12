@@ -3,7 +3,7 @@
 As an identity owner, I keep my checkpoint alive — bonds, rotations,
 unfreezing — until it is convicted; there is no owner exit, no parking and no
 revival. As a relying party, I see a checkpoint that is either alive or
-convicted, and I must refuse a termination-pending output. As a folder, I can process a booked request without becoming the identity's controller. The application mint verifies the KERI inception premise at the booking, as the constitution assigns, through an attestation minted in the same transaction; the fold reads no inception evidence. The evidence is local: no deployed registry runs it yet.
+convicted, and I must refuse a termination-pending output. As a folder, I can process a booked request without becoming the identity's controller. The application mint verifies the KERI inception premise at the booking, as the constitution assigns, through an attestation minted in the same transaction; the fold reads no inception evidence. It runs on local test chains.
 
 These are model guarantees under their stated premises. The simulators execute
 model transactions; they do not establish Aiken, builder or deployed conformance.
@@ -200,7 +200,7 @@ stated in `lean/CardanoKeri/Application.lean` against the public model
 `models/singular-application-held` at the pin above.
 This section states the model's rule, which the merged code follows: the validators check the
 inception and the initial state at the booking, and the fold command supplies no
-inception. The evidence is local: no deployed registry runs it yet.
+inception. It runs on local test chains.
 The Lean revision, the pin, the compiler and the script hashes and sizes of this
 generation are on [the identities of this generation](../architecture/registry-identities.md).
 
@@ -210,7 +210,7 @@ lifecycle (advance, conviction, freeze, top-up in the source tree; the model add
 checkpoint and economic models state; the application never spends it. The one
 exception is the pending output a conviction leaves there: only a termination
 booking releases it, as the next section shows.
-The constitution assigns the application's validation of a request, the inception first, to the mint of the booking, whether the controller or a benefactor books, and the fold to the application-ignorant Singular folder. The application mint verifies the inception and the delivered initial state at the booking, through an attestation minted in the same transaction (`Application.bookRegistration`); the fold consumes the admitted request and reads no inception evidence. The evidence is local: no deployed registry runs it yet.
+The constitution assigns the application's validation of a request, the inception first, to the mint of the booking, whether the controller or a benefactor books, and the fold to the application-ignorant Singular folder. The application mint verifies the inception and the delivered initial state at the booking, through an attestation minted in the same transaction (`Application.bookRegistration`); the fold consumes the admitted request and reads no inception evidence. It runs on local test chains.
 
 - **The configuration record.** Each registry's genesis transaction mints one
   configuration record at the application address, holding the registration

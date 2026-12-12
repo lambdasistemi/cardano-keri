@@ -1,18 +1,10 @@
 # Self-certifying identities on Cardano: from design to settled stories
 
-For commands that connect these ideas to a checkpoint, follow the [current registry walkthrough](../user/registry-journey.md).
+!!! note "History"
+    This page is a record of an earlier design or deployment, kept as it was written.
+    It does not describe what cardano-keri 0.7.0 does: see [What 0.7.0 does](../what-it-does.md).
 
-!!! note "What ships, and the accepted design"
-    Unless a paragraph below is marked as preprod or `main` today, it
-    describes the accepted design (D-036 to D-040). In that design an
-    identity is **active** until it is convicted: there is no owner exit, no
-    parking and no revival. A duplicity proof enters pending custody; its
-    associated Registry fold makes it **convicted** (terminal); there is no
-    withdraw; a `deposit` rotation is the
-    unfreeze; and the **poison**, the owner's own lock on the checkpoint,
-    lasts one epoch and is cleared by rotation. Play the
-    [checkpoint simulation](../simulator/index.html).
-    What ships today is the V1 checkpoint with role addresses.
+For commands that connect these ideas to a checkpoint, follow the [current registry walkthrough](../user/registry-journey.md).
 
 
 *Category: Engineering & Research · updated after PR #150*

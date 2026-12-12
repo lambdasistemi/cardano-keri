@@ -1,13 +1,11 @@
 # User experience: a KERI identity on Cardano
 
+!!! info "Plan"
+    This page describes work that cardano-keri 0.7.0 does not do. It is a plan,
+    not a description of the released system: see [What 0.7.0 does](../what-it-does.md).
+
 This is the user journey the architecture supports, and the boundaries a
 future Veridian integration must make visible.
-
-!!! abstract "Where this page stands"
-    The register, rotate and close journeys of the earlier deployed design (version 1, published on preprod on 2026-07-28) settled on preprod; the accepted design has no close (the owner exit was removed from the model and the source tree). The states a UI must distinguish, the three sums of
-    money, and the poison journey are the **accepted design**.
-    The interface itself is neither: the repository has settled transactions
-    and a test harness, not an end-user product.
 
 ## The design principle: the owner is dumb on Cardano
 
@@ -33,6 +31,15 @@ The application:
 
 The UI should distinguish, and say why it refuses rather than silently choosing
 a checkpoint or an old key:
+
+```mermaid
+flowchart LR
+    C[Candidate output] --> T[Holds the registry's active token for the AID]
+    T -->|no| N[No checkpoint in this registry]
+    T -->|yes| S[Pending termination, frozen, poisoned or juvenile]
+    S -->|any of them| R[Refuse, and say which]
+    S -->|none| K[Consumable checkpoint]
+```
 
 | Result | User-facing meaning | State |
 |---|---|---|

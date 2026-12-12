@@ -1,17 +1,12 @@
 # Story ladder: what has actually settled
 
-!!! note "What ships, and the accepted design"
-    This page is the ledger of settled V1 transactions. The accepted design
-    is on the [home page](index.md#the-accepted-design) and in
-    the [checkpoint simulation](simulator/index.html). The ARMED/FROZEN
-    stories below are what shipped; they are not the hunter freeze of the
-    accepted design (a hunter being anyone paid to land rotations, or to
-    freeze a checkpoint that cannot pay for one).
-
+!!! note "History"
+    This page is a record of an earlier design or deployment, kept as it was written.
+    It does not describe what cardano-keri 0.7.0 does: see [What 0.7.0 does](what-it-does.md).
 
 This page is **history**. It records the transactions that reached a real
 ledger, with their dates, and nothing else. What is designed but not built is
-on the [home page](index.md#the-accepted-design); what is
+on the [home page](architecture/follow-one-identity.md); what is
 scheduled is on the [roadmap](roadmap.md).
 
 **KERI** is Key Event Receipt Infrastructure, the off-chain protocol that
@@ -45,10 +40,10 @@ current keys, thresholds, witnesses, and sequence number.
 
 ## On preprod — 2026-08-06
 
-The M1 V1 programs were published on preprod on **2026-07-28** from source
+The version 1 programs were published on preprod on **2026-07-28** from source
 commit `50a5820` (five reference scripts, registration bond 1,000 tADA, freeze
 bond 5 tADA, freeze window 10,000 slots). See
-[the M1 preprod deployment](user/m1-preprod-deployment.md).
+[the version 1 preprod deployment](user/m1-preprod-deployment.md).
 
 A genuine KLI identity then completed the register → advance → close journey
 through the packaged `ckeri`, in process, on **2026-08-06**:
@@ -169,7 +164,7 @@ of [PR #154](https://github.com/lambdasistemi/cardano-keri/pull/154) and
 
 ## Where to read next
 
-- [The M1 preprod deployment](user/m1-preprod-deployment.md) — the published
+- [The version 1 preprod deployment](user/m1-preprod-deployment.md) — the published
   release, its manifest, and how to verify it.
 - [Observer architecture](architecture/observer-architecture.md) — the thin
   checkpoint, reference scripts, zero-lovelace withdrawal, and BLAKE3 fact

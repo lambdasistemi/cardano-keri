@@ -9,14 +9,27 @@ is what stops the attacker from taking the identity *forward*. It is not what
 stops them from using it *now*.
 
 !!! abstract "Where this page stands"
-    The exposure described here is that of the earlier deployed design (version 1). The M1
-    return changes the answer in two specific places, each marked below: close
-    stops answering to the current keys, and the **poison** — the owner's own
-    lock on the checkpoint — becomes the owner's
-    on-chain instrument. Both are
-    [accepted design](../index.md#the-accepted-design) — proved in the Lean; no validator implements the poison yet.
+    Sections marked **version 1** describe the programs published on preprod in
+    July 2026, whose validators are no longer in the source tree. In cardano-keri
+    0.7.0 there is no close, so the current keys alone cannot end a checkpoint.
+    The **poison**, the owner's own lock on the checkpoint, is in the
+    [model](../architecture/follow-one-identity.md) only: no validator of 0.7.0
+    implements it.
 
 ## What the stolen current keys authorize
+
+```mermaid
+sequenceDiagram
+    participant T as Thief with the current keys
+    participant O as Owner with the next keys
+    participant C as Checkpoint in 0.7.0
+    T->>C: Spend authority read from the checkpoint by a consumer
+    T--xC: Close the checkpoint: there is no close in 0.7.0
+    T--xC: Advance: refused, the next keys are not the thief's
+    O->>C: Witnessed rotation to the pre-rotated keys
+    C-->>T: The stolen keys are no longer current
+```
+
 
 | Surface (earlier deployed design) | Attacker can | Attacker cannot |
 |---|---|---|
@@ -28,7 +41,7 @@ stops them from using it *now*.
     There is no close: the design has no owner exit, no parking and no
     revival, so the current keys cannot end the identity. A duplicity proof, revealed under a commitment opened beforehand, enters
   pending custody; its associated Registry fold completes conviction. Deposit is the unfreeze. That intent is signed by the
-    keys of the epoch the rotation opens (ruling D-038). A thief
+    keys of the epoch the rotation opens. A thief
     holding only the current keys is left with exactly one Cardano
     move — the poison — and that is the owner's instrument, not hers.
 
@@ -109,8 +122,7 @@ publication path** for what witnesses would otherwise suppress.
 
     What replaces it here is narrower and buildable: the **poison**, below, for
     what the owner can declare, and the **conviction**, for what anyone can
-    prove. The reasoning behind the retired shape is preserved as evidence in
-    [the record/cursor design note](record-cursor-projection-fidelity.md).
+    prove. The retired shape is not described further here.
 
 One honest limit applies to both KERI and Cardano: **the victim's own event is
 what makes the fork visible.** Until the owner publishes a competing event, the
@@ -178,8 +190,7 @@ current-key thief would otherwise have — using the identity, and cashing it ou
 cannot poison. In KERI an event signed below threshold is *invalid*, not
 duplicitous, and a single compromised member is not compromise of the identity.
 A single-key poison would assert more than KERI does, and would hand any one
-stolen member key the power to stain the identity and force a rotation
-(ruling D-023).
+stolen member key the power to stain the identity and force a rotation.
 
 **Why it is epoch-local.** Any witnessed rotation clears it. That is not a
 weakness of the mechanism; it is the projection law. Possession of the next
@@ -202,7 +213,7 @@ size of that bond is a deployment parameter and an economic call.
 
 ### When the fork is real, not merely suspected
 
-In the accepted design, if two witnessed rotations of different content exist at one sequence, both valid against the same previous commitments and each with the receipts of its own derived witnesses, that is not a suspicion, it is duplicity. Presented against the live checkpoint whose key state they accuse, together with an open commitment that names this identifier, deployment, key state, evidence and payee and is still inside its slot window, the chain can establish the checkpoint’s conviction conditions. The prior-link limit above still applies to both rotations. The checkpoint becomes a pending termination and the commitment's payee takes `D_reg`; the booking of the termination and the fold that consumes its request then retire the identity, terminally. See
+In the model, if two witnessed rotations of different content exist at one sequence, both valid against the same previous commitments and each with the receipts of its own derived witnesses, that is not a suspicion, it is duplicity. Presented against the live checkpoint whose key state they accuse, together with an open commitment that names this identifier, deployment, key state, evidence and payee and is still inside its slot window, the chain can establish the checkpoint’s conviction conditions. The prior-link limit above still applies to both rotations. The checkpoint becomes a pending termination and the commitment's payee takes `D_reg`; the booking of the termination and the fold that consumes its request then retire the identity, terminally. See
 [Identity operations](../architecture/identity-ops.md).
 
 The distinction from the poison is exact and worth keeping: a controller

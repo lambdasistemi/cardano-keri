@@ -161,9 +161,10 @@
    "clauses": [
     {
      "id": "hunter-advances-past-the-rotation.the-chain-checks-1.advance_moves_checkpoint",
-     "text": "the advance installs the next establishment event and leaves the tokens as they were",
+     "text": "The advance installs the next establishment event and leaves the tokens as they were (the Lean: An advance moves the checkpoint forward and leaves the tokens)",
      "tie": {
-      "theorem": "advance_moves_checkpoint"
+      "theorem": "advance_moves_checkpoint",
+      "step": 3
      }
     }
    ]
@@ -175,7 +176,9 @@
      "id": "hunter-advances-past-the-rotation.fails-closed-1.notCheckpointKey",
      "text": "after the advance the retired key is not the checkpoint's key",
      "tie": {
-      "refusal": "notCheckpointKey"
+      "refusal": "notCheckpointKey",
+      "fork": "spend-refused-notCheckpointKey",
+      "step": 0
      }
     }
    ]

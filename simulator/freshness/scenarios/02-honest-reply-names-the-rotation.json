@@ -220,9 +220,10 @@
    "clauses": [
     {
      "id": "honest-reply-names-the-rotation.the-chain-checks-1.held_reply_honest_or_forged",
-     "text": "an honest witness reports what it receipted: its reply names the rotation",
+     "text": "An honest witness reports what it receipted: its reply names the rotation (the Lean: A held reply is honest or forged)",
      "tie": {
-      "theorem": "held_reply_honest_or_forged"
+      "theorem": "held_reply_honest_or_forged",
+      "step": 3
      }
     }
    ]
@@ -234,14 +235,18 @@
      "id": "honest-reply-names-the-rotation.fails-closed-1.notCheckpointState",
      "text": "the mint compares the reply with the checkpoint and refuses the new keys",
      "tie": {
-      "refusal": "notCheckpointState"
+      "refusal": "notCheckpointState",
+      "fork": "mint-refused-notCheckpointState",
+      "step": 0
      }
     },
     {
      "id": "honest-reply-names-the-rotation.fails-closed-2.notMinted",
      "text": "an attestation that was never minted is refused",
      "tie": {
-      "refusal": "notMinted"
+      "refusal": "notMinted",
+      "fork": "attestation-never-minted",
+      "step": 0
      }
     }
    ]

@@ -651,9 +651,10 @@
    "clauses": [
     {
      "id": "establishment-only-misses-the-revocation.the-chain-checks-1.establishment_comparison_misses_a_revocation",
-     "text": "a consumer comparing only the establishment event accepts a credential revoked in an interaction event",
+     "text": "A consumer comparing only the establishment event accepts a credential revoked in an interaction event (the Lean: Comparing only the establishment event misses a revocation in an interaction event)",
      "tie": {
-      "theorem": "establishment_comparison_misses_a_revocation"
+      "theorem": "establishment_comparison_misses_a_revocation",
+      "step": 7
      }
     }
    ]
@@ -665,21 +666,27 @@
      "id": "establishment-only-misses-the-revocation.fails-closed-1.notLatestEvent",
      "text": "a consumer comparing the latest event refuses the same attestation",
      "tie": {
-      "refusal": "notLatestEvent"
+      "refusal": "notLatestEvent",
+      "fork": "consume-refused-notLatestEvent",
+      "step": 0
      }
     },
     {
      "id": "establishment-only-misses-the-revocation.fails-closed-2.notAnchored",
      "text": "a view that includes the revocation does not anchor the credential as valid",
      "tie": {
-      "refusal": "notAnchored"
+      "refusal": "notAnchored",
+      "fork": "consume-refused-notAnchored",
+      "step": 0
      }
     },
     {
      "id": "establishment-only-misses-the-revocation.fails-closed-3.beyondLog",
      "text": "the log has no such event",
      "tie": {
-      "refusal": "beyondLog"
+      "refusal": "beyondLog",
+      "fork": "view-beyond-the-log",
+      "step": 0
      }
     }
    ]
@@ -689,9 +696,11 @@
    "clauses": [
     {
      "id": "establishment-only-misses-the-revocation.what-limits-it-1.fresh_anchor_reads_the_log_within_age",
-     "text": "a fresh attestation of the latest event lets a consumer read a new credential",
+     "text": "A fresh attestation of the latest event lets a consumer read a new credential (the Lean: A consumer comparing the latest event reads the whole log as it stood within its maximum age)",
      "tie": {
-      "theorem": "fresh_anchor_reads_the_log_within_age"
+      "theorem": "fresh_anchor_reads_the_log_within_age",
+      "fork": "a-fresh-read-of-a-new-credential",
+      "step": 4
      }
     }
    ]

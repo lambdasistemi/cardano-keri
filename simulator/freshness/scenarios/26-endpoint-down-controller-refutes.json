@@ -168,9 +168,10 @@
    "clauses": [
     {
      "id": "endpoint-down-controller-refutes.the-chain-checks-1.willing_controller_refutes",
-     "text": "a willing controller refutes with its own witnesses, whatever their publicity",
+     "text": "A willing controller refutes with its own witnesses, whatever their publicity (the Lean: A willing controller can always refute a false claim)",
      "tie": {
-      "theorem": "willing_controller_refutes"
+      "theorem": "willing_controller_refutes",
+      "step": 2
      }
     }
    ]
@@ -180,9 +181,10 @@
    "clauses": [
     {
      "id": "endpoint-down-controller-refutes.money-1.refuted_claimant_loses_its_stake",
-     "text": "the controller takes the attacker's stake",
+     "text": "The controller takes the attacker's stake (the Lean: A refuted claimant loses its stake to a distinct refuter)",
      "tie": {
-      "theorem": "refuted_claimant_loses_its_stake"
+      "theorem": "refuted_claimant_loses_its_stake",
+      "step": 3
      }
     }
    ]
@@ -194,7 +196,9 @@
      "id": "endpoint-down-controller-refutes.fails-closed-1.noClaim",
      "text": "once refuted there is no claim to settle",
      "tie": {
-      "refusal": "noClaim"
+      "refusal": "noClaim",
+      "fork": "settle-refused-noClaim",
+      "step": 0
      }
     }
    ]

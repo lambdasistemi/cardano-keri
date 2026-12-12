@@ -12,6 +12,8 @@ as executable properties, played as 33 stories on one page: `docs/simulator/fres
 | `suite.mjs`, `mutants.mjs`, `selftest.mjs` | what the gates share; the twin of each mutant of `lean/freshness-mutants/mutants.tsv`; the controls that prove the gates can fail |
 | `trace-gate.mjs`, `scenario-gate.mjs`, `page-gate.mjs` | the three gates; `--selftest` on each |
 | `build.mjs`, `page/`, `minidom.mjs` | assembly of the page from the template stylesheet, the body, the slices, the stories, the corpus and the page script; the minimal DOM the page gate drives |
+| `repair-controls.mjs`, `repair-controls-8.mjs` | one control per finding of the two independent audits, written for the class of the finding; each finds its defect in the tree before the repair (`--before <commit>`) and none after it |
+| `clauses.json` | the pinned clause set of every story, written by `pin-stories.mjs` |
 | `gate.mjs` | the one command, with a receipt per gate |
 | `LEAN-CLARITY.md` | what the Lean did not decide and what was decided |
 

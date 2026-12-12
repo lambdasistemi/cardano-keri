@@ -14,12 +14,13 @@ function renderLedger() {
     for (const n of names) {
       const r = sofar[n], here = rows && rows[n] && rows[n].exhibited;
       body.append(h('div', { class: 'thm-row' + (here ? ' lit' : '') + (r.broken ? ' broken' : ''), dataset: { name: n } },
-        h('span', { class: 'dot' }, r.broken ? '✗' : here ? '●' : r.exhibited ? '◐' : '○'), ' ', titleOf(n), ' ', h('span', { class: 'lean' }, `(${n}${r.exhibited ? ' · shown ' + r.exhibited + '×' : ''})`)));
+        h('span', { class: 'dot' }, r.broken ? '✗' : rows && rows[n] && rows[n].notEvaluated ? '–' : here ? '●' : r.exhibited ? '◐' : '○'), ' ', titleOf(n), ' ', h('span', { class: 'lean' }, `(${n}${r.exhibited ? ' · shown ' + r.exhibited + '×' : ''}${rows && rows[n] && rows[n].notEvaluated ? ' · not evaluated here' : ''})`)));
     }
     d.append(body);
     box.append(d);
   }
-  $('found').textContent = `discovered in this run: ${found} of ${total}`;
+  const unevaluated = rows && Object.values(rows).some(r => r.notEvaluated);
+  $('found').textContent = `discovered in this run: ${found} of ${total}` + (unevaluated ? ' · the rows are not evaluated at this step: a number is beyond 2^50, where they cannot add and ask in the exact range (the machine itself is exact to 2^53 − 1); this is no verdict' : '');
 }
 
 /* ---- the rooms: where a checkpoint can be, and the glossary ---- */

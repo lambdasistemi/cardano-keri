@@ -343,9 +343,10 @@
    "clauses": [
     {
      "id": "public-witnesses-bound-the-drag.the-chain-checks-1.public_witnesses_answer_a_hunter",
-     "text": "with public witnesses a hunter obtains honest replies",
+     "text": "With public witnesses a hunter obtains honest replies (the Lean: With public witnesses a hunter obtains honest replies)",
      "tie": {
-      "theorem": "public_witnesses_answer_a_hunter"
+      "theorem": "public_witnesses_answer_a_hunter",
+      "step": 5
      }
     }
    ]
@@ -357,14 +358,18 @@
      "id": "public-witnesses-bound-the-drag.fails-closed-1.notAnchored",
      "text": "the revoked credential is not anchored as valid",
      "tie": {
-      "refusal": "notAnchored"
+      "refusal": "notAnchored",
+      "fork": "consume-refused-notAnchored",
+      "step": 0
      }
     },
     {
      "id": "public-witnesses-bound-the-drag.fails-closed-2.notLatestEvent",
      "text": "an attestation of an older latest event is refused",
      "tie": {
-      "refusal": "notLatestEvent"
+      "refusal": "notLatestEvent",
+      "fork": "consume-refused-notLatestEvent",
+      "step": 0
      }
     }
    ]

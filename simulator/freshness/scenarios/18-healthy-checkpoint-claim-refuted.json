@@ -220,16 +220,18 @@
    "clauses": [
     {
      "id": "healthy-checkpoint-claim-refuted.the-chain-checks-1.refutation_names_the_claim",
-     "text": "a refutation names the claimed rotation",
+     "text": "A refutation names the claimed rotation (the Lean: A refutation names the claimed rotation)",
      "tie": {
-      "theorem": "refutation_names_the_claim"
+      "theorem": "refutation_names_the_claim",
+      "step": 4
      }
     },
     {
      "id": "healthy-checkpoint-claim-refuted.the-chain-checks-2.refuter_saves_a_followable_checkpoint",
-     "text": "a party that can obtain the receipts refutes a claim on a followable rotation",
+     "text": "A party that can obtain the receipts refutes a claim on a followable rotation (the Lean: A refuter saves a checkpoint whose rotation is jointly confirmed, at any time before settlement)",
      "tie": {
-      "theorem": "refuter_saves_a_followable_checkpoint"
+      "theorem": "refuter_saves_a_followable_checkpoint",
+      "step": 4
      }
     }
    ]
@@ -239,9 +241,10 @@
    "clauses": [
     {
      "id": "healthy-checkpoint-claim-refuted.money-1.refuted_claimant_loses_its_stake",
-     "text": "the claimant's stake is paid to the refuter",
+     "text": "The claimant's stake is paid to the refuter (the Lean: A refuted claimant loses its stake to a distinct refuter)",
      "tie": {
-      "theorem": "refuted_claimant_loses_its_stake"
+      "theorem": "refuted_claimant_loses_its_stake",
+      "step": 4
      }
     }
    ]
@@ -253,7 +256,9 @@
      "id": "healthy-checkpoint-claim-refuted.fails-closed-1.noClaim",
      "text": "once refuted there is no claim to settle",
      "tie": {
-      "refusal": "noClaim"
+      "refusal": "noClaim",
+      "fork": "settle-refused-noClaim",
+      "step": 0
      }
     }
    ]

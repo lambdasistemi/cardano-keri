@@ -8,7 +8,7 @@ const INTEREST = {
   clock: 'time passes: attestations age, windows elapse',
 };
 const needsOf = a => ({ tag: needsTag(a), text: presents(a) });
-const NEEDS_WORDS = { keys: 'signature', own: 'own act', public: 'public witness', held: 'held', log: 'log it can obtain' };
+const NEEDS_WORDS = { keys: 'signature', own: 'own act', public: 'public witness', held: 'held', log: 'log it can obtain', open: 'open to anyone' };
 const maxOf = xs => xs.reduce((m, x) => Math.max(m, x), 0);
 const freshDigest = s => { let d = 1000 + s.kel.length; while (s.kel.some(e => e.said === d)) d++; return d; };
 const bestToken = (s, holder) => { const ts = s.tokens.filter(t => !holder || t.holder === holder); return (ts.find(t => t.attestation.ee === s.checkpoint) || ts[0] || { attestation: null }).attestation; };

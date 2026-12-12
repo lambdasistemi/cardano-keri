@@ -600,9 +600,10 @@
    "clauses": [
     {
      "id": "the-log-keeps-its-own-books.the-chain-checks-1.receipt_ok_iff",
-     "text": "a late receipt records what the witness has seen",
+     "text": "A late receipt records what the witness has seen (the Lean: receipt: accepted exactly when its guards hold, with exactly its effect)",
      "tie": {
-      "theorem": "receipt_ok_iff"
+      "theorem": "receipt_ok_iff",
+      "step": 1
      }
     }
    ]
@@ -614,70 +615,90 @@
      "id": "the-log-keeps-its-own-books.fails-closed-1.saidReused",
      "text": "a digest already in the log is refused",
      "tie": {
-      "refusal": "saidReused"
+      "refusal": "saidReused",
+      "fork": "digest-already-used",
+      "step": 0
      }
     },
     {
      "id": "the-log-keeps-its-own-books.fails-closed-2.underReceipted",
      "text": "a rotation needs its threshold of receipts",
      "tie": {
-      "refusal": "underReceipted"
+      "refusal": "underReceipted",
+      "fork": "rotation-without-receipts",
+      "step": 0
      }
     },
     {
      "id": "the-log-keeps-its-own-books.fails-closed-3.unlistedReceipt",
      "text": "receipts from unlisted witnesses are refused",
      "tie": {
-      "refusal": "unlistedReceipt"
+      "refusal": "unlistedReceipt",
+      "fork": "rotation-unlisted-receipt",
+      "step": 0
      }
     },
     {
      "id": "the-log-keeps-its-own-books.fails-closed-4.duplicateReceipt",
      "text": "a witness receipts an event once",
      "tie": {
-      "refusal": "duplicateReceipt"
+      "refusal": "duplicateReceipt",
+      "fork": "rotation-twice-receipted",
+      "step": 0
      }
     },
     {
      "id": "the-log-keeps-its-own-books.fails-closed-5.eventNotInLog",
      "text": "there is no receipt for an event the log does not have",
      "tie": {
-      "refusal": "eventNotInLog"
+      "refusal": "eventNotInLog",
+      "fork": "receipt-for-a-missing-event",
+      "step": 0
      }
     },
     {
      "id": "the-log-keeps-its-own-books.fails-closed-6.servedBeyondLog",
      "text": "the agent serves only events the log has",
      "tie": {
-      "refusal": "servedBeyondLog"
+      "refusal": "servedBeyondLog",
+      "fork": "serve-beyond-the-log",
+      "step": 0
      }
     },
     {
      "id": "the-log-keeps-its-own-books.fails-closed-7.keyNotInLog",
      "text": "only a key that signed for the identifier can leak",
      "tie": {
-      "refusal": "keyNotInLog"
+      "refusal": "keyNotInLog",
+      "fork": "leak-of-a-stranger-key",
+      "step": 0
      }
     },
     {
      "id": "the-log-keeps-its-own-books.fails-closed-8.witnessNotCompromised",
      "text": "a forged reply needs the witness key",
      "tie": {
-      "refusal": "witnessNotCompromised"
+      "refusal": "witnessNotCompromised",
+      "fork": "forge-without-the-key",
+      "step": 0
      }
     },
     {
      "id": "the-log-keeps-its-own-books.fails-closed-9.witnessHasNoLog",
      "text": "a witness that receipted nothing has no key state",
      "tie": {
-      "refusal": "witnessHasNoLog"
+      "refusal": "witnessHasNoLog",
+      "fork": "a-witness-with-no-log",
+      "step": 0
      }
     },
     {
      "id": "the-log-keeps-its-own-books.fails-closed-10.notLaterEstablishment",
      "text": "the checkpoint advances only to a later establishment event",
      "tie": {
-      "refusal": "notLaterEstablishment"
+      "refusal": "notLaterEstablishment",
+      "fork": "advance-to-the-checkpoint-itself",
+      "step": 0
      }
     }
    ]

@@ -6,7 +6,7 @@ const actorKey = a => (a === 'clock' ? 'clock' : a);
 function sceneG(cls, key, x, y) { return sv('g', { class: cls, dataset: { obj: cls.split(' ')[0], key }, transform: x === undefined ? null : `translate(${x},${y})` }); }
 function drawActor(svg, who, x, y, sub, badge) {
   const g = sv('g', { class: 'actor' + (app.actor === who ? ' on' : ''), dataset: { obj: 'actor', key: who }, transform: `translate(${x},${y})`, onclick: () => selectActor(who) },
-    sv('circle', { class: 'avatar', r: 24 }), sv('text', { class: 'nm', y: 4 }, CAST[who].name), sv('text', { class: 'role', y: 40 }, sub), badge ? sv('text', { class: 'badge', y: 54 }, badge) : null);
+    sv('rect', { class: 'hit', x: -44, y: -30, width: 88, height: 98, fill: 'transparent' }), sv('circle', { class: 'avatar', r: 24 }), sv('text', { class: 'nm', y: 4 }, CAST[who].name), sv('text', { class: 'role', y: 40 }, sub), badge ? sv('text', { class: 'badge', y: 54 }, badge) : null);
   svg.append(g);
 }
 function drawScene() {

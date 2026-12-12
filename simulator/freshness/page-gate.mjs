@@ -116,6 +116,13 @@ export function smoke(html) {
   const nFree = F.app().nodes.size; $('slot-plus1').click();
   check('a move past the exact domain is refused in words', /exact/.test($('slot-msg').textContent) && F.app().nodes.size === nFree && !d.querySelectorAll('.thm-row.broken').length);
   $('hist-first').click(); check('the words about the exact domain go with the next move of the play', $('slot-msg').textContent === '');
+  // at the limit every other move is played, and no lamp turns red from the page's own arithmetic: the rows say "not evaluated"
+  F.startStory('__free'); $('slot-input').value = String(Number.MAX_SAFE_INTEGER); ev($('slot-input'), 'change');
+  for (const kind of ['serve', 'query', 'leak', 'setPublic']) {
+    $('manual-kind').value = kind; ev($('manual-kind'), 'change'); const n = F.app().nodes.size; $('manual-submit').click();
+    check('a ' + kind + ' at the limit of the exact domain is played, and breaks no lamp', F.app().nodes.size >= n && !d.querySelectorAll('.thm-row.broken').length);
+  }
+  check('the lamps say they are not evaluated at the limit', /not evaluated/.test($('found').textContent) || /not evaluated/.test($('ledger').textContent));
   deadButtons('after every move');
   if (w.__errors.length) bad('an exception was raised: ' + errs()[0]);
   return out;
@@ -138,6 +145,7 @@ async function main() {
       ['a control unwired (the next button)', "$('hist-next').addEventListener('click'", "$('hist-next').addEventListener('mouseover'", 'hist-next'],
       ['every row of a step empty', 'if (!node.rows) node.rows = rowsAt(node.session, node.session.steps.length - 1, app.story.story !== FREE);', 'if (!node.rows) node.rows = {};', 'every step shows its pinned theorem rows', 'selftest'],
       ['a theorem checker thrown (tick_ok_iff)', "IFF('tick_ok_iff', 'tick', () => true,", "IFF('tick_ok_iff', 'tick', () => { throw Error('seeded row'); },", 'every theorem row holds', 'selftest'],
+      ['rows evaluated at the limit of the exact domain', 'const tooBig = !outside && (bigNat(ctx.b) || bigNat(ctx.a) || bigNat(ctx.s));', 'const tooBig = false;', 'at the limit of the exact domain'],
       ['a control unwired (+window)', "$('slot-plusw').addEventListener('click'", "$('slot-plusw').addEventListener('mouseover'", '+window'],
       ['a control unwired (Reset)', "$('btn-reset').addEventListener('click'", "$('btn-reset').addEventListener('mouseover'", 'Reset'],
       ['a control unwired (the move composer)', "$('manual-submit').addEventListener('click'", "$('manual-submit').addEventListener('mouseover'", 'manual move'],

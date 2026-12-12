@@ -327,9 +327,11 @@
    "clauses": [
     {
      "id": "an-old-attestation-of-the-old-keys.the-chain-checks-1.fresh_spend_signer_was_current",
-     "text": "a retired key is accepted only while the rotation retiring it lacks the outgoing quorum, or within the consumer's window",
+     "text": "A retired key is accepted by a consumer that requires freshness only in two cases, and only when the consumer's minimum exceeds N - M plus the compromised witnesses (here N = 3 listed witnesses, M = 2 the outgoing quorum, none compromised, a minimum of 2 exceeds 1): the key was the log's current key at some instant no more than the maximum age before the transaction's upper bound, or the rotation retiring it, made by the cutoff (the upper bound minus the maximum age), still lacked the outgoing quorum at that cutoff (the Lean: A consumer that requires freshness accepts a retired key only while the rotation retiring it lacks the outgoing quorum)",
      "tie": {
-      "theorem": "fresh_spend_signer_was_current"
+      "theorem": "fresh_spend_signer_was_current",
+      "fork": "a-generous-consumer",
+      "step": 0
      }
     }
    ]
@@ -341,7 +343,8 @@
      "id": "an-old-attestation-of-the-old-keys.fails-closed-1.tooOld",
      "text": "an attestation older than the consumer's maximum age is refused at the transaction's upper bound",
      "tie": {
-      "refusal": "tooOld"
+      "refusal": "tooOld",
+      "step": 7
      }
     }
    ]

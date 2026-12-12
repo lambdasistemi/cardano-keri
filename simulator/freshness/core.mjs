@@ -536,26 +536,29 @@ function describeAction(a, s) {
     default: return 'unknown move';
   }
 }
-// What a move needs, read off its guards in Machine.lean: a signature by a key the party can sign with (spend: `canSign`); the
-// party's own act (the controller's log, an attacker's holdings, a witness's late receipt); an answer from a witness endpoint
-// that is public (query by anyone but the controller); the log the party can obtain (`obtains`: the willing controller, any
-// party when the witnesses are public, otherwise only the prefix the controller served); or a reply or a token the party holds
-// (mint, burn). Moves by the controller also need it to be willing (`acts`).
+// What a move needs, as each guard of `step` in Machine.lean says it (the scenario gate reconciles this table with the guards of every
+// branch of `step`): `canSign` (a signature by a key the party can sign with: spend), `witnessesPublic` (a query by anyone but the
+// controller), `obtains` (the log the party can obtain: advance, suspend, refute, lift, consume), a held reply or token (mint, burn),
+// `fresh` (an attestation, only when the consumer requires one: spend, consume), `acts` (a controller must be willing: every move a
+// party makes). A move with none of these but `acts` (settle) needs nothing else.
 function needsTag(a) {
   const [k, d] = ctorOf(a);
   if (k === 'spend') return 'keys';
   if (['tick', 'rotate', 'interact', 'serve', 'setPublic', 'leak', 'compromise', 'forge', 'receipt'].includes(k)) return 'own';
   if (k === 'query') return d.party === 'controller' ? 'own' : 'public';
   if (['mint', 'burn'].includes(k)) return 'held';
+  if (k === 'settle') return 'open';
   return 'log';
 }
+const freshWords = d => (d.c && d.c.requirement !== null && d.c.requirement !== undefined ? '; the consumer requires freshness, so an attestation minted for the checkpoint' : '; the consumer requires no freshness, so no attestation');
 function presents(a) {
   const [k, d] = ctorOf(a);
   switch (needsTag(a)) {
-    case 'keys': return 'a signature by the key the party can sign with, and the attestation read by reference';
+    case 'keys': return 'a signature by a key the party can sign with' + freshWords(d);
     case 'public': return 'a witness endpoint that answers outsiders: the witnesses must be public';
     case 'held': return k === 'mint' ? 'witness replies the party holds, and an attestation to certify them' : 'an attestation token the party holds';
-    case 'log': return 'the log up to the event, which this party can obtain: the willing controller, anyone while the witnesses are public, otherwise only what was served';
+    case 'open': return 'nothing beyond the claim\'s window having passed; a controller must be willing';
+    case 'log': return 'the log up to the event, which this party can obtain: the willing controller, anyone while the witnesses are public, otherwise only what was served' + (k === 'consume' ? freshWords(d) : '');
     default:
       if (k === 'tick') return 'nothing: the clock moves';
       if (k === 'query') return 'its own witnesses answer the willing controller, public or not';
@@ -634,8 +637,23 @@ const CONSUMER_WORDS = { 1: 'requires no freshness', 2: '2 witnesses, at most 3 
 
 /* ---- helpers shared by the rows ---------------------------------------- */
 const Acts = (s, p) => p !== 'controller' || s.willing;
-const refusedAt = (s, a) => !step(s, a).ok;
-const acceptsAt = (s, a) => step(s, a).ok;
+// Every hypothetical move a row makes goes through hstep. Where the move is the very one the step recorded, from the very state
+// it was made from, the recorded result is the answer and nothing is executed again: a row judges what the record says (a record
+// whose post-state is wrong must turn its row red), and only a move nobody recorded is run on the machine.
+const RECORDS = new WeakMap();
+let CURRENT = null;
+function hstep(s, a) {
+  const ctx = CURRENT;
+  if (ctx && ctx.run) {
+    let ca = RECORDS.get(ctx.run.steps);
+    if (!ca || ca.length !== ctx.run.steps.length) { ca = ctx.run.steps.map(x => canon(x.a)); RECORDS.set(ctx.run.steps, ca); }
+    const key = canon(a);
+    for (let j = Math.min(ctx.i, ctx.run.steps.length - 1); j >= 0; j--) if (ca[j] === key && eq(ctx.run.steps[j].b, s)) return ctx.run.steps[j].r;
+  }
+  return step(s, a);
+}
+const refusedAt = (s, a) => !hstep(s, a).ok;
+const acceptsAt = (s, a) => hstep(s, a).ok;
 const NA = { x: false, h: true };
 const keysIn = s => eraseDups([...s.kel.flatMap(e => { const k = keyStateOf(e); return k ? [k.key, k.next] : []; }), 99]);
 const witnessesIn = s => eraseDups([...s.kel.flatMap(e => [...((keyStateOf(e) || { witnesses: [] }).witnesses), ...receiptors(e)]), 99]);
@@ -755,7 +773,7 @@ function laggingWitness(s) {
     const ks = stateAt(s.kel, i), ks0 = stateAt(s.kel, acc.checkpoint);
     if (!(s.kel[i].madeAt < a.attestedAt && behind(s, acc.checkpoint, i) === 4 && ks && ks0 && eq(ks.witnesses, ks0.witnesses) &&
       ks0.witnesses.length === 12 && ks0.threshold === 8 && ks.threshold === 8)) continue;
-    const r = step(s, { spend: { c: fiveWitnesses, party: 'attacker', signer: k, upper: acc.upper, a } });
+    const r = hstep(s, { spend: { c: fiveWitnesses, party: 'attacker', signer: k, upper: acc.upper, a } });
     if (!r.ok && r.reason === 'tooFewWitnesses') return true;
   }
   return false;
@@ -797,7 +815,7 @@ function twoAges(s) {
     if (!c1.requirement || !c2.requirement || c1.requirement.minCount !== c2.requirement.minCount || c1.requirement.maxAge === c2.requirement.maxAge) continue;
     for (const p of PARTIES) for (const k of keysIn(s).slice(0, 3)) for (const u of eraseDups([s.now + 1, t.attestation.attestedAt + c1.requirement.maxAge, t.attestation.attestedAt + c2.requirement.maxAge])) {
       if (acceptsAt(s, { spend: { c: c1, party: p, signer: k, upper: u, a: t.attestation } })) {
-        const r = step(s, { spend: { c: c2, party: p, signer: k, upper: u, a: t.attestation } });
+        const r = hstep(s, { spend: { c: c2, party: p, signer: k, upper: u, a: t.attestation } });
         if (!r.ok && r.reason === 'tooOld') return true;
       }
     }
@@ -814,11 +832,11 @@ T('consume_keeps_tokens', 'step', 'R3', withKind('consume', c => (c.r.ok ? { x: 
 const holderVariants = s => [reassign(s, 'controller'), reassign(s, 'hunter'), reassign(s, 'attacker')];
 T('spend_ignores_holder', 'universal', 'R3', withKind('spend', c => {
   if (!c.b.tokens.length) return NA;
-  return { x: true, h: holderVariants(c.b).every(v => step(v, c.a).ok === c.r.ok) };
+  return { x: true, h: holderVariants(c.b).every(v => hstep(v, c.a).ok === c.r.ok) };
 }));
 T('consume_ignores_holder', 'universal', 'R3', withKind('consume', c => {
   if (!c.b.tokens.length) return NA;
-  return { x: true, h: holderVariants(c.b).every(v => step(v, c.a).ok === c.r.ok) };
+  return { x: true, h: holderVariants(c.b).every(v => hstep(v, c.a).ok === c.r.ok) };
 }));
 T('advance_moves_checkpoint', 'step', 'R3, #718', withKind('advance', (c, d) => {
   if (!c.r.ok) return NA;
@@ -928,7 +946,7 @@ T('public_witnesses_let_a_hunter_advance', 'universal', 'R7, #718, XIV', c => {
   s.kel.forEach((e, to) => {
     if (!(s.checkpoint < to && keyStateOf(e) && jointlyConfirmed(s.kel, s.faultBound, s.checkpoint, to))) return;
     x = true;
-    const r = step(s, { advance: { party: 'hunter', to } });
+    const r = hstep(s, { advance: { party: 'hunter', to } });
     if (kindOfA(c.a) === 'advance' && eq(c.a, { advance: { party: 'hunter', to } }) && !(c.r.ok && eq(c.s, r.state))) h = false;
     if (!(r.ok && eq(r.state, { ...s, now: s.now + 1, checkpoint: to, claim: null, stakeHeld: 0, slashed: [...s.slashed, ...slashOf('hunter', s.claim)] }))) h = false;
   });
@@ -942,7 +960,7 @@ T('public_witnesses_answer_a_hunter', 'universal', 'R7, R10', c => {
     if (!(0 < seenBy(s.seen, w))) continue;
     x = true;
     const f = factsOf(s.kel.slice(0, seenBy(s.seen, w)));
-    const r = step(s, { query: { party: 'hunter', w } });
+    const r = hstep(s, { query: { party: 'hunter', w } });
     if (kindOfA(c.a) === 'query' && eq(c.a, { query: { party: 'hunter', w } }) && !(c.r.ok && eq(c.s, r.state))) h = false;
     if (!(f && r.ok && eq(r.state, { ...s, now: s.now + 1, replies: [...s.replies, { holder: 'hunter', reply: { witness: w, dt: s.now + 1, facts: f } }] }))) h = false;
   }
@@ -1056,7 +1074,7 @@ T('lifting_follows_the_rotation', 'universal', 'R15, R17', c => {
   if (!b.suspended || i === null || !jointAt(b.kel, b.faultBound, i)) return NA;
   const ps = PARTIES.filter(p => Acts(b, p) && obtains(b, p, i + 1));
   if (!ps.length) return NA;
-  return { x: true, h: observedAccepted(c, 'lift', d => ps.includes(d.party)) && ps.every(p => { const r = step(b, { lift: { party: p } });
+  return { x: true, h: observedAccepted(c, 'lift', d => ps.includes(d.party)) && ps.every(p => { const r = hstep(b, { lift: { party: p } });
     return r.ok && eq(r.state, { ...b, now: b.now + 1, checkpoint: i, suspended: false, settled: null, bondHeld: true, reposts: [...b.reposts, [p, b.freezeBond]] }); }) };
 });
 T('no_spend_while_claimed', 'universal', 'R13', c => (c.b.claim ? { x: true, h: observedRefused(c, 'spend') && refusedAll(c.b, sample(spendProbes(c.b), c.deep)) } : NA));
@@ -1137,7 +1155,7 @@ T('refuter_saves_a_followable_checkpoint', 'universal', 'R12, R15', c => {
   if (!cl || !jointAt(b.kel, b.faultBound, cl.rotation)) return NA;
   const ps = PARTIES.filter(p => Acts(b, p) && obtains(b, p, cl.rotation + 1));
   if (!ps.length) return NA;
-  return { x: true, h: !b.suspended && ps.every(p => { const r = step(b, { refute: { party: p, rotation: cl.rotation } });
+  return { x: true, h: !b.suspended && ps.every(p => { const r = hstep(b, { refute: { party: p, rotation: cl.rotation } });
     return r.ok && eq(r.state, { ...b, now: b.now + 1, checkpoint: cl.rotation, claim: null, stakeHeld: 0, slashed: [...b.slashed, { suspender: cl.suspender, refuter: p, amount: cl.bond }] }); }) };
 });
 T('refutation_names_the_claim', 'step', 'R12, R15', withKind('refute', (c, d) => (c.r.ok ? { x: true, h: !!c.b.claim && c.b.claim.rotation === d.rotation } : NA)));
@@ -1162,13 +1180,13 @@ T('refuted_suspender_loses_the_bond', 'step', 'R12', c => {
 T('willing_controller_refutes', 'universal', 'R14, R4', c => {
   const b = c.b, cl = b.claim;
   if (!b.willing || !cl || !jointAt(b.kel, b.faultBound, cl.rotation)) return NA;
-  const r = step(b, { refute: { party: 'controller', rotation: cl.rotation } });
+  const r = hstep(b, { refute: { party: 'controller', rotation: cl.rotation } });
   return { x: true, h: r.ok && !r.state.suspended && eq(r.state.slashed, [...b.slashed, { suspender: cl.suspender, refuter: 'controller', amount: cl.bond }]) };
 });
 function endpointDown(s) {
   const cl = s.claim;
   if (s.witnessesPublic || !cl || cl.suspender !== 'attacker' || !jointAt(s.kel, s.faultBound, cl.rotation)) return false;
-  const h = step(s, { refute: { party: 'hunter', rotation: cl.rotation } }), k = step(s, { refute: { party: 'controller', rotation: cl.rotation } });
+  const h = hstep(s, { refute: { party: 'hunter', rotation: cl.rotation } }), k = hstep(s, { refute: { party: 'controller', rotation: cl.rotation } });
   return !h.ok && h.reason === 'withheld' && k.ok && eq(k.state.slashed, [...s.slashed, { suspender: 'attacker', refuter: 'controller', amount: cl.bond }]);
 }
 T('controller_refutes_when_the_endpoint_is_down', 'existential', 'R14', c => (c.deep ? { x: endpointDown(c.b), h: true } : NA),
@@ -1178,7 +1196,7 @@ function unfollowableEnds(run, i) {
   for (let j = 0; j <= i + 1; j++) for (let m = j; m <= i + 1; m++) {
     const s = sts[j], s2 = sts[m], nx = nextEstablishment(s.kel, s.checkpoint);
     if (nx === null || !s2.suspended || s2.settled !== nx) continue;
-    const r = step(s, { advance: { party: 'hunter', to: nx } });
+    const r = hstep(s, { advance: { party: 'hunter', to: nx } });
     if (r.ok || r.reason !== 'notJointlyConfirmed') continue;
     for (const acc of s.accepted) {
       const [uk, ud] = ctorOf(acc.use);
@@ -1193,7 +1211,7 @@ T('unfollowable_rotation_ends_in_suspension', 'existential', 'R11, R12, XIV', c 
 function healthyRefuted(s) {
   const cl = s.claim;
   if (!cl || cl.suspender !== 'attacker' || !jointAt(s.kel, s.faultBound, cl.rotation)) return false;
-  const r = step(s, { refute: { party: 'hunter', rotation: cl.rotation } });
+  const r = hstep(s, { refute: { party: 'hunter', rotation: cl.rotation } });
   return r.ok && !r.state.suspended && eq(r.state.slashed, [...s.slashed, { suspender: 'attacker', refuter: 'hunter', amount: cl.bond }]);
 }
 T('healthy_claim_refuted_and_slashed', 'existential', 'R12', c => (c.deep ? { x: healthyRefuted(c.b), h: true } : NA), ['healthy-checkpoint-claim-refuted']);
@@ -1460,13 +1478,20 @@ const LAMPS = [
 ];
 
 // one report per step: every row, keyed by its declaration's exact name, { exhibited, holds, notes, by: [name] }
+// The rows do their own arithmetic and make hypothetical moves (one instant on, one witness asked) that the machine computes in the
+// exact domain 0 to 2^53 - 1. A row is evaluated only where every number of its step is far enough below that limit that no sum a
+// row forms can leave it; otherwise it reports "not evaluated", which is no verdict and never "broken".
+const ROW_LIMIT = 2 ** 50;
+const bigNat = v => (typeof v === 'number' ? v > ROW_LIMIT : v && typeof v === 'object' ? Object.values(v).some(bigNat) : false);
 function theoremReport(ctx) {
   const out = {};
   const outside = !!(ctx.r && !ctx.r.ok && outsideDomain(ctx.r.reason)) || !!(ctx.b && validateState(ctx.b));
+  const tooBig = !outside && (bigNat(ctx.b) || bigNat(ctx.a) || bigNat(ctx.s));
   for (const t of TH) {
-    if (outside) { out[t.name] = { exhibited: false, holds: true, notes: 'outside the exact domain: not a verdict of the machine', by: [t.name] }; continue; }
+    if (outside || tooBig) { out[t.name] = { exhibited: false, holds: true, notEvaluated: true, notes: outside ? 'outside the exact domain: not a verdict of the machine' : 'not evaluated: a number of this step is beyond ' + ROW_LIMIT + ', where the rows cannot add and ask in the exact domain', by: [t.name] }; continue; }
     let r;
-    try { r = t.row(ctx) || NA; } catch (e) { r = { x: false, h: false, n: 'threw: ' + (e && e.message) }; }
+    CURRENT = ctx;
+    try { r = t.row(ctx) || NA; } catch (e) { r = { x: false, h: false, n: 'threw: ' + (e && e.message) }; } finally { CURRENT = null; }
     out[t.name] = { exhibited: !!r.x, holds: !!r.h, notes: r.n || '', by: [t.name] };
   }
   return out;
@@ -1526,18 +1551,79 @@ function replayCell(s, cell, where, extra) {
   }
   return { next: r.state, applied: true };
 }
+// The shape of the whole corpus, field by field, by type and range: a string where a flag stands, an array where an offset
+// stands, an index past its list, a field that is missing or extra is a problem. Cells are checked one by one by validateCell.
+function corpusShape(corpus) {
+  const out = [];
+  const isObj = o => !!o && typeof o === 'object' && !Array.isArray(o);
+  const fields = (o, want, label) => {
+    if (!isObj(o)) { out.push(label + ': not an object'); return false; }
+    const have = Object.keys(o).sort().join(), need = [...want].sort().join();
+    if (have !== need) { out.push(label + ': fields ' + have + ', not ' + need); return false; }
+    return true;
+  };
+  const str = (v, label) => { if (typeof v !== 'string' || !v) out.push(label + ': not a name'); };
+  const bool = (v, label) => { if (typeof v !== 'boolean') out.push(label + ': not true or false'); };
+  const nat = (v, label, max) => { if (!isNat(v) || (max !== undefined && v > max)) out.push(label + ': not a natural number' + (max !== undefined ? ' within 0 to ' + max : '')); };
+  const list = (v, label) => { if (!Array.isArray(v)) { out.push(label + ': not a list'); return false; } return true; };
+  const reg = (r, label, registered) => {
+    const bad = validateRegistration(r);
+    if (registered === true && bad) out.push(label + ': registered, yet the registration is outside the Lean domain (' + bad + ')');
+    if (registered === false && bad) out.push(label + ': flagged unregistered for a reason that is no non-enrolment: ' + bad);
+    if (registered === false && !bad && enrolled(r.inception, r.receipts, r.window, r.bond, r.freezeBond)) out.push(label + ': flagged unregistered, yet the machine admits it');
+    if (registered === true && !bad && !enrolled(r.inception, r.receipts, r.window, r.bond, r.freezeBond)) out.push(label + ': flagged registered, yet the machine refuses it');
+  };
+  if (!fields(corpus, ['grid', 'leanStories', 'schema', 'stories', 'traces', 'version'], 'corpus')) return out;
+  if (corpus.schema !== 'cardano-keri.freshness-trace') out.push('schema: ' + corpus.schema);
+  if (corpus.version !== 1) out.push('version: ' + corpus.version);
+  const story = (st, label, kind) => {
+    const want = kind === 'lean' ? ['forks', 'initial', 'name', 'registered', 'registration', 'trunk'] : ['forks', 'initial', 'registered', 'registration', 'story', 'trunk'];
+    if (!fields(st, want, label)) return;
+    str(kind === 'lean' ? st.name : st.story, label + ' name'); bool(st.registered, label + ' registered');
+    const okTrunk = list(st.trunk, label + ' trunk'), okForks = list(st.forks, label + ' forks');
+    if (typeof st.registered === 'boolean') {
+      reg(st.registration, label, st.registered);
+      if (!st.registered && ((okTrunk && st.trunk.length) || (okForks && st.forks.length))) out.push(label + ': unregistered, yet it carries cells that cannot be replayed');
+    }
+    if (okForks) st.forks.forEach((f, i) => {
+      if (kind === 'lean') { if (fields(f, ['cell', 'expect'], label + ' fork ' + i)) str(f.expect, label + ' fork ' + i + ' expect'); }
+      else if (fields(f, ['after', 'cells', 'id'], label + ' fork ' + i)) { str(f.id, label + ' fork ' + i + ' id'); nat(f.after, label + ' fork ' + i + ' offset', okTrunk ? st.trunk.length : undefined); list(f.cells, label + ' fork ' + i + ' cells'); }
+    });
+  };
+  if (list(corpus.leanStories, 'leanStories')) corpus.leanStories.forEach((s, i) => story(s, 'lean story ' + i, 'lean'));
+  if (list(corpus.stories, 'stories')) corpus.stories.forEach((s, i) => story(s, 'story ' + i, 'mine'));
+  if (list(corpus.traces, 'traces')) corpus.traces.forEach((t, i) => {
+    if (!fields(t, ['cells', 'initial', 'registration', 'seed', 'story'], 'trace ' + i)) return;
+    nat(t.seed, 'trace ' + i + ' seed'); str(t.story, 'trace ' + i + ' story'); list(t.cells, 'trace ' + i + ' cells'); reg(t.registration, 'trace ' + i, true);
+  });
+  if (fields(corpus.grid, ['bases', 'cells'], 'grid')) {
+    const okB = list(corpus.grid.bases, 'grid bases'), okC = list(corpus.grid.cells, 'grid cells');
+    if (okB) corpus.grid.bases.forEach((b, i) => { if (fields(b, ['after', 'state', 'story'], 'grid base ' + i)) { nat(b.after, 'grid base ' + i + ' offset'); str(b.story, 'grid base ' + i + ' story'); } });
+    if (okB && okC) corpus.grid.cells.forEach((c, i) => { if (isObj(c)) nat(c.base, 'grid cell ' + i + ' base index', corpus.grid.bases.length - 1); });
+  }
+  return out;
+}
+// the number of cells the corpus holds, counted from its structure and not by replaying it
+function corpusCells(corpus) {
+  let n = 0;
+  for (const s of corpus.leanStories) n += s.trunk.length + s.forks.length;
+  for (const s of corpus.stories) n += s.trunk.length + s.forks.reduce((m, f) => m + f.cells.length, 0);
+  for (const t of corpus.traces) n += t.cells.length;
+  return n + corpus.grid.cells.length;
+}
 function checkCorpus(corpus, opts) {
   const problems = [], seenRefusals = new Set(), stepsOf = [];
   let cells = 0, applied = 0, refused = 0;
   const count = r => { cells++; if (r.applied) applied++; if (r.refused) { refused++; seenRefusals.add(r.refused); } };
-  if (corpus.schema !== 'cardano-keri.freshness-trace') problems.push('schema: ' + corpus.schema);
+  const shape = corpusShape(corpus);
+  if (shape.length) return { problems: shape, cells, applied, refused, seenRefusals, stepsOf };
   for (const k of ['leanStories', 'stories', 'traces']) if (!Array.isArray(corpus[k]) || !corpus[k].length) problems.push('corpus has no ' + k);
   if (!corpus.grid || !corpus.grid.cells || !corpus.grid.cells.length) problems.push('corpus has no grid');
   if (problems.length) return { problems, cells, applied, refused, seenRefusals, stepsOf };
   const story = (st, label) => {
     if (!Array.isArray(st.trunk) || !Array.isArray(st.forks || [])) { problems.push(label + ': the trunk or the forks are not lists'); return null; }
     const reg = register(st.registration);
-    if (reg.ok !== !!st.registered) problems.push(label + ': registration ' + (reg.ok ? 'admitted' : 'refused') + ' by the core, ' + (st.registered ? 'admitted' : 'refused') + ' by the Lean');
+    if (reg.ok !== st.registered) problems.push(label + ': registration ' + (reg.ok ? 'admitted' : 'refused') + ' by the core, ' + (st.registered ? 'admitted' : 'refused') + ' by the Lean');
     if (!reg.ok) return null;
     if (!eq(reg.state, st.initial)) problems.push(label + ': initial state differs');
     let cur = reg.state; const states = [cur];
@@ -1579,6 +1665,8 @@ function checkCorpus(corpus, opts) {
     if (r.problem) problems.push(r.problem); else count(r);
     stepsOf.push({ before: b.state, cell: c });
   });
+  const held = corpusCells(corpus);
+  if (cells !== held && !problems.length) problems.push('the corpus holds ' + held + ' cells and ' + cells + ' were compared: a comparison was dropped');
   for (const r of LEAN_REFUSALS) if (!seenRefusals.has(r)) problems.push('no corpus cell is refused ' + r + ': the refusal\'s parity is not shown');
   return { problems, cells, applied, refused, seenRefusals, stepsOf };
 }

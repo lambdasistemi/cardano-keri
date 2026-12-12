@@ -117,9 +117,10 @@
    "clauses": [
     {
      "id": "handover-with-both-quorums.the-chain-checks-1.public_witnesses_let_a_hunter_advance",
-     "text": "a handover receipted by both rosters is followed by a hunter with public witnesses",
+     "text": "A handover receipted by both rosters is followed by a hunter with public witnesses (the Lean: With public witnesses a hunter advances the checkpoint)",
      "tie": {
-      "theorem": "public_witnesses_let_a_hunter_advance"
+      "theorem": "public_witnesses_let_a_hunter_advance",
+      "step": 1
      }
     }
    ]
@@ -131,7 +132,9 @@
      "id": "handover-with-both-quorums.fails-closed-1.notFollowingRotation",
      "text": "there is no rotation left to claim",
      "tie": {
-      "refusal": "notFollowingRotation"
+      "refusal": "notFollowingRotation",
+      "fork": "suspend-refused-notFollowingRotation",
+      "step": 0
      }
     }
    ]

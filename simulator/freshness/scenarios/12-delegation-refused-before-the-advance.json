@@ -377,9 +377,10 @@
    "clauses": [
     {
      "id": "delegation-refused-before-the-advance.the-chain-checks-1.stale_checkpoint_starves_a_later_delegation",
-     "text": "a stale checkpoint starves a delegation made under newer keys",
+     "text": "A stale checkpoint starves a delegation made under newer keys (the Lean: A stale checkpoint starves a delegation made under newer keys)",
      "tie": {
-      "theorem": "stale_checkpoint_starves_a_later_delegation"
+      "theorem": "stale_checkpoint_starves_a_later_delegation",
+      "step": 8
      }
     }
    ]
@@ -391,14 +392,18 @@
      "id": "delegation-refused-before-the-advance.fails-closed-1.signedByLaterKeys",
      "text": "content signed by later keys is not readable from the stale checkpoint",
      "tie": {
-      "refusal": "signedByLaterKeys"
+      "refusal": "signedByLaterKeys",
+      "fork": "consume-refused-signedByLaterKeys",
+      "step": 0
      }
     },
     {
      "id": "delegation-refused-before-the-advance.fails-closed-2.unwillingController",
      "text": "an unwilling controller does not advance for Cardano",
      "tie": {
-      "refusal": "unwillingController"
+      "refusal": "unwillingController",
+      "fork": "advance-refused-unwillingController",
+      "step": 0
      }
     }
    ]

@@ -608,16 +608,18 @@
    "clauses": [
     {
      "id": "one-compromised-witness.the-chain-checks-1.held_reply_honest_or_forged",
-     "text": "a forged reply needs a witness key the attacker holds",
+     "text": "A forged reply needs a witness key the attacker holds (the Lean: A held reply is honest or forged)",
      "tie": {
-      "theorem": "held_reply_honest_or_forged"
+      "theorem": "held_reply_honest_or_forged",
+      "step": 4
      }
     },
     {
      "id": "one-compromised-witness.the-chain-checks-2.minted_attestation_witnessed",
-     "text": "a minted attestation counts the distinct witnesses whose replies it received",
+     "text": "A minted attestation counts the distinct witnesses whose replies it received (the Lean: A minted attestation is backed by distinct listed witnesses)",
      "tie": {
-      "theorem": "minted_attestation_witnessed"
+      "theorem": "minted_attestation_witnessed",
+      "step": 5
      }
     }
    ]
@@ -629,21 +631,27 @@
      "id": "one-compromised-witness.fails-closed-1.tooFewWitnesses",
      "text": "a consumer requiring two witnesses refuses a one-witness attestation",
      "tie": {
-      "refusal": "tooFewWitnesses"
+      "refusal": "tooFewWitnesses",
+      "fork": "spend-refused-tooFewWitnesses",
+      "step": 0
      }
     },
     {
      "id": "one-compromised-witness.fails-closed-2.futureDated",
      "text": "a reply dated after the mint's upper bound is refused",
      "tie": {
-      "refusal": "futureDated"
+      "refusal": "futureDated",
+      "fork": "forged-reply-dated-after-the-bound",
+      "step": 1
      }
     },
     {
      "id": "one-compromised-witness.fails-closed-3.disagreeingReplies",
      "text": "replies that report different facts are refused",
      "tie": {
-      "refusal": "disagreeingReplies"
+      "refusal": "disagreeingReplies",
+      "fork": "replies-that-disagree",
+      "step": 1
      }
     }
    ]

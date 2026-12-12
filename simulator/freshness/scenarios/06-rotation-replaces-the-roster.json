@@ -397,9 +397,10 @@
    "clauses": [
     {
      "id": "rotation-replaces-the-roster.the-chain-checks-1.replaced_roster_satisfies_any_minimum",
-     "text": "the rotation's roster shares no witness with the checkpoint's, so every listed witness is behind",
+     "text": "The rotation's roster shares no witness with the checkpoint's, so every listed witness is behind (the Lean: A rotation that replaces the roster leaves every listed witness behind)",
      "tie": {
-      "theorem": "replaced_roster_satisfies_any_minimum"
+      "theorem": "replaced_roster_satisfies_any_minimum",
+      "step": 9
      }
     }
    ]
@@ -411,7 +412,9 @@
      "id": "rotation-replaces-the-roster.fails-closed-1.notJointlyConfirmed",
      "text": "the registry cannot follow a rotation that lacks the outgoing quorum",
      "tie": {
-      "refusal": "notJointlyConfirmed"
+      "refusal": "notJointlyConfirmed",
+      "fork": "advance-refused-notJointlyConfirmed",
+      "step": 0
      }
     }
    ]

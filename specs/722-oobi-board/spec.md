@@ -38,6 +38,11 @@ Precision taken from the ledger and the design, not added to them:
   already exists, so any number of tips per target can live at once.
 - Spending an output needs its owner's authorization; that is the ledger's rule, not the policy's.
   It is what makes editing, handing over and burning a holder's acts.
+- The policy runs only when tip assets are minted or burned. It cannot make a tip asset stay alone in
+  its output or keep an inline datum: a holder's wallet may bundle several units in one output or
+  drop the datum. The model covers tips as posted, one unit in one output with its content; other
+  output shapes are outside its guarantees. What the chain does guarantee is that every unit was
+  paid for.
 
 ## Requirements
 
@@ -54,7 +59,7 @@ Precision taken from the ledger and the design, not added to them:
 | name | fails when | holds when |
 |---|---|---|
 | posting pays the fee | a post is accepted whose treasury donation is below the fee times the number of tip assets minted | the post is refused |
-| one tip asset per posted tip | a post creates a tip without minting its asset, or a burn removes a tip without burning its asset | live tips and live tip assets match one for one |
+| every tip asset paid for | the live tip asset units exceed the units posted with their fees, or a burn removes a tip without burning its asset | each posted tip mints one unit and pays one fee; each burn removes one tip and one unit |
 | tip content not judged | the outcome of a post or an edit depends on the content, or on whether it names the identifier whose hash is the asset name | only the fee, the donation and the holder's authorization decide |
 | many tips per target | a post is refused because a tip asset with the same name exists | it is accepted as its own output |
 | only the holder edits, hands over or burns | an edit, hand-over or burn without the holder's authorization is accepted | it is refused |

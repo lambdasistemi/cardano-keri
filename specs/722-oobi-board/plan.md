@@ -50,6 +50,8 @@ its fold and its uniqueness are not used.
 
 - The bytes: CBOR datums, asset-name encoding, the hash function, signatures.
 - Minimum ADA and transaction fees.
+- Wallet outputs that bundle several tip asset units, or hold one without an inline datum: the
+  policy cannot prevent them; a hunter reads only outputs with an inline datum.
 - What the content means (an OOBI's URL, target and date), what a URL serves, and the hunter's
   checks. These are off chain.
 - The identity registry and its checkpoints.

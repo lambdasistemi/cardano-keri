@@ -8,12 +8,15 @@ convict is that we cannot prove that the old keys has not been stolen." …
 separate evidence under principle VI". Its refinement of the same day: "if
 it's proven false, the hunter has to be slashed alive"; "the other hunters
 will try to get that bet by proving him wrong"; and, on refusing the keys at
-once: "Yes, I think that's correct."
+once: "Yes, I think that's correct."; and on rollback: "Rollback is always possible
+... it costs" a new deposit ("you have to set up the bond again because it's
+gone").
 Amended, principle XIV: a bonded claim that the authentic rotation following
 the checkpoint's establishment event, signed by the committed next keys, lacks
 the outgoing quorum convicts the checkpoint unless refuted within the window;
 the checkpoint's keys are refused from the moment the claim is open; a refuted
-claim advances the checkpoint and pays its bond to the refuter; a convicted checkpoint is refused
+claim advances the checkpoint and pays its bond to the refuter; a settled
+conviction is revived, at the cost of a new deposit, by the quorum receipts; a convicted checkpoint is refused
 by every consumer, as keys and as anchors.
 Amended, Governance: the list of recorded instructions adds 2026-12-12.
 Dependent guidance synchronized: AGENTS.md (CLAUDE.md links to it).
@@ -435,16 +438,20 @@ moment the claim is open, every consumer refuses the checkpoint's keys: the
 rotation proves them retired, and the bet decides only the ending. During the
 maturation window anyone refutes the claim by showing the outgoing-quorum
 receipts over the same rotation, which advances the checkpoint past it; the
-claim then fails and its bond is paid to the refuter. An unrefuted claim settles: the
-checkpoint is convicted as superseded and every consumer refuses it, whether it
-reads the checkpoint's keys or content anchored in its log. The reason is that the rotation proves the old keys retired, nothing
-proves that they were not stolen, and a rotation without the outgoing quorum is
-one the registry cannot follow: an identity whose rotation is ineligible goes
-from stale to dead in that registry. Witnesses that such a rotation cuts stay
-honest and stale and would otherwise keep confirming the retired keys. The bond
+claim then fails and its bond is paid to the refuter. An unrefuted claim
+settles: the checkpoint is convicted as superseded and every consumer refuses
+it, whether it reads the checkpoint's keys or content anchored in its log. The
+reason is that the rotation proves the old keys retired, nothing proves that
+they were not stolen, and a rotation without the outgoing quorum is one the
+registry cannot follow. Witnesses that such a rotation cuts stay honest and
+stale and would otherwise keep confirming the retired keys. The conviction is
+not terminal: whoever later shows the outgoing-quorum receipts over the
+rotation revives the checkpoint, which follows the rotation, and posts its
+deposit again, while the settlement stays paid; later evidence may complete a
+missing quorum. A conviction stays only while no such receipts exist. The bond
 and the window are security parameters, large and long enough that a false
-claim is unbearably expensive; their values and the settlement of the
-checkpoint's deposit are open
+claim is unbearably expensive; their values and the settlement's payout are
+open
 ([#725](https://github.com/lambdasistemi/cardano-keri/issues/725)); the
 model is `lean/CardanoKeri/Freshness/`. Conviction for duplicity remains
 under principle VI.

@@ -176,6 +176,19 @@ controller's own refutation submitted on chain) for its whole length is
 practically impossible. Under R13 the checkpoint is refused from the commitment
 on, so a long window costs no safety; it only delays the ending.
 
+**R15. Rollback is always possible; it costs a new deposit.**
+> "Rollback is always possible. I mean, as long as the receipts exist, it should be possible. The point is that this is a costly rollback because you have to set up the bond again because it's gone."
+
+A settled superseded conviction is not terminal (this corrects "dead" in R12).
+Whenever the outgoing-quorum receipts over the rotation are presented, before
+or after settlement, the checkpoint follows the rotation. Before settlement
+this is the refutation of R12 (the convictor's bond goes to the refuter). After
+settlement the conviction has already paid out and stays paid; reviving the
+checkpoint requires posting its deposit again. This keeps principle XIV's
+"Later evidence may complete a missing quorum". A false conviction that nobody
+refutes inside the window is therefore profitable for the convictor; R14's
+window and bond are what bound that.
+
 ## The machine
 
 One identifier in one registry. The state holds the controller's log (each
@@ -197,6 +210,7 @@ the minted tokens and every consumer's acceptances.
 | `claimSuperseded` | any party | no claim open; the first establishment event after the checkpoint, whose key is the checkpoint's committed next key, obtainable by the party | a claim, with the registry's bond, opened now |
 | `refute` | any party | an open claim, within the window; the claimed rotation carries the outgoing quorum; obtainable | the checkpoint advances to the rotation; the claim is gone; its bond is paid to the refuter |
 | `settle` | any party | an open claim whose window has elapsed | the checkpoint is convicted as superseded |
+| `revive` | any party | convicted; the settled rotation carries the outgoing quorum; obtainable | the checkpoint follows the rotation and is no longer convicted; the party posts the deposit again |
 | `mint` | any party | reads the checkpoint; held replies from distinct witnesses of the checkpoint's list, agreeing, naming the checkpoint's establishment event, none dated after the upper bound | a token: `s`, `d`, `ee`, `k`, `n`, oldest date, count |
 | `burn` | the holder | holds it | the token is gone |
 | `spend` | a signer | not convicted; no claim open; can sign; the checkpoint's key; the consumer's freshness | an acceptance |
@@ -239,15 +253,15 @@ Stated as theorems in `lean/CardanoKeri/Freshness/Goals.lean`:
   a delegation made under newer keys
   (`stale_checkpoint_starves_a_later_delegation`).
 - From the moment a superseded claim is open the checkpoint's keys sign for
-  nobody (`no_spend_while_claimed`); the claim ends past the rotation or in
-  death (`claim_ends_past_the_rotation_or_dead`).
+  nobody (`no_spend_while_claimed`); the claim ends past the rotation or in a
+  conviction (`claim_ends_past_the_rotation_or_convicted`).
 - A willing controller can always refute a false claim within the window,
   whatever its witnesses' publicity (`willing_controller_refutes`,
   `controller_refutes_when_the_endpoint_is_down`).
-- Once convicted as superseded, a checkpoint is refused by every consumer, as
-  keys and as anchors, and never advances again, whatever attestation exists
-  (`no_spend_after_conviction`, `no_anchor_after_conviction`,
-  `no_advance_after_conviction`), and only a claim that matured unrefuted
+- While convicted as superseded, a checkpoint is refused by every consumer, as
+  keys and as anchors, and does not advance, whatever attestation exists
+  (`no_spend_while_convicted`, `no_anchor_while_convicted`,
+  `no_advance_while_convicted`), and only a claim that matured unrefuted
   convicts (`conviction_only_by_settlement`). A rotation the registry cannot
   follow can always be convicted and its claim cannot be refuted
   (`unfollowable_rotation_is_convictable`, `unfollowable_claim_stands`). A
@@ -255,7 +269,11 @@ Stated as theorems in `lean/CardanoKeri/Freshness/Goals.lean`:
   window, and a refuted convictor always pays its bond to the refuter
   (`live_refuter_saves_a_followable_checkpoint`,
   `refuted_convictor_loses_the_bond`); without a refuter the healthy
-  checkpoint dies (`followable_checkpoint_dies_without_a_refuter`).
+  checkpoint is convicted (`followable_checkpoint_convicted_without_a_refuter`).
+  The conviction is final only when the rotation lacks the quorum
+  (`unfollowable_conviction_is_final`); otherwise anyone who shows the quorum
+  receipts later revives the checkpoint at the rotation and posts its deposit
+  again, while the settlement stays paid (`revival_follows_the_rotation`).
 - With public witnesses a hunter advances the checkpoint and obtains replies;
   with private witnesses no third party obtains a reply, and the drag has no
   bound (`private_witnesses_drag_without_bound`). A willing controller attests
@@ -276,7 +294,7 @@ Stated as theorems in `lean/CardanoKeri/Freshness/Goals.lean`:
 | `claim-open-keys-refused` | from the moment the rotation is shown, the old key is refused |
 | `endpoint-down-no-hunter-refutes`, `endpoint-down-controller-refutes` | a competitor withholds the receipts and takes down the only public endpoint; no hunter can refute, the controller refutes on chain and takes the bond |
 | `healthy-checkpoint-claim-refuted`, `healthy-checkpoint-claim-refuted-by-advance` | a competitor claims a healthy checkpoint superseded; the hunter refutes (or advances) and takes the competitor's bond |
-| `healthy-checkpoint-dies-without-a-refuter` | the same claim, unrefuted, kills the healthy checkpoint |
+| `healthy-checkpoint-convicted-without-a-refuter`, `healthy-checkpoint-revived-after-settlement` | the same claim, unrefuted, convicts the healthy checkpoint; later the hunter shows the receipts, revives it and posts the deposit again |
 | `one-attestation-two-maximum-ages` | one mint, two consumers, one too strict |
 | `advance-retires-the-attestation` | the attestation stops matching after the advance |
 | `establishment-only-misses-the-revocation` | a GLEIF-like authority revokes in an interaction event; the establishment-only comparison misses it, the latest-event comparison does not |

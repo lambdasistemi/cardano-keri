@@ -103,24 +103,46 @@ a revocation leaves keys unchanged.
 **R8. Prove it.**
 > "if your goal is to prove that you are playing safe with unwilling entities, it's better we flesh it out."
 
+**R9. The attestation binds the checkpoint: it attests only that the checkpoint is right.**
+> "Shouldn't we just attest that it is right?" — "Yes, proving that it is wrong, it is giving the impression that the controller is just stupid."
+
+The attestation policy reads the checkpoint (as a reference input) at mint and
+mints only when the witness replies equal the checkpoint's state. The token
+says: this checkpoint, at this state, was current at time T according to N
+witnesses. No token is ever minted for a state the checkpoint does not hold.
+The name still hashes the state, so an advance after the mint makes the
+attestation stop matching.
+
+**R10. No minimum in the policy; the attestation carries its count.**
+> "the requirements is obviously of the consumer. The consumer can also unlock money without any proof, so there's no point in setting a level up front when they can require more. … if I mint an attestation of a freshness for a checkpoint, and I want to publish it so that it stays for anyone to consume it without reminting, then I have to specify in the hash how many witnesses have been checked."
+
+The policy sets no floor on the number of witnesses. The count of distinct
+witnesses verified is part of the hashed facts, so one published attestation
+serves every consumer, each applying its own minimum. A witness that is honest
+but never saw the latest establishment event is ordinary KERI behaviour (an
+event is accepted once `bt` of `N` witnesses receipt it): the model represents
+it, and the guarantee is stated for a consumer whose minimum exceeds the
+witnesses that may lag plus the compromised ones.
+
 ## The machine
 
 One identifier in one registry. The state holds the controller's log (each
-event with the instant it was made), the position of the checkpoint, whether
+event with the instant it was made and the witnesses that receipted it), how
+much of the log each witness has, the position of the checkpoint, whether
 the controller acts for Cardano, whether its witnesses are public, the prefix
 its agent serves, the keys the attacker holds, the replies each party holds,
 the minted tokens and every consumer's acceptances.
 
 | Action | Who | Guard (refusal) | Effect |
 |---|---|---|---|
-| `rotate`, `interact` | controller, off chain | fresh digest | an event at a new instant; a rotation installs the pre-rotated key |
+| `rotate`, `interact` | controller, off chain | fresh digest; receipts from at least `bt` distinct witnesses of the roster that accepts the event (the new one for a rotation) | an event at a new instant; a rotation installs the pre-rotated key; the receipting witnesses now have the log up to it |
 | `serve` | controller's agent | within the log | outsiders can obtain that prefix |
 | `setPublic` | witnesses | — | publicity changes |
 | `leak`, `compromise` | attacker | a key of the log | the attacker holds it |
-| `query` | any party | a witness of the current keys; a willing controller always, a third party only while public | a reply dated now, reporting the log now |
+| `query` | any party | a witness that has receipted some event; a willing controller always, a third party only while public | a reply dated now, reporting the log up to the last event that witness receipted |
 | `forge` | attacker | a compromised witness | any reply |
 | `advance` | any party | a later establishment event the party can obtain | the checkpoint moves |
-| `mint` | any party | held replies from distinct witnesses of the checkpoint's list, agreeing, naming the checkpoint's establishment event, none dated after the upper bound | a token: `s`, `d`, `ee`, `k`, `n`, oldest date, count |
+| `mint` | any party | reads the checkpoint; held replies from distinct witnesses of the checkpoint's list, agreeing, naming the checkpoint's establishment event, none dated after the upper bound | a token: `s`, `d`, `ee`, `k`, `n`, oldest date, count |
 | `burn` | the holder | holds it | the token is gone |
 | `spend` | a signer | can sign; the checkpoint's key; the consumer's freshness | an acceptance |
 | `consume` | a presenter | the events up to `view`, none signed by later keys, obtainable; the query holds; the consumer's freshness, comparing the latest event when the consumer asks for it | an acceptance |
@@ -135,10 +157,16 @@ at the transaction's upper validity bound.
 
 Stated as theorems in `lean/CardanoKeri/Freshness/Goals.lean`:
 
-- A consumer that requires freshness, with fewer of the checkpoint's witness
-  keys compromised than its minimum, accepts a spend only by a key that was
-  the controller's current key within its maximum age
-  (`fresh_spend_signer_was_current`). A consumer that requires none accepts a
+- A consumer that requires freshness accepts a spend only by a key that was
+  the controller's current key within its maximum age, provided its minimum
+  exceeds the checkpoint's listed witnesses that did not receipt the next
+  rotation plus those whose keys are compromised
+  (`fresh_spend_signer_was_current`). When the rotation keeps the roster, the
+  first number is at most `N - bt` (`kept_roster_lag_bounded`); four lagging
+  witnesses of twelve satisfy a minimum of four and not of five
+  (`lagging_witnesses_satisfy_a_low_minimum`). When the rotation replaces the
+  roster, every listed witness can be behind
+  (`replaced_roster_satisfies_any_minimum`). A consumer that requires none accepts a
   leaked old key (`leaked_key_spends_without_freshness`).
 - One attestation serves consumers with different maximum ages
   (`one_attestation_two_maximum_ages`); using it consumes nothing and who holds
@@ -146,7 +174,8 @@ Stated as theorems in `lean/CardanoKeri/Freshness/Goals.lean`:
   (`attestation_stops_matching_after_advance`).
 - Anchored content is accepted only from the genuine log
   (`accepted_anchor_holds_on_a_prefix`). An anchor consumer comparing the
-  latest event reads the whole log as it stood within its maximum age and
+  latest event, with the same bound on lagging and compromised witnesses,
+  reads the whole log as it stood within its maximum age and
   never accepts a credential revoked longer ago
   (`fresh_anchor_never_misses_an_old_revocation`); comparing only the
   establishment event misses such a revocation
@@ -167,6 +196,8 @@ Stated as theorems in `lean/CardanoKeri/Freshness/Goals.lean`:
 | `leaked-old-key-stale-checkpoint` | an unaware controller rotates; its old key leaks; a consumer requiring no freshness accepts the attacker's spend, a consumer requiring freshness refuses it |
 | `honest-reply-names-the-rotation`, `one-compromised-witness` | what the attacker can and cannot mint |
 | `hunter-advances-past-the-rotation` | after an advance the old key signs for nobody |
+| `four-lagging-witnesses` | twelve witnesses, threshold eight; four never see the rotation and answer with the old state; a consumer requiring four accepts the leaked key, one requiring five refuses |
+| `rotation-replaces-the-roster` | the rotation cuts all five listed witnesses; their stale replies satisfy a consumer requiring all five |
 | `one-attestation-two-maximum-ages` | one mint, two consumers, one too strict |
 | `advance-retires-the-attestation` | the attestation stops matching after the advance |
 | `establishment-only-misses-the-revocation` | a GLEIF-like authority revokes in an interaction event; the establishment-only comparison misses it, the latest-event comparison does not |
@@ -176,11 +207,15 @@ Stated as theorems in `lean/CardanoKeri/Freshness/Goals.lean`:
 ## Premises and limits
 
 The premises the model takes from outside the chain (an honest witness reports
-the log and the time; witness publicity; what the agent serves; the token name
+what it receipted, dated now; witness publicity; what the agent serves; the token name
 as a digest) are listed in `lean/EXTERNAL-PREMISES.md`, section "Checkpoint
 freshness", with who discharges each.
 
-Open: KERI accepts an event once the witness threshold of the list receipts
-it, so a listed witness can be honest and never see a rotation. Such a witness
-answers with the stale state, dated now, and counts toward the minimum like a
-compromised one. The model does not yet represent it.
+Choosing a minimum: with a rotation that keeps the roster, a consumer whose
+minimum exceeds `N - bt` of the checkpoint's roster plus the number of witness
+keys it assumes compromised is protected within its maximum age.
+
+Open: what a consumer is promised when a rotation replaces the witnesses. The
+cut witnesses need never see the rotation and stay honest, so their stale
+replies count; no minimum computed from the checkpoint's `N` and `bt` bounds
+them.

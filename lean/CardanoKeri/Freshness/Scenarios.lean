@@ -176,7 +176,7 @@ def healthyClaimAdvanced : Story := { staleKeyBase with
     (.settle .hunter, .noClaim),
     (.spend lenient .attacker 10 100 none, .notCheckpointKey)] }
 
-/-- Nobody refutes within the window: the healthy checkpoint is suspended (R12,
+/-- Nobody refutes before the settlement: the healthy checkpoint is suspended (R12,
 the ground as worded). -/
 def healthyClaimUnrefuted : Story := { staleKeyBase with
   name := "healthy-checkpoint-suspended-without-a-refuter"

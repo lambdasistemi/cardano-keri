@@ -61,7 +61,7 @@ names the ruling that licenses it.
   chain cannot check that the rotation lacks the outgoing quorum, since the
   suspender chooses the receipts it shows, so the claim locks a stake (R12),
   held in the checkpoint (R18).
-  Until the claim settles, within the window or after it, anyone refutes it
+  Until the claim settles, before or after the window has elapsed, anyone refutes it
   with the outgoing-quorum receipts over the same rotation, or by advancing
   past it; the stake is then slashed and
   paid to the refuter: the claim is a bet the other hunters can win. From the
@@ -77,8 +77,9 @@ names the ruling that licenses it.
   the payout stays paid. The suspension shares only the bond `B` and its
   re-posting with the freeze of `CardanoKeri.Checkpoint`; unlike that freeze,
   its evidence is the rotation signed by the committed next keys, the
-  suspender stakes its own bond, and `B` is paid only when the window closes
-  unrefuted. The deposit `D` is not touched. The suspender's stake is held
+  suspender stakes its own bond, and `B` is paid only at a settlement, which
+  can be submitted once the window has elapsed and only if no refutation came
+  first. The deposit `D` is not touched. The suspender's stake is held
   in the checkpoint output while its claim is open (R18): a refutation pays it
   to the refuter, a settlement returns it to the suspender with `B`.
 
@@ -663,6 +664,11 @@ def Attestation.namesLatest (a : Attestation) (log : List Event) (view : Seq) : 
 def oldest (r : Reply) (rs : List Reply) : Time :=
   rs.foldl (fun m x => min m x.dt) r.dt
 
+/-- The attestation a mint certifies from its replies: the first reply's facts,
+the oldest reply date and the number of replies (R3, R10). -/
+def attestationOf (r : Reply) (rest : List Reply) : Attestation :=
+  ⟨r.facts.s, r.facts.d, r.facts.ee, r.facts.k, r.facts.n, oldest r rest, rest.length + 1⟩
+
 def acts (s : State) (p : Party) : Except Refusal Unit :=
   if p == .controller && !s.willing then throw .unwillingController else pure ()
 
@@ -801,7 +807,7 @@ def step (s : State) : Action → Except Refusal State
     unless f.ee == s.checkpoint && f.k == ks.key && f.n == ks.next && f.b == ks.witnesses &&
         f.bt == ks.threshold do throw .notCheckpointState
     unless rs.all (fun x => x.dt ≤ upper) do throw .futureDated
-    let att : Attestation := ⟨f.s, f.d, f.ee, f.k, f.n, oldest r rest, rs.length⟩
+    let att := attestationOf r rest
     pure { s with tokens := s.tokens ++ [⟨att, p⟩] }
   | .burn p a => let s := s.next
     do

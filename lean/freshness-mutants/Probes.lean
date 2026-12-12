@@ -241,8 +241,10 @@ def pStake : Bool := after base (healthy ++ [.suspend .attacker 1]) (·.stakeHel
 /-- `followable_checkpoint_suspended_without_a_refuter`. -/
 def pFollowableClaim : Bool := ok base healthy (.suspend .attacker 1)
 /-- `willing_controller_refutes`, `controller_refutes_when_the_endpoint_is_down`. -/
+def minePublic : State := initial 200 ⟨20, 21, roster3, 2⟩ roster3 0 10 5 50 true true
 def pControllerRefutes : Bool :=
-  ok mine [.rotate 201 22 roster3 2 roster3, .suspend .controller 1] (.refute .controller 1)
+  ok minePublic [.rotate 201 22 roster3 2 roster3, .suspend .attacker 1, .setPublic false]
+    (.refute .controller 1)
 
 /-- `refuted_claim_never_settles`, `open_claim_names_the_committed_rotation` (R19). -/
 def pRefutedNeverSettles : Bool :=
@@ -250,8 +252,25 @@ def pRefutedNeverSettles : Bool :=
 
 /-- `open_claim_names_the_committed_rotation`, `suspend_*`: a claim names the next rotation only. -/
 def pFollowing : Bool :=
-  err base [.rotate 101 12 roster3 2 roster3, .rotate 102 13 roster3 2 roster3] (.suspend .hunter 2)
+  err base [.rotate 101 11 roster3 2 roster3, .rotate 102 12 roster3 2 roster3] (.suspend .hunter 2)
     .notFollowingRotation
+
+/-- `replaced_roster_satisfies_any_minimum`, `lagging_witnesses_satisfy_a_low_minimum`:
+the cut witnesses' stale replies let a retired key spend. -/
+def pReplacedAccept : Bool :=
+  ok base [.rotate 101 12 [4, 5, 6] 2 [4, 5], .leak 10, .query .attacker 1, .query .attacker 2,
+      .query .attacker 3, .mint .attacker 50 [⟨1, 2, staleFacts⟩, ⟨2, 3, staleFacts⟩, ⟨3, 4, staleFacts⟩]]
+    (.spend three .attacker 10 50 (some ⟨0, 100, 0, 10, 11, 2, 3⟩))
+/-- `followable_checkpoint_suspended_without_a_refuter`: a claim on a jointly
+confirmed rotation settles when nobody refutes. -/
+def pSettleHealthy : Bool := ok base (healthy ++ [.suspend .attacker 1, .tick 10]) (.settle .hunter)
+/-- `advanced_claim_never_settles`: after an advance the claim cannot settle. -/
+def pAdvancedNeverSettles : Bool :=
+  err base (healthy ++ [.suspend .attacker 1, .advance .hunter 1, .tick 20]) (.settle .hunter) .noClaim
+/-- `suspend_refusals`: a second claim is refused as `claimOpen`. -/
+def pClaimOpen : Bool := err base (healthy ++ [.suspend .attacker 1]) (.suspend .hunter 1) .claimOpen
+/-- `acceptedBy_ok_iff`, `interact_ok_iff`: an interaction below threshold is refused. -/
+def pUnderInteract : Bool := err base [] (.interact 101 [] [1]) .underReceipted
 
 /-! ## Total actions and named refusals -/
 
@@ -298,7 +317,9 @@ def all : List (String × Bool) := [
   ("pSlashTo", pSlashTo), ("pAdvanceSlash", pAdvanceSlash), ("pRefuteAdvances", pRefuteAdvances),
   ("pLiftJoint", pLiftJoint), ("pLift", pLift), ("pLateReceipts", pLateReceipts),
   ("pPayout", pPayout), ("pStake", pStake), ("pFollowableClaim", pFollowableClaim),
-  ("pControllerRefutes", pControllerRefutes), ("pRefutedNeverSettles", pRefutedNeverSettles), ("pFollowing", pFollowing), ("pTick", pTick), ("pSetPublic", pSetPublic),
+  ("pControllerRefutes", pControllerRefutes), ("pRefutedNeverSettles", pRefutedNeverSettles), ("pReplacedAccept", pReplacedAccept),
+  ("pSettleHealthy", pSettleHealthy), ("pAdvancedNeverSettles", pAdvancedNeverSettles),
+  ("pClaimOpen", pClaimOpen), ("pUnderInteract", pUnderInteract), ("pFollowing", pFollowing), ("pTick", pTick), ("pSetPublic", pSetPublic),
   ("pCompromise", pCompromise), ("pSaid", pSaid), ("pUnder", pUnder), ("pUnlisted", pUnlisted),
   ("pDupReceipt", pDupReceipt), ("pServe", pServe), ("pLeak", pLeak), ("pBurn", pBurn),
   ("pNotSuspended", pNotSuspended), ("pNoAttestation", pNoAttestation)]

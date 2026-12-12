@@ -343,8 +343,8 @@ controller. The claim transaction checks that the rotation is signed by the
 keys whose digest the checkpoint commits as next and locks the bond. It cannot
 check that the rotation lacks the outgoing quorum, since the claimant chooses
 the receipts it shows. A refuter (`Action.refute`) obtains the outgoing-quorum
-receipts over the same rotation from the witnesses that issued them, within the
-window; the refutation transaction checks them against the checkpoint's roster
+receipts over the same rotation from the witnesses that issued them, at any
+time before the claim settles; the refutation transaction checks them against the checkpoint's roster
 and the registry's fault bound. A lifter (`Action.lift`) obtains the same
 receipts at any later time and re-posts the freeze bond. A settlement pays the
 freeze bond to the claimant and returns the claimant's own stake with it.

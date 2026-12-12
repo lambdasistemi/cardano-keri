@@ -146,7 +146,8 @@ theorem lagging_witnesses_satisfy_a_low_minimum :
       (∃ i e ks ks0, nextEstablishment s.kel acc.checkpoint = some i ∧ s.kel[i]? = some e ∧
         e.madeAt < a.attestedAt ∧ behind s acc.checkpoint i = 4 ∧
         stateAt s.kel acc.checkpoint = some ks0 ∧ stateAt s.kel i = some ks ∧
-        ks.witnesses = ks0.witnesses ∧ ks0.witnesses.length = 12 ∧ ks.threshold = 8) ∧
+        ks.witnesses = ks0.witnesses ∧ ks0.witnesses.length = 12 ∧ ks0.threshold = 8 ∧
+        ks.threshold = 8) ∧
       step s (.spend fiveWitnesses .attacker k acc.upper (some a)) = .error .tooFewWitnesses := by
   sorry
 
@@ -414,8 +415,9 @@ log's latest establishment event, then, without any change of publicity or
 checkpoint, and without any publicity change on the way, it can reach a state
 holding a token that names the checkpoint,
 counts every distinct witness of the current key state that has the whole
-log, and is dated at the first reply; its replies come from exactly those
-witnesses. -/
+log, and is dated at the first reply; the token certifies exactly the
+attestation computed from the controller's replies of those witnesses, in that
+order (the evidence certified is the evidence counted). -/
 theorem willing_controller_attests_privately {s : State} (reach : Reach s)
     (willing : s.willing = true)
     (current : (latestEstablishment s.kel).map (·.1) = some s.checkpoint)
@@ -424,8 +426,9 @@ theorem willing_controller_attests_privately {s : State} (reach : Reach s)
       s'.checkpoint = s.checkpoint ∧
       ∃ t ∈ s'.tokens, t.holder = .controller ∧ t.attestation.ee = s.checkpoint ∧
         t.attestation.count = (upToDate s).length ∧ t.attestation.attestedAt = s.now + 1 ∧
-        ∃ rs : List Reply, rs.map (·.witness) = upToDate s ∧
-          ∀ r ∈ rs, (⟨.controller, r⟩ : Held) ∈ s'.replies ∧ r.facts.ee = s.checkpoint := by
+        ∃ r rest, (r :: rest).map (·.witness) = upToDate s ∧
+          t.attestation = attestationOf r rest ∧
+          ∀ x ∈ r :: rest, (⟨.controller, x⟩ : Held) ∈ s'.replies ∧ x.facts = r.facts := by
   sorry
 
 /-- **The witnesses that receipted the latest event have the whole log**
@@ -578,6 +581,16 @@ theorem refuted_claim_never_settles {s s' s'' : State} (reach : Reach s) {p : Pa
     s''.settled ≠ some i := by
   sorry
 
+/-- **A claim refuted by an advance never settles** (R19 (3), A-003: an
+advance past the claimed rotation is a refutation). Given a reachable state
+with an open claim, when an advance is accepted, then in no state reached
+afterwards is the checkpoint suspended at the claimed rotation. -/
+theorem advanced_claim_never_settles {s s' s'' : State} (reach : Reach s) {c : Claim}
+    (open_ : s.claim = some c) {p : Party} {to : Seq}
+    (advanced : step s (.advance p to) = .ok s') (later : Steps s' s'') :
+    s''.settled ≠ some c.rotation := by
+  sorry
+
 /-- **A checkpoint is suspended only by a claim that matured unrefuted** (R12).
 Given a step that suspends the checkpoint, then it is a settlement of an open
 claim whose window had elapsed, and the suspension names that claim's
@@ -628,7 +641,7 @@ time before settlement** (R12, R15; stories `healthy-checkpoint-claim-refuted`,
 `late-refutation-before-settlement`). Given a reachable state with an open
 claim on a rotation that carries the outgoing quorum, when a party able to act
 and to obtain the rotation refutes naming it, then the refutation is accepted,
-within the window or after it: the checkpoint advances to the rotation, the
+whether or not the window has elapsed: the checkpoint advances to the rotation, the
 claim is gone, the checkpoint is not suspended, and the claimant's stake is
 paid to the refuter. -/
 theorem refuter_saves_a_followable_checkpoint {s : State} (reach : Reach s) {c : Claim}

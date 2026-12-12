@@ -8,7 +8,7 @@ STATEMENTS mode: the theorems about this machine live in
 statement audit. This library builds as `CardanoKeriFreshness`, outside the
 default target, so the zero-`sorry` gate of `lake build` is unaffected.
 
-The operator's rulings R1 to R10 of 2026-12-12 on #725 are the authority
+The operator's rulings R1 to R11 of 2026-12-12 on #725 are the authority
 (`docs/design/checkpoint-freshness.md` quotes them). Each constructor below
 names the ruling that licenses it.
 
@@ -51,6 +51,14 @@ names the ruling that licenses it.
   others may never see it. A witness knows the log up to the last event it
   receipted (`State.seen`) and an honest one reports exactly that, dated now.
   A witness the attacker holds signs anything (`Action.forge`).
+* **R11, principle XIV, the superseded conviction.** The registry advances
+  only through establishment events jointly confirmed by the outgoing quorum
+  of the previous roster under its fault bound (`Action.advance`). A genuine
+  rotation without that quorum can never be followed, and the witnesses it
+  cut stay honest and behind. Anyone who obtains the rotation following the
+  checkpoint's establishment event, signed by the keys the checkpoint commits
+  as next, convicts the checkpoint as superseded (`Action.supersede`); every
+  consumer refuses a convicted checkpoint, as keys and as anchors.
 
 What this model does not represent, by decision or as a declared premise
 (`lean/EXTERNAL-PREMISES.md`, section "Checkpoint freshness"):
@@ -58,17 +66,19 @@ What this model does not represent, by decision or as a declared premise
 * One identifier in one registry. Registry and identifier are fixed, so the
   attestation's facts omit them.
 * No forks. The log is the controller's one genuine log; a new event on a
-  stale prefix is stopped by joint witness confirmation (principle XIV), which
-  is `JointWitnessRotation`'s subject. An advance only installs events of the
-  log.
+  stale prefix is stopped by joint witness confirmation (principle XIV), whose
+  rotation judgment is `JointWitnessRotation`'s subject. An advance only
+  installs events of the log; this model keeps XIV's outgoing quorum.
 * No cryptography. A key, a digest and a witness are numbers; a signature by a
   witness is the reply's `witness` field; the token name is the attestation
   itself (collision freedom of `blake2b_256`).
 * A witness catches up only by receipting a later event.
 * Signing thresholds are collapsed to one key per establishment event.
-* The checkpoint's bonds, poison, freeze and conviction belong to
+* The checkpoint's bonds, poison, freeze and duplicity conviction belong to
   `CardanoKeri.Checkpoint`; here an advance is what an accepted rotation does
-  to the checkpoint's position.
+  to the checkpoint's position. The superseded conviction is represented only
+  by its effect on consumers and on later advances; its commitment,
+  settlement and termination are not modeled.
 -/
 
 namespace CardanoKeri.Freshness
@@ -233,6 +243,10 @@ structure State where
   kel : List Event
   /-- The sequence number of the establishment event the checkpoint holds. -/
   checkpoint : Seq
+  /-- The registry's witness fault bound, fixed at its creation (principle XIV). -/
+  faultBound : Nat
+  /-- The checkpoint is convicted as superseded (R11): every consumer refuses it. -/
+  convicted : Bool
   /-- The controller acts for Cardano (R4) or never does (R7). -/
   willing : Bool
   /-- The witnesses answer outsiders (R7). Off chain, and it can change. -/
@@ -263,6 +277,10 @@ inductive Refusal where
   | privateWitnesses
   | witnessNotCompromised
   | notLaterEstablishment
+  | notJointlyConfirmed
+  | convictedCheckpoint
+  | notFollowingRotation
+  | notCommittedKeys
   | withheld
   | expiredValidity
   | noReplies
@@ -310,8 +328,13 @@ inductive Action where
   | query (party : Party) (w : Witness)
   /-- The attacker signs any reply with a witness key it holds. -/
   | forge (w : Witness) (dt : Time) (facts : Facts)
-  /-- `party` advances the checkpoint to a later establishment event (#718). -/
+  /-- `party` advances the checkpoint to a later establishment event (#718),
+  each establishment event on the way jointly confirmed (principle XIV). -/
   | advance (party : Party) (to : Seq)
+  /-- `party` presents the rotation following the checkpoint's establishment
+  event, signed by the keys its next digest commits: the checkpoint is
+  convicted as superseded (R11). -/
+  | supersede (party : Party) (rotation : Seq)
   /-- `party` mints an attestation from replies it holds, in a transaction
   whose upper validity bound is `upper` (R3, R9). -/
   | mint (party : Party) (upper : Time) (replies : List Reply)
@@ -398,6 +421,23 @@ def laterEstablishment (log : List Event) (cp view : Seq) : Bool :=
   (List.range (view + 1)).any fun i => cp < i && (stateAt log i).isSome
 
 def State.checkpointState (s : State) : Option KeyState := stateAt s.kel s.checkpoint
+
+/-- Principle XIV: the least count whose double exceeds `N` plus the fault bound. -/
+def outgoingQuorum (faultBound n : Nat) : Nat := (n + faultBound) / 2 + 1
+
+/-- The establishment event at `j` carries receipts from the outgoing quorum
+of the distinct witnesses of the key state before it (principle XIV). -/
+def jointAt (log : List Event) (faultBound j : Seq) : Bool :=
+  match log[j]?, latestEstablishment (log.take j) with
+  | some e, some (_, prev) =>
+    e.keyState?.isSome &&
+      outgoingQuorum faultBound prev.witnesses.eraseDups.length ≤
+        (prev.witnesses.eraseDups.filter e.receipts.contains).length
+  | _, _ => false
+
+/-- Every establishment event after `cp` up to `to` is jointly confirmed. -/
+def jointlyConfirmed (log : List Event) (faultBound cp to : Seq) : Bool :=
+  (List.range (to + 1)).all fun j => !(cp < j && (stateAt log j).isSome) || jointAt log faultBound j
 
 /-- The distinct witnesses listed by the key state at `cp`. -/
 def listedAt (s : State) (cp : Seq) : List Witness :=
@@ -502,9 +542,19 @@ def step (s : State) : Action → Except Refusal State
     pure { s with replies := s.replies ++ [⟨.attacker, ⟨w, dt, facts⟩⟩] }
   | .advance p to => do
     acts s p
+    if s.convicted then throw .convictedCheckpoint
     unless s.checkpoint < to && (stateAt s.kel to).isSome do throw .notLaterEstablishment
+    unless jointlyConfirmed s.kel s.faultBound s.checkpoint to do throw .notJointlyConfirmed
     unless obtains s p (to + 1) do throw .withheld
     pure { s with checkpoint := to }
+  | .supersede p i => do
+    acts s p
+    if s.convicted then throw .convictedCheckpoint
+    unless nextEstablishment s.kel s.checkpoint == some i do throw .notFollowingRotation
+    let some ks := s.checkpointState | throw .notFollowingRotation
+    unless (stateAt s.kel i).map (·.key) == some ks.next do throw .notCommittedKeys
+    unless obtains s p (i + 1) do throw .withheld
+    pure { s with convicted := true }
   | .mint p upper rs => do
     acts s p
     unless s.now ≤ upper do throw .expiredValidity
@@ -524,6 +574,7 @@ def step (s : State) : Action → Except Refusal State
     unless s.tokens.contains ⟨a, p⟩ do throw .noToken
     pure { s with tokens := s.tokens.erase ⟨a, p⟩ }
   | .spend c p signer upper a => do
+    if s.convicted then throw .convictedCheckpoint
     unless s.now ≤ upper do throw .expiredValidity
     unless canSign s p signer do throw .cannotSign
     let some ks := s.checkpointState | throw .notCheckpointKey
@@ -533,6 +584,7 @@ def step (s : State) : Action → Except Refusal State
       [⟨c, .keys p signer, s.now, upper, s.checkpoint, a⟩] }
   | .consume c p view q upper a => do
     acts s p
+    if s.convicted then throw .convictedCheckpoint
     unless s.now ≤ upper do throw .expiredValidity
     unless view < s.kel.length do throw .beyondLog
     unless s.checkpoint ≤ view do throw .beforeCheckpoint
@@ -546,12 +598,15 @@ def step (s : State) : Action → Except Refusal State
       [⟨c, .anchor p view q, s.now, upper, s.checkpoint, a⟩] }
 
 /-- A registered checkpoint at the controller's inception (made at time 0 and
-receipted by `receipts`), published to outsiders. -/
+receipted by `receipts`), published to outsiders, in a registry created with
+`faultBound`. -/
 def initial (said : Digest) (inception : KeyState) (receipts : List Witness)
-    (willing witnessesPublic : Bool) : State where
+    (faultBound : Nat) (willing witnessesPublic : Bool) : State where
   now := 0
   kel := [⟨said, 0, .establishment inception, receipts⟩]
   checkpoint := 0
+  faultBound
+  convicted := false
   willing
   witnessesPublic
   served := 1
@@ -565,9 +620,9 @@ def initial (said : Digest) (inception : KeyState) (receipts : List Witness)
 /-- The states reachable from a registration whose inception its own roster
 accepted, through accepted steps. -/
 inductive Reach : State → Prop
-  | initial (said : Digest) (inception : KeyState) (receipts : List Witness)
+  | initial (said : Digest) (inception : KeyState) (receipts : List Witness) (faultBound : Nat)
       (willing witnessesPublic : Bool) (accepted : acceptedBy inception receipts = .ok ()) :
-      Reach (initial said inception receipts willing witnessesPublic)
+      Reach (initial said inception receipts faultBound willing witnessesPublic)
   | step {s s' : State} (a : Action) : Reach s → step s a = .ok s' → Reach s'
 
 /-- Accepted steps from one state to another. -/

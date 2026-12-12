@@ -335,3 +335,10 @@ The controller's agent obtains the replies of a willing controller's own
 witnesses whatever their publicity (#725, step 1). The consumer never contacts
 a witness: the mint verifies signatures against the witness keys the
 checkpoint already holds, and the consumer reads the token by reference.
+
+The superseded conviction (`Action.supersede`) is presented by any party that
+obtains the rotation following the checkpoint's establishment event: from the
+public witnesses, from what the controller's agent serves, or as the willing
+controller. The conviction transaction checks that the rotation is signed by the
+keys whose digest the checkpoint commits as next. Its commitment, settlement and
+termination are not modeled here.

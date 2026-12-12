@@ -16,6 +16,7 @@ Groups:
 3. one attestation, many consumers (R3, R9);
 4. consuming as anchors (R5.2, R6, R7, R10);
 5. willing and unwilling controllers, public and private witnesses (R4, R7);
+5b. the superseded conviction and joint confirmation (R11, principle XIV);
 6. inversions: the exact guards and effect of every action.
 -/
 
@@ -113,6 +114,17 @@ theorem kept_roster_lag_bounded {s : State} (reach : Reach s) {cp i : Seq} {ks k
     (at_cp : stateAt s.kel cp = some ks) (next : nextEstablishment s.kel cp = some i)
     (at_i : stateAt s.kel i = some ks') (kept : ks'.witnesses = ks.witnesses) :
     keysBehind s cp ≤ (listedAt s cp).length - ks'.threshold := by
+  sorry
+
+/-- **When the rotation is jointly confirmed, at most `N - M` witnesses lag**
+(principle XIV, R10, R11). Given a reachable state, when the next establishment
+event after `cp` carries the outgoing quorum `M` of the distinct witnesses
+listed at `cp`, then at most `N - M` of them did not receipt it. -/
+theorem joint_rotation_lag_bounded {s : State} (reach : Reach s) {cp i : Seq}
+    (est : (stateAt s.kel cp).isSome) (next : nextEstablishment s.kel cp = some i)
+    (joint : jointAt s.kel s.faultBound i = true) :
+    keysBehind s cp ≤
+      (listedAt s cp).length - outgoingQuorum s.faultBound (listedAt s cp).length := by
   sorry
 
 /-- **Lagging witnesses satisfy a minimum that does not exceed them** (R10;
@@ -322,12 +334,14 @@ theorem stale_checkpoint_starves_a_later_delegation {s : State} {child : Child}
 
 /-- **With public witnesses a hunter advances the checkpoint** (R7, #718;
 story `stale-authority-starves-a-delegation`).
-Given any state whose witnesses are public, when the log has an establishment
-event later than the checkpoint, then the hunter's advance to it is accepted
-and changes only the checkpoint. -/
+Given any state whose witnesses are public and whose checkpoint is not
+convicted, when the log has an establishment event later than the checkpoint
+and every establishment event up to it is jointly confirmed, then the
+hunter's advance to it is accepted and changes only the checkpoint. -/
 theorem public_witnesses_let_a_hunter_advance {s : State}
-    (pub : s.witnessesPublic = true) {to : Seq} (later : s.checkpoint < to)
-    (est : (stateAt s.kel to).isSome) :
+    (pub : s.witnessesPublic = true) (alive : s.convicted = false) {to : Seq}
+    (later : s.checkpoint < to) (est : (stateAt s.kel to).isSome)
+    (joint : jointlyConfirmed s.kel s.faultBound s.checkpoint to = true) :
     step s (.advance .hunter to) = .ok { s with checkpoint := to } := by
   sorry
 
@@ -397,6 +411,62 @@ roster has the whole log. -/
 theorem current_roster_has_enough_up_to_date {s : State} (reach : Reach s) {i : Seq}
     {ks : KeyState} (latest : latestEstablishment s.kel = some (i, ks)) :
     ks.threshold ≤ (upToDate s).length := by
+  sorry
+
+/-! ## 5b. The superseded conviction (R11) -/
+
+/-- **After the conviction no consumer accepts a signature under the
+checkpoint's keys, whatever attestation exists** (R11; story
+`rotation-replaces-the-roster-convicted`). Given a state whose checkpoint is
+convicted, then in every state reached from it every spend is refused. -/
+theorem no_spend_after_conviction {s s' : State} (convicted : s.convicted = true)
+    (later : Steps s s') (c : Consumer) (p : Party) (k : Key) (u : Time)
+    (a : Option Attestation) : Refused s' (.spend c p k u a) := by
+  sorry
+
+/-- **Nor any anchored content** (R11). Same Given; every anchor consumption is
+refused. -/
+theorem no_anchor_after_conviction {s s' : State} (convicted : s.convicted = true)
+    (later : Steps s s') (c : Consumer) (p : Party) (view : Seq) (q : Query) (u : Time)
+    (a : Option Attestation) : Refused s' (.consume c p view q u a) := by
+  sorry
+
+/-- **The convicted checkpoint never advances again** (R11: "from stale to
+dead in that registry"). Same Given; every advance is refused. -/
+theorem no_advance_after_conviction {s s' : State} (convicted : s.convicted = true)
+    (later : Steps s s') (p : Party) (to : Seq) : Refused s' (.advance p to) := by
+  sorry
+
+/-- **Only the committed rotation convicts** (R11). Given an accepted
+conviction, then it named the first establishment event after the checkpoint,
+whose key is the one the checkpoint committed as next, and the presenter
+could obtain it. -/
+theorem supersede_needs_the_committed_rotation {s s' : State} {p : Party} {i : Seq}
+    (h : step s (.supersede p i) = .ok s') :
+    nextEstablishment s.kel s.checkpoint = some i ∧
+      ∃ ks ks', s.checkpointState = some ks ∧ stateAt s.kel i = some ks' ∧ ks'.key = ks.next ∧
+        obtains s p (i + 1) = true := by
+  sorry
+
+/-- **A rotation the registry cannot follow ends in conviction** (R11; story
+`rotation-replaces-the-roster-convicted`). There are reachable states `s` and a
+later `s'` where in `s` the attacker's spend with a retired key was accepted
+and the advance to the rotation is refused for want of joint confirmation, and
+in `s'` the hunter has convicted the checkpoint, so the same spend is refused
+whatever attestation is presented. -/
+theorem unfollowable_rotation_ends_in_conviction :
+    ∃ s s', Reach s ∧ Steps s s' ∧ ∃ acc ∈ s.accepted, ∃ k i, acc.use = .keys .attacker k ∧
+      keyAt s.kel acc.time ≠ some k ∧ nextEstablishment s.kel s.checkpoint = some i ∧
+      step s (.advance .hunter i) = .error .notJointlyConfirmed ∧
+      s'.convicted = true ∧ ∀ a, Refused s' (.spend acc.consumer .attacker k acc.upper a) := by
+  sorry
+
+/-- **A rotation the registry could follow also convicts** (R11 as worded;
+story `hunter-convicts-a-followable-checkpoint`). There is a reachable state
+where the hunter's advance to the next establishment event is accepted and the
+hunter's conviction with the same event is accepted too. -/
+theorem followable_checkpoint_can_be_convicted :
+    ∃ s, Reach s ∧ ∃ i, Accepts s (.advance .hunter i) ∧ Accepts s (.supersede .hunter i) := by
   sorry
 
 /-! ## 6. Inversions -/
@@ -473,8 +543,17 @@ theorem forge_ok_iff {s s' : State} {w : Witness} {dt : Time} {f : Facts} :
 
 theorem advance_ok_iff {s s' : State} {p : Party} {to : Seq} :
     step s (.advance p to) = .ok s' ↔
-      (p = .controller → s.willing = true) ∧ s.checkpoint < to ∧ (stateAt s.kel to).isSome ∧
+      (p = .controller → s.willing = true) ∧ s.convicted = false ∧ s.checkpoint < to ∧
+      (stateAt s.kel to).isSome ∧ jointlyConfirmed s.kel s.faultBound s.checkpoint to = true ∧
       obtains s p (to + 1) = true ∧ s' = { s with checkpoint := to } := by
+  sorry
+
+theorem supersede_ok_iff {s s' : State} {p : Party} {i : Seq} :
+    step s (.supersede p i) = .ok s' ↔
+      (p = .controller → s.willing = true) ∧ s.convicted = false ∧
+      nextEstablishment s.kel s.checkpoint = some i ∧
+      (∃ ks ks', s.checkpointState = some ks ∧ stateAt s.kel i = some ks' ∧ ks'.key = ks.next) ∧
+      obtains s p (i + 1) = true ∧ s' = { s with convicted := true } := by
   sorry
 
 theorem mint_ok_iff {s s' : State} {p : Party} {u : Time} {rs : List Reply} :
@@ -498,7 +577,7 @@ theorem burn_ok_iff {s s' : State} {p : Party} {a : Attestation} :
 theorem spend_ok_iff {s s' : State} {c : Consumer} {p : Party} {k : Key} {u : Time}
     {a : Option Attestation} :
     step s (.spend c p k u a) = .ok s' ↔
-      s.now ≤ u ∧ canSign s p k = true ∧
+      s.convicted = false ∧ s.now ≤ u ∧ canSign s p k = true ∧
       (∃ ks, s.checkpointState = some ks ∧ ks.key = k) ∧
       fresh s c u a (fun _ => true) = .ok () ∧
       s' = { s with accepted := s.accepted ++ [⟨c, .keys p k, s.now, u, s.checkpoint, a⟩] } := by
@@ -507,7 +586,7 @@ theorem spend_ok_iff {s s' : State} {c : Consumer} {p : Party} {k : Key} {u : Ti
 theorem consume_ok_iff {s s' : State} {c : Consumer} {p : Party} {view : Seq} {q : Query}
     {u : Time} {a : Option Attestation} :
     step s (.consume c p view q u a) = .ok s' ↔
-      (p = .controller → s.willing = true) ∧ s.now ≤ u ∧ view < s.kel.length ∧
+      (p = .controller → s.willing = true) ∧ s.convicted = false ∧ s.now ≤ u ∧ view < s.kel.length ∧
       s.checkpoint ≤ view ∧ laterEstablishment s.kel s.checkpoint view = false ∧
       obtains s p (view + 1) = true ∧ q.holds (s.kel.take (view + 1)) = true ∧
       fresh s c u a (fun att => match c.comparison with

@@ -2,7 +2,7 @@
 
 The model is `lean/CardanoKeri/Freshness/Machine.lean`, the theorems are in
 `Goals.lean`, the stories in `Scenarios.lean` (library `CardanoKeriFreshness`,
-`lake build CardanoKeriFreshness`). Rulings R1–R10 are quoted in
+`lake build CardanoKeriFreshness`). Rulings R1–R11 are quoted in
 [the design page](../docs/design/checkpoint-freshness.md).
 
 Status of every theorem: **STATED** (proof `sorry`). The mutant column names
@@ -20,6 +20,7 @@ witness).
 | `mint_dates_bounded` | R3 | step | `one-attestation-two-maximum-ages` | `mint` without the `futureDated` guard |
 | `fresh_spend_signer_was_current` | R1, R2, R5.1, R10 | invariant | `one-attestation-two-maximum-ages` (the accepted spend) | `fresh` without the `tooOld` guard; `mint` without the `duplicateWitness` guard |
 | `kept_roster_lag_bounded` | R10 | invariant | `four-lagging-witnesses` | `acceptedBy` without the `underReceipted` guard |
+| `joint_rotation_lag_bounded` | R10, R11, XIV | invariant | `hunter-advances-past-the-rotation` | `jointAt` counting receipts outside the previous roster |
 | `lagging_witnesses_satisfy_a_low_minimum` | R10 | existential | `four-lagging-witnesses` | `query` reporting the whole log instead of what the witness receipted |
 | `replaced_roster_satisfies_any_minimum` | R10 | existential | `rotation-replaces-the-roster` | `receive` also updating the witnesses of the previous roster |
 | `leaked_key_spends_without_freshness` | R1, R2 | existential | `leaked-old-key-stale-checkpoint` | `fresh` refusing a consumer with no requirement |
@@ -38,7 +39,7 @@ witness).
 | `fresh_anchor_never_misses_an_old_revocation` | R7 | invariant | as above | `Query.holds` ignoring revocations |
 | `establishment_comparison_misses_a_revocation` | R7 | existential | `establishment-only-misses-the-revocation` | the establishment comparison also checking `namesLatest` |
 | `stale_checkpoint_starves_a_later_delegation` | R6 | universal | `delegation-refused-before-the-advance` | `consume` without the `signedByLaterKeys` guard |
-| `public_witnesses_let_a_hunter_advance` | R7, #718 | universal | `stale-authority-starves-a-delegation` | `obtains` for a third party ignoring publicity |
+| `public_witnesses_let_a_hunter_advance` | R7, #718, XIV | universal | `stale-authority-starves-a-delegation` | `obtains` for a third party ignoring publicity |
 | `public_witnesses_answer_a_hunter` | R7, R10 | universal | `honest-reply-names-the-rotation` | `query` refusing every third party |
 | `private_witnesses_answer_no_third_party` | R7 | universal | `private-witnesses-unbounded-drag` | `query` without the `privateWitnesses` guard |
 | `unwilling_controller_queries_nothing` | R7 | universal | `stale-authority-starves-a-delegation` (the controller's refused advance) | `acts` ignoring `willing` |
@@ -46,7 +47,13 @@ witness).
 | `private_witnesses_drag_without_bound` | R7 | existential | `private-witnesses-unbounded-drag` | `obtains` for a third party ignoring `served` |
 | `willing_controller_attests_privately` | R4 | progress | `one-attestation-two-maximum-ages` | `query` by the controller requiring public witnesses |
 | `current_roster_has_enough_up_to_date` | R4, R10 | invariant | `one-attestation-two-maximum-ages` | `receive` not updating the receipting witnesses |
-| `fresh_ok_iff`, `acceptedBy_ok_iff` and the fourteen action `*_ok_iff` | all | inversion | every story | removing any one guard of the action |
+| `no_spend_after_conviction` | R11 | universal | `rotation-replaces-the-roster-convicted` | `spend` without the `convictedCheckpoint` guard |
+| `no_anchor_after_conviction` | R11 | universal | `rotation-replaces-the-roster-convicted` | `consume` without the `convictedCheckpoint` guard |
+| `no_advance_after_conviction` | R11 | universal | `hunter-convicts-a-followable-checkpoint` | `advance` without the `convictedCheckpoint` guard |
+| `supersede_needs_the_committed_rotation` | R11 | step | `rotation-replaces-the-roster-convicted` | `supersede` without the `notCommittedKeys` guard |
+| `unfollowable_rotation_ends_in_conviction` | R11, XIV | existential | `rotation-replaces-the-roster`, `rotation-replaces-the-roster-convicted` | `advance` without the `notJointlyConfirmed` guard |
+| `followable_checkpoint_can_be_convicted` | R11 | existential | `hunter-convicts-a-followable-checkpoint` | `supersede` refusing a jointly confirmed rotation |
+| `fresh_ok_iff`, `acceptedBy_ok_iff` and the fifteen action `*_ok_iff` | all | inversion | every story | removing any one guard of the action |
 
 ## Semantic atoms
 
@@ -68,9 +75,13 @@ witness).
 | events after a later establishment are not readable | refusal | `consume` | `stale_checkpoint_starves_a_later_delegation` |
 | third parties need public witnesses or served events | authorization | `query`, `obtains` | `public_witnesses_*`, `private_witnesses_*` |
 | an unwilling controller does nothing on Cardano | authorization | `acts`, `canSign` | `unwilling_controller_*` |
+| advance only through jointly confirmed rotations | composition | `advance`, `jointAt` | `unfollowable_rotation_ends_in_conviction`, `joint_rotation_lag_bounded` |
+| the committed next key's rotation convicts; a convicted checkpoint is refused | terminality | `supersede`, `spend`, `consume`, `advance` | `no_*_after_conviction`, `supersede_needs_the_committed_rotation` |
 
 ## Open
 
-- What a consumer is promised when a rotation replaces the witnesses: the
-  cut witnesses stay honest and behind, so the count alone bounds nothing
-  (`replaced_roster_satisfies_any_minimum`).
+- Whether the superseded conviction also applies to a rotation the registry
+  could follow (`followable_checkpoint_can_be_convicted` shows the model
+  allows it, as the ruling is worded).
+- The superseded conviction's commitment, settlement and termination, and how
+  they relate to the duplicity conviction of `CardanoKeri.Checkpoint`.

@@ -35,6 +35,8 @@ structure Story where
   said : Digest
   inception : KeyState
   receipts : List Witness
+  /-- The registry's fault bound (principle XIV). -/
+  faultBound : Nat := 0
   willing : Bool
   witnessesPublic : Bool
   trunk : List Action
@@ -42,7 +44,7 @@ structure Story where
   forks : List (Action × Refusal)
 
 def Story.start (st : Story) : State :=
-  initial st.said st.inception st.receipts st.willing st.witnessesPublic
+  initial st.said st.inception st.receipts st.faultBound st.willing st.witnessesPublic
 
 /-- The registration is one `Reach.initial` admits. -/
 def Story.registered (st : Story) : Bool :=
@@ -121,6 +123,16 @@ def staleKeyAdvanced : Story := { staleKeyBase with
   trunk := staleKeyPrefix ++ [.advance .hunter 1]
   forks := [(.spend lenient .attacker 10 7 none, .notCheckpointKey)] }
 
+/-- The same rotation, which the registry could follow, presented instead as
+superseding evidence: the checkpoint is convicted and can no longer advance
+(R11, read as worded). -/
+def staleKeyConvicted : Story := { staleKeyBase with
+  name := "hunter-convicts-a-followable-checkpoint"
+  trunk := staleKeyPrefix ++ [.supersede .hunter 1]
+  forks := [
+    (.advance .hunter 1, .convictedCheckpoint),
+    (.spend lenient .attacker 10 7 none, .convictedCheckpoint)] }
+
 /-! ## 2. Witnesses that lag (R10)
 
 Twelve witnesses with threshold eight. The rotation keeps the roster and
@@ -164,7 +176,19 @@ def replacedRoster : Story where
     .query .attacker 5,
     .mint .attacker 7 ([1, 2, 3, 4, 5].map (reply · 6 replacedFacts)),
     .spend fiveWitnesses .attacker 60 7 (some replacedAttestation)]
-  forks := []
+  forks := [(.advance .hunter 1, .notJointlyConfirmed)]
+
+/-- The registry cannot follow the rotation, but the hunter presents it as the
+rotation following the checkpoint, signed by the committed next key: the
+checkpoint is convicted as superseded and the old key signs for nobody (R11). -/
+def replacedRosterConvicted : Story := { replacedRoster with
+  name := "rotation-replaces-the-roster-convicted"
+  trunk := replacedRoster.trunk ++ [.supersede .hunter 1]
+  forks := [
+    (.spend fiveWitnesses .attacker 60 7 (some replacedAttestation), .convictedCheckpoint),
+    (.spend lenient .attacker 60 7 none, .convictedCheckpoint),
+    (.consume lenient .hunter 0 (.valid 7) 7 none, .convictedCheckpoint),
+    (.advance .hunter 1, .convictedCheckpoint)] }
 
 /-! ## 3. One attestation, two consumers (R3, R4)
 
@@ -304,13 +328,14 @@ def privateTurnsPublic : Story := { privateBase with
 
 def all : List Story :=
   [staleKey, staleKeyHonestReply, staleKeyOneForgery, staleKeyAdvanced, lagging, replacedRoster,
+   replacedRosterConvicted, staleKeyConvicted,
    reuse, advanced, missedRevocation, starvedDelegation, starvedBeforeAdvance, privateAuthority,
    privateTurnsPublic]
 
 #guard all.all Story.registered
 #guard all.all Story.trunkAccepted
 #guard all.all Story.forksHold
-#guard all.length = 13
+#guard all.length = 15
 
 /-! Controls: the checks return `false` on a wrong expectation. -/
 #guard !({ staleKey with forks := [(Action.spend strict .attacker 10 7 none, .tooOld)] }).forksHold

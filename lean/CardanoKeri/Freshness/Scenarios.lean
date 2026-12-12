@@ -37,6 +37,9 @@ structure Story where
   receipts : List Witness
   /-- The registry's fault bound (principle XIV). -/
   faultBound : Nat := 0
+  /-- The superseded claims' window and bond (R12). -/
+  window : Time := 10
+  bond : Nat := 5
   willing : Bool
   witnessesPublic : Bool
   trunk : List Action
@@ -44,7 +47,8 @@ structure Story where
   forks : List (Action × Refusal)
 
 def Story.start (st : Story) : State :=
-  initial st.said st.inception st.receipts st.faultBound st.willing st.witnessesPublic
+  initial st.said st.inception st.receipts st.faultBound st.window st.bond st.willing
+    st.witnessesPublic
 
 /-- The registration is one `Reach.initial` admits. -/
 def Story.registered (st : Story) : Bool :=
@@ -123,15 +127,31 @@ def staleKeyAdvanced : Story := { staleKeyBase with
   trunk := staleKeyPrefix ++ [.advance .hunter 1]
   forks := [(.spend lenient .attacker 10 7 none, .notCheckpointKey)] }
 
-/-- The same rotation, which the registry could follow, presented instead as
-superseding evidence: the checkpoint is convicted and can no longer advance
-(R11, read as worded). -/
-def staleKeyConvicted : Story := { staleKeyBase with
-  name := "hunter-convicts-a-followable-checkpoint"
-  trunk := staleKeyPrefix ++ [.supersede .hunter 1]
+/-- A competitor claims the healthy checkpoint superseded by a rotation the
+registry can follow. Within the window the hunter shows the outgoing-quorum
+receipts: the claim fails and the competitor's bond is slashed (R12). -/
+def healthyClaimRefuted : Story := { staleKeyBase with
+  name := "healthy-checkpoint-claim-refuted"
+  trunk := staleKeyPrefix ++ [.claimSuperseded .attacker 1, .refute .hunter,
+    .spend lenient .attacker 10 7 none]
+  forks := [(.settle .hunter, .noClaim)] }
+
+/-- The same claim, refuted by advancing past the rotation (R12). -/
+def healthyClaimAdvanced : Story := { staleKeyBase with
+  name := "healthy-checkpoint-claim-refuted-by-advance"
+  trunk := staleKeyPrefix ++ [.claimSuperseded .attacker 1, .advance .hunter 1]
   forks := [
-    (.advance .hunter 1, .convictedCheckpoint),
-    (.spend lenient .attacker 10 7 none, .convictedCheckpoint)] }
+    (.settle .hunter, .noClaim),
+    (.spend lenient .attacker 10 7 none, .notCheckpointKey)] }
+
+/-- Nobody refutes within the window: the healthy checkpoint dies (R12, the
+ground as worded). -/
+def healthyClaimUnrefuted : Story := { staleKeyBase with
+  name := "healthy-checkpoint-dies-without-a-refuter"
+  trunk := staleKeyPrefix ++ [.claimSuperseded .attacker 1, .tick 10, .settle .hunter]
+  forks := [
+    (.refute .hunter, .noClaim),
+    (.advance .hunter 1, .convictedCheckpoint)] }
 
 /-! ## 2. Witnesses that lag (R10)
 
@@ -178,12 +198,21 @@ def replacedRoster : Story where
     .spend fiveWitnesses .attacker 60 7 (some replacedAttestation)]
   forks := [(.advance .hunter 1, .notJointlyConfirmed)]
 
-/-- The registry cannot follow the rotation, but the hunter presents it as the
-rotation following the checkpoint, signed by the committed next key: the
-checkpoint is convicted as superseded and the old key signs for nobody (R11). -/
+/-- The registry cannot follow the rotation. The hunter claims the checkpoint
+superseded with it; nobody can refute the claim. -/
+def replacedRosterClaimed : Story := { replacedRoster with
+  name := "rotation-replaces-the-roster-claimed"
+  trunk := replacedRoster.trunk ++ [.claimSuperseded .hunter 1]
+  forks := [
+    (.refute .hunter, .notJointlyConfirmed),
+    (.advance .hunter 1, .notJointlyConfirmed),
+    (.settle .hunter, .windowOpen)] }
+
+/-- After the window the claim settles: the checkpoint is convicted as
+superseded and the old key signs for nobody (R11, R12). -/
 def replacedRosterConvicted : Story := { replacedRoster with
   name := "rotation-replaces-the-roster-convicted"
-  trunk := replacedRoster.trunk ++ [.supersede .hunter 1]
+  trunk := replacedRoster.trunk ++ [.claimSuperseded .hunter 1, .tick 10, .settle .hunter]
   forks := [
     (.spend fiveWitnesses .attacker 60 7 (some replacedAttestation), .convictedCheckpoint),
     (.spend lenient .attacker 60 7 none, .convictedCheckpoint),
@@ -328,14 +357,15 @@ def privateTurnsPublic : Story := { privateBase with
 
 def all : List Story :=
   [staleKey, staleKeyHonestReply, staleKeyOneForgery, staleKeyAdvanced, lagging, replacedRoster,
-   replacedRosterConvicted, staleKeyConvicted,
+   replacedRosterClaimed, replacedRosterConvicted, healthyClaimRefuted, healthyClaimAdvanced,
+   healthyClaimUnrefuted,
    reuse, advanced, missedRevocation, starvedDelegation, starvedBeforeAdvance, privateAuthority,
    privateTurnsPublic]
 
 #guard all.all Story.registered
 #guard all.all Story.trunkAccepted
 #guard all.all Story.forksHold
-#guard all.length = 15
+#guard all.length = 18
 
 /-! Controls: the checks return `false` on a wrong expectation. -/
 #guard !({ staleKey with forks := [(Action.spend strict .attacker 10 7 none, .tooOld)] }).forksHold

@@ -8,7 +8,7 @@ STATEMENTS mode: the theorems about this machine live in
 statement audit. This library builds as `CardanoKeriFreshness`, outside the
 default target, so the zero-`sorry` gate of `lake build` is unaffected.
 
-The operator's rulings R1 to R11 of 2026-12-12 on #725 are the authority
+The operator's rulings R1 to R12 of 2026-12-12 on #725 are the authority
 (`docs/design/checkpoint-freshness.md` quotes them). Each constructor below
 names the ruling that licenses it.
 
@@ -51,14 +51,20 @@ names the ruling that licenses it.
   others may never see it. A witness knows the log up to the last event it
   receipted (`State.seen`) and an honest one reports exactly that, dated now.
   A witness the attacker holds signs anything (`Action.forge`).
-* **R11, principle XIV, the superseded conviction.** The registry advances
+* **R11, R12, principle XIV, the superseded conviction.** The registry advances
   only through establishment events jointly confirmed by the outgoing quorum
   of the previous roster under its fault bound (`Action.advance`). A genuine
   rotation without that quorum can never be followed, and the witnesses it
   cut stay honest and behind. Anyone who obtains the rotation following the
   checkpoint's establishment event, signed by the keys the checkpoint commits
-  as next, convicts the checkpoint as superseded (`Action.supersede`); every
-  consumer refuses a convicted checkpoint, as keys and as anchors.
+  as next, claims the checkpoint superseded (`Action.claimSuperseded`). The
+  chain cannot check that the rotation lacks the outgoing quorum, since the
+  convictor chooses the receipts it shows, so the claim locks a bond (R12).
+  Within the window anyone refutes it with the outgoing-quorum receipts over
+  the same rotation, or by advancing past it; the bond is then slashed and
+  paid to the refuter: the claim is a bet the other hunters can win. An
+  unrefuted claim settles: the checkpoint is convicted and every consumer
+  refuses it, as keys and as anchors.
 
 What this model does not represent, by decision or as a declared premise
 (`lean/EXTERNAL-PREMISES.md`, section "Checkpoint freshness"):
@@ -76,9 +82,9 @@ What this model does not represent, by decision or as a declared premise
 * Signing thresholds are collapsed to one key per establishment event.
 * The checkpoint's bonds, poison, freeze and duplicity conviction belong to
   `CardanoKeri.Checkpoint`; here an advance is what an accepted rotation does
-  to the checkpoint's position. The superseded conviction is represented only
-  by its effect on consumers and on later advances; its commitment,
-  settlement and termination are not modeled.
+  to the checkpoint's position. The superseded claim's bond and window are
+  creation parameters; the return of an unrefuted bond and the checkpoint deposit's settlement are
+  not ruled and not modeled.
 -/
 
 namespace CardanoKeri.Freshness
@@ -237,6 +243,22 @@ structure Acceptance where
   attestation : Option Attestation
   deriving Repr, DecidableEq, ToJson, FromJson
 
+/-- A bonded claim that the rotation following the checkpoint's establishment
+event is not jointly confirmed (R12). -/
+structure Claim where
+  convictor : Party
+  rotation : Seq
+  openedAt : Time
+  bond : Nat
+  deriving Repr, DecidableEq, ToJson, FromJson
+
+/-- A bond slashed from a refuted convictor and paid to its refuter (R12). -/
+structure Slash where
+  convictor : Party
+  refuter : Party
+  amount : Nat
+  deriving Repr, DecidableEq, ToJson, FromJson
+
 structure State where
   now : Time
   /-- The controller's log; an event's sequence number is its index. -/
@@ -245,8 +267,16 @@ structure State where
   checkpoint : Seq
   /-- The registry's witness fault bound, fixed at its creation (principle XIV). -/
   faultBound : Nat
-  /-- The checkpoint is convicted as superseded (R11): every consumer refuses it. -/
+  /-- The maturation window of a superseded claim, fixed at creation (R12). -/
+  window : Time
+  /-- The bond a superseded claim locks, fixed at creation (R12). -/
+  bond : Nat
+  /-- The open superseded claim, if any (R12). -/
+  claim : Option Claim
+  /-- The checkpoint is convicted as superseded (R11, R12): every consumer refuses it. -/
   convicted : Bool
+  /-- Bonds slashed from refuted convictors and paid to their refuters (R12). -/
+  slashed : List Slash
   /-- The controller acts for Cardano (R4) or never does (R7). -/
   willing : Bool
   /-- The witnesses answer outsiders (R7). Off chain, and it can change. -/
@@ -281,6 +311,10 @@ inductive Refusal where
   | convictedCheckpoint
   | notFollowingRotation
   | notCommittedKeys
+  | claimOpen
+  | noClaim
+  | windowClosed
+  | windowOpen
   | withheld
   | expiredValidity
   | noReplies
@@ -332,9 +366,15 @@ inductive Action where
   each establishment event on the way jointly confirmed (principle XIV). -/
   | advance (party : Party) (to : Seq)
   /-- `party` presents the rotation following the checkpoint's establishment
-  event, signed by the keys its next digest commits: the checkpoint is
-  convicted as superseded (R11). -/
-  | supersede (party : Party) (rotation : Seq)
+  event, signed by the keys its next digest commits, and locks the bond: a
+  claim that the rotation is not jointly confirmed (R11, R12). -/
+  | claimSuperseded (party : Party) (rotation : Seq)
+  /-- Within the window, `party` shows the outgoing-quorum receipts over the
+  claimed rotation: the claim fails and its bond is slashed (R12). -/
+  | refute (party : Party)
+  /-- After the window, an unrefuted claim settles: the checkpoint is
+  convicted as superseded (R12). -/
+  | settle (party : Party)
   /-- `party` mints an attestation from replies it holds, in a transaction
   whose upper validity bound is `upper` (R3, R9). -/
   | mint (party : Party) (upper : Time) (replies : List Reply)
@@ -515,6 +555,12 @@ def append (s : State) (said : Digest) (body : Body) (roster : KeyState)
   pure { s with now := t, kel := s.kel ++ [⟨said, t, body, receipts⟩],
                 seen := receive s.seen receipts (s.kel.length + 1) }
 
+/-- The bond of an open claim, slashed from its convictor and paid to the
+refuter (R12). -/
+def slashOf (refuter : Party) : Option Claim → List Slash
+  | some c => [⟨c.convictor, refuter, c.bond⟩]
+  | none => []
+
 def step (s : State) : Action → Except Refusal State
   | .tick by_ => pure { s with now := s.now + by_ }
   | .rotate said next witnesses threshold receipts => do
@@ -546,15 +592,28 @@ def step (s : State) : Action → Except Refusal State
     unless s.checkpoint < to && (stateAt s.kel to).isSome do throw .notLaterEstablishment
     unless jointlyConfirmed s.kel s.faultBound s.checkpoint to do throw .notJointlyConfirmed
     unless obtains s p (to + 1) do throw .withheld
-    pure { s with checkpoint := to }
-  | .supersede p i => do
+    pure { s with checkpoint := to, claim := none, slashed := s.slashed ++ slashOf p s.claim }
+  | .claimSuperseded p i => do
     acts s p
     if s.convicted then throw .convictedCheckpoint
+    if s.claim.isSome then throw .claimOpen
     unless nextEstablishment s.kel s.checkpoint == some i do throw .notFollowingRotation
     let some ks := s.checkpointState | throw .notFollowingRotation
     unless (stateAt s.kel i).map (·.key) == some ks.next do throw .notCommittedKeys
     unless obtains s p (i + 1) do throw .withheld
-    pure { s with convicted := true }
+    pure { s with claim := some ⟨p, i, s.now, s.bond⟩ }
+  | .refute p => do
+    acts s p
+    let some c := s.claim | throw .noClaim
+    unless s.now < c.openedAt + s.window do throw .windowClosed
+    unless jointAt s.kel s.faultBound c.rotation do throw .notJointlyConfirmed
+    unless obtains s p (c.rotation + 1) do throw .withheld
+    pure { s with claim := none, slashed := s.slashed ++ slashOf p s.claim }
+  | .settle p => do
+    acts s p
+    let some c := s.claim | throw .noClaim
+    unless c.openedAt + s.window ≤ s.now do throw .windowOpen
+    pure { s with claim := none, convicted := true }
   | .mint p upper rs => do
     acts s p
     unless s.now ≤ upper do throw .expiredValidity
@@ -599,14 +658,18 @@ def step (s : State) : Action → Except Refusal State
 
 /-- A registered checkpoint at the controller's inception (made at time 0 and
 receipted by `receipts`), published to outsiders, in a registry created with
-`faultBound`. -/
+`faultBound`, the superseded claims' `window` and `bond`. -/
 def initial (said : Digest) (inception : KeyState) (receipts : List Witness)
-    (faultBound : Nat) (willing witnessesPublic : Bool) : State where
+    (faultBound window bond : Nat) (willing witnessesPublic : Bool) : State where
   now := 0
   kel := [⟨said, 0, .establishment inception, receipts⟩]
   checkpoint := 0
   faultBound
+  window
+  bond
+  claim := none
   convicted := false
+  slashed := []
   willing
   witnessesPublic
   served := 1
@@ -620,9 +683,10 @@ def initial (said : Digest) (inception : KeyState) (receipts : List Witness)
 /-- The states reachable from a registration whose inception its own roster
 accepted, through accepted steps. -/
 inductive Reach : State → Prop
-  | initial (said : Digest) (inception : KeyState) (receipts : List Witness) (faultBound : Nat)
-      (willing witnessesPublic : Bool) (accepted : acceptedBy inception receipts = .ok ()) :
-      Reach (initial said inception receipts faultBound willing witnessesPublic)
+  | initial (said : Digest) (inception : KeyState) (receipts : List Witness)
+      (faultBound window bond : Nat) (willing witnessesPublic : Bool)
+      (accepted : acceptedBy inception receipts = .ok ()) :
+      Reach (initial said inception receipts faultBound window bond willing witnessesPublic)
   | step {s s' : State} (a : Action) : Reach s → step s a = .ok s' → Reach s'
 
 /-- Accepted steps from one state to another. -/

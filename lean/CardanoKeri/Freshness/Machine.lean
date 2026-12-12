@@ -8,7 +8,7 @@ STATEMENTS mode: the theorems about this machine live in
 statement audit. This library builds as `CardanoKeriFreshness`, outside the
 default target, so the zero-`sorry` gate of `lake build` is unaffected.
 
-The operator's rulings R1 to R17 of 2026-12-12 on #725 are the authority
+The operator's rulings R1 to R18 of 2026-12-12 on #725 are the authority
 (`docs/design/checkpoint-freshness.md` quotes them). Each constructor below
 names the ruling that licenses it.
 
@@ -75,7 +75,9 @@ names the ruling that licenses it.
   re-posting with the freeze of `CardanoKeri.Checkpoint`; unlike that freeze,
   its evidence is the rotation signed by the committed next keys, the
   suspender stakes its own bond, and `B` is paid only when the window closes
-  unrefuted. The deposit `D` is not touched.
+  unrefuted. The deposit `D` is not touched. The suspender's stake is held
+  in the checkpoint output while its claim is open (R18): a refutation pays it
+  to the refuter, a settlement returns it to the suspender with `B`.
 
 ## Composition with `CardanoKeri.Checkpoint` (declared edge, not a theorem)
 
@@ -310,6 +312,9 @@ structure State where
   bond : Nat
   /-- The open suspension claim, if any (R12). -/
   claim : Option Claim
+  /-- The suspender's stake, held in the checkpoint output while its claim is
+  open (R18). -/
+  stakeHeld : Nat
   /-- The freeze bond `B` the checkpoint holds; a settled suspension pays it to
   the suspender and lifting re-posts it (R17). -/
   freezeBond : Nat
@@ -647,7 +652,7 @@ def step (s : State) : Action → Except Refusal State
     unless s.checkpoint < to && (stateAt s.kel to).isSome do throw .notLaterEstablishment
     unless jointlyConfirmed s.kel s.faultBound s.checkpoint to do throw .notJointlyConfirmed
     unless obtains s p (to + 1) do throw .withheld
-    pure { s with checkpoint := to, claim := none, slashed := s.slashed ++ slashOf p s.claim }
+    pure { s with checkpoint := to, claim := none, stakeHeld := 0, slashed := s.slashed ++ slashOf p s.claim }
   | .suspend p i => do
     acts s p
     if s.suspended then throw .suspendedCheckpoint
@@ -656,21 +661,21 @@ def step (s : State) : Action → Except Refusal State
     let some ks := s.checkpointState | throw .notFollowingRotation
     unless (stateAt s.kel i).map (·.key) == some ks.next do throw .notCommittedKeys
     unless obtains s p (i + 1) do throw .withheld
-    pure { s with claim := some ⟨p, i, s.now, s.bond⟩ }
+    pure { s with claim := some ⟨p, i, s.now, s.bond⟩, stakeHeld := s.bond }
   | .refute p => do
     acts s p
     let some c := s.claim | throw .noClaim
     unless s.now < c.openedAt + s.window do throw .windowClosed
     unless jointAt s.kel s.faultBound c.rotation do throw .notJointlyConfirmed
     unless obtains s p (c.rotation + 1) do throw .withheld
-    pure { s with checkpoint := c.rotation, claim := none,
+    pure { s with checkpoint := c.rotation, claim := none, stakeHeld := 0,
                   slashed := s.slashed ++ slashOf p s.claim }
   | .settle p => do
     acts s p
     let some c := s.claim | throw .noClaim
     unless c.openedAt + s.window ≤ s.now do throw .windowOpen
-    pure { s with claim := none, suspended := true, settled := some c.rotation,
-                  bondHeld := false, payouts := s.payouts ++ [(c.suspender, s.freezeBond)] }
+    pure { s with claim := none, stakeHeld := 0, suspended := true, settled := some c.rotation,
+                  bondHeld := false, payouts := s.payouts ++ [(c.suspender, s.freezeBond + c.bond)] }
   | .lift p => do
     acts s p
     unless s.suspended do throw .notSuspended
@@ -738,6 +743,7 @@ def initial (said : Digest) (inception : KeyState) (receipts : List Witness)
   bondHeld := true
   payouts := []
   claim := none
+  stakeHeld := 0
   suspended := false
   settled := none
   reposts := []

@@ -231,7 +231,7 @@ advancing party (R12), and nothing else changes. -/
 theorem advance_moves_checkpoint {s s' : State} {p : Party} {to : Seq}
     (h : step s (.advance p to) = .ok s') :
     s.checkpoint < to ∧
-      s' = { s with checkpoint := to, claim := none, slashed := s.slashed ++ slashOf p s.claim } := by
+      s' = { s with checkpoint := to, claim := none, stakeHeld := 0, slashed := s.slashed ++ slashOf p s.claim } := by
   sorry
 
 /-- **An attestation naming another establishment event is refused by every
@@ -347,7 +347,7 @@ theorem public_witnesses_let_a_hunter_advance {s : State}
     (later : s.checkpoint < to) (est : (stateAt s.kel to).isSome)
     (joint : jointlyConfirmed s.kel s.faultBound s.checkpoint to = true) :
     step s (.advance .hunter to) =
-      .ok { s with checkpoint := to, claim := none, slashed := s.slashed ++ slashOf .hunter s.claim } := by
+      .ok { s with checkpoint := to, claim := none, stakeHeld := 0, slashed := s.slashed ++ slashOf .hunter s.claim } := by
   sorry
 
 /-- **With public witnesses a hunter obtains honest replies** (R7, R10).
@@ -453,16 +453,23 @@ theorem unfollowable_suspension_stays {s s' : State} (reach : Reach s)
       ∀ c p k u a, Refused s' (.spend c p k u a) := by
   sorry
 
+/-- **The suspender's stake is held in the checkpoint while its claim is open**
+(R18). Given a reachable state, then the checkpoint holds exactly the open
+claim's stake, and nothing when no claim is open. -/
+theorem stake_held_while_claimed {s : State} (reach : Reach s) :
+    s.stakeHeld = ((s.claim.map (·.bond)).getD 0) := by
+  sorry
+
 /-- **An unrefuted claim pays the freeze bond to its suspender** (R16, R17;
 story `healthy-checkpoint-suspended-without-a-refuter`). Given an accepted
-settlement, then the claim's suspender is paid the freeze bond `B`, the
-checkpoint holds no `B` and is suspended at the claimed rotation, and nothing
+settlement, then the claim's suspender is paid the freeze bond `B` and its
+own stake back (R18), the checkpoint holds neither `B` nor the stake and is suspended at the claimed rotation, and nothing
 else changes: no consumer acceptance, token, slash or earlier payout moves. -/
 theorem settlement_pays_the_freeze_bond {s s' : State} {p : Party}
     (h : step s (.settle p) = .ok s') :
     ∃ c, s.claim = some c ∧
-      s' = { s with claim := none, suspended := true, settled := some c.rotation,
-                    bondHeld := false, payouts := s.payouts ++ [(c.suspender, s.freezeBond)] } := by
+      s' = { s with claim := none, stakeHeld := 0, suspended := true, settled := some c.rotation,
+                    bondHeld := false, payouts := s.payouts ++ [(c.suspender, s.freezeBond + c.bond)] } := by
   sorry
 
 /-- **Rollback is always possible while the receipts exist, and costs the
@@ -505,7 +512,7 @@ theorem claim_needs_the_committed_rotation {s s' : State} {p : Party} {i : Seq}
     (h : step s (.suspend p i) = .ok s') :
     nextEstablishment s.kel s.checkpoint = some i ∧
       (∃ ks ks', s.checkpointState = some ks ∧ stateAt s.kel i = some ks' ∧ ks'.key = ks.next) ∧
-      obtains s p (i + 1) = true ∧ s' = { s with claim := some ⟨p, i, s.now, s.bond⟩ } := by
+      obtains s p (i + 1) = true ∧ s' = { s with claim := some ⟨p, i, s.now, s.bond⟩, stakeHeld := s.bond } := by
   sorry
 
 /-- **A checkpoint is suspended only by a claim that matured unrefuted** (R12).
@@ -551,7 +558,7 @@ theorem live_refuter_saves_a_followable_checkpoint {s : State} (reach : Reach s)
     (inWindow : s.now < c.openedAt + s.window) {p : Party}
     (acting : p = .controller → s.willing = true) (obtain : obtains s p (c.rotation + 1) = true) :
     step s (.refute p) =
-      .ok { s with checkpoint := c.rotation, claim := none,
+      .ok { s with checkpoint := c.rotation, claim := none, stakeHeld := 0,
                    slashed := s.slashed ++ [⟨c.suspender, p, c.bond⟩] } ∧
       s.suspended = false := by
   sorry
@@ -702,7 +709,7 @@ theorem advance_ok_iff {s s' : State} {p : Party} {to : Seq} :
       (p = .controller → s.willing = true) ∧ s.suspended = false ∧ s.checkpoint < to ∧
       (stateAt s.kel to).isSome ∧ jointlyConfirmed s.kel s.faultBound s.checkpoint to = true ∧
       obtains s p (to + 1) = true ∧
-      s' = { s with checkpoint := to, claim := none, slashed := s.slashed ++ slashOf p s.claim } := by
+      s' = { s with checkpoint := to, claim := none, stakeHeld := 0, slashed := s.slashed ++ slashOf p s.claim } := by
   sorry
 
 theorem suspend_ok_iff {s s' : State} {p : Party} {i : Seq} :
@@ -710,7 +717,7 @@ theorem suspend_ok_iff {s s' : State} {p : Party} {i : Seq} :
       (p = .controller → s.willing = true) ∧ s.suspended = false ∧ s.claim = none ∧
       nextEstablishment s.kel s.checkpoint = some i ∧
       (∃ ks ks', s.checkpointState = some ks ∧ stateAt s.kel i = some ks' ∧ ks'.key = ks.next) ∧
-      obtains s p (i + 1) = true ∧ s' = { s with claim := some ⟨p, i, s.now, s.bond⟩ } := by
+      obtains s p (i + 1) = true ∧ s' = { s with claim := some ⟨p, i, s.now, s.bond⟩, stakeHeld := s.bond } := by
   sorry
 
 theorem refute_ok_iff {s s' : State} {p : Party} :
@@ -718,7 +725,7 @@ theorem refute_ok_iff {s s' : State} {p : Party} :
       (p = .controller → s.willing = true) ∧
       ∃ c, s.claim = some c ∧ s.now < c.openedAt + s.window ∧
         jointAt s.kel s.faultBound c.rotation = true ∧ obtains s p (c.rotation + 1) = true ∧
-        s' = { s with checkpoint := c.rotation, claim := none,
+        s' = { s with checkpoint := c.rotation, claim := none, stakeHeld := 0,
                       slashed := s.slashed ++ [⟨c.suspender, p, c.bond⟩] } := by
   sorry
 
@@ -726,8 +733,8 @@ theorem settle_ok_iff {s s' : State} {p : Party} :
     step s (.settle p) = .ok s' ↔
       (p = .controller → s.willing = true) ∧
       ∃ c, s.claim = some c ∧ c.openedAt + s.window ≤ s.now ∧
-        s' = { s with claim := none, suspended := true, settled := some c.rotation,
-                      bondHeld := false, payouts := s.payouts ++ [(c.suspender, s.freezeBond)] } := by
+        s' = { s with claim := none, stakeHeld := 0, suspended := true, settled := some c.rotation,
+                      bondHeld := false, payouts := s.payouts ++ [(c.suspender, s.freezeBond + c.bond)] } := by
   sorry
 
 theorem lift_ok_iff {s s' : State} {p : Party} :

@@ -2,7 +2,7 @@
 
 The model is `lean/CardanoKeri/Freshness/Machine.lean`, the theorems are in
 `Goals.lean`, the stories in `Scenarios.lean` (library `CardanoKeriFreshness`,
-`lake build CardanoKeriFreshness`). Rulings R1–R17 are quoted in
+`lake build CardanoKeriFreshness`). Rulings R1–R18 are quoted in
 [the design page](../docs/design/checkpoint-freshness.md).
 
 Status of every theorem: **STATED** (proof `sorry`). The mutant column names
@@ -51,7 +51,8 @@ witness).
 | `no_anchor_while_suspended` | R11 | universal | `rotation-replaces-the-roster-suspended` | `consume` without the `suspendedCheckpoint` guard |
 | `no_advance_while_suspended` | R11, R15 | universal | `healthy-checkpoint-suspended-without-a-refuter` | `advance` without the `suspendedCheckpoint` guard |
 | `unfollowable_suspension_stays` | R11, R15 | invariant | `rotation-replaces-the-roster-suspended` | `lift` without the `notJointlyConfirmed` guard |
-| `settlement_pays_the_freeze_bond` | R16, R17 | step | `healthy-checkpoint-suspended-without-a-refuter` | `settle` paying the suspender the deposit, or keeping `B` held |
+| `stake_held_while_claimed` | R18 | invariant | `rotation-replaces-the-roster-claimed` | `suspend` not recording the stake, or `refute` keeping it |
+| `settlement_pays_the_freeze_bond` | R16, R17, R18 | step | `healthy-checkpoint-suspended-without-a-refuter` | `settle` paying the suspender the deposit, keeping `B` held, or keeping the stake |
 | `lifting_follows_the_rotation` | R15 | universal | `healthy-checkpoint-lifted-after-settlement` | `lift` leaving the checkpoint where it was, or re-posting no bond |
 | `no_spend_while_claimed` | R13 | universal | `claim-open-keys-refused` | `spend` without the `keysRetired` guard |
 | `claim_ends_past_the_rotation_or_suspended` | R13 | invariant | `healthy-checkpoint-claim-refuted`, `healthy-checkpoint-suspended-without-a-refuter` | `refute` leaving the checkpoint where it was |

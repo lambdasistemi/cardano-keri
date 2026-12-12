@@ -43,13 +43,14 @@ its fold and its uniqueness are not used.
 - The date rule: the accepted date text, the instant it denotes, and the comparison of instants.
 - Writer authentication: the Cardano key named in the datum signs the transaction. The signature
   check is an evidence premise: the model records that it passed, never restates Ed25519.
-- The deposit as a parameter, and its split on burn.
+- The deposit as a deployment parameter (one even amount per board), and its split on burn.
 - Witness address records as an optional entry kind, off by default.
 
 ## What the Lean model does not cover
 
 - The bytes: CBOR datums, token-name encoding, the hash function, signatures.
-- Minimum ADA and fees. The writer pays the fee and any extra minimum ADA a longer URL needs; the
+- Minimum ADA and fees. That the deposit covers an entry output's minimum ADA is a condition on
+  the deployment, outside the model. The writer pays the fee and any extra minimum ADA a longer URL needs; the
   model treats an entry's value as its deposit.
 - What an OOBI serves, and the hunter's ranking. These are off chain and are checked against the
   checkpoint by the hunter.
@@ -57,11 +58,8 @@ its fold and its uniqueness are not used.
 
 ## Open points
 
-None is decided here. The first two are parameters of the model and switches of the simulator; the
-third is visible in the simulator, where an entry may name any target:
+One point is open, modelled as a switch of the simulator and a parameter of the model: whether a
+witness's own signed address record is a kind of entry that anyone may post.
 
-1. The size of the deposit (and the split of an odd deposit).
-2. Whether a witness's own signed address record is a kind of entry that anyone may post.
-3. What an entry claims about its target, when the writer key is tied to no checkpoint.
-
-Decided 2026-12-12: the writer is a plain Cardano key named in the datum.
+Decided 2026-12-12: the writer is a plain Cardano key named in the datum; the deposit is one even
+amount fixed at deployment; an entry may name any identifier, and the board reads no checkpoint.

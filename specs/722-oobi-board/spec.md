@@ -15,7 +15,10 @@ come after the model has been played and accepted.
   the mint, the update and the burn. There is no signed KERI introduction and no checkpoint is read
   for the writer. On a burn the writer's half is paid to that key.
 - **The value is an OOBI.** The datum is self-contained: target, OOBI, writer key, date.
-- **Minting is expensive:** the deposit is the price of an entry, paid by every writer.
+- **Minting is expensive:** the deposit is the price of an entry, paid by every writer. It is fixed
+  when the board is deployed, one amount for every entry (decided 2026-12-12); it covers the entry
+  output's minimum ADA, and a deployment with an odd amount is refused, so a burn always splits it
+  into two equal halves.
 - **Burning is painful:** only the writer burns; half the deposit returns to the writer, half goes
   to the treasury (the validator sees `treasury_donation`, Aiken stdlib `cardano/transaction.ak:77`).
 - **Update is free for the writer:** the entry is spent and recreated in place with the same
@@ -24,6 +27,10 @@ come after the model has been played and accepted.
 - **Small queries for hunters:** every entry at one script address; a self-contained datum; a writer
   can mint many entries in one transaction; the token name starts with a hash of the target, so one
   prefix query finds a target's entries.
+- **An entry may name any identifier** (decided 2026-12-12). The board reads no checkpoint, the
+  target's included. An entry claims only that its writer key says the identifier's KEL is served at
+  the URL. A checkpoint check at mint would guarantee nothing later: a conviction removes the
+  checkpoint and the entry no longer refers to a live identifier anyway.
 - **The benefactor has no right whatsoever to write in the checkpoint.** The board is where a writer
   publishes an OOBI for an identifier; the checkpoint is untouched by it.
 
@@ -38,13 +45,11 @@ Precision taken from the ledger and the design, not added to them:
 - Dates are compared as instants (the RFC-3339 date-time with microseconds and a UTC offset that
   KERI uses for `dt`): the offset is applied before comparing.
 
-## Open points, modelled as switches and not decided
+## Open point, modelled as a switch and not decided
 
 | open point | what the model does meanwhile |
 |---|---|
-| The size of the deposit | a parameter; the simulator lets it be set |
 | Whether a witness's own signed address record is a kind of entry that anyone may post | an optional entry kind, off by default, switchable in the simulator; such a record is authorized by the witness's own signature on it instead of a writer key, and its burn is refused until this is decided |
-| What an entry claims about its target: the writer key is tied to no checkpoint, so an entry may name a target with no checkpoint, and nothing on chain links the writer key to the target's controller | the model accepts such an entry; the simulator shows it |
 
 ## Requirements
 
@@ -56,7 +61,7 @@ Precision taken from the ledger and the design, not added to them:
 | R4 | A step never changes an entry it does not name. |
 | R5 | Two date texts are compared as the instants they denote. |
 | R6 | Every refusal has a name. |
-| R7 | The deposit and the witness-record kind are parameters of the model, and every requirement holds under each of their values. |
+| R7 | The deposit (any even amount fixed at deployment) and the witness-record kind are parameters of the model, and every requirement holds under each of their values. |
 
 ## Invariants
 

@@ -166,6 +166,16 @@ of that evidence on chain, the checkpoint is refused as keys. The bet decides
 only the ending: an advance past the rotation (joint, refuted, convictor
 slashed) or death (unrefuted).
 
+**R14. A false conviction must be unbearably expensive.**
+> "trying to convict with a subset of the receipts has to be only unbearable expensive, both from the perspective of how much money you're going to lose, and both from the fact that it's virtually impossible to eclipse the missing receipts."
+
+Two parameters carry it. The bond is large enough that losing it outweighs what
+a false conviction can gain. The maturation window is long enough that
+silencing every source of the missing receipts (all public witnesses, or the
+controller's own refutation submitted on chain) for its whole length is
+practically impossible. Under R13 the checkpoint is refused from the commitment
+on, so a long window costs no safety; it only delays the ending.
+
 ## The machine
 
 One identifier in one registry. The state holds the controller's log (each
@@ -231,6 +241,9 @@ Stated as theorems in `lean/CardanoKeri/Freshness/Goals.lean`:
 - From the moment a superseded claim is open the checkpoint's keys sign for
   nobody (`no_spend_while_claimed`); the claim ends past the rotation or in
   death (`claim_ends_past_the_rotation_or_dead`).
+- A willing controller can always refute a false claim within the window,
+  whatever its witnesses' publicity (`willing_controller_refutes`,
+  `controller_refutes_when_the_endpoint_is_down`).
 - Once convicted as superseded, a checkpoint is refused by every consumer, as
   keys and as anchors, and never advances again, whatever attestation exists
   (`no_spend_after_conviction`, `no_anchor_after_conviction`,
@@ -261,6 +274,7 @@ Stated as theorems in `lean/CardanoKeri/Freshness/Goals.lean`:
 | `rotation-replaces-the-roster` | the rotation cuts all five listed witnesses; their stale replies satisfy a consumer requiring all five |
 | `rotation-replaces-the-roster-claimed`, `rotation-replaces-the-roster-convicted` | the registry cannot follow that rotation; the hunter claims it, nobody can refute, the claim settles; the old key signs for nobody |
 | `claim-open-keys-refused` | from the moment the rotation is shown, the old key is refused |
+| `endpoint-down-no-hunter-refutes`, `endpoint-down-controller-refutes` | a competitor withholds the receipts and takes down the only public endpoint; no hunter can refute, the controller refutes on chain and takes the bond |
 | `healthy-checkpoint-claim-refuted`, `healthy-checkpoint-claim-refuted-by-advance` | a competitor claims a healthy checkpoint superseded; the hunter refutes (or advances) and takes the competitor's bond |
 | `healthy-checkpoint-dies-without-a-refuter` | the same claim, unrefuted, kills the healthy checkpoint |
 | `one-attestation-two-maximum-ages` | one mint, two consumers, one too strict |
@@ -284,7 +298,7 @@ When a rotation replaces the witnesses without the outgoing quorum, the cut
 witnesses stay honest and stale and no minimum bounds them; the registry
 cannot follow that rotation, and a claim with it convicts the checkpoint.
 
-Open: the bond's size and the window's length (parameters of the registry's
-creation in the model), the return of an unrefuted bond, and the settlement of
+Open: the values of the bond and the window (security parameters of the
+registry's creation, R14), the return of an unrefuted bond, and the settlement of
 the checkpoint's deposit at a superseded conviction relative to the duplicity
 conviction.

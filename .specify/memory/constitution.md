@@ -441,9 +441,10 @@ reads the checkpoint's keys or content anchored in its log. The reason is that t
 proves that they were not stolen, and a rotation without the outgoing quorum is
 one the registry cannot follow: an identity whose rotation is ineligible goes
 from stale to dead in that registry. Witnesses that such a rotation cuts stay
-honest and stale and would otherwise keep confirming the retired keys. The size
-of the bond, the length of the window and the settlement of the checkpoint's
-deposit are open
+honest and stale and would otherwise keep confirming the retired keys. The bond
+and the window are security parameters, large and long enough that a false
+claim is unbearably expensive; their values and the settlement of the
+checkpoint's deposit are open
 ([#725](https://github.com/lambdasistemi/cardano-keri/issues/725)); the
 model is `lean/CardanoKeri/Freshness/`. Conviction for duplicity remains
 under principle VI.

@@ -335,6 +335,35 @@ jobs:
         working-directory: aiken-singular-consumer
         run: nix build --quiet --no-write-lock-file -L .#checks.x86_64-linux.onchain-deposit-mutants
 
+  # The conviction steps read specs/573-conviction, which the scope prune above deletes, so they run in a job that does not prune. The job has no scope condition: a change
+  # to specs/ alone is a skippable path, and a condition would skip the only job that reads it. The required status below needs it to succeed on every run.
+  onchain-conviction:
+    name: Onchain conviction checks
+    runs-on: nixos
+    steps:
+      - uses: actions/checkout@v6
+      - uses: cachix/cachix-action@v15
+        with:
+          name: paolino
+          authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
+      # The public Singular registry package is a dependency of onchain/ that
+      # Aiken cannot fetch by name: stage it at the pinned commit, before every
+      # step that compiles onchain/ (the mutation controls copy the staged tree).
+      - name: Stage the Singular registry package
+        run: bash onchain/stage-dependencies.sh
+      - name: Conviction model pin (vendored rows equal a fresh Lean run)
+        run: nix shell --no-write-lock-file path:./lean#lean github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#bash github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#coreutils github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#diffutils github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#gnugrep --command bash scripts/check-conviction-model-pin.sh
+      - name: Conviction rows drift
+        run: nix shell github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#just github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#nodejs github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#aiken --command just check-rival-vectors
+      - name: Conviction mutation controls
+        run: nix shell github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#aiken github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#nodejs github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#util-linux --command node scripts/check-rival-mutants.mjs
+      - name: Conviction signed-byte cases drift
+        run: nix shell github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#just github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#nodejs github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#aiken --command just check-rival-bytes-vectors
+      - name: Conviction signed-byte mutation controls
+        run: nix shell github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#aiken github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#nodejs github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#util-linux --command node scripts/check-rival-mutants.mjs evidence
+      - name: Conviction label regression tests drift
+        run: nix shell github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#nodejs --command node scripts/check-rival-label-tests.mjs
+
   # The package consumer is a Nix build of fixed sources (aiken-singular-consumer and onchain/lib): it reads nothing else, so it keeps the whole checkout and its receipts name the commit.
   onchain-consumer:
     name: Onchain Singular package consumer
@@ -363,11 +392,11 @@ jobs:
             singular-aiken-consumer-receipts/
           retention-days: 14
 
-  # The required status. It succeeds when every job above succeeded, or when the scope decided that no changed path reaches them and each of them was skipped; any other
-  # result of any of them, a cancelled or a failed scope included, fails it.
+  # The required status. It succeeds when every scoped job above succeeded, or when the scope decided that no changed path reaches them and each of them was skipped; the
+  # conviction job is not scoped and must succeed either way. Any other result of any of them, a cancelled or a failed scope included, fails it.
   onchain:
     name: Onchain (Aiken)
-    needs: [onchain-scope, onchain-check, onchain-freeze, onchain-topup, onchain-deposit, onchain-consumer]
+    needs: [onchain-scope, onchain-check, onchain-freeze, onchain-topup, onchain-deposit, onchain-conviction, onchain-consumer]
     if: always()
     runs-on: nixos
     steps:
@@ -379,6 +408,7 @@ jobs:
           FREEZE: ${{ needs.onchain-freeze.result }}
           TOPUP: ${{ needs.onchain-topup.result }}
           DEPOSIT: ${{ needs.onchain-deposit.result }}
+          CONVICTION: ${{ needs.onchain-conviction.result }}
           CONSUMER: ${{ needs.onchain-consumer.result }}
         run: |
           test "$SCOPE" = success
@@ -387,6 +417,8 @@ jobs:
             echo "$job: ${!job} (wanted $want)"
             test "${!job}" = "$want"
           done
+          echo "CONVICTION: $CONVICTION (wanted success)"
+          test "$CONVICTION" = success
 
   lean:
     name: Lean (Checkpoint sole spec + retirement ledger)

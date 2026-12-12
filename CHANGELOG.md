@@ -6,6 +6,223 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## Unreleased
+## 0.7.0
+
+### Breaking Changes
+
+- a registry created before 0.7.0 is not read: the state script of every registry is now the one parameterless state script of Singular design E, and the observer-era derivations and the two historical blueprints are gone; a registry of an earlier design, including the one of the 9 December 2026 demonstration, is read with the demonstration shell of the `demo-2026-12-09` tag
+- remove the first deployment's commands from ckeri: `ckeri list`, `ckeri payer`, `ckeri board` and `ckeri manifest` no longer exist; what remains is `ckeri status`, `ckeri checkpoint` and `ckeri registry deploy | register | fold | return | advance`
+- remove the first deployment's write side
+- remove the follower, the indexer and the query server
+- remove the endpoint board's read side
+
+### Added
+
+- bind an inception's configuration traits as signed (#715)
+- register events over 1,024 bytes through chunk certificates in ckeri (#706)
+- the genesis mints the locator beside the state token and the registry is read by asset
+- the off-chain names the state token from the seed and the application
+- certify BLAKE3 chunks and raise the event bound to 2,048 bytes (#706)
+- the demonstration shell is entered with nix shell; the nix develop entry of the same package still works
+- the application opens its registry from the seed on the single state script
+- application vector rows carry the stake credential and the creation count
+- compute BLAKE3 chunk values and tree roots in Aiken
+- state that no datum is both a request and a record, and bind the reader to the opening
+- model registry creation under Singular design E
+- the conviction predicate of the model, in the on-chain library (#573). No validator calls it yet: the conviction of 0.7.0 still compares the rival with the spent checkpoint.
+  - the rival predicate follows the corrected rotation rule
+  - a rival rotation is bound to the canonical fields of its signed event
+  - a rival rotation is opened from its exact signed bytes and its own SAID
+  - a rival rotation is valid against the previous commitments under its own rules
+  - refuse a negative weight in a conviction rule
+  - judge nested weight groups in the conviction predicate
+
+### Fixed
+
+- run the mutation controls' pseudo-terminal through a shell the harness resolves (#573)
+- the UTF-8 sequence reader of the event decoder derives the continuation ranges from the lead byte, so the booking attestation is 332 bytes smaller and its publication keeps 312 bytes under the transaction size limit
+- stage every dependency of onchain/ so the mutation controls compile without a download (#573)
+- the demo shell check edits the blueprint with perl, which its hosted step has, instead of jq, which it has not
+- the registry genesis of the checkpoint journeys reads the configuration record at output 2, after the state and the locator
+- the demo shell check reads the default blueprint of the packaged ckeri by any absolute path, so its control that points the default at another blueprint's file can fail
+- the foreign-locator guard derives each application on its own, so a blueprint without the joint-witness validators still refuses a locator of another application before any configuration read
+- the request limit is recognised in the reason of the client failure, not in a body it quotes (#717)
+- the deployment examples, the census classification and the golden receipts follow the certificate publication; the derived identities page carries the Lean revision of the merge
+- a deployment that stopped before it sent anything says that nothing was submitted or spent (#717)
+- an acquisition that fails on a different network or at an unsupported point is the provider being down (#717)
+- a read the provider refused because of its request limit is said so in plain words (#717)
+- the derivation refuses a locator of another application before it reads any configuration
+- the derivation reads the state output as Singular's reader does, and refuses a state answer without its inline root; the control of the demo shell check names another blueprint's file
+- the control of the demo shell check changes the default blueprint of the packaged ckeri, which is where the package takes it from
+- the demo shell check's other blueprint is the current one without the booking attestation validators, which the command refuses by name
+- the derivation journey keeps the name of the state reader it calls, and the demo checks name the link of the packaged ckeri they remove
+- the derivation reads the state output the state token is in now, by asset, so that it points at the folded state after a fold; the configuration's quantity guard has an example of its own; the booking helpers use the terms of their world
+- list the staged write line in the Koios confinement list (#706)
+- the standalone census judges the current blueprint: its wrapper takes the blueprint it is given, its projection holds the groups the derivation needs, and the application sites are the eight that remain
+- the list of Koios places drops the history read the derivation no longer makes
+- the pins check refuses a Haskell commit that does not contain the aiken-lean commit now that both pins are one commit
+- format, lints, the step counts of the deploy journeys and the guide
+- the controls of the demo entry checks fail for the reason they name
+- the demo bash does not read /etc/bashrc when standard input is a socket
+- control copies of the demo shell check are verified without cmp
+- the help of a registry command names the trace level it applies on a terminal
+- the help of a registry command lists the trace flags its reader accepts
+- ckeri says what it does, and its blueprint note names no command that does not exist
+- ckeri registry answers a request for help or for the version before it reads any source, and declares the version of the package
+- ckeri registry gives the trace flags and SINGULAR_LOG to the tracing its commands run with
+- the vendored-theorem check names its files
+- a history that could hold the opening and cannot be read is an outage, and the read commands keep their words for it
+- the writer of a checkpoint is recovered from a proof history that is served although another is not
+- the deploy-routes journey requires the bundle check's reads of outputs
+- the derivation re-checks the live template's datum, and the missing-index control goes through the provider
+- backend-check refuses a command-surface run that ran nothing
+- put keri-event-log on the query-algebra check's GHC search path
+- drop the removed status backend from the close transcript check
+
+### Changed
+
+- ckeri depends on the design E release of Singular, and builds its registry on Singular's code: the state datum, the state policy and address, the state token, active and configuration token names, the registry identity, the leaves and the empty root, the redeemers of the state spend and of the state policy, the approval names of a registration and of a termination in the end-to-end builders, the inline datum and Data encodings, script hashes and the hexadecimal rendering of bytes; a seed no output can be is refused by name
+- one creation per registry follows from the configuration token minted once
+- every refusal of a registry command leaves as Singular's receipt, and receipt fields are made from typed pairs
+- ckeri holds no fold of its own: delete the fold builder, the fold command flow, the key snapshot and what only they reached
+- leave every transaction through Singular's write path; delete ckeri's own sign-submit-observe loop, submission and settlement, and the node socket runtime
+- check staged bundles with singular bundle-check, delete the bundle inspector
+- run the return, advance and deploy commands over the write they are given
+- say the provider's words once, and delete the node's
+- derive a registry from the first block of its token's history, not from a transaction body
+- read the tip, the parameters, the window, exact references and the outputs at an address through the provider's session, one output query per reference, chained over a staged run
+- check the address of every row the provider returns, before the staged view
+- break ties of equal amounts in the spending order by output reference
+- settle a transaction with no placeable validity end as Singular's confirmation does, and say so in the settlement description
+- the session reads are named for what they are, and the Koios list holds only construction, settings and what waits on a node session
+- say the remote provider, not Koios, where prose does not concern Koios
+- delete the Koios query interpreter, the reward-account read and the line-printing bodies of the registry commands, which nothing used
+- move the CESR primitives and the KERI event stream and field parsing into a keri-event-log package, and the threshold readers of KEL into their own module
+- reorganise the registry, command, transaction and read modules under Registry.* and Koios.*; the registry's transaction builders leave the deployment library for registry-builders, which the end-to-end terms depend on
+- drop the language pragmas, imports and lint findings that the moves left
+
+### Documentation
+
+- describe what 0.7.0 does, and mark every other page as a plan or as history
+- specify registering inceptions that declare configuration traits (#715)
+- specify multi-chunk premint and the 2,048-byte event bound (#706)
+- give the preprod cost of every transaction of registering events over 1,024 bytes (#706)
+- record the preprod runs of registering events over 1,024 bytes (#706)
+- a registry created before design E is read with the tag's own demo shell; the entry on the default branch does not read it
+- record the contracts design E removes and changes
+- the identities page carries the hashes the derivation gives under the state script of the release and after each merge, the source fingerprint of the merged tree, and the Lean model revision of each change (#573, #706, #715)
+- name the bounds of the fold theorem in its statement story
+- record the decoder disjointness of the interpretation
+- regenerate the story census, bindings and conformance table
+- enter the demo with nix shell, and give the per-command demo entry in full in AGENTS.md
+- state what ckeri status refuses without a registry, and keep only the registry read in the status page
+- remove the user pages of the removed commands, and drop the removed ckeri payer from step 1's funds check
+- say which refusals before the writer give a receipt, and when a registry command prints a receipt
+- leave the status-backends and preprod-deployment pages as they were
+- restore the local-tier closure comment
+- state the precedence of the read commands' settings as it is, and correct the board-write, token and demo wording
+- drop internal tracking identifiers and internal wording from the comments of the library, command line, generator, deployment, chain queries and package files; list the demo shell's eleven programs
+- module comments of the registry commands, the node runtime, the snapshot and the board commands describe the code as it is
+- correct statements the code contradicts in the user pages
+- say the registry commands have no help text, and correct the journey page references
+- the case of a provider's request limit: never a blind retry
+- the method of the reference-input margin measurement (#699): its opening, the protected registry's moves (four references today), and reading the outcome from the summary line, never from the exit status, with the tool checks one per line
+- step 1 accepts the funder's confirmation in place of the explorer, and shows how to see that the faucet's funds arrived
+- name the commands that print the mainnet line; say which clock the early return uses
+- step 0 checks the folder after cd
+- the fold without --pending may list other registries' requests as refused
+- booking invests in the checkpoint; the demo books with a pool for ten rotations
+- AGENTS.md, five design pages and the application prose say the application validates at booking, whether the controller or a benefactor books
+- the constitution, version 2.3.0, is consistent on the benefactor, the consumer rule and principle XIV: it gives the reason the benefactor role exists, calls a booking by someone other than the controller a benefactor's payment, names the registries that enforce principle XIV, and states that the deposit deters squatting without an owner close
+- the index offers only the commands the built ckeri has, and AGENTS.md names no deleted branch
+- the skill pages name the keys of singular.json, and config.md says what it holds
+
+### Testing
+
+- the size gate reads the protected change policy without a partial pattern
+- the size gate measures the scripts of a protected registry too, lists each script's signed size and margin, and stops at its change policy once a change brings it within the margin
+- a signed publication stays 128 bytes under the transaction size limit, so a small change to a script fails here and not at a deployment
+- print the compiler's own words when a mutation copy does not compile (#573)
+- the golden receipts of the registry commands follow the merged application
+- mutation controls for the group branches and the negative weights of the conviction predicate (#573)
+- the deployments that do not begin name the steps of their blueprint
+- the two rival label tests assert the opener's declared limit (#573)
+- a server failure whose body quotes the request limit is not said to be one (#717)
+- refuse every read at the first read of a command in the provider refusal examples (#717)
+- deploy, wallet-only reads and the proof of a send in the provider refusal examples (#717)
+- provider refusals before any submission end every registry command as node-unavailable (#717)
+- pin the conviction rows to main and add group-aware rows from the model (#573)
+- the fold that also spends a configuration record is refused at the request's spend, the explicit branch of the application's spend
+- the edited blueprint of the derivation examples is written as bytes, so that a locale without UTF-8 can write it
+- the Koios reads spec no longer imports the history types
+- read the oversized event's refusal from the receipt it prints (#706)
+- the full-handover journey names what it reads of the registry by asset
+- write the golden receipts again for the certificate policy and the measured units (#706)
+- the census, the arity and the boundary specs run over the current blueprint; the fold that also spends the locator and the devnet read through Singular's reader
+- the genesis, the configuration record and the registry derivation under the state script of the release
+- the consumer identity rows of the application-aware registry names
+- no document gives the new demo entry without --command
+- the help of a registry command states the level it traces at on a terminal, and the trace settings of the variables and the file are pinned
+- the compatibility interface reads the registry the seed and the application open
+- the help of a registry command lists every flag its reader accepts
+- a help request is shown to open no configuration file, and a trace file is shown to hold the command's events
+- ckeri registry honours its help, version, trace flags and SINGULAR_LOG, and ckeri --help says what the program does
+- a full valid fold beside the locator, and two records minting two tokens
+- the application's creation, spend and consumer naming under design E
+- measure BLAKE3 chunk and tree costs against reference values
+- evaluate each rejected input as an Aiken assertion
+- cover BLAKE3 chunk trees and the GLEIF Root inception
+- execute the design E creation rows on concrete fixtures
+- regenerate the consumer corpus and Lean vectors for design E
+- state the design E registry creation rows in the Lean model
+- a proof history that cannot be read is an outage whatever another history shows, and the read commands say a history outage as they did
+- a history of a hash proof the booking spends that the provider cannot serve does not refuse the advance while another proof's history opens the event
+- the registry vault fold journey reads the sentence about what was spent from its field of the receipt
+- what a command printed is read as UTF-8 whatever the locale of the reading process
+- a staged register run and an advance whose history cannot be read are asserted as node-unavailable
+- every refusal of a registry command leaves as Singular's receipt, with golden receipts for the five commands
+- a transaction id of 33 bytes is refused as a seed, one of 32 bytes accepted
+- remove an eta expansion the linter reports in the seed examples
+- record the bytes of the hexadecimal rendering in a refusal, and of several state policies
+- record the bytes of the registry's encoders, and hold Singular's encoders to them
+- name the command that made each transaction in the command dump
+- write the installed commands' transactions in full, and run the fold and advance commands through their entry points
+- restore the three fold examples the move to Singular's fold dropped
+- build the fold group, the shape of the fold and the readback on Singular's fold transaction
+- fold through Singular's fold in the specs that fold, with one helper over an in-memory session
+- pin the stale-fold refusal to the registry state input, with the same fold over the current state as its control
+- keep the deployment stops and the stale-fold refusal asserted on the shipped write path
+- measure the margins of a rotation and a freeze with one more reference input (#699): submit the heaviest variant that fits, take the largest rotation whose final body fits, state the generic shape's added units and cutoff, fix the order of the transaction ids the scripts read so a rerun measures the same transactions, and name each example of the measurement in the exclusion list
+- give the historical deploy of the spelling journey a settle of its own
+- assert a deployment that completes, and the ledger refusal of a write
+- drive the provider, validity end, vault signing, deploy, signer, advance, derivation, legacy record, register, return, fold and command dump specs through the shipped body
+- the non-empty genesis neighbour is a well-formed state datum
+- evaluate the genesis of a registry and the endpoint-board transactions by the ledger
+- the early return differs from the accepted one in the interval start only
+- the register recipe pins the deployed blueprint for the identity
+- evaluate the return of a booked request by the ledger
+- split the end-to-end checkpoint builder module and LocalWritePathSpec by concern
+- move the source census and the identity emission out of deployment-tests
+- share the fixtures that several specs wrote out in full, and drop the NumericUnderscores pragma they left unused
+- refusals are asserted by their reason
+- delete the check of comment wording in LocalWritePathSpec
+- the interface example of the signed-event binding asserts the four variants the decoder returns from signed bytes alone
+- remove transaction-build-sign-tests, which only repeats other suites
+- the 22 signing masks of the model's thresholds export run through the signing rule
+- a negative receipt threshold over the empty witness set, and the harness list under the corrected rule
+- the conviction tests follow the corrected rotation rule of the model
+- the rival refuses the keripy threshold [3/2, 1/2] wherever it reads a threshold, with [1/2, 1/2] as the control, and the rival label tests regenerate from retained rows
+- two rivals that keripy persisted on their own are opened as rivals
+- every value a rival consumes is bound to its canonical field of the signed event
+- a rival rotation is opened from its exact signed bytes
+- the previous quorum follows the signer, and the mutation claims name what they exercise
+- a conviction rival is judged against the previous commitments under its own rules
+
+### Maintenance
+
+- pin Singular to the design E release, 9607477bd9f70a24d04d847bb428f80e3c19f13b, in the Haskell, Aiken and Lean builds; it carries singular bundle-check
+- CI, build and style changes are not listed
+
 ## 0.6.0
 
 ### Added

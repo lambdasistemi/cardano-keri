@@ -5,7 +5,7 @@ For the commands and receipts, follow [Register, read and rotate one identity](r
 This page describes registration on a local test chain, where a registry of
 KERI's application is created and an identity registers in it in three steps,
 and the termination of an identity whose checkpoint was convicted, in two more.
-The historical V1 commands (`ckeri deploy`, `register`, `advance`, `freeze`, `top-up`) were removed in #622; a registry is created, registered into and rotated with `ckeri registry deploy`, `register`, `fold`, `advance` and `return`, and this page is about the registry generation.
+A registry is created, registered into and rotated with `ckeri registry deploy`, `register`, `fold`, `advance` and `return`; the termination has no command and runs in the repository's end-to-end tests.
 
 !!! warning "Not for mainnet"
     This code is not for mainnet.
@@ -79,7 +79,7 @@ no pending output holds its token.
 
 ```mermaid
 flowchart LR
-  G[Genesis: registry, configuration record] --> B[Book: request with approval]
+  G[Genesis: registry, locator, configuration record] --> B[Book: request with approval]
   B -->|by the deadline| F[Fold: checkpoint delivered, key registered]
   B -->|from the deadline| R[Return: refund paid, tip kept]
   F --> C[Checkpoint at the checkpoint validator]
@@ -87,7 +87,7 @@ flowchart LR
 
 | Step | Who | What the transaction does |
 |---|---|---|
-| Genesis | the registry's creator | spends a seed output; mints the registry's state token into an empty state and the configuration record, which holds the request parameters and names the checkpoint validator's credential |
+| Genesis | the registry's creator | spends a seed output; mints the registry's state token into an empty state, the locator that records the seed and the application, and the configuration record, which holds the request parameters and names the checkpoint validator's credential; the configuration token is minted once for a registry |
 | Book | Identity controller | Supplies the signed inception. The booking mint verifies the evidence and commits the initial checkpoint in the approved request. The configuration sets the booking interval and deadline. |
 | Fold | Independent folder | Reads the approved public request and registry state. The transaction inserts the identifier, delivers the committed checkpoint with its active token, burns the approval and pays the registration cost. |
 | Return | any party | after the deadline, spends the request, burns its approval and pays the refund address everything but the tip |

@@ -1,8 +1,10 @@
 # Freshness of a checkpoint
 
-!!! note "Status"
-    Accepted design, stated and proved in Lean. Nothing described here ships
-    in the validators or in `ckeri` yet. The stories are playable in
+!!! info "Plan"
+    This page describes work that cardano-keri 0.7.0 does not do. It is a plan,
+    not a description of the released system: see [What 0.7.0 does](../what-it-does.md).
+    The design is accepted, stated and proved in Lean; nothing described here
+    ships in the validators or in `ckeri` yet. The stories are playable in
     [the freshness simulation](../simulator/freshness/index.html).
     The model is the library `CardanoKeriFreshness` under
     `lean/CardanoKeri/Freshness/`; its ledger is `lean/FRESHNESS-MUTANTS.md`.
@@ -174,32 +176,33 @@ Two parameters carry it. The bond is large enough that losing it outweighs what
 a false conviction can gain. The maturation window is long enough that
 silencing every source of the missing receipts (all public witnesses, or the
 controller's own refutation submitted on chain) for its whole length is
-practically impossible. Under R13 the checkpoint is refused from the commitment
-on, so a long window costs no safety; it only delays the ending.
+practically impossible. Since consumers refuse the keys from the moment the
+rotation is shown, the checkpoint is refused from the commitment on, so a long window costs no safety; it only delays the ending.
 
 **R15. Rollback is always possible; it costs a new deposit.**
 > "Rollback is always possible. I mean, as long as the receipts exist, it should be possible. The point is that this is a costly rollback because you have to set up the bond again because it's gone."
 
-A settled superseded conviction is not terminal (this corrects "dead" in R12).
+A settled superseded conviction is not terminal (this corrects "dead" in the ruling on the bonded claim).
 Whenever the outgoing-quorum receipts over the rotation are presented, before
 or after settlement, the checkpoint follows the rotation. Before settlement
-this is the refutation of R12 (the convictor's bond goes to the refuter). After
+this is the refutation of the bonded claim (the convictor's bond goes to the refuter). After
 settlement the conviction has already paid out and stays paid; reviving the
 checkpoint requires posting its deposit again. This keeps principle XIV's
 "Later evidence may complete a missing quorum". A false claim that nobody refutes before it
 settles is therefore profitable for the claimant: refutation stays possible
-until the settlement transaction, not only inside the window. R14's window and
-bond are what bound that.
+until the settlement transaction, not only inside the window. The window and the
+bond of the previous ruling are what bound that.
 
 **R16. It is a suspension, not a conviction.**
 > "in some sense, it's not a conviction. We have to call it another way, because the end point, the checkpoint … doesn't get burnt into the registry. So it's a different, it's a suspension really."
 
-The R11–R15 mechanism is named suspension; "conviction" stays reserved for
+The mechanism ruled above, from the superseded rotation to the rollback, is
+named suspension; "conviction" stays reserved for
 proven duplicity (final, the checkpoint retired from the registry). A suspended
 checkpoint is not burnt and stays in the registry: it is refused as keys from
-the commitment of the evidence (R13); after the window unrefuted, the suspender
+the commitment of the evidence; after the window unrefuted, the suspender
 is paid and the checkpoint stays suspended without its bond; presenting the
-outgoing-quorum receipts lifts the suspension at any time (R15).
+outgoing-quorum receipts lifts the suspension at any time.
 
 **R17. The suspension uses the freeze bond.**
 > "So it will use the freeze bond." … "or it simply is another state."
@@ -263,6 +266,22 @@ the minted tokens and every consumer's acceptances.
 | `burn` | the holder | holds it | the token is gone |
 | `spend` | a signer | not suspended; no claim open; can sign; the checkpoint's key; the consumer's freshness | an acceptance |
 | `consume` | a presenter | not suspended; the events up to `view`, none signed by later keys, obtainable; the query holds; the consumer's freshness, comparing the latest event when the consumer asks for it | an acceptance |
+
+What a suspension claim does to the checkpoint:
+
+```mermaid
+stateDiagram-v2
+    direction LR
+    Following: Following the log<br/>keys and anchors accepted, subject to each consumer's freshness
+    Claimed: Claim open<br/>keys refused, anchors accepted
+    Suspended: Suspended<br/>keys and anchors refused
+    [*] --> Following: registration
+    Following --> Following: advance, every rotation on the way with the outgoing quorum
+    Following --> Claimed: suspend, with the rotation signed by the committed next keys, the stake is locked
+    Claimed --> Following: refute or advance, showing the outgoing quorum, the stake goes to that party
+    Claimed --> Suspended: settle, once the window has elapsed with no refutation, freeze bond and stake to the suspender
+    Suspended --> Following: lift, showing the outgoing quorum, the lifter re-posts the freeze bond
+```
 
 A consumer's freshness check, when it requires any: the presented attestation
 is a minted token, names the checkpoint's establishment event (and, for an
@@ -380,7 +399,7 @@ checkpoint lists, and `M = floor((N + F) / 2) + 1` from the registry's fault
 bound `F`, and requires more than `N - M` plus the number of witness keys it
 assumes compromised. It is then protected within its maximum age, except
 against a rotation that still lacks the outgoing quorum at its cutoff: that
-propagation delay is accepted (R19), and such a rotation is covered once
+propagation delay is accepted (the ruling on rotation delay), and such a rotation is covered once
 someone commits it as evidence, which refuses the key from then on.
 
 When a rotation replaces the witnesses without the outgoing quorum, the cut
@@ -388,7 +407,7 @@ witnesses stay honest and stale and no minimum bounds them; the registry
 cannot follow that rotation, and a claim with it suspends the checkpoint.
 
 Open: the values of the bond and the window (security parameters of the
-registry's creation, R14). A settlement returns the claimant's own stake with
+registry's creation). A settlement returns the claimant's own stake with
 the freeze bond; it can be submitted once the window has elapsed, and until it
 is, a refutation remains possible and the two race.
 

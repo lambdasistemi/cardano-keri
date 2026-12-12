@@ -1,14 +1,15 @@
 # Value authorization
 
+!!! info "Plan"
+    This page describes work that cardano-keri 0.7.0 does not do. It is a plan,
+    not a description of the released system: see [What 0.7.0 does](../what-it-does.md).
+
 Value authorization is a future consumer of the identity checkpoint. The
 small settled stories prove checkpoint creation and lifecycle transitions;
 they do not yet ship an application that authorizes value writes from it.
 
 This page states the current integration boundary so later application
 validators do not reintroduce the retired shared-registry model.
-
-!!! abstract "Where this page stands"
-    The resolution rules, the indexer boundary and the rotation race are those of the earlier deployed design (version 1) and carry over to the accepted design; the authorization modes are designs for a future application. Under the accepted design, the holding check uses the checkpoint credential, the representative asset and the decoded lifecycle state, and the application checks its own operation's authorization separately. Both predicates are given below.
 
 ## Resolve current authority
 

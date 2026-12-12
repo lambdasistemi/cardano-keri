@@ -1,16 +1,8 @@
 # Observer architecture
 
-!!! note "What ships, and the accepted design"
-    Unless a paragraph below is marked as the accepted design, it describes the version 1 programs published on preprod, whose validators are no longer in the source tree. In the accepted design (D-036 to D-040) an
-    identity is **active** until it is convicted: there is no owner exit, no
-    parking and no revival. A duplicity proof, revealed under a commitment opened beforehand, enters pending custody; its
-    associated Registry fold makes it **convicted** (terminal); there is no
-    withdraw; a `deposit` rotation is the
-    unfreeze; and the **poison**, the owner's own lock on the checkpoint,
-    lasts one epoch and is cleared by rotation. Play the
-    [checkpoint simulation](../simulator/index.html).
-    What was deployed is the V1 checkpoint with role addresses.
-
+!!! note "History"
+    This page is a record of an earlier design or deployment, kept as it was written.
+    It does not describe what cardano-keri 0.7.0 does: see [What 0.7.0 does](../what-it-does.md).
 
 The production transaction shape separates small state-machine checks from
 large KERI evidence checks. The checkpoint script stays **thin**; a separate
@@ -105,7 +97,7 @@ against the named old state and unique successor.
 ## Registration's premint fact token
 
 This section describes the **shipped V1 flow**. The
-[M1 architecture](overview.md#m1-registration-flow) shows, in the model, the
+[Registration in 0.7.0](overview.md#registration-in-070) shows, in the model, the
 inception evidence when the registration is booked, leaving registry absence and
 checkpoint creation at the registration fold. The existing hash-proof token
 below is not that full inception evidence.

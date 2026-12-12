@@ -10,15 +10,16 @@ or awaiting termination.
 !!! note "Model rule; production conformance remains open"
     The reviewed consumer model and its executable simulator express this
     rule. They do not establish a deployed consumer, a Cardano datum decoder
-    or a current-output observer. The existing V1 reader is a separate
-    implementation; its naming rule is not the redesigned registry rule.
+    or a current-output observer.
+    No transaction of 0.7.0 sets the poisoned flag: the check stays, so a
+    consumer refuses such a datum when one exists.
     This code is not for mainnet.
 
 ## Fix the intended identity first
 
 The treasury fixes its network, published KERI release, the credential of the
 checkpoint validator where that release keeps its checkpoints, registry
-creation seed and intended AID independently of the output it is checking. A
+creation seed, the application and the intended AID independently of the output it is checking. A
 trusted integration supplies the actual network and resolves the complete
 release and the checkpoint credential. An unknown release or checkpoint
 credential, or a network mismatch, is an error or refusal, never permission to

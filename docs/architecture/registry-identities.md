@@ -57,8 +57,7 @@ model.
 For a registration the scripts follow it. The model validates a
 registration when it is booked, and a fold delivers what was approved; the
 application mint of these scripts verifies the inception at the booking, through
-an attestation minted in the same transaction. The evidence is local: no
-deployed registry runs it yet.
+an attestation minted in the same transaction. It runs on local test chains.
 
 The rows are the registry of the current build over the same terms and the same reference seed: its
 booking attestation, application, state script, fact policy, change policy and checkpoint validator. The

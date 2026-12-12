@@ -8,11 +8,13 @@ signed **KEL** (Key Event Log). The chain does not discover KEL events by
 itself. It verifies the event evidence supplied in a transaction.
 
 !!! abstract "Where this page stands"
-    Two sections describe the **earlier deployed design** (version 1, published on preprod on 2026-07-28; its validators are no longer in the source tree): what its validators guarantee, and the residuals that follow from it. The rest
-    describes the **accepted design** — the Lean machine of
-    `lean/CardanoKeri/Checkpoint.lean` — and each such section says so. For
-    settled transaction IDs and dates, see the
-    [story ladder](../story-ladder.md).
+    Two sections, headed **Version 1 (history)**, describe the programs published
+    on preprod on 2026-07-28, whose validators are no longer in the source tree.
+    The rest describes the Lean model of `lean/CardanoKeri/Checkpoint.lean` and
+    says where cardano-keri 0.7.0 differs from it. The largest difference is the
+    conviction: the model judges a rival rotation under its own rules against the
+    previous commitments, and the checkpoint validator of 0.7.0 does not yet (see
+    [The projection law](#the-projection-law)).
 
 ## The projection law
 
@@ -35,10 +37,17 @@ Two consequences that shape the whole trust boundary:
   event that un-duplicates an identifier. What KERI leaves to each validator is
   the trust decision, which it may take either way (the
   [review's reading of the specification's own text](watcher-conformance.md#the-specification-has-a-trust-text-tension)).
-  **This project's selected policy is that conviction is terminal.** The
-  conviction mint checks the rival under its own rules against the previous
-  commitments carried by the live checkpoint. Every conviction in a reachable
-  modeled execution establishes a KERI duplicity. A valid conflict at that
+  **This project's selected policy is that conviction is terminal.** In the
+  model, the conviction checks the rival under its own rules against the
+  previous commitments carried by the live checkpoint, and every conviction in
+  a reachable modeled execution establishes a KERI duplicity. The checkpoint
+  validator of 0.7.0 does not yet apply that rule: it judges the rival against
+  the spent checkpoint's own key state (the same identifier and position, the
+  revealed keys, a quorum under the checkpoint's signing rule, receipts under
+  the checkpoint's witness rule, and a different next commitment). The
+  predicate that follows the model is in the on-chain library, tested against
+  the model's rows, and no validator calls it yet
+  ([issue #573](https://github.com/lambdasistemi/cardano-keri/issues/573)). A valid conflict at that
   position has an accepted comparison. Spending also requires Cora’s open
   commitment and its reveal window. Once the fold retires the leaf, it never
   reopens. These decisions
@@ -46,7 +55,7 @@ Two consequences that shape the whole trust boundary:
   inventing a recovery event KERI lacks would be the chain originating identity
   state.
 
-## What the earlier deployed validators guarantee
+## Version 1 (history): what its validators guaranteed
 
 ### Inception bytes bind to the AID
 
@@ -112,7 +121,7 @@ complete checkpoint value only to that address.
     Cardano presence. See
     [Compromise of the current keys](key-compromise.md).
 
-## Residuals of the earlier deployed design
+## Version 1 (history): residuals
 
 ### Duplicate live registration
 
@@ -183,7 +192,7 @@ gap; it is not assumed away.
 
 ---
 
-## What the accepted design guarantees
+## What the model guarantees
 
 Each item below is a theorem of the Lean machine defined in `lean/CardanoKeri/Checkpoint.lean` and proved in `CheckpointGoals.lean` and `CheckpointCommitmentGoals.lean`, and is playable in the checkpoint simulator. The source tree implements part of it (there is no poison spend); this page makes no claim about what is deployed.
 
@@ -267,7 +276,7 @@ against the same previous commitments, each with its own signing threshold
 and receipts from its derived witnesses. The exposure is bounded by `D_reg`
 and by the witness set the controller chose.
 
-At the checkpoint spend the mint checks the rival’s signing threshold, the
+In the model, at the checkpoint spend the mint checks the rival’s signing threshold, the
 previous next-key threshold and receipts from witnesses derived by applying
 the rival’s cuts and additions. The whole event must differ from the
 authenticated writer, including seals. At inception Lean refuses the comparison

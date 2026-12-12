@@ -1,5 +1,9 @@
 # Registration rehearsal: a recorded run of the 9 December demonstration
 
+!!! note "History"
+    This page is a record of an earlier design or deployment, kept as it was written.
+    It does not describe what cardano-keri 0.7.0 does: see [What 0.7.0 does](../what-it-does.md).
+
 **Who this is for.** Anyone who wants to see, before the public play, what registering a KERI identifier on Cardano is like for a person who knows KERI but does not know Cardano: what they are told, what they type, what each command prints and which requests the registry refuses.
 
 This page is a recording of a rehearsal of the [registration demonstration](d04-registration.md), played by two software agents on a local development network with test money. One agent played the newcomer: it knows KERI, runs every command itself in its own shell and asks its questions. The other agent was the guide: it had only the `ckeri` skill, gave the commands, read what the newcomer pasted back, and never saw a passphrase or a key. Nothing was sent to preprod or to mainnet, so this is a rehearsal and not a confirmed preprod outcome.

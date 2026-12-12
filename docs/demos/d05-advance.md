@@ -1,14 +1,18 @@
 # Register then advance — 2026-12-22 target
 
-**D-05 story.** As an identity controller, I want a witnessed KERI rotation reflected by my existing Cardano checkpoint, so that consumers can use the newly established keys without losing the identity.
+!!! info "Plan"
+    This page describes work that cardano-keri 0.7.0 does not do. It is a plan,
+    not a description of the released system: see [What 0.7.0 does](../what-it-does.md).
 
-**Planned release tag:** Cardano KERI `v1.0.0` (identity-core M1). This names the milestone target; intermediate plays use release candidates, and the tag waits for the D-11 release gate and its preprod evidence.
+**Story.** As an identity controller, I want a witnessed KERI rotation reflected by my existing Cardano checkpoint, so that consumers can use the newly established keys without losing the identity.
+
+**Planned release tag:** Cardano KERI `v1.0.0` (identity core). This names the milestone target; intermediate plays use release candidates, and the tag waits for the release gate of the preprod release journey and its preprod evidence.
 
 This is a dated review target from the [live project card](https://github.com/orgs/lambdasistemi/projects/4/views/5). **Not yet playable as the connected target.** No confirmed ledger outcome or release acceptance is claimed by this page.
 
 ## Planned play and evidence
 
-Given the D-04 registration was produced by the connected transaction and the controller has a valid next KERI event; when the rotation is submitted and confirmed as an advance; then the same identity’s checkpoint reflects the accepted next key state and required bond/registry effects; stale or unauthorized evidence is refused.
+Given the registration play's registration was produced by the connected transaction and the controller has a valid next KERI event; when the rotation is submitted and confirmed as an advance; then the same identity’s checkpoint reflects the accepted next key state and required bond/registry effects; stale or unauthorized evidence is refused.
 
 ```mermaid
 sequenceDiagram
@@ -21,7 +25,7 @@ sequenceDiagram
     C-->>A: Read back the actual result or refusal
 ```
 
-The intended positive observation is: A connected D-04 registration is followed by a witnessed rotation. The relevant refusal is: A stale or unauthorized advance refuses. These are acceptance criteria, not observed results.
+The intended positive observation is: A registration connected by the registration play is followed by a witnessed rotation. The relevant refusal is: A stale or unauthorized advance refuses. These are acceptance criteria, not observed results.
 
 ## Preprod operator play
 
@@ -39,7 +43,7 @@ Export the signed rotation and run `ckeri registry advance --rotation-export` ag
 
 ## Missing interface or receipt
 
-The D-04 connected output and #322 owner advance builder, event bytes, threshold evidence, bond effects and before/after node readbacks.
+The registration play connected output and #322 owner advance builder, event bytes, threshold evidence, bond effects and before/after node readbacks.
 
 The model base visible in this checkout is Cardano KERI commit `0e638fadc987f0cd98f839edd3e3ecd5a09a1b91`. It is a source identity for planning, **not a claim that the later card is already modeled or accepted**. Each claim must bind the accepted model revision for that behavior before promotion. The [Lean correspondence register](https://github.com/lambdasistemi/cardano-keri/issues/435) holds affected conflicts. A simulator or source fact cannot replace a confirmed transaction, and no cast of an accepted connected result is available here.
 

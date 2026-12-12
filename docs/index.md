@@ -1,33 +1,28 @@
 # Keep a KERI identity on Cardano
 
-[Register, read and rotate one identity](user/registry-journey.md). Deploy a registry on a private test chain, book a signed KERI inception, fold it with a second wallet and read the checkpoint. Then rotate the keys and check the successor output under the same identifier.
+A KERI controller wants a Cardano application to recognise the same identifier after the keys rotate. cardano-keri puts the identifier into a registry on Cardano, where a checkpoint holds its current keys, follows every witnessed rotation, and lets a relying party read the keys of the registry it trusts. [Register, read and rotate one identity](user/registry-journey.md) runs the whole journey on a private test chain.
 
 ## What you can do
 
 ```mermaid
 flowchart LR
-    A[Controller books inception] --> B[Folder delivers checkpoint]
-    B --> C[Reader checks current keys]
-    C --> D[Controller rotates]
-    D --> E[Reader verifies successor]
+    A[Controller or benefactor books the inception] --> B[A folder delivers the checkpoint]
+    B --> C[A reader checks the current keys]
+    C --> D[The controller rotates]
+    D --> E[The reader sees the new keys under the same identifier]
 ```
 
-## The accepted design
+[What 0.7.0 does](what-it-does.md) describes the release: the commands, how a registry is created, how an identifier is registered and rotated, the life of a checkpoint and the limits. This code is not for mainnet.
 
-The controller supplies the signed event. An independent folder can deliver the checkpoint. A relying party checks its registry, representative asset and current key state. [Follow one identity](architecture/follow-one-identity.md) traces those roles through the model, including the conditions that refuse an operation. Play the [checkpoint](simulator/index.html) and [registry](simulator/registry/index.html) simulations to inspect those transitions.
+## How these pages are organised
 
-<a id="shipped-on-main-today"></a>
-
-## What you can run or inspect
-
-| Evidence | What it shows |
+| Section | What it holds |
 | --- | --- |
-| [Current registry on a private test chain](user/registry-journey.md) | Build the attested blueprint and CLI together. The `registry` commands deploy, register, fold, return and advance. Check each command's inputs with `--help`. |
-| [Registry identity and script hashes](architecture/registry-identities.md) | Compare the source revision, upstream package, terms and derived script identities for the local generation. |
-| [Witnessed rotation on preprod](preprod-rotation-demo.md) | Verify the fresh registry, both bookings, the independent fold, the sequence-1 checkpoint and the expired-booking refund. |
-| [Historical V1 preprod recording](demos/preprod-v1-baseline.md) | Inspect registration and signed close with `ckeri` 0.4.0 at `7984b62` on 23 September 2026. That deployment used the V1 checkpoint datum and manifest. |
-| [Offered API](https://lambdasistemi.github.io/cardano-keri/offered-api/) | Explore executable model operations, examples and schemas. For the implementation, see the [Haskell component manifest](https://github.com/lambdasistemi/cardano-keri/blob/main/offchain/cardano-keri.cabal) and [Aiken modules](https://github.com/lambdasistemi/cardano-keri/tree/main/onchain/lib). |
+| Use it | Guides for the commands of the release: deploy a registry, register, fold, return, advance and read. |
+| How it works | The registry, the checkpoint, the trust model and the scripts of this release. Where a page also records version 1 or describes the model beyond the release, the section says so. |
+| Model reference | The Lean model's offered operations and the two simulations, which play the model's transitions, including some that 0.7.0 does not implement. |
+| Background | Primers on KERI, ACDC and the financial vocabulary, and why Cardano. |
+| Plans | Work that 0.7.0 does not do: credentials, hunters, poison, the planned preprod demonstrations. Every page carries a **Plan** note. |
+| History | Records of earlier designs and deployments, kept as written. Every page carries a **History** note. |
 
-## How to read these pages
-
-Start with the [KERI primer](keri-primer.md) for pre-rotation and the [consumer checklist](user/consumer-checklist.md) for accepting a checkpoint. For planned credential verification, see the [roadmap](roadmap.md) and [planned preprod demos](demos/index.md). Each planned demo names the receipt needed to establish its outcome.
+Start with the [KERI primer](keri-primer.md) for pre-rotation and the [consumer checklist](user/consumer-checklist.md) for accepting a checkpoint.

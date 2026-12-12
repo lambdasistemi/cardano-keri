@@ -1,12 +1,8 @@
 # Lock a checkpoint in the model
 
-!!! note "What ships, and the accepted design"
-    Poison is **accepted design**, not shipped. Play
-    [Mallory steals the current keys; Alice poisons, then rotates](../simulator/index.html)
-    in the checkpoint simulation. The model is
-    `lean/CardanoKeri/Checkpoint.lean` (87 theorems in `CheckpointGoals.lean`,
-    no `sorry`). What ships today is the V1 checkpoint with no poison bit:
-    stolen current keys can still close.
+!!! info "Plan"
+    This page describes work that cardano-keri 0.7.0 does not do. It is a plan,
+    not a description of the released system: see [What 0.7.0 does](../what-it-does.md).
 
 Alice's current keys are stolen. The poison is her own lock on her checkpoint:
 before she can assemble a rotation, her key holders sign a short declaration — over a preimage bound to the

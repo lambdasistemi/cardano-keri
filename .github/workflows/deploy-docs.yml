@@ -43,6 +43,9 @@ jobs:
       - name: Check offered-interface conformance and presentation
         run: nix shell github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#just --command just check-offered-interface
 
+      - name: Every page has its story, diagrams and plain names, and says whether it is the release, a plan or history
+        run: nix shell github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#python3 --command bash -c 'python3 tools/check_presentation.py --front docs/index.md docs && python3 scripts/check-docs-status.py --selftest && python3 scripts/check-docs-status.py'
+
       - name: Build docs
         run: |
           nix develop --impure --expr 'import ./nix/docs-shell.nix' --quiet \

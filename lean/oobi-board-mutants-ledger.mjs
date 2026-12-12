@@ -60,7 +60,6 @@ declaration qualified by its file; the unedited tree is the control.
 - ${status}
 - Runner SHA-256: \`${hash('oobi-board-mutants.mjs')}\`
 - Goals SHA-256 at this page: \`${hash('CardanoKeri/OobiBoardGoals.lean')}\`
-- Re-runs: OB-26, OB-27, OB-43, OB-44 and OB-D16 were run again after the runner's own variant writer was repaired (it cut a statement at a \`:=\` inside it and the variant did not build); the first run of each is not counted.
 - Limits: a finite list of single edits; mutants of the proof lemmas, of the JSON driver and of
   the simulator are outside it (the simulator has its own controls in
   \`simulator/oobi-board-*-gate.mjs --selftest\`). Equivalent mutants are possible.

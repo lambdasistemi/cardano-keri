@@ -143,7 +143,13 @@ The board is a list of entries and the next identity to give. `stepFn` takes the
 the evidence of the transaction, the board and the action, and gives the next board or a
 refusal: no checkpoint, no registry state and no introduction appears in its type or in a
 definition it uses. A board step therefore cannot read or change a checkpoint, by
-construction. -/
+construction.
+
+An entry may name any identifier (decided): the target's checkpoint is not read either, so
+the only conditions on a target are the prefix of the token name and the writer key's
+signature. An entry claims only that its writer key says the identifier's KEL is served at
+the URL. The deposit is the deployment's one even amount for every entry; that it covers an
+entry output's minimum ADA is a condition of the deployment, outside the model. -/
 
 /-! ### Entries found, written and kept (R1, R2, R3, R7) -/
 

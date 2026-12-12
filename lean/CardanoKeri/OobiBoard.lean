@@ -32,9 +32,11 @@ ADA a longer URL needs); the output reference of the recreated output of an upda
 model keeps the identity of the entry across it); what an OOBI serves and the hunter's
 ranking (checked off chain against the checkpoint); the identity registry and its
 checkpoints, which the board neither reads nor changes; what an entry claims about its
-target, which is open (the writer key is tied to no checkpoint, so an entry may name any
-target); the odd deposit, which is open: the model takes the deposit as even, by
-construction of `Params`. The writer's half of a burn is paid to a key, a single field of
+target, which is decided: an entry may name any identifier, the board reads no checkpoint (the
+target's included), and an entry claims only that its writer key says the identifier's KEL
+is served at the URL; that the deposit covers an entry output's minimum ADA, a condition on
+the deployment; the odd deposit, which a deployment refuses, so the model takes the deposit
+as even, by construction of `Params`. The writer's half of a burn is paid to a key, a single field of
 `Burn`, and a burn that pays it to a key other than the writer key is refused. -/
 open Lean
 

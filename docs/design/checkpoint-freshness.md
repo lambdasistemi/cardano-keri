@@ -205,7 +205,8 @@ outgoing-quorum receipts lifts the suspension at any time (R15).
 The suspension's payout to the suspender is the freeze bond `B`, and lifting it
 re-posts `B`, as a rotation clears a freeze today. It differs from the freeze:
 its evidence is the rotation signed by the committed next keys, the suspender
-stakes its own bond, and `B` is paid only when the window closes unrefuted. It
+stakes its own bond, and `B` is paid only at a settlement, which can be
+submitted once the window has elapsed and only if no refutation came first. It
 is its own state of the checkpoint, sharing only `B` with the freeze. The
 checkpoint deposit `D` is not touched by a suspension.
 
@@ -304,7 +305,7 @@ Stated as theorems in `lean/CardanoKeri/Freshness/Goals.lean`:
   nobody (`no_spend_while_claimed`); the claim ends past the rotation or in a
   suspension at it (`claim_ends_past_the_rotation_or_suspended`).
 - A claim on a jointly confirmed rotation fails if anyone refutes it naming
-  that rotation before it settles, within the window or after it
+  that rotation before it settles, whether or not the window has elapsed
   (`refuter_saves_a_followable_checkpoint`, `refutation_names_the_claim`); a
   refuter distinct from the claimant takes the claimant's stake, and the
   claimant receives nothing (`refuted_claimant_loses_its_stake`). A willing

@@ -554,13 +554,15 @@ def rotationAcceptedBy (prev new : KeyState) (receipts : List Witness) : Except 
   unless new.threshold ≤ (receipts.filter new.witnesses.contains).length do throw .underReceipted
 
 /-- Registration (principle XIV enrollment): a nonempty roster, a threshold
-between one and its size, the inception accepted by it, and a positive
-suspension window and stake (R14). -/
-def enrolled (inception : KeyState) (receipts : List Witness) (window bond : Nat) : Bool :=
+between one and its size, the inception accepted by it, a positive suspension
+window and stake (R14) and a positive freeze bond, as `Checkpoint.Params` requires
+(R17). -/
+def enrolled (inception : KeyState) (receipts : List Witness) (window bond freezeBond : Nat) :
+    Bool :=
   !inception.witnesses.isEmpty && 0 < inception.threshold &&
     inception.threshold ≤ inception.witnesses.length &&
     (match acceptedBy inception receipts with | .ok () => true | .error _ => false) &&
-    0 < window && 0 < bond
+    0 < window && 0 < bond && 0 < freezeBond
 
 def anchors (log : List Event) : List Seal :=
   log.flatMap Event.seals
@@ -697,6 +699,11 @@ def receiptRoster (log : List Event) (i : Seq) : List Witness :=
   | none, some (_, prev) => if i < log.length then prev.witnesses else []
   | none, none => []
 
+/-- Every observation takes its own instant: a reply, a receipt, a publicity
+change or a transaction happens strictly after everything before it, so time
+is the total order of the model and no two observations share an instant. -/
+def State.next (s : State) : State := { s with now := s.now + 1 }
+
 /-- The bond of an open claim, slashed from its suspender and paid to the
 refuter (R12). -/
 def slashOf (refuter : Party) : Option Claim → List Slash
@@ -712,7 +719,8 @@ def step (s : State) : Action → Except Refusal State
   | .interact said seals receipts => do
     let some (_, ks) := latestEstablishment s.kel | throw .notPreRotated
     append s said (.interaction seals) (acceptedBy ks receipts) receipts
-  | .receipt i ws => do
+  | .receipt i ws => let s := s.next
+    do
     let some e := s.kel[i]? | throw .eventNotInLog
     unless ws.all (receiptRoster s.kel i).contains do throw .unlistedReceipt
     unless ws.Nodup && ws.all (fun w => !e.receiptors.contains w) do throw .duplicateReceipt
@@ -721,12 +729,14 @@ def step (s : State) : Action → Except Refusal State
   | .serve upTo => do
     unless upTo ≤ s.kel.length do throw .servedBeyondLog
     pure { s with served := upTo }
-  | .setPublic pub => pure { s with witnessesPublic := pub, publicity := s.publicity ++ [(s.now, pub)] }
+  | .setPublic pub => let s := s.next
+    pure { s with witnessesPublic := pub, publicity := s.publicity ++ [(s.now, pub)] }
   | .leak key => do
     unless s.kel.any (fun e => (e.keyState?.map (·.key)) == some key) do throw .keyNotInLog
     pure { s with leaked := s.leaked ++ [key] }
   | .compromise w => pure { s with compromised := s.compromised ++ [w] }
-  | .query p w => do
+  | .query p w => let s := s.next
+    do
     acts s p
     unless p == .controller || s.witnessesPublic do throw .privateWitnesses
     let some facts := factsOf (s.kel.take (seenBy s.seen w)) | throw .witnessHasNoLog
@@ -734,14 +744,16 @@ def step (s : State) : Action → Except Refusal State
   | .forge w dt facts => do
     unless s.compromised.contains w do throw .witnessNotCompromised
     pure { s with replies := s.replies ++ [⟨.attacker, ⟨w, dt, facts⟩⟩] }
-  | .advance p to => do
+  | .advance p to => let s := s.next
+    do
     acts s p
     if s.suspended then throw .suspendedCheckpoint
     unless s.checkpoint < to && (stateAt s.kel to).isSome do throw .notLaterEstablishment
     unless jointlyConfirmed s.kel s.faultBound s.checkpoint to do throw .notJointlyConfirmed
     unless obtains s p (to + 1) do throw .withheld
     pure { s with checkpoint := to, claim := none, stakeHeld := 0, slashed := s.slashed ++ slashOf p s.claim }
-  | .suspend p i => do
+  | .suspend p i => let s := s.next
+    do
     acts s p
     if s.suspended then throw .suspendedCheckpoint
     if s.claim.isSome then throw .claimOpen
@@ -750,7 +762,8 @@ def step (s : State) : Action → Except Refusal State
     unless (stateAt s.kel i).map (·.key) == some ks.next do throw .notCommittedKeys
     unless obtains s p (i + 1) do throw .withheld
     pure { s with claim := some ⟨p, i, s.now, s.bond⟩, stakeHeld := s.bond }
-  | .refute p i => do
+  | .refute p i => let s := s.next
+    do
     acts s p
     let some c := s.claim | throw .noClaim
     unless i == c.rotation do throw .notClaimedRotation
@@ -758,13 +771,15 @@ def step (s : State) : Action → Except Refusal State
     unless obtains s p (c.rotation + 1) do throw .withheld
     pure { s with checkpoint := c.rotation, claim := none, stakeHeld := 0,
                   slashed := s.slashed ++ slashOf p s.claim }
-  | .settle p => do
+  | .settle p => let s := s.next
+    do
     acts s p
     let some c := s.claim | throw .noClaim
     unless c.openedAt + s.window ≤ s.now do throw .windowOpen
     pure { s with claim := none, stakeHeld := 0, suspended := true, settled := some c.rotation,
                   bondHeld := false, payouts := s.payouts ++ [(c.suspender, s.freezeBond + c.bond)] }
-  | .lift p => do
+  | .lift p => let s := s.next
+    do
     acts s p
     unless s.suspended do throw .notSuspended
     let some i := s.settled | throw .notSuspended
@@ -772,7 +787,8 @@ def step (s : State) : Action → Except Refusal State
     unless obtains s p (i + 1) do throw .withheld
     pure { s with checkpoint := i, suspended := false, settled := none, bondHeld := true,
                   reposts := s.reposts ++ [(p, s.freezeBond)] }
-  | .mint p upper rs => do
+  | .mint p upper rs => let s := s.next
+    do
     acts s p
     unless s.now ≤ upper do throw .expiredValidity
     let r :: rest := rs | throw .noReplies
@@ -787,11 +803,13 @@ def step (s : State) : Action → Except Refusal State
     unless rs.all (fun x => x.dt ≤ upper) do throw .futureDated
     let att : Attestation := ⟨f.s, f.d, f.ee, f.k, f.n, oldest r rest, rs.length⟩
     pure { s with tokens := s.tokens ++ [⟨att, p⟩] }
-  | .burn p a => do
+  | .burn p a => let s := s.next
+    do
     acts s p
     unless s.tokens.contains ⟨a, p⟩ do throw .noToken
     pure { s with tokens := s.tokens.erase ⟨a, p⟩ }
-  | .spend c p signer upper a => do
+  | .spend c p signer upper a => let s := s.next
+    do
     if s.suspended then throw .suspendedCheckpoint
     if s.claim.isSome then throw .keysRetired
     unless s.now ≤ upper do throw .expiredValidity
@@ -801,7 +819,8 @@ def step (s : State) : Action → Except Refusal State
     fresh s c upper a (fun _ => true)
     pure { s with accepted := s.accepted ++
       [⟨c, .keys p signer, s.now, upper, s.checkpoint, a⟩] }
-  | .consume c p view q upper a => do
+  | .consume c p view q upper a => let s := s.next
+    do
     acts s p
     if s.suspended then throw .suspendedCheckpoint
     unless s.now ≤ upper do throw .expiredValidity
@@ -853,7 +872,7 @@ through accepted steps. -/
 inductive Reach : State → Prop
   | initial (said : Digest) (inception : KeyState) (receipts : List Witness)
       (faultBound window bond freezeBond : Nat) (willing witnessesPublic : Bool)
-      (enrollment : enrolled inception receipts window bond = true) :
+      (enrollment : enrolled inception receipts window bond freezeBond = true) :
       Reach (initial said inception receipts faultBound window bond freezeBond willing
         witnessesPublic)
   | step {s s' : State} (a : Action) : Reach s → step s a = .ok s' → Reach s'

@@ -43,14 +43,15 @@ def upToDate (s : State) : List Witness :=
 /-- **A held reply is honest or forged** (R3, R10).
 Given a reachable state, when a party holds a reply, then either its witness's
 key is held by the attacker, or the reply reports the log up to an event the
-witness receipted by the reply's date, that date is not in the future, and
-the witness had receipted no later event by that date: an honest witness can be
+witness receipted before the reply, that date is not in the future, and the
+witness had receipted no later event before the reply (every observation has
+its own instant, so "before" is strict): an honest witness can be
 behind the log, never ahead of what it receipted, never wrong about it. -/
 theorem held_reply_honest_or_forged {s : State} (reach : Reach s) {h : Held}
     (mem : h ∈ s.replies) :
     (∃ n, 0 < n ∧ factsOf (s.kel.take n) = some h.reply.facts ∧
-      (∃ e t, s.kel[n - 1]? = some e ∧ (h.reply.witness, t) ∈ e.receipts ∧ t ≤ h.reply.dt) ∧
-      (∀ i e t, s.kel[i]? = some e → (h.reply.witness, t) ∈ e.receipts → t ≤ h.reply.dt →
+      (∃ e t, s.kel[n - 1]? = some e ∧ (h.reply.witness, t) ∈ e.receipts ∧ t < h.reply.dt) ∧
+      (∀ i e t, s.kel[i]? = some e → (h.reply.witness, t) ∈ e.receipts → t < h.reply.dt →
         i < n) ∧
       h.reply.dt ≤ s.now) ∨
       h.reply.witness ∈ s.compromised := by
@@ -83,7 +84,7 @@ the only change, it is held by the minter, it counts the replies and its
 attested time is the oldest reply date. -/
 theorem mint_dates_bounded {s s' : State} {p : Party} {u : Time} {rs : List Reply}
     (h : step s (.mint p u rs) = .ok s') :
-    s.now ≤ u ∧ ∃ t, s' = { s with tokens := s.tokens ++ [t] } ∧ t.holder = p ∧
+    s.now + 1 ≤ u ∧ ∃ t, s' = { s with now := s.now + 1, tokens := s.tokens ++ [t] } ∧ t.holder = p ∧
       t.attestation.count = rs.length ∧
       (∀ r ∈ rs, r.dt ≤ u ∧ t.attestation.attestedAt ≤ r.dt) ∧
       ∃ r ∈ rs, r.dt = t.attestation.attestedAt := by
@@ -101,9 +102,10 @@ at least `minCount` witnesses at most `maxAge` old, when `minCount` exceeds
 witnesses the checkpoint's key state lists and `M` the registry's outgoing
 quorum for them, then either the signing key was the log's current key at some
 time `τ` no later than the spend and no more than `maxAge` before its upper
-bound, or the next establishment event after the checkpoint was made by that
-bound and had not received the outgoing quorum by it (the suspension's case,
-R11 to R16). The
+bound, or the rotation retiring it was suspendable at that bound: made by
+then and still without the outgoing quorum then. A suspension claim refuses
+the key from its commitment on (R13); before it, the consumer is covered only
+as far as the quorum has receipted (R10, R11). The
 bound is computable from the checkpoint and the registry alone. -/
 theorem fresh_spend_signer_was_current {s : State} (reach : Reach s)
     {acc : Acceptance} (mem : acc ∈ s.accepted) {r : Requirement}
@@ -141,8 +143,10 @@ theorem lagging_witnesses_satisfy_a_low_minimum :
     ∃ s, Reach s ∧ ∃ acc ∈ s.accepted, ∃ k a, acc.use = .keys .attacker k ∧
       acc.consumer = fourWitnesses ∧ acc.attestation = some a ∧
       keyAt s.kel acc.time ≠ some k ∧ compromisedListed s acc.checkpoint = 0 ∧
-      (∃ i e, nextEstablishment s.kel acc.checkpoint = some i ∧ s.kel[i]? = some e ∧
-        e.madeAt < a.attestedAt ∧ behind s acc.checkpoint i = 4) ∧
+      (∃ i e ks ks0, nextEstablishment s.kel acc.checkpoint = some i ∧ s.kel[i]? = some e ∧
+        e.madeAt < a.attestedAt ∧ behind s acc.checkpoint i = 4 ∧
+        stateAt s.kel acc.checkpoint = some ks0 ∧ stateAt s.kel i = some ks ∧
+        ks.witnesses = ks0.witnesses ∧ ks0.witnesses.length = 12 ∧ ks.threshold = 8) ∧
       step s (.spend fiveWitnesses .attacker k acc.upper (some a)) = .error .tooFewWitnesses := by
   sorry
 
@@ -204,14 +208,14 @@ Given an accepted spend, then the tokens, the log, the checkpoint and the time
 are unchanged. -/
 theorem spend_keeps_tokens {s s' : State} {c : Consumer} {p : Party} {k : Key} {u : Time}
     {a : Option Attestation} (h : step s (.spend c p k u a) = .ok s') :
-    s'.tokens = s.tokens ∧ s'.kel = s.kel ∧ s'.checkpoint = s.checkpoint ∧ s'.now = s.now := by
+    s'.tokens = s.tokens ∧ s'.kel = s.kel ∧ s'.checkpoint = s.checkpoint ∧ s'.now = s.now + 1 := by
   sorry
 
 /-- **Anchor consumption consumes nothing either** (R3). -/
 theorem consume_keeps_tokens {s s' : State} {c : Consumer} {p : Party} {view : Seq}
     {q : Query} {u : Time} {a : Option Attestation}
     (h : step s (.consume c p view q u a) = .ok s') :
-    s'.tokens = s.tokens ∧ s'.kel = s.kel ∧ s'.checkpoint = s.checkpoint ∧ s'.now = s.now := by
+    s'.tokens = s.tokens ∧ s'.kel = s.kel ∧ s'.checkpoint = s.checkpoint ∧ s'.now = s.now + 1 := by
   sorry
 
 /-- **Who holds a token does not matter to a consumer** (R3).
@@ -239,7 +243,7 @@ advancing party (R12), and nothing else changes. -/
 theorem advance_moves_checkpoint {s s' : State} {p : Party} {to : Seq}
     (h : step s (.advance p to) = .ok s') :
     s.checkpoint < to ∧
-      s' = { s with checkpoint := to, claim := none, stakeHeld := 0, slashed := s.slashed ++ slashOf p s.claim } := by
+      s' = { s with now := s.now + 1, checkpoint := to, claim := none, stakeHeld := 0, slashed := s.slashed ++ slashOf p s.claim } := by
   sorry
 
 /-- **An attestation naming another establishment event is refused by every
@@ -355,7 +359,7 @@ theorem public_witnesses_let_a_hunter_advance {s : State}
     (later : s.checkpoint < to) (est : (stateAt s.kel to).isSome)
     (joint : jointlyConfirmed s.kel s.faultBound s.checkpoint to = true) :
     step s (.advance .hunter to) =
-      .ok { s with checkpoint := to, claim := none, stakeHeld := 0, slashed := s.slashed ++ slashOf .hunter s.claim } := by
+      .ok { s with now := s.now + 1, checkpoint := to, claim := none, stakeHeld := 0, slashed := s.slashed ++ slashOf .hunter s.claim } := by
   sorry
 
 /-- **With public witnesses a hunter obtains honest replies** (R7, R10).
@@ -365,7 +369,7 @@ now and reporting the log up to what `w` has. -/
 theorem public_witnesses_answer_a_hunter {s : State} (reach : Reach s)
     (pub : s.witnessesPublic = true) {w : Witness} (has : 0 < seenBy s.seen w) :
     ∃ f, factsOf (s.kel.take (seenBy s.seen w)) = some f ∧
-      step s (.query .hunter w) = .ok { s with replies := s.replies ++ [⟨.hunter, ⟨w, s.now, f⟩⟩] } := by
+      step s (.query .hunter w) = .ok { s with now := s.now + 1, replies := s.replies ++ [⟨.hunter, ⟨w, s.now + 1, f⟩⟩] } := by
   sorry
 
 /-- **Private witnesses answer no third party** (R7). -/
@@ -410,7 +414,8 @@ log's latest establishment event, then, without any change of publicity or
 checkpoint, and without any publicity change on the way, it can reach a state
 holding a token that names the checkpoint,
 counts every distinct witness of the current key state that has the whole
-log, and is dated now. -/
+log, and is dated at the first reply; its replies come from exactly those
+witnesses. -/
 theorem willing_controller_attests_privately {s : State} (reach : Reach s)
     (willing : s.willing = true)
     (current : (latestEstablishment s.kel).map (·.1) = some s.checkpoint)
@@ -418,7 +423,9 @@ theorem willing_controller_attests_privately {s : State} (reach : Reach s)
     ∃ s', Steps s s' ∧ s'.witnessesPublic = s.witnessesPublic ∧ s'.publicity = s.publicity ∧
       s'.checkpoint = s.checkpoint ∧
       ∃ t ∈ s'.tokens, t.holder = .controller ∧ t.attestation.ee = s.checkpoint ∧
-        t.attestation.count = (upToDate s).length ∧ t.attestation.attestedAt = s.now := by
+        t.attestation.count = (upToDate s).length ∧ t.attestation.attestedAt = s.now + 1 ∧
+        ∃ rs : List Reply, rs.map (·.witness) = upToDate s ∧
+          ∀ r ∈ rs, (⟨.controller, r⟩ : Held) ∈ s'.replies ∧ r.facts.ee = s.checkpoint := by
   sorry
 
 /-- **The witnesses that receipted the latest event have the whole log**
@@ -490,8 +497,8 @@ checkpoint holds neither, is suspended at the claimed rotation, and nothing
 else changes. -/
 theorem settlement_pays_the_freeze_bond {s s' : State} {p : Party}
     (h : step s (.settle p) = .ok s') :
-    ∃ c, s.claim = some c ∧ c.openedAt + s.window ≤ s.now ∧
-      s' = { s with claim := none, stakeHeld := 0, suspended := true, settled := some c.rotation,
+    ∃ c, s.claim = some c ∧ c.openedAt + s.window ≤ s.now + 1 ∧
+      s' = { s with now := s.now + 1, claim := none, stakeHeld := 0, suspended := true, settled := some c.rotation,
                     bondHeld := false, payouts := s.payouts ++ [(c.suspender, s.freezeBond + c.bond)] } := by
   sorry
 
@@ -499,7 +506,7 @@ theorem settlement_pays_the_freeze_bond {s s' : State} {p : Party}
 premise that someone submits it is external). Given a reachable state with an
 open claim whose window has elapsed, then any party able to act can settle it. -/
 theorem settlement_enabled {s : State} (reach : Reach s) {c : Claim} (open_ : s.claim = some c)
-    (elapsed : c.openedAt + s.window ≤ s.now) {p : Party}
+    (elapsed : c.openedAt + s.window ≤ s.now + 1) {p : Party}
     (acting : p = .controller → s.willing = true) : Accepts s (.settle p) := by
   sorry
 
@@ -514,7 +521,7 @@ theorem lifting_follows_the_rotation {s : State} (reach : Reach s)
     (joint : jointAt s.kel s.faultBound i = true) {p : Party}
     (acting : p = .controller → s.willing = true) (obtain : obtains s p (i + 1) = true) :
     step s (.lift p) =
-      .ok { s with checkpoint := i, suspended := false, settled := none, bondHeld := true,
+      .ok { s with now := s.now + 1, checkpoint := i, suspended := false, settled := none, bondHeld := true,
                    reposts := s.reposts ++ [(p, s.freezeBond)] } := by
   sorry
 
@@ -547,7 +554,28 @@ theorem claim_needs_the_committed_rotation {s s' : State} {p : Party} {i : Seq}
     nextEstablishment s.kel s.checkpoint = some i ∧
       (∃ ks ks', s.checkpointState = some ks ∧ stateAt s.kel i = some ks' ∧ ks'.key = ks.next) ∧
       obtains s p (i + 1) = true ∧
-      s' = { s with claim := some ⟨p, i, s.now, s.bond⟩, stakeHeld := s.bond } := by
+      s' = { s with now := s.now + 1, claim := some ⟨p, i, s.now + 1, s.bond⟩, stakeHeld := s.bond } := by
+  sorry
+
+/-- **An open claim always names the committed rotation** (R19 (1): an attacker
+without the keys the checkpoint commits as next cannot open one). Given a
+reachable state with an open claim, then its rotation is the first
+establishment event after the checkpoint and its key is the one the
+checkpoint committed as next. -/
+theorem open_claim_names_the_committed_rotation {s : State} (reach : Reach s) {c : Claim}
+    (open_ : s.claim = some c) :
+    nextEstablishment s.kel s.checkpoint = some c.rotation ∧
+      ∃ ks ks', s.checkpointState = some ks ∧ stateAt s.kel c.rotation = some ks' ∧
+        ks'.key = ks.next := by
+  sorry
+
+/-- **A refuted claim never settles** (R19 (3); story
+`forged-suspension-never-settles`). Given a reachable state, when a refutation
+naming rotation `i` is accepted, then in no state reached afterwards is the
+checkpoint suspended at `i`. -/
+theorem refuted_claim_never_settles {s s' s'' : State} (reach : Reach s) {p : Party} {i : Seq}
+    (refuted : step s (.refute p i) = .ok s') (later : Steps s' s'') :
+    s''.settled ≠ some i := by
   sorry
 
 /-- **A checkpoint is suspended only by a claim that matured unrefuted** (R12).
@@ -556,7 +584,7 @@ claim whose window had elapsed, and the suspension names that claim's
 rotation. -/
 theorem suspension_only_by_settlement {s s' : State} {a : Action}
     (h : step s a = .ok s') (before : s.suspended = false) (after : s'.suspended = true) :
-    ∃ p c, a = .settle p ∧ s.claim = some c ∧ c.openedAt + s.window ≤ s.now ∧
+    ∃ p c, a = .settle p ∧ s.claim = some c ∧ c.openedAt + s.window ≤ s.now + 1 ∧
       s'.settled = some c.rotation := by
   sorry
 
@@ -608,7 +636,7 @@ theorem refuter_saves_a_followable_checkpoint {s : State} (reach : Reach s) {c :
     {p : Party} (acting : p = .controller → s.willing = true)
     (obtain : obtains s p (c.rotation + 1) = true) :
     step s (.refute p c.rotation) =
-      .ok { s with checkpoint := c.rotation, claim := none, stakeHeld := 0,
+      .ok { s with now := s.now + 1, checkpoint := c.rotation, claim := none, stakeHeld := 0,
                    slashed := s.slashed ++ [⟨c.suspender, p, c.bond⟩] } ∧
       s.suspended = false := by
   sorry
@@ -828,7 +856,7 @@ theorem receipt_ok_iff {s s' : State} {i : Seq} {ws : List Witness} :
     step s (.receipt i ws) = .ok s' ↔
       ∃ e, s.kel[i]? = some e ∧ (∀ w ∈ ws, w ∈ receiptRoster s.kel i) ∧ ws.Nodup ∧
         (∀ w ∈ ws, w ∉ e.receiptors) ∧
-        s' = { s with kel := s.kel.set i { e with receipts := e.receipts ++ ws.map (·, s.now) },
+        s' = { s with now := s.now + 1, kel := s.kel.set i { e with receipts := e.receipts ++ ws.map (·, s.now + 1) },
                       seen := receive s.seen ws (i + 1) } := by
   sorry
 
@@ -851,7 +879,7 @@ theorem serve_refusals {s : State} {n : Nat} (beyond : s.kel.length < n) :
 
 theorem setPublic_ok_iff {s s' : State} {b : Bool} :
     step s (.setPublic b) = .ok s' ↔
-      s' = { s with witnessesPublic := b, publicity := s.publicity ++ [(s.now, b)] } := by
+      s' = { s with now := s.now + 1, witnessesPublic := b, publicity := s.publicity ++ [(s.now + 1, b)] } := by
   sorry
 
 theorem setPublic_never_refused (s : State) (b : Bool) (r : Refusal) :
@@ -881,7 +909,7 @@ theorem query_ok_iff {s s' : State} {p : Party} {w : Witness} :
     step s (.query p w) = .ok s' ↔
       Acts s p ∧ (p = .controller ∨ s.witnessesPublic = true) ∧
       ∃ f, factsOf (s.kel.take (seenBy s.seen w)) = some f ∧
-        s' = { s with replies := s.replies ++ [⟨p, ⟨w, s.now, f⟩⟩] } := by
+        s' = { s with now := s.now + 1, replies := s.replies ++ [⟨p, ⟨w, s.now + 1, f⟩⟩] } := by
   sorry
 
 theorem query_refusals {s : State} {p : Party} {w : Witness} :
@@ -907,7 +935,7 @@ theorem advance_ok_iff {s s' : State} {p : Party} {to : Seq} :
       Acts s p ∧ s.suspended = false ∧ s.checkpoint < to ∧
       (stateAt s.kel to).isSome ∧ jointlyConfirmed s.kel s.faultBound s.checkpoint to = true ∧
       obtains s p (to + 1) = true ∧
-      s' = { s with checkpoint := to, claim := none, stakeHeld := 0,
+      s' = { s with now := s.now + 1, checkpoint := to, claim := none, stakeHeld := 0,
                     slashed := s.slashed ++ slashOf p s.claim } := by
   sorry
 
@@ -930,7 +958,7 @@ theorem suspend_ok_iff {s s' : State} {p : Party} {i : Seq} :
       nextEstablishment s.kel s.checkpoint = some i ∧
       (∃ ks ks', s.checkpointState = some ks ∧ stateAt s.kel i = some ks' ∧ ks'.key = ks.next) ∧
       obtains s p (i + 1) = true ∧
-      s' = { s with claim := some ⟨p, i, s.now, s.bond⟩, stakeHeld := s.bond } := by
+      s' = { s with now := s.now + 1, claim := some ⟨p, i, s.now + 1, s.bond⟩, stakeHeld := s.bond } := by
   sorry
 
 theorem suspend_refusals {s : State} {p : Party} {i : Seq} :
@@ -959,7 +987,7 @@ theorem refute_ok_iff {s s' : State} {p : Party} {i : Seq} :
       Acts s p ∧
       ∃ c, s.claim = some c ∧ c.rotation = i ∧ jointAt s.kel s.faultBound i = true ∧
         obtains s p (i + 1) = true ∧
-        s' = { s with checkpoint := i, claim := none, stakeHeld := 0,
+        s' = { s with now := s.now + 1, checkpoint := i, claim := none, stakeHeld := 0,
                       slashed := s.slashed ++ [⟨c.suspender, p, c.bond⟩] } := by
   sorry
 
@@ -977,15 +1005,15 @@ theorem refute_refusals {s : State} {p : Party} {i : Seq} :
 theorem settle_ok_iff {s s' : State} {p : Party} :
     step s (.settle p) = .ok s' ↔
       Acts s p ∧
-      ∃ c, s.claim = some c ∧ c.openedAt + s.window ≤ s.now ∧
-        s' = { s with claim := none, stakeHeld := 0, suspended := true, settled := some c.rotation,
+      ∃ c, s.claim = some c ∧ c.openedAt + s.window ≤ s.now + 1 ∧
+        s' = { s with now := s.now + 1, claim := none, stakeHeld := 0, suspended := true, settled := some c.rotation,
                       bondHeld := false, payouts := s.payouts ++ [(c.suspender, s.freezeBond + c.bond)] } := by
   sorry
 
 theorem settle_refusals {s : State} {p : Party} :
     (¬ Acts s p → step s (.settle p) = .error .unwillingController) ∧
     (Acts s p → s.claim = none → step s (.settle p) = .error .noClaim) ∧
-    (∀ c, Acts s p → s.claim = some c → s.now < c.openedAt + s.window →
+    (∀ c, Acts s p → s.claim = some c → s.now + 1 < c.openedAt + s.window →
       step s (.settle p) = .error .windowOpen) := by
   sorry
 
@@ -994,7 +1022,7 @@ theorem lift_ok_iff {s s' : State} {p : Party} :
       Acts s p ∧ s.suspended = true ∧
       ∃ i, s.settled = some i ∧ jointAt s.kel s.faultBound i = true ∧
         obtains s p (i + 1) = true ∧
-        s' = { s with checkpoint := i, suspended := false, settled := none, bondHeld := true,
+        s' = { s with now := s.now + 1, checkpoint := i, suspended := false, settled := none, bondHeld := true,
                       reposts := s.reposts ++ [(p, s.freezeBond)] } := by
   sorry
 
@@ -1011,42 +1039,42 @@ theorem lift_refusals {s : State} {p : Party} :
 
 theorem mint_ok_iff {s s' : State} {p : Party} {u : Time} {rs : List Reply} :
     step s (.mint p u rs) = .ok s' ↔
-      Acts s p ∧ s.now ≤ u ∧
+      Acts s p ∧ s.now + 1 ≤ u ∧
       ∃ r rest ks, rs = r :: rest ∧ (∀ x ∈ rs, (⟨p, x⟩ : Held) ∈ s.replies) ∧
         (rs.map (·.witness)).Nodup ∧ s.checkpointState = some ks ∧
         (∀ x ∈ rs, x.witness ∈ ks.witnesses) ∧ (∀ x ∈ rs, x.facts = r.facts) ∧
         r.facts.ee = s.checkpoint ∧ r.facts.k = ks.key ∧ r.facts.n = ks.next ∧
         r.facts.b = ks.witnesses ∧ r.facts.bt = ks.threshold ∧
         (∀ x ∈ rs, x.dt ≤ u) ∧
-        s' = { s with tokens := s.tokens ++
+        s' = { s with now := s.now + 1, tokens := s.tokens ++
           [⟨⟨r.facts.s, r.facts.d, r.facts.ee, r.facts.k, r.facts.n, oldest r rest, rs.length⟩, p⟩] } := by
   sorry
 
 theorem mint_refusals {s : State} {p : Party} {u : Time} {rs : List Reply} :
     (¬ Acts s p → step s (.mint p u rs) = .error .unwillingController) ∧
-    (Acts s p → u < s.now → step s (.mint p u rs) = .error .expiredValidity) ∧
-    (Acts s p → s.now ≤ u → rs = [] → step s (.mint p u rs) = .error .noReplies) ∧
-    (Acts s p → s.now ≤ u → rs ≠ [] → (∃ x ∈ rs, (⟨p, x⟩ : Held) ∉ s.replies) →
+    (Acts s p → u < s.now + 1 → step s (.mint p u rs) = .error .expiredValidity) ∧
+    (Acts s p → s.now + 1 ≤ u → rs = [] → step s (.mint p u rs) = .error .noReplies) ∧
+    (Acts s p → s.now + 1 ≤ u → rs ≠ [] → (∃ x ∈ rs, (⟨p, x⟩ : Held) ∉ s.replies) →
       step s (.mint p u rs) = .error .replyNotHeld) ∧
-    (Acts s p → s.now ≤ u → rs ≠ [] → (∀ x ∈ rs, (⟨p, x⟩ : Held) ∈ s.replies) →
+    (Acts s p → s.now + 1 ≤ u → rs ≠ [] → (∀ x ∈ rs, (⟨p, x⟩ : Held) ∈ s.replies) →
       ¬ (rs.map (·.witness)).Nodup → step s (.mint p u rs) = .error .duplicateWitness) ∧
-    (Acts s p → s.now ≤ u → rs ≠ [] → (∀ x ∈ rs, (⟨p, x⟩ : Held) ∈ s.replies) →
+    (Acts s p → s.now + 1 ≤ u → rs ≠ [] → (∀ x ∈ rs, (⟨p, x⟩ : Held) ∈ s.replies) →
       (rs.map (·.witness)).Nodup → s.checkpointState = none →
       step s (.mint p u rs) = .error .notCheckpointState) ∧
-    (∀ ks, Acts s p → s.now ≤ u → rs ≠ [] → (∀ x ∈ rs, (⟨p, x⟩ : Held) ∈ s.replies) →
+    (∀ ks, Acts s p → s.now + 1 ≤ u → rs ≠ [] → (∀ x ∈ rs, (⟨p, x⟩ : Held) ∈ s.replies) →
       (rs.map (·.witness)).Nodup → s.checkpointState = some ks →
       (∃ x ∈ rs, x.witness ∉ ks.witnesses) → step s (.mint p u rs) = .error .unlistedWitness) ∧
-    (∀ ks r rest, rs = r :: rest → Acts s p → s.now ≤ u → (∀ x ∈ rs, (⟨p, x⟩ : Held) ∈ s.replies) →
+    (∀ ks r rest, rs = r :: rest → Acts s p → s.now + 1 ≤ u → (∀ x ∈ rs, (⟨p, x⟩ : Held) ∈ s.replies) →
       (rs.map (·.witness)).Nodup → s.checkpointState = some ks →
       (∀ x ∈ rs, x.witness ∈ ks.witnesses) → (∃ x ∈ rs, x.facts ≠ r.facts) →
       step s (.mint p u rs) = .error .disagreeingReplies) ∧
-    (∀ ks r rest, rs = r :: rest → Acts s p → s.now ≤ u → (∀ x ∈ rs, (⟨p, x⟩ : Held) ∈ s.replies) →
+    (∀ ks r rest, rs = r :: rest → Acts s p → s.now + 1 ≤ u → (∀ x ∈ rs, (⟨p, x⟩ : Held) ∈ s.replies) →
       (rs.map (·.witness)).Nodup → s.checkpointState = some ks →
       (∀ x ∈ rs, x.witness ∈ ks.witnesses) → (∀ x ∈ rs, x.facts = r.facts) →
       ¬ (r.facts.ee = s.checkpoint ∧ r.facts.k = ks.key ∧ r.facts.n = ks.next ∧
         r.facts.b = ks.witnesses ∧ r.facts.bt = ks.threshold) →
       step s (.mint p u rs) = .error .notCheckpointState) ∧
-    (∀ ks r rest, rs = r :: rest → Acts s p → s.now ≤ u → (∀ x ∈ rs, (⟨p, x⟩ : Held) ∈ s.replies) →
+    (∀ ks r rest, rs = r :: rest → Acts s p → s.now + 1 ≤ u → (∀ x ∈ rs, (⟨p, x⟩ : Held) ∈ s.replies) →
       (rs.map (·.witness)).Nodup → s.checkpointState = some ks →
       (∀ x ∈ rs, x.witness ∈ ks.witnesses) → (∀ x ∈ rs, x.facts = r.facts) →
       r.facts.ee = s.checkpoint → r.facts.k = ks.key → r.facts.n = ks.next →
@@ -1057,7 +1085,7 @@ theorem mint_refusals {s : State} {p : Party} {u : Time} {rs : List Reply} :
 theorem burn_ok_iff {s s' : State} {p : Party} {a : Attestation} :
     step s (.burn p a) = .ok s' ↔
       Acts s p ∧ (⟨a, p⟩ : Token) ∈ s.tokens ∧
-      s' = { s with tokens := s.tokens.erase ⟨a, p⟩ } := by
+      s' = { s with now := s.now + 1, tokens := s.tokens.erase ⟨a, p⟩ } := by
   sorry
 
 theorem burn_refusals {s : State} {p : Party} {a : Attestation} :
@@ -1068,10 +1096,10 @@ theorem burn_refusals {s : State} {p : Party} {a : Attestation} :
 theorem spend_ok_iff {s s' : State} {c : Consumer} {p : Party} {k : Key} {u : Time}
     {a : Option Attestation} :
     step s (.spend c p k u a) = .ok s' ↔
-      s.suspended = false ∧ s.claim = none ∧ s.now ≤ u ∧ canSign s p k = true ∧
+      s.suspended = false ∧ s.claim = none ∧ s.now + 1 ≤ u ∧ canSign s p k = true ∧
       (∃ ks, s.checkpointState = some ks ∧ ks.key = k) ∧
       fresh s c u a (fun _ => true) = .ok () ∧
-      s' = { s with accepted := s.accepted ++ [⟨c, .keys p k, s.now, u, s.checkpoint, a⟩] } := by
+      s' = { s with now := s.now + 1, accepted := s.accepted ++ [⟨c, .keys p k, s.now + 1, u, s.checkpoint, a⟩] } := by
   sorry
 
 theorem spend_refusals {s : State} {c : Consumer} {p : Party} {k : Key} {u : Time}
@@ -1079,14 +1107,14 @@ theorem spend_refusals {s : State} {c : Consumer} {p : Party} {k : Key} {u : Tim
     (s.suspended = true → step s (.spend c p k u a) = .error .suspendedCheckpoint) ∧
     (s.suspended = false → s.claim.isSome = true →
       step s (.spend c p k u a) = .error .keysRetired) ∧
-    (s.suspended = false → s.claim = none → u < s.now →
+    (s.suspended = false → s.claim = none → u < s.now + 1 →
       step s (.spend c p k u a) = .error .expiredValidity) ∧
-    (s.suspended = false → s.claim = none → s.now ≤ u → canSign s p k = false →
+    (s.suspended = false → s.claim = none → s.now + 1 ≤ u → canSign s p k = false →
       step s (.spend c p k u a) = .error .cannotSign) ∧
-    (s.suspended = false → s.claim = none → s.now ≤ u → canSign s p k = true →
+    (s.suspended = false → s.claim = none → s.now + 1 ≤ u → canSign s p k = true →
       (∀ ks, s.checkpointState = some ks → ks.key ≠ k) →
       step s (.spend c p k u a) = .error .notCheckpointKey) ∧
-    (∀ r, s.suspended = false → s.claim = none → s.now ≤ u → canSign s p k = true →
+    (∀ r, s.suspended = false → s.claim = none → s.now + 1 ≤ u → canSign s p k = true →
       (∃ ks, s.checkpointState = some ks ∧ ks.key = k) →
       fresh s c u a (fun _ => true) = .error r → step s (.spend c p k u a) = .error r) := by
   sorry
@@ -1094,36 +1122,36 @@ theorem spend_refusals {s : State} {c : Consumer} {p : Party} {k : Key} {u : Tim
 theorem consume_ok_iff {s s' : State} {c : Consumer} {p : Party} {view : Seq} {q : Query}
     {u : Time} {a : Option Attestation} :
     step s (.consume c p view q u a) = .ok s' ↔
-      Acts s p ∧ s.suspended = false ∧ s.now ≤ u ∧ view < s.kel.length ∧
+      Acts s p ∧ s.suspended = false ∧ s.now + 1 ≤ u ∧ view < s.kel.length ∧
       s.checkpoint ≤ view ∧ laterEstablishment s.kel s.checkpoint view = false ∧
       obtains s p (view + 1) = true ∧ q.holds (s.kel.take (view + 1)) = true ∧
       fresh s c u a (fun att => match c.comparison with
         | .establishment => true
         | .latestEvent => att.namesLatest s.kel view) = .ok () ∧
-      s' = { s with accepted := s.accepted ++ [⟨c, .anchor p view q, s.now, u, s.checkpoint, a⟩] } := by
+      s' = { s with now := s.now + 1, accepted := s.accepted ++ [⟨c, .anchor p view q, s.now + 1, u, s.checkpoint, a⟩] } := by
   sorry
 
 theorem consume_refusals {s : State} {c : Consumer} {p : Party} {view : Seq} {q : Query}
     {u : Time} {a : Option Attestation} :
     (¬ Acts s p → step s (.consume c p view q u a) = .error .unwillingController) ∧
     (Acts s p → s.suspended = true → step s (.consume c p view q u a) = .error .suspendedCheckpoint) ∧
-    (Acts s p → s.suspended = false → u < s.now →
+    (Acts s p → s.suspended = false → u < s.now + 1 →
       step s (.consume c p view q u a) = .error .expiredValidity) ∧
-    (Acts s p → s.suspended = false → s.now ≤ u → s.kel.length ≤ view →
+    (Acts s p → s.suspended = false → s.now + 1 ≤ u → s.kel.length ≤ view →
       step s (.consume c p view q u a) = .error .beyondLog) ∧
-    (Acts s p → s.suspended = false → s.now ≤ u → view < s.kel.length → view < s.checkpoint →
+    (Acts s p → s.suspended = false → s.now + 1 ≤ u → view < s.kel.length → view < s.checkpoint →
       step s (.consume c p view q u a) = .error .beforeCheckpoint) ∧
-    (Acts s p → s.suspended = false → s.now ≤ u → view < s.kel.length → s.checkpoint ≤ view →
+    (Acts s p → s.suspended = false → s.now + 1 ≤ u → view < s.kel.length → s.checkpoint ≤ view →
       laterEstablishment s.kel s.checkpoint view = true →
       step s (.consume c p view q u a) = .error .signedByLaterKeys) ∧
-    (Acts s p → s.suspended = false → s.now ≤ u → view < s.kel.length → s.checkpoint ≤ view →
+    (Acts s p → s.suspended = false → s.now + 1 ≤ u → view < s.kel.length → s.checkpoint ≤ view →
       laterEstablishment s.kel s.checkpoint view = false → obtains s p (view + 1) = false →
       step s (.consume c p view q u a) = .error .withheld) ∧
-    (Acts s p → s.suspended = false → s.now ≤ u → view < s.kel.length → s.checkpoint ≤ view →
+    (Acts s p → s.suspended = false → s.now + 1 ≤ u → view < s.kel.length → s.checkpoint ≤ view →
       laterEstablishment s.kel s.checkpoint view = false → obtains s p (view + 1) = true →
       q.holds (s.kel.take (view + 1)) = false →
       step s (.consume c p view q u a) = .error .notAnchored) ∧
-    (∀ r, Acts s p → s.suspended = false → s.now ≤ u → view < s.kel.length →
+    (∀ r, Acts s p → s.suspended = false → s.now + 1 ≤ u → view < s.kel.length →
       s.checkpoint ≤ view → laterEstablishment s.kel s.checkpoint view = false →
       obtains s p (view + 1) = true → q.holds (s.kel.take (view + 1)) = true →
       fresh s c u a (fun att => match c.comparison with

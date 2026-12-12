@@ -346,8 +346,8 @@ the receipts it shows. A refuter (`Action.refute`) obtains the outgoing-quorum
 receipts over the same rotation from the witnesses that issued them, within the
 window; the refutation transaction checks them against the checkpoint's roster
 and the registry's fault bound. A lifter (`Action.lift`) obtains the same
-receipts at any later time and re-posts the freeze bond. The return of an
-unrefuted claim's own bond is not modeled.
+receipts at any later time and re-posts the freeze bond. A settlement pays the
+freeze bond to the claimant and returns the claimant's own stake with it.
 
 Receipts carry the instant they were given (`Event.receipts`). A witness may
 receipt an event after it was made (`Action.receipt`), from the roster that
@@ -362,3 +362,8 @@ is submitted, a refutation remains possible and the two race.
 
 Witness publicity is logged with its instant (`State.publicity`), so a promise
 about publicity covers the interval it relies on, not only the final state.
+
+Every observation of the model takes its own instant: a reply, a receipt, a
+publicity change and every transaction happen strictly after what precedes
+them, so time is the total order of the model (the chain orders transactions;
+KERI orders events by first-seen). Ages and windows are measured on that time.

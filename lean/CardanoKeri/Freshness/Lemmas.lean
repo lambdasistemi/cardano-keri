@@ -1837,4 +1837,146 @@ theorem reach_witnessed {s : State} (reach : Reach s) : ∀ t ∈ s.tokens, Witn
       rw [step_tokens hs (fun _ _ _ => by simp) (fun _ _ => by simp)] at ht
       exact old t ht
 
+
+theorem mem_eraseDups {α} [BEq α] [LawfulBEq α] (x : α) : ∀ l : List α, x ∈ l.eraseDups ↔ x ∈ l
+  | [] => by simp
+  | a :: as => by
+    have ih := mem_eraseDups x (as.filter fun b => !b == a)
+    rw [List.eraseDups_cons]
+    simp only [List.mem_cons]
+    constructor
+    · rintro (h | h)
+      · exact Or.inl h
+      · exact Or.inr (List.mem_filter.1 (ih.1 h)).1
+    · rintro (h | h)
+      · exact Or.inl h
+      · by_cases hx : x = a
+        · exact Or.inl hx
+        · exact Or.inr (ih.2 (List.mem_filter.2 ⟨h, by simpa using hx⟩))
+termination_by l => l.length
+decreasing_by
+  all_goals
+    have := List.length_filter_le (fun b => !b == a) as
+    simp only [List.length_cons]
+    omega
+
+theorem nodup_eraseDups {α} [BEq α] [LawfulBEq α] : ∀ l : List α, l.eraseDups.Nodup
+  | [] => by simp
+  | a :: as => by
+    have ih := nodup_eraseDups (as.filter fun b => !b == a)
+    rw [List.eraseDups_cons]
+    refine List.nodup_cons.2 ⟨?_, ih⟩
+    intro h
+    have := (List.mem_filter.1 ((mem_eraseDups _ _).1 h)).2
+    simp at this
+termination_by l => l.length
+decreasing_by
+  all_goals
+    have := List.length_filter_le (fun b => !b == a) as
+    simp only [List.length_cons]
+    omega
+
+theorem nodup_length_le {α} [BEq α] [LawfulBEq α] : ∀ {rs l : List α}, rs.Nodup → l.Nodup →
+    (∀ x ∈ rs, x ∈ l) → rs.length ≤ l.length
+  | [], _, _, _, _ => Nat.zero_le _
+  | x :: xs, l, hnd, hl, hsub => by
+    have hx : x ∈ l := hsub x (List.mem_cons_self ..)
+    obtain ⟨hxs, hnd'⟩ := List.nodup_cons.mp hnd
+    have := nodup_length_le hnd' (hl.erase x) fun y hy =>
+      (List.mem_erase_of_ne (fun h => by subst h; exact hxs hy)).mpr (hsub y (List.mem_cons_of_mem _ hy))
+    rw [List.length_erase_of_mem hx] at this
+    have hpos : 0 < l.length := List.length_pos_of_mem hx
+    simp only [List.length_cons]; omega
+
+/-- Distinct witnesses of a list `W`, all satisfying `P`, are at most the distinct members of
+`W` satisfying `P`. -/
+theorem count_le_filter_eraseDups {rs W : List Witness} {P : Witness → Bool} (hnd : rs.Nodup)
+    (hsub : ∀ w ∈ rs, w ∈ W ∧ P w = true) : rs.length ≤ (W.eraseDups.filter P).length :=
+  nodup_length_le hnd ((nodup_eraseDups W).sublist List.filter_sublist) fun w hw =>
+    List.mem_filter.mpr ⟨(mem_eraseDups w W).mpr (hsub w hw).1, (hsub w hw).2⟩
+
+/-- At least the threshold of the current roster has the whole log. -/
+def RosterInv (s : State) : Prop :=
+  ∀ i ks, latestEstablishment s.kel = some (i, ks) →
+    ks.threshold ≤ (ks.witnesses.eraseDups.filter (fun w => seenBy s.seen w == s.kel.length)).length
+
+theorem seenBy_receive_top {seen : List (Witness × Nat)} {ws : List Witness} {n : Nat} {w : Witness}
+    (hw : w ∈ ws) (hle : seenBy seen w ≤ n) : seenBy (receive seen ws n) w = n := by
+  rw [seenBy_receive, if_pos (List.contains_iff_mem.mpr hw)]; exact Nat.max_eq_left hle
+
+/-- The actions that write the log or the witness views. -/
+def Action.logs : Action → Bool
+  | .rotate .. | .interact .. | .receipt .. => true
+  | _ => false
+
+theorem step_kel_seen {s s' : State} {a : Action} (h : step s a = .ok s') (hl : a.logs = false) :
+    s'.kel = s.kel ∧ s'.seen = s.seen := by
+  cases a <;> simp only [Action.logs, Bool.true_eq_false] at hl <;>
+    simp only [step, bind, Except.bind, pure, Except.pure] at h <;>
+    (repeat' split at h) <;>
+    (first | (simp at h; done) | (injection h with h; subst h; exact ⟨rfl, rfl⟩) | skip)
+
+theorem rosterInv_step {s s' : State} {a : Action} (S : SeenInv s) (R : RosterInv s)
+    (h : step s a = .ok s') : RosterInv s' := by
+  have S' := seenInv_step S h
+  cases a with
+  | rotate said next ws bt rs =>
+    obtain ⟨i0, L, hL, -, hacc, rfl⟩ := Inv.rotate_ok_iff.mp h
+    obtain ⟨-, hnd, hth⟩ := Inv.rotationAcceptedBy_ok_iff.mp hacc
+    intro i ks hlat
+    rw [latestEstablishment_snoc] at hlat
+    simp only [Event.keyState?, Option.some.injEq, Prod.mk.injEq] at hlat
+    obtain ⟨rfl, rfl⟩ := hlat
+    refine Nat.le_trans hth (count_le_filter_eraseDups (hnd.sublist List.filter_sublist) fun w hw => ?_)
+    obtain ⟨hwr, hwc⟩ := List.mem_filter.mp hw
+    refine ⟨List.contains_iff_mem.mp hwc, ?_⟩
+    simp only [List.length_append, List.length_singleton, beq_iff_eq]
+    exact seenBy_receive_top hwr (Nat.le_succ_of_le (S.le w))
+  | interact said seals rs =>
+    obtain ⟨i0, L, hL, -, hacc, rfl⟩ := Inv.interact_ok_iff.mp h
+    obtain ⟨hsub, hnd, hth⟩ := Inv.acceptedBy_ok_iff.mp hacc
+    intro i ks hlat
+    rw [latestEstablishment_snoc] at hlat
+    simp only [Event.keyState?] at hlat
+    rw [hL] at hlat; cases hlat
+    refine Nat.le_trans hth (count_le_filter_eraseDups hnd fun w hw => ⟨hsub w hw, ?_⟩)
+    simp only [List.length_append, List.length_singleton, beq_iff_eq]
+    exact seenBy_receive_top hw (Nat.le_succ_of_le (S.le w))
+  | receipt j ws =>
+    obtain ⟨e, he, -, -, -, rfl⟩ := Inv.receipt_ok_iff.mp h
+    intro i ks hlat
+    have hlat0 : latestEstablishment s.kel = some (i, ks) := by
+      rw [← hlat]; exact (latest_congr (by simp) (stateAt_set he _)).symm
+    refine Nat.le_trans (R i ks hlat0) ?_
+    rw [List.countP_eq_length_filter.symm, List.countP_eq_length_filter.symm]
+    refine List.countP_mono_left fun w _ hw => ?_
+    simp only [beq_iff_eq, List.length_set] at hw ⊢
+    have h1 := seenBy_receive_ge s.seen ws (j + 1) w
+    have h2 := S'.le w
+    simp only [List.length_set] at h2
+    show seenBy (receive s.seen ws (j + 1)) w = s.kel.length
+    nomega
+  | _ =>
+    obtain ⟨hk, hs⟩ := step_kel_seen h rfl
+    intro i ks hlat; rw [hk, hs] at *; exact R i ks hlat
+
+theorem acceptedBy_of_enrolled {inc : KeyState} {rs : List Witness} {window bond freezeBond : Nat}
+    (h : enrolled inc rs window bond freezeBond = true) : acceptedBy inc rs = .ok () := by
+  unfold enrolled at h
+  cases ha : acceptedBy inc rs with
+  | ok u => rfl
+  | error e => rw [ha] at h; simp at h
+
+theorem reach_rosterInv {s : State} (reach : Reach s) : RosterInv s := by
+  induction reach with
+  | initial said inc receipts fb window bond freezeBond willing pub enrollment =>
+    obtain ⟨hsub, hnd, hth⟩ := Inv.acceptedBy_ok_iff.mp (acceptedBy_of_enrolled enrollment)
+    intro i ks hlat
+    have : latestEstablishment [Event.mk said 0 (.establishment inc) (receipts.map (·, 0))] = some (0, inc) := rfl
+    simp only [initial, this, Option.some.injEq, Prod.mk.injEq] at hlat
+    obtain ⟨rfl, rfl⟩ := hlat
+    refine Nat.le_trans hth (count_le_filter_eraseDups hnd fun w hw => ⟨hsub w hw, ?_⟩)
+    simp [initial, seenBy_initial, hw]
+  | @step t u a rt hs ih => exact rosterInv_step (reach_seenInv rt) ih hs
+
 end CardanoKeri.Freshness

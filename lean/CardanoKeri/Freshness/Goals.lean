@@ -556,7 +556,8 @@ roster has the whole log. -/
 theorem current_roster_has_enough_up_to_date {s : State} (reach : Reach s) {i : Seq}
     {ks : KeyState} (latest : latestEstablishment s.kel = some (i, ks)) :
     ks.threshold ≤ (upToDate s).length := by
-  sorry
+  have := reach_rosterInv reach i ks latest
+  simpa [upToDate, roster, latest] using this
 
 /-! ## 5b. The suspension (R11 to R18, principle XIV) -/
 

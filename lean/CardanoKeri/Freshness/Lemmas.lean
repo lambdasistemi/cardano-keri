@@ -1979,4 +1979,53 @@ theorem reach_rosterInv {s : State} (reach : Reach s) : RosterInv s := by
     simp [initial, seenBy_initial, hw]
   | @step t u a rt hs ih => exact rosterInv_step (reach_seenInv rt) ih hs
 
+
+/-- The replies the controller obtains by querying `ws` in order from time `n`, all reporting `F`. -/
+def qR (F : Facts) : Time → List Witness → List Reply
+  | _, [] => []
+  | n, w :: ws => ⟨w, n + 1, F⟩ :: qR F (n + 1) ws
+
+/-- The state after the controller queries `ws` in order, each answering `F`. -/
+def afterQ (F : Facts) : State → List Witness → State
+  | t, [] => t
+  | t, w :: ws =>
+    afterQ F ({ t with now := t.now + 1, replies := t.replies ++ [⟨.controller, ⟨w, t.now + 1, F⟩⟩] } : State) ws
+
+theorem afterQ_eq (F : Facts) : ∀ (ws : List Witness) (t : State),
+    afterQ F t ws = { t with now := t.now + ws.length, replies := t.replies ++ (qR F t.now ws).map (fun x => ⟨.controller, x⟩) }
+  | [], t => by simp [afterQ, qR]
+  | w :: ws, t => by
+    rw [afterQ, afterQ_eq F ws]
+    simp only [qR, List.map_cons, List.length_cons, List.append_assoc, List.singleton_append]
+    congr 1; nomega
+
+theorem afterQ_steps (F : Facts) : ∀ (ws : List Witness) (t : State), t.willing = true →
+    (∀ w ∈ ws, factsOf (t.kel.take (seenBy t.seen w)) = some F) → Steps t (afterQ F t ws)
+  | [], t, _, _ => .refl t
+  | w :: ws, t, hw, hf =>
+    Steps.head (Inv.query_ok_iff.mpr ⟨fun _ => hw, Or.inl rfl, F, hf w (List.mem_cons_self ..), rfl⟩)
+      (afterQ_steps F ws _ hw fun w' hw' => hf w' (List.mem_cons_of_mem _ hw'))
+
+theorem qR_props (F : Facts) : ∀ (ws : List Witness) (n : Time),
+    (qR F n ws).map (·.witness) = ws ∧ (qR F n ws).length = ws.length ∧
+    ∀ x ∈ qR F n ws, x.facts = F ∧ n < x.dt ∧ x.dt ≤ n + ws.length
+  | [], n => by simp [qR]
+  | w :: ws, n => by
+    obtain ⟨h1, h2, h3⟩ := qR_props F ws (n + 1)
+    refine ⟨by simp [qR, h1], by simp [qR, h2], fun x hx => ?_⟩
+    simp only [qR, List.mem_cons] at hx
+    rcases hx with rfl | hx
+    · simp
+    · obtain ⟨a, b, c⟩ := h3 x hx
+      exact ⟨a, by nomega, by simp; nomega⟩
+
+theorem oldest_eq_first {r : Reply} {rest : List Reply} (h : ∀ x ∈ rest, r.dt ≤ x.dt) :
+    oldest r rest = r.dt := by
+  obtain ⟨x, hx, hxd⟩ := oldest_mem r rest
+  refine Nat.le_antisymm (foldl_min_le_init _ _) ?_
+  rw [← hxd]
+  rcases List.mem_cons.mp hx with rfl | hx
+  · exact Nat.le_refl _
+  · exact h x hx
+
 end CardanoKeri.Freshness

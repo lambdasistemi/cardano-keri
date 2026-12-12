@@ -548,7 +548,50 @@ theorem willing_controller_attests_privately {s : State} (reach : Reach s)
       s'.tokens = sm.tokens ++ [⟨attestationOf r rest, .controller⟩] ∧
       (attestationOf r rest).count = (upToDate s).length ∧
       (attestationOf r rest).attestedAt = s.now + 1 := by
-  sorry
+  obtain ⟨ks, hl⟩ : ∃ ks, latestEstablishment s.kel = some (s.checkpoint, ks) := by
+    cases hl : latestEstablishment s.kel with
+    | none => rw [hl] at current; cases current
+    | some x =>
+      rw [hl] at current; simp only [Option.map_some, Option.some.injEq] at current
+      exact ⟨x.2, by rw [← current]⟩
+  have hks := (latestEstablishment_eq_some.mp hl).1
+  obtain ⟨F, hF⟩ := factsOf_isSome (reach_kel0 reach)
+  have hFe : F.ee = s.checkpoint ∧ F.k = ks.key ∧ F.n = ks.next ∧ F.b = ks.witnesses ∧
+      F.bt = ks.threshold := by
+    unfold factsOf at hF; rw [hl] at hF
+    cases hg : s.kel.getLast? with
+    | none => rw [hg] at hF; cases hF
+    | some last =>
+      rw [hg] at hF; simp only [Option.bind, bind, pure, Option.some.injEq] at hF
+      subst hF; exact ⟨rfl, rfl, rfl, rfl, rfl⟩
+  have hws : ∀ w ∈ upToDate s, seenBy s.seen w = s.kel.length ∧ w ∈ ks.witnesses := by
+    intro w hw
+    simp only [upToDate, roster, hl, Option.map_some, Option.getD_some, List.mem_filter, beq_iff_eq] at hw
+    exact ⟨hw.2, (mem_eraseDups w _).mp hw.1⟩
+  have hq : ∀ w ∈ upToDate s, factsOf (s.kel.take (seenBy s.seen w)) = some F := by
+    intro w hw; rw [(hws w hw).1, List.take_length]; exact hF
+  obtain ⟨w0, ws', hcons⟩ := List.exists_cons_of_ne_nil nonempty
+  have hsteps := afterQ_eq F (upToDate s) s ▸ afterQ_steps F (upToDate s) s willing hq
+  obtain ⟨hmap, hlen, hprops⟩ := qR_props F (upToDate s) s.now
+  have hrs : qR F s.now (upToDate s) = ⟨w0, s.now + 1, F⟩ :: qR F (s.now + 1) ws' := by rw [hcons]; rfl
+  rw [hrs] at hmap hlen hprops
+  have hnd : (upToDate s).Nodup := (nodup_eraseDups _).sublist List.filter_sublist
+  have hmint := Inv.mint_ok_iff (s := { s with now := s.now + (upToDate s).length, replies := s.replies ++ (qR F s.now (upToDate s)).map (fun x => ⟨.controller, x⟩) })
+    (p := .controller) (u := s.now + (upToDate s).length + 1)
+    (rs := ⟨w0, s.now + 1, F⟩ :: qR F (s.now + 1) ws') |>.mpr
+    ⟨fun _ => willing, Nat.le_refl _, _, _, ks, rfl,
+      fun x hx => List.mem_append_right _ (List.mem_map_of_mem (by rw [hrs]; exact hx)),
+      by rw [hmap]; exact hnd, hks,
+      fun x hx => (hws x.witness (by rw [← hmap]; exact List.mem_map_of_mem hx)).2,
+      fun x hx => (hprops x hx).1, hFe.1, hFe.2.1, hFe.2.2.1, hFe.2.2.2.1, hFe.2.2.2.2,
+      fun x hx => Nat.le_succ_of_le (hprops x hx).2.2, rfl⟩
+  refine ⟨_, _, _, _, _, hsteps, hmint, rfl, rfl, rfl, hmap,
+    fun x hx => ⟨List.mem_append_right _ (List.mem_map_of_mem (by rw [hrs]; exact hx)), (hprops x hx).1⟩,
+    hFe.1, rfl, rfl, ?_, ?_⟩
+  · show (qR F (s.now + 1) ws').length + 1 = (upToDate s).length
+    rw [← hlen]; rfl
+  · show oldest ⟨w0, s.now + 1, F⟩ (qR F (s.now + 1) ws') = s.now + 1
+    exact oldest_eq_first fun x hx => Nat.le_of_lt ((qR_props F ws' (s.now + 1)).2.2 x hx).2.1
 
 /-- **The witnesses that receipted the latest event have the whole log**
 (R4, R10). Given a reachable state, at least the threshold of the current

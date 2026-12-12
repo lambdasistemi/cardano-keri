@@ -5,7 +5,10 @@ import CardanoKeri.Freshness.Lemmas
 /-!
 # Freshness guarantees
 
-STATEMENTS mode: every proof is `sorry` until the statement audit returns.
+Every theorem is proved; `#print axioms` reports at most `propext`, `Quot.sound` and
+`Classical.choice`. Proof-side lemmas live in `Lemmas.lean`, including the
+section 6 inversions the earlier sections use: each section 6 theorem here is
+closed by its copy there.
 Each theorem's comment gives its Given/When/Then, the ruling it answers and
 the story that exhibits it (`Scenarios.lean`). `lean/FRESHNESS-MUTANTS.md`
 names the mutant of the machine expected to falsify each one.

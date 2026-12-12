@@ -1,8 +1,9 @@
 # Freshness of a checkpoint
 
 !!! note "Status"
-    Accepted design, stated in Lean. The theorems are stated and not yet
-    proved; nothing described here ships in the validators or in `ckeri`.
+    Accepted design, stated and proved in Lean. Nothing described here ships
+    in the validators or in `ckeri` yet. The stories are playable in
+    [the freshness simulation](../simulator/freshness/index.html).
     The model is the library `CardanoKeriFreshness` under
     `lean/CardanoKeri/Freshness/`; its ledger is `lean/FRESHNESS-MUTANTS.md`.
     Evidence and measurements: [#725](https://github.com/lambdasistemi/cardano-keri/issues/725).

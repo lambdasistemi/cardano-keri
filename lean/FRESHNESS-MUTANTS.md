@@ -2,10 +2,11 @@
 
 The model is `lean/CardanoKeri/Freshness/Machine.lean`, the theorems are in
 `Goals.lean`, the stories in `Scenarios.lean` (library `CardanoKeriFreshness`,
-`lake build CardanoKeriFreshness`). Rulings R1–R18 are quoted in
+`lake build CardanoKeriFreshness`). Rulings R1–R19 are quoted in
 [the design page](../docs/design/checkpoint-freshness.md).
 
-Status of every theorem: **STATED** (proof `sorry`). The mutant column names
+Status of every theorem: **PROVED** (`#print axioms` on a clean build: at most
+`propext`, `Quot.sound` and `Classical.choice`). The mutant column names
 single changes of `Machine.lean` from `freshness-mutants/mutants.tsv`. Each is
 run by `freshness-mutants/run.sh`: it compiles the mutated machine and
 evaluates `freshness-mutants/Probes.lean`, a concrete trace and a decidable

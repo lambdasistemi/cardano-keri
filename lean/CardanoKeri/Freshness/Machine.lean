@@ -3,12 +3,12 @@ import Lean.Data.Json
 /-!
 # Freshness of a checkpoint
 
-STATEMENTS mode: the theorems about this machine live in
-`CardanoKeri/Freshness/Goals.lean` and end in `sorry` on purpose until the
-statement audit. This library builds as `CardanoKeriFreshness`, outside the
-default target, so the zero-`sorry` gate of `lake build` is unaffected.
+The theorems about this machine live in `CardanoKeri/Freshness/Goals.lean`,
+all proved. This library builds as `CardanoKeriFreshness`, outside the default
+target; CI builds it and audits every declaration's axioms
+(`scripts/check-lean-traceability.sh`).
 
-The operator's rulings R1 to R18 of 2026-12-12 on #725 are the authority
+The operator's rulings R1 to R19 of 2026-12-12 on #725 are the authority
 (`docs/design/checkpoint-freshness.md` quotes them). Each constructor below
 names the ruling that licenses it.
 

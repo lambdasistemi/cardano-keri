@@ -219,6 +219,20 @@ the refuter, settlement returns it to the suspender with `B`. This slice states
 the freshness model and its correspondence; the checkpoint machine follows,
 then the validators and builders.
 
+**R19. Rotation delay is accepted; a forged suspension must never settle.**
+> "Delays in the effect of a rotation are expected anyway. What really counts is that attacker forged suspension doesn't end up in conviction if it is unprovable."
+
+The keys guarantee is the one stated: the signing key was current within the
+consumer's maximum age, or the rotation retiring it still lacked the outgoing
+quorum at the consumer's cutoff. The residual is the propagation delay of a
+rotation, inside the consumer's maximum age: a rotation still short of its
+quorum is covered only once someone commits it as evidence. The guarantee that
+counts is the soundness of the suspension: no claim opens without a rotation
+signed by the keys the checkpoint commits as next; a claim against a jointly
+confirmed rotation is refutable, and a refutation submitted before settlement
+always defeats it; the suspension settles only when no refutation came before
+settlement; late receipts lift it even after settlement.
+
 ## The machine
 
 One identifier in one registry. The state holds the controller's log (each
@@ -306,6 +320,9 @@ Stated as theorems in `lean/CardanoKeri/Freshness/Goals.lean`:
   and that someone submits it is an external premise. Only a claim that
   matured unrefuted suspends (`suspension_only_by_settlement`); the settlement
   pays `B` and returns the stake (`settlement_pays_the_freeze_bond`).
+- No claim opens without the rotation signed by the committed next keys
+  (`open_claim_names_the_committed_rotation`), and a refuted claim never
+  settles (`refuted_claim_never_settles`).
 - While suspended, a checkpoint is refused by every consumer, as keys and as
   anchors, and does not advance, whatever attestation exists
   (`no_spend_while_suspended`, `no_anchor_while_suspended`,
@@ -335,6 +352,7 @@ Stated as theorems in `lean/CardanoKeri/Freshness/Goals.lean`:
 | `forged-roster-refused` | a compromised witness reports another roster; the mint refuses |
 | `handover-with-both-quorums` | a complete witness handover receipted by both rosters; the hunter advances |
 | `late-receipts-lift-the-suspension` | after a handover suspension, the cut witnesses receipt the rotation late; the suspension is lifted |
+| `forged-suspension-never-settles` | an attacker claims a suspension hiding the receipts; a hunter presents them; the claim never settles |
 | `endpoint-down-no-hunter-refutes`, `endpoint-down-controller-refutes` | a competitor withholds the receipts and takes down the only public endpoint; no hunter can refute, the controller refutes on chain and takes the bond |
 | `healthy-checkpoint-claim-refuted`, `healthy-checkpoint-claim-refuted-by-advance` | a competitor opens a suspension claim on a healthy checkpoint; the hunter refutes (or advances) and takes the competitor's bond |
 | `healthy-checkpoint-suspended-without-a-refuter`, `healthy-checkpoint-lifted-after-settlement` | the same claim, unrefuted, suspends the healthy checkpoint and pays `B` to the suspender; later the hunter shows the receipts, lifts it and re-posts `B` |
@@ -351,19 +369,25 @@ what it receipted, dated now; witness publicity; what the agent serves; the toke
 as a digest) are listed in `lean/EXTERNAL-PREMISES.md`, section "Checkpoint
 freshness", with who discharges each.
 
+Every observation of the model (a reply, a receipt, a publicity change, a
+transaction) has its own instant, so "before" and "after" are never ambiguous.
+
 Choosing a minimum: a consumer computes `N`, the distinct witnesses the
 checkpoint lists, and `M = floor((N + F) / 2) + 1` from the registry's fault
 bound `F`, and requires more than `N - M` plus the number of witness keys it
 assumes compromised. It is then protected within its maximum age, except
-against a rotation that still lacks the outgoing quorum, which is the case a
-suspension handles.
+against a rotation that still lacks the outgoing quorum at its cutoff: that
+propagation delay is accepted (R19), and such a rotation is covered once
+someone commits it as evidence, which refuses the key from then on.
 
 When a rotation replaces the witnesses without the outgoing quorum, the cut
 witnesses stay honest and stale and no minimum bounds them; the registry
 cannot follow that rotation, and a claim with it suspends the checkpoint.
 
 Open: the values of the bond and the window (security parameters of the
-registry's creation, R14) and the return of an unrefuted claim's own bond.
+registry's creation, R14). A settlement returns the claimant's own stake with
+the freeze bond; it can be submitted once the window has elapsed, and until it
+is, a refutation remains possible and the two race.
 
 ## Composition with the checkpoint machine
 
@@ -375,7 +399,8 @@ its advance is the joint-profile rotation step; its held freeze bond is
 `frozen`, the open claim and the suspension: the evidence variant (the rotation
 following the checkpoint signed by the committed next keys), the suspender's
 stake held in the checkpoint output, the window, the refutation, the settlement
-(pays `B` with the returned stake at window close, with no pool condition) and the lifting (re-posts `B` and installs the
+(pays `B` with the returned stake once the window has elapsed and nobody has
+refuted, with no pool condition) and the lifting (re-posts `B` and installs the
 rotation); `consumableState` refuses a suspended checkpoint and an open claim
 for keys. The deposit `D` is untouched. The duplicity conviction is unrelated:
 it retires the checkpoint from the registry, and a suspension never does.

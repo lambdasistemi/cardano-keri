@@ -124,6 +124,22 @@ event is accepted once `bt` of `N` witnesses receipt it): the model represents
 it, and the guarantee is stated for a consumer whose minimum exceeds the
 witnesses that may lag plus the compromised ones.
 
+**R11. Conviction for a checkpoint superseded by an authentic rotation.**
+> "Isn't this the stupidity of [KERI]?" … "The question would be, can we convict it for this? If we can convict it, we are fine." … "And the reason we convict is that we cannot prove that the old keys has not been stolen." … "Yeah, I like it. Push it."
+
+Joint witness confirmation (principle XIV) stays; it is what makes the
+checkpoint's roster the genuine one, which freshness assumes (without it a fork
+from a leaked historical key names attacker witnesses, and they sign fresh
+replies for the fork). Its cost is a genuine rotation that lacks the outgoing
+quorum (for example a full witness handover): the registry can never advance
+past it, and witnesses cut by it stay honest and stale, confirming the retired
+keys. New ground for conviction: anyone presents the rotation event following
+the checkpoint's establishment event, signed by the keys whose digest the
+checkpoint commits as next. Only the controller can produce it; it proves the
+checkpoint's keys are retired, joint or not. The checkpoint is convicted as
+superseded and every consumer refuses it, as keys and as anchors. An identity
+whose rotation is ineligible goes from stale to dead in that registry.
+
 ## The machine
 
 One identifier in one registry. The state holds the controller's log (each
@@ -141,11 +157,12 @@ the minted tokens and every consumer's acceptances.
 | `leak`, `compromise` | attacker | a key of the log | the attacker holds it |
 | `query` | any party | a witness that has receipted some event; a willing controller always, a third party only while public | a reply dated now, reporting the log up to the last event that witness receipted |
 | `forge` | attacker | a compromised witness | any reply |
-| `advance` | any party | a later establishment event the party can obtain | the checkpoint moves |
+| `advance` | any party | a later establishment event the party can obtain, every establishment event on the way carrying the outgoing quorum of the roster before it (principle XIV) | the checkpoint moves |
+| `supersede` | any party | the first establishment event after the checkpoint, whose key is the checkpoint's committed next key, obtainable by the party | the checkpoint is convicted as superseded |
 | `mint` | any party | reads the checkpoint; held replies from distinct witnesses of the checkpoint's list, agreeing, naming the checkpoint's establishment event, none dated after the upper bound | a token: `s`, `d`, `ee`, `k`, `n`, oldest date, count |
 | `burn` | the holder | holds it | the token is gone |
-| `spend` | a signer | can sign; the checkpoint's key; the consumer's freshness | an acceptance |
-| `consume` | a presenter | the events up to `view`, none signed by later keys, obtainable; the query holds; the consumer's freshness, comparing the latest event when the consumer asks for it | an acceptance |
+| `spend` | a signer | not convicted; can sign; the checkpoint's key; the consumer's freshness | an acceptance |
+| `consume` | a presenter | not convicted; the events up to `view`, none signed by later keys, obtainable; the query holds; the consumer's freshness, comparing the latest event when the consumer asks for it | an acceptance |
 
 A consumer's freshness check, when it requires any: the presented attestation
 is a minted token, names the checkpoint's establishment event (and, for an
@@ -166,7 +183,8 @@ Stated as theorems in `lean/CardanoKeri/Freshness/Goals.lean`:
   witnesses of twelve satisfy a minimum of four and not of five
   (`lagging_witnesses_satisfy_a_low_minimum`). When the rotation replaces the
   roster, every listed witness can be behind
-  (`replaced_roster_satisfies_any_minimum`). A consumer that requires none accepts a
+  (`replaced_roster_satisfies_any_minimum`). With joint confirmation of the
+  rotation, at most `N - M` can be (`joint_rotation_lag_bounded`). A consumer that requires none accepts a
   leaked old key (`leaked_key_spends_without_freshness`).
 - One attestation serves consumers with different maximum ages
   (`one_attestation_two_maximum_ages`); using it consumes nothing and who holds
@@ -182,6 +200,11 @@ Stated as theorems in `lean/CardanoKeri/Freshness/Goals.lean`:
   (`establishment_comparison_misses_a_revocation`). A stale checkpoint starves
   a delegation made under newer keys
   (`stale_checkpoint_starves_a_later_delegation`).
+- Once convicted as superseded, a checkpoint is refused by every consumer, as
+  keys and as anchors, and never advances again, whatever attestation exists
+  (`no_spend_after_conviction`, `no_anchor_after_conviction`,
+  `no_advance_after_conviction`). A rotation the registry cannot follow ends
+  in that conviction (`unfollowable_rotation_ends_in_conviction`).
 - With public witnesses a hunter advances the checkpoint and obtains replies;
   with private witnesses no third party obtains a reply, and the drag has no
   bound (`private_witnesses_drag_without_bound`). A willing controller attests
@@ -198,6 +221,8 @@ Stated as theorems in `lean/CardanoKeri/Freshness/Goals.lean`:
 | `hunter-advances-past-the-rotation` | after an advance the old key signs for nobody |
 | `four-lagging-witnesses` | twelve witnesses, threshold eight; four never see the rotation and answer with the old state; a consumer requiring four accepts the leaked key, one requiring five refuses |
 | `rotation-replaces-the-roster` | the rotation cuts all five listed witnesses; their stale replies satisfy a consumer requiring all five |
+| `rotation-replaces-the-roster-convicted` | the registry cannot follow that rotation; the hunter presents it and the checkpoint is convicted; the old key signs for nobody |
+| `hunter-convicts-a-followable-checkpoint` | a rotation the registry could follow, presented as superseding evidence instead |
 | `one-attestation-two-maximum-ages` | one mint, two consumers, one too strict |
 | `advance-retires-the-attestation` | the attestation stops matching after the advance |
 | `establishment-only-misses-the-revocation` | a GLEIF-like authority revokes in an interaction event; the establishment-only comparison misses it, the latest-event comparison does not |
@@ -215,7 +240,10 @@ Choosing a minimum: with a rotation that keeps the roster, a consumer whose
 minimum exceeds `N - bt` of the checkpoint's roster plus the number of witness
 keys it assumes compromised is protected within its maximum age.
 
-Open: what a consumer is promised when a rotation replaces the witnesses. The
-cut witnesses need never see the rotation and stay honest, so their stale
-replies count; no minimum computed from the checkpoint's `N` and `bt` bounds
-them.
+When a rotation replaces the witnesses without the outgoing quorum, the cut
+witnesses stay honest and stale and no minimum bounds them; the registry
+cannot follow that rotation, and presenting it convicts the checkpoint.
+
+Open: whether the superseded conviction also applies to a rotation the
+registry could follow (the model allows it as the ruling is worded), and its
+commitment, settlement and termination relative to the duplicity conviction.

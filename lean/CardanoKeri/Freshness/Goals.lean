@@ -497,7 +497,29 @@ theorem private_witnesses_drag_without_bound (D : Time) :
       ∃ p view cr, acc.use = .anchor p view (.valid cr) ∧
       ∃ e ∈ s.kel, Seal.revoke cr ∈ e.seals ∧ e.madeAt + D ≤ acc.time ∧
       ∀ t, e.madeAt ≤ t → t ≤ acc.time → publicAt s t = false := by
-  sorry
+  let s4 : State := { dragPrefix with now := dragPrefix.now + D }
+  have h4 : step dragPrefix (.tick D) = .ok s4 := rfl
+  have h5 := Inv.consume_ok_iff (s := s4) (s' := { s4 with now := s4.now + 1, accepted := s4.accepted ++
+      [⟨lenient, .anchor .hunter 1 (.valid 7), s4.now + 1, s4.now + 1, s4.checkpoint, none⟩] })
+    (c := lenient) (p := .hunter) (view := 1) (q := .valid 7) (u := s4.now + 1) (a := none) |>.mpr
+    ⟨(fun h => by cases h), (by decide : dragPrefix.suspended = false), Nat.le_refl _,
+      (by decide : 1 < dragPrefix.kel.length), (by decide : dragPrefix.checkpoint ≤ 1),
+      (by decide : laterEstablishment dragPrefix.kel dragPrefix.checkpoint 1 = false),
+      (by decide : obtains dragPrefix .hunter 2 = true),
+      (by decide : (Query.valid 7).holds (dragPrefix.kel.take 2) = true), rfl, rfl⟩
+  have hnow : dragPrefix.now = 2 := by decide
+  have hpub : dragPrefix.publicity = [(0, false)] := by decide
+  have hmade : ((dragPrefix.kel[2]?).getD (Event.mk 0 0 (.interaction []) [])).madeAt = 2 := by decide
+  refine ⟨_, Reach.step _ (Reach.step _ dragPrefix_reach h4) h5, (by decide : dragPrefix.willing = false),
+    (by decide : dragPrefix.witnessesPublic = false), _, List.mem_append_right _
+    (List.mem_singleton_self _), rfl, .hunter, 1, 7, rfl, (dragPrefix.kel[2]?).getD (Event.mk 0 0 (.interaction []) []),
+    (by decide : (dragPrefix.kel[2]?).getD (Event.mk 0 0 (.interaction []) []) ∈ dragPrefix.kel),
+    (by decide : Seal.revoke 7 ∈ ((dragPrefix.kel[2]?).getD (Event.mk 0 0 (.interaction []) [])).seals), ?_, ?_⟩
+  · show _ ≤ dragPrefix.now + D + 1
+    rw [hmade, hnow]; nomega
+  · intro t _ _
+    show ((dragPrefix.publicity.filter (·.1 ≤ t)).getLast?.map (·.2)).getD false = false
+    simp [hpub]
 
 /-- **A willing controller attests with private witnesses** (R4; stories
 `one-attestation-two-maximum-ages`, `mint-counts-only-held-replies`).

@@ -1354,4 +1354,27 @@ theorem reach_keyChain {s : State} (reach : Reach s) : KeyChain s.kel := by
     have := lt_of_stateAt_isSome hi; simp [initial] at this; nomega
   | step a _ h ih => exact step_keyChain h ih
 
+/-- The trace prefix of the unbounded-drag witness: an unwilling controller with private
+witnesses issues credential 7, revokes it, and its agent serves only the issuing prefix. -/
+def dragTrace : List Action :=
+  [.interact 301 [.issue 7] [1, 2, 3], .interact 302 [.revoke 7] [1, 2, 3], .serve 2]
+
+def dragStart : State := initial 300 ⟨30, 31, [1, 2, 3], 2⟩ [1, 2, 3] 0 10 5 50 false false
+
+def dragPrefix : State :=
+  match replay dragStart dragTrace with
+  | .ok x => x
+  | .error _ => dragStart
+
+theorem dragPrefix_replay : replay dragStart dragTrace = .ok dragPrefix := by
+  have hb : (replay dragStart dragTrace).toBool = true := by decide
+  unfold dragPrefix
+  cases hr : replay dragStart dragTrace with
+  | error e => rw [hr] at hb; cases hb
+  | ok x => rfl
+
+theorem dragPrefix_reach : Reach dragPrefix :=
+  Reach.of_steps (Reach.initial 300 ⟨30, 31, [1, 2, 3], 2⟩ [1, 2, 3] 0 10 5 50 false false (by decide))
+    (steps_of_replay dragPrefix_replay)
+
 end CardanoKeri.Freshness

@@ -115,7 +115,8 @@ function renderTree() {
     const p = pos.get(n.id);
     const cls = ['node', n.kind, n.id === app.cur ? 'here' : '', n.id === pn && app.story.story !== FREE ? 'punch' : ''].filter(Boolean).join(' ');
     const g = sv('g', { class: cls, dataset: { id: n.id, kind: n.kind }, transform: `translate(${p.x},${p.y})`, tabindex: 0, role: 'button', 'aria-label': (n.record ? shortWho(n.who) + ' ' + shortVerb(n.record.action) : 'the start') + (n.kind === 'no' ? ', refused' : '') });
-    g.append(sv('circle', { r: 11 }), sv('text', { y: 4 }, n.kind === 'ok' ? '✓' : n.kind === 'no' ? '✗' : n.kind === 'time' ? '⏱' : '●'));
+    // the whole node, label included, is the target of a click: a transparent rectangle under the drawing
+    g.append(sv('rect', { class: 'hit', x: -30, y: -20, width: 60, height: 66, fill: 'transparent' }), sv('circle', { r: 11 }), sv('text', { y: 4 }, n.kind === 'ok' ? '✓' : n.kind === 'no' ? '✗' : n.kind === 'time' ? '⏱' : '●'));
     if (n.id === pn && app.story.story !== FREE) g.append(sv('text', { class: 'star', x: 0, y: -15 }, '★'));
     if (n.children.length > 1) g.append(sv('text', { class: 'fork', x: 15, y: -8 }, '⋔'));
     g.append(sv('text', { class: 'who', y: 26 }, n.record ? shortWho(n.who) : 'start'));

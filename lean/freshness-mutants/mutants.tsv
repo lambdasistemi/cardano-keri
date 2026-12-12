@@ -83,7 +83,7 @@ spend-claim-swapped	then throw .keysRetired	then throw .suspendedCheckpoint	pKey
 consume-later-swapped	then throw .signedByLaterKeys	then throw .beforeCheckpoint	pStarve
 accepted-ignores-threshold	  unless ks.threshold ≤ receipts.length do throw .underReceipted\n	EMPTY	pUnderInteract
 rotation-ignores-threshold	  unless new.threshold ≤ (receipts.filter new.witnesses.contains).length do throw .underReceipted\n	EMPTY	pUnder
-append-ignores-said	  if s.kel.any (·.said == said) then throw .saidReused\n	EMPTY	pSaid
+append-ignores-said	  if s.kel.any (·.said == said) then throw .saidReused\n	EMPTY	pSaid,pSaidInteract
 receipt-ignores-duplicate	    unless ws.Nodup && ws.all (fun w => !e.receiptors.contains w) do throw .duplicateReceipt\n	EMPTY	pDupReceipt
 serve-ignores-bound	    unless upTo ≤ s.kel.length do throw .servedBeyondLog\n	EMPTY	pServe
 leak-any	    unless s.kel.any (fun e => (e.keyState?.map (·.key)) == some key) do throw .keyNotInLog\n	EMPTY	pLeak

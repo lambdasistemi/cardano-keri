@@ -185,10 +185,13 @@ def pKeysRetired : Bool := err base (rotated ++ [.suspend .attacker 1]) (.spend 
 def pSpendSuspended : Bool :=
   err base (unjoint ++ [.leak 10, .suspend .hunter 1, .tick 10, .settle .hunter])
     (.spend lenient .attacker 10 50 none) .suspendedCheckpoint
-/-- `no_anchor_while_suspended`, `consume_*`. -/
+/-- `no_anchor_while_suspended`, `consume_*`: the credential is issued before the rotation, so
+without the suspension guard the read is accepted; any refusal satisfies the theorem. -/
 def pConsumeSuspended : Bool :=
-  err base (unjoint ++ [.suspend .hunter 1, .tick 10, .settle .hunter])
-    (.consume lenient .hunter 0 (.valid 7) 50 none) .suspendedCheckpoint
+  match run base [.interact 102 [.issue 7] roster3, .rotate 101 12 [4, 5, 6] 2 [4, 5],
+      .suspend .hunter 2, .tick 10, .settle .hunter] with
+  | some t => !(step t (.consume lenient .hunter 1 (.valid 7) 50 none)).toBool
+  | none => false
 /-- `no_advance_while_suspended`, `advance_*`. -/
 def pAdvanceSuspended : Bool :=
   err base (healthy ++ [.suspend .attacker 1, .tick 10, .settle .hunter]) (.advance .hunter 1)
@@ -273,7 +276,8 @@ def pClaimOpen : Bool := err base (healthy ++ [.suspend .attacker 1]) (.suspend 
 /-- `acceptedBy_ok_iff`, `interact_ok_iff`: an interaction below threshold is refused. -/
 def pUnderInteract : Bool := err base [] (.interact 101 [] [1]) .underReceipted
 
-/-- `willing_controller_attests_privately`, `mint_refusals`: a mint counts only replies held before it. -/
+/-- `mint_refusals`: a mint counts only replies held before it. (This edit does not falsify
+`willing_controller_attests_privately`; `query-controller-needs-public` does.) -/
 def pMintHeld : Bool :=
   err mine [.query .controller 1] (.mint .controller 50 [⟨1, 1, mineFacts⟩, ⟨2, 2, mineFacts⟩]) .replyNotHeld
 
@@ -289,8 +293,11 @@ def pCompromise : Bool := after base [.compromise 1, .compromise 1] (·.compromi
 def pSaid : Bool := err base [] (.rotate 100 12 roster3 2 roster3) .saidReused
 /-- `rotationAcceptedBy_refusals`, `rotate_refusals`. -/
 def pUnder : Bool := err base [] (.rotate 101 12 roster3 2 [1]) .underReceipted
-/-- `acceptedBy_refusals`, `interact_refusals`. -/
+/-- `acceptedBy_refusals`. A swap inside `acceptedBy` reaches `interact` unchanged, so this
+probe does not bind `interact_refusals`; `pSaidInteract` does. -/
 def pUnlisted : Bool := err base [] (.interact 101 [] [9, 1]) .unlistedReceipt
+/-- `interact_refusals`: a reused digest is refused before acceptance. -/
+def pSaidInteract : Bool := err base [] (.interact 100 [] roster3) .saidReused
 /-- `receipt_refusals`. -/
 def pDupReceipt : Bool := err base [] (.receipt 0 [1]) .duplicateReceipt
 /-- `serve_refusals`. -/
@@ -325,7 +332,7 @@ def all : List (String × Bool) := [
   ("pControllerRefutes", pControllerRefutes), ("pRefutedNeverSettles", pRefutedNeverSettles), ("pReplacedAccept", pReplacedAccept),
   ("pSettleHealthy", pSettleHealthy), ("pAdvancedNeverSettles", pAdvancedNeverSettles),
   ("pClaimOpen", pClaimOpen), ("pMintHeld", pMintHeld), ("pUnderInteract", pUnderInteract), ("pFollowing", pFollowing), ("pTick", pTick), ("pSetPublic", pSetPublic),
-  ("pCompromise", pCompromise), ("pSaid", pSaid), ("pUnder", pUnder), ("pUnlisted", pUnlisted),
+  ("pCompromise", pCompromise), ("pSaid", pSaid), ("pUnder", pUnder), ("pUnlisted", pUnlisted), ("pSaidInteract", pSaidInteract),
   ("pDupReceipt", pDupReceipt), ("pServe", pServe), ("pLeak", pLeak), ("pBurn", pBurn),
   ("pNotSuspended", pNotSuspended), ("pNoAttestation", pNoAttestation)]
 

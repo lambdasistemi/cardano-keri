@@ -42,7 +42,8 @@ Precision taken from the ledger and the design, not added to them:
   its output or keep an inline datum: a holder's wallet may bundle several units in one output or
   drop the datum. The model covers tips as posted, one unit in one output with its content; other
   output shapes are outside its guarantees. What the chain does guarantee is that every unit was
-  paid for.
+  paid for. How a hunter discovers, reads and ranks tips is the hunter's business, outside the
+  tip board's design.
 
 ## Requirements
 

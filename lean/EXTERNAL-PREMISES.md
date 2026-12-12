@@ -336,7 +336,7 @@ witnesses whatever their publicity (#725, step 1). The consumer never contacts
 a witness: the mint verifies signatures against the witness keys the
 checkpoint already holds, and the consumer reads the token by reference.
 
-The superseded claim (`Action.claimSuperseded`) is presented by any party that
+A suspension claim (`Action.suspend`) is presented by any party that
 obtains the rotation following the checkpoint's establishment event: from the
 public witnesses, from what the controller's agent serves, or as the willing
 controller. The claim transaction checks that the rotation is signed by the
@@ -345,5 +345,6 @@ check that the rotation lacks the outgoing quorum, since the claimant chooses
 the receipts it shows. A refuter (`Action.refute`) obtains the outgoing-quorum
 receipts over the same rotation from the witnesses that issued them, within the
 window; the refutation transaction checks them against the checkpoint's roster
-and the registry's fault bound. The return of an unrefuted bond and the
-checkpoint deposit's settlement are not modeled.
+and the registry's fault bound. A lifter (`Action.lift`) obtains the same
+receipts at any later time and re-posts the freeze bond. The return of an
+unrefuted claim's own bond is not modeled.

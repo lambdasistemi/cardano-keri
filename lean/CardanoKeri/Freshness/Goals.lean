@@ -16,7 +16,7 @@ Groups:
 3. one attestation, many consumers (R3, R9);
 4. consuming as anchors (R5.2, R6, R7, R10);
 5. willing and unwilling controllers, public and private witnesses (R4, R7);
-5b. the superseded conviction, a refutable bonded claim, its revival, and joint
+5b. the suspension, a refutable bonded claim, its lifting, and joint
     confirmation (R11 to R15, principle XIV);
 6. inversions: the exact guards and effect of every action.
 -/
@@ -226,7 +226,7 @@ theorem consume_ignores_holder (s : State) (f : Token → Party) (c : Consumer) 
 
 /-- **An advance moves the checkpoint forward and leaves the tokens** (R3).
 Given an accepted advance to `to`, then the checkpoint is `to`, later than
-before, an open superseded claim is refuted with its bond paid to the
+before, an open suspension claim is refuted with its bond paid to the
 advancing party (R12), and nothing else changes. -/
 theorem advance_moves_checkpoint {s s' : State} {p : Party} {to : Seq}
     (h : step s (.advance p to) = .ok s') :
@@ -338,12 +338,12 @@ theorem stale_checkpoint_starves_a_later_delegation {s : State} {child : Child}
 /-- **With public witnesses a hunter advances the checkpoint** (R7, #718;
 story `stale-authority-starves-a-delegation`).
 Given any state whose witnesses are public and whose checkpoint is not
-convicted, when the log has an establishment event later than the checkpoint
+suspended, when the log has an establishment event later than the checkpoint
 and every establishment event up to it is jointly confirmed, then the
 hunter's advance to it is accepted; it changes the checkpoint and refutes an
-open superseded claim (R12). -/
+open suspension claim (R12). -/
 theorem public_witnesses_let_a_hunter_advance {s : State}
-    (pub : s.witnessesPublic = true) (alive : s.convicted = false) {to : Seq}
+    (pub : s.witnessesPublic = true) (alive : s.suspended = false) {to : Seq}
     (later : s.checkpoint < to) (est : (stateAt s.kel to).isSome)
     (joint : jointlyConfirmed s.kel s.faultBound s.checkpoint to = true) :
     step s (.advance .hunter to) =
@@ -418,54 +418,66 @@ theorem current_roster_has_enough_up_to_date {s : State} (reach : Reach s) {i : 
     ks.threshold ≤ (upToDate s).length := by
   sorry
 
-/-! ## 5b. The superseded conviction (R11 to R15) -/
+/-! ## 5b. The suspension (R11 to R15) -/
 
-/-- **While convicted, no consumer accepts a signature under the checkpoint's
+/-- **While suspended, no consumer accepts a signature under the checkpoint's
 keys, whatever attestation exists** (R11; story
-`rotation-replaces-the-roster-convicted`). Given a state whose checkpoint is
-convicted, then every spend is refused. -/
-theorem no_spend_while_convicted {s : State} (convicted : s.convicted = true) (c : Consumer)
+`rotation-replaces-the-roster-suspended`). Given a state whose checkpoint is
+suspended, then every spend is refused. -/
+theorem no_spend_while_suspended {s : State} (suspended : s.suspended = true) (c : Consumer)
     (p : Party) (k : Key) (u : Time) (a : Option Attestation) :
     Refused s (.spend c p k u a) := by
   sorry
 
 /-- **Nor any anchored content** (R11). Same Given; every anchor consumption is
 refused. -/
-theorem no_anchor_while_convicted {s : State} (convicted : s.convicted = true) (c : Consumer)
+theorem no_anchor_while_suspended {s : State} (suspended : s.suspended = true) (c : Consumer)
     (p : Party) (view : Seq) (q : Query) (u : Time) (a : Option Attestation) :
     Refused s (.consume c p view q u a) := by
   sorry
 
-/-- **A convicted checkpoint moves only by revival** (R15). Same Given; every
+/-- **A suspended checkpoint moves only by lifting** (R15). Same Given; every
 advance is refused. -/
-theorem no_advance_while_convicted {s : State} (convicted : s.convicted = true) (p : Party)
+theorem no_advance_while_suspended {s : State} (suspended : s.suspended = true) (p : Party)
     (to : Seq) : Refused s (.advance p to) := by
   sorry
 
-/-- **A conviction on a rotation that lacks the quorum is final** (R11, R15;
-story `rotation-replaces-the-roster-convicted`). Given a reachable convicted
+/-- **A suspension on a rotation that lacks the quorum is final** (R11, R15;
+story `rotation-replaces-the-roster-suspended`). Given a reachable suspended
 state whose settled rotation lacks the outgoing quorum, then in every state
-reached from it the checkpoint is still convicted and every spend is refused. -/
-theorem unfollowable_conviction_is_final {s s' : State} (reach : Reach s)
-    (convicted : s.convicted = true) {i : Seq} (settled : s.settled = some i)
+reached from it the checkpoint is still suspended and every spend is refused. -/
+theorem unfollowable_suspension_stays {s s' : State} (reach : Reach s)
+    (suspended : s.suspended = true) {i : Seq} (settled : s.settled = some i)
     (unjoint : jointAt s.kel s.faultBound i = false) (later : Steps s s') :
-    s'.convicted = true ∧
+    s'.suspended = true ∧
       ∀ c p k u a, Refused s' (.spend c p k u a) := by
   sorry
 
-/-- **Rollback is always possible while the receipts exist, and costs a new
-deposit** (R15; story `healthy-checkpoint-revived-after-settlement`). Given a
-reachable convicted state whose settled rotation carries the outgoing quorum,
-when a party able to act and to obtain the rotation revives it, then the
-checkpoint follows the rotation and is no longer convicted, the party posts the
-checkpoint's deposit, and every earlier slash and token stays as it was. -/
-theorem revival_follows_the_rotation {s : State} (reach : Reach s)
-    (convicted : s.convicted = true) {i : Seq} (settled : s.settled = some i)
+/-- **An unrefuted claim pays the freeze bond to its suspender** (R16, R17;
+story `healthy-checkpoint-suspended-without-a-refuter`). Given an accepted
+settlement, then the claim's suspender is paid the freeze bond `B`, the
+checkpoint holds no `B` and is suspended at the claimed rotation, and nothing
+else changes: no consumer acceptance, token, slash or earlier payout moves. -/
+theorem settlement_pays_the_freeze_bond {s s' : State} {p : Party}
+    (h : step s (.settle p) = .ok s') :
+    ∃ c, s.claim = some c ∧
+      s' = { s with claim := none, suspended := true, settled := some c.rotation,
+                    bondHeld := false, payouts := s.payouts ++ [(c.suspender, s.freezeBond)] } := by
+  sorry
+
+/-- **Rollback is always possible while the receipts exist, and costs the
+freeze bond again** (R15, R17; story `healthy-checkpoint-lifted-after-settlement`). Given a
+reachable suspended state whose settled rotation carries the outgoing quorum,
+when a party able to act and to obtain the rotation lifts it, then the
+checkpoint follows the rotation and is no longer suspended, the party re-posts
+the freeze bond `B`, and every earlier payout, slash and token stays as it was. -/
+theorem lifting_follows_the_rotation {s : State} (reach : Reach s)
+    (suspended : s.suspended = true) {i : Seq} (settled : s.settled = some i)
     (joint : jointAt s.kel s.faultBound i = true) {p : Party}
     (acting : p = .controller → s.willing = true) (obtain : obtains s p (i + 1) = true) :
-    step s (.revive p) =
-      .ok { s with checkpoint := i, convicted := false, settled := none,
-                   deposits := s.deposits ++ [(p, s.deposit)] } := by
+    step s (.lift p) =
+      .ok { s with checkpoint := i, suspended := false, settled := none, bondHeld := true,
+                   reposts := s.reposts ++ [(p, s.freezeBond)] } := by
   sorry
 
 /-- **From the moment the rotation is shown, the checkpoint's keys sign for
@@ -479,10 +491,10 @@ theorem no_spend_while_claimed {s : State} (open_ : s.claim.isSome = true) (c : 
 
 /-- **The bet decides only the ending** (R13). Given a reachable state with an
 open claim, then in every state reached from it the claim is still open, or
-the checkpoint is convicted, or it stands at or past the claimed rotation. -/
-theorem claim_ends_past_the_rotation_or_convicted {s s' : State} (reach : Reach s) {c : Claim}
+the checkpoint is suspended, or it stands at or past the claimed rotation. -/
+theorem claim_ends_past_the_rotation_or_suspended {s s' : State} (reach : Reach s) {c : Claim}
     (open_ : s.claim = some c) (later : Steps s s') :
-    s'.claim = some c ∨ s'.convicted = true ∨ c.rotation ≤ s'.checkpoint := by
+    s'.claim = some c ∨ s'.suspended = true ∨ c.rotation ≤ s'.checkpoint := by
   sorry
 
 /-- **Only the committed rotation backs a claim** (R11, R12). Given an accepted
@@ -490,41 +502,41 @@ claim, then it names the first establishment event after the checkpoint, whose
 key is the one the checkpoint committed as next, the claimant could obtain it,
 and the claim locks the registry's bond from the claimant at this instant. -/
 theorem claim_needs_the_committed_rotation {s s' : State} {p : Party} {i : Seq}
-    (h : step s (.claimSuperseded p i) = .ok s') :
+    (h : step s (.suspend p i) = .ok s') :
     nextEstablishment s.kel s.checkpoint = some i ∧
       (∃ ks ks', s.checkpointState = some ks ∧ stateAt s.kel i = some ks' ∧ ks'.key = ks.next) ∧
       obtains s p (i + 1) = true ∧ s' = { s with claim := some ⟨p, i, s.now, s.bond⟩ } := by
   sorry
 
-/-- **A checkpoint is convicted only by a claim that matured unrefuted** (R12).
-Given a step that convicts the checkpoint, then it is a settlement of an open
+/-- **A checkpoint is suspended only by a claim that matured unrefuted** (R12).
+Given a step that suspends the checkpoint, then it is a settlement of an open
 claim whose window had elapsed. -/
-theorem conviction_only_by_settlement {s s' : State} {a : Action}
-    (h : step s a = .ok s') (before : s.convicted = false) (after : s'.convicted = true) :
+theorem suspension_only_by_settlement {s s' : State} {a : Action}
+    (h : step s a = .ok s') (before : s.suspended = false) (after : s'.suspended = true) :
     ∃ p c, a = .settle p ∧ s.claim = some c ∧ c.openedAt + s.window ≤ s.now := by
   sorry
 
-/-- **A KEL that cannot proceed is always convictable** (R12, completeness).
-Given a reachable, unconvicted state with no open claim, when the first
+/-- **A KEL that cannot proceed is always suspendable** (R12, completeness).
+Given a reachable, unsuspended state with no open claim, when the first
 establishment event after the checkpoint lacks the outgoing quorum of the
 checkpoint's roster and some party able to act can obtain it, then a state in
-which the checkpoint is convicted is reachable from it. -/
-theorem unfollowable_rotation_is_convictable {s : State} (reach : Reach s)
-    (alive : s.convicted = false) (none_open : s.claim = none) {i : Seq}
+which the checkpoint is suspended is reachable from it. -/
+theorem unfollowable_rotation_is_suspendable {s : State} (reach : Reach s)
+    (alive : s.suspended = false) (none_open : s.claim = none) {i : Seq}
     (next : nextEstablishment s.kel s.checkpoint = some i)
     (unjoint : jointAt s.kel s.faultBound i = false) {p : Party}
     (acting : p = .controller → s.willing = true) (obtain : obtains s p (i + 1) = true) :
-    ∃ s', Steps s s' ∧ s'.convicted = true := by
+    ∃ s', Steps s s' ∧ s'.suspended = true := by
   sorry
 
 /-- **A claim on a rotation that lacks the quorum cannot be refuted** (R12).
 Given a reachable state with an open claim on a rotation that lacks the
 outgoing quorum, then every accepted step keeps the claim open or settles it
-into a conviction. -/
+into a suspension. -/
 theorem unfollowable_claim_stands {s s' : State} (reach : Reach s) {c : Claim}
     (open_ : s.claim = some c) (unjoint : jointAt s.kel s.faultBound c.rotation = false)
     {a : Action} (h : step s a = .ok s') :
-    s'.claim = some c ∨ (s'.claim = none ∧ s'.convicted = true) := by
+    s'.claim = some c ∨ (s'.claim = none ∧ s'.suspended = true) := by
   sorry
 
 /-- **A live refuter saves a checkpoint whose rotation is jointly confirmed**
@@ -532,7 +544,7 @@ theorem unfollowable_claim_stands {s s' : State} (reach : Reach s) {c : Claim}
 Given a reachable state with an open claim on a rotation that carries the
 outgoing quorum, when a party able to act and to obtain the rotation refutes
 within the window, then the refutation is accepted, the checkpoint advances to
-the rotation, the claim is gone, the checkpoint is not convicted, and the
+the rotation, the claim is gone, the checkpoint is not suspended, and the
 claimant's bond is paid to the refuter (R12, R13). -/
 theorem live_refuter_saves_a_followable_checkpoint {s : State} (reach : Reach s) {c : Claim}
     (open_ : s.claim = some c) (joint : jointAt s.kel s.faultBound c.rotation = true)
@@ -540,19 +552,19 @@ theorem live_refuter_saves_a_followable_checkpoint {s : State} (reach : Reach s)
     (acting : p = .controller → s.willing = true) (obtain : obtains s p (c.rotation + 1) = true) :
     step s (.refute p) =
       .ok { s with checkpoint := c.rotation, claim := none,
-                   slashed := s.slashed ++ [⟨c.convictor, p, c.bond⟩] } ∧
-      s.convicted = false := by
+                   slashed := s.slashed ++ [⟨c.suspender, p, c.bond⟩] } ∧
+      s.suspended = false := by
   sorry
 
-/-- **A refuted convictor always loses the bond to the refuter** (R12).
-Given an open claim, when an accepted step closes it without a conviction,
+/-- **A refuted suspender always loses the bond to the refuter** (R12).
+Given an open claim, when an accepted step closes it without a suspension,
 then that step was a refutation or an advance, and exactly the claim's bond is
-recorded as slashed from its convictor and paid to the acting party. -/
-theorem refuted_convictor_loses_the_bond {s s' : State} {c : Claim} (open_ : s.claim = some c)
+recorded as slashed from its suspender and paid to the acting party. -/
+theorem refuted_suspender_loses_the_bond {s s' : State} {c : Claim} (open_ : s.claim = some c)
     {a : Action} (h : step s a = .ok s') (closed : s'.claim = none)
-    (alive : s'.convicted = false) :
+    (alive : s'.suspended = false) :
     ∃ p, (a = .refute p ∨ ∃ to, a = .advance p to) ∧
-      s'.slashed = s.slashed ++ [⟨c.convictor, p, c.bond⟩] := by
+      s'.slashed = s.slashed ++ [⟨c.suspender, p, c.bond⟩] := by
   sorry
 
 /-- **A willing controller can always refute a false claim** (R14). Given a
@@ -562,8 +574,8 @@ accepted whatever the witnesses' publicity and pays it the claimant's bond. -/
 theorem willing_controller_refutes {s : State} (reach : Reach s) (willing : s.willing = true)
     {c : Claim} (open_ : s.claim = some c) (joint : jointAt s.kel s.faultBound c.rotation = true)
     (inWindow : s.now < c.openedAt + s.window) :
-    ∃ s', step s (.refute .controller) = .ok s' ∧ s'.convicted = false ∧
-      s'.slashed = s.slashed ++ [⟨c.convictor, .controller, c.bond⟩] := by
+    ∃ s', step s (.refute .controller) = .ok s' ∧ s'.suspended = false ∧
+      s'.slashed = s.slashed ++ [⟨c.suspender, .controller, c.bond⟩] := by
   sorry
 
 /-- **Taking down the only endpoint does not silence the controller** (R14;
@@ -573,44 +585,44 @@ confirmed rotation and the witnesses private, where the hunter's refutation
 is refused as withheld and the controller's is accepted, paying it the bond. -/
 theorem controller_refutes_when_the_endpoint_is_down :
     ∃ s, Reach s ∧ s.witnessesPublic = false ∧ ∃ c, s.claim = some c ∧
-      c.convictor = .attacker ∧ jointAt s.kel s.faultBound c.rotation = true ∧
+      c.suspender = .attacker ∧ jointAt s.kel s.faultBound c.rotation = true ∧
       step s (.refute .hunter) = .error .withheld ∧
       ∃ s', step s (.refute .controller) = .ok s' ∧
         s'.slashed = s.slashed ++ [⟨.attacker, .controller, c.bond⟩] := by
   sorry
 
-/-- **A rotation the registry cannot follow ends in conviction** (R11, R12;
-stories `rotation-replaces-the-roster-claimed`, `-convicted`). There are
+/-- **A rotation the registry cannot follow ends in suspension** (R11, R12;
+stories `rotation-replaces-the-roster-claimed`, `-suspended`). There are
 reachable states `s` and a later `s'` where in `s` the attacker's spend with a
 retired key was accepted and the advance to the rotation is refused for want
 of joint confirmation, and in `s'` the claim has settled, so the same spend is
 refused whatever attestation is presented. -/
-theorem unfollowable_rotation_ends_in_conviction :
+theorem unfollowable_rotation_ends_in_suspension :
     ∃ s s', Reach s ∧ Steps s s' ∧ ∃ acc ∈ s.accepted, ∃ k i, acc.use = .keys .attacker k ∧
       keyAt s.kel acc.time ≠ some k ∧ nextEstablishment s.kel s.checkpoint = some i ∧
       step s (.advance .hunter i) = .error .notJointlyConfirmed ∧
-      s'.convicted = true ∧ ∀ a, Refused s' (.spend acc.consumer .attacker k acc.upper a) := by
+      s'.suspended = true ∧ ∀ a, Refused s' (.spend acc.consumer .attacker k acc.upper a) := by
   sorry
 
 /-- **A competitor's claim against a healthy checkpoint is refuted and pays
 the refuter** (R12; story `healthy-checkpoint-claim-refuted`). There is a
 reachable state where the attacker's claim is open on a jointly confirmed
 rotation and the hunter's refutation is accepted, slashing the attacker's
-bond to the hunter, and the checkpoint stays unconvicted. -/
+bond to the hunter, and the checkpoint stays unsuspended. -/
 theorem healthy_claim_refuted_and_slashed :
-    ∃ s, Reach s ∧ ∃ c, s.claim = some c ∧ c.convictor = .attacker ∧
+    ∃ s, Reach s ∧ ∃ c, s.claim = some c ∧ c.suspender = .attacker ∧
       jointAt s.kel s.faultBound c.rotation = true ∧
-      ∃ s', step s (.refute .hunter) = .ok s' ∧ s'.convicted = false ∧
+      ∃ s', step s (.refute .hunter) = .ok s' ∧ s'.suspended = false ∧
         s'.slashed = s.slashed ++ [⟨.attacker, .hunter, c.bond⟩] := by
   sorry
 
-/-- **Without a refuter a healthy checkpoint is convicted** (R12, the ground as
-worded; story `healthy-checkpoint-convicted-without-a-refuter`). There are reachable states
+/-- **Without a refuter a healthy checkpoint is suspended** (R12, the ground as
+worded; story `healthy-checkpoint-suspended-without-a-refuter`). There are reachable states
 `s` and a later `s'` where an open claim names a jointly confirmed rotation and
-in `s'` the checkpoint is convicted. -/
-theorem followable_checkpoint_convicted_without_a_refuter :
+in `s'` the checkpoint is suspended. -/
+theorem followable_checkpoint_suspended_without_a_refuter :
     ∃ s s', Reach s ∧ Steps s s' ∧ ∃ c, s.claim = some c ∧
-      jointAt s.kel s.faultBound c.rotation = true ∧ s'.convicted = true := by
+      jointAt s.kel s.faultBound c.rotation = true ∧ s'.suspended = true := by
   sorry
 
 /-! ## 6. Inversions -/
@@ -687,15 +699,15 @@ theorem forge_ok_iff {s s' : State} {w : Witness} {dt : Time} {f : Facts} :
 
 theorem advance_ok_iff {s s' : State} {p : Party} {to : Seq} :
     step s (.advance p to) = .ok s' ↔
-      (p = .controller → s.willing = true) ∧ s.convicted = false ∧ s.checkpoint < to ∧
+      (p = .controller → s.willing = true) ∧ s.suspended = false ∧ s.checkpoint < to ∧
       (stateAt s.kel to).isSome ∧ jointlyConfirmed s.kel s.faultBound s.checkpoint to = true ∧
       obtains s p (to + 1) = true ∧
       s' = { s with checkpoint := to, claim := none, slashed := s.slashed ++ slashOf p s.claim } := by
   sorry
 
-theorem claimSuperseded_ok_iff {s s' : State} {p : Party} {i : Seq} :
-    step s (.claimSuperseded p i) = .ok s' ↔
-      (p = .controller → s.willing = true) ∧ s.convicted = false ∧ s.claim = none ∧
+theorem suspend_ok_iff {s s' : State} {p : Party} {i : Seq} :
+    step s (.suspend p i) = .ok s' ↔
+      (p = .controller → s.willing = true) ∧ s.suspended = false ∧ s.claim = none ∧
       nextEstablishment s.kel s.checkpoint = some i ∧
       (∃ ks ks', s.checkpointState = some ks ∧ stateAt s.kel i = some ks' ∧ ks'.key = ks.next) ∧
       obtains s p (i + 1) = true ∧ s' = { s with claim := some ⟨p, i, s.now, s.bond⟩ } := by
@@ -707,23 +719,24 @@ theorem refute_ok_iff {s s' : State} {p : Party} :
       ∃ c, s.claim = some c ∧ s.now < c.openedAt + s.window ∧
         jointAt s.kel s.faultBound c.rotation = true ∧ obtains s p (c.rotation + 1) = true ∧
         s' = { s with checkpoint := c.rotation, claim := none,
-                      slashed := s.slashed ++ [⟨c.convictor, p, c.bond⟩] } := by
+                      slashed := s.slashed ++ [⟨c.suspender, p, c.bond⟩] } := by
   sorry
 
 theorem settle_ok_iff {s s' : State} {p : Party} :
     step s (.settle p) = .ok s' ↔
       (p = .controller → s.willing = true) ∧
       ∃ c, s.claim = some c ∧ c.openedAt + s.window ≤ s.now ∧
-        s' = { s with claim := none, convicted := true, settled := some c.rotation } := by
+        s' = { s with claim := none, suspended := true, settled := some c.rotation,
+                      bondHeld := false, payouts := s.payouts ++ [(c.suspender, s.freezeBond)] } := by
   sorry
 
-theorem revive_ok_iff {s s' : State} {p : Party} :
-    step s (.revive p) = .ok s' ↔
-      (p = .controller → s.willing = true) ∧ s.convicted = true ∧
+theorem lift_ok_iff {s s' : State} {p : Party} :
+    step s (.lift p) = .ok s' ↔
+      (p = .controller → s.willing = true) ∧ s.suspended = true ∧
       ∃ i, s.settled = some i ∧ jointAt s.kel s.faultBound i = true ∧
         obtains s p (i + 1) = true ∧
-        s' = { s with checkpoint := i, convicted := false, settled := none,
-                      deposits := s.deposits ++ [(p, s.deposit)] } := by
+        s' = { s with checkpoint := i, suspended := false, settled := none, bondHeld := true,
+                      reposts := s.reposts ++ [(p, s.freezeBond)] } := by
   sorry
 
 theorem mint_ok_iff {s s' : State} {p : Party} {u : Time} {rs : List Reply} :
@@ -747,7 +760,7 @@ theorem burn_ok_iff {s s' : State} {p : Party} {a : Attestation} :
 theorem spend_ok_iff {s s' : State} {c : Consumer} {p : Party} {k : Key} {u : Time}
     {a : Option Attestation} :
     step s (.spend c p k u a) = .ok s' ↔
-      s.convicted = false ∧ s.claim = none ∧ s.now ≤ u ∧ canSign s p k = true ∧
+      s.suspended = false ∧ s.claim = none ∧ s.now ≤ u ∧ canSign s p k = true ∧
       (∃ ks, s.checkpointState = some ks ∧ ks.key = k) ∧
       fresh s c u a (fun _ => true) = .ok () ∧
       s' = { s with accepted := s.accepted ++ [⟨c, .keys p k, s.now, u, s.checkpoint, a⟩] } := by
@@ -756,7 +769,7 @@ theorem spend_ok_iff {s s' : State} {c : Consumer} {p : Party} {k : Key} {u : Ti
 theorem consume_ok_iff {s s' : State} {c : Consumer} {p : Party} {view : Seq} {q : Query}
     {u : Time} {a : Option Attestation} :
     step s (.consume c p view q u a) = .ok s' ↔
-      (p = .controller → s.willing = true) ∧ s.convicted = false ∧ s.now ≤ u ∧ view < s.kel.length ∧
+      (p = .controller → s.willing = true) ∧ s.suspended = false ∧ s.now ≤ u ∧ view < s.kel.length ∧
       s.checkpoint ≤ view ∧ laterEstablishment s.kel s.checkpoint view = false ∧
       obtains s p (view + 1) = true ∧ q.holds (s.kel.take (view + 1)) = true ∧
       fresh s c u a (fun att => match c.comparison with

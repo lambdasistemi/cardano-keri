@@ -8,7 +8,7 @@ STATEMENTS mode: the theorems about this machine live in
 statement audit. This library builds as `CardanoKeriFreshness`, outside the
 default target, so the zero-`sorry` gate of `lake build` is unaffected.
 
-The operator's rulings R1 to R15 of 2026-12-12 on #725 are the authority
+The operator's rulings R1 to R17 of 2026-12-12 on #725 are the authority
 (`docs/design/checkpoint-freshness.md` quotes them). Each constructor below
 names the ruling that licenses it.
 
@@ -51,26 +51,57 @@ names the ruling that licenses it.
   others may never see it. A witness knows the log up to the last event it
   receipted (`State.seen`) and an honest one reports exactly that, dated now.
   A witness the attacker holds signs anything (`Action.forge`).
-* **R11, R12, principle XIV, the superseded conviction.** The registry advances
+* **R11 to R17, principle XIV, the suspension.** The registry advances
   only through establishment events jointly confirmed by the outgoing quorum
   of the previous roster under its fault bound (`Action.advance`). A genuine
   rotation without that quorum can never be followed, and the witnesses it
   cut stay honest and behind. Anyone who obtains the rotation following the
   checkpoint's establishment event, signed by the keys the checkpoint commits
-  as next, claims the checkpoint superseded (`Action.claimSuperseded`). The
+  as next, opens a suspension claim (`Action.suspend`). The
   chain cannot check that the rotation lacks the outgoing quorum, since the
-  convictor chooses the receipts it shows, so the claim locks a bond (R12).
+  suspender chooses the receipts it shows, so the claim locks a bond (R12).
   Within the window anyone refutes it with the outgoing-quorum receipts over
   the same rotation, or by advancing past it; the bond is then slashed and
   paid to the refuter: the claim is a bet the other hunters can win. From the
   moment the claim is open the checkpoint is refused as keys, since the
   rotation proves them retired (R13); the bet decides only the ending, an
-  advance past the rotation or a conviction. An unrefuted claim settles: the
-  checkpoint is convicted and every consumer refuses it, as keys and as
-  anchors. The conviction is not terminal (R15): whoever later shows the
-  outgoing-quorum receipts over the rotation revives the checkpoint, which
-  follows the rotation, and posts its deposit again; the settlement stays
-  paid.
+  advance past the rotation or a suspension. An unrefuted claim settles: the
+  checkpoint is suspended, its freeze bond `B` is paid to the suspender, and
+  every consumer refuses it, as keys and as anchors (R16, R17). A suspension
+  is not a conviction: the checkpoint is never retired from the registry by
+  it. Whoever later shows the outgoing-quorum receipts over the rotation lifts
+  it (R15): the checkpoint follows the rotation and the lifter re-posts `B`;
+  the payout stays paid. The suspension shares only the bond `B` and its
+  re-posting with the freeze of `CardanoKeri.Checkpoint`; unlike that freeze,
+  its evidence is the rotation signed by the committed next keys, the
+  suspender stakes its own bond, and `B` is paid only when the window closes
+  unrefuted. The deposit `D` is not touched.
+
+## Composition with `CardanoKeri.Checkpoint` (declared edge, not a theorem)
+
+This machine and the compiled checkpoint machine share one object, the
+checkpoint, and are not composed by a theorem in this slice. The
+correspondence, state by state:
+
+* `State.checkpoint` is the sequence number of the checkpoint's establishment
+  event: `Checkpoint.Live.sn` (and its key state, `Live.epoch`).
+* `Action.advance` is `Checkpoint.Step.rotate` (keep or deposit) under the
+  joint witness profile (`WitnessProfile.joint`, principle XIV).
+* `State.bondHeld` is `Checkpoint.Live.bHeld p = p.B`, which today holds
+  exactly when `Live.frozen = false`.
+* `State.suspended` and `State.claim` have no counterpart yet. The following
+  slice adds them to `Checkpoint.Live` as their own state, beside `frozen`:
+  the evidence variant (the rotation following `Live.sn` signed by the
+  committed next keys, not a witnessed rotation), the suspender's stake, the
+  window, the refutation (outgoing-quorum receipts over that rotation, or a
+  rotation step past it), the settlement (pays `p.B` to the suspender, as the
+  freeze pays the hunter, but only at window close and with no pool
+  condition), and the lifting (re-posts `p.B` through `bIn := p.B - bHeld`,
+  as a rotation clearing a freeze does, and installs the rotation).
+  `Checkpoint.consumableState` gains the clause that the checkpoint is neither
+  suspended nor under an open claim for keys. `Params.D` is untouched.
+* The duplicity conviction (`Checkpoint.Action.convict`) is unrelated: it
+  retires the checkpoint from the registry; a suspension never does.
 
 What this model does not represent, by decision or as a declared premise
 (`lean/EXTERNAL-PREMISES.md`, section "Checkpoint freshness"):
@@ -88,9 +119,9 @@ What this model does not represent, by decision or as a declared premise
 * Signing thresholds are collapsed to one key per establishment event.
 * The checkpoint's bonds, poison, freeze and duplicity conviction belong to
   `CardanoKeri.Checkpoint`; here an advance is what an accepted rotation does
-  to the checkpoint's position. The superseded claim's bond and window are
-  creation parameters; the return of an unrefuted bond and the settlement's payout are not ruled
-  and not modeled; the deposit a reviver posts is a creation parameter.
+  to the checkpoint's position. The suspension claim's bond and window and the
+  freeze bond are creation parameters; the return of an unrefuted claim's own
+  bond is not ruled and not modeled.
 -/
 
 namespace CardanoKeri.Freshness
@@ -252,15 +283,15 @@ structure Acceptance where
 /-- A bonded claim that the rotation following the checkpoint's establishment
 event is not jointly confirmed (R12). -/
 structure Claim where
-  convictor : Party
+  suspender : Party
   rotation : Seq
   openedAt : Time
   bond : Nat
   deriving Repr, DecidableEq, ToJson, FromJson
 
-/-- A bond slashed from a refuted convictor and paid to its refuter (R12). -/
+/-- A bond slashed from a refuted suspender and paid to its refuter (R12). -/
 structure Slash where
-  convictor : Party
+  suspender : Party
   refuter : Party
   amount : Nat
   deriving Repr, DecidableEq, ToJson, FromJson
@@ -273,21 +304,26 @@ structure State where
   checkpoint : Seq
   /-- The registry's witness fault bound, fixed at its creation (principle XIV). -/
   faultBound : Nat
-  /-- The maturation window of a superseded claim, fixed at creation (R12). -/
+  /-- The maturation window of a suspension claim, fixed at creation (R12). -/
   window : Time
-  /-- The bond a superseded claim locks, fixed at creation (R12). -/
+  /-- The bond a suspension claim locks, fixed at creation (R12). -/
   bond : Nat
-  /-- The open superseded claim, if any (R12). -/
+  /-- The open suspension claim, if any (R12). -/
   claim : Option Claim
-  /-- The checkpoint's deposit, posted again by whoever revives it (R15). -/
-  deposit : Nat
-  /-- The checkpoint is convicted as superseded (R11, R12): every consumer refuses it. -/
-  convicted : Bool
-  /-- The rotation a settled claim named, while the checkpoint stays convicted (R15). -/
+  /-- The freeze bond `B` the checkpoint holds; a settled suspension pays it to
+  the suspender and lifting re-posts it (R17). -/
+  freezeBond : Nat
+  /-- The checkpoint holds its freeze bond. -/
+  bondHeld : Bool
+  /-- Freeze bonds paid to suspenders at settlement (R16, R17). -/
+  payouts : List (Party × Nat)
+  /-- The checkpoint is suspended (R11, R12): every consumer refuses it. -/
+  suspended : Bool
+  /-- The rotation a settled claim named, while the checkpoint stays suspended (R15). -/
   settled : Option Seq
-  /-- Deposits posted by revivers (R15). -/
-  deposits : List (Party × Nat)
-  /-- Bonds slashed from refuted convictors and paid to their refuters (R12). -/
+  /-- Freeze bonds re-posted by lifters (R15, R17). -/
+  reposts : List (Party × Nat)
+  /-- Bonds slashed from refuted suspenders and paid to their refuters (R12). -/
   slashed : List Slash
   /-- The controller acts for Cardano (R4) or never does (R7). -/
   willing : Bool
@@ -320,12 +356,12 @@ inductive Refusal where
   | witnessNotCompromised
   | notLaterEstablishment
   | notJointlyConfirmed
-  | convictedCheckpoint
+  | suspendedCheckpoint
   | notFollowingRotation
   | notCommittedKeys
   | claimOpen
   | keysRetired
-  | notConvicted
+  | notSuspended
   | noClaim
   | windowClosed
   | windowOpen
@@ -382,18 +418,18 @@ inductive Action where
   /-- `party` presents the rotation following the checkpoint's establishment
   event, signed by the keys its next digest commits, and locks the bond: a
   claim that the rotation is not jointly confirmed (R11, R12). -/
-  | claimSuperseded (party : Party) (rotation : Seq)
+  | suspend (party : Party) (rotation : Seq)
   /-- Within the window, `party` shows the outgoing-quorum receipts over the
   claimed rotation: the checkpoint advances to it, the claim fails and its bond
   is paid to the refuter (R12, R13). -/
   | refute (party : Party)
   /-- After the window, an unrefuted claim settles: the checkpoint is
-  convicted as superseded (R12). -/
+  suspended (R12). -/
   | settle (party : Party)
   /-- `party` shows the outgoing-quorum receipts over the rotation a settled
-  claim named and posts the checkpoint's deposit again: the checkpoint follows
-  the rotation and is no longer convicted; the settlement stays paid (R15). -/
-  | revive (party : Party)
+  claim named and re-posts the freeze bond: the checkpoint follows
+  the rotation and is no longer suspended; the settlement stays paid (R15). -/
+  | lift (party : Party)
   /-- `party` mints an attestation from replies it holds, in a transaction
   whose upper validity bound is `upper` (R3, R9). -/
   | mint (party : Party) (upper : Time) (replies : List Reply)
@@ -574,10 +610,10 @@ def append (s : State) (said : Digest) (body : Body) (roster : KeyState)
   pure { s with now := t, kel := s.kel ++ [⟨said, t, body, receipts⟩],
                 seen := receive s.seen receipts (s.kel.length + 1) }
 
-/-- The bond of an open claim, slashed from its convictor and paid to the
+/-- The bond of an open claim, slashed from its suspender and paid to the
 refuter (R12). -/
 def slashOf (refuter : Party) : Option Claim → List Slash
-  | some c => [⟨c.convictor, refuter, c.bond⟩]
+  | some c => [⟨c.suspender, refuter, c.bond⟩]
   | none => []
 
 def step (s : State) : Action → Except Refusal State
@@ -607,14 +643,14 @@ def step (s : State) : Action → Except Refusal State
     pure { s with replies := s.replies ++ [⟨.attacker, ⟨w, dt, facts⟩⟩] }
   | .advance p to => do
     acts s p
-    if s.convicted then throw .convictedCheckpoint
+    if s.suspended then throw .suspendedCheckpoint
     unless s.checkpoint < to && (stateAt s.kel to).isSome do throw .notLaterEstablishment
     unless jointlyConfirmed s.kel s.faultBound s.checkpoint to do throw .notJointlyConfirmed
     unless obtains s p (to + 1) do throw .withheld
     pure { s with checkpoint := to, claim := none, slashed := s.slashed ++ slashOf p s.claim }
-  | .claimSuperseded p i => do
+  | .suspend p i => do
     acts s p
-    if s.convicted then throw .convictedCheckpoint
+    if s.suspended then throw .suspendedCheckpoint
     if s.claim.isSome then throw .claimOpen
     unless nextEstablishment s.kel s.checkpoint == some i do throw .notFollowingRotation
     let some ks := s.checkpointState | throw .notFollowingRotation
@@ -633,15 +669,16 @@ def step (s : State) : Action → Except Refusal State
     acts s p
     let some c := s.claim | throw .noClaim
     unless c.openedAt + s.window ≤ s.now do throw .windowOpen
-    pure { s with claim := none, convicted := true, settled := some c.rotation }
-  | .revive p => do
+    pure { s with claim := none, suspended := true, settled := some c.rotation,
+                  bondHeld := false, payouts := s.payouts ++ [(c.suspender, s.freezeBond)] }
+  | .lift p => do
     acts s p
-    unless s.convicted do throw .notConvicted
-    let some i := s.settled | throw .notConvicted
+    unless s.suspended do throw .notSuspended
+    let some i := s.settled | throw .notSuspended
     unless jointAt s.kel s.faultBound i do throw .notJointlyConfirmed
     unless obtains s p (i + 1) do throw .withheld
-    pure { s with checkpoint := i, convicted := false, settled := none,
-                  deposits := s.deposits ++ [(p, s.deposit)] }
+    pure { s with checkpoint := i, suspended := false, settled := none, bondHeld := true,
+                  reposts := s.reposts ++ [(p, s.freezeBond)] }
   | .mint p upper rs => do
     acts s p
     unless s.now ≤ upper do throw .expiredValidity
@@ -661,7 +698,7 @@ def step (s : State) : Action → Except Refusal State
     unless s.tokens.contains ⟨a, p⟩ do throw .noToken
     pure { s with tokens := s.tokens.erase ⟨a, p⟩ }
   | .spend c p signer upper a => do
-    if s.convicted then throw .convictedCheckpoint
+    if s.suspended then throw .suspendedCheckpoint
     if s.claim.isSome then throw .keysRetired
     unless s.now ≤ upper do throw .expiredValidity
     unless canSign s p signer do throw .cannotSign
@@ -672,7 +709,7 @@ def step (s : State) : Action → Except Refusal State
       [⟨c, .keys p signer, s.now, upper, s.checkpoint, a⟩] }
   | .consume c p view q upper a => do
     acts s p
-    if s.convicted then throw .convictedCheckpoint
+    if s.suspended then throw .suspendedCheckpoint
     unless s.now ≤ upper do throw .expiredValidity
     unless view < s.kel.length do throw .beyondLog
     unless s.checkpoint ≤ view do throw .beforeCheckpoint
@@ -687,21 +724,23 @@ def step (s : State) : Action → Except Refusal State
 
 /-- A registered checkpoint at the controller's inception (made at time 0 and
 receipted by `receipts`), published to outsiders, in a registry created with
-`faultBound`, the superseded claims' `window` and `bond`, and the checkpoint's
-`deposit`. -/
+`faultBound`, the suspension claims' `window` and `bond`, and the checkpoint's
+freeze bond `freezeBond` (`B`). -/
 def initial (said : Digest) (inception : KeyState) (receipts : List Witness)
-    (faultBound window bond deposit : Nat) (willing witnessesPublic : Bool) : State where
+    (faultBound window bond freezeBond : Nat) (willing witnessesPublic : Bool) : State where
   now := 0
   kel := [⟨said, 0, .establishment inception, receipts⟩]
   checkpoint := 0
   faultBound
   window
   bond
-  deposit
+  freezeBond
+  bondHeld := true
+  payouts := []
   claim := none
-  convicted := false
+  suspended := false
   settled := none
-  deposits := []
+  reposts := []
   slashed := []
   willing
   witnessesPublic
@@ -717,9 +756,9 @@ def initial (said : Digest) (inception : KeyState) (receipts : List Witness)
 accepted, through accepted steps. -/
 inductive Reach : State → Prop
   | initial (said : Digest) (inception : KeyState) (receipts : List Witness)
-      (faultBound window bond deposit : Nat) (willing witnessesPublic : Bool)
+      (faultBound window bond freezeBond : Nat) (willing witnessesPublic : Bool)
       (accepted : acceptedBy inception receipts = .ok ()) :
-      Reach (initial said inception receipts faultBound window bond deposit willing
+      Reach (initial said inception receipts faultBound window bond freezeBond willing
         witnessesPublic)
   | step {s s' : State} (a : Action) : Reach s → step s a = .ok s' → Reach s'
 

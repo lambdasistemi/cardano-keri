@@ -37,11 +37,11 @@ structure Story where
   receipts : List Witness
   /-- The registry's fault bound (principle XIV). -/
   faultBound : Nat := 0
-  /-- The superseded claims' window and bond (R12). -/
+  /-- The suspension claims' window and bond (R12). -/
   window : Time := 10
   bond : Nat := 5
-  /-- The checkpoint's deposit, posted again at a revival (R15). -/
-  deposit : Nat := 50
+  /-- The checkpoint's freeze bond `B`, paid at settlement and re-posted by a lifter (R17). -/
+  freezeBond : Nat := 50
   willing : Bool
   witnessesPublic : Bool
   trunk : List Action
@@ -49,7 +49,7 @@ structure Story where
   forks : List (Action × Refusal)
 
 def Story.start (st : Story) : State :=
-  initial st.said st.inception st.receipts st.faultBound st.window st.bond st.deposit
+  initial st.said st.inception st.receipts st.faultBound st.window st.bond st.freezeBond
     st.willing st.witnessesPublic
 
 /-- The registration is one `Reach.initial` admits. -/
@@ -129,13 +129,13 @@ def staleKeyAdvanced : Story := { staleKeyBase with
   trunk := staleKeyPrefix ++ [.advance .hunter 1]
   forks := [(.spend lenient .attacker 10 7 none, .notCheckpointKey)] }
 
-/-- A competitor claims the healthy checkpoint superseded by a rotation the
+/-- A competitor opens a suspension claim on the healthy checkpoint with a rotation the
 registry can follow. Within the window the hunter shows the outgoing-quorum
 receipts: the checkpoint advances to the rotation, the claim fails and the
 competitor's bond is paid to the hunter (R12, R13). -/
 def healthyClaimRefuted : Story := { staleKeyBase with
   name := "healthy-checkpoint-claim-refuted"
-  trunk := staleKeyPrefix ++ [.claimSuperseded .attacker 1, .refute .hunter]
+  trunk := staleKeyPrefix ++ [.suspend .attacker 1, .refute .hunter]
   forks := [
     (.settle .hunter, .noClaim),
     (.spend lenient .attacker 10 7 none, .notCheckpointKey)] }
@@ -143,7 +143,7 @@ def healthyClaimRefuted : Story := { staleKeyBase with
 /-- While the claim is open the old key is refused, before the bet ends (R13). -/
 def healthyClaimOpen : Story := { staleKeyBase with
   name := "claim-open-keys-refused"
-  trunk := staleKeyPrefix ++ [.claimSuperseded .attacker 1]
+  trunk := staleKeyPrefix ++ [.suspend .attacker 1]
   forks := [(.spend lenient .attacker 10 7 none, .keysRetired)] }
 
 /-- A competitor claims a healthy checkpoint, withholding the receipts, and
@@ -162,7 +162,7 @@ def endpointBase : Story where
 
 def endpointDown : Story := { endpointBase with
   name := "endpoint-down-no-hunter-refutes"
-  trunk := [.rotate 201 22 roster3 2 roster3, .claimSuperseded .attacker 1, .setPublic false]
+  trunk := [.rotate 201 22 roster3 2 roster3, .suspend .attacker 1, .setPublic false]
   forks := [(.refute .hunter, .withheld)] }
 
 def endpointDownControllerRefutes : Story := { endpointBase with
@@ -173,29 +173,29 @@ def endpointDownControllerRefutes : Story := { endpointBase with
 /-- The same claim, refuted by advancing past the rotation (R12). -/
 def healthyClaimAdvanced : Story := { staleKeyBase with
   name := "healthy-checkpoint-claim-refuted-by-advance"
-  trunk := staleKeyPrefix ++ [.claimSuperseded .attacker 1, .advance .hunter 1]
+  trunk := staleKeyPrefix ++ [.suspend .attacker 1, .advance .hunter 1]
   forks := [
     (.settle .hunter, .noClaim),
     (.spend lenient .attacker 10 7 none, .notCheckpointKey)] }
 
-/-- Nobody refutes within the window: the healthy checkpoint is convicted (R12,
+/-- Nobody refutes within the window: the healthy checkpoint is suspended (R12,
 the ground as worded). -/
 def healthyClaimUnrefuted : Story := { staleKeyBase with
-  name := "healthy-checkpoint-convicted-without-a-refuter"
-  trunk := staleKeyPrefix ++ [.claimSuperseded .attacker 1, .tick 10, .settle .hunter]
+  name := "healthy-checkpoint-suspended-without-a-refuter"
+  trunk := staleKeyPrefix ++ [.suspend .attacker 1, .tick 10, .settle .hunter]
   forks := [
     (.refute .hunter, .noClaim),
-    (.advance .hunter 1, .convictedCheckpoint)] }
+    (.advance .hunter 1, .suspendedCheckpoint)] }
 
 /-- Later the hunter shows the outgoing-quorum receipts: the checkpoint is
-revived at the rotation and the hunter posts its deposit again; the
-convictor keeps the settlement and the old key still signs for nobody (R15). -/
-def healthyRevived : Story := { staleKeyBase with
-  name := "healthy-checkpoint-revived-after-settlement"
-  trunk := healthyClaimUnrefuted.trunk ++ [.revive .hunter]
+lifted at the rotation and the hunter re-posts the freeze bond; the
+suspender keeps the payout and the old key still signs for nobody (R15). -/
+def healthyLifted : Story := { staleKeyBase with
+  name := "healthy-checkpoint-lifted-after-settlement"
+  trunk := healthyClaimUnrefuted.trunk ++ [.lift .hunter]
   forks := [
     (.spend lenient .attacker 10 20 none, .notCheckpointKey),
-    (.revive .hunter, .notConvicted)] }
+    (.lift .hunter, .notSuspended)] }
 
 /-! ## 2. Witnesses that lag (R10)
 
@@ -243,27 +243,27 @@ def replacedRoster : Story where
   forks := [(.advance .hunter 1, .notJointlyConfirmed)]
 
 /-- The registry cannot follow the rotation. The hunter claims the checkpoint
-superseded with it; nobody can refute the claim. -/
+suspended with it; nobody can refute the claim. -/
 def replacedRosterClaimed : Story := { replacedRoster with
   name := "rotation-replaces-the-roster-claimed"
-  trunk := replacedRoster.trunk ++ [.claimSuperseded .hunter 1]
+  trunk := replacedRoster.trunk ++ [.suspend .hunter 1]
   forks := [
     (.spend fiveWitnesses .attacker 60 7 (some replacedAttestation), .keysRetired),
     (.refute .hunter, .notJointlyConfirmed),
     (.advance .hunter 1, .notJointlyConfirmed),
     (.settle .hunter, .windowOpen)] }
 
-/-- After the window the claim settles: the checkpoint is convicted as
+/-- After the window the claim settles: the checkpoint is suspended as
 superseded and the old key signs for nobody (R11, R12). -/
-def replacedRosterConvicted : Story := { replacedRoster with
-  name := "rotation-replaces-the-roster-convicted"
-  trunk := replacedRoster.trunk ++ [.claimSuperseded .hunter 1, .tick 10, .settle .hunter]
+def replacedRosterSuspended : Story := { replacedRoster with
+  name := "rotation-replaces-the-roster-suspended"
+  trunk := replacedRoster.trunk ++ [.suspend .hunter 1, .tick 10, .settle .hunter]
   forks := [
-    (.revive .hunter, .notJointlyConfirmed),
-    (.spend fiveWitnesses .attacker 60 7 (some replacedAttestation), .convictedCheckpoint),
-    (.spend lenient .attacker 60 7 none, .convictedCheckpoint),
-    (.consume lenient .hunter 0 (.valid 7) 7 none, .convictedCheckpoint),
-    (.advance .hunter 1, .convictedCheckpoint)] }
+    (.lift .hunter, .notJointlyConfirmed),
+    (.spend fiveWitnesses .attacker 60 7 (some replacedAttestation), .suspendedCheckpoint),
+    (.spend lenient .attacker 60 7 none, .suspendedCheckpoint),
+    (.consume lenient .hunter 0 (.valid 7) 7 none, .suspendedCheckpoint),
+    (.advance .hunter 1, .suspendedCheckpoint)] }
 
 /-! ## 3. One attestation, two consumers (R3, R4)
 
@@ -403,8 +403,8 @@ def privateTurnsPublic : Story := { privateBase with
 
 def all : List Story :=
   [staleKey, staleKeyHonestReply, staleKeyOneForgery, staleKeyAdvanced, lagging, replacedRoster,
-   replacedRosterClaimed, replacedRosterConvicted, healthyClaimOpen, healthyClaimRefuted,
-   healthyClaimAdvanced, endpointDown, endpointDownControllerRefutes, healthyRevived,
+   replacedRosterClaimed, replacedRosterSuspended, healthyClaimOpen, healthyClaimRefuted,
+   healthyClaimAdvanced, endpointDown, endpointDownControllerRefutes, healthyLifted,
    healthyClaimUnrefuted,
    reuse, advanced, missedRevocation, starvedDelegation, starvedBeforeAdvance, privateAuthority,
    privateTurnsPublic]

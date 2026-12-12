@@ -1,0 +1,186 @@
+# Freshness of a checkpoint
+
+!!! note "Status"
+    Accepted design, stated in Lean. The theorems are stated and not yet
+    proved; nothing described here ships in the validators or in `ckeri`.
+    The model is the library `CardanoKeriFreshness` under
+    `lean/CardanoKeri/Freshness/`; its ledger is `lean/FRESHNESS-MUTANTS.md`.
+    Evidence and measurements: [#725](https://github.com/lambdasistemi/cardano-keri/issues/725).
+
+A checkpoint on Cardano carries no evidence that it is current. After a
+controller rotates away from a key, that key keeps signing under a checkpoint
+nobody advanced. This page records how the system protects the party that
+consumes a checkpoint, and what it proves.
+
+## The rulings (2026-12-12)
+
+The operator's words are quoted as spoken; the precision that follows each
+was added in the same conversation.
+
+**R1. The attack and who it is about.**
+> "Our attack is about a controller that doesn't even know that Cardano exists."
+
+A pre-rotation key that leaked can still sign under a checkpoint that was
+never advanced past the rotation. A fork (a new event on a stale prefix) is
+already stopped by [joint witness confirmation](joint-witness-confirmation.md).
+The open case is a genuine but stale checkpoint. "The controller advances the
+checkpoint" is not a defence: the controller may not know Cardano exists.
+
+**R2. The defence protects the consumer, who owns the risk.**
+> "the line of defense is not defending the controller, but it's defending the consumer of the checkpoint. Those, they have to pay for the attack if they don't require enough freshness at the spending."
+
+> "the responsibility of verifying freshness is on the consumer of the cal, of the checkpoint, and we offer an attestation mechanism or policy for that."
+
+("cal" is KEL.) Freshness is a consumer parameter. The system does not impose
+it on any consumer. A consumer that requires none accepts the risk.
+
+**R3. Freshness is attested by a minted token under one policy.**
+> "we have to mint an attestation and then make sure that the policy is the one that the consumer hard code into the consuming application."
+
+> "That's how the controller is going to reuse it."
+
+One attestation policy serves all consumers. It verifies witness-signed, dated
+key-state replies (keripy `rpy`, route `/ksn/<witness>`: fields `dt`, `s`,
+`d`, `k`, `n`, `ee`, `b`, `bt`) once, at mint. The attestation records the
+number of distinct witnesses verified; each consumer checks that count against
+its own minimum and the age against its own maximum. A controller mints once
+and reuses the attestation with every consumer, read as a reference input,
+while it is young enough for that consumer. The mint has a finite upper
+validity bound so no reply is dated in the future; the attested time is the
+oldest `dt`. The token name is `blake2b_256` of the attested facts: only the
+policy can mint that name, so no lock is needed, and the holder burns it. A
+datum cannot carry the attestation, because the holder could re-output the
+token with another datum.
+
+**R4. Witnesses may be private for a willing controller.**
+> "this is kind of critical when it comes to thinking about witness as a business, because now there is no risk of being exposed on the internet, or it's not a requirement."
+
+A willing controller's agent always reaches its own witnesses, so it can
+supply the replies. The consumer never contacts a witness; it verifies
+signatures against witness keys the checkpoint already holds.
+
+**R5. Two ways to consume a checkpoint.**
+> "I think I love the formulation."
+
+1. **As keys:** the consumer accepts a signature by the checkpoint's current
+   keys (a spend). Staleness is dangerous: a leaked old key signs. Freshness
+   is compared against the latest establishment event. The controller
+   supplies the replies; its witnesses may be private.
+2. **As anchors:** the consumer accepts content sealed in the KEL (TEL
+   events, delegations). Staleness only delays or withholds.
+
+**R6. A stale authority KEL never makes anything spendable.**
+> "stale authority cals are never a problem in terms of spendability. They are a problem because they stop spendability too much."
+
+> "there is no question, because tel is a cal consumer, so it stands exactly behind the stale cal can endanger signing and drag or starve as an anchor."
+
+An authority's keys never sign a spend; anything it does is a KEL event, and a
+new event on a stale prefix is a fork, stopped by witnesses. As an anchor a
+stale KEL can only drag (delay) or starve (withhold). TEL freshness
+([#398](https://github.com/lambdasistemi/cardano-keri/issues/398)) stands
+behind KEL freshness because every TEL event is anchored in the KEL.
+
+**R7. Unwilling entities need public witnesses.**
+> "spending the content of the checkpoint for an unwilling entity is subject to the witnesses being public."
+
+> "If the witnesses go private, staleness depends on the agent being honest, which has no proofs."
+
+> "it's in the interest of the benefactor that witnesses are public. There's no point in paying for a cal with private witnesses."
+
+For an unwilling entity (GLEIF is the archetype: it publishes and never acts
+for Cardano), a third party, a hunter
+([#718](https://github.com/lambdasistemi/cardano-keri/issues/718)) or the
+consumer, must obtain the replies and the newer events. With private witnesses
+the only source is the controller's agent, which can serve a KEL prefix and
+withhold the rest with no proof of completeness: the drag becomes unbounded
+and undetectable, so a withheld revocation keeps a revoked credential passing.
+Witness publicity is an off-chain fact the chain cannot check and that can
+change after registration; the benefactor checks it before paying. For an
+anchor consumer the attestation must name the latest event of any kind (`s`,
+`d`), not only the latest establishment event: an interaction event anchoring
+a revocation leaves keys unchanged.
+
+**R8. Prove it.**
+> "if your goal is to prove that you are playing safe with unwilling entities, it's better we flesh it out."
+
+## The machine
+
+One identifier in one registry. The state holds the controller's log (each
+event with the instant it was made), the position of the checkpoint, whether
+the controller acts for Cardano, whether its witnesses are public, the prefix
+its agent serves, the keys the attacker holds, the replies each party holds,
+the minted tokens and every consumer's acceptances.
+
+| Action | Who | Guard (refusal) | Effect |
+|---|---|---|---|
+| `rotate`, `interact` | controller, off chain | fresh digest | an event at a new instant; a rotation installs the pre-rotated key |
+| `serve` | controller's agent | within the log | outsiders can obtain that prefix |
+| `setPublic` | witnesses | — | publicity changes |
+| `leak`, `compromise` | attacker | a key of the log | the attacker holds it |
+| `query` | any party | a witness of the current keys; a willing controller always, a third party only while public | a reply dated now, reporting the log now |
+| `forge` | attacker | a compromised witness | any reply |
+| `advance` | any party | a later establishment event the party can obtain | the checkpoint moves |
+| `mint` | any party | held replies from distinct witnesses of the checkpoint's list, agreeing, naming the checkpoint's establishment event, none dated after the upper bound | a token: `s`, `d`, `ee`, `k`, `n`, oldest date, count |
+| `burn` | the holder | holds it | the token is gone |
+| `spend` | a signer | can sign; the checkpoint's key; the consumer's freshness | an acceptance |
+| `consume` | a presenter | the events up to `view`, none signed by later keys, obtainable; the query holds; the consumer's freshness, comparing the latest event when the consumer asks for it | an acceptance |
+
+A consumer's freshness check, when it requires any: the presented attestation
+is a minted token, names the checkpoint's establishment event (and, for an
+anchor consumer comparing the latest event, the presented last event), counts
+at least the consumer's minimum, and is no older than the consumer's maximum
+at the transaction's upper validity bound.
+
+## What the model proves
+
+Stated as theorems in `lean/CardanoKeri/Freshness/Goals.lean`:
+
+- A consumer that requires freshness, with fewer of the checkpoint's witness
+  keys compromised than its minimum, accepts a spend only by a key that was
+  the controller's current key within its maximum age
+  (`fresh_spend_signer_was_current`). A consumer that requires none accepts a
+  leaked old key (`leaked_key_spends_without_freshness`).
+- One attestation serves consumers with different maximum ages
+  (`one_attestation_two_maximum_ages`); using it consumes nothing and who holds
+  it does not matter; after an advance it no longer matches
+  (`attestation_stops_matching_after_advance`).
+- Anchored content is accepted only from the genuine log
+  (`accepted_anchor_holds_on_a_prefix`). An anchor consumer comparing the
+  latest event reads the whole log as it stood within its maximum age and
+  never accepts a credential revoked longer ago
+  (`fresh_anchor_never_misses_an_old_revocation`); comparing only the
+  establishment event misses such a revocation
+  (`establishment_comparison_misses_a_revocation`). A stale checkpoint starves
+  a delegation made under newer keys
+  (`stale_checkpoint_starves_a_later_delegation`).
+- With public witnesses a hunter advances the checkpoint and obtains replies;
+  with private witnesses no third party obtains a reply, and the drag has no
+  bound (`private_witnesses_drag_without_bound`). A willing controller attests
+  with private witnesses (`willing_controller_attests_privately`).
+
+## Stories
+
+`lean/CardanoKeri/Freshness/Scenarios.lean` replays them at build time:
+
+| Story | What it shows |
+|---|---|
+| `leaked-old-key-stale-checkpoint` | an unaware controller rotates; its old key leaks; a consumer requiring no freshness accepts the attacker's spend, a consumer requiring freshness refuses it |
+| `honest-reply-names-the-rotation`, `one-compromised-witness` | what the attacker can and cannot mint |
+| `hunter-advances-past-the-rotation` | after an advance the old key signs for nobody |
+| `one-attestation-two-maximum-ages` | one mint, two consumers, one too strict |
+| `advance-retires-the-attestation` | the attestation stops matching after the advance |
+| `establishment-only-misses-the-revocation` | a GLEIF-like authority revokes in an interaction event; the establishment-only comparison misses it, the latest-event comparison does not |
+| `delegation-refused-before-the-advance`, `stale-authority-starves-a-delegation` | a stale checkpoint refuses a newer delegation until a hunter advances it |
+| `private-witnesses-unbounded-drag`, `public-witnesses-bound-the-drag` | private witnesses: a revoked credential still passes after any delay; public: the hunter reads and attests the revocation |
+
+## Premises and limits
+
+The premises the model takes from outside the chain (an honest witness reports
+the log and the time; witness publicity; what the agent serves; the token name
+as a digest) are listed in `lean/EXTERNAL-PREMISES.md`, section "Checkpoint
+freshness", with who discharges each.
+
+Open: KERI accepts an event once the witness threshold of the list receipts
+it, so a listed witness can be honest and never see a rotation. Such a witness
+answers with the stale state, dated now, and counts toward the minimum like a
+compromised one. The model does not yet represent it.

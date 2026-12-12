@@ -822,11 +822,11 @@ theorem rotationAcceptedBy_refusals {prev new : KeyState} {rs : List Witness} :
 
 theorem tick_ok_iff {s s' : State} {d : Time} :
     step s (.tick d) = .ok s' ↔ s' = { s with now := s.now + d } := by
-  sorry
+  simp [step, pure, Except.pure, eq_comm]
 
 theorem tick_never_refused (s : State) (d : Time) (r : Refusal) :
     step s (.tick d) ≠ .error r := by
-  sorry
+  intro h; simp [step, pure, Except.pure] at h
 
 theorem rotate_ok_iff {s s' : State} {said : Digest} {next : Key} {ws : List Witness}
     {bt : Nat} {rs : List Witness} :
@@ -888,46 +888,54 @@ theorem receipt_refusals {s : State} {i : Seq} {ws : List Witness} :
 
 theorem serve_ok_iff {s s' : State} {n : Nat} :
     step s (.serve n) = .ok s' ↔ n ≤ s.kel.length ∧ s' = { s with served := n } := by
-  sorry
+  unfold step; by_cases h : n ≤ s.kel.length <;> simp [h, pure, Except.pure, bind, Except.bind, eq_comm]
 
 theorem serve_refusals {s : State} {n : Nat} (beyond : s.kel.length < n) :
     step s (.serve n) = .error .servedBeyondLog := by
-  sorry
+  unfold step; have : ¬ n ≤ s.kel.length := by omega
+  simp [this, bind, Except.bind]
 
 theorem setPublic_ok_iff {s s' : State} {b : Bool} :
     step s (.setPublic b) = .ok s' ↔
       s' = { s with now := s.now + 1, witnessesPublic := b, publicity := s.publicity ++ [(s.now + 1, b)] } := by
-  sorry
+  simp [step, State.next, pure, Except.pure, eq_comm]
 
 theorem setPublic_never_refused (s : State) (b : Bool) (r : Refusal) :
     step s (.setPublic b) ≠ .error r := by
-  sorry
+  intro h; simp [step, State.next, pure, Except.pure] at h
 
 theorem leak_ok_iff {s s' : State} {k : Key} :
     step s (.leak k) = .ok s' ↔
       (∃ e ∈ s.kel, (e.keyState?.map (·.key)) = some k) ∧
       s' = { s with leaked := s.leaked ++ [k] } := by
-  sorry
+  simp only [step, bind, Except.bind, pure, Except.pure]; split <;> rename_i h <;>
+    simp_all [List.any_eq_true, @eq_comm _ s']
+  intro x hx y hy hk; exact absurd hk (h x hx y hy)
 
 theorem leak_refusals {s : State} {k : Key}
     (absent : ∀ e ∈ s.kel, (e.keyState?.map (·.key)) ≠ some k) :
     step s (.leak k) = .error .keyNotInLog := by
-  sorry
+  have h : s.kel.any (fun e => (e.keyState?.map (·.key)) == some k) = false := by
+    simpa [List.any_eq_false] using absent
+  simp [step, h, bind, Except.bind]
 
 theorem compromise_ok_iff {s s' : State} {w : Witness} :
     step s (.compromise w) = .ok s' ↔ s' = { s with compromised := s.compromised ++ [w] } := by
-  sorry
+  simp [step, pure, Except.pure, eq_comm]
 
 theorem compromise_never_refused (s : State) (w : Witness) (r : Refusal) :
     step s (.compromise w) ≠ .error r := by
-  sorry
+  intro h; simp [step, pure, Except.pure] at h
 
 theorem query_ok_iff {s s' : State} {p : Party} {w : Witness} :
     step s (.query p w) = .ok s' ↔
       Acts s p ∧ (p = .controller ∨ s.witnessesPublic = true) ∧
       ∃ f, factsOf (s.kel.take (seenBy s.seen w)) = some f ∧
         s' = { s with now := s.now + 1, replies := s.replies ++ [⟨p, ⟨w, s.now + 1, f⟩⟩] } := by
-  sorry
+  cases p <;> cases hw : s.willing <;> cases hp : s.witnessesPublic <;>
+    cases hf : factsOf (s.kel.take (seenBy s.seen w)) <;>
+    simp [step, State.next, acts, Acts, hw, hp, hf, pure, Except.pure, bind, Except.bind] <;>
+    (try constructor) <;> (try intro h) <;> (try (subst h; rfl)) <;> (try (cases h; rfl)) <;> simp_all
 
 theorem query_refusals {s : State} {p : Party} {w : Witness} :
     (¬ Acts s p → step s (.query p w) = .error .unwillingController) ∧
@@ -936,16 +944,17 @@ theorem query_refusals {s : State} {p : Party} {w : Witness} :
     (Acts s p → (p = .controller ∨ s.witnessesPublic = true) →
       factsOf (s.kel.take (seenBy s.seen w)) = none →
       step s (.query p w) = .error .witnessHasNoLog) := by
-  sorry
+  refine ⟨fun h => ?_, fun h1 h2 h3 => ?_, fun h1 h2 h3 => ?_⟩ <;> cases p <;>
+    simp_all [Acts, step, State.next, acts, pure, Except.pure, bind, Except.bind] <;> rfl
 
 theorem forge_ok_iff {s s' : State} {w : Witness} {dt : Time} {f : Facts} :
     step s (.forge w dt f) = .ok s' ↔
       w ∈ s.compromised ∧ s' = { s with replies := s.replies ++ [⟨.attacker, ⟨w, dt, f⟩⟩] } := by
-  sorry
+  by_cases h : w ∈ s.compromised <;> simp [step, h, pure, Except.pure, bind, Except.bind, eq_comm]
 
 theorem forge_refusals {s : State} {w : Witness} {dt : Time} {f : Facts}
     (honest : w ∉ s.compromised) : step s (.forge w dt f) = .error .witnessNotCompromised := by
-  sorry
+  simp [step, honest, bind, Except.bind]
 
 theorem advance_ok_iff {s s' : State} {p : Party} {to : Seq} :
     step s (.advance p to) = .ok s' ↔
@@ -1025,14 +1034,19 @@ theorem settle_ok_iff {s s' : State} {p : Party} :
       ∃ c, s.claim = some c ∧ c.openedAt + s.window ≤ s.now + 1 ∧
         s' = { s with now := s.now + 1, claim := none, stakeHeld := 0, suspended := true, settled := some c.rotation,
                       bondHeld := false, payouts := s.payouts ++ [(c.suspender, s.freezeBond + c.bond)] } := by
-  sorry
+  cases p <;> cases hw : s.willing <;> cases hc : s.claim <;>
+    simp [step, State.next, acts, Acts, hw, hc, pure, Except.pure, bind, Except.bind] <;>
+    (try split) <;> simp_all <;> (try constructor) <;> (try intro h) <;> (try (subst h; rfl)) <;>
+    (try (cases h; rfl)) <;> (try omega) <;> (try simp_all)
+  all_goals (exfalso; exact Nat.lt_irrefl _ (Nat.lt_of_lt_of_le ‹_ < _› ‹_ ≤ _›))
 
 theorem settle_refusals {s : State} {p : Party} :
     (¬ Acts s p → step s (.settle p) = .error .unwillingController) ∧
     (Acts s p → s.claim = none → step s (.settle p) = .error .noClaim) ∧
     (∀ c, Acts s p → s.claim = some c → s.now + 1 < c.openedAt + s.window →
       step s (.settle p) = .error .windowOpen) := by
-  sorry
+  refine ⟨fun h => ?_, fun h1 h2 => ?_, fun c h1 h2 h3 => ?_⟩ <;> cases p <;>
+    simp_all [Acts, step, State.next, acts, pure, Except.pure, bind, Except.bind] <;> (try omega) <;> rfl
 
 theorem lift_ok_iff {s s' : State} {p : Party} :
     step s (.lift p) = .ok s' ↔
@@ -1103,12 +1117,15 @@ theorem burn_ok_iff {s s' : State} {p : Party} {a : Attestation} :
     step s (.burn p a) = .ok s' ↔
       Acts s p ∧ (⟨a, p⟩ : Token) ∈ s.tokens ∧
       s' = { s with now := s.now + 1, tokens := s.tokens.erase ⟨a, p⟩ } := by
-  sorry
+  by_cases ht : (⟨a, p⟩ : Token) ∈ s.tokens <;> cases p <;> cases hw : s.willing <;>
+    simp [step, State.next, acts, Acts, hw, ht, pure, Except.pure, bind, Except.bind] <;>
+    (try constructor) <;> (try intro h) <;> (try (subst h; rfl)) <;> (try (cases h; rfl)) <;> simp_all
 
 theorem burn_refusals {s : State} {p : Party} {a : Attestation} :
     (¬ Acts s p → step s (.burn p a) = .error .unwillingController) ∧
     (Acts s p → (⟨a, p⟩ : Token) ∉ s.tokens → step s (.burn p a) = .error .noToken) := by
-  sorry
+  refine ⟨fun h => ?_, fun h1 h2 => ?_⟩ <;> cases p <;>
+    simp_all [Acts, step, State.next, acts, pure, Except.pure, bind, Except.bind]
 
 theorem spend_ok_iff {s s' : State} {c : Consumer} {p : Party} {k : Key} {u : Time}
     {a : Option Attestation} :

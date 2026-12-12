@@ -176,7 +176,8 @@ await asyncFinding('F6', 'a clause re-tied to another theorem and re-pinned is a
       const x = clone(stories); const cl = x.find(s => s.story === st.story).bullets[bi].clauses[ci];
       cl.tie = { ...cl.tie, theorem: other }; cl.id = `${st.story}.${slug(b.label)}-${ci + 1}.${other}`;
       const pin = S.clausesOf ? S.clausesOf(x) : undefined;   // the ledger regenerated: the normal workflow after an edit
-      let problems; try { problems = sg.checkClauses(M, x, ev, pin ? { pin, titles } : undefined); } catch { problems = ['threw']; }
+      const synth = S.synthesizedOf ? S.synthesizedOf(readFileSync(S.GOALS, 'utf8')) : new Set();
+      let problems; try { problems = sg.checkClauses(M, x, ev, pin ? { pin, titles, synth } : undefined); } catch { problems = ['threw']; }
       if (!problems.length) accepted.push(`${st.story}: ${c.tie.theorem} -> ${other}`);
     }
   }

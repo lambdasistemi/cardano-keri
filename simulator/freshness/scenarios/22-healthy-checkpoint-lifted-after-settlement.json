@@ -272,7 +272,15 @@
       "theorem": "lifting_follows_the_rotation",
       "step": 6
      },
-     "note": "lifting follows the rotation and ends the suspension; the lifter re-posts the freeze bond; the suspender keeps the payout"
+     "note": "lifting follows the rotation and ends the suspension; the lifter re-posts the freeze bond"
+    },
+    {
+     "id": "healthy-checkpoint-lifted-after-settlement.money-2.step-6",
+     "text": "the suspender keeps the payout when the suspension is lifted",
+     "tie": {
+      "step": 6,
+      "verdict": "ok"
+     }
     }
    ]
   },

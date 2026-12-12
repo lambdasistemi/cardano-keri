@@ -163,10 +163,9 @@
      "text": "Taking down the only endpoint does not silence the controller",
      "tie": {
       "theorem": "controller_refutes_when_the_endpoint_is_down",
-      "fork": "refute-refused-withheld",
-      "step": 0
+      "step": 2
      },
-     "note": "with the witnesses private and one event served, a hunter's refutation of this claim is refused (withheld) while the controller, with its own witnesses, refutes; the statement is about this controller's refutation, not about every third party"
+     "note": "from this step the witnesses are private and one event is served: a hunter's refutation of this claim is refused (withheld, in the fork that follows) while the controller, with its own witnesses, refutes; the statement is about this controller's refutation, not about every third party"
     }
    ]
   }

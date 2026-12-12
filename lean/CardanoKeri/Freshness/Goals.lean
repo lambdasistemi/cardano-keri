@@ -796,20 +796,30 @@ theorem fresh_refusals {s : State} {c : Consumer} {u : Time} {latest : Attestati
 theorem acceptedBy_ok_iff {ks : KeyState} {rs : List Witness} :
     acceptedBy ks rs = .ok () ↔
       (∀ w ∈ rs, w ∈ ks.witnesses) ∧ rs.Nodup ∧ ks.threshold ≤ rs.length := by
-  sorry
+  unfold acceptedBy
+  simp only [bind, Except.bind, pure, Except.pure]
+  repeat' split
+  all_goals simp_all [List.all_eq_true]
+  all_goals (intro hall; rename_i hex; obtain ⟨w, hw, hn⟩ := hex; exact absurd (hall w hw) (by simp_all))
 
 theorem acceptedBy_refusals {ks : KeyState} {rs : List Witness} :
     ((∃ w ∈ rs, w ∉ ks.witnesses) → acceptedBy ks rs = .error .unlistedReceipt) ∧
     ((∀ w ∈ rs, w ∈ ks.witnesses) → ¬ rs.Nodup → acceptedBy ks rs = .error .duplicateReceipt) ∧
     ((∀ w ∈ rs, w ∈ ks.witnesses) → rs.Nodup → rs.length < ks.threshold →
       acceptedBy ks rs = .error .underReceipted) := by
-  sorry
+  unfold acceptedBy
+  refine ⟨fun h => ?_, fun h1 h2 => ?_, fun h1 h2 h3 => ?_⟩ <;> simp only [bind, Except.bind, pure, Except.pure]
+  all_goals (repeat' split) <;> simp_all [List.all_eq_true] <;> first | rfl | (exact absurd ‹_ ≤ _› (Nat.not_le.mpr ‹_ < _›)) | (exfalso; obtain ⟨w, hw, hn⟩ := h; exact hn (by simp_all))
 
 theorem rotationAcceptedBy_ok_iff {prev new : KeyState} {rs : List Witness} :
     rotationAcceptedBy prev new rs = .ok () ↔
       (∀ w ∈ rs, w ∈ prev.witnesses ∨ w ∈ new.witnesses) ∧ rs.Nodup ∧
       new.threshold ≤ (rs.filter new.witnesses.contains).length := by
-  sorry
+  unfold rotationAcceptedBy
+  simp only [bind, Except.bind, pure, Except.pure]
+  repeat' split
+  all_goals simp_all [List.all_eq_true]
+  all_goals (intro hall; rename_i hex; obtain ⟨w, hw, hn⟩ := hex; exact absurd (hall w hw) (by simp_all))
 
 theorem rotationAcceptedBy_refusals {prev new : KeyState} {rs : List Witness} :
     ((∃ w ∈ rs, w ∉ prev.witnesses ∧ w ∉ new.witnesses) →
@@ -819,7 +829,9 @@ theorem rotationAcceptedBy_refusals {prev new : KeyState} {rs : List Witness} :
     ((∀ w ∈ rs, w ∈ prev.witnesses ∨ w ∈ new.witnesses) → rs.Nodup →
       (rs.filter new.witnesses.contains).length < new.threshold →
       rotationAcceptedBy prev new rs = .error .underReceipted) := by
-  sorry
+  unfold rotationAcceptedBy
+  refine ⟨fun h => ?_, fun h1 h2 => ?_, fun h1 h2 h3 => ?_⟩ <;> simp only [bind, Except.bind, pure, Except.pure]
+  all_goals (repeat' split) <;> simp_all [List.all_eq_true] <;> first | rfl | (exact absurd ‹_ ≤ _› (Nat.not_le.mpr ‹_ < _›)) | (exfalso; obtain ⟨w, hw, hn1, hn2⟩ := h; have := ‹∀ x, x ∈ rs → _› w hw; simp_all)
 
 theorem tick_ok_iff {s s' : State} {d : Time} :
     step s (.tick d) = .ok s' ↔ s' = { s with now := s.now + d } := by
@@ -964,7 +976,10 @@ theorem advance_ok_iff {s s' : State} {p : Party} {to : Seq} :
       obtains s p (to + 1) = true ∧
       s' = { s with now := s.now + 1, checkpoint := to, claim := none, stakeHeld := 0,
                     slashed := s.slashed ++ slashOf p s.claim } := by
-  sorry
+  cases p <;> cases hw : s.willing <;> cases hs : s.suspended <;>
+    simp [step, acts, Acts, hw, hs, pure, Except.pure, bind, Except.bind] <;>
+    (try split) <;> (try split) <;> (try split) <;> simp_all <;> (try constructor) <;> (try intro h) <;>
+    (try (subst h; rfl)) <;> (try (cases h; rfl)) <;> (try simp_all)
 
 theorem advance_refusals {s : State} {p : Party} {to : Seq} :
     (¬ Acts s p → step s (.advance p to) = .error .unwillingController) ∧
@@ -977,7 +992,8 @@ theorem advance_refusals {s : State} {p : Party} {to : Seq} :
     (Acts s p → s.suspended = false → s.checkpoint < to → (stateAt s.kel to).isSome →
       jointlyConfirmed s.kel s.faultBound s.checkpoint to = true → obtains s p (to + 1) = false →
       step s (.advance p to) = .error .withheld) := by
-  sorry
+  refine ⟨fun h => ?_, fun h1 h2 => ?_, fun h1 h2 h3 => ?_, fun h1 h2 h3 h4 h5 => ?_,
+      fun h1 h2 h3 h4 h5 h6 => ?_⟩ <;> cases p <;> simp_all [Acts, step, acts, pure, Except.pure, bind, Except.bind] <;> rfl
 
 theorem suspend_ok_iff {s s' : State} {p : Party} {i : Seq} :
     step s (.suspend p i) = .ok s' ↔
@@ -986,7 +1002,11 @@ theorem suspend_ok_iff {s s' : State} {p : Party} {i : Seq} :
       (∃ ks ks', s.checkpointState = some ks ∧ stateAt s.kel i = some ks' ∧ ks'.key = ks.next) ∧
       obtains s p (i + 1) = true ∧
       s' = { s with now := s.now + 1, claim := some ⟨p, i, s.now + 1, s.bond⟩, stakeHeld := s.bond } := by
-  sorry
+  cases p <;> cases hw : s.willing <;> cases hs : s.suspended <;> cases hc : s.claim <;>
+    cases hn : nextEstablishment s.kel s.checkpoint <;> cases hk : s.checkpointState <;>
+    simp [step, acts, Acts, hw, hs, hc, hn, hk, pure, Except.pure, bind, Except.bind] <;>
+    (try split) <;> (try split) <;> (try split) <;> simp_all <;> (try constructor) <;> (try intro h) <;>
+    (try (subst h; rfl)) <;> (try (cases h; rfl)) <;> (try simp_all)
 
 theorem suspend_refusals {s : State} {p : Party} {i : Seq} :
     (¬ Acts s p → step s (.suspend p i) = .error .unwillingController) ∧
@@ -1007,7 +1027,9 @@ theorem suspend_refusals {s : State} {p : Party} {i : Seq} :
       nextEstablishment s.kel s.checkpoint = some i → s.checkpointState = some ks →
       (stateAt s.kel i).map (·.key) = some ks.next → obtains s p (i + 1) = false →
       step s (.suspend p i) = .error .withheld) := by
-  sorry
+  refine ⟨fun h => ?_, fun h1 h2 => ?_, fun h1 h2 h3 => ?_, fun h1 h2 h3 h4 => ?_,
+      fun h1 h2 h3 h4 h5 => ?_, fun ks h1 h2 h3 h4 h5 h6 => ?_, fun ks h1 h2 h3 h4 h5 h6 h7 => ?_⟩ <;>
+    cases p <;> simp_all [Acts, step, acts, pure, Except.pure, bind, Except.bind] <;> rfl
 
 theorem refute_ok_iff {s s' : State} {p : Party} {i : Seq} :
     step s (.refute p i) = .ok s' ↔

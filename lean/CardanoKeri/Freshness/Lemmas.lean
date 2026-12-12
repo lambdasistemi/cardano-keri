@@ -1775,4 +1775,66 @@ theorem reach_held {s : State} (reach : Reach s) : ∀ h ∈ s.replies,
       rw [step_replies hs (fun _ _ => by simp) (fun _ _ _ => by simp)] at hh
       exact old h hh
 
+
+theorem step_tokens {s s' : State} {a : Action} (h : step s a = .ok s')
+    (hm : ∀ p u rs, a ≠ .mint p u rs) (hb : ∀ p x, a ≠ .burn p x) : s'.tokens = s.tokens := by
+  cases a with
+  | mint p u rs => exact absurd rfl (hm p u rs)
+  | burn p x => exact absurd rfl (hb p x)
+  | _ =>
+    simp only [step, append, bind, Except.bind, pure, Except.pure] at h
+    repeat' split at h
+    all_goals (first | (simp at h; done) | (injection h with h; subst h; rfl) | skip)
+
+/-- The evidence behind a token, as `minted_attestation_witnessed` states it. -/
+def Witnessed (s : State) (t : Token) : Prop :=
+  ∃ ks, stateAt s.kel t.attestation.ee = some ks ∧ ks.key = t.attestation.k ∧
+    ks.next = t.attestation.n ∧
+  ∃ rs : List Reply, rs.length = t.attestation.count ∧ 0 < rs.length ∧
+    (rs.map (·.witness)).Nodup ∧
+    (∀ r ∈ rs, (⟨t.holder, r⟩ : Held) ∈ s.replies ∧ r.witness ∈ ks.witnesses ∧
+      r.facts.s = t.attestation.s ∧ r.facts.d = t.attestation.d ∧
+      r.facts.ee = t.attestation.ee ∧ r.facts.k = t.attestation.k ∧
+      r.facts.n = t.attestation.n ∧ r.facts.b = ks.witnesses ∧ r.facts.bt = ks.threshold ∧
+      t.attestation.attestedAt ≤ r.dt) ∧
+    ∃ r ∈ rs, r.dt = t.attestation.attestedAt
+
+theorem witnessed_step {s s' : State} {a : Action} (h : step s a = .ok s') {t : Token}
+    (W : Witnessed s t) : Witnessed s' t := by
+  obtain ⟨ks, hks, hk, hn, rs, hl, hpos, hnd, hall, hex⟩ := W
+  have g := step_grows h
+  have M := step_mono h
+  exact ⟨ks, g.stateAt hks, hk, hn, rs, hl, hpos, hnd, fun r hr => by
+    obtain ⟨a1, a2⟩ := hall r hr
+    exact ⟨M.replies _ a1, a2⟩, hex⟩
+
+theorem reach_witnessed {s : State} (reach : Reach s) : ∀ t ∈ s.tokens, Witnessed s t := by
+  induction reach with
+  | initial => intro t ht; simp [initial] at ht
+  | @step u v a ru hs ih =>
+    have old : ∀ t ∈ u.tokens, Witnessed v t := fun t ht => witnessed_step hs (ih t ht)
+    intro t ht
+    cases a with
+    | mint p up rs =>
+      obtain ⟨-, -, r, rest, ks, hrs, hheld, hnd, hks, hw, hf, h1, h2, h3, h4, h5, -, rfl⟩ :=
+        Inv.mint_ok_iff.mp hs
+      simp only [List.mem_append, List.mem_singleton] at ht
+      rcases ht with ht | rfl
+      · exact old t ht
+      · subst hrs
+        refine ⟨ks, ?_, h2.symm, h3.symm, r :: rest, rfl, Nat.succ_pos _, hnd, fun x hx => ?_, ?_⟩
+        · show stateAt u.kel r.facts.ee = some ks
+          rw [h1]; exact hks
+        · have hfx := hf x hx
+          exact ⟨hheld x hx, hw x hx, by rw [hfx], by rw [hfx], by rw [hfx], by rw [hfx], by rw [hfx],
+            by rw [hfx, h4], by rw [hfx, h5], oldest_le r rest x hx⟩
+        · obtain ⟨y, hy, hyd⟩ := oldest_mem r rest
+          exact ⟨y, hy, hyd⟩
+    | burn p x =>
+      obtain ⟨-, -, rfl⟩ := Inv.burn_ok_iff.mp hs
+      exact old t (List.mem_of_mem_erase ht)
+    | _ =>
+      rw [step_tokens hs (fun _ _ _ => by simp) (fun _ _ => by simp)] at ht
+      exact old t ht
+
 end CardanoKeri.Freshness

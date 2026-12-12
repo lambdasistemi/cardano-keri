@@ -78,7 +78,7 @@ theorem minted_attestation_witnessed {s : State} (reach : Reach s) {t : Token}
         r.facts.n = t.attestation.n ∧ r.facts.b = ks.witnesses ∧ r.facts.bt = ks.threshold ∧
         t.attestation.attestedAt ≤ r.dt) ∧
       ∃ r ∈ rs, r.dt = t.attestation.attestedAt := by
-  sorry
+  exact reach_witnessed reach t mem
 
 /-- **No reply is dated after the mint's upper bound** (R3).
 Given a mint accepted in a transaction with upper validity bound `u`, then the

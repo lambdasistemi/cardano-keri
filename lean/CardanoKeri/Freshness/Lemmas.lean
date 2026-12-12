@@ -44,4 +44,12 @@ namespace CardanoKeri.Freshness
 @[simp] theorem fresh_next (s : State) (c : Consumer) (u : Time) (a : Option Attestation)
     (l : Attestation → Bool) : fresh s.next c u a l = fresh s c u a l := rfl
 
+theorem acts_ok {s : State} {p : Party} (h : p = .controller → s.willing = true) :
+    acts s p = .ok () := by
+  cases p <;> simp_all [acts, pure, Except.pure]
+
+theorem acts_refused {s : State} {p : Party} (h : ¬ (p = .controller → s.willing = true)) :
+    acts s p = .error .unwillingController := by
+  cases p <;> simp_all [acts]; rfl
+
 end CardanoKeri.Freshness

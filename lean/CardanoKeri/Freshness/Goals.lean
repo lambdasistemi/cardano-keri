@@ -1235,7 +1235,15 @@ theorem spend_ok_iff {s s' : State} {c : Consumer} {p : Party} {k : Key} {u : Ti
       (∃ ks, s.checkpointState = some ks ∧ ks.key = k) ∧
       fresh s c u a (fun _ => true) = .ok () ∧
       s' = { s with now := s.now + 1, accepted := s.accepted ++ [⟨c, .keys p k, s.now + 1, u, s.checkpoint, a⟩] } := by
-  sorry
+  constructor
+  · intro h
+    simp only [step, acts, bind, Except.bind, pure, Except.pure] at h
+    repeat' (split at h)
+    all_goals (first | (simp at h; done) | (injection h with h; subst h; simp_all) | skip)
+  · intro h
+    simp only [step, acts, bind, Except.bind, pure, Except.pure]
+    repeat' split
+    all_goals (first | (simp_all; done) | skip)
 
 theorem spend_refusals {s : State} {c : Consumer} {p : Party} {k : Key} {u : Time}
     {a : Option Attestation} :
@@ -1252,7 +1260,18 @@ theorem spend_refusals {s : State} {c : Consumer} {p : Party} {k : Key} {u : Tim
     (∀ r, s.suspended = false → s.claim = none → s.now + 1 ≤ u → canSign s p k = true →
       (∃ ks, s.checkpointState = some ks ∧ ks.key = k) →
       fresh s c u a (fun _ => true) = .error r → step s (.spend c p k u a) = .error r) := by
-  sorry
+  refine ⟨fun h => ?_, fun h1 h2 => ?_, fun h1 h2 h3 => ?_, fun h1 h2 h3 h4 => ?_,
+    fun h1 h2 h3 h4 h5 => ?_, fun r h1 h2 h3 h4 h5 h6 => ?_⟩
+  · simp [step, h, bind, Except.bind]
+  · simp [step, h1, h2, bind, Except.bind]; rfl
+  · have : ¬ s.now + 1 ≤ u := Nat.not_le.mpr h3
+    simp [step, h1, h2, this, bind, Except.bind]; rfl
+  · simp [step, h1, h2, h3, h4, bind, Except.bind]; rfl
+  · cases hk : s.checkpointState with
+    | none => simp [step, h1, h2, h3, h4, hk, bind, Except.bind]; rfl
+    | some ks => have := h5 ks hk; simp [step, h1, h2, h3, h4, hk, this, bind, Except.bind]; rfl
+  · obtain ⟨ks, hk, hkey⟩ := h5
+    simp [step, h1, h2, h3, h4, hk, hkey, h6, bind, Except.bind, pure, Except.pure]
 
 theorem consume_ok_iff {s s' : State} {c : Consumer} {p : Party} {view : Seq} {q : Query}
     {u : Time} {a : Option Attestation} :
@@ -1293,6 +1312,20 @@ theorem consume_refusals {s : State} {c : Consumer} {p : Party} {view : Seq} {q 
         | .establishment => true
         | .latestEvent => att.namesLatest s.kel view) = .error r →
       step s (.consume c p view q u a) = .error r) := by
-  sorry
+  refine ⟨fun h => ?_, fun h1 h2 => ?_, fun h1 h2 h3 => ?_, fun h1 h2 h3 h4 => ?_,
+    fun h1 h2 h3 h4 h5 => ?_, fun h1 h2 h3 h4 h5 h6 => ?_, fun h1 h2 h3 h4 h5 h6 h7 => ?_,
+    fun h1 h2 h3 h4 h5 h6 h7 h8 => ?_, fun r h1 h2 h3 h4 h5 h6 h7 h8 h9 => ?_⟩
+  · simp [step, acts_refused h, bind, Except.bind]
+  · simp [step, acts_ok h1, h2, bind, Except.bind]
+  · have : ¬ s.now + 1 ≤ u := Nat.not_le.mpr h3
+    simp [step, acts_ok h1, h2, this, bind, Except.bind]; rfl
+  · have : ¬ view < s.kel.length := Nat.not_lt.mpr h4
+    simp [step, acts_ok h1, h2, h3, this, bind, Except.bind]; rfl
+  · have : ¬ s.checkpoint ≤ view := Nat.not_le.mpr h5
+    simp [step, acts_ok h1, h2, h3, h4, this, bind, Except.bind]; rfl
+  · simp [step, acts_ok h1, h2, h3, h4, h5, h6, bind, Except.bind]; rfl
+  · simp [step, acts_ok h1, h2, h3, h4, h5, h6, h7, bind, Except.bind]; rfl
+  · simp [step, acts_ok h1, h2, h3, h4, h5, h6, h7, h8, bind, Except.bind]; rfl
+  · cases hcmp : c.comparison <;> simp_all [step, acts_ok h1, bind, Except.bind, pure, Except.pure]
 
 end CardanoKeri.Freshness

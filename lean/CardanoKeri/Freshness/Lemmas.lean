@@ -810,4 +810,31 @@ theorem Story.reach (st : Story) (reg : st.registered = true) (acc : st.trunkAcc
 
 end Scenarios
 
+/-! ## The claim fields of a step that is not about the claim -/
+
+/-- The actions that read or write the suspension claim and the checkpoint. -/
+def Action.claimy : Action → Bool
+  | .advance .. | .suspend .. | .refute .. | .settle _ | .lift _ => true
+  | _ => false
+
+structure Quiet (s s' : State) : Prop where
+  claim : s'.claim = s.claim
+  stakeHeld : s'.stakeHeld = s.stakeHeld
+  suspended : s'.suspended = s.suspended
+  settled : s'.settled = s.settled
+  checkpoint : s'.checkpoint = s.checkpoint
+  slashed : s'.slashed = s.slashed
+  payouts : s'.payouts = s.payouts
+  faultBound : s'.faultBound = s.faultBound
+  window : s'.window = s.window
+  bond : s'.bond = s.bond
+  willing : s'.willing = s.willing
+
+theorem step_quiet {s s' : State} {a : Action} (h : step s a = .ok s') (q : a.claimy = false) :
+    Quiet s s' := by
+  cases a <;> simp only [Action.claimy, Bool.true_eq_false] at q <;>
+    simp only [step, append, bind, Except.bind, pure, Except.pure] at h <;>
+    (repeat' split at h) <;>
+    (first | (simp at h; done) | (injection h with h; subst h; constructor <;> rfl) | skip)
+
 end CardanoKeri.Freshness

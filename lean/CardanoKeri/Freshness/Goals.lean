@@ -524,7 +524,17 @@ theorem suspension_lifted_only_by_quorum_receipts {s s' : State} (reach : Reach 
     (lifted : s'.suspended = false) :
     ∃ p i, a = .lift p ∧ s.settled = some i ∧ jointAt s.kel s.faultBound i = true ∧
       s'.checkpoint = i := by
-  sorry
+  by_cases hq : a.claimy = false
+  · have := (step_quiet h hq).suspended; simp_all
+  · cases a with
+    | advance p to => exact absurd (Inv.advance_ok_iff.mp h).2.1 (by simp [suspended])
+    | suspend p i => exact absurd (Inv.suspend_ok_iff.mp h).2.1 (by simp [suspended])
+    | refute p i => obtain ⟨-, c, -, -, -, -, rfl⟩ := Inv.refute_ok_iff.mp h; simp_all
+    | settle p => obtain ⟨-, c, -, -, rfl⟩ := Inv.settle_ok_iff.mp h; simp at lifted
+    | lift p =>
+      obtain ⟨-, -, i, hi, hj, -, rfl⟩ := Inv.lift_ok_iff.mp h
+      exact ⟨p, i, rfl, hi, hj, rfl⟩
+    | _ => simp [Action.claimy] at hq
 
 /-- **Late receipts can complete the quorum** (principle XIV: later evidence may
 complete a missing quorum; story `late-receipts-lift-the-suspension`). There
@@ -655,7 +665,17 @@ theorem suspension_only_by_settlement {s s' : State} {a : Action}
     (h : step s a = .ok s') (before : s.suspended = false) (after : s'.suspended = true) :
     ∃ p c, a = .settle p ∧ s.claim = some c ∧ c.openedAt + s.window ≤ s.now + 1 ∧
       s'.settled = some c.rotation := by
-  sorry
+  by_cases hq : a.claimy = false
+  · have := (step_quiet h hq).suspended; simp_all
+  · cases a with
+    | advance p to => obtain ⟨-, -, -, -, -, -, rfl⟩ := Inv.advance_ok_iff.mp h; simp_all
+    | suspend p i => obtain ⟨-, -, -, -, -, -, rfl⟩ := Inv.suspend_ok_iff.mp h; simp_all
+    | refute p i => obtain ⟨-, c, -, -, -, -, rfl⟩ := Inv.refute_ok_iff.mp h; simp_all
+    | settle p =>
+      obtain ⟨-, c, hc, hw, rfl⟩ := Inv.settle_ok_iff.mp h
+      exact ⟨p, c, rfl, hc, hw, rfl⟩
+    | lift p => exact absurd (Inv.lift_ok_iff.mp h).2.1 (by simp [before])
+    | _ => simp [Action.claimy] at hq
 
 /-- **A KEL that cannot proceed is always suspendable** (R12, completeness).
 Given a reachable, unsuspended state with no open claim, when the first
@@ -680,7 +700,11 @@ theorem committed_unfollowable_claim_settles {s : State} (reach : Reach s) {c : 
     (open_ : s.claim = some c) (unjoint : jointAt s.kel s.faultBound c.rotation = false)
     {p : Party} (acting : p = .controller → s.willing = true) :
     ∃ s', Steps s s' ∧ s'.suspended = true ∧ s'.settled = some c.rotation := by
-  sorry
+  have h1 : step s (.tick (c.openedAt + s.window)) = .ok { s with now := s.now + (c.openedAt + s.window) } := rfl
+  refine ⟨_, Steps.tail (.settle p) (Steps.tail _ (.refl s) h1)
+    (Inv.settle_ok_iff.mpr ⟨acting, c, open_, ?_, rfl⟩), rfl, rfl⟩
+  show c.openedAt + s.window ≤ s.now + (c.openedAt + s.window) + 1
+  exact Nat.le_succ_of_le (Nat.le_add_left _ _)
 
 /-- **A claim on a rotation that lacks the quorum cannot be refuted** (R12).
 Given a reachable state with an open claim on a rotation that lacks the
@@ -729,7 +753,11 @@ theorem refuted_claimant_loses_its_stake {s s' : State} {c : Claim} (open_ : s.c
       ∃ to, a = .advance p to) (distinct : p ≠ c.suspender) :
     s'.slashed = s.slashed ++ [⟨c.suspender, p, c.bond⟩] ∧ s'.payouts = s.payouts ∧
       s'.stakeHeld = 0 := by
-  sorry
+  rcases actor with rfl | ⟨to, rfl⟩
+  · obtain ⟨-, c', hc', -, -, -, rfl⟩ := Inv.refute_ok_iff.mp h
+    rw [open_] at hc'; cases hc'; exact ⟨rfl, rfl, rfl⟩
+  · obtain ⟨-, -, -, -, -, -, rfl⟩ := Inv.advance_ok_iff.mp h
+    simp [open_, slashOf]
 
 /-- **Every closing of a claim without a suspension slashes it** (R12). Given
 an open claim, when an accepted step closes it without a suspension, then it
@@ -741,7 +769,19 @@ theorem refuted_suspender_loses_the_bond {s s' : State} {c : Claim} (open_ : s.c
     (alive : s'.suspended = false) :
     ∃ p, (a = .refute p c.rotation ∨ ∃ to, a = .advance p to) ∧
       s'.slashed = s.slashed ++ [⟨c.suspender, p, c.bond⟩] := by
-  sorry
+  by_cases hq : a.claimy = false
+  · have := (step_quiet h hq).claim; rw [this, open_] at closed; cases closed
+  · cases a with
+    | advance p to =>
+      obtain ⟨-, -, -, -, -, -, rfl⟩ := Inv.advance_ok_iff.mp h
+      exact ⟨p, Or.inr ⟨to, rfl⟩, by simp [open_, slashOf]⟩
+    | suspend p i => obtain ⟨-, -, -, -, -, -, rfl⟩ := Inv.suspend_ok_iff.mp h; cases closed
+    | refute p i =>
+      obtain ⟨-, c', hc', hi, -, -, rfl⟩ := Inv.refute_ok_iff.mp h
+      rw [open_] at hc'; cases hc'; subst hi; exact ⟨p, Or.inl rfl, rfl⟩
+    | settle p => obtain ⟨_, c1, _, _, rfl⟩ := Inv.settle_ok_iff.mp h; simp at alive
+    | lift p => obtain ⟨_, _, i1, _, _, _, rfl⟩ := Inv.lift_ok_iff.mp h; simp [open_] at closed
+    | _ => simp [Action.claimy] at hq
 
 /-- **A willing controller can always refute a false claim** (R14). Given a
 reachable state of a willing controller with an open claim on a jointly

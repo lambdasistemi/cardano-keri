@@ -1,16 +1,8 @@
 # AID cryptographic model
 
-!!! note "What ships, and the accepted design"
-    Unless a paragraph below is marked as the accepted design, it describes the version 1 programs published on preprod, whose validators are no longer in the source tree. In the accepted design an
-    identity is **active** until it is convicted: there is no owner exit, no
-    parking and no revival. A duplicity proof, revealed under a commitment opened beforehand, enters pending custody; its
-    associated Registry fold makes it **convicted** (terminal); there is no
-    withdraw; a `deposit` rotation is the
-    unfreeze; and the **poison**, the owner's own lock on the checkpoint,
-    lasts one epoch and is cleared by rotation. Play the
-    [checkpoint simulation](../simulator/index.html).
-    What was deployed is the V1 checkpoint with role addresses.
-
+!!! note "History"
+    This page is a record of an earlier design or deployment, kept as it was written.
+    It does not describe what cardano-keri 0.7.0 does: see [What 0.7.0 does](../what-it-does.md).
 
 A **KERI AID** is an Autonomic Identifier from the Key Event Receipt
 Infrastructure. Standard transferable AIDs use an E-code BLAKE3 digest of

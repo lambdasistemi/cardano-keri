@@ -1,5 +1,9 @@
 # Preprod V1 baseline: keripy and ckeri
 
+!!! note "History"
+    This page is a record of an earlier design or deployment, kept as it was written.
+    It does not describe what cardano-keri 0.7.0 does: see [What 0.7.0 does](../what-it-does.md).
+
 > The historical V1 command this recording shows, `ckeri register`, was removed in #622 (and `ckeri close` before it); `ckeri manifest verify` and `ckeri status` remain, although `manifest verify` now verifies the V1 release only at its historical checkout. The cast and the transcripts stay as the record, and a registry registration is `ckeri registry register`.
 
 For a registry-backed registration with the current CLI, use the [private-chain guide](../user/registry-journey.md).
@@ -64,7 +68,7 @@ The three block confirmations were independently queried from the preprod transa
 | 4–7 min | `ckeri register` and status. | Do the confirmed registration and active checkpoint name the same AID and output? |
 | 7–10 min | Close package and keripy signature. | Does the signed preimage bind the checkpoint and refund? |
 | 10–13 min | `ckeri close` and status. | Has the exact active checkpoint ended? |
-| 13–15 min | Open the D-04 play. | Which Singular registry proof and duplicate refusal are still missing? |
+| 13–15 min | Open the registration play play. | Which Singular registry proof and duplicate refusal are still missing? |
 
 ## Replay prerequisites
 

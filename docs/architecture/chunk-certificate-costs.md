@@ -1,9 +1,25 @@
 # Costs of events over 1,024 bytes
 
 An event over 1,024 bytes is hashed in chunks bound by certificates
-([Registration's premint fact token](observer-architecture.md#events-over-1024-bytes-chunk-certificates)),
+([Events over 1,024 bytes](../what-it-does.md#events-over-1024-bytes)),
 and every layer refuses an event above **2,048 bytes**. This page gives what each step costs against the limits in force:
 17.5 M memory, 10 G steps and 16,384 bytes per transaction.
+
+```mermaid
+sequenceDiagram
+    participant B as Booker
+    participant C as Chunk certificate policy
+    participant P as Hash proof policy
+    participant A as Application
+    participant F as Folder
+    B->>C: Chunk 0: compute its value, mint its certificate
+    B->>C: Chunk 1: compute its value, mint its certificate
+    B->>P: Premint: cut the event, check each value against its certificate, mint the proof token
+    B->>A: Booking: verify signatures and receipts, burn the proof token
+    F->>A: Fold: deliver the checkpoint
+```
+
+The rows below follow this order: a certificate per chunk, the premint that reads the certificates by reference, the booking and the fold. The preprod runs used the scripts of the registry design before 0.7.0; the chunk certificate and premint steps are the same in 0.7.0.
 
 ## Measured on the validators
 

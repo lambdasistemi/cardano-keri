@@ -1,17 +1,8 @@
 # vLEI Bridge: Legal Entity Identity on Cardano
 
-!!! note "What was deployed, and the accepted design"
-    Unless a paragraph below is marked as preprod or `main` today, it
-    describes the accepted design (D-036 to D-040). In that design an
-    identity is **active** until it is convicted: there is no owner exit, no
-    parking and no revival. A duplicity proof, revealed under a commitment opened beforehand, enters pending custody; its
-    associated Registry fold makes it **convicted** (terminal); there is no
-    withdraw; a `deposit` rotation is the
-    unfreeze; and the **poison**, the owner's own lock on the checkpoint,
-    lasts one epoch and is cleared by rotation. Play the
-    [checkpoint simulation](../simulator/index.html).
-    What was deployed is the V1 checkpoint with role addresses; the use cases below that cite it say so locally.
-
+!!! info "Plan"
+    This page describes work that cardano-keri 0.7.0 does not do. It is a plan,
+    not a description of the released system: see [What 0.7.0 does](../what-it-does.md).
 
 ## What is vLEI?
 
@@ -21,12 +12,12 @@ The [verifiable Legal Entity Identifier (vLEI)](https://www.gleif.org/en/organiz
 
 GLEIF defines a strict credential-authority chain:
 
-```
-GLEIF Root AID
-  └─ Qualified vLEI Issuer (QVI)
-       └─ Legal Entity (LE)
-            ├─ Official Organizational Role (OOR)
-            └─ Engagement Context Role (ECR)
+```mermaid
+flowchart TD
+    G[GLEIF Root AID] -->|issues the QVI credential| Q[Qualified vLEI Issuer]
+    Q -->|issues the LE credential| L[Legal Entity]
+    Q -->|issues on behalf of the LE| O[Official Organizational Role]
+    L -->|issues| E[Engagement Context Role]
 ```
 
 | Level | Issued by | Covers |
@@ -154,15 +145,15 @@ A verifier checks: (a) the ACDC self-cert via KERI KEL replay; (b) the on-chain 
 
 Status is milestone-based — see the [Roadmap](../roadmap.md). Nothing below is
 shipped runtime infrastructure yet (see the
-[shipped on `main` today](../index.md#shipped-on-main-today)); "designed" means
+[shipped on `main` today](../what-it-does.md)); "designed" means
 the cryptographic path exists and the work is scheduled.
 
 | Capability | Status |
 |---|---|
 | Seq-0 binding verifiable from KEL | Native: the datum stores the KEL `n` digests byte-for-byte; genesis `blake3(icp) == cesr_aid` is verified trustlessly by the hash-proof minter for events up to one blake3 chunk (1024 B — covers the full V1 target population; only GLEIF-Root-scale 6+-key boards exceed it) |
 | Full on-chain AID self-cert | E-native: hash-proof minter at genesis (spike #88 lane-packed core, ≤1024 B single-tx); rotations pay one single-block blake3 per revealing key (measured 3.6% cpu / 4.5% mem); plain authorizations verify raw keys — zero hashing |
-| Value-write authorization | Dual-root cage landed on devnet; lifecycle completes in M1 |
-| [Hunter](super-watcher.md) (cross-plane relayer / evidence submitter) | A witnessed checkpoint cannot advance without threshold receipts (no signature-only timeout fallback). Designed duties under the accepted design: land witnessed rotations (the premium, the fee the pool pays to the payee the submitter names, is paid only while the pool covers it), freeze when the owner’s pool of advance funds is short, and land a poison the owner’s current key quorum authorized; a convictor with a commitment opened beforehand convicts on a proven duplicity, and the conviction deposit is paid to that commitment’s payee; police R-TEL; M5 tooling |
+| Value-write authorization | Dual-root cage landed on devnet; lifecycle completes in the first milestone |
+| [Hunter](super-watcher.md) (cross-plane relayer / evidence submitter) | A witnessed checkpoint cannot advance without threshold receipts (no signature-only timeout fallback). Designed duties under the accepted design: land witnessed rotations (the premium, the fee the pool pays to the payee the submitter names, is paid only while the pool covers it), freeze when the owner’s pool of advance funds is short, and land a poison the owner’s current key quorum authorized; a convictor with a commitment opened beforehand convicts on a proven duplicity, and the conviction deposit is paid to that commitment’s payee; police R-TEL; the fifth milestone tooling |
 | Cardano-only vLEI resolution | Unblocked by the E-native pivot: existing GLEIF/QVI credentials and AIDs are consumed as-is; large-event genesis (6+-key boards) waits for the chunk-token extension or a native `blake3` builtin CIP |
 
 ---

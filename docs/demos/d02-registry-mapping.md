@@ -1,5 +1,9 @@
 # Map the Singular registry to Cardano KERI
 
+!!! info "Plan"
+    This page describes work that cardano-keri 0.7.0 does not do. It is a plan,
+    not a description of the released system: see [What 0.7.0 does](../what-it-does.md).
+
 Compare the [upstream conformance inventory](https://lambdasistemi.github.io/singular/docs/consumer-conformance/) with the [KERI integration and dependency revision](../design/registry-as-mpfs.md).
 
 As a KERI integrator, I need to see which layer admits an identity, keeps its

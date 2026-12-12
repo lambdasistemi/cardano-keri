@@ -60,13 +60,13 @@ than paid here.
 
 ## The name of the design
 
-Issues, pull requests and the wiki from September 2026 call the design *the
-M1 return*: the return, inside the first milestone, from an abandoned
-enforcement economy to a checkpoint that only projects key state. The name
-tells a newcomer nothing, so reader-facing pages say **the accepted design**
-instead, and the [home page](../index.md#how-to-read-these-pages) and the
-[roadmap](../roadmap.md) each carry one sentence explaining the old name so
-that the older record stays readable.
+Issues, pull requests and the wiki from September 2026 name the design after
+the first milestone's code followed by the word *return*: the return, inside the
+first milestone, from an abandoned enforcement economy to a checkpoint that only
+projects key state. That name tells a newcomer nothing, so reader-facing pages
+say **the accepted design**, or **the model** where they mean the Lean model,
+and [What 0.7.0 does](../what-it-does.md) says which part of it the release
+implements.
 
 ## Where else the words are fixed
 

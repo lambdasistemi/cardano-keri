@@ -1,5 +1,9 @@
 # The hunter: relayer, evidence submitter, and paid maintainer
 
+!!! info "Plan"
+    This page describes work that cardano-keri 0.7.0 does not do. It is a plan,
+    not a description of the released system: see [What 0.7.0 does](../what-it-does.md).
+
 A **hunter** is an off-chain service that watches KERI and Cardano and lands
 the transactions that keep an identity's checkpoint current. It is a role any
 party may perform, not a trusted oracle or an identity administrator. In
@@ -7,14 +11,6 @@ KERI's vocabulary it is a
 [watcher](https://trustoverip.github.io/kswg-keri-specification/#indirect-exchange-via-witnesses-and-watchers) that also submits. Earlier
 pages called this role the *super watcher*; the accepted design gives it a wage and a
 name.
-
-!!! abstract "Where this page stands"
-    The cross-plane problem, the evidence rules for advance, and what the role is *not* are those of the earlier deployed design (version 1) — its advance transactions settled on preprod. The
-    hunter's economics (the premium paid for landing a rotation, the freeze,
-    the conviction payout) are the
-    **accepted design**, proved in the Lean and playable in the checkpoint
-    simulator. No hunter daemon is shipped; it is epic
-    [#325](https://github.com/lambdasistemi/cardano-keri/issues/325).
 
 ## The cross-plane problem
 
@@ -122,7 +118,7 @@ The hunter must collect:
 
 The advance observer reconstructs and validates the transition. The hunter
 cannot choose alternate keys, and the sequence number only ever
-moves forward — the checkpoint cannot roll back (ruling D-022).
+moves forward — the checkpoint cannot roll back.
 
 !!! warning "One unsettled question inside advance"
     For a rotation that cuts or adds witnesses, the version 1 validator counted receipts against the **new** witness set and the **new** `toad`. Whether

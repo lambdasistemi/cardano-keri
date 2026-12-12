@@ -1,12 +1,11 @@
 # Plan: bring the watcher and incentive design into Lean
 
+!!! note "History"
+    This page is a record of an earlier design or deployment, kept as it was written.
+    It does not describe what cardano-keri 0.7.0 does: see [What 0.7.0 does](../what-it-does.md).
+
 For current model behavior and its premises, see [Follow one identity](../architecture/follow-one-identity.md).
 
-!!! note "Superseded lifecycle"
-    This dated record describes parking, revival and the owner's close as they
-    stood when it was written. The accepted design has since removed them:
-    there is no owner exit, and a checkpoint is alive until it is convicted
-    ([#493](https://github.com/lambdasistemi/cardano-keri/issues/493)). The
   text below is kept as written, and it also uses other earlier wording, for example that a hunter is paid for landing rotations or for a freeze, a dormant leaf that can be convicted and a reap; the accepted payee is the one the submitter names (`lean/CardanoKeri/Checkpoint.lean`).
 
 

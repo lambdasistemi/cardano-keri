@@ -10,9 +10,9 @@ Both things put KERI data on Cardano. They answer different questions, and only
 one of them needs a blockchain at all.
 
 !!! abstract "Where this page stands"
-    The comparison with anchoring is about **what ships on `main` today**: the
-    validators verify KERI cryptography now. The list of what a checkpoint
-    buys under **leg 1** describes the [accepted design](index.md#the-accepted-design)
+    The comparison with anchoring is about what cardano-keri 0.7.0 does: its
+    validators verify KERI cryptography ([What 0.7.0 does](what-it-does.md)). The list of what a checkpoint
+    buys under **leg 1** describes the [accepted design](architecture/follow-one-identity.md)
     — the Lean machine proved in September 2026 — and says so item by item.
 
 ## What rooting does
@@ -81,7 +81,7 @@ anyone else may.
 
 ### What that is worth, item by item
 
-Each line below is a property of the [accepted design](index.md#the-accepted-design),
+Each line below is a property of the [accepted design](architecture/follow-one-identity.md),
 proved in `lean/CardanoKeri/Checkpoint.lean`. None of them is shipped on
 `main` yet; the epics that build them are on the [roadmap](roadmap.md).
 
@@ -125,7 +125,7 @@ proved in `lean/CardanoKeri/Checkpoint.lean`. None of them is shipped on
     registry. Adversarial vetting found that such an oracle could **censor**
     rotations and freezes, and that colluding with a stolen key could keep that
     key economically live — *"'cannot forge' holds; 'cannot keep alive' does
-    not"* ([finding F7](vetting/canonical-model-findings.md)).
+    not"* (from the July 2026 review).
 
     That shared-registry model is retired, and the accepted design keeps it retired
     for a structural reason rather than an economic one: the checkpoint carries
@@ -190,7 +190,7 @@ which remain:
   until that rotation and no longer.
 - **The tip never moves backward.** The checkpoint cannot roll back, so KERI's
   superseding-recovery rule is not projected in the one scenario that would
-  need it. Stated as a limit, not hidden (ruling D-022).
+  need it. Stated as a limit, not hidden.
 - **Settlement evidence is not mainnet.** "Settled" means a transaction reached
   a development network running production transaction limits, or preprod.
   Neither is a mainnet deployment or a production service-level commitment. The

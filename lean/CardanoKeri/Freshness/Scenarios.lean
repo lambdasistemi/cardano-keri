@@ -202,6 +202,20 @@ def lateRefutation : Story := { staleKeyBase with
   trunk := staleKeyPrefix ++ [.suspend .attacker 1, .tick 10, .refute .hunter 1]
   forks := [(.settle .hunter, .noClaim)] }
 
+/-- A willing controller with private witnesses, witness 3 receipting the
+inception late: it mints from the replies of 1 and 3 it holds. A list naming
+witness 2, whose reply it does not hold, is refused: a mint counts only the
+replies it receives, held before it (R3, R4). -/
+def heldFacts : Facts := ⟨0, 100, 0, 10, 11, roster3, 2⟩
+def mintHeld : Story := { staleKeyBase with
+  name := "mint-counts-only-held-replies"
+  receipts := [1, 2]
+  willing := true
+  witnessesPublic := false
+  trunk := [.query .controller 1, .receipt 0 [3], .query .controller 3,
+    .mint .controller 4 [⟨1, 1, heldFacts⟩, ⟨3, 3, heldFacts⟩]]
+  forks := [(.mint .controller 5 [⟨1, 1, heldFacts⟩, ⟨2, 5, heldFacts⟩], .replyNotHeld)] }
+
 /-- An attacker claims a suspension of a healthy checkpoint, hiding the
 outgoing-quorum receipts; a hunter presents them and the claim never settles
 (R19). -/
@@ -444,14 +458,14 @@ def all : List Story :=
    replacedRosterClaimed, replacedRosterSuspended, healthyClaimOpen, healthyClaimRefuted,
    healthyClaimAdvanced, endpointDown, endpointDownControllerRefutes, healthyLifted,
    healthyClaimUnrefuted, lateRefutation, forgedRoster, handover, lateReceiptsLift,
-   forgedSuspension,
+   forgedSuspension, mintHeld,
    reuse, advanced, missedRevocation, starvedDelegation, starvedBeforeAdvance, privateAuthority,
    privateTurnsPublic]
 
 #guard all.all Story.registered
 #guard all.all Story.trunkAccepted
 #guard all.all Story.forksHold
-#guard all.length = 27
+#guard all.length = 28
 
 /-! Controls: the checks return `false` on a wrong expectation. -/
 #guard !({ staleKey with forks := [(Action.spend strict .attacker 10 7 none, .tooOld)] }).forksHold

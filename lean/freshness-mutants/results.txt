@@ -1,5 +1,5 @@
-# freshness mutation run 2026-12-12T15:20:42Z machine sha256 da89dd2e70a28956
-MODEL probes=70 false=0
+# freshness mutation run 2026-12-12T15:51:36Z machine sha256 da89dd2e70a28956
+MODEL probes=71 false=0
 forge-any KILLED expected=[pForge] false=[pForge]
 query-whole-log KILLED expected=[pQueryLag] false=[pQueryLag pReplacedAccept]
 mint-unlisted KILLED expected=[pMintUnlisted] false=[pMintUnlisted]
@@ -26,7 +26,7 @@ obtains-ignores-served KILLED expected=[pServed] false=[pServed]
 query-ignores-privacy KILLED expected=[pPrivateQuery] false=[pPrivateQuery]
 query-refuses-third KILLED expected=[pPublicQuery] false=[pQueryLag pPublicQuery pReplacedAccept]
 acts-ignores-willing KILLED expected=[pUnwillingQuery] false=[pUnwillingQuery]
-query-controller-needs-public KILLED expected=[pOwnWitnesses] false=[pOwnWitnesses]
+query-controller-needs-public KILLED expected=[pOwnWitnesses] false=[pOwnWitnesses pMintHeld]
 obtains-controller-needs-public KILLED expected=[pControllerRefutes] false=[pControllerRefutes]
 publicity-unlogged KILLED expected=[pLogged] false=[pLogged]
 append-no-seen KILLED expected=[pReceive] false=[pReceive]
@@ -89,3 +89,4 @@ receipt-ignores-duplicate KILLED expected=[pDupReceipt] false=[pDupReceipt]
 serve-ignores-bound KILLED expected=[pServe] false=[pServe]
 leak-any KILLED expected=[pLeak] false=[pLeak]
 burn-any KILLED expected=[pBurn] false=[pBurn]
+mint-ignores-held KILLED expected=[pMintHeld] false=[pMintHeld]

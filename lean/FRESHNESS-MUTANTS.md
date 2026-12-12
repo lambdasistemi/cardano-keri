@@ -54,7 +54,7 @@ build time (`#guard`).
 | `unwilling_controller_queries_nothing` | R7 | universal | `delegation-refused-before-the-advance` | `acts-ignores-willing` |
 | `fresh_acceptance_needs_a_token` | R3, R7 | step | `private-witnesses-unbounded-drag` | `fresh-not-minted` |
 | `private_witnesses_drag_without_bound` | R7 | existential | `private-witnesses-unbounded-drag` | `obtains-ignores-served` (with private witnesses a third party then reads nothing) |
-| `willing_controller_attests_privately` | R4 | progress | `one-attestation-two-maximum-ages` | `query-controller-needs-public` |
+| `willing_controller_attests_privately` | R4 | progress | `one-attestation-two-maximum-ages`, `mint-counts-only-held-replies` | `query-controller-needs-public`, `mint-ignores-held` |
 | `current_roster_has_enough_up_to_date` | R4, R10 | invariant | `one-attestation-two-maximum-ages` | `append-no-seen` |
 
 ## The suspension
@@ -120,7 +120,7 @@ of the equivalence share) falsifies the `*_ok_iff`.
 | `refute` | `refute_ok_iff` | `refute_refusals`: `unwillingController`, `noClaim`, `notClaimedRotation`, `notJointlyConfirmed`, `withheld` | `refute-ignores-name`, `refute-ignores-joint`, `refute-stays`, `refute-keeps-claim`, `refute-deadline`, `refute-name-swapped` |
 | `settle` | `settle_ok_iff` | `settle_refusals`: `unwillingController`, `noClaim`, `windowOpen` | `settle-ignores-window`, `settle-stake-only`, `settle-refuses`, `settle-window-swapped`, `settle-refuses-joint` |
 | `lift` | `lift_ok_iff` | `lift_refusals`: `unwillingController`, `notSuspended` (not suspended, then no settled rotation), `notJointlyConfirmed`, `withheld` | `lift-swapped`, `lift-ignores-joint`, `lift-no-repost`, `lift-refuses` |
-| `mint` | `mint_ok_iff` | `mint_refusals`: `unwillingController`, `expiredValidity`, `noReplies`, `replyNotHeld`, `duplicateWitness`, `notCheckpointState`, `unlistedWitness`, `disagreeingReplies`, `notCheckpointState`, `futureDated` | `mint-unlisted`, `mint-roster`, `mint-threshold`, `mint-future`, `mint-dup`, `mint-future-swapped` |
+| `mint` | `mint_ok_iff` | `mint_refusals`: `unwillingController`, `expiredValidity`, `noReplies`, `replyNotHeld`, `duplicateWitness`, `notCheckpointState`, `unlistedWitness`, `disagreeingReplies`, `notCheckpointState`, `futureDated` | `mint-unlisted`, `mint-roster`, `mint-threshold`, `mint-future`, `mint-dup`, `mint-future-swapped`, `mint-ignores-held` |
 | `burn` | `burn_ok_iff` | `burn_refusals`: `unwillingController`, `noToken` | `burn-swapped`, `burn-any` |
 | `spend` | `spend_ok_iff` | `spend_refusals`: `suspendedCheckpoint`, `keysRetired`, `expiredValidity`, `cannotSign`, `notCheckpointKey`, then `fresh` | `spend-ignores-suspension`, `spend-ignores-claim`, `sign-unwilling`, `spend-erases`, `spend-claim-swapped`, `spend-requires-current`, `spend-refuses-tokens` |
 | `consume` | `consume_ok_iff` | `consume_refusals`: `unwillingController`, `suspendedCheckpoint`, `expiredValidity`, `beyondLog`, `beforeCheckpoint`, `signedByLaterKeys`, `withheld`, `notAnchored`, then `fresh` | `consume-ignores-suspension`, `consume-not-anchored`, `consume-later-keys`, `consume-erases`, `consume-later-swapped` |

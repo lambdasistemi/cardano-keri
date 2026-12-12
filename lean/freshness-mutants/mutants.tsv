@@ -88,3 +88,4 @@ receipt-ignores-duplicate	    unless ws.Nodup && ws.all (fun w => !e.receiptors.
 serve-ignores-bound	    unless upTo ≤ s.kel.length do throw .servedBeyondLog\n	EMPTY	pServe
 leak-any	    unless s.kel.any (fun e => (e.keyState?.map (·.key)) == some key) do throw .keyNotInLog\n	EMPTY	pLeak
 burn-any	    unless s.tokens.contains ⟨a, p⟩ do throw .noToken\n	EMPTY	pBurn
+mint-ignores-held	    unless rs.all (fun x => s.replies.contains ⟨p, x⟩) do throw .replyNotHeld\n	EMPTY	pMintHeld

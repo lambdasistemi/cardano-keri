@@ -241,6 +241,7 @@ def pStake : Bool := after base (healthy ++ [.suspend .attacker 1]) (·.stakeHel
 /-- `followable_checkpoint_suspended_without_a_refuter`. -/
 def pFollowableClaim : Bool := ok base healthy (.suspend .attacker 1)
 /-- `willing_controller_refutes`, `controller_refutes_when_the_endpoint_is_down`. -/
+def mineFacts : Facts := ⟨0, 200, 0, 20, 21, roster3, 2⟩
 def minePublic : State := initial 200 ⟨20, 21, roster3, 2⟩ roster3 0 10 5 50 true true
 def pControllerRefutes : Bool :=
   ok minePublic [.rotate 201 22 roster3 2 roster3, .suspend .attacker 1, .setPublic false]
@@ -271,6 +272,10 @@ def pAdvancedNeverSettles : Bool :=
 def pClaimOpen : Bool := err base (healthy ++ [.suspend .attacker 1]) (.suspend .hunter 1) .claimOpen
 /-- `acceptedBy_ok_iff`, `interact_ok_iff`: an interaction below threshold is refused. -/
 def pUnderInteract : Bool := err base [] (.interact 101 [] [1]) .underReceipted
+
+/-- `willing_controller_attests_privately`, `mint_refusals`: a mint counts only replies held before it. -/
+def pMintHeld : Bool :=
+  err mine [.query .controller 1] (.mint .controller 50 [⟨1, 1, mineFacts⟩, ⟨2, 2, mineFacts⟩]) .replyNotHeld
 
 /-! ## Total actions and named refusals -/
 
@@ -319,7 +324,7 @@ def all : List (String × Bool) := [
   ("pPayout", pPayout), ("pStake", pStake), ("pFollowableClaim", pFollowableClaim),
   ("pControllerRefutes", pControllerRefutes), ("pRefutedNeverSettles", pRefutedNeverSettles), ("pReplacedAccept", pReplacedAccept),
   ("pSettleHealthy", pSettleHealthy), ("pAdvancedNeverSettles", pAdvancedNeverSettles),
-  ("pClaimOpen", pClaimOpen), ("pUnderInteract", pUnderInteract), ("pFollowing", pFollowing), ("pTick", pTick), ("pSetPublic", pSetPublic),
+  ("pClaimOpen", pClaimOpen), ("pMintHeld", pMintHeld), ("pUnderInteract", pUnderInteract), ("pFollowing", pFollowing), ("pTick", pTick), ("pSetPublic", pSetPublic),
   ("pCompromise", pCompromise), ("pSaid", pSaid), ("pUnder", pUnder), ("pUnlisted", pUnlisted),
   ("pDupReceipt", pDupReceipt), ("pServe", pServe), ("pLeak", pLeak), ("pBurn", pBurn),
   ("pNotSuspended", pNotSuspended), ("pNoAttestation", pNoAttestation)]

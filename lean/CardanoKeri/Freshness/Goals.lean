@@ -408,27 +408,31 @@ theorem private_witnesses_drag_without_bound (D : Time) :
       ∀ t, e.madeAt ≤ t → t ≤ acc.time → publicAt s t = false := by
   sorry
 
-/-- **A willing controller attests with private witnesses** (R4; story
-`one-attestation-two-maximum-ages`).
+/-- **A willing controller attests with private witnesses** (R4; stories
+`one-attestation-two-maximum-ages`, `mint-counts-only-held-replies`).
 Given a reachable state of a willing controller whose checkpoint holds the
-log's latest establishment event, then, without any change of publicity or
-checkpoint, and without any publicity change on the way, it can reach a state
-holding a token that names the checkpoint,
-counts every distinct witness of the current key state that has the whole
-log, and is dated at the first reply; the token certifies exactly the
-attestation computed from the controller's replies of those witnesses, in that
-order (the evidence certified is the evidence counted). -/
+log's latest establishment event, then it can reach, with no publicity change
+and no advance on the way, a mint step by the controller whose supplied reply
+list comes from exactly the distinct witnesses of the current key state that
+have the whole log, in that order. The mint is accepted; its replies were held
+by the controller before it, all report the checkpoint's establishment event
+with the same facts, the first is dated at the controller's first step, and
+the token it adds is the attestation computed from that very list. The
+evidence certified is the evidence counted: the list is the one the mint
+received, not a list obtained afterwards. -/
 theorem willing_controller_attests_privately {s : State} (reach : Reach s)
     (willing : s.willing = true)
     (current : (latestEstablishment s.kel).map (·.1) = some s.checkpoint)
     (nonempty : upToDate s ≠ []) :
-    ∃ s', Steps s s' ∧ s'.witnessesPublic = s.witnessesPublic ∧ s'.publicity = s.publicity ∧
-      s'.checkpoint = s.checkpoint ∧
-      ∃ t ∈ s'.tokens, t.holder = .controller ∧ t.attestation.ee = s.checkpoint ∧
-        t.attestation.count = (upToDate s).length ∧ t.attestation.attestedAt = s.now + 1 ∧
-        ∃ r rest, (r :: rest).map (·.witness) = upToDate s ∧
-          t.attestation = attestationOf r rest ∧
-          ∀ x ∈ r :: rest, (⟨.controller, x⟩ : Held) ∈ s'.replies ∧ x.facts = r.facts := by
+    ∃ sm s' u r rest, Steps s sm ∧ step sm (.mint .controller u (r :: rest)) = .ok s' ∧
+      sm.witnessesPublic = s.witnessesPublic ∧ sm.publicity = s.publicity ∧
+      sm.checkpoint = s.checkpoint ∧
+      (r :: rest).map (·.witness) = upToDate s ∧
+      (∀ x ∈ r :: rest, (⟨.controller, x⟩ : Held) ∈ sm.replies ∧ x.facts = r.facts) ∧
+      r.facts.ee = s.checkpoint ∧ r.dt = s.now + 1 ∧
+      s'.tokens = sm.tokens ++ [⟨attestationOf r rest, .controller⟩] ∧
+      (attestationOf r rest).count = (upToDate s).length ∧
+      (attestationOf r rest).attestedAt = s.now + 1 := by
   sorry
 
 /-- **The witnesses that receipted the latest event have the whole log**

@@ -2,7 +2,7 @@
 
 The model is `lean/CardanoKeri/Freshness/Machine.lean`, the theorems are in
 `Goals.lean`, the stories in `Scenarios.lean` (library `CardanoKeriFreshness`,
-`lake build CardanoKeriFreshness`). Rulings R1–R13 are quoted in
+`lake build CardanoKeriFreshness`). Rulings R1–R14 are quoted in
 [the design page](../docs/design/checkpoint-freshness.md).
 
 Status of every theorem: **STATED** (proof `sorry`). The mutant column names
@@ -59,6 +59,8 @@ witness).
 | `live_refuter_saves_a_followable_checkpoint` | R12 | universal | `healthy-checkpoint-claim-refuted` | `refute` without the `windowClosed` guard reversed (refusing inside the window) |
 | `refuted_convictor_loses_the_bond` | R12 | step | `healthy-checkpoint-claim-refuted`, `healthy-checkpoint-claim-refuted-by-advance` | `advance` clearing a claim without slashing |
 | `healthy_claim_refuted_and_slashed` | R12 | existential | `healthy-checkpoint-claim-refuted` | `slashOf` paying the convictor |
+| `willing_controller_refutes` | R14, R4 | universal | `endpoint-down-controller-refutes` | `obtains` for the controller requiring public witnesses |
+| `controller_refutes_when_the_endpoint_is_down` | R14 | existential | `endpoint-down-no-hunter-refutes`, `endpoint-down-controller-refutes` | `refute` refusing the controller |
 | `unfollowable_rotation_ends_in_conviction` | R11, R12, XIV | existential | `rotation-replaces-the-roster`, `rotation-replaces-the-roster-convicted` | `advance` without the `notJointlyConfirmed` guard |
 | `followable_checkpoint_dies_without_a_refuter` | R12 | existential | `healthy-checkpoint-dies-without-a-refuter` | `claimSuperseded` refusing a jointly confirmed rotation |
 | `fresh_ok_iff`, `acceptedBy_ok_iff` and the seventeen action `*_ok_iff` | all | inversion | every story | removing any one guard of the action |
@@ -90,8 +92,9 @@ witness).
 
 ## Open
 
-- The bond's size and the window's length are parameters of the registry's
-  creation; neither is ruled.
+- The bond's size and the window's length are security parameters of the
+  registry's creation (R14: large and long enough that a false claim is
+  unbearably expensive); their values are not ruled.
 - The return of an unrefuted claim's bond and the settlement of the
   checkpoint's deposit at a superseded conviction are not ruled, nor how this
   conviction relates to the duplicity conviction of `CardanoKeri.Checkpoint`.

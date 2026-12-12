@@ -529,6 +529,30 @@ theorem refuted_convictor_loses_the_bond {s s' : State} {c : Claim} (open_ : s.c
       s'.slashed = s.slashed ++ [⟨c.convictor, p, c.bond⟩] := by
   sorry
 
+/-- **A willing controller can always refute a false claim** (R14). Given a
+reachable state of a willing controller with an open claim on a jointly
+confirmed rotation, within the window, then the controller's refutation is
+accepted whatever the witnesses' publicity and pays it the claimant's bond. -/
+theorem willing_controller_refutes {s : State} (reach : Reach s) (willing : s.willing = true)
+    {c : Claim} (open_ : s.claim = some c) (joint : jointAt s.kel s.faultBound c.rotation = true)
+    (inWindow : s.now < c.openedAt + s.window) :
+    ∃ s', step s (.refute .controller) = .ok s' ∧ s'.convicted = false ∧
+      s'.slashed = s.slashed ++ [⟨c.convictor, .controller, c.bond⟩] := by
+  sorry
+
+/-- **Taking down the only endpoint does not silence the controller** (R14;
+stories `endpoint-down-no-hunter-refutes`, `endpoint-down-controller-refutes`).
+There is a reachable state with the attacker's claim open on a jointly
+confirmed rotation and the witnesses private, where the hunter's refutation
+is refused as withheld and the controller's is accepted, paying it the bond. -/
+theorem controller_refutes_when_the_endpoint_is_down :
+    ∃ s, Reach s ∧ s.witnessesPublic = false ∧ ∃ c, s.claim = some c ∧
+      c.convictor = .attacker ∧ jointAt s.kel s.faultBound c.rotation = true ∧
+      step s (.refute .hunter) = .error .withheld ∧
+      ∃ s', step s (.refute .controller) = .ok s' ∧
+        s'.slashed = s.slashed ++ [⟨.attacker, .controller, c.bond⟩] := by
+  sorry
+
 /-- **A rotation the registry cannot follow ends in conviction** (R11, R12;
 stories `rotation-replaces-the-roster-claimed`, `-convicted`). There are
 reachable states `s` and a later `s'` where in `s` the attacker's spend with a

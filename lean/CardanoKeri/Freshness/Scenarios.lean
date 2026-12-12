@@ -144,6 +144,30 @@ def healthyClaimOpen : Story := { staleKeyBase with
   trunk := staleKeyPrefix ++ [.claimSuperseded .attacker 1]
   forks := [(.spend lenient .attacker 10 7 none, .keysRetired)] }
 
+/-- A competitor claims a healthy checkpoint, withholding the receipts, and
+takes down the only public source of them: the witnesses stop answering
+outsiders, so no hunter can refute. The willing controller refutes on chain
+with its own witnesses' receipts and takes the bond (R14). -/
+def endpointBase : Story where
+  name := ""
+  said := 200
+  inception := ⟨20, 21, roster3, 2⟩
+  receipts := roster3
+  willing := true
+  witnessesPublic := true
+  trunk := []
+  forks := []
+
+def endpointDown : Story := { endpointBase with
+  name := "endpoint-down-no-hunter-refutes"
+  trunk := [.rotate 201 22 roster3 2 roster3, .claimSuperseded .attacker 1, .setPublic false]
+  forks := [(.refute .hunter, .withheld)] }
+
+def endpointDownControllerRefutes : Story := { endpointBase with
+  name := "endpoint-down-controller-refutes"
+  trunk := endpointDown.trunk ++ [.refute .controller]
+  forks := [(.settle .hunter, .noClaim)] }
+
 /-- The same claim, refuted by advancing past the rotation (R12). -/
 def healthyClaimAdvanced : Story := { staleKeyBase with
   name := "healthy-checkpoint-claim-refuted-by-advance"
@@ -367,7 +391,7 @@ def privateTurnsPublic : Story := { privateBase with
 def all : List Story :=
   [staleKey, staleKeyHonestReply, staleKeyOneForgery, staleKeyAdvanced, lagging, replacedRoster,
    replacedRosterClaimed, replacedRosterConvicted, healthyClaimOpen, healthyClaimRefuted,
-   healthyClaimAdvanced,
+   healthyClaimAdvanced, endpointDown, endpointDownControllerRefutes,
    healthyClaimUnrefuted,
    reuse, advanced, missedRevocation, starvedDelegation, starvedBeforeAdvance, privateAuthority,
    privateTurnsPublic]
@@ -375,7 +399,7 @@ def all : List Story :=
 #guard all.all Story.registered
 #guard all.all Story.trunkAccepted
 #guard all.all Story.forksHold
-#guard all.length = 19
+#guard all.length = 21
 
 /-! Controls: the checks return `false` on a wrong expectation. -/
 #guard !({ staleKey with forks := [(Action.spend strict .attacker 10 7 none, .tooOld)] }).forksHold

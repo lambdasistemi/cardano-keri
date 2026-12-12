@@ -230,18 +230,19 @@ the minted tokens and every consumer's acceptances.
 
 | Action | Who | Guard (refusal) | Effect |
 |---|---|---|---|
-| `rotate`, `interact` | controller, off chain | fresh digest; receipts from at least `bt` distinct witnesses of the roster that accepts the event (the new one for a rotation) | an event at a new instant; a rotation installs the pre-rotated key; the receipting witnesses now have the log up to it |
+| `rotate`, `interact` | controller, off chain | fresh digest; distinct receipts, at least `bt` of the roster that accepts the event (the new one for a rotation, which also admits receipts from the outgoing roster) | an event at a new instant; a rotation installs the pre-rotated key; the receipting witnesses now have the log up to it |
 | `serve` | controller's agent | within the log | outsiders can obtain that prefix |
-| `setPublic` | witnesses | — | publicity changes |
+| `setPublic` | witnesses | — | publicity changes, logged with its instant |
+| `receipt` | witnesses | the event exists; distinct new receipts from the roster that may receipt it | late receipts, dated now; the witnesses now have the log up to that event |
 | `leak`, `compromise` | attacker | a key of the log | the attacker holds it |
 | `query` | any party | a witness that has receipted some event; a willing controller always, a third party only while public | a reply dated now, reporting the log up to the last event that witness receipted |
 | `forge` | attacker | a compromised witness | any reply |
 | `advance` | any party | a later establishment event the party can obtain, every establishment event on the way carrying the outgoing quorum of the roster before it (principle XIV) | the checkpoint moves; an open claim is refuted and its bond paid to the advancing party |
 | `suspend` | any party | no claim open; the first establishment event after the checkpoint, whose key is the checkpoint's committed next key, obtainable by the party | a claim, with the registry's bond, opened now; the stake is held in the checkpoint |
-| `refute` | any party | an open claim, within the window; the claimed rotation carries the outgoing quorum; obtainable | the checkpoint advances to the rotation; the claim is gone; its bond is paid to the refuter |
+| `refute` | any party | an open claim naming the presented rotation, until it settles; that rotation carries the outgoing quorum; obtainable | the checkpoint advances to the rotation; the claim is gone; its bond is paid to the refuter |
 | `settle` | any party | an open claim whose window has elapsed | the checkpoint is suspended; the freeze bond `B` and the stake are paid to the suspender |
 | `lift` | any party | suspended; the settled rotation carries the outgoing quorum; obtainable | the checkpoint follows the rotation and is no longer suspended; the party re-posts `B` |
-| `mint` | any party | reads the checkpoint; held replies from distinct witnesses of the checkpoint's list, agreeing, naming the checkpoint's establishment event, none dated after the upper bound | a token: `s`, `d`, `ee`, `k`, `n`, oldest date, count |
+| `mint` | any party | reads the checkpoint; held replies from distinct witnesses of the checkpoint's list, agreeing, naming the checkpoint's establishment event, its witness list and threshold, none dated after the upper bound | a token: `s`, `d`, `ee`, `k`, `n`, oldest date, count |
 | `burn` | the holder | holds it | the token is gone |
 | `spend` | a signer | not suspended; no claim open; can sign; the checkpoint's key; the consumer's freshness | an acceptance |
 | `consume` | a presenter | not suspended; the events up to `view`, none signed by later keys, obtainable; the query holds; the consumer's freshness, comparing the latest event when the consumer asks for it | an acceptance |
@@ -256,27 +257,30 @@ at the transaction's upper validity bound.
 
 Stated as theorems in `lean/CardanoKeri/Freshness/Goals.lean`:
 
-- A consumer that requires freshness accepts a spend only by a key that was
-  the controller's current key within its maximum age, provided its minimum
-  exceeds the checkpoint's listed witnesses that did not receipt the next
-  rotation plus those whose keys are compromised
-  (`fresh_spend_signer_was_current`). When the rotation keeps the roster, the
-  first number is at most `N - bt` (`kept_roster_lag_bounded`); four lagging
+- Let `N` be the number of distinct witnesses the checkpoint lists and
+  `M = floor((N + F) / 2) + 1` the registry's outgoing quorum (principle XIV).
+  A consumer whose minimum exceeds `N - M` plus the witness keys compromised
+  accepts a spend only by a key that was the controller's current key within
+  its maximum age, unless the rotation retiring that key was made earlier and
+  still lacked the outgoing quorum at that age: the suspension's case
+  (`fresh_spend_signer_was_current`, `joint_rotation_lag_bounded`). The bound is
+  computable from the checkpoint and the registry alone. Four lagging
   witnesses of twelve satisfy a minimum of four and not of five
-  (`lagging_witnesses_satisfy_a_low_minimum`). When the rotation replaces the
-  roster, every listed witness can be behind
-  (`replaced_roster_satisfies_any_minimum`). With joint confirmation of the
-  rotation, at most `N - M` can be (`joint_rotation_lag_bounded`). A consumer that requires none accepts a
-  leaked old key (`leaked_key_spends_without_freshness`).
-- One attestation serves consumers with different maximum ages
+  (`lagging_witnesses_satisfy_a_low_minimum`); a rotation that replaces the
+  roster can leave every listed witness behind, and lacks the quorum
+  (`replaced_roster_satisfies_any_minimum`). A consumer that requires none
+  accepts a leaked old key (`leaked_key_spends_without_freshness`).
+- The attestation is minted only when the replies equal the checkpoint's state,
+  its witness list and threshold included (`minted_attestation_witnessed`). One
+  attestation serves consumers with different maximum ages
   (`one_attestation_two_maximum_ages`); using it consumes nothing and who holds
   it does not matter; after an advance it no longer matches
   (`attestation_stops_matching_after_advance`).
 - Anchored content is accepted only from the genuine log
   (`accepted_anchor_holds_on_a_prefix`). An anchor consumer comparing the
-  latest event, with the same bound on lagging and compromised witnesses,
-  reads the whole log as it stood within its maximum age and
-  never accepts a credential revoked longer ago
+  latest event, with its minimum above the witnesses that had not receipted
+  the next event plus the compromised ones, reads the whole log as it stood
+  within its maximum age and never accepts a credential revoked longer ago
   (`fresh_anchor_never_misses_an_old_revocation`); comparing only the
   establishment event misses such a revocation
   (`establishment_comparison_misses_a_revocation`). A stale checkpoint starves
@@ -284,27 +288,31 @@ Stated as theorems in `lean/CardanoKeri/Freshness/Goals.lean`:
   (`stale_checkpoint_starves_a_later_delegation`).
 - From the moment a suspension claim is open the checkpoint's keys sign for
   nobody (`no_spend_while_claimed`); the claim ends past the rotation or in a
-  suspension (`claim_ends_past_the_rotation_or_suspended`).
-- A willing controller can always refute a false claim within the window,
-  whatever its witnesses' publicity (`willing_controller_refutes`,
-  `controller_refutes_when_the_endpoint_is_down`).
-- While suspended, a checkpoint is refused by every consumer, as
-  keys and as anchors, and does not advance, whatever attestation exists
+  suspension at it (`claim_ends_past_the_rotation_or_suspended`).
+- A claim on a jointly confirmed rotation fails if anyone refutes it naming
+  that rotation before it settles, within the window or after it
+  (`refuter_saves_a_followable_checkpoint`, `refutation_names_the_claim`); a
+  refuter distinct from the claimant takes the claimant's stake, and the
+  claimant receives nothing (`refuted_claimant_loses_its_stake`). A willing
+  controller can always refute a false claim, whatever its witnesses'
+  publicity (`willing_controller_refutes`,
+  `controller_refutes_when_the_endpoint_is_down`). Without a refuter the
+  healthy checkpoint is suspended
+  (`followable_checkpoint_suspended_without_a_refuter`).
+- A rotation the registry cannot follow can always be suspended, and a claim
+  on it cannot be refuted (`unfollowable_rotation_is_suspendable`,
+  `committed_unfollowable_claim_settles`, `unfollowable_claim_stands`); the
+  settlement is enabled once the window has elapsed (`settlement_enabled`),
+  and that someone submits it is an external premise. Only a claim that
+  matured unrefuted suspends (`suspension_only_by_settlement`); the settlement
+  pays `B` and returns the stake (`settlement_pays_the_freeze_bond`).
+- While suspended, a checkpoint is refused by every consumer, as keys and as
+  anchors, and does not advance, whatever attestation exists
   (`no_spend_while_suspended`, `no_anchor_while_suspended`,
-  `no_advance_while_suspended`), and only a claim that matured unrefuted
-  suspends (`suspension_only_by_settlement`). A rotation the registry cannot
-  follow can always be suspended and its claim cannot be refuted
-  (`unfollowable_rotation_is_suspendable`, `unfollowable_claim_stands`). A
-  claim on a jointly confirmed rotation fails if anyone refutes it within the
-  window, and a refuted suspender always pays its bond to the refuter
-  (`live_refuter_saves_a_followable_checkpoint`,
-  `refuted_suspender_loses_the_bond`); without a refuter the healthy
-  checkpoint is suspended (`followable_checkpoint_suspended_without_a_refuter`).
-  The suspension stays only when the rotation lacks the quorum
-  (`unfollowable_suspension_stays`); otherwise anyone who shows the quorum
-  receipts later lifts the suspension: the checkpoint follows the rotation and
-  the lifter re-posts the freeze bond `B`, while the payout stays paid
-  (`settlement_pays_the_freeze_bond`, `lifting_follows_the_rotation`).
+  `no_advance_while_suspended`). Only the outgoing-quorum receipts lift it, at
+  any time, late receipts included; the checkpoint follows the rotation and
+  the lifter re-posts `B` (`suspension_lifted_only_by_quorum_receipts`,
+  `late_receipts_lift_a_suspension`, `lifting_follows_the_rotation`).
 - With public witnesses a hunter advances the checkpoint and obtains replies;
   with private witnesses no third party obtains a reply, and the drag has no
   bound (`private_witnesses_drag_without_bound`). A willing controller attests
@@ -323,6 +331,10 @@ Stated as theorems in `lean/CardanoKeri/Freshness/Goals.lean`:
 | `rotation-replaces-the-roster` | the rotation cuts all five listed witnesses; their stale replies satisfy a consumer requiring all five |
 | `rotation-replaces-the-roster-claimed`, `rotation-replaces-the-roster-suspended` | the registry cannot follow that rotation; the hunter claims it, nobody can refute, the claim settles; the old key signs for nobody |
 | `claim-open-keys-refused` | from the moment the rotation is shown, the old key is refused |
+| `late-refutation-before-settlement` | after the window but before anyone settles, the hunter still refutes and takes the stake |
+| `forged-roster-refused` | a compromised witness reports another roster; the mint refuses |
+| `handover-with-both-quorums` | a complete witness handover receipted by both rosters; the hunter advances |
+| `late-receipts-lift-the-suspension` | after a handover suspension, the cut witnesses receipt the rotation late; the suspension is lifted |
 | `endpoint-down-no-hunter-refutes`, `endpoint-down-controller-refutes` | a competitor withholds the receipts and takes down the only public endpoint; no hunter can refute, the controller refutes on chain and takes the bond |
 | `healthy-checkpoint-claim-refuted`, `healthy-checkpoint-claim-refuted-by-advance` | a competitor opens a suspension claim on a healthy checkpoint; the hunter refutes (or advances) and takes the competitor's bond |
 | `healthy-checkpoint-suspended-without-a-refuter`, `healthy-checkpoint-lifted-after-settlement` | the same claim, unrefuted, suspends the healthy checkpoint and pays `B` to the suspender; later the hunter shows the receipts, lifts it and re-posts `B` |
@@ -339,9 +351,12 @@ what it receipted, dated now; witness publicity; what the agent serves; the toke
 as a digest) are listed in `lean/EXTERNAL-PREMISES.md`, section "Checkpoint
 freshness", with who discharges each.
 
-Choosing a minimum: with a rotation that keeps the roster, a consumer whose
-minimum exceeds `N - bt` of the checkpoint's roster plus the number of witness
-keys it assumes compromised is protected within its maximum age.
+Choosing a minimum: a consumer computes `N`, the distinct witnesses the
+checkpoint lists, and `M = floor((N + F) / 2) + 1` from the registry's fault
+bound `F`, and requires more than `N - M` plus the number of witness keys it
+assumes compromised. It is then protected within its maximum age, except
+against a rotation that still lacks the outgoing quorum, which is the case a
+suspension handles.
 
 When a rotation replaces the witnesses without the outgoing quorum, the cut
 witnesses stay honest and stale and no minimum bounds them; the registry

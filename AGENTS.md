@@ -34,7 +34,7 @@ the creation-time fault bound on every rotation from a witnessed inception.
 Only new registries provide this protection. Old registries are abandoned.
 A bonded claim that the authentic rotation following a checkpoint's
 establishment event, signed by its committed next keys, lacks the outgoing
-quorum suspends the checkpoint unless refuted within the window; its keys are
+quorum suspends the checkpoint unless refuted before it settles; its keys are
 refused from the moment the claim is open; a refuter takes the bond; a settled
 claim pays the freeze bond to the claimant; every consumer refuses a suspended
 checkpoint until the quorum receipts lift it and the freeze bond is posted

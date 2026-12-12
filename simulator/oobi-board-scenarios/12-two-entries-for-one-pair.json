@@ -4,26 +4,10 @@
  "title": "Two entries for the same pair live side by side",
  "goal": "The board does not keep one entry per key: each entry is its own output, updated and burned on its own.",
  "switches": {
-  "rule": "introduction",
   "deposit": 2000000,
   "witnessRecords": false,
   "prefixLength": 6
  },
- "view": [
-  {
-   "aid": "EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS",
-   "checkpoint": {
-    "keys": [
-     1
-    ],
-    "threshold": {
-     "kind": "count",
-     "required": 1
-    },
-    "live": true
-   }
-  }
- ],
  "evidence": {},
  "steps": [
   {
@@ -37,9 +21,8 @@
       "datum": {
        "target": "EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS",
        "oobi": "http://65.21.253.212:5623/oobi/EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS/controller",
-       "writer": "EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS",
-       "date": "2026-12-11T10:00:00.000000+00:00",
-       "key": null
+       "writer": "c04b24390f39b6ca846a7745d8997e848640abb1105d86340c698469",
+       "date": "2026-12-11T10:00:00.000000+00:00"
       },
       "paid": 2000000,
       "atBoard": true
@@ -50,9 +33,8 @@
       "datum": {
        "target": "EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS",
        "oobi": "http://65.21.253.212:5623/oobi/EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS/controller",
-       "writer": "EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS",
-       "date": "2026-12-11T10:00:00.000000+00:00",
-       "key": null
+       "writer": "c04b24390f39b6ca846a7745d8997e848640abb1105d86340c698469",
+       "date": "2026-12-11T10:00:00.000000+00:00"
       },
       "paid": 2000000,
       "atBoard": true
@@ -60,17 +42,8 @@
     ]
    },
    "evidence": {
-    "verifies": [
-     {
-      "key": 1,
-      "datum": {
-       "target": "EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS",
-       "oobi": "http://65.21.253.212:5623/oobi/EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS/controller",
-       "writer": "EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS",
-       "date": "2026-12-11T10:00:00.000000+00:00",
-       "key": null
-      }
-     }
+    "txSigned": [
+     "c04b24390f39b6ca846a7745d8997e848640abb1105d86340c698469"
     ]
    },
    "expect": {
@@ -88,26 +61,16 @@
      "datum": {
       "target": "EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS",
       "oobi": "http://102.37.159.99:5623/oobi/EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS/witness",
-      "writer": "EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS",
-      "date": "2026-12-12T09:00:00.000000+00:00",
-      "key": null
+      "writer": "c04b24390f39b6ca846a7745d8997e848640abb1105d86340c698469",
+      "date": "2026-12-12T09:00:00.000000+00:00"
      },
      "paid": 2000000,
      "atBoard": true
     }
    },
    "evidence": {
-    "verifies": [
-     {
-      "key": 1,
-      "datum": {
-       "target": "EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS",
-       "oobi": "http://102.37.159.99:5623/oobi/EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS/witness",
-       "writer": "EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS",
-       "date": "2026-12-12T09:00:00.000000+00:00",
-       "key": null
-      }
-     }
+    "txSigned": [
+     "c04b24390f39b6ca846a7745d8997e848640abb1105d86340c698469"
     ]
    },
    "expect": {
@@ -130,19 +93,12 @@
        "tokenBurned": true,
        "donation": 1000000,
        "toWriter": 1000000,
-       "destination": "addr_test1qz-writer-destination"
+       "destination": "c04b24390f39b6ca846a7745d8997e848640abb1105d86340c698469"
       }
      },
      "evidence": {
-      "burnVerifies": [
-       {
-        "key": 1,
-        "withdrawal": {
-         "ref": 1,
-         "date": "2026-12-11T10:00:00.000000+00:00",
-         "destination": "addr_test1qz-writer-destination"
-        }
-       }
+      "txSigned": [
+       "c04b24390f39b6ca846a7745d8997e848640abb1105d86340c698469"
       ]
      },
      "expect": {

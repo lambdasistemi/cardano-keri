@@ -2,14 +2,12 @@
  "id": 14,
  "slug": "anyone-posts-a-witness-record",
  "title": "With witness records on, anyone posts a witness's own signed record",
- "goal": "A witness has no checkpoint here: its own signature on the record is the authority, and anyone may pay to post it.",
+ "goal": "A witness record carries no writer key: the witness's own signature on the record is the authority, and anyone may pay to post it.",
  "switches": {
-  "rule": "introduction",
   "deposit": 2000000,
   "witnessRecords": true,
   "prefixLength": 6
  },
- "view": [],
  "evidence": {},
  "steps": [
   {
@@ -24,8 +22,7 @@
        "target": "BBilc4-L3tFUnfM_wJr4S4OJanAv_VmF_dJNN6vkf2Ha",
        "oobi": "http://witnesses:5642/oobi/BBilc4-L3tFUnfM_wJr4S4OJanAv_VmF_dJNN6vkf2Ha/controller",
        "writer": "BBilc4-L3tFUnfM_wJr4S4OJanAv_VmF_dJNN6vkf2Ha",
-       "date": "2026-12-11T10:00:00.000000+00:00",
-       "key": null
+       "date": "2026-12-11T10:00:00.000000+00:00"
       },
       "paid": 2000000,
       "atBoard": true
@@ -38,8 +35,7 @@
       "target": "BBilc4-L3tFUnfM_wJr4S4OJanAv_VmF_dJNN6vkf2Ha",
       "oobi": "http://witnesses:5642/oobi/BBilc4-L3tFUnfM_wJr4S4OJanAv_VmF_dJNN6vkf2Ha/controller",
       "writer": "BBilc4-L3tFUnfM_wJr4S4OJanAv_VmF_dJNN6vkf2Ha",
-      "date": "2026-12-11T10:00:00.000000+00:00",
-      "key": null
+      "date": "2026-12-11T10:00:00.000000+00:00"
      }
     ]
    },
@@ -59,8 +55,7 @@
       "target": "BBilc4-L3tFUnfM_wJr4S4OJanAv_VmF_dJNN6vkf2Ha",
       "oobi": "http://102.37.159.99:5623/oobi/EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS/witness",
       "writer": "BBilc4-L3tFUnfM_wJr4S4OJanAv_VmF_dJNN6vkf2Ha",
-      "date": "2026-12-12T09:00:00.000000+00:00",
-      "key": null
+      "date": "2026-12-12T09:00:00.000000+00:00"
      },
      "paid": 2000000,
      "atBoard": true
@@ -72,8 +67,7 @@
       "target": "BBilc4-L3tFUnfM_wJr4S4OJanAv_VmF_dJNN6vkf2Ha",
       "oobi": "http://102.37.159.99:5623/oobi/EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS/witness",
       "writer": "BBilc4-L3tFUnfM_wJr4S4OJanAv_VmF_dJNN6vkf2Ha",
-      "date": "2026-12-12T09:00:00.000000+00:00",
-      "key": null
+      "date": "2026-12-12T09:00:00.000000+00:00"
      }
     ]
    },
@@ -100,8 +94,7 @@
          "target": "BBilc4-L3tFUnfM_wJr4S4OJanAv_VmF_dJNN6vkf2Ha",
          "oobi": "http://witnesses:5642/oobi/BBilc4-L3tFUnfM_wJr4S4OJanAv_VmF_dJNN6vkf2Ha/controller",
          "writer": "BBilc4-L3tFUnfM_wJr4S4OJanAv_VmF_dJNN6vkf2Ha",
-         "date": "2026-12-11T10:00:00.000000+00:00",
-         "key": null
+         "date": "2026-12-11T10:00:00.000000+00:00"
         },
         "paid": 2000000,
         "atBoard": true
@@ -129,7 +122,7 @@
        "tokenBurned": true,
        "donation": 1000000,
        "toWriter": 1000000,
-       "destination": "addr_test1qz-writer-destination"
+       "destination": "c04b24390f39b6ca846a7745d8997e848640abb1105d86340c698469"
       }
      },
      "evidence": {},

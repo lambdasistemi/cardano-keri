@@ -1,0 +1,108 @@
+{
+ "id": 13,
+ "slug": "burn-paying-the-writer-half-elsewhere-is-refused",
+ "title": "A burn that pays the writer's half to another key is refused",
+ "goal": "The writer key signs the burn, and the split is exact, but the writer's half must reach the writer key itself: paying it elsewhere is refused.",
+ "switches": {
+  "deposit": 2000000,
+  "witnessRecords": false,
+  "prefixLength": 6
+ },
+ "evidence": {},
+ "steps": [
+  {
+   "note": "The Root mints its entry.",
+   "move": {
+    "kind": "mint",
+    "outs": [
+     {
+      "kind": "address",
+      "name": "EINmHd-01",
+      "datum": {
+       "target": "EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS",
+       "oobi": "http://65.21.253.212:5623/oobi/EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS/controller",
+       "writer": "c04b24390f39b6ca846a7745d8997e848640abb1105d86340c698469",
+       "date": "2026-12-11T10:00:00.000000+00:00"
+      },
+      "paid": 2000000,
+      "atBoard": true
+     }
+    ]
+   },
+   "evidence": {
+    "txSigned": [
+     "c04b24390f39b6ca846a7745d8997e848640abb1105d86340c698469"
+    ]
+   },
+   "expect": {
+    "ok": true
+   }
+  },
+  {
+   "note": "The Root's key signs the burn and pays the halves exactly, but the writer's half goes to another key.",
+   "move": {
+    "kind": "burn",
+    "ref": 0,
+    "burn": {
+     "tokenBurned": true,
+     "donation": 1000000,
+     "toWriter": 1000000,
+     "destination": "e356472f3c78b4bd1170ccb51984fb7ae2e7e096aa44336ba2ed755a"
+    }
+   },
+   "evidence": {
+    "txSigned": [
+     "c04b24390f39b6ca846a7745d8997e848640abb1105d86340c698469"
+    ]
+   },
+   "expect": {
+    "refused": "the writer's half is not paid to the writer key"
+   }
+  }
+ ],
+ "forks": [
+  {
+   "id": "to-the-writer",
+   "title": "the writer's half to the writer key",
+   "at": 1,
+   "steps": [
+    {
+     "note": "The same burn, with the writer's half paid to the Root's key: accepted.",
+     "move": {
+      "kind": "burn",
+      "ref": 0,
+      "burn": {
+       "tokenBurned": true,
+       "donation": 1000000,
+       "toWriter": 1000000,
+       "destination": "c04b24390f39b6ca846a7745d8997e848640abb1105d86340c698469"
+      }
+     },
+     "evidence": {
+      "txSigned": [
+       "c04b24390f39b6ca846a7745d8997e848640abb1105d86340c698469"
+      ]
+     },
+     "expect": {
+      "ok": true
+     }
+    }
+   ]
+  }
+ ],
+ "clauses": [
+  {
+   "id": "burn-paying-the-writer-half-elsewhere-is-refused.burn_paying_the_writer_half_elsewhere_refused",
+   "tie": {
+    "theorem": "burn_paying_the_writer_half_elsewhere_refused"
+   }
+  },
+  {
+   "id": "burn-paying-the-writer-half-elsewhere-is-refused.burn_splits_the_deposit_in_half",
+   "tie": {
+    "theorem": "burn_splits_the_deposit_in_half"
+   }
+  }
+ ],
+ "punchline": null
+}

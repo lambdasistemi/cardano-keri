@@ -1,48 +1,17 @@
 {
  "id": 2,
  "slug": "benefactor-mints-for-another-target",
- "title": "A booked benefactor mints an entry for a target it does not control",
- "goal": "A wallet that has its own checkpoint publishes a witness OOBI for the GLEIF Root. The entry is its own, not the Root's.",
+ "title": "A benefactor mints an entry for a target it does not control",
+ "goal": "A wallet key publishes a witness OOBI for the GLEIF Root. The entry names the target and the wallet key as its writer; nothing ties the key to the Root.",
  "switches": {
-  "rule": "introduction",
   "deposit": 2000000,
   "witnessRecords": false,
   "prefixLength": 6
  },
- "view": [
-  {
-   "aid": "EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS",
-   "checkpoint": {
-    "keys": [
-     1
-    ],
-    "threshold": {
-     "kind": "count",
-     "required": 1
-    },
-    "live": true
-   }
-  },
-  {
-   "aid": "EFMPf5HdMA3Wd09_Rq3hNjgRFw1XKhHeuIW6Noqhszd3",
-   "checkpoint": {
-    "keys": [
-     4,
-     5,
-     6
-    ],
-    "threshold": {
-     "kind": "count",
-     "required": 2
-    },
-    "live": true
-   }
-  }
- ],
  "evidence": {},
  "steps": [
   {
-   "note": "The wallet writes an entry for the GLEIF Root with a witness OOBI; two of its three keys sign.",
+   "note": "The wallet key writes an entry for the GLEIF Root with a witness OOBI and signs the transaction.",
    "move": {
     "kind": "mint",
     "outs": [
@@ -52,9 +21,8 @@
       "datum": {
        "target": "EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS",
        "oobi": "http://102.37.159.99:5623/oobi/EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS/witness",
-       "writer": "EFMPf5HdMA3Wd09_Rq3hNjgRFw1XKhHeuIW6Noqhszd3",
-       "date": "2026-12-11T10:00:00.000000+00:00",
-       "key": null
+       "writer": "aa54f2d40b1032b5cc9b9891e1b110489aa490fee444f17a848ce327",
+       "date": "2026-12-11T10:00:00.000000+00:00"
       },
       "paid": 2000000,
       "atBoard": true
@@ -62,27 +30,8 @@
     ]
    },
    "evidence": {
-    "verifies": [
-     {
-      "key": 4,
-      "datum": {
-       "target": "EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS",
-       "oobi": "http://102.37.159.99:5623/oobi/EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS/witness",
-       "writer": "EFMPf5HdMA3Wd09_Rq3hNjgRFw1XKhHeuIW6Noqhszd3",
-       "date": "2026-12-11T10:00:00.000000+00:00",
-       "key": null
-      }
-     },
-     {
-      "key": 5,
-      "datum": {
-       "target": "EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS",
-       "oobi": "http://102.37.159.99:5623/oobi/EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS/witness",
-       "writer": "EFMPf5HdMA3Wd09_Rq3hNjgRFw1XKhHeuIW6Noqhszd3",
-       "date": "2026-12-11T10:00:00.000000+00:00",
-       "key": null
-      }
-     }
+    "txSigned": [
+     "aa54f2d40b1032b5cc9b9891e1b110489aa490fee444f17a848ce327"
     ]
    },
    "expect": {
@@ -92,12 +41,12 @@
  ],
  "forks": [
   {
-   "id": "one-key",
-   "title": "one key of two-of-three",
+   "id": "another-key",
+   "title": "another key signs",
    "at": 0,
    "steps": [
     {
-     "note": "One key of a two-of-three checkpoint is not enough.",
+     "note": "A different key signs the transaction: the writer key named in the datum did not.",
      "move": {
       "kind": "mint",
       "outs": [
@@ -107,9 +56,8 @@
         "datum": {
          "target": "EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS",
          "oobi": "http://102.37.159.99:5623/oobi/EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS/witness",
-         "writer": "EFMPf5HdMA3Wd09_Rq3hNjgRFw1XKhHeuIW6Noqhszd3",
-         "date": "2026-12-11T10:00:00.000000+00:00",
-         "key": null
+         "writer": "aa54f2d40b1032b5cc9b9891e1b110489aa490fee444f17a848ce327",
+         "date": "2026-12-11T10:00:00.000000+00:00"
         },
         "paid": 2000000,
         "atBoard": true
@@ -117,21 +65,12 @@
       ]
      },
      "evidence": {
-      "verifies": [
-       {
-        "key": 4,
-        "datum": {
-         "target": "EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS",
-         "oobi": "http://102.37.159.99:5623/oobi/EINmHd5g7iV-UldkkkKyBIH052bIyxZNBn9pq-zNrYoS/witness",
-         "writer": "EFMPf5HdMA3Wd09_Rq3hNjgRFw1XKhHeuIW6Noqhszd3",
-         "date": "2026-12-11T10:00:00.000000+00:00",
-         "key": null
-        }
-       }
+      "txSigned": [
+       "e356472f3c78b4bd1170ccb51984fb7ae2e7e096aa44336ba2ed755a"
       ]
      },
      "expect": {
-      "refused": "signers do not satisfy the checkpoint's threshold"
+      "refused": "the writer key did not sign"
      }
     }
    ]
@@ -145,9 +84,9 @@
    }
   },
   {
-   "id": "benefactor-mints-for-another-target.one_key_of_a_two_of_two_checkpoint_is_refused",
+   "id": "benefactor-mints-for-another-target.mint_not_signed_by_the_writer_key_refused",
    "tie": {
-    "theorem": "one_key_of_a_two_of_two_checkpoint_is_refused"
+    "theorem": "mint_not_signed_by_the_writer_key_refused"
    }
   }
  ],

@@ -2,48 +2,16 @@
  "id": 1,
  "slug": "controller-mints-its-own-entry",
  "title": "A controller mints its own entry",
- "goal": "The Cardano Foundation issuer publishes its own agent OOBI. Its checkpoint weighs two keys, one and a half: the heavy key speaks for it alone.",
+ "goal": "The Cardano Foundation issuer publishes its own agent OOBI. The datum names its Cardano key as the writer, and the transaction carries that key's signature.",
  "switches": {
-  "rule": "introduction",
   "deposit": 2000000,
   "witnessRecords": false,
   "prefixLength": 6
  },
- "view": [
-  {
-   "aid": "EGpdFYdBkhbMBqTkUGaYeHmu0cX0EgxohGXwY6uLa2d2",
-   "checkpoint": {
-    "keys": [
-     2,
-     3
-    ],
-    "threshold": {
-     "kind": "weighted",
-     "clauses": [
-      [
-       {
-        "key": [
-         1,
-         1
-        ]
-       },
-       {
-        "key": [
-         1,
-         2
-        ]
-       }
-      ]
-     ]
-    },
-    "live": true
-   }
-  }
- ],
  "evidence": {},
  "steps": [
   {
-   "note": "The issuer mints the entry (target and writer are the issuer) with its agent OOBI, signed by its heavy key.",
+   "note": "The issuer mints the entry for its own identifier with its agent OOBI, signed by its Cardano key.",
    "move": {
     "kind": "mint",
     "outs": [
@@ -53,9 +21,8 @@
       "datum": {
        "target": "EGpdFYdBkhbMBqTkUGaYeHmu0cX0EgxohGXwY6uLa2d2",
        "oobi": "https://keria.dev.idw-sandboxes.cf-deployments.org/oobi/EGpdFYdBkhbMBqTkUGaYeHmu0cX0EgxohGXwY6uLa2d2",
-       "writer": "EGpdFYdBkhbMBqTkUGaYeHmu0cX0EgxohGXwY6uLa2d2",
-       "date": "2026-12-11T10:00:00.000000+00:00",
-       "key": null
+       "writer": "abe5dff8e38d51688a1c9783fa48da28f4b457d2f080f7f7ebffd68f",
+       "date": "2026-12-11T10:00:00.000000+00:00"
       },
       "paid": 2000000,
       "atBoard": true
@@ -63,17 +30,8 @@
     ]
    },
    "evidence": {
-    "verifies": [
-     {
-      "key": 2,
-      "datum": {
-       "target": "EGpdFYdBkhbMBqTkUGaYeHmu0cX0EgxohGXwY6uLa2d2",
-       "oobi": "https://keria.dev.idw-sandboxes.cf-deployments.org/oobi/EGpdFYdBkhbMBqTkUGaYeHmu0cX0EgxohGXwY6uLa2d2",
-       "writer": "EGpdFYdBkhbMBqTkUGaYeHmu0cX0EgxohGXwY6uLa2d2",
-       "date": "2026-12-11T10:00:00.000000+00:00",
-       "key": null
-      }
-     }
+    "txSigned": [
+     "abe5dff8e38d51688a1c9783fa48da28f4b457d2f080f7f7ebffd68f"
     ]
    },
    "expect": {
@@ -83,12 +41,12 @@
  ],
  "forks": [
   {
-   "id": "light",
-   "title": "the light key alone",
+   "id": "unsigned",
+   "title": "the transaction is not signed",
    "at": 0,
    "steps": [
     {
-     "note": "The light key, weight one half, signs alone: the checkpoint is not satisfied.",
+     "note": "No signature of the writer key is on the transaction: the entry is refused.",
      "move": {
       "kind": "mint",
       "outs": [
@@ -98,31 +56,17 @@
         "datum": {
          "target": "EGpdFYdBkhbMBqTkUGaYeHmu0cX0EgxohGXwY6uLa2d2",
          "oobi": "https://keria.dev.idw-sandboxes.cf-deployments.org/oobi/EGpdFYdBkhbMBqTkUGaYeHmu0cX0EgxohGXwY6uLa2d2",
-         "writer": "EGpdFYdBkhbMBqTkUGaYeHmu0cX0EgxohGXwY6uLa2d2",
-         "date": "2026-12-11T10:00:00.000000+00:00",
-         "key": null
+         "writer": "abe5dff8e38d51688a1c9783fa48da28f4b457d2f080f7f7ebffd68f",
+         "date": "2026-12-11T10:00:00.000000+00:00"
         },
         "paid": 2000000,
         "atBoard": true
        }
       ]
      },
-     "evidence": {
-      "verifies": [
-       {
-        "key": 3,
-        "datum": {
-         "target": "EGpdFYdBkhbMBqTkUGaYeHmu0cX0EgxohGXwY6uLa2d2",
-         "oobi": "https://keria.dev.idw-sandboxes.cf-deployments.org/oobi/EGpdFYdBkhbMBqTkUGaYeHmu0cX0EgxohGXwY6uLa2d2",
-         "writer": "EGpdFYdBkhbMBqTkUGaYeHmu0cX0EgxohGXwY6uLa2d2",
-         "date": "2026-12-11T10:00:00.000000+00:00",
-         "key": null
-        }
-       }
-      ]
-     },
+     "evidence": {},
      "expect": {
-      "refused": "signers do not satisfy the checkpoint's threshold"
+      "refused": "the writer key did not sign"
      }
     }
    ]
@@ -130,9 +74,9 @@
  ],
  "clauses": [
   {
-   "id": "controller-mints-its-own-entry.the_heavy_key_of_a_weighted_checkpoint_speaks_for_it_and_the_light_key_does_not",
+   "id": "controller-mints-its-own-entry.only_the_named_writer_key_authenticates_an_address",
    "tie": {
-    "theorem": "the_heavy_key_of_a_weighted_checkpoint_speaks_for_it_and_the_light_key_does_not"
+    "theorem": "only_the_named_writer_key_authenticates_an_address"
    }
   },
   {

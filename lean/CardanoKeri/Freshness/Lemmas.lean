@@ -2232,4 +2232,99 @@ theorem reach_freshOK {s : State} (reach : Reach s) : ∀ acc ∈ s.accepted, Fr
             exact hlat.1
       | _ => simp [Action.consumes] at hc
 
+
+/-- An attestation's count is at most its compromised listed witnesses plus the listed
+witnesses satisfying `Q`, when every honest reply behind it comes from a witness satisfying `Q`. -/
+theorem backed_split {s : State} {t : Token} {time : Time} (B : Backed s t time) {ks : KeyState}
+    (hks : stateAt s.kel t.attestation.ee = some ks) (Q : Witness → Bool)
+    (hQ : ∀ r : Reply, r.facts.s = t.attestation.s → r.facts.ee = t.attestation.ee →
+      t.attestation.attestedAt ≤ r.dt → HonestAt s r.witness r.dt r.facts → r.dt ≤ time →
+      Q r.witness = true) :
+    t.attestation.count ≤ ks.witnesses.eraseDups.countP (s.compromised.contains ·) +
+      (ks.witnesses.eraseDups.filter Q).length := by
+  obtain ⟨ks', hks', rs, hl, hnd, hall⟩ := B
+  rw [hks] at hks'; cases hks'
+  have split := countP_not_add (fun w => s.compromised.contains w) (rs.map (·.witness))
+  rw [List.length_map] at split
+  rw [← hl, ← split, Nat.add_comm]
+  apply Nat.add_le_add
+  · rw [List.countP_eq_length_filter, List.countP_eq_length_filter]
+    refine count_le_filter_eraseDups (hnd.sublist List.filter_sublist) fun w hw => ?_
+    obtain ⟨hw1, hw2⟩ := List.mem_filter.mp hw
+    obtain ⟨r, hr, rfl⟩ := List.mem_map.mp hw1
+    exact ⟨(hall r hr).1, hw2⟩
+  · rw [List.countP_eq_length_filter]
+    refine count_le_filter_eraseDups (hnd.sublist List.filter_sublist) fun w hw => ?_
+    obtain ⟨hw1, hw2⟩ := List.mem_filter.mp hw
+    obtain ⟨r, hr, rfl⟩ := List.mem_map.mp hw1
+    obtain ⟨a1, a2, a3, a4, a5⟩ := hall r hr
+    refine ⟨a1, ?_⟩
+    rcases a5 with ⟨H, hd⟩ | hc
+    · exact hQ r a2 a3 a4 H hd
+    · simp at hw2; exact absurd hc hw2
+
+/-- When more listed witnesses back an attestation than are compromised, one honest reply backs it. -/
+theorem backed_honest {s : State} {t : Token} {time : Time} (B : Backed s t time) {ks : KeyState}
+    (hks : stateAt s.kel t.attestation.ee = some ks)
+    (more : ks.witnesses.eraseDups.countP (s.compromised.contains ·) < t.attestation.count) :
+    ∃ r : Reply, r.facts.s = t.attestation.s ∧ r.facts.ee = t.attestation.ee ∧
+      t.attestation.attestedAt ≤ r.dt ∧ HonestAt s r.witness r.dt r.facts ∧ r.dt ≤ time := by
+  refine Classical.byContradiction fun hne => ?_
+  have := backed_split B hks (fun _ => false) fun r a b c H d => absurd ⟨r, a, b, c, H, d⟩ hne
+  have h0 : (ks.witnesses.eraseDups.filter (fun _ => false)).length = 0 := by simp
+  nomega
+
+theorem factsOf_latest {l : List Event} {f : Facts} (h : factsOf l = some f) :
+    ∃ ks, latestEstablishment l = some (f.ee, ks) ∧ f.s = l.length - 1 := by
+  unfold factsOf at h
+  cases hg : l.getLast? with
+  | none => rw [hg] at h; cases h
+  | some last =>
+    cases hl : latestEstablishment l with
+    | none => rw [hg, hl] at h; cases h
+    | some x =>
+      rw [hg, hl] at h; simp only [Option.bind, bind, pure, Option.some.injEq] at h
+      subst h; exact ⟨x.2, rfl, rfl⟩
+
+theorem nextEst_exists {k : List Event} {cp j : Seq} (hj : cp < j) (hs : (stateAt k j).isSome) :
+    ∃ i, nextEstablishment k cp = some i ∧ i ≤ j := by
+  have hjl := lt_of_stateAt_isSome hs
+  cases hn : nextEstablishment k cp with
+  | none =>
+    unfold nextEstablishment at hn
+    have := List.find?_eq_none.mp hn j (List.mem_range.mpr hjl)
+    simp [hj, hs] at this
+  | some i =>
+    obtain ⟨-, -, hbet⟩ := nextEstablishment_eq_some.mp hn
+    refine ⟨i, rfl, Nat.not_lt.mp fun hlt => ?_⟩
+    rw [hbet j hj hlt] at hs; cases hs
+
+theorem receiptorsBy_contains {e : Event} {t : Time} {w : Witness} (h : (e.receiptorsBy t).contains w = true) :
+    ∃ t', (w, t') ∈ e.receipts ∧ t' ≤ t := by
+  simp only [Event.receiptorsBy, List.contains_iff_mem, List.mem_map, List.mem_filter,
+    decide_eq_true_eq] at h
+  obtain ⟨⟨w', t'⟩, ⟨hm, ht⟩, rfl⟩ := h
+  exact ⟨t', hm, ht⟩
+
+theorem lag_bounded {s : State} {cp i : Seq} {t : Time}
+    (est : (stateAt s.kel cp).isSome) (next : nextEstablishment s.kel cp = some i)
+    (joint : jointBy s.kel s.faultBound i t = true) :
+    behindBy s cp i t ≤
+      (listedAt s cp).length - outgoingQuorum s.faultBound (listedAt s cp).length := by
+  obtain ⟨ks, hks⟩ := Option.isSome_iff_exists.mp est
+  have hlen := lt_of_stateAt_isSome (nextEstablishment_eq_some.mp next).2.1
+  have hprev := latest_before_next hks next
+  have he : s.kel[i]? = some s.kel[i] := List.getElem?_eq_getElem hlen
+  unfold jointBy at joint; rw [he, hprev] at joint
+  simp only [Bool.and_eq_true, decide_eq_true_eq] at joint
+  unfold behindBy listedAt; rw [he, hks]
+  simp only [Option.map_some, Option.getD_some]
+  split
+  · exact Nat.zero_le _
+  · have := countP_not_add (fun w => (s.kel[i].receiptorsBy t).contains w) ks.witnesses.eraseDups
+    rw [List.countP_eq_length_filter (p := fun w => (s.kel[i].receiptorsBy t).contains w)] at this
+    have j2 : outgoingQuorum s.faultBound ks.witnesses.eraseDups.length ≤
+        (ks.witnesses.eraseDups.filter (fun w => (s.kel[i].receiptorsBy t).contains w)).length := joint.2
+    nomega
+
 end CardanoKeri.Freshness

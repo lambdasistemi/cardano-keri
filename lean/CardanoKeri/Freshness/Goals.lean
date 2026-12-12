@@ -122,7 +122,82 @@ theorem fresh_spend_signer_was_current {s : State} (reach : Reach s)
       ∃ i e, nextEstablishment s.kel acc.checkpoint = some i ∧ s.kel[i]? = some e ∧
         e.madeAt ≤ acc.upper - r.maxAge ∧
         jointBy s.kel s.faultBound i (acc.upper - r.maxAge) = false := by
-  sorry
+  obtain ⟨-, ⟨ecp, hecp, hmcp⟩, f3, -, f5⟩ := reach_freshOK reach acc mem
+  obtain ⟨ks, hks, hkey⟩ := f3 p signer keys
+  obtain ⟨tk, -, B, hee, hmin, hage, -⟩ := f5 r requires
+  have T := reach_timeInv reach
+  have hks' : stateAt s.kel tk.attestation.ee = some ks := by rw [hee]; exact hks
+  have hlisted : listedAt s acc.checkpoint = ks.witnesses.eraseDups := by simp [listedAt, hks]
+  have hcl : compromisedListed s acc.checkpoint =
+      ks.witnesses.eraseDups.countP (s.compromised.contains ·) := by
+    unfold compromisedListed; rw [hlisted]
+  have key : ∀ x : Reply, x.facts.ee = tk.attestation.ee → HonestAt s x.witness x.dt x.facts →
+      ∀ i e t', acc.checkpoint < i → (stateAt s.kel i).isSome → s.kel[i]? = some e →
+      (x.witness, t') ∈ e.receipts → t' ≤ x.dt → False := by
+    intro x hxe H i e t' hi hsi he hr ht
+    obtain ⟨n, -, hf, -, hall, -⟩ := H
+    have hin := hall i e t' he hr ht
+    obtain ⟨ks2, hl2, -⟩ := factsOf_latest hf
+    rw [hxe, hee] at hl2
+    obtain ⟨-, hbet⟩ := latestEstablishment_eq_some.mp hl2
+    have hil : i < (s.kel.take n).length := by
+      simp only [List.length_take]; exact Nat.lt_min.mpr ⟨hin, lt_of_stateAt_isSome hsi⟩
+    have := hbet i hi hil
+    rw [stateAt_take_lt hin] at this
+    rw [this] at hsi; cases hsi
+  by_cases hcase : ∃ i e, nextEstablishment s.kel acc.checkpoint = some i ∧ s.kel[i]? = some e ∧
+      e.madeAt ≤ acc.upper - r.maxAge
+  · right
+    obtain ⟨i, e, hn, he, hmade⟩ := hcase
+    refine ⟨i, e, hn, he, hmade, ?_⟩
+    cases hj : jointBy s.kel s.faultBound i (acc.upper - r.maxAge)
+    · rfl
+    · exfalso
+      have hlag := lag_bounded (by rw [hks]; rfl) hn hj
+      obtain ⟨hcpi, hsi, -⟩ := nextEstablishment_eq_some.mp hn
+      have hcount := backed_split B hks' (fun w => !(e.receiptorsBy (acc.upper - r.maxAge)).contains w)
+        (fun x _ hxe hat H _ => by
+          show (!(e.receiptorsBy (acc.upper - r.maxAge)).contains x.witness) = true
+          cases hc : (e.receiptorsBy (acc.upper - r.maxAge)).contains x.witness
+          · rfl
+          · obtain ⟨t', hr, ht⟩ := receiptorsBy_contains hc
+            exact (key x hxe H i e t' hcpi hsi he hr (by nomega)).elim)
+      have hbeh : behindBy s acc.checkpoint i (acc.upper - r.maxAge) =
+          (ks.witnesses.eraseDups.filter (fun w => !(e.receiptorsBy (acc.upper - r.maxAge)).contains w)).length := by
+        unfold behindBy; rw [he]; simp only
+        rw [if_neg (by nomega), hlisted, List.countP_eq_length_filter]
+      rw [hlisted] at hlag bound; rw [hcl] at bound
+      nomega
+  · left
+    have hno : ∀ i e, nextEstablishment s.kel acc.checkpoint = some i → s.kel[i]? = some e →
+        acc.upper - r.maxAge < e.madeAt :=
+      fun i e h1 h2 => Nat.lt_of_not_le fun h3 => hcase ⟨i, e, h1, h2, h3⟩
+    have hb := bound
+    rw [hlisted, hcl] at hb
+    obtain ⟨x, -, -, hat, -, hd⟩ := backed_honest B hks' (by nomega)
+    have hL := Nat.le_max_left (acc.upper - r.maxAge) ecp.madeAt
+    have hC := Nat.le_max_right (acc.upper - r.maxAge) ecp.madeAt
+    refine ⟨max (acc.upper - r.maxAge) ecp.madeAt, by nomega, Nat.max_le.mpr ⟨by nomega, hmcp⟩, ?_⟩
+    obtain ⟨m, hm, hchar⟩ := logAsOf_char T.mono (max (acc.upper - r.maxAge) ecp.madeAt)
+    have hcpm : acc.checkpoint < m := (hchar _ _ hecp).mpr hC
+    have hlat : latestEstablishment (s.kel.take m) = some (acc.checkpoint, ks) := by
+      refine latestEstablishment_eq_some.mpr ⟨by rw [stateAt_take_lt hcpm]; exact hks, fun j hj hjm => ?_⟩
+      simp only [List.length_take, Nat.lt_min] at hjm
+      rw [stateAt_take_lt hjm.1]
+      cases hsj : stateAt s.kel j with
+      | none => rfl
+      | some ksj =>
+        exfalso
+        obtain ⟨i, hn, hij⟩ := nextEst_exists hj (by rw [hsj]; rfl)
+        obtain ⟨hcpi, hsi, -⟩ := nextEstablishment_eq_some.mp hn
+        have hil := lt_of_stateAt_isSome hsi
+        have hei := List.getElem?_eq_getElem hil
+        have h1 := hno i _ hn hei
+        have h2 := T.mono _ _ _ _ hecp hei hcpi
+        have h3 := (hchar i _ hei).mp (Nat.lt_of_le_of_lt hij hjm.1)
+        nomega
+    show currentKey (logAsOf s.kel _) = some signer
+    unfold currentKey; rw [hm, hlat]; simp [hkey]
 
 /-- **By a time the rotation is jointly confirmed, at most `N - M` witnesses
 lag** (principle XIV, R10, R11). Given a reachable state, when the next

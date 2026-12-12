@@ -447,7 +447,64 @@ theorem fresh_anchor_reads_the_log_within_age {s : State} (reach : Reach s)
     (bound : behindBy s acc.checkpoint (view + 1) (acc.upper - r.maxAge) + compromisedListed s acc.checkpoint <
       r.minCount) :
     ∃ τ, acc.upper ≤ τ + r.maxAge ∧ τ ≤ acc.time ∧ s.kel.take (view + 1) = logAsOf s.kel τ := by
-  sorry
+  obtain ⟨-, -, -, f4, f5⟩ := reach_freshOK reach acc mem
+  obtain ⟨ev, hev, hmv⟩ := f4 p view q use
+  obtain ⟨tk, -, B, hee, hmin, hage, hs⟩ := f5 r requires
+  have hsv := hs p view q use latest
+  have T := reach_timeInv reach
+  obtain ⟨ks, hks', _⟩ := id B
+  have hks : stateAt s.kel acc.checkpoint = some ks := hee ▸ hks'
+  have hlisted : listedAt s acc.checkpoint = ks.witnesses.eraseDups := by simp [listedAt, hks]
+  have hcl : compromisedListed s acc.checkpoint =
+      ks.witnesses.eraseDups.countP (s.compromised.contains ·) := by
+    unfold compromisedListed; rw [hlisted]
+  have key : ∀ x : Reply, x.facts.s = view → HonestAt s x.witness x.dt x.facts →
+      ∀ e t', s.kel[view + 1]? = some e → (x.witness, t') ∈ e.receipts → t' ≤ x.dt → False := by
+    intro x hxs H e t' he hr ht
+    obtain ⟨n, -, hf, -, hall, -⟩ := H
+    have hin := hall (view + 1) e t' he hr ht
+    obtain ⟨_, -, hfs⟩ := factsOf_latest hf
+    have hl := lt_of_getElem?_some he
+    have hmn : view + 2 ≤ min n s.kel.length := Nat.le_min.mpr ⟨hin, hl⟩
+    rw [List.length_take] at hfs
+    nomega
+  by_cases hcase : ∃ e, s.kel[view + 1]? = some e ∧ e.madeAt ≤ acc.upper - r.maxAge
+  · exfalso
+    obtain ⟨e, he, hmade⟩ := hcase
+    have hcount := backed_split B hks' (fun w => !(e.receiptorsBy (acc.upper - r.maxAge)).contains w)
+      (fun x hxs _ hat H _ => by
+        show (!(e.receiptorsBy (acc.upper - r.maxAge)).contains x.witness) = true
+        cases hc : (e.receiptorsBy (acc.upper - r.maxAge)).contains x.witness
+        · rfl
+        · obtain ⟨t', hr, ht⟩ := receiptorsBy_contains hc
+          exact (key x (hxs.trans hsv) H e t' he hr (by nomega)).elim)
+    have hbeh : behindBy s acc.checkpoint (view + 1) (acc.upper - r.maxAge) =
+        (ks.witnesses.eraseDups.filter (fun w => !(e.receiptorsBy (acc.upper - r.maxAge)).contains w)).length := by
+      unfold behindBy; rw [he]; simp only
+      rw [if_neg (by nomega), hlisted, List.countP_eq_length_filter]
+    rw [hcl] at bound
+    nomega
+  · have hno : ∀ e, s.kel[view + 1]? = some e → acc.upper - r.maxAge < e.madeAt :=
+      fun e h1 => Nat.lt_of_not_le fun h2 => hcase ⟨e, h1, h2⟩
+    have hb := bound
+    rw [hcl] at hb
+    obtain ⟨x, -, -, hat, -, hd⟩ := backed_honest B hks' (by nomega)
+    have hL := Nat.le_max_left (acc.upper - r.maxAge) ev.madeAt
+    have hV := Nat.le_max_right (acc.upper - r.maxAge) ev.madeAt
+    refine ⟨max (acc.upper - r.maxAge) ev.madeAt, by nomega, Nat.max_le.mpr ⟨by nomega, hmv⟩, ?_⟩
+    obtain ⟨m, hm, hchar⟩ := logAsOf_char T.mono (max (acc.upper - r.maxAge) ev.madeAt)
+    rw [hm]
+    have hvm : view < m := (hchar view ev hev).mpr hV
+    rcases Nat.lt_or_ge (view + 1) s.kel.length with hlt | hge
+    · have hme : m = view + 1 := by
+        refine Nat.le_antisymm (Nat.not_lt.mp fun h' => ?_) hvm
+        have h1 := List.getElem?_eq_getElem hlt
+        have h2 := (hchar _ _ h1).mp h'
+        have h3 := hno _ h1
+        have h4 := T.mono _ _ _ _ hev h1 (Nat.lt_succ_self _)
+        nomega
+      rw [hme]
+    · rw [List.take_of_length_le hge, List.take_of_length_le (by nomega)]
 
 /-- **Such a consumer never accepts a credential revoked more than its maximum
 age ago** (R7). Same Given; when it accepted a credential as valid, then every
@@ -461,7 +518,28 @@ theorem fresh_anchor_never_misses_an_old_revocation {s : State} (reach : Reach s
     (bound : behindBy s acc.checkpoint (view + 1) (acc.upper - r.maxAge) + compromisedListed s acc.checkpoint <
       r.minCount) :
     ∀ e ∈ s.kel, Seal.revoke cr ∈ e.seals → acc.upper < e.madeAt + r.maxAge := by
-  sorry
+  obtain ⟨τ, h1, -, h3⟩ := fresh_anchor_reads_the_log_within_age reach mem requires latest use bound
+  have hq := (reach_anchors reach acc mem p view (.valid cr) use).2.2
+  have T := reach_timeInv reach
+  intro e he hseal
+  obtain ⟨j, hj⟩ := List.mem_iff_getElem?.mp he
+  have hjl := lt_of_getElem?_some hj
+  by_cases hjv : j ≤ view
+  · exfalso
+    have hmem : e ∈ s.kel.take (view + 1) :=
+      List.mem_iff_getElem?.mpr ⟨j, by rw [List.getElem?_take]; simp [Nat.lt_succ_of_le hjv, hj]⟩
+    have hrev : (anchors (s.kel.take (view + 1))).contains (.revoke cr) = true :=
+      List.contains_iff_mem.mpr (List.mem_flatMap.mpr ⟨e, hmem, hseal⟩)
+    simp [Query.holds] at hq
+    exact hq.2 (List.contains_iff_mem.mp hrev)
+  · obtain ⟨m, hm, hchar⟩ := logAsOf_char T.mono τ
+    rw [hm] at h3
+    have hlt : τ < e.madeAt := Nat.lt_of_not_le fun hle => by
+      have hjm := (hchar j e hj).mpr hle
+      have := congrArg List.length h3
+      simp only [List.length_take] at this
+      nomega
+    nomega
 
 /-- **Comparing only the establishment event misses a revocation in an
 interaction event** (R7; story `establishment-only-misses-the-revocation`).

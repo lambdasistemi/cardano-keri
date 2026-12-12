@@ -1,4 +1,21 @@
 <!--
+Sync impact report, 2026-12-12: 2.3.0 -> 2.4.0. Minor: principle XIV is
+materially expanded with a second ground for conviction. Authority: the
+operator's ruling of 2026-12-12 on #725: "The question would be, can we
+convict it for this? If we can convict it, we are fine." … "And the reason we
+convict is that we cannot prove that the old keys has not been stolen." …
+"Yeah, I like it. Push it." The ruling amends the sentence "Conviction requires
+separate evidence under principle VI".
+Amended, principle XIV: a checkpoint superseded by the authentic rotation
+following its establishment event, signed by the committed next keys, is
+convicted and refused by every consumer, as keys and as anchors.
+Amended, Governance: the list of recorded instructions adds 2026-12-12.
+Dependent guidance synchronized: AGENTS.md (CLAUDE.md links to it).
+Dependent guidance not synchronized: the validators, the builders and `ckeri`,
+which do not implement the new ground; the commitment, settlement and
+termination of this conviction are open on #725.
+-->
+<!--
 Sync impact report, 2026-12-08: 2.2.0 -> 2.3.0. Minor: the benefactor role
 and the reason it exists are added to principle VI, which materially expands
 it, and the role is named in principle XII; three corollaries of principle VI
@@ -396,9 +413,26 @@ Enrollment requires a nonempty inception witness roster and an inception tally
 between one and the roster size, supported by distinct witness receipts. Every rotation from
 inception through the claimed tip must qualify. Later evidence may complete a
 missing quorum. Later witness additions cannot cure a witnessless inception.
-A missing receipt leaves the proposed successor ineligible. Conviction requires
-separate evidence under principle VI. Admission of a prefix establishes only
-the history through its tip.
+A missing receipt leaves the proposed successor ineligible. Admission of a
+prefix establishes only the history through its tip.
+
+**A checkpoint superseded by an authentic rotation is convicted** (amended
+2026-12-12; until then this paragraph said that conviction requires separate
+evidence under principle VI). Anyone may present the rotation event that
+follows the checkpoint's establishment event, signed by the keys whose digest
+the checkpoint commits as next. Only the controller can produce that rotation,
+and it proves the checkpoint's keys retired, whether or not it carries the
+outgoing quorum. The checkpoint is convicted as superseded, and every consumer
+refuses it, whether it reads the checkpoint's keys or content anchored in its
+log. The reason is that the rotation proves the old keys retired, nothing
+proves that they were not stolen, and a rotation without the outgoing quorum is
+one the registry cannot follow: an identity whose rotation is ineligible goes
+from stale to dead in that registry. Witnesses that such a rotation cuts stay
+honest and stale and would otherwise keep confirming the retired keys. The
+commitment, settlement and termination of this conviction are open
+([#725](https://github.com/lambdasistemi/cardano-keri/issues/725)); the
+model is `lean/CardanoKeri/Freshness/`. Conviction for duplicity remains
+under principle VI.
 
 This protection starts in newly created registries. Old registries are abandoned.
 There is no migration, inherited admission, or policy epoch. A consumer seeking
@@ -444,8 +478,8 @@ See [Joint Confirmed Witness Rotation, §11.5.2](https://raw.githubusercontent.c
 
 This constitution gates all spec/plan/tasks decisions: a plan that
 violates a principle is reworked, not excepted. It records the operator's
-instructions of 2026-09-11, 2026-10-30, 2026-11-24, 2026-12-03 and 2026-12-08
-and supersedes conflicting repository guidance and
+instructions of 2026-09-11, 2026-10-30, 2026-11-24, 2026-12-03, 2026-12-08
+and 2026-12-12 and supersedes conflicting repository guidance and
 prior owner interpretations; an agent or reviewer cannot grant itself an
 exception, and only a later explicit ruling amends it. Amendments are made
 by PR stating the authority, the rationale, the affected principles and the
@@ -455,4 +489,4 @@ expanded principle, a patch for a clarification. Per-issue specs defer to
 this document on conflict. The open escalations live in the
 [Lean correspondence register](https://github.com/lambdasistemi/cardano-keri/issues/435).
 
-**Version**: 2.3.0 | **Ratified**: 2026-07-07 | **Last Amended**: 2026-12-08
+**Version**: 2.4.0 | **Ratified**: 2026-07-07 | **Last Amended**: 2026-12-12

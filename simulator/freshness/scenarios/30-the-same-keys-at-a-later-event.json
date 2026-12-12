@@ -1,0 +1,471 @@
+{
+ "story": "the-same-keys-at-a-later-event",
+ "chapter": 3,
+ "order": 30,
+ "title": "The same keys at a later event",
+ "goal": "An attestation names the checkpoint's establishment event, not only its keys: after the checkpoint moves to a later event that installs the very same keys, the old attestation no longer serves.",
+ "registration": {
+  "said": 800,
+  "inception": {
+   "key": 80,
+   "next": 81,
+   "witnesses": [
+    1,
+    2,
+    3
+   ],
+   "threshold": 2
+  },
+  "receipts": [
+   1,
+   2,
+   3
+  ],
+  "faultBound": 0,
+  "window": 10,
+  "bond": 5,
+  "freezeBond": 50,
+  "willing": true,
+  "witnessesPublic": true
+ },
+ "steps": [
+  {
+   "action": {
+    "rotate": {
+     "said": 801,
+     "next": 81,
+     "witnesses": [
+      1,
+      2,
+      3
+     ],
+     "threshold": 2,
+     "receipts": [
+      1,
+      2,
+      3
+     ]
+    }
+   },
+   "who": "controller",
+   "say": "Alice: rotate to key 81, witnesses 1, 2, 3, threshold 2, receipted by 1, 2, 3",
+   "expect": "ok",
+   "exhibits": [
+    "current_roster_has_enough_up_to_date",
+    "joint_rotation_lag_bounded",
+    "public_witnesses_answer_a_hunter",
+    "rotate_ok_iff",
+    "rotationAcceptedBy_ok_iff",
+    "rotationAcceptedBy_refusals",
+    "willing_controller_attests_privately"
+   ]
+  },
+  {
+   "action": {
+    "rotate": {
+     "said": 802,
+     "next": 81,
+     "witnesses": [
+      1,
+      2,
+      3
+     ],
+     "threshold": 2,
+     "receipts": [
+      1,
+      2,
+      3
+     ]
+    }
+   },
+   "who": "controller",
+   "say": "Alice: rotate to key 81, witnesses 1, 2, 3, threshold 2, receipted by 1, 2, 3",
+   "expect": "ok",
+   "exhibits": [
+    "current_roster_has_enough_up_to_date",
+    "joint_rotation_lag_bounded",
+    "public_witnesses_answer_a_hunter",
+    "public_witnesses_let_a_hunter_advance",
+    "rotate_ok_iff",
+    "rotationAcceptedBy_ok_iff",
+    "rotationAcceptedBy_refusals"
+   ]
+  },
+  {
+   "action": {
+    "advance": {
+     "party": "controller",
+     "to": 2
+    }
+   },
+   "who": "controller",
+   "say": "Alice: advance the checkpoint to event 2",
+   "expect": "ok",
+   "exhibits": [
+    "advance_moves_checkpoint",
+    "advance_ok_iff",
+    "current_roster_has_enough_up_to_date",
+    "joint_rotation_lag_bounded",
+    "public_witnesses_answer_a_hunter",
+    "public_witnesses_let_a_hunter_advance"
+   ]
+  },
+  {
+   "action": {
+    "query": {
+     "party": "controller",
+     "w": 1
+    }
+   },
+   "who": "controller",
+   "say": "Alice: ask witness 1 for its key state",
+   "expect": "ok",
+   "exhibits": [
+    "current_roster_has_enough_up_to_date",
+    "held_reply_honest_or_forged",
+    "joint_rotation_lag_bounded",
+    "public_witnesses_answer_a_hunter",
+    "query_ok_iff",
+    "willing_controller_attests_privately"
+   ]
+  },
+  {
+   "action": {
+    "query": {
+     "party": "controller",
+     "w": 2
+    }
+   },
+   "who": "controller",
+   "say": "Alice: ask witness 2 for its key state",
+   "expect": "ok",
+   "exhibits": [
+    "current_roster_has_enough_up_to_date",
+    "held_reply_honest_or_forged",
+    "joint_rotation_lag_bounded",
+    "public_witnesses_answer_a_hunter",
+    "query_ok_iff",
+    "willing_controller_attests_privately"
+   ]
+  },
+  {
+   "action": {
+    "query": {
+     "party": "controller",
+     "w": 3
+    }
+   },
+   "who": "controller",
+   "say": "Alice: ask witness 3 for its key state",
+   "expect": "ok",
+   "exhibits": [
+    "current_roster_has_enough_up_to_date",
+    "held_reply_honest_or_forged",
+    "joint_rotation_lag_bounded",
+    "public_witnesses_answer_a_hunter",
+    "query_ok_iff",
+    "willing_controller_attests_privately"
+   ]
+  },
+  {
+   "action": {
+    "mint": {
+     "party": "controller",
+     "upper": 11,
+     "replies": [
+      {
+       "witness": 1,
+       "dt": 4,
+       "facts": {
+        "s": 2,
+        "d": 802,
+        "ee": 2,
+        "k": 81,
+        "n": 81,
+        "b": [
+         1,
+         2,
+         3
+        ],
+        "bt": 2
+       }
+      },
+      {
+       "witness": 2,
+       "dt": 5,
+       "facts": {
+        "s": 2,
+        "d": 802,
+        "ee": 2,
+        "k": 81,
+        "n": 81,
+        "b": [
+         1,
+         2,
+         3
+        ],
+        "bt": 2
+       }
+      },
+      {
+       "witness": 3,
+       "dt": 6,
+       "facts": {
+        "s": 2,
+        "d": 802,
+        "ee": 2,
+        "k": 81,
+        "n": 81,
+        "b": [
+         1,
+         2,
+         3
+        ],
+        "bt": 2
+       }
+      }
+     ]
+    }
+   },
+   "who": "controller",
+   "say": "Alice: mint an attestation from 3 replies (valid until 11)",
+   "expect": "ok",
+   "exhibits": [
+    "current_roster_has_enough_up_to_date",
+    "joint_rotation_lag_bounded",
+    "mint_dates_bounded",
+    "mint_ok_iff",
+    "minted_attestation_witnessed",
+    "one_attestation_two_maximum_ages",
+    "public_witnesses_answer_a_hunter",
+    "willing_controller_attests_privately"
+   ]
+  },
+  {
+   "action": {
+    "rotate": {
+     "said": 803,
+     "next": 81,
+     "witnesses": [
+      1,
+      2,
+      3
+     ],
+     "threshold": 2,
+     "receipts": [
+      1,
+      2,
+      3
+     ]
+    }
+   },
+   "who": "controller",
+   "say": "Alice: rotate to key 81, witnesses 1, 2, 3, threshold 2, receipted by 1, 2, 3",
+   "expect": "ok",
+   "exhibits": [
+    "current_roster_has_enough_up_to_date",
+    "joint_rotation_lag_bounded",
+    "one_attestation_two_maximum_ages",
+    "public_witnesses_answer_a_hunter",
+    "rotate_ok_iff",
+    "rotationAcceptedBy_ok_iff",
+    "rotationAcceptedBy_refusals",
+    "willing_controller_attests_privately"
+   ]
+  },
+  {
+   "action": {
+    "advance": {
+     "party": "controller",
+     "to": 3
+    }
+   },
+   "who": "controller",
+   "say": "Alice: advance the checkpoint to event 3",
+   "expect": "ok",
+   "exhibits": [
+    "advance_moves_checkpoint",
+    "advance_ok_iff",
+    "attestation_stops_matching_after_advance",
+    "current_roster_has_enough_up_to_date",
+    "joint_rotation_lag_bounded",
+    "one_attestation_two_maximum_ages",
+    "public_witnesses_answer_a_hunter",
+    "public_witnesses_let_a_hunter_advance"
+   ]
+  }
+ ],
+ "forks": [
+  {
+   "id": "old-attestation-same-keys",
+   "after": 9,
+   "title": "The attestation names event 2; the checkpoint stands at event 3, with the same keys",
+   "steps": [
+    {
+     "action": {
+      "spend": {
+       "c": {
+        "id": 9,
+        "requirement": {
+         "minCount": 2,
+         "maxAge": 1000
+        },
+        "comparison": "establishment"
+       },
+       "party": "controller",
+       "signer": 81,
+       "upper": 14,
+       "a": {
+        "s": 2,
+        "d": 802,
+        "ee": 2,
+        "k": 81,
+        "n": 81,
+        "attestedAt": 4,
+        "count": 3
+       }
+      }
+     },
+     "who": "controller",
+     "say": "Alice: spend with key 81 for a consumer requiring 2 witnesses at most 1000 old, presenting an attestation dated 4",
+     "expect": "notCheckpointState",
+     "exhibits": [
+      "attestation_stops_matching_after_advance",
+      "current_roster_has_enough_up_to_date",
+      "fresh_ok_iff",
+      "fresh_refusals",
+      "joint_rotation_lag_bounded",
+      "mismatched_attestation_refused_by_spend",
+      "one_attestation_two_maximum_ages",
+      "public_witnesses_answer_a_hunter",
+      "spend_ignores_holder",
+      "spend_ok_iff",
+      "spend_refusals",
+      "willing_controller_attests_privately"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "old-attestation-as-an-anchor-read",
+   "after": 9,
+   "title": "The same old attestation does not serve an anchor read either",
+   "steps": [
+    {
+     "action": {
+      "interact": {
+       "said": 804,
+       "seals": [
+        {
+         "issue": {
+          "credential": 7
+         }
+        }
+       ],
+       "receipts": [
+        1,
+        2,
+        3
+       ]
+      }
+     },
+     "who": "controller",
+     "say": "Alice: anchor issues credential 7, receipted by 1, 2, 3",
+     "expect": "ok",
+     "exhibits": [
+      "acceptedBy_ok_iff",
+      "acceptedBy_refusals",
+      "attestation_stops_matching_after_advance",
+      "current_roster_has_enough_up_to_date",
+      "interact_ok_iff",
+      "joint_rotation_lag_bounded",
+      "one_attestation_two_maximum_ages",
+      "public_witnesses_answer_a_hunter",
+      "willing_controller_attests_privately"
+     ]
+    },
+    {
+     "action": {
+      "consume": {
+       "c": {
+        "id": 9,
+        "requirement": {
+         "minCount": 2,
+         "maxAge": 1000
+        },
+        "comparison": "establishment"
+       },
+       "party": "controller",
+       "view": 4,
+       "query": {
+        "valid": {
+         "credential": 7
+        }
+       },
+       "upper": 400,
+       "a": {
+        "s": 2,
+        "d": 802,
+        "ee": 2,
+        "k": 81,
+        "n": 81,
+        "attestedAt": 4,
+        "count": 3
+       }
+      }
+     },
+     "who": "controller",
+     "say": "Alice: show the log up to event 4: credential 7 is valid, to a consumer requiring 2 witnesses at most 1000 old, presenting an attestation dated 4",
+     "expect": "notCheckpointState",
+     "exhibits": [
+      "attestation_stops_matching_after_advance",
+      "consume_ignores_holder",
+      "consume_ok_iff",
+      "consume_refusals",
+      "current_roster_has_enough_up_to_date",
+      "fresh_ok_iff",
+      "fresh_refusals",
+      "joint_rotation_lag_bounded",
+      "mismatched_attestation_refused_by_consume",
+      "one_attestation_two_maximum_ages",
+      "public_witnesses_answer_a_hunter",
+      "willing_controller_attests_privately"
+     ]
+    }
+   ]
+  }
+ ],
+ "bullets": [
+  {
+   "label": "The chain checks",
+   "clauses": [
+    {
+     "id": "the-same-keys-at-a-later-event.the-chain-checks-1.mismatched_attestation_refused_by_spend",
+     "text": "an attestation names the establishment event as well as the keys",
+     "tie": {
+      "theorem": "mismatched_attestation_refused_by_spend"
+     }
+    },
+    {
+     "id": "the-same-keys-at-a-later-event.the-chain-checks-2.mismatched_attestation_refused_by_consume",
+     "text": "the same holds for an anchor read",
+     "tie": {
+      "theorem": "mismatched_attestation_refused_by_consume"
+     }
+    }
+   ]
+  },
+  {
+   "label": "Fails closed",
+   "clauses": [
+    {
+     "id": "the-same-keys-at-a-later-event.fails-closed-1.notCheckpointState",
+     "text": "an attestation naming an earlier event is refused though the keys are the same",
+     "tie": {
+      "refusal": "notCheckpointState"
+     }
+    }
+   ]
+  }
+ ]
+}

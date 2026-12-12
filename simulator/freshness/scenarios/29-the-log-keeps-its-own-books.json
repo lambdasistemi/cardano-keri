@@ -1,0 +1,686 @@
+{
+ "story": "the-log-keeps-its-own-books",
+ "chapter": 7,
+ "order": 29,
+ "title": "The log keeps its own books",
+ "goal": "The controller's log refuses a repeated digest, a rotation without its quorum of receipts, a receipt from a witness the roster does not list, and the like; its witnesses receipt late, never twice.",
+ "registration": {
+  "said": 700,
+  "inception": {
+   "key": 70,
+   "next": 71,
+   "witnesses": [
+    1,
+    2,
+    3
+   ],
+   "threshold": 2
+  },
+  "receipts": [
+   1,
+   2
+  ],
+  "faultBound": 0,
+  "window": 10,
+  "bond": 5,
+  "freezeBond": 50,
+  "willing": true,
+  "witnessesPublic": true
+ },
+ "steps": [
+  {
+   "action": {
+    "interact": {
+     "said": 701,
+     "seals": [
+      {
+       "issue": {
+        "credential": 7
+       }
+      }
+     ],
+     "receipts": [
+      1,
+      2
+     ]
+    }
+   },
+   "who": "controller",
+   "say": "Alice: anchor issues credential 7, receipted by 1, 2",
+   "expect": "ok",
+   "exhibits": [
+    "acceptedBy_ok_iff",
+    "acceptedBy_refusals",
+    "current_roster_has_enough_up_to_date",
+    "interact_ok_iff",
+    "public_witnesses_answer_a_hunter",
+    "willing_controller_attests_privately"
+   ]
+  },
+  {
+   "action": {
+    "receipt": {
+     "i": 1,
+     "ws": [
+      3
+     ]
+    }
+   },
+   "who": "witnesses",
+   "say": "the witnesses: witnesses 3 receipt event 1 late",
+   "expect": "ok",
+   "exhibits": [
+    "current_roster_has_enough_up_to_date",
+    "public_witnesses_answer_a_hunter",
+    "receipt_ok_iff",
+    "willing_controller_attests_privately"
+   ]
+  },
+  {
+   "action": {
+    "rotate": {
+     "said": 702,
+     "next": 72,
+     "witnesses": [
+      1,
+      2,
+      3
+     ],
+     "threshold": 2,
+     "receipts": [
+      1,
+      2,
+      3
+     ]
+    }
+   },
+   "who": "controller",
+   "say": "Alice: rotate to key 72, witnesses 1, 2, 3, threshold 2, receipted by 1, 2, 3",
+   "expect": "ok",
+   "exhibits": [
+    "current_roster_has_enough_up_to_date",
+    "joint_rotation_lag_bounded",
+    "public_witnesses_answer_a_hunter",
+    "rotate_ok_iff",
+    "rotationAcceptedBy_ok_iff",
+    "rotationAcceptedBy_refusals",
+    "willing_controller_attests_privately"
+   ]
+  },
+  {
+   "action": {
+    "serve": {
+     "upTo": 3
+    }
+   },
+   "who": "controller",
+   "say": "Alice: serve the first 3 events to outsiders",
+   "expect": "ok",
+   "exhibits": [
+    "current_roster_has_enough_up_to_date",
+    "joint_rotation_lag_bounded",
+    "public_witnesses_answer_a_hunter",
+    "public_witnesses_let_a_hunter_advance",
+    "serve_ok_iff"
+   ]
+  },
+  {
+   "action": {
+    "setPublic": {
+     "pub": false
+    }
+   },
+   "who": "controller",
+   "say": "Alice: witnesses become private",
+   "expect": "ok",
+   "exhibits": [
+    "current_roster_has_enough_up_to_date",
+    "joint_rotation_lag_bounded",
+    "public_witnesses_answer_a_hunter",
+    "public_witnesses_let_a_hunter_advance",
+    "setPublic_never_refused",
+    "setPublic_ok_iff"
+   ]
+  },
+  {
+   "action": {
+    "compromise": {
+     "w": 3
+    }
+   },
+   "who": "attacker",
+   "say": "Mallory: witness 3's key is taken",
+   "expect": "ok",
+   "exhibits": [
+    "compromise_never_refused",
+    "compromise_ok_iff",
+    "current_roster_has_enough_up_to_date",
+    "joint_rotation_lag_bounded",
+    "private_witnesses_answer_no_third_party"
+   ]
+  },
+  {
+   "action": {
+    "tick": {
+     "by_": 2
+    }
+   },
+   "who": "clock",
+   "say": "time: time +2",
+   "expect": "ok",
+   "exhibits": [
+    "current_roster_has_enough_up_to_date",
+    "joint_rotation_lag_bounded",
+    "private_witnesses_answer_no_third_party",
+    "tick_never_refused",
+    "tick_ok_iff"
+   ]
+  }
+ ],
+ "forks": [
+  {
+   "id": "digest-already-used",
+   "after": 7,
+   "title": "A digest already in the log is refused",
+   "steps": [
+    {
+     "action": {
+      "rotate": {
+       "said": 701,
+       "next": 73,
+       "witnesses": [
+        1,
+        2,
+        3
+       ],
+       "threshold": 2,
+       "receipts": [
+        1,
+        2,
+        3
+       ]
+      }
+     },
+     "who": "controller",
+     "say": "Alice: rotate to key 73, witnesses 1, 2, 3, threshold 2, receipted by 1, 2, 3",
+     "expect": "saidReused",
+     "exhibits": [
+      "current_roster_has_enough_up_to_date",
+      "joint_rotation_lag_bounded",
+      "private_witnesses_answer_no_third_party",
+      "rotate_ok_iff",
+      "rotate_refusals",
+      "rotationAcceptedBy_ok_iff",
+      "rotationAcceptedBy_refusals"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "rotation-without-receipts",
+   "after": 7,
+   "title": "A rotation needs its threshold of receipts",
+   "steps": [
+    {
+     "action": {
+      "rotate": {
+       "said": 703,
+       "next": 73,
+       "witnesses": [
+        1,
+        2,
+        3
+       ],
+       "threshold": 2,
+       "receipts": []
+      }
+     },
+     "who": "controller",
+     "say": "Alice: rotate to key 73, witnesses 1, 2, 3, threshold 2, receipted by none",
+     "expect": "underReceipted",
+     "exhibits": [
+      "current_roster_has_enough_up_to_date",
+      "joint_rotation_lag_bounded",
+      "private_witnesses_answer_no_third_party",
+      "rotate_ok_iff",
+      "rotate_refusals",
+      "rotationAcceptedBy_ok_iff",
+      "rotationAcceptedBy_refusals"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "rotation-unlisted-receipt",
+   "after": 7,
+   "title": "A receipt from a witness neither roster lists is refused",
+   "steps": [
+    {
+     "action": {
+      "rotate": {
+       "said": 703,
+       "next": 73,
+       "witnesses": [
+        1,
+        2,
+        3
+       ],
+       "threshold": 2,
+       "receipts": [
+        1,
+        9
+       ]
+      }
+     },
+     "who": "controller",
+     "say": "Alice: rotate to key 73, witnesses 1, 2, 3, threshold 2, receipted by 1, 9",
+     "expect": "unlistedReceipt",
+     "exhibits": [
+      "current_roster_has_enough_up_to_date",
+      "joint_rotation_lag_bounded",
+      "private_witnesses_answer_no_third_party",
+      "rotate_ok_iff",
+      "rotate_refusals",
+      "rotationAcceptedBy_ok_iff",
+      "rotationAcceptedBy_refusals"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "rotation-twice-receipted",
+   "after": 7,
+   "title": "The same witness cannot receipt twice",
+   "steps": [
+    {
+     "action": {
+      "rotate": {
+       "said": 703,
+       "next": 73,
+       "witnesses": [
+        1,
+        2,
+        3
+       ],
+       "threshold": 2,
+       "receipts": [
+        1,
+        1
+       ]
+      }
+     },
+     "who": "controller",
+     "say": "Alice: rotate to key 73, witnesses 1, 2, 3, threshold 2, receipted by 1, 1",
+     "expect": "duplicateReceipt",
+     "exhibits": [
+      "current_roster_has_enough_up_to_date",
+      "joint_rotation_lag_bounded",
+      "private_witnesses_answer_no_third_party",
+      "rotate_ok_iff",
+      "rotate_refusals",
+      "rotationAcceptedBy_ok_iff",
+      "rotationAcceptedBy_refusals"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "interaction-without-receipts",
+   "after": 7,
+   "title": "An interaction event needs its threshold of receipts",
+   "steps": [
+    {
+     "action": {
+      "interact": {
+       "said": 703,
+       "seals": [],
+       "receipts": []
+      }
+     },
+     "who": "controller",
+     "say": "Alice: anchor nothing, receipted by none",
+     "expect": "underReceipted",
+     "exhibits": [
+      "acceptedBy_ok_iff",
+      "acceptedBy_refusals",
+      "current_roster_has_enough_up_to_date",
+      "interact_ok_iff",
+      "interact_refusals",
+      "joint_rotation_lag_bounded",
+      "private_witnesses_answer_no_third_party"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "receipt-for-a-missing-event",
+   "after": 7,
+   "title": "No receipt for an event the log does not have",
+   "steps": [
+    {
+     "action": {
+      "receipt": {
+       "i": 9,
+       "ws": [
+        1
+       ]
+      }
+     },
+     "who": "witnesses",
+     "say": "the witnesses: witnesses 1 receipt event 9 late",
+     "expect": "eventNotInLog",
+     "exhibits": [
+      "current_roster_has_enough_up_to_date",
+      "joint_rotation_lag_bounded",
+      "private_witnesses_answer_no_third_party",
+      "receipt_ok_iff",
+      "receipt_refusals"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "receipt-from-an-unlisted-witness",
+   "after": 7,
+   "title": "A late receipt from an unlisted witness is refused",
+   "steps": [
+    {
+     "action": {
+      "receipt": {
+       "i": 0,
+       "ws": [
+        9
+       ]
+      }
+     },
+     "who": "witnesses",
+     "say": "the witnesses: witnesses 9 receipt event 0 late",
+     "expect": "unlistedReceipt",
+     "exhibits": [
+      "current_roster_has_enough_up_to_date",
+      "joint_rotation_lag_bounded",
+      "private_witnesses_answer_no_third_party",
+      "receipt_ok_iff",
+      "receipt_refusals"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "receipt-twice",
+   "after": 7,
+   "title": "A witness that already receipted cannot receipt again",
+   "steps": [
+    {
+     "action": {
+      "receipt": {
+       "i": 0,
+       "ws": [
+        1
+       ]
+      }
+     },
+     "who": "witnesses",
+     "say": "the witnesses: witnesses 1 receipt event 0 late",
+     "expect": "duplicateReceipt",
+     "exhibits": [
+      "current_roster_has_enough_up_to_date",
+      "joint_rotation_lag_bounded",
+      "private_witnesses_answer_no_third_party",
+      "receipt_ok_iff",
+      "receipt_refusals"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "serve-beyond-the-log",
+   "after": 7,
+   "title": "The agent cannot serve events the log lacks",
+   "steps": [
+    {
+     "action": {
+      "serve": {
+       "upTo": 99
+      }
+     },
+     "who": "controller",
+     "say": "Alice: serve the first 99 events to outsiders",
+     "expect": "servedBeyondLog",
+     "exhibits": [
+      "current_roster_has_enough_up_to_date",
+      "joint_rotation_lag_bounded",
+      "private_witnesses_answer_no_third_party",
+      "serve_ok_iff",
+      "serve_refusals"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "leak-of-a-stranger-key",
+   "after": 7,
+   "title": "Only a key that signed for the identifier can leak",
+   "steps": [
+    {
+     "action": {
+      "leak": {
+       "key": 77
+      }
+     },
+     "who": "attacker",
+     "say": "Mallory: key 77 leaks",
+     "expect": "keyNotInLog",
+     "exhibits": [
+      "current_roster_has_enough_up_to_date",
+      "joint_rotation_lag_bounded",
+      "leak_ok_iff",
+      "leak_refusals",
+      "private_witnesses_answer_no_third_party"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "forge-without-the-key",
+   "after": 7,
+   "title": "Mallory cannot forge a witness whose key she does not hold",
+   "steps": [
+    {
+     "action": {
+      "forge": {
+       "w": 2,
+       "dt": 5,
+       "facts": {
+        "s": 0,
+        "d": 700,
+        "ee": 0,
+        "k": 70,
+        "n": 71,
+        "b": [
+         1,
+         2,
+         3
+        ],
+        "bt": 2
+       }
+      }
+     },
+     "who": "attacker",
+     "say": "Mallory: forge witness 2's reply dated 5: log up to event 0, keys 70/71",
+     "expect": "witnessNotCompromised",
+     "exhibits": [
+      "current_roster_has_enough_up_to_date",
+      "forge_ok_iff",
+      "forge_refusals",
+      "joint_rotation_lag_bounded",
+      "private_witnesses_answer_no_third_party"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "a-witness-with-no-log",
+   "after": 7,
+   "title": "A witness that never receipted anything has no key state to report",
+   "steps": [
+    {
+     "action": {
+      "query": {
+       "party": "controller",
+       "w": 9
+      }
+     },
+     "who": "controller",
+     "say": "Alice: ask witness 9 for its key state",
+     "expect": "witnessHasNoLog",
+     "exhibits": [
+      "current_roster_has_enough_up_to_date",
+      "joint_rotation_lag_bounded",
+      "private_witnesses_answer_no_third_party",
+      "query_ok_iff",
+      "query_refusals"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "advance-to-the-checkpoint-itself",
+   "after": 7,
+   "title": "The checkpoint advances only to a later establishment event",
+   "steps": [
+    {
+     "action": {
+      "advance": {
+       "party": "hunter",
+       "to": 0
+      }
+     },
+     "who": "hunter",
+     "say": "Hal: advance the checkpoint to event 0",
+     "expect": "notLaterEstablishment",
+     "exhibits": [
+      "advance_ok_iff",
+      "advance_refusals",
+      "current_roster_has_enough_up_to_date",
+      "joint_rotation_lag_bounded",
+      "private_witnesses_answer_no_third_party"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "compromising-twice",
+   "after": 7,
+   "title": "A witness key taken twice is taken once more: nothing refuses",
+   "steps": [
+    {
+     "action": {
+      "compromise": {
+       "w": 3
+      }
+     },
+     "who": "attacker",
+     "say": "Mallory: witness 3's key is taken",
+     "expect": "ok",
+     "exhibits": [
+      "compromise_never_refused",
+      "compromise_ok_iff",
+      "current_roster_has_enough_up_to_date",
+      "joint_rotation_lag_bounded",
+      "private_witnesses_answer_no_third_party"
+     ]
+    }
+   ]
+  }
+ ],
+ "bullets": [
+  {
+   "label": "The chain checks",
+   "clauses": [
+    {
+     "id": "the-log-keeps-its-own-books.the-chain-checks-1.receipt_ok_iff",
+     "text": "a late receipt records what the witness has seen",
+     "tie": {
+      "theorem": "receipt_ok_iff"
+     }
+    }
+   ]
+  },
+  {
+   "label": "Fails closed",
+   "clauses": [
+    {
+     "id": "the-log-keeps-its-own-books.fails-closed-1.saidReused",
+     "text": "a digest already in the log is refused",
+     "tie": {
+      "refusal": "saidReused"
+     }
+    },
+    {
+     "id": "the-log-keeps-its-own-books.fails-closed-2.underReceipted",
+     "text": "a rotation needs its threshold of receipts",
+     "tie": {
+      "refusal": "underReceipted"
+     }
+    },
+    {
+     "id": "the-log-keeps-its-own-books.fails-closed-3.unlistedReceipt",
+     "text": "receipts from unlisted witnesses are refused",
+     "tie": {
+      "refusal": "unlistedReceipt"
+     }
+    },
+    {
+     "id": "the-log-keeps-its-own-books.fails-closed-4.duplicateReceipt",
+     "text": "a witness receipts an event once",
+     "tie": {
+      "refusal": "duplicateReceipt"
+     }
+    },
+    {
+     "id": "the-log-keeps-its-own-books.fails-closed-5.eventNotInLog",
+     "text": "there is no receipt for an event the log does not have",
+     "tie": {
+      "refusal": "eventNotInLog"
+     }
+    },
+    {
+     "id": "the-log-keeps-its-own-books.fails-closed-6.servedBeyondLog",
+     "text": "the agent serves only events the log has",
+     "tie": {
+      "refusal": "servedBeyondLog"
+     }
+    },
+    {
+     "id": "the-log-keeps-its-own-books.fails-closed-7.keyNotInLog",
+     "text": "only a key that signed for the identifier can leak",
+     "tie": {
+      "refusal": "keyNotInLog"
+     }
+    },
+    {
+     "id": "the-log-keeps-its-own-books.fails-closed-8.witnessNotCompromised",
+     "text": "a forged reply needs the witness key",
+     "tie": {
+      "refusal": "witnessNotCompromised"
+     }
+    },
+    {
+     "id": "the-log-keeps-its-own-books.fails-closed-9.witnessHasNoLog",
+     "text": "a witness that receipted nothing has no key state",
+     "tie": {
+      "refusal": "witnessHasNoLog"
+     }
+    },
+    {
+     "id": "the-log-keeps-its-own-books.fails-closed-10.notLaterEstablishment",
+     "text": "the checkpoint advances only to a later establishment event",
+     "tie": {
+      "refusal": "notLaterEstablishment"
+     }
+    }
+   ]
+  }
+ ]
+}

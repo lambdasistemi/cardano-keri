@@ -1,0 +1,312 @@
+{
+ "story": "private-witnesses-unbounded-drag",
+ "chapter": 5,
+ "order": 13,
+ "title": "Private witnesses: the drag has no bound",
+ "goal": "The agent serves only the log up to the issuance and withholds the revocation. A hundred instants later the revoked credential is still accepted.",
+ "registration": {
+  "bond": 5,
+  "faultBound": 0,
+  "freezeBond": 50,
+  "inception": {
+   "key": 40,
+   "next": 41,
+   "threshold": 2,
+   "witnesses": [
+    1,
+    2,
+    3
+   ]
+  },
+  "receipts": [
+   1,
+   2,
+   3
+  ],
+  "said": 400,
+  "willing": false,
+  "window": 10,
+  "witnessesPublic": false
+ },
+ "steps": [
+  {
+   "action": {
+    "interact": {
+     "receipts": [
+      1,
+      2,
+      3
+     ],
+     "said": 401,
+     "seals": [
+      {
+       "issue": {
+        "credential": 7
+       }
+      }
+     ]
+    }
+   },
+   "who": "controller",
+   "say": "Alice: anchor issues credential 7, receipted by 1, 2, 3",
+   "expect": "ok",
+   "exhibits": [
+    "acceptedBy_ok_iff",
+    "acceptedBy_refusals",
+    "current_roster_has_enough_up_to_date",
+    "interact_ok_iff",
+    "private_witnesses_answer_no_third_party",
+    "unwilling_controller_queries_nothing"
+   ]
+  },
+  {
+   "action": {
+    "serve": {
+     "upTo": 2
+    }
+   },
+   "who": "controller",
+   "say": "Alice: serve the first 2 events to outsiders",
+   "expect": "ok",
+   "exhibits": [
+    "current_roster_has_enough_up_to_date",
+    "private_witnesses_answer_no_third_party",
+    "serve_ok_iff",
+    "unwilling_controller_queries_nothing"
+   ]
+  },
+  {
+   "action": {
+    "interact": {
+     "receipts": [
+      1,
+      2,
+      3
+     ],
+     "said": 402,
+     "seals": [
+      {
+       "revoke": {
+        "credential": 7
+       }
+      }
+     ]
+    }
+   },
+   "who": "controller",
+   "say": "Alice: anchor revokes credential 7, receipted by 1, 2, 3",
+   "expect": "ok",
+   "exhibits": [
+    "acceptedBy_ok_iff",
+    "acceptedBy_refusals",
+    "current_roster_has_enough_up_to_date",
+    "interact_ok_iff",
+    "private_witnesses_answer_no_third_party",
+    "unwilling_controller_queries_nothing"
+   ]
+  },
+  {
+   "action": {
+    "tick": {
+     "by_": 100
+    }
+   },
+   "who": "clock",
+   "say": "time: time +100",
+   "expect": "ok",
+   "exhibits": [
+    "current_roster_has_enough_up_to_date",
+    "private_witnesses_answer_no_third_party",
+    "tick_never_refused",
+    "tick_ok_iff",
+    "unwilling_controller_queries_nothing"
+   ]
+  },
+  {
+   "action": {
+    "consume": {
+     "a": null,
+     "c": {
+      "comparison": "latestEvent",
+      "id": 1,
+      "requirement": null
+     },
+     "party": "hunter",
+     "query": {
+      "valid": {
+       "credential": 7
+      }
+     },
+     "upper": 103,
+     "view": 1
+    }
+   },
+   "who": "hunter",
+   "say": "Hal: show the log up to event 1: credential 7 is valid, to a consumer that requires no freshness",
+   "expect": "ok",
+   "exhibits": [
+    "accepted_anchor_holds_on_a_prefix",
+    "consume_keeps_tokens",
+    "consume_ok_iff",
+    "current_roster_has_enough_up_to_date",
+    "fresh_ok_iff",
+    "private_witnesses_answer_no_third_party",
+    "private_witnesses_drag_without_bound",
+    "unwilling_controller_queries_nothing"
+   ]
+  }
+ ],
+ "forks": [
+  {
+   "id": "consume-refused-withheld",
+   "after": 5,
+   "lean": true,
+   "title": "Show the log up to event 2: credential 7 is valid, to a consumer that requires no freshness: refused. The party cannot obtain that part of the log: the witnesses are private and the agent has not served it.",
+   "steps": [
+    {
+     "action": {
+      "consume": {
+       "a": null,
+       "c": {
+        "comparison": "latestEvent",
+        "id": 1,
+        "requirement": null
+       },
+       "party": "hunter",
+       "query": {
+        "valid": {
+         "credential": 7
+        }
+       },
+       "upper": 104,
+       "view": 2
+      }
+     },
+     "who": "hunter",
+     "say": "Hal: show the log up to event 2: credential 7 is valid, to a consumer that requires no freshness",
+     "expect": "withheld",
+     "exhibits": [
+      "consume_ok_iff",
+      "consume_refusals",
+      "current_roster_has_enough_up_to_date",
+      "fresh_ok_iff",
+      "private_witnesses_answer_no_third_party",
+      "private_witnesses_drag_without_bound",
+      "unwilling_controller_queries_nothing"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "query-refused-privateWitnesses",
+   "after": 5,
+   "lean": true,
+   "title": "Ask witness 1 for its key state: refused. The witnesses are private: they answer only the controller.",
+   "steps": [
+    {
+     "action": {
+      "query": {
+       "party": "hunter",
+       "w": 1
+      }
+     },
+     "who": "hunter",
+     "say": "Hal: ask witness 1 for its key state",
+     "expect": "privateWitnesses",
+     "exhibits": [
+      "current_roster_has_enough_up_to_date",
+      "private_witnesses_answer_no_third_party",
+      "private_witnesses_drag_without_bound",
+      "query_ok_iff",
+      "query_refusals",
+      "unwilling_controller_queries_nothing"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "consume-refused-noAttestation",
+   "after": 5,
+   "lean": true,
+   "title": "Show the log up to event 1: credential 7 is valid, to a consumer requiring 2 witnesses at most 5 old, comparing the latest event: refused. The consumer requires freshness and no attestation was presented.",
+   "steps": [
+    {
+     "action": {
+      "consume": {
+       "a": null,
+       "c": {
+        "comparison": "latestEvent",
+        "id": 4,
+        "requirement": {
+         "maxAge": 5,
+         "minCount": 2
+        }
+       },
+       "party": "hunter",
+       "query": {
+        "valid": {
+         "credential": 7
+        }
+       },
+       "upper": 104,
+       "view": 1
+      }
+     },
+     "who": "hunter",
+     "say": "Hal: show the log up to event 1: credential 7 is valid, to a consumer requiring 2 witnesses at most 5 old, comparing the latest event",
+     "expect": "noAttestation",
+     "exhibits": [
+      "consume_ok_iff",
+      "consume_refusals",
+      "current_roster_has_enough_up_to_date",
+      "fresh_ok_iff",
+      "fresh_refusals",
+      "private_witnesses_answer_no_third_party",
+      "private_witnesses_drag_without_bound",
+      "unwilling_controller_queries_nothing"
+     ]
+    }
+   ]
+  }
+ ],
+ "bullets": [
+  {
+   "label": "The chain checks",
+   "clauses": [
+    {
+     "id": "private-witnesses-unbounded-drag.the-chain-checks-1.private_witnesses_drag_without_bound",
+     "text": "with private witnesses a consumer requiring no freshness accepts a revoked credential after any delay",
+     "tie": {
+      "theorem": "private_witnesses_drag_without_bound"
+     }
+    }
+   ]
+  },
+  {
+   "label": "Fails closed",
+   "clauses": [
+    {
+     "id": "private-witnesses-unbounded-drag.fails-closed-1.withheld",
+     "text": "the agent withholds the events it did not serve",
+     "tie": {
+      "refusal": "withheld"
+     }
+    },
+    {
+     "id": "private-witnesses-unbounded-drag.fails-closed-2.privateWitnesses",
+     "text": "private witnesses answer no third party",
+     "tie": {
+      "refusal": "privateWitnesses"
+     }
+    },
+    {
+     "id": "private-witnesses-unbounded-drag.fails-closed-3.noAttestation",
+     "text": "a consumer requiring freshness accepts nothing without an attestation",
+     "tie": {
+      "refusal": "noAttestation"
+     }
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,249 @@
+{
+ "story": "a-suspended-checkpoint-refuses-anchored-content",
+ "chapter": 6,
+ "order": 32,
+ "title": "A suspended checkpoint refuses anchored content too",
+ "goal": "A credential was issued before the rotation the registry cannot follow. Once the checkpoint is suspended no consumer reads it, though the issuance is in the log.",
+ "registration": {
+  "said": 950,
+  "inception": {
+   "key": 95,
+   "next": 96,
+   "witnesses": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "threshold": 4
+  },
+  "receipts": [
+   1,
+   2,
+   3,
+   4,
+   5
+  ],
+  "faultBound": 0,
+  "window": 10,
+  "bond": 5,
+  "freezeBond": 50,
+  "willing": false,
+  "witnessesPublic": true
+ },
+ "steps": [
+  {
+   "action": {
+    "interact": {
+     "said": 951,
+     "seals": [
+      {
+       "issue": {
+        "credential": 7
+       }
+      }
+     ],
+     "receipts": [
+      1,
+      2,
+      3,
+      4
+     ]
+    }
+   },
+   "who": "controller",
+   "say": "Alice: anchor issues credential 7, receipted by 1, 2, 3, 4",
+   "expect": "ok",
+   "exhibits": [
+    "acceptedBy_ok_iff",
+    "acceptedBy_refusals",
+    "current_roster_has_enough_up_to_date",
+    "interact_ok_iff",
+    "public_witnesses_answer_a_hunter",
+    "unwilling_controller_queries_nothing"
+   ]
+  },
+  {
+   "action": {
+    "rotate": {
+     "said": 952,
+     "next": 97,
+     "witnesses": [
+      6,
+      7,
+      8,
+      9,
+      10
+     ],
+     "threshold": 4,
+     "receipts": [
+      6,
+      7,
+      8,
+      9
+     ]
+    }
+   },
+   "who": "controller",
+   "say": "Alice: rotate to key 97, witnesses 6, 7, 8, 9, 10, threshold 4, receipted by 6, 7, 8, 9",
+   "expect": "ok",
+   "exhibits": [
+    "current_roster_has_enough_up_to_date",
+    "public_witnesses_answer_a_hunter",
+    "rotate_ok_iff",
+    "rotationAcceptedBy_ok_iff",
+    "rotationAcceptedBy_refusals",
+    "unwilling_controller_queries_nothing"
+   ]
+  },
+  {
+   "action": {
+    "suspend": {
+     "party": "hunter",
+     "rotation": 2
+    }
+   },
+   "who": "hunter",
+   "say": "Hal: claim a suspension on rotation 2",
+   "expect": "ok",
+   "exhibits": [
+    "claim_needs_the_committed_rotation",
+    "current_roster_has_enough_up_to_date",
+    "open_claim_names_the_committed_rotation",
+    "public_witnesses_answer_a_hunter",
+    "stake_held_while_claimed",
+    "suspend_ok_iff",
+    "unfollowable_rotation_is_suspendable",
+    "unwilling_controller_queries_nothing"
+   ]
+  },
+  {
+   "action": {
+    "tick": {
+     "by_": 10
+    }
+   },
+   "who": "clock",
+   "say": "time: time +10",
+   "expect": "ok",
+   "exhibits": [
+    "claim_ends_past_the_rotation_or_suspended",
+    "committed_unfollowable_claim_settles",
+    "current_roster_has_enough_up_to_date",
+    "no_spend_while_claimed",
+    "public_witnesses_answer_a_hunter",
+    "stake_held_while_claimed",
+    "tick_never_refused",
+    "tick_ok_iff",
+    "unfollowable_claim_stands",
+    "unwilling_controller_queries_nothing"
+   ]
+  },
+  {
+   "action": {
+    "settle": {
+     "party": "hunter"
+    }
+   },
+   "who": "hunter",
+   "say": "Hal: settle the unrefuted claim",
+   "expect": "ok",
+   "exhibits": [
+    "claim_ends_past_the_rotation_or_suspended",
+    "committed_unfollowable_claim_settles",
+    "current_roster_has_enough_up_to_date",
+    "no_spend_while_claimed",
+    "public_witnesses_answer_a_hunter",
+    "settle_ok_iff",
+    "settlement_enabled",
+    "settlement_pays_the_freeze_bond",
+    "suspension_only_by_settlement",
+    "unfollowable_claim_stands",
+    "unwilling_controller_queries_nothing"
+   ]
+  }
+ ],
+ "forks": [
+  {
+   "id": "reading-the-issued-credential",
+   "after": 5,
+   "title": "The credential was issued before the rotation: still refused",
+   "steps": [
+    {
+     "action": {
+      "consume": {
+       "c": {
+        "id": 1,
+        "requirement": null,
+        "comparison": "latestEvent"
+       },
+       "party": "hunter",
+       "view": 1,
+       "query": {
+        "valid": {
+         "credential": 7
+        }
+       },
+       "upper": 60,
+       "a": null
+      }
+     },
+     "who": "hunter",
+     "say": "Hal: show the log up to event 1: credential 7 is valid, to a consumer that requires no freshness",
+     "expect": "suspendedCheckpoint",
+     "exhibits": [
+      "claim_ends_past_the_rotation_or_suspended",
+      "consume_ok_iff",
+      "consume_refusals",
+      "current_roster_has_enough_up_to_date",
+      "fresh_ok_iff",
+      "no_advance_while_suspended",
+      "no_anchor_while_suspended",
+      "no_spend_while_suspended",
+      "public_witnesses_answer_a_hunter",
+      "unwilling_controller_queries_nothing"
+     ]
+    }
+   ]
+  }
+ ],
+ "bullets": [
+  {
+   "label": "The chain checks",
+   "clauses": [
+    {
+     "id": "a-suspended-checkpoint-refuses-anchored-content.the-chain-checks-1.no_anchor_while_suspended",
+     "text": "while the checkpoint is suspended no anchored content is accepted",
+     "tie": {
+      "theorem": "no_anchor_while_suspended"
+     }
+    }
+   ]
+  },
+  {
+   "label": "Money",
+   "clauses": [
+    {
+     "id": "a-suspended-checkpoint-refuses-anchored-content.money-1.settlement_pays_the_freeze_bond",
+     "text": "settlement pays the freeze bond and returns the stake to the suspender",
+     "tie": {
+      "theorem": "settlement_pays_the_freeze_bond"
+     }
+    }
+   ]
+  },
+  {
+   "label": "Fails closed",
+   "clauses": [
+    {
+     "id": "a-suspended-checkpoint-refuses-anchored-content.fails-closed-1.suspendedCheckpoint",
+     "text": "a suspended checkpoint is refused by every consumer",
+     "tie": {
+      "refusal": "suspendedCheckpoint"
+     }
+    }
+   ]
+  }
+ ]
+}

@@ -17,6 +17,27 @@ function runSelftest() {
     }
     ok('every story step has its pinned verdict', !wrong, `${steps} trunk steps${wrong ? '; ' + wrong : ''}`);
     ok('every theorem row holds on every story step', !redRow, redRow || `${TH.length} rows`);
+    // the rows the page itself shows (not recomputed here): each node of each story shows exactly the theorems its step pins as exhibited, and all hold
+    let shown = 0, notShown = null, notHeld = null, ledgerWrong = null, codas = 0, codaWrong = null;
+    for (const st of STORIES) {
+      startStory(st.story);
+      for (const n of app.nodes.values()) {
+        if (!n.record) continue;
+        const rows = rowsOf(n); shown++;
+        const got = TH.filter(t => rows && rows[t.name] && rows[t.name].exhibited).map(t => t.name).sort().join();
+        if (got !== [...(n.pinned || [])].sort().join() && !notShown) notShown = st.story + ' ' + n.id;
+        if (TH.some(t => !rows || !rows[t.name] || !rows[t.name].holds) && !notHeld) notHeld = st.story + ' ' + n.id;
+      }
+      goTo(app.trunk[app.trunk.length - 1], { quiet: true });
+      const led = ledgerSoFar(), pins = new Set(st.steps.flatMap(s => s.exhibits));
+      for (const name of pins) if (!(led[name] && led[name].exhibited > 0) && !ledgerWrong) ledgerWrong = st.story + ' ' + name;
+      const pn = punchNode();
+      if (pn && pn.last) { goTo(pn.id, { quiet: true }); codas++; const on = $('btn-coda').classList.contains('on'); $('btn-coda').click(); if (!(on && (app.playing || app.cur !== pn.id)) && !codaWrong) codaWrong = st.story; stopPlay(); }
+    }
+    ok('every step shows its pinned theorem rows', !notShown, notShown || shown + ' steps, as the pins say');
+    ok('every theorem row the page shows holds', !notHeld, notHeld || shown + ' steps');
+    ok('the ledger of a played story shows what its steps exhibit', !ledgerWrong, ledgerWrong || STORIES.length + ' stories');
+    ok('the coda plays on past the point of every story that has more', !codaWrong, codaWrong || codas + ' stories');
     ok('every declaration has a row and a lamp', TH.length === LAMPS.reduce((n, l) => n + l.names.length, 0) && TH.every(t => LAMPS.some(l => l.names.includes(t.name))), `${TH.length} rows in ${LAMPS.length} lamps`);
     // 3. the page: pick stories, switch a branch, read the lamps
     const sel = $('story-picker');

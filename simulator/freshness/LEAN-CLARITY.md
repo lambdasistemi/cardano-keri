@@ -5,7 +5,7 @@ is one the Lean did not settle, how it was settled, which outside source settled
 settled by editing the Lean.
 
 Model identities this record and the simulator are bound to (sha256): `Machine.lean` 18bb2a25c75d…, `Goals.lean`
-f5cbfea81283…, `Scenarios.lean` 6189b8131d71…, `FRESHNESS-MUTANTS.md` 9600305bdbd4…, `mutants.tsv` 2596d002ff5f…. A change of
+f5cbfea81283…, `Scenarios.lean` 6189b8131d71…, `FRESHNESS-MUTANTS.md` b4ea1a232dc6…, `mutants.tsv` 0daf171727e5…. A change of
 any of them reopens the candidate: the corpus is regenerated from the driver, and the gates say what moved.
 
 ## 1. Decided by the Lean itself
@@ -28,13 +28,14 @@ any of them reopens the candidate: the corpus is regenerated from the driver, an
 | existential theorems (`∃ s, Reach s ∧ …`) | the row evaluates the body on the states of a story; it must be exhibited by the story the ledger names in its Witness column, and a core that loses the capability turns the row red | `FRESHNESS-MUTANTS.md`, column Witness |
 | progress theorems (`willing_controller_attests_privately`, `unfollowable_rotation_is_suspendable`, `committed_unfollowable_claim_settles`) | executed as the constructive path the statement names (queries then the mint; claim, one window of time, settlement) and compared with the statement's conclusions | the statements |
 | `private_witnesses_drag_without_bound` quantifies over every delay `D` | the row reports the drag it finds; the scenario gate scales the story's own delay over 1, 10³, 10⁶ and 2⁴⁰ and requires the witness each time | the statement |
-| theorem statements that quantify over "every attestation" | a battery: none, every token's, one naming a later establishment event, one with a changed event number | the statements |
+| theorem statements that quantify over "every attestation" | a battery: none, every token's (all of them, not a prefix), one naming a later establishment event, and every token with a changed event number | the statements |
 | helper definitions the statements spell out (`namesState`, `namesLatest`, `canSign`, `receiptRoster`) | the rows restate them apart from the machine's own copy, so a change of the machine's helper is seen by the row | the statements |
 | naturals | exact to 2⁵³ − 1. Every field of the state, every field of an action, and every sum the machine computes (`now + 1`, `now + by`, `openedAt + window`, `freezeBond + bond`, `attestedAt + maxAge`, `to + 1`, the outgoing quorum `n + faultBound`) is checked; a value beyond is refused `invalid-nat/<field>` and a state or action that is not a value of the Lean type `invalid-state/<field>`, `invalid-action`. A registration the machine does not admit is refused `not-enrolled`. These four names are the simulator's boundary, not Lean refusals | the simulator's contract |
 | stories 29–33 and several forks | stories the Lean does not have: the log's own bookkeeping, an attestation from before the rotation (story 31), a suspended checkpoint refusing anchored content (32), a claim on the second of two rotations that install the same keys (33), the same keys at a later event (30). Each exists because a mutant of the machine survived without it (see the mutant ledger below). They are folded by the Lean driver like every other story | the mutant ledger |
 | three named consumers beyond `Scenarios.lean` | `generous` (two witnesses, at most 100 old) and two inline consumers in stories 03 and 30 | the stories that need them |
 | cast and vocabulary | Alice (the controller), Hal (a hunter), Mallory (the attacker) are the cast of the existing checkpoint simulator; "time" for the Lean's one clock; the three rooms ("following the log", "a claim is open", "suspended") name combinations of `claim` and `suspended`; the Lean has no such word | prior simulators; the Lean's field names |
-| what each stakeholder holds and wants, and the tag on each move (public KERI data, a signature, an own act) | read off the guards: `canSign` for a signature, `obtains` for public data | `Machine.lean` |
+| what each stakeholder holds and wants | the cast's own words: the Lean has parties (`controller`, `hunter`, `attacker`), not stakeholders; what each wants is this simulator's reading of the stories | prior simulators |
+| the tag on each move | five tags read off the guards, each worded as the guard says: a signature (`spend`: `canSign`); the party's own act (the controller's log, the attacker's holdings, a witness's late receipt, and a controller's query of its own witnesses, which `query` admits whether or not the witnesses are public); a public witness endpoint (`query` by anyone but the controller: `privateWitnesses` otherwise); the log the party can obtain (`obtains`: the willing controller, anyone while the witnesses are public, otherwise the prefix the controller served); a reply or a token the party holds (`mint` needs `replyNotHeld`, `burn` needs `noToken`; a controller must also be willing, `acts`). Earlier builds worded the log tag as "only public KERI data" and `burn` as a signed reply; the Lean says neither | `Machine.lean`: `query`, `obtains`, `acts`, `mint`, `burn`, `canSign` |
 
 ## 3. Refusals no story reaches
 
@@ -72,6 +73,40 @@ thrice), `consume-ignores-suspension` (story 32), `advance-keeps-claim` (waiting
 `fresh-not-minted` (an otherwise good attestation that was never minted). Two of the ledger's claims were wider than a replay
 can show: helper mutants (`under-swapped`, `unlisted-swapped`, …) change both sides of a statement that quotes the helper, so
 those pairs are held to "the corpus or some row goes red", not to one named row.
+
+## 4c. Repairs after the independent audit (F1 to F8)
+
+None of these touched the Lean; each has a control in `repair-controls.mjs` that finds the defect in the tree before the repair
+and none after it (run by `gate.mjs --selftest`).
+
+- **F1, which key a rotation installs.** `rotate` installs the key the previous establishment event committed (`ks.next`) and
+  commits the action's own `next` for the event after. The narration is now made from the state the move is made from
+  ("key 61 takes over, committing key 62 as the next"); the scenario gate requires every rotation's narration to equal it.
+- **F2, numbers past 2⁵³ − 1.** The Lean's `Nat` has no limit; this page does. A move whose numbers leave the exact domain is
+  not played: the page says so in words and records nothing, so no theorem lamp reads it. The core still refuses it by name
+  (`invalid-nat/<field>`) and no theorem row reads such a refusal.
+- **F3, the observed verdict.** The universal rows (`no_spend_while_suspended`, `no_spend_while_claimed`, `no_anchor_while_suspended`,
+  `no_advance_while_suspended`, the starvation, publicity and willingness rows, `settlement_enabled`, `lifting_follows_the_rotation`)
+  also require the step's own recorded result to agree: a spend, read or advance made in the antecedent state and recorded as
+  accepted turns the row red. The batteries try every party (the attacker too), every token's attestation and, when a story is
+  checked, the whole battery rather than a prefix.
+- **F4, input to the Lean domain.** `replay` refuses a list that is not a list; `initial` refuses a registration outside the
+  domain; `checkCorpus` requires each cell to be exactly `{action, result}`, the action a value of the Lean type, the result
+  exactly `{err: a name the Lean has}` or `{ok: changed fields}`, the resulting state in the domain, and checks every grid base
+  state used or not.
+- **F5, labels.** A move's requirement is worded from its guard: a signature (`spend`: `canSign`); the party's own act
+  (including a controller's query, which `query` admits for private witnesses); a public witness endpoint (a query by anyone
+  else); the log the party can obtain (`obtains`); a reply or token the party holds (`mint`, `burn`). The battery of
+  attestations now includes every token.
+- **F6, clauses.** The clause set of every story is pinned (`clauses.json`, written by `pin-stories.mjs`); a clause's identity is
+  made from its story, label, position and tie; its words must share a content word with the refusal's own wording, the
+  theorem's title or the step's narration; the same words may not stand twice in a story.
+- **F7, the page.** The gate requires a click handler on every button drawn, plays the coda of the first stories, and the page's
+  own self-test reads the rows the page shows for every step of every story against the pinned exhibits.
+- **F8, evidence.** The browser receipt (stories played, both themes, console, and the sha256 of the built page equal to the
+  docs page of a `mkdocs build --strict` site and to the republished preview) is in `handoffs/receipts/`.
+- **N1, the ledger.** The model branch's ledger correction (`0d558dc6`) is merged: `interact_refusals` is credited to
+  `append-ignores-said` and `accepted-ignores-threshold`, no longer to `unlisted-swapped`.
 
 ## 5. Open, escalated nothing
 

@@ -48,7 +48,7 @@
     }
    },
    "who": "controller",
-   "say": "Alice: rotate to key 12, witnesses 1, 2, 3, threshold 2, receipted by 1, 2, 3",
+   "say": "Alice: rotate: key 11 takes over, committing key 12 as the next; witnesses 1, 2, 3, threshold 2, receipted by 1, 2, 3",
    "expect": "ok",
    "exhibits": [
     "current_roster_has_enough_up_to_date",
@@ -291,7 +291,7 @@
    "clauses": [
     {
      "id": "healthy-checkpoint-lifted-after-settlement.fails-closed-1.notCheckpointKey",
-     "text": "the retired key still signs for nobody",
+     "text": "a retired key is not the checkpoint's current key, so it signs for nobody",
      "tie": {
       "refusal": "notCheckpointKey"
      }

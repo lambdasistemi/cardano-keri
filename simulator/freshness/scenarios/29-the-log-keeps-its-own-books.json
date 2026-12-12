@@ -95,7 +95,7 @@
     }
    },
    "who": "controller",
-   "say": "Alice: rotate to key 72, witnesses 1, 2, 3, threshold 2, receipted by 1, 2, 3",
+   "say": "Alice: rotate: key 71 takes over, committing key 72 as the next; witnesses 1, 2, 3, threshold 2, receipted by 1, 2, 3",
    "expect": "ok",
    "exhibits": [
     "current_roster_has_enough_up_to_date",
@@ -202,7 +202,7 @@
       }
      },
      "who": "controller",
-     "say": "Alice: rotate to key 73, witnesses 1, 2, 3, threshold 2, receipted by 1, 2, 3",
+     "say": "Alice: rotate: key 72 takes over, committing key 73 as the next; witnesses 1, 2, 3, threshold 2, receipted by 1, 2, 3",
      "expect": "saidReused",
      "exhibits": [
       "current_roster_has_enough_up_to_date",
@@ -236,7 +236,7 @@
       }
      },
      "who": "controller",
-     "say": "Alice: rotate to key 73, witnesses 1, 2, 3, threshold 2, receipted by none",
+     "say": "Alice: rotate: key 72 takes over, committing key 73 as the next; witnesses 1, 2, 3, threshold 2, receipted by none",
      "expect": "underReceipted",
      "exhibits": [
       "current_roster_has_enough_up_to_date",
@@ -273,7 +273,7 @@
       }
      },
      "who": "controller",
-     "say": "Alice: rotate to key 73, witnesses 1, 2, 3, threshold 2, receipted by 1, 9",
+     "say": "Alice: rotate: key 72 takes over, committing key 73 as the next; witnesses 1, 2, 3, threshold 2, receipted by 1, 9",
      "expect": "unlistedReceipt",
      "exhibits": [
       "current_roster_has_enough_up_to_date",
@@ -310,7 +310,7 @@
       }
      },
      "who": "controller",
-     "say": "Alice: rotate to key 73, witnesses 1, 2, 3, threshold 2, receipted by 1, 1",
+     "say": "Alice: rotate: key 72 takes over, committing key 73 as the next; witnesses 1, 2, 3, threshold 2, receipted by 1, 1",
      "expect": "duplicateReceipt",
      "exhibits": [
       "current_roster_has_enough_up_to_date",

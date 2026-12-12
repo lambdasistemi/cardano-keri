@@ -81,10 +81,11 @@ const leafOf = id => forwardPath(id).pop();
 const nextOfNode = id => { const n = nodeOf(id); return n.last ? nodeOf(n.last) : null; };
 function nodeKind(rec) { return rec ? (ctorOf(rec.action)[0] === 'tick' && rec.ok ? 'time' : rec.ok ? 'ok' : 'no') : 'start'; }
 function addMove(parent, action, extra) {
-  const { session, record } = attempt(parent.session, action);
+  const { session, record, outside } = attempt(parent.session, action);
+  if (!record) { app.outside = outside; return null; }
   const a = ctorOf(action)[0];
-  return newNode(parent, { session, record, who: actorOf(action), say: (extra && extra.say) || (ACTOR_NAME[actorOf(action)] + ': ' + describeAction(action)),
-    kind: nodeKind(record), branch: (extra && extra.branch) || null, title: (extra && extra.title) || null, expect: extra && extra.expect, story: !!extra, rows: null, verb: a });
+  return newNode(parent, { session, record, who: actorOf(action), say: (extra && extra.say) || (ACTOR_NAME[actorOf(action)] + ': ' + describeAction(action, sessionState(parent.session))),
+    kind: nodeKind(record), branch: (extra && extra.branch) || null, title: (extra && extra.title) || null, expect: extra && extra.expect, story: !!extra, pinned: extra && extra.exhibits, rows: null, verb: a });
 }
 function buildApp(story) {
   app = { story, nodes: new Map(), root: null, cur: null, playing: false, timer: null, actor: 'hunter', found: new Set(), pending: null, unfold: false, past: false, rewinding: false };
@@ -92,10 +93,10 @@ function buildApp(story) {
   const root = newNode(null, { session, record: null, who: null, say: story.goal, kind: 'start', branch: null, title: null, rows: null });
   app.root = root;
   let cur = root; const trunk = [root];
-  story.steps.forEach((s, i) => { cur = addMove(cur, s.action, { say: s.say, expect: s.expect, branch: 'trunk' }); trunk.push(cur); });
+  story.steps.forEach((s, i) => { cur = addMove(cur, s.action, { say: s.say, expect: s.expect, exhibits: s.exhibits, branch: 'trunk' }); trunk.push(cur); });
   story.forks.forEach(f => {
     let at = trunk[f.after];
-    f.steps.forEach((s, i) => { at = addMove(at, s.action, { say: s.say, expect: s.expect, branch: f.id, title: i === 0 ? f.title : null }); });
+    f.steps.forEach((s, i) => { at = addMove(at, s.action, { say: s.say, expect: s.expect, exhibits: s.exhibits, branch: f.id, title: i === 0 ? f.title : null }); });
     trunk[f.after].last = trunk[f.after].children[0] || null;
   });
   // the trunk is the branch taken by default

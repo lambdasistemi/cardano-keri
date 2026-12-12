@@ -89,4 +89,27 @@ export function witnessProblems(M, ev, stories) {
   return out;
 }
 export const witnessRows = (M, ev, stories) => M.TH.filter(t => t.witness && !t.witness.some(w => (ev.exhibited[t.name] || new Set()).has('story ' + w))).map(t => t.name);
+// the plain name of every guarantee: the bold sentence of its doc comment in Goals.lean; the inversions have none
+export function titlesOf(goalsText) {
+  const out = {};
+  for (const m of goalsText.matchAll(/(?:\/--([\s\S]*?)-\/\s*)?theorem\s+(\w+)/g)) {
+    const [, doc, name] = m;
+    let title = null;
+    const b = doc && doc.match(/\*\*([\s\S]+?)\*\*/);
+    if (b) title = b[1].replace(/\s+/g, ' ').replace(/\.$/, '').replace(/`/g, '').trim();
+    if (!title) {
+      const base = name.replace(/_(ok_iff|refusals|never_refused)$/, '').replace(/([A-Z])/g, c => ' ' + c.toLowerCase()).replace(/_/g, ' ');
+      title = /_ok_iff$/.test(name) ? `${base}: accepted exactly when its guards hold, with exactly its effect`
+        : /_refusals$/.test(name) ? `${base}: each guard that fails is refused by its own name, in order`
+        : `${base}: never refused`;
+    }
+    out[name] = title;
+  }
+  return out;
+}
+
+export const CLAUSE_PIN = join(HERE, 'clauses.json');
+export const loadClausePin = (path = CLAUSE_PIN) => JSON.parse(readFileSync(path, 'utf8'));
+// the clause ledger of a set of stories: what pin-stories writes and the scenario gate compares
+export const clausesOf = stories => Object.fromEntries(stories.map(s => [s.story, s.bullets.flatMap(b => b.clauses.map(c => ({ id: c.id, label: b.label, text: c.text, tie: c.tie })))]));
 export { verdictOf };

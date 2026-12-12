@@ -48,7 +48,7 @@
     }
    },
    "who": "controller",
-   "say": "Alice: rotate to key 81, witnesses 1, 2, 3, threshold 2, receipted by 1, 2, 3",
+   "say": "Alice: rotate: key 81 takes over, committing key 81 as the next; witnesses 1, 2, 3, threshold 2, receipted by 1, 2, 3",
    "expect": "ok",
    "exhibits": [
     "current_roster_has_enough_up_to_date",
@@ -79,7 +79,7 @@
     }
    },
    "who": "controller",
-   "say": "Alice: rotate to key 81, witnesses 1, 2, 3, threshold 2, receipted by 1, 2, 3",
+   "say": "Alice: rotate: key 81 takes over, committing key 81 as the next; witnesses 1, 2, 3, threshold 2, receipted by 1, 2, 3",
    "expect": "ok",
    "exhibits": [
     "current_roster_has_enough_up_to_date",
@@ -260,7 +260,7 @@
     }
    },
    "who": "controller",
-   "say": "Alice: rotate to key 81, witnesses 1, 2, 3, threshold 2, receipted by 1, 2, 3",
+   "say": "Alice: rotate: key 81 takes over, committing key 81 as the next; witnesses 1, 2, 3, threshold 2, receipted by 1, 2, 3",
    "expect": "ok",
    "exhibits": [
     "current_roster_has_enough_up_to_date",

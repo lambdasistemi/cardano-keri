@@ -55,7 +55,7 @@
     }
    },
    "who": "controller",
-   "say": "Alice: rotate to key 62, witnesses 6, 7, 8, 9, 10, threshold 4, receipted by 6, 7, 8, 9",
+   "say": "Alice: rotate: key 61 takes over, committing key 62 as the next; witnesses 6, 7, 8, 9, 10, threshold 4, receipted by 6, 7, 8, 9",
    "expect": "ok",
    "exhibits": [
     "current_roster_has_enough_up_to_date",
@@ -581,7 +581,7 @@
    "clauses": [
     {
      "id": "late-receipts-lift-the-suspension.fails-closed-1.notCheckpointKey",
-     "text": "the retired key still signs for nobody",
+     "text": "a retired key is not the checkpoint's current key, so it signs for nobody",
      "tie": {
       "refusal": "notCheckpointKey"
      }

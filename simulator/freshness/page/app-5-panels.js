@@ -35,7 +35,7 @@ function renderPots() {
   const def = (t, d) => dl.append(h('dt', {}, t), h('dd', {}, d));
   def('checkpoint', 'the Cardano output that follows the identifier\'s log: it stands at one establishment event, whose keys it reads as current');
   def('witnesses', 'they receipt the controller\'s events and report what they have receipted; one that has not seen the latest event honestly reports an older state');
-  def('attestation', 'a token minted from dated, witness-signed replies that all equal the checkpoint\'s state; it records how many witnesses and the oldest date, and stops matching when the checkpoint advances');
+  def('attestation', 'a token minted from dated, witness-signed replies the minter holds, that all agree with the checkpoint\'s state; it records how many witnesses and the oldest date, and stops matching when the checkpoint advances');
   def('consumer', 'a contract with its own requirement: a number of witnesses and a maximum age, or none at all; keys are read from the checkpoint, anchored content is read from the log');
   def('establishment · interaction', 'events that change the keys, and events that only anchor seals (a delegation, an issued or revoked credential)');
   def('advance', 'anyone moves the checkpoint to a later establishment event, but only through rotations the outgoing roster\'s quorum receipted');
@@ -61,7 +61,7 @@ function renderNumbers() {
   if (!lv) { v.className = ''; v.textContent = 'No consumer has been asked yet on this branch.'; return; }
   v.className = lv.ok ? 'ok' : 'no';
   const rec = lv.node.record;
-  v.textContent = lv.ok ? `Accepted: ${describeAction(rec.action)}.` : `Refused (${lv.reason}): ${cap(explain(lv.reason))}.`;
+  v.textContent = lv.ok ? `Accepted: ${describeAction(rec.action, rec.before)}.` : `Refused (${lv.reason}): ${cap(explain(lv.reason))}.`;
   for (const [text, yes] of conjunctsOf(rec)) cj.append(h('span', { class: yes ? 'yes' : 'nope' }, (yes ? '✓ ' : '✗ ') + text));
 }
 // the consumer's conjuncts, read off the state the move was tried from

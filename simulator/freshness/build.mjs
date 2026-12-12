@@ -12,7 +12,7 @@ import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { loadStories, GOALS } from './suite.mjs';
+import { loadStories, GOALS, titlesOf } from './suite.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const arg = f => { const i = process.argv.indexOf(f); return i >= 0 ? process.argv[i + 1] : null; };
@@ -33,25 +33,6 @@ export function slicesOf(text) {
   for (const id of ids) if (!SLICES.includes(id)) throw new Error(`core.mjs has a slice ${id} the build does not inline`);
   return out;
 }
-// the plain name of every guarantee: the bold sentence of its doc comment in Goals.lean; the inversions have none
-export function titlesOf(goalsText) {
-  const out = {};
-  for (const m of goalsText.matchAll(/(?:\/--([\s\S]*?)-\/\s*)?theorem\s+(\w+)/g)) {
-    const [, doc, name] = m;
-    let title = null;
-    const b = doc && doc.match(/\*\*([\s\S]+?)\*\*/);
-    if (b) title = b[1].replace(/\s+/g, ' ').replace(/\.$/, '').replace(/`/g, '').trim();
-    if (!title) {
-      const base = name.replace(/_(ok_iff|refusals|never_refused)$/, '').replace(/([A-Z])/g, c => ' ' + c.toLowerCase()).replace(/_/g, ' ');
-      title = /_ok_iff$/.test(name) ? `${base}: accepted exactly when its guards hold, with exactly its effect`
-        : /_refusals$/.test(name) ? `${base}: each guard that fails is refused by its own name, in order`
-        : `${base}: never refused`;
-    }
-    out[name] = title;
-  }
-  return out;
-}
-
 const core = read('core.mjs'), slices = slicesOf(core);
 const scenarios = loadStories().map(({ file, ...s }) => s);
 const corpusText = readFileSync(join(HERE, 'corpus.json'), 'utf8').trim();

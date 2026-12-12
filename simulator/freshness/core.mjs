@@ -53,6 +53,8 @@ const LEAN_REFUSALS = ['unwillingController', 'saidReused', 'notPreRotated', 'un
 // Lean value of the declared type
 const BOUNDARY_REFUSALS = ['invalid-nat', 'invalid-state', 'invalid-action'];
 const PARTIES = ['controller', 'hunter', 'attacker'];
+// a refusal of the boundary is not a verdict of the machine: no theorem row reads it
+const outsideDomain = reason => typeof reason === 'string' && BOUNDARY_REFUSALS.some(b => reason === b || reason.startsWith(b + '/'));
 
 /* ---- shape validation: complete value, every field, nothing extra ------- */
 // schema: 'nat' | 'bool' | 'party' | 'comparison' | {list:S} | {opt:S} | {pair:[S,S]} | {obj:{f:S}} | {sum:{ctor:{f:S}|null}}
@@ -419,6 +421,8 @@ function stepInner(s0, action) {
 }
 
 function initial(r) {
+  const bad = validateRegistration(r);
+  if (bad) throw new Shape(bad);
   return {
     now: 0, kel: [{ said: r.said, madeAt: 0, body: { establishment: { state: r.inception } }, receipts: r.receipts.map(w => [w, 0]) }],
     checkpoint: 0, faultBound: r.faultBound, window: r.window, bond: r.bond, claim: null, stakeHeld: 0,
@@ -442,6 +446,7 @@ function register(r) {
 function replay(s, actions) {
   const bad = validateState(s);
   if (bad) return { ok: false, reason: bad, at: -1, state: s };
+  if (!Array.isArray(actions)) return { ok: false, reason: 'invalid-action', at: -1, state: s };
   let cur = s;
   for (let i = 0; i < actions.length; i++) {
     const r = step(cur, actions[i]);
@@ -461,8 +466,10 @@ function newSession(reg) {
   return { reg, states: [r.state], steps: [] };
 }
 const sessionState = s => s.states[s.states.length - 1];
+// a move outside the exact domain is not a move of the machine: the session keeps no record of it and `outside` names why
 function attempt(sess, action) {
   const b = sessionState(sess), r = step(b, action), after = r.ok ? r.state : b;
+  if (!r.ok && outsideDomain(r.reason)) return { session: sess, record: null, outside: r.reason };
   const st = { b, a: action, r, s: after };
   const next = { reg: sess.reg, states: [...sess.states, after], steps: [...sess.steps, st] };
   return { session: next, record: { action, ok: r.ok, reason: r.ok ? null : r.reason, before: b, after, index: sess.steps.length } };
@@ -498,12 +505,17 @@ const consumerName = c => (c.requirement === null ? 'a consumer that requires no
   : 'a consumer requiring ' + c.requirement.minCount + ' witnesses at most ' + c.requirement.maxAge + ' old' + (c.comparison === 'latestEvent' ? ', comparing the latest event' : ''));
 const sealName = s => { const [k, d] = ctorOf(s); return k === 'delegate' ? 'approves delegate ' + d.child : k === 'issue' ? 'issues credential ' + d.credential : 'revokes credential ' + d.credential; };
 const queryName = q => { const [k, d] = ctorOf(q); return k === 'delegated' ? 'delegate ' + d.child + ' is approved' : 'credential ' + d.credential + ' is valid'; };
-// the label under a tree node: what they did, not only who
-function describeAction(a) {
+// the label under a tree node: what they did, not only who. `s` is the state the move is made from: a rotation installs the key the
+// previous event committed (the state's latest establishment `next`) and commits the action's `next` for the one after.
+function describeAction(a, s) {
   const [k, d] = ctorOf(a);
   switch (k) {
     case 'tick': return 'time +' + d.by_;
-    case 'rotate': return 'rotate to key ' + d.next + ', witnesses ' + list(d.witnesses) + ', threshold ' + d.threshold + ', receipted by ' + list(d.receipts);
+    case 'rotate': {
+      const l = s ? latestEstablishment(s.kel) : null;
+      return (l ? 'rotate: key ' + l[1].next + ' takes over' : 'rotate: the committed next key takes over') + ', committing key ' + d.next
+        + ' as the next; witnesses ' + list(d.witnesses) + ', threshold ' + d.threshold + ', receipted by ' + list(d.receipts);
+    }
     case 'interact': return 'anchor ' + (d.seals.length ? d.seals.map(sealName).join(' and ') : 'nothing') + ', receipted by ' + list(d.receipts);
     case 'receipt': return 'witnesses ' + list(d.ws) + ' receipt event ' + d.i + ' late';
     case 'serve': return 'serve the first ' + d.upTo + ' events to outsiders';
@@ -524,17 +536,33 @@ function describeAction(a) {
     default: return 'unknown move';
   }
 }
-// the transaction's requirement: only public KERI data, or a signature by the key holders
+// What a move needs, read off its guards in Machine.lean: a signature by a key the party can sign with (spend: `canSign`); the
+// party's own act (the controller's log, an attacker's holdings, a witness's late receipt); an answer from a witness endpoint
+// that is public (query by anyone but the controller); the log the party can obtain (`obtains`: the willing controller, any
+// party when the witnesses are public, otherwise only the prefix the controller served); or a reply or a token the party holds
+// (mint, burn). Moves by the controller also need it to be willing (`acts`).
+function needsTag(a) {
+  const [k, d] = ctorOf(a);
+  if (k === 'spend') return 'keys';
+  if (['tick', 'rotate', 'interact', 'serve', 'setPublic', 'leak', 'compromise', 'forge', 'receipt'].includes(k)) return 'own';
+  if (k === 'query') return d.party === 'controller' ? 'own' : 'public';
+  if (['mint', 'burn'].includes(k)) return 'held';
+  return 'log';
+}
 function presents(a) {
-  const [k] = ctorOf(a);
-  if (k === 'tick') return 'nothing: the clock moves';
-  if (['rotate', 'interact', 'serve', 'setPublic'].includes(k)) return 'the controller\'s own off-chain act';
-  if (['leak', 'compromise', 'forge'].includes(k)) return 'what the attacker already holds';
-  if (['receipt', 'query'].includes(k)) return 'witness receipts and replies: public KERI data';
-  if (['advance', 'suspend', 'refute', 'settle', 'lift'].includes(k)) return 'public KERI data: the log and its receipts';
-  if (['mint', 'burn'].includes(k)) return 'witness-signed dated replies';
-  if (k === 'spend') return 'a signature by the checkpoint\'s current key, and the attestation read by reference';
-  return 'the log shown up to a point, and the attestation read by reference';
+  const [k, d] = ctorOf(a);
+  switch (needsTag(a)) {
+    case 'keys': return 'a signature by the key the party can sign with, and the attestation read by reference';
+    case 'public': return 'a witness endpoint that answers outsiders: the witnesses must be public';
+    case 'held': return k === 'mint' ? 'witness replies the party holds, and an attestation to certify them' : 'an attestation token the party holds';
+    case 'log': return 'the log up to the event, which this party can obtain: the willing controller, anyone while the witnesses are public, otherwise only what was served';
+    default:
+      if (k === 'tick') return 'nothing: the clock moves';
+      if (k === 'query') return 'its own witnesses answer the willing controller, public or not';
+      if (k === 'receipt') return 'a late receipt a witness gives to an event of the log';
+      if (['leak', 'compromise', 'forge'].includes(k)) return 'what the attacker already holds';
+      return 'the controller\'s own off-chain act';
+  }
 }
 const REFUSAL_WORDS = {
   unwillingController: 'the controller does not act for Cardano: it never signs, queries or submits here',
@@ -613,8 +641,8 @@ const keysIn = s => eraseDups([...s.kel.flatMap(e => { const k = keyStateOf(e); 
 const witnessesIn = s => eraseDups([...s.kel.flatMap(e => [...((keyStateOf(e) || { witnesses: [] }).witnesses), ...receiptors(e)]), 99]);
 const attsIn = s => s.tokens.map(t => t.attestation);
 // the attestations a battery presents: none, every token's, and one naming a later establishment event
-const attBattery = s => [null, ...attsIn(s).slice(0, 2), { s: 0, d: 0, ee: s.checkpoint + 1, k: 0, n: 0, attestedAt: s.now, count: 9 },
-  ...attsIn(s).slice(0, 1).map(a => ({ ...a, ee: a.ee + 1 }))];
+const attBattery = s => [null, ...attsIn(s), { s: 0, d: 0, ee: s.checkpoint + 1, k: 0, n: 0, attestedAt: s.now, count: 9 },
+  ...attsIn(s).map(a => ({ ...a, ee: a.ee + 1 }))];
 function spendBattery(s, consumers) {
   const out = [];
   for (const c of consumers) for (const p of PARTIES) for (const k of keysIn(s).slice(0, 4)) for (const u of [s.now + 1, s.now + 40]) for (const a of attBattery(s))
@@ -624,7 +652,7 @@ function spendBattery(s, consumers) {
 function consumeBattery(s, consumers) {
   const out = [];
   const qs = [{ valid: { credential: 7 } }, { delegated: { child: 9 } }];
-  for (const c of consumers) for (const p of ['controller', 'hunter']) for (let v = 0; v < Math.min(s.kel.length + 1, 6); v++) for (const q of qs) for (const u of [s.now + 1, s.now + 40]) for (const a of attBattery(s).slice(0, 3))
+  for (const c of consumers) for (const p of PARTIES) for (let v = 0; v < Math.min(s.kel.length + 1, 6); v++) for (const q of qs) for (const u of [s.now + 1, s.now + 40]) for (const a of attBattery(s))
     out.push({ consume: { c, party: p, view: v, query: q, upper: u, a } });
   return out;
 }
@@ -884,9 +912,10 @@ T('stale_checkpoint_starves_a_later_delegation', 'universal', 'R6', c => {
   let h = true;
   for (const ch of starved) {
     const probes = [];
-    for (const cs of CONSUMERS) for (const p of ['controller', 'hunter']) for (let v = 0; v < s.kel.length + 1; v++) for (const a of attBattery(s).slice(0, 2))
+    for (const cs of CONSUMERS) for (const p of PARTIES) for (let v = 0; v < s.kel.length + 1; v++) for (const a of attBattery(s))
       probes.push({ consume: { c: cs, party: p, view: v, query: { delegated: { child: ch } }, upper: s.now + 40, a } });
     if (!probes.every(a => refusedAt(s, a))) h = false;
+    if (kindOfA(c.a) === 'consume') { const d = ctorOf(c.a)[1], q = ctorOf(d.query); if (q[0] === 'delegated' && q[1].child === ch && c.r.ok) h = false; }
   }
   return { x: c.deep || kindOfA(c.a) === 'consume', h };
 });
@@ -900,6 +929,7 @@ T('public_witnesses_let_a_hunter_advance', 'universal', 'R7, #718, XIV', c => {
     if (!(s.checkpoint < to && keyStateOf(e) && jointlyConfirmed(s.kel, s.faultBound, s.checkpoint, to))) return;
     x = true;
     const r = step(s, { advance: { party: 'hunter', to } });
+    if (kindOfA(c.a) === 'advance' && eq(c.a, { advance: { party: 'hunter', to } }) && !(c.r.ok && eq(c.s, r.state))) h = false;
     if (!(r.ok && eq(r.state, { ...s, now: s.now + 1, checkpoint: to, claim: null, stakeHeld: 0, slashed: [...s.slashed, ...slashOf('hunter', s.claim)] }))) h = false;
   });
   return { x, h };
@@ -913,6 +943,7 @@ T('public_witnesses_answer_a_hunter', 'universal', 'R7, R10', c => {
     x = true;
     const f = factsOf(s.kel.slice(0, seenBy(s.seen, w)));
     const r = step(s, { query: { party: 'hunter', w } });
+    if (kindOfA(c.a) === 'query' && eq(c.a, { query: { party: 'hunter', w } }) && !(c.r.ok && eq(c.s, r.state))) h = false;
     if (!(f && r.ok && eq(r.state, { ...s, now: s.now + 1, replies: [...s.replies, { holder: 'hunter', reply: { witness: w, dt: s.now + 1, facts: f } }] }))) h = false;
   }
   return { x, h };
@@ -920,12 +951,12 @@ T('public_witnesses_answer_a_hunter', 'universal', 'R7, R10', c => {
 T('private_witnesses_answer_no_third_party', 'universal', 'R7', c => {
   const s = c.b;
   if (s.witnessesPublic) return NA;
-  return { x: true, h: ['hunter', 'attacker'].every(p => witnessesIn(s).every(w => refusedAt(s, { query: { party: p, w } }))) };
+  return { x: true, h: !(kindOfA(c.a) === 'query' && ctorOf(c.a)[1].party !== 'controller' && c.r.ok) && ['hunter', 'attacker'].every(p => witnessesIn(s).every(w => refusedAt(s, { query: { party: p, w } }))) };
 });
 T('unwilling_controller_queries_nothing', 'universal', 'R7', c => {
   const s = c.b;
   if (s.willing) return NA;
-  return { x: true, h: witnessesIn(s).every(w => refusedAt(s, { query: { party: 'controller', w } })) };
+  return { x: true, h: !(kindOfA(c.a) === 'query' && ctorOf(c.a)[1].party === 'controller' && c.r.ok) && witnessesIn(s).every(w => refusedAt(s, { query: { party: 'controller', w } })) };
 });
 T('fresh_acceptance_needs_a_token', 'step', 'R3, R7', c => {
   const [k, d] = ctorOf(c.a);
@@ -982,11 +1013,17 @@ T('current_roster_has_enough_up_to_date', 'invariant', 'R4, R10', c => {
 
 // ---- 5b. the suspension
 const refusedAll = (s, probes) => probes.every(a => refusedAt(s, a));
+// a probe battery: all of it when deep, otherwise evenly spaced probes that include the first and the last
+const sample = (xs, deep, n = 48) => (deep || xs.length <= n ? xs : xs.filter((_, i) => i === xs.length - 1 || i % Math.ceil(xs.length / n) === 0));
+// the step's own recorded verdict is part of every universal claim about its kind of move: a move of that kind in the
+// antecedent state must have been refused (or accepted) as the claim says
+const observedRefused = (c, kind) => kindOfA(c.a) !== kind || !c.r.ok;
+const observedAccepted = (c, kind, pred) => kindOfA(c.a) !== kind || !pred(ctorOf(c.a)[1]) || c.r.ok;
 const spendProbes = s => spendBattery(s, [lenient, strict, fourWitnesses]);
 const consumeProbes = s => consumeBattery(s, [lenient, anchorLatest]);
-T('no_spend_while_suspended', 'universal', 'R11, R16', c => (c.b.suspended ? { x: true, h: refusedAll(c.b, spendProbes(c.b).slice(0, c.deep ? 400 : 40)) } : NA));
-T('no_anchor_while_suspended', 'universal', 'R11, R16', c => (c.b.suspended ? { x: true, h: refusedAll(c.b, consumeProbes(c.b).slice(0, c.deep ? 400 : 40)) } : NA));
-T('no_advance_while_suspended', 'universal', 'R15', c => (c.b.suspended ? { x: true, h: PARTIES.every(p => range(c.b.kel.length + 1).every(to => refusedAt(c.b, { advance: { party: p, to } }))) } : NA));
+T('no_spend_while_suspended', 'universal', 'R11, R16', c => (c.b.suspended ? { x: true, h: observedRefused(c, 'spend') && refusedAll(c.b, sample(spendProbes(c.b), c.deep)) } : NA));
+T('no_anchor_while_suspended', 'universal', 'R11, R16', c => (c.b.suspended ? { x: true, h: observedRefused(c, 'consume') && refusedAll(c.b, sample(consumeProbes(c.b), c.deep)) } : NA));
+T('no_advance_while_suspended', 'universal', 'R15', c => (c.b.suspended ? { x: true, h: observedRefused(c, 'advance') && PARTIES.every(p => range(c.b.kel.length + 1).every(to => refusedAt(c.b, { advance: { party: p, to } }))) } : NA));
 T('suspension_lifted_only_by_quorum_receipts', 'step', 'R15, XIV', c => {
   if (!(c.b.suspended && c.r.ok && !c.s.suspended)) return NA;
   const [k, d] = ctorOf(c.a), i = c.b.settled;
@@ -1012,17 +1049,17 @@ T('settlement_pays_the_freeze_bond', 'step', 'R16, R17, R18', withKind('settle',
 T('settlement_enabled', 'universal', 'R12', c => {
   const b = c.b, cl = b.claim;
   if (!cl || !(cl.openedAt + b.window <= b.now + 1)) return NA;
-  return { x: true, h: PARTIES.filter(p => Acts(b, p)).every(p => acceptsAt(b, { settle: { party: p } })) };
+  return { x: true, h: observedAccepted(c, 'settle', d => Acts(b, d.party)) && PARTIES.filter(p => Acts(b, p)).every(p => acceptsAt(b, { settle: { party: p } })) };
 });
 T('lifting_follows_the_rotation', 'universal', 'R15, R17', c => {
   const b = c.b, i = b.settled;
   if (!b.suspended || i === null || !jointAt(b.kel, b.faultBound, i)) return NA;
   const ps = PARTIES.filter(p => Acts(b, p) && obtains(b, p, i + 1));
   if (!ps.length) return NA;
-  return { x: true, h: ps.every(p => { const r = step(b, { lift: { party: p } });
+  return { x: true, h: observedAccepted(c, 'lift', d => ps.includes(d.party)) && ps.every(p => { const r = step(b, { lift: { party: p } });
     return r.ok && eq(r.state, { ...b, now: b.now + 1, checkpoint: i, suspended: false, settled: null, bondHeld: true, reposts: [...b.reposts, [p, b.freezeBond]] }); }) };
 });
-T('no_spend_while_claimed', 'universal', 'R13', c => (c.b.claim ? { x: true, h: refusedAll(c.b, spendProbes(c.b).slice(0, c.deep ? 400 : 40)) } : NA));
+T('no_spend_while_claimed', 'universal', 'R13', c => (c.b.claim ? { x: true, h: observedRefused(c, 'spend') && refusedAll(c.b, sample(spendProbes(c.b), c.deep)) } : NA));
 T('claim_ends_past_the_rotation_or_suspended', 'invariant', 'R13', c => {
   const sts = c.run.states, s2 = c.s;
   let x = false, h = true;
@@ -1425,7 +1462,9 @@ const LAMPS = [
 // one report per step: every row, keyed by its declaration's exact name, { exhibited, holds, notes, by: [name] }
 function theoremReport(ctx) {
   const out = {};
+  const outside = !!(ctx.r && !ctx.r.ok && outsideDomain(ctx.r.reason)) || !!(ctx.b && validateState(ctx.b));
   for (const t of TH) {
+    if (outside) { out[t.name] = { exhibited: false, holds: true, notes: 'outside the exact domain: not a verdict of the machine', by: [t.name] }; continue; }
     let r;
     try { r = t.row(ctx) || NA; } catch (e) { r = { x: false, h: false, n: 'threw: ' + (e && e.message) }; }
     out[t.name] = { exhibited: !!r.x, holds: !!r.h, notes: r.n || '', by: [t.name] };
@@ -1451,7 +1490,28 @@ const ctxAt = (run, i, deep) => ({ ...run.steps[i], run, i, deep: !!deep });
 /* @@CORE:suite@@ */
 // ---- the Lean corpus replayed through this core: every cell, applied and refused ----
 const corpusDiff = (s, diff) => ({ ...s, ...diff });
-function replayCell(s, cell, where) {
+// a corpus cell is {action, result}: the action a value of the Lean type, the result exactly one of {err: a refusal the Lean names}
+// or {ok: the changed top-level fields of the state}, every number inside the exact domain
+function validateCell(s, cell, extra) {
+  if (!cell || typeof cell !== 'object' || Array.isArray(cell)) return 'the cell is not an object';
+  const ks = Object.keys(cell).sort().join(), want = ['action', 'result', ...(extra || [])].sort().join();
+  if (ks !== want) return 'the cell has fields ' + ks + ', not ' + want;
+  const bad = validateAction(cell.action);
+  if (bad) return 'the action is outside the Lean domain: ' + bad;
+  const res = cell.result;
+  if (!res || typeof res !== 'object' || Array.isArray(res)) return 'the result is not an object';
+  const rk = Object.keys(res);
+  if (rk.length !== 1 || (rk[0] !== 'err' && rk[0] !== 'ok')) return 'the result has fields ' + rk.join() + ', not exactly err or ok';
+  if (rk[0] === 'err') return typeof res.err === 'string' && LEAN_REFUSALS.includes(res.err) ? null : 'the refusal ' + JSON.stringify(res.err) + ' is not one the Lean names';
+  if (!res.ok || typeof res.ok !== 'object' || Array.isArray(res.ok)) return 'the success is not an object of changed fields';
+  const top = Object.keys(STATE_SCHEMA.obj);
+  for (const k of Object.keys(res.ok)) if (!top.includes(k)) return 'the success changes ' + k + ', which is not a field of the state';
+  const post = validateState({ ...s, ...res.ok });
+  return post ? 'the success leaves a state outside the Lean domain: ' + post : null;
+}
+function replayCell(s, cell, where, extra) {
+  const shape = validateCell(s, cell, extra);
+  if (shape) return { problem: where + ': ' + shape, next: s };
   const r = step(s, cell.action), res = cell.result;
   if (res.err !== undefined) {
     if (r.ok) return { problem: where + ': the Lean refused ' + res.err + '; the core accepted', next: s };
@@ -1475,6 +1535,7 @@ function checkCorpus(corpus, opts) {
   if (!corpus.grid || !corpus.grid.cells || !corpus.grid.cells.length) problems.push('corpus has no grid');
   if (problems.length) return { problems, cells, applied, refused, seenRefusals, stepsOf };
   const story = (st, label) => {
+    if (!Array.isArray(st.trunk) || !Array.isArray(st.forks || [])) { problems.push(label + ': the trunk or the forks are not lists'); return null; }
     const reg = register(st.registration);
     if (reg.ok !== !!st.registered) problems.push(label + ': registration ' + (reg.ok ? 'admitted' : 'refused') + ' by the core, ' + (st.registered ? 'admitted' : 'refused') + ' by the Lean');
     if (!reg.ok) return null;
@@ -1503,14 +1564,18 @@ function checkCorpus(corpus, opts) {
     }
   }
   corpus.traces.forEach((t, ti) => {
+    if (!Array.isArray(t.cells)) { problems.push('trace ' + ti + ': the cells are not a list'); return; }
     const reg = register(t.registration);
     if (!reg.ok || !eq(reg.state, t.initial)) { problems.push('trace ' + ti + ': initial state differs'); return; }
     let cur = reg.state;
     t.cells.forEach((c, i) => { const r = replayCell(cur, c, 'trace ' + ti + ' (' + t.story + ', seed ' + t.seed + ') step ' + i); if (r.problem) problems.push(r.problem); else count(r); stepsOf.push({ before: cur, cell: c }); cur = r.next; });
   });
+  if (!Array.isArray(corpus.grid.bases)) problems.push('grid: bases is not a list');
+  else corpus.grid.bases.forEach((b, i) => { const bad = b && validateState(b.state); if (!b || bad) problems.push('grid base ' + i + ': ' + (bad || 'not an object') + ' (every base state is checked, used or not)'); });
   corpus.grid.cells.forEach((c, i) => {
+    if (!c || !Array.isArray(corpus.grid.bases) || !corpus.grid.bases[c.base]) { problems.push('grid cell ' + i + ': no base state'); return; }
     const b = corpus.grid.bases[c.base];
-    const r = replayCell(b.state, c, 'grid cell ' + i + ' (base ' + c.base + ': ' + b.story + ' after ' + b.after + ')');
+    const r = replayCell(b.state, c, 'grid cell ' + i + ' (base ' + c.base + ': ' + b.story + ' after ' + b.after + ')', ['base']);
     if (r.problem) problems.push(r.problem); else count(r);
     stepsOf.push({ before: b.state, cell: c });
   });
@@ -1525,6 +1590,6 @@ export { isNat, Boundary, addN, monus, canon, eq, has, eraseDups, nodup, eraseFi
   factsOf, seenBy, receive, acceptedBy, rotationAcceptedBy, enrolled, anchors, queryHolds, laterEstablishment, checkpointState,
   outgoingQuorum, jointAt, jointBy, jointlyConfirmed, listedAt, compromisedListed, behind, behindBy, publicAt, keysBehind,
   obtains, canSign, namesState, namesLatest, oldest, attestationOf, slashOf, roster, upToDate, receiptRoster, step, initial,
-  registered, register, replay, checkCorpus, replayCell, newSession, sessionState, attempt, rowsAt, CAST, partyName, actorOf, ACTOR_NAME, describeAction, presents, explain, REFUSAL_WORDS, consumerName, queryName, sealName,
+  registered, register, replay, checkCorpus, replayCell, newSession, sessionState, attempt, rowsAt, outsideDomain, CAST, partyName, actorOf, ACTOR_NAME, describeAction, presents, needsTag, explain, REFUSAL_WORDS, consumerName, queryName, sealName,
   lenient, strict, patient, anchorLatest, anchorEstablishment, fourWitnesses, fiveWitnesses, generous, CONSUMERS, CONSUMER_WORDS, TH, LAMPS, theoremReport, runOf, ctxAt,
   spendBattery, consumeBattery, keysIn, attBattery, Acts };

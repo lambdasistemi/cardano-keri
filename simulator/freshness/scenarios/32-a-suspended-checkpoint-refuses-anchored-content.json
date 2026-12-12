@@ -86,7 +86,7 @@
     }
    },
    "who": "controller",
-   "say": "Alice: rotate to key 97, witnesses 6, 7, 8, 9, 10, threshold 4, receipted by 6, 7, 8, 9",
+   "say": "Alice: rotate: key 96 takes over, committing key 97 as the next; witnesses 6, 7, 8, 9, 10, threshold 4, receipted by 6, 7, 8, 9",
    "expect": "ok",
    "exhibits": [
     "current_roster_has_enough_up_to_date",

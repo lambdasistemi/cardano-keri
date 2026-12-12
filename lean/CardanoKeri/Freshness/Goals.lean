@@ -769,7 +769,21 @@ theorem fresh_ok_iff {s : State} {c : Consumer} {u : Time} {a : Option Attestati
         (∃ t ∈ s.tokens, t.attestation = att) ∧ s.checkpointState = some ks ∧
         att.namesState s.checkpoint ks = true ∧ latest att = true ∧
         r.minCount ≤ att.count ∧ u ≤ att.attestedAt + r.maxAge := by
-  sorry
+  unfold fresh
+  cases hr : c.requirement with
+  | none => simp [pure, Except.pure]
+  | some r =>
+    cases a with
+    | none => simp [bind, Except.bind]
+    | some att =>
+      simp only [bind, Except.bind, pure, Except.pure]
+      repeat' split
+      all_goals simp_all [List.any_eq_true]
+      all_goals first
+        | omega
+        | (exact absurd ‹_ ≤ _› (Nat.not_le.mpr ‹_ < _›))
+        | (intro h; first | (obtain ⟨t, ht, he⟩ := h; simp_all) | simp_all)
+        | (constructor <;> intro h <;> simp_all)
 
 theorem fresh_refusals {s : State} {c : Consumer} {u : Time} {latest : Attestation → Bool}
     {r : Requirement} (requires : c.requirement = some r) :
@@ -791,7 +805,20 @@ theorem fresh_refusals {s : State} {c : Consumer} {u : Time} {latest : Attestati
       att.namesState s.checkpoint ks = true → latest att = true → r.minCount ≤ att.count →
       att.attestedAt + r.maxAge < u →
       fresh s c u (some att) latest = .error .tooOld) := by
-  sorry
+  unfold fresh
+  simp only [requires, bind, Except.bind, pure, Except.pure]
+  refine ⟨?_, fun att h => ?_, fun att h hk => ?_, fun att ks h hk h2 => ?_,
+    fun att ks h hk h2 h3 => ?_, fun att ks h hk h2 h3 h4 => ?_, fun att ks h hk h2 h3 h4 h5 => ?_⟩
+  all_goals (repeat' split) <;> (try simp_all [List.any_eq_true])
+  all_goals first
+    | rfl
+    | exact rfl
+    | (simp only [throw, throwThe, MonadExceptOf.throw]; rfl)
+    | omega
+    | (exact absurd ‹_ ≤ _› (Nat.not_le.mpr ‹_ < _›))
+    | (obtain ⟨t, ht, he⟩ := h; simp_all)
+    | (exfalso; obtain ⟨t, ht, he⟩ := ‹∃ t, t ∈ s.tokens ∧ t.attestation = _›; exact h t ht he)
+    | skip
 
 theorem acceptedBy_ok_iff {ks : KeyState} {rs : List Witness} :
     acceptedBy ks rs = .ok () ↔

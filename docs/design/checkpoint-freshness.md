@@ -185,9 +185,10 @@ or after settlement, the checkpoint follows the rotation. Before settlement
 this is the refutation of R12 (the convictor's bond goes to the refuter). After
 settlement the conviction has already paid out and stays paid; reviving the
 checkpoint requires posting its deposit again. This keeps principle XIV's
-"Later evidence may complete a missing quorum". A false conviction that nobody
-refutes inside the window is therefore profitable for the convictor; R14's
-window and bond are what bound that.
+"Later evidence may complete a missing quorum". A false claim that nobody refutes before it
+settles is therefore profitable for the claimant: refutation stays possible
+until the settlement transaction, not only inside the window. R14's window and
+bond are what bound that.
 
 **R16. It is a suspension, not a conviction.**
 > "in some sense, it's not a conviction. We have to call it another way, because the end point, the checkpoint … doesn't get burnt into the registry. So it's a different, it's a suspension really."

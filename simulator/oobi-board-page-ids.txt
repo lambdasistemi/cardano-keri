@@ -2,7 +2,6 @@ btn-theme
 btn-reset
 toast
 switches
-sw-rule
 sw-deposit
 sw-witness
 sw-note
@@ -23,7 +22,6 @@ narration
 money
 where-card
 where
-view
 next-card
 branches
 act-form
@@ -44,9 +42,6 @@ act-burned
 act-donation
 act-towriter
 act-destination
-act-aid
-act-keys
-act-threshold
 act-signer
 act-why
 act-submit
@@ -63,3 +58,5 @@ ev-drawer
 ev-rows
 about-drawer
 selftest-out
+no-checkpoint
+act-signkey

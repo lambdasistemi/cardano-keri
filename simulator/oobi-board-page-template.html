@@ -377,12 +377,11 @@
   .cmp.no { background: var(--bad-bg); color: var(--bad); }
   .statics { font-size: .8rem; color: var(--muted); }
   .ev-line { font-family: var(--mono); font-size: .76rem; overflow-wrap: anywhere; }
-  .cp-line { font-family: var(--mono); font-size: .78rem; overflow-wrap: anywhere; }
 </style>
 </head>
 <body>
 <header>
-  <h1>The OOBI board <small>cardano-keri · where anyone booked publishes an OOBI for an identifier, on chain · every step checked by the Lean model, transcribed</small></h1>
+  <h1>The OOBI board <small>cardano-keri · where a writer key publishes an OOBI for an identifier, on chain · every step checked by the Lean model, transcribed</small></h1>
   <div class="hbtns">
     <button type="button" class="ghost" id="btn-theme" title="light / dark">☾ theme</button>
     <button type="button" class="ghost danger" id="btn-reset" title="an empty board, free play">Reset</button>
@@ -391,14 +390,9 @@
 <div id="toast" role="status"></div>
 <main>
   <section class="card" id="switches">
-    <h2>Three open points <small>switches of the model: every guarantee holds under each value, and every step is checked under the one selected</small></h2>
+    <h2>Two switches <small>the deposit is fixed when the board is deployed; whether a witness's own signed record is an entry kind is the one open point · every guarantee holds under each value, and every step is checked under the one selected</small></h2>
     <div class="switchbar">
-      <label>how a writer is authenticated
-        <select id="sw-rule" aria-label="writer rule">
-          <option value="introduction">a signed introduction from its own KERI identifier, checked against its checkpoint</option>
-          <option value="namedKey">a Cardano key named in the datum signs the transaction</option>
-        </select></label>
-      <label>deposit in lovelace (even)
+      <label>the deployment's deposit in lovelace (even)
         <input type="number" id="sw-deposit" min="0" step="2" value="2000000" aria-label="deposit"></label>
       <label class="inline"><input type="checkbox" id="sw-witness" aria-label="witness records"> a witness's own signed address record is an entry kind anyone may post</label>
     </div>
@@ -425,9 +419,9 @@
   </section>
 
   <section class="card" id="where-card">
-    <h2>Where we are <small>the entries on the board, and the checkpoints of the writers the board reads</small></h2>
+    <h2>Where we are <small>the entries on the board</small></h2>
     <div id="where"></div>
-    <div id="view"></div>
+    <div id="no-checkpoint" class="tiny"></div>
   </section>
 
   <section class="card" id="next-card">
@@ -439,15 +433,12 @@
           <option value="mint">mint: new entries join the board</option>
           <option value="update">update: an entry takes a later date</option>
           <option value="burn">burn: an entry leaves the board</option>
-          <option value="book">outside the board: a writer is booked</option>
-          <option value="rotate">outside the board: a writer rotates its keys</option>
-          <option value="retire">outside the board: a writer stops being live</option>
         </select></label>
         <label data-for="mint update">load an observed identifier <select id="act-load" aria-label="load an observed identifier"></select></label>
         <label data-for="update burn">entry <select id="act-ref" aria-label="entry"></select></label>
         <label data-for="mint">kind <select id="act-entrykind" aria-label="entry kind"><option value="address">address entry</option><option value="witnessRecord">witness address record</option></select></label>
         <label data-for="mint update">target <input type="text" id="act-target" aria-label="target"></label>
-        <label data-for="mint update">writer <input type="text" id="act-writer" aria-label="writer"></label>
+        <label data-for="mint update">writer key <input type="text" id="act-writer" aria-label="writer key"></label>
         <label data-for="mint update">OOBI <input type="text" id="act-oobi" aria-label="OOBI"></label>
         <label data-for="mint update">date <input type="text" id="act-date" aria-label="date"></label>
         <label data-for="mint update">token name <input type="text" id="act-token" aria-label="token name"></label>
@@ -457,17 +448,13 @@
         <label class="inline" data-for="burn"><input type="checkbox" id="act-burned" checked aria-label="token burned"> the board token is burned</label>
         <label data-for="burn">treasury donation <input type="number" id="act-donation" aria-label="treasury donation"></label>
         <label data-for="burn">paid to the writer <input type="number" id="act-towriter" aria-label="paid to the writer"></label>
-        <label data-for="burn">destination of the writer's half <input type="text" id="act-destination" aria-label="destination" value="addr_test1qz-writer-destination"></label>
-        <label data-for="book rotate retire">identifier <input type="text" id="act-aid" aria-label="identifier"></label>
-        <label data-for="book rotate">current keys (numbers, separated by commas) <input type="text" id="act-keys" aria-label="keys" value="1"></label>
-        <label data-for="book rotate">threshold: a count, or weights such as 1, 1/2 <input type="text" id="act-threshold" aria-label="threshold" value="1"></label>
-        <label data-for="mint update burn">signatures present <select id="act-signer" aria-label="signatures">
-          <option value="all">every key of the writer's checkpoint, the named key, the witness</option>
-          <option value="first">the first key of the writer's checkpoint only</option>
-          <option value="other">the keys of another identifier</option>
+        <label data-for="burn">key the writer's half is paid to <input type="text" id="act-destination" aria-label="destination"></label>
+        <label data-for="mint update burn">who signs the transaction <select id="act-signer" aria-label="signatures">
+          <option value="all">the key named as writer (and the witness, for a witness record)</option>
           <option value="none">no signature</option>
-          <option value="publication">only the signatures that published the entry (burn)</option>
+          <option value="typed">the key typed below</option>
         </select></label>
+        <label data-for="mint update burn">signing key <input type="text" id="act-signkey" aria-label="signing key"></label>
       </div>
       <div id="act-why"></div>
       <div class="row" style="margin-top:6px"><button type="button" class="primary" id="act-submit">Submit this move</button></div>
@@ -495,9 +482,9 @@
     </details>
     <details class="card about" id="about-drawer">
       <summary>What this is <small>and is not</small></summary>
-      <p>A transcription of <code>lean/CardanoKeri/OobiBoard.lean</code>. An entry is one output at the board address holding one board token and the deposit, with a datum of target, OOBI, writer and date. Entries are told apart by their own identity: two entries may share a target, a writer and a token name. A mint creates one or many entries, all or none. An update replaces an entry's datum in place with a later instant. A burn removes an entry and splits its deposit in half: the writer's half to a destination the writer's signed withdrawal names, the other half as the transaction's treasury donation.</p>
-      <p>The board reads the writers' checkpoints (current keys, threshold, live) and never changes them. A writer's keys are numbers here, standing for the current keys of a registry checkpoint; the checkpoint's threshold is the repository's own, a count or weighted clauses.</p>
-      <p>Not here: bytes (CBOR, token-name encoding, the hash that gives a target's prefix, signatures; the prefix here is the first six characters of the target, a stand-in), fees and minimum ADA, what an OOBI serves, the identity registry beyond the writer's current keys, threshold and liveness, and the recreated output reference of an update (the model keeps the entry's identity). An odd deposit is not modelled: how it splits is open.</p>
+      <p>A transcription of <code>lean/CardanoKeri/OobiBoard.lean</code>. An entry is one output at the board address holding one board token and the deposit, with a datum of target, OOBI, writer key and date. Entries are told apart by their own identity: two entries may share a target, a writer and a token name. A mint creates one or many entries, all or none. An update replaces an entry's datum in place with a later instant. A burn removes an entry and splits its deposit in half: the writer's half to an output whose payment credential is the writer key, the other half as the transaction's treasury donation. The writer is a plain Cardano key named in the datum: it signs the mint, the update and the burn.</p>
+      <p>The board reads no checkpoint and changes none: nothing in a board step mentions one. An entry may name any identifier; it claims only that its writer key says the identifier's KEL is served at the URL. The writer keys on this page are stand-ins for payment key hashes.</p>
+      <p>Not here: bytes (CBOR, token-name encoding, the hash that gives a target's prefix, signatures; the prefix here is the first six characters of the target, a stand-in), fees and minimum ADA (that the deposit covers an entry output's minimum ADA is a condition of the deployment), what an OOBI serves, the identity registry, and the recreated output reference of an update (the model keeps the entry's identity). A deployment with an odd deposit is refused, so a burn always splits into two equal halves.</p>
     </details>
   </section>
 </main>

@@ -47,15 +47,15 @@ async function selftest(fresh, page) {
   reject('empty', c => { c.dates = []; c.grid = []; c.stories = []; }, /empty/);
   reject('wrong-version', c => { c.version = 99; }, /schema/);
   reject('flipped-verdict', c => { const cell = c.grid.find(x => x.r.ok !== undefined); cell.r = { error: 'not a later instant' }; }, /result mismatch/);
-  reject('forged-board', c => { const cell = c.stories[1].cells[0]; c.worlds[cell.r.ok] = structuredClone(c.worlds[cell.r.ok]); c.worlds[cell.r.ok].board.entries[0].datum.oobi += 'x'; }, /result mismatch/);
+  reject('forged-board', c => { const cell = c.stories[1].cells[0]; c.boards[cell.r.ok] = structuredClone(c.boards[cell.r.ok]); c.boards[cell.r.ok].entries[0].datum.oobi += 'x'; }, /result mismatch/);
   reject('forged-instant', c => { c.dates.find(d => d.instant !== null).instant = '1'; }, /instant mismatch/);
   reject('forged-parse', c => { c.dates.find(d => d.parse !== null).parse.month += 1; }, /parse mismatch/);
   reject('dangling-table-reference', c => { c.grid[0].e = 99999; }, /table reference/);
-  reject('dropped-refusal-name', c => { for (const cell of [...c.grid, ...c.stories.flatMap(s => [...s.cells, ...s.forks.flatMap(f => f.cells)])]) if (cell.r.error === 'the board token is not burned') cell.r = { ok: cell.w }; }, /result mismatch|never refused/);
+  reject('dropped-refusal-name', c => { for (const cell of [...c.grid, ...c.stories.flatMap(s => [...s.cells, ...s.forks.flatMap(f => f.cells)])]) if (cell.r.error === 'the board token is not burned') cell.r = { ok: cell.b }; }, /result mismatch|never refused/);
   const forged = structuredClone(fresh);
   const victim = forged.grid.find(c => c.r.ok !== undefined);
-  forged.worlds[victim.r.ok] = structuredClone(forged.worlds[victim.r.ok]);
-  forged.worlds[victim.r.ok].board.entries[0].deposit += 2;
+  forged.boards[victim.r.ok] = structuredClone(forged.boards[victim.r.ok]);
+  forged.boards[victim.r.ok].entries[0].deposit += 2;
   const raw = JSON.stringify(forged);
   const forgedPage = page.replace(/const BOARD_LEAN_CORPUS = [\s\S]*?;\nconst BOARD_LEAN_CORPUS_SHA256 = '[a-f0-9]{64}';/, () => `const BOARD_LEAN_CORPUS = ${raw};\nconst BOARD_LEAN_CORPUS_SHA256 = '${sha256(raw)}';`);
   assert.throws(() => verify(forged, forged, forgedPage), /result mismatch|replays|holds|cell/, 'coherent hashes must not hide a false result');
@@ -74,13 +74,12 @@ async function selftest(fresh, page) {
     console.log('REJECTED ' + name);
   };
   await mutate('strict-order guard weakened', 'return c !== null && n !== null && c < n;', 'return c !== null && n !== null && c <= n;', 'a');
-  await mutate('threshold ignored', 'return metBy(c, ok) ? null : REFUSALS.belowThreshold;', 'return null;', 'b');
-  await mutate('withdrawal does not name the destination', '({ ref: e.ref, date: e.datum.date, destination })', "({ ref: e.ref, date: e.datum.date, destination: '' })", 'c');
-  await mutate('burn authorized by the publication evidence', 'k => evBurnVerifies(ev, k, withdrawalOf(e, destination))', 'k => evVerifies(ev, k, e.datum)', 'd');
-  await mutate('roster not checked', 'if (new Set(keys).size !== keys.length) return REFUSALS.duplicateKey;', '', 'e');
+  await mutate('the writer key is not required to sign an address', 'return evTx(ev, d.writer) ? null : REFUSALS.writerDidNotSign;', 'return null;', 'b');
+  await mutate('the writer key is not required to sign a burn', 'if (!evTx(ev, e.datum.writer)) return REFUSALS.writerDidNotSign;', '', 'c');
+  await mutate('the writer half may go to another key', 'if (bu.destination !== e.datum.writer) return REFUSALS.writerHalfElsewhere;', '', 'd');
+  await mutate('an update may change the writer key', 'if (o.datum.writer !== e.datum.writer) return REFUSALS.writerChanged;', '', 'e');
   await mutate('donation not checked', 'if (BigInt(bu.donation) !== halfOf(e.deposit)) return REFUSALS.donationNotHalf;', '', 'f');
   await mutate('token kept accepted', 'if (!bu.tokenBurned) return REFUSALS.tokenKept;', '', 'g');
-  await mutate('board step changes the view', "return r.ok ? { ok: { board: r.ok, view: world.view } } : r;", "return r.ok ? { ok: { board: r.ok, view: [] } } : r;", 'h');
 }
 
 if (process.argv[1] === new URL(import.meta.url).pathname) {

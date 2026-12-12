@@ -1,4 +1,4 @@
-const { isNat, halfOf, stepWorld, parseDt, instantOf, instantText, renderAtOffset, canonical, equal, REFUSALS, REFUSAL_NAMES, checkCorpus, normalizeEvidence, mergeEvidence, emptyEvidence, entryOf, checkpointOf, withdrawalOf, thresholdWellFormed } = Core;
+const { isNat, halfOf, stepBoard, parseDt, instantOf, instantText, renderAtOffset, canonical, equal, REFUSALS, REFUSAL_NAMES, checkCorpus, normalizeEvidence, mergeEvidence, emptyEvidence, entryOf } = Core;
 const { STEP_ROWS, STATIC_ROWS, stepProperties, staticProperties, resolvedCells } = Props;
 const $ = id => document.getElementById(id);
 function h(tag, attrs, ...kids) {
@@ -38,10 +38,8 @@ const natural = (text, what, ceiling = Number.MAX_SAFE_INTEGER) => {
   return n;
 };
 const MISSING = 'missing';
-const refOf = () => ($('act-ref').value === MISSING ? cur().world.board.next : natural($('act-ref').value, 'the entry'));
-const cardanoKey = writer => 'cardano-key-' + Array.from(writer).slice(0, 6).join('');
+const refOf = () => ($('act-ref').value === MISSING ? cur().board.next : natural($('act-ref').value, 'the entry'));
 const DEFAULT_SWITCHES = BOARD_LEAN_CORPUS.switches[0];
-const FREE_VIEW = BOARD_LEAN_CORPUS.worlds.find(w => w.board.entries.length === 0 && w.view.length === 4)?.view ?? [];
 
 const REASONS = {
   [REFUSALS.witnessRecordsOff]: 'Witness address records are switched off: this board takes address entries only.',
@@ -49,11 +47,7 @@ const REASONS = {
   [REFUSALS.malformedDate]: 'The date is outside the accepted form: YYYY-MM-DDTHH:MM:SS.ffffff with six fraction digits, then +HH:MM or -HH:MM.',
   [REFUSALS.depositNotPaid]: 'The output does not hold exactly the deposit. Minting is the price of an entry, paid by every writer.',
   [REFUSALS.notAtBoard]: 'The output is not at the board address, so no hunter would find it with one query.',
-  [REFUSALS.unknownWriter]: 'The writer has no checkpoint the board can read, so its introduction cannot be checked.',
-  [REFUSALS.writerNotLive]: "The writer's checkpoint is not live.",
-  [REFUSALS.belowThreshold]: "The keys whose signatures are present do not satisfy the writer's checkpoint threshold (a count, or weights that must total one). One key of a two-of-two does not speak for it; a light key does not speak for a weighted checkpoint.",
-  [REFUSALS.noNamedKey]: 'Under this rule the datum must name a Cardano key, and it names none.',
-  [REFUSALS.namedKeyDidNotSign]: 'Under this rule the Cardano key named in the datum must sign the transaction, and it did not.',
+  [REFUSALS.writerDidNotSign]: 'The Cardano key named in the datum as writer must sign the transaction, and it did not. Only that key mints, updates or burns the entry.',
   [REFUSALS.recordNotOfItsWitness]: "A witness address record is about its own witness: its target and writer are the witness's identifier.",
   [REFUSALS.witnessDidNotSign]: "A witness address record carries the witness's own signature; without it anyone could write any address for a witness.",
   [REFUSALS.emptyMint]: 'A mint creates at least one entry.',
@@ -61,31 +55,29 @@ const REASONS = {
   [REFUSALS.kindChanged]: "An update keeps the entry's kind.",
   [REFUSALS.tokenChanged]: "An update keeps the entry's token name.",
   [REFUSALS.targetChanged]: "The target of an entry is fixed: an update cannot move it to another identifier.",
-  [REFUSALS.writerChanged]: "The writer of an entry is fixed: an update cannot hand it to another writer or another named key.",
+  [REFUSALS.writerChanged]: "The writer of an entry is fixed: an update cannot hand it to another writer key.",
   [REFUSALS.depositChanged]: "An update keeps the entry's deposit.",
   [REFUSALS.notNewer]: "The new date is not a later instant than the entry's date. The board compares instants, never text.",
   [REFUSALS.witnessRecordBurnOpen]: 'Who may burn a witness address record is not decided, so the burn is refused.',
   [REFUSALS.tokenKept]: 'The transaction does not burn the board token. Withdrawing an entry means burning its token.',
   [REFUSALS.donationNotHalf]: "The transaction's treasury donation is not half of the entry's deposit. Paying the treasury half as an ordinary output is not a donation.",
   [REFUSALS.writerNotPaidHalf]: "The writer is not paid exactly half of the entry's deposit.",
-  [REFUSALS.emptyRoster]: 'A checkpoint has at least one key.',
-  [REFUSALS.duplicateKey]: 'A checkpoint lists each key once: a repeated key would count twice towards its threshold.',
-  [REFUSALS.thresholdNotWellFormed]: "The threshold is not well formed for these keys: a count lies between one and the number of keys; weighted clauses cover the keys, no weight exceeds one and every clause totals at least one.",
+  [REFUSALS.writerHalfElsewhere]: "The writer's half of the deposit must be paid to an output whose payment credential is the writer key. Paid to any other key, the burn is refused.",
 };
 
 const LEAN_INDEX = new Map();
-for (const c of resolvedCells(BOARD_LEAN_CORPUS)) LEAN_INDEX.set(canonical({ p: c.params, e: c.evidence, w: c.world, m: c.move }), canonical(c.result));
+for (const c of resolvedCells(BOARD_LEAN_CORPUS)) LEAN_INDEX.set(canonical({ p: c.params, e: c.evidence, b: c.board, m: c.move }), canonical(c.result));
 function leanVerdict(rec) {
-  const found = LEAN_INDEX.get(canonical({ p: rec.params, e: rec.evidence, w: rec.world, m: rec.move }));
+  const found = LEAN_INDEX.get(canonical({ p: rec.params, e: rec.evidence, b: rec.board, m: rec.move }));
   return found === undefined ? { found: false } : { found: true, agrees: found === canonical(rec.result) };
 }
 
 const app = { nodes: [], cursor: 0, story: null, punch: null, playing: false, timer: null, params: { ...DEFAULT_SWITCHES }, base: null };
 const node = id => app.nodes[id];
-const emptyWorld = view => ({ board: { entries: [], next: 0 }, view });
-function newTree(view, evidence, say) {
-  app.base = { view, evidence: normalizeEvidence(evidence) };
-  app.nodes = [{ id: 0, parent: null, children: [], last: null, record: null, who: null, say, kind: 'start', branch: null, session: { world: emptyWorld(view), evidence: app.base.evidence }, extra: emptyEvidence(), move: null }];
+const emptyBoard = () => ({ entries: [], next: 0 });
+function newTree(evidence, say) {
+  app.base = { evidence: normalizeEvidence(evidence) };
+  app.nodes = [{ id: 0, parent: null, children: [], last: null, record: null, who: null, say, kind: 'start', branch: null, session: { board: emptyBoard() }, extra: emptyEvidence(), move: null }];
   app.cursor = 0;
 }
 function addChild(parentId, entry) {
@@ -101,15 +93,15 @@ function pathFromRoot(id) { const up = pathTo(id); return [...up, ...forwardPath
 const cur = () => node(app.cursor).session;
 
 function attempt(session, move, extra) {
-  const evidence = mergeEvidence(session.evidence, normalizeEvidence(extra));
+  const evidence = mergeEvidence(app.base.evidence, normalizeEvidence(extra));
   let result;
-  try { result = stepWorld(app.params, evidence, session.world, move); } catch (e) { result = { error: 'invalid input: ' + e.message }; }
-  const record = { params: { ...app.params }, evidence, world: session.world, move, result };
-  return { record, session: { world: result.ok ?? session.world, evidence } };
+  try { result = stepBoard(app.params, evidence, session.board, move); } catch (e) { result = { error: 'invalid input: ' + e.message }; }
+  const record = { params: { ...app.params }, evidence, board: session.board, move, result };
+  return { record, session: { board: result.ok ?? session.board } };
 }
 function recompute() {
   for (const n of app.nodes) {
-    if (n.parent === null) { n.session = { world: emptyWorld(app.base.view), evidence: app.base.evidence }; continue; }
+    if (n.parent === null) { n.session = { board: emptyBoard() }; continue; }
     const { record, session } = attempt(node(n.parent).session, n.move, n.extra);
     n.record = record; n.session = session;
   }
@@ -117,8 +109,7 @@ function recompute() {
 function moveLabel(m) {
   if (m.kind === 'mint') return m.outs.length ? `mint ${m.outs.length > 1 ? '×' + m.outs.length : short(m.outs[0].datum.target)}` : 'mint nothing';
   if (m.kind === 'update') return `update #${m.ref}`;
-  if (m.kind === 'burn') return `burn #${m.ref}`;
-  return `${m.kind} ${short(m.aid)}`;
+  return `burn #${m.ref}`;
 }
 function pushMove(move, extra, note, who) {
   const { record, session } = attempt(cur(), move, extra);
@@ -135,31 +126,17 @@ function goTo(id) { app.cursor = id; let n = node(id); while (n.parent !== null)
 function evidenceFor(session, move, mode) {
   const ev = emptyEvidence();
   if (mode === 'none') return ev;
-  const view = session.world.view;
-  const keysOf = aid => checkpointOf(view, aid)?.keys ?? [];
-  const signDatum = (d, kind) => {
-    let ks = keysOf(d.writer);
-    if (mode === 'first') ks = ks.slice(0, 1);
-    if (mode === 'other') ks = view.find(e => e.aid !== d.writer)?.checkpoint.keys ?? [];
-    for (const key of ks) ev.verifies.push({ key, datum: d });
-    if (mode === 'all') {
-      if (d.key !== null) ev.txSigned.push(d.key);
-      if (kind === 'witnessRecord') ev.witnessSigned.push(d);
-    }
-    if (mode === 'first' && kind === 'witnessRecord') ev.witnessSigned.push(d);
+  const typed = $('act-signkey').value;
+  const sign = (writer, d, kind) => {
+    if (mode === 'typed') { ev.txSigned.push(typed); return; }
+    if (kind === 'witnessRecord') ev.witnessSigned.push(d);
+    else ev.txSigned.push(writer);
   };
-  if (move.kind === 'mint') move.outs.forEach(o => signDatum(o.datum, o.kind));
-  else if (move.kind === 'update') signDatum(move.out.datum, move.out.kind);
+  if (move.kind === 'mint') move.outs.forEach(o => sign(o.datum.writer, o.datum, o.kind));
+  else if (move.kind === 'update') sign(move.out.datum.writer, move.out.datum, move.out.kind);
   else if (move.kind === 'burn') {
-    const e = entryOf(session.world.board, move.ref);
-    if (e === null) return ev;
-    const w = withdrawalOf(e, move.burn.destination);
-    let ks = keysOf(e.datum.writer);
-    if (mode === 'first') ks = ks.slice(0, 1);
-    if (mode === 'other') ks = view.find(x => x.aid !== e.datum.writer)?.checkpoint.keys ?? [];
-    if (mode === 'publication') ev.verifies.push(...keysOf(e.datum.writer).map(key => ({ key, datum: e.datum })));
-    else for (const key of ks) ev.burnVerifies.push({ key, withdrawal: w });
-    if ((mode === 'all' || mode === 'publication') && e.datum.key !== null) ev.txSigned.push(e.datum.key);
+    const e = entryOf(session.board, move.ref);
+    if (e !== null) sign(e.datum.writer, e.datum, e.kind);
   }
   return ev;
 }
@@ -167,7 +144,7 @@ function evidenceFor(session, move, mode) {
 /* ---- stories become trees ------------------------------------------------- */
 function buildStoryTree(sc) {
   app.params = { ...sc.switches };
-  newTree(sc.view, sc.evidence, sc.goal);
+  newTree(sc.evidence, sc.goal);
   const trunk = [0];
   sc.steps.forEach(step => {
     const { record, session } = attempt(node(trunk.at(-1)).session, step.move, step.evidence);
@@ -178,7 +155,7 @@ function buildStoryTree(sc) {
     let from = trunk[fork.at];
     let session = node(from).session;
     fork.steps.forEach((step, i) => {
-      const extra = i === 0 ? mergeEvidence(normalizeEvidence(fork.evidence), normalizeEvidence(step.evidence)) : normalizeEvidence(step.evidence);
+      const extra = mergeEvidence(normalizeEvidence(fork.evidence), normalizeEvidence(step.evidence));
       const { record, session: next } = attempt(session, step.move, extra);
       const n = addChild(from, { session: next, record, move: step.move, extra, who: moveLabel(step.move), say: step.note, kind: 'move', branch: { id: fork.id, title: fork.title }, expect: step.expect });
       from = n.id; session = next;
@@ -190,7 +167,6 @@ function buildStoryTree(sc) {
   return trunk;
 }
 function syncSwitches() {
-  $('sw-rule').value = app.params.rule;
   $('sw-deposit').value = String(app.params.deposit);
   $('sw-witness').checked = app.params.witnessRecords;
 }
@@ -207,7 +183,7 @@ function playStory(id) {
 }
 function startFresh() {
   app.params = { ...DEFAULT_SWITCHES };
-  newTree(FREE_VIEW, emptyEvidence(), 'An empty board and four writers with checkpoints. Choose a move below, or load an identifier observed on the network.');
+  newTree(emptyEvidence(), 'An empty board. Choose a move below, or load an identifier observed on the network.');
   app.story = null; app.punch = null;
   syncSwitches();
 }
@@ -274,23 +250,20 @@ function instantLine(text) {
   const i = instantText(text);
   return i === null ? 'no instant: not in the accepted form' : `${i} µs, ${renderAtOffset(BigInt(i), 0)} as UTC`;
 }
-const thresholdText = t => (t.kind === 'count' ? `${t.required} signatures` : 'weights ' + t.clauses.map(c => c.map(w => (w.key ? w.key.join('/') : `${w.group.join('/')} of ${w.members.map(m => m.join('/')).join('+')}`)).join(' + ')).join(' and '));
 function renderWhere() {
-  const here = node(app.cursor), world = here.session.world;
-  const before = here.parent === null ? { board: { entries: [] } } : node(here.parent).session.world;
-  const entries = world.board.entries;
+  const here = node(app.cursor), board = here.session.board;
+  const before = here.parent === null ? { entries: [] } : node(here.parent).session.board;
+  const entries = board.entries;
   const table = h('table', { class: 'board-table', id: 'board-table' },
-    h('tr', {}, ...['id', 'kind', 'token name', 'target', 'writer', 'OOBI', 'date', 'instant', 'deposit'].map(t => h('th', {}, t))),
-    ...entries.map(e => h('tr', { class: equal(before.board.entries.find(x => x.ref === e.ref), e) ? '' : 'changed', dataset: { ref: e.ref } },
+    h('tr', {}, ...['id', 'kind', 'token name', 'target', 'writer key', 'OOBI', 'date', 'instant', 'deposit'].map(t => h('th', {}, t))),
+    ...entries.map(e => h('tr', { class: equal(before.entries.find(x => x.ref === e.ref), e) ? '' : 'changed', dataset: { ref: e.ref } },
       h('td', { class: 'mono' }, '#' + e.ref), h('td', {}, e.kind === 'address' ? 'address' : 'witness record'), h('td', { class: 'mono' }, e.name),
       h('td', { class: 'mono', title: e.datum.target }, short(e.datum.target)), h('td', { class: 'mono', title: e.datum.writer }, short(e.datum.writer)),
       h('td', { class: 'mono' }, e.datum.oobi), h('td', { class: 'mono' }, e.datum.date), h('td', { class: 'mono' }, instantText(e.datum.date) ?? 'none'), h('td', { class: 'mono' }, String(e.deposit)))));
   put(clear($('where')), h('div', { class: 'tiny' }, entries.length ? `${entries.length} entr${entries.length === 1 ? 'y' : 'ies'} on the board` : 'the board is empty'),
     entries.length ? h('div', { class: 'scroll-x' }, table) : null);
   $('where').dataset.entries = String(entries.length);
-  const view = clear($('view'));
-  view.append(h('div', { class: 'tiny', style: 'margin-top:8px' }, 'writers the board reads (current keys, threshold, live): the board never changes them'));
-  for (const e of world.view) view.append(h('div', { class: 'cp-line', dataset: { aid: e.aid } }, `${short(e.aid)} · keys ${e.checkpoint.keys.join(', ')} · ${thresholdText(e.checkpoint.threshold)} · ${e.checkpoint.live ? 'live' : 'not live'}`));
+  $('no-checkpoint').textContent = 'The board reads no checkpoint, the target\'s included, and no board step can change one: the writer is the key named in the entry.';
 }
 function renderNarration() {
   const n = node(app.cursor);
@@ -300,7 +273,7 @@ function renderNarration() {
   const ok = n.record.result.ok;
   put(out, h('div', { class: 'say' }, h('span', { class: 'who' }, n.who), ' — ', n.say),
     h('div', { class: 'result ' + (ok ? 'ok' : 'no') }, ok ? 'accepted' : 'refused: ', ok ? null : h('b', {}, n.record.result.error), ok ? null : ' — ' + (REASONS[n.record.result.error] ?? '')),
-    h('div', { class: 'tiny' }, lean.found ? (lean.agrees ? "The Lean's own verdict on this exact world, signatures and move agrees." : "The Lean's own verdict on this exact world, signatures and move DISAGREES.") : 'The Lean was not asked about this exact world, signatures and move (a switch was changed, or the move was typed).'));
+    h('div', { class: 'tiny' }, lean.found ? (lean.agrees ? "The Lean's own verdict on this exact board, signatures and move agrees." : "The Lean's own verdict on this exact board, signatures and move DISAGREES.") : 'The Lean was not asked about this exact board, signatures and move (a switch was changed, or the move was typed).'));
   if (n.expect) out.append(h('div', { class: 'tiny' }, 'story expects: ' + (n.expect.ok ? 'accepted' : n.expect.refused)));
 }
 function renderMoney() {
@@ -312,8 +285,7 @@ function renderMoney() {
   if (!ok) { box.textContent = 'Where the deposit goes: nowhere. The step is refused, nothing moves.'; return; }
   if (m.kind === 'mint') box.textContent = `Where the deposit goes: ${m.outs.length} output${m.outs.length === 1 ? '' : 's'} at the board address, each holding the deposit of ${d} lovelace (${(BigInt(m.outs.length) * BigInt(d)).toString()} in all). It stays there while the entry lives.`;
   else if (m.kind === 'update') box.textContent = `Where the deposit goes: it stays with the entry (${d} lovelace). The writer pays the transaction fee and any extra minimum ADA a longer URL needs, outside the model.`;
-  else if (m.kind === 'burn') box.textContent = `Where the deposit goes: ${m.burn.donation} lovelace to the treasury as the transaction's donation, ${m.burn.toWriter} lovelace to the writer at ${m.burn.destination}.`;
-  else box.textContent = 'Where the deposit goes: nothing is paid. This happens outside the board; the board only reads the checkpoint.';
+  else box.textContent = `Where the deposit goes: ${m.burn.donation} lovelace to the treasury as the transaction's donation, ${m.burn.toWriter} lovelace to the key ${m.burn.destination}, which is the writer key of the entry.`;
 }
 function renderBranches() {
   const here = node(app.cursor), box = clear($('branches'));
@@ -343,17 +315,17 @@ function showFields() {
 }
 function fillFromEntry() {
   const kind = $('act-kind').value;
-  const e = $('act-ref').value === MISSING ? null : entryOf(cur().world.board, Number($('act-ref').value));
+  const e = $('act-ref').value === MISSING ? null : entryOf(cur().board, Number($('act-ref').value));
   if (kind === 'update' && e) {
     $('act-entrykind').value = e.kind; $('act-target').value = e.datum.target; $('act-writer').value = e.datum.writer; $('act-oobi').value = e.datum.oobi;
     $('act-token').value = e.name; $('act-paid').value = String(e.deposit);
   }
-  if (kind === 'burn' && e) { $('act-donation').value = String(halfOf(e.deposit)); $('act-towriter').value = String(halfOf(e.deposit)); }
+  if (kind === 'burn' && e) { $('act-donation').value = String(halfOf(e.deposit)); $('act-towriter').value = String(halfOf(e.deposit)); $('act-destination').value = e.datum.writer; }
 }
 function renderForm() {
   const refSel = $('act-ref'), load = $('act-load');
   const keepRef = refSel.value;
-  clear(refSel).append(...cur().world.board.entries.map(e => h('option', { value: String(e.ref) }, `#${e.ref} ${short(e.datum.target)} · ${e.name}`)), h('option', { value: MISSING }, `#${cur().world.board.next} (no such entry)`));
+  clear(refSel).append(...cur().board.entries.map(e => h('option', { value: String(e.ref) }, `#${e.ref} ${short(e.datum.target)} · ${e.name}`)), h('option', { value: MISSING }, `#${cur().board.next} (no such entry)`));
   const optionValues = [...refSel.options].map(o => o.value);
   refSel.value = keepRef && keepRef !== MISSING && optionValues.includes(keepRef) ? keepRef : optionValues[0];
   if (!load.childNodes.length) {
@@ -370,25 +342,15 @@ function loadObserved() {
   $('act-token').value = Array.from(r.target).slice(0, app.params.prefixLength).join('') + '-01';
   renderWhy();
 }
-function parseThreshold(text) {
-  const parts = text.split(',').map(x => x.trim()).filter(x => x !== '');
-  if (parts.length === 1 && /^\d+$/.test(parts[0])) return { kind: 'count', required: natural(parts[0], 'the threshold') };
-  return { kind: 'weighted', clauses: [parts.map(p => { const [n, d] = p.includes('/') ? p.split('/') : [p, '1']; return { key: [natural(n, 'a weight'), natural(d, 'a weight')] }; })] };
-}
 function currentMove() {
   const kind = $('act-kind').value;
-  const rule = app.params.rule;
-  const keyOf = writer => (rule === 'namedKey' ? cardanoKey(writer) : null);
   if (kind === 'mint' || kind === 'update') {
     const target = $('act-target').value, writer = $('act-writer').value;
-    const entry = kind === 'update' ? entryOf(cur().world.board, refOf()) : null;
-    const out = { kind: $('act-entrykind').value, name: $('act-token').value, datum: { target, oobi: $('act-oobi').value, writer, date: $('act-date').value, key: entry ? entry.datum.key : keyOf(writer) }, paid: natural($('act-paid').value, 'the value paid'), atBoard: $('act-atboard').checked };
+    const out = { kind: $('act-entrykind').value, name: $('act-token').value, datum: { target, oobi: $('act-oobi').value, writer, date: $('act-date').value }, paid: natural($('act-paid').value, 'the value paid'), atBoard: $('act-atboard').checked };
     if (kind === 'update') return { kind, ref: refOf(), out };
     return { kind, outs: Array.from({ length: natural($('act-copies').value, 'the number of copies', 1000) }, () => out) };
   }
-  if (kind === 'burn') return { kind, ref: refOf(), burn: { tokenBurned: $('act-burned').checked, donation: natural($('act-donation').value, 'the treasury donation'), toWriter: natural($('act-towriter').value, 'the payment to the writer'), destination: $('act-destination').value } };
-  if (kind === 'retire') return { kind, aid: $('act-aid').value };
-  return { kind, aid: $('act-aid').value, keys: $('act-keys').value.split(',').map(x => x.trim()).filter(x => x !== '').map(x => natural(x, 'a key')), threshold: parseThreshold($('act-threshold').value) };
+  return { kind, ref: refOf(), burn: { tokenBurned: $('act-burned').checked, donation: natural($('act-donation').value, 'the treasury donation'), toWriter: natural($('act-towriter').value, 'the payment to the writer'), destination: $('act-destination').value } };
 }
 function renderWhy() {
   const kind = $('act-kind').value, box = clear($('act-why'));
@@ -401,7 +363,7 @@ function renderWhy() {
   if (kind === 'mint' || kind === 'update') {
     const text = $('act-date').value, parsed = parseDt(text);
     box.append(h('div', { class: 'tiny' }, 'date: ' + (parsed === null ? 'no parse' : instantLine(text))));
-    const own = kind === 'update' ? ($('act-ref').value === MISSING ? null : entryOf(cur().world.board, Number($('act-ref').value))) : null;
+    const own = kind === 'update' ? ($('act-ref').value === MISSING ? null : entryOf(cur().board, Number($('act-ref').value))) : null;
     if (own && parsed !== null) {
       const a = instantOf(own.datum.date), b = instantOf(text);
       box.append(h('div', { class: 'tiny' }, `current entry: ${own.datum.date}. Compared as instants the new date is ${b > a ? 'later' : b < a ? 'earlier' : 'the same'}; as text it sorts ${text > own.datum.date ? 'after' : text < own.datum.date ? 'before' : 'equal to'} the current one.`));
@@ -414,7 +376,8 @@ function defaultsFor(kind) {
     if (!$('act-target').value) { $('act-target').value = o.target; $('act-writer').value = o.writer; $('act-oobi').value = o.oobi; $('act-token').value = Array.from(o.target).slice(0, app.params.prefixLength).join('') + '-01'; }
     if (!$('act-date').value) $('act-date').value = '2026-12-11T10:00:00.000000+00:00';
   }
-  if (!$('act-aid').value) $('act-aid').value = FREE_VIEW[0]?.aid ?? '';
+  if (!$('act-signkey').value) $('act-signkey').value = OBSERVED[0].writer;
+  if (!$('act-destination').value) $('act-destination').value = OBSERVED[0].writer;
   $('act-paid').value = $('act-paid').value || String(app.params.deposit);
 }
 function submitPending() {
@@ -441,16 +404,14 @@ function renderLedger() {
   }
   $('found').textContent = 'shown in this play: ' + Object.values(counts).filter(c => c.shown).length + ' of ' + STEP_ROWS.length;
   const st = staticProperties(BOARD_LEAN_CORPUS);
-  clear($('statics')).append(h('div', {}, 'Facts about dates, thresholds, rosters and refusal names, checked on the whole Lean corpus (' + BOARD_LEAN_CORPUS.dates.length + ' date texts): '),
+  clear($('statics')).append(h('div', {}, 'Facts about dates, the writer key and refusal names, checked on the whole Lean corpus (' + BOARD_LEAN_CORPUS.dates.length + ' date texts): '),
     ...STATIC_ROWS.map(r => h('div', { class: 'static-row', dataset: { id: r.name } }, (st[r.name].holds ? '✓ ' : '✗ ') + r.name.replace(/_/g, ' '))));
 }
 function renderEvidence() {
   const box = clear($('ev-rows'));
-  const ev = cur().evidence;
-  box.append(h('div', { class: 'tiny' }, `${ev.verifies.length} introduction signatures · ${ev.burnVerifies.length} withdrawal signatures · ${ev.txSigned.length} transaction signatures · ${ev.witnessSigned.length} witness signatures`));
-  for (const e of ev.verifies) box.append(h('div', { class: 'ev-line' }, `key ${e.key} signed the datum of ${short(e.datum.target)} written by ${short(e.datum.writer)} dated ${e.datum.date}`));
-  for (const e of ev.burnVerifies) box.append(h('div', { class: 'ev-line' }, `key ${e.key} signed the withdrawal of entry #${e.withdrawal.ref} dated ${e.withdrawal.date} to ${e.withdrawal.destination}`));
-  for (const k of ev.txSigned) box.append(h('div', { class: 'ev-line' }, `the transaction is signed by ${k}`));
+  const ev = node(app.cursor).record?.evidence ?? app.base.evidence;
+  box.append(h('div', { class: 'tiny' }, `${ev.txSigned.length} transaction signatures · ${ev.witnessSigned.length} witness signatures`));
+  for (const k of ev.txSigned) box.append(h('div', { class: 'ev-line' }, `the transaction is signed by the key ${k}`));
   for (const d of ev.witnessSigned) box.append(h('div', { class: 'ev-line' }, `the witness ${short(d.writer)} signed its record dated ${d.date}`));
 }
 function renderDates() {
@@ -465,7 +426,7 @@ function renderDates() {
   box.append(h('div', { class: 'cmp ' + (agree ? 'ok' : 'no'), id: 'dt-verdict' }, `As text: ${byText}. As instants: ${byInstant}. ${agree ? 'The orders agree here.' : 'The orders disagree: the board uses the instants.'}`));
 }
 function renderSwitchNote() {
-  $('sw-note').textContent = (app.story ? `This story set the switches to its own values (${app.story.switches.rule === 'introduction' ? 'signed introduction' : 'named key'}, deposit ${app.story.switches.deposit}, witness records ${app.story.switches.witnessRecords ? 'on' : 'off'}); change them to replay it under others. ` : '') + `Prefix of a target in a token name: its first ${app.params.prefixLength} characters (a stand-in: the model leaves the hash opaque). Changing a switch replays the current play under the new value.`;
+  $('sw-note').textContent = (app.story ? `This story set the switches to its own values (deposit ${app.story.switches.deposit}, witness records ${app.story.switches.witnessRecords ? 'on' : 'off'}); change them to replay it under others. ` : '') + `The deposit is one amount fixed when the board is deployed; an odd amount is refused, so a burn always splits into two equal halves. Prefix of a target in a token name: its first ${app.params.prefixLength} characters (a stand-in: the model leaves the hash opaque). Changing a switch replays the current play under the new value.`;
 }
 function render() {
   renderTree(); renderPlaybar(); renderWhere(); renderNarration(); renderMoney(); renderBranches(); renderForm(); renderWhy(); renderLedger(); renderEvidence(); renderDates(); renderSwitchNote();
@@ -545,10 +506,9 @@ function wire() {
   $('scrub').addEventListener('input', () => { stopPlay(); const path = pathFromRoot(app.cursor); const t = path[Number($('scrub').value)]; if (t !== undefined) goTo(t); });
   $('btn-theme').addEventListener('click', toggleTheme);
   $('btn-reset').addEventListener('click', () => { stopPlay(); picker.value = 'free'; startFresh(); defaultsFor('mint'); render(); });
-  $('sw-rule').addEventListener('change', () => setSwitch({ rule: $('sw-rule').value }));
   $('sw-deposit').addEventListener('change', () => {
     let v;
-    try { v = natural($('sw-deposit').value, 'The deposit'); if (v % 2 !== 0) throw new Error('The deposit must be an even number of lovelace: how an odd deposit splits on a burn is not decided, so the model has none.'); }
+    try { v = natural($('sw-deposit').value, 'The deposit'); if (v % 2 !== 0) throw new Error('The deposit must be an even number of lovelace: a deployment with an odd amount is refused, so a burn always splits into two equal halves.'); }
     catch (e) { $('sw-note').textContent = e.message; $('sw-deposit').value = String(app.params.deposit); return; }
     setSwitch({ deposit: v });
   });
@@ -556,7 +516,7 @@ function wire() {
   $('act-kind').addEventListener('change', () => { defaultsFor($('act-kind').value); fillFromEntry(); renderWhy(); });
   $('act-ref').addEventListener('change', () => { fillFromEntry(); renderWhy(); });
   for (const id of ['act-entrykind', 'act-signer', 'act-atboard', 'act-burned']) $(id).addEventListener('change', renderWhy);
-  for (const id of ['act-target', 'act-writer', 'act-oobi', 'act-date', 'act-token', 'act-paid', 'act-copies', 'act-donation', 'act-towriter', 'act-destination', 'act-aid', 'act-keys', 'act-threshold']) $(id).addEventListener('input', renderWhy);
+  for (const id of ['act-target', 'act-writer', 'act-oobi', 'act-date', 'act-token', 'act-paid', 'act-copies', 'act-donation', 'act-towriter', 'act-destination', 'act-signkey']) $(id).addEventListener('input', renderWhy);
   $('act-load').addEventListener('change', loadObserved);
   $('act-submit').addEventListener('click', submitPending);
   $('dt-input').addEventListener('input', renderDates);

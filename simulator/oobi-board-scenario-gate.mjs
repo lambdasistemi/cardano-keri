@@ -10,7 +10,7 @@ import * as Core from './oobi-board-core.mjs';
 import * as Props from './oobi-board-properties.mjs';
 import { createWindow } from './checkpoint-simulator-minidom.mjs';
 
-const { REFUSALS, REFUSAL_NAMES, checkScenario, stepWorld, equal } = Core;
+const { REFUSALS, REFUSAL_NAMES, checkScenario, stepBoard, equal } = Core;
 const { STEP_ROWS, STATIC_ROWS, THEOREM_NAMES, stepProperties, staticProperties, defaultOps, resolvedCells, storyCells, resolveCell } = Props;
 const read = name => readFileSync(join(HERE, name), 'utf8');
 const readRoot = name => readFileSync(join(ROOT, name), 'utf8');
@@ -89,40 +89,39 @@ function storiesAgreeWithCorpus(stories, corpus) {
 }
 
 export function checkBoundaries(C = Core) {
-  const stepWorld = C.stepWorld;
-  const P = { rule: 'introduction', deposit: 2, witnessRecords: false, prefixLength: 4 };
-  const E = { burnVerifies: [], txSigned: [], verifies: [], witnessSigned: [] };
-  const W = { board: { entries: [], next: 0 }, view: [] };
+  const stepBoard = C.stepBoard;
+  const P = { deposit: 2, witnessRecords: false, prefixLength: 4 };
+  const E = { txSigned: [], witnessSigned: [] };
+  const B = { entries: [], next: 0 };
+  const nothing = { kind: 'mint', outs: [] };
   const bad = [
-    () => stepWorld('x', E, W, { kind: 'mint', outs: [] }),
-    () => stepWorld({ ...P, deposit: 3 }, E, W, { kind: 'mint', outs: [] }),
-    () => stepWorld(P, { ...E, extra: 1 }, W, { kind: 'mint', outs: [] }),
-    () => stepWorld(P, E, { ...W, board: { entries: [{ ref: 0 }], next: 1 } }, { kind: 'mint', outs: [] }),
-    () => stepWorld(P, E, W, { kind: 'remove', ref: 0 }),
-    () => stepWorld(P, E, W, { kind: 'burn', ref: 0, burn: { tokenBurned: true } }),
-    () => stepWorld(P, E, W, { kind: 'book', aid: 'E', keys: ['x'], threshold: { kind: 'count', required: 1 } }),
-    () => stepWorld(P, E, W, { kind: 'mint', outs: [{ kind: 'address', name: 'x', datum: { target: 'a', oobi: 'b', writer: 'c', date: 'd' }, paid: 2, atBoard: true }] }),
+    () => stepBoard('x', E, B, nothing),
+    () => stepBoard({ ...P, deposit: 3 }, E, B, nothing),
+    () => stepBoard(P, { ...E, extra: 1 }, B, nothing),
+    () => stepBoard(P, E, { ...B, entries: [{ ref: 0 }], next: 1 }, nothing),
+    () => stepBoard(P, E, B, { kind: 'remove', ref: 0 }),
+    () => stepBoard(P, E, B, { kind: 'burn', ref: 0, burn: { tokenBurned: true } }),
+    () => stepBoard({ ...P, rule: 'introduction' }, E, B, nothing),
+    () => stepBoard(P, E, B, { kind: 'mint', outs: [{ kind: 'address', name: 'x', datum: { target: 'a', oobi: 'b', writer: 'c', date: 'd', key: null }, paid: 2, atBoard: true }] }),
   ];
   bad.forEach((f, i) => assert.throws(f, /invalid-input/, `boundary ${i}`));
-  const out = { kind: 'address', name: 'x', datum: { target: 'a', oobi: 'o', writer: 'w', date: 'd', key: null }, paid: 2, atBoard: true };
-  const at = next => ({ board: { entries: [], next }, view: [] });
+  const out = { kind: 'address', name: 'x', datum: { target: 'a', oobi: 'o', writer: 'w', date: 'd' }, paid: 2, atBoard: true };
+  const at = next => ({ entries: [], next });
   const numeric = [
-    () => stepWorld(P, E, at(-1), { kind: 'mint', outs: [out] }),
-    () => stepWorld(P, E, at(1.5), { kind: 'mint', outs: [out] }),
-    () => stepWorld(P, E, at(Number.MAX_SAFE_INTEGER), { kind: 'mint', outs: [out] }),
-    () => stepWorld(P, E, at(Number.MAX_SAFE_INTEGER - 1), { kind: 'mint', outs: [out, out, out] }),
-    () => stepWorld({ ...P, deposit: Number.MAX_SAFE_INTEGER + 1 }, E, at(0), { kind: 'mint', outs: [] }),
-    () => stepWorld(P, E, at(0), { kind: 'mint', outs: [{ ...out, paid: -2 }] }),
-    () => stepWorld(P, E, { board: { entries: [{ ref: 0, kind: 'address', name: 'x', datum: out.datum, deposit: 2 }, { ref: 0, kind: 'address', name: 'x', datum: out.datum, deposit: 2 }], next: 2 }, view: [] }, { kind: 'mint', outs: [] }),
+    () => stepBoard(P, E, at(-1), { kind: 'mint', outs: [out] }),
+    () => stepBoard(P, E, at(1.5), { kind: 'mint', outs: [out] }),
+    () => stepBoard(P, E, at(Number.MAX_SAFE_INTEGER), { kind: 'mint', outs: [out] }),
+    () => stepBoard(P, E, at(Number.MAX_SAFE_INTEGER - 1), { kind: 'mint', outs: [out, out, out] }),
+    () => stepBoard({ ...P, deposit: Number.MAX_SAFE_INTEGER + 1 }, E, at(0), nothing),
+    () => stepBoard(P, E, at(0), { kind: 'mint', outs: [{ ...out, paid: -2 }] }),
+    () => stepBoard(P, E, { entries: [{ ref: 0, kind: 'address', name: 'x', datum: out.datum, deposit: 2 }, { ref: 0, kind: 'address', name: 'x', datum: out.datum, deposit: 2 }], next: 2 }, nothing),
   ];
-  const withRef = ref => ({ ...E, burnVerifies: [{ key: 1, withdrawal: { ref, date: 'd', destination: 'x' } }] });
-  for (const ref of [-1, 0.5, Number.MAX_SAFE_INTEGER + 1]) numeric.push(() => stepWorld(P, withRef(ref), at(0), { kind: 'mint', outs: [] }));
   numeric.forEach((f, i) => assert.throws(f, /invalid-input/, `numeric boundary ${i}`));
-  const okOut = { ...out, name: 'a-1', datum: { ...out.datum, key: 'k', date: '2026-12-11T10:00:00.000000+00:00' } };
-  const near = stepWorld({ ...P, rule: 'namedKey' }, { ...E, txSigned: ['k'] }, at(Number.MAX_SAFE_INTEGER - 2), { kind: 'mint', outs: [okOut, okOut] });
-  assert.deepEqual(near.ok.board.entries.map(e => e.ref), [Number.MAX_SAFE_INTEGER - 2, Number.MAX_SAFE_INTEGER - 1], 'refs stay distinct and exact up to the largest safe counter');
-  assert.deepEqual(stepWorld(P, E, W, { kind: 'mint', outs: [] }), { error: REFUSALS.emptyMint });
-  assert.deepEqual(stepWorld(P, E, W, { kind: 'burn', ref: 0, burn: { tokenBurned: true, donation: 1, toWriter: 1, destination: 'd' } }), { error: REFUSALS.noSuchEntry });
+  const okOut = { ...out, name: 'a-1', datum: { ...out.datum, date: '2026-12-11T10:00:00.000000+00:00' } };
+  const near = stepBoard(P, { ...E, txSigned: ['w'] }, at(Number.MAX_SAFE_INTEGER - 2), { kind: 'mint', outs: [okOut, okOut] });
+  assert.deepEqual(near.ok.entries.map(e => e.ref), [Number.MAX_SAFE_INTEGER - 2, Number.MAX_SAFE_INTEGER - 1], 'refs stay distinct and exact up to the largest safe counter');
+  assert.deepEqual(stepBoard(P, E, B, nothing), { error: REFUSALS.emptyMint });
+  assert.deepEqual(stepBoard(P, E, B, { kind: 'burn', ref: 0, burn: { tokenBurned: true, donation: 1, toWriter: 1, destination: 'd' } }), { error: REFUSALS.noSuchEntry });
   assert.equal(Core.instantText('0000-01-01T00:00:00.000000+01:00'), '-3600000000');
   assert(Core.instantOf('9999-12-31T23:59:59.999999-23:59') > BigInt(Number.MAX_SAFE_INTEGER), 'instants exceed the exact Number range and stay exact');
   return bad.length + numeric.length + 4;
@@ -141,14 +140,14 @@ export function checkPage(html, exhaustive = true) {
   if (exhaustive) for (const sc of stories) {
     pick(sc.id);
     assert.equal(OB.app.story.id, sc.id, `story ${sc.id}: the picker did not switch`);
-    for (const key of ['rule', 'deposit', 'witnessRecords']) assert.equal(OB.app.params[key], sc.switches[key], `story ${sc.id}: switch ${key}`);
+    for (const key of ['deposit', 'witnessRecords']) assert.equal(OB.app.params[key], sc.switches[key], `story ${sc.id}: switch ${key}`);
     const expectedNodes = 1 + sc.steps.length + sc.forks.reduce((n, f) => n + f.steps.length, 0);
     assert.equal($('tree').querySelectorAll('.node').length, expectedNodes, `story ${sc.id}: node census`);
     assert(d.querySelector('#tree .node.here'), 'cursor ring');
     for (const node of OB.app.nodes) {
       fire(w, d.querySelector(`#tree .node[data-node="${node.id}"]`), 'click');
       assert.equal(OB.app.cursor, node.id, 'tree click');
-      const trs = d.querySelectorAll('#board-table tr').length, want = node.session.world.board.entries.length;
+      const trs = d.querySelectorAll('#board-table tr').length, want = node.session.board.entries.length;
       assert.equal(want ? trs - 1 : trs, want, `story ${sc.id}/${node.id}: board rows`);
       assert(!d.querySelector('#ledger .broken'), `story ${sc.id}/${node.id}: a guarantee is broken`);
       if (node.record) assert(/agrees/.test($('narration').textContent), `story ${sc.id}/${node.id}: the Lean verdict`);
@@ -165,16 +164,10 @@ export function checkPage(html, exhaustive = true) {
   assert.equal(OB.pathFromRoot(OB.app.cursor).indexOf(OB.app.cursor), 1, 'scrub');
   $('btn-play').click(); $('btn-play').click();
   assert.equal(OB.app.playing, false, 'play stops');
-  /* the three switches change what the same play does */
+  /* the two switches change what the same play does */
   pick(1);
   $('hist-last').click();
-  assert(OB.node(OB.app.cursor).record.result.ok, 'story 1 is accepted under the introduction rule');
-  $('sw-rule').value = 'namedKey'; fire(w, $('sw-rule'), 'change');
-  assert.equal(OB.app.params.rule, 'namedKey', 'the rule switch');
-  assert.equal(OB.node(OB.app.cursor).record.result.error, REFUSALS.noNamedKey, 'the same move under the named-key rule names no key');
-  assert(/no Cardano key named/.test($('narration').textContent), 'the refusal is written out');
-  $('sw-rule').value = 'introduction'; fire(w, $('sw-rule'), 'change');
-  assert(OB.node(OB.app.cursor).record.result.ok, 'back under the introduction rule');
+  assert(OB.node(OB.app.cursor).record.result.ok, 'story 1 is accepted');
   $('sw-deposit').value = '4000000'; fire(w, $('sw-deposit'), 'change');
   assert.equal(OB.node(OB.app.cursor).record.result.error, REFUSALS.depositNotPaid, 'a dearer deposit refuses the output that pays the old one');
   $('sw-deposit').value = '3'; fire(w, $('sw-deposit'), 'change');
@@ -205,7 +198,7 @@ export function checkPage(html, exhaustive = true) {
   $('act-paid').value = '9007199254740986'; fire(w, $('act-paid'), 'input');
   $('act-copies').value = '3'; fire(w, $('act-copies'), 'input');
   $('act-submit').click();
-  assert.equal(OB.cur().world.board.entries.length, 3, 'three large outputs are minted');
+  assert.equal(OB.cur().board.entries.length, 3, 'three large outputs are minted');
   assert(/27021597764222958/.test($('money').textContent), 'the batch total keeps every digit: ' + $('money').textContent);
   $('act-copies').value = '1'; fire(w, $('act-copies'), 'input');
   $('sw-deposit').value = '2000000'; fire(w, $('sw-deposit'), 'change');
@@ -217,13 +210,18 @@ export function checkPage(html, exhaustive = true) {
   $('act-load').value = '0'; fire(w, $('act-load'), 'change');
   assert(/^E/.test($('act-target').value), 'an observed identifier is loaded');
   $('act-signer').value = 'none'; fire(w, $('act-signer'), 'change');
-  assert(/signers do not satisfy/.test($('act-verdict').textContent), 'an unsigned introduction is refused');
+  assert(/writer key did not sign/.test($('act-verdict').textContent), 'an unsigned mint is refused');
+  $('act-signer').value = 'typed'; fire(w, $('act-signer'), 'change');
+  $('act-signkey').value = 'another-key'; fire(w, $('act-signkey'), 'input');
+  assert(/writer key did not sign/.test($('act-verdict').textContent), 'a mint signed by another key is refused');
+  $('act-signkey').value = $('act-writer').value; fire(w, $('act-signkey'), 'input');
+  assert(/would be accepted/.test($('act-verdict').textContent), 'a mint signed by the typed writer key is accepted');
   $('act-signer').value = 'all'; fire(w, $('act-signer'), 'change');
   assert(/would be accepted/.test($('act-verdict').textContent), 'a signed mint');
   $('act-oobi').value = 'http://typed.example/oobi/hand'; fire(w, $('act-oobi'), 'input');
   $('act-submit').click();
-  assert.equal(OB.cur().world.board.entries.length, 1, 'mint accepted');
-  assert.equal(OB.cur().world.board.entries[0].datum.oobi, 'http://typed.example/oobi/hand', 'the typed OOBI is on the board');
+  assert.equal(OB.cur().board.entries.length, 1, 'mint accepted');
+  assert.equal(OB.cur().board.entries[0].datum.oobi, 'http://typed.example/oobi/hand', 'the typed OOBI is on the board');
   assert(/Where the deposit goes/.test($('money').textContent), 'where the deposit goes');
   $('act-kind').value = 'update'; fire(w, $('act-kind'), 'change');
   $('act-date').value = '2000-01-01T00:00:00.000000+00:00'; fire(w, $('act-date'), 'input');
@@ -232,14 +230,20 @@ export function checkPage(html, exhaustive = true) {
   assert(/instant/.test($('act-why').textContent), 'the instant is shown');
   $('act-submit').click();
   assert(OB.node(OB.app.cursor).record.result.ok, 'a later date signed by the writer replaces the entry');
-  assert.equal(OB.cur().world.board.entries[0].datum.date, '2999-01-01T00:00:00.000000+00:00', 'the entry now holds the later date');
+  assert.equal(OB.cur().board.entries[0].datum.date, '2999-01-01T00:00:00.000000+00:00', 'the entry now holds the later date');
   $('act-kind').value = 'burn'; fire(w, $('act-kind'), 'change');
-  $('act-signer').value = 'publication'; fire(w, $('act-signer'), 'change');
-  assert(/signers do not satisfy/.test($('act-verdict').textContent), 'the publication signatures do not authorize a burn');
+  $('act-signer').value = 'typed'; fire(w, $('act-signer'), 'change');
+  $('act-signkey').value = 'another-key'; fire(w, $('act-signkey'), 'input');
+  assert(/writer key did not sign/.test($('act-verdict').textContent), 'a burn signed by another key is refused');
   $('act-signer').value = 'all'; fire(w, $('act-signer'), 'change');
+  const writerHalf = $('act-destination').value;
+  $('act-destination').value = 'another-key'; fire(w, $('act-destination'), 'input');
+  assert(/not paid to the writer key/.test($('act-verdict').textContent), 'the writer half paid to another key is refused');
+  $('act-destination').value = writerHalf; fire(w, $('act-destination'), 'input');
+  assert(/would be accepted/.test($('act-verdict').textContent), 'the writer half paid to the writer key is accepted');
   $('act-submit').click();
   assert(OB.node(OB.app.cursor).record.result.ok, 'the writer burns');
-  assert.equal(OB.cur().world.board.entries.length, 0, 'the entry is gone');
+  assert.equal(OB.cur().board.entries.length, 0, 'the entry is gone');
   assert(/treasury/.test($('money').textContent), 'the burn says where the deposit goes');
   $('dt-input').value = '2026-12-11T09:30:00.000000-04:00'; fire(w, $('dt-input'), 'input');
   $('dt-other').value = '2026-12-11T10:00:00.000000+00:00'; fire(w, $('dt-other'), 'input');
@@ -253,7 +257,7 @@ export function checkPage(html, exhaustive = true) {
   $('act-load').value = '0'; fire(w, $('act-load'), 'change');
   $('act-copies').value = '10'; fire(w, $('act-copies'), 'input');
   $('act-submit').click();
-  assert.equal(OB.cur().world.board.entries.length, 10, 'ten copies are minted');
+  assert.equal(OB.cur().board.entries.length, 10, 'ten copies are minted');
   $('act-kind').value = 'update'; fire(w, $('act-kind'), 'change');
   const missing = [...$('act-ref').options].find(o => /no such entry/.test(o.textContent));
   assert(missing, 'the missing-entry choice is offered');
@@ -262,7 +266,7 @@ export function checkPage(html, exhaustive = true) {
   $('act-date').value = '2999-01-01T00:00:00.000000+00:00'; fire(w, $('act-date'), 'input');
   $('act-submit').click();
   assert.equal(OB.node(OB.app.cursor).record.result.error, REFUSALS.noSuchEntry, 'the missing-entry choice is refused as missing');
-  assert.equal(OB.cur().world.board.entries.length, 10, 'no live entry changed');
+  assert.equal(OB.cur().board.entries.length, 10, 'no live entry changed');
   $('act-copies').value = '99999999999999999999'; fire(w, $('act-copies'), 'input');
   $('act-kind').value = 'mint'; fire(w, $('act-kind'), 'change');
   assert(/cannot be read/.test($('act-why').textContent), 'a number the page cannot hold is refused with a message');
@@ -304,9 +308,9 @@ async function selftest(page) {
   const source = readRoot('lean/CardanoKeri/OobiBoard.lean');
   assert.equal(reconcileRefusals(source).length, 0);
   const edit = (a, b) => { assert(source.includes(a), 'needle ' + a); return source.replace(a, b); };
-  assert(reconcileRefusals(edit('else some .belowThreshold', 'else some .belowThresholds')).length > 0, 'a renamed guard is seen');
+  assert(reconcileRefusals(edit('then some .witnessDidNotSign', 'then some .witnessDidNotSigned')).length > 0, 'a renamed guard is seen');
   assert(reconcileRefusals(edit('"nothing to mint"', '"mint of nothing"')).length > 0, 'a renamed refusal text is seen');
-  assert(reconcileRefusals(edit('  | thresholdNotWellFormed\n  deriving', '  | thresholdNotWellFormed\n  | extraRefusal\n  deriving')).length > 0, 'an extra constructor is seen');
+  assert(reconcileRefusals(edit('  | writerHalfElsewhere\n  deriving', '  | writerHalfElsewhere\n  | extraRefusal\n  deriving')).length > 0, 'an extra constructor is seen');
   const stories = loadStories();
   assert.equal(checkClauses(stories, goals).length, 0);
   const mut = structuredClone(stories);
@@ -335,13 +339,13 @@ async function selftest(page) {
   assert.throws(() => checkPage(page.replace(handler, "$('act-submit').addEventListener('click', () => {});"), false), /mint accepted|board|large outputs/, 'disabled submit control');
   const missingOption = "h('option', { value: MISSING }";
   assert(page.includes(missingOption), 'missing-option mutation target');
-  assert.throws(() => checkPage(page.replace(missingOption, "h('option', { value: String(Math.max(...cur().world.board.entries.map(e => e.ref), 0)) }"), false), /shares no value|refused as missing/, 'a missing-entry choice that names a live entry');
+  assert.throws(() => checkPage(page.replace(missingOption, "h('option', { value: String(Math.max(...cur().board.entries.map(e => e.ref), 0)) }"), false), /shares no value|refused as missing/, 'a missing-entry choice that names a live entry');
   const inexact = "natural($('sw-deposit').value, 'The deposit')";
   assert(page.includes(inexact), 'deposit mutation target');
   assert.throws(() => checkPage(page.replace(inexact, "Number($('sw-deposit').value)"), false), /inexact|exactly|applied/, 'a deposit rounded through a float');
-  const sw = "$('sw-rule').addEventListener('change', () => setSwitch({ rule: $('sw-rule').value }));";
+  const sw = "$('sw-witness').addEventListener('change', () => setSwitch({ witnessRecords: $('sw-witness').checked }));";
   assert(page.includes(sw), 'switch mutation target');
-  assert.throws(() => checkPage(page.replace(sw, "$('sw-rule').addEventListener('change', () => {});"), false), /rule switch|named-key/, 'dead rule switch');
+  assert.throws(() => checkPage(page.replace(sw, "$('sw-witness').addEventListener('change', () => {});"), false), /witness switch|witness records switched off/, 'dead witness switch');
   const picker = "picker.addEventListener('change', () => {";
   assert(page.includes(picker), 'picker mutation target');
   assert.throws(() => checkPage(page.replace(picker, "picker.addEventListener('change', () => { return;"), true), /story|picker|ring|census/i, 'dead story picker');

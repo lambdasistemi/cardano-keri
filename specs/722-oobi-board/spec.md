@@ -30,8 +30,8 @@ come after the model has been played and accepted.
   refused, so a burn always splits it into two equal halves.
 - **Update is free for the writer:** the entry's output is spent and recreated at the board address
   with new content, signed by the writer key; the token and the deposit stay. The writer pays the
-  fee and any extra minimum ADA longer content needs. The target cannot change: the token name is its
-  hash.
+  fee and any extra minimum ADA longer content needs. The identifier a tip is about cannot change: it is the one whose hash is
+  the token name, and the token stays. The content is never compared with it.
 - **Burning is painful:** only the writer key burns; half the deposit is paid to the writer key, half
   goes to the treasury as the transaction's `treasury_donation` (Aiken stdlib
   `cardano/transaction.ak:77`).
